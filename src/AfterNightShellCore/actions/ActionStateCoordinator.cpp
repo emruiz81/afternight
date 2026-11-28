@@ -162,6 +162,9 @@ void ActionStateCoordinator::setEnableImageActions(const bool enable) const
     const bool onTask = m_dependencies.taskShown && m_dependencies.taskShown();
     setEnabled(ids::kSaveAs, enable);
     setEnabled(ids::kClose, enable && !onTask);
+    // The Image menu's own Close is the same act under another entry: the palette and the menu bar offer it, and it
+    // would close a target under its task as Close would.
+    setEnabled(ids::kClose2, enable && !onTask);
     setEnabled(ids::kCloseAll, enable);
     setEnabled(ids::kCloseAllOthers, enable && !onTask);
 

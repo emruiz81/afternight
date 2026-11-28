@@ -1704,6 +1704,9 @@ TEST_F(TaskSubject, CloseAndMaximizeViewAreWithdrawn)
     ASSERT_TRUE(idle(process));
     settle();
     EXPECT_FALSE(core().actions().action(actionIds::kClose)->isEnabled());
+    // The Image menu's own Close is the same act under another entry, which the palette and the menu bar offer.
+    EXPECT_FALSE(core().actions().action(actionIds::kClose2)->isEnabled())
+        << "Image > Actions > Close closes a target under its task";
     EXPECT_FALSE(core().actions().action(actionIds::kCloseAllOthers)->isEnabled());
     EXPECT_FALSE(core().actions().action(actionIds::kMaximizeView)->isEnabled());
     EXPECT_TRUE(core().actions().action(actionIds::kSaveAs)->isEnabled());
@@ -1711,6 +1714,7 @@ TEST_F(TaskSubject, CloseAndMaximizeViewAreWithdrawn)
     window().showViews();
     settle();
     EXPECT_TRUE(core().actions().action(actionIds::kClose)->isEnabled());
+    EXPECT_TRUE(core().actions().action(actionIds::kClose2)->isEnabled());
     EXPECT_TRUE(core().actions().action(actionIds::kMaximizeView)->isEnabled());
 }
 
