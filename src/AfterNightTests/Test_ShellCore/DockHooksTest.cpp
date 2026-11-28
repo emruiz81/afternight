@@ -27,7 +27,12 @@
 #include <kddockwidgets/core/Stack.h>
 #include <kddockwidgets/core/TabBar.h>
 
+#include <QByteArray>
 #include <QCoreApplication>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
+#include <QJsonValue>
 #include <QLabel>
 #include <QPointer>
 #include <QRect>
@@ -37,6 +42,7 @@
 #include <QTemporaryDir>
 #include <QWidget>
 
+#include <functional>
 #include <memory>
 #include <vector>
 
@@ -336,6 +342,222 @@ TEST_F(DockHooksTest, ASavedLayoutPutsBackTheDockWidgetsItNamesAndAsksForTheOnes
     settleDocks();
     EXPECT_EQ(DockHooks::mainWindowHolding(selfDeleting), m_first)
         << "a layout that was not applied moved a dock widget";
+}
+
+namespace
+{
+
+/// A saved layout with one change made to every object of it `change` takes: what a file that was damaged, edited or
+/// made by hand holds.
+[[nodiscard]] QJsonValue changed(const QJsonValue& value, const std::function<void(QJsonObject&)>& change)
+{
+    if (value.isArray())
+    {
+        QJsonArray made;
+        for (const QJsonValue& entry : value.toArray())
+        {
+            made.append(changed(entry, change));
+        }
+        return made;
+    }
+    if (value.isObject())
+    {
+        QJsonObject made;
+        const QJsonObject from = value.toObject();
+        for (auto entry = from.begin(); entry != from.end(); ++entry)
+        {
+            made.insert(entry.key(), changed(entry.value(), change));
+        }
+        change(made);
+        return made;
+    }
+    return value;
+}
+
+[[nodiscard]] QByteArray changedLayout(const QByteArray& layout, const std::function<void(QJsonObject&)>& change)
+{
+    const QJsonDocument read = QJsonDocument::fromJson(layout);
+    return QJsonDocument(changed(read.object(), change).toObject()).toJson(QJsonDocument::Compact);
+}
+
+} // namespace
+
+// A saved layout names the dock areas' affinities, and the library gives a dock area the ones its layout names. A
+// layout whose dock area has other affinities than the area has now is not applied: a file would otherwise decide
+// which dock widgets a dock area takes.
+TEST_F(DockHooksTest, ALayoutThatGivesADockAreaOtherAffinitiesIsNotApplied)
+{
+    const QByteArray layout = DockHooks::saveLayout();
+    ASSERT_FALSE(layout.isEmpty());
+    const QStringList before = m_second->affinities();
+    const QByteArray other = changedLayout(layout, [](QJsonObject& object) {
+        if (object.value(QLatin1String("uniqueName")).toString() == QLatin1String("hooks.second") &&
+            object.contains(QLatin1String("multiSplitterLayout")))
+        {
+            object.insert(QLatin1String("affinities"), QJsonArray{QStringLiteral("from-a-file")});
+        }
+    });
+    ASSERT_NE(other, layout) << "the layout names no dock area to change";
+
+    EXPECT_FALSE(DockHooks::restoreLayout(other, {})) << "a layout that changes a dock area's affinities was applied";
+    settleDocks();
+    EXPECT_EQ(m_second->affinities(), before) << "a file changed which dock widgets a dock area takes";
+}
+
+// A layout is a file of a project's folder. One that is damaged, edited or made by hand is found out before the
+// library reads it, said, and not applied, and nothing moves: the library reads the arrangement of its splitters
+// outside the place it catches a wrong type, reaches the dock area a placeholder names without looking whether there
+// is one, and makes a widget for every entry however many there are. The layout the library itself writes has no
+// problem and is applied as before.
+TEST_F(DockHooksTest, ALayoutThatIsDamagedOrMadeByHandIsFoundOutAndNotApplied)
+{
+    // Two dock widgets side by side in the second dock area, two as tabs in the first, and one floating.
+    DockWidget* const beside = dockWidget(QStringLiteral("hooks.beside"));
+    m_second->addDockWidget(beside, KDDockWidgets::Location_OnRight);
+    DockWidget* const tabbed = dockWidget(QStringLiteral("hooks.tabbed"));
+    m_inFirst->addDockWidgetAsTab(tabbed);
+    DockWidget* const floats = dockWidget(QStringLiteral("hooks.floats"));
+    floats->setFloating(true);
+    settleDocks();
+    const QByteArray layout = DockHooks::saveLayout();
+    ASSERT_FALSE(layout.isEmpty());
+    ASSERT_TRUE(DockHooks::layoutProblem(layout).isEmpty())
+        << "the layout the library writes is refused: " << DockHooks::layoutProblem(layout).toStdString();
+
+    struct Damage
+    {
+        const char* what;
+        std::function<void(QJsonObject&)> change;
+    };
+    const auto isItem = [](const QJsonObject& object) { return object.contains(QLatin1String("sizingInfo")); };
+    const std::vector<Damage> damages = {
+        {"a place in a dock area the layout does not hold",
+         [](QJsonObject& object) {
+             if (object.contains(QLatin1String("mainWindowUniqueName")) && object.contains(QLatin1String("itemIndex")))
+             {
+                 object.insert(QLatin1String("mainWindowUniqueName"), QStringLiteral("hooks.nowhere"));
+             }
+         }},
+        {"a place in a floating window the layout does not hold",
+         [](QJsonObject& object) {
+             if (object.contains(QLatin1String("indexOfFloatingWindow")))
+             {
+                 object.insert(QLatin1String("indexOfFloatingWindow"), 41);
+             }
+         }},
+        {"a tab below any a group has",
+         [](QJsonObject& object) {
+             if (object.contains(QLatin1String("tabIndex")))
+             {
+                 object.insert(QLatin1String("tabIndex"), -5);
+             }
+         }},
+        {"a group that shows a tab it does not have",
+         [](QJsonObject& object) {
+             if (object.contains(QLatin1String("currentTabIndex")))
+             {
+                 object.insert(QLatin1String("currentTabIndex"), 99);
+             }
+         }},
+        {"an item that says whether it is shown in words",
+         [isItem](QJsonObject& object) {
+             if (isItem(object))
+             {
+                 object.insert(QLatin1String("isVisible"), QStringLiteral("yes"));
+             }
+         }},
+        {"an item whose size is a number",
+         [isItem](QJsonObject& object) {
+             if (isItem(object))
+             {
+                 object.insert(QLatin1String("sizingInfo"), 12);
+             }
+         }},
+        {"an item with what is below it as an object",
+         [isItem](QJsonObject& object) {
+             if (isItem(object) && object.contains(QLatin1String("children")))
+             {
+                 object.insert(QLatin1String("children"), QJsonObject{{QStringLiteral("first"), 1}});
+             }
+         }},
+        {"an item with an orientation there is none of",
+         [isItem](QJsonObject& object) {
+             if (isItem(object) && object.contains(QLatin1String("orientation")))
+             {
+                 object.insert(QLatin1String("orientation"), QStringLiteral("sideways"));
+             }
+         }},
+        {"an item that shows a group the layout does not hold",
+         [isItem](QJsonObject& object) {
+             if (isItem(object) && !object.value(QLatin1String("guestId")).toString().isEmpty())
+             {
+                 object.insert(QLatin1String("guestId"), QStringLiteral("no-such-group"));
+             }
+         }},
+        {"an arrangement nested deeper than one is",
+         [](QJsonObject& object) {
+             if (object.contains(QLatin1String("layout")) && object.contains(QLatin1String("frames")))
+             {
+                 QJsonObject nested = object.value(QLatin1String("layout")).toObject();
+                 for (int level = 0; level < 200; ++level)
+                 {
+                     QJsonObject above = nested;
+                     above.insert(QLatin1String("isContainer"), true);
+                     above.insert(QLatin1String("children"), QJsonArray{nested});
+                     nested = above;
+                 }
+                 object.insert(QLatin1String("layout"), nested);
+             }
+         }},
+        {"more dock widgets than a window has",
+         [](QJsonObject& object) {
+             if (object.contains(QLatin1String("allDockWidgets")))
+             {
+                 QJsonArray many = object.value(QLatin1String("allDockWidgets")).toArray();
+                 const QJsonValue one =
+                     many.isEmpty() ? QJsonValue(QJsonObject{{QStringLiteral("uniqueName"), QStringLiteral("x")}})
+                                    : many.first();
+                 while (many.size() <= 5000)
+                 {
+                     many.append(one);
+                 }
+                 object.insert(QLatin1String("allDockWidgets"), many);
+             }
+         }},
+        {"a dock area named twice",
+         [](QJsonObject& object) {
+             if (object.contains(QLatin1String("mainWindows")))
+             {
+                 QJsonArray areas = object.value(QLatin1String("mainWindows")).toArray();
+                 areas.append(areas.first());
+                 object.insert(QLatin1String("mainWindows"), areas);
+             }
+         }},
+    };
+
+    // The arrangement is changed, so a layout that was applied would be seen to move something back.
+    m_inFirst->addDockWidgetAsTab(beside);
+    settleDocks();
+    ASSERT_EQ(DockHooks::mainWindowHolding(beside), m_first);
+    for (const Damage& damage : damages)
+    {
+        SCOPED_TRACE(damage.what);
+        const QByteArray damaged = changedLayout(layout, damage.change);
+        ASSERT_NE(QJsonDocument::fromJson(damaged), QJsonDocument::fromJson(layout))
+            << "the layout holds nothing this damage changes";
+        EXPECT_FALSE(DockHooks::layoutProblem(damaged).isEmpty()) << "the damage was not found out";
+        EXPECT_FALSE(DockHooks::restoreLayout(damaged, {}));
+        settleDocks();
+        EXPECT_EQ(DockHooks::mainWindowHolding(beside), m_first) << "a layout that was not applied moved a dock widget";
+        EXPECT_EQ(Config::self().dockWidgetFactoryFunc(), nullptr);
+    }
+
+    // The layout as it was written is applied.
+    EXPECT_TRUE(DockHooks::restoreLayout(layout, {}));
+    settleDocks();
+    EXPECT_EQ(DockHooks::mainWindowHolding(beside), m_second);
+    EXPECT_EQ(tabbed->group(), m_inFirst->group());
+    EXPECT_TRUE(floats->isFloating());
 }
 
 // A dock widget that deletes itself when closed and has lost its guest - a view deleted from under it - is in no

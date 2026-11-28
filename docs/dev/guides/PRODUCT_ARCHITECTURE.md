@@ -2758,7 +2758,17 @@ layout names it by - closing the ones the project does not list; opens the liste
 on workers, each view made and left undocked (`ObservatoryWindow::place` asks the store whether it `takes` a view);
 and, once every one is shown or has failed, applies the layout to them (`DockHooks::restoreLayout`), sets the locks
 and shows the workspace used last. A name of the layout stands for the view opened for the image the document lists
-under that name. An image whose file is at neither its recorded path nor its path from the project's folder is left
+under that name. **A layout is a file, and is checked before the dock library reads it** (`DockHooks::layoutProblem`):
+its dock areas the process's own, each with the affinities it has now; the dock area or floating window every place a
+dock widget remembers names one the layout holds; every tab's index one of its group's tabs; the arrangement of each
+splitter of the types the library reads, its items' groups ones the layout holds, no deeper and no larger than a
+layout is; its counts within what a window shows. One that fails is said in the log and not applied, and its views
+are docked as new ones are. The library catches a wrong type in one place and reads a splitter's arrangement outside
+it, so an exception left the event loop and ended the application; it reaches the dock area a placeholder names
+without looking whether there is one; and it gives a dock area the affinities the file names. The library's call is
+caught as well. The bounds accept what the library writes - an empty list as `null`, a widget with no largest size as
+16,777,215 - which `DockHooksTest.ALayoutThatIsDamagedOrMadeByHandIsFoundOutAndNotApplied` holds beside twelve kinds
+of damage. An image whose file is at neither its recorded path nor its path from the project's folder is left
 out, the layout closes up its place, and the images left out are said once, in one message over the window:
 `Locate...` asks where each is now, takes the project's record there and opens it in its workspace, and `Remove from
 the project` forgets them. A file chosen for `Locate...` that is already another image of the project is refused and

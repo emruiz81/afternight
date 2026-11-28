@@ -141,6 +141,18 @@ public:
     /// The names of the main windows a saved layout holds; empty for bytes that are no layout.
     [[nodiscard]] static QStringList mainWindowsOf(const QByteArray& layout);
 
+    /// Why a saved layout is not one to apply; empty for one that is. A layout is a file of the project's folder:
+    /// damaged, edited or made by hand, it reaches a library that reads the arrangement of its splitters outside the
+    /// one place it catches a wrong type - an exception that would leave the event loop and end the application -
+    /// dereferences the dock area a placeholder names without looking whether there is one, takes a tab's index as it
+    /// finds it, gives a dock area the affinities the file names and makes a widget for every entry however many
+    /// there are. So before the library sees it a layout is held to what the library writes: its dock areas the
+    /// process's own, each with the affinities it has now; the dock area or the floating window every placeholder
+    /// names one the layout holds; every tab's index one of its tabs; the splitters' arrangement of the types the
+    /// library reads, every item's group one the layout holds, no deeper and no larger than a layout is; and its
+    /// counts within what a window shows.
+    [[nodiscard]] static QString layoutProblem(const QByteArray& layout);
+
     /// Applies a saved layout: each dock widget it names is put where the layout has it, in the main windows as they
     /// are sized now, a floating window where it was on the screen.
     ///
@@ -157,8 +169,9 @@ public:
     ///
     /// @param layout the bytes `saveLayout` answered.
     /// @param resolver asked for each name no dock widget has; may be empty.
-    /// @return false, with nothing moved, for bytes that are no layout or for a layout that holds a main window the
-    ///         process does not have; false too when the library gives up part way.
+    /// @return false, with nothing moved, for bytes that are no layout, for a layout that holds a main window the
+    ///         process does not have, and for one `layoutProblem` finds a problem in; false too when the library gives
+    ///         up part way, or throws - which is caught here and logged.
     [[nodiscard]] static bool restoreLayout(const QByteArray& layout, const DockWidgetResolver& resolver);
 };
 
