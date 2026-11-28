@@ -112,6 +112,14 @@ struct Pending
     bool arrived = false;
 };
 
+/// A view the project records that a restore left out - its image's file was not found, did not open or could not be
+/// read - and the workspace it is recorded in; empty for one that floated.
+struct LeftOut
+{
+    ProjectWorkspaceView view;
+    QString workspaceId;
+};
+
 /// One restore, from the project's record to the layout applied.
 struct Run
 {
@@ -121,6 +129,8 @@ struct Run
     QByteArray layout;
     std::vector<Pending> pending;
     std::vector<ProjectMissingImage> missing;
+    /// The recorded views of the images whose file was not found.
+    std::vector<LeftOut> notFound;
     QString lastWorkspace;
 };
 
@@ -140,6 +150,13 @@ struct ProjectLayoutStore::Impl
     bool restoring = false;
     std::uint64_t lastGeneration = 0;
     Run run;
+
+    /// The recorded views the last restore of the open project left out, and the folder of that project. A save lists
+    /// the views there are, so without these it would write the project's record without every image that did not
+    /// open - one opening while a disk was away, and the workspaces came back empty for good. They are written back
+    /// with the views there are, until their image is shown, or is no longer the project's.
+    std::vector<LeftOut> leftOut;
+    QString leftOutFolder;
 
     // Says, to the end of a restore that comes later, whether the store is still there.
     std::shared_ptr<bool> alive = std::make_shared<bool>(true);
@@ -232,6 +249,35 @@ bool ProjectLayoutStore::save()
         }
     }
 
+    // The views the last restore left out keep their record: each in the workspace it was in while that workspace is
+    // still there, else among the ones that float, so it is at least opened again.
+    if (samePath(impl.leftOutFolder, projects.currentFolder()))
+    {
+        std::erase_if(impl.leftOut, [&listed, &projects](const LeftOut& left) {
+            return listed.contains(left.view.image) || projects.image(left.view.image) == nullptr;
+        });
+        for (const LeftOut& left : impl.leftOut)
+        {
+            const auto workspace =
+                std::find_if(workspaces.begin(), workspaces.end(),
+                             [&left](const ProjectWorkspace& candidate) { return candidate.id == left.workspaceId; });
+            if (!left.workspaceId.isEmpty() && workspace != workspaces.end())
+            {
+                workspace->views.push_back(left.view);
+            }
+            else
+            {
+                floating.push_back(left.view);
+            }
+            listed.insert(left.view.image);
+        }
+    }
+    else
+    {
+        impl.leftOut.clear();
+        impl.leftOutFolder.clear();
+    }
+
     // The layout first: a document that lists views with a layout that is older places them as far as it knows them.
     const QString layoutPath = layoutFilePath(projects.currentFolder());
     const QByteArray layout = DockHooks::saveLayout();
@@ -301,6 +347,7 @@ bool ProjectLayoutStore::restore()
         if (path.isEmpty())
         {
             run.missing.push_back(ProjectMissingImage{view.image, recorded});
+            run.notFound.push_back(LeftOut{view, workspaceId});
             return;
         }
         run.pending.push_back(Pending{view.image, path, view.dockWidget, workspaceId, nullptr, false});
@@ -318,6 +365,9 @@ bool ProjectLayoutStore::restore()
         list(view, QString());
     }
 
+    // What an earlier restore left out was of another opening.
+    impl.leftOut.clear();
+    impl.leftOutFolder.clear();
     impl.run = std::move(run);
     impl.restoring = true;
 
@@ -357,6 +407,22 @@ void ProjectLayoutStore::Impl::finish(const std::uint64_t generation)
     restored.missing = ended.missing;
     restored.lastWorkspace = ended.lastWorkspace;
     restored.projectStillOpen = projects.isOpen() && samePath(projects.currentFolder(), ended.folder);
+
+    // What this restore left out: the images whose file was not found, and the ones no view arrived for - a read that
+    // failed, an open that was stopped. Their record is written back when the project is saved.
+    if (restored.projectStillOpen)
+    {
+        leftOut = std::move(ended.notFound);
+        for (const Pending& pending : ended.pending)
+        {
+            if (pending.view.isNull())
+            {
+                leftOut.push_back(
+                    LeftOut{ProjectWorkspaceView{pending.imageId, pending.dockWidget}, pending.workspaceId});
+            }
+        }
+        leftOutFolder = ended.folder;
+    }
 
     if (restored.projectStillOpen && !ended.layout.isEmpty())
     {

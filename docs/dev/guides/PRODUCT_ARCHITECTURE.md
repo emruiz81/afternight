@@ -2761,7 +2761,12 @@ and shows the workspace used last. A name of the layout stands for the view open
 under that name. An image whose file is at neither its recorded path nor its path from the project's folder is left
 out, the layout closes up its place, and the images left out are said once, in one message over the window:
 `Locate...` asks where each is now, takes the project's record there and opens it in its workspace, and `Remove from
-the project` forgets them. A view the layout does not place - a project whose layout is gone or cannot be applied -
+the project` forgets them. **An image that did not open keeps its place.** A save lists the views there are, so the
+store keeps the recorded views a restore left out - the images not found, and the ones no view arrived for - and
+writes them back with the views there are, each in the workspace it was in, until its image is shown or is no longer
+the project's (`ProjectLayoutStore::save`). Written without them, the record lost every image that did not open: a
+project opened once while its disk was away came back with empty workspaces and nothing said, where it now asks about
+the same images again at the next opening. A view the layout does not place - a project whose layout is gone or cannot be applied -
 is docked in its workspace as a new view is. A view that was on screen before the project opened is none of its
 workspaces' and floats, as the library floats what a layout does not know. The GUI thread waits for none of it; while
 the images open the arrangement is not saved and the project is not left. `ObservatoryWindow::continueProject` shows

@@ -445,6 +445,62 @@ TEST_F(ProjectLayout, RoundTrip)
     }
 }
 
+// An image that did not open keeps its place in the project. A project opened while one image's file is out of reach -
+// a disk that was not plugged in - and left again still lists the image in its workspace: with the file back, the next
+// opening shows it there, and with the file still away it is said again. Leaving the project wrote only the views
+// there were, so one opening without the disk emptied the record for good.
+TEST_F(ProjectLayout, AnImageThatDidNotOpenKeepsItsPlaceForTheNextOpening)
+{
+    const QString folder = makeProject(QStringLiteral("Kept Place"));
+    const QString first = host().ids().front();
+    ImageViewControl* const stays = openInProject(QStringLiteral("kept/stays.fits"));
+    ImageViewControl* const away = openInProject(QStringLiteral("kept/away.fits"));
+    ASSERT_TRUE(stays != nullptr && away != nullptr);
+    settleProjects();
+    const QString staysFile = QDir::cleanPath(stays->document().names().sourcePath);
+    const QString awayFile = QDir::cleanPath(away->document().names().sourcePath);
+    const QString awayId = projects().imageFor(awayFile)->id;
+    closeProject();
+    ASSERT_TRUE(views().empty());
+
+    // The file is out of reach for one opening.
+    const QString parked = awayFile + QStringLiteral(".parked");
+    ASSERT_TRUE(QFile::rename(awayFile, parked));
+    openProject(folder);
+    ASSERT_TRUE(projects().isOpen());
+    ASSERT_EQ(views().size(), 1u);
+    QMessageBox* const said = flows().missingImagesMessage();
+    ASSERT_NE(said, nullptr) << "the image that could not be opened was not said";
+    said->close();
+    settleProjects();
+    closeProject();
+    ASSERT_TRUE(views().empty());
+
+    // What the project keeps still lists the image, in the workspace it was in.
+    const ProjectDocument kept = documentOf(folder);
+    ASSERT_FALSE(kept.workspaces.empty());
+    bool listed = false;
+    for (const an::ui::shell::ProjectWorkspace& workspace : kept.workspaces)
+    {
+        for (const an::ui::shell::ProjectWorkspaceView& view : workspace.views)
+        {
+            listed = listed || (view.image == awayId && workspace.id == first);
+        }
+    }
+    EXPECT_TRUE(listed) << "leaving the project forgot the place of the image that did not open";
+
+    // The file is back: the image opens where it was.
+    ASSERT_TRUE(QFile::rename(parked, awayFile));
+    openProject(folder);
+    ASSERT_TRUE(projects().isOpen());
+    EXPECT_EQ(views().size(), 2u) << "the image whose file came back did not open";
+    ImageViewControl* const awayAgain = viewOf(awayFile);
+    ASSERT_NE(awayAgain, nullptr);
+    EXPECT_EQ(host().workspaceOf(*awayAgain), first);
+    ASSERT_NE(viewOf(staysFile), nullptr);
+    EXPECT_EQ(flows().missingImagesMessage(), nullptr) << "an image that opened was said missing";
+}
+
 // An image whose file is gone is left out and said once - one message, with Locate... and Remove from the project -
 // and the others open where they were. Locate... takes the project's record to the file's new place, and the image
 // opens in the workspace it was in.

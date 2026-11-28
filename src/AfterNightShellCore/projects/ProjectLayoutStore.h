@@ -130,6 +130,9 @@ public:
     [[nodiscard]] static QString layoutFilePath(const QString& projectFolder);
 
     /// Writes the open project's arrangement whole: the layout's file, then the document's record of the workspaces.
+    /// The record lists the views there are and, with them, the views the last restore left out - an image whose file
+    /// was not found, one that did not open - each where it was recorded, until its image is shown or is no longer the
+    /// project's: an image that did not open keeps its place for the next opening.
     ///
     /// @return false, with nothing written, with no project open or while an arrangement is being restored - one half
     ///         restored is not the one to keep; false too when the document could not be written.
