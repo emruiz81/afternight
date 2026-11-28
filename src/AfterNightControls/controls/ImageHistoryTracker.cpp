@@ -1145,7 +1145,7 @@ bool ImageHistoryTracker::undoStep()
     }
 
     LOG_INFO("'{}' undo step '{}'", m_Host.historyName(), getPreviousStepName());
-    return startRestore(m_CurrentStep - 1, std::nullopt, "undo the last step");
+    return startRestore(*stepToUndoTo(), std::nullopt, "undo the last step");
 }
 
 bool ImageHistoryTracker::redoStep()
@@ -1156,17 +1156,44 @@ bool ImageHistoryTracker::redoStep()
     }
 
     LOG_INFO("'{}' redo step '{}'", m_Host.historyName(), getNextStepName());
-    return startRestore(m_CurrentStep + 1, std::nullopt, "redo the next step");
+    return startRestore(*stepToRedoTo(), std::nullopt, "redo the next step");
+}
+
+std::optional<size_t> ImageHistoryTracker::stepToUndoTo() const
+{
+    for (size_t index = m_CurrentStep; index > 0u; --index)
+    {
+        const ImageHistoryStepSPtr step = getStepByIndex(index - 1u);
+        if (step && !step->m_ReadFailed)
+        {
+            return index - 1u;
+        }
+    }
+    return std::nullopt;
+}
+
+std::optional<size_t> ImageHistoryTracker::stepToRedoTo() const
+{
+    const size_t total = getTotalStepCount();
+    for (size_t index = m_CurrentStep + 1u; index < total; ++index)
+    {
+        const ImageHistoryStepSPtr step = getStepByIndex(index);
+        if (step && !step->m_ReadFailed)
+        {
+            return index;
+        }
+    }
+    return std::nullopt;
 }
 
 bool ImageHistoryTracker::hasUndoSteps() const
 {
-    return !m_ImageHistory.empty() && m_CurrentStep > 0;
+    return !m_ImageHistory.empty() && stepToUndoTo().has_value();
 }
 
 bool ImageHistoryTracker::hasRedoSteps() const
 {
-    return !m_ImageHistory.empty() && m_CurrentStep < m_ImageHistory.size();
+    return !m_ImageHistory.empty() && stepToRedoTo().has_value();
 }
 
 bool ImageHistoryTracker::hasSteps() const
@@ -1523,8 +1550,9 @@ void ImageHistoryTracker::finishRestore(const std::shared_ptr<Restore>& restore,
         if (restore->targetStep->m_Stored &&
             (code == an::ErrorCode::InvalidData || code == an::ErrorCode::ExternalFailure))
         {
-            // A step an earlier session kept that does not read now: it leaves the history, and the others stand.
-            leaveOutStoredStep(restore->targetStep, read.status().message());
+            // A step an earlier session kept that does not read now: Undo and Redo pass over it, and the others
+            // stand. Nothing of it is removed, whatever kept it from reading.
+            passOverStoredStep(restore->targetStep, read.status().message());
         }
         else if (code != an::ErrorCode::Cancelled)
         {
@@ -1532,6 +1560,8 @@ void ImageHistoryTracker::finishRestore(const std::shared_ptr<Restore>& restore,
         }
         return;
     }
+    // The step read: one that was passed over is a step like the others again.
+    restore->targetStep->m_ReadFailed = false;
     if (m_Host.historyDocument() != restore->document)
     {
         m_Restore.reset();
@@ -1652,9 +1682,10 @@ void ImageHistoryTracker::setLineage(ImageHistoryLineage lineage)
 
 std::string ImageHistoryTracker::getNextStepName() const
 {
-    if (hasRedoSteps())
+    // The step Redo goes on to, which is the one after the current unless that one is passed over.
+    if (const std::optional<size_t> next = stepToRedoTo(); next.has_value() && !m_ImageHistory.empty())
     {
-        return m_ImageHistory.at(m_CurrentStep)->getStepName();
+        return m_ImageHistory.at(*next - 1u)->getStepName();
     }
 
     return std::string();
@@ -2411,35 +2442,16 @@ void ImageHistoryTracker::noteStateTheFileEquals()
     }
 }
 
-void ImageHistoryTracker::leaveOutStoredStep(const ImageHistoryStepSPtr& step, const std::string& why)
+void ImageHistoryTracker::passOverStoredStep(const ImageHistoryStepSPtr& step, const std::string& why)
 {
-    const size_t total = getTotalStepCount();
-    for (size_t at = 0u; at < total; ++at)
-    {
-        if (getStepByIndex(at) != step || at == m_CurrentStep)
-        {
-            continue;
-        }
-        if (at == 0u)
-        {
-            m_InitialStep = m_ImageHistory.front();
-            m_ImageHistory.pop_front();
-        }
-        else
-        {
-            m_ImageHistory.erase(m_ImageHistory.begin() + static_cast<std::ptrdiff_t>(at - 1u));
-        }
-        if (at < m_CurrentStep)
-        {
-            --m_CurrentStep;
-        }
-        releaseDroppedSteps({step});
-        publishIndex();
-        break;
-    }
-    reportFailure(
-        fmt::format("read step '{}' of the history kept for this image; the step was left out", step->getStepName()),
-        why);
+    // The step keeps its place, its file and its line in the index. A step removed because a volume was full for a
+    // moment, or because another program held its file, would be a person's work gone for nothing; and a step that is
+    // damaged for good costs nothing by staying until the history is compacted or rolls past it.
+    step->m_ReadFailed = true;
+    reportFailure(fmt::format("read step '{}' of the history kept for this image; Undo and Redo pass over it until "
+                              "it reads again",
+                              step->getStepName()),
+                  why);
     m_Host.historyChanged();
     notifyActiveImageHistoryChanged();
     notifyHistoryUpdated();

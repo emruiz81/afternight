@@ -26,12 +26,22 @@
 #include <AfterNightEngine/Image/RawCameraMetadata.h>
 #include <AfterNightEngine/Image/ValidityDescriptor.h>
 
+#include <QProcess>
+#include <QString>
+#include <QStringList>
+
 #include <algorithm>
 #include <array>
+#include <filesystem>
 #include <fstream>
 #include <limits>
 #include <stop_token>
 #include <string>
+
+#ifndef _WIN32
+#include <sys/stat.h>
+#include <unistd.h>
+#endif
 
 namespace
 {
@@ -727,6 +737,85 @@ TEST_F(XisfStepCodecBound, ARecordLongerThanTheCardsCarryIsRefusedAndNothingIsPu
     EXPECT_TRUE(
         snapshot->write(session(), *lease, utf8Of(m_Directory.path() / "step.ansnap"), stepIdentityOf("step"), {})
             .hasValue());
+}
+
+namespace
+{
+
+/// Closes a folder to new files for as long as it lives, leaving what the folder holds readable: the owner's write
+/// permission taken away, or on Windows an entry that denies adding a file. `closed()` says whether it took.
+class FolderThatTakesNoNewFile
+{
+public:
+    explicit FolderThatTakesNoNewFile(const std::filesystem::path& folder) : m_Folder(folder)
+    {
+#ifdef _WIN32
+        // Everyone is denied adding a file or a folder to this one folder; nothing below it inherits the entry.
+        m_Changed = QProcess::execute(QStringLiteral("icacls"),
+                                      {QString::fromStdWString(m_Folder.wstring()), QStringLiteral("/deny"),
+                                       QStringLiteral("*S-1-1-0:(WD,AD)")}) == 0;
+#else
+        m_Changed = geteuid() != 0 && chmod(m_Folder.c_str(), S_IRUSR | S_IXUSR) == 0;
+#endif
+        std::ofstream probe(m_Folder / "probe.tmp", std::ios::binary);
+        m_Closed = m_Changed && !probe.is_open();
+    }
+
+    ~FolderThatTakesNoNewFile()
+    {
+        if (!m_Changed)
+        {
+            return;
+        }
+#ifdef _WIN32
+        (void)QProcess::execute(QStringLiteral("icacls"), {QString::fromStdWString(m_Folder.wstring()),
+                                                           QStringLiteral("/remove:d"), QStringLiteral("*S-1-1-0")});
+#else
+        (void)chmod(m_Folder.c_str(), S_IRWXU);
+#endif
+    }
+
+    FolderThatTakesNoNewFile(const FolderThatTakesNoNewFile&) = delete;
+    FolderThatTakesNoNewFile& operator=(const FolderThatTakesNoNewFile&) = delete;
+
+    [[nodiscard]] bool closed() const noexcept
+    {
+        return m_Closed;
+    }
+
+private:
+    std::filesystem::path m_Folder;
+    bool m_Changed = false;
+    bool m_Closed = false;
+};
+
+} // namespace
+
+// Reading a step writes nothing into the step's folder. A project on a volume that is full, or in a folder that takes
+// no new file - a share opened for reading, a disc - still gives its steps back.
+TEST_F(XisfStepCodecBound, AStepReadsFromAFolderThatTakesNoNewFile)
+{
+    const std::optional<an::consumer::ImageAsset> image = patternlessMask(64u, 48u);
+    ASSERT_TRUE(image.has_value());
+    const StepState original = stepStateOf(*image);
+    const StepCodecPtr codec = an::ui::history::xisfStepCodec(an::ui::history::StepCompression::Lz4);
+    const std::string path = utf8Of(m_Directory.path() / "step.xisf");
+    const an::ArtifactIdentity identity = stepIdentityOf("step");
+    {
+        an::Result<an::consumer::AssetReadLease> lease = image->read();
+        ASSERT_TRUE(lease.hasValue());
+        ASSERT_TRUE(codec->write(session(), *lease, path, identity, {}).hasValue());
+    }
+
+    const FolderThatTakesNoNewFile folder(m_Directory.path());
+    if (!folder.closed())
+    {
+        GTEST_SKIP() << "the folder could not be closed to new files on this host";
+    }
+    an::Result<an::consumer::ImageAsset> restored = codec->read(session(), path, identity, {});
+    ASSERT_TRUE(restored.hasValue()) << "a step did not read from a folder that takes no new file: "
+                                     << restored.status().message();
+    expectSameStep(original, stepStateOf(*restored));
 }
 
 /// What a codec says of itself, which a history names its files and a setting its choice by.

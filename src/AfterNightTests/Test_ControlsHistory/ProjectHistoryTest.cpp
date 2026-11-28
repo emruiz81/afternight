@@ -1183,13 +1183,17 @@ TEST_F(ProjectHistory, AMissingStepFileIsLeftOutAndReported)
     ASSERT_TRUE(indexSays([](const HistoryIndex& index) { return index.steps.size() == 2u; }));
 }
 
-TEST_F(ProjectHistory, AStepThatDoesNotReadIsLeftOutWhenItIsFirstRead)
+// A kept step that does not read when it is first read is passed over, and nothing of it is removed: its file stays
+// and the index goes on listing it. What kept it from reading may not be the step's own - a volume that is full, a file
+// another program holds - and a step removed for that is a person's work gone for nothing.
+TEST_F(ProjectHistory, AStepThatDoesNotReadIsPassedOverAndNothingOfItIsRemoved)
 {
     const QString file = imageFile();
     const Kept kept = keepHistory(file, 2u, 0u);
+    const QString stepPath = QDir(homeDirectory()).filePath(kept.files[1]);
     // The step's file is there and is no step any more.
     {
-        QFile damaged(QDir(homeDirectory()).filePath(kept.files[1]));
+        QFile damaged(stepPath);
         ASSERT_TRUE(damaged.open(QIODevice::WriteOnly | QIODevice::Truncate));
         damaged.write("not a step");
     }
@@ -1204,16 +1208,76 @@ TEST_F(ProjectHistory, AStepThatDoesNotReadIsLeftOutWhenItIsFirstRead)
     EXPECT_EQ(entry.stepsLeftOut, 0u);
     ASSERT_EQ(tracker.getTotalStepCount(), 3u);
 
-    // The first read of it fails: the view stays as it is, and the step leaves the history.
+    // The first read of it fails: the view stays as it is, and so does the history.
     ASSERT_TRUE(tracker.redoStep());
     ASSERT_TRUE(settleRestore(tracker));
     expectSameStep(opened, stepStateOf(*view.image));
     EXPECT_EQ(tracker.getCurrentStep(), 0u);
-    EXPECT_EQ(tracker.getTotalStepCount(), 2u);
+    EXPECT_EQ(tracker.getTotalStepCount(), 3u) << "the step that did not read left the history";
+    EXPECT_TRUE(QFileInfo::exists(stepPath)) << "the file of the step that did not read was removed";
+
+    // Redo passes over it to the step after it, and Undo back over it.
+    ASSERT_TRUE(tracker.hasRedoSteps());
     ASSERT_TRUE(tracker.redoStep());
     ASSERT_TRUE(settleRestore(tracker));
     expectSameStep(kept.states[2], stepStateOf(*view.image));
-    ASSERT_TRUE(indexSays([](const HistoryIndex& index) { return index.steps.size() == 2u; }));
+    EXPECT_EQ(tracker.getCurrentStep(), 2u);
+    ASSERT_TRUE(tracker.hasUndoSteps());
+    ASSERT_TRUE(tracker.undoStep());
+    ASSERT_TRUE(settleRestore(tracker));
+    expectSameStep(opened, stepStateOf(*view.image));
+    EXPECT_EQ(tracker.getCurrentStep(), 0u);
+
+    // The index lists the three steps still, and the file is where it was.
+    tracker.waitAllAsyncJobsDone();
+    ASSERT_TRUE(indexSays([](const HistoryIndex& index) { return index.steps.size() == 3u; }))
+        << "the index no longer lists the step that did not read";
+    EXPECT_TRUE(QFileInfo::exists(stepPath));
+}
+
+// A kept step that cannot be read just then - its file out of reach for a moment, as on a share that dropped or under a
+// program that holds it - is not taken for a damaged one: nothing is removed, and the step reads once its file is back.
+TEST_F(ProjectHistory, AStepOutOfReachForAMomentReadsOnceItIsBack)
+{
+    const QString file = imageFile();
+    const Kept kept = keepHistory(file, 2u, 0u);
+    const QString stepPath = QDir(homeDirectory()).filePath(kept.files[1]);
+    const QString away = stepPath + QStringLiteral(".away");
+
+    FakeHistoryView view;
+    view.image = makeImage(session(), 8, 6, 1, baseOf(0u));
+    const StepState opened = stepStateOf(*view.image);
+    ImageHistoryTracker tracker(view, session(), nullptr, temporary());
+    tracker.registerInitialStep("opened");
+    ASSERT_TRUE(enter(tracker, home(file)).attached);
+    ASSERT_EQ(tracker.getTotalStepCount(), 3u);
+
+    // Its file is out of reach when Redo asks for it: the view and the history stay as they are.
+    ASSERT_TRUE(QFile::rename(stepPath, away));
+    ASSERT_TRUE(tracker.redoStep());
+    ASSERT_TRUE(settleRestore(tracker));
+    expectSameStep(opened, stepStateOf(*view.image));
+    EXPECT_EQ(tracker.getCurrentStep(), 0u);
+    EXPECT_EQ(tracker.getTotalStepCount(), 3u) << "a step out of reach for a moment left the history";
+
+    // The file is back: the step reads, as the step it is.
+    ASSERT_TRUE(QFile::rename(away, stepPath));
+    ASSERT_TRUE(tracker.jumpToStep(1u));
+    ASSERT_TRUE(settleRestore(tracker));
+    expectSameStep(kept.states[1], stepStateOf(*view.image));
+    EXPECT_EQ(tracker.getCurrentStep(), 1u);
+
+    // And from then on Undo and Redo stop at it again.
+    ASSERT_TRUE(tracker.undoStep());
+    ASSERT_TRUE(settleRestore(tracker));
+    EXPECT_EQ(tracker.getCurrentStep(), 0u);
+    ASSERT_TRUE(tracker.redoStep());
+    ASSERT_TRUE(settleRestore(tracker));
+    EXPECT_EQ(tracker.getCurrentStep(), 1u) << "a step that read again is still passed over";
+    expectSameStep(kept.states[1], stepStateOf(*view.image));
+    tracker.waitAllAsyncJobsDone();
+    ASSERT_TRUE(indexSays([](const HistoryIndex& index) { return index.steps.size() == 3u; }));
+    EXPECT_TRUE(QFileInfo::exists(stepPath));
 }
 
 // ---- The identity of a file.

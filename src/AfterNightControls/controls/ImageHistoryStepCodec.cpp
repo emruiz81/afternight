@@ -33,6 +33,7 @@
 #include <AfterNightEngine/Image/ValidityMaskView.h>
 
 #include <QByteArray>
+#include <QDir>
 #include <QFile>
 #include <QString>
 #include <QUuid>
@@ -159,6 +160,29 @@ private:
         (QUuid::createUuid().toString(QUuid::Id128).left(16).toStdString() + ".record");
     const std::u8string text = record.generic_u8string();
     return std::string(text.begin(), text.end());
+}
+
+/// A path for a step's record while the step is read, in the system's temporary folder, that no other read uses.
+/// Reading a step then writes nothing into the step's own folder: a project on a volume that is full, or in a folder
+/// that takes no new file, still gives its steps back.
+[[nodiscard]] std::string recordPathForReading()
+{
+    const QString name =
+        QStringLiteral("afternight-step-%1.record").arg(QUuid::createUuid().toString(QUuid::Id128).left(16));
+    return QDir(QDir::tempPath()).filePath(name).toUtf8().toStdString();
+}
+
+/// Writes a record to a file of its own, whole.
+/// @return false when the file could not be made, written whole or closed: what is at the path is then no record.
+[[nodiscard]] bool stageRecord(const std::string& at, const QByteArray& record)
+{
+    QFile stream(QString::fromUtf8(at.data(), static_cast<qsizetype>(at.size())));
+    if (!stream.open(QIODevice::WriteOnly) || stream.write(record) != record.size() || !stream.flush())
+    {
+        return false;
+    }
+    stream.close();
+    return stream.error() == QFileDevice::NoError;
 }
 
 /// Bytes as the text a card carries: compressed, then base 64.
@@ -680,24 +704,36 @@ public:
         {
             return notAStep("the file at the step's path carries no step record");
         }
-        // The engine reads a snapshot from a file, so the record goes to one beside the step for as long as that
-        // takes.
+        // The engine reads a snapshot from a file, so the record goes to one for as long as that takes: in the
+        // temporary folder, and beside the step only when that folder takes no file. A read never needs room in the
+        // step's own folder.
         std::optional<an::ImageSnapshotContents> record;
         {
-            const ScopedFile file(recordPathBeside(path));
-            QFile stream(QString::fromUtf8(file.path().data(), static_cast<qsizetype>(file.path().size())));
-            if (!stream.open(QIODevice::WriteOnly) || stream.write(*snapshot) != snapshot->size())
+            ScopedFile file(recordPathForReading());
+            bool staged = stageRecord(file.path(), *snapshot);
+            std::optional<ScopedFile> beside;
+            if (!staged)
+            {
+                beside.emplace(recordPathBeside(path));
+                staged = stageRecord(beside->path(), *snapshot);
+            }
+            if (!staged)
             {
                 return refusal(an::ErrorCode::ExternalFailure, "the step's record could not be staged",
                                "StepCodec::read");
             }
-            stream.close();
-            an::Result<an::ImageSnapshotContents> contents =
-                an::readImageSnapshot(scope->engine(), scope->execution(), file.path());
+            an::Result<an::ImageSnapshotContents> contents = an::readImageSnapshot(
+                scope->engine(), scope->execution(), beside.has_value() ? beside->path() : file.path());
             if (!contents.hasValue())
             {
-                return contents.status().code() == an::ErrorCode::Cancelled ? contents.status()
-                                                                            : notAStep("the step's record is damaged");
+                // Only a record that is not one is the step's own fault. A read that was stopped, or that the host
+                // could not carry out just then, is said as what it is: the step may read the next time.
+                const an::ErrorCode code = contents.status().code();
+                if (code == an::ErrorCode::InvalidData || code == an::ErrorCode::Unsupported)
+                {
+                    return notAStep("the step's record is damaged");
+                }
+                return contents.status();
             }
             record.emplace(std::move(*contents));
         }

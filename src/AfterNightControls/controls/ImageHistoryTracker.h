@@ -102,9 +102,13 @@ public:
 
     QDateTime m_CreationTime;
 
-    /// Whether the step was given back by a home's index rather than recorded by this history: one whose file does
-    /// not read is then left out.
+    /// Whether the step was given back by a home's index rather than recorded by this history.
     bool m_Stored = false;
+
+    /// Whether a read of this kept step failed in this session. Undo and Redo pass over such a step until it reads
+    /// again; nothing of it is removed, because what kept it from reading may not be the step's own - a volume that
+    /// is full, a file another program holds, a share that dropped - and the next session lists it again.
+    bool m_ReadFailed = false;
 
 private:
     friend class ImageHistoryTracker;
@@ -328,7 +332,11 @@ private:
     void publishIndex();
     void refreshFileIdentity();
     void noteStateTheFileEquals();
-    void leaveOutStoredStep(const ImageHistoryStepSPtr& step, const std::string& why);
+    void passOverStoredStep(const ImageHistoryStepSPtr& step, const std::string& why);
+    // The step Undo goes back to and the one Redo goes on to, as indexes among the initial state and the steps: the
+    // nearest whose read did not fail in this session.
+    [[nodiscard]] std::optional<size_t> stepToUndoTo() const;
+    [[nodiscard]] std::optional<size_t> stepToRedoTo() const;
     // The first step a compaction keeps and the last, as indexes among the initial state and the steps.
     [[nodiscard]] std::pair<size_t, size_t> compactionRange(const an::ui::history::HistoryCompaction& what) const;
 

@@ -54,7 +54,7 @@
 ///
 /// **A step is not flushed to stable storage** (`StepDurability::CloseOnly`), in a project or not: it is published
 /// whole or not at all against a crash of the process, and a power cut within the seconds the system takes to write it
-/// out may leave a step that does not read - which a later session leaves out of the history and reports. Flushing
+/// out may leave a step that does not read - which a later session passes over and reports, removing nothing. Flushing
 /// each step costs the edit that waits for it, and the choice is the one a step's checksum was decided by: the write's
 /// time comes first. `StepDurability::Flushed` is what turning that choice round takes.
 ///

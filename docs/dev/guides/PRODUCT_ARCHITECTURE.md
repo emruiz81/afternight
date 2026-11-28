@@ -634,8 +634,8 @@ may hold both kinds and a step written under one compression reads under any oth
   for it: for a 60-megapixel Float32 step under LZ4, 94 to 129 ms in grey and 273 to 382 ms in colour, and
   uncompressed 71 to 115 ms and 194 to 319 ms (`StepCodecCost.Flushing*`). The write's time comes first, as it did
   for the checksum, in a project as outside one. What a power cut can cost is a step written in the seconds before
-  it: one that does not read when a later session first reads it is left out of the history and reported, and the
-  image's own file is never the history's to write.
+  it: one that does not read when a later session first reads it is passed over by Undo and Redo and reported, and
+  the image's own file is never the history's to write.
 
 `StepCodecFidelity.*` holds every codec to the same cases - each of the eight representations in grey and in
 colour, the description, every metadata object with cards no container spells, the mask, the identity - so a codec
@@ -682,8 +682,17 @@ knows homes and nothing of projects.
   behind it and the ones left unsaved ahead of it, nothing is restored and the view is not marked as changed
   (`ProjectHistory.ReopenShowsTheFileWithTheSavedStepCurrent`). An edit made from there is an edit made after an
   undo. When the step the file equals is no longer kept - the history rolled past it, or its file is gone - the
-  opened state stands where it was. A step whose file is gone is left out as the history is attached; one that does
-  not read is left out when it is first read; either is said once and the others stand. When the identity differs,
+  opened state stands where it was. A step whose file is gone is left out as the history is attached. One whose
+  read fails when it is first read is passed over by Undo and Redo for the session (`m_ReadFailed`,
+  `stepToUndoTo`, `stepToRedoTo`) and nothing of it is removed: it keeps its place, its file and its line in the
+  index, because what kept it from reading may not be the step's own - a volume that is full, a file another program
+  holds, a share that dropped - and a step removed for that is work gone for nothing. It is a step like the others
+  again as soon as a read of it succeeds, in this session or the next
+  (`ProjectHistory.AStepThatDoesNotReadIsPassedOverAndNothingOfItIsRemoved`,
+  `.AStepOutOfReachForAMomentReadsOnceItIsBack`). For the same reason reading a step writes nothing into the step's
+  folder: its record is staged in the temporary folder, and beside the step only when that takes no file
+  (`XisfStepCodecBound.AStepReadsFromAFolderThatTakesNoNewFile`). Either is said once and the others stand. When the
+  identity differs,
   or the index does not read, the kept history is set aside whole in a folder of its own under
   `kDetachedHistoryFolder`, where its steps still open as images, the person is told, and a new history starts.
 - **Saving.** The history hears its view's saves (`fileSaved`) and whether the view shows its file
