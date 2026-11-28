@@ -608,6 +608,7 @@ ObservatoryWindow::ObservatoryWindow(an::ui::shell::ApplicationCore& core)
     TaskPresenter::Hooks taskHooks;
     taskHooks.tasksChanged = [this]() {
         refreshTaskPages();
+        followShownTaskTarget();
         updateRail();
         refreshPendingChips();
         updateTaskActions();
@@ -4289,6 +4290,37 @@ void ObservatoryWindow::showTaskPage(const an::ui::shell::TaskId id)
         impl.statusLine->showImageInfo(canvas);
         impl.statusLine->showZoom(canvas);
     }
+}
+
+void ObservatoryWindow::followShownTaskTarget()
+{
+    Impl& impl = *m_impl;
+    if (impl.shownTask == 0u || !impl.tasks)
+    {
+        return;
+    }
+    const an::ui::shell::Task* const task = impl.tasks->model().task(impl.shownTask);
+    TaskPage* const page = taskPage(impl.shownTask);
+    an::ui::shell::ViewService& views = impl.core.viewService();
+    if (task == nullptr || page == nullptr || !task->singleTarget || task->target.isNull() ||
+        views.subjectView() == task->target.data())
+    {
+        return;
+    }
+    // The task shown was pointed at another image: the page named its target once, as it was shown, and the rail and
+    // the header alone heard of the change, so Undo and Save as went on acting on the image the task had left while
+    // its canvas showed the new one. The new target is the active view and the subject, and the page's views are bound
+    // to it, as showing the page binds them.
+    ImageViewControl* const target = task->target.data();
+    const an::ui::ProcessPageLayout* const layout = task->process ? task->process->pageLayout() : nullptr;
+    ImageViewControl* const canvas = layout != nullptr ? layout->previewView() : nullptr;
+    if (views.getActiveImageViewControl() != target)
+    {
+        views.setActiveImageViewControl(target);
+    }
+    views.setTaskSubject(target, canvas);
+    page->bindViews(canvas, target);
+    impl.core.actionState().updateActiveImageActions();
 }
 
 void ObservatoryWindow::leaveTaskPage()

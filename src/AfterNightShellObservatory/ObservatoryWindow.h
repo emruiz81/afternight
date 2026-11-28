@@ -415,6 +415,9 @@ private:
     bool adoptTaskPage(TopLevelProcessBaseControl& process);
     /// Shows a task's page: the place shown before is kept to go back to, the subject and the readout follow the task.
     void showTaskPage(an::ui::shell::TaskId id);
+    /// Names the shown task's target as the subject again once the task was pointed at another image: the new target
+    /// is the active view, and the page's views are bound to it.
+    void followShownTaskTarget();
     /// The centre shows no task's page any more: the actions and the readout follow the active view again.
     void leaveTaskPage();
     /// Puts a task away, as its process asked: its page leaves the centre for the place shown before, or the window it

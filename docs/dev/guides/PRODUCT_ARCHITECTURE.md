@@ -2431,7 +2431,9 @@ a task's page makes its target the active view and names the target and the prev
 (`setTaskSubject`): the image actions act on the target and the looking ones - the zoom, the fit - on the canvas
 (`ImageOperationsCoordinator::Dependencies::lookingViewControl`); Close, Close All Others and Maximize View are
 withdrawn (`ActionStateCoordinator::Dependencies::taskShown`), since an image is closed from its workspace and a task by
-its own Close or Esc. The readout follows the task's preview through a `tasks/TaskReadoutSource` - the frames the
+its own Close or Esc. A task pointed at another image - another one chosen in its Target image - names its new target
+the same way (`ObservatoryWindow::followShownTaskTarget`, from the task model's change): the page named its target once,
+as it was shown, so Undo and Save as went on acting on the image the task had left while its canvas showed the new one. The readout follows the task's preview through a `tasks/TaskReadoutSource` - the frames the
 preview shows, told by `ImageRTPreviewControl::setPreviewFrameListener`, against the target's image - into the page's
 compact readout; leaving the page gives the actions and the readout back to the active view. The source never calls
 the process as it goes: the task model hears of a window as its base class is destroyed, after its preview's part is,

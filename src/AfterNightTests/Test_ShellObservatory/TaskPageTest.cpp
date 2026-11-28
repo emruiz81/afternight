@@ -1613,6 +1613,41 @@ TEST_F(TaskSubject, AnImageMadeUnderThePageIsNotWhatTheActionsActOn)
     QFile::remove(path);
 }
 
+// A task pointed at another image - another one chosen in its Target image - takes the image actions with it: what
+// acts on an image acts on the new target, which is the active view, and Save as names it.
+TEST_F(TaskSubject, AChangeOfTheTasksTargetMovesWhatTheActionsActOn)
+{
+    ImageViewControl* const first = openView(QStringLiteral("subject-first"), 0.2f);
+    ImageViewControl* const second = openView(QStringLiteral("subject-second"), 0.7f);
+    ASSERT_TRUE(first != nullptr && second != nullptr);
+    core().viewService().setActiveImageViewControl(first);
+    settle();
+    auto* const process = dynamic_cast<ImageProcessControl*>(launch(kCurves));
+    ASSERT_NE(process, nullptr);
+    ASSERT_TRUE(idle(process));
+    ASSERT_EQ(core().viewService().subjectView(), first);
+
+    process->changeTargetViewControl(second);
+    settle();
+    ASSERT_TRUE(idle(process));
+    ASSERT_TRUE(window().isTaskPageShown());
+    ASSERT_EQ(process->processTarget(), second);
+    EXPECT_EQ(core().viewService().subjectView(), second)
+        << "the image actions act on the image the task was pointed away from";
+    EXPECT_EQ(core().viewService().getActiveImageViewControl(), second);
+
+    const QString path = QDir(QDir::tempPath()).filePath(QStringLiteral("observatory-task-moved.fits"));
+    QFile::remove(path);
+    an::tests::app::Answered dialog;
+    an::tests::app::chooseInTheNextFileDialog({path}, &dialog);
+    core().actions().action(actionIds::kSaveAs)->trigger();
+    EXPECT_TRUE(dialog.seen);
+    EXPECT_TRUE(an::tests::app::processEventsUntil([&]() { return QFileInfo::exists(path); }, 20000));
+    EXPECT_TRUE(dialog.title.contains(QStringLiteral("subject-second")))
+        << "Save as acted on the image the task left: " << dialog.title.toStdString();
+    QFile::remove(path);
+}
+
 // On a page Close, Close All Others and Maximize View are withdrawn, and offered again when the page is left.
 TEST_F(TaskSubject, CloseAndMaximizeViewAreWithdrawn)
 {
