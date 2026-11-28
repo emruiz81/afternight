@@ -1977,6 +1977,14 @@ task's target. While a menu `ViewMenuBuilder` fills is open the subject is that 
 (`ViewService::setMenuSubject`), no task counts as shown, so what a task's page withdraws is offered for it, and the
 actions' states follow; the subject is given back after the entry chosen has run (`endMenuSubject`: a menu triggers
 its entry once it has hidden). A task's own canvas and target, and a view that is no listed image, stay the task's.
+**The workspace on screen holds the active view.** A workspace's page binds its toolbar and its history strip to an
+image of its own, and the actions and the readout follow the active view: showing a workspace from the rail therefore
+makes the image its chrome shows the active one when the active one is not docked in it
+(`ObservatoryWindow::activateAViewOf`), and so does the close of the active image, whose successor the view manager
+takes from a map keyed by address. Without it the strip showed one image while Undo, Close and Save as acted on
+another, in a workspace that was not on screen. Making a view active brings its tab forward, so only an image whose
+tab is already in front is chosen - the one the chrome shows, else the first such - and showing a workspace changes no
+arrangement: a project's tabs come back with the one that was in front still in front (`ProjectLayout.RoundTrip`).
 `services/ProcessLaunchService.h` launches the registry's processes - one that acts on an image acts on the subject
 view - prepares an extension's environment before it launches the extension's process, and lists the extensions once
 each, by name (`extensionFamilies`). `services/ExtensionService.h` is the installed extensions: it registers the

@@ -418,6 +418,45 @@ TEST_F(Workspaces, TheOnlyWorkspaceWithEveryImageFloatingShowsTheFloatingPage)
     settle();
 }
 
+// A workspace shown from the rail takes the image actions with it: one of its own images becomes the active view, so
+// what acts on the active image - Undo, Close, Save as, the readout - acts on an image of the workspace on screen and
+// not on one of the workspace that was left. When the active image closes, the next is one of the workspace on screen
+// too.
+TEST_F(Workspaces, AWorkspaceShownMakesOneOfItsImagesTheActiveOne)
+{
+    ImageViewControl* const inFirst = openView(QStringLiteral("workspaces-active-first"));
+    ASSERT_NE(inFirst, nullptr);
+    const QString first = host().ids().front();
+    const QString second = newWorkspace();
+    ImageViewControl* const inSecond = openView(QStringLiteral("workspaces-active-second"));
+    ASSERT_NE(inSecond, nullptr);
+    ASSERT_EQ(host().workspaceOf(*inFirst), first);
+    ASSERT_EQ(host().workspaceOf(*inSecond), second);
+    ASSERT_EQ(core().viewService().getActiveImageViewControl(), inSecond);
+
+    clickWorkspace(first);
+    settle();
+    ASSERT_EQ(host().shown(), first);
+    EXPECT_EQ(core().viewService().getActiveImageViewControl(), inFirst)
+        << "the workspace on screen shows one image and the actions act on another";
+    clickWorkspace(second);
+    settle();
+    EXPECT_EQ(core().viewService().getActiveImageViewControl(), inSecond);
+
+    // The active image closes: the next active one is in the workspace on screen, whatever the others' order.
+    for (int round = 0; round < 4; ++round)
+    {
+        ImageViewControl* const passing = openView(QStringLiteral("workspaces-active-passing-%1").arg(round));
+        ASSERT_NE(passing, nullptr);
+        ASSERT_EQ(host().workspaceOf(*passing), second);
+        core().viewService().removeViewControl(passing, true);
+        settle();
+        ASSERT_EQ(host().shown(), second);
+        EXPECT_EQ(core().viewService().getActiveImageViewControl(), inSecond)
+            << "the image made active after a close is not in the workspace on screen";
+    }
+}
+
 // With no image open Home is shown: the last image closed shows it, and the workspace's icon leaves it there while the
 // window has one workspace.
 TEST_F(Workspaces, WithNoImageHomeIsShown)

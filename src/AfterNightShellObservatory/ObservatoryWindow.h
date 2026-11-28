@@ -392,6 +392,9 @@ private:
     void closeLeftEmptyWorkspaces();
     void showDockAreasForADrag();
     void showWorkspace(const QString& id);
+    /// Makes an image docked in the workspace on screen the active view when the active one is not one of them: the
+    /// one the workspace's chrome shows, else its first. Nothing while a task's page names what the actions act on.
+    void activateAViewOf(const QString& workspaceId);
     void newWorkspace();
     void renameWorkspace(const QString& id);
     void moveWorkspaceToNewWindow(const QString& id);

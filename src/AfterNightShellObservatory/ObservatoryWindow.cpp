@@ -2071,6 +2071,11 @@ void ObservatoryWindow::viewRemoved(ImageViewControl& view)
     }
     refreshViewSelector();
     updateWorkspacePage();
+    // When the view that went was the active one, the next is an image of the workspace on screen.
+    if (isWorkspaceShown())
+    {
+        activateAViewOf(impl.workspaces->shown());
+    }
     placeChanged();
 }
 
@@ -3112,6 +3117,48 @@ void ObservatoryWindow::showWorkspace(const QString& id)
     }
     impl.workspaces->setCurrent(id);
     showViews();
+    activateAViewOf(id);
+}
+
+void ObservatoryWindow::activateAViewOf(const QString& workspaceId)
+{
+    Impl& impl = *m_impl;
+    an::ui::shell::ViewService& views = impl.core.viewService();
+    WorkspacePage* const page = impl.workspaces->page(workspaceId);
+    // A task's page names what the actions act on, and a workspace that is not on screen shows nothing.
+    if (page == nullptr || views.hasTaskSubject() || !isWorkspaceShown() || impl.workspaces->shown() != workspaceId)
+    {
+        return;
+    }
+    const std::vector<ImageViewControl*> docked =
+        impl.workspaces->dockedViews(workspaceId, views.getListOfViewControls());
+    const auto holds = [&docked](const ImageViewControl* view) {
+        return view != nullptr && std::find(docked.begin(), docked.end(), view) != docked.end();
+    };
+    if (docked.empty() || holds(views.getActiveImageViewControl()))
+    {
+        return;
+    }
+    // The workspace on screen shows its own image in its toolbar and its history strip, while the active view - what
+    // Undo, Close, Save as and the readout follow - was still an image of the workspace that was left, or whichever
+    // image the list held first once the active one had closed. The one its chrome shows becomes the active one, when
+    // it is in front; else the first that is. Making a view active brings its tab forward, so one behind another tab is
+    // never chosen: showing a workspace changes no arrangement.
+    const auto inFront = [](ImageViewControl* view) {
+        const KDDockWidgets::Core::DockWidget* const dock =
+            view != nullptr && view->getDockWidget() != nullptr ? view->getDockWidget()->dockWidget() : nullptr;
+        return dock != nullptr && dock->isCurrentTab();
+    };
+    ImageViewControl* const bound = page->binder().toolbarView();
+    ImageViewControl* wanted = holds(bound) && inFront(bound) ? bound : nullptr;
+    for (std::size_t at = 0; wanted == nullptr && at < docked.size(); ++at)
+    {
+        wanted = inFront(docked[at]) ? docked[at] : nullptr;
+    }
+    if (wanted != nullptr)
+    {
+        views.setActiveImageViewControl(wanted);
+    }
 }
 
 void ObservatoryWindow::newWorkspace()
