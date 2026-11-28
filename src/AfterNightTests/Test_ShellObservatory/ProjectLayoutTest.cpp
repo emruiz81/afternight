@@ -501,6 +501,54 @@ TEST_F(ProjectLayout, AnImageThatDidNotOpenKeepsItsPlaceForTheNextOpening)
     EXPECT_EQ(flows().missingImagesMessage(), nullptr) << "an image that opened was said missing";
 }
 
+// Locate... on a file that is already another image of the project changes nothing. The record of an image saved
+// over another gives way, which is right for Save as; a person who answers Locate... with a file the project already
+// holds chose the wrong file, and giving way would erase that image's record and the views listed for it and leave
+// its undo history listed by nothing.
+TEST_F(ProjectLayout, LocatingAFileThatIsAnotherImageOfTheProjectChangesNothing)
+{
+    const QString folder = makeProject(QStringLiteral("Located Wrong"));
+    ImageViewControl* const held = openInProject(QStringLiteral("located/held.fits"));
+    ImageViewControl* const lost = openInProject(QStringLiteral("located/lost.fits"));
+    ASSERT_TRUE(held != nullptr && lost != nullptr);
+    settleProjects();
+    const QString heldFile = QDir::cleanPath(held->document().names().sourcePath);
+    const QString lostFile = QDir::cleanPath(lost->document().names().sourcePath);
+    const QString heldId = projects().imageFor(heldFile)->id;
+    const QString lostId = projects().imageFor(lostFile)->id;
+    closeProject();
+    ASSERT_TRUE(views().empty());
+    ASSERT_TRUE(QFile::rename(lostFile, lostFile + QStringLiteral(".gone")));
+
+    openProject(folder);
+    ASSERT_TRUE(projects().isOpen());
+    QMessageBox* const said = flows().missingImagesMessage();
+    ASSERT_NE(said, nullptr);
+    auto* const locate = said->findChild<QPushButton*>(QStringLiteral("projectLocateImages"));
+    ASSERT_NE(locate, nullptr);
+    // The person answers with the file of the image the project still holds.
+    flows().setFileChooser(
+        [&](QWidget*, const QString&, const QString&) { return QDir::toNativeSeparators(heldFile); });
+    locate->click();
+    settleProjects();
+
+    ASSERT_NE(projects().image(heldId), nullptr) << "the record of the image whose file was chosen was erased";
+    EXPECT_EQ(projects().image(heldId)->path, heldFile);
+    ASSERT_NE(projects().image(lostId), nullptr);
+    EXPECT_EQ(projects().image(lostId)->path, lostFile) << "the missing image took another image's file";
+    EXPECT_EQ(projects().current()->images.size(), 2u);
+    EXPECT_FALSE(layout().workspaceOf(heldId).isEmpty()) << "the views listed for the other image were forgotten";
+    // It is said, over the window.
+    QMessageBox* const refused = flows().locateRefusalMessage();
+    ASSERT_NE(refused, nullptr) << "a file that is another image was refused without a word";
+    EXPECT_EQ(refused->windowModality(), Qt::WindowModal);
+    EXPECT_TRUE(refused->text().contains(QStringLiteral("held.fits"))) << refused->text().toStdString();
+    EXPECT_TRUE(refused->informativeText().contains(QStringLiteral("lost.fits")))
+        << refused->informativeText().toStdString();
+    refused->close();
+    flows().setFileChooser({});
+}
+
 // An image whose file is gone is left out and said once - one message, with Locate... and Remove from the project -
 // and the others open where they were. Locate... takes the project's record to the file's new place, and the image
 // opens in the workspace it was in.

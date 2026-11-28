@@ -414,6 +414,15 @@ public:
     ///         not be written.
     bool setImagePath(const QString& imageId, const QString& filePath);
 
+    /// Takes the record of an image whose file was not found to where the file is now, as a person answers where it
+    /// is. A file that is another image of the project is refused and nothing changes: the person chose the wrong
+    /// file, and that image's record does not give way to it as it does to an image saved over it (`setImagePath`).
+    ///
+    /// @param takenBy told the id of the image the file already is, when it is refused for that; may be null.
+    /// @return false with no project open, for an id it does not hold, for an empty path, for a file that is another
+    ///         image of the project, or when the document could not be written.
+    bool relocateImage(const QString& imageId, const QString& filePath, QString* takenBy = nullptr);
+
     /// Where an image's file is now. An image that lies in the project's folder is the project's own: its path from
     /// the folder comes first, so a project that was copied or renamed opens its own files and not the ones still at
     /// the recorded place. An image outside the folder is referenced where it is: its recorded path while a file is

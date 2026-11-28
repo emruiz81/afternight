@@ -1037,6 +1037,27 @@ bool ProjectService::setImagePath(const QString& imageId, const QString& filePat
     return true;
 }
 
+bool ProjectService::relocateImage(const QString& imageId, const QString& filePath, QString* takenBy)
+{
+    Impl& impl = *m_impl;
+    const QString path = cleaned(filePath);
+    const qsizetype index = impl.indexOfId(imageId);
+    if (index < 0 || path.isEmpty())
+    {
+        return false;
+    }
+    const qsizetype other = impl.indexOfFile(path);
+    if (other >= 0 && other != index)
+    {
+        if (takenBy != nullptr)
+        {
+            *takenBy = impl.document->images[static_cast<std::size_t>(other)].id;
+        }
+        return false;
+    }
+    return setImagePath(imageId, path);
+}
+
 QString ProjectService::locateImage(const QString& imageId)
 {
     Impl& impl = *m_impl;

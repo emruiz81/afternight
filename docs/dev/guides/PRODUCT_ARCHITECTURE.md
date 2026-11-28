@@ -2761,7 +2761,10 @@ and shows the workspace used last. A name of the layout stands for the view open
 under that name. An image whose file is at neither its recorded path nor its path from the project's folder is left
 out, the layout closes up its place, and the images left out are said once, in one message over the window:
 `Locate...` asks where each is now, takes the project's record there and opens it in its workspace, and `Remove from
-the project` forgets them. **An image that did not open keeps its place.** A save lists the views there are, so the
+the project` forgets them. A file chosen for `Locate...` that is already another image of the project is refused and
+said, and nothing changes (`ProjectService::relocateImage`): the rule that makes a record give way to an image saved
+over it (`setImagePath`) was written for Save as, and applied to a wrong answer it erased the other image's record
+and the views listed for it, with no question, and left its undo history listed by nothing. **An image that did not open keeps its place.** A save lists the views there are, so the
 store keeps the recorded views a restore left out - the images not found, and the ones no view arrived for - and
 writes them back with the views there are, each in the workspace it was in, until its image is shown or is no longer
 the project's (`ProjectLayoutStore::save`). Written without them, the record lost every image that did not open: a

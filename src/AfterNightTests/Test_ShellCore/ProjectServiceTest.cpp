@@ -952,6 +952,48 @@ TEST(ProjectServiceSource, OwnsNoWidgetAndShowsNoDialog)
     }
 }
 
+// A missing image's record is taken to where its file is now, as a person answers Locate... - but not to a file that is
+// another image of the project: that image's record does not give way to it, as it does to an image saved over it, and
+// nothing changes.
+TEST_F(ProjectServiceCase, AMissingImageIsNotRelocatedOntoAnotherImagesFile)
+{
+    make(QStringLiteral("Relocated"));
+    touch(under(QStringLiteral("Captures/held.fits")));
+    touch(under(QStringLiteral("Captures/lost.fits")));
+    touch(under(QStringLiteral("Captures/found.fits")));
+    const ProjectImage* const held =
+        m_service->addImage(under(QStringLiteral("Captures/held.fits")), ProjectImageKind::Image);
+    ASSERT_NE(held, nullptr);
+    const QString heldId = held->id;
+    const ProjectImage* const lost =
+        m_service->addImage(under(QStringLiteral("Captures/lost.fits")), ProjectImageKind::Image);
+    ASSERT_NE(lost, nullptr);
+    const QString lostId = lost->id;
+    ASSERT_TRUE(m_service->setWorkspaces(
+        {an::ui::shell::ProjectWorkspace{
+            .id = QStringLiteral("workspace-1"),
+            .name = QStringLiteral("One"),
+            .views = {an::ui::shell::ProjectWorkspaceView{heldId, QStringLiteral("an.view.held")}}}},
+        {}));
+
+    QString takenBy;
+    EXPECT_FALSE(m_service->relocateImage(lostId, under(QStringLiteral("Captures/held.fits")), &takenBy));
+    EXPECT_EQ(takenBy, heldId);
+    ASSERT_NE(m_service->image(heldId), nullptr) << "the image whose file was chosen lost its record";
+    EXPECT_EQ(m_service->image(lostId)->path, under(QStringLiteral("Captures/lost.fits")));
+    ASSERT_EQ(m_service->current()->workspaces.size(), 1u);
+    EXPECT_EQ(m_service->current()->workspaces.front().views.size(), 1u) << "its views were forgotten";
+
+    // Its own file, where it is now, is taken.
+    takenBy.clear();
+    EXPECT_TRUE(m_service->relocateImage(lostId, under(QStringLiteral("Captures/found.fits")), &takenBy));
+    EXPECT_TRUE(takenBy.isEmpty());
+    EXPECT_EQ(m_service->image(lostId)->path, under(QStringLiteral("Captures/found.fits")));
+    EXPECT_FALSE(
+        m_service->relocateImage(QStringLiteral("no-such-image"), under(QStringLiteral("Captures/found.fits"))));
+    EXPECT_FALSE(m_service->relocateImage(lostId, QString()));
+}
+
 // An image's record follows its file to another name, and an image that already was that file gives way to it.
 TEST_F(ProjectServiceCase, AnImagesRecordFollowsItsFile)
 {

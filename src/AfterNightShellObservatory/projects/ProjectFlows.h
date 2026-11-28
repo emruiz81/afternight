@@ -165,6 +165,10 @@ public:
     /// The message a refusal is said in while it is open; null otherwise.
     [[nodiscard]] QMessageBox* refusalMessage() const noexcept;
 
+    /// The message a file chosen for Locate... that is already another image of the project is said in while it is
+    /// open; null otherwise.
+    [[nodiscard]] QMessageBox* locateRefusalMessage() const noexcept;
+
     /// Fills the switcher's menu: the open project, the ones used last, New project..., Open project... and Close
     /// project.
     void fillSwitcherMenu(QMenu& menu);
@@ -194,6 +198,7 @@ private:
     QPointer<an::ui::NewProjectDialog> m_dialog;
     QPointer<QMessageBox> m_refusal;
     QPointer<QMessageBox> m_missing;
+    QPointer<QMessageBox> m_locateRefusal;
     std::optional<an::ui::shell::ProjectOutcome> m_restoreRefusal;
     std::size_t m_subscription = 0;
 };

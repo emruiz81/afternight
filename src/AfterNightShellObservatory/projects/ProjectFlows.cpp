@@ -156,6 +156,11 @@ QMessageBox* ProjectFlows::refusalMessage() const noexcept
     return m_refusal.data();
 }
 
+QMessageBox* ProjectFlows::locateRefusalMessage() const noexcept
+{
+    return m_locateRefusal.data();
+}
+
 void ProjectFlows::newProject()
 {
     if (!m_dialog.isNull())
@@ -518,10 +523,37 @@ void ProjectFlows::locateMissingImages(const std::vector<an::ui::shell::ProjectM
             // The person stopped: the others are asked about the next time the project opens.
             break;
         }
-        // The project's record follows the file, and the image opens where the project had it.
-        if (projects.setImagePath(image.imageId, found) && m_hooks.openImage)
+        // The project's record follows the file, and the image opens where the project had it. A file that is another
+        // image of the project is the wrong file: nothing changes, and it is said.
+        QString takenBy;
+        if (projects.relocateImage(image.imageId, found, &takenBy))
         {
-            m_hooks.openImage(QDir::cleanPath(QDir::fromNativeSeparators(found)), image.imageId);
+            if (m_hooks.openImage)
+            {
+                m_hooks.openImage(QDir::cleanPath(QDir::fromNativeSeparators(found)), image.imageId);
+            }
+        }
+        else if (!takenBy.isEmpty())
+        {
+            if (!m_locateRefusal.isNull())
+            {
+                m_locateRefusal->close();
+            }
+            auto* const box = new QMessageBox(&m_window);
+            box->setObjectName(QStringLiteral("projectLocateRefusalMessage"));
+            box->setAttribute(Qt::WA_DeleteOnClose);
+            box->setWindowModality(Qt::WindowModal);
+            box->setIcon(QMessageBox::Warning);
+            box->setWindowTitle(tr("Project"));
+            box->setText(tr("'%1' is already an image of this project.").arg(QFileInfo(found).fileName()));
+            box->setInformativeText(tr("'%1' was not located. Choose its own file, or remove it from the project.")
+                                        .arg(QFileInfo(image.path).fileName()));
+            box->setStandardButtons(QMessageBox::Close);
+            an::ui::applyModernMessageBoxButtonRoles(*box);
+            m_locateRefusal = box;
+            box->open();
+            // The others are asked about the next time the project opens.
+            break;
         }
     }
 }
