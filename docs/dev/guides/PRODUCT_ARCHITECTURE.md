@@ -2342,8 +2342,10 @@ the strips, which tells a tab's view by its dock widget); `F11` maximizes and `F
 maximized the layout is not the person's to change: Lock, Unlock, Group and Split are withdrawn, and once it is
 restored the lock offers what the layout is not - Lock while it is free, Unlock while it is locked - where 1.1 offered
 neither until its tool bar's button was used. With every image floating the only workspace lists them
-(`pages/FloatingImagesPage`: a picture, the full name and `Dock here` a row, `Dock all here`, `Open file...`). The
-status line gains the selector of the active view, the readout's button and the Console chip; files dropped on the
+(`pages/FloatingImagesPage`: a picture, the full name and `Dock here` a row, `Dock all here`, `Open file...`). A row
+is made once for its image and its picture taken when it is made and when the page comes into view: the page is
+refreshed whenever the active view changes - every press on an image - and remade, each press grabbed a picture of
+every floating image, and each image that arrived grabbed the ones before it. The status line gains the selector of the active view, the readout's button and the Console chip; files dropped on the
 window open through the core's `FileDropHandler`; and `interface/lockLayoutByDefault` locks the layout at the start.
 
 The top bar (`chrome/TopBar`) holds, from the left, the logo (drawn in its Night form under Night), the project

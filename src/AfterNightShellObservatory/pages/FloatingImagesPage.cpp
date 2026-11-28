@@ -12,8 +12,10 @@
 #include <QLabel>
 #include <QPixmap>
 #include <QPushButton>
+#include <QShowEvent>
 #include <QVBoxLayout>
 
+#include <algorithm>
 #include <utility>
 
 namespace an::ui::observatory
@@ -68,57 +70,101 @@ FloatingImagesPage::FloatingImagesPage(Dependencies dependencies, QWidget* paren
 
 void FloatingImagesPage::setViews(const std::vector<ImageViewControl*>& views)
 {
-    while (QLayoutItem* item = m_rows->takeAt(0))
-    {
-        if (QLayout* const row = item->layout())
-        {
-            while (QLayoutItem* part = row->takeAt(0))
-            {
-                delete part->widget();
-                delete part;
-            }
-        }
-        delete item;
-    }
+    // The rows of images still listed are kept; a row whose image went, or that another image now has the address
+    // of, goes.
+    std::vector<Row> held = std::move(m_rowsShown);
+    m_rowsShown.clear();
     m_views = views;
-    m_dockHere.clear();
-    m_names.clear();
+    for (ImageViewControl* const view : m_views)
+    {
+        const auto kept = std::find_if(
+            held.begin(), held.end(), [view](const Row& row) { return !row.view.isNull() && row.view.data() == view; });
+        Row row;
+        if (kept != held.end())
+        {
+            row = *kept;
+            held.erase(kept);
+        }
+        else
+        {
+            row.view = view;
+            row.line = new QWidget(this);
+            auto* layout = new QHBoxLayout(row.line);
+            layout->setContentsMargins(0, 0, 0, 0);
+            layout->setSpacing(an::ui::parts::kTopBarGap);
+            row.picture = new QLabel(row.line);
+            row.picture->setFixedSize(kPictureSide, kPictureSide);
+            row.picture->setAlignment(Qt::AlignCenter);
+            layout->addWidget(row.picture);
+            row.name = new QLabel(row.line);
+            layout->addWidget(row.name, 1);
+            row.dockHere = new QPushButton(tr("Dock here"), row.line);
+            const QPointer<ImageViewControl> docked(view);
+            connect(row.dockHere, &QPushButton::clicked, this, [this, docked]() {
+                if (!docked.isNull() && m_dependencies.dockHere)
+                {
+                    m_dependencies.dockHere(*docked);
+                }
+            });
+            layout->addWidget(row.dockHere);
+            takePicture(row);
+        }
+        row.name->setText(QString::fromUtf8(view->getUniqueName()));
+        row.name->setToolTip(row.name->text());
+        m_rowsShown.push_back(row);
+    }
+    for (const Row& gone : held)
+    {
+        gone.line->hide();
+        gone.line->deleteLater();
+    }
+    // The rows in the order given: laid out again only when it changed.
+    bool inOrder = m_rows->count() == static_cast<int>(m_rowsShown.size());
+    for (std::size_t index = 0; inOrder && index < m_rowsShown.size(); ++index)
+    {
+        inOrder = m_rows->itemAt(static_cast<int>(index))->widget() == m_rowsShown[index].line;
+    }
+    if (!inOrder)
+    {
+        for (const Row& row : m_rowsShown)
+        {
+            m_rows->removeWidget(row.line);
+        }
+        for (const Row& row : m_rowsShown)
+        {
+            m_rows->addWidget(row.line);
+        }
+    }
+
     // Floating images are listed to be docked here; with none the workspace is empty, and an image is dragged here.
     const bool floating = !m_views.empty();
     m_title->setText(floating ? tr("The images of this workspace are floating") : tr("This workspace is empty"));
     m_hint->setText(floating ? tr("or drag a window back here") : tr("or drag an image here"));
     m_dockAll->setVisible(floating);
-    for (ImageViewControl* view : m_views)
+}
+
+void FloatingImagesPage::takePicture(Row& row)
+{
+    if (row.view.isNull())
     {
-        auto* row = new QHBoxLayout();
-        row->setSpacing(an::ui::parts::kTopBarGap);
+        return;
+    }
+    const QPixmap shown = row.view->grab();
+    if (shown.isNull())
+    {
+        row.picture->clear();
+        return;
+    }
+    row.picture->setPixmap(shown.scaled(kPictureSide, kPictureSide, Qt::KeepAspectRatio, Qt::SmoothTransformation));
+}
 
-        auto* picture = new QLabel(this);
-        picture->setFixedSize(kPictureSide, kPictureSide);
-        picture->setAlignment(Qt::AlignCenter);
-        // A small picture of what the image's window shows.
-        const QPixmap shown = view->grab();
-        if (!shown.isNull())
-        {
-            picture->setPixmap(shown.scaled(kPictureSide, kPictureSide, Qt::KeepAspectRatio, Qt::SmoothTransformation));
-        }
-        row->addWidget(picture);
-
-        auto* name = new QLabel(QString::fromUtf8(view->getUniqueName()), this);
-        name->setToolTip(name->text());
-        row->addWidget(name, 1);
-        m_names.push_back(name);
-
-        auto* dock = new QPushButton(tr("Dock here"), this);
-        connect(dock, &QPushButton::clicked, this, [this, view]() {
-            if (m_dependencies.dockHere)
-            {
-                m_dependencies.dockHere(*view);
-            }
-        });
-        row->addWidget(dock);
-        m_dockHere.push_back(dock);
-        m_rows->addLayout(row);
+void FloatingImagesPage::showEvent(QShowEvent* event)
+{
+    QWidget::showEvent(event);
+    // What the images show now, once each time the page comes into view.
+    for (Row& row : m_rowsShown)
+    {
+        takePicture(row);
     }
 }
 
@@ -129,11 +175,11 @@ const std::vector<ImageViewControl*>& FloatingImagesPage::views() const noexcept
 
 QPushButton* FloatingImagesPage::dockHereButton(const ImageViewControl* view) const
 {
-    for (std::size_t index = 0; index < m_views.size(); ++index)
+    for (const Row& row : m_rowsShown)
     {
-        if (m_views[index] == view)
+        if (row.view.data() == view)
         {
-            return m_dockHere[index];
+            return row.dockHere;
         }
     }
     return nullptr;
@@ -161,11 +207,11 @@ QPushButton* FloatingImagesPage::openFileButton() const noexcept
 
 QString FloatingImagesPage::rowName(const ImageViewControl* view) const
 {
-    for (std::size_t index = 0; index < m_views.size(); ++index)
+    for (const Row& row : m_rowsShown)
     {
-        if (m_views[index] == view)
+        if (row.view.data() == view)
         {
-            return m_names[index]->text();
+            return row.name->text();
         }
     }
     return {};

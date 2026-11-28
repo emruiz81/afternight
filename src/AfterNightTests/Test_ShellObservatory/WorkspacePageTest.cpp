@@ -58,6 +58,7 @@
 #include <QMenu>
 #include <QMenuBar>
 #include <QMimeData>
+#include <QPointer>
 #include <QPushButton>
 #include <QScreen>
 #include <QStackedWidget>
@@ -522,6 +523,60 @@ TEST_F(FloatingImagesPage, ListsFloatingImagesAndDocksThem)
     }));
     EXPECT_EQ(an::ui::shell::DockHooks::mainWindowHolding(view->getDockWidget()), window().workspaces().mainWindow());
     EXPECT_EQ(window().floatingViewChrome().toolbarOf(view), nullptr);
+}
+
+// A floating image's row is made once, its picture with it: a refresh of the page - one follows every press on an
+// image, which makes it the active one - lists the same rows, and an image that floats after it adds its own row and
+// leaves the others as they were. Remade, every press grabbed a picture of every floating image again.
+TEST_F(FloatingImagesPage, ARowIsMadeOnceForItsImage)
+{
+    ImageViewControl* const first = openView(QStringLiteral("floating-kept-first"));
+    ImageViewControl* const second = openView(QStringLiteral("floating-kept-second"), 0.5f);
+    ASSERT_NE(first, nullptr);
+    ASSERT_NE(second, nullptr);
+    settle();
+    first->getDockWidget()->setFloating(true);
+    second->getDockWidget()->setFloating(true);
+    ASSERT_TRUE(an::tests::app::processEventsUntil([&]() {
+        settle();
+        return window().workspacePage()->isFloatingImagesShown() &&
+               window().workspacePage()->floatingImages()->views().size() == 2u;
+    })) << "every image floats, and the workspace does not list them";
+    an::ui::observatory::FloatingImagesPage* const list = window().workspacePage()->floatingImages();
+    const QPointer<QPushButton> firstRow = list->dockHereButton(first);
+    const QPointer<QPushButton> secondRow = list->dockHereButton(second);
+    ASSERT_FALSE(firstRow.isNull());
+    ASSERT_FALSE(secondRow.isNull());
+
+    // A press on each image makes it the active one, and the page is refreshed each time.
+    for (ImageViewControl* const pressed : {first, second, first})
+    {
+        core().viewService().setActiveImageViewControl(pressed);
+        settle();
+    }
+    ASSERT_EQ(list->views().size(), 2u);
+    EXPECT_EQ(list->dockHereButton(first), firstRow.data()) << "a refresh made the rows again";
+    EXPECT_EQ(list->dockHereButton(second), secondRow.data());
+
+    // A third image floats: its row is added, and the others stay.
+    ImageViewControl* const third = openView(QStringLiteral("floating-kept-third"), 0.75f);
+    ASSERT_NE(third, nullptr);
+    settle();
+    third->getDockWidget()->setFloating(true);
+    ASSERT_TRUE(an::tests::app::processEventsUntil([&]() {
+        settle();
+        return window().workspacePage()->isFloatingImagesShown() && list->views().size() == 3u;
+    }));
+    EXPECT_FALSE(firstRow.isNull()) << "the row of an image still listed went";
+    EXPECT_EQ(list->dockHereButton(first), firstRow.data());
+    EXPECT_EQ(list->dockHereButton(second), secondRow.data());
+    EXPECT_NE(list->dockHereButton(third), nullptr);
+    EXPECT_EQ(list->rowName(third), QString::fromUtf8(third->getUniqueName()));
+    for (ImageViewControl* const view : {first, second, third})
+    {
+        core().viewService().removeViewControl(view, true);
+    }
+    settle();
 }
 
 // A sequence that floats in a window of its own keeps its player at the bottom of the window, where the window's small
