@@ -58,13 +58,14 @@ public:
     [[nodiscard]] virtual std::optional<JobProject> projectForJob(const QString& outputFolder,
                                                                   const QStringList& objectCards) = 0;
 
-    /// Records a job as one of the open project's, once: by the name its session has and the folder its runs write
-    /// to. Nothing with no project open.
-    virtual void recordJob(const QString& name, const QString& outputFolder) = 0;
+    /// Records a job as one of `project`'s, once: by the name its session has and the folder its runs write to.
+    /// Nothing unless `project` is the project that is open.
+    virtual void recordJob(const JobProject& project, const QString& name, const QString& outputFolder) = 0;
 
-    /// Records files a run of a job made - its masters, its stacked images - as images of the open project, each
-    /// once. Nothing with no project open.
-    virtual void addJobImages(const QStringList& files) = 0;
+    /// Records files a run of a job made - its masters, its stacked images - as images of `project`, each once.
+    /// `project` is the one the run joined as it started, and nothing is recorded unless it is the project that is
+    /// open now: a run's outputs are never the images of a project opened while it was on its way.
+    virtual void addJobImages(const JobProject& project, const QStringList& files) = 0;
 
 protected:
     ~IJobProjects() = default;

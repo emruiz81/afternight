@@ -1767,6 +1767,14 @@ floated as a window keeps its page. Its stages are always a list, and a run is a
   project - under a name of its own when the project already holds another job of its name that writes elsewhere; and
   when the run ends its masters and stacked images are recorded as the project's images (`recordRunOutputs`). The
   output folder is not changed by any of it: a manifest prepared before the project was made is the one that runs.
+  **A job joins only the project it was bound to.** The run remembers the project it joined (`runProject`), and what
+  it makes is recorded there and nowhere else (`IJobProjects::addJobImages` names the project and records nothing
+  unless it is the one that is open): asked only whether a project was open, the record made a run's masters and
+  stacks the images of whichever project had been opened by the time it ended. A job kept in a project's database
+  is that project's and is not moved into another that happens to be open when it runs - its page outlives the
+  project it was made in - since its own project would go on listing a job its database no longer held. And a shell
+  does not leave a project while a run of one of its jobs is on its way (`ObservatoryWindow::leaveProject`, said in a
+  snackbar): the run writes into the project's folder, whose lock leaving lets go.
 - **A run is shown in the page.** What follows a run is one widget, `WorkflowRunView`
   (`widgets/WorkflowRunView.h`): the stages the run goes through as a list (`AnStageList`) whose stage on its way
   carries its progress, the group it is at and, under its line, the parts of what it does to that group as the run

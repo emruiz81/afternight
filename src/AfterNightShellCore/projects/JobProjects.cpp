@@ -147,17 +147,23 @@ std::optional<an::ui::JobProject> JobProjects::projectForJob(const QString& outp
     return seenByAJob(m_projects);
 }
 
-void JobProjects::recordJob(const QString& name, const QString& outputFolder)
+bool JobProjects::isOpen(const an::ui::JobProject& project) const
 {
-    if (m_projects.isOpen())
+    // The same folder, as the host's file systems tell folders apart.
+    return m_projects.isOpen() && !project.folder.isEmpty() && QDir(m_projects.currentFolder()) == QDir(project.folder);
+}
+
+void JobProjects::recordJob(const an::ui::JobProject& project, const QString& name, const QString& outputFolder)
+{
+    if (isOpen(project))
     {
         (void)m_projects.addIntegration(name, outputFolder);
     }
 }
 
-void JobProjects::addJobImages(const QStringList& files)
+void JobProjects::addJobImages(const an::ui::JobProject& project, const QStringList& files)
 {
-    if (!m_projects.isOpen())
+    if (!isOpen(project))
     {
         return;
     }

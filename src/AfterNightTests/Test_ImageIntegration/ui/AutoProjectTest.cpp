@@ -76,14 +76,26 @@ public:
         return open;
     }
 
-    void recordJob(const QString& name, const QString& outputFolder) override
+    void recordJob(const JobProject& project, const QString& name, const QString& outputFolder) override
     {
-        jobs.append(qMakePair(name, outputFolder));
+        // As the application's projects do: nothing is recorded in a project that is not the open one.
+        if (open.has_value() && *open == project)
+        {
+            jobs.append(qMakePair(name, outputFolder));
+        }
     }
 
-    void addJobImages(const QStringList& files) override
+    void addJobImages(const JobProject& project, const QStringList& files) override
     {
+        if (!open.has_value() || !(*open == project))
+        {
+            return;
+        }
         images.append(files);
+        for (qsizetype file = 0; file < files.size(); ++file)
+        {
+            imageProjects.append(project.folder);
+        }
     }
 
     /// The project that is open; none until a case states one, or a job is given one.
@@ -99,6 +111,9 @@ public:
 
     QList<QPair<QString, QString>> jobs;
     QStringList images;
+
+    /// The folder of the project each image was recorded in.
+    QStringList imageProjects;
 
 private:
     ProcessWindowContext& m_context;
@@ -277,6 +292,62 @@ TEST_F(AutoProject, ARunInAnOpenProjectJoinsItAndAsksForNone)
     EXPECT_EQ(QDir::cleanPath(projects.jobs.front().second), output());
     ASSERT_TRUE(finish(process));
     EXPECT_EQ(projects.images.size(), 1);
+}
+
+// What a run made is the project's that the run joined, whichever project is open when it ends: a project opened
+// while the run was on its way takes nothing of it.
+TEST_F(AutoProject, AProjectOpenedDuringARunTakesNothingOfWhatTheRunMade)
+{
+    RecordingProjects projects(m_scope.context());
+    ImageIntegrationProcess& process = openAsPage();
+    process.model()->setOutputDirectory(output());
+    pump();
+    ASSERT_TRUE(startRun(process));
+    ASSERT_TRUE(projects.open.has_value());
+
+    // Another project is the open one by the time the run ends.
+    QTemporaryDir otherFolder;
+    ASSERT_TRUE(otherFolder.isValid());
+    const JobProject other{QDir::cleanPath(otherFolder.path()), QStringLiteral("Other"),
+                           QDir(otherFolder.path()).filePath(QStringLiteral("integration"))};
+    projects.open = other;
+    ASSERT_TRUE(finish(process));
+    ASSERT_TRUE(process.runView()->wasSuccessful());
+    EXPECT_FALSE(projects.imageProjects.contains(other.folder))
+        << "what the run made became the images of a project opened during the run";
+}
+
+// A job kept in a project is that project's. Run again while another project is open, it is not moved into the open
+// one - its own project would go on listing a job its database no longer held - and it is not recorded there.
+TEST_F(AutoProject, AJobOfOneProjectIsNotMovedIntoAnotherThatIsOpen)
+{
+    RecordingProjects projects(m_scope.context());
+    ImageIntegrationProcess& process = openAsPage();
+    process.model()->setOutputDirectory(output());
+    pump();
+    ASSERT_TRUE(startRun(process));
+    ASSERT_TRUE(projects.open.has_value());
+    const JobProject own = *projects.open;
+    ASSERT_TRUE(finish(process));
+    const QString name = process.sessionName();
+    ASSERT_TRUE(holdsSession(projectDatabase(own), name));
+    const qsizetype jobsBefore = projects.jobs.size();
+    const qsizetype imagesBefore = projects.images.size();
+
+    QTemporaryDir otherFolder;
+    ASSERT_TRUE(otherFolder.isValid());
+    const JobProject other{QDir::cleanPath(otherFolder.path()), QStringLiteral("Other"),
+                           QDir(otherFolder.path()).filePath(QStringLiteral("integration"))};
+    projects.open = other;
+    ASSERT_TRUE(startRun(process));
+    EXPECT_TRUE(ImageIntegration::sameSessionDatabase(process.sessionDatabasePath(), projectDatabase(own)))
+        << "the job was moved into the project that happened to be open: "
+        << process.sessionDatabasePath().toStdString();
+    EXPECT_TRUE(holdsSession(projectDatabase(own), name)) << "the job's own project no longer holds it";
+    EXPECT_FALSE(holdsSession(projectDatabase(other), process.sessionName()));
+    EXPECT_EQ(projects.jobs.size(), jobsBefore) << "the job was recorded in a project it is not of";
+    ASSERT_TRUE(finish(process));
+    EXPECT_EQ(projects.images.size(), imagesBefore) << "what the run made was recorded in a project it is not of";
 }
 
 // Where the application's projects give the job none - the setting is off - the job stays outside any project: its

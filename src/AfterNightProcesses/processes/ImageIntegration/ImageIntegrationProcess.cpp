@@ -1259,8 +1259,14 @@ bool ImageIntegrationProcess::startRun(const WorkflowManifest& manifest,
         });
 }
 
+const std::optional<an::ui::JobProject>& ImageIntegrationProcess::runProject() const noexcept
+{
+    return m_runProject;
+}
+
 void ImageIntegrationProcess::joinProjectForRun(const QString& outputDirectory)
 {
+    m_runProject.reset();
     an::ui::IJobProjects* const projects = an::ui::jobProjects();
     if (projects == nullptr)
     {
@@ -1288,11 +1294,25 @@ void ImageIntegrationProcess::joinProjectForRun(const QString& outputDirectory)
     {
         return;
     }
-    if (!moveSessionInto(ImageIntegration::projectSessionDatabasePath(project->jobsFolder)))
+    const QString projectDatabase = ImageIntegration::projectSessionDatabasePath(project->jobsFolder);
+    // A job kept in a project's database is that project's. Run while another project is open - its page outlives the
+    // project it was made in - it joins no other: moved, its own project would go on listing a job its database no
+    // longer held.
+    const bool keptInAProject = !m_sessionDatabasePath.isEmpty() &&
+                                !ImageIntegration::sameSessionDatabase(
+                                    m_sessionDatabasePath, ImageIntegration::applicationSessionDatabasePath());
+    if (keptInAProject && !ImageIntegration::sameSessionDatabase(m_sessionDatabasePath, projectDatabase))
+    {
+        LOG_INFO("ImageIntegrationProcess: the job '{}' is kept in another project and joins none for this run",
+                 m_sessionName.toStdString());
+        return;
+    }
+    if (!moveSessionInto(projectDatabase))
     {
         return;
     }
-    projects->recordJob(m_sessionName, outputDirectory);
+    projects->recordJob(*project, m_sessionName, outputDirectory);
+    m_runProject = project;
 }
 
 bool ImageIntegrationProcess::moveSessionInto(const QString& databasePath)
@@ -1369,11 +1389,12 @@ bool ImageIntegrationProcess::moveSessionInto(const QString& databasePath)
 void ImageIntegrationProcess::recordRunOutputs(const QStringList& files)
 {
     an::ui::IJobProjects* const projects = an::ui::jobProjects();
-    if (projects == nullptr || files.isEmpty() || !projects->openProject().has_value())
+    if (projects == nullptr || files.isEmpty() || !m_runProject.has_value())
     {
         return;
     }
-    projects->addJobImages(files);
+    // The project the run joined, which records them only while it is the one that is open.
+    projects->addJobImages(*m_runProject, files);
 }
 
 bool ImageIntegrationProcess::cancelRun()

@@ -12,6 +12,7 @@
 
 #include "AfterNightProcessesExport.h"
 
+#include "app/JobProjects.h"
 #include "controls/TopLevelProcessBaseControl.h"
 #include "processes/ImageIntegration/ImageIntegrationProcessUiBuilder.h"
 #include "processes/ImageIntegration/workflow/WorkflowRunObserver.h"
@@ -21,6 +22,7 @@
 #include <memory>
 #include <array>
 #include <functional>
+#include <optional>
 #include <vector>
 #include <QObjectCleanupHandler>
 #include <QPointer>
@@ -134,8 +136,11 @@ inline constexpr char kPageAsideWidthSetting[] = "ImageIntegration/Page/asideWid
  *   OBJECT cards of the job's lights so that a project made for it is about their object. The session is
  *   moved into the project's database, so the job is listed once, with its project; it takes a name of its own there
  *   when the project already holds another job of its name; and it is recorded in the project by its name and the
- *   folder its runs write to. A job the application gives no project stays where it is.
- * - **What a run made** - its masters and its stacked images - are recorded as the project's images when it ends.
+ *   folder its runs write to. A job the application gives no project stays where it is. A job kept in another
+ *   project's database is that project's and joins no other: it is neither moved into the open one - its own project
+ *   would go on listing a job its database no longer held - nor recorded there.
+ * - **What a run made** - its masters and its stacked images - are recorded as the images of the project the run
+ *   joined (`runProject`) when it ends, and of no project opened meanwhile.
  *
  * ### Intermediate artifacts and incremental reuse
  *
@@ -237,11 +242,17 @@ public:
     bool cancelRun() override;
 
     /// A run is about to start into a folder: the job becomes the open project's, or the one the application gives
-    /// it there. Nothing where the application offers no projects, or gives the job none.
+    /// it there. Nothing where the application offers no projects, gives the job none, or the job is kept in another
+    /// project.
     void joinProjectForRun(const QString& outputDirectory);
 
-    /// A run ended having made these files - masters, stacked images: they are the open project's images.
+    /// A run ended having made these files - masters, stacked images: they are the images of the project the run
+    /// joined.
     void recordRunOutputs(const QStringList& files);
+
+    /// The project the last run that started joined; none when it joined none. A shell does not leave that project
+    /// while the run is on its way.
+    [[nodiscard]] const std::optional<an::ui::JobProject>& runProject() const noexcept;
 
 private:
     static constexpr int kFrameTabCount = 4;
@@ -430,6 +441,9 @@ private:
     std::unique_ptr<ProjectManager> m_projectManager;
     QString m_sessionDatabasePath;
     QString m_sessionName;
+    /// The project the last run that started joined, which what the run makes is recorded in; none when it joined
+    /// none.
+    std::optional<an::ui::JobProject> m_runProject;
     bool m_ignoreOutputUpdates = false;
     bool m_importInProgress = false;
     bool m_skipRemoveConfirmationForSession = false;

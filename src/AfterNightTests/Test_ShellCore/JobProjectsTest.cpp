@@ -313,10 +313,11 @@ TEST_F(JobProjectsCase, AFolderThatCannotHoldAProjectIsToldAndTheJobGetsNone)
 TEST_F(JobProjectsCase, TheJobAndWhatItsRunMadeAreRecordedInTheProject)
 {
     const QString folder = jobFolder(QStringLiteral("Recorded"));
-    ASSERT_TRUE(m_jobs->projectForJob(folder, {}).has_value());
+    const std::optional<an::ui::JobProject> joined = m_jobs->projectForJob(folder, {});
+    ASSERT_TRUE(joined.has_value());
 
-    m_jobs->recordJob(QStringLiteral("last_session"), folder);
-    m_jobs->recordJob(QStringLiteral("last_session"), folder);
+    m_jobs->recordJob(*joined, QStringLiteral("last_session"), folder);
+    m_jobs->recordJob(*joined, QStringLiteral("last_session"), folder);
     ASSERT_EQ(m_service->current()->integrations.size(), 1u);
     EXPECT_EQ(m_service->current()->integrations.front().name, QStringLiteral("last_session"));
     EXPECT_EQ(QDir::cleanPath(m_service->current()->integrations.front().folder), QDir::cleanPath(folder));
@@ -324,8 +325,9 @@ TEST_F(JobProjectsCase, TheJobAndWhatItsRunMadeAreRecordedInTheProject)
 
     const QString stacked = QDir(folder).filePath(QStringLiteral("stacked_L.fit"));
     const QString master = QDir(folder).filePath(QStringLiteral("masters/master_dark.fit"));
-    m_jobs->addJobImages({stacked, master, QDir(folder).filePath(QStringLiteral("never_written.fit")), QString()});
-    m_jobs->addJobImages({stacked});
+    m_jobs->addJobImages(*joined,
+                         {stacked, master, QDir(folder).filePath(QStringLiteral("never_written.fit")), QString()});
+    m_jobs->addJobImages(*joined, {stacked});
     ASSERT_EQ(m_service->current()->images.size(), 2u);
     EXPECT_NE(m_service->imageFor(stacked), nullptr);
     EXPECT_NE(m_service->imageFor(master), nullptr);
@@ -338,9 +340,41 @@ TEST_F(JobProjectsCase, TheJobAndWhatItsRunMadeAreRecordedInTheProject)
 
     // With no project open nothing is recorded, and nothing fails.
     ASSERT_TRUE(m_service->close());
-    m_jobs->recordJob(QStringLiteral("last_session"), folder);
-    m_jobs->addJobImages({stacked});
+    m_jobs->recordJob(*joined, QStringLiteral("last_session"), folder);
+    m_jobs->addJobImages(*joined, {stacked});
     EXPECT_FALSE(m_service->isOpen());
+}
+
+// A job and what its run made are recorded in the project the run joined and in no other: a project opened while the
+// run was on its way takes neither, and the run's own project, opened again, records them.
+TEST_F(JobProjectsCase, WhatARunMadeIsRecordedOnlyInTheProjectTheRunJoined)
+{
+    const QString folder = jobFolder(QStringLiteral("Joined"));
+    const std::optional<an::ui::JobProject> joined = m_jobs->projectForJob(folder, {});
+    ASSERT_TRUE(joined.has_value());
+    const QString stacked = QDir(folder).filePath(QStringLiteral("stacked_L.fit"));
+    ASSERT_TRUE(QFileInfo(stacked).isFile());
+
+    // Another project is the open one by the time the run ends.
+    ASSERT_TRUE(m_service->close());
+    ProjectCreateRequest request;
+    request.name = QStringLiteral("Opened Meanwhile");
+    request.location = m_root.path();
+    const ProjectOutcome other = m_service->create(request);
+    ASSERT_TRUE(other.ok()) << other.why.toStdString();
+    m_jobs->recordJob(*joined, QStringLiteral("last_session"), folder);
+    m_jobs->addJobImages(*joined, {stacked});
+    EXPECT_TRUE(m_service->current()->integrations.empty()) << "a job was recorded in a project it did not join";
+    EXPECT_TRUE(m_service->current()->images.empty())
+        << "what a run made became the images of a project opened during the run";
+
+    // The run's own project, open again, takes them.
+    ASSERT_TRUE(m_service->close());
+    ASSERT_TRUE(m_service->open(folder).ok());
+    m_jobs->recordJob(*joined, QStringLiteral("last_session"), folder);
+    m_jobs->addJobImages(*joined, {stacked});
+    EXPECT_EQ(m_service->current()->integrations.size(), 1u);
+    EXPECT_NE(m_service->imageFor(stacked), nullptr);
 }
 
 // A project made of a folder that holds files is made beside them, a folder that is a project already is answered as

@@ -44,8 +44,11 @@ namespace an::ui::shell
 /// **What a shell adds.** A project that was there and is opened for a job is opened as any project is: the shell is
 /// told (`Hooks::opened`) and puts back what the project keeps - its workspaces, its images.
 ///
-/// **What a run made.** A job is recorded in the open project by the name of its session and the folder it writes to
-/// (`recordJob`), and the files its run made are recorded as the project's images (`addJobImages`), each once.
+/// **What a run made.** A job is recorded in its project by the name of its session and the folder it writes to
+/// (`recordJob`), and the files its run made are recorded as the project's images (`addJobImages`), each once. Both
+/// name the project the run joined and record nothing unless it is the one that is open: asked only whether a
+/// project was open, they made a run's masters and stacks the images of whichever project had been opened by the time
+/// the run ended.
 ///
 /// The service and the settings are the caller's and outlive it. It shows nothing. Used on the GUI thread.
 class AFTERNIGHTSHELLCORE_API JobProjects final : public an::ui::IJobProjects
@@ -83,10 +86,13 @@ public:
     [[nodiscard]] std::optional<an::ui::JobProject> openProject() const override;
     [[nodiscard]] std::optional<an::ui::JobProject> projectForJob(const QString& outputFolder,
                                                                   const QStringList& objectCards) override;
-    void recordJob(const QString& name, const QString& outputFolder) override;
-    void addJobImages(const QStringList& files) override;
+    void recordJob(const an::ui::JobProject& project, const QString& name, const QString& outputFolder) override;
+    void addJobImages(const an::ui::JobProject& project, const QStringList& files) override;
 
 private:
+    /// Whether a project a job names is the one that is open.
+    [[nodiscard]] bool isOpen(const an::ui::JobProject& project) const;
+
     ProjectService& m_projects;
     an::ui::IGlobalSettingsProvider* m_settings = nullptr;
     Hooks m_hooks;

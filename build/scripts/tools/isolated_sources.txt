@@ -2714,6 +2714,7 @@ sources Test_ShellObservatory
     header   src/AfterNightProcesses/processes/PixelMathProcess.h
     header   src/AfterNightProcesses/processes/PixelMathProcessSupport.h
     header   src/AfterNightProcesses/processes/PixelMathProcessUiBuilder.h
+    header   src/AfterNightControls/app/JobProjects.h
     include  src/AfterNightTests
     include  src/AfterNightShellObservatory
     include  src/AfterNightShellCore

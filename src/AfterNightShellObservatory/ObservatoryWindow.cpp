@@ -4751,6 +4751,20 @@ bool ObservatoryWindow::leaveProject()
                      {});
         return false;
     }
+    // A run of one of the project's jobs writes into the project's folder and records there what it makes: the
+    // project is not left under it.
+    const QString folder = impl.core.projects().currentFolder();
+    for (TopLevelProcessBaseControl* const process : impl.core.openProcesses().snapshot())
+    {
+        const auto* const integration = dynamic_cast<const ImageIntegrationProcess*>(process);
+        if (integration != nullptr && integration->runState().running() && integration->runProject().has_value() &&
+            QDir(integration->runProject()->folder) == QDir(folder))
+        {
+            showSnackbar(tr("An integration of this project is running"),
+                         tr("The project can be closed once the run has ended"), QString(), {});
+            return false;
+        }
+    }
     (void)impl.layout->save();
     // Its images close with it, each asked about as Close asks; one the person keeps keeps the project.
     std::vector<QPointer<ImageViewControl>> closing;

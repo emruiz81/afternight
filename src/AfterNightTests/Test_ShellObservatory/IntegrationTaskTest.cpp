@@ -556,3 +556,35 @@ TEST_F(IntegrationTask, WithTheSettingOffARunIsGivenNoProject)
 }
 
 } // namespace an::tests::observatory
+
+namespace an::tests::observatory
+{
+
+// A project is not left while a run of one of its jobs is on its way: the run writes into the project's folder and
+// records there what it makes, and a project opened in its place would take those records while the run went on
+// writing into a folder whose lock was let go. Closing the project is refused and said; once the run has ended it
+// closes.
+TEST_F(IntegrationTask, AProjectIsNotLeftWhileARunOfItsJobIsOnItsWay)
+{
+    jobsGetAProject(true);
+    ASSERT_NE(launchAndRun(), nullptr);
+    ASSERT_TRUE(core().projects().isOpen()) << "the job was given no project";
+    const QString folder = core().projects().currentFolder();
+    ASSERT_TRUE(m_process->runState().running());
+
+    EXPECT_FALSE(core().projects().close()) << "the project was left under a run of its job";
+    ASSERT_TRUE(core().projects().isOpen());
+    EXPECT_EQ(core().projects().currentFolder(), folder);
+    an::ui::AnSnackbar* const said = window().snackbar();
+    ASSERT_NE(said, nullptr);
+    EXPECT_TRUE(said->isVisible()) << "the refusal was not said";
+    EXPECT_TRUE(said->text().contains(QStringLiteral("integration"), Qt::CaseInsensitive))
+        << said->text().toStdString();
+
+    m_gate->open();
+    ASSERT_TRUE(ends());
+    settle();
+    EXPECT_TRUE(core().projects().close()) << "the project stayed once the run had ended";
+}
+
+} // namespace an::tests::observatory
