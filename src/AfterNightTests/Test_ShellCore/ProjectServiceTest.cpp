@@ -20,6 +20,7 @@
 #include <QCoreApplication>
 #include <QDir>
 #include <QDirIterator>
+#include <QElapsedTimer>
 #include <QFile>
 #include <QFileInfo>
 #include <QJsonArray>
@@ -31,8 +32,12 @@
 #include <QStringList>
 #include <QSysInfo>
 #include <QTemporaryDir>
+#include <QThread>
 
+#include <algorithm>
+#include <functional>
 #include <memory>
+#include <optional>
 #include <vector>
 
 namespace
@@ -45,6 +50,7 @@ using an::ui::shell::ProjectDocument;
 using an::ui::shell::ProjectFolderState;
 using an::ui::shell::ProjectImage;
 using an::ui::shell::ProjectImageKind;
+using an::ui::shell::ProjectImagePlace;
 using an::ui::shell::ProjectLockPolicy;
 using an::ui::shell::ProjectObject;
 using an::ui::shell::ProjectObjectSource;
@@ -981,6 +987,109 @@ TEST_F(ProjectServiceCase, AMovedImageIsFoundThroughItsRelativePath)
     EXPECT_TRUE(m_service->locateImage(leftId).isEmpty());
     EXPECT_EQ(m_service->current()->images.front().path, under(QStringLiteral("After/Captures/L.fits")));
     EXPECT_TRUE(m_service->locateImage(QStringLiteral("unknown")).isEmpty());
+}
+
+// The files of many images are looked for together, off the GUI thread: nothing has changed as the call returns, and
+// the answer comes later on the GUI thread, in the order asked. Every record whose file moved has followed by then, in
+// one write of the document that is told once. A file that is nowhere and an id that is none are answered with no
+// path, and an asker that went is not told.
+TEST_F(ProjectServiceCase, TheImagesOfAProjectAreLocatedTogetherOffTheGuiThread)
+{
+    const QString folder = make(QStringLiteral("Project"));
+    ASSERT_TRUE(m_service->close());
+    ASSERT_TRUE(QDir(root()).mkpath(QStringLiteral("Before")));
+    ASSERT_TRUE(QDir().rename(folder, under(QStringLiteral("Before/Project"))));
+    QStringList ids;
+    ASSERT_TRUE(m_service->open(under(QStringLiteral("Before/Project"))).ok());
+    for (const char* name : {"L.fits", "R.fits", "G.fits"})
+    {
+        const QString file = under(QStringLiteral("Before/Captures/") + QString::fromLatin1(name));
+        touch(file);
+        const ProjectImage* const added = m_service->addImage(file, ProjectImageKind::Image);
+        ASSERT_NE(added, nullptr);
+        ids.append(added->id);
+    }
+    ASSERT_TRUE(m_service->close());
+    ASSERT_TRUE(QDir().rename(under(QStringLiteral("Before")), under(QStringLiteral("After"))));
+    ASSERT_TRUE(QFile::remove(under(QStringLiteral("After/Captures/G.fits"))));
+    const QString after = under(QStringLiteral("After/Project"));
+    ASSERT_TRUE(m_service->open(after).ok());
+    m_changes.clear();
+
+    const auto wait = [](const std::function<bool()>& reached) {
+        QElapsedTimer waited;
+        waited.start();
+        while (!reached() && waited.elapsed() < 20000)
+        {
+            QCoreApplication::processEvents(QEventLoop::AllEvents, 20);
+        }
+        return reached();
+    };
+
+    std::optional<std::vector<ProjectImagePlace>> places;
+    const QThread* toldOn = nullptr;
+    QObject asker;
+    m_service->locateImages(asker, {ids[0], QStringLiteral("unknown"), ids[1], ids[2]},
+                            [&places, &toldOn](const std::vector<ProjectImagePlace>& found) {
+                                places = found;
+                                toldOn = QThread::currentThread();
+                            });
+    EXPECT_FALSE(places.has_value()) << "the files were looked for inside the call";
+    EXPECT_EQ(m_service->image(ids[0])->path, under(QStringLiteral("Before/Captures/L.fits")));
+    EXPECT_TRUE(m_changes.empty());
+
+    ASSERT_TRUE(wait([&places]() { return places.has_value(); })) << "where the files are was never told";
+    EXPECT_EQ(toldOn, QThread::currentThread());
+    const std::vector<ProjectImagePlace> expected = {
+        {ids[0], under(QStringLiteral("After/Captures/L.fits"))},
+        {QStringLiteral("unknown"), QString()},
+        {ids[1], under(QStringLiteral("After/Captures/R.fits"))},
+        {ids[2], QString()},
+    };
+    EXPECT_EQ(*places, expected);
+    EXPECT_EQ(m_service->image(ids[0])->path, under(QStringLiteral("After/Captures/L.fits")));
+    EXPECT_EQ(m_service->image(ids[1])->path, under(QStringLiteral("After/Captures/R.fits")));
+    EXPECT_EQ(m_service->image(ids[2])->path, under(QStringLiteral("Before/Captures/G.fits")))
+        << "the record of a file that is nowhere moved";
+    EXPECT_EQ(std::count(m_changes.begin(), m_changes.end(), Change::Images), 1)
+        << "the document was written once for each image that moved";
+    const an::ui::shell::ProjectDocumentRead stored =
+        an::ui::shell::readProjectDocument(QDir(after).filePath(QStringLiteral("project.anproj")));
+    ASSERT_TRUE(stored.isRead());
+    EXPECT_EQ(*stored.document, *m_service->current());
+
+    // Asked again, the files are where the records say, and nothing is written.
+    m_changes.clear();
+    places.reset();
+    m_service->locateImages(asker, {ids[0]},
+                            [&places](const std::vector<ProjectImagePlace>& found) { places = found; });
+    ASSERT_TRUE(wait([&places]() { return places.has_value(); }));
+    ASSERT_EQ(places->size(), 1u);
+    EXPECT_EQ(places->front().path, under(QStringLiteral("After/Captures/L.fits")));
+    EXPECT_TRUE(m_changes.empty());
+
+    // An asker that went is not told; the one that stays, asked after it, is.
+    bool toldTheOneThatWent = false;
+    auto gone = std::make_unique<QObject>();
+    m_service->locateImages(
+        *gone, {ids[0]}, [&toldTheOneThatWent](const std::vector<ProjectImagePlace>&) { toldTheOneThatWent = true; });
+    gone.reset();
+    places.reset();
+    m_service->locateImages(asker, {ids[1]},
+                            [&places](const std::vector<ProjectImagePlace>& found) { places = found; });
+    ASSERT_TRUE(wait([&places]() { return places.has_value(); }));
+    QCoreApplication::processEvents();
+    EXPECT_FALSE(toldTheOneThatWent);
+
+    // A project that was left while its files were looked for is not written to.
+    ASSERT_TRUE(QDir().rename(under(QStringLiteral("After/Captures")), under(QStringLiteral("After/Elsewhere"))));
+    touch(under(QStringLiteral("After/Captures/placeholder")));
+    places.reset();
+    m_service->locateImages(asker, {ids[0]},
+                            [&places](const std::vector<ProjectImagePlace>& found) { places = found; });
+    ASSERT_TRUE(m_service->close());
+    ASSERT_TRUE(wait([&places]() { return places.has_value(); }));
+    EXPECT_FALSE(m_service->isOpen());
 }
 
 // Closing: the project is closed, the observers are told once, and closing again does nothing.

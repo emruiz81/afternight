@@ -716,6 +716,53 @@ TEST_F(ProjectLayout, RestoreDoesNotBlockTheGuiThread)
     }
 }
 
+// Where the files of a project's images are is asked off the GUI thread: a disk that does not answer is waited for
+// there, not in the call that opens the project - which, at the start, is before the window shows. A project moved
+// with its images beside it shows it: as the call returns no record has followed its file yet, because no file was
+// asked about; once the arrangement is back the records have followed and the images are open from where they are.
+TEST_F(ProjectLayout, TheFilesOfAProjectsImagesAreLookedForOffTheGuiThread)
+{
+    const QString folder = makeProject(QStringLiteral("Looked for"));
+    ImageViewControl* const first = openInProject(QStringLiteral("looked-for/a.fits"));
+    ImageViewControl* const second = openInProject(QStringLiteral("looked-for/b.fits"));
+    ASSERT_NE(first, nullptr);
+    ASSERT_NE(second, nullptr);
+    const QString firstWas = QDir::cleanPath(first->document().names().sourcePath);
+    const QString secondWas = QDir::cleanPath(second->document().names().sourcePath);
+    const QString firstId = projects().imageFor(firstWas)->id;
+    const QString secondId = projects().imageFor(secondWas)->id;
+    closeProject();
+    ASSERT_TRUE(views().empty());
+
+    // The project and the folder of its images, which lies beside it, are moved together.
+    const QString under = QDir(root()).filePath(QStringLiteral("looked-for-moved"));
+    ASSERT_TRUE(QDir().mkpath(under));
+    const QString movedFolder = QDir(under).filePath(QFileInfo(folder).fileName());
+    ASSERT_TRUE(QDir().rename(folder, movedFolder));
+    ASSERT_TRUE(QDir().rename(QDir(root()).filePath(QStringLiteral("looked-for")),
+                              QDir(under).filePath(QStringLiteral("looked-for"))));
+    const QString firstIs = QDir(under).filePath(QStringLiteral("looked-for/a.fits"));
+    const QString secondIs = QDir(under).filePath(QStringLiteral("looked-for/b.fits"));
+
+    flows().openProjectFolder(movedFolder);
+    ASSERT_TRUE(projects().isOpen());
+    ASSERT_NE(projects().image(firstId), nullptr);
+    ASSERT_NE(projects().image(secondId), nullptr);
+    EXPECT_TRUE(layout().isRestoring());
+    EXPECT_EQ(projects().image(firstId)->path.toStdString(), firstWas.toStdString())
+        << "the files of the project's images were asked about in the call that opens the project";
+    EXPECT_EQ(projects().image(secondId)->path.toStdString(), secondWas.toStdString());
+
+    waitForTheRestore();
+    EXPECT_EQ(projects().image(firstId)->path.toStdString(), firstIs.toStdString())
+        << "the record did not follow the file that moved";
+    EXPECT_EQ(projects().image(secondId)->path.toStdString(), secondIs.toStdString());
+    EXPECT_EQ(views().size(), 2u);
+    EXPECT_NE(viewOf(firstIs), nullptr) << "the image was not opened from where its file is now";
+    EXPECT_NE(viewOf(secondIs), nullptr);
+    EXPECT_EQ(flows().missingImagesMessage(), nullptr) << "an image whose file moved with the project was said missing";
+}
+
 // With no project open nothing is kept: the store writes nothing, closing nothing writes nothing, and no layout file
 // appears anywhere the application or the case writes.
 TEST_F(ProjectLayout, NothingIsWrittenWithoutAProject)

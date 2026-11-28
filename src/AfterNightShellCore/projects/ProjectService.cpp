@@ -25,6 +25,7 @@
 #include <QSet>
 #include <QStorageInfo>
 #include <QThread>
+#include <QHash>
 #include <QThreadPool>
 #include <QUuid>
 
@@ -73,6 +74,32 @@ constexpr char kContext[] = "an::ui::shell::ProjectService";
 #else
     return path.startsWith(base);
 #endif
+}
+
+/// Where the file of an image is now, asking `isFile` of each place. An image that lies in the project's folder is the
+/// project's own and travels with it: its path from the folder comes first. A project that was copied, or renamed
+/// with its old name given to another folder, would otherwise open the other folder's files - a file is still where
+/// the record says - and write its records to them. An image outside the folder is referenced where it is, and found
+/// from the folder only once it is not there. Empty when no place holds a file.
+template <typename IsFile>
+[[nodiscard]] QString placeOf(const QString& folder, const ProjectImage& image, const IsFile& isFile)
+{
+    const QString moved =
+        image.relativePath.isEmpty() ? QString() : QDir::cleanPath(QDir(folder).filePath(image.relativePath));
+    if (!moved.isEmpty() && isBelow(folder, moved))
+    {
+        if (isFile(moved))
+        {
+            // A record that already states this place keeps the letter case the host's file system took it in.
+            return samePath(moved, image.path) ? image.path : moved;
+        }
+        return isFile(image.path) ? image.path : QString();
+    }
+    if (isFile(image.path))
+    {
+        return image.path;
+    }
+    return !moved.isEmpty() && isFile(moved) ? moved : QString();
 }
 
 /// Makes the record of every image that lies in a project's folder state where its file is now. Such an image is the
@@ -622,6 +649,38 @@ struct ProjectService::Impl
         tell(Change::Recents);
     }
 
+    /// Makes the records of the open project follow the files found for them, in one write of the document. Nothing
+    /// follows when the project asked about is not the open one any more, and a record that changed since it was
+    /// asked about is left as it is. The files are found whether or not that is written.
+    void follow(const QString& askedFolder, const std::vector<ProjectImage>& asked,
+                const std::vector<ProjectImagePlace>& places)
+    {
+        if (!document.has_value() || !samePath(folder, askedFolder))
+        {
+            return;
+        }
+        ProjectDocument changed = *document;
+        bool followed = false;
+        for (std::size_t at = 0; at < places.size() && at < asked.size(); ++at)
+        {
+            const qsizetype index = indexOfId(places[at].imageId);
+            if (index < 0 || places[at].path.isEmpty())
+            {
+                continue;
+            }
+            ProjectImage& record = changed.images[static_cast<std::size_t>(index)];
+            if (record.path == asked[at].path && record.path != places[at].path)
+            {
+                record.path = places[at].path;
+                followed = true;
+            }
+        }
+        if (followed && commit(std::move(changed)))
+        {
+            tell(Change::Images);
+        }
+    }
+
     /// Writes a changed document whole and takes it as the open project's; false leaves the project as it was.
     bool commit(ProjectDocument&& changed)
     {
@@ -1166,40 +1225,95 @@ QString ProjectService::locateImage(const QString& imageId)
         return {};
     }
     const ProjectImage& image = impl.document->images[static_cast<std::size_t>(index)];
-    const QString moved =
-        image.relativePath.isEmpty() ? QString() : QDir::cleanPath(QDir(impl.folder).filePath(image.relativePath));
-    // An image that lies in the project's folder is the project's own and travels with it: its path from the folder
-    // comes first. A project that was copied, or renamed with its old name given to another folder, would otherwise
-    // open the other folder's files - a file is still where the record says - and write its records to them.
-    const bool held = !moved.isEmpty() && isBelow(impl.folder, moved);
-    if (held && QFileInfo(moved).isFile())
+    const QString found = placeOf(impl.folder, image, [](const QString& path) { return QFileInfo(path).isFile(); });
+    if (found.isEmpty() || found == image.path)
     {
-        // The record already states this place, in whatever letter case the host's file system took it.
-        if (samePath(moved, image.path))
-        {
-            return image.path;
-        }
-    }
-    else
-    {
-        // An image outside the folder is referenced where it is, and found from the folder only once it is not there.
-        if (QFileInfo(image.path).isFile())
-        {
-            return image.path;
-        }
-        if (moved.isEmpty() || !QFileInfo(moved).isFile())
-        {
-            return {};
-        }
+        return found;
     }
     // The file moved with the project: the record follows it. The file is found whether or not that is written.
     ProjectDocument changed = *impl.document;
-    changed.images[static_cast<std::size_t>(index)].path = moved;
+    changed.images[static_cast<std::size_t>(index)].path = found;
     if (impl.commit(std::move(changed)))
     {
         impl.tell(Change::Images);
     }
-    return moved;
+    return found;
+}
+
+void ProjectService::locateImages(const QObject& asker, const QStringList& imageIds, LocateDone done)
+{
+    if (!done)
+    {
+        return;
+    }
+    Impl& impl = *m_impl;
+    // The records as they are now are what the worker reads; an id that is none is asked about as a record of no
+    // place, which no file is found for.
+    auto asked = std::make_shared<std::vector<ProjectImage>>();
+    asked->reserve(static_cast<std::size_t>(imageIds.size()));
+    for (const QString& imageId : imageIds)
+    {
+        const qsizetype index = impl.indexOfId(imageId);
+        ProjectImage record;
+        if (index >= 0)
+        {
+            record = impl.document->images[static_cast<std::size_t>(index)];
+        }
+        record.id = imageId;
+        asked->push_back(std::move(record));
+    }
+    const QString folder = impl.folder;
+    Impl* const self = m_impl.get();
+    const std::weak_ptr<bool> stillThere = impl.alive;
+    // The asker is looked at on the GUI thread alone, where it lives and dies: the worker only carries the pointer.
+    const QPointer<const QObject> stillAsking(&asker);
+    QThreadPool::globalInstance()->start([folder, asked, self, done = std::move(done), stillThere, stillAsking]() {
+        // A folder that is not there holds no file. Each folder is asked about once, so a disk that does not answer
+        // is waited for once for each of its folders and not once for each of its files.
+        QHash<QString, bool> folders;
+        const auto isFile = [&folders](const QString& path) {
+            if (path.isEmpty())
+            {
+                return false;
+            }
+            const QFileInfo file(path);
+            const QString parent = file.absolutePath();
+            bool parentIsThere = false;
+            if (const auto known = folders.constFind(parent); known != folders.constEnd())
+            {
+                parentIsThere = known.value();
+            }
+            else
+            {
+                parentIsThere = QFileInfo(parent).isDir();
+                folders.insert(parent, parentIsThere);
+            }
+            return parentIsThere && file.isFile();
+        };
+        auto places = std::make_shared<std::vector<ProjectImagePlace>>();
+        places->reserve(asked->size());
+        for (const ProjectImage& image : *asked)
+        {
+            places->push_back(ProjectImagePlace{image.id, placeOf(folder, image, isFile)});
+        }
+        QCoreApplication* const application = QCoreApplication::instance();
+        if (application == nullptr)
+        {
+            return;
+        }
+        QMetaObject::invokeMethod(
+            application,
+            [folder, asked, places, self, done, stillThere, stillAsking]() {
+                // The service's own state is reached only while the service is there.
+                if (stillThere.expired() || stillAsking.isNull())
+                {
+                    return;
+                }
+                self->follow(folder, *asked, *places);
+                done(*places);
+            },
+            Qt::QueuedConnection);
+    });
 }
 
 bool ProjectService::addIntegration(const QString& name, const QString& folder)

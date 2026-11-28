@@ -12,6 +12,7 @@
 #include "projects/ProjectDocument.h"
 
 #include <QString>
+#include <QStringList>
 
 #include <cstddef>
 #include <cstdint>
@@ -95,6 +96,17 @@ enum class ProjectRefusal : std::uint8_t
     /// The start before this one did not finish opening the project by itself, so this one does not try it again:
     /// the person opens it.
     StartNotFinished
+};
+
+/// Where the file of one image of the project was found.
+struct ProjectImagePlace
+{
+    QString imageId;
+
+    /// Where the file is now; empty when no place holds one, or for an id the project does not hold.
+    QString path;
+
+    [[nodiscard]] bool operator==(const ProjectImagePlace&) const = default;
 };
 
 /// What making or opening a project came to.
@@ -448,8 +460,19 @@ public:
     /// the folder comes first, so a project that was copied or renamed opens its own files and not the ones still at
     /// the recorded place. An image outside the folder is referenced where it is: its recorded path while a file is
     /// there, else its path from the folder when a file is there. The record follows the file it is found at; empty
-    /// when no place holds a file.
+    /// when no place holds a file. The file system is asked where this is called: what opens a project asks about
+    /// its images with `locateImages`.
     [[nodiscard]] QString locateImage(const QString& imageId);
+
+    /// Told where the files of the images asked about are now, in the order they were asked about.
+    using LocateDone = std::function<void(const std::vector<ProjectImagePlace>&)>;
+
+    /// Finds where the files of images are now, each as `locateImage` finds it, without asking the file system on the
+    /// GUI thread: the files are looked for on the thread pool - a disk that does not answer is waited for there, once
+    /// for each of its folders - and `done` is told on the GUI thread. The records of the files that moved follow
+    /// them first, in one write of the document, when the project they were asked of is still the open one; a record
+    /// that changed meanwhile is left as it is. `done` is not told once the service or the asker is gone.
+    void locateImages(const QObject& asker, const QStringList& imageIds, LocateDone done);
 
     /// The folder the steps of an image's history are kept in: `history/<image id>` in the project's folder. Empty with
     /// no project open or for an id that is none.

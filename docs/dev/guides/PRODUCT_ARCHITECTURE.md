@@ -2643,6 +2643,16 @@ the folder is referenced where it is, so its recorded path comes first and its p
 no file is there. No file is asked about for a record that already states its place in the folder, so a project that
 was not moved opens as before.
 
+**Where the images are is asked off the GUI thread.** A restore lists one view of each image and asks
+`ProjectService::locateImages` for all of them: the files are looked for on the thread pool and told on the GUI
+thread, the records of the ones that moved having followed in one write of the document. Asked in the call that opens
+the project - which at the start runs before the window shows - an image on a share that does not answer held the
+start for a network timeout for each image, and each image that moved was a write of the whole document. The worker
+asks about each folder once, since a folder that is not there holds no file, so such a share is waited for once for
+each of its folders. The answer is for the project that was asked of: a project left meanwhile is not written to, a
+record changed meanwhile is left alone, and the restore that asked opens nothing and ends. `locateImage` is the same
+search for one image where it is called.
+
 **The service** (`projects/ProjectService.h`, the core's `ApplicationCore::projects()`) makes, opens and closes
 projects and keeps the ones used last. It owns no widget and shows no dialog: what it cannot do is an answer
 (`ProjectOutcome`: the refusal, the reason as a person reads it, the folder, and who holds a lock), which a shell says.

@@ -120,6 +120,15 @@ struct LeftOut
     QString workspaceId;
 };
 
+/// A view the project records of one of its images, as a restore finds it listed: where the record has the file,
+/// and the workspace the view is listed in - empty for one that floated.
+struct Listed
+{
+    ProjectWorkspaceView view;
+    QString workspaceId;
+    QString recordedPath;
+};
+
 /// One restore, from the project's record to the layout applied.
 struct Run
 {
@@ -127,6 +136,9 @@ struct Run
     QString folder;
     std::vector<ProjectWorkspace> workspaces;
     QByteArray layout;
+
+    /// One view of each image the project lists, until where their files are is known.
+    std::vector<Listed> listed;
     std::vector<Pending> pending;
     std::vector<ProjectMissingImage> missing;
     /// The recorded views of the images whose file was not found.
@@ -161,6 +173,9 @@ struct ProjectLayoutStore::Impl
     // Says, to the end of a restore that comes later, whether the store is still there.
     std::shared_ptr<bool> alive = std::make_shared<bool>(true);
 
+    // Who asks the project's service where the files are: it goes with the store, and the answer with it.
+    QObject asker;
+
     /// The view a project lists, when it is one the project can list: a standard view of an image of the project that
     /// no view listed before it shows.
     [[nodiscard]] std::optional<ProjectWorkspaceView> listedView(ImageViewControl* view, QSet<QString>& listed)
@@ -183,6 +198,7 @@ struct ProjectLayoutStore::Impl
         return ProjectWorkspaceView{image, dock->uniqueName()};
     }
 
+    void located(std::uint64_t generation, const std::vector<ProjectImagePlace>& places);
     void finish(std::uint64_t generation);
 };
 
@@ -333,9 +349,9 @@ bool ProjectLayoutStore::restore()
         impl.hooks.setWorkspaces(run.workspaces);
     }
 
-    // One view of each image the project lists, where its file is now.
+    // One view of each image the project lists.
     QSet<QString> listed;
-    QStringList files;
+    QStringList ids;
     const auto list = [&](const ProjectWorkspaceView& view, const QString& workspaceId) {
         if (listed.contains(view.image))
         {
@@ -347,17 +363,8 @@ bool ProjectLayoutStore::restore()
         {
             return;
         }
-        const QString recorded = image->path;
-        // The record follows a file that moved with the project.
-        const QString path = cleaned(projects.locateImage(view.image));
-        if (path.isEmpty())
-        {
-            run.missing.push_back(ProjectMissingImage{view.image, recorded});
-            run.notFound.push_back(LeftOut{view, workspaceId});
-            return;
-        }
-        run.pending.push_back(Pending{view.image, path, view.dockWidget, workspaceId, nullptr, false});
-        files.append(path);
+        run.listed.push_back(Listed{view, workspaceId, image->path});
+        ids.append(view.image);
     };
     for (const ProjectWorkspace& workspace : run.workspaces)
     {
@@ -377,25 +384,73 @@ bool ProjectLayoutStore::restore()
     impl.run = std::move(run);
     impl.restoring = true;
 
-    // The end comes later, on the GUI thread, whether there is a file to open or none.
+    // Where each file is now is asked off the GUI thread, and told here later: a file on a disk that does not answer is
+    // waited for there, not in the call that opens the project - which, at the start, is before the window shows.
+    // The records follow the files that moved with the project before the answer comes.
     const std::uint64_t generation = impl.run.generation;
-    const std::shared_ptr<bool> alive = impl.alive;
     Impl* const self = m_impl.get();
-    std::function<void()> done = [alive, self, generation]() {
-        if (*alive)
-        {
-            self->finish(generation);
-        }
-    };
-    if (files.isEmpty() || !impl.hooks.openFiles)
+    if (ids.isEmpty())
     {
-        QMetaObject::invokeMethod(QCoreApplication::instance(), std::move(done), Qt::QueuedConnection);
+        // No image is listed, so there is no file to look for: the end comes at the next turn of the GUI thread.
+        const std::shared_ptr<bool> stillThere = impl.alive;
+        QMetaObject::invokeMethod(
+            QCoreApplication::instance(),
+            [stillThere, self, generation]() {
+                if (*stillThere)
+                {
+                    self->finish(generation);
+                }
+            },
+            Qt::QueuedConnection);
+        return true;
     }
-    else
-    {
-        impl.hooks.openFiles(files, std::move(done));
-    }
+    projects.locateImages(impl.asker, ids, [self, generation](const std::vector<ProjectImagePlace>& places) {
+        self->located(generation, places);
+    });
     return true;
+}
+
+void ProjectLayoutStore::Impl::located(const std::uint64_t generation, const std::vector<ProjectImagePlace>& places)
+{
+    if (!restoring || generation != run.generation)
+    {
+        return;
+    }
+    // A project that was left while its files were looked for opens none of them.
+    ProjectService& projects = core.projects();
+    QStringList files;
+    if (projects.isOpen() && samePath(projects.currentFolder(), run.folder))
+    {
+        for (std::size_t at = 0; at < run.listed.size() && at < places.size(); ++at)
+        {
+            const Listed& one = run.listed[at];
+            const QString path = cleaned(places[at].path);
+            if (path.isEmpty())
+            {
+                run.missing.push_back(ProjectMissingImage{one.view.image, one.recordedPath});
+                run.notFound.push_back(LeftOut{one.view, one.workspaceId});
+                continue;
+            }
+            run.pending.push_back(Pending{one.view.image, path, one.view.dockWidget, one.workspaceId, nullptr, false});
+            files.append(path);
+        }
+    }
+    run.listed.clear();
+
+    // The end comes once the files are open; with none to open it is here, which is already a later turn of the GUI
+    // thread than the call that asked for the restore.
+    if (files.isEmpty() || !hooks.openFiles)
+    {
+        finish(generation);
+        return;
+    }
+    const std::shared_ptr<bool> stillThere = alive;
+    hooks.openFiles(files, [stillThere, this, generation]() {
+        if (*stillThere)
+        {
+            finish(generation);
+        }
+    });
 }
 
 void ProjectLayoutStore::Impl::finish(const std::uint64_t generation)
