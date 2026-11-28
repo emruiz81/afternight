@@ -62,6 +62,7 @@
 #include <cstdlib>
 #include <filesystem>
 #include <functional>
+#include <future>
 #include <limits>
 #include <memory>
 #include <mutex>
@@ -2905,17 +2906,34 @@ public:
         return cancelled_.load(std::memory_order_acquire);
     }
 
+    /// Hands a change of what a run reports to the GUI thread, where it is kept and told from: to the native window
+    /// while the host shows one - a change that lands after the window went is dropped with it - and to the
+    /// application otherwise, which is how the run of a host with no window reports from its worker. A change a
+    /// later run's reset made stale is dropped.
+    template <typename Change> void handProgressToGuiThread(const std::uint64_t generation, Change change)
+    {
+        QPointer<an::ui::extensions::ExtensionNativeProcessWindow> window(native_process_window_);
+        const bool windowed = !window.isNull();
+        QObject* const context = windowed ? static_cast<QObject*>(window.data()) : QCoreApplication::instance();
+        if (context == nullptr)
+        {
+            return;
+        }
+        QMetaObject::invokeMethod(context, [this, window, windowed, generation, change = std::move(change)]() mutable {
+            if ((windowed && !window) || native_progress_generation_.load(std::memory_order_acquire) != generation)
+            {
+                return;
+            }
+            change();
+        });
+    }
+
     void resetProgressFeedback() noexcept
     {
         const std::uint64_t generation = native_progress_generation_.fetch_add(1, std::memory_order_acq_rel) + 1;
-        if (native_process_window_ && !isGuiThread())
+        if (!isGuiThread())
         {
-            QPointer<an::ui::extensions::ExtensionNativeProcessWindow> window(native_process_window_);
-            QMetaObject::invokeMethod(native_process_window_, [this, window, generation]() {
-                if (!window || native_progress_generation_.load(std::memory_order_acquire) != generation)
-                {
-                    return;
-                }
+            handProgressToGuiThread(generation, [this]() {
                 native_progress_text_.clear();
                 native_progress_value_.reset();
                 native_progress_value_explicit_ = false;
@@ -2931,14 +2949,9 @@ public:
     void progressSetText(const std::string& text)
     {
         const std::uint64_t generation = native_progress_generation_.load(std::memory_order_acquire);
-        if (native_process_window_ && !isGuiThread())
+        if (!isGuiThread())
         {
-            QPointer<an::ui::extensions::ExtensionNativeProcessWindow> window(native_process_window_);
-            QMetaObject::invokeMethod(native_process_window_, [this, window, text, generation]() {
-                if (!window || native_progress_generation_.load(std::memory_order_acquire) != generation)
-                {
-                    return;
-                }
+            handProgressToGuiThread(generation, [this, text]() {
                 native_progress_text_ = text;
                 refreshNativeProgressFeedback();
             });
@@ -2954,14 +2967,9 @@ public:
         const std::uint64_t generation = native_progress_generation_.load(std::memory_order_acquire);
         const std::optional<double> progress_value =
             std::isfinite(value) ? std::optional<double>((std::clamp)(value, 0.0, 100.0)) : std::nullopt;
-        if (native_process_window_ && !isGuiThread())
+        if (!isGuiThread())
         {
-            QPointer<an::ui::extensions::ExtensionNativeProcessWindow> window(native_process_window_);
-            QMetaObject::invokeMethod(native_process_window_, [this, window, progress_value, generation]() {
-                if (!window || native_progress_generation_.load(std::memory_order_acquire) != generation)
-                {
-                    return;
-                }
+            handProgressToGuiThread(generation, [this, progress_value]() {
                 native_progress_value_ = progress_value;
                 native_progress_value_explicit_ = progress_value.has_value();
                 refreshNativeProgressFeedback();
@@ -2988,12 +2996,10 @@ public:
         const std::uint64_t generation = native_progress_generation_.load(std::memory_order_acquire);
         const std::optional<double> progress_value =
             std::isfinite(value) ? std::optional<double>((std::clamp)(value, 0.0, 100.0)) : std::nullopt;
-        if (native_process_window_ && !isGuiThread())
+        if (!isGuiThread())
         {
-            QPointer<an::ui::extensions::ExtensionNativeProcessWindow> window(native_process_window_);
-            QMetaObject::invokeMethod(native_process_window_, [this, window, progress_value, generation]() {
-                if (!window || native_progress_generation_.load(std::memory_order_acquire) != generation ||
-                    native_progress_value_explicit_)
+            handProgressToGuiThread(generation, [this, progress_value]() {
+                if (native_progress_value_explicit_)
                 {
                     return;
                 }
@@ -9213,6 +9219,101 @@ int main(int argc, char* argv[])
             }
         };
 
+        // The extension's part of a request the application asked for, run on a thread of its own while this one goes
+        // on answering the application - its pings above all. A run is no silence: a host that ran its extension on
+        // this thread answered nothing between two of the extension's looks at its cancellation, and one whose
+        // extension spent three heartbeats in a single call was taken for a host that stopped and was ended with its
+        // Apply lost, where the same code in a window of its own ran on a worker while the window's host answered. A
+        // cancel is heard as the extension hears it when it looks - the same flag, set as the message comes - and
+        // whatever else comes is this loop's once the run has ended, in the order it came.
+        const auto run_while_answering = [&](const std::function<bool()>& run) {
+            std::future<bool> ended = std::async(std::launch::async, run);
+            QByteArray kept_for_loop;
+            bool cancel_heard = false;
+            while (ended.wait_for(std::chrono::milliseconds(0)) != std::future_status::ready)
+            {
+                {
+                    // What the run asks of this thread - a request of the application, its progress - is served here.
+                    ScopedPythonHostBridgeBinding event_loop_bridge(extension_runtime.bridge());
+                    QCoreApplication::processEvents(QEventLoop::AllEvents, 16);
+                }
+                if (socket.state() != QLocalSocket::ConnectedState)
+                {
+                    // The application is gone: the run is told to stop, and this loop ends the session once it has.
+                    cancel_heard = true;
+                }
+                else
+                {
+                    buffered.append(socket.readAll());
+                    if (buffered.isEmpty())
+                    {
+                        socket.waitForReadyRead(1);
+                        buffered.append(socket.readAll());
+                    }
+                }
+                while (true)
+                {
+                    an::ui::extensions::ExtensionProtocolMessage inbound;
+                    std::string frame_error;
+                    if (an::ui::extensions::tryConsumeFramedProtocolMessage(&buffered, &inbound, &frame_error) !=
+                        an::ui::extensions::ProtocolFrameDecodeStatus::Complete)
+                    {
+                        // More is to come, or what came is no frame: this loop reads it once the run has ended.
+                        break;
+                    }
+                    if (inbound.type == "runtime.ping")
+                    {
+                        an::ui::extensions::RuntimePingMessage ping;
+                        if (an::ui::extensions::runtimePingFromProtocolMessage(inbound, &ping, &frame_error))
+                        {
+                            if (!ignore_pings)
+                            {
+                                an::ui::extensions::RuntimePongMessage pong;
+                                pong.session_id = ping.session_id;
+                                pong.request_id = ping.request_id;
+                                pong.sequence = ping.sequence;
+                                // A pong that cannot be written is the socket's end, which the loop finds.
+                                (void)writePong(socket, pong, &frame_error);
+                            }
+                            continue;
+                        }
+                    }
+                    else if (inbound.type == "execution.cancel")
+                    {
+                        an::ui::extensions::ExecutionCancelMessage cancel;
+                        if (an::ui::extensions::executionCancelFromProtocolMessage(inbound, &cancel, &frame_error) &&
+                            in_flight.active() && cancel.target_request_id == in_flight.requestId())
+                        {
+                            cancel_heard = cancel_heard || !ignore_cancel;
+                            continue;
+                        }
+                    }
+                    const QByteArray kept = an::ui::extensions::frameProtocolMessage(inbound, &frame_error);
+                    if (!kept.isEmpty())
+                    {
+                        kept_for_loop.append(kept);
+                    }
+                }
+                if (cancel_heard)
+                {
+                    // Said again at each turn: a run that had not started when the cancel came clears the flag as it
+                    // starts.
+                    extension_runtime.bridge()->setCancelled(true);
+                }
+                if (socket.state() != QLocalSocket::ConnectedState)
+                {
+                    std::this_thread::sleep_for(std::chrono::milliseconds(2));
+                }
+            }
+            buffered.prepend(kept_for_loop);
+            return ended.get();
+        };
+        // A host that shows a window of its own keeps such a run on this thread: the window's frames are held for a run
+        // of the GUI thread's own, and its own Apply already runs on a worker.
+        const auto run_for_the_application = [&](const std::function<bool()>& run) {
+            return native_process_window ? run() : run_while_answering(run);
+        };
+
         while ((!native_window_closed && lifetime.elapsed() < stay_alive_ms) || native_async_execution_in_progress ||
                native_preview_frames_running())
         {
@@ -9498,8 +9599,11 @@ int main(int argc, char* argv[])
                     if (extension_runtime.hasExecutableExtension())
                     {
                         ScopedNativeProcessWindowExecutionLock execution_lock(native_process_window.get());
-                        if (!extension_runtime.executeWorkflow(hello.session_id, in_flight.requestId(),
-                                                               in_flight.params(), &error))
+                        const auto run_workflow = [&]() {
+                            return extension_runtime.executeWorkflow(hello.session_id, in_flight.requestId(),
+                                                                     in_flight.params(), &error);
+                        };
+                        if (!run_for_the_application(run_workflow))
                         {
                             result.status = "failed";
                             result.detail = error;
@@ -9572,12 +9676,12 @@ int main(int argc, char* argv[])
                         bool extension_ok = false;
                         if (in_flight.kind() == "preview")
                         {
-                            extension_ok = run_extension();
+                            extension_ok = run_for_the_application(run_extension);
                         }
                         else
                         {
                             ScopedNativeProcessWindowExecutionLock execution_lock(native_process_window.get());
-                            extension_ok = run_extension();
+                            extension_ok = run_for_the_application(run_extension);
                         }
 
                         if (!extension_ok)

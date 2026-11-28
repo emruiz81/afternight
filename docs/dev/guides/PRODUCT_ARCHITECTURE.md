@@ -2886,6 +2886,19 @@ manual mask is a `DrawingDocument` of the session. `main.cpp` exports an Apply's
 type it sends Python is the protocol's name (`HostImageDescription.h`). The context publishes no RAW policy and builds output intents from the export settings it
 was handed. The host is heartbeat-supervised by the application, so nothing may block its event loop.
 
+**A run is no silence.** The extension's part of a request the application asks of a host that shows no window - a
+hosted panel's frame or Apply, a workflow's run - runs on a thread of its own (`run_while_answering` in `main.cpp`)
+while the session thread goes on answering: a ping, a cancel of the request - the flag the extension reads when it
+looks whether it was cancelled - and what the run asks of the GUI thread, a request of the application or its progress
+(`PythonHostBridge::handProgressToGuiThread`); any other message is the session loop's once the run has ended, in the
+order it came. Run on the session thread, an extension answered the heartbeat only when it asked whether it was
+cancelled, so one that spent three heartbeats in a single call - a library's, a subprocess's - or reported its
+progress and nothing else was ended as unresponsive with its Apply lost, where the same code in the native window ran
+on a worker while the window's host answered. A host that shows its window keeps a run the application asks for on the
+GUI thread, the window's frames held for it; the window's own Apply runs on a worker as it did.
+`ExtensionHostManagerTest.AHostedApplyThatSaysNothingForLongerThanTheHeartbeatAllowsRunsToItsEnd`
+(`Test_ProcessFramework`) holds it against the real host.
+
 The host states `kHostedPanelCapability` in its hello, and an acknowledgement that states it too
 (`HostedPanelService.h`: `servesHostedPanel`, `showsNativeWindow`) makes it serve a panel the application draws (see
 "A hosted extension process" below) instead of showing its window. It then sends `ui.describe` with the parameter list

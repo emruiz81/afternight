@@ -6609,6 +6609,124 @@ TEST(ExtensionHostManagerTest, AHostServingAHostedPanelWritesIntoTheOutputsItIsL
     EXPECT_FALSE(windowed_manager.sendPanelEvent(&windowed_session, changed, &error));
 }
 
+// An Apply the application asks of a host that serves a hosted panel lasts as long as the extension takes. The host
+// goes on answering the application while the extension runs, so an extension that spends longer than the heartbeat
+// allows in one call - a library's, a subprocess's - and never looks whether it was cancelled is not taken for a host
+// that stopped: in a window of its own the same code ran on a worker while the window's host answered. What it
+// reported before the call is told while it runs.
+TEST(ExtensionHostManagerTest, AHostedApplyThatSaysNothingForLongerThanTheHeartbeatAllowsRunsToItsEnd)
+{
+    const std::filesystem::path host_path = extensionHostPathForCurrentAppDir();
+    const std::filesystem::path runtime_root = runtimeRootForCurrentAppDir();
+    const std::filesystem::path bundled_python = repositoryBundledPythonPath();
+    AN_REQUIRE_FULL_EXTENSION_HOST(host_path);
+    ASSERT_TRUE(std::filesystem::exists(runtime_root)) << runtime_root;
+    ASSERT_FALSE(bundled_python.empty()) << "Repository bundled Python runtime must be available";
+
+    const auto temp_root = uniqueExtensionRuntimeRootForTest("hosted-silent-apply");
+    removeAllNoThrow(temp_root);
+    const RemovePathOnExit remove_temp_root{temp_root};
+    std::filesystem::create_directories(temp_root);
+    const auto env_root = temp_root / "env";
+    const auto package_root = temp_root / "silent_apply_ext";
+    std::filesystem::create_directories(package_root);
+    createVirtualEnvironment(bundled_python, env_root);
+
+    // Three heartbeats missed end a session; the extension's one call lasts three times that.
+    constexpr int kHeartbeatMs = 60 * kIpcTimingMultiplier;
+    constexpr int kMissLimit = 3;
+    constexpr int kSilentMs = 3 * kMissLimit * kHeartbeatMs;
+    writeTextFile(package_root / "silent_apply_ext.py",
+                  "import time\n"
+                  "import afternight\n\n"
+                  "class SilentApplyExtension(afternight.ProcessExtension):\n"
+                  "    def execute(self, target, src_image, dst_image, params, progress, masks=None, weights=None, "
+                  "output_masks=None):\n"
+                  "        progress.set_text('One long call')\n"
+                  "        # One call that says nothing and never asks whether it was cancelled.\n"
+                  "        time.sleep(" +
+                      std::to_string(kSilentMs / 1000.0) +
+                      ")\n"
+                      "        afternight.Settings().set('finished', True)\n");
+
+    InMemorySettings settings_store;
+    an::ui::extensions::ExtensionSdkService sdk_service(&settings_store.repository());
+    an::ui::extensions::ExtensionHostManager manager;
+    manager.setSdkService(&sdk_service);
+
+    an::ui::extensions::ExtensionHostLaunchRequest request;
+    request.extension_id = "an.demo.silent_apply";
+    request.sdk_backend = "runtime";
+    request.host_executable = host_path;
+    request.capabilities = {"execute"};
+    request.hosted_panel = true;
+    request.heartbeat_interval_ms = kHeartbeatMs;
+    request.heartbeat_miss_limit = kMissLimit;
+    request.host_arguments = {
+        "--extension-package-root", package_root.string(), "--entry-point",
+        "silent_apply_ext",         "--process-class",     "SilentApplyExtension",
+        "--environment-root",       env_root.string(),     "--runtime-root",
+        runtime_root.string(),      "--stay-alive-ms",     std::to_string(kSilentMs + 8000 * kIpcTimingMultiplier)};
+
+    const auto prepared = manager.prepareSession(request);
+    an::ui::extensions::ExtensionHostRunningSession running_session;
+    std::string error;
+    ASSERT_TRUE(manager.launchSession(prepared, &running_session, &error)) << error;
+    SessionGuard session_guard{manager, running_session};
+    ASSERT_TRUE(running_session.hosted_panel);
+
+    const auto root = uniqueSharedBufferRootForTest("hosted-silent-apply");
+    removeAllNoThrow(root);
+    const RemovePathOnExit remove_root{root};
+    auto source_buffer = makeSourceBuffer(root, running_session.prepared_session.session_id, &error);
+    ASSERT_TRUE(source_buffer.valid()) << error;
+    auto destination_buffer = makeLentOutput(root, source_buffer.descriptor(), "lent-destination",
+                                             an::ui::extensions::SharedBufferRole::Destination, &error);
+    ASSERT_TRUE(destination_buffer.valid()) << error;
+    ASSERT_TRUE(manager.sendExecuteRequest(&running_session, "silent-apply", QCborMap(),
+                                           {source_buffer.descriptor(), destination_buffer.descriptor()}, nullptr,
+                                           &error))
+        << error;
+
+    // The session is pumped as the application pumps it, until the Apply ends or the session does.
+    const int completed_before = running_session.completed_request_count;
+    bool told_while_running = false;
+    bool session_stands = true;
+    QElapsedTimer timer;
+    timer.start();
+    while (timer.elapsed() < kSilentMs + 6000 * kIpcTimingMultiplier &&
+           running_session.completed_request_count == completed_before)
+    {
+        QCoreApplication::processEvents(QEventLoop::AllEvents, 1);
+        session_stands = manager.pumpSession(&running_session, 20, &error);
+        if (!session_stands)
+        {
+            break;
+        }
+        if (running_session.run_activity.has_value() && running_session.run_activity->running &&
+            running_session.run_activity->text.find("One long call") != std::string::npos)
+        {
+            told_while_running = true;
+        }
+    }
+    ASSERT_TRUE(session_stands) << "the session ended while its extension ran: " << error;
+    EXPECT_GE(timer.elapsed(), kSilentMs) << "the Apply ended before the extension's call did";
+    EXPECT_EQ(running_session.state, an::ui::extensions::ExtensionHostSessionState::Active);
+    ASSERT_GT(running_session.completed_request_count, completed_before) << "the Apply did not end";
+    ASSERT_TRUE(running_session.last_view_commit.has_value()) << "the Apply was not committed";
+    ASSERT_EQ(running_session.last_view_commit->result_buffers.size(), 1u);
+    EXPECT_EQ(running_session.last_view_commit->result_buffers.front().buffer_id, "lent-destination");
+    EXPECT_TRUE(told_while_running) << "what the extension reported was not told while it ran";
+
+    QCborValue finished;
+    ASSERT_TRUE(sdk_service.selectExtensionSetting("an.demo.silent_apply", "finished", &finished, false, &error))
+        << error;
+    EXPECT_TRUE(finished.toBool()) << "the extension's run was cut short";
+
+    removeAllNoThrow(root);
+    removeAllNoThrow(temp_root);
+}
+
 // An execute answers a destination buffer holding the source's bytes, which imports as the source's samples.
 TEST(ExtensionHostManagerTest, SendExecuteRequestRoundTripsSharedBufferDescriptorsFromRealExtensionHost)
 {
