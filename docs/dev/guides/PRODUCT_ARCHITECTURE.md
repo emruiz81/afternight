@@ -2886,6 +2886,19 @@ manual mask is a `DrawingDocument` of the session. `main.cpp` exports an Apply's
 type it sends Python is the protocol's name (`HostImageDescription.h`). The context publishes no RAW policy and builds output intents from the export settings it
 was handed. The host is heartbeat-supervised by the application, so nothing may block its event loop.
 
+**One pass over the sessions at a time, and nothing it says waits.** The application pumps every session from one
+place (`ExtensionHostLaunchCoordinator::pumpSessions`, driven by a timer and by each session's socket): heartbeats,
+messages, results landed and shown, a session that ended stopped, the stopped ones removed at the pass's end. A pass
+asked for while one runs is refused and made once that pass has ended (`pumpPasses`, the wake callback), and a pass
+runs over the sessions held as it starts. What a pass has to tell a person - a session that ended with an error, a
+result that could not be imported - it says through the dialog service's `Async` calls, and a session whose process
+the application draws says its end in that process's banner alone. A message that waits for its answer runs an event
+loop of its own, in which the pump's timer and the session's socket ask for another pass: the warning 1.1 showed from
+inside the pass let that second pass find the session still ended, say it again, stop it and remove it, and the first
+pass then went on over a controller that was gone.
+`ExtensionHostManagerTest.ASessionThatEndedIsSaidOnceByAMessageThatDoesNotWaitInsideThePump` and
+`.APassOverTheSessionsAskedForDuringAPassIsMadeAfterIt` hold both.
+
 **A run is no silence.** The extension's part of a request the application asks of a host that shows no window - a
 hosted panel's frame or Apply, a workflow's run - runs on a thread of its own (`run_while_answering` in `main.cpp`)
 while the session thread goes on answering: a ping, a cancel of the request - the flag the extension reads when it

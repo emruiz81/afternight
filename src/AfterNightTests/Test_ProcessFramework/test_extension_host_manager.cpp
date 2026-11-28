@@ -72,6 +72,7 @@
 #include <QProcessEnvironment>
 #include <QPushButton>
 #include <QRect>
+#include <QScopeGuard>
 #include <QSize>
 #include <QSpinBox>
 #include <QStandardPaths>
@@ -8052,6 +8053,102 @@ TEST(ExtensionHostManagerTest, LaunchCoordinatorRecordsRuntimeTerminationStatusF
     EXPECT_NE(snapshot->termination_detail.find("crashed"), std::string::npos);
     EXPECT_FALSE(snapshot->termination_diagnostics.session_id.empty());
 
+    runtime_status_registry.clear();
+}
+
+// A session that ended with an error is said once, and by no message that waits for its answer inside the pass over
+// the sessions. Such a message runs an event loop of its own, in which the application's timer and the session's socket
+// ask for another pass: that pass found the session still ended, said it a second time, stopped it and removed it, and
+// the first pass went on over a controller that was gone.
+TEST(ExtensionHostManagerTest, ASessionThatEndedIsSaidOnceByAMessageThatDoesNotWaitInsideThePump)
+{
+    const std::filesystem::path host_path = extensionHostPathForCurrentAppDir();
+    AN_REQUIRE_FULL_EXTENSION_HOST(host_path);
+
+    auto& runtime_status_registry = an::ui::extensions::ExtensionRuntimeStatusRegistry::instance();
+    runtime_status_registry.clear();
+    auto& context = an::tests::processes::framework::suiteContext();
+
+    an::tests::processes::framework::CaseLaunchCoordinator coordinator;
+    an::ui::extensions::ExtensionHostLaunchBinding binding;
+    binding.descriptor_id = "filters.demo_said_once";
+    binding.extension_id = "an.demo.said_once";
+    binding.display_name = "Demo Said Once";
+    binding.host_executable = host_path;
+    binding.capabilities = {"execute"};
+    binding.host_arguments = {"--stay-alive-ms", std::to_string(1500 * kIpcTimingMultiplier), "--crash-after-ack-ms",
+                              std::to_string(75 * kIpcTimingMultiplier)};
+
+    // While a message waits, the sessions are pumped, as the application's timer pumps them in the message's loop.
+    int pumped_while_waiting = 0;
+    context.whileAMessageWaits = [&coordinator, &pumped_while_waiting]() {
+        ++pumped_while_waiting;
+        coordinator.pumpSessions();
+    };
+    const auto clear_hook = qScopeGuard([&context]() { context.whileAMessageWaits = nullptr; });
+    const int waiting_before = context.waitingMessages;
+    const QString said = QStringLiteral("warning:") + QString::fromStdString(binding.display_name);
+    const qsizetype said_before = context.messages.count(said);
+
+    std::string error;
+    ASSERT_TRUE(coordinator.launchBoundDescriptor(binding, fakeTargetControl(), &error)) << error;
+    ASSERT_TRUE(pumpCoordinatorUntil(coordinator, 1500 * kIpcTimingMultiplier,
+                                     [&coordinator]() { return coordinator.activeSessionCount() == 0u; }));
+
+    EXPECT_EQ(context.waitingMessages, waiting_before)
+        << "the session's end was said by a message that waits for its answer inside the pump";
+    EXPECT_EQ(pumped_while_waiting, 0);
+    EXPECT_EQ(context.messages.count(said), said_before + 1) << "the session's end was not said once";
+
+    runtime_status_registry.clear();
+}
+
+// One pass over the sessions is made at a time. A pass asked for while one runs - here by an observer told of a
+// session's end from inside the pass, as by the pump's timer firing in an event loop something the pass called ran - is
+// refused there and made once the pass has ended: the wake is asked for.
+TEST(ExtensionHostManagerTest, APassOverTheSessionsAskedForDuringAPassIsMadeAfterIt)
+{
+    const std::filesystem::path host_path = extensionHostPathForCurrentAppDir();
+    AN_REQUIRE_FULL_EXTENSION_HOST(host_path);
+
+    auto& runtime_status_registry = an::ui::extensions::ExtensionRuntimeStatusRegistry::instance();
+    runtime_status_registry.clear();
+
+    an::tests::processes::framework::CaseLaunchCoordinator coordinator;
+    int wakes = 0;
+    coordinator.setSessionPumpWakeCallback([&wakes]() { ++wakes; });
+    // How many passes each asking from inside a pass made, and how many wakes had been asked for before it.
+    std::vector<std::uint64_t> made_inside;
+    std::vector<int> wakes_before;
+    const std::size_t token = coordinator.observeSessions({[](const an::ui::extensions::ExtensionSessionStanding&) {},
+                                                           [&](const an::ui::extensions::ExtensionSessionEnd&) {
+                                                               const std::uint64_t before = coordinator.pumpPasses();
+                                                               wakes_before.push_back(wakes);
+                                                               coordinator.pumpSessions();
+                                                               made_inside.push_back(coordinator.pumpPasses() - before);
+                                                           }});
+
+    an::ui::extensions::ExtensionHostLaunchBinding binding;
+    binding.descriptor_id = "filters.demo_one_pass";
+    binding.extension_id = "an.demo.one_pass";
+    binding.display_name = "Demo One Pass";
+    binding.host_executable = host_path;
+    binding.capabilities = {"execute"};
+    binding.host_arguments = {"--stay-alive-ms", std::to_string(1500 * kIpcTimingMultiplier), "--crash-after-ack-ms",
+                              std::to_string(75 * kIpcTimingMultiplier)};
+    std::string error;
+    ASSERT_TRUE(coordinator.launchBoundDescriptor(binding, fakeTargetControl(), &error)) << error;
+
+    // The host crashes: its session's end is told from inside the pass that stops it.
+    ASSERT_TRUE(pumpCoordinatorUntil(coordinator, 1500 * kIpcTimingMultiplier, [&made_inside]() {
+        return !made_inside.empty();
+    })) << "the session's end was not told";
+    ASSERT_EQ(made_inside.size(), 1u);
+    EXPECT_EQ(made_inside.front(), 0u) << "a pass was made inside a pass";
+    EXPECT_GT(wakes, wakes_before.front()) << "the pass asked for meanwhile was not asked for again";
+    ASSERT_TRUE(pumpCoordinatorUntil(coordinator, 1500 * kIpcTimingMultiplier,
+                                     [&coordinator]() { return coordinator.activeSessionCount() == 0u; }));
+    coordinator.stopObservingSessions(token);
     runtime_status_registry.clear();
 }
 

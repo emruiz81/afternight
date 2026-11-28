@@ -45,6 +45,7 @@
 #include <QLocalSocket>
 #include <QProcess>
 #include <QProcessEnvironment>
+#include <QScopeGuard>
 #include <QStringList>
 #include <QThreadPool>
 #include <QTimer>
@@ -3359,8 +3360,9 @@ void ExtensionSessionController::reportPendingExecuteFailure(const std::string& 
     }
     if (auto* dialog_service = currentDialogService())
     {
-        dialog_service->notifyErrorMessage(nullptr, QString::fromStdString(display_name),
-                                           QString::fromStdString(error));
+        // Said without waiting for its answer, as everything a pass over the sessions says is.
+        dialog_service->notifyErrorMessageAsync(nullptr, QString::fromStdString(display_name),
+                                                QString::fromStdString(error));
     }
 }
 
@@ -4043,8 +4045,9 @@ void ExtensionSessionController::reportPreviewMaterializationFailure(const std::
                     result_error);
         if (auto* dialog_service = currentDialogService())
         {
-            dialog_service->notifyErrorMessage(nullptr, QString::fromStdString(display_name),
-                                               QString::fromStdString(result_error));
+            // Said without waiting for its answer, as everything a pass over the sessions says is.
+            dialog_service->notifyErrorMessageAsync(nullptr, QString::fromStdString(display_name),
+                                                    QString::fromStdString(result_error));
         }
     }
 }
@@ -4057,8 +4060,9 @@ void ExtensionSessionController::reportExecuteMaterializationFailure(const std::
                     result_error);
         if (auto* dialog_service = currentDialogService())
         {
-            dialog_service->notifyErrorMessage(nullptr, QString::fromStdString(display_name),
-                                               QString::fromStdString(result_error));
+            // Said without waiting for its answer, as everything a pass over the sessions says is.
+            dialog_service->notifyErrorMessageAsync(nullptr, QString::fromStdString(display_name),
+                                                    QString::fromStdString(result_error));
         }
     }
 
@@ -4122,12 +4126,17 @@ void ExtensionSessionController::recordTerminalTransition() const
     const bool benign_termination = running_session.state == ExtensionHostSessionState::Disconnected ||
                                     running_session.state == ExtensionHostSessionState::Exited;
 
-    if (!running_session.last_error.empty() && !benign_termination)
+    // A session whose process the application draws says its end in that process's banner, with what can be done about
+    // it: a message beside it would say the same thing a second time.
+    if (!running_session.last_error.empty() && !benign_termination && hosted == nullptr)
     {
         if (auto* dialog_service = currentDialogService())
         {
-            dialog_service->notifyWarnMessage(nullptr, QString::fromStdString(display_name),
-                                              QString::fromStdString(running_session.last_error));
+            // Said without waiting for its answer. This is called from the pass over the sessions, and a message that
+            // waits runs an event loop of its own, in which the pump's timer and the session's socket ask for another
+            // pass over a session that is still ended and not yet stopped.
+            dialog_service->notifyWarnMessageAsync(nullptr, QString::fromStdString(display_name),
+                                                   QString::fromStdString(running_session.last_error));
         }
     }
 }
@@ -7144,14 +7153,39 @@ void ExtensionHostLaunchCoordinator::recordReadySessionLaunch(ExtensionSessionCo
 
 void ExtensionHostLaunchCoordinator::pumpSessions()
 {
-    // Pump active sessions (heartbeat, message dispatch, queue drain).
-    for (auto& session : sessions_)
+    // One pass at a time. What a pass calls may run an event loop of its own - a presenter that asks a question, a
+    // dialog a handler opens - and in that loop the pump's timer fires and a session's socket asks for a pass. A pass
+    // made inside a pass would stop and remove a session the outer one is still on, which would then go on over a
+    // controller that is gone. The pass asked for meanwhile is made once this one has ended.
+    if (pumping_)
     {
-        if (!session)
+        pump_again_ = true;
+        return;
+    }
+    pumping_ = true;
+    ++pump_passes_;
+    const auto end_of_pass = qScopeGuard([this]() {
+        pumping_ = false;
+        if (std::exchange(pump_again_, false) && session_pump_wake_callback_)
         {
-            continue;
+            session_pump_wake_callback_();
         }
+    });
 
+    // Pump active sessions (heartbeat, message dispatch, queue drain): the ones held as the pass starts. A session
+    // launched while it runs is the next pass's, and none is removed before this pass's end, so each stays where it is
+    // whatever the list does meanwhile.
+    std::vector<ExtensionSessionController*> held;
+    held.reserve(sessions_.size());
+    for (const std::unique_ptr<ExtensionSessionController>& owned : sessions_)
+    {
+        if (owned)
+        {
+            held.push_back(owned.get());
+        }
+    }
+    for (ExtensionSessionController* const session : held)
+    {
         session->advanceActivePump([this](ExtensionHostRunningSession* running_session, std::string* error) {
             return host_manager_.pumpManagedSession(&execution_gate_, running_session, 0, error);
         });
@@ -7186,7 +7220,7 @@ void ExtensionHostLaunchCoordinator::pumpSessions()
         }
         else
         {
-            recordReadySessionLaunch(session.get());
+            recordReadySessionLaunch(session);
         }
 
         // A completed result is imported on a worker, one import at a time, and presented once it lands.
@@ -7209,7 +7243,7 @@ void ExtensionHostLaunchCoordinator::pumpSessions()
                 else
                 {
                     session->reportPreviewMaterializationFailure("Application context lends no engine session");
-                    stopManagedSession(session.get(), true);
+                    stopManagedSession(session, true);
                 }
             }
             else
@@ -7227,7 +7261,7 @@ void ExtensionHostLaunchCoordinator::pumpSessions()
             else
             {
                 session->reportExecuteMaterializationFailure("Application context lends no engine session");
-                stopManagedSession(session.get(), true);
+                stopManagedSession(session, true);
             }
         }
 
@@ -7244,7 +7278,7 @@ void ExtensionHostLaunchCoordinator::pumpSessions()
                 else
                 {
                     session->reportPreviewMaterializationFailure(landed->image.status().message());
-                    stopManagedSession(session.get(), true);
+                    stopManagedSession(session, true);
                 }
             }
             else if (landed.has_value())
@@ -7257,13 +7291,13 @@ void ExtensionHostLaunchCoordinator::pumpSessions()
 
                     if (session->shouldStopAfterSuccessfulExecutePresentation(isHeadlessQtPlatform()))
                     {
-                        stopManagedSession(session.get(), false);
+                        stopManagedSession(session, false);
                     }
                 }
                 else
                 {
                     session->reportExecuteMaterializationFailure(landed->image.status().message());
-                    stopManagedSession(session.get(), true);
+                    stopManagedSession(session, true);
                 }
             }
         }
@@ -7272,7 +7306,7 @@ void ExtensionHostLaunchCoordinator::pumpSessions()
         if (session->shouldRetryPendingExecute())
         {
             std::string execute_error;
-            if (!startExecuteForSession(session.get(), nullptr, &execute_error))
+            if (!startExecuteForSession(session, nullptr, &execute_error))
             {
                 session->reportPendingExecuteFailure(execute_error);
             }
@@ -7282,7 +7316,7 @@ void ExtensionHostLaunchCoordinator::pumpSessions()
                 return startPreviewForSession(controller, error);
             }) == ExtensionSessionController::PumpAction::StopSession)
         {
-            stopManagedSession(session.get(), true);
+            stopManagedSession(session, true);
         }
 
         if (session->hosted)
@@ -7311,6 +7345,11 @@ void ExtensionHostLaunchCoordinator::pumpSessions()
                     sessions_.end());
 }
 
+std::uint64_t ExtensionHostLaunchCoordinator::pumpPasses() const noexcept
+{
+    return pump_passes_;
+}
+
 void ExtensionHostLaunchCoordinator::stopAllSessions()
 {
     endSchemaReads(nullptr);
@@ -7322,6 +7361,13 @@ void ExtensionHostLaunchCoordinator::stopAllSessions()
         }
     }
     reportSessions();
+    if (pumping_)
+    {
+        // Asked from inside a pass over the sessions - an exit agreed to in a dialog a presenter opened: the pass is
+        // still on these controllers, so they are left for the pass that follows it to remove, stopped as they are.
+        pump_again_ = true;
+        return;
+    }
     sessions_.clear();
 }
 

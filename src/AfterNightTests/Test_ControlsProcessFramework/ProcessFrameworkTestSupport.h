@@ -441,14 +441,17 @@ public:
     {
         messages.push_back(QStringLiteral("error:") + title);
         errorTexts.push_back(text);
+        messageWaits();
     }
     void notifyErrorMessageAsync(QWidget*, const QString& title, const QString& text) override
     {
-        notifyErrorMessage(nullptr, title, text);
+        messages.push_back(QStringLiteral("error:") + title);
+        errorTexts.push_back(text);
     }
     void notifyWarnMessage(QWidget*, const QString& title, const QString&) override
     {
         messages.push_back(QStringLiteral("warning:") + title);
+        messageWaits();
     }
     void notifyWarnMessageAsync(QWidget*, const QString& title, const QString&) override
     {
@@ -457,6 +460,7 @@ public:
     void notifyInfoMessage(QWidget*, const QString& title, const QString&) override
     {
         messages.push_back(QStringLiteral("info:") + title);
+        messageWaits();
     }
     void notifyInfoMessageAsync(QWidget*, const QString& title, const QString&) override
     {
@@ -690,6 +694,14 @@ public:
     /// Every dialog and toast, as "kind:title".
     QStringList messages;
 
+    /// How many messages waited for their answer: the ones said through a call that returns once the person has
+    /// answered, which the application shows in an event loop of its own.
+    int waitingMessages = 0;
+
+    /// What happens while such a message waits - what the application's timers and sockets do in the message's event
+    /// loop; nothing by default.
+    std::function<void()> whileAMessageWaits;
+
     /// The text of every error shown.
     QStringList errorTexts;
 
@@ -697,6 +709,16 @@ public:
     std::vector<ImageViewControl*> madeViews;
     std::vector<ImageViewControl*> madeNeighbours;
     std::vector<std::string> madeHistories;
+
+    /// Counts a message that waits for its answer, and runs what a case says happens meanwhile.
+    void messageWaits()
+    {
+        ++waitingMessages;
+        if (whileAMessageWaits)
+        {
+            whileAMessageWaits();
+        }
+    }
 
     /// How many errors were shown.
     [[nodiscard]] int errorCount() const

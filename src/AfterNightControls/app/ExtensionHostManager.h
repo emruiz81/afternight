@@ -878,7 +878,15 @@ public:
     [[nodiscard]] bool submitExecuteForDescriptor(std::string_view descriptor_id, ImageViewControl* control,
                                                   ExtensionHostExecutionDispatchResult* dispatch_result = nullptr,
                                                   std::string* error = nullptr);
+    /// Makes one pass over the sessions: each one's heartbeat and messages, its results landed and shown, a session
+    /// that ended stopped, and the stopped ones removed at the pass's end. One pass is made at a time: asked for while
+    /// one runs - from an event loop something the pass called ran - it is refused and made once that pass has ended
+    /// (the wake callback is called). Nothing a pass says waits for an answer. GUI thread.
     void pumpSessions();
+
+    /// How many passes over the sessions were made; one refused because a pass was running is not one.
+    [[nodiscard]] std::uint64_t pumpPasses() const noexcept;
+
     void stopAllSessions();
 
     [[nodiscard]] bool hasActiveSessionForDescriptor(std::string_view descriptor_id,
@@ -942,6 +950,10 @@ private:
     ExtensionSdkService sdk_service_;
     ExtensionHostExecutionGateState execution_gate_;
     std::vector<std::unique_ptr<ExtensionSessionController>> sessions_;
+    /// Whether a pass over the sessions is running, whether another was asked for meanwhile, and how many were made.
+    bool pumping_ = false;
+    bool pump_again_ = false;
+    std::uint64_t pump_passes_ = 0;
     ExtensionSessionReport session_report_;
     ManagedResultPresenter managed_result_presenter_;
     ManagedGeneratedResultPresenter managed_generated_result_presenter_;
