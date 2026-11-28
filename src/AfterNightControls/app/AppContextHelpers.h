@@ -140,6 +140,19 @@ namespace process_utils
     return {};
 }
 
+/// The view an action on an image acts on (`IViewRegistry::getActionSubjectView`): what a handler of such an action
+/// reads, never the active view.
+[[nodiscard]] inline ImageViewControl* currentSubjectViewControl()
+{
+    if (auto* viewRegistry = currentViewRegistry())
+    {
+        return viewRegistry->getActionSubjectView();
+    }
+
+    return nullptr;
+}
+
+/// The view made active last. An action on an image acts on `currentSubjectViewControl()` instead.
 [[nodiscard]] inline ImageViewControl* currentActiveViewControl()
 {
     if (auto* viewRegistry = currentViewRegistry())

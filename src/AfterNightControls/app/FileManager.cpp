@@ -662,7 +662,7 @@ void FileManager::saveFile() const
         return;
     }
 
-    auto* control = process_utils::currentActiveViewControl();
+    auto* control = process_utils::currentSubjectViewControl();
 
     if (!control || !control->hasImage())
     {

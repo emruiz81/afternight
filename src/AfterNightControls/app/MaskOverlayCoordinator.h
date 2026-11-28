@@ -68,6 +68,8 @@ public:
         /// The application's actions: the overlay entries are kept exclusive among them.
         ActionLookup actions;
         ImageViewControlManager* imageViewControlManager = nullptr;
+        /// The view the image actions act on; the manager's active view where none is stated.
+        std::function<ImageViewControl*()> subjectView;
         std::function<void(const QString&, const QString&)> notifyErrorMessage;
     };
 

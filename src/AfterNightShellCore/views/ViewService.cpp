@@ -288,6 +288,11 @@ ImageViewControl* ViewService::getActiveImageViewControl()
     return m_impl->manager.getActiveImageViewControl();
 }
 
+ImageViewControl* ViewService::getActionSubjectView()
+{
+    return subjectView();
+}
+
 void ViewService::setActiveImageViewControl(ImageViewControl* view)
 {
     if (!view)

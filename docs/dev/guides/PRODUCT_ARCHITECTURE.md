@@ -1963,7 +1963,14 @@ shown is never switched, no progress window opens, each set's views dock beside 
 active view once the open ends. `subjectView()` is the view the image actions act on and `lookingView()` the one the
 looking actions act on: the active view, unless a shell showing a task names the task's target and canvas
 (`setTaskSubject`), until it clears them or one of them goes. A task with no single target names none: the image actions
-then act on no view and the looking ones on its canvas alone.
+then act on no view and the looking ones on its canvas alone. Every handler of an image action reads that one answer,
+handed down through the context (`IViewRegistry::getActionSubjectView`, `process_utils::currentSubjectViewControl`):
+Save as, the conversions, the channel extractions, the mask actions, the launch of a single-image process. An action's
+enabled state follows the subject, and the active view parts from it in ordinary use - every view registered becomes
+the active one, so an image a run makes under a task's page does, and the page stays - so a handler that read the
+active view saved, converted or launched on an image the person was not shown.
+`SourceGuards.OnlyTheNamedUnitsReadTheActiveView` (`Test_ImageIntegration`) names the units that read the active view
+for what it is - the readout, the layout operations, the window's selector - and fails any other.
 `services/ProcessLaunchService.h` launches the registry's processes - one that acts on an image acts on the subject
 view - prepares an extension's environment before it launches the extension's process, and lists the extensions once
 each, by name (`extensionFamilies`). `services/ExtensionService.h` is the installed extensions: it registers the

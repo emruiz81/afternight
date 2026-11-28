@@ -252,8 +252,19 @@ class AFTERNIGHTCONTROLS_API IViewRegistry
 public:
     virtual ~IViewRegistry() = default;
 
+    /// The view made active last: the one a person clicked, or the one registered last.
     [[nodiscard]] virtual ImageViewControl* getActiveImageViewControl() = 0;
     virtual void setActiveImageViewControl(ImageViewControl* view) = 0;
+
+    /// The view an action on an image acts on, which every handler of such an action reads - Save as, a conversion, a
+    /// channel's extraction, a mask's overlay, the launch of a process. It is the active view unless what shows the
+    /// application names another: a shell showing a task's page names the task's target, whichever view was made active
+    /// under the page, and no view for a task with no single target. An action's enabled state follows this view, so a
+    /// handler that read the active view instead would act on an image the person was not shown.
+    [[nodiscard]] virtual ImageViewControl* getActionSubjectView()
+    {
+        return getActiveImageViewControl();
+    }
 };
 
 // ---------------------------------------------------------------------------

@@ -395,7 +395,7 @@ ImageOperationsCoordinator::Dependencies currentImageOperationsDependencies()
         {
             if (auto* viewRegistry = context->getViewRegistry())
             {
-                return viewRegistry->getActiveImageViewControl();
+                return viewRegistry->getActionSubjectView();
             }
         }
 

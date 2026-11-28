@@ -1577,6 +1577,42 @@ TEST_F(TaskSubject, SaveAsSavesTheTarget)
     QFile::remove(path);
 }
 
+// What the image actions act on is the task's target whichever view was made active under its page. An image a run
+// makes - Apply to a new image, a snapshot - is registered, so it becomes the active view, and the page stays: Save as
+// still saves the target, not the image that was just made.
+TEST_F(TaskSubject, AnImageMadeUnderThePageIsNotWhatTheActionsActOn)
+{
+    ImageViewControl* const target = openView(QStringLiteral("subject-kept"), 0.4f);
+    ASSERT_NE(target, nullptr);
+    TopLevelProcessBaseControl* const process = launch(kCurves);
+    ASSERT_NE(process, nullptr);
+    std::optional<an::ui::ImageDocument> made =
+        an::tests::app::filledDocument(session(), QStringLiteral("subject-made"), 0.6f);
+    ASSERT_TRUE(made.has_value());
+    ImageViewControl* const other = core().viewService().createNewImageViewControlFromImage(
+        nullptr, std::move(*made), nullptr, "subject-made", ViewControlMode::standard, target, false, true);
+    ASSERT_NE(other, nullptr);
+    settle();
+    ASSERT_TRUE(window().isTaskPageShown()) << "the page stays when a run makes an image";
+    ASSERT_EQ(core().viewService().getActiveImageViewControl(), other) << "the image a run made is the active view";
+    EXPECT_EQ(core().viewService().subjectView(), target);
+    // What every handler of an image action is handed.
+    ASSERT_NE(an::ui::appContext(), nullptr);
+    ASSERT_NE(an::ui::appContext()->getViewRegistry(), nullptr);
+    EXPECT_EQ(an::ui::appContext()->getViewRegistry()->getActionSubjectView(), target);
+
+    const QString path = QDir(QDir::tempPath()).filePath(QStringLiteral("observatory-task-kept.fits"));
+    QFile::remove(path);
+    an::tests::app::Answered dialog;
+    an::tests::app::chooseInTheNextFileDialog({path}, &dialog);
+    core().actions().action(actionIds::kSaveAs)->trigger();
+    EXPECT_TRUE(dialog.seen);
+    EXPECT_TRUE(an::tests::app::processEventsUntil([&]() { return QFileInfo::exists(path); }, 20000));
+    EXPECT_TRUE(dialog.title.contains(QStringLiteral("subject-kept")))
+        << "Save as acted on another image than the task's target: " << dialog.title.toStdString();
+    QFile::remove(path);
+}
+
 // On a page Close, Close All Others and Maximize View are withdrawn, and offered again when the page is left.
 TEST_F(TaskSubject, CloseAndMaximizeViewAreWithdrawn)
 {

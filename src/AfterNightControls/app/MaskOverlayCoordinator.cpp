@@ -129,12 +129,13 @@ QAction* MaskOverlayCoordinator::action(const std::string_view objectName) const
 ImageViewControl* MaskOverlayCoordinator::activeControlOrNotify(const QString& title) const
 {
     const QString message = QStringLiteral("No selected image to process");
-    if (!m_dependencies.imageViewControlManager)
+    if (!m_dependencies.imageViewControlManager && !m_dependencies.subjectView)
     {
         return nullptr;
     }
 
-    auto* control = m_dependencies.imageViewControlManager->getActiveImageViewControl();
+    auto* control = m_dependencies.subjectView ? m_dependencies.subjectView()
+                                               : m_dependencies.imageViewControlManager->getActiveImageViewControl();
     if (!canApplyMaskOverlay(control != nullptr))
     {
         if (m_dependencies.notifyErrorMessage)

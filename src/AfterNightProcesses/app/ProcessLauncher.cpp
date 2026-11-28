@@ -98,7 +98,8 @@ void ProcessLauncher::launchSingleImageProcess(const std::function<void(ImageVie
 
     SingleImageLaunchState state;
     auto* viewRegistry = currentViewRegistry();
-    state.activeControl = viewRegistry ? viewRegistry->getActiveImageViewControl() : nullptr;
+    // The image the launch is of is the one the image actions act on, which is what its guard was asked about.
+    state.activeControl = viewRegistry ? viewRegistry->getActionSubjectView() : nullptr;
     state.input = process_registry::launchGuardInputFor(*descriptor, state.activeControl);
 
     (void)an::ui::launchSingleImageProcess(*descriptor, state, notificationHandlers,
@@ -143,7 +144,7 @@ LaunchNotifications ProcessLauncher::notifications() const
 
 void ProcessLauncher::executeSelectMask() const
 {
-    auto* control = process_utils::currentActiveViewControl();
+    auto* control = process_utils::currentSubjectViewControl();
     if (!control)
     {
         if (auto* dialogService = currentDialogService())
@@ -160,7 +161,7 @@ void ProcessLauncher::executeSelectMask() const
 
 void ProcessLauncher::executeRemoveMask() const
 {
-    auto* control = process_utils::currentActiveViewControl();
+    auto* control = process_utils::currentSubjectViewControl();
     if (!control)
     {
         if (auto* dialogService = currentDialogService())

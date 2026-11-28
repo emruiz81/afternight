@@ -1384,6 +1384,7 @@ void ObservatoryWindow::makeUnits()
     an::ui::MaskOverlayCoordinator::Dependencies maskDeps;
     maskDeps.actions = core.actions().lookup();
     maskDeps.imageViewControlManager = viewManager;
+    maskDeps.subjectView = [this]() -> ImageViewControl* { return m_impl->core.viewService().subjectView(); };
     maskDeps.notifyErrorMessage = [this](const QString& title, const QString& text) {
         m_impl->core.dialogService().notifyErrorMessage(this, title, text);
     };

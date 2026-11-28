@@ -120,6 +120,8 @@ public:
     // ---- IViewRegistry
     [[nodiscard]] ImageViewControl* getActiveImageViewControl() override;
     void setActiveImageViewControl(ImageViewControl* view) override;
+    /// `subjectView()`, as the handlers of the image actions reach it through the context.
+    [[nodiscard]] ImageViewControl* getActionSubjectView() override;
 
     // ---- IViewControlManager
     void addViewControl(ImageViewControl* view) override;

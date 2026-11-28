@@ -825,3 +825,67 @@ TEST(SourceGuards, TokensAreNotCachedInConstructors)
            "QEvent::StyleChange):\n"
         << described(findings).toStdString();
 }
+
+// An action on an image acts on the view the context names for it (`IViewRegistry::getActionSubjectView`,
+// `process_utils::currentSubjectViewControl`), which is the active view unless a shell showing a task's page names the
+// task's target. An action's enabled state follows that view, so a handler that read the active view instead acted on
+// another image than the one shown whenever the two parted - an image a run made under the page, a view clicked in a
+// window of its own. The active view is read only by the units named here, each for what it is: a source that reads it
+// anywhere else either means the subject or belongs on this list with its reason.
+TEST(SourceGuards, OnlyTheNamedUnitsReadTheActiveView)
+{
+    const QString root = repositoryRoot();
+    ASSERT_FALSE(root.isEmpty());
+
+    const QStringList allowed = {
+        // The interface, the manager behind it and the helper that names it.
+        QStringLiteral("src/AfterNightControls/controls/IAppContext.h"),
+        QStringLiteral("src/AfterNightControls/controls/ImageViewControlManager.h"),
+        QStringLiteral("src/AfterNightControls/controls/ImageViewControlManager.cpp"),
+        QStringLiteral("src/AfterNightControls/app/AppContextHelpers.h"),
+        // The service that answers both views, and the context that shows the active view's state.
+        QStringLiteral("src/AfterNightShellCore/views/ViewService.h"),
+        QStringLiteral("src/AfterNightShellCore/views/ViewService.cpp"),
+        QStringLiteral("src/AfterNightShellCore/core/ApplicationContext.cpp"),
+        // What follows the active view as such: the readout, the layout operations, the views an extension is told
+        // of, the astrometry panel, and the window's own selector, breadcrumb and focus.
+        QStringLiteral("src/AfterNightShellCore/readout/ReadoutController.cpp"),
+        QStringLiteral("src/AfterNightShellCore/views/DockLayoutOperations.cpp"),
+        QStringLiteral("src/AfterNightShellCore/services/ExtensionService.cpp"),
+        QStringLiteral("src/AfterNightControls/controls/ImageAstrometryInfoControl.cpp"),
+        QStringLiteral("src/AfterNightShellObservatory/ObservatoryWindow.cpp"),
+        // The mask actions, where no subject is stated to them.
+        QStringLiteral("src/AfterNightControls/app/MaskOverlayCoordinator.cpp"),
+        // Pixel Math's `$A`, the image that is active beside its target.
+        QStringLiteral("src/AfterNightControls/controls/PixelMathEditControl.cpp"),
+        QStringLiteral("src/AfterNightProcesses/processes/PixelMathProcess.cpp"),
+        // The extension host's own context, which has one view.
+        QStringLiteral("src/AfterNightExtensionHost/ExtensionAppContext.h"),
+        QStringLiteral("src/AfterNightExtensionHost/ExtensionAppContext.cpp"),
+    };
+
+    const QRegularExpression activeView(
+        QStringLiteral(R"(\bgetActiveImageViewControl\s*\(|\bcurrentActiveViewControl\s*\()"));
+    QList<Finding> unexpected;
+    QSet<QString> met;
+    for (const Finding& finding : findingsInSources(root, activeView, false))
+    {
+        if (allowed.contains(finding.file))
+        {
+            met.insert(finding.file);
+        }
+        else
+        {
+            unexpected.append(finding);
+        }
+    }
+    EXPECT_TRUE(unexpected.isEmpty())
+        << "the active view read where an action's handler means the view the actions act on; read "
+           "IViewRegistry::getActionSubjectView() or process_utils::currentSubjectViewControl() instead:\n"
+        << described(unexpected).toStdString();
+    for (const QString& file : allowed)
+    {
+        EXPECT_TRUE(met.contains(file)) << "the guard allows a file that no longer reads the active view: "
+                                        << file.toStdString();
+    }
+}

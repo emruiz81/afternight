@@ -116,7 +116,7 @@ void ProcessLauncher::extractSequence() const
 
 void ProcessLauncher::executeExtractFrame() const
 {
-    auto* control = process_utils::currentActiveViewControl();
+    auto* control = process_utils::currentSubjectViewControl();
     if (!control)
     {
         if (auto* dialogService = process_utils::currentDialogService())
