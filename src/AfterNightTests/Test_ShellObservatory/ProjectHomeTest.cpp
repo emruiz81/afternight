@@ -58,6 +58,7 @@
 #include <QPlainTextEdit>
 #include <QMessageBox>
 #include <QPoint>
+#include <QPointer>
 #include <QPushButton>
 #include <QRadioButton>
 #include <QSize>
@@ -381,6 +382,77 @@ TEST_F(ProjectHome, TheImagesSayTheirHistoryAndWhereTheyAreOpen)
         << rowOf(QStringLiteral("shown.fits")).history.toStdString();
     EXPECT_TRUE(rowOf(QStringLiteral("closed.fits")).history.startsWith(QStringLiteral("1 step · ")))
         << rowOf(QStringLiteral("closed.fits")).history.toStdString();
+}
+
+// A row of the images' table is made once for its image and kept while the image is the project's: a refresh - one
+// is told for every image a project's opening brings - the storage that lands and the file of another image that is
+// read change what rows say, not the rows. The file of each image is read once. A burst of refreshes measures the
+// project's folder twice at most: one measurement under way, and one after it for what was asked meanwhile; the
+// storage shown is of after the last refresh.
+TEST_F(ProjectHome, ARowIsMadeOnceForItsImage)
+{
+    (void)makeProject(QStringLiteral("Kept rows"));
+    const QString first = writeImage(QStringLiteral("kept-rows/first.fits"));
+    const QString second = writeImage(QStringLiteral("kept-rows/second.fits"), 0.6f);
+    openFile(first);
+    openFile(second);
+    settleProjects();
+    ASSERT_TRUE(showProjectHome());
+    const auto readRows = [](const std::size_t count) {
+        return an::tests::app::processEventsUntil(
+            [count]() {
+                const std::vector<ProjectHomePage::ImageRow> rows = page().imageRows();
+                return rows.size() == count &&
+                       std::all_of(rows.begin(), rows.end(), [](const auto& row) { return !row.dimensions.isEmpty(); });
+            },
+            kWaitMs);
+    };
+    ASSERT_TRUE(readRows(2u)) << "the files of the project's images were not read";
+    const auto shownRows = []() {
+        std::vector<QPointer<QWidget>> rows;
+        for (QWidget* const row : page().findChildren<QWidget*>(QStringLiteral("projectHomeImageRow")))
+        {
+            if (!row->isHidden())
+            {
+                rows.emplace_back(row);
+            }
+        }
+        return rows;
+    };
+    const std::vector<QPointer<QWidget>> made = shownRows();
+    ASSERT_EQ(made.size(), 2u);
+
+    const quint64 asked = page().storageMeasurementsAsked();
+    for (int refresh = 0; refresh < 10; ++refresh)
+    {
+        page().refresh();
+    }
+    EXPECT_FALSE(page().storage().has_value()) << "the storage shown is of before the refreshes";
+    ASSERT_TRUE(an::tests::app::processEventsUntil([]() { return page().storage().has_value(); }, kWaitMs));
+    QCoreApplication::processEvents();
+    EXPECT_LE(page().storageMeasurementsAsked() - asked, 2u)
+        << "the project's folder was measured once for each refresh of a burst";
+    EXPECT_GE(page().storageMeasurementsAsked() - asked, 1u);
+
+    // Another image joins the project, and its file is read.
+    const QString third = writeImage(QStringLiteral("kept-rows/third.fits"), 0.8f);
+    openFile(third);
+    settleProjects();
+    ASSERT_TRUE(showProjectHome());
+    ASSERT_TRUE(readRows(3u)) << "the file of the image that joined was not read";
+    QCoreApplication::processEvents();
+    for (const QPointer<QWidget>& row : made)
+    {
+        EXPECT_TRUE(!row.isNull() && !row->isHidden()) << "a row was made again for an image it showed";
+    }
+    EXPECT_EQ(shownRows().size(), 3u);
+    QStringList names;
+    for (const ProjectHomePage::ImageRow& row : page().imageRows())
+    {
+        names.append(row.name);
+    }
+    EXPECT_EQ(names,
+              (QStringList{QStringLiteral("first.fits"), QStringLiteral("second.fits"), QStringLiteral("third.fits")}));
 }
 
 // The images' rows keep their own height however much room the page has: the card reaches down as far as the column

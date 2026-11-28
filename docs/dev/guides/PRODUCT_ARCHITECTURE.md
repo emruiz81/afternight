@@ -2822,7 +2822,12 @@ docked in the workspaces while a project is open; the task presenter's follows o
 the others, so it cannot be shared. The storage is measured on the thread pool (`storageReport`, whose report now tells
 the frames a run makes on its way - the folders `kIntermediateFrameFolders` names - from the masters it keeps, and says
 it was not measured on the GUI thread), and the images' pictures, sizes and dates are read off the GUI thread as Home's
-tiles are. `Clean intermediate files...`, on the Storage card, is offered while the storage shown counts such frames:
+tiles are. Both are paid for once: a measurement reads the whole folder and the page is refreshed for every image a
+project's opening brings, so one measurement is under way at a time and the refreshes asked meanwhile are one more
+after it; and a row of the images' table is made once for its image and kept while the image is the project's, so a
+file read, a refresh or the storage landing changes what rows say and not the rows - remaking every row whenever one
+row's file was read made a project's opening cost the square of its images. `Clean intermediate files...`, on the
+Storage card, is offered while the storage shown counts such frames:
 the window asks first, saying what is freed - the report's own figure - and then has the service remove them
 (`ObservatoryWindow::cleanIntermediateFiles`); nothing is removed while an integration runs, which reads and writes
 such frames. The notes are the project's notes file (`kProjectNotesFileName`), written a moment after the last keystroke and when the page goes. The Integrations

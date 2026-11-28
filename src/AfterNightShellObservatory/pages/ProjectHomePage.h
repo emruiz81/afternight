@@ -76,7 +76,9 @@ struct WorkspaceTileFacts
 /// jobs keep frames a run can make again; Notes - the project's notes.md, saved as they are written.
 ///
 /// The project is the open one of the core's project service. The storage is measured on the thread pool and shown
-/// when it lands; the images' pictures and sizes are read off the GUI thread as Home's tiles are. What the window
+/// when it lands, one measurement at a time; the images' pictures and sizes are read off the GUI thread as Home's
+/// tiles are, each file once, and a row is made once for its image and kept while the image is the project's. What
+/// the window
 /// knows - its workspaces, where each image is open, the views' pictures - it tells the page; what the page asks for,
 /// it asks through its hooks.
 class AFTERNIGHTSHELLOBSERVATORY_API ProjectHomePage final : public QScrollArea
@@ -142,7 +144,8 @@ public:
     ~ProjectHomePage() override;
 
     /// Reads again what the open project holds: its header, its images, its integrations and its notes at once, its
-    /// storage on the thread pool.
+    /// storage on the thread pool. One measurement of the storage is under way at a time: the refreshes asked for
+    /// while one is are one more once it lands, and the storage shown is the one measured after the last refresh.
     void refresh();
 
     /// The window's workspaces, as they are now.
@@ -183,6 +186,8 @@ public:
     [[nodiscard]] QStringList integrationRows() const;
     /// The storage shown: none until the measurement lands.
     [[nodiscard]] const std::optional<an::ui::shell::ProjectStorageReport>& storage() const noexcept;
+    /// How many measurements of the project's folder the page has asked for.
+    [[nodiscard]] quint64 storageMeasurementsAsked() const noexcept;
     /// The storage's legend, each part's name and bytes: the undo history, the masters and stacked images, the
     /// calibrated and registered frames, the reports, layouts and notes, and what is free on the drive.
     [[nodiscard]] std::vector<std::pair<QString, std::uint64_t>> storageLegend() const;
@@ -207,6 +212,12 @@ private:
     void placeStorageButtons();
     void rebuildHeader();
     void rebuildImages();
+    /// Shows what the row of the open project's image at `index` says: its texts and its picture.
+    void showImageRow(std::size_t index);
+    /// Shows in its rows what was read of a file.
+    void showImageFacts(const QString& path);
+    /// Asks for a measurement of the storage, or for one more once the one under way has landed.
+    void measureStorage();
     void rebuildIntegrations();
     void rebuildWorkspaces();
     void showStorage();

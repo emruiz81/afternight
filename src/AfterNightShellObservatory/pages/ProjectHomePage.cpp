@@ -492,10 +492,26 @@ struct ProjectHomePage::Impl
     QWidget* rightColumn = nullptr;
     QBoxLayout* storageButtons = nullptr;
 
+    /// A row of the images' table as it is drawn: made once for its image and its file, and kept while they are the
+    /// project's.
+    struct ImageLine
+    {
+        QString path;
+        QWidget* line = nullptr;
+        PictureWell* picture = nullptr;
+        HomeText* name = nullptr;
+        an::ui::AnTag* type = nullptr;
+        HomeText* dimensions = nullptr;
+        HomeText* history = nullptr;
+        HomeText* state = nullptr;
+        HomeText* modified = nullptr;
+    };
+
     SectionCard* imagesCard = nullptr;
     QVBoxLayout* imageRowsLayout = nullptr;
+    /// What the rows say, in the project's order, and the rows by their image's id.
     std::vector<ImageRow> imageRows;
-    std::vector<QWidget*> imageRowWidgets;
+    std::map<QString, ImageLine> imageLines;
     std::map<QString, QString> openIn;
     // What each image's file is, read off the GUI thread: its size, when it changed, its picture.
     std::map<QString, an::ui::HomeRecentFacts> facts;
@@ -513,7 +529,12 @@ struct ProjectHomePage::Impl
     QPushButton* compact = nullptr;
     QPushButton* clean = nullptr;
     std::optional<an::ui::shell::ProjectStorageReport> storage;
+    // Which refresh the storage is asked for; a measurement that lands for an earlier one is not shown.
     quint64 storageGeneration = 0;
+    // A measurement is under way, and one more is asked for once it lands.
+    bool measuring = false;
+    bool measureAgain = false;
+    quint64 measurementsAsked = 0;
 
     QPlainTextEdit* notes = nullptr;
     QTimer notesTimer;
@@ -765,6 +786,8 @@ void ProjectHomePage::refresh()
 {
     Impl& impl = *m_impl;
     const an::ui::shell::ProjectDocument* const project = impl.project();
+    // A measurement under way is of what was there before: it is not shown when it lands.
+    ++impl.storageGeneration;
     if (project == nullptr)
     {
         impl.storage.reset();
@@ -774,19 +797,43 @@ void ProjectHomePage::refresh()
     rebuildImages();
     rebuildIntegrations();
     loadNotes();
-    // The storage, measured on the thread pool; a measurement asked for before this one is dropped when it lands.
     impl.storage.reset();
     impl.size->setText(tr("Measuring..."));
-    const quint64 generation = ++impl.storageGeneration;
+    measureStorage();
+}
+
+void ProjectHomePage::measureStorage()
+{
+    Impl& impl = *m_impl;
+    if (impl.measuring)
+    {
+        // One is under way: what is asked meanwhile is one more once it lands, however many times it is asked.
+        impl.measureAgain = true;
+        return;
+    }
+    // The storage, measured on the thread pool. Each measurement reads the whole folder, and a refresh is told for
+    // every image a project's opening brings: one at a time, a burst of them costs two.
+    impl.measuring = true;
+    ++impl.measurementsAsked;
+    const quint64 generation = impl.storageGeneration;
     ProjectHomePage* const self = this;
     impl.core.projects().storageReport(*this, [self, generation](const an::ui::shell::ProjectStorageReport& report) {
-        if (generation != self->m_impl->storageGeneration)
+        Impl& landed = *self->m_impl;
+        landed.measuring = false;
+        if (generation == landed.storageGeneration)
         {
-            return;
+            landed.storage = report;
+            self->showStorage();
+            emit self->storageMeasured(report);
         }
-        self->m_impl->storage = report;
-        self->showStorage();
-        emit self->storageMeasured(report);
+        if (landed.measureAgain)
+        {
+            landed.measureAgain = false;
+            if (landed.project() != nullptr)
+            {
+                self->measureStorage();
+            }
+        }
     });
 }
 
@@ -927,6 +974,11 @@ QStringList ProjectHomePage::integrationRows() const
 const std::optional<an::ui::shell::ProjectStorageReport>& ProjectHomePage::storage() const noexcept
 {
     return m_impl->storage;
+}
+
+quint64 ProjectHomePage::storageMeasurementsAsked() const noexcept
+{
+    return m_impl->measurementsAsked;
 }
 
 std::vector<std::pair<QString, std::uint64_t>> ProjectHomePage::storageLegend() const
@@ -1087,82 +1139,54 @@ void ProjectHomePage::rebuildHeader()
 void ProjectHomePage::rebuildImages()
 {
     Impl& impl = *m_impl;
-    for (QWidget* row : impl.imageRowWidgets)
-    {
-        row->hide();
-        row->deleteLater();
-    }
-    impl.imageRowWidgets.clear();
-    impl.imageRows.clear();
     const an::ui::shell::ProjectDocument* const project = impl.project();
-    if (project == nullptr)
-    {
-        return;
-    }
+    // A row is kept while its image is the project's and its file is the one it was made for; the others go.
+    std::map<QString, Impl::ImageLine> held = std::move(impl.imageLines);
+    impl.imageLines.clear();
+    impl.imageRows.clear();
+    std::vector<QWidget*> order;
     std::size_t images = 0;
     std::size_t sequences = 0;
-    for (const an::ui::shell::ProjectImage& image : project->images)
+    const std::size_t count = project != nullptr ? project->images.size() : 0u;
+    impl.imageRows.resize(count);
+    for (std::size_t index = 0; index < count; ++index)
     {
+        const an::ui::shell::ProjectImage& image = project->images[index];
         (image.kind == an::ui::shell::ProjectImageKind::Sequence ? sequences : images) += 1;
-        ImageRow row;
-        row.imageId = image.id;
-        row.name = QFileInfo(image.path).fileName();
-        row.type = an::ui::homeTypeText(image.path);
-        const auto facts = impl.facts.find(image.path);
-        if (facts != impl.facts.end() && facts->second.size.isValid())
+        Impl::ImageLine line;
+        if (const auto kept = held.find(image.id); kept != held.end() && kept->second.path == image.path)
         {
-            row.dimensions = QStringLiteral("%1 × %2").arg(facts->second.size.width()).arg(facts->second.size.height());
+            line = kept->second;
+            held.erase(kept);
         }
-        if (facts != impl.facts.end() && facts->second.modified.isValid())
+        else
         {
-            row.modified = facts->second.modified.toLocalTime().toString(QStringLiteral("yyyy-MM-dd HH:mm"));
+            line.path = image.path;
+            line.line = new QWidget(impl.imagesCard);
+            line.line->setObjectName(QStringLiteral("projectHomeImageRow"));
+            auto* layout = new QHBoxLayout(line.line);
+            line.picture = new PictureWell(parts::kProjectImagePictureWidth, parts::kProjectImagePictureHeight,
+                                           parts::kHomeTileRadius / 2.0, line.line);
+            line.name = new HomeText(HomeText::Role::Mono, QString(), line.line);
+            line.name->setElideMode(Qt::ElideMiddle);
+            line.type = new an::ui::AnTag(QString(), an::ui::AnTag::Tone::Neutral, line.line);
+            auto* typeCell = new QWidget(line.line);
+            auto* typeLayout = new QHBoxLayout(typeCell);
+            typeLayout->setContentsMargins(0, 0, 0, 0);
+            typeLayout->addWidget(line.type, 0, Qt::AlignLeft | Qt::AlignVCenter);
+            line.dimensions = new HomeText(HomeText::Role::Mono, QString(), line.line);
+            line.history = new HomeText(HomeText::Role::Mono, QString(), line.line);
+            line.state = new HomeText(HomeText::Role::Caption, QString(), line.line);
+            line.modified = new HomeText(HomeText::Role::Mono, QString(), line.line);
+            addImageColumns(*layout, line.picture, line.name, typeCell, line.dimensions, line.history, line.state,
+                            line.modified);
         }
-        row.history = QStringLiteral("—");
-        if (impl.storage.has_value())
-        {
-            for (const an::ui::shell::ProjectImageStorage& storage : impl.storage->images)
-            {
-                if (storage.imageId == image.id)
-                {
-                    row.history =
-                        counted(storage.steps, QT_TRANSLATE_NOOP("an::ui::observatory::ProjectHomePage", "1 step"),
-                                QT_TRANSLATE_NOOP("an::ui::observatory::ProjectHomePage", "%1 steps")) +
-                        QStringLiteral(" · ") + an::ui::homeSizeText(static_cast<qint64>(storage.historyBytes));
-                }
-            }
-        }
-        const auto open = impl.openIn.find(image.id);
-        row.state = open != impl.openIn.end() ? tr("Open in %1").arg(open->second) : tr("Closed");
-        impl.imageRows.push_back(row);
-
-        auto* line = new QWidget(impl.imagesCard);
-        line->setObjectName(QStringLiteral("projectHomeImageRow"));
-        auto* layout = new QHBoxLayout(line);
-        auto* picture = new PictureWell(parts::kProjectImagePictureWidth, parts::kProjectImagePictureHeight,
-                                        parts::kHomeTileRadius / 2.0, line);
-        const auto held = impl.pictures.find(image.path);
-        if (held != impl.pictures.end())
-        {
-            picture->setPicture(held->second);
-        }
-        auto* name = new HomeText(HomeText::Role::Mono, row.name, line);
-        name->setElideMode(Qt::ElideMiddle);
-        name->setToolTip(QDir::toNativeSeparators(image.path));
-        auto* type = new an::ui::AnTag(row.type, an::ui::AnTag::Tone::Neutral, line);
-        auto* typeCell = new QWidget(line);
-        auto* typeLayout = new QHBoxLayout(typeCell);
-        typeLayout->setContentsMargins(0, 0, 0, 0);
-        typeLayout->addWidget(type, 0, Qt::AlignLeft | Qt::AlignVCenter);
-        auto* state =
-            new HomeText(open != impl.openIn.end() ? HomeText::Role::Body : HomeText::Role::Caption, row.state, line);
-        addImageColumns(*layout, picture, name, typeCell, new HomeText(HomeText::Role::Mono, row.dimensions, line),
-                        new HomeText(HomeText::Role::Mono, row.history, line), state,
-                        new HomeText(HomeText::Role::Mono, row.modified, line));
-        impl.imageRowsLayout->addWidget(line);
-        impl.imageRowWidgets.push_back(line);
+        order.push_back(line.line);
+        impl.imageLines[image.id] = line;
+        showImageRow(index);
 
         // What the file is, read off the GUI thread once: its picture, its size and when it changed.
-        if (facts == impl.facts.end())
+        if (impl.facts.find(image.path) == impl.facts.end())
         {
             impl.facts[image.path] = an::ui::HomeRecentFacts{};
             const QString path = image.path;
@@ -1181,9 +1205,35 @@ void ProjectHomePage::rebuildImages()
                     {
                         self->m_impl->pictures[path] = picture;
                     }
-                    self->rebuildImages();
+                    self->showImageFacts(path);
                 });
         }
+    }
+    for (auto& [imageId, gone] : held)
+    {
+        gone.line->hide();
+        gone.line->deleteLater();
+    }
+    // The rows in the project's order: laid out again only when it changed.
+    bool inOrder = impl.imageRowsLayout->count() == static_cast<int>(order.size());
+    for (std::size_t index = 0; inOrder && index < order.size(); ++index)
+    {
+        inOrder = impl.imageRowsLayout->itemAt(static_cast<int>(index))->widget() == order[index];
+    }
+    if (!inOrder)
+    {
+        for (QWidget* const line : order)
+        {
+            impl.imageRowsLayout->removeWidget(line);
+        }
+        for (QWidget* const line : order)
+        {
+            impl.imageRowsLayout->addWidget(line);
+        }
+    }
+    if (project == nullptr)
+    {
+        return;
     }
     impl.imagesCard->setSummary(counted(images, QT_TRANSLATE_NOOP("an::ui::observatory::ProjectHomePage", "1 image"),
                                         QT_TRANSLATE_NOOP("an::ui::observatory::ProjectHomePage", "%1 images")) +
@@ -1192,6 +1242,83 @@ void ProjectHomePage::rebuildImages()
                                         QT_TRANSLATE_NOOP("an::ui::observatory::ProjectHomePage", "1 sequence"),
                                         QT_TRANSLATE_NOOP("an::ui::observatory::ProjectHomePage", "%1 sequences")) +
                                 QStringLiteral(" · ") + tr("referenced where they are, not copied"));
+}
+
+void ProjectHomePage::showImageRow(const std::size_t index)
+{
+    Impl& impl = *m_impl;
+    const an::ui::shell::ProjectDocument* const project = impl.project();
+    if (project == nullptr || index >= project->images.size() || index >= impl.imageRows.size())
+    {
+        return;
+    }
+    const an::ui::shell::ProjectImage& image = project->images[index];
+    const auto drawn = impl.imageLines.find(image.id);
+    if (drawn == impl.imageLines.end())
+    {
+        return;
+    }
+    ImageRow row;
+    row.imageId = image.id;
+    row.name = QFileInfo(image.path).fileName();
+    row.type = an::ui::homeTypeText(image.path);
+    const auto facts = impl.facts.find(image.path);
+    if (facts != impl.facts.end() && facts->second.size.isValid())
+    {
+        row.dimensions = QStringLiteral("%1 × %2").arg(facts->second.size.width()).arg(facts->second.size.height());
+    }
+    if (facts != impl.facts.end() && facts->second.modified.isValid())
+    {
+        row.modified = facts->second.modified.toLocalTime().toString(QStringLiteral("yyyy-MM-dd HH:mm"));
+    }
+    row.history = QStringLiteral("—");
+    if (impl.storage.has_value())
+    {
+        for (const an::ui::shell::ProjectImageStorage& storage : impl.storage->images)
+        {
+            if (storage.imageId == image.id)
+            {
+                row.history =
+                    counted(storage.steps, QT_TRANSLATE_NOOP("an::ui::observatory::ProjectHomePage", "1 step"),
+                            QT_TRANSLATE_NOOP("an::ui::observatory::ProjectHomePage", "%1 steps")) +
+                    QStringLiteral(" · ") + an::ui::homeSizeText(static_cast<qint64>(storage.historyBytes));
+            }
+        }
+    }
+    const auto open = impl.openIn.find(image.id);
+    row.state = open != impl.openIn.end() ? tr("Open in %1").arg(open->second) : tr("Closed");
+
+    const Impl::ImageLine& line = drawn->second;
+    if (const auto held = impl.pictures.find(image.path); held != impl.pictures.end())
+    {
+        line.picture->setPicture(held->second);
+    }
+    line.name->setText(row.name);
+    line.name->setToolTip(QDir::toNativeSeparators(image.path));
+    line.type->setText(row.type);
+    line.dimensions->setText(row.dimensions);
+    line.history->setText(row.history);
+    line.state->setRole(open != impl.openIn.end() ? HomeText::Role::Body : HomeText::Role::Caption);
+    line.state->setText(row.state);
+    line.modified->setText(row.modified);
+    impl.imageRows[index] = std::move(row);
+}
+
+void ProjectHomePage::showImageFacts(const QString& path)
+{
+    const an::ui::shell::ProjectDocument* const project = m_impl->project();
+    if (project == nullptr)
+    {
+        return;
+    }
+    // Only the rows of that file say something new.
+    for (std::size_t index = 0; index < project->images.size(); ++index)
+    {
+        if (project->images[index].path == path)
+        {
+            showImageRow(index);
+        }
+    }
 }
 
 void ProjectHomePage::rebuildIntegrations()
