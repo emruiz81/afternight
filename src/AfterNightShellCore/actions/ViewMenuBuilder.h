@@ -40,6 +40,8 @@ public:
 
     explicit ViewMenuBuilder(ApplicationCore& core);
 
+    /// While a menu either call fills is open, the image actions act on its view (`ViewService::setMenuSubject`).
+    ///
     /// Fills `menu` with the view's menu: the shared menus, Current Window - Group All Images and Split All Images,
     /// withdrawn while the view is maximized, and Fit All Images to Window - a separator and Show In File Browser.
     void buildViewMenu(QMenu& menu, ImageViewControl& view, const MenuLookup& menus) const;

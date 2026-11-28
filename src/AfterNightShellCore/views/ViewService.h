@@ -11,6 +11,7 @@
 
 #include "controls/IAppContext.h"
 
+#include <cstdint>
 #include <functional>
 #include <memory>
 #include <string>
@@ -102,8 +103,22 @@ public:
     /// The subject and the looking view are the active view again.
     void clearTaskSubject();
 
-    /// Whether a shell names a task's target and canvas, and one of them is still there.
+    /// Whether a shell names a task's target and canvas, and one of them is still there. No task counts while a view's
+    /// own menu is open (`setMenuSubject`): what a task's page withdraws for its target is offered for that view.
     [[nodiscard]] bool hasTaskSubject() const;
+
+    /// Names the view a menu of its own acts on while the menu is open - its tab's menu, its context menu, its
+    /// toolbar's More: the image and the looking actions act on that view whatever task's page is shown, and the
+    /// actions' states follow. The catalogue's actions act on one subject, so without this a menu opened on an image in
+    /// a window of its own, while a task's page was shown, renamed, duplicated and rotated the task's target. A task's
+    /// own canvas and target stay the task's, and so does a view that is no listed image - a preview.
+    ///
+    /// @return what `endMenuSubject` is handed.
+    std::uint64_t setMenuSubject(ImageViewControl* view);
+
+    /// Gives the subject back once the menu has closed. A menu triggers the entry chosen after it has hidden, so the
+    /// subject is given back later on the GUI thread, after that entry has run; a menu opened since keeps its own.
+    void endMenuSubject(std::uint64_t token);
 
     // ---- IViewFactory: a process's views
     [[nodiscard]] ImageViewControl*

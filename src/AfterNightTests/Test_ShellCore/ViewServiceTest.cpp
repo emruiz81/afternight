@@ -21,12 +21,14 @@
 
 #include <gtest/gtest.h>
 
+#include <QCoreApplication>
 #include <QPointer>
 #include <QString>
 #include <QTemporaryDir>
 
 #include <algorithm>
 #include <atomic>
+#include <cstdint>
 #include <memory>
 #include <optional>
 #include <string>
@@ -331,6 +333,59 @@ TEST_F(ViewServiceTest, ATaskWithNoTargetLeavesTheImageActionsNoSubject)
     views.clearTaskSubject();
     EXPECT_EQ(views.subjectView(), active);
     EXPECT_EQ(views.lookingView(), active);
+}
+
+// A view's own menu names its view as what the actions act on while it is open, whatever task is shown, and no task
+// counts as shown meanwhile. The subject is given back later - a menu triggers the entry chosen once it has hidden -
+// and a menu opened since keeps its own. A task's own target and canvas stay the task's, and the menu of a view that
+// went acts on none.
+TEST_F(ViewServiceTest, AViewsOwnMenuNamesItsViewWhileItIsOpen)
+{
+    ImageViewControl* first = processView(QStringLiteral("first"));
+    ImageViewControl* target = processView(QStringLiteral("target"));
+    ImageViewControl* canvas = processView(QStringLiteral("canvas"));
+    ImageViewControl* other = processView(QStringLiteral("other"));
+    ASSERT_TRUE(first != nullptr && target != nullptr && canvas != nullptr && other != nullptr);
+    ViewService& views = m_core.viewService();
+    views.setActiveImageViewControl(first);
+    views.setTaskSubject(target, canvas);
+
+    const std::uint64_t opened = views.setMenuSubject(other);
+    EXPECT_EQ(views.subjectView(), other);
+    EXPECT_EQ(views.lookingView(), other);
+    EXPECT_FALSE(views.hasTaskSubject()) << "what a task's page withdraws is offered for another image's menu";
+    EXPECT_EQ(views.getActionSubjectView(), other);
+    views.endMenuSubject(opened);
+    EXPECT_EQ(views.subjectView(), other) << "the entry the menu's closing triggers acts on the menu's view";
+    QCoreApplication::processEvents();
+    EXPECT_EQ(views.subjectView(), target);
+    EXPECT_EQ(views.lookingView(), canvas);
+    EXPECT_TRUE(views.hasTaskSubject());
+
+    // A menu opened before the one that closed gave the subject back keeps its own.
+    const std::uint64_t closing = views.setMenuSubject(other);
+    views.endMenuSubject(closing);
+    const std::uint64_t next = views.setMenuSubject(first);
+    QCoreApplication::processEvents();
+    EXPECT_EQ(views.subjectView(), first) << "a menu that closed took the subject from the one opened after it";
+    views.endMenuSubject(next);
+    QCoreApplication::processEvents();
+    EXPECT_EQ(views.subjectView(), target);
+
+    // The task's own canvas and target stay the task's.
+    views.endMenuSubject(views.setMenuSubject(canvas));
+    EXPECT_EQ(views.subjectView(), target);
+    EXPECT_EQ(views.lookingView(), canvas);
+    EXPECT_TRUE(views.hasTaskSubject());
+    QCoreApplication::processEvents();
+
+    // The menu of a view that went acts on no view, until it has closed.
+    const std::uint64_t gone = views.setMenuSubject(other);
+    views.removeViewControl(other, true);
+    EXPECT_EQ(views.subjectView(), nullptr);
+    views.endMenuSubject(gone);
+    QCoreApplication::processEvents();
+    EXPECT_EQ(views.subjectView(), target);
 }
 
 } // namespace

@@ -23,6 +23,8 @@
 #include <QPointer>
 #include <QString>
 
+#include <cstdint>
+#include <memory>
 #include <vector>
 
 namespace an::ui::shell
@@ -53,12 +55,28 @@ std::vector<QPointer<ImageViewControl>> viewsOfTheTabGroupOf(ImageViewControl& v
     return group;
 }
 
+/// Makes the image actions act on `view` for as long as `menu` is open (`ViewService::setMenuSubject`). A menu filled
+/// again for another view acts on that one.
+void actOnItsViewWhileOpen(QMenu& menu, ImageViewControl& view, ViewService& views)
+{
+    const QString name = QStringLiteral("viewMenuSubject");
+    delete menu.findChild<QObject*>(name, Qt::FindDirectChildrenOnly);
+    auto* const bound = new QObject(&menu);
+    bound->setObjectName(name);
+    const QPointer<ImageViewControl> guarded(&view);
+    const auto token = std::make_shared<std::uint64_t>(0u);
+    QObject::connect(&menu, &QMenu::aboutToShow, bound,
+                     [&views, guarded, token]() { *token = views.setMenuSubject(guarded.data()); });
+    QObject::connect(&menu, &QMenu::aboutToHide, bound, [&views, token]() { views.endMenuSubject(*token); });
+}
+
 } // namespace
 
 ViewMenuBuilder::ViewMenuBuilder(ApplicationCore& core) : m_core(core) {}
 
 void ViewMenuBuilder::buildViewMenu(QMenu& menu, ImageViewControl& view, const MenuLookup& menus) const
 {
+    actOnItsViewWhileOpen(menu, view, m_core.viewService());
     for (const std::string_view id : kSharedMenus)
     {
         if (QMenu* const shared = menus ? menus(id) : nullptr)
@@ -114,9 +132,10 @@ void ViewMenuBuilder::buildViewMenu(QMenu& menu, ImageViewControl& view, const M
 
 void ViewMenuBuilder::buildTabMenu(QMenu& menu, ImageViewControl& view) const
 {
-    // The catalogue's actions act on the active view: the tab's view is made the active one.
+    // The tab's view is made the active one, and the catalogue's actions act on it while the menu is open.
     ViewService& views = m_core.viewService();
     views.setActiveImageViewControl(&view);
+    actOnItsViewWhileOpen(menu, view, views);
 
     ActionCatalogue& actions = m_core.actions();
     const auto addCatalogued = [&menu, &actions](std::string_view id) {

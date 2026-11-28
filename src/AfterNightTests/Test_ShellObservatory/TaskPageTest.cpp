@@ -26,6 +26,7 @@
 
 #include "actions/ActionCatalogue.h"
 #include "actions/ActionIds.h"
+#include "actions/ViewMenuBuilder.h"
 #include "actions/MenuTree.h"
 #include "app/ProcessRegistry.h"
 #include "components/AnBreadcrumb.h"
@@ -1646,6 +1647,51 @@ TEST_F(TaskSubject, AChangeOfTheTasksTargetMovesWhatTheActionsActOn)
     EXPECT_TRUE(dialog.title.contains(QStringLiteral("subject-second")))
         << "Save as acted on the image the task left: " << dialog.title.toStdString();
     QFile::remove(path);
+}
+
+// A view's own menu acts on its view whatever task's page is shown. The tab menu of another image, opened while a
+// task is shown, offers Close - which a task's page withdraws for its target - and duplicates that image, not the
+// task's target; once the menu has closed the image actions act on the task's target again.
+TEST_F(TaskSubject, AnotherImagesOwnMenuActsOnThatImage)
+{
+    ImageViewControl* const other = openView(QStringLiteral("subject-menu-other"), 0.7f);
+    ImageViewControl* const target = openView(QStringLiteral("subject-menu-target"), 0.2f);
+    ASSERT_TRUE(other != nullptr && target != nullptr);
+    TopLevelProcessBaseControl* const process = launch(kCurves);
+    ASSERT_NE(process, nullptr);
+    ASSERT_TRUE(idle(process));
+    ASSERT_EQ(core().viewService().subjectView(), target);
+    ASSERT_FALSE(core().actions().action(actionIds::kClose)->isEnabled());
+
+    QMenu menu;
+    an::ui::shell::ViewMenuBuilder(core()).buildTabMenu(menu, *other);
+    ASSERT_TRUE(window().isTaskPageShown()) << "the task's page stays under another image's menu";
+    menu.popup(window().mapToGlobal(QPoint(40, 40)));
+    settle();
+    EXPECT_EQ(core().viewService().subjectView(), other) << "another image's own menu acts on the task's target";
+    EXPECT_TRUE(core().actions().action(actionIds::kClose)->isEnabled())
+        << "Close is not offered for an image that is no task's";
+
+    // Duplicate, as chosen in the menu: the menu hides, and its entry is triggered.
+    const std::size_t before = views().size();
+    menu.hide();
+    core().actions().action(actionIds::kDuplicate)->trigger();
+    ASSERT_TRUE(an::tests::app::processEventsUntil([&]() { return views().size() == before + 1u; }));
+    QString made;
+    for (ImageViewControl* const view : views())
+    {
+        if (view != other && view != target)
+        {
+            made = QString::fromStdString(view->getUniqueName());
+        }
+    }
+    EXPECT_TRUE(made.contains(QStringLiteral("subject-menu-other")))
+        << "the image duplicated was not the menu's: " << made.toStdString();
+
+    settle();
+    EXPECT_EQ(core().viewService().subjectView(), target)
+        << "the image actions did not go back to the task's target once the menu had closed";
+    EXPECT_FALSE(core().actions().action(actionIds::kClose)->isEnabled());
 }
 
 // On a page Close, Close All Others and Maximize View are withdrawn, and offered again when the page is left.

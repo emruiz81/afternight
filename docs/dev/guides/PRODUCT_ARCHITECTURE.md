@@ -1970,7 +1970,13 @@ enabled state follows the subject, and the active view parts from it in ordinary
 the active one, so an image a run makes under a task's page does, and the page stays - so a handler that read the
 active view saved, converted or launched on an image the person was not shown.
 `SourceGuards.OnlyTheNamedUnitsReadTheActiveView` (`Test_ImageIntegration`) names the units that read the active view
-for what it is - the readout, the layout operations, the window's selector - and fails any other.
+for what it is - the readout, the layout operations, the window's selector - and fails any other. **A view's own menu
+acts on its view.** The catalogue's actions have one subject, and a task's page names it, so a menu opened on another
+image - one in a window of its own, a tab of a workspace in its own window - rotated, renamed and duplicated the
+task's target. While a menu `ViewMenuBuilder` fills is open the subject is that menu's view
+(`ViewService::setMenuSubject`), no task counts as shown, so what a task's page withdraws is offered for it, and the
+actions' states follow; the subject is given back after the entry chosen has run (`endMenuSubject`: a menu triggers
+its entry once it has hidden). A task's own canvas and target, and a view that is no listed image, stay the task's.
 `services/ProcessLaunchService.h` launches the registry's processes - one that acts on an image acts on the subject
 view - prepares an extension's environment before it launches the extension's process, and lists the extensions once
 each, by name (`extensionFamilies`). `services/ExtensionService.h` is the installed extensions: it registers the

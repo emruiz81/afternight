@@ -20,6 +20,7 @@
 #include <QMutexLocker>
 #include <QPointer>
 #include <QRecursiveMutex>
+#include <QTimer>
 
 #include <optional>
 #include <utility>
@@ -133,6 +134,13 @@ struct ViewService::Impl
     bool taskNamesTarget = false;
     QPointer<ImageViewControl> taskTarget;
     QPointer<ImageViewControl> taskCanvas;
+
+    /// The view a menu of its own acts on while it is open, which menu named it, and what a subject given back later
+    /// is posted to.
+    bool menuSubjectSet = false;
+    QPointer<ImageViewControl> menuSubject;
+    std::uint64_t menuSubjectToken = 0;
+    QObject menuSubjectGuard;
 };
 
 ViewService::ViewService(ApplicationCore& core) : m_impl(std::make_unique<Impl>(core))
@@ -215,6 +223,10 @@ void ViewService::refreshViewList()
 
 ImageViewControl* ViewService::subjectView()
 {
+    if (m_impl->menuSubjectSet)
+    {
+        return m_impl->menuSubject.data();
+    }
     if (m_impl->taskSubjectSet && m_impl->taskTarget)
     {
         return m_impl->taskTarget.data();
@@ -228,6 +240,10 @@ ImageViewControl* ViewService::subjectView()
 
 ImageViewControl* ViewService::lookingView()
 {
+    if (m_impl->menuSubjectSet)
+    {
+        return m_impl->menuSubject.data();
+    }
     if (m_impl->taskSubjectSet && m_impl->taskCanvas)
     {
         return m_impl->taskCanvas.data();
@@ -249,7 +265,36 @@ void ViewService::setTaskSubject(ImageViewControl* target, ImageViewControl* can
 
 bool ViewService::hasTaskSubject() const
 {
-    return m_impl->taskSubjectSet && (!m_impl->taskTarget.isNull() || !m_impl->taskCanvas.isNull());
+    return !m_impl->menuSubjectSet && m_impl->taskSubjectSet &&
+           (!m_impl->taskTarget.isNull() || !m_impl->taskCanvas.isNull());
+}
+
+std::uint64_t ViewService::setMenuSubject(ImageViewControl* view)
+{
+    Impl& impl = *m_impl;
+    // A task's own canvas and target are the task's, and a view that is no listed image - a preview - has no menu of
+    // an image's own: their menus act on what the actions act on anyway.
+    const bool ofTheTask = impl.taskSubjectSet && (view == impl.taskCanvas.data() || view == impl.taskTarget.data());
+    const bool listed = view != nullptr && !impl.manager.getImageViewControlNameByAddr(view).empty();
+    impl.menuSubjectSet = listed && !ofTheTask;
+    impl.menuSubject = impl.menuSubjectSet ? view : nullptr;
+    const std::uint64_t token = ++impl.menuSubjectToken;
+    updateActiveImageActions();
+    return token;
+}
+
+void ViewService::endMenuSubject(const std::uint64_t token)
+{
+    QTimer::singleShot(0, &m_impl->menuSubjectGuard, [this, token]() {
+        Impl& impl = *m_impl;
+        if (impl.menuSubjectToken != token || !impl.menuSubjectSet)
+        {
+            return;
+        }
+        impl.menuSubjectSet = false;
+        impl.menuSubject = nullptr;
+        updateActiveImageActions();
+    });
 }
 
 void ViewService::clearTaskSubject()
