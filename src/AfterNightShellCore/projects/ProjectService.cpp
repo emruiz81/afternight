@@ -60,6 +60,42 @@ constexpr char kContext[] = "an::ui::shell::ProjectService";
 #endif
 }
 
+/// Whether a clean path lies below a folder: in it, at any depth.
+[[nodiscard]] bool isBelow(const QString& folder, const QString& path)
+{
+    const QString base = QDir::cleanPath(folder);
+    if (base.isEmpty() || path.size() <= base.size() + 1 || path[base.size()] != QLatin1Char('/'))
+    {
+        return false;
+    }
+#ifdef Q_OS_WIN
+    return path.startsWith(base, Qt::CaseInsensitive);
+#else
+    return path.startsWith(base);
+#endif
+}
+
+/// Makes the record of every image that lies in a project's folder state where its file is now. Such an image is the
+/// project's own and travels with it: in a project that was copied, or renamed with its old name given to another
+/// folder, a file is still where the record says, and it is another project's. What lists the images, and what tells
+/// whether an opened file is one of them, reads the record, so the record follows as the project opens. No file is
+/// asked about while a record already states this place: a project that was not moved costs nothing.
+void followHeldImages(const QString& folder, ProjectDocument& document)
+{
+    for (ProjectImage& image : document.images)
+    {
+        if (image.relativePath.isEmpty())
+        {
+            continue;
+        }
+        const QString held = QDir::cleanPath(QDir(folder).filePath(image.relativePath));
+        if (!samePath(held, image.path) && isBelow(folder, held) && QFileInfo(held).isFile())
+        {
+            image.path = held;
+        }
+    }
+}
+
 [[nodiscard]] QString native(const QString& path)
 {
     return QDir::toNativeSeparators(path);
@@ -821,6 +857,7 @@ ProjectOutcome ProjectService::open(const QString& folder, const ProjectLockPoli
     // The project says when it was last opened: a project that cannot be written is not opened.
     ProjectDocument document = std::move(*read.document);
     document.lastOpened = QDateTime::currentDateTimeUtc();
+    followHeldImages(place, document);
     if (const QString problem = writeProjectDocument(documentPathOf(place), document); !problem.isEmpty())
     {
         attempt.lock->unlock();
@@ -1009,18 +1046,31 @@ QString ProjectService::locateImage(const QString& imageId)
         return {};
     }
     const ProjectImage& image = impl.document->images[static_cast<std::size_t>(index)];
-    if (QFileInfo(image.path).isFile())
+    const QString moved =
+        image.relativePath.isEmpty() ? QString() : QDir::cleanPath(QDir(impl.folder).filePath(image.relativePath));
+    // An image that lies in the project's folder is the project's own and travels with it: its path from the folder
+    // comes first. A project that was copied, or renamed with its old name given to another folder, would otherwise
+    // open the other folder's files - a file is still where the record says - and write its records to them.
+    const bool held = !moved.isEmpty() && isBelow(impl.folder, moved);
+    if (held && QFileInfo(moved).isFile())
     {
-        return image.path;
+        // The record already states this place, in whatever letter case the host's file system took it.
+        if (samePath(moved, image.path))
+        {
+            return image.path;
+        }
     }
-    if (image.relativePath.isEmpty())
+    else
     {
-        return {};
-    }
-    const QString moved = QDir::cleanPath(QDir(impl.folder).filePath(image.relativePath));
-    if (!QFileInfo(moved).isFile())
-    {
-        return {};
+        // An image outside the folder is referenced where it is, and found from the folder only once it is not there.
+        if (QFileInfo(image.path).isFile())
+        {
+            return image.path;
+        }
+        if (moved.isEmpty() || !QFileInfo(moved).isFile())
+        {
+            return {};
+        }
     }
     // The file moved with the project: the record follows it. The file is found whether or not that is written.
     ProjectDocument changed = *impl.document;

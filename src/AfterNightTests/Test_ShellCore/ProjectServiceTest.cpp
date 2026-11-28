@@ -19,6 +19,7 @@
 
 #include <QCoreApplication>
 #include <QDir>
+#include <QDirIterator>
 #include <QFile>
 #include <QFileInfo>
 #include <QJsonArray>
@@ -105,6 +106,28 @@ protected:
         QFile file(path);
         ASSERT_TRUE(file.open(QIODevice::WriteOnly));
         file.write("image");
+    }
+
+    /// Copies a folder with everything below it, as a file manager copies it.
+    static void copyFolder(const QString& from, const QString& to)
+    {
+        ASSERT_TRUE(QDir().mkpath(to));
+        QDirIterator entries(from, QDir::AllEntries | QDir::Hidden | QDir::NoDotAndDotDot,
+                             QDirIterator::Subdirectories);
+        while (entries.hasNext())
+        {
+            entries.next();
+            const QString target = QDir(to).filePath(QDir(from).relativeFilePath(entries.filePath()));
+            if (entries.fileInfo().isDir())
+            {
+                ASSERT_TRUE(QDir().mkpath(target));
+            }
+            else
+            {
+                ASSERT_TRUE(QDir().mkpath(QFileInfo(target).absolutePath()));
+                ASSERT_TRUE(QFile::copy(entries.filePath(), target)) << target.toStdString();
+            }
+        }
     }
 
     /// Writes a lock as `QLockFile` writes one, for a process of a machine.
@@ -736,6 +759,79 @@ TEST_F(ProjectServiceCase, TheOpenProjectIsLeftOnlyWhenItsGuardLetsItGo)
     lets = false;
     ASSERT_TRUE(m_service->close());
     EXPECT_EQ(asked, 5);
+}
+
+// A project copied with what its folder holds - a copy kept beside the folder it was made from - finds its own files.
+// An image that lies in the project's folder travels with the project: its record still names where the original is,
+// and a file is still there, but the copy opens its own and the record follows. An image outside the folder is
+// referenced where it is, in the copy as in the original.
+TEST_F(ProjectServiceCase, ACopiedProjectFindsTheImagesOfItsOwnFolder)
+{
+    const QString original = make(QStringLiteral("M31"));
+    const QString held = QStringLiteral("integration/job/stacked_L.fit");
+    touch(QDir(original).filePath(held));
+    touch(under(QStringLiteral("Captures/L.fits")));
+    const ProjectImage* const inside = m_service->addImage(QDir(original).filePath(held), ProjectImageKind::Image);
+    ASSERT_NE(inside, nullptr);
+    const QString insideId = inside->id;
+    const ProjectImage* const outside =
+        m_service->addImage(under(QStringLiteral("Captures/L.fits")), ProjectImageKind::Image);
+    ASSERT_NE(outside, nullptr);
+    const QString outsideId = outside->id;
+    ASSERT_TRUE(m_service->close());
+
+    const QString copy = under(QStringLiteral("M31-test"));
+    copyFolder(original, copy);
+    ASSERT_TRUE(m_service->open(copy).ok());
+    ASSERT_TRUE(QFileInfo::exists(QDir(original).filePath(held))) << "the original's file is still where it was";
+
+    // The record follows as the project opens, before any view asks for the image: what lists the project's images,
+    // and what tells whether a file that is opened is one of them, reads the record.
+    ASSERT_NE(m_service->image(insideId), nullptr);
+    EXPECT_EQ(m_service->image(insideId)->path, QDir(copy).filePath(held))
+        << "the copy still lists the file of the folder it was copied from";
+    ASSERT_NE(m_service->image(outsideId), nullptr);
+    EXPECT_EQ(m_service->image(outsideId)->path, under(QStringLiteral("Captures/L.fits")));
+    // The original's file, opened while the copy is the project, is not the copy's image: it is another file.
+    const ProjectImage* const others = m_service->addImage(QDir(original).filePath(held), ProjectImageKind::Image);
+    ASSERT_NE(others, nullptr);
+    EXPECT_NE(others->id, insideId) << "the original's file was taken for the copy's image";
+    ASSERT_TRUE(m_service->removeImage(others->id));
+
+    EXPECT_EQ(m_service->locateImage(insideId), QDir(copy).filePath(held))
+        << "the copy opened the file of the folder it was copied from";
+    ASSERT_NE(m_service->image(insideId), nullptr);
+    EXPECT_EQ(m_service->image(insideId)->path, QDir(copy).filePath(held))
+        << "the record did not follow the copy's file";
+    EXPECT_EQ(m_service->image(insideId)->relativePath, held);
+    EXPECT_EQ(m_service->locateImage(outsideId), under(QStringLiteral("Captures/L.fits")));
+
+    // The records on disk follow too.
+    const an::ui::shell::ProjectDocumentRead stored =
+        an::ui::shell::readProjectDocument(QDir(copy).filePath(QStringLiteral("project.anproj")));
+    ASSERT_TRUE(stored.isRead());
+    EXPECT_EQ(*stored.document, *m_service->current());
+}
+
+// The same of a project whose folder was renamed and whose old name was then given to another: a job run again into
+// the folder it first made. The renamed project keeps its own stack, not the new run's.
+TEST_F(ProjectServiceCase, ARenamedProjectKeepsItsImagesWhenItsOldFolderIsMadeAgain)
+{
+    const QString first = make(QStringLiteral("M31"));
+    const QString held = QStringLiteral("stacked_L.fit");
+    touch(QDir(first).filePath(held));
+    const ProjectImage* const stack = m_service->addImage(QDir(first).filePath(held), ProjectImageKind::Image);
+    ASSERT_NE(stack, nullptr);
+    const QString stackId = stack->id;
+    ASSERT_TRUE(m_service->close());
+
+    const QString renamed = under(QStringLiteral("M31_v1"));
+    ASSERT_TRUE(QDir().rename(first, renamed));
+    // The old name holds another run's stack now.
+    touch(QDir(first).filePath(held));
+
+    ASSERT_TRUE(m_service->open(renamed).ok());
+    EXPECT_EQ(m_service->locateImage(stackId), QDir(renamed).filePath(held));
 }
 
 // A project moved with its images - the folder renamed, another drive - finds each image through its path from the

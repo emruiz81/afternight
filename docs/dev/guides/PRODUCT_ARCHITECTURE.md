@@ -2584,7 +2584,15 @@ writes.
 **An image is referenced twice**: by its path, and by its path from the project's folder. A project moved with its
 images - the folder renamed, a disk given another letter - still finds each through the second, and the record then
 follows the file (`ProjectService::locateImage`, and `addImage` for a file opened from its new place). An image on
-another drive has no relative path and is found by its own alone.
+another drive has no relative path and is found by its own alone. Which of the two comes first depends on where the
+image lies. An image in the project's folder - a job's masters and stacks - is the project's own and travels with it:
+its path from the folder comes first, and its record follows as the project opens (`open`, which writes the document
+then anyway). Its recorded path cannot come first, because in a project that was copied, or renamed with its old name
+given to a new run, a file is still at that path and it is another project's: the copy would show the original's
+stacks, write its records to them, and have every history set aside as changed outside AfterNight. An image outside
+the folder is referenced where it is, so its recorded path comes first and its path from the folder serves only once
+no file is there. No file is asked about for a record that already states its place in the folder, so a project that
+was not moved opens as before.
 
 **The service** (`projects/ProjectService.h`, the core's `ApplicationCore::projects()`) makes, opens and closes
 projects and keeps the ones used last. It owns no widget and shows no dialog: what it cannot do is an answer

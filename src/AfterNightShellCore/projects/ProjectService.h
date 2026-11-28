@@ -414,8 +414,11 @@ public:
     ///         not be written.
     bool setImagePath(const QString& imageId, const QString& filePath);
 
-    /// Where an image's file is now: its recorded path while a file is there; else its path from the project's folder,
-    /// when a file is there - the record then follows it; empty when neither holds a file.
+    /// Where an image's file is now. An image that lies in the project's folder is the project's own: its path from
+    /// the folder comes first, so a project that was copied or renamed opens its own files and not the ones still at
+    /// the recorded place. An image outside the folder is referenced where it is: its recorded path while a file is
+    /// there, else its path from the folder when a file is there. The record follows the file it is found at; empty
+    /// when no place holds a file.
     [[nodiscard]] QString locateImage(const QString& imageId);
 
     /// The folder the steps of an image's history are kept in: `history/<image id>` in the project's folder. Empty with
