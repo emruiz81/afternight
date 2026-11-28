@@ -211,7 +211,9 @@ controls:
   - name: Exit
     kind: action
     default: ""
-    effect: Closes AfterNight, after the question about unsaved changes when a view has some.
+    effect: >-
+      Closes AfterNight, after the question about unsaved changes when a view has some and the question about a task
+      that is still running.
   - name: Undo and Redo
     kind: action
     default: ""

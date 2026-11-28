@@ -479,7 +479,13 @@ process already is:
   framework so a page's footer shows it, and answer Ok themselves.
 - **A run on a page opens no progress window.** The preview framework's Apply asks a process for its progress window
   (`getProgressDialogControl`) only in a window of its own; on a page the run shows in the page's run row, which the
-  operation's reports move (`withRunProgress`), and the page's Cancel stops it through the run's own stop. A run over a
+  operation's reports move (`withRunProgress`), and the page's Cancel stops it through the run's own stop. That stop
+  is the only one such a run has - the window's token and a progress window's Cancel do not reach it - so the
+  application's exit requests it too (`ImageProcessControl::onStopWorkInFlight`): an exit that requested the window's
+  stop alone waited, with the main window gone, for a sequence run to finish whole. A close of a page during its run
+  requests it as well (`closeEvent`): a person cannot close a page that runs, so such a close is its target's or the
+  application's going and nothing the run ends with can be shown; a window of its own closed over a run with no
+  progress window still lets the run land and shows it. A run over a
   sequence states itself as one (`ProcessRunState::sequence`, `sequenceRunningState`): its progress is the share of
   the frames done and `frameProgress` the frame's own, which the frame's operation reports (`withFrameProgress`,
   `TopLevelProcessBaseControl::reportFrameProgress`) and each frame's start sets back to nought, and the run row shows
@@ -2776,7 +2782,16 @@ log says why an application ended: Exit chosen, the window asked to close by the
 the taskbar or a message another program sent (`QCloseEvent::spontaneous`) - or by the application, what the close
 found and whether the person was asked and answered (`AppLifecycleCoordinator::prepareForClose`), the quit, and the
 loop's end, beside the last window closed and another start's request to come forward, which the single-instance
-server answers by raising the windows. At the end `stopApplication` has the shell keep its geometry and tears the application down
+server answers by raising the windows. **The window is never closed over a run.** A close that finds a task running
+asks about it by name, whatever the setting says of unsaved images, in the place of the question about the processes
+still open; agreed to, every run is asked to stop (`an::ui::stopRunningProcesses`: its process's `cancelRun`, and for a
+run no Cancel reaches the window's stop, its process then said cancelled and closed) and the close waits for them
+under a message over the whole application that offers to keep it open (`kCloseWaitsForRunsName`), which closes the
+main window again once no task runs (`an::ui::runningProcessNames`) - a close that asks nothing a second time. The
+reason is what a close over a run costs: the exit drains the thread pool on the GUI thread with every window gone, so
+the application would wait for the run's end as a process that shows nothing and lets no other start, and an
+integration past its commit point would be waited for to the end of its archive and its report. A task's own Close
+refuses during a run for the same reason. At the end `stopApplication` has the shell keep its geometry and tears the application down
 (`shutDownApplication`): admission closed, the shell destroyed - its window, views, history and extension sessions, the
 context it installed cleared - the windows closed on the way out deleted, the thread pool drained and what it posted
 back delivered, the session shut down, checked; then the logger and the crash handler. `Test_AfterNightApp` compiles

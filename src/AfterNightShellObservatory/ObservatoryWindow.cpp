@@ -1473,6 +1473,13 @@ void ObservatoryWindow::makeUnits()
         return m_impl->core.openProcesses().size() + m_impl->core.extensions().activeSessionCount();
     };
     lifecycleDeps.closeOpenProcesses = [this]() { m_impl->core.extensions().stopSessions(); };
+    // A run on its way is asked about by its task's name before the window closes, and stopped once that is agreed.
+    lifecycleDeps.runningTasks = [this]() {
+        return an::ui::runningProcessNames(m_impl->core.openProcesses().snapshot());
+    };
+    lifecycleDeps.stopRunningTasks = [this]() {
+        an::ui::stopRunningProcesses(m_impl->core.openProcesses().snapshot());
+    };
     lifecycleDeps.messageBoxYesNo = [this](QWidget* parent, const QString& title, const QString& text, const bool warn,
                                            int* ret) {
         m_impl->core.dialogService().messageBoxYesNo(parent, title, text, warn, ret);

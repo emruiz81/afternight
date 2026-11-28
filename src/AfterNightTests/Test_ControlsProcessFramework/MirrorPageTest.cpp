@@ -18,6 +18,8 @@
 #include "controls/ViewControlMode.h"
 
 #include <QComboBox>
+#include <QPointer>
+#include <QThreadPool>
 #include <QDialogButtonBox>
 #include <QFormLayout>
 #include <QGroupBox>
@@ -28,8 +30,11 @@
 
 #include <gtest/gtest.h>
 
+#include <atomic>
+#include <chrono>
 #include <memory>
 #include <string>
+#include <thread>
 #include <utility>
 #include <vector>
 
@@ -72,6 +77,38 @@ public:
 
     /// Every change of the view the process works on it was told of: the view before, the view now.
     std::vector<std::pair<ImageViewControl*, ImageViewControl*>> interactionChanges;
+
+    /// What a run of the process came to, written by its worker.
+    struct PageRun
+    {
+        std::atomic<bool> started{false};
+        std::atomic<bool> stoppedOnRequest{false};
+        std::atomic<bool> ended{false};
+    };
+
+    /// Starts a run as a process of no preview runs on its page: it shows no progress window, takes the process's own
+    /// stop and is a run in flight until its worker has ended. The worker lasts until the stop is requested, and gives
+    /// up at `bound` so a case that fails ends.
+    ///
+    /// @param ownStop false for a run that takes the window's stop alone, which no Cancel reaches.
+    [[nodiscard]] std::shared_ptr<PageRun> startPageRun(const std::chrono::milliseconds bound = std::chrono::seconds(4),
+                                                        const bool ownStop = true)
+    {
+        auto run = std::make_shared<PageRun>();
+        setRunState(an::ui::runningState());
+        QThreadPool::globalInstance()->start(
+            [run, stop = ownStop ? beginRunStop() : windowStopToken(), inFlight = beginRunInFlight(), bound]() {
+                run->started = true;
+                const auto until = std::chrono::steady_clock::now() + bound;
+                while (!stop.stop_requested() && std::chrono::steady_clock::now() < until)
+                {
+                    std::this_thread::sleep_for(std::chrono::milliseconds(2));
+                }
+                run->stoppedOnRequest = stop.stop_requested();
+                run->ended = true;
+            });
+        return run;
+    }
 
     QComboBox* targetSelector = nullptr;
     QDialogButtonBox* buttons = nullptr;
@@ -309,4 +346,123 @@ TEST(MirrorPage, AProcessOfAnotherSurfaceStaysAWindow)
     EXPECT_TRUE(process->isWindow());
     EXPECT_EQ(process->interactionView(), target.get());
     EXPECT_TRUE(process->interactionChanges.empty());
+}
+
+// At exit the application stops every process still open before it drains the thread pool and deletes them. A run on a
+// page shows no progress window: its stop is the process's own, which the exit requests with the window's - the exit
+// waits for the run's next stop point, never for the whole run.
+TEST(MirrorPage, TheApplicationExitingStopsARunThatShowsNoProgressWindow)
+{
+    MirrorContext mirrored;
+    ASSERT_NE(mirrored.context, nullptr);
+    ViewHandle target = registeredTarget(*mirrored.context, 0.25f, "mirror exit");
+    ASSERT_NE(target, nullptr);
+    MirrorHandle process = showMirror(*target);
+    ASSERT_NE(process->pageLayout(), nullptr);
+    const std::shared_ptr<MirrorTestProcess::PageRun> run = process->startPageRun();
+    ASSERT_TRUE(pumpUntil([&run]() { return run->started.load(); }));
+
+    const QPointer<TopLevelProcessBaseControl> window(process.release());
+    an::ui::destroyProcessWindowsAtExit({window});
+    EXPECT_TRUE(window.isNull());
+    EXPECT_TRUE(run->ended.load());
+    EXPECT_TRUE(run->stoppedOnRequest.load()) << "the exit waited for the whole run";
+    QCoreApplication::processEvents();
+}
+
+// A page closed while its run is on its way goes out of sight and closes once the run has landed. A person cannot
+// close a page that runs, so such a close is its target's or the application's going: nothing the run ends with can be
+// shown, and the run is stopped, as closing a window with a progress window stops the run that showed it.
+TEST(MirrorPage, ClosingTheProcessStopsARunThatShowsNoProgressWindow)
+{
+    MirrorContext mirrored;
+    ASSERT_NE(mirrored.context, nullptr);
+    ViewHandle target = registeredTarget(*mirrored.context, 0.25f, "mirror closed");
+    ASSERT_NE(target, nullptr);
+    MirrorHandle process = showMirror(*target);
+    ASSERT_NE(process->pageLayout(), nullptr);
+    const std::shared_ptr<MirrorTestProcess::PageRun> run = process->startPageRun();
+    ASSERT_TRUE(pumpUntil([&run]() { return run->started.load(); }));
+
+    (void)process->close();
+    EXPECT_TRUE(process->isHidden()) << "a process closed during its run goes out of sight";
+    ASSERT_TRUE(pumpUntil([&run]() { return run->ended.load(); }));
+    EXPECT_TRUE(run->stoppedOnRequest.load()) << "the close left the run to its end";
+    // The run has landed: the close ends.
+    ASSERT_TRUE(pumpUntil([&process]() { return process->isRunIdle(); }));
+    pumpQuietly();
+}
+
+// A window of its own closed over a run that shows no progress window lets the run land, as it always did: the person
+// who closed it had asked for that run, and its result is shown.
+TEST(MirrorPage, AWindowClosedOverARunThatShowsNoProgressWindowLetsItLand)
+{
+    MirrorContext mirrored;
+    ASSERT_NE(mirrored.context, nullptr);
+    ViewHandle target = registeredTarget(*mirrored.context, 0.25f, "mirror window closed");
+    ASSERT_NE(target, nullptr);
+    MirrorHandle process = showMirror(*target, an::ui::ProcessSurface::Window);
+    ASSERT_EQ(process->pageLayout(), nullptr);
+    // The run ends by itself after a moment, when nothing stops it.
+    const std::shared_ptr<MirrorTestProcess::PageRun> run = process->startPageRun(std::chrono::milliseconds(300));
+    ASSERT_TRUE(pumpUntil([&run]() { return run->started.load(); }));
+
+    (void)process->close();
+    EXPECT_TRUE(process->isHidden());
+    ASSERT_TRUE(pumpUntil([&run]() { return run->ended.load(); }));
+    EXPECT_FALSE(run->stoppedOnRequest.load()) << "a window closed over its run stopped the run";
+    ASSERT_TRUE(pumpUntil([&process]() { return process->isRunIdle(); }));
+    pumpQuietly();
+}
+
+// What a close of the application asks the open processes: which of them run, by their names, and to stop. A run is
+// stopped as its process's Cancel stops it, and the process stays as a cancelled run leaves it.
+TEST(MirrorPage, TheRunningProcessesAreNamedAndStoppedAsTheirCancelStopsThem)
+{
+    MirrorContext mirrored;
+    ASSERT_NE(mirrored.context, nullptr);
+    ViewHandle target = registeredTarget(*mirrored.context, 0.25f, "mirror named");
+    ASSERT_NE(target, nullptr);
+    MirrorHandle process = showMirror(*target);
+    ASSERT_NE(process->pageLayout(), nullptr);
+    const std::vector<TopLevelProcessBaseControl*> open{process.get(), nullptr};
+    EXPECT_TRUE(an::ui::runningProcessNames(open).isEmpty()) << "an idle process runs nothing";
+
+    const std::shared_ptr<MirrorTestProcess::PageRun> run = process->startPageRun();
+    ASSERT_TRUE(pumpUntil([&run]() { return run->started.load(); }));
+    EXPECT_EQ(an::ui::runningProcessNames(open), QStringList{QStringLiteral("Test Mirror")});
+
+    an::ui::stopRunningProcesses(open);
+    ASSERT_TRUE(pumpUntil([&run]() { return run->ended.load(); }));
+    EXPECT_TRUE(run->stoppedOnRequest.load());
+    EXPECT_FALSE(process->isHidden()) << "a run its Cancel stops leaves its process open";
+    EXPECT_FALSE(process->windowStopToken().stop_requested()) << "the process can run again";
+    process->setRunState(an::ui::ProcessRunState{.phase = an::ui::ProcessRunState::Phase::Cancelled});
+    ASSERT_TRUE(pumpUntil([&process]() { return process->isRunIdle(); }));
+}
+
+// A run no Cancel reaches is stopped as the exit stops it: its process says the run was cancelled, so nothing waits on
+// a state that would never end, and closes - its window starts nothing more.
+TEST(MirrorPage, ARunNoCancelReachesIsStoppedAsTheExitStopsIt)
+{
+    MirrorContext mirrored;
+    ASSERT_NE(mirrored.context, nullptr);
+    ViewHandle target = registeredTarget(*mirrored.context, 0.25f, "mirror hard stop");
+    ASSERT_NE(target, nullptr);
+    MirrorHandle process = showMirror(*target);
+    ASSERT_NE(process->pageLayout(), nullptr);
+    const std::shared_ptr<MirrorTestProcess::PageRun> run =
+        process->startPageRun(std::chrono::seconds(4), /*ownStop=*/false);
+    ASSERT_TRUE(pumpUntil([&run]() { return run->started.load(); }));
+    ASSERT_FALSE(process->cancelRun()) << "the run took no stop a Cancel requests";
+
+    const std::vector<TopLevelProcessBaseControl*> open{process.get()};
+    an::ui::stopRunningProcesses(open);
+    EXPECT_TRUE(an::ui::runningProcessNames(open).isEmpty()) << "a run stopped this way is no longer said to run";
+    EXPECT_EQ(process->runState().phase, an::ui::ProcessRunState::Phase::Cancelled);
+    EXPECT_TRUE(process->isHidden()) << "a process whose window was stopped closes";
+    ASSERT_TRUE(pumpUntil([&run]() { return run->ended.load(); }));
+    EXPECT_TRUE(run->stoppedOnRequest.load());
+    ASSERT_TRUE(pumpUntil([&process]() { return process->isRunIdle(); }));
+    pumpQuietly();
 }

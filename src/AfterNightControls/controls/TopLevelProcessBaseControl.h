@@ -239,6 +239,17 @@ namespace an::ui
 /// @return the page, relative to the guide's root; empty for the home page.
 [[nodiscard]] AFTERNIGHTCONTROLS_API QString helpPathFor(const QWidget* widget);
 
+/// The processes among `windows` whose run is on its way, by the names a person knows them by, in the order of the
+/// names. GUI thread.
+[[nodiscard]] AFTERNIGHTCONTROLS_API QStringList
+runningProcessNames(const std::vector<TopLevelProcessBaseControl*>& windows);
+
+/// Asks every run on its way among `windows` to stop, and waits for none. A run is stopped as its process's Cancel
+/// stops it (`cancelRun`), which leaves the process as a cancelled run leaves it. A run no Cancel reaches is stopped as
+/// the exit stops it (`stopWorkInFlight`): nothing it ends with is shown from then on, so its process says the run was
+/// cancelled and closes - a window whose stop was requested starts nothing more. GUI thread.
+AFTERNIGHTCONTROLS_API void stopRunningProcesses(const std::vector<TopLevelProcessBaseControl*>& windows);
+
 /// Destroys the process windows still open as the application exits. A run's work calls its window's process body on
 /// a worker, so no window is deleted under its work: each is asked to stop what it runs, the thread pool is drained
 /// while every window is still there, and each is then deleted. The work their going leaves on the pool - a window's

@@ -47,13 +47,18 @@
 #include <QPointer>
 #include <QStackedWidget>
 #include <QStringList>
+#include <QThreadPool>
 
 #include <gtest/gtest.h>
 
+#include <atomic>
+#include <chrono>
 #include <memory>
 #include <optional>
+#include <stop_token>
 #include <string>
 #include <string_view>
+#include <thread>
 #include <vector>
 
 namespace an::tests::observatory
@@ -279,6 +284,116 @@ TEST_F(ObservatoryWindowExit, ClosesInTheExitOrder)
         left.append(files.next());
     }
     EXPECT_TRUE(left.isEmpty()) << left.join(QLatin1Char('\n')).toStdString();
+}
+
+/// A process of the suite's own whose run lasts until it is asked to stop, as a long run on a page does: it shows no
+/// progress window, and its Cancel is the only stop it has. A run nothing stops gives up after a while, so a case that
+/// fails ends.
+class RunsUntilStopped final : public TopLevelProcessBaseControl
+{
+public:
+    RunsUntilStopped() : TopLevelProcessBaseControl(kName)
+    {
+        auto* const layout = new QVBoxLayout(this);
+        layout->addWidget(new QLabel(QStringLiteral("A process whose run lasts until it is stopped"), this));
+    }
+
+    /// The process's name, which its task and the close's question say.
+    static constexpr char kName[] = "Runs Until Stopped";
+
+    /// What a run came to, written by its worker.
+    struct Run
+    {
+        std::atomic<bool> started{false};
+        std::atomic<bool> stoppedOnRequest{false};
+        std::atomic<bool> ended{false};
+    };
+
+    [[nodiscard]] std::shared_ptr<Run> startRun()
+    {
+        auto run = std::make_shared<Run>();
+        m_stop = std::stop_source();
+        setRunState(an::ui::runningState());
+        const QPointer<RunsUntilStopped> self(this);
+        QThreadPool::globalInstance()->start([run, stop = m_stop.get_token(), self]() {
+            run->started = true;
+            const auto until = std::chrono::steady_clock::now() + std::chrono::seconds(6);
+            while (!stop.stop_requested() && std::chrono::steady_clock::now() < until)
+            {
+                std::this_thread::sleep_for(std::chrono::milliseconds(2));
+            }
+            run->stoppedOnRequest = stop.stop_requested();
+            run->ended = true;
+            // The run's end lands on the GUI thread, while the process is there.
+            QMetaObject::invokeMethod(
+                QCoreApplication::instance(),
+                [self]() {
+                    if (!self.isNull())
+                    {
+                        self->setRunState(an::ui::ProcessRunState{.phase = an::ui::ProcessRunState::Phase::Cancelled});
+                    }
+                },
+                Qt::QueuedConnection);
+        });
+        return run;
+    }
+
+    bool cancelRun() override
+    {
+        return runState().running() && m_stop.request_stop();
+    }
+
+private:
+    std::stop_source m_stop;
+};
+
+// Closing the window over a run on its way asks about the run by its name, whatever else is open; agreed to, the run is
+// asked to stop and the window closes once it has stopped - never over it, with the application left waiting out of
+// sight for the run's end - and asks nothing again.
+TEST_F(ObservatoryWindowExit, AnExitOverARunNamesItStopsItAndClosesOnceItHasStopped)
+{
+    std::unique_ptr<RunningObservatory> running = startObservatory();
+    ASSERT_NE(running, nullptr);
+    an::ui::observatory::ObservatoryWindow* const window = running->shell->window();
+    ASSERT_NE(window, nullptr);
+    const QPointer<RunsUntilStopped> process(new RunsUntilStopped());
+    process->show();
+    ASSERT_TRUE(
+        an::tests::app::processEventsUntil([&]() { return running->core->openProcesses().contains(process.data()); }));
+    const std::shared_ptr<RunsUntilStopped::Run> run = process->startRun();
+    ASSERT_TRUE(an::tests::app::processEventsUntil([&run]() { return run->started.load(); }));
+
+    // Every question the close asks is answered Yes, and what it asked is kept.
+    auto asked = std::make_shared<QStringList>();
+    an::tests::app::answerWhenShown(
+        [asked](QWidget* widget) {
+            auto* box = qobject_cast<QMessageBox*>(widget);
+            if (box == nullptr || box->button(QMessageBox::Yes) == nullptr)
+            {
+                return false;
+            }
+            asked->append(box->text());
+            box->button(QMessageBox::Yes)->click();
+            return true;
+        },
+        true);
+    const bool closedAtOnce = window->close();
+    EXPECT_FALSE(closedAtOnce) << "the window closed over a run on its way";
+    EXPECT_TRUE(an::tests::app::processEventsUntil([&]() { return !window->isVisible(); }, 5000))
+        << "the window did not close once the run had stopped";
+    ++an::tests::app::g_caseGeneration;
+    ASSERT_FALSE(asked->isEmpty()) << "the window closed over a run without asking";
+    EXPECT_TRUE(asked->front().contains(QString::fromLatin1(RunsUntilStopped::kName)))
+        << "the close did not name the run: " << asked->front().toStdString();
+    EXPECT_EQ(asked->size(), 1) << asked->join(QLatin1Char('\n')).toStdString();
+    EXPECT_TRUE(run->ended.load()) << "the window closed while the run was still on its way";
+    EXPECT_TRUE(run->stoppedOnRequest.load()) << "the run was left to its end";
+
+    QElapsedTimer taken;
+    taken.start();
+    const an::Status shut = stopObservatory(std::move(running));
+    EXPECT_TRUE(shut.ok()) << shut.message();
+    EXPECT_LT(taken.elapsed(), 3000) << "the exit waited for a run";
 }
 
 /// The records the logger kept after the record that reads `mark`, oldest first.

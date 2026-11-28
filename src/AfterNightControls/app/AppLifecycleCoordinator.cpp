@@ -5,6 +5,7 @@
 
 #include "app/AppLifecycleCoordinator.h"
 
+#include "app/MessageBoxes.h"
 #include "controls/ImageViewControl.h"
 #include "controls/ImageViewControlManager.h"
 #include "controls/GlobalSettingsPersistence.h"
@@ -15,13 +16,34 @@
 
 #include <QMainWindow>
 #include <QMessageBox>
+#include <QPushButton>
 #include <QTimer>
 
+#include <chrono>
 #include <cstddef>
 #include <thread>
+#include <utility>
 
 namespace an::ui
 {
+
+namespace
+{
+
+/// How often a close that waits for runs looks whether they have stopped.
+constexpr std::chrono::milliseconds kRunsEndedPoll{40};
+
+/// Names as a sentence lists them: "Crop", "Crop and Rotate", "Crop, Rotate and StarNet".
+[[nodiscard]] QString listed(const QStringList& names)
+{
+    if (names.size() < 2)
+    {
+        return names.join(QString());
+    }
+    return names.mid(0, names.size() - 1).join(QStringLiteral(", ")) + QStringLiteral(" and ") + names.back();
+}
+
+} // namespace
 
 AppLifecycleCoordinator::AppLifecycleCoordinator(const Dependencies& dependencies) : m_dependencies(dependencies) {}
 
@@ -112,6 +134,17 @@ bool AppLifecycleCoordinator::prepareForClose() const
         return true;
     }
 
+    if (!m_close->waiting.isNull())
+    {
+        // The close was agreed to and waits for the runs to stop: asked for again meanwhile, it still waits.
+        LOG_INFO("Closing the application still waits for the runs that were asked to stop");
+        return false;
+    }
+    const QStringList running = m_dependencies.runningTasks ? m_dependencies.runningTasks() : QStringList();
+    // A close agreed to over runs that have since stopped asks nothing again: it was answered a moment ago, under a
+    // message that let nothing else be done meanwhile.
+    const bool agreed = std::exchange(m_close->agreed, false) && running.isEmpty();
+
     const bool confirmCloseUnsaved = isCloseConfirmationEnabled();
     const auto viewControls = m_dependencies.imageViewControlManager->getListOfImageViewControls();
     const size_t openProcessCount = m_dependencies.getNumOfOpenProcesses ? m_dependencies.getNumOfOpenProcesses() : 0;
@@ -126,11 +159,42 @@ bool AppLifecycleCoordinator::prepareForClose() const
     }
     const bool pendingChanges = unsavedImages > 0u;
     // What the close finds, and below whether it asked and what it was told: the log says how an application ended.
-    LOG_INFO("Closing the application finds {} image(s) with changes not saved and {} process(es) open; it asks "
-             "before closing over them: {}",
-             unsavedImages, openProcessCount, confirmCloseUnsaved ? "yes" : "no");
+    LOG_INFO("Closing the application finds {} image(s) with changes not saved, {} process(es) open and {} run(s) on "
+             "their way; it asks before closing over images and processes: {}",
+             unsavedImages, openProcessCount, running.size(), confirmCloseUnsaved ? "yes" : "no");
 
-    if (shouldPromptOnUnsavedChanges(confirmCloseUnsaved, pendingChanges))
+    if (!agreed && !running.isEmpty())
+    {
+        // A run is asked about by its task's name whatever the setting says of unsaved images: closing stops it, and
+        // a close over it that asked nothing would lose what it was doing.
+        int ret = QMessageBox::No;
+        if (m_dependencies.messageBoxYesNo)
+        {
+            const QString names = listed(running);
+            m_dependencies.messageBoxYesNo(
+                m_dependencies.mainWindow, QStringLiteral("Close AfterNight"),
+                running.size() == 1
+                    ? QStringLiteral("%1 is still running. Closing AfterNight stops it, and what it has not finished "
+                                     "is lost.\n\nDo you want to stop it and close AfterNight?")
+                          .arg(names)
+                    : QStringLiteral("%1 are still running. Closing AfterNight stops them, and what they have not "
+                                     "finished is lost.\n\nDo you want to stop them and close AfterNight?")
+                          .arg(names),
+                true, &ret);
+        }
+        LOG_INFO("Asked whether to stop {} and close, the answer was {}", listed(running).toStdString(),
+                 ret == QMessageBox::No ? "No" : "Yes");
+        if (ret == QMessageBox::No)
+        {
+            return false;
+        }
+    }
+
+    if (agreed)
+    {
+        LOG_INFO("The runs the close waited for have stopped: it asks nothing again");
+    }
+    else if (shouldPromptOnUnsavedChanges(confirmCloseUnsaved, pendingChanges))
     {
         int ret = QMessageBox::No;
         if (m_dependencies.messageBoxYesNo)
@@ -150,7 +214,7 @@ bool AppLifecycleCoordinator::prepareForClose() const
             return false;
         }
     }
-    else if (shouldPromptOnOpenProcesses(confirmCloseUnsaved, pendingChanges, openProcessCount))
+    else if (running.isEmpty() && shouldPromptOnOpenProcesses(confirmCloseUnsaved, pendingChanges, openProcessCount))
     {
         int ret = QMessageBox::No;
         if (m_dependencies.messageBoxYesNo)
@@ -166,6 +230,21 @@ bool AppLifecycleCoordinator::prepareForClose() const
                  ret == QMessageBox::No ? "No" : "Yes");
         if (ret == QMessageBox::No)
         {
+            return false;
+        }
+    }
+
+    if (!running.isEmpty())
+    {
+        // Every question is answered: the runs are asked to stop, and the window closes once they have. It is not
+        // closed over them, which would leave the application waiting for their end out of sight.
+        if (m_dependencies.stopRunningTasks)
+        {
+            m_dependencies.stopRunningTasks();
+        }
+        if (!m_dependencies.runningTasks().isEmpty())
+        {
+            closeWhenRunsHaveEnded(running);
             return false;
         }
     }
@@ -214,6 +293,57 @@ bool AppLifecycleCoordinator::prepareForClose() const
     }
 
     return true;
+}
+
+void AppLifecycleCoordinator::closeWhenRunsHaveEnded(const QStringList& running) const
+{
+    QMainWindow* const window = m_dependencies.mainWindow;
+    // Over the whole application, so nothing is edited or started under a close that was agreed to; shown, never run
+    // as a loop of its own.
+    auto* const box = new QMessageBox(window);
+    box->setObjectName(QString::fromLatin1(kCloseWaitsForRunsName));
+    box->setAttribute(Qt::WA_DeleteOnClose);
+    box->setWindowModality(Qt::ApplicationModal);
+    box->setIcon(QMessageBox::Information);
+    box->setWindowTitle(QStringLiteral("Close AfterNight"));
+    const bool one = running.size() == 1;
+    box->setText((one ? QStringLiteral("%1 is stopping.") : QStringLiteral("%1 are stopping.")).arg(listed(running)));
+    box->setInformativeText(one ? QStringLiteral("AfterNight closes as soon as it has stopped.")
+                                : QStringLiteral("AfterNight closes as soon as they have stopped."));
+    box->setStandardButtons(QMessageBox::NoButton);
+    QPushButton* const keep = box->addButton(QStringLiteral("Keep AfterNight Open"), QMessageBox::RejectRole);
+    keep->setObjectName(QString::fromLatin1(kCloseWaitsForRunsKeepOpenName));
+    applyModernMessageBoxButtonRoles(*box);
+
+    const std::shared_ptr<CloseState> state = m_close;
+    QObject::connect(box, &QDialog::finished, box, [state]() {
+        if (!state->agreed)
+        {
+            LOG_INFO("The close that waited for runs to stop was given up: the application stays open");
+        }
+    });
+    auto* const watch = new QTimer(box);
+    watch->setInterval(kRunsEndedPoll);
+    QObject::connect(
+        watch, &QTimer::timeout, box,
+        [state, watch, box, guard = QPointer<QMainWindow>(window), runningTasks = m_dependencies.runningTasks]() {
+            if (runningTasks && !runningTasks().isEmpty())
+            {
+                return;
+            }
+            watch->stop();
+            state->agreed = true;
+            state->waiting.clear();
+            box->close();
+            if (!guard.isNull())
+            {
+                LOG_INFO("The runs the close waited for have stopped: the main window closes");
+                guard->close();
+            }
+        });
+    m_close->waiting = box;
+    box->show();
+    watch->start();
 }
 
 void AppLifecycleCoordinator::loadSettings() const

@@ -203,6 +203,16 @@ struct ImageProcessControl::Impl
     std::stop_source m_RunStop;
     bool m_RunStopTaken = false;
 
+    /// Requests the stop of the run that took one last; nothing when none did. A run that shows no progress window
+    /// has no other stop: the window's token and a progress window's Cancel do not reach it.
+    void stopOwnRun() noexcept
+    {
+        if (m_RunStopTaken)
+        {
+            (void)m_RunStop.request_stop();
+        }
+    }
+
     /// The images the process still needs, by their names in its controls.
     QStringList m_MissingInputs;
 };
@@ -711,6 +721,7 @@ void ImageProcessControl::onStopWorkInFlight()
 {
     m_ProcessCloseRequested = true;
     cancelCurrentProgressDialog();
+    m_impl->stopOwnRun();
 }
 
 void ImageProcessControl::whenRunIdle(std::function<void()> continuation)
@@ -731,6 +742,14 @@ void ImageProcessControl::closeEvent(QCloseEvent* event)
 {
     m_ProcessCloseRequested = true;
     cancelCurrentProgressDialog();
+    // A process arranged as a page is not closed by a person while it runs - its Close is refused then - so a close
+    // that comes during its run is its target's or the application's going, and nothing the run ends with can be
+    // shown: the run is stopped. A window of its own that a person closes over a run with no progress window lets
+    // that run land and shows it, as it always did.
+    if (hasPageLayout())
+    {
+        m_impl->stopOwnRun();
+    }
     if (m_impl->m_RunsInFlight > 0)
     {
         // Nothing waits on the GUI thread: the window goes out of sight and closes when its last run has landed.

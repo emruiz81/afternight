@@ -1684,6 +1684,44 @@ void TopLevelProcessBaseControl::resizeEvent(QResizeEvent* evt)
 
 namespace an::ui
 {
+QStringList runningProcessNames(const std::vector<TopLevelProcessBaseControl*>& windows)
+{
+    QStringList names;
+    for (const TopLevelProcessBaseControl* window : windows)
+    {
+        if (window != nullptr && window->runState().running())
+        {
+            names.append(QString::fromStdString(window->processName()));
+        }
+    }
+    names.sort(Qt::CaseInsensitive);
+    return names;
+}
+
+void stopRunningProcesses(const std::vector<TopLevelProcessBaseControl*>& windows)
+{
+    // A process may close another as it stops, so each is held by a guard.
+    const std::vector<QPointer<TopLevelProcessBaseControl>> held(windows.begin(), windows.end());
+    for (const QPointer<TopLevelProcessBaseControl>& window : held)
+    {
+        if (window.isNull() || !window->runState().running() || window->cancelRun())
+        {
+            continue;
+        }
+        // No Cancel reaches this run: it is stopped as the exit stops it. Nothing it ends with is shown from here on,
+        // so for the interface it is a cancelled run, and the window - which starts nothing more - closes.
+        window->stopWorkInFlight();
+        if (!window.isNull() && window->runState().running())
+        {
+            window->setRunState(an::ui::ProcessRunState{.phase = an::ui::ProcessRunState::Phase::Cancelled});
+        }
+        if (!window.isNull())
+        {
+            (void)window->close();
+        }
+    }
+}
+
 void destroyProcessWindowsAtExit(const std::vector<QPointer<TopLevelProcessBaseControl>>& windows)
 {
     for (const QPointer<TopLevelProcessBaseControl>& window : windows)

@@ -98,6 +98,9 @@ unsaved changes has an asterisk after its name, and closing it asks first: "The 
 you sure you want to close it?" Quitting with such a view open asks too. **Confirm before closing unsaved images**, on
 the General page of Settings, turns both questions off.
 
+Quitting while a task runs always asks, naming the task: **Yes** stops it, and AfterNight closes once it has
+stopped.
+
 Without a project, an image's history and its duplicates last only while AfterNight runs. Save what you need to keep,
 and keep a copy of a [master](../reference/glossary.md#master) before you try a process you do not know.
 

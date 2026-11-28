@@ -148,8 +148,9 @@ public:
     /// them there. GUI thread.
     [[nodiscard]] const QStringList& missingInputs() const;
 
-    /// Stops the run on its way as closing the window does - its progress cancelled, nothing it ends with shown - and
-    /// waits for nothing; the window's stop token is requested before it is called.
+    /// Stops the run on its way as closing the window does - its progress cancelled, the stop of its own requested
+    /// when it took one (`beginRunStop`), nothing it ends with shown - and waits for nothing; the window's stop token
+    /// is requested before it is called.
     void onStopWorkInFlight() override;
 
     void notifyErrorMessage(const QString& title, const QString& text);
@@ -299,7 +300,10 @@ protected:
     [[nodiscard]] std::shared_ptr<void> beginRunInFlight();
 
     /// A stop of its own for the run that starts now, which `cancelRun` - a page's Cancel - requests: a run that shows
-    /// no progress window takes it, so the page can stop it. Each call begins a new one. GUI thread.
+    /// no progress window takes it, so the page can stop it. The application's exit requests it too, and so does a
+    /// close of a process arranged as a page (`onStopWorkInFlight`, `closeEvent`): it is the only stop such a run
+    /// has. A window of its own closed over such a run lets it land and shows it. Each call begins a new one. GUI
+    /// thread.
     [[nodiscard]] std::stop_token beginRunStop();
 
     /// States the images the process still needs before it can show its result (`missingInputs`), and tells its page.
