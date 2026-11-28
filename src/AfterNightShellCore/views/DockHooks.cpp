@@ -212,11 +212,12 @@ void destroyDockWidgetsWithNoGuest()
 
 // ---- What a saved layout is held to before the library reads it.
 
-/// How many dock areas, floating windows and dock widgets a layout holds at most, how many items and how deep the
+/// How many dock areas - a project holds up to 1024 workspaces, each a dock area, beside the window's own - floating
+/// windows and dock widgets a layout holds at most, how many items and how deep the
 /// arrangement of one splitter is, how many places a dock widget remembers, and how far a coordinate goes - a widget
 /// with no largest size states 16,777,215, and the bound is what a whole number of the library holds: each well past
 /// what a window shows, and short of what would hold the GUI thread making widgets.
-constexpr qsizetype kMaxLayoutMainWindows = 64;
+constexpr qsizetype kMaxLayoutMainWindows = 2048;
 constexpr qsizetype kMaxLayoutFloatingWindows = 1024;
 constexpr qsizetype kMaxLayoutDockWidgets = 4096;
 constexpr qsizetype kMaxLayoutPlaceholders = 64;

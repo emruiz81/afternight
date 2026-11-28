@@ -247,6 +247,29 @@ TEST(WorkspaceModel, AWorkspaceMadeUnderAnIdKeepsItAndNoLaterOneIsGivenIt)
                                            QStringLiteral("Luminance"), QStringLiteral("Workspace 2")}));
 }
 
+// A project's document names its workspaces, and a number as large as a counter holds is a name like any other: the
+// ids the model gives after it are still ids no workspace has, counted past it and never wrapped below nought.
+TEST(WorkspaceModel, AnIdAtTheEdgeOfTheCounterDoesNotBreakTheIdsGivenAfterIt)
+{
+    Model model;
+    EXPECT_EQ(model.createWithId(QStringLiteral("2147483647")), QStringLiteral("2147483647"));
+    const QString next = model.create();
+    EXPECT_FALSE(next.startsWith(QLatin1Char('-'))) << "the counter wrapped: " << next.toStdString();
+    EXPECT_EQ(next, QStringLiteral("2147483648"));
+    EXPECT_NE(model.create(), next);
+    EXPECT_EQ(model.count(), 3u);
+
+    // A number past anything the model counts is kept as the name it is, and the ids given stay ones no workspace has.
+    Model other;
+    EXPECT_EQ(other.createWithId(QStringLiteral("99999999999999999999")), QStringLiteral("99999999999999999999"));
+    EXPECT_EQ(other.createWithId(QStringLiteral("9223372036854775807")), QStringLiteral("9223372036854775807"));
+    EXPECT_EQ(other.createWithId(QStringLiteral("1")), QStringLiteral("1"));
+    EXPECT_EQ(other.createWithId(QStringLiteral("2")), QStringLiteral("2"));
+    const QString given = other.create();
+    EXPECT_EQ(given, QStringLiteral("3"));
+    EXPECT_EQ(other.count(), 5u);
+}
+
 TEST(WorkspaceModel, IncludesNoWidgetHeader)
 {
     const QSet<QString> allowedQt = {QStringLiteral("QString"), QStringLiteral("QStringList"),

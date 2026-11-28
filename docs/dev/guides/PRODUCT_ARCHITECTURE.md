@@ -2619,7 +2619,13 @@ refusal with a reason and never anything else: a file that cannot be read or is 
 bytes that are no JSON object, an object of another format, a newer version - refused saying so; there is no older
 one - and a member that is missing or states what a project cannot. An id is one to sixty-four letters, digits, `-` and
 `_`, because an image's history is kept in a folder named by its id and a document must not name a place outside the
-project. Writing is whole or not at all: a document its own reader would refuse is not written, and the bytes go to a
+project; a name Windows keeps for a device - `NUL`, `CON`, `COM1` - is none either, in whatever letter case, since a
+folder made under it is the device on every host a project may be carried to. **A document is held to counts as it is
+to bytes** (`kMaxProjectWorkspaces`, `kMaxProjectViews`, `kMaxProjectImages`, `kMaxProjectIntegrations`), read and
+written: each workspace becomes a dock area and each view an image opened as the project opens, on the GUI thread, so
+sixteen megabytes of a file made by hand could list a hundred thousand of either. The workspace model counts its ids
+in sixty-four bits and gives only ids no workspace has, so a document that names a workspace `2147483647` does not
+overflow the count. Writing is whole or not at all: a document its own reader would refuse is not written, and the bytes go to a
 file beside the document that takes its place once complete (`QSaveFile`), so a write that fails leaves the document as
 it was. `Fuzz_ConsumerDocuments` holds the reader to answering whatever its input, and to reading back what the writer
 writes.

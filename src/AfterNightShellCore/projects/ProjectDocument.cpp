@@ -173,6 +173,29 @@ constexpr qsizetype kMaxIdLength = 64;
         return translated("its object has no name (member \"object\")");
     }
 
+    // What a project holds at most, before anything is made of it.
+    std::size_t views = document.floatingViews.size();
+    for (const ProjectWorkspace& workspace : document.workspaces)
+    {
+        views += workspace.views.size();
+    }
+    if (document.images.size() > kMaxProjectImages)
+    {
+        return translated("it lists more images than a project holds (member \"images\")");
+    }
+    if (document.workspaces.size() > kMaxProjectWorkspaces)
+    {
+        return translated("it lists more workspaces than a project holds (member \"workspaces\")");
+    }
+    if (views > kMaxProjectViews)
+    {
+        return translated("its workspaces show more images than a project opens (member \"workspaces\")");
+    }
+    if (document.integrations.size() > kMaxProjectIntegrations)
+    {
+        return translated("it lists more integrations than a project holds (member \"integrations\")");
+    }
+
     QSet<QString> images;
     for (const ProjectImage& image : document.images)
     {
@@ -325,7 +348,20 @@ bool isProjectId(const QString& text)
             return false;
         }
     }
-    return true;
+    // An id names a folder - an image's history is kept in one - and Windows keeps these names for devices in every
+    // folder and in whatever letter case: a folder made under one is the device, on every host a project may be
+    // carried to.
+    const QString upper = text.toUpper();
+    for (const char* const device : {"CON", "PRN", "AUX", "NUL"})
+    {
+        if (upper == QLatin1String(device))
+        {
+            return false;
+        }
+    }
+    const bool port =
+        upper.size() == 4 && (upper.startsWith(QLatin1String("COM")) || upper.startsWith(QLatin1String("LPT")));
+    return !(port && upper[3] >= QLatin1Char('1') && upper[3] <= QLatin1Char('9'));
 }
 
 ProjectDocumentRead parseProjectDocument(const QByteArray& bytes)

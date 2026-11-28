@@ -28,7 +28,7 @@ struct WorkspaceModel::Impl
 {
     std::vector<Workspace> workspaces;
     QString current;
-    int lastId = 0;
+    qint64 lastId = 0;
     std::vector<std::pair<std::size_t, Observer>> observers;
     std::size_t lastToken = 0;
 
@@ -60,7 +60,12 @@ QString WorkspaceModel::create(const QString& name)
 {
     Impl& impl = *m_impl;
     Workspace workspace;
-    workspace.id = QString::number(++impl.lastId);
+    // The next number no workspace has for its id: one made under an id of its own may hold a number the count has not
+    // reached.
+    do
+    {
+        workspace.id = QString::number(++impl.lastId);
+    } while (impl.find(workspace.id) != impl.workspaces.end());
     const QString trimmed = name.trimmed();
     workspace.name = trimmed.isEmpty() ? nextName() : trimmed;
     impl.workspaces.push_back(workspace);
@@ -73,6 +78,14 @@ QString WorkspaceModel::create(const QString& name)
     return workspace.id;
 }
 
+namespace
+{
+
+/// The largest number of an id the model counts past: far past any it gives, and far from where a count overflows.
+constexpr qint64 kLargestCountedId = qint64{1} << 53;
+
+} // namespace
+
 QString WorkspaceModel::createWithId(const QString& id, const QString& name)
 {
     Impl& impl = *m_impl;
@@ -80,10 +93,12 @@ QString WorkspaceModel::createWithId(const QString& id, const QString& name)
     {
         return {};
     }
-    // An id of digits is one the model itself would have given: the ids it gives from here on start past it.
+    // An id of digits is one the model itself would have given: the ids it gives from here on start past it. A number
+    // too large to count past is a name like any other - a project's document may state any - and the count stays
+    // where it is: counted from, it would overflow.
     bool numbered = false;
-    const int number = id.toInt(&numbered);
-    if (numbered && number > impl.lastId)
+    const qint64 number = id.toLongLong(&numbered);
+    if (numbered && number > impl.lastId && number < kLargestCountedId)
     {
         impl.lastId = number;
     }

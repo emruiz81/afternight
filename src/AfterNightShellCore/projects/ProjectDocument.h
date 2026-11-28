@@ -30,6 +30,7 @@
 
 #include "controls/ImageHistoryStepCodec.h"
 
+#include <cstddef>
 #include <QByteArray>
 #include <QDateTime>
 #include <QString>
@@ -50,6 +51,16 @@ inline constexpr int kProjectVersion = 1;
 
 /// The most bytes a project document is: a larger file is not read.
 inline constexpr qint64 kMaxProjectDocumentBytes = qint64{16} * 1024 * 1024;
+
+/// How many workspaces, how many views in its workspaces and floating together, how many images and how many
+/// integrations a project holds at most. A document is held to them as it is to its bytes, when it is read and when it
+/// is written: each workspace becomes a dock area and each view an image opened as the project opens, on the GUI
+/// thread, so a file made by hand that lists a hundred thousand of either would hold the window for as long. Each is
+/// well past what a window shows and what a person makes.
+inline constexpr std::size_t kMaxProjectWorkspaces = 1024;
+inline constexpr std::size_t kMaxProjectViews = 4096;
+inline constexpr std::size_t kMaxProjectImages = 100000;
+inline constexpr std::size_t kMaxProjectIntegrations = 10000;
 
 /// How a project came to be.
 enum class ProjectOrigin : std::uint8_t

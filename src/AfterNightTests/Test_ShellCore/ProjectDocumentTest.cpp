@@ -508,4 +508,67 @@ TEST(ProjectDocument, AnIdIsANameAFolderCanTake)
     EXPECT_FALSE(an::ui::shell::isProjectId(QStringLiteral("caf\u00e9")));
     EXPECT_FALSE(an::ui::shell::isProjectId(QString(65, QLatin1Char('a'))));
     EXPECT_TRUE(an::ui::shell::isProjectId(QString(64, QLatin1Char('a'))));
+    // A name Windows keeps for a device is no folder's, in whatever letter case: a folder made under it is the device.
+    for (const char* const device : {"NUL", "nul", "CON", "Con", "PRN", "AUX", "COM1", "com9", "LPT1", "lpt9"})
+    {
+        EXPECT_FALSE(an::ui::shell::isProjectId(QString::fromLatin1(device))) << device;
+    }
+    EXPECT_TRUE(an::ui::shell::isProjectId(QStringLiteral("COM10")));
+    EXPECT_TRUE(an::ui::shell::isProjectId(QStringLiteral("NULL")));
+    EXPECT_TRUE(an::ui::shell::isProjectId(QStringLiteral("console")));
+}
+
+// A document is held to counts as it is to bytes: a file made by hand that lists more workspaces, more views or more
+// integrations than a project holds is refused, since each workspace becomes a dock area and each view an image opened
+// as the project opens. What a project holds at most is read.
+TEST(ProjectDocument, ADocumentWithMoreThanAProjectHoldsIsRefused)
+{
+    const auto workspacesOf = [](const int count) {
+        QJsonArray workspaces;
+        for (int index = 0; index < count; ++index)
+        {
+            workspaces.append(QJsonObject{{QStringLiteral("id"), QStringLiteral("w%1").arg(index)},
+                                          {QStringLiteral("name"), QStringLiteral("Workspace %1").arg(index + 1)},
+                                          {QStringLiteral("views"), QJsonArray{}},
+                                          {QStringLiteral("last"), index == 0},
+                                          {QStringLiteral("locked"), false}});
+        }
+        return workspaces;
+    };
+    const ProjectDocumentRead many = readChanged(
+        [&workspacesOf](QJsonObject& stored) { stored.insert(QStringLiteral("workspaces"), workspacesOf(5000)); });
+    expectRefused(many, ProjectDocumentRefusal::Invalid, "five thousand workspaces");
+
+    // One view of an image in a workspace is a view to open: thousands of them are no project's.
+    const ProjectDocumentRead views = readChanged([](QJsonObject& stored) {
+        QJsonArray workspaces = stored.value(QStringLiteral("workspaces")).toArray();
+        QJsonObject first = workspaces.first().toObject();
+        QJsonArray shown;
+        const QJsonValue view = first.value(QStringLiteral("views")).toArray().first();
+        for (int index = 0; index < 20000; ++index)
+        {
+            shown.append(view);
+        }
+        first.insert(QStringLiteral("views"), shown);
+        workspaces.replace(0, first);
+        stored.insert(QStringLiteral("workspaces"), workspaces);
+    });
+    expectRefused(views, ProjectDocumentRefusal::Invalid, "twenty thousand views in one workspace");
+
+    const ProjectDocumentRead integrations = readChanged([](QJsonObject& stored) {
+        QJsonArray jobs;
+        for (int index = 0; index < 50000; ++index)
+        {
+            jobs.append(QJsonObject{{QStringLiteral("id"), QStringLiteral("job-%1").arg(index)},
+                                    {QStringLiteral("name"), QStringLiteral("Job %1").arg(index)},
+                                    {QStringLiteral("folder"), QStringLiteral("integration/job-%1").arg(index)}});
+        }
+        stored.insert(QStringLiteral("integrations"), jobs);
+    });
+    expectRefused(integrations, ProjectDocumentRefusal::Invalid, "fifty thousand integrations");
+
+    // As many workspaces as a window would ever show are read.
+    const ProjectDocumentRead some = readChanged(
+        [&workspacesOf](QJsonObject& stored) { stored.insert(QStringLiteral("workspaces"), workspacesOf(64)); });
+    EXPECT_TRUE(some.isRead()) << some.why.toStdString();
 }
