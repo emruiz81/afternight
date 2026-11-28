@@ -689,6 +689,67 @@ TEST_F(Storage, TheCompactHistoryDialogFreesWhatItSays)
     EXPECT_EQ(index->steps.size(), 1u) << "the index was not rewritten";
 }
 
+// The undo history of an image that is no longer the project's - removed from it, or its record given way - is counted
+// in the project's storage, and the Compact history dialog offers to remove it: taken with everything else the dialog
+// offers, nothing of it is left. Counted and never offered, it was asked about at every opening and nothing freed it.
+TEST_F(Storage, TheHistoryOfAnImageNoLongerTheProjectsIsOfferedAndRemoved)
+{
+    (void)makeProject(QStringLiteral("Unlisted"));
+    const QString image = writeImage(QStringLiteral("unlisted/one.fits"));
+    openFile(image);
+    ImageViewControl* const view = viewOf(image);
+    ASSERT_NE(view, nullptr);
+    edit(*view, 0.5f);
+    ASSERT_TRUE(an::tests::app::processEventsUntil([&image]() { return stepFilesOf(image).size() == 2; }, kWaitMs));
+    const QString id = projects().imageFor(image)->id;
+    const QString directory = projects().historyDirectoryFor(id);
+
+    // The image leaves the project: its view closes and its record is removed; its history's folder is not touched.
+    core().viewService().removeViewControl(view, true);
+    settleProjects();
+    ASSERT_TRUE(projects().removeImage(id));
+    ASSERT_TRUE(QFileInfo(directory).isDir());
+    ASSERT_TRUE(showProjectHome());
+    page().refresh();
+    ASSERT_TRUE(an::tests::app::processEventsUntil(
+        []() { return page().storage().has_value() && page().storage()->unlistedHistoryBytes > 0u; }, kWaitMs))
+        << "the storage does not count the history no image lists";
+    ASSERT_TRUE(page().compactHistoryButton()->isEnabled());
+
+    QTest::mouseClick(page().compactHistoryButton(), Qt::LeftButton);
+    ASSERT_TRUE(
+        an::tests::app::processEventsUntil([]() { return window().compactHistoryDialog() != nullptr; }, kWaitMs));
+    an::ui::CompactHistoryDialog& dialog = *window().compactHistoryDialog();
+    // Everything the dialog offers is taken.
+    for (QCheckBox* const offered : dialog.findChildren<QCheckBox*>())
+    {
+        if (offered->isVisibleTo(&dialog))
+        {
+            offered->setChecked(true);
+        }
+    }
+    const bool offers =
+        an::tests::app::processEventsUntil([&dialog]() { return dialog.compactButton()->isEnabled(); }, 3000);
+    EXPECT_TRUE(offers) << "the dialog offers nothing to free while the storage counts a history no image lists: "
+                        << dialog.freesText().toStdString();
+    if (!offers)
+    {
+        dialog.reject();
+        settleProjects();
+        return;
+    }
+    std::uint64_t freed = 0;
+    QObject::connect(&dialog, &an::ui::CompactHistoryDialog::compacted, &dialog,
+                     [&freed](const quint64 bytes) { freed = bytes; });
+    QTest::mouseClick(dialog.compactButton(), Qt::LeftButton);
+    ASSERT_TRUE(an::tests::app::processEventsUntil([&freed]() { return freed > 0u; }, kWaitMs));
+    EXPECT_FALSE(QFileInfo::exists(directory)) << "the history no image lists is still there";
+    page().refresh();
+    ASSERT_TRUE(an::tests::app::processEventsUntil(
+        []() { return page().storage().has_value() && page().storage()->unlistedHistoryBytes == 0u; }, kWaitMs))
+        << "the storage still counts a history no image lists";
+}
+
 // Clean intermediate files... asks, says what it frees - what the storage counts as the frames a run can make again -
 // removes those frames and nothing else, and frees exactly that.
 TEST_F(Storage, CleanIntermediateFilesFreesWhatItSays)

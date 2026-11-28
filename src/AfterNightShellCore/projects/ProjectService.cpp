@@ -338,6 +338,47 @@ struct JobsOnDisk
     return freed;
 }
 
+/// Removes history folders of a project by their names; the bytes of the files it removed. A run's archive of a job
+/// that writes to the project's own folder is the job's and stays. For a worker.
+[[nodiscard]] std::uint64_t removeHistoryFolders(const QString& folder, const QStringList& names,
+                                                 const ProjectOrigin origin)
+{
+    std::uint64_t freed = 0;
+    const QDir histories(QDir(folder).filePath(QString::fromLatin1(kProjectHistoryFolder)));
+    for (const QString& name : names)
+    {
+        const QString history = histories.filePath(name);
+        if (!QFileInfo(history).isDir() || (origin == ProjectOrigin::IntegrationJob && isRunArchive(history)))
+        {
+            continue;
+        }
+        QDirIterator files(history, QDir::Files | QDir::Hidden, QDirIterator::Subdirectories);
+        while (files.hasNext())
+        {
+            files.next();
+            const std::uint64_t bytes = static_cast<std::uint64_t>(files.fileInfo().size());
+            if (QFile::remove(files.filePath()))
+            {
+                freed += bytes;
+            }
+        }
+        // The folder goes once it is empty; one that still holds a file that could not be removed stays.
+        QStringList folders{history};
+        QDirIterator below(history, QDir::Dirs | QDir::NoDotAndDotDot, QDirIterator::Subdirectories);
+        while (below.hasNext())
+        {
+            folders.append(below.next());
+        }
+        std::sort(folders.begin(), folders.end(),
+                  [](const QString& left, const QString& right) { return left.size() > right.size(); });
+        for (const QString& emptied : folders)
+        {
+            (void)QDir().rmdir(emptied);
+        }
+    }
+    return freed;
+}
+
 [[nodiscard]] ProjectStorageReport measureStorage(const QString& folder, const std::vector<ProjectImage>& images,
                                                   const ProjectOrigin origin)
 {
@@ -374,6 +415,7 @@ struct JobsOnDisk
             !(origin == ProjectOrigin::IntegrationJob && isRunArchive(histories.filePath(name))))
         {
             report.unlistedHistoryBytes += bytesBelow(histories.filePath(name));
+            report.unlistedHistories.append(name);
         }
     }
     const JobsOnDisk jobs = measureJobs(folder, origin);
@@ -1200,6 +1242,45 @@ void ProjectService::cleanIntermediateFrames(const QObject& asker, CleanDone don
     const QPointer<const QObject> stillAsking(&asker);
     QThreadPool::globalInstance()->start([folder, origin, done = std::move(done), stillThere, stillAsking]() {
         const std::uint64_t freed = folder.isEmpty() ? 0u : removeIntermediateFrames(folder, origin);
+        QCoreApplication* const application = QCoreApplication::instance();
+        if (application == nullptr || !done)
+        {
+            return;
+        }
+        QMetaObject::invokeMethod(
+            application,
+            [freed, done, stillThere, stillAsking]() {
+                if (!stillThere.expired() && !stillAsking.isNull())
+                {
+                    done(freed);
+                }
+            },
+            Qt::QueuedConnection);
+    });
+}
+
+void ProjectService::removeUnlistedHistories(const QObject& asker, const QStringList& names, CleanDone done) const
+{
+    const QString folder = m_impl->folder;
+    const ProjectOrigin origin = m_impl->document.has_value() ? m_impl->document->origin : ProjectOrigin::User;
+    // Only a name that is a history's folder's - an id, which names nothing outside the history folder - and that no
+    // image of the project has now: a history an image has taken since the report was measured is that image's.
+    QStringList unlisted;
+    if (m_impl->document.has_value())
+    {
+        for (const QString& name : names)
+        {
+            if (isProjectId(name) && m_impl->indexOfId(name) < 0 && !unlisted.contains(name))
+            {
+                unlisted.append(name);
+            }
+        }
+    }
+    const std::weak_ptr<bool> stillThere = m_impl->alive;
+    const QPointer<const QObject> stillAsking(&asker);
+    QThreadPool::globalInstance()->start([folder, origin, unlisted, done = std::move(done), stillThere, stillAsking]() {
+        const std::uint64_t freed =
+            folder.isEmpty() || unlisted.isEmpty() ? 0u : removeHistoryFolders(folder, unlisted, origin);
         QCoreApplication* const application = QCoreApplication::instance();
         if (application == nullptr || !done)
         {

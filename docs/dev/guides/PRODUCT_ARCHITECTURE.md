@@ -2796,7 +2796,13 @@ card lists the jobs of the project's own database from the window's `Integration
 `projects/compactAskThresholdGb` the window says so once, in its transient message, with `Compact history...`. The
 Compact history dialog (`dialogs/CompactHistoryDialog.h`, Controls) is told each image's steps, plans the choice through
 `ProjectHistoryBinder::planCompaction` for what it frees and compacts through `compact`: it knows no project and waits
-for neither.
+for neither. **The histories no image lists are offered too.** An image removed from the project, or one whose record
+gave way, leaves its history's folder where it was; the storage counts those folders and so does the question a heavy
+history asks, while the dialog listed only the images there are, so the question came back at every opening and
+nothing freed what it was about. The report names them (`ProjectStorageReport::unlistedHistories`), the dialog offers
+them in a check box that says what they take and is not taken at first (`CompactHistoryUnlisted`), and Compact has the
+service remove them on the thread pool (`ProjectService::removeUnlistedHistories`): only a name that is a history
+folder's and that no image has when it is asked, never a run's archive in a project made of a job's folder.
 
 **Home's projects.** With no project open, Home shows the projects used last: the last one in the Continue row, four in
 the Projects row with the Open project... tile (`controls/HomeProjectsRow.h`). What a card says is read from each

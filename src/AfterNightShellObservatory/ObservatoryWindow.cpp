@@ -2191,6 +2191,17 @@ void ObservatoryWindow::openCompactHistory()
             }
         }
         an::ui::shell::ProjectHistoryBinder& binder = self->m_impl->core.projectHistory();
+        // The histories no image lists - an image removed from the project, a record that gave way - are counted in the
+        // storage and in the question a heavy history asks: the dialog offers them, or nothing would ever free them.
+        an::ui::CompactHistoryUnlisted unlisted;
+        unlisted.bytes = report.unlistedHistoryBytes;
+        unlisted.remove = [self, names = report.unlistedHistories](std::function<void(std::uint64_t)> done) {
+            if (!self)
+            {
+                return;
+            }
+            self->m_impl->core.projects().removeUnlistedHistories(*self, names, std::move(done));
+        };
         auto* dialog = new an::ui::CompactHistoryDialog(
             std::move(images),
             [&binder](const QString& imageId, const an::ui::history::HistoryCompaction& what,
@@ -2199,7 +2210,7 @@ void ObservatoryWindow::openCompactHistory()
             },
             [&binder](const QString& imageId, const an::ui::history::HistoryCompaction& what,
                       an::ui::CompactHistoryDialog::Done done) { binder.compact(imageId, what, std::move(done)); },
-            self.data());
+            std::move(unlisted), self.data());
         dialog->setAttribute(Qt::WA_DeleteOnClose);
         QObject::connect(dialog, &an::ui::CompactHistoryDialog::compacted, self.data(), [self](const quint64 freed) {
             if (!self)

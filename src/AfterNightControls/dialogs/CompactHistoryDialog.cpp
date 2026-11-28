@@ -50,11 +50,19 @@ struct CompactHistoryDialog::Impl
     std::vector<CompactHistoryImage> images;
     Operation plan;
     Operation compact;
+    CompactHistoryUnlisted unlisted;
 
     QRadioButton* lastSteps = nullptr;
     QSpinBox* steps = nullptr;
     QRadioButton* currentState = nullptr;
     QCheckBox* setAside = nullptr;
+    QCheckBox* unlistedBox = nullptr;
+
+    /// Whether the histories no image lists are offered and taken.
+    [[nodiscard]] bool takesUnlisted() const
+    {
+        return unlisted.bytes > 0u && unlisted.remove && unlistedBox != nullptr && unlistedBox->isChecked();
+    }
     HomeText* frees = nullptr;
     AnInfoBanner* warning = nullptr;
     QPushButton* cancel = nullptr;
@@ -74,12 +82,19 @@ struct CompactHistoryDialog::Impl
 
 CompactHistoryDialog::CompactHistoryDialog(std::vector<CompactHistoryImage> images, Operation plan, Operation compact,
                                            QWidget* parent)
+    : CompactHistoryDialog(std::move(images), std::move(plan), std::move(compact), CompactHistoryUnlisted{}, parent)
+{
+}
+
+CompactHistoryDialog::CompactHistoryDialog(std::vector<CompactHistoryImage> images, Operation plan, Operation compact,
+                                           CompactHistoryUnlisted unlisted, QWidget* parent)
     : QDialog(parent), m_impl(std::make_unique<Impl>())
 {
     Impl& impl = *m_impl;
     impl.images = std::move(images);
     impl.plan = std::move(plan);
     impl.compact = std::move(compact);
+    impl.unlisted = std::move(unlisted);
     setObjectName(QStringLiteral("compactHistoryDialog"));
     setWindowTitle(tr("Compact History"));
     setModal(true);
@@ -132,6 +147,14 @@ CompactHistoryDialog::CompactHistoryDialog(std::vector<CompactHistoryImage> imag
     impl.setAside->setObjectName(QStringLiteral("compactHistoryRemoveSetAside"));
     impl.setAside->setVisible(setAside > 0u);
     column->addWidget(impl.setAside);
+    // The histories no image lists: an image removed from the project, or one whose record gave way, leaves its
+    // history's folder where it was, counted in the project's storage and listed by nothing.
+    impl.unlistedBox = new QCheckBox(
+        tr("Remove the history of images that are no longer the project's too (%1)").arg(sizeText(impl.unlisted.bytes)),
+        this);
+    impl.unlistedBox->setObjectName(QStringLiteral("compactHistoryRemoveUnlisted"));
+    impl.unlistedBox->setVisible(impl.unlisted.bytes > 0u && static_cast<bool>(impl.unlisted.remove));
+    column->addWidget(impl.unlistedBox);
 
     impl.frees = new HomeText(HomeText::Role::Body, QString(), this);
     impl.frees->setObjectName(QStringLiteral("compactHistoryFrees"));
@@ -163,6 +186,7 @@ CompactHistoryDialog::CompactHistoryDialog(std::vector<CompactHistoryImage> imag
     QObject::connect(impl.lastSteps, &QRadioButton::toggled, this, [this]() { replan(); });
     QObject::connect(impl.steps, &QSpinBox::valueChanged, this, [this]() { replan(); });
     QObject::connect(impl.setAside, &QCheckBox::toggled, this, [this]() { replan(); });
+    QObject::connect(impl.unlistedBox, &QCheckBox::toggled, this, [this]() { replan(); });
     replan();
 }
 
@@ -204,6 +228,11 @@ QCheckBox* CompactHistoryDialog::removeSetAside() const
     return m_impl->setAside;
 }
 
+QCheckBox* CompactHistoryDialog::removeUnlisted() const
+{
+    return m_impl->unlistedBox;
+}
+
 history::HistoryCompaction CompactHistoryDialog::choice() const
 {
     history::HistoryCompaction what;
@@ -221,7 +250,24 @@ QString CompactHistoryDialog::freesText() const
 
 std::uint64_t CompactHistoryDialog::plannedBytes() const noexcept
 {
-    return m_impl->planLanded ? m_impl->planned : 0u;
+    return m_impl->planLanded ? m_impl->planned + (m_impl->takesUnlisted() ? m_impl->unlisted.bytes : 0u) : 0u;
+}
+
+void CompactHistoryDialog::sayThePlan()
+{
+    Impl& impl = *m_impl;
+    impl.planLanded = true;
+    const std::uint64_t whole = plannedBytes();
+    if (whole > 0u)
+    {
+        impl.frees->setText(tr("It frees %1.").arg(sizeText(whole)));
+    }
+    else
+    {
+        impl.frees->setText(impl.images.empty() ? tr("There is no undo history to compact.")
+                                                : tr("It frees nothing: every step is kept."));
+    }
+    impl.compactButton->setEnabled(whole > 0u);
 }
 
 QString CompactHistoryDialog::warningText() const
@@ -250,8 +296,8 @@ void CompactHistoryDialog::replan()
     impl.compactButton->setEnabled(false);
     if (impl.images.empty() || !impl.plan)
     {
-        impl.planLanded = true;
-        impl.frees->setText(tr("There is no undo history to compact."));
+        // No image's history to plan: what is freed is the histories no image lists, when they are taken.
+        sayThePlan();
         return;
     }
     const history::HistoryCompaction what = choice();
@@ -273,10 +319,7 @@ void CompactHistoryDialog::replan()
             {
                 return;
             }
-            landed.planLanded = true;
-            landed.frees->setText(landed.planned > 0u ? self->tr("It frees %1.").arg(sizeText(landed.planned))
-                                                      : self->tr("It frees nothing: every step is kept."));
-            landed.compactButton->setEnabled(landed.planned > 0u);
+            self->sayThePlan();
         });
     }
 }
@@ -288,38 +331,45 @@ void CompactHistoryDialog::compactAll()
     {
         return;
     }
+    const bool unlistedToo = impl.takesUnlisted();
     impl.compacting = true;
     impl.compacted = 0;
     impl.freed = 0;
     for (QWidget* part : {static_cast<QWidget*>(impl.lastSteps), static_cast<QWidget*>(impl.steps),
                           static_cast<QWidget*>(impl.currentState), static_cast<QWidget*>(impl.setAside),
-                          static_cast<QWidget*>(impl.compactButton)})
+                          static_cast<QWidget*>(impl.unlistedBox), static_cast<QWidget*>(impl.compactButton)})
     {
         part->setEnabled(false);
     }
     impl.frees->setText(tr("Compacting..."));
     const history::HistoryCompaction what = choice();
     const QPointer<CompactHistoryDialog> self(this);
-    const std::size_t count = impl.images.size();
+    // Each image's compaction, and the removal of the histories no image lists when it was taken: the dialog closes
+    // once every one of them has answered.
+    const std::size_t count = impl.images.size() + (unlistedToo ? 1u : 0u);
+    const auto landed = [self, count](const std::uint64_t bytesFreed) {
+        if (!self)
+        {
+            return;
+        }
+        Impl& ended = *self->m_impl;
+        ended.freed += bytesFreed;
+        if (++ended.compacted < count)
+        {
+            return;
+        }
+        emit self->compacted(static_cast<quint64>(ended.freed));
+        self->accept();
+    };
     for (const CompactHistoryImage& image : impl.images)
     {
-        impl.compact(image.id, what, [self, count](const history::HistoryCompactionResult& result) {
-            if (!self)
-            {
-                return;
-            }
-            Impl& landed = *self->m_impl;
-            if (result.ok)
-            {
-                landed.freed += result.bytesFreed;
-            }
-            if (++landed.compacted < count)
-            {
-                return;
-            }
-            emit self->compacted(static_cast<quint64>(landed.freed));
-            self->accept();
+        impl.compact(image.id, what, [landed](const history::HistoryCompactionResult& result) {
+            landed(result.ok ? result.bytesFreed : 0u);
         });
+    }
+    if (unlistedToo)
+    {
+        impl.unlisted.remove(landed);
     }
 }
 

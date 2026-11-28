@@ -174,6 +174,9 @@ struct ProjectStorageReport
     /// The history folders no image of the project names: an image's record that was removed, or gave way.
     std::uint64_t unlistedHistoryBytes = 0;
 
+    /// Those folders, by their names under the project's history folder: what `removeUnlistedHistories` is handed.
+    QStringList unlistedHistories;
+
     /// The integration data a run keeps: masters, stacked images, reports - everything of the integration folder but
     /// the intermediate frames - and, in a project made of a job's output folder, what that job keeps in the project's
     /// own folder, its runs' archives among it.
@@ -473,6 +476,13 @@ public:
     /// or not it lives to hear of it, and `done` is told only while the asker and the service both do, so it may
     /// reach into its asker.
     void cleanIntermediateFrames(const QObject& asker, CleanDone done) const;
+
+    /// Removes undo histories no image of the open project lists - the folders a storage report names
+    /// (`ProjectStorageReport::unlistedHistories`) - on the thread pool, and tells `done` on the GUI thread the bytes
+    /// of the files it removed. Never waits. Only a name that is still no image's when this is called is removed -
+    /// one an image has taken since is left - and never a folder that is not a history's own: a run's archive in a
+    /// project made of a job's folder is the job's. `asker` and `done` are as `cleanIntermediateFrames`'s.
+    void removeUnlistedHistories(const QObject& asker, const QStringList& names, CleanDone done) const;
 
     // ---- Observers
 

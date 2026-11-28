@@ -171,3 +171,86 @@ TEST(CompactHistoryDialog, CompactCompactsEveryImageAsChosenAndSaysWhatWasFreed)
     EXPECT_EQ(compacted.front().front().toULongLong(), (9u + 6u) * 100u * kMegabyte);
     EXPECT_EQ(dialog.result(), QDialog::Accepted);
 }
+
+// The histories no image of the project lists are offered beside the images' - what they take said, not taken at first
+// - counted in what the dialog frees once taken, and removed by Compact with the images' compaction: the dialog closes
+// once both have answered, saying what the two freed.
+TEST(CompactHistoryDialog, OffersTheHistoriesNoImageListsAndRemovesThemWhenTaken)
+{
+    Operations operations;
+    int removals = 0;
+    an::ui::CompactHistoryUnlisted unlisted;
+    unlisted.bytes = 300u * kMegabyte;
+    unlisted.remove = [&removals](std::function<void(std::uint64_t)> done) {
+        ++removals;
+        done(300u * kMegabyte);
+    };
+    CompactHistoryDialog dialog(twoImages(), operations.plan(), operations.compact(), unlisted);
+    dialog.show();
+    QCoreApplication::processEvents();
+    ASSERT_NE(dialog.removeUnlisted(), nullptr);
+    EXPECT_TRUE(dialog.removeUnlisted()->isVisibleTo(&dialog)) << "the histories no image lists are not offered";
+    EXPECT_FALSE(dialog.removeUnlisted()->isChecked()) << "they are taken before the person takes them";
+    EXPECT_TRUE(dialog.removeUnlisted()->text().contains(gigabytes(0.3)))
+        << dialog.removeUnlisted()->text().toStdString();
+
+    dialog.stepsToKeep()->setValue(5);
+    QCoreApplication::processEvents();
+    EXPECT_EQ(dialog.plannedBytes(), 11u * 100u * kMegabyte);
+    dialog.removeUnlisted()->setChecked(true);
+    QCoreApplication::processEvents();
+    EXPECT_EQ(dialog.plannedBytes(), 11u * 100u * kMegabyte + 300u * kMegabyte);
+    EXPECT_TRUE(dialog.freesText().contains(gigabytes(1.4))) << dialog.freesText().toStdString();
+
+    QSignalSpy compacted(&dialog, &CompactHistoryDialog::compacted);
+    QTest::mouseClick(dialog.compactButton(), Qt::LeftButton);
+    QCoreApplication::processEvents();
+    EXPECT_EQ(operations.compactions.size(), 2u);
+    EXPECT_EQ(removals, 1);
+    ASSERT_EQ(compacted.count(), 1);
+    EXPECT_EQ(compacted.front().front().toULongLong(), 11u * 100u * kMegabyte + 300u * kMegabyte);
+    EXPECT_EQ(dialog.result(), QDialog::Accepted);
+}
+
+// A project whose only undo history is listed by no image is offered it all the same: with nothing taken there is
+// nothing to compact, and once it is taken Compact removes it and the dialog says what was freed.
+TEST(CompactHistoryDialog, AProjectWhoseOnlyHistoryNoImageListsIsOfferedIt)
+{
+    Operations operations;
+    int removals = 0;
+    an::ui::CompactHistoryUnlisted unlisted;
+    unlisted.bytes = 300u * kMegabyte;
+    unlisted.remove = [&removals](std::function<void(std::uint64_t)> done) {
+        ++removals;
+        done(300u * kMegabyte);
+    };
+    CompactHistoryDialog dialog({}, operations.plan(), operations.compact(), unlisted);
+    dialog.show();
+    QCoreApplication::processEvents();
+    EXPECT_TRUE(dialog.removeUnlisted()->isVisibleTo(&dialog));
+    EXPECT_FALSE(dialog.compactButton()->isEnabled());
+    EXPECT_EQ(dialog.plannedBytes(), 0u);
+
+    dialog.removeUnlisted()->setChecked(true);
+    QCoreApplication::processEvents();
+    EXPECT_EQ(dialog.plannedBytes(), 300u * kMegabyte);
+    ASSERT_TRUE(dialog.compactButton()->isEnabled()) << dialog.freesText().toStdString();
+    QSignalSpy compacted(&dialog, &CompactHistoryDialog::compacted);
+    QTest::mouseClick(dialog.compactButton(), Qt::LeftButton);
+    QCoreApplication::processEvents();
+    EXPECT_TRUE(operations.compactions.empty());
+    EXPECT_EQ(removals, 1);
+    ASSERT_EQ(compacted.count(), 1);
+    EXPECT_EQ(compacted.front().front().toULongLong(), 300u * kMegabyte);
+}
+
+// With no such history the dialog offers nothing of the kind, as before.
+TEST(CompactHistoryDialog, OffersNoHistoryOfThatKindWhenThereIsNone)
+{
+    Operations operations;
+    CompactHistoryDialog dialog(twoImages(), operations.plan(), operations.compact());
+    dialog.show();
+    QCoreApplication::processEvents();
+    ASSERT_NE(dialog.removeUnlisted(), nullptr);
+    EXPECT_FALSE(dialog.removeUnlisted()->isVisibleTo(&dialog));
+}

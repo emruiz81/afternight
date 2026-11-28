@@ -530,3 +530,60 @@ TEST_F(JobProjectsCase, AStorageReportWhoseAskerWentIsDropped)
     EXPECT_FALSE(toldTheOneThatWent) << "the report was told to an asker that had gone";
     EXPECT_TRUE(toldTheOneThatStayed);
 }
+
+// The undo histories no image of the project lists are named by the storage report and removed when asked: only the
+// ones no image has now, never a name that is no history's folder, and never the history of an image the project
+// still holds.
+TEST_F(JobProjectsCase, TheHistoriesNoImageListsAreNamedAndRemovedWhenAsked)
+{
+    ProjectCreateRequest request;
+    request.name = QStringLiteral("Unlisted");
+    request.location = m_root.path();
+    const ProjectOutcome made = m_service->create(request);
+    ASSERT_TRUE(made.ok()) << made.why.toStdString();
+    const QString folder = made.folder;
+    const QString relative = QDir(m_root.path()).relativeFilePath(folder);
+    const QString captured = write(relative + QStringLiteral("/Captures/L.fits"), 100);
+    const an::ui::shell::ProjectImage* const image =
+        m_service->addImage(captured, an::ui::shell::ProjectImageKind::Image);
+    ASSERT_NE(image, nullptr);
+    const QString imageId = image->id;
+    // The history of the image the project holds, and of two it no longer holds.
+    const QString kept = write(relative + QStringLiteral("/history/") + imageId + QStringLiteral("/step_1.xisf"), 5000);
+    const QString orphan = write(relative + QStringLiteral("/history/orphan-1/step_1.xisf"), 7000);
+    const QString other = write(relative + QStringLiteral("/history/orphan_2/steps/step_1.xisf"), 2000);
+    const QString outside = write(relative + QStringLiteral("/notes.txt"), 40);
+
+    const ProjectStorageReport report = measure();
+    EXPECT_EQ(report.unlistedHistoryBytes, 9000u);
+    QStringList named = report.unlistedHistories;
+    named.sort();
+    EXPECT_EQ(named, (QStringList{QStringLiteral("orphan-1"), QStringLiteral("orphan_2")}));
+
+    // Asked with more than the report named: an image's own history, and names that are no history's folder.
+    std::optional<std::uint64_t> freed;
+    m_service->removeUnlistedHistories(*QCoreApplication::instance(),
+                                       report.unlistedHistories + QStringList{imageId, QStringLiteral(".."),
+                                                                              QStringLiteral("../Captures"),
+                                                                              QStringLiteral("no-such-history")},
+                                       [&freed](const std::uint64_t bytes) { freed = bytes; });
+    QElapsedTimer waited;
+    waited.start();
+    while (!freed.has_value() && waited.elapsed() < 20000)
+    {
+        QCoreApplication::processEvents(QEventLoop::AllEvents, 20);
+    }
+    ASSERT_TRUE(freed.has_value()) << "the removal was not told";
+    EXPECT_EQ(*freed, 9000u);
+    EXPECT_FALSE(QFileInfo::exists(QFileInfo(orphan).absolutePath()));
+    EXPECT_FALSE(QFileInfo::exists(QDir(folder).filePath(QStringLiteral("history/orphan_2"))));
+    EXPECT_TRUE(QFileInfo(kept).isFile()) << "the history of an image the project holds was removed";
+    EXPECT_TRUE(QFileInfo(captured).isFile()) << "a file outside the history folder was removed";
+    EXPECT_TRUE(QFileInfo(outside).isFile());
+    (void)other;
+
+    const ProjectStorageReport after = measure();
+    EXPECT_EQ(after.unlistedHistoryBytes, 0u);
+    EXPECT_TRUE(after.unlistedHistories.isEmpty());
+    EXPECT_EQ(after.historyBytes, report.historyBytes);
+}

@@ -316,6 +316,14 @@ controls:
     default: "Off"
     effect: Also removes the histories set aside when a file changed outside AfterNight, whose size it gives.
     enabled: Shown while the project keeps some.
+  - name: Remove the history of images that are no longer the project's too
+    kind: check
+    default: "Off"
+    effect: >-
+      Also removes the undo history of images you removed from the project, or located as another file, whose size it
+      gives.
+    tradeoff: Adding such an image to the project again does not bring its history back.
+    enabled: Shown while the project keeps some.
   - name: It frees
     kind: readout
     default: Measuring what it frees...
