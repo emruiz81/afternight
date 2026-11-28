@@ -335,6 +335,45 @@ TEST_F(ViewServiceTest, ATaskWithNoTargetLeavesTheImageActionsNoSubject)
     EXPECT_EQ(views.lookingView(), active);
 }
 
+// The view active beside another is the active view when it is another one. A task's page makes its target the
+// active view, so beside the target of the task shown it is the view the person came to the page from - what Pixel
+// Math's `$A` reads - until that view goes or the page is left; coming from the target itself leaves none.
+TEST_F(ViewServiceTest, TheViewActiveBesideATasksTargetIsTheOneThePersonCameFrom)
+{
+    ImageViewControl* cameFrom = processView(QStringLiteral("came-from"));
+    ImageViewControl* target = processView(QStringLiteral("target"));
+    ImageViewControl* canvas = processView(QStringLiteral("canvas"));
+    ImageViewControl* clicked = processView(QStringLiteral("clicked"));
+    ASSERT_TRUE(cameFrom != nullptr && target != nullptr && canvas != nullptr && clicked != nullptr);
+    ViewService& views = m_core.viewService();
+
+    views.setActiveImageViewControl(cameFrom);
+    EXPECT_EQ(views.getActiveViewBeside(target), cameFrom) << "the active view is another one";
+    EXPECT_EQ(views.getActiveViewBeside(cameFrom), nullptr) << "nothing is active beside the active view itself";
+
+    // A shell shows the task's page: the target becomes the active view.
+    views.setActiveImageViewControl(target);
+    views.setTaskSubject(target, canvas, cameFrom);
+    EXPECT_EQ(views.getActiveViewBeside(target), cameFrom);
+    EXPECT_EQ(views.getActiveViewBeside(canvas), target);
+    // An image in a window of its own, clicked under the page, is the active one.
+    views.setActiveImageViewControl(clicked);
+    EXPECT_EQ(views.getActiveViewBeside(target), clicked);
+    views.setActiveImageViewControl(target);
+    EXPECT_EQ(views.getActiveViewBeside(target), cameFrom);
+
+    // The view the person came from goes.
+    views.removeViewControl(cameFrom, true);
+    EXPECT_EQ(views.getActiveViewBeside(target), nullptr);
+
+    // Shown again from the target itself, or left.
+    views.setTaskSubject(target, canvas, target);
+    EXPECT_EQ(views.getActiveViewBeside(target), nullptr);
+    views.setTaskSubject(target, canvas, clicked);
+    views.clearTaskSubject();
+    EXPECT_EQ(views.getActiveViewBeside(target), nullptr);
+}
+
 // A view's own menu names its view as what the actions act on while it is open, whatever task is shown, and no task
 // counts as shown meanwhile. The subject is given back later - a menu triggers the entry chosen once it has hidden -
 // and a menu opened since keeps its own. A task's own target and canvas stay the task's, and the menu of a view that

@@ -4307,12 +4307,14 @@ void ObservatoryWindow::showTaskPage(const an::ui::shell::TaskId id)
     // The canvas is the page's view: the preview, or a mirror page's view of the target.
     const an::ui::ProcessPageLayout* const layout = task->process ? task->process->pageLayout() : nullptr;
     ImageViewControl* const canvas = layout != nullptr ? layout->previewView() : nullptr;
-    // The image actions act on the target, the looking ones on the canvas.
-    if (target != nullptr && impl.core.viewService().getActiveImageViewControl() != target)
+    // The image actions act on the target, the looking ones on the canvas. The view the person came from is kept as
+    // the one active beside the target, which the page is about to make the active view.
+    ImageViewControl* const cameFrom = impl.core.viewService().getActiveImageViewControl();
+    if (target != nullptr && cameFrom != target)
     {
         impl.core.viewService().setActiveImageViewControl(target);
     }
-    impl.core.viewService().setTaskSubject(target, canvas);
+    impl.core.viewService().setTaskSubject(target, canvas, cameFrom);
     page->bindViews(canvas, target);
     // The compact readout reads the task's preview.
     if (impl.readout)
@@ -4361,11 +4363,13 @@ void ObservatoryWindow::followShownTaskTarget()
     ImageViewControl* const target = task->target.data();
     const an::ui::ProcessPageLayout* const layout = task->process ? task->process->pageLayout() : nullptr;
     ImageViewControl* const canvas = layout != nullptr ? layout->previewView() : nullptr;
+    // The view that was active beside the target it left stays the one beside the new target.
+    ImageViewControl* const beside = views.getActiveViewBeside(views.subjectView());
     if (views.getActiveImageViewControl() != target)
     {
         views.setActiveImageViewControl(target);
     }
-    views.setTaskSubject(target, canvas);
+    views.setTaskSubject(target, canvas, beside);
     page->bindViews(canvas, target);
     impl.core.actionState().updateActiveImageActions();
 }

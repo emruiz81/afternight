@@ -134,6 +134,8 @@ struct ViewService::Impl
     bool taskNamesTarget = false;
     QPointer<ImageViewControl> taskTarget;
     QPointer<ImageViewControl> taskCanvas;
+    /// The view that was active when the task's page was shown, when it was not the target.
+    QPointer<ImageViewControl> taskCameFrom;
 
     /// The view a menu of its own acts on while it is open, which menu named it, and what a subject given back later
     /// is posted to.
@@ -255,12 +257,13 @@ ImageViewControl* ViewService::lookingView()
     return m_impl->manager.getActiveImageViewControl();
 }
 
-void ViewService::setTaskSubject(ImageViewControl* target, ImageViewControl* canvas)
+void ViewService::setTaskSubject(ImageViewControl* target, ImageViewControl* canvas, ImageViewControl* cameFrom)
 {
     m_impl->taskSubjectSet = true;
     m_impl->taskNamesTarget = target != nullptr;
     m_impl->taskTarget = target;
     m_impl->taskCanvas = canvas;
+    m_impl->taskCameFrom = cameFrom != target ? cameFrom : nullptr;
 }
 
 bool ViewService::hasTaskSubject() const
@@ -303,6 +306,7 @@ void ViewService::clearTaskSubject()
     m_impl->taskNamesTarget = false;
     m_impl->taskTarget = nullptr;
     m_impl->taskCanvas = nullptr;
+    m_impl->taskCameFrom = nullptr;
 }
 
 ImageViewControl*
@@ -336,6 +340,18 @@ ImageViewControl* ViewService::getActiveImageViewControl()
 ImageViewControl* ViewService::getActionSubjectView()
 {
     return subjectView();
+}
+
+ImageViewControl* ViewService::getActiveViewBeside(const ImageViewControl* view)
+{
+    ImageViewControl* const active = m_impl->manager.getActiveImageViewControl();
+    if (active != view)
+    {
+        return active;
+    }
+    // The target of the task shown is the active view because its page made it so: the view beside it is the one the
+    // person came from.
+    return m_impl->taskSubjectSet && m_impl->taskTarget.data() == view ? m_impl->taskCameFrom.data() : nullptr;
 }
 
 void ViewService::setActiveImageViewControl(ImageViewControl* view)

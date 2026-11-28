@@ -150,7 +150,8 @@ TEST(AppContextHelpersTest, SettingsDialogsAndViewsAreReachedThroughTheInstalled
 {
     EXPECT_EQ(process_utils::selectGlobalSetting(QStringLiteral("theme"), QStringLiteral("dark")),
               QStringLiteral("dark"));
-    EXPECT_EQ(process_utils::currentActiveViewControl(), nullptr);
+    EXPECT_EQ(process_utils::currentSubjectViewControl(), nullptr);
+    EXPECT_EQ(process_utils::currentActiveViewBeside(nullptr), nullptr);
     EXPECT_TRUE(process_utils::listViewControls().empty());
     EXPECT_EQ(process_utils::currentGuiThreadTarget(), QCoreApplication::instance());
 
@@ -173,7 +174,11 @@ TEST(AppContextHelpersTest, SettingsDialogsAndViewsAreReachedThroughTheInstalled
     ImageViewControl* view = process_utils::createImageViewOnUiThread(nullptr, std::move(*document));
     ASSERT_NE(view, nullptr);
     context->setActiveImageViewControl(view);
-    EXPECT_EQ(process_utils::currentActiveViewControl(), view);
+    // Where nothing names another, an action on an image acts on the active view, and the view active beside
+    // another is the active one - none beside itself.
+    EXPECT_EQ(process_utils::currentSubjectViewControl(), view);
+    EXPECT_EQ(process_utils::currentActiveViewBeside(nullptr), view);
+    EXPECT_EQ(process_utils::currentActiveViewBeside(view), nullptr);
     ASSERT_EQ(process_utils::listViewControls().size(), 1u);
     EXPECT_EQ(process_utils::listViewControls()[0], view);
 }

@@ -146,7 +146,7 @@ void runRegisteredAction(std::string_view action)
 an::ui::ImageOperationsCoordinator imageOperations()
 {
     an::ui::ImageOperationsCoordinator::Dependencies dependencies;
-    dependencies.activeViewControl = []() { return process_utils::currentActiveViewControl(); };
+    dependencies.activeViewControl = []() { return process_utils::currentSubjectViewControl(); };
     dependencies.listViewControls = []() { return process_utils::listViewControls(); };
     dependencies.messageParent = []() { return process_utils::currentMainWindow(); };
     dependencies.notifyErrorMessage = [](const QString& title, const QString& message) {

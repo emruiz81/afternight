@@ -2708,6 +2708,12 @@ sources Test_ShellObservatory
     header   src/AfterNightProcesses/processes/ImageIntegration/workflow/ProgressReporter.h
     header   src/AfterNightProcesses/processes/ImageIntegration/workflow/WorkflowLogger.h
     header   src/AfterNightProcesses/processes/ImageIntegration/workflow/WorkflowRunObserver.h
+    header   src/AfterNightControls/controls/PixelMathEditControl.h
+    header   src/AfterNightControls/controls/PixelMathThemeTokens.h
+    header   src/AfterNightProcesses/processes/GeometryProcessSupport.h
+    header   src/AfterNightProcesses/processes/PixelMathProcess.h
+    header   src/AfterNightProcesses/processes/PixelMathProcessSupport.h
+    header   src/AfterNightProcesses/processes/PixelMathProcessUiBuilder.h
     include  src/AfterNightTests
     include  src/AfterNightShellObservatory
     include  src/AfterNightShellCore

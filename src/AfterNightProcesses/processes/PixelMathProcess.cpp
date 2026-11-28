@@ -229,7 +229,9 @@ an::ui::processes::PixelMathImageSet PixelMathProcess::imageSet() const
         images.others.push_back(
             an::ui::processes::PixelMathNamedImage{.name = view->getUniqueName(), .asset = view->document().asset()});
     }
-    ImageViewControl* active = process_utils::currentActiveViewControl();
+    // `$A`: the image active beside the target. On the task's page the target is always the active view, and the image
+    // beside it is the one the person came to the page from.
+    ImageViewControl* active = process_utils::currentActiveViewBeside(m_image_view_control);
     if (active != nullptr && active != m_image_view_control && active->hasImage())
     {
         images.active = active->document().asset();

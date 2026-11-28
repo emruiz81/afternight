@@ -838,11 +838,10 @@ TEST(SourceGuards, OnlyTheNamedUnitsReadTheActiveView)
     ASSERT_FALSE(root.isEmpty());
 
     const QStringList allowed = {
-        // The interface, the manager behind it and the helper that names it.
+        // The interface and the manager behind it.
         QStringLiteral("src/AfterNightControls/controls/IAppContext.h"),
         QStringLiteral("src/AfterNightControls/controls/ImageViewControlManager.h"),
         QStringLiteral("src/AfterNightControls/controls/ImageViewControlManager.cpp"),
-        QStringLiteral("src/AfterNightControls/app/AppContextHelpers.h"),
         // The service that answers both views, and the context that shows the active view's state.
         QStringLiteral("src/AfterNightShellCore/views/ViewService.h"),
         QStringLiteral("src/AfterNightShellCore/views/ViewService.cpp"),
@@ -856,9 +855,6 @@ TEST(SourceGuards, OnlyTheNamedUnitsReadTheActiveView)
         QStringLiteral("src/AfterNightShellObservatory/ObservatoryWindow.cpp"),
         // The mask actions, where no subject is stated to them.
         QStringLiteral("src/AfterNightControls/app/MaskOverlayCoordinator.cpp"),
-        // Pixel Math's `$A`, the image that is active beside its target.
-        QStringLiteral("src/AfterNightControls/controls/PixelMathEditControl.cpp"),
-        QStringLiteral("src/AfterNightProcesses/processes/PixelMathProcess.cpp"),
         // The extension host's own context, which has one view.
         QStringLiteral("src/AfterNightExtensionHost/ExtensionAppContext.h"),
         QStringLiteral("src/AfterNightExtensionHost/ExtensionAppContext.cpp"),

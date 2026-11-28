@@ -381,7 +381,11 @@ QString PixelMathEditControl::getDocForImage(const QString& imgname)
     ImageViewControl* vControl = nullptr;
     if (imgname == "$A")
     {
-        vControl = viewRegistry ? viewRegistry->getActiveImageViewControl() : nullptr;
+        // The image active beside the target, which is what a run reads; the target where there is none.
+        ImageViewControl* const target =
+            viewManager ? viewManager->getViewControlByName(m_target_image_real_name) : nullptr;
+        ImageViewControl* const beside = viewRegistry ? viewRegistry->getActiveViewBeside(target) : nullptr;
+        vControl = beside != nullptr ? beside : target;
     }
     else if (imgname == "$T")
     {

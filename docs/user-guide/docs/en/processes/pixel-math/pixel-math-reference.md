@@ -106,7 +106,7 @@ Any value other than 0, a value that is not a number included, counts as true in
 | --- | --- |
 | `$T` | The image being written: the target, or the frame of its [sequence](../../reference/glossary.md#sequence) being worked, at the result's size and in the result's channels |
 | The target's view name | The same image as `$T` |
-| `$A` | The image of the view that was active when you pressed **Apply**, or `$T` when that view is the target or no view is active |
+| `$A` | The image of the view that is active beside the target. On the task's page that is the view you came to the task from: make another image the active one, then show the task again. With the task in a window of its own it is the view active when you press **Apply**. `$T` when that view is the target or no other view is open |
 | `$M` | The image the target's view uses as its [mask](../../reference/glossary.md#mask), enabled or not, as its samples are: **Invert Mask** does not turn it round. Refused when the view has no mask. |
 | `NAME` | The image the view of that name showed when you pressed **Apply**: for a sequence, the frame on show |
 | `NAME[n]`, `$T[n]` | Channel `n` of that image, from 0 |

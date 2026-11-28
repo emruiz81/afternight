@@ -1977,7 +1977,13 @@ task's target. While a menu `ViewMenuBuilder` fills is open the subject is that 
 (`ViewService::setMenuSubject`), no task counts as shown, so what a task's page withdraws is offered for it, and the
 actions' states follow; the subject is given back after the entry chosen has run (`endMenuSubject`: a menu triggers
 its entry once it has hidden). A task's own canvas and target, and a view that is no listed image, stay the task's.
-**The workspace on screen holds the active view.** A workspace's page binds its toolbar and its history strip to an
+**The view active beside a task's target.** Pixel Math's `$A` read the active view and fell back to the target when
+the two were one, and a task's page makes its target the active view whenever it is shown: on its page `$A` was always
+the target, so `$T - $A` was nought where the window had read the image clicked before Apply.
+`IViewRegistry::getActiveViewBeside` answers the active view when it is another one, and for the target of the task
+shown the view the person came to the page from (`ViewService::setTaskSubject`'s `cameFrom`): another image clicked in
+its workspace, then the task shown again, is the window's click-then-Apply; coming from the target leaves `$A` the
+target, so an expression that names `$A` for the image it writes still reads it. **The workspace on screen holds the active view.** A workspace's page binds its toolbar and its history strip to an
 image of its own, and the actions and the readout follow the active view: showing a workspace from the rail therefore
 makes the image its chrome shows the active one when the active one is not docked in it
 (`ObservatoryWindow::activateAViewOf`), and so does the close of the active image, whose successor the view manager

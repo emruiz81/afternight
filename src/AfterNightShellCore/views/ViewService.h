@@ -98,7 +98,11 @@ public:
     /// Names the target and the canvas of the task a shell shows; both stay the subject and the looking view until the
     /// shell clears them, or one of them goes. A task with no single target names none: the image actions act on no
     /// view while it is shown, and the looking actions on its canvas alone.
-    void setTaskSubject(ImageViewControl* target, ImageViewControl* canvas);
+    ///
+    /// @param cameFrom the view that was active when the task's page was shown, when it is not the target; null
+    ///        otherwise. Showing the page makes the target the active view, so this is the view active beside it
+    ///        (`getActiveViewBeside`) for as long as the target stays the active one.
+    void setTaskSubject(ImageViewControl* target, ImageViewControl* canvas, ImageViewControl* cameFrom = nullptr);
 
     /// The subject and the looking view are the active view again.
     void clearTaskSubject();
@@ -137,6 +141,9 @@ public:
     void setActiveImageViewControl(ImageViewControl* view) override;
     /// `subjectView()`, as the handlers of the image actions reach it through the context.
     [[nodiscard]] ImageViewControl* getActionSubjectView() override;
+    /// The active view when it is not `view`; else, for the target of the task shown, the view the person came to its
+    /// page from.
+    [[nodiscard]] ImageViewControl* getActiveViewBeside(const ImageViewControl* view) override;
 
     // ---- IViewControlManager
     void addViewControl(ImageViewControl* view) override;

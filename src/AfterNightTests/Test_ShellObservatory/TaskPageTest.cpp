@@ -47,6 +47,7 @@
 #include "controls/ProcessExecution.h"
 #include "controls/ImageViewCompanions.h"
 #include "controls/ImageViewControl.h"
+#include "processes/PixelMathProcess.h"
 #include "controls/ProcessLaunchScope.h"
 #include "controls/ProcessPageLayout.h"
 #include "controls/TopLevelProcessBaseControl.h"
@@ -131,6 +132,7 @@ constexpr std::string_view kLrgbCombination = "color.actionLRGB_Combination";
 constexpr std::string_view kNbrgbCombination = "color.actionNBRGB_Combination";
 constexpr std::string_view kNbColorMapper = "color.actionNBColorMapper";
 constexpr std::string_view kScnr = "color.actionSCNR";
+constexpr std::string_view kPixelMath = "transforms.actionPixel_Math_2";
 constexpr std::string_view kBrightnessContrast = "tone_brightness.actionAdjustBrightness_Contrast";
 
 /// Whether the platform measures text as the interface does: the box font of the suites' platform gives every
@@ -1692,6 +1694,44 @@ TEST_F(TaskSubject, AnotherImagesOwnMenuActsOnThatImage)
     EXPECT_EQ(core().viewService().subjectView(), target)
         << "the image actions did not go back to the task's target once the menu had closed";
     EXPECT_FALSE(core().actions().action(actionIds::kClose)->isEnabled());
+}
+
+// Pixel Math's `$A` is the image that is active beside its target. On its page the target is always the active view,
+// so `$A` reads the image the person was on when they came to the page - another image clicked in its workspace, then
+// the task shown again - as it read the image clicked before Apply when Pixel Math was a window. Coming to the page
+// from the target itself leaves `$A` the target.
+TEST_F(TaskSubject, PixelMathsActiveImageIsTheOneThePersonCameToThePageFrom)
+{
+    ImageViewControl* const other = openView(QStringLiteral("subject-pm-other"), 0.7f);
+    ImageViewControl* const target = openView(QStringLiteral("subject-pm-target"), 0.2f);
+    ASSERT_TRUE(other != nullptr && target != nullptr);
+    auto* const process = dynamic_cast<PixelMathProcess*>(launch(kPixelMath));
+    ASSERT_NE(process, nullptr);
+    ASSERT_NE(tasks().model().taskFor(process), nullptr);
+    const TaskId id = tasks().model().taskFor(process)->id;
+    ASSERT_TRUE(window().isTaskPageShown());
+    EXPECT_EQ(process->imageSet().active, nullptr) << "launched from its target, $A reads the target";
+
+    // The person goes to the workspace, clicks the other image and comes back to the task.
+    window().showViews();
+    settle();
+    core().viewService().setActiveImageViewControl(other);
+    settle();
+    ASSERT_TRUE(tasks().show(id));
+    settle();
+    ASSERT_TRUE(window().isTaskPageShown());
+    ASSERT_EQ(core().viewService().getActiveImageViewControl(), target) << "the page makes its target the active view";
+    EXPECT_EQ(process->imageSet().active, other->document().asset())
+        << "$A is the target on its page, whichever image the person came from";
+
+    // Back from the target itself, $A reads the target again.
+    window().showViews();
+    settle();
+    core().viewService().setActiveImageViewControl(target);
+    settle();
+    ASSERT_TRUE(tasks().show(id));
+    settle();
+    EXPECT_EQ(process->imageSet().active, nullptr);
 }
 
 // On a page Close, Close All Others and Maximize View are withdrawn, and offered again when the page is left.

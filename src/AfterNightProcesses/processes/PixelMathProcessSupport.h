@@ -274,8 +274,8 @@ struct PixelMathImageSet
     /// Every other open view's image, by its view's unique name.
     std::vector<PixelMathNamedImage> others;
 
-    /// What `$A` reads: the active view's image, or null when the active view is the target or there is none, which
-    /// reads `$T`.
+    /// What `$A` reads: the image of the view that is active beside the target
+    /// (`IViewRegistry::getActiveViewBeside`), or null when there is none, which reads `$T`.
     std::shared_ptr<const an::consumer::ImageAsset> active;
 
     /// What `$M` reads: the image the target view uses as its mask, or null for none, which an expression naming `$M`

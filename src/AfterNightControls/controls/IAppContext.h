@@ -265,6 +265,15 @@ public:
     {
         return getActiveImageViewControl();
     }
+
+    /// The view that is active beside `view`, which Pixel Math's `$A` reads beside its target: the active view when it
+    /// is another one. Where a shell shows a task's page the target is always the active view, and the view beside it
+    /// is the one that was active when the person came to the page. Null when there is none.
+    [[nodiscard]] virtual ImageViewControl* getActiveViewBeside(const ImageViewControl* view)
+    {
+        ImageViewControl* const active = getActiveImageViewControl();
+        return active != view ? active : nullptr;
+    }
 };
 
 // ---------------------------------------------------------------------------
