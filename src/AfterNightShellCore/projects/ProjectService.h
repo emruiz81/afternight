@@ -22,6 +22,8 @@
 
 #include <QtGlobal>
 
+class QObject;
+
 namespace an::ui
 {
 class IGlobalSettingsProvider;
@@ -445,9 +447,9 @@ public:
     using StorageDone = std::function<void(const ProjectStorageReport& report)>;
 
     /// Measures what the open project takes on disk, on the thread pool, and tells `done` on the GUI thread; with no
-    /// project open the report names no folder. Never waits. A report still on its way when the service goes is
-    /// dropped.
-    void storageReport(StorageDone done) const;
+    /// project open the report names no folder. Never waits. `asker` is the object that asked, on the GUI thread: a
+    /// report still on its way when the asker or the service goes is dropped, so `done` may reach into its asker.
+    void storageReport(const QObject& asker, StorageDone done) const;
 
     /// Told on the GUI thread how many bytes were freed.
     using CleanDone = std::function<void(std::uint64_t freedBytes)>;
@@ -455,8 +457,10 @@ public:
     /// Removes the frames the open project's jobs can make again - the folders of calibrated, corrected and
     /// registered lights the storage report counts as intermediate - on the thread pool, and tells `done` on the GUI
     /// thread what was freed: the bytes of the files it removed. Never waits. With no project open nothing is
-    /// removed and nothing freed.
-    void cleanIntermediateFrames(CleanDone done) const;
+    /// removed and nothing freed. `asker` is the object that asked, on the GUI thread: the frames are removed whether
+    /// or not it lives to hear of it, and `done` is told only while the asker and the service both do, so it may
+    /// reach into its asker.
+    void cleanIntermediateFrames(const QObject& asker, CleanDone done) const;
 
     // ---- Observers
 

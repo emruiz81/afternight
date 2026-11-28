@@ -706,7 +706,8 @@ TEST_F(ProjectHistory, TheStorageReportStatesEachImagesHistory)
 {
     // With no project open there is nothing to report.
     std::optional<ProjectStorageReport> report;
-    projects().storageReport([&report](const ProjectStorageReport& measured) { report = measured; });
+    projects().storageReport(*QCoreApplication::instance(),
+                             [&report](const ProjectStorageReport& measured) { report = measured; });
     ASSERT_TRUE(pumpUntil([&report]() { return report.has_value(); }));
     EXPECT_TRUE(report->folder.isEmpty());
     EXPECT_TRUE(report->images.empty());
@@ -743,7 +744,7 @@ TEST_F(ProjectHistory, TheStorageReportStatesEachImagesHistory)
     report.reset();
     const std::thread::id asking = std::this_thread::get_id();
     std::thread::id told;
-    projects().storageReport([&report, &told](const ProjectStorageReport& measured) {
+    projects().storageReport(*QCoreApplication::instance(), [&report, &told](const ProjectStorageReport& measured) {
         told = std::this_thread::get_id();
         report = measured;
     });

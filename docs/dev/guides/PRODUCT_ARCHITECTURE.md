@@ -2618,7 +2618,10 @@ the frames a run can make again, the rest of the folder and what is free on its 
 again are the folders `kIntermediateFrameFolders` names - calibrated, corrected and registered lights - at any depth
 of the jobs' folders, and `cleanIntermediateFrames` removes those folders and nothing else, on the thread pool, and
 tells the bytes of the files it removed: one enumeration (`measureJobs`) feeds the report and the clean, so what is
-said to be freed is what is freed.
+said to be freed is what is freed. Both calls take the object that asked. The service is the core's and outlives a
+shell's window, and the application's shutdown delivers what the workers posted after the window has gone: an answer
+whose asker is no longer there is dropped, on the GUI thread, where the asker lives and dies, so a callback may reach
+into its asker. The frames are removed whether or not anything is left to hear of it.
 
 **A project for a job** (`projects/JobProjects.h`, the core's `ApplicationCore::jobProjects()`; `app/JobProjects.h` in
 Controls). An integration reaches the application's projects through one interface of Controls, `an::ui::IJobProjects`,

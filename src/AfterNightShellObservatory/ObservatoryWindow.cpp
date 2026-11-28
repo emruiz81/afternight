@@ -1751,7 +1751,8 @@ void ObservatoryWindow::cleanIntermediateFiles()
     clean->setObjectName(QStringLiteral("cleanIntermediateConfirm"));
     question->setDefaultButton(question->addButton(QMessageBox::Cancel));
     QObject::connect(clean, &QPushButton::clicked, this, [this]() {
-        m_impl->core.projects().cleanIntermediateFrames([this](const std::uint64_t freed) {
+        // The window is the asker: a clean that ends after the window has gone tells nothing.
+        m_impl->core.projects().cleanIntermediateFrames(*this, [this](const std::uint64_t freed) {
             showSnackbar(tr("Intermediate files cleaned"),
                          tr("%1 freed").arg(an::ui::homeSizeText(static_cast<qint64>(freed))), QString(), {});
             if (m_impl->projectHome != nullptr)
@@ -2161,7 +2162,7 @@ void ObservatoryWindow::openCompactHistory()
     }
     // What each image's history keeps is measured first, on the thread pool; the dialog opens when it lands.
     const QPointer<ObservatoryWindow> self(this);
-    impl.core.projects().storageReport([self](const an::ui::shell::ProjectStorageReport& report) {
+    impl.core.projects().storageReport(*this, [self](const an::ui::shell::ProjectStorageReport& report) {
         if (!self || !self->m_impl->compactDialog.isNull() || !self->m_impl->core.projects().isOpen())
         {
             return;

@@ -21,6 +21,7 @@
 #include <QJsonObject>
 #include <QLockFile>
 #include <QMetaObject>
+#include <QPointer>
 #include <QSet>
 #include <QStorageInfo>
 #include <QThread>
@@ -1086,7 +1087,7 @@ QString ProjectService::historyDirectoryFor(const QString& imageId) const
     return QDir(m_impl->folder).filePath(QString::fromLatin1(kProjectHistoryFolder) + QLatin1Char('/') + imageId);
 }
 
-void ProjectService::storageReport(StorageDone done) const
+void ProjectService::storageReport(const QObject& asker, StorageDone done) const
 {
     if (!done)
     {
@@ -1097,8 +1098,10 @@ void ProjectService::storageReport(StorageDone done) const
         m_impl->document.has_value() ? m_impl->document->images : std::vector<ProjectImage>();
     const ProjectOrigin origin = m_impl->document.has_value() ? m_impl->document->origin : ProjectOrigin::User;
     const std::weak_ptr<bool> stillThere = m_impl->alive;
+    // The asker is looked at on the GUI thread alone, where it lives and dies: the worker only carries the pointer.
+    const QPointer<const QObject> stillAsking(&asker);
     QThreadPool::globalInstance()->start(
-        [folder, images = std::move(images), origin, done = std::move(done), stillThere]() {
+        [folder, images = std::move(images), origin, done = std::move(done), stillThere, stillAsking]() {
             auto report = std::make_shared<ProjectStorageReport>(measureStorage(folder, images, origin));
             QCoreApplication* const application = QCoreApplication::instance();
             if (application == nullptr)
@@ -1107,8 +1110,8 @@ void ProjectService::storageReport(StorageDone done) const
             }
             QMetaObject::invokeMethod(
                 application,
-                [report, done, stillThere]() {
-                    if (!stillThere.expired())
+                [report, done, stillThere, stillAsking]() {
+                    if (!stillThere.expired() && !stillAsking.isNull())
                     {
                         done(*report);
                     }
@@ -1117,12 +1120,14 @@ void ProjectService::storageReport(StorageDone done) const
         });
 }
 
-void ProjectService::cleanIntermediateFrames(CleanDone done) const
+void ProjectService::cleanIntermediateFrames(const QObject& asker, CleanDone done) const
 {
     const QString folder = m_impl->folder;
     const ProjectOrigin origin = m_impl->document.has_value() ? m_impl->document->origin : ProjectOrigin::User;
     const std::weak_ptr<bool> stillThere = m_impl->alive;
-    QThreadPool::globalInstance()->start([folder, origin, done = std::move(done), stillThere]() {
+    // The asker is looked at on the GUI thread alone, where it lives and dies: the worker only carries the pointer.
+    const QPointer<const QObject> stillAsking(&asker);
+    QThreadPool::globalInstance()->start([folder, origin, done = std::move(done), stillThere, stillAsking]() {
         const std::uint64_t freed = folder.isEmpty() ? 0u : removeIntermediateFrames(folder, origin);
         QCoreApplication* const application = QCoreApplication::instance();
         if (application == nullptr || !done)
@@ -1131,8 +1136,8 @@ void ProjectService::cleanIntermediateFrames(CleanDone done) const
         }
         QMetaObject::invokeMethod(
             application,
-            [freed, done, stillThere]() {
-                if (!stillThere.expired())
+            [freed, done, stillThere, stillAsking]() {
+                if (!stillThere.expired() && !stillAsking.isNull())
                 {
                     done(freed);
                 }

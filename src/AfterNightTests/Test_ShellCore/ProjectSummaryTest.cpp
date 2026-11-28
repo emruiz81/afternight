@@ -137,7 +137,8 @@ TEST_F(ProjectSummaryRead, TheStorageReportTellsTheIntermediateFramesApartOffThe
     ASSERT_TRUE(writeBytes(integration.filePath(QStringLiteral("job/registered_lights/group/a.fit")), 4000));
 
     std::optional<ProjectStorageReport> measured;
-    m_service->storageReport([&measured](const ProjectStorageReport& report) { measured = report; });
+    m_service->storageReport(*QCoreApplication::instance(),
+                             [&measured](const ProjectStorageReport& report) { measured = report; });
     EXPECT_FALSE(measured.has_value()) << "the report was told before the call returned";
     QElapsedTimer timer;
     timer.start();

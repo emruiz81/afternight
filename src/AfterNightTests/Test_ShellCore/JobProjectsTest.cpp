@@ -25,9 +25,11 @@
 #include <QElapsedTimer>
 #include <QFile>
 #include <QFileInfo>
+#include <QObject>
 #include <QString>
 #include <QStringList>
 #include <QTemporaryDir>
+#include <QThreadPool>
 
 #include <cstdint>
 #include <memory>
@@ -119,7 +121,8 @@ protected:
     [[nodiscard]] ProjectStorageReport measure() const
     {
         std::optional<ProjectStorageReport> measured;
-        m_service->storageReport([&measured](const ProjectStorageReport& report) { measured = report; });
+        m_service->storageReport(*QCoreApplication::instance(),
+                                 [&measured](const ProjectStorageReport& report) { measured = report; });
         QElapsedTimer waited;
         waited.start();
         while (!measured.has_value() && waited.elapsed() < 20000)
@@ -424,7 +427,8 @@ TEST_F(JobProjectsCase, CleaningTheIntermediateFramesFreesWhatTheReportCounts)
     ASSERT_EQ(before.intermediateBytes, 7000u + 5000u + 1500u);
 
     std::optional<std::uint64_t> freed;
-    m_service->cleanIntermediateFrames([&freed](const std::uint64_t bytes) { freed = bytes; });
+    m_service->cleanIntermediateFrames(*QCoreApplication::instance(),
+                                       [&freed](const std::uint64_t bytes) { freed = bytes; });
     EXPECT_FALSE(freed.has_value()) << "the frames were removed before the call returned";
     QElapsedTimer waited;
     waited.start();
@@ -448,4 +452,47 @@ TEST_F(JobProjectsCase, CleaningTheIntermediateFramesFreesWhatTheReportCounts)
     const ProjectStorageReport after = measure();
     EXPECT_EQ(after.intermediateBytes, 0u);
     EXPECT_EQ(after.integrationBytes, before.integrationBytes);
+}
+
+// Whoever asks for a clean may go before it ends - the window, as the application closes. The frames are removed all
+// the same, and nothing is told to what is no longer there.
+TEST_F(JobProjectsCase, ACleanWhoseAskerWentRemovesTheFramesAndTellsNothing)
+{
+    const QString folder = jobFolder(QStringLiteral("Left"));
+    ASSERT_TRUE(m_jobs->projectForJob(folder, {}).has_value());
+
+    bool told = false;
+    auto asker = std::make_unique<QObject>();
+    m_service->cleanIntermediateFrames(*asker, [&told](const std::uint64_t /*bytes*/) { told = true; });
+    asker.reset();
+    // The worker ends and what it posted is delivered, as the application's shutdown delivers it.
+    QThreadPool::globalInstance()->waitForDone();
+    QCoreApplication::sendPostedEvents();
+    QCoreApplication::processEvents();
+
+    EXPECT_FALSE(told) << "the clean told an asker that had gone";
+    EXPECT_FALSE(QFileInfo::exists(QDir(folder).filePath(QStringLiteral("calibrated_lights"))));
+    EXPECT_FALSE(QFileInfo::exists(QDir(folder).filePath(QStringLiteral("registered_lights"))));
+}
+
+// The same of a storage report: one that lands after its asker has gone is dropped, and one whose asker lives is told.
+TEST_F(JobProjectsCase, AStorageReportWhoseAskerWentIsDropped)
+{
+    const QString folder = jobFolder(QStringLiteral("Measured"));
+    ASSERT_TRUE(m_jobs->projectForJob(folder, {}).has_value());
+
+    bool toldTheOneThatWent = false;
+    bool toldTheOneThatStayed = false;
+    auto gone = std::make_unique<QObject>();
+    QObject stays;
+    m_service->storageReport(*gone, [&toldTheOneThatWent](const ProjectStorageReport&) { toldTheOneThatWent = true; });
+    m_service->storageReport(stays,
+                             [&toldTheOneThatStayed](const ProjectStorageReport&) { toldTheOneThatStayed = true; });
+    gone.reset();
+    QThreadPool::globalInstance()->waitForDone();
+    QCoreApplication::sendPostedEvents();
+    QCoreApplication::processEvents();
+
+    EXPECT_FALSE(toldTheOneThatWent) << "the report was told to an asker that had gone";
+    EXPECT_TRUE(toldTheOneThatStayed);
 }

@@ -778,9 +778,9 @@ void ProjectHomePage::refresh()
     impl.storage.reset();
     impl.size->setText(tr("Measuring..."));
     const quint64 generation = ++impl.storageGeneration;
-    const QPointer<ProjectHomePage> self(this);
-    impl.core.projects().storageReport([self, generation](const an::ui::shell::ProjectStorageReport& report) {
-        if (!self || generation != self->m_impl->storageGeneration)
+    ProjectHomePage* const self = this;
+    impl.core.projects().storageReport(*this, [self, generation](const an::ui::shell::ProjectStorageReport& report) {
+        if (generation != self->m_impl->storageGeneration)
         {
             return;
         }
