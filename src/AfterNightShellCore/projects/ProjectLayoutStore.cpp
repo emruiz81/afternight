@@ -301,8 +301,14 @@ bool ProjectLayoutStore::restore()
     ProjectService& projects = impl.core.projects();
     const ProjectDocument* const document = projects.current();
     // One arrangement is restored at a time: the views a restore under way has asked for are its own to place.
-    if (document == nullptr || document->workspaces.empty() || impl.restoring)
+    if (impl.restoring)
     {
+        return false;
+    }
+    if (document == nullptr || document->workspaces.empty())
+    {
+        // There is nothing to put back: the project's opening has ended.
+        projects.startOpeningEnded();
         return false;
     }
 
@@ -466,6 +472,8 @@ void ProjectLayoutStore::Impl::finish(const std::uint64_t generation)
     {
         hooks.restored(restored);
     }
+    // The images are back and arranged, and the shell has been told: the opening has ended.
+    projects.startOpeningEnded();
 }
 
 bool ProjectLayoutStore::isRestoring() const noexcept

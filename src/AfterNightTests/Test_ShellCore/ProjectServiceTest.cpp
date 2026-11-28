@@ -556,7 +556,9 @@ TEST_F(ProjectServiceCase, TheLastProjectIsOpenedAtTheStartOnlyWhenAsked)
     ASSERT_TRUE(opened.has_value());
     EXPECT_TRUE(opened->ok()) << opened->why.toStdString();
     EXPECT_EQ(on.currentFolder(), folder);
+    // The project is left as it should be: it is not one the start died opening.
     ASSERT_TRUE(on.close());
+    EXPECT_TRUE(m_settings.select(QString::fromLatin1(SettingsKeys::PROJECTS_STARTING)).isEmpty());
 
     // A last project that is gone is answered as a refusal, and nothing is open.
     ASSERT_TRUE(QDir(folder).removeRecursively());
@@ -565,6 +567,95 @@ TEST_F(ProjectServiceCase, TheLastProjectIsOpenedAtTheStartOnlyWhenAsked)
     ASSERT_TRUE(gone->refusal.has_value());
     EXPECT_EQ(*gone->refusal, ProjectRefusal::NotAProject);
     EXPECT_FALSE(on.isOpen());
+}
+
+// A start that opens the last project by itself marks it until its opening has ended. The start after one that never
+// said so - it died while the project opened - does not open the project by itself again and says why, nor does the
+// start after that. Once the person has opened it and that opening has ended, a start opens it again. A last project
+// that is refused leaves no mark, and with the setting off a mark changes nothing and goes at the end.
+TEST_F(ProjectServiceCase, AStartThatDidNotFinishOpeningTheLastProjectIsNotRepeated)
+{
+    const QString folder = make(QStringLiteral("Marked"));
+    ASSERT_TRUE(m_service->close());
+    m_settings.upsert(QString::fromLatin1(SettingsKeys::PROJECTS_OPEN_LAST_ON_STARTUP), QStringLiteral("1"));
+    const QString mark = QString::fromLatin1(SettingsKeys::PROJECTS_STARTING);
+    EXPECT_STREQ(SettingsKeys::PROJECTS_STARTING, "projects/starting");
+
+    {
+        ProjectService died;
+        died.setSettings(&m_settings);
+        const std::optional<ProjectOutcome> opened = died.openLastIfAsked();
+        ASSERT_TRUE(opened.has_value());
+        ASSERT_TRUE(opened->ok()) << opened->why.toStdString();
+        EXPECT_EQ(m_settings.select(mark), folder) << "the project a start opens is not marked while it opens";
+        // The application ends here with nothing said. The service's end releases the lock, as the system does for
+        // a process that died, and leaves the mark.
+    }
+    EXPECT_EQ(m_settings.select(mark), folder);
+
+    for (int start = 0; start < 2; ++start)
+    {
+        ProjectService after;
+        after.setSettings(&m_settings);
+        const std::optional<ProjectOutcome> refused = after.openLastIfAsked();
+        ASSERT_TRUE(refused.has_value());
+        ASSERT_TRUE(refused->refusal.has_value()) << "the project was opened again by itself";
+        EXPECT_EQ(*refused->refusal, ProjectRefusal::StartNotFinished);
+        EXPECT_EQ(refused->folder, folder);
+        EXPECT_FALSE(refused->why.isEmpty());
+        EXPECT_FALSE(after.isOpen());
+        // It is ended as it should be with nothing opened: the mark is the older start's, and stays.
+        after.applicationEnding();
+        EXPECT_EQ(m_settings.select(mark), folder) << "the mark went with nothing opened";
+    }
+
+    // The person opens it, and its opening ends.
+    {
+        ProjectService byHand;
+        byHand.setSettings(&m_settings);
+        const std::optional<ProjectOutcome> refused = byHand.openLastIfAsked();
+        ASSERT_TRUE(refused.has_value());
+        ASSERT_FALSE(refused->ok());
+        ASSERT_TRUE(byHand.open(folder).ok());
+        EXPECT_EQ(m_settings.select(mark), folder) << "the mark went before the opening ended";
+        byHand.startOpeningEnded();
+        EXPECT_TRUE(m_settings.select(mark).isEmpty());
+        ASSERT_TRUE(byHand.close());
+    }
+    {
+        ProjectService again;
+        again.setSettings(&m_settings);
+        const std::optional<ProjectOutcome> opened = again.openLastIfAsked();
+        ASSERT_TRUE(opened.has_value());
+        EXPECT_TRUE(opened->ok()) << opened->why.toStdString();
+        EXPECT_EQ(m_settings.select(mark), folder);
+        // The application is ended as it should be while the project opens: the start did not die there.
+        again.applicationEnding();
+        EXPECT_TRUE(m_settings.select(mark).isEmpty()) << "a start that was ended as it should left its mark";
+        ASSERT_TRUE(again.close());
+    }
+
+    // With the setting off a mark opens and refuses nothing, and an end said removes it.
+    {
+        m_settings.upsert(mark, folder);
+        m_settings.upsert(QString::fromLatin1(SettingsKeys::PROJECTS_OPEN_LAST_ON_STARTUP), QStringLiteral("0"));
+        ProjectService off;
+        off.setSettings(&m_settings);
+        EXPECT_FALSE(off.openLastIfAsked().has_value());
+        off.applicationEnding();
+        EXPECT_TRUE(m_settings.select(mark).isEmpty()) << "a mark nothing reads any more was kept";
+        m_settings.upsert(QString::fromLatin1(SettingsKeys::PROJECTS_OPEN_LAST_ON_STARTUP), QStringLiteral("1"));
+    }
+
+    // A last project that is gone is refused for what it is, and is not marked.
+    ASSERT_TRUE(QDir(folder).removeRecursively());
+    ProjectService gone;
+    gone.setSettings(&m_settings);
+    const std::optional<ProjectOutcome> refused = gone.openLastIfAsked();
+    ASSERT_TRUE(refused.has_value());
+    ASSERT_TRUE(refused->refusal.has_value());
+    EXPECT_EQ(*refused->refusal, ProjectRefusal::NotAProject);
+    EXPECT_TRUE(m_settings.select(mark).isEmpty()) << "a project that was refused was left marked as on its way";
 }
 
 // Images are added once, with where they are and where they are from the folder, stamped as opened; removed; and what

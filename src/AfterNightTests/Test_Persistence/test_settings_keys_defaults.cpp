@@ -71,6 +71,7 @@ TEST(SettingsKeys, DefaultsReproduce1_1)
         {SettingsKeys::PROJECTS_OPEN_LAST_ON_STARTUP, switchText(SettingsDefaults::PROJECTS_OPEN_LAST_ON_STARTUP)},
         {SettingsKeys::PROJECTS_RECENT, QString::fromLatin1(SettingsDefaults::PROJECTS_RECENT)},
         {SettingsKeys::PROJECTS_LAST, QString::fromLatin1(SettingsDefaults::PROJECTS_LAST)},
+        {SettingsKeys::PROJECTS_STARTING, QString::fromLatin1(SettingsDefaults::PROJECTS_STARTING)},
     };
     const std::vector<KeyDefault> stated = {
         {SettingsKeys::INTERFACE_SHELL, QStringLiteral("observatory")},
@@ -92,6 +93,7 @@ TEST(SettingsKeys, DefaultsReproduce1_1)
         {SettingsKeys::PROJECTS_OPEN_LAST_ON_STARTUP, QStringLiteral("0")},
         {SettingsKeys::PROJECTS_RECENT, QString()},
         {SettingsKeys::PROJECTS_LAST, QString()},
+        {SettingsKeys::PROJECTS_STARTING, QString()},
     };
     ASSERT_EQ(added.size(), stated.size());
 

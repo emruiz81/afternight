@@ -607,11 +607,14 @@ protected:
         return made.folder;
     }
 
-    /// Starts the shell over settings that name a project as the one used last.
-    [[nodiscard]] static std::unique_ptr<RunningObservatory> startWith(const QString& last, const bool openLast)
+    /// Starts the shell over settings that name a project as the one used last, and - when `starting` names one -
+    /// as the one the start before was opening by itself and never finished.
+    [[nodiscard]] static std::unique_ptr<RunningObservatory> startWith(const QString& last, const bool openLast,
+                                                                       const QString& starting = {})
     {
-        return startObservatory([last, openLast](an::ui::shell::ApplicationCore& core) {
+        return startObservatory([last, openLast, starting](an::ui::shell::ApplicationCore& core) {
             an::ui::IGlobalSettingsProvider* const settings = core.globalSettings();
+            (void)settings->upsert(QString::fromLatin1(SettingsKeys::PROJECTS_STARTING), starting);
             (void)settings->upsert(QString::fromLatin1(SettingsKeys::PROJECTS_LAST), last);
             (void)settings->upsert(QString::fromLatin1(SettingsKeys::PROJECTS_RECENT), QString());
             (void)settings->upsert(QString::fromLatin1(SettingsKeys::PROJECTS_OPEN_LAST_ON_STARTUP),
@@ -660,8 +663,53 @@ TEST_F(ProjectAtStart, WithTheSettingOnTheLastProjectIsOpenAsTheWindowShows)
     EXPECT_EQ(running->core->projects().currentFolder(), folder);
     EXPECT_EQ(running->shell->window()->topBar()->projectSwitcher()->text(), QStringLiteral("Restored"));
     EXPECT_TRUE(QFileInfo::exists(folder + QStringLiteral("/.lock")));
+    // It keeps nothing to put back, so its opening has ended: nothing marks it as on its way.
+    EXPECT_TRUE(running->core->globalSettings()->select(QString::fromLatin1(SettingsKeys::PROJECTS_STARTING)).isEmpty())
+        << "a project that is open is still marked as one the start is opening";
     stop(std::move(running));
     EXPECT_FALSE(QFileInfo::exists(folder + QStringLiteral("/.lock"))) << "the application ended and left its lock";
+}
+
+// The start before this one died while it opened the last project by itself, and left it marked. This start opens no
+// project and says why, offering to open it. The person opens it, and once it is open the mark is gone: the next start
+// opens it by itself again.
+TEST_F(ProjectAtStart, AStartThatDiedOpeningTheLastProjectDoesNotOpenItAgainByItself)
+{
+    const QString folder = madeProject(QStringLiteral("Marked"));
+    const QString mark = QString::fromLatin1(SettingsKeys::PROJECTS_STARTING);
+    {
+        std::unique_ptr<RunningObservatory> running = startWith(folder, true, folder);
+        ASSERT_NE(running, nullptr);
+        an::ui::IGlobalSettingsProvider* const settings = running->core->globalSettings();
+        EXPECT_FALSE(running->core->projects().isOpen()) << "the project was opened again by itself";
+        EXPECT_EQ(running->shell->window()->topBar()->projectSwitcher()->text(), QStringLiteral("No project"));
+        EXPECT_FALSE(QFileInfo::exists(folder + QStringLiteral("/.lock")));
+        EXPECT_EQ(settings->select(mark), folder) << "the mark went with nothing opened";
+        an::ui::AnSnackbar* const snackbar = running->shell->window()->snackbar();
+        ASSERT_NE(snackbar, nullptr);
+        ASSERT_TRUE(an::tests::app::processEventsUntil([snackbar]() { return snackbar->isVisible(); }, 3000))
+            << "the project that was not opened again was not said";
+        EXPECT_TRUE(snackbar->text().contains(QStringLiteral("Marked"))) << snackbar->text().toStdString();
+        EXPECT_EQ(snackbar->actionText(), QStringLiteral("Open..."));
+
+        // The person opens it.
+        ASSERT_NE(snackbar->actionButton(), nullptr);
+        snackbar->actionButton()->click();
+        ASSERT_TRUE(
+            an::tests::app::processEventsUntil([&running]() { return running->core->projects().isOpen(); }, 3000))
+            << "Open... did not open the project";
+        EXPECT_TRUE(
+            an::tests::app::processEventsUntil([settings, &mark]() { return settings->select(mark).isEmpty(); }, 3000))
+            << "the project the person opened is still marked as one a start did not finish";
+        // The application ends with the project open, as a person leaves it.
+        running->shell->window()->close();
+        const an::Status shut = stopObservatory(std::move(running));
+        EXPECT_TRUE(shut.ok()) << shut.message();
+    }
+    std::unique_ptr<RunningObservatory> next = startWith(folder, true);
+    ASSERT_NE(next, nullptr);
+    EXPECT_TRUE(next->core->projects().isOpen()) << "the start after the person opened it did not open it";
+    stop(std::move(next));
 }
 
 // A project used last that is gone leaves the application with no project, and the window says so once it shows,

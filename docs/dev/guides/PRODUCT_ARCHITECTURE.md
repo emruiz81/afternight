@@ -2667,6 +2667,16 @@ from (`readProjectSettings`). A project records the compression it was made with
 starts, and what every history outside a project takes. `projects/compactAskThresholdGb` is the size of history
 above which a project asks to compact it.
 
+**A start that did not finish opening a project does not try it again.** `ProjectService::openLastIfAsked` writes the
+project's folder to `projects/starting` before it opens it, and `startOpeningEnded` removes it: the layout store says
+so when a restore has ended, or at once when the project keeps nothing to put back. The core removes the mark of its
+own start as it closes its stores (`applicationEnding`), because an application that ends as it should did not die. A
+start that finds the mark naming the last project refuses it as `ProjectRefusal::StartNotFinished` and leaves the
+mark, through its own end too; the window says so once it shows and offers to open the project, and the mark goes
+when an opening of it ends. The reason is the order: `projects/last` is written as the project opens, before its
+images and its arrangement are back, so whatever ends the application there - a layout the checks did not foresee, a
+file whose read never returns - would be met again at every start, with no window to turn the setting off in.
+
 **The history of a project's images** (`projects/ProjectHistoryBinder.h`, the core's
 `ApplicationCore::projectHistory()`). The binder hears every view the shell tells it of and gives the history of the
 one whose file is the project's image its home, the project's folder for that image

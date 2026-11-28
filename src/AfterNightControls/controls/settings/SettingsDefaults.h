@@ -98,6 +98,7 @@ inline constexpr bool PROJECTS_CREATE_FOR_INTEGRATION_JOBS = true;
 inline constexpr bool PROJECTS_OPEN_LAST_ON_STARTUP = false;
 inline constexpr auto PROJECTS_RECENT = ""; // none
 inline constexpr auto PROJECTS_LAST = ""; // none
+inline constexpr auto PROJECTS_STARTING = ""; // none
 inline constexpr auto HISTORY_COMPRESSION = "lz4";
 inline constexpr int PROJECTS_COMPACT_ASK_THRESHOLD_GB = 10;
 

@@ -503,6 +503,16 @@ struct ProjectService::Impl
     QString last;
     bool recentsRead = false;
 
+    // What the settings name as the project a start was opening by itself: nothing; this start's project, or one no
+    // start would open any more; or the project the start before never finished opening, which this start refused.
+    enum class StartMark : std::uint8_t
+    {
+        None,
+        Own,
+        Older
+    };
+    StartMark startMark = StartMark::None;
+
     std::map<std::size_t, Observer> observers;
     std::size_t nextToken = 1;
 
@@ -932,11 +942,56 @@ std::optional<ProjectOutcome> ProjectService::openLastIfAsked()
     const an::ui::ProjectSettings stored = an::ui::readProjectSettings(
         [settings](const QString& key, const QString& fallback) { return settings->select(key, fallback); });
     const QString last = lastProject();
+    const QString markKey = QString::fromLatin1(SettingsKeys::PROJECTS_STARTING);
+    const QString marked = cleaned(settings->select(markKey));
+    impl.startMark = marked.isEmpty() ? Impl::StartMark::None : Impl::StartMark::Own;
     if (!stored.openLastOnStartup || last.isEmpty())
     {
         return std::nullopt;
     }
-    return open(last);
+    // The start before this one marked the project and never said its opening had ended: the application died
+    // there. The project is not opened by itself again, and the mark stays until an opening of it ends - the
+    // person's.
+    if (!marked.isEmpty() && samePath(marked, last))
+    {
+        impl.startMark = Impl::StartMark::Older;
+        return refusedOutcome(ProjectRefusal::StartNotFinished, last,
+                              translated("AfterNight did not finish opening this project the last time it started, "
+                                         "so it did not open it by itself this time."));
+    }
+    if (settings->upsert(markKey, last))
+    {
+        impl.startMark = Impl::StartMark::Own;
+    }
+    ProjectOutcome outcome = open(last);
+    if (!outcome.ok())
+    {
+        // A project that was refused is not on its way: there is nothing to end.
+        startOpeningEnded();
+    }
+    return outcome;
+}
+
+void ProjectService::startOpeningEnded()
+{
+    Impl& impl = *m_impl;
+    if (impl.startMark == Impl::StartMark::None || impl.settings == nullptr)
+    {
+        return;
+    }
+    // A mark that could not be removed is kept, and removed at the next opening that ends.
+    if (impl.settings->upsert(QString::fromLatin1(SettingsKeys::PROJECTS_STARTING), QString()))
+    {
+        impl.startMark = Impl::StartMark::None;
+    }
+}
+
+void ProjectService::applicationEnding()
+{
+    if (m_impl->startMark == Impl::StartMark::Own)
+    {
+        startOpeningEnded();
+    }
 }
 
 bool ProjectService::close()
@@ -945,6 +1000,8 @@ bool ProjectService::close()
     {
         return false;
     }
+    // A project that was left as it should be is not one its start died opening.
+    applicationEnding();
     m_impl->tell(Change::Closed);
     return true;
 }

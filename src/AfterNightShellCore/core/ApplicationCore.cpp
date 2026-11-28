@@ -515,6 +515,9 @@ ApplicationContext* ApplicationCore::context() const noexcept
 void ApplicationCore::closeStores() noexcept
 {
     Impl& impl = *m_impl;
+    // An application that reaches the end as it should did not die while a project opened: a project its start was
+    // opening by itself is opened by the next start too. It is said while the settings are still open.
+    impl.projects.applicationEnding();
     // What was lent the settings store gives it back before it goes: the extension service outlives the stores.
     if (impl.extensions)
     {

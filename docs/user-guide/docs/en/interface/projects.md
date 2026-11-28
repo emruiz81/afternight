@@ -113,7 +113,9 @@ that are not the project's stay open.
 
 Choose it in the switcher's menu or on the **Projects** row of Home, or choose its folder with **File > Open
 Project...**. Its workspaces come back with their names, their locks and their images, and the one used last is shown.
-**Open the last project on startup**, in [Settings](settings-dialog.md), opens it as AfterNight starts.
+**Open the last project on startup**, in [Settings](settings-dialog.md), opens it as AfterNight starts. A project
+that AfterNight did not finish opening at one start is not opened by itself at the next: a message says so and offers
+**Open...**.
 
 An image whose file is not found is left out, and one message names them all. **Locate...** asks where each file is
 now, and the image opens where it was. **Remove from the project** forgets them, and leaves their files as they are.

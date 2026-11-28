@@ -115,6 +115,9 @@ inline constexpr auto PROJECTS_OPEN_LAST_ON_STARTUP = "projects/openLastOnStartu
 inline constexpr auto PROJECTS_RECENT = "projects/recent";
 // The folder of the project used last.
 inline constexpr auto PROJECTS_LAST = "projects/last";
+// The folder of the project a start is opening by itself, kept until that opening has ended: a start that finds it
+// naming the last project does not open the project by itself again.
+inline constexpr auto PROJECTS_STARTING = "projects/starting";
 // How a history step's samples are compressed: `lz4`, `none` or `zstd`; a new project starts from it.
 inline constexpr auto HISTORY_COMPRESSION = "history/compression";
 // Above how many gigabytes of undo history a project asks to compact it: a whole number, at least one.

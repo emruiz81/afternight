@@ -1222,6 +1222,9 @@ TEST_F(ProjectLayoutAtExit, TheArrangementIsKeptAtExitAndIsBackAtTheNextStart)
         kProjectOpenMs))
         << "the project opened at the start did not get its images back";
     settleProjects();
+    // Its images are back and arranged, so its opening has ended: nothing marks it as on its way.
+    EXPECT_TRUE(again->core->globalSettings()->select(QString::fromLatin1(SettingsKeys::PROJECTS_STARTING)).isEmpty())
+        << "the project the start opened is still marked as on its way once its images are back";
     ImageViewControl* const left = viewOf(*again, leftFile);
     ImageViewControl* const right = viewOf(*again, rightFile);
     ASSERT_NE(left, nullptr);

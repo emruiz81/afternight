@@ -8,6 +8,7 @@
 #include "ShellCoreTestSupport.h"
 
 #include "core/ApplicationCore.h"
+#include "projects/ProjectService.h"
 #include "services/FavoriteProcessesModel.h"
 #include "services/RecentFilesModel.h"
 #include "services/RecentProcessesModel.h"
@@ -16,6 +17,7 @@
 #include "controls/FolderTrackerPersistence.h"
 #include "controls/GlobalSettingsPersistence.h"
 #include "controls/ProcessSettingsPersistence.h"
+#include "controls/settings/SettingsKeys.h"
 #include "controls/ThumbnailPersistence.h"
 
 #include <gtest/gtest.h>
@@ -27,6 +29,7 @@
 #include <QTemporaryDir>
 
 #include <deque>
+#include <optional>
 #include <set>
 #include <string>
 #include <thread>
@@ -147,6 +150,58 @@ TEST_F(ApplicationCoreTest, TheListsAndTheLastFolderAreReadBackFromTheStores)
     EXPECT_EQ(later.recentProcesses().entries().front().id, "curves");
     later.favoriteProcesses().load();
     EXPECT_EQ(later.favoriteProcesses().ids(), (std::set<std::string>{"levels"}));
+}
+
+// A project the start was opening by itself as the application was ended as it should is not one the start died in:
+// the core removes the start's mark as it closes its stores, and the next start opens the project. A mark the start
+// before left, which this start refused the project for, stays through the end: nothing was opened that showed the
+// project opens.
+TEST_F(ApplicationCoreTest, AnApplicationEndedAsItShouldLeavesNoMarkOfItsOwnStart)
+{
+    const QString mark = QString::fromLatin1(SettingsKeys::PROJECTS_STARTING);
+    QString folder;
+    {
+        ApplicationCore first;
+        first.openStores();
+        an::ui::shell::ProjectCreateRequest request;
+        request.name = QStringLiteral("Ended");
+        request.location = QDir::cleanPath(m_root.path());
+        const an::ui::shell::ProjectOutcome made = first.projects().create(request);
+        ASSERT_TRUE(made.ok()) << made.why.toStdString();
+        folder = made.folder;
+        ASSERT_TRUE(first.projects().close());
+        ASSERT_TRUE(first.globalSettings()->upsert(QString::fromLatin1(SettingsKeys::PROJECTS_OPEN_LAST_ON_STARTUP),
+                                                   QStringLiteral("1")));
+        first.closeStores();
+    }
+    {
+        ApplicationCore start;
+        start.openStores();
+        const std::optional<an::ui::shell::ProjectOutcome> opened = start.projects().openLastIfAsked();
+        ASSERT_TRUE(opened.has_value());
+        ASSERT_TRUE(opened->ok()) << opened->why.toStdString();
+        EXPECT_EQ(start.globalSettings()->select(mark), folder);
+        // Ended as it should be, with the project open and its opening never said to have ended.
+        start.closeStores();
+    }
+    {
+        ApplicationCore next;
+        next.openStores();
+        EXPECT_TRUE(next.globalSettings()->select(mark).isEmpty())
+            << "an application that ended as it should left the project marked as one its start died in";
+        // A start that died there leaves the mark; the start after it refuses the project and is ended.
+        ASSERT_TRUE(next.globalSettings()->upsert(mark, folder));
+        const std::optional<an::ui::shell::ProjectOutcome> refused = next.projects().openLastIfAsked();
+        ASSERT_TRUE(refused.has_value());
+        ASSERT_TRUE(refused->refusal.has_value());
+        EXPECT_EQ(*refused->refusal, an::ui::shell::ProjectRefusal::StartNotFinished);
+        next.closeStores();
+    }
+    ApplicationCore last;
+    last.openStores();
+    EXPECT_EQ(last.globalSettings()->select(mark), folder)
+        << "the mark of a start that died went though the project was never opened";
+    last.closeStores();
 }
 
 // A folder on another machine is never remembered as the last one opened.

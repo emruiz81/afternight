@@ -90,7 +90,11 @@ enum class ProjectRefusal : std::uint8_t
     WriteFailed,
 
     /// The project that is open was not left - what leaves it kept it open - so no other takes its place.
-    OpenProjectKept
+    OpenProjectKept,
+
+    /// The start before this one did not finish opening the project by itself, so this one does not try it again:
+    /// the person opens it.
+    StartNotFinished
 };
 
 /// What making or opening a project came to.
@@ -357,8 +361,22 @@ public:
     /// Opens the project of a folder; the one already open is answered as open.
     [[nodiscard]] ProjectOutcome open(const QString& folder, ProjectLockPolicy policy = ProjectLockPolicy::Respect);
 
-    /// Opens the project used last when the settings ask for it at the start and name one; nothing otherwise.
+    /// Opens the project used last when the settings ask for it at the start and name one; nothing otherwise. The
+    /// project is marked in the settings until `startOpeningEnded`. A start that finds the mark of the start before
+    /// it refuses the project as `StartNotFinished` and leaves the mark, so that what ended the application while the
+    /// project opened is not met again at every start.
     [[nodiscard]] std::optional<ProjectOutcome> openLastIfAsked();
+
+    /// Says that a project's opening has ended - there was nothing to put back, or its images are back and arranged:
+    /// the mark `openLastIfAsked` left or found is removed. It is said for every opening, so a project the person
+    /// opened after a start that did not finish is opened by the next start again.
+    void startOpeningEnded();
+
+    /// Says that the application is ending as it should: the mark this start left is removed, because a start that
+    /// was ended while its project opened did not die there; `close` says the same of a project that was left. A
+    /// mark the start before left, which this start refused the project for, stays - nothing was opened that showed
+    /// the project opens.
+    void applicationEnding();
 
     /// Closes the open project and releases its lock; false with none open, or when the leave guard kept it open.
     bool close();
