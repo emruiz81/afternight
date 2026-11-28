@@ -301,11 +301,15 @@ class InvalidationTest(ActiveCase):
     def test_invalidation_removes_what_the_classic_shell_left(self) -> None:
         self.plant()
         staged = ['bin/clang/release/libAfterNightShellClassic.so', 'bin/clang/debug/libAfterNightShellClassic_d.so',
+                  'bin/clang/release/libAfterNightShellClassic.so.debug',
+                  'bin/clang/release/lib/libAfterNightShellClassic.so',
                   'bin/clang/release/Test_ShellClassic', 'bin/clang/release/Test_ShellClassic.debug',
                   'bin/msvc/release/AfterNightShellClassic.dll', 'bin/msvc/release/AfterNightShellClassic.pdb',
                   'bin/msvc/debug/AfterNightShellClassic_d.dll', 'bin/msvc/release/Test_ShellClassic.exe',
                   'bin/msvc/debug/Test_ShellClassic_d.exe', 'lib/msvc/release/AfterNightShellClassic.lib']
-        kept = ['bin/clang/release/libAfterNightShellObservatory.so', 'bin/msvc/release/AfterNightShellObservatory.dll',
+        kept = ['bin/clang/release/libAfterNightShellObservatory.so',
+                'bin/clang/release/libAfterNightShellObservatory.so.debug',
+                'bin/msvc/release/AfterNightShellObservatory.dll',
                 'bin/msvc/release/Test_ShellObservatory.exe']
         left = ['build/make-linux/AfterNightShellClassic.make', 'build/make-linux/tests/Test_ShellClassic.make',
                 'build/vs2026-msvc/AfterNightShellClassic.vcxproj',

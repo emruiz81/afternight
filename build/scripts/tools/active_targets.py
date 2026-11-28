@@ -266,7 +266,8 @@ def deploy(repo_root, config: str, platform: str, destination, read_imports, pro
 # ---- Invalidation.
 
 # What a build leaves of a target beside its binary on Windows: its symbols, its import library and export file, and
-# the incremental linker's state. On Linux the binary's split debug information is the one companion.
+# the incremental linker's state. On Linux the binary's split debug information is the one companion, named after the
+# binary's own file: `<name>.debug` beside an executable, `lib<name>.so.debug` beside a shared library.
 WINDOWS_STAGED_SUFFIXES = ('.exe', '.dll', '.pdb', '.lib', '.exp', '.ilk')
 
 
@@ -295,10 +296,11 @@ def retired_targets(registry) -> list[str]:
 
 def retired_staged_names(name: str) -> set[str]:
     """Every file name a build of a retired target staged, under its output and debug names - the default ones, or
-    the ones its binaries took - with a shared library's Linux spelling."""
+    the ones its binaries took - with a shared library's Linux spelling and its split debug information."""
     stems = RETIRED_OUTPUT_NAMES.get(name, (name, name + '_d'))
     names = {stem + suffix for stem in stems for suffix in WINDOWS_STAGED_SUFFIXES}
-    names.update(spelling for stem in stems for spelling in (stem, stem + '.debug', 'lib' + stem + '.so'))
+    names.update(spelling for stem in stems
+                 for spelling in (stem, stem + '.debug', 'lib' + stem + '.so', 'lib' + stem + '.so.debug'))
     return names
 
 

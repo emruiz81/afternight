@@ -6206,6 +6206,7 @@ sources Test_ImageIntegration
     header   src/AfterNightProcesses/processes/core/WorkflowToolCompanions.h
     header   src/AfterNightTests/Test_ControlsViewer/ViewerTestContext.h
     header   src/AfterNightTests/Test_ImageIntegration/TempDirFixture.h
+    header   src/AfterNightTests/Test_ImageIntegration/ui/DialogSectionFolding.h
     header   src/AfterNightTests/Test_ImageIntegration/ui/OpenDialogs.h
     header   src/AfterNightTests/Test_ImageIntegration/ui/ProcessWindowContext.h
     header   src/AfterNightControls/app/ProcessRegistry.h

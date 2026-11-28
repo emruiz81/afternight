@@ -40,6 +40,7 @@
 #include <vector>
 
 #include "Test_ControlsViewer/ViewerTestContext.h"
+#include "Test_ImageIntegration/ui/DialogSectionFolding.h"
 #include "Test_ImageIntegration/ui/ProcessWindowContext.h"
 
 #include "components/AnCollapsibleSection.h"
@@ -2191,17 +2192,13 @@ TEST(RegistrationSettingsDialog, CollapsingMainSectionsResizesDialogHeight)
     ASSERT_NE(section, nullptr);
     ASSERT_NE(section->toggleButton(), nullptr);
 
-    const int expandedHeight = dialog.height();
-    const int expandedWidth = dialog.width();
+    const an::tests::integration::DialogExtent open = an::tests::integration::extentOf(dialog);
 
     QTest::mouseClick(section->toggleButton(), Qt::LeftButton);
     QTest::qWait(section->animationDuration() + 80);
     QApplication::processEvents();
 
-    const int collapsedHeight = dialog.height();
-    const int collapsedWidth = dialog.width();
-    EXPECT_LT(collapsedHeight, expandedHeight);
-    EXPECT_EQ(collapsedWidth, expandedWidth);
+    an::tests::integration::expectTheDialogFollowsItsBody(an::tests::integration::extentOf(dialog), open);
 }
 
 TEST(RegistrationSettingsDialog, CollapsingAdvancedSectionsResizesAdvancedDialogHeight)
@@ -2226,17 +2223,13 @@ TEST(RegistrationSettingsDialog, CollapsingAdvancedSectionsResizesAdvancedDialog
     ASSERT_NE(section, nullptr);
     ASSERT_NE(section->toggleButton(), nullptr);
 
-    const int expandedHeight = advancedDialog->height();
-    const int expandedWidth = advancedDialog->width();
+    const an::tests::integration::DialogExtent open = an::tests::integration::extentOf(*advancedDialog);
 
     QTest::mouseClick(section->toggleButton(), Qt::LeftButton);
     QTest::qWait(section->animationDuration() + 80);
     QApplication::processEvents();
 
-    const int collapsedHeight = advancedDialog->height();
-    const int collapsedWidth = advancedDialog->width();
-    EXPECT_LT(collapsedHeight, expandedHeight);
-    EXPECT_EQ(collapsedWidth, expandedWidth);
+    an::tests::integration::expectTheDialogFollowsItsBody(an::tests::integration::extentOf(*advancedDialog), open);
 }
 
 // The advanced dialog keeps the least width its layout gives it: its resize, asked for as it is made and run before its
