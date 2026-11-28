@@ -190,7 +190,11 @@ class AFTERNIGHTCONTROLS_API ExtensionSdkService
 public:
     explicit ExtensionSdkService(GlobalSettingsPersistence* global_settings_persistence = nullptr);
 
+    /// The settings store the service reads and keeps what extensions state in; null takes it away, and the
+    /// service then reads and keeps nothing. The store is its lender's: it is taken back before it goes.
     void setGlobalSettingsPersistence(GlobalSettingsPersistence* global_settings_persistence);
+    /// Whether the service holds a settings store.
+    [[nodiscard]] bool hasGlobalSettingsPersistence() const noexcept;
     void setViewStateProvider(ExtensionSdkViewStateProvider view_state_provider);
     void setViewSnapshotProvider(ExtensionSdkViewSnapshotProvider view_snapshot_provider);
     void setViewBindingHandler(ExtensionSdkViewBindingHandler view_binding_handler);

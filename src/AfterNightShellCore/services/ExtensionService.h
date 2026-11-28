@@ -18,6 +18,7 @@
 #include <string_view>
 #include <vector>
 
+class GlobalSettingsPersistence;
 class ImageViewControl;
 
 namespace an::ui::extensions
@@ -77,6 +78,11 @@ public:
     /// Tells the SDK the sessions talk to what it reads of the application, once the stores are open, and reads the
     /// rate a native extension window previews at.
     void configureSdk();
+
+    /// Lends the SDK the settings store it reads and keeps the extensions' lists in, or takes it back with null. The
+    /// core lends it while its stores are open and takes it back before they close: the service outlives a shell's
+    /// window, which is what closes the stores, so it never keeps a store that has gone.
+    void lendSettingsStore(GlobalSettingsPersistence* store) noexcept;
 
     /// The sessions of the extension host that are running.
     [[nodiscard]] std::size_t activeSessionCount() const;

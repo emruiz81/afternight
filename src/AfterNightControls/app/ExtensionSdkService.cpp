@@ -1043,6 +1043,11 @@ void ExtensionSdkService::setGlobalSettingsPersistence(GlobalSettingsPersistence
     persistence_initialized_ = false;
 }
 
+bool ExtensionSdkService::hasGlobalSettingsPersistence() const noexcept
+{
+    return global_settings_persistence_ != nullptr;
+}
+
 void ExtensionSdkService::setViewStateProvider(ExtensionSdkViewStateProvider view_state_provider)
 {
     view_state_provider_ = std::move(view_state_provider);

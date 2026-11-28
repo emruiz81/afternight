@@ -379,6 +379,11 @@ void ApplicationCore::openStores()
     // So do the projects used last: they are read again from the store that is open now.
     m_impl->projects.setSettings(&m_impl->settings);
     m_impl->jobProjects.setSettings(&m_impl->settings);
+    // Stores opened again under a core that was already initialized are lent again to what reads them.
+    if (m_impl->initialized && m_impl->extensions)
+    {
+        m_impl->extensions->lendSettingsStore(globalSettingsStore());
+    }
 }
 
 namespace
@@ -510,6 +515,11 @@ ApplicationContext* ApplicationCore::context() const noexcept
 void ApplicationCore::closeStores() noexcept
 {
     Impl& impl = *m_impl;
+    // What was lent the settings store gives it back before it goes: the extension service outlives the stores.
+    if (impl.extensions)
+    {
+        impl.extensions->lendSettingsStore(nullptr);
+    }
     impl.settings.setStore(nullptr);
     // Ensure right order
     impl.folderTrackerPersistence.reset();

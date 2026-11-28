@@ -2468,6 +2468,7 @@ sources Test_AfterNightApp
     header   src/AfterNightConsumerRuntime/include/AfterNightConsumerRuntime/OperationScope.h
     header   src/AfterNightControls/AfterNightControlsExport.h
     header   src/AfterNightControls/SexagesimalFormatter.h
+    header   src/AfterNightControls/app/ActionLookup.h
     header   src/AfterNightControls/app/AfterNightAppListener.h
     header   src/AfterNightControls/app/AfterNightEvent.h
     header   src/AfterNightControls/app/AfterNightExtensionProtocol.h
@@ -2482,6 +2483,9 @@ sources Test_AfterNightApp
     header   src/AfterNightControls/app/ExtensionLaunchPreparations.h
     header   src/AfterNightControls/app/ExtensionManager.h
     header   src/AfterNightControls/app/ExtensionSdkService.h
+    header   src/AfterNightControls/app/ExtensionSessionFeed.h
+    header   src/AfterNightControls/app/ExtensionThemeState.h
+    header   src/AfterNightControls/app/ExtensionViewRequests.h
     header   src/AfterNightControls/app/FileCompanions.h
     header   src/AfterNightControls/app/FileDialogUtils.h
     header   src/AfterNightControls/app/FileManager.h
@@ -2561,6 +2565,7 @@ sources Test_AfterNightApp
     header   src/AfterNightControls/controls/PlateSolveControl.h
     header   src/AfterNightControls/controls/ProcessCompanions.h
     header   src/AfterNightControls/controls/ProcessExecution.h
+    header   src/AfterNightControls/controls/ProcessPresentation.h
     header   src/AfterNightControls/controls/ProcessSettingsPersistence.h
     header   src/AfterNightControls/controls/ProcessTabStyling.h
     header   src/AfterNightControls/controls/ProgressDialogControl.h
@@ -2572,7 +2577,6 @@ sources Test_AfterNightApp
     header   src/AfterNightControls/controls/SystemInformationDialogUiBuilder.h
     header   src/AfterNightControls/controls/ThumbnailPersistence.h
     header   src/AfterNightControls/controls/TopLevelProcessBaseControl.h
-    header   src/AfterNightControls/controls/ProcessPresentation.h
     header   src/AfterNightControls/controls/ViewChrome.h
     header   src/AfterNightControls/controls/ViewControlMode.h
     header   src/AfterNightControls/controls/annotation/AnnotateImageControl.h
@@ -2592,6 +2596,7 @@ sources Test_AfterNightApp
     header   src/AfterNightControls/session/ImageDocument.h
     header   src/AfterNightControls/theme/AnDesignTokens.h
     header   src/AfterNightControls/theme/AnProxyStyle.h
+    header   src/AfterNightControls/theme/ComponentParts.h
     header   src/AfterNightControls/theme/ObservatoryDock.h
     header   src/AfterNightControls/theme/StyleProfile.h
     header   src/AfterNightControls/widgets/ChannelDisplayStrategy.h
@@ -2619,6 +2624,7 @@ sources Test_AfterNightApp
     header   src/AfterNightProcesses/app/ProcessLauncher.h
     header   src/AfterNightProcesses/stdafx.hpp
     header   src/AfterNightShellCore/AfterNightShellCoreExport.h
+    header   src/AfterNightShellCore/actions/ProcessMenuModel.h
     header   src/AfterNightShellCore/core/ApplicationContext.h
     header   src/AfterNightShellCore/core/ApplicationCore.h
     header   src/AfterNightShellCore/core/ApplicationEvents.h
@@ -2628,18 +2634,20 @@ sources Test_AfterNightApp
     header   src/AfterNightShellCore/core/ShellSelection.h
     header   src/AfterNightShellCore/services/AppEventBus.h
     header   src/AfterNightShellCore/services/DialogService.h
+    header   src/AfterNightShellCore/services/ExtensionService.h
     header   src/AfterNightShellCore/services/FavoriteProcessesModel.h
     header   src/AfterNightShellCore/services/FileDialogService.h
     header   src/AfterNightShellCore/services/OpenProcessRegistry.h
     header   src/AfterNightShellCore/services/ProcessLaunchService.h
     header   src/AfterNightShellCore/services/RecentFilesModel.h
     header   src/AfterNightShellCore/services/RecentProcessesModel.h
+    header   src/AfterNightShellCore/tasks/TaskModel.h
     header   src/AfterNightShellCore/views/ViewService.h
     header   src/AfterNightShellCore/views/WorkspaceModel.h
     header   src/AfterNightShellObservatory/AfterNightShellObservatoryExport.h
     header   src/AfterNightShellObservatory/ObservatoryShell.h
-    header   src/AfterNightShellObservatory/stdafx.hpp
     header   src/AfterNightShellObservatory/ObservatoryWindow.h
+    header   src/AfterNightShellObservatory/stdafx.hpp
     header   src/AfterNightTests/Test_ControlsSeams/FreedMemoryQuarantine.h
     header   src/AfterNightTests/fixtures/AppTestSupport.h
     header   src/AfterNightTests/fixtures/BaselineRecord.h
@@ -2649,9 +2657,6 @@ sources Test_AfterNightApp
     header   src/AfterNightTests/fixtures/common/FixtureExpectation.h
     header   src/AfterNightTests/fixtures/common/FixtureImage.h
     header   src/AfterNightTests/fixtures/common/RawPolicyCases.h
-    header   src/AfterNightShellCore/tasks/TaskModel.h
-    header   src/AfterNightControls/app/ExtensionSessionFeed.h
-    header   src/AfterNightControls/app/ExtensionThemeState.h
 
 # The Observatory shell's suite: its window driven as a person drives it - its regions, its places, its pages and its
 # chrome - started and ended in the application's order by the suite's fixture, linked against the Observatory shell

@@ -478,6 +478,14 @@ struct ExtensionService::Impl
         return discovered;
     }
 
+    /// Whether work a worker hands back to the GUI thread may still act: the service lives, and its background work
+    /// was not cancelled. The application cancels it as it closes, and its shutdown then delivers what the workers had
+    /// already posted - after the window, its stores and the context have gone. Such work does nothing.
+    [[nodiscard]] bool serving(const QPointer<QObject>& alive) const
+    {
+        return !alive.isNull() && !cancellation.isCancellationRequested();
+    }
+
     /// The installed packages are as `discovered` says: registered with the processes their extensions contributed,
     /// bound to their hosts and put in the menus. A whole discovery - every installed package, not the start-up
     /// catalogue's - first forgets the lists of the extensions it no longer finds: the ones removed.
@@ -511,6 +519,10 @@ struct ExtensionService::Impl
         reregisterPending = true;
         QTimer::singleShot(0, guard.get(), [this]() {
             reregisterPending = false;
+            if (cancellation.isCancellationRequested())
+            {
+                return;
+            }
             const std::filesystem::path appDir(QCoreApplication::applicationDirPath().toStdString());
             const std::vector<ExtensionLoadResult> packages = registered;
             registerAndShow(appDir, packages, true, false);
@@ -538,7 +550,7 @@ struct ExtensionService::Impl
             QMetaObject::invokeMethod(
                 qApp,
                 [this, alive, opened, path]() {
-                    if (!alive)
+                    if (!serving(alive))
                     {
                         return;
                     }
@@ -910,7 +922,7 @@ void ExtensionService::Impl::discoverInstalled()
                 QMetaObject::invokeMethod(
                     alive.data(),
                     [this, alive, appDir, discovered = std::move(discovered)]() mutable {
-                        if (alive)
+                        if (serving(alive))
                         {
                             registerAndShow(appDir, discovered, false);
                         }
@@ -947,7 +959,7 @@ void ExtensionService::Impl::discoverInstalled()
             QMetaObject::invokeMethod(
                 alive.data(),
                 [this, alive, appDir, discoveredForUi = std::move(discoveredForUi)]() mutable {
-                    if (alive)
+                    if (serving(alive))
                     {
                         registerAndShow(appDir, discoveredForUi, true);
                     }
@@ -990,7 +1002,7 @@ void ExtensionService::Impl::discoverInstalled()
                 QMetaObject::invokeMethod(
                     alive.data(),
                     [this, alive, appDir, refreshedDiscovered = std::move(refreshedDiscovered)]() mutable {
-                        if (alive)
+                        if (serving(alive))
                         {
                             bindDiscoveredExtensionLaunches(*launches, appDir,
                                                             withContributions(std::move(refreshedDiscovered)));
@@ -1072,7 +1084,7 @@ void ExtensionService::Impl::discoverInstalled()
         QMetaObject::invokeMethod(
             alive.data(),
             [this, alive, appDir, refreshedDiscovered = std::move(refreshedDiscovered)]() mutable {
-                if (!alive)
+                if (!serving(alive))
                 {
                     return;
                 }
@@ -1114,7 +1126,7 @@ void ExtensionService::Impl::refreshInstalled()
         QMetaObject::invokeMethod(
             alive.data(),
             [this, alive, appDir, discovered = std::move(discovered)]() mutable {
-                if (alive)
+                if (serving(alive))
                 {
                     registerAndShow(appDir, discovered, true);
                 }
@@ -1471,6 +1483,11 @@ void ExtensionService::stopSessions()
         m_impl->pumpTimer->stop();
     }
     m_impl->launches->stopAllSessions();
+}
+
+void ExtensionService::lendSettingsStore(GlobalSettingsPersistence* const store) noexcept
+{
+    m_impl->launches->sdkService().setGlobalSettingsPersistence(store);
 }
 
 void ExtensionService::cancelBackgroundWork()

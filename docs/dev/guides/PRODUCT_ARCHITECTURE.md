@@ -1959,6 +1959,13 @@ owns the extension host's launch coordinator, tells it of the views and the them
 to what it reads of the application. What a service needs that is neither the core's nor the shell's to give - the
 image selector, the settings dialogs, an extension's questions and settings, the confirmations of the process lists -
 it is handed as its `Hooks` by the window, which sets them as it is made and clears them, with the shell, as it goes.
+The service is the core's and outlives a shell's window, which is what closes the stores, and the application's
+shutdown delivers what the workers had posted once the window is gone. Two rules follow. The settings store the SDK
+reads and keeps the extensions' lists in is lent (`lendSettingsStore`): the core lends it while its stores are open and
+takes it back before they close, so the SDK never holds a store that has gone. And work a worker hands back to the GUI
+thread asks first whether the service still serves (`serving`): once the background work was cancelled - as a close is
+accepted, and again as the window goes - a discovery's result registers nothing, a contributed list is not registered
+again and a workflow's sequence is not opened.
 
 The actions belong to the core too (`actions/`). `ActionCatalogue` makes the application's 186 actions once, from one
 table (`ActionSpec`: the text, the icon's key, the shortcut and its context, whether it can be checked, its group - the

@@ -12,9 +12,13 @@
 #include "core/IShell.h"
 #include "core/ShellRegistry.h"
 #include "core/ApplicationCore.h"
+#include "actions/ProcessMenuModel.h"
+#include "app/ExtensionHostManager.h"
+#include "app/ExtensionSdkService.h"
 #include "controls/IAppContext.h"
 #include "controls/ImageViewControl.h"
 #include "controls/settings/SettingsKeys.h"
+#include "services/ExtensionService.h"
 #include "session/ImageDocument.h"
 
 #include <AfterNightConsumerRuntime/EngineSession.h>
@@ -25,6 +29,8 @@
 
 #include "controls/LogViewerControl.h"
 
+#include <QCoreApplication>
+#include <QElapsedTimer>
 #include <QPointer>
 #include <QProcessEnvironment>
 #include <QThreadPool>
@@ -50,6 +56,35 @@ an::ui::StartedApplication startShell(an::ui::shell::ApplicationCore& core, an::
     an::ui::shell::ShellRegistry registry;
     an::ui::registerApplicationShells(registry);
     return an::ui::startApplication(core, registry, {QStringLiteral("AfterNight")}, QProcessEnvironment(), {});
+}
+
+/// Finds the installed extensions again, as after an install, and leaves what the worker found posted for the GUI
+/// thread and not delivered. The pool is held to one thread behind a job of the case's while the refresh's timer
+/// fires, so the discovery cannot run yet; then the event loop is left alone and the pool is let run to its end.
+void leaveARefreshedDiscoveryPosted(an::ui::shell::ApplicationCore& core)
+{
+    QThreadPool* const pool = QThreadPool::globalInstance();
+    pool->waitForDone();
+    QCoreApplication::processEvents();
+    const int threads = pool->maxThreadCount();
+    pool->setMaxThreadCount(1);
+    std::promise<void> release;
+    const std::shared_future<void> released = release.get_future().share();
+    pool->start([released]() { released.wait(); });
+
+    core.extensions().refreshSoon();
+    // The refresh starts a quarter of a second after it is asked for; its worker then waits behind the held thread.
+    constexpr qint64 kRefreshHasStartedMs = 600;
+    QElapsedTimer pumped;
+    pumped.start();
+    while (pumped.elapsed() < kRefreshHasStartedMs)
+    {
+        QCoreApplication::processEvents(QEventLoop::AllEvents, 20);
+    }
+
+    release.set_value();
+    pool->waitForDone();
+    pool->setMaxThreadCount(threads);
 }
 
 } // namespace
@@ -171,4 +206,66 @@ TEST(ApplicationTeardown, ASettingsReadStillWaitingOnThePoolWhenTheApplicationCl
     EXPECT_EQ(*answered, QStringLiteral("12")) << "the read did not find the store it asked";
     EXPECT_EQ(an::ui::appContext(), nullptr);
     EXPECT_TRUE(shut.ok()) << "the session did not shut down cleanly after the window went: " << shut.message();
+}
+
+// A discovery of the installed extensions that ends as the application closes. Its result is posted for the GUI thread
+// and not yet delivered when the window is asked to close, and the shutdown delivers it once the window, and with it
+// the settings stores, have gone. It registers nothing then: the background work was cancelled as the close was
+// accepted. And the SDK the extensions' sessions talk to holds no store from the moment the stores close - it is the
+// core's, and outlives them.
+TEST(ApplicationTeardown, ADiscoveryThatEndsAsTheApplicationClosesRegistersNothingAndReadsNoStore)
+{
+    ASSERT_EQ(an::ui::appContext(), nullptr);
+
+    an::ui::ApplicationSession session;
+    an::ui::shell::ApplicationCore core;
+    an::ui::StartedApplication started = startShell(core, session);
+    ASSERT_NE(started.shell, nullptr);
+    QWidget* const window = started.shell->mainWindow();
+    ASSERT_NE(window, nullptr);
+    an::ui::extensions::ExtensionSdkService& sdk = core.extensions().launchCoordinator().sdkService();
+    ASSERT_TRUE(sdk.hasGlobalSettingsPersistence()) << "the SDK was not lent the settings store at the start";
+
+    leaveARefreshedDiscoveryPosted(core);
+    int menusChanged = 0;
+    const std::size_t subscription = core.processMenus().subscribe(
+        [&menusChanged](an::ui::shell::ProcessMenuModel::Change /*change*/) { ++menusChanged; });
+
+    ASSERT_TRUE(window->close());
+    an::Status shut = an::Status::success();
+    EXPECT_NO_THROW(shut = an::ui::stopApplication(std::move(started.shell), session));
+    // What is still posted is delivered here at the latest, with the stores closed.
+    EXPECT_NO_THROW(QCoreApplication::sendPostedEvents());
+    core.processMenus().unsubscribe(subscription);
+
+    EXPECT_FALSE(sdk.hasGlobalSettingsPersistence()) << "the SDK kept the settings store after the stores closed";
+    EXPECT_EQ(menusChanged, 0) << "a discovery delivered after the close was accepted registered its packages";
+    EXPECT_EQ(an::ui::appContext(), nullptr);
+    EXPECT_TRUE(shut.ok()) << "the session did not shut down cleanly after the window went: " << shut.message();
+}
+
+// The same discovery in an application that goes on running registers what it found: the case above holds something
+// only while a refreshed discovery does land this way.
+TEST(ApplicationTeardown, ADiscoveryThatEndsWhileTheApplicationRunsRegistersItsPackages)
+{
+    ASSERT_EQ(an::ui::appContext(), nullptr);
+
+    an::ui::ApplicationSession session;
+    an::ui::shell::ApplicationCore core;
+    an::ui::StartedApplication started = startShell(core, session);
+    ASSERT_NE(started.shell, nullptr);
+    QWidget* const window = started.shell->mainWindow();
+    ASSERT_NE(window, nullptr);
+
+    leaveARefreshedDiscoveryPosted(core);
+    int menusChanged = 0;
+    const std::size_t subscription = core.processMenus().subscribe(
+        [&menusChanged](an::ui::shell::ProcessMenuModel::Change /*change*/) { ++menusChanged; });
+    QCoreApplication::sendPostedEvents();
+    core.processMenus().unsubscribe(subscription);
+    EXPECT_GT(menusChanged, 0) << "the refreshed discovery registered nothing while the application ran";
+
+    ASSERT_TRUE(window->close());
+    const an::Status shut = an::ui::stopApplication(std::move(started.shell), session);
+    EXPECT_TRUE(shut.ok()) << shut.message();
 }
