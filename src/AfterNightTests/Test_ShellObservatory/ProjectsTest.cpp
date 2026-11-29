@@ -15,11 +15,14 @@
 #include "chrome/TopBar.h"
 #include "pages/HomePage.h"
 #include "projects/ProjectFlows.h"
+#include "tasks/TaskPresenter.h"
 
 #include "fixtures/AppTestSupport.h"
 #include "actions/ActionCatalogue.h"
 #include "actions/ActionIds.h"
 #include "commands/CommandIndex.h"
+#include "services/ProcessLaunchService.h"
+#include "tasks/TaskModel.h"
 #include "components/AnSegmentedControl.h"
 #include "components/AnSnackbar.h"
 #include "controls/HomeQuickActions.h"
@@ -420,6 +423,37 @@ TEST_F(ProjectSwitcher, ALockHeldElsewhereIsSaidNamingItsHolderAndOpenAnywayTake
 }
 
 // Switch Project... opens the switcher's menu under the switcher.
+// A task opened from Home with no project open, and closed once a project is open - a first integration's run makes
+// one in its output folder - gives back Home as it is now: the project's, under the top bar that names it, not the
+// Home of no project the task was opened from.
+TEST_F(ProjectSwitcher, ATaskClosedAfterAProjectOpenedGivesBackTheProjectsHome)
+{
+    window().showHome();
+    settle();
+    ASSERT_TRUE(window().isHomeShown());
+    ASSERT_FALSE(window().isProjectHomeShown());
+    EXPECT_TRUE(core().processLaunch().launch("multi_image_stacking.actionImage_Integration"));
+    settle();
+    ASSERT_TRUE(window().isTaskPageShown());
+    an::ui::observatory::TaskPresenter* const tasks = window().taskPresenter();
+    ASSERT_NE(tasks, nullptr);
+    const an::ui::shell::TaskId id = tasks->model().current();
+    ASSERT_NE(id, 0u);
+
+    // A project is opened while the task is shown.
+    an::ui::shell::ProjectCreateRequest request;
+    request.name = QStringLiteral("Made by a run");
+    request.location = root();
+    const an::ui::shell::ProjectOutcome made = projects().create(request);
+    ASSERT_TRUE(made.ok()) << made.why.toStdString();
+    settle();
+    ASSERT_TRUE(window().isTaskPageShown());
+
+    ASSERT_TRUE(tasks->close(id));
+    settle();
+    EXPECT_TRUE(window().isProjectHomeShown()) << "the closed task gave back the Home of no project";
+}
+
 TEST_F(ProjectSwitcher, SwitchProjectOpensTheSwitchersMenu)
 {
     QMenu* const menu = bar().projectMenu();

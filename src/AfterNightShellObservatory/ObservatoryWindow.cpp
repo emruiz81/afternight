@@ -5368,9 +5368,15 @@ void ObservatoryWindow::hideTask(const an::ui::shell::TaskId id)
 void ObservatoryWindow::showPlaceBeforeTask()
 {
     Impl& impl = *m_impl;
-    // The place shown before the task comes back: a workspace while one has views, else Home.
+    // The place shown before the task comes back: a workspace while one has views, else Home. Home is Home as it is
+    // now - the project's while one is open - since a project may have opened while the task was shown: a first
+    // integration's run makes one.
     QWidget* const before = impl.placeBeforeTask.data();
-    if (before != nullptr && dynamic_cast<TaskPage*>(before) == nullptr && impl.centre->indexOf(before) >= 0)
+    if (before != nullptr && (before == impl.homePage || before == impl.projectHome))
+    {
+        showHome();
+    }
+    else if (before != nullptr && dynamic_cast<TaskPage*>(before) == nullptr && impl.centre->indexOf(before) >= 0)
     {
         impl.centre->setCurrentWidget(before);
         placeChanged();

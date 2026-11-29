@@ -2495,7 +2495,9 @@ Undo, which undoes the target's step, and the header says "applied N s ago" for 
 the shell's own action, `Ctrl+Enter` from either Enter key) runs the current task's primary action with the focus
 anywhere in the window; inside the page the page answers the key itself. A view a process makes while a page is shown
 (`ViewPlacement::origin`, `ViewOrigin::Process`) lands in a workspace and leaves the person on the page: the snackbar
-says where and offers Show. When a task's process closes, its page goes and the place shown before it comes back.
+says where and offers Show. When a task's process closes, its page goes and the place shown before it comes back -
+Home as it is now when that was Home, the project's once a project opened while the task was shown, as a first
+integration's run makes one (`showPlaceBeforeTask`).
 
 A page floats in a window of its own and attaches again (`tasks/TaskWindow`): from its header's button, its rail menu,
 the palette (`actionFloat_Task`, `actionAttach_Task`, `actionClose_Task`, the shell's own, in the Window menu) or by
