@@ -1123,8 +1123,16 @@ QJsonObject GeneralSettingsPage::exportedSettings() const
     iface["themeTintStrength"] =
         selectSetting(SettingsKeys::INTERFACE_THEME_TINT_STRENGTH, SettingsDefaults::INTERFACE_THEME_TINT_STRENGTH);
     iface["density"] = selectSetting(SettingsKeys::INTERFACE_DENSITY, SettingsDefaults::INTERFACE_DENSITY);
-    iface["themePreset"] =
-        selectSetting(SettingsKeys::INTERFACE_THEME_PRESET, SettingsDefaults::INTERFACE_THEME_PRESET);
+    // The preset only when one is stored: the parts chosen apart - an earlier version's - name none, and a preset named
+    // in their place would replace them where the file is imported.
+    if (const std::optional<QString> preset =
+            m_Settings != nullptr
+                ? m_Settings->selectOptional(QString::fromLatin1(SettingsKeys::INTERFACE_THEME_PRESET))
+                : std::nullopt;
+        preset.has_value())
+    {
+        iface["themePreset"] = *preset;
+    }
     iface["startInNight"] =
         selectBool(SettingsKeys::INTERFACE_START_IN_NIGHT, SettingsDefaults::INTERFACE_START_IN_NIGHT);
     iface["zoomSensitivity"] =

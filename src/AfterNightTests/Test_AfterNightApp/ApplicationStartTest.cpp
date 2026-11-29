@@ -416,6 +416,39 @@ TEST(ApplicationStart, AnEarlierVersionsAccentAndTintAreKept)
     EXPECT_TRUE(an::ui::stopApplication(std::move(started.shell), session).ok());
 }
 
+// The theme's parts stored are the person's own and win over a preset stored beside them, which fills only the parts
+// stored nowhere: an earlier version's Teal and Mint, imported with a file that named Slate Blue, stay Teal and Mint.
+TEST(ApplicationStart, TheStoredPartsWinOverAPresetStoredBesideThem)
+{
+    an::ui::ApplicationSession session;
+    ApplicationCore core;
+    core.setApplicationSession(&session);
+    const ShellRegistry registry = applicationShells();
+    core.openStores();
+    ASSERT_NE(core.globalSettingsStore(), nullptr);
+    const QString accent = QString::fromLatin1(SettingsKeys::INTERFACE_THEME_ACCENT_FAMILY);
+    const QString tint = QString::fromLatin1(SettingsKeys::INTERFACE_THEME_SURFACE_TINT_FAMILY);
+    const QString preset = QString::fromLatin1(SettingsKeys::INTERFACE_THEME_PRESET);
+    ASSERT_TRUE(core.globalSettingsStore()->upsert(accent, QStringLiteral("teal")));
+    ASSERT_TRUE(core.globalSettingsStore()->upsert(tint, QStringLiteral("mint")));
+    ASSERT_TRUE(core.globalSettingsStore()->upsert(preset, QStringLiteral("slate")));
+
+    an::ui::StartedApplication started =
+        an::ui::startApplication(core, registry, {QStringLiteral("AfterNight")}, QProcessEnvironment(), {});
+
+    EXPECT_EQ(an::ui::themeAccentFamily(), an::ui::ThemeAccentFamily::Teal) << "the preset replaced the accent stored";
+    EXPECT_EQ(an::ui::themeSurfaceTintFamily(), an::ui::ThemeSurfaceTintFamily::Mint)
+        << "the preset replaced the tint stored";
+
+    EXPECT_TRUE(core.globalSettingsStore()->remove(accent));
+    EXPECT_TRUE(core.globalSettingsStore()->remove(tint));
+    EXPECT_TRUE(core.globalSettingsStore()->remove(preset));
+    an::ui::applyThemePreset(an::ui::ThemePreset::SlateBlue);
+    ASSERT_NE(started.shell, nullptr);
+    ASSERT_TRUE(started.shell->mainWindow()->close());
+    EXPECT_TRUE(an::ui::stopApplication(std::move(started.shell), session).ok());
+}
+
 // Night is off at a start unless the settings store asks to start in it.
 TEST(ApplicationStart, NightIsSetAtStartOnlyWhenAskedFor)
 {

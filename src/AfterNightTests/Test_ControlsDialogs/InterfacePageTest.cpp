@@ -322,6 +322,22 @@ TEST_F(InterfacePage, TheSettingsFileCarriesTheNewInterfaceKeys)
     EXPECT_EQ(other.stored(SettingsKeys::INTERFACE_START_IN_NIGHT), QStringLiteral("1"));
 }
 
+// A settings file names the preset only when one is stored: an earlier version's accent and tint, chosen apart, are
+// exported as they are, with no preset that would replace them where the file is imported.
+TEST_F(InterfacePage, TheSettingsFileNamesNoPresetNobodyStored)
+{
+    SettingsStore store;
+    store.store(SettingsKeys::INTERFACE_THEME_ACCENT_FAMILY, QStringLiteral("teal"));
+    store.store(SettingsKeys::INTERFACE_THEME_SURFACE_TINT_FAMILY, QStringLiteral("mint"));
+    GeneralSettingsPage page(store.persistence());
+    page.loadSettings();
+    const QJsonObject exported = page.exportedSettings().value(QStringLiteral("interface")).toObject();
+    EXPECT_EQ(exported.value(QStringLiteral("themeAccentFamily")).toString(), QStringLiteral("teal"));
+    EXPECT_EQ(exported.value(QStringLiteral("themeSurfaceTintFamily")).toString(), QStringLiteral("mint"));
+    EXPECT_FALSE(exported.contains(QStringLiteral("themePreset")))
+        << "the file names the preset " << exported.value(QStringLiteral("themePreset")).toString().toStdString();
+}
+
 namespace
 {
 

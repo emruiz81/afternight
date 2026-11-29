@@ -402,8 +402,9 @@ namespace
 {
 
 /// Puts the interface's stored settings in force, in the order each depends on the last: a preset stored puts its three
-/// parts in force over the ones stored beside it, and Night is off at every start unless the person asked to start in
-/// it. The theme itself - system, light or dark - is the shell's window's to apply, once it exists.
+/// parts in force, and each part stored beside it - the person's own - is put in force over it; Night is off at every
+/// start unless the person asked to start in it. The theme itself - system, light or dark - is the shell's window's to
+/// apply, once it exists.
 void applyStoredInterfaceSettings(GlobalSettingsPersistence& settings)
 {
     namespace keys = SettingsKeys;
@@ -413,15 +414,35 @@ void applyStoredInterfaceSettings(GlobalSettingsPersistence& settings)
         settings.select(keys::INTERFACE_MATERIAL_BACKDROP_MODE, QString(defaults::INTERFACE_MATERIAL_BACKDROP_MODE))));
     an::ui::setThemeContrastProfile(an::ui::resolveThemeContrastProfile(
         settings.select(keys::INTERFACE_THEME_CONTRAST_PROFILE, QString(defaults::INTERFACE_THEME_CONTRAST_PROFILE))));
-    an::ui::setThemeAccentFamily(an::ui::resolveThemeAccentFamily(
-        settings.select(keys::INTERFACE_THEME_ACCENT_FAMILY, QString(defaults::INTERFACE_THEME_ACCENT_FAMILY))));
-    an::ui::setThemeSurfaceTintFamily(an::ui::resolveThemeSurfaceTintFamily(settings.select(
-        keys::INTERFACE_THEME_SURFACE_TINT_FAMILY, QString(defaults::INTERFACE_THEME_SURFACE_TINT_FAMILY))));
-    an::ui::setThemeTintStrength(an::ui::resolveThemeTintStrength(
-        settings.select(keys::INTERFACE_THEME_TINT_STRENGTH, QString(defaults::INTERFACE_THEME_TINT_STRENGTH))));
-    if (const std::optional<QString> preset = settings.selectOptional(keys::INTERFACE_THEME_PRESET); preset.has_value())
+    // A preset fills the parts stored nowhere; a part stored is the person's own and wins over it - a preset a settings
+    // file named over an earlier version's colours never replaces them.
+    const std::optional<QString> preset = settings.selectOptional(keys::INTERFACE_THEME_PRESET);
+    if (preset.has_value())
     {
         an::ui::applyThemePreset(an::ui::resolveThemePreset(*preset));
+    }
+    const auto storedOr = [&settings, &preset](const char* key, const char* fallback) -> std::optional<QString> {
+        std::optional<QString> stored = settings.selectOptional(key);
+        if (!stored.has_value() && !preset.has_value())
+        {
+            stored = QString::fromLatin1(fallback);
+        }
+        return stored;
+    };
+    if (const std::optional<QString> accent =
+            storedOr(keys::INTERFACE_THEME_ACCENT_FAMILY, defaults::INTERFACE_THEME_ACCENT_FAMILY))
+    {
+        an::ui::setThemeAccentFamily(an::ui::resolveThemeAccentFamily(*accent));
+    }
+    if (const std::optional<QString> tint =
+            storedOr(keys::INTERFACE_THEME_SURFACE_TINT_FAMILY, defaults::INTERFACE_THEME_SURFACE_TINT_FAMILY))
+    {
+        an::ui::setThemeSurfaceTintFamily(an::ui::resolveThemeSurfaceTintFamily(*tint));
+    }
+    if (const std::optional<QString> strength =
+            storedOr(keys::INTERFACE_THEME_TINT_STRENGTH, defaults::INTERFACE_THEME_TINT_STRENGTH))
+    {
+        an::ui::setThemeTintStrength(an::ui::resolveThemeTintStrength(*strength));
     }
     an::ui::setNightMode(settings.select(keys::INTERFACE_START_IN_NIGHT,
                                          defaults::INTERFACE_START_IN_NIGHT ? "1" : "0") == QStringLiteral("1"));
