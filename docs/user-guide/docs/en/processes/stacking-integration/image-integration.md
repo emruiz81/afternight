@@ -156,7 +156,8 @@ caption: >-
 The task has no preview of a result, no **Apply** and no histogram, and it works on files, never on an open image.
 Its header names the job, with its frames, its groups and the disk it needs, and holds **Undo**, **Redo**, the button
 of its menus, which act on the whole project, and **Execute Integration**, which reads "Show progress" and the share
-done while a run is on its way. The stage list at the left, under **Run sheet**, has a row for each page: the frame
+done while a run is on its way. Once a run has ended, **Show Last Run** beside **Redo** shows its view again until you
+close it. The stage list at the left, under **Run sheet**, has a row for each page: the frame
 sources **Bias**, **Darks**, **Flats** and **Lights**, then **Calibration**, **Registration**, **Stacking**, which
 stands for the normalization and the [drizzle](../../reference/glossary.md#drizzle) too, and **Summary**. Each row has a mark and a line of its state, and
 selecting it shows its page. The preview beside each frame list is the image viewer: see
@@ -2187,7 +2188,7 @@ controls:
     kind: readout
     default: ""
     effect: Lists at the view's left the stages the run goes through, of **Bias**, **Dark**, **Flat**, **Calibration**, **Registration**, **Alignment**, **Normalization**, **Drizzle** and **Stacking**. Each is to come, at work with how far it has come, its group and the step it is at, done with the time it took, or stopped or failed.
-    note: The view takes the place of the stage's page, and no row of the stage list is selected while it shows. A row selected meanwhile shows its page, held to be looked at, and **Show progress** in the task header brings the view back. The stage list's rows follow the run too.
+    note: The view takes the place of the stage's page, and no row of the stage list is selected while it shows. A row selected meanwhile shows its page, held to be looked at, and **Show progress** in the task header brings the view back; once the run has ended, **Show Last Run** does, until **Close** puts the view away. The stage list's rows follow the run too.
   - name: Progress
     kind: readout
     default: Initializing...

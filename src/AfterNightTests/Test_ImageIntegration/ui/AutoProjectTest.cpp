@@ -14,6 +14,7 @@
 #include "Test_ImageIntegration/workflow/FixturePipeline.h"
 
 #include "app/JobProjects.h"
+#include "processes/ImageIntegration/core/SqliteConnection.h"
 #include "processes/ImageIntegration/persistence/IntegrationDatabase.h"
 #include "processes/ImageIntegration/tabs/SummaryTab.h"
 #include "processes/ImageIntegration/ui_models/IntegrationJobsModel.h"
@@ -26,6 +27,7 @@
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QPair>
+#include <QSqlQuery>
 #include <QString>
 #include <QStringList>
 #include <QTemporaryDir>
@@ -288,6 +290,45 @@ TEST_F(AutoProject, APreparationThatFailsSaysWhyInTheRunsLog)
     EXPECT_TRUE(log->toPlainText().contains(reason))
         << "the run's log does not say why: " << log->toPlainText().toStdString();
     EXPECT_TRUE(pumpUntil([&process]() { return !process.runState().running(); }));
+}
+
+// A stored session the window refused at its opening - and said it kept as it is - is kept as it is when the job joins
+// a project at its first run: its row is still where it was, refused as it was, rather than deleted with the move.
+TEST_F(AutoProject, AStoredSessionTheWindowRefusedIsKeptWhenTheJobJoinsAProject)
+{
+    const QString kept = ImageIntegration::applicationSessionDatabasePath();
+    {
+        IntegrationDatabase database(kept);
+        ASSERT_TRUE(database.initialize());
+        ASSERT_TRUE(database.saveSession(kPageSession, IntegrationDataModel().toJson()));
+    }
+    {
+        // The row of the model's JSON alone states no format, as a session of another version does.
+        ::core::SqliteConnection connection(kept, QStringLiteral("AutoProjectRefusedSession"));
+        ASSERT_TRUE(connection.open());
+        QSqlQuery update(connection.db());
+        update.prepare(QStringLiteral("UPDATE sessions SET data_json = :data WHERE name = :name"));
+        update.bindValue(
+            QStringLiteral(":data"),
+            QString::fromUtf8(QJsonDocument(IntegrationDataModel().toJson()).toJson(QJsonDocument::Compact)));
+        update.bindValue(QStringLiteral(":name"), kPageSession);
+        ASSERT_TRUE(update.exec());
+    }
+    const auto refused = [&kept]() {
+        IntegrationDatabase database(kept);
+        return database.initialize() && !database.loadSessionResult(kPageSession).error.isEmpty();
+    };
+    ASSERT_TRUE(refused());
+
+    RecordingProjects projects(m_scope.context());
+    ImageIntegrationProcess& process = openAsPage();
+    process.model()->setOutputDirectory(output());
+    pump();
+    ASSERT_TRUE(startRun(process));
+    ASSERT_EQ(projects.jobs.size(), 1) << "the job did not join the project";
+    EXPECT_TRUE(refused()) << "the session the window kept as it was is gone, or written over";
+    ASSERT_TRUE(finish(process));
+    EXPECT_TRUE(refused());
 }
 
 // A job that asks for a project tells the application's projects the OBJECT card of each light it stacks - a light

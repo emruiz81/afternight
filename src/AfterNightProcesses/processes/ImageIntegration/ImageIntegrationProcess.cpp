@@ -521,6 +521,7 @@ ImageIntegrationProcess::ImageIntegrationProcess(QObject* parent) : TopLevelProc
         {
             LOG_WARNING("ImageIntegrationProcess: the stored session '{}' was refused and kept as it is: {}",
                         m_sessionName.toStdString(), loaded.error.toStdString());
+            m_storedSessionKept = true;
             startupIcon = QMessageBox::Warning;
             startupMessage = tr("The last Image Integration session could not be restored and was kept as it is. "
                                 "Changes in this window are not saved automatically.\n\n%1")
@@ -1378,10 +1379,13 @@ bool ImageIntegrationProcess::moveSessionInto(const QString& databasePath)
         m_autosave->stop();
         m_autosave.reset();
     }
-    if (m_database)
+    // A stored session the window refused at its opening stays where it was, as the window said it would: the job is
+    // this window's, saved anew, and the row it found is not its to take away.
+    if (m_database && !m_storedSessionKept)
     {
         (void)m_database->deleteSession(m_sessionName);
     }
+    m_storedSessionKept = false;
     m_database = std::move(database);
     m_sessionDatabasePath = databasePath;
     m_sessionName = name;
@@ -1625,6 +1629,24 @@ void ImageIntegrationProcess::publishJobHeading()
     }
     job.acts = {an::ui::JobHeading::Act{m_undoAction, QStringLiteral("undo")},
                 an::ui::JobHeading::Act{m_redoAction, QStringLiteral("redo")}};
+    // A run that ended is offered again while its view is kept: a stage looked at since took its place, and its log
+    // and its report are there.
+    if (!m_runHolds && !m_runView.isNull() && m_runView->isFinished())
+    {
+        if (m_showLastRunAction == nullptr)
+        {
+            m_showLastRunAction = new QAction(tr("Show Last Run"), this);
+            m_showLastRunAction->setObjectName(QStringLiteral("actionShowLastRun"));
+            m_showLastRunAction->setToolTip(tr("Show how the last run ended: its stages, its log and its report."));
+            connect(m_showLastRunAction, &QAction::triggered, this, [this]() {
+                if (m_stageList != nullptr)
+                {
+                    m_stageList->showRunAgain();
+                }
+            });
+        }
+        job.acts.push_back(an::ui::JobHeading::Act{m_showLastRunAction, QStringLiteral("history")});
+    }
     // While a run shown in the page is on its way, the way back to its progress takes Execute's place.
     job.primary = m_runHolds && m_showRunAction != nullptr ? m_showRunAction : m_executeAction;
     page->setJobHeading(job);

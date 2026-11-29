@@ -1814,7 +1814,9 @@ floated as a window keeps its page. Its stages are always a list, and a run is a
   header's primary act, which in place of Execute is "Show progress" with how far the run has come, shows the run
   again. When the run ends the acts are given back (`releasePageAfterRun`, from `refreshAfterRun`, which every launch's
   completion calls) and the view is shown with how the run ended, until its Close puts it away and the stage that was
-  shown is shown again.
+  shown is shown again. Meanwhile the header offers it again (Show Last Run, an act beside Undo and Redo), so its log
+  and its report stay within reach after another stage is looked at. A stored session the window refused at its
+  opening is kept as it is: the job moved into a project leaves its row where it was (`m_storedSessionKept`).
 - **Where a run stands** is one figure for every front end (`workflow/WorkflowRunStanding.h`): the step the run is at
   among the stages its manifest names, the stage's name, and how far the whole has come - the stages passed and the
   share of the one on its way, each stage weighing the seconds the run is expected to spend in it

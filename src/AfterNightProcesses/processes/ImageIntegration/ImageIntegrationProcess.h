@@ -462,6 +462,11 @@ private:
     QAction* m_showRunAction = nullptr;
     std::vector<QPointer<QAction>> m_runHeldActions;
     bool m_runHolds = false;
+    /// The way back to a run that ended, offered in the job's header while its view is kept.
+    QPointer<QAction> m_showLastRunAction;
+    /// Whether the stored session the window found was refused and kept as it is: the job, moved into a project, takes
+    /// nothing of it away.
+    bool m_storedSessionKept = false;
     QPointer<QMenu> m_navigateMenu;
     QPointer<QMenu> m_helpMenu;
 

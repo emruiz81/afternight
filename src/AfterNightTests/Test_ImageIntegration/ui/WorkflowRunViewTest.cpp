@@ -581,6 +581,60 @@ TEST_F(WorkflowRunViewCase, WhileARunIsOnItsWayThePageHoldsItsActsAndOffersTheWa
     })) << "Execute is the primary act again";
 }
 
+// A run that ended is offered again from the job's header while its view is kept: a stage looked at after the end takes
+// the view's place, and the header's Show Last Run brings it back, with its log and its report. Closed, it is offered
+// no more.
+TEST_F(WorkflowRunViewCase, AnEndedRunIsOfferedAgainFromTheHeader)
+{
+    ImageIntegrationProcess& process = openAsPage();
+    an::ui::ProcessPageLayout* const page = process.pageLayout();
+    ASSERT_NE(page, nullptr);
+    QAction* const toLights = navigateEntry(QStringLiteral("Lights"));
+    ASSERT_NE(toLights, nullptr);
+    const auto lastRun = [page]() -> QAction* {
+        if (page->jobHeading() == nullptr)
+        {
+            return nullptr;
+        }
+        for (const an::ui::JobHeading::Act& act : page->jobHeading()->acts)
+        {
+            if (act.action != nullptr && act.action->objectName() == QStringLiteral("actionShowLastRun"))
+            {
+                return act.action.data();
+            }
+        }
+        return nullptr;
+    };
+
+    const std::shared_ptr<RunGate> gate = startFixtureRun(process);
+    WorkflowRunView* const view = process.runView();
+    ASSERT_NE(view, nullptr);
+    gate->open();
+    ASSERT_TRUE(pumpUntil([view]() { return view->isFinished(); }));
+    ASSERT_TRUE(pumpUntil([&process]() { return !process.runState().running(); }));
+    pump();
+    ASSERT_TRUE(process.isRunShown());
+
+    toLights->trigger();
+    pump();
+    ASSERT_FALSE(process.isRunShown());
+    ASSERT_TRUE(pumpUntil([&lastRun]() { return lastRun() != nullptr; }))
+        << "the header offers no way back to the run that ended";
+    QAction* const back = lastRun();
+    EXPECT_TRUE(back->isEnabled());
+    back->trigger();
+    pump();
+    EXPECT_TRUE(process.isRunShown()) << "Show Last Run did not show the run";
+    EXPECT_TRUE(view->isVisible());
+
+    QPushButton* const close = button(*view, "btnClose");
+    ASSERT_NE(close, nullptr);
+    close->click();
+    pump();
+    EXPECT_TRUE(pumpUntil([&lastRun, page]() { return page->jobHeading() != nullptr && lastRun() == nullptr; }))
+        << "a run closed for good is still offered";
+}
+
 // Cancel in the page stops the run: the button says it is stopping, the run ends as cancelled, and the process's run
 // state says so.
 TEST_F(WorkflowRunViewCase, CancelInThePageStopsTheRun)
