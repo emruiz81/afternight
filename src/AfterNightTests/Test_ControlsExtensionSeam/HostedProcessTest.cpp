@@ -23,6 +23,7 @@
 #include "controls/ImageViewCompanions.h"
 #include "controls/ImageViewControl.h"
 #include "session/ImageDocument.h"
+#include "widgets/CurvesWidget.h"
 
 #include <QCborArray>
 #include <QCborMap>
@@ -632,6 +633,57 @@ TEST_F(HostedProcess, ARefusedListTakesNoneOfItsMetaOrItsCredits)
     EXPECT_FALSE(m_process->processMessage().isEmpty()) << "the list that was refused was not said";
     EXPECT_EQ(m_process->property("anProcessDescription").toString(), credits)
         << "a list that was refused gave the window its description";
+}
+
+// A curve editor shows the histogram of what the window shows, in the first parameter list and in every one the host
+// gives after it - which a hosted page is given whenever the host's list differs from the one it kept - though the
+// image shown is the same. The window kept what counts a histogram by its widget's address, and the widgets of a list
+// go with it: an editor made where one of an earlier list was got that one's counting, which has no widget to show to.
+TEST_F(HostedProcess, ACurveOfEveryListShowsTheHistogram)
+{
+    open(false);
+    const auto curve = [](const char* id) {
+        return QCborMap{{QStringLiteral("id"), QString::fromLatin1(id)},
+                        {QStringLiteral("type"), QStringLiteral("curve_editor")},
+                        {QStringLiteral("default"), QCborArray{QCborArray{0.0, 0.0}, QCborArray{1.0, 1.0}}}};
+    };
+    const auto editorOf = [this](const QString& id) -> CurvesWidget* {
+        for (QWidget* const widget : m_process->findChildren<QWidget*>())
+        {
+            auto* const editor = dynamic_cast<CurvesWidget*>(widget);
+            for (QWidget* at = editor; at != nullptr && at != m_process.data(); at = at->parentWidget())
+            {
+                if (at->property("anParamId").toString() == id)
+                {
+                    return editor;
+                }
+            }
+        }
+        return nullptr;
+    };
+    describe(QCborArray{curve("first")});
+    ASSERT_NE(editorOf(QStringLiteral("first")), nullptr);
+    ASSERT_TRUE(pumpFor([&]() {
+        CurvesWidget* const editor = editorOf(QStringLiteral("first"));
+        return editor != nullptr && editor->getHistogram() != nullptr && editor->getHistogram()->isValid();
+    })) << "the first list's curve has no histogram";
+
+    // List after list, each with a curve of its own: an editor of a later list is made where one of an earlier was.
+    for (int list = 0; list < 24; ++list)
+    {
+        const QString id = QStringLiteral("curve_%1").arg(list);
+        describe(QCborArray{curve(id.toLatin1().constData())});
+        ASSERT_NE(editorOf(id), nullptr);
+        ASSERT_TRUE(pumpFor(
+            [&]() {
+                CurvesWidget* const editor = editorOf(id);
+                return editor != nullptr && editor->getHistogram() != nullptr && editor->getHistogram()->isValid();
+            },
+            3000))
+            << "the curve of list " << list << " has no histogram";
+        EXPECT_EQ(m_process->histogramCountersHeld(), 1u)
+            << "the window holds what counted the histograms of widgets that went with an earlier list";
+    }
 }
 
 TEST_F(HostedProcess, ARefusedDescriptionShowsItsReasonAndNoControl)

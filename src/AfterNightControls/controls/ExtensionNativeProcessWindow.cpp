@@ -2122,6 +2122,11 @@ void ExtensionNativeProcessWindow::setParamDefs(const QJsonArray& defs)
         target_selector_ = nullptr;
     }
     param_panel_->clear();
+    // What counted the histograms of the list's widgets goes with them: kept by a widget's address, a counter of a
+    // widget that went was handed to one made where it was, and has no widget to show to; and each kept the image it
+    // counted last.
+    histogram_counts_.clear();
+    last_histogram_source_.reset();
 
     // The list is read and checked before anything of it is taken. The window's own part - its meta and the credits
     // it shows with its description - is taken only from a list the panel takes: a list refused whole gives the window
@@ -5041,6 +5046,11 @@ void ExtensionNativeProcessWindow::showAssetInView(ImageViewControl* view, an::c
         }
         guard->syncCurveEditorHistograms();
     });
+}
+
+std::size_t ExtensionNativeProcessWindow::histogramCountersHeld() const noexcept
+{
+    return histogram_counts_.size();
 }
 
 an::ui::HistogramCountScheduler* ExtensionNativeProcessWindow::histogramCountsFor(HistogramWidget* widget)

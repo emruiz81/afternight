@@ -3190,6 +3190,14 @@ on the thread pool and shows its answer when it lands, the latest asked for only
 the record saying `resolution_pending`; the version's pattern runs on the pool over at most 64 KiB of what the tool
 printed.
 
+**A list's histogram counters go with its widgets.** The window counts each histogram and curve editor's histogram
+through a counter kept by the widget's address (`histogramCountsFor`). A hosted page is given another list whenever
+the host's differs from the one it kept. The window remembered the image it had counted last and counted nothing for
+the same image again, so the editors of every list after the first were never counted; and the counters of the earlier
+list's widgets stayed, each holding the image it counted last, one handed to a widget made where its own had been -
+which is where the next editor is made - whose guarded pointer to that widget was null. `setParamDefs` lets both go
+with the widgets (`histogramCountersHeld` is what the cases read).
+
 **An action's answer is checked as a description is.** A `ui.patch` answers the action it names: one that names
 another, or comes when none waits, sets nothing and leaves the waiting action waiting
 (`ExtensionHostedProcess::onActionAnswered`). Its values are checked whole before any is set

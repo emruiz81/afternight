@@ -382,6 +382,8 @@ public:
     /// Refresh native helper UI whose state depends on extension settings.
     void refreshExternalToolConfiguration();
     [[nodiscard]] QCborMap resolvedExternalToolRecord() const;
+    /// How many histograms the window counts for: one for each histogram and curve editor of the list it shows.
+    [[nodiscard]] std::size_t histogramCountersHeld() const noexcept;
     [[nodiscard]] QCborValue transientExternalToolSettingValue(const QString& key,
                                                                const QCborValue& defaultValue) const;
 
