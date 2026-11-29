@@ -224,12 +224,17 @@ protected:
         ASSERT_TRUE(core().recentFiles().entries().empty());
     }
 
-    /// Shows Home and lets it read the recent files.
+    /// Shows Home and lets it read the recent files: what it reads on the thread pool is read and what each read hands
+    /// the GUI thread is delivered, no time waited for.
     static void showHomeAndSettle()
     {
         window().showHome();
-        QCoreApplication::processEvents();
-        QTest::qWait(30);
+        for (int round = 0; round < 3; ++round)
+        {
+            QThreadPool::globalInstance()->waitForDone();
+            QCoreApplication::sendPostedEvents();
+            QCoreApplication::processEvents();
+        }
     }
 
     /// The menu a right-click on a widget pops up, by its name.

@@ -285,12 +285,23 @@ QuickActionsState stateOf(HomeQuickActions& home)
             stored(SettingsKeys::INTERFACE_DASHBOARD_HIDDEN_ACTIONS)};
 }
 
+/// What the parts read on the thread pool is read, and what each read hands the GUI thread is delivered: no time is
+/// waited for, the work itself is.
+void drain()
+{
+    for (int round = 0; round < 3; ++round)
+    {
+        QThreadPool::globalInstance()->waitForDone();
+        QCoreApplication::sendPostedEvents();
+        QCoreApplication::processEvents();
+    }
+}
+
 void showAndSettle(QWidget& widget, const QSize& size)
 {
     widget.resize(size);
     widget.show();
-    QCoreApplication::processEvents();
-    QTest::qWait(20);
+    drain();
 }
 
 /// The steps a person takes in the customization, as the More menu names them.
@@ -766,7 +777,7 @@ TEST(HomeContinueRow, APinnedImageStaysFeaturedAndItsPinIsKept)
     // Another file is the most recent: the pinned one stays.
     files.move(2, 0);
     row.setRecentFiles(asDeque(files));
-    QTest::qWait(50);
+    drain();
     EXPECT_EQ(row.featuredFilePath(), files[1]);
     EXPECT_EQ(stored(SettingsKeys::INTERFACE_DASHBOARD_PINNED_HERO_FILE), files[1]);
 
@@ -1050,8 +1061,7 @@ TEST(HomeRecentRead, LandsOnTheGuiThreadAndOnlyForAContextThatLives)
     ASSERT_TRUE(entered.tryAcquire(1, kWaitMs));
     delete going;
     release.release();
-    QThreadPool::globalInstance()->waitForDone(kWaitMs);
-    QTest::qWait(50);
+    drain();
     EXPECT_FALSE(handed) << "a read handed its picture over after its context went";
 }
 
@@ -1241,7 +1251,7 @@ TEST(HomeRecentGrid, TheGridAndTheListShowTheSameItems)
         EXPECT_EQ(inList[item].type, inGrid[item].type);
         EXPECT_EQ(inList[item].facts, inGrid[item].facts);
     }
-    QTest::qWait(20);
+    drain();
     const QList<HomeRecentTile*> listTiles = home.tiles();
     for (qsizetype item = 1; item < listTiles.size(); ++item)
     {

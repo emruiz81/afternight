@@ -545,8 +545,12 @@ TEST_F(NewSequenceWindow, OpensFromTheObservatory)
         },
         kWaitMs))
         << "the palette opened no New Sequence window";
-    // The window fits its content again a moment after it is shown.
-    (void)processEventsUntil([]() { return false; }, 80);
+    // The window fits its content again once what its showing posted is delivered.
+    for (int round = 0; round < 3; ++round)
+    {
+        QCoreApplication::sendPostedEvents();
+        QCoreApplication::processEvents();
+    }
     expectTheLookOfAKeptWindow(*opened);
     opened->close();
 }
