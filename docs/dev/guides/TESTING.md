@@ -147,7 +147,7 @@ change; `docs/dev/LOCAL_VALIDATION.md` has the commands and `docs/dev/IMAGE_INTE
 ## The interface's records
 
 What the interface is - its actions and menus, the keys it answers, the processes it registers, what its windows are
-made of - is recorded in eight text files beside the suites that read them, and a case compares each with the running
+made of - is recorded in nine text files beside the suites that read them, and a case compares each with the running
 product:
 
 | Record | Holds | Held by |
@@ -159,6 +159,7 @@ product:
 | `Test_ShellObservatory/data/ConsoleToolbar.txt` | The Session Console's toolbar as 1.1 shows it: every action, label, choice and separator in order with its text, tool tip, shortcut and checkability | The Observatory shell's console drawer, less its own parts, by `ConsoleDrawer.TheToolbarIsTheConsoles` |
 | `Test_ImageViewControl/data/ViewToolbar.txt` | The toolbar row an image view builds by default in each of its modes - a standard view, a real-time preview before and after it offers its autostretch controls, a static preview: where the row is, and every action, choice and separator in order with its text, tool tip, checkability and whether it is shown | `ViewToolbar.EmbeddedContentsMatchTheRecord` |
 | `Test_ImageIntegration/data/IntegrationPages.txt` | The pages AfterNight 1.1's two levels of tabs in Image Integration reached: the tabs that led to each, the page's name and the class of what it holds | `StageList.HoldsEveryTabPage`, which holds the pages the stage list reaches to the same entries |
+| `Test_ShellParity/data/ActionStates.txt` | Whether each action a person reaches from a menu of 1.1 is offered enabled with no image, with one image and on a task's page over it | `ShellScenario.EveryCatalogueActionIsReachableInTheCataloguesState` in `Test_ShellParity`, for every registered shell: its menus show the catalogue's own actions, so the record, not the catalogue, is what a shell's offered state is compared with |
 | `Test_ProcessFramework/data/ProcessShapes.txt` | What the window of every registered process is made of: the framework class it derives from, how its controls and its preview are laid out, its preview checkbox and where the preview view lands, its button box, its selectors of images and channels, its menus, whether its size is fixed and which window hints it changes, what the person marks on a view for it, and every key sequence its own actions and shortcuts carry | `ProcessCensus.EveryProcessStatesItsShape` |
 
 The records exist so that a change which reorganises the interface's code - a part of the window moved to another

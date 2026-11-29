@@ -1470,6 +1470,9 @@ void ObservatoryWindow::initialize()
     {
         m_impl->lifecycle->initialize();
     }
+    // Lock Layout or Unlock Layout, as the layout stands once the start has locked it or not: both were offered until
+    // the first lock or unlock.
+    offerTheLock(false);
     m_impl->core.processMenus().refreshStoredLists();
     // The project used last, when the settings ask for it: opened before the window shows.
     if (m_impl->projects)
@@ -3300,9 +3303,11 @@ void ObservatoryWindow::offerTheLock(const bool maximized)
     QAction* const group = impl.core.actions().action(an::ui::shell::ids::kGroupAllImages);
     QAction* const split = impl.core.actions().action(an::ui::shell::ids::kSplitAllImages);
     const bool locked = impl.core.dockLayout().isLocked(dockTarget());
+    // Group and Split gather images: with none they act on nothing, as the image actions' state says.
+    const bool images = !impl.core.viewService().getListOfViewControls().empty();
     // While a view is maximized the layout is not the person's to change; restored, the lock offers what the layout
     // is not, and the icons say what a click does.
-    const auto apply = [lock, unlock, group, split, locked, maximized]() {
+    const auto apply = [lock, unlock, group, split, locked, maximized, images]() {
         if (lock != nullptr)
         {
             lock->setEnabled(!maximized && !locked);
@@ -3313,11 +3318,11 @@ void ObservatoryWindow::offerTheLock(const bool maximized)
         }
         if (group != nullptr)
         {
-            group->setEnabled(!maximized);
+            group->setEnabled(!maximized && images);
         }
         if (split != nullptr)
         {
-            split->setEnabled(!maximized);
+            split->setEnabled(!maximized && images);
         }
     };
     apply();

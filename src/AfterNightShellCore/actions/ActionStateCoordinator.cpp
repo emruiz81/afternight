@@ -228,6 +228,14 @@ void ActionStateCoordinator::setEnableImageActions(const bool enable) const
         setEnabled(ids::kAnnotateImage, enable);
         setEnabled(ids::kSummary, enable);
         setEnabled(ids::kShowInFileBrowser, enable);
+        // A mask and a maximized view are a view's: with none they act on nothing. Their menu is disabled with the
+        // others, but the palette runs an action, not a menu.
+        setEnabled(ids::kSelectMask, enable);
+        setEnabled(ids::kRemoveMask, enable);
+        setEnabled(ids::kInvertMask, enable);
+        setEnabled(ids::kEnableMask, enable);
+        setEnabled(ids::kShowMask, enable);
+        setEnabled(ids::kMaximizeView, enable);
     }
 
     setEnableImageColorActions(enable);
@@ -371,6 +379,14 @@ void ActionStateCoordinator::updateActiveImageActions() const
     setEnabled(ids::kSummary, true);
     // Offered while the image is a file: read from one, saved to one, or a sequence's.
     setEnabled(ids::kShowInFileBrowser, !control->getFileName().empty());
+
+    // Maximize View, disabled with no image, is offered at once for the view a person looks through; its text and its
+    // icon follow below, once the view's state has settled.
+    {
+        auto* const looking = m_dependencies.lookingView ? m_dependencies.lookingView() : nullptr;
+        const bool onTask = m_dependencies.taskShown && m_dependencies.taskShown();
+        setEnabled(ids::kMaximizeView, looking != nullptr && !looking->isInFloatingWindow() && !onTask);
+    }
 
     QTimer::singleShot(0, m_dependencies.timerContext, [this]() {
         const bool terminating = m_dependencies.isTerminating ? m_dependencies.isTerminating() : false;

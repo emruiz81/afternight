@@ -93,6 +93,26 @@ inline void PrintTo(const QStringList& list, std::ostream* out)
 namespace
 {
 
+/// The record of the reachable actions' states, and what it opens with.
+constexpr const char* kActionStatesPath = "src/AfterNightTests/Test_ShellParity/data/ActionStates.txt";
+
+[[nodiscard]] QStringList actionStatesPreamble()
+{
+    return {
+        QStringLiteral(
+            "The enabled state of every action a person reaches from a menu of 1.1, as the shell offers it,"),
+        QStringLiteral("in three states of the views."),
+        QString(),
+        QStringLiteral("[states]: object name | with no image | with one image | on a task's page over it"),
+        QStringLiteral("`on` is enabled and `off` is not; the task is Brightness/Contrast, on the one image."),
+        QString(),
+        QStringLiteral(
+            "ShellScenario.EveryCatalogueActionIsReachableInTheCataloguesState in Test_ShellParity holds every"),
+        QStringLiteral("registered shell to this record. An entry is edited by the change that means to move it - an"),
+        QStringLiteral("action enabled in another state; the record is not written again whole."),
+    };
+}
+
 using an::tests::parity::ObservatoryDriver;
 using an::tests::parity::ProcessLaunch;
 using an::tests::parity::ShellDriver;
@@ -622,49 +642,63 @@ TEST_P(ShellScenario, ViewMenuEntries)
     EXPECT_TRUE(record.matches(QString::fromLatin1(app::kViewMenuSection), entries));
 }
 
-// Every action of the catalogue a person could reach from a menu of 1.1 is reachable in the shell, and offered in the
-// catalogue's state for the same state of the views: with no image, and with one.
+// Every action of the catalogue a person could reach from a menu of 1.1 is reachable in the shell, and offered enabled
+// or not as the record of the actions' states says for the state of the views: with no image, with one, and on a task's
+// page over it. The record is what the shell is held to: its menus show the catalogue's own actions, so an offered
+// action compared with the catalogue's is one object and could never differ.
 TEST_P(ShellScenario, EveryCatalogueActionIsReachableInTheCataloguesState)
 {
     const an::tests::fixtures::BaselineRecord record(QString::fromLatin1(app::kActionInventoryPath),
                                                      app::actionInventoryPreamble());
     const QStringList actions = record.entries(QString::fromLatin1(app::kActionsSection));
     ASSERT_GT(actions.size(), 170);
-    const auto compare = [&](const char* state) {
-        int reachable = 0;
-        QStringList unreached;
-        QStringList differing;
-        for (const QString& entry : actions)
+    QStringList reachable;
+    for (const QString& entry : actions)
+    {
+        const QStringList fields = an::tests::fixtures::baselineFields(entry);
+        if (fields.size() >= 8 && !fields[7].isEmpty())
         {
-            const QStringList fields = an::tests::fixtures::baselineFields(entry);
-            if (fields.size() < 8 || fields[7].isEmpty())
-            {
-                continue; // in no menu of 1.1
-            }
-            ++reachable;
-            const std::string id = fields[0].toStdString();
-            const QAction* const catalogued = core().actions().action(id);
-            const std::optional<bool> offered = shell().offeredEnabled(id);
-            if (catalogued == nullptr || !offered.has_value())
-            {
-                unreached.append(fields[0]);
-            }
-            else if (*offered != catalogued->isEnabled())
-            {
-                differing.append(fields[0]);
-            }
+            reachable.append(fields[0]); // in a menu of 1.1
         }
-        EXPECT_GT(reachable, 170) << state;
-        EXPECT_TRUE(unreached.isEmpty()) << state
-                                         << ", out of reach: " << unreached.join(QStringLiteral(", ")).toStdString();
-        EXPECT_TRUE(differing.isEmpty()) << state << ", not in the catalogue's state: "
-                                         << differing.join(QStringLiteral(", ")).toStdString();
-    };
+    }
+    ASSERT_GT(reachable.size(), 170);
 
-    compare("with no image");
+    // Each action's state, read where a person reaches it, in each state of the views.
+    std::vector<QStringList> states(reachable.size());
+    QStringList unreached;
+    const auto read = [&](const char* state) {
+        for (qsizetype index = 0; index < reachable.size(); ++index)
+        {
+            const std::string id = reachable[index].toStdString();
+            const std::optional<bool> offered = shell().offeredEnabled(id);
+            if (core().actions().action(id) == nullptr || !offered.has_value())
+            {
+                unreached.append(reachable[index] + QStringLiteral(" (") + QString::fromLatin1(state) +
+                                 QLatin1Char(')'));
+                states[static_cast<std::size_t>(index)].append(QStringLiteral("-"));
+                continue;
+            }
+            states[static_cast<std::size_t>(index)].append(*offered ? QStringLiteral("on") : QStringLiteral("off"));
+        }
+    };
+    read("with no image");
     ASSERT_NE(openNew(QStringLiteral("reach.fits")), nullptr);
     settle();
-    compare("with one image");
+    read("with one image");
+    const ProcessLaunch launch = shell().launchProcess(kBrightnessContrast);
+    ASSERT_NE(launch.window, nullptr) << launch.refusal.toStdString();
+    settle();
+    read("on a task's page");
+    EXPECT_TRUE(unreached.isEmpty()) << "out of reach: " << unreached.join(QStringLiteral(", ")).toStdString();
+
+    QStringList entries;
+    for (qsizetype index = 0; index < reachable.size(); ++index)
+    {
+        entries.append(reachable[index] + QStringLiteral(" | ") +
+                       states[static_cast<std::size_t>(index)].join(QStringLiteral(" | ")));
+    }
+    an::tests::fixtures::BaselineRecord held(QString::fromLatin1(kActionStatesPath), actionStatesPreamble());
+    EXPECT_TRUE(held.matches(QStringLiteral("states"), entries));
 }
 
 // A file opened joins the recent files, first.
