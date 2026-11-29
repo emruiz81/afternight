@@ -204,7 +204,8 @@ public:
     /// @return the ids whose value was not its default.
     QStringList resetToDefaults();
 
-    /// Applies changes to controls without a word, refused whole at the first one the panel cannot make.
+    /// Applies changes to controls without a word, made whole or not at all: at the first one the panel cannot make,
+    /// the panel is put back as it was before the first of them, and the call says why.
     [[nodiscard]] bool applyPatches(const std::vector<ExtensionPanelPatch>& patches, std::string* error = nullptr);
 
     /// Lets the readouts follow the parameters they read: a blend's shares, a value's words, a slope graph's vectors.

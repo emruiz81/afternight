@@ -228,6 +228,76 @@ TEST(ParamPanel, ARefusedDescriptionBuildsNothing)
     EXPECT_TRUE(panel.values().isEmpty());
 }
 
+// A choice whose entries are texts - each its own label and value - is built with every entry, and a patch of its
+// choices may state texts too.
+TEST(ParamPanel, AChoiceOfTextEntriesHasEveryEntry)
+{
+    ExtensionParamPanel panel;
+    buildFromCbor(panel, QCborMap{{QStringLiteral("variant"), QStringLiteral("native")},
+                                  {QStringLiteral("nodes"),
+                                   QCborArray{QCborMap{{QStringLiteral("kind"), QStringLiteral("choice")},
+                                                       {QStringLiteral("id"), QStringLiteral("mode")},
+                                                       {QStringLiteral("options"),
+                                                        QCborArray{QStringLiteral("Fast"), QStringLiteral("Best")}},
+                                                       {QStringLiteral("default"), QStringLiteral("Best")}}}}});
+    auto* mode = only<QComboBox>(panel, "anNativeParamComboBox");
+    ASSERT_NE(mode, nullptr);
+    ASSERT_EQ(mode->count(), 2) << "a choice of texts was built with no entry";
+    EXPECT_EQ(mode->itemText(1), QStringLiteral("Best"));
+    EXPECT_EQ(mode->currentData().toString(), QStringLiteral("Best"));
+
+    std::string error;
+    ASSERT_TRUE(
+        panel.applyPatches({{QStringLiteral("mode"), QStringLiteral("choices"),
+                             QCborArray{QStringLiteral("Slow"), QStringLiteral("Best"), QStringLiteral("Wild")}}},
+                           &error))
+        << error;
+    EXPECT_EQ(mode->count(), 3);
+}
+
+// Patches are made whole or not at all: one refused leaves the panel as it was before the first of them. A description
+// that cannot be built leaves the panel the one before it described.
+TEST(ParamPanel, PatchesAndDescriptionsAreRefusedWhole)
+{
+    ExtensionParamPanel panel;
+    buildFromList(panel, everyParameterKind());
+    const QCborMap before = panel.values();
+    const int entries = only<QComboBox>(panel, "anNativeParamComboBox")->count();
+    QCborArray slow;
+    slow.append(QCborArray{QStringLiteral("Slow"), QStringLiteral("slow")});
+    std::string error;
+    EXPECT_FALSE(panel.applyPatches(
+        {
+            {QStringLiteral("strength"), QStringLiteral("value"), 1.75},
+            {QStringLiteral("passes"), QStringLiteral("enabled"), false},
+            {QStringLiteral("note"), QStringLiteral("visible"), false},
+            {QStringLiteral("mode"), QStringLiteral("choices"), slow},
+            {QStringLiteral("nowhere"), QStringLiteral("value"), 1},
+        },
+        &error));
+    EXPECT_NE(error.find("'nowhere'"), std::string::npos) << error;
+    EXPECT_EQ(panel.values(), before) << "a refused batch changed a value";
+    EXPECT_TRUE(panel.control(QStringLiteral("passes"))->isEnabledTo(&panel)) << "a refused batch disabled a control";
+    EXPECT_TRUE(panel.control(QStringLiteral("note"))->isVisibleTo(&panel)) << "a refused batch hid a control";
+    EXPECT_EQ(only<QComboBox>(panel, "anNativeParamComboBox")->count(), entries)
+        << "a refused batch changed the choices";
+
+    // A widget tree whose table states rows as maps and no columns: valid, and not built.
+    ExtensionPanelDescription unbuilt;
+    QCborArray rows;
+    rows.append(QCborMap{{QStringLiteral("size"), 1}});
+    ASSERT_TRUE(
+        an::ui::extensions::panelDescriptionFromWidgetTree(QCborMap{{QStringLiteral("widget"), QStringLiteral("table")},
+                                                                    {QStringLiteral("id"), QStringLiteral("sizes")},
+                                                                    {QStringLiteral("rows"), rows}},
+                                                           &unbuilt, &error))
+        << error;
+    EXPECT_FALSE(panel.setDescription(unbuilt, &error));
+    ASSERT_TRUE(panel.description().has_value()) << "the panel lost the description it had";
+    EXPECT_EQ(panel.values(), before) << "the panel is not the one it was";
+    EXPECT_TRUE(panel.hasVisibleContent());
+}
+
 TEST(ParamPanel, AChangeSaysOneEvent)
 {
     for (const ExtensionParamPanel::EventDelivery delivery :

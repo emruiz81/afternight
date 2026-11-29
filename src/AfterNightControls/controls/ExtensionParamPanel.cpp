@@ -23,6 +23,8 @@
 
 #include <AfterNightEngine/Algorithms/Pointwise/ToneCurve.h>
 
+#include <QAbstractButton>
+#include <QAbstractSlider>
 #include <QCheckBox>
 #include <QComboBox>
 #include <QDoubleSpinBox>
@@ -35,6 +37,7 @@
 #include <QLineEdit>
 #include <QMouseEvent>
 #include <QPalette>
+#include <QPointer>
 #include <QPushButton>
 #include <QScrollArea>
 #include <QSignalBlocker>
@@ -48,9 +51,12 @@
 #include <QVBoxLayout>
 
 #include <algorithm>
+#include <array>
 #include <climits>
 #include <cmath>
+#include <optional>
 #include <utility>
+#include <vector>
 
 #include <verdigris/wobjectimpl.h>
 
@@ -828,16 +834,35 @@ bool ExtensionParamPanel::setDescription(const ExtensionPanelDescription& descri
         return false;
     }
 
+    // Refused whole: one that cannot be built leaves the panel the one before it described, its values as they were.
+    const std::optional<ExtensionPanelDescription> before = m_description;
+    const QCborMap valuesBefore = before.has_value() ? values() : QCborMap();
     clearControls();
     ++m_quiet;
     m_description = description;
     const bool built = build(*m_description, error);
-    --m_quiet;
     if (!built)
     {
         clearControls();
+        m_description = before;
+        if (m_description.has_value() && build(*m_description, nullptr))
+        {
+            for (auto it = valuesBefore.begin(); it != valuesBefore.end(); ++it)
+            {
+                (void)setValue(it.key().toString(), it.value());
+            }
+            --m_quiet;
+            updateReadouts();
+            updateConditions();
+            holdTextPlain(*this);
+            return false;
+        }
+        clearControls();
+        m_description.reset();
+        --m_quiet;
         return false;
     }
+    --m_quiet;
     updateReadouts();
     updateConditions();
     holdTextPlain(*this);
@@ -1683,6 +1708,12 @@ bool ExtensionParamPanel::build(const ExtensionPanelDescription& description, st
             applyTooltip(combo, tooltip);
             for (const QCborValue& option_value : listField(node, QStringLiteral("options")))
             {
+                // An entry is a [label, value] pair, or a text that is its own label and value.
+                if (option_value.isString())
+                {
+                    combo->addItem(option_value.toString(), option_value.toString());
+                    continue;
+                }
                 const QCborArray option = option_value.toArray();
                 if (option.size() >= 2)
                 {
@@ -2505,9 +2536,248 @@ void ExtensionParamPanel::flushWaitingEvents()
 
 // ---- Patches.
 
+namespace
+{
+/// What patches may change of a panel's controls - shown or hidden, enabled, tooltips, texts, a choice's entries, a
+/// number's range - taken before a batch of patches and put back when one of them is refused. A control's value is put
+/// back through the panel's own values. Only what changed is set again.
+class ControlsSnapshot
+{
+public:
+    explicit ControlsSnapshot(QWidget& root)
+    {
+        const QList<QWidget*> widgets = root.findChildren<QWidget*>();
+        m_taken.reserve(static_cast<std::size_t>(widgets.size()));
+        for (QWidget* const widget : widgets)
+        {
+            m_taken.push_back(take(*widget));
+        }
+    }
+
+    void restore() const
+    {
+        for (const Taken& taken : m_taken)
+        {
+            if (!taken.widget.isNull())
+            {
+                put(taken, *taken.widget);
+            }
+        }
+    }
+
+private:
+    struct Taken
+    {
+        QPointer<QWidget> widget;
+        bool hidden = false;
+        bool enabled = true;
+        QString toolTip;
+        QVariant configuredVisible;
+        std::optional<QString> text;
+        std::optional<QString> placeholder;
+        std::optional<bool> readOnly;
+        std::optional<bool> checked;
+        std::optional<std::array<double, 3>> range;
+        std::optional<std::vector<std::pair<QString, QVariant>>> entries;
+        int current = -1;
+        std::optional<QString> message;
+        std::optional<QString> title;
+        std::vector<QString> tabs;
+    };
+
+    [[nodiscard]] static Taken take(QWidget& widget)
+    {
+        Taken taken;
+        taken.widget = &widget;
+        taken.hidden = widget.isHidden();
+        taken.enabled = widget.isEnabled();
+        taken.toolTip = widget.toolTip();
+        taken.configuredVisible = widget.property("anExtensionUiConfiguredVisible");
+        if (const auto* label = qobject_cast<const QLabel*>(&widget))
+        {
+            taken.text = label->text();
+        }
+        else if (const auto* button = qobject_cast<const QAbstractButton*>(&widget))
+        {
+            taken.text = button->text();
+            if (button->isCheckable())
+            {
+                taken.checked = button->isChecked();
+            }
+        }
+        else if (const auto* edit = qobject_cast<const QLineEdit*>(&widget))
+        {
+            taken.placeholder = edit->placeholderText();
+            taken.readOnly = edit->isReadOnly();
+        }
+        else if (const auto* spin = qobject_cast<const QDoubleSpinBox*>(&widget))
+        {
+            taken.range = std::array<double, 3>{spin->minimum(), spin->maximum(), spin->singleStep()};
+        }
+        else if (const auto* whole = qobject_cast<const QSpinBox*>(&widget))
+        {
+            taken.range =
+                std::array<double, 3>{static_cast<double>(whole->minimum()), static_cast<double>(whole->maximum()),
+                                      static_cast<double>(whole->singleStep())};
+        }
+        else if (const auto* slider = qobject_cast<const QAbstractSlider*>(&widget))
+        {
+            taken.range =
+                std::array<double, 3>{static_cast<double>(slider->minimum()), static_cast<double>(slider->maximum()),
+                                      static_cast<double>(slider->singleStep())};
+        }
+        else if (const auto* combo = qobject_cast<const QComboBox*>(&widget))
+        {
+            std::vector<std::pair<QString, QVariant>> entries;
+            for (int index = 0; index < combo->count(); ++index)
+            {
+                entries.emplace_back(combo->itemText(index), combo->itemData(index));
+            }
+            taken.entries = std::move(entries);
+            taken.current = combo->currentIndex();
+        }
+        else if (const auto* tabs = qobject_cast<const QTabWidget*>(&widget))
+        {
+            for (int index = 0; index < tabs->count(); ++index)
+            {
+                taken.tabs.push_back(tabs->tabText(index));
+            }
+        }
+        if (const auto* banner = dynamic_cast<const an::ui::AnInfoBanner*>(&widget))
+        {
+            taken.message = banner->message();
+        }
+        else if (const auto* card = dynamic_cast<const an::ui::AnCardWidget*>(&widget))
+        {
+            taken.title = card->title();
+        }
+        else if (const auto* section = dynamic_cast<const an::ui::AnCollapsibleSection*>(&widget))
+        {
+            taken.title = section->title();
+        }
+        return taken;
+    }
+
+    static void put(const Taken& taken, QWidget& widget)
+    {
+        const QSignalBlocker quiet(&widget);
+        if (widget.property("anExtensionUiConfiguredVisible") != taken.configuredVisible)
+        {
+            widget.setProperty("anExtensionUiConfiguredVisible", taken.configuredVisible);
+        }
+        if (widget.isHidden() != taken.hidden)
+        {
+            widget.setHidden(taken.hidden);
+        }
+        if (widget.isEnabled() != taken.enabled)
+        {
+            widget.setEnabled(taken.enabled);
+        }
+        if (widget.toolTip() != taken.toolTip)
+        {
+            widget.setToolTip(taken.toolTip);
+        }
+        if (auto* label = qobject_cast<QLabel*>(&widget);
+            label != nullptr && taken.text && label->text() != *taken.text)
+        {
+            label->setText(*taken.text);
+        }
+        else if (auto* button = qobject_cast<QAbstractButton*>(&widget))
+        {
+            if (taken.text && button->text() != *taken.text)
+            {
+                button->setText(*taken.text);
+            }
+            if (taken.checked && button->isChecked() != *taken.checked)
+            {
+                button->setChecked(*taken.checked);
+            }
+        }
+        else if (auto* edit = qobject_cast<QLineEdit*>(&widget))
+        {
+            if (taken.placeholder && edit->placeholderText() != *taken.placeholder)
+            {
+                edit->setPlaceholderText(*taken.placeholder);
+            }
+            if (taken.readOnly && edit->isReadOnly() != *taken.readOnly)
+            {
+                edit->setReadOnly(*taken.readOnly);
+            }
+        }
+        else if (auto* spin = qobject_cast<QDoubleSpinBox*>(&widget); spin != nullptr && taken.range)
+        {
+            spin->setRange((*taken.range)[0], (*taken.range)[1]);
+            spin->setSingleStep((*taken.range)[2]);
+        }
+        else if (auto* whole = qobject_cast<QSpinBox*>(&widget); whole != nullptr && taken.range)
+        {
+            whole->setRange(static_cast<int>((*taken.range)[0]), static_cast<int>((*taken.range)[1]));
+            whole->setSingleStep(static_cast<int>((*taken.range)[2]));
+        }
+        else if (auto* slider = qobject_cast<QAbstractSlider*>(&widget); slider != nullptr && taken.range)
+        {
+            slider->setRange(static_cast<int>((*taken.range)[0]), static_cast<int>((*taken.range)[1]));
+            slider->setSingleStep(static_cast<int>((*taken.range)[2]));
+        }
+        else if (auto* combo = qobject_cast<QComboBox*>(&widget); combo != nullptr && taken.entries)
+        {
+            bool same = combo->count() == static_cast<int>(taken.entries->size());
+            for (int index = 0; same && index < combo->count(); ++index)
+            {
+                same = combo->itemText(index) == (*taken.entries)[static_cast<std::size_t>(index)].first &&
+                       combo->itemData(index) == (*taken.entries)[static_cast<std::size_t>(index)].second;
+            }
+            if (!same)
+            {
+                combo->clear();
+                for (const auto& [text, data] : *taken.entries)
+                {
+                    combo->addItem(text, data);
+                }
+            }
+            if (combo->currentIndex() != taken.current)
+            {
+                combo->setCurrentIndex(taken.current);
+            }
+        }
+        else if (auto* tabs = qobject_cast<QTabWidget*>(&widget))
+        {
+            for (int index = 0; index < tabs->count() && index < static_cast<int>(taken.tabs.size()); ++index)
+            {
+                if (tabs->tabText(index) != taken.tabs[static_cast<std::size_t>(index)])
+                {
+                    tabs->setTabText(index, taken.tabs[static_cast<std::size_t>(index)]);
+                }
+            }
+        }
+        if (auto* banner = dynamic_cast<an::ui::AnInfoBanner*>(&widget);
+            banner != nullptr && taken.message && banner->message() != *taken.message)
+        {
+            banner->setMessage(*taken.message);
+        }
+        else if (auto* card = dynamic_cast<an::ui::AnCardWidget*>(&widget);
+                 card != nullptr && taken.title && card->title() != *taken.title)
+        {
+            card->setTitle(*taken.title);
+        }
+        else if (auto* section = dynamic_cast<an::ui::AnCollapsibleSection*>(&widget);
+                 section != nullptr && taken.title && section->title() != *taken.title)
+        {
+            section->setTitle(*taken.title);
+        }
+    }
+
+    std::vector<Taken> m_taken;
+};
+
+} // namespace
+
 bool ExtensionParamPanel::applyPatches(const std::vector<ExtensionPanelPatch>& patches, std::string* error)
 {
     ++m_quiet;
+    // Made whole or not at all: what the patches may change is taken first, and put back when one of them is refused.
+    const QCborMap valuesBefore = values();
+    const ControlsSnapshot controlsBefore(*this);
     bool applied = true;
     bool valueChanged = false;
     for (const ExtensionPanelPatch& patch : patches)
@@ -2518,6 +2788,15 @@ bool ExtensionParamPanel::applyPatches(const std::vector<ExtensionPanelPatch>& p
             break;
         }
         valueChanged = valueChanged || patch.property == QLatin1String("value");
+    }
+    if (!applied)
+    {
+        controlsBefore.restore();
+        for (auto it = valuesBefore.begin(); it != valuesBefore.end(); ++it)
+        {
+            (void)setValue(it.key().toString(), it.value());
+        }
+        valueChanged = true;
     }
     --m_quiet;
     if (valueChanged)
@@ -2645,10 +2924,15 @@ bool ExtensionParamPanel::applyPatch(const ExtensionPanelPatch& patch, std::stri
         std::vector<std::pair<QString, QVariant>> entries;
         for (const QCborValue& option : patch.value.toArray())
         {
+            if (option.isString())
+            {
+                entries.emplace_back(option.toString(), option.toString());
+                continue;
+            }
             if (!option.isArray() || option.toArray().size() < 2 || !option.toArray().at(0).isString() ||
                 !isPanelValue(option.toArray().at(1)))
             {
-                return refuse("states an entry that is not a [label, value] pair");
+                return refuse("states an entry that is neither a text nor a [label, value] pair");
             }
             entries.emplace_back(option.toArray().at(0).toString(), option.toArray().at(1).toVariant());
         }

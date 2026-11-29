@@ -5,6 +5,8 @@
 
 #include "controls/ExtensionPanelDescription.h"
 
+#include "controls/ExtensionUiSchemaUtils.h"
+
 #include <QCborArray>
 #include <QJsonObject>
 #include <QJsonValue>
@@ -617,7 +619,9 @@ std::vector<PanelKindSpec> buildKinds()
 
 [[nodiscard]] std::string quoted(const QString& text)
 {
-    return "'" + text.toStdString() + "'";
+    // No more than a name's length of it: an id of any length is not written whole into a refusal.
+    constexpr qsizetype kQuoted = 64;
+    return "'" + (text.size() > kQuoted ? text.left(kQuoted).toStdString() + "..." : text.toStdString()) + "'";
 }
 
 /// The node as an error names it: its kind and, when it has one, its id.
@@ -659,13 +663,23 @@ std::vector<PanelKindSpec> buildKinds()
     return {};
 }
 
+/// Whether a number is within what the panel holds: finite, and no larger than `kMaxMagnitude` below or above zero.
+[[nodiscard]] bool withinMagnitude(const double number)
+{
+    return std::isfinite(number) && std::abs(number) <= static_cast<double>(kMaxMagnitude);
+}
+
 [[nodiscard]] bool isScalar(const QCborValue& value)
 {
-    if (value.isBool() || value.isInteger() || value.isString())
+    if (value.isBool() || value.isString())
     {
         return true;
     }
-    return value.isDouble() && std::isfinite(value.toDouble());
+    if (value.isInteger())
+    {
+        return withinMagnitude(static_cast<double>(value.toInteger()));
+    }
+    return value.isDouble() && withinMagnitude(value.toDouble());
 }
 
 /// The checks of one field's value against its spec. Each returns why the value is refused, or empty.
@@ -734,7 +748,13 @@ private:
         {
             return "is not a number";
         }
-        return std::isfinite(*number) ? std::string() : "is not a finite number";
+        if (!std::isfinite(*number))
+        {
+            return "is not a finite number";
+        }
+        return withinMagnitude(*number)
+                   ? std::string()
+                   : "is past the bound of " + std::to_string(kMaxMagnitude) + " below or above zero";
     }
 
     [[nodiscard]] static std::string integer(const QCborValue& value)
@@ -765,7 +785,18 @@ private:
     {
         if (m_value.isString())
         {
-            return text(m_value, limit(kMaxShortText));
+            if (std::string problem = text(m_value, limit(kMaxShortText)); !problem.empty())
+            {
+                return problem;
+            }
+            // Read as the panel reads it: an expression it cannot parse would never show or enable its control.
+            const QString expression = m_value.toString().trimmed();
+            if (!expression.isEmpty() && expression != QLatin1String("always") &&
+                !an::ui::extensions::schema_utils::parseSchemaCondition(expression).has_value())
+            {
+                return "is not an expression the panel reads: " + quoted(expression);
+            }
+            return {};
         }
         if (!m_value.isMap())
         {
@@ -1191,7 +1222,8 @@ public:
 
     [[nodiscard]] bool nodes(const std::vector<PanelNode>& nodes, const int depth)
     {
-        if (depth > kMaxDepth)
+        // A level is too deep when it holds a node: a leaf at the deepest level has nothing under it.
+        if (!nodes.empty() && depth > kMaxDepth)
         {
             return refuse("groups nest deeper than " + std::to_string(kMaxDepth));
         }
@@ -1269,7 +1301,8 @@ private:
         }
         if (kind->role == PanelKindRole::Parameter)
         {
-            const QString id = node.id();
+            // As the tree reads it: the spaces around an id are no part of it.
+            const QString id = node.id().trimmed();
             if (!id.isEmpty() && !m_values.insert(id).second)
             {
                 return refuse("two values are named " + quoted(id));
@@ -1780,7 +1813,8 @@ bool panelDescriptionFromWidgetTree(const QCborMap& root, ExtensionPanelDescript
         return false;
     }
     PanelNode node;
-    if (!readWidgetNode(root, 0, &node, error))
+    // The root is at the first level, as a description's roots are.
+    if (!readWidgetNode(root, 1, &node, error))
     {
         return false;
     }

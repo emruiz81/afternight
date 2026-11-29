@@ -21,6 +21,7 @@ past its bound, a range whose least is above its most, a choice with no entries.
 | console text | 262144 | The characters of a console's text. |
 | entries of a choice | 1024 | The entries of a choice, a combo box or a button group. |
 | entries of a list | 4096 | The entries of any other list: points, ranges, rows. |
+| magnitude of a number | 2147483647 | The largest a number may be, below as above zero: what an int holds. |
 
 ## A process window's list of parameters
 

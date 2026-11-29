@@ -139,6 +139,8 @@ inline constexpr int kMaxConsoleText = 262144;
 inline constexpr int kMaxOptions = 1024;
 /// The entries of any other list: points, ranges, rows, columns, numbers.
 inline constexpr int kMaxEntries = 4096;
+/// The largest a number may be, below as above zero: what an int holds.
+inline constexpr int kMaxMagnitude = 2147483647;
 } // namespace panel_limits
 
 /// One node: a kind, the fields it states and, for a group, what it holds.

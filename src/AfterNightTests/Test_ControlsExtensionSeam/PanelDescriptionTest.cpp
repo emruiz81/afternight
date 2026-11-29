@@ -218,6 +218,91 @@ TEST(PanelDescription, TooManyControlsAreRefused)
     EXPECT_NE(refusalOf(descriptionOf({deepest})).find("nest deeper"), std::string::npos);
 }
 
+// The deepest a description may nest is the same for its reader and its validator: a leaf at the deepest level, under
+// groups nested to it, is taken by both; one a level deeper is refused - of a description's own form as of a widget
+// tree, whose root is at the first level as a description's roots are.
+TEST(PanelDescription, TheDeepestLevelIsTheSameForTheReaderAndTheValidator)
+{
+    const auto nested = [](const int levels, const char* key) {
+        QCborMap deepest{{QString::fromLatin1(key), QStringLiteral("checkbox")}};
+        for (int level = 1; level < levels; ++level)
+        {
+            deepest = QCborMap{{QString::fromLatin1(key), QStringLiteral("column")},
+                               {QStringLiteral("children"), QCborArray{deepest}}};
+        }
+        return deepest;
+    };
+    std::string error;
+    ExtensionPanelDescription read;
+    ASSERT_TRUE(panelDescriptionFromCbor(descriptionOf({nested(panel_limits::kMaxDepth, "kind")}), &read, &error))
+        << error;
+    EXPECT_TRUE(validatePanelDescription(read, &error)) << "a leaf at the deepest level: " << error;
+    ExtensionPanelDescription tree;
+    ASSERT_TRUE(panelDescriptionFromWidgetTree(nested(panel_limits::kMaxDepth, "widget"), &tree, &error)) << error;
+    EXPECT_TRUE(validatePanelDescription(tree, &error)) << "a widget tree's leaf at the deepest level: " << error;
+
+    EXPECT_NE(refusalOf(descriptionOf({nested(panel_limits::kMaxDepth + 1, "kind")})).find("deeper"),
+              std::string::npos);
+    ExtensionPanelDescription deeper;
+    EXPECT_FALSE(panelDescriptionFromWidgetTree(nested(panel_limits::kMaxDepth + 1, "widget"), &deeper, &error))
+        << "a widget tree a level deeper was read";
+}
+
+// A refusal quotes at most a name's length of what it names: an id of thousands of characters is not written whole
+// into the reason a host is told and the log keeps.
+TEST(PanelDescription, ARefusalQuotesAtMostANamesLengthOfAnId)
+{
+    QCborMap reversed = floatNode(QString(5000, QLatin1Char('x')));
+    reversed.insert(QStringLiteral("min"), 2.0);
+    const std::string refusal = refusalOf(descriptionOf({reversed}));
+    EXPECT_FALSE(refusal.empty());
+    EXPECT_LT(refusal.size(), 400u) << refusal.size() << " characters";
+}
+
+// A number is at most what an int holds, below as above zero: a range of a float past it is refused, as a whole number
+// past it is.
+TEST(PanelDescription, ANumberPastTheMagnitudeIsRefused)
+{
+    QCborMap huge = floatNode(QStringLiteral("strength"));
+    huge.insert(QStringLiteral("max"), 1.0e300);
+    EXPECT_NE(refusalOf(descriptionOf({huge})).find("past the bound"), std::string::npos);
+    QCborMap low = floatNode(QStringLiteral("strength"));
+    low.insert(QStringLiteral("min"), -1.0e12);
+    EXPECT_NE(refusalOf(descriptionOf({low})).find("past the bound"), std::string::npos);
+    QCborMap held = floatNode(QStringLiteral("strength"));
+    held.insert(QStringLiteral("max"), 2.0e9);
+    ExtensionPanelDescription read;
+    std::string error;
+    EXPECT_TRUE(panelDescriptionFromCbor(descriptionOf({held}), &read, &error)) << error;
+}
+
+// Two values whose ids differ only by the spaces around them are two values of one name, as the tree that trims them
+// reads them.
+TEST(PanelDescription, IdsAreComparedAsTheTreeTrimsThem)
+{
+    EXPECT_NE(refusalOf(descriptionOf({floatNode(QStringLiteral("strength")), floatNode(QStringLiteral(" strength "))}))
+                  .find("two values are named"),
+              std::string::npos);
+}
+
+// A condition is read as the panel reads it: an expression it cannot parse is refused, with what it is; one it parses,
+// and the default `always`, are taken.
+TEST(PanelDescription, AConditionThePanelCannotReadIsRefused)
+{
+    QCborMap unread = floatNode(QStringLiteral("strength"));
+    unread.insert(QStringLiteral("visible_when"), QStringLiteral("strength is high"));
+    EXPECT_NE(refusalOf(descriptionOf({unread})).find("not an expression the panel reads"), std::string::npos);
+    for (const char* read : {"mode == 'best'", "strength > 0.5", "always"})
+    {
+        SCOPED_TRACE(read);
+        QCborMap node = floatNode(QStringLiteral("strength"));
+        node.insert(QStringLiteral("visible_when"), QString::fromLatin1(read));
+        ExtensionPanelDescription description;
+        std::string error;
+        EXPECT_TRUE(panelDescriptionFromCbor(descriptionOf({node}), &description, &error)) << error;
+    }
+}
+
 TEST(PanelDescription, TooLongATextIsRefused)
 {
     QCborMap label = floatNode(QStringLiteral("strength"));
@@ -465,6 +550,8 @@ QStringList limitEntries()
         entry("console text", limits::kMaxConsoleText, "The characters of a console's text."),
         entry("entries of a choice", limits::kMaxOptions, "The entries of a choice, a combo box or a button group."),
         entry("entries of a list", limits::kMaxEntries, "The entries of any other list: points, ranges, rows."),
+        entry("magnitude of a number", limits::kMaxMagnitude,
+              "The largest a number may be, below as above zero: what an int holds."),
     };
 }
 

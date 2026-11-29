@@ -16,6 +16,7 @@ long text | 8192 | The characters of a prose text: a banner's message, a tooltip
 console text | 262144 | The characters of a console's text.
 entries of a choice | 1024 | The entries of a choice, a combo box or a button group.
 entries of a list | 4096 | The entries of any other list: points, ranges, rows.
+magnitude of a number | 2147483647 | The largest a number may be, below as above zero: what an int holds.
 
 [parameters]
 float | parameter | - | double | A real number: a spin box beside a slider.
