@@ -40,6 +40,7 @@
 #include "commands/CommandIndex.h"
 #include "core/ApplicationContext.h"
 #include "core/ApplicationCore.h"
+#include "core/ShellExit.h"
 #include "core/ApplicationEvents.h"
 #include "projects/ProjectHistoryBinder.h"
 #include "projects/ProjectLayoutStore.h"
@@ -857,52 +858,14 @@ ObservatoryWindow::~ObservatoryWindow()
         }
         impl.workspaceWindows.clear();
     }
-    core.extensions().cancelBackgroundWork();
-    core.extensions().stopSessions();
-
-    // The process windows go before the stores they read: each stops what it still runs, the thread pool is drained
-    // while every window is still there, only then are they deleted.
-    const std::vector<TopLevelProcessBaseControl*> open = core.openProcesses().snapshot();
-    std::vector<QPointer<TopLevelProcessBaseControl>> openProcesses(open.begin(), open.end());
-    an::ui::destroyProcessWindowsAtExit(openProcesses);
-    // A floating task's window goes after its process, as a process window's own window would: the process was stopped,
-    // the work drained and the process deleted while the window still held it.
-    impl.taskWindows.clear();
-    impl.floatingProcessNames.clear();
-
-    // The stores go after the windows that read them.
-    core.closeStores();
-
-    // The work handed to this window and not run yet goes with it.
-    core.discardPendingEvents();
-    core.setEventTarget(nullptr);
-
-    // The context is the core's: this window takes back what it handed it, and the windows destroyed after it - its
-    // children - find no context.
-    if (an::ui::shell::ApplicationContext* const context = core.context())
-    {
-        context->setDependencies({});
-        if (an::ui::appContext() == context)
-        {
-            an::ui::clearAppContext();
-        }
-    }
-
-    // The services answer through this window no more, and the views still listed go with it.
-    an::ui::shell::ViewService& views = core.viewService();
-    views.setHooks({});
-    views.clearTaskSubject();
-    views.manager().clear();
-    core.dialogService().setHooks({});
-    core.fileDrops().setHooks({});
-    core.extensions().setHooks({});
-    core.actionState().setHooks({});
-    core.processMenus().setHooks({});
+    // The core is given back in the order it needs (the shell core's `endShellWindow`). A floating task's window goes
+    // after its process, as a process window's own window would: the process was stopped, the work drained and the
+    // process deleted while the window still held it.
+    an::ui::shell::endShellWindow(core, [&impl]() {
+        impl.taskWindows.clear();
+        impl.floatingProcessNames.clear();
+    });
     core.processMenus().unsubscribe(impl.processMenusSubscription);
-    core.actionBindings().setTargets({});
-    // The actions are the core's: the window gives them back before its base class deletes its children.
-    core.actions().release();
-    core.setEngineSessionProvider(nullptr);
 }
 
 void ObservatoryWindow::buildRegions()

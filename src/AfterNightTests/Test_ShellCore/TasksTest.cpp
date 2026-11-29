@@ -21,6 +21,7 @@
 #include "core/ApplicationContext.h"
 #include "core/ApplicationCore.h"
 #include "core/ApplicationEvents.h"
+#include "core/ShellExit.h"
 #include "services/OpenProcessRegistry.h"
 #include "tasks/FloatingTaskSize.h"
 #include "tasks/RunEndNotices.h"
@@ -1087,4 +1088,33 @@ TEST(RunEndNotices, ImagesThatLandAreSaidOnce)
               QStringLiteral("3 images opened in Workspace 2"));
     EXPECT_EQ(an::ui::shell::landedText({QStringLiteral("master"), QStringLiteral("map")}, QString()),
               QStringLiteral("2 images opened"));
+}
+
+// A shell's window that goes ends the core's hold in the order the core needs: the process windows stop and go while
+// the stores are open, what the shell does after them runs then, the stores close only after, the work handed to the
+// window goes, and the views still listed go.
+TEST_F(TasksFixture, AShellWindowThatGoesEndsTheCoresHoldInOrder)
+{
+    ImageViewControl* const view = viewOf(QStringLiteral("going"));
+    ASSERT_NE(view, nullptr);
+    const QPointer<TopLevelProcessBaseControl> process(processOn(view, "Going Process"));
+    ASSERT_EQ(m_core.openProcesses().snapshot().size(), 1u);
+    ASSERT_NE(m_core.globalSettingsStore(), nullptr);
+
+    bool processGoneThen = false;
+    bool storesOpenThen = false;
+    an::ui::shell::endShellWindow(m_core, [&]() {
+        processGoneThen = process.isNull();
+        storesOpenThen = m_core.globalSettingsStore() != nullptr;
+    });
+    EXPECT_TRUE(processGoneThen) << "what the shell does after the process windows ran before they went";
+    EXPECT_TRUE(storesOpenThen) << "the stores closed before the process windows went";
+    EXPECT_TRUE(process.isNull());
+    EXPECT_TRUE(m_core.openProcesses().snapshot().empty());
+    EXPECT_EQ(m_core.globalSettingsStore(), nullptr) << "the stores stayed open";
+    EXPECT_EQ(m_core.eventTarget(), nullptr);
+    // The context the core made as it was initialized is taken out of the global with it, which the application's
+    // teardown holds (`ApplicationTeardown.TheWindowTakesItsContextDownAndTheSessionShutsDownCleanly`): this suite's
+    // core is never initialized.
+    EXPECT_TRUE(m_core.viewService().getListOfViewControls().empty()) << "a view is still listed";
 }
