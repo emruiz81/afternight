@@ -1862,6 +1862,7 @@ sources Test_ShellCore
     header   src/AfterNightControls/widgets/PresentationBridge.h
     header   src/AfterNightControls/widgets/ViewPresentation.h
     header   src/AfterNightControls/app/ActionLookup.h
+    header   src/AfterNightControls/app/AppLifecycleCoordinator.h
     header   src/AfterNightControls/app/ApplicationStorage.h
     header   src/AfterNightControls/app/CatalogDownloadService.h
     header   src/AfterNightControls/app/GaiaCatalogSettings.h
