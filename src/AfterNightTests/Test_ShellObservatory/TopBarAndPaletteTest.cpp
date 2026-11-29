@@ -12,6 +12,8 @@
 #include "chrome/MenuBarOnAlt.h"
 #include "chrome/PaletteField.h"
 #include "chrome/TopBar.h"
+#include "pages/TaskPage.h"
+#include "tasks/TaskPresenter.h"
 #include "pages/WorkspacePage.h"
 #include "workspaces/WorkspaceHost.h"
 
@@ -25,8 +27,10 @@
 #include "commands/CommandIndex.h"
 #include "components/AnBreadcrumb.h"
 #include "components/AnCommandPalette.h"
+#include "controls/ImageViewCompanions.h"
 #include "controls/ImageViewControl.h"
 #include "controls/KDDockWidgetsHelper.h"
+#include "controls/ProcessPageLayout.h"
 #include "controls/TopLevelProcessBaseControl.h"
 #include "core/ApplicationCore.h"
 #include "services/FavoriteProcessesModel.h"
@@ -39,12 +43,16 @@
 
 #include <QAction>
 #include <QApplication>
+#include <QDialogButtonBox>
 #include <QElapsedTimer>
 #include <QImage>
 #include <QLineEdit>
 #include <QMenu>
 #include <QMenuBar>
+#include <QPointer>
 #include <QSet>
+#include <QSpinBox>
+#include <QSignalSpy>
 #include <QStackedWidget>
 #include <QThreadPool>
 #include <QToolButton>
@@ -577,6 +585,134 @@ TEST_F(NewShortcuts, CtrlWIsTheObservatoryShellsAlone)
                 << entry.toStdString();
         }
     }
+}
+
+// Every shortcut 1.1's main window answered is answered by the running window: the action the record names is one of
+// the window's own, carries the key in the record's context, and no other action of the window takes the same key -
+// two would leave Qt firing neither. The zoom keys, pressed on a view with the menu bar hidden, zoom it.
+TEST_F(NewShortcuts, TheWindowAnswersEveryShortcutOf1_1)
+{
+    const an::tests::fixtures::BaselineRecord record(QString::fromLatin1(an::tests::app::kShortcutInventoryPath),
+                                                     an::tests::app::shortcutInventoryPreamble());
+    const QStringList entries = record.entries(QString::fromLatin1(an::tests::app::kWindowShortcutsSection));
+    ASSERT_GE(entries.size(), 9);
+    const QList<QAction*> own = window().actions();
+    int answered = 0;
+    for (const QString& entry : entries)
+    {
+        const QStringList fields = an::tests::fixtures::baselineFields(entry);
+        ASSERT_GE(fields.size(), 4) << entry.toStdString();
+        if (fields[2] != QStringLiteral("action"))
+        {
+            continue; // a shortcut of 1.1's Home, which the Observatory's Home answers on its own field
+        }
+        SCOPED_TRACE(entry.toStdString());
+        const QKeySequence key = QKeySequence::fromString(fields[0], QKeySequence::PortableText);
+        QAction* const action = core().actions().action(fields[3].toStdString());
+        ASSERT_NE(action, nullptr) << fields[3].toStdString() << " is not in the catalogue";
+        EXPECT_TRUE(own.contains(action)) << "the window does not hold the action, so its key is not the window's";
+        EXPECT_TRUE(action->shortcuts().contains(key)) << "the action does not carry " << fields[0].toStdString();
+        const Qt::ShortcutContext context =
+            fields[1] == QStringLiteral("application") ? Qt::ApplicationShortcut : Qt::WindowShortcut;
+        EXPECT_EQ(action->shortcutContext(), context);
+        QStringList takers;
+        for (QAction* const other : own)
+        {
+            if (other != action && other->shortcuts().contains(key))
+            {
+                takers.append(other->objectName());
+            }
+        }
+        EXPECT_TRUE(takers.isEmpty()) << "the key is also taken by " << takers.join(QStringLiteral(", ")).toStdString();
+        ++answered;
+    }
+    EXPECT_GE(answered, 9);
+
+    // Pressed for real, through the window, with the menu bar hidden.
+    ImageViewControl* const view = openView(QStringLiteral("keys-of-1-1"));
+    ASSERT_NE(view, nullptr);
+    settle();
+    ASSERT_FALSE(window().menuBarOnAlt().isShown());
+    const float fitted = view->getCurrentZoom();
+    QTest::keyClick(&window(), Qt::Key_0, Qt::ControlModifier);
+    settle();
+    const float actual = view->getCurrentZoom();
+    QTest::keyClick(&window(), Qt::Key_Plus, Qt::ControlModifier);
+    settle();
+    EXPECT_GT(view->getCurrentZoom(), actual) << "Ctrl++ did not zoom in (fitted at " << fitted << ")";
+    QTest::keyClick(&window(), Qt::Key_Minus, Qt::ControlModifier);
+    QTest::keyClick(&window(), Qt::Key_Minus, Qt::ControlModifier);
+    settle();
+    EXPECT_LT(view->getCurrentZoom(), actual) << "Ctrl+- did not zoom out";
+}
+
+// The keys 2.0 adds do what they say, pressed in the window: Ctrl+Shift+N switches Night on and off, Esc gives a
+// maximized view back to its place, Ctrl+W closes the active image, and Ctrl+Enter applies the task shown.
+TEST_F(NewShortcuts, TheNewKeysDoWhatTheySayWhenPressed)
+{
+    ASSERT_FALSE(an::ui::nightModeSet());
+    QTest::keyClick(&window(), Qt::Key_N, Qt::ControlModifier | Qt::ShiftModifier);
+    settle();
+    EXPECT_TRUE(an::ui::nightModeSet()) << "Ctrl+Shift+N did not switch Night on";
+    QTest::keyClick(&window(), Qt::Key_N, Qt::ControlModifier | Qt::ShiftModifier);
+    settle();
+    EXPECT_FALSE(an::ui::nightModeSet()) << "Ctrl+Shift+N did not switch Night off";
+
+    ImageViewControl* const view = openView(QStringLiteral("keys-new"));
+    ASSERT_NE(view, nullptr);
+    settle();
+    view->switchMaximized();
+    settle();
+    ASSERT_TRUE(view->isMaximized());
+    QTest::keyClick(&window(), Qt::Key_Escape);
+    settle();
+    EXPECT_FALSE(view->isMaximized()) << "Esc left the view maximized";
+
+    // An image never saved is asked about as it closes, and the question is answered as a person answers it.
+    const QPointer<ImageViewControl> closing(view);
+    core().viewService().setActiveImageViewControl(view);
+    auto question = std::make_shared<an::tests::app::Answered>();
+    const std::shared_ptr<an::tests::app::WindowPoll> answering = an::tests::app::answerWhenShown(
+        [question](QWidget* box) { return an::tests::app::pressYesOrOk(box, question.get()); });
+    QTest::keyClick(&window(), Qt::Key_W, Qt::ControlModifier);
+    (void)an::tests::app::processEventsUntil([&closing]() {
+        QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
+        return closing.isNull();
+    });
+    answering->ended = true;
+    settle();
+    EXPECT_TRUE(closing.isNull()) << "Ctrl+W did not close the active image";
+
+    ImageViewControl* const target = openView(QStringLiteral("keys-new-target"));
+    ASSERT_NE(target, nullptr);
+    settle();
+    ASSERT_NE(target->viewHistory(), nullptr);
+    ASSERT_FALSE(target->viewHistory()->hasUndo());
+    ASSERT_TRUE(core().processLaunch().launch("tone_brightness.actionAdjustBrightness_Contrast"));
+    settle();
+    ASSERT_TRUE(window().isTaskPageShown());
+    an::ui::observatory::TaskPage* const page = window().taskPage(window().shownTask());
+    ASSERT_NE(page, nullptr);
+    // Off its identity, as a person moves it, so the page offers Apply; the key is pressed where the focus is, in it.
+    auto* const brightness = page->findChild<QSpinBox*>(QStringLiteral("brightnessValue"));
+    ASSERT_NE(brightness, nullptr);
+    brightness->setValue(51);
+    // The question the close asked took the window's activation with it: a key reaches a shortcut of an active window.
+    (void)an::tests::app::activateWindow(window());
+    brightness->setFocus();
+    TopLevelProcessBaseControl* const task =
+        window().taskPresenter()->model().task(window().shownTask())->process.data();
+    ASSERT_NE(task, nullptr);
+    ASSERT_NE(task->pageLayout(), nullptr);
+    ASSERT_TRUE(an::tests::app::processEventsUntil([task]() {
+        const QAbstractButton* const offered = task->pageLayout()->footerButton(QDialogButtonBox::Apply);
+        return offered != nullptr && offered->isEnabled();
+    })) << "the page does not offer Apply off its identity";
+    QWidget* const focused = QApplication::focusWidget() != nullptr ? QApplication::focusWidget() : &window();
+    ASSERT_TRUE(task->isAncestorOf(focused)) << "the focus is not in the page";
+    QTest::keyClick(focused, Qt::Key_Return, Qt::ControlModifier);
+    EXPECT_TRUE(an::tests::app::processEventsUntil([target]() { return target->viewHistory()->hasUndo(); }, 20000))
+        << "Ctrl+Enter applied nothing to the task's image";
 }
 
 // The time from Ctrl+K to the palette painted, the median of twenty opens. Measured, never asserted, and only when

@@ -484,7 +484,7 @@ capability help.all
 capability keys.existing
     title        Every 1.1 shortcut
     shared       KeyboardActionsTest.ShortcutsAreConfiguredOnMenuActions, HomeQuickActions.OpenFilesTooltipNamesItsShortcut, FrameSourceTab.CtrlFFocusesSearch
-    observatory  ObservatoryWindow.ShortcutsWorkWithTheMenuBarHidden, NewShortcuts.DoNotCollideWithTheRecordedOnes
+    observatory  ObservatoryWindow.ShortcutsWorkWithTheMenuBarHidden, NewShortcuts.TheWindowAnswersEveryShortcutOf1_1, NewShortcuts.DoNotCollideWithTheRecordedOnes
 
 capability keys.palette
     title        Ctrl+K
@@ -494,7 +494,7 @@ capability keys.palette
 capability keys.new
     title        Esc, Ctrl+Enter, Ctrl+Shift+N, Ctrl+W, F6
     shared
-    observatory  NewShortcuts.DoNotCollideWithTheRecordedOnes, NewShortcuts.CtrlWIsTheObservatoryShellsAlone, Night.ToggleRepaintsEverythingRed, RegionFocus.F6AndShiftF6MoveThroughTheRegionsInOrderAndBack
+    observatory  NewShortcuts.TheNewKeysDoWhatTheySayWhenPressed, NewShortcuts.DoNotCollideWithTheRecordedOnes, NewShortcuts.CtrlWIsTheObservatoryShellsAlone, RegionFocus.F6AndShiftF6MoveThroughTheRegionsInOrderAndBack
 
 # ---- Added by the design
 
