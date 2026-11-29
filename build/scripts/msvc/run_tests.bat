@@ -12,7 +12,17 @@ if defined AFTERNIGHT_WRITE_BASELINE_RECORDS (
 set "CONFIG=%~1"
 if "%CONFIG%"=="" set "CONFIG=release"
 if /I not "%CONFIG%"=="release" if /I not "%CONFIG%"=="debug" (
-    echo Usage: run_tests.bat [release^|debug]
+    echo Usage: run_tests.bat [release^|debug] [--native-look]
+    exit /b 2
+)
+:: --native-look runs the cases that hold that text fits - which skip under the suites' platform, whose box font is no
+:: font a person sees - under the native one, every suite filtered to them.
+set "NATIVE_LOOK=%~2"
+if /I "%NATIVE_LOOK%"=="--native-look" (
+    set "QT_QPA_PLATFORM=windows"
+    set "GTEST_FILTER=WindowLook.*:PageLayout.*:ProcessPageLayout.*:SmallWindow.*:EveryReadoutCardOpen.*:DisplaySizes.*:Scaling.*:FullPages.*:*.NoControlIsClipped"
+) else if not "%NATIVE_LOOK%"=="" (
+    echo Usage: run_tests.bat [release^|debug] [--native-look]
     exit /b 2
 )
 set "BIN_DIR=..\..\..\bin\msvc\%CONFIG%"

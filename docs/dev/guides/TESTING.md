@@ -222,7 +222,8 @@ control shown that lies outside its parent, a button, a field or a box smaller t
 its longest item and a label too small for its text, `unsizedScrollContents` every scroll area whose content is shorter
 than its width needs, and `textIsMeasured` tells the box font apart. A case asserts the scroll areas under any
 platform and what is clipped only where text is measured, reporting itself skipped otherwise
-(`ExtensionManagerPage.NoControlIsClipped`, `SettingsDialog.NoControlIsClipped`). A window's least size is asserted
+(`ExtensionManagerPage.NoControlIsClipped`, `SettingsDialog.NoControlIsClipped`); on Windows,
+`run_tests.bat release --native-look` runs every such case under the native platform (`LOCAL_VALIDATION.md`). A window's least size is asserted
 under any platform where the window states it and nothing sizes it again (the Settings dialog), and only where text
 is measured for a window that is sized for the look as it is first shown (the Extensions dialog, an extension's
 settings): under the box font what such a window holds needs more than the window states, and it takes what it

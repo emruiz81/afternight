@@ -141,6 +141,15 @@ Test_EngineGmicAdapter.exe
 Run affected benchmark suites and the runner's dry-run in Release. Record the compiler version,
 configuration, suite counts, checker results and benchmark bundle with the change.
 
+The cases that hold that text fits - `SmallWindow.*`, `DisplaySizes.*`, `FullPages.*`, `Scaling.*`, the clipping halves
+of `WindowLook.*` and `PageLayout.*`, the `NoControlIsClipped` cases - skip under the suites' platform on this host,
+whose box font is no font a person sees, and Linux asserts them under `offscreen`. Run them under the native platform
+after a change to what a window, a page or the readout holds, and at each gate, and record the counts:
+
+```text
+build\scripts\msvc\run_tests.bat release --native-look
+```
+
 ### The functional conformance campaign
 
 A change to what the registry covers runs the whole campaign rather than the affected part:
