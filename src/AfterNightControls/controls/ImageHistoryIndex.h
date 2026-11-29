@@ -317,6 +317,10 @@ struct HistoryEntry
     std::size_t stepsMoved = 0u;
     std::size_t stepsCopied = 0u;
 
+    /// The steps whose files were to go into the home and could not: they stay in the history's own directory, which
+    /// goes when its view closes.
+    std::size_t stepsNotMoved = 0u;
+
     /// The bytes of the files that went into the home.
     std::uint64_t bytesMoved = 0u;
 

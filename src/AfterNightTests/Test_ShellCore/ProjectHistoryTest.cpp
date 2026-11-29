@@ -622,6 +622,44 @@ TEST_F(ProjectHistory, MoveInKeepsEveryStep)
     EXPECT_EQ(readHistoryIndex(leftDirectory)->steps.front().name, QStringLiteral("Stretch"));
 }
 
+// What a history's entry into the project came to is said, each thing once and naming the file: a file changed outside
+// AfterNight, steps not found, and steps whose files could not be moved in - which, kept in the session's folder, go
+// when the image closes. An entry with nothing to say says nothing, nor does a history that did not enter: a second
+// view of an image goes on with a history of its own, as it is meant to.
+TEST_F(ProjectHistory, WhatAHistorysEntryCameToIsSaid)
+{
+    const QString name = QStringLiteral("M42.fits");
+    an::ui::history::HistoryEntry quiet;
+    quiet.entered = true;
+    quiet.stepsMoved = 3u;
+    EXPECT_TRUE(ProjectHistoryBinder::noticesFor(quiet, name).isEmpty());
+
+    an::ui::history::HistoryEntry notMoved = quiet;
+    notMoved.stepsNotMoved = 2u;
+    notMoved.problem = QStringLiteral("the step file 'x' could not be moved");
+    const QStringList saidOfTwo = ProjectHistoryBinder::noticesFor(notMoved, name);
+    ASSERT_EQ(saidOfTwo.size(), 1) << "steps whose files did not move into the project were said nowhere";
+    EXPECT_TRUE(saidOfTwo.front().startsWith(name + QStringLiteral(": 2 steps"))) << saidOfTwo.front().toStdString();
+    EXPECT_TRUE(saidOfTwo.front().contains(QStringLiteral("could not be moved into the project")));
+    EXPECT_TRUE(saidOfTwo.front().contains(QStringLiteral("until the image is closed")));
+    notMoved.stepsNotMoved = 1u;
+    EXPECT_TRUE(ProjectHistoryBinder::noticesFor(notMoved, name).front().contains(QStringLiteral(": 1 step of")));
+
+    an::ui::history::HistoryEntry notEntered;
+    notEntered.problem = QStringLiteral("another view of this image keeps its history");
+    EXPECT_TRUE(ProjectHistoryBinder::noticesFor(notEntered, name).isEmpty())
+        << "a history that went on with a view of its own was said";
+
+    an::ui::history::HistoryEntry all = notMoved;
+    all.detached = true;
+    all.stepsLeftOut = 1u;
+    const QStringList saidOfAll = ProjectHistoryBinder::noticesFor(all, name);
+    ASSERT_EQ(saidOfAll.size(), 3);
+    EXPECT_TRUE(saidOfAll[0].contains(QStringLiteral("changed outside AfterNight")));
+    EXPECT_TRUE(saidOfAll[1].contains(QStringLiteral("could not be found")));
+    EXPECT_TRUE(saidOfAll[2].contains(QStringLiteral("could not be moved into the project")));
+}
+
 // A history is compacted to what it says it frees, whether a view has it open or not, and what it keeps is the state
 // the image was left at.
 TEST_F(ProjectHistory, CompactKeepsTheCurrentStateAndFreesWhatItSays)

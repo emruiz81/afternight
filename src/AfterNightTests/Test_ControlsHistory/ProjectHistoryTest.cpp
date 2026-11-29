@@ -764,6 +764,45 @@ TEST_F(ProjectHistory, MoveInKeepsEveryStep)
     expectSameStep(before[1], stepStateOf(*view.image));
 }
 
+// A step whose file cannot go into the home - here the home holds a folder under its name - is counted among the
+// steps that did not move, said in the entry's problem, and still undone to from where it is; the others move.
+TEST_F(ProjectHistory, AStepWhoseFileCannotBeMovedIsCountedAndStaysWhereItIs)
+{
+    FakeHistoryView view;
+    view.image = makeImage(session(), 8, 6, 1, baseOf(0u));
+    ImageHistoryTracker tracker(view, session(), nullptr, temporary());
+    tracker.registerInitialStep("opened");
+    ASSERT_TRUE(edit(tracker, view, baseOf(1u), "First"));
+    ASSERT_TRUE(edit(tracker, view, baseOf(2u), "Second"));
+    tracker.waitAllAsyncJobsDone();
+    const StepState first = stateOfStep(tracker, 1u);
+
+    const std::filesystem::path own = fsPath(QString::fromStdString(tracker.snapshotDirectory()));
+    std::vector<std::filesystem::path> files;
+    for (const std::filesystem::directory_entry& entry : std::filesystem::directory_iterator(own))
+    {
+        files.push_back(entry.path());
+    }
+    ASSERT_EQ(files.size(), 3u);
+    std::sort(files.begin(), files.end());
+    // The file of one step meets a folder of its name in the home: it can be neither renamed nor copied there.
+    const std::filesystem::path there = fsPath(homeDirectory());
+    std::filesystem::create_directories(there / files[1].filename() / "taken");
+
+    const HistoryEntry entry = enter(tracker, home());
+    ASSERT_TRUE(entry.entered);
+    EXPECT_EQ(entry.stepsMoved, 2u);
+    EXPECT_EQ(entry.stepsNotMoved, 1u) << "a step whose file did not move was not counted";
+    EXPECT_TRUE(entry.problem.contains(QStringLiteral("could not be moved"))) << entry.problem.toStdString();
+    EXPECT_TRUE(std::filesystem::exists(files[1])) << "the step that did not move lost its file";
+    EXPECT_TRUE(std::filesystem::is_directory(there / files[1].filename()));
+
+    // Every step is still undone to.
+    ASSERT_TRUE(tracker.undoStep());
+    ASSERT_TRUE(settleRestore(tracker));
+    expectSameStep(first, stepStateOf(*view.image));
+}
+
 TEST_F(ProjectHistory, AcrossVolumesAStepIsCopiedAndTheOriginalRemovedAfter)
 {
     const std::filesystem::path from = m_Temporary.path() / "step.xisf";

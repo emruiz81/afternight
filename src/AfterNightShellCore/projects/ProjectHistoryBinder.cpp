@@ -199,31 +199,17 @@ struct ProjectHistoryBinder::Impl
         return id;
     }
 
-    /// What the person is told of a history that entered the project.
+    /// What the person is told of a history that entered the project, or could not.
     void entered(const an::ui::history::HistoryEntry& entry, const QString& fileName) const
     {
-        if (!entry.entered)
+        if (!entry.problem.isEmpty())
         {
-            if (!entry.problem.isEmpty())
-            {
-                LOG_WARNING("The undo history of '{}' is not kept in the project: {}", fileName.toStdString(),
-                            entry.problem.toStdString());
-            }
-            return;
+            LOG_WARNING("The undo history of '{}' in the project: {}", fileName.toStdString(),
+                        entry.problem.toStdString());
         }
-        if (entry.detached)
+        for (const QString& notice : ProjectHistoryBinder::noticesFor(entry, fileName))
         {
-            say(QStringLiteral("%1: %2").arg(
-                fileName, translated("This file changed outside AfterNight; its earlier history is kept and "
-                                     "can be opened as images or deleted")));
-        }
-        if (entry.stepsLeftOut > 0u)
-        {
-            say(entry.stepsLeftOut == 1u
-                    ? translated("%1: 1 step of its undo history could not be found and was left out.").arg(fileName)
-                    : translated("%1: %2 steps of its undo history could not be found and were left out.")
-                          .arg(fileName)
-                          .arg(entry.stepsLeftOut));
+            say(notice);
         }
     }
 
@@ -407,6 +393,46 @@ QString ProjectHistoryBinder::imageOf(const ImageViewControl& view) const
 {
     const auto found = m_impl->watches.find(const_cast<ImageViewControl*>(&view));
     return found != m_impl->watches.end() ? found->second->imageId : QString();
+}
+
+QStringList ProjectHistoryBinder::noticesFor(const an::ui::history::HistoryEntry& entry, const QString& fileName)
+{
+    QStringList notices;
+    // A history that did not enter goes on in the session's folder, which is what a second view of an image the
+    // project keeps the history of is meant to do: it is said nowhere.
+    if (!entry.entered)
+    {
+        return notices;
+    }
+    if (entry.detached)
+    {
+        notices.append(QStringLiteral("%1: %2").arg(
+            fileName, translated("This file changed outside AfterNight; its earlier history is kept and "
+                                 "can be opened as images or deleted")));
+    }
+    if (entry.stepsLeftOut > 0u)
+    {
+        notices.append(
+            entry.stepsLeftOut == 1u
+                ? translated("%1: 1 step of its undo history could not be found and was left out.").arg(fileName)
+                : translated("%1: %2 steps of its undo history could not be found and were left out.")
+                      .arg(fileName)
+                      .arg(entry.stepsLeftOut));
+    }
+    if (entry.stepsNotMoved > 0u)
+    {
+        // A step that did not move stays in the session's folder: it is undone to while the image is open, and goes
+        // with the folder when it closes.
+        notices.append(entry.stepsNotMoved == 1u
+                           ? translated("%1: 1 step of its undo history could not be moved into the project; it is "
+                                        "kept until the image is closed.")
+                                 .arg(fileName)
+                           : translated("%1: %2 steps of its undo history could not be moved into the project; they "
+                                        "are kept until the image is closed.")
+                                 .arg(fileName)
+                                 .arg(entry.stepsNotMoved));
+    }
+    return notices;
 }
 
 std::uint64_t ProjectHistoryBinder::historyBytesOf(const std::vector<ImageViewControl*>& views)

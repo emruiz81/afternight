@@ -12,6 +12,7 @@
 #include "controls/ImageHistoryIndex.h"
 
 #include <QString>
+#include <QStringList>
 
 #include <cstdint>
 #include <functional>
@@ -100,6 +101,11 @@ public:
 
     /// The bytes the files of the views' undo steps take: what moving their history into a project moves.
     [[nodiscard]] static std::uint64_t historyBytesOf(const std::vector<ImageViewControl*>& views);
+
+    /// What the person is told of an image's history that entered the project: one line for each thing to say - a
+    /// file changed outside AfterNight, the steps whose files were not found, the steps whose files could not be moved
+    /// in - each naming the file. A history that did not enter is told nothing.
+    [[nodiscard]] static QStringList noticesFor(const an::ui::history::HistoryEntry& entry, const QString& fileName);
 
     /// What compacting the history of an image of the open project would remove: asked of the view that has the image
     /// open, or measured in the project's folder on a worker.

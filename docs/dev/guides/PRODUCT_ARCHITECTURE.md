@@ -665,7 +665,10 @@ knows homes and nothing of projects.
   recorded from that moment are written there, through the home's compression, and the steps the history already
   has go in as the caller says (`StepsMove`): moved - `moveStepFile` renames a file on one volume and copies it
   across volumes, removing the original only once the copy is whole, under a lock a read of a step shares - or left
-  with the session, in which case the index lists what was recorded since.
+  with the session, in which case the index lists what was recorded since. A step whose file cannot go in - a volume
+  without room, a name taken - stays in the history's own directory and is still undone to, and the entry counts it
+  (`HistoryEntry::stepsNotMoved`). The binder says it (`ProjectHistoryBinder::noticesFor`): that directory goes
+  when the view closes, so the person would otherwise lose the steps without a word.
 - **One history keeps a directory at a time.** The history that enters a directory claims it, and it is that
   history's until its last write there has landed. Another history is refused it: a second view of the same file
   goes on with a history of the session's, and never reads, sweeps or writes the first view's steps

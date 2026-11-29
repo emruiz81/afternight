@@ -1990,6 +1990,7 @@ void ImageHistoryTracker::continueEntry(const std::shared_ptr<Entry>& entry, Hom
             if (!how.has_value())
             {
                 moved->problem = QStringLiteral("the step file '%1' could not be moved").arg(qtPathOf(from));
+                ++moved->stepsNotMoved;
                 continue;
             }
             if (snapshot->dropped())
@@ -2019,6 +2020,7 @@ void ImageHistoryTracker::continueEntry(const std::shared_ptr<Entry>& entry, Hom
                 {
                     entry->outcome.stepsMoved = moved->stepsMoved;
                     entry->outcome.stepsCopied = moved->stepsCopied;
+                    entry->outcome.stepsNotMoved = moved->stepsNotMoved;
                     entry->outcome.bytesMoved = moved->bytesMoved;
                     entry->outcome.problem = moved->problem;
                     (*self)->finishEntry(entry);
