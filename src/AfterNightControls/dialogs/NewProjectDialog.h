@@ -133,6 +133,11 @@ public:
     [[nodiscard]] QPushButton* createButton() const noexcept;
     [[nodiscard]] QPushButton* cancelButton() const noexcept;
 
+protected:
+    /// The gaps are the tokens', taken once the style has polished the dialog and at each change of style; the
+    /// margins are the style's own for a dialog.
+    bool event(QEvent* event) override;
+
 private:
     /// Reads what the fields state: the folder's line, the message and what the button offers.
     void refresh();

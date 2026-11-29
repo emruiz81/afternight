@@ -324,13 +324,13 @@ Seven rules of the source tree are held by cases that read the sources themselve
 
 | Case | Holds |
 |---|---|
-| `NoRawStdMinMaxCallsInSrc` | No source calls `std::min` or `std::max` by its bare name, which the Windows SDK's macros would expand |
+| `NoRawStdMinMaxCallsInSrc` | No source - an `.inl` among them - calls `std::min` or `std::max` by its bare name, which the Windows SDK's macros would expand |
 | `NoStyleSheetsInSrc` | The product sets and reads no stylesheet, names no stylesheet style and no `.qss` file, and the tree holds none: the look is painted from the design tokens |
 | `NoDefaultQSettingsInSrc` | The product makes no `QSettings` but the one `an::ui::applicationSettings()` returns: any other is the platform's native store, which no test storage root redirects |
 | `ShellsDoNotReachEachOther` | A shell is reached only by the application that composes it and the suites that drive it: no shell includes another's header, and neither the shell core, Controls, Processes nor a suite of theirs includes one |
 | `NoClassicProfileIsLeft` | No source names the Classic style profile of AfterNight 1.1's window, neither that window's library nor its suite is in the repository, and no source includes a header that went with them - the window's, its suite's and its parity driver's, the parts only it showed, Image Integration's window of a run's progress, and the switches that chose a path of AfterNight 1.x |
-| `NoLookLiteralsInShellsAndComponents` | In the shell core, the Observatory shell and `components/`, no colour and no font size is written as a literal: no `QColor` made from numbers, a name or a string (as a temporary, a variable, `QColor::from...` or `qRgb`), no Qt colour constant but `Qt::transparent`, no `"#RRGGBB"` string, no point or pixel size set from a number |
-| `TokensAreNotCachedInConstructors` | In the shell core, the Observatory shell and `components/`, no constructor - its initializers, its body and a lambda made there - calls `tokens()` or the dark or light set: a part reads them where it paints, sizes itself or is polished |
+| `NoLookLiteralsInShellsAndComponents` | In the interface - the shell core, the Observatory shell, `components/`, Controls' `controls/`, `app/`, `widgets/` and `dialogs/`, the processes, the application and the full extension host - but the older sources it names as keeping 1.1's look (`keptLookSources()`), no colour and no font size is written as a literal: no `QColor` made from numbers, a name or a string (as a temporary, a variable, `QColor::from...` or `qRgb`), no Qt colour constant but `Qt::transparent`, no `"#RRGGBB"` string, no point or pixel size set from a number |
+| `TokensAreNotCachedInConstructors` | In the same trees but the older sources it names (`keptConstructorSources()`), no constructor - its initializers, its body and a lambda made there - calls `tokens()` or the dark or light set: a part reads them where it paints, sizes itself or is polished |
 
 `NoStyleSheetsInSrc` and `NoDefaultQSettingsInSrc` read the product and not the test tree, whose cases read a widget's stylesheet to prove it empty and
 make settings files of their own in temporary folders; and they read code, not comments, so a comment may name what

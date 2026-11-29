@@ -757,7 +757,16 @@ ExtensionParamPanel::ExtensionParamPanel(QWidget* parent) : QWidget(parent), m_b
 {
     m_layout = new QVBoxLayout(this);
     m_layout->setContentsMargins(0, 0, 0, 0);
-    m_layout->setSpacing(an::ui::tokens().spacing.sm);
+}
+
+bool ExtensionParamPanel::event(QEvent* event)
+{
+    const bool handled = QWidget::event(event);
+    if ((event->type() == QEvent::Polish || event->type() == QEvent::StyleChange) && m_layout != nullptr)
+    {
+        m_layout->setSpacing(an::ui::tokens().spacing.sm);
+    }
+    return handled;
 }
 
 ExtensionParamPanel::~ExtensionParamPanel()

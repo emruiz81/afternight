@@ -386,8 +386,9 @@ that cannot be captured again, and a checked-in record is never regenerated ("Th
 - **No QSS.** `setStyleSheet()` is forbidden project-wide (`SourceGuards.NoStyleSheetsInSrc`). No hardcoded
   colors/spacing/radii/fonts —
   resolve through `an::ui::tokens()`, and call it *inside* `paintEvent()` (never cache it in the
-  constructor) so theme switches apply; in the shell core and `components/` the guards
-  `SourceGuards.NoLookLiteralsInShellsAndComponents` and `.TokensAreNotCachedInConstructors` hold both. Read
+  constructor) so theme switches apply; across the interface the guards
+  `SourceGuards.NoLookLiteralsInShellsAndComponents` and `.TokensAreNotCachedInConstructors` hold both, but in the
+  older sources each names as keeping 1.1's look - a new source is never one of them. Read
   `docs/dev/THEME_SYSTEM.md` before touching UI.
 - **Naming**: PascalCase is the convention for all new code — PascalCase types and enumerators,
   camelCase methods/locals, `m_` members, `k`-prefixed constants, PascalCase files. Add no new snake_case public API

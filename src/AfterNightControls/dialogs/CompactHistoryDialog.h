@@ -115,6 +115,11 @@ public:
     /// The images were compacted: the bytes freed.
     void compacted(quint64 bytesFreed) W_SIGNAL(compacted, bytesFreed);
 
+protected:
+    /// The gaps are the tokens', taken once the style has polished the dialog and at each change of style; the
+    /// margins are the style's own for a dialog.
+    bool event(QEvent* event) override;
+
 private:
     void replan();
     void compactAll();

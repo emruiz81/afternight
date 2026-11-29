@@ -15,6 +15,7 @@
 
 #include <QCheckBox>
 #include <QDir>
+#include <QEvent>
 #include <QHBoxLayout>
 #include <QLineEdit>
 #include <QLocale>
@@ -121,6 +122,9 @@ private:
 
 struct NewProjectDialog::Impl
 {
+    QVBoxLayout* column = nullptr;
+    QBoxLayout* inner = nullptr;
+    QHBoxLayout* buttons = nullptr;
     NewProjectOptions options;
     QLineEdit* name = nullptr;
     PathPickerWidget* location = nullptr;
@@ -145,10 +149,8 @@ NewProjectDialog::NewProjectDialog(NewProjectOptions options, QWidget* parent)
     setWindowTitle(tr("New Project"));
     setModal(true);
 
-    const DesignTokens& t = tokens();
     auto* column = new QVBoxLayout(this);
-    column->setContentsMargins(t.spacing.xl, t.spacing.lg, t.spacing.xl, t.spacing.lg);
-    column->setSpacing(t.spacing.md);
+    impl.column = column;
 
     // The name, which is the folder's.
     impl.name = new QLineEdit(this);
@@ -162,7 +164,7 @@ NewProjectDialog::NewProjectDialog(NewProjectOptions options, QWidget* parent)
     impl.location->setPath(QDir::toNativeSeparators(impl.options.location));
     auto* place = new QVBoxLayout();
     place->setContentsMargins(0, 0, 0, 0);
-    place->setSpacing(t.spacing.xs);
+    impl.inner = place;
     place->addWidget(new AnLabeledField(tr("Location"), impl.location, AnLabeledField::LabelPlacement::Above, this));
     impl.folder = new FolderLine(this);
     place->addWidget(impl.folder);
@@ -247,7 +249,7 @@ NewProjectDialog::NewProjectDialog(NewProjectOptions options, QWidget* parent)
 
     auto* buttons = new QHBoxLayout();
     buttons->setContentsMargins(0, 0, 0, 0);
-    buttons->setSpacing(t.spacing.sm);
+    impl.buttons = buttons;
     buttons->addStretch(1);
     impl.cancel = new QPushButton(tr("Cancel"), this);
     impl.cancel->setObjectName(QStringLiteral("newProjectCancel"));
@@ -268,6 +270,20 @@ NewProjectDialog::NewProjectDialog(NewProjectOptions options, QWidget* parent)
     resize(kWidth, kHeight);
     impl.name->setFocus();
     refresh();
+}
+
+bool NewProjectDialog::event(QEvent* event)
+{
+    const bool handled = QDialog::event(event);
+    if (event->type() == QEvent::Polish || event->type() == QEvent::StyleChange)
+    {
+        const DesignTokens& t = tokens();
+        Impl& impl = *m_impl;
+        impl.column->setSpacing(t.spacing.md);
+        impl.inner->setSpacing(t.spacing.xs);
+        impl.buttons->setSpacing(t.spacing.sm);
+    }
+    return handled;
 }
 
 NewProjectDialog::~NewProjectDialog() = default;

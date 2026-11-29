@@ -199,9 +199,14 @@ struct Finding
 
 // Every match of a pattern in the C and C++ sources under `src`, comments left out, the test tree read only when
 // asked: the file, the line and the line's text of each.
-QList<Finding> findingsInSources(const QString& root, const QRegularExpression& pattern, bool withTestTree)
+QList<Finding> findingsInSources(const QString& root, const QRegularExpression& pattern, bool withTestTree,
+                                 int* read = nullptr)
 {
     QList<Finding> findings;
+    if (read != nullptr)
+    {
+        *read = 0;
+    }
     const QDir rootFolder(root);
     QDirIterator sources(rootFolder.filePath(QStringLiteral("src")),
                          {QStringLiteral("*.cpp"), QStringLiteral("*.h"), QStringLiteral("*.hpp"),
@@ -222,6 +227,10 @@ QList<Finding> findingsInSources(const QString& root, const QRegularExpression& 
         }
         QString source = QString::fromUtf8(file.readAll());
         source.remove(QLatin1Char('\r'));
+        if (read != nullptr)
+        {
+            ++*read;
+        }
         const QString code = withoutComments(source);
         QRegularExpressionMatchIterator matches = pattern.globalMatch(code);
         if (!matches.hasNext())
@@ -250,13 +259,87 @@ QString described(const QList<Finding>& findings)
 }
 
 // The trees whose look is held to the design tokens: the shell core, which every shell is built on, the Observatory
-// shell and the reusable components. The theme's own tree is where the look is decided, and is not among them.
+// shell and the reusable components, and the rest of the interface - Controls' controls, services, widgets and dialogs,
+// the processes, the application and the full extension host - so that a part added anywhere in it is held from its
+// first line. The theme's own tree is where the look is decided, and is not among them.
 const QStringList& lookTrees()
 {
     static const QStringList trees{QStringLiteral("src/AfterNightShellCore/"),
                                    QStringLiteral("src/AfterNightShellObservatory/"),
-                                   QStringLiteral("src/AfterNightControls/components/")};
+                                   QStringLiteral("src/AfterNightControls/components/"),
+                                   QStringLiteral("src/AfterNightControls/controls/"),
+                                   QStringLiteral("src/AfterNightControls/app/"),
+                                   QStringLiteral("src/AfterNightControls/widgets/"),
+                                   QStringLiteral("src/AfterNightControls/dialogs/"),
+                                   QStringLiteral("src/AfterNightProcesses/"),
+                                   QStringLiteral("src/AfterNightApp/"),
+                                   QStringLiteral("src/AfterNightExtensionHost/")};
     return trees;
+}
+
+// The sources of those trees that still paint as AfterNight 1.1 painted them - a colour or a size of their own, taken
+// where they are made - which the guards name rather than read, until each is redrawn from the tokens. A source added
+// to the interface is never one of them.
+const QSet<QString>& keptLookSources()
+{
+    static const QSet<QString> sources{
+        QStringLiteral("src/AfterNightControls/controls/ImagePointSelectionController.cpp"),
+        QStringLiteral("src/AfterNightControls/controls/ImageSampleSelectionController.cpp"),
+        QStringLiteral("src/AfterNightControls/controls/ImageStarSelectionController.cpp"),
+        QStringLiteral("src/AfterNightControls/controls/ImageViewThemeColors.cpp"),
+        QStringLiteral("src/AfterNightControls/controls/LogViewerControl.cpp"),
+        QStringLiteral("src/AfterNightControls/controls/LogViewerSettingsControl.cpp"),
+        QStringLiteral("src/AfterNightControls/controls/ProcessButtonIcons.cpp"),
+        QStringLiteral("src/AfterNightControls/controls/annotation/AnnotationPicture.cpp"),
+        QStringLiteral("src/AfterNightControls/controls/drawing/DrawingCanvasController.cpp"),
+        QStringLiteral("src/AfterNightControls/controls/drawing/ShapeEngine.cpp"),
+        QStringLiteral("src/AfterNightControls/widgets/CurvesWidget.cpp"),
+        QStringLiteral("src/AfterNightControls/widgets/FeaturedFileCard.cpp"),
+        QStringLiteral("src/AfterNightControls/widgets/HistogramWidget.cpp"),
+        QStringLiteral("src/AfterNightControls/widgets/ImageViewWidget.cpp"),
+        QStringLiteral("src/AfterNightControls/widgets/SubStageIndicatorWidget.cpp"),
+        QStringLiteral("src/AfterNightControls/widgets/TableWidget.cpp"),
+        QStringLiteral("src/AfterNightProcesses/processes/ImageIntegration/tabs/RegistrationTabHelpers.cpp"),
+        QStringLiteral("src/AfterNightProcesses/processes/ImageIntegration/tabs/WorkflowHistoryDelegate.cpp"),
+        QStringLiteral("src/AfterNightProcesses/processes/ImageIntegration/ui_models/GroupTreeModel.cpp"),
+        QStringLiteral("src/AfterNightProcesses/processes/ImageIntegration/widgets/FrameQualityDashboard.cpp"),
+        QStringLiteral("src/AfterNightProcesses/processes/ImageIntegration/workflow/WorkflowArchiver.cpp"),
+        QStringLiteral(
+            "src/AfterNightProcesses/processes/PhotometricColorCalibration/PhotometricColorCalibrationProcess.cpp"),
+    };
+    return sources;
+}
+
+// The constructors of those trees, by their source, that read the design tokens as AfterNight 1.1's parts did, named
+// as `keptLookSources()` names its sources.
+const QSet<QString>& keptConstructorSources()
+{
+    static const QSet<QString> sources{
+        QStringLiteral("src/AfterNightControls/controls/AutostretchSettingsControl.cpp"),
+        QStringLiteral("src/AfterNightControls/controls/ExtensionNativeProcessWindow.cpp"),
+        QStringLiteral("src/AfterNightControls/controls/ImageAstrometryInfoControl.cpp"),
+        QStringLiteral("src/AfterNightControls/controls/NewSequenceControl.cpp"),
+        QStringLiteral("src/AfterNightControls/controls/PixelMathEditControl.cpp"),
+        QStringLiteral("src/AfterNightControls/controls/PlateSolveControl.cpp"),
+        QStringLiteral("src/AfterNightControls/controls/annotation/AnnotateImageControl.cpp"),
+        QStringLiteral("src/AfterNightControls/controls/drawing/DrawingToolbar.cpp"),
+        QStringLiteral("src/AfterNightControls/controls/settings/ExtensionSettingsSection.cpp"),
+        QStringLiteral("src/AfterNightControls/dialogs/CatalogDownloadDialog.cpp"),
+        QStringLiteral("src/AfterNightControls/dialogs/CatalogSearchDialog.cpp"),
+        QStringLiteral("src/AfterNightControls/widgets/ImagePreviewWidget.cpp"),
+        QStringLiteral("src/AfterNightProcesses/processes/GHTransformationProcess.cpp"),
+        QStringLiteral("src/AfterNightProcesses/processes/ImageIntegration/ImageIntegrationProcess.cpp"),
+        QStringLiteral("src/AfterNightProcesses/processes/ImageIntegration/dialogs/BlinkComparatorDialog.cpp"),
+        QStringLiteral("src/AfterNightProcesses/processes/ImageIntegration/dialogs/CometTrackingDialog.h"),
+        QStringLiteral("src/AfterNightProcesses/processes/ImageIntegration/dialogs/ManualRegistrationDialog.cpp"),
+        QStringLiteral("src/AfterNightProcesses/processes/ImageIntegration/tabs/RegistrationTab.cpp"),
+        QStringLiteral("src/AfterNightProcesses/processes/ImageIntegration/tabs/WorkflowProgressPipelineWidget.cpp"),
+        QStringLiteral("src/AfterNightProcesses/processes/ImageIntegration/widgets/FrameQualityDashboard.cpp"),
+        QStringLiteral("src/AfterNightProcesses/processes/PixelMathProcess.cpp"),
+        QStringLiteral(
+            "src/AfterNightProcesses/processes/SpectrophotometricColorCalibration/SpccProcessReadinessPanel.cpp"),
+    };
+    return sources;
 }
 
 // A C or C++ source of a guarded tree: its path from the repository's root, its text, and its text without comments.
@@ -443,9 +526,10 @@ TEST(SourceGuards, NoRawStdMinMaxCallsInSrc)
     QStringList violations;
 
     QDirIterator it(QDir(repoRoot).filePath(QStringLiteral("src")),
-                    {QStringLiteral("*.cpp"), QStringLiteral("*.h"), QStringLiteral("*.hpp"), QStringLiteral("*.cxx"),
-                     QStringLiteral("*.cc")},
+                    {QStringLiteral("*.cpp"), QStringLiteral("*.h"), QStringLiteral("*.hpp"), QStringLiteral("*.inl"),
+                     QStringLiteral("*.cxx"), QStringLiteral("*.cc")},
                     QDir::Files, QDirIterator::Subdirectories);
+    int read = 0;
     while (it.hasNext())
     {
         const QString path = it.next();
@@ -454,6 +538,7 @@ TEST(SourceGuards, NoRawStdMinMaxCallsInSrc)
         {
             continue;
         }
+        ++read;
 
         const QString content = QString::fromUtf8(file.readAll());
         const QRegularExpressionMatchIterator matches = rawMinMax.globalMatch(content);
@@ -467,6 +552,7 @@ TEST(SourceGuards, NoRawStdMinMaxCallsInSrc)
         }
     }
 
+    EXPECT_GT(read, 1000) << "the guard read too few sources to have read the tree";
     EXPECT_TRUE(violations.isEmpty()) << violations.join(QStringLiteral("\n")).toStdString();
 }
 
@@ -487,7 +573,8 @@ TEST(SourceGuards, NoLiteralHueEscapesNight)
         R"(\b(?:setColor|setPen|setBrush|QPen|QBrush)\s*\(\s*Qt::(?:white|yellow|magenta|cyan|green|blue|darkYellow|)"
         R"(darkMagenta|darkCyan|darkGreen|darkBlue|gray|darkGray|lightGray)\b|\bdarkTokens\s*\(\s*\))"));
     QList<Finding> unexpected;
-    for (const Finding& finding : findingsInSources(root, hue, false))
+    int read = 0;
+    for (const Finding& finding : findingsInSources(root, hue, false, &read))
     {
         if (finding.file.startsWith(QLatin1String("src/AfterNightControls/theme/AnDesignTokens.")))
         {
@@ -501,6 +588,7 @@ TEST(SourceGuards, NoLiteralHueEscapesNight)
         }
         unexpected.append(finding);
     }
+    EXPECT_GT(read, 1000) << "the guard read too few sources to have read the tree";
     EXPECT_TRUE(unexpected.isEmpty()) << "a colour that escapes Night's mapping; draw it through "
                                          "an::ui::colorAsShown(), or read the tokens in force:\n"
                                       << described(unexpected).toStdString();
@@ -513,7 +601,9 @@ TEST(SourceGuards, NoStyleSheetsInSrc)
 
     const QRegularExpression styleSheet(
         QStringLiteral(R"(\bsetStyleSheet\b|\bstyleSheet\s*\(|\bQStyleSheetStyle\b|\.qss\b)"));
-    const QList<Finding> findings = findingsInSources(root, styleSheet, false);
+    int read = 0;
+    const QList<Finding> findings = findingsInSources(root, styleSheet, false, &read);
+    EXPECT_GT(read, 1000) << "the guard read too few sources to have read the tree";
     EXPECT_TRUE(findings.isEmpty())
         << "a stylesheet in the product's sources; paint the widget from an::ui::tokens() instead, or give it a "
            "property the proxy style reads:\n"
@@ -557,7 +647,8 @@ TEST(SourceGuards, NoDefaultQSettingsInSrc)
         R"(\bQSettings\s+[A-Za-z_]\w*\s*[;({]|\bQSettings\s*[({]|\bnew\s+QSettings\b|<\s*QSettings\s*>\s*\()"));
     QList<Finding> unexpected;
     QStringList met;
-    for (const Finding& finding : findingsInSources(root, made, false))
+    int read = 0;
+    for (const Finding& finding : findingsInSources(root, made, false, &read))
     {
         const QString entry = finding.file + QStringLiteral(": ") + finding.text;
         if (allowed.contains(entry))
@@ -569,6 +660,7 @@ TEST(SourceGuards, NoDefaultQSettingsInSrc)
             unexpected.append(finding);
         }
     }
+    EXPECT_GT(read, 1000) << "the guard read too few sources to have read the tree";
     EXPECT_TRUE(unexpected.isEmpty())
         << "a QSettings the product makes itself; read and write the interface's settings through "
            "an::ui::applicationSettings() (app/ApplicationStorage.h) instead:\n"
@@ -694,8 +786,10 @@ TEST(SourceGuards, NoClassicProfileIsLeft)
         EXPECT_FALSE(rootFolder.exists(tree)) << tree.toStdString() << " is still in the repository";
     }
 
+    int read = 0;
     const QList<Finding> named =
-        findingsInSources(root, QRegularExpression(QStringLiteral(R"(\bStyleProfile\s*::\s*Classic\b)")), true);
+        findingsInSources(root, QRegularExpression(QStringLiteral(R"(\bStyleProfile\s*::\s*Classic\b)")), true, &read);
+    EXPECT_GT(read, 1000) << "the guard read too few sources to have read the tree";
     EXPECT_TRUE(named.isEmpty()) << "a source names the Classic style profile, which is gone; the Observatory profile "
                                     "is the only one:\n"
                                  << described(named).toStdString();
@@ -763,8 +857,17 @@ TEST(SourceGuards, NoLookLiteralsInShellsAndComponents)
 
     QList<Finding> findings;
     const QList<GuardedSource> sources = sourcesUnder(root, lookTrees());
+    QSet<QString> keptAndClean = keptLookSources();
     for (const GuardedSource& source : sources)
     {
+        if (keptLookSources().contains(source.file))
+        {
+            if (look.match(source.code).hasMatch())
+            {
+                keptAndClean.remove(source.file);
+            }
+            continue;
+        }
         QRegularExpressionMatchIterator matches = look.globalMatch(source.code);
         while (matches.hasNext())
         {
@@ -774,11 +877,14 @@ TEST(SourceGuards, NoLookLiteralsInShellsAndComponents)
         }
     }
 
-    EXPECT_GT(sources.size(), 20) << "the guard read too few sources to have read its trees";
+    EXPECT_GT(sources.size(), 600) << "the guard read too few sources to have read its trees";
     EXPECT_TRUE(findings.isEmpty())
-        << "a colour or a font size written as a literal in a shell or a component; read it from an::ui::tokens() - "
+        << "a colour or a font size written as a literal in the interface; read it from an::ui::tokens() - "
            "its colours, its metrics and its type scale - where the part paints or sizes itself:\n"
         << described(findings).toStdString();
+    EXPECT_TRUE(keptAndClean.isEmpty())
+        << "named as keeping 1.1's look and holding no literal - take it off the list: "
+        << QStringList(keptAndClean.cbegin(), keptAndClean.cend()).join(QStringLiteral(", ")).toStdString();
 }
 
 // In the shell core and the reusable components no constructor reads the design tokens: a colour, a size or a font
@@ -800,8 +906,10 @@ TEST(SourceGuards, TokensAreNotCachedInConstructors)
     QList<Finding> findings;
     int constructors = 0;
     const QList<GuardedSource> sources = sourcesUnder(root, lookTrees());
+    QSet<QString> keptAndClean = keptConstructorSources();
     for (const GuardedSource& source : sources)
     {
+        const bool kept = keptConstructorSources().contains(source.file);
         // Braces and parentheses inside a string are not code.
         const QString code = withoutComments(source.source, true);
         // Where each constructor's parameters open: Name::Name( anywhere, and Name( where a declaration may begin, for
@@ -840,6 +948,14 @@ TEST(SourceGuards, TokensAreNotCachedInConstructors)
             ++constructors;
             const QString inside = code.mid(definition->first, definition->second - definition->first);
             QRegularExpressionMatchIterator calls = tokensCall.globalMatch(inside);
+            if (kept)
+            {
+                if (calls.hasNext())
+                {
+                    keptAndClean.remove(source.file);
+                }
+                continue;
+            }
             while (calls.hasNext())
             {
                 const int line = lineAt(code, definition->first + calls.next().capturedStart());
@@ -849,9 +965,13 @@ TEST(SourceGuards, TokensAreNotCachedInConstructors)
         }
     }
 
-    EXPECT_GT(constructors, 20) << "the guard found too few constructors to have read its trees";
+    EXPECT_GT(constructors, 600) << "the guard found too few constructors to have read its trees";
+    EXPECT_TRUE(keptAndClean.isEmpty())
+        << "named as reading the tokens in a constructor and reading none - take it off "
+           "the list: "
+        << QStringList(keptAndClean.cbegin(), keptAndClean.cend()).join(QStringLiteral(", ")).toStdString();
     EXPECT_TRUE(findings.isEmpty())
-        << "the design tokens read in a constructor of a shell or a component; read them in paintEvent(), in "
+        << "the design tokens read in a constructor of the interface; read them in paintEvent(), in "
            "sizeHint(), or where the widget is polished or told of a change of style (QEvent::Polish, "
            "QEvent::StyleChange):\n"
         << described(findings).toStdString();
@@ -895,7 +1015,8 @@ TEST(SourceGuards, OnlyTheNamedUnitsReadTheActiveView)
         QStringLiteral(R"(\bgetActiveImageViewControl\s*\(|\bcurrentActiveViewControl\s*\()"));
     QList<Finding> unexpected;
     QSet<QString> met;
-    for (const Finding& finding : findingsInSources(root, activeView, false))
+    int read = 0;
+    for (const Finding& finding : findingsInSources(root, activeView, false, &read))
     {
         if (allowed.contains(finding.file))
         {
@@ -906,6 +1027,7 @@ TEST(SourceGuards, OnlyTheNamedUnitsReadTheActiveView)
             unexpected.append(finding);
         }
     }
+    EXPECT_GT(read, 1000) << "the guard read too few sources to have read the tree";
     EXPECT_TRUE(unexpected.isEmpty())
         << "the active view read where an action's handler means the view the actions act on; read "
            "IViewRegistry::getActionSubjectView() or process_utils::currentSubjectViewControl() instead:\n"

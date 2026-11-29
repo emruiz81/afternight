@@ -274,6 +274,8 @@ public:
 
 protected:
     bool eventFilter(QObject* watched, QEvent* event) override;
+    /// The gap between the panel's rows is the tokens', taken when the panel is polished and at each change of style.
+    bool event(QEvent* event) override;
 
 private:
     struct Built;

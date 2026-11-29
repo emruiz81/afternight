@@ -12,6 +12,7 @@
 
 #include <QButtonGroup>
 #include <QCheckBox>
+#include <QEvent>
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QPointer>
@@ -47,6 +48,9 @@ QString stepsText(const std::size_t steps)
 
 struct CompactHistoryDialog::Impl
 {
+    QVBoxLayout* column = nullptr;
+    QBoxLayout* inner = nullptr;
+    QHBoxLayout* buttons = nullptr;
     std::vector<CompactHistoryImage> images;
     Operation plan;
     Operation compact;
@@ -101,10 +105,8 @@ CompactHistoryDialog::CompactHistoryDialog(std::vector<CompactHistoryImage> imag
     setWindowTitle(tr("Compact History"));
     setModal(true);
 
-    const DesignTokens& t = tokens();
     auto* column = new QVBoxLayout(this);
-    column->setContentsMargins(t.spacing.xl, t.spacing.lg, t.spacing.xl, t.spacing.lg);
-    column->setSpacing(t.spacing.md);
+    impl.column = column;
 
     // Each image, its steps and their size.
     column->addWidget(new HomeText(HomeText::Role::Strong, tr("The undo history of the project's images"), this));
@@ -122,7 +124,7 @@ CompactHistoryDialog::CompactHistoryDialog(std::vector<CompactHistoryImage> imag
     auto* keep = new QButtonGroup(this);
     auto* stepsRow = new QHBoxLayout();
     stepsRow->setContentsMargins(0, 0, 0, 0);
-    stepsRow->setSpacing(t.spacing.sm);
+    impl.inner = stepsRow;
     impl.lastSteps = new QRadioButton(tr("The last"), this);
     impl.lastSteps->setObjectName(QStringLiteral("compactHistoryKeepLast"));
     impl.lastSteps->setChecked(true);
@@ -171,7 +173,7 @@ CompactHistoryDialog::CompactHistoryDialog(std::vector<CompactHistoryImage> imag
 
     auto* buttons = new QHBoxLayout();
     buttons->setContentsMargins(0, 0, 0, 0);
-    buttons->setSpacing(t.spacing.sm);
+    impl.buttons = buttons;
     buttons->addStretch(1);
     impl.cancel = new QPushButton(tr("Cancel"), this);
     impl.cancel->setObjectName(QStringLiteral("compactHistoryCancel"));
@@ -190,6 +192,20 @@ CompactHistoryDialog::CompactHistoryDialog(std::vector<CompactHistoryImage> imag
     QObject::connect(impl.setAside, &QCheckBox::toggled, this, [this]() { replan(); });
     QObject::connect(impl.unlistedBox, &QCheckBox::toggled, this, [this]() { replan(); });
     replan();
+}
+
+bool CompactHistoryDialog::event(QEvent* event)
+{
+    const bool handled = QDialog::event(event);
+    if (event->type() == QEvent::Polish || event->type() == QEvent::StyleChange)
+    {
+        const DesignTokens& t = tokens();
+        Impl& impl = *m_impl;
+        impl.column->setSpacing(t.spacing.md);
+        impl.inner->setSpacing(t.spacing.sm);
+        impl.buttons->setSpacing(t.spacing.sm);
+    }
+    return handled;
 }
 
 CompactHistoryDialog::~CompactHistoryDialog() = default;

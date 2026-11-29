@@ -1010,7 +1010,9 @@ Reasons:
 ### 2. No Hardcoded Colors
 
 **Never write literal color values** (hex, RGB, or named constants) in widget code. Always reference design tokens.
-In the shell core and `components/`, `SourceGuards.NoLookLiteralsInShellsAndComponents` (`Test_ImageIntegration`) fails a
+Across the interface - the shell core, the shell, `components/`, Controls' controls, services, widgets and dialogs,
+the processes, the application and the full extension host, but the older sources each guard names as keeping 1.1's
+look - `SourceGuards.NoLookLiteralsInShellsAndComponents` (`Test_ImageIntegration`) fails a
 `QColor` made from numbers, a name or a string, a Qt colour constant but `Qt::transparent`, a `"#RRGGBB"` string and a
 point or pixel size set from a number, and `SourceGuards.TokensAreNotCachedInConstructors` fails a `tokens()` call in a
 constructor there:
