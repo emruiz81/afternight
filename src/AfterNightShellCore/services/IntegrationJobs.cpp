@@ -27,7 +27,10 @@ std::vector<OpenIntegration> openIntegrations(const OpenProcessRegistry& open)
             found.push_back(OpenIntegration{.process = process,
                                             .databasePath = integration->sessionDatabasePath(),
                                             .session = integration->sessionName(),
-                                            .run = integration->runState()});
+                                            .run = integration->runState(),
+                                            .runProjectFolder = integration->runProject().has_value()
+                                                                    ? integration->runProject()->folder
+                                                                    : QString()});
         }
     }
     return found;

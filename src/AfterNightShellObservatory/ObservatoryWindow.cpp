@@ -51,6 +51,7 @@
 #include "services/FileDropHandler.h"
 #include "services/OpenProcessRegistry.h"
 #include "projects/ProjectStorage.h"
+#include "projects/ProjectWorkspaces.h"
 #include "services/IntegrationJobs.h"
 #include "services/ProcessLaunchService.h"
 #include "services/RecentFilesModel.h"
@@ -4677,43 +4678,24 @@ bool ObservatoryWindow::leaveProject()
     {
         return true;
     }
-    if (impl.layout->isRestoring())
+    const std::optional<an::ui::shell::ProjectLeaveRefusal> refused = an::ui::shell::projectLeaveRefusal(
+        impl.layout->isRestoring(), an::ui::shell::openIntegrations(impl.core.openProcesses()),
+        impl.core.projects().currentFolder());
+    if (refused == an::ui::shell::ProjectLeaveRefusal::ImagesStillOpening)
     {
-        // An arrangement half restored is not one to keep, and the images still opening would arrive with no project.
         showSnackbar(tr("The project's images are still opening"), tr("It can be closed once they are open"), QString(),
                      {});
         return false;
     }
-    // A run of one of the project's jobs writes into the project's folder and records there what it makes: the
-    // project is not left under it.
-    const QString folder = impl.core.projects().currentFolder();
-    for (TopLevelProcessBaseControl* const process : impl.core.openProcesses().snapshot())
+    if (refused == an::ui::shell::ProjectLeaveRefusal::IntegrationRunning)
     {
-        const auto* const integration = dynamic_cast<const ImageIntegrationProcess*>(process);
-        if (integration != nullptr && integration->runState().running() && integration->runProject().has_value() &&
-            QDir(integration->runProject()->folder) == QDir(folder))
-        {
-            showSnackbar(tr("An integration of this project is running"),
-                         tr("The project can be closed once the run has ended"), QString(), {});
-            return false;
-        }
+        showSnackbar(tr("An integration of this project is running"),
+                     tr("The project can be closed once the run has ended"), QString(), {});
+        return false;
     }
     (void)impl.layout->save();
     // Its images close with it, each asked about as Close asks; one the person keeps keeps the project.
-    std::vector<QPointer<ImageViewControl>> closing;
-    for (ImageViewControl* const view : impl.layout->projectViews())
-    {
-        closing.emplace_back(view);
-    }
-    for (const QPointer<ImageViewControl>& view : closing)
-    {
-        if (view.isNull() || !view->checkPendingChangesAndAskUserBeforeClosing() ||
-            !view->checkProcessAttachedAndAskUserBeforeClosing())
-        {
-            continue;
-        }
-        view->deepClose();
-    }
+    an::ui::shell::closeProjectImages(impl.layout->projectViews());
     const bool left = impl.layout->projectViews().empty();
     updateWorkspacePage();
     if (impl.core.viewService().getListOfViewControls().empty())
@@ -4746,30 +4728,20 @@ void ObservatoryWindow::takeProjectWorkspaces(const std::vector<an::ui::shell::P
             page->maximizedView()->switchMaximized();
         }
     }
-    const auto isListed = [&listed](const QString& id) {
-        return std::any_of(listed.begin(), listed.end(),
-                           [&id](const an::ui::shell::ProjectWorkspace& workspace) { return workspace.id == id; });
-    };
-    // The project's workspaces, each under the id its dock area is named by.
-    for (const an::ui::shell::ProjectWorkspace& workspace : listed)
+    // The project's workspaces, each under the id its dock area is named by, as the shell core plans them.
+    const an::ui::shell::ProjectWorkspacePlan plan = an::ui::shell::planProjectWorkspaces(model, listed);
+    for (const auto& [id, name] : plan.renamed)
     {
-        if (model.find(workspace.id) != nullptr)
-        {
-            (void)model.rename(workspace.id, workspace.name);
-        }
-        else
-        {
-            (void)host.createWithId(workspace.id, workspace.name);
-        }
+        (void)model.rename(id, name);
+    }
+    for (const auto& [id, name] : plan.made)
+    {
+        (void)host.createWithId(id, name);
     }
     // A workspace the project does not list goes. A view docked in it belongs to none of the project's, and floats.
     const std::vector<ImageViewControl*> views = impl.core.viewService().getListOfViewControls();
-    for (const QString& id : host.ids())
+    for (const QString& id : plan.closed)
     {
-        if (isListed(id))
-        {
-            continue;
-        }
         for (ImageViewControl* const view : host.dockedViews(id, views))
         {
             if (view != nullptr && view->getDockWidget() != nullptr)
@@ -4790,10 +4762,10 @@ void ObservatoryWindow::takeProjectWorkspaces(const std::vector<an::ui::shell::P
     // In the project's order, and free: the arrangement is put back into dock areas no lock holds, and the locks
     // follow it.
     int index = 0;
-    for (const an::ui::shell::ProjectWorkspace& workspace : listed)
+    for (const QString& id : plan.order)
     {
-        (void)model.move(workspace.id, index++);
-        lockWorkspace(workspace.id, false);
+        (void)model.move(id, index++);
+        lockWorkspace(id, false);
     }
     updateWorkspacePage();
     updateRail();
@@ -4828,11 +4800,7 @@ void ObservatoryWindow::dockRestoredView(ImageViewControl& view, const QString& 
     Impl& impl = *m_impl;
     WorkspaceHost& host = *impl.workspaces;
     KDDockWidgets::QtWidgets::DockWidget* const dock = view.getDockWidget();
-    QString workspace = workspaceId;
-    if (workspace.isEmpty() || host.model().find(workspace) == nullptr)
-    {
-        workspace = host.shown().isEmpty() ? host.current() : host.shown();
-    }
+    const QString workspace = an::ui::shell::restoredViewWorkspace(host.model(), workspaceId, host.shown());
     KDDockWidgets::QtWidgets::MainWindow* const area = host.mainWindow(workspace);
     if (dock == nullptr || area == nullptr)
     {

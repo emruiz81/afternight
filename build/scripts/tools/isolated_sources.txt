@@ -1903,6 +1903,7 @@ sources Test_ShellCore
     header   src/AfterNightShellCore/services/IntegrationJobs.h
     header   src/AfterNightControls/dialogs/CompactHistoryDialog.h
     header   src/AfterNightShellCore/projects/ProjectStorage.h
+    header   src/AfterNightShellCore/projects/ProjectWorkspaces.h
     header   src/AfterNightShellCore/tasks/RunEndNotices.h
     header   src/AfterNightTests/fixtures/ScopedNightMode.h
     header   src/AfterNightShellCore/views/WindowCaption.h

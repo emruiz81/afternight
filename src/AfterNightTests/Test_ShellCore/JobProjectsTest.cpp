@@ -12,6 +12,7 @@
 #include "projects/JobProjects.h"
 #include "projects/ProjectService.h"
 #include "projects/ProjectStorage.h"
+#include "projects/ProjectWorkspaces.h"
 #include "services/IntegrationJobs.h"
 
 #include "ShellCoreTestSupport.h"
@@ -688,4 +689,29 @@ TEST(ProjectStorage, TheCompactionOffersTheHistoriesThatKeepSomethingAndTheFrame
     open[1].run = an::ui::runningState(QStringLiteral("Calibrating"));
     EXPECT_TRUE(an::ui::shell::intermediateFramesInUse(open));
     EXPECT_FALSE(an::ui::shell::intermediateFramesInUse({}));
+}
+
+// A project is not left while its images are still opening, nor while a run of one of its jobs - an integration whose
+// run writes into the project's folder - is on its way; a run of another project's, or of none, does not hold it.
+TEST(ProjectWorkspaces, AProjectIsNotLeftUnderItsOpeningImagesNorUnderItsRunningJob)
+{
+    QTemporaryDir root;
+    ASSERT_TRUE(root.isValid());
+    const QString folder = QDir(root.path()).filePath(QStringLiteral("Veil"));
+    const QString other = QDir(root.path()).filePath(QStringLiteral("Orion"));
+    std::vector<an::ui::shell::OpenIntegration> open(2);
+    EXPECT_EQ(an::ui::shell::projectLeaveRefusal(false, open, folder), std::nullopt);
+    EXPECT_EQ(an::ui::shell::projectLeaveRefusal(true, open, folder),
+              std::optional(an::ui::shell::ProjectLeaveRefusal::ImagesStillOpening));
+    open[0].run = an::ui::runningState();
+    EXPECT_EQ(an::ui::shell::projectLeaveRefusal(false, open, folder), std::nullopt) << "a run of no project";
+    open[0].runProjectFolder = other;
+    EXPECT_EQ(an::ui::shell::projectLeaveRefusal(false, open, folder), std::nullopt) << "a run of another project";
+    open[1].runProjectFolder = QDir::toNativeSeparators(folder);
+    EXPECT_EQ(an::ui::shell::projectLeaveRefusal(false, open, folder), std::nullopt) << "a run that ended";
+    open[1].run = an::ui::runningState();
+    EXPECT_EQ(an::ui::shell::projectLeaveRefusal(false, open, folder),
+              std::optional(an::ui::shell::ProjectLeaveRefusal::IntegrationRunning));
+    EXPECT_EQ(an::ui::shell::projectLeaveRefusal(true, open, folder),
+              std::optional(an::ui::shell::ProjectLeaveRefusal::ImagesStillOpening));
 }

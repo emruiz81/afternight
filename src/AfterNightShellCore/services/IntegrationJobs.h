@@ -34,6 +34,9 @@ struct OpenIntegration
     QString databasePath;
     QString session;
     an::ui::ProcessRunState run;
+
+    /// The folder of the project its run writes into; empty when its run is of no project.
+    QString runProjectFolder;
 };
 
 /// Where jobs are read from: a session database, and the name of the project it is the database of, empty for the

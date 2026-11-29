@@ -6,6 +6,7 @@
 // told of every change.
 
 #include "views/WorkspaceModel.h"
+#include "projects/ProjectWorkspaces.h"
 
 #include <gtest/gtest.h>
 
@@ -301,4 +302,37 @@ TEST(WorkspaceModel, IncludesNoWidgetHeader)
             }
         }
     }
+}
+
+// A shell's workspaces become the ones a project lists: those it holds are renamed, the others made under the ids
+// listed, those the project does not list close, and the project's order is theirs; a project that lists none changes
+// nothing.
+TEST(ProjectWorkspaces, TheShellsWorkspacesBecomeTheOnesTheProjectLists)
+{
+    Model model;
+    const QString first = model.create(QStringLiteral("Lights"));
+    const QString second = model.create(QStringLiteral("Masters"));
+    const std::vector<an::ui::shell::ProjectWorkspace> listed = {
+        {.id = QStringLiteral("7"), .name = QStringLiteral("Stars")}, {.id = first, .name = QStringLiteral("Nebula")}};
+    const an::ui::shell::ProjectWorkspacePlan plan = an::ui::shell::planProjectWorkspaces(model, listed);
+    EXPECT_EQ(plan.renamed, (std::vector<std::pair<QString, QString>>{{first, QStringLiteral("Nebula")}}));
+    EXPECT_EQ(plan.made, (std::vector<std::pair<QString, QString>>{{QStringLiteral("7"), QStringLiteral("Stars")}}));
+    EXPECT_EQ(plan.closed, (std::vector<QString>{second}));
+    EXPECT_EQ(plan.order, (std::vector<QString>{QStringLiteral("7"), first}));
+
+    const an::ui::shell::ProjectWorkspacePlan none = an::ui::shell::planProjectWorkspaces(model, {});
+    EXPECT_TRUE(none.renamed.empty() && none.made.empty() && none.closed.empty() && none.order.empty());
+}
+
+// A view a project restores docks in the workspace the project lists it in while the shell holds it, in the one shown
+// otherwise, and in the current one when none is shown.
+TEST(ProjectWorkspaces, ARestoredViewDocksWhereTheProjectListsIt)
+{
+    Model model;
+    const QString first = model.create();
+    const QString second = model.create();
+    ASSERT_TRUE(model.setCurrent(first));
+    EXPECT_EQ(an::ui::shell::restoredViewWorkspace(model, second, first), second);
+    EXPECT_EQ(an::ui::shell::restoredViewWorkspace(model, QStringLiteral("gone"), second), second);
+    EXPECT_EQ(an::ui::shell::restoredViewWorkspace(model, QString(), QString()), first);
 }
