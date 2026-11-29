@@ -196,6 +196,8 @@ struct StoredCompaction
     const HistoryIndex& index = *plan.index;
     const std::vector<std::size_t> own = ownStepsOf(index);
     std::set<std::size_t> dropped;
+    // Where the state the file equals comes when the index lists no step of it any more.
+    bool savedAfterSteps = index.savedAfterSteps;
     if (!own.empty())
     {
         // The state the history was left at: the step it showed, else the one the file equals, else the last.
@@ -224,6 +226,11 @@ struct StoredCompaction
             if (position < first || position > last)
             {
                 dropped.insert(own[position]);
+                if (!index.saved.isEmpty() && index.steps[own[position]].id == index.saved)
+                {
+                    // The step the file equals goes: the file stays ahead of the steps kept, or behind them.
+                    savedAfterSteps = position > last;
+                }
             }
         }
     }
@@ -239,6 +246,7 @@ struct StoredCompaction
     }
     plan.compacted.current = index.current;
     plan.compacted.saved = index.saved;
+    plan.compacted.savedAfterSteps = savedAfterSteps;
     plan.compacted.file = index.file;
     plan.compacted.identity = index.identity;
 
@@ -342,6 +350,10 @@ QByteArray formatHistoryIndex(const HistoryIndex& index)
     }
     root.insert(QStringLiteral("current"), index.current);
     root.insert(QStringLiteral("saved"), index.saved);
+    if (index.savedAfterSteps)
+    {
+        root.insert(QStringLiteral("savedAfterSteps"), true);
+    }
     root.insert(QStringLiteral("steps"), steps);
     return QJsonDocument(root).toJson(QJsonDocument::Indented);
 }
@@ -364,6 +376,7 @@ std::optional<HistoryIndex> parseHistoryIndex(const QByteArray& text)
     index.file = root.value(QLatin1String("file")).toString();
     index.current = root.value(QLatin1String("current")).toString();
     index.saved = root.value(QLatin1String("saved")).toString();
+    index.savedAfterSteps = root.value(QLatin1String("savedAfterSteps")).toBool(false);
     if (const QJsonValue stated = root.value(QLatin1String("identity")); stated.isObject())
     {
         const QJsonObject identity = stated.toObject();

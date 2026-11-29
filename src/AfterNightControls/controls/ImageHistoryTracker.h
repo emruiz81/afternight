@@ -366,6 +366,9 @@ private:
     // The step the image's file equals, the file, and its identity as last read; the count tells a later read of
     // the identity from an earlier one.
     std::string m_SavedStep;
+    /// Whether the state the file equals comes after every step the history keeps, once the step it was is gone: a
+    /// compaction dropped it ahead of the step shown (`HistoryIndex::savedAfterSteps`).
+    bool m_SavedAfterSteps = false;
     QString m_SavedFile;
     std::optional<an::ui::history::FileIdentity> m_FileIdentity;
     std::uint64_t m_IdentityReads = 0u;

@@ -130,6 +130,11 @@ struct HistoryIndex
     /// lists - one the history dropped - and then the file is that state and no step is.
     QString saved;
 
+    /// Whether the state the file equals comes after the steps the index lists, when it lists no step of it: a
+    /// compaction kept the step shown and dropped the saved one ahead of it. Otherwise such a state comes before
+    /// them - the oldest step, gone as the history kept its count - and the steps listed are ahead of the file.
+    bool savedAfterSteps = false;
+
     /// The image's file, as the history last knew it.
     QString file;
 

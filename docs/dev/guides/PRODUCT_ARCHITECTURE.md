@@ -695,7 +695,12 @@ knows homes and nothing of projects.
   behind it and the ones left unsaved ahead of it, nothing is restored and the view is not marked as changed
   (`ProjectHistory.ReopenShowsTheFileWithTheSavedStepCurrent`). An edit made from there is an edit made after an
   undo. When the step the file equals is no longer kept - the history rolled past it, or its file is gone - the
-  opened state stands where it was. A step whose file is gone is left out as the history is attached. One whose
+  opened state stands where it was. A compaction that keeps the step shown can drop the saved step ahead of it
+  (saved, undone, compacted to the state shown); the index then says the file's state comes after the steps it lists
+  (`HistoryIndex::savedAfterSteps`, written by the view's compaction and by `compactStoredHistory`), and every step
+  kept is behind the file. Without it the steps older than the file were put ahead as Redo and the first edit made
+  from the file removed them, since a step's place is known only while the index lists it. A step whose file is gone
+  is left out as the history is attached. One whose
   read fails when it is first read is passed over by Undo and Redo for the session (`m_ReadFailed`,
   `stepToUndoTo`, `stepToRedoTo`) and nothing of it is removed: it keeps its place, its file and its line in the
   index, because what kept it from reading may not be the step's own - a volume that is full, a file another program

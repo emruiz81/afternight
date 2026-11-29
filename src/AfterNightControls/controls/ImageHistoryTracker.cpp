@@ -107,6 +107,7 @@ struct IndexDraft
     std::vector<DraftStep> steps;
     QString current;
     QString saved;
+    bool savedAfterSteps = false;
     QString file;
     std::optional<FileIdentity> identity;
 };
@@ -118,6 +119,7 @@ struct IndexDraft
     HistoryIndex index;
     index.current = draft.current;
     index.saved = draft.saved;
+    index.savedAfterSteps = draft.savedAfterSteps;
     index.file = draft.file;
     index.identity = draft.identity;
     for (const DraftStep& step : draft.steps)
@@ -2064,9 +2066,11 @@ void ImageHistoryTracker::attachStoredHistory(const an::ui::history::HistoryInde
     ImageHistoryLineage lineage;
     std::optional<std::size_t> savedAt;
     std::size_t behindSaved = 0u;
+    bool savedListed = false;
     for (std::size_t listedAt = 0u; listedAt < index.steps.size(); ++listedAt)
     {
         const HistoryIndexStep& listed = index.steps[listedAt];
+        savedListed = savedListed || (!listed.inherited && !index.saved.isEmpty() && listed.id == index.saved);
         if (listed.inherited)
         {
             lineage.appendEntry(LineageEntry{.step_name = listed.name.toStdString(),
@@ -2132,6 +2136,13 @@ void ImageHistoryTracker::attachStoredHistory(const an::ui::history::HistoryInde
     {
         return;
     }
+    // A saved step the index no longer lists is before the steps it lists - the oldest, gone as the history kept its
+    // count - unless the index says it comes after them: a compaction kept the step shown and dropped the saved one
+    // ahead of it. Every step listed is then behind the file, and an edit made from the file removes none of them.
+    if (!savedListed && !index.saved.isEmpty() && index.savedAfterSteps)
+    {
+        behindSaved = stored.size();
+    }
 
     // Nothing is restored while the timeline is put together.
     if (m_Restore)
@@ -2156,6 +2167,7 @@ void ImageHistoryTracker::attachStoredHistory(const an::ui::history::HistoryInde
         ahead = *savedAt + 1u;
         current += *savedAt;
         m_SavedStep = stored[*savedAt]->getUuid();
+        m_SavedAfterSteps = false;
         if (opened)
         {
             droppedSteps.push_back(opened);
@@ -2170,6 +2182,7 @@ void ImageHistoryTracker::attachStoredHistory(const an::ui::history::HistoryInde
         {
             timeline.push_back(opened);
             m_SavedStep = opened->getUuid();
+            m_SavedAfterSteps = false;
         }
     }
     if (recorded.empty())
@@ -2241,6 +2254,7 @@ void ImageHistoryTracker::fileSaved(const QString& path)
     if (const ImageHistoryStepSPtr current = getStepByIndex(m_CurrentStep))
     {
         m_SavedStep = current->getUuid();
+        m_SavedAfterSteps = false;
     }
     m_SavedFile = path;
     if (m_Home.has_value())
@@ -2343,7 +2357,14 @@ an::ui::history::HistoryCompactionResult ImageHistoryTracker::compact(const an::
     std::vector<ImageHistoryStepSPtr> droppedSteps;
     for (size_t step = 0u; step < getTotalStepCount(); ++step)
     {
-        (step >= first && step <= last ? kept : droppedSteps).push_back(getStepByIndex(step));
+        const ImageHistoryStepSPtr at = getStepByIndex(step);
+        const bool stays = step >= first && step <= last;
+        if (!stays && at && !m_SavedStep.empty() && at->getUuid() == m_SavedStep)
+        {
+            // The step the file equals goes: the file stays ahead of the steps kept, or behind them.
+            m_SavedAfterSteps = step > last;
+        }
+        (stays ? kept : droppedSteps).push_back(at);
     }
     m_InitialStep = kept.front();
     m_ImageHistory.assign(kept.begin() + 1, kept.end());
@@ -2400,6 +2421,7 @@ void ImageHistoryTracker::publishIndex()
         draft.current = QString::fromStdString(current->getUuid());
     }
     draft.saved = QString::fromStdString(m_SavedStep);
+    draft.savedAfterSteps = m_SavedAfterSteps;
     draft.file = m_SavedFile;
     draft.identity = m_FileIdentity;
     m_Store->publish(std::move(draft));
@@ -2441,6 +2463,7 @@ void ImageHistoryTracker::noteStateTheFileEquals()
     if (const ImageHistoryStepSPtr current = getStepByIndex(m_CurrentStep))
     {
         m_SavedStep = current->getUuid();
+        m_SavedAfterSteps = false;
     }
 }
 

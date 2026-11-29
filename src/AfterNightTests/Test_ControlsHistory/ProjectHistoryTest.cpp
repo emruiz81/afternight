@@ -1100,6 +1100,77 @@ TEST_F(ProjectHistory, ReopenShowsTheFileWithTheSavedStepCurrent)
     }));
 }
 
+// Saved at its last step, undone to an earlier one and compacted to the state shown - with its view open, or kept in
+// the project with none - the history no longer lists the step the file equals, and that step was ahead of the one
+// kept. Opened again from the file, the kept step is behind it: an Undo, nothing to redo, and an edit made from the
+// file removes nothing. Put ahead, the step older than the file was a Redo and the first edit removed its file.
+TEST_F(ProjectHistory, AFileSavedAheadOfWhatACompactionKeptStaysAheadOfItWhenOpenedAgain)
+{
+    for (const bool withItsViewOpen : {true, false})
+    {
+        SCOPED_TRACE(withItsViewOpen ? "compacted with its view open" : "compacted with no view open");
+        const QString file = imageFile();
+        std::vector<StepState> states;
+        HistoryCompaction toTheStateShown;
+        toTheStateShown.keep = HistoryCompaction::Keep::CurrentState;
+        {
+            FakeHistoryView view;
+            view.image = makeImage(session(), 8, 6, 1, baseOf(0u));
+            ImageHistoryTracker tracker(view, session(), nullptr, temporary());
+            tracker.registerInitialStep("opened");
+            states.push_back(stepStateOf(*view.image));
+            ASSERT_TRUE(enter(tracker, home(file)).entered);
+            for (std::size_t step = 1u; step <= 3u; ++step)
+            {
+                ASSERT_TRUE(edit(tracker, view, baseOf(step), "Edit " + std::to_string(step)));
+                states.push_back(stepStateOf(*view.image));
+            }
+            tracker.fileSaved(file);
+            ASSERT_TRUE(tracker.jumpToStep(1u));
+            ASSERT_TRUE(settleRestore(tracker));
+            if (withItsViewOpen)
+            {
+                EXPECT_EQ(tracker.compact(toTheStateShown).stepsRemoved, 3u);
+            }
+            tracker.waitAllAsyncJobsDone();
+        }
+        ASSERT_TRUE(waitForClosingHistories(homeDirectory(), 30000));
+        if (!withItsViewOpen)
+        {
+            EXPECT_EQ(an::ui::history::compactStoredHistory(homeDirectory(), toTheStateShown).stepsRemoved, 3u);
+        }
+        const std::optional<HistoryIndex> compacted = readHistoryIndex(homeDirectory());
+        ASSERT_TRUE(compacted.has_value());
+        ASSERT_EQ(compacted->steps.size(), 1u);
+        ASSERT_FALSE(compacted->saved.isEmpty());
+        ASSERT_NE(compacted->steps.front().id, compacted->saved) << "the step the file equals was kept";
+
+        // Opened again from the file, which is the state saved.
+        FakeHistoryView view;
+        view.image = makeImage(session(), 8, 6, 1, baseOf(3u));
+        ImageHistoryTracker tracker(view, session(), nullptr, temporary());
+        tracker.registerInitialStep("opened");
+        ASSERT_TRUE(enter(tracker, home(file)).attached);
+        EXPECT_EQ(tracker.getTotalStepCount(), 2u);
+        EXPECT_TRUE(tracker.hasUndoSteps()) << "the step kept, older than the file, is not behind it";
+        EXPECT_FALSE(tracker.hasRedoSteps()) << "the step kept, older than the file, is a Redo";
+        ASSERT_TRUE(tracker.undoStep());
+        ASSERT_TRUE(settleRestore(tracker));
+        expectSameStep(states[1], stepStateOf(*view.image));
+
+        // From the file's state again, an edit removes nothing that was kept.
+        ASSERT_TRUE(tracker.redoStep());
+        ASSERT_TRUE(settleRestore(tracker));
+        ASSERT_TRUE(edit(tracker, view, 77.0f, "After the file"));
+        tracker.waitAllAsyncJobsDone();
+        const QString keptId = compacted->steps.front().id;
+        EXPECT_TRUE(indexSays([&keptId](const HistoryIndex& index) {
+            return std::any_of(index.steps.begin(), index.steps.end(),
+                               [&keptId](const HistoryIndexStep& step) { return step.id == keptId; });
+        })) << "an edit made from the file removed the step kept behind it";
+    }
+}
+
 TEST_F(ProjectHistory, UnsavedStepsAreAheadAfterReopen)
 {
     const QString file = imageFile();
