@@ -6,6 +6,7 @@
 #include <QCoreApplication>
 #include <QGuiApplication>
 #include <QPalette>
+#include <QStyleHints>
 #include <QWidget>
 
 #include <array>
@@ -284,21 +285,24 @@ TEST(ThemeSystemDesignTokens, DISABLED_DesignTokens_PreferNativeUsesNativeWhenSu
     }
 }
 
-// Under the System preference the theme follows the application's palette: a refresh after its window turns dark puts
-// the dark theme's resolved tokens in force, and one after it turns light the light theme's.
+// Under the System preference a refresh puts in force the set the system's colour scheme names - the palette's window
+// decides only where the platform states no scheme - and the tokens in force are that set's resolved tokens, whatever
+// the palette's window turns to.
 TEST(ThemeSystemDesignTokens, DesignTokens_RefreshDetectsThemeChange)
 {
     ScopedThemePreferenceOverride preferenceGuard;
     preferenceGuard.set(an::ui::ThemePreference::System);
 
     ScopedPaletteOverride paletteGuard;
-    paletteGuard.setWindowColor(QColor(10, 10, 10));
-    EXPECT_TRUE(an::ui::isDarkTheme());
-    EXPECT_EQ(an::ui::tokens().colors.bgPrimary, an::ui::resolvedDarkTokens().colors.bgPrimary);
-
-    paletteGuard.setWindowColor(QColor(245, 245, 245));
-    EXPECT_FALSE(an::ui::isDarkTheme());
-    EXPECT_EQ(an::ui::tokens().colors.bgPrimary, an::ui::resolvedLightTokens().colors.bgPrimary);
+    const Qt::ColorScheme scheme = QGuiApplication::styleHints()->colorScheme();
+    for (const QColor& window : {QColor(10, 10, 10), QColor(245, 245, 245)})
+    {
+        paletteGuard.setWindowColor(window);
+        const bool dark = an::ui::systemPrefersDark(scheme, window);
+        EXPECT_EQ(an::ui::isDarkTheme(), dark) << "the window " << window.name().toStdString();
+        EXPECT_EQ(an::ui::tokens().colors.bgPrimary,
+                  (dark ? an::ui::resolvedDarkTokens() : an::ui::resolvedLightTokens()).colors.bgPrimary);
+    }
 }
 
 // Every component refreshes the tokens when it refreshes its theme, and a published token set is kept for the life of

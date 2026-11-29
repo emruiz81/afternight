@@ -535,6 +535,12 @@ AFTERNIGHTCONTROLS_API void logResolvedTokensReport();
 AFTERNIGHTCONTROLS_API void setThemePreference(ThemePreference preference);
 [[nodiscard]] AFTERNIGHTCONTROLS_API ThemePreference themePreference();
 
+/// Whether the System preference resolves to the dark set: the system's colour scheme where the platform states one
+/// (`QStyleHints::colorScheme`), and the darkness of `window` - the application palette's window colour - only where it
+/// states none. The palette is what the style fills from the tokens, so read first it made the theme depend on the
+/// theme before it.
+[[nodiscard]] AFTERNIGHTCONTROLS_API bool systemPrefersDark(Qt::ColorScheme scheme, const QColor& window);
+
 AFTERNIGHTCONTROLS_API void setMaterialBackdropMode(MaterialBackdropMode mode);
 [[nodiscard]] AFTERNIGHTCONTROLS_API MaterialBackdropMode materialBackdropMode();
 AFTERNIGHTCONTROLS_API void setThemeContrastProfile(ThemeContrastProfile profile);

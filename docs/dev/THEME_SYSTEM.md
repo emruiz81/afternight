@@ -1353,6 +1353,12 @@ ThemeManager::applyTheme(themeId)              (app/ThemeManager.cpp)
 the shell, told of the theme, takes its icons again (Home, the Integration hub, the top bar) and refreshes its own parts
 ```
 
+Under the System preference the dark or the light set is the system's colour scheme (`QStyleHints::colorScheme`,
+`systemPrefersDark`), which `applyTheme` hands back to the platform before the tokens resolve again. The
+application's palette decides only where the platform states no scheme - a headless platform among them: it is
+what the style fills from the tokens, so read first it made the theme depend on the theme before it, and a light
+system stayed dark after Night or after a dark theme previewed and discarded.
+
 The same flow applies for accent family, contrast profile, surface tint, tint strength and density changes. Each `set*()` function calls `refreshTokens()` internally.
 
 ### Environment Variable

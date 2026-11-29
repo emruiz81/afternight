@@ -1,4 +1,4 @@
-﻿// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: GPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 Ezequiel Ruiz
 
 #include "stdafx.hpp"
@@ -11,6 +11,7 @@
 #include <QApplication>
 #include <QGuiApplication>
 #include <QOperatingSystemVersion>
+#include <QStyleHints>
 #include <QPalette>
 
 #include <AfterNightPlatform/Logging.h>
@@ -840,8 +841,10 @@ bool detectDarkThemeFromApplication()
     {
         return true;
     }
-
-    return QGuiApplication::palette().color(QPalette::Window).value() < 128;
+    // The system's colour scheme, where the platform states one: a light system stayed dark after Night, or after a
+    // dark theme previewed and discarded, while the application's own palette was read.
+    return an::ui::systemPrefersDark(QGuiApplication::styleHints()->colorScheme(),
+                                     QGuiApplication::palette().color(QPalette::Window));
 }
 
 bool shouldUseNativeBackdropMaterials(const an::ui::MaterialBackdropMode mode, const bool nativeSupported)
@@ -1163,6 +1166,21 @@ void logResolvedTokensReport()
     }
 
     LOG_INFO("{}", dumpResolvedTokensReport());
+}
+
+bool systemPrefersDark(const Qt::ColorScheme scheme, const QColor& window)
+{
+    switch (scheme)
+    {
+    case Qt::ColorScheme::Dark:
+        return true;
+    case Qt::ColorScheme::Light:
+        return false;
+    case Qt::ColorScheme::Unknown:
+    default:
+        // A platform that states none: the palette is all there is to read.
+        return window.value() < 128;
+    }
 }
 
 void setThemePreference(const ThemePreference preference)
