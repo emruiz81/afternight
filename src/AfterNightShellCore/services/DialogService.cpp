@@ -3,6 +3,8 @@
 
 #include "services/DialogService.h"
 
+#include <algorithm>
+
 #include "core/ApplicationCore.h"
 #include "core/IShell.h"
 
@@ -72,6 +74,32 @@ void DialogService::notifyErrorMessage(QWidget* parent, const QString& title, co
     const an::ui::ScopedTopLevelFlagRestorer restorer;
     an::ui::showModernMessageBox(dialogParentFor(m_core, parent), QMessageBox::Critical, title, text, QMessageBox::Ok,
                                  QMessageBox::Ok);
+}
+
+void DialogService::showNotice(QWidget* parent, const QMessageBox::Icon icon, const QString& title, const QString& text)
+{
+    const auto same = [icon, &title, &text](const Notice& notice) {
+        return notice.icon == icon && notice.title == title && notice.text == text;
+    };
+    if ((m_noticeShown.has_value() && same(*m_noticeShown)) || std::any_of(m_notices.begin(), m_notices.end(), same))
+    {
+        return;
+    }
+    m_notices.push_back(Notice{parent, icon, title, text});
+    if (m_noticeShown.has_value())
+    {
+        // Shown when the one on screen closes, by the call that shows it.
+        return;
+    }
+    while (!m_notices.empty())
+    {
+        m_noticeShown = std::move(m_notices.front());
+        m_notices.pop_front();
+        const an::ui::ScopedTopLevelFlagRestorer restorer;
+        an::ui::showModernMessageBox(dialogParentFor(m_core, m_noticeShown->parent.data()), m_noticeShown->icon,
+                                     m_noticeShown->title, m_noticeShown->text, QMessageBox::Ok, QMessageBox::Ok);
+    }
+    m_noticeShown.reset();
 }
 
 void DialogService::notifyErrorMessageAsync(QWidget* parent, const QString& title, const QString& text)

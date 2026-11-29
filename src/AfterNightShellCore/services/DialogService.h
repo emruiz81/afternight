@@ -11,9 +11,13 @@
 #include "controls/IAppContext.h"
 #include "controls/settings/SettingsSearchTable.h"
 
+#include <QMessageBox>
+#include <QPointer>
 #include <QString>
 
 #include <functional>
+#include <optional>
+#include <deque>
 
 class QWidget;
 
@@ -48,6 +52,11 @@ public:
     /// Replaces the hooks; an empty one opens nothing.
     void setHooks(Hooks hooks);
 
+    /// Shows a message a worker sent: one at a time. A message that comes while another is shown waits until it closes,
+    /// and one the same as a message shown or waiting is dropped, so that a run of failures stacks no boxes and the
+    /// person closes each in turn.
+    void showNotice(QWidget* parent, QMessageBox::Icon icon, const QString& title, const QString& text);
+
     /// What the Settings dialog the shell opens shows, for a search of it; with no shell, none of the choices.
     [[nodiscard]] an::ui::SettingsSearchScope settingsSearchScope() const;
 
@@ -63,7 +72,17 @@ public:
     void notifyInfoMessageAsync(QWidget* parent, const QString& title, const QString& text) override;
 
 private:
+    struct Notice
+    {
+        QPointer<QWidget> parent;
+        QMessageBox::Icon icon = QMessageBox::NoIcon;
+        QString title;
+        QString text;
+    };
+
     ApplicationCore& m_core;
+    std::deque<Notice> m_notices;
+    std::optional<Notice> m_noticeShown;
     Hooks m_hooks;
 };
 

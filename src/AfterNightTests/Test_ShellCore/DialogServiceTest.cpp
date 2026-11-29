@@ -16,6 +16,9 @@
 
 #include <QAbstractButton>
 #include <QMessageBox>
+#include <QStringList>
+#include <QApplication>
+#include <QTimer>
 #include <QPointer>
 #include <QString>
 #include <QWidget>
@@ -23,6 +26,7 @@
 #include <atomic>
 #include <memory>
 #include <string>
+#include <algorithm>
 #include <thread>
 #include <vector>
 
@@ -163,6 +167,50 @@ TEST_F(DialogServiceTest, AMessageAskedFromAWorkerIsShownOnTheGuiThread)
     EXPECT_TRUE(pumpUntil([&seen]() { return seen.shown; }));
     EXPECT_EQ(seen.thread, std::this_thread::get_id());
     EXPECT_EQ(seen.parent.data(), m_shell.mainWindow());
+    m_core.setEventTarget(nullptr);
+}
+
+// Messages workers send while one is shown wait for it rather than stand over it: one box on screen at a time, each
+// shown once the one before closed, in the order they were sent, and a message the same as one shown or waiting is
+// shown once.
+TEST_F(DialogServiceTest, MessagesFromWorkersAreShownOneAtATime)
+{
+    an::ui::shell::ServiceEventTarget target(m_core, {});
+    m_core.setEventTarget(&target);
+    for (const char* text : {"first", "second", "second", "third"})
+    {
+        m_core.dialogService().notifyErrorMessageAsync(nullptr, QStringLiteral("Run"), QString::fromLatin1(text));
+    }
+
+    QStringList shown;
+    int mostAtOnce = 0;
+    QTimer answer;
+    QObject::connect(&answer, &QTimer::timeout, [&shown, &mostAtOnce]() {
+        int onScreen = 0;
+        QMessageBox* last = nullptr;
+        for (QWidget* const window : QApplication::topLevelWidgets())
+        {
+            if (auto* const box = qobject_cast<QMessageBox*>(window); box != nullptr && box->isVisible())
+            {
+                ++onScreen;
+                last = box;
+            }
+        }
+        mostAtOnce = (std::max)(mostAtOnce, onScreen);
+        if (last != nullptr)
+        {
+            shown.append(last->text());
+            last->button(QMessageBox::Ok)->click();
+        }
+    });
+    answer.start(10);
+    EXPECT_TRUE(pumpUntil([&shown]() { return shown.size() >= 3; }));
+    answer.stop();
+    QCoreApplication::sendPostedEvents();
+    QCoreApplication::processEvents();
+
+    EXPECT_EQ(mostAtOnce, 1) << "boxes stood over each other";
+    EXPECT_EQ(shown, (QStringList{QStringLiteral("first"), QStringLiteral("second"), QStringLiteral("third")}));
     m_core.setEventTarget(nullptr);
 }
 

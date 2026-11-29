@@ -22,6 +22,7 @@
 
 #include <QCoreApplication>
 #include <QEvent>
+#include <QMessageBox>
 #include <QPointer>
 #include <QWidget>
 
@@ -581,19 +582,20 @@ void ServiceEventTarget::removeRecentFile(const std::string& fileName)
     }
 }
 
+// A message a worker sent is shown one at a time: none stands over another.
 void ServiceEventTarget::notifyErrorMessage(QWidget* parent, const QString& title, const QString& text)
 {
-    m_core.dialogService().notifyErrorMessage(parent, title, text);
+    m_core.dialogService().showNotice(parent, QMessageBox::Critical, title, text);
 }
 
 void ServiceEventTarget::notifyWarnMessage(QWidget* parent, const QString& title, const QString& text)
 {
-    m_core.dialogService().notifyWarnMessage(parent, title, text);
+    m_core.dialogService().showNotice(parent, QMessageBox::Warning, title, text);
 }
 
 void ServiceEventTarget::notifyInfoMessage(QWidget* parent, const QString& title, const QString& text)
 {
-    m_core.dialogService().notifyInfoMessage(parent, title, text);
+    m_core.dialogService().showNotice(parent, QMessageBox::Information, title, text);
 }
 
 void ServiceEventTarget::messageBoxYesNo(QWidget* parent, const QString& title, const QString& text, const bool warn,
