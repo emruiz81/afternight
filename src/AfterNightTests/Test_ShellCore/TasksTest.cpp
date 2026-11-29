@@ -21,6 +21,7 @@
 #include "core/ApplicationContext.h"
 #include "core/ApplicationCore.h"
 #include "core/ApplicationEvents.h"
+#include "core/ShellCoordinators.h"
 #include "core/ShellExit.h"
 #include "services/OpenProcessRegistry.h"
 #include "tasks/FloatingTaskSize.h"
@@ -49,6 +50,10 @@
 #include <AfterNightEngine/Image/ImageDescriptor.h>
 
 #include <QColor>
+#include <QStringList>
+#include <QToolButton>
+#include <QMenu>
+#include <QMainWindow>
 #include <QImage>
 #include <QPointer>
 #include <QSet>
@@ -1117,4 +1122,42 @@ TEST_F(TasksFixture, AShellWindowThatGoesEndsTheCoresHoldInOrder)
     // teardown holds (`ApplicationTeardown.TheWindowTakesItsContextDownAndTheSessionShutsDownCleanly`): this suite's
     // core is never initialized.
     EXPECT_TRUE(m_core.viewService().getListOfViewControls().empty()) << "a view is still listed";
+}
+
+// The coordinators a shell's window composes are made over the core with what the window lends them: each of the six,
+// the theme put in force through the window's hook, none of the window's state left unlent.
+TEST_F(TasksFixture, TheShellsCoordinatorsAreMadeOverTheCoreWithTheWindowsParts)
+{
+    QMainWindow window;
+    QMenu recent;
+    bool darkMode = false;
+    bool terminating = false;
+    int batchThreads = 0;
+    int previewThreads = 0;
+    QToolButton* lockButton = nullptr;
+    KDDockWidgets::QtWidgets::MainWindow* dockArea = nullptr;
+    QStringList themes;
+    an::ui::shell::ShellWindowParts parts;
+    parts.window = &window;
+    parts.darkMode = &darkMode;
+    parts.terminating = &terminating;
+    parts.batchThreads = &batchThreads;
+    parts.previewThreads = &previewThreads;
+    parts.recentFilesMenu = &recent;
+    parts.lockButton = &lockButton;
+    parts.dockArea = &dockArea;
+    parts.applyTheme = [&themes](const QString& themeId) { themes.append(themeId); };
+    {
+        an::ui::shell::ShellCoordinators made = an::ui::shell::makeShellCoordinators(m_core, std::move(parts));
+        EXPECT_TRUE(made.theme != nullptr);
+        EXPECT_TRUE(made.files != nullptr);
+        EXPECT_TRUE(made.imageOperations != nullptr);
+        EXPECT_TRUE(made.maskOverlay != nullptr);
+        EXPECT_TRUE(made.dialogs != nullptr);
+        EXPECT_TRUE(made.lifecycle != nullptr);
+        an::ui::shell::ShellCoordinators moved = std::move(made);
+        EXPECT_TRUE(moved.lifecycle != nullptr);
+        EXPECT_TRUE(made.lifecycle == nullptr);
+    }
+    EXPECT_TRUE(themes.isEmpty()) << "a theme was put in force as the coordinators were made";
 }

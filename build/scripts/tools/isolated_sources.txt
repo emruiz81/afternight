@@ -1901,6 +1901,7 @@ sources Test_ShellCore
     header   src/AfterNightShellCore/views/DockLayoutOperations.h
     header   src/AfterNightShellCore/tasks/FloatingTaskSize.h
     header   src/AfterNightShellCore/core/ShellExit.h
+    header   src/AfterNightShellCore/core/ShellCoordinators.h
     header   src/AfterNightShellCore/services/IntegrationJobs.h
     header   src/AfterNightControls/dialogs/CompactHistoryDialog.h
     header   src/AfterNightShellCore/projects/ProjectStorage.h

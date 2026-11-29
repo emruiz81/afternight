@@ -40,6 +40,7 @@
 #include "commands/CommandIndex.h"
 #include "core/ApplicationContext.h"
 #include "core/ApplicationCore.h"
+#include "core/ShellCoordinators.h"
 #include "core/ShellExit.h"
 #include "core/ApplicationEvents.h"
 #include "projects/ProjectHistoryBinder.h"
@@ -1264,199 +1265,59 @@ void ObservatoryWindow::makeUnits()
 {
     Impl& impl = *m_impl;
     an::ui::shell::ApplicationCore& core = impl.core;
-    ImageViewControlManager* const viewManager = &core.viewService().manager();
 
     impl.processLauncher = std::make_unique<an::ui::ProcessLauncher>();
     impl.channelExtractor = std::make_unique<an::ui::ChannelExtractor>();
 
-    an::ui::ThemeManager::Dependencies themeDeps;
-    themeDeps.darkMode = &impl.darkMode;
-    themeDeps.reloadIcons = [this](const an::ui::ThemeIconRefreshRequest& request) {
-        const std::shared_ptr<IconManager>& icons = m_impl->icons;
-        if (!icons)
+    // The coordinators are wired over the core by the shell core; the window lends what is its own.
+    an::ui::shell::ShellWindowParts parts;
+    parts.window = this;
+    parts.darkMode = &impl.darkMode;
+    parts.terminating = &impl.terminating;
+    parts.batchThreads = &impl.batchThreads;
+    parts.previewThreads = &impl.previewThreads;
+    parts.recentFilesMenu = impl.menuBar->menu("menuOpen_Recent");
+    parts.lockButton = &impl.lockButton;
+    parts.dockArea = &impl.dockArea;
+    parts.isLayoutLocked = [this]() { return m_impl->core.dockLayout().isLocked(dockTarget()); };
+    parts.setActionIcons = [this]() { setActionIcons(); };
+    parts.showViews = [this]() { showViews(); };
+    parts.readyFiles = [this]() { readyFiles(); };
+    parts.applyTheme = [this](const QString& themeId) { applyThemeById(themeId); };
+    parts.lockLayout = [this]() { lockLayout(true); };
+    // Nothing is written with no project.
+    parts.keepProjectArrangement = [this]() {
+        if (m_impl->layout)
         {
-            return;
+            (void)m_impl->layout->save();
         }
-        icons->setColors(request.normalIconColor, request.disabledIconColor);
-        icons->setSemanticColors(request.infoIconColor, request.warningIconColor, request.errorIconColor,
-                                 request.questionIconColor, request.successIconColor);
-        icons->loadIcons(QStringLiteral(":/AfterNight/icons/SVG"));
-        icons->loadIcons(QStringLiteral(":/AfterNight/icons/PNG"));
     };
-    themeDeps.setActionIcons = [this]() { setActionIcons(); };
-    themeDeps.toolbarLockLayout = &impl.lockButton;
-    themeDeps.isLayoutLocked = [this]() { return m_impl->core.dockLayout().isLocked(dockTarget()); };
-    themeDeps.imageViewControlManager = viewManager;
-    themeDeps.dockMainWindow = &impl.dockArea;
-    themeDeps.forEachOpenProcess = [this](const std::function<void(TopLevelProcessBaseControl*)>& visit) {
-        m_impl->core.openProcesses().forEach(visit);
-    };
-    themeDeps.mainWindow = this;
-    themeDeps.iconProvider = [this](const std::string& iconName) { return m_impl->icon(iconName); };
-    impl.themeManager = std::make_unique<an::ui::ThemeManager>(themeDeps);
-
-    an::ui::FileManager::Dependencies fileDeps;
-    fileDeps.signalContext = this;
-    fileDeps.recentFilesMenu = impl.menuBar->menu("menuOpen_Recent");
-    fileDeps.recentFiles = &core.recentFiles().entriesForEdit();
-    fileDeps.lastOpenDirectory = &core.lastOpenDirectoryForEdit();
-    fileDeps.recentFilesLimit = [this]() { return m_impl->core.recentFiles().limit(); };
-    fileDeps.saveRecentFiles = [this]() { m_impl->core.recentFiles().save(); };
-    fileDeps.reloadRecentFilesThumbnails = [this]() {
+    parts.recentFilesChanged = [this]() {
         if (m_impl->homePage != nullptr)
         {
             m_impl->homePage->reloadRecentFiles();
         }
     };
-    fileDeps.notifyRecentFilesListDeleted = [this]() {
+    parts.recentFilesCleared = [this]() {
         if (m_impl->homePage != nullptr)
         {
             m_impl->homePage->recentFilesCleared();
         }
     };
-    fileDeps.rawOpenPolicy = [this]() { return m_impl->core.rawOpenPolicy(); };
-    fileDeps.persistLastOpenDirectory = [this](const QString& path) { m_impl->core.setLastOpenDirectory(path); };
-    fileDeps.switchToDockManager = [this]() { showViews(); };
-    fileDeps.thumbnailsDirPath = [this]() { return m_impl->core.runtimeStorage().getThumbnailsDirPath(); };
-    // A file the person opens is shown in a view of theirs; what a run wrote, in views of the run's.
-    fileDeps.viewFactory = &core.viewService().userViews();
-    fileDeps.resultViewFactory = &core.viewService();
-    impl.fileManager = std::make_unique<an::ui::FileManager>(fileDeps);
-
-    an::ui::ImageOperationsCoordinator::Dependencies imageDeps;
-    // On a task's page the image operations act on its target and the looking ones on its canvas.
-    imageDeps.activeViewControl = [this]() -> ImageViewControl* { return m_impl->core.viewService().subjectView(); };
-    imageDeps.lookingViewControl = [this]() -> ImageViewControl* {
-        return m_impl->core.viewService().hasTaskSubject() ? m_impl->core.viewService().lookingView() : nullptr;
-    };
-    imageDeps.listViewControls = [viewManager]() -> std::vector<ImageViewControl*> {
-        return viewManager->getListOfImageViewControls();
-    };
-    imageDeps.messageParent = [this]() -> QWidget* { return this; };
-    imageDeps.notifyErrorMessage = [this](const QString& title, const QString& text) {
-        m_impl->core.dialogService().notifyErrorMessage(this, title, text);
-    };
-    // The image menu's actions that open no window: the processes library's table.
-    imageDeps.nonInteractive = an::ui::nonInteractiveImageOperations();
-    imageDeps.exportSequence = [](ImageViewControl* control) {
-        if (control != nullptr)
-        {
-            (void)ExportSequenceControl::openFor(*control);
-        }
-    };
-    impl.imageOperations = std::make_unique<an::ui::ImageOperationsCoordinator>(imageDeps);
-
-    an::ui::MaskOverlayCoordinator::Dependencies maskDeps;
-    maskDeps.actions = core.actions().lookup();
-    maskDeps.imageViewControlManager = viewManager;
-    maskDeps.subjectView = [this]() -> ImageViewControl* { return m_impl->core.viewService().subjectView(); };
-    maskDeps.notifyErrorMessage = [this](const QString& title, const QString& text) {
-        m_impl->core.dialogService().notifyErrorMessage(this, title, text);
-    };
-    impl.maskOverlay = std::make_unique<an::ui::MaskOverlayCoordinator>(maskDeps);
-
-    an::ui::DialogOrchestrationCoordinator::Dependencies dialogDeps;
-    dialogDeps.mainWindow = this;
-    dialogDeps.darkMode = &impl.darkMode;
-    dialogDeps.extensionBackgroundWorkCancellationToken = core.extensions().cancellationToken();
-    dialogDeps.globalSettingsPersistence = [this]() { return m_impl->core.globalSettingsStore(); };
-    dialogDeps.recentFiles = &core.recentFiles().entriesForEdit();
-    dialogDeps.getRecentFilesLimit = [this]() { return m_impl->core.recentFiles().limit(); };
-    dialogDeps.iconProvider = [this](const std::string& iconName) { return m_impl->icon(iconName); };
-    dialogDeps.removeRecentFileThumbnail = [this](const std::string& fileName) {
-        if (m_impl->fileManager)
-        {
-            m_impl->fileManager->removeRecentFileThumbnail(fileName);
-        }
-    };
-    dialogDeps.persistRecentFiles = [this]() { m_impl->core.recentFiles().save(); };
-    dialogDeps.settingsApplied = [this]() { m_impl->core.extensions().settingsApplied(); };
     // This shell's Settings: its menu bar, shown on Alt or kept shown.
-    dialogDeps.keepMenuBarShown = [this](const bool shown) {
+    parts.keepMenuBarShown = [this](const bool shown) {
         if (m_impl->menuBar != nullptr)
         {
             m_impl->menuBar->setAlwaysShown(shown);
         }
     };
-    dialogDeps.updateRecentFilesMenuEntries = [this]() {
-        if (m_impl->fileManager)
-        {
-            m_impl->fileManager->updateRecentFilesMenuEntries();
-        }
-        // The settings changed the recent files: Home reads them again.
-        if (m_impl->homePage != nullptr)
-        {
-            m_impl->homePage->reloadRecentFiles();
-        }
-    };
-    impl.dialogs = std::make_unique<an::ui::DialogOrchestrationCoordinator>(dialogDeps);
-
-    an::ui::AppLifecycleCoordinator::Dependencies lifecycleDeps;
-    lifecycleDeps.mainWindow = this;
-    lifecycleDeps.globalSettingsPersistence = [this]() { return m_impl->core.globalSettingsStore(); };
-    lifecycleDeps.imageViewControlManager = viewManager;
-    lifecycleDeps.isTerminating = &impl.terminating;
-    lifecycleDeps.maxThreadsForBatchProcess = &impl.batchThreads;
-    lifecycleDeps.maxThreadsForPreviewProcess = &impl.previewThreads;
-    lifecycleDeps.initializePersistence = [this]() { readyFiles(); };
-    lifecycleDeps.cleanTemporaryFiles = [this]() { m_impl->core.runtimeStorage().cleanTemporaryFiles(); };
-    lifecycleDeps.applyTheme = [this](const QString& themeId) { applyThemeById(themeId); };
-    lifecycleDeps.loadIcons = [this]() {
-        if (m_impl->themeManager)
-        {
-            m_impl->themeManager->loadIcons();
-        }
-    };
-    lifecycleDeps.setActionIcons = [this]() { setActionIcons(); };
-    lifecycleDeps.refreshProxyStyleTokens = []() {
-        if (auto* proxyStyle = an::ui::installedAnProxyStyle())
-        {
-            proxyStyle->refreshThemeTokens();
-        }
-    };
-    lifecycleDeps.setEnableImageActions = [this](const bool enable) {
-        m_impl->core.actionState().setEnableImageActions(enable);
-    };
-    lifecycleDeps.updateRecentFilesMenuEntries = [this]() {
-        if (m_impl->fileManager)
-        {
-            m_impl->fileManager->updateRecentFilesMenuEntries();
-        }
-    };
-    // The layout starts locked when the person asked for it.
-    lifecycleDeps.lockLayout = [this]() { lockLayout(true); };
-    lifecycleDeps.cancelBackgroundWork = [this]() { m_impl->core.extensions().cancelBackgroundWork(); };
-    lifecycleDeps.notifyApplicationClose = [this]() {
-        // The application ends, and the person agreed to it: the open project keeps the workspaces as they are now,
-        // before the views go. Nothing is written with no project.
-        if (m_impl->layout)
-        {
-            (void)m_impl->layout->save();
-        }
-        m_impl->core.eventBus().notifyApplicationClose();
-    };
-    lifecycleDeps.getNumOfOpenProcesses = [this]() {
-        return m_impl->core.openProcesses().size() + m_impl->core.extensions().activeSessionCount();
-    };
-    lifecycleDeps.closeOpenProcesses = [this]() { m_impl->core.extensions().stopSessions(); };
-    // A run on its way is asked about by its task's name before the window closes, and stopped once that is agreed.
-    lifecycleDeps.runningTasks = [this]() {
-        return an::ui::runningProcessNames(m_impl->core.openProcesses().snapshot());
-    };
-    lifecycleDeps.stopRunningTasks = [this]() {
-        an::ui::stopRunningProcesses(m_impl->core.openProcesses().snapshot());
-    };
-    lifecycleDeps.messageBoxYesNo = [this](QWidget* parent, const QString& title, const QString& text, const bool warn,
-                                           int* ret) {
-        m_impl->core.dialogService().messageBoxYesNo(parent, title, text, warn, ret);
-    };
-    lifecycleDeps.showWindowWhereItWas = [this](QWidget& window) {
-        an::ui::shell::WindowGeometryStore(m_impl->core).show(window);
-    };
-    lifecycleDeps.keepWindowPlace = [this](const QWidget& window) {
-        an::ui::shell::WindowGeometryStore(m_impl->core).save(window);
-    };
-    impl.lifecycle = std::make_unique<an::ui::AppLifecycleCoordinator>(lifecycleDeps);
+    an::ui::shell::ShellCoordinators made = an::ui::shell::makeShellCoordinators(core, std::move(parts));
+    impl.themeManager = std::move(made.theme);
+    impl.fileManager = std::move(made.files);
+    impl.imageOperations = std::move(made.imageOperations);
+    impl.maskOverlay = std::move(made.maskOverlay);
+    impl.dialogs = std::move(made.dialogs);
+    impl.lifecycle = std::move(made.lifecycle);
 }
 
 void ObservatoryWindow::bindServices()
