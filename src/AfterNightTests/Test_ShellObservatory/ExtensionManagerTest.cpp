@@ -67,6 +67,8 @@
 #include <QUrl>
 #include <QtTest/QTest>
 
+#include "theme/AnProxyStyle.h"
+
 #include <gtest/gtest.h>
 
 #include <atomic>
@@ -630,10 +632,19 @@ TEST_F(ExtensionManagerPage, NoControlIsClipped)
     ASSERT_EQ(an::ui::styleProfile(), an::ui::StyleProfile::Observatory);
     const bool measured = textIsMeasured();
     const an::ui::ThemeDensity before = an::ui::themeDensity();
+    // A density is put in force as the application puts it: the style is told, so that it answers the density's sizes
+    // and the application's font is the density's.
+    const auto putInForce = [](const an::ui::ThemeDensity density) {
+        an::ui::setThemeDensity(density);
+        if (an::ui::AnProxyStyle* const style = an::ui::installedAnProxyStyle())
+        {
+            style->refreshThemeTokens();
+        }
+        settle();
+    };
     for (const an::ui::ThemeDensity density : {an::ui::ThemeDensity::Compact, an::ui::ThemeDensity::Comfortable})
     {
-        an::ui::setThemeDensity(density);
-        settle();
+        putInForce(density);
         const char* const named = density == an::ui::ThemeDensity::Compact ? "Compact" : "Comfortable";
         const Inspection inspection = inspectTheExtensionsDialog(core());
         ASSERT_TRUE(inspection.opened) << named;
@@ -665,7 +676,7 @@ TEST_F(ExtensionManagerPage, NoControlIsClipped)
                 << named << ": " << inspection.clipped.join(QStringLiteral("\n  ")).toStdString();
         }
     }
-    an::ui::setThemeDensity(before);
+    putInForce(before);
     settle();
     if (!measured && !HasFailure())
     {

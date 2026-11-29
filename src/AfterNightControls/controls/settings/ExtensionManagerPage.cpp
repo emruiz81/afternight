@@ -2726,17 +2726,25 @@ void ExtensionManagerPage::setupUi()
     m_EnvironmentStorageLabel->setVisible(false);
     main_layout->addWidget(m_EnvironmentStorageLabel);
 
+    // What an operation under way shows - its words, its bar and what waits behind it - is one group, its parts close
+    // together; a group whose parts are all hidden takes no room and no gap.
+    auto* operation_layout = new QVBoxLayout();
+    operation_layout->setObjectName(QStringLiteral("anExtensionManagerOperationLayout"));
+    applyFlushMargins(operation_layout);
+    operation_layout->setSpacing(t.spacing.sm);
+    main_layout->addLayout(operation_layout);
+
     m_ProgressLabel = new QLabel(this);
     m_ProgressLabel->setObjectName(QStringLiteral("anExtensionManagerProgressLabel"));
     m_ProgressLabel->setProperty("anStatusTone", QStringLiteral("secondary"));
     m_ProgressLabel->setVisible(false);
-    main_layout->addWidget(m_ProgressLabel);
+    operation_layout->addWidget(m_ProgressLabel);
 
     m_ProgressBar = new QProgressBar(this);
     m_ProgressBar->setObjectName(QStringLiteral("anExtensionManagerProgressBar"));
     m_ProgressBar->setVisible(false);
     m_ProgressBar->setTextVisible(true);
-    main_layout->addWidget(m_ProgressBar);
+    operation_layout->addWidget(m_ProgressBar);
 
     m_QueueContainer = new QWidget(this);
     m_QueueContainer->setObjectName(QStringLiteral("anExtensionManagerPendingQueue"));
@@ -2745,7 +2753,7 @@ void ExtensionManagerPage::setupUi()
     m_QueueLayout->setSpacing(t.spacing.sm);
     applyFlushMargins(m_QueueLayout);
     m_QueueContainer->setVisible(false);
-    main_layout->addWidget(m_QueueContainer);
+    operation_layout->addWidget(m_QueueContainer);
 
     auto* actions_layout = new QHBoxLayout();
     actions_layout->setObjectName(QStringLiteral("anExtensionManagerActionsLayout"));
@@ -2841,6 +2849,14 @@ void ExtensionManagerPage::setupUi()
     keepScrollContentSizedForItsWidth(m_CardsScrollArea);
     main_layout->addWidget(m_CardsScrollArea, 1);
 
+    // The policies under the list - the environments' cleanup, the unsigned packages' warning and their switch - are
+    // one group too, its parts close together, so that the dialog fits a small display in either density.
+    auto* policies_layout = new QVBoxLayout();
+    policies_layout->setObjectName(QStringLiteral("anExtensionManagerPoliciesLayout"));
+    applyFlushMargins(policies_layout);
+    policies_layout->setSpacing(t.spacing.sm);
+    main_layout->addLayout(policies_layout);
+
     m_AutomaticEnvironmentCleanupCheck = new QCheckBox(tr("Automatically remove unused extension environments"), this);
     m_AutomaticEnvironmentCleanupCheck->setObjectName(
         QStringLiteral("anExtensionManagerAutomaticEnvironmentCleanupCheck"));
@@ -2859,7 +2875,7 @@ void ExtensionManagerPage::setupUi()
         }
         clearModified();
     });
-    main_layout->addWidget(m_AutomaticEnvironmentCleanupCheck);
+    policies_layout->addWidget(m_AutomaticEnvironmentCleanupCheck);
 
     m_UnsignedExtensionsWarningBanner =
         new AnInfoBanner(tr("Unsigned extensions can run code that AfterNight cannot authenticate. Only enable this "
@@ -2867,7 +2883,7 @@ void ExtensionManagerPage::setupUi()
                          AnInfoBanner::Tone::Warning, this);
     m_UnsignedExtensionsWarningBanner->setObjectName(QStringLiteral("anExtensionManagerUnsignedWarningBanner"));
     m_UnsignedExtensionsWarningBanner->setVisible(false);
-    main_layout->addWidget(m_UnsignedExtensionsWarningBanner);
+    policies_layout->addWidget(m_UnsignedExtensionsWarningBanner);
 
     m_AllowUnsignedExtensionsCheck = new QCheckBox(tr("Allow unsigned extensions"), this);
     m_AllowUnsignedExtensionsCheck->setObjectName(QStringLiteral("anExtensionManagerAllowUnsignedExtensionsCheck"));
@@ -2899,7 +2915,7 @@ void ExtensionManagerPage::setupUi()
         updateUnsignedExtensionsWarningBanner();
         clearModified();
     });
-    main_layout->addWidget(m_AllowUnsignedExtensionsCheck);
+    policies_layout->addWidget(m_AllowUnsignedExtensionsCheck);
 }
 
 void ExtensionManagerPage::refreshRepository(const bool preserveCurrentCards)

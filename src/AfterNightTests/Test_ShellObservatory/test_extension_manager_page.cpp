@@ -1100,8 +1100,22 @@ TEST_F(ExtensionManagerPageTest, UnsignedExtensionsControlLivesAtBottomAndWarnsW
 
     auto* allow_unsigned = page.findChild<QCheckBox*>(QStringLiteral("anExtensionManagerAllowUnsignedExtensionsCheck"));
     ASSERT_NE(allow_unsigned, nullptr);
-    EXPECT_GT(root_layout->indexOf(warning_banner), root_layout->indexOf(cards_scroll));
-    EXPECT_GT(root_layout->indexOf(allow_unsigned), root_layout->indexOf(warning_banner));
+    // The policies are a group of their own under the cards, the warning above its switch, the switch the last.
+    auto* policies = page.findChild<QVBoxLayout*>(QStringLiteral("anExtensionManagerPoliciesLayout"));
+    ASSERT_NE(policies, nullptr);
+    int policies_index = -1;
+    for (int index = 0; index < root_layout->count(); ++index)
+    {
+        if (root_layout->itemAt(index)->layout() == policies)
+        {
+            policies_index = index;
+        }
+    }
+    EXPECT_GT(policies_index, root_layout->indexOf(cards_scroll));
+    EXPECT_EQ(policies_index, root_layout->count() - 1) << "the policies are not at the bottom";
+    EXPECT_GE(policies->indexOf(warning_banner), 0);
+    EXPECT_GT(policies->indexOf(allow_unsigned), policies->indexOf(warning_banner));
+    EXPECT_EQ(policies->indexOf(allow_unsigned), policies->count() - 1);
 
     int warning_prompts = 0;
     page.setUnsignedInstallConfirmationProvider([&](QWidget*, const QString& title, const QString& message) {
