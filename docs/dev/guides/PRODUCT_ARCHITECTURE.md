@@ -3172,7 +3172,9 @@ rules the window has always drawn it by - a parameter with no section before it 
 ("Creative Controls" in the custom look), a `tab` with no `tabs` opens a set, a slope graph sits in the page beside the
 sections, an entry with no id or of a type the window never drew is left out and named - so that a panel built from the
 tree is the one the window built from the list; `panelDescriptionFromWidgetTree` reads the tree. A description is
-untrusted data: `validatePanelDescription` refuses it whole at the first error and names the node - a kind or a field it
+untrusted data - though a field stated as a null is read as one not stated, which is how an extension's `None` says it
+has no default and how 1.1 read a field it could not use: `validatePanelDescription` refuses it whole at the first
+error and names the node - a kind or a field it
 does not know, more than 512 nodes, groups nested deeper than 32, a text past its bound or holding a control character,
 a list past its bound, a range whose least is above its most, a negative step, a choice with no entries, a parameter or
 an action with no id, two values under one id. The description's own form (`panelDescriptionToCbor`,

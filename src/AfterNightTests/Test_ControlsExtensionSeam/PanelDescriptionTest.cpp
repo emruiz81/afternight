@@ -369,6 +369,50 @@ TEST(PanelDescription, AProcessWindowsListReadsAsTheWindowDrawsIt)
     EXPECT_TRUE(notes.leftOut[1].contains(QStringLiteral("'unknown'")));
 }
 
+// A field stated as a JSON null is read as one not stated, as 1.1 read a field of the wrong type: an extension whose
+// settings state `None` for a default, a placeholder or a tooltip gets its section, each field the kind's own, in a
+// process window's list and in a description's own form alike.
+TEST(PanelDescription, AFieldStatedAsNullIsReadAsNotStated)
+{
+    const QJsonArray defs{
+        QJsonObject{{"id", "path"},
+                    {"type", "string"},
+                    {"label", "Path"},
+                    {"default", QJsonValue::Null},
+                    {"placeholder", QJsonValue::Null}},
+        QJsonObject{{"id", "amount"},
+                    {"type", "float"},
+                    {"min", 0.0},
+                    {"max", 1.0},
+                    {"default", QJsonValue::Null},
+                    {"tooltip", QJsonValue::Null}},
+    };
+    const ExtensionPanelDescription read = panelDescriptionFromParamDefs(defs);
+    std::string error;
+    EXPECT_TRUE(validatePanelDescription(read, &error)) << "a list that states a null was refused: " << error;
+    ASSERT_EQ(read.nodes.size(), 1u);
+    ASSERT_EQ(read.nodes[0].children.size(), 2u);
+    const PanelNode& path = read.nodes[0].children[0];
+    const PanelNode& amount = read.nodes[0].children[1];
+    EXPECT_EQ(path.id(), QStringLiteral("path"));
+    EXPECT_FALSE(path.has(u"default"));
+    EXPECT_FALSE(path.has(u"placeholder"));
+    EXPECT_EQ(path.field(u"label").toString(), QStringLiteral("Path"));
+    EXPECT_FALSE(amount.has(u"default"));
+    EXPECT_FALSE(amount.has(u"tooltip"));
+    EXPECT_EQ(amount.field(u"max").toDouble(), 1.0);
+
+    QCborMap stated = floatNode(QStringLiteral("x"));
+    stated.insert(QStringLiteral("default"), QCborValue(nullptr));
+    stated.insert(QStringLiteral("label"), QCborValue(nullptr));
+    ExtensionPanelDescription fromCbor;
+    ASSERT_TRUE(panelDescriptionFromCbor(descriptionOf({stated}), &fromCbor, &error))
+        << "a description that states a null was refused: " << error;
+    ASSERT_EQ(fromCbor.nodes.size(), 1u);
+    EXPECT_FALSE(fromCbor.nodes[0].has(u"default"));
+    EXPECT_FALSE(fromCbor.nodes[0].has(u"label"));
+}
+
 TEST(PanelDescription, AGroupHoldsNodesOfItsOwnVocabulary)
 {
     const QCborMap mixed{

@@ -1305,7 +1305,9 @@ private:
 
 // ---- Reading.
 
-/// The fields of a source map its kind has, in the order the kind lists them.
+/// The fields of a source map its kind has, in the order the kind lists them. A field stated as a null is one not
+/// stated: Python's `None` for a default is how an extension says it has none, and 1.1 read a field it could not use as
+/// absent, so a description that states one is not refused for it.
 [[nodiscard]] QCborMap knownFields(const PanelKindSpec& kind, const QCborMap& source)
 {
     QCborMap fields;
@@ -1313,7 +1315,7 @@ private:
     {
         const QString name = QString::fromLatin1(spec.name);
         const auto it = source.find(name);
-        if (it != source.end() && !it->isUndefined())
+        if (it != source.end() && !it->isUndefined() && !it->isNull())
         {
             fields.insert(name, it.value());
         }
