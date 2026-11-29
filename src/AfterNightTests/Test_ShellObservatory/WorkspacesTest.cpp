@@ -519,6 +519,49 @@ TEST_F(Workspaces, LockingOneWorkspaceLeavesTheOtherFree)
     }
 }
 
+// A maximize locks its own workspace's layout when that was free, and its restore unlocks only what it locked: views
+// maximized in two workspaces give each workspace back the lock it had, and a workspace the person locked stays locked.
+TEST_F(Workspaces, EachWorkspaceGetsBackTheLockItHadBeforeAMaximize)
+{
+    ImageViewControl* const firstView = openView(QStringLiteral("workspaces-maximized-first"));
+    ASSERT_NE(firstView, nullptr);
+    const QString first = host().ids().front();
+    const QString second = newWorkspace();
+    ImageViewControl* const secondView = openView(QStringLiteral("workspaces-maximized-second"));
+    ASSERT_NE(secondView, nullptr);
+    ASSERT_EQ(host().workspaceOf(*secondView), second);
+    an::ui::shell::DockLayoutOperations& layout = core().dockLayout();
+    const auto switchMaximized = [](ImageViewControl& view) {
+        view.switchMaximized();
+        settle();
+    };
+
+    // Both free: each maximize locks its workspace, and each restore unlocks its own.
+    switchMaximized(*firstView);
+    switchMaximized(*secondView);
+    ASSERT_TRUE(firstView->isMaximized());
+    ASSERT_TRUE(secondView->isMaximized());
+    EXPECT_TRUE(layout.isLocked(host().target(first)));
+    EXPECT_TRUE(layout.isLocked(host().target(second)));
+    switchMaximized(*firstView);
+    EXPECT_FALSE(layout.isLocked(host().target(first)));
+    EXPECT_TRUE(layout.isLocked(host().target(second))) << "one workspace's restore undid the other's maximize";
+    switchMaximized(*secondView);
+    EXPECT_FALSE(layout.isLocked(host().target(second))) << "the second workspace's restore left its layout locked";
+
+    // The second locked by the person: its restore leaves it locked, and the first's maximize is still undone.
+    layout.lock(host().target(second));
+    switchMaximized(*firstView);
+    switchMaximized(*secondView);
+    switchMaximized(*secondView);
+    EXPECT_TRUE(layout.isLocked(host().target(second))) << "a restore unlocked the layout the person locked";
+    EXPECT_TRUE(layout.isLocked(host().target(first))) << "the first workspace's view is still maximized";
+    switchMaximized(*firstView);
+    EXPECT_FALSE(layout.isLocked(host().target(first)));
+    EXPECT_TRUE(layout.isLocked(host().target(second)));
+    layout.unlock(host().target(second));
+}
+
 // Group All Images, Split All Images and Fit Images To Window act on the workspace on screen and leave the other as it
 // is; the workspace icon's menu acts on its own workspace.
 TEST_F(Workspaces, GroupSplitAndFitActOnTheWorkspaceOnScreen)

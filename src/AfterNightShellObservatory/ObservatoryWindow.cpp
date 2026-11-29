@@ -163,6 +163,7 @@
 #include <functional>
 #include <map>
 #include <optional>
+#include <set>
 #include <utility>
 #include <vector>
 
@@ -412,8 +413,9 @@ struct ObservatoryWindow::Impl
     bool restoringConsole = false;
     bool consoleRestored = false;
 
-    // Whether the layout was locked by a maximize, and is unlocked again by the restore.
-    bool unlockWhenRestored = false;
+    // The workspaces whose layout a maximize locked, each unlocked again by its own restore: one the person locked is
+    // not among them.
+    std::set<QString> unlockWhenRestored;
     bool darkMode = false;
     bool terminating = false;
     int batchThreads = 0;
@@ -1928,12 +1930,13 @@ void ObservatoryWindow::maximize(ImageViewControl& view)
     // The layout of the view's workspace is locked while a view is maximized: its dock keeps a stand-in that must stay
     // where it is.
     const an::ui::shell::DockTarget target = dockTarget(&view);
+    const QString workspace = impl.workspaces->workspaceOf(view);
     if (!impl.core.dockLayout().isLocked(target))
     {
-        impl.unlockWhenRestored = true;
+        impl.unlockWhenRestored.insert(workspace);
         impl.core.dockLayout().lock(target);
     }
-    showWorkspace(impl.workspaces->workspaceOf(view));
+    showWorkspace(workspace);
     impl.core.viewService().setActiveImageViewControl(&view);
     offerTheLock(true);
 }
@@ -1947,9 +1950,8 @@ void ObservatoryWindow::restore(ImageViewControl& view)
         return;
     }
     page->restore(view);
-    if (page->maximizedView() == nullptr && impl.unlockWhenRestored)
+    if (page->maximizedView() == nullptr && impl.unlockWhenRestored.erase(impl.workspaces->workspaceOf(view)) > 0u)
     {
-        impl.unlockWhenRestored = false;
         impl.core.dockLayout().unlock(dockTarget(&view));
     }
     impl.core.viewService().setActiveImageViewControl(&view);
@@ -3095,6 +3097,7 @@ void ObservatoryWindow::closeWorkspace(const QString& id)
     if (impl.workspaces->model().canClose(id))
     {
         an::ui::shell::releaseWorkspaceLock(impl.core.dockLayout(), impl.workspaces->target(id));
+        impl.unlockWhenRestored.erase(id);
         const bool wasShown = isWorkspaceShown() && impl.workspaces->shown() == id;
         (void)impl.workspaces->close(id);
         if (wasShown)
