@@ -951,6 +951,9 @@ own search finds a page by a row it shows too, so a row added to a page is found
 shell whose menu bar shows on Alt hands the dialog a keeper (`Dependencies::keepMenuBarShown`), and the Interface page
 then offers "Always show the menu bar", which acts at once, as every appearance row does. The Interface page's Shell
 row lists the shells the application registers (`SettingsPagesOptions::shells`) and hides itself while there is one.
+Neither the table nor a page's search words hold a row the page does not show: the table is read in the scope the
+dialog is built in (`settingsSearchScopeOf`: the Shell row with two shells or more, the menu bar row with a keeper),
+which the shell's window hands the palette through `DialogService::Hooks::settingsSearchScope`.
 The dialog opens within the available area of its screen, its frame included (`holdWithinAvailableArea`,
 `app/WindowPlacement.h`), where that area holds its least size: on a 1280 x 720 display its default height put its
 title bar above the screen. The Extensions window (`DialogOrchestrationCoordinator`'s:
@@ -2093,7 +2096,8 @@ pages and their rows. An extension's process is listed under its family - its ex
 `ProcessMenuModel::familyOf` answers - and found by it, with the quiet tag "extension", which the palette draws after the
 title, its tooltip saying the process runs in its own process (`CommandRow::tag`, `AnCommandPalette::tagRect`). The rows come from `controls/settings/SettingsSearchTable.h`, a table in Controls of each page's
 title, search words and rows (each labelled field and check box, with the group it sits in) read without making a
-page; `CommandIndex.TheSettingsTableIsWhatThePagesShow` makes the pages and holds the table to them, so a page that
+page; `CommandIndex.TheSettingsTableIsWhatThePagesShow` makes the pages in both scopes and holds the table to the rows
+they show, so a page that
 gains, loses or renames a row fails there until the table says so, and a label a page shows in two groups is two rows,
 told apart by their group. A query's first character narrows it (`>` processes, `@` images, `:` settings); a text ranks
 an exact prefix of the title over a word prefix (of the title's words in order, or of a keyword) over a subsequence,

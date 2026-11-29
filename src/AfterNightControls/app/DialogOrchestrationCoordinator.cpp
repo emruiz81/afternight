@@ -678,6 +678,18 @@ void DialogOrchestrationCoordinator::openSettings() const
     openSettingsAt(QString());
 }
 
+SettingsPagesOptions DialogOrchestrationCoordinator::settingsPagesOptions() const
+{
+    SettingsPagesOptions pages;
+    pages.keepMenuBarShown = m_dependencies.keepMenuBarShown;
+    if (auto* context = an::ui::appContext();
+        context != nullptr && context->getInterfaceSettingsRuntimeService() != nullptr)
+    {
+        pages.shells = context->getInterfaceSettingsRuntimeService()->availableShells();
+    }
+    return pages;
+}
+
 void DialogOrchestrationCoordinator::openSettingsAt(const QString& pageName) const
 {
     if (!m_dependencies.mainWindow)
@@ -690,14 +702,7 @@ void DialogOrchestrationCoordinator::openSettingsAt(const QString& pageName) con
     GlobalSettingsPersistence* settingsPersistence =
         m_dependencies.globalSettingsPersistence ? m_dependencies.globalSettingsPersistence() : nullptr;
 
-    SettingsPagesOptions pages;
-    pages.keepMenuBarShown = m_dependencies.keepMenuBarShown;
-    if (auto* context = an::ui::appContext();
-        context != nullptr && context->getInterfaceSettingsRuntimeService() != nullptr)
-    {
-        pages.shells = context->getInterfaceSettingsRuntimeService()->availableShells();
-    }
-    addSettingsPages(dialog, settingsPersistence, pages);
+    addSettingsPages(dialog, settingsPersistence, settingsPagesOptions());
 
     QObject::connect(&dialog, &SettingsDialog::settingsApplied, m_dependencies.mainWindow, [this]() {
         if (m_dependencies.settingsApplied)

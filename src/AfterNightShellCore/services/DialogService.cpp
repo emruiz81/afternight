@@ -33,6 +33,11 @@ void DialogService::setHooks(Hooks hooks)
     m_hooks = std::move(hooks);
 }
 
+an::ui::SettingsSearchScope DialogService::settingsSearchScope() const
+{
+    return m_hooks.settingsSearchScope ? m_hooks.settingsSearchScope() : an::ui::SettingsSearchScope{};
+}
+
 void DialogService::openSettingsAt(const QString& pageName)
 {
     if (m_hooks.openSettingsAt)

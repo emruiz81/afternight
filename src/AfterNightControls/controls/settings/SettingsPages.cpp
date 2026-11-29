@@ -20,8 +20,15 @@
 namespace an::ui
 {
 
+SettingsSearchScope settingsSearchScopeOf(const SettingsPagesOptions& options)
+{
+    return SettingsSearchScope{.shellChoice = options.shells.size() > 1,
+                               .menuBarChoice = static_cast<bool>(options.keepMenuBarShown)};
+}
+
 void addSettingsPages(SettingsDialog& dialog, GlobalSettingsPersistence* settings, const SettingsPagesOptions& options)
 {
+    dialog.setSearchScope(settingsSearchScopeOf(options));
     auto* const interfacePage = new InterfaceSettingsPage(settings, &dialog);
     interfacePage->setAvailableShells(options.shells);
     if (options.keepMenuBarShown)

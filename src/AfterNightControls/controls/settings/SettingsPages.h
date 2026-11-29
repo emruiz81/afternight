@@ -9,6 +9,7 @@
 /// after General.
 
 #include "AfterNightControlsExport.h"
+#include "controls/settings/SettingsSearchTable.h"
 #include "controls/IAppContext.h"
 
 #include <functional>
@@ -30,7 +31,11 @@ struct SettingsPagesOptions
     std::function<void(bool)> keepMenuBarShown;
 };
 
-/// Adds the Settings dialog's pages, over a settings store, in their order.
+/// What the pages built with `options` show of the choices the application decides, for a search.
+[[nodiscard]] AFTERNIGHTCONTROLS_API SettingsSearchScope settingsSearchScopeOf(const SettingsPagesOptions& options);
+
+/// Adds the Settings dialog's pages, over a settings store, in their order, and gives the dialog's search what they
+/// show (`settingsSearchScopeOf`).
 AFTERNIGHTCONTROLS_API void addSettingsPages(SettingsDialog& dialog, GlobalSettingsPersistence* settings,
                                              const SettingsPagesOptions& options);
 

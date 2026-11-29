@@ -41,6 +41,10 @@
 #include <QMenu>
 #include <QMimeData>
 #include <QPushButton>
+#include <QSemaphore>
+#include <QThread>
+#include <QThreadPool>
+#include <QFileInfo>
 #include <QTemporaryDir>
 #include <QUrl>
 #include <QtTest/QSignalSpy>
@@ -970,6 +974,85 @@ TEST(HomeRecentGrid, SearchAndSortOrderTheRecentFilesWithThePinnedFirst)
     // The search and the sort are kept in the settings.
     EXPECT_EQ(stored(SettingsKeys::INTERFACE_DASHBOARD_RECENT_SEARCH_TEXT), searches.back().search);
     EXPECT_EQ(stored(SettingsKeys::INTERFACE_DASHBOARD_RECENT_SORT_MODE), QStringLiteral("type"));
+}
+
+// The keyboard walks the tiles in the order they are shown, whatever the order they were made in: sorted by name, Tab
+// goes from each tile to the one after it.
+TEST(HomeRecentGrid, TheKeyboardWalksTheTilesInTheOrderTheyAreShown)
+{
+    QTemporaryDir folder;
+    ASSERT_TRUE(folder.isValid());
+    DashboardApplication::instance()->resetForTest();
+    storeTheCurrentFormat();
+    const QStringList files = {recentFile(folder, QStringLiteral("b_second.fit")),
+                               recentFile(folder, QStringLiteral("a_first.fit")),
+                               recentFile(folder, QStringLiteral("c_third.fit"))};
+    recordThumbnails(folder, files);
+    HomeRecentGrid home;
+    home.setRecentFiles(asDeque(files));
+    showAndSettle(home, QSize(1200, 700));
+    home.sortBox()->setCurrentIndex(home.sortBox()->findData(DashboardPreferences::RECENT_SORT_NAME));
+    const QStringList byName = {files[1], files[0], files[2]};
+    ASSERT_TRUE(QTest::qWaitFor([&home, &byName]() { return tilePaths(home) == byName; }, kWaitMs));
+
+    // The tile Tab goes to from a tile: the next tile shown in the focus chain.
+    const auto nextTile = [](HomeRecentTile* tile) -> HomeRecentTile* {
+        for (QWidget* next = tile->nextInFocusChain(); next != nullptr && next != tile; next = next->nextInFocusChain())
+        {
+            if (auto* const found = dynamic_cast<HomeRecentTile*>(next); found != nullptr && found->isVisible())
+            {
+                return found;
+            }
+        }
+        return nullptr;
+    };
+    const QList<HomeRecentTile*> shown = home.tiles();
+    ASSERT_EQ(shown.size(), 3);
+    for (qsizetype index = 0; index + 1 < shown.size(); ++index)
+    {
+        EXPECT_EQ(nextTile(shown[index]), shown[index + 1])
+            << "Tab goes from " << QFileInfo(byName[index]).fileName().toStdString() << " to another tile than "
+            << QFileInfo(byName[index + 1]).fileName().toStdString();
+    }
+}
+
+// A recent file's read hands its picture and facts over on the GUI thread while its context lives, and nothing once
+// the context went while the read ran.
+TEST(HomeRecentRead, LandsOnTheGuiThreadAndOnlyForAContextThatLives)
+{
+    QTemporaryDir folder;
+    ASSERT_TRUE(folder.isValid());
+    const QString path = recentFile(folder, QStringLiteral("read.fit"));
+
+    QObject living;
+    bool landed = false;
+    QThread* landedOn = nullptr;
+    an::ui::readHomeRecentFile(&living, path, QString(), QSize(), {},
+                               [&landed, &landedOn](const QImage&, const an::ui::HomeRecentFacts&) {
+                                   landed = true;
+                                   landedOn = QThread::currentThread();
+                               });
+    ASSERT_TRUE(QTest::qWaitFor([&landed]() { return landed; }, kWaitMs));
+    EXPECT_EQ(landedOn, QCoreApplication::instance()->thread());
+
+    QSemaphore entered;
+    QSemaphore release;
+    auto* going = new QObject;
+    bool handed = false;
+    an::ui::readHomeRecentFile(
+        going, path, QString(), QSize(),
+        [&entered, &release](const QString&) {
+            entered.release();
+            release.acquire();
+            return an::ui::HomeRecentFacts{};
+        },
+        [&handed](const QImage&, const an::ui::HomeRecentFacts&) { handed = true; });
+    ASSERT_TRUE(entered.tryAcquire(1, kWaitMs));
+    delete going;
+    release.release();
+    QThreadPool::globalInstance()->waitForDone(kWaitMs);
+    QTest::qWait(50);
+    EXPECT_FALSE(handed) << "a read handed its picture over after its context went";
 }
 
 // The sort is remembered in the settings and their format: chosen in one Home, the next sorts the recent files so.

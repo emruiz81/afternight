@@ -47,7 +47,7 @@ std::vector<SettingsSearchRow> rows(const char* page,
 
 } // namespace
 
-std::vector<SettingsSearchPage> settingsSearchPages()
+std::vector<SettingsSearchPage> settingsSearchPages(const SettingsSearchScope& scope)
 {
     std::vector<SettingsSearchPage> pages;
 
@@ -92,8 +92,7 @@ std::vector<SettingsSearchPage> settingsSearchPages()
                "Animate",   "Zoom",         "Mouse",         "Wheel",        "Sensitivity",   "Ctrl",
                "Control",   "File Browser", "Native",        "System",       "Layout",        "Lock",
                "Window",    "Size",         "Preset",        "Night",        "Red",           "Density",
-               "Compact",   "Comfortable",  "Tint Strength", "Colour",       "Menu Bar",      "Alt",
-               "Shell",     "Restart"}),
+               "Compact",   "Comfortable",  "Tint Strength", "Colour"}),
         rows(kInterface, {
                              {"Colour preset", "Colours and Size"},
                              {"Theme", "Colours and Size"},
@@ -109,11 +108,6 @@ std::vector<SettingsSearchPage> settingsSearchPages()
                              {"Animations", "Colours and Size"},
                              {"Always show the menu bar", "Colours and Size"},
                              {"Menu bar", "Colours and Size"},
-                             {"Theme", "Appearance"},
-                             {"Theme Contrast", "Appearance"},
-                             {"Accent Family", "Appearance"},
-                             {"Card Surface Tint", "Appearance"},
-                             {"Enable UI animations", "Appearance"},
                              {"Mouse Wheel Zoom Sensitivity", "Image Viewing"},
                              {"Hold Ctrl key to zoom with mouse wheel", "Image Viewing"},
                              {"Use system file browser", "File Browser"},
@@ -121,6 +115,25 @@ std::vector<SettingsSearchPage> settingsSearchPages()
                              {"Remember window size and position", "Window Layout"},
                              {"Shell", "Shell"},
                          })});
+    // The rows and the search words of the choices the application does not offer: the page holds them unseen.
+    SettingsSearchPage& interfacePage = pages.back();
+    if (scope.menuBarChoice)
+    {
+        interfacePage.keywords << text(kInterface, "Menu Bar") << text(kInterface, "Alt");
+    }
+    if (scope.shellChoice)
+    {
+        interfacePage.keywords << text(kInterface, "Shell") << text(kInterface, "Restart");
+    }
+    const QString colours = text(kInterface, "Colours and Size");
+    const QString alwaysShown = text(kInterface, "Always show the menu bar");
+    const QString menuBarRow = text(kInterface, "Menu bar");
+    const QString shellSection = text(kInterface, "Shell");
+    std::erase_if(interfacePage.rows, [&](const SettingsSearchRow& row) {
+        const bool menuBar = row.section == colours && (row.label == alwaysShown || row.label == menuBarRow);
+        const bool shell = row.section == shellSection;
+        return (menuBar && !scope.menuBarChoice) || (shell && !scope.shellChoice);
+    });
 
     constexpr const char* kProcessing = "ProcessingSettingsPage";
     pages.push_back(SettingsSearchPage{

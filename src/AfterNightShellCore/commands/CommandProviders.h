@@ -142,7 +142,8 @@ class AFTERNIGHTSHELLCORE_API SettingsCommands final : public ICommandProvider
 public:
     struct Dependencies
     {
-        /// The pages; empty, the Settings dialog's (`an::ui::settingsSearchPages`).
+        /// The pages; empty, the Settings dialog's with none of the choices the application decides
+        /// (`an::ui::settingsSearchPages`).
         std::function<std::vector<an::ui::SettingsSearchPage>()> pages;
         /// Opens the Settings at the page of a title.
         std::function<void(const QString& pageTitle)> openPage;

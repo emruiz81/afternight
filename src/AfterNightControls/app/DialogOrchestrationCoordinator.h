@@ -251,6 +251,8 @@ public:
     void openHelp() const;
     void openSettings() const;
     void openSettingsAt(const QString& pageName) const;
+    /// What the Settings dialog is built with: the shells to choose among and the keeper of the shell's menu bar.
+    [[nodiscard]] SettingsPagesOptions settingsPagesOptions() const;
     void openExtensions() const;
     void openExtensionsAt(const QString& pageName) const;
     [[nodiscard]] bool openExtensionSettingsDialog(std::string_view extension_id, QString* diagnostic = nullptr) const;

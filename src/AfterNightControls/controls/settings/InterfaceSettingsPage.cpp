@@ -176,7 +176,9 @@ QIcon InterfaceSettingsPage::pageIcon() const
 
 QStringList InterfaceSettingsPage::searchKeywords() const
 {
-    return QStringList{
+    // The words of the rows the page shows: the menu bar's where the shell shows its menu bar on Alt, the shell's with
+    // two shells or more to choose among.
+    QStringList keywords{
         tr("Interface"),     tr("Theme"),         tr("Dark"),         tr("Light"),        tr("Backdrop"),
         tr("Material"),      tr("Mica"),          tr("Acrylic"),      tr("Fluent"),       tr("Contrast"),
         tr("High Contrast"), tr("Soft Contrast"), tr("Accent"),       tr("Accent Color"), tr("Card Tint"),
@@ -186,7 +188,16 @@ QStringList InterfaceSettingsPage::searchKeywords() const
         tr("Control"),       tr("File Browser"),  tr("Native"),       tr("System"),       tr("Layout"),
         tr("Lock"),          tr("Window"),        tr("Size"),         tr("Preset"),       tr("Night"),
         tr("Red"),           tr("Density"),       tr("Compact"),      tr("Comfortable"),  tr("Tint Strength"),
-        tr("Colour"),        tr("Menu Bar"),      tr("Alt"),          tr("Shell"),        tr("Restart")};
+        tr("Colour")};
+    if (m_KeepMenuBarShown)
+    {
+        keywords << tr("Menu Bar") << tr("Alt");
+    }
+    if (m_Shells.size() > 1)
+    {
+        keywords << tr("Shell") << tr("Restart");
+    }
+    return keywords;
 }
 
 void InterfaceSettingsPage::setupUi()

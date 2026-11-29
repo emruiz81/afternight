@@ -10,6 +10,7 @@
 #include "theme/AnDesignTokens.h"
 #include "theme/ComponentParts.h"
 
+#include <QCoreApplication>
 #include <QEvent>
 #include <QFontMetrics>
 #include <QFileInfo>
@@ -296,7 +297,8 @@ void readHomeRecentFile(QObject* context, const QString& path, const QString& th
         return;
     }
     QPointer<QObject> receiver(context);
-    QThreadPool::globalInstance()->start([receiver, path, thumbnailPath, pictureSize, probe, done]() {
+    QThreadPool::globalInstance()->start([receiver = std::move(receiver), path, thumbnailPath, pictureSize, probe,
+                                          done]() mutable {
         QImage picture;
         if (!thumbnailPath.isEmpty())
         {
@@ -310,13 +312,16 @@ void readHomeRecentFile(QObject* context, const QString& path, const QString& th
             }
         }
         const HomeRecentFacts facts = probe ? probe(path) : HomeRecentFacts{};
-        if (receiver.isNull())
+        // The context is asked whether it lives on the GUI thread alone, where it is destroyed: the result goes to the
+        // application, which outlives every part, and is dropped there when the context went meanwhile.
+        QCoreApplication* const application = QCoreApplication::instance();
+        if (application == nullptr)
         {
             return;
         }
         QMetaObject::invokeMethod(
-            receiver.data(),
-            [receiver, done, picture = std::move(picture), facts]() {
+            application,
+            [receiver = std::move(receiver), done, picture = std::move(picture), facts]() {
                 if (!receiver.isNull())
                 {
                     done(picture, facts);

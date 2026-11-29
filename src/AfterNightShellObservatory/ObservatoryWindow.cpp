@@ -1455,6 +1455,10 @@ void ObservatoryWindow::bindServices()
     an::ui::shell::DialogService::Hooks dialogHooks;
     dialogHooks.openSettingsAt = [this](const QString& pageName) { openSettingsAt(pageName); };
     dialogHooks.openExtensionsAt = [this](const QString& pageName) { openSettingsAt(pageName); };
+    dialogHooks.settingsSearchScope = [this]() {
+        return m_impl->dialogs ? an::ui::settingsSearchScopeOf(m_impl->dialogs->settingsPagesOptions())
+                               : an::ui::SettingsSearchScope{};
+    };
     core.dialogService().setHooks(std::move(dialogHooks));
 
     // Files dropped on the window are opened by its file manager.

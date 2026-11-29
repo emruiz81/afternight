@@ -9,6 +9,7 @@
 #include "AfterNightShellCoreExport.h"
 
 #include "controls/IAppContext.h"
+#include "controls/settings/SettingsSearchTable.h"
 
 #include <QString>
 
@@ -38,12 +39,17 @@ public:
     {
         std::function<void(const QString& pageName)> openSettingsAt;
         std::function<void(const QString& pageName)> openExtensionsAt;
+        /// What the shell's Settings dialog shows of the choices the application decides.
+        std::function<an::ui::SettingsSearchScope()> settingsSearchScope;
     };
 
     explicit DialogService(ApplicationCore& core);
 
     /// Replaces the hooks; an empty one opens nothing.
     void setHooks(Hooks hooks);
+
+    /// What the Settings dialog the shell opens shows, for a search of it; with no shell, none of the choices.
+    [[nodiscard]] an::ui::SettingsSearchScope settingsSearchScope() const;
 
     // ---- IDialogService
     void openSettingsAt(const QString& pageName) override;

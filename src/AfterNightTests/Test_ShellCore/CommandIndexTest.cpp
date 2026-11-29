@@ -827,6 +827,8 @@ std::vector<SettingsSearchRow> rowsShownBy(QWidget& page)
         }
         return QString();
     };
+    // The Catalogs & Data page shows a region of the SPCC data waiting to be installed while one waits.
+    const QSet<QString> shownInAState{QStringLiteral("Pending region")};
     std::vector<SettingsSearchRow> rows;
     for (const QWidget* widget : page.findChildren<QWidget*>())
     {
@@ -849,7 +851,9 @@ std::vector<SettingsSearchRow> rowsShownBy(QWidget& page)
             }
         }
         label = label.trimmed();
-        if (!label.isEmpty())
+        // A row the page holds but does not show - a group it hides, a row of a choice the application does not offer
+        // - is not one it shows; a row it shows in a state of its own is.
+        if (!label.isEmpty() && (widget->isVisibleTo(&page) || shownInAState.contains(label)))
         {
             rows.push_back(SettingsSearchRow{label, sectionOf(widget)});
         }
@@ -875,22 +879,33 @@ std::string written(const std::vector<SettingsSearchRow>& rows)
 // and a page listed in another place, fails here until the table says so.
 TEST_F(CommandIndex, TheSettingsTableIsWhatThePagesShow)
 {
-    SettingsDialog dialog;
-    an::ui::addSettingsPages(dialog, nullptr, an::ui::SettingsPagesOptions{});
-
-    const std::vector<SettingsSearchPage> table = an::ui::settingsSearchPages();
-    ASSERT_EQ(table.size(), static_cast<std::size_t>(dialog.pageCount()))
-        << "one entry for each page of the Settings dialog, in its order";
-    for (std::size_t index = 0; index < table.size(); ++index)
+    // With no shell to choose and no menu bar kept, and with two shells and the menu bar on Alt.
+    an::ui::SettingsPagesOptions offered;
+    offered.shells = {
+        an::ui::ShellOption{.id = QStringLiteral("observatory"), .displayName = QStringLiteral("Observatory")},
+        an::ui::ShellOption{.id = QStringLiteral("nebula"), .displayName = QStringLiteral("Nebula")}};
+    offered.keepMenuBarShown = [](bool) {};
+    for (const an::ui::SettingsPagesOptions& options : {an::ui::SettingsPagesOptions{}, offered})
     {
-        SettingsPage* const listed = dialog.page(static_cast<int>(index));
-        ASSERT_NE(listed, nullptr);
-        SettingsPage& page = *listed;
-        const SettingsSearchPage& entry = table[index];
-        EXPECT_EQ(entry.title, page.pageTitle());
-        EXPECT_EQ(entry.keywords, page.searchKeywords()) << page.pageTitle().toStdString();
-        const std::vector<SettingsSearchRow> shown = rowsShownBy(page);
-        EXPECT_EQ(entry.rows, shown) << page.pageTitle().toStdString() << " shows these rows:\n" << written(shown);
+        const an::ui::SettingsSearchScope scope = an::ui::settingsSearchScopeOf(options);
+        SCOPED_TRACE(scope.shellChoice ? "the choices offered" : "no choice offered");
+        SettingsDialog dialog;
+        an::ui::addSettingsPages(dialog, nullptr, options);
+
+        const std::vector<SettingsSearchPage> table = an::ui::settingsSearchPages(scope);
+        ASSERT_EQ(table.size(), static_cast<std::size_t>(dialog.pageCount()))
+            << "one entry for each page of the Settings dialog, in its order";
+        for (std::size_t index = 0; index < table.size(); ++index)
+        {
+            SettingsPage* const listed = dialog.page(static_cast<int>(index));
+            ASSERT_NE(listed, nullptr);
+            SettingsPage& page = *listed;
+            const SettingsSearchPage& entry = table[index];
+            EXPECT_EQ(entry.title, page.pageTitle());
+            EXPECT_EQ(entry.keywords, page.searchKeywords()) << page.pageTitle().toStdString();
+            const std::vector<SettingsSearchRow> shown = rowsShownBy(page);
+            EXPECT_EQ(entry.rows, shown) << page.pageTitle().toStdString() << " shows these rows:\n" << written(shown);
+        }
     }
 }
 
@@ -1164,7 +1179,7 @@ TEST_F(CommandIndexInTheApplication, ListsTheRecentFilesAndTheSettingsPages)
     ASSERT_NE(recent, nullptr);
     EXPECT_EQ(recent->title, QStringLiteral("Carina_Nebula_RGB.fit"));
 
-    const std::vector<SettingsSearchPage> pages = an::ui::settingsSearchPages();
+    const std::vector<SettingsSearchPage> pages = an::ui::settingsSearchPages(an::ui::SettingsSearchScope{});
     ASSERT_FALSE(pages.empty());
     for (const SettingsSearchPage& page : pages)
     {

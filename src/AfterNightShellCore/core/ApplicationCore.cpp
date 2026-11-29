@@ -361,6 +361,8 @@ void ApplicationCore::makeCommands()
 
     SettingsCommands::Dependencies settings;
     settings.openPage = [&impl](const QString& pageTitle) { impl.dialogs->openSettingsAt(pageTitle); };
+    // The rows the shell's Settings dialog shows, no row it holds unseen.
+    settings.pages = [&impl]() { return an::ui::settingsSearchPages(impl.dialogs->settingsSearchScope()); };
     impl.commands->addProvider(std::make_unique<SettingsCommands>(std::move(settings)));
 }
 

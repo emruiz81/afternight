@@ -37,8 +37,20 @@ struct SettingsSearchPage
     [[nodiscard]] bool operator==(const SettingsSearchPage&) const = default;
 };
 
-/// The pages of the Settings dialog, in the order the dialog lists them, for the command palette. The dialog's search
-/// finds a page by its rows here too.
-[[nodiscard]] AFTERNIGHTCONTROLS_API std::vector<SettingsSearchPage> settingsSearchPages();
+/// What the pages show that the application decides: the Interface page's Shell row with two shells or more to choose
+/// among, and its menu bar row where the shell shows its menu bar on Alt. A row and a search word a page does not show
+/// are not in the table.
+struct SettingsSearchScope
+{
+    bool shellChoice = false;
+    bool menuBarChoice = false;
+
+    [[nodiscard]] bool operator==(const SettingsSearchScope&) const = default;
+};
+
+/// The pages of the Settings dialog, in the order the dialog lists them, as they show in `scope`, for the command
+/// palette. The dialog's search finds a page by its rows here too.
+[[nodiscard]] AFTERNIGHTCONTROLS_API std::vector<SettingsSearchPage>
+settingsSearchPages(const SettingsSearchScope& scope);
 
 } // namespace an::ui

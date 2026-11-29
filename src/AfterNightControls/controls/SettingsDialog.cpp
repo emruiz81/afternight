@@ -489,11 +489,16 @@ void SettingsDialog::reject()
     QDialog::reject();
 }
 
+void SettingsDialog::setSearchScope(const an::ui::SettingsSearchScope& scope)
+{
+    m_SearchScope = scope;
+}
+
 void SettingsDialog::filterPages(const QString& searchText)
 {
     const QString search = searchText.trimmed().toLower();
     const std::vector<an::ui::SettingsSearchPage> table =
-        search.isEmpty() ? std::vector<an::ui::SettingsSearchPage>{} : an::ui::settingsSearchPages();
+        search.isEmpty() ? std::vector<an::ui::SettingsSearchPage>{} : an::ui::settingsSearchPages(m_SearchScope);
 
     for (int i = 0; i < m_NavigationList->count(); ++i)
     {

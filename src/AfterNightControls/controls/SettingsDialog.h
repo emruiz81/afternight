@@ -4,6 +4,7 @@
 #pragma once
 
 #include "AfterNightControlsExport.h"
+#include "controls/settings/SettingsSearchTable.h"
 
 #include <QDialog>
 #include <QString>
@@ -45,6 +46,10 @@ public:
     /// The dialog takes ownership of the page.
     /// @param page The settings page to add
     void addPage(SettingsPage* page);
+
+    /// What its pages show of the choices the application decides, which its search finds rows by
+    /// (`addSettingsPages` gives it); none of them unless given.
+    void setSearchScope(const an::ui::SettingsSearchScope& scope);
 
     /// Remove a settings page from the dialog.
     /// @param page The settings page to remove
@@ -151,6 +156,7 @@ private:
 
     // Pages
     QList<SettingsPage*> m_Pages;
+    an::ui::SettingsSearchScope m_SearchScope;
 
     /// Whether the dialog was shown yet: it is held to its screen at its first show only.
     bool m_Shown = false;

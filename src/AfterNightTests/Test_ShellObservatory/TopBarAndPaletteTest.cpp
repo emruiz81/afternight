@@ -25,6 +25,7 @@
 #include "actions/MenuTree.h"
 #include "app/ProcessRegistry.h"
 #include "commands/CommandIndex.h"
+#include "commands/CommandProviders.h"
 #include "components/AnBreadcrumb.h"
 #include "components/AnCommandPalette.h"
 #include "controls/ImageViewCompanions.h"
@@ -410,6 +411,23 @@ TEST_F(Palette, AnEmptyQueryListsTheFavouritesFirst)
     ASSERT_FALSE(empty.front().rows.empty());
     EXPECT_EQ(empty.front().rows.front().id, QStringLiteral("process:") + QString::fromStdString(process));
     core().favoriteProcesses().setIds({});
+}
+
+// The palette finds the settings the window's Settings dialog shows: the menu bar row, which the window shows on Alt,
+// and not the Shell row, which one shell to choose leaves unseen.
+TEST_F(Palette, FindsTheSettingsTheWindowsSettingsShow)
+{
+    using an::ui::shell::SettingsCommands;
+    an::ui::shell::CommandIndex& index = core().commands();
+    index.refresh();
+    const QString page = QStringLiteral("Interface");
+    EXPECT_NE(index.entry(SettingsCommands::rowCommandId(page, QStringLiteral("Colours and Size"),
+                                                         QStringLiteral("Always show the menu bar"))),
+              nullptr)
+        << "the palette misses the menu bar row the window's Settings show";
+    EXPECT_EQ(index.entry(SettingsCommands::rowCommandId(page, QStringLiteral("Shell"), QStringLiteral("Shell"))),
+              nullptr)
+        << "the palette offers the Shell row, which one shell to choose leaves unseen";
 }
 
 // Every action of the menu tree is found in the palette by its text, and so is each of the shell's own actions.

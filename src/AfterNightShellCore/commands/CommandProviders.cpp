@@ -348,7 +348,7 @@ QString SettingsCommands::rowCommandId(const QString& pageTitle, const QString& 
 void SettingsCommands::collect(std::vector<CommandEntry>& entries) const
 {
     const std::vector<an::ui::SettingsSearchPage> pages =
-        m_dependencies.pages ? m_dependencies.pages() : an::ui::settingsSearchPages();
+        m_dependencies.pages ? m_dependencies.pages() : an::ui::settingsSearchPages(an::ui::SettingsSearchScope{});
     for (const an::ui::SettingsSearchPage& page : pages)
     {
         const auto opener = [open = m_dependencies.openPage, title = page.title]() {

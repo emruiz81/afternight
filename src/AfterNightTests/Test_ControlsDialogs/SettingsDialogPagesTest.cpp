@@ -399,6 +399,29 @@ TEST(SettingsDialog, APageScrollsOnlyAsFarAsItsOwnRowsNeed)
     }
 }
 
+// The search finds no row a page does not show: the record of the appearance the Interface page holds unseen, its Shell
+// row with one shell to choose and its menu bar row where no shell keeps its menu bar on Alt leave the page out.
+TEST(SettingsDialog, SearchFindsNoRowThePageDoesNotShow)
+{
+    const Installed installed;
+    SettingsDialog dialog;
+    SettingsPagesOptions options;
+    options.shells = {
+        an::ui::ShellOption{.id = QStringLiteral("observatory"), .displayName = QStringLiteral("Observatory")}};
+    an::ui::addSettingsPages(dialog, nullptr, options);
+    auto* const search = dialog.findChild<QLineEdit*>(QStringLiteral("settingsSearchEdit"));
+    ASSERT_NE(search, nullptr);
+    for (const QString& row :
+         {QStringLiteral("Card Surface Tint"), QStringLiteral("Theme Contrast"), QStringLiteral("Accent Family"),
+          QStringLiteral("Shell"), QStringLiteral("Always show the menu bar")})
+    {
+        search->setText(row);
+        settle();
+        EXPECT_FALSE(shownEntries(dialog).contains(QStringLiteral("Interface")))
+            << "\"" << row.toStdString() << "\" finds the Interface page, which shows no such row";
+    }
+}
+
 // The search finds a page by any row it shows, whole or in part and in any case: every row the new interface adds to
 // the Interface and Projects pages leaves its page listed and the others that show no such row out.
 TEST(SettingsDialog, SearchFindsNewRows)

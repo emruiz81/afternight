@@ -850,7 +850,16 @@ void HomeRecentGrid::refreshOrder()
         it.value()->setPinned(m_impl->pinned.contains(it.key()));
         it.value()->setVisible(shown.contains(it.key()));
     }
-    m_impl->area->setTiles(tiles(), m_impl->arrangement);
+    const QList<HomeRecentTile*> shownTiles = tiles();
+    m_impl->area->setTiles(shownTiles, m_impl->arrangement);
+    // The keyboard walks the tiles in the order they are shown, after the header's controls, not in the order they
+    // were made in.
+    QWidget* previous = m_impl->list;
+    for (HomeRecentTile* const tile : shownTiles)
+    {
+        QWidget::setTabOrder(previous, tile);
+        previous = tile;
+    }
 
     // The count names the images and the sequences of the whole list; with a search, the hint says how many it shows.
     int sequences = 0;
