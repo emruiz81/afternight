@@ -161,7 +161,8 @@ TEST_F(ImageIntegrationProcessTest, RegistrationOnlyUpdatesAutoReferenceWithoutF
 
 // Every run - the whole workflow, one integration group, a run started from a manifest, a re-run from a run's archive
 // and a registration alone - ends by reading again the records it wrote: the Stacking tab's Frame Quality panel
-// otherwise went on saying that the figures were not available until the window was opened again.
+// otherwise went on saying that the figures were not available until the window was opened again. The whole
+// workflow's, one group's, one from a manifest and a re-run end through the one end they share.
 TEST_F(ImageIntegrationProcessTest, EveryRunEndsByReadingAgainWhatItWrote)
 {
     const QString source = readRepoSourceFile(
@@ -169,7 +170,8 @@ TEST_F(ImageIntegrationProcessTest, EveryRunEndsByReadingAgainWhatItWrote)
     ASSERT_FALSE(source.isEmpty());
     const QString refresh = QStringLiteral("refreshAfterRun()");
 
-    // The whole workflow's run, one group's and a run started from a manifest end through the one end they share.
+    // The whole workflow's run, one group's, a run started from a manifest and a re-run end through the one end they
+    // share.
     const QString end = functionSource(source, QStringLiteral("void ImageIntegrationProcess::endRun"),
                                        QStringLiteral("void ImageIntegrationProcess::applyExecutionOptions"));
     ASSERT_FALSE(end.isEmpty());
@@ -192,10 +194,10 @@ TEST_F(ImageIntegrationProcessTest, EveryRunEndsByReadingAgainWhatItWrote)
     ASSERT_FALSE(started.isEmpty());
     EXPECT_TRUE(started.contains(ends)) << "a run started from a manifest";
 
-    const QString rerun =
-        functionSource(source, QStringLiteral("runAsyncValidated(archivedManifest"), QStringLiteral("if (!launched"));
+    const QString rerun = functionSource(source, QStringLiteral("void ImageIntegrationProcess::rerunFromArchive"),
+                                         QStringLiteral("void ImageIntegrationProcess::setupModelConnections"));
     ASSERT_FALSE(rerun.isEmpty());
-    EXPECT_TRUE(rerun.contains(refresh)) << "a re-run from a run's archive";
+    EXPECT_TRUE(rerun.contains(ends)) << "a re-run from a run's archive";
 
     const QString registration =
         functionSource(source, QStringLiteral("void ImageIntegrationProcess::finishRegistrationOnlyRun"),

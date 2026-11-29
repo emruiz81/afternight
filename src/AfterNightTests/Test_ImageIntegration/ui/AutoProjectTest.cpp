@@ -15,18 +15,25 @@
 
 #include "app/JobProjects.h"
 #include "processes/ImageIntegration/persistence/IntegrationDatabase.h"
+#include "processes/ImageIntegration/tabs/SummaryTab.h"
 #include "processes/ImageIntegration/ui_models/IntegrationJobsModel.h"
 #include "processes/ImageIntegration/widgets/WorkflowRunView.h"
+#include "processes/ImageIntegration/workflow/WorkflowExecutionController.h"
 
 #include <QDir>
+#include <QFile>
 #include <QFileInfo>
+#include <QJsonDocument>
+#include <QJsonObject>
 #include <QPair>
 #include <QString>
 #include <QStringList>
 #include <QTemporaryDir>
+#include <QTextEdit>
 
 #include <memory>
 #include <optional>
+#include <stdexcept>
 
 namespace an::tests::integration
 {
@@ -231,6 +238,56 @@ TEST_F(AutoProject, ARunWithNoProjectOpenAsksForOneInItsOutputFolder)
     IntegrationDataModel read;
     read.fromJson(*loaded.model);
     EXPECT_EQ(read.lightFrames().size(), 1u);
+}
+
+// A re-run from a run's archive in the Summary's history is a launch as the others are: with no project open it asks
+// for one in its output folder, and the job joins it as the run starts.
+TEST_F(AutoProject, ARerunFromARunsArchiveJoinsAProjectAsItStarts)
+{
+    RecordingProjects projects(m_scope.context());
+    ImageIntegrationProcess& process = openAsPage();
+    process.model()->setOutputDirectory(output());
+    pump();
+    const QDir archive(QDir(output()).filePath(QStringLiteral("history/20260101_120000_000")));
+    ASSERT_TRUE(QDir().mkpath(archive.path()));
+    {
+        QJsonObject run;
+        run.insert(QStringLiteral("manifest"), fixtureManifestWithAStack(output()).toJson());
+        QFile file(archive.filePath(QStringLiteral("workflow_manifest.json")));
+        ASSERT_TRUE(file.open(QIODevice::WriteOnly | QIODevice::Truncate));
+        file.write(QJsonDocument(run).toJson(QJsonDocument::Indented));
+    }
+    SummaryTab* const summary = process.findChild<SummaryTab*>();
+    ASSERT_NE(summary, nullptr);
+
+    emit summary->rerunRequested(archive.path());
+    pump();
+    ASSERT_EQ(projects.asked.size(), 1) << "the re-run asked for no project";
+    EXPECT_EQ(QDir::cleanPath(projects.asked.front()), output());
+    ASSERT_EQ(projects.jobs.size(), 1) << "the job did not join the project";
+    EXPECT_EQ(projects.jobs.front().first, process.sessionName());
+    EXPECT_TRUE(process.runProject().has_value());
+    EXPECT_TRUE(pumpUntil([&process]() { return !process.runState().running(); }));
+}
+
+// A run that ends before its executor ran - its preparation failed - says why in the run's log, rather than ending with
+// "Workflow Failed" alone: the executor that would have said it never ran.
+TEST_F(AutoProject, APreparationThatFailsSaysWhyInTheRunsLog)
+{
+    ImageIntegrationProcess& process = openAsPage();
+    process.model()->setOutputDirectory(output());
+    pump();
+    const QString reason = QStringLiteral("the folder of the lights could not be read");
+    WorkflowExecutionController controller(process.model(), &process);
+    ASSERT_TRUE(controller.runAsyncPrepared(
+        [reason]() -> WorkflowManifest { throw std::runtime_error(reason.toStdString()); }));
+    ASSERT_TRUE(pumpUntil([&process]() { return process.runView() != nullptr && process.runView()->isFinished(); }));
+    EXPECT_TRUE(process.runView()->wasFailed());
+    const auto* const log = process.runView()->findChild<QTextEdit*>(QStringLiteral("workflowLogText"));
+    ASSERT_NE(log, nullptr);
+    EXPECT_TRUE(log->toPlainText().contains(reason))
+        << "the run's log does not say why: " << log->toPlainText().toStdString();
+    EXPECT_TRUE(pumpUntil([&process]() { return !process.runState().running(); }));
 }
 
 // A job that asks for a project tells the application's projects the OBJECT card of each light it stacks - a light

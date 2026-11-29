@@ -49,10 +49,14 @@ public:
     /// given to `runAsyncPrevalidated` is then run as it is, with no preparation of its own.
     void setPipeline(Pipeline pipeline);
 
-    [[nodiscard]] bool
-    runAsyncValidated(const WorkflowManifest& manifest, CompletionCallback onFinished = {},
-                      WorkflowPreparationTiming preparationTiming = {},
-                      std::shared_ptr<const ExecutionPreparationSnapshot> preparationSnapshot = {}) const;
+    /// What a launch does once its manifest is found valid, before the run starts: its job joins its project.
+    using StartingCallback = std::function<void(const WorkflowManifest& valid)>;
+
+    /// Runs a manifest once it is found valid - a refusal is said, and nothing starts - telling `starting` first.
+    [[nodiscard]] bool runAsyncValidated(const WorkflowManifest& manifest, CompletionCallback onFinished = {},
+                                         WorkflowPreparationTiming preparationTiming = {},
+                                         std::shared_ptr<const ExecutionPreparationSnapshot> preparationSnapshot = {},
+                                         const StartingCallback& starting = {}) const;
     [[nodiscard]] bool
     runAsyncPrevalidated(const WorkflowManifest& manifest, CompletionCallback onFinished = {},
                          WorkflowPreparationTiming preparationTiming = {},

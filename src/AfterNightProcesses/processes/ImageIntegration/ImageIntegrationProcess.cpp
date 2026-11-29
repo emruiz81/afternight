@@ -2490,85 +2490,92 @@ void ImageIntegrationProcess::setupUIConnections()
         connect(m_summaryTab, &SummaryTab::saveReportAsOneFileRequested, this,
                 &ImageIntegrationProcess::onSaveReportAsOneFile);
 
-        connect(m_summaryTab, &SummaryTab::rerunRequested, this, [this](const QString& runDir) {
-            const QString trimmed = runDir.trimmed();
-            if (trimmed.isEmpty())
-            {
-                return;
-            }
-
-            const QString manifestPath = QDir(trimmed).filePath(QStringLiteral("workflow_manifest.json"));
-            QFile file(manifestPath);
-            if (!file.open(QIODevice::ReadOnly))
-            {
-                openNonBlockingMessageBox(this, QMessageBox::Warning, tr("Re-run"),
-                                          tr("Could not open workflow manifest: %1").arg(manifestPath));
-                return;
-            }
-
-            const QJsonDocument doc = QJsonDocument::fromJson(file.readAll());
-            if (!doc.isObject())
-            {
-                openNonBlockingMessageBox(this, QMessageBox::Warning, tr("Re-run"),
-                                          tr("Invalid workflow manifest: %1").arg(manifestPath));
-                return;
-            }
-
-            const QJsonObject root = doc.object();
-            const QJsonObject embeddedManifest = root.value(QStringLiteral("manifest")).toObject();
-            if (embeddedManifest.isEmpty())
-            {
-                openNonBlockingMessageBox(
-                    this, QMessageBox::Warning, tr("Re-run"),
-                    tr("Workflow archive does not include an embedded manifest: %1").arg(manifestPath));
-                return;
-            }
-
-            WorkflowManifest archivedManifest = WorkflowManifest::fromJson(embeddedManifest);
-            if (!archivedManifest.isCurrentFormat())
-            {
-                openNonBlockingMessageBox(this, QMessageBox::Warning, tr("Re-run"),
-                                          tr("The workflow manifest in %1 %2; this version of AfterNight reads format "
-                                             "%3, and the run was not started.")
-                                              .arg(QDir::toNativeSeparators(manifestPath),
-                                                   archivedManifest.version > 0
-                                                       ? tr("was written in format %1").arg(archivedManifest.version)
-                                                       : tr("states no format version"))
-                                              .arg(WorkflowManifest::kFormatVersion));
-                return;
-            }
-            archivedManifest.executionId.clear();
-            if (!m_model->outputDirectory().trimmed().isEmpty())
-            {
-                archivedManifest.outputDirectory = m_model->outputDirectory();
-            }
-            if (!checkOutputDirectoryBeforeRun(this, archivedManifest.outputDirectory))
-            {
-                return;
-            }
-            WorkflowExecutionController executionController(m_model.get(), this);
-            const QPointer<ImageIntegrationProcess> self(this);
-            const bool launched =
-                executionController.runAsyncValidated(archivedManifest, [self](const WorkflowExecutor::Result&) {
-                    if (!self)
-                    {
-                        return;
-                    }
-                    self->refreshAfterRun();
-                    if (self->m_summaryTab)
-                    {
-                        self->m_summaryTab->refreshAll();
-                    }
-                });
-            if (!launched && m_summaryTab)
-            {
-                m_summaryTab->refreshAll();
-            }
-        });
+        connect(m_summaryTab, &SummaryTab::rerunRequested, this,
+                [this](const QString& runDir) { rerunFromArchive(runDir); });
     }
 
     // Track the frame source shown last for actions invoked from the other pages.
     followNavigator();
+}
+
+void ImageIntegrationProcess::rerunFromArchive(const QString& runDir)
+{
+    const QString trimmed = runDir.trimmed();
+    if (trimmed.isEmpty())
+    {
+        return;
+    }
+
+    const QString manifestPath = QDir(trimmed).filePath(QStringLiteral("workflow_manifest.json"));
+    QFile file(manifestPath);
+    if (!file.open(QIODevice::ReadOnly))
+    {
+        openNonBlockingMessageBox(this, QMessageBox::Warning, tr("Re-run"),
+                                  tr("Could not open workflow manifest: %1").arg(manifestPath));
+        return;
+    }
+
+    const QJsonDocument doc = QJsonDocument::fromJson(file.readAll());
+    if (!doc.isObject())
+    {
+        openNonBlockingMessageBox(this, QMessageBox::Warning, tr("Re-run"),
+                                  tr("Invalid workflow manifest: %1").arg(manifestPath));
+        return;
+    }
+
+    const QJsonObject root = doc.object();
+    const QJsonObject embeddedManifest = root.value(QStringLiteral("manifest")).toObject();
+    if (embeddedManifest.isEmpty())
+    {
+        openNonBlockingMessageBox(this, QMessageBox::Warning, tr("Re-run"),
+                                  tr("Workflow archive does not include an embedded manifest: %1").arg(manifestPath));
+        return;
+    }
+
+    WorkflowManifest archivedManifest = WorkflowManifest::fromJson(embeddedManifest);
+    if (!archivedManifest.isCurrentFormat())
+    {
+        openNonBlockingMessageBox(this, QMessageBox::Warning, tr("Re-run"),
+                                  tr("The workflow manifest in %1 %2; this version of AfterNight reads format "
+                                     "%3, and the run was not started.")
+                                      .arg(QDir::toNativeSeparators(manifestPath),
+                                           archivedManifest.version > 0
+                                               ? tr("was written in format %1").arg(archivedManifest.version)
+                                               : tr("states no format version"))
+                                      .arg(WorkflowManifest::kFormatVersion));
+        return;
+    }
+    archivedManifest.executionId.clear();
+    if (!m_model->outputDirectory().trimmed().isEmpty())
+    {
+        archivedManifest.outputDirectory = m_model->outputDirectory();
+    }
+    if (!checkOutputDirectoryBeforeRun(this, archivedManifest.outputDirectory))
+    {
+        return;
+    }
+    // The run is launched as the others are: once its manifest is found valid the job joins its project, and the run
+    // ends through the end they share. It runs the archived settings without a plan, and opens nothing.
+    WorkflowExecutionController executionController(m_model.get(), this);
+    const QPointer<ImageIntegrationProcess> self(this);
+    const bool launched = executionController.runAsyncValidated(
+        archivedManifest,
+        [self](const WorkflowExecutor::Result& result) {
+            if (!self)
+            {
+                return;
+            }
+            self->endRun(runOutputs(result), result.success, {});
+            if (self->m_summaryTab)
+            {
+                self->m_summaryTab->refreshAll();
+            }
+        },
+        {}, {}, [this](const WorkflowManifest& valid) { joinProjectForRun(valid.outputDirectory); });
+    if (!launched && m_summaryTab)
+    {
+        m_summaryTab->refreshAll();
+    }
 }
 
 void ImageIntegrationProcess::setupModelConnections()

@@ -342,7 +342,7 @@ bool WorkflowExecutionController::validateManifestAndWarn(const WorkflowManifest
 
 bool WorkflowExecutionController::runAsyncValidated(
     const WorkflowManifest& manifest, CompletionCallback onFinished, WorkflowPreparationTiming preparationTiming,
-    std::shared_ptr<const ExecutionPreparationSnapshot> preparationSnapshot) const
+    std::shared_ptr<const ExecutionPreparationSnapshot> preparationSnapshot, const StartingCallback& starting) const
 {
     if (!m_model)
     {
@@ -355,6 +355,10 @@ bool WorkflowExecutionController::runAsyncValidated(
     if (!validateManifestAndWarn(normalizedManifest))
     {
         return false;
+    }
+    if (starting)
+    {
+        starting(normalizedManifest);
     }
 
     if (!preparationSnapshot)
@@ -469,6 +473,12 @@ bool WorkflowExecutionController::runAsyncPrepared(ManifestPreparationCallback p
             }
 
             const auto finishWithoutExecutor = [&](const WorkflowExecutor::Result& result) {
+                // A run that ends before its executor ran says why in its log: the executor that would have said it
+                // never ran.
+                if (!result.success && !result.cancelled && !result.errorMessage.trimmed().isEmpty())
+                {
+                    viewPtr->onLogMessage(WorkflowLogLevel::Error, result.errorMessage);
+                }
                 viewPtr->onFinished(result);
                 if (completion && *completion)
                 {

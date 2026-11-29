@@ -245,6 +245,9 @@ public:
     /// it there. Nothing where the application offers no projects, gives the job none, or the job is kept in another
     /// project.
     void joinProjectForRun(const QString& outputDirectory);
+    /// Runs again the settings a run's archive in the Summary's history holds, in the task's output directory: launched
+    /// as the other runs are, its job joining its project as it starts.
+    void rerunFromArchive(const QString& runDir);
 
     /// A run ended having made these files - masters, stacked images: they are the images of the project the run
     /// joined.

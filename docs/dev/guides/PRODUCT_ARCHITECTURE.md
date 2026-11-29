@@ -1784,7 +1784,8 @@ floated as a window keeps its page. Its stages are always a list, and a run is a
 - **In a project the job is the project's** ("A project for a job", under Projects). A window made while a project is
   open keeps its session in the project's own database (`projectSessionDatabasePath`, in the folder the project keeps
   its jobs in), and a job with no output folder yet is given one there, named as its session. A run that starts makes
-  the job the project's (`joinProjectForRun`, at each of the five places a run is launched): the open project, or the
+  the job the project's (`joinProjectForRun`, at each of the six places a run is launched, the Summary's Re-run
+  among them, once its archived manifest is found valid): the open project, or the
   one the application gives the job in its output folder. The session is moved into the project's database
   (`moveSessionInto`) - saved there, removed from the database it was in, so the hub lists the job once, with its
   project - under a name of its own when the project already holds another job of its name that writes elsewhere; and
