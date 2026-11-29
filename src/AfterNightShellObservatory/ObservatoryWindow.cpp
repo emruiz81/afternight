@@ -54,6 +54,7 @@
 #include "services/RecentFilesModel.h"
 #include "services/WindowGeometryStore.h"
 #include "tasks/FloatingTaskSize.h"
+#include "tasks/RunEndNotices.h"
 #include "tasks/TaskModel.h"
 #include "views/DockHooks.h"
 #include "views/DockLayoutOperations.h"
@@ -4443,31 +4444,20 @@ void ObservatoryWindow::taskRunChanged(const an::ui::shell::TaskId id, const an:
     // files - and applies nothing to an image.
     const an::ui::ProcessPageLayout* const layout = task->process->pageLayout();
     const bool ownWork = layout != nullptr && layout->fullArea() != nullptr;
-    // The end of a run is said to assistive technology: applied, politely; failed, with why, at once; stopped.
-    if (before.running() && now.ended())
+    const an::ui::shell::RunEndSubject subject{.displayName = task->displayName,
+                                               .targetName = task->targetName,
+                                               .ownWork = ownWork,
+                                               .presentation = task->presentation,
+                                               .hasPage = taskPage(id) != nullptr,
+                                               .shown = isTaskPageShown() && impl.shownTask == id};
+    // The end of a run is said to assistive technology as the shell core says it.
+    if (const std::optional<an::ui::shell::RunEndAnnouncement> said =
+            an::ui::shell::runEndAnnouncement(before, now, subject))
     {
-        QString message;
-        auto politeness = QAccessible::AnnouncementPoliteness::Polite;
-        if (now.phase == an::ui::ProcessRunState::Phase::Succeeded)
-        {
-            message = ownWork ? tr("%1 finished").arg(task->displayName)
-                              : (task->targetName.isEmpty()
-                                     ? tr("%1 applied").arg(task->displayName)
-                                     : tr("%1 applied to %2").arg(task->displayName, task->targetName));
-        }
-        else if (now.phase == an::ui::ProcessRunState::Phase::Failed)
-        {
-            message = now.text.isEmpty() ? tr("%1 failed").arg(task->displayName)
-                                         : tr("%1 failed: %2").arg(task->displayName, now.text);
-            politeness = QAccessible::AnnouncementPoliteness::Assertive;
-        }
-        else
-        {
-            message = tr("%1 stopped").arg(task->displayName);
-        }
         QObject* const teller = taskPage(id) != nullptr ? static_cast<QObject*>(taskPage(id)) : this;
-        QAccessibleAnnouncementEvent announcement(teller, message);
-        announcement.setPoliteness(politeness);
+        QAccessibleAnnouncementEvent announcement(teller, said->text);
+        announcement.setPoliteness(said->assertive ? QAccessible::AnnouncementPoliteness::Assertive
+                                                   : QAccessible::AnnouncementPoliteness::Polite);
         QAccessible::updateAccessibility(&announcement);
     }
     if (now.running() && !before.running())
@@ -4482,54 +4472,46 @@ void ObservatoryWindow::taskRunChanged(const an::ui::shell::TaskId id, const an:
     {
         impl.appliedAt[id] = at;
     }
-    // Such a run that ends while another place is shown is said where the person is, with the way to its task; its
-    // own page says how it ended.
-    if (ownWork && before.running() && now.ended() && task->presentation == an::ui::shell::TaskPresentation::Page &&
-        !(isTaskPageShown() && impl.shownTask == id))
+    // What the run's end shows, and where, as the shell core says it: Show for work of its own that ended elsewhere,
+    // Undo for what a run applied.
+    const auto started = impl.runStarted.find(id);
+    const double seconds =
+        started != impl.runStarted.end() ? std::chrono::duration<double>(at - started->second).count() : 0.0;
+    if (const std::optional<an::ui::shell::RunEndNotice> notice =
+            an::ui::shell::runEndNotice(before, now, subject, seconds))
     {
-        const QString said =
-            now.phase == an::ui::ProcessRunState::Phase::Succeeded
-                ? tr("%1 finished").arg(task->displayName)
-                : (now.phase == an::ui::ProcessRunState::Phase::Failed ? tr("%1 failed").arg(task->displayName)
-                                                                       : tr("%1 stopped").arg(task->displayName));
-        showSnackbar(said, task->targetName, tr("Show"), [this, id]() {
-            if (m_impl->tasks)
-            {
-                (void)m_impl->tasks->show(id);
-            }
-        });
-    }
-    // A page's run that succeeded is said where the person sees it: in the main window's snackbar, or in a floating
-    // task's own window.
-    TaskPage* const floatingPage =
-        task->presentation == an::ui::shell::TaskPresentation::Window ? taskPage(id) : nullptr;
-    if (now.phase == an::ui::ProcessRunState::Phase::Succeeded && before.running() && !ownWork &&
-        (task->presentation == an::ui::shell::TaskPresentation::Page || floatingPage != nullptr))
-    {
-        const auto started = impl.runStarted.find(id);
-        const double seconds =
-            started != impl.runStarted.end() ? std::chrono::duration<double>(at - started->second).count() : 0.0;
-        QPointer<ImageViewControl> target(task->target.data());
-        const QString said = tr("%1 applied").arg(task->displayName);
-        const QString took = QStringLiteral("%1 s").arg(seconds, 0, 'f', 1);
-        std::function<void()> undo = [this, target]() {
-            if (target.isNull())
-            {
-                return;
-            }
-            m_impl->core.viewService().setActiveImageViewControl(target.data());
-            if (QAction* const undoAction = m_impl->core.actions().action(an::ui::shell::ids::kUndo))
-            {
-                undoAction->trigger();
-            }
-        };
-        if (floatingPage != nullptr)
+        std::function<void()> act;
+        if (notice->action == an::ui::shell::RunEndNotice::Action::ShowTask)
         {
-            floatingPage->showSnackbar(said, took, tr("Undo"), std::move(undo));
+            act = [this, id]() {
+                if (m_impl->tasks)
+                {
+                    (void)m_impl->tasks->show(id);
+                }
+            };
         }
         else
         {
-            showSnackbar(said, took, tr("Undo"), std::move(undo));
+            act = [this, target = QPointer<ImageViewControl>(task->target.data())]() {
+                if (target.isNull())
+                {
+                    return;
+                }
+                m_impl->core.viewService().setActiveImageViewControl(target.data());
+                if (QAction* const undoAction = m_impl->core.actions().action(an::ui::shell::ids::kUndo))
+                {
+                    undoAction->trigger();
+                }
+            };
+        }
+        TaskPage* const floatingPage = taskPage(id);
+        if (notice->where == an::ui::shell::RunEndNotice::Where::TaskWindow && floatingPage != nullptr)
+        {
+            floatingPage->showSnackbar(notice->text, notice->detail, notice->actionText, std::move(act));
+        }
+        else
+        {
+            showSnackbar(notice->text, notice->detail, notice->actionText, std::move(act));
         }
     }
     refreshTaskHeader(id);
@@ -4685,21 +4667,13 @@ void ObservatoryWindow::sayLanded(ImageViewControl& view)
             break;
         }
     }
-    QString text;
-    if (landed.size() == 1u)
+    QStringList names;
+    for (const QPointer<ImageViewControl>& made : landed)
     {
-        text =
-            tr("%1 opened in %2").arg(QString::fromUtf8(view.getUniqueName()), impl.workspaces->workspaceName(where));
+        names.append(QString::fromUtf8(made->getUniqueName()));
     }
-    else if (where.isEmpty())
-    {
-        text = tr("%1 images opened").arg(static_cast<qulonglong>(landed.size()));
-    }
-    else
-    {
-        text = tr("%1 images opened in %2")
-                   .arg(QString::number(static_cast<qulonglong>(landed.size())), impl.workspaces->workspaceName(where));
-    }
+    const QString text =
+        an::ui::shell::landedText(names, where.isEmpty() ? QString() : impl.workspaces->workspaceName(where));
     // Show goes to the first of them: a run's master, before the maps docked beside it.
     showSnackbar(text, QString(), tr("Show"), [this, made = landed.front()]() {
         if (made.isNull())

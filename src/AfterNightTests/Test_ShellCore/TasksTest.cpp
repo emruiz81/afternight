@@ -23,6 +23,7 @@
 #include "core/ApplicationEvents.h"
 #include "services/OpenProcessRegistry.h"
 #include "tasks/FloatingTaskSize.h"
+#include "tasks/RunEndNotices.h"
 #include "tasks/TaskModel.h"
 #include "views/ViewService.h"
 #include "views/ViewThumbnailService.h"
@@ -976,4 +977,114 @@ TEST(FloatingTaskSize, IsKeptBesideTheProcessesSettings)
     an::ui::shell::keepFloatingTaskSize(nullptr, QStringLiteral("Curves"), QSize(10, 10));
     EXPECT_EQ(settings.rows[QStringLiteral("Curves")].width, 1100);
     EXPECT_EQ(settings.rows.size(), 1u);
+}
+
+namespace
+{
+
+using an::ui::ProcessRunState;
+using an::ui::shell::RunEndNotice;
+using an::ui::shell::RunEndSubject;
+using an::ui::shell::TaskPresentation;
+
+[[nodiscard]] ProcessRunState phaseOf(const ProcessRunState::Phase phase, const QString& text = {})
+{
+    ProcessRunState state;
+    state.phase = phase;
+    state.text = text;
+    return state;
+}
+
+} // namespace
+
+// A run's end is said to assistive technology: applied to its image, applied, finished for work of its own, failed with
+// why at once, stopped; nothing is said of a change that is not a run that ended.
+TEST(RunEndNotices, TheEndOfARunIsSaidToAssistiveTechnology)
+{
+    const ProcessRunState running = an::ui::runningState();
+    const ProcessRunState succeeded = phaseOf(ProcessRunState::Phase::Succeeded);
+    RunEndSubject curves{.displayName = QStringLiteral("Curves"), .targetName = QStringLiteral("M42")};
+    EXPECT_EQ(an::ui::shell::runEndAnnouncement(running, succeeded, curves)->text,
+              QStringLiteral("Curves applied to M42"));
+    EXPECT_FALSE(an::ui::shell::runEndAnnouncement(running, succeeded, curves)->assertive);
+    curves.targetName.clear();
+    EXPECT_EQ(an::ui::shell::runEndAnnouncement(running, succeeded, curves)->text, QStringLiteral("Curves applied"));
+    const RunEndSubject job{.displayName = QStringLiteral("Image Integration"), .ownWork = true};
+    EXPECT_EQ(an::ui::shell::runEndAnnouncement(running, succeeded, job)->text,
+              QStringLiteral("Image Integration finished"));
+
+    const std::optional<an::ui::shell::RunEndAnnouncement> failed = an::ui::shell::runEndAnnouncement(
+        running, phaseOf(ProcessRunState::Phase::Failed, QStringLiteral("out of memory")), curves);
+    ASSERT_TRUE(failed.has_value());
+    EXPECT_EQ(failed->text, QStringLiteral("Curves failed: out of memory"));
+    EXPECT_TRUE(failed->assertive) << "a failure is said at once";
+    EXPECT_EQ(an::ui::shell::runEndAnnouncement(running, phaseOf(ProcessRunState::Phase::Failed), curves)->text,
+              QStringLiteral("Curves failed"));
+    EXPECT_EQ(an::ui::shell::runEndAnnouncement(running, phaseOf(ProcessRunState::Phase::Cancelled), curves)->text,
+              QStringLiteral("Curves stopped"));
+
+    EXPECT_FALSE(an::ui::shell::runEndAnnouncement(ProcessRunState{}, succeeded, curves).has_value())
+        << "a run that was not on its way";
+    EXPECT_FALSE(an::ui::shell::runEndAnnouncement(running, an::ui::runningState(QStringLiteral("more")), curves));
+}
+
+// Work of its own that ends while another place is shown is said where the person is, with Show; on its own page, or
+// floating, it says how it ended itself. A run that applied something to an image, on a page, is said applied with the
+// time it took and Undo, in the window its page is in; a failure or a stop applied nothing, and a process in a window
+// of its own says its end itself.
+TEST(RunEndNotices, TheNoticeOfARunsEndIsSaidWhereThePersonIs)
+{
+    const ProcessRunState running = an::ui::runningState();
+    const ProcessRunState succeeded = phaseOf(ProcessRunState::Phase::Succeeded);
+    RunEndSubject job{
+        .displayName = QStringLiteral("Image Integration"), .targetName = QStringLiteral("NGC 7000"), .ownWork = true};
+    std::optional<RunEndNotice> notice = an::ui::shell::runEndNotice(running, succeeded, job, 12.0);
+    ASSERT_TRUE(notice.has_value());
+    EXPECT_EQ(notice->text, QStringLiteral("Image Integration finished"));
+    EXPECT_EQ(notice->detail, QStringLiteral("NGC 7000"));
+    EXPECT_EQ(notice->actionText, QStringLiteral("Show"));
+    EXPECT_EQ(notice->action, RunEndNotice::Action::ShowTask);
+    EXPECT_EQ(notice->where, RunEndNotice::Where::MainWindow);
+    EXPECT_EQ(an::ui::shell::runEndNotice(running, phaseOf(ProcessRunState::Phase::Failed), job, 1.0)->text,
+              QStringLiteral("Image Integration failed"));
+    EXPECT_EQ(an::ui::shell::runEndNotice(running, phaseOf(ProcessRunState::Phase::Cancelled), job, 1.0)->text,
+              QStringLiteral("Image Integration stopped"));
+    job.shown = true;
+    EXPECT_FALSE(an::ui::shell::runEndNotice(running, succeeded, job, 1.0).has_value()) << "its page says its end";
+    job.shown = false;
+    job.presentation = TaskPresentation::Window;
+    EXPECT_FALSE(an::ui::shell::runEndNotice(running, succeeded, job, 1.0).has_value());
+
+    RunEndSubject curves{.displayName = QStringLiteral("Curves"), .targetName = QStringLiteral("M42"), .shown = true};
+    notice = an::ui::shell::runEndNotice(running, succeeded, curves, 1.25);
+    ASSERT_TRUE(notice.has_value());
+    EXPECT_EQ(notice->text, QStringLiteral("Curves applied"));
+    EXPECT_EQ(notice->detail, QStringLiteral("1.3 s"));
+    EXPECT_EQ(notice->actionText, QStringLiteral("Undo"));
+    EXPECT_EQ(notice->action, RunEndNotice::Action::Undo);
+    EXPECT_EQ(notice->where, RunEndNotice::Where::MainWindow);
+    curves.presentation = TaskPresentation::Window;
+    EXPECT_EQ(an::ui::shell::runEndNotice(running, succeeded, curves, 1.0)->where, RunEndNotice::Where::TaskWindow)
+        << "a floating page's run is said in its own window";
+    curves.hasPage = false;
+    EXPECT_FALSE(an::ui::shell::runEndNotice(running, succeeded, curves, 1.0).has_value())
+        << "a process in a window of its own";
+    curves.presentation = TaskPresentation::Page;
+    curves.hasPage = true;
+    EXPECT_FALSE(an::ui::shell::runEndNotice(running, phaseOf(ProcessRunState::Phase::Failed), curves, 1.0));
+    EXPECT_FALSE(an::ui::shell::runEndNotice(running, phaseOf(ProcessRunState::Phase::Cancelled), curves, 1.0));
+    EXPECT_FALSE(an::ui::shell::runEndNotice(ProcessRunState{}, succeeded, curves, 1.0));
+}
+
+// Images that land are said once for all of them: one names itself and its workspace; several are counted, in their
+// workspace when they share one.
+TEST(RunEndNotices, ImagesThatLandAreSaidOnce)
+{
+    EXPECT_EQ(an::ui::shell::landedText({QStringLiteral("master")}, QStringLiteral("Workspace 1")),
+              QStringLiteral("master opened in Workspace 1"));
+    EXPECT_EQ(an::ui::shell::landedText({QStringLiteral("master"), QStringLiteral("map"), QStringLiteral("weights")},
+                                        QStringLiteral("Workspace 2")),
+              QStringLiteral("3 images opened in Workspace 2"));
+    EXPECT_EQ(an::ui::shell::landedText({QStringLiteral("master"), QStringLiteral("map")}, QString()),
+              QStringLiteral("2 images opened"));
 }
