@@ -19,6 +19,7 @@
 #include <QCheckBox>
 #include <QComboBox>
 #include <QDir>
+#include <QPushButton>
 #include <QDoubleSpinBox>
 #include <QFileInfo>
 #include <QGroupBox>
@@ -663,11 +664,18 @@ TEST_F(CalibrationTest, ACancelWhileTheMastersAreReadEndsStopped)
         PoolHold hold;
         ASSERT_TRUE(hold.held());
         ASSERT_TRUE(paged.tool->triggerPrimaryAction());
+        // The tool's own Close is withdrawn while its run is on its way: it would close the page under the run.
+        if (QPushButton* const close = paged.tool->ui().buttonBox->button(QDialogButtonBox::Close))
+        {
+            EXPECT_FALSE(close->isEnabled()) << "the tool's Close is offered over its run";
+        }
         page->cancelButton()->click();
     }
     ASSERT_TRUE(pumpUntil([&paged]() { return paged.tool->isIdle(); }));
     EXPECT_EQ(paged.tool->runState().phase, an::ui::ProcessRunState::Phase::Cancelled)
         << "a stop while the masters were read ended as a failure";
+    QPushButton* const close = paged.tool->ui().buttonBox->button(QDialogButtonBox::Close);
+    EXPECT_TRUE(close == nullptr || close->isEnabled()) << "the tool's Close was not offered again after its run";
     EXPECT_EQ(context().messages.size(), before) << "the stop said something";
     EXPECT_EQ(paged.tool->statusOf(light()), QStringLiteral("Pending"));
 }

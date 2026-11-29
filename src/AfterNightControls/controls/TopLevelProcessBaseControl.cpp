@@ -1377,7 +1377,25 @@ void TopLevelProcessBaseControl::setRunState(const an::ui::ProcessRunState& stat
     {
         return;
     }
+    const bool wasRunning = m_RunState.running();
     m_RunState = state;
+    if (wasRunning != m_RunState.running())
+    {
+        // The process's own Close is withdrawn while a run is on its way, as a page's header and Esc refuse to close
+        // it then - a press would close the page under the run - and offered again once the run has ended. Only the
+        // buttons of its own window: a dialog it opened keeps its own.
+        for (QDialogButtonBox* box : findChildren<QDialogButtonBox*>())
+        {
+            if (box->window() != window())
+            {
+                continue;
+            }
+            if (QPushButton* const close = box->button(QDialogButtonBox::Close))
+            {
+                close->setEnabled(!m_RunState.running());
+            }
+        }
+    }
     if (m_Page != nullptr)
     {
         m_Page->setRunState(m_RunState);

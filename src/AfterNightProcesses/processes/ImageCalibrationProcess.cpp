@@ -689,9 +689,10 @@ void ImageCalibrationProcess::updateControls()
     }
     const bool calibrates = an::ui::processes::calibrationBatchCalibrates(settings());
     ui.calibrateImagesButton->setEnabled(hasRows && editable && !missingMaster && calibrates);
+    // Close is withdrawn while a run is on its way, as the page's header refuses to close the page then.
     if (QPushButton* close = ui.buttonBox->button(QDialogButtonBox::Close))
     {
-        close->setEnabled(true);
+        close->setEnabled(editable);
     }
     if (QPushButton* reset = ui.buttonBox->button(QDialogButtonBox::Reset))
     {

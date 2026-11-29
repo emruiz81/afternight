@@ -32,6 +32,7 @@
 #include <QKeyEvent>
 #include <QLabel>
 #include <QLineEdit>
+#include <QPushButton>
 #include <QListWidget>
 #include <QMainWindow>
 #include <QMenu>
@@ -1092,6 +1093,39 @@ TEST(PageMode, EscAndCtrlEnter)
     QTest::keyClick(process->channelSelector, Qt::Key_Escape);
     pumpQuietly();
     EXPECT_TRUE(process->isHidden()) << "Esc closes an idle page";
+}
+
+// A process's own Close is withdrawn while a run is on its way, as the page's header and Esc refuse to close it then:
+// a press of it would close the page under the run. Offered again once the run has ended. Held on the process's base,
+// which a tool that lays out its own Close - the workflow tools - relies on.
+TEST(PageMode, AProcesssOwnCloseIsWithdrawnWhileItRuns)
+{
+    std::unique_ptr<ProcessTestContext> context = openProcessContext();
+    ASSERT_NE(context, nullptr);
+    const InstalledContext installed(*context);
+    class BoxedProcess final : public TopLevelProcessBaseControl
+    {
+    public:
+        BoxedProcess() : TopLevelProcessBaseControl("Boxed Process")
+        {
+            auto* const layout = new QVBoxLayout(this);
+            buttons = new QDialogButtonBox(QDialogButtonBox::Close, this);
+            layout->addWidget(buttons);
+        }
+        QDialogButtonBox* buttons = nullptr;
+    };
+    BoxedProcess process;
+    process.setAttribute(Qt::WA_DeleteOnClose, false);
+    QPushButton* const close = process.buttons->button(QDialogButtonBox::Close);
+    ASSERT_NE(close, nullptr);
+    ASSERT_TRUE(close->isEnabled());
+
+    process.setRunState(an::ui::runningState(QStringLiteral("working"), 0.5));
+    EXPECT_FALSE(close->isEnabled()) << "Close is offered over a run on its way";
+    process.reportRunProgress(0.7);
+    EXPECT_FALSE(close->isEnabled());
+    process.setRunState(an::ui::ProcessRunState{.phase = an::ui::ProcessRunState::Phase::Succeeded});
+    EXPECT_TRUE(close->isEnabled()) << "Close was not offered again once the run ended";
 }
 
 // Ctrl+Enter is the process's own Apply, never the OK of a window the process opened: with a dialog of the page open -
