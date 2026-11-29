@@ -54,6 +54,7 @@
 #include <QCheckBox>
 #include <QComboBox>
 #include <QCoreApplication>
+#include <QDateTime>
 #include <QCryptographicHash>
 #include <QDir>
 #include <QDoubleSpinBox>
@@ -13697,6 +13698,89 @@ TEST(ExtensionHostManagerTest, ShelllessRequestPrepUsesSeededAutoParamDefaults)
     EXPECT_EQ(execute_params, preview_params);
     EXPECT_FALSE(execute_buffers.empty());
     EXPECT_FALSE(execute_owned_buffers.empty());
+}
+
+// A session no longer active - ended with its commit still to land - lets go of its view when the view goes: what the
+// coordinator tells of it names no view that is gone.
+TEST(ExtensionHostManagerTest, AnEndedSessionLetsGoOfAViewThatGoes)
+{
+    an::tests::processes::framework::CaseLaunchCoordinator coordinator;
+    auto view = std::make_unique<ImageViewControl>();
+    view->initialize("ended-session-target", ViewControlMode::rt_preview);
+    auto session = std::make_unique<an::ui::extensions::ExtensionSessionController>();
+    session->descriptor_id = "filters.ended_session";
+    session->display_name = "Ended Session";
+    session->target_control = view.get();
+    session->running_session.prepared_session.session_id = "ended-session";
+    session->running_session.state = an::ui::extensions::ExtensionHostSessionState::Exited;
+    coordinator.holdSession(std::move(session));
+    // Another session, whose close tells where every session stands.
+    auto other = std::make_unique<an::ui::extensions::ExtensionSessionController>();
+    other->descriptor_id = "filters.other_session";
+    other->running_session.prepared_session.session_id = "other-session";
+    other->running_session.state = an::ui::extensions::ExtensionHostSessionState::Exited;
+    coordinator.holdSession(std::move(other));
+
+    coordinator.handleViewControlDestroyed(view.get(), "ended-session-target");
+    view.reset();
+    coordinator.closeSession("other-session");
+    const std::vector<an::ui::extensions::ExtensionSessionStanding> standings = coordinator.sessionStandings();
+    const auto ended = std::find_if(standings.begin(), standings.end(),
+                                    [](const auto& standing) { return standing.sessionId == "ended-session"; });
+    ASSERT_NE(ended, standings.end()) << "the ended session is not told";
+    EXPECT_TRUE(ended->target.isNull()) << "the ended session still names the view that went";
+}
+
+// A panel's event and a window raised are handed to the host's socket and the GUI thread goes on: it never waits for
+// the host to read them. What waits unread is bounded.
+TEST(ExtensionHostManagerTest, APanelEventNeverWaitsForTheHostToReadIt)
+{
+    QLocalServer server;
+    const QString name = QStringLiteral("an-panel-events-%1-%2")
+                             .arg(QCoreApplication::applicationPid())
+                             .arg(QDateTime::currentMSecsSinceEpoch());
+    ASSERT_TRUE(server.listen(name)) << server.errorString().toStdString();
+    an::ui::extensions::ExtensionHostRunningSession running;
+    running.socket = std::make_unique<QLocalSocket>();
+    running.socket->connectToServer(name);
+    ASSERT_TRUE(running.socket->waitForConnected(5000));
+    ASSERT_TRUE(server.waitForNewConnection(5000));
+    QLocalSocket* const peer = server.nextPendingConnection();
+    ASSERT_NE(peer, nullptr) << "the host's end, which reads nothing";
+    running.state = an::ui::extensions::ExtensionHostSessionState::Active;
+    running.runtime_ready = true;
+    running.hosted_panel = true;
+    running.prepared_session.session_id = "panel-events";
+    running.prepared_session.handshake_timeout_ms = 5000;
+
+    an::ui::extensions::UiEventMessage event;
+    event.widget_id = "strength";
+    event.event_name = "changed";
+    event.value = QString(512 * 1024, QLatin1Char('v'));
+    const an::ui::extensions::ExtensionHostManager manager;
+    QElapsedTimer timer;
+    timer.start();
+    for (int sent = 0; sent < 8; ++sent)
+    {
+        std::string error;
+        EXPECT_TRUE(manager.sendPanelEvent(&running, event, &error)) << error;
+    }
+    EXPECT_LT(timer.elapsed(), 2000) << "the GUI thread waited for the host to read its events";
+
+    // A host that reads nothing for long is not handed more than the bound: an event past it is refused, saying the
+    // host is not reading. (A named pipe takes what is written into the system's own buffers, so on Windows nothing
+    // waits.)
+    for (int sent = 0; sent < 64; ++sent)
+    {
+        std::string error;
+        if (!manager.sendPanelEvent(&running, event, &error))
+        {
+            EXPECT_NE(error.find("not reading"), std::string::npos) << error;
+        }
+        EXPECT_LE(running.socket->bytesToWrite(), qint64{16} * 1024 * 1024) << "what waits unread for the host";
+    }
+    EXPECT_LT(timer.elapsed(), 4000) << "the GUI thread waited for the host to read its events";
+    running.socket->abort();
 }
 
 // A native result's history step is named after the process and lists the visible parameters.

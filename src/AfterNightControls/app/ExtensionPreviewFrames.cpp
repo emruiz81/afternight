@@ -451,6 +451,13 @@ private:
                     }
                 }
                 removed.clear();
+                // What waits for the host is bounded: a host that answers nothing for a long while maps the frame it
+                // serves alone, and the buffers let go longest ago go first.
+                while (m_retired.size() > PreviewFrameBufferPool::kBuffersAwaitingTheHostLimit)
+                {
+                    removed.push_back(std::move(m_retired.front().buffer));
+                    m_retired.erase(m_retired.begin());
+                }
             }
         }
         catch (...)

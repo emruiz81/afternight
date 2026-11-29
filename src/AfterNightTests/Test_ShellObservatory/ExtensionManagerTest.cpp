@@ -20,6 +20,7 @@
 #include "actions/ActionCatalogue.h"
 #include "actions/ActionIds.h"
 #include "actions/ProcessMenuModel.h"
+#include "app/ExtensionHostManager.h"
 #include "app/ExtensionManager.h"
 #include "app/ProcessRegistry.h"
 #include "components/AnCommandPalette.h"
@@ -28,6 +29,7 @@
 #include "controls/HomeQuickActions.h"
 #include "controls/settings/ExtensionManagerPage.h"
 #include "controls/settings/ExtensionStatusPage.h"
+#include "services/ExtensionService.h"
 #include "theme/AnDesignTokens.h"
 #include "theme/ComponentParts.h"
 
@@ -39,6 +41,7 @@
 #include <QCheckBox>
 #include <QComboBox>
 #include <QCoreApplication>
+#include <QDateTime>
 #include <QDialog>
 #include <QFontMetrics>
 #include <QHBoxLayout>
@@ -49,7 +52,10 @@
 #include <QLabel>
 #include <QLineEdit>
 #include <QListView>
+#include <QLocalServer>
+#include <QLocalSocket>
 #include <QMenu>
+#include <QProcess>
 #include <QPushButton>
 #include <QScrollArea>
 #include <QScrollBar>
@@ -667,6 +673,68 @@ TEST_F(ExtensionManagerPage, NoControlIsClipped)
                         "clipped are measured under the native platform, where text is as wide as the interface "
                         "draws it";
     }
+}
+
+// A session bound to another view - its panel's target changed - tells its host the view it works on now, as it tells
+// it of any change of its view: the host is sent the new view's state, the selection in it among the rest.
+TEST_F(ExtensionManagerPage, ARebindTellsTheHostTheViewItWorksOnNow)
+{
+    ImageViewControl* const first = openView(QStringLiteral("rebind-first"));
+    ImageViewControl* const second = openView(QStringLiteral("rebind-second"));
+    ASSERT_NE(first, nullptr);
+    ASSERT_NE(second, nullptr);
+
+    // The host's end of the session: a socket the case reads, and a process that runs while the session does.
+    QLocalServer server;
+    const QString name = QStringLiteral("an-rebind-%1-%2")
+                             .arg(QCoreApplication::applicationPid())
+                             .arg(QDateTime::currentMSecsSinceEpoch());
+    ASSERT_TRUE(server.listen(name)) << server.errorString().toStdString();
+    auto session = std::make_unique<an::ui::extensions::ExtensionSessionController>();
+    session->descriptor_id = "tests.rebind";
+    session->display_name = "Rebind";
+    session->target_control = first;
+    session->target_view_id = first->getUniqueName();
+    session->target_view_name = first->getUniqueName();
+    an::ui::extensions::ExtensionHostRunningSession& running = session->running_session;
+    running.prepared_session.session_id = "rebind-session";
+    running.prepared_session.handshake_timeout_ms = 5000;
+    running.state = an::ui::extensions::ExtensionHostSessionState::Active;
+    running.runtime_ready = true;
+    running.initial_sdk_state_attempted = true;
+    running.initial_theme_state_sent = true;
+    running.initial_view_state_sent = true;
+    running.socket = std::make_unique<QLocalSocket>();
+    running.socket->connectToServer(name);
+    ASSERT_TRUE(running.socket->waitForConnected(5000));
+    ASSERT_TRUE(server.waitForNewConnection(5000));
+    QLocalSocket* const host = server.nextPendingConnection();
+    ASSERT_NE(host, nullptr);
+    running.process = std::make_unique<QProcess>();
+#ifdef _WIN32
+    running.process->start(QStringLiteral("ping"),
+                           {QStringLiteral("-n"), QStringLiteral("60"), QStringLiteral("127.0.0.1")});
+#else
+    running.process->start(QStringLiteral("sleep"), {QStringLiteral("60")});
+#endif
+    ASSERT_TRUE(running.process->waitForStarted(5000));
+    an::ui::extensions::ExtensionHostLaunchCoordinator& coordinator = core().extensions().launchCoordinator();
+    coordinator.holdSession(std::move(session));
+
+    std::string error;
+    ASSERT_TRUE(coordinator.bindSessionTargetView("rebind-session", second->getUniqueName(), &error)) << error;
+    QByteArray told;
+    EXPECT_TRUE(an::tests::app::processEventsUntil(
+        [&told, host]() {
+            told += host->readAll();
+            return told.contains("view.updated");
+        },
+        5000))
+        << "the host was not told the view it works on now";
+    EXPECT_TRUE(told.contains(QByteArray::fromStdString(second->getUniqueName())));
+
+    coordinator.closeSession("rebind-session");
+    QCoreApplication::processEvents();
 }
 
 // In this shell a panel the application draws opens in the main window, as a page; an extension that draws a window of

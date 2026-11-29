@@ -3134,7 +3134,12 @@ kept from the package's discovery are drawn at once. A change in the panel is to
 parameters, and what the panel's tool configuration resolved as `tool_record`; the panel delivers `LastOfABurst`, so
 of a slider's drag only the last change crosses. An action's answer comes back as `ui.patch` (`PanelPatchMessage`): the
 values it set, or why it failed. A host's `ui.describe` and `ui.patch` wait in the session's `panel_inbox` for the
-process, and the manager writes no `ui.event` to a session whose panel the application does not draw.
+process, and the manager writes no `ui.event` to a session whose panel the application does not draw. A `ui.event`, and
+a window raised, are handed to the host's socket and the GUI thread goes on (`queueProtocolMessage`): the event loop
+writes them, and past 16 MiB the host has not read the next is refused, saying the host is not reading. A session bound
+to another view (`bindSessionTargetView`) tells its host the new view's state at once, and a selection area let go or a
+preview's area moved tells it of the view the session is bound to then; a session no longer active lets go of a view
+that goes, as an active one does.
 
 `ExtensionHostedSession` is what the process shares with its session, and it outlives the session: a run makes its
 request on its worker (`submit`), the GUI thread sends it when the host is ready and nothing else is on its way
@@ -3202,8 +3207,9 @@ over a full frame. The host keeps the mappings of the files the frame it serves 
 `HostedPanelService.h`; `SharedBufferManager::openBuffer` through the mapping held before), and lets every other go
 before it answers a request - an Apply keeps none, its files being its own. A file mapped in the host cannot be removed
 on Windows, so the pool keeps what it lets go until the host has answered a request sent after it went
-(`PreviewFrameBufferPool::keepRemovalsForTheHost`, `requestSent`, `requestAnswered`); closing the pool, after the host
-was stopped, removes the rest.
+(`PreviewFrameBufferPool::keepRemovalsForTheHost`, `requestSent`, `requestAnswered`), at most
+`kBuffersAwaitingTheHostLimit` of them, the ones let go longest ago going first; closing the pool, after the host was
+stopped, removes the rest.
 
 ### An extension's panel (`controls/ExtensionPanelDescription.h`, `controls/ExtensionParamPanel.h`)
 

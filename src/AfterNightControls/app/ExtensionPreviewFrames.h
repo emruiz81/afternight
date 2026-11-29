@@ -285,6 +285,9 @@ public:
     /// The host answered the request sent as `sent`: what the pool let go before it was sent is removed.
     void requestAnswered(std::uint64_t sent) noexcept;
 
+    /// The most buffers the pool let go that wait for the host's answer.
+    static constexpr std::size_t kBuffersAwaitingTheHostLimit = 16u;
+
     /// How many buffers the pool let go that wait for the host's answer before they are removed.
     [[nodiscard]] std::size_t buffersAwaitingTheHost() const;
 

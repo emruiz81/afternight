@@ -1903,6 +1903,53 @@ bool writeProtocolMessage(QLocalSocket* socket, const an::ui::extensions::Extens
     return true;
 }
 
+/// Hands a message to the host's socket and goes on: what the GUI thread sends while a person works - a panel's events,
+/// a window raised - never waits for the host to read it; the event loop writes it. What the host has not read stays
+/// bounded: past the bound the host is taken as not reading, and the message is refused.
+bool queueProtocolMessage(QLocalSocket* socket, const an::ui::extensions::ExtensionProtocolMessage& message,
+                          std::string* error)
+{
+    constexpr qint64 kUnreadBound = qint64{16} * 1024 * 1024;
+    if (!socket)
+    {
+        if (error)
+        {
+            *error = "Extension host session has no connected control socket";
+        }
+        return false;
+    }
+    std::string local_error;
+    const QByteArray frame = an::ui::extensions::frameProtocolMessage(message, &local_error);
+    if (frame.isEmpty() && !local_error.empty())
+    {
+        if (error)
+        {
+            *error = local_error;
+        }
+        return false;
+    }
+    if (socket->bytesToWrite() + frame.size() > kUnreadBound)
+    {
+        if (error)
+        {
+            *error = "The extension host is not reading its messages: " + std::to_string(socket->bytesToWrite()) +
+                     " bytes wait for it";
+        }
+        return false;
+    }
+    if (socket->write(frame) != frame.size())
+    {
+        if (error)
+        {
+            *error =
+                "Failed to hand a control message to the extension host (" + socket->errorString().toStdString() + ")";
+        }
+        return false;
+    }
+    (void)socket->flush();
+    return true;
+}
+
 bool dispatchSdkServiceMessage(an::ui::extensions::ExtensionSdkService* sdk_service,
                                an::ui::extensions::ExtensionHostRunningSession* running_session,
                                const an::ui::extensions::ExtensionProtocolMessage& message, std::string* error)
@@ -3154,6 +3201,14 @@ ExtensionSessionEnd endOf(const ExtensionSessionController& session)
         end.reason = reason.isEmpty() ? QStringLiteral("The extension's host ended unexpectedly.") : reason;
     }
     return end;
+}
+
+void ExtensionHostLaunchCoordinator::holdSession(std::unique_ptr<ExtensionSessionController> session)
+{
+    if (session)
+    {
+        sessions_.push_back(std::move(session));
+    }
 }
 
 std::vector<ExtensionSessionStanding> ExtensionHostLaunchCoordinator::sessionStandings() const
@@ -4653,6 +4708,17 @@ bool ExtensionHostLaunchCoordinator::bindSessionTargetView(const std::string_vie
             session->running_session.initial_view_name = session->target_view_name;
         }
         session->target_file_name.clear();
+        // The host is told the view it works on now - its state, the selection in it among the rest - as it is told of
+        // any change of its view. One that has not been told its first state is told this view in it.
+        if (session->running_session.initial_sdk_state_attempted &&
+            sessionCanReceiveRuntimeNotifications(session.get()))
+        {
+            std::string notified;
+            if (!sendViewUpdatedNotification(&sdk_service_, session.get(), &notified))
+            {
+                markRuntimeNotificationFailure(session.get(), "view.updated", notified);
+            }
+        }
         return true;
     }
 
@@ -6239,8 +6305,7 @@ bool ExtensionHostManager::sendWindowRaise(ExtensionHostRunningSession* running_
     WindowRaiseMessage message;
     message.session_id = running_session->prepared_session.session_id;
     message.request_id = generateOpaqueToken();
-    return writeProtocolMessage(running_session->socket.get(), toProtocolMessage(message),
-                                running_session->prepared_session.handshake_timeout_ms, error);
+    return queueProtocolMessage(running_session->socket.get(), toProtocolMessage(message), error);
 }
 
 bool ExtensionHostManager::sendPanelEvent(ExtensionHostRunningSession* running_session, const UiEventMessage& event,
@@ -6265,8 +6330,7 @@ bool ExtensionHostManager::sendPanelEvent(ExtensionHostRunningSession* running_s
     }
     UiEventMessage message = event;
     message.session_id = running_session->prepared_session.session_id;
-    return writeProtocolMessage(running_session->socket.get(), toProtocolMessage(message),
-                                running_session->prepared_session.handshake_timeout_ms, error);
+    return queueProtocolMessage(running_session->socket.get(), toProtocolMessage(message), error);
 }
 
 void ExtensionHostManager::stopSession(ExtensionHostRunningSession* running_session) const
@@ -6628,6 +6692,23 @@ bool ExtensionHostLaunchCoordinator::launchBoundDescriptor(const ExtensionHostLa
 
     sessions_.push_back(std::make_unique<ExtensionSessionController>(std::move(session_controller)));
     armSessionPumpWake(sessions_.back().get());
+    {
+        // A person who lets go of the selection area, or moves the preview's, tells the host the state of the view the
+        // session is bound to at that time: the one it was launched over, or one it was bound to since.
+        ExtensionSessionController* const held = sessions_.back().get();
+        const auto tellItsView = [this, session_id = held->sessionId()]() {
+            ExtensionSessionController* const now = findSessionControllerBySessionId(sessions_, session_id);
+            if (now != nullptr && now->target_control != nullptr)
+            {
+                handleViewControlUpdated(now->target_control);
+            }
+        };
+        held->view_requests.setAreaReleased(tellItsView);
+        if (held->managed_preview_sub_area_changed)
+        {
+            held->managed_preview_sub_area_changed = tellItsView;
+        }
+    }
     if (sessions_.back()->running_session.hosted_panel)
     {
         bindHostedProcess(sessions_.back().get(), binding, control,
@@ -6897,6 +6978,23 @@ bool ExtensionHostLaunchCoordinator::launchWorkflowDescriptor(const ExtensionHos
 
     sessions_.push_back(std::make_unique<ExtensionSessionController>(std::move(session_controller)));
     armSessionPumpWake(sessions_.back().get());
+    {
+        // A person who lets go of the selection area, or moves the preview's, tells the host the state of the view the
+        // session is bound to at that time: the one it was launched over, or one it was bound to since.
+        ExtensionSessionController* const held = sessions_.back().get();
+        const auto tellItsView = [this, session_id = held->sessionId()]() {
+            ExtensionSessionController* const now = findSessionControllerBySessionId(sessions_, session_id);
+            if (now != nullptr && now->target_control != nullptr)
+            {
+                handleViewControlUpdated(now->target_control);
+            }
+        };
+        held->view_requests.setAreaReleased(tellItsView);
+        if (held->managed_preview_sub_area_changed)
+        {
+            held->managed_preview_sub_area_changed = tellItsView;
+        }
+    }
     recordReadySessionLaunch(sessions_.back().get());
     reportSessions();
     return true;
@@ -7541,6 +7639,15 @@ void ExtensionHostLaunchCoordinator::handleViewControlDestroyed(const ImageViewC
 
     for (auto& session : sessions_)
     {
+        // A session no longer active - ended with its commit still to land - lets go of a view that goes too: nothing
+        // it keeps, and nothing told of it, names a view that is gone.
+        if (session && !session->isActive() && session->isBoundTo(control))
+        {
+            session->releaseViewRequests();
+            session->clearManagedPreviewSubArea();
+            session->target_control = nullptr;
+            continue;
+        }
         const bool destroys_bound_target = session && session->isActive() && session->isBoundTo(control);
         if (destroys_bound_target && !session->running_session.runtime_ready)
         {

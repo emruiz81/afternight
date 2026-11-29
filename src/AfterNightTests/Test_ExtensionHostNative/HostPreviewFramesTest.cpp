@@ -656,6 +656,26 @@ TEST_F(HostPreviewFramesTest, AFileLetGoWhileItsHostMayMapItGoesOnceTheHostAnswe
     EXPECT_TRUE(files().empty());
 }
 
+// The buffers a pool let go that wait for a hosted panel's host are bounded: a host that answers nothing for a long
+// while keeps no more of them waiting than the bound, the ones let go longest ago going first.
+TEST_F(HostPreviewFramesTest, TheBuffersThatWaitForTheHostAreBounded)
+{
+    const an::consumer::ImageAsset image = greyAsset(8u, 6u, 0.25);
+    PreviewFrameBufferPool pool(manager(), "frames", keepingNothing());
+    pool.keepRemovalsForTheHost();
+    (void)pool.requestSent();
+    for (int frame = 0; frame < 40; ++frame)
+    {
+        LeasedFrame leased(image);
+        an::Result<PreviewFrameBuffers> lent = lendPreviewFrame(pool, leased.frame);
+        ASSERT_TRUE(lent.hasValue()) << lent.status().message();
+    }
+    EXPECT_LE(pool.buffersAwaitingTheHost(), PreviewFrameBufferPool::kBuffersAwaitingTheHostLimit);
+    EXPECT_GT(pool.buffersAwaitingTheHost(), 0u);
+    pool.close();
+    EXPECT_TRUE(files().empty());
+}
+
 TEST_F(HostPreviewFramesTest, TheIdleBuffersNeverPassTheirBoundTheLeastRecentlyLentGoingFirst)
 {
     // Room for three of the frames' buffers, each 40x30 Float32.

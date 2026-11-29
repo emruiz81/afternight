@@ -916,6 +916,10 @@ public:
                                   const ImageViewControl* control, std::string_view file_name = {},
                                   std::string_view selector_tooltip = {});
 
+    /// Holds a session made elsewhere among its own: what a case states of a session at a point of its life a host
+    /// would take long to reach. The coordinator then treats it as one it launched. For the suites.
+    void holdSession(std::unique_ptr<ExtensionSessionController> session);
+
 private:
     [[nodiscard]] bool startExecuteForSession(ExtensionSessionController* session,
                                               ExtensionHostExecutionDispatchResult* dispatch_result = nullptr,
