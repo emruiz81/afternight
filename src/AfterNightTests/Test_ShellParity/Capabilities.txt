@@ -178,7 +178,7 @@ capability view.zoom
 capability view.channel
     title        Channel
     shared       ImageViewControlChannelSwitching.TheMenusCompositionsAreTheEnginesScopes, ChannelDisplayLookupTest.EveryModeMapsToAChannelAndBack, ViewPresentationTest.AStoredChannelIsShownAsItsOwnPlane
-    observatory  WorkspacePage.TheToolbarCarriesTheViewsTools
+    observatory  WorkspacePage.TheToolbarsChannelFieldShowsTheChannelChosen, WorkspacePage.TheToolbarCarriesTheViewsTools
 
 capability view.display-mode
     title        Linear or Autostretch
@@ -203,7 +203,7 @@ capability view.information
 capability view.astrometry
     title        Show Astrometry and its settings
     shared       ViewCompanionWiringTest.TheMenusChoicesAreHandedToTheOverlaysAndKeptForTheNextView, AstrometryOverlaysTest.TheGridDrawsLinesOverASolvedImageAndNoneOverAnUnsolvedOne, AstrometryOverlaysTest.TheViewsChoicesReachTheOverlaysThatDrawThem
-    observatory  WorkspacePage.TheToolbarCarriesTheViewsTools
+    observatory  WorkspacePage.ShowAstrometryOnTheToolbarDrawsTheGridOverASolvedImage, WorkspacePage.TheToolbarCarriesTheViewsTools
 
 capability view.astrometry-tools
     title        Astrometry Info, Annotate Image, Plate Solve
@@ -213,12 +213,12 @@ capability view.astrometry-tools
 capability view.overlays
     title        Statistics overlay; the AUTOSTRETCH badge
     shared       StaticPreviewBehavior.TheStatisticsCardMeasuresTheImageThePreviewShows, StaticPreviewBehavior.TheStatisticsCardMovesBelowTheAutostretchBanner, ImageViewControlTest.OfferingThePresentationChoicesAgainKeepsWhatTheOwnerSetOfTheBannerAndTheStatistics
-    observatory  WorkspacePage.TheToolbarCarriesTheViewsTools, ShellScenario.EveryCatalogueActionIsReachableInTheCataloguesState/observatory
+    observatory  WorkspacePage.TheAutostretchBannerFollowsTheDisplayModeChosenOnTheToolbar, WorkspacePage.TheToolbarCarriesTheViewsTools, ShellScenario.EveryCatalogueActionIsReachableInTheCataloguesState/observatory
 
 capability view.sequence-player
     title        Sequence player
     shared       SequencePlayerTest.PlaybackStartsAtTheRateTheSerStates, SequencePlayerTest.NextAndPreviousStepOneFrameAndStopAtTheEnds, ImageViewControlTest.TheSequencePlayerIsHeldWhileAProcessHasTheView
-    observatory  ShellScenario.ARunOverASequenceIsCancelled/observatory
+    observatory  WorkspacePage.TheSequencePlayerStepsAndPlaysTheFramesAsItsButtonsArePressed, ShellScenario.ARunOverASequenceIsCancelled/observatory
 
 capability view.lens-zoom-pan
     title        Lens, wheel zoom, pan and their settings
@@ -560,4 +560,5 @@ capability new.extension-view-requests
 # dock.all-floating: no case of either kind; nothing floats every image. dock.lock: nothing reads the default in
 #   Settings.
 # dock.tabs, dock.float, dock.tab-buttons: only flags and decision helpers are tested; no case drives a dock.
-# view.display-mode, view.overlays: proved through the static preview, which shares the view's toolbar.
+# view.overlays: the statistics overlay is a static preview's alone, proved through the preview, which shares the
+#   view's toolbar; the banner is driven in the window.
