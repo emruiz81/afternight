@@ -84,11 +84,20 @@ struct RunningObservatory
     std::unique_ptr<an::ui::observatory::ObservatoryShell> shell;
 };
 
-/// Starts the Observatory shell in the application's order and shows its window, under the suites' platform, at the
-/// size of the floor display's, active. Qt's own file dialog is used, which a case can answer. `beforeBuild` is given
-/// the started core before the shell is made, to store what a start reads.
+/// How a started shell's window is first shown: at the size of the floor display's, or as the application shows it,
+/// at the place the last window was left in.
+enum class FirstShow
+{
+    AtTheFloorSize,
+    WhereTheLastWasLeft
+};
+
+/// Starts the Observatory shell in the application's order and shows its window, under the suites' platform, as
+/// `firstShow` says, active. Qt's own file dialog is used, which a case can answer. `beforeBuild` is given the started
+/// core before the shell is made, to store what a start reads.
 [[nodiscard]] inline std::unique_ptr<RunningObservatory>
-startObservatory(const std::function<void(an::ui::shell::ApplicationCore&)>& beforeBuild = {})
+startObservatory(const std::function<void(an::ui::shell::ApplicationCore&)>& beforeBuild = {},
+                 const FirstShow firstShow = FirstShow::AtTheFloorSize)
 {
     auto running = std::make_unique<RunningObservatory>();
     running->session = std::make_unique<an::ui::ApplicationSession>();
@@ -106,8 +115,18 @@ startObservatory(const std::function<void(an::ui::shell::ApplicationCore&)>& bef
     an::ui::IGlobalSettingsProvider* const settings = an::ui::appContext()->getGlobalSettings();
     (void)settings->upsert(QString::fromLatin1(SettingsKeys::INTERFACE_USE_SYSTEM_FILE_BROWSER), QStringLiteral("0"));
     an::ui::observatory::ObservatoryWindow* const window = running->shell->window();
-    window->resize(1536, 864);
-    window->show();
+    if (firstShow == FirstShow::WhereTheLastWasLeft)
+    {
+        // A case reaches no server: the check for extension updates the application's show schedules is not asked for.
+        (void)settings->upsert(QString::fromLatin1(SettingsKeys::GENERAL_CHECK_EXTENSION_UPDATES_ON_STARTUP),
+                               QStringLiteral("0"));
+        running->shell->showWithSavedGeometry();
+    }
+    else
+    {
+        window->resize(1536, 864);
+        window->show();
+    }
     window->activateWindow();
     (void)QTest::qWaitForWindowActive(window);
     QCoreApplication::processEvents();

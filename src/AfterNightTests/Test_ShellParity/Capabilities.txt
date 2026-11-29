@@ -114,7 +114,7 @@ capability window.status-bar
 capability window.geometry
     title        Window size and position remembered
     shared       WindowGeometryStoreTest.RestoresThePlaceWhenItIsOnAScreen, WindowGeometryStoreTest.ShowsMaximizedWhenThePlaceIsOnAScreenThatIsGone, WindowGeometryStoreTest.NeverRestoresSmallerThanTheMinimum
-    observatory  ObservatoryWindow.KeepsItsPlaceForTheNextStart
+    observatory  NextStart.TheWindowOpensWhereTheLastOneWasLeft, ObservatoryWindow.KeepsItsPlaceForTheNextStart
 
 capability window.console
     title        Session Console dock and its toolbar
@@ -146,7 +146,7 @@ capability dock.group-split-fit
 capability dock.lock
     title        Lock and Unlock Layout; the default in Settings
     shared       DockLayoutOperationsTest.LockRefusesADragOfThatMainWindowsWidgetsAndNoOthers, DockLayoutOperationsTest.LockingTheOnlyDockAreaLocksTheWholeLayout, DockLayoutOperationsTest.LockOffersUnlockInPlaceOfLock, DockLayoutOperationsTest.AWorkspacesLockMarksItsDockAreaAlone, Decorations.ADoubleClickIsRefusedInALockedWorkspaceOnly
-    observatory  ShellScenario.ALockedLayoutRefusesADrag/observatory, LayoutIcons.TheLockTogglesItsIconAndRefusesDrags, Workspaces.LockingOneWorkspaceLeavesTheOtherFree
+    observatory  NextStart.ALayoutLockedByDefaultInTheSettingsStartsLocked, ShellScenario.ALockedLayoutRefusesADrag/observatory, LayoutIcons.TheLockTogglesItsIconAndRefusesDrags, Workspaces.LockingOneWorkspaceLeavesTheOtherFree
 
 capability dock.maximize
     title        Maximize View (F11)
@@ -557,8 +557,7 @@ capability new.extension-view-requests
 #
 # Read before a capability's cases are written.
 #
-# dock.all-floating: no case of either kind; nothing floats every image. dock.lock: nothing reads the default in
-#   Settings.
+# dock.all-floating: no case of either kind; nothing floats every image.
 # dock.tabs, dock.float, dock.tab-buttons: only flags and decision helpers are tested; no case drives a dock.
 # view.overlays: the statistics overlay is a static preview's alone, proved through the preview, which shares the
 #   view's toolbar; the banner is driven in the window.

@@ -22,11 +22,13 @@
 #include "controls/NewSequenceControl.h"
 #include "controls/settings/SettingsKeys.h"
 #include "core/ApplicationCore.h"
+#include "core/IShell.h"
 
 #include <QAbstractButton>
 #include <QApplication>
 #include <QFileDialog>
 #include <QMenuBar>
+#include <QRect>
 #include <QStackedWidget>
 #include <QtTest/QTest>
 
@@ -192,6 +194,43 @@ TEST_F(ObservatoryWindow, KeepsItsPlaceForTheNextStart)
               QString::number(place.width()));
     EXPECT_EQ(settings->select(QString::fromLatin1(SettingsKeys::INTERFACE_WINDOW_GEOMETRY_X)),
               QString::number(place.x()));
+}
+
+// The window opens at the next start where the last one was left: the place it had when it ended, as the application
+// ends it, is the place the next window is shown at, as the application shows it, and not maximized.
+TEST(NextStart, TheWindowOpensWhereTheLastOneWasLeft)
+{
+    const QRect left(37, 29, 1610, 905);
+    {
+        std::unique_ptr<RunningObservatory> running = startObservatory();
+        ASSERT_NE(running, nullptr);
+        an::ui::IGlobalSettingsProvider* const settings = running->core->globalSettings();
+        ASSERT_NE(settings, nullptr);
+        ASSERT_EQ(
+            settings->select(QString::fromLatin1(SettingsKeys::INTERFACE_REMEMBER_WINDOW_SIZE), QStringLiteral("1")),
+            QStringLiteral("1"))
+            << "the window's place is not remembered by default";
+        an::ui::observatory::ObservatoryWindow* const window = running->shell->window();
+        window->setGeometry(left);
+        QCoreApplication::processEvents();
+        ASSERT_EQ(window->normalGeometry(), left) << "the platform did not put the window where it was asked";
+        // As the application ends: the place kept, then the shell and the session ended.
+        running->shell->saveGeometry();
+        window->close();
+        const an::Status shut = stopObservatory(std::move(running));
+        ASSERT_TRUE(shut.ok()) << shut.message();
+    }
+
+    std::unique_ptr<RunningObservatory> next = startObservatory({}, FirstShow::WhereTheLastWasLeft);
+    ASSERT_NE(next, nullptr);
+    an::ui::observatory::ObservatoryWindow* const window = next->shell->window();
+    QCoreApplication::processEvents();
+    EXPECT_TRUE(window->isVisible());
+    EXPECT_FALSE(window->isMaximized()) << "the window was left in a place and opened maximized";
+    EXPECT_EQ(window->normalGeometry(), left) << "the window opened elsewhere than it was left";
+    window->close();
+    const an::Status shut = stopObservatory(std::move(next));
+    EXPECT_TRUE(shut.ok()) << shut.message();
 }
 
 } // namespace

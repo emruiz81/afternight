@@ -17,12 +17,17 @@
 #include "controls/settings/SettingsDefaults.h"
 #include "controls/settings/SettingsKeys.h"
 #include "controls/settings/SettingsPage.h"
+#include "core/IShell.h"
 #include "core/ShellRegistry.h"
 #include "theme/AnDesignTokens.h"
+#include "views/DockHooks.h"
+#include "views/DockLayoutOperations.h"
+#include "workspaces/WorkspaceToolbar.h"
 
 #include <QAbstractButton>
 #include <QAction>
 #include <QApplication>
+#include <QCheckBox>
 #include <QColor>
 #include <QComboBox>
 #include <QCoreApplication>
@@ -30,7 +35,9 @@
 #include <QMessageBox>
 #include <QPalette>
 #include <QPushButton>
+#include <QScopeGuard>
 #include <QTimer>
+#include <QToolButton>
 
 #include <gtest/gtest.h>
 
@@ -291,6 +298,82 @@ TEST_F(Settings, TheShellRowOffersEveryShellRegistered)
     EXPECT_EQ(shownChoice, QStringLiteral("nebula")) << "the row does not show the shell stored";
     EXPECT_EQ(settings->select(key, QString()), QStringLiteral("observatory")) << "OK did not keep the shell chosen";
     (void)settings->upsert(key, previous);
+}
+
+// "Lock dock layout by default", ticked on the Interface page and kept by OK, has the next start's layout locked: an
+// image opened in it cannot be dragged, the lock offers Unlock and not Lock, and its icon says a click unlocks.
+TEST(NextStart, ALayoutLockedByDefaultInTheSettingsStartsLocked)
+{
+    const QString key = QString::fromLatin1(SettingsKeys::INTERFACE_LOCK_LAYOUT_BY_DEFAULT);
+    {
+        std::unique_ptr<RunningObservatory> running = startObservatory();
+        ASSERT_NE(running, nullptr);
+        ASSERT_EQ(running->core->globalSettings()->select(key, QStringLiteral("0")), QStringLiteral("0"));
+        ASSERT_FALSE(running->core->dockLayout().isLocked(running->shell->viewHost().dockTarget()))
+            << "the layout started locked before the setting was ticked";
+        bool ticked = false;
+        ASSERT_TRUE(inTheSettings(*running->core, [&ticked](SettingsDialog& dialog) {
+            dialog.setCurrentPage(QStringLiteral("Interface"));
+            settle();
+            for (QCheckBox* const box : dialog.findChildren<QCheckBox*>())
+            {
+                if (box->text() == QStringLiteral("Lock dock layout by default") && box->isVisibleTo(&dialog))
+                {
+                    EXPECT_FALSE(box->isChecked());
+                    box->click();
+                    ticked = box->isChecked();
+                }
+            }
+            pressOk(dialog);
+        }));
+        ASSERT_TRUE(ticked) << "the Interface page offers no lock by default";
+        EXPECT_EQ(running->core->globalSettings()->select(key, QStringLiteral("0")), QStringLiteral("1"))
+            << "OK did not keep the lock by default";
+        running->shell->window()->close();
+        const an::Status shut = stopObservatory(std::move(running));
+        ASSERT_TRUE(shut.ok()) << shut.message();
+    }
+
+    std::unique_ptr<RunningObservatory> next = startObservatory();
+    ASSERT_NE(next, nullptr);
+    // The setting is put back while the window lives, however the case ends: every later start reads it.
+    const auto untick = [&next, &key]() {
+        if (next != nullptr && next->core != nullptr && next->core->globalSettings() != nullptr)
+        {
+            (void)next->core->globalSettings()->upsert(key, QStringLiteral("0"));
+        }
+    };
+    const auto untickedAtAnyEnd = qScopeGuard(untick);
+    an::ui::observatory::ObservatoryWindow* const window = next->shell->window();
+    std::optional<an::ui::ImageDocument> document =
+        an::tests::app::filledDocument(next->session->engineSession(), QStringLiteral("locked-at-start"));
+    ASSERT_TRUE(document.has_value());
+    ImageViewControl* const view = next->core->viewService().userViews().createNewImageViewControlFromImage(
+        nullptr, std::move(*document), nullptr, "locked-at-start");
+    ASSERT_NE(view, nullptr);
+    next->core->viewService().setActiveImageViewControl(view);
+    settle();
+
+    EXPECT_TRUE(next->core->dockLayout().isLocked(next->shell->viewHost().dockTarget()))
+        << "the layout started free with the lock by default ticked";
+    const an::ui::shell::DockDrag drag{.mainWindow = next->shell->viewHost().dockTarget(view).mainWindow,
+                                       .dockWidget = view->getDockWidget()};
+    EXPECT_FALSE(an::ui::shell::DockHooks::allowsDrag(drag)) << "an image's dock can be dragged in the locked layout";
+    QAction* const lock = next->core->actions().action(an::ui::shell::ids::kLockLayout);
+    QAction* const unlock = next->core->actions().action(an::ui::shell::ids::kUnlockLayout);
+    ASSERT_NE(lock, nullptr);
+    ASSERT_NE(unlock, nullptr);
+    EXPECT_FALSE(lock->isEnabled()) << "Lock is offered over a locked layout";
+    EXPECT_TRUE(unlock->isEnabled()) << "Unlock is not offered over a locked layout";
+    ASSERT_NE(window->layoutIcons(), nullptr);
+    EXPECT_EQ(window->layoutIcons()->lockButton()->toolTip(), QStringLiteral("Unlock layout"));
+
+    next->core->viewService().removeViewControl(view, true);
+    settle();
+    untick();
+    window->close();
+    const an::Status shut = stopObservatory(std::move(next));
+    EXPECT_TRUE(shut.ok()) << shut.message();
 }
 
 } // namespace an::tests::observatory
