@@ -122,7 +122,7 @@ void AnSwitch::keyPressEvent(QKeyEvent* event)
 
 void AnSwitch::focusInEvent(QFocusEvent* event)
 {
-    m_keyboardFocus = parts::isKeyboardFocusReason(event->reason());
+    m_keyboardFocus = parts::focusShowsRing(*this, event->reason());
     QAbstractButton::focusInEvent(event);
     update();
 }

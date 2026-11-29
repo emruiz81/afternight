@@ -1408,7 +1408,7 @@ void AnIconRail::keyPressEvent(QKeyEvent* event)
 
 void AnIconRail::focusInEvent(QFocusEvent* event)
 {
-    m_keyboardFocus = parts::isKeyboardFocusReason(event->reason());
+    m_keyboardFocus = parts::focusShowsRing(*this, event->reason());
     if (find(m_focused) == nullptr || itemRect(m_focused).isNull())
     {
         // The selected item that is shown, else the first.

@@ -590,8 +590,11 @@ AFTERNIGHTCONTROLS_API void paintStateLayer(QPainter& painter, const QRectF& par
 /// as the proxy style draws a control's - a widget paints nothing outside its own rectangle.
 AFTERNIGHTCONTROLS_API void paintFocusRing(QPainter& painter, const QRectF& part, qreal radius);
 
-/// Whether a focus reason is the keyboard's - a part draws its ring only then.
-[[nodiscard]] AFTERNIGHTCONTROLS_API bool isKeyboardFocusReason(Qt::FocusReason reason);
+/// Whether a part that takes the focus shows its ring: a focus the keyboard gave it - Tab, Backtab, a shortcut - and
+/// a focus that comes back to it from a popup or another window while its window's last focus change was the
+/// keyboard's (`Qt::WA_KeyboardFocusChange`, which Qt sets for a focus from the keyboard and clears at a press of the
+/// pointer); never a focus the pointer gave. Asked as the focus comes in, with the event's reason.
+[[nodiscard]] AFTERNIGHTCONTROLS_API bool focusShowsRing(const QWidget& part, Qt::FocusReason reason);
 
 /// An icon drawn in one colour in a square - its shape kept, its colours replaced - at the painter's device pixel
 /// ratio, as a part draws an icon in the colour of its text.

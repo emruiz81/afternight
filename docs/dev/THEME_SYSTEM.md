@@ -519,7 +519,11 @@ and at four device pixel ratios:
   itself, in its own colours and for any focus, so the label is painted without it. A field shows its focus as a
   two-pixel `borderFocus` border whatever brought it there, as a browser shows `:focus-visible` on a text field it was
   clicked into: its caret is in it. `FocusRing.KeyboardOnly` (`Test_ThemeSystem`) holds both through real widgets, the
-  focus given by the pointer and by Tab.
+  focus given by the pointer and by Tab. The parts that paint their own ring (the rail, the switch, the chip, the
+  buttons, the segmented control, the stage list, the toolbar, Home's cards) ask `parts::focusShowsRing` as the focus
+  comes in: a keyboard reason, or a focus that comes back from a popup or another window while the window's last
+  focus change was the keyboard's - the same flag - so the ring is not lost on the way back from a menu
+  (`FocusRing.APartTheKeyboardFocusedShowsItsRingWhenTheFocusComesBack`).
 - **A control in a strip that holds no more** than the extra-small control's height - the status line's combo box -
   says so with the property `parts::kControlHeightProperty` set to `parts::kControlHeightExtraSmall`, and the style
   sizes it `controlXSmall` high.

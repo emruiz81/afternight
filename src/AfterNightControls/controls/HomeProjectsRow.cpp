@@ -345,7 +345,7 @@ void HomeProjectCard::paintEvent(QPaintEvent* /*event*/)
 
 void HomeProjectCard::focusInEvent(QFocusEvent* event)
 {
-    m_impl->keyboardFocus = parts::isKeyboardFocusReason(event->reason());
+    m_impl->keyboardFocus = parts::focusShowsRing(*this, event->reason());
     QAbstractButton::focusInEvent(event);
 }
 

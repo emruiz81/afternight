@@ -9,6 +9,7 @@
 /// says where the typing goes. The style draws them; the window's keyboard-focus flag, which Qt sets for a focus from
 /// the keyboard and clears at a press of the pointer, is what tells the two apart.
 
+#include "components/AnSwitch.h"
 #include "fixtures/ObservatoryLook.h"
 #include "theme/AnDesignTokens.h"
 #include "theme/AnProxyStyle.h"
@@ -18,6 +19,7 @@
 #include <QComboBox>
 #include <QCoreApplication>
 #include <QElapsedTimer>
+#include <QFocusEvent>
 #include <QGuiApplication>
 #include <QHBoxLayout>
 #include <QImage>
@@ -231,6 +233,45 @@ TEST_F(FocusRing, KeyboardOnly)
             EXPECT_EQ(focusPixels(*field, 1.0), 0) << nameOf(field) << " draws the focus colour unfocused";
         }
     }
+}
+
+// A part the keyboard focused - a switch tabbed to - shows its ring again when the focus comes back to it from a popup
+// or from another window, as long as the window's last focus change was the keyboard's: Qt tells the part of that
+// return with a reason of its own, which is no keyboard reason. One the pointer focused shows none, back or not.
+TEST_F(FocusRing, APartTheKeyboardFocusedShowsItsRingWhenTheFocusComesBack)
+{
+    if (!m_active)
+    {
+        GTEST_SKIP() << "the platform gives the window no activation, so no control of it has the focus";
+    }
+    ObservatoryStyleScope scope(observatoryLooks()[0]);
+    auto* const part = new an::ui::AnSwitch(QStringLiteral("Linear"), &m_window);
+    part->setObjectName(QStringLiteral("AnSwitch"));
+    m_window.layout()->addWidget(part);
+    QCoreApplication::processEvents();
+    const auto comesBack = [part](const Qt::FocusReason reason) {
+        QFocusEvent away(QEvent::FocusOut, reason);
+        QApplication::sendEvent(part, &away);
+        QFocusEvent back(QEvent::FocusIn, reason);
+        QApplication::sendEvent(part, &back);
+        QCoreApplication::processEvents();
+    };
+
+    focusFromTheKeyboard(*part);
+    ASSERT_TRUE(m_window.testAttribute(Qt::WA_KeyboardFocusChange));
+    ASSERT_GT(focusPixels(*part, 1.0), 0) << "the switch tabbed to draws no ring";
+    for (const Qt::FocusReason reason : {Qt::PopupFocusReason, Qt::ActiveWindowFocusReason})
+    {
+        comesBack(reason);
+        EXPECT_GT(focusPixels(*part, 1.0), 0) << "the ring was lost when the focus came back, reason " << reason;
+    }
+
+    // Clicked into the focus from another control, as a press elsewhere and then on it gives it.
+    m_controls.front()->setFocus(Qt::MouseFocusReason);
+    focusFromThePointer(*part);
+    EXPECT_EQ(focusPixels(*part, 1.0), 0) << "the switch clicked into the focus draws a ring";
+    comesBack(Qt::PopupFocusReason);
+    EXPECT_EQ(focusPixels(*part, 1.0), 0) << "a ring came back that the pointer's focus never had";
 }
 
 } // namespace

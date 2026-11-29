@@ -112,9 +112,20 @@ void paintFocusRing(QPainter& painter, const QRectF& part, const qreal radius)
     painter.drawRoundedRect(part.adjusted(half, half, -half, -half), inner, inner);
 }
 
-bool isKeyboardFocusReason(const Qt::FocusReason reason)
+bool focusShowsRing(const QWidget& part, const Qt::FocusReason reason)
 {
-    return reason == Qt::TabFocusReason || reason == Qt::BacktabFocusReason || reason == Qt::ShortcutFocusReason;
+    if (reason == Qt::TabFocusReason || reason == Qt::BacktabFocusReason || reason == Qt::ShortcutFocusReason)
+    {
+        return true;
+    }
+    if (reason == Qt::MouseFocusReason)
+    {
+        return false;
+    }
+    // Back from a popup or another window, or given by the application: the ring is the keyboard's while the window's
+    // last focus change was, as the style's own focus rectangles are.
+    const QWidget* const window = part.window();
+    return window != nullptr && window->testAttribute(Qt::WA_KeyboardFocusChange);
 }
 
 void paintIcon(QPainter& painter, const QIcon& icon, const QRectF& square, const QColor& colour)

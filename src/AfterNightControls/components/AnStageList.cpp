@@ -487,7 +487,7 @@ bool AnStageList::hasKeyboardFocus() const noexcept
 
 void AnStageList::focusInEvent(QFocusEvent* event)
 {
-    m_keyboardFocus = parts::isKeyboardFocusReason(event->reason());
+    m_keyboardFocus = parts::focusShowsRing(*this, event->reason());
     QListView::focusInEvent(event);
 }
 

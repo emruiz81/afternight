@@ -396,7 +396,7 @@ void AnSegmentedControl::keyPressEvent(QKeyEvent* event)
 
 void AnSegmentedControl::focusInEvent(QFocusEvent* event)
 {
-    m_keyboardFocus = parts::isKeyboardFocusReason(event->reason());
+    m_keyboardFocus = parts::focusShowsRing(*this, event->reason());
     if (m_current >= 0)
     {
         m_focused = m_current;

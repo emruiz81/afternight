@@ -3461,6 +3461,7 @@ sources Test_ThemeSystem
     link     AfterNightPlatform
     qt       core gui widgets testlib
     unit     src/AfterNightTests/Test_ThemeSystem/FocusRingTest.cpp
+    header   src/AfterNightControls/components/AnSwitch.h
 
 # The widgets suite, linked against the Controls library: the components, the timeline and stage widgets, the waiting
 # spinner, the structuring element, vector slope, lens, curves and histogram widgets, the quick zoom over an image the

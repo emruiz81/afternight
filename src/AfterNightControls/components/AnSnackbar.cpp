@@ -99,7 +99,7 @@ protected:
 
     void focusInEvent(QFocusEvent* event) override
     {
-        m_keyboardFocus = an::ui::parts::isKeyboardFocusReason(event->reason());
+        m_keyboardFocus = an::ui::parts::focusShowsRing(*this, event->reason());
         QAbstractButton::focusInEvent(event);
         update();
     }

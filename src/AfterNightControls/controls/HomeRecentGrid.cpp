@@ -469,7 +469,7 @@ void HomeRecentTile::leaveEvent(QEvent* event)
 
 void HomeRecentTile::focusInEvent(QFocusEvent* event)
 {
-    m_impl->keyboardFocus = parts::isKeyboardFocusReason(event->reason());
+    m_impl->keyboardFocus = parts::focusShowsRing(*this, event->reason());
     update();
     QAbstractButton::focusInEvent(event);
 }

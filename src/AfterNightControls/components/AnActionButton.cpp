@@ -170,7 +170,7 @@ void AnActionButton::paintEvent(QPaintEvent* /*event*/)
 
 void AnActionButton::focusInEvent(QFocusEvent* event)
 {
-    m_keyboardFocus = parts::isKeyboardFocusReason(event->reason());
+    m_keyboardFocus = parts::focusShowsRing(*this, event->reason());
     QAbstractButton::focusInEvent(event);
     update();
 }
