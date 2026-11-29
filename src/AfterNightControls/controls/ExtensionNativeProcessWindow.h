@@ -89,6 +89,14 @@ class DrawingEditQueue;
 namespace an::ui::extensions
 {
 
+/// Whether a release asset's name, read from a release's metadata, names a file of the tools folder itself: a plain
+/// file name - no separator, no drive or stream colon, not `.` or `..`, no control character, no dot or space at its
+/// end and no device name of Windows - which the tools folder joined with it cannot leave.
+[[nodiscard]] AFTERNIGHTCONTROLS_API bool isPlainReleaseAssetName(const QString& name);
+
+/// Whether a release asset's address is one an asset is downloaded from: http or https, with a host.
+[[nodiscard]] AFTERNIGHTCONTROLS_API bool isReleaseAssetAddress(const QString& address);
+
 /// Standalone process window hosted in the **extension host** process.
 ///
 /// When the extension host advertises `native_process_window = true` in its

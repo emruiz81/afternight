@@ -1139,3 +1139,37 @@ TEST(HostedPanelEvents, AreRefusedForASessionWhosePanelTheApplicationDoesNotDraw
 }
 
 } // namespace
+// A release asset's name comes from a release's metadata, which a server states: it names a file of the tools folder
+// itself or is refused, so that the folder joined with it cannot be left; and its address is a web address.
+TEST(ExternalToolRelease, AnAssetsNameNamesAFileOfTheToolsFolderItself)
+{
+    using an::ui::extensions::isPlainReleaseAssetName;
+    for (const QString& name : {QStringLiteral("starnet++.exe"), QStringLiteral("graxpert-windows.zip"),
+                                QStringLiteral("StarNet2 v2.0.2 (CPU).7z"), QStringLiteral(".hidden-config")})
+    {
+        EXPECT_TRUE(isPlainReleaseAssetName(name)) << name.toStdString();
+    }
+    for (const QString& name :
+         {QString(), QStringLiteral("."), QStringLiteral(".."), QStringLiteral("../evil.exe"),
+          QStringLiteral("..\\evil.exe"), QStringLiteral("sub/tool.exe"), QStringLiteral("C:\\Windows\\evil.dll"),
+          QStringLiteral("/etc/passwd"), QStringLiteral("tool.exe:stream"), QStringLiteral("tool.exe."),
+          QStringLiteral("tool.exe "), QStringLiteral(" tool.exe"), QStringLiteral("NUL"), QStringLiteral("con.txt"),
+          QStringLiteral("COM1.zip"), QStringLiteral("tab\tname"), QString(300, QLatin1Char('a'))})
+    {
+        EXPECT_FALSE(isPlainReleaseAssetName(name)) << "taken: " << name.toStdString();
+    }
+}
+
+TEST(ExternalToolRelease, AnAssetIsDownloadedFromAWebAddressAlone)
+{
+    using an::ui::extensions::isReleaseAssetAddress;
+    EXPECT_TRUE(isReleaseAssetAddress(QStringLiteral("https://github.com/owner/tool/releases/download/v1/tool.zip")));
+    EXPECT_TRUE(isReleaseAssetAddress(QStringLiteral("http://mirror.example.org/tool.zip")));
+    for (const QString& address :
+         {QString(), QStringLiteral("file:///C:/Windows/System32/cmd.exe"),
+          QStringLiteral("ftp://example.org/tool.zip"), QStringLiteral("data:application/octet-stream;base64,AAAA"),
+          QStringLiteral("https:///no-host"), QStringLiteral("not an address")})
+    {
+        EXPECT_FALSE(isReleaseAssetAddress(address)) << "taken: " << address.toStdString();
+    }
+}

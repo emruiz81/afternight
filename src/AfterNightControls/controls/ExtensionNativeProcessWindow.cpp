@@ -106,6 +106,35 @@ namespace an::ui::extensions
 
 W_OBJECT_IMPL(ExtensionNativeProcessWindow)
 
+bool isPlainReleaseAssetName(const QString& name)
+{
+    if (name.isEmpty() || name.size() > 255 || name == QLatin1String(".") || name == QLatin1String("..") ||
+        name.endsWith(QLatin1Char('.')) || name.endsWith(QLatin1Char(' ')) || name.startsWith(QLatin1Char(' ')))
+    {
+        return false;
+    }
+    for (const QChar character : name)
+    {
+        if (character == QLatin1Char('/') || character == QLatin1Char('\\') || character == QLatin1Char(':') ||
+            character.unicode() < 0x20u || character.unicode() == 0x7Fu)
+        {
+            return false;
+        }
+    }
+    // A device name of Windows, with or without an extension, is no file of the folder.
+    static const QRegularExpression device(QStringLiteral(R"(^(?:CON|PRN|AUX|NUL|COM[0-9]|LPT[0-9])(?:\..*)?$)"),
+                                           QRegularExpression::CaseInsensitiveOption);
+    return !device.match(name).hasMatch();
+}
+
+bool isReleaseAssetAddress(const QString& address)
+{
+    const QUrl url(address, QUrl::StrictMode);
+    const QString scheme = url.scheme().toLower();
+    return url.isValid() && (scheme == QLatin1String("https") || scheme == QLatin1String("http")) &&
+           !url.host().isEmpty();
+}
+
 namespace
 {
 
@@ -870,10 +899,19 @@ private:
                 asset.updated_at = asset.updated_at.toUTC();
             }
 
-            if (!asset.name.isEmpty() && !asset.download_url.isEmpty())
+            if (asset.name.isEmpty() || asset.download_url.isEmpty())
             {
-                latest_assets_.push_back(asset);
+                continue;
             }
+            // The name is joined to the tools folder and the address downloaded from: a name that would leave the
+            // folder, or an address that is no web address, is refused rather than written.
+            if (!isPlainReleaseAssetName(asset.name) || !isReleaseAssetAddress(asset.download_url))
+            {
+                LOG_WARNING("External tool update: the release asset '{}' at '{}' is refused", asset.name.toStdString(),
+                            asset.download_url.toStdString());
+                continue;
+            }
+            latest_assets_.push_back(asset);
         }
 
         update_candidates_ = assetsNeedingUpdate();
