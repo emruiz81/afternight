@@ -310,7 +310,10 @@ capability with no shared case is an empty `shared` line; every capability names
 change that gives the interface a capability adds its record with the cases that prove it, one that takes a capability
 away removes the record, and one that moves where a capability is proved moves its names, in the same change.
 `check_shell_capabilities.py --require-shell observatory` holds every name to a case the suites define, refuses a line
-of another kind, and refuses an Observatory line that is empty or `pending`.
+of another kind, and refuses an Observatory line that is empty or `pending`. It also reads where a case is compiled -
+the source lists of `isolated_sources.txt` the test targets of `consumer_targets.txt` compile - and refuses a case no
+suite compiles, a disabled case, and an Observatory case compiled into a suite that links no Observatory shell: a case
+of the integration's suite proves code every shell shares, and is named on the `shared` line.
 
 ## The source guards
 
@@ -479,7 +482,7 @@ Windows and Linux. Most need nothing but a checkout; three read the generated pr
 | What is built, deployed and shipped | `check_deployed_runtimes.py`, `check_installer_payload.py`, `check_gpu_backend_optionality.py`, `remove_gpu_proof.py` |
 | Dependencies and safety | `check_dependency_provenance.py`, `check_safety_register.py` |
 | The product's layering, state and targets | `check_consumer_layering.py`, `check_consumer_state.py`, `consumer_targets.py check`, `product_measurement.py check` |
-| The interface's capabilities | `check_shell_capabilities.py --require-shell observatory`, which fails a case the capability register names that no suite defines, a scenario named on another shell's line, a capability listed twice, one with no `observatory` line or with an empty or `pending` one, and a line of another kind |
+| The interface's capabilities | `check_shell_capabilities.py --require-shell observatory`, which fails a case the capability register names that no suite defines or compiles, a disabled one, an `observatory` case of a suite that does not link the shell, a scenario named on another shell's line, a capability listed twice, one with no `observatory` line or with an empty or `pending` one, and a line of another kind |
 | The campaigns' registries | the `--check` mode of each campaign runner and of `run_performance_campaign.py`, and `generate_skimage_goldens.py check` |
 | The licence of every source | `check_license_headers.py`, which fails a source file that does not open with its SPDX licence and copyright lines, or states a licence other than its own |
 | The links of the developer documents | `check_markdown_links.py`, which fails a link in `docs/dev/`, the contributor guides, the README or the repository's root documents that leads to no file |

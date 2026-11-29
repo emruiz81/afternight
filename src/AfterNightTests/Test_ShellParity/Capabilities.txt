@@ -370,8 +370,8 @@ capability process.extensions
 
 capability integration.navigation
     title        Frame sources and workflow stages, and moving between them
-    shared       StageList.HoldsEveryRecordedPage, StageList.InAWindowTheStagesAreTheSameList
-    observatory  IntegrationPage.TheStagesAreAListThatNavigates, StageList.NavigateActions
+    shared       StageList.HoldsEveryRecordedPage, StageList.InAWindowTheStagesAreTheSameList, StageList.NavigateActions
+    observatory  IntegrationPage.TheStagesAreAListThatNavigates
 
 capability integration.menus
     title        Its six menus
@@ -410,8 +410,8 @@ capability integration.history
 
 capability integration.project-files
     title        Project import, export, recents, presets, Reset Settings
-    shared       KeyboardActionsTest.ProjectMenuHasExpectedActionsAndTooltips, ProjectManager.TracksRecentProjects, PresetManagerTest.CanLoadPreset
-    observatory  IntegrationPage.TheListsFootHoldsTheProjectFile, StageList.TheFootHoldsTheOutputFolderAndTheProjectFilesActs, IntegrationPersistence.PathsComeFromTheProject
+    shared       KeyboardActionsTest.ProjectMenuHasExpectedActionsAndTooltips, ProjectManager.TracksRecentProjects, PresetManagerTest.CanLoadPreset, StageList.TheFootHoldsTheOutputFolderAndTheProjectFilesActs, IntegrationPersistence.PathsComeFromTheProject
+    observatory  IntegrationPage.TheListsFootHoldsTheProjectFile
 
 capability integration.lite
     title        Image Integration Lite

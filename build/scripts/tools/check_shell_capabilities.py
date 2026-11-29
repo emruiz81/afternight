@@ -19,6 +19,10 @@ Google Test names it. The check holds the register to the tree:
   `TYPED_TEST` or `TYPED_TEST_P` of that suite and name - and a case named for a shell is a value-parameterised case,
   named on that shell's line; a value-parameterised case named whole, every instance of it, is named so only on the
   `shared` line;
+- a case named is not disabled, and the file that defines it is a unit of a suite: a source list of
+  `build/scripts/tools/isolated_sources.txt` that a test target of `build/scripts/tools/consumer_targets.txt` compiles;
+  a case on a shell's line is compiled into a suite that links that shell's library - a case of the integration's
+  suite, which links no shell, drives no shell's window;
 - every capability has an `observatory` line: one case or more, or the word `pending` until its cases are written.
 
 An empty `shared` line is a capability with no code of it shared.
@@ -41,7 +45,12 @@ import sys
 REPO_ROOT = pathlib.Path(__file__).resolve().parents[3]
 REGISTER = 'src/AfterNightTests/Test_ShellParity/Capabilities.txt'
 TESTS_ROOT = 'src/AfterNightTests'
+TARGETS = 'build/scripts/tools/consumer_targets.txt'
+SOURCE_LISTS = 'build/scripts/tools/isolated_sources.txt'
 SHELLS = ('observatory',)
+# The library a suite links when it drives a shell's own window.
+SHELL_LIBRARIES = {'observatory': 'AfterNightShellObservatory'}
+DISABLED = 'DISABLED_'
 FIELDS = ('title', 'shared') + SHELLS
 PENDING = 'pending'
 
@@ -98,9 +107,15 @@ def read_register(repo_root: pathlib.Path) -> tuple[list[Capability], list[str]]
     return capabilities, problems
 
 
-def scan_cases(repo_root: pathlib.Path) -> dict[tuple[str, str], str]:
-    """Every case the suites define, by suite and name, with the macro that defines it."""
-    cases: dict[tuple[str, str], str] = {}
+@dataclasses.dataclass
+class Definition:
+    macro: str
+    files: set[str] = dataclasses.field(default_factory=set)
+
+
+def scan_cases(repo_root: pathlib.Path) -> dict[tuple[str, str], Definition]:
+    """Every case the suites define, by suite and name, with the macro that defines it and the files it is in."""
+    cases: dict[tuple[str, str], Definition] = {}
     root = repo_root / TESTS_ROOT
     if not root.is_dir():
         return cases
@@ -108,21 +123,95 @@ def scan_cases(repo_root: pathlib.Path) -> dict[tuple[str, str], str]:
         if path.suffix not in SOURCE_SUFFIXES or not path.is_file():
             continue
         text = path.read_bytes().decode('utf-8', errors='replace')
+        relative = path.relative_to(repo_root).as_posix()
         for match in CASE_DEFINITION.finditer(text):
-            cases.setdefault((match.group(2), match.group(3)), match.group(1))
+            definition = cases.setdefault((match.group(2), match.group(3)), Definition(match.group(1)))
+            definition.files.add(relative)
     return cases
 
 
-def case_problems(capability: Capability, field: str, name: str, cases: dict[tuple[str, str], str]) -> list[str]:
+@dataclasses.dataclass
+class Suites:
+    """Which test targets compile a file, and what each target links."""
+    compiling: dict[str, set[str]] = dataclasses.field(default_factory=dict)
+    links: dict[str, set[str]] = dataclasses.field(default_factory=dict)
+    known: bool = False
+
+
+def read_suites(repo_root: pathlib.Path) -> Suites:
+    """The test targets of the registry, their source lists' units and their dependencies; nothing known without
+    the two files."""
+    suites = Suites()
+    targets_path = repo_root / TARGETS
+    lists_path = repo_root / SOURCE_LISTS
+    if not targets_path.is_file() or not lists_path.is_file():
+        return suites
+    units: dict[str, set[str]] = {}
+    current_list: str | None = None
+    for raw in lists_path.read_text(encoding='utf-8-sig').splitlines():
+        line = raw.rstrip()
+        if line.startswith('sources '):
+            current_list = line[len('sources '):].strip()
+            units.setdefault(current_list, set())
+            continue
+        stripped = line.strip()
+        if current_list is not None and stripped.startswith('unit '):
+            units[current_list].add(stripped[len('unit '):].strip().replace('\\', '/'))
+    target: str | None = None
+    for raw in targets_path.read_text(encoding='utf-8-sig').splitlines():
+        line = raw.rstrip()
+        if line.startswith('target '):
+            target = line[len('target '):].strip()
+            continue
+        stripped = line.strip()
+        if target is None or not raw.startswith('    '):
+            continue
+        field, _, value = stripped.partition(' ')
+        if field == 'depends':
+            suites.links[target] = {name.strip() for name in value.split(',') if name.strip()}
+        elif field == 'sources' and value.strip().startswith('@'):
+            for unit in units.get(value.strip()[1:], set()):
+                suites.compiling.setdefault(unit, set()).add(target)
+    suites.known = True
+    return suites
+
+
+def compiled_problems(where: str, field: str, suite: str, case: str, definition: Definition,
+                      suites: Suites) -> list[str]:
+    """What is wrong with where a named case is compiled: in no suite, or, on a shell's line, in no suite that links
+    that shell."""
+    if not suites.known:
+        return []
+    targets = set()
+    for file in definition.files:
+        targets |= suites.compiling.get(file, set())
+    if not targets:
+        return [f'{where} names {suite}.{case} on its {field} line, defined in {", ".join(sorted(definition.files))}, '
+                'which no suite compiles']
+    library = SHELL_LIBRARIES.get(field)
+    if library is not None and not any(library in suites.links.get(target, set()) for target in targets):
+        return [f'{where} names {suite}.{case} on its {field} line, compiled into {", ".join(sorted(targets))}, which '
+                f'does not link {library}: a case there drives no {field} window; name it on the shared line']
+    return []
+
+
+def case_problems(capability: Capability, field: str, name: str, cases: dict[tuple[str, str], Definition],
+                  suites: Suites | None = None) -> list[str]:
     where = f'{REGISTER}:{capability.line}: {capability.name}'
     match = CASE_NAME.match(name)
     if match is None:
         return [f'{where} names {name!r} on its {field} line, which is not a case name (Suite.Case or '
                 'Suite.Case/<shell>)']
     suite, case, instance = match.groups()
-    macro = cases.get((suite, case))
-    if macro is None:
+    if suite.startswith(DISABLED) or case.startswith(DISABLED):
+        return [f'{where} names {suite}.{case} on its {field} line, a disabled case, which proves nothing']
+    definition = cases.get((suite, case))
+    if definition is None:
         return [f'{where} names {suite}.{case} on its {field} line, which no suite under {TESTS_ROOT} defines']
+    compiled = compiled_problems(where, field, suite, case, definition, suites or Suites())
+    if compiled:
+        return compiled
+    macro = definition.macro
     parameterised = macro == 'TEST_P'
     if instance is None:
         # A parameterised case named whole means every instance of it - on a shell's line, the one run for that shell.
@@ -143,6 +232,7 @@ def case_problems(capability: Capability, field: str, name: str, cases: dict[tup
 def check(repo_root: pathlib.Path, required_shells: tuple[str, ...] = ()) -> list[str]:
     capabilities, problems = read_register(repo_root)
     cases = scan_cases(repo_root)
+    suites = read_suites(repo_root)
     seen: dict[str, int] = {}
     for capability in capabilities:
         where = f'{REGISTER}:{capability.line}: {capability.name}'
@@ -178,7 +268,7 @@ def check(repo_root: pathlib.Path, required_shells: tuple[str, ...] = ()) -> lis
                 if name == PENDING:
                     problems.append(f'{where} is {PENDING} on its {field} line, which only an observatory line may be')
                     continue
-                problems.extend(case_problems(capability, field, name, cases))
+                problems.extend(case_problems(capability, field, name, cases, suites))
     return problems
 
 

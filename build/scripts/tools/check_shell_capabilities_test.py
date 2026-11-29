@@ -46,6 +46,34 @@ capability files.open
 '''
 
 
+TARGETS = '''target Test_Some
+    workspace    tests
+    depends      AfterNightControls, AfterNightShellObservatory
+    sources      @Test_Some
+
+target Test_Library
+    workspace    tests
+    depends      AfterNightControls, AfterNightProcesses
+    sources      @Test_Library
+'''
+
+SOURCE_LISTS = '''sources Test_Some
+    unit     src/AfterNightTests/Test_Some/SomeTest.cpp
+
+sources Test_Library
+    unit     src/AfterNightTests/Test_Library/LibraryTest.cpp
+'''
+
+LIBRARY_CASES = '''TEST(StageList, NavigatesTheStages)
+{
+}
+
+TEST(DISABLED_Broken, Case)
+{
+}
+'''
+
+
 def write(root: pathlib.Path, relative: str, text: str) -> None:
     path = root / relative
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -57,6 +85,9 @@ class ShellCapabilitiesTest(unittest.TestCase):
         self.directory = tempfile.TemporaryDirectory()
         self.root = pathlib.Path(self.directory.name)
         write(self.root, 'src/AfterNightTests/Test_Some/SomeTest.cpp', CASES)
+        write(self.root, 'src/AfterNightTests/Test_Library/LibraryTest.cpp', LIBRARY_CASES)
+        write(self.root, capabilities.TARGETS, TARGETS)
+        write(self.root, capabilities.SOURCE_LISTS, SOURCE_LISTS)
         self.write_register(REGISTER)
 
     def tearDown(self) -> None:
@@ -159,3 +190,47 @@ class ShellCapabilitiesTest(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class WhereTheCasesAreCompiledTest(unittest.TestCase):
+    def setUp(self) -> None:
+        self.directory = tempfile.TemporaryDirectory()
+        self.root = pathlib.Path(self.directory.name)
+        write(self.root, 'src/AfterNightTests/Test_Some/SomeTest.cpp', CASES)
+        write(self.root, 'src/AfterNightTests/Test_Library/LibraryTest.cpp', LIBRARY_CASES)
+        write(self.root, capabilities.TARGETS, TARGETS)
+        write(self.root, capabilities.SOURCE_LISTS, SOURCE_LISTS)
+
+    def tearDown(self) -> None:
+        self.directory.cleanup()
+
+    def problems(self, register: str) -> list[str]:
+        write(self.root, capabilities.REGISTER, register)
+        return capabilities.check(self.root)
+
+    def test_a_case_of_a_suite_that_links_no_shell_on_a_shell_line_is_refused(self) -> None:
+        problems = self.problems(REGISTER.replace('ShellScenario.ViewMenuEntries/observatory',
+                                                  'StageList.NavigatesTheStages'))
+        self.assertEqual(len(problems), 1, problems)
+        self.assertIn('does not link AfterNightShellObservatory', problems[0])
+        self.assertIn('Test_Library', problems[0])
+
+    def test_the_same_case_on_the_shared_line_passes(self) -> None:
+        self.assertEqual(self.problems(REGISTER.replace('FileOpenTest.OpensTheFile',
+                                                        'FileOpenTest.OpensTheFile, StageList.NavigatesTheStages')), [])
+
+    def test_a_case_no_suite_compiles_is_refused(self) -> None:
+        write(self.root, 'src/AfterNightTests/Test_Some/Orphan.cpp', 'TEST(Orphan, IsCompiledNowhere)\n{\n}\n')
+        problems = self.problems(REGISTER.replace('FileOpenTest.OpensTheFile', 'Orphan.IsCompiledNowhere'))
+        self.assertEqual(len(problems), 1, problems)
+        self.assertIn('which no suite compiles', problems[0])
+
+    def test_a_disabled_case_is_refused(self) -> None:
+        problems = self.problems(REGISTER.replace('FileOpenTest.OpensTheFile', 'DISABLED_Broken.Case'))
+        self.assertEqual(len(problems), 1, problems)
+        self.assertIn('disabled', problems[0])
+
+    def test_without_the_registry_nothing_of_where_is_asked(self) -> None:
+        (self.root / capabilities.TARGETS).unlink()
+        self.assertEqual(self.problems(REGISTER.replace('ShellScenario.ViewMenuEntries/observatory',
+                                                        'StageList.NavigatesTheStages')), [])
