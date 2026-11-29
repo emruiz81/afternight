@@ -326,17 +326,14 @@ void HomeContinueRow::setRecentFiles(const std::deque<QString>& recentFiles)
         }
     }
 
-    // A pinned file no longer recent, or no longer on disk, is unpinned.
+    // A pinned file no longer recent is unpinned. One that is not on disk keeps its pin - its drive may be away, and
+    // nothing is read of it here, on the GUI thread: the presenter passes over it on the thread pool, and features it
+    // again once it is back.
     QString pinned = loadPinnedFeaturedFile();
-    if (!pinned.isEmpty())
+    if (!pinned.isEmpty() && std::find(recentFiles.cbegin(), recentFiles.cend(), pinned) == recentFiles.cend())
     {
-        const QFileInfo info(pinned);
-        if (std::find(recentFiles.cbegin(), recentFiles.cend(), pinned) == recentFiles.cend() || !info.exists() ||
-            !info.isFile())
-        {
-            pinned.clear();
-            storePinnedFeaturedFile(QString());
-        }
+        pinned.clear();
+        storePinnedFeaturedFile(QString());
     }
     m_impl->pinned = pinned;
     refreshFeatured();

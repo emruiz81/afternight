@@ -10,6 +10,7 @@
 
 #include <AfterNightPlatform/Logging.h>
 
+#include <QCoreApplication>
 #include <QDateTime>
 #include <QDir>
 #include <QImageReader>
@@ -21,11 +22,91 @@
 #include <verdigris/wobjectimpl.h>
 
 #include <algorithm>
+#include <vector>
 
 W_OBJECT_IMPL(an::ui::FeaturedFilePresenter)
 
 namespace an::ui
 {
+
+namespace
+{
+
+/// What the GUI thread hands the thread pool of one candidate: no file is read for it.
+struct FeaturedCandidate
+{
+    QString filePath;
+    QString thumbnailPath;
+    bool pinned = false;
+
+    /// The picture the cache holds of it, and the size of the image it was read from; null when none.
+    QImage cachedPicture;
+    QSize cachedSourceSize;
+};
+
+/// Whether a recent file is there: what is asked when no check is stated.
+bool isFileThere(const QString& path)
+{
+    const QFileInfo info(path);
+    return info.exists() && info.isFile();
+}
+
+/// Reads the candidates in order, on the thread pool, until one serves: it is there, and its picture is cached or can
+/// be read - from its thumbnail when one is on disk, from the file otherwise.
+FeaturedFilePresenter::FeaturedRead readFirstServing(const std::vector<FeaturedCandidate>& candidates,
+                                                     const FeaturedFilePresenter::FileCheck& check,
+                                                     const QSize& targetSize)
+{
+    for (const FeaturedCandidate& candidate : candidates)
+    {
+        if (!check(candidate.filePath))
+        {
+            continue;
+        }
+        FeaturedFilePresenter::FeaturedRead read;
+        read.filePath = candidate.filePath;
+        read.displayName = QFileInfo(candidate.filePath).fileName();
+        read.pinned = candidate.pinned;
+        if (!candidate.cachedPicture.isNull())
+        {
+            read.picture = candidate.cachedPicture;
+            read.sourceSize = candidate.cachedSourceSize;
+        }
+        else
+        {
+            QString decodePath = candidate.filePath;
+            if (!candidate.thumbnailPath.isEmpty())
+            {
+                const QFileInfo thumbnailInfo(candidate.thumbnailPath);
+                if (thumbnailInfo.exists() && thumbnailInfo.isFile())
+                {
+                    decodePath = thumbnailInfo.absoluteFilePath();
+                }
+            }
+            read.thumbnailLastModifiedMs = QFileInfo(decodePath).lastModified().toMSecsSinceEpoch();
+            QImageReader reader(decodePath);
+            reader.setAutoTransform(true);
+            read.sourceSize = reader.size();
+            QImage decoded = reader.read();
+            if (decoded.isNull())
+            {
+                continue;
+            }
+            if (targetSize.isValid())
+            {
+                decoded = decoded.scaled(targetSize, Qt::KeepAspectRatioByExpanding, Qt::SmoothTransformation);
+            }
+            read.picture = std::move(decoded);
+            read.decoded = true;
+        }
+        read.metadataText = FeaturedFilePresenter::metadataTextForFile(candidate.filePath, read.sourceSize);
+        read.found = true;
+        return read;
+    }
+    return {};
+}
+
+} // namespace
 
 FeaturedFilePresenter::FeaturedFilePresenter(QObject* parent) : QObject(parent) {}
 
@@ -76,6 +157,11 @@ void FeaturedFilePresenter::setPreferredDecodeSize(const QSize& preferredDecodeS
     m_PreferredDecodeSize = preferredDecodeSize;
 }
 
+void FeaturedFilePresenter::setFileCheck(FileCheck fileCheck)
+{
+    m_FileCheck = std::move(fileCheck);
+}
+
 void FeaturedFilePresenter::refresh()
 {
     ++m_RequestGeneration;
@@ -87,7 +173,7 @@ void FeaturedFilePresenter::refresh()
         return;
     }
 
-    tryCandidateAt(0, m_RequestGeneration, candidateOrder);
+    readCandidates(candidateOrder, m_RequestGeneration);
 }
 
 QStringList FeaturedFilePresenter::buildCandidateOrder() const
@@ -116,127 +202,81 @@ QStringList FeaturedFilePresenter::buildCandidateOrder() const
     return candidates;
 }
 
-bool FeaturedFilePresenter::isCandidateUsable(const QString& filePath) const
-{
-    if (filePath.isEmpty() || !m_NormalizedRecentSet.contains(filePath))
-    {
-        return false;
-    }
-
-    const QFileInfo sourceInfo(filePath);
-    return sourceInfo.exists() && sourceInfo.isFile();
-}
-
-QString FeaturedFilePresenter::resolveThumbnailPathForCandidate(const QString& filePath) const
+QString FeaturedFilePresenter::thumbnailPathFor(const QString& filePath) const
 {
     if (!m_ThumbnailPathResolver)
     {
         return {};
     }
-
-    const QString rawPath = m_ThumbnailPathResolver(filePath);
-    const QString normalizedPath = QDir::cleanPath(rawPath.trimmed());
-    if (normalizedPath.isEmpty())
-    {
-        return {};
-    }
-
-    const QFileInfo thumbnailInfo(normalizedPath);
-    if (!thumbnailInfo.exists() || !thumbnailInfo.isFile())
-    {
-        return {};
-    }
-
-    return thumbnailInfo.absoluteFilePath();
+    // Where the application keeps the file's thumbnail; whether one is there is read on the thread pool.
+    return QDir::cleanPath(m_ThumbnailPathResolver(filePath).trimmed());
 }
 
-void FeaturedFilePresenter::tryCandidateAt(int candidateIndex, const quint64 requestGeneration,
-                                           const QStringList& candidateOrder)
+void FeaturedFilePresenter::readCandidates(const QStringList& candidateOrder, const quint64 requestGeneration)
 {
-    if (requestGeneration != m_RequestGeneration)
+    // The GUI thread takes what it holds of each candidate - its thumbnail's path, the picture the cache keeps - and
+    // reads nothing on disk.
+    std::vector<FeaturedCandidate> candidates;
+    candidates.reserve(static_cast<std::size_t>(candidateOrder.size()));
+    const int tileSize = (std::max)(32, m_ThumbnailCacheTileSize);
+    for (const QString& filePath : candidateOrder)
     {
-        return;
-    }
-
-    for (int index = candidateIndex; index < candidateOrder.size(); ++index)
-    {
-        const QString& filePath = candidateOrder[index];
-        if (!isCandidateUsable(filePath))
+        if (filePath.isEmpty() || !m_NormalizedRecentSet.contains(filePath))
         {
             continue;
         }
-
-        const bool pinned = !m_PinnedHeroFilePath.isEmpty() && m_PinnedHeroFilePath == filePath;
-
-        const QString cacheKey = DashboardThumbnailCache::cacheKey(filePath, (std::max)(32, m_ThumbnailCacheTileSize));
+        FeaturedCandidate candidate;
+        candidate.filePath = filePath;
+        candidate.pinned = !m_PinnedHeroFilePath.isEmpty() && m_PinnedHeroFilePath == filePath;
         if (m_ThumbnailCache)
         {
-            if (const auto* cachedEntry = m_ThumbnailCache->find(cacheKey);
+            if (const auto* cachedEntry = m_ThumbnailCache->find(DashboardThumbnailCache::cacheKey(filePath, tileSize));
                 cachedEntry && !cachedEntry->displayImage.isNull())
             {
-                emit featuredFileReady(filePath, QFileInfo(filePath).fileName(),
-                                       metadataTextForFile(filePath, cachedEntry->sourceSize),
-                                       QPixmap::fromImage(cachedEntry->displayImage), pinned);
-                return;
+                candidate.cachedPicture = cachedEntry->displayImage;
+                candidate.cachedSourceSize = cachedEntry->sourceSize;
             }
         }
-
-        const QString thumbnailPath = resolveThumbnailPathForCandidate(filePath);
-        const QString decodePath = thumbnailPath.isEmpty() ? filePath : thumbnailPath;
-        const qint64 lastModifiedMs = QFileInfo(decodePath).lastModified().toMSecsSinceEpoch();
-        const QSize targetSize = m_PreferredDecodeSize.isValid() ? m_PreferredDecodeSize : QSize(1200, 260);
-        QPointer<FeaturedFilePresenter> self(this);
-        QThreadPool::globalInstance()->start([self, requestGeneration, index, candidateOrder, filePath, decodePath,
-                                              targetSize, pinned, lastModifiedMs]() {
-            QImageReader reader(decodePath);
-            reader.setAutoTransform(true);
-            const QSize sourceSize = reader.size();
-            QImage decodedImage = reader.read();
-            if (!decodedImage.isNull() && targetSize.isValid())
-            {
-                decodedImage =
-                    decodedImage.scaled(targetSize, Qt::KeepAspectRatioByExpanding, Qt::SmoothTransformation);
-            }
-
-            if (!self)
-            {
-                return;
-            }
-
-            QMetaObject::invokeMethod(
-                self,
-                [self, requestGeneration, index, candidateOrder, filePath, decodedImage = std::move(decodedImage),
-                 sourceSize, pinned, lastModifiedMs]() {
-                    if (!self)
-                    {
-                        return;
-                    }
-
-                    self->emitReadyFromImage(filePath, decodedImage, sourceSize, pinned, requestGeneration, index,
-                                             candidateOrder, lastModifiedMs);
-                },
-                Qt::QueuedConnection);
-        });
-
+        if (candidate.cachedPicture.isNull())
+        {
+            candidate.thumbnailPath = thumbnailPathFor(filePath);
+        }
+        candidates.push_back(std::move(candidate));
+    }
+    if (candidates.empty())
+    {
+        emit noFeaturedFileAvailable();
         return;
     }
 
-    emit noFeaturedFileAvailable();
+    const FileCheck check = m_FileCheck ? m_FileCheck : FileCheck(&isFileThere);
+    const QSize targetSize = m_PreferredDecodeSize.isValid() ? m_PreferredDecodeSize : QSize(1200, 260);
+    QPointer<FeaturedFilePresenter> self(this);
+    QThreadPool::globalInstance()->start(
+        [self = std::move(self), requestGeneration, candidates = std::move(candidates), check, targetSize]() mutable {
+            FeaturedRead read = readFirstServing(candidates, check, targetSize);
+            // Posted to the application, and the presenter looked at only on the GUI thread, where it is deleted.
+            QMetaObject::invokeMethod(
+                QCoreApplication::instance(),
+                [self = std::move(self), read = std::move(read), requestGeneration]() {
+                    if (self)
+                    {
+                        self->landRead(read, requestGeneration);
+                    }
+                },
+                Qt::QueuedConnection);
+        });
 }
 
-void FeaturedFilePresenter::emitReadyFromImage(const QString& filePath, const QImage& decodedImage,
-                                               const QSize& sourceSize, const bool pinned,
-                                               const quint64 requestGeneration, const int candidateIndex,
-                                               const QStringList& candidateOrder, const qint64 thumbnailLastModifiedMs)
+void FeaturedFilePresenter::landRead(const FeaturedRead& read, const quint64 requestGeneration)
 {
-    // Always cache successfully decoded images to avoid redundant I/O on
-    // subsequent refresh passes, even if this result belongs to a superseded
-    // generation.  The generation guard below still prevents stale results
-    // from being emitted to the UI.
-    if (!decodedImage.isNull() && m_ThumbnailCache)
+    // A picture decoded is cached even when a later refresh superseded the read, so that refresh does not read it
+    // again; the read itself lands only while it is the latest.
+    if (read.decoded && !read.picture.isNull() && m_ThumbnailCache)
     {
-        const QString cacheKey = DashboardThumbnailCache::cacheKey(filePath, (std::max)(32, m_ThumbnailCacheTileSize));
-        m_ThumbnailCache->insert(cacheKey, decodedImage, sourceSize, thumbnailLastModifiedMs);
+        const QString cacheKey =
+            DashboardThumbnailCache::cacheKey(read.filePath, (std::max)(32, m_ThumbnailCacheTileSize));
+        m_ThumbnailCache->insert(cacheKey, read.picture, read.sourceSize, read.thumbnailLastModifiedMs);
     }
 
     if (requestGeneration != m_RequestGeneration)
@@ -244,17 +284,17 @@ void FeaturedFilePresenter::emitReadyFromImage(const QString& filePath, const QI
         return;
     }
 
-    if (decodedImage.isNull())
+    if (!read.found)
     {
-        tryCandidateAt(candidateIndex + 1, requestGeneration, candidateOrder);
+        emit noFeaturedFileAvailable();
         return;
     }
 
-    emit featuredFileReady(filePath, QFileInfo(filePath).fileName(), metadataTextForFile(filePath, sourceSize),
-                           QPixmap::fromImage(decodedImage), pinned);
+    emit featuredFileReady(read.filePath, read.displayName, read.metadataText, QPixmap::fromImage(read.picture),
+                           read.pinned);
 }
 
-QString FeaturedFilePresenter::metadataTextForFile(const QString& filePath, const QSize& sourceSize) const
+QString FeaturedFilePresenter::metadataTextForFile(const QString& filePath, const QSize& sourceSize)
 {
     const QFileInfo fileInfo(filePath);
     QString fileType = fileInfo.suffix().trimmed().toUpper();
@@ -410,7 +450,7 @@ QString FeaturedFilePresenter::metadataTextForFile(const QString& filePath, cons
     return lines.join(QStringLiteral("\n"));
 }
 
-QString FeaturedFilePresenter::formatRelativeEditTime(const QFileInfo& fileInfo) const
+QString FeaturedFilePresenter::formatRelativeEditTime(const QFileInfo& fileInfo)
 {
     if (!fileInfo.exists() || !fileInfo.lastModified().isValid())
     {

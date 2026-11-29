@@ -798,6 +798,47 @@ TEST(HomeContinueRow, APinnedImageStaysFeaturedAndItsPinIsKept)
     EXPECT_FALSE(row.isFeaturedPinned());
 }
 
+// A pinned image whose drive is away - unplugged, asleep, out of reach - keeps its pin: the most recent image is
+// featured meanwhile, and once the drive is back the pinned image is featured again. A pinned file no longer among the
+// recent files is unpinned.
+TEST(HomeContinueRow, APinnedImageWhoseDriveIsAwayKeepsItsPin)
+{
+    QTemporaryDir folder;
+    ASSERT_TRUE(folder.isValid());
+    DashboardApplication::instance()->resetForTest();
+    const QStringList files = {recentFile(folder, QStringLiteral("Recent.fit")),
+                               recentFile(folder, QStringLiteral("Pinned.xisf"))};
+    recordThumbnails(folder, files);
+    storeTheCurrentFormat();
+    store(SettingsKeys::INTERFACE_DASHBOARD_PINNED_HERO_FILE, files[1]);
+
+    HomeContinueRow row;
+    row.setRecentFiles(asDeque(files));
+    showAndSettle(row, QSize(1200, 240));
+    ASSERT_TRUE(QTest::qWaitFor([&row, &files]() { return row.featuredFilePath() == files[1]; }, kWaitMs));
+    ASSERT_TRUE(row.isFeaturedPinned());
+
+    // The drive is away: the file is not there.
+    const QString away = files[1] + QStringLiteral(".away");
+    ASSERT_TRUE(QFile::rename(files[1], away));
+    row.setRecentFiles(asDeque(files));
+    drain();
+    EXPECT_TRUE(QTest::qWaitFor([&row, &files]() { return row.featuredFilePath() == files[0]; }, kWaitMs));
+    EXPECT_EQ(stored(SettingsKeys::INTERFACE_DASHBOARD_PINNED_HERO_FILE), files[1]) << "the pin was lost";
+
+    // It is back.
+    ASSERT_TRUE(QFile::rename(away, files[1]));
+    row.setRecentFiles(asDeque(files));
+    drain();
+    EXPECT_TRUE(QTest::qWaitFor([&row, &files]() { return row.featuredFilePath() == files[1]; }, kWaitMs));
+    EXPECT_TRUE(row.isFeaturedPinned());
+
+    // No longer recent: unpinned.
+    row.setRecentFiles(asDeque({files[0]}));
+    drain();
+    EXPECT_TRUE(stored(SettingsKeys::INTERFACE_DASHBOARD_PINNED_HERO_FILE).isEmpty());
+}
+
 // The featured image fades in whole: a row features the most recent image, and once another is pinned in the settings
 // the next row features that one, pinned, at full opacity.
 TEST(HomeContinueRow, TheFeaturedImageFadesInWhole)

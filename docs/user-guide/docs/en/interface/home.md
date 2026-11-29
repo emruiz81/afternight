@@ -187,7 +187,7 @@ controls:
     kind: toolbutton
     default: "Off"
     effect: The star on the featured card. On, it keeps this image featured whatever you open next, and its tooltip reads **Unpin featured file**. Off, the featured image follows the most recent one.
-    persistence: Kept between sessions as `interface/dashboardPinnedHeroFile`. Dropped when the file leaves the list or no longer exists.
+    persistence: Kept between sessions as `interface/dashboardPinnedHeroFile`. Dropped when the file leaves the list. A pinned file that cannot be found, such as one on a drive that is unplugged, keeps its pin and is featured again once it is back.
     note: Separate from **Pin to top**. Neither pin sets the other.
   - name: Last project
     kind: readout

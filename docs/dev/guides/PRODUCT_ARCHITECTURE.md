@@ -2334,7 +2334,10 @@ opens as a task of the window, a page of its centre ("Every open process is a ta
 Home's parts are Controls', and hold no shell: `controls/HomeQuickActions` (the quick actions as a row, Open file the
 accent's and each with its shortcut, the others in More, and the customization in More and on the row's right-click),
 `controls/HomeContinueRow` (a `FeaturedFileCard` and the `FeaturedFilePresenter` over the recent images - a sequence is
-never the featured image - and the last sequence's card with its Resume), `controls/HomeRecentGrid` (a tile per recent
+never the featured image; the presenter reads its candidates on the thread pool, one after another, whether each is
+there, its picture and its header, and the GUI thread takes only the thumbnail paths and the cache's pictures, so a
+file on a drive that does not answer holds up no window; a pinned file that is not there keeps its pin - and the last
+sequence's card with its Resume), `controls/HomeRecentGrid` (a tile per recent
 file, as a grid or a list, with its format's tag, a sequence's with a film glyph and its frame count, and the tile's
 menu of five entries) and `controls/HomeWelcome` (with no recent file: the logo and the version, three cards to start
 with and under them one line that says projects are optional, with New project..., the drop zone with Open file, and
