@@ -398,6 +398,16 @@ TEST_F(ProjectLayout, RoundTrip)
     EXPECT_TRUE(window().isWorkspaceShown());
     EXPECT_EQ(host().shown(), second);
 
+    // The first workspace is looked at as a person looks at it, and as its places were taken: on screen. One the
+    // opening made behind the workspace used last is laid out at the centre's size only once it is shown - a page made
+    // hidden is a widget's default 640 x 480 until the stack's next layout pass, and its dock area 100 pixels wide -
+    // and the dock library then lays its groups out in the room there is. Measured behind, the grid read once in about
+    // three runs of the suite at a little over half its places.
+    window().workspaces().setCurrent(first);
+    window().showViews();
+    settleProjects();
+    ASSERT_EQ(host().shown(), first);
+
     // Each image of the grid in its workspace, in a group of its own, where it was.
     std::vector<ImageViewControl*> again;
     for (const Seen& was : seen)
