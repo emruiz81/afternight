@@ -60,7 +60,9 @@ class AnIconRailAccessible;
 /// which opens a list of every task. A click activates an item (`itemActivated`); a right click, the menu key or a
 /// press held 500 ms asks for its menu (`itemMenuRequested`). A task's thumbnail pressed and moved the platform's drag
 /// distance is dragged: `itemDragStarted`, `itemDragMoved` and `itemDragReleased` with global points, a ghost of the
-/// thumbnail under the cursor meanwhile; Esc cancels (`itemDragCancelled`). While a task's window is dragged over the
+/// thumbnail under the cursor meanwhile; Esc cancels (`itemDragCancelled`), and so does a release that will never come
+/// - the application left for another program, or the rail's window blocked by a modal one. While a task's window is
+/// dragged over the
 /// main window its owner marks the task's place with a line (`setInsertionMark`). Hovered for 400 ms an item shows its
 /// tooltip at its right (`railItemDescription`). The rail is one stop for the keyboard - Up, Down, Home and End move
 /// through the items, Enter and Space activate - and a list to assistive technology, each item named as its tooltip.

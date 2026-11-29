@@ -1230,13 +1230,29 @@ QRect AnIconRail::insertionLineRect() const
 
 bool AnIconRail::eventFilter(QObject* watched, QEvent* event)
 {
-    if (m_dragging && event->type() == QEvent::KeyPress && static_cast<QKeyEvent*>(event)->key() == Qt::Key_Escape)
+    if (!m_dragging)
     {
+        return QWidget::eventFilter(watched, event);
+    }
+    const auto cancel = [this]() {
         const QString id = m_pressed;
         finishDrag();
         m_pressed.clear();
+        m_holdFired = false;
         itemDragCancelled(id);
+    };
+    if (event->type() == QEvent::KeyPress && static_cast<QKeyEvent*>(event)->key() == Qt::Key_Escape)
+    {
+        cancel();
         return true;
+    }
+    // A release that will never come: the person went to another program, or a modal window opened over the rail. A
+    // release the dock library takes is the owner's to end the drag over (`endDrag`), so a release elsewhere is not
+    // one.
+    if ((event->type() == QEvent::ApplicationDeactivate && watched == qApp) ||
+        (event->type() == QEvent::WindowBlocked && watched == window()))
+    {
+        cancel();
     }
     return QWidget::eventFilter(watched, event);
 }

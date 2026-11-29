@@ -615,6 +615,44 @@ TEST(Rail, MenuRequest)
     EXPECT_EQ(activated.at(0).at(0).toString(), QStringLiteral("t1"));
 }
 
+// A drag whose release never comes is cancelled: the person goes to another program in the middle of it, or a modal
+// window opens over the rail. The ghost goes, the rail says the drag was cancelled, and Esc is the application's again.
+TEST(Rail, ADragWhoseReleaseNeverComesIsCancelled)
+{
+    ShownRail shown(ordinaryRail());
+    AnIconRail& rail = shown.rail;
+    QSignalSpy cancelled(&rail, &AnIconRail::itemDragCancelled);
+    QSignalSpy released(&rail, &AnIconRail::itemDragReleased);
+    const QPoint press = rail.itemRect(QStringLiteral("t1")).center();
+    const QPoint far = press + QPoint(QApplication::startDragDistance() + 30, 12);
+    const auto drag = [&rail, press, far]() {
+        sendMouse(rail, QEvent::MouseButtonPress, press, Qt::LeftButton, Qt::LeftButton);
+        sendMouse(rail, QEvent::MouseMove, far, Qt::NoButton, Qt::LeftButton);
+        return rail.isDragging();
+    };
+
+    ASSERT_TRUE(drag());
+    QEvent away(QEvent::ApplicationDeactivate);
+    QCoreApplication::sendEvent(qApp, &away);
+    EXPECT_FALSE(rail.isDragging()) << "the drag outlived the application's deactivation";
+    ASSERT_EQ(cancelled.count(), 1);
+    EXPECT_EQ(cancelled.at(0).at(0).toString(), QStringLiteral("t1"));
+    ASSERT_NE(rail.dragGhost(), nullptr);
+    EXPECT_FALSE(rail.dragGhost()->isVisible());
+    QTest::keyClick(&rail, Qt::Key_Escape);
+    EXPECT_EQ(cancelled.count(), 1) << "Esc is still taken after the drag was cancelled";
+    sendMouse(rail, QEvent::MouseButtonRelease, far, Qt::LeftButton, Qt::NoButton);
+    EXPECT_EQ(released.count(), 0) << "a release after the cancel told a drop";
+
+    ASSERT_TRUE(drag());
+    QEvent blocked(QEvent::WindowBlocked);
+    QCoreApplication::sendEvent(rail.window(), &blocked);
+    EXPECT_FALSE(rail.isDragging()) << "the drag outlived a modal window over the rail";
+    EXPECT_EQ(cancelled.count(), 2);
+    sendMouse(rail, QEvent::MouseButtonRelease, far, Qt::LeftButton, Qt::NoButton);
+    EXPECT_EQ(released.count(), 0);
+}
+
 // A task is dragged once the pointer moves the platform's distance with the button down: started, moved and released
 // with global points, a ghost of its thumbnail under the cursor meanwhile; Esc cancels and the release then tells
 // nothing. A place is never dragged, and a drag activates nothing.
