@@ -598,6 +598,37 @@ TEST_F(ProjectHome, TheNotesAreSavedToNotesMdAndReadBack)
     EXPECT_EQ(page().notes()->toPlainText(), QStringLiteral("Red needs a second night."));
 }
 
+// An image's row says what its file is now: a file saved since the page read it - here at another size - is read again
+// when Project Home is shown again.
+TEST_F(ProjectHome, AnImagesRowFollowsItsFileOnceItIsSavedAgain)
+{
+    (void)makeProject(QStringLiteral("Saved again"));
+    const QString path = writeImage(QStringLiteral("saved-again.fits"));
+    openFile(path);
+    ASSERT_TRUE(showProjectHome());
+    const auto dimensionsShown = [](const QString& wanted) {
+        return an::tests::app::processEventsUntil(
+            [&wanted]() {
+                const std::vector<ProjectHomePage::ImageRow> rows = page().imageRows();
+                return rows.size() == 1u && rows.front().dimensions == wanted;
+            },
+            kWaitMs);
+    };
+    ASSERT_TRUE(dimensionsShown(QStringLiteral("8 × 4"))) << "the image's file was not read";
+
+    // The file saved again, at another size, as another program or a Save writes it.
+    std::optional<an::consumer::ImageAsset> larger = an::tests::app::filledAsset(session(), 0.5f, 12u, 6u);
+    ASSERT_TRUE(larger.has_value());
+    const an::Result<an::OutputIntent> intent = an::ui::appContext()->getOutputIntentProvider()->buildOutputIntent(
+        *larger->descriptor(), an::CodecFormat::Fits);
+    ASSERT_TRUE(intent.hasValue()) << intent.status().message();
+    ASSERT_TRUE(an::ui::writeViewImage(session(), *larger, path, *intent, {}).ok());
+    window().showHome();
+    settleProjects();
+    ASSERT_TRUE(showProjectHome());
+    EXPECT_TRUE(dimensionsShown(QStringLiteral("12 × 6"))) << "the row kept what the file was before it was saved";
+}
+
 // notes.md changed outside AfterNight since the page read or wrote it is read again when Project Home is shown, not
 // overwritten by what the page held.
 TEST_F(ProjectHome, NotesChangedOutsideAreReadAgainWhenThePageIsShown)

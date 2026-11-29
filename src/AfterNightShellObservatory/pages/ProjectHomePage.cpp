@@ -40,6 +40,7 @@
 #include <verdigris/wobjectimpl.h>
 
 #include <algorithm>
+#include <set>
 #include <utility>
 
 W_OBJECT_IMPL(an::ui::observatory::ProjectHomePage)
@@ -523,6 +524,9 @@ struct ProjectHomePage::Impl
     std::map<QString, QString> openIn;
     // What each image's file is, read off the GUI thread: its size, when it changed, its picture.
     std::map<QString, an::ui::HomeRecentFacts> facts;
+    /// The files read since the page was last refreshed: each is read once a showing, and a read that found nothing
+    /// is tried again at the next rebuild.
+    std::set<QString> factsAsked;
     std::map<QString, QImage> pictures;
 
     SectionCard* integrationsCard = nullptr;
@@ -806,6 +810,8 @@ void ProjectHomePage::refresh()
         return;
     }
     rebuildHeader();
+    // What the images' files are is read again: one saved since the page last read it shows what it is now.
+    impl.factsAsked.clear();
     rebuildImages();
     rebuildIntegrations();
     loadNotes();
@@ -1216,10 +1222,15 @@ void ProjectHomePage::rebuildImages()
         impl.imageLines[image.id] = line;
         showImageRow(index);
 
-        // What the file is, read off the GUI thread once: its picture, its size and when it changed.
-        if (impl.facts.find(image.path) == impl.facts.end())
+        // What the file is, read off the GUI thread once a showing: its picture, its size and when it changed. What was
+        // read before stays shown until the new read lands.
+        if (!impl.factsAsked.contains(image.path))
         {
-            impl.facts[image.path] = an::ui::HomeRecentFacts{};
+            impl.factsAsked.insert(image.path);
+            if (impl.facts.find(image.path) == impl.facts.end())
+            {
+                impl.facts[image.path] = an::ui::HomeRecentFacts{};
+            }
             const QString path = image.path;
             const QPointer<ProjectHomePage> self(this);
             an::ui::readHomeRecentFile(
@@ -1232,6 +1243,11 @@ void ProjectHomePage::rebuildImages()
                         return;
                     }
                     self->m_impl->facts[path] = read;
+                    if (!read.size.isValid() && !read.modified.isValid())
+                    {
+                        // Nothing was read - the file is not there, or not yet whole: it is read again next time.
+                        self->m_impl->factsAsked.erase(path);
+                    }
                     if (!picture.isNull())
                     {
                         self->m_impl->pictures[path] = picture;
