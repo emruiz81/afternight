@@ -167,12 +167,16 @@ void MenuBarOnAlt::reveal()
 
 void MenuBarOnAlt::conceal()
 {
-    if (m_bar.isNull() || m_alwaysShown)
+    if (m_bar.isNull())
     {
         return;
     }
     const bool hadFocus = m_bar->hasFocus();
-    m_bar->hide();
+    // A bar kept shown stays on screen; the focus goes back where it was all the same.
+    if (!m_alwaysShown)
+    {
+        m_bar->hide();
+    }
     if (hadFocus && !m_focusBefore.isNull())
     {
         m_focusBefore->setFocus(Qt::MenuBarFocusReason);
@@ -217,10 +221,20 @@ bool MenuBarOnAlt::eventFilter(QObject* watched, QEvent* event)
         return QObject::eventFilter(watched, event);
     }
     const QEvent::Type type = event->type();
-    if (type == QEvent::MouseButtonPress)
+    // A click, or the window left while Alt is held - Alt and Tab to another application - is no Alt tapped alone.
+    if (type == QEvent::MouseButtonPress || (type == QEvent::WindowDeactivate && watched == &m_window) ||
+        (type == QEvent::ApplicationStateChange &&
+         static_cast<const QApplicationStateChangeEvent*>(event)->applicationState() != Qt::ApplicationActive))
     {
         m_altArmed = false;
         return QObject::eventFilter(watched, event);
+    }
+    // Alt alone is this bar's: the menu bar's own Alt navigation, armed by the key's shortcut override while the bar is
+    // visible, would take the focus on the release too, and the two would toggle apart. Alt alone binds no shortcut.
+    if (type == QEvent::ShortcutOverride && isForTheWindow(watched) &&
+        static_cast<const QKeyEvent*>(event)->key() == Qt::Key_Alt)
+    {
+        return true;
     }
     if ((type != QEvent::KeyPress && type != QEvent::KeyRelease) || !isForTheWindow(watched))
     {
@@ -291,10 +305,7 @@ bool MenuBarOnAlt::eventFilter(QObject* watched, QEvent* event)
         {
             if (m_bar->hasFocus())
             {
-                if (!m_focusBefore.isNull())
-                {
-                    m_focusBefore->setFocus(Qt::MenuBarFocusReason);
-                }
+                conceal();
             }
             else
             {

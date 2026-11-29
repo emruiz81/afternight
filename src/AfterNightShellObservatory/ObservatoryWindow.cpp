@@ -2242,14 +2242,16 @@ bool ObservatoryWindow::eventFilter(QObject* watched, QEvent* event)
         }
     }
     // Esc restores the maximized view, as F11 does, when nothing else on the window takes it: only while its workspace
-    // is on screen. On Home, the hub or a task's page Esc is theirs, whatever the workspace shown last holds.
+    // is on screen. On Home, the hub or a task's page Esc is theirs, whatever the workspace shown last holds, and on
+    // the menu bar it is the bar's.
     if (event->type() == QEvent::KeyPress && isMaximizedViewActive())
     {
         const auto* key = static_cast<QKeyEvent*>(event);
         const auto* widget = qobject_cast<QWidget*>(watched);
+        const QWidget* const menuBar = m_impl->menuBar != nullptr ? m_impl->menuBar->bar() : nullptr;
         if (key->key() == Qt::Key_Escape && key->modifiers() == Qt::NoModifier && widget != nullptr &&
             widget->window() == this && QApplication::activePopupWidget() == nullptr &&
-            QApplication::activeModalWidget() == nullptr)
+            QApplication::activeModalWidget() == nullptr && (menuBar == nullptr || !menuBar->hasFocus()))
         {
             workspacePage()->maximizedView()->switchMaximized();
             return true;

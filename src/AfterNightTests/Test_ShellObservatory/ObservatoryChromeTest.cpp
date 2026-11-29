@@ -144,6 +144,48 @@ TEST_F(MenuBarOnAlt, HidesOnceLeft)
     EXPECT_TRUE(an::tests::app::processEventsUntil([&menus]() { return !menus.isShown(); }, 3000));
 }
 
+// Alt pressed and the window left before it is released - Alt and Tab to another application - shows nothing when the
+// release comes: the press armed no bar for a release heard after the window was left.
+TEST_F(MenuBarOnAlt, AnAltWhoseWindowWasLeftShowsNothing)
+{
+    an::ui::observatory::MenuBarOnAlt& menus = window().menuBarOnAlt();
+    ASSERT_FALSE(menus.isShown());
+    window().centre()->setFocus();
+    QTest::keyPress(window().centre(), Qt::Key_Alt, Qt::AltModifier);
+    QEvent left(QEvent::WindowDeactivate);
+    QApplication::sendEvent(&window(), &left);
+    QTest::keyRelease(window().centre(), Qt::Key_Alt, Qt::NoModifier);
+    QCoreApplication::processEvents();
+    EXPECT_FALSE(menus.isShown()) << "an Alt pressed before the window was left showed the bar on its release";
+    if (menus.isShown())
+    {
+        tapAlt(*menus.bar());
+    }
+}
+
+// Esc on the bar shown by Alt hides the bar, and a view maximized stays maximized: the key is the bar's.
+TEST_F(MenuBarOnAlt, EscOnTheBarLeavesAMaximizedViewMaximized)
+{
+    an::ui::observatory::MenuBarOnAlt& menus = window().menuBarOnAlt();
+    ImageViewControl* const view = openView(QStringLiteral("menu-bar-esc-maximized"));
+    ASSERT_NE(view, nullptr);
+    view->switchMaximized();
+    QCoreApplication::processEvents();
+    ASSERT_TRUE(view->isMaximized());
+    tapAlt(*window().centre());
+    ASSERT_TRUE(menus.isShown());
+    ASSERT_EQ(QApplication::focusWidget(), menus.bar());
+    QTest::keyClick(menus.bar(), Qt::Key_Escape);
+    QCoreApplication::processEvents();
+    EXPECT_FALSE(menus.isShown()) << "Esc on the bar did not hide it";
+    EXPECT_TRUE(view->isMaximized()) << "Esc on the bar restored the maximized view";
+    if (view->isMaximized())
+    {
+        view->switchMaximized();
+        QCoreApplication::processEvents();
+    }
+}
+
 /// The menu bar with its setting stored, each case over a start of its own.
 class MenuBarKept : public ::testing::Test
 {
@@ -167,6 +209,45 @@ TEST_F(MenuBarKept, TheSettingKeepsItShown)
     (void)running->core->globalSettings()->upsert(QString::fromLatin1(SettingsKeys::INTERFACE_ALWAYS_SHOW_MENU_BAR),
                                                   QStringLiteral("0"));
     running->shell->window()->close();
+    const an::Status shut = stopObservatory(std::move(running));
+    EXPECT_TRUE(shut.ok()) << shut.message();
+}
+
+// Kept shown, the bar gives the focus back where it was once an entry is taken, or Esc leaves it, as a bar shown by
+// Alt does; it stays on screen.
+TEST_F(MenuBarKept, AnEntryOrEscGivesTheFocusBack)
+{
+    std::unique_ptr<RunningObservatory> running = startObservatory([](an::ui::shell::ApplicationCore& core) {
+        (void)core.globalSettings()->upsert(QString::fromLatin1(SettingsKeys::INTERFACE_ALWAYS_SHOW_MENU_BAR),
+                                            QStringLiteral("1"));
+    });
+    ASSERT_NE(running, nullptr);
+    an::ui::observatory::ObservatoryWindow& shown = *running->shell->window();
+    an::ui::observatory::MenuBarOnAlt& menus = shown.menuBarOnAlt();
+    ASSERT_TRUE(menus.isShown());
+    shown.centre()->setFocus();
+    QWidget* const before = QApplication::focusWidget();
+    ASSERT_NE(before, nullptr);
+
+    tapAlt(*shown.centre());
+    ASSERT_EQ(QApplication::focusWidget(), menus.bar());
+    // An entry taken from one of the bar's menus.
+    QAction taken;
+    emit menus.bar()->triggered(&taken);
+    QCoreApplication::processEvents();
+    EXPECT_EQ(QApplication::focusWidget(), before) << "the kept bar held the focus after an entry";
+    EXPECT_TRUE(menus.isShown());
+
+    tapAlt(*shown.centre());
+    ASSERT_EQ(QApplication::focusWidget(), menus.bar());
+    QTest::keyClick(menus.bar(), Qt::Key_Escape);
+    QCoreApplication::processEvents();
+    EXPECT_EQ(QApplication::focusWidget(), before) << "Esc left the focus on the kept bar";
+    EXPECT_TRUE(menus.isShown());
+
+    (void)running->core->globalSettings()->upsert(QString::fromLatin1(SettingsKeys::INTERFACE_ALWAYS_SHOW_MENU_BAR),
+                                                  QStringLiteral("0"));
+    shown.close();
     const an::Status shut = stopObservatory(std::move(running));
     EXPECT_TRUE(shut.ok()) << shut.message();
 }

@@ -29,7 +29,9 @@ namespace an::ui::observatory
 /// (`interface/alwaysShowMenuBar`). Pressing and releasing Alt alone shows it and gives it the focus, and Alt again
 /// hides it; Alt and a menu's first letter opens that menu at once; with the focus on the bar, Down, Enter or Space
 /// opens the first menu, a letter its menu and Esc hides the bar; and the bar hides again once its menus close and the
-/// focus is elsewhere. The actions' shortcuts do not depend on it: the window holds every action itself.
+/// focus is elsewhere. Kept shown, the bar stays, and an entry taken or Esc gives the focus back where it was. An Alt
+/// whose window is left before its release - Alt and Tab to another application - shows nothing. The actions'
+/// shortcuts do not depend on it: the window holds every action itself.
 class AFTERNIGHTSHELLOBSERVATORY_API MenuBarOnAlt final : public QObject
 {
 public:
