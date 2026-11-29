@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Ezequiel Ruiz
 
 #include "stdafx.hpp"
+#include "theme/NightImage.h"
 #include "ImageViewScrollArea.h"
 #include "controls/ImageViewControl.h"
 #include "controls/ImageViewControlListener.h"
@@ -141,7 +142,7 @@ void ImageSampleSelectionController::drawSampleSelection(QPainter& painter)
     for (auto& sample : *m_ImageSampleSelectionList)
     {
         QPen pen = painter.pen();
-        pen.setColor(Qt::yellow);
+        pen.setColor(an::ui::colorAsShown(Qt::yellow));
         pen.setWidth(1);
         pen.setCosmetic(true);
         painter.setPen(pen);

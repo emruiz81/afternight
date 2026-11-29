@@ -392,8 +392,9 @@ to start in it. It is three things, and none of them is an effect laid over the 
   again, find nothing and have the picture mapped again without end. A picture that large - a whole image a
   comparison lays over a view - keeps its form with the widget that shows it (`NightImageForm`, made once on the
   pool), as `ComparisonDisplayModule` and `SplitComparisonDisplayModule` do. A
-  picture is never mapped on the GUI thread; a colour no token holds - a user's choice, a fixed colour of a plot - is
-  drawn through `colorAsShown()`. Switching Night reaches a widget as a change of the application's palette
+  picture is never mapped on the GUI thread; a colour no token holds - a user's choice, a fixed colour of a plot, a
+  selection's line - is drawn through `colorAsShown()`, and the dark theme's tokens, which Night does not map, are read
+  only where the line maps them or takes Night's tokens under Night (`SourceGuards.NoLiteralHueEscapesNight`). Switching Night reaches a widget as a change of the application's palette
   (`QEvent::PaletteChange`), which is where a widget that shows a picture asks for it again. Qt never hands a widget
   `QEvent::ApplicationPaletteChange`: a widget that refreshes what it paints when the theme changes listens for its own
   `PaletteChange`, which `NightImage.AWidgetThatListensForTheApplicationsPaletteHearsItsOwn` holds across Controls and

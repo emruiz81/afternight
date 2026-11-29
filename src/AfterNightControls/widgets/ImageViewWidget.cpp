@@ -2229,7 +2229,7 @@ void ImageViewWidget::drawSelectionArea(QPainter& painter)
         {
             // Draw quadrant grid lines (rule of thirds)
             pen.setStyle(Qt::DotLine);
-            pen.setColor(Qt::yellow);
+            pen.setColor(an::ui::colorAsShown(Qt::yellow));
             pen.setWidthF(1.2f);
             painter.setPen(pen);
 

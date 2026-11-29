@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Ezequiel Ruiz
 
 #include "stdafx.hpp"
+#include "theme/NightImage.h"
 #include "HistogramGHTWidget.h"
 #include "common.h"
 #include "theme/AnDesignTokens.h"
@@ -363,7 +364,7 @@ void HistogramGHTWidget::drawTransferCurve(QPainter& painter)
     // The plot is always drawn on the dark background, so the curve takes the dark theme's text colour in either theme.
     pen.setStyle(Qt::SolidLine);
     pen.setWidthF(1.0);
-    pen.setColor(an::ui::darkTokens().colors.textPrimary);
+    pen.setColor(an::ui::colorAsShown(an::ui::darkTokens().colors.textPrimary));
 
     painter.setPen(pen);
 

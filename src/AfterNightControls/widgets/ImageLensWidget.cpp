@@ -25,8 +25,9 @@ bool isWaylandSession()
 
 const an::ui::ColorTokens& lensColors()
 {
-    // Keep lens colors consistent across themes; light mode now mirrors dark mode styling.
-    return an::ui::darkTokens().colors;
+    // Keep lens colors consistent across themes - light mode mirrors dark mode styling - and Night's under Night,
+    // which the dark theme's tokens do not map.
+    return an::ui::isNightMode() ? an::ui::tokens().colors : an::ui::darkTokens().colors;
 }
 } // namespace
 

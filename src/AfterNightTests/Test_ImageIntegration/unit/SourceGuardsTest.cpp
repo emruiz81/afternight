@@ -475,6 +475,37 @@ TEST(SourceGuards, NoRawStdMinMaxCallsInSrc)
 // decorations or by its own paintEvent - so that a theme change repaints it; a stylesheet replaces that style for the
 // widget and everything under it. A comment may name a stylesheet. The test tree is not read: its cases read a
 // widget's stylesheet to prove it empty.
+// Under Night the screen shows no hue but red. A colour no token holds - a fixed colour of a plot, a selection's
+// line - is drawn through colorAsShown(), and the dark theme's tokens, which Night does not map, are read only where
+// the line maps them or chooses Night's tokens under Night. The guard finds a pen or a brush given one of Qt's hues
+// as it is, and every other read of darkTokens(); the theme's own sources, which define them, are not read.
+TEST(SourceGuards, NoLiteralHueEscapesNight)
+{
+    const QString root = repositoryRoot();
+    ASSERT_FALSE(root.isEmpty());
+    const QRegularExpression hue(QStringLiteral(
+        R"(\b(?:setColor|setPen|setBrush|QPen|QBrush)\s*\(\s*Qt::(?:white|yellow|magenta|cyan|green|blue|darkYellow|)"
+        R"(darkMagenta|darkCyan|darkGreen|darkBlue|gray|darkGray|lightGray)\b|\bdarkTokens\s*\(\s*\))"));
+    QList<Finding> unexpected;
+    for (const Finding& finding : findingsInSources(root, hue, false))
+    {
+        if (finding.file.startsWith(QLatin1String("src/AfterNightControls/theme/AnDesignTokens.")))
+        {
+            continue;
+        }
+        if (finding.text.contains(QLatin1String("darkTokens")) &&
+            (finding.text.contains(QLatin1String("colorAsShown(")) ||
+             finding.text.contains(QLatin1String("isNightMode()"))))
+        {
+            continue;
+        }
+        unexpected.append(finding);
+    }
+    EXPECT_TRUE(unexpected.isEmpty()) << "a colour that escapes Night's mapping; draw it through "
+                                         "an::ui::colorAsShown(), or read the tokens in force:\n"
+                                      << described(unexpected).toStdString();
+}
+
 TEST(SourceGuards, NoStyleSheetsInSrc)
 {
     const QString root = repositoryRoot();

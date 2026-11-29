@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Ezequiel Ruiz
 
 #include "stdafx.hpp"
+#include "theme/NightImage.h"
 #include "CurvesWidget.h"
 #include "theme/AnDesignTokens.h"
 
@@ -314,11 +315,8 @@ void CurvesWidget::drawSplines(QPainter& painter)
 
     pen.setStyle(Qt::SolidLine);
     pen.setWidthF(1.0);
-    pen.setColor(Qt::white);
-    /*if (m_Histogram->getNumOfChannels() == 1)
-        pen.setColor(Qt::yellow);
-    else
-        pen.setColor(Qt::white);*/
+    // The curve is white on the plot's dark ground, in Night's form under Night.
+    pen.setColor(an::ui::colorAsShown(Qt::white));
 
     painter.setPen(pen);
 
