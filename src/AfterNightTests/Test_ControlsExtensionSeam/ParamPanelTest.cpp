@@ -460,6 +460,47 @@ TEST(ParamPanel, AnExtensionsTextIsShownAsItIsWritten)
     }
 }
 
+// What an extension gives as values is checked whole: each id the panel's, each value of its control's type, a choice
+// one it lists, a curve of at most as many points as a description may state. A value it cannot take is named.
+TEST(ParamPanel, ValuesAnExtensionGivesAreCheckedWhole)
+{
+    ExtensionParamPanel panel;
+    buildFromList(panel, everyParameterKind());
+    QCborArray curve;
+    for (int point = 0; point < 10; ++point)
+    {
+        curve.append(QCborArray{point / 9.0, point / 9.0});
+    }
+    EXPECT_TRUE(panel
+                    .valuesProblem(QCborMap{{QStringLiteral("strength"), 1.5},
+                                            {QStringLiteral("passes"), 5},
+                                            {QStringLiteral("keep"), false},
+                                            {QStringLiteral("mode"), QStringLiteral("fast")},
+                                            {QStringLiteral("note"), QStringLiteral("hello again")},
+                                            {QStringLiteral("curve"), curve}})
+                    .isEmpty());
+    QCborArray tooLong;
+    for (int point = 0; point <= an::ui::extensions::panel_limits::kMaxEntries; ++point)
+    {
+        tooLong.append(QCborArray{0.5, 0.5});
+    }
+    const std::vector<std::pair<QCborMap, QString>> refused = {
+        {QCborMap{{QStringLiteral("nowhere"), 1}}, QStringLiteral("'nowhere'")},
+        {QCborMap{{QStringLiteral("strength"), QStringLiteral("high")}}, QStringLiteral("'strength'")},
+        {QCborMap{{QStringLiteral("passes"), 2.5}}, QStringLiteral("'passes'")},
+        {QCborMap{{QStringLiteral("keep"), 1}}, QStringLiteral("'keep'")},
+        {QCborMap{{QStringLiteral("mode"), QStringLiteral("slowest")}}, QStringLiteral("'mode'")},
+        {QCborMap{{QStringLiteral("note"), 3}}, QStringLiteral("'note'")},
+        {QCborMap{{QStringLiteral("curve"), tooLong}}, QStringLiteral("'curve'")},
+        {QCborMap{{QStringLiteral("go"), true}}, QStringLiteral("'go'")},
+    };
+    for (const auto& [values, named] : refused)
+    {
+        const QString problem = panel.valuesProblem(values);
+        EXPECT_TRUE(problem.contains(named)) << named.toStdString() << ": " << problem.toStdString();
+    }
+}
+
 TEST(ParamPanel, TabsSectionsAndCollapsiblesNest)
 {
     const QCborMap innerNode =

@@ -2044,6 +2044,80 @@ QStringList ExtensionParamPanel::setValues(const QCborMap& updates)
     return changed;
 }
 
+QString ExtensionParamPanel::valuesProblem(const QCborMap& updates) const
+{
+    const auto number = [](const QCborValue& value) {
+        return (value.isDouble() && std::isfinite(value.toDouble())) || value.isInteger();
+    };
+    for (auto it = updates.begin(); it != updates.end(); ++it)
+    {
+        const QString id = it.key().toString();
+        const QCborValue& value = it.value();
+        const Built::Entry* const entry = m_built ? m_built->entry(id) : nullptr;
+        if (entry == nullptr || !entry->widget)
+        {
+            return QStringLiteral("'%1' is no parameter of the panel").arg(id);
+        }
+        if (holdsDoubleValue(entry->kind))
+        {
+            if (!number(value))
+            {
+                return QStringLiteral("'%1' is not given a number").arg(id);
+            }
+        }
+        else if (entry->kind == QLatin1String("int"))
+        {
+            const double whole = value.isInteger() ? static_cast<double>(value.toInteger()) : value.toDouble();
+            if (!number(value) || std::floor(whole) != whole || whole < static_cast<double>(INT_MIN) ||
+                whole > static_cast<double>(INT_MAX))
+            {
+                return QStringLiteral("'%1' is not given a whole number").arg(id);
+            }
+        }
+        else if (entry->kind == QLatin1String("bool"))
+        {
+            if (!value.isBool())
+            {
+                return QStringLiteral("'%1' is not given true or false").arg(id);
+            }
+        }
+        else if (holdsComboValue(entry->kind))
+        {
+            const auto* combo = qobject_cast<const QComboBox*>(entry->widget.data());
+            bool listed = false;
+            for (int index = 0; combo != nullptr && index < combo->count() && !listed; ++index)
+            {
+                listed = panel_rows::valuesEqual(combo->itemData(index), value.toVariant());
+            }
+            if (!listed)
+            {
+                return QStringLiteral("'%1' is given a choice it does not list").arg(id);
+            }
+        }
+        else if (entry->kind == QLatin1String("string"))
+        {
+            if (!value.isString() || value.toString().size() > panel_limits::kMaxLongText)
+            {
+                return QStringLiteral("'%1' is not given a text a parameter holds").arg(id);
+            }
+        }
+        else if (entry->kind == QLatin1String("curve_editor"))
+        {
+            if (!value.isArray() || value.toArray().size() > panel_limits::kMaxEntries)
+            {
+                return QStringLiteral("'%1' is not given a curve of at most %2 points")
+                    .arg(id)
+                    .arg(panel_limits::kMaxEntries);
+            }
+        }
+        else
+        {
+            return QStringLiteral("'%1' holds no value").arg(id);
+        }
+    }
+    return {};
+}
+
 QStringList ExtensionParamPanel::resetToDefaults()
 {
     QStringList away;

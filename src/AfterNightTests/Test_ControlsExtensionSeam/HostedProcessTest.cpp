@@ -26,6 +26,7 @@
 
 #include <QCborArray>
 #include <QCborMap>
+#include <QCoreApplication>
 #include <QElapsedTimer>
 #include <QLabel>
 #include <QPointer>
@@ -368,6 +369,69 @@ TEST_F(HostedProcess, AnActionsAnswerLandsInThePanel)
     ASSERT_TRUE(an::ui::extensions::uiEventFromProtocolMessage(*changed, &told));
     EXPECT_EQ(told.event_name, "parameters_changed");
     EXPECT_EQ(told.value.toMap().value(QStringLiteral("reason")).toString(), QStringLiteral("param_action:auto"));
+}
+
+// An action's answer is the answer of the action that waits for it, and is taken whole or not at all. A patch that
+// names another action completes nothing; one whose values the panel cannot take - an id it has not, a number for a
+// switch, a text for a number - is refused whole and said, and sets nothing; the action's own answer then lands.
+TEST_F(HostedProcess, AnActionIsAnsweredOnlyByItsOwnAnswerAndThatWhole)
+{
+    open(false);
+    const QCborMap keep{{QStringLiteral("id"), QStringLiteral("keep")},
+                        {QStringLiteral("type"), QStringLiteral("bool")},
+                        {QStringLiteral("default"), false}};
+    describe(QCborArray{strengthParam(0.5), keep, autoAction()});
+    auto* button = m_process->findChild<QPushButton*>(QStringLiteral("anNativeParamActionButton"));
+    ASSERT_NE(button, nullptr);
+    button->click();
+    ASSERT_TRUE(m_host->next("ui.event", pumper()).has_value());
+    const auto strength = [this]() { return m_process->currentParams().value(QStringLiteral("strength")).toDouble(); };
+    const auto answer = [this](const std::string& action, const QCborMap& values) {
+        an::ui::extensions::PanelPatchMessage patch;
+        patch.action_id = action;
+        patch.values = values;
+        m_host->send(an::ui::extensions::toProtocolMessage(patch));
+    };
+    const auto settled = [this]() {
+        QElapsedTimer waited;
+        waited.start();
+        while (waited.elapsed() < 300)
+        {
+            pump();
+            QCoreApplication::processEvents();
+        }
+    };
+
+    // Another action's answer: nothing set, and the action still waits.
+    answer("other", QCborMap{{QStringLiteral("strength"), 0.25}});
+    settled();
+    EXPECT_DOUBLE_EQ(strength(), 0.5) << "another action's answer was taken for this one's";
+
+    // This action's answer with a value the panel cannot take: refused whole, and said. The first goes to the action
+    // that still waits; each after it to an action asked again.
+    const std::vector<QCborMap> refusedAnswers = {
+        QCborMap{{QStringLiteral("strength"), 0.9}, {QStringLiteral("nowhere"), 1}},
+        QCborMap{{QStringLiteral("strength"), 0.9}, {QStringLiteral("keep"), 3}},
+        QCborMap{{QStringLiteral("strength"), QStringLiteral("high")}}};
+    for (std::size_t index = 0; index < refusedAnswers.size(); ++index)
+    {
+        if (index > 0u)
+        {
+            button->click();
+            ASSERT_TRUE(m_host->next("ui.event", pumper()).has_value()) << "the action was not asked again";
+        }
+        answer("auto", refusedAnswers[index]);
+        settled();
+        EXPECT_DOUBLE_EQ(strength(), 0.5) << "an answer the panel cannot take whole set a value";
+        EXPECT_FALSE(m_process->processMessage().isEmpty()) << "an answer that was refused was not said";
+    }
+
+    // Its own answer, whole: taken.
+    button->click();
+    ASSERT_TRUE(m_host->next("ui.event", pumper()).has_value());
+    answer("auto", QCborMap{{QStringLiteral("strength"), 0.75}, {QStringLiteral("keep"), true}});
+    ASSERT_TRUE(pumpFor([&]() { return std::abs(strength() - 0.75) < 1e-9; }));
+    EXPECT_TRUE(m_process->currentParams().value(QStringLiteral("keep")).toBool());
 }
 
 TEST_F(HostedProcess, AFrameIsLentFromThePoolAndShownWhenItsTicketCommits)

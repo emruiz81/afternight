@@ -194,6 +194,8 @@ private:
     /// Why the host failed, as the banner says it.
     QString m_failure;
     std::function<void(QCborMap)> m_actionAnswer;
+    /// The action whose answer the panel waits for; only an answer that names it is taken for it.
+    QString m_actionWaiting;
     /// The tool's record the host was told last; none before it was told one.
     std::optional<QCborMap> m_toldToolRecord;
     bool m_hostReady = false;

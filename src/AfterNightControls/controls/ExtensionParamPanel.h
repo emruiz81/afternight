@@ -193,6 +193,12 @@ public:
     /// @return the ids whose value changed, in the order of `updates`.
     QStringList setValues(const QCborMap& updates);
 
+    /// Why values an extension gives - an action's answer - cannot all be set: an id the panel has not, a value of
+    /// another type than its control holds, a choice it does not list, a text past a long text's bound, a curve that
+    /// is not a list of at most `panel_limits::kMaxEntries` points. Empty when every one can be. What an extension
+    /// gives is taken whole or not at all, as a description is.
+    [[nodiscard]] QString valuesProblem(const QCborMap& updates) const;
+
     /// Puts every parameter back to its default without a word, then lets the readouts and the conditions follow.
     ///
     /// @return the ids whose value was not its default.

@@ -3182,6 +3182,13 @@ an action with no id, two values under one id. The description's own form (`pane
 `Fuzz_ConsumerPanel` holds the three readings and the validator to answering, and every description the validator
 accepts to that round trip.
 
+**An action's answer is checked as a description is.** A `ui.patch` answers the action it names: one that names
+another, or comes when none waits, sets nothing and leaves the waiting action waiting
+(`ExtensionHostedProcess::onActionAnswered`). Its values are checked whole before any is set
+(`ExtensionParamPanel::valuesProblem`) - each id the panel's, each value of its control's type, a choice one it lists,
+a curve of at most `kMaxEntries` points - and an answer with one it cannot take is said and sets nothing, where before a
+value of the wrong type was skipped without a word and a curve took any number of points.
+
 **An extension's text is shown as it is written.** The validator bounds a text and refuses a control character; it
 does not refuse a `<`, which is ordinary in text. What makes the text plain is where it is shown: a `QLabel` and a
 tooltip lay out text that looks like markup as markup, so an `<img>` would have the application open a local or UNC

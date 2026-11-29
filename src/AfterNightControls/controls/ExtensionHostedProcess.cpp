@@ -348,6 +348,7 @@ ExtensionHostedProcess::ExtensionHostedProcess(ImageViewControl* target, Setup s
         }
         // The window refuses another action until this one is answered.
         m_actionAnswer = std::move(done);
+        m_actionWaiting = QString::fromStdString(actionId);
     });
     setTargetChangedCallback([this](const std::string& viewName) {
         if (m_hooks.targetChosen)
@@ -784,12 +785,17 @@ void ExtensionHostedProcess::onActionAnswered(const QString& actionId, const QCb
                            actionId.isEmpty() ? error : QStringLiteral("%1: %2").arg(actionId, error),
                            ProcessMessageTone::Error);
     }
-    if (m_actionAnswer)
+    // An answer is the answer of the action that waits for it: one that names another, or comes when none waits,
+    // sets nothing and leaves the waiting action waiting.
+    if (!m_actionAnswer || actionId != m_actionWaiting)
     {
-        std::function<void(QCborMap)> done = std::move(m_actionAnswer);
-        m_actionAnswer = nullptr;
-        done(error.isEmpty() ? values : QCborMap());
+        LOG_DEBUG("A hosted panel's answer of '{}' answers no action that waits", actionId.toStdString());
+        return;
     }
+    std::function<void(QCborMap)> done = std::move(m_actionAnswer);
+    m_actionAnswer = nullptr;
+    m_actionWaiting.clear();
+    done(error.isEmpty() ? values : QCborMap());
 }
 
 void ExtensionHostedProcess::onSessionEnded(const ExtensionSessionEnd& end)
@@ -799,6 +805,7 @@ void ExtensionHostedProcess::onSessionEnded(const ExtensionSessionEnd& end)
     {
         std::function<void(QCborMap)> done = std::move(m_actionAnswer);
         m_actionAnswer = nullptr;
+        m_actionWaiting.clear();
         done(QCborMap());
     }
     if (m_sessionEnded)
