@@ -2210,7 +2210,11 @@ admitted as `Preview` through `tryAdmit`, through the analysis the view keeps of
 none, published only while its commit ticket commits; made again when the image is loaded or updated, asked for again a
 little later when the session refused it, and dropped with its view. Night is not applied there: the part that shows a
 thumbnail shows it in Night's form. A view going tells its listeners from a copy of their list, so the service and the
-presenter retire a follower they let go during that telling rather than delete it under the view's loop.
+presenter retire a follower they let go during that telling rather than delete it under the view's loop. A worker hands
+its result to a gate it holds a share of, deleted later on the GUI thread once the service and the last worker let it
+go, so the GUI thread never deletes it while a worker posts to it; and each following of a view has its number, so a
+rendering asked for before the view was let go and followed again lands on nothing and leaves the new following's count
+of renderings under way as it is.
 
 `ApplicationContext` (`core/ApplicationContext.h`) is the application's side of `IAppContext`, made over the core and
 a shell, and naming no window: the settings, the process settings, the temporary files, the folders remembered, the

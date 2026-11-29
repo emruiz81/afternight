@@ -290,6 +290,9 @@ struct AnHistoryStrip::Impl
     /// Where the chevrons go: their squares, in the strip's coordinates.
     std::vector<QRectF> chevrons;
 
+    /// How many times a layout has measured a chip.
+    std::uint64_t measures = 0u;
+
     [[nodiscard]] int labelWidth() const
     {
         return parts::textWidth(labelFont(), labelText());
@@ -405,23 +408,39 @@ struct AnHistoryStrip::Impl
             button->setGeometry(right, (stripHeight - size.height()) / 2, size.width(), size.height());
         }
 
-        // The steps that fit: the newest, with the oldest giving way to the overflow chip.
-        const auto widthOf = [](const HistoryChip* chip) { return chip->sizeHint().width(); };
-        const int pendingWidth = pending.has_value() ? joint() + widthOf(pendingChip) : 0;
+        // The steps that fit: the newest, with the oldest giving way to the overflow chip. Each chip is measured once:
+        // a chip's width is its name's, and a long history laid out at every zoom step of the view under it would
+        // otherwise measure each name again for each chip that gives way.
+        const auto measure = [this](const HistoryChip* chip) {
+            ++measures;
+            return chip->sizeHint().width();
+        };
+        const std::size_t count = stepChips.size();
+        std::vector<int> widths;
+        widths.reserve(count);
+        for (const HistoryChip* chip : stepChips)
+        {
+            widths.push_back(measure(chip));
+        }
+        const int overflowWidth = measure(overflow);
+        const int pendingChipWidth = pending.has_value() ? measure(pendingChip) : 0;
+        const int pendingWidth = pending.has_value() ? joint() + pendingChipWidth : 0;
+        // What the steps from each one to the newest take, joined.
+        std::vector<int> joinedFrom(count + 1u, 0);
+        for (std::size_t index = count; index-- > 0u;)
+        {
+            joinedFrom[index] = widths[index] + (index + 1u < count ? joint() + joinedFrom[index + 1u] : 0);
+        }
         std::size_t first = 0u;
         const auto needed = [&](const std::size_t from) {
-            int width = pendingWidth;
-            for (std::size_t index = from; index < stepChips.size(); ++index)
-            {
-                width += (index > from ? joint() : 0) + widthOf(stepChips[index]);
-            }
+            int width = pendingWidth + joinedFrom[from];
             if (from > 0u)
             {
-                width += widthOf(overflow) + (from < stepChips.size() ? joint() : 0);
+                width += overflowWidth + (from < count ? joint() : 0);
             }
             return width;
         };
-        while (first + 1u < stepChips.size() && needed(first) > end - start)
+        while (first + 1u < count && needed(first) > end - start)
         {
             ++first;
         }
@@ -431,11 +450,11 @@ struct AnHistoryStrip::Impl
         // a narrow font); the steps leave room for the pending chip, which comes last.
         const int least = 2 * parts::kHistoryChipPadding + parts::kHistoryChipIcon;
         const int reserve =
-            pending.has_value() ? joint() + (std::min)(widthOf(pendingChip), (std::max)(0, (end - start) / 2)) : 0;
+            pending.has_value() ? joint() + (std::min)(pendingChipWidth, (std::max)(0, (end - start) / 2)) : 0;
+        const int chipHeight = tokens().metrics.chip;
         int x = start;
-        const auto place = [&](HistoryChip* chip, const bool joined, const int kept) {
+        const auto place = [&](HistoryChip* chip, const bool joined, const int kept, const int wanted) {
             const int jointWidth = joined ? joint() : 0;
-            const int wanted = chip->sizeHint().width();
             const int width = (std::min)(wanted, end - kept - x - jointWidth);
             if (width < (std::min)(least, wanted))
             {
@@ -448,7 +467,6 @@ struct AnHistoryStrip::Impl
                 chevrons.emplace_back(x + parts::kHistoryStripGap, (stripHeight - chevron) / 2.0, chevron, chevron);
                 x += jointWidth;
             }
-            const int chipHeight = chip->sizeHint().height();
             chip->setGeometry(x, (stripHeight - chipHeight) / 2, width, chipHeight);
             chip->show();
             x += width;
@@ -458,20 +476,20 @@ struct AnHistoryStrip::Impl
         overflow->setVisible(first > 0u);
         if (first > 0u)
         {
-            joined = place(overflow, false, reserve);
+            joined = place(overflow, false, reserve, overflowWidth);
         }
-        for (std::size_t index = 0; index < stepChips.size(); ++index)
+        for (std::size_t index = 0; index < count; ++index)
         {
             if (index < first)
             {
                 stepChips[index]->hide();
                 continue;
             }
-            joined = place(stepChips[index], joined, reserve) || joined;
+            joined = place(stepChips[index], joined, reserve, widths[index]) || joined;
         }
         if (pending.has_value())
         {
-            place(pendingChip, joined, 0);
+            place(pendingChip, joined, 0, pendingChipWidth);
         }
         else
         {
@@ -617,6 +635,11 @@ QAbstractButton* AnHistoryStrip::redoButton() const
 QAbstractButton* AnHistoryStrip::historyButton() const
 {
     return m_impl->history;
+}
+
+std::uint64_t AnHistoryStrip::chipMeasures() const noexcept
+{
+    return m_impl->measures;
 }
 
 QSize AnHistoryStrip::sizeHint() const

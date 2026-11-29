@@ -59,6 +59,7 @@
 #include <QSet>
 #include <QString>
 #include <QTemporaryDir>
+#include <QThreadPool>
 
 #include <gtest/gtest.h>
 
@@ -696,6 +697,53 @@ TEST_F(ViewThumbnailService, RedoneOnAnImageUpdateAndDroppedWhenTheViewGoes)
     EXPECT_EQ(dropped, 1);
     EXPECT_TRUE(last.isNull());
     service.unsubscribe(token);
+}
+
+// A view let go and followed again is followed afresh: a rendering asked for before it was let go lands on nothing,
+// and the service comes to rest once the new one has landed.
+TEST_F(ViewThumbnailService, ARenderingAskedBeforeAViewWasFollowedAgainLandsOnNothing)
+{
+    ImageViewControl* view = viewOf(QStringLiteral("followed-again"));
+    ASSERT_NE(view, nullptr);
+    an::tests::shellcore::settle();
+    Thumbnails& service = thumbnails();
+    service.follow(view);
+    service.forget(view);
+    service.follow(view);
+    ASSERT_TRUE(pumpUntil([&service]() { return service.isIdle() && service.telemetry().published >= 1u; }))
+        << "the service never came to rest: the rendering of the view let go was counted against the new following";
+    EXPECT_GE(service.telemetry().discarded, 1u);
+    EXPECT_FALSE(service.thumbnail(view).isNull());
+}
+
+// The service gone while a rendering waits on its image's lease: the rendering ends on its worker once the lease is
+// free, and lands nothing - no listener is told.
+TEST_F(ViewThumbnailService, ARenderingThatEndsAfterTheServiceWentLandsNothing)
+{
+    ImageViewControl* view = viewOf(QStringLiteral("gone-while-rendering"));
+    ASSERT_NE(view, nullptr);
+    an::tests::shellcore::settle();
+    const std::shared_ptr<an::consumer::ImageAsset> asset =
+        std::const_pointer_cast<an::consumer::ImageAsset>(view->document().asset());
+    ASSERT_NE(asset, nullptr);
+    std::optional<an::consumer::AssetWriteLease> writer;
+    {
+        an::Result<an::consumer::AssetWriteLease> held = asset->write();
+        ASSERT_TRUE(held.hasValue()) << held.status().message();
+        writer.emplace(std::move(*held));
+    }
+    int told = 0;
+    {
+        Thumbnails& service = thumbnails();
+        (void)service.subscribe([&told](ImageViewControl*, const QImage&) { ++told; });
+        service.follow(view);
+        ASSERT_FALSE(service.isIdle()) << "no rendering was under way";
+    }
+    m_thumbnails.reset();
+    writer.reset();
+    EXPECT_TRUE(QThreadPool::globalInstance()->waitForDone(30000)) << "the rendering never ended";
+    an::tests::shellcore::settle();
+    EXPECT_EQ(told, 0) << "a rendering landed after the service went";
 }
 
 // A session of the extension host is an External task from the moment it starts: no process window, named by the

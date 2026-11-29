@@ -26,7 +26,6 @@
 
 #include <QCoreApplication>
 #include <QMetaObject>
-#include <QPointer>
 #include <QSize>
 #include <QThreadPool>
 #include <QTimer>
@@ -34,6 +33,7 @@
 #include <algorithm>
 #include <atomic>
 #include <map>
+#include <memory>
 #include <optional>
 #include <thread>
 #include <utility>
@@ -222,12 +222,14 @@ struct ViewThumbnailService::Impl : std::enable_shared_from_this<Impl>
         std::optional<an::ui::ViewPresentationSettings> shown;
         int inFlight = 0;
         bool retryAsked = false;
+        /// Which following of the view this is: a rendering asked for by one before the view was let go and followed
+        /// again lands on nothing.
+        std::uint64_t following = 0u;
     };
 
     explicit Impl(ApplicationCore& application) : core(application)
     {
         calls->gui = std::this_thread::get_id();
-        gate = new QObject();
     }
 
     ~Impl()
@@ -236,7 +238,6 @@ struct ViewThumbnailService::Impl : std::enable_shared_from_this<Impl>
         {
             followed.tracker.reset();
         }
-        delete gate;
     }
 
     ApplicationCore& core;
@@ -248,8 +249,12 @@ struct ViewThumbnailService::Impl : std::enable_shared_from_this<Impl>
     std::size_t nextToken = 1;
     ViewThumbnailTelemetry counted;
     std::shared_ptr<EngineCalls> calls = std::make_shared<EngineCalls>();
-    /// What queued work lands on: it goes with the service, and what was queued on it is dropped.
-    QObject* gate = nullptr;
+    /// The followings made so far: each has its own number.
+    std::uint64_t followings = 0u;
+    /// What queued work lands on, on the GUI thread. A worker holds it while it hands its result over, so it is never
+    /// deleted under that; it is deleted on its own thread once the service and the last worker have let it go, and
+    /// what lands on it after the service went finds no service.
+    std::shared_ptr<QObject> gate{new QObject(), [](QObject* object) { object->deleteLater(); }};
 
     [[nodiscard]] const an::consumer::EngineSession* session() const
     {
@@ -324,29 +329,27 @@ struct ViewThumbnailService::Impl : std::enable_shared_from_this<Impl>
         ++followed.inFlight;
         QThreadPool::globalInstance()->start([shared, ticket = std::move(*ticket), image = std::move(image), settings,
                                               analysis, calls = calls, weak = weak_from_this(), view,
-                                              gate = QPointer<QObject>(gate)]() {
+                                              following = followed.following, gate = gate]() {
             auto rendered =
                 std::make_shared<Rendered>(render(*shared, image, settings, analysis, ticket.stopToken(), *calls));
-            if (gate.isNull())
-            {
-                return;
-            }
             QMetaObject::invokeMethod(
-                gate.data(),
-                [weak, ticket, rendered, view]() {
+                gate.get(),
+                [weak, ticket, rendered, view, following]() {
                     if (const std::shared_ptr<Impl> impl = weak.lock())
                     {
-                        impl->land(view, ticket, *rendered);
+                        impl->land(view, following, ticket, *rendered);
                     }
                 },
                 Qt::QueuedConnection);
         });
     }
 
-    void land(ImageViewControl* view, const an::ui::CommitTicket& ticket, Rendered& rendered)
+    void land(ImageViewControl* view, const std::uint64_t following, const an::ui::CommitTicket& ticket,
+              Rendered& rendered)
     {
+        // A rendering of a view let go - followed again since, or not - is counted against no following.
         const auto found = views.find(view);
-        if (found == views.end())
+        if (found == views.end() || found->second.following != following)
         {
             ++counted.discarded;
             return;
@@ -381,10 +384,11 @@ struct ViewThumbnailService::Impl : std::enable_shared_from_this<Impl>
             return;
         }
         followed.retryAsked = true;
-        QTimer::singleShot(kRetry, gate, [weak = weak_from_this(), view]() {
+        QTimer::singleShot(kRetry, gate.get(), [weak = weak_from_this(), view, following = followed.following]() {
             if (const std::shared_ptr<Impl> impl = weak.lock())
             {
-                if (const auto found = impl->views.find(view); found != impl->views.end())
+                if (const auto found = impl->views.find(view);
+                    found != impl->views.end() && found->second.following == following)
                 {
                     found->second.retryAsked = false;
                     impl->request(view);
@@ -406,7 +410,7 @@ struct ViewThumbnailService::Impl : std::enable_shared_from_this<Impl>
             found->second.follower->setViewControl(nullptr);
             retired.push_back(std::move(found->second.follower));
             QMetaObject::invokeMethod(
-                gate,
+                gate.get(),
                 [weak = weak_from_this()]() {
                     if (const std::shared_ptr<Impl> impl = weak.lock())
                     {
@@ -448,6 +452,7 @@ void ViewThumbnailService::follow(ImageViewControl* view)
     Impl::Followed followed;
     followed.follower = std::make_unique<Impl::Follower>(*m_impl, view);
     followed.tracker = std::make_unique<an::ui::RequestTracker>();
+    followed.following = ++m_impl->followings;
     m_impl->views.emplace(view, std::move(followed));
     m_impl->request(view);
 }

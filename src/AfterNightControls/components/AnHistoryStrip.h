@@ -17,6 +17,7 @@
 #include <verdigris/wobjectdefs.h>
 
 #include <cstddef>
+#include <cstdint>
 #include <memory>
 #include <optional>
 
@@ -85,6 +86,9 @@ public:
 
     /// The pending chip, or null while no task is open.
     [[nodiscard]] QAbstractButton* pendingChip() const;
+
+    /// How many times the strip has measured a chip to lay its chips out: once a chip a layout. For the suites.
+    [[nodiscard]] std::uint64_t chipMeasures() const noexcept;
 
     /// The buttons at the right.
     [[nodiscard]] QAbstractButton* undoButton() const;

@@ -189,6 +189,39 @@ TEST(HistoryStrip, OverflowGivesWayToTheOldest)
     EXPECT_EQ(strip.shownChips().size(), 6);
 }
 
+// A long history in a narrow strip is laid out measuring each chip once, however many of the oldest give way to the
+// overflow chip: a layout is made at every zoom step of the view under the strip.
+TEST(HistoryStrip, ALongHistoryMeasuresEachChipOnceALayout)
+{
+    std::vector<std::string> names;
+    for (int step = 0; step < 600; ++step)
+    {
+        names.push_back("Step " + std::to_string(step) + " of a long history");
+    }
+    QAction undo(QStringLiteral("Undo"));
+    QAction redo(QStringLiteral("Redo"));
+    QAction history(QStringLiteral("Image History"));
+    AnHistoryStrip strip;
+    strip.setActions(&undo, &redo, &history);
+    strip.setSteps(historyOf(names, names.size() - 1u));
+    strip.setPendingStep(HistoryPendingStep{.processName = QStringLiteral("Star Removal")});
+    strip.resize(480, strip.sizeHint().height());
+    showOffScreen(strip);
+    ASSERT_NE(strip.overflowChip(), nullptr);
+
+    const std::uint64_t before = strip.chipMeasures();
+    strip.resize(481, strip.height());
+    const std::uint64_t measured = strip.chipMeasures() - before;
+    EXPECT_GT(measured, 0u) << "the strip was not laid out again";
+    EXPECT_LE(measured, names.size() + 2u) << measured << " chips measured for a layout of " << names.size()
+                                           << " steps, the overflow chip and the pending one";
+    const QStringList shown = strip.shownChips();
+    ASSERT_GE(shown.size(), 3);
+    EXPECT_EQ(shown.front(), QStringLiteral("..."));
+    EXPECT_EQ(shown.back(), QStringLiteral("Star Removal"));
+    EXPECT_TRUE(shown.contains(QStringLiteral("Step 599 of a long history")));
+}
+
 // A chip the strip narrows elides its name, and states as its least size what it is then drawn at - its padding, its
 // icon, the first letter of its name and an ellipsis - not its whole width: narrowed by a font whose text runs wider
 // (Curves Transformation's chip under a task's image, in Noto Sans), it was read as clipped.
