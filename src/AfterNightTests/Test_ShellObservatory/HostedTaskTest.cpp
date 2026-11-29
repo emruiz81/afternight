@@ -9,9 +9,12 @@
 
 #include "Test_ShellObservatory/ObservatoryWindowCase.h"
 
+#include "app/ExtensionCommon.h"
+#include "app/ExtensionEnvironmentManager.h"
 #include "app/ExtensionHostManager.h"
 #include "app/ExtensionHostedSession.h"
 #include "app/ExtensionViewRequests.h"
+#include "app/ExtensionManager.h"
 #include "app/ProcessRegistry.h"
 #include "components/AnInfoBanner.h"
 #include "components/AnTaskHeader.h"
@@ -19,22 +22,35 @@
 #include "controls/ProcessLaunchScope.h"
 #include "controls/ProcessPageLayout.h"
 #include "pages/TaskPage.h"
+#include "services/ProcessLaunchService.h"
+#include "session/ImageDocument.h"
+#include "tasks/TaskModel.h"
 #include "tasks/TaskPresenter.h"
 #include "tasks/TaskWindow.h"
 
 #include <QCborArray>
 #include <QCborMap>
 #include <QCoreApplication>
+#include <QDialog>
 #include <QDialogButtonBox>
 #include <QEvent>
+#include <QFile>
+#include <QMessageBox>
 #include <QPointer>
 #include <QPushButton>
+#include <QScopeGuard>
 #include <QSlider>
 #include <QStringList>
 
 #include <gtest/gtest.h>
 
+#include <algorithm>
+#include <filesystem>
+#include <memory>
+#include <optional>
 #include <string>
+#include <system_error>
+#include <vector>
 
 namespace an::tests::observatory
 {
@@ -66,6 +82,28 @@ void settle()
                                {QStringLiteral("min"), 0.0},
                                {QStringLiteral("max"), 1.0}}}
         .toJsonArray();
+}
+
+/// Writes a text file whole, its folders made.
+void writeWhole(const std::filesystem::path& path, const std::string& text)
+{
+    std::error_code made;
+    std::filesystem::create_directories(path.parent_path(), made);
+    QFile file(QString::fromStdString(path.string()));
+    ASSERT_TRUE(file.open(QIODevice::WriteOnly | QIODevice::Truncate)) << path.string();
+    ASSERT_EQ(file.write(text.data(), static_cast<qint64>(text.size())), static_cast<qint64>(text.size()));
+}
+
+/// The names of a folder's entries; none when it does not exist.
+[[nodiscard]] std::vector<std::string> entriesOf(const std::filesystem::path& folder)
+{
+    std::vector<std::string> names;
+    std::error_code listed;
+    for (const auto& entry : std::filesystem::directory_iterator(folder, listed))
+    {
+        names.push_back(entry.path().filename().string());
+    }
+    return names;
 }
 
 class HostedTasks : public ObservatoryWindowCase
@@ -381,6 +419,179 @@ TEST_F(HostedProcess, DisplayRequestMovesTheCanvas)
     session.hosted_process.clear();
     process->close();
     settle();
+}
+
+// An installed extension is launched through the shell into its own host: a package in the person's extensions folder
+// is discovered at the start and registered, launched as the menus launch it - its environment prepared on its first
+// start - it is a task page of the window over the active image, its host a process of its own, and its Apply runs the
+// extension's own code in that host and lands as one step of the image's history.
+TEST(ExtensionThroughTheShell, AnInstalledExtensionIsLaunchedIntoItsHostAndApplies)
+{
+    const std::filesystem::path appDir(QCoreApplication::applicationDirPath().toStdString());
+    AN_APP_REQUIRE_FULL_EXTENSION_HOST(an::ui::extensions::bundled_extension_host_executable_for_app_dir(appDir));
+    const std::string id = "afternight.tests.shell_invert";
+    const std::filesystem::path package = an::ui::extensions::user_extensions_root() / "shell_invert";
+    const std::filesystem::path environments = an::ui::extensions::user_extension_environments_root();
+    const std::vector<std::string> environmentsBefore = entriesOf(environments);
+    writeWhole(package / "extension.json", R"json({
+  "id": "afternight.tests.shell_invert",
+  "name": "Shell Invert",
+  "version": "1.0.0",
+  "summary": "Inverts the image, launched through the shell.",
+  "description": "A package of the Observatory suite's, discovered as an installed one.",
+  "author": "AfterNight Tests",
+  "license": "GPL-3.0-or-later",
+  "publisher_id": "afternight.tests",
+  "type": "python",
+  "entry_point": "shell_invert",
+  "process_class": "ShellInvertExtension",
+  "category": "filters",
+  "launch_mode": "single_image",
+  "sdk_backend": "runtime",
+  "package_format_version": 1,
+  "protocol_version": 1,
+  "sdk_version": 1
+})json");
+    writeWhole(package / "shell_invert.py",
+               "import afternight\n"
+               "from afternight import ui\n"
+               "\n"
+               "\n"
+               "class ShellInvertExtension(ui.ProcessWindow):\n"
+               "    def get_params(self):\n"
+               "        return [{\"id\": \"note\", \"type\": \"info\", \"text\": \"Inverts.\"}]\n"
+               "\n"
+               "    def execute(self, target, src_image, dst_image, params, progress,\n"
+               "                masks=None, weights=None, output_masks=None):\n"
+               "        progress.set_text(\"Inverting\")\n"
+               "        afternight.core.apply_linear_transform(src_image, dst_image, -1.0, 1.0)\n");
+    // The package and what its start prepared are gone however the case ends: every later start would discover them.
+    const auto removed = qScopeGuard([package, environments, environmentsBefore]() {
+        std::error_code ignored;
+        std::filesystem::remove_all(package, ignored);
+        for (const std::string& name : entriesOf(environments))
+        {
+            if (std::find(environmentsBefore.begin(), environmentsBefore.end(), name) == environmentsBefore.end())
+            {
+                std::filesystem::remove_all(environments / name, ignored);
+            }
+        }
+    });
+
+    std::unique_ptr<RunningObservatory> running = startObservatory();
+    ASSERT_NE(running, nullptr);
+    an::ui::observatory::ObservatoryWindow* const window = running->shell->window();
+    const auto& registry = an::ui::process_registry::ProcessRegistry::instance();
+    ASSERT_TRUE(an::tests::app::processEventsUntil([&registry, &id]() { return registry.find(id) != nullptr; }, 60000))
+        << "the installed package was not registered at the start";
+
+    std::optional<an::ui::ImageDocument> document =
+        an::tests::app::filledDocument(running->session->engineSession(), QStringLiteral("inverted"), 0.25f);
+    ASSERT_TRUE(document.has_value());
+    ImageViewControl* const view = running->core->viewService().userViews().createNewImageViewControlFromImage(
+        nullptr, std::move(*document), nullptr, "inverted");
+    ASSERT_NE(view, nullptr);
+    running->core->viewService().setActiveImageViewControl(view);
+    settle();
+
+    // Nothing is asked of the person between the launch and the Apply: a question shown is read, refused and named.
+    auto asked = std::make_shared<QStringList>();
+    const std::shared_ptr<an::tests::app::WindowPoll> questions = an::tests::app::answerWhenShown(
+        [asked](QWidget* widget) {
+            auto* const dialog = qobject_cast<QDialog*>(widget);
+            if (dialog == nullptr || !dialog->isVisible())
+            {
+                return false;
+            }
+            QString text;
+            if (auto* const box = qobject_cast<QMessageBox*>(dialog))
+            {
+                text = box->text();
+            }
+            asked->append(dialog->metaObject()->className() + QStringLiteral(": ") + dialog->windowTitle() +
+                          QStringLiteral(" - ") + text);
+            dialog->reject();
+            return true;
+        },
+        true);
+    ASSERT_TRUE(running->core->processLaunch().launch(id)) << "the shell refused to launch the extension";
+    an::ui::observatory::TaskPresenter* const presenter = window->taskPresenter();
+    ASSERT_NE(presenter, nullptr);
+    QPointer<TopLevelProcessBaseControl> process;
+    ASSERT_TRUE(an::tests::app::processEventsUntil(
+        [&]() {
+            for (const Task& task : presenter->model().tasks())
+            {
+                if (task.descriptorId == id && !task.process.isNull())
+                {
+                    process = task.process;
+                }
+            }
+            return !process.isNull();
+        },
+        120000))
+        << "the launch made no task of the window";
+    const Task* const task = presenter->model().taskFor(process.data());
+    ASSERT_NE(task, nullptr);
+    EXPECT_EQ(task->target.data(), view) << "the task is not over the active image";
+    ASSERT_NE(window->taskPage(task->id), nullptr) << "the extension is not a page of the window";
+    ASSERT_NE(process->pageLayout(), nullptr);
+    EXPECT_EQ(process->pageLayout()->tag(), QStringLiteral("extension"));
+
+    // The page's own Apply: a page that previews offers Apply, one that does not offers its OK under the same name.
+    QAbstractButton* apply = nullptr;
+    const auto offered = [&process]() -> QAbstractButton* {
+        if (process.isNull() || process->pageLayout() == nullptr)
+        {
+            return nullptr;
+        }
+        QAbstractButton* const button = process->pageLayout()->footerButton(QDialogButtonBox::Apply);
+        return button != nullptr ? button : process->pageLayout()->footerButton(QDialogButtonBox::Ok);
+    };
+    const auto hostSays = [&process, asked, presenter, &id]() {
+        const auto* const hosted = dynamic_cast<const an::ui::extensions::ExtensionHostedProcess*>(process.data());
+        if (hosted == nullptr)
+        {
+            std::string seen;
+            for (const Task& each : presenter->model().tasks())
+            {
+                seen += each.descriptorId + "=" +
+                        (each.process.isNull() ? std::string("gone") : each.process->metaObject()->className()) + " ";
+            }
+            return "the process is no hosted one (" +
+                   (process.isNull() ? std::string("gone") : std::string(process->metaObject()->className())) +
+                   "); tasks " + seen + "; asked " + asked->join(QStringLiteral(" | ")).toStdString() + "; run " +
+                   (process.isNull() ? std::string() : process->runState().text.toStdString()) + "; id " + id;
+        }
+        return "ready " + std::to_string(hosted->hostReady()) + ", failed " + std::to_string(hosted->hostFailed()) +
+               ", starting " + std::to_string(hosted->isStarting()) + ": " +
+               hosted->startingText().join(QStringLiteral(" / ")).toStdString() + "; asked " +
+               asked->join(QStringLiteral(" | ")).toStdString() + "; run " + process->runState().text.toStdString();
+    };
+    ASSERT_TRUE(an::tests::app::processEventsUntil(
+        [&]() {
+            apply = offered();
+            return apply != nullptr && apply->isEnabled();
+        },
+        90000))
+        << "the page never offered Apply: " << hostSays();
+    apply->click();
+    EXPECT_TRUE(an::tests::app::processEventsUntil([view]() { return view->viewHistory()->hasUndo(); }, 60000))
+        << "the extension's Apply is not a step of the image's history";
+    EXPECT_NEAR(an::tests::app::viewSample(*view), 0.75, 1e-4) << "the image is not the extension's answer";
+    EXPECT_TRUE(asked->isEmpty()) << "the launch asked: " << asked->join(QStringLiteral(" | ")).toStdString();
+    questions->ended = true;
+
+    if (!process.isNull())
+    {
+        process->close();
+    }
+    settle();
+    running->core->viewService().removeViewControl(view, true);
+    settle();
+    window->close();
+    const an::Status shut = stopObservatory(std::move(running));
+    EXPECT_TRUE(shut.ok()) << shut.message();
 }
 
 } // namespace an::tests::observatory

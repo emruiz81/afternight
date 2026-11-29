@@ -4435,6 +4435,18 @@ ExtensionHostedProcess* ExtensionHostLaunchCoordinator::openStartingPage(const s
     return page;
 }
 
+ExtensionHostedProcess* ExtensionHostLaunchCoordinator::startingPageOver(const std::string& descriptor_id,
+                                                                         const ImageViewControl* control) const
+{
+    const auto found = starting_pages_.find(descriptor_id);
+    if (found == starting_pages_.end() || control == nullptr)
+    {
+        return nullptr;
+    }
+    auto* const page = qobject_cast<ExtensionHostedProcess*>(found->second.data());
+    return page != nullptr && page->processTarget() == control ? page : nullptr;
+}
+
 ExtensionHostedProcess* ExtensionHostLaunchCoordinator::takeStartingPage(const std::string& descriptor_id,
                                                                          ImageViewControl* control)
 {

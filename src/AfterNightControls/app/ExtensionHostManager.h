@@ -840,6 +840,14 @@ public:
                                              const ExtensionCapabilities& capabilities, ImageViewControl* control,
                                              const std::string& sdk_backend = "runtime");
 
+    /// The page `openStartingPage` made, still waiting over `control` for the launch that starts into it; null when
+    /// none waits there. The page stays the coordinator's to hand to that launch.
+    ///
+    /// @param descriptor_id the process's descriptor.
+    /// @param control the image the launch is of.
+    [[nodiscard]] ExtensionHostedProcess* startingPageOver(const std::string& descriptor_id,
+                                                           const ImageViewControl* control) const;
+
     /// How long a launch's parameter schema read may run before the launch is refused, unless a caller states another:
     /// the bound on a host runtime's start, since the read starts one and ends when its host exits.
     static constexpr int kDefaultParameterSchemaReadBoundMs = 60000;

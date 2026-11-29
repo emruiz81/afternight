@@ -21,6 +21,11 @@
 class GlobalSettingsPersistence;
 class ImageViewControl;
 
+namespace an::ui
+{
+class IViewAttachment;
+} // namespace an::ui
+
 namespace an::ui::extensions
 {
 class ExtensionHostLaunchCoordinator;
@@ -121,6 +126,11 @@ public:
     /// otherwise, and the preparation shows its window.
     [[nodiscard]] an::ui::extensions::ExtensionHostedProcess* openStartingPage(const std::string& processId,
                                                                                ImageViewControl* target);
+
+    /// The page `openStartingPage` made for a process, still waiting over `target` for the launch that follows the
+    /// preparation and starts into it, as the view holds it attached; null when none waits there.
+    [[nodiscard]] const an::ui::IViewAttachment* startingPageOver(const std::string& processId,
+                                                                  const ImageViewControl* target) const;
 
     /// The titles of the extensions' window's pages: the installed extensions' status, the manager, and the manager's
     /// two tabs.

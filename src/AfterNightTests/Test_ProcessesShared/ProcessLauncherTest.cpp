@@ -352,6 +352,38 @@ TEST(ProcessLauncherTest, TheSameProcessAttachedUnderItsOwnNameIsRefused)
     EXPECT_EQ(openedProcessWindows()[0].className, "GammaCorrectionProcess");
 }
 
+// A launch that starts into a process already attached to its view - the page an extension's process showed over the
+// image while its environment was prepared - reads the view without it: no other process of its kind is attached and
+// the guards admit it. A process beside it still counts, and one under another name is no page of this launch.
+TEST(ProcessLauncherTest, ALaunchThatStartsIntoAnAttachedPageReadsTheViewWithoutIt)
+{
+    const RegistrySnapshot snapshot;
+    std::unique_ptr<ProcessTestContext> context = openProcessContext();
+    ASSERT_NE(context, nullptr);
+    const InstalledContext installed(*context);
+    const an::tests::processes::shared::ClosesOpenedWindows closesWindows;
+    ViewHandle view = activeView(*context);
+    const ProcessDescriptor descriptor = descriptorOf("Waiting Page");
+    ProcessHandle page = attachProcess(*view, "Waiting Page");
+
+    const LaunchGuardInput plain = an::ui::process_registry::launchGuardInputFor(descriptor, view.get());
+    EXPECT_TRUE(plain.has_same_process_attached);
+    EXPECT_FALSE(an::ui::process_registry::evaluateSingleImageLaunchGuards(descriptor, plain).ok());
+    const LaunchGuardInput into = an::ui::process_registry::launchGuardInputFor(descriptor, view.get(), page.get());
+    EXPECT_FALSE(into.has_same_process_attached) << "the page the launch starts into is another of its kind";
+    EXPECT_EQ(into.attached_process_count, 0);
+    EXPECT_TRUE(an::ui::process_registry::evaluateSingleImageLaunchGuards(descriptor, into).ok());
+
+    ProcessHandle beside = attachProcess(*view, "Gaussian Blur");
+    const LaunchGuardInput both = an::ui::process_registry::launchGuardInputFor(descriptor, view.get(), page.get());
+    EXPECT_FALSE(both.has_same_process_attached);
+    EXPECT_EQ(both.attached_process_count, 1) << "the process beside the page was left out";
+    const LaunchGuardInput elsewhere =
+        an::ui::process_registry::launchGuardInputFor(descriptor, view.get(), beside.get());
+    EXPECT_TRUE(elsewhere.has_same_process_attached) << "a process of another name stood for the page";
+    EXPECT_EQ(elsewhere.attached_process_count, 2);
+}
+
 // Crop needs its view to itself: it is refused beside another process, and while it is attached no other process
 // opens on its view - the attached window answers from its descriptor, as the launcher does.
 TEST(ProcessLauncherTest, AProcessThatNeedsTheViewToItselfIsHeldOnBothSides)

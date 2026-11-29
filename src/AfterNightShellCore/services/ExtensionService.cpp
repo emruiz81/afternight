@@ -25,6 +25,7 @@
 #include "app/SharedBufferManager.h"
 #include "controls/GlobalSettingsPersistence.h"
 #include "controls/ImageSelectorTooltipBuilder.h"
+#include "controls/ExtensionHostedProcess.h"
 #include "controls/ImageViewControl.h"
 #include "controls/ImageViewControlManager.h"
 #include "controls/settings/ExtensionStatusPage.h"
@@ -1568,6 +1569,12 @@ an::ui::extensions::ExtensionHostedProcess* ExtensionService::openStartingPage(c
     }
     return m_impl->launches->openStartingPage(processId, descriptor->display_name, facts->second.capabilities, target,
                                               facts->second.sdkBackend);
+}
+
+const an::ui::IViewAttachment* ExtensionService::startingPageOver(const std::string& processId,
+                                                                  const ImageViewControl* target) const
+{
+    return m_impl->launches != nullptr ? m_impl->launches->startingPageOver(processId, target) : nullptr;
 }
 
 QString ExtensionService::statusPageTitle()

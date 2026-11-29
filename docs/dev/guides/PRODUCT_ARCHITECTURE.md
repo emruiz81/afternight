@@ -3156,8 +3156,11 @@ of each process, `ExtensionService::openStartingPage`, and the coordinator makes
 launch after the preparation starts its session into; closing the page stops the preparation, and a page no session was
 started into closes) - its body headed by a quiet row: a turning arc, "Starting" and the process's name, and under them
 what the preparation does and how far the host has come, a line a step (`ExtensionHostedSession::StartStep`: its host
-started, the extension loaded). The parameters kept from the
-package's discovery are drawn at once, disabled with the target, the tool's configuration, Reset and Apply
+started, the extension loaded). The launch after the preparation reads its guards over the image without that page,
+which is attached to it already and is the launch's own process, not a second of its kind (`launchGuardInputFor` with
+the process it starts into, given the shell's launch by `ExtensionService::startingPageOver`);
+`ExtensionThroughTheShell.*` launches an installed package through the shell into the full host. The parameters kept
+from the package's discovery are drawn at once, disabled with the target, the tool's configuration, Reset and Apply
 (`ExtensionNativeProcessWindow::setControlsEnabled`, `acceptsRuns`) until the host is ready. A host that fails - it
 crashed, stopped answering, or went when neither the application nor the extension asked it to, which for a hosted
 session is a failure (`endOf`) - leaves the process: every request on its way is answered with why, so a run ends and

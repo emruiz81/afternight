@@ -323,8 +323,11 @@ bool ProcessLaunchService::launch(const std::string& processId)
         return true;
     }
 
-    // The guards read the view as the menu's action state and the launcher read it.
-    const LaunchGuardInput launchGuardInput = launchGuardInputFor(*descriptor, control);
+    // The guards read the view as the menu's action state and the launcher read it. A launch that follows an
+    // extension's preparation starts into the page the preparation showed over the image, which is attached to it
+    // already: that page is this launch's process, not another of its kind.
+    const LaunchGuardInput launchGuardInput =
+        launchGuardInputFor(*descriptor, control, m_core.extensions().startingPageOver(processId, control));
     const auto launchGuard = evaluateSingleImageLaunchGuards(*descriptor, launchGuardInput);
     if (!launchGuard.ok())
     {

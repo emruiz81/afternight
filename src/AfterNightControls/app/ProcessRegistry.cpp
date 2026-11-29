@@ -4,6 +4,7 @@
 #include "stdafx.hpp"
 #include "ProcessRegistry.h"
 
+#include "controls/ImageViewCompanions.h"
 #include "controls/ImageViewControl.h"
 
 #include <AfterNightEngine/Image/ImageDescriptor.h>
@@ -200,6 +201,28 @@ LaunchGuardInput launchGuardInputFor(const ProcessDescriptor& descriptor, const 
     input.has_same_process_attached = !process_name.empty() && view->hasProcessAttached(process_name);
     input.has_process_with_exclusive_access_attached = view->hasProcessWithExclusiveAccessAttached();
     input.attached_process_count = static_cast<int>(view->numOfAttachedProcesses());
+    return input;
+}
+
+LaunchGuardInput launchGuardInputFor(const ProcessDescriptor& descriptor, const ImageViewControl* view,
+                                     const an::ui::IViewAttachment* startsInto)
+{
+    LaunchGuardInput input = launchGuardInputFor(descriptor, view);
+    const std::string& process_name =
+        !descriptor.process_name.empty() ? descriptor.process_name : descriptor.display_name;
+    // A view holds one process of a name: when the one of this name is the process the launch starts into, the view
+    // holds no other of its kind.
+    if (startsInto == nullptr || !input.has_same_process_attached || startsInto->attachmentName() != process_name)
+    {
+        return input;
+    }
+    input.has_same_process_attached = false;
+    input.attached_process_count = (std::max)(0, input.attached_process_count - 1);
+    // What is attached besides it holds the image alone only when something is attached besides it.
+    if (startsInto->requiresExclusiveAccess() && input.attached_process_count == 0)
+    {
+        input.has_process_with_exclusive_access_attached = false;
+    }
     return input;
 }
 

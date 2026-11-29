@@ -17,6 +17,11 @@
 
 class ImageViewControl;
 
+namespace an::ui
+{
+class IViewAttachment;
+} // namespace an::ui
+
 namespace an::ui::process_registry
 {
 
@@ -150,6 +155,19 @@ AFTERNIGHTCONTROLS_API LaunchGuardResult evaluateProcessAvailability(const Proce
 /// @return the guards' input; a null view, or one that shows no image, has no active image.
 AFTERNIGHTCONTROLS_API LaunchGuardInput launchGuardInputFor(const ProcessDescriptor& descriptor,
                                                             const ImageViewControl* view);
+
+/// What the guards read of a view for a launch that starts into a process already attached to it - the page an
+/// extension's process showed over the image while its environment was prepared. That page is the launch's own
+/// process, not another of its kind: it is left out of what is attached.
+///
+/// @param descriptor the process's descriptor.
+/// @param view the view, or null for none.
+/// @param startsInto the attached process the launch starts into, or null for none; one attached under another name,
+///        or not attached to the view, changes nothing.
+/// @return the guards' input, as the view stands without `startsInto`.
+AFTERNIGHTCONTROLS_API LaunchGuardInput launchGuardInputFor(const ProcessDescriptor& descriptor,
+                                                            const ImageViewControl* view,
+                                                            const an::ui::IViewAttachment* startsInto);
 
 class AFTERNIGHTCONTROLS_API ProcessRegistry
 {
