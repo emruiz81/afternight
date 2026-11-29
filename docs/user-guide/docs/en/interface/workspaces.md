@@ -91,7 +91,8 @@ workspace:
 - **Close Workspace**.
 
 The **Window** menu holds the same commands for the current workspace: the one on screen in the main window, or the
-one whose window you used last.
+one whose window you used last. Under them it lists every workspace by its name, the current one checked: choose one
+to go to it.
 
 ### Rename a workspace
 

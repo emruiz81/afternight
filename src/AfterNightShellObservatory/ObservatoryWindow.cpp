@@ -416,6 +416,9 @@ struct ObservatoryWindow::Impl
     // The workspaces whose layout a maximize locked, each unlocked again by its own restore: one the person locked is
     // not among them.
     std::set<QString> unlockWhenRestored;
+    // The Window menu's list of the workspaces: the separator it starts after, and its entries as last listed.
+    QPointer<QAction> workspaceList;
+    std::vector<QPointer<QAction>> workspaceEntries;
     bool darkMode = false;
     bool terminating = false;
     int batchThreads = 0;
@@ -3209,6 +3212,36 @@ void ObservatoryWindow::moveViewToWorkspace(ImageViewControl& view, const QStrin
     updateRail();
 }
 
+void ObservatoryWindow::listWorkspacesIn(QMenu& menu)
+{
+    Impl& impl = *m_impl;
+    for (const QPointer<QAction>& listed : impl.workspaceEntries)
+    {
+        delete listed.data();
+    }
+    impl.workspaceEntries.clear();
+    if (impl.workspaceList.isNull() || !impl.workspaces)
+    {
+        return;
+    }
+    // The entries go after the separator that starts the list, before whatever follows it.
+    const QList<QAction*> entries = menu.actions();
+    const qsizetype start = entries.indexOf(impl.workspaceList.data());
+    QAction* const before = start >= 0 && start + 1 < entries.size() ? entries.at(start + 1) : nullptr;
+    const QString current = impl.workspaces->current();
+    for (const an::ui::shell::Workspace& workspace : impl.workspaces->model().workspaces())
+    {
+        auto* const entry = new QAction(QString(workspace.name).replace(QLatin1Char('&'), QStringLiteral("&&")), &menu);
+        entry->setObjectName(QStringLiteral("windowMenuWorkspace"));
+        entry->setCheckable(true);
+        entry->setChecked(workspace.id == current);
+        const QString id = workspace.id;
+        QObject::connect(entry, &QAction::triggered, this, [this, id]() { showWorkspace(id); });
+        menu.insertAction(before, entry);
+        impl.workspaceEntries.emplace_back(entry);
+    }
+}
+
 void ObservatoryWindow::updateWorkspaceActions()
 {
     Impl& impl = *m_impl;
@@ -3538,6 +3571,10 @@ void ObservatoryWindow::bindShellActions()
         window->addAction(actions.action(ids::kRenameWorkspace));
         window->addAction(actions.action(ids::kMoveWorkspaceToNewWindow));
         window->addAction(actions.action(ids::kCloseWorkspace));
+        // The workspaces follow, listed anew each time the menu opens - from the menu bar or All menus, which hold
+        // the same menu.
+        impl.workspaceList = window->addSeparator();
+        QObject::connect(window, &QMenu::aboutToShow, this, [this, window]() { listWorkspacesIn(*window); });
     }
     updateWorkspaceActions();
 

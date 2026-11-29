@@ -409,6 +409,9 @@ private:
     bool closeViewsOf(const QString& id);
     void lockWorkspace(const QString& id, bool locked);
     void moveViewToWorkspace(ImageViewControl& view, const QString& id);
+    /// Lists the workspaces in the Window menu, anew: each by its name, the current one checked, showing it when
+    /// chosen.
+    void listWorkspacesIn(QMenu& menu);
     /// Goes to an image: its workspace shown - the place of the views for one that floats - and the image the active
     /// one.
     void goToImage(ImageViewControl& view);

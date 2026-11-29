@@ -2433,7 +2433,8 @@ goes to Home for an image no longer open only from the place of the views, since
 with no image open and sent the window there from the hub or a task's page. A
 workspace left with no docked view closes, unless it is the only one; New Workspace adds "Workspace N" and shows it. The
 tab's menu adds Move to Workspace after Float - the other workspaces, a separator, New Workspace - and the person
-follows the view. A locked workspace keeps its views: Move to Workspace is withdrawn there; a locked workspace is still
+follows the view. The Window menu lists the workspaces after their entries, made anew each time it opens
+(`listWorkspacesIn`), the current one checked; choosing one shows it. A locked workspace keeps its views: Move to Workspace is withdrawn there; a locked workspace is still
 offered as a destination, the way in that a drop is not. The new workspace a view moves to is locked after the move
 when layouts are locked by default (`interface/lockLayoutByDefault`), as New Workspace's is. Rename asks for the name in `workspaces/RenameWorkspaceDialog`. Move to New Window shows the workspace
 in `workspaces/WorkspaceWindow`, titled with its name, a header of layout icons over its page; activated, it makes its

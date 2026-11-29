@@ -301,6 +301,65 @@ TEST_F(Workspaces, TheWindowMenuIsOfferedWhereverItsEntriesAct)
     EXPECT_TRUE(windowMenu->menuAction()->isEnabled());
 }
 
+// The Window menu lists the workspaces after their entries, each by its name and the current one checked, as it stands
+// each time the menu opens; choosing one shows it, from a workspace as from Home.
+TEST_F(Workspaces, TheWindowMenuListsTheWorkspaces)
+{
+    ImageViewControl* const there = openView(QStringLiteral("workspaces-window-list-first"));
+    ASSERT_NE(there, nullptr);
+    const QString first = host().ids().front();
+    const QString second = newWorkspace();
+    ImageViewControl* const here = openView(QStringLiteral("workspaces-window-list-second"));
+    ASSERT_NE(here, nullptr);
+    ASSERT_EQ(host().workspaceOf(*here), second);
+    QMenu* const windowMenu = window().menuBarOnAlt().menu("menuWindow");
+    ASSERT_NE(windowMenu, nullptr);
+    const auto listed = [windowMenu]() {
+        emit windowMenu->aboutToShow();
+        std::vector<QAction*> entries;
+        for (QAction* const entry : windowMenu->actions())
+        {
+            if (entry->objectName() == QStringLiteral("windowMenuWorkspace"))
+            {
+                entries.push_back(entry);
+            }
+        }
+        return entries;
+    };
+
+    std::vector<QAction*> entries = listed();
+    ASSERT_EQ(entries.size(), 2u) << "the Window menu does not list the workspaces";
+    EXPECT_EQ(entries[0]->text(), host().workspaceName(first));
+    EXPECT_EQ(entries[1]->text(), host().workspaceName(second));
+    EXPECT_FALSE(entries[0]->isChecked());
+    EXPECT_TRUE(entries[1]->isChecked()) << "the current workspace is not checked";
+    const QList<QAction*> all = windowMenu->actions();
+    EXPECT_GT(all.indexOf(entries[0]), all.indexOf(window().shellActions().action(shellIds::kCloseWorkspace)))
+        << "the list does not follow the workspace's entries";
+
+    entries[0]->trigger();
+    settle();
+    EXPECT_TRUE(window().isWorkspaceShown());
+    EXPECT_EQ(host().shown(), first);
+
+    // Renamed, a workspace is listed under its new name, and the list is made anew rather than added to.
+    ASSERT_TRUE(host().model().rename(second, QStringLiteral("Masters & flats")));
+    entries = listed();
+    ASSERT_EQ(entries.size(), 2u);
+    EXPECT_EQ(entries[1]->text(), QStringLiteral("Masters && flats"));
+    EXPECT_TRUE(entries[0]->isChecked());
+    EXPECT_FALSE(entries[1]->isChecked());
+
+    window().showHome();
+    settle();
+    entries = listed();
+    ASSERT_EQ(entries.size(), 2u);
+    entries[1]->trigger();
+    settle();
+    EXPECT_TRUE(window().isWorkspaceShown()) << "a workspace chosen from Home was not shown";
+    EXPECT_EQ(host().shown(), second);
+}
+
 // A view moved by its tab's menu goes to the workspace named there - a new one, at first - which is shown; each dock
 // area holds its own. Move to Workspace follows Float and lists the other workspaces, a separator and New Workspace.
 TEST_F(Workspaces, AViewMovesByTheTabMenuAndEachDockAreaListsItsOwn)
