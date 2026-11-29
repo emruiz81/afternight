@@ -25,7 +25,13 @@ git commit -s
 ```
 
 The name and address in the line are those of your commit's author. A pull request whose commits are not signed off
-is not merged.
+is not merged: `build/scripts/tools/check_signoff.py` reads them on every pull request, and you can run it before you
+push. A commit already pushed without the line is not rewritten; sign it off in a later commit of your own, one line
+for each commit, naming its whole hash:
+
+```text
+I, Your Name <you@example.org>, hereby add my Signed-off-by to this commit: <the commit's hash>
+```
 
 ## Tests first
 

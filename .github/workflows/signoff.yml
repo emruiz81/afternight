@@ -1,0 +1,35 @@
+name: Sign-off
+
+# Holds every commit of a pull request to its author's Signed-off-by line, which CONTRIBUTING.md asks of every commit
+# under the Developer Certificate of Origin. A commit pushed without it is signed off by its author in a later commit
+# of the same pull request, as check_signoff.py says. It runs on every pull request whatever the pull request touches.
+
+on:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: signoff-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  signoff:
+    name: Sign-off
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+
+      - name: Test the sign-off check
+        run: python3 build/scripts/tools/check_signoff_test.py
+
+      - name: Check every commit of the pull request is signed off
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: python3 build/scripts/tools/check_signoff.py --range "$BASE_SHA..$HEAD_SHA"
