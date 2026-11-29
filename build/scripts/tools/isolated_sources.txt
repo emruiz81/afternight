@@ -1551,6 +1551,7 @@ sources Test_ControlsDialogs
     unit     src/AfterNightTests/fixtures/common/FixtureImage.cpp
     unit     src/AfterNightTests/fixtures/common/RawPolicyCases.cpp
     header   src/AfterNightControls/controls/ImageStatisticsFigures.h
+    header   src/AfterNightControls/controls/settings/SettingsSearchTable.h
     header   src/AfterNightTests/Test_ControlsDialogs/DialogsTestSupport.h
     header   src/AfterNightTests/Test_ControlsSession/ControlsSessionTestSupport.h
     header   src/AfterNightTests/Test_ControlsViewer/ControlsViewerTestSupport.h
@@ -2708,6 +2709,8 @@ sources Test_ShellObservatory
     unit     src/AfterNightTests/Test_ShellObservatory/ExtensionManagerTest.cpp
     unit     src/AfterNightTests/Test_ShellObservatory/ShellUiInventoryTest.cpp
     unit     src/AfterNightTests/Test_ShellObservatory/TaskHelpTest.cpp
+    header   src/AfterNightControls/controls/settings/SettingsSearchTable.h
+    header   src/AfterNightShellCore/commands/CommandProviders.h
     header   src/AfterNightShellCore/services/ExtensionService.h
     header   src/AfterNightShellCore/services/RecentProcessesModel.h
     header   src/AfterNightControls/app/ExtensionViewRequests.h
@@ -3149,6 +3152,7 @@ sources Test_ShellParity
     header   src/AfterNightControls/app/AfterNightExtensionProtocol.h
     header   src/AfterNightControls/app/ExtensionManager.h
     header   src/AfterNightControls/app/ProcessMenuState.h
+    header   src/AfterNightControls/controls/settings/SettingsSearchTable.h
     header   src/AfterNightControls/theme/ComponentParts.h
     header   src/AfterNightExtensionProtocol/AfterNightExtensionProtocol.h
     header   src/AfterNightExtensionProtocol/AfterNightExtensionProtocolExport.h
@@ -6484,6 +6488,7 @@ sources Test_ProcessFramework
     header   src/AfterNightControls/controls/TopLevelProcessBaseControl.h
     header   src/AfterNightControls/controls/ProcessPresentation.h
     header   src/AfterNightControls/controls/ProcessLaunchScope.h
+    header   src/AfterNightControls/controls/settings/SettingsSearchTable.h
     header   src/AfterNightProcesses/app/ProcessLauncher.h
     header   src/AfterNightControls/controls/TypedProcessControl.h
     header   src/AfterNightControls/controls/ViewControlMode.h
