@@ -47,6 +47,7 @@
 #include <QSpacerItem>
 #include <QSplitter>
 #include <QTabWidget>
+#include <QTextDocument>
 #include <QTimer>
 
 #include <algorithm>
@@ -721,6 +722,8 @@ struct ProcessPageLayout::Impl : public QObject
     std::function<void()> jobListener;
     ProcessRunState run;
     QString message;
+    // The process's description as it was told, which the title's tooltip shows.
+    QString describedAs;
 
     // ---- Building
 
@@ -1931,12 +1934,15 @@ void ProcessPageLayout::setDescription(const QString& description)
     {
         return;
     }
-    m_impl->header->title->setToolTip(description);
+    m_impl->describedAs = description;
+    // A description may be an extension's: one that looks like markup is shown as it is written.
+    m_impl->header->title->setToolTip(
+        Qt::mightBeRichText(description) ? Qt::convertFromPlainText(description, Qt::WhiteSpaceNormal) : description);
 }
 
 QString ProcessPageLayout::description() const
 {
-    return m_impl->header != nullptr ? m_impl->header->title->toolTip() : QString();
+    return m_impl->header != nullptr ? m_impl->describedAs : QString();
 }
 
 void ProcessPageLayout::setCategory(const QString& category)

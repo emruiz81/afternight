@@ -518,6 +518,31 @@ TEST_F(HostedProcess, ACancelledApplyCommitsNothing)
     EXPECT_EQ(m_controller->running_session.state, ExtensionHostSessionState::Active);
 }
 
+// What a host says of a frame that failed is shown as it is written and no longer than a reason is: a detail of
+// markup thousands of characters long is said as the start of it, plainly, in the page's banner.
+TEST_F(HostedProcess, AFailedFramesReasonIsShownPlainlyAndBounded)
+{
+    open(true, QCborArray{strengthParam()});
+    describe(QCborArray{strengthParam()});
+    const std::optional<ExtensionProtocolMessage> request = m_host->next("execution.preview", pumper());
+    ASSERT_TRUE(request.has_value());
+    const std::string detail = "<table><tr><td>" + std::string(5000, 'x') + "</td></tr></table>";
+    m_host->answerWith(request->request_id, "preview", "failed", detail);
+    ASSERT_TRUE(pumpFor([this]() { return m_process->processMessage().contains(QStringLiteral("<table>")); }))
+        << m_process->processMessage().toStdString();
+    EXPECT_LT(m_process->processMessage().size(), 600) << "the host's failure text was shown whole";
+    bool shown = false;
+    for (QLabel* label : m_process->findChildren<QLabel*>())
+    {
+        if (label->text().contains(QStringLiteral("<table>")))
+        {
+            shown = true;
+            EXPECT_EQ(label->textFormat(), Qt::PlainText) << label->objectName().toStdString() << " lays out markup";
+        }
+    }
+    EXPECT_TRUE(shown) << "the host's failure text is in no label";
+}
+
 TEST_F(HostedProcess, ARefusedDescriptionShowsItsReasonAndNoControl)
 {
     open(false, QCborArray{strengthParam()});

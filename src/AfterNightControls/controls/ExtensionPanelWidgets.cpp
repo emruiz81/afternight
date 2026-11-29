@@ -46,6 +46,7 @@
 #include <QTextCursor>
 #include <QToolButton>
 #include <QVariant>
+#include <QTextDocument>
 
 #include <algorithm>
 #include <cmath>
@@ -238,6 +239,7 @@ QLabel* createFieldLabel(const QString& text, QWidget* parent)
 {
     auto* label = new QLabel(parent);
     label->setObjectName(QString::fromLatin1(kFieldLabelObjectName));
+    label->setTextFormat(Qt::PlainText);
     label->setWordWrap(false);
     label->setAlignment(Qt::AlignLeft | Qt::AlignVCenter);
     label->setText(text.trimmed());
@@ -1775,6 +1777,7 @@ BuiltNode buildStatusWidget(const QCborMap& node_map, QWidget* parent)
 
     auto* text_label = new QLabel(node.widget);
     text_label->setObjectName(QString::fromLatin1(kStatusTextObjectName));
+    text_label->setTextFormat(Qt::PlainText);
     text_label->setTextInteractionFlags(Qt::TextSelectableByMouse);
     text_label->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
     row_layout->addWidget(text_label, 1, Qt::AlignVCenter);
@@ -1920,7 +1923,7 @@ void applyCommonNodeProperties(QWidget* widget, const QCborMap& node_map)
     const QString tooltip = readOptionalString(node_map, "tooltip");
     if (!tooltip.isEmpty())
     {
-        widget->setToolTip(tooltip);
+        widget->setToolTip(an::ui::extensions::panel_widgets::plainToolTip(tooltip));
     }
 
     const bool configured_visible = readOptionalBool(node_map, "visible", true);
@@ -2126,7 +2129,7 @@ bool applyCommonPatch(QWidget* widget, const QString& property_name, const QCbor
     }
     if (property_name == QStringLiteral("tooltip") && value.isString())
     {
-        widget->setToolTip(value.toString());
+        widget->setToolTip(an::ui::extensions::panel_widgets::plainToolTip(value.toString()));
         return true;
     }
 
@@ -2156,6 +2159,11 @@ namespace an::ui::extensions::panel_widgets
 {
 
 using an::ui::extensions::ExtensionUiPatchOperation;
+
+QString plainToolTip(const QString& text)
+{
+    return Qt::mightBeRichText(text) ? Qt::convertFromPlainText(text, Qt::WhiteSpaceNormal) : text;
+}
 
 QWidget* buildWidget(const PanelNode& node, QWidget* parent, WidgetIndex* index, std::string* error)
 {

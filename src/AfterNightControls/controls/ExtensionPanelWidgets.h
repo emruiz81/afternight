@@ -60,4 +60,8 @@ void connectWidgets(WidgetIndex& index, const Say& say);
 /// The tokens in force reach the tree's widgets, its root and the layout that holds it.
 void refreshWidgets(const WidgetIndex& index, QWidget* root, QLayout* rootLayout);
 
+/// An extension's tooltip as a tooltip shows it as written: Qt lays out a tooltip that looks like markup as markup,
+/// so text that does is converted to the markup of its own words; any other is given as it is.
+[[nodiscard]] QString plainToolTip(const QString& text);
+
 } // namespace an::ui::extensions::panel_widgets

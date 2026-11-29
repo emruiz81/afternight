@@ -115,6 +115,8 @@ AnCardWidget::AnCardWidget(const QString& title, QWidget* parent) : QFrame(paren
 
     m_headerLabel = new QLabel(this);
     m_headerLabel->setObjectName(QStringLiteral("anCardWidgetHeader"));
+    // A card's title may be an extension's: shown as written, never laid out as markup.
+    m_headerLabel->setTextFormat(Qt::PlainText);
     m_headerLabel->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Maximum);
 
     m_contentWidget = new QWidget(this);

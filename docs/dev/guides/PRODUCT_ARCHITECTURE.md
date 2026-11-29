@@ -3180,6 +3180,16 @@ an action with no id, two values under one id. The description's own form (`pane
 `Fuzz_ConsumerPanel` holds the three readings and the validator to answering, and every description the validator
 accepts to that round trip.
 
+**An extension's text is shown as it is written.** The validator bounds a text and refuses a control character; it
+does not refuse a `<`, which is ordinary in text. What makes the text plain is where it is shown: a `QLabel` and a
+tooltip lay out text that looks like markup as markup, so an `<img>` would have the application open a local or UNC
+path and nested tables would lay out at any size. The panel holds every label it builds to `Qt::PlainText`; the
+components an extension's text reaches (`AnInfoBanner`, `AnCardWidget`, `AnSectionHeader`) and the process window's
+banner and description are plain from their construction, which none of the application's own text in them needed;
+and a tooltip that looks like markup is given as the markup of its own words (`panel_widgets::plainToolTip`,
+`ProcessPageLayout::setDescription`). A host's failure text is cut to 300 characters before it is a reason, as the
+session's own end already cut what it says of a host.
+
 `ExtensionParamPanel` (`controls/ExtensionParamPanel.h`) builds the controls of a description, each kind as the process
 window has always drawn it - the widgets, their names and marks, their layout and the order they are made in, which is
 the order the Tab key follows: a section the reading opened for a parameter is made when that parameter's row is placed,

@@ -59,6 +59,19 @@ std::filesystem::path frameTracePath()
     return named.isEmpty() ? std::filesystem::path() : std::filesystem::path(named.toStdWString());
 }
 
+/// What a host says of a request that failed, as a reason is shown: no longer than the session's own end says of a
+/// host, since it is the host's text and has no bound of its own.
+[[nodiscard]] std::string reasonOf(const std::string& detail)
+{
+    constexpr qsizetype kReasonLimit = 300;
+    QString reason = QString::fromStdString(detail).trimmed();
+    if (reason.size() > kReasonLimit)
+    {
+        reason = reason.left(kReasonLimit).trimmed() + QStringLiteral("...");
+    }
+    return reason.toStdString();
+}
+
 /// What a request's answer says when it is not a success, as a status: a cancel is the engine's cancel, so the
 /// framework refuses the run without a word, and so is a request its session's end answered, whose process says why in
 /// its own stopped state; anything else says why.
@@ -73,8 +86,8 @@ an::Status statusOf(const HostedRequest::Answer& answer)
         return an::Status::failure(an::ErrorCode::Cancelled,
                                    answer.error.empty() ? "the extension's host did not answer" : answer.error);
     }
-    return an::Status::failure(an::ErrorCode::InvalidState,
-                               answer.detail.empty() ? "the extension's run failed" : answer.detail);
+    const std::string reason = reasonOf(answer.detail);
+    return an::Status::failure(an::ErrorCode::InvalidState, reason.empty() ? "the extension's run failed" : reason);
 }
 
 /// What an Apply lends its host: the target exported, the destination the host writes and the manual mask, removed

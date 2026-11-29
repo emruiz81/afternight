@@ -894,6 +894,8 @@ void TopLevelProcessBaseControl::initializeModernProcessShell()
 
     auto* processShellHeaderDescription = new QLabel(processDescription, processShellHeader);
     processShellHeaderDescription->setObjectName(QString::fromUtf8(PROCESS_HEADER_DESCRIPTION_OBJECT_NAME));
+    // A description and a message may be an extension's or a host's: shown as written, never laid out as markup.
+    processShellHeaderDescription->setTextFormat(Qt::PlainText);
     processShellHeaderDescription->setWordWrap(true);
     processShellHeaderDescription->setVisible(!processDescription.isEmpty());
     processShellHeaderDescription->setFont(an::ui::parts::windowHeadingDescriptionFont(tok));
@@ -911,6 +913,7 @@ void TopLevelProcessBaseControl::initializeModernProcessShell()
     bannerLayout->setSpacing(sp.xs);
     auto* processShellInfoBannerMessage = new QLabel(processShellInfoBanner);
     processShellInfoBannerMessage->setObjectName(QString::fromUtf8(PROCESS_BANNER_MESSAGE_OBJECT_NAME));
+    processShellInfoBannerMessage->setTextFormat(Qt::PlainText);
     processShellInfoBannerMessage->setWordWrap(true);
     processShellInfoBannerMessage->setFont(tok.typography.caption);
     bannerLayout->addWidget(processShellInfoBannerMessage);

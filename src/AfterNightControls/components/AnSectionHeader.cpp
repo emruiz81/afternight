@@ -33,11 +33,14 @@ AnSectionHeader::AnSectionHeader(const QString& title, const QString& descriptio
 
     m_titleLabel = new QLabel(textContainer);
     m_titleLabel->setObjectName(QStringLiteral("anSectionHeaderTitle"));
+    // A heading and its line may be an extension's: shown as written, never laid out as markup.
+    m_titleLabel->setTextFormat(Qt::PlainText);
     m_titleLabel->setWordWrap(true);
     textLayout->addWidget(m_titleLabel);
 
     m_descriptionLabel = new QLabel(textContainer);
     m_descriptionLabel->setObjectName(QStringLiteral("anSectionHeaderDescription"));
+    m_descriptionLabel->setTextFormat(Qt::PlainText);
     m_descriptionLabel->setWordWrap(true);
     textLayout->addWidget(m_descriptionLabel);
 

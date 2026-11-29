@@ -58,6 +58,8 @@ AnInfoBanner::AnInfoBanner(const QString& message, const Tone tone, QWidget* par
 
     m_messageLabel = new QLabel(this);
     m_messageLabel->setObjectName(QStringLiteral("anInfoBannerMessage"));
+    // What a banner says is often an extension's or a host's: it is shown as written, never laid out as markup.
+    m_messageLabel->setTextFormat(Qt::PlainText);
     m_messageLabel->setWordWrap(true);
     m_messageLabel->setMinimumWidth(0);
     m_messageLabel->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);

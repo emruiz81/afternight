@@ -82,6 +82,7 @@
 #include "controls/drawing/DrawingDocument.h"
 #include "controls/drawing/DrawingEditQueue.h"
 #include "controls/drawing/DrawingTypes.h"
+#include "controls/ExtensionPanelWidgets.h"
 #include "controls/IAppContext.h"
 #include "controls/ImageViewControl.h"
 #include "controls/ProcessExecution.h"
@@ -190,7 +191,7 @@ void applyTooltip(QWidget* widget, const QString& tooltip)
 {
     if (widget && !tooltip.isEmpty())
     {
-        widget->setToolTip(tooltip);
+        widget->setToolTip(an::ui::extensions::panel_widgets::plainToolTip(tooltip));
     }
 }
 

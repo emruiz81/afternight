@@ -34,6 +34,7 @@
 #include <QSpinBox>
 #include <QStandardItemModel>
 #include <QTabWidget>
+#include <QTextDocumentFragment>
 #include <QVBoxLayout>
 
 #include <gtest/gtest.h>
@@ -379,6 +380,84 @@ QCborMap node(const char* kind, const char* id, QCborMap fields = {}, const QCbo
         fields.insert(QStringLiteral("children"), children);
     }
     return fields;
+}
+
+// An extension's text is plain text wherever the panel shows it - a row's label, a readout, a banner, a section's
+// title, a tooltip - and so is what a patch sets them to: text that opens with a tag is shown as it is written, never
+// laid out as markup, where an <img> would have the application open the path it names and nested tables would lay
+// out at any size.
+TEST(ParamPanel, AnExtensionsTextIsShownAsItIsWritten)
+{
+    const QString markup = QStringLiteral("<img src=\"//server/share/x.png\"><b>bold</b>");
+    const QString patched = QStringLiteral("<table><tr><td>patched</td></tr></table>");
+    const auto asWritten = [](const QString& toolTip) {
+        return QTextDocumentFragment::fromHtml(toolTip).toPlainText();
+    };
+    const auto labelsHolding = [](QWidget& root, const QString& text) {
+        std::vector<QLabel*> holding;
+        for (QLabel* label : root.findChildren<QLabel*>())
+        {
+            if (label->text().contains(text))
+            {
+                holding.push_back(label);
+            }
+        }
+        return holding;
+    };
+
+    ExtensionParamPanel panel;
+    buildFromList(panel,
+                  QJsonArray{
+                      QJsonObject{{"id", "strength"},
+                                  {"type", "float"},
+                                  {"label", markup},
+                                  {"tooltip", markup},
+                                  {"min", 0.0},
+                                  {"max", 1.0},
+                                  {"default", 0.25}},
+                      QJsonObject{{"id", "note_banner"}, {"type", "info"}, {"tone", "warning"}, {"text", markup}},
+                      QJsonObject{{"id", "words"},
+                                  {"type", "value_description_label"},
+                                  {"source", "strength"},
+                                  {"ranges", QJsonArray{QJsonArray{0.0, 0.5, markup}, QJsonArray{0.5, 1.0, "High"}}}},
+                  });
+    const std::vector<QLabel*> built = labelsHolding(panel, markup);
+    EXPECT_GE(built.size(), 3u) << "the label, the banner and the readout";
+    for (QLabel* label : built)
+    {
+        EXPECT_EQ(label->textFormat(), Qt::PlainText) << label->objectName().toStdString() << " lays out markup";
+    }
+    ASSERT_NE(panel.control(QStringLiteral("strength")), nullptr);
+    EXPECT_EQ(asWritten(panel.control(QStringLiteral("strength"))->toolTip()), markup) << "the tooltip lays out markup";
+
+    std::string error;
+    ASSERT_TRUE(panel.applyPatches(
+        {
+            {QStringLiteral("strength"), QStringLiteral("text"), patched},
+            {QStringLiteral("note_banner"), QStringLiteral("text"), patched},
+            {QStringLiteral("strength"), QStringLiteral("tooltip"), patched},
+        },
+        &error))
+        << error;
+    const std::vector<QLabel*> patchedLabels = labelsHolding(panel, patched);
+    EXPECT_GE(patchedLabels.size(), 2u) << "the label and the banner";
+    for (QLabel* label : patchedLabels)
+    {
+        EXPECT_EQ(label->textFormat(), Qt::PlainText) << label->objectName().toStdString() << " lays out markup";
+    }
+    EXPECT_EQ(asWritten(panel.control(QStringLiteral("strength"))->toolTip()), patched);
+
+    // A section's title, from a description's own form.
+    ExtensionParamPanel sections;
+    buildFromCbor(sections, QCborMap{{QStringLiteral("nodes"),
+                                      QCborArray{node("section", "outer", {{QStringLiteral("label"), markup}},
+                                                      {node("float", "amount")})}}});
+    const std::vector<QLabel*> titles = labelsHolding(sections, markup);
+    ASSERT_FALSE(titles.empty()) << "the section's title is in no label";
+    for (QLabel* label : titles)
+    {
+        EXPECT_EQ(label->textFormat(), Qt::PlainText) << label->objectName().toStdString() << " lays out markup";
+    }
 }
 
 TEST(ParamPanel, TabsSectionsAndCollapsiblesNest)

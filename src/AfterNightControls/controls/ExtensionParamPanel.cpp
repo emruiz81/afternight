@@ -197,7 +197,18 @@ void applyTooltip(QWidget* widget, const QString& tooltip)
 {
     if (widget && !tooltip.isEmpty())
     {
-        widget->setToolTip(tooltip);
+        widget->setToolTip(panel_widgets::plainToolTip(tooltip));
+    }
+}
+
+/// Every label of the panel shows its text as written: what a label, a readout, a banner or a title says is the
+/// extension's, and a label lays out text that looks like markup as markup - an <img> would have the application open
+/// the path it names. The components' own labels are plain already; the rows' are made here and in the tree.
+void holdTextPlain(QWidget& panel)
+{
+    for (QLabel* label : panel.findChildren<QLabel*>())
+    {
+        label->setTextFormat(Qt::PlainText);
     }
 }
 
@@ -829,6 +840,7 @@ bool ExtensionParamPanel::setDescription(const ExtensionPanelDescription& descri
     }
     updateReadouts();
     updateConditions();
+    holdTextPlain(*this);
     return true;
 }
 
@@ -2499,10 +2511,11 @@ bool ExtensionParamPanel::applyPatch(const ExtensionPanelPatch& patch, std::stri
         {
             return refuse("is not a text");
         }
-        outer->setToolTip(patch.value.toString());
+        const QString tooltip = panel_widgets::plainToolTip(patch.value.toString());
+        outer->setToolTip(tooltip);
         if (QWidget* control = this->control(patch.id))
         {
-            control->setToolTip(patch.value.toString());
+            control->setToolTip(tooltip);
         }
         return true;
     }
