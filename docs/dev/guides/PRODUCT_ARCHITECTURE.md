@@ -597,8 +597,8 @@ may hold both kinds and a step written under one compression reads under any oth
   over a frame of one pixel, and `AfterNight:HistoryStep:Validity`, the mask's bits, each compressed and written as
   text across the property's cards. A read takes the samples from the image and everything else from the record,
   and refuses an XISF file that has none. The text states the length it expands to, and its stream is inflated into
-  exactly that length and refused when it would give more (`stepCardBytes`, with zlib: `qUncompress` grows past the
-  length it is told), because a step comes from a project's folder, which may have come from anyone: a few kilobytes
+  exactly that length and refused when it would give more (`stepCardBytes`, with zlib: Qt's own uncompress grows past
+  the length it is told), because a step comes from a project's folder, which may have come from anyone: a few kilobytes
   that state a byte would otherwise become gigabytes on a worker before being refused. The record is the engine's own
   snapshot rather than a second encoding of
   the metadata in the product, so a field the engine adds to an image's metadata is in a step without a change
