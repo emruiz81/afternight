@@ -22,6 +22,7 @@
 #include <QFileInfo>
 #include <QMetaObject>
 #include <QThreadPool>
+#include <QTimer>
 #include <QUuid>
 
 #include <algorithm>
@@ -1844,7 +1845,8 @@ void ImageHistoryTracker::enterHome(an::ui::history::HistoryHome home, const an:
             // does not read. Either is kept aside, whole.
             const bool unreadable = indexThere && !contents->index.has_value();
             const bool changed = contents->index.has_value() && contents->index->identity.has_value() &&
-                                 contents->identity != contents->index->identity;
+                                 (!contents->identity.has_value() ||
+                                  !an::ui::history::sameFile(*contents->index->identity, *contents->identity));
             if (unreadable || changed)
             {
                 if (!setHistoryAside(where.directory))
@@ -2429,10 +2431,14 @@ void ImageHistoryTracker::publishIndex()
 
 void ImageHistoryTracker::refreshFileIdentity()
 {
-    const std::uint64_t read = ++m_IdentityReads;
+    readFileIdentityAfterSave(++m_IdentityReads, 1);
+}
+
+void ImageHistoryTracker::readFileIdentityAfterSave(const std::uint64_t read, const int attempt)
+{
     const QString path = m_SavedFile;
     const std::shared_ptr<ImageHistoryTracker*> self = m_Self;
-    QThreadPool::globalInstance()->start([self, path, read]() {
+    QThreadPool::globalInstance()->start([self, path, read, attempt]() {
         auto identity =
             std::make_shared<std::optional<an::ui::history::FileIdentity>>(an::ui::history::readFileIdentity(path));
         QCoreApplication* application = QCoreApplication::instance();
@@ -2442,13 +2448,35 @@ void ImageHistoryTracker::refreshFileIdentity()
         }
         QMetaObject::invokeMethod(
             application,
-            [self, identity, read]() {
+            [self, identity, read, attempt, path]() {
                 // A later save's reading is the one that counts.
-                if (*self != nullptr && (*self)->m_IdentityReads == read)
+                if (*self == nullptr || (*self)->m_IdentityReads != read)
                 {
-                    (*self)->m_FileIdentity = *identity;
-                    (*self)->publishIndex();
+                    return;
                 }
+                if (!identity->has_value())
+                {
+                    // A file that cannot be read just after its save - held by a scanner, still being written - is read
+                    // again a few times; then the identity stated before stays, which no other file matches, rather
+                    // than none, which a later opening would take for any file there.
+                    constexpr int kAttempts = 4;
+                    constexpr int kAgainMs = 400;
+                    if (attempt < kAttempts)
+                    {
+                        QTimer::singleShot(kAgainMs, QCoreApplication::instance(), [self, read, attempt]() {
+                            if (*self != nullptr && (*self)->m_IdentityReads == read)
+                            {
+                                (*self)->readFileIdentityAfterSave(read, attempt + 1);
+                            }
+                        });
+                        return;
+                    }
+                    LOG_WARNING("The identity of '{}' could not be read after its save; the one stated before stays",
+                                QDir::toNativeSeparators(path).toStdString());
+                    return;
+                }
+                (*self)->m_FileIdentity = *identity;
+                (*self)->publishIndex();
             },
             Qt::QueuedConnection);
     });

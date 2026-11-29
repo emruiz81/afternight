@@ -1109,6 +1109,13 @@ TEST_F(ProjectHistory, AFileSavedAheadOfWhatACompactionKeptStaysAheadOfItWhenOpe
     for (const bool withItsViewOpen : {true, false})
     {
         SCOPED_TRACE(withItsViewOpen ? "compacted with its view open" : "compacted with no view open");
+        // Each run starts with no history: the file the first run left is written again with the same bytes, which is
+        // the same file, so the history the first run kept would attach. The first run's last history closes first.
+        if (QFileInfo::exists(homeDirectory()))
+        {
+            ASSERT_TRUE(waitForClosingHistories(homeDirectory(), 30000));
+        }
+        ASSERT_TRUE(QDir(homeDirectory()).removeRecursively());
         const QString file = imageFile();
         std::vector<StepState> states;
         HistoryCompaction toTheStateShown;
@@ -1269,6 +1276,72 @@ TEST_F(ProjectHistory, ChangedFileDetachesItsHistory)
         EXPECT_TRUE(QFileInfo(QDir(detached).filePath(stepFile)).isFile()) << stepFile.toStdString();
     }
     EXPECT_GT(an::ui::history::measureStoredHistory(homeDirectory()).detachedBytes, 0u);
+}
+
+// A file copied with its project to a volume or an archive that keeps times coarsely - FAT and zip to two seconds - is
+// the same file: its history attaches. A time moved by more than such a copy moves it is a file changed, and its
+// history is set aside.
+TEST_F(ProjectHistory, AFileWhoseTimeACopyRoundedKeepsItsHistory)
+{
+    for (const qint64 movedMs : {1500, 5000})
+    {
+        SCOPED_TRACE(movedMs);
+        const QString file = imageFile(QByteArray(4096, 'a'), movedMs == 1500 ? "rounded.fits" : "moved.fits");
+        (void)keepHistory(file, 1u, 0u);
+        {
+            QFile touched(file);
+            ASSERT_TRUE(touched.open(QIODevice::ReadWrite));
+            const QDateTime was = QFileInfo(file).lastModified();
+            ASSERT_TRUE(touched.setFileTime(was.addMSecs(movedMs), QFileDevice::FileModificationTime));
+        }
+        FakeHistoryView view;
+        view.image = makeImage(session(), 8, 6, 1, 500.0f);
+        ImageHistoryTracker tracker(view, session(), nullptr, temporary());
+        tracker.registerInitialStep("opened");
+        const HistoryEntry entry = enter(tracker, home(file));
+        ASSERT_TRUE(entry.entered) << entry.problem.toStdString();
+        if (movedMs == 1500)
+        {
+            EXPECT_TRUE(entry.attached) << "a time a copy rounded set the history aside";
+            EXPECT_FALSE(entry.detached);
+        }
+        else
+        {
+            EXPECT_TRUE(entry.detached) << "a file whose time moved further is taken for the same file";
+        }
+        tracker.waitAllAsyncJobsDone();
+    }
+}
+
+// A save whose file cannot be read just after leaves the identity stated before, read again meanwhile, rather than
+// stating none - which a later opening would take for any file there.
+TEST_F(ProjectHistory, AnIdentityThatCannotBeReadAfterASaveLeavesTheOneBefore)
+{
+    const QString file = imageFile(QByteArray(4096, 'a'));
+    FakeHistoryView view;
+    view.image = makeImage(session(), 8, 6, 1, baseOf(0u));
+    ImageHistoryTracker tracker(view, session(), nullptr, temporary());
+    tracker.registerInitialStep("opened");
+    ASSERT_TRUE(enter(tracker, home(file)).entered);
+    tracker.fileSaved(file);
+    const std::optional<FileIdentity> first = an::ui::history::readFileIdentity(file);
+    ASSERT_TRUE(first.has_value());
+    ASSERT_TRUE(indexSays([&](const HistoryIndex& index) { return index.identity == first; }));
+
+    // The file is not there when its identity is read after the next save.
+    ASSERT_TRUE(QFile::remove(file));
+    tracker.fileSaved(file);
+    QElapsedTimer waited;
+    waited.start();
+    while (waited.elapsed() < 3000)
+    {
+        QCoreApplication::processEvents(QEventLoop::AllEvents, 50);
+    }
+    tracker.waitAllAsyncJobsDone();
+    const std::optional<HistoryIndex> index = readHistoryIndex(homeDirectory());
+    ASSERT_TRUE(index.has_value());
+    EXPECT_TRUE(index->identity.has_value()) << "an identity that could not be read was stated as none";
+    EXPECT_EQ(index->identity, first);
 }
 
 TEST_F(ProjectHistory, AMissingStepFileIsLeftOutAndReported)

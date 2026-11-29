@@ -80,6 +80,14 @@ struct FileIdentity
 /// How much of a file's head its identity digests.
 inline constexpr std::uint64_t kFileIdentityHeadBytes = std::uint64_t{1024u} * 1024u;
 
+/// How far a file's modification time may move and the file stay the same: a copy to FAT or exFAT, or through a zip
+/// archive, keeps times to two seconds at the coarsest.
+inline constexpr qint64 kFileTimeToleranceMs = 2000;
+
+/// Whether a file is the one an identity was read of: the same size and head, and a modification time no further from
+/// the one recorded than a copy may move it.
+[[nodiscard]] AFTERNIGHTCONTROLS_API bool sameFile(const FileIdentity& recorded, const FileIdentity& now);
+
 /// Reads a file's identity. For a worker: it reads the file's first mebibyte.
 ///
 /// @param path the file.

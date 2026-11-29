@@ -274,6 +274,13 @@ struct StoredCompaction
 
 } // namespace
 
+bool sameFile(const FileIdentity& recorded, const FileIdentity& now)
+{
+    const qint64 moved = recorded.modifiedMs > now.modifiedMs ? recorded.modifiedMs - now.modifiedMs
+                                                              : now.modifiedMs - recorded.modifiedMs;
+    return recorded.size == now.size && recorded.headSha256 == now.headSha256 && moved <= kFileTimeToleranceMs;
+}
+
 std::optional<FileIdentity> readFileIdentity(const QString& path)
 {
     if (path.isEmpty())

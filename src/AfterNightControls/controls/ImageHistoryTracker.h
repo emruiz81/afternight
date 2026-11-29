@@ -331,6 +331,10 @@ private:
                              an::ui::history::HistoryEntry& outcome);
     void publishIndex();
     void refreshFileIdentity();
+
+    /// Reads the saved file's identity on the thread pool, for the save `read` counts, again a few times when it cannot
+    /// be read.
+    void readFileIdentityAfterSave(std::uint64_t read, int attempt);
     void noteStateTheFileEquals();
     void passOverStoredStep(const ImageHistoryStepSPtr& step, const std::string& why);
     // The step Undo goes back to and the one Redo goes on to, as indexes among the initial state and the steps: the
