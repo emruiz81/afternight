@@ -517,6 +517,7 @@ public:
 
 private:
     struct ExternalToolResolution;
+    struct ToolProbe;
     struct PreviewParams;
 
     /// Lays the window out: as the host's window, or in a page's shape.
@@ -600,7 +601,10 @@ private:
     [[nodiscard]] QString platformAdjustedRequiredFile(const QString& fileName) const;
     [[nodiscard]] QString externalToolExecutableInDirectory(const QString& directory) const;
     [[nodiscard]] bool validateExternalToolDirectory(const QString& directory, QString* outMessage) const;
-    [[nodiscard]] ExternalToolResolution resolveExternalTool() const;
+    /// What looking for the external tool reads of the configuration, taken now for a worker.
+    [[nodiscard]] ToolProbe toolProbe() const;
+    /// Shows where the tool was found, as a lookup on a worker answered it.
+    void applyExternalToolResolution(const ExternalToolResolution& resolution);
     void startExternalToolVersionQuery(const QString& executablePath);
     void completeExternalToolVersionQuery(QProcess* process, const QString& executablePath, int queryGeneration);
 
@@ -779,6 +783,8 @@ private:
     QString external_tool_version_pattern_;
     QCborMap external_tool_resolved_record_;
     int external_tool_version_query_generation_ = 0;
+    // Which lookup of the tool the window waits for; an answer for an earlier one is stale.
+    int external_tool_resolution_generation_ = 0;
     QPointer<QProcess> external_tool_version_process_;
     QString external_tool_version_query_executable_;
     an::ui::AnInfoBanner* external_tool_status_banner_ = nullptr;

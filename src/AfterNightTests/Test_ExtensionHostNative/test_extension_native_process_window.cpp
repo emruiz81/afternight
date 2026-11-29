@@ -12,6 +12,7 @@
 #include <QDialogButtonBox>
 #include <QDoubleSpinBox>
 #include <QDir>
+#include <QElapsedTimer>
 #include <QFile>
 #include <QFileDialog>
 #include <QFileDevice>
@@ -2056,6 +2057,22 @@ TEST(ExtensionNativeProcessWindowTest, VectorSlopeParamUsesNativeGraphAndTracksV
     EXPECT_NEAR(graph->saturation(QStringLiteral("R")), 0.35, 1.0e-12);
 }
 
+/// Turns the event loop until the window's lookup of its external tool has landed: the window looks on a worker.
+[[nodiscard]] bool toolLookupLanded(const an::ui::extensions::ExtensionNativeProcessWindow& window,
+                                    const int boundMs = 5000)
+{
+    QElapsedTimer waited;
+    waited.start();
+    const auto pending = [&window]() {
+        return window.resolvedExternalToolRecord().value(QStringLiteral("resolution_pending")).toBool();
+    };
+    while (pending() && waited.elapsed() < boundMs)
+    {
+        QCoreApplication::processEvents(QEventLoop::AllEvents, 10);
+    }
+    return !pending();
+}
+
 TEST(ExtensionNativeProcessWindowTest, ExternalToolConfigurationGatesExecuteButton)
 {
     an::ui::extensions::ExtensionNativeProcessWindow window("External Tool Denoise", "session-tool-config", nullptr);
@@ -2101,6 +2118,7 @@ TEST(ExtensionNativeProcessWindowTest, ExternalToolConfigurationGatesExecuteButt
     ASSERT_NE(status_banner, nullptr);
     EXPECT_TRUE(configure_button->isVisibleTo(&window));
     EXPECT_EQ(configure_button->text(), QStringLiteral("Configure"));
+    ASSERT_TRUE(toolLookupLanded(window));
     EXPECT_TRUE(status_banner->message().contains(QStringLiteral("not configured")));
     EXPECT_EQ(status_banner->tone(), an::ui::AnInfoBanner::Tone::Warning);
 
@@ -2113,6 +2131,8 @@ TEST(ExtensionNativeProcessWindowTest, ExternalToolConfigurationGatesExecuteButt
     ASSERT_TRUE(invalid_dir.isValid());
     settings.insert(QStringLiteral("executable_path"), invalid_dir.path());
     window.refreshExternalToolConfiguration();
+    EXPECT_FALSE(execute_button->isEnabled());
+    ASSERT_TRUE(toolLookupLanded(window));
     EXPECT_FALSE(execute_button->isEnabled());
     EXPECT_TRUE(status_banner->message().contains(QStringLiteral("cosmic_tool")));
     EXPECT_EQ(status_banner->tone(), an::ui::AnInfoBanner::Tone::Warning);
@@ -2182,6 +2202,7 @@ TEST(ExtensionNativeProcessWindowTest, ExternalToolDiagnosticDescribesTheConfigu
     ASSERT_NE(status_banner, nullptr);
 
     window.refreshExternalToolConfiguration();
+    ASSERT_TRUE(toolLookupLanded(window));
 
     const QString message = status_banner->message();
     EXPECT_TRUE(message.contains(configured_path))
@@ -2234,6 +2255,9 @@ TEST(ExtensionNativeProcessWindowTest, ExternalToolConfigurationResolvesCandidat
          }},
     }});
 
+    // The folders are looked at on a worker, and the version is asked of the tool found after that.
+    EXPECT_TRUE(window.resolvedExternalToolRecord().value(QStringLiteral("resolution_pending")).toBool());
+    ASSERT_TRUE(toolLookupLanded(window));
     const QCborMap record = window.resolvedExternalToolRecord();
     EXPECT_EQ(record.value(QStringLiteral("resolution_source")).toString(), QStringLiteral("candidate_directory"));
     EXPECT_EQ(record.value(QStringLiteral("configured_folder")).toString(), candidate_dir.path());
@@ -2249,6 +2273,61 @@ TEST(ExtensionNativeProcessWindowTest, ExternalToolConfigurationResolvesCandidat
         window.resolvedExternalToolRecord().value(QStringLiteral("resolved_cli_version")).toString(),
         QStringLiteral("1.2.3"), 2000);
     EXPECT_FALSE(window.resolvedExternalToolRecord().value(QStringLiteral("resolved_cli_version_pending")).toBool());
+}
+
+// Where an external tool is is looked for off the GUI thread: the configured folder, the candidate folders and every
+// folder of PATH, any of which may be on a disk that does not answer. As the list is set nothing has been looked at -
+// the record says the tool is being looked for, and Execute waits - and the answer lands a moment later, a turn of the
+// GUI thread after it, with the version asked of the tool after that. A hosted page runs this in the application.
+TEST(ExtensionNativeProcessWindowTest, AnExternalToolIsLookedForOffTheGuiThread)
+{
+    an::ui::extensions::ExtensionNativeProcessWindow window("Looked For", "session-tool-looked-for", nullptr);
+    window.setSettingsCallbacks([](const QString&, const QCborValue& default_value) { return default_value; },
+                                [](const QString&, const QCborValue&, std::string*) { return true; });
+    QTemporaryDir candidate_dir;
+    ASSERT_TRUE(candidate_dir.isValid());
+#ifdef _WIN32
+    const QString executable_name = QStringLiteral("looked-for.cmd");
+#else
+    const QString executable_name = QStringLiteral("looked-for");
+#endif
+    QFile executable(QDir(candidate_dir.path()).filePath(executable_name));
+    ASSERT_TRUE(executable.open(QIODevice::WriteOnly));
+#ifdef _WIN32
+    executable.write("@echo off\r\necho Version 4.5.6\r\n");
+#else
+    executable.write("#!/bin/sh\necho Version 4.5.6\n");
+#endif
+    executable.close();
+    executable.setPermissions(executable.permissions() | QFileDevice::ExeOwner | QFileDevice::ExeUser |
+                              QFileDevice::ExeGroup | QFileDevice::ExeOther);
+
+    window.setParamDefs(QJsonArray{QJsonObject{
+        {QStringLiteral("id"), QStringLiteral("window_meta")},
+        {QStringLiteral("type"), QStringLiteral("meta")},
+        {QStringLiteral("tool_configuration"),
+         QJsonObject{
+             {QStringLiteral("settings_key"), QStringLiteral("looked_for_folder")},
+             {QStringLiteral("label"), QStringLiteral("Looked For")},
+             {QStringLiteral("primary_executable"), executable_name},
+             {QStringLiteral("append_platform_executable_suffix"), false},
+             {QStringLiteral("candidate_directories"), QJsonArray{candidate_dir.path()}},
+             {QStringLiteral("version_pattern"), QStringLiteral("Version\\s+([^\\r\\n]+)")},
+         }},
+    }});
+    EXPECT_TRUE(
+        window.resolvedExternalToolRecord().value(QStringLiteral("resolved_cli_executable")).toString().isEmpty())
+        << "the tool's folders were looked at in the call that set the list";
+
+    QTRY_COMPARE_WITH_TIMEOUT(
+        QFileInfo(window.resolvedExternalToolRecord().value(QStringLiteral("resolved_cli_executable")).toString())
+            .absoluteFilePath(),
+        QFileInfo(QDir(candidate_dir.path()).filePath(executable_name)).absoluteFilePath(), 5000);
+    EXPECT_EQ(window.resolvedExternalToolRecord().value(QStringLiteral("resolution_source")).toString(),
+              QStringLiteral("candidate_directory"));
+    QTRY_COMPARE_WITH_TIMEOUT(
+        window.resolvedExternalToolRecord().value(QStringLiteral("resolved_cli_version")).toString(),
+        QStringLiteral("4.5.6"), 5000);
 }
 
 TEST(ExtensionNativeProcessWindowTest, ExternalToolConfigureButtonIsLeftAlignedInActionRow)
@@ -2341,6 +2420,7 @@ TEST(ExtensionNativeProcessWindowTest, ExternalToolConfigurationCanHideConfigure
 
     auto* status_banner = findInfoBannerByObjectName(window, QStringLiteral("anNativeProcessToolConfigBanner"));
     ASSERT_NE(status_banner, nullptr);
+    ASSERT_TRUE(toolLookupLanded(window));
     EXPECT_TRUE(status_banner->isVisibleTo(&window));
     EXPECT_EQ(status_banner->tone(), an::ui::AnInfoBanner::Tone::Warning);
 

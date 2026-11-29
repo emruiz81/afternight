@@ -41,6 +41,8 @@
 #include <QNetworkRequest>
 #include <QProcess>
 #include <QProcessEnvironment>
+#include <QMetaObject>
+#include <QThreadPool>
 #include <QProgressBar>
 #include <QPushButton>
 #include <QRegularExpression>
@@ -3276,6 +3278,308 @@ void ExtensionNativeProcessWindow::ensureExternalToolConfigurationWidgets()
     refreshExternalToolConfiguration();
 }
 
+/// What looking for an external tool reads of the window's configuration: a copy taken on the GUI thread, so the
+/// folders - the configured one, the candidates and every folder of PATH, any of which may be on a disk that does
+/// not answer - are looked at on a worker.
+struct ExtensionNativeProcessWindow::ToolProbe
+{
+    bool enabled = false;
+    bool appendPlatformSuffix = true;
+    bool requireExecutable = true;
+    QString label;
+    QString notConfiguredText;
+    QString configuredText;
+    QString invalidText;
+    QStringList requiredFiles;
+    QStringList candidateDirectories;
+    QStringList candidateSubdirectories;
+    QStringList executableCandidates;
+
+    [[nodiscard]] QString adjustedFile(const QString& fileName) const
+    {
+        QString adjusted = fileName.trimmed();
+#ifdef _WIN32
+        if (appendPlatformSuffix && !adjusted.endsWith(QStringLiteral(".exe"), Qt::CaseInsensitive) &&
+            !adjusted.endsWith(QStringLiteral(".cmd"), Qt::CaseInsensitive) &&
+            !adjusted.endsWith(QStringLiteral(".bat"), Qt::CaseInsensitive))
+        {
+            adjusted += QStringLiteral(".exe");
+        }
+#endif
+        return adjusted;
+    }
+
+    [[nodiscard]] QString executableIn(const QString& directory) const
+    {
+        const QString trimmed_directory = directory.trimmed();
+        if (trimmed_directory.isEmpty() || executableCandidates.isEmpty())
+        {
+            return {};
+        }
+
+        QStringList relative_directories{QString()};
+        for (const QString& raw_subdirectory : candidateSubdirectories)
+        {
+            const QString subdirectory = raw_subdirectory.trimmed();
+            if (!subdirectory.isEmpty() && !relative_directories.contains(subdirectory))
+            {
+                relative_directories.push_back(subdirectory);
+            }
+        }
+
+        for (const QString& relative_directory : relative_directories)
+        {
+            QDir tool_dir(trimmed_directory);
+            if (!relative_directory.isEmpty())
+            {
+                tool_dir = QDir(tool_dir.filePath(relative_directory));
+            }
+            if (!tool_dir.exists())
+            {
+                continue;
+            }
+
+            const QStringList entries = tool_dir.entryList(QDir::Files | QDir::NoDotAndDotDot);
+            for (const QString& raw_candidate : executableCandidates)
+            {
+                const QString candidate = adjustedFile(raw_candidate);
+                if (candidate.isEmpty())
+                {
+                    continue;
+                }
+
+                const QFileInfo file_info(tool_dir.filePath(candidate));
+                if (file_info.exists() && file_info.isFile())
+                {
+                    return file_info.absoluteFilePath();
+                }
+
+                if (candidate.contains(QLatin1Char('/')) || candidate.contains(QDir::separator()))
+                {
+                    continue;
+                }
+
+                for (const QString& entry : entries)
+                {
+                    if (entry.compare(candidate, Qt::CaseInsensitive) == 0)
+                    {
+                        return QFileInfo(tool_dir.filePath(entry)).absoluteFilePath();
+                    }
+                }
+            }
+        }
+
+        return {};
+    }
+
+    [[nodiscard]] bool validates(const QString& directory, QString* outMessage) const
+    {
+        const QString trimmed_directory = directory.trimmed();
+        if (trimmed_directory.isEmpty())
+        {
+            if (outMessage)
+            {
+                *outMessage = notConfiguredText;
+            }
+            return false;
+        }
+
+        const QFileInfo dir_info(trimmed_directory);
+        if (!dir_info.exists() || !dir_info.isDir())
+        {
+            if (outMessage)
+            {
+                *outMessage = QStringLiteral("Configured %1 folder does not exist: %2").arg(label, trimmed_directory);
+            }
+            return false;
+        }
+
+        const QString executable_path = executableIn(trimmed_directory);
+        if (!executableCandidates.isEmpty())
+        {
+            if (executable_path.isEmpty())
+            {
+                if (outMessage)
+                {
+                    const QString missing = executableCandidates.join(QStringLiteral(", "));
+                    const QString detail = QStringLiteral("Configured %1 folder is missing a supported executable: %2")
+                                               .arg(label, missing);
+                    *outMessage = invalidText.isEmpty() ? detail : invalidText.arg(missing);
+                }
+                return false;
+            }
+
+            bool require_executable = requireExecutable;
+#ifdef _WIN32
+            const QString executable_name = QFileInfo(executable_path).fileName();
+            if (require_executable && !appendPlatformSuffix &&
+                !executable_name.endsWith(QStringLiteral(".exe"), Qt::CaseInsensitive) &&
+                !executable_name.endsWith(QStringLiteral(".cmd"), Qt::CaseInsensitive) &&
+                !executable_name.endsWith(QStringLiteral(".bat"), Qt::CaseInsensitive))
+            {
+                require_executable = false;
+            }
+#endif
+            if (require_executable && !QFileInfo(executable_path).isExecutable())
+            {
+                if (outMessage)
+                {
+                    *outMessage =
+                        QStringLiteral("Configured %1 executable is not runnable: %2").arg(label, executable_path);
+                }
+                return false;
+            }
+        }
+
+        const QDir tool_dir(trimmed_directory);
+        const auto resolved_file_info = [&tool_dir](const QString& required_file) {
+            QFileInfo file_info(tool_dir.filePath(required_file));
+            if (file_info.exists() && file_info.isFile())
+            {
+                return file_info;
+            }
+
+            if (required_file.contains(QLatin1Char('/')) || required_file.contains(QDir::separator()))
+            {
+                return file_info;
+            }
+
+            const QStringList entries = tool_dir.entryList(QDir::Files | QDir::NoDotAndDotDot);
+            for (const QString& entry : entries)
+            {
+                if (entry.compare(required_file, Qt::CaseInsensitive) == 0)
+                {
+                    return QFileInfo(tool_dir.filePath(entry));
+                }
+            }
+
+            return file_info;
+        };
+
+        QStringList missing_files;
+        QStringList not_runnable_files;
+        for (const QString& raw_required_file : requiredFiles)
+        {
+            const QString required_file = adjustedFile(raw_required_file);
+            const QFileInfo file_info = resolved_file_info(required_file);
+            if (!file_info.exists() || !file_info.isFile())
+            {
+                missing_files.push_back(required_file);
+                continue;
+            }
+            bool require_executable = requireExecutable;
+#ifdef _WIN32
+            if (require_executable && !appendPlatformSuffix &&
+                !required_file.endsWith(QStringLiteral(".exe"), Qt::CaseInsensitive))
+            {
+                // Qt does not classify extensionless files as executable on Windows, even
+                // when an exact-name tool declaration intentionally disables .exe suffixing.
+                require_executable = false;
+            }
+#endif
+            if (require_executable && !file_info.isExecutable())
+            {
+                not_runnable_files.push_back(required_file);
+            }
+        }
+
+        if (!missing_files.isEmpty())
+        {
+            if (outMessage)
+            {
+                const QString missing = missing_files.join(QStringLiteral(", "));
+                const QString detail =
+                    QStringLiteral("Configured %1 folder is missing required executables: %2").arg(label, missing);
+                *outMessage = invalidText.isEmpty() ? detail : invalidText.arg(missing);
+            }
+            return false;
+        }
+
+        if (!not_runnable_files.isEmpty())
+        {
+            if (outMessage)
+            {
+                *outMessage = QStringLiteral("Configured %1 executables are not runnable: %2")
+                                  .arg(label, not_runnable_files.join(QStringLiteral(", ")));
+            }
+            return false;
+        }
+
+        if (outMessage)
+        {
+            *outMessage = configuredText;
+        }
+        return true;
+    }
+
+    [[nodiscard]] ExternalToolResolution resolve(const QString& configuredFolder, const QString& path_text) const
+    {
+        ExternalToolResolution resolution;
+        resolution.configured_folder = configuredFolder;
+
+        if (!enabled)
+        {
+            resolution.valid = true;
+            resolution.source = QStringLiteral("disabled");
+            return resolution;
+        }
+
+        // The configured folder gets its own diagnostic slot. The candidate and PATH probes below are
+        // a silent fallback, and letting them share this variable meant the banner reported whichever
+        // location happened to be probed last - typically "Configured <tool> folder does not exist:
+        // <some stale PATH entry>" - instead of the reason the folder the user actually chose was
+        // rejected.
+        QString message;
+        QString configured_folder_message;
+        if (!resolution.configured_folder.trimmed().isEmpty() &&
+            validates(resolution.configured_folder, &configured_folder_message))
+        {
+            resolution.valid = true;
+            resolution.executable = executableIn(resolution.configured_folder);
+            resolution.source = QStringLiteral("settings");
+            resolution.diagnostic = configured_folder_message;
+            return resolution;
+        }
+
+        for (const QString& candidate_directory : candidateDirectories)
+        {
+            if (validates(candidate_directory, &message))
+            {
+                resolution.valid = true;
+                resolution.configured_folder = candidate_directory;
+                resolution.executable = executableIn(candidate_directory);
+                resolution.source = QStringLiteral("candidate_directory");
+                resolution.diagnostic = message;
+                return resolution;
+            }
+        }
+
+        const QChar path_separator =
+#ifdef _WIN32
+            QLatin1Char(';');
+#else
+            QLatin1Char(':');
+#endif
+        for (const QString& path_directory : path_text.split(path_separator, Qt::SkipEmptyParts))
+        {
+            if (validates(path_directory, &message))
+            {
+                resolution.valid = true;
+                resolution.configured_folder = path_directory;
+                resolution.executable = executableIn(path_directory);
+                resolution.source = QStringLiteral("path");
+                resolution.diagnostic = message;
+                return resolution;
+            }
+        }
+
+        // Nothing configured, or the configured folder was rejected: report why that folder failed, not
+        // why the fallback search did.
+        resolution.diagnostic = configured_folder_message.isEmpty() ? notConfiguredText : configured_folder_message;
+        return resolution;
+    }
+};
+
 QString ExtensionNativeProcessWindow::currentExternalToolDirectory() const
 {
     if (!external_tool_config_enabled_ || external_tool_setting_key_.isEmpty())
@@ -3294,291 +3598,36 @@ QString ExtensionNativeProcessWindow::currentExternalToolDirectory() const
     return value.toVariant().toString().trimmed();
 }
 
+ExtensionNativeProcessWindow::ToolProbe ExtensionNativeProcessWindow::toolProbe() const
+{
+    ToolProbe probe;
+    probe.enabled = external_tool_config_enabled_;
+    probe.appendPlatformSuffix = external_tool_append_platform_suffix_;
+    probe.requireExecutable = external_tool_require_executable_;
+    probe.label = external_tool_label_;
+    probe.notConfiguredText = external_tool_not_configured_text_;
+    probe.configuredText = external_tool_configured_text_;
+    probe.invalidText = external_tool_invalid_text_;
+    probe.requiredFiles = external_tool_required_files_;
+    probe.candidateDirectories = external_tool_candidate_directories_;
+    probe.candidateSubdirectories = external_tool_candidate_subdirectories_;
+    probe.executableCandidates = external_tool_executable_candidates_;
+    return probe;
+}
+
 QString ExtensionNativeProcessWindow::platformAdjustedRequiredFile(const QString& fileName) const
 {
-    QString adjusted = fileName.trimmed();
-#ifdef _WIN32
-    if (external_tool_append_platform_suffix_ && !adjusted.endsWith(QStringLiteral(".exe"), Qt::CaseInsensitive) &&
-        !adjusted.endsWith(QStringLiteral(".cmd"), Qt::CaseInsensitive) &&
-        !adjusted.endsWith(QStringLiteral(".bat"), Qt::CaseInsensitive))
-    {
-        adjusted += QStringLiteral(".exe");
-    }
-#endif
-    return adjusted;
+    return toolProbe().adjustedFile(fileName);
 }
 
 QString ExtensionNativeProcessWindow::externalToolExecutableInDirectory(const QString& directory) const
 {
-    const QString trimmed_directory = directory.trimmed();
-    if (trimmed_directory.isEmpty() || external_tool_executable_candidates_.isEmpty())
-    {
-        return {};
-    }
-
-    QStringList relative_directories{QString()};
-    for (const QString& raw_subdirectory : external_tool_candidate_subdirectories_)
-    {
-        const QString subdirectory = raw_subdirectory.trimmed();
-        if (!subdirectory.isEmpty() && !relative_directories.contains(subdirectory))
-        {
-            relative_directories.push_back(subdirectory);
-        }
-    }
-
-    for (const QString& relative_directory : relative_directories)
-    {
-        QDir tool_dir(trimmed_directory);
-        if (!relative_directory.isEmpty())
-        {
-            tool_dir = QDir(tool_dir.filePath(relative_directory));
-        }
-        if (!tool_dir.exists())
-        {
-            continue;
-        }
-
-        const QStringList entries = tool_dir.entryList(QDir::Files | QDir::NoDotAndDotDot);
-        for (const QString& raw_candidate : external_tool_executable_candidates_)
-        {
-            const QString candidate = platformAdjustedRequiredFile(raw_candidate);
-            if (candidate.isEmpty())
-            {
-                continue;
-            }
-
-            const QFileInfo file_info(tool_dir.filePath(candidate));
-            if (file_info.exists() && file_info.isFile())
-            {
-                return file_info.absoluteFilePath();
-            }
-
-            if (candidate.contains(QLatin1Char('/')) || candidate.contains(QDir::separator()))
-            {
-                continue;
-            }
-
-            for (const QString& entry : entries)
-            {
-                if (entry.compare(candidate, Qt::CaseInsensitive) == 0)
-                {
-                    return QFileInfo(tool_dir.filePath(entry)).absoluteFilePath();
-                }
-            }
-        }
-    }
-
-    return {};
+    return toolProbe().executableIn(directory);
 }
 
 bool ExtensionNativeProcessWindow::validateExternalToolDirectory(const QString& directory, QString* outMessage) const
 {
-    const QString trimmed_directory = directory.trimmed();
-    if (trimmed_directory.isEmpty())
-    {
-        if (outMessage)
-        {
-            *outMessage = external_tool_not_configured_text_;
-        }
-        return false;
-    }
-
-    const QFileInfo dir_info(trimmed_directory);
-    if (!dir_info.exists() || !dir_info.isDir())
-    {
-        if (outMessage)
-        {
-            *outMessage =
-                QStringLiteral("Configured %1 folder does not exist: %2").arg(external_tool_label_, trimmed_directory);
-        }
-        return false;
-    }
-
-    const QString executable_path = externalToolExecutableInDirectory(trimmed_directory);
-    if (!external_tool_executable_candidates_.isEmpty())
-    {
-        if (executable_path.isEmpty())
-        {
-            if (outMessage)
-            {
-                const QString missing = external_tool_executable_candidates_.join(QStringLiteral(", "));
-                const QString detail = QStringLiteral("Configured %1 folder is missing a supported executable: %2")
-                                           .arg(external_tool_label_, missing);
-                *outMessage = external_tool_invalid_text_.isEmpty() ? detail : external_tool_invalid_text_.arg(missing);
-            }
-            return false;
-        }
-
-        bool require_executable = external_tool_require_executable_;
-#ifdef _WIN32
-        const QString executable_name = QFileInfo(executable_path).fileName();
-        if (require_executable && !external_tool_append_platform_suffix_ &&
-            !executable_name.endsWith(QStringLiteral(".exe"), Qt::CaseInsensitive) &&
-            !executable_name.endsWith(QStringLiteral(".cmd"), Qt::CaseInsensitive) &&
-            !executable_name.endsWith(QStringLiteral(".bat"), Qt::CaseInsensitive))
-        {
-            require_executable = false;
-        }
-#endif
-        if (require_executable && !QFileInfo(executable_path).isExecutable())
-        {
-            if (outMessage)
-            {
-                *outMessage = QStringLiteral("Configured %1 executable is not runnable: %2")
-                                  .arg(external_tool_label_, executable_path);
-            }
-            return false;
-        }
-    }
-
-    const QDir tool_dir(trimmed_directory);
-    const auto resolved_file_info = [&tool_dir](const QString& required_file) {
-        QFileInfo file_info(tool_dir.filePath(required_file));
-        if (file_info.exists() && file_info.isFile())
-        {
-            return file_info;
-        }
-
-        if (required_file.contains(QLatin1Char('/')) || required_file.contains(QDir::separator()))
-        {
-            return file_info;
-        }
-
-        const QStringList entries = tool_dir.entryList(QDir::Files | QDir::NoDotAndDotDot);
-        for (const QString& entry : entries)
-        {
-            if (entry.compare(required_file, Qt::CaseInsensitive) == 0)
-            {
-                return QFileInfo(tool_dir.filePath(entry));
-            }
-        }
-
-        return file_info;
-    };
-
-    QStringList missing_files;
-    QStringList not_runnable_files;
-    for (const QString& raw_required_file : external_tool_required_files_)
-    {
-        const QString required_file = platformAdjustedRequiredFile(raw_required_file);
-        const QFileInfo file_info = resolved_file_info(required_file);
-        if (!file_info.exists() || !file_info.isFile())
-        {
-            missing_files.push_back(required_file);
-            continue;
-        }
-        bool require_executable = external_tool_require_executable_;
-#ifdef _WIN32
-        if (require_executable && !external_tool_append_platform_suffix_ &&
-            !required_file.endsWith(QStringLiteral(".exe"), Qt::CaseInsensitive))
-        {
-            // Qt does not classify extensionless files as executable on Windows, even
-            // when an exact-name tool declaration intentionally disables .exe suffixing.
-            require_executable = false;
-        }
-#endif
-        if (require_executable && !file_info.isExecutable())
-        {
-            not_runnable_files.push_back(required_file);
-        }
-    }
-
-    if (!missing_files.isEmpty())
-    {
-        if (outMessage)
-        {
-            const QString missing = missing_files.join(QStringLiteral(", "));
-            const QString detail = QStringLiteral("Configured %1 folder is missing required executables: %2")
-                                       .arg(external_tool_label_, missing);
-            *outMessage = external_tool_invalid_text_.isEmpty() ? detail : external_tool_invalid_text_.arg(missing);
-        }
-        return false;
-    }
-
-    if (!not_runnable_files.isEmpty())
-    {
-        if (outMessage)
-        {
-            *outMessage = QStringLiteral("Configured %1 executables are not runnable: %2")
-                              .arg(external_tool_label_, not_runnable_files.join(QStringLiteral(", ")));
-        }
-        return false;
-    }
-
-    if (outMessage)
-    {
-        *outMessage = external_tool_configured_text_;
-    }
-    return true;
-}
-
-ExtensionNativeProcessWindow::ExternalToolResolution ExtensionNativeProcessWindow::resolveExternalTool() const
-{
-    ExternalToolResolution resolution;
-    resolution.configured_folder = currentExternalToolDirectory();
-
-    if (!external_tool_config_enabled_)
-    {
-        resolution.valid = true;
-        resolution.source = QStringLiteral("disabled");
-        return resolution;
-    }
-
-    // The configured folder gets its own diagnostic slot. The candidate and PATH probes below are
-    // a silent fallback, and letting them share this variable meant the banner reported whichever
-    // location happened to be probed last - typically "Configured <tool> folder does not exist:
-    // <some stale PATH entry>" - instead of the reason the folder the user actually chose was
-    // rejected.
-    QString message;
-    QString configured_folder_message;
-    if (!resolution.configured_folder.trimmed().isEmpty() &&
-        validateExternalToolDirectory(resolution.configured_folder, &configured_folder_message))
-    {
-        resolution.valid = true;
-        resolution.executable = externalToolExecutableInDirectory(resolution.configured_folder);
-        resolution.source = QStringLiteral("settings");
-        resolution.diagnostic = configured_folder_message;
-        return resolution;
-    }
-
-    for (const QString& candidate_directory : external_tool_candidate_directories_)
-    {
-        if (validateExternalToolDirectory(candidate_directory, &message))
-        {
-            resolution.valid = true;
-            resolution.configured_folder = candidate_directory;
-            resolution.executable = externalToolExecutableInDirectory(candidate_directory);
-            resolution.source = QStringLiteral("candidate_directory");
-            resolution.diagnostic = message;
-            return resolution;
-        }
-    }
-
-    const QString path_text = QProcessEnvironment::systemEnvironment().value(QStringLiteral("PATH"));
-    const QChar path_separator =
-#ifdef _WIN32
-        QLatin1Char(';');
-#else
-        QLatin1Char(':');
-#endif
-    for (const QString& path_directory : path_text.split(path_separator, Qt::SkipEmptyParts))
-    {
-        if (validateExternalToolDirectory(path_directory, &message))
-        {
-            resolution.valid = true;
-            resolution.configured_folder = path_directory;
-            resolution.executable = externalToolExecutableInDirectory(path_directory);
-            resolution.source = QStringLiteral("path");
-            resolution.diagnostic = message;
-            return resolution;
-        }
-    }
-
-    // Nothing configured, or the configured folder was rejected: report why that folder failed, not
-    // why the fallback search did.
-    resolution.diagnostic =
-        configured_folder_message.isEmpty() ? external_tool_not_configured_text_ : configured_folder_message;
-    return resolution;
+    return toolProbe().validates(directory, outMessage);
 }
 
 void ExtensionNativeProcessWindow::startExternalToolVersionQuery(const QString& executablePath)
@@ -3641,17 +3690,20 @@ void ExtensionNativeProcessWindow::completeExternalToolVersionQuery(QProcess* pr
         return;
     }
 
-    QString version;
-    if (process->error() == QProcess::UnknownError && process->exitStatus() == QProcess::NormalExit)
+    QString output;
+    const bool ran = process->error() == QProcess::UnknownError && process->exitStatus() == QProcess::NormalExit;
+    if (ran)
     {
-        QString output = QString::fromUtf8(process->readAllStandardOutput());
-        const QString stderr_output = QString::fromUtf8(process->readAllStandardError());
+        // A version is said in the first lines a tool prints: what is read of them is bounded.
+        constexpr qint64 kMostOutputBytes = 64 * 1024;
+        output = QString::fromUtf8(process->read(kMostOutputBytes));
+        const QString stderr_output =
+            QString::fromUtf8(process->readAllStandardError().left(static_cast<qsizetype>(kMostOutputBytes)));
         if (!stderr_output.trimmed().isEmpty())
         {
             output += QStringLiteral("\n");
             output += stderr_output;
         }
-        version = versionFromOutput(output, external_tool_version_pattern_, 200);
     }
 
     external_tool_version_process_ = nullptr;
@@ -3661,9 +3713,30 @@ void ExtensionNativeProcessWindow::completeExternalToolVersionQuery(QProcess* pr
     {
         return;
     }
-    external_tool_resolved_record_.insert(QStringLiteral("resolved_cli_version"), version);
-    external_tool_resolved_record_.insert(QStringLiteral("resolved_cli_version_pending"), false);
-    updateExecuteButtonEnabled();
+    const QString pattern = external_tool_version_pattern_;
+    const QPointer<ExtensionNativeProcessWindow> guard(this);
+    QThreadPool::globalInstance()->start([output, pattern, ran, guard, executablePath, queryGeneration]() {
+        const QString version = ran ? versionFromOutput(output, pattern, 200) : QString();
+        QCoreApplication* const application = QCoreApplication::instance();
+        if (application == nullptr)
+        {
+            return;
+        }
+        QMetaObject::invokeMethod(
+            application,
+            [guard, executablePath, queryGeneration, version]() {
+                if (!guard || queryGeneration != guard->external_tool_version_query_generation_ ||
+                    guard->external_tool_resolved_record_.value(QStringLiteral("resolved_cli_executable")).toString() !=
+                        executablePath)
+                {
+                    return;
+                }
+                guard->external_tool_resolved_record_.insert(QStringLiteral("resolved_cli_version"), version);
+                guard->external_tool_resolved_record_.insert(QStringLiteral("resolved_cli_version_pending"), false);
+                guard->updateExecuteButtonEnabled();
+            },
+            Qt::QueuedConnection);
+    });
 }
 
 QCborMap ExtensionNativeProcessWindow::resolvedExternalToolRecord() const
@@ -3722,7 +3795,39 @@ void ExtensionNativeProcessWindow::refreshExternalToolConfiguration()
         external_tool_config_button_->show();
     }
 
-    const ExternalToolResolution resolution = resolveExternalTool();
+    // Where the tool is is looked for on a worker - the configured folder, the candidates and every folder of PATH -
+    // and Execute waits meanwhile; a refresh asked for after this one makes this one's answer stale.
+    const int generation = ++external_tool_resolution_generation_;
+    const QString configured = currentExternalToolDirectory();
+    external_tool_resolved_record_ =
+        QCborMap{{QStringLiteral("configured_folder"), configured}, {QStringLiteral("resolution_pending"), true}};
+    setExternalToolConfigurationStatus(false, tr("Looking for %1...").arg(external_tool_label_),
+                                       an::ui::AnInfoBanner::Tone::Info);
+    const ToolProbe probe = toolProbe();
+    const QString path = QProcessEnvironment::systemEnvironment().value(QStringLiteral("PATH"));
+    const QPointer<ExtensionNativeProcessWindow> guard(this);
+    QThreadPool::globalInstance()->start([probe, configured, path, guard, generation]() {
+        const ExternalToolResolution found = probe.resolve(configured, path);
+        QCoreApplication* const application = QCoreApplication::instance();
+        if (application == nullptr)
+        {
+            return;
+        }
+        QMetaObject::invokeMethod(
+            application,
+            [guard, generation, found]() {
+                if (!guard || generation != guard->external_tool_resolution_generation_)
+                {
+                    return;
+                }
+                guard->applyExternalToolResolution(found);
+            },
+            Qt::QueuedConnection);
+    });
+}
+
+void ExtensionNativeProcessWindow::applyExternalToolResolution(const ExternalToolResolution& resolution)
+{
     external_tool_resolved_record_ = QCborMap{{QStringLiteral("configured_folder"), resolution.configured_folder},
                                               {QStringLiteral("resolved_cli_executable"), resolution.executable},
                                               {QStringLiteral("resolution_source"), resolution.source},

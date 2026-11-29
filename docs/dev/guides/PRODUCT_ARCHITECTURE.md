@@ -3182,6 +3182,14 @@ an action with no id, two values under one id. The description's own form (`pane
 `Fuzz_ConsumerPanel` holds the three readings and the validator to answering, and every description the validator
 accepts to that round trip.
 
+**An extension's external tool is looked for on a worker.** A process window whose list names a tool
+(`tool_configuration`) looks for it in the configured folder, the candidates and every folder of PATH, any of which may
+be on a disk that does not answer, and asks the tool found for its version. That ran on the GUI thread at each list
+set, which in a hosted page is the application's: the window now copies what the lookup reads (`ToolProbe`), runs it
+on the thread pool and shows its answer when it lands, the latest asked for only, with Execute waiting meanwhile and
+the record saying `resolution_pending`; the version's pattern runs on the pool over at most 64 KiB of what the tool
+printed.
+
 **An action's answer is checked as a description is.** A `ui.patch` answers the action it names: one that names
 another, or comes when none waits, sets nothing and leaves the waiting action waiting
 (`ExtensionHostedProcess::onActionAnswered`). Its values are checked whole before any is set

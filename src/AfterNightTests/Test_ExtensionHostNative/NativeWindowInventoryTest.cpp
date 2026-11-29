@@ -30,6 +30,7 @@
 #include <QCoreApplication>
 #include <QDir>
 #include <QDoubleSpinBox>
+#include <QElapsedTimer>
 #include <QFile>
 #include <QFileInfo>
 #include <QFrame>
@@ -507,6 +508,14 @@ TEST(NativeWindow, ControlInventoryIsUnchanged)
     {
         an::ui::extensions::ExtensionNativeProcessWindow window(it.key().toStdString(), "session-inventory", nullptr);
         window.setParamDefs(it.value().toArray());
+        // The record holds the panel as it settles: a tool the list names is looked for on a worker.
+        QElapsedTimer waited;
+        waited.start();
+        while (window.resolvedExternalToolRecord().value(QStringLiteral("resolution_pending")).toBool() &&
+               waited.elapsed() < 5000)
+        {
+            QCoreApplication::processEvents(QEventLoop::AllEvents, 10);
+        }
         EXPECT_TRUE(record.matches(it.key(), panelInventory(window))) << it.key().toStdString();
         EXPECT_TRUE(record.matches(it.key() + QStringLiteral(" focus"), focusOrder(window))) << it.key().toStdString();
     }
