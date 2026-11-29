@@ -42,22 +42,28 @@ public:
 protected:
     void paintEvent(QPaintEvent* /*event*/) override
     {
+        // The picture is made once for the screen's ratio and kept: its Night form is found by the picture, and a
+        // picture made at each paint is another picture every time, whose form is never found.
         const qreal ratio = devicePixelRatioF();
-        QImage mark = QIcon(QStringLiteral(":/AfterNight/icons/PNG/afternight_icon_128x128_blue.png"))
-                          .pixmap(size(), ratio)
-                          .toImage();
-        if (an::ui::nightModeSet())
+        if (m_mark.isNull() || ratio != m_ratio)
         {
-            // The form is made off the GUI thread the first time; the mark is drawn once it is kept.
-            mark = an::ui::nightImage(mark, this, [this]() { update(); });
-            if (mark.isNull())
-            {
-                return;
-            }
+            m_mark.setPicture(
+                QIcon(QStringLiteral(":/AfterNight/icons/PNG/afternight_icon_128x128_blue.png")).pixmap(size(), ratio));
+            m_ratio = ratio;
+        }
+        // Under Night the form is made off the GUI thread the first time; the mark is drawn once it is kept.
+        const QPixmap mark = m_mark.shown(this, [this]() { update(); });
+        if (mark.isNull())
+        {
+            return;
         }
         QPainter painter(this);
-        painter.drawImage(rect(), mark);
+        painter.drawPixmap(rect(), mark);
     }
+
+private:
+    an::ui::NightPicture m_mark;
+    qreal m_ratio = 0.0;
 };
 
 } // namespace

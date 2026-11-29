@@ -32,6 +32,7 @@
 #include "services/FavoriteProcessesModel.h"
 #include "services/ProcessLaunchService.h"
 #include "theme/AnDesignTokens.h"
+#include "theme/NightImage.h"
 #include "views/ViewService.h"
 
 #include <kddockwidgets/DockWidget.h>
@@ -421,6 +422,51 @@ TEST_F(Palette, FindsEveryMenuAction)
 
 // Night, from its action, repaints the whole window red with an image open: no pixel of a grab holds green or blue;
 // switched off, the window has its colours again.
+// Under Night the top bar's logo is drawn, in red, and its Night form is made once: it keeps its picture as every
+// picture under Night is kept. Made again at each paint, the picture had a new key every time, so its form was never
+// found - nothing was drawn - and each form made asked for another paint, for as long as Night was on.
+TEST_F(Night, TheLogoIsDrawnInRedAndItsFormIsMadeOnce)
+{
+    QWidget* const logo = window().findChild<QWidget*>(QStringLiteral("observatoryLogo"));
+    ASSERT_NE(logo, nullptr);
+    QAction* const night = window().shellActions().action(an::ui::observatory::ids::kToggleNight);
+    ASSERT_NE(night, nullptr);
+    ASSERT_FALSE(an::ui::nightModeSet());
+    night->trigger();
+    ASSERT_TRUE(an::ui::nightModeSet());
+    for (int round = 0; round < 4; ++round)
+    {
+        logo->repaint();
+        QThreadPool::globalInstance()->waitForDone();
+        settle();
+    }
+
+    const an::ui::testing::NightPasses before = an::ui::testing::nightPasses();
+    for (int round = 0; round < 6; ++round)
+    {
+        logo->repaint();
+        QThreadPool::globalInstance()->waitForDone();
+        settle();
+    }
+    const an::ui::testing::NightPasses after = an::ui::testing::nightPasses();
+    EXPECT_EQ(after.elsewhere + after.onTheGuiThread, before.elsewhere + before.onTheGuiThread)
+        << "the logo's Night form was made again at its paints";
+
+    const QImage drawn = logo->grab().toImage().convertToFormat(QImage::Format_RGB32);
+    int red = 0;
+    for (int y = 0; y < drawn.height(); ++y)
+    {
+        const auto* line = reinterpret_cast<const QRgb*>(drawn.constScanLine(y));
+        for (int x = 0; x < drawn.width(); ++x)
+        {
+            red += qRed(line[x]) > 96 && qGreen(line[x]) == 0 && qBlue(line[x]) == 0 ? 1 : 0;
+        }
+    }
+    EXPECT_GT(red, drawn.width() * drawn.height() / 20) << "the logo is not drawn under Night";
+    night->trigger();
+    settle();
+}
+
 TEST_F(Night, ToggleRepaintsEverythingRed)
 {
     ImageViewControl* const view = openView(QStringLiteral("night-everything-red"), 0.5f);

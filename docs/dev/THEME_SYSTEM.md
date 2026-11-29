@@ -384,7 +384,10 @@ to start in it. It is three things, and none of them is an effect laid over the 
   presentation's last stage, on the worker that presents (`ViewPresentationSettings::night`); the mask layer is mapped
   with it, once. Any other picture goes through `nightImage()` (`theme/NightImage.h`) - or a `NightPicture`, or a
   `NightPictureLabel`, which hold one - which keeps the form per picture and makes it on the thread pool when the GUI
-  thread asks: the widget paints the picture's place empty until the form is kept, and is told to paint again then. A
+  thread asks: the widget paints the picture's place empty until the form is kept, and is told to paint again then.
+  The form is kept by the picture (its `cacheKey`), so a widget keeps its picture rather than make it at each paint: a
+  `QIcon` made again gives another key every time, its form is never found, nothing is drawn, and each form made asks
+  for another paint (the top bar's logo, `Night.TheLogoIsDrawnInRedAndItsFormIsMadeOnce`). A
   picture is never mapped on the GUI thread; a colour no token holds - a user's choice, a fixed colour of a plot - is
   drawn through `colorAsShown()`. Switching Night reaches a widget as a change of the application's palette
   (`QEvent::PaletteChange`), which is where a widget that shows a picture asks for it again. Qt never hands a widget
