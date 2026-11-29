@@ -417,13 +417,18 @@ enum class HomeUse : std::uint8_t
 /// @param kept set when the directory is refused because a view's history keeps it.
 /// @return the claim, which gives the directory back when it goes unless the history has said it is closing; null
 ///         when the directory is refused or the wait was stopped.
-[[nodiscard]] std::shared_ptr<void> claimHistoryHome(const QString& directory, HomeUse use, const std::stop_token& stop,
-                                                     bool& kept);
+[[nodiscard]] AFTERNIGHTCONTROLS_API std::shared_ptr<void> claimHistoryHome(const QString& directory, HomeUse use,
+                                                                            const std::stop_token& stop, bool& kept);
 
 /// Says the history that claimed a directory is finishing its writes there behind the view that had it;
 /// `noteHistoryClosed` says it has, and gives the directory back.
-void noteHistoryClosing(const QString& directory);
-void noteHistoryClosed(const QString& directory);
+///
+/// @return who holds the claim: the one `noteHistoryClosed` gives back; zero when none does.
+AFTERNIGHTCONTROLS_API std::uint64_t noteHistoryClosing(const QString& directory);
+
+/// Gives back a directory whose history has finished its writes there: only the claim `owner` names, which
+/// `noteHistoryClosing` answered - never one made since by another history.
+AFTERNIGHTCONTROLS_API void noteHistoryClosed(const QString& directory, std::uint64_t owner);
 
 } // namespace detail
 

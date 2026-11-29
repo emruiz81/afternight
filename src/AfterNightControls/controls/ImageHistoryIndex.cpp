@@ -111,12 +111,21 @@ enum class HomeState : std::uint8_t
     Busy
 };
 
+/// What a directory is in use for, and by whom: the claim that holds it.
+struct HomeHolder
+{
+    HomeState state = HomeState::Kept;
+    std::uint64_t owner = 0u;
+};
+
 /// The directories of kept histories in use, each by one user.
 struct ClaimedHomes
 {
     std::mutex mutex;
     std::condition_variable changed;
-    std::map<QString, HomeState> directories;
+    std::map<QString, HomeHolder> directories;
+    /// The last claim's number: each claim has its own.
+    std::uint64_t claims = 0u;
 };
 
 [[nodiscard]] ClaimedHomes& closingHistories()
@@ -126,13 +135,17 @@ struct ClaimedHomes
 }
 
 /// One claim of a directory. It gives the directory back when it goes, unless the history that made it has said it
-/// is closing: then `noteHistoryClosed` does.
+/// is closing: then `noteHistoryClosed` does. Only its own: a claim another history made since is left as it is.
 struct HomeClaim
 {
     QString key;
     HomeState claimed = HomeState::Kept;
+    std::uint64_t owner = 0u;
 
-    HomeClaim(QString directoryKey, const HomeState state) : key(std::move(directoryKey)), claimed(state) {}
+    HomeClaim(QString directoryKey, const HomeState state, const std::uint64_t claim)
+        : key(std::move(directoryKey)), claimed(state), owner(claim)
+    {
+    }
     HomeClaim(const HomeClaim&) = delete;
     HomeClaim& operator=(const HomeClaim&) = delete;
 
@@ -142,7 +155,7 @@ struct HomeClaim
         {
             std::lock_guard lock(homes.mutex);
             const auto found = homes.directories.find(key);
-            if (found != homes.directories.end() && found->second == claimed)
+            if (found != homes.directories.end() && found->second.owner == owner && found->second.state == claimed)
             {
                 homes.directories.erase(found);
             }
@@ -602,10 +615,10 @@ bool waitForClosingHistories(const QString& directory, const int timeoutMs)
         if (!key.isEmpty())
         {
             const auto found = registry.directories.find(key);
-            return found == registry.directories.end() || found->second == HomeState::Kept;
+            return found == registry.directories.end() || found->second.state == HomeState::Kept;
         }
         return std::all_of(registry.directories.begin(), registry.directories.end(),
-                           [](const auto& claimed) { return claimed.second == HomeState::Kept; });
+                           [](const auto& claimed) { return claimed.second.state == HomeState::Kept; });
     };
     if (timeoutMs < 0)
     {
@@ -625,6 +638,7 @@ std::shared_ptr<void> claimHistoryHome(const QString& directory, const HomeUse u
     ClaimedHomes& registry = closingHistories();
     const QString key = closingKey(directory);
     const HomeState claimed = use == HomeUse::History ? HomeState::Kept : HomeState::Busy;
+    std::uint64_t owner = 0u;
     {
         std::unique_lock lock(registry.mutex);
         while (true)
@@ -634,7 +648,7 @@ std::shared_ptr<void> claimHistoryHome(const QString& directory, const HomeUse u
             {
                 break;
             }
-            if (found->second == HomeState::Kept)
+            if (found->second.state == HomeState::Kept)
             {
                 kept = true;
                 return nullptr;
@@ -646,25 +660,34 @@ std::shared_ptr<void> claimHistoryHome(const QString& directory, const HomeUse u
                 return nullptr;
             }
         }
-        registry.directories.emplace(key, claimed);
+        owner = ++registry.claims;
+        registry.directories.emplace(key, HomeHolder{claimed, owner});
     }
-    return std::make_shared<HomeClaim>(key, claimed);
+    return std::make_shared<HomeClaim>(key, claimed, owner);
 }
 
-void noteHistoryClosing(const QString& directory)
+std::uint64_t noteHistoryClosing(const QString& directory)
 {
     ClaimedHomes& registry = closingHistories();
     std::lock_guard lock(registry.mutex);
-    registry.directories[closingKey(directory)] = HomeState::Closing;
+    HomeHolder& holder = registry.directories[closingKey(directory)];
+    holder.state = HomeState::Closing;
+    // A directory no claim held - its history entered no home - is held now, under a number of its own.
+    if (holder.owner == 0u)
+    {
+        holder.owner = ++registry.claims;
+    }
+    return holder.owner;
 }
 
-void noteHistoryClosed(const QString& directory)
+void noteHistoryClosed(const QString& directory, const std::uint64_t owner)
 {
     ClaimedHomes& registry = closingHistories();
     {
         std::lock_guard lock(registry.mutex);
         const auto found = registry.directories.find(closingKey(directory));
-        if (found != registry.directories.end() && found->second == HomeState::Closing)
+        if (found != registry.directories.end() && found->second.state == HomeState::Closing &&
+            found->second.owner == owner)
         {
             registry.directories.erase(found);
         }

@@ -893,6 +893,43 @@ TEST_F(ProjectHistory, LeavingAHomeKeepsItsStepsAndWritesTheNextElsewhere)
     EXPECT_EQ(stepFilesIn(homeDirectory()), kept) << "a history that left its home removed a step from it";
 }
 
+// A directory's claim is given back by the history that made it, and by nothing else: a claim that goes after its
+// history closed and another history claimed the directory leaves that one's claim, and a closing told late gives
+// back no claim made since.
+TEST_F(ProjectHistory, AClaimIsGivenBackByItsOwnerAlone)
+{
+    namespace detail = an::ui::history::detail;
+    const QString directory = homeDirectory();
+    ASSERT_TRUE(QDir().mkpath(directory));
+    bool kept = false;
+    std::shared_ptr<void> first = detail::claimHistoryHome(directory, detail::HomeUse::History, {}, kept);
+    ASSERT_NE(first, nullptr);
+    const std::uint64_t firstOwner = detail::noteHistoryClosing(directory);
+    detail::noteHistoryClosed(directory, firstOwner);
+
+    std::shared_ptr<void> second = detail::claimHistoryHome(directory, detail::HomeUse::History, {}, kept);
+    ASSERT_NE(second, nullptr) << "the directory was not given back once its history closed";
+    first.reset();
+    bool keptNow = false;
+    EXPECT_EQ(detail::claimHistoryHome(directory, detail::HomeUse::History, {}, keptNow), nullptr)
+        << "the first history's claim, going, gave back the second's";
+    EXPECT_TRUE(keptNow);
+
+    // A closing told late, after another claim was made: that claim stays.
+    const std::uint64_t secondOwner = detail::noteHistoryClosing(directory);
+    detail::noteHistoryClosed(directory, secondOwner);
+    std::shared_ptr<void> third = detail::claimHistoryHome(directory, detail::HomeUse::History, {}, kept);
+    ASSERT_NE(third, nullptr);
+    detail::noteHistoryClosed(directory, firstOwner);
+    detail::noteHistoryClosed(directory, secondOwner);
+    keptNow = false;
+    EXPECT_EQ(detail::claimHistoryHome(directory, detail::HomeUse::History, {}, keptNow), nullptr)
+        << "a closing told late gave back a claim made since";
+    EXPECT_TRUE(keptNow);
+    second.reset();
+    third.reset();
+}
+
 TEST_F(ProjectHistory, OneHistoryKeepsAHomeAtATime)
 {
     const QString file = imageFile();

@@ -453,8 +453,8 @@ public:
         }
         // The home stays this history's until its last write there has landed.
         const QString directory = qtPathOf(home);
-        detail::noteHistoryClosing(directory);
-        QThreadPool::globalInstance()->start([self = shared_from_this(), home, directory, draft]() {
+        const std::uint64_t owner = detail::noteHistoryClosing(directory);
+        QThreadPool::globalInstance()->start([self = shared_from_this(), home, directory, draft, owner]() {
             const std::string place = placeKey(home);
             for (const DraftStep& step : draft.steps)
             {
@@ -470,7 +470,7 @@ public:
                     LOG_WARNING("Image history: the index of '{}' could not be written", directory.toStdString());
                 }
             }
-            detail::noteHistoryClosed(directory);
+            detail::noteHistoryClosed(directory, owner);
         });
     }
 
@@ -497,13 +497,13 @@ public:
             home = m_Directory;
         }
         const QString directory = qtPathOf(home);
-        detail::noteHistoryClosing(directory);
-        QThreadPool::globalInstance()->start([self = shared_from_this(), directory]() {
+        const std::uint64_t owner = detail::noteHistoryClosing(directory);
+        QThreadPool::globalInstance()->start([self = shared_from_this(), directory, owner]() {
             self->m_Queue.finish();
             self->writeIndex(true);
             std::error_code ignored;
             std::filesystem::remove_all(self->m_OwnDirectory, ignored);
-            detail::noteHistoryClosed(directory);
+            detail::noteHistoryClosed(directory, owner);
         });
     }
 
