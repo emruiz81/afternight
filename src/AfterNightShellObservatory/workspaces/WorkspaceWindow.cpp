@@ -8,6 +8,7 @@
 #include "pages/WorkspacePage.h"
 #include "workspaces/WorkspaceToolbar.h"
 
+#include "controls/AccessiblePage.h"
 #include "theme/ComponentParts.h"
 
 #include <QAbstractButton>
@@ -86,6 +87,13 @@ void WorkspaceWindow::closeWithoutAsking()
 {
     m_closing = true;
     close();
+}
+
+bool WorkspaceWindow::focusNextPrevChild(const bool next)
+{
+    // As the main window does: what the page laid out after the window was made is read where it is shown.
+    an::ui::orderFocusChain(*this);
+    return QWidget::focusNextPrevChild(next);
 }
 
 void WorkspaceWindow::closeEvent(QCloseEvent* event)

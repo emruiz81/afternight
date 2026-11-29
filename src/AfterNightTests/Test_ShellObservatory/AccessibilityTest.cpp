@@ -9,6 +9,10 @@
 
 #include "ObservatoryPages.h"
 
+#include "ShellActions.h"
+#include "tasks/TaskWindow.h"
+#include "workspaces/WorkspaceWindow.h"
+
 #include "chrome/TopBar.h"
 
 #include <QAbstractButton>
@@ -163,6 +167,84 @@ namespace
     return (whollyAbove && !whollyRight) || (sameLine && whollyLeft);
 }
 
+/// The control of a window a person reads first: the topmost of those that take the focus from Tab, the leftmost of
+/// them on its line.
+[[nodiscard]] QWidget* firstControlOf(QWidget& window)
+{
+    QWidget* first = nullptr;
+    for (QWidget* widget : window.findChildren<QWidget*>())
+    {
+        if (!takesTab(widget, window))
+        {
+            continue;
+        }
+        const QRect place = placeOf(widget);
+        if (first == nullptr || place.top() < placeOf(first).top() ||
+            (place.top() == placeOf(first).top() && place.left() < placeOf(first).left()))
+        {
+            first = widget;
+        }
+    }
+    return first;
+}
+
+/// What goes wrong when Tab goes round a window from `start`: a step back in the reading order, a control visited
+/// twice, Tab leaving the window or staying where it is; none when Tab goes forward and comes back.
+[[nodiscard]] QStringList tabWalkProblems(QWidget& window, QWidget* start)
+{
+    QStringList problems;
+    start->setFocus(Qt::TabFocusReason);
+    QCoreApplication::processEvents();
+    if (QApplication::focusWidget() != start)
+    {
+        return {QStringLiteral("%1 takes no focus").arg(describe(start))};
+    }
+    std::vector<QWidget*> visited{start};
+    constexpr int kMostPresses = 400;
+    for (int press = 0; press < kMostPresses; ++press)
+    {
+        QWidget* const before = QApplication::focusWidget();
+        QTest::keyClick(before, Qt::Key_Tab);
+        QCoreApplication::processEvents();
+        QWidget* const now = QApplication::focusWidget();
+        if (now == nullptr || now->window() != &window)
+        {
+            problems.append(QStringLiteral("Tab from %1 left the window").arg(describe(before)));
+            break;
+        }
+        if (now == start)
+        {
+            return problems;
+        }
+        if (now == before)
+        {
+            problems.append(QStringLiteral("Tab stays in %1").arg(describe(now)));
+            break;
+        }
+        if (std::find(visited.begin(), visited.end(), now) != visited.end())
+        {
+            problems.append(QStringLiteral("%1 is visited twice").arg(describe(now)));
+            break;
+        }
+        if (goesBack(placeOf(before), placeOf(now)))
+        {
+            problems.append(QStringLiteral("Tab goes back from %1 (%2,%3) to %4 (%5,%6)")
+                                .arg(describe(before))
+                                .arg(placeOf(before).x())
+                                .arg(placeOf(before).y())
+                                .arg(describe(now))
+                                .arg(placeOf(now).x())
+                                .arg(placeOf(now).y()));
+        }
+        visited.push_back(now);
+    }
+    if (problems.isEmpty())
+    {
+        problems.append(QStringLiteral("Tab did not come back to where it began in %1 presses").arg(kMostPresses));
+    }
+    return problems;
+}
+
 class Accessibility : public PagesCase
 {
 protected:
@@ -284,6 +366,52 @@ TEST_F(Accessibility, TabOrderVisitsEveryControlOnce)
                                         << problems.join(QStringLiteral("\n  ")).toStdString();
         leave();
     }
+}
+
+// A floating task's window and a workspace's own window are read in their reading order too, as the main window is:
+// Tab goes forward through each and comes back, whatever order their widgets were made or moved in.
+TEST_F(Accessibility, TabFollowsTheReadingOrderOfATasksAndAWorkspacesOwnWindow)
+{
+    ASSERT_NE(open(Page::PreviewTask), nullptr);
+    const an::ui::shell::TaskId task = window().shownTask();
+    ASSERT_TRUE(window().floatTask(task));
+    settle();
+    an::ui::observatory::TaskWindow* const floating = window().taskWindow(task);
+    ASSERT_NE(floating, nullptr);
+    QWidget* const frame = floating->window();
+    ASSERT_NE(frame, nullptr);
+    ASSERT_TRUE(an::tests::app::activateWindow(*frame));
+    QWidget* const taskStart = firstControlOf(*frame);
+    ASSERT_NE(taskStart, nullptr) << "no control of the task's window takes the focus from Tab";
+    const QStringList inTheTask = tabWalkProblems(*frame, taskStart);
+    EXPECT_TRUE(inTheTask.isEmpty()) << "the task's window:\n  "
+                                     << inTheTask.join(QStringLiteral("\n  ")).toStdString();
+    leave();
+
+    ASSERT_NE(open(Page::Workspace), nullptr);
+    QAction* const move = window().shellActions().action(an::ui::observatory::ids::kMoveWorkspaceToNewWindow);
+    ASSERT_NE(move, nullptr);
+    ASSERT_TRUE(move->isEnabled());
+    move->trigger();
+    settle();
+    an::ui::observatory::WorkspaceWindow* holder = nullptr;
+    for (QWidget* const top : QApplication::topLevelWidgets())
+    {
+        if (auto* const found = dynamic_cast<an::ui::observatory::WorkspaceWindow*>(top);
+            found != nullptr && found->isVisible())
+        {
+            holder = found;
+        }
+    }
+    ASSERT_NE(holder, nullptr) << "the workspace has no window of its own";
+    ASSERT_TRUE(an::tests::app::activateWindow(*holder));
+    QWidget* const workspaceStart = firstControlOf(*holder);
+    ASSERT_NE(workspaceStart, nullptr) << "no control of the workspace's window takes the focus from Tab";
+    const QStringList inTheWorkspace = tabWalkProblems(*holder, workspaceStart);
+    EXPECT_TRUE(inTheWorkspace.isEmpty())
+        << "the workspace's window:\n  " << inTheWorkspace.join(QStringLiteral("\n  ")).toStdString();
+    holder->closeWithoutAsking();
+    settle();
 }
 
 } // namespace

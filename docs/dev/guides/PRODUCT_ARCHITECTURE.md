@@ -2596,7 +2596,8 @@ its layouts state (`controls/AccessiblePage.h`, `orderFocusChain`) - the top bar
 column, the status line, each box's items in its direction and a grid's and a form's row by row, a child no layout
 places where it lies, and an overlay - a floating toolbar - after the deepest widget that holds all of it; a widget
 that hands its focus to one inside it (a tab widget to its bar) is kept just before it, as Qt reads it as a stop at
-its own place. Each place's page and each process's page are prepared for the keyboard once
+its own place. A workspace's own window orders its header and its page so, and a task's page orders itself before each
+Tab in a floating task's window as in the centre. Each place's page and each process's page are prepared for the keyboard once
 (`prepareForKeyboard`): a scroll area that holds a widget of controls is no stop of its own, a text area and a table
 pass Tab on, and every control assistive technology finds no name for is named from what a person reads beside it -
 its form row's label, its grid row's label and column's heading, the label or check box before it, a field's

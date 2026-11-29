@@ -129,6 +129,9 @@ public:
 protected:
     bool eventFilter(QObject* watched, QEvent* event) override;
     void resizeEvent(QResizeEvent* event) override;
+    /// Puts the page's focus chain in its reading order before Tab moves on, in whichever window the page is shown: the
+    /// main window orders it again with the rest of its centre, a floating task's window has the page alone.
+    bool focusNextPrevChild(bool next) override;
 
 private:
     void placeToolbar();

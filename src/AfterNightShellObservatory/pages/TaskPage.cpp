@@ -16,6 +16,7 @@
 #include "components/AnReadoutColumn.h"
 #include "components/AnSnackbar.h"
 #include "components/AnTaskHeader.h"
+#include "controls/AccessiblePage.h"
 #include "controls/ImageViewControl.h"
 #include "controls/ProcessPageLayout.h"
 #include "controls/TopLevelProcessBaseControl.h"
@@ -173,6 +174,13 @@ an::ui::shell::ViewChromeBinder& TaskPage::binder() const noexcept
 TopLevelProcessBaseControl* TaskPage::process() const
 {
     return m_process.data();
+}
+
+bool TaskPage::focusNextPrevChild(const bool next)
+{
+    // What the process laid out after the page was made is read where it is shown, as in the main window.
+    an::ui::orderFocusChain(*this);
+    return QWidget::focusNextPrevChild(next);
 }
 
 void TaskPage::setJobChanged(std::function<void()> told)
