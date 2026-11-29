@@ -20,9 +20,12 @@
 #include <QKeyEvent>
 #include <QLineEdit>
 #include <QListView>
+#include <QPushButton>
 #include <QScrollBar>
 #include <QSignalSpy>
 #include <QTest>
+#include <QVBoxLayout>
+#include <QWindow>
 
 #include <cstdlib>
 #include <functional>
@@ -361,6 +364,39 @@ TEST(CommandPalette, AClickOutsideCloses)
         QTest::mouseClick(&shown.palette, Qt::LeftButton, {}, shown.palette.queryRowRect().center());
         EXPECT_TRUE(shown.palette.isVisible()) << "a click inside keeps it";
     }
+}
+
+// A press outside the palette closes it and does nothing else: the press is not replayed to what lies under it, as Qt
+// replays a press that closes a popup by default - a click on the dimmed centre to dismiss it would also land on a
+// tab's close button, on Apply or on the image. The press goes through the window system, as a person's does.
+TEST(CommandPalette, APressOutsideClosesItAndPressesNothingUnderIt)
+{
+    QWidget under;
+    auto* const layout = new QVBoxLayout(&under);
+    auto* const button = new QPushButton(QStringLiteral("Apply"), &under);
+    layout->addWidget(button);
+    under.setGeometry(QRect(QPoint(0, 0), QSize(400, 300)));
+    under.show();
+    QCoreApplication::processEvents();
+    ASSERT_NE(under.windowHandle(), nullptr);
+    QSignalSpy clicked(button, &QPushButton::clicked);
+
+    StubSource source;
+    source.answer = ordinaryAnswer();
+    AnCommandPalette palette;
+    palette.setSource(&source);
+    palette.open(QPoint(1200, 600), 800);
+    QCoreApplication::processEvents();
+    ASSERT_TRUE(palette.isVisible());
+    ASSERT_EQ(QApplication::activePopupWidget(), &palette);
+    EXPECT_TRUE(palette.testAttribute(Qt::WA_NoMouseReplay)) << "the press that closes the palette is replayed";
+
+    const QPoint onTheButton = button->mapTo(&under, button->rect().center());
+    QTest::mouseClick(under.windowHandle(), Qt::LeftButton, {}, onTheButton);
+    QCoreApplication::processEvents();
+    EXPECT_FALSE(palette.isVisible()) << "a press outside did not close the palette";
+    EXPECT_EQ(clicked.count(), 0) << "the press that closed the palette pressed the button under it";
+    under.hide();
 }
 
 // The selected row is the accent's container, its title and subtitle in the container's text; another row lies on the

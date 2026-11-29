@@ -871,6 +871,9 @@ AnCommandPalette::AnCommandPalette(QWidget* parent) : QWidget(parent), m_impl(st
     QAccessible::installFactory(&paletteAccessibleFactory);
 
     setWindowFlags(Qt::Popup | Qt::FramelessWindowHint | Qt::NoDropShadowWindowHint);
+    // A press outside closes the palette and nothing else: Qt replays the press that closes a popup by default, and a
+    // click on the dimmed centre to dismiss it would also land on what lies there - a tab's close button, Apply.
+    setAttribute(Qt::WA_NoMouseReplay, true);
     setAttribute(Qt::WA_TranslucentBackground, true);
     setContentsMargins(elevationWindowMargins());
     setAccessibleName(QStringLiteral("Command palette"));
