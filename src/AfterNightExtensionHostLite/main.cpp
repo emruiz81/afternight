@@ -1042,6 +1042,8 @@ struct LitePanelRequest
     std::string kind;
     QCborMap params;
     std::vector<an::ui::extensions::SharedBufferDescriptor> buffers;
+    /// The extension committed an image of its own for this Apply (`ui.commit_image`), which answered it.
+    bool committed = false;
 };
 
 /// Text the application reads as plain: a line break stays where `keepLineBreaks` says, any other control goes; cut to
@@ -2722,6 +2724,24 @@ PyObject* liteHostViewCommitNumpy(PyObject*, PyObject* args)
     view_commit.session_id = g_lite_python_bridge->session_id.toStdString();
     view_commit.request_id = generateLiteOpaqueToken();
     view_commit.view_id = view_commit.session_id;
+    // Inside a panel's Apply the image is that Apply's answer - the one way to give back a result of another size - as
+    // on the full host: it goes under the Apply's request, once, and the Apply's end commits nothing more.
+    LitePanelRequest* const apply =
+        g_lite_python_bridge->panel_request.has_value() && g_lite_python_bridge->panel_request->kind == "execute"
+            ? &*g_lite_python_bridge->panel_request
+            : nullptr;
+    if (apply != nullptr)
+    {
+        if (apply->committed)
+        {
+            return pyRaiseRuntimeError("the Apply already committed an image");
+        }
+        view_commit.request_id = apply->request_id;
+        view_commit.view_id = g_lite_python_bridge->bound_view_name.isEmpty()
+                                  ? view_commit.session_id
+                                  : g_lite_python_bridge->bound_view_name.toStdString();
+        view_commit.params = apply->params;
+    }
     view_commit.history_step_name =
         history_step_name && std::strlen(history_step_name) > 0 ? history_step_name : "Extension Apply";
     view_commit.history_step_description = history_step_description && std::strlen(history_step_description) > 0
@@ -2736,6 +2756,10 @@ PyObject* liteHostViewCommitNumpy(PyObject*, PyObject* args)
         return pyRaiseRuntimeError(error.empty() ? "view.commit failed" : error);
     }
 
+    if (apply != nullptr)
+    {
+        apply->committed = true;
+    }
     LiteImageBinding binding;
     binding.descriptor = descriptor;
     binding.mapping = std::move(output_mapping);
@@ -3438,6 +3462,15 @@ bool answerLitePanelRequest(const std::string& status, const std::string& detail
         g_lite_python_bridge->tellRunEnded(status, status == "failed" ? detail : std::string());
     }
     std::string error;
+    if (request.committed)
+    {
+        // The extension's own image answered the Apply; anything after it would answer a request that has ended.
+        if (status != "succeeded")
+        {
+            printError("The Apply committed an image and then " + status + ": " + detail);
+        }
+        return true;
+    }
     if (request.kind == "execute" && status == "succeeded" && output != nullptr)
     {
         an::ui::extensions::ViewCommitMessage commit;

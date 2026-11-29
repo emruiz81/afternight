@@ -6847,6 +6847,124 @@ TEST(ExtensionHostManagerTest, AHostedApplyThatSaysNothingForLongerThanTheHeartb
     removeAllNoThrow(temp_root);
 }
 
+// An image a Lite panel's execute() commits itself - the one way to give back a result of another size - is that
+// Apply's answer, as on the full host: the application is sent one commit, for the Apply, holding that image, and the
+// session stands. The commit went under a request id of its own and the Apply then committed the lent output too, and
+// the application ended the session for a commit of a request it never made.
+TEST(ExtensionHostManagerTest, ExtensionHostLiteApplyThatCommitsItsOwnImageIsAnsweredByIt)
+{
+    const std::filesystem::path host_path = extensionHostLitePathForCurrentAppDir();
+    const std::filesystem::path runtime_root = runtimeRootForCurrentAppDir();
+    const std::filesystem::path bundled_python = repositoryBundledPythonPath();
+    ASSERT_FALSE(host_path.empty()) << "AfterNightExtensionHostLite must be built before this test runs";
+    ASSERT_TRUE(std::filesystem::exists(host_path)) << host_path;
+    ASSERT_TRUE(std::filesystem::exists(runtime_root)) << runtime_root;
+    ASSERT_FALSE(bundled_python.empty()) << "Repository bundled Python runtime must be available for lite managed";
+
+    const auto temp_root = uniqueExtensionRuntimeRootForTest("lite-protocol-own-commit");
+    removeAllNoThrow(temp_root);
+    RemovePathOnExit cleanup{temp_root};
+    std::filesystem::create_directories(temp_root);
+    const auto env_root = temp_root / "env";
+    const auto package_root = temp_root / "lite_own_commit_ext";
+    std::filesystem::create_directories(package_root);
+    createVirtualEnvironment(bundled_python, env_root);
+    if (!provisionBundledRuntimePackageIntoEnvironment(runtime_root, env_root, "numpy"))
+    {
+        GTEST_SKIP() << "numpy not available in bundled runtime";
+    }
+    {
+        std::ofstream out(package_root / "lite_own_commit_ext.py", std::ios::binary);
+        ASSERT_TRUE(out.is_open());
+        out << "import numpy as np\n"
+            << "import afternight.ui_protocol as ui\n"
+            << "from afternight.lite import LiteProcessExtension\n\n"
+            << "class LiteOwnCommitExtension(LiteProcessExtension):\n"
+            << "    def get_params(self):\n"
+            << "        return [{'id': 'gain', 'type': 'float', 'default': 1.0, 'min': 0.0, 'max': 2.0}]\n\n"
+            << "    def execute(self, target, src_image, dst_image, params, progress, masks=None, weights=None, "
+            << "output_masks=None):\n"
+            << "        assert ui.commit_image(np.full((5, 7), 0.25, dtype=np.float32), allow_resized_output=True)\n";
+    }
+
+    InMemorySettings settings_store;
+    an::ui::extensions::ExtensionSdkService sdk_service(&settings_store.repository());
+    an::ui::extensions::ExtensionHostManager manager;
+    manager.setSdkService(&sdk_service);
+    an::ui::extensions::ExtensionHostLaunchRequest request;
+    request.extension_id = "an.demo.lite.own_commit";
+    request.sdk_backend = "protocol";
+    request.host_executable = host_path;
+    request.capabilities = {"execute"};
+    request.hosted_panel = true;
+    request.host_arguments = {
+        "--extension-package-root", package_root.string(), "--entry-point",
+        "lite_own_commit_ext",      "--process-class",     "LiteOwnCommitExtension",
+        "--environment-root",       env_root.string(),     "--runtime-root",
+        runtime_root.string(),      "--stay-alive-ms",     std::to_string(8000 * kIpcTimingMultiplier)};
+    const auto prepared = manager.prepareSession(request);
+    an::ui::extensions::ExtensionHostRunningSession running_session;
+    std::string error;
+    ASSERT_TRUE(manager.launchSession(prepared, &running_session, &error)) << error;
+    SessionGuard session_guard{manager, running_session};
+    ASSERT_TRUE(running_session.hosted_panel);
+
+    const auto root = uniqueSharedBufferRootForTest("lite-own-commit");
+    removeAllNoThrow(root);
+    const RemovePathOnExit remove_root{root};
+    auto source_buffer = makeSourceBuffer(root, running_session.prepared_session.session_id, &error);
+    ASSERT_TRUE(source_buffer.valid()) << error;
+    auto destination_buffer = makeLentOutput(root, source_buffer.descriptor(), "lent-destination",
+                                             an::ui::extensions::SharedBufferRole::Destination, &error);
+    ASSERT_TRUE(destination_buffer.valid()) << error;
+
+    // The host is ready once its panel is described.
+    QElapsedTimer timer;
+    timer.start();
+    while (!running_session.runtime_ready && timer.elapsed() < 8000 * kIpcTimingMultiplier)
+    {
+        QCoreApplication::processEvents(QEventLoop::AllEvents, 1);
+        ASSERT_TRUE(manager.pumpSession(&running_session, 20, &error)) << error;
+    }
+    ASSERT_TRUE(running_session.runtime_ready) << "the Lite host never became ready";
+
+    std::string request_id;
+    ASSERT_TRUE(manager.sendExecuteRequest(&running_session, "lite-own-commit", QCborMap(),
+                                           {source_buffer.descriptor(), destination_buffer.descriptor()}, &request_id,
+                                           &error))
+        << error;
+    const int completed_before = running_session.completed_request_count;
+    bool session_stands = true;
+    timer.restart();
+    while (timer.elapsed() < 8000 * kIpcTimingMultiplier && running_session.completed_request_count == completed_before)
+    {
+        QCoreApplication::processEvents(QEventLoop::AllEvents, 1);
+        session_stands = manager.pumpSession(&running_session, 20, &error);
+        if (!session_stands)
+        {
+            break;
+        }
+    }
+    ASSERT_TRUE(session_stands) << "the session ended: " << error;
+    ASSERT_GT(running_session.completed_request_count, completed_before) << "the Apply did not end";
+    ASSERT_TRUE(running_session.last_view_commit.has_value()) << "the Apply was not committed";
+    EXPECT_EQ(running_session.last_view_commit->request_id, request_id);
+    ASSERT_EQ(running_session.last_view_commit->result_buffers.size(), 1u);
+    EXPECT_EQ(running_session.last_view_commit->result_buffers.front().width, 7);
+    EXPECT_EQ(running_session.last_view_commit->result_buffers.front().height, 5);
+
+    // Nothing more comes for the Apply: no second commit of the lent output, and the session stands.
+    timer.restart();
+    while (timer.elapsed() < 500)
+    {
+        QCoreApplication::processEvents(QEventLoop::AllEvents, 1);
+        ASSERT_TRUE(manager.pumpSession(&running_session, 20, &error)) << "the session ended: " << error;
+    }
+    EXPECT_EQ(running_session.state, an::ui::extensions::ExtensionHostSessionState::Active);
+    EXPECT_EQ(running_session.last_view_commit->result_buffers.front().width, 7)
+        << "the lent output was committed after the extension's own image";
+}
+
 // An execute answers a destination buffer holding the source's bytes, which imports as the source's samples.
 TEST(ExtensionHostManagerTest, SendExecuteRequestRoundTripsSharedBufferDescriptorsFromRealExtensionHost)
 {

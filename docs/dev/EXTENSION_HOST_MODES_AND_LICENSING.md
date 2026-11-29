@@ -145,7 +145,9 @@ process window are `afternight.ui_protocol`'s, which `afternight.ui` hands out u
 runs hosted with no change and a `protocol` extension describes its panel without the native interface module. The Lite
 host reads the panel's events with the protocol library's own helpers (`hostedPanelEventFrom`, `hostedPanelDescription`,
 `hostedActionAnswer`, `lentOutputOf`) and runs a `protocol` extension's `execute_preview()` and `execute()` over
-`afternight.protocol.ImageHandle` tokens bound to the lent buffers.
+`afternight.protocol.ImageHandle` tokens bound to the lent buffers. An image the extension commits itself inside
+`execute()` (`ui.commit_image`), the one way to give back a result of another size, is that Apply's answer, as on the
+full host: it goes under the Apply's request, once, and the Apply's end then commits nothing more.
 
 > **For review by counsel, with this guide's other licensing statements.** A `protocol` extension whose panel
 > AfterNight draws is a lite hosted extension for licensing as any other is. What it sends the application is a
