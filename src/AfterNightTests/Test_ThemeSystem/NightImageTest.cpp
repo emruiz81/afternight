@@ -129,10 +129,13 @@ TEST(NightImage, AFormTooLargeToKeepIsNotToldAsKept)
     large.fill(QColor(40, 200, 90));
     int told = 0;
     auto context = std::make_unique<QObject>();
+    const an::ui::testing::NightPasses before = an::ui::testing::nightPasses();
     EXPECT_TRUE(an::ui::nightImage(large, context.get(), [&]() { ++told; }).isNull());
     QThreadPool::globalInstance()->waitForDone();
     QCoreApplication::processEvents();
     QCoreApplication::processEvents();
+    // The form was made, so a call could have come of it: none did.
+    EXPECT_EQ(an::ui::testing::nightPasses().elsewhere - before.elsewhere, 1u) << "the form was never made";
     EXPECT_EQ(an::ui::testing::keptNightImages(), 0u);
     EXPECT_EQ(told, 0) << "a form that was not kept was told as kept";
     an::ui::clearNightImages();

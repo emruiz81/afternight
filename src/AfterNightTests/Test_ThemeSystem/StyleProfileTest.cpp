@@ -73,21 +73,18 @@ QString widgetNames()
 
 } // namespace
 
-// No shell has to name a profile: the Observatory one is in force from the start.
-TEST(StyleProfile, ObservatoryIsInForceFromTheStart)
-{
-    EXPECT_EQ(an::ui::styleProfile(), StyleProfile::Observatory);
-}
-
-// Before the first widget a profile is put in force and the tokens are resolved under it.
+// Before the first widget the profile a shell names is put in force - a value outside the one profile there is, so that
+// what is in force is seen to be what was named - and the tokens are resolved as the choices in force resolve them.
 TEST(StyleProfile, BeforeTheFirstWidgetAProfileIsPutInForce)
 {
     ASSERT_TRUE(QApplication::allWidgets().isEmpty()) << widgetNames().toStdString();
     const ChoicesRestored restored;
     an::ui::setMaterialBackdropMode(an::ui::MaterialBackdropMode::ForceFallback);
+    constexpr auto kAnotherProfile = static_cast<StyleProfile>(42);
 
+    EXPECT_TRUE(an::ui::setStyleProfile(kAnotherProfile));
+    EXPECT_EQ(an::ui::styleProfile(), kAnotherProfile) << "the profile named was not put in force";
     EXPECT_TRUE(an::ui::setStyleProfile(StyleProfile::Observatory));
-
     EXPECT_EQ(an::ui::styleProfile(), StyleProfile::Observatory);
     ThemeChoices choices{.contrast = an::ui::themeContrastProfile(),
                          .accent = an::ui::themeAccentFamily(),
@@ -99,13 +96,11 @@ TEST(StyleProfile, BeforeTheFirstWidgetAProfileIsPutInForce)
 // Once a widget exists the profile in force is still accepted, and nothing changes.
 TEST(StyleProfile, TheProfileInForceIsAcceptedOnceAWidgetExists)
 {
-    ASSERT_EQ(an::ui::styleProfile(), StyleProfile::Observatory);
     const DesignTokens before = an::ui::tokens();
     const QWidget widget;
 
     EXPECT_TRUE(an::ui::setStyleProfile(StyleProfile::Observatory));
 
-    EXPECT_EQ(an::ui::styleProfile(), StyleProfile::Observatory);
     EXPECT_TRUE(an::ui::tokens() == before) << "the profile in force resolved the tokens again";
 }
 

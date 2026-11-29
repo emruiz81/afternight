@@ -337,13 +337,17 @@ TEST_F(ShellSelection, DISABLED_OwnCommandLineIsNotRead)
 
 // ---- The style profile the chosen shell starts under.
 
-// A shell starts under the profile its descriptor names, whichever source chose it.
+// A shell starts under the profile its descriptor names, whichever source chose it. One profile exists, so the other
+// shell names a value outside it: the choice carries what the descriptor names, not the profile there is.
 TEST_F(ShellSelection, TheChosenShellStartsUnderTheProfileItsDescriptorNames)
 {
+    constexpr auto kAnotherProfile = static_cast<an::ui::StyleProfile>(42);
     ShellRegistry registry;
     an::ui::shell::ShellDescriptor observatory = an::tests::shellcore::descriptorOf(QStringLiteral("observatory"));
     observatory.styleProfile = an::ui::StyleProfile::Observatory;
-    ASSERT_TRUE(registry.add(an::tests::shellcore::descriptorOf(QStringLiteral("meridian"))));
+    an::ui::shell::ShellDescriptor meridian = an::tests::shellcore::descriptorOf(QStringLiteral("meridian"));
+    meridian.styleProfile = kAnotherProfile;
+    ASSERT_TRUE(registry.add(std::move(meridian)));
     ASSERT_TRUE(registry.add(std::move(observatory)));
 
     const ShellChoice byDefault =
@@ -354,7 +358,7 @@ TEST_F(ShellSelection, TheChosenShellStartsUnderTheProfileItsDescriptorNames)
     EXPECT_EQ(chosenId(byDefault), QStringLiteral("observatory"));
     EXPECT_EQ(byDefault.styleProfile, an::ui::StyleProfile::Observatory);
     EXPECT_EQ(chosenId(chosen), QStringLiteral("meridian"));
-    EXPECT_EQ(chosen.styleProfile, an::ui::StyleProfile::Observatory);
+    EXPECT_EQ(chosen.styleProfile, kAnotherProfile) << "the choice did not carry the descriptor's profile";
     EXPECT_TRUE(chosen.warnings.isEmpty()) << chosen.warnings.join(QLatin1Char('\n')).toStdString();
 }
 

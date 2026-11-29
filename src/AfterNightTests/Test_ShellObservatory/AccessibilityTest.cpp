@@ -20,10 +20,12 @@
 #include <QAbstractSpinBox>
 #include <QAccessible>
 #include <QApplication>
+#include <QButtonGroup>
 #include <QAbstractItemView>
 #include <QComboBox>
 #include <QLineEdit>
 #include <QPlainTextEdit>
+#include <QPointer>
 #include <QRect>
 #include <QScrollBar>
 #include <QString>
@@ -105,6 +107,37 @@ namespace
 {
     return widget != nullptr && widget->window() == &window && widget->isVisibleTo(&window) && widget->isEnabled() &&
            (widget->focusPolicy() & Qt::TabFocus) != 0 && !isPartOfAControl(widget) && !handsItsFocusOn(widget);
+}
+
+/// The exclusive set a checkable button belongs to - its exclusive button group, or the parent of auto-exclusive
+/// siblings - and its buttons; none for any other widget. Qt's Tab reaches one button of such a set, the checked one,
+/// and the arrows the others.
+[[nodiscard]] std::pair<const QObject*, std::vector<QWidget*>> exclusiveSetOf(QWidget* widget)
+{
+    auto* const button = qobject_cast<QAbstractButton*>(widget);
+    if (button == nullptr || !button->isCheckable())
+    {
+        return {};
+    }
+    if (QButtonGroup* const group = button->group(); group != nullptr && group->exclusive())
+    {
+        const QList<QAbstractButton*> buttons = group->buttons();
+        return {group, std::vector<QWidget*>(buttons.cbegin(), buttons.cend())};
+    }
+    if (button->autoExclusive() && button->parentWidget() != nullptr)
+    {
+        std::vector<QWidget*> buttons;
+        for (QAbstractButton* sibling :
+             button->parentWidget()->findChildren<QAbstractButton*>(Qt::FindDirectChildrenOnly))
+        {
+            if (sibling->autoExclusive() && sibling->isCheckable())
+            {
+                buttons.push_back(sibling);
+            }
+        }
+        return {button->parentWidget(), buttons};
+    }
+    return {};
 }
 
 /// The interactive widgets of the window as it is shown: every shown widget that takes the focus from the keyboard, and
@@ -299,6 +332,26 @@ TEST_F(Accessibility, TabOrderVisitsEveryControlOnce)
             }
         }
         ASSERT_TRUE(takesTab(start, window())) << "no control of the top bar takes the focus from Tab";
+        // The stops Tab must visit, as the page shows them before the walk: each control, and of an exclusive set of
+        // buttons one - the checked one, which a page that restores its choice may change while it is walked.
+        std::vector<std::vector<QPointer<QWidget>>> stops;
+        std::set<const QObject*> sets;
+        for (QWidget* widget : window().findChildren<QWidget*>())
+        {
+            if (!takesTab(widget, window()))
+            {
+                continue;
+            }
+            const auto [set, buttons] = exclusiveSetOf(widget);
+            if (set == nullptr)
+            {
+                stops.push_back({widget});
+            }
+            else if (sets.insert(set).second)
+            {
+                stops.emplace_back(buttons.begin(), buttons.end());
+            }
+        }
         start->setFocus(Qt::TabFocusReason);
         QCoreApplication::processEvents();
         ASSERT_EQ(QApplication::focusWidget(), start);
@@ -353,14 +406,34 @@ TEST_F(Accessibility, TabOrderVisitsEveryControlOnce)
         {
             problems.append(QStringLiteral("Tab did not come back to where it began in %1 presses").arg(kMostPresses));
         }
-        // Every control that takes the focus from Tab was visited.
+        // Every control that took the focus from Tab before the walk was visited.
         const std::set<QWidget*> seen(visited.begin(), visited.end());
-        for (QWidget* widget : window().findChildren<QWidget*>())
+        for (const std::vector<QPointer<QWidget>>& stop : stops)
         {
-            if (takesTab(widget, window()) && seen.count(widget) == 0u)
+            const bool reached = std::any_of(stop.begin(), stop.end(), [&seen](const QPointer<QWidget>& control) {
+                return !control.isNull() && seen.count(control.data()) != 0u;
+            });
+            if (reached)
             {
-                problems.append(QStringLiteral("%1 is never visited").arg(describe(widget)));
+                continue;
             }
+            if (stop.front().isNull())
+            {
+                problems.append(QStringLiteral("a control went during the walk"));
+            }
+            else
+            {
+                problems.append(QStringLiteral("%1 is never visited").arg(describe(stop.front().data())));
+            }
+        }
+        if (!problems.isEmpty())
+        {
+            QStringList path;
+            for (QWidget* const step : visited)
+            {
+                path.append(describe(step));
+            }
+            problems.append(QStringLiteral("the walk: ") + path.join(QStringLiteral(" > ")));
         }
         EXPECT_TRUE(problems.isEmpty()) << pageName(page) << ", " << visited.size() << " controls visited:\n  "
                                         << problems.join(QStringLiteral("\n  ")).toStdString();

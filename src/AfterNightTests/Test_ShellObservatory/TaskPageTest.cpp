@@ -98,6 +98,7 @@
 #include <QScrollArea>
 #include <QScrollBar>
 #include <QStackedWidget>
+#include <QTemporaryDir>
 #include <QVBoxLayout>
 #include <QtTest/QTest>
 
@@ -1633,8 +1634,9 @@ TEST_F(TaskSubject, SaveAsSavesTheTarget)
     ASSERT_NE(view, nullptr);
     TopLevelProcessBaseControl* const process = launch(kCurves);
     ASSERT_NE(process, nullptr);
-    const QString path = QDir(QDir::tempPath()).filePath(QStringLiteral("observatory-task-saved.fits"));
-    QFile::remove(path);
+    const QTemporaryDir saved;
+    ASSERT_TRUE(saved.isValid());
+    const QString path = QDir(saved.path()).filePath(QStringLiteral("observatory-task-saved.fits"));
     an::tests::app::Answered dialog;
     an::tests::app::chooseInTheNextFileDialog({path}, &dialog);
     core().actions().action(actionIds::kSaveAs)->trigger();
@@ -1669,8 +1671,9 @@ TEST_F(TaskSubject, AnImageMadeUnderThePageIsNotWhatTheActionsActOn)
     ASSERT_NE(an::ui::appContext()->getViewRegistry(), nullptr);
     EXPECT_EQ(an::ui::appContext()->getViewRegistry()->getActionSubjectView(), target);
 
-    const QString path = QDir(QDir::tempPath()).filePath(QStringLiteral("observatory-task-kept.fits"));
-    QFile::remove(path);
+    const QTemporaryDir saved;
+    ASSERT_TRUE(saved.isValid());
+    const QString path = QDir(saved.path()).filePath(QStringLiteral("observatory-task-kept.fits"));
     an::tests::app::Answered dialog;
     an::tests::app::chooseInTheNextFileDialog({path}, &dialog);
     core().actions().action(actionIds::kSaveAs)->trigger();
@@ -1704,8 +1707,9 @@ TEST_F(TaskSubject, AChangeOfTheTasksTargetMovesWhatTheActionsActOn)
         << "the image actions act on the image the task was pointed away from";
     EXPECT_EQ(core().viewService().getActiveImageViewControl(), second);
 
-    const QString path = QDir(QDir::tempPath()).filePath(QStringLiteral("observatory-task-moved.fits"));
-    QFile::remove(path);
+    const QTemporaryDir saved;
+    ASSERT_TRUE(saved.isValid());
+    const QString path = QDir(saved.path()).filePath(QStringLiteral("observatory-task-moved.fits"));
     an::tests::app::Answered dialog;
     an::tests::app::chooseInTheNextFileDialog({path}, &dialog);
     core().actions().action(actionIds::kSaveAs)->trigger();

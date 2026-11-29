@@ -20,16 +20,22 @@
 #include "controls/IAppContext.h"
 #include "controls/settings/SettingsKeys.h"
 #include "fixtures/HeadlessQtFixture.h"
+#include "fixtures/ScopedEnvVar.h"
 #include "theme/AnDesignTokens.h"
 #include "theme/AnProxyStyle.h"
 #include "theme/ObservatoryDock.h"
 
 #include <QApplication>
+#include <QCoreApplication>
+#include <QDir>
+#include <QFile>
+#include <QFileInfo>
 #include <QFont>
 #include <QPalette>
 #include <QProcessEnvironment>
 #include <QString>
 #include <QStringList>
+#include <QTemporaryDir>
 #include <QWidget>
 
 #include <gtest/gtest.h>
@@ -134,12 +140,17 @@ private:
     std::unique_ptr<QWidget> m_window;
 };
 
-ShellDescriptor recordingDescriptor(const QString& id, QStringList& log)
+/// A profile no shell of the product names - one exists - so that the style step is seen to be handed the chosen
+/// shell's, not the profile there is.
+constexpr auto kAnotherProfile = static_cast<an::ui::StyleProfile>(42);
+
+ShellDescriptor recordingDescriptor(const QString& id, QStringList& log,
+                                    const an::ui::StyleProfile profile = an::ui::StyleProfile::Observatory)
 {
     return ShellDescriptor{
         .id = id,
         .displayName = id,
-        .styleProfile = an::ui::StyleProfile::Observatory,
+        .styleProfile = profile,
         .create = [id, &log](ApplicationCore&) -> std::unique_ptr<IShell> {
             return std::make_unique<RecordingShell>(id, log);
         },
@@ -152,7 +163,7 @@ ShellRegistry recordingShells(QStringList& log)
     ShellRegistry registry;
     EXPECT_TRUE(registry.add(recordingDescriptor(QStringLiteral("first"), log)));
     EXPECT_TRUE(registry.add(recordingDescriptor(QStringLiteral("observatory"), log)));
-    EXPECT_TRUE(registry.add(recordingDescriptor(QStringLiteral("second"), log)));
+    EXPECT_TRUE(registry.add(recordingDescriptor(QStringLiteral("second"), log, kAnotherProfile)));
     return registry;
 }
 
@@ -160,7 +171,8 @@ ShellRegistry recordingShells(QStringList& log)
 QString styledUnder(const an::ui::StyleProfile profile, const bool storesOpen)
 {
     return QStringLiteral("styled %1%2")
-        .arg(an::ui::extensions::styleProfileName(profile),
+        .arg(profile == kAnotherProfile ? QStringLiteral("another profile")
+                                        : an::ui::extensions::styleProfileName(profile),
              storesOpen ? QStringLiteral(", the stores open") : QString());
 }
 
@@ -242,10 +254,11 @@ TEST(ApplicationStart, StartsTheChosenShell)
     const an::Status shut = an::ui::stopApplication(std::move(started.shell), session);
 
     EXPECT_TRUE(shut.ok()) << shut.message();
-    EXPECT_EQ(started.choice.styleProfile, an::ui::StyleProfile::Observatory);
-    EXPECT_EQ(log, (QStringList{QStringLiteral("styled observatory, the stores open"), QStringLiteral("second made"),
-                                QStringLiteral("second built"), QStringLiteral("second shown"),
-                                QStringLiteral("second saved its geometry"), QStringLiteral("second destroyed")}))
+    EXPECT_EQ(started.choice.styleProfile, kAnotherProfile) << "the style step was not handed the chosen shell's";
+    EXPECT_EQ(log,
+              (QStringList{QStringLiteral("styled another profile, the stores open"), QStringLiteral("second made"),
+                           QStringLiteral("second built"), QStringLiteral("second shown"),
+                           QStringLiteral("second saved its geometry"), QStringLiteral("second destroyed")}))
         << log.join(QStringLiteral(", ")).toStdString();
 }
 
@@ -447,6 +460,70 @@ TEST(ApplicationStart, TheStoredPartsWinOverAPresetStoredBesideThem)
     ASSERT_NE(started.shell, nullptr);
     ASSERT_TRUE(started.shell->mainWindow()->close());
     EXPECT_TRUE(an::ui::stopApplication(std::move(started.shell), session).ok());
+}
+
+/// The first file of that path at or above the working directory or the executable's; empty when there is none.
+QString fileAbove(const QString& path)
+{
+    for (const QString& seed : {QDir::currentPath(), QCoreApplication::applicationDirPath()})
+    {
+        QDir folder(seed);
+        do
+        {
+            if (QFileInfo(folder.filePath(path)).isFile())
+            {
+                return folder.filePath(path);
+            }
+        } while (folder.cdUp());
+    }
+    return {};
+}
+
+// The settings store AfterNight 1.1.0 wrote starts this version, as a person who updates starts it: the store is not
+// set aside, and the theme, the contrast, the accent and the tint they chose are in force, Compact the density and the
+// Observatory the shell, which 1.1 stored none of. Test_Persistence holds the store's every key; this starts the
+// application over it.
+TEST(ApplicationStart, AStoreAfterNight1_1WroteStartsTheApplicationWithItsChoices)
+{
+    const QString recorded =
+        fileAbove(QStringLiteral("src/AfterNightTests/fixtures/common/settings/afternight-1.1.0.db"));
+    ASSERT_FALSE(recorded.isEmpty()) << "the recorded store is not above the executable or the working directory";
+    QTemporaryDir root;
+    ASSERT_TRUE(root.isValid());
+    const QString store = QDir(root.path()).filePath(QStringLiteral("afternight_data.db"));
+    ASSERT_TRUE(QFile::copy(recorded, store));
+    ASSERT_TRUE(QFile::setPermissions(store, QFile::ReadOwner | QFile::WriteOwner));
+    const TestHelpers::ScopedEnvVar storage("AFTERNIGHT_TEST_STORAGE_ROOT", root.path().toUtf8().constData());
+
+    {
+        an::ui::ApplicationSession session;
+        ApplicationCore core;
+        core.setApplicationSession(&session);
+        const ShellRegistry registry = applicationShells();
+        core.openStores();
+        ASSERT_NE(core.globalSettingsStore(), nullptr) << "the 1.1 store did not open";
+
+        an::ui::StartedApplication started =
+            an::ui::startApplication(core, registry, {QStringLiteral("AfterNight")}, QProcessEnvironment(), {});
+        ASSERT_NE(started.shell, nullptr);
+        ASSERT_NE(started.choice.descriptor, nullptr);
+        EXPECT_EQ(started.choice.descriptor->id, QStringLiteral("observatory"));
+        EXPECT_EQ(an::ui::themePreference(), an::ui::ThemePreference::Light);
+        EXPECT_EQ(an::ui::themeContrastProfile(), an::ui::ThemeContrastProfile::High);
+        EXPECT_EQ(an::ui::themeAccentFamily(), an::ui::ThemeAccentFamily::Rose);
+        EXPECT_EQ(an::ui::themeSurfaceTintFamily(), an::ui::ThemeSurfaceTintFamily::Amethyst);
+        EXPECT_EQ(an::ui::themeTintStrength(), an::ui::ThemeTintStrength::Balanced);
+        EXPECT_EQ(an::ui::themeDensity(), an::ui::ThemeDensity::Compact);
+        EXPECT_EQ(core.globalSettingsStore()->selectOptional(QString::fromLatin1(SettingsKeys::INTERFACE_THEME)),
+                  std::optional<QString>(QStringLiteral("light")))
+            << "the store opened is not the one 1.1 wrote";
+
+        an::ui::setThemePreference(an::ui::ThemePreference::System);
+        an::ui::setThemeContrastProfile(an::ui::ThemeContrastProfile::Balanced);
+        an::ui::applyThemePreset(an::ui::ThemePreset::SlateBlue);
+        ASSERT_TRUE(started.shell->mainWindow()->close());
+        EXPECT_TRUE(an::ui::stopApplication(std::move(started.shell), session).ok());
+    }
 }
 
 // Night is off at a start unless the settings store asks to start in it.

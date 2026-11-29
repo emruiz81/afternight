@@ -2672,6 +2672,7 @@ sources Test_AfterNightApp
     header   src/AfterNightTests/fixtures/AppTestSupport.h
     header   src/AfterNightTests/fixtures/BaselineRecord.h
     header   src/AfterNightTests/fixtures/HeadlessQtFixture.h
+    header   src/AfterNightTests/fixtures/ScopedEnvVar.h
     header   src/AfterNightTests/fixtures/ScopedTestTempDir.h
     header   src/AfterNightTests/fixtures/common/FixtureDigest.h
     header   src/AfterNightTests/fixtures/common/FixtureExpectation.h

@@ -768,10 +768,18 @@ TEST_F(HostedProcess, NeverWaitsOnTheGuiThread)
     const std::optional<ExtensionProtocolMessage> request = m_host->next("execution.preview", pumper());
     ASSERT_TRUE(request.has_value());
 
-    // The frame waits for a host that does not answer; the GUI thread turns on, a timer firing at its pace.
+    // The frame waits for a host that does not answer; the GUI thread turns on, a timer firing at its pace - and no
+    // turn between two of its ticks is a wait: a GUI thread held for a fifth of a second by a bounded wait would show
+    // here.
     int ticks = 0;
+    qint64 longestGap = 0;
+    QElapsedTimer sinceTick;
+    sinceTick.start();
     QTimer timer;
-    QObject::connect(&timer, &QTimer::timeout, [&ticks]() { ++ticks; });
+    QObject::connect(&timer, &QTimer::timeout, [&ticks, &longestGap, &sinceTick]() {
+        ++ticks;
+        longestGap = (std::max)(longestGap, sinceTick.restart());
+    });
     timer.start(10);
     QElapsedTimer clock;
     clock.start();
@@ -782,6 +790,7 @@ TEST_F(HostedProcess, NeverWaitsOnTheGuiThread)
     }
     timer.stop();
     EXPECT_GE(ticks, 20);
+    EXPECT_LT(longestGap, 150) << "the GUI thread waited " << longestGap << " ms between two turns";
 
     // An Apply asked for meanwhile waits its turn behind the frame, and its Cancel ends it at once though the host has
     // not answered the frame: nothing of it reaches the host.
