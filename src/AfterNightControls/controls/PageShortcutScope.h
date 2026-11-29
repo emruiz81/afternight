@@ -39,9 +39,9 @@ namespace an::ui
 ///   holds, so the window's shortcut is not looked for; a widget inside the page that edits with the key - a line edit
 ///   with `Delete` - accepts it first and keeps it.
 /// - **The override runs it.** The page's widget triggers the action, activates the shortcut or runs the page's own
-///   entry as it accepts the override: the press that follows goes to the focused widget, which may take it for itself
-///   (a combo box searches its items by the key's text), and reaches the page's widget only when none does, which
-///   then lets it go by.
+///   entry as it accepts the override. The press that follows is delivered to the focused widget, which would take it
+///   for itself as well - a combo box searches its items by the key's text - so the scope holds that one press back
+///   where it is delivered: the key runs once, and only as the page's.
 ///
 /// A `QShortcut` made for a widget and its children runs only with the focus inside that widget, as it does on its own.
 /// With the focus outside the page, nothing of this applies and the window's shortcut runs. `Ctrl+Enter` is matched
@@ -109,8 +109,18 @@ private:
     std::vector<HeldShortcut> m_shortcuts;
     std::vector<OwnKeys> m_own;
 
-    /// The sequence the last override ran, whose press is let go by when it reaches the page's widget.
+    /// The sequence the last override ran, whose press is held back where it is delivered.
     QKeySequence m_ran;
+
+    /// Whether the scope watches the application's events for that press: from the override that ran a sequence to the
+    /// press that follows it, or the next key of another sequence.
+    bool m_holdingThePress = false;
+
+    /// Watches the application's events for the press of the sequence the override ran.
+    void holdTheNextPress();
+
+    /// Stops watching them.
+    void letThePressGo();
 };
 
 } // namespace an::ui

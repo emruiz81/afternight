@@ -1199,6 +1199,14 @@ struct ShortcutCase
         QObject::connect(remove, &QShortcut::activated, list, [this]() { ++removed; });
         field = new QLineEdit(process->controlsPanel);
         process->controlsLayout->addWidget(field);
+        // A tool of one letter, as Mask Drawing's, and a combo box listing an entry of that letter.
+        gradientTool = new QAction(QStringLiteral("Gradient"), process.get());
+        gradientTool->setShortcut(QKeySequence(Qt::Key_G));
+        QObject::connect(gradientTool, &QAction::triggered, process.get(), [this]() { ++gradient; });
+        process->addAction(gradientTool);
+        colours = new QComboBox(process->controlsPanel);
+        colours->addItems({QStringLiteral("Red"), QStringLiteral("Green"), QStringLiteral("Blue")});
+        process->controlsLayout->addWidget(colours);
         window.show();
         process->show();
         pumpQuietly();
@@ -1224,8 +1232,11 @@ struct ShortcutCase
     QAction* addFiles = nullptr;
     QListWidget* list = nullptr;
     QLineEdit* field = nullptr;
+    QAction* gradientTool = nullptr;
+    QComboBox* colours = nullptr;
     int pageOpen = 0;
     int removed = 0;
+    int gradient = 0;
 };
 
 } // namespace
@@ -1276,6 +1287,29 @@ TEST(PageShortcuts, AWidgetsShortcutRunsInItAndAFieldKeepsItsKeys)
     pumpQuietly();
     EXPECT_EQ(shortcuts.field->text(), QStringLiteral("b")) << "Delete deleted a character";
     EXPECT_EQ(shortcuts.removed, 1);
+    context->presenter = nullptr;
+}
+
+// A page's key of one letter runs once and is not taken by the widget with the focus too: on a combo box listing an
+// entry of that letter, the page's tool is chosen and the combo keeps its choice.
+TEST(PageShortcuts, APagesKeyOfOneLetterIsNotAlsoTheFocusedWidgets)
+{
+    std::unique_ptr<ProcessTestContext> context = openProcessContext();
+    ASSERT_NE(context, nullptr);
+    const InstalledContext installed(*context);
+    ViewHandle target = flatTarget(context->engineSession(), 0.25f);
+    ShortcutCase shortcuts(*context, *target);
+    ASSERT_TRUE(shortcuts.process->isPresentedAsPage());
+    ASSERT_EQ(shortcuts.colours->currentText(), QStringLiteral("Red"));
+
+    shortcuts.press(*shortcuts.colours, Qt::Key_G);
+    EXPECT_EQ(shortcuts.gradient, 1) << "the page's key did not run, or ran twice";
+    EXPECT_EQ(shortcuts.colours->currentText(), QStringLiteral("Red")) << "the combo took the key the page ran";
+
+    // A letter the page does not hold is the combo's.
+    shortcuts.press(*shortcuts.colours, Qt::Key_B);
+    EXPECT_EQ(shortcuts.colours->currentText(), QStringLiteral("Blue"));
+    EXPECT_EQ(shortcuts.gradient, 1);
     context->presenter = nullptr;
 }
 

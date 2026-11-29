@@ -7,6 +7,7 @@
 
 #include <QAction>
 #include <QApplication>
+#include <QCoreApplication>
 #include <QEvent>
 #include <QKeyEvent>
 #include <QMenu>
@@ -92,7 +93,26 @@ PageShortcutScope::PageShortcutScope(QWidget& page) : QObject(&page), m_page(pag
 
 PageShortcutScope::~PageShortcutScope()
 {
+    letThePressGo();
     setActive(false);
+}
+
+void PageShortcutScope::holdTheNextPress()
+{
+    if (!m_holdingThePress && QCoreApplication::instance() != nullptr)
+    {
+        QCoreApplication::instance()->installEventFilter(this);
+        m_holdingThePress = true;
+    }
+}
+
+void PageShortcutScope::letThePressGo()
+{
+    if (m_holdingThePress && QCoreApplication::instance() != nullptr)
+    {
+        QCoreApplication::instance()->removeEventFilter(this);
+    }
+    m_holdingThePress = false;
 }
 
 void PageShortcutScope::setActive(const bool active)
@@ -199,6 +219,26 @@ QList<QKeySequence> PageShortcutScope::heldSequences() const
 bool PageShortcutScope::eventFilter(QObject* watched, QEvent* event)
 {
     const QEvent::Type type = event->type();
+    // The press of the sequence an override ran, delivered to the focused widget inside the page, is held back there:
+    // the widget never takes the key for itself as well. Any other key ends the watch.
+    if (m_holdingThePress && watched != &m_page && (type == QEvent::KeyPress || type == QEvent::ShortcutOverride))
+    {
+        auto* const key = static_cast<QKeyEvent*>(event);
+        auto* const widget = qobject_cast<QWidget*>(watched);
+        const bool thePress = type == QEvent::KeyPress && !m_ran.isEmpty() && pressedSequence(*key) == m_ran &&
+                              widget != nullptr && m_page.isAncestorOf(widget);
+        if (thePress)
+        {
+            m_ran = QKeySequence();
+            letThePressGo();
+            event->accept();
+            return true;
+        }
+        if (type == QEvent::KeyPress || pressedSequence(*key) != m_ran)
+        {
+            letThePressGo();
+        }
+    }
     if (!m_active || watched != &m_page || (type != QEvent::ShortcutOverride && type != QEvent::KeyPress))
     {
         return QObject::eventFilter(watched, event);
@@ -224,6 +264,7 @@ bool PageShortcutScope::eventFilter(QObject* watched, QEvent* event)
         if (held.action && held.action->isEnabled() && matches(held.keys, pressed))
         {
             m_ran = pressed;
+            holdTheNextPress();
             event->accept();
             held.action->trigger();
             return true;
@@ -246,6 +287,7 @@ bool PageShortcutScope::eventFilter(QObject* watched, QEvent* event)
             continue;
         }
         m_ran = pressed;
+        holdTheNextPress();
         event->accept();
         emit held.shortcut->activated();
         return true;
@@ -260,6 +302,7 @@ bool PageShortcutScope::eventFilter(QObject* watched, QEvent* event)
         if (own.run && own.run())
         {
             m_ran = pressed;
+            holdTheNextPress();
             event->accept();
             return true;
         }
