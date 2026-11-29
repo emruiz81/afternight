@@ -50,6 +50,7 @@
 #include "services/ExtensionService.h"
 #include "services/FileDropHandler.h"
 #include "services/OpenProcessRegistry.h"
+#include "projects/ProjectStorage.h"
 #include "services/IntegrationJobs.h"
 #include "services/ProcessLaunchService.h"
 #include "services/RecentFilesModel.h"
@@ -1070,18 +1071,13 @@ void ObservatoryWindow::buildRegions()
                 return;
             }
             m_impl->askAboutHistory = false;
-            an::ui::IGlobalSettingsProvider* const settings = m_impl->core.globalSettings();
-            const an::ui::ProjectSettings stored = an::ui::readProjectSettings(
-                [settings](const QString& key, const QString& fallback) { return settings->select(key, fallback); });
-            const std::uint64_t history = report.historyBytes + report.unlistedHistoryBytes;
-            const std::uint64_t threshold =
-                static_cast<std::uint64_t>(stored.compactAskThresholdGb) * 1000u * 1000u * 1000u;
-            if (history > threshold)
+            if (const std::optional<an::ui::shell::HeavyHistoryQuestion> heavy =
+                    an::ui::shell::heavyHistoryQuestion(report, m_impl->core.globalSettings()))
             {
-                showSnackbar(
-                    tr("This project's undo history takes %1").arg(an::ui::homeSizeText(static_cast<qint64>(history))),
-                    tr("more than the %1 GB the settings ask about").arg(stored.compactAskThresholdGb),
-                    tr("Compact history..."), [this]() { openCompactHistory(); });
+                showSnackbar(tr("This project's undo history takes %1")
+                                 .arg(an::ui::homeSizeText(static_cast<qint64>(heavy->bytes))),
+                             tr("more than the %1 GB the settings ask about").arg(heavy->thresholdGb),
+                             tr("Compact history..."), [this]() { openCompactHistory(); });
             }
         });
 
@@ -1745,14 +1741,11 @@ void ObservatoryWindow::cleanIntermediateFiles()
         return;
     }
     // A run on its way reads and writes such frames: none is removed under it.
-    for (TopLevelProcessBaseControl* process : impl.core.openProcesses().snapshot())
+    if (an::ui::shell::intermediateFramesInUse(an::ui::shell::openIntegrations(impl.core.openProcesses())))
     {
-        if (dynamic_cast<ImageIntegrationProcess*>(process) != nullptr && process->runState().running())
-        {
-            showSnackbar(tr("An integration is running"), tr("Its intermediate files can be cleaned once it has ended"),
-                         QString(), {});
-            return;
-        }
+        showSnackbar(tr("An integration is running"), tr("Its intermediate files can be cleaned once it has ended"),
+                     QString(), {});
+        return;
     }
     auto* const question = new QMessageBox(this);
     question->setObjectName(QStringLiteral("cleanIntermediateQuestion"));
@@ -2189,37 +2182,8 @@ void ObservatoryWindow::openCompactHistory()
         {
             return;
         }
-        std::vector<an::ui::CompactHistoryImage> images;
-        for (const an::ui::shell::ProjectImageStorage& image : report.images)
-        {
-            if (image.steps > 0u || image.detachedBytes > 0u)
-            {
-                images.push_back(an::ui::CompactHistoryImage{image.imageId, QFileInfo(image.path).fileName(),
-                                                             image.steps, image.historyBytes, image.detachedBytes});
-            }
-        }
-        an::ui::shell::ProjectHistoryBinder& binder = self->m_impl->core.projectHistory();
-        // The histories no image lists - an image removed from the project, a record that gave way - are counted in the
-        // storage and in the question a heavy history asks: the dialog offers them, or nothing would ever free them.
-        an::ui::CompactHistoryUnlisted unlisted;
-        unlisted.bytes = report.unlistedHistoryBytes;
-        unlisted.remove = [self, names = report.unlistedHistories](std::function<void(std::uint64_t)> done) {
-            if (!self)
-            {
-                return;
-            }
-            self->m_impl->core.projects().removeUnlistedHistories(*self, names, std::move(done));
-        };
-        auto* dialog = new an::ui::CompactHistoryDialog(
-            std::move(images),
-            [&binder](const QString& imageId, const an::ui::history::HistoryCompaction& what,
-                      an::ui::CompactHistoryDialog::Done done) {
-                binder.planCompaction(imageId, what, std::move(done));
-            },
-            [&binder](const QString& imageId, const an::ui::history::HistoryCompaction& what,
-                      an::ui::CompactHistoryDialog::Done done) { binder.compact(imageId, what, std::move(done)); },
-            std::move(unlisted), self.data());
-        dialog->setAttribute(Qt::WA_DeleteOnClose);
+        an::ui::CompactHistoryDialog* const dialog =
+            an::ui::shell::makeCompactHistoryDialog(self->m_impl->core, report, self.data());
         QObject::connect(dialog, &an::ui::CompactHistoryDialog::compacted, self.data(), [self](const quint64 freed) {
             if (!self)
             {

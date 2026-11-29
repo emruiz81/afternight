@@ -11,6 +11,7 @@
 
 #include "projects/JobProjects.h"
 #include "projects/ProjectService.h"
+#include "projects/ProjectStorage.h"
 #include "services/IntegrationJobs.h"
 
 #include "ShellCoreTestSupport.h"
@@ -639,4 +640,52 @@ TEST(IntegrationJobs, AJobIsHeldByTheIntegrationOnItsSessionAndRunsWhileItsRunDo
     open[1].run.phase = an::ui::ProcessRunState::Phase::Succeeded;
     EXPECT_TRUE(an::ui::shell::integrationJobsUnderway(open).empty());
     EXPECT_FALSE(an::ui::shell::isImageIntegration(nullptr));
+}
+
+// A heavy undo history asks to be compacted once its histories - those its images list and those none lists - take
+// more than the gigabytes the settings ask about, ten unless they say otherwise.
+TEST_F(JobProjectsCase, AHeavyHistoryAsksToBeCompactedOverTheSettingsThreshold)
+{
+    an::ui::shell::ProjectStorageReport report;
+    report.historyBytes = 6'000'000'000u;
+    report.unlistedHistoryBytes = 3'000'000'000u;
+    EXPECT_FALSE(an::ui::shell::heavyHistoryQuestion(report, &m_settings).has_value()) << "9 GB under the default 10";
+    EXPECT_FALSE(an::ui::shell::heavyHistoryQuestion(report, nullptr).has_value());
+    report.unlistedHistoryBytes = 4'000'000'001u;
+    const std::optional<an::ui::shell::HeavyHistoryQuestion> asked =
+        an::ui::shell::heavyHistoryQuestion(report, &m_settings);
+    ASSERT_TRUE(asked.has_value()) << "the histories no image lists are counted";
+    EXPECT_EQ(asked->bytes, 10'000'000'001u);
+    EXPECT_EQ(asked->thresholdGb, 10);
+
+    ASSERT_TRUE(
+        m_settings.upsert(QString::fromLatin1(SettingsKeys::PROJECTS_COMPACT_ASK_THRESHOLD_GB), QStringLiteral("20")));
+    EXPECT_FALSE(an::ui::shell::heavyHistoryQuestion(report, &m_settings).has_value());
+    report.historyBytes = 17'000'000'000u;
+    ASSERT_TRUE(an::ui::shell::heavyHistoryQuestion(report, &m_settings).has_value());
+    EXPECT_EQ(an::ui::shell::heavyHistoryQuestion(report, &m_settings)->thresholdGb, 20);
+}
+
+// The compaction offers the images with a step or with histories set aside, in the project's order, each named by its
+// file; the intermediate frames are in use while an integration's run is on its way.
+TEST(ProjectStorage, TheCompactionOffersTheHistoriesThatKeepSomethingAndTheFramesWaitForARun)
+{
+    an::ui::shell::ProjectStorageReport report;
+    report.images = {{QStringLiteral("a"), QStringLiteral("C:/data/M42.xisf"), 3u, 900u, 0u},
+                     {QStringLiteral("b"), QStringLiteral("C:/data/M43.fits"), 0u, 0u, 0u},
+                     {QStringLiteral("c"), QStringLiteral("C:/data/M44.tif"), 0u, 0u, 400u}};
+    const std::vector<an::ui::CompactHistoryImage> offered = an::ui::shell::compactableHistories(report);
+    ASSERT_EQ(offered.size(), 2u);
+    EXPECT_EQ(offered[0].id, QStringLiteral("a"));
+    EXPECT_EQ(offered[0].name, QStringLiteral("M42.xisf"));
+    EXPECT_EQ(offered[0].steps, 3u);
+    EXPECT_EQ(offered[0].bytes, 900u);
+    EXPECT_EQ(offered[1].id, QStringLiteral("c"));
+    EXPECT_EQ(offered[1].detachedBytes, 400u);
+
+    std::vector<an::ui::shell::OpenIntegration> open(2);
+    EXPECT_FALSE(an::ui::shell::intermediateFramesInUse(open));
+    open[1].run = an::ui::runningState(QStringLiteral("Calibrating"));
+    EXPECT_TRUE(an::ui::shell::intermediateFramesInUse(open));
+    EXPECT_FALSE(an::ui::shell::intermediateFramesInUse({}));
 }
