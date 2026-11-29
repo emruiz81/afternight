@@ -2144,9 +2144,10 @@ void ExtensionNativeProcessWindow::setParamDefs(const QJsonArray& defs)
     const QJsonArray taken = whole ? defs : QJsonArray();
     if (whole)
     {
-        // The description the list states, or the window's own when it states none; a refused list keeps the one
-        // there was.
+        // The description and the credits the list states, or the window's own when it states none; a refused list
+        // keeps the ones there were.
         setProcessDescription(defaultNativeProcessDescription());
+        setProcessCredits(QString());
     }
 
     for (const auto& entry_value : taken)
@@ -2181,10 +2182,10 @@ void ExtensionNativeProcessWindow::setParamDefs(const QJsonArray& defs)
             const QString text = obj[QStringLiteral("text")].toString(label);
             if (isAttributionParam(obj))
             {
-                const QString header_description = text.trimmed();
-                if (!header_description.isEmpty())
+                const QString credits = text.trimmed();
+                if (!credits.isEmpty())
                 {
-                    setProcessDescription(header_description);
+                    setProcessCredits(credits);
                 }
             }
             continue;

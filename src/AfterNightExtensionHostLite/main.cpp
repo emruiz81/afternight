@@ -2390,6 +2390,19 @@ bool bindSnapshotBuffer(const an::ui::extensions::SharedBufferDescriptor& descri
     return true;
 }
 
+/// Lets an image the host bound for the extension go: its mapping is closed and its token answers nothing more.
+PyObject* liteHostImageRelease(PyObject*, PyObject* args)
+{
+    const char* token = nullptr;
+    if (!PyArg_ParseTuple(args, "s:image_release", &token))
+    {
+        return nullptr;
+    }
+    const bool released = g_lite_python_bridge != nullptr && token != nullptr &&
+                          g_lite_python_bridge->image_bindings.erase(std::string(token)) > 0u;
+    return PyBool_FromLong(released ? 1 : 0);
+}
+
 PyObject* liteHostViewSnapshot(PyObject*, PyObject* args)
 {
     const char* view_name = nullptr;
@@ -3141,6 +3154,7 @@ PyMethodDef kLiteHostMethods[] = {
     {"log_event", liteHostLogEvent, METH_VARARGS, nullptr},
     {"list_views", liteHostListViews, METH_NOARGS, nullptr},
     {"view_snapshot", liteHostViewSnapshot, METH_VARARGS, nullptr},
+    {"image_release", liteHostImageRelease, METH_VARARGS, nullptr},
     {"image_to_numpy", liteHostImageToNumpy, METH_VARARGS, nullptr},
     {"image_clone", liteHostImageClone, METH_VARARGS, nullptr},
     {"image_from_numpy", liteHostImageFromNumpy, METH_VARARGS, nullptr},

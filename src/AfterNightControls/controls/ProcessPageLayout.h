@@ -263,6 +263,11 @@ public:
     void setDescription(const QString& description);
     [[nodiscard]] QString description() const;
 
+    /// The credits a process states - an extension's, as its host tells them - at the foot of the body in the quiet
+    /// text; none shown while they are empty.
+    void setCredits(const QString& credits);
+    [[nodiscard]] QString credits() const;
+
     /// The eyebrow over the title: the process's category, which a shell names.
     void setCategory(const QString& category);
     [[nodiscard]] QString category() const;

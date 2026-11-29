@@ -43,6 +43,7 @@
 namespace
 {
 constexpr auto PROCESS_DESCRIPTION_PROPERTY = "anProcessDescription";
+constexpr auto PROCESS_CREDITS_PROPERTY = "anProcessCredits";
 constexpr auto PROCESS_MODERN_SHELL_ENABLED_PROPERTY = "anModernProcessShellEnabled";
 constexpr auto PROCESS_WINDOW_SIZE_MULTIPLIER_X_PROPERTY = "anProcessWindowSizeMultiplierX";
 constexpr auto PROCESS_WINDOW_SIZE_MULTIPLIER_Y_PROPERTY = "anProcessWindowSizeMultiplierY";
@@ -860,7 +861,10 @@ void TopLevelProcessBaseControl::initializeModernProcessShell()
         return;
     }
 
-    const QString processDescription = property(PROCESS_DESCRIPTION_PROPERTY).toString();
+    // A window shows a process's credits with its description, in its header, as it always did.
+    const QString processCredits = property(PROCESS_CREDITS_PROPERTY).toString();
+    const QString processDescription =
+        processCredits.isEmpty() ? property(PROCESS_DESCRIPTION_PROPERTY).toString() : processCredits;
     QLayout* previousLayout = layout();
     const bool hasPreviousLayout = (previousLayout != nullptr);
     const auto topLevelChildren = findChildren<QWidget*>(QString(), Qt::FindDirectChildrenOnly);
@@ -1150,15 +1154,35 @@ void TopLevelProcessBaseControl::setProcessDescription(const QString& descriptio
     const QString trimmedDescription = description.trimmed();
     setProperty(PROCESS_DESCRIPTION_PROPERTY, trimmedDescription);
 
+    // A window's header shows the credits while there are some, as it always did.
+    const QString credits = property(PROCESS_CREDITS_PROPERTY).toString();
     if (QLabel* headerDescription = findHeaderDescriptionLabel(this))
     {
-        headerDescription->setText(trimmedDescription);
-        headerDescription->setVisible(!trimmedDescription.isEmpty());
+        const QString shown = credits.isEmpty() ? trimmedDescription : credits;
+        headerDescription->setText(shown);
+        headerDescription->setVisible(!shown.isEmpty());
     }
     // A page shows it as its title's tooltip, and follows a description stated after it was arranged.
     if (m_Page != nullptr)
     {
         m_Page->setDescription(trimmedDescription);
+    }
+}
+
+void TopLevelProcessBaseControl::setProcessCredits(const QString& credits)
+{
+    const QString trimmed = credits.trimmed();
+    setProperty(PROCESS_CREDITS_PROPERTY, trimmed);
+    // A window shows them with its description, in its header; a page at the foot of its body.
+    if (QLabel* headerDescription = findHeaderDescriptionLabel(this))
+    {
+        const QString shown = trimmed.isEmpty() ? property(PROCESS_DESCRIPTION_PROPERTY).toString() : trimmed;
+        headerDescription->setText(shown);
+        headerDescription->setVisible(!shown.isEmpty());
+    }
+    if (m_Page != nullptr)
+    {
+        m_Page->setCredits(trimmed);
     }
 }
 
@@ -1516,6 +1540,7 @@ bool TopLevelProcessBaseControl::attachToPage(QWidget& host)
             return false;
         }
         m_Page = std::move(made);
+        m_Page->setCredits(property(PROCESS_CREDITS_PROPERTY).toString());
         // A window marked as of a fixed size fits and locks itself at every show; a page is sized by its host.
         setProperty("anFixedSizeWindow", false);
         m_Page->setHooks({.close = [this]() { close(); }, .cancelRun = [this]() { (void)cancelRun(); }});

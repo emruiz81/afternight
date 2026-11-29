@@ -262,6 +262,45 @@ protected:
     }
 };
 
+/// The credits a process states, at the foot of the body: a line of the quiet text with the body's padding, shown only
+/// while it says something.
+class CreditsRow final : public LookedPart
+{
+public:
+    explicit CreditsRow(QWidget* parent) : LookedPart(parent)
+    {
+        setObjectName(QStringLiteral("pageCreditsRow"));
+        auto* layout = new QHBoxLayout(this);
+        m_text = new QLabel(this);
+        m_text->setObjectName(QStringLiteral("pageCredits"));
+        m_text->setTextFormat(Qt::PlainText);
+        m_text->setWordWrap(true);
+        m_text->setTextInteractionFlags(Qt::TextSelectableByMouse);
+        layout->addWidget(m_text, 1);
+        setVisible(false);
+    }
+
+    void setText(const QString& text)
+    {
+        m_text->setText(text);
+        setVisible(!text.isEmpty());
+    }
+
+protected:
+    void applyLook() override
+    {
+        const DesignTokens& t = tokens();
+        layout()->setContentsMargins(t.metrics.pad, t.metrics.gap, t.metrics.pad, t.metrics.gap);
+        m_text->setFont(parts::sizedFont(t.typography.body, t.metrics.fontSmall));
+        QPalette quiet = m_text->palette();
+        quiet.setColor(QPalette::WindowText, t.colors.textSecondary);
+        m_text->setPalette(quiet);
+    }
+
+private:
+    QLabel* m_text = nullptr;
+};
+
 /// The head of a full page during a run: the run's row, and Cancel at its end, level with the row's container.
 class RunHead final : public LookedPart
 {
@@ -689,6 +728,9 @@ struct ProcessPageLayout::Impl : public QObject
     QScrollArea* body = nullptr;
     QWidget* bodyContent = nullptr;
     QVBoxLayout* bodyLayout = nullptr;
+    /// The credits at the foot of the body, made when a process first states some.
+    CreditsRow* credits = nullptr;
+    QString creditsText;
     PaddedRow* footer = nullptr;
     QPushButton* cancel = nullptr;
     QCheckBox* previewArea = nullptr;
@@ -1952,6 +1994,27 @@ void ProcessPageLayout::setDescription(const QString& description)
     // A description may be an extension's: one that looks like markup is shown as it is written.
     m_impl->header->title->setToolTip(
         Qt::mightBeRichText(description) ? Qt::convertFromPlainText(description, Qt::WhiteSpaceNormal) : description);
+}
+
+void ProcessPageLayout::setCredits(const QString& credits)
+{
+    Impl& impl = *m_impl;
+    impl.creditsText = credits.trimmed();
+    if (impl.bodyLayout == nullptr || impl.bodyContent == nullptr)
+    {
+        return;
+    }
+    if (impl.credits == nullptr)
+    {
+        impl.credits = new CreditsRow(impl.bodyContent);
+        impl.bodyLayout->addWidget(impl.credits);
+    }
+    impl.credits->setText(impl.creditsText);
+}
+
+QString ProcessPageLayout::credits() const
+{
+    return m_impl->creditsText;
 }
 
 QString ProcessPageLayout::description() const

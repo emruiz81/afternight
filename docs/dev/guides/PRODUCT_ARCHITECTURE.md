@@ -3290,7 +3290,8 @@ as it is made, as the native window's extension has always heard them on its GUI
 needs the showing process - the target selector and the manual mask's editor (`PanelKindRole::Hosted`), the preview's
 own histogram, a slider held - it asks of its `ExtensionPanelHost`, and a hosted control's value it holds as its own
 (`registerHostedValue`). `ExtensionNativeProcessWindow` is rebuilt on it: the window keeps its meta entries, the credits
-it shows with its description, the target selector, the manual mask, the manual preview's button and banner, the view
+(`setProcessCredits`: a window shows them in its header with its description, a page at the foot of its body -
+`ProcessPageLayout::setCredits`), the target selector, the manual mask, the manual preview's button and banner, the view
 selectors' lists and the histograms' counts, and builds nothing of the panel itself.
 `NativeWindow.ControlInventoryIsUnchanged` (`Test_ExtensionHostNative`) holds the window's panel to a record taken
 before the builder moved - every widget of the panel built from each bundled extension's and author template's

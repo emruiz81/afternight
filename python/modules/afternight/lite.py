@@ -17,6 +17,7 @@ from .protocol import (
     ViewRef,
     _coerce_extension_context,
     _host_available,
+    _host_call,
     _host_has_control_socket,
     current_session,
     list_views as _list_views,
@@ -218,10 +219,32 @@ def _serve_panel_action(instance, action_id, params):
         source = view.source_image
     except Exception:
         view, source = ViewRef(), None
-    result = handler(str(action_id), view, source, dict(params or {}))
+    try:
+        result = handler(str(action_id), view, source, dict(params or {}))
+    finally:
+        # The view exported for the action is let go once it is answered: none of its images stays mapped.
+        _release_view_images(view)
     if not isinstance(result, dict):
         raise TypeError("handle_param_action() must return a dict")
     return result
+
+
+def _release_view_images(view):
+    """Ask the host to let go the images a view snapshot bound: its source and each auxiliary image. A host that
+    cannot is left as it is."""
+    tokens = []
+    source_token = getattr(view, "_source_token", None)
+    if source_token:
+        tokens.append(str(source_token))
+    for binding in dict(getattr(view, "_auxiliary_bindings", None) or {}).values():
+        token = binding.get("token") if isinstance(binding, dict) else None
+        if token:
+            tokens.append(str(token))
+    for token in tokens:
+        try:
+            _host_call("image_release", token)
+        except Exception:
+            return
 
 
 def _run_extension_startup(instance, params=None, progress=None):

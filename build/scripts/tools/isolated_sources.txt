@@ -3700,6 +3700,7 @@ sources Test_ControlsExtensionSeam
     header   src/AfterNightControls/app/ExtensionHostedSession.h
     header   src/AfterNightControls/app/ExtensionPreviewFrames.h
     header   src/AfterNightControls/app/ExtensionViewRequests.h
+    header   src/AfterNightControls/controls/AccessiblePage.h
     header   src/AfterNightControls/controls/ExtensionHostedProcess.h
     header   src/AfterNightControls/controls/ExtensionNativeProcessWindow.h
     header   src/AfterNightTests/Test_ControlsSession/ControlsSessionTestSupport.h
@@ -3777,6 +3778,7 @@ sources Test_ControlsExtensionSeam
     header   src/AfterNightControls/controls/ImageRTPreviewControl.h
     header   src/AfterNightControls/controls/ProcessCompanions.h
     header   src/AfterNightControls/controls/ProcessExecution.h
+    header   src/AfterNightControls/controls/ProcessPageLayout.h
     header   src/AfterNightControls/controls/ProgressDialogControl.h
     header   src/AfterNightControls/controls/ProgressDialogControlUiBuilder.h
     header   src/AfterNightControls/controls/QSliderSpinBox.h

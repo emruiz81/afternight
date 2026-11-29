@@ -22,6 +22,7 @@
 #include "controls/ExtensionHostedProcess.h"
 #include "controls/ImageViewCompanions.h"
 #include "controls/ImageViewControl.h"
+#include "controls/ProcessPageLayout.h"
 #include "session/ImageDocument.h"
 #include "widgets/CurvesWidget.h"
 
@@ -280,10 +281,9 @@ TEST_F(HostedProcess, TheDescriptionBecomesControls)
     EXPECT_TRUE(m_process->hostReady());
 }
 
-// The extension's credits, which the process shows with its description, are on its page where a process's description
-// is: the tooltip of the column's header, as its host tells them once the page is there - a first start's - and again
-// when it tells another description.
-TEST_F(HostedProcess, ItsCreditsAreTheDescriptionItsPageShows)
+// The extension's credits are shown at the foot of its page's body, as its host tells them once the page is there - a
+// first start's - and again when it tells another description; the title's tooltip stays the process's description.
+TEST_F(HostedProcess, ItsCreditsAreShownAtTheFootOfItsPagesBody)
 {
     open(false);
     QWidget host;
@@ -298,14 +298,20 @@ TEST_F(HostedProcess, ItsCreditsAreTheDescriptionItsPageShows)
     describe(QCborArray{strengthParam(), QCborMap{{QStringLiteral("id"), QStringLiteral("credits")},
                                                   {QStringLiteral("type"), QStringLiteral("info")},
                                                   {QStringLiteral("text"), credits}}});
-    EXPECT_EQ(m_process->property("anProcessDescription").toString(), credits) << "the description carries them";
-    EXPECT_EQ(title->toolTip(), credits) << "the page shows them where it shows a process's description";
+    EXPECT_EQ(m_process->pageLayout()->credits(), credits) << "the page does not show the credits";
+    const QLabel* const shown = m_process->findChild<QLabel*>(QStringLiteral("pageCredits"));
+    ASSERT_NE(shown, nullptr) << "no line of credits at the foot of the body";
+    EXPECT_EQ(shown->text(), credits);
+    const QWidget* const body = m_process->findChild<QWidget*>(QStringLiteral("pageBody"));
+    ASSERT_NE(body, nullptr);
+    EXPECT_TRUE(body->isAncestorOf(shown)) << "the credits are not in the body";
+    EXPECT_NE(title->toolTip(), credits) << "the credits are still the title's tooltip";
 
     const QString others = QStringLiteral("Other credits.");
     describe(QCborArray{strengthParam(0.4), QCborMap{{QStringLiteral("id"), QStringLiteral("credits")},
                                                      {QStringLiteral("type"), QStringLiteral("info")},
                                                      {QStringLiteral("text"), others}}});
-    EXPECT_EQ(title->toolTip(), others) << "the page follows the description the host tells last";
+    EXPECT_EQ(m_process->pageLayout()->credits(), others) << "the page follows the credits the host tells last";
 
     m_process->detachToWindow();
 }
@@ -658,7 +664,7 @@ TEST_F(HostedProcess, ARefusedListTakesNoneOfItsMetaOrItsCredits)
     describe(QCborArray{strengthParam(), QCborMap{{QStringLiteral("id"), QStringLiteral("credits")},
                                                   {QStringLiteral("type"), QStringLiteral("info")},
                                                   {QStringLiteral("text"), credits}}});
-    ASSERT_EQ(m_process->property("anProcessDescription").toString(), credits);
+    ASSERT_EQ(m_process->property("anProcessCredits").toString(), credits);
 
     describe(QCborArray{QCborMap{{QStringLiteral("id"), QStringLiteral("window_meta")},
                                  {QStringLiteral("type"), QStringLiteral("meta")},
@@ -671,7 +677,9 @@ TEST_F(HostedProcess, ARefusedListTakesNoneOfItsMetaOrItsCredits)
                                  {QStringLiteral("min"), 2.0},
                                  {QStringLiteral("max"), 1.0}}});
     EXPECT_FALSE(m_process->processMessage().isEmpty()) << "the list that was refused was not said";
-    EXPECT_EQ(m_process->property("anProcessDescription").toString(), credits)
+    EXPECT_EQ(m_process->property("anProcessCredits").toString(), credits)
+        << "a list that was refused gave the window its credits";
+    EXPECT_NE(m_process->property("anProcessDescription").toString(), QStringLiteral("The refused list's meta."))
         << "a list that was refused gave the window its description";
 }
 

@@ -631,7 +631,8 @@ TEST(VeraLuxNativeProcessParamsTest, NativeSchemasRenderRespondAndSerializeParam
 
         EXPECT_GE(window.findChildren<QWidget*>(QStringLiteral("anNativeParamSectionContainer")).size(), 1)
             << fixture.display_name.toStdString();
-        const QString header_description = window.property("anProcessDescription").toString();
+        // The port's credits, which the window's header shows with its description.
+        const QString header_description = window.property("anProcessCredits").toString();
         EXPECT_TRUE(header_description.startsWith(QStringLiteral("AfterNight port"), Qt::CaseInsensitive))
             << fixture.display_name.toStdString();
         EXPECT_TRUE(header_description.contains(fixture.display_name, Qt::CaseInsensitive))

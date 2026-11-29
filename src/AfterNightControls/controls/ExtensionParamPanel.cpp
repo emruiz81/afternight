@@ -8,6 +8,7 @@
 #include "components/AnCardWidget.h"
 #include "components/AnCollapsibleSection.h"
 #include "components/AnInfoBanner.h"
+#include "controls/AccessiblePage.h"
 #include "controls/ExtensionPanelWidgets.h"
 #include "controls/ExtensionUiSchemaUtils.h"
 #include "controls/ProcessCompanions.h"
@@ -866,6 +867,9 @@ bool ExtensionParamPanel::setDescription(const ExtensionPanelDescription& descri
     updateReadouts();
     updateConditions();
     holdTextPlain(*this);
+    // Its controls are named for assistive technology whichever description built them: the page named the first
+    // ones it was made with, and a description told again brings new ones.
+    an::ui::nameUnnamedControls(*this);
     return true;
 }
 

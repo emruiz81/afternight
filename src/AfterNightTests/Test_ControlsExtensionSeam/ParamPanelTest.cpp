@@ -7,6 +7,7 @@
 /// without a word; tabs, sections and folding sections nest; a hosted kind is the process's to draw; and the panel is
 /// drawn from the tokens of each look, in both densities.
 
+#include "controls/AccessiblePage.h"
 #include "controls/ExtensionParamPanel.h"
 
 #include "components/AnCardWidget.h"
@@ -296,6 +297,32 @@ TEST(ParamPanel, PatchesAndDescriptionsAreRefusedWhole)
     ASSERT_TRUE(panel.description().has_value()) << "the panel lost the description it had";
     EXPECT_EQ(panel.values(), before) << "the panel is not the one it was";
     EXPECT_TRUE(panel.hasVisibleContent());
+}
+
+// A panel described again names its controls for assistive technology as a page names the controls it is made with:
+// whichever description built them, they carry the names the first one's were given.
+TEST(ParamPanel, APanelDescribedAgainNamesItsControls)
+{
+    const auto namesOf = [](const ExtensionParamPanel& panel) {
+        QStringList names;
+        for (const QWidget* const control : panel.findChildren<QWidget*>())
+        {
+            if (control->focusPolicy() != Qt::NoFocus)
+            {
+                names.append(control->objectName() + QStringLiteral(": ") + control->accessibleName());
+            }
+        }
+        return names;
+    };
+    ExtensionParamPanel first;
+    buildFromList(first, everyParameterKind());
+    an::ui::nameUnnamedControls(first);
+    ExtensionParamPanel again;
+    buildFromList(again, everyParameterKind());
+    buildFromList(again, everyParameterKind());
+    const QStringList named = namesOf(first);
+    ASSERT_FALSE(named.isEmpty());
+    EXPECT_EQ(namesOf(again), named) << "a panel described again is not named as a page names its first controls";
 }
 
 TEST(ParamPanel, AChangeSaysOneEvent)

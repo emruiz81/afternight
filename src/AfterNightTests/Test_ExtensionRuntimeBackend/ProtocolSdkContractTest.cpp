@@ -217,6 +217,10 @@ class LiteBridge(CommonBridge):
         self.images[clone] = np.array(self.images[token])
         return clone
 
+    def image_release(self, token):
+        self.calls.append(("release", token))
+        return True
+
 
 class FullBridge(CommonBridge):
     """The full host's bridge: the native window, the theme, the dialogs, a workflow and the current view."""
@@ -1018,7 +1022,8 @@ with hosted(LiteBridge()) as bridge:
 }
 
 // An action pressed in a Lite extension's panel is answered with what its handle_param_action() sets, over the image
-// the application shows; an extension without one, or one that answers something other than a map, is refused.
+// the application shows, which is let go once it is answered; an extension without one, or one that answers something
+// other than a map, is refused.
 TEST(ProtocolSdkContractTest, ALitePanelsActionAnswersWhatItSets)
 {
     expectProtocolPython(R"PY(
@@ -1034,6 +1039,9 @@ with hosted(LiteBridge()) as bridge:
     answer = lite._serve_panel_action(Acting(), "auto", {"strength": 0.25})
     assert answer == {"strength": 0.5, "seen": ["auto", "M42", "src-1"]}, answer
     assert ("snapshot", "") in bridge.calls
+    # The view the action was shown is let go once it is answered: none of its images stays mapped.
+    for token in ("src-1", "mask-1", "weight-1"):
+        assert ("release", token) in bridge.calls, (token, bridge.calls)
     refuses(RuntimeError, lambda: lite._serve_panel_action(lite.LiteProcessExtension(), "auto", {}),
             "does not implement parameter actions")
     refuses(TypeError, lambda: lite._serve_panel_action(Wrong(), "auto", {}), "must return a dict")

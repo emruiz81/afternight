@@ -41,9 +41,9 @@ pins:
 3. **The canvas.** The extension's preview, or the image itself when the extension does not preview, under the shapes
    the extension draws.
 4. **The column's header.** The extension's name, over the process's name and the tag **extension**, whose tooltip
-   reads "Runs in its own process". The name's tooltip is what the process does, with the credits the extension
-   gives.
-5. **The extension's controls.** What the extension describes, drawn by AfterNight.
+   reads "Runs in its own process". The name's tooltip is what the process does.
+5. **The extension's controls.** What the extension describes, drawn by AfterNight, and at their foot the credits
+   the extension gives, in quiet text.
 6. **The footer.** **Reset**, **Close** and **Apply**, as in every task.
 
 ## What you can do

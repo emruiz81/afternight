@@ -53,6 +53,9 @@ public:
     /// this from the process constructor before the window is first shown.
     void setFixedSizeWindow(bool fixed);
     void setProcessDescription(const QString& description);
+    /// The credits a process states - an extension's, as its host tells them: a window shows them in its header with
+    /// its description, a page at the foot of its body.
+    void setProcessCredits(const QString& credits);
     void showProcessMessage(const QString& title, const QString& message,
                             ProcessMessageTone tone = ProcessMessageTone::Info,
                             std::optional<double> progressPercent = std::nullopt);
