@@ -202,6 +202,41 @@ TEST(IntegrationStageStates, AStageTheComparisonSaysMustRunAgainIsOutOfDate)
     EXPECT_EQ(drizzle.of(WorkflowStage::LightsRegistration), StageStanding::Current);
 }
 
+// A Run Registration of every group made after the last full run is what the registration rows stand against: its
+// registration stands current though the full run's manifest is older and says it must run again, as Execute reuses
+// what it made; the stages it did not run - the stack - stand as they did, and a change after it is out of date again.
+TEST(IntegrationStageStates, ARunRegistrationAfterTheFullRunIsWhatItsStagesStandAgainst)
+{
+    const WorkflowManifest full = lightsJob();
+    WorkflowManifest current = full;
+    current.registrationGroups.front().settings.minStarPairs += 5;
+    ASSERT_EQ(stageStandings(current, full).of(WorkflowStage::LightsRegistration), StageStanding::OutOfDate);
+
+    // The registration of every group, made from the job as it is now.
+    WorkflowManifest registration = current;
+    registration.integrationGroups.clear();
+    registration.executionScope = QStringLiteral("registration_all");
+    registration.stageSequence = {QStringLiteral("LightsRegistration")};
+    const StageRunFacts facts = ImageIntegration::stageRunFacts(current, full, std::nullopt, registration);
+    EXPECT_EQ(facts.standings.of(WorkflowStage::LightsRegistration), StageStanding::Current)
+        << "a registration made after the full run reads as out of date";
+    EXPECT_EQ(facts.standings.of(WorkflowStage::LightsStacking), StageStanding::OutOfDate)
+        << "the stack, which the registration did not make, stands as it did";
+    EXPECT_EQ(facts.standings.of(WorkflowStage::LightsAlignment), StageStanding::OutOfDate);
+
+    // Changed again after it: out of date.
+    WorkflowManifest changedAgain = current;
+    changedAgain.registrationGroups.front().settings.minStarPairs += 1;
+    EXPECT_EQ(ImageIntegration::stageRunFacts(changedAgain, full, std::nullopt, registration)
+                  .standings.of(WorkflowStage::LightsRegistration),
+              StageStanding::OutOfDate);
+
+    // With no full run at all, the registration it made is current, and the stack has never run.
+    const StageRunFacts alone = ImageIntegration::stageRunFacts(current, std::nullopt, std::nullopt, registration);
+    EXPECT_EQ(alone.standings.of(WorkflowStage::LightsRegistration), StageStanding::Current);
+    EXPECT_EQ(alone.standings.of(WorkflowStage::LightsStacking), StageStanding::NeverRun);
+}
+
 // What the manifest says of the job's shape: its groups, and the words every group agrees on.
 TEST(IntegrationStageStates, TheRunFactsSayTheJobsShape)
 {

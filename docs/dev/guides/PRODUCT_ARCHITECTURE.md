@@ -1832,8 +1832,11 @@ floated as a window keeps its page. Its stages are always a list, and a run is a
   and its words. What the output folder holds of its runs, read on the thread pool
   (`readStageRunFacts`): the manifest the job would run now, built from a snapshot of the model and adjusted as a run
   adjusts it, compared with the manifest the last successful run left (`stageStandings`, over `compareManifests`) - a
-  stage the comparison says must run again is out of date, and with it every later stage that reads what it makes - and
-  the record of the last run, whatever its end. And a run on its way: the launch tells the widget it was launched from
+  stage the comparison says must run again is out of date, and with it every later stage that reads what it makes -
+  and a Run Registration of every group that succeeded after the full run (`registration_all`): a stage it ran that
+  nothing has changed for since stands current, since Execute reuses what it made from the identity stamped in it,
+  where the full run's older manifest alone kept its row out of date; and the record of the last run, whatever its
+  end. And a run on its way: the launch tells the widget it was launched from
   each progress the run reports (`IWorkflowRunObserver`, `workflow/WorkflowRunObserver.h`). A row is, in this order:
   running; failed, for an error of its page's validation or the stage the last run failed at; out of date; a warning,
   for a lesser issue or the stage the last run was cancelled at; done; ready; not started. The calibration is a

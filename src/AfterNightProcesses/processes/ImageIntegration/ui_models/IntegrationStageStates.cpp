@@ -10,6 +10,7 @@
 #include "processes/ImageIntegration/workflow/ManifestDiff.h"
 #include "processes/ImageIntegration/workflow/WorkflowPreparation.h"
 
+#include <QFileInfo>
 #include <QCoreApplication>
 #include <QSet>
 #include <QStringList>
@@ -575,11 +576,25 @@ StageModelFacts stageModelFacts(const IntegrationDataModel& model)
 }
 
 StageRunFacts stageRunFacts(const WorkflowManifest& current, const std::optional<WorkflowManifest>& previous,
-                            const std::optional<WorkflowRunRecord>& lastRun)
+                            const std::optional<WorkflowRunRecord>& lastRun,
+                            const std::optional<WorkflowManifest>& laterRegistration)
 {
     StageRunFacts facts;
     facts.known = true;
     facts.standings = stageStandings(current, previous);
+    // A Run Registration of every group after the last full run made what it ran: a stage it ran stands as it does
+    // against that run when nothing the stage reads has changed since, as Execute then reuses what it made.
+    if (laterRegistration.has_value())
+    {
+        const StageStandings later = stageStandings(current, laterRegistration);
+        for (const WorkflowStage stage : kPipeline)
+        {
+            if (runsStage(*laterRegistration, stage) && later.of(stage) == StageStanding::Current)
+            {
+                facts.standings.set(stage, StageStanding::Current);
+            }
+        }
+    }
     facts.lastRun = lastRun;
     facts.calibratedLights = static_cast<int>(
         std::count_if(current.lightsCalibration.begin(), current.lightsCalibration.end(),
@@ -634,13 +649,21 @@ StageRunFacts readStageRunFacts(const QJsonObject& modelSnapshot, const FullWork
         normalizeManifestForExecution(manifest);
         std::optional<WorkflowManifest> previous;
         std::optional<WorkflowRunRecord> lastRun;
+        std::optional<WorkflowManifest> laterRegistration;
         if (!manifest.outputDirectory.trimmed().isEmpty())
         {
             const WorkflowRunStateStore store(manifest.outputDirectory);
             previous = store.loadLastSuccessfulManifest();
             lastRun = store.loadRunRecord();
+            // A Run Registration of every group is taken when it succeeded after the full run, or with none.
+            const QFileInfo full(store.lastSuccessfulManifestPath(QStringLiteral("full")));
+            const QFileInfo registration(store.lastSuccessfulManifestPath(QStringLiteral("registration_all")));
+            if (registration.isFile() && (!full.isFile() || registration.lastModified() >= full.lastModified()))
+            {
+                laterRegistration = store.loadLastSuccessfulManifest(QStringLiteral("registration_all"));
+            }
         }
-        return stageRunFacts(manifest, previous, lastRun);
+        return stageRunFacts(manifest, previous, lastRun, laterRegistration);
     }
     catch (const std::exception& error)
     {

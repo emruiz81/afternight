@@ -198,9 +198,14 @@ struct StageRunFacts
 };
 
 /// The run facts of a manifest against the last successful one and the last run's record.
-[[nodiscard]] AFTERNIGHTPROCESSES_API StageRunFacts stageRunFacts(const WorkflowManifest& current,
-                                                                  const std::optional<WorkflowManifest>& previous,
-                                                                  const std::optional<WorkflowRunRecord>& lastRun);
+///
+/// @param laterRegistration the manifest of a Run Registration of every group that succeeded after the last full run,
+///        when there is one: a stage it ran that nothing has changed for since stands current, as Execute reuses
+///        what it made, though the full run's manifest is older.
+[[nodiscard]] AFTERNIGHTPROCESSES_API StageRunFacts
+stageRunFacts(const WorkflowManifest& current, const std::optional<WorkflowManifest>& previous,
+              const std::optional<WorkflowRunRecord>& lastRun,
+              const std::optional<WorkflowManifest>& laterRegistration = std::nullopt);
 
 /// Reads a job's run facts: builds the manifest a snapshot of its model would run, adjusted for execution, and reads
 /// the last successful manifest and the last run's record from its output folder. It reads no image and no artifact;
