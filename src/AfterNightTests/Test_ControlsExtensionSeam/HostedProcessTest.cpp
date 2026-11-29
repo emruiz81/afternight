@@ -435,6 +435,46 @@ TEST_F(HostedProcess, AnActionIsAnsweredOnlyByItsOwnAnswerAndThatWhole)
     EXPECT_TRUE(m_process->currentParams().value(QStringLiteral("keep")).toBool());
 }
 
+// An action its host never answers gives the panel's actions back once the most an answer is waited for has passed,
+// and says so: one host that hangs in a handler no longer leaves every action dead until its session ends. An answer
+// that comes after that sets nothing; the action asked again is answered as any other.
+TEST_F(HostedProcess, AnActionNeverAnsweredGivesTheActionsBack)
+{
+    open(false);
+    describe(QCborArray{strengthParam(0.5), autoAction()});
+    m_process->setActionAnswerLimit(std::chrono::milliseconds(300));
+    auto* button = m_process->findChild<QPushButton*>(QStringLiteral("anNativeParamActionButton"));
+    ASSERT_NE(button, nullptr);
+    button->click();
+    ASSERT_TRUE(m_host->next("ui.event", pumper()).has_value());
+
+    // While it waits, the action is not asked again.
+    button->click();
+    QElapsedTimer waited;
+    waited.start();
+    while (waited.elapsed() < 100)
+    {
+        pump();
+        QCoreApplication::processEvents();
+    }
+    EXPECT_FALSE(m_host->next("ui.event", pumper(), 50).has_value()) << "an action was asked while one waited";
+
+    // Past the bound: said, and the action can be asked again.
+    ASSERT_TRUE(pumpFor([this]() { return m_process->processMessage().contains(QStringLiteral("did not answer")); }))
+        << m_process->processMessage().toStdString();
+    button->click();
+    ASSERT_TRUE(m_host->next("ui.event", pumper()).has_value()) << "the actions stayed dead";
+
+    // An answer the first asking never had, coming now, is the second one's: taken.
+    an::ui::extensions::PanelPatchMessage patch;
+    patch.action_id = "auto";
+    patch.values = QCborMap{{QStringLiteral("strength"), 0.75}};
+    m_host->send(an::ui::extensions::toProtocolMessage(patch));
+    EXPECT_TRUE(pumpFor([this]() {
+        return std::abs(m_process->currentParams().value(QStringLiteral("strength")).toDouble() - 0.75) < 1e-9;
+    }));
+}
+
 TEST_F(HostedProcess, AFrameIsLentFromThePoolAndShownWhenItsTicketCommits)
 {
     open(true, QCborArray{strengthParam()});

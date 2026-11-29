@@ -3203,7 +3203,11 @@ another, or comes when none waits, sets nothing and leaves the waiting action wa
 (`ExtensionHostedProcess::onActionAnswered`). Its values are checked whole before any is set
 (`ExtensionParamPanel::valuesProblem`) - each id the panel's, each value of its control's type, a choice one it lists,
 a curve of at most `kMaxEntries` points - and an answer with one it cannot take is said and sets nothing, where before a
-value of the wrong type was skipped without a word and a curve took any number of points.
+value of the wrong type was skipped without a word and a curve took any number of points. One action waits at a time,
+since two answers would race for the parameters, and it waits at most 30 seconds (`setActionAnswerLimit`): past that
+the actions are given back and the window says the extension did not answer, and an answer that comes later is of an
+asking given up and sets nothing. Without the bound a host that hung in a handler left every action of the panel dead
+until its session ended.
 
 **A list refused whole gives the window nothing.** The process window reads a parameter list and checks it before it
 takes anything of it (`ExtensionNativeProcessWindow::setParamDefs`): its own part - the meta's description, tool,

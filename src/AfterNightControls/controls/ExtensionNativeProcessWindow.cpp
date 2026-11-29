@@ -2024,6 +2024,11 @@ void ExtensionNativeProcessWindow::setParamActionCallback(ParamActionCallback ca
     };
 }
 
+void ExtensionNativeProcessWindow::setActionAnswerLimit(const std::chrono::milliseconds limit)
+{
+    action_answer_limit_ = (std::max)(limit, std::chrono::milliseconds(1));
+}
+
 void ExtensionNativeProcessWindow::setParamActionCallback(AsyncParamActionCallback callback)
 {
     param_action_callback_ = std::move(callback);
@@ -2635,13 +2640,34 @@ void ExtensionNativeProcessWindow::onParamActionClicked(const QString& actionId)
     }
 
     param_action_pending_ = true;
+    const int generation = ++param_action_generation_;
+    // An answer that does not come gives the actions back once the most it is waited for has passed: a host that hangs
+    // in a handler does not leave every action dead until its session ends.
+    QTimer::singleShot(action_answer_limit_, this, [this, generation, actionId]() {
+        if (!param_action_pending_ || generation != param_action_generation_)
+        {
+            return;
+        }
+        param_action_pending_ = false;
+        ++param_action_generation_;
+        if (manual_preview_refresh_in_flight_)
+        {
+            manual_preview_refresh_in_flight_ = false;
+            updateManualPreviewRefreshUi();
+        }
+        LOG_WARNING("Native process window: the action '{}' was not answered", actionId.toStdString());
+        showProcessMessage(tr("Action not answered"), tr("%1: the extension did not answer").arg(actionId),
+                           ProcessMessageTone::Warning);
+    });
     const QPointer<ExtensionNativeProcessWindow> guard(this);
     param_action_callback_(actionId.toStdString(), currentParams(),
-                           [guard, actionId, is_manual_preview_refresh](QCborMap updates) {
-                               if (!guard)
+                           [guard, actionId, is_manual_preview_refresh, generation](QCborMap updates) {
+                               // An answer of an asking that was given up sets nothing.
+                               if (!guard || generation != guard->param_action_generation_)
                                {
                                    return;
                                }
+                               ++guard->param_action_generation_;
                                guard->param_action_pending_ = false;
                                // An answer is taken whole or not at all, as a description is.
                                if (const QString problem = guard->param_panel_->valuesProblem(updates);

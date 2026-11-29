@@ -13,6 +13,7 @@
 #include "widgets/HistogramWidget.h"
 
 #include <cstdint>
+#include <chrono>
 #include <functional>
 #include <map>
 #include <optional>
@@ -228,6 +229,10 @@ public:
     /// there are none, and refuses another action until then.
     void setParamActionCallback(ParamActionCallback callback);
     void setParamActionCallback(AsyncParamActionCallback callback);
+
+    /// The most an action's answer is waited for, 30 seconds unless set: past it the actions are given back and the
+    /// window says the extension did not answer, and an answer that comes after that sets nothing.
+    void setActionAnswerLimit(std::chrono::milliseconds limit);
 
     /// Set the callback invoked after native parameter widgets change.
     void setParamChangedCallback(ParamChangedCallback callback);
@@ -730,6 +735,9 @@ private:
     AsyncParamActionCallback param_action_callback_;
     /// Whether an action's callback has yet to answer; another action is refused until it does.
     bool param_action_pending_ = false;
+    // Which asking of an action an answer is for: one given up, or answered, makes its answer stale.
+    int param_action_generation_ = 0;
+    std::chrono::milliseconds action_answer_limit_{std::chrono::seconds(30)};
     ParamChangedCallback param_changed_callback_;
     TargetChangedCallback target_changed_callback_;
     SettingsGetCallback settings_get_callback_;
