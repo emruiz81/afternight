@@ -1118,8 +1118,18 @@ void runInPlace(ImageViewControl& view, InPlaceRunRequest request, GeometryRunDo
              windowStop, observer,
              reads](const an::consumer::EngineSession& editSession, const an::consumer::AssetWriteLease& image,
                     std::stop_token stop) -> an::Result<an::consumer::ImageAsset> {
-                an::Result<an::ui::ExecutionScope> scope =
-                    admitRun(editSession, windowStop.has_value() ? *windowStop : stop, hook, observer, reads.get());
+                // The admission waits for either stop: the window's - its Cancel - and the edit's own, a document
+                // replaced or closed under it, whose writer the edit holds meanwhile.
+                std::stop_source admission;
+                std::optional<std::stop_callback<std::function<void()>>> fromWindow;
+                if (windowStop.has_value())
+                {
+                    fromWindow.emplace(*windowStop, [&admission]() { admission.request_stop(); });
+                }
+                const std::stop_callback<std::function<void()>> fromEdit(stop,
+                                                                         [&admission]() { admission.request_stop(); });
+                an::Result<an::ui::ExecutionScope> scope = admitRun(
+                    editSession, windowStop.has_value() ? admission.get_token() : stop, hook, observer, reads.get());
                 if (!scope.hasValue())
                 {
                     *failure = scope.status();
