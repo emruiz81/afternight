@@ -162,6 +162,10 @@ signals:
     /// Emitted when any setting on this page is changed by the user
     void settingsModified() W_SIGNAL(settingsModified);
 
+    /// Emitted when the page wrote the settings store outside a save - an imported settings file - so that the other
+    /// pages of the dialog show what is stored, and save it, rather than what they showed before.
+    void storeWritten() W_SIGNAL(storeWritten);
+
 protected:
     // ═══════════════════════════════════════════════════════════════════════
     // Change Tracking Helpers

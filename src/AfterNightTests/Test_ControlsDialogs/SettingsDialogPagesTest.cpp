@@ -12,6 +12,7 @@
 #include "app/WindowPlacement.h"
 #include "components/AnWindowHeading.h"
 #include "controls/SettingsDialog.h"
+#include "controls/settings/GeneralSettingsPage.h"
 #include "controls/settings/ProjectSettings.h"
 #include "controls/settings/SettingsDefaults.h"
 #include "controls/settings/SettingsKeys.h"
@@ -20,6 +21,8 @@
 #include "fixtures/ClippedControls.h"
 #include "fixtures/ObservatoryLook.h"
 #include "theme/AnDesignTokens.h"
+
+#include <AfterNightPlatform/LoggingConfig.h>
 
 #include <QAbstractButton>
 #include <QApplication>
@@ -31,6 +34,7 @@
 #include <QGuiApplication>
 #include <QHBoxLayout>
 #include <QIcon>
+#include <QJsonObject>
 #include <QLabel>
 #include <QLineEdit>
 #include <QListWidget>
@@ -420,6 +424,86 @@ TEST(SettingsDialog, SearchFindsNoRowThePageDoesNotShow)
         EXPECT_FALSE(shownEntries(dialog).contains(QStringLiteral("Interface")))
             << "\"" << row.toStdString() << "\" finds the Interface page, which shows no such row";
     }
+}
+
+// An imported settings file is the dialog's to keep or to give back. Written at once, it is what every page shown
+// before the import shows and saves - the Export page here - so OK keeps what was imported rather than the page's
+// older value; Cancel puts back what the import replaced.
+TEST(SettingsDialog, AnImportIsKeptByOkAndGivenBackByCancel)
+{
+    const Installed installed;
+    for (const bool keep : {true, false})
+    {
+        SCOPED_TRACE(keep ? "OK" : "Cancel");
+        SettingsStore store;
+        store.store(SettingsKeys::EXPORT_XISF_COMPRESSION, QStringLiteral("zstd"));
+        SettingsDialog dialog;
+        an::ui::addSettingsPages(dialog, store.persistence(), SettingsPagesOptions{});
+        int generalIndex = -1;
+        int exportIndex = -1;
+        for (int index = 0; index < dialog.pageCount(); ++index)
+        {
+            const QString title = dialog.page(index)->pageTitle();
+            generalIndex = title == QStringLiteral("General") ? index : generalIndex;
+            exportIndex = title == QStringLiteral("Export") ? index : exportIndex;
+        }
+        ASSERT_GE(generalIndex, 0);
+        ASSERT_GE(exportIndex, 0);
+        // The Export page shown first, then General, where the file is imported.
+        dialog.setCurrentPage(exportIndex);
+        dialog.setCurrentPage(generalIndex);
+        ASSERT_TRUE(dialog.page(exportIndex)->isSettingsLoaded());
+        auto* const general = dynamic_cast<GeneralSettingsPage*>(dialog.page(generalIndex));
+        ASSERT_NE(general, nullptr);
+        ASSERT_TRUE(general->stageImportedSettings(QJsonObject{
+            {QStringLiteral("export"), QJsonObject{{QStringLiteral("xisfCompression"), QStringLiteral("lz4hc")}}}}));
+        general->writeStagedImport();
+        EXPECT_EQ(store.stored(SettingsKeys::EXPORT_XISF_COMPRESSION), QStringLiteral("lz4hc"))
+            << "the import was not written";
+
+        if (keep)
+        {
+            dialog.accept();
+        }
+        else
+        {
+            // Cancel asks whether to discard the changes; the person discards them.
+            QTimer answer;
+            QObject::connect(&answer, &QTimer::timeout, [&answer]() {
+                if (auto* const box = qobject_cast<QMessageBox*>(QApplication::activeModalWidget()))
+                {
+                    answer.stop();
+                    box->button(QMessageBox::Discard)->click();
+                }
+            });
+            answer.start(10);
+            dialog.reject();
+        }
+        EXPECT_EQ(store.stored(SettingsKeys::EXPORT_XISF_COMPRESSION),
+                  keep ? QStringLiteral("lz4hc") : QStringLiteral("zstd"))
+            << (keep ? "the Export page wrote its older value over the import"
+                     : "Cancel did not put back what the import replaced");
+    }
+}
+
+// A settings file's logging configuration is held as its other sections are: staging the file writes nothing of it,
+// and nothing of it is in force before the import is.
+TEST(SettingsDialog, AStagedFilesLoggingIsHeldAsItsOtherSectionsAre)
+{
+    const Installed installed;
+    SettingsStore store;
+    // The configuration in force: the stored one, or the defaults where none is stored.
+    an::platform::LoggingConfig before;
+    (void)an::platform::loadLoggingConfig(before);
+    GeneralSettingsPage page(store.persistence());
+    page.loadSettings();
+    ASSERT_TRUE(page.stageImportedSettings(
+        QJsonObject{{QStringLiteral("logging"),
+                     QJsonObject{{QStringLiteral("maxFiles"), static_cast<int>(before.maxFiles) + 3}}}}));
+    an::platform::LoggingConfig staged;
+    (void)an::platform::loadLoggingConfig(staged);
+    EXPECT_EQ(staged.maxFiles, before.maxFiles) << "staging the file wrote its logging configuration";
+    page.discardChanges();
 }
 
 // The search finds a page by any row it shows, whole or in part and in any case: every row the new interface adds to

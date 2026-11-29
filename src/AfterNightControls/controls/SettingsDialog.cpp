@@ -319,6 +319,18 @@ void SettingsDialog::addPage(SettingsPage* page)
 
     // Connect to page's modified signal
     connect(page, &SettingsPage::settingsModified, this, &SettingsDialog::updateUiState);
+    // A page that wrote the store - an import - has every other page that was shown read it again: saved on OK, a page
+    // that showed what was stored before would write it back over what was imported.
+    connect(page, &SettingsPage::storeWritten, this, [this, page]() {
+        for (SettingsPage* other : m_Pages)
+        {
+            if (other != page && other->isSettingsLoaded())
+            {
+                other->loadSettings();
+            }
+        }
+        updateUiState();
+    });
 
     // Note: Settings will be loaded lazily when page is first activated
 

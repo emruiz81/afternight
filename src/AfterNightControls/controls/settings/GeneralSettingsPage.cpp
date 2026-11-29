@@ -461,32 +461,109 @@ void GeneralSettingsPage::saveSettings()
         {
             m_Settings->upsert(it.key(), it.value());
         }
-
-        // An imported RAW setting reaches the reads asked for after the import as one policy of every RAW setting
-        // stored now - the mode, the gains and auto-rotate together - published as the Raw Images page publishes it.
-        const bool hasRawUpdate = m_PendingImportUpserts.contains(SettingsKeys::RAW_WHITE_BALANCE_MODE) ||
-                                  m_PendingImportUpserts.contains(SettingsKeys::RAW_CUSTOM_WB_R) ||
-                                  m_PendingImportUpserts.contains(SettingsKeys::RAW_CUSTOM_WB_G) ||
-                                  m_PendingImportUpserts.contains(SettingsKeys::RAW_CUSTOM_WB_B) ||
-                                  m_PendingImportUpserts.contains(SettingsKeys::RAW_AUTO_ROTATE);
-        auto* context = an::ui::appContext();
-        an::ui::IRawOpenPolicyService* rawPolicies = context ? context->getRawOpenPolicyService() : nullptr;
-        if (hasRawUpdate && rawPolicies != nullptr)
-        {
-            const an::ui::RawOpenSettings imported = an::ui::readRawOpenSettings(
-                [this](const QString& key, const QString& fallback) { return m_Settings->select(key, fallback); });
-            const an::Status published = rawPolicies->setRawOpenSettings(imported);
-            if (!published.ok())
-            {
-                LOG_WARNING("The imported RAW settings were stored and could not be applied to new reads: {}",
-                            published.message());
-            }
-        }
-
+        publishRawSettings(m_PendingImportUpserts.keys());
         m_PendingImportUpserts.clear();
     }
+    if (m_PendingImportLogging.has_value())
+    {
+        an::platform::saveLoggingConfig(*m_PendingImportLogging);
+        an::ui::settings::sayLoggingConfigProblem(
+            this, an::ui::settings::applyLoggingConfigOrSayWhy(*m_PendingImportLogging));
+        m_PendingImportLogging.reset();
+    }
+    // Saved, an import is kept: nothing it replaced is put back any more.
+    m_ImportReplaced.clear();
+    m_LoggingBeforeImport.reset();
 
     clearModified();
+}
+
+void GeneralSettingsPage::publishRawSettings(const QList<QString>& keys) const
+{
+    // An imported RAW setting reaches the reads asked for after the import as one policy of every RAW setting stored
+    // now - the mode, the gains and auto-rotate together - published as the Raw Images page publishes it.
+    const bool hasRawUpdate = std::any_of(keys.begin(), keys.end(), [](const QString& key) {
+        return key == QLatin1String(SettingsKeys::RAW_WHITE_BALANCE_MODE) ||
+               key == QLatin1String(SettingsKeys::RAW_CUSTOM_WB_R) ||
+               key == QLatin1String(SettingsKeys::RAW_CUSTOM_WB_G) ||
+               key == QLatin1String(SettingsKeys::RAW_CUSTOM_WB_B) ||
+               key == QLatin1String(SettingsKeys::RAW_AUTO_ROTATE);
+    });
+    auto* context = an::ui::appContext();
+    an::ui::IRawOpenPolicyService* rawPolicies = context ? context->getRawOpenPolicyService() : nullptr;
+    if (!hasRawUpdate || rawPolicies == nullptr || m_Settings == nullptr)
+    {
+        return;
+    }
+    const an::ui::RawOpenSettings stored = an::ui::readRawOpenSettings(
+        [this](const QString& key, const QString& fallback) { return m_Settings->select(key, fallback); });
+    const an::Status published = rawPolicies->setRawOpenSettings(stored);
+    if (!published.ok())
+    {
+        LOG_WARNING("The stored RAW settings could not be applied to new reads: {}", published.message());
+    }
+}
+
+void GeneralSettingsPage::writeStagedImport()
+{
+    if (m_Settings == nullptr)
+    {
+        return;
+    }
+    for (auto it = m_PendingImportUpserts.constBegin(); it != m_PendingImportUpserts.constEnd(); ++it)
+    {
+        if (!m_ImportReplaced.contains(it.key()))
+        {
+            m_ImportReplaced.insert(it.key(), m_Settings->selectOptional(it.key()));
+        }
+        m_Settings->upsert(it.key(), it.value());
+    }
+    publishRawSettings(m_PendingImportUpserts.keys());
+    m_PendingImportUpserts.clear();
+    if (m_PendingImportLogging.has_value())
+    {
+        if (!m_LoggingBeforeImport.has_value())
+        {
+            an::platform::LoggingConfig before;
+            an::platform::loadLoggingConfig(before);
+            m_LoggingBeforeImport = before;
+        }
+        an::platform::saveLoggingConfig(*m_PendingImportLogging);
+        an::ui::settings::sayLoggingConfigProblem(
+            this, an::ui::settings::applyLoggingConfigOrSayWhy(*m_PendingImportLogging));
+        m_PendingImportLogging.reset();
+    }
+    // An import is a change the dialog has not saved: Cancel asks, and puts back what it replaced.
+    markAsModified();
+    storeWritten();
+}
+
+void GeneralSettingsPage::discardChanges()
+{
+    m_PendingImportUpserts.clear();
+    m_PendingImportLogging.reset();
+    if (m_Settings != nullptr && !m_ImportReplaced.isEmpty())
+    {
+        for (auto it = m_ImportReplaced.constBegin(); it != m_ImportReplaced.constEnd(); ++it)
+        {
+            if (it.value().has_value())
+            {
+                m_Settings->upsert(it.key(), *it.value());
+            }
+            else
+            {
+                m_Settings->remove(it.key());
+            }
+        }
+        publishRawSettings(m_ImportReplaced.keys());
+    }
+    m_ImportReplaced.clear();
+    if (m_LoggingBeforeImport.has_value())
+    {
+        an::platform::saveLoggingConfig(*m_LoggingBeforeImport);
+        (void)an::platform::applyLoggingConfig(*m_LoggingBeforeImport);
+        m_LoggingBeforeImport.reset();
+    }
 }
 
 void GeneralSettingsPage::resetToDefaults()
@@ -606,8 +683,12 @@ void GeneralSettingsPage::onImportSettings()
         QMessageBox::warning(this, tr("Import Failed"), error);
         return;
     }
+    writeStagedImport();
 
-    QMessageBox::information(this, tr("Import Successful"), tr("Settings have been imported. Click OK to apply them."));
+    QMessageBox::information(
+        this, tr("Import Successful"),
+        tr("Settings have been imported. Click OK to keep them, or Cancel to put back the settings "
+           "you had."));
 }
 
 bool GeneralSettingsPage::importSettingsFile(const QString& filePath, QString* error)
@@ -673,6 +754,7 @@ bool GeneralSettingsPage::importSettingsFile(const QString& filePath, QString* e
 bool GeneralSettingsPage::stageImportedSettings(const QJsonObject& root)
 {
     m_PendingImportUpserts.clear();
+    m_PendingImportLogging.reset();
 
     bool anyImported = an::ui::settings::containsRecognizedImmediateImportSection(root);
 
@@ -986,9 +1068,9 @@ bool GeneralSettingsPage::stageImportedSettings(const QJsonObject& root)
         }
         // Note: logToConsole option has been removed
 
-        // Save to config file and apply log level immediately; a folder that cannot be written is said.
-        an::platform::saveLoggingConfig(logConfig);
-        an::ui::settings::sayLoggingConfigProblem(this, an::ui::settings::applyLoggingConfigOrSayWhy(logConfig));
+        // Held as the other sections are: written and put in force when the import is, a folder that cannot be
+        // written said then.
+        m_PendingImportLogging = logConfig;
     }
 
     if (root.contains("platesolve") && root["platesolve"].isObject())

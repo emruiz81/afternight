@@ -157,11 +157,12 @@ External Tools, but its **Configure...** button opens this page, where the solve
 1. On **General**, choose **Export Settings...** and save the file. It holds your tool paths and the web API key in plain
    text: keep it private.
 2. On the other computer, open Settings, stay on **General** and choose **Import Settings...**.
-3. Close the "Import Successful" message and choose **OK** at once, before you open another page.
+3. Close the "Import Successful" message. Every page now shows the imported values: choose **OK** to keep them, or
+   **Cancel** to put back the settings you had.
 4. Open Settings again to check the values.
 
-The logging values of the file are written and applied as soon as you import it, and **Cancel** does not take them back.
-The file holds no catalog and no SPCC choice.
+The logging values of the file are put in force with the rest, and **Cancel** puts back the ones you had. The file holds
+no catalog and no SPCC choice.
 
 ### Return to the defaults
 
@@ -359,16 +360,16 @@ controls:
     kind: button
     default: ""
     effect: >-
-      Reads a settings file and fills the pages with its values, to be stored by **OK**. "Import Successful" then says
-      "Settings have been imported. Click OK to apply them."
+      Reads a settings file and writes its values at once: every page shows them, **OK** keeps them and **Cancel** puts
+      back the settings you had, the logging values among them. "Import Successful" then says "Settings have been
+      imported. Click OK to keep them, or Cancel to put back the settings you had."
     range: >-
       A JSON file of format `1.0`, as **Export Settings...** writes it, with the sections `general`, `raw`, `tools`,
       `processing`, `interface`, `export`, `logging` and `platesolve`. A section it lacks stays as it is. Another format
       is refused, and nothing is imported, with "The settings file '...' was written in format 2.0; this version of
       AfterNight reads format 1.0. Nothing was imported." or "... states no format version; ...".
     tradeoff: >-
-      Values another page shows in this dialog are written over the imported ones when you save, so import in a newly
-      opened dialog and choose **OK** at once. The file can set your tool paths and your web API key.
+      The file can set your tool paths and your web API key.
     scope: >-
       The `logging` section is written to the logging configuration and applied as soon as the file is read, and
       **Cancel** does not take it back. The other sections are stored by **OK** or **Apply**, and imported raw settings
@@ -1320,10 +1321,6 @@ A red line under **StarNet2:** or **DeepSNR:**, such as "Could not detect StarNe
 **Default solver:** reads "No configured solver"
 :   **Cause.** No solver is set up: no ready Gaia pack is saved, no ASTAP program is set and the web key is empty.
 :   **Fix.** Set one up, choose **Apply**, and open the Plate Solving page again.
-
-Imported settings are not the ones the file holds
-:   **Cause.** A page you opened in the same dialog wrote its own values over the imported ones.
-:   **Fix.** Open Settings anew, import on **General** and choose **OK** at once, before you open another page.
 
 ## Related
 
