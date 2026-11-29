@@ -2239,8 +2239,9 @@ bool ObservatoryWindow::eventFilter(QObject* watched, QEvent* event)
             }
         }
     }
-    // Esc restores the maximized view, as F11 does, when nothing else on the window takes it.
-    if (event->type() == QEvent::KeyPress && workspacePage() != nullptr && workspacePage()->maximizedView() != nullptr)
+    // Esc restores the maximized view, as F11 does, when nothing else on the window takes it: only while its workspace
+    // is on screen. On Home, the hub or a task's page Esc is theirs, whatever the workspace shown last holds.
+    if (event->type() == QEvent::KeyPress && isMaximizedViewActive())
     {
         const auto* key = static_cast<QKeyEvent*>(event);
         const auto* widget = qobject_cast<QWidget*>(watched);

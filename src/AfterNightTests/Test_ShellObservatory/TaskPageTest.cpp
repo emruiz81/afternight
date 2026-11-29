@@ -1057,6 +1057,44 @@ TEST_F(TaskPage, EscClosesWhenIdleAndNotDuringARun)
     EXPECT_TRUE(window().isWorkspaceShown()) << "the place shown before the task";
 }
 
+// Esc is the page's or the place's while no workspace is on screen, whatever the workspace shown last holds: with a
+// view maximized there, Esc on Home leaves it maximized, and Esc on an idle task's page closes the task and leaves it
+// so.
+TEST_F(TaskPage, EscIsThePagesWhileAWorkspaceHiddenHoldsAMaximizedView)
+{
+    ImageViewControl* const view = openView(QStringLiteral("page-esc-maximized"));
+    ASSERT_NE(view, nullptr);
+    window().showViews();
+    settle();
+    view->switchMaximized();
+    settle();
+    ASSERT_TRUE(view->isMaximized());
+
+    window().showHome();
+    settle();
+    ASSERT_FALSE(window().isWorkspaceShown());
+    QWidget* const home = QApplication::focusWidget() != nullptr ? QApplication::focusWidget() : &window();
+    QTest::keyClick(home, Qt::Key_Escape);
+    settle();
+    EXPECT_TRUE(view->isMaximized()) << "Esc on Home restored the view of a workspace not shown";
+
+    TopLevelProcessBaseControl* const process = launch(kCurves);
+    ASSERT_NE(process, nullptr);
+    const QPointer<TopLevelProcessBaseControl> guard(process);
+    ASSERT_TRUE(window().isTaskPageShown());
+    QWidget* const focus = process->pageLayout()->footerButton(QDialogButtonBox::Reset);
+    ASSERT_NE(focus, nullptr);
+    QTest::keyClick(focus, Qt::Key_Escape);
+    settle();
+    EXPECT_TRUE(guard.isNull()) << "Esc did not close the idle page: the window took it for the maximized view";
+    EXPECT_TRUE(view->isMaximized()) << "Esc on a task's page restored the view of a workspace not shown";
+    if (view->isMaximized())
+    {
+        view->switchMaximized();
+        settle();
+    }
+}
+
 // Ctrl+Enter inside the page applies.
 TEST_F(TaskPage, CtrlEnterApplies)
 {
