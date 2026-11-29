@@ -96,6 +96,8 @@ private:
     void setEnabled(std::string_view id, bool enabled) const;
     void setChecked(std::string_view id, bool checked) const;
     void setMenuEnabled(std::string_view menuId, bool enabled) const;
+    /// Offers or withdraws the mask's rendering modes: the overlays, Replace and Multiply.
+    void setMaskRenderingModesEnabled(bool enabled) const;
 
     Dependencies m_dependencies;
 };

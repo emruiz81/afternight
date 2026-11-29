@@ -150,6 +150,16 @@ void ActionStateCoordinator::setChecked(const std::string_view id, const bool ch
     }
 }
 
+void ActionStateCoordinator::setMaskRenderingModesEnabled(const bool enabled) const
+{
+    // Their menu is withdrawn with them, but the palette runs an action, not a menu.
+    for (const std::string_view id : {ids::kOverlayRed, ids::kOverlayGreen, ids::kOverlayBlue, ids::kOverlayYellow,
+                                      ids::kOverlayMagenta, ids::kOverlayCyan, ids::kReplace, ids::kMultiply})
+    {
+        setEnabled(id, enabled);
+    }
+}
+
 void ActionStateCoordinator::setMenuEnabled(const std::string_view menuId, const bool enabled) const
 {
     if (m_dependencies.setMenuEnabled)
@@ -171,6 +181,14 @@ void ActionStateCoordinator::setEnableImageActions(const bool enable) const
 
     setMenuEnabled("menuActions", enable);
     setMenuEnabled("menuView", enable);
+    // What 1.1 withdrew by its menu alone, whose window held the actions in their menus, is withdrawn itself: the
+    // window holds every action, and a shortcut or the palette runs one whatever its menu is.
+    for (const std::string_view id :
+         {ids::kDuplicate, ids::kRename, ids::kSaveFile, ids::kRotate180, ids::kRotate90Left, ids::kRotate90Right,
+          ids::kZoomIn, ids::kZoomOut, ids::kZoom100, ids::kFitToWindow})
+    {
+        setEnabled(id, enable);
+    }
 
     setMenuEnabled("menuMask", enable);
 
@@ -237,6 +255,7 @@ void ActionStateCoordinator::setEnableImageActions(const bool enable) const
         setEnabled(ids::kEnableMask, enable);
         setEnabled(ids::kShowMask, enable);
         setEnabled(ids::kMaximizeView, enable);
+        setMaskRenderingModesEnabled(false);
     }
 
     setEnableImageColorActions(enable);
@@ -450,6 +469,7 @@ void ActionStateCoordinator::updateActiveImageActions() const
         setEnabled(ids::kShowMask, true);
         setChecked(ids::kShowMask, control->isShowMaskEnabled());
         setMenuEnabled("menuRendering_Mode", true);
+        setMaskRenderingModesEnabled(true);
         setChecked(ids::kOverlayRed, mode == MaskRenderingMode::red_mode);
         setChecked(ids::kOverlayGreen, mode == MaskRenderingMode::green_mode);
         setChecked(ids::kOverlayBlue, mode == MaskRenderingMode::blue_mode);
@@ -469,6 +489,7 @@ void ActionStateCoordinator::updateActiveImageActions() const
         setChecked(ids::kShowMask, false);
         setEnabled(ids::kShowMask, false);
         setMenuEnabled("menuRendering_Mode", false);
+        setMaskRenderingModesEnabled(false);
     }
 
     updateRegistryProcessActionStates(control);

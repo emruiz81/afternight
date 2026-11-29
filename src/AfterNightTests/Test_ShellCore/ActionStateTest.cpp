@@ -89,6 +89,26 @@ std::vector<ActionExpected> imageActions(const bool enabled)
     {
         expected.push_back({id, enabled});
     }
+    // What 1.1 withdrew by its menu alone: the window holds every action, and a shortcut or the palette runs one
+    // whatever its menu is.
+    for (const std::string_view id :
+         {ids::kDuplicate, ids::kRename, ids::kSaveFile, ids::kRotate180, ids::kRotate90Left, ids::kRotate90Right,
+          ids::kZoomIn, ids::kZoomOut, ids::kZoom100, ids::kFitToWindow})
+    {
+        expected.push_back({id, enabled});
+    }
+    return expected;
+}
+
+/// The mask's rendering modes: offered for a masked image alone.
+std::vector<ActionExpected> renderingModes(const bool masked)
+{
+    std::vector<ActionExpected> expected;
+    for (const std::string_view id : {ids::kOverlayRed, ids::kOverlayGreen, ids::kOverlayBlue, ids::kOverlayYellow,
+                                      ids::kOverlayMagenta, ids::kOverlayCyan, ids::kReplace, ids::kMultiply})
+    {
+        expected.push_back({id, masked});
+    }
     return expected;
 }
 
@@ -274,6 +294,7 @@ TEST_F(ActionStateTest, EachStateOffersTheActionsTheTableStates)
         Scenario none{.name = "no view"};
         append(none.actions, imageActions(false));
         append(none.actions, colourActions(false));
+        append(none.actions, renderingModes(false));
         append(none.actions, {{ids::kStatistics, false},
                               {ids::kHistogram, false},
                               {ids::kFITSHeader, false},
@@ -293,6 +314,7 @@ TEST_F(ActionStateTest, EachStateOffersTheActionsTheTableStates)
                       .make = [this]() { (void)activeViewOf<float>("mono"); }};
         append(mono.actions, imageActions(true));
         append(mono.actions, colourActions(false));
+        append(mono.actions, renderingModes(false));
         append(mono.actions, {{ids::kConvertTo32BitFloat, false},
                               {ids::kConvertToUnsigned16Bit, true},
                               {ids::kConvertTo8Bit, true},
