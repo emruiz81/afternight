@@ -6244,6 +6244,53 @@ TEST(ExtensionHostManagerTest, PumpSessionDispatchesSettingsServiceMessagesThrou
     EXPECT_EQ(settings.select(QStringLiteral("extension/an.demo/tools/executable_path")), QStringLiteral("/opt/demo"));
 }
 
+// A request a host sends is the session's whose socket it came on, whatever session it names: a request of a view
+// that names another session is handed to the application as one of its own session, which is bound to its own view.
+// Session ids are on every host's command line, so one extension could otherwise clear another's shapes or undo
+// another's view; the settings it reads and writes are its own too.
+TEST(ExtensionHostManagerTest, ARequestIsTheSessionsWhoseSocketItCameOnWhateverSessionItNames)
+{
+    const std::filesystem::path host_path = extensionHostPathForCurrentAppDir();
+    AN_REQUIRE_FULL_EXTENSION_HOST(host_path);
+
+    an::ui::extensions::ExtensionSdkService sdk_service;
+    std::vector<std::string> handedSessions;
+    sdk_service.setViewRequestHandler([&handedSessions](const std::string_view session_id,
+                                                        const an::ui::extensions::ExtensionViewRequest& /*request*/,
+                                                        QCborMap* answer, std::string* /*reason*/) {
+        handedSessions.emplace_back(session_id);
+        (*answer)[QStringLiteral("handled")] = true;
+        return true;
+    });
+    an::ui::extensions::ExtensionHostManager manager;
+    manager.setSdkService(&sdk_service);
+
+    auto request = makeLaunchRequest(host_path, {"--stay-alive-ms", std::to_string(1000 * kIpcTimingMultiplier)});
+    request.heartbeat_interval_ms = 200 * kIpcTimingMultiplier;
+    const auto session = manager.prepareSession(request);
+
+    an::ui::extensions::ExtensionHostRunningSession running_session;
+    std::string error;
+    ASSERT_TRUE(manager.launchSession(session, &running_session, &error)) << error;
+    SessionGuard guard{manager, running_session};
+    running_session.handshake.hello.capabilities.emplace_back(an::ui::extensions::kViewDisplayCapability);
+
+    an::ui::extensions::ExtensionProtocolMessage display;
+    display.type = "view.display";
+    display.session_id = "another-extensions-session";
+    display.request_id = "view-request-1";
+    display.fields = QCborMap{{QStringLiteral("fit"), true}};
+    const QByteArray frame = an::ui::extensions::frameProtocolMessage(display, &error);
+    ASSERT_FALSE(frame.isEmpty()) << error;
+    running_session.buffered_input.append(frame);
+
+    ASSERT_TRUE(manager.pumpSession(&running_session, 20, &error)) << error;
+    ASSERT_EQ(handedSessions.size(), 1u) << "the request of a view was not handed to the application";
+    EXPECT_EQ(handedSessions.front(), session.session_id)
+        << "a request acted on the session it named, not the one whose socket it came on";
+    EXPECT_EQ(running_session.state, an::ui::extensions::ExtensionHostSessionState::Active);
+}
+
 // Validation results for an interface that turned validation off are not kept.
 TEST(ExtensionHostManagerTest, PumpSessionIgnoresUiValidationResultsWhenDescriptionDisablesValidation)
 {

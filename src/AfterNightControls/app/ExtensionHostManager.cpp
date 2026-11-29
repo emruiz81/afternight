@@ -5563,6 +5563,18 @@ bool ExtensionHostManager::pumpSession(ExtensionHostRunningSession* running_sess
         // Attempt SDK service dispatch for messages with a request_id.
         if (!message.request_id.empty())
         {
+            // A request is the session's whose socket it came on, whatever session it names: what it asks of a view,
+            // a workflow or the settings is that session's. Session ids are on every host's command line.
+            if (message.session_id != running_session->prepared_session.session_id)
+            {
+                if (!message.session_id.empty())
+                {
+                    LOG_WARNING("Extension host session id={} sent a {} request naming another session; it is answered "
+                                "as its own",
+                                running_session->prepared_session.session_id, message.type);
+                }
+                message.session_id = running_session->prepared_session.session_id;
+            }
             const bool handled_by_sdk_service =
                 sdk_service_ && dispatchSdkServiceMessage(sdk_service_, running_session, message, &local_error);
             if (handled_by_sdk_service)

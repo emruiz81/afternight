@@ -3265,7 +3265,10 @@ pumped. Nothing waits: an Undo is asked for and answered accepted, and the host 
 `view.updated` every change of its view sends.
 
 A request names no view. It acts on the view the session is bound to, and a session bound to none is refused - a host
-must never reach a view a person is working on and the session was not given. For an extension drawn in a page
+must never reach a view a person is working on and the session was not given. Nor does it choose its session: the
+session loop gives every request the id of the session whose socket it came on before the SDK service or its fallback
+reads it, since session ids are on every host's command line and name the folders under the shared temporary
+directory, and the service keys its view requests, workflows and settings by that id. For an extension drawn in a page
 (`ExtensionSessionController::requestView`), the display acts on the page's canvas and the shapes are drawn there, as
 the page's looking actions act on its canvas and the person looks at it; the selection area and the history are the
 task's target's, as the page's image actions act on its target.
