@@ -76,13 +76,11 @@ qsizetype costOf(const QImage& form)
     return (std::max)(qsizetype{1}, static_cast<qsizetype>(form.sizeInBytes() / 1024));
 }
 
-/// Keeps a form made for a key, unless the forms were let go since it was asked for.
-void keep(NightImages& images, const qint64 key, const QImage& form, const std::uint64_t generation)
+/// Keeps a form made for a key, unless the forms were let go since it was asked for. False when it was not kept: the
+/// forms were let go, or it is larger than the cache holds at once, which deletes it.
+bool keep(NightImages& images, const qint64 key, const QImage& form, const std::uint64_t generation)
 {
-    if (images.generation == generation)
-    {
-        images.kept.insert(key, new QImage(form), costOf(form));
-    }
+    return images.generation == generation && images.kept.insert(key, new QImage(form), costOf(form));
 }
 
 } // namespace
@@ -200,17 +198,21 @@ QImage nightImage(const QImage& picture, const QObject* const context, std::func
         NightImages& made = nightImages();
         const QImage form = nightForm(picture);
         std::vector<Waiter> waiters;
+        bool kept = false;
         {
             const std::lock_guard<std::mutex> lock(made.mutex);
-            keep(made, key, form, generation);
+            kept = keep(made, key, form, generation);
             if (const auto entry = made.making.find(key); entry != made.making.end())
             {
                 waiters = std::move(entry->second);
                 made.making.erase(entry);
             }
         }
+        // A form that was not kept is told to no one: told, a caller asks again at the paint it was told for, finds
+        // nothing and has the picture mapped again, without end. A picture larger than the cache holds is kept by the
+        // widget that shows it (`NightImageForm`).
         QCoreApplication* const application = QCoreApplication::instance();
-        if (application == nullptr || waiters.empty())
+        if (application == nullptr || waiters.empty() || !kept)
         {
             return;
         }
@@ -270,6 +272,89 @@ QPixmap NightPicture::shown(const QObject* const owner, const std::function<void
         m_night.setDevicePixelRatio(m_picture.devicePixelRatio());
     }
     return m_night;
+}
+
+struct NightImageForm::State
+{
+    QImage picture;
+    QImage form;
+    /// The key of the picture the form is of, and of the one being made.
+    qint64 formKey = 0;
+    qint64 makingKey = 0;
+};
+
+NightImageForm::NightImageForm() : m_state(std::make_shared<State>()) {}
+
+NightImageForm::~NightImageForm() = default;
+
+void NightImageForm::setPicture(const QImage& picture)
+{
+    m_state->picture = picture;
+    m_state->form = QImage();
+    m_state->formKey = 0;
+}
+
+void NightImageForm::clear()
+{
+    setPicture(QImage());
+}
+
+QImage NightImageForm::shown(const QObject* const owner, std::function<void()> repaint)
+{
+    State& state = *m_state;
+    if (!isNightMode() || state.picture.isNull())
+    {
+        // The form is kept only while Night is.
+        state.form = QImage();
+        state.formKey = 0;
+        return state.picture;
+    }
+    const qint64 key = state.picture.cacheKey();
+    if (state.formKey == key && !state.form.isNull())
+    {
+        return state.form;
+    }
+    if (state.makingKey == key)
+    {
+        return {};
+    }
+    // Made once on the thread pool, and kept here rather than among the forms `nightImage` keeps, which a whole image
+    // laid over a view can be larger than.
+    state.makingKey = key;
+    const std::weak_ptr<State> holder = m_state;
+    const QPointer<QObject> stillThere(const_cast<QObject*>(owner));
+    const bool bound = owner != nullptr;
+    QThreadPool::globalInstance()->start(
+        [picture = state.picture, key, holder, stillThere, bound, repaint = std::move(repaint)]() {
+            QImage form = nightForm(picture);
+            QCoreApplication* const application = QCoreApplication::instance();
+            if (application == nullptr)
+            {
+                return;
+            }
+            QMetaObject::invokeMethod(
+                application,
+                [form = std::move(form), key, holder, stillThere, bound, repaint]() {
+                    const std::shared_ptr<State> kept = holder.lock();
+                    if (!kept || kept->makingKey != key)
+                    {
+                        return;
+                    }
+                    kept->makingKey = 0;
+                    if (kept->picture.cacheKey() != key)
+                    {
+                        return;
+                    }
+                    kept->form = form;
+                    kept->formKey = key;
+                    if ((!bound || !stillThere.isNull()) && repaint)
+                    {
+                        repaint();
+                    }
+                },
+                Qt::QueuedConnection);
+        });
+    return {};
 }
 
 void clearNightImages()

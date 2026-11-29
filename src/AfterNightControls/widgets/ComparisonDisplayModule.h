@@ -3,6 +3,7 @@
 
 #pragma once
 
+#include "theme/NightImage.h"
 #include <QImage>
 
 #include "AfterNightControlsExport.h"
@@ -31,6 +32,8 @@ private:
     void requestUpdate();
 
     QImage m_overlayImage;
+    /// The overlay's Night form, kept here: a whole image can be larger than the forms `nightImage` keeps.
+    NightImageForm m_overlayNight;
     double m_overlayOpacity = 0.5;
 };
 

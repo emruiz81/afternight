@@ -111,7 +111,9 @@ TEST(NightImage, EveryWidgetThatPaintsAPictureIsOnTheList)
         switch (entry.use)
         {
         case an::ui::NightImageUse::Picture:
-            EXPECT_TRUE(code.contains(QStringLiteral("NightPicture")) || code.contains(QStringLiteral("nightImage(")) ||
+            EXPECT_TRUE(code.contains(QStringLiteral("NightPicture")) ||
+                        code.contains(QStringLiteral("NightImageForm")) ||
+                        code.contains(QStringLiteral("nightImage(")) ||
                         code.contains(QStringLiteral("ImagePreviewWidget"), Qt::CaseInsensitive))
                 << entry.widget << " says it shows a Night picture and asks for none";
             break;

@@ -387,7 +387,11 @@ to start in it. It is three things, and none of them is an effect laid over the 
   thread asks: the widget paints the picture's place empty until the form is kept, and is told to paint again then.
   The form is kept by the picture (its `cacheKey`), so a widget keeps its picture rather than make it at each paint: a
   `QIcon` made again gives another key every time, its form is never found, nothing is drawn, and each form made asks
-  for another paint (the top bar's logo, `Night.TheLogoIsDrawnInRedAndItsFormIsMadeOnce`). A
+  for another paint (the top bar's logo, `Night.TheLogoIsDrawnInRedAndItsFormIsMadeOnce`). The forms are kept in a
+  cache of 128 MiB, which deletes a form larger than that: such a form is told to no one, since a caller told would ask
+  again, find nothing and have the picture mapped again without end. A picture that large - a whole image a
+  comparison lays over a view - keeps its form with the widget that shows it (`NightImageForm`, made once on the
+  pool), as `ComparisonDisplayModule` and `SplitComparisonDisplayModule` do. A
   picture is never mapped on the GUI thread; a colour no token holds - a user's choice, a fixed colour of a plot - is
   drawn through `colorAsShown()`. Switching Night reaches a widget as a change of the application's palette
   (`QEvent::PaletteChange`), which is where a widget that shows a picture asks for it again. Qt never hands a widget

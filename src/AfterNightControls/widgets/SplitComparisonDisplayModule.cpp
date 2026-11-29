@@ -85,6 +85,7 @@ SplitComparisonDisplayModule::~SplitComparisonDisplayModule()
 void SplitComparisonDisplayModule::setOverlayImage(const QImage& image)
 {
     m_overlayImage = image;
+    m_overlayNight.setPicture(image);
     m_overlayPixmap = QPixmap::fromImage(image);
     m_scaledOverlayPixmap = QPixmap();
     m_scaledOverlayTargetSize = QSize();
@@ -99,6 +100,7 @@ void SplitComparisonDisplayModule::clearOverlayImage()
     }
 
     m_overlayImage = QImage();
+    m_overlayNight.clear();
     m_overlayPixmap = QPixmap();
     m_scaledOverlayPixmap = QPixmap();
     m_scaledOverlayTargetSize = QSize();
@@ -241,7 +243,7 @@ void SplitComparisonDisplayModule::onDraw(QPainter& painter)
         // Under Night the overlay's Night form, made off the GUI thread: nothing until it is, and the view painted
         // again then.
         ImageViewWidget* const view = m_ViewWidget;
-        const QImage overlay = an::ui::nightImage(m_overlayImage, view, [view]() { view->update(); });
+        const QImage overlay = m_overlayNight.shown(view, [view]() { view->update(); });
         if (!overlay.isNull())
         {
             painter.drawImage(targetRect, overlay);

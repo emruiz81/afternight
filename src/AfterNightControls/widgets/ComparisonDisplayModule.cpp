@@ -17,6 +17,7 @@ namespace an::ui
 void ComparisonDisplayModule::setOverlayImage(const QImage& image)
 {
     m_overlayImage = image;
+    m_overlayNight.setPicture(image);
     requestUpdate();
 }
 
@@ -28,6 +29,7 @@ void ComparisonDisplayModule::clearOverlayImage()
     }
 
     m_overlayImage = QImage();
+    m_overlayNight.clear();
     requestUpdate();
 }
 
@@ -63,8 +65,7 @@ void ComparisonDisplayModule::onDraw(QPainter& painter)
     // Under Night the overlay's Night form, made off the GUI thread: nothing until it is, and the view painted again
     // then.
     ImageViewWidget* const view = m_ViewWidget;
-    const QImage overlay =
-        isNightMode() ? nightImage(m_overlayImage, view, [view]() { view->update(); }) : m_overlayImage;
+    const QImage overlay = m_overlayNight.shown(view, [view]() { view->update(); });
     if (overlay.isNull())
     {
         return;

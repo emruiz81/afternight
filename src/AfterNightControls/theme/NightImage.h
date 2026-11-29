@@ -24,6 +24,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <functional>
+#include <memory>
 
 class QObject;
 
@@ -118,6 +119,32 @@ private:
     QImage m_image;
     /// The Night form as a pixmap, made once it is kept.
     mutable QPixmap m_night;
+};
+
+/// A picture's Night form kept by the widget that shows it, made once on the thread pool: for a picture larger than the
+/// forms `nightImage` keeps at once - a whole image a comparison lays over a view - which would be made, dropped and
+/// made again. Used on the GUI thread.
+class AFTERNIGHTCONTROLS_API NightImageForm
+{
+public:
+    NightImageForm();
+    ~NightImageForm();
+    NightImageForm(const NightImageForm&) = delete;
+    NightImageForm& operator=(const NightImageForm&) = delete;
+
+    /// Holds a picture, and lets go of the form of the one before.
+    void setPicture(const QImage& picture);
+
+    /// Holds no picture.
+    void clear();
+
+    /// What to paint now: the picture; under Night its form once made, or a null image while it is made, `repaint`
+    /// called on the GUI thread then while `owner` lives.
+    [[nodiscard]] QImage shown(const QObject* owner, std::function<void()> repaint);
+
+private:
+    struct State;
+    std::shared_ptr<State> m_state;
 };
 
 namespace testing

@@ -8,12 +8,15 @@
 
 #include "theme/NightImage.h"
 
+#include "theme/AnDesignTokens.h"
+
 #include <QColor>
 #include <QCoreApplication>
 #include <QDeadlineTimer>
 #include <QImage>
 #include <QObject>
 #include <QThread>
+#include <QThreadPool>
 
 #include <gtest/gtest.h>
 
@@ -114,6 +117,62 @@ TEST(NightImage, IsMadeOffTheGuiThreadAndKeptPerPicture)
     EXPECT_EQ(an::ui::testing::nightPasses().elsewhere - before.elsewhere, 2u);
     EXPECT_EQ(an::ui::testing::nightPasses().onTheGuiThread - before.onTheGuiThread, 1u);
     an::ui::clearNightImages();
+}
+
+// A form larger than the forms the cache may hold at once is not kept, and its caller is not told it is: told, it
+// would ask again at the paint it was told for, find nothing, and have the picture mapped again, without end.
+TEST(NightImage, AFormTooLargeToKeepIsNotToldAsKept)
+{
+    an::ui::clearNightImages();
+    // Six thousand by six thousand pixels of four bytes: 144 MB, over the 128 MiB the cache holds.
+    QImage large(6000, 6000, QImage::Format_ARGB32);
+    large.fill(QColor(40, 200, 90));
+    int told = 0;
+    auto context = std::make_unique<QObject>();
+    EXPECT_TRUE(an::ui::nightImage(large, context.get(), [&]() { ++told; }).isNull());
+    QThreadPool::globalInstance()->waitForDone();
+    QCoreApplication::processEvents();
+    QCoreApplication::processEvents();
+    EXPECT_EQ(an::ui::testing::keptNightImages(), 0u);
+    EXPECT_EQ(told, 0) << "a form that was not kept was told as kept";
+    an::ui::clearNightImages();
+}
+
+// A picture larger than the cache holds - a whole image a comparison lays over a view - keeps its form with the widget
+// that shows it: made once on the thread pool, its owner told once, and shown at every later paint without another
+// pass; a new picture is made again, and with Night off the picture is shown as it is.
+TEST(NightImage, ALargePicturesFormIsKeptByItsHolderAndMadeOnce)
+{
+    const bool night = an::ui::isNightMode();
+    an::ui::setNightMode(true);
+    QImage large(6000, 6000, QImage::Format_ARGB32);
+    large.fill(QColor(40, 200, 90));
+    an::ui::NightImageForm overlay;
+    overlay.setPicture(large);
+    auto owner = std::make_unique<QObject>();
+    int told = 0;
+    const an::ui::testing::NightPasses before = an::ui::testing::nightPasses();
+    EXPECT_TRUE(overlay.shown(owner.get(), [&]() { ++told; }).isNull()) << "the GUI thread was handed a form";
+    EXPECT_TRUE(overlay.shown(owner.get(), [&]() { ++told; }).isNull());
+    ASSERT_TRUE(pumpUntil([&]() { return told > 0; })) << "the owner was never told its form is made";
+    QCoreApplication::processEvents();
+    EXPECT_EQ(told, 1);
+    for (int paint = 0; paint < 5; ++paint)
+    {
+        const QImage form = overlay.shown(owner.get(), [&]() { ++told; });
+        ASSERT_FALSE(form.isNull()) << "the form was not kept";
+        EXPECT_EQ(form.pixelColor(10, 10).green(), 0);
+        EXPECT_GT(form.pixelColor(10, 10).red(), 0);
+    }
+    QThreadPool::globalInstance()->waitForDone();
+    QCoreApplication::processEvents();
+    const an::ui::testing::NightPasses after = an::ui::testing::nightPasses();
+    EXPECT_EQ(after.elsewhere - before.elsewhere, 1u) << "the picture was mapped more than once";
+    EXPECT_EQ(told, 1);
+
+    an::ui::setNightMode(false);
+    EXPECT_EQ(overlay.shown(owner.get(), {}).pixelColor(10, 10), QColor(40, 200, 90));
+    an::ui::setNightMode(night);
 }
 
 // A caller that is gone before the form is kept is not told: the form is kept all the same.

@@ -2353,6 +2353,7 @@ sources Test_ImageViewControl
     header   src/AfterNightTests/fixtures/WindowLook.h
     header   src/AfterNightTests/fixtures/ClippedControls.h
     header   src/AfterNightControls/components/AnWindowHeading.h
+    header   src/AfterNightControls/theme/NightImage.h
     include  src/AfterNightTests
     include  src/AfterNightControls
     include  src/AfterNightPlatform/include
@@ -5369,6 +5370,7 @@ sources Test_ProcessesCombinations
     header   src/AfterNightTests/Test_ProcessesShared/PageLayoutCheck.h
     header   src/AfterNightTests/fixtures/ObservatoryLook.h
     header   src/AfterNightControls/app/WindowPlacement.h
+    header   src/AfterNightControls/theme/NightImage.h
     include  src/AfterNightTests
     include  src/AfterNightProcesses
     include  src/AfterNightControls
