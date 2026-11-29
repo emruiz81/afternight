@@ -1128,6 +1128,16 @@ QSize AnProxyStyle::sizeFromContents(ContentsType type, const QStyleOption* opti
         QSize size = observatorySizeFromContents(type, option, contentsSize,
                                                  QProxyStyle::sizeFromContents(type, option, contentsSize, widget),
                                                  *m_tokens, widget);
+        if (const auto* spin = qstyleoption_cast<const QStyleOptionSpinBox*>(option); type == CT_SpinBox && spin)
+        {
+            // The text is laid out in the edit field - past the border and the field's padding, short of the buttons'
+            // column - which the base style measured as a column of its own: the box is as wide as its text needs in
+            // that field.
+            QStyleOptionSpinBox probe = *spin;
+            probe.rect = QRect(0, 0, 1000, size.height());
+            const QRect field = subControlRect(CC_SpinBox, &probe, SC_SpinBoxEditField, widget);
+            size.setWidth((std::max)(size.width(), contentsSize.width() + probe.rect.width() - field.width()));
+        }
         if (const auto* combo = qstyleoption_cast<const QStyleOptionComboBox*>(option); type == CT_ComboBox && combo)
         {
             // The label is painted in the text field - past the border and the field's padding, short of the arrow's

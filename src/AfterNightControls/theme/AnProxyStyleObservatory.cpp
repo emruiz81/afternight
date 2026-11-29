@@ -1979,8 +1979,10 @@ std::optional<QRect> AnProxyStyle::observatorySubControlRect(ComplexControl cont
         if (range > 0)
         {
             const qint64 proportional = (static_cast<qint64>(bar->pageStep) * length) / (range + bar->pageStep);
-            handleLength = static_cast<int>(
-                std::clamp<qint64>(proportional, pixelMetric(PM_ScrollBarSliderMin, bar, widget), length));
+            // A bar shorter than a handle's least is its handle whole: the least is never past the bar.
+            const qint64 least = (std::min)(static_cast<qint64>(pixelMetric(PM_ScrollBarSliderMin, bar, widget)),
+                                            static_cast<qint64>(length));
+            handleLength = static_cast<int>(std::clamp<qint64>(proportional, least, length));
         }
         const int start = range > 0 ? sliderPositionFromValue(bar->minimum, bar->maximum, bar->sliderPosition,
                                                               length - handleLength, bar->upsideDown)

@@ -17,6 +17,7 @@
 #include <QApplication>
 #include <QCheckBox>
 #include <QComboBox>
+#include <QDoubleSpinBox>
 #include <QCoreApplication>
 #include <QDeadlineTimer>
 #include <QDialog>
@@ -1158,6 +1159,43 @@ TEST(ProxyStyleObservatory, AHeaderSizedToItsLabelsShowsThemWhole)
             EXPECT_EQ(painted.toStdString(), rows[row].toStdString())
                 << "a header " << width << " px wide, its own size";
         }
+    });
+}
+
+// A spin box at its size hint holds its longest value whole in its edit field - between the border, the field's
+// padding and the buttons' column - as a combo box holds its widest item.
+TEST(ProxyStyleObservatory, ASpinBoxAtItsSizeHintHoldsItsTextWhole)
+{
+    forEachLook([](ObservatoryStyleScope& scope, const DesignTokens&) {
+        Probed<QDoubleSpinBox> spin;
+        spin.setRange(-1000000.0, 1000000.0);
+        spin.setDecimals(3);
+        spin.setValue(-999999.999);
+        spin.resize(spin.sizeHint());
+        QStyleOptionSpinBox option;
+        spin.initStyleOption(&option);
+        const QRect field =
+            scope.style()->subControlRect(QStyle::CC_SpinBox, &option, QStyle::SC_SpinBoxEditField, &spin);
+        const int text = spin.fontMetrics().horizontalAdvance(spin.textFromValue(spin.minimum()));
+        EXPECT_GE(field.width(), text + 2) << "the field is " << field.width() << " px for " << text << " px of text";
+    });
+}
+
+// A scroll bar shorter than a handle's least is its handle whole, and the handle never runs past its bar.
+TEST(ProxyStyleObservatory, AScrollBarShorterThanAHandlesLeastIsItsHandleWhole)
+{
+    forEachLook([](ObservatoryStyleScope& scope, const DesignTokens& t) {
+        Probed<QScrollBar> bar(Qt::Vertical);
+        bar.setRange(0, 1000);
+        bar.setPageStep(10);
+        bar.setValue(0);
+        bar.resize(t.metrics.scrollBar, 12);
+        QStyleOptionSlider option;
+        bar.initStyleOption(&option);
+        const QRect handle =
+            scope.style()->subControlRect(QStyle::CC_ScrollBar, &option, QStyle::SC_ScrollBarSlider, &bar);
+        EXPECT_LE(handle.height(), bar.height()) << "the handle runs past its bar";
+        EXPECT_GE(handle.top(), 0);
     });
 }
 
