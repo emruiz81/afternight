@@ -7,6 +7,7 @@
 
 #include "views/WorkspaceModel.h"
 #include "projects/ProjectWorkspaces.h"
+#include "views/WorkspaceRules.h"
 
 #include <gtest/gtest.h>
 
@@ -335,4 +336,26 @@ TEST(ProjectWorkspaces, ARestoredViewDocksWhereTheProjectListsIt)
     EXPECT_EQ(an::ui::shell::restoredViewWorkspace(model, second, first), second);
     EXPECT_EQ(an::ui::shell::restoredViewWorkspace(model, QStringLiteral("gone"), second), second);
     EXPECT_EQ(an::ui::shell::restoredViewWorkspace(model, QString(), QString()), first);
+}
+
+// A workspace closes for being left empty when no view is docked in it - but not the one on screen, one in a window of
+// its own, one with no page or whose page shows a view over its whole page - and one is always left.
+TEST(WorkspaceRules, AWorkspaceLeftEmptyClosesButOneIsAlwaysLeft)
+{
+    using Standing = an::ui::shell::WorkspaceStanding;
+    EXPECT_EQ(an::ui::shell::workspacesLeftEmpty({{.id = QStringLiteral("1"), .onScreen = true},
+                                                  {.id = QStringLiteral("2")},
+                                                  {.id = QStringLiteral("3"), .docked = 2u},
+                                                  {.id = QStringLiteral("4"), .detached = true},
+                                                  {.id = QStringLiteral("5"), .shownWhole = true},
+                                                  {.id = QStringLiteral("6"), .hasPage = false},
+                                                  {.id = QStringLiteral("7")}}),
+              (std::vector<QString>{QStringLiteral("2"), QStringLiteral("7")}));
+    EXPECT_EQ(
+        an::ui::shell::workspacesLeftEmpty({Standing{.id = QStringLiteral("1")}, Standing{.id = QStringLiteral("2")},
+                                            Standing{.id = QStringLiteral("3")}}),
+        (std::vector<QString>{QStringLiteral("1"), QStringLiteral("2")}))
+        << "the last one is left";
+    EXPECT_TRUE(an::ui::shell::workspacesLeftEmpty({Standing{.id = QStringLiteral("1")}}).empty());
+    EXPECT_TRUE(an::ui::shell::workspacesLeftEmpty({}).empty());
 }

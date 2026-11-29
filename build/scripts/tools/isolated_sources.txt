@@ -1907,6 +1907,7 @@ sources Test_ShellCore
     header   src/AfterNightShellCore/tasks/RunEndNotices.h
     header   src/AfterNightTests/fixtures/ScopedNightMode.h
     header   src/AfterNightShellCore/views/WindowCaption.h
+    header   src/AfterNightShellCore/views/WorkspaceRules.h
     header   src/AfterNightShellCore/tasks/TaskModel.h
     header   src/AfterNightShellCore/views/ViewThumbnailService.h
     header   src/AfterNightControls/components/AnProgressCard.h

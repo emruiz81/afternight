@@ -18,6 +18,8 @@
 #include "core/IShell.h"
 #include "views/DockHooks.h"
 #include "views/DockLayoutOperations.h"
+#include "views/WorkspaceModel.h"
+#include "views/WorkspaceRules.h"
 #include "views/ViewService.h"
 
 #include "controls/IAppContext.h"
@@ -459,4 +461,28 @@ TEST_F(DockLayoutOperationsTest, AWorkspacesLockMarksItsDockAreaAlone)
     EXPECT_TRUE(an::ui::layoutChangesLockedAt(*free->getDockWidget()));
     m_core.dockLayout().unlock(onlyArea());
     EXPECT_FALSE(an::ui::layoutChangesLockedAt(*free->getDockWidget()));
+}
+
+// A workspace's lock is recorded with the workspace, and let go before it closes: nothing it locked stays refused.
+TEST_F(DockLayoutOperationsTest, AWorkspacesLockIsRecordedWithItAndLetGoBeforeItCloses)
+{
+    an::ui::shell::WorkspaceModel model;
+    const QString id = model.create();
+    const DockTarget target{.mainWindow = m_area, .workspaceId = id};
+    an::ui::shell::setWorkspaceLocked(m_core.dockLayout(), model, id, target, true);
+    EXPECT_TRUE(m_core.dockLayout().isLocked(target));
+    ASSERT_NE(model.find(id), nullptr);
+    EXPECT_TRUE(model.find(id)->locked);
+    EXPECT_FALSE(DockHooks::allowsDrag(DockDrag{.mainWindow = m_area}));
+
+    an::ui::shell::releaseWorkspaceLock(m_core.dockLayout(), target);
+    EXPECT_FALSE(m_core.dockLayout().isLocked(target));
+    EXPECT_TRUE(DockHooks::allowsDrag(DockDrag{.mainWindow = m_area}));
+
+    an::ui::shell::setWorkspaceLocked(m_core.dockLayout(), model, id, target, true);
+    an::ui::shell::setWorkspaceLocked(m_core.dockLayout(), model, id, target, false);
+    EXPECT_FALSE(m_core.dockLayout().isLocked(target));
+    EXPECT_FALSE(model.find(id)->locked);
+    an::ui::shell::setWorkspaceLocked(m_core.dockLayout(), model, id, DockTarget{}, true);
+    EXPECT_FALSE(model.find(id)->locked) << "a workspace with no dock area is locked nothing";
 }

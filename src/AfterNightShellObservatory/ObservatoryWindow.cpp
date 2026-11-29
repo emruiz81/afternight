@@ -64,6 +64,7 @@
 #include "views/ViewThumbnailService.h"
 #include "views/ViewService.h"
 #include "views/WindowCaption.h"
+#include "views/WorkspaceRules.h"
 
 #include "app/AfterNightAppListener.h"
 #include "app/AppLifecycleCoordinator.h"
@@ -3041,27 +3042,24 @@ void ObservatoryWindow::closeLeftEmptyWorkspaces()
     an::ui::shell::WorkspaceModel& model = impl.workspaces->model();
     const QString onScreen = isWorkspaceShown() ? impl.workspaces->shown() : QString();
     const std::vector<ImageViewControl*> views = impl.core.viewService().getListOfViewControls();
+    // Where each stands, and which close as the shell core says.
+    std::vector<an::ui::shell::WorkspaceStanding> standings;
     for (const QString& id : impl.workspaces->ids())
     {
-        if (model.count() <= 1)
-        {
-            break;
-        }
         const an::ui::shell::Workspace* const workspace = model.find(id);
         const WorkspacePage* const page = impl.workspaces->page(id);
-        if (workspace == nullptr || workspace->detached || id == onScreen || page == nullptr ||
-            page->maximizedView() != nullptr)
-        {
-            continue;
-        }
-        if (impl.workspaces->dockedViews(id, views).empty())
-        {
-            if (impl.core.dockLayout().isLocked(impl.workspaces->target(id)))
-            {
-                impl.core.dockLayout().unlock(impl.workspaces->target(id));
-            }
-            (void)impl.workspaces->close(id);
-        }
+        standings.push_back(
+            an::ui::shell::WorkspaceStanding{.id = id,
+                                             .detached = workspace == nullptr || workspace->detached,
+                                             .onScreen = id == onScreen,
+                                             .hasPage = page != nullptr,
+                                             .shownWhole = page != nullptr && page->maximizedView() != nullptr,
+                                             .docked = impl.workspaces->dockedViews(id, views).size()});
+    }
+    for (const QString& id : an::ui::shell::workspacesLeftEmpty(standings))
+    {
+        an::ui::shell::releaseWorkspaceLock(impl.core.dockLayout(), impl.workspaces->target(id));
+        (void)impl.workspaces->close(id);
     }
 }
 
@@ -3267,10 +3265,7 @@ void ObservatoryWindow::closeWorkspace(const QString& id)
     }
     if (impl.workspaces->model().canClose(id))
     {
-        if (impl.core.dockLayout().isLocked(impl.workspaces->target(id)))
-        {
-            impl.core.dockLayout().unlock(impl.workspaces->target(id));
-        }
+        an::ui::shell::releaseWorkspaceLock(impl.core.dockLayout(), impl.workspaces->target(id));
         const bool wasShown = isWorkspaceShown() && impl.workspaces->shown() == id;
         (void)impl.workspaces->close(id);
         if (wasShown)
@@ -3331,15 +3326,7 @@ void ObservatoryWindow::lockWorkspace(const QString& id, const bool locked)
     {
         return;
     }
-    if (locked)
-    {
-        impl.core.dockLayout().lock(target);
-    }
-    else
-    {
-        impl.core.dockLayout().unlock(target);
-    }
-    (void)impl.workspaces->model().setLocked(id, locked);
+    an::ui::shell::setWorkspaceLocked(impl.core.dockLayout(), impl.workspaces->model(), id, target, locked);
     // Lock and Unlock, and the icons, offer what the workspace on screen is not.
     impl.core.dockLayout().offerFor(dockTarget());
     if (impl.layoutIcons != nullptr)
@@ -4749,10 +4736,7 @@ void ObservatoryWindow::takeProjectWorkspaces(const std::vector<an::ui::shell::P
                 view->getDockWidget()->setFloating(true);
             }
         }
-        if (impl.core.dockLayout().isLocked(host.target(id)))
-        {
-            impl.core.dockLayout().unlock(host.target(id));
-        }
+        an::ui::shell::releaseWorkspaceLock(impl.core.dockLayout(), host.target(id));
         if (model.current() == id)
         {
             host.setCurrent(listed.front().id);
