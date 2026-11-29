@@ -855,6 +855,22 @@ inline void expectMirrorPageRunStopsAtItsCancel(const std::string& descriptorId,
             EXPECT_EQ(page->runBars(), sequence ? 2 : 1) << descriptorId;
             EXPECT_TRUE(page->cancelButton()->isVisible()) << descriptorId << ": the page's Cancel is offered";
             EXPECT_TRUE(page->cancelButton()->isEnabled()) << descriptorId;
+            // The footer says what the process's own buttons say, during the run as before it.
+            for (QDialogButtonBox* const box : process->findChildren<QDialogButtonBox*>())
+            {
+                if (box->window() != process->window())
+                {
+                    continue;
+                }
+                for (QAbstractButton* const own : box->buttons())
+                {
+                    const QAbstractButton* const footer = page->footerButton(box->standardButton(own));
+                    if (footer != nullptr)
+                    {
+                        EXPECT_EQ(footer->text(), own->text()) << descriptorId << ": the footer says another button";
+                    }
+                }
+            }
             page->cancelButton()->click();
         }
         EXPECT_TRUE(pumpUntil([&]() { return mirrorRunEnded(process, target); })) << descriptorId;

@@ -1128,6 +1128,30 @@ TEST(PageMode, AProcesssOwnCloseIsWithdrawnWhileItRuns)
     EXPECT_TRUE(close->isEnabled()) << "Close was not offered again once the run ended";
 }
 
+// A page's footer says what the process's own buttons say: a process that renames one - Close read as Cancel - tells
+// the page, and the footer's copy reads the new text.
+TEST(PageMode, TheFooterFollowsAButtonTheProcessRenames)
+{
+    PagedContext paged;
+    ASSERT_NE(paged.context, nullptr);
+    ViewHandle target = flatTarget(paged.context->engineSession(), 0.25f);
+    ProcessHandle process = showProcess(*target, TestProcessOptions{});
+    an::ui::ProcessPageLayout* const page = process->pageLayout();
+    ASSERT_NE(page, nullptr);
+    QPushButton* const close = process->buttons->button(QDialogButtonBox::Close);
+    ASSERT_NE(close, nullptr);
+    QAbstractButton* const footer = page->footerButton(QDialogButtonBox::Close);
+    ASSERT_NE(footer, nullptr);
+    ASSERT_EQ(footer->text(), close->text());
+
+    close->setText(QStringLiteral("Cancel"));
+    page->followButton(*close);
+    EXPECT_EQ(footer->text(), QStringLiteral("Cancel")) << "the footer kept the button's old text";
+    close->setText(QStringLiteral("Close"));
+    page->followButton(*close);
+    EXPECT_EQ(footer->text(), QStringLiteral("Close"));
+}
+
 // Ctrl+Enter is the process's own Apply, never the OK of a window the process opened: with a dialog of the page open -
 // the Star Profiler's Create Mask - the page's Apply runs and the dialog stays as it was; with the page's Apply
 // withdrawn, nothing is pressed.

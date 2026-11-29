@@ -232,6 +232,11 @@ public:
     /// The footer's button for a standard button of the box; null for one the box does not hold.
     [[nodiscard]] QAbstractButton* footerButton(QDialogButtonBox::StandardButton which) const;
 
+    /// The footer's button for a button of the box says what the button says again: a process that renames one of its
+    /// buttons tells the page, since a button's text changing raises no event the page could watch. Nothing for a
+    /// button the footer does not hold.
+    void followButton(QAbstractButton& button);
+
     /// The footer's Cancel, shown in place of the primary button during a run; on a full page, the Cancel at the end
     /// of the run's row, and null where the process shows its run in itself.
     [[nodiscard]] QAbstractButton* cancelButton() const noexcept;

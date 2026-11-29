@@ -1728,6 +1728,8 @@ struct ProcessPageLayout::Impl : public QObject
             {
                 continue;
             }
+            // What the button says now, which may have changed with the run.
+            mirror->setText(source->text());
             if (mirror == primary)
             {
                 mirror->setVisible(!running && !source->isHidden());
@@ -1880,6 +1882,11 @@ const JobHeading* ProcessPageLayout::jobHeading() const noexcept
 void ProcessPageLayout::setJobHeadingListener(std::function<void()> listener)
 {
     m_impl->jobListener = std::move(listener);
+}
+
+void ProcessPageLayout::followButton(QAbstractButton& button)
+{
+    m_impl->mirrorButton(button);
 }
 
 QAbstractButton* ProcessPageLayout::footerButton(const QDialogButtonBox::StandardButton which) const
