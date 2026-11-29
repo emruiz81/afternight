@@ -18,6 +18,7 @@
 #include "controls/ImageViewControl.h"
 #include "controls/settings/SettingsKeys.h"
 #include "core/ApplicationCore.h"
+#include "services/ProcessLaunchService.h"
 #include "widgets/ImageInfoStatusBarWidget.h"
 #include "widgets/ImageStatusTexts.h"
 
@@ -250,6 +251,31 @@ TEST_F(MenuBarKept, AnEntryOrEscGivesTheFocusBack)
     shown.close();
     const an::Status shut = stopObservatory(std::move(running));
     EXPECT_TRUE(shut.ok()) << shut.message();
+}
+
+// On a page the process fills whole the status line writes no image's facts: the image active behind the page is not
+// the one the person looks at, nor is one made active while the page is shown.
+TEST_F(StatusLine, AFullPageWritesNoHiddenImagesFacts)
+{
+    ImageViewControl* const first = openView(QStringLiteral("status-line-full-page-first"));
+    ImageViewControl* const second = openView(QStringLiteral("status-line-full-page-second"));
+    ASSERT_NE(first, nullptr);
+    ASSERT_NE(second, nullptr);
+    an::ui::observatory::StatusLine& line = *window().statusLine();
+    ASSERT_FALSE(line.factsText()->text().isEmpty()) << "the active image's facts are not written";
+    ASSERT_TRUE(core().processLaunch().launch(std::string("multi_image_stacking.actionImage_Integration")));
+    QCoreApplication::processEvents();
+    ASSERT_TRUE(window().isTaskPageShown());
+    EXPECT_TRUE(line.factsText()->text().isEmpty())
+        << "the full page kept the hidden image's facts: " << line.factsText()->text().toStdString();
+    EXPECT_TRUE(line.zoomText()->text().isEmpty());
+
+    ImageViewControl* const other = core().viewService().getActiveImageViewControl() == first ? second : first;
+    core().viewService().setActiveImageViewControl(other);
+    QCoreApplication::processEvents();
+    ASSERT_TRUE(window().isTaskPageShown());
+    EXPECT_TRUE(line.factsText()->text().isEmpty())
+        << "an image made active behind the full page wrote its facts: " << line.factsText()->text().toStdString();
 }
 
 /// The image status bar widget's texts for the same view, as it shows them.

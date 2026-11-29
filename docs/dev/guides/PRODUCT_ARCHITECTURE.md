@@ -2379,7 +2379,7 @@ neither until its tool bar's button was used. With every image floating the only
 (`pages/FloatingImagesPage`: a picture, the full name and `Dock here` a row, `Dock all here`, `Open file...`). A row
 is made once for its image and its picture taken when it is made and when the page comes into view: the page is
 refreshed whenever the active view changes - every press on an image - and remade, each press grabbed a picture of
-every floating image, and each image that arrived grabbed the ones before it. The status line gains the selector of the active view, the readout's button and the Console chip; files dropped on the
+every floating image, and each image that arrived grabbed the ones before it. The status line gains the selector of the active view, the readout's button and the Console chip; an image chosen in the selector is gone to as the breadcrumb's part of an image goes (`goToImage`: its workspace shown, the image the active one), and on a task's page the line writes what `ViewService::lookingView` names - the canvas, or nothing on a page the process fills whole; files dropped on the
 window open through the core's `FileDropHandler`; and `interface/lockLayoutByDefault` locks the layout at the start.
 
 The top bar (`chrome/TopBar`) holds, from the left, the logo (drawn in its Night form under Night), the project

@@ -115,14 +115,14 @@ controls:
     kind: combo
     default: The active image
     options: [The active image, Every other open image or sequence]
-    effect: Makes the image you choose the active one and brings its view forward. Clicking a view or its tab changes it too.
+    effect: Makes the image you choose the active one and brings its view forward, its workspace shown, from any place. Clicking a view or its tab changes it too.
     enabled: Shown while an image or a sequence is open, and hidden otherwise.
     scope: Every menu, the command palette and every task opened afterwards.
     persistence: The views are not reopened at the next start, so neither is the choice, unless a project opens with its images.
   - name: Image facts
     kind: readout
     default: ""
-    effect: The active image's size and color, its sample type and the memory it takes, as `[7246x5429 (RGB)] - [32 bit floating point] - [450.19 MB]`, then its zoom.
+    effect: The active image's size and color, its sample type and the memory it takes, as `[7246x5429 (RGB)] - [32 bit floating point] - [450.19 MB]`, then its zoom. On a task's page, its preview's; none on a page the task fills whole, such as Image Integration's.
     enabled: Empty while no image is open. On a task's page it shows the facts of the task's preview.
     note: Image Viewer says what each field means.
   - name: RA and Dec

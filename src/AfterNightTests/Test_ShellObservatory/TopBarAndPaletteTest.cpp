@@ -193,6 +193,35 @@ TEST_F(TopBar, ALongNameIsElidedInTheMiddleWithTheWholeNameAsTooltip)
     resizeTo(window(), before);
 }
 
+// A project's name that widens the switcher moves the breadcrumb, whose end is set again before the field: a long name
+// is elided rather than run under it.
+TEST_F(TopBar, AProjectsNameMovesTheBreadcrumbsEndToo)
+{
+    const QString name = QStringLiteral("stacked_3008x3004_Red_Caldwell_77_integration_of_four_nights_RGB_final");
+    ImageViewControl* const view = openView(name);
+    ASSERT_NE(view, nullptr);
+    const QSize before = window().size();
+    resizeTo(window(), QSize(1024, before.height()));
+    an::ui::observatory::TopBar& bar = *window().topBar();
+    an::ui::AnBreadcrumb& crumbs = *bar.breadcrumb();
+    const QWidget& field = *bar.paletteField();
+    ASSERT_TRUE(crumbs.isElided());
+    ASSERT_LT(crumbs.geometry().right(), field.geometry().left());
+    const QString project = bar.projectName();
+
+    bar.setProject(QStringLiteral("The Veil Nebula complex in hydrogen alpha and oxygen"));
+    settle();
+    EXPECT_GT(crumbs.x(), bar.projectSwitcher()->x() + bar.projectSwitcher()->width() - 1);
+    EXPECT_LT(crumbs.geometry().right(), field.geometry().left())
+        << "the breadcrumb runs under the field: it ends at " << crumbs.geometry().right() << ", the field begins at "
+        << field.geometry().left();
+    EXPECT_TRUE(crumbs.isElided());
+
+    bar.setProject(project);
+    settle();
+    resizeTo(window(), before);
+}
+
 // The palette's field is 340 px wide from a 1200 px window, 240 px under it, and an icon button under 1100 px.
 TEST_F(TopBar, TheFieldsThreeWidths)
 {

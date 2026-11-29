@@ -1120,13 +1120,18 @@ void ObservatoryWindow::buildRegions()
     buildTopBarTrailing();
 
     // The status line's own parts: the view selector, the readout's button, the Console chip.
-    QObject::connect(impl.statusLine->viewSelector(), &QComboBox::currentTextChanged, this,
-                     [this](const QString& name) {
-                         if (!m_impl->fillingSelector && !name.isEmpty())
-                         {
-                             m_impl->core.viewService().setActiveViewByName(name.toStdString());
-                         }
-                     });
+    // An image chosen in the selector is gone to: its workspace shown, the image the active one.
+    QObject::connect(
+        impl.statusLine->viewSelector(), &QComboBox::currentTextChanged, this, [this](const QString& name) {
+            if (m_impl->fillingSelector || name.isEmpty())
+            {
+                return;
+            }
+            if (ImageViewControl* const view = m_impl->core.viewService().getViewControlByName(name.toStdString()))
+            {
+                goToImage(*view);
+            }
+        });
     QObject::connect(impl.statusLine->readoutButton(), &QAbstractButton::clicked, this, [this]() {
         if (QAction* const readout = m_impl->shellActions->action(ids::kToggleReadout))
         {
@@ -2139,15 +2144,14 @@ void ObservatoryWindow::showViews()
 
 void ObservatoryWindow::showImageInfo(ImageViewControl* view)
 {
-    // On a task's page the status line shows the preview's facts.
-    ImageViewControl* const looking = isTaskPageShown() ? m_impl->core.viewService().lookingView() : nullptr;
-    m_impl->statusLine->showImageInfo(looking != nullptr ? looking : view);
+    // On a task's page the status line shows the preview's facts, and none on a page the process fills whole: the image
+    // active behind it is not the one looked at.
+    m_impl->statusLine->showImageInfo(isTaskPageShown() ? m_impl->core.viewService().lookingView() : view);
 }
 
 void ObservatoryWindow::showZoom(ImageViewControl* view)
 {
-    ImageViewControl* const looking = isTaskPageShown() ? m_impl->core.viewService().lookingView() : nullptr;
-    m_impl->statusLine->showZoom(looking != nullptr ? looking : view);
+    m_impl->statusLine->showZoom(isTaskPageShown() ? m_impl->core.viewService().lookingView() : view);
 }
 
 void ObservatoryWindow::showCelestialCoordinates(const double raDegrees, const double decDegrees)
@@ -3633,6 +3637,24 @@ void ObservatoryWindow::placePaletteScrim()
     impl.scrim->setGeometry(QRect(origin, area.size()));
 }
 
+void ObservatoryWindow::goToImage(ImageViewControl& view)
+{
+    const QPointer<ImageViewControl> guarded(&view);
+    const QString in = m_impl->workspaces->workspaceOf(view);
+    if (in.isEmpty())
+    {
+        showViews();
+    }
+    else
+    {
+        showWorkspace(in);
+    }
+    if (!guarded.isNull())
+    {
+        m_impl->core.viewService().setActiveImageViewControl(guarded.data());
+    }
+}
+
 void ObservatoryWindow::updateBreadcrumb()
 {
     Impl& impl = *m_impl;
@@ -3642,23 +3664,13 @@ void ObservatoryWindow::updateBreadcrumb()
     }
     QStringList parts;
     std::vector<std::function<void()>> places;
-    // An image's part goes to the image: its workspace shown, the image the active one.
+    // An image's part goes to the image.
     const auto toImage = [this](ImageViewControl* image) {
         return [this, guarded = QPointer<ImageViewControl>(image)]() {
-            if (guarded.isNull())
+            if (!guarded.isNull())
             {
-                return;
+                goToImage(*guarded);
             }
-            const QString in = m_impl->workspaces->workspaceOf(*guarded);
-            if (in.isEmpty())
-            {
-                showViews();
-            }
-            else
-            {
-                showWorkspace(in);
-            }
-            m_impl->core.viewService().setActiveImageViewControl(guarded.data());
         };
     };
     const an::ui::shell::Task* const task =
@@ -4133,11 +4145,10 @@ void ObservatoryWindow::showTaskPage(const an::ui::shell::TaskId id)
     updateTaskActions();
     refreshPendingChips();
     placeChanged();
-    if (canvas != nullptr)
-    {
-        impl.statusLine->showImageInfo(canvas);
-        impl.statusLine->showZoom(canvas);
-    }
+    // The status line writes what the page shows: its canvas's facts, or none on a page with no image of its own.
+    ImageViewControl* const looking = impl.core.viewService().lookingView();
+    impl.statusLine->showImageInfo(looking);
+    impl.statusLine->showZoom(looking);
 }
 
 void ObservatoryWindow::followShownTaskTarget()

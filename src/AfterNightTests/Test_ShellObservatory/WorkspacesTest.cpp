@@ -12,6 +12,7 @@
 #include "ShellActions.h"
 #include "chrome/MenuBarOnAlt.h"
 #include "chrome/TopBar.h"
+#include "chrome/StatusLine.h"
 #include "pages/FloatingImagesPage.h"
 #include "pages/WorkspacePage.h"
 #include "workspaces/RenameWorkspaceDialog.h"
@@ -43,6 +44,7 @@
 #include <QAbstractButton>
 #include <QAction>
 #include <QApplication>
+#include <QComboBox>
 #include <QDialogButtonBox>
 #include <QLineEdit>
 #include <QMenu>
@@ -675,6 +677,36 @@ TEST_F(Workspaces, ALockedWorkspaceKeepsItsViewsAndANewOneIsLockedByDefault)
     }
     EXPECT_EQ(host().workspaceOf(*kept), third);
     layout.unlock(host().target(third));
+}
+
+// An image chosen in the status line's selector is gone to: it is the active one, and its workspace is shown, from
+// another workspace as from Home.
+TEST_F(Workspaces, TheStatusLinesSelectorGoesToTheImageItNames)
+{
+    ImageViewControl* const there = openView(QStringLiteral("workspaces-selector-there"));
+    ASSERT_NE(there, nullptr);
+    const QString first = host().ids().front();
+    const QString second = newWorkspace();
+    ImageViewControl* const here = openView(QStringLiteral("workspaces-selector-here"));
+    ASSERT_NE(here, nullptr);
+    ASSERT_EQ(host().workspaceOf(*here), second);
+    ASSERT_EQ(host().shown(), second);
+    QComboBox* const selector = window().statusLine()->viewSelector();
+    ASSERT_NE(selector, nullptr);
+
+    selector->setCurrentText(QString::fromUtf8(there->getUniqueName()));
+    settle();
+    EXPECT_EQ(core().viewService().getActiveImageViewControl(), there);
+    EXPECT_TRUE(window().isWorkspaceShown());
+    EXPECT_EQ(host().shown(), first) << "the selector made an image active without showing its workspace";
+
+    window().showHome();
+    settle();
+    selector->setCurrentText(QString::fromUtf8(here->getUniqueName()));
+    settle();
+    EXPECT_EQ(core().viewService().getActiveImageViewControl(), here);
+    EXPECT_TRUE(window().isWorkspaceShown()) << "the selector left Home on screen";
+    EXPECT_EQ(host().shown(), second);
 }
 
 // Group All Images, Split All Images and Fit Images To Window act on the workspace on screen and leave the other as it

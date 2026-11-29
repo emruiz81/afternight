@@ -110,6 +110,8 @@ TopBar::TopBar(QWidget* parent) : QWidget(parent)
     m_breadcrumb = new an::ui::AnBreadcrumb(this);
     m_breadcrumb->setObjectName(QStringLiteral("observatoryBreadcrumb"));
     m_row->addWidget(m_breadcrumb, 0, Qt::AlignVCenter);
+    // Moved - the switcher widened or narrowed by a project's name, the density changed - its end is set again.
+    m_breadcrumb->installEventFilter(this);
     m_row->addStretch(1);
 
     // The palette's field is centred in the bar, whatever the parts at its sides take.
@@ -270,6 +272,15 @@ void TopBar::resizeEvent(QResizeEvent* event)
 {
     QWidget::resizeEvent(event);
     placeField();
+}
+
+bool TopBar::eventFilter(QObject* watched, QEvent* event)
+{
+    if (watched == m_breadcrumb && event != nullptr && event->type() == QEvent::Move)
+    {
+        placeField();
+    }
+    return QWidget::eventFilter(watched, event);
 }
 
 void TopBar::placeField()
