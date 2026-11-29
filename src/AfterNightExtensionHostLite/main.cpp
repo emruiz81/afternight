@@ -1561,6 +1561,85 @@ PyObject* liteHostLogEvent(PyObject*, PyObject* args)
     Py_RETURN_NONE;
 }
 
+/// Shows one of the application's messages - `ui.show_info`, `ui.show_warning` or `ui.show_error` - as the full host
+/// asks for it; nothing without a session.
+PyObject* liteHostUiNotify(const char* type, PyObject* args, const char* format)
+{
+    const char* title = nullptr;
+    const char* message = nullptr;
+    if (!PyArg_ParseTuple(args, format, &title, &message))
+    {
+        return nullptr;
+    }
+    if (!g_lite_python_bridge || !g_lite_python_bridge->hasControlSocket())
+    {
+        Py_RETURN_FALSE;
+    }
+    an::ui::extensions::ExtensionProtocolMessage response;
+    std::string error;
+    if (!g_lite_python_bridge->sendProtocolRequestAwaitResponse(
+            type,
+            QCborMap{{QStringLiteral("title"), QString::fromUtf8(title)},
+                     {QStringLiteral("message"), QString::fromUtf8(message)}},
+            &response, &error))
+    {
+        return pyRaiseRuntimeError(error.empty() ? std::string(type) + " failed" : error);
+    }
+    Py_RETURN_TRUE;
+}
+
+PyObject* liteHostUiShowError(PyObject*, PyObject* args)
+{
+    return liteHostUiNotify("ui.show_error", args, "ss:ui_show_error");
+}
+
+PyObject* liteHostUiShowWarning(PyObject*, PyObject* args)
+{
+    return liteHostUiNotify("ui.show_warning", args, "ss:ui_show_warning");
+}
+
+PyObject* liteHostUiShowInfo(PyObject*, PyObject* args)
+{
+    return liteHostUiNotify("ui.show_info", args, "ss:ui_show_info");
+}
+
+/// Asks the application's question (`ui.confirm`) and answers what the person chose; false without a session.
+PyObject* liteHostUiConfirm(PyObject*, PyObject* args)
+{
+    const char* title = nullptr;
+    const char* message = nullptr;
+    int warn = 0;
+    if (!PyArg_ParseTuple(args, "ssp:ui_confirm", &title, &message, &warn))
+    {
+        return nullptr;
+    }
+    if (!g_lite_python_bridge || !g_lite_python_bridge->hasControlSocket())
+    {
+        Py_RETURN_FALSE;
+    }
+    an::ui::extensions::ExtensionProtocolMessage response;
+    std::string error;
+    if (!g_lite_python_bridge->sendProtocolRequestAwaitResponse(
+            "ui.confirm",
+            QCborMap{{QStringLiteral("title"), QString::fromUtf8(title)},
+                     {QStringLiteral("message"), QString::fromUtf8(message)},
+                     {QStringLiteral("warn"), warn != 0}},
+            &response, &error))
+    {
+        return pyRaiseRuntimeError(error.empty() ? "ui.confirm failed" : error);
+    }
+    const auto confirmed = response.fields.find(QStringLiteral("confirmed"));
+    if (confirmed == response.fields.end() || !confirmed->isBool())
+    {
+        return pyRaiseRuntimeError("ui.confirm result is missing the confirmed flag");
+    }
+    if (confirmed->toBool())
+    {
+        Py_RETURN_TRUE;
+    }
+    Py_RETURN_FALSE;
+}
+
 PyObject* liteHostListViews(PyObject*, PyObject*)
 {
     if (!g_lite_python_bridge || !g_lite_python_bridge->hasControlSocket())
@@ -3075,6 +3154,10 @@ PyMethodDef kLiteHostMethods[] = {
     {"settings_remove", liteHostSettingsRemove, METH_VARARGS, nullptr},
     {"settings_keys", liteHostSettingsKeys, METH_NOARGS, nullptr},
     {"progress_set_value", liteHostProgressSetValue, METH_VARARGS, nullptr},
+    {"ui_show_error", liteHostUiShowError, METH_VARARGS, nullptr},
+    {"ui_show_warning", liteHostUiShowWarning, METH_VARARGS, nullptr},
+    {"ui_show_info", liteHostUiShowInfo, METH_VARARGS, nullptr},
+    {"ui_confirm", liteHostUiConfirm, METH_VARARGS, nullptr},
     {"progress_set_text", liteHostProgressSetText, METH_VARARGS, nullptr},
     {"progress_is_cancelled", liteHostProgressIsCancelled, METH_NOARGS, nullptr},
     {"theme_tokens", liteHostThemeTokens, METH_NOARGS, nullptr},

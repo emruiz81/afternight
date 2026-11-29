@@ -2125,6 +2125,99 @@ TEST(ExtensionHostManagerTest, ExtensionHostLiteTellsAProgressOfFiftyAsHalfway)
         << "a progress of 50 percent was told as " << *running_session.run_activity->progress;
 }
 
+// The application's messages and its question reach a Lite extension as they reach a full one: `ui.show_info`,
+// `show_warning`, `show_error` and `confirm` - which the note's own Lite example calls in `on_launch()` - are shown by
+// the application, and the answer to the question comes back. On the Lite host each raised AttributeError.
+TEST(ExtensionHostManagerTest, ExtensionHostLiteShowsTheApplicationsMessagesAndAsksItsQuestion)
+{
+    const std::filesystem::path host_path = extensionHostLitePathForCurrentAppDir();
+    const std::filesystem::path runtime_root = runtimeRootForCurrentAppDir();
+    const std::filesystem::path bundled_python = repositoryBundledPythonPath();
+    ASSERT_FALSE(host_path.empty()) << "AfterNightExtensionHostLite must be built before this test runs";
+    ASSERT_TRUE(std::filesystem::exists(host_path)) << host_path;
+    ASSERT_TRUE(std::filesystem::exists(runtime_root)) << runtime_root;
+    ASSERT_FALSE(bundled_python.empty()) << "Repository bundled Python runtime must be available for lite managed";
+
+    const auto temp_root = uniqueExtensionRuntimeRootForTest("lite-protocol-messages");
+    removeAllNoThrow(temp_root);
+    RemovePathOnExit cleanup{temp_root};
+    std::filesystem::create_directories(temp_root);
+    const auto env_root = temp_root / "env";
+    const auto package_root = temp_root / "lite_messages_ext";
+    std::filesystem::create_directories(package_root);
+    createVirtualEnvironment(bundled_python, env_root);
+    {
+        std::ofstream out(package_root / "lite_messages_ext.py", std::ios::binary);
+        ASSERT_TRUE(out.is_open());
+        out << "import afternight.ui_protocol as ui\n"
+            << "from afternight.lite import LiteProcessExtension\n\n"
+            << "class LiteMessagesExtension(LiteProcessExtension):\n"
+            << "    def on_launch(self):\n"
+            << "        try:\n"
+            << "            ui.show_info('Lite process launched', title='Lite')\n"
+            << "            ui.show_warning('A warning')\n"
+            << "            ui.show_error('An error')\n"
+            << "            answered = ui.confirm('Go on?')\n"
+            << "            self.settings.set('outcome', 'answered ' + str(answered))\n"
+            << "        except Exception as exc:\n"
+            << "            self.settings.set('outcome', type(exc).__name__ + ': ' + str(exc))\n";
+    }
+
+    InMemorySettings settings_store;
+    GlobalSettingsPersistence& settings = settings_store.repository();
+    an::ui::extensions::ExtensionSdkService sdk_service(&settings);
+    std::vector<std::string> shown;
+    an::ui::extensions::ExtensionSdkUiInteractionHandler handler;
+    const auto said = [&shown](const char* kind) {
+        return [&shown, kind](std::string_view, std::string_view, const QString& title, const QString& message,
+                              std::string*) {
+            shown.push_back(std::string(kind) + " " + title.toStdString() + ": " + message.toStdString());
+            return true;
+        };
+    };
+    handler.show_info = said("info");
+    handler.show_warning = said("warning");
+    handler.show_error = said("error");
+    handler.confirm = [&shown](std::string_view, std::string_view, const QString&, const QString& message, bool,
+                               an::ui::extensions::ExtensionSdkUiConfirmCompletion completion, std::string*) {
+        shown.push_back("confirm " + message.toStdString());
+        completion(true, {});
+        return true;
+    };
+    sdk_service.setUiInteractionHandler(std::move(handler));
+    an::ui::extensions::ExtensionHostManager manager;
+    manager.setSdkService(&sdk_service);
+    an::ui::extensions::ExtensionHostLaunchRequest request;
+    request.extension_id = "an.demo.lite.messages";
+    request.sdk_backend = "protocol";
+    request.host_executable = host_path;
+    request.capabilities = {"app"};
+    request.host_arguments = {
+        "--extension-package-root", package_root.string(), "--entry-point",
+        "lite_messages_ext",        "--process-class",     "LiteMessagesExtension",
+        "--environment-root",       env_root.string(),     "--runtime-root",
+        runtime_root.string(),      "--stay-alive-ms",     std::to_string(5000 * kIpcTimingMultiplier)};
+    std::string error;
+    auto prepared = manager.prepareSession(request);
+    an::ui::extensions::ExtensionHostRunningSession running_session;
+    ASSERT_TRUE(manager.launchSession(prepared, &running_session, &error)) << error;
+    SessionGuard session_guard{manager, running_session};
+
+    QElapsedTimer timer;
+    timer.start();
+    QString outcome;
+    while (outcome.isEmpty() && timer.elapsed() < 5000 * kIpcTimingMultiplier)
+    {
+        QCoreApplication::processEvents(QEventLoop::AllEvents, 1);
+        ASSERT_TRUE(manager.pumpSession(&running_session, 20, &error)) << error;
+        static_cast<void>(sdk_service.selectExtensionSetting(request.extension_id, "outcome", &outcome, {}, nullptr));
+    }
+    EXPECT_EQ(outcome, QStringLiteral("answered True")) << outcome.toStdString();
+    EXPECT_EQ(shown,
+              (std::vector<std::string>{"info Lite: Lite process launched", "warning Extension Warning: A warning",
+                                        "error Extension Error: An error", "confirm Go on?"}));
+}
+
 // A Lite extension reads a view snapshot's shared buffer as an array of the buffer's shape and type.
 TEST(ExtensionHostManagerTest, ExtensionHostLiteManagedSessionReadsSnapshotSharedBuffer)
 {

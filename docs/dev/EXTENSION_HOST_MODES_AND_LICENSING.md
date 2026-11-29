@@ -199,7 +199,10 @@ Use `sdk_backend = protocol` when the extension:
 - implements its own processing with its own code and dependencies
 - only needs to list open views, read metadata, subscribe to callbacks, exchange snapshots/buffers, present results, update history, use settings, report progress, and log diagnostics
 - has AfterNight draw a panel from the parameters it describes (`capabilities.interface: "panel"`), or owns its UI
-  using PySide6, another Python UI toolkit, a web/helper process, or no UI
+  in a helper process of its own - PySide6, another Python UI toolkit or a web page there - or has no UI. The Lite
+  host is a `QCoreApplication` with one event loop: a widget made in it, in `on_launch()` or later, cannot be shown,
+  and a second Qt application cannot be made in its process. The application's messages and its question
+  (`ui.show_info`, `ui.show_warning`, `ui.show_error`, `ui.confirm`) are shown by the application on either host.
 - does not need AfterNight Engine operations
 
 Manifest example:
@@ -326,9 +329,10 @@ AfterNight Engine and native-control APIs:
    `afternight.ui_protocol.process_window_meta()` and the same entries, state
    `capabilities.interface: "panel"`, and write `execute_preview()` and
    `execute()` over `ImageHandle.to_numpy()` and `from_numpy()`. Or replace it
-   with extension-owned UI such as PySide6, another toolkit, a helper process,
-   or no UI. Use `afternight.ui_protocol` for result presentation, theme
-   tokens, and host dialogs in lite packages.
+   with UI the extension owns in a helper process of its own (PySide6, another
+   toolkit, a web page), or with no UI: no widget can be shown in the Lite
+   host's process. Use `afternight.ui_protocol` for result presentation, theme
+   tokens, and the application's messages and question in lite packages.
 6. Use protocol-safe app/view services for view metadata, snapshots, shared
    buffers, settings, progress, logging, and result presentation.
 7. Test with `AfterNightExtensionHostLite --standalone` and then through the
