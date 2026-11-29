@@ -2612,7 +2612,9 @@ left. Open on a job opens Image Integration on that job's session - the window o
 task; Show on the running one shows its task. Image Integration is kept at one at a time
 (`ProcessDescriptor::single_instance`): New integration, its menu entry and the palette show the one that is open
 (`IProcessPresenter::present`) rather than make another, since each opened the last job with an autosave of its own and
-the second one's replaced the first one's work. While the hub is shown the breadcrumb reads Integration and the column is
+the second one's replaced the first one's work. A job opened in it - Open on the hub, Open Session, Import Project -
+takes the undo history with what it replaces: an Undo after it applied the earlier job's change to the one shown,
+which autosaved it. While the hub is shown the breadcrumb reads Integration and the column is
 hidden, and a view a process makes lands in a workspace with a snackbar's Show, as on a task page: the hub is a place a
 person works from, and a master a run publishes must not take them off it. The hub's rows are widgets, made again when
 the jobs change: a handful of jobs, each with a tag and a button, read rather than edited. `IntegrationHub.*` drives it.

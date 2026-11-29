@@ -875,6 +875,11 @@ bool ImageIntegrationProcess::openSession(const QString& databasePath, const QSt
     m_sessionDatabasePath = databasePath;
     m_sessionName = name;
     m_model->fromJson(*loaded.model);
+    // The undo history was the other job's: an Undo now would apply its change to this one, which autosaves it.
+    if (m_undoStack)
+    {
+        m_undoStack->clear();
+    }
     startAutosave();
     updateWindowTitle();
     scheduleJobHeadingRefresh(true);
@@ -3440,6 +3445,11 @@ void ImageIntegrationProcess::onOpenRecentProject(const QString& projectPath)
     }
 
     m_model->fromJson(*read.model);
+    // The undo history was of what the window showed before the project file took its place.
+    if (m_undoStack)
+    {
+        m_undoStack->clear();
+    }
     if (m_projectManager)
     {
         m_projectManager->setProjectName(QFileInfo(file).completeBaseName());

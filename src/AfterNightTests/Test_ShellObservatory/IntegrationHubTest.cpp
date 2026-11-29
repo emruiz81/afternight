@@ -55,6 +55,7 @@
 #include <QSize>
 #include <QStackedWidget>
 #include <QTemporaryDir>
+#include <QUndoStack>
 #include <QTime>
 #include <QTimeZone>
 #include <QtTest/QTest>
@@ -447,6 +448,56 @@ TEST_F(IntegrationHub, OpenOnAJobOpensImageIntegrationOnThatSession)
     QCoreApplication::processEvents();
     EXPECT_NE(hub().jobStatusText(applicationDatabase(), QStringLiteral("Hub Pleiades")).left(7),
               QStringLiteral("Running"));
+}
+
+// Opening another job replaces what Image Integration shows, and its undo history with it: an Undo after it never
+// applies a change made to the job before, which would then be autosaved into the other one.
+TEST_F(IntegrationHub, OpeningAnotherJobLeavesNothingOfTheFirstToUndo)
+{
+    (void)saveSession(QStringLiteral("Undo Vela"), 7);
+    (void)saveSession(QStringLiteral("Undo Pleiades"), 3);
+    showTheHub();
+    ASSERT_TRUE(readTheJobs());
+    QTest::mouseClick(hub().jobButton(applicationDatabase(), QStringLiteral("Undo Vela")), Qt::LeftButton);
+    ASSERT_TRUE(waitForProcess(IntegrationHubPage::kImageIntegration));
+    ImageIntegrationProcess* const process = openIntegration();
+    ASSERT_NE(process, nullptr);
+    ASSERT_TRUE(an::tests::app::processEventsUntil(
+        [process]() { return process->sessionName() == QStringLiteral("Undo Vela"); }, kOpenMs));
+    auto* const history = process->findChild<QUndoStack*>();
+    ASSERT_NE(history, nullptr);
+
+    // A change to the first job, as its window's edits are: on the undo history.
+    struct SetOutput final : QUndoCommand
+    {
+        SetOutput(IntegrationDataModel* model, QString before, QString after)
+            : m_model(model), m_before(std::move(before)), m_after(std::move(after))
+        {
+        }
+        void redo() override
+        {
+            m_model->setOutputDirectory(m_after);
+        }
+        void undo() override
+        {
+            m_model->setOutputDirectory(m_before);
+        }
+        IntegrationDataModel* m_model;
+        QString m_before;
+        QString m_after;
+    };
+    const QString before = process->model()->outputDirectory();
+    history->push(new SetOutput(process->model(), before, QStringLiteral("C:/vela/output")));
+    ASSERT_TRUE(history->canUndo());
+
+    QTest::mouseClick(hub().jobButton(applicationDatabase(), QStringLiteral("Undo Pleiades")), Qt::LeftButton);
+    ASSERT_TRUE(an::tests::app::processEventsUntil(
+        [process]() { return process->sessionName() == QStringLiteral("Undo Pleiades"); }, kOpenMs));
+    const QString pleiadesOutput = process->model()->outputDirectory();
+    EXPECT_FALSE(history->canUndo()) << "the first job's change is still on the undo history";
+    history->undo();
+    EXPECT_EQ(process->model()->outputDirectory(), pleiadesOutput) << "an Undo changed the job opened after it";
+    EXPECT_EQ(process->model()->lightFrames().size(), 3u);
 }
 
 // Under the jobs' table a line says that a job run without a project makes one in its output folder, while the
