@@ -6167,6 +6167,17 @@ const ExtensionProcessManifest* hostProcessOf(const ExtensionManifest& manifest,
     return host != manifest.processes.end() ? &*host : nullptr;
 }
 
+process_registry::ProcessDescriptor* contributedDescriptorOf(process_registry::ProcessRegistry& registry,
+                                                             const ExtensionManifest& manifest,
+                                                             const ContributedProcessEntry& entry)
+{
+    process_registry::ProcessDescriptor* const descriptor =
+        registry.findMutable(contributedProcessId(manifest.id, entry));
+    return descriptor != nullptr && descriptor->is_contributed_process && descriptor->extension_id == manifest.id
+               ? descriptor
+               : nullptr;
+}
+
 bool validateContributedProcesses(const ExtensionManifest& manifest,
                                   const std::vector<ContributedProcessEntry>& entries, std::string* error)
 {

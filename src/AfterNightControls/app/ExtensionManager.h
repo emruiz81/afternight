@@ -949,6 +949,13 @@ extension_package_source_from_id(std::string_view source_id);
 [[nodiscard]] AFTERNIGHTCONTROLS_API const ExtensionProcessManifest*
 hostProcessOf(const ExtensionManifest& manifest, const ContributedProcessEntry& entry);
 
+/// The descriptor a process an extension contributed registered: the registry's of its id when it is that extension's
+/// contribution. One of another origin under the id - a process of the application's, or of another extension's -
+/// refused the entry, and is not the entry's to bind or to remember. Null when the registry holds none of the entry's.
+[[nodiscard]] AFTERNIGHTCONTROLS_API process_registry::ProcessDescriptor*
+contributedDescriptorOf(process_registry::ProcessRegistry& registry, const ExtensionManifest& manifest,
+                        const ContributedProcessEntry& entry);
+
 /// Checks a list of contributed processes an extension stated against its manifest, refused whole at the first error
 /// and saying which entry was wrong and how: no entry's `id_suffix` is one of the manifest's processes', and none's
 /// action is one a manifest process names; each `category` is one the registry has; each `host_process` names one of

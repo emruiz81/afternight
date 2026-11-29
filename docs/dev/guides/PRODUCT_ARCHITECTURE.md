@@ -3311,10 +3311,13 @@ capability `contributed_processes` in `runtime.hello`, which both hosts state an
 each time, so an empty one withdraws every entry and no message says what changed. A list is untrusted data, refused
 whole at the first error with its reason answered to the host and logged: the protocol library reads it
 (`contributedProcessEntriesFromCbor` - at most 512 entries, a safe `id_suffix` stated once, a `display_name` of at most
-80 characters, a `group` of 40 and a `summary` of 200, plain text, the fields an entry has and no other), since it is the
+80 characters, a `group` of 40 and a `summary` of 200, plain text, an `id_suffix`, a `category` and a `host_process` of
+64, the fields an entry has and no other), since it is the
 library a fuzz target and the Lite host can link, and the application then checks it against the extension's manifest
 (`validateContributedProcesses` - no manifest process's `id_suffix` or action, a category the registry has, a host
-process the manifest has), which only the application knows.
+process the manifest has), which only the application knows. An entry whose id the registry already holds - a process
+of the application's or of another extension's - is refused by the registry, and the binding and the starting facts
+go only to the entry's own descriptor (`contributedDescriptorOf`), never to the one that holds the id.
 
 The application keeps the validated list itself, under `extensions/contributedProcesses/<extension id>` in the global
 settings store - beside the extension's own settings under `extension/<id>/`, which no key the extension states can

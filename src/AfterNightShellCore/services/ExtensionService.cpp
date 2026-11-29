@@ -268,9 +268,9 @@ void bindDiscoveredExtensionLaunches(an::ui::extensions::ExtensionHostLaunchCoor
         }
         for (const auto& entry : result.contributed_processes)
         {
+            // Only the entry's own descriptor: a process of another origin under its id refused it.
             const auto* const host = an::ui::extensions::hostProcessOf(*result.manifest, entry);
-            auto* const descriptor =
-                registry.findMutable(an::ui::extensions::contributedProcessId(result.manifest->id, entry));
+            auto* const descriptor = an::ui::extensions::contributedDescriptorOf(registry, *result.manifest, entry);
             if (host != nullptr && descriptor != nullptr)
             {
                 bind(descriptor, an::ui::extensions::contributedProcessBinding(bindingOf(*host, *descriptor),
@@ -464,7 +464,10 @@ struct ExtensionService::Impl
             }
             for (const auto& entry : result.contributed_processes)
             {
-                if (const auto* const host = an::ui::extensions::hostProcessOf(*result.manifest, entry))
+                const auto* const host = an::ui::extensions::hostProcessOf(*result.manifest, entry);
+                if (host != nullptr &&
+                    an::ui::extensions::contributedDescriptorOf(an::ui::process_registry::ProcessRegistry::instance(),
+                                                                *result.manifest, entry) != nullptr)
                 {
                     remember(an::ui::extensions::contributedProcessId(result.manifest->id, entry), *host);
                 }

@@ -70,6 +70,10 @@ inline constexpr std::size_t kContributedProcessGroupLimit = 40u;
 /// The longest summary a contributed process may state, in characters.
 inline constexpr std::size_t kContributedProcessSummaryLimit = 200u;
 
+/// The longest an identifier of a contributed process may be - its `id_suffix`, its `category` and its
+/// `host_process` - in characters.
+inline constexpr std::size_t kContributedProcessIdentifierLimit = 64u;
+
 /// The capabilities a host states in its `runtime.hello`, one for each request an extension may make of the view its
 /// session is bound to beyond its pixels: shapes drawn over it (`view.overlay`), its selection area
 /// (`view.selection`), how it is shown (`view.display`) and an Undo or a Redo (`view.history`). The application refuses

@@ -108,11 +108,11 @@ kept = afternight.contribute_processes([
 - The list is the whole list each time: what an earlier call stated and this one does not is withdrawn, and an empty
   list withdraws every entry. The call answers how many entries AfterNight kept - 0 with no application to keep them,
   as in a standalone launch.
-- An entry is data, never code. `id_suffix` (letters, digits, `_` and `.`, stated once, and not one of the manifest's
-  processes') and `display_name` (at most 80 characters) are required; `group` (at most 40), `category` (one of the
-  registry's categories), `summary` (at most 200; the entry's tooltip, and what the palette finds it by) and
-  `host_process` (the `id_suffix` of the manifest process whose class runs it; the manifest's first when absent) are
-  optional. Texts are plain text: no line break, no control character. At most 512 entries.
+- An entry is data, never code. `id_suffix` (letters, digits, `_` and `.`, at most 64, stated once, and not one of the
+  manifest's processes') and `display_name` (at most 80 characters) are required; `group` (at most 40), `category`
+  (one of the registry's categories, at most 64), `summary` (at most 200; the entry's tooltip, and what the palette
+  finds it by) and `host_process` (the `id_suffix` of the manifest process whose class runs it, at most 64; the
+  manifest's first when absent) are optional. Texts are plain text: no line break, no control character. At most 512 entries.
 - An entry's id is the extension's id, a dot and its `id_suffix`, as a manifest process's is, so a recent process or a
   favourite keeps it by the same key; it has an action of its own and never takes a catalogue action's place.
 - A list that breaks any rule is refused whole: the call raises `RuntimeError` with AfterNight's reason, which the

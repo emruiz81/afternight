@@ -299,7 +299,8 @@ states its whole list each time, so an empty list takes every one of them away.
 The list AfterNight takes
 :   At most 512 processes. Each has a name of at most 80 characters, and may have a group of at most 40 and a
     summary of at most 200, in plain text. It may name a category AfterNight has, and the package's process that runs
-    it. It may not take the identifier of one of its package's own processes. A list that breaks any of these is refused
+    it, each named in at most 64 characters, as its own identifier is. It may not take the identifier of one of its
+    package's own processes. A list that breaks any of these is refused
     whole, with the reason, which the extension is told and the log file keeps, and the list kept before stays.
 
 Kept by AfterNight

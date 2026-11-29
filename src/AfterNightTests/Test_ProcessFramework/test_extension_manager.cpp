@@ -6735,6 +6735,60 @@ TEST(ExtensionManagerTest, VeraLuxRepositoryPackageInstallsProvisionsAndCachesPe
     registry.clear();
 }
 
+// A contributed process whose id is one the registry already holds - a process of the application's - is refused by the
+// registry, and the process there stays as it was: the entry has no descriptor of its own to bind a launcher to or to
+// remember starting facts for. An entry whose id is free has its own.
+TEST(ExtensionManagerTest, AContributionWhoseIdIsTakenHasNoDescriptorOfItsOwn)
+{
+    const an::tests::processes::shared::RegistrySnapshot registrySnapshot;
+    ProcessRegistry& registry = ProcessRegistry::instance();
+    registry.clear();
+    an::ui::process_registry::ProcessDescriptor application;
+    application.id = "tools.curves";
+    application.display_name = "Curves";
+    application.category = "filters";
+    application.action_object_name = "actionCurvesOfTheApplication";
+    ASSERT_TRUE(registry.registerProcess(application));
+
+    an::ui::extensions::ExtensionManifest manifest;
+    manifest.id = "tools";
+    manifest.name = "Tools";
+    an::ui::extensions::ExtensionProcessManifest runner;
+    runner.id_suffix = "runner";
+    runner.id = "tools.runner";
+    runner.class_name = "Runner";
+    runner.display_name = "Runner";
+    runner.process_name = "Runner";
+    runner.category = "filters";
+    runner.action_object_name = an::ui::extensions::default_extension_action_object_name("tools", "runner");
+    manifest.processes.push_back(runner);
+    an::ui::extensions::ContributedProcessEntry taken;
+    taken.id_suffix = "curves";
+    taken.display_name = "Curves Script";
+    an::ui::extensions::ContributedProcessEntry unclaimed;
+    unclaimed.id_suffix = "tone";
+    unclaimed.display_name = "Tone";
+    an::ui::extensions::ExtensionLoadResult result;
+    result.status = an::ui::extensions::ExtensionLoadStatus::Ready;
+    result.manifest = manifest;
+    result.contributed_processes = {taken, unclaimed};
+    ExtensionManager().registerDiscoveredProcesses({result}, registry);
+
+    const an::ui::process_registry::ProcessDescriptor* const there = registry.find("tools.curves");
+    ASSERT_NE(there, nullptr);
+    EXPECT_EQ(there->display_name, "Curves") << "the contribution took the application's process";
+    EXPECT_FALSE(there->is_contributed_process);
+    EXPECT_EQ(an::ui::extensions::contributedDescriptorOf(registry, manifest, taken), nullptr)
+        << "an entry the registry refused is given the application's process to bind";
+    an::ui::process_registry::ProcessDescriptor* const own =
+        an::ui::extensions::contributedDescriptorOf(registry, manifest, unclaimed);
+    ASSERT_NE(own, nullptr);
+    EXPECT_EQ(own->id, "tools.tone");
+    EXPECT_TRUE(own->is_contributed_process);
+    EXPECT_EQ(own->extension_id, "tools");
+    registry.clear();
+}
+
 // An extension with no environment is registered as needing an install.
 TEST(ExtensionManagerTest, MissingEnvironmentMapsToInstallNeededDescriptorState)
 {

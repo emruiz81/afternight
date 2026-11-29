@@ -2532,6 +2532,16 @@ bool contributedProcessEntriesFromCbor(const QCborValue& value, std::vector<Cont
 
         const auto text = [&map](const char* name) { return map.value(QLatin1String(name)).toString(); };
         ContributedProcessEntry entry;
+        // An identifier is bounded as a name is: it becomes a process's id, an action's name and a settings key.
+        for (const char* identifier : {"id_suffix", "category", "host_process"})
+        {
+            const QString stated = text(identifier);
+            if (static_cast<std::size_t>(stated.size()) > kContributedProcessIdentifierLimit)
+            {
+                return refuse(fmt::format("{}'s {} is {} characters long, longer than its limit of {}", where,
+                                          identifier, stated.size(), kContributedProcessIdentifierLimit));
+            }
+        }
         entry.id_suffix = text("id_suffix").toStdString();
         if (!isSafeIdentifier(entry.id_suffix))
         {
