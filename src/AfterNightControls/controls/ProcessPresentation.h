@@ -155,6 +155,15 @@ public:
     {
         static_cast<void>(process);
     }
+
+    /// Shows a process that is open as a person asks for it again - its page, or its window in front - because a
+    /// launch of one kept at one at a time found it open (`ProcessDescriptor::single_instance`).
+    /// @return false when the presenter did not take it; the caller then raises its window.
+    virtual bool present(TopLevelProcessBaseControl& process)
+    {
+        static_cast<void>(process);
+        return false;
+    }
 };
 
 } // namespace an::ui

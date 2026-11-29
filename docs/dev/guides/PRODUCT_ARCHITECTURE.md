@@ -2609,7 +2609,10 @@ shown at once in the hub's place - and the integration jobs of the window's
 the model: its sources are the database outside any project and the open project's, set again as a project opens or
 closes; a run of Image Integration that moves or ends tells it, the end reading the jobs again for the record the run
 left. Open on a job opens Image Integration on that job's session - the window open, or one launched - and shows its
-task; Show on the running one shows its task. While the hub is shown the breadcrumb reads Integration and the column is
+task; Show on the running one shows its task. Image Integration is kept at one at a time
+(`ProcessDescriptor::single_instance`): New integration, its menu entry and the palette show the one that is open
+(`IProcessPresenter::present`) rather than make another, since each opened the last job with an autosave of its own and
+the second one's replaced the first one's work. While the hub is shown the breadcrumb reads Integration and the column is
 hidden, and a view a process makes lands in a workspace with a snackbar's Show, as on a task page: the hub is a place a
 person works from, and a master a run publishes must not take them off it. The hub's rows are widgets, made again when
 the jobs change: a handful of jobs, each with a tag and a button, read rather than edited. `IntegrationHub.*` drives it.

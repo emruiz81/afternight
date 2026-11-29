@@ -7,11 +7,14 @@
 #include "core/IShell.h"
 #include "services/DialogService.h"
 #include "services/ExtensionService.h"
+#include "services/OpenProcessRegistry.h"
 #include "services/RecentProcessesModel.h"
 #include "views/ViewService.h"
 
 #include "app/ExtensionLaunchPreparations.h"
 #include "app/ProcessRegistry.h"
+#include "controls/ProcessPresentation.h"
+#include "controls/TopLevelProcessBaseControl.h"
 
 #include <AfterNightPlatform/Logging.h>
 
@@ -247,6 +250,28 @@ bool ProcessLaunchService::launch(const std::string& processId)
         dialogs.notifyErrorMessage(nullptr, QString::fromUtf8(availability.title.c_str()),
                                    QString::fromUtf8(availability.message.c_str()));
         return false;
+    }
+
+    // A process kept at one at a time is shown when one is open, never made again over it.
+    if (descriptor->single_instance)
+    {
+        for (TopLevelProcessBaseControl* const open : m_core.openProcesses().snapshot())
+        {
+            if (open == nullptr || open->descriptorId() != processId)
+            {
+                continue;
+            }
+            an::ui::IProcessPresenter* const presenter =
+                m_core.shell() != nullptr ? m_core.shell()->processPresenter() : nullptr;
+            if (presenter == nullptr || !presenter->present(*open))
+            {
+                open->show();
+                open->raise();
+                open->activateWindow();
+            }
+            recordRecent();
+            return true;
+        }
     }
 
     if (descriptor->launch_mode == ProcessLaunchMode::TopLevel)

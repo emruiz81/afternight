@@ -48,6 +48,9 @@ struct ProcessDescriptor
     std::string process_name;
     ProcessLaunchMode launch_mode = ProcessLaunchMode::SingleImage;
     bool requires_exclusive_access = false;
+    /// One of it at a time: a launch while one is open shows that one (`IProcessPresenter::present`) instead of making
+    /// another. Image Integration keeps one job and autosaves it, and two over the same job overwrite each other.
+    bool single_instance = false;
     bool requires_still_image = false;
     std::vector<int> source_channel_filter;
     int sort_order = 100;

@@ -249,6 +249,36 @@ protected:
 
 } // namespace
 
+// Image Integration keeps one job at a time and autosaves it: a launch while one is open - the hub's New integration,
+// its menu entry, the palette - shows the one that is open, in front, rather than making another over the same job,
+// whose autosave would replace the first one's work and whose run would share its folder.
+TEST_F(IntegrationTask, ALaunchWhileImageIntegrationIsOpenShowsTheOneThatIsOpen)
+{
+    ImageIntegrationProcess* const first = launchOnTheOutputFolder();
+    ASSERT_NE(first, nullptr);
+    const TaskId firstTask = taskId();
+    window().showHome();
+    settle();
+    ASSERT_FALSE(window().isTaskPageShown());
+
+    for (int launch = 0; launch < 2; ++launch)
+    {
+        EXPECT_TRUE(core().processLaunch().launch(IntegrationHubPage::kImageIntegration));
+        settle();
+    }
+    int open = 0;
+    for (TopLevelProcessBaseControl* process : core().openProcesses().snapshot())
+    {
+        open += dynamic_cast<ImageIntegrationProcess*>(process) != nullptr ? 1 : 0;
+    }
+    EXPECT_EQ(open, 1) << "a launch made another Image Integration over the one that was open";
+    EXPECT_TRUE(window().isTaskPageShown()) << "the Image Integration that is open was not shown";
+    const Task* const shown = tasks().model().taskFor(first);
+    ASSERT_NE(shown, nullptr);
+    EXPECT_EQ(shown->id, firstTask);
+    EXPECT_EQ(tasks().model().current(), firstTask);
+}
+
 // The run is shown in the task's page - no window opens over the application - and the task's rail item follows it:
 // the arc is how far the whole run has come, and the tooltip says the process, the job and the step the run is at.
 TEST_F(IntegrationTask, RailFollowsTheRun)

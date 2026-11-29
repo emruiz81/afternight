@@ -385,6 +385,11 @@ void applyBuiltinProcessRoles(ProcessDescriptor& descriptor)
     {
         descriptor.requires_still_image = false;
     }
+    else if (descriptor.action_object_name == "actionImage_Integration")
+    {
+        // It keeps one job at a time and autosaves it: a second one over the same job would replace the first's work.
+        descriptor.single_instance = true;
+    }
 }
 
 ImageOperationsCoordinator::Dependencies currentImageOperationsDependencies()

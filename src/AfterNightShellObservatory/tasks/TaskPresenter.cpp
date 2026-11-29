@@ -373,6 +373,12 @@ void TaskPresenter::hideTask(TopLevelProcessBaseControl& process)
     }
 }
 
+bool TaskPresenter::present(TopLevelProcessBaseControl& process)
+{
+    const an::ui::shell::Task* const task = m_impl->model.taskFor(&process);
+    return task != nullptr && show(task->id);
+}
+
 an::ui::shell::TaskModel& TaskPresenter::model() noexcept
 {
     return m_impl->model;
