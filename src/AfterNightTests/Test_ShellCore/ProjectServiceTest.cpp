@@ -543,6 +543,56 @@ TEST_F(ProjectServiceCase, RecentsAreKeptMostRecentFirstInTheSettings)
     EXPECT_TRUE(empty.recent().empty());
 }
 
+// A project used last can be forgotten - one whose folder is gone, which the person drops from the list - its folder
+// untouched; the one used last forgotten, none is last. The change is told and kept in the settings.
+TEST_F(ProjectServiceCase, ARecentProjectIsForgottenWhenAskedFor)
+{
+    const QString first = make(QStringLiteral("First"));
+    const QString second = make(QStringLiteral("Second"));
+    ASSERT_TRUE(m_service->close());
+    m_changes.clear();
+    EXPECT_TRUE(m_service->forgetRecent(first));
+    EXPECT_EQ(m_service->recent(), (std::vector<RecentProject>{{second, QStringLiteral("Second")}}));
+    EXPECT_EQ(m_service->lastProject(), second);
+    EXPECT_EQ(m_changes, (std::vector<Change>{Change::Recents}));
+    EXPECT_TRUE(QFileInfo(first).isDir()) << "forgetting a project touched its folder";
+    EXPECT_FALSE(m_service->forgetRecent(first)) << "a project no longer listed was forgotten again";
+
+    EXPECT_TRUE(m_service->forgetRecent(second));
+    EXPECT_TRUE(m_service->recent().empty());
+    EXPECT_TRUE(m_service->lastProject().isEmpty()) << "the project used last was forgotten and is still the last";
+    ProjectService another;
+    another.setSettings(&m_settings);
+    EXPECT_TRUE(another.recent().empty()) << "the settings still list a project forgotten";
+}
+
+// One project reached under two spellings of its folder - a link to it - is one project used last.
+TEST_F(ProjectServiceCase, OneProjectReachedUnderTwoSpellingsIsOneRecentProject)
+{
+    const QString folder = make(QStringLiteral("Spelled twice"));
+    ASSERT_TRUE(m_service->close());
+    const QString alias = QDir(root()).filePath(QStringLiteral("alias-of-spelled-twice"));
+#ifdef Q_OS_WIN
+    // A junction, which any user may make on NTFS.
+    QProcess mklink;
+    mklink.start(QStringLiteral("cmd.exe"), {QStringLiteral("/c"), QStringLiteral("mklink"), QStringLiteral("/J"),
+                                             QDir::toNativeSeparators(alias), QDir::toNativeSeparators(folder)});
+    ASSERT_TRUE(mklink.waitForFinished(20000)) << "mklink did not end";
+    ASSERT_EQ(mklink.exitCode(), 0) << mklink.readAllStandardError().toStdString();
+#else
+    ASSERT_TRUE(QFile::link(folder, alias));
+#endif
+    ASSERT_TRUE(QFileInfo(alias).isDir());
+
+    const ProjectOutcome opened = m_service->open(alias);
+    ASSERT_TRUE(opened.ok()) << opened.why.toStdString();
+    ASSERT_TRUE(m_service->close());
+    const std::vector<RecentProject> recent = m_service->recent();
+    EXPECT_EQ(recent.size(), 1u) << "the project is listed once for each spelling of its folder";
+    EXPECT_TRUE(m_service->forgetRecent(folder)) << "the project is not found under its other spelling";
+    EXPECT_TRUE(m_service->recent().empty());
+}
+
 // With the setting on, the project used last is opened at the start; off, or with none, nothing is.
 TEST_F(ProjectServiceCase, TheLastProjectIsOpenedAtTheStartOnlyWhenAsked)
 {

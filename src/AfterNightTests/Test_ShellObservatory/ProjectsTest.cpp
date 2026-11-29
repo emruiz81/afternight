@@ -59,6 +59,7 @@
 
 #include <gtest/gtest.h>
 
+#include <algorithm>
 #include <memory>
 #include <optional>
 #include <vector>
@@ -382,6 +383,48 @@ TEST_F(ProjectSwitcher, OpenProjectOpensTheFolderChosenAndSaysWhatIsNoProject)
     settle();
     EXPECT_EQ(flows().refusalMessage(), nullptr);
     EXPECT_EQ(projects().currentFolder(), folder);
+}
+
+// A project used last whose folder is gone is said gone, and the person can drop it from the list there: Remove from
+// the list forgets it; OK leaves it listed.
+TEST_F(ProjectSwitcher, AProjectWhoseFolderIsGoneCanBeRemovedFromTheList)
+{
+    makeProject(QStringLiteral("Gone"));
+    const QString folder = projects().currentFolder();
+    ASSERT_TRUE(projects().close());
+    // What the closed project's page and views held of its folder is let go once the window has settled.
+    settle();
+    ASSERT_TRUE(QDir(folder).removeRecursively());
+    const auto listed = [&folder]() {
+        const std::vector<an::ui::shell::RecentProject> recent = projects().recent();
+        return std::any_of(recent.begin(), recent.end(), [&folder](const an::ui::shell::RecentProject& project) {
+            return QDir::cleanPath(project.folder) == QDir::cleanPath(folder);
+        });
+    };
+    ASSERT_TRUE(listed());
+
+    flows().openProjectFolder(folder);
+    settle();
+    QMessageBox* said = flows().refusalMessage();
+    ASSERT_NE(said, nullptr) << "a project whose folder is gone was not said";
+    EXPECT_TRUE(said->text().contains(QStringLiteral("is not there"))) << said->text().toStdString();
+    auto* remove = said->findChild<QPushButton*>(QStringLiteral("projectRemoveFromList"));
+    ASSERT_NE(remove, nullptr) << "the person cannot drop the project from the list";
+    EXPECT_EQ(remove->text(), QStringLiteral("Remove from the list"));
+    ASSERT_NE(said->button(QMessageBox::Ok), nullptr);
+    said->button(QMessageBox::Ok)->click();
+    settle();
+    EXPECT_TRUE(listed()) << "OK dropped the project";
+
+    flows().openProjectFolder(folder);
+    settle();
+    said = flows().refusalMessage();
+    ASSERT_NE(said, nullptr);
+    remove = said->findChild<QPushButton*>(QStringLiteral("projectRemoveFromList"));
+    ASSERT_NE(remove, nullptr);
+    remove->click();
+    settle();
+    EXPECT_FALSE(listed()) << "Remove from the list left the project listed";
 }
 
 // A project locked by a session on another machine is said naming the machine and the application that hold it;

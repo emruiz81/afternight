@@ -30,7 +30,9 @@
 #include <QUuid>
 
 #include <algorithm>
+#include <filesystem>
 #include <map>
+#include <system_error>
 
 namespace an::ui::shell
 {
@@ -59,6 +61,24 @@ constexpr char kContext[] = "an::ui::shell::ProjectService";
 #else
     return left == right;
 #endif
+}
+
+/// Whether two folders are one place: their spellings, or - for folders that are there - the file system's own identity
+/// of what each leads to, through a link, a junction or a short name.
+[[nodiscard]] bool samePlace(const QString& left, const QString& right)
+{
+    if (samePath(left, right))
+    {
+        return true;
+    }
+    if (left.isEmpty() || right.isEmpty())
+    {
+        return false;
+    }
+    std::error_code failed;
+    const bool one = std::filesystem::equivalent(std::filesystem::path(left.toStdU16String()),
+                                                 std::filesystem::path(right.toStdU16String()), failed);
+    return !failed && one;
 }
 
 /// Whether a clean path lies below a folder: in it, at any depth.
@@ -180,7 +200,7 @@ void forgetViewsOf(ProjectDocument& document, const QString& imageId)
         const QJsonObject object = entry.toObject();
         const QString folder = cleaned(object.value(QLatin1String("folder")).toString());
         const bool listed = std::any_of(recents.begin(), recents.end(), [&folder](const RecentProject& recent) {
-            return samePath(recent.folder, folder);
+            return samePlace(recent.folder, folder);
         });
         if (folder.isEmpty() || listed)
         {
@@ -601,7 +621,7 @@ struct ProjectService::Impl
         readRecents();
         recents.erase(std::remove_if(recents.begin(), recents.end(),
                                      [&projectFolder](const RecentProject& recent) {
-                                         return samePath(recent.folder, projectFolder);
+                                         return samePlace(recent.folder, projectFolder);
                                      }),
                       recents.end());
         recents.insert(recents.begin(), RecentProject{projectFolder, name});
@@ -1095,6 +1115,30 @@ QString ProjectService::lastProject() const
 {
     m_impl->readRecents();
     return m_impl->last;
+}
+
+bool ProjectService::forgetRecent(const QString& folder)
+{
+    Impl& impl = *m_impl;
+    impl.readRecents();
+    const QString place = cleaned(folder);
+    const auto listed = [&place](const RecentProject& recent) { return samePlace(recent.folder, place); };
+    if (place.isEmpty() || std::none_of(impl.recents.begin(), impl.recents.end(), listed))
+    {
+        return false;
+    }
+    impl.recents.erase(std::remove_if(impl.recents.begin(), impl.recents.end(), listed), impl.recents.end());
+    if (samePlace(impl.last, place))
+    {
+        impl.last.clear();
+    }
+    if (impl.settings != nullptr)
+    {
+        (void)impl.settings->upsert(QString::fromLatin1(SettingsKeys::PROJECTS_RECENT), recentsText(impl.recents));
+        (void)impl.settings->upsert(QString::fromLatin1(SettingsKeys::PROJECTS_LAST), impl.last);
+    }
+    impl.tell(Change::Recents);
+    return true;
 }
 
 const ProjectImage* ProjectService::addImage(const QString& filePath, const ProjectImageKind kind)

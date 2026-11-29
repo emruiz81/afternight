@@ -416,6 +416,13 @@ public:
     /// The folder of the project used last; empty for none.
     [[nodiscard]] QString lastProject() const;
 
+    /// Forgets a project used last - one whose folder is gone, which the person drops from the list - its folder
+    /// untouched; forgotten as the last, none is last. Tells of the change.
+    ///
+    /// @param folder the project's folder, under any spelling that reaches it.
+    /// @return whether the project was listed.
+    bool forgetRecent(const QString& folder);
+
     // ---- Images
 
     /// Records a file as an image of the open project - once: a file it holds already, by its path or by its path from

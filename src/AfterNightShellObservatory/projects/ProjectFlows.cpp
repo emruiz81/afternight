@@ -31,6 +31,7 @@
 #include <QMetaObject>
 #include <QPushButton>
 
+#include <algorithm>
 #include <atomic>
 #include <memory>
 #include <utility>
@@ -589,6 +590,20 @@ void ProjectFlows::say(const ProjectOutcome& outcome)
     }
     else
     {
+        // A project used last whose folder is gone can be dropped from the list here.
+        const QString folder = outcome.folder;
+        const std::vector<an::ui::shell::RecentProject> recent = m_core.projects().recent();
+        const bool listed =
+            std::any_of(recent.begin(), recent.end(), [&folder](const an::ui::shell::RecentProject& project) {
+                return QDir::cleanPath(project.folder).compare(QDir::cleanPath(folder), Qt::CaseInsensitive) == 0;
+            });
+        if (*outcome.refusal == ProjectRefusal::NotAProject && listed && !QFileInfo(folder).isDir())
+        {
+            QPushButton* const remove = box->addButton(tr("Remove from the list"), QMessageBox::DestructiveRole);
+            remove->setObjectName(QStringLiteral("projectRemoveFromList"));
+            QObject::connect(remove, &QPushButton::clicked, this,
+                             [this, folder]() { (void)m_core.projects().forgetRecent(folder); });
+        }
         box->addButton(QMessageBox::Ok);
     }
     an::ui::applyModernMessageBoxButtonRoles(*box);
