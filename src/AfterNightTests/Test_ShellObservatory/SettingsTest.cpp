@@ -8,6 +8,7 @@
 
 #include "Test_ShellObservatory/ObservatoryWindowCase.h"
 
+#include "ShellActions.h"
 #include "chrome/MenuBarOnAlt.h"
 
 #include "actions/ActionCatalogue.h"
@@ -218,6 +219,39 @@ TEST_F(Settings, AnAccentChosenRepaintsTheWindowAtOnce)
     EXPECT_NE(during, highlight) << "the window was not repainted in the accent chosen";
     EXPECT_EQ(an::ui::themeAccentFamily(), before) << "Cancel left the accent chosen in force";
     EXPECT_EQ(window().QWidget::palette().color(QPalette::Highlight), highlight);
+}
+
+// Night switched on the Interface page is Night as its action is: the Night action - the top bar's button - checked
+// and the window's title bar in Night's form at once; Cancel puts back the action and the system's title bar.
+TEST_F(Settings, NightSwitchedOnTheInterfacePageIsTheActionsAndTheTitleBars)
+{
+    QAction* const night = window().shellActions().action(an::ui::observatory::ids::kToggleNight);
+    ASSERT_NE(night, nullptr);
+    ASSERT_FALSE(an::ui::nightModeSet());
+    ASSERT_FALSE(night->isChecked());
+    EXPECT_EQ(window().captionInNight(), std::optional<bool>(false)) << "the shown window's title bar was never given";
+
+    bool nightAtOnce = false;
+    bool checkedAtOnce = false;
+    std::optional<bool> captionAtOnce;
+    ASSERT_TRUE(inTheSettings(core(), [&](SettingsDialog& dialog) {
+        auto* const row = onTheInterfacePage<QAbstractButton>(dialog, "anInterfaceSettingsNight");
+        ASSERT_NE(row, nullptr);
+        row->click();
+        settle();
+        nightAtOnce = an::ui::nightModeSet();
+        checkedAtOnce = night->isChecked();
+        captionAtOnce = window().captionInNight();
+        cancelDiscarding(dialog);
+    }));
+    EXPECT_TRUE(nightAtOnce) << "the row did not set Night";
+    EXPECT_TRUE(checkedAtOnce) << "the Night action was left unchecked under Night";
+    EXPECT_EQ(captionAtOnce, std::optional<bool>(true)) << "the title bar was left the system's under Night";
+    EXPECT_FALSE(an::ui::nightModeSet()) << "Cancel left Night on";
+    EXPECT_FALSE(night->isChecked()) << "Cancel left the Night action checked";
+    EXPECT_EQ(window().captionInNight(), std::optional<bool>(false)) << "Cancel left the title bar in Night's form";
+    an::ui::setNightMode(false);
+    settle();
 }
 
 // The Shell row lists every shell the application registered, by its name; the one chosen is the shell the next start

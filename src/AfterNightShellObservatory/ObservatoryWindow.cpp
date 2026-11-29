@@ -397,6 +397,9 @@ struct ObservatoryWindow::Impl
     // What makes the window's process menus again when the core's process menus change.
     std::size_t processMenusSubscription = 0;
 
+    // The form the window last gave its title bar: Night's or the system's.
+    std::optional<bool> captionNight;
+
     // The Session Console's drawer, and whether what it does is the last start's being put back, which is not kept
     // again.
     ConsoleDrawer* consoleDrawer = nullptr;
@@ -1686,6 +1689,11 @@ MenuBarOnAlt& ObservatoryWindow::menuBarOnAlt() const noexcept
     return *m_impl->menuBar;
 }
 
+std::optional<bool> ObservatoryWindow::captionInNight() const noexcept
+{
+    return m_impl->captionNight;
+}
+
 ConsoleDrawer* ObservatoryWindow::consoleDrawer() const noexcept
 {
     return m_impl->consoleDrawer;
@@ -2498,6 +2506,8 @@ void ObservatoryWindow::changeEvent(QEvent* event)
 void ObservatoryWindow::showEvent(QShowEvent* event)
 {
     QMainWindow::showEvent(event);
+    // The title bar in the form Night is in: the window is made by now, which it was not when the actions bound.
+    applyCaptionColour();
     // The drawer as the last start left it, once the window is on screen and laid out.
     if (!m_impl->consoleRestored)
     {
@@ -2543,6 +2553,23 @@ void ObservatoryWindow::applyThemeById(const QString& themeId)
     m_impl->core.extensions().themeChanged();
     refreshTheme();
     refreshChromeIcons();
+    followNight();
+}
+
+void ObservatoryWindow::followNight()
+{
+    // Every change of the look reaches the window here - its own Night action, the Interface page, a change it
+    // discarded - so the action's check and the title bar follow Night as it is, whoever set it.
+    if (m_impl->shellActions)
+    {
+        QAction* const night = m_impl->shellActions->action(ids::kToggleNight);
+        if (night != nullptr && night->isChecked() != an::ui::nightModeSet())
+        {
+            const QSignalBlocker blocker(night);
+            night->setChecked(an::ui::nightModeSet());
+        }
+    }
+    applyCaptionColour();
 }
 
 void ObservatoryWindow::setActionIcons()
@@ -3905,7 +3932,6 @@ void ObservatoryWindow::setNight(const bool night)
     an::ui::IGlobalSettingsProvider* const settings = m_impl->core.globalSettings();
     applyThemeById(settings->select(QString::fromLatin1(SettingsKeys::INTERFACE_THEME),
                                     QString::fromLatin1(SettingsDefaults::INTERFACE_THEME)));
-    applyCaptionColour();
 }
 
 void ObservatoryWindow::setDensity(const bool comfortable)
@@ -3926,6 +3952,13 @@ void ObservatoryWindow::setDensity(const bool comfortable)
 
 void ObservatoryWindow::applyCaptionColour()
 {
+    if (!testAttribute(Qt::WA_WState_Created))
+    {
+        // Not made yet: the window's show gives the title bar its form.
+        return;
+    }
+    const bool night = an::ui::nightModeSet();
+    m_impl->captionNight = night;
 #ifdef _WIN32
     // Under Night the native title bar is drawn in the darkest surface with the primary text, where the system has the
     // attribute (Windows 11): a white caption would undo the dark adaptation Night is for. Off, the system's own again.
@@ -3939,14 +3972,13 @@ void ObservatoryWindow::applyCaptionColour()
                                         reinterpret_cast<void*>(GetProcAddress(library, "DwmSetWindowAttribute")))
                                   : nullptr;
     }();
-    if (setAttribute == nullptr || !testAttribute(Qt::WA_WState_Created))
+    if (setAttribute == nullptr)
     {
         return;
     }
     const auto colourOf = [](const QColor& colour) {
         return static_cast<DWORD>(RGB(colour.red(), colour.green(), colour.blue()));
     };
-    const bool night = an::ui::nightModeSet();
     const an::ui::DesignTokens& t = an::ui::tokens();
     const DWORD caption = night ? colourOf(t.layers.surface0) : kDefaultColour;
     const DWORD text = night ? colourOf(t.colors.textPrimary) : kDefaultColour;

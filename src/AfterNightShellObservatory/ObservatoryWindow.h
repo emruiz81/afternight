@@ -21,6 +21,7 @@
 
 #include <functional>
 #include <memory>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -156,6 +157,9 @@ public:
     [[nodiscard]] MenuBarOnAlt& menuBarOnAlt() const noexcept;
     /// The Session Console's drawer, under the centre and the column.
     [[nodiscard]] ConsoleDrawer* consoleDrawer() const noexcept;
+    /// The form the window last gave its title bar: Night's (true) or the system's (false); none before the window
+    /// was made. On Windows the title bar is drawn in it where the system allows; elsewhere it stays the system's.
+    [[nodiscard]] std::optional<bool> captionInNight() const noexcept;
 
     /// The rail's items, by the ids the rail tells them by.
     static constexpr char kRailHome[] = "home";
@@ -442,6 +446,8 @@ private:
     /// Runs the current task's primary action.
     void applyCurrentTask();
     void applyCaptionColour();
+    /// The Night action's check and the title bar's form as Night is now, after any change of the look.
+    void followNight();
     void placePaletteScrim();
     /// Floats a task's page in its window, over a place on the screen; an empty one places it over the centre.
     bool floatTaskAt(an::ui::shell::TaskId id, const QRect& geometry);

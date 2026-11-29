@@ -53,6 +53,7 @@
 #include <gtest/gtest.h>
 
 #include <memory>
+#include <optional>
 
 #include <algorithm>
 #include <cstdio>
@@ -420,8 +421,6 @@ TEST_F(Palette, FindsEveryMenuAction)
     EXPECT_TRUE(missing.isEmpty()) << "not found by their text: " << missing.join(QStringLiteral(", ")).toStdString();
 }
 
-// Night, from its action, repaints the whole window red with an image open: no pixel of a grab holds green or blue;
-// switched off, the window has its colours again.
 // Under Night the top bar's logo is drawn, in red, and its Night form is made once: it keeps its picture as every
 // picture under Night is kept. Made again at each paint, the picture had a new key every time, so its form was never
 // found - nothing was drawn - and each form made asked for another paint, for as long as Night was on.
@@ -467,6 +466,28 @@ TEST_F(Night, TheLogoIsDrawnInRedAndItsFormIsMadeOnce)
     settle();
 }
 
+// Started in Night - the setting "Start in Night" - the window's title bar is in Night's form from its first show and
+// the Night action is checked: the title bar was given its colour only when the action was used.
+TEST(NightAtStart, TheTitleBarIsNightsFromTheFirstShow)
+{
+    // As the start sets Night when its setting asks for it: after the core started, before the shell is made.
+    std::unique_ptr<RunningObservatory> running =
+        startObservatory([](an::ui::shell::ApplicationCore&) { an::ui::setNightMode(true); });
+    settle();
+    an::ui::observatory::ObservatoryWindow* const window = running->shell->window();
+    QAction* const night = window->shellActions().action(an::ui::observatory::ids::kToggleNight);
+    EXPECT_NE(night, nullptr);
+    EXPECT_TRUE(night != nullptr && night->isChecked()) << "the Night action is unchecked under Night";
+    EXPECT_EQ(window->captionInNight(), std::optional<bool>(true)) << "the title bar was left the system's";
+
+    an::ui::setNightMode(false);
+    window->close();
+    const an::Status shut = stopObservatory(std::move(running));
+    EXPECT_TRUE(shut.ok()) << shut.message();
+}
+
+// Night, from its action, repaints the whole window red with an image open: no pixel of a grab holds green or blue;
+// switched off, the window has its colours again.
 TEST_F(Night, ToggleRepaintsEverythingRed)
 {
     ImageViewControl* const view = openView(QStringLiteral("night-everything-red"), 0.5f);
