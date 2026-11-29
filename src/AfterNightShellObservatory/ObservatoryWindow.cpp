@@ -53,6 +53,7 @@
 #include "services/FileDropHandler.h"
 #include "services/OpenProcessRegistry.h"
 #include "projects/ProjectStorage.h"
+#include "services/CompactHistoryDialogs.h"
 #include "projects/ProjectWorkspaces.h"
 #include "services/IntegrationJobs.h"
 #include "services/ProcessLaunchService.h"

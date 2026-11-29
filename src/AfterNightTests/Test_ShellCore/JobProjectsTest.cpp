@@ -13,6 +13,7 @@
 #include "projects/ProjectService.h"
 #include "projects/ProjectStorage.h"
 #include "projects/ProjectWorkspaces.h"
+#include "services/CompactHistoryDialogs.h"
 #include "services/IntegrationJobs.h"
 
 #include "ShellCoreTestSupport.h"

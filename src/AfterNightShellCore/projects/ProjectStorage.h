@@ -4,20 +4,16 @@
 #pragma once
 
 /// @file
-/// What a project's storage asks of the person and what its clean-ups offer, read from the storage a project's report
-/// measures: the question a heavy undo history asks once its project opens, the histories the compaction offers, the
-/// intermediate frames a running integration still uses, and the compaction's dialog over the project's histories.
+/// What a project's storage asks of the person, read from the storage a project's report measures: the question a heavy
+/// undo history asks once its project opens, and the intermediate frames a running integration still uses. A model: the
+/// compaction's dialog is made by `services/CompactHistoryDialogs.h`.
 
 #include "AfterNightShellCoreExport.h"
 #include "services/IntegrationJobs.h"
 
-#include "dialogs/CompactHistoryDialog.h"
-
 #include <cstdint>
 #include <optional>
 #include <vector>
-
-class QWidget;
 
 namespace an::ui
 {
@@ -27,7 +23,6 @@ class IGlobalSettingsProvider;
 namespace an::ui::shell
 {
 
-class ApplicationCore;
 struct ProjectStorageReport;
 
 /// The question a heavy undo history asks: the bytes the project's histories take, listed and unlisted, and the
@@ -45,19 +40,8 @@ struct HeavyHistoryQuestion
 [[nodiscard]] AFTERNIGHTSHELLCORE_API std::optional<HeavyHistoryQuestion>
 heavyHistoryQuestion(const ProjectStorageReport& report, an::ui::IGlobalSettingsProvider* settings);
 
-/// The images whose history the compaction offers, in the project's order: those with a step, or with histories set
-/// aside, each named by its file.
-[[nodiscard]] AFTERNIGHTSHELLCORE_API std::vector<an::ui::CompactHistoryImage>
-compactableHistories(const ProjectStorageReport& report);
-
 /// Whether the intermediate frames are in use: an integration's run on its way reads and writes them, and none is
 /// removed under it.
 [[nodiscard]] AFTERNIGHTSHELLCORE_API bool intermediateFramesInUse(const std::vector<OpenIntegration>& open);
-
-/// The compaction's dialog over a project's storage: the histories it offers, planned and compacted by the project's
-/// history binder, and the histories no image lists, removed by the project service with `parent` as the asker.
-/// Deleted when it closes.
-[[nodiscard]] AFTERNIGHTSHELLCORE_API an::ui::CompactHistoryDialog*
-makeCompactHistoryDialog(ApplicationCore& core, const ProjectStorageReport& report, QWidget* parent);
 
 } // namespace an::ui::shell
