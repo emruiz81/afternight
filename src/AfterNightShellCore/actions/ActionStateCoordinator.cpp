@@ -17,6 +17,7 @@
 #include <QAction>
 #include <QTimer>
 
+#include <string_view>
 #include <utility>
 
 namespace an::ui::shell
@@ -321,6 +322,13 @@ void ActionStateCoordinator::updateActiveImageActions() const
     const std::optional<an::ImageDescriptor> descriptor =
         hasActiveControl ? control->imageDescriptor() : std::optional<an::ImageDescriptor>{};
     const bool hasImage = descriptor.has_value();
+    // A sequence's conversions are offered whatever the view is, each saying why it cannot run without a sequence; a
+    // sequence withdraws the one it already is below. What the view before withdrew is put back first, so it is never
+    // carried to the view after it.
+    for (const std::string_view id : {ids::kConvertToSER, ids::kConvertToImageList, ids::kExport, ids::kConvertToFITS})
+    {
+        setEnabled(id, true);
+    }
     if (shouldDisableImageActions(hasActiveControl, hasImage))
     {
         setEnableImageActions(false);

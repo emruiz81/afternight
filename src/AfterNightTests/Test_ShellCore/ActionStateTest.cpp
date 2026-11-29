@@ -383,6 +383,45 @@ TEST_F(ActionStateTest, EachStateOffersTheActionsTheTableStates)
     }
 }
 
+// What a sequence withdrew of its conversions is offered again after it: a still image, or no image, that follows a SER
+// sequence or an image list offers Convert to SER, Convert to Image List, Export and Convert to FITS, each of which
+// says why it cannot run without a sequence. A conversion is never left as the sequence shown before had it.
+TEST_F(ActionStateTest, WhatASequenceWithdrewIsOfferedAgainAfterIt)
+{
+    const auto offered = [this](const std::string_view id) {
+        QAction* const action = m_catalogue.action(id);
+        EXPECT_NE(action, nullptr) << id;
+        return action != nullptr && action->isEnabled();
+    };
+    const auto update = [this]() {
+        m_coordinator->updateActiveImageActions();
+        an::tests::shellcore::settle();
+    };
+    const std::vector<std::string_view> conversions{ids::kConvertToSER, ids::kConvertToImageList, ids::kExport,
+                                                    ids::kConvertToFITS};
+
+    ASSERT_NE(activeViewOf<std::uint16_t>("ser-before", false, an::SequenceFormat::Ser), nullptr);
+    update();
+    ASSERT_FALSE(offered(ids::kConvertToSER));
+    ASSERT_FALSE(offered(ids::kConvertToFITS));
+    ASSERT_NE(activeViewOf<float>("still-after"), nullptr);
+    update();
+    for (const std::string_view id : conversions)
+    {
+        EXPECT_TRUE(offered(id)) << id << " is left as the SER sequence before had it";
+    }
+
+    ASSERT_NE(activeViewOf<float>("list-before", false, an::SequenceFormat::ImageList), nullptr);
+    update();
+    ASSERT_FALSE(offered(ids::kConvertToImageList));
+    m_core.viewService().manager().clear();
+    update();
+    for (const std::string_view id : conversions)
+    {
+        EXPECT_TRUE(offered(id)) << id << " is left as the image list before had it, with no image";
+    }
+}
+
 // The information actions follow what the active view's own toolbar offers, and Show in File Browser the file the image
 // names: none for an image a process made, offered once the image names its file, and none again with no view.
 TEST_F(ActionStateTest, TheInformationActionsFollowTheViewAndShowInFileBrowserItsFile)
