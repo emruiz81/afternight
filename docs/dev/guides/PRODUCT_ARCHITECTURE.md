@@ -2437,7 +2437,8 @@ follows the view. The Window menu lists the workspaces after their entries, made
 (`listWorkspacesIn`), the current one checked; choosing one shows it. A locked workspace keeps its views: Move to Workspace is withdrawn there; a locked workspace is still
 offered as a destination, the way in that a drop is not. The new workspace a view moves to is locked after the move
 when layouts are locked by default (`interface/lockLayoutByDefault`), as New Workspace's is. Rename asks for the name in `workspaces/RenameWorkspaceDialog`. Move to New Window shows the workspace
-in `workspaces/WorkspaceWindow`, titled with its name, a header of layout icons over its page; activated, it makes its
+in `workspaces/WorkspaceWindow`, titled with its name, a header of layout icons over its page, holding the main
+window's actions so their shortcuts act there (a floating task is the window whose shortcuts do not); activated, it makes its
 workspace current; closed, it asks whether to return the workspace or close its images. Close Workspace closes its
 images as Close does, each asked about as Close asks; one kept keeps the workspace. Each workspace's chrome binds its
 own active view, and Lock Layout and Unlock Layout are offered as the workspace on screen is.

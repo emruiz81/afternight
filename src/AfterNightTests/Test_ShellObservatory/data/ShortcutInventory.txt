@@ -35,8 +35,8 @@ Ctrl+Z | window | action | actionUndo | the window
 F1 | application | action | actionUser_Guide | the window
 
 [session console]
-Ctrl+F | window | action | Search... | QToolBar
-Ctrl+S | window | action | Export visible session text | QToolBar
+Ctrl+F | widget and children | action | Search... | QToolBar
+Ctrl+S | widget and children | action | Export visible session text | QToolBar
 
 [view standard]
 F11 | -

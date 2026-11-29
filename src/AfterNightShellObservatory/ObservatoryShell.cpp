@@ -44,6 +44,7 @@ public:
     }
     void showHome() override {}
     void showViews() override {}
+    void goToView(ImageViewControl& /*view*/) override {}
 
     void showImageInfo(ImageViewControl* /*view*/) override {}
     void showZoom(ImageViewControl* /*view*/) override {}

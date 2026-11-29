@@ -1132,7 +1132,7 @@ void ObservatoryWindow::buildRegions()
             }
             if (ImageViewControl* const view = m_impl->core.viewService().getViewControlByName(name.toStdString()))
             {
-                goToImage(*view);
+                goToView(*view);
             }
         });
     QObject::connect(impl.statusLine->readoutButton(), &QAbstractButton::clicked, this, [this]() {
@@ -3058,6 +3058,9 @@ void ObservatoryWindow::moveWorkspaceToNewWindow(const QString& id)
         return m_impl->core.fileDrops().drop(files);
     };
     auto* const holder = new WorkspaceWindow(workspace->name, *header, *page, std::move(hooks));
+    // The window answers the main window's shortcuts, the catalogue's and the shell's: it holds a workspace, not a
+    // floating task.
+    holder->addActions(actions());
     impl.workspaceWindows[id] = holder;
     holder->resize(size.isValid() && !size.isEmpty() ? size : QSize(kMinimumWidth, kMinimumHeight) / 2);
     holder->show();
@@ -3674,8 +3677,9 @@ void ObservatoryWindow::placePaletteScrim()
     impl.scrim->setGeometry(QRect(origin, area.size()));
 }
 
-void ObservatoryWindow::goToImage(ImageViewControl& view)
+void ObservatoryWindow::goToView(ImageViewControl& view)
 {
+    // The view's workspace shown - the place of the views for one that floats - and the view the active one.
     const QPointer<ImageViewControl> guarded(&view);
     const QString in = m_impl->workspaces->workspaceOf(view);
     if (in.isEmpty())
@@ -3706,7 +3710,7 @@ void ObservatoryWindow::updateBreadcrumb()
         return [this, guarded = QPointer<ImageViewControl>(image)]() {
             if (!guarded.isNull())
             {
-                goToImage(*guarded);
+                goToView(*guarded);
             }
         };
     };

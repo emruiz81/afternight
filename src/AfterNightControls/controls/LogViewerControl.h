@@ -129,9 +129,15 @@ private:
     void search();
     void save();
 
+protected:
+    bool event(QEvent* event) override;
+    void keyPressEvent(QKeyEvent* event) override;
+
 private:
     void closeEvent(QCloseEvent* event) override;
     void showEvent(QShowEvent* event) override;
+    /// The console's own action a key press is the shortcut of; null for none.
+    [[nodiscard]] QAction* ownActionFor(const QKeyEvent& key) const;
     // void resizeEvent(QResizeEvent* event) override;
 
     void updateSettings();
@@ -145,6 +151,7 @@ private:
     QAction* m_AnsiColorsAction = nullptr;
     QAction* m_SettingsAction = nullptr;
     QAction* m_SearchAction = nullptr;
+    QAction* m_SaveAction = nullptr;
 
     QColor m_BackgroundColor;
     QColor m_FontColor;

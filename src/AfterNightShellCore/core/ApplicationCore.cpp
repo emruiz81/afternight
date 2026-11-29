@@ -316,7 +316,19 @@ void ApplicationCore::makeCommands()
         }
         return views;
     };
-    images.activateView = [&impl](const QString& name) { impl.views->setActiveViewByName(name.toStdString()); };
+    // An open image chosen is gone to: the place that holds it shown, the image the active one.
+    images.activateView = [this, &impl](const QString& name) {
+        ImageViewControl* const view = impl.views->getViewControlByName(name.toStdString());
+        if (view == nullptr)
+        {
+            return;
+        }
+        if (IShell* const answering = shell())
+        {
+            answering->viewHost().goToView(*view);
+        }
+        impl.views->setActiveImageViewControl(view);
+    };
     images.recentFiles = [&impl]() {
         std::vector<QString> files;
         for (const std::string& file : impl.recentFiles.entries())

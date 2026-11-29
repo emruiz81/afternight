@@ -295,6 +295,9 @@ public:
     /// Shows the view over the whole workspace page, the layout locked while it is.
     void maximize(ImageViewControl& view) override;
     void restore(ImageViewControl& view) override;
+    /// Goes to an image: its workspace shown - the place of the views for one that floats - and the image the active
+    /// one.
+    void goToView(ImageViewControl& view) override;
     [[nodiscard]] bool isMaximizedViewActive() const override;
     /// The workspace's dock area: the window has one.
     [[nodiscard]] an::ui::shell::DockTarget dockTarget(const ImageViewControl* view = nullptr) override;
@@ -412,9 +415,7 @@ private:
     /// Lists the workspaces in the Window menu, anew: each by its name, the current one checked, showing it when
     /// chosen.
     void listWorkspacesIn(QMenu& menu);
-    /// Goes to an image: its workspace shown - the place of the views for one that floats - and the image the active
-    /// one.
-    void goToImage(ImageViewControl& view);
+
     /// Locks a new workspace's layout when the person keeps layouts locked by default.
     void lockByDefault(const QString& id);
     void updateWorkspaceActions();

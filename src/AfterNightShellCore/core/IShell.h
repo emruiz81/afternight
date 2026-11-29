@@ -86,6 +86,13 @@ public:
     virtual void showHome() = 0;
     /// Shows the place that holds views. Asked after `viewAdded` for a view of `ViewOrigin::User` only.
     virtual void showViews() = 0;
+    /// Goes to a view the person chose: the place that holds it shown, the view brought forward. A shell with one
+    /// place of the views shows that place.
+    virtual void goToView(ImageViewControl& view)
+    {
+        showViews();
+        activate(view);
+    }
 };
 
 /// What the shell shows of the active image, the zoom and the position under the cursor.

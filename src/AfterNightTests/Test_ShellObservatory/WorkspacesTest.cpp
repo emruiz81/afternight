@@ -51,6 +51,7 @@
 #include <QMessageBox>
 #include <QPointer>
 #include <QPushButton>
+#include <QSignalSpy>
 #include <QStackedWidget>
 #include <QtTest/QTest>
 
@@ -766,6 +767,70 @@ TEST_F(Workspaces, TheStatusLinesSelectorGoesToTheImageItNames)
     EXPECT_EQ(core().viewService().getActiveImageViewControl(), here);
     EXPECT_TRUE(window().isWorkspaceShown()) << "the selector left Home on screen";
     EXPECT_EQ(host().shown(), second);
+}
+
+// An open image chosen in the command palette is gone to: it is the active one, and its workspace is shown, from
+// another workspace as from Home.
+TEST_F(Workspaces, AnOpenImageChosenInThePaletteIsGoneTo)
+{
+    ImageViewControl* const there = openView(QStringLiteral("workspaces-palette-there"));
+    ASSERT_NE(there, nullptr);
+    const QString first = host().ids().front();
+    const QString second = newWorkspace();
+    ImageViewControl* const here = openView(QStringLiteral("workspaces-palette-here"));
+    ASSERT_NE(here, nullptr);
+    ASSERT_EQ(host().shown(), second);
+    const auto choose = [](ImageViewControl& view) {
+        core().commands().refresh();
+        const bool ran = core().commands().run(QStringLiteral("view:") + QString::fromUtf8(view.getUniqueName()));
+        settle();
+        return ran;
+    };
+
+    ASSERT_TRUE(choose(*there)) << "the palette offers no entry of the open image";
+    EXPECT_EQ(core().viewService().getActiveImageViewControl(), there);
+    EXPECT_TRUE(window().isWorkspaceShown());
+    EXPECT_EQ(host().shown(), first) << "the palette made the image active without showing its workspace";
+
+    window().showHome();
+    settle();
+    ASSERT_TRUE(choose(*here));
+    EXPECT_EQ(core().viewService().getActiveImageViewControl(), here);
+    EXPECT_TRUE(window().isWorkspaceShown()) << "the palette left Home on screen";
+    EXPECT_EQ(host().shown(), second);
+}
+
+// A workspace in a window of its own answers the main window's shortcuts - the catalogue's and the shell's - as the
+// main window does: it is no floating task.
+TEST_F(Workspaces, AWorkspacesOwnWindowAnswersTheWindowsShortcuts)
+{
+    ImageViewControl* const stays = openView(QStringLiteral("workspaces-keys-main"));
+    ASSERT_NE(stays, nullptr);
+    const QString second = newWorkspace();
+    ImageViewControl* const away = openView(QStringLiteral("workspaces-keys-away"));
+    ASSERT_NE(away, nullptr);
+    runShellAction(shellIds::kMoveWorkspaceToNewWindow);
+    an::ui::observatory::WorkspaceWindow* const holder = window().workspaceWindow(second);
+    ASSERT_NE(holder, nullptr);
+    ASSERT_TRUE(an::tests::app::activateWindow(*holder));
+    away->setFocus(Qt::OtherFocusReason);
+    QCoreApplication::processEvents();
+    ASSERT_EQ(QApplication::activeWindow(), holder);
+
+    QAction* const zoom = core().actions().action(ids::kZoom100);
+    QAction* const apply = window().shellActions().action(shellIds::kApplyTask);
+    ASSERT_NE(zoom, nullptr);
+    ASSERT_NE(apply, nullptr);
+    QSignalSpy zoomed(zoom, &QAction::triggered);
+    QSignalSpy applied(apply, &QAction::triggered);
+    QWidget* const focused = QApplication::focusWidget() != nullptr ? QApplication::focusWidget() : holder;
+    QTest::keyClick(focused, Qt::Key_0, Qt::ControlModifier);
+    QTest::keyClick(focused, Qt::Key_Return, Qt::ControlModifier);
+    settle();
+    EXPECT_EQ(zoomed.count(), 1) << "Ctrl+0 of the catalogue did not act in the workspace's window";
+    EXPECT_EQ(applied.count(), 1) << "Ctrl+Enter of the shell did not act in the workspace's window";
+
+    ASSERT_TRUE(an::tests::app::activateWindow(window()));
 }
 
 // Group All Images, Split All Images and Fit Images To Window act on the workspace on screen and leave the other as it

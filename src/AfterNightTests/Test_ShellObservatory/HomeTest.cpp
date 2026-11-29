@@ -8,6 +8,7 @@
 
 #include "ObservatoryWindowCase.h"
 
+#include "chrome/ConsoleDrawer.h"
 #include "pages/HomePage.h"
 #include "pages/ProjectHomePage.h"
 #include "projects/ProjectFlows.h"
@@ -33,6 +34,11 @@
 #include "services/RecentFilesModel.h"
 #include "views/ViewService.h"
 
+// The console's header names the logger's levels without including it.
+#include <AfterNightPlatform/Logging.h>
+
+#include "controls/LogViewerControl.h"
+
 #include <AfterNightConsumerRuntime/EngineSession.h>
 #include <AfterNightConsumerRuntime/ImageAsset.h>
 #include <AfterNightConsumerRuntime/OperationScope.h>
@@ -50,6 +56,7 @@
 #include <QFileDialog>
 #include <QFileInfo>
 #include <QLineEdit>
+#include <QPlainTextEdit>
 #include <QMenu>
 #include <QMessageBox>
 #include <QMimeData>
@@ -506,6 +513,60 @@ TEST_F(Home, TheRecentImagesAndSequencesAreSearchedSortedAndShownAsAGridOrAList)
     QTest::mouseClick(grid.gridButton(), Qt::LeftButton);
     grid.sortBox()->setCurrentIndex(grid.sortBox()->findData(DashboardPreferences::RECENT_SORT_RECENT));
     grid.searchField()->clear();
+}
+
+// Ctrl+F on Home with the Session Console's drawer open goes where the focus is: outside the console Home's search
+// takes it, as 1.1's dashboard did; inside the console the console's search opens. Neither key is lost to the other.
+TEST_F(Home, CtrlFGoesToHomeOrToTheConsoleByWhereTheFocusIs)
+{
+    const QString image = writeImage(QStringLiteral("home-ctrl-f.fits"));
+    openFiles({image});
+    showHomeAndSettle();
+    HomeRecentGrid& grid = *home().recentGrid();
+    ASSERT_TRUE(grid.searchField()->isVisible());
+    window().setSessionConsoleVisible(true);
+    QCoreApplication::processEvents();
+    LogViewerControl* const console = window().consoleDrawer()->console();
+    ASSERT_NE(console, nullptr);
+    QAction* search = nullptr;
+    for (QAction* const action : console->findChildren<QAction*>())
+    {
+        if (action->text() == QStringLiteral("Search..."))
+        {
+            search = action;
+        }
+    }
+    ASSERT_NE(search, nullptr);
+    ASSERT_TRUE(an::tests::app::activateWindow(window()));
+
+    home().setFocus(Qt::OtherFocusReason);
+    QCoreApplication::processEvents();
+    QWidget* const onHome = QApplication::focusWidget() != nullptr ? QApplication::focusWidget() : &home();
+    ASSERT_FALSE(console->isAncestorOf(onHome));
+    QTest::keyClick(onHome, Qt::Key_F, Qt::ControlModifier);
+    QCoreApplication::processEvents();
+    EXPECT_TRUE(grid.searchField()->hasFocus()) << "Ctrl+F on Home did not reach Home's search";
+    EXPECT_TRUE(search->isEnabled()) << "Ctrl+F on Home opened the console's search";
+
+    auto* const text = console->findChild<QPlainTextEdit*>();
+    ASSERT_NE(text, nullptr);
+    text->setFocus(Qt::OtherFocusReason);
+    QCoreApplication::processEvents();
+    ASSERT_TRUE(text->hasFocus());
+    QTest::keyClick(text, Qt::Key_F, Qt::ControlModifier);
+    QCoreApplication::processEvents();
+    EXPECT_FALSE(search->isEnabled()) << "Ctrl+F in the console did not open its search";
+    EXPECT_FALSE(grid.searchField()->hasFocus()) << "Ctrl+F in the console went to Home's search";
+
+    for (QWidget* const found : console->findChildren<QWidget*>(QString(), Qt::FindDirectChildrenOnly))
+    {
+        if (QString::fromLatin1(found->metaObject()->className()).contains(QStringLiteral("FindText")))
+        {
+            found->close();
+        }
+    }
+    window().setSessionConsoleVisible(false);
+    QCoreApplication::processEvents();
 }
 
 // The sort box beside the search shows each of its choices whole: its text field holds Recent, Name and Type.
