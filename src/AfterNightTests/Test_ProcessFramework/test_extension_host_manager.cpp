@@ -6941,6 +6941,213 @@ TEST(ExtensionHostManagerTest, AHostedApplyThatSaysNothingForLongerThanTheHeartb
     removeAllNoThrow(temp_root);
 }
 
+// An Apply of a Lite panel lasts as long as the extension takes, as on the full host: the Lite host goes on answering
+// the application while the extension runs, so one call that says nothing for longer than the heartbeat allows - a
+// library's, a subprocess's, a sleep - and never looks whether it was cancelled is not taken for a host that stopped.
+// What it reported before the call is told while it runs, and the SDK calls it makes after it are served.
+TEST(ExtensionHostManagerTest, ExtensionHostLiteApplyThatSaysNothingForLongerThanTheHeartbeatAllowsRunsToItsEnd)
+{
+    const std::filesystem::path host_path = extensionHostLitePathForCurrentAppDir();
+    const std::filesystem::path runtime_root = runtimeRootForCurrentAppDir();
+    const std::filesystem::path bundled_python = repositoryBundledPythonPath();
+    ASSERT_FALSE(host_path.empty()) << "AfterNightExtensionHostLite must be built before this test runs";
+    ASSERT_TRUE(std::filesystem::exists(host_path)) << host_path;
+    ASSERT_TRUE(std::filesystem::exists(runtime_root)) << runtime_root;
+    ASSERT_FALSE(bundled_python.empty()) << "Repository bundled Python runtime must be available for lite managed";
+
+    const auto temp_root = uniqueExtensionRuntimeRootForTest("lite-silent-apply");
+    removeAllNoThrow(temp_root);
+    RemovePathOnExit cleanup{temp_root};
+    std::filesystem::create_directories(temp_root);
+    const auto env_root = temp_root / "env";
+    const auto package_root = temp_root / "lite_silent_apply_ext";
+    std::filesystem::create_directories(package_root);
+    createVirtualEnvironment(bundled_python, env_root);
+
+    // Three heartbeats missed end a session; the extension's one call lasts three times that.
+    constexpr int kHeartbeatMs = 60 * kIpcTimingMultiplier;
+    constexpr int kMissLimit = 3;
+    constexpr int kSilentMs = 3 * kMissLimit * kHeartbeatMs;
+    {
+        std::ofstream out(package_root / "lite_silent_apply_ext.py", std::ios::binary);
+        ASSERT_TRUE(out.is_open());
+        out << "import time\n"
+            << "from afternight.lite import LiteProcessExtension\n\n"
+            << "class LiteSilentApplyExtension(LiteProcessExtension):\n"
+            << "    def get_params(self):\n"
+            << "        return [{'id': 'gain', 'type': 'float', 'default': 1.0, 'min': 0.0, 'max': 2.0}]\n\n"
+            << "    def execute(self, target, src_image, dst_image, params, progress, masks=None, weights=None, "
+            << "output_masks=None):\n"
+            << "        progress.set_text('One long call')\n"
+            << "        # One call that says nothing and never asks whether it was cancelled.\n"
+            << "        time.sleep(" << (kSilentMs / 1000.0) << ")\n"
+            << "        self.settings.set('finished', True)\n";
+    }
+
+    InMemorySettings settings_store;
+    an::ui::extensions::ExtensionSdkService sdk_service(&settings_store.repository());
+    an::ui::extensions::ExtensionHostManager manager;
+    manager.setSdkService(&sdk_service);
+    an::ui::extensions::ExtensionHostLaunchRequest request;
+    request.extension_id = "an.demo.lite.silent_apply";
+    request.sdk_backend = "protocol";
+    request.host_executable = host_path;
+    request.capabilities = {"execute"};
+    request.hosted_panel = true;
+    request.heartbeat_interval_ms = kHeartbeatMs;
+    request.heartbeat_miss_limit = kMissLimit;
+    request.host_arguments = {
+        "--extension-package-root", package_root.string(), "--entry-point",
+        "lite_silent_apply_ext",    "--process-class",     "LiteSilentApplyExtension",
+        "--environment-root",       env_root.string(),     "--runtime-root",
+        runtime_root.string(),      "--stay-alive-ms",     std::to_string(kSilentMs + 8000 * kIpcTimingMultiplier)};
+    const auto prepared = manager.prepareSession(request);
+    an::ui::extensions::ExtensionHostRunningSession running_session;
+    std::string error;
+    ASSERT_TRUE(manager.launchSession(prepared, &running_session, &error)) << error;
+    SessionGuard session_guard{manager, running_session};
+    ASSERT_TRUE(running_session.hosted_panel);
+
+    const auto root = uniqueSharedBufferRootForTest("lite-silent-apply");
+    removeAllNoThrow(root);
+    const RemovePathOnExit remove_root{root};
+    auto source_buffer = makeSourceBuffer(root, running_session.prepared_session.session_id, &error);
+    ASSERT_TRUE(source_buffer.valid()) << error;
+    auto destination_buffer = makeLentOutput(root, source_buffer.descriptor(), "lent-destination",
+                                             an::ui::extensions::SharedBufferRole::Destination, &error);
+    ASSERT_TRUE(destination_buffer.valid()) << error;
+
+    // The host is ready once its panel is described.
+    QElapsedTimer timer;
+    timer.start();
+    while (!running_session.runtime_ready && timer.elapsed() < 8000 * kIpcTimingMultiplier)
+    {
+        QCoreApplication::processEvents(QEventLoop::AllEvents, 1);
+        ASSERT_TRUE(manager.pumpSession(&running_session, 20, &error)) << error;
+    }
+    ASSERT_TRUE(running_session.runtime_ready) << "the Lite host never became ready";
+
+    ASSERT_TRUE(manager.sendExecuteRequest(&running_session, "lite-silent-apply", QCborMap(),
+                                           {source_buffer.descriptor(), destination_buffer.descriptor()}, nullptr,
+                                           &error))
+        << error;
+
+    // The session is pumped as the application pumps it, until the Apply ends or the session does.
+    const int completed_before = running_session.completed_request_count;
+    bool told_while_running = false;
+    bool session_stands = true;
+    timer.restart();
+    while (timer.elapsed() < kSilentMs + 6000 * kIpcTimingMultiplier &&
+           running_session.completed_request_count == completed_before)
+    {
+        QCoreApplication::processEvents(QEventLoop::AllEvents, 1);
+        session_stands = manager.pumpSession(&running_session, 20, &error);
+        if (!session_stands)
+        {
+            break;
+        }
+        if (running_session.run_activity.has_value() && running_session.run_activity->running &&
+            running_session.run_activity->text.find("One long call") != std::string::npos)
+        {
+            told_while_running = true;
+        }
+    }
+    ASSERT_TRUE(session_stands) << "the session ended while its extension ran: " << error;
+    EXPECT_GE(timer.elapsed(), kSilentMs) << "the Apply ended before the extension's call did";
+    EXPECT_EQ(running_session.state, an::ui::extensions::ExtensionHostSessionState::Active);
+    ASSERT_GT(running_session.completed_request_count, completed_before) << "the Apply did not end";
+    ASSERT_TRUE(running_session.last_view_commit.has_value()) << "the Apply was not committed";
+    ASSERT_EQ(running_session.last_view_commit->result_buffers.size(), 1u);
+    EXPECT_EQ(running_session.last_view_commit->result_buffers.front().buffer_id, "lent-destination");
+    EXPECT_TRUE(told_while_running) << "what the extension reported was not told while it ran";
+
+    QCborValue finished;
+    ASSERT_TRUE(sdk_service.selectExtensionSetting(request.extension_id, "finished", &finished, false, &error))
+        << error;
+    EXPECT_TRUE(finished.toBool()) << "the extension's run was cut short";
+}
+
+// The run an extension with no interface does at its start is its work, and the Lite host answers the application
+// while it lasts too: a launch that says nothing for longer than the heartbeat allows ends with its work done and the
+// session standing.
+TEST(ExtensionHostManagerTest, ExtensionHostLiteLaunchRunThatSaysNothingForLongerThanTheHeartbeatAllowsRunsToItsEnd)
+{
+    const std::filesystem::path host_path = extensionHostLitePathForCurrentAppDir();
+    const std::filesystem::path runtime_root = runtimeRootForCurrentAppDir();
+    const std::filesystem::path bundled_python = repositoryBundledPythonPath();
+    ASSERT_FALSE(host_path.empty()) << "AfterNightExtensionHostLite must be built before this test runs";
+    ASSERT_TRUE(std::filesystem::exists(host_path)) << host_path;
+    ASSERT_TRUE(std::filesystem::exists(runtime_root)) << runtime_root;
+    ASSERT_FALSE(bundled_python.empty()) << "Repository bundled Python runtime must be available for lite managed";
+
+    const auto temp_root = uniqueExtensionRuntimeRootForTest("lite-silent-launch");
+    removeAllNoThrow(temp_root);
+    RemovePathOnExit cleanup{temp_root};
+    std::filesystem::create_directories(temp_root);
+    const auto env_root = temp_root / "env";
+    const auto package_root = temp_root / "lite_silent_launch_ext";
+    std::filesystem::create_directories(package_root);
+    createVirtualEnvironment(bundled_python, env_root);
+
+    constexpr int kHeartbeatMs = 60 * kIpcTimingMultiplier;
+    constexpr int kMissLimit = 3;
+    constexpr int kSilentMs = 3 * kMissLimit * kHeartbeatMs;
+    {
+        std::ofstream out(package_root / "lite_silent_launch_ext.py", std::ios::binary);
+        ASSERT_TRUE(out.is_open());
+        out << "import time\n"
+            << "from afternight.lite import LiteProcessExtension\n\n"
+            << "class LiteSilentLaunchExtension(LiteProcessExtension):\n"
+            << "    def on_launch(self):\n"
+            << "        # One call that says nothing.\n"
+            << "        time.sleep(" << (kSilentMs / 1000.0) << ")\n"
+            << "        self.settings.set('finished', True)\n";
+    }
+
+    InMemorySettings settings_store;
+    an::ui::extensions::ExtensionSdkService sdk_service(&settings_store.repository());
+    an::ui::extensions::ExtensionHostManager manager;
+    manager.setSdkService(&sdk_service);
+    an::ui::extensions::ExtensionHostLaunchRequest request;
+    request.extension_id = "an.demo.lite.silent_launch";
+    request.sdk_backend = "protocol";
+    request.host_executable = host_path;
+    request.capabilities = {"app"};
+    request.heartbeat_interval_ms = kHeartbeatMs;
+    request.heartbeat_miss_limit = kMissLimit;
+    request.host_arguments = {
+        "--extension-package-root", package_root.string(), "--entry-point",
+        "lite_silent_launch_ext",   "--process-class",     "LiteSilentLaunchExtension",
+        "--environment-root",       env_root.string(),     "--runtime-root",
+        runtime_root.string(),      "--stay-alive-ms",     std::to_string(kSilentMs + 6000 * kIpcTimingMultiplier)};
+    const auto prepared = manager.prepareSession(request);
+    an::ui::extensions::ExtensionHostRunningSession running_session;
+    std::string error;
+    ASSERT_TRUE(manager.launchSession(prepared, &running_session, &error)) << error;
+    SessionGuard session_guard{manager, running_session};
+
+    bool finished = false;
+    bool session_stands = true;
+    QElapsedTimer timer;
+    timer.start();
+    while (!finished && timer.elapsed() < kSilentMs + 6000 * kIpcTimingMultiplier)
+    {
+        QCoreApplication::processEvents(QEventLoop::AllEvents, 1);
+        session_stands = manager.pumpSession(&running_session, 20, &error);
+        if (!session_stands)
+        {
+            break;
+        }
+        QCborValue told;
+        finished = sdk_service.selectExtensionSetting(request.extension_id, "finished", &told, false, nullptr) &&
+                   told.toBool();
+    }
+    ASSERT_TRUE(session_stands) << "the session ended while its extension ran: " << error;
+    EXPECT_TRUE(finished) << "the extension's launch did not end";
+    EXPECT_GE(timer.elapsed(), kSilentMs) << "the launch ended before the extension's call did";
+    EXPECT_EQ(running_session.state, an::ui::extensions::ExtensionHostSessionState::Active);
+}
+
 // An image a Lite panel's execute() commits itself - the one way to give back a result of another size - is that
 // Apply's answer, as on the full host: the application is sent one commit, for the Apply, holding that image, and the
 // session stands. The commit went under a request id of its own and the Apply then committed the lent output too, and

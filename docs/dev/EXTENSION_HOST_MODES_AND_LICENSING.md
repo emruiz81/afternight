@@ -201,7 +201,10 @@ Use `sdk_backend = protocol` when the extension:
 - has AfterNight draw a panel from the parameters it describes (`capabilities.interface: "panel"`), or owns its UI
   in a helper process of its own - PySide6, another Python UI toolkit or a web page there - or has no UI. The Lite
   host is a `QCoreApplication` with one event loop: a widget made in it, in `on_launch()` or later, cannot be shown,
-  and a second Qt application cannot be made in its process. The application's messages and its question
+  and a second Qt application cannot be made in its process. A frame, an Apply and the run of `on_launch()` run on a
+  thread the host starts for them while its own thread answers the application, so a call that lasts long - a
+  library's, a subprocess's - need not report progress to keep the session; what only a process's main thread may do,
+  such as `signal.signal()`, cannot be done there. The application's messages and its question
   (`ui.show_info`, `ui.show_warning`, `ui.show_error`, `ui.confirm`) are shown by the application on either host.
 - does not need AfterNight Engine operations
 

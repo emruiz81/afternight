@@ -3078,7 +3078,13 @@ progress and nothing else was ended as unresponsive with its Apply lost, where t
 on a worker while the window's host answered. A host that shows its window keeps a run the application asks for on the
 GUI thread, the window's frames held for it; the window's own Apply runs on a worker as it did.
 `ExtensionHostManagerTest.AHostedApplyThatSaysNothingForLongerThanTheHeartbeatAllowsRunsToItsEnd`
-(`Test_ProcessFramework`) holds it against the real host.
+(`Test_ProcessFramework`) holds it against the real host. The Lite host does the same for a frame or an Apply of its
+panel and for the extension's own run at its start (`runOffTheSessionThread` in its `main.cpp`): the extension's code
+runs on a thread of its own, and every call of the SDK it makes - each reads or writes the session's socket - is
+handed to the session's thread, which runs it with the interpreter and hands back its result or its error
+(`onTheSessionThread`, the method table's trampoline), so nothing of the session is touched from two threads.
+`ExtensionHostManagerTest.ExtensionHostLiteApplyThatSaysNothingForLongerThanTheHeartbeatAllowsRunsToItsEnd` and
+`.ExtensionHostLiteLaunchRunThatSaysNothingForLongerThanTheHeartbeatAllowsRunsToItsEnd` hold it.
 
 The host states `kHostedPanelCapability` in its hello, and an acknowledgement that states it too
 (`HostedPanelService.h`: `servesHostedPanel`, `showsNativeWindow`) makes it serve a panel the application draws (see
