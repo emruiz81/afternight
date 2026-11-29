@@ -38,7 +38,10 @@
 #include <QString>
 #include <QUuid>
 
+#include <zlib.h>
+
 #include <algorithm>
+#include <limits>
 #include <cstring>
 #include <filesystem>
 #include <optional>
@@ -188,33 +191,14 @@ private:
 /// Bytes as the text a card carries: compressed, then base 64.
 [[nodiscard]] QByteArray textOf(const QByteArray& bytes, const int compressionLevel)
 {
-    return qCompress(bytes, compressionLevel).toBase64();
+    return stepCardText(bytes, compressionLevel);
 }
 
 /// The bytes a card's text carries, or nothing for text that is not what `textOf` writes or that states more than
 /// `mostBytes`.
 [[nodiscard]] std::optional<QByteArray> bytesOf(const QByteArray& text, const std::uint64_t mostBytes)
 {
-    const QByteArray::FromBase64Result decoded =
-        QByteArray::fromBase64Encoding(text, QByteArray::AbortOnBase64DecodingErrors);
-    if (decoded.decodingStatus != QByteArray::Base64DecodingStatus::Ok || decoded.decoded.size() < 4)
-    {
-        return std::nullopt;
-    }
-    // The compressed form opens with the length it expands to, which is checked before anything is expanded.
-    const auto* const head = reinterpret_cast<const unsigned char*>(decoded.decoded.constData());
-    const std::uint64_t stated = (std::uint64_t{head[0]} << 24u) | (std::uint64_t{head[1]} << 16u) |
-                                 (std::uint64_t{head[2]} << 8u) | std::uint64_t{head[3]};
-    if (stated == 0u || stated > mostBytes)
-    {
-        return std::nullopt;
-    }
-    QByteArray bytes = qUncompress(decoded.decoded);
-    if (static_cast<std::uint64_t>(bytes.size()) != stated)
-    {
-        return std::nullopt;
-    }
-    return bytes;
+    return stepCardBytes(text, mostBytes);
 }
 
 /// Appends a field's text as one String property of the image, continued across as many cards as it takes.
@@ -1002,6 +986,63 @@ StepCodecPtr snapshotStepCodec(const StepDurability durability)
 StepCodecPtr xisfStepCodec(const StepCompression compression, const StepDurability durability)
 {
     return std::make_shared<const XisfStepCodec>(outputCompressionOf(compression), durability);
+}
+
+QByteArray stepCardText(const QByteArray& bytes, const int compressionLevel)
+{
+    return qCompress(bytes, compressionLevel).toBase64();
+}
+
+std::optional<QByteArray> stepCardBytes(const QByteArray& text, const std::uint64_t mostBytes, std::uint64_t* inflated)
+{
+    if (inflated != nullptr)
+    {
+        *inflated = 0u;
+    }
+    const QByteArray::FromBase64Result decoded =
+        QByteArray::fromBase64Encoding(text, QByteArray::AbortOnBase64DecodingErrors);
+    if (decoded.decodingStatus != QByteArray::Base64DecodingStatus::Ok || decoded.decoded.size() < 4)
+    {
+        return std::nullopt;
+    }
+    // The compressed form opens with the length it expands to, which is checked before anything is expanded.
+    const auto* const head = reinterpret_cast<const unsigned char*>(decoded.decoded.constData());
+    const std::uint64_t stated = (std::uint64_t{head[0]} << 24u) | (std::uint64_t{head[1]} << 16u) |
+                                 (std::uint64_t{head[2]} << 8u) | std::uint64_t{head[3]};
+    if (stated == 0u || stated > mostBytes)
+    {
+        return std::nullopt;
+    }
+    // The stream is inflated into exactly the length it states: one that would give more is refused when that is
+    // full, so a few kilobytes that state a byte cannot become gigabytes on the way to being refused.
+    const qsizetype streamBytes = decoded.decoded.size() - 4;
+    if (static_cast<std::uint64_t>(streamBytes) > std::numeric_limits<uInt>::max())
+    {
+        return std::nullopt;
+    }
+    QByteArray bytes(static_cast<qsizetype>(stated), Qt::Uninitialized);
+    z_stream stream{};
+    if (inflateInit(&stream) != Z_OK)
+    {
+        return std::nullopt;
+    }
+    // zlib reads its input through a pointer it does not write through.
+    stream.next_in = reinterpret_cast<Bytef*>(const_cast<char*>(decoded.decoded.constData() + 4));
+    stream.avail_in = static_cast<uInt>(streamBytes);
+    stream.next_out = reinterpret_cast<Bytef*>(bytes.data());
+    stream.avail_out = static_cast<uInt>(stated);
+    const int status = inflate(&stream, Z_FINISH);
+    const std::uint64_t given = stream.total_out;
+    (void)inflateEnd(&stream);
+    if (inflated != nullptr)
+    {
+        *inflated = given;
+    }
+    if (status != Z_STREAM_END || given != stated)
+    {
+        return std::nullopt;
+    }
+    return bytes;
 }
 
 } // namespace an::ui::history

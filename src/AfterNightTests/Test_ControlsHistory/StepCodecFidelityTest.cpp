@@ -26,6 +26,7 @@
 #include <AfterNightEngine/Image/RawCameraMetadata.h>
 #include <AfterNightEngine/Image/ValidityDescriptor.h>
 
+#include <QByteArray>
 #include <QProcess>
 #include <QString>
 #include <QStringList>
@@ -35,6 +36,7 @@
 #include <filesystem>
 #include <fstream>
 #include <limits>
+#include <optional>
 #include <stop_token>
 #include <string>
 
@@ -819,6 +821,49 @@ TEST_F(XisfStepCodecBound, AStepReadsFromAFolderThatTakesNoNewFile)
 }
 
 /// What a codec says of itself, which a history names its files and a setting its choice by.
+// A step's record is read from its cards' text no further than the length the text states. A text that states one
+// byte over a stream that gives megabytes is refused once that byte is given - a step comes from a project's folder,
+// which may have come from anyone - and so is one whose stream gives less than it states, one that states more than a
+// record is, and one that is not what the codec writes. What the codec writes reads back.
+TEST(StepCardText, ARecordIsInflatedNoFurtherThanTheLengthItStates)
+{
+    using an::ui::history::stepCardBytes;
+    using an::ui::history::stepCardText;
+    const QByteArray record = QByteArray("the record of a step ").repeated(4096);
+    const QByteArray text = stepCardText(record, 1);
+    std::uint64_t inflated = 0u;
+    const std::optional<QByteArray> read = stepCardBytes(text, std::uint64_t{1} << 20u, &inflated);
+    ASSERT_TRUE(read.has_value());
+    EXPECT_EQ(*read, record);
+    EXPECT_EQ(inflated, static_cast<std::uint64_t>(record.size()));
+
+    const auto stating = [](QByteArray compressed, const std::uint32_t length) {
+        compressed[0] = static_cast<char>((length >> 24u) & 0xFFu);
+        compressed[1] = static_cast<char>((length >> 16u) & 0xFFu);
+        compressed[2] = static_cast<char>((length >> 8u) & 0xFFu);
+        compressed[3] = static_cast<char>(length & 0xFFu);
+        return compressed.toBase64();
+    };
+    // Eight mebibytes of zeros, a few kilobytes compressed, stating one byte.
+    const QByteArray zeros = qCompress(QByteArray(8 * 1024 * 1024, '\0'), 9);
+    ASSERT_LT(zeros.size(), 64 * 1024);
+    EXPECT_FALSE(stepCardBytes(stating(zeros, 1u), std::uint64_t{64} << 20u, &inflated).has_value());
+    EXPECT_LE(inflated, 1u) << "the stream was inflated past the length it states";
+
+    // Stating more than it gives, and more than a record is.
+    EXPECT_FALSE(stepCardBytes(stating(qCompress(record, 1), static_cast<std::uint32_t>(record.size()) + 10u),
+                               std::uint64_t{1} << 20u, &inflated)
+                     .has_value());
+    EXPECT_EQ(inflated, static_cast<std::uint64_t>(record.size()));
+    EXPECT_FALSE(stepCardBytes(text, static_cast<std::uint64_t>(record.size()) - 1u).has_value());
+
+    // Not what the codec writes: no base 64, too short, no stream after the length.
+    EXPECT_FALSE(stepCardBytes(QByteArrayLiteral("not base 64 at all!"), std::uint64_t{1} << 20u).has_value());
+    EXPECT_FALSE(stepCardBytes(QByteArrayLiteral("AAA="), std::uint64_t{1} << 20u).has_value());
+    EXPECT_FALSE(
+        stepCardBytes(stating(QByteArrayLiteral("\x00\x00\x00\x00garbage"), 7u), std::uint64_t{1} << 20u).has_value());
+}
+
 TEST(StepCodecNames, EachCodecStatesItsNameAndItsExtension)
 {
     using an::ui::history::StepCompression;

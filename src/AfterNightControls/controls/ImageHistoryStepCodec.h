@@ -71,9 +71,12 @@
 #include <AfterNightEngine/Core/Status.h>
 #include <AfterNightEngine/IO/ArtifactIdentity.h>
 
+#include <QByteArray>
+
 #include <cstddef>
 #include <cstdint>
 #include <memory>
+#include <optional>
 #include <stop_token>
 #include <string>
 #include <string_view>
@@ -174,5 +177,18 @@ snapshotStepCodec(StepDurability durability = StepDurability::CloseOnly);
 /// XISF image carries is refused.
 [[nodiscard]] AFTERNIGHTCONTROLS_API StepCodecPtr xisfStepCodec(StepCompression compression = StepCompression::Lz4,
                                                                 StepDurability durability = StepDurability::CloseOnly);
+
+/// Bytes as the text an XISF step's card carries: compressed - the length they are, in four bytes, then their zlib
+/// stream - and written in base 64.
+[[nodiscard]] AFTERNIGHTCONTROLS_API QByteArray stepCardText(const QByteArray& bytes, int compressionLevel);
+
+/// The bytes a card's text carries. The stream is inflated no further than the length the text states: a text that
+/// states more than `mostBytes`, that is not what `stepCardText` writes, or whose stream gives more or less than it
+/// states is refused, and one that would give more is refused once the length it states is full. A step comes from
+/// a project's folder, which may have come from anyone.
+///
+/// @param inflated told how many bytes the stream gave before it ended or was refused; may be null.
+[[nodiscard]] AFTERNIGHTCONTROLS_API std::optional<QByteArray>
+stepCardBytes(const QByteArray& text, std::uint64_t mostBytes, std::uint64_t* inflated = nullptr);
 
 } // namespace an::ui::history
