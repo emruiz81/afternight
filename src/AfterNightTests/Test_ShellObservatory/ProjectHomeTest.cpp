@@ -53,6 +53,8 @@
 #include <QFile>
 #include <QFileDialog>
 #include <QFileInfo>
+#include <QScopeGuard>
+#include <QDateTime>
 #include <QImage>
 #include <QLayout>
 #include <QPlainTextEdit>
@@ -594,6 +596,49 @@ TEST_F(ProjectHome, TheNotesAreSavedToNotesMdAndReadBack)
     ASSERT_TRUE(projects().isOpen());
     ASSERT_TRUE(showProjectHome());
     EXPECT_EQ(page().notes()->toPlainText(), QStringLiteral("Red needs a second night."));
+}
+
+// notes.md changed outside AfterNight since the page read or wrote it is read again when Project Home is shown, not
+// overwritten by what the page held.
+TEST_F(ProjectHome, NotesChangedOutsideAreReadAgainWhenThePageIsShown)
+{
+    const QString folder = makeProject(QStringLiteral("Notes outside"));
+    ASSERT_TRUE(showProjectHome());
+    ASSERT_NE(page().notes(), nullptr);
+    page().notes()->setFocus();
+    QTest::keyClicks(page().notes(), QStringLiteral("Written here."));
+    page().saveNotes();
+    {
+        QFile notes(QDir(folder).filePath(QStringLiteral("notes.md")));
+        ASSERT_TRUE(notes.open(QIODevice::WriteOnly | QIODevice::Truncate));
+        ASSERT_GT(notes.write(QByteArray("Edited elsewhere.")), 0);
+        notes.close();
+        ASSERT_TRUE(notes.open(QIODevice::ReadWrite));
+        ASSERT_TRUE(notes.setFileTime(QDateTime::currentDateTime().addSecs(30), QFileDevice::FileModificationTime));
+    }
+    window().showHome();
+    settleProjects();
+    ASSERT_TRUE(showProjectHome());
+    EXPECT_EQ(page().notes()->toPlainText(), QStringLiteral("Edited elsewhere."))
+        << "the page kept what it held over the notes edited elsewhere";
+}
+
+// Notes that cannot be saved say so on their card, rather than being dropped unseen.
+TEST_F(ProjectHome, NotesThatCannotBeSavedSaySo)
+{
+    const QString folder = makeProject(QStringLiteral("Notes unsaved"));
+    ASSERT_TRUE(showProjectHome());
+    ASSERT_NE(page().notes(), nullptr);
+    // A folder stands where the notes' file goes.
+    const QString path = QDir(folder).filePath(QStringLiteral("notes.md"));
+    (void)QFile::remove(path);
+    ASSERT_TRUE(QDir().mkpath(path));
+    const auto removeTheFolder = qScopeGuard([path]() { (void)QDir(path).removeRecursively(); });
+    page().notes()->setFocus();
+    QTest::keyClicks(page().notes(), QStringLiteral("Lost?"));
+    page().saveNotes();
+    EXPECT_TRUE(page().notesSummary().contains(QStringLiteral("could not be saved")))
+        << page().notesSummary().toStdString();
 }
 
 // The storage buttons stand side by side where both fit the side column and one above the other where they do not:

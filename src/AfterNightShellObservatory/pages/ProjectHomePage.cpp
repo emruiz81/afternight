@@ -17,6 +17,9 @@
 #include "theme/ComponentParts.h"
 #include "theme/NightImage.h"
 
+#include <AfterNightPlatform/Logging.h>
+
+#include <QDateTime>
 #include <QDir>
 #include <QEvent>
 #include <QFile>
@@ -147,6 +150,11 @@ public:
     void setSummary(const QString& summary)
     {
         m_summary->setText(summary);
+    }
+
+    [[nodiscard]] QString summary() const
+    {
+        return m_summary->text();
     }
 
 protected:
@@ -537,8 +545,11 @@ struct ProjectHomePage::Impl
     quint64 measurementsAsked = 0;
 
     QPlainTextEdit* notes = nullptr;
+    SectionCard* notesCard = nullptr;
     QTimer notesTimer;
     QString notesFolder;
+    /// When notes.md was last read or written by the page: a later time is an edit made outside AfterNight.
+    QDateTime notesStamp;
     bool loadingNotes = false;
 
     [[nodiscard]] const an::ui::shell::ProjectDocument* project() const
@@ -725,6 +736,7 @@ ProjectHomePage::ProjectHomePage(an::ui::shell::ApplicationCore& core, ImageInte
     right->addWidget(impl.storageCard, 0);
     auto* notesCard = new SectionCard(tr("Notes"), rightColumn);
     notesCard->setSummary(tr("saved with the project"));
+    impl.notesCard = notesCard;
     impl.notes = new QPlainTextEdit(notesCard);
     impl.notes->setObjectName(QStringLiteral("projectHomeNotes"));
     impl.notes->setAccessibleName(tr("Notes"));
@@ -878,11 +890,25 @@ void ProjectHomePage::saveNotes()
     {
         return;
     }
-    QSaveFile file(QDir(impl.notesFolder).filePath(QString::fromLatin1(an::ui::shell::kProjectNotesFileName)));
-    if (file.open(QIODevice::WriteOnly))
+    const QString path = QDir(impl.notesFolder).filePath(QString::fromLatin1(an::ui::shell::kProjectNotesFileName));
+    QSaveFile file(path);
+    const QByteArray text = impl.notes->toPlainText().toUtf8();
+    const bool saved = file.open(QIODevice::WriteOnly) && file.write(text) == text.size() && file.commit();
+    if (!saved)
     {
-        (void)file.write(impl.notes->toPlainText().toUtf8());
-        (void)file.commit();
+        // Said where the notes are, and kept in the page: the next keystroke tries again.
+        LOG_WARNING("The project's notes could not be saved to '{}': {}", QDir::toNativeSeparators(path).toStdString(),
+                    file.errorString().toStdString());
+        if (impl.notesCard != nullptr)
+        {
+            impl.notesCard->setSummary(tr("could not be saved: %1").arg(file.errorString()));
+        }
+        return;
+    }
+    impl.notesStamp = QFileInfo(path).lastModified();
+    if (impl.notesCard != nullptr)
+    {
+        impl.notesCard->setSummary(tr("saved with the project"));
     }
 }
 
@@ -1012,6 +1038,11 @@ QAbstractButton* ProjectHomePage::compactHistoryButton() const
 QPlainTextEdit* ProjectHomePage::notes() const
 {
     return m_impl->notes;
+}
+
+QString ProjectHomePage::notesSummary() const
+{
+    return m_impl->notesCard != nullptr ? m_impl->notesCard->summary() : QString();
 }
 
 void ProjectHomePage::resizeEvent(QResizeEvent* event)
@@ -1496,17 +1527,25 @@ void ProjectHomePage::loadNotes()
 {
     Impl& impl = *m_impl;
     const QString folder = impl.core.projects().currentFolder();
+    const QString path = QDir(folder).filePath(QString::fromLatin1(an::ui::shell::kProjectNotesFileName));
     if (folder == impl.notesFolder && !folder.isEmpty())
     {
-        return;
+        // The same project's notes are read again only when notes.md changed outside since the page read or wrote it,
+        // and the person is not writing in them now.
+        const QDateTime changed = QFileInfo(path).lastModified();
+        if (impl.notesTimer.isActive() || !changed.isValid() || changed == impl.notesStamp)
+        {
+            return;
+        }
     }
-    if (impl.notesTimer.isActive())
+    else if (impl.notesTimer.isActive())
     {
         saveNotes();
     }
     impl.notesFolder = folder;
-    QFile file(QDir(folder).filePath(QString::fromLatin1(an::ui::shell::kProjectNotesFileName)));
+    QFile file(path);
     const QString text = file.open(QIODevice::ReadOnly) ? QString::fromUtf8(file.readAll()) : QString();
+    impl.notesStamp = QFileInfo(path).lastModified();
     impl.loadingNotes = true;
     impl.notes->setPlainText(text);
     impl.loadingNotes = false;

@@ -195,6 +195,8 @@ public:
     /// Clean intermediate files...: enabled while the storage shown counts frames a run can make again.
     [[nodiscard]] QAbstractButton* cleanIntermediateButton() const;
     [[nodiscard]] QPlainTextEdit* notes() const;
+    /// What the notes' card says of them: saved with the project, or why they could not be.
+    [[nodiscard]] QString notesSummary() const;
 
     /// The storage of the open project was measured: what the window asks of it - a question about a heavy history.
     void storageMeasured(const an::ui::shell::ProjectStorageReport& report) W_SIGNAL(storageMeasured, report);
