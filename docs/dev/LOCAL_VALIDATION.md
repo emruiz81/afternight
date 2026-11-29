@@ -42,6 +42,7 @@ python build/scripts/tools/check_safety_register.py
 python build/scripts/tools/check_license_headers.py
 python build/scripts/tools/check_markdown_links.py
 python build/scripts/tools/check_signoff.py
+python build/scripts/tools/panel_kinds_reference.py --check
 python build/scripts/tools/generate_skimage_goldens.py check
 python build/scripts/tools/check_consumer_state.py
 python build/scripts/tools/check_consumer_layering.py
@@ -72,7 +73,10 @@ licence a derived file's upstream grants. `--apply` inserts the header a file la
 README and the repository's other root documents - and fails the one that leads to no file. `check_signoff.py` reads
 every commit of `origin/main..HEAD` (`--range` names another) and fails the one whose message holds no
 `Signed-off-by` line of its author and that no later commit of its author signs off; a pull request runs it over its
-own commits (`.github/workflows/signoff.yml`).
+own commits (`.github/workflows/signoff.yml`). `panel_kinds_reference.py --check` fails
+`docs/dev/EXTENSION_PANEL_KINDS.md` when it is not what `Test_ControlsExtensionSeam/data/PanelKinds.txt` generates: a
+change to the record writes the page again with `--write` in the same diff, and the documentation workflow runs the
+check on every pull request.
 
 Run the Python test file paired with every changed script under `build/scripts/tools/`, and with every script
 that imports one. Run clang-format on changed C/C++
