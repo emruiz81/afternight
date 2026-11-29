@@ -75,7 +75,7 @@
 | `theme/AnProxyStyle.h/.cpp` | Global `QProxyStyle` for all standard Qt widgets (~1500 LOC): polish, the palette, the sizes and metrics, and the dispatch to the Observatory painters |
 | `theme/AnProxyStyleObservatory.cpp` | The Observatory painters: how the proxy style draws every standard widget (see [The Observatory look](#the-observatory-look)) |
 | `theme/Elevation.h/.cpp` | A raised part's shadow and edge line: the kept nine-patch images (see [Elevation](#elevation)) |
-| `theme/KddwProxyStyle.h/.cpp` | `QProxyStyle` for KDDockWidgets subsystem (~700 LOC) |
+| `theme/KddwProxyStyle.h/.cpp` | The style of the dock tab strips, and the dock main window's palette |
 | `theme/ObservatoryDock.h/.cpp` | The dock decorations' sizes, layout and painters (see [The dock decorations](#the-dock-decorations-kddwproxystyle-the-an_-views)) |
 | `controls/KDDockWidgetsHelper.h/.cpp` | The dock decorations (`AN_TabBar`, `AN_Stack`, `AN_TitleBar`, `AN_Group`, `AN_FloatingWindow`, `AN_Separator`, `AN_DockButton`), the view factory, a tab's adornment |
 | `controls/DockDropIndicators.h/.cpp` | The dock library's drop indicators and band (`AN_DropIndicators`, `AN_DropBand`) |
@@ -135,18 +135,19 @@ struct RadiusTokens {
 };
 ```
 
-These are the struct's defaults. Every token set - the base sets and every resolution - carries the profile's radii,
+These are the struct's defaults. Every token set - the resolution's base and every resolution - carries the profile's radii,
 which its sizes step fills in: `sm` 6 (small parts: tooltips, palette rows), `md` 8 (controls), `lg` 12 (cards and
 popups), `xl` 16 (sheets); a pill is half its height.
 
 #### LayerTokens
-Five elevation layers derived from background colors:
+The five steps of the surface ladder ([The surface ladder](#the-surface-ladder)), which the background colours are set
+from:
 ```
-surface0 → bgPrimary      (deepest, window background)
-surface1 → bgSurface      (standard surface)
-surface2 → bgCardSecondary (raised panels)
-surface3 → bgCardPrimary   (elevated cards)
-surface4 → bgHover         (highest elevation)
+surface0 → bgPrimary                 (the window's ground)
+surface1 → bgSurface                 (a page, a panel)
+surface2 → bgCard, bgCardPrimary     (a card)
+surface3 → bgCardSecondary, bgInput  (a field, a raised part of a card)
+surface4 → bgHover                   (a hovered part, a popup's rows)
 ```
 
 #### MaterialTokens
@@ -167,16 +168,16 @@ struct TypographyTokens {
 };
 ```
 
-These are the fonts the base sets are made with, from the platform's interface font. The sizes step then sizes the
-type scale by the density ([Density](#density)), in the base sets as in every resolution.
+These are the fonts the resolution's base is made with, from the platform's interface font. The sizes step then sizes
+the type scale by the density ([Density](#density)) in every resolution.
 
 #### MetricTokens
 The sizes of the interface in logical pixels: what a control, a row and a bar are high, the font sizes, a panel's
 padding and gaps, a scroll bar's thickness (`fontBody`, `fontSmall`, `fontCaption`, `control`, `controlSmall`,
 `controlXSmall`, `controlLarge`, `rowTable`, `rowDense`, `rowKeyValue`, `rowSettings`, `rowPalette`, `barTop`, `strip`,
 `statusLine`, `rail`, `pad`, `gap`, `sectionHeader`, `chip`, `tag`, `floatingToolbar`, `scrollBar`). They are the
-density's column; the unresolved base sets (`darkTokens()`, `lightTokens()`) carry the Compact one. See
-[Density](#density).
+density's column; the themes' sets of the default choices (`darkTokens()`, `lightTokens()`) carry the Compact one.
+See [Density](#density).
 
 ### Token Resolution Pipeline
 
@@ -187,7 +188,7 @@ no global, so a test resolves any combination without touching the application's
 choices in force for each theme, resolves both and publishes them. The stages are these:
 
 ```
-Base Tokens (darkTokens / lightTokens: createDarkTokens / createLightTokens, the Compact density's sizes)
+Base Tokens (createBaseTokens: the type scale and the Compact density's sizes; no colour)
        │
        ▼
 Resolve the colours (resolveObservatoryColors: the surface ladder, the accent family,
@@ -227,9 +228,10 @@ The Observatory tokens are held by their own cases in `Test_ThemeSystem`: `Obser
   in; the application puts it in force with `setStyleProfile()` from the style step of `startApplication`, after the
   settings stores open and before the first widget exists. No environment variable starts a shell under another
   profile (`ShellSelection.NoVariableStartsTheShellUnderAnotherProfile`).
-- **A profile is fixed once a widget exists.** A widget is sized and painted under one profile for its life, so
-  `setStyleProfile()` refuses a profile other than the one in force once `QApplication::allWidgets()` is not empty,
-  logs the refusal and returns false. `styleProfile()` answers the profile in force, `Observatory`.
+- **A profile is fixed once a widget exists.** A widget is sized and painted under one profile for its life. One
+  profile exists, in force from the start, so `setStyleProfile()` has none to refuse and returns true; a profile that
+  sized or painted apart from it would be refused once a widget exists. `styleProfile()` answers the profile in force,
+  `Observatory`.
 - **A suite that needs only token values** calls `resolveDesignTokens()` with the choices it means and reads no global.
 - **The tint strength** - `ThemeTintStrength {Off, Subtle, Balanced, Strong}`, `setThemeTintStrength()`, stored as
   `interface/themeTintStrength` (`off`, `subtle`, `balanced`, `strong`; default `balanced`) and read at start with the
@@ -319,7 +321,7 @@ other theme choices. A density is a column of `MetricTokens` (`tokens().metrics`
   own or the base style's, the same in both densities; the drawing is not the density's.
 - **The type scale follows the density.** The body and the third heading are `fontBody`, the caption `fontCaption`,
   the first two headings 24 and 17 in both, every heading semibold; the font is the platform's interface font, the one
-  the base sets' body is, with tabular figures; the monospace is the first of Cascadia Mono, Cascadia Code and Consolas
+  the resolution base's body is, with tabular figures; the monospace is the first of Cascadia Mono, Cascadia Code and Consolas
   the platform has, or its own monospace, at `fontBody`. Sizes are set as points at the 96 logical dots per inch Qt 6
   presents to an application, which is the same size, so that code that makes a font from another by its point size
   keeps working. The application's font is the body.
@@ -640,8 +642,7 @@ application's style, and the library gives its tab strips a style of its own (on
 
 Each part paints in the Observatory look through the painters of `theme/ObservatoryDock.h`, handed over in one line at
 the top of its paint event, as the proxy style does ([The Observatory look](#the-observatory-look)). `KddwProxyStyle`
-draws a tab strip through its strip code and keeps its other overrides - the title bar, the separator, the buttons, the
-group frame - for the dock widgets that are not strips:
+draws a tab strip through its strip code, and hands every other element to the application's style:
 
 - **A tab strip** is `metrics.strip` high (34 / 40), the first surface with a `borderSubtle` hairline under it, which the
   stack paints across the group's width. `AN_TabBar` takes a `KddwProxyStyle` as its style in place of the library's -

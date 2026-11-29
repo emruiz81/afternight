@@ -8,79 +8,19 @@
 #include "theme/AnDesignTokens.h"
 #include "theme/AnProxyStyle.h"
 #include "theme/ObservatoryDock.h"
-#include "theme/PainterGuard.h"
 
 #include <QApplication>
 #include <QPainter>
-#include <QPainterPath>
 #include <QStyleOption>
-#include <QStyleOptionDockWidget>
 #include <QStyleOptionTab>
-#include <QStyleOptionToolButton>
 #include <QTabBar>
 #include <QToolButton>
 
 namespace
 {
 
-using an::ui::PainterGuard;
-
 /// Global raw pointer — the dock main window owns the style via setStyle().
 an::ui::KddwProxyStyle* g_installedKddwStyle = nullptr;
-
-// ── State helpers ──────────────────────────────────────────────────────────
-
-bool isHovered(const QStyleOption* opt)
-{
-    return (opt->state & QStyle::State_MouseOver) && (opt->state & QStyle::State_Enabled);
-}
-
-bool isPressed(const QStyleOption* opt)
-{
-    return (opt->state & QStyle::State_Sunken) && (opt->state & QStyle::State_Enabled);
-}
-
-bool isEnabled(const QStyleOption* opt)
-{
-    return opt->state & QStyle::State_Enabled;
-}
-
-bool isSelected(const QStyleOption* opt)
-{
-    return opt->state & QStyle::State_Selected;
-}
-
-bool isChecked(const QStyleOption* opt)
-{
-    return opt->state & QStyle::State_On;
-}
-
-// ── Widget ancestry check ──────────────────────────────────────────────────
-
-bool isKddwWidget(const QWidget* widget)
-{
-    if (!widget)
-        return false;
-
-    // Walk up ancestry so child controls (for example tab close buttons) are
-    // recognized as part of the KDDW subtree.
-    for (const QWidget* current = widget; current; current = current->parentWidget())
-    {
-        const QString objName = current->objectName();
-        if (objName == QLatin1String("DockTabBar") || objName == QLatin1String("DockTabCornerButton"))
-        {
-            return true;
-        }
-
-        if (current->inherits("KDDockWidgets::QtWidgets::Button"))
-            return true;
-
-        if (current->inherits("KDDockWidgets::QtWidgets::TitleBar"))
-            return true;
-    }
-
-    return false;
-}
 
 } // anonymous namespace
 
@@ -179,74 +119,6 @@ void KddwProxyStyle::drawPrimitive(PrimitiveElement element, const QStyleOption*
     {
         return;
     }
-    switch (element)
-    {
-    case PE_PanelButtonTool:
-        if (isKddwWidget(widget))
-        {
-            drawDockButtonPanel(option, painter, widget);
-            return;
-        }
-        break;
-
-    case PE_Frame:
-    case PE_FrameGroupBox:
-        if (isKddwWidget(widget))
-        {
-            drawDockGroupFrame(option, painter, widget);
-            return;
-        }
-        break;
-
-    case PE_Widget:
-        // KDDW title bar calls PE_Widget before CE_DockWidgetTitle.
-        // Paint the title bar background here.
-        if (widget && widget->inherits("KDDockWidgets::QtWidgets::TitleBar"))
-        {
-            const PainterGuard guard(painter);
-            painter->setPen(Qt::NoPen);
-            painter->setBrush(m_tokens->layers.surface2);
-            painter->drawRect(option->rect);
-            return;
-        }
-        break;
-
-    case PE_IndicatorTabClose:
-        if (isKddwWidget(widget))
-        {
-            const PainterGuard guard(painter);
-            painter->setRenderHint(QPainter::Antialiasing, true);
-
-            const auto& c = m_tokens->colors;
-            const QRectF rect = option->rect;
-
-            QColor xColor = c.textTertiary;
-            if (isPressed(option))
-                xColor = c.statusError;
-            else if (isHovered(option))
-                xColor = c.textPrimary;
-
-            if (isHovered(option) || isPressed(option))
-            {
-                const QColor bgColor = isPressed(option) ? c.bgCardSecondary : c.bgHover;
-                painter->setPen(Qt::NoPen);
-                painter->setBrush(bgColor);
-                painter->drawEllipse(rect.adjusted(1.0, 1.0, -1.0, -1.0));
-            }
-
-            const qreal inset = qMin(rect.width(), rect.height()) * 0.22;
-            const QRectF crossRect = rect.adjusted(inset, inset, -inset, -inset);
-            painter->setPen(QPen(xColor, 1.5, Qt::SolidLine, Qt::RoundCap));
-            painter->drawLine(crossRect.topLeft(), crossRect.bottomRight());
-            painter->drawLine(crossRect.topRight(), crossRect.bottomLeft());
-            return;
-        }
-        break;
-
-    default:
-        break;
-    }
-
     QProxyStyle::drawPrimitive(element, option, painter, widget);
 }
 
@@ -261,44 +133,7 @@ void KddwProxyStyle::drawControl(ControlElement element, const QStyleOption* opt
     {
         return;
     }
-    switch (element)
-    {
-    case CE_DockWidgetTitle:
-        drawDockTitleBar(option, painter, widget);
-        return;
-
-    case CE_Splitter:
-        drawDockSeparator(option, painter, widget);
-        return;
-
-    default:
-        QProxyStyle::drawControl(element, option, painter, widget);
-        return;
-    }
-}
-
-// ════════════════════════════════════════════════════════════════════════════
-// drawComplexControl
-// ════════════════════════════════════════════════════════════════════════════
-
-void KddwProxyStyle::drawComplexControl(ComplexControl control, const QStyleOptionComplex* option, QPainter* painter,
-                                        const QWidget* widget) const
-{
-    switch (control)
-    {
-    case CC_ToolButton:
-        if (isKddwWidget(widget))
-        {
-            drawDockToolButton(option, painter, widget);
-            return;
-        }
-        break;
-
-    default:
-        break;
-    }
-
-    QProxyStyle::drawComplexControl(control, option, painter, widget);
+    QProxyStyle::drawControl(element, option, painter, widget);
 }
 
 // ════════════════════════════════════════════════════════════════════════════
@@ -513,165 +348,6 @@ std::optional<int> KddwProxyStyle::observatoryStyleHint(StyleHint hint, const QW
     default:
         return std::nullopt;
     }
-}
-
-// ════════════════════════════════════════════════════════════════════════════
-// Private drawing helpers
-// ════════════════════════════════════════════════════════════════════════════
-
-// ── Title Bar ──────────────────────────────────────────────────────────────
-
-void KddwProxyStyle::drawDockTitleBar(const QStyleOption* option, QPainter* painter, const QWidget* widget) const
-{
-    const auto* dwOpt = qstyleoption_cast<const QStyleOptionDockWidget*>(option);
-    if (!dwOpt)
-    {
-        QProxyStyle::drawControl(CE_DockWidgetTitle, option, painter, widget);
-        return;
-    }
-
-    const PainterGuard guard(painter);
-    painter->setRenderHint(QPainter::Antialiasing, true);
-
-    const auto& c = m_tokens->colors;
-    const auto& layers = m_tokens->layers;
-
-    // ── Background: subtle gradient from elevated to base surface ───────
-    {
-        QLinearGradient gradient(option->rect.topLeft(), option->rect.bottomLeft());
-        gradient.setColorAt(0.0, layers.surface2);
-        gradient.setColorAt(1.0, layers.surface1);
-        painter->setPen(Qt::NoPen);
-        painter->setBrush(gradient);
-        painter->drawRect(option->rect);
-    }
-
-    // ── Focus underline at bottom edge ─────────────────────────────────
-    {
-        QColor focus = c.borderFocus;
-        focus.setAlpha(68);
-        painter->setPen(QPen(focus, 1));
-        const int y = option->rect.bottom();
-        painter->drawLine(option->rect.left(), y, option->rect.right(), y);
-    }
-
-    // ── Bottom border ──────────────────────────────────────────────────
-    painter->setPen(QPen(c.borderSubtle, 1));
-    painter->drawLine(option->rect.bottomLeft(), option->rect.bottomRight());
-
-    // ── Title text ─────────────────────────────────────────────────────
-    painter->setPen(c.textPrimary);
-    auto titleFont = painter->font();
-    titleFont.setWeight(QFont::DemiBold);
-    painter->setFont(titleFont);
-    const QRect textRect = option->rect.adjusted(m_tokens->spacing.sm, 0, -m_tokens->spacing.sm, 0);
-    painter->drawText(textRect, Qt::AlignVCenter | Qt::AlignLeft, dwOpt->title);
-}
-
-// ── Separator ──────────────────────────────────────────────────────────────
-
-void KddwProxyStyle::drawDockSeparator(const QStyleOption* option, QPainter* painter, const QWidget* /*widget*/) const
-{
-    const PainterGuard guard(painter);
-    painter->setRenderHint(QPainter::Antialiasing, true);
-
-    const auto& c = m_tokens->colors;
-    const bool hovered = isHovered(option);
-    const bool horizontal = option->state & QStyle::State_Horizontal;
-
-    // Hover glow
-    if (hovered)
-    {
-        QColor glow = c.borderFocus;
-        glow.setAlpha(22);
-        painter->setPen(Qt::NoPen);
-        painter->setBrush(glow);
-        painter->drawRect(option->rect);
-    }
-
-    // Central groove line
-    const QColor grooveColor = hovered ? c.borderFocus : c.borderSubtle;
-    painter->setPen(Qt::NoPen);
-    painter->setBrush(grooveColor);
-
-    constexpr int grooveThickness = 2;
-    if (horizontal)
-    {
-        const int y = option->rect.center().y() - (grooveThickness / 2);
-        painter->drawRoundedRect(QRectF(option->rect.left() + 6, y, option->rect.width() - 12, grooveThickness), 1.0,
-                                 1.0);
-    }
-    else
-    {
-        const int x = option->rect.center().x() - (grooveThickness / 2);
-        painter->drawRoundedRect(QRectF(x, option->rect.top() + 6, grooveThickness, option->rect.height() - 12), 1.0,
-                                 1.0);
-    }
-}
-
-// ── Tool Button (title bar buttons) ────────────────────────────────────────
-
-void KddwProxyStyle::drawDockToolButton(const QStyleOptionComplex* option, QPainter* painter,
-                                        const QWidget* widget) const
-{
-    // Background panel is handled by PE_PanelButtonTool → drawDockButtonPanel.
-    // Render the icon label through the base proxy.
-    QProxyStyle::drawComplexControl(CC_ToolButton, option, painter, widget);
-}
-
-// ── Button panel (PE_PanelButtonTool for KDDW buttons) ─────────────────────
-
-void KddwProxyStyle::drawDockButtonPanel(const QStyleOption* option, QPainter* painter, const QWidget* /*widget*/) const
-{
-    const PainterGuard guard(painter);
-    painter->setRenderHint(QPainter::Antialiasing, true);
-
-    const auto& c = m_tokens->colors;
-    const auto r = m_tokens->radius.sm;
-
-    QColor bgColor = Qt::transparent;
-    QColor borderColor = Qt::transparent;
-
-    if (isPressed(option))
-    {
-        bgColor = c.bgCardSecondary;
-        borderColor = c.borderPrimary;
-    }
-    else if (isChecked(option))
-    {
-        bgColor = c.bgCardSecondary;
-        borderColor = c.borderPrimary;
-    }
-    else if (isHovered(option))
-    {
-        bgColor = c.bgHover;
-        borderColor = c.borderSubtle;
-    }
-
-    if (bgColor != Qt::transparent)
-    {
-        painter->setPen(QPen(borderColor, 1));
-        painter->setBrush(bgColor);
-        painter->drawRoundedRect(QRectF(option->rect).adjusted(0.5, 0.5, -0.5, -0.5), r, r);
-    }
-}
-
-// ── Group frame ────────────────────────────────────────────────────────────
-
-void KddwProxyStyle::drawDockGroupFrame(const QStyleOption* option, QPainter* painter, const QWidget* /*widget*/) const
-{
-    const PainterGuard guard(painter);
-    painter->setRenderHint(QPainter::Antialiasing, true);
-
-    const auto& c = m_tokens->colors;
-
-    const qreal penWidth = 1.0;
-    const qreal halfPen = penWidth / 2.0;
-    const QRectF rectf = QRectF(option->rect).adjusted(halfPen, halfPen, -halfPen, -halfPen);
-
-    painter->setPen(QPen(c.borderSubtle, penWidth));
-    painter->setBrush(Qt::NoBrush);
-    painter->drawRoundedRect(rectf, m_tokens->radius.sm, m_tokens->radius.sm);
 }
 
 // ════════════════════════════════════════════════════════════════════════════

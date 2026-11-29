@@ -517,6 +517,8 @@ struct ThemeChoices
 [[nodiscard]] AFTERNIGHTCONTROLS_API DesignTokens resolveDesignTokens(const ThemeChoices& choices);
 
 [[nodiscard]] AFTERNIGHTCONTROLS_API const DesignTokens& tokens();
+/// The dark and the light theme's sets of the default choices (`ThemeChoices{}`), resolved once: what a part reads that
+/// keeps one theme's look whatever the choices in force.
 [[nodiscard]] AFTERNIGHTCONTROLS_API const DesignTokens& darkTokens();
 [[nodiscard]] AFTERNIGHTCONTROLS_API const DesignTokens& lightTokens();
 [[nodiscard]] AFTERNIGHTCONTROLS_API const DesignTokens& resolvedDarkTokens();
@@ -585,12 +587,11 @@ AFTERNIGHTCONTROLS_API void setNightMode(bool night);
 /// presents one.
 [[nodiscard]] AFTERNIGHTCONTROLS_API bool isNightMode();
 
-/// Puts a style profile in force and resolves the tokens again. The application sets the profile its shell names once,
-/// before its first widget: a widget is sized and painted under one profile for its life. Once a widget exists, a
-/// profile other than the one in force is refused, and the refusal is logged.
+/// Puts a style profile in force. The application sets the profile its shell names once, before its first widget: a
+/// widget is sized and painted under one profile for its life. One profile exists, `Observatory`, in force from the
+/// start, so there is none to refuse.
 ///
-/// @return whether `profile` is in force when the call returns: true when it already was or has been set, false when
-///         it was refused.
+/// @return whether `profile` is in force when the call returns: always, while one profile exists.
 AFTERNIGHTCONTROLS_API bool setStyleProfile(StyleProfile profile);
 
 /// The style profile in force: `Observatory`, the one the shell names.

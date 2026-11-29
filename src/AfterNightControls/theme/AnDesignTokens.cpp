@@ -8,7 +8,6 @@
 #include "theme/NightImage.h"
 #include "theme/ObservatoryPalette.h"
 
-#include <QApplication>
 #include <QGuiApplication>
 #include <QOperatingSystemVersion>
 #include <QStyleHints>
@@ -657,19 +656,6 @@ QColor semanticColorFromTokens(const an::ui::ThemeVariant themeVariant, const an
     return c.textPrimary;
 }
 
-void refreshLayerAndMaterialMappings(an::ui::DesignTokens& tokenSet)
-{
-    tokenSet.layers.surface0 = tokenSet.colors.bgPrimary;
-    tokenSet.layers.surface1 = tokenSet.colors.bgSurface;
-    tokenSet.layers.surface2 = tokenSet.colors.bgCardSecondary;
-    tokenSet.layers.surface3 = tokenSet.colors.bgCardPrimary;
-    tokenSet.layers.surface4 = tokenSet.colors.bgHover;
-
-    tokenSet.materials.solidSurface = tokenSet.layers.surface1;
-    tokenSet.materials.micaSurface = tokenSet.layers.surface0;
-    tokenSet.materials.acrylicSurface = tokenSet.colors.bgCard;
-}
-
 bool detectNativeBackdropSupport()
 {
 #if defined(Q_OS_WIN)
@@ -713,126 +699,20 @@ an::ui::TypographyTokens createTypographyTokens()
     return typography;
 }
 
-an::ui::DesignTokens createDarkTokens()
+/// What every resolution starts from: the type scale and the default density's sizes, which the resolution sets again
+/// for the density in force. It holds no colour: the resolution sets every one from the profile's tables
+/// (`resolveObservatoryColors`).
+an::ui::DesignTokens createBaseTokens()
 {
     an::ui::DesignTokens tokenSet;
-    auto bg = tokenSet.colors.bg();
-    auto text = tokenSet.colors.text();
-    auto border = tokenSet.colors.border();
-    auto status = tokenSet.colors.status();
-    auto accent = tokenSet.colors.accent();
-    auto effects = tokenSet.colors.effects();
-
-    // Active palette: Modern Slate & Zinc dark. Historical reference palettes
-    // have been removed from the source tree to keep the implementation lean.
-    // Archived variants (VS Code neutral, 2026‑02‑27 balanced dark, original
-    // blue high‑contrast) are now documented externally if needed.
-    bg.primary = QColor(14, 14, 17, 255); // #0E0E11
-    bg.surface = QColor(24, 24, 27, 255); // #18181B
-    bg.card = QColor(39, 39, 42, 220); // #27272A
-    bg.cardPrimary = QColor(39, 39, 42, 240); // #27272A
-    bg.cardSecondary = QColor(31, 31, 34, 220); // #1F1F22
-    bg.input = QColor(31, 31, 34, 255); // #1F1F22
-    bg.hover = QColor(63, 63, 70, 255); // #3F3F46
-
-    text.primary = QColor(244, 244, 245, 255); // #F4F4F5
-    text.secondary = QColor(161, 161, 170, 255); // #A1A1AA
-    text.tertiary = QColor(113, 113, 122, 255); // #71717A
-    text.accent = QColor(147, 197, 253, 255); // #93C5FD
-    text.onAccent = QColor(255, 255, 255, 255);
-
-    border.primary = QColor(255, 255, 255, 25); // ~10% white
-    border.subtle = QColor(255, 255, 255, 12); // ~5% white
-    border.focus = QColor(96, 165, 250, 206); // #60A5FA
-
-    status.success = QColor(52, 211, 153, 255); // #34D399
-    status.warning = QColor(251, 191, 36, 255); // #FBBF24
-    status.error = QColor(248, 113, 113, 255); // #F87171
-    status.info = QColor(96, 165, 250, 255); // #60A5FA
-
-    status.successSoft = withAlpha(status.success, 58);
-    status.warningSoft = withAlpha(status.warning, 58);
-    status.errorSoft = withAlpha(status.error, 58);
-    status.infoSoft = withAlpha(status.info, 58);
-
-    accent.primary = QColor(96, 165, 250, 255); // #60A5FA
-    accent.hover = QColor(147, 197, 253, 255); // #93C5FD
-    accent.pressed = QColor(59, 130, 246, 255); // #3B82F6
-    accent.disabled = QColor(96, 165, 250, 90);
-    accent.pinned = QColor(251, 191, 36, 208);
-    effects.shadowOverlay = QColor(0, 0, 0, 102); // Deeper shadows
-
-    refreshLayerAndMaterialMappings(tokenSet);
-
     tokenSet.typography = createTypographyTokens();
-    // The default density's sizes, which the resolution sets again for the density in force.
     an::ui::resolveObservatorySizes(tokenSet, an::ui::ThemeDensity::Compact);
-
     return tokenSet;
 }
 
-an::ui::DesignTokens createLightTokens()
+const an::ui::DesignTokens& baseTokens()
 {
-    an::ui::DesignTokens tokenSet;
-    auto bg = tokenSet.colors.bg();
-    auto text = tokenSet.colors.text();
-    auto border = tokenSet.colors.border();
-    auto status = tokenSet.colors.status();
-    auto accent = tokenSet.colors.accent();
-    auto effects = tokenSet.colors.effects();
-
-    bg.primary = QColor(250, 250, 250, 255); // #FAFAFA
-    bg.surface = QColor(244, 244, 245, 255); // #F4F4F5
-    bg.card = QColor(255, 255, 255, 240); // #FFFFFF
-    bg.cardPrimary = QColor(255, 255, 255, 248); // #FFFFFF
-    bg.cardSecondary = QColor(244, 244, 245, 236); // #F4F4F5
-    bg.input = QColor(255, 255, 255, 255); // #FFFFFF
-    bg.hover = QColor(228, 228, 231, 255); // #E4E4E7
-
-    text.primary = QColor(24, 24, 27, 255); // #18181B
-    text.secondary = QColor(82, 82, 91, 255); // #52525B
-    text.tertiary = QColor(161, 161, 170, 255); // #A1A1AA
-    text.accent = QColor(29, 78, 216, 255); // #1D4ED8
-    text.onAccent = QColor(255, 255, 255, 255);
-
-    border.primary = QColor(212, 212, 216, 220); // #D4D4D8
-    border.subtle = QColor(228, 228, 231, 180); // #E4E4E7
-    border.focus = QColor(37, 99, 235, 205); // #2563EB
-
-    status.success = QColor(22, 163, 74, 255); // #16A34A
-    status.warning = QColor(217, 119, 6, 255); // #D97706
-    status.error = QColor(220, 38, 38, 255); // #DC2626
-    status.info = QColor(37, 99, 235, 255); // #2563EB
-
-    status.successSoft = withAlpha(status.success, 44);
-    status.warningSoft = withAlpha(status.warning, 44);
-    // Red is perceptually more saturated, so errorSoft uses a slightly
-    // lower alpha (40 vs 44) to keep visual weight comparable to the
-    // other status-soft backgrounds.
-    status.errorSoft = withAlpha(status.error, 40);
-    status.infoSoft = withAlpha(status.info, 44);
-
-    accent.primary = QColor(37, 99, 235, 255); // #2563EB
-    accent.hover = QColor(29, 78, 216, 255); // #1D4ED8
-    accent.pressed = QColor(30, 64, 175, 255); // #1E40AF
-    accent.disabled = QColor(37, 99, 235, 96);
-    accent.pinned = QColor(217, 119, 6, 220); // #D97706
-    effects.shadowOverlay = QColor(0, 0, 0, 25);
-
-    tokenSet.layers.surface0 = tokenSet.colors.bgPrimary;
-    tokenSet.layers.surface1 = tokenSet.colors.bgSurface;
-    tokenSet.layers.surface2 = tokenSet.colors.bgCardSecondary;
-    tokenSet.layers.surface3 = tokenSet.colors.bgCardPrimary;
-    tokenSet.layers.surface4 = tokenSet.colors.bgHover;
-
-    tokenSet.materials.solidSurface = tokenSet.layers.surface1;
-    tokenSet.materials.micaSurface = tokenSet.layers.surface0;
-    tokenSet.materials.acrylicSurface = tokenSet.colors.bgCard;
-
-    tokenSet.typography = createTypographyTokens();
-    // The default density's sizes, which the resolution sets again for the density in force.
-    an::ui::resolveObservatorySizes(tokenSet, an::ui::ThemeDensity::Compact);
-
+    static const an::ui::DesignTokens tokenSet = createBaseTokens();
     return tokenSet;
 }
 
@@ -977,13 +857,6 @@ constexpr std::array<std::pair<an::ui::ThemePreset, an::ui::ThemePresetParts>, 6
      {an::ui::ThemeAccentFamily::Teal, an::ui::ThemeSurfaceTintFamily::Mint, an::ui::ThemeTintStrength::Subtle}},
 }};
 
-/// Whether a widget exists in the process: a profile is fixed once one does.
-bool anyWidgetExists()
-{
-    return qobject_cast<QApplication*>(QCoreApplication::instance()) != nullptr &&
-           !QApplication::allWidgets().isEmpty();
-}
-
 } // anonymous namespace
 
 namespace an::ui
@@ -991,13 +864,13 @@ namespace an::ui
 
 const DesignTokens& darkTokens()
 {
-    static const DesignTokens tokenSet = createDarkTokens();
+    static const DesignTokens tokenSet = resolveDesignTokens(ThemeChoices{.theme = ThemeVariant::Dark});
     return tokenSet;
 }
 
 const DesignTokens& lightTokens()
 {
-    static const DesignTokens tokenSet = createLightTokens();
+    static const DesignTokens tokenSet = resolveDesignTokens(ThemeChoices{.theme = ThemeVariant::Light});
     return tokenSet;
 }
 
@@ -1013,7 +886,7 @@ DesignTokens resolveDesignTokens(const ThemeChoices& choices)
         resolvedChoices.tintStrength = ThemeTintStrength::Off;
     }
     const bool dark = resolvedChoices.theme == ThemeVariant::Dark;
-    DesignTokens resolved = dark ? darkTokens() : lightTokens();
+    DesignTokens resolved = baseTokens();
     resolveObservatoryColors(resolved, resolvedChoices);
     resolved.materials = resolvedMaterials(resolved, dark, choices.nativeBackdrop);
     resolveObservatorySizes(resolved, choices.density);
@@ -1327,18 +1200,9 @@ bool isNightMode()
 
 bool setStyleProfile(const StyleProfile profile)
 {
-    if (profile == styleProfile())
-    {
-        return true;
-    }
-    if (anyWidgetExists())
-    {
-        LOG_WARNING("The {} style profile is refused: widgets exist under the {} profile, which stays in force",
-                    styleProfileLabel(profile), styleProfileLabel(styleProfile()));
-        return false;
-    }
+    // The one profile is in force from the start, and the tokens resolved under it: there is no other to put in force
+    // and none to refuse. A profile that sizes or paints apart from it would be refused here once a widget exists.
     g_styleProfile.store(static_cast<int>(profile));
-    refreshTokens();
     return true;
 }
 

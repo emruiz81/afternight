@@ -810,20 +810,6 @@ void AnProxyStyle::polish(QWidget* widget)
         header->setFont(m_tokens->typography.heading3);
     }
 
-    // Set QToolTip palette and make the window translucent so
-    // the rounded corners don't show black rectangular artifacts.
-    if (widget->inherits("QTipLabel"))
-    {
-        QPalette pal = widget->palette();
-        pal.setColor(QPalette::ToolTipBase, m_tokens->colors.bgCardPrimary);
-        pal.setColor(QPalette::ToolTipText, m_tokens->colors.textPrimary);
-        widget->setPalette(pal);
-        widget->setAttribute(Qt::WA_TranslucentBackground, true);
-
-        // Add margins to make room for the shadow
-        widget->setContentsMargins(0, 0, 3, 3);
-    }
-
     // ── Process-shell card (QFrame#anProcessShellCard) ──────────────────────
     // Promote NoFrame → StyledPanel so PE_Frame is invoked; the card
     // drawing is handled there (elevated surface + rounded border).

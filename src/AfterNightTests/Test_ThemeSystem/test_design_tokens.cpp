@@ -198,6 +198,17 @@ double contrastRatio(const QColor& a, const QColor& b)
 
 } // anonymous namespace
 
+// The themes' sets are the profile's resolution of the default choices: no colour of an earlier look is left in them,
+// so a part that reads them - the lens, the transfer curve - paints in the profile's look.
+TEST(ThemeSystemDesignTokens, DesignTokens_TheThemesSetsAreTheDefaultChoicesResolved)
+{
+    EXPECT_TRUE(an::ui::darkTokens() == an::ui::resolveDesignTokens(an::ui::ThemeChoices{}))
+        << "the dark set is not the default choices resolved";
+    EXPECT_TRUE(an::ui::lightTokens() ==
+                an::ui::resolveDesignTokens(an::ui::ThemeChoices{.theme = an::ui::ThemeVariant::Light}))
+        << "the light set is not the default choices resolved";
+}
+
 TEST(ThemeSystemDesignTokens, DesignTokens_DarkThemeHasCorrectBgPrimary)
 {
     EXPECT_EQ(an::ui::darkTokens().colors.bgPrimary, QColor(14, 14, 17, 255));
@@ -221,8 +232,8 @@ TEST(ThemeSystemDesignTokens, DesignTokens_LayerSurfacesMapToCoreColorRoles)
     const auto& dark = an::ui::darkTokens();
     EXPECT_EQ(dark.layers.surface0, dark.colors.bgPrimary);
     EXPECT_EQ(dark.layers.surface1, dark.colors.bgSurface);
-    EXPECT_EQ(dark.layers.surface2, dark.colors.bgCardSecondary);
-    EXPECT_EQ(dark.layers.surface3, dark.colors.bgCardPrimary);
+    EXPECT_EQ(dark.layers.surface2, dark.colors.bgCardPrimary);
+    EXPECT_EQ(dark.layers.surface3, dark.colors.bgCardSecondary);
     EXPECT_EQ(dark.layers.surface4, dark.colors.bgHover);
 }
 
