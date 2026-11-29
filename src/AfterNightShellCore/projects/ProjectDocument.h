@@ -33,6 +33,7 @@
 #include <cstddef>
 #include <QByteArray>
 #include <QDateTime>
+#include <QJsonObject>
 #include <QString>
 
 #include <cstdint>
@@ -160,6 +161,20 @@ struct ProjectIntegration
 };
 
 /// What a project's document states.
+/// What a project's file states that this AfterNight does not read - members a later one added - kept with the
+/// document it was read into, to be written back where it was. It is no part of what the document says: two documents
+/// differ not by it.
+struct ProjectDocumentKept
+{
+    /// The file's object as it was read; empty for a document made here.
+    QJsonObject stored;
+
+    [[nodiscard]] bool operator==(const ProjectDocumentKept& /*other*/) const noexcept
+    {
+        return true;
+    }
+};
+
 struct ProjectDocument
 {
     QString id;
@@ -181,6 +196,9 @@ struct ProjectDocument
 
     std::vector<ProjectIntegration> integrations;
     QDateTime lastOpened;
+
+    /// What the file stated that this AfterNight does not read, written back where it was.
+    ProjectDocumentKept kept;
 
     [[nodiscard]] bool operator==(const ProjectDocument&) const = default;
 };

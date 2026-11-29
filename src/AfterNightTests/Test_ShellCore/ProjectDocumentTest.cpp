@@ -146,6 +146,56 @@ TEST(ProjectDocument, RoundTrip)
     EXPECT_FALSE(bareRead.document->object.has_value());
 }
 
+// What a later AfterNight states that this one does not read - a member at the document's top, or in an image, a
+// workspace, one of its views, a floating view or an integration, added as `locked` and `floating` were - is kept: it
+// is written back where it was, whatever this one changes of the members it reads, and never makes two documents
+// differ.
+TEST(ProjectDocument, MembersALaterVersionAddedAreWrittenBackWhereTheyWere)
+{
+    QJsonObject stored = storedObject(fullDocument());
+    stored.insert(QStringLiteral("tint"), QStringLiteral("blue"));
+    const auto addTo = [](QJsonObject& holder, const char* array, const int index, const char* member) {
+        QJsonArray entries = holder.value(QLatin1String(array)).toArray();
+        QJsonObject entry = entries.at(index).toObject();
+        entry.insert(QString::fromLatin1(member), QJsonObject{{QStringLiteral("later"), true}});
+        entries.replace(index, entry);
+        holder.insert(QString::fromLatin1(array), entries);
+    };
+    addTo(stored, "images", 1, "colourTag");
+    addTo(stored, "workspaces", 0, "accent");
+    {
+        QJsonArray workspaces = stored.value(QLatin1String("workspaces")).toArray();
+        QJsonObject first = workspaces.at(0).toObject();
+        addTo(first, "views", 0, "zoom");
+        workspaces.replace(0, first);
+        stored.insert(QStringLiteral("workspaces"), workspaces);
+    }
+    addTo(stored, "floating", 0, "geometry");
+    addTo(stored, "integrations", 0, "colour");
+
+    const ProjectDocumentRead read = an::ui::shell::parseProjectDocument(bytesOf(stored));
+    ASSERT_TRUE(read.isRead()) << read.why.toStdString();
+    EXPECT_EQ(*read.document, fullDocument()) << "what this build does not read made the documents differ";
+    // A change of the members it reads, as an opening makes, keeps the others.
+    ProjectDocument changed = *read.document;
+    changed.lastOpened = changed.lastOpened.addDays(1);
+    changed.workspaces.front().name = QStringLiteral("Renamed");
+    const QJsonObject written = QJsonDocument::fromJson(an::ui::shell::formatProjectDocument(changed)).object();
+
+    EXPECT_EQ(written.value(QLatin1String("tint")).toString(), QStringLiteral("blue")) << "a member at the top went";
+    const auto keptIn = [](const QJsonObject& holder, const char* array, const int index, const char* member) {
+        return holder.value(QLatin1String(array)).toArray().at(index).toObject().value(QLatin1String(member));
+    };
+    EXPECT_TRUE(keptIn(written, "images", 1, "colourTag").isObject()) << "an image's member went";
+    EXPECT_TRUE(keptIn(written, "workspaces", 0, "accent").isObject()) << "a workspace's member went";
+    const QJsonObject firstWorkspace = written.value(QLatin1String("workspaces")).toArray().at(0).toObject();
+    EXPECT_EQ(firstWorkspace.value(QLatin1String("name")).toString(), QStringLiteral("Renamed"));
+    EXPECT_TRUE(keptIn(firstWorkspace, "views", 0, "zoom").isObject()) << "a view's member went";
+    EXPECT_TRUE(keptIn(written, "floating", 0, "geometry").isObject()) << "a floating view's member went";
+    EXPECT_TRUE(keptIn(written, "integrations", 0, "colour").isObject()) << "an integration's member went";
+    EXPECT_FALSE(keptIn(written, "images", 0, "colourTag").isObject()) << "a member was written where it was not";
+}
+
 // The file states what it is: the format's name and its version, and the compression by the name a setting states it.
 TEST(ProjectDocument, TheFileStatesItsFormatItsVersionAndItsMembersByName)
 {

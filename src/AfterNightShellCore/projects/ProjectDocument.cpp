@@ -558,6 +558,8 @@ ProjectDocumentRead parseProjectDocument(const QByteArray& bytes)
     {
         return invalid(problem);
     }
+    // Everything the file states is kept, so what this AfterNight does not read is written back where it was.
+    document.kept.stored = stored;
     ProjectDocumentRead read;
     read.document = std::move(document);
     return read;
@@ -594,9 +596,36 @@ QString checkProjectDocument(const ProjectDocument& document)
     return problemOf(document);
 }
 
+/// The object of an array of a stored object whose member `key` is `value`; empty when none is.
+[[nodiscard]] QJsonObject storedEntry(const QJsonObject& holder, const char* array, const char* key,
+                                      const QString& value)
+{
+    for (const QJsonValue& entry : holder.value(QLatin1String(array)).toArray())
+    {
+        if (entry.isObject() && entry.toObject().value(QLatin1String(key)).toString() == value)
+        {
+            return entry.toObject();
+        }
+    }
+    return {};
+}
+
+/// A stored object as it was, with the members this AfterNight reads written over it.
+[[nodiscard]] QJsonObject over(QJsonObject kept, const QJsonObject& known)
+{
+    for (auto member = known.begin(); member != known.end(); ++member)
+    {
+        kept.insert(member.key(), member.value());
+    }
+    return kept;
+}
+
 QByteArray formatProjectDocument(const ProjectDocument& document)
 {
-    QJsonObject stored;
+    // What the file stated is written back, the members this AfterNight reads over it: one a later AfterNight added
+    // stays where it was - at the top, or in the image, workspace, view or integration of the same identity.
+    const QJsonObject& kept = document.kept.stored;
+    QJsonObject stored = kept;
     stored.insert(QStringLiteral("format"), QString::fromLatin1(kProjectFormat));
     stored.insert(QStringLiteral("version"), kProjectVersion);
     stored.insert(QStringLiteral("id"), document.id);
@@ -605,39 +634,44 @@ QByteArray formatProjectDocument(const ProjectDocument& document)
     stored.insert(QStringLiteral("origin"), originName(document.origin));
     stored.insert(QStringLiteral("object"),
                   document.object.has_value()
-                      ? QJsonValue(QJsonObject{{QStringLiteral("name"), document.object->name},
-                                               {QStringLiteral("source"), sourceName(document.object->source)}})
+                      ? QJsonValue(over(kept.value(QLatin1String("object")).toObject(),
+                                        QJsonObject{{QStringLiteral("name"), document.object->name},
+                                                    {QStringLiteral("source"), sourceName(document.object->source)}}))
                       : QJsonValue(QJsonValue::Null));
     stored.insert(QStringLiteral("history"),
-                  QJsonObject{{QStringLiteral("compression"), compressionName(document.historyCompression)}});
+                  over(kept.value(QLatin1String("history")).toObject(),
+                       QJsonObject{{QStringLiteral("compression"), compressionName(document.historyCompression)}}));
 
     QJsonArray images;
     for (const ProjectImage& image : document.images)
     {
-        images.append(QJsonObject{{QStringLiteral("id"), image.id},
-                                  {QStringLiteral("path"), image.path},
-                                  {QStringLiteral("relativePath"), image.relativePath},
-                                  {QStringLiteral("kind"), kindName(image.kind)},
-                                  {QStringLiteral("lastOpened"), image.lastOpened.isNull()
-                                                                     ? QJsonValue(QJsonValue::Null)
-                                                                     : QJsonValue(timeText(image.lastOpened))}});
+        images.append(over(storedEntry(kept, "images", "id", image.id),
+                           QJsonObject{{QStringLiteral("id"), image.id},
+                                       {QStringLiteral("path"), image.path},
+                                       {QStringLiteral("relativePath"), image.relativePath},
+                                       {QStringLiteral("kind"), kindName(image.kind)},
+                                       {QStringLiteral("lastOpened"), image.lastOpened.isNull()
+                                                                          ? QJsonValue(QJsonValue::Null)
+                                                                          : QJsonValue(timeText(image.lastOpened))}}));
     }
     stored.insert(QStringLiteral("images"), images);
 
     QJsonArray workspaces;
     for (const ProjectWorkspace& workspace : document.workspaces)
     {
+        const QJsonObject keptWorkspace = storedEntry(kept, "workspaces", "id", workspace.id);
         QJsonArray views;
         for (const ProjectWorkspaceView& view : workspace.views)
         {
-            views.append(
-                QJsonObject{{QStringLiteral("image"), view.image}, {QStringLiteral("dockWidget"), view.dockWidget}});
+            views.append(over(
+                storedEntry(keptWorkspace, "views", "image", view.image),
+                QJsonObject{{QStringLiteral("image"), view.image}, {QStringLiteral("dockWidget"), view.dockWidget}}));
         }
-        workspaces.append(QJsonObject{{QStringLiteral("id"), workspace.id},
-                                      {QStringLiteral("name"), workspace.name},
-                                      {QStringLiteral("views"), views},
-                                      {QStringLiteral("last"), workspace.last},
-                                      {QStringLiteral("locked"), workspace.locked}});
+        workspaces.append(over(keptWorkspace, QJsonObject{{QStringLiteral("id"), workspace.id},
+                                                          {QStringLiteral("name"), workspace.name},
+                                                          {QStringLiteral("views"), views},
+                                                          {QStringLiteral("last"), workspace.last},
+                                                          {QStringLiteral("locked"), workspace.locked}}));
     }
     stored.insert(QStringLiteral("workspaces"), workspaces);
 
@@ -645,16 +679,18 @@ QByteArray formatProjectDocument(const ProjectDocument& document)
     for (const ProjectWorkspaceView& view : document.floatingViews)
     {
         floating.append(
-            QJsonObject{{QStringLiteral("image"), view.image}, {QStringLiteral("dockWidget"), view.dockWidget}});
+            over(storedEntry(kept, "floating", "image", view.image),
+                 QJsonObject{{QStringLiteral("image"), view.image}, {QStringLiteral("dockWidget"), view.dockWidget}}));
     }
     stored.insert(QStringLiteral("floating"), floating);
 
     QJsonArray integrations;
     for (const ProjectIntegration& integration : document.integrations)
     {
-        integrations.append(QJsonObject{{QStringLiteral("id"), integration.id},
-                                        {QStringLiteral("name"), integration.name},
-                                        {QStringLiteral("folder"), integration.folder}});
+        integrations.append(over(storedEntry(kept, "integrations", "id", integration.id),
+                                 QJsonObject{{QStringLiteral("id"), integration.id},
+                                             {QStringLiteral("name"), integration.name},
+                                             {QStringLiteral("folder"), integration.folder}}));
     }
     stored.insert(QStringLiteral("integrations"), integrations);
     stored.insert(QStringLiteral("lastOpened"), timeText(document.lastOpened));
