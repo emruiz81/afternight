@@ -17,6 +17,7 @@
 #include <QByteArray>
 #include <QDateTime>
 #include <QDir>
+#include <QSemaphore>
 #include <QElapsedTimer>
 #include <QFile>
 #include <QFileInfo>
@@ -28,6 +29,7 @@
 #include <cstdint>
 #include <filesystem>
 #include <map>
+#include <atomic>
 #include <memory>
 #include <optional>
 #include <set>
@@ -762,6 +764,58 @@ TEST_F(ProjectHistory, MoveInKeepsEveryStep)
     ASSERT_TRUE(tracker.undoStep());
     ASSERT_TRUE(settleRestore(tracker));
     expectSameStep(before[1], stepStateOf(*view.image));
+}
+
+// A view closed while its steps move into a home leaves the move to finish: every step ends in the home and its index,
+// none is lost with the history's own directory, and the home is given back only once the last has moved.
+TEST_F(ProjectHistory, AViewClosedWhileItsStepsMoveInKeepsEveryStep)
+{
+    FakeHistoryView view;
+    view.image = makeImage(session(), 8, 6, 1, baseOf(0u));
+    auto tracker = std::make_unique<ImageHistoryTracker>(view, session(), nullptr, temporary());
+    tracker->registerInitialStep("opened");
+    constexpr std::size_t kEdits = 5u;
+    for (std::size_t step = 1u; step <= kEdits; ++step)
+    {
+        ASSERT_TRUE(edit(*tracker, view, baseOf(step), "Edit " + std::to_string(step)));
+    }
+    tracker->waitAllAsyncJobsDone();
+    const std::filesystem::path own = fsPath(QString::fromStdString(tracker->snapshotDirectory()));
+    std::set<std::string> names;
+    for (const std::filesystem::directory_entry& entry : std::filesystem::directory_iterator(own))
+    {
+        names.insert(entry.path().filename().string());
+    }
+    ASSERT_EQ(names.size(), kEdits + 1u);
+
+    // The move is held after its first step, and the view closes then.
+    struct Hold
+    {
+        QSemaphore firstMoved;
+        QSemaphore goOn;
+        std::atomic<bool> held{false};
+    };
+    auto hold = std::make_shared<Hold>();
+    tracker->enterHome(home(), StepsMove::Move, {}, [hold](const std::uint64_t, const std::uint64_t) {
+        if (!hold->held.exchange(true))
+        {
+            hold->firstMoved.release();
+            hold->goOn.acquire();
+        }
+    });
+    ASSERT_TRUE(pumpUntil([&hold]() { return hold->firstMoved.available() > 0; })) << "the move never began";
+    tracker.reset();
+    hold->goOn.release();
+
+    ASSERT_TRUE(waitForClosingHistories(homeDirectory(), 30000)) << "the history behind the view never closed";
+    const std::filesystem::path there = fsPath(homeDirectory());
+    for (const std::string& name : names)
+    {
+        EXPECT_TRUE(std::filesystem::exists(there / name)) << name << " was lost with the history's own directory";
+    }
+    const std::optional<HistoryIndex> index = readHistoryIndex(homeDirectory());
+    ASSERT_TRUE(index.has_value());
+    EXPECT_EQ(index->steps.size(), kEdits + 1u) << "the home's index does not list every step";
 }
 
 // A step whose file cannot go into the home - here the home holds a folder under its name - is counted among the

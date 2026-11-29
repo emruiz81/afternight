@@ -498,13 +498,64 @@ public:
         }
         const QString directory = qtPathOf(home);
         const std::uint64_t owner = detail::noteHistoryClosing(directory);
-        QThreadPool::globalInstance()->start([self = shared_from_this(), directory, owner]() {
-            self->m_Queue.finish();
-            self->writeIndex(true);
-            std::error_code ignored;
-            std::filesystem::remove_all(self->m_OwnDirectory, ignored);
-            detail::noteHistoryClosed(directory, owner);
-        });
+        {
+            // A move into the home under way ends first - the steps not yet moved would go with the history's own
+            // directory - and closes the history behind the view as it ends.
+            std::lock_guard lock(m_Mutex);
+            if (m_Moving)
+            {
+                m_CloseWhenMoved = true;
+                m_ClosingDirectory = directory;
+                m_ClosingOwner = owner;
+                return;
+            }
+        }
+        QThreadPool::globalInstance()->start(
+            [self = shared_from_this(), directory, owner]() { self->finishClosingKept(directory, owner); });
+    }
+
+    /// What closes a kept history behind its view, on a worker: the steps still waiting are written, the index is
+    /// written after the last of them, the history's own directory goes and the home is given back.
+    void finishClosingKept(const QString& directory, const std::uint64_t owner)
+    {
+        m_Queue.finish();
+        writeIndex(true);
+        std::error_code ignored;
+        std::filesystem::remove_all(m_OwnDirectory, ignored);
+        detail::noteHistoryClosed(directory, owner);
+    }
+
+    /// A move of steps into the home begins, before its worker starts.
+    void beginMove()
+    {
+        std::lock_guard lock(m_Mutex);
+        m_Moving = true;
+    }
+
+    /// Whether a move of steps into the home is under way.
+    [[nodiscard]] bool moving() const
+    {
+        std::lock_guard lock(m_Mutex);
+        return m_Moving;
+    }
+
+    /// The move has ended, on its worker: a close that waited for it is made now.
+    void endMove()
+    {
+        QString directory;
+        std::uint64_t owner = 0u;
+        {
+            std::lock_guard lock(m_Mutex);
+            m_Moving = false;
+            if (!m_CloseWhenMoved)
+            {
+                return;
+            }
+            m_CloseWhenMoved = false;
+            directory = m_ClosingDirectory;
+            owner = m_ClosingOwner;
+        }
+        finishClosingKept(directory, owner);
     }
 
     /// Removes the history's own directory if it holds nothing: its steps moved into a home.
@@ -604,6 +655,11 @@ private:
     bool m_IndexOpen = false;
     bool m_IndexClosed = false;
     bool m_Closed = false;
+    // A move of steps into the home under way, and the close behind the view that waits for its end.
+    bool m_Moving = false;
+    bool m_CloseWhenMoved = false;
+    QString m_ClosingDirectory;
+    std::uint64_t m_ClosingOwner = 0u;
     std::set<std::string> m_MadeDirectories;
     std::set<std::string> m_LeftPlaces;
     std::unordered_map<std::uint64_t, std::weak_ptr<void>> m_Prepared;
@@ -729,6 +785,8 @@ struct ImageHistoryTracker::Entry
     an::ui::history::StepsMove move = an::ui::history::StepsMove::Move;
     an::ui::history::IHistoryPlacement::EnterDone done;
     an::ui::history::IHistoryPlacement::MoveProgress progress;
+    /// Whether the view that asked is gone: a move it left behind tells nobody.
+    std::atomic<bool> viewGone{false};
     an::ui::history::HistoryEntry outcome;
     std::stop_source stop;
 };
@@ -1957,6 +2015,7 @@ void ImageHistoryTracker::continueEntry(const std::shared_ptr<Entry>& entry, Hom
 
     const std::shared_ptr<ImageHistoryTracker*> self = m_Self;
     const std::shared_ptr<HistoryStore> store = m_Store;
+    store->beginMove();
     QThreadPool::globalInstance()->start([self, entry, store, moving, home]() {
         const std::stop_token stop = entry->stop.get_token();
         // A step moves once its write has ended, as the file it is: renamed on one volume, copied across volumes,
@@ -2006,12 +2065,14 @@ void ImageHistoryTracker::continueEntry(const std::shared_ptr<Entry>& entry, Hom
             ++moved->stepsMoved;
             moved->stepsCopied += *how == StepFileMove::Copied ? 1u : 0u;
             moved->bytesMoved += snapshot->fileBytes();
-            if (entry->progress)
+            // Told while the view is there to tell; a move its view left behind goes on, unseen.
+            if (entry->progress && !entry->viewGone.load())
             {
                 entry->progress(moved->bytesMoved, total);
             }
         }
         store->reclaimOwnDirectoryIfEmpty();
+        store->endMove();
         QCoreApplication* application = QCoreApplication::instance();
         if (application == nullptr)
         {
@@ -2519,7 +2580,13 @@ ImageHistoryTracker::~ImageHistoryTracker()
     }
     if (m_Entry)
     {
-        m_Entry->stop.request_stop();
+        // A move of the steps into the home under way goes on behind the view, which is no longer told of it: what has
+        // not moved yet would go with the history's own directory. Any other part of the entry stops.
+        m_Entry->viewGone.store(true);
+        if (!m_Store->moving())
+        {
+            m_Entry->stop.request_stop();
+        }
         // What reached the home before the view closed is listed there.
         m_Store->openIndex();
     }
