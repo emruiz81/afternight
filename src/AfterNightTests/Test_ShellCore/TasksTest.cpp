@@ -640,6 +640,13 @@ TEST_F(ViewThumbnailService, AdmittedWithTryAdmitAsAPreview)
     ImageViewControl* view = viewOf(QStringLiteral("refused"));
     ASSERT_NE(view, nullptr);
     an::tests::shellcore::settle();
+    // Every thread is held only when nothing else holds one as the hold is taken: what the view started as it was made
+    // has ended first. Taken beside it, the hold had the threads it left, and the rendering was admitted on the ones
+    // it gave back - about once in forty runs.
+    ASSERT_TRUE(pumpUntil([this]() {
+        const an::consumer::AdmissionSnapshot now = session().admission();
+        return now.previewThreads == 0u && now.otherThreads == 0u;
+    })) << "the session never came to rest";
     std::optional<an::consumer::OperationScope> held;
     {
         an::Result<an::consumer::OperationScope> admitted = session().tryAdmit(
@@ -648,10 +655,17 @@ TEST_F(ViewThumbnailService, AdmittedWithTryAdmitAsAPreview)
         held.emplace(std::move(*admitted));
     }
     const an::consumer::AdmissionSnapshot before = session().admission();
+    ASSERT_EQ(before.otherThreads, before.width) << "the hold left a thread of the session free";
 
     Thumbnails& service = thumbnails();
     service.follow(view);
-    ASSERT_TRUE(pumpUntil([&service]() { return service.telemetry().refused >= 1u; }));
+    const auto counts = [&service]() {
+        const an::ui::shell::ViewThumbnailTelemetry told = service.telemetry();
+        return "started " + std::to_string(told.started) + ", published " + std::to_string(told.published) +
+               ", discarded " + std::to_string(told.discarded) + ", refused " + std::to_string(told.refused) +
+               ", failed " + std::to_string(told.failed);
+    };
+    ASSERT_TRUE(pumpUntil([&service]() { return service.telemetry().refused >= 1u; })) << counts();
     EXPECT_TRUE(service.thumbnail(view).isNull());
     EXPECT_GT(session().admission().refusedBusy, before.refusedBusy);
     EXPECT_EQ(session().admission().queued, 0u) << "a rendering never waits for a thread";
