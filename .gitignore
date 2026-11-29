@@ -59,11 +59,8 @@
 !build/scripts/tools/isolated_sources.txt
 !build/scripts/tools/package_profiles.txt
 !src/AfterNightTests/Test_ShellParity/Capabilities.txt
-!src/AfterNightTests/Test_ShellObservatory/data/*.txt
-!src/AfterNightTests/Test_ProcessFramework/data/*.txt
-!src/AfterNightTests/Test_ImageIntegration/data/*.txt
-!src/AfterNightTests/Test_ExtensionHostNative/data/*.txt
-!src/AfterNightTests/Test_ControlsExtensionSeam/data/*.txt
+# Every suite's records: a record added beside any suite is checked in, never ignored.
+!src/AfterNightTests/*/data/*.txt
 *.mk
 *.tlog
 

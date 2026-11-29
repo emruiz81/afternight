@@ -147,8 +147,8 @@ change; `docs/dev/LOCAL_VALIDATION.md` has the commands and `docs/dev/IMAGE_INTE
 ## The interface's records
 
 What the interface is - its actions and menus, the keys it answers, the processes it registers, what its windows are
-made of - is recorded in nine text files beside the suites that read them, and a case compares each with the running
-product:
+made of - is recorded in twelve text files beside the suites that read them, in each suite's `data/` folder, and a case
+compares each with the running product:
 
 | Record | Holds | Held by |
 |---|---|---|
@@ -161,6 +161,9 @@ product:
 | `Test_ImageIntegration/data/IntegrationPages.txt` | The pages AfterNight 1.1's two levels of tabs in Image Integration reached: the tabs that led to each, the page's name and the class of what it holds | `StageList.HoldsEveryRecordedPage`, which holds the pages the stage list reaches to the same entries |
 | `Test_ShellParity/data/ActionStates.txt` | Whether each action a person reaches from a menu of 1.1 is offered enabled with no image, with one image and on a task's page over it | `ShellScenario.EveryCatalogueActionIsReachableInTheCataloguesState` in `Test_ShellParity`, for every registered shell: its menus show the catalogue's own actions, so the record, not the catalogue, is what a shell's offered state is compared with |
 | `Test_ProcessFramework/data/ProcessShapes.txt` | What the window of every registered process is made of: the framework class it derives from, how its controls and its preview are laid out, its preview checkbox and where the preview view lands, its button box, its selectors of images and channels, its menus, whether its size is fixed and which window hints it changes, what the person marks on a view for it, and every key sequence its own actions and shortcuts carry | `ProcessCensus.EveryProcessStatesItsShape` |
+| `Test_ProcessFramework/data/ProcessSurfaces.txt` | Where every registered process is shown when a shell's presenter takes it - a preview, a mirror or a full page, or a window - and the width of its page's column | `ProcessSurfaces.MatchTheRecord` |
+| `Test_ExtensionHostNative/data/NativeWindowInventory.txt` | The widgets of the native process window's parameter panel, built from each schema of `NativeWindowSchemas.json`, in the order they were made | `NativeWindow.ControlInventoryIsUnchanged` |
+| `Test_ControlsExtensionSeam/data/PanelKinds.txt` | Every kind a description of an extension's panel may hold, each field and the bounds a description is held to, from which `docs/dev/EXTENSION_PANEL_KINDS.md` is generated | `PanelDescription.KindsMatchTheRecord` |
 
 The records exist so that a change which reorganises the interface's code - a part of the window moved to another
 library, the menus built from a table - proves that it changed nothing a person sees
