@@ -537,6 +537,45 @@ TEST_F(CombinationsProcessCase, ImageCompareLeavesTheTargetAndSharesThePreview)
     dropTargets(context(), targets);
 }
 
+// Channel Composition holds the image its first component names, and only while it names it: chosen, that image has
+// the process attached and is its target; another chosen, the first is let go; none chosen, the process holds no image
+// and targets none.
+TEST_F(CombinationsProcessCase, ChannelCompositionHoldsOnlyTheFirstComponentChosen)
+{
+    const CombinationsProcess& under = processNamed("ChannelComposition");
+    Targets targets = openScene(context(), under);
+    // The components are the scene's grey images.
+    ImageViewControl* const first = targets.side("red");
+    ImageViewControl* const other = targets.side("green");
+    ASSERT_NE(first, nullptr);
+    ASSERT_NE(other, nullptr);
+    WindowHandle window = under.open(nullptr);
+    auto* const process = dynamic_cast<TopLevelProcessBaseControl*>(window.get());
+    ASSERT_NE(process, nullptr);
+    auto* const red = window->findChild<QComboBox*>(QStringLiteral("redChannel"));
+    ASSERT_NE(red, nullptr);
+    const std::size_t firstHeld = first->numOfAttachedProcesses();
+    const std::size_t otherHeld = other->numOfAttachedProcesses();
+
+    red->setCurrentText(QString::fromStdString(first->getUniqueName()));
+    QCoreApplication::processEvents();
+    EXPECT_EQ(process->processTarget(), first);
+    EXPECT_EQ(first->numOfAttachedProcesses(), firstHeld + 1u);
+
+    red->setCurrentText(QString::fromStdString(other->getUniqueName()));
+    QCoreApplication::processEvents();
+    EXPECT_EQ(process->processTarget(), other);
+    EXPECT_EQ(first->numOfAttachedProcesses(), firstHeld) << "the image no longer chosen still holds the process";
+    EXPECT_EQ(other->numOfAttachedProcesses(), otherHeld + 1u);
+
+    red->setCurrentText(NO_IMAGE_STR);
+    QCoreApplication::processEvents();
+    EXPECT_EQ(process->processTarget(), nullptr) << "with no first component the process still targets an image";
+    EXPECT_EQ(other->numOfAttachedProcesses(), otherHeld) << "the image no longer chosen still holds the process";
+    window.reset();
+    dropTargets(context(), targets);
+}
+
 // The second selector offers the views of the target's size and no other.
 TEST_F(CombinationsProcessCase, ImageCompareOffersOnlyViewsOfTheTargetsSize)
 {

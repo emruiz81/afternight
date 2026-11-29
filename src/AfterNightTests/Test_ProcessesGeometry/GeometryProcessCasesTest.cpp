@@ -2267,6 +2267,44 @@ TEST_F(GeometryProcessCase, SplitAndMergeCfaCarryNoWorldCoordinateCards)
     dropView(context(), target);
 }
 
+// Merge CFA holds the image its first plane names, and only while it names it: another chosen, the first is let go;
+// none chosen, the process holds no image and targets none.
+TEST_F(GeometryProcessCase, MergeCfaHoldsOnlyTheFirstPlaneChosen)
+{
+    std::vector<ViewHandle> planes;
+    for (const char* name : {"plane-a", "plane-b"})
+    {
+        std::optional<an::consumer::ImageAsset> asset = an::tests::viewer::makeAsset<float>(
+            session(), 8u, 6u, Channels::Grey, [](std::uint32_t, std::uint32_t, std::uint32_t) { return 0.25f; });
+        ASSERT_TRUE(asset.has_value());
+        planes.push_back(assetView(std::move(*asset), name));
+        activate(context(), *planes.back());
+    }
+    WindowHandle merge(new MergeCFAProcess());
+    merge->setAttribute(Qt::WA_DeleteOnClose, false);
+    auto* const process = dynamic_cast<TopLevelProcessBaseControl*>(merge.get());
+    ASSERT_NE(process, nullptr);
+    ImageViewControl* const first = planes[0].get();
+    ImageViewControl* const other = planes[1].get();
+    const std::size_t firstHeld = first->numOfAttachedProcesses();
+    const std::size_t otherHeld = other->numOfAttachedProcesses();
+
+    setComboText(*merge, "cfa0Selector", QString::fromStdString(first->getUniqueName()));
+    EXPECT_EQ(process->processTarget(), first);
+    EXPECT_EQ(first->numOfAttachedProcesses(), firstHeld + 1u);
+    setComboText(*merge, "cfa0Selector", QString::fromStdString(other->getUniqueName()));
+    EXPECT_EQ(process->processTarget(), other);
+    EXPECT_EQ(first->numOfAttachedProcesses(), firstHeld) << "the plane no longer chosen still holds the process";
+    setComboText(*merge, "cfa0Selector", NO_IMAGE_STR);
+    EXPECT_EQ(process->processTarget(), nullptr) << "with no first plane the process still targets an image";
+    EXPECT_EQ(other->numOfAttachedProcesses(), otherHeld) << "the plane no longer chosen still holds the process";
+    merge.reset();
+    for (ViewHandle& plane : planes)
+    {
+        dropView(context(), plane);
+    }
+}
+
 // Merge CFA asked to run with a plane it cannot find says what is missing.
 TEST_F(GeometryProcessCase, MergeCfaWithAPlaneMissingSaysSo)
 {

@@ -66,6 +66,10 @@ public:
 
     virtual void changeTargetViewControl(ImageViewControl* control);
 
+    /// Lets the target go: the process holds no image, listens to none and tells the presenter it targets none. For a
+    /// process whose target is the image an input of its names - its first component - when that input names none.
+    void releaseTargetViewControl();
+
     // View control listener callbacks
     void onImageRenamed(ImageViewControl* ctrl) override;
 

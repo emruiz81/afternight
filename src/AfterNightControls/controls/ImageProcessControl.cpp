@@ -417,6 +417,21 @@ void ImageProcessControl::changeTargetViewControl(ImageViewControl* control)
     onViewControlChanged(old, m_image_view_control);
 }
 
+void ImageProcessControl::releaseTargetViewControl()
+{
+    if (m_image_view_control == nullptr)
+    {
+        return;
+    }
+    m_image_view_control->detachProcess(*this);
+    ImageViewControl* const old = m_image_view_control;
+    setViewControl(nullptr);
+    updateWindowTitle();
+    showTargetInMirror(false);
+    notifyTargetChanged(nullptr);
+    onViewControlChanged(old, nullptr);
+}
+
 void ImageProcessControl::onImageRenamed(ImageViewControl* ctrl)
 {
     updateWindowTitle();
@@ -455,7 +470,7 @@ void ImageProcessControl::onImageUpdated(ImageViewControl* ctrl)
 
 void ImageProcessControl::onViewControlChanged(ImageViewControl* oldCtrl, ImageViewControl* newCtrl)
 {
-    if (m_SupportTargetViewControlSelection && !isViewControlSupported(newCtrl))
+    if (m_SupportTargetViewControlSelection && newCtrl != nullptr && !isViewControlSupported(newCtrl))
     {
         closeForUnsupportedTarget(*newCtrl);
     }

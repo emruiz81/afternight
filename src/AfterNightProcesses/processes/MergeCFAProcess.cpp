@@ -321,6 +321,11 @@ void MergeCFAProcess::validateSelectedImages()
     {
         changeTargetViewControl(firstView);
     }
+    else if (firstView == nullptr && m_image_view_control != nullptr)
+    {
+        // The image no input names any more is let go: the process holds none until one is chosen.
+        releaseTargetViewControl();
+    }
     const bool ready =
         missing.isEmpty() && firstView != nullptr && firstView == m_image_view_control && firstView->hasImage();
     setMissingInputs(missing);
