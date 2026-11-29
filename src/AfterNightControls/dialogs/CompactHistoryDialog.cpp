@@ -78,6 +78,8 @@ struct CompactHistoryDialog::Impl
     bool compacting = false;
     std::size_t compacted = 0;
     std::uint64_t freed = 0;
+    /// The images' compactions refused in the compaction under way.
+    std::size_t refused = 0;
 };
 
 CompactHistoryDialog::CompactHistoryDialog(std::vector<CompactHistoryImage> images, Operation plan, Operation compact,
@@ -335,6 +337,7 @@ void CompactHistoryDialog::compactAll()
     impl.compacting = true;
     impl.compacted = 0;
     impl.freed = 0;
+    impl.refused = 0;
     for (QWidget* part : {static_cast<QWidget*>(impl.lastSteps), static_cast<QWidget*>(impl.steps),
                           static_cast<QWidget*>(impl.currentState), static_cast<QWidget*>(impl.setAside),
                           static_cast<QWidget*>(impl.unlistedBox), static_cast<QWidget*>(impl.compactButton)})
@@ -359,11 +362,32 @@ void CompactHistoryDialog::compactAll()
             return;
         }
         emit self->compacted(static_cast<quint64>(ended.freed));
-        self->accept();
+        if (ended.refused == 0u)
+        {
+            self->accept();
+            return;
+        }
+        // A compaction refused is said, and the choices are offered again: the dialog stays.
+        ended.compacting = false;
+        for (QWidget* part : {static_cast<QWidget*>(ended.lastSteps), static_cast<QWidget*>(ended.steps),
+                              static_cast<QWidget*>(ended.currentState), static_cast<QWidget*>(ended.setAside),
+                              static_cast<QWidget*>(ended.unlistedBox), static_cast<QWidget*>(ended.compactButton)})
+        {
+            part->setEnabled(true);
+        }
+        ended.frees->setText(
+            tr("%n image's history could not be compacted: it is open in a view, or its record could not be written. "
+               "The others freed %1.",
+               nullptr, static_cast<int>(ended.refused))
+                .arg(sizeText(ended.freed)));
     };
     for (const CompactHistoryImage& image : impl.images)
     {
-        impl.compact(image.id, what, [landed](const history::HistoryCompactionResult& result) {
+        impl.compact(image.id, what, [self, landed](const history::HistoryCompactionResult& result) {
+            if (!result.ok && self)
+            {
+                ++self->m_impl->refused;
+            }
             landed(result.ok ? result.bytesFreed : 0u);
         });
     }

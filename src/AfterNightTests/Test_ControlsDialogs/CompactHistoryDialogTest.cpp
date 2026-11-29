@@ -172,6 +172,42 @@ TEST(CompactHistoryDialog, CompactCompactsEveryImageAsChosenAndSaysWhatWasFreed)
     EXPECT_EQ(dialog.result(), QDialog::Accepted);
 }
 
+// A compaction refused - the history is open in a view, or its index could not be rewritten - is said, not counted as
+// done: the dialog stays open, says how many could not be compacted, offers its choices again, and tells what the
+// others freed.
+TEST(CompactHistoryDialog, ACompactionRefusedIsSaidAndTheDialogStays)
+{
+    Operations operations;
+    const CompactHistoryDialog::Operation compactAllButTheSecond =
+        [&operations](const QString& imageId, const HistoryCompaction& what, CompactHistoryDialog::Done done) {
+            operations.compactions.emplace_back(imageId, what);
+            for (const CompactHistoryImage& image : twoImages())
+            {
+                if (image.id == imageId)
+                {
+                    done(imageId == QStringLiteral("b2") ? HistoryCompactionResult{} : planned(image, what));
+                }
+            }
+        };
+    CompactHistoryDialog dialog(twoImages(), operations.plan(), compactAllButTheSecond);
+    dialog.show();
+    QCoreApplication::processEvents();
+    dialog.stepsToKeep()->setValue(3);
+    QCoreApplication::processEvents();
+    QSignalSpy compacted(&dialog, &CompactHistoryDialog::compacted);
+    QTest::mouseClick(dialog.compactButton(), Qt::LeftButton);
+    QCoreApplication::processEvents();
+    ASSERT_EQ(operations.compactions.size(), 2u);
+    EXPECT_TRUE(dialog.isVisible()) << "the dialog closed over a compaction that was refused";
+    EXPECT_NE(dialog.result(), QDialog::Accepted);
+    EXPECT_TRUE(dialog.freesText().contains(QStringLiteral("could not be compacted")))
+        << dialog.freesText().toStdString();
+    EXPECT_TRUE(dialog.compactButton()->isEnabled()) << "the choices are not offered again";
+    ASSERT_EQ(compacted.count(), 1) << "what the others freed was not told";
+    EXPECT_EQ(compacted.front().front().toULongLong(), 9u * 100u * kMegabyte);
+    dialog.close();
+}
+
 // The histories no image of the project lists are offered beside the images' - what they take said, not taken at first
 // - counted in what the dialog frees once taken, and removed by Compact with the images' compaction: the dialog closes
 // once both have answered, saying what the two freed.
