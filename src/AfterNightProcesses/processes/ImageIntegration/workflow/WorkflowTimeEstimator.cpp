@@ -65,29 +65,31 @@ WorkflowTimeEstimator::StageSeconds WorkflowTimeEstimator::estimateStageSeconds(
     constexpr double kStackingTimePerFrame = 0.3;
     constexpr double kDrizzleTimePerFrame = 0.2;
 
+    // A group that may be reused (`skipIfExists`) weighs as one that runs: whether the output on disk is still the
+    // group's is its stage's to find out, from the identity stamped in it, and a group whose output is there is made
+    // again when that is stale. Weighed as nothing, a rerun that restacks sat near its end for the whole restack; one
+    // that reuses moves through the stage at once.
+
     // 1. Master Generation
     if (manifest.biasStage.has_value())
     {
         for (const auto& group : manifest.biasStage->groups)
         {
-            if (!group.skipIfExists)
-                seconds.bias += group.inputFiles.size() * kIntegrationTimePerFrame;
+            seconds.bias += group.inputFiles.size() * kIntegrationTimePerFrame;
         }
     }
     if (manifest.darkStage.has_value())
     {
         for (const auto& group : manifest.darkStage->groups)
         {
-            if (!group.skipIfExists)
-                seconds.dark += group.inputFiles.size() * kIntegrationTimePerFrame;
+            seconds.dark += group.inputFiles.size() * kIntegrationTimePerFrame;
         }
     }
     if (manifest.flatStage.has_value())
     {
         for (const auto& group : manifest.flatStage->groups)
         {
-            if (!group.skipIfExists)
-                seconds.flat += group.inputFiles.size() * kIntegrationTimePerFrame;
+            seconds.flat += group.inputFiles.size() * kIntegrationTimePerFrame;
         }
     }
 
@@ -105,9 +107,6 @@ WorkflowTimeEstimator::StageSeconds WorkflowTimeEstimator::estimateStageSeconds(
     // 4. Integration (Normalization + Stacking + Drizzle)
     for (const auto& group : manifest.integrationGroups)
     {
-        if (group.skipIfExists)
-            continue;
-
         seconds.lightsStacking += group.lightFiles.size() * kStackingTimePerFrame;
         if (!group.normalizationReferenceFrames.empty())
         {

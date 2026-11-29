@@ -1807,7 +1807,9 @@ floated as a window keeps its page. Its stages are always a list, and a run is a
   among the stages its manifest names, the stage's name, and how far the whole has come - the stages passed and the
   share of the one on its way, each stage weighing the seconds the run is expected to spend in it
   (`workflowStageWeights`, from `WorkflowTimeEstimator::estimateStageSeconds`), so that a run that spends nine tenths
-  of its time registering is not half done as it starts to. The view computes it, holds it from going back, and tells
+  of its time registering is not half done as it starts to. A group that may be reused weighs as one that runs: its
+  stage finds out from the stamped identity whether the output on disk is still the group's, and a rerun whose change
+  restacked groups weighed as nothing sat near 99 % for the whole restack. The view computes it, holds it from going back, and tells
   it; the launch makes it the run state of the process the run was launched from - "Step 5/9: Registration", 58 % -
   which is what a shell's rail, a task's header and the jobs' table say of the run without knowing what a workflow is.
   The time left is the time taken scaled by what is left, said only after ten seconds and a twentieth of the way.

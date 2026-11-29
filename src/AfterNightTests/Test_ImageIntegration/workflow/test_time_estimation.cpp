@@ -64,6 +64,34 @@ TEST(WorkflowTimeEstimator, RegistrationEstimateIsDominatedByStarDetection)
     EXPECT_EQ(WorkflowTimeEstimator::estimateTotalSeconds(manifest), 105);
 }
 
+// A group that may be reused weighs as one that runs: whether the master on disk is still the group's is the stage's to
+// find out, from the identity stamped in it, and a change - the rejection, say - restacks a group whose output is
+// there. Weighed as nothing, its stage was a hundredth of the run, and the whole sat near 99 % through the restack.
+TEST(WorkflowTimeEstimator, AGroupThatMayBeReusedWeighsAsOneThatRuns)
+{
+    WorkflowManifest manifest;
+    WorkflowManifest::CalibrationStage biasStage;
+    WorkflowManifest::CalibrationStage::Group bias;
+    for (int i = 0; i < 100; ++i)
+    {
+        bias.inputFiles.emplace_back("bias.fit");
+    }
+    bias.skipIfExists = true;
+    biasStage.groups.push_back(bias);
+    manifest.biasStage = biasStage;
+    WorkflowManifest::IntegrationGroup stack;
+    for (int i = 0; i < 100; ++i)
+    {
+        stack.lightFiles.emplace_back(QStringLiteral("light.fit"));
+    }
+    stack.skipIfExists = true;
+    manifest.integrationGroups.push_back(stack);
+
+    const WorkflowTimeEstimator::StageSeconds seconds = WorkflowTimeEstimator::estimateStageSeconds(manifest);
+    EXPECT_DOUBLE_EQ(seconds.bias, 5.0) << "a master that may be reused weighed nothing";
+    EXPECT_DOUBLE_EQ(seconds.lightsStacking, 30.0) << "a stack that may be reused weighed nothing";
+}
+
 TEST(WorkflowTimeEstimator, FormatsDurationCorrectly)
 {
     EXPECT_EQ(WorkflowTimeEstimator::formatDuration(45), "45s");
