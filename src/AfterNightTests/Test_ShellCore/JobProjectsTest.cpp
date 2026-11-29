@@ -11,6 +11,7 @@
 
 #include "projects/JobProjects.h"
 #include "projects/ProjectService.h"
+#include "services/IntegrationJobs.h"
 
 #include "ShellCoreTestSupport.h"
 
@@ -586,4 +587,56 @@ TEST_F(JobProjectsCase, TheHistoriesNoImageListsAreNamedAndRemovedWhenAsked)
     EXPECT_EQ(after.unlistedHistoryBytes, 0u);
     EXPECT_TRUE(after.unlistedHistories.isEmpty());
     EXPECT_EQ(after.historyBytes, report.historyBytes);
+}
+
+// The integration jobs are read from the application's session database and, while a project is open, from the
+// project's, in its integration folder, named by the project.
+TEST_F(JobProjectsCase, TheIntegrationJobsAreReadFromTheApplicationsDatabaseAndTheOpenProjects)
+{
+    const QString application = QDir(m_root.path()).filePath(QStringLiteral("application.db"));
+    EXPECT_EQ(an::ui::shell::integrationJobPlaces(application, *m_service),
+              (std::vector<an::ui::shell::IntegrationJobPlace>{{application, QString()}}));
+
+    ProjectCreateRequest request;
+    request.name = QStringLiteral("Veil Nebula");
+    request.location = m_root.path();
+    const ProjectOutcome made = m_service->create(request);
+    ASSERT_TRUE(made.ok()) << made.why.toStdString();
+    const QString database =
+        QDir(m_service->currentFolder()).filePath(QStringLiteral("integration/image_integration_sessions.db"));
+    EXPECT_EQ(an::ui::shell::integrationJobPlaces(application, *m_service),
+              (std::vector<an::ui::shell::IntegrationJobPlace>{{application, QString()},
+                                                               {database, QStringLiteral("Veil Nebula")}}));
+}
+
+// A job is held by the Image Integration open on its session in the same database - however the path is written -
+// and by none other; the jobs that run now are those of the ones whose run is on its way, with what they report.
+TEST(IntegrationJobs, AJobIsHeldByTheIntegrationOnItsSessionAndRunsWhileItsRunDoes)
+{
+    QTemporaryDir root;
+    ASSERT_TRUE(root.isValid());
+    const QString first = QDir(root.path()).filePath(QStringLiteral("a/image_integration_sessions.db"));
+    const QString second = QDir(root.path()).filePath(QStringLiteral("b/image_integration_sessions.db"));
+    std::vector<an::ui::shell::OpenIntegration> open(3);
+    open[0].databasePath = first;
+    open[0].session = QStringLiteral("M31");
+    open[1].databasePath = second;
+    open[1].session = QStringLiteral("M31");
+    open[1].run = an::ui::runningState(QStringLiteral("Stacking"), 0.5);
+    open[2].databasePath = first;
+    open[2].session = QStringLiteral("M33");
+
+    EXPECT_EQ(an::ui::shell::integrationHolding(open, second, QStringLiteral("M31")), std::optional<std::size_t>(1u));
+    EXPECT_EQ(an::ui::shell::integrationHolding(open, QDir::toNativeSeparators(first), QStringLiteral("M33")),
+              std::optional<std::size_t>(2u))
+        << "the same database, written another way";
+    EXPECT_EQ(an::ui::shell::integrationHolding(open, first, QStringLiteral("M42")), std::nullopt);
+    EXPECT_EQ(an::ui::shell::integrationHolding({}, first, QStringLiteral("M31")), std::nullopt);
+
+    EXPECT_EQ(an::ui::shell::integrationJobsUnderway(open),
+              (std::vector<an::ui::shell::IntegrationJobUnderway>{
+                  {second, QStringLiteral("M31"), QStringLiteral("Stacking"), 0.5}}));
+    open[1].run.phase = an::ui::ProcessRunState::Phase::Succeeded;
+    EXPECT_TRUE(an::ui::shell::integrationJobsUnderway(open).empty());
+    EXPECT_FALSE(an::ui::shell::isImageIntegration(nullptr));
 }

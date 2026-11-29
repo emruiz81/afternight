@@ -1900,6 +1900,7 @@ sources Test_ShellCore
     header   src/AfterNightShellCore/views/DockHooks.h
     header   src/AfterNightShellCore/views/DockLayoutOperations.h
     header   src/AfterNightShellCore/tasks/FloatingTaskSize.h
+    header   src/AfterNightShellCore/services/IntegrationJobs.h
     header   src/AfterNightShellCore/tasks/RunEndNotices.h
     header   src/AfterNightTests/fixtures/ScopedNightMode.h
     header   src/AfterNightShellCore/views/WindowCaption.h

@@ -50,6 +50,7 @@
 #include "services/ExtensionService.h"
 #include "services/FileDropHandler.h"
 #include "services/OpenProcessRegistry.h"
+#include "services/IntegrationJobs.h"
 #include "services/ProcessLaunchService.h"
 #include "services/RecentFilesModel.h"
 #include "services/WindowGeometryStore.h"
@@ -2622,17 +2623,12 @@ void ObservatoryWindow::openImageIntegration()
 void ObservatoryWindow::openIntegrationJob(const QString& databasePath, const QString& session)
 {
     // Image Integration keeps one session at a time: the one open shows the job's, or one is opened and shows it.
-    const auto openIntegration = [this]() -> ImageIntegrationProcess* {
-        for (TopLevelProcessBaseControl* process : m_impl->core.openProcesses().snapshot())
-        {
-            if (auto* const integration = dynamic_cast<ImageIntegrationProcess*>(process))
-            {
-                return integration;
-            }
-        }
-        return nullptr;
+    const auto openIntegration = [this]() -> TopLevelProcessBaseControl* {
+        const std::vector<an::ui::shell::OpenIntegration> open =
+            an::ui::shell::openIntegrations(m_impl->core.openProcesses());
+        return open.empty() ? nullptr : open.front().process;
     };
-    ImageIntegrationProcess* integration = openIntegration();
+    TopLevelProcessBaseControl* integration = openIntegration();
     if (integration == nullptr)
     {
         openImageIntegration();
@@ -2642,7 +2638,7 @@ void ObservatoryWindow::openIntegrationJob(const QString& databasePath, const QS
     {
         return;
     }
-    (void)integration->openSession(databasePath, session);
+    (void)an::ui::shell::openIntegrationJob(*integration, databasePath, session);
     if (m_impl->tasks)
     {
         if (const an::ui::shell::Task* const task = m_impl->tasks->model().taskFor(integration))
@@ -2654,17 +2650,14 @@ void ObservatoryWindow::openIntegrationJob(const QString& databasePath, const QS
 
 void ObservatoryWindow::showIntegrationJob(const QString& databasePath, const QString& session)
 {
-    for (TopLevelProcessBaseControl* process : m_impl->core.openProcesses().snapshot())
+    const std::vector<an::ui::shell::OpenIntegration> open =
+        an::ui::shell::openIntegrations(m_impl->core.openProcesses());
+    const std::optional<std::size_t> holding = an::ui::shell::integrationHolding(open, databasePath, session);
+    if (holding.has_value() && m_impl->tasks)
     {
-        auto* const integration = dynamic_cast<ImageIntegrationProcess*>(process);
-        if (integration != nullptr && integration->sessionName() == session &&
-            ImageIntegration::sameSessionDatabase(integration->sessionDatabasePath(), databasePath) && m_impl->tasks)
+        if (const an::ui::shell::Task* const task = m_impl->tasks->model().taskFor(open[*holding].process))
         {
-            if (const an::ui::shell::Task* const task = m_impl->tasks->model().taskFor(integration))
-            {
-                (void)m_impl->tasks->show(task->id);
-            }
-            return;
+            (void)m_impl->tasks->show(task->id);
         }
     }
 }
@@ -2677,15 +2670,10 @@ void ObservatoryWindow::updateIntegrationSources()
         return;
     }
     std::vector<ImageIntegration::IntegrationJobSource> sources;
-    sources.push_back(ImageIntegration::IntegrationJobSource{ImageIntegration::applicationSessionDatabasePath(), {}});
-    const an::ui::shell::ProjectService& projects = impl.core.projects();
-    if (const an::ui::shell::ProjectDocument* const project = projects.current())
+    for (const an::ui::shell::IntegrationJobPlace& place :
+         an::ui::shell::integrationJobPlaces(ImageIntegration::applicationSessionDatabasePath(), impl.core.projects()))
     {
-        const QString database =
-            QDir(projects.currentFolder())
-                .filePath(QString::fromLatin1(an::ui::shell::kProjectIntegrationFolder) + QLatin1Char('/') +
-                          QString::fromLatin1(ImageIntegration::kSessionDatabaseFileName));
-        sources.push_back(ImageIntegration::IntegrationJobSource{database, project->name});
+        sources.push_back(ImageIntegration::IntegrationJobSource{place.databasePath, place.projectName});
     }
     impl.jobs->setSources(std::move(sources));
 }
@@ -2698,16 +2686,11 @@ void ObservatoryWindow::updateRunningIntegrationJobs()
         return;
     }
     std::vector<ImageIntegration::RunningIntegrationJob> running;
-    for (TopLevelProcessBaseControl* process : impl.core.openProcesses().snapshot())
+    for (const an::ui::shell::IntegrationJobUnderway& job :
+         an::ui::shell::integrationJobsUnderway(an::ui::shell::openIntegrations(impl.core.openProcesses())))
     {
-        auto* const integration = dynamic_cast<ImageIntegrationProcess*>(process);
-        if (integration == nullptr || !integration->runState().running())
-        {
-            continue;
-        }
-        const an::ui::ProcessRunState& run = integration->runState();
-        running.push_back(ImageIntegration::RunningIntegrationJob{integration->sessionDatabasePath(),
-                                                                  integration->sessionName(), run.text, run.progress});
+        running.push_back(
+            ImageIntegration::RunningIntegrationJob{job.databasePath, job.session, job.text, job.progress});
     }
     impl.jobs->setRunningJobs(std::move(running));
 }
@@ -4431,7 +4414,7 @@ void ObservatoryWindow::taskRunChanged(const an::ui::shell::TaskId id, const an:
         return;
     }
     const an::ui::ProcessRunState now = task->process->runState();
-    if (dynamic_cast<ImageIntegrationProcess*>(task->process.data()) != nullptr)
+    if (an::ui::shell::isImageIntegration(task->process.data()))
     {
         updateRunningIntegrationJobs();
         if (before.running() && now.ended() && impl.jobs)
