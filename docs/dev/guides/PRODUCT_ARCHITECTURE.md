@@ -1104,7 +1104,10 @@ exported, because a blanket export would pin the layout of classes nothing outsi
 the one exception: the
 freed-memory quarantine sees only the classes compiled into its executable, so the close-during-work cases and the
 companion wiring case compile the viewer's, the statistics windows' and the drawing tools' closures there, with the
-companions' stand-ins in its directory. A test image is a neutral `FixtureImage` made through the `fixtures/engine/`
+companions' stand-ins in its directory. On Windows the quarantine also holds what the product's own libraries
+(`AfterNight*.dll`) free while it is alive - their import of the C runtime's free is pointed at it, as a library's
+frees never reach an executable's operator delete there - so the application's exit cases, which link the shell, see
+a window the shell freed (`ApplicationTeardown.TheQuarantineHoldsWhatTheShellsLibrariesFree`). A test image is a neutral `FixtureImage` made through the `fixtures/engine/`
 adapter (`fixtures/TestImageGenerators.h`). The style plugin, `src/AfterNightStylePlugin/`, ships with the product.
 
 ## Processes (`src/AfterNightProcesses/`)

@@ -8,7 +8,10 @@
 /// object held, so the completion does nothing visible and the case passes whether or not the completion was guarded.
 /// While a quarantine is alive, every block this executable's `operator delete` releases is filled with a poison byte
 /// and kept rather than freed: a pointer read from it is not an address, so following one faults, and no allocation
-/// made during the case reuses the block. The suite replaces the global allocation functions for that reason.
+/// made during the case reuses the block. The suite replaces the global allocation functions for that reason. On
+/// Windows a library frees through its own import of the C runtime's free, which this executable's operator delete
+/// does not reach: while the quarantine is alive the product's libraries (`AfterNight*.dll`) have that import pointed
+/// at it, so a window the shell frees is held too. Elsewhere the libraries' deletes are this executable's already.
 ///
 /// Under the address sanitizer a held block is poisoned through the sanitizer rather than filled - it marks an array's
 /// cookie and reports a write to it - so the first read of a held block is reported by name. Under the thread sanitizer
@@ -55,6 +58,10 @@ public:
 
     /// How many blocks are held; none where `kQuarantineHoldsFreedBlocks` is false.
     [[nodiscard]] std::size_t held() const noexcept;
+
+    /// How many of them the product's own libraries freed, through their own import of the C runtime's free: held on
+    /// Windows alone, where a library's frees do not reach this executable's operator delete.
+    [[nodiscard]] std::size_t heldFromLibraries() const noexcept;
 };
 
 } // namespace an::tests::viewer

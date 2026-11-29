@@ -127,6 +127,28 @@ TEST(ApplicationTeardown, TheWindowTakesItsContextDownAndTheSessionShutsDownClea
     EXPECT_EQ(session.engineSession().state(), an::consumer::SessionState::Closed);
 }
 
+// The quarantine holds what the shell's own libraries free, not only what this executable frees: on Windows a library
+// frees through its own import of the C runtime's free, which this executable's operator delete does not reach, so a
+// window the shell freed was neither poisoned nor kept and a read of it after it went passed unseen. A core made and
+// gone frees its state in the shell core's library.
+TEST(ApplicationTeardown, TheQuarantineHoldsWhatTheShellsLibrariesFree)
+{
+#if !defined(_WIN32)
+    GTEST_SKIP()
+        << "elsewhere the libraries free through this executable's operator delete, which the quarantine holds";
+#else
+    if (!an::tests::viewer::kQuarantineHoldsFreedBlocks)
+    {
+        GTEST_SKIP() << "the quarantine holds nothing here";
+    }
+    const an::tests::viewer::FreedMemoryQuarantine quarantine;
+    {
+        const auto core = std::make_unique<an::ui::shell::ApplicationCore>();
+    }
+    EXPECT_GT(quarantine.heldFromLibraries(), 0u) << "nothing the shell core's library freed was held";
+#endif
+}
+
 // Quitting with the Session Console open. The console is one of the window's children, which the window's base class
 // deletes after the window's own state is gone, so nothing the console signals on its way out may reach that state.
 // The window goes under a quarantine that poisons every block this executable frees and keeps it: a handler that read
@@ -191,16 +213,29 @@ TEST(ApplicationTeardown, ASettingsReadStillWaitingOnThePoolWhenTheApplicationCl
         *answered = settings->select(rate, QStringLiteral("30"));
     });
 
+    // The read is let go once the teardown has begun - the Session Console's drawer goes at the head of the window's
+    // destructor, before the pool is drained and the stores close - rather than after a while.
+    QObject* const drawer = window->findChild<QObject*>(QStringLiteral("observatoryConsoleDrawer"));
+    ASSERT_NE(drawer, nullptr);
+    bool releasedOnce = false;
+    QObject::connect(drawer, &QObject::destroyed, [&release, &releasedOnce]() {
+        if (!releasedOnce)
+        {
+            releasedOnce = true;
+            release.set_value();
+        }
+    });
     ASSERT_TRUE(window->close());
     an::Status shut = an::Status::success();
     {
         const an::tests::viewer::FreedMemoryQuarantine quarantine;
-        std::thread releaser([&release]() {
-            std::this_thread::sleep_for(std::chrono::milliseconds(250));
-            release.set_value();
-        });
         shut = an::ui::stopApplication(std::move(started.shell), session);
-        releaser.join();
+    }
+    EXPECT_TRUE(releasedOnce) << "the teardown never reached the drawer";
+    if (!releasedOnce)
+    {
+        release.set_value();
+        QThreadPool::globalInstance()->waitForDone();
     }
 
     EXPECT_EQ(*answered, QStringLiteral("12")) << "the read did not find the store it asked";
