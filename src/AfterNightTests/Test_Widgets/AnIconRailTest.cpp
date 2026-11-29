@@ -90,20 +90,25 @@ RailItem task(const QString& id, const QString& text, const RailRunPhase phase =
     item.thumbnail = picture(QColor(200, 60, 40));
     item.runPhase = phase;
     item.progress = progress;
+    item.menu = true;
     return item;
 }
 
 /// Home and a workspace, two tasks, the console and the settings.
 std::vector<RailItem> ordinaryRail()
 {
-    return {place(QStringLiteral("home"), QStringLiteral("home"), QStringLiteral("Home"), true),
-            place(QStringLiteral("ws1"), QStringLiteral("images"), QStringLiteral("Workspace 1")),
-            place(QStringLiteral("integration"), QStringLiteral("layers"), QStringLiteral("Integration")),
-            task(QStringLiteral("t1"), QStringLiteral("Curves Transformation - M20_FINAL_PNG_05")),
-            task(QStringLiteral("t2"), QStringLiteral("Non Local Bayes - stacked_3008x3004_Luminance_Caldwell_77"),
-                 RailRunPhase::Running, 42),
-            foot(QStringLiteral("console"), QStringLiteral("terminal"), QStringLiteral("Console")),
-            foot(QStringLiteral("settings"), QStringLiteral("settings"), QStringLiteral("Settings"))};
+    std::vector<RailItem> items{
+        place(QStringLiteral("home"), QStringLiteral("home"), QStringLiteral("Home"), true),
+        place(QStringLiteral("ws1"), QStringLiteral("images"), QStringLiteral("Workspace 1")),
+        place(QStringLiteral("integration"), QStringLiteral("layers"), QStringLiteral("Integration")),
+        task(QStringLiteral("t1"), QStringLiteral("Curves Transformation - M20_FINAL_PNG_05")),
+        task(QStringLiteral("t2"), QStringLiteral("Non Local Bayes - stacked_3008x3004_Luminance_Caldwell_77"),
+             RailRunPhase::Running, 42),
+        foot(QStringLiteral("console"), QStringLiteral("terminal"), QStringLiteral("Console")),
+        foot(QStringLiteral("settings"), QStringLiteral("settings"), QStringLiteral("Settings"))};
+    // A workspace has a menu, as a task has; Home, Integration, the console and the settings have none.
+    items[1].menu = true;
+    return items;
 }
 
 /// A rail shown off screen at its own size, holding the items.
@@ -340,6 +345,25 @@ TEST(Rail, TaskThumbnailTurningArc)
     an::ui::AnimationUtils::setAnimationsEnabled(animations);
 }
 
+// A run that stops telling its progress turns its arc, as one that never told it does; one that tells it again stops.
+TEST(Rail, ARunThatStopsTellingItsProgressTurnsItsArc)
+{
+    std::vector<RailItem> items = ordinaryRail();
+    ShownRail shown(items);
+    AnIconRail& rail = shown.rail;
+    ASSERT_TRUE(an::ui::AnimationUtils::animationsEnabled());
+    ASSERT_EQ(items[4].progress, 42);
+    EXPECT_FALSE(rail.isTurning()) << "a run that tells its progress turns nothing";
+
+    items[4].progress.reset();
+    rail.updateItem(items[4]);
+    EXPECT_TRUE(rail.isTurning()) << "the arc of a run that stopped telling its progress stands still";
+
+    items[4].progress = 60;
+    rail.updateItem(items[4]);
+    EXPECT_FALSE(rail.isTurning()) << "a run that tells its progress again still turns";
+}
+
 // A run that ended unseen draws its dot at the box's upper right - success with a check, a failure as a rounded square
 // with a cross - over the rail's surface; a seen result and a run draw none.
 TEST(Rail, TaskThumbnailResultDots)
@@ -478,6 +502,128 @@ TEST(Rail, OverflowItemListsHiddenTasks)
     entries.at(5)->trigger();
     ASSERT_EQ(activated.count(), 1);
     EXPECT_EQ(activated.at(0).at(0).toString(), QStringLiteral("task5"));
+}
+
+// A precision touchpad tells a turn of the wheel in small parts, which add up: a row is scrolled for each whole notch
+// they come to, and a turn the other way starts again.
+TEST(Rail, APrecisionTouchpadScrollsTheTasks)
+{
+    std::vector<RailItem> items = ordinaryRail();
+    items.erase(items.begin() + 3, items.begin() + 5);
+    for (int index = 0; index < 8; ++index)
+    {
+        items.insert(items.end() - 2,
+                     task(QStringLiteral("task%1").arg(index), QStringLiteral("Process %1 - image_%1").arg(index)));
+    }
+    const int height = 2 * kRailPadding + 3 * kRailPlaceRow + kRailHairlineAbove + 1 + kRailHairlineBelow +
+                       3 * kRailTaskRow + 2 * kRailPlaceRow + 8 * kRailGap + 6;
+    ShownRail shown(items, height);
+    AnIconRail& rail = shown.rail;
+    ASSERT_EQ(rail.hiddenTaskCount(), 6);
+    const QPointF over(rail.itemRect(QStringLiteral("task0")).center());
+    const auto glide = [&rail, &over](const int angle) {
+        QWheelEvent wheel(over, QPointF(rail.mapToGlobal(over.toPoint())), QPoint(0, angle / 4), QPoint(0, angle),
+                          Qt::NoButton, Qt::NoModifier, Qt::ScrollUpdate, false);
+        QApplication::sendEvent(&rail, &wheel);
+    };
+    glide(-40);
+    glide(-40);
+    EXPECT_FALSE(rail.itemRect(QStringLiteral("task0")).isNull()) << "two thirds of a notch scrolled a row";
+    glide(-40);
+    EXPECT_TRUE(rail.itemRect(QStringLiteral("task0")).isNull()) << "a whole notch, told in parts, scrolled nothing";
+    EXPECT_FALSE(rail.itemRect(QStringLiteral("task2")).isNull());
+    glide(-60);
+    glide(80);
+    EXPECT_TRUE(rail.itemRect(QStringLiteral("task0")).isNull()) << "part of a notch back scrolled a row";
+    glide(40);
+    EXPECT_FALSE(rail.itemRect(QStringLiteral("task0")).isNull()) << "a whole notch back scrolled nothing";
+}
+
+// Places that would leave the tasks no row scroll as the tasks do: at the window's least height with ten workspaces a
+// task, or the item counting them, is shown, nothing lies over the foot, and the wheel over the places, the keyboard
+// moving onto a hidden one or a place selected brings the others into view.
+TEST(Rail, PlacesThatLeaveTheTasksNoRowScroll)
+{
+    std::vector<RailItem> items{place(QStringLiteral("home"), QStringLiteral("home"), QStringLiteral("Home"), true)};
+    for (int index = 1; index <= 10; ++index)
+    {
+        RailItem workspace = place(QStringLiteral("ws%1").arg(index), QStringLiteral("images"),
+                                   QStringLiteral("Workspace %1").arg(index));
+        workspace.menu = true;
+        items.push_back(workspace);
+    }
+    items.push_back(place(QStringLiteral("integration"), QStringLiteral("layers"), QStringLiteral("Integration")));
+    items.push_back(task(QStringLiteral("t1"), QStringLiteral("Curves Transformation - M20")));
+    items.push_back(task(QStringLiteral("t2"), QStringLiteral("Non Local Bayes - M31")));
+    items.push_back(foot(QStringLiteral("console"), QStringLiteral("terminal"), QStringLiteral("Console")));
+    items.push_back(foot(QStringLiteral("settings"), QStringLiteral("settings"), QStringLiteral("Settings")));
+    // The rail's height in the window at its least: the window's 640 less its top bar and its status line.
+    const DesignTokens& t = an::ui::tokens();
+    ShownRail shown(items, 640 - t.metrics.barTop - t.metrics.statusLine);
+    AnIconRail& rail = shown.rail;
+
+    EXPECT_GT(rail.hiddenPlaceCount(), 0);
+    EXPECT_FALSE(rail.overflowRect().isNull() && rail.itemRect(QStringLiteral("t1")).isNull())
+        << "no task is shown or listed";
+    const int footTop = rail.itemRect(QStringLiteral("console")).top();
+    for (const RailItem& item : items)
+    {
+        const QRect row = rail.itemRect(item.id);
+        if (!row.isNull() && item.section != RailSection::Foot)
+        {
+            EXPECT_LT(row.bottom(), footTop) << item.id.toStdString() << " lies over the foot";
+        }
+    }
+    EXPECT_LT(rail.overflowRect().bottom(), footTop);
+    EXPECT_FALSE(rail.itemRect(QStringLiteral("home")).isNull());
+    EXPECT_TRUE(rail.itemRect(QStringLiteral("integration")).isNull());
+
+    const QPoint over = rail.itemRect(QStringLiteral("ws1")).center();
+    QWheelEvent wheel(QPointF(over), QPointF(rail.mapToGlobal(over)), QPoint(), QPoint(0, -120), Qt::NoButton,
+                      Qt::NoModifier, Qt::NoScrollPhase, false);
+    QApplication::sendEvent(&rail, &wheel);
+    EXPECT_TRUE(rail.itemRect(QStringLiteral("home")).isNull()) << "the wheel over the places scrolled nothing";
+    EXPECT_FALSE(rail.itemRect(QStringLiteral("integration")).isNull());
+
+    QFocusEvent focusIn(QEvent::FocusIn, Qt::TabFocusReason);
+    QApplication::sendEvent(&rail, &focusIn);
+    QTest::keyClick(&rail, Qt::Key_Home);
+    ASSERT_EQ(rail.focusedItemId(), QStringLiteral("home"));
+    EXPECT_FALSE(rail.itemRect(QStringLiteral("home")).isNull()) << "the place the keyboard is on is hidden";
+    EXPECT_TRUE(rail.itemRect(QStringLiteral("integration")).isNull());
+
+    items[0].selected = false;
+    items[11].selected = true;
+    rail.updateItem(items[0]);
+    rail.updateItem(items[11]);
+    EXPECT_FALSE(rail.itemRect(QStringLiteral("integration")).isNull()) << "the place selected is hidden";
+}
+
+// A press held on an item with no menu - Home, Integration, the console, the settings - asks for nothing and is a
+// click; a right click or the menu key on one asks for nothing either.
+TEST(Rail, APressHeldOnAnItemWithoutAMenuIsAClick)
+{
+    ShownRail shown(ordinaryRail());
+    AnIconRail& rail = shown.rail;
+    QSignalSpy menu(&rail, &AnIconRail::itemMenuRequested);
+    QSignalSpy activated(&rail, &AnIconRail::itemActivated);
+    const std::vector<QString> plain{QStringLiteral("home"), QStringLiteral("integration"), QStringLiteral("console"),
+                                     QStringLiteral("settings")};
+    for (const QString& id : plain)
+    {
+        const QPoint point = rail.itemRect(id).center();
+        sendMouse(rail, QEvent::MouseButtonPress, point, Qt::LeftButton, Qt::LeftButton);
+        pumpFor(650);
+        sendMouse(rail, QEvent::MouseButtonRelease, point, Qt::LeftButton, Qt::NoButton);
+        QContextMenuEvent context(QContextMenuEvent::Mouse, point, rail.mapToGlobal(point));
+        QApplication::sendEvent(&rail, &context);
+    }
+    EXPECT_EQ(menu.count(), 0) << "an item with no menu asked for one";
+    ASSERT_EQ(activated.count(), static_cast<int>(plain.size())) << "a press held on an item with no menu did nothing";
+    for (std::size_t index = 0; index < plain.size(); ++index)
+    {
+        EXPECT_EQ(activated.at(static_cast<int>(index)).at(0).toString(), plain[index]);
+    }
 }
 
 // The rail is one stop: the focus lands on the selected item, Up and Down move it through every item, Enter and Space

@@ -76,7 +76,11 @@ has the keyboard focus.
 
 When more tasks are open than the rail has room for, its last task row reads the number hidden, such as "+3". Click it
 for the task list: every task with its picture and what it is doing; choose one to show it. The mouse wheel over the
-rail scrolls the tasks it shows.
+rail, or a two-finger scroll on a touchpad, scrolls the tasks it shows.
+
+With so many workspaces that the rail would leave no row for a task, the places scroll too, and a task or the count
+always keeps its row. Scroll over the places to reach the others, or move to one with the arrow keys while the rail has
+the keyboard focus; the place shown is always in view.
 
 ### Float a task by dragging
 

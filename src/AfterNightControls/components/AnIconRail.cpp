@@ -407,7 +407,8 @@ AnIconRail::AnIconRail(QWidget* parent)
     m_holdTimer.setSingleShot(true);
     m_holdTimer.setInterval(kHoldDelay);
     connect(&m_holdTimer, &QTimer::timeout, this, [this] {
-        if (!m_pressed.isEmpty() && !m_dragging && m_pressed != overflowId())
+        const RailItem* const item = find(m_pressed);
+        if (item != nullptr && item->menu && !m_dragging)
         {
             m_holdFired = true;
             itemMenuRequested(m_pressed, m_pressGlobal);
@@ -468,6 +469,7 @@ void AnIconRail::setItems(const std::vector<RailItem>& items)
     }
     refreshThumbnails();
     layOut();
+    showSelectedPlace();
     if (find(m_hovered) == nullptr)
     {
         setHovered(QString());
@@ -503,6 +505,8 @@ void AnIconRail::updateItem(const RailItem& item)
     const bool progressOnly = sameRailItem(progressed, item) && found->progress != item.progress;
     const bool sectionMoved = found->section != item.section;
     const bool phaseMoved = found->runPhase != item.runPhase;
+    // A run that stops telling its progress turns its arc, and one that tells it again stops it.
+    const bool progressToldMoved = found->progress.has_value() != item.progress.has_value();
     *found = item;
     if (progressOnly)
     {
@@ -515,6 +519,10 @@ void AnIconRail::updateItem(const RailItem& item)
         {
             m_progressTimer.start();
         }
+        if (progressToldMoved)
+        {
+            refreshTurning();
+        }
         return;
     }
     refreshThumbnails();
@@ -522,6 +530,11 @@ void AnIconRail::updateItem(const RailItem& item)
     {
         layOut();
         updateGeometry();
+        update();
+    }
+    else if (item.selected && item.section == RailSection::Place && itemRect(item.id).isNull())
+    {
+        showSelectedPlace();
         update();
     }
     else
@@ -610,9 +623,31 @@ AnIconRail::Layout AnIconRail::layoutAt(const int height) const
     }
 
     Layout layout;
-    int y = kRailPadding;
-    for (const RailItem* item : places)
+    const int footCount = static_cast<int>(foot.size());
+    const int footHeight = footCount > 0 ? footCount * kRailPlaceRow + (footCount - 1) * kRailGap : 0;
+    const int footTop = height - kRailPadding - footHeight;
+    const int tasksBottom = footCount > 0 ? footTop - kRailGap : height - kRailPadding;
+
+    // The places leave the tasks their hairline and one row - a task, or the item counting them - and past that they
+    // scroll as the tasks do.
+    const int placesLimit = tasks.empty()
+                                ? tasksBottom + kRailGap
+                                : tasksBottom - (kRailHairlineAbove + 1 + kRailHairlineBelow + kRailGap + kRailTaskRow);
+    const int placeTotal = static_cast<int>(places.size());
+    const int placeFit = (std::max)(0, (placesLimit - kRailPadding) / (kRailPlaceRow + kRailGap));
+    int firstPlace = 0;
+    int shownPlaces = placeTotal;
+    if (placeTotal > placeFit)
     {
+        shownPlaces = placeFit;
+        firstPlace = std::clamp(m_placeOffset, 0, placeTotal - shownPlaces);
+        layout.hiddenPlaces = placeTotal - shownPlaces;
+    }
+    layout.placeRows = shownPlaces;
+    int y = kRailPadding;
+    for (int index = firstPlace; index < firstPlace + shownPlaces; ++index)
+    {
+        const RailItem* item = places[static_cast<std::size_t>(index)];
         layout.rows.emplace(item->id, QRect(0, y, width, kRailPlaceRow));
         layout.order.push_back(item->id);
         y += kRailPlaceRow + kRailGap;
@@ -622,10 +657,6 @@ AnIconRail::Layout AnIconRail::layoutAt(const int height) const
         layout.hairline = QRect((width - kRailHairlineWidth) / 2, y + kRailHairlineAbove, kRailHairlineWidth, 1);
         y = layout.hairline.bottom() + 1 + kRailHairlineBelow + kRailGap;
     }
-    const int footCount = static_cast<int>(foot.size());
-    const int footHeight = footCount > 0 ? footCount * kRailPlaceRow + (footCount - 1) * kRailGap : 0;
-    const int footTop = height - kRailPadding - footHeight;
-    const int tasksBottom = footCount > 0 ? footTop - kRailGap : height - kRailPadding;
 
     if (!tasks.empty())
     {
@@ -685,6 +716,11 @@ QRect AnIconRail::hairlineRect() const
 int AnIconRail::hiddenTaskCount() const
 {
     return m_layout.hiddenTasks;
+}
+
+int AnIconRail::hiddenPlaceCount() const
+{
+    return m_layout.hiddenPlaces;
 }
 
 QRect AnIconRail::overflowRect() const
@@ -1115,7 +1151,7 @@ void AnIconRail::mousePressEvent(QMouseEvent* event)
     m_pressed = id;
     m_pressGlobal = event->globalPosition().toPoint();
     m_holdFired = false;
-    if (id != overflowId())
+    if (item != nullptr && item->menu)
     {
         m_holdTimer.start();
     }
@@ -1280,13 +1316,37 @@ bool AnIconRail::eventFilter(QObject* watched, QEvent* event)
 
 void AnIconRail::wheelEvent(QWheelEvent* event)
 {
-    const int steps = event->angleDelta().y() / 120;
-    if (m_layout.hiddenTasks == 0 || steps == 0)
+    // Over the places when they are scrolled, else over the tasks when they are.
+    const bool places = m_layout.hiddenPlaces > 0 && (m_layout.hiddenTasks == 0 || m_layout.hairline.isNull() ||
+                                                      event->position().y() < m_layout.hairline.top());
+    const int turned = event->angleDelta().y();
+    if ((!places && m_layout.hiddenTasks == 0) || turned == 0)
     {
+        m_wheelTurn = 0;
         QWidget::wheelEvent(event);
         return;
     }
-    scrollTasksBy(-steps);
+    // A notch is 120 eighths of a degree; a precision touchpad tells one in small parts, which add up, and a turn the
+    // other way starts again.
+    constexpr int kNotch = 120;
+    if (m_wheelTurn != 0 && (m_wheelTurn > 0) != (turned > 0))
+    {
+        m_wheelTurn = 0;
+    }
+    m_wheelTurn += turned;
+    const int notches = m_wheelTurn / kNotch;
+    m_wheelTurn -= notches * kNotch;
+    if (notches != 0)
+    {
+        if (places)
+        {
+            scrollPlacesBy(-notches);
+        }
+        else
+        {
+            scrollTasksBy(-notches);
+        }
+    }
     event->accept();
 }
 
@@ -1304,17 +1364,44 @@ void AnIconRail::scrollTasksBy(const int rows)
     update();
 }
 
-void AnIconRail::ensureShown(const QString& id)
+void AnIconRail::scrollPlacesBy(const int rows)
 {
-    const RailItem* const item = find(id);
-    if (item == nullptr || item->section != RailSection::Task || !itemRect(id).isNull())
+    const int places = static_cast<int>(std::count_if(
+        m_items.begin(), m_items.end(), [](const RailItem& item) { return item.section == RailSection::Place; }));
+    const int offset = std::clamp(m_placeOffset + rows, 0, (std::max)(0, places - m_layout.placeRows));
+    if (offset == m_placeOffset)
     {
         return;
     }
+    m_placeOffset = offset;
+    layOut();
+    refreshTurning();
+    update();
+}
+
+void AnIconRail::showSelectedPlace()
+{
+    const auto selected = std::find_if(m_items.begin(), m_items.end(), [](const RailItem& item) {
+        return item.selected && item.section == RailSection::Place;
+    });
+    if (selected != m_items.end())
+    {
+        ensureShown(selected->id);
+    }
+}
+
+void AnIconRail::ensureShown(const QString& id)
+{
+    const RailItem* const item = find(id);
+    if (item == nullptr || item->section == RailSection::Foot || !itemRect(id).isNull())
+    {
+        return;
+    }
+    const RailSection section = item->section;
     int index = 0;
     for (const RailItem& other : m_items)
     {
-        if (other.section != RailSection::Task)
+        if (other.section != section)
         {
             continue;
         }
@@ -1324,8 +1411,16 @@ void AnIconRail::ensureShown(const QString& id)
         }
         ++index;
     }
-    const int shown = (std::max)(1, m_layout.taskRows - 1);
-    m_taskOffset = index < m_taskOffset ? index : index - shown + 1;
+    if (section == RailSection::Place)
+    {
+        const int shown = (std::max)(1, m_layout.placeRows);
+        m_placeOffset = index < m_placeOffset ? index : index - shown + 1;
+    }
+    else
+    {
+        const int shown = (std::max)(1, m_layout.taskRows - 1);
+        m_taskOffset = index < m_taskOffset ? index : index - shown + 1;
+    }
     layOut();
     refreshTurning();
 }
@@ -1341,7 +1436,7 @@ void AnIconRail::contextMenuEvent(QContextMenuEvent* event)
             return;
         }
         const RailItem* const item = find(m_focused);
-        if (item != nullptr && item->enabled)
+        if (item != nullptr && item->enabled && item->menu)
         {
             itemMenuRequested(item->id, mapToGlobal(itemRect(item->id).center()));
         }
@@ -1350,7 +1445,7 @@ void AnIconRail::contextMenuEvent(QContextMenuEvent* event)
     }
     const QString id = itemAt(event->pos());
     const RailItem* const item = find(id);
-    if (item != nullptr && item->enabled)
+    if (item != nullptr && item->enabled && item->menu)
     {
         itemMenuRequested(id, event->globalPos());
     }
@@ -1430,7 +1525,7 @@ void AnIconRail::keyPressEvent(QKeyEvent* event)
         }
         break;
     case Qt::Key_Menu:
-        if (const RailItem* const item = find(m_focused); item != nullptr && item->enabled)
+        if (const RailItem* const item = find(m_focused); item != nullptr && item->enabled && item->menu)
         {
             m_menuKeyHandled = std::chrono::steady_clock::now();
             itemMenuRequested(item->id, mapToGlobal(itemRect(item->id).center()));

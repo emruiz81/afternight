@@ -14,7 +14,7 @@ bool sameRailItem(const RailItem& a, const RailItem& b)
            a.badgeText == b.badgeText && a.selected == b.selected && a.enabled == b.enabled &&
            a.thumbnail.cacheKey() == b.thumbnail.cacheKey() && a.glyphKey == b.glyphKey && a.runPhase == b.runPhase &&
            a.progress == b.progress && a.runText == b.runText && a.unseenResult == b.unseenResult &&
-           a.floating == b.floating && a.external == b.external;
+           a.floating == b.floating && a.external == b.external && a.menu == b.menu;
 }
 
 QString railItemDescription(const RailItem& item)

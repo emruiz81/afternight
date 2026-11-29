@@ -845,12 +845,16 @@ another colour handed to it.
 a 42 px row with its `AnTaskThumbnail`, rows 2 px apart and 6 px from the rail's ends, the short hairline (24 px, the
 outline at 60 %) between the places and the tasks only when there are tasks. It knows nothing of what an item stands for:
 its owner hands it `RailItem`s (`setItems`, `updateItem`) and hears `itemActivated`, `itemMenuRequested` (a right click,
-the menu key, a press held 500 ms), and for a task `itemDragStarted`, `itemDragMoved`, `itemDragReleased` and
+the menu key, a press held 500 ms, on an item whose `menu` says it has one; held on one without, the press is a click),
+and for a task `itemDragStarted`, `itemDragMoved`, `itemDragReleased` and
 `itemDragCancelled` (Esc); `endDrag()` clears a drag another hand took over. An item's tooltip and its name to assistive
 technology are `railItemDescription` - its text, and for a task where its run stands. The tooltip and the ghost are
 windows of the rail's own, painted from the tokens on their elevation. A run's progress repaints its row at most every
 100 ms and lays nothing out (`Rail.ProgressRepaintsAreCoalesced` counts it); a run without progress turns a quarter arc
-once in 1.2 s from the rail's clock (`setClock`), still when the animations are off. Icons are read by key from the
+once in 1.2 s from the rail's clock (`setClock`), still when the animations are off, and a run that stops telling its
+progress turns it. When the tasks do not fit the wheel scrolls them; places that would leave the tasks no row scroll the
+same way, so a task or the item counting them always has its row; a precision touchpad's small turns add up to a row a
+notch. Icons are read by key from the
 product's files unless the owner sets a resolver (`setIconResolver`), and drawn in the rail's colours. Assistive
 technology reads a list through an interface the rail installs for its class (`AnIconRailAccessible`): its children are
 the items it shows, top to bottom, the overflow item among them.

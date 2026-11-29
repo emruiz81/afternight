@@ -57,10 +57,14 @@ class AnIconRailAccessible;
 /// drawn at 38 % and does nothing.
 ///
 /// When the tasks do not fit, the wheel scrolls them and the task area ends with an item counting the hidden ones,
-/// which opens a list of every task. A click activates an item (`itemActivated`); a right click, the menu key or a
-/// press held 500 ms asks for its menu (`itemMenuRequested`). A task's thumbnail pressed and moved the platform's drag
-/// distance is dragged: `itemDragStarted`, `itemDragMoved` and `itemDragReleased` with global points, a ghost of the
-/// thumbnail under the cursor meanwhile; Esc cancels (`itemDragCancelled`), and so does a release that will never come
+/// which opens a list of every task. Places that would leave the tasks no row scroll the same way - the wheel over
+/// them, the keyboard moving onto a hidden one, a place selected - so that a task, or the item counting them, is always
+/// shown. A precision touchpad's small turns add up to a row for each notch. A click activates an item
+/// (`itemActivated`); a right click, the menu key or a press held 500 ms asks for the menu of an item that has one
+/// (`RailItem::menu`, `itemMenuRequested`), and a press held on one without is a click. A task's thumbnail pressed and
+/// moved the platform's drag distance is dragged: `itemDragStarted`, `itemDragMoved` and `itemDragReleased` with global
+/// points, a ghost of the thumbnail under the cursor meanwhile; Esc cancels (`itemDragCancelled`), and so does a
+/// release that will never come
 /// - the application left for another program, or the rail's window blocked by a modal one. While a task's window is
 /// dragged over the
 /// main window its owner marks the task's place with a line (`setInsertionMark`). Hovered for 400 ms an item shows its
@@ -107,6 +111,8 @@ public:
 
     /// How many tasks the overflow item counts, and where it is; 0 and empty when every task fits.
     [[nodiscard]] int hiddenTaskCount() const;
+    /// How many places are scrolled out of view.
+    [[nodiscard]] int hiddenPlaceCount() const;
     [[nodiscard]] QRect overflowRect() const;
 
     /// The list of every task the overflow item opened, or none.
@@ -182,6 +188,8 @@ private:
         QRect overflow;
         int hiddenTasks = 0;
         int taskRows = 0; ///< How many task rows fit.
+        int hiddenPlaces = 0;
+        int placeRows = 0; ///< How many place rows are shown.
     };
 
     [[nodiscard]] Layout layoutAt(int height) const;
@@ -196,6 +204,8 @@ private:
     void refreshThumbnails();
     void refreshTurning();
     void scrollTasksBy(int rows);
+    void scrollPlacesBy(int rows);
+    void showSelectedPlace();
     void ensureShown(const QString& id);
     void moveFocus(int step);
     void activate(const QString& id);
@@ -210,6 +220,8 @@ private:
     std::map<QString, std::unique_ptr<AnTaskThumbnail>> m_thumbnails;
     Layout m_layout;
     int m_taskOffset = 0;
+    int m_placeOffset = 0;
+    int m_wheelTurn = 0; ///< What the wheel turned short of a notch, in eighths of a degree.
     Clock m_clock;
     IconResolver m_iconResolver;
     mutable std::map<QString, QIcon> m_icons;

@@ -51,6 +51,9 @@ struct RailItem
     bool unseenResult = false; ///< A run that ended while the task was not shown: its result's dot is drawn.
     bool floating = false; ///< A task in a window of its own, or a workspace in one.
     bool external = false; ///< A task whose window is another program's own: an extension's, in its host.
+    /// Whether it has a menu, which a right click, the menu key or a press held 500 ms asks for; a press held on an
+    /// item without one is a click.
+    bool menu = false;
 };
 
 /// Whether two items show the same; a thumbnail is the same picture when it is the same image (its cache key).

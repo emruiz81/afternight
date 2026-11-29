@@ -3836,6 +3836,7 @@ void ObservatoryWindow::updateRail()
         place.badgeText = several && !workspace.detached ? QString::number(number) : QString();
         place.floating = workspace.detached;
         place.selected = workspace.id == selectedWorkspace;
+        place.menu = true;
         items.push_back(place);
     }
     an::ui::RailItem integration = item(QString::fromLatin1(kRailIntegration), an::ui::RailSection::Place,
@@ -3885,6 +3886,7 @@ void ObservatoryWindow::appendTaskItems(std::vector<an::ui::RailItem>& items) co
         an::ui::RailItem made;
         made.id = railTaskId(task.id);
         made.section = an::ui::RailSection::Task;
+        made.menu = true;
         made.text = task.targetName.isEmpty() ? task.displayName
                                               : QStringLiteral("%1 - %2").arg(task.displayName, task.targetName);
         made.thumbnail = task.target.isNull() ? QImage() : task.thumbnail;
