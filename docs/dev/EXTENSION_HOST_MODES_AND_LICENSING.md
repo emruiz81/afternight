@@ -169,8 +169,9 @@ no Show.
   a `progress` from 0 to 1 while it runs, a plain `text` of at most 200 characters, and once it ends an `outcome`,
   `succeeded`, `failed` or `cancelled`. The full host sends it as its window's Apply starts, at each whole percent or
   new text, and as it ends; the Lite host as an Apply of its panel runs, and as the extension's own run at its start
-  reports its progress. The application refuses it, ending the session, from a host that did not state the capability
-  and when it is not whole.
+  reports its progress. An extension states that progress as a percent on either host (`Progress.set_value`, from 0
+  to 100, the unit the SDK's workflow progress turns a fraction into); the message carries it as a fraction. The
+  application refuses it, ending the session, from a host that did not state the capability and when it is not whole.
 - `window.raise` (application to host, capability `window_raise`): the person asked to see the window. The full host
   shows it in front - brought back when minimized, never a window the extension hid; the Lite host calls the
   extension's `on_raise_window()`, in which an extension that owns a window raises it. The application never sends it

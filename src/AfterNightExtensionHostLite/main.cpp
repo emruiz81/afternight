@@ -1131,17 +1131,19 @@ struct LitePythonHostBridge
     bool tell(const an::ui::extensions::ExtensionProtocolMessage& message, std::string* error = nullptr);
 
     /// What the application is told of the run under way: that it runs, how far it has come - each whole percent, or a
-    /// new text - and nothing for a run it is not told of.
+    /// new text - and nothing for a run it is not told of. `progress` is a percent, from 0 to 100, as the SDK's
+    /// `Progress.set_value` states it and the full host reads it.
     void tellRunProgress(std::optional<double> progress, const std::optional<std::string>& text)
     {
         if (!reports_run || !hasControlSocket())
         {
             return;
         }
+        // A progress is a percent, as the SDK passes it and the full host reads it.
         std::optional<int> percent;
         if (progress.has_value() && std::isfinite(*progress))
         {
-            percent = static_cast<int>(std::clamp(*progress, 0.0, 1.0) * 100.0);
+            percent = static_cast<int>(std::clamp(*progress, 0.0, 100.0));
         }
         const std::string plain =
             text.has_value() ? plainProtocolText(*text, an::ui::extensions::kSessionActivityTextLimit) : told_text;

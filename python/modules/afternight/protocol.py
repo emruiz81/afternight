@@ -418,6 +418,7 @@ class Progress:
         self._cancelled = False
 
     def set_value(self, value):
+        """Says how far the run has come, as a percent from 0 to 100, on either host."""
         self.value = float(value)
         if _host_available() and hasattr(_host_runtime, "progress_set_value"):
             _host_runtime.progress_set_value(self.value)

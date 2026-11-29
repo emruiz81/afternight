@@ -2053,6 +2053,78 @@ TEST(ExtensionHostManagerTest, ExtensionHostLiteManagedSessionDispatchesProtocol
     EXPECT_EQ(size.value(QStringLiteral("height")).toInteger(), 18);
 }
 
+// A run's progress is a percent on the Lite host as on the full one: an extension's `progress.set_value(50)` - the
+// SDK's unit, which its workflow progress already turns a fraction into - is told to the application as halfway, not as
+// done.
+TEST(ExtensionHostManagerTest, ExtensionHostLiteTellsAProgressOfFiftyAsHalfway)
+{
+    const std::filesystem::path host_path = extensionHostLitePathForCurrentAppDir();
+    const std::filesystem::path runtime_root = runtimeRootForCurrentAppDir();
+    const std::filesystem::path bundled_python = repositoryBundledPythonPath();
+    ASSERT_FALSE(host_path.empty()) << "AfterNightExtensionHostLite must be built before this test runs";
+    ASSERT_TRUE(std::filesystem::exists(host_path)) << host_path;
+    ASSERT_TRUE(std::filesystem::exists(runtime_root)) << runtime_root;
+    ASSERT_FALSE(bundled_python.empty()) << "Repository bundled Python runtime must be available for lite managed";
+
+    const auto temp_root = uniqueExtensionRuntimeRootForTest("lite-protocol-progress");
+    removeAllNoThrow(temp_root);
+    RemovePathOnExit cleanup{temp_root};
+    std::filesystem::create_directories(temp_root);
+    const auto env_root = temp_root / "env";
+    const auto package_root = temp_root / "lite_progress_ext";
+    std::filesystem::create_directories(package_root);
+    createVirtualEnvironment(bundled_python, env_root);
+    {
+        std::ofstream out(package_root / "lite_progress_ext.py", std::ios::binary);
+        ASSERT_TRUE(out.is_open());
+        out << "from afternight.lite import LiteProcessExtension\n\n"
+            << "class LiteProgressExtension(LiteProcessExtension):\n"
+            << "    def on_launch(self):\n"
+            << "        self.progress.set_value(50)\n"
+            << "        self.settings.set('progress_told', True)\n";
+    }
+
+    InMemorySettings settings_store;
+    GlobalSettingsPersistence& settings = settings_store.repository();
+    an::ui::extensions::ExtensionSdkService sdk_service(&settings);
+    an::ui::extensions::ExtensionHostManager manager;
+    manager.setSdkService(&sdk_service);
+    an::ui::extensions::ExtensionHostLaunchRequest request;
+    request.extension_id = "an.demo.lite.progress";
+    request.sdk_backend = "protocol";
+    request.host_executable = host_path;
+    request.capabilities = {"app"};
+    request.host_arguments = {
+        "--extension-package-root", package_root.string(), "--entry-point",
+        "lite_progress_ext",        "--process-class",     "LiteProgressExtension",
+        "--environment-root",       env_root.string(),     "--runtime-root",
+        runtime_root.string(),      "--stay-alive-ms",     std::to_string(5000 * kIpcTimingMultiplier)};
+    std::string error;
+    auto prepared = manager.prepareSession(request);
+    an::ui::extensions::ExtensionHostRunningSession running_session;
+    ASSERT_TRUE(manager.launchSession(prepared, &running_session, &error)) << error;
+    SessionGuard session_guard{manager, running_session};
+
+    // The progress is told before the setting is asked for, on the same socket.
+    QElapsedTimer timer;
+    timer.start();
+    bool told = false;
+    while (!told && timer.elapsed() < 5000 * kIpcTimingMultiplier)
+    {
+        QCoreApplication::processEvents(QEventLoop::AllEvents, 1);
+        ASSERT_TRUE(manager.pumpSession(&running_session, 20, &error)) << error;
+        QCborValue value;
+        told =
+            sdk_service.selectExtensionSetting(request.extension_id, "progress_told", &value, QCborValue(), nullptr) &&
+            value.toBool();
+    }
+    ASSERT_TRUE(told) << "the extension's launch never ran";
+    ASSERT_TRUE(running_session.run_activity.has_value()) << "the progress was not told";
+    ASSERT_TRUE(running_session.run_activity->progress.has_value());
+    EXPECT_DOUBLE_EQ(*running_session.run_activity->progress, 0.5)
+        << "a progress of 50 percent was told as " << *running_session.run_activity->progress;
+}
+
 // A Lite extension reads a view snapshot's shared buffer as an array of the buffer's shape and type.
 TEST(ExtensionHostManagerTest, ExtensionHostLiteManagedSessionReadsSnapshotSharedBuffer)
 {

@@ -58,6 +58,6 @@ class ExampleProtocolPanelProcess(LiteProcessExtension):
         del target, masks, weights, output_masks
         progress.set_text("Applying gain and offset")
         gain, offset = self._apply(src_image, dst_image, params)
-        progress.set_value(1.0)
+        progress.set_value(100)
         dst_image.set_metadata("example.protocol_panel.gain", gain)
         dst_image.set_metadata("example.protocol_panel.offset", offset)
