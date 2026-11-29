@@ -622,7 +622,7 @@ namespace an::ui
 // ════════════════════════════════════════════════════════════════════════════
 
 AnProxyStyle::AnProxyStyle(QStyle* baseStyle)
-    : QProxyStyle(baseStyle ? baseStyle : QStyleFactory::create(QStringLiteral("Fusion"))), m_tokens(&tokens())
+    : QProxyStyle(baseStyle ? baseStyle : QStyleFactory::create(QStringLiteral("Fusion"))), m_lastTokens(&tokens())
 {
 }
 
@@ -630,9 +630,9 @@ AnProxyStyle::~AnProxyStyle() = default;
 
 void AnProxyStyle::refreshThemeTokens()
 {
-    const DesignTokens* const previous = m_tokens;
+    const DesignTokens* const previous = m_lastTokens;
     refreshTokens();
-    m_tokens = &tokens();
+    m_lastTokens = &tokens();
     // The shadows were rendered in the colours of the theme that goes.
     dropElevationImages();
     // A density moves the sizes this style answers and the type scale.

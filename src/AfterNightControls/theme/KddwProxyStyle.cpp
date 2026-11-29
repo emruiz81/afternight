@@ -31,10 +31,7 @@ namespace an::ui
 // Construction
 // ════════════════════════════════════════════════════════════════════════════
 
-KddwProxyStyle::KddwProxyStyle(QStyle* baseStyle)
-    : QProxyStyle(baseStyle ? baseStyle : new AnProxyStyle()), m_tokens(&tokens())
-{
-}
+KddwProxyStyle::KddwProxyStyle(QStyle* baseStyle) : QProxyStyle(baseStyle ? baseStyle : new AnProxyStyle()) {}
 
 KddwProxyStyle::~KddwProxyStyle()
 {
@@ -46,7 +43,6 @@ KddwProxyStyle::~KddwProxyStyle()
 
 void KddwProxyStyle::refreshThemeTokens()
 {
-    m_tokens = &tokens();
 
     // Re-polish the dock main window to cascade updated palettes.
     if (auto* dockWindow = qobject_cast<QWidget*>(parent()))

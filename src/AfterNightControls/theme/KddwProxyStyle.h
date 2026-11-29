@@ -4,6 +4,7 @@
 #pragma once
 
 #include "AfterNightControlsExport.h"
+#include "theme/AnDesignTokens.h"
 
 #include <QProxyStyle>
 #include <QRect>
@@ -13,7 +14,6 @@
 namespace an::ui
 {
 
-struct DesignTokens;
 
 /// The style of the dock library's tab strips and of a workspace's dock main window.
 ///
@@ -82,7 +82,7 @@ private:
 
     void setupDockPalette(QPalette& palette) const;
 
-    const DesignTokens* m_tokens = nullptr;
+    TokensInForce m_tokens;
 };
 
 /// Install a KddwProxyStyle on @p dockMainWindow. Call once during bootstrap.

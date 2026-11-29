@@ -4,6 +4,7 @@
 #pragma once
 
 #include "AfterNightControlsExport.h"
+#include "theme/AnDesignTokens.h"
 
 #include <QProxyStyle>
 #include <QRect>
@@ -13,7 +14,6 @@
 namespace an::ui
 {
 
-struct DesignTokens;
 
 /// High-performance QProxyStyle replacement for QSS-based theming.
 ///
@@ -110,7 +110,9 @@ private:
 
     void setupPalette(QPalette& palette) const;
 
-    const DesignTokens* m_tokens = nullptr;
+    TokensInForce m_tokens;
+    /// The set in force when the style last refreshed itself, for what a change of density moves.
+    const DesignTokens* m_lastTokens = nullptr;
 };
 
 /// Install the AnProxyStyle as the application style. Call once at startup.

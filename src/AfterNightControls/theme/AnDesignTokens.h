@@ -523,6 +523,21 @@ struct ThemeChoices
 [[nodiscard]] AFTERNIGHTCONTROLS_API const DesignTokens& lightTokens();
 [[nodiscard]] AFTERNIGHTCONTROLS_API const DesignTokens& resolvedDarkTokens();
 [[nodiscard]] AFTERNIGHTCONTROLS_API const DesignTokens& resolvedLightTokens();
+
+/// The design tokens in force, read at each use through `->` and `*`: what a style keeps in place of a pointer to the
+/// set it was made under, so that a style made for one strip or one window paints in the theme in force with no
+/// refresh of its own to miss.
+struct TokensInForce
+{
+    const DesignTokens* operator->() const
+    {
+        return &tokens();
+    }
+    const DesignTokens& operator*() const
+    {
+        return tokens();
+    }
+};
 [[nodiscard]] AFTERNIGHTCONTROLS_API QColor compositeOver(const QColor& foreground, const QColor& background);
 [[nodiscard]] AFTERNIGHTCONTROLS_API double contrastRatio(const QColor& a, const QColor& b);
 [[nodiscard]] AFTERNIGHTCONTROLS_API QColor bestContrastTextColor(const QColor& background, const QColor& preferred,

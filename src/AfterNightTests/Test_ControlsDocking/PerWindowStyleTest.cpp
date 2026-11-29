@@ -8,6 +8,7 @@
 
 #include <QApplication>
 #include <QImage>
+#include <QPalette>
 #include <QPixmap>
 #include <QStackedWidget>
 
@@ -20,6 +21,29 @@ namespace an::tests::docking
 class PerWindowStyle : public DockingTest
 {
 };
+
+// A dock style - each tab strip has one, each workspace's main window one - and the style it makes under it answer in
+// the theme in force: one made under the dark theme gives the light theme's palette once the light theme is in force,
+// though nothing told it of the change.
+TEST_F(PerWindowStyle, AStyleAndTheStyleUnderItAnswerInTheThemeInForce)
+{
+    const an::ui::ThemePreference before = an::ui::themePreference();
+    an::ui::setThemePreference(an::ui::ThemePreference::Dark);
+    an::ui::KddwProxyStyle style;
+    an::ui::setThemePreference(an::ui::ThemePreference::Light);
+    const an::ui::DesignTokens& light = an::ui::tokens();
+
+    QPalette dock;
+    style.polish(dock);
+    EXPECT_EQ(dock.color(QPalette::Window), light.materials.micaSurface) << "the dock style kept the dark theme";
+    QPalette under;
+    ASSERT_NE(style.baseStyle(), nullptr);
+    style.baseStyle()->polish(under);
+    EXPECT_EQ(under.color(QPalette::Window), light.materials.micaSurface)
+        << "the style under the dock style kept the dark theme";
+
+    an::ui::setThemePreference(before);
+}
 
 TEST_F(PerWindowStyle, EachMainWindowKeepsTheStyleInstalledOnIt)
 {
