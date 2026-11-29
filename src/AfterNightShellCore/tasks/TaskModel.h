@@ -196,6 +196,10 @@ public:
     /// A process's run moved on.
     void setRunState(const TopLevelProcessBaseControl& process, const ProcessRunState& state);
 
+    /// A process was closed and waits out of sight for its last work: its task goes now. The process's own going,
+    /// later, finds no task.
+    void withdraw(const TopLevelProcessBaseControl& process);
+
     /// A process targets another view, or none.
     void setTarget(const TopLevelProcessBaseControl& process, ImageViewControl* target);
 

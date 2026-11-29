@@ -265,6 +265,12 @@ bool ProcessLaunchService::launch(const std::string& processId)
                 m_core.shell() != nullptr ? m_core.shell()->processPresenter() : nullptr;
             if (presenter == nullptr || !presenter->present(*open))
             {
+                // A page its presenter no longer shows was closed and waits out of sight for its last work: it is
+                // not the one open, and the launch makes another.
+                if (presenter != nullptr && open->pageLayout() != nullptr)
+                {
+                    continue;
+                }
                 open->show();
                 open->raise();
                 open->activateWindow();

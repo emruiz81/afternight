@@ -168,6 +168,10 @@ protected:
     /// Tells the shell's presenter which image the process targets now, or that it targets none.
     void notifyTargetChanged(ImageViewControl* target);
 
+    /// Tells the shell's presenter the process was closed and waits out of sight for its last work before its close
+    /// ends: its task goes now (`IProcessPresenter::closesOutOfSight`).
+    void notifyClosesOutOfSight();
+
     /// Stops what the window runs that its stop token does not reach - a progress window, a request tracker - as
     /// closing the window stops it; `stopWorkInFlight` calls it after it requests the token. Nothing by default.
     virtual void onStopWorkInFlight() {}

@@ -514,6 +514,11 @@ bool TaskModel::closeExternal(const TaskId id)
     return true;
 }
 
+void TaskModel::withdraw(const TopLevelProcessBaseControl& process)
+{
+    m_impl->remove(&process);
+}
+
 void TaskModel::setTarget(const TopLevelProcessBaseControl& process, ImageViewControl* target)
 {
     Task* task = m_impl->findFor(&process);

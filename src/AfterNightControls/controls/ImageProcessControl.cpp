@@ -752,10 +752,23 @@ void ImageProcessControl::closeEvent(QCloseEvent* event)
     }
     if (m_impl->m_RunsInFlight > 0)
     {
-        // Nothing waits on the GUI thread: the window goes out of sight and closes when its last run has landed.
+        // Nothing waits on the GUI thread: the window goes out of sight and closes when its last run has landed. It
+        // stays alive meanwhile, since the work on its way reads it.
         m_impl->m_CloseDeferred = true;
         setEnabled(false);
         hide();
+        if (hasPageLayout())
+        {
+            // A page's task goes now - its page and its rail item with it - and its image takes the process again at
+            // once: the process lets the image go. It stays among the open processes, which the exit ends before the
+            // session. Its run was stopped above, and nothing it lands with is shown.
+            if (m_image_view_control && !m_impl->m_DetachedFromView)
+            {
+                m_image_view_control->detachProcess(*this);
+                m_impl->m_DetachedFromView = true;
+            }
+            notifyClosesOutOfSight();
+        }
         event->ignore();
         return;
     }

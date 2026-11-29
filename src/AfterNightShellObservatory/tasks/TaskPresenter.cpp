@@ -373,6 +373,11 @@ void TaskPresenter::hideTask(TopLevelProcessBaseControl& process)
     }
 }
 
+void TaskPresenter::closesOutOfSight(TopLevelProcessBaseControl& process)
+{
+    m_impl->model.withdraw(process);
+}
+
 bool TaskPresenter::present(TopLevelProcessBaseControl& process)
 {
     const an::ui::shell::Task* const task = m_impl->model.taskFor(&process);

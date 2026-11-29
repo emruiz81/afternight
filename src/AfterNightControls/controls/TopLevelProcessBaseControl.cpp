@@ -1357,6 +1357,14 @@ namespace
 
 } // namespace
 
+void TopLevelProcessBaseControl::notifyClosesOutOfSight()
+{
+    if (an::ui::IProcessPresenter* presenter = currentPresenter())
+    {
+        presenter->closesOutOfSight(*this);
+    }
+}
+
 void TopLevelProcessBaseControl::setRunState(const an::ui::ProcessRunState& state)
 {
     if (!onGuiThread())

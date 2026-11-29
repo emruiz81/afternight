@@ -91,6 +91,9 @@ public:
     /// Puts a process's task away (`Hooks::hideTask`): the task stays in the rail and is shown again from it.
     void hideTask(TopLevelProcessBaseControl& process) override;
 
+    /// Takes a process's task away while the process waits out of sight for its last work.
+    void closesOutOfSight(TopLevelProcessBaseControl& process) override;
+
     /// Shows the task of a process that is open, as `show` does.
     bool present(TopLevelProcessBaseControl& process) override;
 

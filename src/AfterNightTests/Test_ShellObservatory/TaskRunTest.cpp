@@ -41,6 +41,7 @@
 #include <QPointer>
 #include <QScopeGuard>
 #include <QSemaphore>
+#include <QSpinBox>
 #include <QTemporaryDir>
 #include <QThreadPool>
 #include <QtTest/QTest>
@@ -281,6 +282,51 @@ class TaskList : public TaskRunCase
 class RunEnd : public TaskRunCase
 {
 };
+
+class ClosingTask : public TaskRunCase
+{
+};
+
+// A task closed while its preview is on its way leaves at once: its page, its header and its rail item go and the place
+// shown before it comes back, and its image takes the same process again; the process waits out of sight for the
+// preview to land, and then goes.
+TEST_F(ClosingTask, ATaskClosedWithAPreviewOnItsWayLeavesAtOnce)
+{
+    ImageViewControl* const view = openView(QStringLiteral("closing-preview"));
+    ASSERT_NE(view, nullptr);
+    window().showViews();
+    settle();
+    const QPointer<ImageRTPreviewControl> process = dynamic_cast<ImageRTPreviewControl*>(launch(kBrightnessContrast));
+    ASSERT_NE(process, nullptr);
+    ASSERT_TRUE(an::tests::app::processEventsUntil([&process]() { return process->isProcessIdle(); }));
+    const TaskId id = tasks().model().taskFor(process)->id;
+    auto* const brightness = process->findChild<QSpinBox*>(QStringLiteral("brightnessValue"));
+    ASSERT_NE(brightness, nullptr);
+    {
+        PoolHold hold;
+        ASSERT_TRUE(hold.held());
+        brightness->setValue(brightness->value() + 7);
+        ASSERT_TRUE(an::tests::app::processEventsUntil([&process]() { return !process->isRunIdle(); }, 3000))
+            << "no preview was asked for";
+        // A preview is no run: the task can be closed, and its process's close waits for the preview out of sight.
+        ASSERT_TRUE(tasks().canClose(id));
+        (void)tasks().close(id);
+        settle();
+        EXPECT_EQ(tasks().model().task(id), nullptr) << "the task stayed while its preview was on its way";
+        EXPECT_TRUE(railItem(id).id.isEmpty()) << "its rail item stayed";
+        EXPECT_FALSE(window().isTaskPageShown()) << "its page stayed, blank";
+        EXPECT_EQ(window().taskPage(id), nullptr);
+        EXPECT_TRUE(window().isWorkspaceShown()) << "the place shown before the task";
+        EXPECT_FALSE(process.isNull()) << "the process went with its preview still on its way";
+        TopLevelProcessBaseControl* const again = launch(kBrightnessContrast);
+        EXPECT_NE(again, nullptr) << "the image refused the process its closed task held";
+        EXPECT_NE(again, process.data());
+    }
+    EXPECT_TRUE(an::tests::app::processEventsUntil([&process]() {
+        QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
+        return process.isNull();
+    })) << "the process stayed once its preview landed";
+}
 
 class ExternalToolRun : public TaskRunCase
 {

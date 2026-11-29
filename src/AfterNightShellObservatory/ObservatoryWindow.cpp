@@ -4304,7 +4304,11 @@ void ObservatoryWindow::refreshTaskPages()
         entry = impl.taskPages.erase(entry);
         impl.runStarted.erase(id);
         impl.appliedAt.erase(id);
-        // A floating task's window goes once its process has: the readout first, the size kept as its process's.
+        // A process that closes out of sight while its last work lands is the page's still, and that work reads it:
+        // the page goes once it has.
+        const QPointer<TopLevelProcessBaseControl> closing = !page.isNull() ? page->process() : nullptr;
+        // A floating task's window goes once its process has: the readout first, the size kept as its process's. A
+        // page whose process still closes comes back out of the window first, so the window's going takes it not.
         if (const auto floating = impl.taskWindows.find(id); floating != impl.taskWindows.end())
         {
             stopFloatingReadout(id);
@@ -4312,6 +4316,12 @@ void ObservatoryWindow::refreshTaskPages()
             TaskWindow* const gone = floating->second.release();
             impl.taskWindows.erase(floating);
             impl.floatingProcessNames.erase(id);
+            if (!closing.isNull() && !page.isNull() && gone->page() == page.data())
+            {
+                (void)gone->takePage();
+                page->hide();
+                page->setParent(impl.centre);
+            }
             gone->deleteLater();
         }
         const bool shown = !page.isNull() && impl.centre->currentWidget() == page.data();
@@ -4324,7 +4334,19 @@ void ObservatoryWindow::refreshTaskPages()
         {
             impl.centre->removeWidget(page.data());
             page->hide();
-            page->deleteLater();
+            if (closing.isNull())
+            {
+                page->deleteLater();
+            }
+            else
+            {
+                QObject::connect(closing.data(), &QObject::destroyed, page.data(), [page]() {
+                    if (!page.isNull())
+                    {
+                        page->deleteLater();
+                    }
+                });
+            }
         }
     }
 }

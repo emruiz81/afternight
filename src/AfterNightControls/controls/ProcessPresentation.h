@@ -164,6 +164,14 @@ public:
         static_cast<void>(process);
         return false;
     }
+
+    /// The process was closed and waits out of sight for the work on its way, which reads it, before its close ends:
+    /// its task goes now - its page and its rail item with it - while the process stays open, and so among the open
+    /// processes, until that work has landed. Only for a process the presenter took; nothing by default.
+    virtual void closesOutOfSight(TopLevelProcessBaseControl& process)
+    {
+        static_cast<void>(process);
+    }
 };
 
 } // namespace an::ui
