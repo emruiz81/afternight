@@ -85,6 +85,12 @@ public:
     /// before it drains the pool and deletes them (`an::ui::destroyProcessWindowsAtExit`). GUI thread.
     void stopWorkInFlight();
 
+    /// Keeps what the window holds as the application ends: the exit deletes the windows still open without closing
+    /// them, so what a window keeps when it closes - a session saved last - it keeps here as well. Called once its
+    /// work has stopped and the thread pool has drained, before it is deleted (`an::ui::destroyProcessWindowsAtExit`).
+    /// Nothing by default. GUI thread.
+    virtual void keepStateAtExit() {}
+
     /// States the user guide's page of the window's process, relative to the guide's root as the built guide names it
     /// (`processes/stretching/histogram-transformation.html`). A window made inside a launch takes its descriptor's
     /// page as it is made (`an::ui::ProcessLaunchScope`).
@@ -259,9 +265,10 @@ AFTERNIGHTCONTROLS_API void stopRunningProcesses(const std::vector<TopLevelProce
 
 /// Destroys the process windows still open as the application exits. A run's work calls its window's process body on
 /// a worker, so no window is deleted under its work: each is asked to stop what it runs, the thread pool is drained
-/// while every window is still there, and each is then deleted. The work their going leaves on the pool - a window's
-/// read of its settings among it - is drained afterwards, so it finishes while the stores it reads are still there. A
-/// window may close another as it goes, so each is held by a guard. GUI thread, once the event loop has ended.
+/// while every window is still there, each keeps what it holds (`keepStateAtExit`), and each is then deleted. The work
+/// their going leaves on the pool - a window's read of its settings among it - is drained afterwards, so it finishes
+/// while the stores it reads are still there. A window may close another as it goes, so each is held by a guard. GUI
+/// thread, once the event loop has ended.
 AFTERNIGHTCONTROLS_API void
 destroyProcessWindowsAtExit(const std::vector<QPointer<TopLevelProcessBaseControl>>& windows);
 } // namespace an::ui

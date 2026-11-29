@@ -30,6 +30,7 @@
 #include "views/ViewService.h"
 #include "views/ViewThumbnailService.h"
 
+#include "app/AppLifecycleCoordinator.h"
 #include "app/ProcessRegistry.h"
 #include "controls/IAppContext.h"
 #include "controls/ImageProcessControl.h"
@@ -54,6 +55,7 @@
 #include <QToolButton>
 #include <QMenu>
 #include <QMainWindow>
+#include <QMessageBox>
 #include <QImage>
 #include <QPointer>
 #include <QSet>
@@ -64,6 +66,7 @@
 #include <gtest/gtest.h>
 
 #include <array>
+#include <cstddef>
 #include <functional>
 #include <map>
 #include <memory>
@@ -1170,6 +1173,96 @@ TEST_F(TasksFixture, AShellWindowThatGoesEndsTheCoresHoldInOrder)
     // teardown holds (`ApplicationTeardown.TheWindowTakesItsContextDownAndTheSessionShutsDownCleanly`): this suite's
     // core is never initialized.
     EXPECT_TRUE(m_core.viewService().getListOfViewControls().empty()) << "a view is still listed";
+}
+
+namespace
+{
+
+/// A process window that records, in order, its stop, what it keeps as the application ends and its going.
+class KeepingProcess final : public ImageProcessControl
+{
+public:
+    KeepingProcess(ImageViewControl* view, std::vector<std::string>& calls)
+        : ImageProcessControl(view, "Keeping Process"), m_calls(calls)
+    {
+        setAttribute(Qt::WA_DeleteOnClose, false);
+    }
+
+    ~KeepingProcess() override
+    {
+        m_calls.emplace_back("deleted");
+    }
+
+    KeepingProcess(const KeepingProcess&) = delete;
+    KeepingProcess& operator=(const KeepingProcess&) = delete;
+
+    void keepStateAtExit() override
+    {
+        m_calls.emplace_back(windowStopToken().stop_requested() ? "kept after its stop" : "kept before its stop");
+    }
+
+protected:
+    void onStopWorkInFlight() override
+    {
+        m_calls.emplace_back("stopped");
+        ImageProcessControl::onStopWorkInFlight();
+    }
+
+private:
+    std::vector<std::string>& m_calls;
+};
+
+} // namespace
+
+// The application ending deletes its process windows without closing them, so each is asked to keep what it would keep
+// at its close - a session saved last - once its work has stopped and before it goes.
+TEST_F(TasksFixture, TheApplicationEndingHasEachProcessWindowKeepWhatItHolds)
+{
+    ImageViewControl* const view = viewOf(QStringLiteral("kept"));
+    ASSERT_NE(view, nullptr);
+    std::vector<std::string> calls;
+    const QPointer<TopLevelProcessBaseControl> process(new KeepingProcess(view, calls));
+    m_processes.emplace_back(process);
+
+    an::ui::shell::endShellWindow(m_core, {});
+    EXPECT_TRUE(process.isNull());
+    EXPECT_EQ(calls, (std::vector<std::string>{"stopped", "kept after its stop", "deleted"}));
+}
+
+// The application's close takes its views as they are once its question is answered: a view closed while the question
+// was up is not touched, and one made meanwhile is closed with the others.
+TEST_F(TasksFixture, ACloseTakesTheViewsAsTheyAreOnceItsQuestionIsAnswered)
+{
+    ImageViewControl* const kept = viewOf(QStringLiteral("kept"));
+    const QPointer<ImageViewControl> gone(viewOf(QStringLiteral("gone")));
+    ASSERT_NE(kept, nullptr);
+    ASSERT_FALSE(gone.isNull());
+    ASSERT_EQ(m_core.viewService().getListOfViewControls().size(), 2u);
+
+    QMainWindow window;
+    QPointer<ImageViewControl> made;
+    int questions = 0;
+    an::ui::AppLifecycleCoordinator::Dependencies dependencies;
+    dependencies.mainWindow = &window;
+    dependencies.imageViewControlManager = &m_core.viewService().manager();
+    // A process open, so the close asks.
+    dependencies.getNumOfOpenProcesses = []() { return static_cast<std::size_t>(1); };
+    dependencies.messageBoxYesNo = [&](QWidget*, const QString&, const QString&, bool, int* ret) {
+        ++questions;
+        // While the question is up a view is closed, as a person closes its tab, and another lands.
+        QWidget* const dock = gone->getDockWidget();
+        gone->deepClose();
+        delete gone.data();
+        delete dock;
+        made = viewOf(QStringLiteral("made"));
+        *ret = QMessageBox::Yes;
+    };
+    const an::ui::AppLifecycleCoordinator coordinator(dependencies);
+    ASSERT_TRUE(coordinator.prepareForClose());
+    EXPECT_EQ(questions, 1);
+    ASSERT_FALSE(made.isNull());
+    EXPECT_TRUE(m_core.viewService().getListOfViewControls().empty())
+        << "a view made while the question was up was left open";
 }
 
 // The coordinators a shell's window composes are made over the core with what the window lends them: each of the six,

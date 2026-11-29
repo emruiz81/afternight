@@ -274,12 +274,16 @@ bool AppLifecycleCoordinator::prepareForClose() const
         m_dependencies.notifyApplicationClose();
     }
 
-    if (openProcessCount > 0 && m_dependencies.closeOpenProcesses)
+    // A question shows a box of its own whose loop runs the application's events: a view can have closed or landed
+    // while it was up, so the views and the processes are taken as they are now, not as they were before it.
+    const size_t processesOpenNow =
+        m_dependencies.getNumOfOpenProcesses ? m_dependencies.getNumOfOpenProcesses() : openProcessCount;
+    if (processesOpenNow > 0 && m_dependencies.closeOpenProcesses)
     {
         m_dependencies.closeOpenProcesses();
     }
 
-    for (auto* vc : viewControls)
+    for (auto* vc : m_dependencies.imageViewControlManager->getListOfImageViewControls())
     {
         if (vc)
         {

@@ -1783,7 +1783,9 @@ floated as a window keeps its page. Its stages are always a list, and a run is a
   the import and leaves the page; closing the page destroys the panel, which cancels it; nothing joins the job from a
   cancelled import.
 - **Closing the page is closing the window**: the session is saved at once by its autosave, the settings are stored,
-  and nothing is asked - the window asks nothing either.
+  and nothing is asked - the window asks nothing either. The application ending deletes the window without closing
+  it, and the session is saved then too (`keepStateAtExit`, which the exit asks of every process window still open
+  once its work has stopped).
 - **In a project the job is the project's** ("A project for a job", under Projects). A window made while a project is
   open keeps its session in the project's own database (`projectSessionDatabasePath`, in the folder the project keeps
   its jobs in), and a job with no output folder yet is given one there, named as its session. A run that starts makes

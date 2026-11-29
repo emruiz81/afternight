@@ -899,6 +899,22 @@ void ImageIntegrationProcess::closeEvent(QCloseEvent* evt)
     TopLevelProcessBaseControl::closeEvent(evt);
 }
 
+void ImageIntegrationProcess::keepStateAtExit()
+{
+    if (!m_autosave)
+    {
+        return;
+    }
+    // The event loop has ended: a save that fails is logged, never shown.
+    disconnect(m_autosave.get(), &AutosaveManager::autosaveFailed, this, nullptr);
+    connect(m_autosave.get(), &AutosaveManager::autosaveFailed, this, [this](const QString& message) {
+        LOG_WARNING("The session {} was not saved as the application ended: {}", m_sessionName.toStdString(),
+                    message.toStdString());
+    });
+    m_autosave->triggerNow();
+    m_autosave->stop();
+}
+
 bool ImageIntegrationProcess::triggerPrimaryAction()
 {
     if (runState().running() || m_executeAction == nullptr || !m_executeAction->isEnabled())

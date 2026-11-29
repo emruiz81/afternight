@@ -1791,6 +1791,14 @@ void destroyProcessWindowsAtExit(const std::vector<QPointer<TopLevelProcessBaseC
         }
     }
     QThreadPool::globalInstance()->waitForDone();
+    // Deleted, not closed: what a window keeps at its close it keeps now, with its work stopped.
+    for (const QPointer<TopLevelProcessBaseControl>& window : windows)
+    {
+        if (window)
+        {
+            window->keepStateAtExit();
+        }
+    }
     for (const QPointer<TopLevelProcessBaseControl>& window : windows)
     {
         delete window.data();

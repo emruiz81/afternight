@@ -497,7 +497,7 @@ fails the master group that applies it, or only the lights that name it.
 
 | What | Where | How long |
 | --- | --- | --- |
-| The project: frames, overrides, every setting, the output directory | `image_integration_sessions.db` in AfterNight's local data, or the jobs database of the project a run joined it to | Saved every five seconds while it changes, and when the task closes; restored by the next task |
+| The project: frames, overrides, every setting, the output directory | `image_integration_sessions.db` in AfterNight's local data, or the jobs database of the project a run joined it to | Saved every five seconds while it changes, and when the task or AfterNight closes; restored by the next task |
 | A preset | `presets\<name>.json` in AfterNight's local data | Until deleted |
 | An exported project | The JSON file you name | Until you delete it; it holds paths, not images |
 | The recent projects, each frame source's display, columns and **Coverage** | The settings file, `settings\AfterNight.ini` in AfterNight's local data | Across sessions |

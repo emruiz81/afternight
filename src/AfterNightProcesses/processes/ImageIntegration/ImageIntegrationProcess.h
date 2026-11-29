@@ -241,6 +241,9 @@ public:
     /// Asks the run on its way to stop, as its Cancel does.
     bool cancelRun() override;
 
+    /// Saves the session at once, as closing the window does: the application ending deletes the window unclosed.
+    void keepStateAtExit() override;
+
     /// A run is about to start into a folder: the job becomes the open project's, or the one the application gives
     /// it there. Nothing where the application offers no projects, gives the job none, or the job is kept in another
     /// project.

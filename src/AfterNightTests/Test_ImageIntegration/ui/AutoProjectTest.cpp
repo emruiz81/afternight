@@ -14,6 +14,7 @@
 #include "Test_ImageIntegration/workflow/FixturePipeline.h"
 
 #include "app/JobProjects.h"
+#include "controls/TopLevelProcessBaseControl.h"
 #include "processes/ImageIntegration/core/SqliteConnection.h"
 #include "processes/ImageIntegration/persistence/IntegrationDatabase.h"
 #include "processes/ImageIntegration/tabs/SummaryTab.h"
@@ -27,6 +28,7 @@
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QPair>
+#include <QPointer>
 #include <QSqlQuery>
 #include <QString>
 #include <QStringList>
@@ -545,6 +547,27 @@ TEST_F(IntegrationPersistence, PathsComeFromTheProject)
     EXPECT_TRUE(ImageIntegration::sameSessionDatabase(outside.sessionDatabasePath(),
                                                       ImageIntegration::applicationSessionDatabasePath()));
     EXPECT_TRUE(outside.model()->outputDirectory().isEmpty());
+}
+
+// The application ending deletes the window without closing it: what the window holds is saved as it goes, though it
+// changed a moment before and no autosave has run since.
+TEST_F(IntegrationPersistence, WhatTheWindowHoldsIsSavedWhenTheApplicationEnds)
+{
+    RecordingProjects none(m_scope.context());
+    ImageIntegrationProcess& process = openAsWindow();
+    const QString database = process.sessionDatabasePath();
+    process.model()->addFrames(FrameType::Light, {lightFrame(output(), 1), lightFrame(output(), 2)});
+    pump();
+
+    an::ui::destroyProcessWindowsAtExit({QPointer<TopLevelProcessBaseControl>(m_process.data())});
+    ASSERT_TRUE(m_process.isNull());
+    IntegrationDatabase store(database);
+    ASSERT_TRUE(store.initialize());
+    const SessionLoadResult kept = store.loadSessionResult(kPageSession);
+    ASSERT_TRUE(kept.model.has_value()) << "no session was saved";
+    IntegrationDataModel read;
+    read.fromJson(*kept.model);
+    EXPECT_EQ(read.lightFrames().size(), 2u) << "the session saved is not what the window held";
 }
 
 } // namespace an::tests::integration
