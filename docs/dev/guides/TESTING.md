@@ -289,8 +289,9 @@ sent to the view's viewport at 100 % (`Test_ProcessesShared/SelectionDrag.h`), w
 the viewport, offset, in a window and on a page alike.
 
 A record is made once. With `AFTERNIGHT_WRITE_BASELINE_RECORDS` naming a folder a case writes its section there
-instead of comparing - the only case in which it writes, and never beside the suite - and a person reads what was
-written before checking it in. From then on a record is edited by hand, entry by entry, by the change that means to
+instead of comparing - the only case in which it writes - and fails, saying it compared nothing; a folder holding the
+checked-in record is refused, and `run_tests.bat` and `run_tests.sh` refuse to sweep with the variable set
+(`BaselineRecord.*` in `Test_FixtureNeutral`). A person reads what was written before checking it in. From then on a record is edited by hand, entry by entry, by the change that means to
 move it. It is never written again whole: a record written from the product agrees with whatever the product does,
 a defect included, and the diff of a rewritten record hides the one entry that mattered among the ones that did not.
 

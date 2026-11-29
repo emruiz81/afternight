@@ -2,6 +2,13 @@
 setlocal enabledelayedexpansion
 cd /d "%~dp0"
 
+:: A sweep compares the records; with the variable that writes them set, every record case would write and compare
+:: nothing.
+if defined AFTERNIGHT_WRITE_BASELINE_RECORDS (
+    echo AFTERNIGHT_WRITE_BASELINE_RECORDS is set: a sweep compares the records and writes none. Unset it and run again.
+    exit /b 2
+)
+
 set "CONFIG=%~1"
 if "%CONFIG%"=="" set "CONFIG=release"
 if /I not "%CONFIG%"=="release" if /I not "%CONFIG%"=="debug" (

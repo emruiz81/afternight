@@ -34,6 +34,12 @@ case "$config" in
     release|debug) ;;
     *) echo "Usage: $0 [release|debug]" >&2; exit 2 ;;
 esac
+# A sweep compares the records; with the variable that writes them set, every record case would write and compare
+# nothing.
+if [[ -n "${AFTERNIGHT_WRITE_BASELINE_RECORDS:-}" ]]; then
+    echo "AFTERNIGHT_WRITE_BASELINE_RECORDS is set: a sweep compares the records and writes none. Unset it and run again." >&2
+    exit 2
+fi
 BIN_DIR="$(realpath "../../../bin/clang/$config")"
 test_suffix=""
 [[ "$config" == "debug" ]] && test_suffix="_d"

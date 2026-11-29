@@ -50,6 +50,7 @@ sources Test_SystemInformationPanel
 # executable runs under.
 sources Test_FixtureNeutral
     unit     src/AfterNightTests/Test_FixtureNeutral/AstrometryConvenienceCasesTest.cpp
+    unit     src/AfterNightTests/Test_FixtureNeutral/BaselineRecordTest.cpp
     unit     src/AfterNightTests/Test_FixtureNeutral/CombinationCasesTest.cpp
     unit     src/AfterNightTests/Test_FixtureNeutral/DifferenceCasesTest.cpp
     unit     src/AfterNightTests/Test_FixtureNeutral/FixtureDigestTest.cpp
@@ -81,6 +82,7 @@ sources Test_FixtureNeutral
     unit     src/AfterNightTests/fixtures/common/PresentationCases.cpp
     unit     src/AfterNightTests/fixtures/common/RawPolicyCases.cpp
     unit     src/AfterNightTests/fixtures/common/StackingNumericsCases.cpp
+    header   src/AfterNightTests/fixtures/BaselineRecord.h
     header   src/AfterNightTests/fixtures/common/AstrometryConvenienceCases.h
     header   src/AfterNightTests/fixtures/common/CombinationCases.h
     header   src/AfterNightTests/fixtures/common/DifferenceCases.h

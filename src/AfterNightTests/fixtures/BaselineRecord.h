@@ -12,8 +12,10 @@
 /// entries indented four spaces a level.
 ///
 /// With AFTERNIGHT_WRITE_BASELINE_RECORDS naming a folder, a case writes its section into the file of the record's
-/// name in that folder instead of comparing - the one case in which this writes, and never outside that folder. That
-/// is how a record is first made: written, read by a person, checked in. From then on a record is edited by the
+/// name in that folder instead of comparing - the one case in which this writes, and never outside that folder - and
+/// fails, saying it compared nothing, so a run with the variable left set passes no record case. A folder that holds
+/// the checked-in record itself is refused: a record is never written beside the suite. That is how a record is first
+/// made: written, read by a person, checked in. From then on a record is edited by the
 /// change that means to move it, entry by entry, and is not written again whole.
 #pragma once
 
@@ -153,7 +155,10 @@ public:
         {
             m_writing = true;
             m_file = QDir(writeFolder).filePath(QFileInfo(m_path).fileName());
-            if (QDir().mkpath(writeFolder))
+            const QString checkedIn = checkedInFile(m_path);
+            m_besideTheSuite = !checkedIn.isEmpty() && QFileInfo(m_file).exists() &&
+                               QFileInfo(m_file).canonicalFilePath() == QFileInfo(checkedIn).canonicalFilePath();
+            if (!m_besideTheSuite && QDir().mkpath(writeFolder))
             {
                 load(m_file);
             }
@@ -169,7 +174,7 @@ public:
     /// Writes the sections the cases handed over, when the record is being written.
     ~BaselineRecord()
     {
-        if (m_writing && m_changed)
+        if (m_writing && m_changed && !m_besideTheSuite)
         {
             (void)write();
         }
@@ -212,13 +217,25 @@ public:
     /// first entry that differs. When the record is being written, the entries become the section instead.
     [[nodiscard]] ::testing::AssertionResult matches(const QString& section, const QStringList& entries)
     {
+        if (m_writing && m_besideTheSuite)
+        {
+            return ::testing::AssertionFailure()
+                   << kWriteBaselineRecordsVariable << " names the folder of the checked-in record "
+                   << m_path.toStdString() << ", which is never written: name another folder, read what is written "
+                   << "there and check it in by hand.";
+        }
         if (m_writing)
         {
             replace(section, entries);
             m_changed = true;
-            return write()
-                       ? ::testing::AssertionSuccess()
-                       : ::testing::AssertionFailure() << "the record could not be written to " << m_file.toStdString();
+            if (!write())
+            {
+                return ::testing::AssertionFailure() << "the record could not be written to " << m_file.toStdString();
+            }
+            // Writing compares nothing, and says so: a run with the variable left set passes no record case.
+            return ::testing::AssertionFailure() << "[" << section.toStdString() << "] was written to "
+                                                 << m_file.toStdString() << " and compared with nothing; unset "
+                                                 << kWriteBaselineRecordsVariable << " to compare the record.";
         }
         if (m_file.isEmpty())
         {
@@ -388,6 +405,8 @@ private:
     QString m_file;
     std::vector<Section> m_sections;
     bool m_writing = false;
+    /// Whether the folder the record would be written into holds the checked-in record itself.
+    bool m_besideTheSuite = false;
     bool m_changed = false;
 };
 
