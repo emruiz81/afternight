@@ -20,6 +20,7 @@
 #include "controls/ImageViewControl.h"
 #include "controls/ProcessSettingsPersistence.h"
 #include "controls/ThumbnailPersistence.h"
+#include "controls/TopLevelProcessBaseControl.h"
 
 #include <AfterNightEngine/Core/Result.h>
 #include <AfterNightEngine/Core/Status.h>
@@ -359,6 +360,22 @@ void ApplicationContext::registerProcessInstance(TopLevelProcessBaseControl* pro
 void ApplicationContext::unregisterProcessInstance(TopLevelProcessBaseControl* process)
 {
     m_core.openProcesses().remove(process);
+}
+
+TopLevelProcessBaseControl* ApplicationContext::openInstanceOf(const std::string& descriptorId) const
+{
+    if (descriptorId.empty())
+    {
+        return nullptr;
+    }
+    for (TopLevelProcessBaseControl* const open : m_core.openProcesses().snapshot())
+    {
+        if (open != nullptr && open->descriptorId() == descriptorId)
+        {
+            return open;
+        }
+    }
+    return nullptr;
 }
 
 // ---- IOutputIntentProvider

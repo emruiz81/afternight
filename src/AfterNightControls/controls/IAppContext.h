@@ -303,6 +303,15 @@ public:
 
     virtual void registerProcessInstance(TopLevelProcessBaseControl* process) = 0;
     virtual void unregisterProcessInstance(TopLevelProcessBaseControl* process) = 0;
+
+    /// The open process launched as a descriptor, when one is: what a process kept at one at a time
+    /// (`ProcessDescriptor::single_instance`) is shown as rather than made again. Null when none is open, and where
+    /// nothing keeps the open processes, which is so unless a registry says otherwise.
+    [[nodiscard]] virtual TopLevelProcessBaseControl* openInstanceOf(const std::string& descriptorId) const
+    {
+        static_cast<void>(descriptorId);
+        return nullptr;
+    }
 };
 
 // ---------------------------------------------------------------------------

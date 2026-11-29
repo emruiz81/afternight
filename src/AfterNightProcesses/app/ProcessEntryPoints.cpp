@@ -13,6 +13,9 @@
 
 #include "controls/IAppContext.h"
 #include "controls/ImageViewControl.h"
+#include "controls/TopLevelProcessBaseControl.h"
+#include "controls/ProcessPresentation.h"
+#include "controls/ProcessLaunchScope.h"
 
 #include "processes/ProcessCommonUtils.h"
 
@@ -50,6 +53,7 @@
 #include "processes/ImageCalibrationProcess.h"
 #include "processes/ImageCompareProcess.h"
 #include "processes/ImageIntegration/ImageIntegrationProcess.h"
+#include "processes/ImageIntegration/model/IntegrationDataModel.h"
 #include "processes/ImageIntegrationLiteProcess.h"
 #include "processes/ImageListAnalyzerProcess.h"
 #include "processes/ImageRegistrationProcess.h"
@@ -96,6 +100,11 @@
 
 namespace an::ui
 {
+
+/// The descriptors of the processes another process opens: Star Reduction opens StarNet, Image Integration Lite opens
+/// Image Integration.
+constexpr char kStarnetDescriptor[] = "star_object.actionStarnet";
+constexpr char kImageIntegrationDescriptor[] = "multi_image_stacking.actionImage_Integration";
 
 #define LAUNCH_SINGLE_IMAGE_PROCESS(PROCESS_TYPE)            \
     launchSingleImageProcess([](ImageViewControl* control) { \
@@ -187,9 +196,55 @@ void ProcessLauncher::openIntegratedStarlessGeneration(ImageViewControl* target,
     {
         return;
     }
+    // Made inside StarNet's launch, so it is StarNet's task as its menu entry opens it: a page, with its guide page.
+    const process_registry::ProcessDescriptor* const descriptor =
+        process_registry::ProcessRegistry::instance().find(kStarnetDescriptor);
+    std::optional<ProcessLaunchScope> scope;
+    if (descriptor != nullptr)
+    {
+        scope.emplace(*descriptor);
+    }
     auto* process = new StarnetProcess(target);
     process->configureIntegratedStarlessGeneration(std::move(onStarless));
     process->show();
+}
+
+bool ProcessLauncher::openImageIntegrationWith(const QJsonObject& setup, const QString& projectName)
+{
+    const process_registry::ProcessDescriptor* const descriptor =
+        process_registry::ProcessRegistry::instance().find(kImageIntegrationDescriptor);
+    IAppContext* const context = appContext();
+    if (descriptor != nullptr && descriptor->single_instance && context != nullptr &&
+        context->getProcessRegistry() != nullptr)
+    {
+        // Kept at one at a time: the one open is shown as a launch shows it, and keeps the setup it holds.
+        if (TopLevelProcessBaseControl* const open =
+                context->getProcessRegistry()->openInstanceOf(kImageIntegrationDescriptor))
+        {
+            IProcessPresenter* const presenter = context->getProcessPresenter();
+            if (presenter == nullptr || !presenter->present(*open))
+            {
+                open->show();
+                open->raise();
+                open->activateWindow();
+            }
+            return false;
+        }
+    }
+    // Made inside Image Integration's launch, so it is its task as its menu entry opens it.
+    std::optional<ProcessLaunchScope> scope;
+    if (descriptor != nullptr)
+    {
+        scope.emplace(*descriptor);
+    }
+    auto* process = new ImageIntegrationProcess(process_utils::currentMainWindow());
+    if (IntegrationDataModel* const model = process->model())
+    {
+        model->fromJson(setup);
+    }
+    process->setProjectName(projectName);
+    process->show();
+    return true;
 }
 
 void ProcessLauncher::starmaskRecombination() const

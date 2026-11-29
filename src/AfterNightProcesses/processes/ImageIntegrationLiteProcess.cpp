@@ -5,6 +5,7 @@
 #include "ImageIntegrationLiteProcess.h"
 
 #include "app/FileDialogUtils.h"
+#include "app/ProcessLauncher.h"
 #include "controls/JsonSerializer.h"
 #include "controls/ProcessPageLayout.h"
 #include "processes/ProcessCommonUtils.h"
@@ -1285,16 +1286,12 @@ void ImageIntegrationLiteProcess::onOpenFullProcess()
         return;
     }
 
-    auto* process = new ImageIntegrationProcess(nullptr);
-    if (auto* fullModel = process->model())
-    {
-        fullModel->fromJson(m_model->toJson());
-    }
-    process->setProjectName(tr("Lite handoff"));
-    process->show();
-
+    // Image Integration opens as its launch opens it - a task, with its guide page - and is kept at one at a time.
+    const bool handed = an::ui::ProcessLauncher::openImageIntegrationWith(m_model->toJson(), tr("Lite handoff"));
     m_ui.statusBanner->setTone(an::ui::AnInfoBanner::Tone::Info);
-    m_ui.statusBanner->setMessage(tr("Opened the current Lite setup in the full Image Integration process."));
+    m_ui.statusBanner->setMessage(
+        handed ? tr("Opened the current Lite setup in the full Image Integration process.")
+               : tr("Image Integration is already open, with its own setup: close it to open this setup in it."));
 }
 
 void ImageIntegrationLiteProcess::onProcessingOptionsChanged()

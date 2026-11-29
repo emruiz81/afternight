@@ -21,6 +21,8 @@
 #include "fixtures/ObservatoryLook.h"
 #include "pages/TaskPage.h"
 #include "tasks/TaskPresenter.h"
+
+#include "app/ProcessLauncher.h"
 #include "tasks/TaskWindow.h"
 #include "workspaces/WorkspaceHost.h"
 
@@ -622,6 +624,31 @@ TEST_F(TaskPage, OpeningCurvesTransformationShowsItsPage)
     ASSERT_NE(process->pageLayout(), nullptr);
     EXPECT_EQ(process->pageLayout()->category(), QStringLiteral("Intensity Transformations"))
         << "the eyebrow is the process's menu";
+}
+
+// Star Reduction's starless generation opens StarNet over the image as StarNet's launch does: a task of StarNet's
+// descriptor, a page with its guide page - not a window of its own, which no help reached.
+TEST_F(TaskPage, StarReductionsStarlessGenerationOpensStarNetAsItsLaunchDoes)
+{
+    ImageViewControl* const view = openView(QStringLiteral("starless-from-reduction"));
+    ASSERT_NE(view, nullptr);
+    const std::size_t before = tasks().model().tasks().size();
+    an::ui::ProcessLauncher::openIntegratedStarlessGeneration(view, [](ImageViewControl*) {});
+    TopLevelProcessBaseControl* made = nullptr;
+    ASSERT_TRUE(an::tests::app::processEventsUntil([&]() {
+        const std::vector<Task>& now = tasks().model().tasks();
+        if (now.size() > before && !now.back().process.isNull() && now.back().process->isVisible())
+        {
+            made = now.back().process.data();
+        }
+        return made != nullptr;
+    })) << "the starless generation opened nothing";
+    EXPECT_EQ(made->descriptorId(), std::string("star_object.actionStarnet"))
+        << "StarNet was opened outside its launch";
+    EXPECT_FALSE(made->helpPath().isEmpty()) << "its Help reaches no page of the guide";
+    EXPECT_TRUE(made->isPresentedAsPage()) << "StarNet is a window of its own";
+    EXPECT_FALSE(made->isWindow());
+    EXPECT_EQ(made->processTarget(), view);
 }
 
 // The column's header names a process as its menu entry and the task header name it - ArcSinh Stretch, SCNR Filter, CLA

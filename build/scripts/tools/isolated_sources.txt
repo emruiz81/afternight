@@ -2703,6 +2703,7 @@ sources Test_ShellObservatory
     header   src/AfterNightControls/widgets/StructuredElementWidget.h
     header   src/AfterNightControls/widgets/StructuringElementGrid.h
     header   src/AfterNightControls/components/AnStageList.h
+    header   src/AfterNightProcesses/app/ProcessLauncher.h
     header   src/AfterNightProcesses/processes/ImageIntegration/ui_models/IntegrationStageStates.h
     header   src/AfterNightProcesses/processes/ImageIntegration/widgets/StageListNavigator.h
     header   src/AfterNightProcesses/processes/ImageIntegration/widgets/StageNavigator.h

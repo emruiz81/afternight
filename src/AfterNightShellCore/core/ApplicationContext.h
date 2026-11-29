@@ -138,6 +138,7 @@ public:
     // ---- IProcessRegistry
     void registerProcessInstance(TopLevelProcessBaseControl* process) override;
     void unregisterProcessInstance(TopLevelProcessBaseControl* process) override;
+    [[nodiscard]] TopLevelProcessBaseControl* openInstanceOf(const std::string& descriptorId) const override;
 
     // ---- IOutputIntentProvider
     [[nodiscard]] an::Result<an::OutputIntent> buildOutputIntent(const an::ImageDescriptor& source,

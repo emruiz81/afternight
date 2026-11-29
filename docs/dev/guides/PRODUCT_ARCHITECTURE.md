@@ -334,7 +334,11 @@ show every open process - as a task in a rail, over the image a run writes - wit
   column until a process is given a page). A window made outside every launch belongs to no descriptor and is a
   window. The scope replaced an event filter that watched the application for the window a launch showed: one
   mechanism now says which descriptor a window belongs to, and it knows before the window registers, so whoever
-  hears of the window hears of its descriptor.
+  hears of the window hears of its descriptor. A process another process opens is opened inside its descriptor's scope
+  too, as its menu entry would open it: StarNet from Star Reduction's starless generation
+  (`ProcessLauncher::openIntegratedStarlessGeneration`), and Image Integration from Lite's Open Full Process
+  (`ProcessLauncher::openImageIntegrationWith`), which, Image Integration being kept at one at a time, shows the one
+  open - asked of the registry of open processes, `IProcessRegistry::openInstanceOf` - and hands it nothing.
 - **Where its run stands.** `setRunState` states a `ProcessRunState` - idle, running with how far it has come when it
   can tell and what it is doing, succeeded, failed with why, or cancelled - and `reportRunProgress` moves a run on its
   way; both may be called from a worker and reach the shell on the GUI thread, and a report that lands after its run

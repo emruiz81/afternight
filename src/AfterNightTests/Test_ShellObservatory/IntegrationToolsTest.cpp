@@ -167,6 +167,59 @@ TEST_F(IntegrationTools, ImageIntegrationLiteIsATaskThatShowsItsRunInItself)
     EXPECT_FALSE(lite->runState().running());
 }
 
+// Image Integration Lite's Open Full Process opens Image Integration as its launch does: a task whose page it fills
+// whole, of its descriptor, with its guide page - not a window of its own, which no help reached. Pressed again, the
+// Image Integration open is shown, with the setup it holds, and no second one is made: it is kept at one at a time.
+TEST_F(IntegrationTools, LitesOpenFullProcessOpensImageIntegrationAsItsLaunchDoes)
+{
+    auto* const lite = dynamic_cast<ImageIntegrationLiteProcess*>(launch(IntegrationHubPage::kImageIntegrationLite));
+    ASSERT_NE(lite, nullptr);
+    auto* const openFull = lite->findChild<QPushButton*>(QStringLiteral("liteOpenFullProcessButton"));
+    ASSERT_NE(openFull, nullptr);
+    const auto fullOnes = []() {
+        std::vector<TopLevelProcessBaseControl*> found;
+        for (TopLevelProcessBaseControl* const open : core().openProcesses().snapshot())
+        {
+            if (open != nullptr &&
+                QString::fromUtf8(open->processName().c_str()) == QStringLiteral("Image Integration"))
+            {
+                found.push_back(open);
+            }
+        }
+        return found;
+    };
+    ASSERT_TRUE(fullOnes().empty());
+
+    openFull->click();
+    ASSERT_TRUE(an::tests::app::processEventsUntil([&]() {
+        const std::vector<TopLevelProcessBaseControl*> now = fullOnes();
+        return !now.empty() && now.front()->isVisible();
+    })) << "Open Full Process opened nothing";
+    settle();
+    const std::vector<TopLevelProcessBaseControl*> opened = fullOnes();
+    ASSERT_EQ(opened.size(), 1u);
+    TopLevelProcessBaseControl* const full = opened.front();
+    EXPECT_EQ(full->descriptorId(), std::string(IntegrationHubPage::kImageIntegration))
+        << "Image Integration was opened outside its launch";
+    EXPECT_FALSE(full->helpPath().isEmpty()) << "its Help reaches no page of the guide";
+    EXPECT_TRUE(full->isPresentedAsPage()) << "Image Integration is a window of its own";
+    EXPECT_FALSE(full->isWindow());
+    ASSERT_NE(full->pageLayout(), nullptr);
+    EXPECT_NE(full->pageLayout()->fullArea(), nullptr) << "its page is not the process whole";
+    const TaskId fullTask = taskOf(full);
+    ASSERT_NE(fullTask, 0u);
+    EXPECT_EQ(tasks().model().task(fullTask)->presentation, an::ui::shell::TaskPresentation::Page);
+    EXPECT_EQ(window().shownTask(), fullTask);
+
+    // Lite shown again, and Open Full Process pressed again: the one open is shown, and none is made.
+    ASSERT_TRUE(tasks().show(taskOf(lite)));
+    settle();
+    openFull->click();
+    settle();
+    EXPECT_EQ(fullOnes().size(), 1u) << "a second Image Integration was made";
+    EXPECT_EQ(window().shownTask(), fullTask) << "the Image Integration open was not shown";
+}
+
 // Image Calibration, Image Registration and Image Stacking are tasks whose pages they fill whole. A run one of them
 // states is shown at the head of its page with Cancel, in the task's header and in the rail.
 TEST_F(IntegrationTools, TheSingleStepsAreTasksWhoseRunIsShownAtTheHeadOfTheirPage)
