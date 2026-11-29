@@ -26,7 +26,9 @@ namespace an::ui
                                                               const QSize& least, const QRect& area);
 
 /// Holds a top-level window within the available area of the screen it is on, as `geometryWithinArea` says, its frame
-/// as the window system draws it. Called as the window is first shown.
+/// as the window system draws it. Called as the window is first shown. A window not placed yet is measured against
+/// the screen its parent is on and left unplaced, its size bounded, so a dialog's own show still centres it over its
+/// parent.
 AFTERNIGHTCONTROLS_API void holdWithinAvailableArea(QWidget& window);
 
 /// The name of the scroll area the body of a window scrolls in, where it has one (`scrollWindowBody`).

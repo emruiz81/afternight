@@ -48,6 +48,7 @@
 #include <gtest/gtest.h>
 
 #include <algorithm>
+#include <cstdlib>
 #include <memory>
 #include <string>
 #include <utility>
@@ -750,4 +751,42 @@ TEST(SettingsDialog, OpensNoLargerThanTheScreen)
                                       << frame.width() << " x " << frame.height()
                                       << ") stands out of the screen's area (" << area.x() << ", " << area.y() << ", "
                                       << area.width() << " x " << area.height() << ")";
+}
+
+// A dialog held at its first show that the hold has to make smaller - higher than its screen - still opens centred over
+// its parent, as a dialog does: the hold bounds its size and leaves its place to the dialog's own show.
+TEST(WindowPlacement, ADialogHeldAtItsFirstShowStillOpensOverItsParent)
+{
+    const QScreen* const screen = QGuiApplication::primaryScreen();
+    ASSERT_NE(screen, nullptr);
+    const QRect area = screen->availableGeometry();
+    QWidget parent;
+    parent.setWindowTitle(QStringLiteral("parent"));
+    const QSize parentSize(area.width() * 3 / 5, area.height() * 3 / 5);
+    parent.setGeometry(QRect(area.topLeft() + QPoint(area.width() / 3, area.height() / 3), parentSize));
+    parent.show();
+    QCoreApplication::processEvents();
+
+    // Narrow enough to lie centred over its parent within the screen: the headless platform's is small.
+    QDialog dialog(&parent);
+    dialog.setMinimumSize(40, 40);
+    dialog.resize(area.width() / 5, area.height() * 2);
+    an::ui::holdWithinAvailableAreaWhenFirstShown(dialog);
+    dialog.show();
+    QCoreApplication::processEvents();
+
+    EXPECT_LE(dialog.frameGeometry().height(), area.height()) << "the dialog opened higher than its screen";
+    const QPoint over = parent.frameGeometry().center();
+    const QPoint opened = dialog.frameGeometry().center();
+    const auto text = [](const QRect& r) {
+        return std::to_string(r.x()) + "," + std::to_string(r.y()) + " " + std::to_string(r.width()) + "x" +
+               std::to_string(r.height());
+    };
+    // Qt centres a dialog allowing for a frame it guesses - ten pixels across where the platform draws none.
+    EXPECT_LE(std::abs(opened.x() - over.x()), 12)
+        << "the dialog is not over its parent: the dialog " << text(dialog.frameGeometry()) << ", its parent "
+        << text(parent.frameGeometry()) << ", the screen's area " << text(area);
+    EXPECT_TRUE(area.contains(dialog.frameGeometry())) << "the dialog stands out of its screen";
+    dialog.hide();
+    parent.hide();
 }

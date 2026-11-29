@@ -45,7 +45,11 @@ QRect geometryWithinArea(const QRect& geometry, const QMargins& frame, const QSi
 
 void holdWithinAvailableArea(QWidget& window)
 {
-    const QScreen* screen = window.screen();
+    // The screen it opens on: its parent's while it has not been placed - a dialog is placed over its parent by its own
+    // show, which comes after the hold, so its screen is not decided yet - and its own once it has been.
+    const bool placed = window.testAttribute(Qt::WA_Moved);
+    const QWidget* const parent = window.parentWidget() != nullptr ? window.parentWidget()->window() : nullptr;
+    const QScreen* screen = !placed && parent != nullptr ? parent->screen() : window.screen();
     if (screen == nullptr)
     {
         screen = QGuiApplication::primaryScreen();
@@ -64,6 +68,12 @@ void holdWithinAvailableArea(QWidget& window)
     if (held != window.geometry())
     {
         window.setGeometry(held);
+        // Setting a geometry marks a window as placed, and Qt centres a dialog over its parent only while it is not:
+        // a window that was not placed is left so, its size bounded, and its own show places it.
+        if (!placed)
+        {
+            window.setAttribute(Qt::WA_Moved, false);
+        }
     }
 }
 
