@@ -639,6 +639,39 @@ TEST_F(CalibrationTest, ThePagesCancelStopsItsRun)
     EXPECT_FALSE(QFileInfo::exists(QDir(output()).filePath(QStringLiteral("light_cal.fit"))));
 }
 
+// A calibration stopped while its masters are read ends stopped, as one stopped among its lights does, and says
+// nothing: a stop is no failure.
+TEST_F(CalibrationTest, ACancelWhileTheMastersAreReadEndsStopped)
+{
+    writeMasters();
+    PagedTool<ImageCalibrationProcess> paged(context(), kImageCalibrationTool);
+    ASSERT_NE(paged.tool, nullptr);
+    ASSERT_TRUE(paged.tool->isPresentedAsPage());
+    paged.tool->addItemsNonBlocking({light()});
+    ASSERT_TRUE(pumpUntil([&paged]() { return paged.tool->isIdle(); }));
+    auto& ui = paged.tool->ui();
+    ui.biasGroupBox->setChecked(true);
+    ui.biasFilePath->setText(bias());
+    ui.darkGroupBox->setChecked(true);
+    ui.darkFilePath->setText(dark());
+    ui.outputDirectory->setText(output());
+    an::ui::ProcessPageLayout* const page = paged.tool->pageLayout();
+    ASSERT_NE(page, nullptr);
+    const qsizetype before = context().messages.size();
+    {
+        // The pool is held: the run reads its masters, the first thing it does, after Cancel was pressed.
+        PoolHold hold;
+        ASSERT_TRUE(hold.held());
+        ASSERT_TRUE(paged.tool->triggerPrimaryAction());
+        page->cancelButton()->click();
+    }
+    ASSERT_TRUE(pumpUntil([&paged]() { return paged.tool->isIdle(); }));
+    EXPECT_EQ(paged.tool->runState().phase, an::ui::ProcessRunState::Phase::Cancelled)
+        << "a stop while the masters were read ended as a failure";
+    EXPECT_EQ(context().messages.size(), before) << "the stop said something";
+    EXPECT_EQ(paged.tool->statusOf(light()), QStringLiteral("Pending"));
+}
+
 TEST_F(CalibrationTest, TheWindowAsksForAnOutputDirectoryBeforeItCalibrates)
 {
     writeMasters();

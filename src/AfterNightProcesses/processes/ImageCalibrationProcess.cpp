@@ -407,11 +407,12 @@ void ImageCalibrationProcess::calibrate()
             {
                 LOG_ERROR("Image Calibration: {}", batch.status().message());
             }
+            // A stop while the masters are read ends the run stopped, saying nothing, as a stop among the lights does.
             finish(QStringLiteral("Error calibrating images"),
                    stopped
                        ? QString()
                        : QStringLiteral("An error occurred when calibrating images: %1").arg(messageOf(batch.status())),
-                   ProcessMessageTone::Error, true);
+                   ProcessMessageTone::Error, !stopped);
             return;
         }
 
