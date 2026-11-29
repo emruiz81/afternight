@@ -53,6 +53,7 @@
 #include "services/ProcessLaunchService.h"
 #include "services/RecentFilesModel.h"
 #include "services/WindowGeometryStore.h"
+#include "tasks/FloatingTaskSize.h"
 #include "tasks/TaskModel.h"
 #include "views/DockHooks.h"
 #include "views/DockLayoutOperations.h"
@@ -5226,37 +5227,13 @@ bool ObservatoryWindow::attachTask(const an::ui::shell::TaskId id)
 QSize ObservatoryWindow::floatingSizeOf(const an::ui::shell::Task& task) const
 {
     const Impl& impl = *m_impl;
-    QSize size;
-    if (!task.process.isNull() && impl.core.context() != nullptr)
-    {
-        int state = Qt::WindowNoState;
-        int width = -1;
-        int height = -1;
-        QString json;
-        if (impl.core.context()->getProcessSettings()->select(QString::fromStdString(task.process->processName()),
-                                                              state, width, height, json) &&
-            width > 0 && height > 0)
-        {
-            size = QSize(width, height);
-        }
-    }
-    if (!size.isValid())
-    {
-        // Never given a size: three quarters of the centre.
-        size = impl.centre->size() * 3 / 4;
-    }
-    // Within the screen the main window is on, as a process window's remembered size is, and never under the window's
-    // least size: a screen that cannot hold that bounds nothing.
-    const QSize least(TaskWindow::kMinimumWidth, TaskWindow::kMinimumHeight);
-    if (const QScreen* const screen = this->screen())
-    {
-        const QSize available = screen->availableGeometry().size();
-        if (available.width() >= least.width() && available.height() >= least.height())
-        {
-            size = size.boundedTo(available);
-        }
-    }
-    return size.expandedTo(least);
+    // Within the screen the main window is on.
+    const QScreen* const screen = this->screen();
+    return an::ui::shell::floatingTaskSize(
+        impl.core.context() != nullptr ? impl.core.context()->getProcessSettings() : nullptr,
+        task.process.isNull() ? QString() : QString::fromStdString(task.process->processName()), impl.centre->size(),
+        QSize(TaskWindow::kMinimumWidth, TaskWindow::kMinimumHeight),
+        screen != nullptr ? std::optional<QSize>(screen->availableGeometry().size()) : std::nullopt);
 }
 
 void ObservatoryWindow::rememberFloatingSize(const an::ui::shell::TaskId id)
@@ -5268,23 +5245,8 @@ void ObservatoryWindow::rememberFloatingSize(const an::ui::shell::TaskId id)
     {
         return;
     }
-    const QSize size = floating->size();
-    if (!size.isValid())
-    {
-        return;
-    }
-    an::ui::IProcessSettingsProvider* const settings = impl.core.context()->getProcessSettings();
-    int state = Qt::WindowNoState;
-    int width = -1;
-    int height = -1;
-    QString json;
-    if (!settings->select(named->second, state, width, height, json))
-    {
-        state = Qt::WindowNoState;
-        json.clear();
-    }
     // Where a process window's size is kept: its settings stay as they are.
-    (void)settings->upsert(named->second, state, size.width(), size.height(), json);
+    an::ui::shell::keepFloatingTaskSize(impl.core.context()->getProcessSettings(), named->second, floating->size());
 }
 
 void ObservatoryWindow::followFloatingReadout(const an::ui::shell::TaskId id)

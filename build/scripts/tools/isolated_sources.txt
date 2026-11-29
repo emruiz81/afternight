@@ -1899,6 +1899,7 @@ sources Test_ShellCore
     header   src/AfterNightShellCore/services/WindowGeometryStore.h
     header   src/AfterNightShellCore/views/DockHooks.h
     header   src/AfterNightShellCore/views/DockLayoutOperations.h
+    header   src/AfterNightShellCore/tasks/FloatingTaskSize.h
     header   src/AfterNightShellCore/tasks/TaskModel.h
     header   src/AfterNightShellCore/views/ViewThumbnailService.h
     header   src/AfterNightControls/components/AnProgressCard.h
@@ -2642,6 +2643,7 @@ sources Test_AfterNightApp
     header   src/AfterNightShellCore/services/ProcessLaunchService.h
     header   src/AfterNightShellCore/services/RecentFilesModel.h
     header   src/AfterNightShellCore/services/RecentProcessesModel.h
+    header   src/AfterNightShellCore/tasks/FloatingTaskSize.h
     header   src/AfterNightShellCore/tasks/TaskModel.h
     header   src/AfterNightShellCore/views/ViewService.h
     header   src/AfterNightShellCore/views/WorkspaceModel.h
@@ -2875,6 +2877,7 @@ sources Test_ShellObservatory
     header   src/AfterNightControls/controls/QSliderSpinBox.h
     header   src/AfterNightControls/controls/ViewProcessingNotice.h
     header   src/AfterNightControls/session/ExecutionScope.h
+    header   src/AfterNightShellCore/tasks/FloatingTaskSize.h
     header   src/AfterNightShellCore/tasks/TaskModel.h
     header   src/AfterNightShellCore/views/ViewThumbnailService.h
     header   src/AfterNightShellObservatory/tasks/TaskPresenter.h
@@ -3234,6 +3237,7 @@ sources Test_ShellParity
     header   src/AfterNightTests/fixtures/common/FixtureExpectation.h
     header   src/AfterNightTests/fixtures/common/FixtureImage.h
     header   src/AfterNightTests/fixtures/common/RawPolicyCases.h
+    header   src/AfterNightShellCore/tasks/FloatingTaskSize.h
     header   src/AfterNightShellCore/tasks/TaskModel.h
     header   src/AfterNightControls/controls/ProcessPageLayout.h
     header   src/AfterNightControls/app/ExtensionSessionFeed.h

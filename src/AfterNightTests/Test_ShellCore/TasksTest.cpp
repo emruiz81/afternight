@@ -22,6 +22,7 @@
 #include "core/ApplicationCore.h"
 #include "core/ApplicationEvents.h"
 #include "services/OpenProcessRegistry.h"
+#include "tasks/FloatingTaskSize.h"
 #include "tasks/TaskModel.h"
 #include "views/ViewService.h"
 #include "views/ViewThumbnailService.h"
@@ -56,6 +57,7 @@
 
 #include <array>
 #include <functional>
+#include <map>
 #include <memory>
 #include <optional>
 #include <string>
@@ -871,4 +873,107 @@ TEST_F(ExternalTasks, ShowAndCloseAskTheHost)
     EXPECT_EQ(m_sessions.closed(), (std::vector<std::string>{"s1"}));
     EXPECT_EQ(tasks.task(id), nullptr) << "the session ended as it should";
     EXPECT_EQ(tasks.tasks().size(), 1u);
+}
+
+namespace
+{
+
+/// Process settings kept in memory, as the store keeps them: a window's state, its size and the settings' text.
+class KeptProcessSettings final : public an::ui::IProcessSettingsProvider
+{
+public:
+    struct Row
+    {
+        int state = 0;
+        int width = -1;
+        int height = -1;
+        QString json;
+    };
+
+    bool upsert(const QString& processName, const int state, const int width, const int height,
+                const QString& json) override
+    {
+        rows[processName] = Row{state, width, height, json};
+        return true;
+    }
+
+    bool select(const QString& processName, int& state, int& width, int& height, QString& json) override
+    {
+        const auto found = rows.find(processName);
+        if (found == rows.end())
+        {
+            return false;
+        }
+        state = found->second.state;
+        width = found->second.width;
+        height = found->second.height;
+        json = found->second.json;
+        return true;
+    }
+
+    std::map<QString, Row> rows;
+};
+
+} // namespace
+
+// A task's window opens at the size its process's window was last given, or at three quarters of the centre when it
+// was never given one; within the screen's available area when that holds the least size, and never under the least.
+TEST(FloatingTaskSize, IsTheProcessWindowsKeptSizeWithinTheScreenAndNeverUnderTheLeast)
+{
+    KeptProcessSettings settings;
+    const QSize least(720, 480);
+    const QSize centre(1600, 1000);
+    const std::optional<QSize> screen = QSize(1920, 1040);
+    EXPECT_EQ(an::ui::shell::floatingTaskSize(&settings, QStringLiteral("Curves"), centre, least, screen),
+              QSize(1200, 750))
+        << "never given a size: three quarters of the centre";
+    EXPECT_EQ(an::ui::shell::floatingTaskSize(nullptr, QStringLiteral("Curves"), centre, least, screen),
+              QSize(1200, 750));
+
+    settings.rows[QStringLiteral("Curves")] = {0, 900, 640, QStringLiteral("{}")};
+    EXPECT_EQ(an::ui::shell::floatingTaskSize(&settings, QStringLiteral("Curves"), centre, least, screen),
+              QSize(900, 640));
+    settings.rows[QStringLiteral("Curves")] = {0, 2600, 1500, QString()};
+    EXPECT_EQ(an::ui::shell::floatingTaskSize(&settings, QStringLiteral("Curves"), centre, least, screen),
+              QSize(1920, 1040))
+        << "a kept size larger than the screen";
+    EXPECT_EQ(an::ui::shell::floatingTaskSize(&settings, QStringLiteral("Curves"), centre, least, std::nullopt),
+              QSize(2600, 1500))
+        << "no screen bounds nothing";
+    settings.rows[QStringLiteral("Curves")] = {0, 300, 200, QString()};
+    EXPECT_EQ(an::ui::shell::floatingTaskSize(&settings, QStringLiteral("Curves"), centre, least, screen), least);
+    settings.rows[QStringLiteral("Curves")] = {0, 2600, 1500, QString()};
+    EXPECT_EQ(an::ui::shell::floatingTaskSize(&settings, QStringLiteral("Curves"), centre, least, QSize(640, 400)),
+              QSize(2600, 1500))
+        << "a screen that cannot hold the least size bounds nothing";
+    settings.rows[QStringLiteral("Curves")] = {0, 0, 640, QString()};
+    EXPECT_EQ(an::ui::shell::floatingTaskSize(&settings, QStringLiteral("Curves"), centre, least, screen),
+              QSize(1200, 750))
+        << "a kept size of no width is no size";
+}
+
+// The size a task's window was given is kept where its process's window's size is kept, and the process's settings
+// and its window's state stay as they are; a size of nothing keeps nothing.
+TEST(FloatingTaskSize, IsKeptBesideTheProcessesSettings)
+{
+    KeptProcessSettings settings;
+    an::ui::shell::keepFloatingTaskSize(&settings, QStringLiteral("Curves"), QSize(1000, 700));
+    ASSERT_EQ(settings.rows.count(QStringLiteral("Curves")), 1u);
+    EXPECT_EQ(settings.rows[QStringLiteral("Curves")].width, 1000);
+    EXPECT_EQ(settings.rows[QStringLiteral("Curves")].height, 700);
+    EXPECT_EQ(settings.rows[QStringLiteral("Curves")].state, static_cast<int>(Qt::WindowNoState));
+
+    settings.rows[QStringLiteral("Curves")] = {static_cast<int>(Qt::WindowMaximized), 1000, 700,
+                                               QStringLiteral("{\"points\":3}")};
+    an::ui::shell::keepFloatingTaskSize(&settings, QStringLiteral("Curves"), QSize(1100, 760));
+    EXPECT_EQ(settings.rows[QStringLiteral("Curves")].width, 1100);
+    EXPECT_EQ(settings.rows[QStringLiteral("Curves")].height, 760);
+    EXPECT_EQ(settings.rows[QStringLiteral("Curves")].state, static_cast<int>(Qt::WindowMaximized));
+    EXPECT_EQ(settings.rows[QStringLiteral("Curves")].json, QStringLiteral("{\"points\":3}"));
+
+    an::ui::shell::keepFloatingTaskSize(&settings, QStringLiteral("Curves"), QSize());
+    an::ui::shell::keepFloatingTaskSize(&settings, QString(), QSize(10, 10));
+    an::ui::shell::keepFloatingTaskSize(nullptr, QStringLiteral("Curves"), QSize(10, 10));
+    EXPECT_EQ(settings.rows[QStringLiteral("Curves")].width, 1100);
+    EXPECT_EQ(settings.rows.size(), 1u);
 }
