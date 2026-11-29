@@ -21,19 +21,25 @@
 #include "controls/ProcessPageLayout.h"
 #include "controls/ProgressDialogControl.h"
 #include "controls/SequenceContainers.h"
+#include "controls/settings/SettingsKeys.h"
+#include "session/ImageDocument.h"
 #include "services/ProcessLaunchService.h"
 #include "tasks/TaskModel.h"
 
+#include <AfterNightConsumerRuntime/ImageAsset.h>
 #include <AfterNightConsumerRuntime/OperationScope.h>
 
 #include <QAbstractButton>
 #include <QAccessible>
 #include <QAction>
 #include <QApplication>
+#include <QDialogButtonBox>
 #include <QDir>
+#include <QFile>
 #include <QFileInfo>
 #include <QMenu>
 #include <QPointer>
+#include <QScopeGuard>
 #include <QSemaphore>
 #include <QTemporaryDir>
 #include <QThreadPool>
@@ -42,6 +48,7 @@
 #include <gtest/gtest.h>
 
 #include <memory>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -275,6 +282,10 @@ class RunEnd : public TaskRunCase
 {
 };
 
+class ExternalToolRun : public TaskRunCase
+{
+};
+
 } // namespace
 
 // Applied to a sequence, a task's page shows the run's two bars in the banner's place - Overall and Processing - and
@@ -409,6 +420,83 @@ TEST_F(RunEnd, IsAnnounced)
     process->setRunState(ProcessRunState{.phase = Phase::Cancelled});
     ASSERT_EQ(Announcements::told().size(), 3u);
     EXPECT_EQ(Announcements::told().back().message, QStringLiteral("DeepSNR stopped"));
+}
+
+// An external tool's run is its program's: DeepSNR applied from its page over an image hands the image to the program
+// the settings name - here the stand-in the external tools' suite is, answering at half the codes - the rail shows the
+// run while it goes, and it lands as one step of the image's history, the image the program's answer.
+TEST_F(ExternalToolRun, DeepSnrAppliedFromItsPageRunsTheProgramAndLandsItsAnswer)
+{
+#if defined(Q_OS_WIN)
+    const QString name = QStringLiteral("Test_ProcessesExternalTools.exe");
+#else
+    const QString name = QStringLiteral("Test_ProcessesExternalTools");
+#endif
+    const QString standIn = QDir(QCoreApplication::applicationDirPath()).filePath(name);
+    ASSERT_TRUE(QFileInfo(standIn).isExecutable())
+        << "the stand-in for the external programs is the external tools' suite, and it is not beside this one";
+    QTemporaryDir records;
+    ASSERT_TRUE(records.isValid());
+    const QString recorded = records.filePath(QStringLiteral("runs.txt"));
+    qputenv("AFTERNIGHT_STANDIN_TOOL", "deepsnr");
+    qputenv("AFTERNIGHT_STANDIN_TOOL_BEHAVIOUR", "half");
+    qputenv("AFTERNIGHT_STANDIN_TOOL_RECORD", recorded.toUtf8());
+    an::ui::IGlobalSettingsProvider* const settings = core().globalSettings();
+    ASSERT_NE(settings, nullptr);
+    const QString key = QString::fromLatin1(SettingsKeys::TOOLS_DEEPSNR_PATH);
+    const QString before = settings->select(key, QString());
+    ASSERT_TRUE(settings->upsert(key, standIn));
+    const auto putBack = qScopeGuard([settings, key, before]() {
+        qunsetenv("AFTERNIGHT_STANDIN_TOOL");
+        qunsetenv("AFTERNIGHT_STANDIN_TOOL_BEHAVIOUR");
+        qunsetenv("AFTERNIGHT_STANDIN_TOOL_RECORD");
+        (void)settings->upsert(key, before);
+    });
+
+    // An image of the program's least size.
+    std::optional<an::consumer::ImageAsset> asset = an::tests::app::filledAsset(session(), 0.5f, 512u, 512u);
+    ASSERT_TRUE(asset.has_value());
+    an::Result<an::ui::ImageDocument> document = an::ui::ImageDocument::create(
+        std::move(*asset), an::ui::DocumentNames{.displayName = QStringLiteral("denoised"), .sourcePath = {}});
+    ASSERT_TRUE(document.hasValue()) << document.status().message();
+    ImageViewControl* const view = core().viewService().userViews().createNewImageViewControlFromImage(
+        nullptr, std::move(*document), nullptr, "denoised");
+    ASSERT_NE(view, nullptr);
+    core().viewService().setActiveImageViewControl(view);
+    settle();
+    ASSERT_FALSE(view->viewHistory()->hasUndo());
+
+    TopLevelProcessBaseControl* const process = launch(kTargetProcess);
+    ASSERT_NE(process, nullptr);
+    const Task* const task = tasks().model().taskFor(process);
+    ASSERT_NE(task, nullptr);
+    const TaskId id = task->id;
+    ASSERT_NE(process->pageLayout(), nullptr);
+    QAbstractButton* apply = nullptr;
+    ASSERT_TRUE(an::tests::app::processEventsUntil([&]() {
+        apply = process->pageLayout()->footerButton(QDialogButtonBox::Ok);
+        return apply != nullptr && apply->isEnabled();
+    })) << "the page does not offer its Apply over the image";
+    apply->click();
+
+    bool railShowedTheRun = false;
+    ASSERT_TRUE(an::tests::app::processEventsUntil(
+        [&]() {
+            railShowedTheRun = railShowedTheRun || railItem(id).runPhase == an::ui::RailRunPhase::Running;
+            return !process->runState().running() && process->runState().phase != Phase::Idle;
+        },
+        60000))
+        << "the run did not end";
+    ASSERT_EQ(process->runState().phase, Phase::Succeeded) << process->runState().text.toStdString();
+    EXPECT_TRUE(railShowedTheRun) << "the rail did not show the run while it went";
+    ASSERT_TRUE(an::tests::app::processEventsUntil([view]() { return view->viewHistory()->hasUndo(); }, 20000))
+        << "the answer is not a step of the image's history";
+    EXPECT_NEAR(an::tests::app::viewSample(*view, 256u, 256u), 0.25, 1e-3) << "the image is not the program's answer";
+
+    QFile runs(recorded);
+    ASSERT_TRUE(runs.open(QIODevice::ReadOnly | QIODevice::Text)) << "the program was never run over an image";
+    const QStringList lines = QString::fromUtf8(runs.readAll()).split(QLatin1Char('\n'), Qt::SkipEmptyParts);
+    EXPECT_EQ(lines.size(), 1) << lines.join(QStringLiteral(" | ")).toStdString();
 }
 
 } // namespace an::tests::observatory

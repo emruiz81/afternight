@@ -359,7 +359,7 @@ capability process.multi-input
 capability process.external-tools
     title        StarNet, DeepSNR
     shared       ExternalToolsWindowTest.TheRegisteredActionOpensTheWindow, ExternalToolsSmokeTest.StarNetRemovesTheStarsOfASyntheticField, ExternalToolsSmokeTest.DeepSnrQuietensANoisyGradient
-    observatory  Tasks.TheArcFollowsTheProgress, BlockedView.TheNoticeNamesTheProcessAndTheProgress, BlockedView.ARunBlocksItsViewWithoutTheLock
+    observatory  ExternalToolRun.DeepSnrAppliedFromItsPageRunsTheProgramAndLandsItsAnswer, Tasks.TheArcFollowsTheProgress, BlockedView.TheNoticeNamesTheProcessAndTheProgress, BlockedView.ARunBlocksItsViewWithoutTheLock
 
 capability process.extensions
     title        Extension processes with their own interface
