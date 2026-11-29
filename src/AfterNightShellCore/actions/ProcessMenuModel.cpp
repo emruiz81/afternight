@@ -212,6 +212,40 @@ std::string_view ProcessMenuModel::menuOfCategory(const std::string_view categor
     return {};
 }
 
+namespace
+{
+
+/// Whether a menu of the tree, or a menu under it, lists an action.
+bool listsAction(const MenuTree& menus, const MenuNode& menu, const std::string_view action)
+{
+    return std::any_of(menu.items.begin(), menu.items.end(), [&menus, action](const MenuItem& item) {
+        if (item.kind == MenuItemKind::Action)
+        {
+            return item.id == action;
+        }
+        const MenuNode* const submenu = item.kind == MenuItemKind::Menu ? menus.menu(item.id) : nullptr;
+        return submenu != nullptr && listsAction(menus, *submenu, action);
+    });
+}
+
+/// Whether a catalogue action is a process's, an entry of the Process menu, which an extension's manifest process may
+/// be bound to in its place: a command of the application - Open, Save, Exit - never is.
+bool isProcessMenuAction(const std::string_view action)
+{
+    const MenuTree& menus = MenuTree::menuBar();
+    for (const ProcessMenuModel::Category& category : ProcessMenuModel::categories())
+    {
+        const MenuNode* const menu = menus.menu(category.menuId);
+        if (menu != nullptr && listsAction(menus, *menu, action))
+        {
+            return true;
+        }
+    }
+    return false;
+}
+
+} // namespace
+
 QString ProcessMenuModel::categoryOf(const process_registry::ProcessDescriptor& descriptor)
 {
     const MenuTree& menus = MenuTree::menuBar();
@@ -298,8 +332,18 @@ void ProcessMenuModel::setExtensions(const std::vector<an::ui::extensions::Exten
                 continue;
             }
 
-            if (QAction* const existing =
-                    m_impl->deps.actions ? m_impl->deps.actions(process.action_object_name) : nullptr)
+            QAction* const existing = m_impl->deps.actions ? m_impl->deps.actions(process.action_object_name) : nullptr;
+            if (existing != nullptr && !isProcessMenuAction(process.action_object_name))
+            {
+                // A manifest that names a command of the application would have the command launch its process.
+                if (an::platform::isLoggingInitialized())
+                {
+                    LOG_WARNING("The extension process '{}' names the application's command '{}' and is not listed",
+                                process.id, process.action_object_name);
+                }
+                continue;
+            }
+            if (existing != nullptr)
             {
                 existing->setProperty("anRegistryDescriptorId", QString::fromStdString(process.id));
                 existing->setProperty(kMenuTagProperty, tag);
@@ -381,6 +425,11 @@ void ProcessMenuModel::rebindExtensions(const std::vector<an::ui::extensions::Ex
         for (const auto& process : result.manifest->processes)
         {
             QAction* action = m_impl->deps.actions ? m_impl->deps.actions(process.action_object_name) : nullptr;
+            if (action != nullptr && !isProcessMenuAction(process.action_object_name))
+            {
+                // A command of the application stays the application's.
+                continue;
+            }
             if (action == nullptr)
             {
                 action = extensionAction(process.action_object_name);

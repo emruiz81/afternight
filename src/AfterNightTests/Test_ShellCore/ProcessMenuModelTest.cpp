@@ -340,6 +340,30 @@ TEST_F(ProcessMenuModelTest, AnExtensionsProcessCarriesTheExtensionTag)
         << "the extension went, and the catalogue's action is the application's again";
 }
 
+// A manifest's process takes a catalogue action only where the action is a process's, an entry of the Process menu:
+// one that names a command of the application - Open, Exit - is refused, and the command stays the application's.
+TEST_F(ProcessMenuModelTest, AManifestsProcessTakesNoCommandOfTheApplication)
+{
+    m_processes.add("extensions.taker", "Taker process");
+    const std::unique_ptr<ProcessMenuModel> model = this->model();
+    ExtensionLoadResult taker = packageOf("taker", "Taker", "extensions.taker", "transforms");
+    taker.manifest->processes.front().action_object_name = "actionOpen";
+    model->setExtensions({taker});
+
+    QAction* const open = m_catalogue.action("actionOpen");
+    ASSERT_NE(open, nullptr);
+    EXPECT_FALSE(open->property(ProcessMenuModel::kMenuTagProperty).isValid()) << "Open was taken by an extension";
+    EXPECT_FALSE(open->property("anRegistryDescriptorId").toString().contains(QStringLiteral("extensions.taker")))
+        << "Open was bound to the extension's process";
+    for (const auto& category : ProcessMenuModel::categories())
+    {
+        for (const QAction* action : model->extensionActionsIn(category.menuId))
+        {
+            EXPECT_NE(action, open) << "Open is listed in " << category.menuId;
+        }
+    }
+}
+
 // Asked to, a family's menu lists the extension's processes first - the very actions its category's menu holds, so
 // they are bound and tagged as there - then its links; by default it holds the links alone, as 1.1's window's did.
 TEST_F(ProcessMenuModelTest, AFamilysMenuListsItsProcessesFirstWhenAsked)
