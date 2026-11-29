@@ -76,7 +76,7 @@ struct EngineCalls
 };
 
 /// What a case is handed of a measurement while it holds its leases and its admission.
-using MeasurementProbe = std::function<void(const std::stop_token&)>;
+using MeasurementProbe = std::function<bool(const std::stop_token&)>;
 
 /// What one measurement came to.
 struct Measured
@@ -135,9 +135,11 @@ struct Measured
         return measured;
     }
     measured.granted = scope->grantedConcurrency();
-    if (probe)
+    if (probe && !probe(stop))
     {
-        probe(stop);
+        // The case's probe ends it as an engine that refused to read the image out would.
+        measured.failed = true;
+        return measured;
     }
     if (stop.stop_requested())
     {
@@ -525,8 +527,21 @@ struct ReadoutController::Impl
         stopRetrying();
         if (measured.failed)
         {
+            // Nothing was read out of the image: the figures and the counts of the one before - another view's, or
+            // this image's before it changed - go rather than stay as if they were its own, and it is not measured
+            // again until it changes.
             ++telemetry.failed;
+            figures.reset();
+            counts.reset();
+            measuredRevision = revision;
+            measuredResolution = counted;
+            if (task != nullptr)
+            {
+                measuredFrame = frameNumber;
+            }
             setStale(false);
+            present();
+            publish();
             return;
         }
         figures = std::move(measured.figures);
@@ -913,7 +928,7 @@ const std::optional<an::ui::ImageStatisticsReport>& ReadoutController::originalF
     return m_impl->original;
 }
 
-void ReadoutController::setMeasurementProbe(std::function<void(const std::stop_token&)> probe)
+void ReadoutController::setMeasurementProbe(std::function<bool(const std::stop_token&)> probe)
 {
     m_impl->probe = std::move(probe);
 }

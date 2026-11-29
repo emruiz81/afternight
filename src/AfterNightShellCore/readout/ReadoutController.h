@@ -208,8 +208,9 @@ public:
     void updateNow();
 
     /// What a case is handed of each measurement while it holds its leases and its admission, on its worker, before
-    /// the engine counts: the token that ends it. Set before the measurements it is to see; none by default.
-    void setMeasurementProbe(std::function<void(const std::stop_token&)> probe);
+    /// the engine counts: the token that ends it. It answers whether the measurement goes on; false ends it failed, as
+    /// an engine that refused to read the image out would. Set before the measurements it is to see; none by default.
+    void setMeasurementProbe(std::function<bool(const std::stop_token&)> probe);
 
 private:
     struct Impl;

@@ -559,7 +559,7 @@ TEST_F(ReadoutController, AMeasurementGivesWayToAWriterOfItsImage)
     readout.setMeasurementProbe([&entered, &ended](const std::stop_token& ends) {
         if (entered.fetch_add(1) > 0)
         {
-            return;
+            return true;
         }
         const auto patience = std::chrono::steady_clock::now() + std::chrono::seconds(3);
         while (!ends.stop_requested() && std::chrono::steady_clock::now() < patience)
@@ -567,6 +567,7 @@ TEST_F(ReadoutController, AMeasurementGivesWayToAWriterOfItsImage)
             std::this_thread::sleep_for(std::chrono::milliseconds(1));
         }
         ended = ends.stop_requested();
+        return true;
     });
     view->notifyImageUpdated();
     ASSERT_TRUE(pumpUntil([&entered]() { return entered.load() > 0; }));
@@ -597,6 +598,38 @@ TEST_F(ReadoutController, AMeasurementGivesWayToAWriterOfItsImage)
     EXPECT_FALSE(readout.isStale());
     EXPECT_DOUBLE_EQ(m_column->statisticsCard()->figure(ReadoutStatistic::Mean), 0.25);
     readout.setMeasurementProbe({});
+}
+
+// A measurement that fails - the engine would not read the image out - shows no figures as the image's: those of the
+// view before go, rather than stay undimmed as if they were this one's.
+TEST_F(ReadoutController, AFailedMeasurementShowsNoFiguresOfTheViewBefore)
+{
+    ImageViewControl* first = filledView(QStringLiteral("measured"), 0.25f);
+    ASSERT_NE(first, nullptr);
+    an::ui::shell::ReadoutController& readout = controller();
+    ASSERT_TRUE(publishedAtLeast(1u));
+    ASSERT_TRUE(readout.shownFigures().has_value());
+    an::tests::shellcore::settle();
+    const an::ui::shell::ReadoutTelemetry before = readout.telemetry();
+
+    readout.setMeasurementProbe([](const std::stop_token&) { return false; });
+    ImageViewControl* second = filledView(QStringLiteral("not read out"), 0.5f);
+    ASSERT_NE(second, nullptr);
+    ASSERT_EQ(readout.followedView(), second);
+    ASSERT_TRUE(pumpUntil([&readout, &before]() { return readout.telemetry().failed > before.failed; }))
+        << "the measurement did not fail";
+    an::tests::shellcore::settle();
+    EXPECT_FALSE(readout.isStale());
+    EXPECT_FALSE(readout.shownFigures().has_value()) << "the view before's figures are shown as this image's";
+    EXPECT_EQ(readout.shownCounts(), nullptr) << "the view before's counts are shown as this image's";
+    EXPECT_EQ(m_column->viewName(), QStringLiteral("not read out"));
+
+    // Measured again once the image changes, the figures are this image's.
+    readout.setMeasurementProbe({});
+    second->notifyImageUpdated();
+    ASSERT_TRUE(publishedAtLeast(before.published + 1u));
+    ASSERT_TRUE(readout.shownFigures().has_value());
+    EXPECT_DOUBLE_EQ(m_column->statisticsCard()->figure(ReadoutStatistic::Mean), 0.5);
 }
 
 // A view closed while its image is measured shows nothing of the measurement and crashes nothing: the ticket no
