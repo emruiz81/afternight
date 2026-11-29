@@ -613,6 +613,7 @@ sources Test_ControlsProcessFramework
     header   src/AfterNightControls/controls/ProcessPageLayout.h
     header   src/AfterNightControls/theme/AnimationUtils.h
     header   src/AfterNightControls/components/AnTaskHeader.h
+    header   src/AfterNightControls/components/BodyWheel.h
     include  src/AfterNightTests
     include  src/AfterNightControls
     include  src/AfterNightPlatform/include
@@ -2063,6 +2064,8 @@ sources Test_ControlsSeams
     unit     src/AfterNightTests/fixtures/common/MaskRenderingCases.cpp
     unit     src/AfterNightTests/fixtures/engine/EngineFixtureAdapter.cpp
     unit     src/AfterNightControls/components/AnWindowHeading.cpp
+    unit     src/AfterNightControls/components/BodyWheel.cpp
+    header   src/AfterNightControls/components/BodyWheel.h
     header   src/AfterNightControls/components/AnVerticalScrollArea.h
     unit     src/AfterNightControls/app/WindowPlacement.cpp
     stub     src/AfterNightTests/Test_ControlsSeams/ViewCompanionsStub.cpp stands in for the tool windows' opener, which the viewer reaches through its companion seam and the library defines beside the windows

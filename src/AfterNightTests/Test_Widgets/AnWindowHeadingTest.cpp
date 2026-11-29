@@ -10,12 +10,20 @@
 #include "components/AnWindowHeading.h"
 #include "theme/ComponentParts.h"
 
+#include <QApplication>
+#include <QComboBox>
+#include <QCoreApplication>
 #include <QDialog>
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QPushButton>
 #include <QScrollArea>
+#include <QScrollBar>
+#include <QSpinBox>
 #include <QVBoxLayout>
+#include <QWheelEvent>
+
+#include <vector>
 
 namespace
 {
@@ -274,4 +282,75 @@ TEST(WindowBody, ThePartBetweenTwoWidgetsScrolls)
     EXPECT_EQ(an::ui::scrollWindowBody(*others.column, built.heading, others.footer), nullptr);
     EXPECT_EQ(an::ui::scrollWindowBody(*others.column, 4, 9), nullptr);
     EXPECT_EQ(others.column->count(), 6);
+}
+
+namespace
+{
+
+/// A notch of the wheel, down, over a widget's middle.
+void wheelDownOver(QWidget& widget)
+{
+    const QPointF middle = QRectF(widget.rect()).center();
+    QWheelEvent wheel(middle, widget.mapToGlobal(middle), QPoint(), QPoint(0, -120), Qt::NoButton, Qt::NoModifier,
+                      Qt::NoScrollPhase, false);
+    QApplication::sendEvent(&widget, &wheel);
+}
+
+} // namespace
+
+// In a window's body that scrolls, a notch of the wheel over a field that does not have the focus - a spin box, a
+// combo box - scrolls the body, and the field keeps its value: a rejection method or a sigma does not change unseen as
+// the body slides under the pointer. A field with the focus takes the notch as it always did.
+TEST(WindowBody, TheWheelScrollsTheBodyOverAFieldWithoutTheFocus)
+{
+    QDialog window;
+    auto* const column = new QVBoxLayout(&window);
+    auto* const heading = new QLabel(QStringLiteral("Heading"), &window);
+    column->addWidget(heading);
+    std::vector<QSpinBox*> spins;
+    for (int index = 0; index < 30; ++index)
+    {
+        auto* const spin = new QSpinBox(&window);
+        spin->setRange(0, 100);
+        spin->setValue(50);
+        column->addWidget(spin);
+        spins.push_back(spin);
+    }
+    auto* const combo = new QComboBox(&window);
+    combo->addItems({QStringLiteral("Average"), QStringLiteral("Median"), QStringLiteral("Sum")});
+    column->addWidget(combo);
+    auto* const footer = new QPushButton(QStringLiteral("Close"), &window);
+    column->addWidget(footer);
+    QScrollArea* const body = an::ui::scrollWindowBody(*column, heading, footer);
+    ASSERT_NE(body, nullptr);
+    window.resize(320, 240);
+    window.show();
+    QCoreApplication::processEvents();
+    QScrollBar* const bar = body->verticalScrollBar();
+    ASSERT_GT(bar->maximum(), 0) << "the body does not scroll";
+    footer->setFocus();
+
+    QSpinBox* const under = spins[1];
+    const int before = bar->value();
+    wheelDownOver(*under);
+    EXPECT_EQ(under->value(), 50) << "the wheel changed a field without the focus";
+    EXPECT_GT(bar->value(), before) << "the wheel did not scroll the body";
+
+    body->ensureWidgetVisible(combo);
+    QCoreApplication::processEvents();
+    wheelDownOver(*combo);
+    EXPECT_EQ(combo->currentIndex(), 0) << "the wheel changed a combo box without the focus";
+
+    under->setFocus();
+    ASSERT_TRUE(under->hasFocus() || !window.isActiveWindow());
+    if (under->hasFocus())
+    {
+        body->ensureWidgetVisible(under);
+        QCoreApplication::processEvents();
+        const int kept = bar->value();
+        wheelDownOver(*under);
+        EXPECT_EQ(under->value(), 49) << "a field with the focus did not take the wheel";
+        EXPECT_EQ(bar->value(), kept);
+    }
+    window.hide();
 }

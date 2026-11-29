@@ -987,7 +987,11 @@ window 1.1 had, made by the same builder. What the Observatory look asks of it i
   leaves 1278 x 656 - hands the part of its column between its heading and its footer to `scrollWindowBody`: a scroll
   area (`anWindowBody`) never narrower than its content, so the heading and the footer stay in place and the window's
   least size is not its content's. The Stacking, Calibration and advanced Registration settings, the Autostretch
-  settings and Plate Solve have one.
+  settings and Plate Solve have one. In such a body, a process's column and a full page's area, the wheel over a combo
+  box, a spin box or a slider that does not have the focus scrolls the body (`components/BodyWheel.h`,
+  `letTheWheelScroll`): left to Qt, each notch went to the field under the pointer, so a rejection method or a sigma
+  changed unseen as the body slid under it. In 1.1 none of these bodies scrolled; a field with the focus takes the
+  wheel as it always did (`WindowBody.TheWheelScrollsTheBodyOverAFieldWithoutTheFocus`).
 - **Its first show.** `holdWithinAvailableAreaWhenFirstShown` acts once, as the window is first shown and before it
   is put on the screen. It sizes the window for the look first: 1.1's builders state sizes in pixels - a field 60
   wide, a row 28 high, a window no smaller than 500 by 380 - which the look's font and its densities outgrow, so a

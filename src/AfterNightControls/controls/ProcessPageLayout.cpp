@@ -5,6 +5,8 @@
 
 #include "controls/ProcessPageLayout.h"
 
+#include "components/BodyWheel.h"
+
 #include "components/AnCollapsibleSection.h"
 #include "components/AnIconButton.h"
 #include "components/AnInfoBanner.h"
@@ -823,6 +825,8 @@ struct ProcessPageLayout::Impl : public QObject
         bodyLayout->setSpacing(0);
         body->setWidget(bodyContent);
         body->viewport()->installEventFilter(this);
+        // The wheel scrolls the column over a field without the focus.
+        letTheWheelScroll(*body);
         columnLayout->addWidget(body, 1);
 
         footer = new PaddedRow(QStringLiteral("pageFooter"), column);
@@ -920,6 +924,7 @@ struct ProcessPageLayout::Impl : public QObject
         fullArea->setWidgetResizable(true);
         fullArea->setWidget(contents);
         contents->show();
+        letTheWheelScroll(*fullArea);
         pageLayout->addWidget(fullArea, 1);
         root->addWidget(page);
     }

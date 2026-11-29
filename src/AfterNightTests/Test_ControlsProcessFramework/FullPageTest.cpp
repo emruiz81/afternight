@@ -14,6 +14,7 @@
 #include "app/ProcessRegistry.h"
 #include "components/AnInfoBanner.h"
 #include "components/AnTaskHeader.h"
+#include "components/BodyWheel.h"
 #include "controls/ProcessLaunchScope.h"
 #include "controls/ProcessPageLayout.h"
 #include "controls/TopLevelProcessBaseControl.h"
@@ -172,6 +173,7 @@ TEST(FullPage, TheProcessIsThePageWithNoColumn)
     EXPECT_EQ(page->footer(), nullptr);
     ASSERT_NE(page->fullArea(), nullptr);
     EXPECT_TRUE(page->fullArea()->isAncestorOf(process.body)) << "the process's body is in the page's area";
+    EXPECT_TRUE(an::ui::wheelScrollsTheBody(*page->fullArea())) << "the wheel changes the fields it passes over";
     EXPECT_FALSE(process.menuBar->isVisibleTo(&process)) << "its menu bar is offered, not shown";
     QWidget* const host = paged.presenter.hostOf(process);
     ASSERT_NE(host, nullptr);
@@ -390,6 +392,8 @@ TEST(ProcessPageLayout, TheCanvasMessageKeepsItsContrastInTheLightTheme)
     ASSERT_TRUE(settleProcess(*process));
     ProcessPageLayout* const page = process->pageLayout();
     ASSERT_NE(page, nullptr);
+    ASSERT_NE(page->body(), nullptr);
+    EXPECT_TRUE(an::ui::wheelScrollsTheBody(*page->body())) << "the wheel changes the column's fields it passes over";
     page->setMissingInputs({QStringLiteral("Star image")});
     pumpQuietly();
     QWidget* const canvas = page->canvas();

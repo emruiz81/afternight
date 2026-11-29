@@ -5,6 +5,8 @@
 
 #include "components/AnWindowHeading.h"
 
+#include "components/BodyWheel.h"
+
 #include "app/WindowPlacement.h"
 #include "components/AnLayoutUtils.h"
 #include "components/AnVerticalScrollArea.h"
@@ -209,6 +211,8 @@ QScrollArea* scrollWindowBody(QBoxLayout& column, const int first, const int cou
     }
     area->setWidget(content);
     keepScrollContentSizedForItsWidth(area);
+    // The wheel scrolls the body over a field without the focus: in 1.1 no such body scrolled.
+    letTheWheelScroll(*area);
     column.insertWidget(first, area, 1);
     return area;
 }
