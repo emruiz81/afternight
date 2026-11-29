@@ -700,6 +700,60 @@ TEST(ExtensionProtocolTest, SharedBufferDescriptorValidationRejectsStrideAndBoun
     EXPECT_FALSE(validation.ok());
 }
 
+// A descriptor whose layout passes 64 bits is refused: its strides, worked out as the contract states them, would wrap
+// to a small number a small buffer meets, under a width and a height a reader indexes far past it. A sub-area whose
+// offset and width pass an int's range is refused as well.
+TEST(ExtensionProtocolTest, SharedBufferDescriptorValidationRejectsALayoutPastSixtyFourBits)
+{
+    SharedBufferDescriptor descriptor = makeDescriptor();
+    descriptor.pixel_format = SharedBufferPixelFormat::Mono;
+    descriptor.channels = 1;
+    descriptor.pixel_type = SharedBufferPixelType::Float64;
+    descriptor.width = 2147483647;
+    descriptor.height = 1073741825;
+    descriptor.offset_x.reset();
+    descriptor.offset_y.reset();
+    descriptor.source_width.reset();
+    descriptor.source_height.reset();
+    // The strides as unchecked 64-bit arithmetic works them out: the plane's wraps.
+    descriptor.row_stride = static_cast<std::uint64_t>(descriptor.width) * 8u;
+    descriptor.plane_stride = descriptor.row_stride * static_cast<std::uint64_t>(descriptor.height);
+    descriptor.byte_size = descriptor.plane_stride;
+    ASSERT_LT(descriptor.plane_stride, descriptor.row_stride * 2u) << "the case's plane stride did not wrap";
+    EXPECT_FALSE(an::ui::extensions::validateSharedBufferDescriptor(descriptor).ok())
+        << "a layout past 64 bits was taken with a buffer of " << descriptor.byte_size << " bytes";
+
+    descriptor = makeDescriptor();
+    descriptor.offset_x = 2147483647 - 8;
+    descriptor.source_width = 64;
+    EXPECT_FALSE(an::ui::extensions::validateSharedBufferDescriptor(descriptor).ok())
+        << "a sub-area whose offset and width pass an int's range was taken";
+}
+
+// A message stating containers far larger than its bytes is refused as malformed, and nothing is reserved for what it
+// states: a host's few bytes cannot have the application ask for gigabytes.
+TEST(ExtensionProtocolTest, AMessageStatingContainersLargerThanItsBytesIsRefused)
+{
+    // A map of one entry whose value is an array stating 2^32 - 1 elements, then a map stating as many pairs.
+    const QByteArray array = QByteArray::fromHex("a16174"
+                                                 "9affffffff"
+                                                 "01");
+    const QByteArray map = QByteArray::fromHex("a16174"
+                                               "baffffffff"
+                                               "6161"
+                                               "01");
+    const QByteArray huge = QByteArray::fromHex("a16174"
+                                                "9bffffffffffffffff"
+                                                "01");
+    for (const QByteArray& payload : {array, map, huge})
+    {
+        ExtensionProtocolMessage decoded;
+        std::string error;
+        EXPECT_FALSE(an::ui::extensions::deserializeProtocolMessage(payload, &decoded, &error))
+            << payload.toHex().toStdString();
+    }
+}
+
 // A descriptor whose pixel format does not match its channel count is refused.
 TEST(ExtensionProtocolTest, SharedBufferDescriptorValidationRejectsPixelFormatChannelMismatches)
 {

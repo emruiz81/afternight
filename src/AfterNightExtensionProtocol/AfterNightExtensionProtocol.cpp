@@ -3461,6 +3461,21 @@ bool sharedBufferDescriptorFromCborValue(const QCborValue& value, SharedBufferDe
     return true;
 }
 
+namespace
+{
+
+/// The product of two sizes, or none when it would leave 64 bits: a layout past them is no buffer's.
+std::optional<std::uint64_t> productOf(const std::uint64_t a, const std::uint64_t b) noexcept
+{
+    if (a != 0u && b > std::numeric_limits<std::uint64_t>::max() / a)
+    {
+        return std::nullopt;
+    }
+    return a * b;
+}
+
+} // namespace
+
 SharedBufferDescriptorValidation validateSharedBufferDescriptor(const SharedBufferDescriptor& descriptor)
 {
     SharedBufferDescriptorValidation validation;
@@ -3487,22 +3502,35 @@ SharedBufferDescriptorValidation validateSharedBufferDescriptor(const SharedBuff
         return validation;
     }
 
-    const auto expected_row_stride =
-        static_cast<std::uint64_t>(descriptor.width) * static_cast<std::uint64_t>(sample_bytes);
-    if (descriptor.row_stride != expected_row_stride)
+    // Each size is worked out in 64 bits and refused when it would leave them: a wrapped stride is a small number a
+    // small buffer meets, under a width and a height a reader indexes far past it.
+    const std::optional<std::uint64_t> expected_row_stride =
+        productOf(static_cast<std::uint64_t>(descriptor.width), static_cast<std::uint64_t>(sample_bytes));
+    const std::optional<std::uint64_t> expected_plane_stride =
+        expected_row_stride.has_value() ? productOf(*expected_row_stride, static_cast<std::uint64_t>(descriptor.height))
+                                        : std::nullopt;
+    const std::optional<std::uint64_t> minimum_layout =
+        expected_plane_stride.has_value()
+            ? productOf(*expected_plane_stride, static_cast<std::uint64_t>(descriptor.channels))
+            : std::nullopt;
+    if (!minimum_layout.has_value())
+    {
+        validation.error = "Shared buffer descriptor declares a layout larger than 64 bits can address";
+        return validation;
+    }
+    if (descriptor.row_stride != *expected_row_stride)
     {
         validation.error = "Shared buffer descriptor row_stride does not match the v1 planar contract";
         return validation;
     }
 
-    const auto expected_plane_stride = descriptor.row_stride * static_cast<std::uint64_t>(descriptor.height);
-    if (descriptor.plane_stride != expected_plane_stride)
+    if (descriptor.plane_stride != *expected_plane_stride)
     {
         validation.error = "Shared buffer descriptor plane_stride does not match the v1 planar contract";
         return validation;
     }
 
-    const auto minimum_byte_size = descriptor.plane_stride * static_cast<std::uint64_t>(descriptor.channels);
+    const auto minimum_byte_size = *minimum_layout;
     if (descriptor.byte_size < minimum_byte_size)
     {
         validation.error = "Shared buffer descriptor byte_size is smaller than the declared image layout";
@@ -3529,8 +3557,9 @@ SharedBufferDescriptorValidation validateSharedBufferDescriptor(const SharedBuff
             validation.error = "Shared buffer descriptor sub-area fields must be non-negative and bounded";
             return validation;
         }
-        if (*descriptor.offset_x + descriptor.width > *descriptor.source_width ||
-            *descriptor.offset_y + descriptor.height > *descriptor.source_height)
+        // The sums in 64 bits: an offset near an int's end and a width would pass its range.
+        if (static_cast<std::int64_t>(*descriptor.offset_x) + descriptor.width > *descriptor.source_width ||
+            static_cast<std::int64_t>(*descriptor.offset_y) + descriptor.height > *descriptor.source_height)
         {
             validation.error = "Shared buffer descriptor sub-area exceeds the declared source bounds";
             return validation;
