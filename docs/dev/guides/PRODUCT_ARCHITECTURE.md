@@ -2245,15 +2245,16 @@ still pending and takes its target away as it goes, so nothing handed to it runs
 is reported to the target and logged, and the next one runs.
 
 `Test_ShellCore` compiles its cases and links the library, with no window: `ShellRegistry.*` and `ShellSelection.*`;
-`ApplicationCore.*` (the stores under the case's storage root, before any widget exists), `ApplicationEvents.*`
+`ApplicationCoreTest.*` (the stores under the case's storage root, before any widget exists), `ApplicationEvents.*`
 (posted from a worker, run once on the GUI thread; none after the core or its target is gone), `AppEventBus.*`,
 `OpenProcessRegistry.*` and the three lists' cases; and the services' cases over a shell that records what it is asked
-(`Test_ShellCore/ShellCoreViewSupport.h`): `ApplicationContext.*` (who answers each service, the shell's window, a view
-placed and maximized, the status line, home), `DialogService.*` and `FileDialogService.*` (the window a dialog belongs to, the folders,
-the system's or Qt's browser), `ViewService.*` (real views of a session the case opens: names, the active view, the
-order a removal is told in, a worker's request, who asked for a view, the subject and the looking view) and
-`ProcessLaunchService.*`; `CommandIndex.*` (the ranking, the prefixes, the groups, the recent and favourite commands
-and the providers over fixed lists, the settings table against the pages, the keystroke's time) and
+(`Test_ShellCore/ShellCoreViewSupport.h`): `ApplicationContextTest.*` (who answers each service, the shell's window, a
+view placed and maximized, the status line, home), `DialogServiceTest.*` and `FileDialogServiceTest.*` (the window a
+dialog belongs to, the folders, the system's or Qt's browser), `ViewServiceTest.*` (real views of a session the case
+opens: names, the active view, the order a removal is told in, a worker's request, who asked for a view, the subject
+and the looking view) and `ProcessLaunchServiceTest.*`; `CommandIndex.*` (the ranking, the prefixes, the groups, the
+recent and favourite commands and the providers over fixed lists, the settings table against the pages, the
+keystroke's time) and
 `CommandIndexInTheApplication.*` (every recorded action and process found by its text in a core, the commands run
 last read again by the next one); `ReadoutController.*` (real views of a session: the view followed, one measurement a
 burst, a refusal while every thread is held, a view closed while it is measured, no engine call on the GUI thread, a
@@ -2267,9 +2268,9 @@ observers in order) and `ViewThumbnailService.*` (the square through the view's 
 held and its retry, a new image, a view gone). The actions' cases are held to the records of the interface beside
 `Test_ShellObservatory` (`Test_ShellCore/ShellCoreRecords.h`): `ActionCatalogue.HoldsTheRecordedInventory` and
 `MenuTree.EqualsTheRecordedMenuBar` read the record of the actions and the menu bar,
-`ActionBindings.EveryProcessActionLaunchesTheRecordedDescriptor` the record of the processes; `ActionState.*` is the
-coordinator's table, a state of the application a row; and `ProcessMenuModel.*` the categories, the lists and an
-extension's processes and family. A suite below the shell core, which can link neither the catalogue nor the menu
+`ActionBindingsTest.EveryProcessActionLaunchesTheRecordedDescriptor` the record of the processes; `ActionStateTest.*`
+is the coordinator's table, a state of the application a row; and `ProcessMenuModelTest.*` the categories, the lists
+and an extension's processes and family. A suite below the shell core, which can link neither the catalogue nor the menu
 tree, reads the menus in the menu bar the record holds, made of the recorded actions (`fixtures/RecordedActions.h`,
 `fixtures/RecordedMenus.h`).
 `DockHooksTest.*` asks the library's own hooks about real main windows and dock widgets; `DockLayoutOperationsTest.*`

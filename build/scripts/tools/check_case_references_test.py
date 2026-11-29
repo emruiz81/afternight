@@ -35,6 +35,14 @@ TEST_P(Scenario, OpensAnImage)
 {
 }
 
+TEST_F(DialogServiceTest, OpensTheSettings)
+{
+}
+
+TEST_F(ImageIntegrationProcessTest, Runs)
+{
+}
+
 INSTANTIATE_TEST_SUITE_P(Shells, Scenario, ::testing::Values(1));
 """
 
@@ -93,8 +101,26 @@ class ReferenceTests(ReferenceCase):
     def test_a_suite_the_sources_do_not_declare_is_not_read(self):
         self.assertClean('`QStyle.PE_Frame` and `Config.Value` are not cases.\n')
 
-    def test_a_wildcard_and_a_fenced_block_are_not_read(self):
-        self.assertClean('`StageList.*` runs them all.\n```text\nStageList.Gone\n`StageList.Gone`\n```\n')
+    def test_a_suite_named_without_its_test_suffix_names_nothing(self):
+        code, output = self.problems('`DialogService.*` and `DialogService.OpensTheSettings`\n')
+        self.assertEqual(code, 1, output)
+        self.assertIn('DialogService.* names no suite; the sources declare DialogServiceTest', output)
+        self.assertIn('DialogService.OpensTheSettings names no suite; the sources declare DialogServiceTest', output)
+
+    def test_a_wildcard_of_a_suite_the_sources_declare_is_clean(self):
+        self.assertClean('`DialogServiceTest.*` and `StageList.*` run them all.\n')
+
+    def test_a_file_named_by_its_extension_is_not_read(self):
+        self.assertClean('`ImageIntegrationProcess.h` and `ImageIntegrationProcess.h/.cpp` are its files.\n')
+        self.assertNamesNothingAsASuite('`ImageIntegrationProcess.*` are its files.\n', 'ImageIntegrationProcess.*')
+
+    def assertNamesNothingAsASuite(self, text, name):
+        code, output = self.problems(text)
+        self.assertEqual(code, 1, output)
+        self.assertIn('%s names no suite' % name, output)
+
+    def test_a_fenced_block_is_not_read(self):
+        self.assertClean('```text\nStageList.Gone\n`StageList.Gone`\n```\n')
 
     def test_a_name_outside_a_code_span_is_not_read(self):
         self.assertClean('StageList.Gone is prose.\n')

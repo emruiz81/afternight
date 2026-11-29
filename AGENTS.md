@@ -701,7 +701,7 @@ Routing guidance:
 - Use `src/AfterNightProcesses/processes/ImageIntegration/**` for maintained full ImageIntegrationProcess work: model, workflow, persistence, reporting, tabs, widgets, controls, and dialogs.
 - Use `src/AfterNightProcesses/processes/ImageIntegrationLiteProcess.*` and `src/AfterNightProcesses/processes/ImageIntegration/lite/**` only for the simplified Lite front end, its launch behavior, or Lite-specific UX. Shared behavior should usually live in the full ImageIntegration model/workflow helpers and be reused by Lite.
 
-- Entry/UI shell: `ImageIntegrationProcess.*` coordinates tabs, dialogs, and workflow execution.
+- Entry/UI shell: `ImageIntegrationProcess.h`/`.cpp` coordinates tabs, dialogs, and workflow execution.
 - Domain model: `model/` owns frame metadata, grouping, validation, calibration matching, and integration errors.
 - Workflow core: `workflow/` provides manifest generation/diffing, execution planning, progress/control, artifact tracking, and cancellation. A run's stages work in the session `WorkflowExecutionOptions::session` names, through the `WorkflowStageServices` it binds: each stage admits its operations at the run's width and changes nothing process-wide.
 - Pipeline stages: `workflow/stages/` contains stage implementations (`Bias`, `Dark`, `Flat`, `LightsCalibration`, `LightsRegistration`, `LightsAlignment`, `LightsNormalization`, `LightsStacking`, `LightsDrizzle`).
