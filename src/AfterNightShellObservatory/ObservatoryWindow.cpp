@@ -1571,7 +1571,7 @@ void ObservatoryWindow::cleanIntermediateFiles()
         return;
     }
     // A run on its way reads and writes such frames: none is removed under it.
-    if (an::ui::shell::intermediateFramesInUse(an::ui::shell::openIntegrations(impl.core.openProcesses())))
+    if (an::ui::shell::intermediateFramesInUse(impl.core.openProcesses()))
     {
         showSnackbar(tr("An integration is running"), tr("Its intermediate files can be cleaned once it has ended"),
                      QString(), {});

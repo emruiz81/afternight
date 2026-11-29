@@ -33,4 +33,9 @@ bool intermediateFramesInUse(const std::vector<OpenIntegration>& open)
     return !integrationJobsUnderway(open).empty();
 }
 
+bool intermediateFramesInUse(const OpenProcessRegistry& open)
+{
+    return intermediateFramesInUse(openIntegrations(open)) || integrationLiteRunning(open);
+}
+
 } // namespace an::ui::shell

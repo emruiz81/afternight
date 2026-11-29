@@ -44,4 +44,8 @@ heavyHistoryQuestion(const ProjectStorageReport& report, an::ui::IGlobalSettings
 /// removed under it.
 [[nodiscard]] AFTERNIGHTSHELLCORE_API bool intermediateFramesInUse(const std::vector<OpenIntegration>& open);
 
+/// Whether the intermediate frames are in use by a process open: a run of Image Integration's on its way, or one of
+/// Image Integration Lite's, which writes the same folders.
+[[nodiscard]] AFTERNIGHTSHELLCORE_API bool intermediateFramesInUse(const OpenProcessRegistry& open);
+
 } // namespace an::ui::shell

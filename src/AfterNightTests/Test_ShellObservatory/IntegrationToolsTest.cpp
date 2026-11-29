@@ -24,6 +24,7 @@
 #include "controls/ProcessPresentation.h"
 #include "controls/TopLevelProcessBaseControl.h"
 #include "core/ApplicationCore.h"
+#include "projects/ProjectStorage.h"
 #include "processes/ImageIntegrationLiteProcess.h"
 #include "processes/ImageListAnalyzerProcess.h"
 #include "processes/ImageListAnalyzerProcessUiBuilder.h"
@@ -165,6 +166,20 @@ TEST_F(IntegrationTools, ImageIntegrationLiteIsATaskThatShowsItsRunInItself)
     ASSERT_FALSE(run->isEnabled()) << "nothing to integrate";
     EXPECT_FALSE(lite->triggerPrimaryAction());
     EXPECT_FALSE(lite->runState().running());
+}
+
+// A project's intermediate frames are in use, and Clean removes none, while a run of Image Integration Lite's is on its
+// way as while one of Image Integration's is: the Lite writes the same folders.
+TEST_F(IntegrationTools, ALiteRunOnItsWayHoldsTheIntermediateFrames)
+{
+    auto* const lite = dynamic_cast<ImageIntegrationLiteProcess*>(launch(IntegrationHubPage::kImageIntegrationLite));
+    ASSERT_NE(lite, nullptr);
+    EXPECT_FALSE(an::ui::shell::intermediateFramesInUse(core().openProcesses()));
+    lite->setRunState(an::ui::runningState(QStringLiteral("calibrating"), 0.3));
+    EXPECT_TRUE(an::ui::shell::intermediateFramesInUse(core().openProcesses()))
+        << "a Lite run on its way left its frames free to be removed";
+    lite->setRunState(an::ui::ProcessRunState{.phase = an::ui::ProcessRunState::Phase::Cancelled});
+    EXPECT_FALSE(an::ui::shell::intermediateFramesInUse(core().openProcesses()));
 }
 
 // Image Integration Lite's Open Full Process opens Image Integration as its launch does: a task whose page it fills

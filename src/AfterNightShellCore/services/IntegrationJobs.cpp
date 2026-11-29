@@ -10,6 +10,7 @@
 
 #include "controls/TopLevelProcessBaseControl.h"
 #include "processes/ImageIntegration/ImageIntegrationProcess.h"
+#include "processes/ImageIntegrationLiteProcess.h"
 #include "processes/ImageIntegration/ui_models/IntegrationJobsModel.h"
 
 #include <QDir>
@@ -34,6 +35,18 @@ std::vector<OpenIntegration> openIntegrations(const OpenProcessRegistry& open)
         }
     }
     return found;
+}
+
+bool integrationLiteRunning(const OpenProcessRegistry& open)
+{
+    for (TopLevelProcessBaseControl* const process : open.snapshot())
+    {
+        if (dynamic_cast<ImageIntegrationLiteProcess*>(process) != nullptr && process->runState().running())
+        {
+            return true;
+        }
+    }
+    return false;
 }
 
 bool isImageIntegration(const TopLevelProcessBaseControl* const process)

@@ -2733,6 +2733,8 @@ sources Test_ShellObservatory
     header   src/AfterNightProcesses/processes/PixelMathProcessSupport.h
     header   src/AfterNightProcesses/processes/PixelMathProcessUiBuilder.h
     header   src/AfterNightControls/app/JobProjects.h
+    header   src/AfterNightShellCore/projects/ProjectStorage.h
+    header   src/AfterNightShellCore/services/IntegrationJobs.h
     include  src/AfterNightTests
     include  src/AfterNightShellObservatory
     include  src/AfterNightShellCore

@@ -39,6 +39,9 @@ struct OpenIntegration
     QString runProjectFolder;
 };
 
+/// Whether an Image Integration Lite run is on its way: it writes the frames the full process's jobs write.
+[[nodiscard]] AFTERNIGHTSHELLCORE_API bool integrationLiteRunning(const OpenProcessRegistry& open);
+
 /// Where jobs are read from: a session database, and the name of the project it is the database of, empty for the
 /// application's.
 struct IntegrationJobPlace
