@@ -40,6 +40,10 @@ public:
     /// Hands the local files `data` carries to be opened; whether it carried any, and so whether the drop is taken.
     bool drop(const QMimeData& data) const;
 
+    /// Hands files named elsewhere - another start's command line, or this one's - to be opened, as a drop hands its
+    /// files; none hands nothing.
+    void open(const QStringList& files) const;
+
 private:
     Hooks m_hooks;
 };

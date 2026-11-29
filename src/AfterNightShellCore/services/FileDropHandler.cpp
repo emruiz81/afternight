@@ -56,4 +56,12 @@ bool FileDropHandler::drop(const QMimeData& data) const
     return true;
 }
 
+void FileDropHandler::open(const QStringList& files) const
+{
+    if (!files.isEmpty() && m_hooks.openFiles)
+    {
+        m_hooks.openFiles(files);
+    }
+}
+
 } // namespace an::ui::shell

@@ -2000,7 +2000,9 @@ workspace "AfterNight"
                 "../../src/AfterNightApp/app/ApplicationMain.h",
                 "../../src/AfterNightApp/app/ApplicationMain.cpp",
                 "../../src/AfterNightApp/app/ApplicationStart.h",
-                "../../src/AfterNightApp/app/ApplicationStart.cpp"
+                "../../src/AfterNightApp/app/ApplicationStart.cpp",
+                "../../src/AfterNightApp/app/SingleInstance.h",
+                "../../src/AfterNightApp/app/SingleInstance.cpp"
             }
 
         filter { "system:linux" }
@@ -2009,14 +2011,16 @@ workspace "AfterNight"
                 "../../src/AfterNightApp/app/ApplicationMain.h",
                 "../../src/AfterNightApp/app/ApplicationMain.cpp",
                 "../../src/AfterNightApp/app/ApplicationStart.h",
-                "../../src/AfterNightApp/app/ApplicationStart.cpp"
+                "../../src/AfterNightApp/app/ApplicationStart.cpp",
+                "../../src/AfterNightApp/app/SingleInstance.h",
+                "../../src/AfterNightApp/app/SingleInstance.cpp"
             }
 
         filter {}
 
         ------------- Virtual folders (app shell only) -------------
         vpaths {
-                ["app"] = { "../../src/AfterNightApp/app/ApplicationMain.*", "../../src/AfterNightApp/app/ApplicationStart.*" },
+                ["app"] = { "../../src/AfterNightApp/app/ApplicationMain.*", "../../src/AfterNightApp/app/ApplicationStart.*", "../../src/AfterNightApp/app/SingleInstance.*" },
                 ["base"] = { "../../src/AfterNightApp/main.cpp", "../../src/AfterNightApp/AfterNightAppResources.rc", "../../src/AfterNightApp/AfterNightApp.ico" }
                }
 

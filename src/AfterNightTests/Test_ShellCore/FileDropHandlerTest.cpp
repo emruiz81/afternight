@@ -118,3 +118,14 @@ TEST_F(FileDropHandlerTest, ADropHandsEveryLocalFileToBeOpened)
     EXPECT_FALSE(m_core.fileDrops().drop(*carrying({}, {QUrl(QStringLiteral("https://example.org/dark.fits"))})));
     EXPECT_EQ(m_opened.size(), 1);
 }
+
+// Files named elsewhere - another start's command line - are handed to the opener as a drop's are, and none is not.
+TEST_F(FileDropHandlerTest, FilesNamedElsewhereAreHandedToBeOpened)
+{
+    m_core.fileDrops().open({file("light.fits"), file("notes.txt")});
+    ASSERT_EQ(m_opened.size(), 1);
+    EXPECT_EQ(m_opened.front(), (QStringList{file("light.fits"), file("notes.txt")}));
+
+    m_core.fileDrops().open({});
+    EXPECT_EQ(m_opened.size(), 1);
+}

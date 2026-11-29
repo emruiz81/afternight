@@ -7,9 +7,11 @@
 
 #include "app/ApplicationStart.h"
 #include "app/SessionConsoleBridge.h"
+#include "app/SingleInstance.h"
 #include "core/ApplicationCore.h"
 #include "core/ApplicationSession.h"
 #include "core/ShellRegistry.h"
+#include "services/FileDropHandler.h"
 #include "theme/AnDesignTokens.h"
 #include "theme/AnProxyStyle.h"
 
@@ -24,9 +26,8 @@
 #include <memory>
 #include <utility>
 
-#include <QLocalServer>
+#include <QDir>
 #include <QProcessEnvironment>
-#include <QLocalSocket>
 #include <QLoggingCategory>
 #include <QMessageBox>
 #include <QIcon>
@@ -35,22 +36,6 @@
 #ifdef WIN32
 #include <Windows.h>
 #endif
-
-static const QString UNIQUE_SERVER_ID = "__AfterNightAppServer__";
-
-bool isAppAlreadyRunning()
-{
-    QLocalSocket socket;
-    socket.connectToServer(UNIQUE_SERVER_ID);
-    if (socket.waitForConnected(100))
-    {
-        socket.write("raise");
-        socket.flush();
-        socket.waitForBytesWritten(100);
-        return true;
-    }
-    return false;
-}
 
 static const char* QT_STYLE_PARAM_NAME = "-style";
 static const char* QT_DEFAULT_STYLE_PARAM = "fusion";
@@ -186,9 +171,11 @@ int runApplication(int argc, char* argv[])
 
     try
     {
-        if (isAppAlreadyRunning())
+        // The files this start names, made absolute here: the one running, if any, was started in another folder.
+        const QStringList namedFiles = an::ui::filesNamedOnCommandLine(arguments, QDir::currentPath());
+        if (an::ui::handToRunningInstance(an::ui::instanceServerName(), namedFiles))
         {
-            // Another instance will raise its window
+            // The one running comes forward and opens them.
             return 1;
         }
 
@@ -255,34 +242,26 @@ int runApplication(int argc, char* argv[])
             });
 
         an::ui::showApplication(*started.shell);
+        // The files this start names are opened as dropped ones are.
+        core->fileDrops().open(namedFiles);
 
-        // Setup QLocalServer to receive future requests
-        QLocalServer* server = new QLocalServer(&app);
-        server->removeServer(UNIQUE_SERVER_ID); // Clean up stale socket
-        server->listen(UNIQUE_SERVER_ID);
-
-        QObject::connect(server, &QLocalServer::newConnection, [&]() {
-            QLocalSocket* client = server->nextPendingConnection();
-            if (client->waitForReadyRead(100))
-            {
-                QByteArray message = client->readAll();
-                if (message == "raise")
-                {
-                    LOG_INFO("Another start of AfterNight asked this one to come forward: its windows are raised");
-                    // Bring main window to front (see below)
-                    QWidgetList topLevels = QApplication::topLevelWidgets();
-                    for (QWidget* w : topLevels)
-                    {
-                        if (w->isWindow())
-                        {
-                            w->raise();
-                            w->activateWindow();
-                        }
-                    }
-                }
-            }
-            client->disconnectFromServer();
-        });
+        // Another start asks this one to come forward and open the files it names, from now until the event loop
+        // ends; a start made after that, while the application drains its work, runs as one of its own.
+        an::ui::InstanceServer instance(
+            {.raise =
+                 []() {
+                     for (QWidget* const window : QApplication::topLevelWidgets())
+                     {
+                         if (window->isWindow() && window->isVisible())
+                         {
+                             window->raise();
+                             window->activateWindow();
+                         }
+                     }
+                 },
+             .openFiles = [&core](const QStringList& files) { core->fileDrops().open(files); }});
+        (void)instance.listen(an::ui::instanceServerName());
+        QObject::connect(&app, &QCoreApplication::aboutToQuit, &app, [&instance]() { instance.close(); });
 
         // The ways the event loop ends that no window of the application asks for - the last window closed with none
         // left shown, a quit the system posted - are said as they happen, beside what the main window says of its
@@ -294,6 +273,7 @@ int runApplication(int argc, char* argv[])
 
         int ret = app.exec();
         LOG_INFO("The application's event loop ended with {}", ret);
+        instance.close();
 
         // The shell keeps its geometry; admission closes; the shell's window, its views and its context go while the
         // session is still open; the session is shut down last, before the logger and the crash handler.

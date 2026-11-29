@@ -101,10 +101,10 @@ The system reports a missing library, DLL or Qt plugin
     [BUILD.md](https://github.com/emruiz81/afternight/blob/main/BUILD.md) says.
 
 Starting AfterNight shows no window
-:   **Cause.** A copy of AfterNight is already running, or is still closing. A second start only asks that copy to come
-    to the front, then ends.
-:   **Fix.** Look for its window on the taskbar or on another screen, or wait until the earlier copy has closed, then
-    start AfterNight again.
+:   **Cause.** A copy of AfterNight is already running. A second start asks that copy to come to the front and to open
+    the files it names, then ends.
+:   **Fix.** Look for its window on the taskbar or on another screen. A copy that is closing no longer answers, so a
+    start made then opens a window of its own.
 
 A box titled "Error" reads "An error occurred:" and a reason, and AfterNight closes
 :   **Cause.** Something AfterNight needs at start failed. "The engine session cannot be opened:" names the engine.

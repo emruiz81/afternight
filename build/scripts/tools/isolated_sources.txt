@@ -2458,8 +2458,10 @@ sources Test_AfterNightApp
     unit     src/AfterNightTests/Test_AfterNightApp/ApplicationSessionTest.cpp
     unit     src/AfterNightTests/Test_AfterNightApp/ApplicationTeardownTest.cpp
     unit     src/AfterNightTests/Test_AfterNightApp/ObservatoryStartTest.cpp
+    unit     src/AfterNightTests/Test_AfterNightApp/SingleInstanceTest.cpp
     unit     src/AfterNightTests/Test_ControlsSeams/FreedMemoryQuarantine.cpp
     unit     src/AfterNightApp/app/ApplicationStart.cpp
+    unit     src/AfterNightApp/app/SingleInstance.cpp
     include  src/AfterNightTests
     include  src/AfterNightApp
     include  src/AfterNightShellObservatory
@@ -2481,6 +2483,7 @@ sources Test_AfterNightApp
     external tbb
     qt       core gui widgets sql svg network testlib
     header   src/AfterNightApp/app/ApplicationStart.h
+    header   src/AfterNightApp/app/SingleInstance.h
     header   src/AfterNightConsumerRuntime/include/AfterNightConsumerRuntime/ConsumerMemory.h
     header   src/AfterNightConsumerRuntime/include/AfterNightConsumerRuntime/ConsumerRuntimeExport.h
     header   src/AfterNightConsumerRuntime/include/AfterNightConsumerRuntime/EngineSession.h

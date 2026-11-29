@@ -2943,8 +2943,14 @@ main window's close asks for (`ObservatoryWindow::closeEvent`); each way there i
 log says why an application ended: Exit chosen, the window asked to close by the system - its close button, Alt+F4,
 the taskbar or a message another program sent (`QCloseEvent::spontaneous`) - or by the application, what the close
 found and whether the person was asked and answered (`AppLifecycleCoordinator::prepareForClose`), the quit, and the
-loop's end, beside the last window closed and another start's request to come forward, which the single-instance
-server answers by raising the windows. **The window is never closed over a run.** A close that finds a task running
+loop's end, beside the last window closed and another start's request to come forward. One AfterNight runs at a time
+(`app/SingleInstance.h`): a start that finds one running hands it the files its command line names, made absolute in
+the start's own folder, and ends; the one running raises its windows and opens them as dropped files are
+(`FileDropHandler::open`), and a first start opens those it names once its window is shown. The one running reads a
+start as its message arrives and lets go one that says nothing - its GUI thread never waits for a start - and it
+answers none once its event loop has ended, so a start made while it drains its work runs as an application of its
+own instead of asking one that is going (`SingleInstance.*` in `Test_AfterNightApp`). **The window is never closed
+over a run.** A close that finds a task running
 asks about it by name, whatever the setting says of unsaved images, in the place of the question about the processes
 still open; agreed to, every run is asked to stop (`an::ui::stopRunningProcesses`: its process's `cancelRun`, and for a
 run no Cancel reaches the window's stop, its process then said cancelled and closed) and the close waits for them
