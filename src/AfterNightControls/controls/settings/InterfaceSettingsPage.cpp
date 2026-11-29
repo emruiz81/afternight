@@ -595,6 +595,10 @@ void InterfaceSettingsPage::choosePreset(const an::ui::ThemePreset preset)
 
 void InterfaceSettingsPage::previewAppearance()
 {
+    if (!m_InForceKept)
+    {
+        rememberInForce();
+    }
     an::ui::setThemeContrastProfile(
         an::ui::resolveThemeContrastProfile(m_ContrastProfileCombo->currentData().toString()));
     an::ui::setThemeAccentFamily(an::ui::resolveThemeAccentFamily(m_AccentFamilyCombo->currentData().toString()));
@@ -636,6 +640,7 @@ void InterfaceSettingsPage::showMenuBarKept(const bool kept)
 
 void InterfaceSettingsPage::rememberInForce()
 {
+    m_InForceKept = true;
     m_InForce = InForce{
         .contrast = an::ui::themeContrastProfile(),
         .accent = an::ui::themeAccentFamily(),
@@ -1015,7 +1020,13 @@ void InterfaceSettingsPage::saveSettings()
 
 void InterfaceSettingsPage::discardChanges()
 {
-    // Every appearance row acted at once: what was in force when the page last loaded or applied is put back.
+    // Every appearance row acted at once: what was in force when the page last loaded or applied, or before it first
+    // changed anything, is put back. A page that changed nothing puts nothing back.
+    if (!m_InForceKept)
+    {
+        loadSettings();
+        return;
+    }
     an::ui::setThemeContrastProfile(m_InForce.contrast);
     an::ui::setThemeAccentFamily(m_InForce.accent);
     an::ui::setThemeSurfaceTintFamily(m_InForce.tint);
@@ -1036,6 +1047,11 @@ void InterfaceSettingsPage::discardChanges()
 
 void InterfaceSettingsPage::resetToDefaults()
 {
+    // What is on screen now is what Cancel puts back, on a page never loaded too.
+    if (!m_InForceKept)
+    {
+        rememberInForce();
+    }
     auto blocker = blockSignalsDuringLoad();
     const Showing showing(m_Showing);
 

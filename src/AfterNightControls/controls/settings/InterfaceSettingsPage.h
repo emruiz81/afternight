@@ -185,6 +185,9 @@ private:
     an::ui::AnSwitch* m_MenuBarSwitch = nullptr;
     std::function<void(bool)> m_KeepMenuBarShown;
     InForce m_InForce;
+    /// Whether what is in force was remembered: a page never loaded - Reset All resets every page, shown or not -
+    /// remembers it before it first changes anything, or Cancel would put back the defaults of an InForce never filled.
+    bool m_InForceKept = false;
     /// Whether the page is setting its own rows, which is no person's change.
     bool m_Showing = false;
 };

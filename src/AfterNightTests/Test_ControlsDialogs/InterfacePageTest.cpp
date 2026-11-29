@@ -248,6 +248,31 @@ TEST_F(InterfacePage, ObservatoryRowsApplyAndCancelBehaveAsThePagesOtherRows)
     EXPECT_TRUE(an::ui::isNightMode());
 }
 
+// Reset All resets every page, the Interface page too while it was never shown and so never loaded; it shows the
+// defaults at once. Cancel then puts back what was on screen - the accent, the density, Night - not the defaults: the
+// page remembers what is in force before it first changes anything.
+TEST_F(InterfacePage, AResetThatIsCancelledPutsBackWhatWasInForceOnAPageNeverShown)
+{
+    const ChoicesRestored restored;
+    SettingsStore store;
+    store.store(SettingsKeys::INTERFACE_THEME_ACCENT_FAMILY, QStringLiteral("rose"));
+    store.store(SettingsKeys::INTERFACE_DENSITY, QStringLiteral("comfortable"));
+    an::ui::setThemeAccentFamily(an::ui::ThemeAccentFamily::Rose);
+    an::ui::setThemeDensity(an::ui::ThemeDensity::Comfortable);
+    an::ui::setNightMode(true);
+    InterfaceSettingsPage page(store.persistence());
+
+    page.resetToDefaults();
+    EXPECT_EQ(an::ui::themeAccentFamily(), an::ui::ThemeAccentFamily::Blue) << "the defaults are not shown at once";
+    EXPECT_EQ(an::ui::themeDensity(), an::ui::ThemeDensity::Compact);
+
+    page.discardChanges();
+    EXPECT_EQ(an::ui::themeAccentFamily(), an::ui::ThemeAccentFamily::Rose) << "Cancel left the default accent";
+    EXPECT_EQ(an::ui::themeDensity(), an::ui::ThemeDensity::Comfortable) << "Cancel left the default density";
+    EXPECT_TRUE(an::ui::nightModeSet()) << "Cancel switched Night off";
+    EXPECT_EQ(store.stored(SettingsKeys::INTERFACE_THEME_ACCENT_FAMILY), QStringLiteral("rose"));
+}
+
 // The settings dialog's Cancel, once the person agrees to discard, tells each page to put back what it showed at once.
 TEST_F(InterfacePage, TheDialogsCancelPutsBackWhatThePageShowedAtOnce)
 {
