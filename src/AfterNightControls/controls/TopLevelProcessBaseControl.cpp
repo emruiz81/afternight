@@ -1553,6 +1553,11 @@ bool TopLevelProcessBaseControl::triggerPrimaryAction()
     const auto buttonBoxes = findChildren<QDialogButtonBox*>();
     for (QDialogButtonBox* box : buttonBoxes)
     {
+        // The process's own buttons only: a dialog the process opened is a window of its own, whose OK is its own.
+        if (box->window() != window())
+        {
+            continue;
+        }
         for (const QDialogButtonBox::StandardButton which : {QDialogButtonBox::Apply, QDialogButtonBox::Ok})
         {
             QAbstractButton* const button = box->button(which);

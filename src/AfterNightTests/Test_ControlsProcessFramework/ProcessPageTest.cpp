@@ -1094,6 +1094,37 @@ TEST(PageMode, EscAndCtrlEnter)
     EXPECT_TRUE(process->isHidden()) << "Esc closes an idle page";
 }
 
+// Ctrl+Enter is the process's own Apply, never the OK of a window the process opened: with a dialog of the page open -
+// the Star Profiler's Create Mask - the page's Apply runs and the dialog stays as it was; with the page's Apply
+// withdrawn, nothing is pressed.
+TEST(PageMode, CtrlEnterPressesThePagesApplyNotADialogsOk)
+{
+    PagedContext paged;
+    ASSERT_NE(paged.context, nullptr);
+    ViewHandle target = flatTarget(paged.context->engineSession(), 0.25f);
+    ProcessHandle process = showProcess(*target, TestProcessOptions{});
+    ASSERT_NE(process->pageLayout(), nullptr);
+    auto* const dialog = new QDialog(process.get());
+    auto* const dialogButtons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, dialog);
+    int dialogOk = 0;
+    QObject::connect(dialogButtons->button(QDialogButtonBox::Ok), &QAbstractButton::clicked, dialog,
+                     [&dialogOk]() { ++dialogOk; });
+    dialog->show();
+    pumpQuietly();
+
+    process->buttons->button(QDialogButtonBox::Apply)->setEnabled(false);
+    EXPECT_FALSE(process->triggerPrimaryAction()) << "a dialog of the page was pressed for the page";
+    EXPECT_EQ(dialogOk, 0);
+
+    process->buttons->button(QDialogButtonBox::Apply)->setEnabled(true);
+    EXPECT_TRUE(process->triggerPrimaryAction());
+    ASSERT_TRUE(settleProcess(*process));
+    EXPECT_EQ(process->runsOf(an::ui::ProcessRunKind::Apply), 1) << "the page's own Apply did not run";
+    EXPECT_EQ(dialogOk, 0) << "the dialog's OK was pressed";
+    EXPECT_TRUE(dialog->isVisible());
+    dialog->close();
+}
+
 namespace
 {
 
