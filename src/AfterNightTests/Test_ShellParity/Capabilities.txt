@@ -35,17 +35,17 @@ capability files.drop
 capability files.save-as
     title        Save as (Ctrl+Shift+S) and the per-format options
     shared       FileSaveTest.EachContainerIsWrittenAsTheSettingsSay, FileSaveTest.AnXisfFileIsWrittenInTheFormTheSettingsChoose, ExportSettingsTest.SavingStoresTheTextsASaveReadsBack
-    observatory  WorkspacePage.SaveAsWritesTheActiveView, SaveAsWindow.OpensFromTheObservatory
+    observatory  WorkspacePage.SaveAsWritesTheActiveViewInTheFormatItsNameSays, WorkspacePage.SaveAsWritesTheActiveView, SaveAsWindow.OpensFromTheObservatory
 
 capability files.close
     title        Close, Close All, Close All Others
     shared       ImageOperationsCoordinatorComponent.ImageOperationsCoordinator_CloseAllOtherFiles_PreservesActiveControl, ImageViewControlCloseLifecycle.ClosingAViewLetsGoOfEveryProcessBeforeClosingAny
-    observatory  ShellScenario.ClosingAViewWithUnsavedChangesAsks/observatory, WorkspacePage.TabMenu
+    observatory  ShellScenario.ClosingAViewWithUnsavedChangesAsks/observatory, WorkspacePage.CloseAllOthersAndCloseAllCloseWhatTheyName, WorkspacePage.TabMenu
 
 capability files.close-unsaved
     title        Confirmation before closing an unsaved image
     shared       AppLifecycleCoordinatorComponent.AppLifecycleCoordinator_PromptsOnPendingChanges, AfterNightAppProcessSuite.LifecycleHelpersPromptOnlyWhenRequired
-    observatory  ShellScenario.ClosingAViewWithUnsavedChangesAsks/observatory, ObservatoryWindowExit.ClosesInTheExitOrder
+    observatory  ShellScenario.ClosingAViewWithUnsavedChangesAsks/observatory, ObservatoryWindowExit.AnExitWithAnUnsavedImageAsksAndKeepsTheImageWhenDeclined, ObservatoryWindowExit.ClosesInTheExitOrder
 
 capability files.new-sequence
     title        New Sequence dialog

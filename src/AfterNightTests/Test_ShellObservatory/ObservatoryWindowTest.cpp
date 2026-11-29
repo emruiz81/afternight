@@ -500,5 +500,65 @@ TEST_F(ObservatoryWindowExit, SaysInTheLogWhoClosedItAndWhatCameOfIt)
     EXPECT_TRUE(shut.ok()) << shut.message();
 }
 
+// Exit with an image whose changes are not saved asks first: declined, the window stays open with the image; agreed
+// to, the window closes. Under a page that is idle, the image alone is what asks.
+TEST_F(ObservatoryWindowExit, AnExitWithAnUnsavedImageAsksAndKeepsTheImageWhenDeclined)
+{
+    std::unique_ptr<RunningObservatory> running = startObservatory();
+    ASSERT_NE(running, nullptr);
+    an::ui::observatory::ObservatoryWindow* const window = running->shell->window();
+    ASSERT_NE(window, nullptr);
+    std::optional<an::ui::ImageDocument> document =
+        an::tests::app::filledDocument(running->session->engineSession(), QStringLiteral("exit-unsaved"));
+    ASSERT_TRUE(document.has_value());
+    ImageViewControl* const created = running->core->viewService().userViews().createNewImageViewControlFromImage(
+        nullptr, std::move(*document), nullptr, "exit-unsaved");
+    ASSERT_NE(created, nullptr);
+    const QPointer<ImageViewControl> view(created);
+    running->core->viewService().setActiveImageViewControl(created);
+    QAction* const negative = running->core->actions().action(an::ui::shell::ids::kNegativeTransformation);
+    ASSERT_NE(negative, nullptr);
+    negative->trigger();
+    ASSERT_TRUE(an::tests::app::processEventsUntil([&view]() { return !view.isNull() && view->hasPendingChanges(); }))
+        << "the image has no change to lose";
+    ASSERT_TRUE(running->core->openProcesses().snapshot().empty()) << "a process is open: it would ask instead";
+    QAction* const exit = running->core->actions().action(an::ui::shell::ids::kExit);
+    ASSERT_NE(exit, nullptr);
+
+    auto declined = std::make_shared<an::tests::app::Answered>();
+    an::tests::app::answerWhenShown([declined](QWidget* widget) {
+        auto* const box = qobject_cast<QMessageBox*>(widget);
+        QAbstractButton* const no = box == nullptr
+                                        ? nullptr
+                                        : (box->button(QMessageBox::No) != nullptr ? box->button(QMessageBox::No)
+                                                                                   : box->button(QMessageBox::Cancel));
+        if (no == nullptr)
+        {
+            return false;
+        }
+        declined->seen = true;
+        declined->title = box->windowTitle();
+        no->click();
+        return true;
+    });
+    exit->trigger();
+    ++an::tests::app::g_caseGeneration;
+    EXPECT_TRUE(declined->seen) << "the window closed over an unsaved image without asking";
+    EXPECT_TRUE(window->isVisible());
+    EXPECT_FALSE(view.isNull()) << "the declined exit closed the image";
+
+    auto agreed = std::make_shared<an::tests::app::Answered>();
+    const std::shared_ptr<an::tests::app::WindowPoll> agreeing = an::tests::app::answerWhenShown(
+        [agreed](QWidget* box) { return an::tests::app::pressYesOrOk(box, agreed.get()); }, true);
+    exit->trigger();
+    ++an::tests::app::g_caseGeneration;
+    agreeing->ended = true;
+    EXPECT_TRUE(agreed->seen);
+    EXPECT_FALSE(window->isVisible()) << "the agreed exit left the window open";
+
+    const an::Status shut = stopObservatory(std::move(running));
+    EXPECT_TRUE(shut.ok()) << shut.message();
+}
+
 } // namespace
 } // namespace an::tests::observatory

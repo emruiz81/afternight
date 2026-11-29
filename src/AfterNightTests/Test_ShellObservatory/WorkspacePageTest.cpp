@@ -713,6 +713,128 @@ TEST_F(WorkspacePage, SaveAsWritesTheActiveView)
     QFile::remove(path);
 }
 
+// Save As writes the active one of two views, in the format the name it is given says, and the view is the file's from
+// then on: its FITS is read back, opened again as a person opens it, with the active view's samples; its TIFF begins as
+// a TIFF does. The other view is left as it was.
+TEST_F(WorkspacePage, SaveAsWritesTheActiveViewInTheFormatItsNameSays)
+{
+    ImageViewControl* const other = openView(QStringLiteral("save-as-other"), 0.25f);
+    ImageViewControl* const view = openView(QStringLiteral("save-as-active"), 0.625f);
+    ASSERT_NE(other, nullptr);
+    ASSERT_NE(view, nullptr);
+    settle();
+    core().viewService().setActiveImageViewControl(view);
+    QAction* const saveAs = core().actions().action(an::ui::shell::ids::kSaveAs);
+    ASSERT_NE(saveAs, nullptr);
+    const auto saveTo = [saveAs](const QString& path) {
+        QFile::remove(path);
+        an::tests::app::Answered dialog;
+        an::tests::app::chooseInTheNextFileDialog({path}, &dialog);
+        saveAs->trigger();
+        EXPECT_TRUE(dialog.seen);
+        EXPECT_FALSE(dialog.refused) << dialog.refusal.toStdString();
+        return an::tests::app::processEventsUntil([&]() { return QFileInfo(path).size() > 0; }, 20000);
+    };
+
+    const QString tiff = QDir(QDir::tempPath()).filePath(QStringLiteral("observatory-saved-as.tif"));
+    ASSERT_TRUE(saveTo(tiff)) << "no TIFF was written";
+    QFile written(tiff);
+    ASSERT_TRUE(written.open(QIODevice::ReadOnly));
+    const QByteArray magic = written.read(4);
+    written.close();
+    EXPECT_TRUE(magic == QByteArray("II*\0", 4) || magic == QByteArray("MM\0*", 4)) << "the file is no TIFF";
+
+    const QString fits = QDir(QDir::tempPath()).filePath(QStringLiteral("observatory-saved-as.fits"));
+    ASSERT_TRUE(saveTo(fits)) << "no FITS was written";
+    // The view takes the file's name once the save has landed on the GUI thread.
+    EXPECT_TRUE(an::tests::app::processEventsUntil([view]() {
+        return QFileInfo(QString::fromStdString(view->getFileName())).fileName() ==
+               QStringLiteral("observatory-saved-as.fits");
+    })) << "the view is not the file's: "
+        << view->getFileName();
+    EXPECT_TRUE(other->getFileName().empty() || QFileInfo(QString::fromStdString(other->getFileName())).fileName() !=
+                                                    QStringLiteral("observatory-saved-as.fits"))
+        << "the other view was saved";
+    QFile header(fits);
+    ASSERT_TRUE(header.open(QIODevice::ReadOnly));
+    EXPECT_TRUE(header.read(9) == QByteArray("SIMPLE  =")) << "the file is no FITS";
+    header.close();
+
+    // Read back: the saved view closed, and the file opened again.
+    const QPointer<ImageViewControl> saved(view);
+    core().viewService().removeViewControl(view, true);
+    ASSERT_TRUE(an::tests::app::processEventsUntil([&saved]() {
+        QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
+        return saved.isNull();
+    }));
+    const std::size_t before = core().viewService().getListOfViewControls().size();
+    an::tests::app::Answered opened;
+    an::tests::app::chooseInTheNextFileDialog({fits}, &opened);
+    QAction* const open = core().actions().action(an::ui::shell::ids::kOpen);
+    ASSERT_NE(open, nullptr);
+    open->trigger();
+    ImageViewControl* reopened = nullptr;
+    ASSERT_TRUE(an::tests::app::processEventsUntil(
+        [&]() {
+            for (ImageViewControl* const candidate : core().viewService().getListOfViewControls())
+            {
+                if (candidate != nullptr && candidate->hasImage() &&
+                    QFileInfo(QString::fromStdString(candidate->getFileName())).fileName() ==
+                        QStringLiteral("observatory-saved-as.fits"))
+                {
+                    reopened = candidate;
+                }
+            }
+            return reopened != nullptr && core().viewService().getListOfViewControls().size() > before - 1u;
+        },
+        20000))
+        << "the saved file did not open again";
+    EXPECT_NEAR(an::tests::app::viewSample(*reopened), 0.625, 1e-3) << "the file holds another image";
+    QFile::remove(tiff);
+    QFile::remove(fits);
+}
+
+// Close All Others closes every image but the active one, and Close All closes every image, each asked about as Close
+// asks: triggered as a person triggers them from the menu or the palette.
+TEST_F(WorkspacePage, CloseAllOthersAndCloseAllCloseWhatTheyName)
+{
+    const QPointer<ImageViewControl> first(openView(QStringLiteral("close-first")));
+    const QPointer<ImageViewControl> kept(openView(QStringLiteral("close-kept")));
+    const QPointer<ImageViewControl> third(openView(QStringLiteral("close-third")));
+    ASSERT_FALSE(first.isNull());
+    ASSERT_FALSE(kept.isNull());
+    ASSERT_FALSE(third.isNull());
+    settle();
+    core().viewService().setActiveImageViewControl(kept.data());
+    auto answered = std::make_shared<an::tests::app::Answered>();
+    const std::shared_ptr<an::tests::app::WindowPoll> answering = an::tests::app::answerWhenShown(
+        [answered](QWidget* box) { return an::tests::app::pressYesOrOk(box, answered.get()); }, true);
+    const auto gone = [](const QPointer<ImageViewControl>& view) {
+        QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
+        return view.isNull();
+    };
+
+    QAction* const others = core().actions().action(an::ui::shell::ids::kCloseAllOthers);
+    ASSERT_NE(others, nullptr);
+    ASSERT_TRUE(others->isEnabled());
+    others->trigger();
+    EXPECT_TRUE(an::tests::app::processEventsUntil([&]() { return gone(first) && gone(third); }))
+        << "Close All Others left another image open";
+    EXPECT_FALSE(kept.isNull()) << "Close All Others closed the active image";
+
+    const QPointer<ImageViewControl> fourth(openView(QStringLiteral("close-fourth")));
+    ASSERT_FALSE(fourth.isNull());
+    settle();
+    QAction* const all = core().actions().action(an::ui::shell::ids::kCloseAll);
+    ASSERT_NE(all, nullptr);
+    ASSERT_TRUE(all->isEnabled());
+    all->trigger();
+    EXPECT_TRUE(an::tests::app::processEventsUntil([&]() { return gone(kept) && gone(fourth); }))
+        << "Close All left an image open";
+    EXPECT_TRUE(core().viewService().getListOfViewControls().empty());
+    answering->ended = true;
+}
+
 /// The admissions the session has made and refused since it opened.
 [[nodiscard]] std::uint64_t admissionsSoFar(const an::consumer::EngineSession& engine)
 {
