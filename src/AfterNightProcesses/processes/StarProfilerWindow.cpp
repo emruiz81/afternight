@@ -408,15 +408,14 @@ void StarProfilerWindow::publishDetection(an::Result<an::ui::processes::StarProf
     LOG_INFO("{} detection engine executed successfully. Detected stars: {}", logName(), m_stars->size());
     if (!m_stars->empty())
     {
-        process_utils::notifyInfoMessage(
-            this, QStringLiteral("Detect star profile"),
-            QString::fromStdString(
-                fmt::format("Star profile detected successfully! {} Detected stars.", m_stars->size())));
+        // Said as the process says it: in a page's banner, in a dialog for a window of its own.
+        notifyInfoMessage(QStringLiteral("Detect star profile"),
+                          QString::fromStdString(
+                              fmt::format("Star profile detected successfully! {} Detected stars.", m_stars->size())));
     }
     else
     {
-        process_utils::notifyWarnMessage(this, QStringLiteral("Detect star profile"),
-                                         QStringLiteral("Could NOT detect any star"));
+        notifyWarnMessage(QStringLiteral("Detect star profile"), QStringLiteral("Could NOT detect any star"));
     }
 }
 
@@ -508,8 +507,8 @@ void StarProfilerWindow::landLoad(const std::uint64_t generation, const QString&
     m_manuallyEdited = std::visit([](const auto& payload) { return payload.manuallyEdited; }, document->payload);
     m_sortColumn = -1;
     showStars();
-    process_utils::notifyInfoMessage(
-        this, QStringLiteral("Load star profile"),
+    notifyInfoMessage(
+        QStringLiteral("Load star profile"),
         QString::fromStdString(fmt::format("Star profile loaded successfully! {} Detected stars.", m_stars->size())));
     LOG_INFO("{}: Load star profile loaded {} stars", logName(), m_stars->size());
 }
@@ -563,8 +562,7 @@ bool StarProfilerWindow::saveProfileTo(const QString& path)
                 LOG_WARNING("{}: the star profile could not be saved to '{}': {}", logName(), file, status.message());
                 return;
             }
-            process_utils::notifyInfoMessage(this, QStringLiteral("Save star profile"),
-                                             QStringLiteral("Star profile saved successfully!"));
+            notifyInfoMessage(QStringLiteral("Save star profile"), QStringLiteral("Star profile saved successfully!"));
             LOG_INFO("{}: Save star profile to file '{}'. Saved stars: {}", logName(), file, count);
         });
     return true;

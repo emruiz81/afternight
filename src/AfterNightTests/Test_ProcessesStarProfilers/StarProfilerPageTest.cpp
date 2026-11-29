@@ -229,6 +229,37 @@ template <typename WindowT> void aPageDetectsWithNoProgressWindow(StarProfilerPa
     test.context().removeViewControl(view.get(), false);
 }
 
+/// A profiler launched as a page says what its detection found in the page's banner, and opens no message box over the
+/// main window: a page says what a window says in a dialog.
+template <typename WindowT> void aPageSaysWhatItFoundInItsBanner(StarProfilerPages& test, const char* descriptorId)
+{
+    SCOPED_TRACE(descriptorId);
+    const shared::RegistrySnapshot snapshot;
+    const shared::ClosesOpenedWindows closesWindows;
+    ViewHandle view = test.target("banner target");
+    ASSERT_NE(view, nullptr);
+    test.context().addViewControl(view.get());
+    test.context().setActiveImageViewControl(view.get());
+    {
+        PagePresenter presenter;
+        test.context().presenter = &presenter;
+        auto* const process = dynamic_cast<WindowT*>(shared::launchWindowOf(descriptorId, *view));
+        ASSERT_NE(process, nullptr);
+        an::ui::ProcessPageLayout* const page = process->pageLayout();
+        ASSERT_NE(page, nullptr);
+        const qsizetype before = test.context().messages.size();
+        ASSERT_TRUE(detectAndSettle(*process));
+        ASSERT_FALSE(heldStars(*process).empty());
+        EXPECT_EQ(test.context().messages.size(), before)
+            << "the page opened a message box: " << test.context().messages.join(QStringLiteral(", ")).toStdString();
+        EXPECT_TRUE(page->message().contains(QStringLiteral("Detected stars"))) << page->message().toStdString();
+        test.context().answerYes = true;
+        shared::closeOpenedProcessWindows();
+        test.context().presenter = nullptr;
+    }
+    test.context().removeViewControl(view.get(), false);
+}
+
 } // namespace
 
 TEST_F(PageLayout, StarProfilerV1FitsItsColumn)
@@ -255,4 +286,11 @@ TEST_F(StarProfiler, APageDetectsWithNoProgressWindowAndItsCancelStops)
 {
     aPageDetectsWithNoProgressWindow<StarProfilerProcessV1>(*this, kFirstProfiler);
     aPageDetectsWithNoProgressWindow<StarProfilerProcessV2>(*this, kSecondProfiler);
+}
+
+// On a page a detection says what it found in the page's banner, and no message box opens over the main window.
+TEST_F(StarProfiler, APageSaysWhatItsDetectionFoundInItsBanner)
+{
+    aPageSaysWhatItFoundInItsBanner<StarProfilerProcessV1>(*this, kFirstProfiler);
+    aPageSaysWhatItFoundInItsBanner<StarProfilerProcessV2>(*this, kSecondProfiler);
 }
