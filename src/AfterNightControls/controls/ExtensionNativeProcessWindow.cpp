@@ -2098,7 +2098,6 @@ void ExtensionNativeProcessWindow::setParamDefs(const QJsonArray& defs)
     configured_window_size_ = QSize();
     view_selector_params_.clear();
     available_view_selector_views_.clear();
-    setProcessDescription(defaultNativeProcessDescription());
     setHeaderProgressVisible(true);
     if (controls_panel_)
     {
@@ -2122,7 +2121,23 @@ void ExtensionNativeProcessWindow::setParamDefs(const QJsonArray& defs)
     }
     param_panel_->clear();
 
-    for (const auto& entry_value : defs)
+    // The list is read and checked before anything of it is taken. The window's own part - its meta and the credits
+    // it shows with its description - is taken only from a list the panel takes: a list refused whole gives the window
+    // no description, no tool and no window of another shape, and the panel says why below.
+    an::ui::extensions::PanelReadingNotes notes;
+    const an::ui::extensions::ExtensionPanelDescription description =
+        an::ui::extensions::panelDescriptionFromParamDefs(defs, &notes);
+    std::string refused;
+    const bool whole = an::ui::extensions::validatePanelDescription(description, &refused);
+    const QJsonArray taken = whole ? defs : QJsonArray();
+    if (whole)
+    {
+        // The description the list states, or the window's own when it states none; a refused list keeps the one
+        // there was.
+        setProcessDescription(defaultNativeProcessDescription());
+    }
+
+    for (const auto& entry_value : taken)
     {
         const QJsonObject obj = entry_value.toObject();
         const QString type = obj[QStringLiteral("type")].toString().trimmed().toLower();
@@ -2143,7 +2158,7 @@ void ExtensionNativeProcessWindow::setParamDefs(const QJsonArray& defs)
     // The window's own part of the list - its meta entries and the credits it shows with its description - in the
     // list's order; the panel draws the rest.
     bool enable_sub_area_by_default = false;
-    for (const auto& entry_value : defs)
+    for (const auto& entry_value : taken)
     {
         const QJsonObject obj = entry_value.toObject();
         const QString type = obj[QStringLiteral("type")].toString().trimmed().toLower();
@@ -2267,9 +2282,6 @@ void ExtensionNativeProcessWindow::setParamDefs(const QJsonArray& defs)
         }
     }
 
-    an::ui::extensions::PanelReadingNotes notes;
-    const an::ui::extensions::ExtensionPanelDescription description =
-        an::ui::extensions::panelDescriptionFromParamDefs(defs, &notes);
     for (const QString& left_out : notes.leftOut)
     {
         LOG_DEBUG("Native process window: the parameter list's {} is not drawn", left_out.toStdString());

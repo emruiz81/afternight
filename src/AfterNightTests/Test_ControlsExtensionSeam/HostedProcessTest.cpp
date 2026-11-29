@@ -607,6 +607,33 @@ TEST_F(HostedProcess, AFailedFramesReasonIsShownPlainlyAndBounded)
     EXPECT_TRUE(shown) << "the host's failure text is in no label";
 }
 
+// The window's own part of a parameter list - its meta and the credits it shows with its description - is taken only
+// from a list the panel takes: a list refused whole, for a range whose least is above its most, says why and changes
+// neither the description nor the window, though its credits and its meta come before the parameter that is wrong.
+TEST_F(HostedProcess, ARefusedListTakesNoneOfItsMetaOrItsCredits)
+{
+    open(false);
+    const QString credits = QStringLiteral("The first credits.");
+    describe(QCborArray{strengthParam(), QCborMap{{QStringLiteral("id"), QStringLiteral("credits")},
+                                                  {QStringLiteral("type"), QStringLiteral("info")},
+                                                  {QStringLiteral("text"), credits}}});
+    ASSERT_EQ(m_process->property("anProcessDescription").toString(), credits);
+
+    describe(QCborArray{QCborMap{{QStringLiteral("id"), QStringLiteral("window_meta")},
+                                 {QStringLiteral("type"), QStringLiteral("meta")},
+                                 {QStringLiteral("header_description"), QStringLiteral("The refused list's meta.")}},
+                        QCborMap{{QStringLiteral("id"), QStringLiteral("credits")},
+                                 {QStringLiteral("type"), QStringLiteral("info")},
+                                 {QStringLiteral("text"), QStringLiteral("The refused list's credits.")}},
+                        QCborMap{{QStringLiteral("id"), QStringLiteral("wrong")},
+                                 {QStringLiteral("type"), QStringLiteral("float")},
+                                 {QStringLiteral("min"), 2.0},
+                                 {QStringLiteral("max"), 1.0}}});
+    EXPECT_FALSE(m_process->processMessage().isEmpty()) << "the list that was refused was not said";
+    EXPECT_EQ(m_process->property("anProcessDescription").toString(), credits)
+        << "a list that was refused gave the window its description";
+}
+
 TEST_F(HostedProcess, ARefusedDescriptionShowsItsReasonAndNoControl)
 {
     open(false, QCborArray{strengthParam()});

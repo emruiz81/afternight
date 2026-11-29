@@ -3189,6 +3189,11 @@ another, or comes when none waits, sets nothing and leaves the waiting action wa
 a curve of at most `kMaxEntries` points - and an answer with one it cannot take is said and sets nothing, where before a
 value of the wrong type was skipped without a word and a curve took any number of points.
 
+**A list refused whole gives the window nothing.** The process window reads a parameter list and checks it before it
+takes anything of it (`ExtensionNativeProcessWindow::setParamDefs`): its own part - the meta's description, tool,
+preview and window entries and the credits it shows with its description - is taken only from a list the panel takes.
+They were read raw before, ahead of the check, and stayed applied when the panel refused the list.
+
 **An extension's text is shown as it is written.** The validator bounds a text and refuses a control character; it
 does not refuse a `<`, which is ordinary in text. What makes the text plain is where it is shown: a `QLabel` and a
 tooltip lay out text that looks like markup as markup, so an `<img>` would have the application open a local or UNC
