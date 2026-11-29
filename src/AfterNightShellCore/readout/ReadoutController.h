@@ -17,6 +17,7 @@
 #include <functional>
 #include <memory>
 #include <optional>
+#include <stop_token>
 
 class ImageViewControl;
 
@@ -96,6 +97,12 @@ struct ReadoutTelemetry
     /// Measurements the engine refused, or that found no session.
     std::uint64_t failed = 0u;
 
+    /// Measurements that gave way to a writer of their image and were tried again once it was done.
+    std::uint64_t gaveWay = 0u;
+
+    /// The most threads a measurement was granted.
+    std::uint32_t widestGrant = 0u;
+
     /// Calls the measurements made of the engine and the session - a lease, an admission, a count, the statistics -
     /// and how many of them on the GUI thread, which is never one.
     std::uint64_t engineCalls = 0u;
@@ -119,10 +126,14 @@ struct ReadoutTelemetry
 /// schedules an update, and a burst of changes within `kDebounce` makes one. An update measures only what changed:
 /// the channel the view shows and the view's name are shown at once with nothing measured. A measurement is one
 /// operation on the thread pool: the image's read lease, then an admission as `Preview` through `tryAdmit` - so the
-/// readout never queues in front of a run - then the histogram's counts and the statistics window's figures, with the
-/// clipped samples left out as the window leaves them out when it opens. It is published only when its commit ticket
-/// still commits; a refused admission leaves the figures as they were, dimmed, and is tried again by itself - after
-/// `kDebounce`, then twice as long each time up to `kRetryLongest` - until it is admitted or a change measures anew.
+/// readout never queues in front of a run - of no more threads than the session keeps for previews, so it borrows
+/// none a preview of a process or an Apply would wait for; then the histogram's counts and the statistics window's
+/// figures, with the clipped samples left out as the window leaves them out when it opens. It is published only when
+/// its commit ticket still commits; a refused admission leaves the figures as they were, dimmed, and is tried again by
+/// itself - after `kDebounce`, then twice as long each time up to `kRetryLongest` - until it is admitted or a change
+/// measures anew. A measurement of a view's image gives way to a writer that asks for the image
+/// (`ImageDocument::giveWayToken`): it lets its lease go, rather than hold an edit for as long as it runs, and is tried
+/// again in the same way.
 /// The GUI thread makes no call of the engine.
 ///
 /// **A task.** Only a settled frame is measured, with the original's figures beside it for the change against them; an
@@ -195,6 +206,10 @@ public:
 
     /// Runs a pending update now rather than at the debounce's end.
     void updateNow();
+
+    /// What a case is handed of each measurement while it holds its leases and its admission, on its worker, before
+    /// the engine counts: the token that ends it. Set before the measurements it is to see; none by default.
+    void setMeasurementProbe(std::function<void(const std::stop_token&)> probe);
 
 private:
     struct Impl;

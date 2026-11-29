@@ -65,11 +65,15 @@
 
 #include <algorithm>
 #include <array>
+#include <atomic>
+#include <chrono>
 #include <cstdio>
 #include <functional>
+#include <future>
 #include <memory>
 #include <optional>
 #include <string>
+#include <thread>
 #include <utility>
 #include <vector>
 
@@ -219,7 +223,7 @@ protected:
     {
         m_widgetsBefore = an::tests::shellcore::widgetsNow();
         ASSERT_TRUE(m_root.isValid());
-        m_session = an::tests::shellcore::openSession();
+        m_session = an::tests::shellcore::openSession(sessionWidth());
         ASSERT_NE(m_session, nullptr);
         m_core.openStores();
         m_core.setShell(&m_shell);
@@ -261,6 +265,12 @@ protected:
     [[nodiscard]] const an::consumer::EngineSession& session() const
     {
         return m_session->engineSession();
+    }
+
+    /// The workers of the case's session.
+    [[nodiscard]] virtual std::uint32_t sessionWidth() const
+    {
+        return 2u;
     }
 
     /// A view of a document named `name`, made by the views' factory and made active; the case deletes it.
@@ -364,6 +374,16 @@ class Timing : public ReadoutFixture
 
 class ReadoutSummaries : public ReadoutFixture
 {
+};
+
+/// The controller over a session of eight workers, where a preview could borrow past the previews' reservation.
+class ReadoutOfAWideSession : public ReadoutFixture
+{
+protected:
+    [[nodiscard]] std::uint32_t sessionWidth() const override
+    {
+        return 8u;
+    }
 };
 
 } // namespace
@@ -501,6 +521,82 @@ TEST_F(ReadoutController, AdmitsAsAPreviewAndRetriesARefusalUntilAdmitted)
     ASSERT_TRUE(publishedAtLeast(before.published + 1u)) << "the refused figures never land without a change";
     EXPECT_FALSE(readout.isStale());
     EXPECT_TRUE(idle()) << "tries go on once the figures landed";
+}
+
+// A measurement asks for no more threads than the session keeps for previews: it borrows none of the others, so a
+// preview of a process is not held back behind it and an Apply is granted its share at once.
+TEST_F(ReadoutOfAWideSession, AMeasurementTakesNoMoreThreadsThanThePreviewsReservation)
+{
+    ImageViewControl* view = filledView(QStringLiteral("threads"), 0.25f);
+    ASSERT_NE(view, nullptr);
+    an::ui::shell::ReadoutController& readout = controller();
+    ASSERT_TRUE(publishedAtLeast(1u));
+    an::tests::shellcore::settle();
+    view->notifyImageUpdated();
+    ASSERT_TRUE(publishedAtLeast(2u));
+    const std::uint32_t width = session().width();
+    const std::uint32_t reservation = (std::max)(1u, an::consumer::previewReservationWidth(width));
+    EXPECT_GE(readout.telemetry().widestGrant, 1u);
+    EXPECT_LE(readout.telemetry().widestGrant, reservation)
+        << "a measurement borrowed threads past the previews' reservation, at a width of " << width;
+}
+
+// A measurement gives way to a writer of its image: told that an edit asks for the image, it ends and lets its lease
+// go rather than hold the edit for as long as it runs, the figures stay, dimmed, and it is measured again once the
+// writer is done.
+TEST_F(ReadoutController, AMeasurementGivesWayToAWriterOfItsImage)
+{
+    ImageViewControl* view = filledView(QStringLiteral("given way"), 0.25f);
+    ASSERT_NE(view, nullptr);
+    an::ui::shell::ReadoutController& readout = controller();
+    ASSERT_TRUE(publishedAtLeast(1u));
+    an::tests::shellcore::settle();
+    const an::ui::shell::ReadoutTelemetry before = readout.telemetry();
+
+    // The first measurement from now on is held as a long one is, until it is ended or three seconds pass.
+    std::atomic<int> entered{0};
+    std::atomic<bool> ended{false};
+    readout.setMeasurementProbe([&entered, &ended](const std::stop_token& ends) {
+        if (entered.fetch_add(1) > 0)
+        {
+            return;
+        }
+        const auto patience = std::chrono::steady_clock::now() + std::chrono::seconds(3);
+        while (!ends.stop_requested() && std::chrono::steady_clock::now() < patience)
+        {
+            std::this_thread::sleep_for(std::chrono::milliseconds(1));
+        }
+        ended = ends.stop_requested();
+    });
+    view->notifyImageUpdated();
+    ASSERT_TRUE(pumpUntil([&entered]() { return entered.load() > 0; }));
+
+    // An edit asks for the image on a worker, as an edit does.
+    an::ui::ImageDocument& document = view->document();
+    std::optional<an::ui::ImageDocumentWriter> writer;
+    std::future<bool> asked = std::async(std::launch::async, [&document, &writer] {
+        an::Result<an::ui::ImageDocumentWriter> taken = document.write();
+        if (taken.hasValue())
+        {
+            writer.emplace(std::move(*taken));
+        }
+        return writer.has_value();
+    });
+    ASSERT_TRUE(
+        pumpUntil([&asked]() { return asked.wait_for(std::chrono::milliseconds(0)) == std::future_status::ready; }));
+    EXPECT_TRUE(asked.get());
+    EXPECT_TRUE(ended.load()) << "the measurement held the writer until it ended by itself";
+    ASSERT_TRUE(pumpUntil([&readout, &before]() { return readout.telemetry().gaveWay > before.gaveWay; }))
+        << "no measurement gave way";
+    EXPECT_EQ(readout.telemetry().published, before.published) << "what gave way was shown";
+    EXPECT_TRUE(readout.isStale());
+
+    // Let go with nothing changed: the image is measured again.
+    writer.reset();
+    ASSERT_TRUE(publishedAtLeast(before.published + 1u)) << "the figures never landed once the writer was done";
+    EXPECT_FALSE(readout.isStale());
+    EXPECT_DOUBLE_EQ(m_column->statisticsCard()->figure(ReadoutStatistic::Mean), 0.25);
+    readout.setMeasurementProbe({});
 }
 
 // A view closed while its image is measured shows nothing of the measurement and crashes nothing: the ticket no

@@ -239,11 +239,11 @@ private:
     an::consumer::EngineSession m_session;
 };
 
-/// A provider over a session of two workers; fails the case when none can be opened.
-[[nodiscard]] inline std::unique_ptr<SessionProvider> openSession()
+/// A provider over a session of `width` workers, two unless asked; fails the case when none can be opened.
+[[nodiscard]] inline std::unique_ptr<SessionProvider> openSession(const std::uint32_t width = 2u)
 {
     an::consumer::EngineSessionSettings settings;
-    settings.maxConcurrency = 2u;
+    settings.maxConcurrency = width;
     an::Result<an::consumer::EngineSession> session = an::consumer::EngineSession::open(settings);
     EXPECT_TRUE(session.hasValue()) << session.status().message();
     if (!session.hasValue())

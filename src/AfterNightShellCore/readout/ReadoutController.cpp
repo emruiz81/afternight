@@ -47,6 +47,8 @@
 #include <atomic>
 #include <chrono>
 #include <span>
+#include <stop_token>
+#include <functional>
 #include <thread>
 #include <utility>
 #include <vector>
@@ -73,25 +75,30 @@ struct EngineCalls
     }
 };
 
+/// What a case is handed of a measurement while it holds its leases and its admission.
+using MeasurementProbe = std::function<void(const std::stop_token&)>;
+
 /// What one measurement came to.
 struct Measured
 {
     bool refused = false;
     bool failed = false;
+    bool gaveWay = false;
+    std::uint32_t granted = 0u;
     std::optional<an::ui::HistogramDisplayData> counts;
     std::optional<an::ui::ImageStatisticsReport> figures;
     std::optional<an::ui::ImageStatisticsReport> originalFigures;
     QString solver;
 };
 
-/// Measures an image - and the original it is a preview of, when one is given - in one operation: the leases first,
-/// as an edit holds the image's writer while it waits to be admitted, then an admission as a preview that never waits,
-/// then the counts and the figures. Runs on a worker.
-[[nodiscard]] Measured measure(const an::consumer::EngineSession& session,
-                               const std::shared_ptr<const an::consumer::ImageAsset>& image,
-                               const std::shared_ptr<const an::consumer::ImageAsset>& original,
-                               const an::ui::HistogramResolution resolution, const std::stop_token& stop,
-                               EngineCalls& calls)
+/// Measures an image - and the original it is a preview of, when one is given - in one operation, under one token
+/// that ends it: the leases first, as an edit holds the image's writer while it waits to be admitted, then an admission
+/// as a preview that never waits, then the counts and the figures. Runs on a worker.
+[[nodiscard]] Measured measureUntil(const an::consumer::EngineSession& session,
+                                    const std::shared_ptr<const an::consumer::ImageAsset>& image,
+                                    const std::shared_ptr<const an::consumer::ImageAsset>& original,
+                                    const an::ui::HistogramResolution resolution, const std::stop_token& stop,
+                                    EngineCalls& calls, const MeasurementProbe& probe)
 {
     Measured measured;
     calls.count();
@@ -115,12 +122,26 @@ struct Measured
     }
 
     calls.count();
-    an::Result<an::consumer::OperationScope> scope = session.tryAdmit(
-        an::consumer::OperationRequest{.purpose = an::consumer::OperationPurpose::Preview, .stopToken = stop});
+    // No more threads than the session keeps for previews: a measurement that borrowed the others would hold back a
+    // preview of a process, and an Apply waits for borrowed threads to come back rather than start narrower.
+    an::Result<an::consumer::OperationScope> scope = session.tryAdmit(an::consumer::OperationRequest{
+        .purpose = an::consumer::OperationPurpose::Preview,
+        .maxConcurrency = (std::max)(1u, an::consumer::previewReservationWidth(session.width())),
+        .stopToken = stop});
     if (!scope.hasValue())
     {
         measured.refused = scope.status().code() == an::ErrorCode::Busy;
         measured.failed = !measured.refused;
+        return measured;
+    }
+    measured.granted = scope->grantedConcurrency();
+    if (probe)
+    {
+        probe(stop);
+    }
+    if (stop.stop_requested())
+    {
+        measured.failed = true;
         return measured;
     }
 
@@ -154,6 +175,33 @@ struct Measured
         measured.solver = solverNamed(cards);
     });
     measured.failed = !measured.figures.has_value();
+    return measured;
+}
+
+/// Measures as `measureUntil` does, ended when a newer measurement supersedes it, and given way when a writer asks for
+/// the image (`giveWay`): it lets its leases go rather than hold the writer for as long as it runs, and is tried again.
+[[nodiscard]] Measured measure(const an::consumer::EngineSession& session,
+                               const std::shared_ptr<const an::consumer::ImageAsset>& image,
+                               const std::shared_ptr<const an::consumer::ImageAsset>& original,
+                               const an::ui::HistogramResolution resolution, const std::stop_token& superseded,
+                               const std::stop_token& giveWay, EngineCalls& calls, const MeasurementProbe& probe)
+{
+    std::stop_source ends;
+    std::atomic<bool> askedFor{false};
+    const std::stop_callback bySupersession(superseded, [&ends]() { (void)ends.request_stop(); });
+    const std::stop_callback byWriter(giveWay, [&ends, &askedFor]() {
+        askedFor.store(true);
+        (void)ends.request_stop();
+    });
+    Measured measured = measureUntil(session, image, original, resolution, ends.get_token(), calls, probe);
+    if (askedFor.load())
+    {
+        // What it came to is the writer's to change: it is measured again once the writer is done.
+        const std::uint32_t granted = measured.granted;
+        measured = Measured{};
+        measured.gaveWay = true;
+        measured.granted = granted;
+    }
     return measured;
 }
 
@@ -361,7 +409,8 @@ struct ReadoutController::Impl
             ++telemetry.failed;
             return;
         }
-        start(std::move(*ticket), document.asset(), nullptr, counted, revision, std::nullopt, 0u);
+        start(std::move(*ticket), document.asset(), nullptr, counted, revision, std::nullopt, 0u,
+              document.giveWayToken());
     }
 
     void updateTask()
@@ -395,7 +444,7 @@ struct ReadoutController::Impl
             before.reset();
         }
         start(tracker.issueUnbound(), frame->image, std::move(before), counted, std::nullopt, beforeRevision,
-              frame->number);
+              frame->number, {});
     }
 
     [[nodiscard]] const an::consumer::EngineSession* session() const
@@ -407,7 +456,8 @@ struct ReadoutController::Impl
     void start(an::ui::CommitTicket ticket, std::shared_ptr<const an::consumer::ImageAsset> image,
                std::shared_ptr<const an::consumer::ImageAsset> before, const an::ui::HistogramResolution counted,
                const std::optional<an::ui::DocumentRevision> revision,
-               const std::optional<an::consumer::AssetRevision> beforeRevision, const std::uint64_t frameNumber)
+               const std::optional<an::consumer::AssetRevision> beforeRevision, const std::uint64_t frameNumber,
+               std::stop_token giveWay)
     {
         const an::consumer::EngineSession* const shared = session();
         if (shared == nullptr || !image)
@@ -420,9 +470,10 @@ struct ReadoutController::Impl
         ++inFlight;
         QThreadPool::globalInstance()->start([shared, ticket = std::move(ticket), image = std::move(image),
                                               before = std::move(before), counted, revision, beforeRevision,
-                                              frameNumber, calls = calls, landing = std::weak_ptr<Gate>(gate)]() {
-            auto measured =
-                std::make_shared<Measured>(measure(*shared, image, before, counted, ticket.stopToken(), *calls));
+                                              frameNumber, calls = calls, probe = probe, giveWay = std::move(giveWay),
+                                              landing = std::weak_ptr<Gate>(gate)]() {
+            auto measured = std::make_shared<Measured>(
+                measure(*shared, image, before, counted, ticket.stopToken(), giveWay, *calls, probe));
             QCoreApplication* const application = QCoreApplication::instance();
             if (application == nullptr)
             {
@@ -446,9 +497,19 @@ struct ReadoutController::Impl
               const std::optional<an::consumer::AssetRevision> beforeRevision, const std::uint64_t frameNumber)
     {
         --inFlight;
+        telemetry.widestGrant = (std::max)(telemetry.widestGrant, measured.granted);
         if (ticket.verdict() != an::ui::CommitVerdict::Commit)
         {
             ++telemetry.discarded;
+            return;
+        }
+        if (measured.gaveWay)
+        {
+            // A writer asked for the image: the figures stay, dimmed, and the image is measured again by itself - the
+            // writer may let go with nothing changed, and nothing would ask again.
+            ++telemetry.gaveWay;
+            measureWanted = true;
+            retryLater();
             return;
         }
         if (measured.refused)
@@ -704,6 +765,7 @@ struct ReadoutController::Impl
     bool pinned = false;
     an::ui::RequestTracker tracker;
     std::vector<QMetaObject::Connection> connections;
+    MeasurementProbe probe;
     std::shared_ptr<EngineCalls> calls;
     ReadoutTelemetry telemetry;
     std::uint64_t inFlight = 0u;
@@ -849,6 +911,11 @@ std::shared_ptr<const an::ui::HistogramDisplayData> ReadoutController::shownCoun
 const std::optional<an::ui::ImageStatisticsReport>& ReadoutController::originalFigures() const noexcept
 {
     return m_impl->original;
+}
+
+void ReadoutController::setMeasurementProbe(std::function<void(const std::stop_token&)> probe)
+{
+    m_impl->probe = std::move(probe);
 }
 
 void ReadoutController::updateNow()

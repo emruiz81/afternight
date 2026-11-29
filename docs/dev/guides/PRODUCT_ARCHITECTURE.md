@@ -2100,7 +2100,12 @@ only what changed: the channel the view shows picks the curves drawn, and the vi
 are read where they are kept, with nothing measured. A measurement is one operation on the thread pool: the image's
 read lease first (an edit holds the writer while it waits to be admitted), then an admission as `Preview` through
 `tryAdmit`, so the readout never queues in front of a run and a refusal costs nothing but dimmed figures until a try is
-admitted; then the histogram's counts and the statistics window's figures in the same operation - so one ticket, one
+admitted. It asks for no more threads than the session keeps for previews (`previewReservationWidth`): granted every
+free thread but one, as a preview that states no width is, it held back a preview of the process the person was
+using, and an Apply waited for the borrowed threads to come back (`ReadoutOfAWideSession.*`). And it gives way to a
+writer of the view's image: the document's `giveWayToken` stops while a writer asks for the image, the measurement lets
+its lease go rather than hold an edit for as long as it runs, the figures stay dimmed, and it is tried again as a
+refusal is (`ReadoutController.AMeasurementGivesWayToAWriterOfItsImage`). Then the histogram's counts and the statistics window's figures in the same operation - so one ticket, one
 admission and one lease answer for both, which is why the readout counts with `computeHistogramDisplayData` rather
 than through a `HistogramCountScheduler`, whose counts wait in the admission queue. A refusal is tried again by itself -
 after 150 ms, then twice as long each time up to 600 ms (`kRetryLongest`) - and not left for the next change: an image
