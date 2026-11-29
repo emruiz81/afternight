@@ -158,6 +158,13 @@ public:
         QWidget::show();
     }
 
+    /// Hides the ghost and lets go of the thumbnail it drew, which the rail may free once the drag is over.
+    void dismiss()
+    {
+        hide();
+        m_thumbnail = nullptr;
+    }
+
     /// Puts the thumbnail's centre under a global point.
     void follow(const QPoint& globalPos)
     {
@@ -449,6 +456,16 @@ AnIconRail::~AnIconRail() = default;
 void AnIconRail::setItems(const std::vector<RailItem>& items)
 {
     m_items = items;
+    // A task that left while it was dragged ends the drag before its thumbnail goes; the owner is told once the rail
+    // shows what it now holds, as an Esc tells it, so nothing shown for the drag stays.
+    QString leftWhileDragged;
+    if (m_dragging && find(m_pressed) == nullptr)
+    {
+        leftWhileDragged = m_pressed;
+        finishDrag();
+        m_pressed.clear();
+        m_holdFired = false;
+    }
     refreshThumbnails();
     layOut();
     if (find(m_hovered) == nullptr)
@@ -466,6 +483,10 @@ void AnIconRail::setItems(const std::vector<RailItem>& items)
     {
         QAccessibleEvent event(this, QAccessible::ObjectReorder);
         QAccessible::updateAccessibility(&event);
+    }
+    if (!leftWhileDragged.isEmpty())
+    {
+        itemDragCancelled(leftWhileDragged);
     }
 }
 
@@ -1178,7 +1199,7 @@ void AnIconRail::finishDrag()
     qApp->removeEventFilter(this);
     if (m_ghost != nullptr)
     {
-        m_ghost->hide();
+        static_cast<RailGhost*>(m_ghost)->dismiss();
     }
     update();
 }

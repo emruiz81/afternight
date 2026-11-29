@@ -653,6 +653,47 @@ TEST(Rail, ADragWhoseReleaseNeverComesIsCancelled)
     EXPECT_EQ(released.count(), 0);
 }
 
+// A task that leaves the rail while it is dragged - its window closed under the drag - ends the drag as Esc does: the
+// owner is told, so nothing it showed for the drag stays, and the ghost shows nothing of the task that went. A task
+// that stays, its picture changed, goes on being dragged.
+TEST(Rail, ATaskThatLeavesWhileItIsDraggedEndsTheDrag)
+{
+    ShownRail shown(ordinaryRail());
+    AnIconRail& rail = shown.rail;
+    QSignalSpy cancelled(&rail, &AnIconRail::itemDragCancelled);
+    QSignalSpy released(&rail, &AnIconRail::itemDragReleased);
+    const QPoint press = rail.itemRect(QStringLiteral("t1")).center();
+    const QPoint far = press + QPoint(QApplication::startDragDistance() + 30, 12);
+    sendMouse(rail, QEvent::MouseButtonPress, press, Qt::LeftButton, Qt::LeftButton);
+    sendMouse(rail, QEvent::MouseMove, far, Qt::NoButton, Qt::LeftButton);
+    ASSERT_TRUE(rail.isDragging());
+
+    std::vector<RailItem> changed = ordinaryRail();
+    for (RailItem& item : changed)
+    {
+        if (item.id == QStringLiteral("t1"))
+        {
+            item.thumbnail = QImage(8, 8, QImage::Format_RGB32);
+            item.thumbnail.fill(Qt::darkGray);
+        }
+    }
+    rail.setItems(changed);
+    EXPECT_TRUE(rail.isDragging()) << "a task that stayed stopped being dragged";
+    EXPECT_EQ(cancelled.count(), 0);
+
+    std::vector<RailItem> without = ordinaryRail();
+    std::erase_if(without, [](const RailItem& item) { return item.id == QStringLiteral("t1"); });
+    rail.setItems(without);
+    EXPECT_FALSE(rail.isDragging()) << "the drag outlived its task";
+    ASSERT_EQ(cancelled.count(), 1);
+    EXPECT_EQ(cancelled.at(0).at(0).toString(), QStringLiteral("t1"));
+    ASSERT_NE(rail.dragGhost(), nullptr);
+    EXPECT_FALSE(rail.dragGhost()->isVisible());
+    rail.dragGhost()->repaint();
+    sendMouse(rail, QEvent::MouseButtonRelease, far, Qt::LeftButton, Qt::NoButton);
+    EXPECT_EQ(released.count(), 0) << "a release after the task went told a drop";
+}
+
 // A task is dragged once the pointer moves the platform's distance with the button down: started, moved and released
 // with global points, a ghost of its thumbnail under the cursor meanwhile; Esc cancels and the release then tells
 // nothing. A place is never dragged, and a drag activates nothing.
