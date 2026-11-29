@@ -409,7 +409,8 @@ to start in it. It is three things, and none of them is an effect laid over the 
   the primary text (`DWMWA_CAPTION_COLOR`, `DWMWA_TEXT_COLOR`, where the system has them), and for its own again when
   Night goes. The window asks when it is shown - a start in Night included - and after every change of the look,
   whoever made it: its Night action, the Interface page, a change the page discarded; the Night action's check follows
-  Night there too (`ObservatoryWindow::followNight`).
+  Night there too (`ObservatoryWindow::followNight`). What the title bar is given is the shell core's
+  (`views/WindowCaption.h`, `giveTitleBarNightsForm`), so any shell's window asks it.
 
 **A widget that paints a picture is on the list.** `theme/NightImageWidgets.h` names every widget of Controls that
 draws an image or a pixmap, sets a label's pixmap or hands a picture to a `NightPicture`, and says how it shows the

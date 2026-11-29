@@ -59,6 +59,7 @@
 #include "views/DockLayoutOperations.h"
 #include "views/ViewThumbnailService.h"
 #include "views/ViewService.h"
+#include "views/WindowCaption.h"
 
 #include "app/AfterNightAppListener.h"
 #include "app/AppLifecycleCoordinator.h"
@@ -156,10 +157,6 @@
 #include <optional>
 #include <utility>
 #include <vector>
-
-#ifdef _WIN32
-#include <Windows.h>
-#endif
 
 namespace an::ui::observatory
 {
@@ -3953,40 +3950,11 @@ void ObservatoryWindow::setDensity(const bool comfortable)
 
 void ObservatoryWindow::applyCaptionColour()
 {
-    if (!testAttribute(Qt::WA_WState_Created))
+    // Nothing before the window is made: its show gives the title bar its form.
+    if (const std::optional<bool> given = an::ui::shell::giveTitleBarNightsForm(*this); given.has_value())
     {
-        // Not made yet: the window's show gives the title bar its form.
-        return;
+        m_impl->captionNight = given;
     }
-    const bool night = an::ui::nightModeSet();
-    m_impl->captionNight = night;
-#ifdef _WIN32
-    // Under Night the native title bar is drawn in the darkest surface with the primary text, where the system has the
-    // attribute (Windows 11): a white caption would undo the dark adaptation Night is for. Off, the system's own again.
-    constexpr DWORD kCaptionColour = 35;
-    constexpr DWORD kTextColour = 36;
-    constexpr DWORD kDefaultColour = 0xFFFFFFFF;
-    using SetAttribute = HRESULT(WINAPI*)(HWND, DWORD, LPCVOID, DWORD);
-    static const SetAttribute setAttribute = []() -> SetAttribute {
-        HMODULE const library = LoadLibraryW(L"dwmapi.dll");
-        return library != nullptr ? reinterpret_cast<SetAttribute>(
-                                        reinterpret_cast<void*>(GetProcAddress(library, "DwmSetWindowAttribute")))
-                                  : nullptr;
-    }();
-    if (setAttribute == nullptr)
-    {
-        return;
-    }
-    const auto colourOf = [](const QColor& colour) {
-        return static_cast<DWORD>(RGB(colour.red(), colour.green(), colour.blue()));
-    };
-    const an::ui::DesignTokens& t = an::ui::tokens();
-    const DWORD caption = night ? colourOf(t.layers.surface0) : kDefaultColour;
-    const DWORD text = night ? colourOf(t.colors.textPrimary) : kDefaultColour;
-    const HWND handle = reinterpret_cast<HWND>(winId());
-    (void)setAttribute(handle, kCaptionColour, &caption, sizeof(caption));
-    (void)setAttribute(handle, kTextColour, &text, sizeof(text));
-#endif
 }
 
 void ObservatoryWindow::lockLayout(const bool locked)
