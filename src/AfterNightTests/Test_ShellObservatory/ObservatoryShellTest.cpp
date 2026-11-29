@@ -6,6 +6,8 @@
 
 #include "ObservatoryWindowCase.h"
 
+#include "ObservatoryShell.h"
+
 #include "tasks/TaskPresenter.h"
 
 #include "pages/HomePage.h"
@@ -102,6 +104,29 @@ TEST_F(ObservatoryShell, ImplementsTheContract)
     EXPECT_TRUE(window().isHomeShown());
     contract.viewHost().showViews();
     EXPECT_TRUE(window().isWorkspaceShown());
+}
+
+// A shell with no window - not built yet, or its window on its way out while the core's services still ask it - answers
+// them with nothing: no view placed, no layout maximized, no dock area, the status line shown nowhere.
+TEST_F(ObservatoryShell, AShellWithNoWindowAnswersWithNothing)
+{
+    an::ui::observatory::ObservatoryShell unbuilt(core());
+    ASSERT_EQ(unbuilt.mainWindow(), nullptr);
+    an::ui::shell::IViewHost& views = unbuilt.viewHost();
+    EXPECT_FALSE(views.isMaximizedViewActive());
+    EXPECT_EQ(views.dockTarget().mainWindow, nullptr);
+    EXPECT_TRUE(views.dockTarget().workspaceId.isEmpty());
+    views.showHome();
+    views.showViews();
+    an::ui::shell::IStatusDisplay& status = unbuilt.statusDisplay();
+    status.showImageInfo(nullptr);
+    status.showZoom(nullptr);
+    status.showCelestialCoordinates(83.8, -5.4);
+    status.clearCelestialCoordinates();
+    status.clearImageInfo();
+    EXPECT_EQ(unbuilt.processPresenter(), nullptr);
+    EXPECT_EQ(unbuilt.jobProjects(), nullptr);
+    EXPECT_NE(core().shell(), &unbuilt) << "a shell not built answered for the application";
 }
 
 // A layout the person locked stays locked when a maximized view is restored: the maximize locks only a layout that

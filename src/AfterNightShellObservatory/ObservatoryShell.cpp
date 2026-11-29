@@ -17,11 +17,45 @@
 
 #include <memory>
 #include <stdexcept>
+#include <string>
 
 namespace an::ui::observatory
 {
 
-ObservatoryShell::ObservatoryShell(an::ui::shell::ApplicationCore& core) : m_core(core) {}
+/// The view host and the status display of a shell with no window: what the core's services ask while the window is
+/// not there yet, or is going, is answered with nothing.
+class ObservatoryShell::NoWindow final : public an::ui::shell::IViewHost, public an::ui::shell::IStatusDisplay
+{
+public:
+    void place(ImageViewControl& /*view*/, const an::ui::shell::ViewPlacement& /*placement*/) override {}
+    void activate(ImageViewControl& /*view*/) override {}
+    void viewAdded(ImageViewControl& /*view*/, an::ui::shell::ViewOrigin /*origin*/) override {}
+    void viewRemoved(ImageViewControl& /*view*/) override {}
+    void viewRenamed(ImageViewControl& /*view*/, const std::string& /*previousName*/) override {}
+    void maximize(ImageViewControl& /*view*/) override {}
+    void restore(ImageViewControl& /*view*/) override {}
+    [[nodiscard]] bool isMaximizedViewActive() const override
+    {
+        return false;
+    }
+    [[nodiscard]] an::ui::shell::DockTarget dockTarget(const ImageViewControl* /*view*/) override
+    {
+        return {};
+    }
+    void showHome() override {}
+    void showViews() override {}
+
+    void showImageInfo(ImageViewControl* /*view*/) override {}
+    void showZoom(ImageViewControl* /*view*/) override {}
+    void showCelestialCoordinates(double /*raDegrees*/, double /*decDegrees*/) override {}
+    void clearCelestialCoordinates() override {}
+    void clearImageInfo() override {}
+};
+
+ObservatoryShell::ObservatoryShell(an::ui::shell::ApplicationCore& core)
+    : m_core(core), m_noWindow(std::make_unique<NoWindow>())
+{
+}
 
 ObservatoryShell::~ObservatoryShell()
 {
@@ -67,11 +101,19 @@ QWidget* ObservatoryShell::mainWindow()
 
 an::ui::shell::IViewHost& ObservatoryShell::viewHost()
 {
+    if (m_window == nullptr)
+    {
+        return *m_noWindow;
+    }
     return *m_window;
 }
 
 an::ui::shell::IStatusDisplay& ObservatoryShell::statusDisplay()
 {
+    if (m_window == nullptr)
+    {
+        return *m_noWindow;
+    }
     return *m_window;
 }
 

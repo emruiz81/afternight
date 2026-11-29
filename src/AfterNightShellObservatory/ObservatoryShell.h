@@ -14,6 +14,8 @@
 
 #include "core/IShell.h"
 
+#include <memory>
+
 namespace an::ui::observatory
 {
 
@@ -41,7 +43,9 @@ public:
     ///         application reports it.
     void build() override;
 
-    /// The calls below are the window's, and are made once the shell is built.
+    /// The calls below are the window's. Before the shell is built, while its window is being made and once it is on
+    /// its way out, the view host and the status display answer with nothing: no view placed, no layout maximized, no
+    /// dock area, nothing shown.
     [[nodiscard]] QWidget* mainWindow() override;
     [[nodiscard]] an::ui::shell::IViewHost& viewHost() override;
     [[nodiscard]] an::ui::shell::IStatusDisplay& statusDisplay() override;
@@ -61,8 +65,12 @@ public:
     [[nodiscard]] ObservatoryWindow* window() const noexcept;
 
 private:
+    /// What answers for the window while there is none.
+    class NoWindow;
+
     an::ui::shell::ApplicationCore& m_core;
     ObservatoryWindow* m_window = nullptr;
+    std::unique_ptr<NoWindow> m_noWindow;
 };
 
 /// The Observatory shell as the application registers it: `observatory`, "Observatory", drawn in the Observatory
