@@ -83,6 +83,8 @@ inline constexpr int kSnackbarActionPadding = 10;
 inline constexpr qreal kSnackbarDetailOpacity = 0.72;
 /// How far above the status line a transient message stands, at the bottom centre of the centre.
 inline constexpr int kSnackbarAboveStatusLine = 16;
+/// What a message keeps from each side of the area it is centred in; short of the room its text is elided.
+inline constexpr int kSnackbarSideMargin = 16;
 
 // The Settings dialog's navigation column, with its search field above the pages' list; the least width of its page,
 // which the Comfortable density's controls need.
@@ -573,6 +575,10 @@ inline constexpr qreal kDisabledOpacity = 0.38;
 /// text it was measured for is never elided (`horizontalAdvance` rounds to the nearest pixel, which with fractional
 /// advances is less than the text needs).
 [[nodiscard]] AFTERNIGHTCONTROLS_API int textWidth(const QFont& font, const QString& text);
+
+/// A tooltip of text as it is written - a name, an extension's label: Qt lays out a tooltip that looks like markup as
+/// markup, so text that does is given as the markup of its own words; any other is given as it is.
+[[nodiscard]] AFTERNIGHTCONTROLS_API QString plainToolTip(const QString& text);
 
 /// A colour at a share of its own opacity.
 [[nodiscard]] AFTERNIGHTCONTROLS_API QColor atShare(const QColor& colour, qreal share);

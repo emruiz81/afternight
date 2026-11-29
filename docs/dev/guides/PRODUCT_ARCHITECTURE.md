@@ -3273,8 +3273,10 @@ tooltip lay out text that looks like markup as markup, so an `<img>` would have 
 path and nested tables would lay out at any size. The panel holds every label it builds to `Qt::PlainText`; the
 components an extension's text reaches (`AnInfoBanner`, `AnCardWidget`, `AnSectionHeader`) and the process window's
 banner and description are plain from their construction, which none of the application's own text in them needed;
-and a tooltip that looks like markup is given as the markup of its own words (`panel_widgets::plainToolTip`,
-`ProcessPageLayout::setDescription`). A host's failure text is cut to 300 characters before it is a reason, as the
+and a tooltip that looks like markup is given as the markup of its own words (`parts::plainToolTip`, which
+`panel_widgets::plainToolTip` is, and `ProcessPageLayout::setDescription`). The parts that give a name whole in their
+tooltip - the breadcrumb, an elided label, a labelled field's label, a snackbar's text - give it the same way, for an
+image's or a workspace's name as for an extension's label. A host's failure text is cut to 300 characters before it is a reason, as the
 session's own end already cut what it says of a host.
 
 `ExtensionParamPanel` (`controls/ExtensionParamPanel.h`) builds the controls of a description, each kind as the process

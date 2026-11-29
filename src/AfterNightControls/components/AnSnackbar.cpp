@@ -13,9 +13,11 @@
 #include <QBoxLayout>
 #include <QEnterEvent>
 #include <QFocusEvent>
+#include <QFontMetricsF>
 #include <QKeyEvent>
 #include <QPainter>
 #include <QPaintEvent>
+#include <QResizeEvent>
 #include <QSizePolicy>
 #include <QSpacerItem>
 #include <QTimer>
@@ -136,6 +138,7 @@ AnSnackbar::AnSnackbar(QWidget* parent)
     row->setSpacing(0);
     row->addItem(m_content);
     row->addWidget(m_action, 0, Qt::AlignVCenter);
+    m_action->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
     setFocusPolicy(Qt::StrongFocus);
     m_timer->setSingleShot(true);
     connect(m_timer, &QTimer::timeout, this, [this] { checkLifetime(); });
@@ -313,7 +316,61 @@ QSize AnSnackbar::sizeHint() const
 
 QSize AnSnackbar::minimumSizeHint() const
 {
-    return sizeHint();
+    ensurePolished();
+    const DesignTokens& t = tokens();
+    const QMargins shadow = shadowMargins();
+    const int text = m_text.isEmpty() ? 0 : parts::textWidth(textFont(t), QString(QChar(0x2026)));
+    return QSize(shadow.left() + partsWidth() + text + shadow.right(), sizeHint().height());
+}
+
+int AnSnackbar::partsWidth() const
+{
+    const DesignTokens& t = tokens();
+    int width = parts::kSnackbarPaddingStart + parts::kSnackbarPaddingEnd;
+    if (!m_icon.isNull())
+    {
+        width += parts::kSnackbarIcon + parts::kSnackbarGap;
+    }
+    if (!m_detail.isEmpty())
+    {
+        width += parts::kSnackbarGap + parts::textWidth(detailFont(t), m_detail);
+    }
+    if (!m_action->text().isEmpty())
+    {
+        width += parts::kSnackbarGap + m_action->sizeHint().width();
+    }
+    return width;
+}
+
+QString AnSnackbar::shownText() const
+{
+    const QFont font = textFont(tokens());
+    const int room = bodyRect().width() - partsWidth();
+    if (room >= parts::textWidth(font, m_text))
+    {
+        return m_text;
+    }
+    return QFontMetricsF(font).elidedText(m_text, Qt::ElideMiddle, (std::max)(0, room));
+}
+
+void AnSnackbar::refreshToolTip()
+{
+    setToolTip(shownText() != m_text ? parts::plainToolTip(m_text) : QString());
+}
+
+void AnSnackbar::placeIn(const QRect& area, const int bottom)
+{
+    const QSize whole = sizeHint();
+    const int widest = (std::max)(minimumSizeHint().width(), area.width() - 2 * parts::kSnackbarSideMargin);
+    const int width = (std::min)(whole.width(), widest);
+    setGeometry(area.left() + (area.width() - width) / 2, (std::max)(area.top(), bottom - whole.height()), width,
+                whole.height());
+}
+
+void AnSnackbar::resizeEvent(QResizeEvent* event)
+{
+    QWidget::resizeEvent(event);
+    refreshToolTip();
 }
 
 void AnSnackbar::applyMetrics()
@@ -339,6 +396,7 @@ void AnSnackbar::applyMetrics()
     m_action->updateGeometry();
     layout()->invalidate();
     updateGeometry();
+    refreshToolTip();
 }
 
 void AnSnackbar::refreshAccessibleName()
@@ -376,10 +434,11 @@ void AnSnackbar::paintEvent(QPaintEvent* /*event*/)
         x += parts::kSnackbarIcon + parts::kSnackbarGap;
     }
     const QFont font = textFont(t);
-    const int textWidth = parts::textWidth(font, m_text);
+    const QString shown = shownText();
+    const int textWidth = parts::textWidth(font, shown);
     painter.setPen(text);
     painter.setFont(font);
-    painter.drawText(QRectF(x, body.top(), textWidth, body.height()), Qt::AlignLeft | Qt::AlignVCenter, m_text);
+    painter.drawText(QRectF(x, body.top(), textWidth, body.height()), Qt::AlignLeft | Qt::AlignVCenter, shown);
     if (!m_detail.isEmpty())
     {
         x += textWidth + parts::kSnackbarGap;

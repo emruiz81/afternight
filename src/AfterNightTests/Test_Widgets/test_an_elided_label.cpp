@@ -23,6 +23,7 @@
 #include <algorithm>
 #include <cmath>
 
+#include "RenderTestSupport.h"
 #include "components/AnElidedLabel.h"
 
 namespace
@@ -116,6 +117,17 @@ TEST(WidgetsComponentsAnElidedLabel, ATextLongerThanItsLinesIsCutOnTheLastLineAn
     EXPECT_TRUE(label.isElided());
     EXPECT_EQ(label.toolTip(), text);
     EXPECT_EQ(label.fullText(), text);
+}
+
+// The tooltip gives the text as it is written: a name that looks like markup is not laid out as markup.
+TEST(WidgetsComponentsAnElidedLabel, ItsTooltipReadsTheTextAsItIsWritten)
+{
+    an::ui::AnElidedLabel label(1);
+    label.resize(200, label.sizeHint().height());
+    const QString text = QStringLiteral("M31 <b>core</b> & halo ") + longText();
+    label.setFullText(text);
+    ASSERT_TRUE(label.isElided());
+    EXPECT_EQ(an::tests::widgets::shownToolTip(label.toolTip()), text) << label.toolTip().toStdString();
 }
 
 TEST(WidgetsComponentsAnElidedLabel, ParagraphsPastTheLastLineAreRunTogetherOnIt)

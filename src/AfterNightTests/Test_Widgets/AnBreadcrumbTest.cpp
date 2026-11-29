@@ -90,6 +90,21 @@ TEST(AnBreadcrumb, ElidesTheItemInTheMiddleFirst)
     });
 }
 
+// The tooltip reads the path as it is written: an image's or a workspace's name that looks like markup is not laid out
+// as markup.
+TEST(AnBreadcrumb, ItsTooltipReadsANameAsItIsWritten)
+{
+    AnBreadcrumb crumb;
+    an::tests::widgets::showOffScreen(crumb);
+    const QStringList path{QStringLiteral("Masters <i>2</i>"),
+                           QStringLiteral("M31 <b>core</b> & halo_stacked_3008x3004")};
+    crumb.setParts(path);
+    crumb.resize(crumb.sizeHint().width() - 80, crumb.sizeHint().height());
+    ASSERT_TRUE(crumb.isElided());
+    EXPECT_EQ(an::tests::widgets::shownToolTip(crumb.toolTip()), path.join(QStringLiteral(" > ")))
+        << crumb.toolTip().toStdString();
+}
+
 // A click on a part tells which part; a click on a chevron tells nothing.
 TEST(AnBreadcrumb, AClickOnAPartSaysWhich)
 {

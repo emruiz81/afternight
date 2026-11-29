@@ -179,7 +179,7 @@ void AnLabeledField::applyMetrics()
                                 labelLine + (hintLine > 0 ? parts::kFieldLabelGapAbove + hintLine : 0),
                                 QSizePolicy::Fixed, QSizePolicy::Fixed);
         static_cast<QGridLayout*>(layout())->setRowMinimumHeight(0, t.metrics.control);
-        setToolTip(labelText > column ? m_label : QString());
+        setToolTip(labelText > column ? parts::plainToolTip(m_label) : QString());
     }
     else
     {

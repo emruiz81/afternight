@@ -179,7 +179,7 @@ QSize AnBreadcrumb::minimumSizeHint() const
 
 void AnBreadcrumb::refreshToolTip()
 {
-    setToolTip(isElided() ? text() : QString());
+    setToolTip(isElided() ? parts::plainToolTip(text()) : QString());
 }
 
 void AnBreadcrumb::resizeEvent(QResizeEvent* event)

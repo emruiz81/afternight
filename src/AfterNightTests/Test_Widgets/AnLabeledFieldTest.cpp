@@ -83,6 +83,19 @@ TEST(AnLabeledField, BesideLaysTheLabelTheGapAndTheField)
     });
 }
 
+// Elided, the label is given whole in the tooltip as it is written: an extension's label that looks like markup is not
+// laid out as markup.
+TEST(AnLabeledField, ItsTooltipReadsTheLabelAsItIsWritten)
+{
+    const QString text = QStringLiteral("Gain <b>e-/ADU</b> & offset");
+    AnLabeledField field(text, new QLineEdit);
+    an::tests::widgets::showOffScreen(field);
+    field.setLabelWidth(30);
+    field.resize(field.sizeHint());
+    ASSERT_FALSE(field.toolTip().isEmpty());
+    EXPECT_EQ(an::tests::widgets::shownToolTip(field.toolTip()), text) << field.toolTip().toStdString();
+}
+
 // Above: the label over the field, a few pixels between them, the field as wide as the whole; the hint under the
 // field.
 TEST(AnLabeledField, AboveLaysTheLabelOverTheField)

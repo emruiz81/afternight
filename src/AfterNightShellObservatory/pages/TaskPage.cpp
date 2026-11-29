@@ -302,13 +302,10 @@ void TaskPage::placeSnackbar()
     {
         return;
     }
-    // Centred over the canvas, above its toolbar as the main window's is above its status line, and within the page.
+    // Centred over the canvas, above its toolbar as the main window's is above its status line, within the canvas.
     const QRect area = canvasArea();
-    const QSize size = m_snackbar->sizeHint();
     const int foot = m_toolbar->isVisibleTo(this) ? m_toolbar->geometry().top() : area.bottom() + 1;
-    const int bottom = foot - an::ui::parts::kSnackbarAboveStatusLine;
-    const int left = std::clamp(area.center().x() - size.width() / 2, 0, (std::max)(0, width() - size.width()));
-    m_snackbar->setGeometry(left, (std::max)(area.top(), bottom - size.height()), size.width(), size.height());
+    m_snackbar->placeIn(area, foot - an::ui::parts::kSnackbarAboveStatusLine);
 }
 
 void TaskPage::placeReadoutSheet()

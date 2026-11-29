@@ -4563,13 +4563,11 @@ void ObservatoryWindow::placeSnackbar()
     {
         return;
     }
-    // At the foot of the centre, in its middle, a little above the status line.
-    const QSize size = impl.snackbar->sizeHint();
+    // At the foot of the centre, in its middle, a little above the status line, within the centre's width.
     const QRect centre(impl.centre->mapTo(centralWidget(), QPoint(0, 0)), impl.centre->size());
     const int statusTop = impl.statusLine->mapTo(centralWidget(), QPoint(0, 0)).y();
     const int bottom = (std::min)(centre.bottom() + 1, statusTop) - an::ui::parts::kSnackbarAboveStatusLine;
-    impl.snackbar->setGeometry(centre.center().x() - size.width() / 2, bottom - size.height(), size.width(),
-                               size.height());
+    impl.snackbar->placeIn(centre, bottom);
 }
 
 void ObservatoryWindow::applyCurrentTask()

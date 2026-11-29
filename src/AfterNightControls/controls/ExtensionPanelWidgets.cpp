@@ -11,6 +11,8 @@
 
 #include "controls/ExtensionPanelWidgets.h"
 
+#include "theme/ComponentParts.h"
+
 #include "components/AnButtonGroup.h"
 #include "components/AnCardWidget.h"
 #include "components/AnCollapsibleSection.h"
@@ -2162,7 +2164,7 @@ using an::ui::extensions::ExtensionUiPatchOperation;
 
 QString plainToolTip(const QString& text)
 {
-    return Qt::mightBeRichText(text) ? Qt::convertFromPlainText(text, Qt::WhiteSpaceNormal) : text;
+    return an::ui::parts::plainToolTip(text);
 }
 
 QWidget* buildWidget(const PanelNode& node, QWidget* parent, WidgetIndex* index, std::string* error)

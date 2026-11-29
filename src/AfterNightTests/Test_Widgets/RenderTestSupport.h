@@ -22,6 +22,8 @@
 #include <QFont>
 #include <QString>
 #include <QStringList>
+#include <QTextDocument>
+#include <QTextDocumentFragment>
 #include <QWidget>
 
 #include <gtest/gtest.h>
@@ -91,6 +93,12 @@ inline RecordedText recordedText(QWidget& widget, const QString& part)
 }
 
 /// Every run of text a widget's painting draws, one a line: what a failure says it found.
+/// A tooltip as Qt shows it: text that looks like markup is laid out as markup, any other as it is.
+[[nodiscard]] inline QString shownToolTip(const QString& tip)
+{
+    return Qt::mightBeRichText(tip) ? QTextDocumentFragment::fromHtml(tip).toPlainText() : tip;
+}
+
 inline QString describedTexts(QWidget& widget)
 {
     QStringList lines;

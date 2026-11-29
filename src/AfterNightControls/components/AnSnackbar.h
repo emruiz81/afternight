@@ -37,6 +37,9 @@ namespace an::ui
 /// action ("Undo", "Show") in the accent drawn over an image, semibold. The widget is the bar and the room its shadow
 /// is drawn in (`shadowMargins`); the part that holds it places it.
 ///
+/// It is as wide as its parts whole; placed in an area narrower than that (`placeIn`), it keeps a margin from each side
+/// and its text is elided in the middle, the detail and the action whole, and its tooltip gives the text whole.
+///
 /// `present()` shows it for its lifetime, six seconds unless set. The lifetime pauses while the pointer is over the
 /// message and runs on from what was left when it goes; when it has passed the message hides itself and says so
 /// (`dismissed`). The action tells its press (`actionTriggered`) and dismisses the message; Esc dismisses it too. The
@@ -105,6 +108,11 @@ public:
     [[nodiscard]] QSize sizeHint() const override;
     [[nodiscard]] QSize minimumSizeHint() const override;
 
+    /// Places the message at the middle of `area`, its foot at `bottom` and its top within the area: as wide as its
+    /// parts whole, at most the area less a margin at each side (`parts::kSnackbarSideMargin`), and never narrower than
+    /// its parts with the text elided whole.
+    void placeIn(const QRect& area, int bottom);
+
     /// Told when the action is pressed, before the message leaves.
 void actionTriggered() W_SIGNAL(actionTriggered)
 
@@ -114,6 +122,7 @@ void actionTriggered() W_SIGNAL(actionTriggered)
         protected : bool event(QEvent* event) override;
     void paintEvent(QPaintEvent* event) override;
     void keyPressEvent(QKeyEvent* event) override;
+    void resizeEvent(QResizeEvent* event) override;
     void enterEvent(QEnterEvent* event) override;
     void leaveEvent(QEvent* event) override;
 
@@ -126,6 +135,11 @@ private:
     void refreshAccessibleName();
 
     QString m_text;
+    /// The text as the room the bar has shows it: whole, or elided in the middle.
+    [[nodiscard]] QString shownText() const;
+    /// The room of the painted parts other than the text: the paddings, the icon, the detail and the action.
+    [[nodiscard]] int partsWidth() const;
+    void refreshToolTip();
     QString m_detail;
     QIcon m_icon;
     QAbstractButton* m_action = nullptr;

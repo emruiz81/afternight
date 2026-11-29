@@ -5,6 +5,8 @@
 
 #include "components/AnElidedLabel.h"
 
+#include "theme/ComponentParts.h"
+
 #include <QEvent>
 #include <QFontMetrics>
 #include <QResizeEvent>
@@ -165,7 +167,7 @@ void AnElidedLabel::fitText()
     const int width = contentsRect().width() - 2 * margin() - (std::max)(indent(), 0);
     const FittedText fitted = fitToLines(m_fullText, font(), this, width, m_lines, m_elideMode);
     m_elided = fitted.elided;
-    setToolTip(m_elided ? m_fullText : QString());
+    setToolTip(m_elided ? parts::plainToolTip(m_fullText) : QString());
     QLabel::setText(fitted.text);
 }
 

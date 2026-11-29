@@ -18,6 +18,7 @@
 #include <QTest>
 
 #include <chrono>
+#include <cstdlib>
 
 namespace
 {
@@ -85,6 +86,43 @@ TEST(AnSnackbar, SizeIsTheBodyAndTheRoomOfItsShadow)
                                     textWidth(detail.font, detail.text) + kSnackbarGap + action->sizeHint().width() +
                                     kSnackbarPaddingEnd);
         EXPECT_EQ(action->geometry().center().y(), body.center().y());
+    });
+}
+
+// Placed in an area narrower than its parts whole, the message keeps a margin from each side, its text elided in the
+// middle and the detail and the action whole; its tooltip gives the text whole as it is written. In room enough it is
+// whole and has no tooltip.
+TEST(AnSnackbar, ALongMessageIsElidedToTheAreaItIsPlacedIn)
+{
+    forEachLook([](const DesignTokens&) {
+        QWidget host;
+        host.resize(480, 300);
+        an::tests::widgets::showOffScreen(host);
+        AnSnackbar bar(&host);
+        const QString text =
+            QStringLiteral("stacked_<b>3008x3004</b>_Luminance_Caldwell_77_with_a_long_suffix opened in Workspace 1");
+        bar.setText(text);
+        bar.setDetail(QStringLiteral("2.8 s"));
+        bar.setActionText(QStringLiteral("Show"));
+        bar.show();
+        const QRect area(0, 0, 480, 300);
+        bar.placeIn(area, 280);
+        EXPECT_LE(bar.width(), area.width() - 2 * kSnackbarSideMargin);
+        EXPECT_LE(std::abs(bar.geometry().center().x() - area.center().x()), 1);
+        EXPECT_EQ(bar.geometry().bottom() + 1, 280);
+        const an::ui::testing::RecordedText shown = recordedText(bar, QStringLiteral("stacked_"));
+        ASSERT_FALSE(shown.text.isEmpty()) << an::tests::widgets::describedTexts(bar).toStdString();
+        EXPECT_TRUE(shown.text.contains(QChar(0x2026))) << shown.text.toStdString();
+        EXPECT_TRUE(shown.text.startsWith(QStringLiteral("stacked_"))) << shown.text.toStdString();
+        EXPECT_EQ(recordedText(bar, QStringLiteral("2.8 s")).text, QStringLiteral("2.8 s"));
+        EXPECT_EQ(recordedText(bar, QStringLiteral("Show")).text, QStringLiteral("Show"));
+        EXPECT_TRUE(bar.bodyRect().contains(bar.actionButton()->geometry()));
+        EXPECT_EQ(an::tests::widgets::shownToolTip(bar.toolTip()), text) << bar.toolTip().toStdString();
+
+        bar.placeIn(QRect(0, 0, 4000, 300), 280);
+        EXPECT_EQ(bar.size(), bar.sizeHint());
+        EXPECT_EQ(recordedText(bar, QStringLiteral("Workspace 1")).text, text);
+        EXPECT_TRUE(bar.toolTip().isEmpty());
     });
 }
 
