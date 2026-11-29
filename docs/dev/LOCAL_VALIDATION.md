@@ -41,6 +41,7 @@ python build/scripts/tools/check_dependency_provenance.py
 python build/scripts/tools/check_safety_register.py
 python build/scripts/tools/check_license_headers.py
 python build/scripts/tools/check_markdown_links.py
+python build/scripts/tools/check_case_references.py
 python build/scripts/tools/check_signoff.py
 python build/scripts/tools/panel_kinds_reference.py --check
 python build/scripts/tools/generate_skimage_goldens.py check
@@ -70,7 +71,9 @@ and Python - to its licence header: an `SPDX-License-Identifier` line and an `SP
 its first line of code, stating `GPL-3.0-or-later`, or `Apache-2.0` on the extension protocol boundary, or the
 licence a derived file's upstream grants. `--apply` inserts the header a file lacks and changes nothing else in it.
 `check_markdown_links.py` reads every link of the developer documents - `docs/dev/`, the contributor guides, the
-README and the repository's other root documents - and fails the one that leads to no file. `check_signoff.py` reads
+README and the repository's other root documents - and fails the one that leads to no file; `check_case_references.py`
+reads the same documents and fails a test case one names in a code span - `Suite.Case` - that its suite does not
+declare. `check_signoff.py` reads
 every commit of `origin/main..HEAD` (`--range` names another) and fails the one whose message holds no
 `Signed-off-by` line of its author and that no later commit of its author signs off; a pull request runs it over its
 own commits (`.github/workflows/signoff.yml`). `panel_kinds_reference.py --check` fails

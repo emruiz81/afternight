@@ -1844,7 +1844,7 @@ floated as a window keeps its page. Its stages are always a list, and a run is a
   that asks most, its line says the groups and their method - or the drizzle, where a group is drizzled - its tooltip
   says each of the three, and a run at any of them is at its row, which then names the step. The Navigate menu's
   actions and their keys select the row of their page. `Test_ImageIntegration/data/IntegrationPages.txt` records the
-  pages AfterNight 1.1's two levels of tabs reached, and `StageList.HoldsEveryTabPage` holds the list to them: the
+  pages AfterNight 1.1's two levels of tabs reached, and `StageList.HoldsEveryRecordedPage` holds the list to them: the
   same pages, the same widgets, each by a row of its own.
 - **A row's mark and line** are read from three places and guessed from none (`integrationStageRows`). The job as it
   stands, from the model on the GUI thread (`stageModelFacts`), with what the validation says of each page - a count
