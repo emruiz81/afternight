@@ -76,7 +76,18 @@ WorkspaceHost::WorkspaceHost(QWidget& shellWindow, Hooks hooks) : m_shellWindow(
         {
             return;
         }
-        const bool ours = drag.mainWindow == nullptr ||
+        // A floating window's drag is the workspaces' when it is an image's: a task's window and the console float too,
+        // and are no view of a workspace.
+        const auto anImages = [](const KDDockWidgets::QtWidgets::DockWidget* dock) {
+            if (dock == nullptr)
+            {
+                return true;
+            }
+            const QStringList affinities = dock->affinities();
+            return !affinities.contains(QString::fromLatin1(kTaskAffinity)) &&
+                   !affinities.contains(QString::fromLatin1(kConsoleAffinity));
+        };
+        const bool ours = (drag.mainWindow == nullptr && anImages(drag.dockWidget)) ||
                           std::any_of(m_workspaces.begin(), m_workspaces.end(), [&drag](const Workspace& workspace) {
                               return workspace.mainWindow.data() == drag.mainWindow;
                           });

@@ -2405,7 +2405,11 @@ All Images, Split All Images, Fit All Images to Window, Lock Layout and Close Wo
 shell's own actions add New Workspace, Rename Workspace..., Move Workspace to New Window and Close Workspace to the
 Window menu and the palette, acting on the current workspace - the one on screen, or the one in the active window of its
 own. A workspace with no docked view shows its quiet page: the only one lists the floating images, any other says it is
-empty (`FloatingImagesPage`); a drag about to start shows a quiet workspace's dock area so the drag can land there. A
+empty (`FloatingImagesPage`); a drag about to start shows a quiet workspace's dock area so the drag can land there. The
+end of a drag is the workspaces' when it was in one of their dock areas or of a floating image - a task's window and
+the console float too, and are none of their views (`WorkspaceHost`, by the dock widget's affinity) - and the window
+goes to Home for an image no longer open only from the place of the views, since the drag of a task's window ended
+with no image open and sent the window there from the hub or a task's page. A
 workspace left with no docked view closes, unless it is the only one; New Workspace adds "Workspace N" and shows it. The
 tab's menu adds Move to Workspace after Float - the other workspaces, a separator, New Workspace - and the person
 follows the view. Rename asks for the name in `workspaces/RenameWorkspaceDialog`. Move to New Window shows the workspace

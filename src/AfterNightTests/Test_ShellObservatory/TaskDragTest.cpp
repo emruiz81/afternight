@@ -305,6 +305,32 @@ class TaskDrag : public TaskDragCase
 // The cases that show no window of their own come first: the suites' platform hands the activation back to no
 // window once another has had it, and each case after that waits for it.
 
+// With no image open, the end of a drag of a floating task's window - no image's - leaves the place shown as it is:
+// the hub stays, and Home is not shown in its place. The workspaces took every floating window's drag for one of
+// their views, and the window went to Home whenever no image was left, whatever it showed.
+TEST_F(TaskDrag, AFloatingTasksDragWithNoImageOpenLeavesThePlaceShown)
+{
+    ASSERT_TRUE(core().viewService().getListOfViewControls().empty());
+    TopLevelProcessBaseControl* const process = launch("multi_image_stacking.actionImage_Integration");
+    ASSERT_NE(process, nullptr);
+    const TaskId id = tasks().model().taskFor(process)->id;
+    ASSERT_TRUE(window().floatTask(id));
+    settle();
+    an::ui::observatory::TaskWindow* const floating = window().taskWindow(id);
+    ASSERT_NE(floating, nullptr);
+    window().showIntegrationHub();
+    settle();
+    ASSERT_TRUE(window().isIntegrationHubShown());
+
+    an::ui::shell::DockHooks::tellDragEnded(
+        an::ui::shell::DockDrag{.mainWindow = nullptr, .dockWidget = floating->dockWidget()});
+    settle();
+    EXPECT_TRUE(window().isIntegrationHubShown()) << "the end of a task window's drag took the window off the hub";
+    EXPECT_FALSE(window().isHomeShown());
+    ASSERT_TRUE(tasks().close(id));
+    settle();
+}
+
 // Released inside the main window, the drag changes nothing, wherever it is released; Esc neither.
 TEST_F(TaskDrag, ReleaseInsideCancels)
 {

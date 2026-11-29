@@ -5001,8 +5001,9 @@ void ObservatoryWindow::arrangementChanged()
     updateWorkspacePage();
     updateBreadcrumb();
     // A view floated out of the dock area or docked back: with none left the place of the views stays, as long as one
-    // is open; Home is shown once none is.
-    if (m_impl->core.viewService().getListOfViewControls().empty())
+    // is open; Home is shown once none is - in the place of the views alone, since a task's page, the hub or Home is
+    // not the views' to leave.
+    if (m_impl->core.viewService().getListOfViewControls().empty() && isWorkspaceShown())
     {
         showHome();
     }
