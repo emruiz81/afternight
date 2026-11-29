@@ -73,7 +73,8 @@ tabAdornment(const KDDockWidgets::QtWidgets::DockWidget* dockWidget);
 AFTERNIGHTCONTROLS_API void applyDockDecorationsProfile();
 
 /// Marks a dock area locked, or free again. The decorations refuse a double click that would float or dock a view in a
-/// locked one, as they do everywhere while the whole layout is locked (the dock library's drop indicators inhibited).
+/// locked one, as they do everywhere while the whole layout is locked (the dock library's drop indicators inhibited),
+/// and its strips withdraw their Float button.
 AFTERNIGHTCONTROLS_API void setDockAreaLocked(KDDockWidgets::QtWidgets::MainWindow& area, bool locked);
 
 /// Whether the arrangement is not the person's to change where `widget` is: the whole layout is locked, or the dock
@@ -200,8 +201,8 @@ public:
     void styleCornerButtons();
     void applyThemeColors();
 
-    /// Disables a locked tab's close button and, while the current tab is locked, the strip's buttons; enables what no
-    /// lock holds.
+    /// Disables a locked tab's close button and, while the current tab is locked, the strip's buttons; withdraws the
+    /// Float button while the dock area the strip is in is locked; enables what no lock holds.
     void applyTabLocks();
 
 protected:

@@ -409,6 +409,8 @@ private:
     bool closeViewsOf(const QString& id);
     void lockWorkspace(const QString& id, bool locked);
     void moveViewToWorkspace(ImageViewControl& view, const QString& id);
+    /// Locks a new workspace's layout when the person keeps layouts locked by default.
+    void lockByDefault(const QString& id);
     void updateWorkspaceActions();
     void offerTheLock(bool maximized);
     void lockLayout(bool locked);

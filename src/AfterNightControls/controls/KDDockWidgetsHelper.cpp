@@ -192,6 +192,11 @@ constexpr char kDockAreaLockedProperty[] = "an.dockAreaLocked";
 void setDockAreaLocked(KDDockWidgets::QtWidgets::MainWindow& area, const bool locked)
 {
     area.setProperty(kDockAreaLockedProperty, locked);
+    // The strips in the dock area withdraw their Float button while it is locked, and offer it again after.
+    for (AN_Stack* const stack : area.findChildren<AN_Stack*>())
+    {
+        stack->applyTabLocks();
+    }
 }
 
 bool layoutChangesLockedAt(const QWidget& widget)
@@ -906,7 +911,8 @@ void AN_Stack::applyTabLocks()
     }
     if (auto* floatButton = button(KDDockWidgets::TitleBarButtonType::Float))
     {
-        floatButton->setEnabled(!currentLocked);
+        // A view of a locked dock area stays in it: the strip does not float it out.
+        floatButton->setEnabled(!currentLocked && !an::ui::layoutChangesLockedAt(*this));
     }
     if (auto* closeButton = button(KDDockWidgets::TitleBarButtonType::Close))
     {

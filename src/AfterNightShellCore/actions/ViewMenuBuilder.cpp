@@ -11,6 +11,7 @@
 
 #include "app/IconManager.h"
 #include "controls/ImageViewControl.h"
+#include "controls/KDDockWidgetsHelper.h"
 
 #include <kddockwidgets/DockWidget.h>
 #include <kddockwidgets/core/DockWidget.h>
@@ -174,8 +175,13 @@ void ViewMenuBuilder::buildTabMenu(QMenu& menu, ImageViewControl& view) const
             }
         }
     });
-    QObject::connect(floatView, &QAction::triggered, &menu, [guarded]() {
-        if (guarded && guarded->getDockWidget() != nullptr)
+    // A view of a locked dock area stays in it.
+    const auto floatable = [](ImageViewControl& candidate) {
+        return candidate.getDockWidget() != nullptr && !an::ui::layoutChangesLockedAt(*candidate.getDockWidget());
+    };
+    floatView->setEnabled(floatable(view));
+    QObject::connect(floatView, &QAction::triggered, &menu, [guarded, floatable]() {
+        if (guarded && floatable(*guarded))
         {
             guarded->getDockWidget()->setFloating(true);
         }

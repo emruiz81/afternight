@@ -2977,10 +2977,15 @@ void ObservatoryWindow::activateAViewOf(const QString& workspaceId)
 
 void ObservatoryWindow::newWorkspace()
 {
-    Impl& impl = *m_impl;
-    const QString id = impl.workspaces->create();
+    const QString id = m_impl->workspaces->create();
+    lockByDefault(id);
+    showWorkspace(id);
+}
+
+void ObservatoryWindow::lockByDefault(const QString& id)
+{
     // A new workspace's layout is locked when the person keeps layouts locked by default.
-    an::ui::IGlobalSettingsProvider* const settings = impl.core.globalSettings();
+    an::ui::IGlobalSettingsProvider* const settings = m_impl->core.globalSettings();
     if (settings != nullptr && settings->select(QString::fromLatin1(SettingsKeys::INTERFACE_LOCK_LAYOUT_BY_DEFAULT),
                                                 SettingsDefaults::INTERFACE_LOCK_LAYOUT_BY_DEFAULT
                                                     ? QStringLiteral("1")
@@ -2988,7 +2993,6 @@ void ObservatoryWindow::newWorkspace()
     {
         lockWorkspace(id, true);
     }
-    showWorkspace(id);
 }
 
 void ObservatoryWindow::renameWorkspace(const QString& id)
@@ -3176,7 +3180,13 @@ void ObservatoryWindow::moveViewToWorkspace(ImageViewControl& view, const QStrin
     Impl& impl = *m_impl;
     KDDockWidgets::QtWidgets::MainWindow* const area = impl.workspaces->mainWindow(id);
     KDDockWidgets::QtWidgets::DockWidget* const dock = view.getDockWidget();
-    if (area == nullptr || dock == nullptr || impl.workspaces->workspaceOf(view) == id)
+    const QString from = impl.workspaces->workspaceOf(view);
+    if (area == nullptr || dock == nullptr || from == id)
+    {
+        return;
+    }
+    // A locked workspace keeps its views. It still takes one by the menu, as no drop can.
+    if (!from.isEmpty() && impl.core.dockLayout().isLocked(impl.workspaces->target(from)))
     {
         return;
     }
@@ -3269,6 +3279,8 @@ void ObservatoryWindow::buildTabMenu(QMenu& menu, ImageViewControl& view)
     auto* const move = new QMenu(tr("Move to Workspace"), &menu);
     move->setObjectName(QStringLiteral("menuMoveToWorkspace"));
     const QString from = impl.workspaces->workspaceOf(view);
+    // A locked workspace keeps its views; it is offered as a destination, as no drop into it can be made.
+    move->menuAction()->setEnabled(from.isEmpty() || !impl.core.dockLayout().isLocked(impl.workspaces->target(from)));
     const QPointer<ImageViewControl> guarded(&view);
     for (const an::ui::shell::Workspace& workspace : impl.workspaces->model().workspaces())
     {
@@ -3293,7 +3305,10 @@ void ObservatoryWindow::buildTabMenu(QMenu& menu, ImageViewControl& view)
     QObject::connect(fresh, &QAction::triggered, this, [this, guarded]() {
         if (guarded)
         {
-            moveViewToWorkspace(*guarded, m_impl->workspaces->create());
+            // The view moves into the new workspace, which is then locked as New Workspace's is.
+            const QString id = m_impl->workspaces->create();
+            moveViewToWorkspace(*guarded, id);
+            lockByDefault(id);
         }
     });
     menu.insertMenu(after, move);

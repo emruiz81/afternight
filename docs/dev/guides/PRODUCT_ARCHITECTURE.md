@@ -2166,8 +2166,9 @@ target with no workspace) takes every listed view, as 1.1's Window menu did. A l
 out of the locked main window and an indicator into it, and nothing of another, and marks the dock area locked
 (`setDockAreaLocked`, Controls' `controls/KDDockWidgetsHelper.h`); the decorations ask `layoutChangesLockedAt` of the tab, the
 title bar or the strip a double click lands on - the whole layout locked, or the dock area it is in - so a double click
-floats nothing in a locked workspace and floats in a free one. The lock of a shell's only dock area is the whole
-layout's: a floating window's drag refused too, and the indicators inhibited.
+floats nothing in a locked workspace and floats in a free one. Marked or freed, a dock area's strips withdraw or offer
+again their Float button, and the tab's menu offers Float only where `layoutChangesLockedAt` is false. The lock of a
+shell's only dock area is the whole layout's: a floating window's drag refused too, and the indicators inhibited.
 The lock offers Unlock Layout in place of Lock Layout, and `offerFor` offers what another dock area is when it comes on
 screen. Fit Images To Window takes the shell's target when the shell gives one (`ActionBindings::Targets::fitAll`),
 and fits every image when it gives none. `views/WorkspaceModel` is a shell's workspaces with no widget: their
@@ -2428,7 +2429,9 @@ goes to Home for an image no longer open only from the place of the views, since
 with no image open and sent the window there from the hub or a task's page. A
 workspace left with no docked view closes, unless it is the only one; New Workspace adds "Workspace N" and shows it. The
 tab's menu adds Move to Workspace after Float - the other workspaces, a separator, New Workspace - and the person
-follows the view. Rename asks for the name in `workspaces/RenameWorkspaceDialog`. Move to New Window shows the workspace
+follows the view. A locked workspace keeps its views: Move to Workspace is withdrawn there; a locked workspace is still
+offered as a destination, the way in that a drop is not. The new workspace a view moves to is locked after the move
+when layouts are locked by default (`interface/lockLayoutByDefault`), as New Workspace's is. Rename asks for the name in `workspaces/RenameWorkspaceDialog`. Move to New Window shows the workspace
 in `workspaces/WorkspaceWindow`, titled with its name, a header of layout icons over its page; activated, it makes its
 workspace current; closed, it asks whether to return the workspace or close its images. Close Workspace closes its
 images as Close does, each asked about as Close asks; one kept keeps the workspace. Each workspace's chrome binds its

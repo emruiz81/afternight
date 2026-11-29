@@ -102,7 +102,8 @@ those docked in its workspace, as the workspace's layout icons do. Other workspa
 ### Lock the layout
 
 Choose **Lock layout** in the top bar, or **Window > Lock Layout**. The workspace's tabs and groups can no longer be
-dragged or double-clicked into another place, and no image can be dropped into it. Unlock it the same way.
+dragged or double-clicked into another place, **Float** and **Move to Workspace** are greyed for its images, and no
+image can be dropped into it. Unlock it the same way.
 
 ### Close images
 
@@ -187,11 +188,11 @@ controls:
   - name: Float
     kind: action
     default: ""
-    effect: Floats the tab's image alone in a window of its own.
+    effect: Floats the tab's image alone in a window of its own. Greyed while the workspace's layout is locked.
   - name: Move to Workspace
     kind: action
     default: ""
-    effect: Lists the other workspaces, then **New Workspace**. The image moves to the right of what the workspace chosen holds, and that workspace is shown.
+    effect: Lists the other workspaces, then **New Workspace**. The image moves to the right of what the workspace chosen holds, and that workspace is shown. Greyed while the workspace's layout is locked; a locked workspace can still be chosen. A new workspace is locked when layouts are locked by default.
   - name: Duplicate
     kind: action
     default: ""
@@ -237,7 +238,7 @@ controls:
 
 ## When it goes wrong
 
-A tab cannot be dragged, and a double-click does nothing
+A tab cannot be dragged, a double-click does nothing, or Float is greyed
 :   **Cause.** The workspace's layout is locked.
 :   **Fix.** Choose **Lock layout** in the top bar again, or **Window > Unlock Layout**.
 

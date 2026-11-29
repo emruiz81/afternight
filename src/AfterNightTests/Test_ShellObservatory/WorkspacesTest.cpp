@@ -26,8 +26,10 @@
 #include "components/AnFloatingToolbar.h"
 #include "components/AnIconRail.h"
 #include "components/RailItem.h"
+#include "controls/IAppContext.h"
 #include "controls/ImageViewControl.h"
 #include "controls/KDDockWidgetsHelper.h"
+#include "controls/settings/SettingsKeys.h"
 #include "core/ApplicationCore.h"
 #include "views/DockHooks.h"
 #include "views/DockLayoutOperations.h"
@@ -38,6 +40,7 @@
 #include <kddockwidgets/MainWindow.h>
 #include <kddockwidgets/core/DockWidget.h>
 
+#include <QAbstractButton>
 #include <QAction>
 #include <QApplication>
 #include <QDialogButtonBox>
@@ -560,6 +563,118 @@ TEST_F(Workspaces, EachWorkspaceGetsBackTheLockItHadBeforeAMaximize)
     EXPECT_FALSE(layout.isLocked(host().target(first)));
     EXPECT_TRUE(layout.isLocked(host().target(second)));
     layout.unlock(host().target(second));
+}
+
+// A locked workspace keeps its views: the tab menu's Float and Move to Workspace and the strip's Float button are
+// withdrawn there and offered again once it is unlocked. A view moved to a new workspace finds it locked when layouts
+// are locked by default, and Move to Workspace still takes a view into a locked workspace, as the guide offers it in
+// place of a drop.
+TEST_F(Workspaces, ALockedWorkspaceKeepsItsViewsAndANewOneIsLockedByDefault)
+{
+    ImageViewControl* const kept = openView(QStringLiteral("workspaces-lock-keeps"));
+    ASSERT_NE(kept, nullptr);
+    const QString first = host().ids().front();
+    const QString second = newWorkspace();
+    ImageViewControl* const other = openView(QStringLiteral("workspaces-lock-free"));
+    ASSERT_NE(other, nullptr);
+    ASSERT_EQ(host().workspaceOf(*other), second);
+    an::ui::shell::DockLayoutOperations& layout = core().dockLayout();
+
+    const auto floatOf = [](const QMenu& menu) -> QAction* {
+        for (QAction* const entry : menu.actions())
+        {
+            if (entry->text() == QStringLiteral("Float"))
+            {
+                return entry;
+            }
+        }
+        return nullptr;
+    };
+    const auto moveOf = [](const QMenu& menu) { return menu.findChild<QMenu*>(QStringLiteral("menuMoveToWorkspace")); };
+    const auto stripFloat = [](ImageViewControl& view) -> QAbstractButton* {
+        for (QWidget* holder = view.getDockWidget(); holder != nullptr; holder = holder->parentWidget())
+        {
+            if (auto* const stack = dynamic_cast<AN_Stack*>(holder))
+            {
+                return stack->button(KDDockWidgets::TitleBarButtonType::Float);
+            }
+        }
+        return nullptr;
+    };
+
+    layout.lock(host().target(first));
+    settle();
+    {
+        QMenu menu;
+        window().buildTabMenu(menu, *kept);
+        ASSERT_NE(floatOf(menu), nullptr);
+        EXPECT_FALSE(floatOf(menu)->isEnabled()) << "the tab menu floats a view out of a locked workspace";
+        ASSERT_NE(moveOf(menu), nullptr);
+        EXPECT_FALSE(moveOf(menu)->menuAction()->isEnabled()) << "the tab menu moves a view out of a locked workspace";
+    }
+    ASSERT_NE(stripFloat(*kept), nullptr);
+    ASSERT_NE(stripFloat(*other), nullptr);
+    EXPECT_FALSE(stripFloat(*kept)->isEnabled()) << "the strip floats a view out of a locked workspace";
+    EXPECT_TRUE(stripFloat(*other)->isEnabled()) << "one workspace's lock withdrew the other's Float";
+    {
+        QMenu menu;
+        window().buildTabMenu(menu, *other);
+        ASSERT_NE(floatOf(menu), nullptr);
+        EXPECT_TRUE(floatOf(menu)->isEnabled());
+        QMenu* const move = moveOf(menu);
+        ASSERT_NE(move, nullptr);
+        EXPECT_TRUE(move->menuAction()->isEnabled());
+    }
+
+    // Unlocked, the workspace's views can leave it again.
+    layout.unlock(host().target(first));
+    settle();
+    EXPECT_TRUE(stripFloat(*kept)->isEnabled()) << "the strip's Float stayed withdrawn once the workspace was unlocked";
+    {
+        QMenu menu;
+        window().buildTabMenu(menu, *kept);
+        EXPECT_TRUE(floatOf(menu)->isEnabled());
+        EXPECT_TRUE(moveOf(menu)->menuAction()->isEnabled());
+    }
+
+    // Layouts locked by default: the new workspace a view is moved to is locked, as New Workspace's is.
+    an::ui::IGlobalSettingsProvider* const settings = core().globalSettings();
+    ASSERT_NE(settings, nullptr);
+    const QString key = QString::fromLatin1(SettingsKeys::INTERFACE_LOCK_LAYOUT_BY_DEFAULT);
+    const QString previous = settings->select(key, QStringLiteral("0"));
+    (void)settings->upsert(key, QStringLiteral("1"));
+    {
+        QMenu menu;
+        window().buildTabMenu(menu, *other);
+        auto* const fresh = menu.findChild<QAction*>(QStringLiteral("moveToNewWorkspace"));
+        ASSERT_NE(fresh, nullptr);
+        fresh->trigger();
+        settle();
+    }
+    (void)settings->upsert(key, previous);
+    const QString third = host().workspaceOf(*other);
+    EXPECT_FALSE(third.isEmpty());
+    EXPECT_NE(third, first);
+    EXPECT_NE(third, second);
+    EXPECT_TRUE(layout.isLocked(host().target(third)))
+        << "Move to Workspace > New Workspace skipped the lock by default";
+    ASSERT_NE(host().model().find(third), nullptr);
+    EXPECT_TRUE(host().model().find(third)->locked);
+
+    // A view of a free workspace is moved into the locked one by the menu, as no drop can.
+    {
+        QMenu menu;
+        window().buildTabMenu(menu, *kept);
+        QMenu* const move = moveOf(menu);
+        ASSERT_NE(move, nullptr);
+        QAction* const into = entryOf(*move, host().workspaceName(third));
+        ASSERT_NE(into, nullptr);
+        EXPECT_TRUE(into->isEnabled()) << "Move to Workspace does not take a view into a locked workspace";
+        into->trigger();
+        settle();
+    }
+    EXPECT_EQ(host().workspaceOf(*kept), third);
+    layout.unlock(host().target(third));
 }
 
 // Group All Images, Split All Images and Fit Images To Window act on the workspace on screen and leave the other as it
