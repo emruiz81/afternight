@@ -107,7 +107,7 @@ Organized into semantic groups accessible via helper methods:
 | **Status** | `colors.status()` | `success`, `warning`, `error`, `info`, plus `*Soft` variants |
 | **Accent** | `colors.accent()` | `primary`, `hover`, `pressed`, `disabled`, `pinned`, `surfaceTint`, `surfaceBorderTint` |
 | **Effects** | `colors.effects()` | `shadowOverlay` |
-| **Observatory roles** | members only | `bgCanvas`, `bgWell`, `bgSnack`, `textOnSnack`, `stateLayer`, `scrim`, `scrimSoft`, `edge`, `textOnImage`, `textOnImageSecondary`, `accentOnImage`, `textOnAccentImage`, `accentContainer`, `textOnAccentContainer`, `accentTrack`, `accentSoft`, `accentSofter`, `accentLine`, `channelRed`/`Green`/`Blue`/`Gray`, `plotRed`/`Green`/`Blue`/`Gray` |
+| **Observatory roles** | members only | `bgCanvas`, `bgWell`, `bgSnack`, `textOnSnack`, `stateLayer`, `scrim`, `scrimSoft`, `edge`, `textOnImage`, `textOnImageSecondary`, `accentOnImage`, `textOnAccentImage`, `accentContainer`, `textOnAccentContainer`, `accentTrack`, `accentSoft`, `accentSofter`, `accentLine`, `channelRed`/`Green`/`Blue`/`Gray`, `plotRed`/`Green`/`Blue`/`Gray`, `plotGrid` |
 
 The Observatory roles are the roles the Observatory profile's design added to AfterNight 1.1's: the view's background
 around an image, the histogram's well, the selected row's fill, the channel selectors' dots, the histogram's curves,
@@ -273,9 +273,11 @@ component rounded to the nearest 8-bit value.
   text, the accent's 300 step, the text on it - is the same in both themes: an image is judged against dark.
 - **The rules.** `observatoryContrastFailures()` holds a resolved set to the profile's rules: primary and secondary text
   4.5 : 1 and tertiary 3 : 1 against surfaces 0 to 3; the text on the accent and on the container 4.5 : 1; text over
-  an image 4.5 : 1 on the scrim over black and over white; the outline 3 : 1 against surfaces 1 to 3 in High and
-  1.6 : 1 elsewhere; adjacent surfaces different (except OLED's black pair); status colours 3 : 1 against surfaces 1 and
-  2. `ObservatoryValidation.EveryCombinationMeetsTheContrastRules` enumerates every combination a user can choose; a
+  an image 4.5 : 1 on the scrim over black and over white, and - the canvas and the well being dark in both themes -
+  4.5 : 1 on the canvas (both of its tones) and on the well, which is what a page's canvas writes its message in and a
+  plot draws its guide line and curve in; the outline 3 : 1 against surfaces 1 to 3 in High and 1.6 : 1 elsewhere, and
+  a plot's grid (`plotGrid`, the dark theme's outline in both themes) 1.6 : 1 on the well; adjacent surfaces different
+  (except OLED's black pair); status colours 3 : 1 against surfaces 1 and 2. `ObservatoryValidation.EveryCombinationMeetsTheContrastRules` enumerates every combination a user can choose; a
   combination that fails is a test failure. Where one fails, a table value moves, never the rule.
 
 ### Density

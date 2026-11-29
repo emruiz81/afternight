@@ -112,6 +112,7 @@ std::vector<std::pair<QString, QColor>> everyColour(const DesignTokens& tokens)
         {QStringLiteral("plotGreen"), c.plotGreen},
         {QStringLiteral("plotBlue"), c.plotBlue},
         {QStringLiteral("plotGray"), c.plotGray},
+        {QStringLiteral("plotGrid"), c.plotGrid},
         {QStringLiteral("surface0"), tokens.layers.surface0},
         {QStringLiteral("surface1"), tokens.layers.surface1},
         {QStringLiteral("surface2"), tokens.layers.surface2},

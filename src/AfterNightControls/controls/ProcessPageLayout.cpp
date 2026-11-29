@@ -140,10 +140,12 @@ protected:
         {
             return;
         }
+        // The canvas is dark in both themes, an image being judged against dark: it is written in the colours made for
+        // what lies over an image, which keep their contrast on it in both - the theme's text is dark in the light one.
         const QStringList lines = message();
         if (lines.size() == 1)
         {
-            painter.setPen(t.colors.textSecondary);
+            painter.setPen(t.colors.textOnImageSecondary);
             painter.setFont(parts::sizedFont(t.typography.body, t.metrics.fontSmall));
             painter.drawText(rect(), Qt::AlignCenter, lines.front());
             return;
@@ -157,10 +159,10 @@ protected:
         const QRect headingRect(t.metrics.pad, top, width() - 2 * t.metrics.pad, headingHeight);
         const QRect detailRect(t.metrics.pad, top + headingHeight + t.metrics.gap, width() - 2 * t.metrics.pad,
                                detailHeight);
-        painter.setPen(t.colors.textPrimary);
+        painter.setPen(t.colors.textOnImage);
         painter.setFont(heading);
         painter.drawText(headingRect, Qt::AlignCenter, lines[0]);
-        painter.setPen(t.colors.textSecondary);
+        painter.setPen(t.colors.textOnImageSecondary);
         painter.setFont(detail);
         painter.drawText(detailRect, Qt::AlignCenter,
                          QFontMetrics(detail).elidedText(lines[1], Qt::ElideRight, detailRect.width()));

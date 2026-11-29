@@ -321,6 +321,8 @@ struct ColorTokens
     QColor plotGreen;
     QColor plotBlue;
     QColor plotGray;
+    /// A plot's grid in a well: the dark theme's outline in both themes, the well being dark in both.
+    QColor plotGrid;
 
     [[nodiscard]] BackgroundGroup bg()
     {

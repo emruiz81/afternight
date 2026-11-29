@@ -350,7 +350,8 @@ void HistogramMTFWidget::drawRangeSelector(QPainter& painter)
     }
     else
     {
-        gradient.setColorAt(1.0, colors.textPrimary);
+        // The image's tones, from black to white whatever the theme.
+        gradient.setColorAt(1.0, colors.textOnImage);
     }
 
     painter.fillRect(m_RangeSelectorArea, gradient);
@@ -378,20 +379,20 @@ void HistogramMTFWidget::drawRangeSelectorPointer(QPainter& painter, QPoint& pos
     pen.setWidthF(1.5);
     if (m_DisplayChannels[0] && !m_DisplayChannels[1] && !m_DisplayChannels[2])
     {
-        pen.setColor(colors.textPrimary);
+        pen.setColor(colors.textOnImage);
     }
     else if (!m_DisplayChannels[0] && m_DisplayChannels[1] && !m_DisplayChannels[2])
     {
-        pen.setColor(colors.textPrimary);
+        pen.setColor(colors.textOnImage);
     }
     else if (!m_DisplayChannels[0] && !m_DisplayChannels[1] && m_DisplayChannels[2])
     {
-        pen.setColor(colors.textPrimary);
+        pen.setColor(colors.textOnImage);
     }
     else
     {
         if (pos.x() < ((float)width() / 2.0f))
-            pen.setColor(colors.textPrimary);
+            pen.setColor(colors.textOnImage);
         else
             pen.setColor(colors.bgPrimary);
     }

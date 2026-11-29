@@ -434,6 +434,7 @@ template <typename Colours, typename Visit> void forEachColourRole(Colours& c, c
     visit("plotGreen", c.plotGreen);
     visit("plotBlue", c.plotBlue);
     visit("plotGray", c.plotGray);
+    visit("plotGrid", c.plotGrid);
 }
 
 /// The density's column of metrics.
@@ -652,6 +653,11 @@ void resolveObservatoryColors(DesignTokens& tokens, const ThemeChoices& choices)
     c.plotGreen = bases.plots[1];
     c.plotBlue = bases.plots[2];
     c.plotGray = bases.plots[3];
+    // The grid is the dark theme's outline in both themes: the well is dark in both, and the light theme's outline is
+    // the darkest neutral, lost on it. The light theme resolves OLED as Balanced, its grid with it.
+    const ThemeContrastProfile wellContrast =
+        !dark && choices.contrast == ThemeContrastProfile::Oled ? ThemeContrastProfile::Balanced : choices.contrast;
+    c.plotGrid = withTint(atPercent(hex(0xFFFFFF), neutralRow(true, wellContrast).outlinePercent), lineShare);
 
     LayerTokens& layers = tokens.layers;
     layers.surface0 = surface[0];
@@ -728,12 +734,18 @@ std::vector<ContrastFailure> observatoryContrastFailures(const DesignTokens& tok
     require("textOnAccentContainer", c.textOnAccentContainer, "accentContainer", c.accentContainer, 4.5);
     require("textOnImage", c.textOnImage, "scrim over black", compositeOver(c.scrim, QColor(0, 0, 0)), 4.5);
     require("textOnImage", c.textOnImage, "scrim over white", compositeOver(c.scrim, QColor(255, 255, 255)), 4.5);
+    // The canvas and the well are dark in both themes: what is written and drawn on them takes the colours made for
+    // them - the theme's text and outline are dark in the light theme.
+    require("textOnImage", c.textOnImage, "bgCanvas", c.bgCanvas, 4.5);
+    require("textOnImageSecondary", c.textOnImageSecondary, "bgCanvas", c.bgCanvas, 4.5);
+    require("textOnImage", c.textOnImage, "bgWell", c.bgWell, 4.5);
 
     const bool high = choices.contrast == ThemeContrastProfile::High;
     for (std::size_t i = 1; i < 4u; ++i)
     {
         require("borderPrimary", c.borderPrimary, kLayerNames[i], surface[i], high ? 3.0 : 1.6);
     }
+    require("plotGrid", c.plotGrid, "bgWell", c.bgWell, 1.6);
 
     const bool oled = choices.theme == ThemeVariant::Dark && choices.contrast == ThemeContrastProfile::Oled;
     for (std::size_t i = 0; i + 1 < surface.size(); ++i)

@@ -188,7 +188,8 @@ HistogramWidget::~HistogramWidget() {}
 
 QColor HistogramWidget::getGridColor() const
 {
-    return an::ui::tokens().colors.borderPrimary;
+    // The well's own grid: the theme's outline is dark in the light theme, and lost on the well.
+    return an::ui::tokens().colors.plotGrid;
 }
 
 QColor HistogramWidget::getBackgroundColor() const
@@ -199,7 +200,8 @@ QColor HistogramWidget::getBackgroundColor() const
 
 QColor HistogramWidget::getGuideLineColor() const
 {
-    return an::ui::tokens().colors.textPrimary;
+    // Drawn on the well, dark in both themes: the theme's text is dark in the light theme.
+    return an::ui::tokens().colors.textOnImage;
 }
 
 void HistogramWidget::changeEvent(QEvent* ev)
@@ -451,7 +453,7 @@ void HistogramWidget::drawGrid(QPainter& painter)
 {
     QPen pen;
     pen.setStyle(Qt::DotLine);
-    pen.setColor(an::ui::tokens().colors.borderPrimary);
+    pen.setColor(getGridColor());
     pen.setWidthF(m_GridWidth);
 
     painter.setPen(pen);
@@ -775,7 +777,7 @@ void HistogramWidget::drawGuideLine(QPainter& painter)
     QPen pen;
 
     pen.setStyle(Qt::DotLine);
-    pen.setColor(an::ui::tokens().colors.textPrimary);
+    pen.setColor(getGuideLineColor());
     pen.setWidthF(m_GridWidth);
 
     painter.setPen(pen);

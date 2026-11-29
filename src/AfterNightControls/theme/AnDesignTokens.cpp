@@ -273,7 +273,7 @@ void appendIntDumpLine(std::string& report, const char* name, const int value)
 }
 
 /// The colour roles added to AfterNight 1.1's, in the order the structure declares them, for the reports.
-std::array<std::pair<const char*, const QColor*>, 26u> addedColorRoles(const an::ui::ColorTokens& colors)
+std::array<std::pair<const char*, const QColor*>, 27u> addedColorRoles(const an::ui::ColorTokens& colors)
 {
     return {{
         {"colors.bgCanvas", &colors.bgCanvas},
@@ -302,6 +302,7 @@ std::array<std::pair<const char*, const QColor*>, 26u> addedColorRoles(const an:
         {"colors.plotGreen", &colors.plotGreen},
         {"colors.plotBlue", &colors.plotBlue},
         {"colors.plotGray", &colors.plotGray},
+        {"colors.plotGrid", &colors.plotGrid},
     }};
 }
 

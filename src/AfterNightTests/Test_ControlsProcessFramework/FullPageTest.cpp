@@ -17,9 +17,12 @@
 #include "controls/ProcessLaunchScope.h"
 #include "controls/ProcessPageLayout.h"
 #include "controls/TopLevelProcessBaseControl.h"
+#include "theme/AnDesignTokens.h"
 
 #include <QAbstractButton>
 #include <QAction>
+#include <QColor>
+#include <QImage>
 #include <QMenu>
 #include <QMenuBar>
 #include <QPointer>
@@ -29,6 +32,7 @@
 
 #include <gtest/gtest.h>
 
+#include <algorithm>
 #include <memory>
 
 namespace
@@ -358,6 +362,56 @@ TEST(FullPage, AProcessOfNoLaunchStaysAWindow)
     EXPECT_EQ(process.pageLayout(), nullptr);
     EXPECT_TRUE(process.isWindow());
     EXPECT_TRUE(process.menuBar->isVisibleTo(&process));
+}
+
+// The canvas is dark in both themes: in the light theme too, what it says with nothing to show - its heading and the
+// images still to choose - is written in the colours made for it, and keeps its contrast on it.
+TEST(ProcessPageLayout, TheCanvasMessageKeepsItsContrastInTheLightTheme)
+{
+    const an::ui::ThemePreference preference = an::ui::themePreference();
+    an::ui::setThemePreference(an::ui::ThemePreference::Light);
+    FullPageCase paged;
+    ASSERT_NE(paged.context, nullptr);
+    std::optional<an::ui::ImageDocument> document =
+        greyDocument(paged.context->engineSession(), 64u, 48u, [](std::uint32_t, std::uint32_t) { return 0.25f; });
+    ASSERT_TRUE(document.has_value());
+    ViewHandle target = makeTargetView("canvas target", std::move(*document));
+    an::ui::process_registry::ProcessDescriptor descriptor;
+    descriptor.id = "test.actionTest_Scale";
+    descriptor.surface = an::ui::ProcessSurface::PreviewPage;
+    ProcessHandle process;
+    {
+        const an::ui::ProcessLaunchScope launched(descriptor);
+        process = openProcess(*target, TestProcessOptions{.preview = true});
+    }
+    process->resize(1200, 800);
+    process->show();
+    pumpQuietly();
+    ASSERT_TRUE(settleProcess(*process));
+    ProcessPageLayout* const page = process->pageLayout();
+    ASSERT_NE(page, nullptr);
+    page->setMissingInputs({QStringLiteral("Star image")});
+    pumpQuietly();
+    QWidget* const canvas = page->canvas();
+    ASSERT_NE(canvas, nullptr);
+    const QImage drawn = canvas->grab().toImage().convertToFormat(QImage::Format_RGB32);
+    const QColor ground = an::ui::tokens().colors.bgCanvas;
+    // The heading lies above the canvas's middle, the line of images below it: each one's strongest stroke.
+    const auto strongest = [&drawn, &ground](const int from, const int to) {
+        double best = 1.0;
+        for (int y = from; y < to; ++y)
+        {
+            for (int x = 0; x < drawn.width(); ++x)
+            {
+                best = (std::max)(best, an::ui::contrastRatio(QColor(drawn.pixel(x, y)), ground));
+            }
+        }
+        return best;
+    };
+    EXPECT_GE(strongest(0, drawn.height() / 2), 4.5) << "the heading cannot be read on the canvas";
+    EXPECT_GE(strongest(drawn.height() / 2, drawn.height()), 4.5) << "the images still to choose cannot be read";
+    process.reset();
+    an::ui::setThemePreference(preference);
 }
 
 // While images are still to choose, the canvas names them and hides what it holds; once every one is chosen it shows

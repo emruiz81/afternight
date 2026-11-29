@@ -64,6 +64,15 @@ public:
 private:
     an::ui::ThemePreference m_originalPreference;
 };
+
+/// A colour as it is shown over an opaque one.
+[[nodiscard]] QColor compositeOn(const QColor& colour, const QColor& under)
+{
+    const double alpha = colour.alphaF();
+    return QColor::fromRgbF(static_cast<float>(colour.redF() * alpha + under.redF() * (1.0 - alpha)),
+                            static_cast<float>(colour.greenF() * alpha + under.greenF() * (1.0 - alpha)),
+                            static_cast<float>(colour.blueF() * alpha + under.blueF() * (1.0 - alpha)));
+}
 } // namespace
 
 // ---------------------------------------------------------------------------
@@ -73,7 +82,7 @@ private:
 TEST(WidgetDesignTokens, HistogramWidget_GridColorMatchesTokenBorderSubtle)
 {
     HistogramWidget widget(nullptr);
-    EXPECT_EQ(widget.getGridColor(), an::ui::tokens().colors.borderPrimary);
+    EXPECT_EQ(widget.getGridColor(), an::ui::tokens().colors.plotGrid);
 }
 
 TEST(WidgetDesignTokens, HistogramWidget_BackgroundColorMatchesTokenPrimarySurface)
@@ -94,7 +103,29 @@ TEST(WidgetDesignTokens, HistogramWidget_BackgroundColorMatchesTokenPrimarySurfa
 TEST(WidgetDesignTokens, HistogramWidget_GuideLineColorMatchesTokenBorderSubtle)
 {
     HistogramWidget widget(nullptr);
-    EXPECT_EQ(widget.getGuideLineColor(), an::ui::tokens().colors.textPrimary);
+    EXPECT_EQ(widget.getGuideLineColor(), an::ui::tokens().colors.textOnImage);
+}
+
+// The histogram's grid and guide line and Curves' spline are drawn in the well, dark in both themes: in the light theme
+// too they keep their contrast on it - the grid as a line keeps it on a surface, the lines as text does.
+TEST(WidgetDesignTokens, ThePlotsLinesKeepTheirContrastOnTheWellInTheLightTheme)
+{
+    ScopedThemePreferenceOverride preference;
+    for (const an::ui::ThemePreference theme : {an::ui::ThemePreference::Light, an::ui::ThemePreference::Dark})
+    {
+        preference.set(theme);
+        SCOPED_TRACE(theme == an::ui::ThemePreference::Light ? "light" : "dark");
+        HistogramWidget histogram(nullptr);
+        const QColor well = histogram.getBackgroundColor();
+        const auto shownOn = [&well](const QColor& colour) {
+            return an::ui::contrastRatio(compositeOn(colour, well), well);
+        };
+        EXPECT_GE(shownOn(histogram.getGridColor()), 1.6) << "the grid is lost in the well";
+        EXPECT_GE(shownOn(histogram.getGuideLineColor()), 4.5) << "the guide line is lost in the well";
+        QScrollArea scroll;
+        CurvesWidget curves(&scroll);
+        EXPECT_GE(shownOn(curves.getSplineColor()), 4.5) << "the curve is lost in the well";
+    }
 }
 
 TEST(WidgetDesignTokens, HistogramWidget_ThemeChangeTriggerRepaint)
@@ -114,7 +145,7 @@ TEST(WidgetDesignTokens, CurvesWidget_SplineColorMatchesTokenTextPrimary)
 {
     QScrollArea scroll;
     CurvesWidget widget(&scroll);
-    EXPECT_EQ(widget.getSplineColor(), an::ui::tokens().colors.textPrimary);
+    EXPECT_EQ(widget.getSplineColor(), an::ui::tokens().colors.textOnImage);
 }
 
 // ---------------------------------------------------------------------------

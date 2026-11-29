@@ -421,7 +421,8 @@ TEST(ObservatoryStatus, TheTableInBothThemes)
     EXPECT_EQ(light.channelBlue, rgb(0x2F6FE0));
     EXPECT_EQ(light.channelGray, rgb(0x4A5570));
 
-    // A curve is drawn in a well, dark in both themes, so it keeps its colours.
+    // A curve is drawn in a well, dark in both themes, so it keeps its colours, and its grid is the dark theme's
+    // outline in both.
     for (const ColorTokens* c : {&dark, &light})
     {
         EXPECT_EQ(c->plotRed, rgb(0xFF6B6B));
@@ -429,6 +430,9 @@ TEST(ObservatoryStatus, TheTableInBothThemes)
         EXPECT_EQ(c->plotBlue, rgb(0x6FA8FF));
         EXPECT_EQ(c->plotGray, rgb(0xC9D3E8));
     }
+    EXPECT_EQ(dark.plotGrid, dark.borderPrimary) << "the dark theme's grid is its outline";
+    EXPECT_EQ(light.plotGrid, observatory(ThemeVariant::Dark, ThemeContrastProfile::Balanced).colors.borderPrimary)
+        << "the light theme's grid is the dark theme's outline";
 }
 
 // What is laid over an image is the same in both themes, an image being judged against dark; the overlays, the shadow

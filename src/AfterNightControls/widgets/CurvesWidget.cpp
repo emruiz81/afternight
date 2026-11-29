@@ -46,7 +46,8 @@ CurvesWidget::~CurvesWidget()
 
 QColor CurvesWidget::getSplineColor() const
 {
-    return an::ui::tokens().colors.textPrimary;
+    // Drawn on the well, dark in both themes: the theme's text is dark in the light theme.
+    return an::ui::tokens().colors.textOnImage;
 }
 
 void CurvesWidget::paintEvent(QPaintEvent* evt)
