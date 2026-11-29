@@ -15,6 +15,7 @@
 
 #include "app/ApplicationStorage.h"
 #include "fixtures/HeadlessQtFixture.h"
+#include "fixtures/WindowDriving.h"
 #include "fixtures/ScopedTestTempDir.h"
 
 #include <AfterNightPlatform/Logging.h>
@@ -22,6 +23,8 @@
 int main(int argc, char** argv)
 {
     ::testing::InitGoogleTest(&argc, argv);
+    // A poll a case starts to answer a window ends with the case, whatever the case's fixture.
+    an::tests::app::installCaseEndsItsPolls();
 
     QTemporaryDir test_storage(QDir::temp().filePath(QStringLiteral("AfterNight-Test_ShellParity-XXXXXX")));
     if (!test_storage.isValid())

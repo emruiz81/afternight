@@ -29,6 +29,8 @@
 #include <QWidget>
 #include <QWindow>
 
+#include <gtest/gtest.h>
+
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
@@ -143,6 +145,22 @@ struct Answered
 // The case the polls below belong to: each poll stops once the case that started it has ended, so none answers a later
 // case's window through what an ended case owned.
 inline int g_caseGeneration = 0;
+
+// Ends a case's polls as the case ends, whatever its fixture: a suite that drives windows installs it in its main
+// (`installCaseEndsItsPolls`). Without it only a fixture that advanced the generation itself ended its polls, and a
+// poll left running answered a later case's window.
+class CaseEndsItsPolls final : public ::testing::EmptyTestEventListener
+{
+    void OnTestEnd(const ::testing::TestInfo& /*ended*/) override
+    {
+        ++g_caseGeneration;
+    }
+};
+
+inline void installCaseEndsItsPolls()
+{
+    ::testing::UnitTest::GetInstance()->listeners().Append(new CaseEndsItsPolls());
+}
 
 // Answers, from the event loop a modal dialog runs, the first visible window `act` takes; tried every ten milliseconds
 // for ten seconds, or, `repeatedly`, every window it takes until the case ends. Calls made from the window's own loop

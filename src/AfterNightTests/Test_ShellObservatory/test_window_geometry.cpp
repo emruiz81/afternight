@@ -4,6 +4,8 @@
 #include <gtest/gtest.h>
 
 #include <QCloseEvent>
+#include <QCoreApplication>
+#include <QElapsedTimer>
 #include <QMainWindow>
 #include <QMessageBox>
 #include <QPushButton>
@@ -13,6 +15,8 @@
 #include "app/AppLifecycleCoordinator.h"
 #include "controls/ImageViewControlManager.h"
 #include "fixtures/WindowDriving.h"
+
+#include <memory>
 
 TEST(AfterNightAppWindowGeometrySuite, MainWindowMinimumSizeTargets720pLayouts)
 {
@@ -271,4 +275,45 @@ TEST(AfterNightAppLifecycleCloseSuite, ACloseOverRunsThatStopAtOnceWaitsForNothi
     EXPECT_EQ(close.stops, 1);
     EXPECT_TRUE(window.closed);
     EXPECT_TRUE(close.processesClosed);
+}
+
+// ---- The polls of a case end with it
+
+namespace
+{
+
+/// The generation of the case that left a poll running; none until that case has run.
+int g_generationOfTheCaseThatLeftAPoll = -1;
+
+} // namespace
+
+// A case that answers every message box and ends without ending its poll, as a case whose fixture is not the window's
+// own does: the next case must not be answered by it.
+TEST(CasePolls, ACaseLeavesItsAnswererRunning)
+{
+    g_generationOfTheCaseThatLeftAPoll = an::tests::app::g_caseGeneration;
+    an::tests::app::answerEveryMessageBox(std::make_shared<an::tests::app::Answered>());
+    QCoreApplication::processEvents();
+}
+
+// The poll the case before left running answers nothing here: the suite ended it as that case ended. Left running, it
+// pressed a later case's buttons - the waiting close's Keep AfterNight Open among them.
+TEST(CasePolls, TheNextCaseIsNotAnsweredByIt)
+{
+    if (g_generationOfTheCaseThatLeftAPoll < 0)
+    {
+        GTEST_SKIP() << "holds what the case before it left";
+    }
+    EXPECT_GT(an::tests::app::g_caseGeneration, g_generationOfTheCaseThatLeftAPoll)
+        << "the case before ended and its polls did not";
+    QMessageBox box(QMessageBox::Information, QStringLiteral("Unanswered"),
+                    QStringLiteral("No poll of an ended case answers this."), QMessageBox::Ok);
+    box.show();
+    QElapsedTimer waited;
+    waited.start();
+    while (waited.elapsed() < 200)
+    {
+        QCoreApplication::processEvents(QEventLoop::AllEvents, 10);
+    }
+    EXPECT_TRUE(box.isVisible()) << "a poll of the case before answered this case's box";
 }

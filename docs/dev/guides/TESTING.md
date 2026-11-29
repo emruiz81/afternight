@@ -202,7 +202,10 @@ floating window has come and gone before it, and passes all the same: 75 of the 
 its seven minutes. A case or a fixture that needs its window active calls `an::tests::app::activateWindow`
 (`fixtures/WindowDriving.h`), which under that platform has a window of its own shown and gone deliver the request,
 and under any other waits for the event loop to. `ObservatoryWindow.IsActiveAgainAtOnceAfterAnotherWindowCameAndWent`
-holds it.
+holds it. A poll that answers a case's dialogs from their own event loop (`answerWhenShown`, `answerEveryMessageBox`)
+ends with the case that started it, whatever the case's fixture: the suites that drive windows install
+`installCaseEndsItsPolls` in their `main`. Left running, one pressed a later case's buttons - the waiting close's Keep
+AfterNight Open among them - and that case failed only when run after it (`CasePolls.TheNextCaseIsNotAnsweredByIt`).
 
 ### A window's size is not measured under the suites' platform
 
