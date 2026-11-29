@@ -430,6 +430,49 @@ TEST_P(StepCodecFidelity, TheValidityMaskReadsBackBitForBit)
     }
 }
 
+// A mask whose bits past each row's width are set in memory - a mask filled by bytes leaves them so - reads back: the
+// step states the samples' bits as they were, and none of the bits that belong to no sample.
+TEST_P(StepCodecFidelity, AMaskWhosePadBitsAreSetInMemoryReadsBack)
+{
+    constexpr std::uint32_t kWidth = 13u;
+    constexpr std::uint32_t kHeight = 5u;
+    an::Result<an::consumer::SessionHold> hold = session().hold();
+    ASSERT_TRUE(hold.hasValue()) << hold.status().message();
+    const std::optional<an::ImageDescriptor> descriptor =
+        an::tests::viewer::describeImage(hold->engine(), an::SampleType::UInt8, kWidth, kHeight,
+                                         an::tests::viewer::Channels::Grey, an::NumericDomain::RawSensorCode);
+    ASSERT_TRUE(descriptor.has_value());
+    an::Result<an::Image<std::uint8_t>> image = an::Image<std::uint8_t>::create(
+        hold->engine(), *descriptor, an::StorageArrangement::Planar, an::StorageInitialization::Zeroed);
+    an::Result<an::ValidityMask> mask = an::ValidityMask::createAllValid(
+        hold->engine(), *an::ImageExtent::create(kWidth, kHeight, 1u, hold->engine().limits()));
+    ASSERT_TRUE(image.hasValue() && mask.hasValue());
+    const std::uint64_t rowBytes = an::packedMaskRowBytes(kWidth);
+    {
+        const auto view = mask->view();
+        ASSERT_TRUE(view.has_value());
+        ASSERT_TRUE(view->setValid(0u, 3u, 2u, false));
+        for (std::uint32_t y = 0u; y < kHeight; ++y)
+        {
+            view->data()[y * view->rowStrideBytes() + rowBytes - 1u] |= static_cast<std::uint8_t>(0xffu);
+        }
+    }
+    an::Result<an::consumer::ImageAsset> asset =
+        an::consumer::ImageAsset::adopt(session(), an::consumer::AnyImage{std::move(*image)}, std::move(*mask));
+    ASSERT_TRUE(asset.hasValue()) << asset.status().message();
+    StepState expected = stepStateOf(*asset);
+    ASSERT_EQ(expected.mask.size(), static_cast<std::size_t>(rowBytes * kHeight));
+    const std::uint8_t samples = an::packedMaskLastByteMask(kWidth);
+    for (std::uint32_t y = 0u; y < kHeight; ++y)
+    {
+        expected.mask[y * rowBytes + rowBytes - 1u] &= samples;
+    }
+
+    const std::optional<an::consumer::ImageAsset> restored = roundTrip(*asset, "pad-bits-set");
+    ASSERT_TRUE(restored.has_value()) << "a mask whose pad bits were set in memory was refused when read";
+    EXPECT_EQ(stepStateOf(*restored).mask, expected.mask) << "a sample's bit changed, or a pad bit was kept";
+}
+
 TEST_P(StepCodecFidelity, AMaskOfManyCardsReadsBackBitForBit)
 {
     // A mask with no pattern to compress, large enough that an XISF image carries it across many of its cards.

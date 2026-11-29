@@ -396,6 +396,9 @@ struct EncodedFrame
             bytes.append(static_cast<char>((word >> shift) & 0xffu));
         }
     }
+    // A bit past a row's width belongs to no sample: it is written clear, whatever the mask holds there in memory, as a
+    // read refuses one that is set.
+    const std::uint8_t samplesOfTheLastByte = an::packedMaskLastByteMask(view->width());
     for (std::uint32_t plane = 0u; plane < view->planeCount(); ++plane)
     {
         for (std::uint32_t y = 0u; y < view->height(); ++y)
@@ -403,6 +406,10 @@ struct EncodedFrame
             const std::uint8_t* const row =
                 view->data() + plane * view->planeStrideBytes() + y * view->rowStrideBytes();
             bytes.append(reinterpret_cast<const char*>(row), static_cast<qsizetype>(rowBytes));
+            if (rowBytes > 0u)
+            {
+                bytes[bytes.size() - 1] = static_cast<char>(row[rowBytes - 1u] & samplesOfTheLastByte);
+            }
         }
     }
     // The fastest level: a mask is long runs of ones where an image is covered, and those cost nothing at any level.
