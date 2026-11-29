@@ -135,7 +135,8 @@ public:
     /// project's: an image that did not open keeps its place for the next opening.
     ///
     /// @return false, with nothing written, with no project open or while an arrangement is being restored - one half
-    ///         restored is not the one to keep; false too when the document could not be written.
+    ///         restored is not the one to keep; false too when the document or the layout's file could not be
+    ///         written.
     bool save();
 
     /// Restores the open project's arrangement. It returns at once; `Hooks::restored` is told when it ends.

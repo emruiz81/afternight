@@ -4533,7 +4533,20 @@ bool ObservatoryWindow::leaveProject()
                      tr("The project can be closed once the run has ended"), QString(), {});
         return false;
     }
-    (void)impl.layout->save();
+    // An arrangement that cannot be kept is asked about first: the project's images closing would lose it.
+    if (!impl.layout->save())
+    {
+        int answer = QMessageBox::No;
+        impl.core.dialogService().messageBoxYesNo(
+            this, tr("Close project"),
+            tr("The arrangement of this project's workspaces could not be kept.\n\nClose the project anyway? It "
+               "opens again as it was last kept."),
+            true, &answer);
+        if (answer != QMessageBox::Yes)
+        {
+            return false;
+        }
+    }
     // Its images close with it, each asked about as Close asks; one the person keeps keeps the project.
     an::ui::shell::closeProjectImages(impl.layout->projectViews());
     const bool left = impl.layout->projectViews().empty();

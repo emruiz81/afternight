@@ -52,6 +52,7 @@
 #include <QMenu>
 #include <QMessageBox>
 #include <QPointer>
+#include <QScopeGuard>
 #include <QPushButton>
 #include <QRect>
 #include <QTemporaryDir>
@@ -847,6 +848,48 @@ TEST_F(ProjectLayout, TasksAreNotSaved)
     ASSERT_NE(window().taskWindow(floatingTask), nullptr);
     EXPECT_EQ(window().taskWindow(floatingTask)->window()->geometry(), taskPlace) << "the layout moved a task's window";
     EXPECT_EQ(views().size(), 2u);
+}
+
+// An arrangement that cannot be kept is asked about before the project's images close: declined, the project and its
+// images stay; agreed to, the project closes as ever.
+TEST_F(ProjectLayout, AnArrangementThatCannotBeKeptIsAskedAboutBeforeTheProjectCloses)
+{
+    const QString folder = makeProject(QStringLiteral("Unkept"));
+    ImageViewControl* const image = openInProject(QStringLiteral("unkept.fits"));
+    ASSERT_NE(image, nullptr);
+    const QPointer<ImageViewControl> guard(image);
+    // The layout's file cannot be written: a folder stands where it goes.
+    const QString layoutPath = ProjectLayoutStore::layoutFilePath(folder);
+    (void)QFile::remove(layoutPath);
+    ASSERT_TRUE(QDir().mkpath(layoutPath));
+    const auto removeTheFolder = qScopeGuard([layoutPath]() { (void)QDir(layoutPath).removeRecursively(); });
+
+    auto declined = std::make_shared<an::tests::app::Answered>();
+    std::shared_ptr<an::tests::app::WindowPoll> poll = an::tests::app::answerWhenShown([declined](QWidget* shown) {
+        auto* const box = qobject_cast<QMessageBox*>(shown);
+        if (box == nullptr || box->button(QMessageBox::No) == nullptr)
+        {
+            return false;
+        }
+        declined->seen = true;
+        declined->title = box->windowTitle();
+        box->button(QMessageBox::No)->click();
+        return true;
+    });
+    closeProject();
+    poll->ended = true;
+    EXPECT_TRUE(declined->seen) << "the project closed and its arrangement was lost, unasked";
+    EXPECT_TRUE(projects().isOpen()) << "a project closed though the person kept it";
+    EXPECT_EQ(projects().currentFolder(), folder);
+    EXPECT_FALSE(guard.isNull()) << "its image closed though the person kept the project";
+
+    auto agreed = std::make_shared<an::tests::app::Answered>();
+    poll = an::tests::app::answerWhenShown(
+        [agreed](QWidget* shown) { return an::tests::app::pressYesOrOk(shown, agreed.get()); });
+    closeProject();
+    poll->ended = true;
+    EXPECT_TRUE(agreed->seen);
+    EXPECT_FALSE(projects().isOpen()) << "agreed to, the project stayed open";
 }
 
 // A project closes with its images, each asked about as Close asks: an image with unsaved changes the person keeps

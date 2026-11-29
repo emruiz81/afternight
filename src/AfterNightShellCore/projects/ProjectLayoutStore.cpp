@@ -297,6 +297,7 @@ bool ProjectLayoutStore::save()
     // The layout first: a document that lists views with a layout that is older places them as far as it knows them.
     const QString layoutPath = layoutFilePath(projects.currentFolder());
     const QByteArray layout = DockHooks::saveLayout();
+    bool layoutKept = true;
     if (layout.isEmpty())
     {
         // The library wrote none: the one kept is of another arrangement, and goes.
@@ -307,8 +308,11 @@ bool ProjectLayoutStore::save()
     {
         LOG_WARNING("The arrangement of the project's workspaces could not be written to '{}'",
                     QDir::toNativeSeparators(layoutPath).toStdString());
+        layoutKept = false;
     }
-    return projects.setWorkspaces(std::move(workspaces), std::move(floating));
+    // The record is written whatever became of the layout's file: what is kept of the arrangement is kept.
+    const bool recorded = projects.setWorkspaces(std::move(workspaces), std::move(floating));
+    return recorded && layoutKept;
 }
 
 bool ProjectLayoutStore::restore()
