@@ -90,9 +90,8 @@ workspace:
 - **Lock Layout**, checked while the layout is locked;
 - **Close Workspace**.
 
-The **Window** menu holds the same commands for the current workspace: the one on screen in the main window, or the
-one whose window you used last. Under them it lists every workspace by its name, the current one checked: choose one
-to go to it.
+The **Window** menu holds the same commands for the current workspace - the one on screen, or the one whose window you
+used last - and lists every workspace, the current one checked: choose one to go to it.
 
 ### Rename a workspace
 
@@ -126,8 +125,7 @@ The only workspace cannot be closed. When no image is left open, Home is shown.
 
 Choose a layout icon, or the same command in the workspace's menu or the **Window** menu. **Group All Images** makes
 every image a tab of one group, **Split All Images** gives each a group of its own, **Fit Images To Window** fits
-each to its group, and **Lock layout** keeps them where they are. Images that float, and other workspaces, stay as
-they are.
+each to its group, and **Lock layout** keeps them where they are.
 
 ### Find the images that float
 
