@@ -263,25 +263,6 @@ controls:
     effect: Deletes this set's registration from the database in the output directory, without asking, and clears the figures from the table.
     enabled: When the table holds a registration and no run works.
     scope: The records of these frames only. The aligned files and the comet files stay.
-  - name: Register
-    kind: button
-    default: ""
-    effect: >-
-      Detects the stars of every frame, solves and corrects frames where those options ask, chooses the reference,
-      matches each frame with it, fits its transform and records the result in `registration_metrics.db` in the output
-      directory. The table then shows what was recorded.
-    enabled: >-
-      With two frames or more and no run working. Without an output directory the run stops at once with an error.
-    tradeoff: >-
-      Each frame is read whole and debayered when it is a mosaic, which costs time and memory. Cancel stops the run,
-      and a stopped run records nothing.
-    scope: Every listed frame, excluded ones too. With **Comet / Asteroid Tracking**, it also writes the comet-aligned files.
-    note: Under the settings, beside **Align**. The two stay in sight while the settings scroll.
-    persistence: >-
-      The record replaces any earlier one of these frames. Changing **Method**, **Transformation**, **Reference** or the
-      reference, **Min Star Pairs**, **Max Stars per Frame**, **Auto-solve unsolved frames**, **Enrich with Gaia
-      catalog**, **Chromatic aberration correction**, a detection setting, the frames, or a switch to or from
-      **Mosaic** makes it out of date, and **Align** waits for a new one.
   - name: Standard / Mosaic / Intersection
     kind: radio
     default: Standard
@@ -312,21 +293,6 @@ controls:
       the same result on every computer.
     scope: Every channel of every aligned frame. A change keeps the registration.
     persistence: Kept for the next task. **Reset** returns **Auto**.
-  - name: Align
-    kind: button
-    default: ""
-    effect: >-
-      Plans the canvas, then reads each included, registered frame, maps every pixel of the canvas back into it through
-      its transform and writes the result as `<name>_reg.fits` in the output directory, in 32-bit floating point.
-    enabled: >-
-      With an output directory, a registration that answers the frames and settings, every frame registered or failed,
-      two included, registered frames, and no run working.
-    tradeoff: >-
-      Time and memory grow with the canvas and the interpolation. Each file holds three channels for a color or
-      debayered frame. A stopped or failed run keeps the files it finished, and the frame it was writing leaves no file.
-    scope: The included, registered frames, in the list's order. Failed and excluded frames are left out.
-    persistence: Replaces a file of the same name without asking. Nothing of the task's settings changes.
-    note: Under the settings, beside **Register**. Its tooltip says what it waits for while it is off.
   - name: Extended Settings...
     kind: button
     default: ""
@@ -349,6 +315,40 @@ controls:
       The dialog starts at the present folder, else at the last folder chosen, else at the first frame's folder. It
       offers existing folders.
     tradeoff: A folder shared by two sets mixes their files, and two sources of one name write one aligned file.
+  - name: Register
+    kind: button
+    default: ""
+    effect: >-
+      Detects the stars of every frame, solves and corrects frames where those options ask, chooses the reference,
+      matches each frame with it, fits its transform and records the result in `registration_metrics.db` in the output
+      directory. The table then shows what was recorded.
+    enabled: >-
+      With two frames or more and no run working. Without an output directory the run stops at once with an error.
+    tradeoff: >-
+      Each frame is read whole and debayered when it is a mosaic, which costs time and memory. Cancel stops the run,
+      and a stopped run records nothing.
+    scope: Every listed frame, excluded ones too. With **Comet / Asteroid Tracking**, it also writes the comet-aligned files.
+    note: Under the settings, beside **Align**. The two stay in sight while the settings scroll.
+    persistence: >-
+      The record replaces any earlier one of these frames. Changing **Method**, **Transformation**, **Reference** or the
+      reference, **Min Star Pairs**, **Max Stars per Frame**, **Auto-solve unsolved frames**, **Enrich with Gaia
+      catalog**, **Chromatic aberration correction**, a detection setting, the frames, or a switch to or from
+      **Mosaic** makes it out of date, and **Align** waits for a new one.
+  - name: Align
+    kind: button
+    default: ""
+    effect: >-
+      Plans the canvas, then reads each included, registered frame, maps every pixel of the canvas back into it through
+      its transform and writes the result as `<name>_reg.fits` in the output directory, in 32-bit floating point.
+    enabled: >-
+      With an output directory, a registration that answers the frames and settings, every frame registered or failed,
+      two included, registered frames, and no run working.
+    tradeoff: >-
+      Time and memory grow with the canvas and the interpolation. Each file holds three channels for a color or
+      debayered frame. A stopped or failed run keeps the files it finished, and the frame it was writing leaves no file.
+    scope: The included, registered frames, in the list's order. Failed and excluded frames are left out.
+    persistence: Replaces a file of the same name without asking. Nothing of the task's settings changes.
+    note: Under the settings, beside **Register**. Its tooltip says what it waits for while it is off.
   - name: Status line
     kind: readout
     default: ""
