@@ -831,6 +831,11 @@ std::string detectHostId()
     return host.empty() ? kUnknownHost : host;
 }
 
+std::string statedMicrocodeVersion(const std::string& reported)
+{
+    return reported.empty() ? std::string(kMicrocodeNotReported) : reported;
+}
+
 std::string currentTimestamp()
 {
     const std::time_t now = std::chrono::system_clock::to_time_t(std::chrono::system_clock::now());
@@ -941,7 +946,7 @@ RunManifest buildRun(const RunOptions& options, const std::vector<ScenarioSpec>&
     run.environment.logicalCores = std::thread::hardware_concurrency();
     run.environment.physicalCores = detectPhysicalCores();
     run.environment.cpuModel = detectCpuModel();
-    run.environment.microcodeVersion = detectMicrocodeVersion();
+    run.environment.microcodeVersion = statedMicrocodeVersion(detectMicrocodeVersion());
     run.environment.numaNodes = detectNumaNodes();
     run.environment.memoryBytes = detectMemoryBytes();
     run.environment.acPower = detectAcPower();
