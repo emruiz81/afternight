@@ -121,7 +121,8 @@ using HomeRecentProbe = std::function<HomeRecentFacts(const QString& path)>;
 [[nodiscard]] AFTERNIGHTCONTROLS_API QString homeFactsText(const HomeRecentFacts& facts);
 
 /// Paints a recent file's picture in a place: the well's colour, and over it the picture - already in the form Night
-/// shows, as its owner's `NightPicture` hands it - scaled to cover the place and cut to its rounded corners.
+/// shows, as its owner's `NightPicture` hands it - scaled to cover the place and cut to its rounded corners and to the
+/// clip the painter already has.
 ///
 /// @param painter where.
 /// @param place the place.

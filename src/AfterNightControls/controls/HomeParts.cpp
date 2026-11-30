@@ -265,7 +265,8 @@ void paintHomePicture(QPainter& painter, const QRectF& place, const QPixmap& sho
     painter.fillPath(shape, tokens().colors.bgWell);
     if (!shown.isNull())
     {
-        painter.setClipPath(shape);
+        // Within the clip the painter has: a tile's picture with square corners stays inside the tile's rounded ones.
+        painter.setClipPath(shape, Qt::IntersectClip);
         const QSizeF size = shown.deviceIndependentSize();
         const qreal scale = (std::max)(place.width() / size.width(), place.height() / size.height());
         const QSizeF covered = size * scale;

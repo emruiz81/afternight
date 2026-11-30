@@ -40,6 +40,9 @@
 #include <QLineEdit>
 #include <QMenu>
 #include <QMimeData>
+#include <QPainter>
+#include <QPainterPath>
+#include <QPixmap>
 #include <QPushButton>
 #include <QSemaphore>
 #include <QThread>
@@ -950,6 +953,7 @@ TEST(HomeContinueRow, TheFeaturedImageFillsTheRow)
     EXPECT_EQ(row.featuredCard()->geometry().height(), row.height());
 }
 
+
 // ---- Recent images and sequences
 
 // For the same list and the same pin, every search keeps the files whose path or name holds it, case aside, and every
@@ -1472,6 +1476,49 @@ TEST(HomeRecentGrid, AClickOnATileOpensItsFile)
     QTest::mouseClick(tileFor(home, files[1]), Qt::LeftButton, Qt::NoModifier, QPoint(20, 20));
     ASSERT_EQ(opened.count(), 1);
     EXPECT_EQ(opened.front().front().toString(), files[1]);
+}
+
+// A picture is painted inside the clip its painter has, not over it: a square picture in a place cut to rounded corners
+// leaves the corners as they were.
+TEST(HomePicture, StaysInsideTheClipItsPainterHas)
+{
+    QImage canvas(64, 64, QImage::Format_ARGB32_Premultiplied);
+    canvas.fill(Qt::transparent);
+    QPixmap picture(32, 32);
+    picture.fill(QColor(255, 0, 0));
+    {
+        QPainter painter(&canvas);
+        QPainterPath rounded;
+        rounded.addRoundedRect(QRectF(canvas.rect()), 16.0, 16.0);
+        painter.setClipPath(rounded);
+        an::ui::paintHomePicture(painter, QRectF(canvas.rect()), picture, 0.0);
+    }
+    EXPECT_EQ(canvas.pixelColor(32, 32), QColor(255, 0, 0)) << "the picture was not painted";
+    for (const QPoint corner : {QPoint(1, 1), QPoint(62, 1), QPoint(1, 62), QPoint(62, 62)})
+    {
+        EXPECT_EQ(canvas.pixelColor(corner).alpha(), 0)
+            << "the picture covers the rounded corner at " << corner.x() << "," << corner.y();
+    }
+}
+
+// A tile's picture fills the tile's top and is cut to the tile's rounded corners: outside them the tile looks the same
+// with its picture as without.
+TEST(HomeRecentGrid, ATilesPictureIsCutToItsRoundedCorners)
+{
+    HomeRecentTile tile(QStringLiteral("C:/recent/corner.fit"));
+    tile.resize(280, tile.sizeHint().height());
+    const QImage without = tile.grab().toImage();
+    QImage picture(96, 64, QImage::Format_ARGB32);
+    picture.fill(QColor(255, 0, 0));
+    tile.setPicture(picture);
+    const QImage with = tile.grab().toImage();
+    ASSERT_EQ(with.size(), without.size());
+    EXPECT_EQ(with.pixelColor(with.width() / 2, 20), QColor(255, 0, 0)) << "the tile shows no picture";
+    for (const QPoint corner : {QPoint(0, 0), QPoint(1, 1), QPoint(with.width() - 1, 0), QPoint(with.width() - 2, 1)})
+    {
+        EXPECT_EQ(with.pixelColor(corner), without.pixelColor(corner))
+            << "the picture covers the tile's rounded corner at " << corner.x() << "," << corner.y();
+    }
 }
 
 // ---- The welcome
