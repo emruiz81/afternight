@@ -461,6 +461,8 @@ ImageListAnalyzerProcess::ImageListAnalyzerProcess(QWidget* parent)
                        {QStringLiteral("Depth"), WorkflowFileColumn::Depth}};
     options.offerMoves = false;
     options.offerOpenInEditor = true;
+    // Its page sets the list in a column beside the preview, too narrow for the standard widths: the columns share it.
+    options.fitColumnsToWidth = true;
     options.busy = [this]() { return busy(); };
     options.stop = windowStopToken();
     m_impl->files = std::make_unique<WorkflowFileList>(

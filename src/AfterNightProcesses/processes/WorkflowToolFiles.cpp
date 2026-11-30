@@ -901,7 +901,14 @@ void WorkflowFileList::rebuildTable()
     {
         writeRow(row);
     }
-    process_utils::applyStandardFileTableColumnWidths(m_widgets.table, 0);
+    if (m_options.fitColumnsToWidth)
+    {
+        m_widgets.table->fitColumnsToWidth(0);
+    }
+    else
+    {
+        process_utils::applyStandardFileTableColumnWidths(m_widgets.table, 0);
+    }
     m_ignoreSelection = false;
 }
 

@@ -330,7 +330,10 @@ controls:
   - name: File
     kind: readout
     default: ""
-    effect: Shows the file's name. Its tooltip gives the full path.
+    effect: >-
+      Shows the file's name, cut in the middle where the column is narrow: the table's columns share its width and it
+      never scrolls sideways, each column as wide as its contents and the name taking what they leave. Its tooltip
+      gives the full path.
     range: Sorted by the name, with capital letters before small ones.
   - name: Date
     kind: readout

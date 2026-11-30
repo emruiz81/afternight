@@ -14,8 +14,13 @@
 #include "processes/ImageListAnalyzerProcess.h"
 #include "processes/ImageRegistrationProcess.h"
 #include "processes/ImageStackingProcess.h"
+#include "processes/WorkflowToolFiles.h"
 
 #include <QAbstractButton>
+#include <QTableWidget>
+#include <QHeaderView>
+#include <QFontMetrics>
+#include <QApplication>
 #include <QLayout>
 #include <QMenuBar>
 #include <QPushButton>
@@ -170,6 +175,55 @@ TEST_F(PageLayout, ImageRegistrationsRunsStayInSight)
         EXPECT_FALSE(settings->isAncestorOf(run)) << run->text().toStdString() << " scrolls with the settings";
         EXPECT_EQ(run->visibleRegion().boundingRect(), run->rect())
             << run->text().toStdString() << " is not whole in sight at the page's least size";
+    }
+}
+
+// The Analyzer's list shows every column within its width and never scrolls sideways: its page sets it in a column
+// beside the preview, too narrow for the widths the other tools' lists give their columns, and the columns after Filter
+// lay past its edge. The columns now share the list's width - each the width its contents need, the file's name what
+// they leave, cut in the middle, its whole path in its tooltip. Under the suites' box font the widths of text are not
+// the interface's, so the sum is held natively alone.
+TEST_F(PageLayout, ImageListAnalyzersListShowsEveryColumn)
+{
+    const StarField field = an::tests::processes::stars::makeStarField(64u, 48u);
+    QStringList paths;
+    for (int index = 0; index < 3; ++index)
+    {
+        const QString path =
+            temporaryPath(QStringLiteral("2023-10-10_00-19-34__21.00_180.00s_000%1_cal.fits").arg(index));
+        ASSERT_TRUE(writeShiftedField(session(), path, field, index * 2.0, index * 1.0, false));
+        paths << path;
+    }
+    PagedTool<ImageListAnalyzerProcess> paged(context(), kImageListAnalyzerTool);
+    ASSERT_NE(paged.tool, nullptr);
+    ASSERT_TRUE(paged.tool->isPresentedAsPage());
+    paged.tool->addItemsNonBlocking(paths);
+    ASSERT_TRUE(pumpUntil(
+        [&paged, &paths]() { return paged.tool->isIdle() && paged.tool->fileList().paths().size() == paths.size(); }));
+    QCoreApplication::processEvents();
+
+    QTableWidget* const table = paged.tool->ui().tableWidget;
+    ASSERT_NE(table, nullptr);
+    QHeaderView* const header = table->horizontalHeader();
+    EXPECT_EQ(table->horizontalScrollBarPolicy(), Qt::ScrollBarAlwaysOff) << "the list scrolls sideways";
+    EXPECT_EQ(table->textElideMode(), Qt::ElideMiddle) << "a file's name is not cut in the middle";
+    EXPECT_EQ(header->sectionResizeMode(0), QHeaderView::Stretch) << "the file's column does not take what is left";
+    for (int column = 1; column < table->columnCount(); ++column)
+    {
+        EXPECT_EQ(header->sectionResizeMode(column), QHeaderView::ResizeToContents) << "column " << column;
+    }
+    const QFontMetrics metrics(QApplication::font());
+    if (metrics.horizontalAdvance(QStringLiteral("iiiiiiiiii")) <
+        metrics.horizontalAdvance(QStringLiteral("WWWWWWWWWW")))
+    {
+        int total = 0;
+        for (int column = 0; column < table->columnCount(); ++column)
+        {
+            total += table->isColumnHidden(column) ? 0 : table->columnWidth(column);
+        }
+        EXPECT_LE(total, table->viewport()->width()) << "the columns run past the list's edge";
+        EXPECT_GE(table->columnWidth(0), metrics.horizontalAdvance(QStringLiteral("2023-10…0000_cal.fits")))
+            << "the file's name is left no room to read";
     }
 }
 
