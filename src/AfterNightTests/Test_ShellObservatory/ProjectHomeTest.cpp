@@ -880,10 +880,17 @@ TEST_F(Storage, TheCompactHistoryDialogFreesWhatItSays)
     QTest::mouseClick(dialog.compactButton(), Qt::LeftButton);
     ASSERT_TRUE(an::tests::app::processEventsUntil([&freed]() { return freed > 0u; }, kWaitMs));
     EXPECT_EQ(freed, said) << "it did not free what it said it frees";
-    EXPECT_EQ(stepFilesOf(image).size(), 1) << "the step files were not removed";
-    const std::optional<an::ui::history::HistoryIndex> index = an::ui::history::readHistoryIndex(directory);
-    ASSERT_TRUE(index.has_value());
-    EXPECT_EQ(index->steps.size(), 1u) << "the index was not rewritten";
+    // The history writes its index on a worker and never waits for it, so the index is rewritten a moment after the
+    // compaction is told: read at once, it listed the three steps about once in twenty runs.
+    EXPECT_TRUE(an::tests::app::processEventsUntil([&image]() { return stepFilesOf(image).size() == 1; }, kWaitMs))
+        << "the step files were not removed";
+    EXPECT_TRUE(an::tests::app::processEventsUntil(
+        [&directory]() {
+            const std::optional<an::ui::history::HistoryIndex> index = an::ui::history::readHistoryIndex(directory);
+            return index.has_value() && index->steps.size() == 1u;
+        },
+        kWaitMs))
+        << "the index was not rewritten";
 }
 
 // The undo history of an image that is no longer the project's - removed from it, or its record given way - is counted
