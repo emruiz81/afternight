@@ -1034,24 +1034,23 @@ void ObservatoryWindow::buildRegions()
             m_impl->projectHome->setViewPicture(QString::fromUtf8(view->getUniqueName()), picture);
         }
     });
-    QObject::connect(
-        impl.projectHome, &ProjectHomePage::storageMeasured, this,
-        [this](const an::ui::shell::ProjectStorageReport& report) {
-            // A heavy history asks once, as its project opens, to be compacted.
-            if (!m_impl->askAboutHistory || !m_impl->core.projects().isOpen())
-            {
-                return;
-            }
-            m_impl->askAboutHistory = false;
-            if (const std::optional<an::ui::shell::HeavyHistoryQuestion> heavy =
-                    an::ui::shell::heavyHistoryQuestion(report, m_impl->core.globalSettings()))
-            {
-                showSnackbar(tr("This project's undo history takes %1")
-                                 .arg(an::ui::homeSizeText(static_cast<qint64>(heavy->bytes))),
-                             tr("more than the %1 GB the settings ask about").arg(heavy->thresholdGb),
-                             tr("Compact history..."), [this]() { openCompactHistory(); });
-            }
-        });
+    QObject::connect(impl.projectHome, &ProjectHomePage::storageMeasured, this,
+                     [this](const an::ui::shell::ProjectStorageReport& report) {
+                         // A heavy history asks once, as its project opens, to be compacted.
+                         if (!m_impl->askAboutHistory || !m_impl->core.projects().isOpen())
+                         {
+                             return;
+                         }
+                         m_impl->askAboutHistory = false;
+                         if (const std::optional<an::ui::shell::HeavyHistoryQuestion> heavy =
+                                 an::ui::shell::heavyHistoryQuestion(report, m_impl->core.globalSettings()))
+                         {
+                             showSnackbar(tr("This project's undo history takes %1")
+                                              .arg(an::ui::homeSizeText(static_cast<qint64>(heavy->bytes))),
+                                          tr("more than the %1 GB the settings ask about").arg(heavy->thresholdGb),
+                                          tr("Compact history..."), [this]() { openCompactHistory(); });
+                         }
+                     });
 
     impl.jobsProjectSubscription =
         impl.core.projects().subscribe([this](const an::ui::shell::ProjectService::Change change) {

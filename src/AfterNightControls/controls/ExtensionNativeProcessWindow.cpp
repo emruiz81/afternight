@@ -2699,36 +2699,35 @@ void ExtensionNativeProcessWindow::onParamActionClicked(const QString& actionId)
                            ProcessMessageTone::Warning);
     });
     const QPointer<ExtensionNativeProcessWindow> guard(this);
-    param_action_callback_(actionId.toStdString(), currentParams(),
-                           [guard, actionId, is_manual_preview_refresh, generation](QCborMap updates) {
-                               // An answer of an asking that was given up sets nothing.
-                               if (!guard || generation != guard->param_action_generation_)
-                               {
-                                   return;
-                               }
-                               ++guard->param_action_generation_;
-                               guard->param_action_pending_ = false;
-                               // An answer is taken whole or not at all, as a description is.
-                               if (const QString problem = guard->param_panel_->valuesProblem(updates);
-                                   !problem.isEmpty())
-                               {
-                                   LOG_WARNING("Native process window: the answer of '{}' was refused: {}",
-                                               actionId.toStdString(), problem.toStdString());
-                                   guard->showProcessMessage(tr("Action answer refused"),
-                                                             QStringLiteral("%1: %2").arg(actionId, problem),
-                                                             ProcessMessageTone::Error);
-                                   updates = QCborMap();
-                               }
-                               guard->applyParamUpdates(updates, QStringLiteral("param_action:%1").arg(actionId));
-                               if (is_manual_preview_refresh)
-                               {
-                                   guard->manual_preview_refresh_generation_ = guard->manual_preview_dirty_generation_;
-                               }
-                               if (updates.isEmpty())
-                               {
-                                   guard->requestFrame();
-                               }
-                           });
+    param_action_callback_(
+        actionId.toStdString(), currentParams(),
+        [guard, actionId, is_manual_preview_refresh, generation](QCborMap updates) {
+            // An answer of an asking that was given up sets nothing.
+            if (!guard || generation != guard->param_action_generation_)
+            {
+                return;
+            }
+            ++guard->param_action_generation_;
+            guard->param_action_pending_ = false;
+            // An answer is taken whole or not at all, as a description is.
+            if (const QString problem = guard->param_panel_->valuesProblem(updates); !problem.isEmpty())
+            {
+                LOG_WARNING("Native process window: the answer of '{}' was refused: {}", actionId.toStdString(),
+                            problem.toStdString());
+                guard->showProcessMessage(tr("Action answer refused"), QStringLiteral("%1: %2").arg(actionId, problem),
+                                          ProcessMessageTone::Error);
+                updates = QCborMap();
+            }
+            guard->applyParamUpdates(updates, QStringLiteral("param_action:%1").arg(actionId));
+            if (is_manual_preview_refresh)
+            {
+                guard->manual_preview_refresh_generation_ = guard->manual_preview_dirty_generation_;
+            }
+            if (updates.isEmpty())
+            {
+                guard->requestFrame();
+            }
+        });
 }
 
 void ExtensionNativeProcessWindow::setSourceView(ImageViewControl* view)

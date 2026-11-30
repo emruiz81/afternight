@@ -301,38 +301,38 @@ void readHomeRecentFile(QObject* context, const QString& path, const QString& th
         return;
     }
     QPointer<QObject> receiver(context);
-    QThreadPool::globalInstance()->start([receiver = std::move(receiver), path, thumbnailPath, pictureSize, probe,
-                                          done]() mutable {
-        QImage picture;
-        if (!thumbnailPath.isEmpty())
-        {
-            QImageReader reader(thumbnailPath);
-            reader.setAutoTransform(true);
-            picture = reader.read();
-            if (!picture.isNull() && pictureSize.isValid() &&
-                (picture.width() > pictureSize.width() || picture.height() > pictureSize.height()))
+    QThreadPool::globalInstance()->start(
+        [receiver = std::move(receiver), path, thumbnailPath, pictureSize, probe, done]() mutable {
+            QImage picture;
+            if (!thumbnailPath.isEmpty())
             {
-                picture = picture.scaled(pictureSize, Qt::KeepAspectRatioByExpanding, Qt::SmoothTransformation);
-            }
-        }
-        const HomeRecentFacts facts = probe ? probe(path) : HomeRecentFacts{};
-        // The context is asked whether it lives on the GUI thread alone, where it is destroyed: the result goes to the
-        // application, which outlives every part, and is dropped there when the context went meanwhile.
-        QCoreApplication* const application = QCoreApplication::instance();
-        if (application == nullptr)
-        {
-            return;
-        }
-        QMetaObject::invokeMethod(
-            application,
-            [receiver = std::move(receiver), done, picture = std::move(picture), facts]() {
-                if (!receiver.isNull())
+                QImageReader reader(thumbnailPath);
+                reader.setAutoTransform(true);
+                picture = reader.read();
+                if (!picture.isNull() && pictureSize.isValid() &&
+                    (picture.width() > pictureSize.width() || picture.height() > pictureSize.height()))
                 {
-                    done(picture, facts);
+                    picture = picture.scaled(pictureSize, Qt::KeepAspectRatioByExpanding, Qt::SmoothTransformation);
                 }
-            },
-            Qt::QueuedConnection);
-    });
+            }
+            const HomeRecentFacts facts = probe ? probe(path) : HomeRecentFacts{};
+            // The context is asked whether it lives on the GUI thread alone, where it is destroyed: the result goes to
+            // the application, which outlives every part, and is dropped there when the context went meanwhile.
+            QCoreApplication* const application = QCoreApplication::instance();
+            if (application == nullptr)
+            {
+                return;
+            }
+            QMetaObject::invokeMethod(
+                application,
+                [receiver = std::move(receiver), done, picture = std::move(picture), facts]() {
+                    if (!receiver.isNull())
+                    {
+                        done(picture, facts);
+                    }
+                },
+                Qt::QueuedConnection);
+        });
 }
 
 } // namespace an::ui

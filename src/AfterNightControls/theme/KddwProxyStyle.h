@@ -14,7 +14,6 @@
 namespace an::ui
 {
 
-
 /// The style of the dock library's tab strips and of a workspace's dock main window.
 ///
 /// Installed on a dock main window, it gives the window the dock palette, which the parts inside the dock area inherit;
