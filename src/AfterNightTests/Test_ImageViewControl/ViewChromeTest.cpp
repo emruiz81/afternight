@@ -904,8 +904,9 @@ TEST_F(ViewHistorySteps, JumpsToAStepAsTheWindowDoes)
 // 3840 x 2160 showing a 6000 x 4000 image at 100 %, with the floating toolbar over the bottom of the view and without
 // it, the two in alternation, the median of nine rounds of twelve frames each. Measured, never asserted, and only when
 // AFTERNIGHT_TEST_TIMINGS=1 asks for it; the budget is a frame under the toolbar within one frame of a 60 Hz display,
-// 16.7 ms. The suites' platform paints every frame whole; the native platform (`QT_QPA_PLATFORM=windows`, the window
-// kept off the screen) moves what was painted where nothing lies over the view, and is the one to read.
+// 16.7 ms, held on the reference hosts (TESTING.md, "A budget is the reference hosts'"). The suites' platform paints
+// every frame whole; the native platform (`QT_QPA_PLATFORM=windows`, the window kept off the screen) moves what was
+// painted where nothing lies over the view, and is the one to read.
 TEST_F(Timing, PanUnderTheFloatingToolbar)
 {
     if (qEnvironmentVariable("AFTERNIGHT_TEST_TIMINGS") != QStringLiteral("1"))
@@ -984,7 +985,8 @@ TEST_F(Timing, PanUnderTheFloatingToolbar)
 // closed polygons of 64 points each, 262,144 points, spread over the whole image, every one labelled) and under none,
 // the two in alternation, the median of nine rounds of twelve frames each. Measured, never asserted, and only when
 // AFTERNIGHT_TEST_TIMINGS=1 asks for it; the budget is a frame under the shapes within one frame of a 60 Hz display,
-// 16.7 ms. The native platform (`QT_QPA_PLATFORM=windows`, the window kept off the screen) is the one to read.
+// 16.7 ms, held on the reference hosts. The native platform (`QT_QPA_PLATFORM=windows`, the window kept off the screen)
+// is the one to read.
 TEST_F(Timing, PanUnderAnExtensionsShapesAtTheirLimits)
 {
     if (qEnvironmentVariable("AFTERNIGHT_TEST_TIMINGS") != QStringLiteral("1"))

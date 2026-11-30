@@ -136,6 +136,13 @@ each beside the snapshot codec in alternation, the median of five rounds, with t
 on an idle machine when a step codec or the engine's writers change, and its figures go where the change is
 reported. A count - calls, repaints, admissions - is exact and is asserted on every run.
 
+**A budget is the reference hosts'.** A time budget of the interface - a frame panned under the floating toolbar or an
+extension's shapes within one frame of a 60 Hz display, 16.7 ms; a history step written in a step codec within 1.5
+times the snapshot's write - is held on the reference hosts a gate reads it on: the Windows desktop
+(`bench-windows`, [BENCHMARKS.md](BENCHMARKS.md)) and the gate's Linux reference. A figure measured on another host is
+recorded with the host's name and not held: a 4-core laptop paints a 3840 x 2160 frame in about twice their time and
+compresses on 4 cores, and its overrun is the host's, not the interface's.
+
 Two cases of `Test_ImageIntegration` write files for a person to look at, and are skipped unless
 `AFTERNIGHT_WRITE_REPORT_SAMPLES` names the folder to write them into: `ReportSamples.*` writes the Image Integration
 report of every scenario the report's suites build, in both of its forms, and `ReportChartSamples.*` a page of every
