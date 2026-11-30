@@ -68,6 +68,10 @@
 #include <QThread>
 #include <QtTest/QTest>
 
+#include <AfterNightConsumerRuntime/EngineSession.h>
+
+#include <AfterNightConsumerRuntime/OperationScope.h>
+
 #include <gtest/gtest.h>
 
 #include <algorithm>
@@ -455,6 +459,51 @@ TEST_F(ProjectHome, ARowIsMadeOnceForItsImage)
     }
     EXPECT_EQ(names,
               (QStringList{QStringLiteral("first.fits"), QStringLiteral("second.fits"), QStringLiteral("third.fits")}));
+}
+
+// A file read while every thread of the session is held shows when it changed but not its size, which the session
+// would not read: the page reads it again a little later, so the size shows once the session has room though nothing
+// refreshes the page. It stayed blank until the next refresh, and a case waiting for the sizes failed when it read
+// while the session was busy.
+TEST_F(ProjectHome, AnImageReadWhileTheSessionIsBusyShowsItsSizeOnceItHasRoom)
+{
+    (void)makeProject(QStringLiteral("Busy read"));
+    openFile(writeImage(QStringLiteral("busy-read/busy.fits"), 0.4f));
+    settleProjects();
+    ASSERT_TRUE(an::tests::app::processEventsUntil(
+        []() {
+            const an::consumer::AdmissionSnapshot now = session().admission();
+            return now.previewThreads == 0u && now.otherThreads == 0u;
+        },
+        kWaitMs))
+        << "the session never came to rest";
+    std::optional<an::consumer::OperationScope> held;
+    {
+        an::Result<an::consumer::OperationScope> admitted = session().tryAdmit(
+            an::consumer::OperationRequest{.purpose = an::consumer::OperationPurpose::Apply, .maxConcurrency = 0u});
+        ASSERT_TRUE(admitted.hasValue()) << admitted.status().message();
+        held.emplace(std::move(*admitted));
+    }
+    ASSERT_EQ(session().admission().otherThreads, session().admission().width) << "a thread of the session is free";
+
+    ASSERT_TRUE(showProjectHome());
+    ASSERT_TRUE(an::tests::app::processEventsUntil(
+        []() {
+            const std::vector<ProjectHomePage::ImageRow> rows = page().imageRows();
+            return rows.size() == 1u && !rows.front().modified.isEmpty();
+        },
+        kWaitMs))
+        << "the file was not read";
+    EXPECT_TRUE(page().imageRows().front().dimensions.isEmpty()) << "the busy session read the file's size";
+
+    held.reset();
+    EXPECT_TRUE(an::tests::app::processEventsUntil(
+        []() {
+            const std::vector<ProjectHomePage::ImageRow> rows = page().imageRows();
+            return rows.size() == 1u && !rows.front().dimensions.isEmpty();
+        },
+        kWaitMs))
+        << "the size the busy session left unread never showed";
 }
 
 // The images' rows keep their own height however much room the page has: the card reaches down as far as the column

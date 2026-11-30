@@ -2896,7 +2896,10 @@ tiles are. Both are paid for once: a measurement reads the whole folder and the 
 project's opening brings, so one measurement is under way at a time and the refreshes asked meanwhile are one more
 after it; and a row of the images' table is made once for its image and kept while the image is the project's, so a
 file read, a refresh or the storage landing changes what rows say and not the rows - remaking every row whenever one
-row's file was read made a project's opening cost the square of its images. `Clean intermediate files...`, on the
+row's file was read made a project's opening cost the square of its images. A file read while the session was busy
+says when it changed and not its size, which the session would not read: it is read again a little later, a dozen
+times at most and each wait longer, so the size shows once the session has room though nothing refreshes the page
+(`ProjectHomePage::readImageFacts`). `Clean intermediate files...`, on the
 Storage card, is offered while the storage shown counts such frames:
 the window asks first, saying what is freed - the report's own figure - and then has the service remove them
 (`ObservatoryWindow::cleanIntermediateFiles`); nothing is removed while an integration runs, which reads and writes

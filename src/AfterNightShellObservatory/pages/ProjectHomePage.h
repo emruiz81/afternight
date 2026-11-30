@@ -218,6 +218,10 @@ private:
     void showImageRow(std::size_t index);
     /// Shows in its rows what was read of a file.
     void showImageFacts(const QString& path);
+    /// Reads what an image's file is off the GUI thread - its picture, its size and when it changed - unless it was
+    /// read this showing. A read that found the file and not its size, which a busy session refuses, is made again a
+    /// little later.
+    void readImageFacts(const QString& path);
     /// Asks for a measurement of the storage, or for one more once the one under way has landed.
     void measureStorage();
     void rebuildIntegrations();

@@ -59,6 +59,13 @@ constexpr char kContext[] = "an::ui::observatory::ProjectHomePage";
 /// How long after the last keystroke the notes are written.
 constexpr int kNotesSaveDelayMs = 500;
 
+/// How a read of a file whose size a busy session refused is made again: first after a quarter of a second, each wait
+/// twice the one before up to four seconds, a dozen times at most - a file whose size cannot be read is not read for
+/// ever.
+constexpr int kFactsRetryFirstMs = 250;
+constexpr int kFactsRetryLastMs = 4000;
+constexpr int kFactsTries = 12;
+
 QString translated(const char* text)
 {
     return QCoreApplication::translate(kContext, text);
@@ -527,6 +534,8 @@ struct ProjectHomePage::Impl
     /// The files read since the page was last refreshed: each is read once a showing, and a read that found nothing
     /// is tried again at the next rebuild.
     std::set<QString> factsAsked;
+    /// How many times each file whose size a busy session refused was read again since its size was last read.
+    std::map<QString, int> factsTries;
     std::map<QString, QImage> pictures;
 
     SectionCard* integrationsCard = nullptr;
@@ -812,6 +821,7 @@ void ProjectHomePage::refresh()
     rebuildHeader();
     // What the images' files are is read again: one saved since the page last read it shows what it is now.
     impl.factsAsked.clear();
+    impl.factsTries.clear();
     rebuildImages();
     rebuildIntegrations();
     loadNotes();
@@ -1224,37 +1234,7 @@ void ProjectHomePage::rebuildImages()
 
         // What the file is, read off the GUI thread once a showing: its picture, its size and when it changed. What was
         // read before stays shown until the new read lands.
-        if (!impl.factsAsked.contains(image.path))
-        {
-            impl.factsAsked.insert(image.path);
-            if (impl.facts.find(image.path) == impl.facts.end())
-            {
-                impl.facts[image.path] = an::ui::HomeRecentFacts{};
-            }
-            const QString path = image.path;
-            const QPointer<ProjectHomePage> self(this);
-            an::ui::readHomeRecentFile(
-                this, path, an::ui::homeThumbnailPath(path),
-                QSize(parts::kProjectImagePictureWidth * 2, parts::kProjectImagePictureHeight * 2),
-                an::ui::HomeRecentProbe(&an::ui::probeHomeRecentFile),
-                [self, path](const QImage& picture, const an::ui::HomeRecentFacts& read) {
-                    if (!self)
-                    {
-                        return;
-                    }
-                    self->m_impl->facts[path] = read;
-                    if (!read.size.isValid() && !read.modified.isValid())
-                    {
-                        // Nothing was read - the file is not there, or not yet whole: it is read again next time.
-                        self->m_impl->factsAsked.erase(path);
-                    }
-                    if (!picture.isNull())
-                    {
-                        self->m_impl->pictures[path] = picture;
-                    }
-                    self->showImageFacts(path);
-                });
-        }
+        readImageFacts(image.path);
     }
     for (auto& [imageId, gone] : held)
     {
@@ -1349,6 +1329,72 @@ void ProjectHomePage::showImageRow(const std::size_t index)
     line.state->setText(row.state);
     line.modified->setText(row.modified);
     impl.imageRows[index] = std::move(row);
+}
+
+void ProjectHomePage::readImageFacts(const QString& path)
+{
+    Impl& impl = *m_impl;
+    if (impl.factsAsked.contains(path))
+    {
+        return;
+    }
+    impl.factsAsked.insert(path);
+    if (impl.facts.find(path) == impl.facts.end())
+    {
+        impl.facts[path] = an::ui::HomeRecentFacts{};
+    }
+    const QPointer<ProjectHomePage> self(this);
+    an::ui::readHomeRecentFile(
+        this, path, an::ui::homeThumbnailPath(path),
+        QSize(parts::kProjectImagePictureWidth * 2, parts::kProjectImagePictureHeight * 2),
+        an::ui::HomeRecentProbe(&an::ui::probeHomeRecentFile),
+        [self, path](const QImage& picture, const an::ui::HomeRecentFacts& read) {
+            if (!self)
+            {
+                return;
+            }
+            Impl& landed = *self->m_impl;
+            landed.facts[path] = read;
+            if (!read.size.isValid() && !read.modified.isValid())
+            {
+                // Nothing was read - the file is not there, or not yet whole: it is read again next time.
+                landed.factsAsked.erase(path);
+            }
+            else if (!read.size.isValid() && !read.frameCount.has_value())
+            {
+                // The file is there and its size was not read: the session was busy. It is read again a little later,
+                // so the size shows once the session has room though nothing refreshes the page.
+                int& tries = landed.factsTries[path];
+                if (tries < kFactsTries)
+                {
+                    const int wait = (std::min)(kFactsRetryLastMs, kFactsRetryFirstMs << (std::min)(tries, 4));
+                    ++tries;
+                    QTimer::singleShot(wait, self.data(), [self, path]() {
+                        if (!self)
+                        {
+                            return;
+                        }
+                        const std::map<QString, Impl::ImageLine>& lines = self->m_impl->imageLines;
+                        if (std::none_of(lines.begin(), lines.end(),
+                                         [&path](const auto& line) { return line.second.path == path; }))
+                        {
+                            return;
+                        }
+                        self->m_impl->factsAsked.erase(path);
+                        self->readImageFacts(path);
+                    });
+                }
+            }
+            else
+            {
+                landed.factsTries.erase(path);
+            }
+            if (!picture.isNull())
+            {
+                landed.pictures[path] = picture;
+            }
+            self->showImageFacts(path);
+        });
 }
 
 void ProjectHomePage::showImageFacts(const QString& path)
