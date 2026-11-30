@@ -123,6 +123,16 @@ struct RecordedKeys
                 }
                 continue;
             }
+            // The window's Del is the platform's Delete keys: recorded where they are the Del key alone, they are Del
+            // and Ctrl+D under X11.
+            if (keys == QStringLiteral("Del"))
+            {
+                for (const QKeySequence& binding : QKeySequence::keyBindings(QKeySequence::Delete))
+                {
+                    found.push_back(RecordedKeys{binding, ofTheWindow});
+                }
+                continue;
+            }
             found.push_back(RecordedKeys{QKeySequence::fromString(keys, QKeySequence::PortableText), ofTheWindow});
         }
     }

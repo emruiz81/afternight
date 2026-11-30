@@ -44,7 +44,8 @@ inline void expectTheLookOfAKeptWindow(const QWidget& opened)
     EXPECT_TRUE(problems.isEmpty()) << problems.join(QStringLiteral("\n  ")).toStdString();
     if (an::tests::look::screenHolds(opened))
     {
-        EXPECT_EQ(an::tests::look::standsOutOfItsScreen(opened), QString());
+        const QString out = an::tests::look::standsOutOfItsScreen(opened);
+        EXPECT_TRUE(out.isEmpty()) << out.toStdString();
     }
 }
 

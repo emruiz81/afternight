@@ -191,7 +191,8 @@ TEST_F(WindowLook, AMessageBox)
             EXPECT_EQ(row.back(), box->button(QMessageBox::Yes));
             if (an::tests::look::screenHolds(*box))
             {
-                EXPECT_EQ(an::tests::look::standsOutOfItsScreen(*box), QString());
+                const QString out = an::tests::look::standsOutOfItsScreen(*box);
+                EXPECT_TRUE(out.isEmpty()) << out.toStdString();
             }
             box->reject();
         });
