@@ -14,6 +14,7 @@
 #include "controls/CatalogAnnotationDisplayModule.h"
 #include "controls/CoordinateGridDisplayModule.h"
 #include "controls/DistortionMapDisplayModule.h"
+#include "components/AnAstrometryCard.h"
 #include "controls/ImageViewCompanions.h"
 #include "controls/ImageViewControl.h"
 #include "controls/annotation/AnnotationLayout.h"
@@ -37,6 +38,7 @@
 #include <algorithm>
 #include <cstdint>
 #include <memory>
+#include <type_traits>
 #include <optional>
 #include <span>
 #include <string>
@@ -314,6 +316,20 @@ protected:
 };
 
 } // namespace
+
+// The readout's Astrometry card's chips and the overlays a view draws are two types of their own, so one unit names
+// both: they were two enumerations of one name in one namespace, `an::ui::AstrometryOverlay`, each with enumerators of
+// its own - a unit that included both headers did not compile, and two that included one each named one type twice,
+// with two meanings, across the library's interface.
+static_assert(!std::is_same_v<an::ui::AstrometryChip, an::ui::AstrometryOverlay>);
+static_assert(an::ui::kAstrometryChips == 5u);
+
+TEST(AstrometryNames, TheCardsChipsAndTheViewsOverlaysAreTypesOfTheirOwn)
+{
+    EXPECT_NE(static_cast<int>(an::ui::AstrometryChip::Grid), static_cast<int>(an::ui::AstrometryChip::SipMap));
+    EXPECT_NE(static_cast<int>(an::ui::AstrometryOverlay::DetectedStars),
+              static_cast<int>(an::ui::AstrometryOverlay::CatalogAnnotations));
+}
 
 TEST(AstrometryOverlayGeometry, AnEnginePixelCoordinateIsDrawnAtItsScaledPosition)
 {

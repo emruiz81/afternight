@@ -208,7 +208,7 @@ struct Measured
 }
 
 /// The view's actions each overlay chip is bound to, by their object names.
-constexpr std::array<const char*, an::ui::kAstrometryOverlays> kOverlayActions{
+constexpr std::array<const char*, an::ui::kAstrometryChips> kOverlayActions{
     "astrometryGridAction", "astrometryAnnotationsAction", "astrometryStarLabelsAction",
     "astrometryDetectedStarsAction", "astrometrySipMapAction"};
 
@@ -664,9 +664,9 @@ struct ReadoutController::Impl
         }
         an::ui::AnAstrometryCard* const card = column->astrometryCard();
         ImageViewControl* const shown = view.data();
-        for (std::size_t index = 0u; index < an::ui::kAstrometryOverlays; ++index)
+        for (std::size_t index = 0u; index < an::ui::kAstrometryChips; ++index)
         {
-            card->bindOverlay(static_cast<an::ui::AstrometryOverlay>(index),
+            card->bindOverlay(static_cast<an::ui::AstrometryChip>(index),
                               shown != nullptr ? shown->findChild<QAction*>(QString::fromLatin1(kOverlayActions[index]))
                                                : nullptr);
         }

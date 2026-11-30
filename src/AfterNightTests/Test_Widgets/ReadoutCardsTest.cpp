@@ -565,9 +565,9 @@ TEST(AstrometryCard, SolvedItReadsOutTheSolutionAndOffersItsTools)
     EXPECT_EQ(cells[3].unit, QStringLiteral("deg"));
     const QStringList chips{QStringLiteral("Grid"), QStringLiteral("Annotations"), QStringLiteral("Star labels"),
                             QStringLiteral("Detected stars"), QStringLiteral("SIP map")};
-    for (std::size_t index = 0u; index < an::ui::kAstrometryOverlays; ++index)
+    for (std::size_t index = 0u; index < an::ui::kAstrometryChips; ++index)
     {
-        an::ui::AnChip* chip = card.overlayChip(static_cast<an::ui::AstrometryOverlay>(index));
+        an::ui::AnChip* chip = card.overlayChip(static_cast<an::ui::AstrometryChip>(index));
         EXPECT_EQ(chip->text(), chips[static_cast<int>(index)]);
         EXPECT_TRUE(chip->isCheckable());
         EXPECT_TRUE(chip->isVisible());
@@ -593,7 +593,7 @@ TEST(AstrometryCard, NotSolvedItSaysSoAndOffersPlateSolve)
     EXPECT_TRUE(card.unsolvedText()->isVisible());
     EXPECT_EQ(card.unsolvedText()->text(), QStringLiteral("No astrometric solution"));
     EXPECT_FALSE(card.readouts()->isVisible());
-    EXPECT_FALSE(card.overlayChip(an::ui::AstrometryOverlay::Grid)->isVisible());
+    EXPECT_FALSE(card.overlayChip(an::ui::AstrometryChip::Grid)->isVisible());
     EXPECT_TRUE(card.plateSolveButton()->isVisible());
     EXPECT_FALSE(card.annotateButton()->isVisible());
     EXPECT_FALSE(card.infoButton()->isVisible());
@@ -605,11 +605,11 @@ TEST(AstrometryCard, EachChipTogglesItsOverlayAndFollowsTheAction)
 {
     an::ui::AnAstrometryCard card;
     card.setReadout(solvedReadout());
-    an::ui::AnChip* grid = card.overlayChip(an::ui::AstrometryOverlay::Grid);
+    an::ui::AnChip* grid = card.overlayChip(an::ui::AstrometryChip::Grid);
     EXPECT_FALSE(grid->isEnabled());
     QAction drawsTheGrid;
     drawsTheGrid.setCheckable(true);
-    card.bindOverlay(an::ui::AstrometryOverlay::Grid, &drawsTheGrid);
+    card.bindOverlay(an::ui::AstrometryChip::Grid, &drawsTheGrid);
     EXPECT_TRUE(grid->isEnabled());
     EXPECT_FALSE(grid->isChecked());
 
@@ -617,7 +617,7 @@ TEST(AstrometryCard, EachChipTogglesItsOverlayAndFollowsTheAction)
     grid->click();
     EXPECT_TRUE(drawsTheGrid.isChecked());
     ASSERT_EQ(toggled.count(), 1);
-    EXPECT_EQ(toggled.at(0).at(0).toInt(), static_cast<int>(an::ui::AstrometryOverlay::Grid));
+    EXPECT_EQ(toggled.at(0).at(0).toInt(), static_cast<int>(an::ui::AstrometryChip::Grid));
     EXPECT_TRUE(toggled.at(0).at(1).toBool());
 
     drawsTheGrid.toggle();
@@ -627,11 +627,11 @@ TEST(AstrometryCard, EachChipTogglesItsOverlayAndFollowsTheAction)
     QAction other;
     other.setCheckable(true);
     other.setChecked(true);
-    card.bindOverlay(an::ui::AstrometryOverlay::Grid, &other);
+    card.bindOverlay(an::ui::AstrometryChip::Grid, &other);
     EXPECT_TRUE(grid->isChecked());
     drawsTheGrid.toggle();
     EXPECT_TRUE(grid->isChecked()) << "the chip follows only the action it is bound to";
-    card.bindOverlay(an::ui::AstrometryOverlay::Grid, nullptr);
+    card.bindOverlay(an::ui::AstrometryChip::Grid, nullptr);
     EXPECT_FALSE(grid->isEnabled());
 }
 
@@ -644,14 +644,14 @@ TEST(AstrometryCard, AnOverlayTickedInTheSettingsMenuIsToldAsItsChipsClickIs)
     QMenu settings;
     QAction* const drawsTheGrid = settings.addAction(QStringLiteral("Equatorial Grid"));
     drawsTheGrid->setCheckable(true);
-    card.bindOverlay(an::ui::AstrometryOverlay::Grid, drawsTheGrid);
+    card.bindOverlay(an::ui::AstrometryChip::Grid, drawsTheGrid);
     card.setSettingsMenu(&settings);
     QSignalSpy toggled(&card, &an::ui::AnAstrometryCard::overlayToggled);
 
     drawsTheGrid->trigger();
-    EXPECT_TRUE(card.overlayChip(an::ui::AstrometryOverlay::Grid)->isChecked());
+    EXPECT_TRUE(card.overlayChip(an::ui::AstrometryChip::Grid)->isChecked());
     ASSERT_EQ(toggled.count(), 1);
-    EXPECT_EQ(toggled.at(0).at(0).toInt(), static_cast<int>(an::ui::AstrometryOverlay::Grid));
+    EXPECT_EQ(toggled.at(0).at(0).toInt(), static_cast<int>(an::ui::AstrometryChip::Grid));
     EXPECT_TRUE(toggled.at(0).at(1).toBool());
 
     drawsTheGrid->trigger();
@@ -660,7 +660,7 @@ TEST(AstrometryCard, AnOverlayTickedInTheSettingsMenuIsToldAsItsChipsClickIs)
 
     drawsTheGrid->toggle();
     EXPECT_EQ(toggled.count(), 2) << "a shortcut's toggle tells nothing";
-    card.bindOverlay(an::ui::AstrometryOverlay::Grid, nullptr);
+    card.bindOverlay(an::ui::AstrometryChip::Grid, nullptr);
     drawsTheGrid->trigger();
     EXPECT_EQ(toggled.count(), 2) << "an action no longer bound tells nothing";
 }
@@ -843,8 +843,8 @@ TEST(ReadoutColumn, ASolvedAstrometryCardShowsEveryRowWhole)
                 return QRect(widget.mapTo(&column, QPoint(0, 0)), widget.size());
             };
             const QRect readouts = placed(*card.readouts());
-            const QRect firstChip = placed(*card.overlayChip(an::ui::AstrometryOverlay::Grid));
-            const QRect lastChip = placed(*card.overlayChip(an::ui::AstrometryOverlay::SipMap));
+            const QRect firstChip = placed(*card.overlayChip(an::ui::AstrometryChip::Grid));
+            const QRect lastChip = placed(*card.overlayChip(an::ui::AstrometryChip::SipMap));
             const QRect plateSolve = placed(*card.plateSolveButton());
             const QRect info = placed(*card.infoButton());
             const QRect whole = placed(card);
@@ -1231,7 +1231,7 @@ TEST(ReadoutColumn, PaintsNoGreenOrBlueAtNight)
         QAction grid;
         grid.setCheckable(true);
         grid.setChecked(true);
-        column.astrometryCard()->bindOverlay(an::ui::AstrometryOverlay::Grid, &grid);
+        column.astrometryCard()->bindOverlay(an::ui::AstrometryChip::Grid, &grid);
         column.imageCard()->setFacts(an::ui::ImageFactsReadout{.dimensions = QStringLiteral("4432 × 3840"),
                                                                .format = QStringLiteral("16 bit unsigned integer"),
                                                                .sizeInMemory = QStringLiteral("97.38 MB"),

@@ -851,11 +851,11 @@ TEST_F(AstrometryCard, EachChipTogglesItsOverlayOnTheViewAndFollowsItsShortcut)
     ASSERT_NE(overlays, nullptr);
     an::ui::AnAstrometryCard& card = *m_column->astrometryCard();
     EXPECT_EQ(card.settingsMenu(), view->findChild<QMenu*>(QStringLiteral("astrometrySettingsMenu")));
-    for (std::size_t index = 0u; index < an::ui::kAstrometryOverlays; ++index)
+    for (std::size_t index = 0u; index < an::ui::kAstrometryChips; ++index)
     {
-        EXPECT_TRUE(card.overlayChip(static_cast<an::ui::AstrometryOverlay>(index))->isEnabled()) << index;
+        EXPECT_TRUE(card.overlayChip(static_cast<an::ui::AstrometryChip>(index))->isEnabled()) << index;
     }
-    an::ui::AnChip* chip = card.overlayChip(an::ui::AstrometryOverlay::Grid);
+    an::ui::AnChip* chip = card.overlayChip(an::ui::AstrometryChip::Grid);
     const bool gridWas = grid->isChecked();
     overlays->setChecked(false);
     if (gridWas)
@@ -891,7 +891,7 @@ TEST_F(AstrometryCard, AnOverlayTickedInTheSettingsMenuTurnsTheOverlaysOnAsItsCh
     // A click on the menu's entry triggers it.
     grid->trigger();
     EXPECT_TRUE(grid->isChecked());
-    EXPECT_TRUE(card.overlayChip(an::ui::AstrometryOverlay::Grid)->isChecked());
+    EXPECT_TRUE(card.overlayChip(an::ui::AstrometryChip::Grid)->isChecked());
     EXPECT_TRUE(overlays->isChecked()) << "an overlay turned on shows only while the view draws its overlays";
 
     grid->trigger();

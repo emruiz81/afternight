@@ -1070,6 +1070,11 @@ sources Test_ControlsAstrometry
     unit     src/AfterNightTests/Test_ControlsAstrometry/SpccCatalogSettingsTest.cpp
     unit     src/AfterNightTests/Test_ControlsAstrometry/main.cpp
     unit     src/AfterNightTests/Test_ControlsAstrometry/WindowLookTest.cpp
+    header   src/AfterNightControls/components/AnAstrometryCard.h
+    header   src/AfterNightControls/components/AnReadoutCard.h
+    header   src/AfterNightControls/components/ReadoutFigures.h
+    header   src/AfterNightControls/controls/ImageStatisticsFigures.h
+    header   src/AfterNightControls/widgets/HistogramDisplayData.h
     header   src/AfterNightPlatform/include/AfterNightPlatform/Sha256.h
     header   src/AfterNightTests/Test_ControlsAstrometry/AstrometryTestSupport.h
     header   src/AfterNightTests/Test_ControlsAstrometry/SolvableField.h

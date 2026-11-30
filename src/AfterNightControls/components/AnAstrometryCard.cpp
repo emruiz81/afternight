@@ -33,7 +33,7 @@ struct OverlaySpec
     const char* tip;
 };
 
-constexpr std::array<OverlaySpec, kAstrometryOverlays> kOverlays{{
+constexpr std::array<OverlaySpec, kAstrometryChips> kOverlays{{
     {"Grid", "Equatorial grid (Ctrl+1)"},
     {"Annotations", "Deep-sky annotations (Ctrl+2)"},
     {"Star labels", "Star labels (Ctrl+3)"},
@@ -73,7 +73,7 @@ AnAstrometryCard::AnAstrometryCard(QWidget* parent) : AnReadoutCard(tr("Astromet
     keepLayout(flow);
     flow->setContentsMargins(0, 0, 0, 0);
     flow->setSpacing(parts::kChipGap);
-    for (std::size_t index = 0u; index < kAstrometryOverlays; ++index)
+    for (std::size_t index = 0u; index < kAstrometryChips; ++index)
     {
         auto* chip = new AnChip(tr(kOverlays[index].text), m_chips);
         chip->setCheckable(true);
@@ -143,7 +143,7 @@ const AstrometryReadout& AnAstrometryCard::readout() const noexcept
     return m_readout;
 }
 
-void AnAstrometryCard::bindOverlay(const AstrometryOverlay overlay, QAction* action)
+void AnAstrometryCard::bindOverlay(const AstrometryChip overlay, QAction* action)
 {
     const auto index = static_cast<std::size_t>(overlay);
     Binding& binding = m_bindings[index];
@@ -182,7 +182,7 @@ QMenu* AnAstrometryCard::settingsMenu() const
     return m_settingsMenu.data();
 }
 
-AnChip* AnAstrometryCard::overlayChip(const AstrometryOverlay overlay) const
+AnChip* AnAstrometryCard::overlayChip(const AstrometryChip overlay) const
 {
     return m_chip[static_cast<std::size_t>(overlay)];
 }

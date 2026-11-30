@@ -32,8 +32,9 @@ class AnIconButton;
 class AnReadoutGrid;
 class AnReadoutText;
 
-/// An overlay of the solution a chip turns on or off, in the chips' order.
-enum class AstrometryOverlay : std::uint8_t
+/// A chip of the card: the overlay of the solution it turns on or off, in the chips' order. Not the overlays a view
+/// draws (`AstrometryOverlay`, `controls/ImageViewCompanions.h`), which are other overlays in another order.
+enum class AstrometryChip : std::uint8_t
 {
     Grid,
     Annotations,
@@ -42,8 +43,8 @@ enum class AstrometryOverlay : std::uint8_t
     SipMap
 };
 
-/// How many overlays there are.
-inline constexpr std::size_t kAstrometryOverlays = 5u;
+/// How many chips there are.
+inline constexpr std::size_t kAstrometryChips = 5u;
 
 /// The Astrometry card. Solved, it reads out the field centre's RA and Dec, the scale and the rotation; a chip for each
 /// overlay - Grid, Annotations, Star labels, Detected stars, SIP map - each a toggle bound to the action that draws it
@@ -64,13 +65,13 @@ public:
     /// Binds an overlay's chip to the action that draws the overlay: the chip shows the action's state and a click
     /// toggles the action; the action triggered - its entry in the settings menu clicked - is told as the chip's click
     /// is. Null leaves the chip disabled.
-    void bindOverlay(AstrometryOverlay overlay, QAction* action);
+    void bindOverlay(AstrometryChip overlay, QAction* action);
 
     /// The menu the header's tool opens - the view's astrometry settings; null disables the tool.
     void setSettingsMenu(QMenu* menu);
     [[nodiscard]] QMenu* settingsMenu() const;
 
-    [[nodiscard]] AnChip* overlayChip(AstrometryOverlay overlay) const;
+    [[nodiscard]] AnChip* overlayChip(AstrometryChip overlay) const;
     [[nodiscard]] AnIconButton* settingsButton() const noexcept;
     [[nodiscard]] QPushButton* plateSolveButton() const noexcept;
     [[nodiscard]] QPushButton* annotateButton() const noexcept;
@@ -101,8 +102,8 @@ private:
     AnReadoutGrid* m_grid = nullptr;
     AnReadoutText* m_unsolved = nullptr;
     QWidget* m_chips = nullptr;
-    std::array<AnChip*, kAstrometryOverlays> m_chip{};
-    std::array<Binding, kAstrometryOverlays> m_bindings{};
+    std::array<AnChip*, kAstrometryChips> m_chip{};
+    std::array<Binding, kAstrometryChips> m_bindings{};
     QWidget* m_solvedButtons = nullptr;
     QPushButton* m_plateSolve = nullptr;
     QPushButton* m_annotate = nullptr;
