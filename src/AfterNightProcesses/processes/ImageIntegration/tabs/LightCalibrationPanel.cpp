@@ -24,6 +24,8 @@
 #include <QMenu>
 #include <QMessageBox>
 #include <QPushButton>
+#include <QScopeGuard>
+#include <QScopedValueRollback>
 #include <QToolButton>
 #include <QVBoxLayout>
 #include <QTableWidgetItem>
@@ -845,17 +847,10 @@ void LightCalibrationPanel::setupUi()
     QObject::connect(m_model, &IntegrationDataModel::selectionChanged, this,
                      &LightCalibrationPanel::onModelSelectionChanged);
     QObject::connect(m_table, &QTableWidget::itemSelectionChanged, this, [this]() {
+        // The button follows every selection of the table, a row the panel selects itself among them.
+        updateCalibrationSettingsButton();
         if (m_ignoreSelectionChange)
             return;
-
-        if (m_calibrationSettingsButton)
-        {
-            const bool hasSelection = selectedGroupFromTable(m_table).has_value();
-            m_calibrationSettingsButton->setEnabled(hasSelection);
-            m_calibrationSettingsButton->setToolTip(hasSelection
-                                                        ? tr("Edit calibration settings for the selected light group")
-                                                        : tr("Select a light group to edit calibration settings."));
-        }
 
         auto selected = m_table->selectionModel()->selectedRows();
         if (!selected.isEmpty())
@@ -1181,33 +1176,46 @@ void LightCalibrationPanel::setHighlightedGroupKeys(const QSet<GroupKey>& keys)
 
 void LightCalibrationPanel::onModelSelectionChanged()
 {
+    selectTheModelsGroup();
+}
+
+void LightCalibrationPanel::selectTheModelsGroup()
+{
+    if (!m_table || !m_model)
+    {
+        return;
+    }
+    const QScopedValueRollback<bool> ignoring(m_ignoreSelectionChange, true);
     const auto& keys = m_model->selectedGroupKeys();
     if (keys.empty())
     {
-        if (m_table)
-        {
-            m_ignoreSelectionChange = true;
-            m_table->clearSelection();
-            m_ignoreSelectionChange = false;
-        }
+        m_table->clearSelection();
         return;
     }
-
-    GroupKey targetKey = keys.front();
-    if (m_table)
+    const QString target = keys.front().toString();
+    for (int i = 0; i < m_table->rowCount(); ++i)
     {
-        m_ignoreSelectionChange = true;
-        for (int i = 0; i < m_table->rowCount(); ++i)
+        if (QTableWidgetItem* const item = m_table->item(i, 0);
+            item != nullptr && item->data(Qt::UserRole).toString() == target)
         {
-            if (m_table->item(i, 0)->data(Qt::UserRole).toString() == targetKey.toString())
-            {
-                m_table->selectRow(i);
-                m_table->scrollToItem(m_table->item(i, 0));
-                break;
-            }
+            m_table->selectRow(i);
+            m_table->scrollToItem(item);
+            return;
         }
-        m_ignoreSelectionChange = false;
     }
+    m_table->clearSelection();
+}
+
+void LightCalibrationPanel::updateCalibrationSettingsButton()
+{
+    if (!m_calibrationSettingsButton)
+    {
+        return;
+    }
+    const bool hasSelection = selectedGroupFromTable(m_table).has_value();
+    m_calibrationSettingsButton->setEnabled(hasSelection);
+    m_calibrationSettingsButton->setToolTip(hasSelection ? tr("Edit calibration settings for the selected light group")
+                                                         : tr("Select a light group to edit calibration settings."));
 }
 
 void LightCalibrationPanel::updateTable()
@@ -1217,6 +1225,10 @@ void LightCalibrationPanel::updateTable()
         return;
     }
 
+    // The table is emptied and filled again; what that does to its selection is no person's choice, and the model the
+    // other tabs follow is not told of it. The selected group is selected again once the rows are back.
+    const QScopedValueRollback<bool> ignoring(m_ignoreSelectionChange, true);
+    const auto selectAgain = qScopeGuard([this]() { selectTheModelsGroup(); });
     m_table->clearEmptyMessage();
 
     const auto& lightGroups = m_model->lightGroups();

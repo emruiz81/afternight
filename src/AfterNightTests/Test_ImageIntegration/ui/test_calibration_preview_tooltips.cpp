@@ -8,10 +8,14 @@
 #include <QFile>
 #include <QFileInfo>
 #include <QItemSelectionModel>
+#include <QTableWidget>
+#include <QPushButton>
+#include <QMessageBox>
 #include <QTemporaryDir>
 #include <QtTest/QTest>
 
 #include <filesystem>
+#include <memory>
 #include <string>
 
 #include "Test_ImageIntegration/ui/ProcessWindowContext.h"
@@ -24,6 +28,7 @@
 #include "processes/ImageIntegration/model/GroupingKeys.h"
 #include "processes/ImageIntegration/widgets/FrameTreeView.h"
 #include "processes/ImageIntegration/ui_models/GroupTreeModel.h"
+#include "processes/ImageIntegration/tabs/LightCalibrationPanel.h"
 
 namespace
 {
@@ -332,4 +337,91 @@ TEST_F(CalibrationPreviewTooltipsTest, ManualUnassignExplainedInTooltip)
     const QString tip = cal->toolTip();
     EXPECT_TRUE(tip.contains(QStringLiteral("manually"), Qt::CaseInsensitive)) << tip.toStdString();
     EXPECT_TRUE(tip.contains(QStringLiteral("unassigned"), Qt::CaseInsensitive)) << tip.toStdString();
+}
+
+namespace
+{
+
+/// The light calibration panel over two light groups - one per filter - shown, with its table and its settings button.
+struct LightPanelCase
+{
+    IntegrationDataModel model;
+    std::unique_ptr<LightCalibrationPanel> panel;
+    QTableWidget* table = nullptr;
+    QPushButton* settings = nullptr;
+
+    LightPanelCase()
+    {
+        model.addFrames(FrameType::Light, {createTestFrame(FrameType::Light, QStringLiteral("C:/panel/l1.fits"),
+                                                           QStringLiteral("L"), QStringLiteral("S")),
+                                           createTestFrame(FrameType::Light, QStringLiteral("C:/panel/r1.fits"),
+                                                           QStringLiteral("R"), QStringLiteral("S"))});
+        panel = std::make_unique<LightCalibrationPanel>(&model);
+        panel->resize(900, 500);
+        panel->show();
+        QCoreApplication::processEvents();
+        table = panel->findChild<QTableWidget*>();
+        settings = panel->findChild<QPushButton*>(QStringLiteral("btnLightCalibrationSettings"));
+    }
+
+    [[nodiscard]] QString groupOfSelectedRow() const
+    {
+        const QModelIndexList rows = table->selectionModel()->selectedRows();
+        return rows.isEmpty() ? QString() : table->item(rows.front().row(), 0)->data(Qt::UserRole).toString();
+    }
+};
+
+} // namespace
+
+// The panel's table is filled again whenever what it shows changes - a frame's facts arriving, a setting, a match - and
+// the light group selected in it stays selected, in the table and in the model the other tabs follow, its Calibration
+// Settings button still enabled. The refill emptied the table first, which took the selection away from the table and
+// the model, and the button with it.
+TEST(LightCalibrationPanelSelection, ARefillKeepsTheSelectedGroupAndItsSettingsButton)
+{
+    LightPanelCase shown;
+    ASSERT_NE(shown.table, nullptr);
+    ASSERT_NE(shown.settings, nullptr);
+    ASSERT_EQ(shown.table->rowCount(), 2);
+    shown.table->selectRow(1);
+    QCoreApplication::processEvents();
+    const QString selected = shown.groupOfSelectedRow();
+    ASSERT_FALSE(selected.isEmpty());
+    ASSERT_EQ(shown.model.selectedGroupKeys().size(), 1u);
+    ASSERT_TRUE(shown.settings->isEnabled());
+
+    shown.panel->refresh();
+    QCoreApplication::processEvents();
+    EXPECT_EQ(shown.groupOfSelectedRow(), selected) << "the refill lost the table's selection";
+    ASSERT_EQ(shown.model.selectedGroupKeys().size(), 1u) << "the refill cleared the model's selection";
+    EXPECT_EQ(shown.model.selectedGroupKeys().front().toString(), selected);
+    EXPECT_TRUE(shown.settings->isEnabled()) << "the settings button went with the selection";
+}
+
+// A row the panel selects itself - Smart Match selects the first row it finds a problem in - enables the Calibration
+// Settings button, as a row the person selects does: the button's state followed only the person's selections.
+TEST(LightCalibrationPanelSelection, ARowSmartMatchSelectsEnablesTheSettingsButton)
+{
+    LightPanelCase shown;
+    ASSERT_NE(shown.table, nullptr);
+    ASSERT_NE(shown.settings, nullptr);
+    shown.table->clearSelection();
+    QCoreApplication::processEvents();
+    ASSERT_FALSE(shown.settings->isEnabled());
+
+    auto* const smartMatch = shown.panel->findChild<QPushButton*>(QStringLiteral("btnSmartMatch"));
+    ASSERT_NE(smartMatch, nullptr);
+    smartMatch->click();
+    QCoreApplication::processEvents();
+    // No master is there to match, so every row is a problem and the first is selected.
+    EXPECT_FALSE(shown.groupOfSelectedRow().isEmpty()) << "Smart Match selected no row";
+    EXPECT_TRUE(shown.settings->isEnabled()) << "the row Smart Match selected left the settings button disabled";
+    for (QWidget* const window : QApplication::topLevelWidgets())
+    {
+        if (auto* const box = qobject_cast<QMessageBox*>(window); box != nullptr && box->isVisible())
+        {
+            box->close();
+        }
+    }
+    QCoreApplication::processEvents();
 }

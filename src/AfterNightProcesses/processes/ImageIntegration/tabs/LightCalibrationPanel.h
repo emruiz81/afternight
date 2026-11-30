@@ -42,6 +42,11 @@ private:
     void updateTable();
     void onSmartMatchClicked();
     void onModelSelectionChanged();
+    /// Selects in the table the row of the model's selected light group, as one the panel selects: the model is not
+    /// told of it again. None selected when the model selects none, or a group the table does not show.
+    void selectTheModelsGroup();
+    /// The Calibration Settings button follows the table's selection, whoever made it.
+    void updateCalibrationSettingsButton();
     /// Opens a light group's calibration settings without a nested event loop, and saves them once accepted.
     void openCalibrationSettingsDialog(const GroupKey& groupKey, const QString& groupLabel,
                                        const LightCalibrationSettings& settings);
