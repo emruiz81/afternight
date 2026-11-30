@@ -58,11 +58,19 @@ void holdWithinAvailableArea(QWidget& window)
     {
         return;
     }
-    // The frame the window system draws around the window: known once its native window exists.
+    // The frame the window system draws around the window: known once its native window exists - on X11 only once the
+    // window manager has framed it, after the first show. Until then the frame of the window it opens over stands for
+    // it, as a window manager frames a dialog as it frames its parent: measured as none, a window held to the area's
+    // height stood out by its frame, its title bar above the screen.
     QMargins frame;
     if (const QWindow* const native = window.windowHandle())
     {
         frame = native->frameMargins();
+    }
+    if (frame.isNull() && !window.windowFlags().testFlag(Qt::FramelessWindowHint) && parent != nullptr &&
+        parent->windowHandle() != nullptr)
+    {
+        frame = parent->windowHandle()->frameMargins();
     }
     const QRect held = geometryWithinArea(window.geometry(), frame, window.minimumSize(), screen->availableGeometry());
     if (held != window.geometry())
