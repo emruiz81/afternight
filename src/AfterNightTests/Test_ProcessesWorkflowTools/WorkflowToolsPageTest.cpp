@@ -146,6 +146,33 @@ TEST_F(PageLayout, ImageRegistrationFillsItsPage)
                                            [](ImageRegistrationProcess& tool) { return tool.ui().registerButton; });
 }
 
+// Image Registration's runs stay in sight however little room its settings have: Register and Align lie under the
+// settings that scroll, not among them, and at the least size the page takes each is whole. Among the settings, Align
+// lay at the column's fold at 1536 x 864, half of it under the column's edge, where a page that does not scroll whole
+// could not bring it.
+TEST_F(PageLayout, ImageRegistrationsRunsStayInSight)
+{
+    PagedTool<ImageRegistrationProcess> paged(context(), kImageRegistrationTool);
+    ASSERT_NE(paged.tool, nullptr);
+    ImageRegistrationProcess& tool = *paged.tool;
+    ASSERT_TRUE(tool.isPresentedAsPage());
+    auto* const settings = tool.findChild<QScrollArea*>(QStringLiteral("settingsScrollArea"));
+    ASSERT_NE(settings, nullptr);
+    QWidget* const host = paged.host();
+    ASSERT_NE(host, nullptr);
+    const QSize least = leastSizeOf(*tool.pageLayout()->fullArea()->widget());
+    ASSERT_TRUE(least.isValid());
+    host->resize(least);
+    QCoreApplication::processEvents();
+    for (QPushButton* const run : {tool.ui().registerButton, tool.ui().alignButton})
+    {
+        ASSERT_NE(run, nullptr);
+        EXPECT_FALSE(settings->isAncestorOf(run)) << run->text().toStdString() << " scrolls with the settings";
+        EXPECT_EQ(run->visibleRegion().boundingRect(), run->rect())
+            << run->text().toStdString() << " is not whole in sight at the page's least size";
+    }
+}
+
 TEST_F(PageLayout, ImageStackingFillsItsPage)
 {
     fillsItsPage<ImageStackingProcess>(kImageStackingTool,

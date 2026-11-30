@@ -276,6 +276,7 @@ controls:
       Each frame is read whole and debayered when it is a mosaic, which costs time and memory. Cancel stops the run,
       and a stopped run records nothing.
     scope: Every listed frame, excluded ones too. With **Comet / Asteroid Tracking**, it also writes the comet-aligned files.
+    note: Under the settings, beside **Align**. The two stay in sight while the settings scroll.
     persistence: >-
       The record replaces any earlier one of these frames. Changing **Method**, **Transformation**, **Reference** or the
       reference, **Min Star Pairs**, **Max Stars per Frame**, **Auto-solve unsolved frames**, **Enrich with Gaia
@@ -325,6 +326,7 @@ controls:
       debayered frame. A stopped or failed run keeps the files it finished, and the frame it was writing leaves no file.
     scope: The included, registered frames, in the list's order. Failed and excluded frames are left out.
     persistence: Replaces a file of the same name without asking. Nothing of the task's settings changes.
+    note: Under the settings, beside **Register**. Its tooltip says what it waits for while it is off.
   - name: Extended Settings...
     kind: button
     default: ""

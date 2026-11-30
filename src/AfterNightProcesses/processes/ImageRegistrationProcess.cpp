@@ -2056,6 +2056,11 @@ void ImageRegistrationProcess::updateControls()
     const bool editable = !m_impl->running;
     ui.addFiles->setEnabled(editable);
     ui.addFolder->setEnabled(editable);
+    // Register and Align lie outside their cards, under the settings: each says itself when it is offered and why not.
+    const auto offerRun = [](QPushButton* const run, const bool offered, const QString& whyNot) {
+        run->setEnabled(offered);
+        run->setToolTip(offered ? QString() : whyNot);
+    };
     if (rows == 0)
     {
         ui.registrationGroupBox->setEnabled(false);
@@ -2063,6 +2068,9 @@ void ImageRegistrationProcess::updateControls()
         ui.alignmentGroupBox->setEnabled(false);
         ui.alignmentGroupBox->setToolTip(
             QStringLiteral("Add at least two frames and register them to enable alignment"));
+        offerRun(ui.registerButton, false, QStringLiteral("Add at least two frames to enable registration"));
+        offerRun(ui.alignButton, false,
+                 QStringLiteral("Add at least two frames and register them to enable alignment"));
         ui.advancedCard->setEnabled(false);
         ui.advancedCard->setToolTip(QStringLiteral("Add frames to enable quality thresholds"));
         ui.advancedSettingsButton->setEnabled(false);
@@ -2096,6 +2104,9 @@ void ImageRegistrationProcess::updateControls()
     ui.registrationGroupBox->setEnabled(editable && rows > 1);
     ui.registrationGroupBox->setToolTip(rows > 1 ? QString()
                                                  : QStringLiteral("Add at least two frames to enable registration"));
+    offerRun(ui.registerButton, editable && rows > 1,
+             rows > 1 ? QStringLiteral("A run is working")
+                      : QStringLiteral("Add at least two frames to enable registration"));
     ui.advancedSettingsButton->setEnabled(editable);
     ui.removeFailedImagesButton->setEnabled(editable && failed > 0);
     ui.nextFailedButton->setEnabled(failed > 0);
@@ -2144,7 +2155,25 @@ void ImageRegistrationProcess::updateControls()
         ui.advancedCard->setEnabled(editable);
         ui.advancedCard->setToolTip(QString());
     }
-    ui.alignButton->setEnabled(editable && current && included >= 2 && !ui.outputDirectory->text().trimmed().isEmpty());
+    const bool hasOutput = !ui.outputDirectory->text().trimmed().isEmpty();
+    QString alignWhyNot;
+    if (!editable)
+    {
+        alignWhyNot = QStringLiteral("A run is working");
+    }
+    else if (!current)
+    {
+        alignWhyNot = QStringLiteral("Registration needs to be run or updated before alignment");
+    }
+    else if (included < 2)
+    {
+        alignWhyNot = QStringLiteral("At least two included, successfully registered frames are required");
+    }
+    else if (!hasOutput)
+    {
+        alignWhyNot = QStringLiteral("Choose an output directory to align into");
+    }
+    offerRun(ui.alignButton, editable && current && included >= 2 && hasOutput, alignWhyNot);
     if (QPushButton* reset = ui.buttonBox->button(QDialogButtonBox::Reset))
     {
         reset->setEnabled(editable);
