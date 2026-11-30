@@ -540,8 +540,11 @@ QSize observatorySizeFromContents(const QStyle::ContentsType type, const QStyleO
                                      QLatin1String(an::ui::parts::kControlHeightExtraSmall);
         return QSize(base.width(), extraSmall ? m.controlXSmall : (std::max)(base.height(), m.control));
     }
-    case QStyle::CT_SpinBox:
-        return QSize((std::max)(base.width(), kMinimumSpinBoxWidth), (std::max)(base.height(), m.control));
+    case QStyle::CT_SpinBox: {
+        const bool fitsItsText = widget != nullptr && widget->property(an::ui::parts::kSpinBoxFitsItsText).toBool();
+        return QSize(fitsItsText ? base.width() : (std::max)(base.width(), kMinimumSpinBoxWidth),
+                     (std::max)(base.height(), m.control));
+    }
     case QStyle::CT_TabBarTab: {
         // A tab fills its strip; a compact tab bar's tabs, inside a panel, are a small control high.
         const auto* tab = qstyleoption_cast<const QStyleOptionTab*>(option);

@@ -52,6 +52,8 @@
 #include <QMetaObject>
 #include <QPointer>
 #include <QPushButton>
+#include <QSpinBox>
+#include <QSignalBlocker>
 #include <QTemporaryDir>
 #include <QThreadPool>
 #include <QUuid>
@@ -62,6 +64,7 @@
 #include <QVBoxLayout>
 
 #include <algorithm>
+#include <cmath>
 #include <atomic>
 #include <iterator>
 #include <memory>
@@ -437,6 +440,15 @@ ImageListAnalyzerProcess::ImageListAnalyzerProcess(QWidget* parent)
     QObject::connect(ui.clearAll, &QPushButton::released, this, [this]() { m_impl->files->clear(); });
     QObject::connect(ui.exportSequenceButton, &QPushButton::released, this, &ImageListAnalyzerProcess::exportSequence);
     QObject::connect(ui.optimizeButton, &QPushButton::released, this, &ImageListAnalyzerProcess::optimize);
+    // The playback rate is the page's own box: the player plays at it.
+    QObject::connect(ui.playbackRate, &QSpinBox::valueChanged, this, [this](const int framesPerSecond) {
+        m_impl->framesPerSecond = static_cast<double>(framesPerSecond);
+        if (auto* player =
+                dynamic_cast<SequencePlayerControl*>(m_impl->preview ? m_impl->preview->sequencePlayer() : nullptr))
+        {
+            player->setFramesPerSecond(m_impl->framesPerSecond);
+        }
+    });
 
     m_impl->preview = process_utils::createStaticPreviewInPlaceholder(ui.imagePreviewWidget, "Image Preview");
     // The preview starts in the autostretch display, the one linear frames are seen in and the one the proxies hold.
@@ -924,6 +936,7 @@ void ImageListAnalyzerProcess::deserialize_json_settings(const std::string& json
         {
             const double fps = params->value("fps", kDefaultFramesPerSecond);
             m_impl->framesPerSecond = std::clamp(fps, 1.0, 60.0);
+            showPlaybackRate();
             // A player already shown takes the restored rate, which it otherwise would hand back on its next read.
             if (auto* player =
                     dynamic_cast<SequencePlayerControl*>(m_impl->preview ? m_impl->preview->sequencePlayer() : nullptr))
@@ -949,6 +962,7 @@ void ImageListAnalyzerProcess::on_dialog_box_button_clicked(QAbstractButton* but
     {
         // The window keeps one setting, the playback rate, which Reset returns to its default.
         m_impl->framesPerSecond = kDefaultFramesPerSecond;
+        showPlaybackRate();
         if (auto* player = dynamic_cast<SequencePlayerControl*>(m_impl->preview->sequencePlayer()))
         {
             player->setFramesPerSecond(kDefaultFramesPerSecond);
@@ -1040,11 +1054,21 @@ void ImageListAnalyzerProcess::previewFrameShown()
 
 void ImageListAnalyzerProcess::keepPlayerRate()
 {
-    // The player's control is where the person sets the rate, so what it shows is the rate the window keeps.
+    // The rate the player plays at is the one the window keeps, set through the page's box or the player itself.
     if (auto* player =
             dynamic_cast<SequencePlayerControl*>(m_impl->preview ? m_impl->preview->sequencePlayer() : nullptr))
     {
         m_impl->framesPerSecond = player->framesPerSecond();
+        showPlaybackRate();
+    }
+}
+
+void ImageListAnalyzerProcess::showPlaybackRate()
+{
+    if (QSpinBox* const rate = m_impl->ui.playbackRate)
+    {
+        const QSignalBlocker quiet(rate);
+        rate->setValue(static_cast<int>(std::lround(m_impl->framesPerSecond)));
     }
 }
 
@@ -1215,7 +1239,8 @@ void ImageListAnalyzerProcess::rebuildPreviewSequence()
             }
             if (auto* player = dynamic_cast<SequencePlayerControl*>(impl.preview->sequencePlayer()))
             {
-                player->setFramesPerSecondControlVisible(true);
+                // The rate is the page's own box, beside what plays: the player's bar keeps its room for the frame.
+                player->setFramesPerSecondControlVisible(false);
                 player->setFramesPerSecond(impl.framesPerSecond);
             }
             guard->updateOptimizationControls();

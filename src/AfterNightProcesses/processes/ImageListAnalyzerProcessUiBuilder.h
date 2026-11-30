@@ -18,6 +18,7 @@
 #include <QtWidgets/QLabel>
 #include <QtWidgets/QPushButton>
 #include <QtWidgets/QSpacerItem>
+#include <QtWidgets/QSpinBox>
 #include <QtWidgets/QTextEdit>
 #include <QtWidgets/QVBoxLayout>
 #include <QtWidgets/QWidget>
@@ -74,6 +75,8 @@ public:
     HistogramWidget* histogramWidget;
     QPushButton* optimizeButton;
     QLabel* showInfoLabel;
+    /// The rate the list plays at, beside what plays: a narrow preview leaves the player's bar no room for it.
+    QSpinBox* playbackRate;
     QHBoxLayout* horizontalLayout;
     QPushButton* exportSequenceButton;
     QVBoxLayout* tableLayout;
@@ -154,6 +157,21 @@ public:
         showInfoLabel->setAlignment(Qt::AlignmentFlag::AlignCenter);
 
         verticalLayout->addWidget(showInfoLabel);
+
+        auto* playbackRateLayout = new QHBoxLayout();
+        playbackRateLayout->setObjectName("playbackRateLayout");
+        auto* playbackRateLabel = new QLabel(QStringLiteral("Playback rate"), layoutWidget);
+        playbackRateLabel->setObjectName("playbackRateLabel");
+        playbackRate = new QSpinBox(layoutWidget);
+        playbackRate->setObjectName("playbackRate");
+        playbackRate->setRange(1, 60);
+        playbackRate->setValue(1);
+        playbackRate->setSuffix(QStringLiteral(" FPS"));
+        playbackRate->setToolTip(QStringLiteral("Frames per second the list plays at"));
+        playbackRateLabel->setBuddy(playbackRate);
+        playbackRateLayout->addWidget(playbackRateLabel);
+        playbackRateLayout->addWidget(playbackRate, 1);
+        verticalLayout->addLayout(playbackRateLayout);
 
         horizontalLayout = new QHBoxLayout();
         horizontalLayout->setObjectName("horizontalLayout");

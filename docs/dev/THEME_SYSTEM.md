@@ -1294,6 +1294,12 @@ The proxy style uses dynamic properties to differentiate visual variants without
 | `anTabAccentLinePosition` | `"top"` | Place accent line on top instead of bottom |
 | `forceUnselected` | `true` | A dock tab strip whose group is not the active view's (KDDW): the current tab keeps a bar in the tertiary text instead of the accent |
 
+### Spin Box Properties
+
+| Property | Values | Effect |
+|---|---|---|
+| `anSpinBoxFitsItsText` | `true` | As wide as its text needs, not the least every spin box is given (`parts::kSpinBoxFitsItsText`): a sequence player's frame counter |
+
 ### Toolbar Properties
 
 | Property | Values | Effect |

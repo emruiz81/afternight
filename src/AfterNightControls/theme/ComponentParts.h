@@ -126,6 +126,10 @@ inline constexpr int kPageComboLeastCharacters = 8;
 inline constexpr const char* kControlHeightProperty = "anControlHeight";
 inline constexpr const char* kControlHeightExtraSmall = "extraSmall";
 
+/// A spin box with this property true is as wide as its text needs, not the least every spin box is given: a counter in
+/// a narrow bar, whose short text the least would pad.
+inline constexpr const char* kSpinBoxFitsItsText = "anSpinBoxFitsItsText";
+
 // A task's header: its target's thumbnail - or the process's glyph on a tile while there is no picture - the state's
 // icon, its paddings; the bar of a run's progress under it.
 inline constexpr int kTaskHeaderThumbnail = 22;

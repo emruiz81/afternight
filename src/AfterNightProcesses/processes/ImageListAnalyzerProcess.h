@@ -136,6 +136,8 @@ private:
     void previewFrameShown();
     /// Takes the rate the preview's player shows as the window's, when a player shows one.
     void keepPlayerRate();
+    /// Shows the rate the window keeps in the page's playback rate box, telling no one.
+    void showPlaybackRate();
     /// The preview's display mode or automatic stretch settings changed: heard from the view while it changes them,
     /// followed from the event loop, once for every change heard until then.
     void previewDisplayChanged();

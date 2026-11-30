@@ -85,8 +85,8 @@ caption: >-
    **Delete From Disk**. **Total Images** counts the files that are left.
 6. **Prepare fast playback.** With **Display Mode** at **Autostretch**, choose **Optimize For Fast Play**, or press
    ++ctrl+enter++. The head of the page follows the files, then the status reads "Images Already Optimized".
-7. **Play the list.** Type a rate in the player's **FPS** box and press its play button. The table's selection follows
-   the frame shown.
+7. **Play the list.** Type a rate in **Playback rate** beside the preview and press the player's play button. The
+   table's selection follows the frame shown.
 8. **Export the list.** Choose **Export Sequence**, choose the format and the file in its dialog, then **OK**. A
    progress window follows the frames, and "Sequence exported successfully!" says when the file is written.
 
@@ -150,7 +150,7 @@ controls:
   - name: Play sequence
     kind: toolbutton
     default: ""
-    effect: Plays the list from the frame shown at the rate of **FPS**, and pauses it at a second press. The table's selection follows each frame.
+    effect: Plays the list from the frame shown at the rate of **Playback rate**, and pauses it at a second press. The table's selection follows each frame.
     range: >-
       Playback stops at the last frame. Pressed on the last frame, it starts again from the first.
     enabled: >-
@@ -176,17 +176,13 @@ controls:
     kind: spinbox
     default: "0"
     widget: {min: 0, step: 1}
-    effect: Shows a frame by its number, typed in the box or set with the slider beside it, and selects its row.
+    effect: >-
+      Shows a frame by its number, typed in the box, turned with the wheel or set with the slider beside it, and
+      selects its row.
     range: From 1 to the number of files once the list holds one, shown as `1/35`.
-  - name: FPS
-    kind: spinbox
-    default: "1"
-    widget: {min: 1, max: 60, step: 1}
-    effect: Sets the playback rate in frames per second. A change while the list plays applies at once.
-    persistence: >-
-      The task keeps it when files are added, removed, sorted, optimized or cleared, and for the next task, also
-      in a later session. **Reset** returns it to 1. **Export Sequence** opens with it.
-    note: Its tooltip reads "Frames per second".
+    note: >-
+      The box has no arrows and is as wide as its number, and the slider takes the room the bar leaves, so a narrow
+      preview keeps the frame's number in sight.
 ```
 
 ```controls
@@ -250,6 +246,17 @@ controls:
       settings. "Images Not Optimized" means the files themselves play, each stretched as it is shown, also when the
       proxies hold other settings. "No Optimization Needed" stands for an empty list and for **Linear**.
     range: Its tooltip says why. It reports the proxies only, not whether playback reaches the rate you set.
+  - name: Playback rate
+    kind: spinbox
+    default: "1"
+    widget: {min: 1, max: 60, step: 1}
+    effect: Sets the rate the player plays the list at, in frames per second. A change while the list plays applies at once.
+    persistence: >-
+      The task keeps it when files are added, removed, sorted, optimized or cleared, and for the next task, also
+      in a later session. **Reset** returns it to 1. **Export Sequence** opens with it.
+    note: >-
+      Beside the preview rather than in the player's bar, which a narrow preview leaves no room for it. Its tooltip
+      reads "Frames per second the list plays at".
   - name: Export Sequence
     kind: button
     default: ""

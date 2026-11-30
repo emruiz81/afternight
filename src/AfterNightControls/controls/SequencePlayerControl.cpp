@@ -7,6 +7,8 @@
 /// reaches it through.
 
 #include "controls/SequencePlayerControl.h"
+#include "theme/AnDesignTokens.h"
+#include "theme/ComponentParts.h"
 
 #include "app/AppContextHelpers.h"
 #include "app/FileCompanions.h"
@@ -249,12 +251,32 @@ int controlFramesPerSecond(const std::optional<an::SequenceRate>& rate)
     return std::clamp(static_cast<int>(std::lround(framesPerSecond)), kMinimumFramesPerSecond, kMaximumFramesPerSecond);
 }
 
+/// The player's slider asks for little and takes the room the bar has left, so a narrow view keeps the frame's number
+/// in sight rather than hiding it behind the bar's extension button, and a wide one gives the slider its length.
+class PlayerSlider final : public QClickableSlider
+{
+public:
+    using QClickableSlider::QClickableSlider;
+
+    [[nodiscard]] QSize sizeHint() const override
+    {
+        QSize hint = QClickableSlider::sizeHint();
+        hint.setWidth(an::ui::tokens().metrics.controlXSmall);
+        return hint;
+    }
+
+    [[nodiscard]] QSize minimumSizeHint() const override
+    {
+        return sizeHint();
+    }
+};
+
 } // namespace
 
 SequencePlayerControl::SequencePlayerControl(ImageViewControl& view)
     : QToolBar(nullptr), ImageViewControlListener(&view), m_View(view)
 {
-    setIconSize(QSize(32, 32));
+    // The icons are the size the style gives a tool bar's, the view's own among them.
 
     m_PlayTimer = new QTimer(this);
     QObject::connect(m_PlayTimer, &QTimer::timeout, this, &SequencePlayerControl::playbackTick);
@@ -271,7 +293,12 @@ SequencePlayerControl::SequencePlayerControl(ImageViewControl& view)
     auto* spinBox = new QSpinBox();
     spinBox->setRange(0, 0);
     spinBox->setSingleStep(1);
-    auto* slider = new QClickableSlider(Qt::Horizontal);
+    // The frame's number is typed or turned with the wheel; the slider and the frame buttons step it. The box is as
+    // wide as "35/35" needs, so a narrow view keeps it in sight.
+    spinBox->setButtonSymbols(QAbstractSpinBox::NoButtons);
+    spinBox->setProperty(an::ui::parts::kSpinBoxFitsItsText, true);
+    auto* slider = new PlayerSlider(Qt::Horizontal);
+    slider->setSizePolicy(QSizePolicy::Expanding, slider->sizePolicy().verticalPolicy());
     slider->setRange(0, 0);
     INIT_SPINBOX_CTRL(m_FrameControl, spinBox, slider, &SequencePlayerControl::onFrameControlChanged);
 

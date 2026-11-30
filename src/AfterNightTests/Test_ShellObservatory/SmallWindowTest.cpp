@@ -37,6 +37,7 @@
 #include "processes/ImageIntegration/ui_models/IntegrationJobsModel.h"
 #include "processes/ImageIntegration/widgets/FrameStatisticsDashboard.h"
 #include "processes/ImageIntegration/widgets/StageNavigator.h"
+#include "controls/SequencePlayerControl.h"
 #include "processes/ImageListAnalyzerProcess.h"
 #include "processes/ImageListAnalyzerProcessUiBuilder.h"
 #include "processes/ImageRegistrationProcess.h"
@@ -70,11 +71,15 @@
 #include <QTableWidgetItem>
 #include <QTextBlock>
 #include <QTextDocument>
+#include <QSpinBox>
+#include <QAction>
 #include <QTextEdit>
 #include <QTextLayout>
 #include <QWidget>
 
 #include <gtest/gtest.h>
+
+#include <cstdio>
 
 #include <algorithm>
 #include <cmath>
@@ -810,6 +815,8 @@ TEST_F(FullPages, ImageRegistrationHoldsItsSettingsAndFrameNumbersWhole)
 // Image List Analyzer's page with its images listed, at the same sizes and densities: nothing is clipped, no control
 // lies over another, the list's labels read whole, and the summary of the image chosen breaks its name and its path
 // between their parts, never inside one - a capture program's name has no place a line may break by the rules of text.
+// The player keeps everything it shows in sight - at 1280 px its frame counter and its rate box lay behind its bar's
+// extension button - and the playback rate is the page's own box, whole.
 TEST_F(FullPages, ImageListAnalyzerHoldsItsControlsAndBreaksNamesBetweenTheirParts)
 {
     if (!textIsMeasured())
@@ -839,6 +846,29 @@ TEST_F(FullPages, ImageListAnalyzerHoldsItsControlsAndBreaksNamesBetweenTheirPar
         {
             QStringList faults = faultsAt(size);
             faults.append(wordsBrokenIn(*summary));
+            // The player's bar keeps its frame counter in sight, never behind the bar's extension button, and the
+            // playback rate is the page's own box, beside what plays.
+            if (auto* const player = dynamic_cast<SequencePlayerControl*>(tool->previewView()->sequencePlayer()))
+            {
+                for (QAction* const action : player->actions())
+                {
+                    QWidget* const shown = player->widgetForAction(action);
+                    if (action->isVisible() && shown != nullptr && !shown->isVisible())
+                    {
+                        faults.append(QStringLiteral("the player's %1 is behind its extension button")
+                                          .arg(QString::fromLatin1(shown->metaObject()->className())));
+                    }
+                }
+            }
+            else
+            {
+                faults.append(QStringLiteral("no player"));
+            }
+            auto* const rate = tool->findChild<QSpinBox*>(QStringLiteral("playbackRate"));
+            if (rate == nullptr || !rate->isVisible() || rate->visibleRegion().boundingRect() != rate->rect())
+            {
+                faults.append(QStringLiteral("the playback rate is not whole in sight"));
+            }
             EXPECT_TRUE(faults.isEmpty())
                 << "Image List Analyzer in a " << sizeName(size) << " window, " << densityName(density) << ":\n  "
                 << faults.join(QStringLiteral("\n  ")).toStdString();
