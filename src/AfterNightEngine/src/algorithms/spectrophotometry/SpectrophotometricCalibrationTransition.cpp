@@ -10,9 +10,10 @@
 #include <AfterNightEngine/Image/OperationTransition.h>
 
 #include <array>
+#include <charconv>
 #include <cstddef>
-#include <cstdio>
 #include <string>
+#include <system_error>
 #include <utility>
 
 namespace an
@@ -23,15 +24,17 @@ namespace
 /// The operation the lineage names: the whole calibration, whatever stage a caller ran on its own.
 constexpr const char* kCalibrateOperation = "an::calibrateSpectrophotometricColor";
 
-/// One number spelled at full precision.
+/// One number spelled at full precision, as the C locale spells it whatever locale the process runs under: the lineage
+/// record is the same on every host, and the commas that part a triple part nothing else.
 ///
 /// @param value the number.
 /// @return its text.
 [[nodiscard]] std::string spellNumber(const double value)
 {
     char buffer[32];
-    const int written = std::snprintf(buffer, sizeof(buffer), "%.17g", value);
-    return written > 0 ? std::string(buffer, static_cast<std::size_t>(written)) : std::string("nan");
+    const std::to_chars_result written =
+        std::to_chars(buffer, buffer + sizeof(buffer), value, std::chars_format::general, 17);
+    return written.ec == std::errc{} ? std::string(buffer, written.ptr) : std::string("nan");
 }
 
 /// Three numbers spelled and comma-separated.

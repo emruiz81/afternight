@@ -556,6 +556,62 @@ TEST(SourceGuards, NoRawStdMinMaxCallsInSrc)
     EXPECT_TRUE(violations.isEmpty()) << violations.join(QStringLiteral("\n")).toStdString();
 }
 
+// No source reads or spells a floating number through the C library's locale - the string-to-number calls of the C
+// and C++ libraries, a printf or scanf conversion of a floating number. Qt sets that locale from the environment on
+// Unix, and under a decimal comma "120.5" read as 120 and 0.8 was spelled "0,8": a card's exposure, a decimal EXIF
+// value, a lineage record. A card's number is read through parseNumericCard, any other through std::from_chars, and a
+// number is spelled through std::to_chars. The cases are not read: they set a locale to prove the rest holds under it.
+// Nor is the bench: its programs make no Qt application and never take the environment's locale.
+TEST(SourceGuards, NoNumberGoesThroughTheCLibrarysLocaleInSrc)
+{
+    const QString repoRoot = repositoryRoot();
+    ASSERT_FALSE(repoRoot.isEmpty());
+
+    const QRegularExpression conversion(
+        QStringLiteral(R"(\bstd::sto(?:d|f|ld)\s*\(|\b(?:std::)?(?:strto(?:d|f|ld)|atof)\s*\(|)"
+                       R"(\b(?:std::)?v?(?:s|sn|f)?printf\s*\([^;]*"[^"]*%[-+ #0-9.*hlLjzt]*[fFeEgGaA]|)"
+                       R"(\b(?:std::)?v?(?:s|f)?scanf\s*\([^;]*"[^"]*%[-+ #0-9.*hlLjzt]*[fFeEgGaA])"));
+    const QDir root(repoRoot);
+    QStringList violations;
+    QDirIterator it(root.filePath(QStringLiteral("src")),
+                    {QStringLiteral("*.cpp"), QStringLiteral("*.h"), QStringLiteral("*.hpp"), QStringLiteral("*.inl"),
+                     QStringLiteral("*.cxx"), QStringLiteral("*.cc")},
+                    QDir::Files, QDirIterator::Subdirectories);
+    int read = 0;
+    while (it.hasNext())
+    {
+        const QString path = it.next();
+        const QString relative = root.relativeFilePath(path);
+        if (relative.startsWith(QStringLiteral("src/AfterNightTests/")) ||
+            relative.startsWith(QStringLiteral("src/AfterNightBench/")))
+        {
+            continue;
+        }
+        QFile file(path);
+        if (!file.open(QIODevice::ReadOnly | QIODevice::Text))
+        {
+            continue;
+        }
+        ++read;
+        const QStringList lines = QString::fromUtf8(file.readAll()).split(QLatin1Char('\n'));
+        for (qsizetype index = 0; index < lines.size(); ++index)
+        {
+            const QString line = lines.at(index).trimmed();
+            if (line.startsWith(QStringLiteral("//")) || line.startsWith(QLatin1Char('*')))
+            {
+                continue;
+            }
+            if (conversion.match(line).hasMatch())
+            {
+                violations.append(QStringLiteral("%1:%2: %3").arg(relative).arg(index + 1).arg(line));
+            }
+        }
+    }
+
+    EXPECT_GT(read, 1000) << "the guard read too few sources to have read the tree";
+    EXPECT_TRUE(violations.isEmpty()) << violations.join(QStringLiteral("\n")).toStdString();
+}
+
 // The product has no stylesheet: no source sets or reads one, none names the stylesheet style, none names a .qss file
 // and the tree holds none. A widget's look is painted from the design tokens - by the proxy style, by the dock
 // decorations or by its own paintEvent - so that a theme change repaints it; a stylesheet replaces that style for the

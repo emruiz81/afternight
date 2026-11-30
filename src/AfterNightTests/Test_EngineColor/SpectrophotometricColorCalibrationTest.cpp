@@ -23,6 +23,7 @@
 
 #include <algorithm>
 #include <array>
+#include <clocale>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
@@ -33,6 +34,44 @@
 
 namespace
 {
+
+/// Puts a numeric locale whose decimal point is a comma in force while it lives, where the host has one, and the one
+/// before it back. Qt sets the C library's locale from the environment on Unix before any engine call.
+class CommaDecimalLocale
+{
+public:
+    CommaDecimalLocale()
+    {
+        const char* const current = std::setlocale(LC_NUMERIC, nullptr);
+        m_saved = current != nullptr ? current : "C";
+        for (const char* candidate : {"es_AR.UTF-8", "de_DE.UTF-8", "fr_FR.UTF-8", "de-DE", "es-AR"})
+        {
+            if (std::setlocale(LC_NUMERIC, candidate) != nullptr && std::localeconv()->decimal_point[0] == ',')
+            {
+                m_active = true;
+                return;
+            }
+        }
+        std::setlocale(LC_NUMERIC, m_saved.c_str());
+    }
+
+    ~CommaDecimalLocale()
+    {
+        std::setlocale(LC_NUMERIC, m_saved.c_str());
+    }
+
+    CommaDecimalLocale(const CommaDecimalLocale&) = delete;
+    CommaDecimalLocale& operator=(const CommaDecimalLocale&) = delete;
+
+    [[nodiscard]] bool active() const noexcept
+    {
+        return m_active;
+    }
+
+private:
+    std::string m_saved;
+    bool m_active = false;
+};
 
 using color_test::fieldRange;
 using color_test::fieldUnit;
@@ -602,6 +641,30 @@ TEST(SpectrophotometricColorCalibrationTest, TransitionRecordsTheRecipeAndSetsTh
     EXPECT_EQ(transition->record->detail(), detail);
     EXPECT_FALSE(transition->astrometry.has_value());
     EXPECT_FALSE(transition->clearCodecMetadata);
+}
+
+// The lineage detail is a record, spelled the same under every numeric locale. Spelled through the C library's
+// locale, which Qt sets from the environment on Unix, a decimal comma read "gains=0,80000000000000004,1,..." - the
+// record differed by host, and the commas that part its three gains no longer did.
+TEST(SpectrophotometricColorCalibrationTest, TheLineageDetailIsSpelledTheSameUnderADecimalComma)
+{
+    an::SpectrophotometricCalibrationIdentity identity;
+    identity.responseProfileId = "response.test.color-bands";
+    identity.responseProfileVersion = "test-v1";
+    identity.whiteReferenceId = "white.test.flat";
+    identity.whiteReferenceVersion = "test-v2";
+    identity.catalogFamilyId = an::kXpCatalogFamilyId;
+    identity.catalogManifestId = "manifest-test-001";
+    const an::ColorChannelGains gains{0.8, 1.0, 0.9};
+    const an::ColorChannelOffsets offsets{0.01, 0.02, 0.03};
+    const std::string inC = an::spectrophotometricCalibrationLineageDetail(identity, gains, offsets);
+    EXPECT_NE(inC.find("gains=0.80000000000000004,1,0.90000000000000002"), std::string::npos) << inC;
+    const CommaDecimalLocale comma;
+    if (!comma.active())
+    {
+        GTEST_SKIP() << "the host has no numeric locale whose decimal point is a comma";
+    }
+    EXPECT_EQ(an::spectrophotometricCalibrationLineageDetail(identity, gains, offsets), inC);
 }
 
 TEST(SpectrophotometricColorCalibrationTest, RefusalsAreNamedAndNothingIsWrittenBeforeTheApply)

@@ -39,6 +39,7 @@
 #endif
 
 #include <algorithm>
+#include <charconv>
 #include <cmath>
 #include <cstdint>
 #include <cstdlib>
@@ -46,6 +47,8 @@
 #include <numeric>
 #include <optional>
 #include <string>
+#include <string_view>
+#include <system_error>
 #include <utility>
 
 namespace an
@@ -325,9 +328,20 @@ namespace
     {
         return false;
     }
-    char* end = nullptr;
-    const double number = std::strtod(text.c_str(), &end);
-    if (end == text.c_str() || end == nullptr || *end != '\0' || !std::isfinite(number))
+    // Read as the C locale spells a decimal, whatever locale the process runs under: under a decimal comma the C
+    // library's reading took "2.8" for no number. The leading blanks and the plus sign it took are taken too.
+    std::string_view digits(text);
+    while (!digits.empty() && (digits.front() == ' ' || digits.front() == '\t'))
+    {
+        digits.remove_prefix(1u);
+    }
+    if (digits.size() > 1u && digits.front() == '+' && digits[1] != '-' && digits[1] != '+')
+    {
+        digits.remove_prefix(1u);
+    }
+    double number = 0.0;
+    const std::from_chars_result read = std::from_chars(digits.data(), digits.data() + digits.size(), number);
+    if (digits.empty() || read.ec != std::errc{} || read.ptr != digits.data() + digits.size() || !std::isfinite(number))
     {
         return false;
     }

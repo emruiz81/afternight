@@ -362,6 +362,11 @@ that cannot be captured again, and a checked-in record is never regenerated ("Th
 - **`(std::max)(a, b)` / `(std::min)(a, b)`** with parentheses around the name, everywhere under
   `src/` — otherwise the Windows SDK `min`/`max` macros expand the call. `SourceGuards.NoRawStdMinMaxCallsInSrc`
   in `Test_ImageIntegration` reads every C/C++ file under `src/`, so run it for a change anywhere there.
+- **A number is read and spelled the same under every locale.** Qt sets the C library's locale from the
+  environment on Unix: no source but the cases and the bench converts a floating number through it (`std::stod`,
+  `strtod`, `atof`, a `printf`/`scanf` floating conversion, `std::to_string` of a double). A card's number goes through
+  `parseNumericCard`, any other through `std::from_chars`; spell one with `std::to_chars`
+  (`SourceGuards.NoNumberGoesThroughTheCLibrarysLocaleInSrc`).
 - **Verdigris, not moc**: use `W_OBJECT`, `W_SIGNAL`, `W_SLOT` instead of `Q_OBJECT`.
 - **State what new samples start as.** An `ImageStorage` is created with a stated `StorageInitialization`, never an
   assumed one: ask for zeroed storage when a buffer is accumulated into or only partly covered. Uninitialised pixels

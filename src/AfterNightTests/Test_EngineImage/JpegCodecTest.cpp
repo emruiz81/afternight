@@ -21,6 +21,7 @@
 #include <algorithm>
 #include <array>
 #include <chrono>
+#include <clocale>
 #include <cstring>
 #include <filesystem>
 #include <fstream>
@@ -32,6 +33,44 @@
 
 namespace
 {
+/// Puts a numeric locale whose decimal point is a comma in force while it lives, where the host has one, and the one
+/// before it back. Qt sets the C library's locale from the environment on Unix before any engine call.
+class CommaDecimalLocale
+{
+public:
+    CommaDecimalLocale()
+    {
+        const char* const current = std::setlocale(LC_NUMERIC, nullptr);
+        m_saved = current != nullptr ? current : "C";
+        for (const char* candidate : {"es_AR.UTF-8", "de_DE.UTF-8", "fr_FR.UTF-8", "de-DE", "es-AR"})
+        {
+            if (std::setlocale(LC_NUMERIC, candidate) != nullptr && std::localeconv()->decimal_point[0] == ',')
+            {
+                m_active = true;
+                return;
+            }
+        }
+        std::setlocale(LC_NUMERIC, m_saved.c_str());
+    }
+
+    ~CommaDecimalLocale()
+    {
+        std::setlocale(LC_NUMERIC, m_saved.c_str());
+    }
+
+    CommaDecimalLocale(const CommaDecimalLocale&) = delete;
+    CommaDecimalLocale& operator=(const CommaDecimalLocale&) = delete;
+
+    [[nodiscard]] bool active() const noexcept
+    {
+        return m_active;
+    }
+
+private:
+    std::string m_saved;
+    bool m_active = false;
+};
+
 /// One component of a hand-built header: what a scan says about it.
 struct FixtureComponent
 {
@@ -682,6 +721,35 @@ TEST_F(JpegCodecTest, ExifTravelsBothWaysAndTheEngineThatWroteTheFileSaysSo)
     const auto* const software = codec.find(an::CodecNamespace::Jpeg, "Exif.Image.Software");
     ASSERT_NE(software, nullptr);
     EXPECT_EQ(software->value(), an::kEngineVersionString);
+}
+
+// A rational EXIF card given as a decimal is written as the fraction it is, whatever the numeric locale: read through
+// the C library's locale, "2.8" was no number under a decimal comma, and the card was left out of the file.
+TEST_F(JpegCodecTest, ADecimalExifRationalIsWrittenUnderADecimalCommaToo)
+{
+    const auto data = ramp(16u, 16u);
+    const auto written = intent(95u, {card("Exif.Photo.FNumber", "2.8", "Rational")});
+    const auto fNumber = [&]() -> std::string {
+        if (!save(frame(data, 16u, 16u), &written).hasValue())
+        {
+            return "not saved: " + lastError;
+        }
+        auto decoded = decode();
+        if (!decoded.hasValue())
+        {
+            return "not read: " + lastError;
+        }
+        const auto* const found = decoded->metadata.codec().find(an::CodecNamespace::Jpeg, "Exif.Photo.FNumber");
+        return found != nullptr ? found->value() : std::string("not written");
+    };
+    const std::string inC = fNumber();
+    ASSERT_EQ(inC, "14/5");
+    const CommaDecimalLocale comma;
+    if (!comma.active())
+    {
+        GTEST_SKIP() << "the host has no numeric locale whose decimal point is a comma";
+    }
+    EXPECT_EQ(fNumber(), inC);
 }
 
 TEST_F(JpegCodecTest, AcquisitionFactsAreStatedInTheContainersOwnVocabulary)
