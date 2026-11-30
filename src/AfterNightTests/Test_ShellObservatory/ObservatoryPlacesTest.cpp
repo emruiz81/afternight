@@ -129,6 +129,31 @@ TEST_F(ObservatoryWindow, RailSelectsPlaces)
     }));
 }
 
+// With no image open the workspace's item is off - drawn as one, and passed over by a click and by the keyboard - for
+// Home is the place then; an image opened turns it on, and the last one closed turns it off again. The other places
+// stay on.
+TEST_F(ObservatoryWindow, TheWorkspaceIsOffWithNoImageOpen)
+{
+    an::ui::AnIconRail& rail = *window().rail();
+    using Window = an::ui::observatory::ObservatoryWindow;
+    const QString workspace = QString::fromLatin1(Window::kRailWorkspace);
+    ASSERT_TRUE(views().empty());
+    EXPECT_FALSE(railItem(rail, workspace).enabled) << "the workspace is on with no image open";
+    EXPECT_TRUE(railItem(rail, QString::fromLatin1(Window::kRailHome)).enabled);
+    EXPECT_TRUE(railItem(rail, QString::fromLatin1(Window::kRailIntegration)).enabled);
+
+    ImageViewControl* const view = openView(QStringLiteral("workspace-off-with-no-image"));
+    ASSERT_NE(view, nullptr);
+    EXPECT_TRUE(railItem(rail, workspace).enabled) << "the workspace is off with an image open";
+
+    core().viewService().removeViewControl(view, true);
+    QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
+    QCoreApplication::processEvents();
+    ASSERT_TRUE(views().empty());
+    EXPECT_TRUE(window().isHomeShown());
+    EXPECT_FALSE(railItem(rail, workspace).enabled) << "the workspace stays on once the last image is closed";
+}
+
 // With the menu bar hidden, a catalogue action's shortcut still reaches what it does: Ctrl+O opens the file dialog.
 TEST_F(ObservatoryWindow, ShortcutsWorkWithTheMenuBarHidden)
 {

@@ -379,6 +379,9 @@ private:
     void placeChanged();
     void railActivated(const QString& id);
     void updateRail();
+    /// Whether the workspace is no place to go: no image is open and there is one workspace, so Home is the place, and
+    /// the workspace's item in the rail is off.
+    [[nodiscard]] bool workspaceHasNothingToShow() const;
     /// The tasks' items of the rail, in the order they were opened.
     void appendTaskItems(std::vector<an::ui::RailItem>& items) const;
     /// What each workspace's history strip shows of the task open on the view it shows.

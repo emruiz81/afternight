@@ -3831,6 +3831,8 @@ void ObservatoryWindow::updateRail()
     home.selected = isHomeShown();
     items.push_back(home);
     // A workspace each, a digit on each when there are several; one in a window of its own carries the window glyph.
+    // With nothing to show, the workspace is off.
+    const bool workspaceOff = workspaceHasNothingToShow();
     int number = 0;
     for (const an::ui::shell::Workspace& workspace : model.workspaces())
     {
@@ -3840,6 +3842,7 @@ void ObservatoryWindow::updateRail()
         place.badgeText = several && !workspace.detached ? QString::number(number) : QString();
         place.floating = workspace.detached;
         place.selected = workspace.id == selectedWorkspace;
+        place.enabled = !workspaceOff;
         place.menu = true;
         items.push_back(place);
     }
@@ -3875,6 +3878,13 @@ void ObservatoryWindow::updateRail()
             impl.rail->updateItem(items[index]);
         }
     }
+}
+
+bool ObservatoryWindow::workspaceHasNothingToShow() const
+{
+    const Impl& impl = *m_impl;
+    return impl.workspaces && impl.workspaces->model().count() == 1 &&
+           impl.core.viewService().getListOfViewControls().empty();
 }
 
 void ObservatoryWindow::appendTaskItems(std::vector<an::ui::RailItem>& items) const
@@ -3983,8 +3993,7 @@ void ObservatoryWindow::railActivated(const QString& id)
     }
     else if (id.startsWith(workspacePrefix))
     {
-        // With no image open and one workspace, Home is the place for it.
-        if (impl.core.viewService().getListOfViewControls().empty() && impl.workspaces->model().count() == 1)
+        if (workspaceHasNothingToShow())
         {
             return;
         }
