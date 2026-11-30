@@ -2803,6 +2803,7 @@ sources Test_ShellObservatory
     header   src/AfterNightControls/controls/ImageListTableHelpers.h
     header   src/AfterNightControls/controls/ImageStatisticsFigures.h
     header   src/AfterNightControls/controls/ImageViewControl.h
+    header   src/AfterNightControls/controls/SequencePlayerControl.h
     header   src/AfterNightControls/controls/ImageViewControlListener.h
     header   src/AfterNightControls/controls/ImageViewFiles.h
     header   src/AfterNightControls/controls/ImageViewScrollArea.h
