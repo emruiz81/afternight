@@ -56,6 +56,9 @@
 #include <QPushButton>
 #include <QRect>
 #include <QTemporaryDir>
+#include <QThread>
+#include <QThreadPool>
+#include <QCoreApplication>
 #include <QTimer>
 #include <QtTest/QTest>
 
@@ -103,6 +106,30 @@ constexpr std::string_view kTargetProcess = "denoising.actionDeepSNR";
 [[nodiscard]] qint64 areaOf(const QRect& place)
 {
     return static_cast<qint64>(place.width()) * place.height();
+}
+
+/// Moves a file or a folder of a project the case closed a moment ago, once nothing holds it. What the closing left on
+/// the thread pool - its images' history steps moved into the project, their reads - may still have one of its files
+/// open, and Windows refuses to move a file that is open: that work is let finish first. A reader from outside, such as
+/// a scanner of a file just written, may hold one for a moment too, so the move is tried again for up to five seconds.
+/// Moved at once, a project's folder was refused once.
+[[nodiscard]] bool moveOnceFree(const QString& from, const QString& to)
+{
+    QThreadPool::globalInstance()->waitForDone();
+    settleProjects();
+    const bool folder = QFileInfo(from).isDir();
+    QElapsedTimer waited;
+    waited.start();
+    while (!(folder ? QDir().rename(from, to) : QFile::rename(from, to)))
+    {
+        if (waited.elapsed() > 5000)
+        {
+            return false;
+        }
+        QCoreApplication::processEvents(QEventLoop::AllEvents, 50);
+        QThread::msleep(20);
+    }
+    return true;
 }
 
 [[nodiscard]] bool near(const QRect& left, const QRect& right)
@@ -476,7 +503,7 @@ TEST_F(ProjectLayout, AnImageThatDidNotOpenKeepsItsPlaceForTheNextOpening)
 
     // The file is out of reach for one opening.
     const QString parked = awayFile + QStringLiteral(".parked");
-    ASSERT_TRUE(QFile::rename(awayFile, parked));
+    ASSERT_TRUE(moveOnceFree(awayFile, parked));
     openProject(folder);
     ASSERT_TRUE(projects().isOpen());
     ASSERT_EQ(views().size(), 1u);
@@ -501,7 +528,7 @@ TEST_F(ProjectLayout, AnImageThatDidNotOpenKeepsItsPlaceForTheNextOpening)
     EXPECT_TRUE(listed) << "leaving the project forgot the place of the image that did not open";
 
     // The file is back: the image opens where it was.
-    ASSERT_TRUE(QFile::rename(parked, awayFile));
+    ASSERT_TRUE(moveOnceFree(parked, awayFile));
     openProject(folder);
     ASSERT_TRUE(projects().isOpen());
     EXPECT_EQ(views().size(), 2u) << "the image whose file came back did not open";
@@ -529,7 +556,7 @@ TEST_F(ProjectLayout, LocatingAFileThatIsAnotherImageOfTheProjectChangesNothing)
     const QString lostId = projects().imageFor(lostFile)->id;
     closeProject();
     ASSERT_TRUE(views().empty());
-    ASSERT_TRUE(QFile::rename(lostFile, lostFile + QStringLiteral(".gone")));
+    ASSERT_TRUE(moveOnceFree(lostFile, lostFile + QStringLiteral(".gone")));
 
     openProject(folder);
     ASSERT_TRUE(projects().isOpen());
@@ -585,7 +612,7 @@ TEST_F(ProjectLayout, MissingImageIsReportedAndLeftOut)
     // The file moves where neither its path nor its path from the project's folder finds it.
     const QString moved = QDir(root()).filePath(QStringLiteral("elsewhere/found.fits"));
     ASSERT_TRUE(QDir().mkpath(QFileInfo(moved).absolutePath()));
-    ASSERT_TRUE(QFile::rename(lostFile, moved));
+    ASSERT_TRUE(moveOnceFree(lostFile, moved));
 
     openProject(folder);
     ASSERT_TRUE(projects().isOpen());
@@ -749,9 +776,9 @@ TEST_F(ProjectLayout, TheFilesOfAProjectsImagesAreLookedForOffTheGuiThread)
     const QString under = QDir(root()).filePath(QStringLiteral("looked-for-moved"));
     ASSERT_TRUE(QDir().mkpath(under));
     const QString movedFolder = QDir(under).filePath(QFileInfo(folder).fileName());
-    ASSERT_TRUE(QDir().rename(folder, movedFolder));
-    ASSERT_TRUE(QDir().rename(QDir(root()).filePath(QStringLiteral("looked-for")),
-                              QDir(under).filePath(QStringLiteral("looked-for"))));
+    ASSERT_TRUE(moveOnceFree(folder, movedFolder));
+    ASSERT_TRUE(moveOnceFree(QDir(root()).filePath(QStringLiteral("looked-for")),
+                             QDir(under).filePath(QStringLiteral("looked-for"))));
     const QString firstIs = QDir(under).filePath(QStringLiteral("looked-for/a.fits"));
     const QString secondIs = QDir(under).filePath(QStringLiteral("looked-for/b.fits"));
 
