@@ -253,8 +253,8 @@ def confirm(message, title="Extension Confirmation", warn=False):
 # ---- What an extension may do to the view its session is bound to
 #
 # Each call is a request the application validates and may refuse: it acts on the view the session is bound to - for an
-# extension drawn in a page, the shapes and the display on the page's canvas, the selection area and the history on the
-# task's target - and a session bound to no view is refused. A refusal raises RuntimeError with the application's reason; with no host every call does
+# extension drawn in a page, the shapes, the display and the selection area on the page's canvas, the selection's
+# rectangle in the target's pixels, and the history on the task's target - and a session bound to no view is refused. A refusal raises RuntimeError with the application's reason; with no host every call does
 # nothing. The application answers at once and waits for nothing: what the view became reaches the extension as any
 # change of its view does.
 

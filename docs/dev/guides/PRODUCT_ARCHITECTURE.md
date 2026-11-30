@@ -3399,9 +3399,11 @@ must never reach a view a person is working on and the session was not given. No
 session loop gives every request the id of the session whose socket it came on before the SDK service or its fallback
 reads it, since session ids are on every host's command line and name the folders under the shared temporary
 directory, and the service keys its view requests, workflows and settings by that id. For an extension drawn in a page
-(`ExtensionSessionController::requestView`), the display acts on the page's canvas and the shapes are drawn there, as
-the page's looking actions act on its canvas and the person looks at it; the selection area and the history are the
-task's target's, as the page's image actions act on its target.
+(`ExtensionSessionController::requestView`), the display acts on the page's canvas and the shapes and the selection
+area are drawn there, as the page's looking actions act on its canvas and the person looks at it - an area marked on the
+target behind the page was the one mark the person could not see - with the rectangle in the target's pixels, the
+canvas being a view of the target's image; the history is the task's target's, as the page's image actions act on its
+target.
 
 What a session leaves is the session's (`ExtensionViewRequests`, a member of its controller) and goes with it: when it
 ends, which a host that dies ends too, and when the view it is bound to closes. The shapes are data the session keeps -

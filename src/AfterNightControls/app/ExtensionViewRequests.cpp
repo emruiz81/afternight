@@ -537,14 +537,16 @@ bool answerViewRequest(ExtensionSessionController& session, const ExtensionViewR
     }
     if (const auto* selection = std::get_if<ViewSelectionMessage>(&request))
     {
-        // The area is the task's target's, as a page's image actions act on its target; an area the session's own
-        // preview holds - its part, on the target or the hosted process's canvas - is the extension's own.
+        // The area is marked where the person looks: on the page's canvas while the task is a page, where the page's
+        // shapes and a mirror page's own crop are, else on the target. Its rectangle is in the target's pixels either
+        // way, the canvas being a view of the target's image. An area the session's own preview holds - its part, on
+        // the target or the canvas - is the extension's own.
         std::vector<const ImageAreaSelectorControl*> own{&session};
         if (const auto* hosted = dynamic_cast<const ImageAreaSelectorControl*>(session.hosted_process.data()))
         {
             own.push_back(hosted);
         }
-        return session.view_requests.answerSelection(*selection, session.target_control, own, answer, reason);
+        return session.view_requests.answerSelection(*selection, view, own, answer, reason);
     }
     if (const auto* display = std::get_if<ViewDisplayMessage>(&request))
     {

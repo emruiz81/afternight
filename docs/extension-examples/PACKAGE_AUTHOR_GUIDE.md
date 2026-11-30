@@ -149,8 +149,9 @@ ui.undo()
 ```
 
 - A request names no view: it acts on the view the session is bound to, and a session bound to none is refused. For an
-  extension drawn in a page, `set_display()` acts on the page's canvas and the shapes are drawn there; the selection
-  area and the history are the task's target's, as the page's own image actions are.
+  extension drawn in a page, `set_display()` acts on the page's canvas and the shapes and the selection area are drawn
+  there, the selection's rectangle still in the image's pixels; the history is the task's target's, as the page's own
+  image actions are.
 - **Shapes** (`overlay_add`, `overlay_remove`, `overlay_clear`): a closed polygon or an open line of points in the
   image's pixels, a colour (`"#rrggbb"`, `"#rrggbbaa"` or an (r, g, b[, a]) tuple), whether a polygon is filled, and a
   label drawn beside it. `overlay_add` answers each shape's id. A session keeps at most 4,096 shapes holding at most

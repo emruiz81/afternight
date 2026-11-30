@@ -372,8 +372,8 @@ class HostedProcess : public HostedTasks
 };
 
 // For an extension drawn in a page, a display it asks for moves the page's canvas, as the page's looking actions do,
-// and leaves the target's own view as it was; the shapes it draws lie on the canvas too, and the selection area and the
-// history are the target's.
+// and leaves the target's own view as it was; the shapes it draws and the selection area it marks lie on the canvas
+// too, and the history is the target's.
 } // namespace
 
 TEST_F(HostedProcess, DisplayRequestMovesTheCanvas)
@@ -416,6 +416,55 @@ TEST_F(HostedProcess, DisplayRequestMovesTheCanvas)
 
     session.releaseViewRequests();
     EXPECT_EQ(canvas->ownedShapes("hosted-display-session"), nullptr);
+    session.hosted_process.clear();
+    process->close();
+    settle();
+}
+
+// The selection area an extension drawn in a page marks lies on the page's canvas, where the person looks and where the
+// page's own shapes and a mirror page's own crop are: marked on the target, behind the page, it was the one mark the
+// person could not see until going back to the image. Its rectangle is in the target's pixels still, since the canvas
+// is a view of the target's image; the target's own view is left as it was.
+TEST_F(HostedProcess, ASelectionAreaIsMarkedOnTheCanvas)
+{
+    ImageViewControl* const view = openView(QStringLiteral("hosted-selection"));
+    ASSERT_NE(view, nullptr);
+    QPointer<ExtensionHostedProcess> process = openHosted(view, false);
+    ASSERT_NE(process, nullptr);
+    const an::ui::ProcessPageLayout* const layout = process->pageLayout();
+    ASSERT_NE(layout, nullptr);
+    ImageViewControl* const canvas = layout->previewView();
+    ASSERT_NE(canvas, nullptr);
+    ASSERT_NE(canvas, view);
+
+    an::ui::extensions::ExtensionSessionController session;
+    session.running_session.prepared_session.session_id = "hosted-selection-session";
+    session.running_session.state = an::ui::extensions::ExtensionHostSessionState::Active;
+    session.target_control = view;
+    session.hosted_process = process.data();
+
+    // A rectangle inside the image, a quarter in from its corner and half its size.
+    const std::optional<an::ImageDescriptor> image = view->imageDescriptor();
+    ASSERT_TRUE(image.has_value());
+    const int width = static_cast<int>(image->extent().width());
+    const int height = static_cast<int>(image->extent().height());
+    const QRect marked(width / 4, height / 4, (std::max)(1, width / 2), (std::max)(1, height / 2));
+    an::ui::extensions::ViewSelectionMessage selection;
+    selection.enabled = true;
+    selection.rect = an::ui::extensions::ViewSelectionRect{marked.x(), marked.y(), marked.width(), marked.height()};
+    QCborMap answer;
+    std::string reason;
+    ASSERT_TRUE(an::ui::extensions::answerViewRequest(session, selection, &answer, &reason)) << reason;
+    settle();
+    ASSERT_NE(canvas->getViewWidget(), nullptr);
+    EXPECT_TRUE(canvas->getViewWidget()->isSelectionAreaEnabled()) << "the area is not on the canvas";
+    EXPECT_EQ(canvas->getViewWidget()->getCurrentSelectionArea(), marked);
+    EXPECT_FALSE(view->getViewWidget()->isSelectionAreaEnabled())
+        << "the area was marked on the target behind the page";
+    EXPECT_TRUE(session.view_requests.holdsSelectionArea());
+
+    session.releaseViewRequests();
+    EXPECT_FALSE(canvas->getViewWidget()->isSelectionAreaEnabled()) << "the session's area stayed when it ended";
     session.hosted_process.clear();
     process->close();
     settle();
