@@ -26,6 +26,7 @@
 #include <QVBoxLayout>
 
 #include <algorithm>
+#include <memory>
 
 namespace an::tests::docking
 {
@@ -111,6 +112,8 @@ TEST_F(Decorations, TabGoesRoundAWindowHeadedByTheLibrarysTitleBar)
     auto* last = new QLineEdit(guest);
     layout->addWidget(first);
     layout->addWidget(last);
+    // The library gives back the guest it replaces, and deletes none.
+    std::unique_ptr<QWidget> placeholder(task->widget());
     task->setWidget(guest);
     task->dockWidget()->setFloatingWindowFlags(KDDockWidgets::FloatingWindowFlag::AlwaysTitleBarWhenFloating);
     floatAt(task, QRect(520, 40, 300, 240));

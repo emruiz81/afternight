@@ -6858,9 +6858,11 @@ TEST(ExtensionHostManagerTest, AHostedApplyThatSaysNothingForLongerThanTheHeartb
                   "output_masks=None):\n"
                   "        progress.set_text('One long call')\n"
                   "        # One call that says nothing and never asks whether it was cancelled.\n"
+                  // Whole milliseconds: a fraction std::to_string spells is the C locale's, which Qt sets from the
+                  // environment on Unix - "0,540000" under a decimal comma, two arguments to Python.
                   "        time.sleep(" +
-                      std::to_string(kSilentMs / 1000.0) +
-                      ")\n"
+                      std::to_string(kSilentMs) +
+                      " / 1000)\n"
                       "        afternight.Settings().set('finished', True)\n");
 
     InMemorySettings settings_store;
@@ -6924,10 +6926,15 @@ TEST(ExtensionHostManagerTest, AHostedApplyThatSaysNothingForLongerThanTheHeartb
         }
     }
     ASSERT_TRUE(session_stands) << "the session ended while its extension ran: " << error;
-    EXPECT_GE(timer.elapsed(), kSilentMs) << "the Apply ended before the extension's call did";
+    // What the host answered an Apply that failed: a hosted panel's host answers it with an execution result.
+    const std::string answered = running_session.last_preview_result.has_value()
+                                     ? " - the host answered " + running_session.last_preview_result->status + ": " +
+                                           running_session.last_preview_result->detail
+                                     : std::string();
+    EXPECT_GE(timer.elapsed(), kSilentMs) << "the Apply ended before the extension's call did" << answered;
     EXPECT_EQ(running_session.state, an::ui::extensions::ExtensionHostSessionState::Active);
     ASSERT_GT(running_session.completed_request_count, completed_before) << "the Apply did not end";
-    ASSERT_TRUE(running_session.last_view_commit.has_value()) << "the Apply was not committed";
+    ASSERT_TRUE(running_session.last_view_commit.has_value()) << "the Apply was not committed" << answered;
     ASSERT_EQ(running_session.last_view_commit->result_buffers.size(), 1u);
     EXPECT_EQ(running_session.last_view_commit->result_buffers.front().buffer_id, "lent-destination");
     EXPECT_TRUE(told_while_running) << "what the extension reported was not told while it ran";
@@ -7053,10 +7060,15 @@ TEST(ExtensionHostManagerTest, ExtensionHostLiteApplyThatSaysNothingForLongerTha
         }
     }
     ASSERT_TRUE(session_stands) << "the session ended while its extension ran: " << error;
-    EXPECT_GE(timer.elapsed(), kSilentMs) << "the Apply ended before the extension's call did";
+    // What the host answered an Apply that failed: a hosted panel's host answers it with an execution result.
+    const std::string answered = running_session.last_preview_result.has_value()
+                                     ? " - the host answered " + running_session.last_preview_result->status + ": " +
+                                           running_session.last_preview_result->detail
+                                     : std::string();
+    EXPECT_GE(timer.elapsed(), kSilentMs) << "the Apply ended before the extension's call did" << answered;
     EXPECT_EQ(running_session.state, an::ui::extensions::ExtensionHostSessionState::Active);
     ASSERT_GT(running_session.completed_request_count, completed_before) << "the Apply did not end";
-    ASSERT_TRUE(running_session.last_view_commit.has_value()) << "the Apply was not committed";
+    ASSERT_TRUE(running_session.last_view_commit.has_value()) << "the Apply was not committed" << answered;
     ASSERT_EQ(running_session.last_view_commit->result_buffers.size(), 1u);
     EXPECT_EQ(running_session.last_view_commit->result_buffers.front().buffer_id, "lent-destination");
     EXPECT_TRUE(told_while_running) << "what the extension reported was not told while it ran";
