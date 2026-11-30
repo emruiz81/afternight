@@ -14,6 +14,7 @@
 namespace an::ui
 {
 
+class NightCaret;
 
 /// High-performance QProxyStyle replacement for QSS-based theming.
 ///
@@ -113,6 +114,8 @@ private:
     TokensInForce m_tokens;
     /// The set in force when the style last refreshed itself, for what a change of density moves.
     const DesignTokens* m_lastTokens = nullptr;
+    /// What has Qt draw a text field's caret in the text's colour under Night; a child of the style.
+    NightCaret* m_nightCaret = nullptr;
 };
 
 /// Install the AnProxyStyle as the application style. Call once at startup.

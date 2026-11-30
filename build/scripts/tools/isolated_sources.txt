@@ -2040,6 +2040,7 @@ sources Test_ControlsSeams
     unit     src/AfterNightControls/theme/ComponentParts.cpp
     unit     src/AfterNightControls/theme/Elevation.cpp
     unit     src/AfterNightControls/theme/KddwProxyStyle.cpp
+    unit     src/AfterNightControls/theme/NightCaret.cpp
     unit     src/AfterNightControls/theme/NightImage.cpp
     unit     src/AfterNightControls/theme/ObservatoryDock.cpp
     unit     src/AfterNightControls/theme/ObservatoryPalette.cpp
@@ -2191,6 +2192,7 @@ sources Test_ControlsSeams
     header   src/AfterNightControls/theme/ComponentParts.h
     header   src/AfterNightControls/theme/Elevation.h
     header   src/AfterNightControls/theme/KddwProxyStyle.h
+    header   src/AfterNightControls/theme/NightCaret.h
     header   src/AfterNightControls/theme/NightImage.h
     header   src/AfterNightControls/theme/ObservatoryDock.h
     header   src/AfterNightControls/theme/ObservatoryPalette.h
@@ -3480,6 +3482,7 @@ sources Test_ThemeSystem
     link     AfterNightPlatform
     qt       core gui widgets testlib
     unit     src/AfterNightTests/Test_ThemeSystem/FocusRingTest.cpp
+    unit     src/AfterNightTests/Test_ThemeSystem/NightCaretTest.cpp
     header   src/AfterNightControls/components/AnSwitch.h
 
 # The widgets suite, linked against the Controls library: the components, the timeline and stage widgets, the waiting

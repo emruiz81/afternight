@@ -12,6 +12,7 @@
 #include "theme/AnDesignTokens.h"
 #include "theme/ComponentParts.h"
 #include "theme/Elevation.h"
+#include "theme/NightCaret.h"
 #include "theme/NightImage.h"
 #include "theme/ObservatoryDock.h"
 #include "theme/PainterGuard.h"
@@ -627,6 +628,7 @@ namespace an::ui
 AnProxyStyle::AnProxyStyle(QStyle* baseStyle)
     : QProxyStyle(baseStyle ? baseStyle : QStyleFactory::create(QStringLiteral("Fusion"))), m_lastTokens(&tokens())
 {
+    m_nightCaret = new NightCaret(this);
 }
 
 AnProxyStyle::~AnProxyStyle() = default;
@@ -867,6 +869,9 @@ void AnProxyStyle::polish(QWidget* widget)
     }
 
     polishObservatory(widget);
+
+    // Under Night a text field's caret is drawn in its text's colour, not as the inverse of what lies under it.
+    m_nightCaret->watch(widget);
 }
 
 void AnProxyStyle::polish(QPalette& palette)
@@ -889,6 +894,7 @@ void AnProxyStyle::polish(QApplication* app)
 
 void AnProxyStyle::unpolish(QWidget* widget)
 {
+    m_nightCaret->forget(widget);
     QProxyStyle::unpolish(widget);
 }
 

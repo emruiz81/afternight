@@ -407,6 +407,15 @@ to start in it. It is three things, and none of them is an effect laid over the 
   coloured icons in their Night form, as it tints the others.
 - **Where hue told things apart, shape does.** The histogram draws its curves in the plot's colours, which Night makes
   red, and strokes them red solid, green dashed, blue dotted (`HistogramWidget::channelStroke`).
+- **A text field's caret is drawn in its text's colour.** Qt draws a caret as the inverse of the pixels under it - on
+  Night's dark red a cyan no token reaches - but only on a paint engine that says it can invert
+  (`QPaintEngine::RasterOpModes`); on another it fills the caret with the pen it writes the text in. Under Night the
+  style paints each text field it polishes - a line edit, a spin box's among them, and the viewport of a text edit or of
+  a plain text edit - itself, the engine saying for the length of that paint that it cannot invert and saying what it
+  said before once the field has painted (`theme/NightCaret.h`). The caret is Qt's in all but its colour: where Qt
+  places it, as wide and blinking as Qt draws it, shown when Qt shows one; by day nothing changes. `NightCaret.*`
+  (`Test_ThemeSystem`) holds a focused field of each kind to no hue at every ratio, its caret to standing where Qt's
+  stands by day, blinking and as bright as its text, and the engine to inverting again afterwards.
 - **What the system draws follows where it can.** Under Night the built-in file browser is used whatever
   `interface/useSystemFileBrowser` says (`useSystemFileBrowser`, `app/FileDialogUtils.h`), since only it is drawn in
   Night's red; and on Windows the Observatory window asks the window manager for a caption in the darkest surface with
