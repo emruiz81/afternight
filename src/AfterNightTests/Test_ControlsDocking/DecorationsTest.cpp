@@ -18,7 +18,14 @@
 #include <QStackedWidget>
 #include <QTabBar>
 #include <QApplication>
+#include <QElapsedTimer>
+#include <QEventLoop>
+#include <QKeyEvent>
+#include <QLineEdit>
 #include <QMouseEvent>
+#include <QVBoxLayout>
+
+#include <algorithm>
 
 namespace an::tests::docking
 {
@@ -89,6 +96,70 @@ TEST_F(Decorations, ATaskWindowShowsNoTabStripAndNoSecondTitleBar)
     }
 
     EXPECT_GE(task->height(), window->height() - 48) << "the task has the window's height, less one title bar at most";
+}
+
+// Tab goes round a floating window headed by the library's title bar - the one a window has where the system's is not
+// used, on X11 every floating window - and never stops at the bar. The library hands a focused title bar's focus to
+// the control last used under it: a bar Tab reached gave it back to the control Tab had just left, and Tab could not
+// leave the window's last control. A click on the bar still focuses that control.
+TEST_F(Decorations, TabGoesRoundAWindowHeadedByTheLibrarysTitleBar)
+{
+    auto* task = makeTask(QStringLiteral("task"));
+    auto* guest = new QWidget;
+    auto* layout = new QVBoxLayout(guest);
+    auto* first = new QLineEdit(guest);
+    auto* last = new QLineEdit(guest);
+    layout->addWidget(first);
+    layout->addWidget(last);
+    task->setWidget(guest);
+    task->dockWidget()->setFloatingWindowFlags(KDDockWidgets::FloatingWindowFlag::AlwaysTitleBarWhenFloating);
+    floatAt(task, QRect(520, 40, 300, 240));
+
+    QWidget* const window = windowOf(task);
+    ASSERT_NE(window, nullptr);
+    const auto titleBars = window->findChildren<AN_TitleBar*>();
+    const auto shown =
+        std::find_if(titleBars.cbegin(), titleBars.cend(), [](const AN_TitleBar* bar) { return bar->isVisible(); });
+    ASSERT_NE(shown, titleBars.cend()) << "the window is headed by the library's title bar";
+    EXPECT_NE((*shown)->focusPolicy() & Qt::ClickFocus, 0) << "a click on the bar focuses the control last used";
+    EXPECT_EQ((*shown)->focusPolicy() & Qt::TabFocus, 0) << "the bar is a stop of Tab";
+
+    // A window manager grants the activation when it answers; the suites' platform at once.
+    window->activateWindow();
+    QElapsedTimer waited;
+    waited.start();
+    while (!window->isActiveWindow() && waited.elapsed() < 5000)
+    {
+        QCoreApplication::processEvents(QEventLoop::AllEvents, 20);
+    }
+    ASSERT_TRUE(window->isActiveWindow());
+    first->setFocus(Qt::TabFocusReason);
+    settle();
+    ASSERT_EQ(QApplication::focusWidget(), first);
+
+    const auto pressTab = [] {
+        QWidget* const focused = QApplication::focusWidget();
+        QKeyEvent press(QEvent::KeyPress, Qt::Key_Tab, Qt::NoModifier);
+        QCoreApplication::sendEvent(focused, &press);
+        QKeyEvent release(QEvent::KeyRelease, Qt::Key_Tab, Qt::NoModifier);
+        QCoreApplication::sendEvent(focused, &release);
+        settle();
+    };
+    pressTab();
+    ASSERT_EQ(QApplication::focusWidget(), last);
+    // From the last control Tab goes on - to the bar's buttons, where every control takes Tab - and comes back.
+    constexpr int kMostPresses = 8;
+    int presses = 0;
+    for (; presses < kMostPresses && QApplication::focusWidget() != first; ++presses)
+    {
+        QWidget* const before = QApplication::focusWidget();
+        pressTab();
+        ASSERT_NE(QApplication::focusWidget(), before)
+            << "Tab stays in " << (before != nullptr ? before->metaObject()->className() : "nothing");
+        ASSERT_NE(QApplication::focusWidget(), nullptr) << "Tab left the window";
+        ASSERT_EQ(QApplication::focusWidget()->window(), window) << "Tab left the window";
+    }
+    EXPECT_EQ(QApplication::focusWidget(), first) << "Tab did not come back in " << kMostPresses << " presses";
 }
 
 TEST_F(Decorations, ATaskWindowKeepsItsDecorationsBesideAViewsWindow)

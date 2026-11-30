@@ -2607,7 +2607,10 @@ column, the status line, each box's items in its direction and a grid's and a fo
 places where it lies, and an overlay - a floating toolbar - after the deepest widget that holds all of it; a widget
 that hands its focus to one inside it (a tab widget to its bar) is kept just before it, as Qt reads it as a stop at
 its own place. A workspace's own window orders its header and its page so, and a task's page orders itself before each
-Tab in a floating task's window as in the centre. Each place's page and each process's page are prepared for the keyboard once
+Tab in a floating task's window as in the centre. The dock library's own title bar, which heads a floating window where
+the system's is not used - on X11, every one - is no stop of Tab (`AN_TitleBar`): focused, the library hands its focus
+to the control last used under it, so a bar Tab reached gave the focus back to the control Tab had just left, and Tab
+could not leave a window's last control; a click on it still focuses that control. Each place's page and each process's page are prepared for the keyboard once
 (`prepareForKeyboard`): a scroll area that holds a widget of controls is no stop of its own, a text area and a table
 pass Tab on, and every control assistive technology finds no name for is named from what a person reads beside it -
 its form row's label, its grid row's label and column's heading, the label or check box before it, a field's

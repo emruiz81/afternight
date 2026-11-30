@@ -647,6 +647,18 @@ AN_TitleBar::AN_TitleBar(KDDockWidgets::Core::TitleBar* controller, KDDockWidget
     //  DO NOT touch buttons here - they are created in init()
 }
 
+void AN_TitleBar::init()
+{
+    KDDockWidgets::QtWidgets::TitleBar::init();
+    // Focusable, the bar passes its focus on to the control last used under it (the library's focus scope): reached by
+    // Tab from a window's last control, it handed the focus straight back, and Tab could not leave that control. A
+    // click still focuses the bar, and so that control.
+    if ((focusPolicy() & Qt::TabFocus) != 0)
+    {
+        setFocusPolicy(Qt::ClickFocus);
+    }
+}
+
 QSize AN_TitleBar::sizeHint() const
 {
     QSize hint = KDDockWidgets::QtWidgets::TitleBar::sizeHint();

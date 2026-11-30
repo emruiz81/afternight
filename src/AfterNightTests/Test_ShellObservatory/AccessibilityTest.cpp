@@ -233,6 +233,19 @@ namespace
         return {QStringLiteral("%1 takes no focus").arg(describe(start))};
     }
     std::vector<QWidget*> visited{start};
+    // What went wrong, with the controls Tab went through to it.
+    const auto withTheWalk = [&visited](QStringList found) {
+        if (!found.isEmpty())
+        {
+            QStringList path;
+            for (QWidget* const step : visited)
+            {
+                path.append(describe(step));
+            }
+            found.append(QStringLiteral("the walk: ") + path.join(QStringLiteral(" > ")));
+        }
+        return found;
+    };
     constexpr int kMostPresses = 400;
     for (int press = 0; press < kMostPresses; ++press)
     {
@@ -247,7 +260,7 @@ namespace
         }
         if (now == start)
         {
-            return problems;
+            return withTheWalk(problems);
         }
         if (now == before)
         {
@@ -275,7 +288,7 @@ namespace
     {
         problems.append(QStringLiteral("Tab did not come back to where it began in %1 presses").arg(kMostPresses));
     }
-    return problems;
+    return withTheWalk(problems);
 }
 
 class Accessibility : public PagesCase

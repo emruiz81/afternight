@@ -187,6 +187,9 @@ public:
     QSize sizeHint() const override;
 
 protected:
+    /// The library's set-up, and a bar a click focuses and Tab passes over: the library hands a focused bar's focus to
+    /// the control last used under it, so a bar Tab reached would give the focus back to the control Tab just left.
+    void init() override;
     bool event(QEvent* event) override;
     void paintEvent(QPaintEvent* event) override;
     void mouseDoubleClickEvent(QMouseEvent* event) override;
