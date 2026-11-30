@@ -82,6 +82,7 @@ QFont HomeText::fontFor(const Role role)
         return parts::sizedFont(t.typography.body, t.metrics.fontSmall);
     case Role::Caps:
     case Role::CapsAccent:
+    case Role::CapsOnImage:
         return parts::capsFont(t.typography.caption, t.metrics.fontCaption);
     case Role::Mono:
         return parts::sizedFont(t.typography.monospace, t.metrics.fontCaption);
@@ -108,6 +109,8 @@ QColor HomeText::colourFor(const Role role)
         return c.textTertiary;
     case Role::CapsAccent:
         return c.textAccent;
+    case Role::CapsOnImage:
+        return c.textOnImage;
     }
     return c.textPrimary;
 }

@@ -52,6 +52,7 @@ public:
         Caption, ///< A hint, a small line.
         Caps, ///< A card's eyebrow, in capitals.
         CapsAccent, ///< An eyebrow in the accent.
+        CapsOnImage, ///< An eyebrow laid over a picture, on its scrim.
         Mono ///< Facts: sizes, counts, dates, a version.
     };
 

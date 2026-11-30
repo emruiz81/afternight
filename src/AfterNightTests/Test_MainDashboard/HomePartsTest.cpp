@@ -22,6 +22,7 @@
 #include "controls/HomeRecentGrid.h"
 #include "controls/HomeWelcome.h"
 #include "controls/settings/SettingsKeys.h"
+#include "theme/ComponentParts.h"
 #include "widgets/FeaturedFileCard.h"
 
 #include <QAbstractButton>
@@ -953,6 +954,102 @@ TEST(HomeContinueRow, TheFeaturedImageFillsTheRow)
     EXPECT_EQ(row.featuredCard()->geometry().height(), row.height());
 }
 
+// The last project's and the last sequence's pictures fill their cards' tops edge to edge, above the cards' names and
+// cut to their rounded corners, and each card's eyebrow is laid over its picture, in the colour of text on an image
+// while there is one.
+TEST(HomeContinueRow, TheSideCardsPicturesFillTheirTopsEdgeToEdge)
+{
+    QTemporaryDir folder;
+    ASSERT_TRUE(folder.isValid());
+    DashboardApplication::instance()->resetForTest();
+    const QStringList files = {recentFile(folder, QStringLiteral("featured.fit")),
+                               recentFile(folder, QStringLiteral("project.fit")),
+                               recentFile(folder, QStringLiteral("capture.ser"))};
+    recordThumbnail(folder, files[0], QColor(40, 40, 200));
+    recordThumbnail(folder, files[1], QColor(255, 0, 0));
+    recordThumbnail(folder, files[2], QColor(255, 0, 0));
+
+    HomeContinueRow row;
+    row.setFactsProbe(&probedFacts);
+    an::ui::HomeProjectSummary project;
+    project.folder = folder.path();
+    project.name = QStringLiteral("Carina");
+    project.images = 3;
+    row.setLastProject(project);
+    row.setRecentFiles(asDeque(files));
+    showAndSettle(row, QSize(1200, an::ui::parts::kHomeContinueRowHeight));
+    QWidget* const projectCard = row.lastProjectCard();
+    ASSERT_NE(projectCard, nullptr);
+    const auto* const projectEyebrow =
+        projectCard->findChild<an::ui::HomeText*>(QStringLiteral("homeLastProjectEyebrow"));
+    ASSERT_NE(projectEyebrow, nullptr);
+    EXPECT_EQ(projectEyebrow->role(), an::ui::HomeText::Role::Caps) << "an eyebrow on no picture is drawn as on a card";
+    const QImage bare = projectCard->grab().toImage();
+
+    project.picture = files[1];
+    row.setLastProject(project);
+    drain();
+
+    struct Card
+    {
+        QWidget* card;
+        QString picture;
+        QString eyebrow;
+        QString name;
+    };
+    for (const Card& side : {Card{projectCard, QStringLiteral("homeLastProjectPicture"),
+                                  QStringLiteral("homeLastProjectEyebrow"), QStringLiteral("homeLastProjectName")},
+                             Card{row.sequenceCard(), QStringLiteral("homeLastSequencePicture"),
+                                  QStringLiteral("homeLastSequenceEyebrow"), QStringLiteral("homeLastSequenceName")}})
+    {
+        SCOPED_TRACE(side.picture.toStdString());
+        ASSERT_NE(side.card, nullptr);
+        ASSERT_TRUE(side.card->isVisible());
+        const auto* const picture = side.card->findChild<QWidget*>(side.picture);
+        const auto* const eyebrow = side.card->findChild<an::ui::HomeText*>(side.eyebrow);
+        const auto* const name = side.card->findChild<QWidget*>(side.name);
+        ASSERT_NE(picture, nullptr);
+        ASSERT_NE(eyebrow, nullptr);
+        ASSERT_NE(name, nullptr);
+        const QRect place(picture->mapTo(side.card, QPoint(0, 0)), picture->size());
+        EXPECT_EQ(place.topLeft(), QPoint(0, 0)) << "the picture does not start at the card's corner";
+        EXPECT_EQ(place.width(), side.card->width()) << "the picture is narrower than its card";
+        EXPECT_GE(name->mapTo(side.card, QPoint(0, 0)).y(), place.bottom()) << "the name is not under the picture";
+        EXPECT_TRUE(place.contains(QRect(eyebrow->mapTo(side.card, QPoint(0, 0)), eyebrow->size())))
+            << "the eyebrow is not laid over the picture";
+        EXPECT_EQ(eyebrow->role(), an::ui::HomeText::Role::CapsOnImage);
+
+        // The picture reaches the card's hairline at both sides, and beside the eyebrow's pill it is not darkened.
+        const QImage shot = side.card->grab().toImage();
+        const int y = place.bottom() - 3;
+        EXPECT_EQ(shot.pixelColor(1, y), QColor(255, 0, 0)) << "no picture at the card's left edge";
+        EXPECT_EQ(shot.pixelColor(shot.width() - 2, y), QColor(255, 0, 0)) << "no picture at the card's right edge";
+        const QRect eyebrowPlace(eyebrow->mapTo(side.card, QPoint(0, 0)), eyebrow->size());
+        EXPECT_EQ(shot.pixelColor(eyebrowPlace.right() + 8, eyebrowPlace.center().y()), QColor(255, 0, 0))
+            << "the picture beside the eyebrow is covered";
+        if (side.card == projectCard)
+        {
+            for (const QPoint corner : {QPoint(0, 0), QPoint(1, 1), QPoint(shot.width() - 2, 1)})
+            {
+                EXPECT_EQ(shot.pixelColor(corner), bare.pixelColor(corner))
+                    << "the picture covers the card's rounded corner at " << corner.x() << "," << corner.y();
+            }
+        }
+    }
+
+    // The two eyebrows line up, a tag beside one of them or not.
+    const auto* const sequenceEyebrow =
+        row.sequenceCard()->findChild<an::ui::HomeText*>(QStringLiteral("homeLastSequenceEyebrow"));
+    ASSERT_NE(sequenceEyebrow, nullptr);
+    EXPECT_EQ(projectEyebrow->mapTo(projectCard, QPoint(0, 0)).y(),
+              sequenceEyebrow->mapTo(row.sequenceCard(), QPoint(0, 0)).y());
+    EXPECT_EQ(projectEyebrow->height(), sequenceEyebrow->height());
+
+    // A project with no picture again: its eyebrow is drawn as on a card.
+    project.picture.clear();
+    row.setLastProject(project);
+    EXPECT_EQ(projectEyebrow->role(), an::ui::HomeText::Role::Caps);
+}
 
 // ---- Recent images and sequences
 
