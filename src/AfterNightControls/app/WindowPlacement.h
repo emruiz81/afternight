@@ -46,7 +46,8 @@ inline constexpr const char* kWindowBodyName = "anWindowBody";
 AFTERNIGHTCONTROLS_API void fitHeightToBodyWithinAvailableArea(QWidget& window);
 
 /// Has a window held within the available area of its screen as it is first shown as a window of its own, and only
-/// then: sized or moved since, it is the person's. Called as the window is made, by a window that stays a window - a
+/// then: sized or moved since, it is the person's. The place a dialog's own show gives it over its parent is held
+/// too, before the window is on the screen. Called as the window is made, by a window that stays a window - a
 /// tool window of a view, a dialog - so that none opens larger than the screen leaves it or with its title bar off it.
 /// A widget that is first shown inside another is left alone.
 ///

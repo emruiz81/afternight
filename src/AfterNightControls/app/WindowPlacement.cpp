@@ -303,7 +303,7 @@ void showBodyWhole(QWidget& window)
     }
 }
 
-/// Holds its window within its screen at the window's first show, and goes.
+/// Holds its window within its screen at the window's first show, and goes once the window is on the screen.
 class FirstShowHold final : public QObject
 {
 public:
@@ -314,22 +314,47 @@ public:
 
     bool eventFilter(QObject* watched, QEvent* event) override
     {
-        if (event->type() == QEvent::Show && !event->spontaneous())
+        auto* const window = qobject_cast<QWidget*>(watched);
+        if (event->type() == QEvent::Show && !event->spontaneous() && !m_showing)
         {
             // The show event comes before the window is put on the screen: its size and its place are decided, and
             // nothing of it has been seen where it will not be.
-            auto* const window = qobject_cast<QWidget*>(watched);
-            if (window != nullptr && window->isWindow())
+            if (window == nullptr || !window->isWindow())
             {
-                fitToTheLook(*window);
-                showBodyWhole(*window);
-                holdWithinAvailableArea(*window);
+                letGo(*watched);
+                return false;
             }
-            watched->removeEventFilter(this);
-            deleteLater();
+            fitToTheLook(*window);
+            showBodyWhole(*window);
+            holdWithinAvailableArea(*window);
+            m_showing = true;
+        }
+        else if (event->type() == QEvent::Move && m_showing && !m_holding && window != nullptr)
+        {
+            // A dialog's own show places it over its parent after the hold, and keeps within the screen a frame it
+            // counts on one side only: put against the screen's right or bottom edge, the window stood out by its
+            // frame. Every place the show gives it, before it is on the screen, is held within the area too.
+            m_holding = true;
+            holdWithinAvailableArea(*window);
+            m_holding = false;
+        }
+        else if (event->type() == QEvent::ShowToParent && m_showing)
+        {
+            // On the screen: sized or moved from now on, it is the person's.
+            letGo(*watched);
         }
         return false;
     }
+
+private:
+    void letGo(QObject& watched)
+    {
+        watched.removeEventFilter(this);
+        deleteLater();
+    }
+
+    bool m_showing = false;
+    bool m_holding = false;
 };
 
 } // namespace

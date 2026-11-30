@@ -1001,7 +1001,10 @@ window 1.1 had, made by the same builder. What the Observatory look asks of it i
   field, a button with a text, a part that lays out others and the window itself, the innermost first, each take what
   they need where what was stated is less; and a window with a scrolling body is given the height that shows the body
   whole. Then the window is held within the available area of its screen, its frame included
-  (`holdWithinAvailableArea`), where that area holds its least size. Two facts
+  (`holdWithinAvailableArea`), where that area holds its least size. A window not placed yet is measured against its
+  parent's screen and left unplaced, so a dialog's own show still centres it over its parent; and every place that
+  show gives it before it is on the screen is held too, as Qt keeps within the screen a frame it counts on one side
+  only, and a dialog it put against the right or the bottom edge stood out by its frame. Two facts
   of Qt decide how the sizing is written: a least size set to nothing in one direction alone
   (`setMinimumHeight(0)`) still counts as stated, and a layout leaves a stated size alone, so both directions are
   cleared together and the one that stands is stated again; and a combo box keeps the least width it worked out when
