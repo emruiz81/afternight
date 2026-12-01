@@ -72,9 +72,9 @@ inline constexpr std::array<NightImageWidget, 27u> kNightImageWidgets{{
      "Home's welcome: the logo in a NightPictureLabel; its star field and its icons are drawn in the tokens' colours."},
     {"HomeRecentTile", "controls/HomeRecentGrid.cpp", NightImageUse::Picture,
      "A recent file's thumbnail on its tile, through a NightPicture."},
-    {"PictureWell", "controls/HomeContinueRow.cpp", NightImageUse::Picture,
-     "The last project's and the last sequence's thumbnails, through a NightPicture; the featured image is the "
-     "FeaturedFileCard's."},
+    {"RowCard", "controls/HomeContinueRow.cpp", NightImageUse::Picture,
+     "The last project's and the last sequence's thumbnails across the tops of their cards, through a NightPicture; "
+     "the featured image is the FeaturedFileCard's."},
     {"HomeProjectCard", "controls/HomeProjectsRow.cpp", NightImageUse::Picture,
      "A project's picture on its card - the thumbnail of its image opened last - through a NightPicture."},
     {"paintHomePicture", "controls/HomeParts.cpp", NightImageUse::Handed,
