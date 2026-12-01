@@ -23,8 +23,9 @@ namespace
 {
 
 /// The features a paint engine says it has, `QPaintEngine::gccaps`: what its own class sets as it is made, and reaches
-/// here through a pointer to the member, which a class derived from the engine's may form.
-struct EngineFeatures final : QPaintEngine
+/// here through a pointer to the member, which a class derived from the engine's may form. Never made, it leaves the
+/// engine's pure functions as they are, so it is abstract and not final: Clang refuses a class that is both.
+struct EngineFeatures : QPaintEngine
 {
     [[nodiscard]] static QPaintEngine::PaintEngineFeatures QPaintEngine::* member()
     {
