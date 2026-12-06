@@ -1462,10 +1462,10 @@ document is read through `process_utils::starsOfProfile` and written as it stand
 each star with `pixelToWorld` and matches through `crossMatchDetectedStars` against
 `GaiaCatalogSource::regionWithColors`, the enrichment kept beside the stars in a `StarEnrichmentTable` keyed by
 position, because a detected star carries what the pixels said and nothing a catalog adds. A profile is a document of
-the engine's one star-profile schema (`Interop/StarProfileDocument.h`, an `.anspv2` file), which keeps each star's fit
-whole; a document of the first schema, which kept each star as a circle, is refused by the engine as `Unsupported`, and
-the window says why. `Test_ProcessesStarProfilers` holds the window over a plate-solved field whose stars are planted
-at stated engine pixel coordinates.
+the engine's one star-profile schema (`Interop/StarProfileDocument.h`, an `.anstars` file), which keeps each star's fit
+whole and states its schema by its version alone. A document of an earlier star profiler names the profiler that wrote
+it; the engine refuses it as `Unsupported`, and the window says why. `Test_ProcessesStarProfilers` holds the window
+over a plate-solved field whose stars are planted at stated engine pixel coordinates.
 
 ### External tools (`processes/ExternalToolSupport.h`, `processes/StarnetProcess.h`, `processes/StarnetStarMaskProcess.h`, `processes/DeepSNRProcess.h`)
 

@@ -1,5 +1,5 @@
 {
-  "id": "star_object.actionStar_Profiler_v2",
+  "id": "star_object.actionStar_Profiler",
   "window": "StarProfiler <{image}>",
   "controls": [
     {"label": "Load Profile", "kind": "button", "object": "loadProfileButton", "group": "Detected Stars", "visible": true, "default": ""},

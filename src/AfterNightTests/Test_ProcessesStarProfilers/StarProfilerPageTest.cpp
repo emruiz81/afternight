@@ -12,7 +12,7 @@
 #include "Test_ProcessesShared/SelectionDrag.h"
 
 #include "controls/ProcessPageLayout.h"
-#include "processes/StarProfilerProcessV2.h"
+#include "processes/StarProfilerProcess.h"
 
 #include <QPointer>
 
@@ -30,7 +30,7 @@ namespace shared = an::tests::processes::shared;
 using namespace an::tests::processes;
 using namespace an::tests::processes::stars;
 
-constexpr const char* kProfiler = "star_object.actionStar_Profiler_v2";
+constexpr const char* kProfiler = "star_object.actionStar_Profiler";
 
 /// The cases of the profiler's page, each over a field of planted stars.
 class StarProfilerPages : public ProfilerCase
@@ -269,18 +269,18 @@ TEST_F(PageLayout, StarProfilerFitsItsColumn)
 // the same stars; on a page the target's own view shows nothing of them.
 TEST_F(StarProfiler, StarsMarkedOnThePageGiveTheWindowsResult)
 {
-    starsMarkedOnThePageGiveTheWindowsResult<StarProfilerProcessV2>(*this, kProfiler);
+    starsMarkedOnThePageGiveTheWindowsResult<StarProfilerProcess>(*this, kProfiler);
 }
 
 // On a page a detection opens no progress window: its run shows in the page's row, whose Cancel stops it with nothing
 // published.
 TEST_F(StarProfiler, APageDetectsWithNoProgressWindowAndItsCancelStops)
 {
-    aPageDetectsWithNoProgressWindow<StarProfilerProcessV2>(*this, kProfiler);
+    aPageDetectsWithNoProgressWindow<StarProfilerProcess>(*this, kProfiler);
 }
 
 // On a page a detection says what it found in the page's banner, and no message box opens over the main window.
 TEST_F(StarProfiler, APageSaysWhatItsDetectionFoundInItsBanner)
 {
-    aPageSaysWhatItFoundInItsBanner<StarProfilerProcessV2>(*this, kProfiler);
+    aPageSaysWhatItFoundInItsBanner<StarProfilerProcess>(*this, kProfiler);
 }

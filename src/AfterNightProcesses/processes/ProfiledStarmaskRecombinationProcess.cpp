@@ -13,7 +13,7 @@
 #include "controls/ImageViewControl.h"
 #include "controls/ProcessButtonIcons.h"
 #include "controls/ProcessPageLayout.h"
-#include "controls/StarsFilterControlV2.h"
+#include "controls/StarsFilterControl.h"
 #include "processes/CombinationProcessSupport.h"
 #include "processes/ProcessCommonUtils.h"
 #include "processes/StarProfileStars.h"
@@ -601,7 +601,7 @@ void ProfiledStarmaskRecombinationProcess::on_openStarsProfileButtonPushed()
 {
     const QStringList selectedFiles = process_utils::selectFiles(this, QStringLiteral("Load star profile..."),
                                                                  QStringLiteral("__PROF_STAR_MASK_RECOMB_FOLDER__"),
-                                                                 {QStringLiteral("Files (*.anspv2)")});
+                                                                 {QStringLiteral("Files (*.anstars)")});
     if (!selectedFiles.empty())
     {
         m_ui.starsProfile->setText(selectedFiles.back());
@@ -610,7 +610,7 @@ void ProfiledStarmaskRecombinationProcess::on_openStarsProfileButtonPushed()
 
 void ProfiledStarmaskRecombinationProcess::on_starsFilterButtonPushed()
 {
-    auto* filter = new StarsFilterControlV2(this);
+    auto* filter = new StarsFilterControl(this);
     filter->show();
 }
 

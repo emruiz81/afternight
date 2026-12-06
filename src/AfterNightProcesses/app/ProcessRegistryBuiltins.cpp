@@ -156,7 +156,7 @@ constexpr HelpPage kHelpPages[] = {
     {"actionSpectrophotometric_Color_Calibration", "processes/color-calibration/spectrophotometric-cc.html"},
     {"actionSplit_CFA", "processes/calibration/split-cfa.html"},
     {"actionStar_Mask", "processes/star-operations/star-mask.html"},
-    {"actionStar_Profiler_v2", "processes/registration-alignment/star-profiler.html"},
+    {"actionStar_Profiler", "processes/registration-alignment/star-profiler.html"},
     {"actionStar_Reduction", "processes/star-operations/star-reduction.html"},
     {"actionStarmask_Recombination", "processes/star-operations/starmask-recombination.html"},
     {"actionStarnet", "processes/star-operations/starnet.html"},
@@ -268,7 +268,7 @@ constexpr PageSurface kPageSurfaces[] = {
     {"actionDeepSNR", ProcessSurface::MirrorPage, ProcessColumnWidth::Standard},
     {"actionStarnet", ProcessSurface::MirrorPage, ProcessColumnWidth::Standard},
     {"actionStarnet_Star_Mask", ProcessSurface::MirrorPage, ProcessColumnWidth::Standard},
-    {"actionStar_Profiler_v2", ProcessSurface::MirrorPage, ProcessColumnWidth::Wide},
+    {"actionStar_Profiler", ProcessSurface::MirrorPage, ProcessColumnWidth::Wide},
     // The processes launched on no image, which choose every image they read in their controls: the canvas is their
     // preview - the Palette Composer's grid of previews - and names the inputs still to choose until every one is.
     {"actionChannelComposition", ProcessSurface::PreviewPage, ProcessColumnWidth::Standard},
@@ -335,7 +335,7 @@ constexpr RetiredProcess kRetiredProcesses[] = {
     {"Patch PCA Denoise Filter", "actionNon_Local_Bayes_Filter"},
     {"GRAYCstoration Filter", "actionNon_Local_Bayes_Filter"},
     {"Local Histogram Equalization", "actionCLA_Histogram_Equalization"},
-    {"Star Profiler v1", "actionStar_Profiler_v2"},
+    {"Star Profiler v1", "actionStar_Profiler"},
 };
 
 /// The names of the retired processes an action's process covers, in the table's order.
@@ -691,7 +691,7 @@ void registerBuiltinProcessDescriptors()
                                shared("Banding Reduction"));
     AN_REGISTER_PROCESS_SINGLE(kCategoryFilters, actionBilateral_Filter, executeBilateralFilter,
                                shared("Bilateral Filter"));
-    AN_REGISTER_PROCESS_SINGLE(kCategoryStarObject, actionStar_Profiler_v2, executeStarProfilerV2,
+    AN_REGISTER_PROCESS_SINGLE(kCategoryStarObject, actionStar_Profiler, executeStarProfiler,
                                exclusive("StarProfiler"));
     AN_REGISTER_PROCESS_SINGLE(kCategoryToneBrightness, actionStatistical_Stretch, executeStatisticalStretch,
                                shared("Statistical Stretch"));

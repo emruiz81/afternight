@@ -53,16 +53,16 @@ namespace profiler = an::ui::processes;
 /// What a case needs to know of the window.
 template <typename WindowT> struct Layout;
 
-template <> struct Layout<StarProfilerProcessV2>
+template <> struct Layout<StarProfilerProcess>
 {
-    static constexpr const char* kDescriptorId = "star_object.actionStar_Profiler_v2";
-    static constexpr const char* kAction = "actionStar_Profiler_v2";
-    static constexpr const char* kClassName = "StarProfilerProcessV2";
+    static constexpr const char* kDescriptorId = "star_object.actionStar_Profiler";
+    static constexpr const char* kAction = "actionStar_Profiler";
+    static constexpr const char* kClassName = "StarProfilerProcess";
     static constexpr const char* kProcessName = "StarProfiler";
-    static constexpr const char* kExtension = "anspv2";
+    static constexpr const char* kExtension = "anstars";
     static constexpr int kColumns = 15;
 
-    static void change(StarProfilerProcessV2& window)
+    static void change(StarProfilerProcess& window)
     {
         window.ui().radiusValue->setValue(8);
         window.ui().thresholdValue->setValue(2.0);
@@ -72,7 +72,7 @@ template <> struct Layout<StarProfilerProcessV2>
         window.ui().profileTypeSelector->setCurrentText(QStringLiteral("Moffat"));
     }
 
-    static bool showsDefaults(StarProfilerProcessV2& window)
+    static bool showsDefaults(StarProfilerProcess& window)
     {
         const profiler::ProfilerSettings settings = window.settings();
         return settings.radius == 5 && settings.sigma == 1.0 && !settings.amplitudeRange && settings.roundness == 0.5 &&
@@ -81,12 +81,12 @@ template <> struct Layout<StarProfilerProcessV2>
     }
 
     /// The dialog's recorded parameters in a header, as a threshold.
-    static double recordedThreshold(const an::StarProfileV2& header)
+    static double recordedThreshold(const an::StarProfileDocument& header)
     {
         return header.parameters.sigma;
     }
 
-    static void setThreshold(StarProfilerProcessV2& window, double value)
+    static void setThreshold(StarProfilerProcess& window, double value)
     {
         window.ui().thresholdValue->setValue(value);
     }
@@ -176,7 +176,7 @@ protected:
             star.psf.fullWidthX = 3.0;
             star.psf.fullWidthY = 3.0;
             result.stars.push_back(star);
-            result.header = an::StarProfileV2{};
+            result.header = an::StarProfileDocument{};
             return result;
         };
     }
@@ -225,7 +225,7 @@ private:
     StarField m_field;
 };
 
-using ProfilerWindowTest = StarProfilerWindowTest<StarProfilerProcessV2>;
+using ProfilerWindowTest = StarProfilerWindowTest<StarProfilerProcess>;
 
 // launch: the registered action opens the layout's window over the active view, attached under its name and needing
 // the view to itself.
@@ -265,7 +265,7 @@ TEST_F(ProfilerWindowTest, TheAmplitudeRangeNamesItsBoundsMinimumAndMaximum)
 {
     ViewHandle view = target();
     ASSERT_NE(view, nullptr);
-    auto window = openProfiler<StarProfilerProcessV2>(*view);
+    auto window = openProfiler<StarProfilerProcess>(*view);
     const auto& ui = window->ui();
     ASSERT_NE(ui.label_3, nullptr);
     ASSERT_NE(ui.label_4, nullptr);
@@ -378,7 +378,7 @@ template <typename WindowT> void theProfileRecordsTheDialogAndTheFrame(StarProfi
     ASSERT_TRUE(detectAndSettle(*window));
     ASSERT_TRUE(window->profileHeader().has_value());
     EXPECT_DOUBLE_EQ(Traits::recordedThreshold(*window->profileHeader()), 0.2);
-    const std::optional<an::StarProfileV2> document = window->currentDocument();
+    const std::optional<an::StarProfileDocument> document = window->currentDocument();
     ASSERT_TRUE(document.has_value());
     EXPECT_GT(document->global.fullWidth, 0.0);
 }
@@ -515,7 +515,7 @@ TEST_F(ProfilerWindowTest, AProfileWrittenElsewhereLoadsAsItWasWritten)
 // the reason the engine gives, whatever the file is called, and the stars the window holds stay.
 template <typename WindowT> void aProfileOfTheFirstSchemaIsRefused(StarProfilerWindowTest<WindowT>& test)
 {
-    const QString path = test.temporaryPath(QStringLiteral("first.anspv2"));
+    const QString path = test.temporaryPath(QStringLiteral("first.anstars"));
     {
         QFile file(path);
         ASSERT_TRUE(file.open(QIODevice::WriteOnly));
@@ -977,7 +977,7 @@ TEST_F(ProfilerWindowTest, EveryStarIsPlacedOnTheSkyAndMatchedAgainstTheCatalog)
     ASSERT_TRUE(catalog.install(field()));
     ViewHandle view = this->target();
     ASSERT_NE(view, nullptr);
-    auto window = openProfiler<StarProfilerProcessV2>(*view);
+    auto window = openProfiler<StarProfilerProcess>(*view);
     ASSERT_TRUE(detectAndSettle(*window));
     const an::ui::StarList stars = heldStars(*window);
     ASSERT_FALSE(stars.empty());
@@ -996,17 +996,17 @@ TEST_F(ProfilerWindowTest, EveryStarIsPlacedOnTheSkyAndMatchedAgainstTheCatalog)
     }
     EXPECT_EQ(matched, stars.size());
 
-    const QString path = temporaryPath(QStringLiteral("enriched.anspv2"));
+    const QString path = temporaryPath(QStringLiteral("enriched.anstars"));
     ASSERT_TRUE(window->saveProfileTo(path));
     ASSERT_TRUE(settleProfiler(*window));
     std::optional<an::consumer::OperationScope> scope = an::tests::viewer::admitted(session());
     ASSERT_TRUE(scope.has_value());
-    const an::Result<an::StarProfileV2> read = an::readStarProfileFile(scope->execution(), path.toStdString());
+    const an::Result<an::StarProfileDocument> read = an::readStarProfileFile(scope->execution(), path.toStdString());
     ASSERT_TRUE(read.hasValue()) << read.status().message();
-    const an::StarProfileV2& written = *read;
+    const an::StarProfileDocument& written = *read;
     EXPECT_EQ(written.global.catalogMatchedCount, stars.size());
     EXPECT_GT(written.global.limitingMagnitude, 0.0);
-    for (const an::StarProfileV2Star& star : written.stars)
+    for (const an::StarProfileStar& star : written.stars)
     {
         EXPECT_TRUE(star.astrometry.hasWorldCoordinates);
         EXPECT_TRUE(star.astrometry.hasCatalogMatch);
@@ -1019,7 +1019,7 @@ TEST_F(ProfilerWindowTest, TheRadiusIsHeldToTheDetectorsLargest)
 {
     ViewHandle view = this->target();
     ASSERT_NE(view, nullptr);
-    auto window = openProfiler<StarProfilerProcessV2>(*view);
+    auto window = openProfiler<StarProfilerProcess>(*view);
     window->ui().radiusValue->setValue(64);
     EXPECT_EQ(window->ui().radiusValue->value(), 32);
     EXPECT_EQ(window->settings().radius, 32);
@@ -1027,11 +1027,11 @@ TEST_F(ProfilerWindowTest, TheRadiusIsHeldToTheDetectorsLargest)
 }
 
 /// The profiler with its detection work reachable.
-class ExposedSecondProfiler final : public StarProfilerProcessV2
+class ExposedProfiler final : public StarProfilerProcess
 {
 public:
-    using StarProfilerProcessV2::detectionWork;
-    using StarProfilerProcessV2::StarProfilerProcessV2;
+    using StarProfilerProcess::detectionWork;
+    using StarProfilerProcess::StarProfilerProcess;
 };
 
 // A catalog directory that is not ready, a chunk its manifest lists being missing, is not opened: the stars are placed
@@ -1043,7 +1043,7 @@ TEST_F(ProfilerWindowTest, AnUnreadyCatalogIsNotOpened)
     ASSERT_TRUE(QFile::remove(QDir(catalog.directory()).filePath(QStringLiteral("gaia_dr3_chunk_00.ansp"))));
     ViewHandle view = this->target();
     ASSERT_NE(view, nullptr);
-    ExposedSecondProfiler window(view.get());
+    ExposedProfiler window(view.get());
     const profiler::StarProfileWork work = window.detectionWork();
     an::Result<an::ui::ExecutionScope> scope = an::ui::ExecutionScope::admit(
         session(), an::ui::ExecutionRequest{.purpose = an::consumer::OperationPurpose::Apply},
@@ -1065,7 +1065,7 @@ TEST_F(ProfilerWindowTest, AnUnsolvedImageIsProfiledWithoutWorldCoordinates)
 {
     ViewHandle view = fieldView<float>(session(), field(), fieldMetadata(field(), false));
     ASSERT_NE(view, nullptr);
-    auto window = openProfiler<StarProfilerProcessV2>(*view);
+    auto window = openProfiler<StarProfilerProcess>(*view);
     ASSERT_TRUE(detectAndSettle(*window));
     ASSERT_FALSE(heldStars(*window).empty());
     EXPECT_TRUE(window->enrichment().empty());
@@ -1080,7 +1080,7 @@ TEST_F(ProfilerWindowTest, AColourImagesStarsAreFoundInItsGreenOrItsLightness)
     const StarField colour = makeStarField(320u, 240u, 3u);
     ViewHandle view = fieldView<float>(session(), colour, fieldMetadata(colour));
     ASSERT_NE(view, nullptr);
-    auto window = openProfiler<StarProfilerProcessV2>(*view);
+    auto window = openProfiler<StarProfilerProcess>(*view);
     ASSERT_TRUE(detectAndSettle(*window));
     an::ui::StarList stars = heldStars(*window);
     EXPECT_EQ(plantedStarsFound(colour, stars, 0.1), colour.stars.size());

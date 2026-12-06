@@ -27,7 +27,7 @@
 #include "controls/NewSequenceControl.h"
 #include "controls/ProfiledStarMaskCreatorControlUiBuilder.h"
 #include "controls/ProgressDialogControlUiBuilder.h"
-#include "controls/StarsFilterControlV2UiBuilder.h"
+#include "controls/StarsFilterControlUiBuilder.h"
 #include "controls/SystemInformationDialogUiBuilder.h"
 #include "theme/AnDesignTokens.h"
 
@@ -68,7 +68,7 @@ struct BuiltWindow
 [[nodiscard]] std::vector<BuiltWindow> everyControlsWindow()
 {
     return {
-        {"StarsFilterV2", [](QWidget& window) { (void)controls::buildStarsFilterControlV2Ui(&window); }, true},
+        {"StarsFilter", [](QWidget& window) { (void)controls::buildStarsFilterControlUi(&window); }, true},
         {"ProfiledStarMaskCreator",
          [](QWidget& window) { (void)controls::buildProfiledStarMaskCreatorControlUi(&window); }, true},
         {"ImageHistogram", [](QWidget& window) { (void)controls::buildImageHistogramControlUi(&window); }, false},
@@ -151,7 +151,7 @@ TEST(ControlsWindowLayoutTest, StarsFilterWindowUsesTokenSpacing)
     const auto& t = an::ui::tokens();
 
     QWidget host;
-    const auto ui = controls::buildStarsFilterControlV2Ui(&host);
+    const auto ui = controls::buildStarsFilterControlUi(&host);
     ASSERT_NE(host.layout(), nullptr);
     ASSERT_NE(ui.groupBox, nullptr);
     ASSERT_NE(ui.groupBox_2, nullptr);

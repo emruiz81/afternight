@@ -267,7 +267,7 @@ void WorkflowLogger::phaseDetail(const QString& detail)
     if (!m_callback)
         return;
 
-    // Format: "      • Detector: StarProfilerV2 | radius 5 | sigma 1.00"
+    // Format: "      • Detector: the engine's star detection | profile Gaussian | radius 5 | sigma 1.00"
     m_callback(LogCategory::Detail, QStringLiteral("%1%2 %3").arg(kIndent3).arg(kBullet).arg(detail));
 }
 

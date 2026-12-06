@@ -224,17 +224,17 @@ TEST_F(StarProfilerUnitsTest, ADocumentRoundTripsWithoutAShift)
         .direction = an::SkyCoordinate{.rightAscensionDegrees = 83.6, .declinationDegrees = 22.1},
         .match = profiler::StarCatalogMatch{
             .identifier = "1001", .magnitudeG = 9.5, .colorIndexBpMinusRp = 0.6, .separationArcseconds = 0.4}};
-    const an::StarProfileV2 header = profiler::detectionHeader(profiler::ProfilerSettings{}, an::StarFieldSummary{},
-                                                               profiler::ProfileCatalogFigures{}, 1u);
-    const an::StarProfileV2 document = profiler::profileDocument(header, stars, enrichment, true);
+    const an::StarProfileDocument header = profiler::detectionHeader(
+        profiler::ProfilerSettings{}, an::StarFieldSummary{}, profiler::ProfileCatalogFigures{}, 1u);
+    const an::StarProfileDocument document = profiler::profileDocument(header, stars, enrichment, true);
 
     // A Gaussian's exponent is written as minus one, as the format states it.
-    const an::StarProfileV2& payload = document;
+    const an::StarProfileDocument& payload = document;
     ASSERT_EQ(payload.stars.size(), 2u);
     EXPECT_DOUBLE_EQ(payload.stars[0].psf.beta, 3.1);
     EXPECT_DOUBLE_EQ(payload.stars[1].psf.beta, -1.0);
 
-    const QString path = temporaryPath(QStringLiteral("round-trip.anspv2"));
+    const QString path = temporaryPath(QStringLiteral("round-trip.anstars"));
     underScope(session(), [&](const an::ui::ExecutionScope& scope) {
         const an::Result<an::StarProfileWriteReport> written =
             an::writeStarProfileFile(scope.engine(), scope.execution(),
@@ -242,7 +242,8 @@ TEST_F(StarProfilerUnitsTest, ADocumentRoundTripsWithoutAShift)
         ASSERT_TRUE(written.hasValue()) << written.status().message();
         for (int pass = 0; pass < 2; ++pass)
         {
-            const an::Result<an::StarProfileV2> read = an::readStarProfileFile(scope.execution(), path.toStdString());
+            const an::Result<an::StarProfileDocument> read =
+                an::readStarProfileFile(scope.execution(), path.toStdString());
             ASSERT_TRUE(read.hasValue()) << read.status().message();
             const profiler::LoadedProfile loaded = profiler::loadedProfile(*read);
             ASSERT_EQ(loaded.stars.size(), 2u);
@@ -271,8 +272,8 @@ TEST_F(StarProfilerUnitsTest, ADocumentRoundTripsWithoutAShift)
 // the reader adds no half pixel.
 TEST(StarProfilerDocumentTest, ADocumentIsReadInTheEnginesConvention)
 {
-    an::StarProfileV2 payload;
-    an::StarProfileV2Star star;
+    an::StarProfileDocument payload;
+    an::StarProfileStar star;
     star.position = {.x = 100.5, .y = 60.5};
     star.psf.fullWidthX = 3.0;
     star.psf.fullWidthY = 3.0;
@@ -283,7 +284,8 @@ TEST(StarProfilerDocumentTest, ADocumentIsReadInTheEnginesConvention)
     EXPECT_DOUBLE_EQ(loaded.stars[0].positionX, 100.5);
     EXPECT_DOUBLE_EQ(loaded.stars[0].positionY, 60.5);
     // Written again, it stands where it stood.
-    const an::StarProfileV2 written = profiler::profileDocument(loaded.header, loaded.stars, loaded.enrichment, false);
+    const an::StarProfileDocument written =
+        profiler::profileDocument(loaded.header, loaded.stars, loaded.enrichment, false);
     ASSERT_EQ(written.stars.size(), 1u);
     EXPECT_DOUBLE_EQ(written.stars[0].position.x, 100.5);
     EXPECT_DOUBLE_EQ(written.stars[0].position.y, 60.5);
@@ -572,7 +574,7 @@ struct PlantedAgreement
 TEST_F(StarProfilerUnitsTest, AProfilersDocumentIsReadWhereItsStarsStand)
 {
     const StarField field = makeStarField();
-    const QString path = writtenProfile(QStringLiteral("planted.anspv2"), plantedProfile(field));
+    const QString path = writtenProfile(QStringLiteral("planted.anstars"), plantedProfile(field));
     ASSERT_FALSE(path.isEmpty()) << "the profile could not be written";
     const std::vector<WrittenStar> written = writtenStars(path);
     ASSERT_EQ(written.size(), field.stars.size());
@@ -581,9 +583,10 @@ TEST_F(StarProfilerUnitsTest, AProfilersDocumentIsReadWhereItsStarsStand)
     underScope(session(), [&](const an::ui::ExecutionScope& scope) {
         for (int pass = 0; pass < 2; ++pass)
         {
-            const an::Result<an::StarProfileV2> read = an::readStarProfileFile(scope.execution(), path.toStdString());
+            const an::Result<an::StarProfileDocument> read =
+                an::readStarProfileFile(scope.execution(), path.toStdString());
             ASSERT_TRUE(read.hasValue()) << read.status().message();
-            const an::StarProfileV2& payload = *read;
+            const an::StarProfileDocument& payload = *read;
             EXPECT_EQ(payload.parameters.radius, 5);
             EXPECT_DOUBLE_EQ(payload.parameters.sigma, 1.0);
             EXPECT_DOUBLE_EQ(payload.parameters.roundness, 0.5);

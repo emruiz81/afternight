@@ -1,4 +1,4 @@
-version 3.0.0 7
+version 4.0.0 8
 joining 2
 api engine Algorithms/Astrometry/AstrometryHints.h an [[nodiscard]] AFTERNIGHTENGINE_API OpticalHints readOpticalHints(std::span<const CodecCard> cards) noexcept
 api engine Algorithms/Astrometry/AstrometryHints.h an [[nodiscard]] AFTERNIGHTENGINE_API PointingKeywords pointingCardKeywords(PointingCards cards) noexcept
@@ -1345,8 +1345,8 @@ api engine IO/SerSequence.h an [[nodiscard]] AFTERNIGHTENGINE_API Result<FrameSi
 api engine IO/SerSequence.h an [[nodiscard]] AFTERNIGHTENGINE_API Result<FrameSource> createSerSource(const EngineContext& engine, const ExecutionContext& execution, std::string_view path, const SerSourceOptions& options)
 api engine IO/SerSequence.h an [[nodiscard]] AFTERNIGHTENGINE_API Result<SerContainer> inspectSerContainer(std::span<const std::byte> header, std::uint64_t fileBytes, const SerSourceOptions& options, const EngineLimits& limits)
 api engine IO/SerSequence.h an [[nodiscard]] AFTERNIGHTENGINE_API Result<SerFileInfo> inspectSerFile(const EngineContext& engine, const ExecutionContext& execution, std::string_view path, const SerSourceOptions& options)
-api engine IO/StarProfileFile.h an [[nodiscard]] AFTERNIGHTENGINE_API Result<StarProfileV2> readStarProfileFile(const ExecutionContext& execution, std::string_view path, const StarProfileReadLimits& limits = {})
-api engine IO/StarProfileFile.h an [[nodiscard]] AFTERNIGHTENGINE_API Result<StarProfileWriteReport> writeStarProfileFile(const EngineContext& engine, const ExecutionContext& execution, const StarProfileWriteRequest& request, const StarProfileV2& profile)
+api engine IO/StarProfileFile.h an [[nodiscard]] AFTERNIGHTENGINE_API Result<StarProfileDocument> readStarProfileFile(const ExecutionContext& execution, std::string_view path, const StarProfileReadLimits& limits = {})
+api engine IO/StarProfileFile.h an [[nodiscard]] AFTERNIGHTENGINE_API Result<StarProfileWriteReport> writeStarProfileFile(const EngineContext& engine, const ExecutionContext& execution, const StarProfileWriteRequest& request, const StarProfileDocument& profile)
 api engine IO/TiffCodec.h an [[nodiscard]] AFTERNIGHTENGINE_API Result<std::shared_ptr<const ImageCodec>> createTiffCodec()
 api engine IO/XisfCodec.h an [[nodiscard]] AFTERNIGHTENGINE_API Result<bool> supportsBoundedXisfRegionDecode(const EngineContext& engine, const ExecutionContext& execution, std::string_view path, const XisfCodecOptions& options = {})
 api engine IO/XisfCodec.h an [[nodiscard]] AFTERNIGHTENGINE_API Result<std::shared_ptr<const ImageCodec>> createXisfCodec()
@@ -1562,8 +1562,8 @@ api engine Interop/GslAdapter.h an [[nodiscard]] AFTERNIGHTENGINE_API std::optio
 api engine Interop/OpenCvAdapter.h an [[nodiscard]] AFTERNIGHTENGINE_API BridgeRefusal adoptOpenCvMatCheck(const OpenCvMatDescription& description, const ExternalBufferContract& contract, const OpenCvTypeLayout& typeLayout) noexcept
 api engine Interop/OpenCvAdapter.h an [[nodiscard]] AFTERNIGHTENGINE_API std::optional<ImageLayout> openCvMatLayout(const OpenCvMatDescription& description, const OpenCvTypeLayout& typeLayout, const EngineLimits& limits) noexcept
 api engine Interop/OpenCvAdapter.h an [[nodiscard]] AFTERNIGHTENGINE_API std::optional<SampleType> openCvMatSampleType(const OpenCvMatDescription& description, const OpenCvTypeLayout& typeLayout) noexcept
-api engine Interop/StarProfileDocument.h an [[nodiscard]] AFTERNIGHTENGINE_API Result<StarProfileV2> parseStarProfileDocument(std::string_view text, const StarProfileReadLimits& limits = {})
-api engine Interop/StarProfileDocument.h an [[nodiscard]] AFTERNIGHTENGINE_API Result<std::string> writeStarProfileDocument(const StarProfileV2& profile, const StarProfileReadLimits& limits = {})
+api engine Interop/StarProfileDocument.h an [[nodiscard]] AFTERNIGHTENGINE_API Result<StarProfileDocument> parseStarProfileDocument(std::string_view text, const StarProfileReadLimits& limits = {})
+api engine Interop/StarProfileDocument.h an [[nodiscard]] AFTERNIGHTENGINE_API Result<std::string> writeStarProfileDocument(const StarProfileDocument& profile, const StarProfileReadLimits& limits = {})
 api engine Runtime/BackendDispatch.h an [[nodiscard]] AFTERNIGHTENGINE_API InstructionSet instructionSetOfDispatchedCode(const ExecutionContext& execution) noexcept
 api engine Runtime/BackendDispatch.h an [[nodiscard]] AFTERNIGHTENGINE_API Result<BackendSelection> selectBackend(const ExecutionContext& execution)
 api engine Runtime/BackendDispatch.h an [[nodiscard]] AFTERNIGHTENGINE_API bool instructionSetIsCompiledIn(InstructionSet instructionSet) noexcept
@@ -2209,7 +2209,7 @@ header engine Core/ImageLayout.h 19a9142333de7498
 header engine Core/LibraryInfo.h 1bfecceb973c07f1
 header engine Core/Result.h e0327ad962e10e4b
 header engine Core/Status.h a843439f21221219
-header engine Core/Version.h fbe5b3b775f0a2f5
+header engine Core/Version.h 1b077bc8a938f259
 header engine IO/ArtifactIdentity.h 66c96b929d36b24e
 header engine IO/AviSequence.h 595917f483188e5e
 header engine IO/CodecCapabilities.h daadf4c45a2db525
@@ -2253,7 +2253,7 @@ header engine IO/SequenceFrame.h 73b38afdf098643e
 header engine IO/SequenceOutput.h 2d5bfe797856ce37
 header engine IO/SequenceSelection.h 9ccb15aaaa239ecc
 header engine IO/SerSequence.h 8429079f7e9a4ccc
-header engine IO/StarProfileFile.h fabe227b6c4141a9
+header engine IO/StarProfileFile.h dac7272f41c1e947
 header engine IO/TiffCodec.h 602e38f9bc48f798
 header engine IO/XisfCodec.h 098dc04da9b89dbf
 header engine Image/AcquisitionMetadata.h 275a3b5c2083a474
@@ -2295,7 +2295,7 @@ header engine Interop/ExternalBuffer.h 7c7032b2656cf579
 header engine Interop/FftwAdapter.h 6aa14b54f8657ef6
 header engine Interop/GslAdapter.h 4a7e415f221a31e2
 header engine Interop/OpenCvAdapter.h b9afb0e977bf0860
-header engine Interop/StarProfileDocument.h de2ec16e5990947a
+header engine Interop/StarProfileDocument.h e0293a82525126d5
 header engine Runtime/BackendDispatch.h 8a2f65d182763300
 header engine Runtime/CpuCapabilities.h 8a5c420721a32fde
 header engine Runtime/DeviceError.h ded0fa6a9435b2e0
@@ -6641,97 +6641,97 @@ member engine Interop/OpenCvAdapter.h an::OpenCvMatDescription#004 std::size_t s
 member engine Interop/OpenCvAdapter.h an::OpenCvTypeLayout#000 std::int32_t channelShift
 member engine Interop/OpenCvAdapter.h an::OpenCvTypeLayout#001 std::int32_t depthMask
 member engine Interop/OpenCvAdapter.h an::OpenCvTypeLayout#002 std::int32_t maxChannels
+member engine Interop/StarProfileDocument.h an::StarProfileAstrometry#000 std::int32_t channel = 0
+member engine Interop/StarProfileDocument.h an::StarProfileAstrometry#001 std::string units =
+member engine Interop/StarProfileDocument.h an::StarProfileAstrometry#002 double rightAscension = 0.0
+member engine Interop/StarProfileDocument.h an::StarProfileAstrometry#003 double declination = 0.0
+member engine Interop/StarProfileDocument.h an::StarProfileAstrometry#004 bool hasWorldCoordinates = false
+member engine Interop/StarProfileDocument.h an::StarProfileAstrometry#005 std::string catalogId {}
+member engine Interop/StarProfileDocument.h an::StarProfileAstrometry#006 double catalogMagnitudeG = 0.0
+member engine Interop/StarProfileDocument.h an::StarProfileAstrometry#007 double catalogMagnitudeBp = 0.0
+member engine Interop/StarProfileDocument.h an::StarProfileAstrometry#008 double catalogMagnitudeRp = 0.0
+member engine Interop/StarProfileDocument.h an::StarProfileAstrometry#009 double colorIndexBpRp = 0.0
+member engine Interop/StarProfileDocument.h an::StarProfileAstrometry#010 double matchSeparationArcseconds = 0.0
+member engine Interop/StarProfileDocument.h an::StarProfileAstrometry#011 bool hasCatalogMatch = false
+member engine Interop/StarProfileDocument.h an::StarProfileDocument#000 StarProfileParameters parameters {}
+member engine Interop/StarProfileDocument.h an::StarProfileDocument#001 StarProfileGlobal global {}
+member engine Interop/StarProfileDocument.h an::StarProfileDocument#002 bool manuallyEdited = false
+member engine Interop/StarProfileDocument.h an::StarProfileDocument#003 std::vector<StarProfileStar> stars {}
+member engine Interop/StarProfileDocument.h an::StarProfileGlobal#000 double fullWidth = 0.0
+member engine Interop/StarProfileDocument.h an::StarProfileGlobal#001 double roundness = 0.0
+member engine Interop/StarProfileDocument.h an::StarProfileGlobal#002 double quality = 0.0
+member engine Interop/StarProfileDocument.h an::StarProfileGlobal#003 double signalToNoise = 0.0
+member engine Interop/StarProfileDocument.h an::StarProfileGlobal#004 double background = 0.0
+member engine Interop/StarProfileDocument.h an::StarProfileGlobal#005 double backgroundNoise = 0.0
+member engine Interop/StarProfileDocument.h an::StarProfileGlobal#006 double medianAbsoluteDeviation = 0.0
+member engine Interop/StarProfileDocument.h an::StarProfileGlobal#007 double robustScale = 0.0
+member engine Interop/StarProfileDocument.h an::StarProfileGlobal#008 double zeroPointG = 0.0
+member engine Interop/StarProfileDocument.h an::StarProfileGlobal#009 double zeroPointError = 0.0
+member engine Interop/StarProfileDocument.h an::StarProfileGlobal#010 std::uint64_t catalogMatchedCount = 0u
+member engine Interop/StarProfileDocument.h an::StarProfileGlobal#011 double limitingMagnitude = 0.0
+member engine Interop/StarProfileDocument.h an::StarProfileGlobal#012 std::uint32_t channelCount = 1u
+member engine Interop/StarProfileDocument.h an::StarProfileGlobal#013 std::array<double, 3u> channelBackgroundNoise {}
+member engine Interop/StarProfileDocument.h an::StarProfileGlobal#014 std::array<double, 3u> channelMedianAbsoluteDeviation {}
+member engine Interop/StarProfileDocument.h an::StarProfileGlobal#015 std::array<double, 3u> channelRobustScale {}
+member engine Interop/StarProfileDocument.h an::StarProfileMetrics#000 double roundness = 0.0
+member engine Interop/StarProfileDocument.h an::StarProfileMetrics#001 double circularity = 0.0
+member engine Interop/StarProfileDocument.h an::StarProfileMetrics#002 double fullWidth = 0.0
+member engine Interop/StarProfileDocument.h an::StarProfileParameters#000 std::int32_t radius = 5
+member engine Interop/StarProfileDocument.h an::StarProfileParameters#001 double sigma = 1.0
+member engine Interop/StarProfileDocument.h an::StarProfileParameters#002 double roundness = 0.5
+member engine Interop/StarProfileDocument.h an::StarProfileParameters#003 double focalLength = 0.0
+member engine Interop/StarProfileDocument.h an::StarProfileParameters#004 double pixelSizeX = 0.0
+member engine Interop/StarProfileDocument.h an::StarProfileParameters#005 std::int32_t convergence = 1
+member engine Interop/StarProfileDocument.h an::StarProfileParameters#006 bool relaxChecks = false
+member engine Interop/StarProfileDocument.h an::StarProfileParameters#007 PersistedPsfModel profile = PersistedPsfModel::Gaussian
+member engine Interop/StarProfileDocument.h an::StarProfileParameters#008 double minimumBeta = 1.5
+member engine Interop/StarProfileDocument.h an::StarProfileParameters#009 double minimumAmplitude = 0.0
+member engine Interop/StarProfileDocument.h an::StarProfileParameters#010 double maximumAmplitude = 0.0
+member engine Interop/StarProfileDocument.h an::StarProfileParameters#011 double maximumRoundness = 1.0
+member engine Interop/StarProfileDocument.h an::StarProfilePhotometry#000 double magnitude = 0.0
+member engine Interop/StarProfileDocument.h an::StarProfilePhotometry#001 double backgroundMagnitude = 0.0
+member engine Interop/StarProfileDocument.h an::StarProfilePhotometry#002 double magnitudeError = 0.0
+member engine Interop/StarProfileDocument.h an::StarProfilePhotometry#003 double backgroundMagnitudeError = 0.0
+member engine Interop/StarProfileDocument.h an::StarProfilePhotometry#004 double signalToNoise = 0.0
+member engine Interop/StarProfileDocument.h an::StarProfilePhotometry#005 bool valid = false
+member engine Interop/StarProfileDocument.h an::StarProfilePhotometry#006 double colorIndexBv = 0.0
+member engine Interop/StarProfileDocument.h an::StarProfilePosition#000 double x = 0.0
+member engine Interop/StarProfileDocument.h an::StarProfilePosition#001 double y = 0.0
+member engine Interop/StarProfileDocument.h an::StarProfilePsf#000 double background = 0.0
+member engine Interop/StarProfileDocument.h an::StarProfilePsf#001 double amplitude = 0.0
+member engine Interop/StarProfileDocument.h an::StarProfilePsf#002 double centreX = 0.0
+member engine Interop/StarProfileDocument.h an::StarProfilePsf#003 double centreY = 0.0
+member engine Interop/StarProfileDocument.h an::StarProfilePsf#004 double scaleX = 0.0
+member engine Interop/StarProfileDocument.h an::StarProfilePsf#005 double scaleY = 0.0
+member engine Interop/StarProfileDocument.h an::StarProfilePsf#006 double fullWidthX = 0.0
+member engine Interop/StarProfileDocument.h an::StarProfilePsf#007 double fullWidthY = 0.0
+member engine Interop/StarProfileDocument.h an::StarProfilePsf#008 double fullWidthXArcseconds = 0.0
+member engine Interop/StarProfileDocument.h an::StarProfilePsf#009 double fullWidthYArcseconds = 0.0
+member engine Interop/StarProfileDocument.h an::StarProfilePsf#010 double angle = 0.0
+member engine Interop/StarProfileDocument.h an::StarProfilePsf#011 double residualRootMeanSquare = 0.0
+member engine Interop/StarProfileDocument.h an::StarProfilePsf#012 double saturation = 0.0
+member engine Interop/StarProfileDocument.h an::StarProfilePsf#013 std::int32_t boxRadius = 0
+member engine Interop/StarProfileDocument.h an::StarProfilePsf#014 bool saturated = false
+member engine Interop/StarProfileDocument.h an::StarProfilePsf#015 double beta = 0.0
+member engine Interop/StarProfileDocument.h an::StarProfilePsf#016 PersistedPsfModel profile = PersistedPsfModel::Gaussian
 member engine Interop/StarProfileDocument.h an::StarProfileReadLimits#000 std::uint64_t maximumFileBytes = 64u * 1024u * 1024u
 member engine Interop/StarProfileDocument.h an::StarProfileReadLimits#001 std::uint32_t maximumStars = 1000000u
 member engine Interop/StarProfileDocument.h an::StarProfileReadLimits#002 std::uint32_t maximumStringBytes = 4096u
-member engine Interop/StarProfileDocument.h an::StarProfileV2#000 StarProfileV2Parameters parameters {}
-member engine Interop/StarProfileDocument.h an::StarProfileV2#001 StarProfileV2Global global {}
-member engine Interop/StarProfileDocument.h an::StarProfileV2#002 bool manuallyEdited = false
-member engine Interop/StarProfileDocument.h an::StarProfileV2#003 std::vector<StarProfileV2Star> stars {}
-member engine Interop/StarProfileDocument.h an::StarProfileV2Astrometry#000 std::int32_t channel = 0
-member engine Interop/StarProfileDocument.h an::StarProfileV2Astrometry#001 std::string units =
-member engine Interop/StarProfileDocument.h an::StarProfileV2Astrometry#002 double rightAscension = 0.0
-member engine Interop/StarProfileDocument.h an::StarProfileV2Astrometry#003 double declination = 0.0
-member engine Interop/StarProfileDocument.h an::StarProfileV2Astrometry#004 bool hasWorldCoordinates = false
-member engine Interop/StarProfileDocument.h an::StarProfileV2Astrometry#005 std::string catalogId {}
-member engine Interop/StarProfileDocument.h an::StarProfileV2Astrometry#006 double catalogMagnitudeG = 0.0
-member engine Interop/StarProfileDocument.h an::StarProfileV2Astrometry#007 double catalogMagnitudeBp = 0.0
-member engine Interop/StarProfileDocument.h an::StarProfileV2Astrometry#008 double catalogMagnitudeRp = 0.0
-member engine Interop/StarProfileDocument.h an::StarProfileV2Astrometry#009 double colorIndexBpRp = 0.0
-member engine Interop/StarProfileDocument.h an::StarProfileV2Astrometry#010 double matchSeparationArcseconds = 0.0
-member engine Interop/StarProfileDocument.h an::StarProfileV2Astrometry#011 bool hasCatalogMatch = false
-member engine Interop/StarProfileDocument.h an::StarProfileV2Global#000 double fullWidth = 0.0
-member engine Interop/StarProfileDocument.h an::StarProfileV2Global#001 double roundness = 0.0
-member engine Interop/StarProfileDocument.h an::StarProfileV2Global#002 double quality = 0.0
-member engine Interop/StarProfileDocument.h an::StarProfileV2Global#003 double signalToNoise = 0.0
-member engine Interop/StarProfileDocument.h an::StarProfileV2Global#004 double background = 0.0
-member engine Interop/StarProfileDocument.h an::StarProfileV2Global#005 double backgroundNoise = 0.0
-member engine Interop/StarProfileDocument.h an::StarProfileV2Global#006 double medianAbsoluteDeviation = 0.0
-member engine Interop/StarProfileDocument.h an::StarProfileV2Global#007 double robustScale = 0.0
-member engine Interop/StarProfileDocument.h an::StarProfileV2Global#008 double zeroPointG = 0.0
-member engine Interop/StarProfileDocument.h an::StarProfileV2Global#009 double zeroPointError = 0.0
-member engine Interop/StarProfileDocument.h an::StarProfileV2Global#010 std::uint64_t catalogMatchedCount = 0u
-member engine Interop/StarProfileDocument.h an::StarProfileV2Global#011 double limitingMagnitude = 0.0
-member engine Interop/StarProfileDocument.h an::StarProfileV2Global#012 std::uint32_t channelCount = 1u
-member engine Interop/StarProfileDocument.h an::StarProfileV2Global#013 std::array<double, 3u> channelBackgroundNoise {}
-member engine Interop/StarProfileDocument.h an::StarProfileV2Global#014 std::array<double, 3u> channelMedianAbsoluteDeviation {}
-member engine Interop/StarProfileDocument.h an::StarProfileV2Global#015 std::array<double, 3u> channelRobustScale {}
-member engine Interop/StarProfileDocument.h an::StarProfileV2Metrics#000 double roundness = 0.0
-member engine Interop/StarProfileDocument.h an::StarProfileV2Metrics#001 double circularity = 0.0
-member engine Interop/StarProfileDocument.h an::StarProfileV2Metrics#002 double fullWidth = 0.0
-member engine Interop/StarProfileDocument.h an::StarProfileV2Parameters#000 std::int32_t radius = 5
-member engine Interop/StarProfileDocument.h an::StarProfileV2Parameters#001 double sigma = 1.0
-member engine Interop/StarProfileDocument.h an::StarProfileV2Parameters#002 double roundness = 0.5
-member engine Interop/StarProfileDocument.h an::StarProfileV2Parameters#003 double focalLength = 0.0
-member engine Interop/StarProfileDocument.h an::StarProfileV2Parameters#004 double pixelSizeX = 0.0
-member engine Interop/StarProfileDocument.h an::StarProfileV2Parameters#005 std::int32_t convergence = 1
-member engine Interop/StarProfileDocument.h an::StarProfileV2Parameters#006 bool relaxChecks = false
-member engine Interop/StarProfileDocument.h an::StarProfileV2Parameters#007 PersistedPsfModel profile = PersistedPsfModel::Gaussian
-member engine Interop/StarProfileDocument.h an::StarProfileV2Parameters#008 double minimumBeta = 1.5
-member engine Interop/StarProfileDocument.h an::StarProfileV2Parameters#009 double minimumAmplitude = 0.0
-member engine Interop/StarProfileDocument.h an::StarProfileV2Parameters#010 double maximumAmplitude = 0.0
-member engine Interop/StarProfileDocument.h an::StarProfileV2Parameters#011 double maximumRoundness = 1.0
-member engine Interop/StarProfileDocument.h an::StarProfileV2Photometry#000 double magnitude = 0.0
-member engine Interop/StarProfileDocument.h an::StarProfileV2Photometry#001 double backgroundMagnitude = 0.0
-member engine Interop/StarProfileDocument.h an::StarProfileV2Photometry#002 double magnitudeError = 0.0
-member engine Interop/StarProfileDocument.h an::StarProfileV2Photometry#003 double backgroundMagnitudeError = 0.0
-member engine Interop/StarProfileDocument.h an::StarProfileV2Photometry#004 double signalToNoise = 0.0
-member engine Interop/StarProfileDocument.h an::StarProfileV2Photometry#005 bool valid = false
-member engine Interop/StarProfileDocument.h an::StarProfileV2Photometry#006 double colorIndexBv = 0.0
-member engine Interop/StarProfileDocument.h an::StarProfileV2Position#000 double x = 0.0
-member engine Interop/StarProfileDocument.h an::StarProfileV2Position#001 double y = 0.0
-member engine Interop/StarProfileDocument.h an::StarProfileV2Psf#000 double background = 0.0
-member engine Interop/StarProfileDocument.h an::StarProfileV2Psf#001 double amplitude = 0.0
-member engine Interop/StarProfileDocument.h an::StarProfileV2Psf#002 double centreX = 0.0
-member engine Interop/StarProfileDocument.h an::StarProfileV2Psf#003 double centreY = 0.0
-member engine Interop/StarProfileDocument.h an::StarProfileV2Psf#004 double scaleX = 0.0
-member engine Interop/StarProfileDocument.h an::StarProfileV2Psf#005 double scaleY = 0.0
-member engine Interop/StarProfileDocument.h an::StarProfileV2Psf#006 double fullWidthX = 0.0
-member engine Interop/StarProfileDocument.h an::StarProfileV2Psf#007 double fullWidthY = 0.0
-member engine Interop/StarProfileDocument.h an::StarProfileV2Psf#008 double fullWidthXArcseconds = 0.0
-member engine Interop/StarProfileDocument.h an::StarProfileV2Psf#009 double fullWidthYArcseconds = 0.0
-member engine Interop/StarProfileDocument.h an::StarProfileV2Psf#010 double angle = 0.0
-member engine Interop/StarProfileDocument.h an::StarProfileV2Psf#011 double residualRootMeanSquare = 0.0
-member engine Interop/StarProfileDocument.h an::StarProfileV2Psf#012 double saturation = 0.0
-member engine Interop/StarProfileDocument.h an::StarProfileV2Psf#013 std::int32_t boxRadius = 0
-member engine Interop/StarProfileDocument.h an::StarProfileV2Psf#014 bool saturated = false
-member engine Interop/StarProfileDocument.h an::StarProfileV2Psf#015 double beta = 0.0
-member engine Interop/StarProfileDocument.h an::StarProfileV2Psf#016 PersistedPsfModel profile = PersistedPsfModel::Gaussian
-member engine Interop/StarProfileDocument.h an::StarProfileV2Star#000 std::string name {}
-member engine Interop/StarProfileDocument.h an::StarProfileV2Star#001 StarProfileV2Psf psf {}
-member engine Interop/StarProfileDocument.h an::StarProfileV2Star#002 StarProfileV2Position position {}
-member engine Interop/StarProfileDocument.h an::StarProfileV2Star#003 StarProfileV2Photometry photometry {}
-member engine Interop/StarProfileDocument.h an::StarProfileV2Star#004 StarProfileV2Uncertainty uncertainty {}
-member engine Interop/StarProfileDocument.h an::StarProfileV2Star#005 StarProfileV2Astrometry astrometry {}
-member engine Interop/StarProfileDocument.h an::StarProfileV2Star#006 StarProfileV2Metrics metrics {}
-member engine Interop/StarProfileDocument.h an::StarProfileV2Uncertainty#000 double background = 0.0
-member engine Interop/StarProfileDocument.h an::StarProfileV2Uncertainty#001 double amplitude = 0.0
-member engine Interop/StarProfileDocument.h an::StarProfileV2Uncertainty#002 double centreX = 0.0
-member engine Interop/StarProfileDocument.h an::StarProfileV2Uncertainty#003 double centreY = 0.0
-member engine Interop/StarProfileDocument.h an::StarProfileV2Uncertainty#004 double scaleX = 0.0
-member engine Interop/StarProfileDocument.h an::StarProfileV2Uncertainty#005 double scaleY = 0.0
-member engine Interop/StarProfileDocument.h an::StarProfileV2Uncertainty#006 double angle = 0.0
-member engine Interop/StarProfileDocument.h an::StarProfileV2Uncertainty#007 double beta = 0.0
+member engine Interop/StarProfileDocument.h an::StarProfileStar#000 std::string name {}
+member engine Interop/StarProfileDocument.h an::StarProfileStar#001 StarProfilePsf psf {}
+member engine Interop/StarProfileDocument.h an::StarProfileStar#002 StarProfilePosition position {}
+member engine Interop/StarProfileDocument.h an::StarProfileStar#003 StarProfilePhotometry photometry {}
+member engine Interop/StarProfileDocument.h an::StarProfileStar#004 StarProfileUncertainty uncertainty {}
+member engine Interop/StarProfileDocument.h an::StarProfileStar#005 StarProfileAstrometry astrometry {}
+member engine Interop/StarProfileDocument.h an::StarProfileStar#006 StarProfileMetrics metrics {}
+member engine Interop/StarProfileDocument.h an::StarProfileUncertainty#000 double background = 0.0
+member engine Interop/StarProfileDocument.h an::StarProfileUncertainty#001 double amplitude = 0.0
+member engine Interop/StarProfileDocument.h an::StarProfileUncertainty#002 double centreX = 0.0
+member engine Interop/StarProfileDocument.h an::StarProfileUncertainty#003 double centreY = 0.0
+member engine Interop/StarProfileDocument.h an::StarProfileUncertainty#004 double scaleX = 0.0
+member engine Interop/StarProfileDocument.h an::StarProfileUncertainty#005 double scaleY = 0.0
+member engine Interop/StarProfileDocument.h an::StarProfileUncertainty#006 double angle = 0.0
+member engine Interop/StarProfileDocument.h an::StarProfileUncertainty#007 double beta = 0.0
 member engine Runtime/BackendDispatch.h an::BackendSelection#000 ComputeBackend backend = ComputeBackend::Reference
 member engine Runtime/BackendDispatch.h an::BackendSelection#001 InstructionSet instructionSet = InstructionSet::Scalar
 member engine Runtime/CpuCapabilities.h an::CpuCapabilities#000 InstructionSet highestSupported = InstructionSet::Scalar
@@ -7793,17 +7793,17 @@ type engine Interop/GslAdapter.h an::GslMatrixDescription struct GslMatrixDescri
 type engine Interop/GslAdapter.h an::GslVectorDescription struct GslVectorDescription
 type engine Interop/OpenCvAdapter.h an::OpenCvMatDescription struct OpenCvMatDescription
 type engine Interop/OpenCvAdapter.h an::OpenCvTypeLayout struct OpenCvTypeLayout
+type engine Interop/StarProfileDocument.h an::StarProfileAstrometry struct StarProfileAstrometry
+type engine Interop/StarProfileDocument.h an::StarProfileDocument struct StarProfileDocument
+type engine Interop/StarProfileDocument.h an::StarProfileGlobal struct StarProfileGlobal
+type engine Interop/StarProfileDocument.h an::StarProfileMetrics struct StarProfileMetrics
+type engine Interop/StarProfileDocument.h an::StarProfileParameters struct StarProfileParameters
+type engine Interop/StarProfileDocument.h an::StarProfilePhotometry struct StarProfilePhotometry
+type engine Interop/StarProfileDocument.h an::StarProfilePosition struct StarProfilePosition
+type engine Interop/StarProfileDocument.h an::StarProfilePsf struct StarProfilePsf
 type engine Interop/StarProfileDocument.h an::StarProfileReadLimits struct StarProfileReadLimits
-type engine Interop/StarProfileDocument.h an::StarProfileV2 struct StarProfileV2
-type engine Interop/StarProfileDocument.h an::StarProfileV2Astrometry struct StarProfileV2Astrometry
-type engine Interop/StarProfileDocument.h an::StarProfileV2Global struct StarProfileV2Global
-type engine Interop/StarProfileDocument.h an::StarProfileV2Metrics struct StarProfileV2Metrics
-type engine Interop/StarProfileDocument.h an::StarProfileV2Parameters struct StarProfileV2Parameters
-type engine Interop/StarProfileDocument.h an::StarProfileV2Photometry struct StarProfileV2Photometry
-type engine Interop/StarProfileDocument.h an::StarProfileV2Position struct StarProfileV2Position
-type engine Interop/StarProfileDocument.h an::StarProfileV2Psf struct StarProfileV2Psf
-type engine Interop/StarProfileDocument.h an::StarProfileV2Star struct StarProfileV2Star
-type engine Interop/StarProfileDocument.h an::StarProfileV2Uncertainty struct StarProfileV2Uncertainty
+type engine Interop/StarProfileDocument.h an::StarProfileStar struct StarProfileStar
+type engine Interop/StarProfileDocument.h an::StarProfileUncertainty struct StarProfileUncertainty
 type engine Runtime/BackendDispatch.h an::BackendSelection struct BackendSelection
 type engine Runtime/CpuCapabilities.h an::CpuCapabilities struct CpuCapabilities
 type engine Runtime/DeviceEvent.h an::DeviceEvent class DeviceEvent

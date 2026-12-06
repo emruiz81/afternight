@@ -58,7 +58,7 @@ struct StarProfileResult
     an::ui::StarList stars;
 
     /// The document without its stars.
-    an::StarProfileV2 header;
+    an::StarProfileDocument header;
 
     /// Each star's world coordinate and catalog match.
     StarEnrichmentTable enrichment;
@@ -159,10 +159,10 @@ public:
     [[nodiscard]] bool manuallyEdited() const noexcept;
 
     // The document header the stars were found or read with; nothing before either.
-    [[nodiscard]] const std::optional<an::StarProfileV2>& profileHeader() const noexcept;
+    [[nodiscard]] const std::optional<an::StarProfileDocument>& profileHeader() const noexcept;
 
     // The document the stars make now; nothing without stars.
-    [[nodiscard]] std::optional<an::StarProfileV2> currentDocument() const;
+    [[nodiscard]] std::optional<an::StarProfileDocument> currentDocument() const;
 
 protected:
     StarProfilerWindow(ImageViewControl* control, const std::string& name);
@@ -215,7 +215,7 @@ private:
     void centerStar(double x, double y);
     void landDetection(std::uint64_t generation, an::Result<an::ui::processes::StarProfileResult> result);
     void publishDetection(an::Result<an::ui::processes::StarProfileResult> result);
-    void landLoad(std::uint64_t generation, const QString& path, an::Result<an::StarProfileV2> document);
+    void landLoad(std::uint64_t generation, const QString& path, an::Result<an::StarProfileDocument> document);
 
     void on_dialog_box_button_clicked(QAbstractButton* button);
     void on_LoadProfileButtonPushed();
@@ -228,7 +228,7 @@ private:
     std::unique_ptr<ImageStarSelectionController> m_selection;
     an::ui::StarListPtr m_stars = std::make_shared<const an::ui::StarList>();
     an::ui::processes::StarEnrichmentTable m_enrichment;
-    std::optional<an::StarProfileV2> m_header;
+    std::optional<an::StarProfileDocument> m_header;
     bool m_manuallyEdited = false;
     bool m_detecting = false;
     bool m_closeConfirmed = false;

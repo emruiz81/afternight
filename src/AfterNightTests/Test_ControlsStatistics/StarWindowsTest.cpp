@@ -13,7 +13,7 @@
 #include "controls/ProfiledStarMaskCreatorControl.h"
 #include "controls/StarFilter.h"
 #include "controls/StarsFilterControlHandler.h"
-#include "controls/StarsFilterControlV2.h"
+#include "controls/StarsFilterControl.h"
 #include "widgets/ImageViewWidget.h"
 
 #include <QAbstractButton>
@@ -150,7 +150,7 @@ protected:
 TEST_F(StarWindowsTest, TheWindowPreviewsTheStarsItsRangesHold)
 {
     StandInStarProcess process(m_view.get(), sixStars());
-    auto* window = new StarsFilterControlV2(&process);
+    auto* window = new StarsFilterControl(&process);
     const auto& ui = window->ui();
     EXPECT_DOUBLE_EQ(ui.magMinValue->value(), -5.0);
     EXPECT_DOUBLE_EQ(ui.magMaxValue->value(), -10.0);
@@ -179,8 +179,8 @@ TEST_F(StarWindowsTest, ApplyingAsksAndClosingWithoutApplyingPutsTheStarsBack)
 {
     const an::ui::StarListPtr original = sixStars();
     StandInStarProcess process(m_view.get(), original);
-    auto* window = new StarsFilterControlV2(&process);
-    QPointer<StarsFilterControlV2> guard(window);
+    auto* window = new StarsFilterControl(&process);
+    QPointer<StarsFilterControl> guard(window);
     window->show();
     window->ui().fwhmxMaxValue->setValue(3.0);
     QAbstractButton* apply = window->ui().buttonBox->button(QDialogButtonBox::Ok);
@@ -202,7 +202,7 @@ TEST_F(StarWindowsTest, ApplyingAsksAndClosingWithoutApplyingPutsTheStarsBack)
     ASSERT_FALSE(process.selections.empty());
     EXPECT_EQ(process.selections.back(), original);
 
-    auto* second = new StarsFilterControlV2(&process);
+    auto* second = new StarsFilterControl(&process);
     second->show();
     second->ui().fwhmxMaxValue->setValue(3.0);
     m_context->answerYes = true;
@@ -222,7 +222,7 @@ TEST_F(StarWindowsTest, ApplyingAsksAndClosingWithoutApplyingPutsTheStarsBack)
 TEST_F(StarWindowsTest, TheFullWidthRangeHoldsTheMeanOfTheTwoWidths)
 {
     StandInStarProcess process(m_view.get(), sixStars());
-    auto* window = new StarsFilterControlV2(&process);
+    auto* window = new StarsFilterControl(&process);
     auto* lowest = window->findChild<QDoubleSpinBox*>(QStringLiteral("fwhmMinValue"));
     auto* highest = window->findChild<QDoubleSpinBox*>(QStringLiteral("fwhmMaxValue"));
     ASSERT_NE(lowest, nullptr);

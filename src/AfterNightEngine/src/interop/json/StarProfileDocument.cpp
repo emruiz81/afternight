@@ -7,8 +7,8 @@
 // the schema defines them. A read first checks that every parameter and every frame-level field is
 // present, and a star field it leaves out reads as zero, false, an empty string or `"px"` for the
 // units. A channel array keeps its first three entries; a profile spelling this build does not
-// recognise reads as a Gaussian. A document of any other `engine` or `version` is refused before a
-// member of it is read.
+// recognise reads as a Gaussian. A document of any other `version`, or one that names an `engine` -
+// as an earlier profiler's does - is refused before a member of it is read.
 //
 // Every exception the library throws stays in this file. On read, a parse or type error is
 // `ErrorCode::InvalidData`; on write, a type error can only be a string that is not UTF-8 and is
@@ -36,6 +36,9 @@ namespace an
 namespace
 {
 using Json = nlohmann::json;
+
+/// The schema version a document states, and the only one this build reads.
+constexpr int kSchemaVersion = 2;
 
 constexpr ExternalBoundary kBoundary{
     .library = "nlohmann-json", .operation = "star profile document", .domain = ErrorDomain::Io};
@@ -112,11 +115,11 @@ template <std::size_t Count> void loadArray(const Json& object, const char* key,
         destination[index] = (*found)[index].get<double>();
 }
 
-[[nodiscard]] Result<StarProfileV2> parseV2(const Json& root, const StarProfileReadLimits& limits)
+[[nodiscard]] Result<StarProfileDocument> parseProfile(const Json& root, const StarProfileReadLimits& limits)
 {
     if (!root.contains("params") || !root["params"].is_object() || !root.contains("global") ||
         !root["global"].is_object())
-        return invalid("a version-two profile needs params and global objects");
+        return invalid("a profile needs params and global objects");
     const Json& parameters = root["params"];
     const Json& global = root["global"];
     constexpr std::array kRequiredParameters{"radius",       "sigma",       "roundness",    "focal_length",
@@ -140,12 +143,12 @@ template <std::size_t Count> void loadArray(const Json& object, const char* key,
                                          "channel_scale"};
     for (const char* key : kRequiredParameters)
         if (!parameters.contains(key))
-            return invalid("a version-two profile is missing a required parameter");
+            return invalid("a profile is missing a required parameter");
     for (const char* key : kRequiredGlobal)
         if (!global.contains(key))
-            return invalid("a version-two profile is missing a required global field");
+            return invalid("a profile is missing a required global field");
 
-    StarProfileV2 profile;
+    StarProfileDocument profile;
     profile.parameters.radius = value(parameters, "radius", 0);
     profile.parameters.sigma = value(parameters, "sigma", 0.0);
     profile.parameters.roundness = value(parameters, "roundness", 0.0);
@@ -179,15 +182,15 @@ template <std::size_t Count> void loadArray(const Json& object, const char* key,
     if (found == root.end())
         return profile;
     if (!found->is_array())
-        return invalid("a version-two profile's stars member is not an array");
+        return invalid("a profile's stars member is not an array");
     if (found->size() > limits.maximumStars)
         return limit("the star array exceeds the configured bound", found->size(), limits.maximumStars);
     profile.stars.reserve(found->size());
     for (const Json& item : *found)
     {
         if (!item.is_object())
-            return invalid("a version-two star is not an object");
-        StarProfileV2Star star;
+            return invalid("a star is not an object");
+        StarProfileStar star;
         auto name = boundedText(item, "name", {}, limits);
         auto units = boundedText(item, "units", "px", limits);
         auto catalog = boundedText(item, "catalog_id", {}, limits);
@@ -251,7 +254,7 @@ template <std::size_t Count> void loadArray(const Json& object, const char* key,
     return profile;
 }
 
-void writeV2Star(Json& item, const StarProfileV2Star& star)
+void writeStar(Json& item, const StarProfileStar& star)
 {
     item = {{"name", star.name},
             {"B", star.psf.background},
@@ -305,10 +308,9 @@ void writeV2Star(Json& item, const StarProfileV2Star& star)
             {"roundness", star.metrics.roundness}};
 }
 
-void writeV2(Json& root, const StarProfileV2& profile)
+void writeProfile(Json& root, const StarProfileDocument& profile)
 {
-    root["engine"] = "v2";
-    root["version"] = 2;
+    root["version"] = kSchemaVersion;
     root["params"] = {{"radius", profile.parameters.radius},
                       {"sigma", profile.parameters.sigma},
                       {"roundness", profile.parameters.roundness},
@@ -338,10 +340,10 @@ void writeV2(Json& root, const StarProfileV2& profile)
                       {"channel_mad", profile.global.channelMedianAbsoluteDeviation},
                       {"channel_scale", profile.global.channelRobustScale}};
     root["stars"] = Json::array();
-    for (const StarProfileV2Star& star : profile.stars)
+    for (const StarProfileStar& star : profile.stars)
     {
         Json item;
-        writeV2Star(item, star);
+        writeStar(item, star);
         root["stars"].push_back(std::move(item));
     }
 }
@@ -352,7 +354,7 @@ void writeV2(Json& root, const StarProfileV2& profile)
 }
 } // namespace
 
-Result<StarProfileV2> parseStarProfileDocument(std::string_view text, const StarProfileReadLimits& limits)
+Result<StarProfileDocument> parseStarProfileDocument(std::string_view text, const StarProfileReadLimits& limits)
 {
     if (!validLimits(limits))
         return Status::failure(ErrorCode::InvalidArgument, {.message = "star-profile bounds are positive",
@@ -366,17 +368,13 @@ Result<StarProfileV2> parseStarProfileDocument(std::string_view text, const Star
         if (!document.is_object() || !document.contains("stars_profile") || !document["stars_profile"].is_object())
             return invalid("a star-profile document needs one stars_profile object");
         const Json& root = document["stars_profile"];
-        const auto engine = root.find("engine");
         const auto version = root.find("version");
         if (version != root.end() && !version->is_number_integer())
             return invalid("the star-profile schema version is not an integer");
-        if (engine != root.end() && !engine->is_string())
-            return invalid("the star-profile engine is not text");
-        const bool second = engine != root.end() && engine->get<std::string>() == "v2" && version != root.end() &&
-                            version->get<int>() == 2;
-        if (second)
-            return parseV2(root, limits);
-        return unsupported("the star-profile engine or schema version is not supported");
+        // A document of an earlier star profiler names the one that wrote it.
+        if (root.contains("engine") || version == root.end() || version->get<int>() != kSchemaVersion)
+            return unsupported("the star-profile engine or schema version is not supported");
+        return parseProfile(root, limits);
     }
     catch (const Json::exception&)
     {
@@ -392,7 +390,7 @@ Result<StarProfileV2> parseStarProfileDocument(std::string_view text, const Star
     }
 }
 
-Result<std::string> writeStarProfileDocument(const StarProfileV2& profile, const StarProfileReadLimits& limits)
+Result<std::string> writeStarProfileDocument(const StarProfileDocument& profile, const StarProfileReadLimits& limits)
 {
     if (!validLimits(limits))
         return Status::failure(ErrorCode::InvalidArgument, {.message = "star-profile bounds are positive",
@@ -402,7 +400,7 @@ Result<std::string> writeStarProfileDocument(const StarProfileV2& profile, const
     {
         if (profile.stars.size() > limits.maximumStars)
             return limit("the star array exceeds the configured bound", profile.stars.size(), limits.maximumStars);
-        for (const StarProfileV2Star& star : profile.stars)
+        for (const StarProfileStar& star : profile.stars)
             if (star.name.size() > limits.maximumStringBytes ||
                 star.astrometry.units.size() > limits.maximumStringBytes ||
                 star.astrometry.catalogId.size() > limits.maximumStringBytes)
@@ -415,14 +413,14 @@ Result<std::string> writeStarProfileDocument(const StarProfileV2& profile, const
                                    {.message = "the persisted PSF model is not one this build knows",
                                     .operation = "an::writeStarProfileDocument",
                                     .domain = ErrorDomain::Io});
-        for (const StarProfileV2Star& star : profile.stars)
+        for (const StarProfileStar& star : profile.stars)
             if (profileSpelling(star.psf.profile) == nullptr)
                 return Status::failure(ErrorCode::InvalidArgument,
                                        {.message = "a persisted star's PSF model is not one this build knows",
                                         .operation = "an::writeStarProfileDocument",
                                         .domain = ErrorDomain::Io});
         Json document;
-        writeV2(document["stars_profile"], profile);
+        writeProfile(document["stars_profile"], profile);
         std::string text = document.dump(1);
         if (text.size() > limits.maximumFileBytes)
             return limit("the serialized star-profile document exceeds the configured bound", text.size(),

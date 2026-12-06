@@ -30,7 +30,7 @@ namespace
     }
 }
 
-[[nodiscard]] an::DetectedStar starOf(const an::StarProfileV2Star& persisted)
+[[nodiscard]] an::DetectedStar starOf(const an::StarProfileStar& persisted)
 {
     an::DetectedStar star;
     star.psf.background = persisted.psf.background;
@@ -87,11 +87,11 @@ namespace
 
 } // namespace
 
-an::ui::StarList starsOfProfile(const an::StarProfileV2& profile)
+an::ui::StarList starsOfProfile(const an::StarProfileDocument& profile)
 {
     an::ui::StarList stars;
     stars.reserve(profile.stars.size());
-    for (const an::StarProfileV2Star& persisted : profile.stars)
+    for (const an::StarProfileStar& persisted : profile.stars)
     {
         stars.push_back(starOf(persisted));
     }
@@ -100,7 +100,7 @@ an::ui::StarList starsOfProfile(const an::StarProfileV2& profile)
 
 an::Result<an::ui::StarList> readProfileStars(const an::ExecutionContext& execution, std::string_view path)
 {
-    an::Result<an::StarProfileV2> profile = an::readStarProfileFile(execution, path);
+    an::Result<an::StarProfileDocument> profile = an::readStarProfileFile(execution, path);
     if (!profile.hasValue())
     {
         return profile.status();

@@ -7,7 +7,7 @@
 
 #include "stdafx.hpp"
 
-#include "StarProfilerProcessV2.h"
+#include "StarProfilerProcess.h"
 
 #include "app/GaiaCatalogSettings.h"
 #include "app/ObservationEpochUtils.h"
@@ -15,7 +15,7 @@
 #include "controls/ProcessPageLayout.h"
 #include "controls/ImageViewFiles.h"
 #include "controls/ProcessButtonIcons.h"
-#include "controls/StarsFilterControlV2.h"
+#include "controls/StarsFilterControl.h"
 #include "processes/ProcessCommonUtils.h"
 
 #include <QTableWidgetItem>
@@ -61,10 +61,10 @@ constexpr double kSmallestBeta = 0.05;
 
 } // namespace
 
-StarProfilerProcessV2::StarProfilerProcessV2(ImageViewControl* control)
+StarProfilerProcess::StarProfilerProcess(ImageViewControl* control)
     : StarProfilerWindow(control, getProcessNameStatic())
 {
-    m_ui = an::ui::processes::buildStarProfilerProcessV2Ui(this);
+    m_ui = an::ui::processes::buildStarProfilerProcessUi(this);
     setHistoryStepName("Star Profiler");
     setProcessDescription(
         QStringLiteral("Profile stars with robust PSF controls, quality filtering, and reusable star catalogs."));
@@ -81,7 +81,7 @@ StarProfilerProcessV2::StarProfilerProcessV2(ImageViewControl* control)
     m_ui.minimumBetaValue->setMinimum(kSmallestBeta);
 
     QObject::connect(m_ui.profileTypeSelector, &QComboBox::currentTextChanged, this,
-                     &StarProfilerProcessV2::on_profileTypeSelector_currentTextChanged);
+                     &StarProfilerProcess::on_profileTypeSelector_currentTextChanged);
 
     INIT_SPINBOX_CTRL(radiusControl, m_ui.radiusValue, m_ui.radiusSlider, []() {});
     INIT_D_SPINBOX_CTRL(thresholdControl, m_ui.thresholdValue, m_ui.thresholdSlider, []() {});
@@ -113,24 +113,24 @@ StarProfilerProcessV2::StarProfilerProcessV2(ImageViewControl* control)
     refreshTheme();
 }
 
-StarProfilerProcessV2::~StarProfilerProcessV2() = default;
+StarProfilerProcess::~StarProfilerProcess() = default;
 
-std::unique_ptr<an::ui::ProcessPageLayout> StarProfilerProcessV2::makePageLayout()
+std::unique_ptr<an::ui::ProcessPageLayout> StarProfilerProcess::makePageLayout()
 {
     return wrappedPageLayout(*m_ui.detectedStarsVerticalLayout, *m_ui.horizontalLayout_7);
 }
 
-std::string StarProfilerProcessV2::getProcessNameStatic()
+std::string StarProfilerProcess::getProcessNameStatic()
 {
     return "StarProfiler";
 }
 
-bool StarProfilerProcessV2::requiresExclusiveAccessStatic()
+bool StarProfilerProcess::requiresExclusiveAccessStatic()
 {
     return true;
 }
 
-an::ui::processes::ProfilerSettings StarProfilerProcessV2::settings() const
+an::ui::processes::ProfilerSettings StarProfilerProcess::settings() const
 {
     an::ui::processes::ProfilerSettings settings;
     settings.radius = radiusControl->getValue();
@@ -149,12 +149,12 @@ an::ui::processes::ProfilerSettings StarProfilerProcessV2::settings() const
     return settings;
 }
 
-const an::ui::processes::StarProfilerProcessV2UiElements& StarProfilerProcessV2::ui() const
+const an::ui::processes::StarProfilerProcessUiElements& StarProfilerProcess::ui() const
 {
     return m_ui;
 }
 
-void StarProfilerProcessV2::resetSettings()
+void StarProfilerProcess::resetSettings()
 {
     radiusControl->setValue(5);
     thresholdControl->setValue(1.0);
@@ -171,7 +171,7 @@ void StarProfilerProcessV2::resetSettings()
     m_ui.minimumBetaValue->setEnabled(false);
 }
 
-void StarProfilerProcessV2::refreshTheme()
+void StarProfilerProcess::refreshTheme()
 {
     StarProfilerWindow::refreshTheme();
     if (auto iconProvider = process_utils::currentIconProvider())
@@ -181,27 +181,27 @@ void StarProfilerProcessV2::refreshTheme()
     }
 }
 
-void StarProfilerProcessV2::on_profileTypeSelector_currentTextChanged(const QString& text)
+void StarProfilerProcess::on_profileTypeSelector_currentTextChanged(const QString& text)
 {
     m_ui.minimumBetaValue->setEnabled(text == QStringLiteral("Moffat"));
 }
 
-QString StarProfilerProcessV2::profileFileFilter() const
+QString StarProfilerProcess::profileFileFilter() const
 {
-    return QStringLiteral("Files (*.anspv2)");
+    return QStringLiteral("Files (*.anstars)");
 }
 
-QString StarProfilerProcessV2::profileFolderContext() const
+QString StarProfilerProcess::profileFolderContext() const
 {
-    return QStringLiteral("__STAR_PROFILER_V2_FOLDER__");
+    return QStringLiteral("__STAR_PROFILER_FOLDER__");
 }
 
-std::string StarProfilerProcessV2::logName() const
+std::string StarProfilerProcess::logName() const
 {
     return "StarProfiler";
 }
 
-an::ui::processes::StarProfileWork StarProfilerProcessV2::detectionWork() const
+an::ui::processes::StarProfileWork StarProfilerProcess::detectionWork() const
 {
     const an::ui::processes::ProfilerSettings asked = settings();
     // The catalog is found now, on the GUI thread; a directory that holds no ready catalog matches nothing.
@@ -247,7 +247,7 @@ an::ui::processes::StarProfileWork StarProfilerProcessV2::detectionWork() const
     };
 }
 
-QStringList StarProfilerProcessV2::columnTitles() const
+QStringList StarProfilerProcess::columnTitles() const
 {
     return {QStringLiteral("x"),     QStringLiteral("y"),    QStringLiteral("Mag"),        QStringLiteral("FWHMx"),
             QStringLiteral("FWHMy"), QStringLiteral("Ra"),   QStringLiteral("Dec"),        QStringLiteral("Angle"),
@@ -255,7 +255,7 @@ QStringList StarProfilerProcessV2::columnTitles() const
             QStringLiteral("RMSE"),  QStringLiteral("FWHM"), QStringLiteral("Circularity")};
 }
 
-void StarProfilerProcessV2::fillRow(TableWidget& table, const int row, const an::DetectedStar& star) const
+void StarProfilerProcess::fillRow(TableWidget& table, const int row, const an::DetectedStar& star) const
 {
     const an::ui::processes::StarEnrichment* enrichment = an::ui::processes::enrichmentOf(this->enrichment(), star);
     for (int column = 0; column < an::ui::processes::kProfilerColumnCount; ++column)
@@ -272,7 +272,7 @@ void StarProfilerProcessV2::fillRow(TableWidget& table, const int row, const an:
     }
 }
 
-an::ui::StarList StarProfilerProcessV2::orderedBy(an::ui::StarList stars, const int column, const bool descending) const
+an::ui::StarList StarProfilerProcess::orderedBy(an::ui::StarList stars, const int column, const bool descending) const
 {
     if (column < 0 || column >= an::ui::processes::kProfilerColumnCount)
     {
@@ -282,7 +282,7 @@ an::ui::StarList StarProfilerProcessV2::orderedBy(an::ui::StarList stars, const 
                                                  descending);
 }
 
-StarsFilterControlBase* StarProfilerProcessV2::makeStarsFilter()
+StarsFilterControlBase* StarProfilerProcess::makeStarsFilter()
 {
-    return new StarsFilterControlV2(this);
+    return new StarsFilterControl(this);
 }

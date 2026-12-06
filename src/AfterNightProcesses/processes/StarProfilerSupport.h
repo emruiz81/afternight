@@ -333,18 +333,18 @@ profilerFigure(const an::DetectedStar& star, const StarEnrichment* enrichment, P
 /// @param figures what the catalog said.
 /// @param channelCount how many channels the image has.
 /// @return the header.
-[[nodiscard]] AFTERNIGHTPROCESSES_API an::StarProfileV2 detectionHeader(const ProfilerSettings& settings,
-                                                                        const an::StarFieldSummary& summary,
-                                                                        const ProfileCatalogFigures& figures,
-                                                                        std::uint32_t channelCount);
+[[nodiscard]] AFTERNIGHTPROCESSES_API an::StarProfileDocument detectionHeader(const ProfilerSettings& settings,
+                                                                              const an::StarFieldSummary& summary,
+                                                                              const ProfileCatalogFigures& figures,
+                                                                              std::uint32_t channelCount);
 
 /// A document's record of a detected star and its enrichment, field for field.
 ///
 /// @param star the star.
 /// @param enrichment its enrichment, or null.
 /// @return the record, at the star's position.
-[[nodiscard]] AFTERNIGHTPROCESSES_API an::StarProfileV2Star profileStar(const an::DetectedStar& star,
-                                                                        const StarEnrichment* enrichment);
+[[nodiscard]] AFTERNIGHTPROCESSES_API an::StarProfileStar profileStar(const an::DetectedStar& star,
+                                                                      const StarEnrichment* enrichment);
 
 /// The document a header and a list make.
 ///
@@ -353,16 +353,16 @@ profilerFigure(const an::DetectedStar& star, const StarEnrichment* enrichment, P
 /// @param enrichment the list's enrichment, which each star's record carries.
 /// @param manuallyEdited whether a person changed the list after it was detected.
 /// @return the document.
-[[nodiscard]] AFTERNIGHTPROCESSES_API an::StarProfileV2 profileDocument(an::StarProfileV2 header,
-                                                                        std::span<const an::DetectedStar> stars,
-                                                                        const StarEnrichmentTable& enrichment,
-                                                                        bool manuallyEdited);
+[[nodiscard]] AFTERNIGHTPROCESSES_API an::StarProfileDocument profileDocument(an::StarProfileDocument header,
+                                                                              std::span<const an::DetectedStar> stars,
+                                                                              const StarEnrichmentTable& enrichment,
+                                                                              bool manuallyEdited);
 
 /// What a window holds of a document it read.
 struct LoadedProfile
 {
     /// The document without its stars, which a save writes again.
-    an::StarProfileV2 header;
+    an::StarProfileDocument header;
 
     /// The stars, as detected-star records, in the document's order.
     an::ui::StarList stars;
@@ -376,6 +376,6 @@ struct LoadedProfile
 ///
 /// @param document the document.
 /// @return what the window holds.
-[[nodiscard]] AFTERNIGHTPROCESSES_API LoadedProfile loadedProfile(const an::StarProfileV2& document);
+[[nodiscard]] AFTERNIGHTPROCESSES_API LoadedProfile loadedProfile(const an::StarProfileDocument& document);
 
 } // namespace an::ui::processes

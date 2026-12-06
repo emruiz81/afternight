@@ -6,22 +6,22 @@
 #include "AfterNightControlsExport.h"
 
 #include <QtWidgets/QMainWindow>
-#include "StarsFilterControlV2UiBuilder.h"
+#include "StarsFilterControlUiBuilder.h"
 
 #include "StarsFilterWindow.h"
 #include "controls/QSliderSpinBox.h"
 
 // The star profiler's stars-filter window: its layout offers the instrumental magnitude, brightest first, the mean full
 // width - a star's size whatever its shape - and the major and minor full widths.
-class AFTERNIGHTCONTROLS_API StarsFilterControlV2 : public StarsFilterWindow
+class AFTERNIGHTCONTROLS_API StarsFilterControl : public StarsFilterWindow
 {
 public:
-    StarsFilterControlV2(StarsFilterControlHandler* parent);
+    StarsFilterControl(StarsFilterControlHandler* parent);
 
     // The window's controls, for the cases that drive it.
-    [[nodiscard]] const an::ui::controls::StarsFilterControlV2UiElements& ui() const;
+    [[nodiscard]] const an::ui::controls::StarsFilterControlUiElements& ui() const;
 
-    ~StarsFilterControlV2();
+    ~StarsFilterControl();
 
 private:
     QSliderDoubleSpinBoxUPtr magMinControl;
@@ -34,5 +34,5 @@ private:
     QSliderDoubleSpinBoxUPtr fwhmyMaxControl;
     QSliderDoubleSpinBoxUPtr randomSelectionControl;
 
-    an::ui::controls::StarsFilterControlV2UiElements m_ui;
+    an::ui::controls::StarsFilterControlUiElements m_ui;
 };

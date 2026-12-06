@@ -60,27 +60,42 @@ protected:
     an::ExecutionContext execution;
 };
 
-// A document of the first schema - named by its version, by its engine or by both - is one this engine does not read,
-// whatever its file is called, as text or as a file.
-TEST_F(StarProfileFileTest, RefusesTheFirstSchemaInEveryForm)
+// A document states its schema by its version alone: the writer stamps version 2 and names no engine, and a document
+// that names an engine - as every earlier star profiler's did, the first one's in any of its forms and the second
+// one's with the very fields this schema reads - is one this engine does not read, whatever its file is called, as
+// text or as a file.
+TEST_F(StarProfileFileTest, RefusesTheDocumentsOfEarlierProfilers)
 {
-    constexpr std::array<const char*, 3u> kDocuments{
+    const an::Result<std::string> written = an::writeStarProfileDocument(an::StarProfileDocument{});
+    ASSERT_TRUE(written.hasValue()) << written.status().message();
+    EXPECT_NE(written->find("\"version\": 2"), std::string::npos) << *written;
+    EXPECT_EQ(written->find("\"engine\""), std::string::npos) << *written;
+    ASSERT_TRUE(an::parseStarProfileDocument(*written).hasValue());
+
+    // The same document as an earlier profiler wrote it: its fields and version, and the profiler's name.
+    std::string named = *written;
+    const std::string object = "\"stars_profile\": {";
+    const std::size_t at = named.find(object);
+    ASSERT_NE(at, std::string::npos) << named;
+    named.insert(at + object.size(), "\"engine\": \"v2\", ");
+
+    const std::array<std::string, 4u> documents{
         R"({"stars_profile":{"engine":"v1","version":1,"params":{},"global":{},"stars":[]}})",
         R"({"stars_profile":{"engine":"v1","params":{},"global":{},"stars":[]}})",
-        R"({"stars_profile":{"version":1,"params":{},"global":{},"stars":[]}})"};
-    for (std::size_t index = 0u; index < kDocuments.size(); ++index)
+        R"({"stars_profile":{"version":1,"params":{},"global":{},"stars":[]}})", named};
+    for (std::size_t index = 0u; index < documents.size(); ++index)
     {
-        SCOPED_TRACE(kDocuments[index]);
-        EXPECT_EQ(an::parseStarProfileDocument(kDocuments[index]).status().code(), an::ErrorCode::Unsupported);
-        const auto path = directory / ("first-" + std::to_string(index) + ".anspv2");
-        writeText(path, kDocuments[index]);
+        SCOPED_TRACE(documents[index]);
+        EXPECT_EQ(an::parseStarProfileDocument(documents[index]).status().code(), an::ErrorCode::Unsupported);
+        const auto path = directory / ("earlier-" + std::to_string(index) + ".anstars");
+        writeText(path, documents[index]);
         EXPECT_EQ(an::readStarProfileFile(execution, utf8(path)).status().code(), an::ErrorCode::Unsupported);
     }
 }
 
-TEST_F(StarProfileFileTest, VersionTwoRoundTripRetainsPsfPhotometryAstrometryAndChannelStatistics)
+TEST_F(StarProfileFileTest, RoundTripRetainsPsfPhotometryAstrometryAndChannelStatistics)
 {
-    an::StarProfileV2 data;
+    an::StarProfileDocument data;
     data.parameters.radius = 7;
     data.parameters.sigma = 2.2;
     data.parameters.roundness = 0.63;
@@ -109,7 +124,7 @@ TEST_F(StarProfileFileTest, VersionTwoRoundTripRetainsPsfPhotometryAstrometryAnd
     data.global.channelBackgroundNoise = {0.1, 0.2, 0.3};
     data.global.channelMedianAbsoluteDeviation = {0.4, 0.5, 0.6};
     data.global.channelRobustScale = {0.7, 0.8, 0.9};
-    an::StarProfileV2Star star;
+    an::StarProfileStar star;
     star.name = "Gaia DR3 123";
     star.psf = {.background = 1.0,
                 .amplitude = 2.0,
@@ -165,37 +180,37 @@ TEST_F(StarProfileFileTest, VersionTwoRoundTripRetainsPsfPhotometryAstrometryAnd
     EXPECT_GT(report->bytesWritten, 0u);
     auto loaded = an::readStarProfileFile(execution, path);
     ASSERT_TRUE(loaded.hasValue()) << loaded.status().message();
-    const an::StarProfileV2* v2 = &*loaded;
-    ASSERT_EQ(v2->stars.size(), 1u);
-    EXPECT_EQ(v2->parameters.radius, data.parameters.radius);
-    EXPECT_DOUBLE_EQ(v2->parameters.sigma, data.parameters.sigma);
-    EXPECT_DOUBLE_EQ(v2->parameters.roundness, data.parameters.roundness);
-    EXPECT_DOUBLE_EQ(v2->parameters.focalLength, data.parameters.focalLength);
-    EXPECT_DOUBLE_EQ(v2->parameters.pixelSizeX, data.parameters.pixelSizeX);
-    EXPECT_EQ(v2->parameters.convergence, data.parameters.convergence);
-    EXPECT_EQ(v2->parameters.relaxChecks, data.parameters.relaxChecks);
-    EXPECT_EQ(v2->parameters.profile, an::PersistedPsfModel::MoffatFreeBeta);
-    EXPECT_DOUBLE_EQ(v2->parameters.minimumBeta, data.parameters.minimumBeta);
-    EXPECT_DOUBLE_EQ(v2->parameters.minimumAmplitude, data.parameters.minimumAmplitude);
-    EXPECT_DOUBLE_EQ(v2->parameters.maximumAmplitude, data.parameters.maximumAmplitude);
-    EXPECT_DOUBLE_EQ(v2->parameters.maximumRoundness, data.parameters.maximumRoundness);
-    EXPECT_DOUBLE_EQ(v2->global.fullWidth, data.global.fullWidth);
-    EXPECT_DOUBLE_EQ(v2->global.roundness, data.global.roundness);
-    EXPECT_DOUBLE_EQ(v2->global.quality, data.global.quality);
-    EXPECT_DOUBLE_EQ(v2->global.signalToNoise, data.global.signalToNoise);
-    EXPECT_DOUBLE_EQ(v2->global.background, data.global.background);
-    EXPECT_DOUBLE_EQ(v2->global.backgroundNoise, data.global.backgroundNoise);
-    EXPECT_DOUBLE_EQ(v2->global.medianAbsoluteDeviation, data.global.medianAbsoluteDeviation);
-    EXPECT_DOUBLE_EQ(v2->global.robustScale, data.global.robustScale);
-    EXPECT_DOUBLE_EQ(v2->global.zeroPointG, 25.1);
-    EXPECT_DOUBLE_EQ(v2->global.zeroPointError, data.global.zeroPointError);
-    EXPECT_EQ(v2->global.catalogMatchedCount, 17u);
-    EXPECT_DOUBLE_EQ(v2->global.limitingMagnitude, data.global.limitingMagnitude);
-    EXPECT_EQ(v2->global.channelCount, data.global.channelCount);
-    EXPECT_EQ(v2->global.channelBackgroundNoise, data.global.channelBackgroundNoise);
-    EXPECT_EQ(v2->global.channelMedianAbsoluteDeviation, data.global.channelMedianAbsoluteDeviation);
-    EXPECT_EQ(v2->global.channelRobustScale, data.global.channelRobustScale);
-    const auto& actual = v2->stars.front();
+    const an::StarProfileDocument* read = &*loaded;
+    ASSERT_EQ(read->stars.size(), 1u);
+    EXPECT_EQ(read->parameters.radius, data.parameters.radius);
+    EXPECT_DOUBLE_EQ(read->parameters.sigma, data.parameters.sigma);
+    EXPECT_DOUBLE_EQ(read->parameters.roundness, data.parameters.roundness);
+    EXPECT_DOUBLE_EQ(read->parameters.focalLength, data.parameters.focalLength);
+    EXPECT_DOUBLE_EQ(read->parameters.pixelSizeX, data.parameters.pixelSizeX);
+    EXPECT_EQ(read->parameters.convergence, data.parameters.convergence);
+    EXPECT_EQ(read->parameters.relaxChecks, data.parameters.relaxChecks);
+    EXPECT_EQ(read->parameters.profile, an::PersistedPsfModel::MoffatFreeBeta);
+    EXPECT_DOUBLE_EQ(read->parameters.minimumBeta, data.parameters.minimumBeta);
+    EXPECT_DOUBLE_EQ(read->parameters.minimumAmplitude, data.parameters.minimumAmplitude);
+    EXPECT_DOUBLE_EQ(read->parameters.maximumAmplitude, data.parameters.maximumAmplitude);
+    EXPECT_DOUBLE_EQ(read->parameters.maximumRoundness, data.parameters.maximumRoundness);
+    EXPECT_DOUBLE_EQ(read->global.fullWidth, data.global.fullWidth);
+    EXPECT_DOUBLE_EQ(read->global.roundness, data.global.roundness);
+    EXPECT_DOUBLE_EQ(read->global.quality, data.global.quality);
+    EXPECT_DOUBLE_EQ(read->global.signalToNoise, data.global.signalToNoise);
+    EXPECT_DOUBLE_EQ(read->global.background, data.global.background);
+    EXPECT_DOUBLE_EQ(read->global.backgroundNoise, data.global.backgroundNoise);
+    EXPECT_DOUBLE_EQ(read->global.medianAbsoluteDeviation, data.global.medianAbsoluteDeviation);
+    EXPECT_DOUBLE_EQ(read->global.robustScale, data.global.robustScale);
+    EXPECT_DOUBLE_EQ(read->global.zeroPointG, 25.1);
+    EXPECT_DOUBLE_EQ(read->global.zeroPointError, data.global.zeroPointError);
+    EXPECT_EQ(read->global.catalogMatchedCount, 17u);
+    EXPECT_DOUBLE_EQ(read->global.limitingMagnitude, data.global.limitingMagnitude);
+    EXPECT_EQ(read->global.channelCount, data.global.channelCount);
+    EXPECT_EQ(read->global.channelBackgroundNoise, data.global.channelBackgroundNoise);
+    EXPECT_EQ(read->global.channelMedianAbsoluteDeviation, data.global.channelMedianAbsoluteDeviation);
+    EXPECT_EQ(read->global.channelRobustScale, data.global.channelRobustScale);
+    const auto& actual = read->stars.front();
     EXPECT_EQ(actual.name, star.name);
     EXPECT_DOUBLE_EQ(actual.psf.background, star.psf.background);
     EXPECT_DOUBLE_EQ(actual.psf.amplitude, star.psf.amplitude);
@@ -250,29 +265,29 @@ TEST_F(StarProfileFileTest, VersionTwoRoundTripRetainsPsfPhotometryAstrometryAnd
 
 TEST_F(StarProfileFileTest, BoundsMalformedSchemasAndInvalidRequestsAreRefused)
 {
-    an::StarProfileV2 twoStars;
+    an::StarProfileDocument twoStars;
     twoStars.stars.resize(2u);
-    const auto tooMany = utf8(directory / "too-many.anspv2");
+    const auto tooMany = utf8(directory / "too-many.anstars");
     ASSERT_TRUE(an::writeStarProfileFile(engine, execution, {.destinationPath = tooMany}, twoStars).hasValue());
     auto count = an::readStarProfileFile(execution, tooMany, {.maximumStars = 1u});
     EXPECT_EQ(count.status().code(), an::ErrorCode::LimitExceeded);
     EXPECT_EQ(an::writeStarProfileDocument(twoStars, {.maximumStars = 1u}).status().code(),
               an::ErrorCode::LimitExceeded);
 
-    const auto wrong = directory / "wrong.anspv2";
+    const auto wrong = directory / "wrong.anstars";
     writeText(wrong, R"({"stars_profile":{"engine":"v3","version":3,"params":{},"global":{}}})");
     EXPECT_EQ(an::readStarProfileFile(execution, utf8(wrong)).status().code(), an::ErrorCode::Unsupported);
 
-    const auto malformed = directory / "malformed.anspv2";
+    const auto malformed = directory / "malformed.anstars";
     writeText(malformed, "{not json");
     EXPECT_EQ(an::readStarProfileFile(execution, utf8(malformed)).status().code(), an::ErrorCode::InvalidData);
 
-    const auto incomplete = directory / "incomplete.anspv2";
-    writeText(incomplete, R"({"stars_profile":{"engine":"v2","version":2,"params":{},"global":{}}})");
+    const auto incomplete = directory / "incomplete.anstars";
+    writeText(incomplete, R"({"stars_profile":{"version":2,"params":{},"global":{}}})");
     EXPECT_EQ(an::readStarProfileFile(execution, utf8(incomplete)).status().code(), an::ErrorCode::InvalidData);
 
-    const an::StarProfileV2 valid{};
-    an::StarProfileWriteRequest invalidRequest{.destinationPath = utf8(directory / "invalid.anspv2")};
+    const an::StarProfileDocument valid{};
+    an::StarProfileWriteRequest invalidRequest{.destinationPath = utf8(directory / "invalid.anstars")};
     invalidRequest.durability = static_cast<an::StarProfileDurability>(99);
     EXPECT_EQ(an::writeStarProfileFile(engine, execution, invalidRequest, valid).status().code(),
               an::ErrorCode::InvalidArgument);

@@ -28,7 +28,7 @@
 namespace an::ui::processes
 {
 
-class StarProfilerProcessV2UiElements
+class StarProfilerProcessUiElements
 {
 public:
     QWidget* verticalLayoutWidget;
@@ -97,15 +97,15 @@ public:
     QPushButton* resetButton;
     QDialogButtonBox* buttonBox;
 
-    void setupUi(QWidget* StarProfilerProcessV2)
+    void setupUi(QWidget* StarProfilerProcess)
     {
         const auto& t = an::ui::tokens();
-        if (StarProfilerProcessV2->objectName().isEmpty())
-            StarProfilerProcessV2->setObjectName("StarProfilerProcessV2");
-        StarProfilerProcessV2->resize(760, 870);
-        StarProfilerProcessV2->setMinimumSize(QSize(760, 0));
-        verticalLayoutWidget = StarProfilerProcessV2;
-        verticalLayout = new QVBoxLayout(StarProfilerProcessV2);
+        if (StarProfilerProcess->objectName().isEmpty())
+            StarProfilerProcess->setObjectName("StarProfilerProcess");
+        StarProfilerProcess->resize(760, 870);
+        StarProfilerProcess->setMinimumSize(QSize(760, 0));
+        verticalLayoutWidget = StarProfilerProcess;
+        verticalLayout = new QVBoxLayout(StarProfilerProcess);
         verticalLayout->setSpacing(t.spacing.md);
         verticalLayout->setObjectName("verticalLayout");
         verticalLayout->setContentsMargins(t.spacing.md, t.spacing.md, t.spacing.md, t.spacing.md);
@@ -495,60 +495,58 @@ public:
         verticalLayout->setStretch(1, 0);
         verticalLayout->setStretch(2, 0);
 
-        StarProfilerProcessV2->setMinimumSize(QSize(760, 700));
+        StarProfilerProcess->setMinimumSize(QSize(760, 700));
 
-        retranslateUi(StarProfilerProcessV2);
+        retranslateUi(StarProfilerProcess);
 
-        QMetaObject::connectSlotsByName(StarProfilerProcessV2);
+        QMetaObject::connectSlotsByName(StarProfilerProcess);
     } // setupUi
 
-    void retranslateUi(QWidget* StarProfilerProcessV2)
+    void retranslateUi(QWidget* StarProfilerProcess)
     {
-        StarProfilerProcessV2->setWindowTitle(
-            QCoreApplication::translate("StarProfilerProcessV2", "Star Profiler", nullptr));
-        detectedStarsGroupBox->setTitle(
-            QCoreApplication::translate("StarProfilerProcessV2", "Detected Stars", nullptr));
-        loadProfileButton->setText(QCoreApplication::translate("StarProfilerProcessV2", "Load Profile", nullptr));
-        saveProfileButton->setText(QCoreApplication::translate("StarProfilerProcessV2", "Save Profile", nullptr));
-        starsFilterButton->setText(QCoreApplication::translate("StarProfilerProcessV2", "Stars Filter", nullptr));
-        createMaskButton->setText(QCoreApplication::translate("StarProfilerProcessV2", "Create Mask", nullptr));
+        StarProfilerProcess->setWindowTitle(
+            QCoreApplication::translate("StarProfilerProcess", "Star Profiler", nullptr));
+        detectedStarsGroupBox->setTitle(QCoreApplication::translate("StarProfilerProcess", "Detected Stars", nullptr));
+        loadProfileButton->setText(QCoreApplication::translate("StarProfilerProcess", "Load Profile", nullptr));
+        saveProfileButton->setText(QCoreApplication::translate("StarProfilerProcess", "Save Profile", nullptr));
+        starsFilterButton->setText(QCoreApplication::translate("StarProfilerProcess", "Stars Filter", nullptr));
+        createMaskButton->setText(QCoreApplication::translate("StarProfilerProcess", "Create Mask", nullptr));
 #if QT_CONFIG(tooltip)
         deleteStarButton->setToolTip(
-            QCoreApplication::translate("StarProfilerProcessV2", "Remove selected star", nullptr));
+            QCoreApplication::translate("StarProfilerProcess", "Remove selected star", nullptr));
 #endif // QT_CONFIG(tooltip)
         deleteStarButton->setText(QString());
-        clearProfileButton->setText(QCoreApplication::translate("StarProfilerProcessV2", "Clear", nullptr));
-        label_10->setText(QCoreApplication::translate("StarProfilerProcessV2", "Detected Stars: ", nullptr));
-        detectedStarsLabel->setText(QCoreApplication::translate("StarProfilerProcessV2", "0", nullptr));
+        clearProfileButton->setText(QCoreApplication::translate("StarProfilerProcess", "Clear", nullptr));
+        label_10->setText(QCoreApplication::translate("StarProfilerProcess", "Detected Stars: ", nullptr));
+        detectedStarsLabel->setText(QCoreApplication::translate("StarProfilerProcess", "0", nullptr));
         centerSelectedStar->setText(
-            QCoreApplication::translate("StarProfilerProcessV2", "Center Selected Star", nullptr));
-        zoomDetectedStars->setPrefix(QCoreApplication::translate("StarProfilerProcessV2", "x", nullptr));
+            QCoreApplication::translate("StarProfilerProcess", "Center Selected Star", nullptr));
+        zoomDetectedStars->setPrefix(QCoreApplication::translate("StarProfilerProcess", "x", nullptr));
         zoomDetectedStars->setSuffix(QString());
-        starDetectionGroupBox->setTitle(
-            QCoreApplication::translate("StarProfilerProcessV2", "Star Detection", nullptr));
-        label->setText(QCoreApplication::translate("StarProfilerProcessV2", "Radius", nullptr));
-        label_2->setText(QCoreApplication::translate("StarProfilerProcessV2", "Threshold", nullptr));
+        starDetectionGroupBox->setTitle(QCoreApplication::translate("StarProfilerProcess", "Star Detection", nullptr));
+        label->setText(QCoreApplication::translate("StarProfilerProcess", "Radius", nullptr));
+        label_2->setText(QCoreApplication::translate("StarProfilerProcess", "Threshold", nullptr));
         amplitudeRangeGroupBox->setTitle(
-            QCoreApplication::translate("StarProfilerProcessV2", "Amplitude Range", nullptr));
-        label_3->setText(QCoreApplication::translate("StarProfilerProcessV2", "Minimum", nullptr));
-        label_4->setText(QCoreApplication::translate("StarProfilerProcessV2", "Maximum", nullptr));
-        label_5->setText(QCoreApplication::translate("StarProfilerProcessV2", "Roundness Threshold", nullptr));
+            QCoreApplication::translate("StarProfilerProcess", "Amplitude Range", nullptr));
+        label_3->setText(QCoreApplication::translate("StarProfilerProcess", "Minimum", nullptr));
+        label_4->setText(QCoreApplication::translate("StarProfilerProcess", "Maximum", nullptr));
+        label_5->setText(QCoreApplication::translate("StarProfilerProcess", "Roundness Threshold", nullptr));
         roundnessRangeGroupBox->setTitle(
-            QCoreApplication::translate("StarProfilerProcessV2", "Roundness Range", nullptr));
-        label_6->setText(QCoreApplication::translate("StarProfilerProcessV2", "Maximum", nullptr));
-        label_7->setText(QCoreApplication::translate("StarProfilerProcessV2", "Convergence", nullptr));
-        relaxPSFChecks->setText(QCoreApplication::translate("StarProfilerProcessV2", "Relax PSF Checks", nullptr));
-        label_8->setText(QCoreApplication::translate("StarProfilerProcessV2", "Profile Type   ", nullptr));
-        label_9->setText(QCoreApplication::translate("StarProfilerProcessV2", "Minimum Beta", nullptr));
-        detectStarsButton->setText(QCoreApplication::translate("StarProfilerProcessV2", "Detect Stars", nullptr));
-        useLightness->setText(QCoreApplication::translate("StarProfilerProcessV2", "Use Lightness", nullptr));
-        resetButton->setText(QCoreApplication::translate("StarProfilerProcessV2", "Reset", nullptr));
+            QCoreApplication::translate("StarProfilerProcess", "Roundness Range", nullptr));
+        label_6->setText(QCoreApplication::translate("StarProfilerProcess", "Maximum", nullptr));
+        label_7->setText(QCoreApplication::translate("StarProfilerProcess", "Convergence", nullptr));
+        relaxPSFChecks->setText(QCoreApplication::translate("StarProfilerProcess", "Relax PSF Checks", nullptr));
+        label_8->setText(QCoreApplication::translate("StarProfilerProcess", "Profile Type   ", nullptr));
+        label_9->setText(QCoreApplication::translate("StarProfilerProcess", "Minimum Beta", nullptr));
+        detectStarsButton->setText(QCoreApplication::translate("StarProfilerProcess", "Detect Stars", nullptr));
+        useLightness->setText(QCoreApplication::translate("StarProfilerProcess", "Use Lightness", nullptr));
+        resetButton->setText(QCoreApplication::translate("StarProfilerProcess", "Reset", nullptr));
     } // retranslateUi
 };
 
-inline StarProfilerProcessV2UiElements buildStarProfilerProcessV2Ui(QWidget* parent)
+inline StarProfilerProcessUiElements buildStarProfilerProcessUi(QWidget* parent)
 {
-    StarProfilerProcessV2UiElements ui;
+    StarProfilerProcessUiElements ui;
     ui.setupUi(parent);
     return ui;
 }

@@ -460,10 +460,10 @@ an::ui::StarList orderedForProfiler(an::ui::StarList stars, const StarEnrichment
 
 // ---- The documents.
 
-an::StarProfileV2 detectionHeader(const ProfilerSettings& settings, const an::StarFieldSummary& summary,
-                                  const ProfileCatalogFigures& figures, const std::uint32_t channelCount)
+an::StarProfileDocument detectionHeader(const ProfilerSettings& settings, const an::StarFieldSummary& summary,
+                                        const ProfileCatalogFigures& figures, const std::uint32_t channelCount)
 {
-    an::StarProfileV2 header;
+    an::StarProfileDocument header;
     header.parameters.radius = settings.radius;
     header.parameters.sigma = settings.sigma;
     header.parameters.roundness = settings.roundness;
@@ -496,9 +496,9 @@ an::StarProfileV2 detectionHeader(const ProfilerSettings& settings, const an::St
     return header;
 }
 
-an::StarProfileV2Star profileStar(const an::DetectedStar& star, const StarEnrichment* enrichment)
+an::StarProfileStar profileStar(const an::DetectedStar& star, const StarEnrichment* enrichment)
 {
-    an::StarProfileV2Star record;
+    an::StarProfileStar record;
     record.psf.background = star.psf.background;
     record.psf.amplitude = star.psf.amplitude;
     record.psf.centreX = star.psf.centreX;
@@ -552,8 +552,8 @@ an::StarProfileV2Star profileStar(const an::DetectedStar& star, const StarEnrich
     return record;
 }
 
-an::StarProfileV2 profileDocument(an::StarProfileV2 header, const std::span<const an::DetectedStar> stars,
-                                  const StarEnrichmentTable& enrichment, const bool manuallyEdited)
+an::StarProfileDocument profileDocument(an::StarProfileDocument header, const std::span<const an::DetectedStar> stars,
+                                        const StarEnrichmentTable& enrichment, const bool manuallyEdited)
 {
     header.stars.clear();
     header.stars.reserve(stars.size());
@@ -564,11 +564,11 @@ an::StarProfileV2 profileDocument(an::StarProfileV2 header, const std::span<cons
     header.manuallyEdited = manuallyEdited;
     header.global.catalogMatchedCount = static_cast<std::uint64_t>(
         std::count_if(header.stars.begin(), header.stars.end(),
-                      [](const an::StarProfileV2Star& record) { return record.astrometry.hasCatalogMatch; }));
+                      [](const an::StarProfileStar& record) { return record.astrometry.hasCatalogMatch; }));
     return header;
 }
 
-LoadedProfile loadedProfile(const an::StarProfileV2& document)
+LoadedProfile loadedProfile(const an::StarProfileDocument& document)
 {
     LoadedProfile loaded;
     // The positions are read as the document states them, in engine pixel coordinates.
@@ -577,7 +577,7 @@ LoadedProfile loadedProfile(const an::StarProfileV2& document)
     const std::size_t count = (std::min)(document.stars.size(), loaded.stars.size());
     for (std::size_t index = 0u; index < count; ++index)
     {
-        const an::StarProfileV2Star& record = document.stars[index];
+        const an::StarProfileStar& record = document.stars[index];
         StarEnrichment enrichment;
         if (record.astrometry.hasWorldCoordinates)
         {

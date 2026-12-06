@@ -139,7 +139,7 @@ actionAdjustLightness_Chroma_Hue | off | off | off
 actionExposure | on | on | on
 actionCosmetic_Correction_Filter | on | on | on
 actionBanding_Reduction_Filter | on | on | on
-actionStar_Profiler_v2 | on | on | on
+actionStar_Profiler | on | on | on
 actionTighten_Edges | on | on | on
 actionProfiled_Starmask_Recombination | on | on | on
 actionLock_Layout | on | on | on

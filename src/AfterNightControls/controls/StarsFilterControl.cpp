@@ -2,11 +2,11 @@
 // SPDX-FileCopyrightText: 2026 Ezequiel Ruiz
 
 #include "stdafx.hpp"
-#include "StarsFilterControlV2.h"
+#include "StarsFilterControl.h"
 
-StarsFilterControlV2::StarsFilterControlV2(StarsFilterControlHandler* parent) : StarsFilterWindow(parent)
+StarsFilterControl::StarsFilterControl(StarsFilterControlHandler* parent) : StarsFilterWindow(parent)
 {
-    m_ui = an::ui::controls::buildStarsFilterControlV2Ui(this);
+    m_ui = an::ui::controls::buildStarsFilterControlUi(this);
 
     // Minimize button.. disabled for now
     // setWindowFlags(windowFlags() | Qt::WindowMinimizeButtonHint);
@@ -51,9 +51,9 @@ StarsFilterControlV2::StarsFilterControlV2(StarsFilterControlHandler* parent) : 
     attachControls(std::move(controls));
 }
 
-const an::ui::controls::StarsFilterControlV2UiElements& StarsFilterControlV2::ui() const
+const an::ui::controls::StarsFilterControlUiElements& StarsFilterControl::ui() const
 {
     return m_ui;
 }
 
-StarsFilterControlV2::~StarsFilterControlV2() = default;
+StarsFilterControl::~StarsFilterControl() = default;

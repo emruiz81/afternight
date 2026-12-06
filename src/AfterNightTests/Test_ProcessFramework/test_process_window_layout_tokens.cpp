@@ -66,7 +66,7 @@
 #include "processes/SCNRProcessUiBuilder.h"
 #include "processes/SplitCFAProcessUiBuilder.h"
 #include "processes/StarMaskProcessUiBuilder.h"
-#include "processes/StarProfilerProcessV2UiBuilder.h"
+#include "processes/StarProfilerProcessUiBuilder.h"
 #include "processes/StarmaskRecombinationProcessUiBuilder.h"
 #include "processes/StarnetProcessUiBuilder.h"
 #include "processes/StarnetStarMaskProcessUiBuilder.h"
@@ -184,8 +184,8 @@ namespace integration = an::ui::imageintegration;
         {"HighPassFilter", overAWindow(processes::buildHighPassFilterProcessUi)},
         {"Starnet", overAWindow(processes::buildStarnetProcessUi)},
         {"StarnetStarMask", overAWindow(processes::buildStarnetStarMaskProcessUi)},
-        {"StarProfilerV2",
-         withItsRootLayout(processes::buildStarProfilerProcessV2Ui, [](auto& ui) { return ui.verticalLayout; })},
+        {"StarProfiler",
+         withItsRootLayout(processes::buildStarProfilerProcessUi, [](auto& ui) { return ui.verticalLayout; })},
         {"ProfiledStarmaskRecombination", withItsRootLayout(processes::buildProfiledStarmaskRecombinationProcessUi,
                                                             [](auto& ui) { return ui.horizontalLayoutMain; })},
         {"StarmaskRecombination", withItsRootLayout(processes::buildStarmaskRecombinationProcessUi,
@@ -230,7 +230,7 @@ namespace integration = an::ui::imageintegration;
     static const QStringList resizable{QStringLiteral("MultiscaleLinear"),
                                        QStringLiteral("GHTransformation"),
                                        QStringLiteral("PixelMath"),
-                                       QStringLiteral("StarProfilerV2"),
+                                       QStringLiteral("StarProfiler"),
                                        QStringLiteral("ProfiledStarmaskRecombination"),
                                        QStringLiteral("LRGBCombination"),
                                        QStringLiteral("TotalVariationDenoise"),
@@ -498,7 +498,7 @@ TEST(ProcessWindowLayoutTest, StarProfilerAndProfiledRecombinationUseTokenSpacin
     const auto& t = an::ui::tokens();
 
     QWidget profilerHost;
-    auto profilerUi = an::ui::processes::buildStarProfilerProcessV2Ui(&profilerHost);
+    auto profilerUi = an::ui::processes::buildStarProfilerProcessUi(&profilerHost);
     ASSERT_NE(profilerUi.verticalLayout, nullptr);
     ASSERT_NE(profilerUi.detectedStarsVerticalLayout, nullptr);
     EXPECT_EQ(profilerUi.verticalLayout->spacing(), t.spacing.md);

@@ -13,7 +13,7 @@
 
 #include "Test_ProcessesShared/ProcessesSharedTestSupport.h"
 
-#include "processes/StarProfilerProcessV2.h"
+#include "processes/StarProfilerProcess.h"
 
 #include <AfterNightEngine/Algorithms/Astrometry/WcsSolution.h>
 #include <AfterNightEngine/Image/ImageMetadata.h>
@@ -160,7 +160,7 @@ template <typename WindowT> [[nodiscard]] WindowHandle<WindowT> openProfiler(Ima
 /// The text of a table cell of a window.
 [[nodiscard]] QString cellText(const TableWidget& table, int row, int column);
 
-/// The directory a case installs its catalog in, named in the settings the second profiler reads.
+/// The directory a case installs its catalog in, named in the settings the profiler reads.
 class InstalledCatalog
 {
 public:
@@ -182,7 +182,7 @@ private:
 ///
 /// @param field the field whose stars it lists.
 /// @return the document.
-[[nodiscard]] an::StarProfileV2 plantedProfile(const StarField& field);
+[[nodiscard]] an::StarProfileDocument plantedProfile(const StarField& field);
 
 /// A case's context over the processes' session, installed as the application's.
 class ProfilerCase : public ::testing::Test
@@ -209,7 +209,7 @@ public:
     /// @param name the file's name.
     /// @param document the document.
     /// @return the file's path, or an empty string when it cannot be written.
-    [[nodiscard]] QString writtenProfile(const QString& name, const an::StarProfileV2& document) const;
+    [[nodiscard]] QString writtenProfile(const QString& name, const an::StarProfileDocument& document) const;
 
 private:
     std::unique_ptr<ProcessTestContext> m_context;

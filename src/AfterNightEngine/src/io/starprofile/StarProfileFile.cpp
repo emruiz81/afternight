@@ -60,8 +60,8 @@ namespace
 }
 } // namespace
 
-Result<StarProfileV2> readStarProfileFile(const ExecutionContext& execution, std::string_view path,
-                                          const StarProfileReadLimits& limits)
+Result<StarProfileDocument> readStarProfileFile(const ExecutionContext& execution, std::string_view path,
+                                                const StarProfileReadLimits& limits)
 {
     if (!execution.valid())
         return Status::failure(ErrorCode::NotInitialized);
@@ -116,7 +116,7 @@ Result<StarProfileV2> readStarProfileFile(const ExecutionContext& execution, std
 
 Result<StarProfileWriteReport> writeStarProfileFile(const EngineContext& engine, const ExecutionContext& execution,
                                                     const StarProfileWriteRequest& request,
-                                                    const StarProfileV2& profile)
+                                                    const StarProfileDocument& profile)
 {
     if (!engine.valid() || !execution.valid())
         return Status::failure(ErrorCode::NotInitialized);

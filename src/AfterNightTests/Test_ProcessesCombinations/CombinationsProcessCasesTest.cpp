@@ -249,10 +249,10 @@ void mouse(QWidget& widget, QEvent::Type type, const QPoint& position, Qt::Mouse
 [[nodiscard]] QString writeProfile(const an::consumer::EngineSession& session, const QTemporaryDir& directory,
                                    const std::vector<std::pair<double, double>>& positions, double fullWidth)
 {
-    an::StarProfileV2 profile;
+    an::StarProfileDocument profile;
     for (const auto& [x, y] : positions)
     {
-        an::StarProfileV2Star star;
+        an::StarProfileStar star;
         star.position = {.x = x, .y = y};
         star.psf.amplitude = 0.5;
         star.psf.fullWidthX = fullWidth;
@@ -266,7 +266,7 @@ void mouse(QWidget& widget, QEvent::Type type, const QPoint& position, Qt::Mouse
         star.metrics.circularity = 1.0;
         profile.stars.push_back(star);
     }
-    const QString path = directory.filePath(QStringLiteral("stars-%1.anspv2").arg(positions.size()));
+    const QString path = directory.filePath(QStringLiteral("stars-%1.anstars").arg(positions.size()));
     std::optional<an::consumer::OperationScope> scope = an::tests::viewer::admitted(session);
     EXPECT_TRUE(scope.has_value());
     if (!scope.has_value())
@@ -1304,7 +1304,7 @@ TEST_F(CombinationsProcessCase, ProfiledRecombinationLoadsAProfileOffTheGuiThrea
     EXPECT_EQ(profiled->profileStarCount(), 2u);
     EXPECT_EQ(widgetOf<QLineEdit>(*window, "filteredStarsTxt")->text(), QStringLiteral("2"));
 
-    profiled->loadProfile(directory.filePath(QStringLiteral("missing.anspv2")));
+    profiled->loadProfile(directory.filePath(QStringLiteral("missing.anstars")));
     ASSERT_TRUE(pumpUntil([profiled]() { return !profiled->isProfileLoading(); }));
     EXPECT_EQ(profiled->profileStarCount(), 0u);
     EXPECT_EQ(context().errorCount(), 1) << "the window says the file could not be read";

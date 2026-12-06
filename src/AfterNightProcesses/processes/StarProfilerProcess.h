@@ -4,23 +4,23 @@
 /// @file
 /// The star profiler's window over the one detector: the detector's own controls, the fifteen figures its table shows,
 /// each star placed on the sky through the image's solution and matched against the installed Gaia catalog. Its
-/// profiles are documents of the engine's star-profile schema, `.anspv2` files.
+/// profiles are documents of the engine's star-profile schema, `.anstars` files.
 #pragma once
 
 #include "AfterNightProcessesExport.h"
 
 #include "controls/QSliderSpinBox.h"
-#include "processes/StarProfilerProcessV2UiBuilder.h"
+#include "processes/StarProfilerProcessUiBuilder.h"
 #include "processes/StarProfilerWindow.h"
 
 #include <string>
 
 class ImageViewControl;
 
-class AFTERNIGHTPROCESSES_API StarProfilerProcessV2 : public StarProfilerWindow
+class AFTERNIGHTPROCESSES_API StarProfilerProcess : public StarProfilerWindow
 {
 public:
-    explicit StarProfilerProcessV2(ImageViewControl* control);
+    explicit StarProfilerProcess(ImageViewControl* control);
 
     static std::string getProcessNameStatic();
     static bool requiresExclusiveAccessStatic();
@@ -29,11 +29,11 @@ public:
     [[nodiscard]] an::ui::processes::ProfilerSettings settings() const;
 
     // The window's controls, for the cases that drive it.
-    [[nodiscard]] const an::ui::processes::StarProfilerProcessV2UiElements& ui() const;
+    [[nodiscard]] const an::ui::processes::StarProfilerProcessUiElements& ui() const;
 
     void resetSettings() override;
 
-    ~StarProfilerProcessV2() override;
+    ~StarProfilerProcess() override;
 
 protected:
     [[nodiscard]] QString profileFileFilter() const override;
@@ -58,5 +58,5 @@ private:
     QSliderDoubleSpinBoxUPtr roundnessThresholdControl;
     QSliderDoubleSpinBoxUPtr roundnessThresholdMaximumControl;
 
-    an::ui::processes::StarProfilerProcessV2UiElements m_ui;
+    an::ui::processes::StarProfilerProcessUiElements m_ui;
 };

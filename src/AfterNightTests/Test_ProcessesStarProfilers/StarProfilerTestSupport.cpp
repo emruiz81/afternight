@@ -514,7 +514,7 @@ QString ProfilerCase::temporaryPath(const QString& name) const
     return m_files.filePath(name);
 }
 
-QString ProfilerCase::writtenProfile(const QString& name, const an::StarProfileV2& document) const
+QString ProfilerCase::writtenProfile(const QString& name, const an::StarProfileDocument& document) const
 {
     std::optional<an::consumer::OperationScope> scope = an::tests::viewer::admitted(session());
     if (!scope.has_value())
@@ -529,17 +529,17 @@ QString ProfilerCase::writtenProfile(const QString& name, const an::StarProfileV
     return written.hasValue() ? path : QString();
 }
 
-an::StarProfileV2 plantedProfile(const StarField& field)
+an::StarProfileDocument plantedProfile(const StarField& field)
 {
     // A Gaussian's full width at half maximum, by its standard deviation.
     const double widthPerSigma = 2.0 * std::sqrt(2.0 * std::numbers::ln2);
-    an::StarProfileV2 payload;
+    an::StarProfileDocument payload;
     constexpr std::int32_t kBoxRadius = 11;
     for (std::size_t index = 0u; index < field.stars.size(); ++index)
     {
         const PlantedStar& planted = field.stars[index];
         const double fullWidth = widthPerSigma * planted.sigma;
-        an::StarProfileV2Star star;
+        an::StarProfileStar star;
         star.position = {.x = planted.x, .y = planted.y};
         star.psf.background = field.background;
         star.psf.amplitude = planted.amplitude;

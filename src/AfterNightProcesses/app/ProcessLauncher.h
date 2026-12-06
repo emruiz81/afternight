@@ -165,7 +165,7 @@ public:
     void executeBandingReduction() const;
     void executeBilateralFilter() const;
 
-    void executeStarProfilerV2() const;
+    void executeStarProfiler() const;
 
     void executeUnsharpMask() const;
     void executeNoiseGenerator() const;

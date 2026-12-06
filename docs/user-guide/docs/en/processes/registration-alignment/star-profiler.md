@@ -22,7 +22,7 @@ glance:
     For sky positions, the task needs a plate solution in the image's header, and for catalog matches an installed
     Gaia catalog.
   outputs: >-
-    A list of stars drawn over the view and, when you ask, a `.anspv2` profile file and a new grayscale mask named
+    A list of stars drawn over the view and, when you ask, an `.anstars` profile file and a new grayscale mask named
     after the image with " - STARMASK". The image and its history are not changed.
   state: >-
     A calibrated linear image to measure widths and shapes. The stretched image itself for a profile that Profiled
@@ -43,7 +43,7 @@ sort, filter and delete stars, then save it as a profile file or paint it into a
 [mask](../../reference/glossary.md#mask).
 
 The [task](../../reference/glossary.md#task) offers the detector's own controls, places each star on the sky through
-the image's [plate solution](../../reference/glossary.md#plate-solution) and writes `.anspv2` profiles. It does not
+the image's [plate solution](../../reference/glossary.md#plate-solution) and writes `.anstars` profiles. It does not
 change the image or add a step to its [history](../../reference/glossary.md#history).
 
 ```figure
@@ -67,7 +67,7 @@ caption: >-
   saturated. Strong gradients, [hot pixels](../../reference/glossary.md#hot-pixel) and clipping change what is found.
 - For a profile you will use on stretched images, detect on the stretched image they come from. A stretch does not
   move the stars. The view's display mode changes nothing the detector reads.
-- The task reads and writes `.anspv2` profiles, which Profiled Starmask Recombination reads too. A `.anspv1` profile
+- The task reads and writes `.anstars` profiles, which Profiled Starmask Recombination reads too. A `.anspv1` profile
   of the retired Star Profiler v1 is refused, whatever the file is called: detect again and save.
 - For sky positions, plate solve the image before you open the task. For catalog matches, install a
   [Gaia](../../reference/glossary.md#gaia) catalog on the **Catalogs & Data** page of **Edit > Settings...**.
@@ -119,8 +119,8 @@ controls:
   - name: Load Profile
     kind: button
     default: ""
-    effect: Opens a file dialog, **Load star profile...**, that shows `.anspv2` files, and reads the file you choose in the background. Its stars replace the list and the drawing, and a message says "Star profile loaded successfully!" with the count.
-    range: "The task reads `.anspv2` profiles only, as the file's content says, whatever its name. A `.anspv1` profile of the retired Star Profiler v1, or a file that cannot be read, is refused with \"Could NOT load the star profile file. Error message:\" and the reason, and changes nothing. A file of more than 64 MB or one million stars is refused."
+    effect: Opens a file dialog, **Load star profile...**, that shows `.anstars` files, and reads the file you choose in the background. Its stars replace the list and the drawing, and a message says "Star profile loaded successfully!" with the count.
+    range: "The task reads `.anstars` profiles only, as the file's content says, whatever its name. A `.anspv1` profile of the retired Star Profiler v1, or a file that cannot be read, is refused with \"Could NOT load the star profile file. Error message:\" and the reason, and changes nothing. A file of more than 64 MB or one million stars is refused."
     enabled: Always, but for the time a detection works, when the column's controls wait.
     scope: The list and the drawing. The settings the file records do not reach the controls.
     persistence: The dialog opens in the folder last used for profiles, also in a later session. A loaded star keeps every figure, sky position and catalog match the file holds.
@@ -128,8 +128,8 @@ controls:
   - name: Save Profile
     kind: button
     default: ""
-    effect: Opens a file dialog, **Save star profile...**, for `.anspv2` files, and writes the list there in the background. A message then says "Star profile saved successfully!".
-    range: "The file is a JSON document of schema 2, engine `v2`. It holds the stars in the table's order with every fitted figure and its uncertainty, the sky position and the catalog match of each, the detection's settings and the frame's figures: the sky, its noise, the median width, roundness and signal-to-noise, a quality figure that is the number of unsaturated stars times their median **r** over their median **FWHM**, and, with a catalog, the number of matches, the G zero point with its uncertainty and the faintest match. A star's match holds the entry's identifier, G magnitude, BP-RP color and separation, and its separate BP and RP magnitudes are written as 0. The file holds no pixels, no image size and nothing that names the image."
+    effect: Opens a file dialog, **Save star profile...**, for `.anstars` files, and writes the list there in the background. A message then says "Star profile saved successfully!".
+    range: "The file is a JSON document of schema version 2, which names no engine. It holds the stars in the table's order with every fitted figure and its uncertainty, the sky position and the catalog match of each, the detection's settings and the frame's figures: the sky, its noise, the median width, roundness and signal-to-noise, a quality figure that is the number of unsaturated stars times their median **r** over their median **FWHM**, and, with a catalog, the number of matches, the G zero point with its uncertainty and the faintest match. A star's match holds the entry's identifier, G magnitude, BP-RP color and separation, and its separate BP and RP magnitudes are written as 0. The file holds no pixels, no image size and nothing that names the image."
     enabled: While the list holds stars.
     tradeoff: The frame's figures are the detection's. Deleting or filtering stars counts only the catalog matches again.
     persistence: The file is written beside its place first and renamed into place when complete, so a failed save leaves an older file as it was. The dialog starts in the folder last used for profiles.
@@ -497,7 +497,7 @@ drawn magenta, and its residual is not held against it.
 
 The image is the Carina [master](../../reference/glossary.md#master) after Histogram Transformation with **Shadows**
 and **Midtones** at 0.02, whose stars [Profiled Starmask Recombination](../star-operations/profiled-starmask-recomb.md)
-adds back. The master is plate solved, so every star is placed on the sky, and that page loads the `.anspv2` file
+adds back. The master is plate solved, so every star is placed on the sky, and that page loads the `.anstars` file
 saved here. Set **Threshold** to 3.00 and choose **Detect Stars**.
 
 The detection measures the sky of the green channel at 0.278 and its noise at 0.0282, which the saved file records as
@@ -511,7 +511,7 @@ successfully! 2187 Detected stars.". The first row is the brightest star, with *
 
 On the stretched master nearly every star core is clipped at 1, so an ellipse's color follows the sky around it. On
 the dark sky a star's height exceeds the 0.72 between 0.278 and 1, and it is drawn magenta. On the bright nebula it
-stays below, and the star is drawn yellow. Save the list as `carina-stars.anspv2`.
+stays below, and the star is drawn yellow. Save the list as `carina-stars.anstars`.
 
 ```figure
 images:

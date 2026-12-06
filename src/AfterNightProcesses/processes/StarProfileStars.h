@@ -31,7 +31,7 @@ namespace process_utils
 ///
 /// @param profile the profile.
 /// @return the list; empty for a profile holding no star.
-[[nodiscard]] AFTERNIGHTPROCESSES_API an::ui::StarList starsOfProfile(const an::StarProfileV2& profile);
+[[nodiscard]] AFTERNIGHTPROCESSES_API an::ui::StarList starsOfProfile(const an::StarProfileDocument& profile);
 
 /// Reads a star profile file and converts its stars.
 ///

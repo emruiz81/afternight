@@ -23,7 +23,7 @@
 namespace an::ui::controls
 {
 
-class StarsFilterControlV2UiElements
+class StarsFilterControlUiElements
 {
 public:
     QDialogButtonBox* buttonBox;
@@ -77,25 +77,25 @@ public:
     QLineEdit* filteredStarsTxt;
     QCheckBox* includeNeighborsCheck;
 
-    void setupUi(QWidget* StarsFilterControlV2)
+    void setupUi(QWidget* StarsFilterControl)
     {
         const auto& t = an::ui::tokens();
 
-        if (StarsFilterControlV2->objectName().isEmpty())
-            StarsFilterControlV2->setObjectName("StarsFilterControlV2");
-        StarsFilterControlV2->resize(589, 690);
+        if (StarsFilterControl->objectName().isEmpty())
+            StarsFilterControl->setObjectName("StarsFilterControl");
+        StarsFilterControl->resize(589, 690);
         QSizePolicy sizePolicy(QSizePolicy::Policy::Preferred, QSizePolicy::Policy::Preferred);
         sizePolicy.setHorizontalStretch(0);
         sizePolicy.setVerticalStretch(0);
-        sizePolicy.setHeightForWidth(StarsFilterControlV2->sizePolicy().hasHeightForWidth());
-        StarsFilterControlV2->setSizePolicy(sizePolicy);
-        StarsFilterControlV2->setMinimumSize(QSize(540, 600));
-        auto* rootLayout = new QVBoxLayout(StarsFilterControlV2);
+        sizePolicy.setHeightForWidth(StarsFilterControl->sizePolicy().hasHeightForWidth());
+        StarsFilterControl->setSizePolicy(sizePolicy);
+        StarsFilterControl->setMinimumSize(QSize(540, 600));
+        auto* rootLayout = new QVBoxLayout(StarsFilterControl);
         rootLayout->setObjectName("rootLayout");
         rootLayout->setSpacing(t.spacing.md);
         rootLayout->setContentsMargins(t.spacing.md, t.spacing.md, t.spacing.md, t.spacing.md);
 
-        groupBox = new QGroupBox(StarsFilterControlV2);
+        groupBox = new QGroupBox(StarsFilterControl);
         groupBox->setObjectName("groupBox");
         auto* thresholdsLayout = new QVBoxLayout(groupBox);
         thresholdsLayout->setObjectName("thresholdsLayout");
@@ -317,7 +317,7 @@ public:
 
         rootLayout->addWidget(groupBox, 1);
 
-        groupBox_2 = new QGroupBox(StarsFilterControlV2);
+        groupBox_2 = new QGroupBox(StarsFilterControl);
         groupBox_2->setObjectName("groupBox_2");
         auto* starSelectionLayout = new QVBoxLayout(groupBox_2);
         starSelectionLayout->setObjectName("starSelectionLayout");
@@ -384,51 +384,50 @@ public:
 
         rootLayout->addWidget(groupBox_2);
 
-        buttonBox = new QDialogButtonBox(StarsFilterControlV2);
+        buttonBox = new QDialogButtonBox(StarsFilterControl);
         buttonBox->setObjectName("buttonBox");
         buttonBox->setStandardButtons(QDialogButtonBox::Cancel | QDialogButtonBox::Ok | QDialogButtonBox::Reset);
         rootLayout->addWidget(buttonBox);
 
-        retranslateUi(StarsFilterControlV2);
+        retranslateUi(StarsFilterControl);
 
-        QMetaObject::connectSlotsByName(StarsFilterControlV2);
+        QMetaObject::connectSlotsByName(StarsFilterControl);
     } // setupUi
 
-    void retranslateUi(QWidget* StarsFilterControlV2)
+    void retranslateUi(QWidget* StarsFilterControl)
     {
-        StarsFilterControlV2->setWindowTitle(QCoreApplication::translate("StarsFilterControlV2", "Dialog", nullptr));
-        groupBox->setTitle(QCoreApplication::translate("StarsFilterControlV2", "Selection Thresholds", nullptr));
-        groupBox_3->setTitle(QCoreApplication::translate("StarsFilterControlV2", "Mag", nullptr));
-        label->setText(QCoreApplication::translate("StarsFilterControlV2", "Min", nullptr));
-        label_2->setText(QCoreApplication::translate("StarsFilterControlV2", "Max", nullptr));
-        groupBox_6->setTitle(QCoreApplication::translate("StarsFilterControlV2", "FWHM", nullptr));
-        label_8->setText(QCoreApplication::translate("StarsFilterControlV2", "Min", nullptr));
-        fwhmMinValue->setSuffix(QCoreApplication::translate("StarsFilterControlV2", "px", nullptr));
-        label_9->setText(QCoreApplication::translate("StarsFilterControlV2", "Max", nullptr));
-        fwhmMaxValue->setSuffix(QCoreApplication::translate("StarsFilterControlV2", "px", nullptr));
-        groupBox_4->setTitle(QCoreApplication::translate("StarsFilterControlV2", "FWHMx", nullptr));
-        label_3->setText(QCoreApplication::translate("StarsFilterControlV2", "Min", nullptr));
-        fwhmxMinValue->setSuffix(QCoreApplication::translate("StarsFilterControlV2", "px", nullptr));
-        label_4->setText(QCoreApplication::translate("StarsFilterControlV2", "Max", nullptr));
-        fwhmxMaxValue->setSuffix(QCoreApplication::translate("StarsFilterControlV2", "px", nullptr));
-        groupBox_5->setTitle(QCoreApplication::translate("StarsFilterControlV2", "FWHMy", nullptr));
-        label_5->setText(QCoreApplication::translate("StarsFilterControlV2", "Min", nullptr));
-        fwhmyMinValue->setSuffix(QCoreApplication::translate("StarsFilterControlV2", "px", nullptr));
-        label_6->setText(QCoreApplication::translate("StarsFilterControlV2", "Max", nullptr));
-        fwhmyMaxValue->setSuffix(QCoreApplication::translate("StarsFilterControlV2", "px", nullptr));
-        groupBox_2->setTitle(QCoreApplication::translate("StarsFilterControlV2", "Star Selection", nullptr));
-        previewCheck->setText(QCoreApplication::translate("StarsFilterControlV2", "Preview", nullptr));
-        label_7->setText(QCoreApplication::translate("StarsFilterControlV2", "Random selection", nullptr));
-        randomSelectionValue->setSuffix(QCoreApplication::translate("StarsFilterControlV2", "%", nullptr));
-        filteredStarsLabel->setText(QCoreApplication::translate("StarsFilterControlV2", "Filtered Stars:", nullptr));
-        includeNeighborsCheck->setText(
-            QCoreApplication::translate("StarsFilterControlV2", "Include Neighbors", nullptr));
+        StarsFilterControl->setWindowTitle(QCoreApplication::translate("StarsFilterControl", "Dialog", nullptr));
+        groupBox->setTitle(QCoreApplication::translate("StarsFilterControl", "Selection Thresholds", nullptr));
+        groupBox_3->setTitle(QCoreApplication::translate("StarsFilterControl", "Mag", nullptr));
+        label->setText(QCoreApplication::translate("StarsFilterControl", "Min", nullptr));
+        label_2->setText(QCoreApplication::translate("StarsFilterControl", "Max", nullptr));
+        groupBox_6->setTitle(QCoreApplication::translate("StarsFilterControl", "FWHM", nullptr));
+        label_8->setText(QCoreApplication::translate("StarsFilterControl", "Min", nullptr));
+        fwhmMinValue->setSuffix(QCoreApplication::translate("StarsFilterControl", "px", nullptr));
+        label_9->setText(QCoreApplication::translate("StarsFilterControl", "Max", nullptr));
+        fwhmMaxValue->setSuffix(QCoreApplication::translate("StarsFilterControl", "px", nullptr));
+        groupBox_4->setTitle(QCoreApplication::translate("StarsFilterControl", "FWHMx", nullptr));
+        label_3->setText(QCoreApplication::translate("StarsFilterControl", "Min", nullptr));
+        fwhmxMinValue->setSuffix(QCoreApplication::translate("StarsFilterControl", "px", nullptr));
+        label_4->setText(QCoreApplication::translate("StarsFilterControl", "Max", nullptr));
+        fwhmxMaxValue->setSuffix(QCoreApplication::translate("StarsFilterControl", "px", nullptr));
+        groupBox_5->setTitle(QCoreApplication::translate("StarsFilterControl", "FWHMy", nullptr));
+        label_5->setText(QCoreApplication::translate("StarsFilterControl", "Min", nullptr));
+        fwhmyMinValue->setSuffix(QCoreApplication::translate("StarsFilterControl", "px", nullptr));
+        label_6->setText(QCoreApplication::translate("StarsFilterControl", "Max", nullptr));
+        fwhmyMaxValue->setSuffix(QCoreApplication::translate("StarsFilterControl", "px", nullptr));
+        groupBox_2->setTitle(QCoreApplication::translate("StarsFilterControl", "Star Selection", nullptr));
+        previewCheck->setText(QCoreApplication::translate("StarsFilterControl", "Preview", nullptr));
+        label_7->setText(QCoreApplication::translate("StarsFilterControl", "Random selection", nullptr));
+        randomSelectionValue->setSuffix(QCoreApplication::translate("StarsFilterControl", "%", nullptr));
+        filteredStarsLabel->setText(QCoreApplication::translate("StarsFilterControl", "Filtered Stars:", nullptr));
+        includeNeighborsCheck->setText(QCoreApplication::translate("StarsFilterControl", "Include Neighbors", nullptr));
     } // retranslateUi
 };
 
-inline StarsFilterControlV2UiElements buildStarsFilterControlV2Ui(QWidget* parent)
+inline StarsFilterControlUiElements buildStarsFilterControlUi(QWidget* parent)
 {
-    StarsFilterControlV2UiElements ui{};
+    StarsFilterControlUiElements ui{};
     if (!parent)
     {
         return ui;

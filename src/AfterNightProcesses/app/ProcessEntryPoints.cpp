@@ -82,7 +82,7 @@
 #include "processes/SplitCFAProcess.h"
 #include "processes/StarReductionProcess.h"
 #include "processes/StarMaskProcess.h"
-#include "processes/StarProfilerProcessV2.h"
+#include "processes/StarProfilerProcess.h"
 #include "processes/SpectrophotometricColorCalibration/SpectrophotometricColorCalibrationProcess.h"
 #include "processes/StarnetProcess.h"
 #include "processes/StarnetStarMaskProcess.h"
@@ -451,9 +451,9 @@ void ProcessLauncher::executeBilateralFilter() const
     LAUNCH_SINGLE_IMAGE_PROCESS(BilateralFilterProcess);
 }
 
-void ProcessLauncher::executeStarProfilerV2() const
+void ProcessLauncher::executeStarProfiler() const
 {
-    LAUNCH_SINGLE_IMAGE_PROCESS(StarProfilerProcessV2);
+    LAUNCH_SINGLE_IMAGE_PROCESS(StarProfilerProcess);
 }
 
 void ProcessLauncher::executeUnsharpMask() const

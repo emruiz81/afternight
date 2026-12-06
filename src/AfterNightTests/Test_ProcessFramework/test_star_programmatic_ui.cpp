@@ -13,7 +13,7 @@
 
 #include "processes/ProfiledStarmaskRecombinationProcessUiBuilder.h"
 #include "processes/StarMaskProcessUiBuilder.h"
-#include "processes/StarProfilerProcessV2UiBuilder.h"
+#include "processes/StarProfilerProcessUiBuilder.h"
 #include "processes/StarmaskRecombinationProcessUiBuilder.h"
 
 namespace
@@ -85,10 +85,10 @@ TEST(ProfiledStarmaskRecombinationProgrammaticUiTest, ConstructorDefaultsMatchCo
 }
 
 // The star profiler's dialog opens with the widgets its window reads and its buttons.
-TEST(StarProfilerProcessV2ProgrammaticUiTest, ConstructorDefaultsMatchContract)
+TEST(StarProfilerProcessProgrammaticUiTest, ConstructorDefaultsMatchContract)
 {
     QWidget host;
-    auto ui = an::ui::processes::buildStarProfilerProcessV2Ui(&host);
+    auto ui = an::ui::processes::buildStarProfilerProcessUi(&host);
 
     ASSERT_NE(ui.detectStarsButton, nullptr);
     ASSERT_NE(ui.radiusValue, nullptr);

@@ -19,7 +19,7 @@ the [command palette](../interface/command-palette.md): it lists the process tha
 | GRAYCstoration Filter | [NL-Bayes](../processes/noise-reduction/nl-bayes.md), or [Total Variation Denoise](../processes/noise-reduction/total-variation-denoise.md) for a flat smoothing that keeps edges | Their defaults |
 | Patch PCA Denoise Filter | [NL-Bayes](../processes/noise-reduction/nl-bayes.md) | **Automatic Sigma Estimation** ticked |
 | Wavelet Denoise Filter | [Multiscale Linear Transform](../processes/multiscale/multiscale-linear.md) | **Noise Reduction** ticked on the finest layers |
-| Star Profiler v1 | [Star Profiler](../processes/registration-alignment/star-profiler.md), which was Star Profiler v2 | Its defaults, then the **FWHM** range of its **Stars Filter** where v1's **Min Size** and **Max Size** kept stars by width |
+| Star Profiler v1 | [Star Profiler](../processes/registration-alignment/star-profiler.md) | Its defaults, then the **FWHM** range of its **Stars Filter** where v1's **Min Size** and **Max Size** kept stars by width |
 
 ## What changes for a saved setting
 
@@ -28,4 +28,4 @@ without a message. An image a retired process changed keeps that step in its [hi
 retired name.
 
 A star profile Star Profiler v1 saved, an `.anspv1` file, is read by no process: Star Profiler and Profiled Starmask
-Recombination refuse it. Detect the stars again with Star Profiler and save the profile as an `.anspv2` file.
+Recombination refuse it. Detect the stars again with Star Profiler and save the profile as an `.anstars` file.

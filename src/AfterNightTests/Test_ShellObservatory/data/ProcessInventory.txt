@@ -106,7 +106,7 @@ sharpening_enhancement.actionTighten_Edges | Tighten Edges | Tighten Edges | sha
 filters.actionCosmetic_Correction_Filter | Cosmetic Correction Filter | Cosmetic Correction | filters | single image | actionCosmetic_Correction_Filter | 100 | - | - | processes/calibration/cosmetic-correction.html
 filters.actionBanding_Reduction_Filter | Banding Reduction Filter | Banding Reduction | filters | single image | actionBanding_Reduction_Filter | 100 | - | - | processes/noise-reduction/banding-reduction.html
 filters.actionBilateral_Filter | Bilateral Filter | Bilateral Filter | filters | single image | actionBilateral_Filter | 100 | - | - | processes/noise-reduction/bilateral-filter.html
-star_object.actionStar_Profiler_v2 | Star Profiler | StarProfiler | star_object | single image | actionStar_Profiler_v2 | 100 | exclusive access | - | processes/registration-alignment/star-profiler.html
+star_object.actionStar_Profiler | Star Profiler | StarProfiler | star_object | single image | actionStar_Profiler | 100 | exclusive access | - | processes/registration-alignment/star-profiler.html
 tone_brightness.actionStatistical_Stretch | Statistical Stretch | Statistical Stretch | tone_brightness | single image | actionStatistical_Stretch | 100 | - | - | processes/stretching/statistical-stretch.html
 sharpening_enhancement.actionUnsharp_Mask | Unsharp Mask | Unsharp Mask | sharpening_enhancement | single image | actionUnsharp_Mask | 100 | - | - | processes/sharpening/unsharp-mask.html
 filters.actionNoise_Generator | Noise Generator | Noise Generator | filters | single image | actionNoise_Generator | 100 | - | - | processes/utility/noise-generator.html

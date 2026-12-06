@@ -87,7 +87,7 @@ struct StarProfileWriteReport
 ///         `ErrorCode::ExternalFailure` with the path, and the operating system's code where it gave
 ///         one, when the file cannot be inspected, opened or read in full; or the execution's
 ///         cancellation.
-[[nodiscard]] AFTERNIGHTENGINE_API Result<StarProfileV2>
+[[nodiscard]] AFTERNIGHTENGINE_API Result<StarProfileDocument>
 readStarProfileFile(const ExecutionContext& execution, std::string_view path, const StarProfileReadLimits& limits = {});
 
 /// Serializes and atomically publishes a profile document.
@@ -110,6 +110,6 @@ readStarProfileFile(const ExecutionContext& execution, std::string_view path, co
 ///         cancellation.
 [[nodiscard]] AFTERNIGHTENGINE_API Result<StarProfileWriteReport>
 writeStarProfileFile(const EngineContext& engine, const ExecutionContext& execution,
-                     const StarProfileWriteRequest& request, const StarProfileV2& profile);
+                     const StarProfileWriteRequest& request, const StarProfileDocument& profile);
 
 } // namespace an

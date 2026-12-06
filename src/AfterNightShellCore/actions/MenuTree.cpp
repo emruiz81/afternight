@@ -322,7 +322,7 @@ constexpr MenuItem kStarProcessingItems[] = {
     {MenuItemKind::Action, ids::kStarmaskRecombination},
     {MenuItemKind::Action, ids::kStarReduction},
     {MenuItemKind::Action, ids::kStarnet},
-    {MenuItemKind::Action, ids::kStarProfilerV2},
+    {MenuItemKind::Action, ids::kStarProfiler},
 };
 
 constexpr MenuItem kUtilitiesItems[] = {

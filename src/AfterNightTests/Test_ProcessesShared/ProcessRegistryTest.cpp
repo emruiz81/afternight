@@ -267,8 +267,8 @@ constexpr std::array<Registration, 116u> kRegistrations{{
      "BandingReductionProcess", "Banding Reduction", false, false},
     {"filters", "actionBilateral_Filter", Mode::SingleImage, Kind::Launcher, "executeBilateralFilter",
      "BilateralFilterProcess", "Bilateral Filter", false, false},
-    {"star_object", "actionStar_Profiler_v2", Mode::SingleImage, Kind::Launcher, "executeStarProfilerV2",
-     "StarProfilerProcessV2", "StarProfiler", true, false},
+    {"star_object", "actionStar_Profiler", Mode::SingleImage, Kind::Launcher, "executeStarProfiler",
+     "StarProfilerProcess", "StarProfiler", true, false},
     {"tone_brightness", "actionStatistical_Stretch", Mode::SingleImage, Kind::Launcher, "executeStatisticalStretch",
      "StatisticalStretch", "Statistical Stretch", false, false},
     {"sharpening_enhancement", "actionUnsharp_Mask", Mode::SingleImage, Kind::Launcher, "executeUnsharpMask",
@@ -402,7 +402,7 @@ TEST(ProcessRegistryTest, EachRetiredProcessIsNamedByTheProcessThatDoesItsWork)
         {"actionPatch_PCA_Filter", "Patch PCA Denoise Filter", "actionNon_Local_Bayes_Filter"},
         {"actionGRAYCstoration_Filter", "GRAYCstoration Filter", "actionNon_Local_Bayes_Filter"},
         {"actionLocal_Histogram_Equalization", "Local Histogram Equalization", "actionCLA_Histogram_Equalization"},
-        {"actionStar_Profiler_v1", "Star Profiler v1", "actionStar_Profiler_v2"},
+        {"actionStar_Profiler_v1", "Star Profiler v1", "actionStar_Profiler"},
     }};
     std::size_t carried = 0u;
     for (const an::ui::process_registry::ProcessDescriptor& descriptor :
