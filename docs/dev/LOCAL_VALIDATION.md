@@ -135,7 +135,6 @@ Test_EnginePublicHeaders.exe
 Test_EngineConsumerProbes.exe
 Test_EngineLibraryParity.exe
 Test_EnginePythonAdapter.exe
-Test_EngineGmicAdapter.exe
 ```
 
 Run affected benchmark suites and the runner's dry-run in Release. Record the compiler version,
@@ -179,13 +178,13 @@ evidence names which of the local fixtures those are. The paths are host-local a
 here or in the registry, for the reason a skip is never registered either: an environmental fact
 belongs to the session, and what the campaign owes is to say which cases it cost.
 
-### The optional adapters' two configurations
+### The optional adapter's two configurations
 
-An optional adapter has to be validated in both of the configurations it claims to have, because the
-absent one is a code path rather than an absence. The default build links the library the adapter
-adapts; `AFTERNIGHT_PYTHON=0` and `AFTERNIGHT_GMIC=0` regenerate the project tree without one of
-them, and that adapter then reports itself absent and refuses every call by name. A change that
-touches an adapter runs its suite in both.
+The optional adapter has to be validated in both of the configurations it claims to have, because the
+absent one is a code path rather than an absence. The default build links the Python runtime the
+adapter adapts; `AFTERNIGHT_PYTHON=0` regenerates the project tree without it, and the adapter then
+reports itself absent and refuses every call by name. A change that touches the adapter runs its
+suite in both.
 
 ```text
 set AFTERNIGHT_PYTHON=0
@@ -197,11 +196,6 @@ build\scripts\msvc\01-create_project_files.bat
 build\scripts\msvc\build_afternightengine.bat release --with-tests
 Test_EnginePythonAdapter.exe
 ```
-
-The G'MIC adapter is the same two runs with its own switch and its own suite, `AFTERNIGHT_GMIC=0`
-and `Test_EngineGmicAdapter.exe`. It needs no installation to be stated, unlike the Python one: the
-library carries its standard commands compiled into itself, so the enabled configuration's cases run
-wherever `cgmic` is deployed beside the engine, and only the absent-path case skips there.
 
 Both configurations pass with cases skipped rather than absent: the enabled build skips the
 absent-path cases and the disabled build skips the interpreter cases, and in each one the passing
@@ -303,8 +297,7 @@ commands are:
 Set `AFTERNIGHT_TEST_STORAGE_ROOT` to a unique `mktemp -d` directory, put
 `bin/clang/<configuration>` first in `LD_LIBRARY_PATH`, and run the same direct suites from
 each applicable configuration. The adapter configurations are the same two, with
-`AFTERNIGHT_PYTHON=0 ./build/scripts/linux/01-create_project_files.sh` and
-`AFTERNIGHT_GMIC=0 ./build/scripts/linux/01-create_project_files.sh` regenerating the disabled ones;
+`AFTERNIGHT_PYTHON=0 ./build/scripts/linux/01-create_project_files.sh` regenerating the disabled one;
 the touch-between-configurations caveat applies to the GNU Make front end for the same reason. Also
 run this first-call case in a process of its own and reject an empty filter:
 
@@ -351,9 +344,9 @@ build the matching instrumented oneTBB with `build/scripts/linux/build_tsan_onet
 output directory first in `LD_LIBRARY_PATH`: the runner refuses every thread row without one, because
 a sanitizer proves a happens-before edge by watching the code that establishes it and this engine's
 edges are established inside that library. `Test_EngineCore` is skipped in that configuration because it
-replaces global allocation functions and must still contain no thread-starting code, and the two
-adapter suites and the library-parity suite are skipped because their concurrency crosses into
-CPython, G'MIC and OpenCV, none of which is instrumented here. The matrix at
+replaces global allocation functions and must still contain no thread-starting code, and the
+adapter's suite and the library-parity suite are skipped because their concurrency crosses into
+CPython and OpenCV, neither of which is instrumented here. The matrix at
 `build/scripts/tools/sanitizer_matrix.txt` states every row and every reason, and
 `run_sanitizer_campaign.py --check` fails a suite that has left it.
 

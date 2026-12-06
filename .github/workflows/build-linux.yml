@@ -172,9 +172,6 @@ jobs:
       - name: Generate project files
         run: build/scripts/linux/01-create_project_files.sh
 
-      - name: Build 3rd party libraries
-        run: build/scripts/linux/03a-build_3rdparty_libs_release.sh
-
       - name: Build AfterNight
         run: build/scripts/linux/04a-build_afternight_release.sh
 

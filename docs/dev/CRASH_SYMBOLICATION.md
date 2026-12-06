@@ -57,8 +57,6 @@ bin/clang/release/libAfterNightPlatform.so
 bin/clang/release/libAfterNightPlatform.so.debug
 bin/clang/release/libAfterNightEngine.so
 bin/clang/release/libAfterNightEngine.so.debug
-bin/clang/release/libAfterNightEngineGmicAdapter.so
-bin/clang/release/libAfterNightEngineGmicAdapter.so.debug
 bin/clang/release/libAfterNightConsumerRuntime.so
 bin/clang/release/libAfterNightConsumerRuntime.so.debug
 bin/clang/release/libAfterNightControls.so
@@ -77,7 +75,7 @@ The stripped binary contains a `gnu-debuglink` section pointing at the correspon
 
 The other frames resolve from the module the layering puts them in:
 
-- **The engine** - PascalCase `an::` names such as `an::blurImageGaussian`, from files such as `Gaussian.cpp` - is `libAfterNightEngine.so`; a G'MIC process reaches the G'MIC library through `libAfterNightEngineGmicAdapter.so`. A dump from release v0.5.1 or earlier also names `AfterNightEngine`, but that is the engine those releases shipped, whose frames are snake_case `an::` names from `an_*.cpp` files; symbolicate such a dump with that release's own sidecars or `.pdb` files.
+- **The engine** - PascalCase `an::` names such as `an::blurImageGaussian`, from files such as `Gaussian.cpp` - is `libAfterNightEngine.so`. A dump from release v0.5.1 or earlier also names `AfterNightEngine`, but that is the engine those releases shipped, whose frames are snake_case `an::` names from `an_*.cpp` files; symbolicate such a dump with that release's own sidecars or `.pdb` files.
 - **Controls** - the viewer, the history, the process framework, the session bridge and the application's coordinators, such as `ImageViewControl`, `ImageProcessControl` and `an::ui::applyProcessChannelScope` - is `libAfterNightControls.so`.
 - **Processes** - every process window, its helpers and the ImageIntegration workflow, such as `GaussianBlurProcess` and `process_utils::blurGaussian` - is `libAfterNightProcesses.so`.
 - **The runtime backend** - the `_afternight_runtime` bindings the full host runs - is `liban_extension_runtime_backend.so`.
@@ -100,8 +98,6 @@ bin\msvc\release\AfterNightPlatform.dll
 bin\msvc\release\AfterNightPlatform.pdb
 bin\msvc\release\AfterNightEngine.dll
 bin\msvc\release\AfterNightEngine.pdb
-bin\msvc\release\AfterNightEngineGmicAdapter.dll
-bin\msvc\release\AfterNightEngineGmicAdapter.pdb
 bin\msvc\release\AfterNightConsumerRuntime.dll
 bin\msvc\release\AfterNightConsumerRuntime.pdb
 bin\msvc\release\AfterNightControls.dll

@@ -198,8 +198,7 @@ EDITS = (
     # ---- The target-select build script, which builds the pair when a solution names them.
     Edit('build/scripts/msvc/build_afternightengine.bat',
          start='REM The opt-in OpenCL proof backend and its suite exist only in a tree generated with',
-         before='set "MAIN_TARGETS=AfterNightEngine;AfterNightEnginePythonAdapter;'
-                'AfterNightEngineGmicAdapter"',
+         before='set "MAIN_TARGETS=AfterNightEngine;AfterNightEnginePythonAdapter"',
          removes=4,
          replacement=()),
     # The two opt-in lines end where the block that records the tree's instrumentation begins, which
@@ -229,16 +228,15 @@ EDITS = (
     # ---- The safety register loses the non-shipping proof dependency and its component kind.
     #      The checker keeps reviewing every shipped engine and adapter dependency.
     Edit('build/scripts/tools/check_safety_register.py',
-         start="COMPONENTS = ('engine', 'python-adapter', 'gmic-adapter', 'opencl-backend', 'tests', "
-               "'tooling')",
+         start="COMPONENTS = ('engine', 'python-adapter', 'opencl-backend', 'tests', 'tooling')",
          before=None,
          removes=1,
-         replacement=("COMPONENTS = ('engine', 'python-adapter', 'gmic-adapter', 'tests', 'tooling')",)),
+         replacement=("COMPONENTS = ('engine', 'python-adapter', 'tests', 'tooling')",)),
     Edit('build/scripts/tools/safety_register.txt',
-         start='#       component   engine | python-adapter | gmic-adapter | opencl-backend | tests | tooling |',
+         start='#       component   engine | python-adapter | opencl-backend | tests | tooling |',
          before=None,
          removes=1,
-         replacement=('#       component   engine | python-adapter | gmic-adapter | tests | tooling |',)),
+         replacement=('#       component   engine | python-adapter | tests | tooling |',)),
     Edit('build/scripts/tools/safety_register.txt',
          start='review opencl',
          before='review afternight-rawspeed',
@@ -248,13 +246,11 @@ EDITS = (
     # ---- The documented surface: the backend published one, so Doxygen read it.
     Edit('build/doxygen/AfterNightEngine.doxyfile',
          start='INPUT                  = src/AfterNightEngine/include '
-               'src/AfterNightEngineGmicAdapter/include '
                'src/AfterNightEngineOpenClBackend/include '
                'src/AfterNightEnginePythonAdapter/include',
          before=None,
          removes=1,
          replacement=('INPUT                  = src/AfterNightEngine/include '
-                      'src/AfterNightEngineGmicAdapter/include '
                       'src/AfterNightEnginePythonAdapter/include',)),
 
     # ---- check_build_graph.py keeps the backend rules and loses the backend. The table empties
@@ -359,12 +355,10 @@ EDITS = (
          removes=27,
          replacement=()),
     Edit('build/scripts/tools/check_include_layers_test.py',
-         start='        covered = {case.LIBRARY for case in (GmicAdapterTests, OpenClBackendTests, '
-               'PythonAdapterTests)}',
+         start='        covered = {case.LIBRARY for case in (OpenClBackendTests, PythonAdapterTests)}',
          before=None,
          removes=1,
-         replacement=('        covered = {case.LIBRARY for case in (GmicAdapterTests, '
-                      'PythonAdapterTests)}',)),
+         replacement=('        covered = {case.LIBRARY for case in (PythonAdapterTests,)}',)),
     # The kind of every backend in an empty table is the empty set, not {'backend'}. The rule the
     # assertion states is that a backend declares itself one, which is what it says once none is there.
     Edit('build/scripts/tools/check_include_layers_test.py',
@@ -439,14 +433,14 @@ EDITS = (
     # ---- The reference read the backend's surface with its own decoration expanded away, and the
     #      internal reference read its implementation.
     Edit('build/doxygen/AfterNightEngine.doxyfile',
-         start="# The opt-in device backend's published surface is read like the adapters', with its own "
-               'decoration',
+         start="# The opt-in device backend's published surface is read like the Python adapter's, with its "
+               'own decoration',
          before='CLASS_GRAPH            = NO',
          removes=6,
          replacement=()),
     Edit('build/doxygen/AfterNightEngineInternal.doxyfile',
-         start="# The opt-in device backend's implementation is read like the adapters'. These four lines go "
-               'with the',
+         start="# The opt-in device backend's implementation is read like the Python adapter's. These four "
+               'lines go with the',
          before='CLASS_GRAPH            = NO',
          removes=7,
          replacement=()),
@@ -462,7 +456,7 @@ EDITS = (
     Edit('build/scripts/tools/check_public_documentation.py',
          start="# surface it had not read. The opt-in GPU backend's surface is read whether or not a tree "
                'was generated',
-         before="PUBLIC_INCLUDE_DIRS = (PUBLIC_INCLUDE_DIR, 'src/AfterNightEngineGmicAdapter/include',",
+         before="PUBLIC_INCLUDE_DIRS = (PUBLIC_INCLUDE_DIR,",
          removes=2,
          replacement=('# surface it had not read.',)),
     Edit('build/scripts/tools/check_public_documentation.py',

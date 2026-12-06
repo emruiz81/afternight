@@ -77,7 +77,6 @@ REPO_ROOT = pathlib.Path(__file__).resolve().parents[3]
 # benchmark runner that link them directly.
 SCANNED_DIRS = (
     'src/AfterNightEngine',
-    'src/AfterNightEngineGmicAdapter',
     'src/AfterNightEngineOpenClBackend',
     'src/AfterNightEnginePythonAdapter',
     'src/AfterNightTests/Test_EngineAstrometry',
@@ -87,7 +86,6 @@ SCANNED_DIRS = (
     'src/AfterNightTests/Test_EngineCore',
     'src/AfterNightTests/Test_EngineFaults',
     'src/AfterNightTests/Test_EngineFixtureBridge',
-    'src/AfterNightTests/Test_EngineGmicAdapter',
     'src/AfterNightTests/Test_EngineImage',
     'src/AfterNightTests/Test_EngineImageOps',
     'src/AfterNightTests/Test_EngineInterop',
@@ -168,8 +166,6 @@ ENGINE_ONLY_CONSTRUCTS = (
 # with, and the library and its consumers then disagree about what ran.
 PUBLIC_SURFACES = (
     ('src/AfterNightEngine/include/AfterNightEngine/', 'AFTERNIGHTENGINE_API'),
-    ('src/AfterNightEngineGmicAdapter/include/AfterNightEngineGmicAdapter/',
-     'AFTERNIGHTENGINEGMICADAPTER_API'),
     ('src/AfterNightEngineOpenClBackend/include/AfterNightEngineOpenClBackend/',
      'AFTERNIGHTENGINEOPENCLBACKEND_API'),
     ('src/AfterNightEnginePythonAdapter/include/AfterNightEnginePythonAdapter/',

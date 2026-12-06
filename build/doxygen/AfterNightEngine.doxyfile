@@ -36,7 +36,7 @@ OUTPUT_LANGUAGE        = English
 # sets to the repository root, so a reported path is one that can be opened as printed.
 FULL_PATH_NAMES        = YES
 STRIP_FROM_PATH        = .
-STRIP_FROM_INC_PATH    = src/AfterNightEngine/include src/AfterNightEngineGmicAdapter/include src/AfterNightEnginePythonAdapter/include
+STRIP_FROM_INC_PATH    = src/AfterNightEngine/include src/AfterNightEnginePythonAdapter/include
 
 # The comment form: /// and ///<, with @-prefixed commands, and the first sentence as the brief.
 # AUTOBRIEF is what removes an @brief command from every declaration in the engine; the existing
@@ -93,7 +93,7 @@ WARN_IF_UNDOC_ENUM_VAL = YES
 WARN_AS_ERROR          = FAIL_ON_WARNINGS
 WARN_FORMAT            = "$file:$line: $text"
 
-INPUT                  = src/AfterNightEngine/include src/AfterNightEngineGmicAdapter/include src/AfterNightEngineOpenClBackend/include src/AfterNightEnginePythonAdapter/include
+INPUT                  = src/AfterNightEngine/include src/AfterNightEngineOpenClBackend/include src/AfterNightEnginePythonAdapter/include
 INPUT_ENCODING         = UTF-8
 FILE_PATTERNS          = *.h *.hpp
 RECURSIVE              = YES
@@ -121,17 +121,17 @@ GENERATE_XML           = NO
 GENERATE_DOCBOOK       = NO
 
 # The export decorations are expanded away rather than documented as part of a signature. Without
-# this, every exported function reads as returning a macro - which is what every declaration of the
-# two adapters did until each library's own decoration was listed here beside the engine's.
+# this, every exported function reads as returning a macro - which is what every declaration of an
+# adapter did until its library's own decoration was listed here beside the engine's.
 ENABLE_PREPROCESSING   = YES
 MACRO_EXPANSION        = YES
 EXPAND_ONLY_PREDEF     = YES
 SEARCH_INCLUDES        = YES
-INCLUDE_PATH           = src/AfterNightEngine/include src/AfterNightEngineGmicAdapter/include src/AfterNightEnginePythonAdapter/include
-PREDEFINED             = AFTERNIGHTENGINE_API= AFTERNIGHTENGINE_INTERFACE= AFTERNIGHTENGINEGMICADAPTER_API= AFTERNIGHTENGINEPYTHONADAPTER_API=
+INCLUDE_PATH           = src/AfterNightEngine/include src/AfterNightEnginePythonAdapter/include
+PREDEFINED             = AFTERNIGHTENGINE_API= AFTERNIGHTENGINE_INTERFACE= AFTERNIGHTENGINEPYTHONADAPTER_API=
 SKIP_FUNCTION_MACROS   = YES
 
-# The opt-in device backend's published surface is read like the adapters', with its own decoration
+# The opt-in device backend's published surface is read like the Python adapter's, with its own decoration
 # expanded away. These three lines go with the backend when its removal procedure runs.
 STRIP_FROM_INC_PATH   += src/AfterNightEngineOpenClBackend/include
 INCLUDE_PATH          += src/AfterNightEngineOpenClBackend/include

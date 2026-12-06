@@ -15,8 +15,8 @@ one the packagers produce: every target that profile ships must reach the payloa
 other declared target - a suite, a runner, and each optional adapter or opt-in backend by its own name - must stay
 out of it in both configurations' spellings, because a rule written against the Release spelling
 alone lets the Debug binary through, and a developer machine packaging a Debug tree is exactly when that happens. The
-profile adds the payload that is no target's output - a Qt runtime, the product's RAW decoder, which must ship - and
-representative debris that must not. A target declared tomorrow is therefore held by the next run without an edit
+profile adds the payload that is no target's output - a Qt runtime, the docking library built from source beside the
+product, the product's RAW decoder, which must ship - and representative debris that must not. A target declared tomorrow is therefore held by the next run without an edit
 here, and moving the packagers to another profile moves both lists. An adapter is held by its own name rather than
 left to a wildcard: a pattern that excluded an engine by its prefix would happen to exclude the adapter too, and a
 property that holds by accident is one a narrower pattern silently loses.

@@ -83,7 +83,6 @@ class Component:
 COMPONENTS = (
     Component('AfterNightEngine'),
     Component('AfterNightEnginePythonAdapter'),
-    Component('AfterNightEngineGmicAdapter'),
     Component('AfterNightEngineOpenClBackend'),
 )
 

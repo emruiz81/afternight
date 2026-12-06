@@ -314,6 +314,12 @@ class RegistryTest(PlantedCase):
         self.edit_target('Test_Widgets', 'fixture      adapter', 'fixture      bridge')
         self.assertFinding("Test_Widgets has fixture 'bridge', which is not one of none, engine, neutral, adapter")
 
+    # The third-party workspace built one library, the filter interpreter no process runs any more, and went with it:
+    # a target is defined by the main workspace or the tests'.
+    def test_the_third_party_workspace_is_no_longer_one(self) -> None:
+        self.edit_target('Test_EngineCore', 'workspace    tests', 'workspace    3rdparty')
+        self.assertFinding("Test_EngineCore has workspace '3rdparty', which is not one of main, tests")
+
     def test_a_target_declared_twice_is_refused(self) -> None:
         self.registry += '\n' + self.block('Test_EngineCore')
         self.assertFinding('Test_EngineCore is declared twice')

@@ -459,8 +459,7 @@ QString AboutDialog::getLibrariesText() const
         }
         s << " — `" << an::ui::engineLibraryVersionText(library) << "`\n";
     }
-    s << "\nPython and G'MIC are not part of the engine: the extension host runs Python, and G'MIC is reached through "
-         "an optional adapter.\n\n";
+    s << "\nPython is not part of the engine: the extension host runs Python.\n\n";
 
     s << "### Runtime & Diagnostics\n\n";
     s << "- [Crashpad](https://chromium.googlesource.com/crashpad/crashpad/) — `" << sv(crashpadVersion) << "`\n";

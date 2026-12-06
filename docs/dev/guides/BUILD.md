@@ -58,7 +58,6 @@ Each is an environment variable read when the projects are generated, not when t
 | Switch | Default | Effect |
 |---|---|---|
 | `AFTERNIGHT_PYTHON=0` | on | Builds the Python adapter without Python: it reports itself absent and refuses every call |
-| `AFTERNIGHT_GMIC=0` | on | The same for the G'MIC adapter |
 | `AFTERNIGHT_RAWSPEED=0` | on | Builds without the private RawSpeed decoder, leaving LibRaw's own |
 | `AFTERNIGHT_OPENCL=1` | off | Adds the opt-in device backend and its one suite; needs the SDK installed first |
 | `AFTERNIGHT_SANITIZE=address` | off | Instruments the engine, its suites, the benchmark layer and the product's libraries and suites into an object directory of their own, `obj/sanitize-<name>/` |
@@ -95,8 +94,8 @@ the `make-linux` tree - and fails when:
 - a target reaches the engine, through its libraries, its headers or its sources, when its registry
   class excludes it - the engine-neutral benchmark and fixture layers, the Lite host, the protocol and
   platform libraries among them - or reaches more of the product than its rules allow;
-- anything but `Test_EnginePythonAdapter` and `Test_EngineGmicAdapter` links an optional adapter, or the
-  engine links an adapter or the library it adapts;
+- anything but `Test_EnginePythonAdapter` links the optional adapter, or the engine links the adapter or
+  the library it adapts;
 - a target other than the opt-in backend and its suite reaches a GPU SDK;
 - two projects, or two generated trees, write the same binary, symbol file or object directory;
 - a project is compiled at an instruction set above the packaged floor, or leaves implicit fused

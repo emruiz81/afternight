@@ -22,7 +22,7 @@ It is intended for any agentic workflow (GitHub Copilot, Codex, Cursor, Claude C
 - Build system: Premake5 generates native projects (Makefiles, VS2026)
 - UI: Qt 6 + KDDockWidgets. The authoritative Qt version is `QT_VERSION` in `build/premake/afternight-common.lua` (currently 6.10.3).
 - Tests: Google Test
-- Deps of the product: oneTBB, Highway, OpenFITS, libtiff, libpng, libjpeg-turbo, LibRaw and a private RawSpeed build, OpenXISF, FFmpeg, Exiv2, FFTW (single precision), GSL (one function), nlohmann-json, G'MIC (through its adapter), Crashpad (MSVC/Linux), Qt's SQLite driver, and Python 3.14.7 for the extension hosts and runtime backend; `build/scripts/tools/dependencies.txt` is the register. OpenCV, the public LibRaw and, on Windows, Eigen serve only the library parity suite as reference libraries.
+- Deps of the product: oneTBB, Highway, OpenFITS, libtiff, libpng, libjpeg-turbo, LibRaw and a private RawSpeed build, OpenXISF, FFmpeg, Exiv2, FFTW (single precision), GSL (one function), nlohmann-json, Crashpad (MSVC/Linux), Qt's SQLite driver, and Python 3.14.7 for the extension hosts and runtime backend; `build/scripts/tools/dependencies.txt` is the register. OpenCV, the public LibRaw and, on Windows, Eigen serve only the library parity suite as reference libraries.
 - Platforms: Linux (Clang), Windows MSVC
 
 Key build scripts and configs live under `build/`:
@@ -38,7 +38,7 @@ AfterNightEngine (shared lib, an)                    <- the image engine; no Qt
 AfterNightConsumerRuntime (shared lib, an::consumer) <- Engine + Platform: session, operation scope, image asset; no Qt or Python
 AfterNightExtensionProtocol (shared lib)             <- engine-free, Apache-2.0 boundary
 AfterNightControls (shared lib, an::ui)              <- ConsumerRuntime + Engine + Platform + Protocol + Qt + KDDockWidgets
-AfterNightProcesses (shared lib, an::ui::processes)  <- Controls + ConsumerRuntime + Engine + GmicAdapter + Platform + Protocol
+AfterNightProcesses (shared lib, an::ui::processes)  <- Controls + ConsumerRuntime + Engine + Platform + Protocol
 AfterNightShellCore (shared lib, an::ui::shell)      <- Processes + Controls + ConsumerRuntime + Engine + Platform + Protocol
 AfterNightApp (exe)                                  <- ShellCore + Processes + Controls + ConsumerRuntime + Engine + Platform + Protocol
 ```
@@ -59,7 +59,7 @@ AfterNightApp (exe)                                  <- ShellCore + Processes + 
 
 - **Two roots, two include forms.** A public header lives under `include/AfterNightEngine/<Area>/` and is included as `<AfterNightEngine/Area/Name.h>`; an implementation header lives under `src/<layer>/` and is included as `"layer/Name.h"`. The two forms mean different things and are not interchangeable.
 - **Layers depend downwards.** The areas are `Core`, `Image`, `Interop`, `Runtime`, `Algorithms`, `IO`; the implementation layers are `core`, `image`, `runtime`, `memory`, `kernels/reference`, `backends/cpu`, `backends/gpu`, `interop/<library>`, `algorithms/<domain>`, `io/<codec>`, `ported`. A public header includes no external library and no private header; a layer includes only the libraries it declares; an adapter under `interop/<library>` adapts that one library; a GPU SDK header appears only under `backends/gpu`; and nothing includes another first-party component. `check_include_layers.py` holds it.
-- **An optional adapter is a separate library, and optionality is a build property.** The engine links no Python runtime and no G'MIC library. `src/AfterNightEnginePythonAdapter` and `src/AfterNightEngineGmicAdapter` each link the engine's published surface and one external library, and an adapter's own public surface carries no header of that library, so a consumer compiles against it without that toolchain. Only its own suite links the Python adapter; the G'MIC adapter is linked by its suite, `AfterNightProcesses` and `Test_ProcessesSpatial`; `check_build_graph.py` holds both. `AFTERNIGHT_PYTHON=0` and `AFTERNIGHT_GMIC=0` regenerate an adapter without its library - it then reports itself absent and refuses every call by name - and both configurations are built and tested. Only a preprocessor define changes between them, so touch the adapter's sources between configurations or nothing rebuilds.
+- **An optional adapter is a separate library, and optionality is a build property.** The engine links no Python runtime. `src/AfterNightEnginePythonAdapter` links the engine's published surface and the Python runtime, and its own public surface carries no Python header, so a consumer compiles against it without that toolchain. Only its own suite links it; `check_build_graph.py` holds that. `AFTERNIGHT_PYTHON=0` regenerates the adapter without the runtime - it then reports itself absent and refuses every call by name - and both configurations are built and tested. Only a preprocessor define changes between them, so touch the adapter's sources between configurations or nothing rebuilds.
 - **Every public header has a self-compile unit** under `src/AfterNightTests/Test_EnginePublicHeaders/SelfCompile/`, named after the header path with the separators removed - `Core/Version.h` becomes `CoreVersion.cpp` - which includes that header twice and nothing else.
 - **Every public declaration is documented**, in the `///` and `///<` form with `@`-prefixed commands and no `@brief`: the first sentence is the brief, because Doxygen's AUTOBRIEF is on. Document what a caller cannot infer - ownership, lifetime, units and ranges, thread safety, cancellation, error results, numeric guarantees - and `@param`/`@return` for each one that exists. `check_public_documentation.py` runs Doxygen and fails a declaration or return value that carries nothing; whether what is there says any of the above is for review.
 - **Every file says what it is for, and a private header is documented like a public one.** Each file of the engine, its adapters and the opt-in backend opens with a module comment before its first line of code - a published header's is a `/// @file` block, which puts it on the header's page of the reference - and every declaration in a private header is documented (`build/doxygen/AfterNightEngineInternal.doxyfile`, without the per-parameter rule). No comment or literal there names a work unit, a plan coordinate, a registry number or a tracker handle; no `TODO` or `FIXME` stands in for a stated limitation; and a path a comment cites exists. `check_engine_documentation.py` holds all of it, and the guides under `docs/dev/guides/` too. A comment that disagrees with the code is corrected to the code; a code defect found by reading is recorded, not rewritten into prose.
@@ -166,11 +166,10 @@ How each area of the product uses the engine - the viewer, the history, files, t
 Always follow the numbered script sequence for the target platform. The invariant order is:
 1) Create project files (Premake5)
 2) Install dependencies (Qt, toolchains, packages)
-3) Build 3rd party libraries (cgmic)
-4) Run the platform build/deploy phases exactly where its scripts place them:
+3) Run the platform build/deploy phases exactly where its scripts place them:
    - Linux: build main projects (Engine, CLI, UI), then deploy dependencies (Qt, Python, DLLs/SOs) to `bin/*/<config>`
    - MSVC: deploy external/vcpkg dependencies with `04*`, then build AfterNight with `05*`
-5) Run acceptance validation from the deployed `bin/*/<config>` tree when runtime checks are required
+4) Run acceptance validation from the deployed `bin/*/<config>` tree when runtime checks are required
 
 Never attempt any main-project build before dependency installation. Do not run Make/MSBuild directly unless the generator step has been done.
 
@@ -186,12 +185,11 @@ Run from a Visual Studio Developer Command Prompt (not PowerShell/CMD without VS
 cd build\scripts\msvc
 01-create_project_files.bat
 02-install_msvc_deps.bat          REM Can take 30–60 minutes (vcpkg from source)
-03a-build_3rdparty_libs_release.bat
 04a-deploy_deps_release.bat        REM Copies vcpkg DLLs to bin/msvc/release
 05a-build_afternight_release.bat
 ```
 
-For debug builds, use the corresponding `b` scripts if present (e.g., `03b`, `04b`, `05b`). `build_active_targets.bat release --tests` builds the whole active set, suites included.
+For debug builds, use the corresponding `b` scripts if present (e.g., `04b`, `05b`). `build_active_targets.bat release --tests` builds the whole active set, suites included.
 
 ### Linux – Clang
 
@@ -199,7 +197,6 @@ For debug builds, use the corresponding `b` scripts if present (e.g., `03b`, `04
 cd build/scripts/linux
 ./01-create_project_files.sh
 ./02-install_linux_deps.sh         # Installs apt packages + Qt + Python
-./03a-build_3rdparty_libs_release.sh
 ./04a-build_afternight_release.sh
 ./05a-deploy_all_deps_release.sh
 ```
@@ -412,7 +409,7 @@ All visual styling is governed by the **theme system** documented in `docs/dev/T
 ### Dependencies
 
 - Prefer existing linked libraries before adding new ones
-- If you must add a library, justify it in code comments/PR and update platform-specific install scripts and premake accordingly; regenerate, rebuild 3rdparty, rebuild main, deploy
+- If you must add a library, justify it in code comments/PR and update platform-specific install scripts and premake accordingly; regenerate, rebuild, deploy
 - Keep dependency surface minimal; prefer permissive licenses
 - A library the engine uses goes on `build/scripts/tools/dependencies.txt` and, once it ships, on `safety_register.txt` (see "Checks, campaigns and registers")
 
@@ -614,7 +611,7 @@ Debug symbols (`.debug` on Linux, `.pdb` on Windows) must match the exact binary
 - Premake: `build/premake/*.lua`
 - Generated projects: `build/make-*`, `build/vs2026-*`
 - Output binaries: `bin/<toolchain>/<config>/`
-- Third-party: `3rdparty/{src,lib,bin}`
+- Third-party: `3rdparty/src` (Verdigris, header-only)
 - Developer documentation: `docs/dev/` (index: `docs/dev/README.md`); user guide: `docs/user-guide/`
 - CI workflows: `.github/workflows/*.yml`
 

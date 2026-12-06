@@ -25,7 +25,7 @@
 #   finding <id>
 #       title       <one line>
 #       severity    critical | high | medium | low - what it can do in this engine, not a published score
-#       component   engine | python-adapter | gmic-adapter | opencl-backend | tests | tooling |
+#       component   engine | python-adapter | opencl-backend | tests | tooling |
 #                   dependency <library>
 #       found       <what found it, and when>
 #       status      open | repaired | not-applicable | accepted
@@ -153,7 +153,7 @@ review exiv2
 
 review fftw3
     version     3.3.10
-    binaries    fftw3f.dll, fftw3.dll
+    binaries    fftw3f.dll
     reviewed    2026-09-23
     source      NVD keyword search since 2025-09-23; the library has no CPE in NVD's dictionary
     advisories  none
@@ -270,16 +270,6 @@ review python
                 "CPython" since 2025-09-23
     advisories  CVE-2026-2297, CVE-2026-82049
     outcome     No analysed range includes 3.14.7. Two unanalysed CVEs concern CPython and are answered below.
-
-review gmic
-    version     3.5.4
-    binaries    cgmic.dll, libcgmic.so
-    reviewed    2026-09-23
-    source      NVD keyword search for "G'MIC" and "gmic" since 2025-09-23; the library has no CPE; and the
-                vendored C bridge read line by line
-    advisories  none
-    outcome     No advisory names it. The vendored bridge and library carry local repairs, each held by a finding
-                below.
 
 review opencl
     version     2024.10.24
@@ -704,77 +694,6 @@ finding expat-linux-distribution-advisories
     evidence    release expat 2.8.5, pinned through build/vcpkg/overlay-ports/expat and linked privately with static
                 Exiv2 on Linux; the ELF closure contains neither libexiv2.so nor libexpat.so
     record      build/scripts/linux/02-install_linux_deps.sh
-
-# =============================================================================================
-# Findings: the G'MIC bridge and library
-# =============================================================================================
-
-finding gmic-result-name-overrun
-    title       A result name longer than its field would be copied past the room the adapter reserves
-    severity    high
-    component   dependency gmic
-    found       a reading of the bridge, 2026-09-23
-    status      repaired
-    advisories  none
-    evidence    The bridge refuses a name its field cannot hold before copying any image back when asked, and the
-                adapter always asks; without it a 64 KiB name ends the process with exit 139.
-                test GmicSessionCase.ANameLongerThanAllTheRoomThisAdapterReservesIsRefusedBeforeItIsCopied
-                and test GmicSessionCase.ANameTheLibraryWritesPastItsOwnFieldIsDetectedRatherThanTrusted
-    record      3rdparty/src/gmic/gmic_libc.cpp
-
-finding gmic-result-count-overrun
-    title       A command that leaves more images than it was given would write results past the bridge's array
-    severity    high
-    component   dependency gmic
-    found       AddressSanitizer, 2026-09-18
-    status      repaired
-    advisories  none
-    evidence    output_capacity makes the bridge copy nothing back when the results outnumber the array.
-                test GmicSessionCase.ACommandThatLeavesSeveralImagesIsRefusedAndEveryBufferReleased
-    record      3rdparty/src/gmic/gmic_libc.cpp
-
-finding gmic-stale-bridge
-    title       A bridge built without the local repairs would accept their options and ignore them
-    severity    medium
-    component   dependency gmic
-    found       a stale cgmic build, 2026-09-23
-    status      repaired
-    advisories  none
-    evidence    The bridge exports gmic_afternight_patch_level and the adapter imports it and refuses a lower level,
-                so a stale bridge fails to load the adapter, with 0xC0000139 on Windows.
-                test GmicSessionCase.AnOpenSessionReportsItselfLoadedAndHoldsItsContext runs the check on the
-                patched bridge.
-    record      src/AfterNightEngineGmicAdapter/src/GmicSession.cpp
-
-finding gmic-unterminated-title
-    title       CImg's formatting on Microsoft's runtime would leave a truncated title unterminated
-    severity    high
-    component   dependency gmic
-    found       the address sanitizer campaign, 2026-10-18: a run of Multiscale Alpha Sharpen read 270 bytes from a
-                256-byte title through strlen
-    status      repaired
-    advisories  none
-    evidence    CImg's `_snprintf` must call CImg's own `_vsnprintf`: bound to the runtime's, which writes no
-                terminator when it truncates, it would leave a truncated string unterminated. The vendored copy
-                declares its own first.
-                test GmicSessionCase.AnImageInputFromValuesLongerThanItsTitleIsNamedInsideTheTitle fails without it
-                in an ordinary build as well, its name refused as one the field cannot hold
-    record      3rdparty/src/gmic/CImg.h
-
-finding gmic-pass-freed-buffer
-    title       A pass sharing a parent's buffer that a foreach frees would copy freed memory
-    severity    high
-    component   dependency gmic
-    found       the address sanitizer campaign, 2026-10-18: G'MIC's alpha splitting, which Multiscale Alpha Sharpen
-                runs over any image, read a whole frame of freed memory
-    status      repaired
-    advisories  none
-    evidence    The vendored interpreter shares a parent's image only when the shared state is asked for, so the
-                adaptive state copies.
-                test GmicSessionCase.AnImagePassedIntoAForeachOverTheImageThatOwnsItsBufferIsACopy, which the
-                address configuration fails without it; the bridge reports patch level 3 and the adapter refuses a
-                lower one
-    record      3rdparty/src/gmic/gmic.cpp
 
 # =============================================================================================
 # Findings: tooling

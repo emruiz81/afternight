@@ -5,11 +5,6 @@ echo ****************04b-deploy_deps_debug****************
 
 python "%~dp0..\tools\deploy_raw_deps.py" --config debug
 if errorlevel 1 exit /b 1
-echo ****************Deploying MSVC 3rdparty deps****************
-
-xcopy /Y /E ..\..\..\3rdparty\bin\msvc\debug\*.dll ..\..\..\bin\msvc\debug\
-xcopy /Y /E ..\..\..\3rdparty\bin\msvc\debug\*.pdb ..\..\..\bin\msvc\debug\
-
 echo ****************Deploying MSVC vcpkg deps****************
 REM Every library the binaries import is required: a copy that finds no file - a port the triplet does not
 REM hold - fails the step here rather than the first program that loads it.
@@ -38,7 +33,6 @@ xcopy /Y ..\..\..\vcpkg\installed\x64-windows\debug\bin\intl-8.dll ..\..\..\bin\
 xcopy /Y ..\..\..\vcpkg\installed\x64-windows\debug\bin\iconv-2.dll ..\..\..\bin\msvc\debug\ || exit /b 1
 xcopy /Y ..\..\..\vcpkg\installed\x64-windows\debug\bin\gslcblasd.dll ..\..\..\bin\msvc\debug\ || exit /b 1
 xcopy /Y ..\..\..\vcpkg\installed\x64-windows\debug\bin\gsld.dll ..\..\..\bin\msvc\debug\ || exit /b 1
-xcopy /Y ..\..\..\vcpkg\installed\x64-windows\debug\bin\fftw3.dll ..\..\..\bin\msvc\debug\ || exit /b 1
 xcopy /Y ..\..\..\vcpkg\installed\x64-windows\debug\bin\fftw3f.dll ..\..\..\bin\msvc\debug\ || exit /b 1
 xcopy /Y ..\..\..\vcpkg\installed\x64-windows\debug\bin\exiv2.dll ..\..\..\bin\msvc\debug\ || exit /b 1
 xcopy /Y ..\..\..\vcpkg\installed\x64-windows\debug\bin\deflate.dll ..\..\..\bin\msvc\debug\ || exit /b 1
@@ -99,9 +93,6 @@ if not defined AFTERNIGHT_VC_CRT (
 for %%F in (vcruntime140.dll vcruntime140_1.dll msvcp140.dll) do (
     xcopy /Y "%AFTERNIGHT_VC_CRT%\%%F" ..\..\..\bin\msvc\debug\ || exit /b 1
 )
-
-echo ****************Deploying MSVC Scripts****************
-xcopy /Y /I /C /E ..\..\..\scripts ..\..\..\bin\msvc\debug\scripts
 
 echo ****************Creating MSVC dirs****************
 mkdir ..\..\..\bin\msvc\debug\accessiblebridge 2>NUL

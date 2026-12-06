@@ -77,7 +77,6 @@ run address suite.publicheaders Test_EnginePublicHeaders whole
 run address suite.consumerprobes Test_EngineConsumerProbes whole
 run address suite.libraryparity Test_EngineLibraryParity whole
 run address suite.pythonadapter Test_EnginePythonAdapter whole
-run address suite.gmicadapter Test_EngineGmicAdapter whole
 run address suite.openclbackend Test_EngineOpenClBackend skip=The opt-in proof backend is non-shipping, absent from a default tree, and its work runs inside a vendor driver this campaign did not compile. A report from there would be the driver's and there would be nothing to fix in this engine.
 
 run address pipeline.orchestration Test_EngineConsumerProbes whole repeat=2
@@ -126,7 +125,6 @@ run leak suite.publicheaders Test_EnginePublicHeaders whole
 run leak suite.consumerprobes Test_EngineConsumerProbes whole
 run leak suite.libraryparity Test_EngineLibraryParity whole
 run leak suite.pythonadapter Test_EnginePythonAdapter skip=An interpreter that has been initialised in a process never gives every allocation back, and CPython says so itself. What the adapter owns is proved by the address and thread rows; a leak row here would report the interpreter.
-run leak suite.gmicadapter Test_EngineGmicAdapter skip=The library builds its command list once per process and never gives it back, and says so: every block this row reports is allocated inside gmic::_gmic and its own image lists, with no frame of this engine at any depth. What the adapter owns is proved by the address and thread rows, as it is for the interpreter above.
 run leak suite.openclbackend Test_EngineOpenClBackend skip=The opt-in proof backend is non-shipping and absent from a default tree, and a vendor driver's own allocations are not this engine's.
 
 run leak pipeline.orchestration Test_EngineConsumerProbes whole
@@ -176,7 +174,6 @@ run thread suite.publicheaders Test_EnginePublicHeaders whole
 run thread suite.consumerprobes Test_EngineConsumerProbes whole
 run thread suite.libraryparity Test_EngineLibraryParity skip=It compares this engine against OpenCV, whose own parallel backend is not instrumented here, so the races reported would be that library's synchronisation being invisible rather than this engine's being absent.
 run thread suite.pythonadapter Test_EnginePythonAdapter skip=Its concurrency is CPython's, which is not instrumented here; the interpreter's own lock would read as unsynchronised. What the adapter serialises for itself is covered by the address configuration.
-run thread suite.gmicadapter Test_EngineGmicAdapter skip=Its concurrency is the G'MIC library's own threads, which are not instrumented here. The seat the adapter holds around them is covered by the address configuration.
 run thread suite.openclbackend Test_EngineOpenClBackend skip=The opt-in proof backend is non-shipping and absent from a default tree, and a vendor driver's threads are not instrumented.
 
 run thread pipeline.orchestration Test_EngineConsumerProbes whole repeat=2

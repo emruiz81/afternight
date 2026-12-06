@@ -67,12 +67,12 @@ REM The opt-in OpenCL proof backend and its suite exist only in a tree generated
 REM AFTERNIGHT_OPENCL=1, so they are built when the generated solutions name them rather than when a
 REM variable set now says so: a tree generated without the opt-in has neither, and asking MSBuild for a
 REM target its solution does not contain is an error.
-set "MAIN_TARGETS=AfterNightEngine;AfterNightEnginePythonAdapter;AfterNightEngineGmicAdapter"
+set "MAIN_TARGETS=AfterNightEngine;AfterNightEnginePythonAdapter"
 REM EngineBenchCommon is named rather than left to the fixture-bridge suite's project dependency,
 REM which a target-selected solution build does not honour: the suite would link whatever copy of
 REM the static library is in the lib directory, including one left by a tree generated with
 REM AFTERNIGHT_SANITIZE, which the linker then refuses on the standard library's container annotations.
-set "TEST_TARGETS=EngineBenchCommon;Test_EngineCore;Test_EngineRuntime;Test_EngineImage;Test_EngineImageOps;Test_EngineCalibration;Test_EngineStars;Test_EngineRegistration;Test_EngineAstrometry;Test_EngineColor;Test_EngineStacking;Test_EngineInterop;Test_EngineKernels;Test_EngineFaults;Test_EngineFixtureBridge;Test_EnginePublicHeaders;Test_EngineConsumerProbes;Test_EngineLibraryParity;Test_EnginePythonAdapter;Test_EngineGmicAdapter;Fuzz_EngineDescriptor;Fuzz_EngineConversion;Fuzz_EnginePixelMath;Fuzz_EngineMetadata;Fuzz_EngineCodec;Fuzz_EngineSequence"
+set "TEST_TARGETS=EngineBenchCommon;Test_EngineCore;Test_EngineRuntime;Test_EngineImage;Test_EngineImageOps;Test_EngineCalibration;Test_EngineStars;Test_EngineRegistration;Test_EngineAstrometry;Test_EngineColor;Test_EngineStacking;Test_EngineInterop;Test_EngineKernels;Test_EngineFaults;Test_EngineFixtureBridge;Test_EnginePublicHeaders;Test_EngineConsumerProbes;Test_EngineLibraryParity;Test_EnginePythonAdapter;Fuzz_EngineDescriptor;Fuzz_EngineConversion;Fuzz_EnginePixelMath;Fuzz_EngineMetadata;Fuzz_EngineCodec;Fuzz_EngineSequence"
 findstr /C:"AfterNightEngineOpenClBackend.vcxproj" "..\..\%PROJECT_TREE%\AfterNight.slnx" >nul 2>&1 && set "MAIN_TARGETS=%MAIN_TARGETS%;AfterNightEngineOpenClBackend"
 findstr /C:"Test_EngineOpenClBackend.vcxproj" "..\..\%PROJECT_TREE%\tests\AfterNightTest.slnx" >nul 2>&1 && set "TEST_TARGETS=%TEST_TARGETS%;Test_EngineOpenClBackend"
 

@@ -38,14 +38,14 @@ profile product
     form              installer
     active            yes
     packagers         yes
-    ship-windows      Qt6Core.dll
+    ship-windows      Qt6Core.dll, kddockwidgets-qt6.dll
     ship-linux        PythonLib/lib/python3.14/site-packages/PySide6/Qt/lib/libQt6Test.so.6
     keep-out-windows  opencv_core4.dll, opencv_imgproc4.dll, raw_r.dll, lcms2-2.dll, gtest.dll
     keep-out-linux    test_persistence.log, test_thread_safety.log, core, core.12345, vgcore.12345, lib/libQt6Test.so.6
     separate-linux    AfterNight
-    note              The engine, the consumer runtime, the platform library, the G'MIC adapter and its runtime, the
-                      private RAW runtime the engine imports, the application, both hosts, the command-line tool, the
-                      style plugin and the bundled Python. OpenCV and the public LibRaw with its LittleCMS are
+    note              The engine, the consumer runtime, the platform library, the private RAW runtime the engine
+                      imports, the docking library built from source, the application, both hosts, the command-line
+                      tool, the style plugin and the bundled Python. OpenCV and the public LibRaw with its LittleCMS are
                       deployed for the library parity suite's reference answers, and no shipped binary imports them.
                       Qt Test is deployed beside the Linux suites, which find Qt only in lib/, and stays out of the
                       AppImage; the bundled Python's PySide6 carries a copy of its own, which ships with it.

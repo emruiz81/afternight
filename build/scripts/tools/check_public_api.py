@@ -33,7 +33,7 @@ one written before it did is read under the rule it was written with. What it do
 `check_public_documentation.py`'s.
 
 The components are the ones every default tree builds and publishes an include root for: the engine
-and its two optional adapters, each of which a consumer may compile against. A component a tree only
+and its optional adapter, each of which a consumer may compile against. A component a tree only
 contains when it was generated with a switch is deliberately absent - a freeze record that describes
 some trees is not a freeze record.
 
@@ -115,10 +115,6 @@ COMPONENTS = (
               'src/AfterNightEnginePythonAdapter/include/AfterNightEnginePythonAdapter',
               'AFTERNIGHTENGINEPYTHONADAPTER_API',
               'AfterNightEnginePythonAdapter'),
-    Component('gmic-adapter',
-              'src/AfterNightEngineGmicAdapter/include/AfterNightEngineGmicAdapter',
-              'AFTERNIGHTENGINEGMICADAPTER_API',
-              'AfterNightEngineGmicAdapter'),
 )
 
 # A difference an object compiled against the older header would be wrong about.

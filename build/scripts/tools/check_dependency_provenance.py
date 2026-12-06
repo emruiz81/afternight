@@ -70,7 +70,6 @@ REGISTER = 'build/scripts/tools/dependencies.txt'
 ENGINE_TREES = (
     'src/AfterNightEngine',
     'src/AfterNightEnginePythonAdapter',
-    'src/AfterNightEngineGmicAdapter',
     'src/AfterNightEngineOpenClBackend',
 )
 SUITE_EXPECTATION_FILE = 'src/AfterNightTests/Test_EngineCore/DependencyReportTest.cpp'

@@ -4216,10 +4216,9 @@ sources Test_ProcessesStretching
     external kddockwidgets
     qt       core gui widgets
 
-# The spatial and noise processes, class engine: the nineteen dialogs - the blurs, the median, the denoisers, the detail
-# filters, the noise generator, the morphology, the local equalizers and the six that run a G'MIC command through the
-# optional adapter - and what they share, run against the processes library, which the suite links and which alone links
-# the G'MIC adapter, over the fixture layer their oracles start from.
+# The spatial and noise processes, class engine: the fourteen dialogs - the blurs, the median, the denoisers, the detail
+# filters and Local Contrast Enhancement, the noise generator, the morphology and the local equalizer - and what they
+# share, run against the processes library, which the suite links, over the fixture layer their oracles start from.
 sources Test_ProcessesSpatial
     unit     src/AfterNightTests/Test_ProcessesSpatial/DetailFilterTest.cpp
     unit     src/AfterNightTests/Test_ProcessesSpatial/GaussianBlurTest.cpp

@@ -151,7 +151,8 @@ TEST_F(VersionDialogsTest, TheAboutDialogShowsTheProductsVersionTheEngineAndTheE
         EXPECT_TRUE(libraries.contains(library.label)) << library.label.toStdString();
         EXPECT_TRUE(libraries.contains(an::ui::engineLibraryVersionText(library))) << library.label.toStdString();
     }
-    EXPECT_TRUE(libraries.contains(QStringLiteral("Python and G'MIC are not part of the engine")));
+    EXPECT_TRUE(
+        libraries.contains(QStringLiteral("Python is not part of the engine: the extension host runs Python.")));
 }
 
 // The Libraries text credits what the product links. The integration report is written as HTML directly, so the

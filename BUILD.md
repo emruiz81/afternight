@@ -36,8 +36,7 @@ The order is the same on both platforms and is not optional:
 
 1. Generate the project files with Premake5.
 2. Install the dependencies.
-3. Build the third-party libraries.
-4. Build AfterNight and deploy its runtime dependencies into `bin/<toolchain>/<config>/`.
+3. Build AfterNight and deploy its runtime dependencies into `bin/<toolchain>/<config>/`.
 
 Nothing is built before the dependencies are installed and the projects generated. On Windows the deployment script
 is numbered `04` and the build `05`; on Linux the build is `04` and the deployment `05`. Each platform's numbering is
@@ -63,7 +62,6 @@ Step by step:
 cd build\scripts\msvc
 01-create_project_files.bat
 02-install_msvc_deps.bat
-03a-build_3rdparty_libs_release.bat
 04a-deploy_deps_release.bat
 05a-build_afternight_release.bat
 ```
@@ -74,7 +72,7 @@ Run the application from the repository root:
 bin\msvc\release\AfterNight.exe
 ```
 
-The `b` scripts (`03b`, `04b`, `05b`) and `build_all_debug.bat` build the debug configuration, whose binaries carry
+The `b` scripts (`04b`, `05b`) and `build_all_debug.bat` build the debug configuration, whose binaries carry
 a `_d` suffix. `build_active_targets.bat release --tests` builds every active target, test suites included.
 
 If an MSVC build is interrupted, run `build\scripts\msvc\check_msbuild_dependency_tracking.bat --fix` before the
@@ -97,7 +95,6 @@ Step by step:
 cd build/scripts/linux
 ./01-create_project_files.sh
 ./02-install_linux_deps.sh
-./03a-build_3rdparty_libs_release.sh
 ./04a-build_afternight_release.sh
 ./05a-deploy_all_deps_release.sh
 ```
@@ -232,7 +229,6 @@ engine uses, with versions, sources and licences.
 | FFmpeg | Video sequences |
 | oneTBB, Highway | Parallelism and vectorized kernels |
 | FFTW (single precision), GSL | Phase correlation, and one distribution function |
-| G'MIC | The G'MIC-backed processes, through an optional adapter |
 | SQLite, through Qt's driver | Project state and the application's databases |
 | nlohmann-json, spdlog, libsodium | Documents, logging and extension package signatures |
 | Crashpad | Local crash dumps |
@@ -240,9 +236,9 @@ engine uses, with versions, sources and licences.
 | Python 3.14.7 | The extension hosts and runtime backend |
 
 OpenCV, the public LibRaw and, on Windows, Eigen are linked only by the library parity suite, as reference libraries
-the engine is compared with; none of them ships with the product. The repository's own third-party build compiles
-`cgmic` from `3rdparty/src`; the other libraries are vcpkg packages built from source, some through the overlay
-ports in `build/vcpkg/overlay-ports/`.
+the engine is compared with; none of them ships with the product. Besides KDDockWidgets, OpenFITS and OpenXISF,
+which the scripts above build, the libraries are vcpkg packages built from source, some through the overlay ports in
+`build/vcpkg/overlay-ports/`.
 
 ## Continuous integration
 

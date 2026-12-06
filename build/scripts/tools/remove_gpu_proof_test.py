@@ -40,7 +40,7 @@ WORKSPACE = (
 
 CHECKER = (
     'ADAPTERS = {\n'
-    "    'AfterNightEngineGmicAdapter': 'Test_EngineGmicAdapter',\n"
+    "    'AfterNightEnginePythonAdapter': 'Test_EnginePythonAdapter',\n"
     '}\n'
     '\n'
     'BACKENDS = {\n'
@@ -123,7 +123,7 @@ class PlanTests(RemovalCase):
                          '    project "Engine"\n')
         self.assertEqual(result.rewritten['build/scripts/check_graph.py'],
                          'ADAPTERS = {\n'
-                         "    'AfterNightEngineGmicAdapter': 'Test_EngineGmicAdapter',\n"
+                         "    'AfterNightEnginePythonAdapter': 'Test_EnginePythonAdapter',\n"
                          '}\n'
                          '\n'
                          'BACKENDS = {}\n'
@@ -428,7 +428,6 @@ class RepositoryTests(unittest.TestCase):
         self.assertNotIn('OpenCl', rewritten)
         self.assertIn("Component('AfterNightEngine')", rewritten)
         self.assertIn("Component('AfterNightEnginePythonAdapter')", rewritten)
-        self.assertIn("Component('AfterNightEngineGmicAdapter')", rewritten)
 
     def test_the_seam_the_proof_implements_is_not_removed(self):
         # The procedure keeps the vendor-neutral seam and deletes only the instrument that proved it.

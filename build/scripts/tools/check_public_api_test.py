@@ -719,7 +719,7 @@ class RepositoryTests(unittest.TestCase):
     def test_the_optional_adapters_are_part_of_the_frozen_surface(self):
         entities_read, _ = api.read_surface(api.REPO_ROOT)
         components = {entity.component for entity in entities_read}
-        self.assertEqual(components, {'engine', 'python-adapter', 'gmic-adapter'})
+        self.assertEqual(components, {'engine', 'python-adapter'})
 
 
 if __name__ == '__main__':

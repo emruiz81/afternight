@@ -166,11 +166,6 @@ EXTERNAL_LIBRARIES = {
     # format adapter, the sequence handles or any published header.
     'ffmpeg': ('libavcodec/', 'libavformat/', 'libavutil/', 'libswscale/', 'libswresample/', 'libavfilter/',
                'libavdevice/'),
-    # The interpreter the optional G'MIC adapter puts behind this engine's vocabulary. The
-    # directory spelling is what its C bridge is included as - `gmic/gmic_libc.h` - and the two bare
-    # names are the interpreter's own header and CImg, which nothing in this repository's engine or
-    # adapter tree includes.
-    'gmic': ('gmic.h', 'gmic/', 'CImg.h'),
     'gpu': ('cuda', 'CL/', 'sycl/', 'hip/'),
     'gsl': ('gsl/',),
     # The JSON library two documents are read and written through: a star profile, and the
@@ -195,12 +190,6 @@ EXTERNAL_LIBRARIES = {
     # keeps the allowance in one place rather than adding a group with no library behind it.
     'simd': ('hwy/', 'xsimd', 'sleef', 'immintrin.h', 'emmintrin.h', 'xmmintrin.h', 'smmintrin.h',
              'nmmintrin.h', 'avx512', 'arm_neon.h', 'intrin.h', 'cpuid.h'),
-    # The POSIX thread API, for the one thing std::thread cannot state: how much stack a thread gets.
-    # No engine layer takes it - the engine's parallel work goes through its task scheduler - and an
-    # optional adapter takes it only when the library it adapts needs more stack than the thread that
-    # calls it can be assumed to have. The Windows half of the same call is `_beginthreadex`, whose
-    # headers are already the platform group's.
-    'threads': ('pthread.h',),
 }
 
 # Which external libraries each implementation layer may include.
@@ -231,9 +220,8 @@ DIRECTORY_EXTERNAL_LIBRARIES = {
 FOREIGN_COMPONENTS = (
     'AfterNightApp',
     'AfterNightBench',
-    # The optional adapters. They include the engine and the engine never includes them: an engine
-    # header that reached into one would have made an optional dependency a required one.
-    'AfterNightEngineGmicAdapter',
+    # The optional adapter. It includes the engine and the engine never includes it: an engine header
+    # that reached into it would have made an optional dependency a required one.
     'AfterNightEnginePythonAdapter',
     # The opt-in GPU backend, for the same reason: it implements the engine's device seam from outside.
     'AfterNightEngineOpenClBackend',
@@ -682,18 +670,12 @@ class OptionalAdapter:
 
 # The header groups that belong to the operating system rather than to a library. An adapter may
 # declare some of them for its implementation; its published surface may name none of them.
-OPERATING_SYSTEM_GROUPS = ('platform', 'threads')
+OPERATING_SYSTEM_GROUPS = ('platform',)
 
 
-# The optional adapters, in the same form the build graph states them. One library per adapter, and
-# it may only be included below that adapter's private root: the Python runtime for one, G'MIC for
-# the other, and neither anywhere else.
+# The optional adapter, in the same form the build graph states it: one library, which may only be
+# included below the adapter's private root - the Python runtime, and nowhere else.
 OPTIONAL_ADAPTERS = (
-    # The G'MIC adapter starts the thread each call into its library runs on, because the library's
-    # interpreter needs more stack than the thread that calls the adapter can be assumed to have, and
-    # std::thread cannot state a size: `_beginthreadex` on Windows, `pthread_create` elsewhere.
-    OptionalAdapter('AfterNightEngineGmicAdapter', 'gmic', 'Test_EngineGmicAdapter',
-                    platform=('platform', 'threads')),
     OptionalAdapter('AfterNightEnginePythonAdapter', 'python', 'Test_EnginePythonAdapter'),
 )
 

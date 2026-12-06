@@ -154,8 +154,9 @@ class HostLaunchTest(unittest.TestCase):
                             "/home/me/afternight/bin/clang/release/libAfterNightPlatform.so")
         self.assertEqual(bench.unresolved_libraries(stale, Path("/frozen/runtime")),
                          ["libAfterNightPlatform.so => /home/me/afternight/bin/clang/release/libAfterNightPlatform.so"])
-        missing = LDD + "\tlibcgmic.so => not found\n"
-        self.assertEqual(bench.unresolved_libraries(missing, Path("/frozen/runtime")), ["libcgmic.so => not found"])
+        missing = LDD + "\tlibopenfits.so.1.0 => not found\n"
+        self.assertEqual(bench.unresolved_libraries(missing, Path("/frozen/runtime")),
+                         ["libopenfits.so.1.0 => not found"])
         # A directory beside it whose name only starts with the runtime's is not the runtime.
         beside = LDD.replace("/frozen/runtime/", "/frozen/runtime-old/")
         self.assertEqual(len(bench.unresolved_libraries(beside, Path("/frozen/runtime"))), 1)

@@ -4,9 +4,10 @@
 // The rules of the source tree no case of behaviour can hold, each read from the sources themselves: no bare
 // std::min or std::max, which the Windows SDK's macros would expand; no stylesheet, since the look is painted from the
 // design tokens; no QSettings but the product's own settings file, since any other is the native store, which no
-// test storage root redirects; no shell reached from below it or from another shell; and, in the shells and the
-// reusable components, no colour or font size written as a literal and no design token read in a constructor, where it
-// would be kept past a change of theme. A guard fails naming the file and the line, and says what to write instead.
+// test storage root redirects; no shell reached from below it or from another shell; in the shells and the reusable
+// components, no colour or font size written as a literal and no design token read in a constructor, where it would be
+// kept past a change of theme; and no build name of the filter interpreter the product no longer runs. A guard fails
+// naming the file and the line, and says what to write instead.
 
 #include <gtest/gtest.h>
 
@@ -887,6 +888,104 @@ TEST(SourceGuards, NoClassicProfileIsLeft)
     }
     EXPECT_TRUE(included.isEmpty()) << "a source includes a header that went with the classic shell:\n"
                                     << described(included).toStdString();
+}
+
+// The filter interpreter the product no longer runs left whole: its library, the adapter that put it behind the
+// engine's vocabulary, their suite, the third-party workspace that built the library and the switch that left it out.
+// No file under `src`, `build` or `installer` holds a name a build of it needed - the library's target, an identifier
+// of its C or C++ interface, its include folder, a class or the export macro of the adapter, the switch or the macro
+// the adapter was compiled with - and nothing the build, the checkers, the registers or the installers read names the
+// library at all. Its name in prose, with its apostrophe, credits the filter Local Contrast Enhancement derives from,
+// in that process's sources and the About dialog, and is not one of the names. Not read: the table of retired targets
+// and its test, which name the library, the adapter and the suite so that a host that built them removes what they
+// left; a generated project tree, which the definitions write; and this file, which holds the patterns.
+TEST(SourceGuards, NoBuildNameOfTheRetiredInterpreterIsLeft)
+{
+    const QString root = repositoryRoot();
+    ASSERT_FALSE(root.isEmpty());
+    const QDir rootFolder(root);
+
+    for (const QString gone :
+         {QStringLiteral("src/AfterNightEngineGmicAdapter"),
+          QStringLiteral("src/AfterNightTests/Test_EngineGmicAdapter"), QStringLiteral("3rdparty/src/gmic"),
+          QStringLiteral("scripts/arto_huotari.gmic"), QStringLiteral("build/premake/afternight-3rdparty-pm5.lua")})
+    {
+        EXPECT_FALSE(rootFolder.exists(gone)) << gone.toStdString() << " is still in the repository";
+    }
+
+    // A name a build of the library needed, wherever it is read; and, where no credit is due, the library's own name.
+    const QRegularExpression buildName(
+        QStringLiteral(R"(cgmic|gmic_|gmic/|Gmic[A-Z]|GMIC[A-Z_]|AFTERNIGHT_(?:HAS_)?GMIC\b)"));
+    const QRegularExpression libraryName(QStringLiteral(R"(\bg'?mic\b)"), QRegularExpression::CaseInsensitiveOption);
+    static const QStringList notRead{
+        QStringLiteral("build/scripts/tools/active_targets.py"),
+        QStringLiteral("build/scripts/tools/active_targets_test.py"),
+        QStringLiteral("src/AfterNightTests/Test_ImageIntegration/unit/SourceGuardsTest.cpp"),
+    };
+    static const QStringList textSuffixes{
+        QStringLiteral("bat"),          QStringLiteral("c"),        QStringLiteral("cc"),
+        QStringLiteral("cjs"),          QStringLiteral("cmake"),    QStringLiteral("cmd"),
+        QStringLiteral("cpp"),          QStringLiteral("csv"),      QStringLiteral("cxx"),
+        QStringLiteral("desktop"),      QStringLiteral("diff"),     QStringLiteral("doxyfile"),
+        QStringLiteral("expectations"), QStringLiteral("gn"),       QStringLiteral("h"),
+        QStringLiteral("hpp"),          QStringLiteral("in"),       QStringLiteral("inl"),
+        QStringLiteral("iss"),          QStringLiteral("js"),       QStringLiteral("json"),
+        QStringLiteral("lua"),          QStringLiteral("manifest"), QStringLiteral("md"),
+        QStringLiteral("patch"),        QStringLiteral("ps1"),      QStringLiteral("py"),
+        QStringLiteral("qrc"),          QStringLiteral("rc"),       QStringLiteral("sh"),
+        QStringLiteral("tsv"),          QStringLiteral("txt"),      QStringLiteral("xml"),
+        QStringLiteral("yml"),
+    };
+
+    // The project trees a generation wrote, each marked by the stamp the configure scripts leave in it.
+    QStringList generated;
+    for (const QString& folder :
+         QDir(rootFolder.filePath(QStringLiteral("build"))).entryList(QDir::Dirs | QDir::NoDotAndDotDot))
+    {
+        if (QFileInfo::exists(rootFolder.filePath(QStringLiteral("build/%1/.premake-generated").arg(folder))))
+        {
+            generated.append(QStringLiteral("build/%1/").arg(folder));
+        }
+    }
+
+    int read = 0;
+    QStringList findings;
+    for (const QString tree : {QStringLiteral("src"), QStringLiteral("build"), QStringLiteral("installer")})
+    {
+        const bool creditsNothing = tree != QLatin1String("src");
+        QDirIterator files(rootFolder.filePath(tree), QDir::Files | QDir::Hidden, QDirIterator::Subdirectories);
+        while (files.hasNext())
+        {
+            const QString path = files.next();
+            const QString relative = rootFolder.relativeFilePath(path);
+            if (notRead.contains(relative) || relative.contains(QLatin1String("/__pycache__/")) ||
+                std::any_of(generated.cbegin(), generated.cend(),
+                            [&relative](const QString& folder) { return relative.startsWith(folder); }) ||
+                !textSuffixes.contains(QFileInfo(path).suffix().toLower()))
+            {
+                continue;
+            }
+            QFile file(path);
+            if (!file.open(QIODevice::ReadOnly))
+            {
+                continue;
+            }
+            ++read;
+            const QStringList lines = QString::fromUtf8(file.readAll()).split(QLatin1Char('\n'));
+            for (qsizetype index = 0; index < lines.size(); ++index)
+            {
+                const QString& line = lines.at(index);
+                if (buildName.match(line).hasMatch() || (creditsNothing && libraryName.match(line).hasMatch()))
+                {
+                    findings.append(QStringLiteral("%1:%2: %3").arg(relative).arg(index + 1).arg(line.trimmed()));
+                }
+            }
+        }
+    }
+
+    EXPECT_GT(read, 1000) << "the guard read too few files to have read the tree";
+    EXPECT_TRUE(findings.isEmpty()) << "a file still names the filter interpreter the product no longer builds:\n"
+                                    << findings.join(QLatin1Char('\n')).toStdString();
 }
 
 // In the shell core and the reusable components no colour and no font size is written as a literal: a colour comes

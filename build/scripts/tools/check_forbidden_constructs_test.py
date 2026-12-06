@@ -312,24 +312,6 @@ class ForbiddenConstructCase(unittest.TestCase):
         self.assertEqual(len(problems), 1, problems)
         self.assertIn('whole process', problems[0])
 
-    def test_an_exported_template_in_the_gmic_adapters_surface_is_a_finding(self):
-        self.write('src/AfterNightEngineGmicAdapter/include/AfterNightEngineGmicAdapter/Bridge.h',
-                   'namespace an {\n'
-                   'template <typename SampleT>\n'
-                   '[[nodiscard]] AFTERNIGHTENGINEGMICADAPTER_API int share(const SampleT*);\n'
-                   '}\n')
-        problems = self.check()
-        self.assertEqual(len(problems), 1, problems)
-        self.assertIn('non-template entry point', problems[0])
-
-    def test_the_gmic_adapter_and_its_suite_may_not_cap_parallelism_either(self):
-        self.write('src/AfterNightEngineGmicAdapter/src/Session.cpp',
-                   'void cap() { tbb::global_control limit(0, 4); }\n')
-        self.write('src/AfterNightTests/Test_EngineGmicAdapter/SessionTest.cpp',
-                   'void cap() { tbb::global_control limit(0, 4); }\n')
-        problems = self.check()
-        self.assertEqual(len(problems), 2, problems)
-
     def test_an_exported_template_in_the_gpu_backends_surface_is_a_finding(self):
         self.write('src/AfterNightEngineOpenClBackend/include/AfterNightEngineOpenClBackend/Buffer.h',
                    'namespace an {\n'
@@ -350,6 +332,12 @@ class ForbiddenConstructCase(unittest.TestCase):
             self.assertIn('src/' + adapter, forbidden.SCANNED_DIRS)
             self.assertIn('src/AfterNightTests/' + suite, forbidden.SCANNED_DIRS)
             self.assertEqual(surfaces.get('src/%s/include/%s/' % (adapter, adapter)), adapter.upper() + '_API')
+
+    def test_every_scanned_tree_exists_in_the_repository(self):
+        # A tree that went and stayed on the list would be read as clean forever, and its name would hide that the
+        # list no longer says what the rules apply to.
+        for relative in forbidden.SCANNED_DIRS:
+            self.assertTrue((forbidden.REPO_ROOT / relative).is_dir(), relative)
 
     def test_every_engine_suite_in_the_repository_is_scanned(self):
         # The same omission from the other side: a suite that links the engine and is not in the list

@@ -13,7 +13,7 @@
 # further:
 #
 #   target <project name>
-#       workspace    main | tests | 3rdparty - the Premake workspace that defines it
+#       workspace    main | tests - the Premake workspace that defines it
 #       kind         shared | static | console | windowed
 #       output       <its binary's name when that is not the project name>
 #       debug        <its Debug binary's name when that is not <output>_d>
@@ -60,15 +60,6 @@ target AfterNightEnginePythonAdapter
     depends      AfterNightEngine
     sources      src/AfterNightEnginePythonAdapter
     note         Never ships.
-
-target AfterNightEngineGmicAdapter
-    workspace    main
-    kind         shared
-    class        engine
-    state        active
-    depends      AfterNightEngine, cgmic
-    sources      src/AfterNightEngineGmicAdapter
-    ship         product
 
 # The opt-in OpenCL proof backend and its suite.
 
@@ -191,12 +182,11 @@ target AfterNightProcesses
     kind         shared
     class        engine
     state        active
-    depends      AfterNightConsumerRuntime, AfterNightControls, AfterNightEngine, AfterNightEngineGmicAdapter, AfterNightExtensionProtocol, AfterNightPlatform
+    depends      AfterNightConsumerRuntime, AfterNightControls, AfterNightEngine, AfterNightExtensionProtocol, AfterNightPlatform
     sources      src/AfterNightProcesses
     ship         product
     note         Compiles every unit under its directory, among them three no isolated suite compiles - the launcher's
-                 entry points, the pipeline manifest and the precompiled header's unit. It runs its G'MIC processes
-                 through the G'MIC adapter.
+                 entry points, the pipeline manifest and the precompiled header's unit.
 
 target AfterNightShellCore
     workspace    main
@@ -731,10 +721,9 @@ target Test_ProcessesSpatial
     runner       product
     note         The spatial and noise processes - the blurs and the median, the bilateral, banding, NL-Bayes, total
                  variation and cosmetic denoisers, the detail filters, the noise generator, the morphology and the local
-                 contrast and histogram equalizers, and the six that run a G'MIC command through the optional adapter,
-                 which the processes library alone links - compiled from their explicit list and linked against the
-                 processes library, which they are launched through; each driven through its own dialog and held to the
-                 behaviour corpus's captures through the fixture adapter.
+                 contrast and histogram equalizers - compiled from their explicit list and linked against the processes
+                 library, which they are launched through; each driven through its own dialog and held to the behaviour
+                 corpus's captures through the fixture adapter.
 
 target Test_ProcessesMasks
     workspace    tests
@@ -1092,15 +1081,6 @@ target Test_EngineFixtureBridge
     sources      src/AfterNightTests, src/AfterNightBench/engine
     fixture      engine
 
-target Test_EngineGmicAdapter
-    workspace    tests
-    kind         console
-    class        engine
-    state        active
-    depends      AfterNightEngine, AfterNightEngineGmicAdapter
-    sources      src/AfterNightTests
-    fixture      engine
-
 target Test_EngineImage
     workspace    tests
     kind         console
@@ -1227,16 +1207,3 @@ target AfterNightEngineBench
     depends      AfterNightEngine, EngineBenchCommon
     sources      src/AfterNightBench/engine
     fixture      engine
-
-# ---- The third-party libraries built from source by the 3rdparty workspace.
-
-target cgmic
-    workspace    3rdparty
-    kind         shared
-    debug        cgmicd
-    class        none
-    state        active
-    depends      -
-    sources      3rdparty/src/gmic
-    ship         product
-

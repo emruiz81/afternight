@@ -30,7 +30,7 @@ of the product built on it - except `Test_EngineBenchCommon`, which links no eng
 | `Test_EnginePublicHeaders` | Every published header compiles alone, and a framework-free client links the library and checks compatibility first |
 | `Test_EngineFixtureBridge` | The benchmark fixture bridge refuses rather than repairs |
 | `Test_EngineBenchCommon` | The benchmark layer's scenarios and oracles |
-| `Test_EnginePythonAdapter`, `Test_EngineGmicAdapter` | The two optional adapters, in both of their configurations |
+| `Test_EnginePythonAdapter` | The optional adapter, in both of its configurations |
 
 `Test_EngineOpenClBackend` exists only in a tree generated with the opt-in device backend, and
 `AFTERNIGHT_TEST_REQUIRE_OPENCL=1` makes it fail rather than skip on a host without a GPU.

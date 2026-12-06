@@ -158,26 +158,6 @@ if _ACTION and _ACTION:find("^vs") then
     end
 end
 
-    -- The optional G'MIC adapter, referenced on the same terms: for its own suite, and for the isolated suite of the
-    -- processes that run a G'MIC command through it.
-if _ACTION and _ACTION:find("^vs") then
-    if _OPTIONS["cc"] == "msc" then
-        externalproject "AfterNightEngineGmicAdapter"
-            location(common.ProjectDirs.vs2026.msc)
-            filename "AfterNightEngineGmicAdapter"
-            kind "SharedLib"
-            language "C++"
-            dependson { "AfterNightEngine" }
-    elseif _OPTIONS["cc"] == "clang" then
-        externalproject "AfterNightEngineGmicAdapter"
-            location(common.ProjectDirs.vs2026.clang)
-            filename "AfterNightEngineGmicAdapter"
-            kind "SharedLib"
-            language "C++"
-            dependson { "AfterNightEngine" }
-    end
-end
-
     -- The consumer runtime, referenced for its own suite and for the engine's fixture adapter, which runs on it.
 if _ACTION and _ACTION:find("^vs") then
     if _OPTIONS["cc"] == "msc" then
@@ -336,15 +316,6 @@ end
             linux_release = { "-lAfterNightShellObservatory", "-Wl,-rpath-link," .. kddockwidgetsLinuxLibdir },
             linux_debug = { "-lAfterNightShellObservatory_d", "-Wl,-rpath-link," .. kddockwidgetsLinuxLibdir },
             dependson = { "AfterNightShellObservatory" }
-        },
-        -- The optional G'MIC adapter, which the processes that run a G'MIC command reach; built with or without the
-        -- library, as AFTERNIGHT_GMIC says.
-        AfterNightEngineGmicAdapter = {
-            windows_release = { "AfterNightEngineGmicAdapter.lib" },
-            windows_debug = { "AfterNightEngineGmicAdapter_d.lib" },
-            linux_release = { "-lAfterNightEngineGmicAdapter" },
-            linux_debug = { "-lAfterNightEngineGmicAdapter_d" },
-            dependson = { "AfterNightEngineGmicAdapter" }
         }
     }
 
@@ -691,8 +662,7 @@ end
     -- dialogs.
     addIsolatedTestProject { name = "Test_ProcessesStretching" }
 
-    -- The spatial and noise processes, each driven through its own dialog, among them the six that run a G'MIC
-    -- command through the G'MIC adapter.
+    -- The spatial and noise processes, each driven through its own dialog.
     addIsolatedTestProject { name = "Test_ProcessesSpatial" }
 
     -- The mask, star and background processes and the helpers they share.
@@ -1438,19 +1408,6 @@ end
         windows_debug_links = { "AfterNightEnginePythonAdapter_d.lib" },
         linux_release_links = { "-lAfterNightEnginePythonAdapter" },
         linux_debug_links = { "-lAfterNightEnginePythonAdapter_d" } }
-
-    -- The optional G'MIC adapter. Its own suite for the reason the Python adapter's is its own: what
-    -- it covers is not part of the engine binary - the adapter's capability report, the image bridge
-    -- whose whole job is to refuse a layout the library cannot address, and, when a library is
-    -- present, the commands, the copies and the cancellation it owns. check_build_graph.py permits
-    -- the link here and nowhere else.
-    addEngineTestProject { name = "Test_EngineGmicAdapter", links_gtest = true,
-        additional_includedirs = { "../../src/AfterNightEngineGmicAdapter/include" },
-        additional_dependson = { "AfterNightEngineGmicAdapter" },
-        windows_release_links = { "AfterNightEngineGmicAdapter.lib" },
-        windows_debug_links = { "AfterNightEngineGmicAdapter_d.lib" },
-        linux_release_links = { "-lAfterNightEngineGmicAdapter" },
-        linux_debug_links = { "-lAfterNightEngineGmicAdapter_d" } }
 
     -- The opt-in OpenCL proof backend's suite, generated with the backend or not at all. What it covers
     -- is a real GPU behind the engine's device seam, reached through the checked facade exactly as the

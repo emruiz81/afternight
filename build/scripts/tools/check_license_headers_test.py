@@ -113,7 +113,7 @@ class ScopeTests(TreeCase):
         self.assertTrue(headers.held('src/AfterNightControls/stdafx.hpp'))
         self.assertTrue(headers.held('build/scripts/tools/check_build_graph.py'))
         self.assertTrue(headers.held('src/AfterNightEngine/src/kernels/reference/StackMethodRow.inl'))
-        self.assertFalse(headers.held('3rdparty/src/gmic/gmic.h'))
+        self.assertFalse(headers.held('3rdparty/src/verdigris/wobjectdefs.h'))
         self.assertFalse(headers.held('docs/dev/README.md'))
         self.assertFalse(headers.held('build/premake/afternight-pm5.lua'))
 

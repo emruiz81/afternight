@@ -171,10 +171,6 @@ jobs:
         shell: cmd
         run: build\scripts\msvc\01-create_project_files.bat
 
-      - name: Build 3rd party libraries
-        shell: cmd
-        run: build\scripts\msvc\03a-build_3rdparty_libs_release.bat
-
       - name: Deploy dependencies
         shell: cmd
         run: build\scripts\msvc\04a-deploy_deps_release.bat

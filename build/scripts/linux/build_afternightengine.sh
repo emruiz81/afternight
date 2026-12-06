@@ -87,11 +87,10 @@ fi
 
 pushd ../../make-linux
 make $MAKE_FORCE -j"$(nproc)" config="$MAKE_CONFIG" AfterNightEngine
-# The optional adapters are separate shared libraries that link the engine's published surface.
-# Nothing else links them, so building them here is how the loop keeps proving that the optional
-# seams still compile against the surface they borrow.
+# The optional adapter is a separate shared library that links the engine's published surface.
+# Nothing else links it, so building it here is how the loop keeps proving that the optional seam
+# still compiles against the surface it borrows.
 make $MAKE_FORCE -j"$(nproc)" config="$MAKE_CONFIG" AfterNightEnginePythonAdapter
-make $MAKE_FORCE -j"$(nproc)" config="$MAKE_CONFIG" AfterNightEngineGmicAdapter
 popd
 
 if [ "$WITH_TESTS" -eq 1 ]; then
@@ -128,7 +127,6 @@ if [ "$WITH_TESTS" -eq 1 ]; then
     make $MAKE_FORCE -j"$(nproc)" config="$MAKE_CONFIG" Test_EngineConsumerProbes
     make $MAKE_FORCE -j"$(nproc)" config="$MAKE_CONFIG" Test_EngineLibraryParity
     make $MAKE_FORCE -j"$(nproc)" config="$MAKE_CONFIG" Test_EnginePythonAdapter
-    make $MAKE_FORCE -j"$(nproc)" config="$MAKE_CONFIG" Test_EngineGmicAdapter
     # The fuzz targets, which are built by the same loop for the same reason the suites are:
     # they link the engine and nothing else, and a campaign whose targets stopped compiling
     # would otherwise be discovered only when somebody ran it.

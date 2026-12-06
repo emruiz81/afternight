@@ -15,11 +15,10 @@ visible in a build log:
    no source of another target, so it stays usable without the product.
 
 An optional adapter is a fourth kind of target and carries the same properties from the other
-side: `AfterNightEnginePythonAdapter` and `AfterNightEngineGmicAdapter` link the engine's
-published surface, the engine links neither them nor the libraries they adapt, and nothing links an
-adapter but its own suite and the consumers named here as having asked for it. That is what
+side: `AfterNightEnginePythonAdapter` links the engine's published surface, the engine links
+neither it nor the library it adapts, and nothing links the adapter but its own suite. That is what
 "optional" means in a build rather than in prose - a consumer that did not ask for Python does not
-acquire a Python dependency by linking this engine, and the same holds for G'MIC.
+acquire a Python dependency by linking this engine.
 
 An opt-in GPU backend is the same kind of target with the opposite default. It is generated only when
 a build asks for it by name, so a default tree has none and that absence is not a finding; when one is
@@ -170,7 +169,6 @@ EXPECTED_TEST_PROJECTS = (
     'Test_EngineCore',
     'Test_EngineFaults',
     'Test_EngineFixtureBridge',
-    'Test_EngineGmicAdapter',
     'Test_EngineImage',
     'Test_EngineImageOps',
     'Test_EngineInterop',
@@ -269,17 +267,7 @@ SHELL_FREE_PROJECTS = ('AfterNightExtensionHost', 'AfterNightExtensionHostLite')
 # link line. The value is the suite that tests the adapter, which is the one target that has to link
 # it.
 OPTIONAL_ADAPTER_SUITES = {
-    'AfterNightEngineGmicAdapter': 'Test_EngineGmicAdapter',
     'AfterNightEnginePythonAdapter': 'Test_EnginePythonAdapter',
-}
-
-# The targets besides its own suite that link an optional adapter because they asked for the library
-# it adapts, each named here on purpose so that a convenience link anywhere else still fails. The
-# product's processes library runs its G'MIC processes through the G'MIC adapter; the suite that holds
-# those processes reaches the adapter only through the library it links, so it is not named. A build
-# without the library still links the adapter, which then refuses every call by name.
-OPTIONAL_ADAPTER_CONSUMERS = {
-    'AfterNightEngineGmicAdapter': ('AfterNightProcesses',),
 }
 
 # The opt-in GPU backends, and the one suite each is allowed to be linked by. Unlike an adapter, a
@@ -412,7 +400,7 @@ def path_components(text):
 def references_directory(text, directory):
     """True when `text` is, or descends into, the directory named by the `directory` components.
 
-    Compares whole path components. A substring test would report `src/AfterNightEngineGmicAdapter`
+    Compares whole path components. A substring test would report `src/AfterNightEnginePythonAdapter`
     as a reference to `src/AfterNightEngine`, which is exactly the mistake this checker exists to
     avoid making about itself.
     """
@@ -1199,9 +1187,7 @@ def check_optional_adapters(workspace):
     """
     problems = []
     for adapter, suite in sorted(OPTIONAL_ADAPTER_SUITES.items()):
-        problems.extend(_check_optional_component(workspace, adapter, suite, 'adapter',
-                                                  'the library it adapts',
-                                                  OPTIONAL_ADAPTER_CONSUMERS.get(adapter, ())))
+        problems.extend(_check_optional_component(workspace, adapter, suite, 'adapter', 'the library it adapts'))
     return problems
 
 
@@ -1218,15 +1204,15 @@ def check_optional_backends(workspace):
     return problems
 
 
-def _check_optional_component(workspace, component, suite, kind, acquired, consumers=()):
-    """The two link rules of one optional component, which only its own suite and its named consumers may link."""
+def _check_optional_component(workspace, component, suite, kind, acquired):
+    """The two link rules of one optional component, which only its own suite may link."""
     problems = []
     target = workspace.targets.get(component)
     if target is not None and not links_project(target, ENGINE_PROJECT):
         problems.append('%s: %s does not link %s' % (workspace.label, component, ENGINE_PROJECT))
-    allowed = ' or '.join((suite,) + tuple(consumers))
+    allowed = suite
     for name in sorted(workspace.targets):
-        if name in (component, suite) or name in consumers:
+        if name in (component, suite):
             continue
         other = workspace.targets[name]
         if links_project(other, component):
@@ -1722,14 +1708,8 @@ def registry_findings(repo_root, trees):
     import consumer_targets
     registry = consumer_targets.read_registry(pathlib.Path(repo_root))
     problems = list(registry.problems)
-    kinds = {label: (relative, kind) for label, relative, kind in GENERATED_TREES}
     for label, workspaces in trees:
-        relative, kind = kinds[label]
-        loader = load_vs_workspace if kind == 'vs' else load_make_workspace
-        third = loader(os.path.join(repo_root, relative, '3rdparty'), '%s/3rdparty' % label, ())
-        extra = [third] if third is not None and third.targets else []
-        problems.extend(consumer_targets.generated_findings(registry, label, list(workspaces) + extra,
-                                                            pathlib.Path(repo_root)))
+        problems.extend(consumer_targets.generated_findings(registry, label, list(workspaces), pathlib.Path(repo_root)))
     return problems
 
 

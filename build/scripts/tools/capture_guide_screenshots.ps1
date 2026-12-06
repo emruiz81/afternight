@@ -2638,7 +2638,7 @@ try {
             Start-Sleep -Milliseconds 600
         }
 
-        # A preview that takes long - a G'MIC filter on one thread - is given -HoldSeconds before the picture.
+        # A preview that takes long is given -HoldSeconds before the picture.
         if ($HoldSeconds -gt 0 -and -not $shot.prepare) {
             $shots.Note("holding $HoldSeconds s for the task to finish its work")
             Start-Sleep -Seconds $HoldSeconds

@@ -76,7 +76,7 @@ Name: "english"; MessagesFile: "compiler:Default.isl"
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked
 
 [Files]
-; The deployed directory is the product: the engine and its G'MIC adapter, the private RAW runtime the engine
+; The deployed directory is the product: the engine, the private RAW runtime the engine
 ; imports, AfterNightPlatform (the logger and the crash handler every binary loads), the consumer runtime, the
 ; libraries, the application, both extension hosts, the command-line tool, the runtime backend, the style plugin and
 ; the crash handler process. Development builds also leave beside it the engine's build record, the test, fuzz,

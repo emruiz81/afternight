@@ -606,8 +606,8 @@ library zstd
 # Libraries only an optional module or a suite acquires
 #
 # None of these is inside the engine, and that is the property each of them is here to keep. A
-# consumer that links AfterNightEngine acquires no Python runtime, no G'MIC interpreter, no GPU
-# SDK and no test framework, which build/scripts/tools/check_build_graph.py and
+# consumer that links AfterNightEngine acquires no Python runtime, no GPU SDK and no test
+# framework, which build/scripts/tools/check_build_graph.py and
 # build/scripts/tools/check_gpu_backend_optionality.py enforce from the other side.
 # =============================================================================================
 
@@ -633,42 +633,6 @@ library python
                 against it without a Python toolchain
     targets     AfterNightEnginePythonAdapter
     links       python314, python3.14
-
-library gmic
-    role        The image-processing interpreter the optional G'MIC adapter puts behind this engine's
-                vocabulary.
-    kind        vendored
-    linkage     shared
-    version     3.5.4, from the `gmic_version` constant in the vendored header
-    source      3rdparty/src/gmic, built as the `cgmic` project; only the library's C bridge is compiled
-                against, which is why the adapter's include root is the vendored source directory and not
-                the interpreter's own header directory. The copy is not upstream's. `gmic_libc` carries two
-                local changes: an `output_capacity` field the caller states, on which the bridge exports
-                nothing when a command left more images than the caller reserved room for, so its own list
-                releases them rather than writing past the caller's array, and `refuse_unfit_names`, on
-                which it copies back no image whose name its field cannot hold. The interpreter carries two
-                repairs the address sanitizer found: CImg's formatting on Microsoft's runtime declares its
-                own `_vsnprintf` ahead of `_snprintf`, which otherwise called the runtime's and left a
-                truncated string unterminated, and `pass` shares a parent's buffer only when the shared
-                state is asked for, since a `foreach` that moved the image owning it freed it under the
-                passed copy. `gmic_afternight_patch_level` reports 3 for all four, and the adapter refuses
-                a bridge below it, so a `cgmic.dll` built before a change fails to load rather than
-                carrying what it repaired
-    upstream    https://gmic.eu
-    license     CeCILL-2.1 OR CeCILL-C, at the user's choice; CeCILL-2.1 is compatible with the GNU GPL
-    security    Upstream releases at gmic.eu; the copy is pinned by being in this repository rather than
-                resolved at build time, so an update carries the four local changes forward or reintroduces
-                the write past the caller's array, the unbounded name copy, the unterminated title and the
-                read of a freed buffer they repair
-    build       build/premake/afternight-3rdparty-pm5.lua builds project `cgmic`;
-                build/scripts/msvc/03a-build_3rdparty_libs_release.bat and its Linux counterpart run it
-    deploy      build/scripts/msvc/04a-deploy_deps_release.bat copies 3rdparty/bin/msvc/release/*.dll, which
-                is cgmic.dll among them; the adapter itself never reaches an installer payload
-    artifacts   3rdparty/bin/msvc/release/*.dll
-    boundary    include group `gmic`, allowed inside src/AfterNightEngineGmicAdapter alone; the
-                adapter's own published surface carries no G'MIC type
-    targets     AfterNightEngineGmicAdapter
-    links       cgmic
 
 library opencl
     role        The headers and loader the opt-in GPU proof backend compiles and links against.

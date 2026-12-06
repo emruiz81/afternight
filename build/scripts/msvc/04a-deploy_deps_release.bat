@@ -9,10 +9,6 @@ if not defined AFTERNIGHT_VCPKG_TRIPLET set "AFTERNIGHT_VCPKG_TRIPLET=x64-window
 
 python "%~dp0..\tools\deploy_raw_deps.py" --config release
 if errorlevel 1 exit /b 1
-echo ****************Deploying MSVC 3rdparty deps****************
-
-xcopy /Y /E ..\..\..\3rdparty\bin\msvc\release\*.dll ..\..\..\bin\msvc\release\
-
 echo ****************Deploying MSVC vcpkg deps****************
 REM Every library the binaries import is required: a copy that finds no file - a port the triplet does not
 REM hold - fails the step here rather than the first program that loads it.
@@ -41,7 +37,6 @@ xcopy /Y ..\..\..\vcpkg\installed\%AFTERNIGHT_VCPKG_TRIPLET%\bin\intl-8.dll ..\.
 xcopy /Y ..\..\..\vcpkg\installed\%AFTERNIGHT_VCPKG_TRIPLET%\bin\iconv-2.dll ..\..\..\bin\msvc\release\ || exit /b 1
 xcopy /Y ..\..\..\vcpkg\installed\%AFTERNIGHT_VCPKG_TRIPLET%\bin\gslcblas.dll ..\..\..\bin\msvc\release\ || exit /b 1
 xcopy /Y ..\..\..\vcpkg\installed\%AFTERNIGHT_VCPKG_TRIPLET%\bin\gsl.dll ..\..\..\bin\msvc\release\ || exit /b 1
-xcopy /Y ..\..\..\vcpkg\installed\%AFTERNIGHT_VCPKG_TRIPLET%\bin\fftw3.dll ..\..\..\bin\msvc\release\ || exit /b 1
 xcopy /Y ..\..\..\vcpkg\installed\%AFTERNIGHT_VCPKG_TRIPLET%\bin\fftw3f.dll ..\..\..\bin\msvc\release\ || exit /b 1
 xcopy /Y ..\..\..\vcpkg\installed\%AFTERNIGHT_VCPKG_TRIPLET%\bin\exiv2.dll ..\..\..\bin\msvc\release\ || exit /b 1
 xcopy /Y ..\..\..\vcpkg\installed\%AFTERNIGHT_VCPKG_TRIPLET%\bin\deflate.dll ..\..\..\bin\msvc\release\ || exit /b 1
@@ -99,9 +94,6 @@ if not defined AFTERNIGHT_VC_CRT (
 for %%F in (vcruntime140.dll vcruntime140_1.dll msvcp140.dll msvcp140_1.dll msvcp140_2.dll msvcp140_atomic_wait.dll) do (
     xcopy /Y "%AFTERNIGHT_VC_CRT%\%%F" ..\..\..\bin\msvc\release\ || exit /b 1
 )
-
-echo ****************Deploying MSVC Scripts****************
-xcopy /Y /I /C /E ..\..\..\scripts ..\..\..\bin\msvc\release\scripts
 
 echo ****************Creating MSVC dirs****************
 mkdir ..\..\..\bin\msvc\release\accessiblebridge 2>NUL

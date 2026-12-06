@@ -1533,8 +1533,7 @@ the page writes what the window writes, sample for sample, with no progress wind
 ### The library and its suites
 
 `AfterNightProcesses` (registry class `engine`) compiles every unit of `src/AfterNightProcesses/` - the launcher's
-entry points among them - and links the Controls library, the consumer runtime, the engine and the G'MIC adapter, which
-`check_build_graph.py` lets it alone link besides the adapter's own suite. Every Processes suite - the
+entry points among them - and links the Controls library, the consumer runtime and the engine. Every Processes suite - the
 `Test_Processes<Family>` lists, `Test_ImageIntegration` and `Test_ProcessFramework` - compiles its own cases and links
 the library, so a class or free function a case calls carries `AFTERNIGHTPROCESSES_API`, and no list compiles a
 production unit or a stand-in for one: each test runs the library the application links. Only what a caller uses is

@@ -10,7 +10,7 @@ excludes cannot pass for the active set.
 
 `build` checks the generated tree against the registry first and stops on any finding, then builds the active
 targets of the main workspace, and with `--tests` of the test workspace, in dependency order: one `make` per
-workspace on Linux, one `msbuild` per solution on Windows. The third-party workspace is the numbered `03*` scripts'.
+workspace on Linux, one `msbuild` per solution on Windows.
 
 `deploy` copies a package profile's targets, or the named ones, from the configuration's output directory into a
 clean deployment directory - `deploy/<profile or targets>/<toolchain>/<configuration>` unless one is named - with
@@ -24,11 +24,12 @@ satisfy a deployed binary.
 holds the engine its class excludes and, for a deployment directory, a file that differs from its record or that the
 record does not name. What a generated tree no longer produces at all is `check_deployed_runtimes.py`'s finding.
 
-`invalidate` removes every staged output of a retired target - its binary in both configurations' spellings, its
-symbols, its import library and export file - from each configuration's output directory and each toolchain's
-library directory, so what it built before cannot pass for current, and the project files an earlier generation
-wrote for it, which the generator does not know by name and Premake never deletes. Generating the projects runs it,
-and `build` runs it before it builds.
+`invalidate` removes every staged output of a retired target - its binary in both configurations' spellings, a
+shared library's versioned Linux spellings, its symbols, its import library and export file - from each
+configuration's output directory and each toolchain's library directory, so what it built before cannot pass for
+current, and the project files an earlier generation wrote for it, which the generator does not know by name and
+Premake never deletes. It removes as well a file a deployment once copied beside the binaries and no deployment copies
+any more. Generating the projects runs it, and `build` runs it before it builds.
 
 Imports are read with llvm-readobj, through `binary_imports.py`, as the isolation and payload checks read them.
 
@@ -281,12 +282,24 @@ WINDOWS_STAGED_SUFFIXES = ('.exe', '.dll', '.pdb', '.lib', '.exp', '.ilk')
 # one, the fixture suite named after the development engine was renamed Test_FixtureEngine and the runner comparing the
 # two engines went; a clone generated before keeps their projects, which the build refuses, and their binaries, which
 # the runners would execute. The classic shell's library and its suite went with the classic shell: the library left
-# in place would be shipped by a packager sweeping the directory, and the suite run as a current one.
-RETIRED_TARGETS = ('AfterNightEngineBenchCompare', 'AfterNightShellClassic', 'Test_FixtureNext', 'Test_ShellClassic',
-                   'cfitsio', 'libxisf', 'pthreads')
+# in place would be shipped by a packager sweeping the directory, and the suite run as a current one. G'MIC - the
+# library `cgmic`, the last target of the 3rdparty workspace, which went with it - its adapter and the adapter's suite
+# went when no process ran a G'MIC command, and with them the double-precision FFTW, deployed from vcpkg for the
+# library alone: each left in place would be shipped, and the suite run.
+RETIRED_TARGETS = ('AfterNightEngineBenchCompare', 'AfterNightEngineGmicAdapter', 'AfterNightShellClassic',
+                   'Test_EngineGmicAdapter', 'Test_FixtureNext', 'Test_ShellClassic', 'cfitsio', 'cgmic', 'fftw3',
+                   'libxisf', 'pthreads')
 
 # The names a retired target's binaries took when they were not its own, as `output` and `debug` gave them.
-RETIRED_OUTPUT_NAMES = {'cfitsio': ('cfitsio',), 'libxisf': ('xisf', 'xisfd'), 'pthreads': ('pthreadVC3', 'pthreadVC3d')}
+RETIRED_OUTPUT_NAMES = {'cfitsio': ('cfitsio',), 'cgmic': ('cgmic', 'cgmicd'), 'fftw3': ('fftw3',),
+                        'libxisf': ('xisf', 'xisfd'), 'pthreads': ('pthreadVC3', 'pthreadVC3d')}
+
+
+# Files a deployment copied beside the binaries that no deployment copies any more, by their path below a
+# configuration's output directory. The repository's scripts folder held one file, a filter collection of G'MIC that no
+# process read, and every deployment copied the folder beside the product until it went with G'MIC; left in place, a
+# packager sweeping the directory would ship it.
+RETIRED_DEPLOYED_FILES = ('scripts/arto_huotari.gmic',)
 
 
 def retired_targets(registry) -> list[str]:
@@ -304,9 +317,17 @@ def retired_staged_names(name: str) -> set[str]:
     return names
 
 
+def retired_versioned_prefixes(name: str) -> tuple[str, ...]:
+    """The start of a retired shared library's versioned Linux spellings - `libfftw3.so.3`, `libfftw3.so.3.6.10` -
+    which a deployment copies under the soname and the real name beside the bare one. The dot after `.so` keeps
+    another library whose name begins the same - `libfftw3f.so.3` - out of it."""
+    return tuple('lib' + stem + '.so.' for stem in RETIRED_OUTPUT_NAMES.get(name, (name, name + '_d')))
+
+
 def _staged_directories(repo_root: pathlib.Path) -> list[pathlib.Path]:
     """Each toolchain's configuration output directories under `bin`, each toolchain's library directory, and the
-    configuration directories the 3rdparty workspace stages its libraries and import libraries in."""
+    configuration directories the 3rdparty workspace staged its libraries and import libraries in, which a host that
+    built it still holds."""
     directories = []
     for base, nested in (('bin', ('release', 'debug')), ('lib', ('',)),
                          ('3rdparty/bin', ('release', 'debug')), ('3rdparty/lib', ('release', 'debug'))):
@@ -329,15 +350,26 @@ def invalidate(repo_root, dry_run: bool = False) -> list[pathlib.Path]:
     repo_root = pathlib.Path(repo_root)
     registry = consumer_targets.read_registry(repo_root)
     names = set()
+    prefixes: tuple[str, ...] = ()
     for name in retired_targets(registry):
         names |= retired_staged_names(name)
+        prefixes += retired_versioned_prefixes(name)
     removed = []
     for directory in _staged_directories(repo_root):
         for path in sorted(directory.rglob('*')):
-            if path.name in names and path.is_file() and 'PythonLib' not in path.relative_to(directory).parts:
+            if ((path.name in names or path.name.startswith(prefixes)) and path.is_file()
+                    and 'PythonLib' not in path.relative_to(directory).parts):
                 removed.append(path)
                 if not dry_run:
                     path.unlink()
+        for relative in RETIRED_DEPLOYED_FILES:
+            path = directory / relative
+            if path.is_file():
+                removed.append(path)
+                if not dry_run:
+                    path.unlink()
+                    if not any(path.parent.iterdir()):
+                        path.parent.rmdir()
     return removed
 
 

@@ -78,7 +78,7 @@ STATUSES = ('open', 'repaired', 'not-applicable', 'accepted')
 # A finding at one of these severities is resolved only by a repair or by showing it cannot happen here.
 BLOCKING = ('critical', 'high')
 RESOLVED = ('repaired', 'not-applicable')
-COMPONENTS = ('engine', 'python-adapter', 'gmic-adapter', 'opencl-backend', 'tests', 'tooling')
+COMPONENTS = ('engine', 'python-adapter', 'opencl-backend', 'tests', 'tooling')
 
 DATE = re.compile(r'^\d{4}-\d{2}-\d{2}$')
 ADVISORY = re.compile(r'^[A-Z][A-Z0-9]*-[0-9A-Za-z][0-9A-Za-z-]*$')

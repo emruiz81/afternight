@@ -7,7 +7,7 @@ register is a file and a checker, not this page; this page says how to read them
 ## The register
 
 `build/scripts/tools/dependencies.txt` records every third-party library and every ported subsystem
-this side of the workspace retains - the engine, its two adapters, the opt-in device backend, the
+this side of the workspace retains - the engine, its adapter, the opt-in device backend, the
 suites that link them and the benchmark layer - with eight facts for each: the version, where it comes
 from, its licence, its upstream, where its security advisories are published, who builds it, who
 deploys it, and its **boundary**: the one place in the tree it may appear.
@@ -36,7 +36,6 @@ Python and never touches a GPU from acquiring any of those toolchains.
 | GSL | `interop/gsl` | One function: the inverse Student-t distribution the rejection estimators need |
 | nlohmann-json | `interop/json` | The persisted star-profile and colour-calibration JSON documents |
 | Python | the Python adapter's own directory | The optional Python adapter |
-| G'MIC | the G'MIC adapter's own directory | The optional G'MIC adapter |
 | A GPU SDK | the opt-in device backend, and `backends/gpu` | Nothing that ships |
 
 Thirteen more are included by no source of this engine and linked anyway, behind a library that does
@@ -62,24 +61,28 @@ handler, or when a library already in the build or an engine kernel does better;
 nothing comparable exists or where replacing it would change results for no benefit. One function
 remains, the inverse Student-t distribution; the engine computes its Akima interpolation itself.
 
-## The optional adapters
+## The optional adapter
 
-Python and G'MIC are not engine dependencies at all. Each is reached through a separate shared
-library - `AfterNightEnginePythonAdapter`, `AfterNightEngineGmicAdapter` - that links the
-engine's published surface and one external library, while the engine links neither. An adapter's
-own published surface includes nothing of its library either, so a consumer compiles against it
-without that toolchain.
+Python is not an engine dependency at all. It is reached through a separate shared library,
+`AfterNightEnginePythonAdapter`, that links the engine's published surface and the Python runtime,
+while the engine links neither. The adapter's own published surface includes nothing of Python
+either, so a consumer compiles against it without that toolchain.
 
-Generating with `AFTERNIGHT_PYTHON=0` or `AFTERNIGHT_GMIC=0` builds the adapter with no library: it
-reports itself absent (`pythonAdapterCapabilities`, `gmicAdapterCapabilities`) and refuses every call
-by name. Both configurations of each adapter are built and tested. Each adapter is linked by its own
-suite, `Test_EnginePythonAdapter` or `Test_EngineGmicAdapter`, and otherwise only by a target that
-asks for the library it adapts - `AfterNightProcesses`, for its G'MIC processes - and
-`check_build_graph.py` enforces it. The G'MIC adapter runs each call on its own 8 MiB thread, because
-G'MIC's standard library filters overflow a default 1 MiB Windows stack. Each adapter holds a lease on
-its engine context, so a context with a live interpreter or session refuses to shut down rather than
-release what the library still uses; and no engine operation calls an adapter, so the engine behaves
-the same whichever adapters are installed.
+Generating with `AFTERNIGHT_PYTHON=0` builds the adapter with no runtime: it reports itself absent
+(`pythonAdapterCapabilities`) and refuses every call by name. Both configurations are built and
+tested. The adapter is linked by its own suite, `Test_EnginePythonAdapter`, and by nothing else, and
+`check_build_graph.py` enforces it. It holds a lease on its engine context, so a context with a live
+interpreter refuses to shut down rather than release what the runtime still uses; and no engine
+operation calls the adapter, so the engine behaves the same whether it is installed or not.
+
+The product's processes are computed by the engine, and the one optional adapter is Python's. Until
+AfterNight 2.0 a second adapter put an image-processing interpreter behind six processes, which it
+built from a vendored copy in a third-party workspace of its own. Five of the processes were retired
+for the engine-computed ones that do their work, and Local Contrast Enhancement became the engine's
+asymmetric unsharp mask ([LOCAL_CONTRAST_PROVENANCE.md](../LOCAL_CONTRAST_PROVENANCE.md) credits the
+filter it derives from); the adapter, its suite, the library, the build step that built it and the
+double-precision FFTW deployed for it alone went with them, so that no build, check or installer
+keeps a library no process calls.
 
 ## Versions, reported by the engine itself
 

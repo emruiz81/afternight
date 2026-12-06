@@ -447,14 +447,14 @@ class ExternalLibraryTests(EngineTreeCase):
         self.assertRejected('the image layer may not include platform')
 
     def test_no_engine_layer_may_start_a_thread_of_its_own(self):
-        # The engine's parallel work goes through its task scheduler, so the thread header is a
-        # declared group that no engine layer takes.
+        # The engine's parallel work goes through its task scheduler, and the operating system's
+        # thread API is no library this engine declares.
         self.private_file('runtime/Scheduler.cpp', '#include <pthread.h>\n')
-        self.assertRejected('the runtime layer may not include threads')
+        self.assertRejected('<pthread.h> is neither a standard header nor a library this engine declares')
 
     def test_the_io_platform_allowance_does_not_include_threads(self):
         self.private_file('io/output/FileSystem.cpp', '#include <pthread.h>\n')
-        self.assertRejected('the io layer may not include threads')
+        self.assertRejected('<pthread.h> is neither a standard header nor a library this engine declares')
 
     def test_an_undeclared_library_is_refused(self):
         self.private_file('runtime/Scheduler.cpp', '#include <mystery/thing.h>\n')
@@ -552,7 +552,6 @@ class RepositoryTests(unittest.TestCase):
 # with no entry here is an adapter whose rules nothing proves, which is why the cases assert the
 # table covers the adapters.
 ADAPTED_LIBRARY_HEADERS = {
-    'gmic': 'gmic/gmic_libc.h',
     'gpu': 'CL/cl.h',
     'python': 'Python.h',
 }
@@ -642,36 +641,17 @@ class OptionalAdapterCases:
         self.assertRejected('belongs to %s' % self.adapter.name)
 
 
-class GmicAdapterTests(OptionalAdapterCases, EngineTreeCase):
-    """The optional G'MIC adapter's rules."""
-
-    LIBRARY = 'gmic'
-
-    def test_the_implementation_may_start_a_thread_with_a_stated_stack(self):
-        # The library's interpreter needs more stack than a default Windows thread has, and
-        # std::thread cannot state a size, so this adapter's implementation reaches the operating
-        # system's thread API for the one call that can.
-        self.adapter_public('Adapter.h')
-        self.adapter_private('CallThread.cpp',
-                             self.own_header() + '#include <Windows.h>\n#include <process.h>\n#include <pthread.h>\n')
-        self.assertClean()
-
-    def test_the_published_surface_may_not_name_a_thread_header(self):
-        self.adapter_public('Adapter.h', '#include <pthread.h>\n')
-        self.assertRejected('carries no operating-system header')
-
-
 class PythonAdapterTests(OptionalAdapterCases, EngineTreeCase):
     """The optional Python adapter's rules."""
 
     LIBRARY = 'python'
 
     def test_the_implementation_may_not_include_a_thread_header(self):
-        # The thread allowance belongs to the adapter whose library needs a stated stack, not to
-        # every adapter.
+        # The operating system's thread API is no component's: its work runs on threads the engine's task
+        # scheduler or the standard library starts.
         self.adapter_public('Adapter.h')
         self.adapter_private('Adapter.cpp', self.own_header() + '#include <pthread.h>\n')
-        self.assertRejected('this adapter declares python and nothing else')
+        self.assertRejected('is neither a standard header nor part of this adapter or the engine')
 
     def test_the_implementation_may_not_include_a_gpu_sdk_header(self):
         # A GPU SDK is the opt-in backend's library and nobody else's, whichever tree reaches for it.
@@ -697,10 +677,10 @@ class OpenClBackendTests(OptionalAdapterCases, EngineTreeCase):
         self.assertRejected('carries no operating-system header')
 
     def test_the_implementation_may_not_include_a_thread_header(self):
-        # Its worker is a std::thread; the stated-stack allowance belongs to the G'MIC adapter alone.
+        # Its worker is a std::thread, and the operating system's thread API is no component's.
         self.adapter_public('Adapter.h')
         self.adapter_private('Adapter.cpp', self.own_header() + '#include <pthread.h>\n')
-        self.assertRejected('this backend declares gpu and nothing else')
+        self.assertRejected('is neither a standard header nor part of this backend or the engine')
 
     def test_the_backend_is_named_as_a_backend_in_what_it_is_refused(self):
         self.assertEqual(self.adapter.kind, 'backend')
@@ -713,7 +693,7 @@ class AdapterTableTests(unittest.TestCase):
     def test_every_adapter_has_a_library_header_and_a_case_class(self):
         declared = {adapter.library for adapter in layers.OPTIONAL_COMPONENTS}
         self.assertEqual(declared, set(ADAPTED_LIBRARY_HEADERS))
-        covered = {case.LIBRARY for case in (GmicAdapterTests, OpenClBackendTests, PythonAdapterTests)}
+        covered = {case.LIBRARY for case in (OpenClBackendTests, PythonAdapterTests)}
         self.assertEqual(declared, covered)
         self.assertNotIn(FOREIGN_LIBRARY_HEADER, ADAPTED_LIBRARY_HEADERS.values())
 

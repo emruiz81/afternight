@@ -1,4 +1,4 @@
-version 1.8.0 5
+version 2.0.0 6
 joining 2
 api engine Algorithms/Astrometry/AstrometryHints.h an [[nodiscard]] AFTERNIGHTENGINE_API OpticalHints readOpticalHints(std::span<const CodecCard> cards) noexcept
 api engine Algorithms/Astrometry/AstrometryHints.h an [[nodiscard]] AFTERNIGHTENGINE_API PointingKeywords pointingCardKeywords(PointingCards cards) noexcept
@@ -1646,21 +1646,6 @@ api engine Runtime/TaskScheduler.h an [[nodiscard]] AFTERNIGHTENGINE_API std::ui
 api engine Runtime/TaskScheduler.h an [[nodiscard]] AFTERNIGHTENGINE_API std::uint64_t chooseGrainSize(std::uint64_t itemCount, const TaskCost& cost, std::uint32_t concurrency) noexcept
 api engine Runtime/TaskScheduler.h an [[nodiscard]] AFTERNIGHTENGINE_API std::uint64_t deterministicChunkCount(std::uint64_t itemCount, const TaskCost& cost) noexcept
 api engine Runtime/TraceSink.h an [[nodiscard]] AFTERNIGHTENGINE_API const char* traceEventKindName(TraceEventKind kind) noexcept
-api gmic-adapter GmicAdapterCapabilities.h an [[nodiscard]] AFTERNIGHTENGINEGMICADAPTER_API GmicAdapterCapabilities gmicAdapterCapabilities() noexcept
-api gmic-adapter GmicAdapterCapabilities.h an [[nodiscard]] AFTERNIGHTENGINEGMICADAPTER_API GmicAdapterReason gmicAdapterReason(const Status& status) noexcept
-api gmic-adapter GmicAdapterCapabilities.h an [[nodiscard]] AFTERNIGHTENGINEGMICADAPTER_API const char* gmicAdapterReasonName(GmicAdapterReason reason) noexcept
-api gmic-adapter GmicAdapterCapabilities.h an [[nodiscard]] AFTERNIGHTENGINEGMICADAPTER_API const char* gmicAdapterStateName(GmicAdapterState state) noexcept
-api gmic-adapter GmicImageBridge.h an [[nodiscard]] AFTERNIGHTENGINEGMICADAPTER_API std::optional<ImageLayout> gmicResultLayout(const GmicImageDescription& description, const EngineLimits& limits) noexcept
-api gmic-adapter GmicRuntimeAdapter.h an::GmicRuntimeAdapter AFTERNIGHTENGINEGMICADAPTER_API GmicRuntimeAdapter& operator=(GmicRuntimeAdapter&& other) noexcept
-api gmic-adapter GmicRuntimeAdapter.h an::GmicRuntimeAdapter AFTERNIGHTENGINEGMICADAPTER_API ~GmicRuntimeAdapter()
-api gmic-adapter GmicRuntimeAdapter.h an::GmicRuntimeAdapter [[nodiscard]] AFTERNIGHTENGINEGMICADAPTER_API GmicAdapterCapabilities capabilities() const noexcept
-api gmic-adapter GmicRuntimeAdapter.h an::GmicRuntimeAdapter [[nodiscard]] AFTERNIGHTENGINEGMICADAPTER_API GmicCallCounters counters() const noexcept
-api gmic-adapter GmicRuntimeAdapter.h an::GmicRuntimeAdapter [[nodiscard]] AFTERNIGHTENGINEGMICADAPTER_API Result<RawFrame> run(const ExecutionContext& execution, const GmicImageCall& call)
-api gmic-adapter GmicRuntimeAdapter.h an::GmicRuntimeAdapter [[nodiscard]] AFTERNIGHTENGINEGMICADAPTER_API Status execute(const ExecutionContext& execution, std::string_view command)
-api gmic-adapter GmicRuntimeAdapter.h an::GmicRuntimeAdapter [[nodiscard]] AFTERNIGHTENGINEGMICADAPTER_API Status shutdown()
-api gmic-adapter GmicRuntimeAdapter.h an::GmicRuntimeAdapter [[nodiscard]] AFTERNIGHTENGINEGMICADAPTER_API std::uint64_t callsInFlight() const noexcept
-api gmic-adapter GmicRuntimeAdapter.h an::GmicRuntimeAdapter [[nodiscard]] AFTERNIGHTENGINEGMICADAPTER_API std::uint64_t engineContextId() const noexcept
-api gmic-adapter GmicRuntimeAdapter.h an::GmicRuntimeAdapter [[nodiscard]] static AFTERNIGHTENGINEGMICADAPTER_API Result<GmicRuntimeAdapter> create(const EngineContext& engine, const GmicRuntimeOptions& options)
 api python-adapter PythonAdapterCapabilities.h an [[nodiscard]] AFTERNIGHTENGINEPYTHONADAPTER_API PythonAdapterCapabilities pythonAdapterCapabilities() noexcept
 api python-adapter PythonAdapterCapabilities.h an [[nodiscard]] AFTERNIGHTENGINEPYTHONADAPTER_API PythonAdapterReason pythonAdapterReason(const Status& status) noexcept
 api python-adapter PythonAdapterCapabilities.h an [[nodiscard]] AFTERNIGHTENGINEPYTHONADAPTER_API const char* pythonAdapterReasonName(PythonAdapterReason reason) noexcept
@@ -2043,11 +2028,6 @@ enum engine Runtime/ExecutionPolicy.h an::BackendFallback Allowed Forbidden
 enum engine Runtime/ExecutionPolicy.h an::ComputeBackend Automatic Reference Cpu Gpu
 enum engine Runtime/ExecutionPolicy.h an::ReductionDeterminism DecisionFeeding All
 enum engine Runtime/TraceSink.h an::TraceEventKind Instant SpanBegin SpanEnd Counter
-enum gmic-adapter GmicAdapterCapabilities.h an::GmicAdapterReason None LibraryNotCompiledIn LibraryProbeFailed OptionsRejected AdapterShutDown CallInFlight CommandEmpty CommandFailed Interrupted BufferBridgeRefused SourceNotShareable ResultMissing ResultImageCountUnexpected ResultGeometryRejected ResultFormatUnexpected ResultNameOverflowed CallThreadNotStarted
-enum gmic-adapter GmicAdapterCapabilities.h an::GmicAdapterState Absent Available Loaded FailedToLoad
-enum gmic-adapter GmicImageBridge.h an::GmicPixelFormat Float32=0 UInt8=1
-enum gmic-adapter GmicRuntimeAdapter.h an::GmicCancellationPolicy AtBoundary DuringCall
-enum gmic-adapter GmicRuntimeAdapter.h an::GmicSourceSharing Copy Share
 enum python-adapter PythonAdapterCapabilities.h an::PythonAdapterReason None RuntimeNotCompiledIn ForeignInterpreterActive AdapterAlreadyActive InterpreterStartupFailed InterpreterConfigurationRejected AdapterShutDown CallInFlight PythonExceptionRaised PythonInterrupted ModuleNotFound AttributeNotFound NotCallable BufferBridgeRefused BufferPermissionMismatch UnexpectedResult
 enum python-adapter PythonAdapterCapabilities.h an::PythonAdapterState Absent Available Loaded FailedToLoad
 enum python-adapter PythonBufferBridge.h an::PythonBufferFormat UInt8 Int8 UInt16 Int16 UInt32 Int32 Float32 Float64
@@ -2233,7 +2213,7 @@ header engine Core/ImageLayout.h 19a9142333de7498
 header engine Core/LibraryInfo.h 1bfecceb973c07f1
 header engine Core/Result.h e0327ad962e10e4b
 header engine Core/Status.h a843439f21221219
-header engine Core/Version.h 1a1d5b0a919dff55
+header engine Core/Version.h 47d014ea9424d8d4
 header engine IO/ArtifactIdentity.h 66c96b929d36b24e
 header engine IO/AviSequence.h 595917f483188e5e
 header engine IO/CodecCapabilities.h daadf4c45a2db525
@@ -2336,10 +2316,6 @@ header engine Runtime/ProgressSink.h d5c793aa6c5b63db
 header engine Runtime/ScratchArena.h ae531c4d323d8ba9
 header engine Runtime/TaskScheduler.h b150a67b71a31522
 header engine Runtime/TraceSink.h 3076adffe0c38908
-header gmic-adapter Api.h e3b0c44298fc1c14
-header gmic-adapter GmicAdapterCapabilities.h 9c5b756609b40751
-header gmic-adapter GmicImageBridge.h ad27f83d01b1e5dc
-header gmic-adapter GmicRuntimeAdapter.h 4c256034bff80ed7
 header python-adapter Api.h e3b0c44298fc1c14
 header python-adapter PythonAdapterCapabilities.h 8ba3fd304887c5c4
 header python-adapter PythonBufferBridge.h a84588c83bf4890b
@@ -6940,43 +6916,6 @@ member engine Runtime/TraceSink.h an::TraceEvent#004 const char* category =
 member engine Runtime/TraceSink.h an::TraceEvent#005 const char* name =
 member engine Runtime/TraceSink.h an::TraceEvent#006 double value = 0.0
 member engine Runtime/TraceSink.h an::TraceEvent#007 const char* unit =
-member gmic-adapter GmicAdapterCapabilities.h an::GmicAdapterCapabilities#000 GmicAdapterState state = GmicAdapterState::Absent
-member gmic-adapter GmicAdapterCapabilities.h an::GmicAdapterCapabilities#001 bool libraryCompiledIn = false
-member gmic-adapter GmicAdapterCapabilities.h an::GmicAdapterCapabilities#002 bool probed = false
-member gmic-adapter GmicAdapterCapabilities.h an::GmicAdapterCapabilities#003 std::uint64_t openSessions = 0u
-member gmic-adapter GmicAdapterCapabilities.h an::GmicAdapterCapabilities#004 std::uint64_t callsInFlight = 0u
-member gmic-adapter GmicAdapterCapabilities.h an::GmicAdapterCapabilities#005 ErrorCode loadFailure = ErrorCode::Ok
-member gmic-adapter GmicAdapterCapabilities.h an::GmicAdapterCapabilities#006 GmicAdapterReason loadReason = GmicAdapterReason::None
-member gmic-adapter GmicImageBridge.h an::GmicImageDescription#000 void* data
-member gmic-adapter GmicImageBridge.h an::GmicImageDescription#001 std::uint32_t width
-member gmic-adapter GmicImageBridge.h an::GmicImageDescription#002 std::uint32_t height
-member gmic-adapter GmicImageBridge.h an::GmicImageDescription#003 std::uint32_t depth
-member gmic-adapter GmicImageBridge.h an::GmicImageDescription#004 std::uint32_t spectrum
-member gmic-adapter GmicImageBridge.h an::GmicImageDescription#005 bool interleaved
-member gmic-adapter GmicImageBridge.h an::GmicImageDescription#006 GmicPixelFormat format
-member gmic-adapter GmicImageBridge.h an::GmicImageDescription#007 bool readOnly
-member gmic-adapter GmicRuntimeAdapter.h an::GmicCallCounters#000 std::uint64_t calls = 0u
-member gmic-adapter GmicRuntimeAdapter.h an::GmicCallCounters#001 std::uint64_t sharedBytes = 0u
-member gmic-adapter GmicRuntimeAdapter.h an::GmicCallCounters#002 std::uint64_t copiedIntoLibraryBytes = 0u
-member gmic-adapter GmicRuntimeAdapter.h an::GmicCallCounters#003 std::uint64_t libraryResultBytes = 0u
-member gmic-adapter GmicRuntimeAdapter.h an::GmicCallCounters#004 std::uint64_t peakLibraryResultBytes = 0u
-member gmic-adapter GmicRuntimeAdapter.h an::GmicCallCounters#005 std::uint64_t bridgeRefusals = 0u
-member gmic-adapter GmicRuntimeAdapter.h an::GmicCallCounters#006 std::uint64_t cancellations = 0u
-member gmic-adapter GmicRuntimeAdapter.h an::GmicCallCounters#007 std::uint64_t commandFailures = 0u
-member gmic-adapter GmicRuntimeAdapter.h an::GmicImageCall#000 std::string_view command
-member gmic-adapter GmicRuntimeAdapter.h an::GmicImageCall#001 std::string_view imageName {}
-member gmic-adapter GmicRuntimeAdapter.h an::GmicImageCall#002 GmicImageDescription source
-member gmic-adapter GmicRuntimeAdapter.h an::GmicImageCall#003 GmicSourceSharing sharing = GmicSourceSharing::Copy
-member gmic-adapter GmicRuntimeAdapter.h an::GmicImageCall#004 GmicResultIntent intent {}
-member gmic-adapter GmicRuntimeAdapter.h an::GmicResultIntent#000 ChannelSchema channelSchema = ChannelSchema::Mono
-member gmic-adapter GmicRuntimeAdapter.h an::GmicResultIntent#001 ColorSpace colorSpace = ColorSpace::Unspecified
-member gmic-adapter GmicRuntimeAdapter.h an::GmicResultIntent#002 NumericDomain numericDomain = NumericDomain::NormalizedLinear
-member gmic-adapter GmicRuntimeAdapter.h an::GmicResultIntent#003 CoordinateOrigin coordinateOrigin = CoordinateOrigin::TopLeft
-member gmic-adapter GmicRuntimeAdapter.h an::GmicResultIntent#004 double pixelAspectRatio = 1.0
-member gmic-adapter GmicRuntimeAdapter.h an::GmicRuntimeAdapter#000 std::shared_ptr<GmicSessionState> m_state
-member gmic-adapter GmicRuntimeAdapter.h an::GmicRuntimeOptions#000 std::string_view customCommands {}
-member gmic-adapter GmicRuntimeAdapter.h an::GmicRuntimeOptions#001 bool useStandardLibrary = true
-member gmic-adapter GmicRuntimeAdapter.h an::GmicRuntimeOptions#002 GmicCancellationPolicy cancellation = GmicCancellationPolicy::DuringCall
 member python-adapter PythonAdapterCapabilities.h an::PythonAdapterCapabilities#000 PythonAdapterState state = PythonAdapterState::Absent
 member python-adapter PythonAdapterCapabilities.h an::PythonAdapterCapabilities#001 bool runtimeCompiledIn = false
 member python-adapter PythonAdapterCapabilities.h an::PythonAdapterCapabilities#002 PythonRuntimeVersion buildVersion {}
@@ -7935,13 +7874,6 @@ type engine Runtime/TaskScheduler.h an::WorkerTaskBody class WorkerTaskBody
 type engine Runtime/TraceSink.h an::OperationCounters struct OperationCounters
 type engine Runtime/TraceSink.h an::TraceEvent struct TraceEvent
 type engine Runtime/TraceSink.h an::TraceSink class TraceSink
-type gmic-adapter GmicAdapterCapabilities.h an::GmicAdapterCapabilities struct GmicAdapterCapabilities
-type gmic-adapter GmicImageBridge.h an::GmicImageDescription struct GmicImageDescription
-type gmic-adapter GmicRuntimeAdapter.h an::GmicCallCounters struct GmicCallCounters
-type gmic-adapter GmicRuntimeAdapter.h an::GmicImageCall struct GmicImageCall
-type gmic-adapter GmicRuntimeAdapter.h an::GmicResultIntent struct GmicResultIntent
-type gmic-adapter GmicRuntimeAdapter.h an::GmicRuntimeAdapter class GmicRuntimeAdapter
-type gmic-adapter GmicRuntimeAdapter.h an::GmicRuntimeOptions struct GmicRuntimeOptions
 type python-adapter PythonAdapterCapabilities.h an::PythonAdapterCapabilities struct PythonAdapterCapabilities
 type python-adapter PythonAdapterCapabilities.h an::PythonRuntimeVersion struct PythonRuntimeVersion
 type python-adapter PythonBufferBridge.h an::PythonBufferDescription struct PythonBufferDescription

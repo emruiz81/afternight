@@ -14,8 +14,9 @@ engine computes it.
 - Authors: Arto Huotari and PhotoComiX. The filter's note credits the original unsharp-mask code to David
   Tschumperlé.
 - Version: the filter's own line reads "Latest update : 2013/03/23".
-- Snapshot read: the copy of that file AfterNight carries as `scripts/arto_huotari.gmic` since its first public commit
-  (`c60f9d37`), 1,987 lines, SHA-256 `313ec36bb320d30a34abe27f8c385b8dd8547d7229a05949f82221f20816b6c2`.
+- Snapshot read: the copy of that file AfterNight carried as `scripts/arto_huotari.gmic` from its first public commit
+  (`c60f9d37`) until AfterNight 2.0, which no longer runs the library and removed it, 1,987 lines, SHA-256
+  `313ec36bb320d30a34abe27f8c385b8dd8547d7229a05949f82221f20816b6c2`.
 - Licence: the file states no copyright line. Its notice, quoted below, places every filter of the file under "the same
   Cecill lisence as G'MIC". G'MIC is distributed under the CeCILL licence, which lets a work that includes CeCILL code be
   distributed under the GNU GPL; AfterNight distributes the derived process under GPL-3.0-or-later on that ground.

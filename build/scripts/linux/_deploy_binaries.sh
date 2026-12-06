@@ -163,7 +163,7 @@ fi
 # Copy misc libraries sometimes not detected by the previous step
 #######################################
 echo -e "${YELLOW}Copying misc libraries...${NC}"
-cp -u /usr/lib/x86_64-linux-gnu/libfftw3*.so* "$BUILD_DIR/lib/"
+cp -u /usr/lib/x86_64-linux-gnu/libfftw3f.so* "$BUILD_DIR/lib/"
 
 #######################################
 # Copy kddockwidgets custom built library

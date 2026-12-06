@@ -501,22 +501,16 @@ class OptionalAdapterTests(VisualStudioTreeCase):
         tests = graph.load_vs_workspace(self.tests, 'vs2026-msvc/tests', graph.EXPECTED_TEST_PROJECTS)
         return graph.check_optional_adapters(tests)
 
-    def test_a_named_consumer_may_link_the_adapter_it_asked_for(self):
+    def test_no_product_library_may_link_the_adapter(self):
         self.build_tree(main_overrides={'AfterNightProcesses': {
-            'links': 'AfterNightControls.lib;AfterNightEngine.lib;AfterNightEngineGmicAdapter.lib'}})
+            'links': 'AfterNightControls.lib;AfterNightEngine.lib;AfterNightEnginePythonAdapter.lib'}})
         main = graph.load_vs_workspace(self.main, 'vs2026-msvc', graph.EXPECTED_MAIN_PROJECTS)
-        self.assertEqual(graph.check_optional_adapters(main), [])
-
-    def test_the_suite_of_the_processes_it_runs_reaches_the_adapter_only_through_the_library(self):
-        self.build_tree(extra_tests=[(
-            'Test_ProcessesSpatial',
-            {'links': 'AfterNightEngine.lib;AfterNightProcesses.lib;AfterNightEngineGmicAdapter.lib;gtest.lib'})])
-        problems = self.adapter_problems()
-        expected = ('Test_ProcessesSpatial links AfterNightEngineGmicAdapter; only Test_EngineGmicAdapter or '
-                    'AfterNightProcesses may link an optional adapter')
+        problems = graph.check_optional_adapters(main)
+        expected = ('AfterNightProcesses links AfterNightEnginePythonAdapter; only Test_EnginePythonAdapter '
+                    'may link an optional adapter')
         self.assertTrue(any(expected in problem for problem in problems), problems)
 
-    def test_a_named_consumer_of_one_adapter_may_not_link_another(self):
+    def test_a_suite_of_the_product_may_not_link_the_adapter(self):
         self.build_tree(extra_tests=[(
             'Test_ProcessesSpatial',
             {'links': 'AfterNightEngine.lib;AfterNightEnginePythonAdapter.lib;gtest.lib'})])
@@ -524,14 +518,6 @@ class OptionalAdapterTests(VisualStudioTreeCase):
         expected = ('Test_ProcessesSpatial links AfterNightEnginePythonAdapter; only Test_EnginePythonAdapter '
                     'may link an optional adapter')
         self.assertTrue(any(expected in problem for problem in problems), problems)
-
-    def test_the_refusal_names_every_target_that_may_link_the_adapter(self):
-        self.build_tree(extra_tests=[(
-            'Test_EngineImage2',
-            {'links': 'AfterNightEngine.lib;AfterNightEngineGmicAdapter.lib'})])
-        code, output = self.run_check()
-        self.assertEqual(code, 1)
-        self.assertIn('only Test_EngineGmicAdapter or AfterNightProcesses may link an optional adapter', output)
 
     def test_a_product_target_building_after_an_adapter_fails(self):
         self.build_tree(main_dependencies={
@@ -566,7 +552,6 @@ class ReferencedProjectBuildOrderTests(VisualStudioTreeCase):
         self.assertEqual(code, 1)
         self.assertIn('vs2026-msvc/tests: AfterNightTest.slnx lists AfterNightEnginePythonAdapter from another '
                       'workspace and does not build it after AfterNightEngine, which it links', output)
-        self.assertNotIn('AfterNightEngineGmicAdapter from another workspace', output)
 
     def test_a_suite_linking_a_referenced_adapter_it_does_not_build_after_fails(self):
         self.build_tree(
@@ -836,8 +821,8 @@ class CommandLineToolIsolationTests(VisualStudioTreeCase):
         self.assertTrue(any('AfterNightCLI links AfterNightControls' in problem for problem in problems), problems)
 
     def test_the_tool_linking_an_optional_adapter_fails(self):
-        problems = self.tool_problems(tool={'links': 'AfterNightEngine.lib;AfterNightEngineGmicAdapter.lib'})
-        self.assertTrue(any('AfterNightCLI links AfterNightEngineGmicAdapter' in problem for problem in problems),
+        problems = self.tool_problems(tool={'links': 'AfterNightEngine.lib;AfterNightEnginePythonAdapter.lib'})
+        self.assertTrue(any('AfterNightCLI links AfterNightEnginePythonAdapter' in problem for problem in problems),
                         problems)
 
     def test_the_tool_reaching_qt_fails(self):
