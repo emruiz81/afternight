@@ -46,7 +46,6 @@
 #include "processes/GammaCorrectionProcess.h"
 #include "processes/GaussianBlurProcess.h"
 #include "processes/GHTransformationProcess.h"
-#include "processes/GRAYCstorationProcess.h"
 #include "processes/HighPassFilterProcess.h"
 #include "processes/HistogramTransformationProcess.h"
 #include "processes/ImageBlendProcess.h"
@@ -61,7 +60,6 @@
 #include "processes/IntegerResampleProcess.h"
 #include "processes/LinearMatchProcess.h"
 #include "processes/LocalContrastEnhancementProcess.h"
-#include "processes/LocalHistogramEqualizationProcess.h"
 #include "processes/LRGBCombinationProcess.h"
 #include "processes/MaskDrawingProcess.h"
 #include "processes/MedianFilterProcess.h"
@@ -73,7 +71,6 @@
 #include "processes/NBRGBCombinationProcess.h"
 #include "processes/NoiseGeneratorProcess.h"
 #include "processes/NonInteractiveProcesses.h"
-#include "processes/PatchPCADenoiseProcess.h"
 #include "processes/NarrowbandPaletteComposerProcess.h"
 #include "processes/PixelMathProcess.h"
 #include "processes/ProfiledStarmaskRecombinationProcess.h"
@@ -82,7 +79,6 @@
 #include "processes/ResizeProcess.h"
 #include "processes/RotateProcess.h"
 #include "processes/SCNRProcess.h"
-#include "processes/SharpenAlphaProcess.h"
 #include "processes/SplitCFAProcess.h"
 #include "processes/StarReductionProcess.h"
 #include "processes/StarMaskProcess.h"
@@ -96,7 +92,6 @@
 #include "processes/TightenEdgesProcess.h"
 #include "processes/TotalVariationDenoiseProcess.h"
 #include "processes/UnsharpMaskProcess.h"
-#include "processes/WaveletDenoiseProcess.h"
 
 namespace an::ui
 {
@@ -292,24 +287,9 @@ void ProcessLauncher::executeNLBayesFilter() const
     LAUNCH_SINGLE_IMAGE_PROCESS(NLBayesProcess);
 }
 
-void ProcessLauncher::executeWaveletDenoiseFilter() const
-{
-    LAUNCH_SINGLE_IMAGE_PROCESS(WaveletDenoiseProcess);
-}
-
-void ProcessLauncher::executePatchPCAFilter() const
-{
-    LAUNCH_SINGLE_IMAGE_PROCESS(PatchPCADenoiseProcess);
-}
-
 void ProcessLauncher::executeStatisticalStretch() const
 {
     LAUNCH_SINGLE_IMAGE_PROCESS(StatisticalStretch);
-}
-
-void ProcessLauncher::executeLocalHistogramEqualizationFilter() const
-{
-    LAUNCH_SINGLE_IMAGE_PROCESS(LocalHistogramEqualizationProcess);
 }
 
 void ProcessLauncher::executeLocalContrastEnhancementFilter() const
@@ -320,11 +300,6 @@ void ProcessLauncher::executeLocalContrastEnhancementFilter() const
 void ProcessLauncher::executeDarkStructureEnhance() const
 {
     LAUNCH_SINGLE_IMAGE_PROCESS(DarkStructureEnhanceProcess);
-}
-
-void ProcessLauncher::executeSharpenAlphaFilter() const
-{
-    LAUNCH_SINGLE_IMAGE_PROCESS(SharpenAlphaProcess);
 }
 
 void ProcessLauncher::executeGaussianBlurFilter() const
@@ -460,11 +435,6 @@ void ProcessLauncher::executeMorphologicalTransformation() const
 void ProcessLauncher::executeTightenEdges() const
 {
     LAUNCH_SINGLE_IMAGE_PROCESS(TightenEdgesProcess);
-}
-
-void ProcessLauncher::executeGRAYCstoration() const
-{
-    LAUNCH_SINGLE_IMAGE_PROCESS(GRAYCstorationProcess);
 }
 
 void ProcessLauncher::executeCosmeticCorrection() const

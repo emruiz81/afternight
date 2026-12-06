@@ -302,11 +302,11 @@ A high Grid Size is refused for memory
 
 ## Related
 
-- [Local Histogram Equalization](local-histogram-equalization.md), which ranks every pixel in its own neighborhood,
-  without tiles or a clip limit.
+- [Processes Retired In 2.0](../../reference/retired-processes.md): this task does the work of Local Histogram
+  Equalization.
 - [Local Contrast Enhancement](local-contrast-enhancement.md), which raises contrast by the difference from a wide
   blur.
-- [Wavelet Denoise](../noise-reduction/wavelet-denoise.md), to reduce the noise before.
+- [NL-Bayes](../noise-reduction/nl-bayes.md), to reduce the noise before.
 - [Masks](../../interface/masks.md), to protect the background, the stars or saturated colors.
 - [Image History](../../interface/image-history.md), to compare with the step before or undo it.
 - [Tasks](../../interface/tasks.md), for the preview, the histogram and what every task shares.

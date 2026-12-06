@@ -102,12 +102,8 @@ color.actionSCNR | SCNRProcess | ImageProcessControl | - | - | Apply, Close | 1 
 filters.actionMedian_Filter | MedianFilterProcess | ImageRTPreviewControl | row: controls, preview | checkbox, preview pane, opens on | Apply, Close, Reset | 1 | yes | - | resizable | - | -
 denoising.actionDeepSNR | DeepSNRProcess | ImageProcessControl | - | - | Close, Ok | 1 | - | - | fixed size | - | -
 denoising.actionNon_Local_Bayes_Filter | NLBayesProcess | ImageRTPreviewControl | splitter: controls, preview | checkbox, preview pane, opens on | Apply, Close, Reset | 1 | yes | - | resizable | - | -
-denoising.actionWavelet_Denoise_Filter | WaveletDenoiseProcess | ImageRTPreviewControl | splitter: controls, preview | checkbox, preview pane, opens on | Apply, Close, Reset | 1 | yes | - | resizable | - | -
-denoising.actionPatch_PCA_Filter | PatchPCADenoiseProcess | ImageRTPreviewControl | splitter: controls, preview | checkbox, preview pane, opens on | Apply, Close, Reset | 1 | yes | - | resizable | - | -
-sharpening_enhancement.actionLocal_Histogram_Equalization | LocalHistogramEqualizationProcess | ImageRTPreviewControl | splitter: controls, preview | checkbox, preview pane, opens on | Apply, Close, Reset | 1 | yes | - | resizable | - | -
 sharpening_enhancement.actionLocal_Contrast_Enhancement | LocalContrastEnhancementProcess | ImageRTPreviewControl | splitter: controls, preview | checkbox, preview pane, opens on | Apply, Close, Reset | 1 | yes | - | resizable | - | -
 sharpening_enhancement.actionDark_Structure_Enhance | DarkStructureEnhanceProcess | ImageRTPreviewControl | splitter: controls, preview | checkbox, preview pane, opens on | Apply, Close, Reset | 1 | yes | - | resizable | - | -
-sharpening_enhancement.actionMultiscale_Alpha_Sharpen | SharpenAlphaProcess | ImageRTPreviewControl | splitter: controls, preview | checkbox, preview pane, opens on | Apply, Close, Reset | 1 | yes | - | resizable | - | -
 filters.actionGaussian_Blur | GaussianBlurProcess | ImageRTPreviewControl | row: controls, preview | checkbox, preview pane, opens on | Apply, Close, Reset | 1 | yes | - | resizable | - | -
 sharpening_enhancement.actionHigh_Pass | HighPassFilterProcess | ImageRTPreviewControl | splitter: controls, preview | checkbox, preview pane, opens on | Apply, Close, Reset | 1 | - | - | resizable | - | -
 color.actionChannelComposition | ChannelCompositionProcess | ImageRTPreviewControl | splitter: controls, preview | checkbox, no view, opens on | Close, Ok | 3 | - | - | resizable | - | -
@@ -136,7 +132,6 @@ background_extraction.actionAuto_Gradient_Removal | AutoGradientRemovalProcess |
 transforms.actionMultiscale_Linear_Transform | MultiscaleLinearProcess | ImageRTPreviewControl | splitter: inputs on both sides | checkbox, preview pane, opens on | Apply, Close, Reset | 1 | yes | - | resizable | - | -
 filters.actionMorphological_Transformation | MorphologicalTransformationProcess | ImageRTPreviewControl | row: controls, preview | checkbox, preview pane, opens on | Apply, Close, Reset | 1 | yes | - | resizable | - | -
 sharpening_enhancement.actionTighten_Edges | TightenEdgesProcess | ImageRTPreviewControl | splitter: controls, preview | checkbox, preview pane, opens on | Apply, Close, Reset | 1 | yes | - | resizable | - | -
-denoising.actionGRAYCstoration_Filter | GRAYCstorationProcess | ImageRTPreviewControl | splitter: controls, preview | checkbox, preview pane, opens on | Apply, Close, Reset | 1 | yes | - | resizable | - | -
 filters.actionCosmetic_Correction_Filter | CosmeticCorrectionProcess | ImageRTPreviewControl | row: controls, preview | checkbox, preview pane, opens on | Apply, Close, Reset | 1 | yes | - | resizable | - | -
 filters.actionBanding_Reduction_Filter | BandingReductionProcess | ImageRTPreviewControl | row: controls, preview | checkbox, preview pane, opens on | Apply, Close, Reset | 1 | yes | - | resizable | - | -
 filters.actionBilateral_Filter | BilateralFilterProcess | ImageRTPreviewControl | row: controls, preview | checkbox, preview pane, opens on | Apply, Close, Reset | 1 | yes | - | resizable | - | -

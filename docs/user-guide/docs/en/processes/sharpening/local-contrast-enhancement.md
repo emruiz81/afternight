@@ -317,9 +317,8 @@ Dark or empty patches appear around some pixels
 ## Related
 
 - [Unsharp Mask](unsharp-mask.md), the same difference from a blur at the small radius of detail.
-- [Local Histogram Equalization](local-histogram-equalization.md) and [CLAHE](clahe.md), which raise local contrast
-  by equalizing histograms.
-- [Wavelet Denoise](../noise-reduction/wavelet-denoise.md), to reduce the noise before.
+- [CLAHE](clahe.md), which raises local contrast by equalizing histograms.
+- [NL-Bayes](../noise-reduction/nl-bayes.md), to reduce the noise before.
 - [Masks](../../interface/masks.md), to protect the background or the stars.
 - [Image History](../../interface/image-history.md), to undo the step.
 - [Tasks](../../interface/tasks.md), for the preview, the histogram and what every task shares.

@@ -1207,11 +1207,11 @@ leases the other views' images it reads before it is admitted (`session/ImageRea
 takes a component of an image described as sensor codes or a physical quantity as fractions of full scale.
 `Test_ProcessesStretching` holds the four dialogs, launched through the registry.
 
-### Spatial and noise processes (`processes/SpatialProcessSupport.h`, `processes/GmicProcessSupport.h`)
+### Spatial and noise processes (`processes/SpatialProcessSupport.h`)
 
-Nineteen windows - Gaussian, median, bilateral, banding, NL-Bayes, patch PCA, wavelet, total variation, unsharp,
-noise, GRAYCstoration, high pass, alpha sharpen, tighten edges, LCE, LHE, CLAHE, morphology and cosmetic correction -
-each run one engine call, or one G'MIC command, over the plane the channel scope hands
+Fourteen windows - Gaussian, median, bilateral, banding, NL-Bayes, total variation, unsharp, noise, high pass, tighten
+edges, local contrast, CLAHE, morphology and cosmetic correction - each run one engine call over the plane the channel
+scope hands
 `executeTypedProcessIteration`, where the samples lie. `PlaneSelection` narrows a per-channel mask to that plane, and
 with `NonFiniteSamples::MeanNothing` the ranking filters (median, banding, morphology, cosmetic) read a NaN in an
 all-valid floating image as invalid, and an integer image under its own rule, which leaves the median its sorting
@@ -1243,18 +1243,20 @@ reduction by the radius reduced with it, which the clamp to full scale makes an 
 reduction, and a part at full scale by the dialog's radius; beyond thirty-two it blurs by the boxes, as the Gaussian's
 does, and states their reach (`detailReach`). The settled frame is the Apply's answer.
 The median, bilateral, tighten-edges, cosmetic-correction and morphological windows declare
-`PreviewScaling::NativeRegion` with the reach their plans state; the other ten run every frame over the whole
-image, each for a measurement of the whole image, a size-made grid or tiling, or a blur without a finite reach.
-The five G'MIC processes build their command and call `runGmicCommand`: a session per run, the answer clamped to the
-unit interval, a non-finite sample refused before the library sees it, and `refuseWithoutGmic` disabling preview and
-Apply where the library is absent. A non-finite sample is refused because some G'MIC commands fault on one and the
-others turn most of the image into NaN; the ranking filters instead leave it where it is and rank its finite
-neighbours, because registered and stacked frames carry NaN borders. The morphological selection is
-`filterImageFootprintOrderStatistic`. CLAHE and LHE record their result nonlinear under their own names through
-`markProcessResultNonlinear`, which states the cards where the result is. `Test_ProcessesSpatial` holds all nineteen
-to every behavior dimension through their
-windows and judges every recorded capture; it reaches the G'MIC adapter only through the processes library, the one
-product target `check_build_graph.py` lets link it.
+`PreviewScaling::NativeRegion` with the reach their plans state; the other five run every frame over the whole
+image, each for a measurement of the whole image or a size-made grid or tiling. The ranking filters leave a non-finite
+sample where it is and rank its finite neighbours, because registered and stacked frames carry NaN borders; every other
+filter takes it as its arithmetic does. The morphological selection is `filterImageFootprintOrderStatistic`. CLAHE
+records its result nonlinear under its own name through `markProcessResultNonlinear`, which states the cards where the
+result is. `Test_ProcessesSpatial` holds all fourteen to every behavior dimension through their windows and judges every
+recorded capture.
+
+Five processes - Multiscale Alpha Sharpen, Wavelet Denoise, Patch PCA Denoise, GRAYCstoration and Local Histogram
+Equalization - are retired: a process the engine computes does each one's job (the multiscale linear transform's
+layers, NL-Bayes, CLAHE), so the library they ran is not carried for them. The user guide's page of retired processes
+names each one's cover and where to start with it, and the registry gives the cover the retired names
+(`ProcessDescriptor::retiredNames`, `kRetiredProcesses` in `app/ProcessRegistryBuiltins.cpp`), by which the command
+palette finds it.
 
 ### Mask, star and background processes (`processes/MaskProcessUtils.h`, `processes/MultiscaleComposition.h`)
 
@@ -2067,7 +2069,7 @@ thread asks first whether the service still serves (`serving`): once the backgro
 accepted, and again as the window goes - a discovery's result registers nothing, a contributed list is not registered
 again and a workflow's sequence is not opened.
 
-The actions belong to the core too (`actions/`). `ActionCatalogue` makes the application's 186 actions once, from one
+The actions belong to the core too (`actions/`). `ActionCatalogue` makes the application's 181 actions once, from one
 table (`ActionSpec`: the text, the icon's key, the shortcut and its context, whether it can be checked, its group - the
 menu of the menu bar it belongs to), each under the object name AfterNight 1.1's window gave it, which
 `actions/ActionIds.h` spells as a constant; a unit of Controls is handed them as an `an::ui::ActionLookup`

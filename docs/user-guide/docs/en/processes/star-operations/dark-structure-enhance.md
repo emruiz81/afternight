@@ -332,9 +332,8 @@ No mask image opens
 - [Histogram Transformation](../stretching/histogram-transformation.md), for the stretch that comes first.
 - [Multiscale Linear Transform](../multiscale/multiscale-linear.md), to work on the starlet layers themselves, with
   controls for each layer.
-- [Local Contrast Enhancement](../sharpening/local-contrast-enhancement.md) and
-  [Local Histogram Equalization](../sharpening/local-histogram-equalization.md), which raise contrast in bright and
-  dark places alike.
+- [Local Contrast Enhancement](../sharpening/local-contrast-enhancement.md) and [CLAHE](../sharpening/clahe.md),
+  which raise contrast in bright and dark places alike.
 - [Range Selection](../analysis/range-selection.md), for a mask chosen by brightness rather than by structure.
 - [Mask Drawing](../masking/mask-drawing.md) and [Masks](../../interface/masks.md), to draw and attach a mask that
   protects stars or background.

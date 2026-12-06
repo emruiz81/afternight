@@ -181,21 +181,16 @@ nav:
           - Exposure Correction: processes/stretching/exposure-correction.md
       - Noise Reduction:
           - DeepSNR: processes/noise-reduction/deepsnr.md
-          - Wavelet Denoise: processes/noise-reduction/wavelet-denoise.md
           - Total Variation Denoise: processes/noise-reduction/total-variation-denoise.md
           - NL-Bayes: processes/noise-reduction/nl-bayes.md
-          - Patch PCA Denoise: processes/noise-reduction/patch-pca-denoise.md
           - Bilateral Filter: processes/noise-reduction/bilateral-filter.md
           - Gaussian Blur: processes/noise-reduction/gaussian-blur.md
           - Median Filter: processes/noise-reduction/median-filter.md
-          - GRAYCstoration: processes/noise-reduction/graycstoration.md
           - Banding Reduction: processes/noise-reduction/banding-reduction.md
       - Sharpening:
           - Unsharp Mask: processes/sharpening/unsharp-mask.md
-          - Sharpen Alpha: processes/sharpening/sharpen-alpha.md
           - High Pass Filter: processes/sharpening/high-pass-filter.md
           - Local Contrast Enhancement: processes/sharpening/local-contrast-enhancement.md
-          - Local Histogram Equalization: processes/sharpening/local-histogram-equalization.md
           - CLAHE: processes/sharpening/clahe.md
       - Background Extraction:
           - Background Extraction: processes/background-extraction/background-extraction.md
@@ -261,4 +256,5 @@ nav:
       - File Formats: reference/file-formats.md
       - System Requirements: reference/system-requirements.md
       - Troubleshooting And Diagnostics: reference/troubleshooting.md
+      - Processes Retired In 2.0: reference/retired-processes.md
       - Media Provenance: assets/MEDIA_PROVENANCE.md

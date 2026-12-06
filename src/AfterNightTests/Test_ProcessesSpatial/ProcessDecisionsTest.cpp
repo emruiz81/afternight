@@ -4,8 +4,8 @@
 /// @file
 /// What each spatial and noise process decides beyond the numbers its records hold: the noise generator's seed, held
 /// across previews and drawn again after an Apply, and the moments it draws; every morphology mode, its circular
-/// elements and the selection mode the engine's footprint rank makes possible; the G'MIC processes with and without the
-/// library; the patch denoiser's cap and its refusal of a frame too small for its search; the bilateral filter's
+/// elements and the selection mode the engine's footprint rank makes possible; the patch denoiser's cap and its
+/// refusal of a frame too small for its search; the bilateral filter's
 /// derived radius; a colour CLAHE that equalizes the lightness alone, and an equalized result recorded nonlinear where
 /// its body wrote it; and the amount a modulated process's parameters start at.
 
@@ -14,18 +14,13 @@
 #include "processes/BilateralFilterProcess.h"
 #include "processes/CLAHEProcess.h"
 #include "processes/CosmeticCorrectionProcess.h"
-#include "processes/GRAYCstorationProcess.h"
-#include "processes/GmicProcessSupport.h"
 #include "processes/LocalContrastEnhancementProcess.h"
-#include "processes/LocalHistogramEqualizationProcess.h"
 #include "processes/MedianFilterProcess.h"
 #include "processes/MorphologicalTransformationProcess.h"
 #include "processes/NLBayesProcess.h"
 #include "processes/NoiseGeneratorProcess.h"
-#include "processes/SharpenAlphaProcess.h"
 #include "processes/SpatialProcessSupport.h"
 #include "processes/TightenEdgesProcess.h"
-#include "processes/WaveletDenoiseProcess.h"
 
 #include "controls/ProgressDialogControl.h"
 
@@ -218,14 +213,10 @@ TEST(ModulationTest, AModulatedProcesssParametersStartAtTheAmountItsDialogOpensA
     EXPECT_DOUBLE_EQ(BilateralFilterParams{}.amount, 1.0);
     EXPECT_DOUBLE_EQ(CLAHEParams{}.amount, 1.0);
     EXPECT_DOUBLE_EQ(CosmeticCorrectionParams{}.amount, 1.0);
-    EXPECT_DOUBLE_EQ(GRAYCstorationParams{}.amount, 1.0);
     EXPECT_DOUBLE_EQ(LocalContrastEnhancementParams{}.amount, 1.0);
-    EXPECT_DOUBLE_EQ(LocalHistogramEqualizationParams{}.amount, 1.0);
     EXPECT_DOUBLE_EQ(MorphologicalTransformationParams{}.amount, 1.0);
     EXPECT_DOUBLE_EQ(NLBayesParams{}.amount, 1.0);
-    EXPECT_DOUBLE_EQ(SharpenAlphaParams{}.amount, 1.0);
     EXPECT_DOUBLE_EQ(TightenEdgesParams{}.amount, 1.0);
-    EXPECT_DOUBLE_EQ(WaveletDenoiseParams{}.amount, 1.0);
 }
 
 TEST(NoiseGeneratorTest, ASeedIsHeldUntilAnApplyCompletesAndDrawnAgainAfter)
@@ -414,135 +405,6 @@ TEST(MorphologyTest, AnEmptyElementCannotBeApplied)
     EXPECT_FALSE(apply->isEnabled());
     click(*process, "seCrossButton");
     EXPECT_TRUE(apply->isEnabled());
-}
-
-// The five G'MIC dialogs run their command where the library is built in; where it is not, each says so and offers
-// neither a preview nor an Apply, and a run reaching it is refused by name.
-TEST(GmicProcessTest, TheDialogsRunWithTheLibraryAndSayWhyWithoutIt)
-{
-    std::unique_ptr<ProcessTestContext> context = openProcessContext();
-    ASSERT_NE(context, nullptr);
-    const InstalledContext installed(*context);
-    std::size_t dialogs = 0u;
-    for (const SpatialProcessSpec& spec : spatialProcesses())
-    {
-        if (!spec.gmic)
-        {
-            continue;
-        }
-        ++dialogs;
-        SCOPED_TRACE(spec.action);
-        std::optional<an::ui::ImageDocument> document = fixtureDocument(context->engineSession(), "stars-mono-float32");
-        ASSERT_TRUE(document.has_value());
-        const TargetView target(*context, "stars", std::move(*document));
-        const ProbedWindow window = spec.open(target.view());
-        auto* preview = widgetNamed<QCheckBox>(*window, "preview");
-        QPushButton* apply = applyButton(*window);
-        ASSERT_TRUE(preview != nullptr && apply != nullptr);
-        const an::Result<an::consumer::ImageAsset> ran =
-            runProbeBody(*window.probe, context->engineSession(), target.view().document(),
-                         an::ui::ProcessRun{.kind = an::ui::ProcessRunKind::Apply});
-        if (process_utils::gmicAvailable())
-        {
-            EXPECT_TRUE(preview->isEnabled());
-            EXPECT_TRUE(apply->isEnabled());
-            EXPECT_TRUE(ran.hasValue()) << ran.status().message();
-        }
-        else
-        {
-            EXPECT_FALSE(preview->isEnabled());
-            EXPECT_FALSE(apply->isEnabled());
-            EXPECT_EQ(apply->toolTip(), QString::fromUtf8(process_utils::kGmicUnavailableText));
-            ASSERT_FALSE(ran.hasValue());
-            EXPECT_EQ(ran.status().code(), an::ErrorCode::Unsupported);
-        }
-    }
-    EXPECT_EQ(dialogs, 5u);
-}
-
-// The library states how far a command has come only when the command's script says, and the standard library's
-// filters these dialogs run never say: an Apply over a still image shows a busy bar rather than 0% throughout, and a
-// sequence's dialog counts its frames as every sequence run does.
-TEST(GmicProcessTest, AStillImagesRunShowsABusyBarUntilTheCommandSaysHowFarItHasCome)
-{
-    std::unique_ptr<ProcessTestContext> context = openProcessContext();
-    ASSERT_NE(context, nullptr);
-    const InstalledContext installed(*context);
-    std::size_t dialogs = 0u;
-    for (const SpatialProcessSpec& spec : spatialProcesses())
-    {
-        if (!spec.gmic)
-        {
-            continue;
-        }
-        ++dialogs;
-        SCOPED_TRACE(spec.action);
-        std::optional<an::ui::ImageDocument> document = fixtureDocument(context->engineSession(), "stars-mono-float32");
-        ASSERT_TRUE(document.has_value());
-        const TargetView target(*context, "stars", std::move(*document));
-        const ProbedWindow window = spec.open(target.view());
-        const std::unique_ptr<ProgressDialogControl> still(window.probe->progressDialog(false));
-        ASSERT_NE(still, nullptr);
-        EXPECT_TRUE(still->isBusy()) << "no share done is known before the command states one";
-        // The first share the run states ends the busy bar.
-        still->showProgress(an::ui::ExecutionProgress{.completed = 40u, .total = 100u});
-        EXPECT_FALSE(still->isBusy());
-        const std::unique_ptr<ProgressDialogControl> sequence(window.probe->progressDialog(true));
-        ASSERT_NE(sequence, nullptr);
-        EXPECT_FALSE(sequence->isBusy()) << "a sequence's run counts its frames";
-    }
-    EXPECT_EQ(dialogs, 5u);
-}
-
-// A command whose own loop says how far it has come is shown so: GRAYCstoration's passes report their share done
-// through the library's progress field, which reaches the operation and its dialog.
-TEST(GmicProcessTest, GRAYCstorationsPassesReportTheirShareDone)
-{
-    if (!process_utils::gmicAvailable())
-    {
-        GTEST_SKIP() << "the G'MIC adapter was built without the library";
-    }
-    std::unique_ptr<ProcessTestContext> context = openProcessContext();
-    ASSERT_NE(context, nullptr);
-    const InstalledContext installed(*context);
-    const SpatialProcessSpec* graycstoration = spatialProcess("actionGRAYCstoration_Filter");
-    ASSERT_NE(graycstoration, nullptr);
-    std::optional<an::ui::ImageDocument> document =
-        greyDocument(context->engineSession(), 512u, 512u, [](std::uint32_t x, std::uint32_t y) {
-            return static_cast<float>(0.25 + 0.5 * (((x * 7919u + y * 104729u) % 1000u) / 1000.0));
-        });
-    ASSERT_TRUE(document.has_value());
-    const TargetView target(*context, "noise", std::move(*document));
-    const ProbedWindow window = graycstoration->open(target.view());
-    auto* iterations = widgetNamed<QSpinBox>(*window, "iterationsValue");
-    ASSERT_NE(iterations, nullptr);
-    iterations->setValue(4);
-
-    an::Result<an::consumer::AssetReadLease> lease = target.view().document().read();
-    ASSERT_TRUE(lease.hasValue());
-    const an::ui::ProcessSource source = an::ui::ProcessSource::of(*lease);
-    QObject receiver;
-    std::uint64_t largest = 0u;
-    an::ui::ExecutionObserver observer;
-    observer.receiver = &receiver;
-    observer.progress = [&largest](const an::ui::ExecutionProgress& report) {
-        largest = (std::max)(largest, report.completed);
-    };
-    an::Result<an::ui::ExecutionScope> scope = an::ui::ExecutionScope::admit(
-        context->engineSession(), an::ui::ExecutionRequest{.purpose = an::consumer::OperationPurpose::Apply},
-        std::move(observer));
-    ASSERT_TRUE(scope.hasValue()) << scope.status().message();
-    an::Result<an::ui::ProcessDestination> destination =
-        an::ui::ProcessDestination::copyOf(context->engineSession(), scope->engine(), scope->execution(), source);
-    ASSERT_TRUE(destination.hasValue()) << destination.status().message();
-    const an::Status ran =
-        window.probe->runBody(source, *destination, an::ui::ProcessRun{.kind = an::ui::ProcessRunKind::Apply}, *scope);
-    const an::ui::ExecutionTelemetry telemetry = scope->telemetry();
-    scope->finish(ran);
-    ASSERT_TRUE(ran.ok()) << ran.message();
-    ASSERT_TRUE(pumpUntilSettled([&largest]() { return largest > 0u; })) << "the passes' share reached the observer";
-    EXPECT_GE(telemetry.progressReceived, 2u) << "each pass after the first said how far the run had come";
-    EXPECT_LE(largest, 100u);
 }
 
 // The dialog offers no more second-step iterations than the engine runs.

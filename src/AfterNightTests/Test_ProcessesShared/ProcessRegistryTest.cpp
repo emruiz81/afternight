@@ -75,7 +75,7 @@ struct Registration
 
 /// Every registration the registry holds, in its order, and each process's name and exclusive access as the class's
 /// own static members state them.
-constexpr std::array<Registration, 122u> kRegistrations{{
+constexpr std::array<Registration, 117u> kRegistrations{{
     {"non_interactive", "actionExtract_Frame", Mode::NonInteractive, Kind::Launcher, "executeExtractFrame",
      "NonInteractiveProcesses::extractFrame", "", false, false},
     {"multi_image_stacking", "actionExtract_Sequence", Mode::SingleImage, Kind::Launcher, "extractSequence",
@@ -198,20 +198,11 @@ constexpr std::array<Registration, 122u> kRegistrations{{
      false, false},
     {"denoising", "actionNon_Local_Bayes_Filter", Mode::SingleImage, Kind::Launcher, "executeNLBayesFilter",
      "NLBayesProcess", "Non-Local Bayes", false, false},
-    {"denoising", "actionWavelet_Denoise_Filter", Mode::SingleImage, Kind::Launcher, "executeWaveletDenoiseFilter",
-     "WaveletDenoiseProcess", "Wavelet Denoise", false, false},
-    {"denoising", "actionPatch_PCA_Filter", Mode::SingleImage, Kind::Launcher, "executePatchPCAFilter",
-     "PatchPCADenoiseProcess", "Patch PCA Denoise", false, false},
-    {"sharpening_enhancement", "actionLocal_Histogram_Equalization", Mode::SingleImage, Kind::Launcher,
-     "executeLocalHistogramEqualizationFilter", "LocalHistogramEqualizationProcess", "Local Histogram Equalization",
-     false, false},
     {"sharpening_enhancement", "actionLocal_Contrast_Enhancement", Mode::SingleImage, Kind::Launcher,
      "executeLocalContrastEnhancementFilter", "LocalContrastEnhancementProcess", "Local Contrast Enhancement", false,
      false},
     {"sharpening_enhancement", "actionDark_Structure_Enhance", Mode::SingleImage, Kind::Launcher,
      "executeDarkStructureEnhance", "DarkStructureEnhanceProcess", "DarkStructureEnhance", false, false},
-    {"sharpening_enhancement", "actionMultiscale_Alpha_Sharpen", Mode::SingleImage, Kind::Launcher,
-     "executeSharpenAlphaFilter", "SharpenAlphaProcess", "Multiscale Sharpen Alpha", false, false},
     {"filters", "actionGaussian_Blur", Mode::SingleImage, Kind::Launcher, "executeGaussianBlurFilter",
      "GaussianBlurProcess", "Gaussian Blur", false, false},
     {"sharpening_enhancement", "actionHigh_Pass", Mode::SingleImage, Kind::Launcher, "executeHighPassFilter",
@@ -270,8 +261,6 @@ constexpr std::array<Registration, 122u> kRegistrations{{
      false},
     {"sharpening_enhancement", "actionTighten_Edges", Mode::SingleImage, Kind::Launcher, "executeTightenEdges",
      "TightenEdgesProcess", "Tighten Edges", false, false},
-    {"denoising", "actionGRAYCstoration_Filter", Mode::SingleImage, Kind::Launcher, "executeGRAYCstoration",
-     "GRAYCstorationProcess", "GRAYCstoration", false, false},
     {"filters", "actionCosmetic_Correction_Filter", Mode::SingleImage, Kind::Launcher, "executeCosmeticCorrection",
      "CosmeticCorrectionProcess", "Cosmetic Correction", false, false},
     {"filters", "actionBanding_Reduction_Filter", Mode::SingleImage, Kind::Launcher, "executeBandingReduction",
@@ -398,6 +387,41 @@ TEST(ProcessRegistryTest, TheRegistryHoldsEveryStatedActionAndNothingElse)
     EXPECT_TRUE(an::ui::process_registry::ProcessRegistry::instance().validateUniqueDescriptorIds());
 }
 
+// A process the product retired is answered by the process that does its work now: that process's descriptor carries
+// the retired name, which the command palette finds it by, and no process of the registry is the retired one. A process
+// that took none carries none.
+TEST(ProcessRegistryTest, EachRetiredProcessIsNamedByTheProcessThatDoesItsWork)
+{
+    struct Retired
+    {
+        const char* action;
+        const char* name;
+        const char* cover;
+    };
+    constexpr std::array<Retired, 5u> kRetired{{
+        {"actionMultiscale_Alpha_Sharpen", "Multiscale Alpha Sharpen", "actionMultiscale_Linear_Transform"},
+        {"actionWavelet_Denoise_Filter", "Wavelet Denoise Filter", "actionMultiscale_Linear_Transform"},
+        {"actionPatch_PCA_Filter", "Patch PCA Denoise Filter", "actionNon_Local_Bayes_Filter"},
+        {"actionGRAYCstoration_Filter", "GRAYCstoration Filter", "actionNon_Local_Bayes_Filter"},
+        {"actionLocal_Histogram_Equalization", "Local Histogram Equalization", "actionCLA_Histogram_Equalization"},
+    }};
+    std::size_t carried = 0u;
+    for (const an::ui::process_registry::ProcessDescriptor& descriptor :
+         an::ui::process_registry::ProcessRegistry::instance().all())
+    {
+        carried += descriptor.retiredNames.size();
+        for (const Retired& retired : kRetired)
+        {
+            EXPECT_NE(descriptor.action_object_name, retired.action) << "the registry still holds " << retired.action;
+            const bool names =
+                std::ranges::find(descriptor.retiredNames, std::string(retired.name)) != descriptor.retiredNames.end();
+            EXPECT_EQ(names, descriptor.action_object_name == retired.cover)
+                << descriptor.id << " and " << retired.name;
+        }
+    }
+    EXPECT_EQ(carried, kRetired.size());
+}
+
 // A process's descriptor states the name its window attaches to a view under, whether it needs the view to itself and
 // whether it refuses a sequence - what its class says of itself - so the menu's action state and the launcher read one
 // fact. An action that opens no process of its own keeps the name the menu gives it.
@@ -489,7 +513,7 @@ TEST(ProcessRegistryTest, EveryProcessActionOpensItsProcessWindow)
         ++windows;
         closeOpenedProcessWindows();
     }
-    EXPECT_EQ(windows, 76);
+    EXPECT_EQ(windows, 71);
     EXPECT_TRUE(context->messages.isEmpty()) << context->messages.join(QStringLiteral(", ")).toStdString();
 }
 
@@ -556,7 +580,7 @@ TEST(ProcessRegistryTest, EveryPreviewPageHoldsItsPreviewCheckBoxInItsTogglesRow
         closeOpenedProcessWindows();
     }
     context->presenter = nullptr;
-    EXPECT_EQ(checked, 45) << "the preview pages with a preview check box";
+    EXPECT_EQ(checked, 40) << "the preview pages with a preview check box";
     EXPECT_TRUE(context->messages.isEmpty()) << context->messages.join(QStringLiteral(", ")).toStdString();
 }
 
@@ -616,7 +640,7 @@ TEST(ProcessRegistryTest, EveryProcessWindowClosedLeavesNothingItMadeBehind)
         EXPECT_TRUE(survivors.empty()) << descriptor->id << " left behind:" << an::tests::harness::listed(survivors);
         ++windows;
     }
-    EXPECT_EQ(windows, 76);
+    EXPECT_EQ(windows, 71);
 }
 
 // Extract Frame runs the non-interactive frame extraction on the active view, which refuses a still image by saying

@@ -326,8 +326,8 @@ Patches spread from a few bad pixels
 
 ## Related
 
-- [Wavelet Denoise](wavelet-denoise.md), which thresholds the image scale by scale, and [NL-Bayes](nl-bayes.md),
-  which compares patches that repeat across the image.
+- [Multiscale Linear Transform](../multiscale/multiscale-linear.md), which reduces noise scale by scale, and
+  [NL-Bayes](nl-bayes.md), which compares patches that repeat across the image.
 - [Background Extraction](../background-extraction/background-extraction.md) and
   [Photometric Color Calibration](../color-calibration/photometric-cc.md), which need linear data and come before.
 - [Broadband Imaging](../../workflows/broadband-imaging.md), for where the denoise sits in a whole workflow.

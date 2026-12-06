@@ -75,12 +75,8 @@ color.actionSCNR | mirror page | standard
 filters.actionMedian_Filter | preview page | standard
 denoising.actionDeepSNR | mirror page | standard
 denoising.actionNon_Local_Bayes_Filter | preview page | standard
-denoising.actionWavelet_Denoise_Filter | preview page | standard
-denoising.actionPatch_PCA_Filter | preview page | wide
-sharpening_enhancement.actionLocal_Histogram_Equalization | preview page | wide
 sharpening_enhancement.actionLocal_Contrast_Enhancement | preview page | wide
 sharpening_enhancement.actionDark_Structure_Enhance | preview page | standard
-sharpening_enhancement.actionMultiscale_Alpha_Sharpen | preview page | standard
 filters.actionGaussian_Blur | preview page | standard
 sharpening_enhancement.actionHigh_Pass | preview page | wide
 color.actionChannelComposition | preview page | standard
@@ -109,7 +105,6 @@ background_extraction.actionAuto_Gradient_Removal | preview page | standard
 transforms.actionMultiscale_Linear_Transform | preview page | standard
 filters.actionMorphological_Transformation | preview page | wide
 sharpening_enhancement.actionTighten_Edges | preview page | standard
-denoising.actionGRAYCstoration_Filter | preview page | wide
 filters.actionCosmetic_Correction_Filter | preview page | wide
 filters.actionBanding_Reduction_Filter | preview page | standard
 filters.actionBilateral_Filter | preview page | standard

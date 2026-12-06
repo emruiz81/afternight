@@ -261,11 +261,12 @@ Apply, or the preview after you let go of the slider, is slow at a large radius
 
 ## Related
 
-- [Wavelet Denoise](../noise-reduction/wavelet-denoise.md) and the other noise reduction processes, which belong
-  before the layer is made.
+- [NL-Bayes](../noise-reduction/nl-bayes.md) and the other noise reduction processes, which belong before the layer
+  is made.
 - [Image Blend](../analysis/image-blend.md), to lay the layer over the image with a blend mode such as Overlay, Soft
   Light or Linear Light.
-- [Unsharp Mask](unsharp-mask.md) and [Sharpen Alpha](sharpen-alpha.md), to sharpen the image itself.
+- [Unsharp Mask](unsharp-mask.md) and [Multiscale Linear Transform](../multiscale/multiscale-linear.md), to sharpen
+  the image itself.
 - [Gaussian Blur](../noise-reduction/gaussian-blur.md), the blur this process takes away, by the same kernels.
 - [Image History](../../interface/image-history.md) and [Saving and Exporting](../../interface/saving-and-exporting.md),
   to undo the step and to keep the layer as a file of its own.

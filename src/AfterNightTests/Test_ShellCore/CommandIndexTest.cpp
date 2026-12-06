@@ -640,6 +640,41 @@ TEST_F(CommandIndex, ListsTheProcessesWithWhatStandsInTheirWay)
     EXPECT_EQ(launched.back(), descriptors[0].id);
 }
 
+// A process that does the work of processes the product retired is found by their names: typing the old name, or the
+// start of its words, lists the process that does its work now. A process that took over none is not found by them.
+TEST_F(CommandIndex, AProcessIsFoundByTheNamesOfTheRetiredProcessesWhoseWorkItDoes)
+{
+    std::vector<ProcessDescriptor> descriptors(2);
+    descriptors[0].id = "denoising.actionNon_Local_Bayes_Filter";
+    descriptors[0].display_name = "Non-Local Bayes Filter";
+    descriptors[0].category = "Noise Reduction";
+    descriptors[0].retiredNames = {"Patch PCA Denoise Filter", "GRAYCstoration Filter"};
+    descriptors[1].id = "denoising.actionTotal_Variation_Denoise_Filter";
+    descriptors[1].display_name = "Total Variation Denoise Filter";
+    descriptors[1].category = "Noise Reduction";
+    ProcessCommands::Dependencies dependencies;
+    dependencies.descriptors = [&descriptors]() {
+        std::vector<const ProcessDescriptor*> all;
+        for (const ProcessDescriptor& descriptor : descriptors)
+        {
+            all.push_back(&descriptor);
+        }
+        return all;
+    };
+    an::ui::shell::CommandIndex index;
+    index.addProvider(std::make_unique<ProcessCommands>(dependencies));
+    index.refresh();
+
+    const QString bayes = ProcessCommands::commandId(descriptors[0].id);
+    const QString variation = ProcessCommands::commandId(descriptors[1].id);
+    for (const char* text : {"patch pca", "Patch PCA Denoise Filter", "graycstoration", "pca denoise"})
+    {
+        const std::vector<CommandRowGroup> found = index.query(QString::fromLatin1(text));
+        EXPECT_TRUE(lists(found, bayes)) << text;
+        EXPECT_FALSE(lists(found, variation)) << text;
+    }
+}
+
 // An extension's process is listed with its family - the extension's name - as its subtitle and the quiet tag
 // "extension", whose tooltip says it runs in its own process; it is still found by its category. A process of the
 // application carries no tag, and an extension's process whose family is not known keeps its category.

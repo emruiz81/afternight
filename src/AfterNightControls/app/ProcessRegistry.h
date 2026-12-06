@@ -82,6 +82,10 @@ struct ProcessDescriptor
     /// extension's among them. Help opens it from a window of the process.
     std::string helpPath;
 
+    /// The names of the processes the product retired whose work this one does now, as their menus named them: the
+    /// command palette finds this process by them. Empty for a process that took over none.
+    std::vector<std::string> retiredNames;
+
     /// Where the process is shown when a shell's presenter takes it: a window, until the process is given a page.
     ProcessSurface surface = ProcessSurface::Window;
 

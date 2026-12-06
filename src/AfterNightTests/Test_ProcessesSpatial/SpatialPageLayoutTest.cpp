@@ -55,10 +55,6 @@ void appliesAsInAWindow(std::string_view action, const std::string& descriptorId
 {
     const SpatialProcessSpec* spec = spatialProcess(action);
     ASSERT_NE(spec, nullptr);
-    if (!runsHere(*spec))
-    {
-        GTEST_SKIP() << "this build carries no G'MIC";
-    }
     std::unique_ptr<ProcessTestContext> context = openProcessContext(4u);
     ASSERT_NE(context, nullptr);
     const InstalledContext installed(*context);
@@ -88,16 +84,11 @@ AN_SPATIAL_PAGE_CASES(MedianFilter, "filters", "actionMedian_Filter")
 AN_SPATIAL_PAGE_CASES(BilateralFilter, "filters", "actionBilateral_Filter")
 AN_SPATIAL_PAGE_CASES(BandingReduction, "filters", "actionBanding_Reduction_Filter")
 AN_SPATIAL_PAGE_CASES(NonLocalBayes, "denoising", "actionNon_Local_Bayes_Filter")
-AN_SPATIAL_PAGE_CASES(PatchPcaDenoise, "denoising", "actionPatch_PCA_Filter")
-AN_SPATIAL_PAGE_CASES(WaveletDenoise, "denoising", "actionWavelet_Denoise_Filter")
 AN_SPATIAL_PAGE_CASES(TotalVariationDenoise, "denoising", "actionTotal_Variation_Denoise_Filter")
 AN_SPATIAL_PAGE_CASES(UnsharpMask, "sharpening_enhancement", "actionUnsharp_Mask")
-AN_SPATIAL_PAGE_CASES(GrayCstoration, "denoising", "actionGRAYCstoration_Filter")
 AN_SPATIAL_PAGE_CASES(HighPass, "sharpening_enhancement", "actionHigh_Pass")
-AN_SPATIAL_PAGE_CASES(MultiscaleAlphaSharpen, "sharpening_enhancement", "actionMultiscale_Alpha_Sharpen")
 AN_SPATIAL_PAGE_CASES(TightenEdges, "sharpening_enhancement", "actionTighten_Edges")
 AN_SPATIAL_PAGE_CASES(LocalContrastEnhancement, "sharpening_enhancement", "actionLocal_Contrast_Enhancement")
-AN_SPATIAL_PAGE_CASES(LocalHistogramEqualization, "sharpening_enhancement", "actionLocal_Histogram_Equalization")
 AN_SPATIAL_PAGE_CASES(ClaHistogramEqualization, "sharpening_enhancement", "actionCLA_Histogram_Equalization")
 AN_SPATIAL_PAGE_CASES(MorphologicalTransformation, "filters", "actionMorphological_Transformation")
 AN_SPATIAL_PAGE_CASES(CosmeticCorrection, "filters", "actionCosmetic_Correction_Filter")

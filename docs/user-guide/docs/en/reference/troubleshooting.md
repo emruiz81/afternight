@@ -315,15 +315,11 @@ A process says why it cannot open, or is greyed in the menu
     [Adjust LCh](../processes/color-adjustment/adjust-lch.md#when-it-goes-wrong) and
     [Color Saturation](../processes/color-adjustment/color-saturation.md#when-it-goes-wrong).
 
-**Preview** and **Apply** are disabled, and their tooltip reads "This build of AfterNight carries no G'MIC library, so this process cannot run."
-:   **Cause.** A build without the G'MIC library cannot run the six processes that use it. The packages of the
-    Releases page carry it.
-:   **Fix.** Install a release package. The six are [GRAYCstoration](../processes/noise-reduction/graycstoration.md),
-    [Patch PCA Denoise](../processes/noise-reduction/patch-pca-denoise.md),
-    [Wavelet Denoise](../processes/noise-reduction/wavelet-denoise.md),
-    [Local Contrast Enhancement](../processes/sharpening/local-contrast-enhancement.md),
-    [Local Histogram Equalization](../processes/sharpening/local-histogram-equalization.md) and
-    [Sharpen Alpha](../processes/sharpening/sharpen-alpha.md).
+A process named in an older guide or video is not in the menus
+:   **Cause.** AfterNight 2.0 retired some processes whose work another process does.
+:   **Fix.** See [Processes Retired In 2.0](retired-processes.md) for the process to use instead and where to start
+    with it, or type the old name in the [command palette](../interface/command-palette.md), which lists the process
+    that does its work.
 
 The preview and the applied result differ
 :   **Cause.** A [preview area](glossary.md#preview-area) limits the preview to part of the image, a drag shows some

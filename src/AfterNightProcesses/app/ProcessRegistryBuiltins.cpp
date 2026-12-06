@@ -17,6 +17,7 @@
 
 #include <string>
 #include <string_view>
+#include <vector>
 
 namespace
 {
@@ -116,7 +117,6 @@ constexpr HelpPage kHelpPages[] = {
     {"actionExport", "interface/saving-and-exporting.html"},
     {"actionExposure", "processes/stretching/exposure-correction.html"},
     {"actionExtract_Sequence", "processes/utility/extract-sequence.html"},
-    {"actionGRAYCstoration_Filter", "processes/noise-reduction/graycstoration.html"},
     {"actionGamma_Correction", "processes/stretching/gamma-correction.html"},
     {"actionGaussian_Blur", "processes/noise-reduction/gaussian-blur.html"},
     {"actionGeneralized_Hyperbolic_Transformation", "processes/stretching/gh-transformation.html"},
@@ -134,19 +134,16 @@ constexpr HelpPage kHelpPages[] = {
     {"actionLRGB_Combination", "processes/color-composition/lrgb-combination.html"},
     {"actionLinear_Match", "processes/color-calibration/linear-match.html"},
     {"actionLocal_Contrast_Enhancement", "processes/sharpening/local-contrast-enhancement.html"},
-    {"actionLocal_Histogram_Equalization", "processes/sharpening/local-histogram-equalization.html"},
     {"actionMask_Drawing", "processes/masking/mask-drawing.html"},
     {"actionMedian_Filter", "processes/noise-reduction/median-filter.html"},
     {"actionMerge_CFA", "processes/calibration/merge-cfa.html"},
     {"actionMorphological_Transformation", "processes/masking/morphological-transformation.html"},
-    {"actionMultiscale_Alpha_Sharpen", "processes/sharpening/sharpen-alpha.html"},
     {"actionMultiscale_Linear_Transform", "processes/multiscale/multiscale-linear.html"},
     {"actionNBColorMapper", "processes/color-composition/nb-color-mapper.html"},
     {"actionNBRGB_Combination", "processes/color-composition/nbrgb-combination.html"},
     {"actionNarrowbandPaletteComposer", "processes/color-composition/narrowband-palette-composer.html"},
     {"actionNoise_Generator", "processes/utility/noise-generator.html"},
     {"actionNon_Local_Bayes_Filter", "processes/noise-reduction/nl-bayes.html"},
-    {"actionPatch_PCA_Filter", "processes/noise-reduction/patch-pca-denoise.html"},
     {"actionPhotometric_Color_Calibration", "processes/color-calibration/photometric-cc.html"},
     {"actionPixel_Math_2", "processes/pixel-math/pixel-math.html"},
     {"actionProfiled_Starmask_Recombination", "processes/star-operations/profiled-starmask-recomb.html"},
@@ -169,7 +166,6 @@ constexpr HelpPage kHelpPages[] = {
     {"actionTighten_Edges", "processes/color-adjustment/tighten-edges.html"},
     {"actionTotal_Variation_Denoise_Filter", "processes/noise-reduction/total-variation-denoise.html"},
     {"actionUnsharp_Mask", "processes/sharpening/unsharp-mask.html"},
-    {"actionWavelet_Denoise_Filter", "processes/noise-reduction/wavelet-denoise.html"},
 };
 
 /// The user guide's page of an action: its row of `kHelpPages`, the non-interactive operations' page for an action of
@@ -221,20 +217,15 @@ constexpr PageSurface kPageSurfaces[] = {
     {"actionCLA_Histogram_Equalization", ProcessSurface::PreviewPage, ProcessColumnWidth::Wide},
     {"actionCosmetic_Correction_Filter", ProcessSurface::PreviewPage, ProcessColumnWidth::Wide},
     {"actionGaussian_Blur", ProcessSurface::PreviewPage, ProcessColumnWidth::Standard},
-    {"actionGRAYCstoration_Filter", ProcessSurface::PreviewPage, ProcessColumnWidth::Wide},
     {"actionHigh_Pass", ProcessSurface::PreviewPage, ProcessColumnWidth::Wide},
     {"actionLocal_Contrast_Enhancement", ProcessSurface::PreviewPage, ProcessColumnWidth::Wide},
-    {"actionLocal_Histogram_Equalization", ProcessSurface::PreviewPage, ProcessColumnWidth::Wide},
     {"actionMedian_Filter", ProcessSurface::PreviewPage, ProcessColumnWidth::Standard},
     {"actionMorphological_Transformation", ProcessSurface::PreviewPage, ProcessColumnWidth::Wide},
-    {"actionMultiscale_Alpha_Sharpen", ProcessSurface::PreviewPage, ProcessColumnWidth::Standard},
     {"actionNoise_Generator", ProcessSurface::PreviewPage, ProcessColumnWidth::Wide},
     {"actionNon_Local_Bayes_Filter", ProcessSurface::PreviewPage, ProcessColumnWidth::Standard},
-    {"actionPatch_PCA_Filter", ProcessSurface::PreviewPage, ProcessColumnWidth::Wide},
     {"actionTighten_Edges", ProcessSurface::PreviewPage, ProcessColumnWidth::Standard},
     {"actionTotal_Variation_Denoise_Filter", ProcessSurface::PreviewPage, ProcessColumnWidth::Standard},
     {"actionUnsharp_Mask", ProcessSurface::PreviewPage, ProcessColumnWidth::Standard},
-    {"actionWavelet_Denoise_Filter", ProcessSurface::PreviewPage, ProcessColumnWidth::Standard},
     // The mask, star and background processes. Multiscale Linear Transform arranges its page itself: the controls it
     // keeps beside its preview in a window go to the column.
     {"actionAuto_Gradient_Removal", ProcessSurface::PreviewPage, ProcessColumnWidth::Standard},
@@ -331,6 +322,37 @@ void registerDescriptor(ProcessDescriptor descriptor)
     }
 }
 
+/// A process the product retired, by the name its menu gave it, and the action of the process that does its work now.
+struct RetiredProcess
+{
+    std::string_view name;
+    std::string_view coverActionObjectName;
+};
+
+/// Every retired process and the one that covers it: a person who looks for the old name in the command palette finds
+/// the process that does its work. The user guide's page of retired processes says where to start with each.
+constexpr RetiredProcess kRetiredProcesses[] = {
+    {"Multiscale Alpha Sharpen", "actionMultiscale_Linear_Transform"},
+    {"Wavelet Denoise Filter", "actionMultiscale_Linear_Transform"},
+    {"Patch PCA Denoise Filter", "actionNon_Local_Bayes_Filter"},
+    {"GRAYCstoration Filter", "actionNon_Local_Bayes_Filter"},
+    {"Local Histogram Equalization", "actionCLA_Histogram_Equalization"},
+};
+
+/// The names of the retired processes an action's process covers, in the table's order.
+std::vector<std::string> retiredNamesOf(const std::string_view actionObjectName)
+{
+    std::vector<std::string> names;
+    for (const RetiredProcess& retired : kRetiredProcesses)
+    {
+        if (retired.coverActionObjectName == actionObjectName)
+        {
+            names.emplace_back(retired.name);
+        }
+    }
+    return names;
+}
+
 ProcessDescriptor makeDescriptor(const char* category, const char* actionObjectName, const ProcessLaunchMode launchMode)
 {
     ProcessDescriptor descriptor;
@@ -343,6 +365,7 @@ ProcessDescriptor makeDescriptor(const char* category, const char* actionObjectN
     descriptor.process_name = descriptor.display_name;
     descriptor.launch_mode = launchMode;
     descriptor.helpPath = helpPathOf(descriptor.category, descriptor.action_object_name);
+    descriptor.retiredNames = retiredNamesOf(descriptor.action_object_name);
     const PageSurface page = pageSurfaceOf(descriptor.action_object_name);
     descriptor.surface = page.surface;
     descriptor.columnWidth = page.columnWidth;
@@ -615,18 +638,10 @@ void registerBuiltinProcessDescriptors()
     AN_REGISTER_PROCESS_SINGLE(kCategoryDenoising, actionDeepSNR, executeDeepSNR, shared("DeepSNR"));
     AN_REGISTER_PROCESS_SINGLE(kCategoryDenoising, actionNon_Local_Bayes_Filter, executeNLBayesFilter,
                                shared("Non-Local Bayes"));
-    AN_REGISTER_PROCESS_SINGLE(kCategoryDenoising, actionWavelet_Denoise_Filter, executeWaveletDenoiseFilter,
-                               shared("Wavelet Denoise"));
-    AN_REGISTER_PROCESS_SINGLE(kCategoryDenoising, actionPatch_PCA_Filter, executePatchPCAFilter,
-                               shared("Patch PCA Denoise"));
-    AN_REGISTER_PROCESS_SINGLE(kCategorySharpening, actionLocal_Histogram_Equalization,
-                               executeLocalHistogramEqualizationFilter, shared("Local Histogram Equalization"));
     AN_REGISTER_PROCESS_SINGLE(kCategorySharpening, actionLocal_Contrast_Enhancement,
                                executeLocalContrastEnhancementFilter, shared("Local Contrast Enhancement"));
     AN_REGISTER_PROCESS_SINGLE(kCategorySharpening, actionDark_Structure_Enhance, executeDarkStructureEnhance,
                                shared("DarkStructureEnhance"));
-    AN_REGISTER_PROCESS_SINGLE(kCategorySharpening, actionMultiscale_Alpha_Sharpen, executeSharpenAlphaFilter,
-                               shared("Multiscale Sharpen Alpha"));
     AN_REGISTER_PROCESS_SINGLE(kCategoryFilters, actionGaussian_Blur, executeGaussianBlurFilter,
                                shared("Gaussian Blur"));
     AN_REGISTER_PROCESS_SINGLE(kCategorySharpening, actionHigh_Pass, executeHighPassFilter, shared("High Pass Filter"));
@@ -671,8 +686,6 @@ void registerBuiltinProcessDescriptors()
     AN_REGISTER_PROCESS_SINGLE(kCategoryFilters, actionMorphological_Transformation, executeMorphologicalTransformation,
                                shared("Morphological Transformation"));
     AN_REGISTER_PROCESS_SINGLE(kCategorySharpening, actionTighten_Edges, executeTightenEdges, shared("Tighten Edges"));
-    AN_REGISTER_PROCESS_SINGLE(kCategoryDenoising, actionGRAYCstoration_Filter, executeGRAYCstoration,
-                               shared("GRAYCstoration"));
     AN_REGISTER_PROCESS_SINGLE(kCategoryFilters, actionCosmetic_Correction_Filter, executeCosmeticCorrection,
                                shared("Cosmetic Correction"));
     AN_REGISTER_PROCESS_SINGLE(kCategoryFilters, actionBanding_Reduction_Filter, executeBandingReduction,

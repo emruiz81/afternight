@@ -13,19 +13,13 @@
 #include "processes/BilateralFilterProcess.h"
 #include "processes/CLAHEProcess.h"
 #include "processes/CosmeticCorrectionProcess.h"
-#include "processes/GRAYCstorationProcess.h"
 #include "processes/GaussianBlurProcess.h"
-#include "processes/GmicProcessSupport.h"
 #include "processes/HighPassFilterProcess.h"
 #include "processes/LocalContrastEnhancementProcess.h"
-#include "processes/LocalHistogramEqualizationProcess.h"
 #include "processes/MedianFilterProcess.h"
 #include "processes/MorphologicalTransformationProcess.h"
 #include "processes/NLBayesProcess.h"
-#include "processes/PatchPCADenoiseProcess.h"
-#include "processes/SharpenAlphaProcess.h"
 #include "processes/TightenEdgesProcess.h"
-#include "processes/WaveletDenoiseProcess.h"
 
 #include <QGroupBox>
 
@@ -195,15 +189,13 @@ using Judge = std::function<void(const fixtures::Expectation&, const fixtures::F
     };
 }
 
-/// One mode of one record file: which dialog, what its mode sets, whether the run is the dialog's G'MIC, and how its
-/// records are judged.
+/// One mode of one record file: which dialog, what its mode sets, and how its records are judged.
 struct RecordedMode
 {
     const char* file = "";
     const char* mode = "";
     Opener open;
     Configure configure;
-    bool needsGmic = false;
     Judge judge = reproduces();
 };
 
@@ -219,18 +211,14 @@ struct RecordedMode
              setReal(window, "modulationValue", 0.5);
          }},
         // The engine's patch denoiser runs the whole frame where the record tiles it.
-        {"nl-bayes", "default", opener<NLBayesProcess>(), nothing, false, bounded(0.2, 0.02)},
-        {"wavelet-denoise", "default", opener<WaveletDenoiseProcess>(), nothing, true},
-        {"patch-pca-denoise", "default", opener<PatchPCADenoiseProcess>(), nothing, true},
-        {"graycstoration", "default", opener<GRAYCstorationProcess>(), nothing, true},
+        {"nl-bayes", "default", opener<NLBayesProcess>(), nothing, bounded(0.2, 0.02)},
         {"cosmetic-correction", "default", opener<CosmeticCorrectionProcess>(), nothing},
         {"cosmetic-correction", "hot-only-0.1", opener<CosmeticCorrectionProcess>(),
          [](QWidget& window) {
              setReal(window, "hotPixelsThresholdValue", 0.1);
              setGroupChecked(window, "coldPixelsGroupBox", false);
          }},
-        {"banding-reduction", "default", opener<BandingReductionProcess>(), nothing, false,
-         firstChannelReproduces(0.11)},
+        {"banding-reduction", "default", opener<BandingReductionProcess>(), nothing, firstChannelReproduces(0.11)},
         {"banding-reduction", "vertical-protected-sigma-2", opener<BandingReductionProcess>(),
          [](QWidget& window) {
              setChecked(window, "verticalBanding", true);
@@ -238,25 +226,23 @@ struct RecordedMode
              setReal(window, "sigmaValue", 2.0);
          }},
         {"bilateral-filter", "default", opener<BilateralFilterProcess>(), nothing},
-        {"local-histogram-equalization", "default", opener<LocalHistogramEqualizationProcess>(), nothing, true},
         // The exact Gaussian over the repeated edge where the record blurs by a recursive approximation of it.
-        {"local-contrast-enhancement", "default", opener<LocalContrastEnhancementProcess>(), nothing, false,
+        {"local-contrast-enhancement", "default", opener<LocalContrastEnhancementProcess>(), nothing,
          bounded(5.0e-5, 3.0e-5)},
-        {"sharpen-alpha", "default", opener<SharpenAlphaProcess>(), nothing, true},
         // The exact Gaussian where the record approximates it with three box passes.
         {"gaussian-blur", "sigma-1.5", opener<GaussianBlurProcess>(),
-         [](QWidget& window) { setReal(window, "sigmaValue", 1.5); }, false, bounded(0.005, 0.0025)},
+         [](QWidget& window) { setReal(window, "sigmaValue", 1.5); }, bounded(0.005, 0.0025)},
         {"gaussian-blur", "sigma-4", opener<GaussianBlurProcess>(),
-         [](QWidget& window) { setReal(window, "sigmaValue", 4.0); }, false, bounded(0.004, 0.0015)},
-        {"high-pass-filter", "default", opener<HighPassFilterProcess>(), nothing, false, bounded(0.005, 0.003)},
+         [](QWidget& window) { setReal(window, "sigmaValue", 4.0); }, bounded(0.004, 0.0015)},
+        {"high-pass-filter", "default", opener<HighPassFilterProcess>(), nothing, bounded(0.005, 0.003)},
         {"high-pass-filter", "radius-2", opener<HighPassFilterProcess>(),
-         [](QWidget& window) { setReal(window, "radiusValue", 2.0); }, false, bounded(0.009, 0.0035)},
+         [](QWidget& window) { setReal(window, "radiusValue", 2.0); }, bounded(0.009, 0.0035)},
         // The engine's tile grid and its colour equalization in the image's own channel order.
-        {"clahe", "default", opener<CLAHEProcess>(), nothing, false, bounded(0.75, 0.25)},
+        {"clahe", "default", opener<CLAHEProcess>(), nothing, bounded(0.75, 0.25)},
         {"clahe", "amount-0.5", opener<CLAHEProcess>(), [](QWidget& window) { setReal(window, "amountValue", 0.5); },
-         false, bounded(0.375, 0.125)},
+         bounded(0.375, 0.125)},
         {"tighten-edges", "value-0.8", opener<TightenEdgesProcess>(),
-         [](QWidget& window) { setReal(window, "valueValue", 0.8); }, false, reproducesAwayFromRowEnds()},
+         [](QWidget& window) { setReal(window, "valueValue", 0.8); }, reproducesAwayFromRowEnds()},
         {"morphological-transformation", "default", opener<MorphologicalTransformationProcess>(), nothing},
         {"morphological-transformation", "dilation", opener<MorphologicalTransformationProcess>(),
          [](QWidget& window) { choose(window, "operatorSelector", QStringLiteral("Dilation (Maximum)")); }},
@@ -289,10 +275,6 @@ TEST(SpatialRecordTest, EveryCaptureIsJudgedThroughItsDialog)
     const InstalledContext installed(*context);
     for (const RecordedMode& mode : recordedModes())
     {
-        if (mode.needsGmic && !process_utils::gmicAvailable())
-        {
-            continue;
-        }
         const std::string prefix = std::string(mode.file) + "." + mode.mode + "/";
         for (const fixtures::Expectation& record : behaviorRecords(mode.file))
         {

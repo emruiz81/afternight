@@ -838,8 +838,9 @@ White turns gray after a Hyperbolic curve
 
 ## Related
 
-- [Wavelet Denoise](../noise-reduction/wavelet-denoise.md), another way to reduce noise scale by scale.
-- [Sharpen Alpha](../sharpening/sharpen-alpha.md), to strengthen detail by scale with fewer controls.
+- [NL-Bayes](../noise-reduction/nl-bayes.md), which compares patches that repeat across the image.
+- [Processes Retired In 2.0](../../reference/retired-processes.md): this task does Wavelet Denoise's and Multiscale
+  Alpha Sharpen's work.
 - [Histogram Transformation](../stretching/histogram-transformation.md), the stretch that follows the linear work.
 - [Masks](../../interface/masks.md), for the mask on the view that blends the whole result.
 - [Image History](../../interface/image-history.md), to undo the step and to read its summary.

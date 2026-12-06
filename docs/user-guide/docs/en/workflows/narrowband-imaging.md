@@ -128,14 +128,14 @@ returns the controls to their defaults, so tick the box again each time. Close t
 
 ### Reduce the noise, if you want
 
-Make each master active in turn and choose **Process > Noise Reduction > Wavelet Denoise Filter**. Move the framed
-[preview area](../reference/glossary.md#preview-area) over faint nebula and background. Raise **Threshold** while
-grain remains, lower it when small stars turn soft, and choose **Apply**. Use the same values on the three masters.
-They stay linear.
+Make each master active in turn and choose **Process > Noise Reduction > Non-Local Bayes Filter**. Move the framed
+[preview area](../reference/glossary.md#preview-area) over faint nebula and background. Keep **Automatic Sigma
+Estimation** ticked, lower **Amount** when small stars turn soft, and choose **Apply**. Use the same values on the
+three masters. They stay linear.
 
 !!! see "You should see"
     In the preview area the grain of the background fades and the stars keep their size. After **Apply** the history
-    lists **Wavelet Denoise** with its four values.
+    lists **Non-Local Bayes** with its values.
 
 ### Map the lines to a palette
 

@@ -73,12 +73,8 @@ color.actionSCNR | SCNR Filter | SCNR | color | single image | actionSCNR | 100 
 filters.actionMedian_Filter | Median Filter | Median Filter | filters | single image | actionMedian_Filter | 100 | - | - | processes/noise-reduction/median-filter.html
 denoising.actionDeepSNR | DeepSNR | DeepSNR | denoising | single image | actionDeepSNR | 100 | - | - | processes/noise-reduction/deepsnr.html
 denoising.actionNon_Local_Bayes_Filter | Non-Local Bayes Filter | Non-Local Bayes | denoising | single image | actionNon_Local_Bayes_Filter | 100 | - | - | processes/noise-reduction/nl-bayes.html
-denoising.actionWavelet_Denoise_Filter | Wavelet Denoise Filter | Wavelet Denoise | denoising | single image | actionWavelet_Denoise_Filter | 100 | - | - | processes/noise-reduction/wavelet-denoise.html
-denoising.actionPatch_PCA_Filter | Patch PCA Denoise Filter | Patch PCA Denoise | denoising | single image | actionPatch_PCA_Filter | 100 | - | - | processes/noise-reduction/patch-pca-denoise.html
-sharpening_enhancement.actionLocal_Histogram_Equalization | Local Histogram Equalization | Local Histogram Equalization | sharpening_enhancement | single image | actionLocal_Histogram_Equalization | 100 | - | - | processes/sharpening/local-histogram-equalization.html
 sharpening_enhancement.actionLocal_Contrast_Enhancement | Local Contrast Enhancement | Local Contrast Enhancement | sharpening_enhancement | single image | actionLocal_Contrast_Enhancement | 100 | - | - | processes/sharpening/local-contrast-enhancement.html
 sharpening_enhancement.actionDark_Structure_Enhance | Dark Structure Enhance | DarkStructureEnhance | sharpening_enhancement | single image | actionDark_Structure_Enhance | 100 | - | - | processes/star-operations/dark-structure-enhance.html
-sharpening_enhancement.actionMultiscale_Alpha_Sharpen | Multiscale Alpha Sharpen | Multiscale Sharpen Alpha | sharpening_enhancement | single image | actionMultiscale_Alpha_Sharpen | 100 | - | - | processes/sharpening/sharpen-alpha.html
 filters.actionGaussian_Blur | Gaussian Blur | Gaussian Blur | filters | single image | actionGaussian_Blur | 100 | - | - | processes/noise-reduction/gaussian-blur.html
 sharpening_enhancement.actionHigh_Pass | High Pass | High Pass Filter | sharpening_enhancement | single image | actionHigh_Pass | 100 | - | - | processes/sharpening/high-pass-filter.html
 color.actionChannelComposition | Channel Composition | Channel Composition | color | top level | actionChannelComposition | 100 | - | - | processes/color-composition/channel-composition.html
@@ -107,7 +103,6 @@ background_extraction.actionAuto_Gradient_Removal | Auto Gradient Removal | Auto
 transforms.actionMultiscale_Linear_Transform | Multiscale Linear Transform | Multiscale Linear Transform | transforms | single image | actionMultiscale_Linear_Transform | 100 | - | - | processes/multiscale/multiscale-linear.html
 filters.actionMorphological_Transformation | Morphological Transformation | Morphological Transformation | filters | single image | actionMorphological_Transformation | 100 | - | - | processes/masking/morphological-transformation.html
 sharpening_enhancement.actionTighten_Edges | Tighten Edges | Tighten Edges | sharpening_enhancement | single image | actionTighten_Edges | 100 | - | - | processes/color-adjustment/tighten-edges.html
-denoising.actionGRAYCstoration_Filter | GRAYCstoration Filter | GRAYCstoration | denoising | single image | actionGRAYCstoration_Filter | 100 | - | - | processes/noise-reduction/graycstoration.html
 filters.actionCosmetic_Correction_Filter | Cosmetic Correction Filter | Cosmetic Correction | filters | single image | actionCosmetic_Correction_Filter | 100 | - | - | processes/calibration/cosmetic-correction.html
 filters.actionBanding_Reduction_Filter | Banding Reduction Filter | Banding Reduction | filters | single image | actionBanding_Reduction_Filter | 100 | - | - | processes/noise-reduction/banding-reduction.html
 filters.actionBilateral_Filter | Bilateral Filter | Bilateral Filter | filters | single image | actionBilateral_Filter | 100 | - | - | processes/noise-reduction/bilateral-filter.html

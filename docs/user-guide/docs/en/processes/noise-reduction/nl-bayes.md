@@ -379,10 +379,11 @@ Colors shift, or fine color detail disappears
 - [Image Stacking](../stacking-integration/image-stacking.md),
   [Background Extraction](../background-extraction/background-extraction.md) and
   [Photometric Color Calibration](../color-calibration/photometric-cc.md), which come before.
-- [Wavelet Denoise](wavelet-denoise.md) and [Total Variation Denoise](total-variation-denoise.md), other linear
-  denoisers.
-- [Patch PCA Denoise](patch-pca-denoise.md), which models every patch of a window, and [DeepSNR](deepsnr.md), a
-  learned model.
+- [Total Variation Denoise](total-variation-denoise.md) and the noise reduction of
+  [Multiscale Linear Transform](../multiscale/multiscale-linear.md), other linear denoisers, and
+  [DeepSNR](deepsnr.md), a learned model.
+- [Processes Retired In 2.0](../../reference/retired-processes.md): this task does the work of Patch PCA Denoise and
+  GRAYCstoration.
 - [Histogram Transformation](../stretching/histogram-transformation.md), the stretch that follows.
 - [Masks](../../interface/masks.md) and [Image History](../../interface/image-history.md), to protect a region and to
   undo the step.

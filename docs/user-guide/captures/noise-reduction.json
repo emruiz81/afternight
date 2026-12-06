@@ -30,13 +30,6 @@
       "options": ["-Prepare", "Process > Intensity Transformations > Histogram Transformation|shadowsValue=0.02;midtonesValue=0.02", "-Page", "processes\\noise-reduction\\gaussian-blur.md", "-Set", "sigmaValue=2.0", "-Crop", "column", "-Height", "980"]
     },
     {
-      "picture": "assets/images/processes/noise-reduction/graycstoration.webp",
-      "page": "processes/noise-reduction/graycstoration.md",
-      "data": ["linear"],
-      "shows": "The GRAYCstoration task's column on the linear master with Amplitude at 5 and the other values at their defaults, in the Autostretch display mode, its preview area in the middle of the canvas",
-      "options": ["-Display", "Autostretch", "-Page", "processes\\noise-reduction\\graycstoration.md", "-Set", "amplitudeValue=5", "-HoldSeconds", "30", "-Crop", "column", "-Height", "980"]
-    },
-    {
       "picture": "assets/images/processes/noise-reduction/median-filter.webp",
       "page": "processes/noise-reduction/median-filter.md",
       "data": ["linear"],
@@ -51,25 +44,11 @@
       "options": ["-Display", "Autostretch", "-Page", "processes\\noise-reduction\\nl-bayes.md", "-Crop", "column", "-Height", "980"]
     },
     {
-      "picture": "assets/images/processes/noise-reduction/patch-pca-denoise.webp",
-      "page": "processes/noise-reduction/patch-pca-denoise.md",
-      "data": ["linear"],
-      "shows": "The Patch PCA Denoise task's column on the linear master with Strength at 4.00, Patch Size at 5, Lookup Size at 7 and Spatial Sampling at 7, in the Autostretch display mode, its preview area in the middle of the canvas",
-      "options": ["-Display", "Autostretch", "-Page", "processes\\noise-reduction\\patch-pca-denoise.md", "-Set", "patchSizeValue=5;lookupSizeValue=7", "-HoldSeconds", "60", "-Crop", "column", "-Height", "980"]
-    },
-    {
       "picture": "assets/images/processes/noise-reduction/total-variation-denoise.webp",
       "page": "processes/noise-reduction/total-variation-denoise.md",
       "data": ["linear"],
       "shows": "The Total Variation Denoise task's column on the linear master with Algorithm at Chambolle and Weight at 0.0050, in the Autostretch display mode, its preview area in the middle of the canvas",
       "options": ["-Display", "Autostretch", "-Page", "processes\\noise-reduction\\total-variation-denoise.md", "-Set", "algorithmSelector=Chambolle;weightValue=0.005", "-Crop", "column", "-Height", "980"]
-    },
-    {
-      "picture": "assets/images/processes/noise-reduction/wavelet-denoise.webp",
-      "page": "processes/noise-reduction/wavelet-denoise.md",
-      "data": ["linear"],
-      "shows": "The Wavelet Denoise task's column on the linear master at its defaults, Threshold at 1.40, Scales at 6, Iterations at 10 and Amount at 1.00, in the Autostretch display mode, its preview area in the middle of the canvas",
-      "options": ["-Display", "Autostretch", "-Page", "processes\\noise-reduction\\wavelet-denoise.md", "-Crop", "column", "-Height", "980"]
     }
   ]
 }

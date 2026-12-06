@@ -253,7 +253,6 @@ constexpr MenuItem kDetailsItems[] = {
     {MenuItemKind::Action, ids::kHighPass},
     {MenuItemKind::Action, ids::kLocalContrastEnhancement},
     {MenuItemKind::Action, ids::kDarkStructureEnhance},
-    {MenuItemKind::Action, ids::kMultiscaleAlphaSharpen},
     {MenuItemKind::Action, ids::kUnsharpMask},
 };
 
@@ -281,7 +280,6 @@ constexpr MenuItem kIntensityTransformationsItems[] = {
     {MenuItemKind::Action, ids::kCurvesTransformation},
     {MenuItemKind::Action, ids::kGeneralizedHyperbolicTransformation},
     {MenuItemKind::Action, ids::kHistogramTransformation},
-    {MenuItemKind::Action, ids::kLocalHistogramEqualization},
     {MenuItemKind::Action, ids::kStatisticalStretch},
 };
 
@@ -303,11 +301,8 @@ constexpr MenuItem kMultiscaleItems[] = {
 
 constexpr MenuItem kNoiseReductionItems[] = {
     {MenuItemKind::Action, ids::kDeepSNR},
-    {MenuItemKind::Action, ids::kGRAYCstorationFilter},
     {MenuItemKind::Action, ids::kNonLocalBayesFilter},
-    {MenuItemKind::Action, ids::kPatchPCAFilter},
     {MenuItemKind::Action, ids::kTotalVariationDenoiseFilter},
-    {MenuItemKind::Action, ids::kWaveletDenoiseFilter},
 };
 
 constexpr MenuItem kPixelMathItems[] = {

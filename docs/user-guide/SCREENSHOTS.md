@@ -113,8 +113,8 @@ powershell -NoProfile -ExecutionPolicy Bypass -File build\scripts\tools\capture_
   the screen may be locked while it is taken.
 - `-Left`, `-Top`, `-Width` and `-Height` place the main window.
 - `-List` prints the controls of each task or dialog it captures: their type, their object name and the name they show.
-- `-HoldSeconds <n>` waits before a picture: a preview that runs long on one thread - Patch PCA Denoise,
-  GRAYCstoration - can look settled while it still works.
+- `-HoldSeconds <n>` waits before a picture: a preview that runs long - NL-Bayes over a large image - can look settled
+  while it still works.
 - `-WhatIf` lists what the run would save, and starts nothing.
 
 The script waits for the window to stop changing before it saves a picture, and says when it was still changing after

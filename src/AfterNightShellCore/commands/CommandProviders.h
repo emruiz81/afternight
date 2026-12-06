@@ -62,12 +62,13 @@ private:
     Dependencies m_dependencies;
 };
 
-/// Every process the registry holds, titled by its name, its category as its subtitle and a keyword, with its action's
-/// icon and shortcut. A process the registry says is unavailable carries the reason and does not run - but one whose
-/// extension's environment its launch prepares runs, and is prepared first. A process of one image that cannot run on
-/// the image the actions act on is listed dimmed with what its guards say; with no image it runs, and its launch says
-/// there is none, as the menu's does. A process can be a favourite. An extension's process carries the quiet tag
-/// "extension" and is listed under its family - its extension's name - as its subtitle, and found by it too.
+/// Every process the registry holds, titled by its name, its category as its subtitle and a keyword - and the names of
+/// the retired processes whose work it does as keywords too - with its action's icon and shortcut. A process the
+/// registry says is unavailable carries the reason and does not run - but one whose extension's environment its launch
+/// prepares runs, and is prepared first. A process of one image that cannot run on the image the actions act on is
+/// listed dimmed with what its guards say; with no image it runs, and its launch says there is none, as the menu's
+/// does. A process can be a favourite. An extension's process carries the quiet tag "extension" and is listed under its
+/// family - its extension's name - as its subtitle, and found by it too.
 class AFTERNIGHTSHELLCORE_API ProcessCommands final : public ICommandProvider
 {
 public:

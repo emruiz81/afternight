@@ -409,7 +409,7 @@ controls:
   - name: Details
     kind: action
     default: ""
-    effect: "**Gaussian Blur**, **High Pass**, **Local Contrast Enhancement**, **Dark Structure Enhance**, **Multiscale Alpha Sharpen** and **Unsharp Mask**."
+    effect: "**Gaussian Blur**, **High Pass**, **Local Contrast Enhancement**, **Dark Structure Enhance** and **Unsharp Mask**."
     enabled: With an image.
   - name: Filters
     kind: action
@@ -424,7 +424,7 @@ controls:
   - name: Intensity Transformations
     kind: action
     default: ""
-    effect: "**ArcSinh Stretch**, **Binarize**, **CLA Histogram Equalization**, **Color Saturation**, **Curves Transformation**, **Generalized Hyperbolic Transformation**, **Histogram Transformation**, **Local Histogram Equalization** and **Statistical Stretch**."
+    effect: "**ArcSinh Stretch**, **Binarize**, **CLA Histogram Equalization**, **Color Saturation**, **Curves Transformation**, **Generalized Hyperbolic Transformation**, **Histogram Transformation** and **Statistical Stretch**."
     enabled: With an image. **Color Saturation** needs an RGB image.
   - name: Mask Generation
     kind: action
@@ -444,7 +444,7 @@ controls:
   - name: Noise Reduction
     kind: action
     default: ""
-    effect: "**DeepSNR**, **GRAYCstoration Filter**, **Non-Local Bayes Filter**, **Patch PCA Denoise Filter**, **Total Variation Denoise Filter** and **Wavelet Denoise Filter**."
+    effect: "**DeepSNR**, **Non-Local Bayes Filter** and **Total Variation Denoise Filter**."
     enabled: With an image.
   - name: Pixel Math
     kind: action

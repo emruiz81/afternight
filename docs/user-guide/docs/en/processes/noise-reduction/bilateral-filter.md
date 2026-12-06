@@ -320,8 +320,8 @@ The preview area differs from the result of Apply
 - [Median Filter](median-filter.md) and [Cosmetic Correction](../calibration/cosmetic-correction.md), which remove the
   hot pixels and other impulses this filter keeps.
 - [Gaussian Blur](gaussian-blur.md), the same kind of mean without the weight on differences in value.
-- [Total Variation Denoise](total-variation-denoise.md) and [Wavelet Denoise](wavelet-denoise.md), other ways to
-  reduce noise while keeping edges.
+- [Total Variation Denoise](total-variation-denoise.md) and [NL-Bayes](nl-bayes.md), other ways to reduce noise while
+  keeping edges.
 - [Image History](../../interface/image-history.md), to undo the step.
 - [Masks](../../interface/masks.md), to filter the background and protect the stars.
 - [Tasks](../../interface/tasks.md), for the preview, the preview area and what every task shares.

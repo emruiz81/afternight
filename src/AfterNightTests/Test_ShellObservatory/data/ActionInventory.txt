@@ -140,9 +140,6 @@ actionDeepSNR | DeepSNR | DeepSNR | - | window | - | plain | Process > Noise Red
 actionNon_Local_Bayes_Filter | Non-Local Bayes Filter | Non-Local Bayes Filter | - | window | - | plain | Process > Noise Reduction
 actionBackground_Extraction | Background Extraction | Background Extraction | - | window | - | plain | Process > Background Modelization
 actionAuto_Gradient_Removal | Auto Gradient Removal | Auto Gradient Removal | - | window | - | plain | Process > Background Modelization
-actionWavelet_Denoise_Filter | Wavelet Denoise Filter | Wavelet Denoise Filter | - | window | - | plain | Process > Noise Reduction
-actionPatch_PCA_Filter | Patch PCA Denoise Filter | Patch PCA Denoise Filter | - | window | - | plain | Process > Noise Reduction
-actionLocal_Histogram_Equalization | Local Histogram Equalization | Local Histogram Equalization | - | window | - | plain | Process > Intensity Transformations
 actionLocal_Contrast_Enhancement | Local Contrast Enhancement | Local Contrast Enhancement | - | window | - | plain | Process > Details
 actionDark_Structure_Enhance | Dark Structure Enhance | Dark Structure Enhance | - | window | - | plain | Process > Details
 actionLinear_Match | Linear Match | Linear Match | - | window | - | plain | Process > Color Calibration
@@ -152,14 +149,12 @@ actionExtract_YCbCr_Blue_Chrominance | Extract YCbCr Blue Chroma | Extract YCbCr
 actionExtract_YCbCr_Red_Chrominance | Extract YCbCr Red Chroma | Extract YCbCr Red Chroma | - | window | cielab | plain | Image > Extract Channel
 actionExtract_YCbCr | Extract YCbCr | Extract YCbCr | - | window | cielab | plain | Image > Extract Channel
 actionMultiscale_Linear_Transform | Multiscale Linear Transform | Multiscale Linear Transform | - | window | - | plain | Process > Multiscale
-actionMultiscale_Alpha_Sharpen | Multiscale Alpha Sharpen | Multiscale Alpha Sharpen | - | window | - | plain | Process > Details
 actionStar_Mask | Star Mask | Star Mask | - | window | - | plain | Process > Mask Generation
 actionStarnet_Star_Mask | Starnet++ Star Mask | Starnet++ Star Mask | - | window | - | plain | Process > Mask Generation
 actionGaussian_Blur | Gaussian Blur | Gaussian Blur | - | window | - | plain | Process > Details; Process > Filters
 actionHigh_Pass | High Pass | High Pass | - | window | - | plain | Process > Details
 actionFilters | Filters | Filters | - | window | - | plain | -
 actionMorphological_Transformation | Morphological Transformation | Morphological Transformation | - | window | - | plain | Process > Morphology
-actionGRAYCstoration_Filter | GRAYCstoration Filter | GRAYCstoration Filter | - | window | - | plain | Process > Noise Reduction
 actionAdjustLightness_Chroma_Hue | Lightness/Chroma/Hue | Lightness/Chroma/Hue | - | window | cielab | plain | Process > Adjustments
 actionExposure | Exposure | Exposure | - | window | exposure | plain | Process > Adjustments
 actionCosmetic_Correction_Filter | Cosmetic Correction Filter | Cosmetic Correction Filter | - | window | - | plain | Process > Filters
@@ -378,7 +373,6 @@ menu | menuProcess | Process
         action | actionHigh_Pass
         action | actionLocal_Contrast_Enhancement
         action | actionDark_Structure_Enhance
-        action | actionMultiscale_Alpha_Sharpen
         action | actionUnsharp_Mask
     menu | menuFilters | Filters
         action | actionGaussian_Blur
@@ -400,7 +394,6 @@ menu | menuProcess | Process
         action | actionCurves_Transformation
         action | actionGeneralized_Hyperbolic_Transformation
         action | actionHistogram_Transformation
-        action | actionLocal_Histogram_Equalization
         action | actionStatistical_Stretch
     menu | menuMask_Generation | Mask Generation
         action | actionMask_Drawing
@@ -414,11 +407,8 @@ menu | menuProcess | Process
         action | actionMultiscale_Linear_Transform
     menu | menuNoise_Reduction | Noise Reduction
         action | actionDeepSNR
-        action | actionGRAYCstoration_Filter
         action | actionNon_Local_Bayes_Filter
-        action | actionPatch_PCA_Filter
         action | actionTotal_Variation_Denoise_Filter
-        action | actionWavelet_Denoise_Filter
     menu | menuPixel_Math | Pixel Math
         action | actionPixel_Math_2
     menu | menuPreprocess | Preprocess

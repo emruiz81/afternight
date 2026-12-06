@@ -311,7 +311,7 @@ The message strip reports "An error occurred when running the process:" and a re
 
 ## Related
 
-- [Wavelet Denoise](../noise-reduction/wavelet-denoise.md) and
+- [NL-Bayes](../noise-reduction/nl-bayes.md) and
   [Total Variation Denoise](../noise-reduction/total-variation-denoise.md), to test on the noisy image.
 - [Image Integration](../stacking-integration/image-integration.md), whose rejection can be tested on frames with
   impulses.

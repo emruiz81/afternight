@@ -299,8 +299,8 @@ The preview area differs from the result of Apply
 - [Bilateral Filter](bilateral-filter.md) and [Gaussian Blur](gaussian-blur.md), which average the neighbours instead of
   ranking them.
 - [Morphological Transformation](../masking/morphological-transformation.md), which takes any rank of a shaped window.
-- [Wavelet Denoise](wavelet-denoise.md) and [Total Variation Denoise](total-variation-denoise.md), for the fine grain
-  the median leaves blotchy.
+- [NL-Bayes](nl-bayes.md) and [Total Variation Denoise](total-variation-denoise.md), for the fine grain the median
+  leaves blotchy.
 - [Masks](../../interface/masks.md) and [Image History](../../interface/image-history.md), to protect the stars and to
   undo the step.
 - [Tasks](../../interface/tasks.md), for the preview, the preview area and what every task shares.

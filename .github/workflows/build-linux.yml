@@ -194,9 +194,6 @@ jobs:
         env:
           AFTERNIGHT_SKIP_TESTS: ${{ inputs.skip_tests }}
           AFTERNIGHT_TEST_RESULTS_DIR: ${{ github.workspace }}/test-results
-          # G'MIC's Patch PCA gives the hosted runners an answer within 2e-5 of the Clang record, the same on every
-          # runner, where the machine that captured the record reproduces it exactly; the runners leave it out.
-          AFTERNIGHT_SKIP_RECORDS: patch-pca-denoise.default/stars-mono-float32
         run: |
           echo "Disk before tests:"
           df -h / "${TMPDIR:-/tmp}"

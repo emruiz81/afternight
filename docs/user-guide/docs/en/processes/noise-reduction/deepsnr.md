@@ -402,8 +402,8 @@ Faint structure, small stars or the tones changed
   [Image Stacking](../stacking-integration/image-stacking.md), and
   [Auto Gradient Removal](../background-extraction/auto-gradient-removal.md) or
   [Background Extraction](../background-extraction/background-extraction.md), which come before.
-- [Wavelet Denoise](wavelet-denoise.md), [Total Variation Denoise](total-variation-denoise.md),
-  [NL-Bayes](nl-bayes.md) and [Patch PCA Denoise](patch-pca-denoise.md), denoisers you can preview and dose.
+- [NL-Bayes](nl-bayes.md), [Total Variation Denoise](total-variation-denoise.md) and the noise reduction of
+  [Multiscale Linear Transform](../multiscale/multiscale-linear.md), denoisers you can preview and dose.
 - [Banding Reduction](banding-reduction.md), for patterned noise.
 - [Settings](../../interface/settings-dialog.md), whose **External Tools** page holds the program's path.
 - [Image History](../../interface/image-history.md), to compare with the step before and undo it.

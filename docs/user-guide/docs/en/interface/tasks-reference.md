@@ -116,7 +116,7 @@ The [Session Console](log-viewer.md) keeps these lines of a task's work.
 | Keep their values for the next task | Image Calibration, Image Registration, Image Stacking, Image Integration, Image Integration Lite and Image List Analyzer |
 | Show a view of their target in the canvas, with no preview: they have no toggles and no compact [readout](../reference/glossary.md#readout), and those that mark a rectangle or stars mark them on that view | Background Neutralization, CFA Integer Resample, Color Calibration, Crop, [Debayer](../processes/calibration/debayer.md), DeepSNR, Extract Sequence, Integer Resample, Linear Match, Photometric Color Calibration, Pixel Math, Resize, Rotate, SCNR, Spectrophotometric Color Calibration, Split CFA, Starnet++, Starnet++ Star Mask, Star Profiler v1 and Star Profiler v2 |
 | Run their own way, without a real-time preview, and write their run to the Session Console without its time | Background Neutralization, CFA Integer Resample, Color Calibration, Crop, [Debayer](../processes/calibration/debayer.md), DeepSNR, Extract Sequence, Integer Resample, Linear Match, Pixel Math, Resize, Rotate, SCNR, Split CFA, Starnet++ and Starnet++ Star Mask |
-| Offer **Display Mode** and [**Autostretch Settings**](../reference/glossary.md#autostretch) in the canvas's toolbar | Auto Gradient Removal, Background Extraction, Banding Reduction, Bilateral Filter, Binarize, Channel Composition, Cosmetic Correction, Dark Structure Enhance, Exposure Correction, Gaussian Blur, GRAYCstoration, Image Blend, Image Compare, LRGB Combination, Mask Drawing, Median Filter, Merge CFA, Morphological Transformation, Multiscale Linear Transform, Narrowband Palette Composer, NB Color Mapper, NBRGB Combination, NL-Bayes, Noise Generator, Patch PCA Denoise, Profiled Starmask Recombination, Range Selection, Star Mask, Starmask Recombination, Star Reduction, Tighten Edges, Total Variation Denoise, Unsharp Mask and Wavelet Denoise |
+| Offer **Display Mode** and [**Autostretch Settings**](../reference/glossary.md#autostretch) in the canvas's toolbar | Auto Gradient Removal, Background Extraction, Banding Reduction, Bilateral Filter, Binarize, Channel Composition, Cosmetic Correction, Dark Structure Enhance, Exposure Correction, Gaussian Blur, Image Blend, Image Compare, LRGB Combination, Mask Drawing, Median Filter, Merge CFA, Morphological Transformation, Multiscale Linear Transform, Narrowband Palette Composer, NB Color Mapper, NBRGB Combination, NL-Bayes, Noise Generator, Profiled Starmask Recombination, Range Selection, Star Mask, Starmask Recombination, Star Reduction, Tighten Edges, Total Variation Denoise and Unsharp Mask |
 | Have no [**Preview area**](../reference/glossary.md#preview-area) | Auto Gradient Removal, Background Extraction and Narrowband Palette Composer |
 | Show the selected file in a still preview, never processed, with **Display Mode**, **Autostretch Settings** and **Show statistics** in its toolbar | Image Calibration, Image Registration, Image Stacking, Image List Analyzer and the source tabs of Image Integration |
 | Show a grid of palettes in the canvas, and have no **Preview** | Narrowband Palette Composer |
@@ -147,21 +147,16 @@ shown in its frame.
 | Bilateral Filter | 800 × 800 | Preview: Bilateral Filter |
 | Cosmetic Correction | 600 × 600 | Preview: Cosmetic Correction Filter |
 | Dark Structure Enhance | 800 × 800 | Preview: Dark Structure Enhance |
-| GRAYCstoration | 500 × 500 | Preview: GRAYCstoration Filter |
 | Local Contrast Enhancement | 600 × 600 | Preview: Local Contrast Enhancement |
-| Local Histogram Equalization | 600 × 600 | Preview: Local Histogram Equalization |
 | Median Filter | 600 × 600 | Preview: Median Filter |
 | Multiscale Linear Transform | 1200 × 1200 | Preview: Multiscale Linear Transform |
 | NBRGB Combination | 512 × 512 | NBRGB preview |
 | NL-Bayes | 500 × 500 | Preview: Non-Local Bayes Filter |
 | Noise Generator | 1200 × 1200 | Preview: Noise Generator |
-| Patch PCA Denoise | 350 × 350 | Preview: Patch PCA Denoise Filter |
-| Sharpen Alpha | 600 × 600 | Preview: Multiscale Sharpen Alpha |
 | Star Mask | 600 × 600 | Preview: Star Mask |
 | Star Reduction | 1024 × 768 | Star Reduction Preview |
 | Total Variation Denoise | 800 × 800 | Preview: Total Variation Denoise |
 | Unsharp Mask | 1200 × 1200 | Preview: Unsharp Mask |
-| Wavelet Denoise | 500 × 500 | Preview: Wavelet Denoise Filter |
 
 NB Color Mapper opens with the area off; ticked, it is 512 × 512 and labelled "NB Color Mapper preview". Every other
 task's area is labelled "Preview area".
@@ -170,7 +165,7 @@ task's area is labelled "Preview area".
 
 | Tasks | Buttons |
 | --- | --- |
-| Adjust Brightness/Contrast, Adjust [HSL](../reference/glossary.md#hsl), Adjust LCh, [ArcSinh Stretch](../processes/stretching/arcsinh-stretch.md), CLAHE, Color Saturation, Colorize, Exposure Correction, Gamma Correction, High Pass Filter, Image Blend, Local Contrast Enhancement, Local Histogram Equalization, LRGB Combination, NB Color Mapper and NBRGB Combination | **Zoom in**, **Zoom out**, **Zoom reset**, **Show grid**, **Show clipping info**, **Absolute scales**, **Draw histogram areas**, **Show histogram**, **Plot resolution** |
+| Adjust Brightness/Contrast, Adjust [HSL](../reference/glossary.md#hsl), Adjust LCh, [ArcSinh Stretch](../processes/stretching/arcsinh-stretch.md), CLAHE, Color Saturation, Colorize, Exposure Correction, Gamma Correction, High Pass Filter, Image Blend, Local Contrast Enhancement, LRGB Combination, NB Color Mapper and NBRGB Combination | **Zoom in**, **Zoom out**, **Zoom reset**, **Show grid**, **Show clipping info**, **Absolute scales**, **Draw histogram areas**, **Show histogram**, **Plot resolution** |
 | Image Compare and [Statistical Stretch](../processes/stretching/statistical-stretch.md) | The same without **Show histogram** |
 | Histogram Transformation | **Zoom in**, **Zoom out**, **Zoom reset**, **Show grid**, **Show transfer curve**, **Absolute scales**, **Draw histogram areas**, **Plot resolution** |
 | Generalized Hyperbolic Transformation | **Zoom in**, **Zoom out**, **Zoom reset**, **Show grid**, **Transfer curve**, **Show clipping info**, **Absolute scales**, on when the task opens, **Draw histogram areas**, **Plot resolution** |

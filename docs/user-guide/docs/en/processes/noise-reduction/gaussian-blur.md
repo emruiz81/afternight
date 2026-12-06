@@ -242,7 +242,7 @@ The preview changes when you let go of the slider
 Edges and stars soften too much
 :   **Cause.** The Gaussian treats an edge as it treats noise.
 :   **Fix.** Lower **Sigma**, protect the structure with a mask, or use Bilateral Filter, Total Variation Denoise or
-    Wavelet Denoise.
+    NL-Bayes.
 
 The border of the image differs from the middle
 :   **Cause.** The image is mirrored at its edges, so the border averages mirrored structure.
@@ -265,7 +265,8 @@ Apply is slow at a large **Sigma**
 
 - [Bilateral Filter](bilateral-filter.md) and [Median Filter](median-filter.md), which keep strong edges and remove
   impulses.
-- [Wavelet Denoise](wavelet-denoise.md), which separates the scales instead of smoothing them all at one.
+- [Multiscale Linear Transform](../multiscale/multiscale-linear.md), which separates the scales instead of smoothing
+  them all at one.
 - [Unsharp Mask](../sharpening/unsharp-mask.md) and [High Pass Filter](../sharpening/high-pass-filter.md), which
   subtract a Gaussian blur to bring detail out.
 - [Masks](../../interface/masks.md), to blur one part of the image, or to blur a mask itself.

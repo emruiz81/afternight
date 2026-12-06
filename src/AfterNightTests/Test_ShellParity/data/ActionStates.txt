@@ -121,9 +121,6 @@ actionDeepSNR | on | on | on
 actionNon_Local_Bayes_Filter | on | on | on
 actionBackground_Extraction | on | on | on
 actionAuto_Gradient_Removal | on | on | on
-actionWavelet_Denoise_Filter | on | on | on
-actionPatch_PCA_Filter | on | on | on
-actionLocal_Histogram_Equalization | on | on | on
 actionLocal_Contrast_Enhancement | on | on | on
 actionDark_Structure_Enhance | on | on | on
 actionLinear_Match | on | on | on
@@ -133,13 +130,11 @@ actionExtract_YCbCr_Blue_Chrominance | on | on | on
 actionExtract_YCbCr_Red_Chrominance | on | on | on
 actionExtract_YCbCr | on | on | on
 actionMultiscale_Linear_Transform | on | on | on
-actionMultiscale_Alpha_Sharpen | on | on | on
 actionStar_Mask | on | on | on
 actionStarnet_Star_Mask | on | on | on
 actionGaussian_Blur | on | on | on
 actionHigh_Pass | on | on | on
 actionMorphological_Transformation | on | on | on
-actionGRAYCstoration_Filter | on | on | on
 actionAdjustLightness_Chroma_Hue | off | off | off
 actionExposure | on | on | on
 actionCosmetic_Correction_Filter | on | on | on

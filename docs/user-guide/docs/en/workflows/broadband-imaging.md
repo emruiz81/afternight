@@ -197,17 +197,17 @@ the stars' spectra instead.
 
 ### Reduce the noise
 
-Choose [**Process > Noise Reduction > Wavelet Denoise Filter**](../processes/noise-reduction/wavelet-denoise.md).
+Choose [**Process > Noise Reduction > Non-Local Bayes Filter**](../processes/noise-reduction/nl-bayes.md).
 The task's canvas shows the result inside a framed
 [preview area](../reference/glossary.md#preview-area): move it over the galaxy's faint arms and the sky beside them.
-Raise **Threshold** while grain remains, and lower it when small stars turn soft. Choose **Apply**.
+Keep **Automatic Sigma Estimation** ticked, and lower **Amount** when small stars turn soft. Choose **Apply**.
 
 To make the stars smaller in step 11, make their [mask](../reference/glossary.md#mask) now, while the image is still
 linear: [Star Mask](../processes/star-operations/star-mask.md) opens it as a new image named after the master.
 
 !!! see "You should see"
     Inside the area the grain of the sky fades, and the stars keep their size. After **Apply** the history lists
-    **Wavelet Denoise** with its four values.
+    **Non-Local Bayes** with its values.
 
 ### Stretch the image
 

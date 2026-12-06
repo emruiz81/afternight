@@ -159,7 +159,7 @@ compares each with the running product:
 
 | Record | Holds | Held by |
 |---|---|---|
-| `Test_ShellObservatory/data/ActionInventory.txt` | The application's 186 actions, as AfterNight 1.1's main window declared them, with their text, tool tip, shortcut, icon, whether they can be checked and the menus that hold them; and the menu bar's tree | The shell core's catalogue and menu tree, by `ActionCatalogue.HoldsTheRecordedInventory` and `MenuTree.EqualsTheRecordedMenuBar` in `Test_ShellCore` |
+| `Test_ShellObservatory/data/ActionInventory.txt` | The application's 181 actions, as AfterNight 1.1's main window declared them, with their text, tool tip, shortcut, icon, whether they can be checked and the menus that hold them; and the menu bar's tree | The shell core's catalogue and menu tree, by `ActionCatalogue.HoldsTheRecordedInventory` and `MenuTree.EqualsTheRecordedMenuBar` in `Test_ShellCore` |
 | `Test_ShellObservatory/data/ViewMenuInventory.txt` | The tree of the menu a view shows on a right click | The shell core's view menu, by `ViewMenuBuilderTest.EqualsTheRecordedTree` in `Test_ShellCore`; the Observatory window's, by `ShellScenario.ViewMenuEntries/observatory` in `Test_ShellParity` |
 | `Test_ShellObservatory/data/ShortcutInventory.txt` | Every shortcut of the Session Console, and every key press a view takes for itself in each of its three modes; and in its `[window]` section every shortcut AfterNight 1.1's main window answered, the keys a person brings from 1.1 | `Shortcuts.MatchTheRecord` in `Test_ShellObservatory`, for the Session Console's and the views' sections; `NewShortcuts.DoNotCollideWithTheRecordedOnes` there keeps the Observatory window's own shortcuts apart from `[window]` |
 | `Test_ShellObservatory/data/ProcessInventory.txt` | What the registry states of every process of the application: its id, names, category, launch mode, guards, outputs and help page | `ProcessRegistry.InventoryMatchesTheRecord` in `Test_ShellObservatory`; the descriptor each process action launches and the name it gives it, by `ActionBindingsTest.EveryProcessActionLaunchesTheRecordedDescriptor` in `Test_ShellCore` |
@@ -446,7 +446,7 @@ own beside it.
 reference build is MSVC on Windows. A case another build does not reproduce keeps that build's own
 record beside it, in `behavior/<compiler>-<platform>/` named as the record's provenance names the
 build, and only that build compares the case with it;
-`fixtures/common/expectations/behavior/clang-linux-x64/` holds two. A build
+`fixtures/common/expectations/behavior/clang-linux-x64/` holds one. A build
 record exists only for a case its build does not reproduce, states the same operation, input,
 classification and bound as the common record it stands beside, and a difference that comes from the
 machine rather than the build is a defect to repair, not a build record.

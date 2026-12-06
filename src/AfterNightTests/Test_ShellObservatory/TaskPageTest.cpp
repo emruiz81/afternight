@@ -1252,9 +1252,10 @@ TEST_F(TaskPage, TheCompactReadoutShowsSettledFiguresAndTheirChange)
 
 // A task's preview area is read out as its whole preview is: once a frame over the area has landed, the compact readout
 // measures what the preview shows and shows its figures, never dashes - for every task whose preview offers an area,
-// Median Filter, Non-Local Bayes and Patch PCA among them, most of which open with the area on. The image states the
-// validity of its samples by a mask of its own, as an integrated master does: the frame over the area pasted its patch
-// into a copy of the image that kept the image's rule and lost its mask, which every measurement of it refused.
+// Median Filter, Non-Local Bayes and Local Contrast Enhancement among them, most of which open with the area on. The
+// image states the validity of its samples by a mask of its own, as an integrated master does: the frame over the area
+// pasted its patch into a copy of the image that kept the image's rule and lost its mask, which every measurement of it
+// refused.
 TEST_F(TaskPage, ThePreviewAreaGivesTheCompactReadoutItsFigures)
 {
     // Wider than the area a preview starts with, so the area is a part of the image.
@@ -1337,7 +1338,7 @@ TEST_F(TaskPage, ThePreviewAreaGivesTheCompactReadoutItsFigures)
     }
     for (const std::string_view named :
          {std::string_view("filters.actionMedian_Filter"), std::string_view("denoising.actionNon_Local_Bayes_Filter"),
-          std::string_view("denoising.actionPatch_PCA_Filter")})
+          std::string_view("sharpening_enhancement.actionLocal_Contrast_Enhancement")})
     {
         EXPECT_TRUE(std::find(offered.begin(), offered.end(), named) != offered.end())
             << named << " offers no preview area";

@@ -4302,17 +4302,12 @@ sources Test_ProcessesSpatial
     header   src/AfterNightProcesses/processes/CLAHEProcessUiBuilder.h
     header   src/AfterNightProcesses/processes/CosmeticCorrectionProcess.h
     header   src/AfterNightProcesses/processes/CosmeticCorrectionProcessUiBuilder.h
-    header   src/AfterNightProcesses/processes/GRAYCstorationProcess.h
-    header   src/AfterNightProcesses/processes/GRAYCstorationProcessUiBuilder.h
     header   src/AfterNightProcesses/processes/GaussianBlurProcess.h
     header   src/AfterNightProcesses/processes/GaussianBlurProcessUiBuilder.h
-    header   src/AfterNightProcesses/processes/GmicProcessSupport.h
     header   src/AfterNightProcesses/processes/HighPassFilterProcess.h
     header   src/AfterNightProcesses/processes/HighPassFilterProcessUiBuilder.h
     header   src/AfterNightProcesses/processes/LocalContrastEnhancementProcess.h
     header   src/AfterNightProcesses/processes/LocalContrastEnhancementProcessUiBuilder.h
-    header   src/AfterNightProcesses/processes/LocalHistogramEqualizationProcess.h
-    header   src/AfterNightProcesses/processes/LocalHistogramEqualizationProcessUiBuilder.h
     header   src/AfterNightProcesses/processes/MedianFilterProcess.h
     header   src/AfterNightProcesses/processes/MedianFilterProcessUiBuilder.h
     header   src/AfterNightProcesses/processes/MorphologicalTransformationProcess.h
@@ -4321,11 +4316,7 @@ sources Test_ProcessesSpatial
     header   src/AfterNightProcesses/processes/NLBayesProcessUiBuilder.h
     header   src/AfterNightProcesses/processes/NoiseGeneratorProcess.h
     header   src/AfterNightProcesses/processes/NoiseGeneratorProcessUiBuilder.h
-    header   src/AfterNightProcesses/processes/PatchPCADenoiseProcess.h
-    header   src/AfterNightProcesses/processes/PatchPCADenoiseProcessUiBuilder.h
     header   src/AfterNightControls/controls/RTPreviewUiCommon.h
-    header   src/AfterNightProcesses/processes/SharpenAlphaProcess.h
-    header   src/AfterNightProcesses/processes/SharpenAlphaProcessUiBuilder.h
     header   src/AfterNightProcesses/processes/SpatialProcessSupport.h
     header   src/AfterNightProcesses/processes/TightenEdgesProcess.h
     header   src/AfterNightProcesses/processes/TightenEdgesProcessUiBuilder.h
@@ -4333,8 +4324,6 @@ sources Test_ProcessesSpatial
     header   src/AfterNightProcesses/processes/TotalVariationDenoiseProcessUiBuilder.h
     header   src/AfterNightProcesses/processes/UnsharpMaskProcess.h
     header   src/AfterNightProcesses/processes/UnsharpMaskProcessUiBuilder.h
-    header   src/AfterNightProcesses/processes/WaveletDenoiseProcess.h
-    header   src/AfterNightProcesses/processes/WaveletDenoiseProcessUiBuilder.h
     header   src/AfterNightTests/Test_ControlsProcessFramework/ProcessFrameworkTestSupport.h
     header   src/AfterNightTests/Test_ControlsSession/ControlsSessionTestSupport.h
     header   src/AfterNightTests/Test_ControlsViewer/ControlsViewerTestSupport.h
@@ -6580,7 +6569,6 @@ sources Test_ProcessFramework
     header   src/AfterNightProcesses/processes/FixedDialogUiSizing.h
     header   src/AfterNightProcesses/processes/GHTransformationProcess.h
     header   src/AfterNightProcesses/processes/GHTransformationProcessUiBuilder.h
-    header   src/AfterNightProcesses/processes/GRAYCstorationProcessUiBuilder.h
     header   src/AfterNightProcesses/processes/GammaCorrectionProcessUiBuilder.h
     header   src/AfterNightProcesses/processes/GaussianBlurProcessUiBuilder.h
     header   src/AfterNightProcesses/processes/GeometryProcessSupport.h
@@ -6614,7 +6602,6 @@ sources Test_ProcessFramework
     header   src/AfterNightProcesses/processes/LRGBCombinationProcessUiBuilder.h
     header   src/AfterNightProcesses/processes/LinearMatchProcessUiBuilder.h
     header   src/AfterNightProcesses/processes/LocalContrastEnhancementProcessUiBuilder.h
-    header   src/AfterNightProcesses/processes/LocalHistogramEqualizationProcessUiBuilder.h
     header   src/AfterNightProcesses/processes/MaskProcessUtils.h
     header   src/AfterNightProcesses/processes/MedianFilterProcessUiBuilder.h
     header   src/AfterNightProcesses/processes/MergeCFAProcessUiBuilder.h
@@ -6630,7 +6617,6 @@ sources Test_ProcessFramework
     header   src/AfterNightProcesses/processes/NarrowbandPaletteComposerProcess.h
     header   src/AfterNightProcesses/processes/NarrowbandPaletteComposerProcessUiBuilder.h
     header   src/AfterNightProcesses/processes/NoiseGeneratorProcessUiBuilder.h
-    header   src/AfterNightProcesses/processes/PatchPCADenoiseProcessUiBuilder.h
     header   src/AfterNightProcesses/processes/PhotometricColorCalibration/PhotometricColorCalibrationUiBuilder.h
     header   src/AfterNightProcesses/processes/PixelMathProcessUiBuilder.h
     header   src/AfterNightProcesses/processes/PointwiseProcessUtils.h
@@ -6645,8 +6631,6 @@ sources Test_ProcessFramework
     header   src/AfterNightProcesses/processes/RotateProcess.h
     header   src/AfterNightProcesses/processes/RotateProcessUiBuilder.h
     header   src/AfterNightProcesses/processes/SCNRProcessUiBuilder.h
-    header   src/AfterNightProcesses/processes/SharpenAlphaProcess.h
-    header   src/AfterNightProcesses/processes/SharpenAlphaProcessUiBuilder.h
     header   src/AfterNightProcesses/processes/SplitCFAProcessUiBuilder.h
     header   src/AfterNightProcesses/processes/StackingBatch.h
     header   src/AfterNightProcesses/processes/StarMaskProcessUiBuilder.h
@@ -6663,7 +6647,6 @@ sources Test_ProcessFramework
     header   src/AfterNightProcesses/processes/TotalVariationDenoiseProcess.h
     header   src/AfterNightProcesses/processes/TotalVariationDenoiseProcessUiBuilder.h
     header   src/AfterNightProcesses/processes/UnsharpMaskProcessUiBuilder.h
-    header   src/AfterNightProcesses/processes/WaveletDenoiseProcessUiBuilder.h
     header   src/AfterNightProcesses/processes/WorkflowToolFiles.h
     header   src/AfterNightProcesses/processes/core/StandaloneStackingUtils.h
     header   src/AfterNightProcesses/processes/core/WorkflowSettingsRecords.h

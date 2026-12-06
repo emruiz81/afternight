@@ -48,8 +48,7 @@ constexpr std::array<std::string_view, 4u> kDecimatedActions{"actionGaussian_Blu
 /// What a spatial process's interactive frames may run over, as its action names it: the blurs over what the view
 /// paints, the bodies that read the pixel grid over the part shown at full scale, and every other over the whole image
 /// - the banding reduction's line statistics, the total variation's stopping test, the noise generator's draws keyed to
-/// where a plane begins, the patch denoiser's measured noise and size-made tiles, CLAHE's grid over the image, and the
-/// G'MIC commands' whole-image measurements and endless blurs.
+/// where a plane begins, the patch denoiser's measured noise and size-made tiles, and CLAHE's grid over the image.
 [[nodiscard]] an::ui::PreviewScaling declaredScaling(std::string_view action)
 {
     if (std::ranges::find(kDecimatedActions, action) != kDecimatedActions.end())

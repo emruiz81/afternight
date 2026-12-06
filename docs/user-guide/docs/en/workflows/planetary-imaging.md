@@ -158,7 +158,7 @@ file the stack wrote keeps the master as it was, since sharpening is easy to ove
 
 [Unsharp Mask](../processes/sharpening/unsharp-mask.md) and
 [Local Contrast Enhancement](../processes/sharpening/local-contrast-enhancement.md) sharpen too, and
-[Wavelet Denoise](../processes/noise-reduction/wavelet-denoise.md) smooths the grain scale by scale.
+[NL-Bayes](../processes/noise-reduction/nl-bayes.md) smooths the grain.
 
 !!! see "You should see"
     At 100 %, the belts and the edges of the disc gain contrast. Judge the limb against the dark sky, where a halo

@@ -263,9 +263,9 @@ Apply reports "An error occurred when running the process:" and names the memory
 
 ## Related
 
-- [Wavelet Denoise](../noise-reduction/wavelet-denoise.md) and the other noise reduction processes, which belong
-  before sharpening.
-- [Sharpen Alpha](sharpen-alpha.md), to sharpen several scales at once.
+- [NL-Bayes](../noise-reduction/nl-bayes.md) and the other noise reduction processes, which belong before
+  sharpening.
+- [Multiscale Linear Transform](../multiscale/multiscale-linear.md), to sharpen several scales at once.
 - [High Pass Filter](high-pass-filter.md), to make the detail itself into an image, around middle gray.
 - [Masks](../../interface/masks.md), to sharpen one part of the image and protect the rest.
 - [Image History](../../interface/image-history.md) and [Saving and Exporting](../../interface/saving-and-exporting.md),

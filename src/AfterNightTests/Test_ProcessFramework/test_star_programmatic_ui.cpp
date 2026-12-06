@@ -2,8 +2,8 @@
 // SPDX-FileCopyrightText: 2026 Ezequiel Ruiz
 
 /// @file
-/// The star dialogs as their builders make them - Star Mask, Multiscale Sharpen Alpha, Starmask Recombination, Profiled
-/// Starmask Recombination and the two star profilers: the widgets each window reads, their titles and their buttons.
+/// The star dialogs as their builders make them - Star Mask, Starmask Recombination, Profiled Starmask Recombination
+/// and the two star profilers: the widgets each window reads, their titles and their buttons.
 
 #include <gtest/gtest.h>
 
@@ -12,7 +12,6 @@
 #include <QWidget>
 
 #include "processes/ProfiledStarmaskRecombinationProcessUiBuilder.h"
-#include "processes/SharpenAlphaProcessUiBuilder.h"
 #include "processes/StarMaskProcessUiBuilder.h"
 #include "processes/StarProfilerProcessV1UiBuilder.h"
 #include "processes/StarProfilerProcessV2UiBuilder.h"
@@ -50,24 +49,6 @@ TEST(StarMaskProgrammaticUiTest, ConstructorDefaultsMatchContract)
     EXPECT_EQ(host.findChild<QWidget*>(QStringLiteral("roundnessToleranceValue")), nullptr);
     EXPECT_DOUBLE_EQ(ui.percentIncreaseValue->minimum(), 0.01);
     EXPECT_DOUBLE_EQ(ui.percentIncreaseValue->maximum(), 1.0);
-    expectButtonSet(ui.buttonBox, {QDialogButtonBox::Apply, QDialogButtonBox::Close, QDialogButtonBox::Reset});
-}
-
-// The Multiscale Sharpen Alpha dialog opens with the widgets its window reads, and Apply, Close and Reset.
-TEST(SharpenAlphaProgrammaticUiTest, ConstructorDefaultsMatchContract)
-{
-    QWidget host;
-    auto ui = an::ui::processes::buildSharpenAlphaProcessUi(&host);
-
-    ASSERT_NE(ui.amplitudeValue, nullptr);
-    ASSERT_NE(ui.numOfScalesValue, nullptr);
-    ASSERT_NE(ui.anisotropyValue, nullptr);
-    ASSERT_NE(ui.amountValue, nullptr);
-    ASSERT_NE(ui.targetImageSelector, nullptr);
-    ASSERT_NE(ui.channelSelector, nullptr);
-    ASSERT_NE(ui.preview, nullptr);
-
-    EXPECT_EQ(host.windowTitle(), QStringLiteral("Multiscale Sharpen Alpha"));
     expectButtonSet(ui.buttonBox, {QDialogButtonBox::Apply, QDialogButtonBox::Close, QDialogButtonBox::Reset});
 }
 

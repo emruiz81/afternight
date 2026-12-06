@@ -78,7 +78,7 @@ These are read when the scripts run.
 | `AFTERNIGHT_VCPKG_TRIPLET=x64-windows-release` | `x64-windows` | The triplet `build/scripts/msvc/02-install_msvc_deps.bat` installs the ports into and `build/scripts/msvc/04a-deploy_deps_release.bat` and `build/scripts/msvc/09a-build_afternight_tests_release.bat` deploy from; continuous integration names the release-only one, which has no Debug libraries |
 | `AFTERNIGHT_SKIP_TESTS=<names>` | none | Executables `build/scripts/msvc/run_tests.bat` and `build/scripts/linux/run_tests.sh` leave out, separated by spaces |
 | `AFTERNIGHT_TEST_RESULTS_DIR=<directory>` | none | Where the two runners write each executable's gtest JSON report |
-| `AFTERNIGHT_SKIP_RECORDS=<ids>` | none | Behaviour records `Test_ProcessesSpatial` leaves out, by id and separated by spaces, each noted in its report; the Linux workflow names the one the hosted runners answer differently from the machine that captured it |
+| `AFTERNIGHT_SKIP_RECORDS=<ids>` | none | Behaviour records `Test_ProcessesSpatial` leaves out, by id and separated by spaces, each noted in its report |
 
 Each install script also runs one stage when asked: `02-install_msvc_deps.bat vcpkg` installs the vcpkg ports
 and the private RAW packages and stops, and `02-install_linux_deps.sh system` installs the distribution packages

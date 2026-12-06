@@ -202,6 +202,11 @@ void ProcessCommands::collect(std::vector<CommandEntry>& entries) const
         {
             entry.keywords.append(QString::fromStdString(descriptor->process_name));
         }
+        // A process that does the work of one the product retired is found by the retired one's name too.
+        for (const std::string& retired : descriptor->retiredNames)
+        {
+            entry.keywords.append(QString::fromStdString(retired));
+        }
         if (descriptor->is_extension_process)
         {
             // Listed under its family, which it is found by too, with the tag that says it runs in its own process.

@@ -122,14 +122,10 @@ public:
     void executeMedianFilter() const;
     void executeDeepSNR() const;
     void executeNLBayesFilter() const;
-    void executeWaveletDenoiseFilter() const;
-    void executePatchPCAFilter() const;
     void executeStatisticalStretch() const;
 
-    void executeLocalHistogramEqualizationFilter() const;
     void executeLocalContrastEnhancementFilter() const;
     void executeDarkStructureEnhance() const;
-    void executeSharpenAlphaFilter() const;
     void executeGaussianBlurFilter() const;
     void executeHighPassFilter() const;
 
@@ -165,7 +161,6 @@ public:
 
     void executeMorphologicalTransformation() const;
     void executeTightenEdges() const;
-    void executeGRAYCstoration() const;
     void executeCosmeticCorrection() const;
     void executeBandingReduction() const;
     void executeBilateralFilter() const;

@@ -279,7 +279,7 @@ then the default). `core/ApplicationCore` is what the application holds that is 
 (`openStores()` makes no widget), the folder last opened, the temporary and thumbnail folders, `services/` (the
 listeners, the open process windows, the recent files and processes, the favourites; `DialogService`,
 `FileDialogService`, `ProcessLaunchService`, `ExtensionService` - the installed extensions and their host sessions),
-`views/ViewService` (the views and what the shell is told of them), `actions/` (`ActionCatalogue`, the 186 actions by
+`views/ViewService` (the views and what the shell is told of them), `actions/` (`ActionCatalogue`, the 181 actions by
 the ids of `ActionIds.h`, which a shell's window hosts while it lives; `ActionBindings`, what they do;
 `ActionStateCoordinator`; `ProcessMenuModel`; `MenuTree`, the menu bar as data; `ViewMenuBuilder`, the view's and the
 tab's menus), `commands/` (`CommandIndex`, every command the palette searches, with no widget, and its
