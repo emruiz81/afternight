@@ -123,7 +123,8 @@ TEST_F(Decorations, TabGoesRoundAWindowHeadedByTheLibrarysTitleBar)
     const auto titleBars = window->findChildren<AN_TitleBar*>();
     const auto shown =
         std::find_if(titleBars.cbegin(), titleBars.cend(), [](const AN_TitleBar* bar) { return bar->isVisible(); });
-    ASSERT_NE(shown, titleBars.cend()) << "the window is headed by the library's title bar";
+    // Compared, not printed: a list's iterator converts to a pointer only through a conversion Qt deprecates.
+    ASSERT_TRUE(shown != titleBars.cend()) << "the window is headed by the library's title bar";
     EXPECT_NE((*shown)->focusPolicy() & Qt::ClickFocus, 0) << "a click on the bar focuses the control last used";
     EXPECT_EQ((*shown)->focusPolicy() & Qt::TabFocus, 0) << "the bar is a stop of Tab";
 
