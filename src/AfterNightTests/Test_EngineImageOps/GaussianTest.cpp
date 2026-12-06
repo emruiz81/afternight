@@ -273,26 +273,32 @@ TEST(GaussianTest, AProductionWideGaussianMatchesThePreciseReferenceWithinTheFlo
     const an::ExecutionContext automatic = makeExecution(engine, 3u, an::ComputeBackend::Automatic);
     const an::ExecutionContext reference = makeExecution(engine, 3u, an::ComputeBackend::Reference);
     const std::vector<float> source = randomPlane(kWidth, kHeight, 47u);
-    std::vector<float> fast(source.size(), 0.0f);
-    std::vector<float> precise(source.size(), 0.0f);
     const an::ImageLayout layout = planarLayout(an::SampleType::Float32, kWidth, kHeight);
-    const an::Result<an::GaussianPlan> plan = an::planGaussianBlur({.sigmaX = kSigma, .sigmaY = kSigma});
-    ASSERT_TRUE(plan.hasValue()) << plan.status().message();
-
-    const an::Result<an::SpatialFilterResult> ranFast = an::blurImageGaussian(
-        automatic, an::SampleType::Float32, source.data(), layout, fast.data(), layout, plan.value());
-    const an::Result<an::SpatialFilterResult> ranPrecise = an::blurImageGaussian(
-        reference, an::SampleType::Float32, source.data(), layout, precise.data(), layout, plan.value());
-    ASSERT_TRUE(ranFast.hasValue()) << ranFast.status().message();
-    ASSERT_TRUE(ranPrecise.hasValue()) << ranPrecise.status().message();
-    EXPECT_EQ(ranFast->workingBytes, source.size() * sizeof(float));
-
-    float worst = 0.0f;
-    for (std::size_t index = 0u; index < source.size(); ++index)
+    // The compiled path takes both borders it applies under: the mirror without the edge sample and the repeated edge.
+    for (const an::KernelBorderMode border : {an::KernelBorderMode::ReflectExcludingEdge, an::KernelBorderMode::Clamp})
     {
-        worst = (std::max)(worst, std::abs(fast[index] - precise[index]));
+        SCOPED_TRACE(static_cast<int>(border));
+        std::vector<float> fast(source.size(), 0.0f);
+        std::vector<float> precise(source.size(), 0.0f);
+        const an::Result<an::GaussianPlan> plan =
+            an::planGaussianBlur({.sigmaX = kSigma, .sigmaY = kSigma, .borders = {.border = border}});
+        ASSERT_TRUE(plan.hasValue()) << plan.status().message();
+
+        const an::Result<an::SpatialFilterResult> ranFast = an::blurImageGaussian(
+            automatic, an::SampleType::Float32, source.data(), layout, fast.data(), layout, plan.value());
+        const an::Result<an::SpatialFilterResult> ranPrecise = an::blurImageGaussian(
+            reference, an::SampleType::Float32, source.data(), layout, precise.data(), layout, plan.value());
+        ASSERT_TRUE(ranFast.hasValue()) << ranFast.status().message();
+        ASSERT_TRUE(ranPrecise.hasValue()) << ranPrecise.status().message();
+        EXPECT_EQ(ranFast->workingBytes, source.size() * sizeof(float));
+
+        float worst = 0.0f;
+        for (std::size_t index = 0u; index < source.size(); ++index)
+        {
+            worst = (std::max)(worst, std::abs(fast[index] - precise[index]));
+        }
+        EXPECT_LT(worst, 1e-5f);
     }
-    EXPECT_LT(worst, 1e-5f);
 }
 
 // A plan wider than the stencil family's widest kernel is one exact kernel on the compiled symmetric path: its taps,
@@ -448,9 +454,83 @@ TEST(GaussianTest, TheSymmetricPathIsItsFloat32SumInEveryRunOfColumns)
     }
 }
 
+// Under the clamp border the compiled symmetric path repeats the edge sample where it mirrors under the reflecting one:
+// the blur is the same Float32 sum in the same order, every neighbour beyond an edge the edge sample itself, at a
+// radius the stencil family's kernel reaches and at one only this path runs.
+TEST(GaussianTest, TheSymmetricPathRepeatsTheEdgeSampleUnderTheClampBorder)
+{
+    struct Shape
+    {
+        std::uint32_t width;
+        std::uint32_t height;
+        double sigma;
+    };
+    const an::EngineContext engine = makeEngine();
+    const an::ExecutionContext execution = makeExecution(engine);
+    for (const Shape shape : {Shape{1700u, 90u, 10.0}, Shape{403u, 340u, 40.0}})
+    {
+        SCOPED_TRACE(shape.sigma);
+        const an::Result<an::GaussianPlan> plan = an::planGaussianBlur(
+            {.sigmaX = shape.sigma, .sigmaY = shape.sigma, .borders = {.border = an::KernelBorderMode::Clamp}});
+        ASSERT_TRUE(plan.hasValue()) << plan.status().message();
+        const std::uint32_t radius = plan->horizontalRadius();
+        std::vector<double> exact(2u * radius + 1u, 0.0);
+        ASSERT_TRUE(an::writeGaussianTaps(shape.sigma, radius, exact).hasValue());
+        std::vector<float> taps(exact.size(), 0.0f);
+        std::transform(exact.begin(), exact.end(), taps.begin(), [](double tap) { return static_cast<float>(tap); });
+
+        const std::vector<float> source = randomPlane(shape.width, shape.height, 67u);
+        std::vector<float> blurred(source.size(), 0.0f);
+        const an::ImageLayout layout = planarLayout(an::SampleType::Float32, shape.width, shape.height);
+        const an::Result<an::SpatialFilterResult> ran = an::blurImageGaussian(
+            execution, an::SampleType::Float32, source.data(), layout, blurred.data(), layout, *plan);
+        ASSERT_TRUE(ran.hasValue()) << ran.status().message();
+
+        const auto repeated = [](std::uint32_t index, std::int64_t offset, std::uint32_t length) {
+            const std::int64_t at = static_cast<std::int64_t>(index) + offset;
+            return static_cast<std::size_t>((std::clamp)(at, std::int64_t{0}, static_cast<std::int64_t>(length) - 1));
+        };
+        const std::size_t width = shape.width;
+        std::vector<float> across(source.size(), 0.0f);
+        for (std::uint32_t y = 0u; y < shape.height; ++y)
+        {
+            for (std::uint32_t x = 0u; x < shape.width; ++x)
+            {
+                const float* const row = source.data() + y * width;
+                float sum = taps[radius] * row[x];
+                for (std::uint32_t k = 1u; k <= radius; ++k)
+                {
+                    const auto offset = static_cast<std::int64_t>(k);
+                    sum += taps[radius - k] *
+                           (row[repeated(x, -offset, shape.width)] + row[repeated(x, offset, shape.width)]);
+                }
+                across[y * width + x] = sum;
+            }
+        }
+        std::uint64_t differing = 0u;
+        for (std::uint32_t y = 0u; y < shape.height; ++y)
+        {
+            for (std::uint32_t x = 0u; x < shape.width; ++x)
+            {
+                float sum = taps[radius] * across[y * width + x];
+                for (std::uint32_t k = 1u; k <= radius; ++k)
+                {
+                    const auto offset = static_cast<std::int64_t>(k);
+                    sum += taps[radius - k] * (across[repeated(y, -offset, shape.height) * width + x] +
+                                               across[repeated(y, offset, shape.height) * width + x]);
+                }
+                differing +=
+                    std::bit_cast<std::uint32_t>(sum) != std::bit_cast<std::uint32_t>(blurred[y * width + x]) ? 1u : 0u;
+            }
+        }
+        EXPECT_EQ(differing, 0u) << "samples that are not the Float32 sum in its order";
+    }
+}
+
 // The general path's tap arrays and halo bands stop at the stencil family's widest kernel, so a wider plan is refused
 // by name wherever the symmetric path does not run it: a Float64 plane, a plane under a validity rule, a plane not
-// twice the radius high, and an execution forced onto the reference backend, whose table has no symmetric rows.
+// twice the radius high, a border that is neither the mirror without the edge sample nor the repeated edge sample, and
+// an execution forced onto the reference backend, whose table has no symmetric rows.
 TEST(GaussianTest, AWideExactPlanIsRefusedWhereTheSymmetricPathDoesNotApply)
 {
     const an::Result<an::GaussianPlan> plan = an::planGaussianBlur({.sigmaX = 40.0, .sigmaY = 40.0});
@@ -478,6 +558,21 @@ TEST(GaussianTest, AWideExactPlanIsRefusedWhereTheSymmetricPathDoesNotApply)
     EXPECT_EQ(refusal(execution, an::SampleType::Float32, 400u, 340u, an::SpatialSelection{.validity = *finite}),
               an::ErrorCode::OutOfRange);
     EXPECT_EQ(refusal(execution, an::SampleType::Float32, 400u, 340u, {}), an::ErrorCode::Ok);
+
+    for (const an::KernelBorderMode border :
+         {an::KernelBorderMode::Reflect, an::KernelBorderMode::Constant, an::KernelBorderMode::Wrap})
+    {
+        const an::Result<an::GaussianPlan> bordered =
+            an::planGaussianBlur({.sigmaX = 40.0, .sigmaY = 40.0, .borders = {.border = border}});
+        ASSERT_TRUE(bordered.hasValue()) << bordered.status().message();
+        const an::ImageLayout layout = planarLayout(an::SampleType::Float32, 400u, 340u);
+        std::vector<float> source(static_cast<std::size_t>(400u) * 340u, 0.0f);
+        std::vector<float> destination(source.size(), 0.0f);
+        const an::Result<an::SpatialFilterResult> ran = an::blurImageGaussian(
+            execution, an::SampleType::Float32, source.data(), layout, destination.data(), layout, *bordered);
+        ASSERT_FALSE(ran.hasValue()) << "border " << static_cast<int>(border);
+        EXPECT_EQ(ran.status().code(), an::ErrorCode::OutOfRange);
+    }
 }
 
 TEST(GaussianTest, TheApproximationIsCloseToTheGaussianItApproximates)

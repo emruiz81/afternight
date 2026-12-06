@@ -76,6 +76,7 @@ works; there are no decision records.
 [STAR_DETECTION_PROVENANCE.md](STAR_DETECTION_PROVENANCE.md),
 [BACKGROUND_SAMPLING_PROVENANCE.md](BACKGROUND_SAMPLING_PROVENANCE.md),
 [DEEPSKYSTACKER_PROVENANCE.md](DEEPSKYSTACKER_PROVENANCE.md),
+[LOCAL_CONTRAST_PROVENANCE.md](LOCAL_CONTRAST_PROVENANCE.md),
 [WAITING_SPINNER_PROVENANCE.md](WAITING_SPINNER_PROVENANCE.md) and the ported records that
 [guides/DEPENDENCIES.md](guides/DEPENDENCIES.md) lists under "Ported code": where each derived piece of code came
 from, under which licence, and which files carry its notice ("Credit for derived code" in AGENTS.md).

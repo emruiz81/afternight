@@ -103,9 +103,12 @@ const std::vector<SpatialProcessSpec>& spatialProcesses()
             [](QWidget& window) { setReal(window, "amplitudeValue", 2.5); }, true),
         spec<TightenEdgesProcess>("actionTighten_Edges", "TightenEdgesProcess",
                                   [](QWidget& window) { setReal(window, "valueValue", 1.0); }),
-        spec<LocalContrastEnhancementProcess>(
-            "actionLocal_Contrast_Enhancement", "LocalContrastEnhancementProcess",
-            [](QWidget& window) { setReal(window, "weightValue", 1.5); }, true),
+        // A radius one exact kernel reaches, so a frame over a part of the image is the Apply's answer there.
+        spec<LocalContrastEnhancementProcess>("actionLocal_Contrast_Enhancement", "LocalContrastEnhancementProcess",
+                                              [](QWidget& window) {
+                                                  setReal(window, "spatialRadiusValue", 30.0);
+                                                  setReal(window, "weightValue", 1.5);
+                                              }),
         spec<LocalHistogramEqualizationProcess>(
             "actionLocal_Histogram_Equalization", "LocalHistogramEqualizationProcess",
             [](QWidget& window) { setReal(window, "strengthValue", 40.0); }, true, "local-histogram-equalization"),

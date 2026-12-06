@@ -513,6 +513,13 @@ QString AboutDialog::getLicenseText() const
          "Richard, Copyright (C) 2026 Cyril Richard, licensed under GPL-3.0-or-later: its background estimate follows "
          "the script's method, and it is distributed under that licence. The port uses AfterNight Engine "
          "image containers and native Qt controls; Siril UI/runtime objects are not included.\n\n";
+    s << "## Local Contrast Enhancement Provenance\n\n";
+    s << "The native Local Contrast Enhancement process is a derived work of Local Contrast Enhancement (fx_LCE), a "
+         "filter of the G'MIC community filters by Arto Huotari and PhotoComiX, whose note credits the original "
+         "unsharp-mask code to David Tschumperlé. Its file states no copyright line and places its filters under "
+         "the CeCILL licence of G'MIC: the process's arithmetic follows the filter's, and as the CeCILL licence "
+         "allows, AfterNight distributes it under the GNU GPL. The engine computes it with its own exact "
+         "Gaussian.\n\n";
     s << "## RawTherapee Provenance\n\n";
     s << "AfterNight Engine's demosaicing - the Fast, AMaZE, RCD, LMMSE, luminance-only AHD, VNG4, Markesteijn "
          "and fast X-Trans methods and the border rule they share - is a derived work of RawTherapee's raw "

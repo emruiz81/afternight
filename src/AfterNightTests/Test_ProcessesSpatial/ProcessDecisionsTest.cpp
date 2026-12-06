@@ -416,7 +416,7 @@ TEST(MorphologyTest, AnEmptyElementCannotBeApplied)
     EXPECT_TRUE(apply->isEnabled());
 }
 
-// The six G'MIC dialogs run their command where the library is built in; where it is not, each says so and offers
+// The five G'MIC dialogs run their command where the library is built in; where it is not, each says so and offers
 // neither a preview nor an Apply, and a run reaching it is refused by name.
 TEST(GmicProcessTest, TheDialogsRunWithTheLibraryAndSayWhyWithoutIt)
 {
@@ -457,7 +457,7 @@ TEST(GmicProcessTest, TheDialogsRunWithTheLibraryAndSayWhyWithoutIt)
             EXPECT_EQ(ran.status().code(), an::ErrorCode::Unsupported);
         }
     }
-    EXPECT_EQ(dialogs, 6u);
+    EXPECT_EQ(dialogs, 5u);
 }
 
 // The library states how far a command has come only when the command's script says, and the standard library's
@@ -491,7 +491,7 @@ TEST(GmicProcessTest, AStillImagesRunShowsABusyBarUntilTheCommandSaysHowFarItHas
         ASSERT_NE(sequence, nullptr);
         EXPECT_FALSE(sequence->isBusy()) << "a sequence's run counts its frames";
     }
-    EXPECT_EQ(dialogs, 6u);
+    EXPECT_EQ(dialogs, 5u);
 }
 
 // A command whose own loop says how far it has come is shown so: GRAYCstoration's passes report their share done

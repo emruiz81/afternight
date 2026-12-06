@@ -212,7 +212,8 @@ filed under the key the view's own request would make) and the counts to the his
 frames are queued above every other task of the pool. A process declares what an interactive frame may run over
 (`previewScaling()`): `PreviewScaling::FullOnly`, the default, runs every frame over the whole target;
 `PreviewScaling::Decimated` - Brightness and Contrast, Gamma Correction, Exposure, Saturation, HSL, LCh, Curves
-Transformation, Gaussian Blur, Unsharp Mask and High Pass - runs an interactive frame over the target reduced by the
+Transformation, Gaussian Blur, Unsharp Mask, High Pass and Local Contrast Enhancement - runs an interactive frame over
+the target reduced by the
 preview view's factor, each pixel the mean of its block
 (`reduceForPreview` in `session/PreviewProxies.h`), or at full scale over the part of the target the view shows
 (`ProcessRun::proxyFactor`, `ProcessRun::partOfTarget`, `ProcessRun::part`), the reductions kept by the revision they
@@ -1224,19 +1225,27 @@ working copy at any sigma, a Float32 plane of padded rows on it too. A settled f
 An interactive frame runs over the target reduced by the sigma reduced with it while a slider is held, or over the
 part the view shows with the blur's reach around it at full scale (`gaussianReach`); beyond thirty-two there it blurs
 by the engine's real-time preview boxes (`BlurKind::InteractivePreview`), whose cost does not grow with the sigma.
-`filterDetail` composes a plane every sample of which is valid, blurred under `ReflectExcludingEdge`, on that working
-copy at every sigma, so the engine's compiled Float32 Gaussian blurs it as it blurs the Gaussian's: the high pass's
-Apply is the source less the Gaussian dialog's answer, raised to mid-grey. The engine's detail filter, whose one plan
-accumulates the blur in Float64 through the separable stencil, takes the rest - a plane under a validity rule or a
-mask, and the unsharp mask, whose blur mirrors the edge sample as scikit-image's does. The high pass and the unsharp
-mask declare `PreviewScaling::Decimated`: an interactive frame blurs a reduction by the radius reduced with it, which
-the clamp to full scale makes an approximation of the whole result's reduction, and a part at full scale by the
-dialog's radius; beyond thirty-two it blurs by the boxes, as the Gaussian's does, and states their reach
-(`detailReach`). The settled frame is the Apply's answer.
+`filterDetail` composes a plane every sample of which is valid, blurred under one of the two borders the engine's
+compiled Gaussian knows - `ReflectExcludingEdge` and `Clamp`, the edge sample repeated - on that working copy at every
+sigma, so the engine's compiled Float32 Gaussian blurs it as it blurs the Gaussian's: the high pass's Apply is the source
+less the Gaussian dialog's answer, raised to mid-grey. The engine's detail filter, whose one plan accumulates the blur
+in Float64 through the separable stencil, takes the rest - a plane under a validity rule or a mask, and the unsharp
+mask, whose blur mirrors the edge sample as scikit-image's does. Local contrast is the detail filter with two gains and a
+repeated edge: the engine's `DetailFilterMethod::AsymmetricUnsharpMask` weighs the detail above the blur by the
+lightness level and the detail below it by the darkness level, and its blur repeats the edge sample as the filter it
+derives from did - with the edge mirrored, a wide blur answers a frame's border another way. Under the repeated edge a
+blur of several passes - narrow exact kernels composed over a plane too small for one, or the real-time preview's three
+boxes - runs over the plane padded with its own edge samples by the blur's whole reach (`blurOverPaddedEdge`): each
+pass that repeats the edge of what the pass before wrote spreads a bright edge sample again, which over the padding no
+pass reaches. Composition needs no padding under the mirrored border, whose extension every pass keeps. The high pass,
+the unsharp mask and the local contrast enhancement declare `PreviewScaling::Decimated`: an interactive frame blurs a
+reduction by the radius reduced with it, which the clamp to full scale makes an approximation of the whole result's
+reduction, and a part at full scale by the dialog's radius; beyond thirty-two it blurs by the boxes, as the Gaussian's
+does, and states their reach (`detailReach`). The settled frame is the Apply's answer.
 The median, bilateral, tighten-edges, cosmetic-correction and morphological windows declare
-`PreviewScaling::NativeRegion` with the reach their plans state; the other eleven run every frame over the whole
+`PreviewScaling::NativeRegion` with the reach their plans state; the other ten run every frame over the whole
 image, each for a measurement of the whole image, a size-made grid or tiling, or a blur without a finite reach.
-The six G'MIC processes build their command and call `runGmicCommand`: a session per run, the answer clamped to the
+The five G'MIC processes build their command and call `runGmicCommand`: a session per run, the answer clamped to the
 unit interval, a non-finite sample refused before the library sees it, and `refuseWithoutGmic` disabling preview and
 Apply where the library is absent. A non-finite sample is refused because some G'MIC commands fault on one and the
 others turn most of the image into NaN; the ranking filters instead leave it where it is and rank its finite

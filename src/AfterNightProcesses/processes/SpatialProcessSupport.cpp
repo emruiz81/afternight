@@ -12,6 +12,8 @@
 
 #include <AfterNightEngine/Algorithms/Pointwise/Arithmetic.h>
 #include <AfterNightEngine/Algorithms/Pointwise/PointwiseExecution.h>
+#include <AfterNightEngine/Algorithms/Pointwise/PointwiseOp.h>
+#include <AfterNightEngine/Algorithms/Pointwise/PointwiseProgramBuilder.h>
 #include <AfterNightEngine/Algorithms/Spatial/Gaussian.h>
 #include <AfterNightEngine/Core/ErrorCode.h>
 #include <AfterNightEngine/IO/ProcessingStateCards.h>
@@ -175,6 +177,13 @@ struct ComposedGaussian
     return (std::max)(plan.horizontalRadius(), plan.verticalRadius());
 }
 
+/// Whether the engine's compiled symmetric Gaussian blurs under a border: the mirror without the edge sample, and the
+/// edge sample repeated.
+[[nodiscard]] bool compiledBorder(an::KernelBorderMode border) noexcept
+{
+    return border == an::KernelBorderMode::ReflectExcludingEdge || border == an::KernelBorderMode::Clamp;
+}
+
 /// The fewest passes of kernels no wider than a radius that compose a sigma.
 [[nodiscard]] an::Result<ComposedGaussian> planPassesWithin(double sigma, an::KernelBorderMode border,
                                                             std::uint32_t widest)
@@ -198,15 +207,15 @@ struct ComposedGaussian
 
 /// The passes the exact Gaussian of a sigma runs over a plane of an extent. One plan where the stencil family's widest
 /// kernel reaches the sigma, which either of the engine's paths runs. Beyond it, over a plane mirrored without its edge
-/// sample, the fewest passes whose kernel the compiled symmetric path runs over that plane - no wider than the engine's
-/// widest exact kernel and under half of each side - which is one pass for every sigma a dialog offers over a frame of
-/// ordinary size, where kernels the stencil family reaches would take the sigma's square over a thousand. Otherwise the
-/// fewest passes of kernels the stencil family reaches.
+/// sample or with it repeated, the fewest passes whose kernel the compiled symmetric path runs over that plane - no
+/// wider than the engine's widest exact kernel and under half of each side - which is one pass for every sigma a dialog
+/// offers over a frame of ordinary size, where kernels the stencil family reaches would take the sigma's square over a
+/// thousand. Otherwise the fewest passes of kernels the stencil family reaches.
 [[nodiscard]] an::Result<ComposedGaussian> planExactGaussian(double sigma, an::KernelBorderMode border,
                                                              std::uint32_t width, std::uint32_t height)
 {
     const an::Result<ComposedGaussian> narrow = planPassesWithin(sigma, border, an::kMaxStencilRadius);
-    if (!narrow.hasValue() || narrow->passes == 1u || border != an::KernelBorderMode::ReflectExcludingEdge)
+    if (!narrow.hasValue() || narrow->passes == 1u || !compiledBorder(border))
     {
         return narrow;
     }
@@ -261,7 +270,7 @@ struct ComposedGaussian
 /// a processor below AVX2 and an operation held to another instruction set do not have, and needs a plane of its own;
 /// where the engine refuses it either, the narrow passes, which the general path runs within its bands on any
 /// processor, run instead, from the source, which no pass writes.
-[[nodiscard]] an::Status blurAnySigma(const an::EngineContext& engine, const an::ExecutionContext& execution,
+[[nodiscard]] an::Status blurInPasses(const an::EngineContext& engine, const an::ExecutionContext& execution,
                                       const float* source, float* destination, const an::ImageLayout& layout,
                                       double sigma, an::KernelBorderMode border)
 {
@@ -286,6 +295,142 @@ struct ComposedGaussian
         return narrow.status();
     }
     return runPasses(engine, execution, source, destination, layout, *narrow);
+}
+
+/// The layout of tight planar Float32 samples of an extent: each row right after the one before it and each plane right
+/// after the one before it.
+[[nodiscard]] std::optional<an::ImageLayout> tightFloatLayout(std::uint64_t width, std::uint64_t height,
+                                                              std::uint32_t planes, const an::EngineLimits& limits)
+{
+    if (width > (std::numeric_limits<std::uint32_t>::max)() || height > (std::numeric_limits<std::uint32_t>::max)())
+    {
+        return std::nullopt;
+    }
+    const std::optional<an::ImageExtent> extent =
+        an::ImageExtent::create(static_cast<std::uint32_t>(width), static_cast<std::uint32_t>(height), planes, limits);
+    if (!extent.has_value())
+    {
+        return std::nullopt;
+    }
+    const std::uint64_t row = width * sizeof(float);
+    return an::ImageLayout::createWithStrides(an::ImageLayoutRequest{.extent = *extent,
+                                                                     .elementSizeBytes = sizeof(float),
+                                                                     .samplesPerPixel = 1u,
+                                                                     .planeCount = planes,
+                                                                     .rowAlignmentBytes = 1u},
+                                              row, row * height, limits);
+}
+
+/// What a blur over tight planar Float32 samples runs: from a source into a destination of one layout.
+using PlaneBlur = std::function<an::Status(const float* source, float* destination, const an::ImageLayout& layout)>;
+
+/// Runs a blur under the repeated edge over the planes padded with their own edge samples as far beyond every edge as
+/// the blur reaches, and keeps the planes' own samples of its answer.
+///
+/// A blur of several passes that each repeat the edge of what the pass before wrote - narrow exact kernels composed, or
+/// the real-time preview's three boxes - is not one blur over the edge repeated: beside a bright sample on the edge, a
+/// later pass repeats what an earlier one already spread. Over a padding as wide as every pass reaches together, each
+/// pass reads near the planes what one blur over the repeated edge reads there, and none reads past the padding, so the
+/// planes' own samples come back as that blur answers them, whatever border the blur states at the padding's edge.
+[[nodiscard]] an::Status blurOverPaddedEdge(const an::EngineContext& engine, const an::ExecutionContext& execution,
+                                            const float* source, float* destination, const an::ImageLayout& layout,
+                                            std::uint32_t reach, const PlaneBlur& blur)
+{
+    const std::uint64_t width = layout.extent().width();
+    const std::uint64_t height = layout.extent().height();
+    const std::uint32_t planes = layout.planeCount();
+    const std::uint64_t paddedWidth = width + 2u * std::uint64_t{reach};
+    const std::uint64_t paddedHeight = height + 2u * std::uint64_t{reach};
+    const std::optional<an::ImageLayout> padded = tightFloatLayout(paddedWidth, paddedHeight, planes, engine.limits());
+    // The planes' own place in the padding: their rows a padded row apart, their first sample `reach` rows down and
+    // `reach` samples in.
+    const std::optional<an::ImageLayout> inside = [&]() -> std::optional<an::ImageLayout> {
+        if (!padded.has_value())
+        {
+            return std::nullopt;
+        }
+        return an::ImageLayout::createWithStrides(an::ImageLayoutRequest{.extent = layout.extent(),
+                                                                         .elementSizeBytes = sizeof(float),
+                                                                         .samplesPerPixel = 1u,
+                                                                         .planeCount = planes,
+                                                                         .rowAlignmentBytes = 1u},
+                                                  padded->rowStrideBytes(), padded->planeStrideBytes(),
+                                                  engine.limits());
+    }();
+    if (!padded.has_value() || !inside.has_value())
+    {
+        return an::Status::failure(an::ErrorCode::OutOfRange,
+                                   "the planes padded by the blur's reach cannot be laid out");
+    }
+    an::Result<an::ImageStorage<float>> wide =
+        an::ImageStorage<float>::create(engine, *padded, an::StorageInitialization::Uninitialized);
+    if (!wide.hasValue())
+    {
+        return wide.status();
+    }
+    an::Result<an::ImageStorage<float>> blurred =
+        an::ImageStorage<float>::create(engine, *padded, an::StorageInitialization::Uninitialized);
+    if (!blurred.hasValue())
+    {
+        return blurred.status();
+    }
+    const std::uint64_t paddedPlane = paddedWidth * paddedHeight;
+    const std::uint64_t corner = std::uint64_t{reach} * paddedWidth + reach;
+    an::ConversionCounters counters;
+    // The planes' own samples go in by the engine's copy; the padding repeats the edge samples beside them.
+    if (an::Status copied =
+            an::convertImageSamples(execution, an::SampleType::Float32, source, layout, an::SampleType::Float32,
+                                    wide->data() + corner, *inside, an::ConversionPolicy{}, counters);
+        copied.failed())
+    {
+        return copied;
+    }
+    for (std::uint32_t plane = 0u; plane < planes; ++plane)
+    {
+        float* const first = wide->data() + std::uint64_t{plane} * paddedPlane;
+        for (std::uint64_t y = 0u; y < height; ++y)
+        {
+            float* const row = first + (y + reach) * paddedWidth;
+            std::fill_n(row, reach, row[reach]);
+            std::fill_n(row + reach + width, reach, row[reach + width - 1u]);
+        }
+        for (std::uint64_t y = 0u; y < reach; ++y)
+        {
+            std::copy_n(first + std::uint64_t{reach} * paddedWidth, paddedWidth, first + y * paddedWidth);
+            std::copy_n(first + (std::uint64_t{reach} + height - 1u) * paddedWidth, paddedWidth,
+                        first + (std::uint64_t{reach} + height + y) * paddedWidth);
+        }
+    }
+    if (an::Status ran = blur(wide->data(), blurred->data(), *padded); ran.failed())
+    {
+        return ran;
+    }
+    return an::convertImageSamples(execution, an::SampleType::Float32, blurred->data() + corner, *inside,
+                                   an::SampleType::Float32, destination, layout, an::ConversionPolicy{}, counters);
+}
+
+/// Blurs tight planar Float32 samples with the exact Gaussian at any sigma. Under the repeated edge, a sigma that takes
+/// more than one pass over the planes - narrow kernels composed where no wide one fits - runs over the planes padded
+/// with their edge samples by the radius of one kernel of the whole sigma, where one wide kernel fits.
+[[nodiscard]] an::Status blurAnySigma(const an::EngineContext& engine, const an::ExecutionContext& execution,
+                                      const float* source, float* destination, const an::ImageLayout& layout,
+                                      double sigma, an::KernelBorderMode border)
+{
+    if (border == an::KernelBorderMode::Clamp)
+    {
+        const an::Result<ComposedGaussian> composed =
+            planExactGaussian(sigma, border, layout.extent().width(), layout.extent().height());
+        const an::Result<an::GaussianPlan> whole =
+            an::planGaussianBlur(an::GaussianRequest{.sigmaX = sigma, .sigmaY = sigma, .borders = {.border = border}});
+        if (composed.hasValue() && composed->passes > 1u && whole.hasValue())
+        {
+            return blurOverPaddedEdge(engine, execution, source, destination, layout, radiusOf(*whole),
+                                      [&](const float* from, float* to, const an::ImageLayout& over) {
+                                          return blurInPasses(engine, execution, from, to, over, sigma, border);
+                                      });
+        }
+    }
+    return blurInPasses(engine, execution, source, destination, layout, sigma, border);
 }
 
 /// Whether the stencil family's widest kernel reaches a sigma: the sigma beyond which an interactive preview blurs by
@@ -318,10 +463,49 @@ struct ComposedGaussian
         {
             return boxes.status();
         }
+        if (border == an::KernelBorderMode::Clamp)
+        {
+            // The three boxes over the repeated edge, as one blur over it: over a padding as wide as they reach
+            // together, the border at the padding's edge changes nothing the planes read, so the boxes take the
+            // mirrored border their fused form runs under.
+            const an::Result<an::GaussianPlan> mirrored = an::planRealtimePreviewGaussianBlur(
+                an::RealtimePreviewGaussianRequest{.sigmaX = sigma,
+                                                   .sigmaY = sigma,
+                                                   .borders = {.border = an::KernelBorderMode::ReflectExcludingEdge}});
+            if (!mirrored.hasValue())
+            {
+                return mirrored.status();
+            }
+            return blurOverPaddedEdge(engine, execution, source, destination, layout, radiusOf(*boxes),
+                                      [&](const float* from, float* to, const an::ImageLayout& over) {
+                                          return statusOf(an::blurImageRealtimePreviewGaussian(
+                                              execution, an::SampleType::Float32, from, over, to, over, *mirrored));
+                                      });
+        }
         return statusOf(an::blurImageRealtimePreviewGaussian(execution, an::SampleType::Float32, source, layout,
                                                              destination, layout, *boxes));
     }
     return blurAnySigma(engine, execution, source, destination, layout, sigma, border);
+}
+
+/// The asymmetric unsharp mask of a plane over its blur as one pointwise program of two sources, the plane first and
+/// its blur second, held to full scale. The part of the detail below zero is the detail less its part above, so
+/// `source + amount * (brightGain * max(detail, 0) + darkGain * min(detail, 0))` is written as
+/// `amount * (brightGain - darkGain) * max(detail, 0) + (1 + amount * darkGain) * source - amount * darkGain * blur`:
+/// one pass, the detail's positive part the only value it carries from step to step.
+[[nodiscard]] an::Result<an::PointwiseProgram> asymmetricUnsharpProgram(std::uint32_t channels,
+                                                                        const DetailRequest& request)
+{
+    const double darkWeight = request.amount * request.darkGain;
+    an::PointwiseProgramBuilder builder;
+    builder.channels(channels).sources(2u);
+    builder.append(an::pointwiseSubtract(1u));
+    builder.append(an::pointwiseClamp(0.0, static_cast<double>((std::numeric_limits<float>::max)())));
+    builder.append(an::pointwiseScale(request.amount * (request.brightGain - request.darkGain)));
+    builder.append(an::pointwiseAdd(0u, 1.0 + darkWeight));
+    builder.append(an::pointwiseSubtract(1u, darkWeight));
+    builder.append(an::pointwiseClamp(0.0, 1.0));
+    return builder.build();
 }
 
 /// Runs a pointwise program over tight planar Float32 samples in place, with a second source when it takes one.
@@ -409,13 +593,13 @@ an::Status filterDetail(const an::EngineContext& engine, const an::ExecutionCont
     const an::SampleType type = input.descriptor->sampleType();
     const UnitScale unit = unitScaleOf(type);
     const PlaneSelection selection(input);
-    // A plane every sample of which is valid, blurred under the border the compiled Gaussian mirrors at, is composed
-    // over fractions of full scale at every sigma, so the engine's compiled Float32 kernels blur it as they blur the
+    // A plane every sample of which is valid, blurred under a border the compiled Gaussian knows, is composed over
+    // fractions of full scale at every sigma, so the engine's compiled Float32 kernels blur it as they blur the
     // Gaussian blur's: each pair of taps folded once and summed in Float32, where the detail filter's one plan
     // accumulates every tap in Float64 through the general stencil.
     const bool everySampleValid =
         selection.selection().mask == nullptr && selection.selection().validity.rule() == an::ValidityRule::AllValid;
-    const bool compiledBlur = everySampleValid && request.border == an::KernelBorderMode::ReflectExcludingEdge;
+    const bool compiledBlur = everySampleValid && compiledBorder(request.border);
     if (!compiledBlur && request.amount >= 0.0 && request.sigma > an::kMinimumGaussianSigma)
     {
         const an::Result<an::DetailFilterPlan> plan = an::planDetailFilter(an::DetailFilterRequest{
@@ -423,6 +607,8 @@ an::Status filterDetail(const an::EngineContext& engine, const an::ExecutionCont
             .sigmaX = request.sigma,
             .sigmaY = request.sigma,
             .amount = request.amount,
+            .brightGain = request.brightGain,
+            .darkGain = request.darkGain,
             .offset =
                 request.method == an::DetailFilterMethod::HighPass ? unit.offset + request.offset * unit.span : 0.0,
             .lowest = unit.offset,
@@ -460,6 +646,11 @@ an::Status filterDetail(const an::EngineContext& engine, const an::ExecutionCont
             }
             const an::PointwisePlanShape shape{.channelCount = layout.planeCount()};
             const an::ClampInterval unitInterval{.low = 0.0, .high = 1.0};
+            if (request.method == an::DetailFilterMethod::AsymmetricUnsharpMask)
+            {
+                return runInPlace(execution, asymmetricUnsharpProgram(layout.planeCount(), request), samples,
+                                  blur->data(), layout);
+            }
             if (request.method == an::DetailFilterMethod::HighPass)
             {
                 if (an::Status ran = runInPlace(

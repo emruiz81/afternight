@@ -254,6 +254,17 @@ TEST_F(VersionDialogsTest, TheLicenceCreditsEachDerivedProcessAndDescribesTheOri
         EXPECT_TRUE(section.contains(QString::fromLatin1(process.licence))) << section.toStdString();
         EXPECT_TRUE(section.contains(QStringLiteral("distributed under that licence"))) << section.toStdString();
     }
+
+    // Local Contrast Enhancement derives from a filter whose file states no copyright line and places it under the
+    // CeCILL licence of G'MIC, which lets a work that includes it be distributed under the GNU GPL: the credit names
+    // the filter's authors, its licence and the GPL the product distributes it under.
+    const QString localContrast = provenanceSection(licence, QStringLiteral("Local Contrast Enhancement Provenance"));
+    ASSERT_FALSE(localContrast.isEmpty()) << licence.toStdString();
+    for (const char* words : {"is a derived work of", "fx_LCE", "Arto Huotari", "PhotoComiX", "David Tschumperl",
+                              "states no copyright line", "CeCILL", "distributes it under the GNU GPL"})
+    {
+        EXPECT_TRUE(localContrast.contains(QString::fromUtf8(words))) << words << ": " << localContrast.toStdString();
+    }
 }
 
 // A permissive licence lets the product carry the work under the GPL, and asks in return that its notice reach every

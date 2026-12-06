@@ -4,20 +4,20 @@ stage: finish
 menu: Process > Details > Local Contrast Enhancement
 summary: >-
   Raises contrast at a broad scale by enlarging each sample's difference from a wide Gaussian blur, with separate
-  gains for the bright and the dark side, computed by G'MIC.
+  gains for the bright and the dark side.
 data_in: nonlinear
 data_out: nonlinear
 destructive: true
 preview: real-time
 sequences: true
 masks: post-blend
-external: The G'MIC library bundled with AfterNight
+external: none
 glance:
   enabled: >-
     An image or a sequence view is active, no Local Contrast Enhancement task is open on it yet, and no task that
     needs the image for itself is open on it. The task opens as a page of its own, beside other tasks.
   inputs: >-
-    One grayscale or RGB image or sequence whose samples are all finite numbers, and an optional mask on its view.
+    One grayscale or RGB image or sequence with finite samples between 0 and 1, and an optional mask on its view.
   outputs: >-
     The same view, replaced, with one history step. Its size, channels and pixel type are kept, its samples are held
     between 0 and 1, and its recorded processing state is left as it was. No file is written.
@@ -34,7 +34,7 @@ lanes, and it is neither [deconvolution](../../reference/glossary.md#deconvoluti
 
 **Apply** replaces the image or [sequence](../../reference/glossary.md#sequence) with the enhanced one, keeps its size
 and [pixel type](../../reference/glossary.md#pixel-type), and adds one step to its
-[history](../../reference/glossary.md#history). The bundled G'MIC library computes the samples.
+[history](../../reference/glossary.md#history). AfterNight's engine computes the samples.
 
 ```figure
 image: ../../assets/images/processes/sharpening/local-contrast-enhancement.webp
@@ -53,11 +53,9 @@ caption: >-
 - [Stretch](../../reference/glossary.md#stretch) the image and reduce its noise first. The process enlarges noise and
   leftover defects along with the structure.
 - **Apply** replaces the image. Its history keeps the step before: duplicate the image when you want to compare.
-- Every sample must be a finite number, and what G'MIC returns is held between 0 and 1. A floating-point sample
-  outside that range is cut to it, and a 64-bit image is computed in 32-bit precision.
-- The process needs G'MIC, which AfterNight includes with the filter's definitions: nothing is installed, read from a
-  script file or downloaded. A build without G'MIC keeps **Preview** and **Apply** disabled, and their tooltip reads
-  "This build of AfterNight carries no G'MIC library, so this process cannot run."
+- Bring the samples between 0 and 1, and replace any sample that is not a finite number. The result is held between
+  0 and 1, so a floating-point sample outside that range is cut to it, and a 64-bit image is computed in 32-bit
+  precision.
 - A raw color-filter mosaic is enhanced as one grayscale plane, which strengthens its pattern:
   [debayer](../../reference/glossary.md#debayer) it first. The frames of a sequence follow its view's automatic
   debayer setting.
@@ -97,9 +95,19 @@ controls:
     widget: {min: 30, max: 200, step: 1, decimals: 2}
     effect: Sets the standard deviation, in pixels, of the Gaussian blur every sample is compared with. Higher compares each sample with a wider surrounding and enhances broader structures. Lower brings the effect closer to the detail.
     range: The slider moves it in tenths of a pixel.
-    tradeoff: A wide radius spreads the bright and dark halos further around stars and bright edges, and makes the blur longer to compute.
+    tradeoff: >-
+      A wide radius spreads the bright and dark halos further around stars and bright edges. The blur reaches four
+      times **Spatial Radius** on each side, so its cost grows with it: one exact kernel does it when the image's
+      shorter side is more than twice the reach, and otherwise the image padded with its edge pixels.
     scope: The preview and Apply, on what **Channel** selects, before **Amount** and the mask.
     persistence: Until the task closes. **Reset** and a finished Apply return it to its default.
+    note: >-
+      While you drag a slider, the preview works on the image reduced to the canvas's size, with the radius reduced by
+      the same factor, or on the part shown at 100 % and closer. Above 32, a dragged preview blurs with three box
+      passes, whose cost does not grow with the radius and which stay within a few parts in a thousand of the
+      Gaussian. The reduced result comes close to a reduction of the result but is not one, most visibly around bright
+      stars, because the result is clipped after the blur. When you let go, the preview works on the whole image, as
+      Apply does.
   - name: Weight
     kind: spinbox
     default: "0.50"
@@ -158,10 +166,9 @@ controls:
     default: "On"
     effect: Shows the result in the canvas, with **Amount** and the mask applied. When the task opens it shows a framed preview area of 600 by 600 pixels in the middle of the image.
     enabled: It stands in the column's toggles row, beside **Preview area**, which is ticked when the task opens. Both are disabled while Apply runs.
-    tradeoff: Every change runs the whole G'MIC command again. Each run opens a G'MIC session, reads the filter's definitions and computes the blur. The preview area keeps that short.
+    tradeoff: A change is shown at once on the image reduced to the canvas's size, or on the part shown at 100 %, and on the whole image or the preview area when you let go.
     scope: The task only. A preview area is enhanced as an image of its own, so near its edges the blur sees nothing of the image around it.
     persistence: Until the task closes. **Reset** leaves it as it is.
-    note: In a build without G'MIC it is off and disabled, with the tooltip "This build of AfterNight carries no G'MIC library, so this process cannot run."
   - name: Reset
     kind: button
     default: ""
@@ -171,21 +178,22 @@ controls:
     kind: button
     default: ""
     effect: Enhances the image, or every frame of the sequence, with the values as they are when you press it, then returns them to their defaults.
-    enabled: From the moment the task opens, at any values. In a build without G'MIC it is disabled, with the tooltip **Preview** shows. **Cancel** takes its place while a run works.
-    tradeoff: The image goes to G'MIC as a 32-bit floating-point working copy, beside the second copy every run needs. On a single image the column's run row reads "applying" with no share, because the command reports none, and **Cancel** stops the run. No progress window opens.
+    enabled: From the moment the task opens, at any values. **Cancel** takes its place while a run works.
+    tradeoff: The blur works on a 32-bit floating-point copy of the image, beside the second copy every run needs. On a single image the column's run row reads "applying" with no share, because the filter reports none, and **Cancel** stops the run. No progress window opens.
     persistence: >-
       The history step is **Local Contrast Enhancement** and reads, for example, `Spatial Radius: 80.00, Weight: 0.50,
       Darkness Level: 1.00, Lightness Level: 1.00, Amount: 1.00 in channel: RGB`. For a grayscale image it ends after
-      the amount. The mask and the G'MIC version are not recorded.
+      the amount. The mask is not recorded.
 ```
 
 ## How it works
 
-1. The channels **Channel** selects go to the bundled G'MIC library as 32-bit floating-point
-   [fractions of full scale](../../reference/glossary.md#fraction-of-full-scale), in one G'MIC session for the run. An
-   image with a sample that is not a finite number is refused before G'MIC sees it.
-2. G'MIC blurs each channel with a Gaussian whose standard deviation is **Spatial Radius**, and multiplies the
-   difference between every sample and its blur by **Weight**.
+1. The channels **Channel** selects are read as 32-bit floating-point
+   [fractions of full scale](../../reference/glossary.md#fraction-of-full-scale).
+2. Each channel is blurred with a Gaussian whose standard deviation is **Spatial Radius**, along the rows and then down
+   the columns. Its taps are the Gaussian at each pixel's centre, out to four times the radius, and scaled to add up
+   to one. Beyond the edge of the image the blur repeats the edge pixels. The difference between every sample and its
+   blur is multiplied by **Weight**.
 3. The part of that difference above zero is multiplied by **Lightness Level**, the part below zero by **Darkness
    Level**, and both are added to the sample. The result is held between 0 and 1 and written back in the image's own
    pixel type, rounded to the nearest value.
@@ -217,16 +225,15 @@ back what it lost. **Weight** at 0, or both levels at 0, gives \(y = x\), and **
 
 ### Boundaries
 
-- A sample that is not a finite number stops the preview and the run with "the image holds a sample that is not a
-  finite number, which G'MIC cannot process". Nothing is written.
+- A sample that is not a finite number is not refused. The blur spreads it into its neighbours, as far as four times
+  **Spatial Radius**.
 - Every pixel type is held between 0 and 1, also with **Weight** at 0. Integer results are rounded to the nearest
   value, a tie to the even one.
 - Beyond the frame the blur repeats the image's edge pixels, so a sample near the edge is compared with a blur of what
   lies inside. A [preview area](../../reference/glossary.md#preview-area) is treated as a frame of its own.
-- **Cancel** in the column's footer asks G'MIC to stop. It stops at its next check, which a wide blur can delay. A
-  stopped run writes nothing.
-- When G'MIC itself fails, on memory for example, the run reports the library's reason and writes nothing. Try again
-  on a smaller image or with fewer images open.
+- **Cancel** in the column's footer stops the run between two rows of the blur. A stopped run writes nothing.
+- A run the memory limit cannot hold is refused with "An error occurred when running the process:" and the reason, and
+  nothing is written. Try again on a smaller image or with fewer images open.
 
 ### Worked example
 
@@ -303,13 +310,9 @@ The edges of the frame look different from its middle
 :   **Cause.** Beyond the frame the blur repeats the edge pixels.
 :   **Fix.** Judge the result away from the edges, or crop the frame before the enhancement.
 
-"the image holds a sample that is not a finite number, which G'MIC cannot process"
-:   **Cause.** The image holds a sample that is not a number or is infinite, and the image was left unchanged.
-:   **Fix.** Repair or crop away those samples, then apply again.
-
-Preview and Apply are disabled, and the tooltip names G'MIC
-:   **Cause.** This build of AfterNight was made without G'MIC.
-:   **Fix.** Use a build that includes G'MIC, or raise contrast with another process of this group.
+Dark or empty patches appear around some pixels
+:   **Cause.** The image holds a sample that is not a number or is infinite, and the blur spread it.
+:   **Fix.** Undo the step, repair or crop away those samples, then apply again.
 
 ## Related
 
@@ -323,13 +326,11 @@ Preview and Apply are disabled, and the tooltip names G'MIC
 
 ## Credits
 
-- [G'MIC](https://gmic.eu) 3.5.4, by David Tschumperlé and the G'MIC team, under CeCILL-2.1 or CeCILL-C at the
-  user's choice, computes the blur and the result. AfterNight bundles it.
-- The process carries the `fx_LCE` filter of the
+- The process is derived from Local Contrast Enhancement, the `fx_LCE` filter of the
   [G'MIC community filters](https://github.com/GreycLab/gmic-community/blob/master/include/arto_huotari.gmic), by Arto
-  Huotari and PhotoComiX, with unsharp-mask code by David Tschumperlé, distributed under the CeCILL licence of G'MIC.
-  It is derived from that filter, with its threshold fixed at 0.
-- The G'MIC [`blur` reference](https://gmic.eu/reference/blur.html) describes the standard deviation and the
-  boundary conditions of the Gaussian this explanation uses.
-- The G'MIC [`apply_channels` reference](https://gmic.eu/reference/apply_channels.html) describes how the filter is
-  applied to the channels it is given.
+  Huotari and PhotoComiX, with unsharp-mask code by David Tschumperlé. The filter's file places it under the CeCILL
+  licence of G'MIC, which lets AfterNight distribute the derived process under the GNU GPL. AfterNight keeps the
+  filter's arithmetic, with its threshold fixed at 0, and blurs with an exact Gaussian where the filter uses a
+  recursive approximation of one.
+- [Peter Kovesi, "Fast Almost-Gaussian Filtering"](https://www.peterkovesi.com/papers/FastGaussianSmoothing.pdf), the
+  repeated-box approximation of a Gaussian that a dragged preview uses above a **Spatial Radius** of 32.

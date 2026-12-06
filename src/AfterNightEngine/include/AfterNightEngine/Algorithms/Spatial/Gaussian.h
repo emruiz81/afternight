@@ -351,8 +351,10 @@ planRealtimePreviewGaussianBlur(const RealtimePreviewGaussianRequest& request);
 ///
 /// One case runs a dedicated path, where the execution's CPU kernel table provides it - the AVX2 and
 /// AVX-512 tables do and the scalar table does not: a planar, tightly packed Float32 image in which
-/// every sample means something, under `KernelBorderMode::ReflectExcludingEdge` and the default
-/// write-back, with both radii below half the extent. It narrows the taps to Float32, weights the
+/// every sample means something, under `KernelBorderMode::ReflectExcludingEdge` or
+/// `KernelBorderMode::Clamp` and the default write-back, with both radii below half the extent. It
+/// answers a neighbour beyond an edge as the border says - the mirror image without the edge sample,
+/// or the edge sample itself - and narrows the taps to Float32, weights the
 /// centre sample and each pair of samples at equal distance from it once, and keeps its sums in
 /// Float32, so it is not bit-identical to the general path. It holds one Float32 intermediate plane,
 /// and a memory-budget or allocation refusal of that plane falls back to the general path rather

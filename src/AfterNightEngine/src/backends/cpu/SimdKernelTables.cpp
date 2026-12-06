@@ -1573,18 +1573,21 @@ void stencilColumnFloat32(const double* band, std::uint64_t rowStride, std::uint
 /// One row of the common symmetric Float32 horizontal Gaussian implementation.
 ///
 /// Float32 throughout: the centre tap first, then for each offset from the nearest outward the two
-/// samples at that distance added before their shared tap weights them. The border mirrors about
-/// the edge sample without repeating it, as `KernelBorderMode::ReflectExcludingEdge` does, and the
-/// caller holds `radius` below half the width, which keeps every mirrored index inside the row. The
-/// scalar table has no counterpart; the Gaussian takes its general path wherever this is absent.
+/// samples at that distance added before their shared tap weights them. Beyond an end of the row the
+/// border mirrors about the edge sample without repeating it, as
+/// `KernelBorderMode::ReflectExcludingEdge` does, or repeats the edge sample itself, as
+/// `KernelBorderMode::Clamp` does; the caller holds `radius` below half the width, which keeps every
+/// mirrored index inside the row. The scalar table has no counterpart; the Gaussian takes its
+/// general path wherever this is absent.
 ///
 /// @param source the row to filter.
 /// @param destination where the filtered row goes; it must not overlap `source`.
 /// @param width samples per row.
 /// @param taps the `2 * radius + 1` symmetric taps, centre at index `radius`.
 /// @param radius how many taps lie on each side of the centre.
+/// @param repeatEdge whether a sample beyond an end is the edge sample rather than its mirror image.
 void symmetricGaussianHorizontalFloat32(const float* source, float* destination, std::uint32_t width, const float* taps,
-                                        std::uint32_t radius) noexcept
+                                        std::uint32_t radius, bool repeatEdge) noexcept
 {
     const hn::ScalableTag<float> tag;
     const std::uint32_t lanes = static_cast<std::uint32_t>(hn::Lanes(tag));
@@ -1604,7 +1607,7 @@ void symmetricGaussianHorizontalFloat32(const float* source, float* destination,
         const float coefficient = taps[radius - offset];
         for (x = 0u; x < offset; ++x)
         {
-            destination[x] += coefficient * (source[offset - x] + source[x + offset]);
+            destination[x] += coefficient * (source[repeatEdge ? 0u : offset - x] + source[x + offset]);
         }
         const std::uint32_t interiorEnd = width - offset;
         const auto factor = hn::Set(tag, coefficient);
@@ -1619,8 +1622,8 @@ void symmetricGaussianHorizontalFloat32(const float* source, float* destination,
         }
         for (; x < width; ++x)
         {
-            const std::uint32_t reflected = 2u * width - x - offset - 2u;
-            destination[x] += coefficient * (source[x - offset] + source[reflected]);
+            const std::uint32_t beyond = repeatEdge ? width - 1u : 2u * width - x - offset - 2u;
+            destination[x] += coefficient * (source[x - offset] + source[beyond]);
         }
     }
 }
@@ -1629,9 +1632,9 @@ void symmetricGaussianHorizontalFloat32(const float* source, float* destination,
 /// plane's columns.
 ///
 /// The vertical counterpart of `symmetricGaussianHorizontalFloat32`, with the same order of
-/// arithmetic and the same mirrored border applied to rows, and the caller holding `radius` below
-/// half the height. Each sample's sum is its own, so a run of any width gives every sample it
-/// covers the value a run over the whole row gives it.
+/// arithmetic and the same border - mirrored or repeated - applied to rows, and the caller holding
+/// `radius` below half the height. Each sample's sum is its own, so a run of any width gives every
+/// sample it covers the value a run over the whole row gives it.
 ///
 /// @param source the run's first sample in the plane's first row.
 /// @param destination where the run of output row `row` goes; it must not overlap the plane.
@@ -1641,9 +1644,10 @@ void symmetricGaussianHorizontalFloat32(const float* source, float* destination,
 /// @param row which output row to produce.
 /// @param taps the `2 * radius + 1` symmetric taps, centre at index `radius`.
 /// @param radius how many taps lie on each side of the centre.
+/// @param repeatEdge whether a row beyond the top or the bottom is the edge row rather than its mirror image.
 void symmetricGaussianVerticalFloat32(const float* source, float* destination, std::uint32_t count,
                                       std::uint64_t rowStride, std::uint32_t height, std::uint32_t row,
-                                      const float* taps, std::uint32_t radius) noexcept
+                                      const float* taps, std::uint32_t radius, bool repeatEdge) noexcept
 {
     const hn::ScalableTag<float> tag;
     const std::uint32_t lanes = static_cast<std::uint32_t>(hn::Lanes(tag));
@@ -1661,8 +1665,9 @@ void symmetricGaussianVerticalFloat32(const float* source, float* destination, s
 
     for (std::uint32_t offset = 1u; offset <= radius; ++offset)
     {
-        const std::uint32_t above = row >= offset ? row - offset : offset - row;
-        const std::uint32_t below = row + offset < height ? row + offset : 2u * height - row - offset - 2u;
+        const std::uint32_t above = row >= offset ? row - offset : (repeatEdge ? 0u : offset - row);
+        const std::uint32_t below =
+            row + offset < height ? row + offset : (repeatEdge ? height - 1u : 2u * height - row - offset - 2u);
         const float* const first = source + static_cast<std::size_t>(above) * rowStride;
         const float* const second = source + static_cast<std::size_t>(below) * rowStride;
         const float coefficient = taps[radius - offset];

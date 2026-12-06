@@ -239,7 +239,9 @@ struct RecordedMode
          }},
         {"bilateral-filter", "default", opener<BilateralFilterProcess>(), nothing},
         {"local-histogram-equalization", "default", opener<LocalHistogramEqualizationProcess>(), nothing, true},
-        {"local-contrast-enhancement", "default", opener<LocalContrastEnhancementProcess>(), nothing, true},
+        // The exact Gaussian over the repeated edge where the record blurs by a recursive approximation of it.
+        {"local-contrast-enhancement", "default", opener<LocalContrastEnhancementProcess>(), nothing, false,
+         bounded(5.0e-5, 3.0e-5)},
         {"sharpen-alpha", "default", opener<SharpenAlphaProcess>(), nothing, true},
         // The exact Gaussian where the record approximates it with three box passes.
         {"gaussian-blur", "sigma-1.5", opener<GaussianBlurProcess>(),

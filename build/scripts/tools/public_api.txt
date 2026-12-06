@@ -1,4 +1,4 @@
-version 1.7.2 4
+version 1.8.0 5
 joining 2
 api engine Algorithms/Astrometry/AstrometryHints.h an [[nodiscard]] AFTERNIGHTENGINE_API OpticalHints readOpticalHints(std::span<const CodecCard> cards) noexcept
 api engine Algorithms/Astrometry/AstrometryHints.h an [[nodiscard]] AFTERNIGHTENGINE_API PointingKeywords pointingCardKeywords(PointingCards cards) noexcept
@@ -1854,7 +1854,7 @@ enum engine Algorithms/Registration/RegistrationTransform.h an::RegistrationInve
 enum engine Algorithms/Registration/RegistrationTransform.h an::RegistrationTransformKind Similarity=0u Affine Projective Polynomial2 Polynomial3 Polynomial4
 enum engine Algorithms/Spatial/DrawingPrimitives.h an::BrushTipShape Round=0u Square=1u
 enum engine Algorithms/Spatial/Gaussian.h an::GaussianMethod SeparableTaps=0u RepeatedBox=1u
-enum engine Algorithms/Spatial/GeneralFilter.h an::DetailFilterMethod HighPass=0u UnsharpMask=1u
+enum engine Algorithms/Spatial/GeneralFilter.h an::DetailFilterMethod HighPass=0u UnsharpMask=1u AsymmetricUnsharpMask=2u
 enum engine Algorithms/Spatial/GeneralFilter.h an::MorphologyOperation Erode=0u Dilate=1u Open=2u Close=3u Gradient=4u TopHat=5u BlackHat=6u HitMiss=7u
 enum engine Algorithms/Spatial/GeneralFilter.h an::MorphologyShape Rectangle=0u Ellipse=1u Diamond=2u Cross=3u DiagonalCross=4u Custom=5u
 enum engine Algorithms/Spatial/OrderFilter.h an::OrderFilterMethod Automatic=0u SelectionKernel=1u SortingNetwork=2u
@@ -2167,7 +2167,7 @@ header engine Algorithms/Registration/RegistrationTransform.h 164726eb14919e02
 header engine Algorithms/Spatial/Convolution.h fd917374ac779766
 header engine Algorithms/Spatial/DrawingPrimitives.h 31a612e87f88c1e5
 header engine Algorithms/Spatial/Gaussian.h 7470cc8f3d0f3c89
-header engine Algorithms/Spatial/GeneralFilter.h 12e2097ee111f23e
+header engine Algorithms/Spatial/GeneralFilter.h f6dd810eeb263c9c
 header engine Algorithms/Spatial/OrderFilter.h fa1021395b5ef2a2
 header engine Algorithms/Spatial/SpatialFilter.h 9e2e8a078433eda9
 header engine Algorithms/Spectrophotometry/AperturePhotometry.h d24d480ce4684ca8
@@ -2233,7 +2233,7 @@ header engine Core/ImageLayout.h 19a9142333de7498
 header engine Core/LibraryInfo.h 1bfecceb973c07f1
 header engine Core/Result.h e0327ad962e10e4b
 header engine Core/Status.h a843439f21221219
-header engine Core/Version.h 8578d8485a6c3a61
+header engine Core/Version.h 1a1d5b0a919dff55
 header engine IO/ArtifactIdentity.h 66c96b929d36b24e
 header engine IO/AviSequence.h 595917f483188e5e
 header engine IO/CodecCapabilities.h daadf4c45a2db525
@@ -4855,11 +4855,13 @@ member engine Algorithms/Spatial/GeneralFilter.h an::DetailFilterRequest#000 Det
 member engine Algorithms/Spatial/GeneralFilter.h an::DetailFilterRequest#001 double sigmaX = 1.0
 member engine Algorithms/Spatial/GeneralFilter.h an::DetailFilterRequest#002 double sigmaY = 1.0
 member engine Algorithms/Spatial/GeneralFilter.h an::DetailFilterRequest#003 double amount = 1.0
-member engine Algorithms/Spatial/GeneralFilter.h an::DetailFilterRequest#004 double offset = 0.0
-member engine Algorithms/Spatial/GeneralFilter.h an::DetailFilterRequest#005 double lowest = 0.0
-member engine Algorithms/Spatial/GeneralFilter.h an::DetailFilterRequest#006 double highest = 1.0
-member engine Algorithms/Spatial/GeneralFilter.h an::DetailFilterRequest#007 StencilBorderPolicy borders {.border = KernelBorderMode::ReflectExcludingEdge}
-member engine Algorithms/Spatial/GeneralFilter.h an::DetailFilterRequest#008 SpatialOutputPolicy output {}
+member engine Algorithms/Spatial/GeneralFilter.h an::DetailFilterRequest#004 double brightGain = 1.0
+member engine Algorithms/Spatial/GeneralFilter.h an::DetailFilterRequest#005 double darkGain = 1.0
+member engine Algorithms/Spatial/GeneralFilter.h an::DetailFilterRequest#006 double offset = 0.0
+member engine Algorithms/Spatial/GeneralFilter.h an::DetailFilterRequest#007 double lowest = 0.0
+member engine Algorithms/Spatial/GeneralFilter.h an::DetailFilterRequest#008 double highest = 1.0
+member engine Algorithms/Spatial/GeneralFilter.h an::DetailFilterRequest#009 StencilBorderPolicy borders {.border = KernelBorderMode::ReflectExcludingEdge}
+member engine Algorithms/Spatial/GeneralFilter.h an::DetailFilterRequest#010 SpatialOutputPolicy output {}
 member engine Algorithms/Spatial/GeneralFilter.h an::EdgeTightenRequest#000 double amount = 1.0
 member engine Algorithms/Spatial/GeneralFilter.h an::EdgeTightenRequest#001 double offset = 0.0
 member engine Algorithms/Spatial/GeneralFilter.h an::EdgeTightenRequest#002 double lowest = 0.0

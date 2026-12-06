@@ -40,9 +40,10 @@ constexpr std::array<std::string_view, 5u> kNativeRegionActions{
     "actionMedian_Filter", "actionBilateral_Filter", "actionCosmetic_Correction_Filter",
     "actionMorphological_Transformation", "actionTighten_Edges"};
 
-/// The actions whose bodies blur by a sigma that scales with a reduction: the Gaussian blur and the two detail filters.
-constexpr std::array<std::string_view, 3u> kDecimatedActions{"actionGaussian_Blur", "actionUnsharp_Mask",
-                                                             "actionHigh_Pass"};
+/// The actions whose bodies blur by a sigma that scales with a reduction: the Gaussian blur and the three detail
+/// filters.
+constexpr std::array<std::string_view, 4u> kDecimatedActions{"actionGaussian_Blur", "actionUnsharp_Mask",
+                                                             "actionHigh_Pass", "actionLocal_Contrast_Enhancement"};
 
 /// What a spatial process's interactive frames may run over, as its action names it: the blurs over what the view
 /// paints, the bodies that read the pixel grid over the part shown at full scale, and every other over the whole image

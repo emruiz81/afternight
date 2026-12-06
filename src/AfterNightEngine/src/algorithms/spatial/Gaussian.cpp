@@ -649,8 +649,9 @@ void fusedVerticalPasses(const float* input, float* destination, int width, int 
 /// Whether the common production blur can use the symmetric Float32 convolution.
 ///
 /// The row kernels exist only in the vector dispatch tables, read a tightly packed Float32 plane,
-/// mirror without consulting a border rule or a validity rule, and read the mirrored index
-/// directly, which is why each radius has to stay below half its extent.
+/// mirror without the edge sample or repeat it without consulting a validity rule - the two
+/// borders they know - and read the mirrored index directly, which is why each radius has to stay
+/// below half its extent.
 [[nodiscard]] bool symmetricExactGaussianApplicable(const ExecutionContext& execution, SampleType sampleType,
                                                     const ImageLayout& sourceLayout,
                                                     const ImageLayout& destinationLayout, const GaussianPlan& plan,
@@ -661,7 +662,8 @@ void fusedVerticalPasses(const float* input, float* destination, int width, int 
     return symmetricGaussianHorizontalRunFor(execution) != nullptr &&
            symmetricGaussianVerticalRunFor(execution) != nullptr && sampleType == SampleType::Float32 &&
            selection.mask == nullptr && selection.validity.rule() == ValidityRule::AllValid &&
-           plan.request().borders.border == KernelBorderMode::ReflectExcludingEdge &&
+           (plan.request().borders.border == KernelBorderMode::ReflectExcludingEdge ||
+            plan.request().borders.border == KernelBorderMode::Clamp) &&
            plan.request().output.writeBack == ConversionPolicy{.domain = DomainMapping::CodeValue} &&
            sourceLayout.samplesPerPixel() == 1u && destinationLayout.samplesPerPixel() == 1u &&
            sourceLayout.rowStrideBytes() == static_cast<std::uint64_t>(width) * sizeof(float) &&
@@ -677,10 +679,11 @@ void fusedVerticalPasses(const float* input, float* destination, int width, int 
                     .operationsPerItem = samples * (3u * radius + 1u)};
 }
 
-/// Applies one symmetric horizontal Gaussian pass without materialising a padded row.
+/// Applies one symmetric horizontal Gaussian pass without materialising a padded row, a sample beyond an end of a row
+/// the edge sample when `repeatEdge` is set and its mirror image otherwise.
 [[nodiscard]] Status symmetricGaussianHorizontal(const ExecutionContext& execution, PlaneView<const float> input,
                                                  PlaneView<float> output, std::span<const float> taps,
-                                                 std::uint32_t radius)
+                                                 std::uint32_t radius, bool repeatEdge)
 {
     const std::uint32_t width = input.width();
     const SymmetricGaussianHorizontalRunFn run = symmetricGaussianHorizontalRunFor(execution);
@@ -690,7 +693,7 @@ void fusedVerticalPasses(const float* input, float* destination, int width, int 
                            {
                                const std::span<const float> source = *input.row(static_cast<std::uint32_t>(y64));
                                const std::span<float> destination = *output.row(static_cast<std::uint32_t>(y64));
-                               run(source.data(), destination.data(), width, taps.data(), radius);
+                               run(source.data(), destination.data(), width, taps.data(), radius, repeatEdge);
                            }
                            return Status::success();
                        });
@@ -722,10 +725,11 @@ inline constexpr std::uint64_t kSymmetricVerticalWindowBytes = 256u * 1024u;
 ///
 /// The plane is walked in runs of `symmetricVerticalRunColumns` columns, its items one run's rows
 /// after another, so a chunk of them walks down one run. Each sample's sum is computed as a pass
-/// over whole rows computes it, in the same order, so the runs change no result.
+/// over whole rows computes it, in the same order, so the runs change no result. A row beyond the
+/// top or the bottom is the edge row when `repeatEdge` is set and its mirror image otherwise.
 [[nodiscard]] Status symmetricGaussianVertical(const ExecutionContext& execution, PlaneView<const float> input,
                                                PlaneView<float> output, std::span<const float> taps,
-                                               std::uint32_t radius)
+                                               std::uint32_t radius, bool repeatEdge)
 {
     const std::uint32_t width = input.width();
     const std::uint32_t height = input.height();
@@ -734,18 +738,19 @@ inline constexpr std::uint64_t kSymmetricVerticalWindowBytes = 256u * 1024u;
     const std::uint64_t rowStride = input.rowStrideBytes() / sizeof(float);
     const std::uint32_t columns = symmetricVerticalRunColumns(width, radius);
     const std::uint64_t runs = (static_cast<std::uint64_t>(width) + columns - 1u) / columns;
-    return parallelFor(
-        execution, runs * height, symmetricGaussianRowCost(columns, radius), [&](TaskRange range) -> Status {
-            for (std::uint64_t item = range.begin; item < range.end; ++item)
-            {
-                const auto first = static_cast<std::uint32_t>(item / height) * columns;
-                const auto y = static_cast<std::uint32_t>(item % height);
-                const std::uint32_t count = (std::min)(columns, width - first);
-                const std::span<float> destination = *output.row(y);
-                run(source + first, destination.data() + first, count, rowStride, height, y, taps.data(), radius);
-            }
-            return Status::success();
-        });
+    return parallelFor(execution, runs * height, symmetricGaussianRowCost(columns, radius),
+                       [&](TaskRange range) -> Status {
+                           for (std::uint64_t item = range.begin; item < range.end; ++item)
+                           {
+                               const auto first = static_cast<std::uint32_t>(item / height) * columns;
+                               const auto y = static_cast<std::uint32_t>(item % height);
+                               const std::uint32_t count = (std::min)(columns, width - first);
+                               const std::span<float> destination = *output.row(y);
+                               run(source + first, destination.data() + first, count, rowStride, height, y, taps.data(),
+                                   radius, repeatEdge);
+                           }
+                           return Status::success();
+                       });
 }
 
 /// Runs the exact sampled Gaussian through a Float32 symmetric implementation.
@@ -768,6 +773,9 @@ runSymmetricExactGaussian(const ExecutionContext& execution, const void* source,
     const auto* sourceBytes = static_cast<const std::uint8_t*>(source);
     auto* destinationBytes = static_cast<std::uint8_t*>(destination);
     const PlaneView<float> temporary = intermediate->view();
+    // The applicability check admits the two borders the rows know: the mirror without the edge sample, and the edge
+    // sample repeated.
+    const bool repeatEdge = plan.request().borders.border == KernelBorderMode::Clamp;
     for (std::uint32_t channel = 0u; channel < geometry.channelCount; ++channel)
     {
         const auto* channelSource = reinterpret_cast<const float*>(sourceBytes + static_cast<std::uint64_t>(channel) *
@@ -787,13 +795,14 @@ runSymmetricExactGaussian(const ExecutionContext& execution, const void* source,
             return spatialFailure(ErrorCode::InvalidArgument, operation,
                                   "a planar Gaussian channel could not be described as a plane");
         }
-        Status status =
-            symmetricGaussianHorizontal(execution, *sourcePlane, temporary, horizontal, plan.horizontalRadius());
+        Status status = symmetricGaussianHorizontal(execution, *sourcePlane, temporary, horizontal,
+                                                    plan.horizontalRadius(), repeatEdge);
         if (status.failed())
         {
             return status;
         }
-        status = symmetricGaussianVertical(execution, temporary, *destinationPlane, vertical, plan.verticalRadius());
+        status = symmetricGaussianVertical(execution, temporary, *destinationPlane, vertical, plan.verticalRadius(),
+                                           repeatEdge);
         if (status.failed())
         {
             return status;
@@ -840,7 +849,8 @@ runSymmetricExactGaussian(const ExecutionContext& execution, const void* source,
         return spatialLimitFailure(ErrorCode::OutOfRange, operation,
                                    "a kernel wider than the stencil family's runs only on the compiled symmetric "
                                    "path: a tightly packed Float32 plane every sample of which is valid, mirrored "
-                                   "without its edge sample, more than twice the radius wide and high",
+                                   "without its edge sample or with it repeated, more than twice the radius wide and "
+                                   "high",
                                    widest, kMaxStencilRadius);
     }
     const std::uint64_t horizontalCount = 2u * static_cast<std::uint64_t>(plan.horizontalRadius()) + 1u;
