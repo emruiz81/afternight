@@ -102,7 +102,8 @@ TEST_F(Decorations, ATaskWindowShowsNoTabStripAndNoSecondTitleBar)
 // Tab goes round a floating window headed by the library's title bar - the one a window has where the system's is not
 // used, on X11 every floating window - and never stops at the bar. The library hands a focused title bar's focus to
 // the control last used under it: a bar Tab reached gave it back to the control Tab had just left, and Tab could not
-// leave the window's last control. A click on the bar still focuses that control.
+// leave the window's last control. A click on the bar still focuses that control. Where the system's title bar heads
+// the window - on Windows - the library's is not shown, and Tab goes round the window's own controls.
 TEST_F(Decorations, TabGoesRoundAWindowHeadedByTheLibrarysTitleBar)
 {
     auto* task = makeTask(QStringLiteral("task"));
@@ -123,10 +124,17 @@ TEST_F(Decorations, TabGoesRoundAWindowHeadedByTheLibrarysTitleBar)
     const auto titleBars = window->findChildren<AN_TitleBar*>();
     const auto shown =
         std::find_if(titleBars.cbegin(), titleBars.cend(), [](const AN_TitleBar* bar) { return bar->isVisible(); });
-    // Compared, not printed: a list's iterator converts to a pointer only through a conversion Qt deprecates.
-    ASSERT_TRUE(shown != titleBars.cend()) << "the window is headed by the library's title bar";
-    EXPECT_NE((*shown)->focusPolicy() & Qt::ClickFocus, 0) << "a click on the bar focuses the control last used";
-    EXPECT_EQ((*shown)->focusPolicy() & Qt::TabFocus, 0) << "the bar is a stop of Tab";
+    if (floatingWindowsUseTheNativeTitleBar())
+    {
+        // Compared, not printed: a list's iterator converts to a pointer only through a conversion Qt deprecates.
+        EXPECT_TRUE(shown == titleBars.cend()) << "the system's title bar is the only one";
+    }
+    else
+    {
+        ASSERT_TRUE(shown != titleBars.cend()) << "the window is headed by the library's title bar";
+        EXPECT_NE((*shown)->focusPolicy() & Qt::ClickFocus, 0) << "a click on the bar focuses the control last used";
+        EXPECT_EQ((*shown)->focusPolicy() & Qt::TabFocus, 0) << "the bar is a stop of Tab";
+    }
 
     // A window manager grants the activation when it answers; the suites' platform at once.
     window->activateWindow();
