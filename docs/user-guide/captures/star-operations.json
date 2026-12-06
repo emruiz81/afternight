@@ -26,8 +26,8 @@
       "picture": "assets/images/processes/star-operations/profiled-starmask-recomb.webp",
       "page": "processes/star-operations/profiled-starmask-recomb.md",
       "data": ["linear"],
-      "shows": "The Profiled Starmask Recombination task's column with the starless image and the star mask Starnet++ made of the linear master stretched by Histogram Transformation at Shadows and Midtones 0.02, through a Star Profiler v2 profile of 2,187 stars detected at Threshold 3.00, Binary Areas at their defaults, the preview on",
-      "options": ["-Storage", "{starnet}", "-ReuseStorage", "-Prepare", "Process > Intensity Transformations > Histogram Transformation|shadowsValue=0.02;midtonesValue=0.02||Process > Star Processing > Star Profiler v2|thresholdValue=3.0;detectStarsButton^OK;saveProfileButton?{work}\\carina.anspv2||Process > Star Processing > Starnet++|generateStarMask=On", "-Page", "processes\\star-operations\\profiled-starmask-recomb.md", "-Set", "starlessImage=RGB - starless;starmaskImage=RGB - star mask;openStarsProfileButton?{work}\\carina.anspv2;preview=On", "-Crop", "column", "-Height", "980"]
+      "shows": "The Profiled Starmask Recombination task's column with the starless image and the star mask Starnet++ made of the linear master stretched by Histogram Transformation at Shadows and Midtones 0.02, through a Star Profiler profile of 2,187 stars detected at Threshold 3.00, Binary Areas at their defaults, the preview on",
+      "options": ["-Storage", "{starnet}", "-ReuseStorage", "-Prepare", "Process > Intensity Transformations > Histogram Transformation|shadowsValue=0.02;midtonesValue=0.02||Process > Star Processing > Star Profiler|thresholdValue=3.0;detectStarsButton^OK;saveProfileButton?{work}\\carina.anspv2||Process > Star Processing > Starnet++|generateStarMask=On", "-Page", "processes\\star-operations\\profiled-starmask-recomb.md", "-Set", "starlessImage=RGB - starless;starmaskImage=RGB - star mask;openStarsProfileButton?{work}\\carina.anspv2;preview=On", "-Crop", "column", "-Height", "980"]
     },
     {
       "picture": "assets/images/processes/star-operations/starnet-star-mask.webp",

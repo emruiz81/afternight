@@ -2,7 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Ezequiel Ruiz
 
 /// @file
-/// The window both star profilers are: a detection run on the thread pool and shown when it lands, a table of the
+/// The star profiler's window: a detection run on the thread pool and shown when it lands, a table of the
 /// stars a person curates - selected, ordered, deleted, filtered - drawn over the view, profiles loaded and saved on
 /// the thread pool, and a mask painted from the stars in a window that waits for nothing.
 ///
@@ -12,8 +12,8 @@
 /// filter and the mask window are shown, never run modally, so the event loop - and the extension host's heartbeat it
 /// carries - keeps turning while a person works in them. The window holds no lock a worker holds.
 ///
-/// **The two layouts differ only in what they ask and show.** A layout states its dialog's request, its table's
-/// columns and figures, its ordering, its filter window and its document's generation; every rule is here.
+/// **The process states what it asks and shows.** Its dialog's request, its table's columns and figures, its ordering
+/// and its filter window are the process's; every rule is here.
 #pragma once
 
 #include "AfterNightProcessesExport.h"
@@ -50,7 +50,7 @@ class QPushButton;
 namespace an::ui::processes
 {
 
-/// What one detection made: the stars a layout keeps, the document header that records how they were found, and what
+/// What one detection made: the stars it found, the document header that records how they were found, and what
 /// the solution and the catalog added.
 struct StarProfileResult
 {
@@ -58,7 +58,7 @@ struct StarProfileResult
     an::ui::StarList stars;
 
     /// The document without its stars.
-    an::StarProfilePayload header;
+    an::StarProfileV2 header;
 
     /// Each star's world coordinate and catalog match.
     StarEnrichmentTable enrichment;
@@ -72,7 +72,7 @@ struct StarProfileResult
 using StarProfileWork =
     std::function<an::Result<StarProfileResult>(const an::ui::ExecutionScope& scope, const an::ui::ProcessSource&)>;
 
-/// The controls both layouts have, which the window drives.
+/// The controls of the process's layout, which the window drives.
 struct StarProfilerWidgets
 {
     TableWidget* table = nullptr;
@@ -92,7 +92,7 @@ struct StarProfilerWidgets
 
 } // namespace an::ui::processes
 
-/// A star profiler's window. A layout derives from it.
+/// The star profiler's window. The process, which lays its dialog out, derives from it.
 class AFTERNIGHTPROCESSES_API StarProfilerWindow : public ImageProcessControl,
                                                    public ImageStarSelectorControl,
                                                    public TableWidgetListener,
@@ -159,19 +159,16 @@ public:
     [[nodiscard]] bool manuallyEdited() const noexcept;
 
     // The document header the stars were found or read with; nothing before either.
-    [[nodiscard]] const std::optional<an::StarProfilePayload>& profileHeader() const noexcept;
+    [[nodiscard]] const std::optional<an::StarProfileV2>& profileHeader() const noexcept;
 
     // The document the stars make now; nothing without stars.
-    [[nodiscard]] std::optional<an::StarProfileFile> currentDocument() const;
+    [[nodiscard]] std::optional<an::StarProfileV2> currentDocument() const;
 
 protected:
     StarProfilerWindow(ImageViewControl* control, const std::string& name);
 
     // Takes the layout's controls and connects them; the layout calls it once its dialog is built.
     void attachWidgets(const an::ui::processes::StarProfilerWidgets& widgets);
-
-    // The generation of the documents the layout reads and writes.
-    [[nodiscard]] virtual an::StarProfileGeneration profileGeneration() const = 0;
 
     // The file dialogs' filter and the folder they remember.
     [[nodiscard]] virtual QString profileFileFilter() const = 0;
@@ -218,7 +215,7 @@ private:
     void centerStar(double x, double y);
     void landDetection(std::uint64_t generation, an::Result<an::ui::processes::StarProfileResult> result);
     void publishDetection(an::Result<an::ui::processes::StarProfileResult> result);
-    void landLoad(std::uint64_t generation, const QString& path, an::Result<an::StarProfileFile> document);
+    void landLoad(std::uint64_t generation, const QString& path, an::Result<an::StarProfileV2> document);
 
     void on_dialog_box_button_clicked(QAbstractButton* button);
     void on_LoadProfileButtonPushed();
@@ -231,7 +228,7 @@ private:
     std::unique_ptr<ImageStarSelectionController> m_selection;
     an::ui::StarListPtr m_stars = std::make_shared<const an::ui::StarList>();
     an::ui::processes::StarEnrichmentTable m_enrichment;
-    std::optional<an::StarProfilePayload> m_header;
+    std::optional<an::StarProfileV2> m_header;
     bool m_manuallyEdited = false;
     bool m_detecting = false;
     bool m_closeConfirmed = false;

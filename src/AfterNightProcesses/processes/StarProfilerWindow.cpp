@@ -55,12 +55,6 @@ using an::ui::processes::StarProfileResult;
     return message.isEmpty() ? QStringLiteral("The operation failed.") : message;
 }
 
-/// The engine's name for a generation, for a person.
-[[nodiscard]] QString generationName(const an::StarProfileGeneration generation)
-{
-    return generation == an::StarProfileGeneration::Version1 ? QStringLiteral("first") : QStringLiteral("second");
-}
-
 } // namespace
 
 StarProfilerWindow::StarProfilerWindow(ImageViewControl* control, const std::string& name)
@@ -445,7 +439,7 @@ bool StarProfilerWindow::loadProfileFrom(const QString& path)
     const std::stop_token stop = m_readStop->get_token();
     const std::string file = path.toUtf8().toStdString();
     runThenPublish(
-        [session, file, stop]() -> an::Result<an::StarProfileFile> {
+        [session, file, stop]() -> an::Result<an::StarProfileV2> {
             an::Result<an::ui::ExecutionScope> scope = an::ui::ExecutionScope::admit(
                 *session, an::ui::ExecutionRequest{.purpose = an::consumer::OperationPurpose::Apply, .stopToken = stop},
                 an::ui::ExecutionObserver{});
@@ -453,18 +447,18 @@ bool StarProfilerWindow::loadProfileFrom(const QString& path)
             {
                 return scope.status();
             }
-            an::Result<an::StarProfileFile> document = an::readStarProfileFile(scope->execution(), file);
+            an::Result<an::StarProfileV2> document = an::readStarProfileFile(scope->execution(), file);
             scope->finish(document.hasValue() ? an::Status::success() : document.status());
             return document;
         },
-        [this, generation, path](an::Result<an::StarProfileFile> document) {
+        [this, generation, path](an::Result<an::StarProfileV2> document) {
             landLoad(generation, path, std::move(document));
         });
     return true;
 }
 
 void StarProfilerWindow::landLoad(const std::uint64_t generation, const QString& path,
-                                  an::Result<an::StarProfileFile> document)
+                                  an::Result<an::StarProfileV2> document)
 {
     if (generation != m_readGeneration || !m_readPending)
     {
@@ -473,14 +467,10 @@ void StarProfilerWindow::landLoad(const std::uint64_t generation, const QString&
     }
     m_readPending = false;
     std::optional<an::Result<an::ui::processes::StarProfileResult>> held = std::exchange(m_heldDetection, std::nullopt);
-    if (!document.hasValue() || document->generation != profileGeneration())
+    if (!document.hasValue())
     {
-        const QString reason =
-            document.hasValue()
-                ? QStringLiteral("The file holds a profile of the %1 star profiler, and this one reads the %2's.")
-                      .arg(generationName(document->generation), generationName(profileGeneration()))
-                : describe(document.status());
-        if (document.hasValue() || !stopped(document.status()))
+        const QString reason = describe(document.status());
+        if (!stopped(document.status()))
         {
             notifyErrorMessage(QStringLiteral("Load Star Profile"),
                                QStringLiteral("Could NOT load the star profile file. Error message: %1").arg(reason));
@@ -504,7 +494,7 @@ void StarProfilerWindow::landLoad(const std::uint64_t generation, const QString&
     m_stars = std::make_shared<const an::ui::StarList>(std::move(loaded.stars));
     m_enrichment = std::move(loaded.enrichment);
     m_header = std::move(loaded.header);
-    m_manuallyEdited = std::visit([](const auto& payload) { return payload.manuallyEdited; }, document->payload);
+    m_manuallyEdited = document->manuallyEdited;
     m_sortColumn = -1;
     showStars();
     notifyInfoMessage(
@@ -513,7 +503,7 @@ void StarProfilerWindow::landLoad(const std::uint64_t generation, const QString&
     LOG_INFO("{}: Load star profile loaded {} stars", logName(), m_stars->size());
 }
 
-std::optional<an::StarProfileFile> StarProfilerWindow::currentDocument() const
+std::optional<an::StarProfileV2> StarProfilerWindow::currentDocument() const
 {
     if (m_stars->empty() || !m_header.has_value())
     {
@@ -524,7 +514,7 @@ std::optional<an::StarProfileFile> StarProfilerWindow::currentDocument() const
 
 bool StarProfilerWindow::saveProfileTo(const QString& path)
 {
-    std::optional<an::StarProfileFile> document = currentDocument();
+    std::optional<an::StarProfileV2> document = currentDocument();
     if (!document.has_value())
     {
         notifyErrorMessage(QStringLiteral("Save profile list"), QStringLiteral("No detected star list to save"));
@@ -538,7 +528,7 @@ bool StarProfilerWindow::saveProfileTo(const QString& path)
     }
     const std::string file = path.toUtf8().toStdString();
     const std::size_t count = m_stars->size();
-    auto written = std::make_shared<const an::StarProfileFile>(std::move(*document));
+    auto written = std::make_shared<const an::StarProfileV2>(std::move(*document));
     runThenPublish(
         [session, file, written]() -> an::Status {
             an::Result<an::ui::ExecutionScope> scope = an::ui::ExecutionScope::admit(
@@ -681,7 +671,7 @@ bool StarProfilerWindow::manuallyEdited() const noexcept
     return m_manuallyEdited;
 }
 
-const std::optional<an::StarProfilePayload>& StarProfilerWindow::profileHeader() const noexcept
+const std::optional<an::StarProfileV2>& StarProfilerWindow::profileHeader() const noexcept
 {
     return m_header;
 }

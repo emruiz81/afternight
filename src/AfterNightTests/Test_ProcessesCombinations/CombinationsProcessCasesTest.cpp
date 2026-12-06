@@ -30,6 +30,7 @@
 #include "widgets/ImageViewWidget.h"
 #include "widgets/SplitComparisonDisplayModule.h"
 
+#include <AfterNightEngine/Algorithms/Stars/StarProfile.h>
 #include <AfterNightEngine/IO/ProcessingStateCards.h>
 #include <AfterNightEngine/IO/StarProfileFile.h>
 #include <AfterNightEngine/Image/CodecMetadata.h>
@@ -244,26 +245,28 @@ void mouse(QWidget& widget, QEvent::Type type, const QPoint& position, Qt::Mouse
     QCoreApplication::sendEvent(&widget, &event);
 }
 
-/// Writes a first-generation profile of stars at positions, each of a radius; fails the case when it cannot.
+/// Writes a profile of round Gaussian stars at positions, each of a full width; fails the case when it cannot.
 [[nodiscard]] QString writeProfile(const an::consumer::EngineSession& session, const QTemporaryDir& directory,
-                                   const std::vector<std::pair<double, double>>& positions, double radius)
+                                   const std::vector<std::pair<double, double>>& positions, double fullWidth)
 {
-    an::StarProfileFile profile;
-    profile.generation = an::StarProfileGeneration::Version1;
-    an::StarProfileV1 payload;
+    an::StarProfileV2 profile;
     for (const auto& [x, y] : positions)
     {
-        an::StarProfileV1Star star;
-        star.x = x;
-        star.y = y;
-        star.radius = radius;
-        star.meanRadius = radius;
-        star.intensity = 0.5;
-        star.quality = 1.0;
-        payload.stars.push_back(star);
+        an::StarProfileV2Star star;
+        star.position = {.x = x, .y = y};
+        star.psf.amplitude = 0.5;
+        star.psf.fullWidthX = fullWidth;
+        star.psf.fullWidthY = fullWidth;
+        star.psf.scaleX = fullWidth / an::kGaussianFullWidthPerSigma;
+        star.psf.scaleY = star.psf.scaleX;
+        // A Gaussian's exponent is written as minus one.
+        star.psf.beta = -1.0;
+        star.metrics.fullWidth = fullWidth;
+        star.metrics.roundness = 1.0;
+        star.metrics.circularity = 1.0;
+        profile.stars.push_back(star);
     }
-    profile.payload = payload;
-    const QString path = directory.filePath(QStringLiteral("stars-%1.anspv1").arg(positions.size()));
+    const QString path = directory.filePath(QStringLiteral("stars-%1.anspv2").arg(positions.size()));
     std::optional<an::consumer::OperationScope> scope = an::tests::viewer::admitted(session);
     EXPECT_TRUE(scope.has_value());
     if (!scope.has_value())
@@ -1285,7 +1288,7 @@ TEST_F(CombinationsProcessCase, ProfiledRecombinationLoadsAProfileOffTheGuiThrea
     const CombinationsProcess& under = processNamed("ProfiledStarmaskRecombination");
     QTemporaryDir directory;
     ASSERT_TRUE(directory.isValid());
-    const QString path = writeProfile(session(), directory, {{10.0, 12.0}, {30.0, 20.0}}, 3.0);
+    const QString path = writeProfile(session(), directory, {{10.0, 12.0}, {30.0, 20.0}}, 1.5);
     ASSERT_FALSE(path.isEmpty());
     Targets targets = openScene(context(), under);
     ASSERT_NE(targets.target, nullptr);
@@ -1301,7 +1304,7 @@ TEST_F(CombinationsProcessCase, ProfiledRecombinationLoadsAProfileOffTheGuiThrea
     EXPECT_EQ(profiled->profileStarCount(), 2u);
     EXPECT_EQ(widgetOf<QLineEdit>(*window, "filteredStarsTxt")->text(), QStringLiteral("2"));
 
-    profiled->loadProfile(directory.filePath(QStringLiteral("missing.anspv1")));
+    profiled->loadProfile(directory.filePath(QStringLiteral("missing.anspv2")));
     ASSERT_TRUE(pumpUntil([profiled]() { return !profiled->isProfileLoading(); }));
     EXPECT_EQ(profiled->profileStarCount(), 0u);
     EXPECT_EQ(context().errorCount(), 1) << "the window says the file could not be read";
@@ -1316,7 +1319,7 @@ TEST_F(CombinationsProcessCase, ProfiledRecombinationClosedWhileItsProfileLoadsL
     const CombinationsProcess& under = processNamed("ProfiledStarmaskRecombination");
     QTemporaryDir directory;
     ASSERT_TRUE(directory.isValid());
-    const QString path = writeProfile(session(), directory, {{10.0, 12.0}}, 3.0);
+    const QString path = writeProfile(session(), directory, {{10.0, 12.0}}, 1.5);
     ASSERT_FALSE(path.isEmpty());
     Targets targets = openScene(context(), under);
     ASSERT_NE(targets.target, nullptr);
@@ -1357,7 +1360,7 @@ TEST_F(CombinationsProcessCase, ProfiledRecombinationPutsBackTheStarsOfTheProfil
     const std::uint32_t starX = scene->width() / 4u;
     const std::uint32_t starY = scene->height() / 4u;
     const QString path =
-        writeProfile(session(), directory, {{static_cast<double>(starX), static_cast<double>(starY)}}, 6.0);
+        writeProfile(session(), directory, {{static_cast<double>(starX), static_cast<double>(starY)}}, 3.0);
     ASSERT_FALSE(path.isEmpty());
 
     const std::optional<fixtures::FixtureSamples> unmasked = recombineWithProfile(context(), QString(), 0u);
@@ -1383,7 +1386,7 @@ TEST_F(CombinationsProcessCase, ProfiledRecombinationShapesFollowTheSelector)
     const CombinationsProcess& under = processNamed("ProfiledStarmaskRecombination");
     QTemporaryDir directory;
     ASSERT_TRUE(directory.isValid());
-    const QString path = writeProfile(session(), directory, {{5.0, 5.0}}, 3.0);
+    const QString path = writeProfile(session(), directory, {{5.0, 5.0}}, 1.5);
     ASSERT_FALSE(path.isEmpty());
     Targets targets = openScene(context(), under);
     ASSERT_NE(targets.target, nullptr);

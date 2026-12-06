@@ -152,7 +152,6 @@ inline constexpr std::string_view kBandingReductionFilter = "actionBanding_Reduc
 inline constexpr std::string_view kStarProfilerV2 = "actionStar_Profiler_v2";
 inline constexpr std::string_view kTightenEdges = "actionTighten_Edges";
 inline constexpr std::string_view kProfiledStarmaskRecombination = "actionProfiled_Starmask_Recombination";
-inline constexpr std::string_view kStarProfilerV1 = "actionStar_Profiler_v1";
 inline constexpr std::string_view kLockLayout = "actionLock_Layout";
 inline constexpr std::string_view kUnlockLayout = "actionUnlock_Layout";
 inline constexpr std::string_view kFitImagesToWindow = "actionFit_Images_To_Window";

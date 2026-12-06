@@ -85,11 +85,11 @@ TEST(ExtensionAppContextTest, TracksLookupRenameAndActiveViewTransitions)
         context.selectImageFiles(nullptr, QStringLiteral("Select Files"), QStringLiteral("__TEST__"), false).empty());
     EXPECT_TRUE(context
                     .selectFiles(nullptr, QStringLiteral("Select Profile"), QStringLiteral("__TEST__"),
-                                 {QStringLiteral("Files (*.anspv1;*.anspv2)")})
+                                 {QStringLiteral("Files (*.anspv2)")})
                     .empty());
     EXPECT_TRUE(context
                     .saveFiles(nullptr, QStringLiteral("Save Profile"), QString(), QStringLiteral("__TEST__"),
-                               {QStringLiteral("Files (*.anspv1;*.anspv2)")})
+                               {QStringLiteral("Files (*.anspv2)")})
                     .empty());
 
     auto alpha = std::make_unique<ImageViewControl>();

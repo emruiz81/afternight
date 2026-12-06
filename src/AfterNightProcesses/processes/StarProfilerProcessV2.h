@@ -2,9 +2,9 @@
 // SPDX-FileCopyrightText: 2026 Ezequiel Ruiz
 
 /// @file
-/// The second star profiler's window: the second layout over the one detector - the detector's own controls, the
-/// fifteen figures its table shows, each star placed on the sky through the image's solution and matched against the
-/// installed Gaia catalog - whose profiles are second-generation documents.
+/// The star profiler's window over the one detector: the detector's own controls, the fifteen figures its table shows,
+/// each star placed on the sky through the image's solution and matched against the installed Gaia catalog. Its
+/// profiles are documents of the engine's star-profile schema, `.anspv2` files.
 #pragma once
 
 #include "AfterNightProcessesExport.h"
@@ -26,7 +26,7 @@ public:
     static bool requiresExclusiveAccessStatic();
 
     // What the dialog asks a detection for now.
-    [[nodiscard]] an::ui::processes::SecondProfilerSettings settings() const;
+    [[nodiscard]] an::ui::processes::ProfilerSettings settings() const;
 
     // The window's controls, for the cases that drive it.
     [[nodiscard]] const an::ui::processes::StarProfilerProcessV2UiElements& ui() const;
@@ -36,7 +36,6 @@ public:
     ~StarProfilerProcessV2() override;
 
 protected:
-    [[nodiscard]] an::StarProfileGeneration profileGeneration() const override;
     [[nodiscard]] QString profileFileFilter() const override;
     [[nodiscard]] QString profileFolderContext() const override;
     [[nodiscard]] std::string logName() const override;

@@ -75,7 +75,7 @@ struct Registration
 
 /// Every registration the registry holds, in its order, and each process's name and exclusive access as the class's
 /// own static members state them.
-constexpr std::array<Registration, 117u> kRegistrations{{
+constexpr std::array<Registration, 116u> kRegistrations{{
     {"non_interactive", "actionExtract_Frame", Mode::NonInteractive, Kind::Launcher, "executeExtractFrame",
      "NonInteractiveProcesses::extractFrame", "", false, false},
     {"multi_image_stacking", "actionExtract_Sequence", Mode::SingleImage, Kind::Launcher, "extractSequence",
@@ -267,8 +267,6 @@ constexpr std::array<Registration, 117u> kRegistrations{{
      "BandingReductionProcess", "Banding Reduction", false, false},
     {"filters", "actionBilateral_Filter", Mode::SingleImage, Kind::Launcher, "executeBilateralFilter",
      "BilateralFilterProcess", "Bilateral Filter", false, false},
-    {"star_object", "actionStar_Profiler_v1", Mode::SingleImage, Kind::Launcher, "executeStarProfilerV1",
-     "StarProfilerProcessV1", "StarProfilerV1", true, false},
     {"star_object", "actionStar_Profiler_v2", Mode::SingleImage, Kind::Launcher, "executeStarProfilerV2",
      "StarProfilerProcessV2", "StarProfiler", true, false},
     {"tone_brightness", "actionStatistical_Stretch", Mode::SingleImage, Kind::Launcher, "executeStatisticalStretch",
@@ -398,12 +396,13 @@ TEST(ProcessRegistryTest, EachRetiredProcessIsNamedByTheProcessThatDoesItsWork)
         const char* name;
         const char* cover;
     };
-    constexpr std::array<Retired, 5u> kRetired{{
+    constexpr std::array<Retired, 6u> kRetired{{
         {"actionMultiscale_Alpha_Sharpen", "Multiscale Alpha Sharpen", "actionMultiscale_Linear_Transform"},
         {"actionWavelet_Denoise_Filter", "Wavelet Denoise Filter", "actionMultiscale_Linear_Transform"},
         {"actionPatch_PCA_Filter", "Patch PCA Denoise Filter", "actionNon_Local_Bayes_Filter"},
         {"actionGRAYCstoration_Filter", "GRAYCstoration Filter", "actionNon_Local_Bayes_Filter"},
         {"actionLocal_Histogram_Equalization", "Local Histogram Equalization", "actionCLA_Histogram_Equalization"},
+        {"actionStar_Profiler_v1", "Star Profiler v1", "actionStar_Profiler_v2"},
     }};
     std::size_t carried = 0u;
     for (const an::ui::process_registry::ProcessDescriptor& descriptor :
@@ -513,7 +512,7 @@ TEST(ProcessRegistryTest, EveryProcessActionOpensItsProcessWindow)
         ++windows;
         closeOpenedProcessWindows();
     }
-    EXPECT_EQ(windows, 71);
+    EXPECT_EQ(windows, 70);
     EXPECT_TRUE(context->messages.isEmpty()) << context->messages.join(QStringLiteral(", ")).toStdString();
 }
 
@@ -640,7 +639,7 @@ TEST(ProcessRegistryTest, EveryProcessWindowClosedLeavesNothingItMadeBehind)
         EXPECT_TRUE(survivors.empty()) << descriptor->id << " left behind:" << an::tests::harness::listed(survivors);
         ++windows;
     }
-    EXPECT_EQ(windows, 71);
+    EXPECT_EQ(windows, 70);
 }
 
 // Extract Frame runs the non-interactive frame extraction on the active view, which refuses a still image by saying

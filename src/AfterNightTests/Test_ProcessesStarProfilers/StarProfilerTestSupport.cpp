@@ -514,7 +514,7 @@ QString ProfilerCase::temporaryPath(const QString& name) const
     return m_files.filePath(name);
 }
 
-QString ProfilerCase::writtenProfile(const QString& name, const an::StarProfileFile& document) const
+QString ProfilerCase::writtenProfile(const QString& name, const an::StarProfileV2& document) const
 {
     std::optional<an::consumer::OperationScope> scope = an::tests::viewer::admitted(session());
     if (!scope.has_value())
@@ -529,35 +529,10 @@ QString ProfilerCase::writtenProfile(const QString& name, const an::StarProfileF
     return written.hasValue() ? path : QString();
 }
 
-an::StarProfileFile plantedProfile(const an::StarProfileGeneration generation, const StarField& field)
+an::StarProfileV2 plantedProfile(const StarField& field)
 {
     // A Gaussian's full width at half maximum, by its standard deviation.
     const double widthPerSigma = 2.0 * std::sqrt(2.0 * std::numbers::ln2);
-    if (generation == an::StarProfileGeneration::Version1)
-    {
-        an::StarProfileV1 payload;
-        for (const PlantedStar& planted : field.stars)
-        {
-            const double fullWidth = widthPerSigma * planted.sigma;
-            an::StarProfileV1Star star;
-            star.intensity = planted.amplitude;
-            star.percentage = 1.0;
-            star.deltaRadius = 1.0;
-            star.quality = planted.amplitude / 0.05;
-            star.meanRadius = 0.5 * fullWidth + 0.5;
-            star.radius = 2.0 * fullWidth;
-            star.x = planted.x;
-            star.y = planted.y;
-            star.largeMajorAxis = 0.5 * fullWidth + 0.25;
-            star.smallMajorAxis = 0.5 * fullWidth;
-            star.largeMinorAxis = 0.5 * fullWidth;
-            star.smallMinorAxis = 0.5 * fullWidth - 0.25;
-            star.majorAxisAngle = 0.0;
-            payload.stars.push_back(star);
-        }
-        return an::StarProfileFile{.generation = generation, .payload = std::move(payload)};
-    }
-
     an::StarProfileV2 payload;
     constexpr std::int32_t kBoxRadius = 11;
     for (std::size_t index = 0u; index < field.stars.size(); ++index)
@@ -585,7 +560,7 @@ an::StarProfileFile plantedProfile(const an::StarProfileGeneration generation, c
         star.metrics.circularity = 0.8;
         payload.stars.push_back(star);
     }
-    return an::StarProfileFile{.generation = generation, .payload = std::move(payload)};
+    return payload;
 }
 
 } // namespace an::tests::processes::stars

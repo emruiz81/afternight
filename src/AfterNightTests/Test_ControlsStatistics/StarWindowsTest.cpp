@@ -2,10 +2,10 @@
 // SPDX-FileCopyrightText: 2026 Ezequiel Ruiz
 
 /// @file
-/// The star-profiler windows over one detected star list: the two filter windows - the same rules behind two layouts,
-/// each offering its three figures - previewing, applying and putting back the stars; the selection over a view, which
-/// finds the star a click lands on at the engine pixel coordinate it was measured at; and the mask window, which paints
-/// the stars through the engine on a worker and shows the mask in a new view beside the source.
+/// The star profiler's windows over one detected star list: the filter window - its magnitude and full width ranges -
+/// previewing, applying and putting back the stars; the selection over a view, which finds the star a click lands on
+/// at the engine pixel coordinate it was measured at; and the mask window, which paints the stars through the engine
+/// on a worker and shows the mask in a new view beside the source.
 
 #include "Test_ControlsStatistics/StatisticsTestSupport.h"
 
@@ -13,7 +13,6 @@
 #include "controls/ProfiledStarMaskCreatorControl.h"
 #include "controls/StarFilter.h"
 #include "controls/StarsFilterControlHandler.h"
-#include "controls/StarsFilterControlV1.h"
 #include "controls/StarsFilterControlV2.h"
 #include "widgets/ImageViewWidget.h"
 
@@ -146,9 +145,9 @@ protected:
 
 } // namespace
 
-// The magnitude window offers the magnitude brightest first and the two full widths; its ranges start at the list's
+// The window offers the magnitude brightest first and the full widths; its ranges start at the list's
 // limits and keep every star, and narrowing one previews only the stars it holds.
-TEST_F(StarWindowsTest, TheMagnitudeWindowPreviewsTheStarsItsRangesHold)
+TEST_F(StarWindowsTest, TheWindowPreviewsTheStarsItsRangesHold)
 {
     StandInStarProcess process(m_view.get(), sixStars());
     auto* window = new StarsFilterControlV2(&process);
@@ -218,25 +217,31 @@ TEST_F(StarWindowsTest, ApplyingAsksAndClosingWithoutApplyingPutsTheStarsBack)
     EXPECT_EQ(process.getCurrentStarList()->size(), 3u);
 }
 
-// The intensity window offers the fitted amplitude, the roundness figure and the radius - the same stars, the same
-// rules, another layout.
-TEST_F(StarWindowsTest, TheIntensityWindowOffersItsThreeFiguresOverTheSameStars)
+// The window offers the mean of the two full widths beside each of them: a star is kept by the mean, so one size
+// window holds round and elongated stars alike; its range starts at the list's limits and keeps every star.
+TEST_F(StarWindowsTest, TheFullWidthRangeHoldsTheMeanOfTheTwoWidths)
 {
     StandInStarProcess process(m_view.get(), sixStars());
-    auto* window = new StarsFilterControlV1(&process);
-    const auto& ui = window->ui();
-    EXPECT_NEAR(ui.intensityMinValue->value(), 0.1, 0.01);
-    EXPECT_NEAR(ui.intensityMaxValue->value(), 0.6, 0.01);
-    EXPECT_NEAR(ui.radiusMinValue->value(), 1.0, 0.01);
-    EXPECT_NEAR(ui.radiusMaxValue->value(), 1.625, 0.01);
+    auto* window = new StarsFilterControlV2(&process);
+    auto* lowest = window->findChild<QDoubleSpinBox*>(QStringLiteral("fwhmMinValue"));
+    auto* highest = window->findChild<QDoubleSpinBox*>(QStringLiteral("fwhmMaxValue"));
+    ASSERT_NE(lowest, nullptr);
+    ASSERT_NE(highest, nullptr);
+    EXPECT_DOUBLE_EQ(lowest->value(), 2.0);
+    EXPECT_DOUBLE_EQ(highest->value(), 3.25);
+    EXPECT_EQ(lowest->suffix(), QStringLiteral("px"));
+    EXPECT_TRUE(window->filterRequest().ranges.empty());
 
-    ui.previewCheck->setChecked(true);
-    ui.intensityMinValue->setValue(0.4);
+    window->ui().previewCheck->setChecked(true);
+    process.selections.clear();
+    // The means are 2, 2.25, 2.5, 2.75, 3 and 3.25: the two smallest are left out.
+    lowest->setValue(2.5);
     ASSERT_FALSE(process.selections.empty());
-    EXPECT_EQ(process.selections.back()->size(), 3u);
+    EXPECT_EQ(process.selections.back()->size(), 4u);
+    EXPECT_EQ(window->ui().filteredStarsTxt->text(), QStringLiteral("4/6"));
     const an::ui::StarFilterRequest request = window->filterRequest();
     ASSERT_EQ(request.ranges.size(), 1u);
-    EXPECT_EQ(request.ranges.front().field, an::ui::StarFilterField::Amplitude);
+    EXPECT_EQ(request.ranges.front().field, an::ui::StarFilterField::FullWidth);
     window->close();
 }
 

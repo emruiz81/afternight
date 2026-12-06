@@ -27,7 +27,6 @@
 #include "controls/NewSequenceControl.h"
 #include "controls/ProfiledStarMaskCreatorControlUiBuilder.h"
 #include "controls/ProgressDialogControlUiBuilder.h"
-#include "controls/StarsFilterControlV1UiBuilder.h"
 #include "controls/StarsFilterControlV2UiBuilder.h"
 #include "controls/SystemInformationDialogUiBuilder.h"
 #include "theme/AnDesignTokens.h"
@@ -69,7 +68,6 @@ struct BuiltWindow
 [[nodiscard]] std::vector<BuiltWindow> everyControlsWindow()
 {
     return {
-        {"StarsFilterV1", [](QWidget& window) { (void)controls::buildStarsFilterControlV1Ui(&window); }, true},
         {"StarsFilterV2", [](QWidget& window) { (void)controls::buildStarsFilterControlV2Ui(&window); }, true},
         {"ProfiledStarMaskCreator",
          [](QWidget& window) { (void)controls::buildProfiledStarMaskCreatorControlUi(&window); }, true},
@@ -144,39 +142,25 @@ TEST(ControlsWindowLayoutTest, EveryResizableControlsWindowLaysOutWhatItShows)
         const QStringList outside = widgetsOutsideTheLayout(window);
         EXPECT_TRUE(outside.isEmpty()) << built.name << ": " << outside.join(QStringLiteral(", ")).toStdString();
     }
-    EXPECT_EQ(resizable, 10);
+    EXPECT_EQ(resizable, 9);
 }
 
-// The star filter windows space their grids in the tokens' steps.
-TEST(ControlsWindowLayoutTest, StarsFilterWindowsUseTokenSpacing)
+// The stars filter window spaces its grids in the tokens' steps.
+TEST(ControlsWindowLayoutTest, StarsFilterWindowUsesTokenSpacing)
 {
     const auto& t = an::ui::tokens();
 
-    QWidget firstHost;
-    const auto firstUi = controls::buildStarsFilterControlV1Ui(&firstHost);
-    ASSERT_NE(firstUi.gridLayout1, nullptr);
-    ASSERT_NE(firstUi.gridLayout1_2, nullptr);
-    ASSERT_NE(firstUi.gridLayout1_3, nullptr);
-    ASSERT_NE(firstUi.groupBox, nullptr);
-    ASSERT_NE(firstUi.groupBox_2, nullptr);
-    ASSERT_NE(firstHost.layout(), nullptr);
-    EXPECT_EQ(firstUi.gridLayout1->spacing(), t.spacing.md);
-    EXPECT_EQ(firstUi.gridLayout1->contentsMargins().left(), t.spacing.md);
-    EXPECT_EQ(firstUi.gridLayout1_2->spacing(), t.spacing.md);
-    EXPECT_EQ(firstUi.gridLayout1_3->spacing(), t.spacing.md);
-
-    QWidget secondHost;
-    const auto secondUi = controls::buildStarsFilterControlV2Ui(&secondHost);
-    ASSERT_NE(secondUi.gridLayout1, nullptr);
-    ASSERT_NE(secondUi.gridLayout1_2, nullptr);
-    ASSERT_NE(secondUi.gridLayout1_3, nullptr);
-    ASSERT_NE(secondUi.groupBox, nullptr);
-    ASSERT_NE(secondUi.groupBox_2, nullptr);
-    ASSERT_NE(secondHost.layout(), nullptr);
-    EXPECT_EQ(secondUi.gridLayout1->spacing(), t.spacing.md);
-    EXPECT_EQ(secondUi.gridLayout1->contentsMargins().left(), t.spacing.md);
-    EXPECT_EQ(secondUi.gridLayout1_2->spacing(), t.spacing.md);
-    EXPECT_EQ(secondUi.gridLayout1_3->spacing(), t.spacing.md);
+    QWidget host;
+    const auto ui = controls::buildStarsFilterControlV2Ui(&host);
+    ASSERT_NE(host.layout(), nullptr);
+    ASSERT_NE(ui.groupBox, nullptr);
+    ASSERT_NE(ui.groupBox_2, nullptr);
+    for (const QGridLayout* grid : {ui.gridLayout1, ui.gridLayout1_2, ui.gridLayout1_3, ui.gridLayout1_4})
+    {
+        ASSERT_NE(grid, nullptr);
+        EXPECT_EQ(grid->spacing(), t.spacing.md);
+        EXPECT_EQ(grid->contentsMargins().left(), t.spacing.md);
+    }
 }
 
 // The profiled star mask window spaces its settings in the tokens' steps.

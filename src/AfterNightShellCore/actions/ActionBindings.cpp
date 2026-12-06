@@ -143,7 +143,6 @@ constexpr ProcessBinding kProcessBindings[] = {
     {ids::kCosmeticCorrectionFilter, kCategoryFilters},
     {ids::kBandingReductionFilter, kCategoryFilters},
     {ids::kBilateralFilter, kCategoryFilters},
-    {ids::kStarProfilerV1, kCategoryStarObject},
     {ids::kStarProfilerV2, kCategoryStarObject},
     {ids::kStatisticalStretch, kCategoryToneBrightness},
     {ids::kUnsharpMask, kCategorySharpening},

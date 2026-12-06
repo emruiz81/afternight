@@ -37,6 +37,15 @@ public:
     QLabel* label_2;
     QDoubleSpinBox* magMaxValue;
     QSlider* magMaxSlider;
+    QGroupBox* groupBox_6;
+    QWidget* layoutWidget_3;
+    QGridLayout* gridLayout1_4;
+    QLabel* label_8;
+    QDoubleSpinBox* fwhmMinValue;
+    QSlider* fwhmMinSlider;
+    QLabel* label_9;
+    QDoubleSpinBox* fwhmMaxValue;
+    QSlider* fwhmMaxSlider;
     QGroupBox* groupBox_4;
     QWidget* layoutWidget2;
     QGridLayout* gridLayout1_2;
@@ -74,13 +83,13 @@ public:
 
         if (StarsFilterControlV2->objectName().isEmpty())
             StarsFilterControlV2->setObjectName("StarsFilterControlV2");
-        StarsFilterControlV2->resize(589, 585);
+        StarsFilterControlV2->resize(589, 690);
         QSizePolicy sizePolicy(QSizePolicy::Policy::Preferred, QSizePolicy::Policy::Preferred);
         sizePolicy.setHorizontalStretch(0);
         sizePolicy.setVerticalStretch(0);
         sizePolicy.setHeightForWidth(StarsFilterControlV2->sizePolicy().hasHeightForWidth());
         StarsFilterControlV2->setSizePolicy(sizePolicy);
-        StarsFilterControlV2->setMinimumSize(QSize(540, 500));
+        StarsFilterControlV2->setMinimumSize(QSize(540, 600));
         auto* rootLayout = new QVBoxLayout(StarsFilterControlV2);
         rootLayout->setObjectName("rootLayout");
         rootLayout->setSpacing(t.spacing.md);
@@ -145,6 +154,59 @@ public:
         gridLayout1->setColumnStretch(2, 5);
         magLayout->addWidget(layoutWidget1);
         thresholdsLayout->addWidget(groupBox_3);
+
+        groupBox_6 = new QGroupBox(groupBox);
+        groupBox_6->setObjectName("groupBox_6");
+        auto* fwhmLayout = new QVBoxLayout(groupBox_6);
+        fwhmLayout->setObjectName("fwhmLayout");
+        fwhmLayout->setContentsMargins(t.spacing.sm, t.spacing.sm, t.spacing.sm, t.spacing.sm);
+        layoutWidget_3 = new QWidget(groupBox_6);
+        layoutWidget_3->setObjectName("layoutWidget_3");
+        gridLayout1_4 = new QGridLayout(layoutWidget_3);
+        gridLayout1_4->setSpacing(t.spacing.md);
+        gridLayout1_4->setObjectName("gridLayout1_4");
+        gridLayout1_4->setContentsMargins(t.spacing.md, t.spacing.md, t.spacing.md, t.spacing.md);
+        label_8 = new QLabel(layoutWidget_3);
+        label_8->setObjectName("label_8");
+
+        gridLayout1_4->addWidget(label_8, 0, 0, 1, 1);
+
+        fwhmMinValue = new QDoubleSpinBox(layoutWidget_3);
+        fwhmMinValue->setObjectName("fwhmMinValue");
+        fwhmMinValue->setSingleStep(0.100000000000000);
+
+        gridLayout1_4->addWidget(fwhmMinValue, 0, 1, 1, 1);
+
+        fwhmMinSlider = new QSlider(layoutWidget_3);
+        fwhmMinSlider->setObjectName("fwhmMinSlider");
+        fwhmMinSlider->setMaximum(1000);
+        fwhmMinSlider->setOrientation(Qt::Horizontal);
+
+        gridLayout1_4->addWidget(fwhmMinSlider, 0, 2, 1, 1);
+
+        label_9 = new QLabel(layoutWidget_3);
+        label_9->setObjectName("label_9");
+
+        gridLayout1_4->addWidget(label_9, 1, 0, 1, 1);
+
+        fwhmMaxValue = new QDoubleSpinBox(layoutWidget_3);
+        fwhmMaxValue->setObjectName("fwhmMaxValue");
+        fwhmMaxValue->setSingleStep(0.100000000000000);
+
+        gridLayout1_4->addWidget(fwhmMaxValue, 1, 1, 1, 1);
+
+        fwhmMaxSlider = new QSlider(layoutWidget_3);
+        fwhmMaxSlider->setObjectName("fwhmMaxSlider");
+        fwhmMaxSlider->setMaximum(1000);
+        fwhmMaxSlider->setValue(1000);
+        fwhmMaxSlider->setOrientation(Qt::Horizontal);
+
+        gridLayout1_4->addWidget(fwhmMaxSlider, 1, 2, 1, 1);
+        gridLayout1_4->setColumnStretch(0, 1);
+        gridLayout1_4->setColumnStretch(1, 1);
+        gridLayout1_4->setColumnStretch(2, 5);
+        fwhmLayout->addWidget(layoutWidget_3);
+        thresholdsLayout->addWidget(groupBox_6);
 
         groupBox_4 = new QGroupBox(groupBox);
         groupBox_4->setObjectName("groupBox_4");
@@ -339,6 +401,11 @@ public:
         groupBox_3->setTitle(QCoreApplication::translate("StarsFilterControlV2", "Mag", nullptr));
         label->setText(QCoreApplication::translate("StarsFilterControlV2", "Min", nullptr));
         label_2->setText(QCoreApplication::translate("StarsFilterControlV2", "Max", nullptr));
+        groupBox_6->setTitle(QCoreApplication::translate("StarsFilterControlV2", "FWHM", nullptr));
+        label_8->setText(QCoreApplication::translate("StarsFilterControlV2", "Min", nullptr));
+        fwhmMinValue->setSuffix(QCoreApplication::translate("StarsFilterControlV2", "px", nullptr));
+        label_9->setText(QCoreApplication::translate("StarsFilterControlV2", "Max", nullptr));
+        fwhmMaxValue->setSuffix(QCoreApplication::translate("StarsFilterControlV2", "px", nullptr));
         groupBox_4->setTitle(QCoreApplication::translate("StarsFilterControlV2", "FWHMx", nullptr));
         label_3->setText(QCoreApplication::translate("StarsFilterControlV2", "Min", nullptr));
         fwhmxMinValue->setSuffix(QCoreApplication::translate("StarsFilterControlV2", "px", nullptr));

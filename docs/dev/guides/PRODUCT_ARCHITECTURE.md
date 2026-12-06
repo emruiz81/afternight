@@ -465,8 +465,8 @@ process already is:
   reports), the page's run row and the task show it, and the page's Cancel stops the program through a stop of the
   run's own (`ImageProcessControl::beginRunStop`, `cancelRun`; `InPlaceRunRequest::stop`, `NewViewsRunRequest::stop`).
   A run of the geometry support that fails on a page - any of its mirror pages - is said in the page's banner and opens
-  no dialog (`GeometryRunWords::page`). The star profilers draw their stars on `interactionView()` and hear a click on a
-  star there, and centre a selected star there; the target's own view shows nothing of them.
+  no dialog (`GeometryRunWords::page`). The star profiler draws its stars on `interactionView()`, hears a click on a
+  star there and centres a selected star there; the target's own view shows nothing of them.
 - **A page with no single target.** A process launched on no image chooses every image it reads: it has no target, so
   its task has none (`Task::singleTarget`, from the descriptor's launch mode), its header names the process alone, its
   rail item is its glyph on a tile, and while its page is shown the image actions act on no image
@@ -1443,23 +1443,29 @@ other numbers, and the recorded seed reproduces a run at any number of threads. 
 written through Qt's XML streams. `Test_ProcessesPixelMath` holds the window to its behavior records, the fused path of
 a chain and every behavior dimension.
 
-### Star profilers (`processes/StarProfilerWindow.h`, `processes/StarProfilerSupport.h`)
+### The star profiler (`processes/StarProfilerWindow.h`, `processes/StarProfilerSupport.h`)
 
-Both windows derive from `StarProfilerWindow`, which runs a detection, a profile read and a profile write on the
-thread pool - the read lease before the admission - lands only the run last asked for, holds no lock a worker holds and
-shows the stars filter and the profiled mask window without a modal loop; it holds a `StarListPtr`, a filter's result,
-a deletion and an ordering each a new list. One detector serves both layouts: `detectProfileStars` reads the image as
-fractions of full scale, a colour image's green or its CIE lightness, and runs `planStarDetection` and `detectStars`
-at the layout's request - the first layout's threshold the smallest fitted amplitude, its roundness tolerance the
-difference of the fitted standard deviations and its size window the mean full width (`firstProfilerDetection`,
-`firstProfilerKeeps`), the second's dialog the detector's request. A position is an engine pixel coordinate
-everywhere: both layouts' documents are written in that convention, so a document is read through
-`process_utils::starsOfProfile` and written as it stands, never shifted. The second layout places each star with
-`pixelToWorld` and matches through `crossMatchDetectedStars` against `GaiaCatalogSource::regionWithColors`, the
-enrichment kept beside the stars in a `StarEnrichmentTable` keyed by position, because a detected star carries what
-the pixels said and nothing a catalog adds. Each window reads and writes its own generation and refuses the other's by
-name. `Test_ProcessesStarProfilers` holds both windows over a plate-solved field whose stars are planted at stated
-engine pixel coordinates.
+The star profiler's window derives from `StarProfilerWindow`, which runs a detection, a profile read and a profile
+write on the thread pool - the read lease before the admission - lands only the run last asked for, holds no lock a
+worker holds and shows the stars filter and the profiled mask window without a modal loop; it holds a `StarListPtr`, a
+filter's result, a deletion and an ordering each a new list. `detectProfileStars` reads the image as fractions of full
+scale, a colour image's green or its CIE lightness, and runs `planStarDetection` and `detectStars` at the dialog's
+request, which is the detector's own (`profilerDetection`).
+
+There is one profiler, because one detector fits every figure a profile needs: the detector's request holds a star's
+shape (its roundness window) and its brightness, and the stars filter holds a size window over the fitted list - the
+mean full width beside the two axes - and the magnitude (`StarFilterField`). A second dialog that restated the same
+detector's request in other units, and kept a list of circles, measured nothing this one does not.
+
+A position is an engine pixel coordinate everywhere: the profiler's documents are written in that convention, so a
+document is read through `process_utils::starsOfProfile` and written as it stands, never shifted. The profiler places
+each star with `pixelToWorld` and matches through `crossMatchDetectedStars` against
+`GaiaCatalogSource::regionWithColors`, the enrichment kept beside the stars in a `StarEnrichmentTable` keyed by
+position, because a detected star carries what the pixels said and nothing a catalog adds. A profile is a document of
+the engine's one star-profile schema (`Interop/StarProfileDocument.h`, an `.anspv2` file), which keeps each star's fit
+whole; a document of the first schema, which kept each star as a circle, is refused by the engine as `Unsupported`, and
+the window says why. `Test_ProcessesStarProfilers` holds the window over a plate-solved field whose stars are planted
+at stated engine pixel coordinates.
 
 ### External tools (`processes/ExternalToolSupport.h`, `processes/StarnetProcess.h`, `processes/StarnetStarMaskProcess.h`, `processes/DeepSNRProcess.h`)
 
@@ -2068,7 +2074,7 @@ thread asks first whether the service still serves (`serving`): once the backgro
 accepted, and again as the window goes - a discovery's result registers nothing, a contributed list is not registered
 again and a workflow's sequence is not opened.
 
-The actions belong to the core too (`actions/`). `ActionCatalogue` makes the application's 181 actions once, from one
+The actions belong to the core too (`actions/`). `ActionCatalogue` makes the application's 180 actions once, from one
 table (`ActionSpec`: the text, the icon's key, the shortcut and its context, whether it can be checked, its group - the
 menu of the menu bar it belongs to), each under the object name AfterNight 1.1's window gave it, which
 `actions/ActionIds.h` spells as a constant; a unit of Controls is handed them as an `an::ui::ActionLookup`

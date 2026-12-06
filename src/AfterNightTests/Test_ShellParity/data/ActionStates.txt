@@ -142,7 +142,6 @@ actionBanding_Reduction_Filter | on | on | on
 actionStar_Profiler_v2 | on | on | on
 actionTighten_Edges | on | on | on
 actionProfiled_Starmask_Recombination | on | on | on
-actionStar_Profiler_v1 | on | on | on
 actionLock_Layout | on | on | on
 actionUnlock_Layout | off | off | off
 actionFit_Images_To_Window | off | on | on

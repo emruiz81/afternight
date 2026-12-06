@@ -108,7 +108,6 @@ sharpening_enhancement.actionTighten_Edges | preview page | standard
 filters.actionCosmetic_Correction_Filter | preview page | wide
 filters.actionBanding_Reduction_Filter | preview page | standard
 filters.actionBilateral_Filter | preview page | standard
-star_object.actionStar_Profiler_v1 | mirror page | wide
 star_object.actionStar_Profiler_v2 | mirror page | wide
 tone_brightness.actionStatistical_Stretch | preview page | wide
 sharpening_enhancement.actionUnsharp_Mask | preview page | standard

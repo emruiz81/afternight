@@ -2,12 +2,12 @@
 // SPDX-FileCopyrightText: 2026 Ezequiel Ruiz
 
 /// @file
-/// The star filter the star-profiler windows share: which of a detected star list a person keeps, by ranges over the
-/// stars' fitted figures, a random share of them, and the neighbours of the ones kept.
+/// The star profiler's filter: which of a detected star list a person keeps, by ranges over the stars' fitted figures,
+/// a random share of them, and the neighbours of the ones kept.
 ///
-/// There is one detector and one record, `an::DetectedStar`; the two filter windows differ only in the three figures
-/// they offer. The filter is a pure function of the list and the request - the random share is drawn from a stated seed
-/// - so the same request keeps the same stars on every run and every platform.
+/// There is one detector and one record, `an::DetectedStar`. The filter is a pure function of the list and the request
+/// - the random share is drawn from a stated seed - so the same request keeps the same stars on every run and every
+/// platform.
 #pragma once
 
 #include "AfterNightControlsExport.h"
@@ -33,17 +33,11 @@ using StarListPtr = std::shared_ptr<const StarList>;
 /// A figure of a detected star a range can hold.
 enum class StarFilterField : std::uint8_t
 {
-    /// The fitted peak above the background, in the frame's numeric domain.
-    Amplitude,
-
-    /// The brightness-weighted roundness figure: the amplitude over one tenth plus the two widths' difference.
-    Circularity,
-
-    /// Half the mean of the two full widths, in pixels.
-    Radius,
-
     /// The instrumental magnitude; a star without one is held by no magnitude range.
     Magnitude,
+
+    /// The mean of the two full widths, in pixels: a star's size whatever its shape.
+    FullWidth,
 
     /// The major full width, in pixels.
     FullWidthX,
@@ -82,7 +76,7 @@ starFilterLimits(std::span<const an::DetectedStar> stars, StarFilterField field)
 struct StarFilterRange
 {
     /// Which figure.
-    StarFilterField field = StarFilterField::Amplitude;
+    StarFilterField field = StarFilterField::Magnitude;
 
     /// The smallest value kept.
     double lowest = 0.0;

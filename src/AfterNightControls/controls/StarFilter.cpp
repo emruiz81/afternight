@@ -174,14 +174,10 @@ std::optional<double> starFilterValue(const an::DetectedStar& star, const StarFi
 {
     switch (field)
     {
-    case StarFilterField::Amplitude:
-        return star.psf.amplitude;
-    case StarFilterField::Circularity:
-        return star.metrics.circularity;
-    case StarFilterField::Radius:
-        return star.metrics.meanFullWidth / 2.0;
     case StarFilterField::Magnitude:
         return star.instrumentalMagnitude;
+    case StarFilterField::FullWidth:
+        return star.metrics.meanFullWidth;
     case StarFilterField::FullWidthX:
         return star.psf.fullWidthX;
     case StarFilterField::FullWidthY:

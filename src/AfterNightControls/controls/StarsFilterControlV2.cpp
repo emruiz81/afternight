@@ -13,6 +13,8 @@ StarsFilterControlV2::StarsFilterControlV2(StarsFilterControlHandler* parent) : 
 
     INIT_D_SPINBOX_CTRL(magMinControl, m_ui.magMinValue, m_ui.magMinSlider, [this](double) { settingsUpdated(); });
     INIT_D_SPINBOX_CTRL(magMaxControl, m_ui.magMaxValue, m_ui.magMaxSlider, [this](double) { settingsUpdated(); });
+    INIT_D_SPINBOX_CTRL(fwhmMinControl, m_ui.fwhmMinValue, m_ui.fwhmMinSlider, [this](double) { settingsUpdated(); });
+    INIT_D_SPINBOX_CTRL(fwhmMaxControl, m_ui.fwhmMaxValue, m_ui.fwhmMaxSlider, [this](double) { settingsUpdated(); });
     INIT_D_SPINBOX_CTRL(fwhmxMinControl, m_ui.fwhmxMinValue, m_ui.fwhmxMinSlider,
                         [this](double) { settingsUpdated(); });
     INIT_D_SPINBOX_CTRL(fwhmxMaxControl, m_ui.fwhmxMaxValue, m_ui.fwhmxMaxSlider,
@@ -29,6 +31,10 @@ StarsFilterControlV2::StarsFilterControlV2(StarsFilterControlHandler* parent) : 
                                             .lower = magMinControl.get(),
                                             .upper = magMaxControl.get(),
                                             .brightnessOrder = true});
+    controls.ranges.push_back(RangeControls{.field = an::ui::StarFilterField::FullWidth,
+                                            .lower = fwhmMinControl.get(),
+                                            .upper = fwhmMaxControl.get(),
+                                            .brightnessOrder = false});
     controls.ranges.push_back(RangeControls{.field = an::ui::StarFilterField::FullWidthX,
                                             .lower = fwhmxMinControl.get(),
                                             .upper = fwhmxMaxControl.get(),

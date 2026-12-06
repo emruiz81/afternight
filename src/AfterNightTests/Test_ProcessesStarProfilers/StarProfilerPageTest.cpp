@@ -2,8 +2,8 @@
 // SPDX-FileCopyrightText: 2026 Ezequiel Ruiz
 
 /// @file
-/// The two star profilers as mirror pages: each fits its column at 600 px of height in both densities, the row of
-/// buttons under its table wrapped; and the stars are drawn and marked on the page's view of the target - the same
+/// The star profiler as a mirror page: it fits its column at 600 px of height in both densities, the row of buttons
+/// under its table wrapped; and the stars are drawn and marked on the page's view of the target - the same
 /// stars found, the same star selected by a click on it as in the window - while the target's own view shows nothing
 /// of them.
 
@@ -12,7 +12,6 @@
 #include "Test_ProcessesShared/SelectionDrag.h"
 
 #include "controls/ProcessPageLayout.h"
-#include "processes/StarProfilerProcessV1.h"
 #include "processes/StarProfilerProcessV2.h"
 
 #include <QPointer>
@@ -31,10 +30,9 @@ namespace shared = an::tests::processes::shared;
 using namespace an::tests::processes;
 using namespace an::tests::processes::stars;
 
-constexpr const char* kFirstProfiler = "star_object.actionStar_Profiler_v1";
-constexpr const char* kSecondProfiler = "star_object.actionStar_Profiler_v2";
+constexpr const char* kProfiler = "star_object.actionStar_Profiler_v2";
 
-/// The cases of the profilers' pages, each over a field of planted stars.
+/// The cases of the profiler's page, each over a field of planted stars.
 class StarProfilerPages : public ProfilerCase
 {
 protected:
@@ -262,35 +260,27 @@ template <typename WindowT> void aPageSaysWhatItFoundInItsBanner(StarProfilerPag
 
 } // namespace
 
-TEST_F(PageLayout, StarProfilerV1FitsItsColumn)
+TEST_F(PageLayout, StarProfilerFitsItsColumn)
 {
-    fitsItsColumn(kFirstProfiler);
-}
-
-TEST_F(PageLayout, StarProfilerV2FitsItsColumn)
-{
-    fitsItsColumn(kSecondProfiler);
+    fitsItsColumn(kProfiler);
 }
 
 // A star clicked on the page's view selects the row the same click on the target's view selects in the window, over
-// the same stars; on a page the target's own view shows nothing of them. Both profilers.
+// the same stars; on a page the target's own view shows nothing of them.
 TEST_F(StarProfiler, StarsMarkedOnThePageGiveTheWindowsResult)
 {
-    starsMarkedOnThePageGiveTheWindowsResult<StarProfilerProcessV1>(*this, kFirstProfiler);
-    starsMarkedOnThePageGiveTheWindowsResult<StarProfilerProcessV2>(*this, kSecondProfiler);
+    starsMarkedOnThePageGiveTheWindowsResult<StarProfilerProcessV2>(*this, kProfiler);
 }
 
 // On a page a detection opens no progress window: its run shows in the page's row, whose Cancel stops it with nothing
-// published. Both profilers.
+// published.
 TEST_F(StarProfiler, APageDetectsWithNoProgressWindowAndItsCancelStops)
 {
-    aPageDetectsWithNoProgressWindow<StarProfilerProcessV1>(*this, kFirstProfiler);
-    aPageDetectsWithNoProgressWindow<StarProfilerProcessV2>(*this, kSecondProfiler);
+    aPageDetectsWithNoProgressWindow<StarProfilerProcessV2>(*this, kProfiler);
 }
 
 // On a page a detection says what it found in the page's banner, and no message box opens over the main window.
 TEST_F(StarProfiler, APageSaysWhatItsDetectionFoundInItsBanner)
 {
-    aPageSaysWhatItFoundInItsBanner<StarProfilerProcessV1>(*this, kFirstProfiler);
-    aPageSaysWhatItFoundInItsBanner<StarProfilerProcessV2>(*this, kSecondProfiler);
+    aPageSaysWhatItFoundInItsBanner<StarProfilerProcessV2>(*this, kProfiler);
 }

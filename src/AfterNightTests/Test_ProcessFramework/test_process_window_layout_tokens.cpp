@@ -66,7 +66,6 @@
 #include "processes/SCNRProcessUiBuilder.h"
 #include "processes/SplitCFAProcessUiBuilder.h"
 #include "processes/StarMaskProcessUiBuilder.h"
-#include "processes/StarProfilerProcessV1UiBuilder.h"
 #include "processes/StarProfilerProcessV2UiBuilder.h"
 #include "processes/StarmaskRecombinationProcessUiBuilder.h"
 #include "processes/StarnetProcessUiBuilder.h"
@@ -185,8 +184,6 @@ namespace integration = an::ui::imageintegration;
         {"HighPassFilter", overAWindow(processes::buildHighPassFilterProcessUi)},
         {"Starnet", overAWindow(processes::buildStarnetProcessUi)},
         {"StarnetStarMask", overAWindow(processes::buildStarnetStarMaskProcessUi)},
-        {"StarProfilerV1",
-         withItsRootLayout(processes::buildStarProfilerProcessV1Ui, [](auto& ui) { return ui.verticalLayout; })},
         {"StarProfilerV2",
          withItsRootLayout(processes::buildStarProfilerProcessV2Ui, [](auto& ui) { return ui.verticalLayout; })},
         {"ProfiledStarmaskRecombination", withItsRootLayout(processes::buildProfiledStarmaskRecombinationProcessUi,
@@ -233,7 +230,6 @@ namespace integration = an::ui::imageintegration;
     static const QStringList resizable{QStringLiteral("MultiscaleLinear"),
                                        QStringLiteral("GHTransformation"),
                                        QStringLiteral("PixelMath"),
-                                       QStringLiteral("StarProfilerV1"),
                                        QStringLiteral("StarProfilerV2"),
                                        QStringLiteral("ProfiledStarmaskRecombination"),
                                        QStringLiteral("LRGBCombination"),
@@ -312,7 +308,7 @@ TEST(ProcessWindowLayoutTest, EveryResizableProcessWindowLaysOutWhatItShows)
             EXPECT_NE(window->sizePolicy().verticalPolicy(), QSizePolicy::Fixed) << built.name;
         }
     }
-    EXPECT_EQ(resizable, 22);
+    EXPECT_EQ(resizable, 21);
 }
 
 // The integration tabs set their margins and spacing in the tokens' steps.
@@ -497,7 +493,7 @@ TEST(ProcessWindowLayoutTest, PixelMathLaysItsContentInItsRootLayout)
 
 // The star profilers and the profiled star mask recombination space their sections in the tokens' steps, and each
 // profiler's Detect button is the window's primary action.
-TEST(ProcessWindowLayoutTest, StarProfilersAndProfiledRecombinationUseTokenSpacing)
+TEST(ProcessWindowLayoutTest, StarProfilerAndProfiledRecombinationUseTokenSpacing)
 {
     const auto& t = an::ui::tokens();
 
@@ -509,16 +505,6 @@ TEST(ProcessWindowLayoutTest, StarProfilersAndProfiledRecombinationUseTokenSpaci
     EXPECT_EQ(profilerUi.detectedStarsVerticalLayout->contentsMargins().left(), t.spacing.md);
     ASSERT_NE(profilerUi.detectStarsButton, nullptr);
     EXPECT_EQ(profilerUi.detectStarsButton->property("anButtonVariant").toString(), QStringLiteral("primary"));
-
-    QWidget firstProfilerHost;
-    auto firstProfilerUi = an::ui::processes::buildStarProfilerProcessV1Ui(&firstProfilerHost);
-    ASSERT_NE(firstProfilerUi.verticalLayout, nullptr);
-    ASSERT_NE(firstProfilerUi.starDetectionVerticalLayout, nullptr);
-    EXPECT_EQ(firstProfilerUi.verticalLayout->spacing(), t.spacing.md);
-    EXPECT_EQ(firstProfilerUi.verticalLayout->contentsMargins().left(), t.spacing.md);
-    EXPECT_EQ(firstProfilerUi.starDetectionVerticalLayout->spacing(), t.spacing.md);
-    ASSERT_NE(firstProfilerUi.detectStarsButton, nullptr);
-    EXPECT_EQ(firstProfilerUi.detectStarsButton->property("anButtonVariant").toString(), QStringLiteral("primary"));
 
     QWidget profiledHost;
     auto profiledUi = an::ui::processes::buildProfiledStarmaskRecombinationProcessUi(&profiledHost);

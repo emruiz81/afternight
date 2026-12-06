@@ -1,13 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 Ezequiel Ruiz
 
-// AfterNightEngine - reading and publishing star-profile documents, and the version-one star
-// ordering.
+// AfterNightEngine - reading and publishing star-profile documents.
 //
 // A read sizes the file before it allocates, so an oversized document is refused without being read.
 // A write serializes the whole document in memory, then writes it into a sequence output's pending
 // payload under that output's writer claim and commits it, so the destination changes only by the
-// output's atomic rename. The version-one sort is stable, so stars with equal keys keep their order.
+// output's atomic rename.
 
 #include <AfterNightEngine/IO/StarProfileFile.h>
 
@@ -19,7 +18,6 @@
 
 #include "core/Utf8.h"
 
-#include <algorithm>
 #include <exception>
 #include <filesystem>
 #include <fstream>
@@ -56,66 +54,14 @@ namespace
     return std::filesystem::path(std::u8string_view(reinterpret_cast<const char8_t*>(utf8.data()), utf8.size()));
 }
 
-[[nodiscard]] double field(const StarProfileV1Star& star, StarProfileV1SortKey key) noexcept
-{
-    switch (key)
-    {
-    case StarProfileV1SortKey::Intensity:
-        return star.intensity;
-    case StarProfileV1SortKey::Percentage:
-        return star.percentage;
-    case StarProfileV1SortKey::DeltaRadius:
-        return star.deltaRadius;
-    case StarProfileV1SortKey::Quality:
-        return star.quality;
-    case StarProfileV1SortKey::MeanRadius:
-        return star.meanRadius;
-    case StarProfileV1SortKey::Radius:
-        return star.radius;
-    case StarProfileV1SortKey::PositionX:
-        return star.x;
-    case StarProfileV1SortKey::PositionY:
-        return star.y;
-    case StarProfileV1SortKey::LargeMajorAxis:
-        return star.largeMajorAxis;
-    case StarProfileV1SortKey::SmallMajorAxis:
-        return star.smallMajorAxis;
-    case StarProfileV1SortKey::LargeMinorAxis:
-        return star.largeMinorAxis;
-    case StarProfileV1SortKey::SmallMinorAxis:
-        return star.smallMinorAxis;
-    case StarProfileV1SortKey::MajorAxisAngle:
-        return star.majorAxisAngle;
-    }
-    return 0.0;
-}
-
 [[nodiscard]] bool validLimits(const StarProfileReadLimits& limits) noexcept
 {
     return limits.maximumFileBytes != 0u && limits.maximumStars != 0u && limits.maximumStringBytes != 0u;
 }
 } // namespace
 
-Status sortStarProfileV1(std::vector<StarProfileV1Star>& stars, StarProfileV1SortKey key,
-                         StarProfileSortDirection direction)
-{
-    if (static_cast<std::uint8_t>(key) > static_cast<std::uint8_t>(StarProfileV1SortKey::MajorAxisAngle) ||
-        (direction != StarProfileSortDirection::Ascending && direction != StarProfileSortDirection::Descending))
-        return Status::failure(ErrorCode::InvalidArgument,
-                               {.message = "the version-one sort key and direction must name declared values",
-                                .operation = "an::sortStarProfileV1",
-                                .domain = ErrorDomain::Io});
-    const bool ascending = direction == StarProfileSortDirection::Ascending;
-    return callAcrossBoundary(
-        {.library = "standard-library", .operation = "an::sortStarProfileV1", .domain = ErrorDomain::Io}, [&] {
-            std::stable_sort(stars.begin(), stars.end(), [key, ascending](const auto& left, const auto& right) {
-                return ascending ? field(left, key) < field(right, key) : field(left, key) > field(right, key);
-            });
-        });
-}
-
-Result<StarProfileFile> readStarProfileFile(const ExecutionContext& execution, std::string_view path,
-                                            const StarProfileReadLimits& limits)
+Result<StarProfileV2> readStarProfileFile(const ExecutionContext& execution, std::string_view path,
+                                          const StarProfileReadLimits& limits)
 {
     if (!execution.valid())
         return Status::failure(ErrorCode::NotInitialized);
@@ -170,7 +116,7 @@ Result<StarProfileFile> readStarProfileFile(const ExecutionContext& execution, s
 
 Result<StarProfileWriteReport> writeStarProfileFile(const EngineContext& engine, const ExecutionContext& execution,
                                                     const StarProfileWriteRequest& request,
-                                                    const StarProfileFile& profile)
+                                                    const StarProfileV2& profile)
 {
     if (!engine.valid() || !execution.valid())
         return Status::failure(ErrorCode::NotInitialized);

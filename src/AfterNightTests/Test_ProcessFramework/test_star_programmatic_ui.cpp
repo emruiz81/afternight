@@ -13,7 +13,6 @@
 
 #include "processes/ProfiledStarmaskRecombinationProcessUiBuilder.h"
 #include "processes/StarMaskProcessUiBuilder.h"
-#include "processes/StarProfilerProcessV1UiBuilder.h"
 #include "processes/StarProfilerProcessV2UiBuilder.h"
 #include "processes/StarmaskRecombinationProcessUiBuilder.h"
 
@@ -83,23 +82,6 @@ TEST(ProfiledStarmaskRecombinationProgrammaticUiTest, ConstructorDefaultsMatchCo
 
     EXPECT_EQ(host.windowTitle(), QStringLiteral("Profiled Starmask Recombination"));
     expectButtonSet(ui.buttonBox, {QDialogButtonBox::Close, QDialogButtonBox::Ok, QDialogButtonBox::Reset});
-}
-
-// The first star profiler's dialog opens with the widgets its window reads and its buttons.
-TEST(StarProfilerProcessV1ProgrammaticUiTest, ConstructorDefaultsMatchContract)
-{
-    QWidget host;
-    auto ui = an::ui::processes::buildStarProfilerProcessV1Ui(&host);
-
-    ASSERT_NE(ui.detectStarsButton, nullptr);
-    ASSERT_NE(ui.resetButton, nullptr);
-    ASSERT_NE(ui.loadProfileButton, nullptr);
-    ASSERT_NE(ui.saveProfileButton, nullptr);
-    ASSERT_NE(ui.starsFilterButton, nullptr);
-    ASSERT_NE(ui.tableWidget, nullptr);
-
-    EXPECT_EQ(host.windowTitle(), QStringLiteral("Star Profiler V1"));
-    expectButtonSet(ui.buttonBox, {QDialogButtonBox::Close});
 }
 
 // The star profiler's dialog opens with the widgets its window reads and its buttons.

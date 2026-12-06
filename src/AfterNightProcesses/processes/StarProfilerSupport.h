@@ -2,25 +2,22 @@
 // SPDX-FileCopyrightText: 2026 Ezequiel Ruiz
 
 /// @file
-/// What the two star-profiler windows share: one detector behind both layouts, the stars' world coordinates and
-/// catalog matches, the figures each layout's table shows and orders by, and the star-profile documents each writes and
-/// reads.
+/// What the star profiler is made of beside its window: the detector it runs, the stars' world coordinates and catalog
+/// matches, the figures its table shows and orders by, and the star-profile documents it writes and reads.
 ///
-/// **One detector.** Both windows find their stars with the engine's fitted detector (`planStarDetection`,
+/// **One detector.** The profiler finds its stars with the engine's fitted detector (`planStarDetection`,
 /// `detectStars`), every representation read as fractions of its full scale, in a colour image's green channel, or its
-/// CIE lightness when the second layout asks, and in a grey image's only channel. The first layout's dialog states its
-/// controls in the detector's terms: the threshold is the smallest fitted amplitude above the sky, the roundness
-/// tolerance holds the difference of the two fitted standard deviations, and the size window holds a star's mean full
-/// width. The second layout's controls are the detector's own.
+/// CIE lightness when the dialog asks, and in a grey image's only channel. The dialog's controls are the detector's
+/// own.
 ///
 /// **One coordinate convention, converted nowhere.** A detected star's position is an engine pixel coordinate, the
-/// first pixel's centre at one half. Both layouts write their documents in that convention, so a document is read and
-/// written as it stands, with no half-pixel shift either way, and a star a window saves is read back where it was. A
+/// first pixel's centre at one half. The profiler writes its documents in that convention, so a document is read and
+/// written as it stands, with no half-pixel shift either way, and a star the window saves is read back where it was. A
 /// world coordinate is the solution's projection of that position.
 ///
 /// **A star's catalog facts travel beside it.** The engine's detected star carries what the pixels said and nothing a
-/// catalog adds, so the second layout keeps its stars' world coordinates and Gaia matches in a table keyed by each
-/// star's position, which a filter or an ordering copies unchanged.
+/// catalog adds, so the profiler keeps its stars' world coordinates and Gaia matches in a table keyed by each star's
+/// position, which a filter or an ordering copies unchanged.
 #pragma once
 
 #include "AfterNightProcessesExport.h"
@@ -55,26 +52,10 @@ class ExecutionContext;
 namespace an::ui::processes
 {
 
-// ---- What each layout asks for.
+// ---- What the dialog asks for.
 
-/// The first layout's dialog, read on the GUI thread when a detection is asked for.
-struct FirstProfilerSettings
-{
-    /// The smallest fitted amplitude above the sky a star may have, as a fraction of full scale.
-    double detectionThreshold = 0.1;
-
-    /// The largest difference of a star's two fitted standard deviations, in pixels.
-    double roundnessTolerance = 2.0;
-
-    /// The smallest mean full width a star may have, in pixels.
-    int minimumSize = 2;
-
-    /// The largest mean full width a star may have, in pixels.
-    int maximumSize = 25;
-};
-
-/// The second layout's dialog, read on the GUI thread when a detection is asked for.
-struct SecondProfilerSettings
+/// The profiler's dialog, read on the GUI thread when a detection is asked for.
+struct ProfilerSettings
 {
     /// Half the width of the box a candidate has to dominate, in pixels.
     int radius = 5;
@@ -116,30 +97,12 @@ struct SecondProfilerSettings
     bool useLightness = false;
 };
 
-/// The detector's request for the first layout: the detector's defaults - its search box among them, whatever the size
-/// window - with the threshold as the smallest amplitude, nearly any axis ratio admitted and a Gaussian profile. The
-/// size window and the roundness tolerance are held afterwards, by firstProfilerKeeps.
+/// The detector's request: the dialog, field for field.
 ///
 /// @param settings the dialog.
 /// @return the request.
 [[nodiscard]] AFTERNIGHTPROCESSES_API an::StarDetectionRequest
-firstProfilerDetection(const FirstProfilerSettings& settings) noexcept;
-
-/// Whether the first layout keeps a detected star: its two fitted standard deviations within the roundness tolerance
-/// of each other, and its mean full width inside the size window.
-///
-/// @param star the star.
-/// @param settings the dialog.
-/// @return true when the star is kept.
-[[nodiscard]] AFTERNIGHTPROCESSES_API bool firstProfilerKeeps(const an::DetectedStar& star,
-                                                              const FirstProfilerSettings& settings) noexcept;
-
-/// The detector's request for the second layout: its dialog, field for field.
-///
-/// @param settings the dialog.
-/// @return the request.
-[[nodiscard]] AFTERNIGHTPROCESSES_API an::StarDetectionRequest
-secondProfilerDetection(const SecondProfilerSettings& settings) noexcept;
+profilerDetection(const ProfilerSettings& settings) noexcept;
 
 // ---- A detection.
 
@@ -293,42 +256,8 @@ using StarEnrichmentTable = std::map<StarPositionKey, StarEnrichment>;
 
 // ---- The tables.
 
-/// The first layout's columns, in its table's order.
-enum class FirstProfilerColumn : std::uint8_t
-{
-    /// The position across.
-    X = 0u,
-    /// The position down.
-    Y,
-    /// The fitted amplitude.
-    Intensity,
-    /// The share of its light the star was given, always one.
-    Percentage,
-    /// Half the difference of the two full widths.
-    DeltaRadius,
-    /// The brightness-weighted roundness figure.
-    Quality,
-    /// Half the mean full width.
-    Radius,
-    /// The radius times one and a half over 2.35, the first layout's relation of its two radii.
-    MeanRadius,
-    /// Half the major full width, on the larger side.
-    LargeMajorAxis,
-    /// Half the major full width, on the smaller side.
-    SmallMajorAxis,
-    /// Half the minor full width, on the larger side.
-    LargeMinorAxis,
-    /// Half the minor full width, on the smaller side.
-    SmallMinorAxis,
-    /// The major axis's position angle, in degrees.
-    MajorAxisAngle
-};
-
-/// How many columns the first layout's table has.
-inline constexpr int kFirstProfilerColumnCount = 13;
-
-/// The second layout's columns, in its table's order.
-enum class SecondProfilerColumn : std::uint8_t
+/// The table's columns, in its order.
+enum class ProfilerColumn : std::uint8_t
 {
     /// The position across.
     X = 0u,
@@ -362,27 +291,18 @@ enum class SecondProfilerColumn : std::uint8_t
     Circularity
 };
 
-/// How many columns the second layout's table has.
-inline constexpr int kSecondProfilerColumnCount = 15;
+/// How many columns the table has.
+inline constexpr int kProfilerColumnCount = 15;
 
-/// A star's figure in a first-layout column.
-///
-/// @param star the star.
-/// @param column the column.
-/// @return the figure.
-[[nodiscard]] AFTERNIGHTPROCESSES_API double firstProfilerFigure(const an::DetectedStar& star,
-                                                                 FirstProfilerColumn column) noexcept;
-
-/// A star's figure in a second-layout column; nothing where the star has none - a Gaussian's exponent, a magnitude it
+/// A star's figure in a column; nothing where the star has none - a Gaussian's exponent, a magnitude it
 /// was not given, a world coordinate the solution did not give it.
 ///
 /// @param star the star.
 /// @param enrichment its enrichment, or null.
 /// @param column the column.
 /// @return the figure, or nothing.
-[[nodiscard]] AFTERNIGHTPROCESSES_API std::optional<double> secondProfilerFigure(const an::DetectedStar& star,
-                                                                                 const StarEnrichment* enrichment,
-                                                                                 SecondProfilerColumn column) noexcept;
+[[nodiscard]] AFTERNIGHTPROCESSES_API std::optional<double>
+profilerFigure(const an::DetectedStar& star, const StarEnrichment* enrichment, ProfilerColumn column) noexcept;
 
 /// The text a table cell shows for a figure: fixed to the column's decimals, "-" for nothing.
 ///
@@ -391,16 +311,7 @@ inline constexpr int kSecondProfilerColumnCount = 15;
 /// @return the text.
 [[nodiscard]] AFTERNIGHTPROCESSES_API QString figureText(std::optional<double> figure, int decimals);
 
-/// A list ordered by a first-layout column, stably: equal figures keep their order.
-///
-/// @param stars the list.
-/// @param column the column.
-/// @param descending largest first.
-/// @return the ordered list.
-[[nodiscard]] AFTERNIGHTPROCESSES_API an::ui::StarList
-orderedForFirstProfiler(an::ui::StarList stars, FirstProfilerColumn column, bool descending);
-
-/// A list ordered by a second-layout column, stably: equal figures keep their order and a star without the figure
+/// A list ordered by a column, stably: equal figures keep their order and a star without the figure
 /// comes after every one with it ascending and before them descending, the engine's rule.
 ///
 /// @param stars the list.
@@ -408,80 +319,63 @@ orderedForFirstProfiler(an::ui::StarList stars, FirstProfilerColumn column, bool
 /// @param column the column.
 /// @param descending largest first.
 /// @return the ordered list.
-[[nodiscard]] AFTERNIGHTPROCESSES_API an::ui::StarList orderedForSecondProfiler(an::ui::StarList stars,
-                                                                                const StarEnrichmentTable& enrichment,
-                                                                                SecondProfilerColumn column,
-                                                                                bool descending);
+[[nodiscard]] AFTERNIGHTPROCESSES_API an::ui::StarList orderedForProfiler(an::ui::StarList stars,
+                                                                          const StarEnrichmentTable& enrichment,
+                                                                          ProfilerColumn column, bool descending);
 
 // ---- The documents.
 
-/// A first-generation document's header for a detection: the dialog it ran with and the frame's figures, with no star.
-///
-/// @param settings the dialog.
-/// @param summary what the detection said about the frame.
-/// @return the header.
-[[nodiscard]] AFTERNIGHTPROCESSES_API an::StarProfileV1 firstProfileHeader(const FirstProfilerSettings& settings,
-                                                                           const an::StarFieldSummary& summary);
-
-/// A second-generation document's header for a detection: the dialog it ran with, the frame's figures and the
-/// catalog's, with no star.
+/// A document's header for a detection: the dialog it ran with, the frame's figures and the catalog's, with no
+/// star.
 ///
 /// @param settings the dialog.
 /// @param summary what the detection said about the frame.
 /// @param figures what the catalog said.
 /// @param channelCount how many channels the image has.
 /// @return the header.
-[[nodiscard]] AFTERNIGHTPROCESSES_API an::StarProfileV2 secondProfileHeader(const SecondProfilerSettings& settings,
-                                                                            const an::StarFieldSummary& summary,
-                                                                            const ProfileCatalogFigures& figures,
-                                                                            std::uint32_t channelCount);
+[[nodiscard]] AFTERNIGHTPROCESSES_API an::StarProfileV2 detectionHeader(const ProfilerSettings& settings,
+                                                                        const an::StarFieldSummary& summary,
+                                                                        const ProfileCatalogFigures& figures,
+                                                                        std::uint32_t channelCount);
 
-/// A first-generation star record of a detected star, as the first layout's figures state it. Its radius is the
-/// radius a profile's reader paints a star of at its full width - twice the mean full width - so a star read back has
-/// the width it was written with.
-///
-/// @param star the star.
-/// @return the record, at the star's position.
-[[nodiscard]] AFTERNIGHTPROCESSES_API an::StarProfileV1Star firstProfileStar(const an::DetectedStar& star) noexcept;
-
-/// A second-generation star record of a detected star and its enrichment, field for field.
+/// A document's record of a detected star and its enrichment, field for field.
 ///
 /// @param star the star.
 /// @param enrichment its enrichment, or null.
 /// @return the record, at the star's position.
-[[nodiscard]] AFTERNIGHTPROCESSES_API an::StarProfileV2Star secondProfileStar(const an::DetectedStar& star,
-                                                                              const StarEnrichment* enrichment);
+[[nodiscard]] AFTERNIGHTPROCESSES_API an::StarProfileV2Star profileStar(const an::DetectedStar& star,
+                                                                        const StarEnrichment* enrichment);
 
 /// The document a header and a list make.
 ///
-/// @param header the header, of either generation; its stars are replaced.
+/// @param header the header; its stars are replaced.
 /// @param stars the list.
-/// @param enrichment the list's enrichment, which a second-generation record carries.
+/// @param enrichment the list's enrichment, which each star's record carries.
 /// @param manuallyEdited whether a person changed the list after it was detected.
 /// @return the document.
-[[nodiscard]] AFTERNIGHTPROCESSES_API an::StarProfileFile profileDocument(an::StarProfilePayload header,
-                                                                          std::span<const an::DetectedStar> stars,
-                                                                          const StarEnrichmentTable& enrichment,
-                                                                          bool manuallyEdited);
+[[nodiscard]] AFTERNIGHTPROCESSES_API an::StarProfileV2 profileDocument(an::StarProfileV2 header,
+                                                                        std::span<const an::DetectedStar> stars,
+                                                                        const StarEnrichmentTable& enrichment,
+                                                                        bool manuallyEdited);
 
 /// What a window holds of a document it read.
 struct LoadedProfile
 {
     /// The document without its stars, which a save writes again.
-    an::StarProfilePayload header;
+    an::StarProfileV2 header;
 
     /// The stars, as detected-star records, in the document's order.
     an::ui::StarList stars;
 
-    /// What a second-generation document recorded of each star's sky position and catalog match.
+    /// What the document recorded of each star's sky position and catalog match.
     StarEnrichmentTable enrichment;
 };
 
 /// What a window holds of a document: its header, its stars - read by the conversion every profile reader shares -
-/// and, for the second generation, each star's recorded world coordinate and catalog match.
+/// and each star's recorded world coordinate and catalog match.
 ///
 /// @param document the document.
 /// @return what the window holds.
-[[nodiscard]] AFTERNIGHTPROCESSES_API LoadedProfile loadedProfile(const an::StarProfileFile& document);
+[[nodiscard]] AFTERNIGHTPROCESSES_API LoadedProfile loadedProfile(const an::StarProfileV2& document);
 
 } // namespace an::ui::processes

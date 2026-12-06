@@ -60,70 +60,22 @@ protected:
     an::ExecutionContext execution;
 };
 
-TEST_F(StarProfileFileTest, DetectsVersionOneFromContentAndRetainsEveryVersionOneField)
+// A document of the first schema - named by its version, by its engine or by both - is one this engine does not read,
+// whatever its file is called, as text or as a file.
+TEST_F(StarProfileFileTest, RefusesTheFirstSchemaInEveryForm)
 {
-    const auto path = directory / "misleading.v2";
-    writeText(
-        path,
-        R"({"stars_profile":{"engine":"v1","version":1,"params":{"detection_threshold":0.2,"roundness_tolerance":1.7,"min_size":3.0,"max_size":19.0},"global":{"global_fwhm":4.1,"global_quality":5.2,"background":0.03,"background_noise":0.004},"manually_edited":true,"stars":[{"intensity":1.0,"percentage":2.0,"deltaRadius":3.0,"quality":4.0,"meanRadius":5.0,"radius":6.0,"x":7.0,"y":8.0,"largeMajorAxis":9.0,"smallMajorAxis":10.0,"largeMinorAxis":11.0,"smallMinorAxis":12.0,"majorAxisAngle":13.0}]}})");
-
-    auto profile = an::readStarProfileFile(execution, utf8(path));
-    ASSERT_TRUE(profile.hasValue()) << profile.status().message();
-    EXPECT_EQ(profile->generation, an::StarProfileGeneration::Version1);
-    const auto* v1 = std::get_if<an::StarProfileV1>(&profile->payload);
-    ASSERT_NE(v1, nullptr);
-    EXPECT_DOUBLE_EQ(v1->parameters.detectionThreshold, 0.2);
-    EXPECT_DOUBLE_EQ(v1->parameters.roundnessTolerance, 1.7);
-    EXPECT_DOUBLE_EQ(v1->parameters.minimumSize, 3.0);
-    EXPECT_DOUBLE_EQ(v1->parameters.maximumSize, 19.0);
-    EXPECT_DOUBLE_EQ(v1->global.fullWidth, 4.1);
-    EXPECT_DOUBLE_EQ(v1->global.quality, 5.2);
-    EXPECT_DOUBLE_EQ(v1->global.background, 0.03);
-    EXPECT_DOUBLE_EQ(v1->global.backgroundNoise, 0.004);
-    EXPECT_TRUE(v1->manuallyEdited);
-    ASSERT_EQ(v1->stars.size(), 1u);
-    const auto& star = v1->stars.front();
-    EXPECT_DOUBLE_EQ(star.intensity, 1.0);
-    EXPECT_DOUBLE_EQ(star.percentage, 2.0);
-    EXPECT_DOUBLE_EQ(star.deltaRadius, 3.0);
-    EXPECT_DOUBLE_EQ(star.quality, 4.0);
-    EXPECT_DOUBLE_EQ(star.meanRadius, 5.0);
-    EXPECT_DOUBLE_EQ(star.radius, 6.0);
-    EXPECT_DOUBLE_EQ(star.x, 7.0);
-    EXPECT_DOUBLE_EQ(star.y, 8.0);
-    EXPECT_DOUBLE_EQ(star.largeMajorAxis, 9.0);
-    EXPECT_DOUBLE_EQ(star.smallMajorAxis, 10.0);
-    EXPECT_DOUBLE_EQ(star.largeMinorAxis, 11.0);
-    EXPECT_DOUBLE_EQ(star.smallMinorAxis, 12.0);
-    EXPECT_DOUBLE_EQ(star.majorAxisAngle, 13.0);
-
-    const auto outputPath = utf8(directory / "round-trip.v1");
-    auto written = an::writeStarProfileFile(engine, execution, {.destinationPath = outputPath}, *profile);
-    ASSERT_TRUE(written.hasValue()) << written.status().message();
-    auto reloaded = an::readStarProfileFile(execution, outputPath);
-    ASSERT_TRUE(reloaded.hasValue()) << reloaded.status().message();
-    const auto* reloadedV1 = std::get_if<an::StarProfileV1>(&reloaded->payload);
-    ASSERT_NE(reloadedV1, nullptr);
-    ASSERT_EQ(reloadedV1->stars.size(), 1u);
-    EXPECT_DOUBLE_EQ(reloadedV1->parameters.detectionThreshold, v1->parameters.detectionThreshold);
-    EXPECT_DOUBLE_EQ(reloadedV1->global.backgroundNoise, v1->global.backgroundNoise);
-    EXPECT_TRUE(reloadedV1->manuallyEdited);
-    EXPECT_DOUBLE_EQ(reloadedV1->stars.front().majorAxisAngle, star.majorAxisAngle);
-}
-
-TEST_F(StarProfileFileTest, AcceptsBothVersionOneDiscriminatorForms)
-{
-    const auto engineOnly = directory / "engine-only.profile";
-    writeText(engineOnly, R"({"stars_profile":{"engine":"v1","params":{},"global":{},"stars":[]}})");
-    auto byEngine = an::readStarProfileFile(execution, utf8(engineOnly));
-    ASSERT_TRUE(byEngine.hasValue()) << byEngine.status().message();
-    EXPECT_EQ(byEngine->generation, an::StarProfileGeneration::Version1);
-
-    const auto versionOnly = directory / "version-only.profile";
-    writeText(versionOnly, R"({"stars_profile":{"version":1,"params":{},"global":{},"stars":[]}})");
-    auto byVersion = an::readStarProfileFile(execution, utf8(versionOnly));
-    ASSERT_TRUE(byVersion.hasValue()) << byVersion.status().message();
-    EXPECT_EQ(byVersion->generation, an::StarProfileGeneration::Version1);
+    constexpr std::array<const char*, 3u> kDocuments{
+        R"({"stars_profile":{"engine":"v1","version":1,"params":{},"global":{},"stars":[]}})",
+        R"({"stars_profile":{"engine":"v1","params":{},"global":{},"stars":[]}})",
+        R"({"stars_profile":{"version":1,"params":{},"global":{},"stars":[]}})"};
+    for (std::size_t index = 0u; index < kDocuments.size(); ++index)
+    {
+        SCOPED_TRACE(kDocuments[index]);
+        EXPECT_EQ(an::parseStarProfileDocument(kDocuments[index]).status().code(), an::ErrorCode::Unsupported);
+        const auto path = directory / ("first-" + std::to_string(index) + ".anspv2");
+        writeText(path, kDocuments[index]);
+        EXPECT_EQ(an::readStarProfileFile(execution, utf8(path)).status().code(), an::ErrorCode::Unsupported);
+    }
 }
 
 TEST_F(StarProfileFileTest, VersionTwoRoundTripRetainsPsfPhotometryAstrometryAndChannelStatistics)
@@ -206,17 +158,14 @@ TEST_F(StarProfileFileTest, VersionTwoRoundTripRetainsPsfPhotometryAstrometryAnd
                        .hasCatalogMatch = true};
     star.metrics = {.roundness = 39.0, .circularity = 40.0, .fullWidth = 41.0};
     data.stars.push_back(star);
-    const an::StarProfileFile profile{.generation = an::StarProfileGeneration::Version2, .payload = data};
     const auto path = utf8(directory / u8"星-profile.anything");
 
-    auto report = an::writeStarProfileFile(engine, execution, {.destinationPath = path}, profile);
+    auto report = an::writeStarProfileFile(engine, execution, {.destinationPath = path}, data);
     ASSERT_TRUE(report.hasValue()) << report.status().message();
     EXPECT_GT(report->bytesWritten, 0u);
     auto loaded = an::readStarProfileFile(execution, path);
     ASSERT_TRUE(loaded.hasValue()) << loaded.status().message();
-    EXPECT_EQ(loaded->generation, an::StarProfileGeneration::Version2);
-    const auto* v2 = std::get_if<an::StarProfileV2>(&loaded->payload);
-    ASSERT_NE(v2, nullptr);
+    const an::StarProfileV2* v2 = &*loaded;
     ASSERT_EQ(v2->stars.size(), 1u);
     EXPECT_EQ(v2->parameters.radius, data.parameters.radius);
     EXPECT_DOUBLE_EQ(v2->parameters.sigma, data.parameters.sigma);
@@ -299,84 +248,33 @@ TEST_F(StarProfileFileTest, VersionTwoRoundTripRetainsPsfPhotometryAstrometryAnd
     EXPECT_DOUBLE_EQ(actual.metrics.fullWidth, star.metrics.fullWidth);
 }
 
-TEST_F(StarProfileFileTest, BoundsMalformedSchemasAndMismatchedPayloadsAreRefused)
+TEST_F(StarProfileFileTest, BoundsMalformedSchemasAndInvalidRequestsAreRefused)
 {
-    const auto tooMany = directory / "too-many.v1";
-    writeText(tooMany, R"({"stars_profile":{"engine":"v1","version":1,"params":{},"global":{},"stars":[{},{}]}})");
-    auto count = an::readStarProfileFile(execution, utf8(tooMany), {.maximumStars = 1u});
+    an::StarProfileV2 twoStars;
+    twoStars.stars.resize(2u);
+    const auto tooMany = utf8(directory / "too-many.anspv2");
+    ASSERT_TRUE(an::writeStarProfileFile(engine, execution, {.destinationPath = tooMany}, twoStars).hasValue());
+    auto count = an::readStarProfileFile(execution, tooMany, {.maximumStars = 1u});
     EXPECT_EQ(count.status().code(), an::ErrorCode::LimitExceeded);
+    EXPECT_EQ(an::writeStarProfileDocument(twoStars, {.maximumStars = 1u}).status().code(),
+              an::ErrorCode::LimitExceeded);
 
-    const auto wrong = directory / "wrong.v2";
+    const auto wrong = directory / "wrong.anspv2";
     writeText(wrong, R"({"stars_profile":{"engine":"v3","version":3,"params":{},"global":{}}})");
     EXPECT_EQ(an::readStarProfileFile(execution, utf8(wrong)).status().code(), an::ErrorCode::Unsupported);
 
-    const auto malformed = directory / "malformed.v1";
+    const auto malformed = directory / "malformed.anspv2";
     writeText(malformed, "{not json");
     EXPECT_EQ(an::readStarProfileFile(execution, utf8(malformed)).status().code(), an::ErrorCode::InvalidData);
 
-    const an::StarProfileFile mismatch{.generation = an::StarProfileGeneration::Version2,
-                                       .payload = an::StarProfileV1{}};
-    EXPECT_EQ(
-        an::writeStarProfileFile(engine, execution, {.destinationPath = utf8(directory / "mismatch.v2")}, mismatch)
-            .status()
-            .code(),
-        an::ErrorCode::IncompatibleArguments);
+    const auto incomplete = directory / "incomplete.anspv2";
+    writeText(incomplete, R"({"stars_profile":{"engine":"v2","version":2,"params":{},"global":{}}})");
+    EXPECT_EQ(an::readStarProfileFile(execution, utf8(incomplete)).status().code(), an::ErrorCode::InvalidData);
 
-    const an::StarProfileFile valid{};
-    const auto invalidPath = utf8(directory / "invalid.v1");
-    an::StarProfileWriteRequest invalidRequest{.destinationPath = invalidPath};
+    const an::StarProfileV2 valid{};
+    an::StarProfileWriteRequest invalidRequest{.destinationPath = utf8(directory / "invalid.anspv2")};
     invalidRequest.durability = static_cast<an::StarProfileDurability>(99);
     EXPECT_EQ(an::writeStarProfileFile(engine, execution, invalidRequest, valid).status().code(),
               an::ErrorCode::InvalidArgument);
-}
-
-TEST(StarProfileFileSortTest, OrdersEveryVersionOneOnlyFieldStably)
-{
-    using Member = double an::StarProfileV1Star::*;
-    struct Case
-    {
-        an::StarProfileV1SortKey key;
-        Member member;
-    };
-    constexpr std::array cases{Case{an::StarProfileV1SortKey::Intensity, &an::StarProfileV1Star::intensity},
-                               Case{an::StarProfileV1SortKey::Percentage, &an::StarProfileV1Star::percentage},
-                               Case{an::StarProfileV1SortKey::DeltaRadius, &an::StarProfileV1Star::deltaRadius},
-                               Case{an::StarProfileV1SortKey::Quality, &an::StarProfileV1Star::quality},
-                               Case{an::StarProfileV1SortKey::MeanRadius, &an::StarProfileV1Star::meanRadius},
-                               Case{an::StarProfileV1SortKey::Radius, &an::StarProfileV1Star::radius},
-                               Case{an::StarProfileV1SortKey::PositionX, &an::StarProfileV1Star::x},
-                               Case{an::StarProfileV1SortKey::PositionY, &an::StarProfileV1Star::y},
-                               Case{an::StarProfileV1SortKey::LargeMajorAxis, &an::StarProfileV1Star::largeMajorAxis},
-                               Case{an::StarProfileV1SortKey::SmallMajorAxis, &an::StarProfileV1Star::smallMajorAxis},
-                               Case{an::StarProfileV1SortKey::LargeMinorAxis, &an::StarProfileV1Star::largeMinorAxis},
-                               Case{an::StarProfileV1SortKey::SmallMinorAxis, &an::StarProfileV1Star::smallMinorAxis},
-                               Case{an::StarProfileV1SortKey::MajorAxisAngle, &an::StarProfileV1Star::majorAxisAngle}};
-    for (const Case& test : cases)
-    {
-        SCOPED_TRACE(static_cast<unsigned>(test.key));
-        std::vector<an::StarProfileV1Star> stars(3u);
-        stars[0].*test.member = stars[1].*test.member = 2.0;
-        stars[2].*test.member = 1.0;
-        Member identity = test.member == &an::StarProfileV1Star::quality ? &an::StarProfileV1Star::intensity
-                                                                         : &an::StarProfileV1Star::quality;
-        stars[0].*identity = 10.0;
-        stars[1].*identity = 20.0;
-        stars[2].*identity = 30.0;
-        ASSERT_TRUE(an::sortStarProfileV1(stars, test.key, an::StarProfileSortDirection::Ascending).ok());
-        EXPECT_DOUBLE_EQ(stars[0].*identity, 30.0);
-        EXPECT_DOUBLE_EQ(stars[1].*identity, 10.0);
-        EXPECT_DOUBLE_EQ(stars[2].*identity, 20.0);
-        ASSERT_TRUE(an::sortStarProfileV1(stars, test.key, an::StarProfileSortDirection::Descending).ok());
-        EXPECT_DOUBLE_EQ(stars[0].*identity, 10.0);
-        EXPECT_DOUBLE_EQ(stars[1].*identity, 20.0);
-        EXPECT_DOUBLE_EQ(stars[2].*identity, 30.0);
-    }
-    std::vector<an::StarProfileV1Star> stars;
-    EXPECT_EQ(an::sortStarProfileV1(stars, static_cast<an::StarProfileV1SortKey>(99)).code(),
-              an::ErrorCode::InvalidArgument);
-    EXPECT_EQ(
-        an::sortStarProfileV1(stars, an::StarProfileV1SortKey::Intensity, static_cast<an::StarProfileSortDirection>(99))
-            .code(),
-        an::ErrorCode::InvalidArgument);
 }
 } // namespace

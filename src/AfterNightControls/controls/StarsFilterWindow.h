@@ -19,9 +19,9 @@ class QCheckBox;
 class QDialogButtonBox;
 class QLineEdit;
 
-// A stars-filter window: three ranges over the stars' fitted figures, a random share and the neighbours of the stars
-// kept, previewed over the view and applied to the process's stars. The two star-profiler windows differ only in the
-// figures they offer and their layout; every rule is here, and the filter itself is controls/StarFilter.h.
+// A stars-filter window: ranges over the stars' fitted figures, a random share and the neighbours of the stars kept,
+// previewed over the view and applied to the process's stars. Its layout states which figures it offers; every rule is
+// here, and the filter itself is controls/StarFilter.h.
 class AFTERNIGHTCONTROLS_API StarsFilterWindow : public QDialog, public StarsFilterControlBase
 {
 public:
@@ -47,7 +47,7 @@ protected:
     // bright end in the upper, so moving either toward the other narrows the range as it does for every other figure.
     struct RangeControls
     {
-        an::ui::StarFilterField field = an::ui::StarFilterField::Amplitude;
+        an::ui::StarFilterField field = an::ui::StarFilterField::Magnitude;
         QSliderDoubleSpinBox* lower = nullptr;
         QSliderDoubleSpinBox* upper = nullptr;
         bool brightnessOrder = false;

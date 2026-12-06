@@ -601,7 +601,7 @@ void ProfiledStarmaskRecombinationProcess::on_openStarsProfileButtonPushed()
 {
     const QStringList selectedFiles = process_utils::selectFiles(this, QStringLiteral("Load star profile..."),
                                                                  QStringLiteral("__PROF_STAR_MASK_RECOMB_FOLDER__"),
-                                                                 {QStringLiteral("Files (*.anspv1;*.anspv2)")});
+                                                                 {QStringLiteral("Files (*.anspv2)")});
     if (!selectedFiles.empty())
     {
         m_ui.starsProfile->setText(selectedFiles.back());

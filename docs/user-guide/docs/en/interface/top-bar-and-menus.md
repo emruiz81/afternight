@@ -459,7 +459,7 @@ controls:
   - name: Star Processing
     kind: action
     default: ""
-    effect: "**Profiled Starmask Recombination**, **Starmask Recombination**, **Star Reduction**, **Starnet++**, **Star Profiler v1** and **Star Profiler v2**."
+    effect: "**Profiled Starmask Recombination**, **Starmask Recombination**, **Star Reduction**, **Starnet++** and **Star Profiler**."
     enabled: With an image.
   - name: Utilities
     kind: action

@@ -2,10 +2,10 @@
 // SPDX-FileCopyrightText: 2026 Ezequiel Ruiz
 
 /// @file
-/// The star profilers' support, unit by unit: the detector's request each layout's dialog makes, the first layout's
-/// shape and size rule, the figures each table shows and orders by, the documents each writes and reads and the
-/// coordinate convention they are read and written in - documents the engine's writer wrote over planted stars among
-/// them - the one detector over a planted field, and the catalog enrichment against an installed Gaia catalog.
+/// The star profiler's support, unit by unit: the detector's request its dialog makes, the figures its table shows and
+/// orders by, the documents it writes and reads and the coordinate convention they are read and written in - documents
+/// the engine's writer wrote over planted stars among them - the one detector over a planted field, and the catalog
+/// enrichment against an installed Gaia catalog.
 
 #include "Test_ProcessesStarProfilers/StarProfilerTestSupport.h"
 
@@ -30,7 +30,6 @@
 #include <limits>
 #include <optional>
 #include <utility>
-#include <variant>
 #include <vector>
 
 namespace
@@ -78,25 +77,10 @@ using StarProfilerUnitsTest = ProfilerCase;
 
 // ---- The requests.
 
-// The first layout's dialog states its controls in the detector's terms: the threshold is the smallest fitted
-// amplitude, the detector's other defaults stand and its roundness window is opened wide for the tolerance to hold.
-TEST(StarProfilerRequestTest, TheFirstLayoutsThresholdIsTheSmallestAmplitude)
+// The dialog is the detector's own request, field for field, and an unchecked range is none.
+TEST(StarProfilerRequestTest, TheDialogIsTheDetectorsRequest)
 {
-    const profiler::FirstProfilerSettings settings{.detectionThreshold = 0.2, .roundnessTolerance = 1.5};
-    const an::StarDetectionRequest request = profiler::firstProfilerDetection(settings);
-    EXPECT_DOUBLE_EQ(request.minimumAmplitude, 0.2);
-    EXPECT_GT(request.maximumAmplitude, 1.0e100);
-    EXPECT_LT(request.minimumRoundness, 0.05);
-    EXPECT_DOUBLE_EQ(request.maximumRoundness, 1.0);
-    EXPECT_EQ(request.searchRadius, an::StarDetectionRequest{}.searchRadius);
-    EXPECT_DOUBLE_EQ(request.noiseSigma, an::StarDetectionRequest{}.noiseSigma);
-    EXPECT_EQ(request.model, an::PsfModel::Gaussian);
-}
-
-// The second layout's dialog is the detector's own request, field for field, and an unchecked range is none.
-TEST(StarProfilerRequestTest, TheSecondLayoutsDialogIsTheDetectorsRequest)
-{
-    profiler::SecondProfilerSettings settings;
+    profiler::ProfilerSettings settings;
     settings.radius = 9;
     settings.sigma = 2.5;
     settings.roundness = 0.3;
@@ -107,7 +91,7 @@ TEST(StarProfilerRequestTest, TheSecondLayoutsDialogIsTheDetectorsRequest)
     // The range's figures stand in the dialog while its box is unchecked, and mean nothing then.
     settings.minimumAmplitude = 0.1;
     settings.maximumAmplitude = 0.8;
-    an::StarDetectionRequest request = profiler::secondProfilerDetection(settings);
+    an::StarDetectionRequest request = profiler::profilerDetection(settings);
     EXPECT_EQ(request.searchRadius, 9u);
     EXPECT_DOUBLE_EQ(request.noiseSigma, 2.5);
     EXPECT_DOUBLE_EQ(request.minimumRoundness, 0.3);
@@ -122,81 +106,33 @@ TEST(StarProfilerRequestTest, TheSecondLayoutsDialogIsTheDetectorsRequest)
     settings.amplitudeRange = true;
     settings.roundnessRange = true;
     settings.maximumRoundness = 0.9;
-    request = profiler::secondProfilerDetection(settings);
+    request = profiler::profilerDetection(settings);
     EXPECT_DOUBLE_EQ(request.minimumAmplitude, 0.1);
     EXPECT_DOUBLE_EQ(request.maximumAmplitude, 0.8);
     EXPECT_DOUBLE_EQ(request.maximumRoundness, 0.9);
 }
 
-// The first layout keeps a star whose two fitted standard deviations lie within the tolerance of each other and whose
-// mean full width lies inside the size window, both ends included.
-TEST(StarProfilerRequestTest, TheFirstLayoutHoldsTheShapeAndTheSize)
-{
-    const profiler::FirstProfilerSettings settings{
-        .detectionThreshold = 0.1, .roundnessTolerance = 1.0, .minimumSize = 2, .maximumSize = 10};
-    EXPECT_TRUE(profiler::firstProfilerKeeps(starAt(50.5, 50.5, 4.0, 3.0), settings));
-    // Standard deviations 2.0 apart: the difference of the widths over 2.3548.
-    EXPECT_FALSE(
-        profiler::firstProfilerKeeps(starAt(50.5, 50.5, 8.0, 8.0 - 2.0 * an::kGaussianFullWidthPerSigma), settings));
-    EXPECT_TRUE(profiler::firstProfilerKeeps(starAt(50.5, 50.5, 2.0, 2.0), settings));
-    EXPECT_TRUE(profiler::firstProfilerKeeps(starAt(50.5, 50.5, 10.0, 10.0), settings));
-    EXPECT_FALSE(profiler::firstProfilerKeeps(starAt(50.5, 50.5, 1.9, 1.9), settings));
-    EXPECT_FALSE(profiler::firstProfilerKeeps(starAt(50.5, 50.5, 10.2, 10.2), settings));
-}
-
-// The size window holds the mean of the two full widths, not either of them: a star whose major width lies outside the
-// window but whose mean lies inside is kept, and the other way round.
-TEST(StarProfilerRequestTest, TheSizeWindowHoldsTheMeanFullWidth)
-{
-    const profiler::FirstProfilerSettings settings{
-        .detectionThreshold = 0.1, .roundnessTolerance = 10.0, .minimumSize = 4, .maximumSize = 10};
-    EXPECT_TRUE(profiler::firstProfilerKeeps(starAt(50.5, 50.5, 12.0, 6.0), settings)) << "mean 9, major 12";
-    EXPECT_FALSE(profiler::firstProfilerKeeps(starAt(50.5, 50.5, 12.0, 10.0), settings)) << "mean 11";
-    EXPECT_TRUE(profiler::firstProfilerKeeps(starAt(50.5, 50.5, 3.0, 6.0), settings)) << "mean 4.5, minor 3";
-    EXPECT_FALSE(profiler::firstProfilerKeeps(starAt(50.5, 50.5, 3.0, 4.0), settings)) << "mean 3.5";
-}
-
 // ---- The figures.
 
-// The first layout's thirteen figures, from the fitted star: the amplitude, the circularity and half the mean width -
-// the figures its filter offers - and the rest stated from the widths and the angle.
-TEST(StarProfilerFigureTest, TheFirstLayoutsFiguresComeFromTheFit)
-{
-    const an::DetectedStar star = starAt(10.5, 20.5, 5.0, 3.0, 0.4);
-    using Column = profiler::FirstProfilerColumn;
-    EXPECT_DOUBLE_EQ(profiler::firstProfilerFigure(star, Column::X), 10.5);
-    EXPECT_DOUBLE_EQ(profiler::firstProfilerFigure(star, Column::Y), 20.5);
-    EXPECT_DOUBLE_EQ(profiler::firstProfilerFigure(star, Column::Intensity), 0.4);
-    EXPECT_DOUBLE_EQ(profiler::firstProfilerFigure(star, Column::Percentage), 1.0);
-    EXPECT_DOUBLE_EQ(profiler::firstProfilerFigure(star, Column::DeltaRadius), 1.0);
-    EXPECT_DOUBLE_EQ(profiler::firstProfilerFigure(star, Column::Quality), star.metrics.circularity);
-    EXPECT_DOUBLE_EQ(profiler::firstProfilerFigure(star, Column::Radius), 2.0);
-    EXPECT_DOUBLE_EQ(profiler::firstProfilerFigure(star, Column::MeanRadius), 2.0 * 1.5 / 2.35);
-    EXPECT_DOUBLE_EQ(profiler::firstProfilerFigure(star, Column::LargeMajorAxis), 2.5);
-    EXPECT_DOUBLE_EQ(profiler::firstProfilerFigure(star, Column::SmallMinorAxis), 1.5);
-    EXPECT_DOUBLE_EQ(profiler::firstProfilerFigure(star, Column::MajorAxisAngle), 12.5);
-    // The filter window's radius is the same figure as the table's.
-    EXPECT_DOUBLE_EQ(*an::ui::starFilterValue(star, an::ui::StarFilterField::Radius),
-                     profiler::firstProfilerFigure(star, Column::Radius));
-}
-
-// The second layout's fifteen figures; a figure the star does not have - a Gaussian's exponent, a world coordinate the
-// solution did not give it - shows as "-".
-TEST(StarProfilerFigureTest, TheSecondLayoutsFiguresAndTheirAbsence)
+// The table's fifteen figures; a figure the star does not have - a Gaussian's exponent, a world coordinate the solution
+// did not give it - shows as "-". The filter's full width is the table's.
+TEST(StarProfilerFigureTest, TheFiguresAndTheirAbsence)
 {
     an::DetectedStar star = starAt(10.5, 20.5, 5.0, 4.0, 0.4);
-    using Column = profiler::SecondProfilerColumn;
-    EXPECT_EQ(profiler::secondProfilerFigure(star, nullptr, Column::Beta), std::nullopt);
-    EXPECT_EQ(profiler::secondProfilerFigure(star, nullptr, Column::RightAscension), std::nullopt);
+    using Column = profiler::ProfilerColumn;
+    EXPECT_EQ(profiler::profilerFigure(star, nullptr, Column::Beta), std::nullopt);
+    EXPECT_EQ(profiler::profilerFigure(star, nullptr, Column::RightAscension), std::nullopt);
     EXPECT_EQ(profiler::figureText(std::nullopt, 6), QStringLiteral("-"));
-    EXPECT_DOUBLE_EQ(*profiler::secondProfilerFigure(star, nullptr, Column::Ratio), 0.8);
-    EXPECT_DOUBLE_EQ(*profiler::secondProfilerFigure(star, nullptr, Column::FullWidth), 4.5);
+    EXPECT_DOUBLE_EQ(*profiler::profilerFigure(star, nullptr, Column::Ratio), 0.8);
+    EXPECT_DOUBLE_EQ(*profiler::profilerFigure(star, nullptr, Column::FullWidth), 4.5);
+    EXPECT_DOUBLE_EQ(*an::ui::starFilterValue(star, an::ui::StarFilterField::FullWidth),
+                     *profiler::profilerFigure(star, nullptr, Column::FullWidth));
     star.psf.beta = 2.75;
-    EXPECT_DOUBLE_EQ(*profiler::secondProfilerFigure(star, nullptr, Column::Beta), 2.75);
+    EXPECT_DOUBLE_EQ(*profiler::profilerFigure(star, nullptr, Column::Beta), 2.75);
     const profiler::StarEnrichment enrichment{
         .direction = an::SkyCoordinate{.rightAscensionDegrees = 83.5, .declinationDegrees = 22.0}};
-    EXPECT_DOUBLE_EQ(*profiler::secondProfilerFigure(star, &enrichment, Column::RightAscension), 83.5);
-    EXPECT_DOUBLE_EQ(*profiler::secondProfilerFigure(star, &enrichment, Column::Declination), 22.0);
+    EXPECT_DOUBLE_EQ(*profiler::profilerFigure(star, &enrichment, Column::RightAscension), 83.5);
+    EXPECT_DOUBLE_EQ(*profiler::profilerFigure(star, &enrichment, Column::Declination), 22.0);
     EXPECT_EQ(profiler::figureText(83.5, 6), QStringLiteral("83.500000"));
 }
 
@@ -207,7 +143,7 @@ TEST(StarProfilerFigureTest, AnOrderingIsStableAndPutsTheAbsentLastAscending)
     const an::ui::StarList stars{starAt(1.5, 1.5, 3.0, 3.0, 0.2), starAt(2.5, 2.5, 3.0, 3.0, 0.5),
                                  starAt(3.5, 3.5, 3.0, 3.0, 0.2)};
     const an::ui::StarList brightest =
-        profiler::orderedForFirstProfiler(stars, profiler::FirstProfilerColumn::Intensity, true);
+        profiler::orderedForProfiler(stars, {}, profiler::ProfilerColumn::Amplitude, true);
     ASSERT_EQ(brightest.size(), 3u);
     EXPECT_DOUBLE_EQ(brightest[0].positionX, 2.5);
     EXPECT_DOUBLE_EQ(brightest[1].positionX, 1.5) << "equal figures keep their order";
@@ -218,10 +154,10 @@ TEST(StarProfilerFigureTest, AnOrderingIsStableAndPutsTheAbsentLastAscending)
     enrichment[profiler::starPositionKey(stars[1])].direction =
         an::SkyCoordinate{.rightAscensionDegrees = 10.0, .declinationDegrees = 5.0};
     const an::ui::StarList ascending =
-        profiler::orderedForSecondProfiler(stars, enrichment, profiler::SecondProfilerColumn::RightAscension, false);
+        profiler::orderedForProfiler(stars, enrichment, profiler::ProfilerColumn::RightAscension, false);
     EXPECT_DOUBLE_EQ(ascending[0].positionX, 2.5);
     const an::ui::StarList descending =
-        profiler::orderedForSecondProfiler(stars, enrichment, profiler::SecondProfilerColumn::RightAscension, true);
+        profiler::orderedForProfiler(stars, enrichment, profiler::ProfilerColumn::RightAscension, true);
     EXPECT_DOUBLE_EQ(descending[2].positionX, 2.5);
 
     // Where every star has the figure, a column no engine key covers orders by it: smallest first, then largest first.
@@ -233,24 +169,24 @@ TEST(StarProfilerFigureTest, AnOrderingIsStableAndPutsTheAbsentLastAscending)
             an::SkyCoordinate{.rightAscensionDegrees = rightAscensions[index], .declinationDegrees = 5.0};
     }
     const an::ui::StarList smallest =
-        profiler::orderedForSecondProfiler(stars, placed, profiler::SecondProfilerColumn::RightAscension, false);
+        profiler::orderedForProfiler(stars, placed, profiler::ProfilerColumn::RightAscension, false);
     EXPECT_DOUBLE_EQ(smallest[0].positionX, 2.5);
     EXPECT_DOUBLE_EQ(smallest[1].positionX, 3.5);
     EXPECT_DOUBLE_EQ(smallest[2].positionX, 1.5);
     const an::ui::StarList largest =
-        profiler::orderedForSecondProfiler(stars, placed, profiler::SecondProfilerColumn::RightAscension, true);
+        profiler::orderedForProfiler(stars, placed, profiler::ProfilerColumn::RightAscension, true);
     EXPECT_DOUBLE_EQ(largest[0].positionX, 1.5);
     EXPECT_DOUBLE_EQ(largest[1].positionX, 3.5);
     EXPECT_DOUBLE_EQ(largest[2].positionX, 2.5);
 
     const an::ui::StarList widths{starAt(1.5, 1.5, 4.0, 3.0), starAt(2.5, 2.5, 8.0, 3.0), starAt(3.5, 3.5, 5.0, 3.0)};
     const an::ui::StarList widest =
-        profiler::orderedForFirstProfiler(widths, profiler::FirstProfilerColumn::DeltaRadius, true);
+        profiler::orderedForProfiler(widths, {}, profiler::ProfilerColumn::FullWidthX, true);
     EXPECT_DOUBLE_EQ(widest[0].positionX, 2.5);
     EXPECT_DOUBLE_EQ(widest[1].positionX, 3.5);
     EXPECT_DOUBLE_EQ(widest[2].positionX, 1.5);
     const an::ui::StarList narrowest =
-        profiler::orderedForFirstProfiler(widths, profiler::FirstProfilerColumn::DeltaRadius, false);
+        profiler::orderedForProfiler(widths, {}, profiler::ProfilerColumn::FullWidthX, false);
     EXPECT_DOUBLE_EQ(narrowest[0].positionX, 1.5);
     EXPECT_DOUBLE_EQ(narrowest[2].positionX, 2.5);
 }
@@ -275,9 +211,9 @@ TEST(StarProfilerFigureTest, AnEnrichmentIsFiledUnderTheWholePosition)
 
 // ---- The documents and the coordinate boundary.
 
-// A second-generation document written from a star list and read back gives the same stars at the same positions and
-// the same enrichment: nothing shifts by half a pixel either way, and reading twice converts nothing twice.
-TEST_F(StarProfilerUnitsTest, ASecondGenerationDocumentRoundTripsWithoutAShift)
+// A document written from a star list and read back gives the same stars at the same positions and the same
+// enrichment: nothing shifts by half a pixel either way, and reading twice converts nothing twice.
+TEST_F(StarProfilerUnitsTest, ADocumentRoundTripsWithoutAShift)
 {
     an::DetectedStar first = starAt(100.5, 60.5, 3.2, 2.9, 0.42);
     first.psf.beta = 3.1;
@@ -288,13 +224,12 @@ TEST_F(StarProfilerUnitsTest, ASecondGenerationDocumentRoundTripsWithoutAShift)
         .direction = an::SkyCoordinate{.rightAscensionDegrees = 83.6, .declinationDegrees = 22.1},
         .match = profiler::StarCatalogMatch{
             .identifier = "1001", .magnitudeG = 9.5, .colorIndexBpMinusRp = 0.6, .separationArcseconds = 0.4}};
-    const an::StarProfileV2 header = profiler::secondProfileHeader(
-        profiler::SecondProfilerSettings{}, an::StarFieldSummary{}, profiler::ProfileCatalogFigures{}, 1u);
-    const an::StarProfileFile document = profiler::profileDocument(header, stars, enrichment, true);
-    ASSERT_EQ(document.generation, an::StarProfileGeneration::Version2);
+    const an::StarProfileV2 header = profiler::detectionHeader(profiler::ProfilerSettings{}, an::StarFieldSummary{},
+                                                               profiler::ProfileCatalogFigures{}, 1u);
+    const an::StarProfileV2 document = profiler::profileDocument(header, stars, enrichment, true);
 
     // A Gaussian's exponent is written as minus one, as the format states it.
-    const auto& payload = std::get<an::StarProfileV2>(document.payload);
+    const an::StarProfileV2& payload = document;
     ASSERT_EQ(payload.stars.size(), 2u);
     EXPECT_DOUBLE_EQ(payload.stars[0].psf.beta, 3.1);
     EXPECT_DOUBLE_EQ(payload.stars[1].psf.beta, -1.0);
@@ -307,7 +242,7 @@ TEST_F(StarProfilerUnitsTest, ASecondGenerationDocumentRoundTripsWithoutAShift)
         ASSERT_TRUE(written.hasValue()) << written.status().message();
         for (int pass = 0; pass < 2; ++pass)
         {
-            const an::Result<an::StarProfileFile> read = an::readStarProfileFile(scope.execution(), path.toStdString());
+            const an::Result<an::StarProfileV2> read = an::readStarProfileFile(scope.execution(), path.toStdString());
             ASSERT_TRUE(read.hasValue()) << read.status().message();
             const profiler::LoadedProfile loaded = profiler::loadedProfile(*read);
             ASSERT_EQ(loaded.stars.size(), 2u);
@@ -331,10 +266,10 @@ TEST_F(StarProfilerUnitsTest, ASecondGenerationDocumentRoundTripsWithoutAShift)
     });
 }
 
-// A second-generation document - a star fitted at a pixel's centre stands at its whole coordinate plus one half,
+// A document - a star fitted at a pixel's centre stands at its whole coordinate plus one half,
 // because a fit reads every sample at its pixel's centre - is read where it stands, which is the engine's convention:
 // the reader adds no half pixel.
-TEST(StarProfilerDocumentTest, ASecondGenerationDocumentIsReadInTheEnginesConvention)
+TEST(StarProfilerDocumentTest, ADocumentIsReadInTheEnginesConvention)
 {
     an::StarProfileV2 payload;
     an::StarProfileV2Star star;
@@ -343,46 +278,21 @@ TEST(StarProfilerDocumentTest, ASecondGenerationDocumentIsReadInTheEnginesConven
     star.psf.fullWidthY = 3.0;
     star.astrometry.channel = 0;
     payload.stars.push_back(star);
-    const an::StarProfileFile document{.generation = an::StarProfileGeneration::Version2, .payload = payload};
-    const profiler::LoadedProfile loaded = profiler::loadedProfile(document);
+    const profiler::LoadedProfile loaded = profiler::loadedProfile(payload);
     ASSERT_EQ(loaded.stars.size(), 1u);
     EXPECT_DOUBLE_EQ(loaded.stars[0].positionX, 100.5);
     EXPECT_DOUBLE_EQ(loaded.stars[0].positionY, 60.5);
     // Written again, it stands where it stood.
-    const an::StarProfileFile again = profiler::profileDocument(loaded.header, loaded.stars, loaded.enrichment, false);
-    const auto& written = std::get<an::StarProfileV2>(again.payload);
+    const an::StarProfileV2 written = profiler::profileDocument(loaded.header, loaded.stars, loaded.enrichment, false);
     ASSERT_EQ(written.stars.size(), 1u);
     EXPECT_DOUBLE_EQ(written.stars[0].position.x, 100.5);
     EXPECT_DOUBLE_EQ(written.stars[0].position.y, 60.5);
 }
 
-// A first-generation document carries what the first generation holds: the position as it is, the amplitude as the
-// intensity, and a radius the profile's readers - the profiled recombination among them - paint the star at its own
-// full width with.
-TEST(StarProfilerDocumentTest, AFirstGenerationStarIsReadBackAtItsPositionAndWidth)
-{
-    const an::DetectedStar star = starAt(31.5, 44.5, 3.0, 3.0, 0.35);
-    const an::StarProfileV1Star record = profiler::firstProfileStar(star);
-    EXPECT_DOUBLE_EQ(record.x, 31.5);
-    EXPECT_DOUBLE_EQ(record.y, 44.5);
-    EXPECT_DOUBLE_EQ(record.intensity, 0.35);
-    an::StarProfileV1 header = profiler::firstProfileHeader(profiler::FirstProfilerSettings{.detectionThreshold = 0.15},
-                                                            an::StarFieldSummary{});
-    EXPECT_DOUBLE_EQ(header.parameters.detectionThreshold, 0.15);
-    const an::StarProfileFile document = profiler::profileDocument(header, an::ui::StarList{star}, {}, false);
-    ASSERT_EQ(document.generation, an::StarProfileGeneration::Version1);
-    const an::ui::StarList read = process_utils::starsOfProfile(document);
-    ASSERT_EQ(read.size(), 1u);
-    EXPECT_DOUBLE_EQ(read[0].positionX, 31.5);
-    EXPECT_DOUBLE_EQ(read[0].positionY, 44.5);
-    EXPECT_DOUBLE_EQ(read[0].psf.fullWidthX, 3.0) << "the star is read back with the width it was written with";
-    EXPECT_DOUBLE_EQ(read[0].psf.amplitude, 0.35);
-}
-
 // ---- The detector.
 
 // The one detector finds every planted star of a field at its engine pixel coordinate, its amplitude a fraction of
-// full scale, with both layouts' requests.
+// full scale, with the dialog's defaults.
 TEST_F(StarProfilerUnitsTest, TheDetectorFindsEveryPlantedStarWhereItIs)
 {
     const StarField field = makeStarField();
@@ -392,23 +302,19 @@ TEST_F(StarProfilerUnitsTest, TheDetectorFindsEveryPlantedStarWhereItIs)
     an::Result<an::consumer::AssetReadLease> lease = asset->read();
     ASSERT_TRUE(lease.hasValue());
     underScope(session(), [&](const an::ui::ExecutionScope& scope) {
-        for (const an::StarDetectionRequest& request :
-             {profiler::secondProfilerDetection(profiler::SecondProfilerSettings{}),
-              profiler::firstProfilerDetection(profiler::FirstProfilerSettings{})})
+        const an::StarDetectionRequest request = profiler::profilerDetection(profiler::ProfilerSettings{});
+        an::Result<profiler::ProfileDetection> detection =
+            profiler::detectProfileStars(scope, an::ui::ProcessSource::of(*lease), request, false);
+        ASSERT_TRUE(detection.hasValue()) << detection.status().message();
+        EXPECT_EQ(plantedStarsFound(field, detection->stars, 0.1), field.stars.size());
+        for (const an::DetectedStar& star : detection->stars)
         {
-            an::Result<profiler::ProfileDetection> detection =
-                profiler::detectProfileStars(scope, an::ui::ProcessSource::of(*lease), request, false);
-            ASSERT_TRUE(detection.hasValue()) << detection.status().message();
-            EXPECT_EQ(plantedStarsFound(field, detection->stars, 0.1), field.stars.size());
-            for (const an::DetectedStar& star : detection->stars)
-            {
-                const NearestStar nearest = nearestPlanted(field, star.positionX, star.positionY);
-                ASSERT_NE(nearest.star, nullptr);
-                EXPECT_LT(nearest.distance, 0.1) << "a detection away from every planted star";
-                EXPECT_DOUBLE_EQ(star.psf.saturationLevel, 1.0) << "full scale is one: the image is read in fractions";
-                EXPECT_NEAR(star.psf.amplitude, nearest.star->amplitude, 0.03);
-                EXPECT_NEAR(star.psf.fullWidthX, nearest.star->sigma * an::kGaussianFullWidthPerSigma, 0.25);
-            }
+            const NearestStar nearest = nearestPlanted(field, star.positionX, star.positionY);
+            ASSERT_NE(nearest.star, nullptr);
+            EXPECT_LT(nearest.distance, 0.1) << "a detection away from every planted star";
+            EXPECT_DOUBLE_EQ(star.psf.saturationLevel, 1.0) << "full scale is one: the image is read in fractions";
+            EXPECT_NEAR(star.psf.amplitude, nearest.star->amplitude, 0.03);
+            EXPECT_NEAR(star.psf.fullWidthX, nearest.star->sigma * an::kGaussianFullWidthPerSigma, 0.25);
         }
     });
 }
@@ -427,7 +333,7 @@ TEST_F(StarProfilerUnitsTest, ASampleThatHoldsNoNumberIsLeftOut)
         ASSERT_TRUE(lease.hasValue());
         underScope(session(), [&](const an::ui::ExecutionScope& scope) {
             an::Result<profiler::ProfileDetection> detection = profiler::detectProfileStars(
-                scope, an::ui::ProcessSource::of(*lease), profiler::secondProfilerDetection({}), false);
+                scope, an::ui::ProcessSource::of(*lease), profiler::profilerDetection({}), false);
             ASSERT_TRUE(detection.hasValue()) << detection.status().message();
             unspoiled.assign(detection->stars.begin(), detection->stars.end());
         });
@@ -454,7 +360,7 @@ TEST_F(StarProfilerUnitsTest, ASampleThatHoldsNoNumberIsLeftOut)
     ASSERT_TRUE(lease.hasValue());
     underScope(session(), [&](const an::ui::ExecutionScope& scope) {
         an::Result<profiler::ProfileDetection> detection = profiler::detectProfileStars(
-            scope, an::ui::ProcessSource::of(*lease), profiler::secondProfilerDetection({}), false);
+            scope, an::ui::ProcessSource::of(*lease), profiler::profilerDetection({}), false);
         ASSERT_TRUE(detection.hasValue()) << detection.status().message();
         EXPECT_EQ(plantedStarsFound(field, detection->stars, 0.1), field.stars.size());
         // Nothing is found at a spoiled sample, and nothing found without them is lost or moved.
@@ -582,21 +488,19 @@ struct WrittenStar
     QJsonObject record;
 };
 
-/// The stars of a profile file, as written: a first-generation star's `x` and `y`, a second-generation star's `xpos`
-/// and `ypos`.
+/// The stars of a profile file, as written: each star's `xpos` and `ypos`.
 [[nodiscard]] std::vector<WrittenStar> writtenStars(const QString& path)
 {
     QFile file(path);
     EXPECT_TRUE(file.open(QIODevice::ReadOnly));
     const QJsonObject profile =
         QJsonDocument::fromJson(file.readAll()).object().value(QStringLiteral("stars_profile")).toObject();
-    const bool first = profile.value(QStringLiteral("engine")).toString() == QStringLiteral("v1");
     std::vector<WrittenStar> stars;
     for (const auto& value : profile.value(QStringLiteral("stars")).toArray())
     {
         const QJsonObject record = value.toObject();
-        stars.push_back(WrittenStar{.x = record.value(first ? QStringLiteral("x") : QStringLiteral("xpos")).toDouble(),
-                                    .y = record.value(first ? QStringLiteral("y") : QStringLiteral("ypos")).toDouble(),
+        stars.push_back(WrittenStar{.x = record.value(QStringLiteral("xpos")).toDouble(),
+                                    .y = record.value(QStringLiteral("ypos")).toDouble(),
                                     .record = record});
     }
     return stars;
@@ -660,72 +564,15 @@ struct PlantedAgreement
     return agreement;
 }
 
-// A first profiler's document written by the engine's writer over a field's planted stars is read by the readers the
-// product uses - the window's and the profiled recombination's - with every star where the document puts it: the
-// importer's declared conversion is none, so nothing moves, the second read is the first, and the stars stand on the
-// planted ones, which they would miss by half a pixel had this reader shifted them.
-TEST_F(StarProfilerUnitsTest, AFirstProfilersDocumentIsReadWhereItsStarsStand)
-{
-    const StarField field = makeStarField();
-    const QString path =
-        writtenProfile(QStringLiteral("planted.anspv1"), plantedProfile(an::StarProfileGeneration::Version1, field));
-    ASSERT_FALSE(path.isEmpty()) << "the profile could not be written";
-    const std::vector<WrittenStar> written = writtenStars(path);
-    ASSERT_EQ(written.size(), field.stars.size());
-    ASSERT_FALSE(written.empty());
-
-    underScope(session(), [&](const an::ui::ExecutionScope& scope) {
-        for (int pass = 0; pass < 2; ++pass)
-        {
-            const an::Result<an::StarProfileFile> read = an::readStarProfileFile(scope.execution(), path.toStdString());
-            ASSERT_TRUE(read.hasValue()) << read.status().message();
-            ASSERT_EQ(read->generation, an::StarProfileGeneration::Version1);
-            const auto& payload = std::get<an::StarProfileV1>(read->payload);
-            EXPECT_DOUBLE_EQ(payload.parameters.detectionThreshold, 0.1);
-            EXPECT_DOUBLE_EQ(payload.parameters.roundnessTolerance, 2.0);
-            EXPECT_DOUBLE_EQ(payload.parameters.minimumSize, 2.0);
-            EXPECT_DOUBLE_EQ(payload.parameters.maximumSize, 25.0);
-            EXPECT_FALSE(payload.manuallyEdited);
-
-            const profiler::LoadedProfile loaded = profiler::loadedProfile(*read);
-            const an::Result<an::ui::StarList> recombination =
-                process_utils::readProfileStars(scope.execution(), path.toStdString());
-            ASSERT_TRUE(recombination.hasValue()) << recombination.status().message();
-            for (const an::ui::StarList* stars :
-                 std::array<const an::ui::StarList*, 2u>{&loaded.stars, &*recombination})
-            {
-                ASSERT_EQ(stars->size(), written.size());
-                for (std::size_t index = 0u; index < written.size(); ++index)
-                {
-                    const an::DetectedStar& star = (*stars)[index];
-                    EXPECT_DOUBLE_EQ(star.positionX, written[index].x) << index;
-                    EXPECT_DOUBLE_EQ(star.positionY, written[index].y) << index;
-                    EXPECT_DOUBLE_EQ(star.psf.amplitude,
-                                     written[index].record.value(QStringLiteral("intensity")).toDouble());
-                    // A first-generation star is painted at its radius, four full widths across.
-                    EXPECT_DOUBLE_EQ(star.psf.fullWidthX,
-                                     written[index].record.value(QStringLiteral("radius")).toDouble() / 2.0);
-                }
-            }
-
-            const PlantedAgreement agreement = agreementWithPlanted(loaded.stars, plantedPositions(field), 1.0);
-            EXPECT_EQ(agreement.matched, field.stars.size());
-            EXPECT_LT(agreement.medianDistance, 1.0e-9);
-            EXPECT_LT(std::abs(agreement.meanX), 1.0e-9) << "the stars sit off the planted ones";
-            EXPECT_LT(std::abs(agreement.meanY), 1.0e-9) << "the stars sit off the planted ones";
-        }
-    });
-}
-
-// A second profiler's document written by the engine's writer over a field's planted stars is read field for field by
-// the same readers, every fitted position as the document states it: a fit samples each pixel at its centre, so its
+// A profiler's document written by the engine's writer over a field's planted stars is read field for field by the
+// readers the product uses - the window's and the profiled recombination's - every fitted position as the document
+// states it: a fit samples each pixel at its centre, so its
 // positions are the engine's convention already, and a read that added half a pixel would put no star within a
 // hundredth of a pixel of its planted position.
-TEST_F(StarProfilerUnitsTest, ASecondProfilersDocumentIsReadWhereItsStarsStand)
+TEST_F(StarProfilerUnitsTest, AProfilersDocumentIsReadWhereItsStarsStand)
 {
     const StarField field = makeStarField();
-    const QString path =
-        writtenProfile(QStringLiteral("planted.anspv2"), plantedProfile(an::StarProfileGeneration::Version2, field));
+    const QString path = writtenProfile(QStringLiteral("planted.anspv2"), plantedProfile(field));
     ASSERT_FALSE(path.isEmpty()) << "the profile could not be written";
     const std::vector<WrittenStar> written = writtenStars(path);
     ASSERT_EQ(written.size(), field.stars.size());
@@ -734,10 +581,9 @@ TEST_F(StarProfilerUnitsTest, ASecondProfilersDocumentIsReadWhereItsStarsStand)
     underScope(session(), [&](const an::ui::ExecutionScope& scope) {
         for (int pass = 0; pass < 2; ++pass)
         {
-            const an::Result<an::StarProfileFile> read = an::readStarProfileFile(scope.execution(), path.toStdString());
+            const an::Result<an::StarProfileV2> read = an::readStarProfileFile(scope.execution(), path.toStdString());
             ASSERT_TRUE(read.hasValue()) << read.status().message();
-            ASSERT_EQ(read->generation, an::StarProfileGeneration::Version2);
-            const auto& payload = std::get<an::StarProfileV2>(read->payload);
+            const an::StarProfileV2& payload = *read;
             EXPECT_EQ(payload.parameters.radius, 5);
             EXPECT_DOUBLE_EQ(payload.parameters.sigma, 1.0);
             EXPECT_DOUBLE_EQ(payload.parameters.roundness, 0.5);

@@ -135,7 +135,6 @@ sharpening_enhancement.actionTighten_Edges | TightenEdgesProcess | ImageRTPrevie
 filters.actionCosmetic_Correction_Filter | CosmeticCorrectionProcess | ImageRTPreviewControl | row: controls, preview | checkbox, preview pane, opens on | Apply, Close, Reset | 1 | yes | - | resizable | - | -
 filters.actionBanding_Reduction_Filter | BandingReductionProcess | ImageRTPreviewControl | row: controls, preview | checkbox, preview pane, opens on | Apply, Close, Reset | 1 | yes | - | resizable | - | -
 filters.actionBilateral_Filter | BilateralFilterProcess | ImageRTPreviewControl | row: controls, preview | checkbox, preview pane, opens on | Apply, Close, Reset | 1 | yes | - | resizable | - | -
-star_object.actionStar_Profiler_v1 | StarProfilerProcessV1 | ImageProcessControl | - | - | Close | - | - | - | resizable | stars | -
 star_object.actionStar_Profiler_v2 | StarProfilerProcessV2 | ImageProcessControl | - | - | Close | - | - | - | resizable | stars | -
 tone_brightness.actionStatistical_Stretch | StatisticalStretch | ImageRTPreviewControl | splitter: controls, preview | checkbox, preview pane, opens on | Apply, Close, Reset | 1 | - | - | resizable | - | -
 sharpening_enhancement.actionUnsharp_Mask | UnsharpMaskProcess | ImageRTPreviewControl | splitter: controls, preview | checkbox, preview pane, opens on | Apply, Close, Reset | 1 | yes | - | resizable | - | -

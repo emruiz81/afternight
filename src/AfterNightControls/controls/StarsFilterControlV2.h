@@ -11,8 +11,8 @@
 #include "StarsFilterWindow.h"
 #include "controls/QSliderSpinBox.h"
 
-// The stars-filter window of its star profiler: its layout offers magnitude and the two full widths - the instrumental
-// magnitude, brightest first, and the major and minor full widths.
+// The star profiler's stars-filter window: its layout offers the instrumental magnitude, brightest first, the mean full
+// width - a star's size whatever its shape - and the major and minor full widths.
 class AFTERNIGHTCONTROLS_API StarsFilterControlV2 : public StarsFilterWindow
 {
 public:
@@ -26,6 +26,8 @@ public:
 private:
     QSliderDoubleSpinBoxUPtr magMinControl;
     QSliderDoubleSpinBoxUPtr magMaxControl;
+    QSliderDoubleSpinBoxUPtr fwhmMinControl;
+    QSliderDoubleSpinBoxUPtr fwhmMaxControl;
     QSliderDoubleSpinBoxUPtr fwhmxMinControl;
     QSliderDoubleSpinBoxUPtr fwhmxMaxControl;
     QSliderDoubleSpinBoxUPtr fwhmyMinControl;

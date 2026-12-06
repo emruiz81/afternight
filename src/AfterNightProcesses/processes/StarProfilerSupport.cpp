@@ -2,8 +2,8 @@
 // SPDX-FileCopyrightText: 2026 Ezequiel Ruiz
 
 /// @file
-/// The detector both star-profiler layouts run, the catalog enrichment of the second, the figures their tables show and
-/// order by, and the documents they write and read.
+/// The detector the star profiler runs, the catalog enrichment of its stars, the figures its table shows and orders by,
+/// and the documents it writes and reads.
 
 #include "stdafx.hpp"
 
@@ -26,13 +26,11 @@
 #include <cmath>
 #include <limits>
 #include <utility>
-#include <variant>
 
 namespace
 {
 
-using an::ui::processes::FirstProfilerColumn;
-using an::ui::processes::SecondProfilerColumn;
+using an::ui::processes::ProfilerColumn;
 using an::ui::processes::StarEnrichment;
 using an::ui::processes::StarEnrichmentTable;
 
@@ -40,12 +38,6 @@ using an::ui::processes::StarEnrichmentTable;
 {
     return an::Status::failure(code, an::StatusDetail{.message = std::move(message)});
 }
-
-/// The smallest axis ratio the first layout's search admits: its roundness tolerance holds a star's shape instead.
-constexpr double kFirstProfilerMinimumRoundness = 0.01;
-
-/// The first layout's relation of its mean radius to its radius, for the column that shows it.
-constexpr double kFirstProfilerMeanRadiusPerRadius = 1.5 / 2.35;
 
 /// The description a star search reads its samples under: the image's, restated in the working representation and in
 /// the normalized linear domain every image is measured in.
@@ -72,70 +64,39 @@ constexpr double kFirstProfilerMeanRadiusPerRadius = 1.5 / 2.35;
     return refusal(an::ErrorCode::InvalidArgument, "the image cannot be described for a star search");
 }
 
-/// The engine's ordering key for a first-layout column, or nothing for a column ordered by its own figure.
-[[nodiscard]] std::optional<an::StarSortKey> engineKeyOf(const FirstProfilerColumn column) noexcept
+/// The engine's ordering key for a column, or nothing for a column a catalog gives.
+[[nodiscard]] std::optional<an::StarSortKey> engineKeyOf(const ProfilerColumn column) noexcept
 {
     switch (column)
     {
-    case FirstProfilerColumn::X:
+    case ProfilerColumn::X:
         return an::StarSortKey::PositionX;
-    case FirstProfilerColumn::Y:
+    case ProfilerColumn::Y:
         return an::StarSortKey::PositionY;
-    case FirstProfilerColumn::Intensity:
-        return an::StarSortKey::Amplitude;
-    case FirstProfilerColumn::Quality:
-        return an::StarSortKey::Circularity;
-    case FirstProfilerColumn::Radius:
-    case FirstProfilerColumn::MeanRadius:
-        return an::StarSortKey::MeanFullWidth;
-    case FirstProfilerColumn::LargeMajorAxis:
-    case FirstProfilerColumn::SmallMajorAxis:
-        return an::StarSortKey::FullWidthX;
-    case FirstProfilerColumn::LargeMinorAxis:
-    case FirstProfilerColumn::SmallMinorAxis:
-        return an::StarSortKey::FullWidthY;
-    case FirstProfilerColumn::MajorAxisAngle:
-        return an::StarSortKey::Angle;
-    case FirstProfilerColumn::Percentage:
-    case FirstProfilerColumn::DeltaRadius:
-    default:
-        return std::nullopt;
-    }
-}
-
-/// The engine's ordering key for a second-layout column, or nothing for a column a catalog gives.
-[[nodiscard]] std::optional<an::StarSortKey> engineKeyOf(const SecondProfilerColumn column) noexcept
-{
-    switch (column)
-    {
-    case SecondProfilerColumn::X:
-        return an::StarSortKey::PositionX;
-    case SecondProfilerColumn::Y:
-        return an::StarSortKey::PositionY;
-    case SecondProfilerColumn::Magnitude:
+    case ProfilerColumn::Magnitude:
         return an::StarSortKey::InstrumentalMagnitude;
-    case SecondProfilerColumn::FullWidthX:
+    case ProfilerColumn::FullWidthX:
         return an::StarSortKey::FullWidthX;
-    case SecondProfilerColumn::FullWidthY:
+    case ProfilerColumn::FullWidthY:
         return an::StarSortKey::FullWidthY;
-    case SecondProfilerColumn::Angle:
+    case ProfilerColumn::Angle:
         return an::StarSortKey::Angle;
-    case SecondProfilerColumn::Background:
+    case ProfilerColumn::Background:
         return an::StarSortKey::Background;
-    case SecondProfilerColumn::Amplitude:
+    case ProfilerColumn::Amplitude:
         return an::StarSortKey::Amplitude;
-    case SecondProfilerColumn::Beta:
+    case ProfilerColumn::Beta:
         return an::StarSortKey::Beta;
-    case SecondProfilerColumn::Ratio:
+    case ProfilerColumn::Ratio:
         return an::StarSortKey::Roundness;
-    case SecondProfilerColumn::ResidualRootMeanSquare:
+    case ProfilerColumn::ResidualRootMeanSquare:
         return an::StarSortKey::ResidualRootMeanSquare;
-    case SecondProfilerColumn::FullWidth:
+    case ProfilerColumn::FullWidth:
         return an::StarSortKey::MeanFullWidth;
-    case SecondProfilerColumn::Circularity:
+    case ProfilerColumn::Circularity:
         return an::StarSortKey::Circularity;
-    case SecondProfilerColumn::RightAscension:
-    case SecondProfilerColumn::Declination:
+    case ProfilerColumn::RightAscension:
+    case ProfilerColumn::Declination:
     default:
         return std::nullopt;
     }
@@ -189,33 +150,9 @@ void orderByEngineKey(an::ui::StarList& stars, const an::StarSortKey key, const 
 namespace an::ui::processes
 {
 
-// ---- What each layout asks for.
+// ---- What the dialog asks for.
 
-an::StarDetectionRequest firstProfilerDetection(const FirstProfilerSettings& settings) noexcept
-{
-    an::StarDetectionRequest request;
-    request.minimumRoundness = kFirstProfilerMinimumRoundness;
-    request.maximumRoundness = 1.0;
-    // The first layout keeps a star whose peak stands the threshold above the sky; the fitted amplitude is that height.
-    request.minimumAmplitude = (std::max)(settings.detectionThreshold, 0.0);
-    request.maximumAmplitude = (std::numeric_limits<double>::max)();
-    request.model = an::PsfModel::Gaussian;
-    return request;
-}
-
-bool firstProfilerKeeps(const an::DetectedStar& star, const FirstProfilerSettings& settings) noexcept
-{
-    const double sigmaX = star.psf.fullWidthX / an::kGaussianFullWidthPerSigma;
-    const double sigmaY = star.psf.fullWidthY / an::kGaussianFullWidthPerSigma;
-    if (!(std::abs(sigmaX - sigmaY) < settings.roundnessTolerance))
-    {
-        return false;
-    }
-    const double size = star.metrics.meanFullWidth;
-    return size >= static_cast<double>(settings.minimumSize) && size <= static_cast<double>(settings.maximumSize);
-}
-
-an::StarDetectionRequest secondProfilerDetection(const SecondProfilerSettings& settings) noexcept
+an::StarDetectionRequest profilerDetection(const ProfilerSettings& settings) noexcept
 {
     an::StarDetectionRequest request;
     request.searchRadius = static_cast<std::uint32_t>((std::max)(settings.radius, 1));
@@ -450,82 +387,48 @@ const StarEnrichment* enrichmentOf(const StarEnrichmentTable& table, const an::D
 
 // ---- The tables.
 
-double firstProfilerFigure(const an::DetectedStar& star, const FirstProfilerColumn column) noexcept
-{
-    const double radius = star.metrics.meanFullWidth / 2.0;
-    switch (column)
-    {
-    case FirstProfilerColumn::X:
-        return star.positionX;
-    case FirstProfilerColumn::Y:
-        return star.positionY;
-    case FirstProfilerColumn::Intensity:
-        return star.psf.amplitude;
-    case FirstProfilerColumn::Percentage:
-        return 1.0;
-    case FirstProfilerColumn::DeltaRadius:
-        return std::abs(star.psf.fullWidthX - star.psf.fullWidthY) / 2.0;
-    case FirstProfilerColumn::Quality:
-        return star.metrics.circularity;
-    case FirstProfilerColumn::Radius:
-        return radius;
-    case FirstProfilerColumn::MeanRadius:
-        return radius * kFirstProfilerMeanRadiusPerRadius;
-    case FirstProfilerColumn::LargeMajorAxis:
-    case FirstProfilerColumn::SmallMajorAxis:
-        return star.psf.fullWidthX / 2.0;
-    case FirstProfilerColumn::LargeMinorAxis:
-    case FirstProfilerColumn::SmallMinorAxis:
-        return star.psf.fullWidthY / 2.0;
-    case FirstProfilerColumn::MajorAxisAngle:
-        return star.psf.angleDegrees;
-    default:
-        return 0.0;
-    }
-}
-
-std::optional<double> secondProfilerFigure(const an::DetectedStar& star, const StarEnrichment* enrichment,
-                                           const SecondProfilerColumn column) noexcept
+std::optional<double> profilerFigure(const an::DetectedStar& star, const StarEnrichment* enrichment,
+                                     const ProfilerColumn column) noexcept
 {
     switch (column)
     {
-    case SecondProfilerColumn::X:
+    case ProfilerColumn::X:
         return star.positionX;
-    case SecondProfilerColumn::Y:
+    case ProfilerColumn::Y:
         return star.positionY;
-    case SecondProfilerColumn::Magnitude:
+    case ProfilerColumn::Magnitude:
         return star.instrumentalMagnitude;
-    case SecondProfilerColumn::FullWidthX:
+    case ProfilerColumn::FullWidthX:
         return star.psf.fullWidthX;
-    case SecondProfilerColumn::FullWidthY:
+    case ProfilerColumn::FullWidthY:
         return star.psf.fullWidthY;
-    case SecondProfilerColumn::RightAscension:
+    case ProfilerColumn::RightAscension:
         if (enrichment != nullptr && enrichment->direction.has_value())
         {
             return enrichment->direction->rightAscensionDegrees;
         }
         return std::nullopt;
-    case SecondProfilerColumn::Declination:
+    case ProfilerColumn::Declination:
         if (enrichment != nullptr && enrichment->direction.has_value())
         {
             return enrichment->direction->declinationDegrees;
         }
         return std::nullopt;
-    case SecondProfilerColumn::Angle:
+    case ProfilerColumn::Angle:
         return star.psf.angleDegrees;
-    case SecondProfilerColumn::Background:
+    case ProfilerColumn::Background:
         return star.psf.background;
-    case SecondProfilerColumn::Amplitude:
+    case ProfilerColumn::Amplitude:
         return star.psf.amplitude;
-    case SecondProfilerColumn::Beta:
+    case ProfilerColumn::Beta:
         return star.psf.beta;
-    case SecondProfilerColumn::Ratio:
+    case ProfilerColumn::Ratio:
         return star.metrics.roundness;
-    case SecondProfilerColumn::ResidualRootMeanSquare:
+    case ProfilerColumn::ResidualRootMeanSquare:
         return star.psf.residualRootMeanSquare;
-    case SecondProfilerColumn::FullWidth:
+    case ProfilerColumn::FullWidth:
         return star.metrics.meanFullWidth;
-    case SecondProfilerColumn::Circularity:
+    case ProfilerColumn::Circularity:
         return star.metrics.circularity;
     default:
         return std::nullopt;
@@ -541,22 +444,8 @@ QString figureText(const std::optional<double> figure, const int decimals)
     return QString::number(*figure, 'f', decimals);
 }
 
-an::ui::StarList orderedForFirstProfiler(an::ui::StarList stars, const FirstProfilerColumn column,
-                                         const bool descending)
-{
-    if (const std::optional<an::StarSortKey> key = engineKeyOf(column); key.has_value())
-    {
-        orderByEngineKey(stars, *key, descending);
-        return stars;
-    }
-    orderByFigure(stars, descending, [column](const an::DetectedStar& star) -> std::optional<double> {
-        return firstProfilerFigure(star, column);
-    });
-    return stars;
-}
-
-an::ui::StarList orderedForSecondProfiler(an::ui::StarList stars, const StarEnrichmentTable& enrichment,
-                                          const SecondProfilerColumn column, const bool descending)
+an::ui::StarList orderedForProfiler(an::ui::StarList stars, const StarEnrichmentTable& enrichment,
+                                    const ProfilerColumn column, const bool descending)
 {
     if (const std::optional<an::StarSortKey> key = engineKeyOf(column); key.has_value())
     {
@@ -564,29 +453,15 @@ an::ui::StarList orderedForSecondProfiler(an::ui::StarList stars, const StarEnri
         return stars;
     }
     orderByFigure(stars, descending, [&enrichment, column](const an::DetectedStar& star) {
-        return secondProfilerFigure(star, enrichmentOf(enrichment, star), column);
+        return profilerFigure(star, enrichmentOf(enrichment, star), column);
     });
     return stars;
 }
 
 // ---- The documents.
 
-an::StarProfileV1 firstProfileHeader(const FirstProfilerSettings& settings, const an::StarFieldSummary& summary)
-{
-    an::StarProfileV1 header;
-    header.parameters.detectionThreshold = settings.detectionThreshold;
-    header.parameters.roundnessTolerance = settings.roundnessTolerance;
-    header.parameters.minimumSize = static_cast<double>(settings.minimumSize);
-    header.parameters.maximumSize = static_cast<double>(settings.maximumSize);
-    header.global.fullWidth = summary.medianFullWidth.value_or(0.0);
-    header.global.quality = summary.quality.value_or(0.0);
-    header.global.background = summary.channel.background;
-    header.global.backgroundNoise = summary.channel.backgroundNoise;
-    return header;
-}
-
-an::StarProfileV2 secondProfileHeader(const SecondProfilerSettings& settings, const an::StarFieldSummary& summary,
-                                      const ProfileCatalogFigures& figures, const std::uint32_t channelCount)
+an::StarProfileV2 detectionHeader(const ProfilerSettings& settings, const an::StarFieldSummary& summary,
+                                  const ProfileCatalogFigures& figures, const std::uint32_t channelCount)
 {
     an::StarProfileV2 header;
     header.parameters.radius = settings.radius;
@@ -621,27 +496,7 @@ an::StarProfileV2 secondProfileHeader(const SecondProfilerSettings& settings, co
     return header;
 }
 
-an::StarProfileV1Star firstProfileStar(const an::DetectedStar& star) noexcept
-{
-    an::StarProfileV1Star record;
-    record.intensity = star.psf.amplitude;
-    record.percentage = firstProfilerFigure(star, FirstProfilerColumn::Percentage);
-    record.deltaRadius = firstProfilerFigure(star, FirstProfilerColumn::DeltaRadius);
-    record.quality = star.metrics.circularity;
-    // A profile's readers paint a first-generation star at half its radius's full width.
-    record.radius = 2.0 * star.metrics.meanFullWidth;
-    record.meanRadius = record.radius * kFirstProfilerMeanRadiusPerRadius;
-    record.x = star.positionX;
-    record.y = star.positionY;
-    record.largeMajorAxis = firstProfilerFigure(star, FirstProfilerColumn::LargeMajorAxis);
-    record.smallMajorAxis = firstProfilerFigure(star, FirstProfilerColumn::SmallMajorAxis);
-    record.largeMinorAxis = firstProfilerFigure(star, FirstProfilerColumn::LargeMinorAxis);
-    record.smallMinorAxis = firstProfilerFigure(star, FirstProfilerColumn::SmallMinorAxis);
-    record.majorAxisAngle = star.psf.angleDegrees;
-    return record;
-}
-
-an::StarProfileV2Star secondProfileStar(const an::DetectedStar& star, const StarEnrichment* enrichment)
+an::StarProfileV2Star profileStar(const an::DetectedStar& star, const StarEnrichment* enrichment)
 {
     an::StarProfileV2Star record;
     record.psf.background = star.psf.background;
@@ -697,73 +552,53 @@ an::StarProfileV2Star secondProfileStar(const an::DetectedStar& star, const Star
     return record;
 }
 
-an::StarProfileFile profileDocument(an::StarProfilePayload header, const std::span<const an::DetectedStar> stars,
-                                    const StarEnrichmentTable& enrichment, const bool manuallyEdited)
+an::StarProfileV2 profileDocument(an::StarProfileV2 header, const std::span<const an::DetectedStar> stars,
+                                  const StarEnrichmentTable& enrichment, const bool manuallyEdited)
 {
-    an::StarProfileFile document;
-    if (auto* first = std::get_if<an::StarProfileV1>(&header); first != nullptr)
+    header.stars.clear();
+    header.stars.reserve(stars.size());
+    for (const an::DetectedStar& star : stars)
     {
-        first->stars.clear();
-        first->stars.reserve(stars.size());
-        for (const an::DetectedStar& star : stars)
-        {
-            first->stars.push_back(firstProfileStar(star));
-        }
-        first->manuallyEdited = manuallyEdited;
-        document.generation = an::StarProfileGeneration::Version1;
+        header.stars.push_back(profileStar(star, enrichmentOf(enrichment, star)));
     }
-    else if (auto* second = std::get_if<an::StarProfileV2>(&header); second != nullptr)
-    {
-        second->stars.clear();
-        second->stars.reserve(stars.size());
-        for (const an::DetectedStar& star : stars)
-        {
-            second->stars.push_back(secondProfileStar(star, enrichmentOf(enrichment, star)));
-        }
-        second->manuallyEdited = manuallyEdited;
-        second->global.catalogMatchedCount = static_cast<std::uint64_t>(
-            std::count_if(second->stars.begin(), second->stars.end(),
-                          [](const an::StarProfileV2Star& record) { return record.astrometry.hasCatalogMatch; }));
-        document.generation = an::StarProfileGeneration::Version2;
-    }
-    document.payload = std::move(header);
-    return document;
+    header.manuallyEdited = manuallyEdited;
+    header.global.catalogMatchedCount = static_cast<std::uint64_t>(
+        std::count_if(header.stars.begin(), header.stars.end(),
+                      [](const an::StarProfileV2Star& record) { return record.astrometry.hasCatalogMatch; }));
+    return header;
 }
 
-LoadedProfile loadedProfile(const an::StarProfileFile& document)
+LoadedProfile loadedProfile(const an::StarProfileV2& document)
 {
     LoadedProfile loaded;
     // The positions are read as the document states them, in engine pixel coordinates.
     loaded.stars = process_utils::starsOfProfile(document);
-    loaded.header = document.payload;
-    if (const auto* second = std::get_if<an::StarProfileV2>(&document.payload); second != nullptr)
+    loaded.header = document;
+    const std::size_t count = (std::min)(document.stars.size(), loaded.stars.size());
+    for (std::size_t index = 0u; index < count; ++index)
     {
-        const std::size_t count = (std::min)(second->stars.size(), loaded.stars.size());
-        for (std::size_t index = 0u; index < count; ++index)
+        const an::StarProfileV2Star& record = document.stars[index];
+        StarEnrichment enrichment;
+        if (record.astrometry.hasWorldCoordinates)
         {
-            const an::StarProfileV2Star& record = second->stars[index];
-            StarEnrichment enrichment;
-            if (record.astrometry.hasWorldCoordinates)
-            {
-                enrichment.direction = an::SkyCoordinate{.rightAscensionDegrees = record.astrometry.rightAscension,
-                                                         .declinationDegrees = record.astrometry.declination};
-            }
-            if (record.astrometry.hasCatalogMatch)
-            {
-                StarCatalogMatch match;
-                match.identifier = record.astrometry.catalogId;
-                match.magnitudeG = record.astrometry.catalogMagnitudeG;
-                match.colorIndexBpMinusRp = record.astrometry.colorIndexBpRp;
-                match.separationArcseconds = record.astrometry.matchSeparationArcseconds;
-                enrichment.match = std::move(match);
-            }
-            if (enrichment.direction.has_value() || enrichment.match.has_value())
-            {
-                loaded.enrichment.insert_or_assign(starPositionKey(loaded.stars[index]), std::move(enrichment));
-            }
+            enrichment.direction = an::SkyCoordinate{.rightAscensionDegrees = record.astrometry.rightAscension,
+                                                     .declinationDegrees = record.astrometry.declination};
+        }
+        if (record.astrometry.hasCatalogMatch)
+        {
+            StarCatalogMatch match;
+            match.identifier = record.astrometry.catalogId;
+            match.magnitudeG = record.astrometry.catalogMagnitudeG;
+            match.colorIndexBpMinusRp = record.astrometry.colorIndexBpRp;
+            match.separationArcseconds = record.astrometry.matchSeparationArcseconds;
+            enrichment.match = std::move(match);
+        }
+        if (enrichment.direction.has_value() || enrichment.match.has_value())
+        {
+            loaded.enrichment.insert_or_assign(starPositionKey(loaded.stars[index]), std::move(enrichment));
         }
     }
-    std::visit([](auto& payload) { payload.stars.clear(); }, loaded.header);
+    loaded.header.stars.clear();
     return loaded;
 }
 

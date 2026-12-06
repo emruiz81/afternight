@@ -2,8 +2,7 @@
 kind: process
 stage: register
 menu:
-  - Process > Star Processing > Star Profiler v1
-  - Process > Star Processing > Star Profiler v2
+  - Process > Star Processing > Star Profiler
 summary: >-
   Finds and fits the stars of an image, lists their positions, widths and shapes over its view, and saves the list as
   a profile for the processes that work around stars.
@@ -13,18 +12,18 @@ destructive: false
 preview: none
 sequences: false
 masks: none
-external: An installed Gaia catalog, optional, for the catalog matches of v2
+external: An installed Gaia catalog, optional, for the catalog matches
 glance:
   enabled: >-
     An image or a sequence view is active and no other task is open on it. Each task needs the image to itself while
     it is open, and opens as a page of its own, beside other tasks.
   inputs: >-
     One grayscale or RGB image of any pixel type, or the frame a sequence view shows. A mask on the view is not used.
-    For sky positions, v2 needs a plate solution in the image's header, and for catalog matches an installed Gaia
-    catalog.
+    For sky positions, the task needs a plate solution in the image's header, and for catalog matches an installed
+    Gaia catalog.
   outputs: >-
-    A list of stars drawn over the view and, when you ask, a `.anspv1` or `.anspv2` profile file and a new grayscale
-    mask named after the image with " - STARMASK". The image and its history are not changed.
+    A list of stars drawn over the view and, when you ask, a `.anspv2` profile file and a new grayscale mask named
+    after the image with " - STARMASK". The image and its history are not changed.
   state: >-
     A calibrated linear image to measure widths and shapes. The stretched image itself for a profile that Profiled
     Starmask Recombination uses on that image.
@@ -43,10 +42,9 @@ fit measured: position, widths, shape and brightness. The list is drawn over the
 sort, filter and delete stars, then save it as a profile file or paint it into a
 [mask](../../reference/glossary.md#mask).
 
-Two [tasks](../../reference/glossary.md#task) share the work. **Star Profiler v2** offers the detector's own controls, places each star on the sky
-through the image's [plate solution](../../reference/glossary.md#plate-solution) and writes `.anspv2` profiles.
-**Star Profiler v1** asks four simpler questions and writes `.anspv1` profiles. Neither task changes the image or
-adds a step to its [history](../../reference/glossary.md#history).
+The [task](../../reference/glossary.md#task) offers the detector's own controls, places each star on the sky through
+the image's [plate solution](../../reference/glossary.md#plate-solution) and writes `.anspv2` profiles. It does not
+change the image or add a step to its [history](../../reference/glossary.md#history).
 
 ```figure
 image: ../../assets/images/processes/registration-alignment/star-profiler.webp
@@ -58,8 +56,8 @@ alt: >-
   Threshold at 3.00, the unticked Amplitude Range with its greyed limits, Roundness Threshold at 0.50 and the
   unticked Roundness Range, where the column scrolls on. Close stands in the footer.
 caption: >-
-  Star Profiler v2 after a detection on the stretched Carina master with Threshold at 3.00: the table lists 2,187
-  stars, brightest first.
+  Star Profiler after a detection on the stretched Carina master with Threshold at 3.00: the table lists 2,187 stars,
+  brightest first.
 ```
 
 ## Before you start
@@ -69,9 +67,9 @@ caption: >-
   saturated. Strong gradients, [hot pixels](../../reference/glossary.md#hot-pixel) and clipping change what is found.
 - For a profile you will use on stretched images, detect on the stretched image they come from. A stretch does not
   move the stars. The view's display mode changes nothing the detector reads.
-- Use v2 for new work, and v1 where an `.anspv1` file is needed. Each reads only its own profiles, and renaming a
-  file does not convert it. Profiled Starmask Recombination reads both.
-- For sky positions, plate solve the image before you open v2. For catalog matches, install a
+- The task reads and writes `.anspv2` profiles, which Profiled Starmask Recombination reads too. A `.anspv1` profile
+  of the retired Star Profiler v1 is refused, whatever the file is called: detect again and save.
+- For sky positions, plate solve the image before you open the task. For catalog matches, install a
   [Gaia](../../reference/glossary.md#gaia) catalog on the **Catalogs & Data** page of **Edit > Settings...**.
 - The task needs the image to itself: close the other tasks on it first
   ([Tasks that differ](../../interface/tasks-reference.md#tasks-that-differ)).
@@ -79,7 +77,7 @@ caption: >-
 ## Steps
 
 1. **Open the task.** Make the image the [active image](../../reference/glossary.md#active-image) and choose
-   **Process > Star Processing > Star Profiler v2**, or find it in the
+   **Process > Star Processing > Star Profiler**, or find it in the
    [command palette](../../interface/command-palette.md) with ++ctrl+k++. The task opens as a page: the canvas shows
    the image, and in the column at the right the table is empty and **Detected Stars:** reads 0.
 2. **Size the search.** Raise **Radius** for large stars, or lower it for a crowded field. Raise **Threshold** to keep
@@ -91,7 +89,8 @@ caption: >-
 5. **Inspect.** Click a row, or a star in the canvas, and a red cross marks it. Click a column's header to sort by it.
    Tick **Center Selected Star** to center the canvas on each star you select.
 6. **Keep the stars you want.** Select a wrong star and choose **Remove selected star**, or choose **Stars Filter**,
-   narrow its ranges and confirm with **OK**. **Detected Stars:** shows the new count.
+   narrow its ranges - **FWHM** to leave out hot pixels and the largest blobs - and confirm with **OK**. **Detected
+   Stars:** shows the new count.
 7. **Save the profile.** Choose **Save Profile**, name the file in the file dialog and save it. A message says
    "Star profile saved successfully!".
 8. **Make a mask, if you need one.** Choose **Create Mask**, set the areas and choose **OK**. The mask opens beside
@@ -103,7 +102,7 @@ caption: >-
 The task has no preview, no **Target Image** and no **Apply**: its canvas shows the image it opened on, which it reads
 and never changes. Its header and **Close** work as in every [task](../../interface/tasks.md).
 
-### Star Profiler v2
+### Star Profiler
 
 ```controls
 window: StarProfiler
@@ -121,10 +120,10 @@ controls:
     kind: button
     default: ""
     effect: Opens a file dialog, **Load star profile...**, that shows `.anspv2` files, and reads the file you choose in the background. Its stars replace the list and the drawing, and a message says "Star profile loaded successfully!" with the count.
-    range: "The task reads profiles of Star Profiler v2 only, as the file's content says, whatever its name. A v1 file, or one that cannot be read, is refused with \"Could NOT load the star profile file. Error message:\" and the reason, and changes nothing. A file of more than 64 MB or one million stars is refused."
+    range: "The task reads `.anspv2` profiles only, as the file's content says, whatever its name. A `.anspv1` profile of the retired Star Profiler v1, or a file that cannot be read, is refused with \"Could NOT load the star profile file. Error message:\" and the reason, and changes nothing. A file of more than 64 MB or one million stars is refused."
     enabled: Always, but for the time a detection works, when the column's controls wait.
     scope: The list and the drawing. The settings the file records do not reach the controls.
-    persistence: The dialog opens in the folder last used for v2 profiles, also in a later session. A loaded star keeps every figure, sky position and catalog match the file holds.
+    persistence: The dialog opens in the folder last used for profiles, also in a later session. A loaded star keeps every figure, sky position and catalog match the file holds.
     note: A detection asked for while a file is read stops the read.
   - name: Save Profile
     kind: button
@@ -133,8 +132,8 @@ controls:
     range: "The file is a JSON document of schema 2, engine `v2`. It holds the stars in the table's order with every fitted figure and its uncertainty, the sky position and the catalog match of each, the detection's settings and the frame's figures: the sky, its noise, the median width, roundness and signal-to-noise, a quality figure that is the number of unsaturated stars times their median **r** over their median **FWHM**, and, with a catalog, the number of matches, the G zero point with its uncertainty and the faintest match. A star's match holds the entry's identifier, G magnitude, BP-RP color and separation, and its separate BP and RP magnitudes are written as 0. The file holds no pixels, no image size and nothing that names the image."
     enabled: While the list holds stars.
     tradeoff: The frame's figures are the detection's. Deleting or filtering stars counts only the catalog matches again.
-    persistence: The file is written beside its place first and renamed into place when complete, so a failed save leaves an older file as it was. The dialog starts in the folder last used for v2 profiles.
-    note: "A failure says \"The star profile could not be saved.\" with the reason. A v2 file does not record whether you changed the list by hand. After **Load Profile**, the settings of the loaded file are written again, not the controls'."
+    persistence: The file is written beside its place first and renamed into place when complete, so a failed save leaves an older file as it was. The dialog starts in the folder last used for profiles.
+    note: "A failure says \"The star profile could not be saved.\" with the reason. The file does not record whether you changed the list by hand. After **Load Profile**, the settings of the loaded file are written again, not the controls'."
   - name: Stars Filter
     kind: button
     default: ""
@@ -334,119 +333,18 @@ controls:
     effect: Stands in the footer while the detection works, and stops it. The list stays as it was, and no message shows.
 ```
 
-### Star Profiler v1
-
-```controls
-window: StarProfilerV1
-controls:
-  - name: Table of stars
-    object: tableWidget
-    kind: readout
-    default: Empty
-    effect: Lists the stars under the columns x, y, intensity, percentage, deltaRadius, quality, radius, meanRadius, largeMajorAxis, smallMajorAxis, largeMinorAxis, smallMinorAxis and majorAxisAngle, each a figure of the fit.
-    range: "**intensity** is the fitted height above the sky, **percentage** 1 for every star and **deltaRadius** half the difference of the two full widths. **quality** is the figure C of equation (3). **radius** is half the mean full width and **meanRadius** the radius times 1.5/2.35. **largeMajorAxis** and **smallMajorAxis** are both half the long width, **largeMinorAxis** and **smallMinorAxis** both half the short width, and **majorAxisAngle** is the long axis's angle in degrees."
-    note: A detection shows the highest **intensity** first. The table sorts and selects as in Star Profiler v2.
-  - name: Load Profile
-    kind: button
-    default: ""
-    effect: Reads a `.anspv1` file through **Load star profile...**, as the v2 task reads its own.
-    range: A v2 file is refused. A v1 star is read back round, at its position, with its **intensity** and its mean width. Its **quality** reads 1, its angle 0 and its four axes the same.
-    persistence: The dialog opens in the folder last used for v1 profiles.
-  - name: Save Profile
-    kind: button
-    default: ""
-    effect: Writes the list as a `.anspv1` file through **Save star profile...**, as the v2 task writes its own.
-    range: The file is a JSON document of schema 1, engine `v1`. It holds each star's columns as the table shows them, except **radius** and **meanRadius**, which it holds at four times the table's figures. It adds the four detection controls, the frame's median width, quality, sky and noise, and whether you changed the list by hand.
-    tradeoff: A star read back and saved again is written round, without its own quality, axes and angle.
-  - name: Stars Filter
-    kind: button
-    default: ""
-    effect: Opens the **Stars Filter** dialog with ranges of **Intensity**, **Quality** and **Radius**, as in Star Profiler v2.
-  - name: Create Mask
-    kind: button
-    default: ""
-    effect: Opens **Profiled Mask Generation**, as in Star Profiler v2.
-  - name: Remove selected star
-    kind: button
-    default: ""
-    effect: Deletes the selected star, as in Star Profiler v2.
-  - name: Clear
-    kind: button
-    default: ""
-    effect: Empties the list after a question, as in Star Profiler v2.
-  - name: "Detected Stars:"
-    kind: readout
-    default: "0"
-    effect: Counts the stars of the list.
-  - name: Center Selected Star
-    kind: check
-    default: "Off"
-    effect: Brings each star you select to the middle of the view, at the zoom of the box beside it, as in Star Profiler v2.
-  - name: Detection Threshold
-    kind: spinbox
-    default: "0.10"
-    widget: {min: 0.01, max: 1, step: 0.01, decimals: 2}
-    effect: Sets the smallest fitted height above the sky, **intensity** in the table, a star may have, in fractions of full scale. Higher keeps only brighter stars.
-    tradeoff: Low values keep faint stars and the fits of noise. High values miss faint stars.
-    scope: The search itself stands five noise deviations above the sky, as v2 does at a **Threshold** of 1 and a **Radius** of 5, and fits a Gaussian.
-    persistence: Until the task closes. **Reset** returns it. A profile records it, and a loaded profile does not set it.
-  - name: Roundness Tolerance
-    kind: spinbox
-    default: "2.00"
-    widget: {min: 0, max: 10, step: 0.01, decimals: 2}
-    effect: Sets the largest difference, in pixels, between a star's two fitted standard deviations, by equation (4). Lower keeps only rounder stars.
-    range: At 0 no star is kept.
-    tradeoff: High values admit elongated stars and objects that are not stars. Very low values refuse real stars.
-    persistence: Until the task closes. **Reset** returns it. A profile records it, and a loaded profile does not set it.
-  - name: Min Size
-    kind: spinbox
-    default: "2"
-    widget: {min: 0, max: 99, step: 1}
-    effect: Sets the smallest mean full width, in pixels, a star may have. Higher leaves out small stars and hot pixels.
-    range: Above **Max Size**, no star is kept. The task does not hold the two in order.
-    tradeoff: High values leave out small and faint stars.
-    persistence: Until the task closes. **Reset** returns it. A profile records it.
-  - name: Max Size
-    kind: spinbox
-    default: "25"
-    widget: {min: 0, max: 99, step: 1}
-    effect: Sets the largest mean full width, in pixels, a star may have. Lower leaves out large stars.
-    tradeoff: High values keep large, saturated stars and broad structure taken for stars.
-    persistence: Until the task closes. **Reset** returns it. A profile records it.
-  - name: Detect Stars
-    kind: button
-    default: ""
-    effect: Finds the stars as the v2 task does, then keeps those equation (4) allows, and replaces the list.
-    note: It places no star on the sky. Its run, its messages and what it reads are those of Star Profiler v2.
-  - name: Reset
-    kind: button
-    default: ""
-    effect: Returns the four detection controls to their defaults. It leaves the list as it is.
-  - name: Close
-    kind: button
-    default: ""
-    effect: Closes the task, after the same question as in Star Profiler v2.
-```
-
 ### Stars Filter
 
 ```controls
 window: The Stars Filter dialog
 controls:
-  - name: Intensity, Quality and Radius
+  - name: Mag, FWHM, FWHMx and FWHMy
     kind: spinbox
     default: The list's extremes
     widget: {step: 0.1, decimals: 2}
-    effect: In v1, each has a **Min** and a **Max** that keep the stars whose **intensity**, **quality** or **radius** lies between them.
-    range: Each pair runs between the list's smallest and largest figure, and each end is widened by 0.01. A pair left at the extremes filters nothing.
-    tradeoff: "**intensity** can remove faint or bright stars, and **quality** mixes brightness and shape. Narrowing **radius** leaves out hot pixels or very large structures."
-  - name: Mag, FWHMx and FWHMy
-    kind: spinbox
-    default: The list's extremes
-    widget: {step: 0.1, decimals: 2}
-    effect: In v2, each has a **Min** and a **Max** that keep the stars whose **Mag**, **FWHMx** or **FWHMy** lies between them. The widths are in pixels.
-    range: "**Mag** runs the other way: its **Min** starts at the faintest magnitude and its **Max** at the brightest. A star without a magnitude is not kept once **Mag** is narrowed."
-    tradeoff: The magnitude is not calibrated. Narrowing **FWHMx** keeps the sharp stars or leaves out broad fits. Narrowing one width alone favors round or elongated stars, so narrow both alike.
+    effect: Each has a **Min** and a **Max** that keep the stars whose **Mag**, **FWHM**, **FWHMx** or **FWHMy** lies between them. The widths are in pixels, and **FWHM** is the mean of the two, the table's **FWHM**.
+    range: "Each pair runs between the list's smallest and largest figure, and each end is widened by 0.01. A pair left at the extremes filters nothing. **Mag** runs the other way: its **Min** starts at the faintest magnitude and its **Max** at the brightest. A star without a magnitude is not kept once **Mag** is narrowed."
+    tradeoff: "The magnitude is not calibrated. **FWHM** keeps stars by size whatever their shape: raise its **Min** to leave out hot pixels and noise fitted as stars, lower its **Max** to leave out large saturated stars and knots of nebula. Narrowing **FWHMx** or **FWHMy** alone favors round or elongated stars, so narrow both alike."
   - name: Random selection
     kind: spinbox
     default: "100.00"
@@ -552,9 +450,8 @@ controls:
    threshold of equation (1) that are the brightest of their box, have enough bright neighbors and are symmetric enough.
    A candidate on a saturated plateau is moved to its center, and one too near an earlier candidate is dropped.
 3. Each candidate is fitted with a rotated Gaussian or [Moffat profile](../../reference/glossary.md#moffat-profile),
-   equation (2), brightest first. A fit that does not settle, or fails a check, is refused. Star Profiler v1 then
-   keeps the stars equation (4) allows.
-4. Star Profiler v2 places each star on the sky through the plate solution in the image's header. With an installed
+   equation (2), brightest first. A fit that does not settle, or fails a check, is refused.
+4. The task places each star on the sky through the plate solution in the image's header. With an installed
    Gaia catalog, it matches the stars one to one with the catalog's stars of the field, within 5 arcseconds and down
    to G magnitude 16. The catalog's stars are first carried to the Julian epoch of the exposure's start, when the
    image records one. The matched stars fit a G zero point.
@@ -580,11 +477,7 @@ the samples of the fitted box, the table's figures are
 \[ r = \frac{W_y}{W_x}, \qquad W = \frac{W_x + W_y}{2}, \qquad C = \frac{A}{0.1 + |W_x - W_y|}, \qquad
    \mathrm{Mag} = -2.5 \log_{10} \sum (b - B) \tag{3} \]
 
-\(C\) weighs roundness by brightness, so it is no ratio. With \(t\) the value of **Detection Threshold**, \(d\) that
-of **Roundness Tolerance** and \(m_1\), \(m_2\) those of **Min Size** and **Max Size**, Star Profiler v1 keeps a star
-when
-
-\[ A \ge t, \qquad \frac{|W_x - W_y|}{2.35482} < d, \qquad m_1 \le W \le m_2 \tag{4} \]
+\(C\) weighs roundness by brightness, so it is no ratio. The **FWHM** range of the **Stars Filter** holds \(W\).
 
 A fit whose \(A\) exceeds \(1 - B_0\), or the brightest sample less \(B_0\) when that is lower, is saturated: it is
 drawn magenta, and its residual is not held against it.
@@ -604,8 +497,8 @@ drawn magenta, and its residual is not held against it.
 
 The image is the Carina [master](../../reference/glossary.md#master) after Histogram Transformation with **Shadows**
 and **Midtones** at 0.02, whose stars [Profiled Starmask Recombination](../star-operations/profiled-starmask-recomb.md)
-adds back. The example uses Star Profiler v2, because the master is plate solved and that page loads an `.anspv2`
-file. Set **Threshold** to 3.00 and choose **Detect Stars**.
+adds back. The master is plate solved, so every star is placed on the sky, and that page loads the `.anspv2` file
+saved here. Set **Threshold** to 3.00 and choose **Detect Stars**.
 
 The detection measures the sky of the green channel at 0.278 and its noise at 0.0282, which the saved file records as
 `background` and `background_noise`. Equation (1) then gives
@@ -634,17 +527,17 @@ images:
     label: Detected stars
 caption: >-
   The middle of the stretched Carina master at 100 % in the Linear display mode, before the detection and with the
-  stars Star Profiler v2 found at Threshold 3.00 drawn over it.
+  stars Star Profiler found at Threshold 3.00 drawn over it.
 ```
 
 ## Starting points
 
 | Situation | Start | Then adjust |
 | --- | --- | --- |
-| A first detection | Either task at its defaults | In v2, **Radius** for the crowding of the field, then **Threshold** down in small steps. In v1, the size window, then **Detection Threshold** down. |
+| A first detection | The defaults | **Radius** for the crowding of the field, then **Threshold** down in small steps. |
 | Trails, pairs or poor fits in the list | **Relax PSF Checks** off | **Roundness Threshold** up first. Tick **Relax PSF Checks** only for stars you know it refuses. |
 | Stars with broad wings fit with a large **RMSE** | **Gaussian** | **Moffat** on the same stars, then **Minimum Beta** last. |
-| A list for a mask or a recombination | A broad detection you trust | Inspect the table, preview a **Stars Filter**, then save. |
+| A list for a mask or a recombination | A broad detection you trust | Inspect the table, raise the **FWHM** **Min** of a **Stars Filter** past hot pixels and lower its **Max** past blobs, preview, then save. |
 
 ## When it goes wrong
 
@@ -658,10 +551,9 @@ caption: >-
     **Close** asks does not know whether you did.
 
 "Could NOT detect any star"
-:   **Cause.** The threshold is too high, the v1 size window leaves every star out, or the searched plane holds little
-    signal.
-:   **Fix.** Press **Reset**, then lower the threshold or widen the size window. On an RGB image, try **Use
-    Lightness**.
+:   **Cause.** **Threshold** or **Roundness Threshold** is too high, the **Amplitude Range** leaves every star out, or
+    the searched plane holds little signal.
+:   **Fix.** Press **Reset**, then lower **Threshold**. On an RGB image, try **Use Lightness**.
 
 "Error running Star Profiler" with a reason
 :   **Cause.** The image is too small for **Radius**, a **Maximum** lies below its lower value, or the image is a raw
@@ -669,23 +561,23 @@ caption: >-
 :   **Fix.** Correct what the reason names, and detect again.
 
 Hot pixels, noise or knots of nebula in the list
-:   **Cause.** The threshold is low, **Min Size** admits fits narrower than a star, or **Relax PSF Checks** is on.
-:   **Fix.** Raise the threshold, raise **Min Size** in v1 or untick **Relax PSF Checks** in v2, then sort by **A**
-    and **FWHM** to check what is left.
+:   **Cause.** **Threshold** is low, or **Relax PSF Checks** is on.
+:   **Fix.** Raise **Threshold** or untick **Relax PSF Checks**, or narrow the **FWHM** range of the **Stars Filter**,
+    then sort by **A** and **FWHM** to check what is left.
 
 **Ra** and **Dec** show `-`
 :   **Cause.** The image's header holds no plate solution.
 :   **Fix.** Plate solve the image, then detect again.
 
-The saved v2 profile holds no catalog matches
+The saved profile holds no catalog matches
 :   **Cause.** The image has no plate solution, or no Gaia catalog is installed and ready. A catalog that cannot be
-    read writes `StarProfilerV2: Gaia enrichment unavailable:` and the reason to the Session Console.
+    read writes `StarProfiler: Gaia enrichment unavailable:` and the reason to the Session Console.
 :   **Fix.** Install the catalog, plate solve the image and detect again.
 
 "Could NOT load the star profile file. Error message:" with a reason
-:   **Cause.** The file belongs to the other task, which "The file holds a profile of the second star profiler, and
-    this one reads the first's." says, or it is no profile the task can read.
-:   **Fix.** Open the file in the task of its version, or use a profile as the task saved it.
+:   **Cause.** The file is an `.anspv1` profile of the retired Star Profiler v1, which "the star-profile engine or
+    schema version is not supported" says, or it is no profile the task can read.
+:   **Fix.** Detect the stars again and save the profile, or use a profile as the task saved it.
 
 The mask covers only the cores
 :   **Cause.** **% Pixel Increase** multiplies the star's width, and 0.50 halves it.
@@ -696,7 +588,7 @@ The mask covers only the cores
 - [Profiled Starmask Recombination](../star-operations/profiled-starmask-recomb.md), which puts back the stars of a
   saved profile.
 - [Star Mask](../star-operations/star-mask.md), for a star mask made by the same detector without a list.
-- [Plate Solving](plate-solving.md), to give the image the plate solution v2 places its stars with.
+- [Plate Solving](plate-solving.md), to give the image the plate solution the task places its stars with.
 - [Image Registration](image-registration.md), to align images rather than measure their stars.
 - [Settings](../../interface/settings-dialog.md), to install the Gaia catalog on the **Catalogs & Data** page.
 - [Tasks](../../interface/tasks.md), for what every task shares.
@@ -711,7 +603,7 @@ The mask covers only the cores
   are adapted from the star mask of [DeepSkyStacker](https://github.com/deepskystacker/DSS), by Luc Coiffier and the
   DeepSkyStacker contributors, under the BSD 3-Clause License.
 - **About > About AfterNight** credits both works and reproduces the DeepSkyStacker licence's notice.
-- The catalog matches of v2 use
+- The catalog matches use
   [Gaia Data Release 3](https://gea.esac.esa.int/archive/documentation/GDR3/Miscellaneous/sec_credit_and_citation_instructions/),
   by the European Space Agency's Gaia mission, processed by the Gaia Data Processing and Analysis Consortium
   (ESA/Gaia/DPAC). Gaia data are open and free to use with credit to ESA/Gaia/DPAC.

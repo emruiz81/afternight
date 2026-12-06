@@ -2,7 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Ezequiel Ruiz
 
 /// @file
-/// What the star profilers' cases share: star fields whose stars are planted where the case knows, plate-solved, a Gaia
+/// What the star profiler's cases share: star fields whose stars are planted where the case knows, plate-solved, a Gaia
 /// catalog of those stars written as the product installs one, the targets the windows open on, the windows
 /// themselves, and the waiting a case does for a detection, a read or a write to land.
 ///
@@ -13,7 +13,6 @@
 
 #include "Test_ProcessesShared/ProcessesSharedTestSupport.h"
 
-#include "processes/StarProfilerProcessV1.h"
 #include "processes/StarProfilerProcessV2.h"
 
 #include <AfterNightEngine/Algorithms/Astrometry/WcsSolution.h>
@@ -177,14 +176,13 @@ private:
     QTemporaryDir m_root;
 };
 
-/// A profile document of a generation over a field's planted stars, as a profiler states one: every star where it was
-/// planted - a first-generation star by `x` and `y`, a second-generation one by `xpos` and `ypos` and its fitted box -
-/// with the figures a fit over it would give, under the header a profiler's defaults give.
+/// A profile document over a field's planted stars, as the profiler states one: every star where it was planted, by
+/// `xpos` and `ypos` and its fitted box, with the figures a fit over it would give, under the header the profiler's
+/// defaults give.
 ///
-/// @param generation the document's generation.
 /// @param field the field whose stars it lists.
 /// @return the document.
-[[nodiscard]] an::StarProfileFile plantedProfile(an::StarProfileGeneration generation, const StarField& field);
+[[nodiscard]] an::StarProfileV2 plantedProfile(const StarField& field);
 
 /// A case's context over the processes' session, installed as the application's.
 class ProfilerCase : public ::testing::Test
@@ -211,7 +209,7 @@ public:
     /// @param name the file's name.
     /// @param document the document.
     /// @return the file's path, or an empty string when it cannot be written.
-    [[nodiscard]] QString writtenProfile(const QString& name, const an::StarProfileFile& document) const;
+    [[nodiscard]] QString writtenProfile(const QString& name, const an::StarProfileV2& document) const;
 
 private:
     std::unique_ptr<ProcessTestContext> m_context;

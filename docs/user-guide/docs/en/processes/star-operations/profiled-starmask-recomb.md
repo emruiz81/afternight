@@ -19,7 +19,7 @@ glance:
     stars.
   inputs: >-
     A starless image and a stars image of the same width, height and channels, one or three, and a star profile saved
-    by Star Profiler v1 or v2, as an `.anspv1` or `.anspv2` file, made on the same image.
+    by Star Profiler, an `.anspv2` file, made on the same image.
   outputs: >-
     One new image named after the two images with " - MERGED", beside the starless image, in the higher of their two
     pixel types. The inputs and the profile file stay as they are. No file is written.
@@ -52,7 +52,7 @@ alt: >-
   footer.
 caption: >-
   Profiled Starmask Recombination of the starless Carina image and the star mask Starnet++ made of it, through a Star
-  Profiler v2 profile of 2,187 stars, with Binary Areas at their defaults and the preview on.
+  Profiler profile of 2,187 stars, with Binary Areas at their defaults and the preview on.
 ```
 
 ## Before you start
@@ -75,7 +75,7 @@ caption: >-
    read `<--NO IMAGE-->`, the profile's controls are disabled and **Preview** is off.
 2. **Choose the images.** Pick the starless image in **Starless Image** and the stars in **Stars Image**. **Preview**
    and **OK** enable.
-3. **Load the profile.** Choose **...** and pick the `.anspv1` or `.anspv2` file, or type its path in **Path**.
+3. **Load the profile.** Choose **...** and pick the `.anspv2` file, or type its path in **Path**.
    **Current Stars** shows how many stars it holds, and the profile's controls enable.
 4. **Keep the stars you want.** To put back only some, choose **Stars Filter**, narrow its ranges and confirm with
    **OK**. **Current Stars** shows the new count.
@@ -119,8 +119,8 @@ controls:
     default: ""
     effect: Names the profile file. Each change of the text reads the file again, in the background, and the last change wins. Empty, the profile is unloaded.
     range: >-
-      A `.anspv1` file of Star Profiler v1 or a `.anspv2` file of Star Profiler v2. The version is read from the file's
-      content, not its name. A v1 star is a circle of its radius, and a v2 star an ellipse of its fit.
+      A `.anspv2` file of Star Profiler. The schema is read from the file's content, not its name, and each star is an
+      ellipse of its fit. A `.anspv1` file of the retired Star Profiler v1 is refused.
     tradeoff: A path typed by hand is read at each keystroke, and a file that cannot be read reports an error each time.
     scope: The star list and the mask. The file itself is never written.
     persistence: Until the task closes. The history of the result does not record the path.
@@ -130,7 +130,7 @@ controls:
   - name: "..."
     kind: button
     default: ""
-    effect: Opens a file dialog, **Load star profile...**, that shows `.anspv1` and `.anspv2` files, and writes the file you choose into **Path**.
+    effect: Opens a file dialog, **Load star profile...**, that shows `.anspv2` files, and writes the file you choose into **Path**.
     persistence: The dialog opens in the folder you used last, also in a later session.
   - name: Reload stars profile file
     kind: button
@@ -411,7 +411,7 @@ Without a mask, \(O = R\).
 
 The two images come from the Carina [master](../../reference/glossary.md#master) after Histogram Transformation with
 **Shadows** and **Midtones** at 0.02: [Starnet++](starnet.md) made the starless image and, with **Subtractive Mask**,
-the star image. Star Profiler v2 detected the profile on the same stretched master with **Threshold** at 3.00, so it
+the star image. Star Profiler detected the profile on the same stretched master with **Threshold** at 3.00, so it
 holds the brighter stars, 2,187 of them, and saved it as an `.anspv2` file. Choose the two images, load the file, leave **Shape**,
 **Scale Factor**, **Soften Edges** and **Tighten Edges** at their defaults, and choose **OK**.
 
@@ -453,8 +453,9 @@ Every star comes back
 :   **Fix.** Load a profile with stars, or **Reload stars profile file**, and check the count.
 
 "Could NOT load the star profile file. Error message:" with a reason
-:   **Cause.** The file in **Path** is not a profile the task can read.
-:   **Fix.** Choose a `.anspv1` or `.anspv2` file saved by Star Profiler.
+:   **Cause.** The file in **Path** is not a profile the task can read, an `.anspv1` file of the retired Star Profiler
+    v1 among them.
+:   **Fix.** Choose an `.anspv2` file saved by Star Profiler, or detect the stars again there and save them.
 
 The areas miss the stars
 :   **Cause.** The profile was made on another image, or one of the images was cropped, resized or rotated after it.

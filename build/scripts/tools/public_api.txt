@@ -1,4 +1,4 @@
-version 2.0.0 6
+version 3.0.0 7
 joining 2
 api engine Algorithms/Astrometry/AstrometryHints.h an [[nodiscard]] AFTERNIGHTENGINE_API OpticalHints readOpticalHints(std::span<const CodecCard> cards) noexcept
 api engine Algorithms/Astrometry/AstrometryHints.h an [[nodiscard]] AFTERNIGHTENGINE_API PointingKeywords pointingCardKeywords(PointingCards cards) noexcept
@@ -1345,8 +1345,8 @@ api engine IO/SerSequence.h an [[nodiscard]] AFTERNIGHTENGINE_API Result<FrameSi
 api engine IO/SerSequence.h an [[nodiscard]] AFTERNIGHTENGINE_API Result<FrameSource> createSerSource(const EngineContext& engine, const ExecutionContext& execution, std::string_view path, const SerSourceOptions& options)
 api engine IO/SerSequence.h an [[nodiscard]] AFTERNIGHTENGINE_API Result<SerContainer> inspectSerContainer(std::span<const std::byte> header, std::uint64_t fileBytes, const SerSourceOptions& options, const EngineLimits& limits)
 api engine IO/SerSequence.h an [[nodiscard]] AFTERNIGHTENGINE_API Result<SerFileInfo> inspectSerFile(const EngineContext& engine, const ExecutionContext& execution, std::string_view path, const SerSourceOptions& options)
-api engine IO/StarProfileFile.h an [[nodiscard]] AFTERNIGHTENGINE_API Result<StarProfileFile> readStarProfileFile(const ExecutionContext& execution, std::string_view path, const StarProfileReadLimits& limits = {})
-api engine IO/StarProfileFile.h an [[nodiscard]] AFTERNIGHTENGINE_API Result<StarProfileWriteReport> writeStarProfileFile(const EngineContext& engine, const ExecutionContext& execution, const StarProfileWriteRequest& request, const StarProfileFile& profile)
+api engine IO/StarProfileFile.h an [[nodiscard]] AFTERNIGHTENGINE_API Result<StarProfileV2> readStarProfileFile(const ExecutionContext& execution, std::string_view path, const StarProfileReadLimits& limits = {})
+api engine IO/StarProfileFile.h an [[nodiscard]] AFTERNIGHTENGINE_API Result<StarProfileWriteReport> writeStarProfileFile(const EngineContext& engine, const ExecutionContext& execution, const StarProfileWriteRequest& request, const StarProfileV2& profile)
 api engine IO/TiffCodec.h an [[nodiscard]] AFTERNIGHTENGINE_API Result<std::shared_ptr<const ImageCodec>> createTiffCodec()
 api engine IO/XisfCodec.h an [[nodiscard]] AFTERNIGHTENGINE_API Result<bool> supportsBoundedXisfRegionDecode(const EngineContext& engine, const ExecutionContext& execution, std::string_view path, const XisfCodecOptions& options = {})
 api engine IO/XisfCodec.h an [[nodiscard]] AFTERNIGHTENGINE_API Result<std::shared_ptr<const ImageCodec>> createXisfCodec()
@@ -1562,9 +1562,8 @@ api engine Interop/GslAdapter.h an [[nodiscard]] AFTERNIGHTENGINE_API std::optio
 api engine Interop/OpenCvAdapter.h an [[nodiscard]] AFTERNIGHTENGINE_API BridgeRefusal adoptOpenCvMatCheck(const OpenCvMatDescription& description, const ExternalBufferContract& contract, const OpenCvTypeLayout& typeLayout) noexcept
 api engine Interop/OpenCvAdapter.h an [[nodiscard]] AFTERNIGHTENGINE_API std::optional<ImageLayout> openCvMatLayout(const OpenCvMatDescription& description, const OpenCvTypeLayout& typeLayout, const EngineLimits& limits) noexcept
 api engine Interop/OpenCvAdapter.h an [[nodiscard]] AFTERNIGHTENGINE_API std::optional<SampleType> openCvMatSampleType(const OpenCvMatDescription& description, const OpenCvTypeLayout& typeLayout) noexcept
-api engine Interop/StarProfileDocument.h an [[nodiscard]] AFTERNIGHTENGINE_API Result<StarProfileFile> parseStarProfileDocument(std::string_view text, const StarProfileReadLimits& limits = {})
-api engine Interop/StarProfileDocument.h an [[nodiscard]] AFTERNIGHTENGINE_API Result<std::string> writeStarProfileDocument(const StarProfileFile& profile, const StarProfileReadLimits& limits = {})
-api engine Interop/StarProfileDocument.h an [[nodiscard]] AFTERNIGHTENGINE_API Status sortStarProfileV1(std::vector<StarProfileV1Star>& stars, StarProfileV1SortKey key, StarProfileSortDirection direction = StarProfileSortDirection::Descending)
+api engine Interop/StarProfileDocument.h an [[nodiscard]] AFTERNIGHTENGINE_API Result<StarProfileV2> parseStarProfileDocument(std::string_view text, const StarProfileReadLimits& limits = {})
+api engine Interop/StarProfileDocument.h an [[nodiscard]] AFTERNIGHTENGINE_API Result<std::string> writeStarProfileDocument(const StarProfileV2& profile, const StarProfileReadLimits& limits = {})
 api engine Runtime/BackendDispatch.h an [[nodiscard]] AFTERNIGHTENGINE_API InstructionSet instructionSetOfDispatchedCode(const ExecutionContext& execution) noexcept
 api engine Runtime/BackendDispatch.h an [[nodiscard]] AFTERNIGHTENGINE_API Result<BackendSelection> selectBackend(const ExecutionContext& execution)
 api engine Runtime/BackendDispatch.h an [[nodiscard]] AFTERNIGHTENGINE_API bool instructionSetIsCompiledIn(InstructionSet instructionSet) noexcept
@@ -2015,9 +2014,6 @@ enum engine Interop/FftwAdapter.h an::FftwPrecision Single Double
 enum engine Interop/GslAdapter.h an::GslPrecision Single Double
 enum engine Interop/OpenCvAdapter.h an::OpenCvDepth Unsigned8=0 Signed8=1 Unsigned16=2 Signed16=3 Signed32=4 Float32=5 Float64=6
 enum engine Interop/StarProfileDocument.h an::PersistedPsfModel Gaussian=0u MoffatFreeBeta=1u MoffatFixedBeta=2u
-enum engine Interop/StarProfileDocument.h an::StarProfileGeneration Version1=0u Version2=1u
-enum engine Interop/StarProfileDocument.h an::StarProfileSortDirection Ascending=0u Descending=1u
-enum engine Interop/StarProfileDocument.h an::StarProfileV1SortKey Intensity=0u Percentage DeltaRadius Quality MeanRadius Radius PositionX PositionY LargeMajorAxis SmallMajorAxis LargeMinorAxis SmallMinorAxis MajorAxisAngle
 enum engine Runtime/CpuCapabilities.h an::InstructionSet Automatic=0 Scalar Sse2 Sse42 Avx Avx2 Avx512Skylake Neon
 enum engine Runtime/DeviceError.h an::DeviceFailure InvalidCapabilities DeviceShutDown DeviceInUse InvalidDescriptor ResidencyNotOffered ResourceTooLarge ResourceReleased ForeignDevice NotHostAddressable NotDeviceReachable ResourceMapped PendingUse UndeclaredDependency KernelNotSupported InvalidKernel BindingMismatch BindingAliased TransferOutOfRange TransferOverlap EmptySubmission SubmissionTooLarge InvalidDependency DependencyFailed WorkAbandoned IncompleteReport UnproducedBuffer UnusedBuffer BackendFailure
 enum engine Runtime/DeviceEvent.h an::DeviceWorkPhase Waiting Queued Running Finished
@@ -2213,7 +2209,7 @@ header engine Core/ImageLayout.h 19a9142333de7498
 header engine Core/LibraryInfo.h 1bfecceb973c07f1
 header engine Core/Result.h e0327ad962e10e4b
 header engine Core/Status.h a843439f21221219
-header engine Core/Version.h 47d014ea9424d8d4
+header engine Core/Version.h fbe5b3b775f0a2f5
 header engine IO/ArtifactIdentity.h 66c96b929d36b24e
 header engine IO/AviSequence.h 595917f483188e5e
 header engine IO/CodecCapabilities.h daadf4c45a2db525
@@ -2257,7 +2253,7 @@ header engine IO/SequenceFrame.h 73b38afdf098643e
 header engine IO/SequenceOutput.h 2d5bfe797856ce37
 header engine IO/SequenceSelection.h 9ccb15aaaa239ecc
 header engine IO/SerSequence.h 8429079f7e9a4ccc
-header engine IO/StarProfileFile.h 499afd476ad0422f
+header engine IO/StarProfileFile.h fabe227b6c4141a9
 header engine IO/TiffCodec.h 602e38f9bc48f798
 header engine IO/XisfCodec.h 098dc04da9b89dbf
 header engine Image/AcquisitionMetadata.h 275a3b5c2083a474
@@ -2299,7 +2295,7 @@ header engine Interop/ExternalBuffer.h 7c7032b2656cf579
 header engine Interop/FftwAdapter.h 6aa14b54f8657ef6
 header engine Interop/GslAdapter.h 4a7e415f221a31e2
 header engine Interop/OpenCvAdapter.h b9afb0e977bf0860
-header engine Interop/StarProfileDocument.h 99ad92f1390bac20
+header engine Interop/StarProfileDocument.h de2ec16e5990947a
 header engine Runtime/BackendDispatch.h 8a2f65d182763300
 header engine Runtime/CpuCapabilities.h 8a5c420721a32fde
 header engine Runtime/DeviceError.h ded0fa6a9435b2e0
@@ -6645,36 +6641,9 @@ member engine Interop/OpenCvAdapter.h an::OpenCvMatDescription#004 std::size_t s
 member engine Interop/OpenCvAdapter.h an::OpenCvTypeLayout#000 std::int32_t channelShift
 member engine Interop/OpenCvAdapter.h an::OpenCvTypeLayout#001 std::int32_t depthMask
 member engine Interop/OpenCvAdapter.h an::OpenCvTypeLayout#002 std::int32_t maxChannels
-member engine Interop/StarProfileDocument.h an::StarProfileFile#000 StarProfileGeneration generation = StarProfileGeneration::Version1
-member engine Interop/StarProfileDocument.h an::StarProfileFile#001 StarProfilePayload payload = StarProfileV1 {}
 member engine Interop/StarProfileDocument.h an::StarProfileReadLimits#000 std::uint64_t maximumFileBytes = 64u * 1024u * 1024u
 member engine Interop/StarProfileDocument.h an::StarProfileReadLimits#001 std::uint32_t maximumStars = 1000000u
 member engine Interop/StarProfileDocument.h an::StarProfileReadLimits#002 std::uint32_t maximumStringBytes = 4096u
-member engine Interop/StarProfileDocument.h an::StarProfileV1#000 StarProfileV1Parameters parameters {}
-member engine Interop/StarProfileDocument.h an::StarProfileV1#001 StarProfileV1Global global {}
-member engine Interop/StarProfileDocument.h an::StarProfileV1#002 bool manuallyEdited = false
-member engine Interop/StarProfileDocument.h an::StarProfileV1#003 std::vector<StarProfileV1Star> stars {}
-member engine Interop/StarProfileDocument.h an::StarProfileV1Global#000 double fullWidth = 0.0
-member engine Interop/StarProfileDocument.h an::StarProfileV1Global#001 double quality = 0.0
-member engine Interop/StarProfileDocument.h an::StarProfileV1Global#002 double background = 0.0
-member engine Interop/StarProfileDocument.h an::StarProfileV1Global#003 double backgroundNoise = 0.0
-member engine Interop/StarProfileDocument.h an::StarProfileV1Parameters#000 double detectionThreshold = 0.1
-member engine Interop/StarProfileDocument.h an::StarProfileV1Parameters#001 double roundnessTolerance = 2.0
-member engine Interop/StarProfileDocument.h an::StarProfileV1Parameters#002 double minimumSize = 2.0
-member engine Interop/StarProfileDocument.h an::StarProfileV1Parameters#003 double maximumSize = 25.0
-member engine Interop/StarProfileDocument.h an::StarProfileV1Star#000 double intensity = 0.0
-member engine Interop/StarProfileDocument.h an::StarProfileV1Star#001 double percentage = 0.0
-member engine Interop/StarProfileDocument.h an::StarProfileV1Star#002 double deltaRadius = 0.0
-member engine Interop/StarProfileDocument.h an::StarProfileV1Star#003 double quality = 0.0
-member engine Interop/StarProfileDocument.h an::StarProfileV1Star#004 double meanRadius = 0.0
-member engine Interop/StarProfileDocument.h an::StarProfileV1Star#005 double radius = 0.0
-member engine Interop/StarProfileDocument.h an::StarProfileV1Star#006 double x = 0.0
-member engine Interop/StarProfileDocument.h an::StarProfileV1Star#007 double y = 0.0
-member engine Interop/StarProfileDocument.h an::StarProfileV1Star#008 double largeMajorAxis = 0.0
-member engine Interop/StarProfileDocument.h an::StarProfileV1Star#009 double smallMajorAxis = 0.0
-member engine Interop/StarProfileDocument.h an::StarProfileV1Star#010 double largeMinorAxis = 0.0
-member engine Interop/StarProfileDocument.h an::StarProfileV1Star#011 double smallMinorAxis = 0.0
-member engine Interop/StarProfileDocument.h an::StarProfileV1Star#012 double majorAxisAngle = 0.0
 member engine Interop/StarProfileDocument.h an::StarProfileV2#000 StarProfileV2Parameters parameters {}
 member engine Interop/StarProfileDocument.h an::StarProfileV2#001 StarProfileV2Global global {}
 member engine Interop/StarProfileDocument.h an::StarProfileV2#002 bool manuallyEdited = false
@@ -7824,12 +7793,7 @@ type engine Interop/GslAdapter.h an::GslMatrixDescription struct GslMatrixDescri
 type engine Interop/GslAdapter.h an::GslVectorDescription struct GslVectorDescription
 type engine Interop/OpenCvAdapter.h an::OpenCvMatDescription struct OpenCvMatDescription
 type engine Interop/OpenCvAdapter.h an::OpenCvTypeLayout struct OpenCvTypeLayout
-type engine Interop/StarProfileDocument.h an::StarProfileFile struct StarProfileFile
 type engine Interop/StarProfileDocument.h an::StarProfileReadLimits struct StarProfileReadLimits
-type engine Interop/StarProfileDocument.h an::StarProfileV1 struct StarProfileV1
-type engine Interop/StarProfileDocument.h an::StarProfileV1Global struct StarProfileV1Global
-type engine Interop/StarProfileDocument.h an::StarProfileV1Parameters struct StarProfileV1Parameters
-type engine Interop/StarProfileDocument.h an::StarProfileV1Star struct StarProfileV1Star
 type engine Interop/StarProfileDocument.h an::StarProfileV2 struct StarProfileV2
 type engine Interop/StarProfileDocument.h an::StarProfileV2Astrometry struct StarProfileV2Astrometry
 type engine Interop/StarProfileDocument.h an::StarProfileV2Global struct StarProfileV2Global

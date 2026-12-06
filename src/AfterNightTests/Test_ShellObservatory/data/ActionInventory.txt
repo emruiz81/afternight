@@ -159,10 +159,9 @@ actionAdjustLightness_Chroma_Hue | Lightness/Chroma/Hue | Lightness/Chroma/Hue |
 actionExposure | Exposure | Exposure | - | window | exposure | plain | Process > Adjustments
 actionCosmetic_Correction_Filter | Cosmetic Correction Filter | Cosmetic Correction Filter | - | window | - | plain | Process > Filters
 actionBanding_Reduction_Filter | Banding Reduction Filter | Banding Reduction Filter | - | window | - | plain | Process > Filters
-actionStar_Profiler_v2 | Star Profiler v2 | Star Profiler v2 | - | window | - | plain | Process > Star Processing
+actionStar_Profiler_v2 | Star Profiler | Star Profiler | - | window | - | plain | Process > Star Processing
 actionTighten_Edges | Tighten Edges | Tighten Edges | - | window | - | plain | Process > Morphology
 actionProfiled_Starmask_Recombination | Profiled Starmask Recombination | Profiled Starmask Recombination | - | window | - | plain | Process > Star Processing
-actionStar_Profiler_v1 | Star Profiler v1 | Star Profiler v1 | - | window | - | plain | Process > Star Processing
 actionLock_Layout | Lock Layout | Lock Layout | - | window | lock | plain | Window
 actionUnlock_Layout | Unlock Layout | Unlock Layout | - | window | unlock | plain | Window
 actionFit_Images_To_Window | Fit Images To Window | Fit Images To Window | - | window | zoom_fit | plain | Window
@@ -422,7 +421,6 @@ menu | menuProcess | Process
         action | actionStarmask_Recombination
         action | actionStar_Reduction
         action | actionStarnet
-        action | actionStar_Profiler_v1
         action | actionStar_Profiler_v2
     menu | menuUtilities | Utilities
         action | actionImage_Blend

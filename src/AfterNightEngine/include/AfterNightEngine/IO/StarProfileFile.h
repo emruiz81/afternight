@@ -2,10 +2,9 @@
 // SPDX-FileCopyrightText: 2026 Ezequiel Ruiz
 
 /// @file
-/// Reading and writing the persisted star-profile document, in either schema version, bounded and
-/// atomic.
+/// Reading and writing the persisted star-profile document, bounded and atomic.
 ///
-/// The document's content and its two schemas belong to `Interop/StarProfileDocument.h`; this header
+/// The document's content and its schema belong to `Interop/StarProfileDocument.h`; this header
 /// only moves a document between a file and memory. A read checks the file's size against the stated
 /// bound before it reads a byte, and parses under the same bounds. A write serializes the whole
 /// document first, under the same bounds, and publishes it through an `IO/SequenceOutput.h` output - a
@@ -68,9 +67,9 @@ struct StarProfileWriteReport
     std::uint64_t bytesWritten = 0u;
 };
 
-/// Reads and validates a version-one or version-two profile document.
+/// Reads and validates a profile document.
 ///
-/// The schema and engine are detected from the JSON object; the filename extension has no role.
+/// The schema and engine are read from the JSON object; the filename extension has no role.
 /// Every allocation is preceded by the stated byte, star and string bounds, and cancellation is
 /// checked before file I/O and after parsing.
 ///
@@ -83,18 +82,18 @@ struct StarProfileWriteReport
 ///         `ErrorCode::InvalidArgument` for a path that is not such a path or a zero bound;
 ///         `ErrorCode::LimitExceeded` when the file or its content exceeds a bound;
 ///         `ErrorCode::InvalidData` for malformed JSON or a field of the wrong type;
-///         `ErrorCode::Unsupported` for a document of another engine or schema version;
+///         `ErrorCode::Unsupported` for a document of another engine or schema version, the first
+///         schema's among them;
 ///         `ErrorCode::ExternalFailure` with the path, and the operating system's code where it gave
 ///         one, when the file cannot be inspected, opened or read in full; or the execution's
 ///         cancellation.
-[[nodiscard]] AFTERNIGHTENGINE_API Result<StarProfileFile>
+[[nodiscard]] AFTERNIGHTENGINE_API Result<StarProfileV2>
 readStarProfileFile(const ExecutionContext& execution, std::string_view path, const StarProfileReadLimits& limits = {});
 
-/// Serializes and atomically publishes a version-one or version-two profile document.
+/// Serializes and atomically publishes a profile document.
 ///
-/// The active payload must agree with `profile.generation`. Publication uses the sequence-output
-/// transaction, so a failure or cancellation leaves the destination unchanged and removes the
-/// private pending sibling.
+/// Publication uses the sequence-output transaction, so a failure or cancellation leaves the destination unchanged and
+/// removes the private pending sibling.
 ///
 /// @param engine the engine context that owns the output.
 /// @param execution an execution of that engine context; its cancellation is checked before and
@@ -103,7 +102,7 @@ readStarProfileFile(const ExecutionContext& execution, std::string_view path, co
 /// @param profile the record to write; borrowed for the call.
 /// @return the committed byte report; `ErrorCode::NotInitialized` for an engine context or execution
 ///         that is not valid; `ErrorCode::IncompatibleArguments` for an execution of another engine
-///         context, or a record whose generation and payload disagree; `ErrorCode::InvalidArgument`
+///         context; `ErrorCode::InvalidArgument`
 ///         for a destination that is not a valid boundary path, a policy outside its enumeration or a
 ///         zero bound; the validation failures `readStarProfileFile` lists for the record;
 ///         `ErrorCode::ExternalFailure` when the pending payload cannot be written; what
@@ -111,6 +110,6 @@ readStarProfileFile(const ExecutionContext& execution, std::string_view path, co
 ///         cancellation.
 [[nodiscard]] AFTERNIGHTENGINE_API Result<StarProfileWriteReport>
 writeStarProfileFile(const EngineContext& engine, const ExecutionContext& execution,
-                     const StarProfileWriteRequest& request, const StarProfileFile& profile);
+                     const StarProfileWriteRequest& request, const StarProfileV2& profile);
 
 } // namespace an

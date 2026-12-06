@@ -2,7 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Ezequiel Ruiz
 
 /// @file
-/// The second star profiler's window over the one detector, with each star placed on the sky and matched against the
+/// The star profiler's window over the one detector, with each star placed on the sky and matched against the
 /// installed Gaia catalog.
 
 #include "stdafx.hpp"
@@ -25,7 +25,7 @@
 namespace
 {
 
-using an::ui::processes::SecondProfilerColumn;
+using an::ui::processes::ProfilerColumn;
 
 /// The detector's largest search radius, which the dialog's radius is held to.
 constexpr int kLargestSearchRadius = 32;
@@ -37,22 +37,22 @@ constexpr double kSmallestRoundness = 0.01;
 constexpr double kSmallestBeta = 0.05;
 
 /// How many decimals a column shows.
-[[nodiscard]] int decimalsOf(const SecondProfilerColumn column) noexcept
+[[nodiscard]] int decimalsOf(const ProfilerColumn column) noexcept
 {
     switch (column)
     {
-    case SecondProfilerColumn::X:
-    case SecondProfilerColumn::Y:
-    case SecondProfilerColumn::Magnitude:
-    case SecondProfilerColumn::FullWidthX:
-    case SecondProfilerColumn::FullWidthY:
-    case SecondProfilerColumn::Angle:
+    case ProfilerColumn::X:
+    case ProfilerColumn::Y:
+    case ProfilerColumn::Magnitude:
+    case ProfilerColumn::FullWidthX:
+    case ProfilerColumn::FullWidthY:
+    case ProfilerColumn::Angle:
         return 2;
-    case SecondProfilerColumn::Ratio:
+    case ProfilerColumn::Ratio:
         return 3;
-    case SecondProfilerColumn::ResidualRootMeanSquare:
-    case SecondProfilerColumn::FullWidth:
-    case SecondProfilerColumn::Circularity:
+    case ProfilerColumn::ResidualRootMeanSquare:
+    case ProfilerColumn::FullWidth:
+    case ProfilerColumn::Circularity:
         return 7;
     default:
         return 6;
@@ -65,7 +65,7 @@ StarProfilerProcessV2::StarProfilerProcessV2(ImageViewControl* control)
     : StarProfilerWindow(control, getProcessNameStatic())
 {
     m_ui = an::ui::processes::buildStarProfilerProcessV2Ui(this);
-    setHistoryStepName("Star Profiler v2");
+    setHistoryStepName("Star Profiler");
     setProcessDescription(
         QStringLiteral("Profile stars with robust PSF controls, quality filtering, and reusable star catalogs."));
 
@@ -130,9 +130,9 @@ bool StarProfilerProcessV2::requiresExclusiveAccessStatic()
     return true;
 }
 
-an::ui::processes::SecondProfilerSettings StarProfilerProcessV2::settings() const
+an::ui::processes::ProfilerSettings StarProfilerProcessV2::settings() const
 {
-    an::ui::processes::SecondProfilerSettings settings;
+    an::ui::processes::ProfilerSettings settings;
     settings.radius = radiusControl->getValue();
     settings.sigma = thresholdControl->getValue();
     settings.amplitudeRange = m_ui.amplitudeRangeGroupBox->isChecked();
@@ -186,11 +186,6 @@ void StarProfilerProcessV2::on_profileTypeSelector_currentTextChanged(const QStr
     m_ui.minimumBetaValue->setEnabled(text == QStringLiteral("Moffat"));
 }
 
-an::StarProfileGeneration StarProfilerProcessV2::profileGeneration() const
-{
-    return an::StarProfileGeneration::Version2;
-}
-
 QString StarProfilerProcessV2::profileFileFilter() const
 {
     return QStringLiteral("Files (*.anspv2)");
@@ -203,12 +198,12 @@ QString StarProfilerProcessV2::profileFolderContext() const
 
 std::string StarProfilerProcessV2::logName() const
 {
-    return "StarProfilerV2";
+    return "StarProfiler";
 }
 
 an::ui::processes::StarProfileWork StarProfilerProcessV2::detectionWork() const
 {
-    const an::ui::processes::SecondProfilerSettings asked = settings();
+    const an::ui::processes::ProfilerSettings asked = settings();
     // The catalog is found now, on the GUI thread; a directory that holds no ready catalog matches nothing.
     QString catalogDirectory = an::ui::resolveGaiaCatalogDirectory(process_utils::currentGlobalSettings());
     if (an::ui::inspectGaiaCatalogDirectory(catalogDirectory) != an::ui::GaiaCatalogDirectoryStatus::Ready)
@@ -219,7 +214,7 @@ an::ui::processes::StarProfileWork StarProfilerProcessV2::detectionWork() const
             catalogDirectory](const an::ui::ExecutionScope& scope,
                               const an::ui::ProcessSource& source) -> an::Result<an::ui::processes::StarProfileResult> {
         an::Result<an::ui::processes::ProfileDetection> detection = an::ui::processes::detectProfileStars(
-            scope, source, an::ui::processes::secondProfilerDetection(asked), asked.useLightness);
+            scope, source, an::ui::processes::profilerDetection(asked), asked.useLightness);
         if (!detection.hasValue())
         {
             return detection.status();
@@ -247,8 +242,7 @@ an::ui::processes::StarProfileWork StarProfilerProcessV2::detectionWork() const
             result.catalogFailure = enrichment->catalogFailure;
             figures = enrichment->figures;
         }
-        result.header =
-            an::ui::processes::secondProfileHeader(asked, detection->summary, figures, detection->channelCount);
+        result.header = an::ui::processes::detectionHeader(asked, detection->summary, figures, detection->channelCount);
         return result;
     };
 }
@@ -264,14 +258,13 @@ QStringList StarProfilerProcessV2::columnTitles() const
 void StarProfilerProcessV2::fillRow(TableWidget& table, const int row, const an::DetectedStar& star) const
 {
     const an::ui::processes::StarEnrichment* enrichment = an::ui::processes::enrichmentOf(this->enrichment(), star);
-    for (int column = 0; column < an::ui::processes::kSecondProfilerColumnCount; ++column)
+    for (int column = 0; column < an::ui::processes::kProfilerColumnCount; ++column)
     {
-        const auto which = static_cast<SecondProfilerColumn>(column);
-        QString text = an::ui::processes::figureText(an::ui::processes::secondProfilerFigure(star, enrichment, which),
+        const auto which = static_cast<ProfilerColumn>(column);
+        QString text = an::ui::processes::figureText(an::ui::processes::profilerFigure(star, enrichment, which),
                                                      decimalsOf(which));
         // The widths are in pixels: the dialog states no plate scale.
-        if ((which == SecondProfilerColumn::FullWidthX || which == SecondProfilerColumn::FullWidthY) &&
-            text != QStringLiteral("-"))
+        if ((which == ProfilerColumn::FullWidthX || which == ProfilerColumn::FullWidthY) && text != QStringLiteral("-"))
         {
             text += QStringLiteral("px");
         }
@@ -281,12 +274,12 @@ void StarProfilerProcessV2::fillRow(TableWidget& table, const int row, const an:
 
 an::ui::StarList StarProfilerProcessV2::orderedBy(an::ui::StarList stars, const int column, const bool descending) const
 {
-    if (column < 0 || column >= an::ui::processes::kSecondProfilerColumnCount)
+    if (column < 0 || column >= an::ui::processes::kProfilerColumnCount)
     {
         return stars;
     }
-    return an::ui::processes::orderedForSecondProfiler(std::move(stars), enrichment(),
-                                                       static_cast<SecondProfilerColumn>(column), descending);
+    return an::ui::processes::orderedForProfiler(std::move(stars), enrichment(), static_cast<ProfilerColumn>(column),
+                                                 descending);
 }
 
 StarsFilterControlBase* StarProfilerProcessV2::makeStarsFilter()

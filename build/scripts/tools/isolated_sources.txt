@@ -1243,8 +1243,6 @@ sources Test_ControlsStatistics
     header   src/AfterNightControls/controls/SequenceContainers.h
     header   src/AfterNightControls/controls/StarFilter.h
     header   src/AfterNightControls/controls/StarsFilterControlHandler.h
-    header   src/AfterNightControls/controls/StarsFilterControlV1.h
-    header   src/AfterNightControls/controls/StarsFilterControlV1UiBuilder.h
     header   src/AfterNightControls/controls/StarsFilterControlV2.h
     header   src/AfterNightControls/controls/StarsFilterControlV2UiBuilder.h
     header   src/AfterNightControls/controls/StarsFilterWindow.h
@@ -2015,7 +2013,6 @@ sources Test_ControlsSeams
     unit     src/AfterNightControls/controls/ProfiledStarMaskCreatorControl.cpp
     unit     src/AfterNightControls/controls/QSliderSpinBox.cpp
     unit     src/AfterNightControls/controls/StarFilter.cpp
-    unit     src/AfterNightControls/controls/StarsFilterControlV1.cpp
     unit     src/AfterNightControls/controls/StarsFilterControlV2.cpp
     unit     src/AfterNightControls/controls/StarsFilterWindow.cpp
     unit     src/AfterNightControls/controls/annotation/AnnotationSettings.cpp
@@ -2154,8 +2151,6 @@ sources Test_ControlsSeams
     header   src/AfterNightControls/controls/SequenceContainers.h
     header   src/AfterNightControls/controls/StarFilter.h
     header   src/AfterNightControls/controls/StarsFilterControlHandler.h
-    header   src/AfterNightControls/controls/StarsFilterControlV1.h
-    header   src/AfterNightControls/controls/StarsFilterControlV1UiBuilder.h
     header   src/AfterNightControls/controls/StarsFilterControlV2.h
     header   src/AfterNightControls/controls/StarsFilterControlV2UiBuilder.h
     header   src/AfterNightControls/controls/StarsFilterWindow.h
@@ -5487,8 +5482,6 @@ sources Test_ProcessesStarProfilers
     header   src/AfterNightPlatform/include/AfterNightPlatform/PlatformExport.h
     header   src/AfterNightProcesses/AfterNightProcessesExport.h
     header   src/AfterNightProcesses/processes/StarProfileStars.h
-    header   src/AfterNightProcesses/processes/StarProfilerProcessV1.h
-    header   src/AfterNightProcesses/processes/StarProfilerProcessV1UiBuilder.h
     header   src/AfterNightProcesses/processes/StarProfilerProcessV2.h
     header   src/AfterNightProcesses/processes/StarProfilerProcessV2UiBuilder.h
     header   src/AfterNightProcesses/processes/StarProfilerSupport.h
@@ -5634,8 +5627,6 @@ sources Test_ProcessesWorkflowTools
     header   src/AfterNightProcesses/processes/ImageStackingProcess.h
     header   src/AfterNightProcesses/processes/ImageStackingProcessUiBuilder.h
     header   src/AfterNightProcesses/processes/StackingBatch.h
-    header   src/AfterNightProcesses/processes/StarProfilerProcessV1.h
-    header   src/AfterNightProcesses/processes/StarProfilerProcessV1UiBuilder.h
     header   src/AfterNightProcesses/processes/StarProfilerProcessV2.h
     header   src/AfterNightProcesses/processes/StarProfilerProcessV2UiBuilder.h
     header   src/AfterNightProcesses/processes/StarProfilerSupport.h
@@ -6483,7 +6474,6 @@ sources Test_ProcessFramework
     header   src/AfterNightControls/controls/SequenceContainers.h
     header   src/AfterNightControls/controls/StarFilter.h
     header   src/AfterNightControls/controls/StarsFilterControlHandler.h
-    header   src/AfterNightControls/controls/StarsFilterControlV1UiBuilder.h
     header   src/AfterNightControls/controls/StarsFilterControlV2UiBuilder.h
     header   src/AfterNightControls/controls/SystemInformationDialogUiBuilder.h
     header   src/AfterNightControls/controls/TableWidgetUtils.h
@@ -6633,7 +6623,6 @@ sources Test_ProcessFramework
     header   src/AfterNightProcesses/processes/SplitCFAProcessUiBuilder.h
     header   src/AfterNightProcesses/processes/StackingBatch.h
     header   src/AfterNightProcesses/processes/StarMaskProcessUiBuilder.h
-    header   src/AfterNightProcesses/processes/StarProfilerProcessV1UiBuilder.h
     header   src/AfterNightProcesses/processes/StarProfilerProcessV2UiBuilder.h
     header   src/AfterNightProcesses/processes/StarReductionProcessUiBuilder.h
     header   src/AfterNightProcesses/processes/StarlessGeneratorRegistry.h

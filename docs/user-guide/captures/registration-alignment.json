@@ -19,22 +19,22 @@
       "picture": "assets/images/processes/registration-alignment/star-profiler.webp",
       "page": "processes/registration-alignment/star-profiler.md",
       "data": ["linear"],
-      "shows": "The Star Profiler v2 task's column after a detection on the linear master stretched by Histogram Transformation at Shadows and Midtones 0.02, Threshold at 3.00, its ellipses over the image in the canvas",
-      "options": ["-Prepare", "Process > Intensity Transformations > Histogram Transformation|shadowsValue=0.02;midtonesValue=0.02", "-Capture", "star-profiler=Process > Star Processing > Star Profiler v2", "-Set", "thresholdValue=3.0;detectStarsButton^OK", "-Crop", "column", "-Height", "980"]
+      "shows": "The Star Profiler task's column after a detection on the linear master stretched by Histogram Transformation at Shadows and Midtones 0.02, Threshold at 3.00, its ellipses over the image in the canvas",
+      "options": ["-Prepare", "Process > Intensity Transformations > Histogram Transformation|shadowsValue=0.02;midtonesValue=0.02", "-Capture", "star-profiler=Process > Star Processing > Star Profiler", "-Set", "thresholdValue=3.0;detectStarsButton^OK", "-Crop", "column", "-Height", "980"]
     },
     {
       "picture": "assets/images/processes/registration-alignment/star-profiler-before.webp",
       "page": "processes/registration-alignment/star-profiler.md",
       "data": ["linear"],
-      "shows": "The middle of the stretched master at 100 % in the Star Profiler v2 task's canvas, in the Linear display mode, before a detection",
-      "options": ["-Prepare", "Process > Intensity Transformations > Histogram Transformation|shadowsValue=0.02;midtonesValue=0.02", "-Capture", "star-profiler-task=Process > Star Processing > Star Profiler v2", "-Set", "anFloatingToolbarZoom100;%shot=star-profiler-before@canvas", "-Scale", "1"]
+      "shows": "The middle of the stretched master at 100 % in the Star Profiler task's canvas, in the Linear display mode, before a detection",
+      "options": ["-Prepare", "Process > Intensity Transformations > Histogram Transformation|shadowsValue=0.02;midtonesValue=0.02", "-Capture", "star-profiler-task=Process > Star Processing > Star Profiler", "-Set", "anFloatingToolbarZoom100;%shot=star-profiler-before@canvas", "-Scale", "1"]
     },
     {
       "picture": "assets/images/processes/registration-alignment/star-profiler-after.webp",
       "page": "processes/registration-alignment/star-profiler.md",
       "data": ["linear"],
       "shows": "The same part of the canvas after a detection at Threshold 3.00, each star found drawn as a yellow or magenta ellipse",
-      "options": ["-Prepare", "Process > Intensity Transformations > Histogram Transformation|shadowsValue=0.02;midtonesValue=0.02", "-Capture", "star-profiler-task=Process > Star Processing > Star Profiler v2", "-Set", "anFloatingToolbarZoom100;thresholdValue=3.0;detectStarsButton^OK;%shot=star-profiler-after@canvas", "-Scale", "1"]
+      "options": ["-Prepare", "Process > Intensity Transformations > Histogram Transformation|shadowsValue=0.02;midtonesValue=0.02", "-Capture", "star-profiler-task=Process > Star Processing > Star Profiler", "-Set", "anFloatingToolbarZoom100;thresholdValue=3.0;detectStarsButton^OK;%shot=star-profiler-after@canvas", "-Scale", "1"]
     }
   ]
 }

@@ -10,10 +10,6 @@
 #include <AfterNightEngine/Algorithms/Stars/StarProfile.h>
 #include <AfterNightEngine/IO/StarProfileFile.h>
 
-#include <algorithm>
-#include <cmath>
-#include <variant>
-
 namespace process_utils
 {
 
@@ -89,48 +85,22 @@ namespace
     return star;
 }
 
-[[nodiscard]] an::DetectedStar starOf(const an::StarProfileV1Star& persisted)
-{
-    // A first profile states each star as a circle of its radius; the engine's ellipse is four full widths across.
-    an::DetectedStar star;
-    const double fullWidth = (std::max)(persisted.radius, 0.0) / 2.0;
-    star.psf.amplitude = persisted.intensity;
-    star.psf.centreX = persisted.x;
-    star.psf.centreY = persisted.y;
-    star.psf.fullWidthX = fullWidth;
-    star.psf.fullWidthY = fullWidth;
-    star.psf.scaleX = fullWidth / an::kGaussianFullWidthPerSigma;
-    star.psf.scaleY = star.psf.scaleX;
-    star.psf.angleDegrees = 0.0;
-    star.psf.model = an::PsfModel::Gaussian;
-    star.metrics.roundness = 1.0;
-    star.metrics.circularity = 1.0;
-    star.metrics.meanFullWidth = fullWidth;
-    star.positionX = persisted.x;
-    star.positionY = persisted.y;
-    return star;
-}
-
 } // namespace
 
-an::ui::StarList starsOfProfile(const an::StarProfileFile& profile)
+an::ui::StarList starsOfProfile(const an::StarProfileV2& profile)
 {
     an::ui::StarList stars;
-    std::visit(
-        [&stars](const auto& payload) {
-            stars.reserve(payload.stars.size());
-            for (const auto& persisted : payload.stars)
-            {
-                stars.push_back(starOf(persisted));
-            }
-        },
-        profile.payload);
+    stars.reserve(profile.stars.size());
+    for (const an::StarProfileV2Star& persisted : profile.stars)
+    {
+        stars.push_back(starOf(persisted));
+    }
     return stars;
 }
 
 an::Result<an::ui::StarList> readProfileStars(const an::ExecutionContext& execution, std::string_view path)
 {
-    an::Result<an::StarProfileFile> profile = an::readStarProfileFile(execution, path);
+    an::Result<an::StarProfileV2> profile = an::readStarProfileFile(execution, path);
     if (!profile.hasValue())
     {
         return profile.status();
