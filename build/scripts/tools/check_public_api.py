@@ -42,7 +42,9 @@ nothing about the commits before it: a change that moved the surface without mov
 later one that moved the version for something else, leave a tip that checks clean. `--history <base>`
 reads the surface again at every commit since `base` that touched a published header or the record, from
 git rather than the working tree, and holds each one to two things: that its record described its own
-surface, and that what it changed against its first parent's record obeyed the two tiers above.
+surface, and that what it changed against its first parent's record obeyed the two tiers above. Each
+commit is read with the components its own checker declared, so a component retired since is read where
+it was published, and its retirement is a withdrawal like any other.
 
 There is a second reading, because the first one reads promises. `--binaries <dir>` opens the built
 libraries and compares what they export with what the headers declare exported, in both directions:
@@ -66,6 +68,7 @@ Tests: build/scripts/tools/check_public_api_test.py
 from __future__ import annotations
 
 import argparse
+import ast
 import hashlib
 import io
 import os
@@ -86,6 +89,9 @@ REPO_ROOT = pathlib.Path(__file__).resolve().parents[3]
 SNAPSHOT = 'build/scripts/tools/public_api.txt'
 
 VERSION_HEADER = 'src/AfterNightEngine/include/AfterNightEngine/Core/Version.h'
+
+# This checker, which the history reads at each commit for the components that commit declared.
+CHECKER = 'build/scripts/tools/check_public_api.py'
 
 
 class Component:
@@ -449,11 +455,12 @@ def _type_shape(head):
     return normalize(head)
 
 
-def read_surface(repo_root, joining=JOINING):
-    """Every entity of every component, and every published header's digest taken under `joining`."""
+def read_surface(repo_root, joining=JOINING, components=None):
+    """Every entity of every component - `COMPONENTS`, or the ones given - and every published header's digest
+    taken under `joining`."""
     entities = []
     digests = {}
-    for component in COMPONENTS:
+    for component in COMPONENTS if components is None else components:
         found, component_digests = read_component(component, repo_root, joining)
         entities.extend(found)
         for relative, digest in component_digests.items():
@@ -891,9 +898,58 @@ def _git(repo_root, *arguments):
     return result.stdout
 
 
-def frozen_paths(snapshot_path=SNAPSHOT):
-    """What the freeze reads: every component's include root, the version header and the record."""
-    return [component.include_root for component in COMPONENTS] + [VERSION_HEADER, snapshot_path]
+def frozen_paths(snapshot_path=SNAPSHOT, components=None):
+    """What the freeze reads: every component's include root - `COMPONENTS`, or the ones given - the version header
+    and the record."""
+    return ([component.include_root for component in (COMPONENTS if components is None else components)]
+            + [VERSION_HEADER, snapshot_path])
+
+
+def declared_components(source):
+    """The components a checker's source declares as `COMPONENTS`, read without running it.
+
+    The declaration is a tuple or a list of `Component(...)` calls whose four arguments are string literals, given
+    by position or by name, which is the shape every checker of this tree has written. Any other shape, or source
+    that does not parse, declares nothing here.
+    """
+    try:
+        tree = ast.parse(source)
+    except SyntaxError:
+        return ()
+    fields = ('name', 'include_root', 'export_macro', 'library')
+    for node in tree.body:
+        if not (isinstance(node, ast.Assign)
+                and any(isinstance(target, ast.Name) and target.id == 'COMPONENTS' for target in node.targets)):
+            continue
+        if not isinstance(node.value, (ast.Tuple, ast.List)):
+            return ()
+        components = []
+        for element in node.value.elts:
+            if not (isinstance(element, ast.Call) and isinstance(element.func, ast.Name)
+                    and element.func.id == 'Component' and len(element.args) <= len(fields)):
+                return ()
+            values = dict(zip(fields, element.args))
+            for keyword in element.keywords:
+                if keyword.arg not in fields or keyword.arg in values:
+                    return ()
+                values[keyword.arg] = keyword.value
+            if set(values) != set(fields) or not all(isinstance(value, ast.Constant) and isinstance(value.value, str)
+                                                     for value in values.values()):
+                return ()
+            components.append(Component(*(values[field].value for field in fields)))
+        return tuple(components)
+    return ()
+
+
+def components_at(repo_root, commit):
+    """The components the checker at `commit` declared, so the commit is read as it was checked - a component it
+    published that a later commit retired among them. Today's when the commit holds no checker, or declares its
+    components in a shape `declared_components` does not read."""
+    try:
+        source = _git(repo_root, 'show', '%s:%s' % (commit, CHECKER)).decode('utf-8')
+    except HistoryError:
+        return COMPONENTS
+    return declared_components(source) or COMPONENTS
 
 
 def _materialize(repo_root, commit, paths, destination):
@@ -942,10 +998,11 @@ class _Reading:
         return self.current[joining]
 
 
-def _read_commit(repo_root, commit, paths, snapshot_path):
+def _read_commit(repo_root, commit, snapshot_path):
+    components = components_at(repo_root, commit)
     with tempfile.TemporaryDirectory(prefix='an-public-api-history-') as directory:
         root = pathlib.Path(directory)
-        _materialize(repo_root, commit, paths, root)
+        _materialize(repo_root, commit, frozen_paths(snapshot_path, components), root)
         record_path = root / snapshot_path
         recorded = None
         joining = JOINING
@@ -956,7 +1013,7 @@ def _read_commit(repo_root, commit, paths, snapshot_path):
         version, generation = read_version(root)
         current = {}
         for each in range(1, JOINING + 1):
-            entities, digests = read_surface(root, each)
+            entities, digests = read_surface(root, each, components)
             current[each] = (version, generation, digests, entities)
         return _Reading(recorded, joining, current)
 
@@ -965,15 +1022,20 @@ def history(repo_root, base, snapshot_path=SNAPSHOT):
     """(one line per commit, problems) for every commit since base that touched what the freeze reads.
 
     Each commit is compared with its first parent, the commit it was made on; a merge that brought
-    another line's changes in compares with the line it merged into.
+    another line's changes in compares with the line it merged into. What the freeze reads is every include root a
+    checker in the range declared - at the base or at a commit that changed the checker - besides today's, so a commit
+    that touched only a component retired since is read too.
     """
-    paths = frozen_paths(snapshot_path)
+    roots = {component.include_root for component in COMPONENTS}
+    for commit in [base] + _git(repo_root, 'rev-list', '%s..HEAD' % base, '--', CHECKER).decode().split():
+        roots.update(component.include_root for component in components_at(repo_root, commit))
+    paths = sorted(roots) + [VERSION_HEADER, snapshot_path]
     commits = _git(repo_root, 'rev-list', '--reverse', '%s..HEAD' % base, '--', *paths).decode().split()
     readings = {}
 
     def reading(commit):
         if commit not in readings:
-            readings[commit] = _read_commit(repo_root, commit, paths, snapshot_path)
+            readings[commit] = _read_commit(repo_root, commit, snapshot_path)
         return readings[commit]
 
     lines = []

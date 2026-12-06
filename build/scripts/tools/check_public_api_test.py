@@ -484,6 +484,118 @@ class RenameHistoryTests(unittest.TestCase):
         self.assertIn('the surface changed and the version stayed 0.1.0', problems[0])
 
 
+class RetiredComponentHistoryTests(unittest.TestCase):
+    """A component the surface stops publishing leaves the checker with it. The history reads every commit with the
+    components that commit's own checker declared, so a commit before the retirement is read as it was checked, and the
+    retirement is held to both tiers like any withdrawal."""
+
+    PROBE = api.Component('probe', 'include/Probe', 'PROBE_API', 'Probe')
+    EXTRA = api.Component('extra', 'include/Extra', 'EXTRA_API', 'Extra')
+
+    def setUp(self):
+        self.directory = tempfile.TemporaryDirectory()
+        self.root = pathlib.Path(self.directory.name)
+        self.addCleanup(self.directory.cleanup)
+        self.components = api.COMPONENTS
+        self.addCleanup(self.restore)
+        self.git('init', '-q')
+        self.git('config', 'user.email', 'probe@example.invalid')
+        self.git('config', 'user.name', 'Probe')
+        self.git('config', 'core.autocrlf', 'false')
+        (self.root / api.VERSION_HEADER).parent.mkdir(parents=True, exist_ok=True)
+        (self.root / 'include' / 'Probe').mkdir(parents=True, exist_ok=True)
+        (self.root / 'build' / 'scripts' / 'tools').mkdir(parents=True, exist_ok=True)
+        self.write('Probe', 'struct Request\n{\n    int first = 0;\n};\n')
+        self.write('Extra', 'EXTRA_API int extra();\n')
+        self.commit('0.1.0', 1, 'base', (self.PROBE, self.EXTRA))
+        self.base = self.git('rev-parse', 'HEAD').strip()
+        # Today's checker, as the tree's own is once the retirement is done.
+        api.COMPONENTS = (self.PROBE,)
+
+    def restore(self):
+        api.COMPONENTS = self.components
+
+    def git(self, *arguments):
+        return api._git(self.root, *arguments).decode('utf-8')
+
+    def write(self, folder, body):
+        (self.root / 'include' / folder).mkdir(parents=True, exist_ok=True)
+        (self.root / 'include' / folder / (folder + '.h')).write_text(header(body), encoding='utf-8')
+
+    def commit(self, version, generation, message, components, record=True):
+        """A commit as the tree makes one: the version, the checker declaring `components`, and the record."""
+        (self.root / api.VERSION_HEADER).write_text(
+            'inline constexpr const char* kEngineVersionString = "%s";\n'
+            'inline constexpr int kEngineAbiGeneration = %d;\n' % (version, generation), encoding='utf-8')
+        (self.root / api.CHECKER).write_text(
+            'COMPONENTS = (\n' + ''.join('    Component(%r, %r, %r, %r),\n' % (component.name, component.include_root,
+                                                                            component.export_macro, component.library)
+                                         for component in components) + ')\n', encoding='utf-8')
+        if record:
+            api.COMPONENTS = components
+            api.record(self.root)
+        self.git('add', '-A')
+        self.git('commit', '-q', '-m', message)
+
+    def retire_extra(self, version, generation):
+        self.git('rm', '-q', '-r', 'include/Extra')
+        self.commit(version, generation, 'retire', (self.PROBE,))
+
+    def test_a_retired_component_is_read_at_the_commits_that_published_it(self):
+        self.write('Extra', 'EXTRA_API int extra();\nEXTRA_API int more();\n')
+        self.commit('0.2.0', 1, 'grow', (self.PROBE, self.EXTRA))
+        self.retire_extra('1.0.0', 2)
+        api.COMPONENTS = (self.PROBE,)
+        lines, problems = api.history(self.root, self.base)
+        self.assertEqual(problems, [])
+        self.assertEqual(len(lines), 2, lines)
+        self.assertIn('0.1.0/1 -> 0.2.0/1', lines[0])
+        self.assertIn('0.2.0/1 -> 1.0.0/2', lines[1])
+
+    def test_retiring_a_component_is_a_withdrawal_both_tiers_hold(self):
+        self.retire_extra('0.1.0', 1)
+        api.COMPONENTS = (self.PROBE,)
+        _, problems = api.history(self.root, self.base)
+        self.assertTrue(any('the surface changed and the version stayed 0.1.0' in problem for problem in problems),
+                        problems)
+        self.assertTrue(any('an interface change left the generation at 1' in problem for problem in problems),
+                        problems)
+
+    def test_a_stale_record_of_a_component_retired_since_is_still_seen(self):
+        # The commit touched only the retired component's header: today's include roots do not name it.
+        self.write('Extra', 'EXTRA_API int extra();\nEXTRA_API int more();\n')
+        self.commit('0.1.0', 1, 'stale', (self.PROBE, self.EXTRA), record=False)
+        self.retire_extra('1.0.0', 2)
+        api.COMPONENTS = (self.PROBE,)
+        _, problems = api.history(self.root, self.base)
+        self.assertTrue(any('stale' in problem and 'does not describe its own surface' in problem
+                            for problem in problems), problems)
+
+
+class DeclaredComponentsTests(unittest.TestCase):
+    """What the history reads of a commit's checker: its components, without running it."""
+
+    def test_the_components_are_read_by_position_and_by_name(self):
+        found = api.declared_components(
+            "COMPONENTS = (\n"
+            "    Component('engine', 'src/E/include/E', 'E_API', 'E'),\n"
+            "    Component(name='adapter', include_root='src/A/include/A', export_macro='A_API', library='A'),\n"
+            ")\n")
+        self.assertEqual([(c.name, c.include_root, c.export_macro, c.library) for c in found],
+                         [('engine', 'src/E/include/E', 'E_API', 'E'), ('adapter', 'src/A/include/A', 'A_API', 'A')])
+
+    def test_a_declaration_in_another_shape_declares_nothing(self):
+        self.assertEqual(api.declared_components('COMPONENTS = tuple(make())\n'), ())
+        self.assertEqual(api.declared_components("COMPONENTS = (Component(ROOT, 'r', 'M', 'L'),)\n"), ())
+        self.assertEqual(api.declared_components("COMPONENTS = (Component('n', 'r', 'M'),)\n"), ())
+        self.assertEqual(api.declared_components('def broken(:\n'), ())
+
+    def test_the_repositorys_own_checker_declares_todays_components(self):
+        source = (pathlib.Path(api.__file__)).read_text(encoding='utf-8')
+        self.assertEqual([(c.name, c.include_root) for c in api.declared_components(source)],
+                         [(c.name, c.include_root) for c in api.COMPONENTS])
+
+
 class JoiningTests(unittest.TestCase):
     """A formatter that moves a line break to just after a declaration's opening parenthesis, or from there, changes
     nothing the header declares. A record states how it joined a declaration's lines, and one written before it said
