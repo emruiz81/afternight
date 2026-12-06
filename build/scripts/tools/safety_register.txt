@@ -427,6 +427,28 @@ review liblzma
     outcome     Loaded by libtiff. Five CVEs name the product and none includes 5.8.3.
 
 # =============================================================================================
+# Reviews: the Visual C++ runtime the Windows deployment carries
+#
+# Every binary built with the toolset imports its C and C++ runtime, which Windows does not provide. The deployment
+# copies it beside the binaries from the toolset's own redistributable (build/scripts/msvc/04a-deploy_deps_release.bat,
+# held by check_deployed_runtimes.py) and the product ships it, so the engine loads that copy and not one a machine
+# installed. Its version is the toolset's on the host that deployed it: a newer toolset's is read again.
+# =============================================================================================
+
+review msvc-runtime
+    version     14.51.36247.0
+    binaries    msvcp140.dll, msvcp140_atomic_wait.dll, vcruntime140.dll, vcruntime140_1.dll
+    reviewed    2026-12-06
+    source      NVD through OpenCVE, every CVE naming microsoft:visual_c, microsoft:visual_c++_redistributable or
+                microsoft:visual_c_plus_plus_redistributable_installer, and keyword search for "Visual C++
+                Redistributable", "vcruntime140" and "msvcp140" since 2025-12-06
+    advisories  none
+    outcome     Loaded by the engine and by every library beside it that the toolset built. Eight CVEs name Visual
+                C++: CVE-2024-43590 is in the redistributable's installer, below 14.40.33816; the others are in ATL,
+                MFC, GDI+, the Visual C++ 8.0 runtime and another vendor's service. None names these libraries or
+                includes 14.51, and no keyword hit since 2025-12-06 concerns the runtime.
+
+# =============================================================================================
 # Findings: advisories the reviews list, answered
 # =============================================================================================
 

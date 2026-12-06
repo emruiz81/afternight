@@ -102,7 +102,9 @@ score, because a crafted file reaches a loaded library through the engine and a 
 the library rather than this engine's use of it. `check_safety_register.py` fails a critical or high
 finding that is open or accepted, a repair that names no existing test or pinned release, an advisory
 nobody answered, and a review of a version the provenance register no longer pins; with `--binaries`
-it reads the shipped binaries' import closure and refuses a module no review names.
+it reads the shipped binaries' import closure and refuses a module no review names. On Windows that
+closure holds the Visual C++ runtime the deployment copies beside the binaries from the toolset's
+redistributable, reviewed at the toolset's version.
 
 When an advisory means a newer release is needed ahead of the vcpkg checkout, the port is pinned
 through `build/vcpkg/overlay-ports` and moved with
