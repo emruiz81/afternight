@@ -143,7 +143,6 @@ namespace py = pybind11;
 }
 
 constexpr const char* kSettingsActionUpdatePrefix = "@@AFTERNIGHT_SETTINGS_ACTION_UPDATE@@";
-constexpr const char* kEmbeddedPythonVersion = "3.14";
 
 struct ExtensionSessionPaths
 {
@@ -1114,34 +1113,6 @@ constexpr int kMaxPythonSettingsValueDepth = 64;
     }
 
     return std::nullopt;
-}
-
-[[nodiscard]] bool instanceMethodUsesImplementation(const py::object& instance, const char* method_name,
-                                                    const py::object& implementation)
-{
-    if (!py::hasattr(instance, method_name))
-    {
-        return false;
-    }
-
-    const py::object method = instance.attr(method_name);
-    if (!py::hasattr(method, "__func__"))
-    {
-        return false;
-    }
-
-    return method.attr("__func__").ptr() == implementation.ptr();
-}
-
-[[nodiscard]] bool instanceHasCallableMethod(const py::object& instance, const char* method_name)
-{
-    if (!py::hasattr(instance, method_name))
-    {
-        return false;
-    }
-
-    const py::object method = instance.attr(method_name);
-    return PyCallable_Check(method.ptr()) != 0;
 }
 
 std::filesystem::path sharedBufferRootPathForDescriptor(const an::ui::extensions::SharedBufferDescriptor& descriptor)

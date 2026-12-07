@@ -52,6 +52,7 @@ workspace "AfterNight"
     cdialect(common.Configs.cdialect)
     common.applyWarningsAsErrors()
     common.applyWindowsClangContraction()
+    common.applyWindowsClangPrecompiledHeaders()
     
     startproject "AfterNightApp"
     
@@ -133,7 +134,7 @@ workspace "AfterNight"
         filter {"action:vs*"}
             includedirs { "../../vcpkg/installed/x64-windows/include", "../../vcpkg/installed/x64-windows-release/include" }
             objdir ("../../obj/AfterNightPlatform/" .. common.WindowsOutputDir)
-            disablewarnings { "4251" }
+            disablewarnings(common.DllInterfaceWarnings)
             multiprocessorcompile "On"
             buildoptions { "/utf-8", "/Zc:__cplusplus", "/FS" }
 
@@ -757,7 +758,7 @@ workspace "AfterNight"
             -- The logger's spdlog and fmt, which the platform library's header names.
             includedirs { "../../vcpkg/installed/x64-windows/include", "../../vcpkg/installed/x64-windows-release/include" }
             objdir ("../../obj/AfterNightConsumerRuntime/" .. common.WindowsOutputDir)
-            disablewarnings { "4251" }
+            disablewarnings(common.DllInterfaceWarnings)
             multiprocessorcompile "On"
             if _OPTIONS["cc"] == "msc" then
                 buildoptions { "/utf-8", "/Zc:__cplusplus", "/FS" }
@@ -959,7 +960,7 @@ workspace "AfterNight"
         filter {"action:vs*"}
             -- The logger's spdlog and fmt, which the platform library's header names.
             includedirs { "../../vcpkg/installed/x64-windows/include", "../../vcpkg/installed/x64-windows-release/include" }
-            disablewarnings { "4251" }
+            disablewarnings(common.DllInterfaceWarnings)
             if _OPTIONS["cc"] == "msc" then
                 buildoptions { "/utf-8", "/Zc:__cplusplus", "/FS" }
             elseif _OPTIONS["cc"] == "clang" then
@@ -1072,7 +1073,7 @@ workspace "AfterNight"
 
         filter {"action:vs*"}
             buildoptions { "/Zc:__cplusplus", "/utf-8", "/FS" }
-            disablewarnings { "4251" }
+            disablewarnings(common.DllInterfaceWarnings)
             objdir ("../../obj/AfterNightExtensionProtocol/" .. common.WindowsOutputDir)
             qtincludepath("../../Qt6/" .. common.QT_VERSION .. "/msvc2022_64/include")
             qtlibpath("../../Qt6/" .. common.QT_VERSION .. "/msvc2022_64/lib")
@@ -1227,7 +1228,7 @@ workspace "AfterNight"
         filter {"action:vs*"}
             forceincludes { "stdafx.hpp" }
             multiprocessorcompile "On"
-            disablewarnings { "4251" }
+            disablewarnings(common.DllInterfaceWarnings)
             objdir ("../../obj/AfterNightControls/" .. common.WindowsOutputDir)
         filter {}
 
@@ -1389,7 +1390,7 @@ workspace "AfterNight"
         filter {"action:vs*"}
             forceincludes { "stdafx.hpp" }
             multiprocessorcompile "On"
-            disablewarnings { "4251" }
+            disablewarnings(common.DllInterfaceWarnings)
             objdir ("../../obj/AfterNightProcesses/" .. common.WindowsOutputDir)
         filter {}
 
@@ -1551,7 +1552,7 @@ workspace "AfterNight"
         filter {"action:vs*"}
             forceincludes { "stdafx.hpp" }
             multiprocessorcompile "On"
-            disablewarnings { "4251" }
+            disablewarnings(common.DllInterfaceWarnings)
             objdir ("../../obj/AfterNightShellCore/" .. common.WindowsOutputDir)
         filter {}
 
@@ -1711,7 +1712,7 @@ workspace "AfterNight"
         filter {"action:vs*"}
             forceincludes { "stdafx.hpp" }
             multiprocessorcompile "On"
-            disablewarnings { "4251" }
+            disablewarnings(common.DllInterfaceWarnings)
             objdir ("../../obj/AfterNightShellObservatory/" .. common.WindowsOutputDir)
         filter {}
 
@@ -1818,6 +1819,12 @@ workspace "AfterNight"
 
         kind "WindowedApp"
         language "C++"
+        -- Qt's entry-point library defines both WinMain and wWinMain. Microsoft's linker starts a Unicode program at
+        -- wWinMain; lld-link, handed both, takes WinMain and warns. The Unicode entry is stated, so both linkers start
+        -- the application at the same place.
+        filter {"action:vs*"}
+            entrypoint "wWinMainCRTStartup"
+        filter {}
         -- Declared long-path aware on Windows, as every executable of the product is.
         common.applyApplicationManifest()
 
@@ -1877,7 +1884,7 @@ workspace "AfterNight"
         ------------- MSVC -------------
 
         filter {"action:vs*"}
-            disablewarnings { "4251" }
+            disablewarnings(common.DllInterfaceWarnings)
             multiprocessorcompile "On"
             objdir  ("../../obj/AfterNightApp/" .. common.WindowsOutputDir)
 
@@ -2018,7 +2025,7 @@ workspace "AfterNight"
             }
             buildoptions { "/Zc:__cplusplus", "/utf-8", "/FS" }
             multiprocessorcompile "On"
-            disablewarnings { "4251" }
+            disablewarnings(common.DllInterfaceWarnings)
             objdir ("../../obj/AfterNightStylePlugin/" .. common.WindowsOutputDir)
 
         filter {}
@@ -2331,7 +2338,7 @@ workspace "AfterNight"
             linkoptions { "/STACK:4194304"}
             objdir  ("../../obj/AfterNightExtensionHost/" .. common.WindowsOutputDir)
             links { "kddockwidgets-qt6d.lib", "tbb12_debug.lib" }
-            disablewarnings { "4251" }
+            disablewarnings(common.DllInterfaceWarnings)
             qtincludepath("../../Qt6/" .. common.QT_VERSION .. "/msvc2022_64/include")
             qtlibpath("../../Qt6/" .. common.QT_VERSION .. "/msvc2022_64/lib")
             qtbinpath("../../Qt6/" .. common.QT_VERSION .. "/msvc2022_64/bin")
@@ -2345,7 +2352,7 @@ workspace "AfterNight"
             linkoptions { "/STACK:4194304"}
             objdir  ("../../obj/AfterNightExtensionHost/" .. common.WindowsOutputDir)
             links { "kddockwidgets-qt6.lib", "tbb12.lib" }
-            disablewarnings { "4251" }
+            disablewarnings(common.DllInterfaceWarnings)
             qtincludepath("../../Qt6/" .. common.QT_VERSION .. "/msvc2022_64/include")
             qtlibpath("../../Qt6/" .. common.QT_VERSION .. "/msvc2022_64/lib")
             qtbinpath("../../Qt6/" .. common.QT_VERSION .. "/msvc2022_64/bin")
@@ -2469,7 +2476,7 @@ workspace "AfterNight"
                 "../../vcpkg/installed/x64-windows/include", "../../vcpkg/installed/x64-windows-release/include",
                 "../../python/python/tools_msvc/include"
             }
-            disablewarnings { "4251" }
+            disablewarnings(common.DllInterfaceWarnings)
             if _OPTIONS["cc"] == "msc" then
                 buildoptions { "/Zc:__cplusplus", "/utf-8", "/FS" }
             elseif _OPTIONS["cc"] == "clang" then

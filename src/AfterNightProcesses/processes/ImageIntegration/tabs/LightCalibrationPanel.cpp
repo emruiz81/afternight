@@ -124,26 +124,6 @@ QString overrideDialogTitle(CalibrationOverrideType type)
     return LightCalibrationPanel::tr("Select Calibration Master");
 }
 
-bool isCandidateCompatible(const CalibrationGroupKey& lightCalibrationKey, CalibrationOverrideType type,
-                           const GroupedFrameSet& candidateGroup, const GroupingOptions& options)
-{
-    if (candidateGroup.frames.empty())
-    {
-        return false;
-    }
-
-    switch (type)
-    {
-    case CalibrationOverrideType::Bias:
-        return lightCalibrationKey.matchesBias(BiasGroupKey::fromFrame(candidateGroup.frames.front()), options);
-    case CalibrationOverrideType::Dark:
-        return lightCalibrationKey.matchesDark(DarkGroupKey::fromFrame(candidateGroup.frames.front()), options);
-    case CalibrationOverrideType::Flat:
-        return lightCalibrationKey.matchesFlat(FlatGroupKey::fromFrame(candidateGroup.frames.front()), options);
-    }
-    return false;
-}
-
 std::vector<std::pair<QString, QString>>
 collectOverrideCandidates(IntegrationDataModel* model, const LightGroupKey& lightKey, CalibrationOverrideType type)
 {

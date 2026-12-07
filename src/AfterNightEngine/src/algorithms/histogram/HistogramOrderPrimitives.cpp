@@ -3135,7 +3135,9 @@ void countBracketSetConsecutive(const SampleT* samples, std::uint64_t length, co
         aboveThird += static_cast<std::uint64_t>(read > brackets.highest[2]);
         for (std::size_t bracket = 0u; bracket < kOrderBracketSetSize; ++bracket)
         {
-            if ((read >= brackets.lowest[bracket]) & (read <= brackets.highest[bracket]))
+            const bool fromLowest = read >= brackets.lowest[bracket];
+            const bool toHighest = read <= brackets.highest[bracket];
+            if (fromLowest & toHighest)
             {
                 const auto bin = static_cast<std::int32_t>((read - brackets.lowest[bracket]) * brackets.scale[bracket]);
                 return static_cast<std::int32_t>(bracket) * perBracket + (bin < last ? bin : last);
@@ -3197,7 +3199,9 @@ void gatherIntervalSetConsecutive(const SampleT* samples, std::uint64_t length, 
     const auto memberOf = [&](double held) noexcept {
         for (std::size_t interval = 0u; interval < kOrderBracketSetSize; ++interval)
         {
-            if ((held >= intervals.first[interval]) & (held <= intervals.last[interval]))
+            const bool fromFirst = held >= intervals.first[interval];
+            const bool toLast = held <= intervals.last[interval];
+            if (fromFirst & toLast)
                 return static_cast<int>(interval);
         }
         return -1;
@@ -3226,7 +3230,11 @@ void gatherIntervalSetConsecutive(const SampleT* samples, std::uint64_t length, 
             const double held = heldOf(samples[index + lane], admitted);
             bool inside = false;
             for (std::size_t interval = 0u; interval < kOrderBracketSetSize; ++interval)
-                inside |= (held >= intervals.first[interval]) & (held <= intervals.last[interval]);
+            {
+                const bool fromFirst = held >= intervals.first[interval];
+                const bool toLast = held <= intervals.last[interval];
+                inside |= fromFirst & toLast;
+            }
             any |= admitted & inside;
         }
         if (any)

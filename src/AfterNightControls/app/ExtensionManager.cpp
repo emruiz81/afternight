@@ -110,7 +110,6 @@ using an::ui::process_registry::ProcessAvailability;
 using an::ui::process_registry::ProcessDescriptor;
 using an::ui::process_registry::ProcessLaunchMode;
 
-constexpr std::string_view kDefaultPythonCompat = ">=3.14,<4";
 constexpr std::string_view kUnavailableLaunchReason = "Extension process launch is not wired into this build yet.";
 constexpr std::string_view kWorkflowLaunchUnavailableReason =
     "The workflow launch mode is not available in this build yet.";

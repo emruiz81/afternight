@@ -1507,7 +1507,6 @@ void ExtensionNativeProcessWindow::refreshTheme()
 
     if (root_layout_)
     {
-        const auto& spacing = an::ui::tokens().spacing;
         root_layout_->setSpacing(0);
         root_layout_->setContentsMargins(0, 0, 0, 0);
     }

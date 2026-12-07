@@ -1100,7 +1100,6 @@ void ChannelCompositionProcess::composeSequences()
     const std::stop_token dialogStop = progress != nullptr ? progress->stopToken() : std::stop_token();
     const bool linearMatch = m_ui.linearMatchCheckBox->isChecked();
     const composition_detail::ColourSpace chosen = *space;
-    ImageViewControl* neighbour = components[0].view;
     const std::string tempPath = process_utils::createTempSequenceFilePath(components[0].sequence->descriptor.format);
     const std::function<void(an::ui::ExecutionScope&)> hook = admissionHook();
 

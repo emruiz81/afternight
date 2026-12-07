@@ -205,133 +205,6 @@ std::vector<FrameInfo> collectFramesForUndo(const IntegrationDataModel* model, F
     return out;
 }
 
-QString formatBytesHuman(qint64 bytes)
-{
-    if (bytes <= 0)
-    {
-        return QStringLiteral("-");
-    }
-
-    constexpr qint64 kKB = 1024;
-    constexpr qint64 kMB = 1024 * kKB;
-    constexpr qint64 kGB = 1024 * kMB;
-
-    const QLocale locale;
-    if (bytes >= kGB)
-    {
-        return locale.toString(bytes / static_cast<double>(kGB), 'f', 2) + QStringLiteral(" GB");
-    }
-    if (bytes >= kMB)
-    {
-        return locale.toString(bytes / static_cast<double>(kMB), 'f', 1) + QStringLiteral(" MB");
-    }
-    if (bytes >= kKB)
-    {
-        return locale.toString(bytes / static_cast<double>(kKB), 'f', 1) + QStringLiteral(" KB");
-    }
-    return locale.toString(bytes) + QStringLiteral(" B");
-}
-
-QString summarizeValues(const QStringList& values)
-{
-    if (values.isEmpty())
-    {
-        return QStringLiteral("-");
-    }
-    const QString first = values.front();
-    for (const auto& v : values)
-    {
-        if (v != first)
-        {
-            return QStringLiteral("Varies");
-        }
-    }
-    return first;
-}
-
-QString boolLabel(bool value, const QString& on_label, const QString& off_label)
-{
-    return value ? on_label : off_label;
-}
-
-QString normalizationModeLabel(int mode)
-{
-    switch (static_cast<NormalizationMode>(mode))
-    {
-    case NormalizationMode::None:
-        return QStringLiteral("None");
-    case NormalizationMode::Global:
-        return QStringLiteral("Global");
-    case NormalizationMode::Local:
-        return QStringLiteral("Local");
-    }
-    return QStringLiteral("Unknown");
-}
-
-QString globalNormalizationMethodLabel(int mode)
-{
-    switch (static_cast<GlobalNormalizationMethod>(mode))
-    {
-    case GlobalNormalizationMethod::Additive:
-        return QStringLiteral("Additive");
-    case GlobalNormalizationMethod::Multiplicative:
-        return QStringLiteral("Multiplicative");
-    case GlobalNormalizationMethod::AdditiveScaling:
-        return QStringLiteral("Additive With Scaling");
-    case GlobalNormalizationMethod::MultiplicativeScaling:
-        return QStringLiteral("Multiplicative With Scaling");
-    }
-    return QStringLiteral("Additive With Scaling");
-}
-
-QString scaleEstimatorLabel(int method)
-{
-    switch (static_cast<ScaleEstimatorMethod>(method))
-    {
-    case ScaleEstimatorMethod::MAD:
-        return QStringLiteral("MAD");
-    case ScaleEstimatorMethod::IKSS:
-        return QStringLiteral("IKSS");
-    }
-    return QStringLiteral("MAD");
-}
-
-QString formatFloatCompact(double value, int decimals = 2)
-{
-    QString s = QString::number(value, 'f', decimals);
-    while (s.contains('.') && (s.endsWith('0') || s.endsWith('.')))
-    {
-        s.chop(1);
-    }
-    return s;
-}
-
-bool isAverageStackMethod(const QString& method)
-{
-    const QString normalized = method.trimmed().toLower();
-    return normalized.contains(QStringLiteral("average")) || normalized == QStringLiteral("mean");
-}
-
-bool isWeightingEnabled(const QString& weighting)
-{
-    const QString normalized = weighting.trimmed().toLower();
-    return !normalized.isEmpty() && normalized != QStringLiteral("none") && normalized != QStringLiteral("off") &&
-           normalized != QStringLiteral("disabled");
-}
-
-QJsonObject findFirstObjectByKey(const QJsonArray& array, const QString& keyName, const QString& keyValue)
-{
-    for (const auto& v : array)
-    {
-        const QJsonObject obj = v.toObject();
-        if (obj.value(keyName).toString() == keyValue)
-        {
-            return obj;
-        }
-    }
-    return QJsonObject();
-}
-
 int tabIndexForFixTarget(FixTarget target)
 {
     switch (target)
@@ -1768,7 +1641,7 @@ void ImageIntegrationProcess::setupTabs()
 
     // Config tabs - replacing placeholder widgets if necessary or just adding to layouts
     // In .ui, calibrationTab etc. are just QWidgets.
-    auto addTabWidget = [this](QWidget* placeholder, QWidget* actual) {
+    auto addTabWidget = [](QWidget* placeholder, QWidget* actual) {
         if (!placeholder || !actual)
             return;
         auto* layout = new QVBoxLayout(placeholder);
@@ -1825,7 +1698,7 @@ void ImageIntegrationProcess::updateIssuesNow()
 
     const WorkflowValidationResult validation = m_model->validate();
 
-    const auto buildTooltipForIssues = [this](const std::vector<const ValidationIssue*>& issues) -> QString {
+    const auto buildTooltipForIssues = [](const std::vector<const ValidationIssue*>& issues) -> QString {
         if (issues.empty())
         {
             return QString();
@@ -2494,7 +2367,7 @@ void ImageIntegrationProcess::setupUIConnections()
                 &ImageIntegrationProcess::onFixWithGroupRequested);
         connect(m_summaryTab, &SummaryTab::executeRequested, this, &ImageIntegrationProcess::onExecute);
 
-        connect(m_summaryTab, &SummaryTab::openRequested, this, [this](const QString& path) {
+        connect(m_summaryTab, &SummaryTab::openRequested, this, [](const QString& path) {
             const QString trimmed = path.trimmed();
             if (trimmed.isEmpty())
             {
@@ -3886,11 +3759,6 @@ public:
 private:
     an::ui::AnProgressCard* m_progress_card = nullptr;
 };
-
-[[nodiscard]] qint64 elapsedMilliseconds(const std::chrono::steady_clock::time_point start)
-{
-    return std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - start).count();
-}
 
 void prepareExecutionPlanAsync(QWidget* parent, std::function<WorkflowManifest()> prepare_manifest,
                                std::optional<IntegrationGroupKey> forced_integration_group,

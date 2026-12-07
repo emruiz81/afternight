@@ -200,19 +200,6 @@ std::string quotedPythonString(const std::string_view value)
     return result;
 }
 
-QTimer* findChildTimerByInterval(QObject* object, const int interval_ms)
-{
-    if (!object)
-    {
-        return nullptr;
-    }
-
-    const auto timers = object->findChildren<QTimer*>();
-    const auto it = std::find_if(timers.begin(), timers.end(),
-                                 [interval_ms](QTimer* timer) { return timer && timer->interval() == interval_ms; });
-    return it != timers.end() ? *it : nullptr;
-}
-
 std::filesystem::path repositoryBundledPythonPath()
 {
     std::error_code ec;
@@ -292,32 +279,12 @@ double expectedStandalonePreviewDemoValue(const double source_value, const doubl
     return result;
 }
 
-double expectedStandalonePreviewOutputMaskValue(const double source_value, const double strength, const QString& mode,
-                                                const double source_scale = 1.0)
-{
-    double gamma = 1.0 / (1.0 + strength);
-    if (mode == QStringLiteral("contrast"))
-        gamma *= 0.85;
-    else if (mode == QStringLiteral("gentle"))
-        gamma = 1.0 / (1.0 + strength * 0.5);
-
-    double clamped = (std::max)(source_value, 0.0);
-    if (source_scale > 1.0)
-    {
-        clamped = std::clamp(clamped / source_scale, 0.0, 1.0);
-    }
-    const double enhancement = std::abs(std::pow(clamped, gamma) - clamped);
-    return enhancement / (1.0 + enhancement);
-}
-
+#ifndef _WIN32
 std::filesystem::path environmentPythonPath(const std::filesystem::path& environment_root)
 {
-#ifdef _WIN32
-    return environment_root / "Scripts" / "python.exe";
-#else
     return environment_root / "bin" / "python";
-#endif
 }
+#endif
 
 std::string trimWhitespace(std::string value)
 {
@@ -774,20 +741,6 @@ an::ui::extensions::ExtensionProtocolMessage makeDeclarativeUiDescribeRequest(co
     return request;
 }
 
-an::ui::extensions::ExtensionProtocolMessage makeDeclarativeUiPatchRequest(const std::string_view session_id,
-                                                                           const std::string_view request_id)
-{
-    an::ui::extensions::ExtensionProtocolMessage request;
-    request.type = "ui.patch";
-    request.session_id = std::string(session_id);
-    request.request_id = std::string(request_id);
-    request.fields =
-        QCborMap{{QStringLiteral("patches"), QCborArray{QCborMap{{QStringLiteral("id"), QStringLiteral("strength")},
-                                                                 {QStringLiteral("prop"), QStringLiteral("value")},
-                                                                 {QStringLiteral("value"), 0.8}}}}};
-    return request;
-}
-
 bool pumpManagedSessions(an::ui::extensions::ExtensionHostManager& manager,
                          an::ui::extensions::ExtensionHostExecutionGateState* gate_state,
                          const std::vector<an::ui::extensions::ExtensionHostRunningSession*>& sessions,
@@ -985,29 +938,6 @@ bool waitForProcessExit(const qint64 pid, const int timeout_ms)
     return !processExists(pid);
 }
 
-bool tryWriteTextFile(const std::filesystem::path& path, const std::string& contents)
-{
-    std::error_code ec;
-    const auto parent = path.parent_path();
-    if (!parent.empty())
-    {
-        std::filesystem::create_directories(parent, ec);
-        if (ec)
-        {
-            return false;
-        }
-    }
-
-    std::ofstream out(path, std::ios::binary);
-    if (!out.is_open())
-    {
-        return false;
-    }
-
-    out << contents;
-    return out.good();
-}
-
 std::string readTextFileForTests(const std::filesystem::path& path)
 {
     std::ifstream in(path, std::ios::binary);
@@ -1083,104 +1013,6 @@ bool jsonStringArrayContains(const QJsonArray& array, const QString& value)
 {
     return std::any_of(array.begin(), array.end(),
                        [&value](const QJsonValue& entry) { return entry.toString() == value; });
-}
-
-QJsonDocument inspectExtensionProcessSchema(const std::filesystem::path& host_path,
-                                            const std::filesystem::path& runtime_root,
-                                            const std::filesystem::path& package_root,
-                                            const std::filesystem::path& env_root, const QString& entry_point,
-                                            const QString& process_class,
-                                            const QProcessEnvironment& process_environment, const bool inspect_settings,
-                                            const bool inspect_params, std::string* output)
-{
-    QProcess inspect;
-    inspect.setProgram(QString::fromStdString(host_path.string()));
-    inspect.setProcessChannelMode(QProcess::MergedChannels);
-    inspect.setProcessEnvironment(process_environment);
-
-    QStringList arguments;
-    arguments << QStringLiteral("--inspect");
-    if (inspect_settings)
-    {
-        arguments << QStringLiteral("--inspect-settings");
-    }
-    if (inspect_params)
-    {
-        arguments << QStringLiteral("--inspect-params");
-    }
-    arguments << QStringLiteral("--sdk-backend") << QStringLiteral("runtime")
-              << QStringLiteral("--extension-package-root") << QString::fromStdString(package_root.string())
-              << QStringLiteral("--entry-point") << entry_point << QStringLiteral("--process-class") << process_class
-              << QStringLiteral("--environment-root") << QString::fromStdString(env_root.string())
-              << QStringLiteral("--runtime-root") << QString::fromStdString(runtime_root.string());
-    inspect.setArguments(arguments);
-
-    inspect.start();
-    if (!inspect.waitForStarted() || !inspect.waitForFinished(hostProcessWaitMs()))
-    {
-        if (output != nullptr)
-        {
-            *output = inspect.readAllStandardOutput().toStdString();
-        }
-        return {};
-    }
-
-    const std::string merged_output = inspect.readAllStandardOutput().toStdString();
-    if (output != nullptr)
-    {
-        *output = merged_output;
-    }
-
-    if (inspect.exitStatus() != QProcess::NormalExit || inspect.exitCode() != 0)
-    {
-        return {};
-    }
-
-    QJsonParseError parse_error;
-    const QJsonDocument document =
-        QJsonDocument::fromJson(QByteArray::fromStdString(merged_output).trimmed(), &parse_error);
-    if (parse_error.error != QJsonParseError::NoError || !document.isObject())
-    {
-        return {};
-    }
-
-    return document;
-}
-
-QJsonObject findSchemaEntryById(const QJsonArray& schema, const QString& id)
-{
-    const auto it = std::find_if(schema.begin(), schema.end(), [&id](const QJsonValue& value) {
-        return value.toObject().value(QStringLiteral("id")).toString() == id;
-    });
-    return it != schema.end() ? it->toObject() : QJsonObject{};
-}
-
-QJsonArray choiceOptionValues(const QJsonObject& schema_entry)
-{
-    QJsonArray values;
-    for (const auto& option_value : schema_entry.value(QStringLiteral("options")).toArray())
-    {
-        const QJsonArray option = option_value.toArray();
-        if (option.size() >= 2)
-        {
-            values.append(option.at(1));
-        }
-    }
-    return values;
-}
-
-QJsonArray choiceOptionLabels(const QJsonObject& schema_entry)
-{
-    QJsonArray labels;
-    for (const auto& option_value : schema_entry.value(QStringLiteral("options")).toArray())
-    {
-        const QJsonArray option = option_value.toArray();
-        if (!option.isEmpty())
-        {
-            labels.append(option.at(0));
-        }
-    }
-    return labels;
 }
 
 struct ScopedEnvironmentVariable
@@ -3576,7 +3408,7 @@ TEST(ExtensionHostManagerTest, PreliminaryEndToEndColdStartBaseline)
     ASSERT_TRUE(std::filesystem::exists(custom_ui_package_root / "extension.json")) << custom_ui_package_root;
 
     constexpr int kSampleCount = 5;
-    constexpr qint64 kColdStartBudgetMs = 500;
+    static constexpr qint64 kColdStartBudgetMs = 500;
 
     const auto temp_root = uniqueExtensionRuntimeRootForTest("cold-start-baseline");
     removeAllNoThrow(temp_root);
@@ -3590,8 +3422,7 @@ TEST(ExtensionHostManagerTest, PreliminaryEndToEndColdStartBaseline)
 
     InMemorySettings settings_store;
 
-    auto summarize_and_print = [kColdStartBudgetMs](const std::string_view label,
-                                                    const std::vector<qint64>& durations_ms) {
+    auto summarize_and_print = [](const std::string_view label, const std::vector<qint64>& durations_ms) {
         ASSERT_FALSE(durations_ms.empty());
 
         std::vector<qint64> sorted_durations = durations_ms;

@@ -520,26 +520,6 @@ QString extensionSummaryText(const ExtensionRepositoryBrowseEntry& entry)
     return QObject::tr("No summary provided.");
 }
 
-QString compactVersionText(const ExtensionRepositoryBrowseEntry& entry)
-{
-    if (!entry.latest_version.empty() && !entry.installed_version.empty() &&
-        entry.latest_version != entry.installed_version)
-    {
-        return QObject::tr("%1 available, %2 installed")
-            .arg(QString::fromStdString(entry.latest_version), QString::fromStdString(entry.installed_version));
-    }
-    if (!entry.latest_version.empty())
-    {
-        return QObject::tr("Latest %1").arg(QString::fromStdString(entry.latest_version));
-    }
-    if (!entry.installed_version.empty())
-    {
-        return QObject::tr("Installed %1").arg(QString::fromStdString(entry.installed_version));
-    }
-
-    return QObject::tr("Version unavailable");
-}
-
 bool updateAvailable(const ExtensionRepositoryBrowseEntry& entry)
 {
     return entry.install_state == ExtensionRepositoryInstallState::UpdateAvailable;
@@ -712,13 +692,6 @@ QString versionBadgeTooltipText(const ExtensionRepositoryBrowseEntry& entry)
                                : fragments.join(QStringLiteral("\n"));
 }
 
-QString installedVersionBadgeText(const ExtensionRepositoryBrowseEntry& entry)
-{
-    return entry.installed_version.empty()
-               ? QString()
-               : QObject::tr("Installed %1").arg(QString::fromStdString(entry.installed_version));
-}
-
 QString updateVersionCalloutText(const ExtensionRepositoryBrowseEntry& entry)
 {
     if (!updateAvailable(entry))
@@ -755,37 +728,6 @@ an::ui::AnStatusBadge::Status versionBadgeStatus(const ExtensionRepositoryBrowse
     }
 
     return an::ui::AnStatusBadge::Status::Info;
-}
-
-QString compactOverviewText(const ExtensionRepositoryBrowseEntry& entry)
-{
-    QStringList fragments;
-    fragments.push_back(compactVersionText(entry));
-    if (!entry.author.empty())
-    {
-        fragments.push_back(QString::fromStdString(entry.author));
-    }
-    if (!entry.license.empty())
-    {
-        fragments.push_back(QString::fromStdString(entry.license));
-    }
-    if (!entry.release_launch_mode.empty())
-    {
-        if (entry.release_launch_mode == "single_image")
-        {
-            fragments.push_back(QObject::tr("Single image"));
-        }
-        else if (entry.release_launch_mode == "workflow")
-        {
-            fragments.push_back(QObject::tr("Workflow"));
-        }
-        else
-        {
-            fragments.push_back(QString::fromStdString(entry.release_launch_mode));
-        }
-    }
-
-    return fragments.join(QStringLiteral(" | "));
 }
 
 an::ui::AnStatusBadge::Status installStateBadgeStatus(const ExtensionRepositoryInstallState state)
@@ -1485,11 +1427,6 @@ void applyButtonRole(QPushButton* button, const QString& role)
 
     button->setProperty("anButtonVariant", role);
     button->setProperty("anProcessButtonRole", role);
-}
-
-QString extensionStatusPageTitle()
-{
-    return QCoreApplication::translate("ExtensionStatusPage", "Extensions");
 }
 
 QString versionText(const ExtensionRepositoryBrowseEntry& entry)

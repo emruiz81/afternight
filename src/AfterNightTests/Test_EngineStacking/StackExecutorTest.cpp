@@ -3567,9 +3567,9 @@ class CollectingOutputSink final : public an::StackOutputSink
 {
 public:
     CollectingOutputSink(std::uint32_t width, std::uint32_t height, std::uint32_t channels, std::size_t sampleBytes)
-        : m_width(width), m_height(height), m_channels(channels), m_sampleBytes(sampleBytes),
-          image(static_cast<std::size_t>(width) * height * channels * sampleBytes),
-          mask(static_cast<std::size_t>(width) * height * channels, false)
+        : image(static_cast<std::size_t>(width) * height * channels * sampleBytes),
+          mask(static_cast<std::size_t>(width) * height * channels, false), m_width(width), m_height(height),
+          m_channels(channels), m_sampleBytes(sampleBytes)
     {
     }
 

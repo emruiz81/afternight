@@ -180,7 +180,6 @@ public:
         }
 
         // Display grouped issues
-        int displayedCount = 0;
         for (int i = 0; i < static_cast<int>(issueLabels.size()); ++i)
         {
             auto* label = issueLabels[static_cast<size_t>(i)];
@@ -232,7 +231,6 @@ public:
                 label->setText(text);
                 label->setToolTip(toolTip);
                 label->show();
-                displayedCount++;
             }
             else
             {

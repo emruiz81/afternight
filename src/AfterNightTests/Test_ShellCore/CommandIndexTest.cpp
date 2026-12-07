@@ -145,14 +145,6 @@ bool lists(const std::vector<CommandRowGroup>& groups, const QString& id)
     return rowOf(groups, id) != nullptr;
 }
 
-/// The group of an id among a query's groups; null for none.
-const CommandRowGroup* groupOf(const std::vector<CommandRowGroup>& groups, const QString& id)
-{
-    const auto found =
-        std::find_if(groups.begin(), groups.end(), [&id](const CommandRowGroup& group) { return group.id == id; });
-    return found == groups.end() ? nullptr : &*found;
-}
-
 /// What a person types to find a text: the text without a menu's mnemonic marks.
 QString typed(QString text)
 {

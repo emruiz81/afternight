@@ -2540,7 +2540,9 @@ void orderCountBracketSetFloat32Run(const float* samples, std::uint64_t length, 
         tallies.aboveThird += static_cast<std::uint64_t>(read > brackets.highest[2]);
         for (std::size_t bracket = 0u; bracket < kOrderBracketSetSize; ++bracket)
         {
-            if ((read >= brackets.lowest[bracket]) & (read <= brackets.highest[bracket]))
+            const bool fromLowest = read >= brackets.lowest[bracket];
+            const bool toHighest = read <= brackets.highest[bracket];
+            if (fromLowest & toHighest)
             {
                 const auto bin = static_cast<std::int32_t>((read - brackets.lowest[bracket]) * brackets.scale[bracket]);
                 ++bins[static_cast<std::size_t>(bracket) * brackets.bins +
@@ -2590,7 +2592,9 @@ void orderGatherIntervalSetFloat32Run(const float* samples, std::uint64_t length
         const double held = heldSample(stored, read);
         for (std::size_t interval = 0u; interval < kOrderBracketSetSize; ++interval)
         {
-            if ((held >= intervals.first[interval]) & (held <= intervals.last[interval]))
+            const bool fromFirst = held >= intervals.first[interval];
+            const bool toLast = held <= intervals.last[interval];
+            if (fromFirst & toLast)
             {
                 if (write[interval] < end[interval])
                 {

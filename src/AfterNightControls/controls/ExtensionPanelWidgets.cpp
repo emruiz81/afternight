@@ -1491,12 +1491,6 @@ bool setBannerTone(an::ui::AnInfoBanner* banner, const QCborValue& value, std::s
     return false;
 }
 
-[[nodiscard]] bool isContainerWidgetType(const QString& widget_type) noexcept
-{
-    return widget_type == QStringLiteral("column") || widget_type == QStringLiteral("collapsible_section") ||
-           widget_type == QStringLiteral("card");
-}
-
 BuiltNode buildColumnWidget(QWidget* parent)
 {
     BuiltNode node;

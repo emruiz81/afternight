@@ -52,11 +52,6 @@ namespace
     return std::visit([](const auto& typed) { return typed.descriptor(); }, image);
 }
 
-[[nodiscard]] const an::ImageMetadata& metadataOf(const an::consumer::AnyImage& image)
-{
-    return std::visit([](const auto& typed) -> const an::ImageMetadata& { return typed.metadata(); }, image);
-}
-
 /// The meaning a combination's result carries: the base's, every sample meaning something, and no linear encoding
 /// claimed when the result is nonlinear.
 [[nodiscard]] an::Result<an::ImageSemantics> resultSemantics(const an::ImageSemantics& base,

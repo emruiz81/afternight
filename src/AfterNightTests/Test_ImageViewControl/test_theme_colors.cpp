@@ -68,8 +68,6 @@ TEST(ImageViewControlThemeColors, OverlayTextColorsUseSubtleSemanticStatusBlends
 {
     const QColor darkTextPrimary = an::ui::styling::semanticColor(an::ui::styling::ThemeVariant::Dark,
                                                                   an::ui::styling::SemanticColorRole::TextPrimary);
-    const QColor lightTextPrimary = an::ui::styling::semanticColor(an::ui::styling::ThemeVariant::Light,
-                                                                   an::ui::styling::SemanticColorRole::TextPrimary);
 
     EXPECT_EQ(an::ui::imageViewOverlayAutostretchColor(true),
               blend(darkTextPrimary,

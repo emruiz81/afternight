@@ -258,7 +258,7 @@ struct ManagedNamedImageResult
     an::consumer::ImageAsset image;
 };
 
-struct AFTERNIGHTCONTROLS_API ExtensionSessionController : public ImageAreaSelectorControl
+struct AFTERNIGHTCONTROLS_API ExtensionSessionController final : public ImageAreaSelectorControl
 {
     struct ProcessMessageState
     {

@@ -545,7 +545,7 @@ TEST(P117ArchiveTransport, CloneAndCopyFailurePublishesNothing)
 
 TEST(P117ArchiveTransport, ZeroLengthAndNonAlignedFilesCloneExactly)
 {
-    for (const QByteArray payload : {QByteArray{}, QByteArray(4096 + 37, 'n')})
+    for (const QByteArray& payload : {QByteArray{}, QByteArray(4096 + 37, 'n')})
     {
         QTemporaryDir temporaryDirectory;
         ASSERT_TRUE(temporaryDirectory.isValid());

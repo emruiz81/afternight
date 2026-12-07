@@ -125,6 +125,19 @@ function AfterNightCommon.applyWindowsClangContraction()
    filter {}
 end
 
+-- The clang-cl tree's precompiled headers are built without instantiating templates into them. clang-cl does that by
+-- default for /Yc (-fpch-instantiate-templates), and with Microsoft's <future> in the header - the QtWidgets umbrella
+-- brings it - a unit using the header emits the exception metadata of std::future_error without its copy constructor:
+-- std::make_exception_ptr of one, which an abandoned std::promise makes, copies the exception bitwise and frees its
+-- message twice. The heap corruption that followed an executor's refused call after its shutdown was that. The option
+-- matters only where a precompiled header is made and is ignored everywhere else.
+function AfterNightCommon.applyWindowsClangPrecompiledHeaders()
+   filter { "action:vs*", "toolset:clang" }
+      buildoptions { "-fno-pch-instantiate-templates" }
+
+   filter {}
+end
+
 -- The application manifest a product executable carries on Windows, which the toolset merges into the one it embeds:
 -- it declares the process long-path aware, so a path past the old 260-character limit reaches the file system wherever
 -- Windows has long paths turned on. Without it a write into a deep directory fails at the pending file it creates.
@@ -256,6 +269,12 @@ end
 -- exist at once, which is what a comparison between them needs.
 local windowsClang = (_OPTIONS["cc"] == "clang") and _ACTION ~= nil and _ACTION:find("^vs") ~= nil
 AfterNightCommon.WindowsOutputDir = windowsClang and "clang-cl" or "msvc"
+
+-- C4251, a class with a dll-interface holding a member without one, is a Microsoft compiler warning the shared libraries
+-- here silence. Premake hands a disabled warning to the clang toolset as -Wno-<name>, and clang refuses -Wno-4251 as an
+-- unknown option - fatal under warnings as errors - while clang-cl never raises the warning, so the clang-cl tree
+-- disables nothing.
+AfterNightCommon.DllInterfaceWarnings = windowsClang and {} or { "4251" }
 
 -- GNU Make links a binary again only when something it links is newer than it, so a changed link option alone - a run
 -- path, a library directory, a sanitizer's runtime - leaves the binary linked the old way, and a package made from that

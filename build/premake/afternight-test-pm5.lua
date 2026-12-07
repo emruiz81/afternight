@@ -47,6 +47,7 @@ workspace "AfterNightTest"
     cdialect(common.Configs.cdialect)
     common.applyWarningsAsErrors()
     common.applyWindowsClangContraction()
+    common.applyWindowsClangPrecompiledHeaders()
     
     startproject "Test_EngineCore"
     
@@ -476,7 +477,7 @@ end
                 links(linked.windows_debug)
                 links(external.windows_debug)
                 links { "gtest.lib" }
-                disablewarnings { "4251" }
+                disablewarnings(common.DllInterfaceWarnings)
 
             filter {"action:vs*", "configurations:Release"}
                 targetdir ("../../bin/" .. common.WindowsOutputDir .. "/release")
@@ -486,7 +487,7 @@ end
                 links(linked.windows_release)
                 links(external.windows_release)
                 links { "gtest.lib" }
-                disablewarnings { "4251" }
+                disablewarnings(common.DllInterfaceWarnings)
 
             if usesQt then
                 filter {"action:vs*", "configurations:Debug"}
@@ -781,7 +782,7 @@ end
             buildoptions { "/utf-8", "/Zc:__cplusplus", "/FS", "/bigobj" }
             includedirs { "../../vcpkg/installed/x64-windows/include", "../../vcpkg/installed/x64-windows-release/include",
                           "../../python/python/tools_msvc/include" }
-            disablewarnings { "4251" }
+            disablewarnings(common.DllInterfaceWarnings)
             defines { "NOMINMAX" }
             if _OPTIONS["cc"] == "clang" then
                 buildoptions { "/clang:-ffp-contract=off", "-Wno-overriding-option" }
@@ -1580,7 +1581,7 @@ end
             dependson { "AfterNightPlatform" }
             buildoptions { "/utf-8", "/Zc:__cplusplus" }
             includedirs { "../../vcpkg/installed/x64-windows/include", "../../vcpkg/installed/x64-windows-release/include" }
-            disablewarnings { "4251" }
+            disablewarnings(common.DllInterfaceWarnings)
 
         filter {"action:vs*", "configurations:Debug"}
             targetdir ("../../bin/" .. common.WindowsOutputDir .. "/debug")
@@ -1657,7 +1658,7 @@ end
             dependson { "AfterNightConsumerRuntime", "AfterNightEngine", "AfterNightPlatform" }
             buildoptions { "/utf-8", "/Zc:__cplusplus" }
             includedirs { "../../vcpkg/installed/x64-windows/include", "../../vcpkg/installed/x64-windows-release/include" }
-            disablewarnings { "4251" }
+            disablewarnings(common.DllInterfaceWarnings)
 
         filter {"action:vs*", "configurations:Debug"}
             targetdir ("../../bin/" .. common.WindowsOutputDir .. "/debug")
@@ -1748,7 +1749,7 @@ end
             dependson { "AfterNightCLI", "AfterNightConsumerRuntime", "AfterNightEngine", "AfterNightPlatform" }
             buildoptions { "/utf-8", "/Zc:__cplusplus" }
             includedirs { "../../vcpkg/installed/x64-windows/include", "../../vcpkg/installed/x64-windows-release/include" }
-            disablewarnings { "4251" }
+            disablewarnings(common.DllInterfaceWarnings)
             if _OPTIONS["cc"] == "clang" then
                 buildoptions { "/clang:-ffp-contract=off", "-Wno-overriding-option" }
             end

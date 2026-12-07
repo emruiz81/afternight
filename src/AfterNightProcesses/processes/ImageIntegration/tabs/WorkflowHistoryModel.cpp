@@ -1050,8 +1050,6 @@ QModelIndex WorkflowHistoryModel::index(int row, int column, const QModelIndex& 
                 // Let's use pointer to the group item? No, vector resize invalidates pointers.
                 // Let's use (parentRow << 32) | childRow? internalId is quintptr (64-bit usually).
 
-                // Assuming max 2B workflows and 2B groups per workflow.
-                quintptr childId = (parentId << 32) | (static_cast<quintptr>(row) & 0xFFFFFFFF);
                 // Wait, to disambiguate from root items (where high 32 bits are 0),
                 // root items are just 0..N.
                 // If I shift parentId by 32, it becomes large.

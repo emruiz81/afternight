@@ -351,6 +351,10 @@ protected:
                             result.reset();
                         }
                     }
+                    else
+                    {
+                        static_cast<void>(recovered);
+                    }
                 };
                 try
                 {

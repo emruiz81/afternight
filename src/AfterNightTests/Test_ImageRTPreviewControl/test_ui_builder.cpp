@@ -369,14 +369,6 @@ TEST(BuildHistogramToolbar, ButtonSizesAreFixed)
 
     auto result = buildHistogramToolbar(&parent, toolbar);
 
-    // All toolbar buttons should have fixed 28×28 size.
-    auto checkButtonSize = [](QToolButton* btn, const char* name) {
-        ASSERT_NE(btn, nullptr) << name << " should not be null";
-        EXPECT_EQ(btn->iconSize(), QSize(18, 18)) << name << " iconSize mismatch";
-        EXPECT_EQ(btn->minimumSize(), QSize(28, 28)) << name << " minimumSize mismatch";
-        EXPECT_EQ(btn->maximumSize(), QSize(28, 28)) << name << " maximumSize mismatch";
-    };
-
     // We check a subset of buttons — the initToolbarButton function
     // sets all of them with the same pattern.
     ASSERT_NE(result.zoomIn, nullptr);

@@ -426,11 +426,6 @@ void populateResponseAssetsDownloadReadiness(SpccProcessReadinessReport& report,
         .arg(report.responseProfileMessage, report.imageStateMessage);
 }
 
-[[nodiscard]] QString qStringFromStdString(const std::string& text)
-{
-    return QString::fromStdString(text);
-}
-
 struct ResponseProfileChoice
 {
     QString profileId;

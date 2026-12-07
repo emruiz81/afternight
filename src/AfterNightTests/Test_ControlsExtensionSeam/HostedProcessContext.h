@@ -29,6 +29,10 @@ class HostedProcessContext final : public an::tests::viewer::ViewerTestContext,
 public:
     using an::tests::viewer::ViewerTestContext::ViewerTestContext;
 
+    // The settings store's overloads stay reachable beside the process settings' ones.
+    using an::tests::viewer::ViewerTestContext::select;
+    using an::tests::viewer::ViewerTestContext::upsert;
+
     [[nodiscard]] an::ui::IProcessSettingsProvider* getProcessSettings() override
     {
         return this;

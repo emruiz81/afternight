@@ -52,58 +52,6 @@ struct AcceptedDifference
     Judgement judge;
 };
 
-/// A result that is the record's picture stretched otherwise: every sample in the unit interval, and the result's
-/// samples ordered as the record's are - a brighter sample in the record is no darker in the result, within a slack -
-/// over every channel.
-Judgement sameOrderWithin(double slack)
-{
-    return [slack](const fixtures::FixtureSamples&, const fixtures::Expectation& record,
-                   const fixtures::FixtureSamples& result) -> std::string {
-        const fixtures::FixtureSamples& expected = record.result;
-        const std::uint32_t width = expected.width();
-        const std::uint32_t height = expected.height();
-        std::uint64_t disordered = 0u;
-        std::uint64_t compared = 0u;
-        for (std::uint32_t channel = 0u; channel < expected.channelCount(); ++channel)
-        {
-            for (std::uint32_t y = 0u; y < height; ++y)
-            {
-                for (std::uint32_t x = 0u; x + 1u < width; ++x)
-                {
-                    const double a = result.value(x, y, channel);
-                    const double b = result.value(x + 1u, y, channel);
-                    if (!(a >= 0.0 && a <= 1.0) || !(b >= 0.0 && b <= 1.0))
-                    {
-                        return "a sample at column " + std::to_string(x) + " row " + std::to_string(y) +
-                               " is outside the unit interval: " + std::to_string(a);
-                    }
-                    const double before = expected.value(x, y, channel);
-                    const double after = expected.value(x + 1u, y, channel);
-                    if (!std::isfinite(before) || !std::isfinite(after))
-                    {
-                        continue;
-                    }
-                    ++compared;
-                    if ((before < after - slack && a > b + slack) || (before > after + slack && a < b - slack))
-                    {
-                        ++disordered;
-                    }
-                }
-            }
-        }
-        if (compared == 0u)
-        {
-            return "no pair could be compared";
-        }
-        if (disordered > compared / 200u)
-        {
-            return std::to_string(disordered) + " of " + std::to_string(compared) +
-                   " neighbouring pairs are ordered the other way";
-        }
-        return std::string();
-    };
-}
-
 /// A composition whose green and blue planes were matched to the red: the red plane as it is, and each matched plane
 /// an affine function of its own input plane with a positive slope - what a scaling match is - where the record's
 /// least-squares line over the corpus's synthetic planes, which run against the red, has a negative slope and turns

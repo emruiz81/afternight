@@ -140,31 +140,6 @@ int intPropertyOrDefault(const QWidget* widget, const char* name, const int defa
     return value;
 }
 
-QString stripMnemonicMarkers(const QString& text)
-{
-    QString result;
-    result.reserve(text.size());
-
-    for (int i = 0; i < text.size(); ++i)
-    {
-        const QChar ch = text.at(i);
-        if (ch != QLatin1Char('&'))
-        {
-            result.append(ch);
-            continue;
-        }
-
-        // Keep escaped ampersands (&& -> &) and drop mnemonic markers.
-        if (i + 1 < text.size() && text.at(i + 1) == QLatin1Char('&'))
-        {
-            result.append(QLatin1Char('&'));
-            ++i;
-        }
-    }
-
-    return result;
-}
-
 QIcon iconFromManager(const QString& iconName);
 
 void applyDialogButtonRole(QDialogButtonBox* buttonBox, const QDialogButtonBox::StandardButton standardButton,

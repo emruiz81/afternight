@@ -34,14 +34,6 @@ void ensureQApp()
         (void)app;
     }
 }
-
-FrameInfo createTestFrame(const QString& path)
-{
-    FrameMetadata meta(FrameType::Light, QSize(1000, 1000), 30.0, std::nullopt, std::nullopt, std::nullopt,
-                       QStringLiteral("L"), QStringLiteral("M42"),
-                       QDateTime::fromSecsSinceEpoch(1700000000, QTimeZone::UTC), QString());
-    return FrameInfo(FrameId(path), path, meta);
-}
 } // namespace
 
 class TreeDisplayModeWidgetTest : public ::testing::Test

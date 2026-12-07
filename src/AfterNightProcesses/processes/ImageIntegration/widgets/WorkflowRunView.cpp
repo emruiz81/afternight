@@ -737,7 +737,7 @@ void WorkflowRunView::onFinished(const WorkflowExecutor::Result& result)
         }
         return std::nullopt;
     };
-    const auto doneLine = [this, &tookOf](const StageRow& row) {
+    const auto doneLine = [&tookOf](const StageRow& row) {
         const std::optional<qint64> took = tookOf(row);
         return took.has_value() ? tr("done · %1").arg(ImageIntegration::integrationJobDurationText(*took)) : tr("done");
     };

@@ -48,21 +48,16 @@ W_OBJECT_IMPL(ExtensionStatusPage)
 namespace
 {
 
-using an::ui::extensions::ExtensionDependencyContext;
-using an::ui::extensions::ExtensionDependencySpec;
 using an::ui::extensions::ExtensionDiscoveryOptions;
 using an::ui::extensions::ExtensionEnvironmentSnapshot;
 using an::ui::extensions::ExtensionEnvironmentState;
-using an::ui::extensions::ExtensionLaunchMode;
 using an::ui::extensions::ExtensionLoadResult;
 using an::ui::extensions::ExtensionLoadStatus;
 using an::ui::extensions::ExtensionManager;
 using an::ui::extensions::ExtensionPackageRemoveRequest;
 using an::ui::extensions::ExtensionPackageRepairRequest;
-using an::ui::extensions::ExtensionPackageSignatureState;
 using an::ui::extensions::ExtensionPackageSource;
 using an::ui::extensions::ExtensionPackageTransactionService;
-using an::ui::extensions::ExtensionRepositoryMetadata;
 using an::ui::extensions::ExtensionRuntimeLaunchOutcome;
 using an::ui::extensions::ExtensionRuntimeTerminationKind;
 using an::ui::extensions::ExtensionSdkBackend;
@@ -145,28 +140,6 @@ QString sourceTierText(const ExtensionPackageSource source)
     return QObject::tr("Unknown");
 }
 
-QString signatureStateText(const ExtensionPackageSignatureState state)
-{
-    switch (state)
-    {
-    case ExtensionPackageSignatureState::Unknown:
-        return QObject::tr("Unknown");
-    case ExtensionPackageSignatureState::Unsigned:
-        return QObject::tr("Unsigned");
-    case ExtensionPackageSignatureState::Verified:
-        return QObject::tr("Verified");
-    case ExtensionPackageSignatureState::Failed:
-        return QObject::tr("Failed");
-    }
-
-    return QObject::tr("Unknown");
-}
-
-QString sdkBackendText(const ExtensionSdkBackend backend)
-{
-    return QString::fromStdString(an::ui::extensions::extension_sdk_backend_id(backend));
-}
-
 QString hostModeText(const ExtensionSdkBackend backend)
 {
     return QString::fromStdString(an::ui::extensions::extension_host_mode_label(backend));
@@ -175,58 +148,6 @@ QString hostModeText(const ExtensionSdkBackend backend)
 QString hostModeDetailText(const ExtensionSdkBackend backend)
 {
     return QString::fromStdString(an::ui::extensions::extension_host_mode_description(backend));
-}
-
-QString launchModeText(const ExtensionLaunchMode launch_mode)
-{
-    switch (launch_mode)
-    {
-    case ExtensionLaunchMode::SingleImage:
-        return QStringLiteral("single_image");
-    case ExtensionLaunchMode::Workflow:
-        return QStringLiteral("workflow");
-    }
-
-    return QObject::tr("unknown");
-}
-
-QString manifestStateText(const ExtensionLoadResult& result)
-{
-    switch (result.status)
-    {
-    case ExtensionLoadStatus::Ready:
-        return QObject::tr("Ready");
-    case ExtensionLoadStatus::Incompatible:
-        return QObject::tr("Incompatible");
-    case ExtensionLoadStatus::Invalid:
-        return QObject::tr("Invalid");
-    }
-
-    return QObject::tr("Unknown");
-}
-
-QString environmentStateText(const std::optional<ExtensionEnvironmentSnapshot>& environment)
-{
-    if (!environment.has_value())
-    {
-        return QObject::tr("Unavailable");
-    }
-
-    switch (environment->state)
-    {
-    case ExtensionEnvironmentState::Ready:
-        return QObject::tr("Ready");
-    case ExtensionEnvironmentState::Missing:
-        return QObject::tr("Install Needed");
-    case ExtensionEnvironmentState::Stale:
-        return QObject::tr("Repair Needed");
-    case ExtensionEnvironmentState::Failed:
-        return QObject::tr("Validation Failed");
-    case ExtensionEnvironmentState::Bootstrapping:
-        return QObject::tr("Bootstrapping");
-    }
-
-    return QObject::tr("Unknown");
 }
 
 bool hasPackageManagerReceipt(const ExtensionLoadResult& result)
@@ -238,11 +159,6 @@ bool hasPackageManagerReceipt(const ExtensionLoadResult& result)
 
     std::error_code ec;
     return std::filesystem::is_regular_file(result.provenance.receipt_path, ec);
-}
-
-QString environmentStateText(const ExtensionLoadResult& result)
-{
-    return environmentStateText(result.environment);
 }
 
 QString availabilityStateText(const ExtensionLoadResult& result)
@@ -273,23 +189,6 @@ QString availabilityStateText(const ExtensionLoadResult& result)
     return QObject::tr("Unavailable");
 }
 
-QString processSummaryText(const ExtensionLoadResult& result)
-{
-    if (!result.manifest.has_value() || result.manifest->processes.empty())
-    {
-        return QObject::tr("No registered processes");
-    }
-
-    QStringList names;
-    names.reserve(static_cast<int>(result.manifest->processes.size()));
-    for (const auto& process : result.manifest->processes)
-    {
-        names.push_back(QString::fromStdString(process.display_name));
-    }
-
-    return names.join(QStringLiteral(", "));
-}
-
 QString validationResultText(const ExtensionLoadResult& result)
 {
     if (!result.diagnostic.empty())
@@ -308,25 +207,6 @@ QString validationResultText(const ExtensionLoadResult& result)
     return QObject::tr("No validation result recorded.");
 }
 
-QString settingsSchemaStateText(const ExtensionLoadResult& result)
-{
-    if (!result.settings_schema.has_value())
-    {
-        return QObject::tr("Unavailable");
-    }
-
-    switch (result.settings_schema->state)
-    {
-    case ExtensionSettingsSchemaState::Ready:
-        return result.settings_schema->from_cache ? QObject::tr("Ready (cached)") : QObject::tr("Ready");
-    case ExtensionSettingsSchemaState::Failed:
-        return QObject::tr("Failed");
-    case ExtensionSettingsSchemaState::Unavailable:
-    default:
-        return QObject::tr("Unavailable");
-    }
-}
-
 QString settingsSchemaDetailText(const ExtensionLoadResult& result)
 {
     if (result.settings_schema.has_value() && !result.settings_schema->diagnostic.empty())
@@ -340,25 +220,6 @@ QString settingsSchemaDetailText(const ExtensionLoadResult& result)
     }
 
     return QObject::tr("No cached settings schema is available.");
-}
-
-QString bootstrapStateText(const ExtensionLoadResult& result)
-{
-    if (!result.environment.has_value())
-    {
-        return QObject::tr("Bootstrap state is unavailable.");
-    }
-    if (result.environment->state == ExtensionEnvironmentState::Bootstrapping)
-    {
-        return result.environment->diagnostic.empty()
-                   ? QObject::tr("Bundled environment bootstrap is queued or in progress.")
-                   : QString::fromStdString(result.environment->diagnostic);
-    }
-    if (result.source == ExtensionPackageSource::Bundled)
-    {
-        return QObject::tr("Bundled extension bootstrap is idle.");
-    }
-    return QObject::tr("Bootstrap is only used for bundled extensions.");
 }
 
 QString installRepairText(const ExtensionLoadResult& result)
@@ -549,11 +410,6 @@ QString packageRootText(const ExtensionLoadResult& result)
                                        : QString::fromStdString(result.package_root.string());
 }
 
-QString metadataText(const std::string& value)
-{
-    return value.empty() ? QObject::tr("Not declared") : QString::fromStdString(value);
-}
-
 QString listText(const std::vector<std::string>& values)
 {
     if (values.empty())
@@ -568,176 +424,6 @@ QString listText(const std::vector<std::string>& values)
         items.push_back(QString::fromStdString(value));
     }
     return items.join(QStringLiteral(", "));
-}
-
-QString packageHashText(const ExtensionLoadResult& result)
-{
-    if (result.manifest.has_value() && !result.manifest->repository_metadata.package_hash_sha256.empty())
-    {
-        return QString::fromStdString(result.manifest->repository_metadata.package_hash_sha256);
-    }
-
-    return QObject::tr("Not recorded");
-}
-
-QString hashText(const ExtensionLoadResult& result)
-{
-    if (!result.provenance.archive_hash_sha256.empty())
-    {
-        return QString::fromStdString(result.provenance.archive_hash_sha256);
-    }
-    if (result.manifest.has_value() && !result.manifest->repository_metadata.archive_hash_sha256.empty())
-    {
-        return QString::fromStdString(result.manifest->repository_metadata.archive_hash_sha256);
-    }
-
-    return QObject::tr("Not recorded");
-}
-
-QString signatureDetailText(const ExtensionLoadResult& result)
-{
-    if (!result.provenance.signature_detail.empty())
-    {
-        return QString::fromStdString(result.provenance.signature_detail);
-    }
-    if (result.manifest.has_value() && !result.manifest->repository_metadata.signature_detail.empty())
-    {
-        return QString::fromStdString(result.manifest->repository_metadata.signature_detail);
-    }
-
-    return QObject::tr("Not recorded");
-}
-
-QString repositoryAssetsText(const ExtensionRepositoryMetadata& metadata)
-{
-    QStringList fragments;
-    if (!metadata.icon_path.empty())
-    {
-        fragments.push_back(QObject::tr("Icon: %1").arg(QString::fromStdString(metadata.icon_path)));
-    }
-    if (!metadata.screenshots.empty())
-    {
-        fragments.push_back(QObject::tr("Screenshots: %1").arg(listText(metadata.screenshots)));
-    }
-
-    return fragments.empty() ? QObject::tr("Not declared") : fragments.join(QStringLiteral(" | "));
-}
-
-QString dependencyContextText(const ExtensionDependencyContext context)
-{
-    switch (context)
-    {
-    case ExtensionDependencyContext::Private:
-        return QObject::tr("Private");
-    case ExtensionDependencyContext::SharedGroup:
-        return QObject::tr("Shared group");
-    case ExtensionDependencyContext::SharedHost:
-        return QObject::tr("Shared host");
-    }
-
-    return QObject::tr("Unknown");
-}
-
-void appendListFragment(QStringList& fragments, const QString& label, const std::vector<std::string>& values)
-{
-    if (values.empty())
-    {
-        return;
-    }
-
-    fragments.push_back(QObject::tr("%1: %2").arg(label, listText(values)));
-}
-
-QString dependencyText(const ExtensionDependencySpec& dependencies)
-{
-    if (!dependencies.declared())
-    {
-        return QObject::tr("Not declared");
-    }
-
-    QStringList fragments;
-    fragments.push_back(QObject::tr("Context: %1").arg(dependencyContextText(dependencies.dependency_context)));
-    if (!dependencies.shared_group.empty())
-    {
-        fragments.push_back(QObject::tr("Shared group: %1").arg(QString::fromStdString(dependencies.shared_group)));
-    }
-    if (!dependencies.shared_host_profile.empty())
-    {
-        fragments.push_back(
-            QObject::tr("Shared host profile: %1").arg(QString::fromStdString(dependencies.shared_host_profile)));
-    }
-    if (!dependencies.requirements_file.empty())
-    {
-        fragments.push_back(
-            QObject::tr("Requirements: %1").arg(QString::fromStdString(dependencies.requirements_file)));
-    }
-
-    appendListFragment(fragments, QObject::tr("Find links"), dependencies.pip.find_links);
-    appendListFragment(fragments, QObject::tr("Index URLs"), dependencies.pip.index_urls);
-    appendListFragment(fragments, QObject::tr("Extra index URLs"), dependencies.pip.extra_index_urls);
-    appendListFragment(fragments, QObject::tr("Bundled runtime packages"), dependencies.bundled_runtime_packages);
-    if (dependencies.pip.require_hashes)
-    {
-        fragments.push_back(QObject::tr("pip require_hashes"));
-    }
-    if (dependencies.pip.no_deps)
-    {
-        fragments.push_back(QObject::tr("pip no_deps"));
-    }
-
-    return fragments.join(QStringLiteral(" | "));
-}
-
-QString packageProvenanceText(const ExtensionLoadResult& result)
-{
-    QStringList fragments;
-    fragments.push_back(sourceTierText(result.source));
-    if (!result.provenance.source_repository_url.empty())
-    {
-        fragments.push_back(
-            QObject::tr("repo %1").arg(QString::fromStdString(result.provenance.source_repository_url)));
-    }
-    if (!result.provenance.selected_release_asset.empty())
-    {
-        fragments.push_back(
-            QObject::tr("asset %1").arg(QString::fromStdString(result.provenance.selected_release_asset)));
-    }
-    if (!result.provenance.installed_at_utc.empty())
-    {
-        fragments.push_back(
-            QObject::tr("installed %1").arg(QString::fromStdString(result.provenance.installed_at_utc)));
-    }
-
-    return fragments.join(QStringLiteral(" | "));
-}
-
-QString formatVersionLabel(const ExtensionLoadResult& result)
-{
-    if (!result.manifest.has_value())
-    {
-        return QObject::tr("Unknown version");
-    }
-
-    return QObject::tr("ID: %1 | Version: %2")
-        .arg(QString::fromStdString(result.manifest->id), QString::fromStdString(result.manifest->version));
-}
-
-QString compactExtensionCardTitle(const ExtensionLoadResult& result)
-{
-    if (!result.manifest.has_value())
-    {
-        return QObject::tr("Extension");
-    }
-
-    QStringList fragments;
-    fragments.push_back(QString::fromStdString(result.manifest->name));
-    if (!result.manifest->version.empty())
-    {
-        fragments.push_back(QObject::tr("v%1").arg(QString::fromStdString(result.manifest->version)));
-    }
-    fragments.push_back(QObject::tr("Status: %1").arg(availabilityStateText(result)));
-
-    return fragments.join(QStringLiteral(" | "));
 }
 
 QString normalizedStatusFieldName(const QString& label_text)
@@ -904,27 +590,6 @@ QString statusRowTooltip(const QString& label_text, const QString& value_text)
 {
     const QString field_name = normalizedStatusFieldName(label_text);
     return QObject::tr("%1\nValue: %2\n%3").arg(field_name, value_text, statusValueTooltip(field_name, value_text));
-}
-
-QString compactExtensionCardTooltip(const ExtensionLoadResult& result)
-{
-    if (!result.manifest.has_value())
-    {
-        return {};
-    }
-
-    const QString availability = availabilityStateText(result);
-    const QString environment = environmentStateText(result);
-    QStringList lines;
-    lines.push_back(QObject::tr("Extension: %1").arg(QString::fromStdString(result.manifest->name)));
-    lines.push_back(QObject::tr("Host mode: %1").arg(hostModeText(result.manifest->sdk_backend)));
-    lines.push_back(hostModeDetailText(result.manifest->sdk_backend));
-    lines.push_back(QObject::tr("Availability: %1").arg(availability));
-    lines.push_back(availabilityValueTooltip(availability));
-    lines.push_back(QObject::tr("Runtime environment: %1").arg(environment));
-    lines.push_back(environmentValueTooltip(environment));
-    lines.push_back(QObject::tr("Expand to inspect package metadata, diagnostics, paths, and maintenance actions."));
-    return lines.join(QChar::fromLatin1('\n'));
 }
 
 ExtensionDiscoveryOptions buildDefaultDiscoveryOptions()

@@ -308,7 +308,6 @@ TEST(SummaryTabActions, RunHistoryActionsEmitIntentSignals)
     QPoint openPos = workflowButtonCenter(0);
     QPoint reportPos = workflowButtonCenter(1);
     QPoint saveReportPos = workflowButtonCenter(2);
-    QPoint logPos = workflowButtonCenter(3);
     QPoint rerunPos = workflowButtonCenter(4);
 
     QSignalSpy openSpy(&tab, &SummaryTab::openRequested);

@@ -668,9 +668,9 @@ void AnTaskHeader::resizeEvent(QResizeEvent* event)
     if (impl.job.has_value())
     {
         // From the right: Close, Float as window, a hairline, the primary act, the menu button, the acts, the measure.
-        const int gap = parts::kJobHeaderPartsGap;
+        static constexpr int gap = parts::kJobHeaderPartsGap;
         int right = width() - parts::kJobHeaderPaddingEnd;
-        const auto place = [this, &right, gap](QWidget* widget) {
+        const auto place = [this, &right](QWidget* widget) {
             const QSize size = widget->sizeHint();
             right -= size.width();
             widget->setGeometry(right, (height() - size.height()) / 2, size.width(), size.height());
@@ -742,10 +742,10 @@ void AnTaskHeader::paintEvent(QPaintEvent* /*event*/)
     {
         const Impl& impl = *m_impl;
         const JobHeading& job = *impl.job;
-        const int left = parts::kJobHeaderPaddingStart;
+        static constexpr int left = parts::kJobHeaderPaddingStart;
         const int room = (std::max)(0, impl.jobTextRight - left);
         int top = (height() - jobTextHeight()) / 2;
-        const auto line = [&painter, left, room, &top](const QString& text, const QFont& font, const QColor& colour) {
+        const auto line = [&painter, room, &top](const QString& text, const QFont& font, const QColor& colour) {
             const QFontMetrics metrics(font);
             painter.setFont(font);
             painter.setPen(colour);

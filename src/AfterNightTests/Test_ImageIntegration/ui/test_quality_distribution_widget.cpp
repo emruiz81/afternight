@@ -50,10 +50,10 @@ TEST_F(QualityDistributionWidgetTest, MetricSelection)
 {
     QualityDistributionWidget widget;
     widget.setMetric(QualityMetric::FWHM);
-    EXPECT_EQ(widget.metric(), QualityMetric::FWHM);
+    EXPECT_EQ(widget.currentMetric(), QualityMetric::FWHM);
 
     widget.setMetric(QualityMetric::Stars);
-    EXPECT_EQ(widget.metric(), QualityMetric::Stars);
+    EXPECT_EQ(widget.currentMetric(), QualityMetric::Stars);
 }
 
 TEST_F(QualityDistributionWidgetTest, SortModeSelection)

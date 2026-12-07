@@ -408,44 +408,6 @@ public:
         applyToCard(frameQualityPreviewCard);
     }
 
-    void applyGroupBoxTitleStyling()
-    {
-        QFont base_font = an::ui::tokens().typography.body;
-        // Explicitly set weight and size into the resolve mask.  Without this,
-        // child widgets inherit the QGroupBox's enlarged bold title font because
-        // Qt's font cascade only overrides properties that are explicitly marked
-        // in the resolve mask — and q->font() leaves them unresolved when no
-        // explicit setFont() was ever called on the tab widget itself.
-        base_font.setWeight(base_font.weight());
-        if (base_font.pointSizeF() > 0.0)
-        {
-            base_font.setPointSizeF(base_font.pointSizeF());
-        }
-        QFont title_font = an::ui::tokens().typography.heading3;
-        title_font.setWeight(QFont::DemiBold);
-
-        const auto apply_groupbox_title_font = [&base_font, &title_font](QGroupBox* box) {
-            if (!box)
-            {
-                return;
-            }
-
-            box->setFont(title_font);
-            const auto direct_children = box->findChildren<QWidget*>(QString(), Qt::FindDirectChildrenOnly);
-            for (QWidget* child : direct_children)
-            {
-                if (child)
-                {
-                    child->setFont(base_font);
-                }
-            }
-        };
-
-        // apply_groupbox_title_font is not needed for AnCardWidget
-        // apply_groupbox_title_font is not needed for AnCardWidget
-        // apply_groupbox_title_font is not needed for AnCardWidget
-    }
-
     QStringList frameIdsForIntegrationGroup(const GroupKey& key) const
     {
         if (key.toString().trimmed().isEmpty())
@@ -623,8 +585,6 @@ public:
             }
         }
 
-        applyGroupBoxTitleStyling();
-
         setupTable();
         setupControls();
         setupDebounceTimer();
@@ -693,13 +653,7 @@ public:
 
         applyBackground();
         applyCardContentMargins();
-        applyGroupBoxTitleStyling();
 
-        if (auto* frameQualityGroup = q->findChild<QWidget*>(QStringLiteral("grpFrameQualityPreview")))
-        {
-            // an::ui::AnCardWidget handles its own background rendering
-            // applyBackground(frameQualityGroup); // No longer needed for AnCardWidget
-        }
         if (auto* frameQualityScroll = q->findChild<QScrollArea*>(QStringLiteral("frameQualityScrollArea")))
         {
             applyBackground(frameQualityScroll);

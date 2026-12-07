@@ -355,8 +355,8 @@ AnCompactReadout::Arrangement AnCompactReadout::arrangementAt(const int width) c
 {
     const int count = (std::max)(1, static_cast<int>(m_cells->cells().size()));
     const int widest = m_cells->widestCell();
-    const int gap = parts::kReadoutCellGap;
-    const auto across = [widest, gap](const int columns) { return columns * widest + (columns - 1) * gap; };
+    static constexpr int gap = parts::kReadoutCellGap;
+    const auto across = [widest](const int columns) { return columns * widest + (columns - 1) * gap; };
     const int inner = width - 2 * parts::kCompactReadoutPaddingSide;
     if (width >= parts::kCompactReadoutWide)
     {

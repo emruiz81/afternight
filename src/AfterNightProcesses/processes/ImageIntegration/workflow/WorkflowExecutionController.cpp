@@ -210,11 +210,6 @@ struct RunFront
     return RunFront{.controller = controller, .view = view};
 }
 
-[[nodiscard]] qint64 elapsedMilliseconds(const std::chrono::steady_clock::time_point start)
-{
-    return std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - start).count();
-}
-
 [[nodiscard]] WorkflowExecutor::Result failedResult(const QString& message,
                                                     const WorkflowPreparationTiming& preparationTiming = {})
 {

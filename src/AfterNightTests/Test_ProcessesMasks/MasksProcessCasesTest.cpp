@@ -1064,7 +1064,7 @@ TEST_F(MasksProcessCase, AStarMaskWindowClosedLeavesNothingItMadeBehind)
 {
     ViewHandle target = sceneView(session(), "stars-mono-float32", "target");
     ASSERT_NE(target, nullptr);
-    const std::vector<std::string> survivors = an::tests::harness::leftBehindBy([this, &target]() {
+    const std::vector<std::string> survivors = an::tests::harness::leftBehindBy([&target]() {
         WindowHandle window = named("StarMask").open(*target);
         EXPECT_TRUE(settleWindow(*window));
     });

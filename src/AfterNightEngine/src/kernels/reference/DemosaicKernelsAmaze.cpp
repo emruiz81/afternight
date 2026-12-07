@@ -200,10 +200,8 @@ void demosaicAmazeBody(const DemosaicTile& tile, float* scratch, std::uint64_t s
     const std::uint64_t v3 = 3u * columns;
     const std::int64_t p1 = -static_cast<std::int64_t>(columns) + 1;
     const std::int64_t p2 = 2 * p1;
-    const std::int64_t p3 = 3 * p1;
     const std::int64_t m1 = static_cast<std::int64_t>(columns) + 1;
     const std::int64_t m2 = 2 * m1;
-    const std::int64_t m3 = 3 * m1;
 
     /// Whether a padded row holds an even number of pixels, as every tile but an odd-width picture's last does.
     const bool evenColumns = columns % 2u == 0u;

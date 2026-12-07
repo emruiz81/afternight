@@ -58,11 +58,12 @@ namespace
 class SystemBlock
 {
 public:
-    explicit SystemBlock(std::size_t bytes) : m_bytes(bytes)
+    explicit SystemBlock(std::size_t bytes)
     {
 #ifdef _WIN32
         m_memory = VirtualAlloc(nullptr, bytes, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE);
 #else
+        m_bytes = bytes;
         void* memory = mmap(nullptr, bytes, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
         m_memory = memory == MAP_FAILED ? nullptr : memory;
 #endif
@@ -88,7 +89,9 @@ public:
     }
 
 private:
+#ifndef _WIN32
     std::size_t m_bytes = 0u;
+#endif
     void* m_memory = nullptr;
 };
 

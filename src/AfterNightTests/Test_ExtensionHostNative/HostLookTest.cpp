@@ -213,7 +213,7 @@ TEST_F(HostLook, NightReachesTheHostWindow)
     window.refreshTheme();
     EXPECT_TRUE(an::ui::isNightMode());
     const QCborMap state = an::ui::extensions::currentExtensionThemeTokens();
-    for (const QString group : {QStringLiteral("colors"), QStringLiteral("layers")})
+    for (const QString& group : {QStringLiteral("colors"), QStringLiteral("layers")})
     {
         const QCborMap colours = state.value(group).toMap();
         ASSERT_FALSE(colours.isEmpty()) << group.toStdString();

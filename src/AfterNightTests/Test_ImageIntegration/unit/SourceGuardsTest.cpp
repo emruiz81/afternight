@@ -856,7 +856,7 @@ TEST(SourceGuards, NoClassicProfileIsLeft)
     ASSERT_FALSE(root.isEmpty());
     const QDir rootFolder(root);
 
-    for (const QString tree :
+    for (const QString& tree :
          {QStringLiteral("src/AfterNightShellClassic"), QStringLiteral("src/AfterNightTests/Test_ShellClassic")})
     {
         EXPECT_FALSE(rootFolder.exists(tree)) << tree.toStdString() << " is still in the repository";
@@ -924,7 +924,7 @@ TEST(SourceGuards, NoBuildNameOfTheRetiredInterpreterIsLeft)
     ASSERT_FALSE(root.isEmpty());
     const QDir rootFolder(root);
 
-    for (const QString gone :
+    for (const QString& gone :
          {QStringLiteral("src/AfterNightEngineGmicAdapter"),
           QStringLiteral("src/AfterNightTests/Test_EngineGmicAdapter"), QStringLiteral("3rdparty/src/gmic"),
           QStringLiteral("scripts/arto_huotari.gmic"), QStringLiteral("build/premake/afternight-3rdparty-pm5.lua")})
@@ -969,7 +969,7 @@ TEST(SourceGuards, NoBuildNameOfTheRetiredInterpreterIsLeft)
 
     int read = 0;
     QStringList findings;
-    for (const QString tree : {QStringLiteral("src"), QStringLiteral("build"), QStringLiteral("installer")})
+    for (const QString& tree : {QStringLiteral("src"), QStringLiteral("build"), QStringLiteral("installer")})
     {
         const bool creditsNothing = tree != QLatin1String("src");
         QDirIterator files(rootFolder.filePath(tree), QDir::Files | QDir::Hidden, QDirIterator::Subdirectories);

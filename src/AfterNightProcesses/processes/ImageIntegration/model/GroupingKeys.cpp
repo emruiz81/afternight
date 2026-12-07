@@ -42,11 +42,6 @@ QString formatOptionalInt(const std::optional<int>& value)
     return value.has_value() ? QString::number(value.value()) : kMissingValue;
 }
 
-QString formatOptionalDouble(const std::optional<double>& value)
-{
-    return value.has_value() ? formatDouble(value.value()) : kMissingValue;
-}
-
 QString normalizeText(const QString& value)
 {
     return value.isEmpty() ? kMissingValue : value;

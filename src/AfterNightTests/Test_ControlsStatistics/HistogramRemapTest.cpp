@@ -188,9 +188,9 @@ template <typename SampleT> void remapsAsTheMappedImageCounts(const HistogramRem
     ASSERT_TRUE(sourceAsset.has_value() && mappedAsset.has_value());
 
     const std::uint32_t codes = an::ui::codeCountOf(an::kSampleTypeOf<SampleT>);
-    const auto lowest = static_cast<std::int64_t>((std::numeric_limits<SampleT>::lowest)());
+    static constexpr auto lowest = static_cast<std::int64_t>((std::numeric_limits<SampleT>::lowest)());
     std::optional<an::consumer::ImageAsset> row = makeAsset<SampleT>(
-        test.session(), codes, 1u, Channels::Rgb, [lowest](std::uint32_t x, std::uint32_t, std::uint32_t c) {
+        test.session(), codes, 1u, Channels::Rgb, [](std::uint32_t x, std::uint32_t, std::uint32_t c) {
             return mapped<SampleT>(static_cast<SampleT>(lowest + static_cast<std::int64_t>(x)), c);
         });
     ASSERT_TRUE(row.has_value());

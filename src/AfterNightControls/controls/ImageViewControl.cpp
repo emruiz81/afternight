@@ -1829,14 +1829,14 @@ void ImageViewControl::initialize(const std::string& uniqueName, const ViewContr
         m_impl->showAnnotationChoices();
         m_impl->showCatalogAnnotations(astrometryOverlayEnabled, catalogAnnotationsEnabled, starLabelsEnabled);
     }
-    const auto persistBoolSetting = [this](const QString& key, const bool enabled) {
+    const auto persistBoolSetting = [](const QString& key, const bool enabled) {
         if (auto* persistence = an::ui::appContext()->getGlobalSettings())
         {
             persistence->upsert(key, enabled ? QStringLiteral("1") : QStringLiteral("0"));
         }
     };
 
-    const auto persistStringSetting = [this](const QString& key, const QString& value) {
+    const auto persistStringSetting = [](const QString& key, const QString& value) {
         if (auto* persistence = an::ui::appContext()->getGlobalSettings())
         {
             persistence->upsert(key, value);
@@ -1846,43 +1846,41 @@ void ImageViewControl::initialize(const std::string& uniqueName, const ViewContr
     // Astrometry master toggle
     if (m_impl->m_AstrometryToggleAction)
     {
-        QObject::connect(m_impl->m_AstrometryToggleAction, &QAction::toggled, this,
-                         [this, persistBoolSetting](bool enabled) {
-                             if (m_impl->m_AstrometrySettingsAction)
-                             {
-                                 m_impl->m_AstrometrySettingsAction->setEnabled(enabled);
-                             }
+        QObject::connect(m_impl->m_AstrometryToggleAction, &QAction::toggled, this, [this](bool enabled) {
+            if (m_impl->m_AstrometrySettingsAction)
+            {
+                m_impl->m_AstrometrySettingsAction->setEnabled(enabled);
+            }
 
-                             const bool gridChecked =
-                                 m_impl->m_AstrometryGridMenuAction && m_impl->m_AstrometryGridMenuAction->isChecked();
-                             const bool annotationsChecked = m_impl->m_AstrometryAnnotationsMenuAction &&
-                                                             m_impl->m_AstrometryAnnotationsMenuAction->isChecked();
-                             const bool starLabelsChecked = m_impl->m_AstrometryStarLabelsMenuAction &&
-                                                            m_impl->m_AstrometryStarLabelsMenuAction->isChecked();
-                             const bool sipChecked =
-                                 m_impl->m_AstrometrySipMenuAction && m_impl->m_AstrometrySipMenuAction->isChecked();
-                             const bool starsChecked = m_impl->m_AstrometryDetectedStarsMenuAction &&
-                                                       m_impl->m_AstrometryDetectedStarsMenuAction->isChecked();
+            const bool gridChecked =
+                m_impl->m_AstrometryGridMenuAction && m_impl->m_AstrometryGridMenuAction->isChecked();
+            const bool annotationsChecked =
+                m_impl->m_AstrometryAnnotationsMenuAction && m_impl->m_AstrometryAnnotationsMenuAction->isChecked();
+            const bool starLabelsChecked =
+                m_impl->m_AstrometryStarLabelsMenuAction && m_impl->m_AstrometryStarLabelsMenuAction->isChecked();
+            const bool sipChecked = m_impl->m_AstrometrySipMenuAction && m_impl->m_AstrometrySipMenuAction->isChecked();
+            const bool starsChecked =
+                m_impl->m_AstrometryDetectedStarsMenuAction && m_impl->m_AstrometryDetectedStarsMenuAction->isChecked();
 
-                             if (m_impl->m_CoordinateGridDisplayModule)
-                             {
-                                 m_impl->m_CoordinateGridDisplayModule->enableDisplayModule(enabled && gridChecked);
-                             }
-                             if (m_impl->m_DistortionMapDisplayModule)
-                             {
-                                 m_impl->m_DistortionMapDisplayModule->enableDisplayModule(enabled && sipChecked);
-                             }
-                             m_impl->showCatalogAnnotations(enabled, annotationsChecked, starLabelsChecked);
-                             if (m_impl->m_AstrometryStarDisplayModule)
-                             {
-                                 m_impl->m_AstrometryStarDisplayModule->enableDisplayModule(enabled && starsChecked);
-                             }
-                             // Master toggle state intentionally not persisted; starts unchecked per session.
-                             if (m_impl->m_ImageViewWidget)
-                             {
-                                 m_impl->m_ImageViewWidget->update();
-                             }
-                         });
+            if (m_impl->m_CoordinateGridDisplayModule)
+            {
+                m_impl->m_CoordinateGridDisplayModule->enableDisplayModule(enabled && gridChecked);
+            }
+            if (m_impl->m_DistortionMapDisplayModule)
+            {
+                m_impl->m_DistortionMapDisplayModule->enableDisplayModule(enabled && sipChecked);
+            }
+            m_impl->showCatalogAnnotations(enabled, annotationsChecked, starLabelsChecked);
+            if (m_impl->m_AstrometryStarDisplayModule)
+            {
+                m_impl->m_AstrometryStarDisplayModule->enableDisplayModule(enabled && starsChecked);
+            }
+            // Master toggle state intentionally not persisted; starts unchecked per session.
+            if (m_impl->m_ImageViewWidget)
+            {
+                m_impl->m_ImageViewWidget->update();
+            }
+        });
     }
 
     // Astrometry settings button opens popup menu

@@ -234,7 +234,6 @@ public:
         }
 
         const auto& collection = model->frames(frameType);
-        const bool hasFrames = !collection.empty();
 
         bool anyExcluded = false;
         bool anyIncluded = false;

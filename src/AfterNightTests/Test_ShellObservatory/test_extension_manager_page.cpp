@@ -165,6 +165,7 @@ QString pendingCancelButtonObjectName(const std::string_view extension_id)
 // the suppressions set it aside, half a minute and more and past two minutes on bench-linux; an install inspects its
 // extension through such a host. Leak detection is on in an address-sanitized build on Linux unless ASAN_OPTIONS turns
 // it off.
+#ifdef __linux__
 #if defined(__SANITIZE_ADDRESS__)
 constexpr bool kAddressSanitized = true;
 #elif defined(__has_feature)
@@ -175,6 +176,7 @@ constexpr bool kAddressSanitized = false;
 #endif
 #else
 constexpr bool kAddressSanitized = false;
+#endif
 #endif
 
 [[nodiscard]] int hostExitAllowanceMs()
@@ -606,37 +608,6 @@ std::string sha256FileHex(const std::filesystem::path& path)
                                     QCryptographicHash::Sha256)
         .toHex()
         .toStdString();
-}
-
-std::string sha256BinaryFileHex(const std::filesystem::path& path)
-{
-    std::ifstream in(path, std::ios::binary);
-    EXPECT_TRUE(in.is_open()) << "Failed to open " << path;
-
-    QCryptographicHash hash(QCryptographicHash::Sha256);
-    std::array<char, 1024 * 1024> buffer{};
-    while (in)
-    {
-        in.read(buffer.data(), static_cast<std::streamsize>(buffer.size()));
-        const std::streamsize read_count = in.gcount();
-        if (read_count > 0)
-        {
-            hash.addData(QByteArrayView(buffer.data(), static_cast<QByteArrayView::size_type>(read_count)));
-        }
-    }
-
-    return hash.result().toHex().toStdString();
-}
-
-QJsonObject readJsonObject(const std::filesystem::path& path)
-{
-    const std::string text = readTextFile(path);
-    QJsonParseError parse_error;
-    const QJsonDocument document =
-        QJsonDocument::fromJson(QByteArray(text.data(), static_cast<QByteArray::size_type>(text.size())), &parse_error);
-    EXPECT_EQ(parse_error.error, QJsonParseError::NoError) << path << ": " << parse_error.errorString().toStdString();
-    EXPECT_TRUE(document.isObject()) << path;
-    return document.object();
 }
 
 void writeTarOctal(char* field, const std::size_t length, const std::uint64_t value)

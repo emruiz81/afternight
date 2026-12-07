@@ -264,16 +264,6 @@ QWidget* findCometPendingPointOverlay(QWidget& widget)
     return widget.findChild<QWidget*>(QStringLiteral("cometPendingPointOverlay"));
 }
 
-QCheckBox* findCometCombineWithStarsCheckBox(QWidget& widget)
-{
-    const auto checkboxes = widget.findChildren<QCheckBox*>();
-    const auto it = std::find_if(checkboxes.cbegin(), checkboxes.cend(), [](const QCheckBox* checkbox) {
-        return checkbox != nullptr &&
-               checkbox->text().contains(QStringLiteral("Combine with star-based alignment"), Qt::CaseInsensitive);
-    });
-    return it == checkboxes.cend() ? nullptr : *it;
-}
-
 /// The Track Comet dialog's tracking and fit option controls, found by their names.
 struct CometOptionControls
 {

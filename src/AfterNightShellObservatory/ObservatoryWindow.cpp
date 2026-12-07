@@ -2616,7 +2616,6 @@ void ObservatoryWindow::placeChanged()
 
 void ObservatoryWindow::activeViewChanged(ImageViewControl* view)
 {
-    Impl& impl = *m_impl;
     // Each workspace's chrome shows the active view of that workspace: the view goes to the page of the workspace it
     // is docked in; a view that floats has its own.
     if (view != nullptr)
@@ -3140,7 +3139,7 @@ bool ObservatoryWindow::closeViewsOf(const QString& id)
     {
         return false;
     }
-    const auto stillDocked = [this, &impl, &id]() {
+    const auto stillDocked = [&impl, &id]() {
         std::vector<ImageViewControl*> open;
         for (ImageViewControl* view : impl.workspaces->dockedViews(id, impl.core.viewService().getListOfViewControls()))
         {

@@ -1236,8 +1236,6 @@ void MultiscaleLinearProcess::rebuildLayerTree()
 
     m_ui.layerTreeWidget->clear();
 
-    int numDetailLayers = m_ui.numLayersSpinBox->value();
-
     for (size_t i = 0; i < m_LayerParams.size(); ++i)
     {
         const auto& layer = m_LayerParams[i];

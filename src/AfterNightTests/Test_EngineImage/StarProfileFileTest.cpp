@@ -287,7 +287,8 @@ TEST_F(StarProfileFileTest, BoundsMalformedSchemasAndInvalidRequestsAreRefused)
     EXPECT_EQ(an::readStarProfileFile(execution, utf8(incomplete)).status().code(), an::ErrorCode::InvalidData);
 
     const an::StarProfileDocument valid{};
-    an::StarProfileWriteRequest invalidRequest{.destinationPath = utf8(directory / "invalid.anstars")};
+    const auto invalidPath = utf8(directory / "invalid.anstars");
+    an::StarProfileWriteRequest invalidRequest{.destinationPath = invalidPath};
     invalidRequest.durability = static_cast<an::StarProfileDurability>(99);
     EXPECT_EQ(an::writeStarProfileFile(engine, execution, invalidRequest, valid).status().code(),
               an::ErrorCode::InvalidArgument);
