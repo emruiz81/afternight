@@ -85,12 +85,12 @@ caption: >-
 3. **Leave out what is not a star.** Raise **Roundness Threshold** to refuse elongated fits. Tick **Amplitude Range**
    only to keep a band of brightness.
 4. **Detect.** Choose **Detect Stars**. The column shows the run while it works, then a message gives the count:
-   choose **OK**. The table lists the stars, and an ellipse marks each one in the canvas.
+   choose **OK**. The table lists the stars under their summary, and an ellipse marks each one in the canvas.
 5. **Inspect.** Click a row, or a star in the canvas, and a red cross marks it. Click a column's header to sort by it.
    Tick **Center Selected Star** to center the canvas on each star you select.
 6. **Keep the stars you want.** Select a wrong star and choose **Remove selected star**, or choose **Stars Filter**,
    narrow its ranges - **FWHM** to leave out hot pixels and the largest blobs - and confirm with **OK**. **Detected
-   Stars:** shows the new count.
+   Stars:** and the summary follow.
 7. **Save the profile.** Choose **Save Profile**, name the file in the file dialog and save it. A message says
    "Star profile saved successfully!".
 8. **Make a mask, if you need one.** Choose **Create Mask**, set the areas and choose **OK**. The mask opens beside
@@ -107,6 +107,15 @@ and never changes. Its header and **Close** work as in every [task](../../interf
 ```controls
 window: StarProfiler
 controls:
+  - name: Summary
+    object: fieldSummary
+    kind: readout
+    default: "**Stars** 0, the rest `-`"
+    effect: "Says what the list's stars say of the frame: **Stars**; **FWHM**, the median **FWHM** in `px` and on the sky in `″`; **Eccentricity**, 1 less the median **r**; **Background** and **Noise**, the sky of the searched plane; **Zero point**, the G zero point of the matched stars; **Limit**, the faintest G magnitude matched."
+    range: "`-` where the stars give no figure: **FWHM** in `″` without a plate solution, **Zero point** and **Limit** without a catalog match. **FWHM** in `px` and **Eccentricity** are the figures Image Registration records of a frame."
+    enabled: Filled by a detection or a loaded profile.
+    tradeoff: "It follows the list: a deleted or filtered-out star leaves the figures with it. Sorting moves no figure."
+    note: Dimmed while the figures of a changed list are taken. Pointing at a figure says what it is.
   - name: Table of stars
     object: tableWidget
     kind: readout
@@ -131,7 +140,7 @@ controls:
     effect: Opens a file dialog, **Save star profile...**, for `.anstars` files, and writes the list there in the background. A message then says "Star profile saved successfully!".
     range: "The file is a JSON document of schema version 2, which names no engine. It holds the stars in the table's order with every fitted figure and its uncertainty, the sky position and the catalog match of each, the detection's settings and the frame's figures: the sky, its noise, the median width, roundness and signal-to-noise, a quality figure that is the number of unsaturated stars times their median **r** over their median **FWHM**, and, with a catalog, the number of matches, the G zero point with its uncertainty and the faintest match. A star's match holds the entry's identifier, G magnitude, BP-RP color and separation, and its separate BP and RP magnitudes are written as 0. The file holds no pixels, no image size and nothing that names the image."
     enabled: While the list holds stars.
-    tradeoff: The frame's figures are the detection's. Deleting or filtering stars counts only the catalog matches again.
+    tradeoff: The frame's figures are the summary's.
     persistence: The file is written beside its place first and renamed into place when complete, so a failed save leaves an older file as it was. The dialog starts in the folder last used for profiles.
     note: "A failure says \"The star profile could not be saved.\" with the reason. The file does not record whether you changed the list by hand. After **Load Profile**, the settings of the loaded file are written again, not the controls'."
   - name: Stars Filter
@@ -152,7 +161,7 @@ controls:
     default: ""
     effect: Deletes the selected star from the list and the drawing, and marks the list as changed by hand.
     enabled: After you select a row or a star, until the list changes.
-    tradeoff: The frame's figures a saved profile holds stay those of the detection.
+    tradeoff: The summary and a saved profile's figures follow the stars that remain.
     persistence: Until you load or detect again. Save the profile to keep the change.
   - name: Clear
     kind: button
@@ -450,13 +459,15 @@ controls:
    threshold of equation (1) that are the brightest of their box, have enough bright neighbors and are symmetric enough.
    A candidate on a saturated plateau is moved to its center, and one too near an earlier candidate is dropped.
 3. Each candidate is fitted with a rotated Gaussian or [Moffat profile](../../reference/glossary.md#moffat-profile),
-   equation (2), brightest first. A fit that does not settle, or fails a check, is refused.
+   equation (2), brightest first. A fit that does not settle, or fails a check, is refused. With a plate solution,
+   the widths are also measured on the sky.
 4. The task places each star on the sky through the plate solution in the image's header. With an installed
    Gaia catalog, it matches the stars one to one with the catalog's stars of the field, within 5 arcseconds and down
    to G magnitude 16. The catalog's stars are first carried to the Julian epoch of the exposure's start, when the
    image records one. The matched stars fit a G zero point.
-5. The stars become the task's list and are drawn over the image. A saved profile holds them in the list's order,
-   at the positions the table shows.
+5. The stars become the task's list and are drawn over the image. Its summary is taken in the background whenever
+   the list changes, the zero point fitted again over the matched stars that remain. A saved profile holds the stars
+   in the list's order, at the positions the table shows.
 
 ### Model
 
@@ -477,7 +488,8 @@ the samples of the fitted box, the table's figures are
 \[ r = \frac{W_y}{W_x}, \qquad W = \frac{W_x + W_y}{2}, \qquad C = \frac{A}{0.1 + |W_x - W_y|}, \qquad
    \mathrm{Mag} = -2.5 \log_{10} \sum (b - B) \tag{3} \]
 
-\(C\) weighs roundness by brightness, so it is no ratio. The **FWHM** range of the **Stars Filter** holds \(W\).
+\(C\) weighs roundness by brightness, so it is no ratio. The **FWHM** range of the **Stars Filter** holds \(W\). The
+summary's **Eccentricity** is \(1 - \tilde r\), with \(\tilde r\) the median of \(r\).
 
 A fit whose \(A\) exceeds \(1 - B_0\), or the brightest sample less \(B_0\) when that is lower, is saturated: it is
 drawn magenta, and its residual is not held against it.
@@ -500,8 +512,8 @@ and **Midtones** at 0.02, whose stars [Profiled Starmask Recombination](../star-
 adds back. The master is plate solved, so every star is placed on the sky, and that page loads the `.anstars` file
 saved here. Set **Threshold** to 3.00 and choose **Detect Stars**.
 
-The detection measures the sky of the green channel at 0.278 and its noise at 0.0282, which the saved file records as
-`background` and `background_noise`. Equation (1) then gives
+The detection measures the sky of the green channel at 0.278 and its noise at 0.0282, which the summary shows and
+the saved file records as `background` and `background_noise`. Equation (1) then gives
 
 \[ T = 0.278 + 5 \times 3 \times 0.0282 = 0.70 \]
 

@@ -48,8 +48,11 @@ struct PlantedStar
     /// Its peak above the sky, as a fraction of full scale.
     double amplitude = 0.4;
 
-    /// Its standard deviation, in pixels.
+    /// Its standard deviation, in pixels: across, and down too for a round star.
     double sigma = 1.6;
+
+    /// Its standard deviation down, in pixels, for a star longer one way than the other.
+    std::optional<double> sigmaY;
 
     /// Where the field's solution puts it on the sky.
     an::SkyCoordinate direction{};
@@ -80,8 +83,11 @@ struct StarField
     }
 };
 
+/// The plate scale a field is solved at, in arc seconds a pixel.
+inline constexpr double kFieldArcsecondsPerPixel = 2.4;
+
 /// A field of round stars of a few amplitudes, scattered apart from one another and from the edges, over a sky with a
-/// small deterministic speckle, plate-solved at 2.4 arcseconds a pixel.
+/// small deterministic speckle, plate-solved at `kFieldArcsecondsPerPixel`.
 ///
 /// @param width the field's width.
 /// @param height the field's height.
@@ -89,6 +95,17 @@ struct StarField
 /// @return the field.
 [[nodiscard]] StarField makeStarField(std::uint32_t width = 320u, std::uint32_t height = 240u,
                                       std::uint32_t channels = 1u);
+
+/// The grey field `makeStarField` makes, every star drawn with the same shape: longer across than down, or the other
+/// way, with its axes along the frame's.
+///
+/// @param sigmaX every star's standard deviation across, in pixels.
+/// @param sigmaY every star's standard deviation down, in pixels.
+/// @param width the field's width.
+/// @param height the field's height.
+/// @return the field.
+[[nodiscard]] StarField makeShapedStarField(double sigmaX, double sigmaY, std::uint32_t width = 320u,
+                                            std::uint32_t height = 240u);
 
 /// The planted star nearest a position, and how far it is.
 struct NearestStar

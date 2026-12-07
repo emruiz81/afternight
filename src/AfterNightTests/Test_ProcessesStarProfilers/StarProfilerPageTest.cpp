@@ -5,12 +5,14 @@
 /// The star profiler as a mirror page: it fits its column at 600 px of height in both densities, the row of buttons
 /// under its table wrapped; and the stars are drawn and marked on the page's view of the target - the same
 /// stars found, the same star selected by a click on it as in the window - while the target's own view shows nothing
-/// of them.
+/// of them; and the summary stands above the table, every figure read whole in the column.
 
 #include "Test_ProcessesStarProfilers/StarProfilerTestSupport.h"
 #include "Test_ProcessesShared/PageLayoutCheck.h"
 #include "Test_ProcessesShared/SelectionDrag.h"
+#include "fixtures/ObservatoryLook.h"
 
+#include "components/AnReadoutGrid.h"
 #include "controls/ProcessPageLayout.h"
 #include "processes/StarProfilerProcess.h"
 
@@ -258,6 +260,45 @@ template <typename WindowT> void aPageSaysWhatItFoundInItsBanner(StarProfilerPag
     test.context().removeViewControl(view.get(), false);
 }
 
+/// A profiler launched as a page shows its summary above its table, every figure read whole in the page's column, in
+/// both densities.
+template <typename WindowT> void theSummaryReadsWholeInItsColumn(StarProfilerPages& test, const char* descriptorId)
+{
+    SCOPED_TRACE(descriptorId);
+    const shared::RegistrySnapshot snapshot;
+    const shared::ClosesOpenedWindows closesWindows;
+    ViewHandle view = test.target("summary target");
+    ASSERT_NE(view, nullptr);
+    test.context().addViewControl(view.get());
+    test.context().setActiveImageViewControl(view.get());
+    for (const std::size_t look : {std::size_t{0u}, std::size_t{3u}})
+    {
+        SCOPED_TRACE(an::ui::testing::observatoryLooks()[look].name);
+        const an::ui::testing::ObservatoryStyleScope style(an::ui::testing::observatoryLooks()[look]);
+        PagePresenter presenter;
+        test.context().presenter = &presenter;
+        auto* const process = dynamic_cast<WindowT*>(shared::launchWindowOf(descriptorId, *view));
+        ASSERT_NE(process, nullptr);
+        ASSERT_NE(process->pageLayout(), nullptr);
+        ASSERT_TRUE(detectAndSettle(*process));
+        pumpQuietly();
+        const auto* grid = dynamic_cast<const an::ui::AnReadoutGrid*>(
+            process->template findChild<QWidget*>(QStringLiteral("fieldSummary")));
+        ASSERT_NE(grid, nullptr);
+        EXPECT_TRUE(grid->isVisible());
+        EXPECT_LT(grid->mapToGlobal(QPoint()).y(), process->ui().tableWidget->mapToGlobal(QPoint()).y())
+            << "the summary stands above the table";
+        if (shared::textIsMeasured())
+        {
+            EXPECT_LE(grid->widestCell(), grid->cellRect(0).width()) << "a figure of the summary is cut short";
+        }
+        test.context().answerYes = true;
+        shared::closeOpenedProcessWindows();
+        test.context().presenter = nullptr;
+    }
+    test.context().removeViewControl(view.get(), false);
+}
+
 } // namespace
 
 TEST_F(PageLayout, StarProfilerFitsItsColumn)
@@ -283,4 +324,10 @@ TEST_F(StarProfiler, APageDetectsWithNoProgressWindowAndItsCancelStops)
 TEST_F(StarProfiler, APageSaysWhatItsDetectionFoundInItsBanner)
 {
     aPageSaysWhatItFoundInItsBanner<StarProfilerProcess>(*this, kProfiler);
+}
+
+// On a page the summary stands above the table, every figure read whole in the page's column.
+TEST_F(StarProfiler, ThePagesSummaryReadsWholeInItsColumn)
+{
+    theSummaryReadsWholeInItsColumn<StarProfilerProcess>(*this, kProfiler);
 }

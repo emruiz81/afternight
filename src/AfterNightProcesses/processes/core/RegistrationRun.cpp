@@ -15,6 +15,7 @@
 #include "processes/ImageIntegration/core/RegistrationSettingsUtils.h"
 #include "processes/ProcessCommonUtils.h"
 #include "processes/StarProfilerSupport.h"
+#include "processes/core/StarFieldFigures.h"
 
 #include <AfterNightConsumerRuntime/EngineSession.h>
 #include <AfterNightConsumerRuntime/OperationScope.h>
@@ -1039,16 +1040,18 @@ FrameDetection registrationDetectionOf(an::StarDetectionResult&& detected)
                                               .fwhm = star.metrics.meanFullWidth,
                                               .roundness = star.metrics.roundness});
     }
-    const an::StarFieldSummary& summary = detected.summary;
-    record.metrics.stars = static_cast<int>(detected.stars.size());
-    record.metrics.fwhm = summary.medianFullWidth.value_or(0.0);
-    record.metrics.snr = summary.medianSignalToNoise.value_or(0.0);
-    record.metrics.eccentricity = registrationEccentricityFromRoundness(summary.medianRoundness.value_or(0.0));
+    // The figures the star profiler shows of the same stars.
+    const StarFieldFigures figures = starFieldFigures(detected.summary);
+    record.metrics.stars = static_cast<int>(figures.stars);
+    record.metrics.fwhm = figures.fullWidth.value_or(0.0);
+    record.metrics.snr = figures.signalToNoise.value_or(0.0);
+    // A frame with no roundness to take the median of is recorded as eccentric as a frame can be.
+    record.metrics.eccentricity = figures.eccentricity.value_or(registrationEccentricityFromRoundness(0.0));
     record.metrics.succeeded = true;
-    record.quality = summary.quality.value_or(0.0);
-    record.noise.background_noise = summary.channel.backgroundNoise;
-    record.noise.global_mad = summary.channel.medianAbsoluteDeviation.value_or(0.0);
-    record.noise.global_scale = summary.channel.robustScale.value_or(0.0);
+    record.quality = figures.quality.value_or(0.0);
+    record.noise.background_noise = figures.backgroundNoise;
+    record.noise.global_mad = figures.medianAbsoluteDeviation.value_or(0.0);
+    record.noise.global_scale = figures.robustScale.value_or(0.0);
     detection.stars = std::move(detected.stars);
     return detection;
 }

@@ -4,16 +4,20 @@
 /// @file
 /// The star profiler's support, unit by unit: the detector's request its dialog makes, the figures its table shows and
 /// orders by, the documents it writes and reads and the coordinate convention they are read and written in - documents
-/// the engine's writer wrote over planted stars among them - the one detector over a planted field, and the catalog
-/// enrichment against an installed Gaia catalog.
+/// the engine's writer wrote over planted stars among them - the one detector over a planted field, the catalog
+/// enrichment against an installed Gaia catalog, and the summary of a list: a field of known shape, the registration's
+/// figures of the same frame, and the stars that remain after some leave.
 
 #include "Test_ProcessesStarProfilers/StarProfilerTestSupport.h"
 
 #include "processes/StarProfileStars.h"
 #include "processes/StarProfilerSupport.h"
+#include "processes/core/RegistrationRun.h"
 #include "session/ExecutionScope.h"
 
 #include <AfterNightEngine/Algorithms/Catalog/GaiaCatalogRecord.h>
+#include <AfterNightEngine/Algorithms/Photometry/PhotometricCalibration.h>
+#include <AfterNightEngine/Algorithms/Stars/StarProfile.h>
 #include <AfterNightEngine/IO/StarProfileFile.h>
 #include <AfterNightEngine/Runtime/ExecutionContext.h>
 
@@ -30,6 +34,7 @@
 #include <limits>
 #include <optional>
 #include <utility>
+#include <variant>
 #include <vector>
 
 namespace
@@ -630,6 +635,235 @@ TEST_F(StarProfilerUnitsTest, AProfilersDocumentIsReadWhereItsStarsStand)
             EXPECT_LT(std::abs(agreement.meanY), 1.0e-9);
         }
     });
+}
+
+// ---- The summary.
+
+// A field whose every star is drawn 2 pixels across and 1.5 down by its deviation, found at the field's plate scale,
+// is summarized as it was drawn: every star; the mean of its two widths, in pixels and on the sky; one less the minor
+// width over the major; and the sky it was drawn over.
+TEST_F(StarProfilerUnitsTest, AFieldIsSummarizedAsTheShapeItWasDrawnWith)
+{
+    constexpr double kAcross = 2.0;
+    constexpr double kDown = 1.5;
+    const StarField field = makeShapedStarField(kAcross, kDown);
+    ASSERT_GT(field.stars.size(), 15u);
+    std::optional<an::consumer::ImageAsset> asset = fieldAsset<float>(session(), field, fieldMetadata(field));
+    ASSERT_TRUE(asset.has_value());
+    an::Result<an::consumer::AssetReadLease> lease = asset->read();
+    ASSERT_TRUE(lease.hasValue());
+    underScope(session(), [&](const an::ui::ExecutionScope& scope) {
+        an::StarDetectionRequest request = profiler::profilerDetection(profiler::ProfilerSettings{});
+        request.arcsecondsPerPixel = kFieldArcsecondsPerPixel;
+        const an::Result<profiler::ProfileDetection> detection =
+            profiler::detectProfileStars(scope, an::ui::ProcessSource::of(*lease), request, false);
+        ASSERT_TRUE(detection.hasValue()) << detection.status().message();
+        ASSERT_EQ(plantedStarsFound(field, detection->stars, 0.1), field.stars.size());
+        const an::Result<profiler::ProfileSummary> summary =
+            profiler::summarizeProfile(scope.execution(), detection->stars, {}, detection->summary.channel);
+        ASSERT_TRUE(summary.hasValue()) << summary.status().message();
+        const profiler::StarFieldFigures& figures = summary->field;
+        EXPECT_EQ(figures.stars, field.stars.size());
+        const double width = 0.5 * (kAcross + kDown) * an::kGaussianFullWidthPerSigma;
+        ASSERT_TRUE(figures.fullWidth.has_value());
+        EXPECT_NEAR(*figures.fullWidth, width, 0.02 * width);
+        ASSERT_TRUE(figures.fullWidthArcseconds.has_value());
+        EXPECT_NEAR(*figures.fullWidthArcseconds, width * kFieldArcsecondsPerPixel,
+                    0.02 * width * kFieldArcsecondsPerPixel);
+        ASSERT_TRUE(figures.eccentricity.has_value());
+        EXPECT_NEAR(*figures.eccentricity, 1.0 - kDown / kAcross, 0.02);
+        EXPECT_NEAR(figures.background, field.background, 0.001);
+        EXPECT_GT(figures.backgroundNoise, 0.0);
+        EXPECT_LT(figures.backgroundNoise, 0.005);
+        EXPECT_EQ(summary->catalog.matchedCount, 0u) << "no star of a list without an enrichment matched an entry";
+        EXPECT_FALSE(summary->catalog.zeroPointG.has_value());
+        EXPECT_FALSE(summary->catalog.limitingMagnitude.has_value());
+    });
+}
+
+// The figures a registration records of a frame and the profiler's summary of the same frame, its stars found with
+// the same request, are the same numbers.
+TEST_F(StarProfilerUnitsTest, TheSummaryIsTheRegistrationsFiguresOfTheSameFrame)
+{
+    const StarField field = makeShapedStarField(2.0, 1.5);
+    std::optional<an::consumer::ImageAsset> asset = fieldAsset<float>(session(), field, fieldMetadata(field, false));
+    ASSERT_TRUE(asset.has_value());
+    an::Result<an::consumer::AssetReadLease> lease = asset->read();
+    ASSERT_TRUE(lease.hasValue());
+    const auto* frame = std::get_if<an::Image<float>>(&lease->image());
+    ASSERT_NE(frame, nullptr) << "the frame is Float32 fractions of full scale, as a registration reads one";
+    underScope(session(), [&](const an::ui::ExecutionScope& scope) {
+        const an::StarDetectionRequest request = profiler::profilerDetection(profiler::ProfilerSettings{});
+        const an::Result<profiler::FrameDetection> registered =
+            profiler::detectRegistrationStars(scope.execution(), *frame, request);
+        ASSERT_TRUE(registered.hasValue()) << registered.status().message();
+        const an::Result<profiler::ProfileDetection> detection =
+            profiler::detectProfileStars(scope, an::ui::ProcessSource::of(*lease), request, false);
+        ASSERT_TRUE(detection.hasValue()) << detection.status().message();
+        const an::Result<profiler::ProfileSummary> summary =
+            profiler::summarizeProfile(scope.execution(), detection->stars, {}, detection->summary.channel);
+        ASSERT_TRUE(summary.hasValue()) << summary.status().message();
+
+        const an::ui::RegisteredFrame& record = registered->frame;
+        const profiler::StarFieldFigures& figures = summary->field;
+        ASSERT_EQ(record.metrics.stars, static_cast<int>(field.stars.size()));
+        EXPECT_EQ(static_cast<std::uint32_t>(record.metrics.stars), figures.stars);
+        EXPECT_EQ(record.metrics.fwhm, figures.fullWidth.value_or(-1.0));
+        EXPECT_EQ(record.metrics.eccentricity, figures.eccentricity.value_or(-1.0));
+        EXPECT_EQ(record.metrics.snr, figures.signalToNoise.value_or(-1.0));
+        EXPECT_EQ(record.quality, figures.quality.value_or(-1.0));
+        EXPECT_EQ(record.noise.background_noise, figures.backgroundNoise);
+        // The registration records an absent deviation or scale as zero.
+        EXPECT_EQ(record.noise.global_mad, figures.medianAbsoluteDeviation.value_or(0.0));
+        EXPECT_EQ(record.noise.global_scale, figures.robustScale.value_or(0.0));
+    });
+}
+
+// A star left out of a list leaves the figures with it: the summary of the stars that remain is the engine's summary
+// of them, the zero point is fitted again over the box sums of the matched stars that remain and the faintest of them
+// is the limit, whatever order the list is in. The whole list's summary is the detection's and the catalog's own.
+TEST_F(StarProfilerUnitsTest, TheSummaryIsOfTheStarsTheListHolds)
+{
+    const StarField field = makeStarField();
+    ASSERT_TRUE(field.solution.has_value());
+    InstalledCatalog catalog(context());
+    ASSERT_TRUE(catalog.install(field));
+    std::optional<an::consumer::ImageAsset> asset = fieldAsset<float>(session(), field, fieldMetadata(field));
+    ASSERT_TRUE(asset.has_value());
+    an::Result<an::consumer::AssetReadLease> lease = asset->read();
+    ASSERT_TRUE(lease.hasValue());
+    underScope(session(), [&](const an::ui::ExecutionScope& scope) {
+        const an::Result<profiler::ProfileDetection> detection = profiler::detectProfileStars(
+            scope, an::ui::ProcessSource::of(*lease), profiler::profilerDetection(profiler::ProfilerSettings{}), false);
+        ASSERT_TRUE(detection.hasValue()) << detection.status().message();
+        const an::Result<profiler::ProfileEnrichment> enrichment =
+            profiler::enrichProfileStars(scope.execution(), detection->stars, *field.solution,
+                                         profiler::ProfileEnrichmentRequest{.catalogDirectory = catalog.directory()});
+        ASSERT_TRUE(enrichment.hasValue()) << enrichment.status().message();
+        ASSERT_TRUE(enrichment->figures.zeroPointG.has_value());
+        const profiler::StarEnrichmentTable table = profiler::enrichmentTable(detection->stars, *enrichment);
+        const an::StarChannelStatistics& channel = detection->summary.channel;
+
+        const an::Result<profiler::ProfileSummary> whole =
+            profiler::summarizeProfile(scope.execution(), detection->stars, table, channel);
+        ASSERT_TRUE(whole.hasValue()) << whole.status().message();
+        EXPECT_EQ(whole->field, profiler::starFieldFigures(detection->summary));
+        EXPECT_EQ(whole->catalog.matchedCount, enrichment->figures.matchedCount);
+        EXPECT_EQ(whole->catalog.limitingMagnitude, enrichment->figures.limitingMagnitude);
+        ASSERT_TRUE(whole->catalog.zeroPointG.has_value());
+        EXPECT_NEAR(*whole->catalog.zeroPointG, *enrichment->figures.zeroPointG, 1.0e-12);
+        ASSERT_TRUE(whole->catalog.zeroPointError.has_value());
+        EXPECT_NEAR(*whole->catalog.zeroPointError, *enrichment->figures.zeroPointError, 1.0e-12);
+
+        // The faintest matched star and the widest star leave the list, which is then turned round.
+        const auto magnitudeOf = [&table](const an::DetectedStar& star) {
+            const profiler::StarEnrichment* recorded = profiler::enrichmentOf(table, star);
+            return recorded != nullptr && recorded->match.has_value() ? recorded->match->magnitudeG : -99.0;
+        };
+        const auto faintest = std::max_element(detection->stars.begin(), detection->stars.end(),
+                                               [&magnitudeOf](const an::DetectedStar& a, const an::DetectedStar& b) {
+                                                   return magnitudeOf(a) < magnitudeOf(b);
+                                               });
+        const auto widest = std::max_element(detection->stars.begin(), detection->stars.end(),
+                                             [](const an::DetectedStar& a, const an::DetectedStar& b) {
+                                                 return a.metrics.meanFullWidth < b.metrics.meanFullWidth;
+                                             });
+        ASSERT_NE(faintest, widest);
+        an::ui::StarList kept;
+        for (auto star = detection->stars.rbegin(); star != detection->stars.rend(); ++star)
+        {
+            if (&*star != &*faintest && &*star != &*widest)
+            {
+                kept.push_back(*star);
+            }
+        }
+        const an::Result<profiler::ProfileSummary> part =
+            profiler::summarizeProfile(scope.execution(), kept, table, channel);
+        ASSERT_TRUE(part.hasValue()) << part.status().message();
+        const an::Result<an::StarFieldSummary> engines = an::summarizeStarField(scope.execution(), kept, channel);
+        ASSERT_TRUE(engines.hasValue()) << engines.status().message();
+        EXPECT_EQ(part->field, profiler::starFieldFigures(*engines));
+        EXPECT_EQ(part->field.stars, detection->stars.size() - 2u);
+
+        std::vector<an::PhotometricMatch> matches;
+        double faintestKept = -99.0;
+        for (const an::DetectedStar& star : kept)
+        {
+            const profiler::StarEnrichment* recorded = profiler::enrichmentOf(table, star);
+            if (recorded == nullptr || !recorded->match.has_value())
+            {
+                continue;
+            }
+            faintestKept = (std::max)(faintestKept, recorded->match->magnitudeG);
+            if (const std::optional<double> flux = an::starInstrumentalFlux(star, an::StarFluxEstimator::BoxSum))
+            {
+                matches.push_back(
+                    an::PhotometricMatch{.instrumentalFlux = *flux, .catalogMagnitude = recorded->match->magnitudeG});
+            }
+        }
+        const an::Result<an::ZeroPointFitResult> refitted = an::fitPhotometricZeroPoint(scope.execution(), matches);
+        ASSERT_TRUE(refitted.hasValue()) << refitted.status().message();
+        ASSERT_TRUE(part->catalog.zeroPointG.has_value());
+        EXPECT_NEAR(*part->catalog.zeroPointG, refitted->zeroPoint, 1.0e-12);
+        EXPECT_EQ(part->catalog.matchedCount, matches.size());
+        ASSERT_TRUE(part->catalog.limitingMagnitude.has_value());
+        EXPECT_DOUBLE_EQ(*part->catalog.limitingMagnitude, faintestKept);
+        EXPECT_LT(*part->catalog.limitingMagnitude, whole->catalog.limitingMagnitude.value_or(-99.0));
+
+        const an::ui::StarList turned(kept.rbegin(), kept.rend());
+        const an::Result<profiler::ProfileSummary> again =
+            profiler::summarizeProfile(scope.execution(), turned, table, channel);
+        ASSERT_TRUE(again.hasValue()) << again.status().message();
+        EXPECT_EQ(*again, *part) << "the order of a list moves no figure";
+    });
+}
+
+// A document restated with a summary records the summary's figures of its stars - an absent one as the format's zero
+// - and keeps what it records of the channel, which is the channel its stars are summarized against again.
+TEST(StarProfilerDocumentTest, ADocumentRecordsTheSummaryOfItsStars)
+{
+    an::StarProfileDocument header;
+    header.global.fullWidth = 9.0;
+    header.global.background = 0.05;
+    header.global.backgroundNoise = 0.001;
+    header.global.medianAbsoluteDeviation = 0.0007;
+    header.global.robustScale = 0.00104;
+    header.global.channelCount = 3u;
+    header.global.channelBackgroundNoise[1] = 0.001;
+    profiler::ProfileSummary summary;
+    summary.field.fullWidth = 3.5;
+    summary.field.roundness = 0.8;
+    summary.field.eccentricity = 0.2;
+    summary.field.signalToNoise = 40.0;
+    summary.field.quality = 12.0;
+    summary.catalog = profiler::ProfileCatalogFigures{
+        .matchedCount = 7u, .zeroPointG = 25.1, .zeroPointError = 0.02, .limitingMagnitude = 14.2};
+
+    const an::StarProfileDocument document = profiler::summarizedDocument(header, summary);
+    EXPECT_DOUBLE_EQ(document.global.fullWidth, 3.5);
+    EXPECT_DOUBLE_EQ(document.global.roundness, 0.8);
+    EXPECT_DOUBLE_EQ(document.global.signalToNoise, 40.0);
+    EXPECT_DOUBLE_EQ(document.global.quality, 12.0);
+    EXPECT_EQ(document.global.catalogMatchedCount, 7u);
+    EXPECT_DOUBLE_EQ(document.global.zeroPointG, 25.1);
+    EXPECT_DOUBLE_EQ(document.global.zeroPointError, 0.02);
+    EXPECT_DOUBLE_EQ(document.global.limitingMagnitude, 14.2);
+    EXPECT_DOUBLE_EQ(document.global.background, 0.05);
+    EXPECT_DOUBLE_EQ(document.global.backgroundNoise, 0.001);
+    EXPECT_EQ(document.global.channelCount, 3u);
+    EXPECT_DOUBLE_EQ(document.global.channelBackgroundNoise[1], 0.001);
+
+    const an::StarChannelStatistics channel = profiler::profileChannel(document);
+    EXPECT_DOUBLE_EQ(channel.background, 0.05);
+    EXPECT_DOUBLE_EQ(channel.backgroundNoise, 0.001);
+    EXPECT_EQ(channel.medianAbsoluteDeviation, std::optional<double>(0.0007));
+    EXPECT_EQ(channel.robustScale, std::optional<double>(0.00104));
+
+    const an::StarProfileDocument empty = profiler::summarizedDocument(header, profiler::ProfileSummary{});
+    EXPECT_DOUBLE_EQ(empty.global.fullWidth, 0.0);
+    EXPECT_DOUBLE_EQ(empty.global.zeroPointG, 0.0);
+    EXPECT_DOUBLE_EQ(empty.global.limitingMagnitude, 0.0);
+    EXPECT_EQ(empty.global.catalogMatchedCount, 0u);
 }
 
 } // namespace

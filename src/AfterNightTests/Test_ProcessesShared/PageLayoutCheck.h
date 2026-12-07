@@ -20,6 +20,7 @@
 
 #include "Test_ProcessesShared/ObservatoryWindowCheck.h"
 
+#include "components/AnReadoutGrid.h"
 #include "controls/ImageProcessControl.h"
 #include "controls/ImageRTPreviewControl.h"
 #include "controls/ProcessPageLayout.h"
@@ -118,13 +119,14 @@ inline constexpr int kPageCheckHeight = 600;
     return false;
 }
 
-/// Whether a widget of a column's body is seen whole - a text, a control, a chart, a table - with nothing inside it
-/// laid out apart.
+/// Whether a widget of a column's body is seen whole - a text, a control, a chart, a table, a grid of read-outs - with
+/// nothing inside it laid out apart. A grid of read-outs has no meta-object of its own, so it is known by its type.
 [[nodiscard]] inline bool isSeenWhole(const QWidget& widget)
 {
     return qobject_cast<const QLabel*>(&widget) != nullptr || isTabControl(widget) ||
            qobject_cast<const QAbstractScrollArea*>(&widget) != nullptr ||
-           qobject_cast<const QProgressBar*>(&widget) != nullptr;
+           qobject_cast<const QProgressBar*>(&widget) != nullptr ||
+           dynamic_cast<const an::ui::AnReadoutGrid*>(&widget) != nullptr;
 }
 
 /// Whether a widget is a plain container, which lays out what it holds and paints nothing.

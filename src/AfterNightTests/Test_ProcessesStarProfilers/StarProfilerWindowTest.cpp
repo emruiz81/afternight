@@ -6,11 +6,12 @@
 /// field shown in the table, a mask left unapplied, a sequence's shown frame, the image and its history untouched,
 /// the dialog's defaults and a profile saved and read back - one the engine's writer wrote among them - a stopped
 /// or closed detection, the dialog read when the detection was asked for, every representation, a detection the
-/// engine refuses, the curation of the table, the filter and mask windows shown without a modal loop, and the event
-/// loop turning while a detection runs.
+/// engine refuses, the curation of the table and the summary that follows it, the filter and mask windows shown
+/// without a modal loop, and the event loop turning while a detection runs.
 
 #include "Test_ProcessesStarProfilers/StarProfilerTestSupport.h"
 
+#include "components/AnReadoutGrid.h"
 #include "controls/ImageViewControl.h"
 #include "controls/ProfiledStarMaskCreatorControl.h"
 #include "controls/StarsFilterWindow.h"
@@ -49,6 +50,77 @@ namespace
 using namespace an::tests::processes;
 using namespace an::tests::processes::stars;
 namespace profiler = an::ui::processes;
+
+/// The summary of the stars a window holds now, taken as the window takes it.
+[[nodiscard]] std::optional<profiler::ProfileSummary> summaryOfHeld(const ProfilerCase& test,
+                                                                    StarProfilerWindow& window)
+{
+    if (!window.profileHeader().has_value())
+    {
+        return std::nullopt;
+    }
+    an::Result<an::ui::ExecutionScope> scope = an::ui::ExecutionScope::admit(
+        test.session(), an::ui::ExecutionRequest{.purpose = an::consumer::OperationPurpose::Apply},
+        an::ui::ExecutionObserver{});
+    EXPECT_TRUE(scope.hasValue()) << scope.status().message();
+    if (!scope.hasValue())
+    {
+        return std::nullopt;
+    }
+    const an::ui::StarList stars = heldStars(window);
+    an::Result<profiler::ProfileSummary> summary = profiler::summarizeProfile(
+        scope->execution(), stars, window.enrichment(), profiler::profileChannel(*window.profileHeader()));
+    scope->finish(an::Status::success());
+    EXPECT_TRUE(summary.hasValue()) << summary.status().message();
+    return summary.hasValue() ? std::optional<profiler::ProfileSummary>(std::move(*summary)) : std::nullopt;
+}
+
+/// The labels a window's summary shows, cell by cell.
+[[nodiscard]] QStringList summaryLabels(const an::ui::AnReadoutGrid& grid)
+{
+    QStringList labels;
+    for (const an::ui::ReadoutCell& cell : grid.cells())
+    {
+        labels << cell.label;
+    }
+    return labels;
+}
+
+/// The values a window's summary shows, cell by cell.
+[[nodiscard]] QStringList summaryValues(const an::ui::AnReadoutGrid& grid)
+{
+    QStringList values;
+    for (const an::ui::ReadoutCell& cell : grid.cells())
+    {
+        values << cell.value;
+    }
+    return values;
+}
+
+/// The values a summary is shown as: the stars, the width in pixels and on the sky, the eccentricity, the sky and its
+/// noise, the zero point and the faintest matched magnitude.
+[[nodiscard]] QStringList valuesOf(const profiler::ProfileSummary& summary)
+{
+    return {QString::number(summary.field.stars),
+            profiler::figureText(summary.field.fullWidth, 2),
+            profiler::figureText(summary.field.fullWidthArcseconds, 2),
+            profiler::figureText(summary.field.eccentricity, 3),
+            profiler::figureText(summary.field.background, 6),
+            profiler::figureText(summary.field.backgroundNoise, 6),
+            profiler::figureText(summary.catalog.zeroPointG, 3),
+            profiler::figureText(summary.catalog.limitingMagnitude, 2)};
+}
+
+/// The values shown of no stars.
+[[nodiscard]] QStringList noSummary()
+{
+    QStringList values{QStringLiteral("0")};
+    for (int cell = 1; cell < 8; ++cell)
+    {
+        values << QStringLiteral("-");
+    }
+    return values;
+}
 
 /// What a case needs to know of the window.
 template <typename WindowT> struct Layout;
@@ -789,6 +861,106 @@ TEST_F(ProfilerWindowTest, TheTableIsOrderedDeletedFilteredAndCleared)
     theTableIsOrderedDeletedFilteredAndCleared(*this);
 }
 
+// summary: above the table the window says what the stars it holds say of the frame - how many, their width in pixels
+// and on the sky, their eccentricity, the sky and its noise, the zero point and the faintest matched magnitude - and it
+// follows the list: a star deleted or left out by a filter leaves the figures with it, a clear leaves none, a saved
+// profile records the figures shown and a profile read back shows them again.
+template <typename WindowT> void theSummaryIsOfTheStarsThatRemain(StarProfilerWindowTest<WindowT>& test)
+{
+    InstalledCatalog catalog(test.context());
+    ASSERT_TRUE(catalog.install(test.field()));
+    ViewHandle view = test.target();
+    ASSERT_NE(view, nullptr);
+    auto window = openProfiler<WindowT>(*view);
+    const auto* grid = dynamic_cast<const an::ui::AnReadoutGrid*>(
+        window->template findChild<QWidget*>(QStringLiteral("fieldSummary")));
+    ASSERT_NE(grid, nullptr) << "the summary stands above the table";
+    EXPECT_EQ(summaryLabels(*grid),
+              QStringList({QStringLiteral("Stars"), QStringLiteral("FWHM"), QStringLiteral("FWHM"),
+                           QStringLiteral("Eccentricity"), QStringLiteral("Background"), QStringLiteral("Noise"),
+                           QStringLiteral("Zero point"), QStringLiteral("Limit")}));
+    EXPECT_EQ(summaryValues(*grid), noSummary()) << "nothing is said of stars not yet found";
+
+    ASSERT_TRUE(detectAndSettle(*window));
+    const std::optional<profiler::ProfileSummary> detected = summaryOfHeld(test, *window);
+    ASSERT_TRUE(detected.has_value());
+    EXPECT_EQ(summaryValues(*grid), valuesOf(*detected));
+    EXPECT_EQ(detected->field.stars, test.field().stars.size());
+    EXPECT_TRUE(detected->field.fullWidthArcseconds.has_value()) << "a solved image's widths are on the sky too";
+    EXPECT_TRUE(detected->catalog.zeroPointG.has_value()) << "the installed catalog matched the stars";
+    EXPECT_EQ(grid->cells()[1].unit, QStringLiteral("px"));
+    EXPECT_EQ(grid->cells()[2].unit, QStringLiteral("″"));
+
+    // The faintest matched star is deleted: the limit is the next one's.
+    const an::ui::StarList held = heldStars(*window);
+    int faintest = -1;
+    double faintestMagnitude = -99.0;
+    for (std::size_t row = 0u; row < held.size(); ++row)
+    {
+        const profiler::StarEnrichment* recorded = profiler::enrichmentOf(window->enrichment(), held[row]);
+        if (recorded != nullptr && recorded->match.has_value() && recorded->match->magnitudeG > faintestMagnitude)
+        {
+            faintestMagnitude = recorded->match->magnitudeG;
+            faintest = static_cast<int>(row);
+        }
+    }
+    ASSERT_GE(faintest, 0);
+    window->selectStar(faintest);
+    window->deleteSelectedStar();
+    ASSERT_TRUE(settleProfiler(*window));
+    const std::optional<profiler::ProfileSummary> deleted = summaryOfHeld(test, *window);
+    ASSERT_TRUE(deleted.has_value());
+    EXPECT_EQ(deleted->field.stars, held.size() - 1u);
+    EXPECT_LT(deleted->catalog.limitingMagnitude.value_or(99.0), faintestMagnitude);
+    EXPECT_EQ(summaryValues(*grid), valuesOf(*deleted));
+
+    // A filter keeps the narrower half.
+    an::ui::StarList narrower = heldStars(*window);
+    std::sort(narrower.begin(), narrower.end(), [](const an::DetectedStar& a, const an::DetectedStar& b) {
+        return a.metrics.meanFullWidth < b.metrics.meanFullWidth;
+    });
+    narrower.resize(narrower.size() / 2u);
+    window->setCurrentStarList(std::make_shared<const an::ui::StarList>(narrower));
+    ASSERT_TRUE(settleProfiler(*window));
+    const std::optional<profiler::ProfileSummary> filtered = summaryOfHeld(test, *window);
+    ASSERT_TRUE(filtered.has_value());
+    EXPECT_EQ(filtered->field.stars, narrower.size());
+    EXPECT_LT(filtered->field.fullWidth.value_or(99.0), deleted->field.fullWidth.value_or(0.0));
+    EXPECT_EQ(summaryValues(*grid), valuesOf(*filtered));
+
+    // An ordering moves no figure.
+    window->orderByColumn(static_cast<int>(profiler::ProfilerColumn::Magnitude));
+    ASSERT_TRUE(settleProfiler(*window));
+    EXPECT_EQ(summaryValues(*grid), valuesOf(*filtered));
+
+    // The profile saved records the figures shown, and read back shows them again.
+    const std::optional<an::StarProfileDocument> document = window->currentDocument();
+    ASSERT_TRUE(document.has_value());
+    EXPECT_EQ(document->global.fullWidth, filtered->field.fullWidth.value_or(0.0));
+    EXPECT_EQ(document->global.zeroPointG, filtered->catalog.zeroPointG.value_or(0.0));
+    EXPECT_EQ(document->global.limitingMagnitude, filtered->catalog.limitingMagnitude.value_or(0.0));
+    EXPECT_EQ(document->global.catalogMatchedCount, filtered->catalog.matchedCount);
+    const QString path = test.temporaryPath(QStringLiteral("summary.anstars"));
+    ASSERT_TRUE(window->saveProfileTo(path));
+    ASSERT_TRUE(settleProfiler(*window));
+    const QStringList shown = summaryValues(*grid);
+    window->clearProfile();
+    ASSERT_TRUE(settleProfiler(*window));
+    EXPECT_EQ(summaryValues(*grid), noSummary()) << "a clear leaves no figure";
+    ASSERT_TRUE(window->loadProfileFrom(path));
+    ASSERT_TRUE(settleProfiler(*window));
+    EXPECT_EQ(summaryValues(*grid), shown);
+    const std::optional<an::StarProfileDocument> read = window->currentDocument();
+    ASSERT_TRUE(read.has_value());
+    EXPECT_EQ(read->global.fullWidth, document->global.fullWidth);
+    EXPECT_EQ(read->global.limitingMagnitude, document->global.limitingMagnitude);
+}
+
+TEST_F(ProfilerWindowTest, TheSummaryIsOfTheStarsThatRemain)
+{
+    theSummaryIsOfTheStarsThatRemain(*this);
+}
+
 // The stars filter and the mask window are shown, not run in a modal loop: the call returns at once with the window
 // on screen, the event loop keeps turning, and the mask they paint lands in a new view beside the target.
 template <typename WindowT> void theFilterAndMaskWindowsAreShownAndNotModal(StarProfilerWindowTest<WindowT>& test)
@@ -1071,6 +1243,16 @@ TEST_F(ProfilerWindowTest, AnUnsolvedImageIsProfiledWithoutWorldCoordinates)
     EXPECT_TRUE(window->enrichment().empty());
     EXPECT_EQ(cellText(*window->ui().tableWidget, 0, 5), QStringLiteral("-"));
     EXPECT_EQ(cellText(*window->ui().tableWidget, 0, 6), QStringLiteral("-"));
+    // Its widths are in pixels only, and no zero point or limit is fitted.
+    const auto* grid =
+        dynamic_cast<const an::ui::AnReadoutGrid*>(window->findChild<QWidget*>(QStringLiteral("fieldSummary")));
+    ASSERT_NE(grid, nullptr);
+    const QStringList values = summaryValues(*grid);
+    ASSERT_EQ(values.size(), 8);
+    EXPECT_NE(values[1], QStringLiteral("-"));
+    EXPECT_EQ(values[2], QStringLiteral("-"));
+    EXPECT_EQ(values[6], QStringLiteral("-"));
+    EXPECT_EQ(values[7], QStringLiteral("-"));
 }
 
 // The profiler finds a colour image's stars in its green channel, or in its lightness when asked, and a Moffat

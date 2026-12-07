@@ -1467,6 +1467,17 @@ whole and states its schema by its version alone. A document of an earlier star 
 it; the engine refuses it as `Unsupported`, and the window says why. `Test_ProcessesStarProfilers` holds the window
 over a plate-solved field whose stars are planted at stated engine pixel coordinates.
 
+The summary above the table is of the list the window holds, not of the detection: whenever the list changes - a
+detection or a read lands, a star is deleted, a filter keeps some, a clear empties it - the window runs
+`summarizeProfile` on the thread pool, under a preview's admission, over the list, its enrichment and the channel the
+header records (`profileChannel`), and shows the figures when the run last asked for lands, the old ones drawn stale
+meanwhile. It is the engine's `summarizeStarField`, read through `core/StarFieldFigures.h` - the one reading the
+registration's `detectRegistrationStars` also records a frame by, so the two say the same numbers of the same stars -
+and the G zero point fitted again with `fitPhotometricZeroPoint` over the box sums of the matched stars in the order of
+their positions, so an ordering moves no figure. A save summarizes on its own worker and writes the figures with the
+stars (`summarizedDocument`), whether or not the summary shown has landed. A solved image's detection states the
+solution's mean plate scale, so the widths are measured on the sky too.
+
 ### External tools (`processes/ExternalToolSupport.h`, `processes/StarnetProcess.h`, `processes/StarnetStarMaskProcess.h`, `processes/DeepSNRProcess.h`)
 
 StarNet, StarNet's star mask and DeepSNR are own-thread windows that turn their dialog into a `Settings` value and an

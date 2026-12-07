@@ -18,12 +18,18 @@
 /// **A star's catalog facts travel beside it.** The engine's detected star carries what the pixels said and nothing a
 /// catalog adds, so the profiler keeps its stars' world coordinates and Gaia matches in a table keyed by each star's
 /// position, which a filter or an ordering copies unchanged.
+///
+/// **The summary is of the stars the list holds.** What the profiler says of the frame - the stars, their widths and
+/// shape, the sky, the zero point and the faintest matched star - is taken over the list as it stands, so a star a
+/// person deletes or a filter leaves out leaves the figures with it; the field's figures are the ones a registration
+/// records of a frame, through `starFieldFigures`.
 #pragma once
 
 #include "AfterNightProcessesExport.h"
 
 #include "controls/ProcessExecution.h"
 #include "controls/StarFilter.h"
+#include "processes/core/StarFieldFigures.h"
 #include "session/ExecutionScope.h"
 
 #include <AfterNightEngine/Algorithms/Astrometry/WcsSolution.h>
@@ -179,6 +185,8 @@ struct ProfileCatalogFigures
 
     /// The faintest G magnitude a star matched.
     std::optional<double> limitingMagnitude;
+
+    [[nodiscard]] bool operator==(const ProfileCatalogFigures&) const = default;
 };
 
 /// What the catalog enrichment is asked to use.
@@ -323,6 +331,41 @@ profilerFigure(const an::DetectedStar& star, const StarEnrichment* enrichment, P
                                                                           const StarEnrichmentTable& enrichment,
                                                                           ProfilerColumn column, bool descending);
 
+// ---- The summary.
+
+/// What the profiler says of the stars a list holds.
+struct ProfileSummary
+{
+    /// The field's figures, as a registration records them of a frame.
+    StarFieldFigures field;
+
+    /// The catalog's figures over the stars of the list an entry matched.
+    ProfileCatalogFigures catalog;
+
+    [[nodiscard]] bool operator==(const ProfileSummary&) const = default;
+};
+
+/// Summarizes a list: the engine's field summary over its stars, read by `starFieldFigures`; the stars an entry matched
+/// counted, the engine's G zero point fitted over their box sums and the faintest G magnitude among them. The figures
+/// do not depend on the list's order.
+///
+/// @param execution the run's admitted execution.
+/// @param stars the list.
+/// @param enrichment the list's enrichment.
+/// @param channel the statistics of the channel the stars were found in.
+/// @return the summary; or what summarizing or fitting refused - a cancellation among them.
+[[nodiscard]] AFTERNIGHTPROCESSES_API an::Result<ProfileSummary>
+summarizeProfile(const an::ExecutionContext& execution, std::span<const an::DetectedStar> stars,
+                 const StarEnrichmentTable& enrichment, const an::StarChannelStatistics& channel);
+
+/// The statistics of the channel a document's stars were found in, as its header records them: the sky, its noise,
+/// the median absolute deviation and the robust scale.
+///
+/// @param header the document's header.
+/// @return the statistics.
+[[nodiscard]] AFTERNIGHTPROCESSES_API an::StarChannelStatistics
+profileChannel(const an::StarProfileDocument& header) noexcept;
+
 // ---- The documents.
 
 /// A document's header for a detection: the dialog it ran with, the frame's figures and the catalog's, with no
@@ -357,6 +400,15 @@ profilerFigure(const an::DetectedStar& star, const StarEnrichment* enrichment, P
                                                                               std::span<const an::DetectedStar> stars,
                                                                               const StarEnrichmentTable& enrichment,
                                                                               bool manuallyEdited);
+
+/// A document whose figures of its stars are a summary's: the median width, roundness, signal to noise and quality,
+/// the matched count, the zero point and the faintest matched magnitude. What it records of the channel is kept.
+///
+/// @param document the document.
+/// @param summary the summary of the stars it holds.
+/// @return the document.
+[[nodiscard]] AFTERNIGHTPROCESSES_API an::StarProfileDocument summarizedDocument(an::StarProfileDocument document,
+                                                                                 const ProfileSummary& summary);
 
 /// What a window holds of a document it read.
 struct LoadedProfile

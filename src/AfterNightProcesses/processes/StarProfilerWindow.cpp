@@ -2,12 +2,14 @@
 // SPDX-FileCopyrightText: 2026 Ezequiel Ruiz
 
 /// @file
-/// The star profilers' window: the detection, the table, the profile documents and the windows it opens.
+/// The star profiler's window: the detection, the table and its summary, the profile documents and the windows it
+/// opens.
 
 #include "stdafx.hpp"
 
 #include "processes/StarProfilerWindow.h"
 
+#include "components/AnReadoutGrid.h"
 #include "controls/ImageViewControl.h"
 #include "controls/ProfiledStarMaskCreatorControl.h"
 #include "controls/ProgressDialogControl.h"
@@ -35,11 +37,15 @@
 #include <fmt/format.h>
 
 #include <cmath>
+#include <cstddef>
+#include <optional>
 #include <utility>
+#include <vector>
 
 namespace
 {
 
+using an::ui::processes::ProfileSummary;
 using an::ui::processes::StarProfileResult;
 
 /// Whether a run ended because it was asked to stop, which a person who asked needs no message for.
@@ -53,6 +59,73 @@ using an::ui::processes::StarProfileResult;
 {
     const QString message = QString::fromUtf8(status.message()).trimmed();
     return message.isEmpty() ? QStringLiteral("The operation failed.") : message;
+}
+
+/// What the summary shows: the stars, their width in pixels and on the sky, their eccentricity, the sky and its noise,
+/// the zero point and the faintest matched magnitude - a dash for a figure there is none of, and the list's own count
+/// while it has no summary.
+[[nodiscard]] std::vector<an::ui::ReadoutCell> summaryCells(const std::optional<ProfileSummary>& summary,
+                                                            const std::size_t count)
+{
+    using an::ui::ReadoutCell;
+    using an::ui::processes::figureText;
+    const auto field = [&summary](auto read) -> std::optional<double> {
+        return summary.has_value() ? read(*summary) : std::nullopt;
+    };
+    const std::optional<double> fullWidth = field([](const ProfileSummary& s) { return s.field.fullWidth; });
+    const std::optional<double> onSky = field([](const ProfileSummary& s) { return s.field.fullWidthArcseconds; });
+    const std::optional<double> eccentricity = field([](const ProfileSummary& s) { return s.field.eccentricity; });
+    const std::optional<double> background =
+        field([](const ProfileSummary& s) { return std::optional<double>(s.field.background); });
+    const std::optional<double> noise =
+        field([](const ProfileSummary& s) { return std::optional<double>(s.field.backgroundNoise); });
+    const std::optional<double> zeroPoint = field([](const ProfileSummary& s) { return s.catalog.zeroPointG; });
+    const std::optional<double> limit = field([](const ProfileSummary& s) { return s.catalog.limitingMagnitude; });
+    const std::uint64_t matched = summary.has_value() ? summary->catalog.matchedCount : 0u;
+
+    QString zeroPointDetail = QStringLiteral("The Gaia G zero point fitted over the box sums of the stars the catalog "
+                                             "matched; none on an image without a solution or a catalog.");
+    if (zeroPoint.has_value() && summary->catalog.zeroPointError.has_value())
+    {
+        zeroPointDetail = QStringLiteral("The Gaia G zero point fitted over the box sums of the %1 stars the catalog "
+                                         "matched, %2 mag either way.")
+                              .arg(matched)
+                              .arg(figureText(summary->catalog.zeroPointError, 3));
+    }
+    return {
+        ReadoutCell{.label = QStringLiteral("Stars"),
+                    .value =
+                        QString::number(summary.has_value() ? static_cast<std::size_t>(summary->field.stars) : count),
+                    .detail = QStringLiteral("How many stars the list holds.")},
+        ReadoutCell{.label = QStringLiteral("FWHM"),
+                    .value = figureText(fullWidth, 2),
+                    .unit = QStringLiteral("px"),
+                    .detail = QStringLiteral("The median full width at half maximum of the stars, in pixels.")},
+        ReadoutCell{.label = QStringLiteral("FWHM"),
+                    .value = figureText(onSky, 2),
+                    .unit = QString(QChar(0x2033)),
+                    .detail = QStringLiteral("The median full width at half maximum on the sky, in arc seconds, at "
+                                             "the plate solution's scale; none on an image without a solution.")},
+        ReadoutCell{.label = QStringLiteral("Eccentricity"),
+                    .value = figureText(eccentricity, 3),
+                    .detail = QStringLiteral("One less the median of each star's minor width over its major, as the "
+                                             "registration states it: zero for round stars.")},
+        ReadoutCell{.label = QStringLiteral("Background"),
+                    .value = figureText(background, 6),
+                    .detail = QStringLiteral("The sky level of the channel the stars were found in, as a fraction of "
+                                             "full scale.")},
+        ReadoutCell{.label = QStringLiteral("Noise"),
+                    .value = figureText(noise, 6),
+                    .detail = QStringLiteral("The noise of that sky, as a fraction of full scale.")},
+        ReadoutCell{.label = QStringLiteral("Zero point"),
+                    .value = figureText(zeroPoint, 3),
+                    .unit = QStringLiteral("mag"),
+                    .detail = zeroPointDetail},
+        ReadoutCell{.label = QStringLiteral("Limit"),
+                    .value = figureText(limit, 2),
+                    .unit = QStringLiteral("mag"),
+                    .detail = QStringLiteral("The faintest Gaia G magnitude a star of the list matched.")},
+    };
 }
 
 } // namespace
@@ -71,6 +144,10 @@ StarProfilerWindow::~StarProfilerWindow()
     if (m_readStop)
     {
         m_readStop->request_stop();
+    }
+    if (m_summaryStop)
+    {
+        m_summaryStop->request_stop();
     }
     detachCurrentFilter();
     if (m_selection)
@@ -102,6 +179,7 @@ void StarProfilerWindow::attachWidgets(const an::ui::processes::StarProfilerWidg
     drawStarsOn(interactionView());
     m_widgets.table->setListener(this);
     initializeTable();
+    showSummary();
     updateControls();
 }
 
@@ -231,6 +309,7 @@ void StarProfilerWindow::setCurrentStarList(const an::ui::StarListPtr& starList,
     m_stars = starList ? starList : std::make_shared<const an::ui::StarList>();
     m_manuallyEdited = true;
     showStars();
+    summarizeStars();
 }
 
 ImageViewControl* StarProfilerWindow::getViewControl()
@@ -394,11 +473,12 @@ void StarProfilerWindow::publishDetection(an::Result<an::ui::processes::StarProf
         LOG_WARNING("{}: Gaia enrichment unavailable: {}", logName(), result->catalogFailure->message());
     }
     m_stars = std::make_shared<const an::ui::StarList>(std::move(result->stars));
-    m_enrichment = std::move(result->enrichment);
+    m_enrichment = std::make_shared<const an::ui::processes::StarEnrichmentTable>(std::move(result->enrichment));
     m_header = std::move(result->header);
     m_manuallyEdited = false;
     m_sortColumn = -1;
     showStars();
+    summarizeStars();
     LOG_INFO("{} detection engine executed successfully. Detected stars: {}", logName(), m_stars->size());
     if (!m_stars->empty())
     {
@@ -492,11 +572,12 @@ void StarProfilerWindow::landLoad(const std::uint64_t generation, const QString&
     m_detecting = false;
     an::ui::processes::LoadedProfile loaded = an::ui::processes::loadedProfile(*document);
     m_stars = std::make_shared<const an::ui::StarList>(std::move(loaded.stars));
-    m_enrichment = std::move(loaded.enrichment);
+    m_enrichment = std::make_shared<const an::ui::processes::StarEnrichmentTable>(std::move(loaded.enrichment));
     m_header = std::move(loaded.header);
     m_manuallyEdited = document->manuallyEdited;
     m_sortColumn = -1;
     showStars();
+    summarizeStars();
     notifyInfoMessage(
         QStringLiteral("Load star profile"),
         QString::fromStdString(fmt::format("Star profile loaded successfully! {} Detected stars.", m_stars->size())));
@@ -509,13 +590,18 @@ std::optional<an::StarProfileDocument> StarProfilerWindow::currentDocument() con
     {
         return std::nullopt;
     }
-    return an::ui::processes::profileDocument(*m_header, *m_stars, m_enrichment, m_manuallyEdited);
+    an::StarProfileDocument document =
+        an::ui::processes::profileDocument(*m_header, *m_stars, *m_enrichment, m_manuallyEdited);
+    if (m_summary.has_value())
+    {
+        return an::ui::processes::summarizedDocument(std::move(document), *m_summary);
+    }
+    return document;
 }
 
 bool StarProfilerWindow::saveProfileTo(const QString& path)
 {
-    std::optional<an::StarProfileDocument> document = currentDocument();
-    if (!document.has_value())
+    if (m_stars->empty() || !m_header.has_value())
     {
         notifyErrorMessage(QStringLiteral("Save profile list"), QStringLiteral("No detected star list to save"));
         return false;
@@ -528,9 +614,11 @@ bool StarProfilerWindow::saveProfileTo(const QString& path)
     }
     const std::string file = path.toUtf8().toStdString();
     const std::size_t count = m_stars->size();
-    auto written = std::make_shared<const an::StarProfileDocument>(std::move(*document));
+    // The worker summarizes the stars as they stand and writes them with those figures, whether or not the summary
+    // shown has landed.
     runThenPublish(
-        [session, file, written]() -> an::Status {
+        [session, file, header = *m_header, stars = m_stars, enrichment = m_enrichment,
+         edited = m_manuallyEdited]() -> an::Status {
             an::Result<an::ui::ExecutionScope> scope = an::ui::ExecutionScope::admit(
                 *session, an::ui::ExecutionRequest{.purpose = an::consumer::OperationPurpose::Apply},
                 an::ui::ExecutionObserver{});
@@ -538,8 +626,17 @@ bool StarProfilerWindow::saveProfileTo(const QString& path)
             {
                 return scope.status();
             }
+            const an::Result<ProfileSummary> summary = an::ui::processes::summarizeProfile(
+                scope->execution(), *stars, *enrichment, an::ui::processes::profileChannel(header));
+            if (!summary.hasValue())
+            {
+                scope->finish(summary.status());
+                return summary.status();
+            }
+            const an::StarProfileDocument written = an::ui::processes::summarizedDocument(
+                an::ui::processes::profileDocument(header, *stars, *enrichment, edited), *summary);
             const an::Result<an::StarProfileWriteReport> report = an::writeStarProfileFile(
-                scope->engine(), scope->execution(), an::StarProfileWriteRequest{.destinationPath = file}, *written);
+                scope->engine(), scope->execution(), an::StarProfileWriteRequest{.destinationPath = file}, written);
             const an::Status status = report.hasValue() ? an::Status::success() : report.status();
             scope->finish(status);
             return status;
@@ -579,17 +676,24 @@ void StarProfilerWindow::forgetRuns()
     }
     cancelCurrentProgressDialog();
     m_detecting = false;
+    ++m_summaryGeneration;
+    if (m_summaryStop)
+    {
+        m_summaryStop->request_stop();
+    }
+    m_summaryPending = false;
 }
 
 void StarProfilerWindow::clearProfile()
 {
     forgetRuns();
     m_stars = std::make_shared<const an::ui::StarList>();
-    m_enrichment.clear();
+    m_enrichment = std::make_shared<const an::ui::processes::StarEnrichmentTable>();
     m_header.reset();
     m_manuallyEdited = false;
     m_sortColumn = -1;
     showStars();
+    summarizeStars();
     LOG_INFO("{}: Star profile list deleted", logName());
 }
 
@@ -603,6 +707,7 @@ void StarProfilerWindow::deleteSelectedStar()
         m_stars = std::make_shared<const an::ui::StarList>(std::move(kept));
         m_manuallyEdited = true;
         showStars();
+        summarizeStars();
     }
     m_widgets.deleteStar->setEnabled(false);
 }
@@ -663,7 +768,7 @@ ProfiledStarMaskCreatorControl* StarProfilerWindow::openMaskCreator()
 
 const an::ui::processes::StarEnrichmentTable& StarProfilerWindow::enrichment() const noexcept
 {
-    return m_enrichment;
+    return *m_enrichment;
 }
 
 bool StarProfilerWindow::manuallyEdited() const noexcept
@@ -705,6 +810,80 @@ void StarProfilerWindow::showStars()
         }
     }
     updateControls();
+}
+
+void StarProfilerWindow::summarizeStars()
+{
+    // A newer list's summary supersedes the one on its way.
+    const std::uint64_t generation = ++m_summaryGeneration;
+    if (m_summaryStop)
+    {
+        m_summaryStop->request_stop();
+        m_summaryStop.reset();
+    }
+    const an::consumer::EngineSession* session = engineSession();
+    if (m_stars->empty() || !m_header.has_value() || session == nullptr || !session->valid())
+    {
+        m_summary.reset();
+        m_summaryPending = false;
+        showSummary();
+        return;
+    }
+    m_summaryStop = std::make_shared<std::stop_source>();
+    m_summaryPending = true;
+    showSummary();
+    const std::stop_token stop = m_summaryStop->get_token();
+    runThenPublish(
+        [session, stop, stars = m_stars, enrichment = m_enrichment,
+         channel = an::ui::processes::profileChannel(*m_header)]() -> an::Result<ProfileSummary> {
+            an::Result<an::ui::ExecutionScope> scope = an::ui::ExecutionScope::admit(
+                *session,
+                an::ui::ExecutionRequest{.purpose = an::consumer::OperationPurpose::Preview, .stopToken = stop},
+                an::ui::ExecutionObserver{});
+            if (!scope.hasValue())
+            {
+                return scope.status();
+            }
+            an::Result<ProfileSummary> summary =
+                an::ui::processes::summarizeProfile(scope->execution(), *stars, *enrichment, channel);
+            scope->finish(summary.hasValue() ? an::Status::success() : summary.status());
+            return summary;
+        },
+        [this, generation](an::Result<ProfileSummary> summary) { landSummary(generation, std::move(summary)); });
+}
+
+void StarProfilerWindow::landSummary(const std::uint64_t generation, an::Result<ProfileSummary> summary)
+{
+    if (generation != m_summaryGeneration)
+    {
+        // The list changed again, or was forgotten, after this summary was asked for.
+        return;
+    }
+    m_summaryPending = false;
+    if (summary.hasValue())
+    {
+        m_summary = std::move(*summary);
+    }
+    else
+    {
+        // A summary that could not be taken says nothing rather than something of other stars.
+        m_summary.reset();
+        if (!stopped(summary.status()))
+        {
+            LOG_WARNING("{}: the stars could not be summarized: {}", logName(), summary.status().message());
+        }
+    }
+    showSummary();
+}
+
+void StarProfilerWindow::showSummary()
+{
+    if (m_widgets.summary == nullptr)
+    {
+        return;
+    }
+    m_widgets.summary->setCells(summaryCells(m_summary, m_stars->size()));
+    m_widgets.summary->setStale(m_summaryPending);
 }
 
 void StarProfilerWindow::updateControls()

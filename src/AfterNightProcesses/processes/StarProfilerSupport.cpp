@@ -26,6 +26,7 @@
 #include <cmath>
 #include <limits>
 #include <utility>
+#include <vector>
 
 namespace
 {
@@ -458,6 +459,85 @@ an::ui::StarList orderedForProfiler(an::ui::StarList stars, const StarEnrichment
     return stars;
 }
 
+// ---- The summary.
+
+an::Result<ProfileSummary> summarizeProfile(const an::ExecutionContext& execution,
+                                            const std::span<const an::DetectedStar> stars,
+                                            const StarEnrichmentTable& enrichment,
+                                            const an::StarChannelStatistics& channel)
+{
+    const an::Result<an::StarFieldSummary> field = an::summarizeStarField(execution, stars, channel);
+    if (!field.hasValue())
+    {
+        return field.status();
+    }
+    ProfileSummary summary;
+    summary.field = starFieldFigures(*field);
+
+    // Each matched star's box sum beside its entry's magnitude, as the cross-match pairs them, kept by position so the
+    // fit does not depend on the list's order.
+    std::vector<std::pair<StarPositionKey, an::PhotometricMatch>> matched;
+    for (const an::DetectedStar& star : stars)
+    {
+        const StarEnrichment* const recorded = enrichmentOf(enrichment, star);
+        if (recorded == nullptr || !recorded->match.has_value())
+        {
+            continue;
+        }
+        const double magnitude = recorded->match->magnitudeG;
+        ++summary.catalog.matchedCount;
+        summary.catalog.limitingMagnitude =
+            (std::max)(summary.catalog.limitingMagnitude.value_or(magnitude), magnitude);
+        if (const std::optional<double> flux = an::starInstrumentalFlux(star, an::StarFluxEstimator::BoxSum))
+        {
+            matched.emplace_back(starPositionKey(star),
+                                 an::PhotometricMatch{.instrumentalFlux = *flux, .catalogMagnitude = magnitude});
+        }
+    }
+    if (matched.empty())
+    {
+        return summary;
+    }
+    std::stable_sort(matched.begin(), matched.end(),
+                     [](const auto& left, const auto& right) { return left.first < right.first; });
+    std::vector<an::PhotometricMatch> matches;
+    matches.reserve(matched.size());
+    for (const auto& [key, match] : matched)
+    {
+        matches.push_back(match);
+    }
+    const an::Result<an::ZeroPointFitResult> zeroPoint = an::fitPhotometricZeroPoint(execution, matches);
+    if (zeroPoint.hasValue())
+    {
+        summary.catalog.zeroPointG = zeroPoint->zeroPoint;
+        summary.catalog.zeroPointError = zeroPoint->zeroPointStandardUncertainty;
+    }
+    else if (zeroPoint.status().code() == an::ErrorCode::Cancelled ||
+             zeroPoint.status().code() == an::ErrorCode::DeadlineExceeded)
+    {
+        return zeroPoint.status();
+    }
+    // Matches with no light above their sky fit no zero point, which the summary then states none of.
+    return summary;
+}
+
+an::StarChannelStatistics profileChannel(const an::StarProfileDocument& header) noexcept
+{
+    an::StarChannelStatistics channel;
+    channel.background = header.global.background;
+    channel.backgroundNoise = header.global.backgroundNoise;
+    // The format writes an absent deviation or scale as zero, which no channel measures.
+    if (header.global.medianAbsoluteDeviation > 0.0)
+    {
+        channel.medianAbsoluteDeviation = header.global.medianAbsoluteDeviation;
+    }
+    if (header.global.robustScale > 0.0)
+    {
+        channel.robustScale = header.global.robustScale;
+    }
+    return channel;
+}
+
 // ---- The documents.
 
 an::StarProfileDocument detectionHeader(const ProfilerSettings& settings, const an::StarFieldSummary& summary,
@@ -475,25 +555,18 @@ an::StarProfileDocument detectionHeader(const ProfilerSettings& settings, const 
     header.parameters.minimumAmplitude = settings.amplitudeRange ? settings.minimumAmplitude : 0.0;
     header.parameters.maximumAmplitude = settings.amplitudeRange ? settings.maximumAmplitude : 0.0;
     header.parameters.maximumRoundness = settings.roundnessRange ? settings.maximumRoundness : 1.0;
-    header.global.fullWidth = summary.medianFullWidth.value_or(0.0);
-    header.global.roundness = summary.medianRoundness.value_or(0.0);
-    header.global.quality = summary.quality.value_or(0.0);
-    header.global.signalToNoise = summary.medianSignalToNoise.value_or(0.0);
     header.global.background = summary.channel.background;
     header.global.backgroundNoise = summary.channel.backgroundNoise;
     header.global.medianAbsoluteDeviation = summary.channel.medianAbsoluteDeviation.value_or(0.0);
     header.global.robustScale = summary.channel.robustScale.value_or(0.0);
-    header.global.zeroPointG = figures.zeroPointG.value_or(0.0);
-    header.global.zeroPointError = figures.zeroPointError.value_or(0.0);
-    header.global.catalogMatchedCount = figures.matchedCount;
-    header.global.limitingMagnitude = figures.limitingMagnitude.value_or(0.0);
     header.global.channelCount = (std::max)(channelCount, 1u);
     // The detector measured one channel; its figures stand in the slot of the channel it measured.
     const std::uint32_t slot = (std::min)(summary.channel.channelIndex, 2u);
     header.global.channelBackgroundNoise[slot] = summary.channel.backgroundNoise;
     header.global.channelMedianAbsoluteDeviation[slot] = summary.channel.medianAbsoluteDeviation.value_or(0.0);
     header.global.channelRobustScale[slot] = summary.channel.robustScale.value_or(0.0);
-    return header;
+    return summarizedDocument(std::move(header),
+                              ProfileSummary{.field = starFieldFigures(summary), .catalog = figures});
 }
 
 an::StarProfileStar profileStar(const an::DetectedStar& star, const StarEnrichment* enrichment)
@@ -566,6 +639,20 @@ an::StarProfileDocument profileDocument(an::StarProfileDocument header, const st
         std::count_if(header.stars.begin(), header.stars.end(),
                       [](const an::StarProfileStar& record) { return record.astrometry.hasCatalogMatch; }));
     return header;
+}
+
+an::StarProfileDocument summarizedDocument(an::StarProfileDocument document, const ProfileSummary& summary)
+{
+    an::StarProfileGlobal& global = document.global;
+    global.fullWidth = summary.field.fullWidth.value_or(0.0);
+    global.roundness = summary.field.roundness.value_or(0.0);
+    global.quality = summary.field.quality.value_or(0.0);
+    global.signalToNoise = summary.field.signalToNoise.value_or(0.0);
+    global.catalogMatchedCount = summary.catalog.matchedCount;
+    global.zeroPointG = summary.catalog.zeroPointG.value_or(0.0);
+    global.zeroPointError = summary.catalog.zeroPointError.value_or(0.0);
+    global.limitingMagnitude = summary.catalog.limitingMagnitude.value_or(0.0);
+    return document;
 }
 
 LoadedProfile loadedProfile(const an::StarProfileDocument& document)

@@ -58,11 +58,11 @@ namespace
     return (a + b - 1.0) * 0.0025;
 }
 
-/// The solution of a field: 2.4 arcseconds a pixel, turned 17 degrees about the frame's centre.
+/// The solution of a field: its plate scale, turned 17 degrees about the frame's centre.
 [[nodiscard]] std::optional<an::WcsSolution> fieldSolution(std::uint32_t width, std::uint32_t height)
 {
     constexpr double angle = 17.0 * std::numbers::pi / 180.0;
-    const double scaleDegrees = 2.4 / 3600.0;
+    const double scaleDegrees = kFieldArcsecondsPerPixel / 3600.0;
     an::WcsSolutionRequest request;
     request.referencePixel = {.x = 0.5 * width, .y = 0.5 * height};
     request.referencePoint = {.rightAscensionDegrees = 83.6331, .declinationDegrees = 22.0145};
@@ -94,7 +94,9 @@ void render(StarField& field)
     }
     for (const PlantedStar& star : field.stars)
     {
-        const double reach = 5.0 * star.sigma;
+        const double across = star.sigma;
+        const double down = star.sigmaY.value_or(star.sigma);
+        const double reach = 5.0 * (std::max)(across, down);
         const auto left = static_cast<std::int64_t>(std::floor(star.x - reach));
         const auto top = static_cast<std::int64_t>(std::floor(star.y - reach));
         const auto right = static_cast<std::int64_t>(std::ceil(star.x + reach));
@@ -108,7 +110,11 @@ void render(StarField& field)
                 // A sample's value is its pixel's centre, at one half past each whole pixel.
                 const double dx = static_cast<double>(x) + 0.5 - star.x;
                 const double dy = static_cast<double>(y) + 0.5 - star.y;
-                const double shape = std::exp(-(dx * dx + dy * dy) / (2.0 * star.sigma * star.sigma));
+                // A round star is drawn as it always was, sample for sample.
+                const double shape =
+                    star.sigmaY.has_value()
+                        ? std::exp(-(dx * dx / (2.0 * across * across) + dy * dy / (2.0 * down * down)))
+                        : std::exp(-(dx * dx + dy * dy) / (2.0 * star.sigma * star.sigma));
                 for (std::uint32_t channel = 0u; channel < field.channels; ++channel)
                 {
                     field.samples[channel * plane + static_cast<std::size_t>(y) * field.width +
@@ -176,6 +182,19 @@ StarField makeStarField(const std::uint32_t width, const std::uint32_t height, c
             }
         }
         field.stars.push_back(star);
+    }
+    render(field);
+    return field;
+}
+
+StarField makeShapedStarField(const double sigmaX, const double sigmaY, const std::uint32_t width,
+                              const std::uint32_t height)
+{
+    StarField field = makeStarField(width, height);
+    for (PlantedStar& star : field.stars)
+    {
+        star.sigma = sigmaX;
+        star.sigmaY = sigmaY;
     }
     render(field);
     return field;

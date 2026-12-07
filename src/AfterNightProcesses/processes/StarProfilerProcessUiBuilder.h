@@ -22,6 +22,7 @@
 #include <QtWidgets/QSpinBox>
 #include <QtWidgets/QVBoxLayout>
 #include <QtWidgets/QWidget>
+#include "components/AnReadoutGrid.h"
 #include "theme/AnDesignTokens.h"
 #include "widgets/TableWidget.h"
 
@@ -35,6 +36,7 @@ public:
     QVBoxLayout* verticalLayout;
     QGroupBox* detectedStarsGroupBox;
     QVBoxLayout* detectedStarsVerticalLayout;
+    an::ui::AnReadoutGrid* fieldSummary;
     TableWidget* tableWidget;
     QHBoxLayout* horizontalLayout_7;
     QPushButton* loadProfileButton;
@@ -116,6 +118,12 @@ public:
         detectedStarsVerticalLayout = new QVBoxLayout(detectedStarsGroupBox);
         detectedStarsVerticalLayout->setObjectName("detectedStarsVerticalLayout");
         detectedStarsVerticalLayout->setContentsMargins(t.spacing.md, t.spacing.md, t.spacing.md, t.spacing.md);
+        // What the stars the table holds say of the frame, in two rows of four over the table.
+        fieldSummary = new an::ui::AnReadoutGrid(4, detectedStarsGroupBox);
+        fieldSummary->setObjectName("fieldSummary");
+        fieldSummary->setAccessibleName(QStringLiteral("Summary of the stars"));
+        detectedStarsVerticalLayout->addWidget(fieldSummary);
+
         tableWidget = new TableWidget(detectedStarsGroupBox);
         tableWidget->setObjectName("tableWidget");
         tableWidget->setEditTriggers(QAbstractItemView::NoEditTriggers);

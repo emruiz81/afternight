@@ -20,6 +20,7 @@
 
 #include <QTableWidgetItem>
 
+#include <cmath>
 #include <utility>
 
 namespace
@@ -105,6 +106,7 @@ StarProfilerProcess::StarProfilerProcess(ImageViewControl* control)
                                                          .mask = m_ui.createMaskButton,
                                                          .deleteStar = m_ui.deleteStarButton,
                                                          .detectedStars = m_ui.detectedStarsLabel,
+                                                         .summary = m_ui.fieldSummary,
                                                          .centerSelected = m_ui.centerSelectedStar,
                                                          .zoom = m_ui.zoomDetectedStars,
                                                          .buttons = m_ui.buttonBox});
@@ -213,8 +215,23 @@ an::ui::processes::StarProfileWork StarProfilerProcess::detectionWork() const
     return [asked,
             catalogDirectory](const an::ui::ExecutionScope& scope,
                               const an::ui::ProcessSource& source) -> an::Result<an::ui::processes::StarProfileResult> {
-        an::Result<an::ui::processes::ProfileDetection> detection = an::ui::processes::detectProfileStars(
-            scope, source, an::ui::processes::profilerDetection(asked), asked.useLightness);
+        const std::optional<an::ImageDescriptor> described = source.descriptor();
+        const std::optional<an::WcsSolution> solution =
+            described.has_value() ? an::ui::viewImageSolution(source.metadata(), described->extent().width(),
+                                                              described->extent().height())
+                                  : std::nullopt;
+        an::StarDetectionRequest request = an::ui::processes::profilerDetection(asked);
+        // A solved image's stars are measured on the sky too, at the solution's scale.
+        if (solution.has_value())
+        {
+            const double scale = solution->meanPixelScaleArcsecPerPixel();
+            if (std::isfinite(scale) && scale > 0.0)
+            {
+                request.arcsecondsPerPixel = scale;
+            }
+        }
+        an::Result<an::ui::processes::ProfileDetection> detection =
+            an::ui::processes::detectProfileStars(scope, source, request, asked.useLightness);
         if (!detection.hasValue())
         {
             return detection.status();
@@ -222,11 +239,6 @@ an::ui::processes::StarProfileWork StarProfilerProcess::detectionWork() const
         an::ui::processes::StarProfileResult result;
         result.stars = std::move(detection->stars);
         an::ui::processes::ProfileCatalogFigures figures;
-        const std::optional<an::ImageDescriptor> described = source.descriptor();
-        const std::optional<an::WcsSolution> solution =
-            described.has_value() ? an::ui::viewImageSolution(source.metadata(), described->extent().width(),
-                                                              described->extent().height())
-                                  : std::nullopt;
         if (solution.has_value() && !result.stars.empty())
         {
             an::ui::processes::ProfileEnrichmentRequest request;
@@ -263,7 +275,7 @@ void StarProfilerProcess::fillRow(TableWidget& table, const int row, const an::D
         const auto which = static_cast<ProfilerColumn>(column);
         QString text = an::ui::processes::figureText(an::ui::processes::profilerFigure(star, enrichment, which),
                                                      decimalsOf(which));
-        // The widths are in pixels: the dialog states no plate scale.
+        // The table's widths are in pixels.
         if ((which == ProfilerColumn::FullWidthX || which == ProfilerColumn::FullWidthY) && text != QStringLiteral("-"))
         {
             text += QStringLiteral("px");

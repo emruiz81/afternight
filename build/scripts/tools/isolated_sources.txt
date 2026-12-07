@@ -3979,6 +3979,7 @@ sources Test_ProcessesPointwise
     header   src/AfterNightControls/app/DemosaicTextMaps.h
     header   src/AfterNightControls/app/ProcessRegistry.h
     header   src/AfterNightControls/components/AnProgressCard.h
+    header   src/AfterNightControls/components/AnReadoutGrid.h
     header   src/AfterNightControls/controls/CalibrationPreviewConfig.h
     header   src/AfterNightControls/controls/DockableControl.h
     header   src/AfterNightControls/controls/GlobalViewControlActions.h
@@ -4114,6 +4115,7 @@ sources Test_ProcessesStretching
     header   src/AfterNightControls/app/PlateSolveUtils.h
     header   src/AfterNightControls/app/ProcessRegistry.h
     header   src/AfterNightControls/components/AnProgressCard.h
+    header   src/AfterNightControls/components/AnReadoutGrid.h
     header   src/AfterNightControls/controls/CalibrationPreviewConfig.h
     header   src/AfterNightControls/controls/DockableControl.h
     header   src/AfterNightControls/controls/GlobalViewControlActions.h
@@ -4243,6 +4245,7 @@ sources Test_ProcessesSpatial
     header   src/AfterNightControls/app/DemosaicTextMaps.h
     header   src/AfterNightControls/app/ProcessRegistry.h
     header   src/AfterNightControls/components/AnProgressCard.h
+    header   src/AfterNightControls/components/AnReadoutGrid.h
     header   src/AfterNightControls/controls/CalibrationPreviewConfig.h
     header   src/AfterNightControls/controls/DockableControl.h
     header   src/AfterNightControls/controls/GlobalViewControlActions.h
@@ -4385,6 +4388,7 @@ sources Test_ProcessesMasks
     header   src/AfterNightControls/app/DemosaicTextMaps.h
     header   src/AfterNightControls/app/ProcessRegistry.h
     header   src/AfterNightControls/components/AnProgressCard.h
+    header   src/AfterNightControls/components/AnReadoutGrid.h
     header   src/AfterNightControls/controls/CalibrationPreviewConfig.h
     header   src/AfterNightControls/controls/DockableControl.h
     header   src/AfterNightControls/controls/GlobalViewControlActions.h
@@ -4635,6 +4639,7 @@ sources Test_ProcessesGeometry
     header   src/AfterNightControls/app/PlateSolveTypes.h
     header   src/AfterNightControls/app/ProcessRegistry.h
     header   src/AfterNightControls/components/AnProgressCard.h
+    header   src/AfterNightControls/components/AnReadoutGrid.h
     header   src/AfterNightControls/controls/CalibrationPreviewConfig.h
     header   src/AfterNightControls/controls/DockableControl.h
     header   src/AfterNightControls/controls/GlobalViewControlActions.h
@@ -4775,6 +4780,7 @@ sources Test_ProcessesColorTools
     header   src/AfterNightControls/app/ImageOperationsCoordinator.h
     header   src/AfterNightControls/app/ProcessRegistry.h
     header   src/AfterNightControls/components/AnProgressCard.h
+    header   src/AfterNightControls/components/AnReadoutGrid.h
     header   src/AfterNightControls/controls/CalibrationPreviewConfig.h
     header   src/AfterNightControls/controls/DockableControl.h
     header   src/AfterNightControls/controls/GlobalViewControlActions.h
@@ -4904,6 +4910,7 @@ sources Test_ProcessesPixelMath
     header   src/AfterNightControls/app/ImageOperationsCoordinator.h
     header   src/AfterNightControls/app/ProcessRegistry.h
     header   src/AfterNightControls/components/AnProgressCard.h
+    header   src/AfterNightControls/components/AnReadoutGrid.h
     header   src/AfterNightControls/controls/CalibrationPreviewConfig.h
     header   src/AfterNightControls/controls/DockableControl.h
     header   src/AfterNightControls/controls/GlobalViewControlActions.h
@@ -5031,6 +5038,7 @@ sources Test_ProcessesExternalTools
     header   src/AfterNightControls/app/ImageOperationsCoordinator.h
     header   src/AfterNightControls/app/ProcessRegistry.h
     header   src/AfterNightControls/components/AnProgressCard.h
+    header   src/AfterNightControls/components/AnReadoutGrid.h
     header   src/AfterNightControls/controls/CalibrationPreviewConfig.h
     header   src/AfterNightControls/controls/DockableControl.h
     header   src/AfterNightControls/controls/GlobalViewControlActions.h
@@ -5164,6 +5172,7 @@ sources Test_ProcessesPhotometric
     header   src/AfterNightControls/components/AnCollapsibleSection.h
     header   src/AfterNightControls/components/AnInfoBanner.h
     header   src/AfterNightControls/components/AnProgressCard.h
+    header   src/AfterNightControls/components/AnReadoutGrid.h
     header   src/AfterNightControls/controls/CalibrationPreviewConfig.h
     header   src/AfterNightControls/controls/DockableControl.h
     header   src/AfterNightControls/controls/GlobalSettingsPersistence.h
@@ -5299,6 +5308,7 @@ sources Test_ProcessesCombinations
     header   src/AfterNightControls/app/DemosaicTextMaps.h
     header   src/AfterNightControls/app/ProcessRegistry.h
     header   src/AfterNightControls/components/AnProgressCard.h
+    header   src/AfterNightControls/components/AnReadoutGrid.h
     header   src/AfterNightControls/controls/CalibrationPreviewConfig.h
     header   src/AfterNightControls/controls/DockableControl.h
     header   src/AfterNightControls/controls/GlobalViewControlActions.h
@@ -5431,6 +5441,7 @@ sources Test_ProcessesStarProfilers
     header   src/AfterNightControls/app/DemosaicTextMaps.h
     header   src/AfterNightControls/app/ProcessRegistry.h
     header   src/AfterNightControls/components/AnProgressCard.h
+    header   src/AfterNightControls/components/AnReadoutGrid.h
     header   src/AfterNightControls/controls/CalibrationPreviewConfig.h
     header   src/AfterNightControls/controls/DockableControl.h
     header   src/AfterNightControls/controls/GlobalViewControlActions.h
@@ -5481,11 +5492,19 @@ sources Test_ProcessesStarProfilers
     header   src/AfterNightPlatform/include/AfterNightPlatform/LoggingConfig.h
     header   src/AfterNightPlatform/include/AfterNightPlatform/PlatformExport.h
     header   src/AfterNightProcesses/AfterNightProcessesExport.h
+    header   src/AfterNightProcesses/processes/ImageIntegration/core/PersistedChoiceMaps.h
+    header   src/AfterNightProcesses/processes/ImageIntegration/model/FrameId.h
+    header   src/AfterNightProcesses/processes/ImageIntegration/model/FrameQuality.h
+    header   src/AfterNightProcesses/processes/ImageIntegration/workflow/stages/StageParsingUtils.h
     header   src/AfterNightProcesses/processes/StarProfileStars.h
     header   src/AfterNightProcesses/processes/StarProfilerProcess.h
     header   src/AfterNightProcesses/processes/StarProfilerProcessUiBuilder.h
     header   src/AfterNightProcesses/processes/StarProfilerSupport.h
     header   src/AfterNightProcesses/processes/StarProfilerWindow.h
+    header   src/AfterNightProcesses/processes/core/RegistrationMetricsPersistenceTypes.h
+    header   src/AfterNightProcesses/processes/core/RegistrationRun.h
+    header   src/AfterNightProcesses/processes/core/StarFieldFigures.h
+    header   src/AfterNightProcesses/processes/core/WorkflowSettingsRecords.h
     header   src/AfterNightTests/Test_ControlsProcessFramework/ProcessFrameworkTestSupport.h
     header   src/AfterNightTests/Test_ControlsSession/ControlsSessionTestSupport.h
     header   src/AfterNightTests/Test_ControlsViewer/ControlsViewerTestSupport.h
@@ -5549,6 +5568,7 @@ sources Test_ProcessesWorkflowTools
     header   src/AfterNightControls/components/AnCollapsibleSection.h
     header   src/AfterNightControls/components/AnInfoBanner.h
     header   src/AfterNightControls/components/AnProgressCard.h
+    header   src/AfterNightControls/components/AnReadoutGrid.h
     header   src/AfterNightControls/controls/AutostretchApply.h
     header   src/AfterNightControls/controls/CalibrationPreviewConfig.h
     header   src/AfterNightControls/controls/DockableControl.h
@@ -5640,6 +5660,7 @@ sources Test_ProcessesWorkflowTools
     header   src/AfterNightProcesses/processes/core/StandaloneRegistrationUtils.h
     header   src/AfterNightProcesses/processes/core/StandaloneStackingSettingsPersistence.h
     header   src/AfterNightProcesses/processes/core/StandaloneStackingUtils.h
+    header   src/AfterNightProcesses/processes/core/StarFieldFigures.h
     header   src/AfterNightProcesses/processes/core/WorkflowSettingsRecords.h
     header   src/AfterNightTests/Test_ControlsProcessFramework/ProcessFrameworkTestSupport.h
     header   src/AfterNightTests/Test_ControlsSession/ControlsSessionTestSupport.h
@@ -6415,6 +6436,7 @@ sources Test_ProcessFramework
     header   src/AfterNightControls/components/AnInfoBanner.h
     header   src/AfterNightControls/components/AnInputField.h
     header   src/AfterNightControls/components/AnProgressCard.h
+    header   src/AfterNightControls/components/AnReadoutGrid.h
     header   src/AfterNightControls/components/AnSectionHeader.h
     header   src/AfterNightControls/components/AnStyledTable.h
     header   src/AfterNightControls/controls/AutostretchApply.h
