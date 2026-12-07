@@ -47,17 +47,19 @@ the image's [plate solution](../../reference/glossary.md#plate-solution) and wri
 change the image or add a step to its [history](../../reference/glossary.md#history).
 
 ```figure
-image: ../../assets/images/processes/registration-alignment/star-profiler.webp
+image: ../../assets/images/processes/registration-alignment/star-profiler.png
 alt: >-
-  The Star Profiler v2 task's column under its header, Star Processing over Star Profiler v2. The Detected Stars
-  section holds a table of narrow columns, most of their headings cut short, its first five rows filled with
-  figures, then two rows of buttons from Load Profile to Clear, and a line that reads Detected Stars: 2187 beside the
-  Center Selected Star check box and a greyed zoom box at x2.00. Below, the Star Detection section: Radius at 5,
-  Threshold at 3.00, the unticked Amplitude Range with its greyed limits, Roundness Threshold at 0.50 and the
-  unticked Roundness Range, where the column scrolls on. Close stands in the footer.
+  The Star Profiler task's column under its header, Star Processing over Star Profiler, and a banner that reads
+  Detect star profile: Star profile detected successfully! 2187 Detected stars. The Detected Stars section opens on
+  the summary in two rows of four: Stars 2187, FWHM 6.48 px, FWHM 7.09 arcseconds and Eccentricity 0.081, then
+  Background 0.278431, Noise 0.028162, Zero point 15.859 mag and Limit 13.89 mag. Under it, a table of narrow
+  columns, most of their headings cut short, its first five rows filled with figures, then two rows of buttons from
+  Load Profile to Clear, and a line that reads Detected Stars: 2187 beside the unticked Center Selected Star check
+  box and a greyed zoom box at x2.00. Below, the Star Detection section: Radius at 5, Threshold at 3.00 and the
+  unticked Amplitude Range over its greyed Minimum, where the column scrolls on. Close stands in the footer.
 caption: >-
-  Star Profiler after a detection on the stretched Carina master with Threshold at 3.00: the table lists 2,187 stars,
-  brightest first.
+  Star Profiler after a detection on the stretched Carina master with Threshold at 3.00 and the Gaia catalog
+  installed: the summary over the table says what the 2,187 stars say of the frame.
 ```
 
 ## Before you start
@@ -84,8 +86,8 @@ caption: >-
    only the clear stars, or lower it to find fainter ones.
 3. **Leave out what is not a star.** Raise **Roundness Threshold** to refuse elongated fits. Tick **Amplitude Range**
    only to keep a band of brightness.
-4. **Detect.** Choose **Detect Stars**. The column shows the run while it works, then a message gives the count:
-   choose **OK**. The table lists the stars under their summary, and an ellipse marks each one in the canvas.
+4. **Detect.** Choose **Detect Stars**. The column shows the run while it works, then the banner at its head gives
+   the count. The table lists the stars under their summary, and an ellipse marks each one in the canvas.
 5. **Inspect.** Click a row, or a star in the canvas, and a red cross marks it. Click a column's header to sort by it.
    Tick **Center Selected Star** to center the canvas on each star you select.
 6. **Keep the stars you want.** Select a wrong star and choose **Remove selected star**, or choose **Stars Filter**,
