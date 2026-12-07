@@ -51,6 +51,7 @@ workspace "AfterNight"
     cppdialect(common.Configs.cppdialect)
     cdialect(common.Configs.cdialect)
     common.applyWarningsAsErrors()
+    common.applyWindowsClangContraction()
     
     startproject "AfterNightApp"
     
@@ -334,6 +335,13 @@ workspace "AfterNight"
                     "avformat.lib", "avcodec.lib", "avutil.lib", "swscale.lib" }
             multiprocessorcompile "On"
             linktimeoptimization "On"
+
+        -- The ClangCL toolset ignores WholeProgramOptimization - its targets pass the setting to neither
+        -- clang-cl nor lld-link - so the link-time optimization the Microsoft build of this library has is
+        -- stated as a compile option here. lld-link optimizes the bitcode objects it is handed at the link
+        -- without being asked, so the link needs nothing more.
+        filter {"action:vs*", "toolset:clang", "configurations:Release"}
+            buildoptions { "-flto=thin" }
 
         ------------- Clang (Linux) -------------
         filter {"system:linux"}

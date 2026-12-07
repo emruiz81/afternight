@@ -235,7 +235,7 @@ void demosaicRcdBody(const DemosaicTile& tile, float* scratch, std::uint64_t scr
         const std::uint32_t y = padBeginY + static_cast<std::uint32_t>(row);
         const std::uint64_t firstColumn = cfaDescriptor.colorAt(padBeginX, y) == CfaColor::Green ? 3u : 2u;
         // The low pass reads the mosaic and writes its own plane.
-#if defined(__clang__) && !defined(_MSC_VER)
+#if defined(__clang__)
 #pragma clang loop vectorize(assume_safety)
 #endif
         for (std::uint64_t column = firstColumn; column < columns - 2u; column += 2u)
@@ -254,7 +254,7 @@ void demosaicRcdBody(const DemosaicTile& tile, float* scratch, std::uint64_t scr
         const std::uint32_t y = padBeginY + static_cast<std::uint32_t>(row);
         const std::uint64_t firstColumn = cfaDescriptor.colorAt(padBeginX, y) == CfaColor::Green ? 5u : 4u;
         // Green is written at the red and blue sites and read nowhere in this pass.
-#if defined(__clang__) && !defined(_MSC_VER)
+#if defined(__clang__)
 #pragma clang loop vectorize(assume_safety)
 #endif
         for (std::uint64_t column = firstColumn; column < columns - 4u; column += 2u)
@@ -306,7 +306,7 @@ void demosaicRcdBody(const DemosaicTile& tile, float* scratch, std::uint64_t scr
     for (std::uint64_t row = 3u; row < rows - 3u; ++row)
     {
         // Both high passes read the mosaic and write their own planes.
-#if defined(__clang__) && !defined(_MSC_VER)
+#if defined(__clang__)
 #pragma clang loop vectorize(assume_safety)
 #endif
         for (std::uint64_t column = 3u; column < columns - 3u; column += 2u)
@@ -396,7 +396,7 @@ void demosaicRcdBody(const DemosaicTile& tile, float* scratch, std::uint64_t scr
         const std::uint32_t y = padBeginY + static_cast<std::uint32_t>(row);
         const std::uint64_t firstColumn = cfaDescriptor.colorAt(padBeginX + 1u, y) == CfaColor::Green ? 5u : 4u;
         // Red and blue are written at the green sites and read at the red and blue ones only.
-#if defined(__clang__) && !defined(_MSC_VER)
+#if defined(__clang__)
 #pragma clang loop vectorize(assume_safety)
 #endif
         for (std::uint64_t column = firstColumn; column < columns - 4u; column += 2u)

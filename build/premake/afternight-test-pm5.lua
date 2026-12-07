@@ -46,6 +46,7 @@ workspace "AfterNightTest"
     cppdialect(common.Configs.cppdialect)
     cdialect(common.Configs.cdialect)
     common.applyWarningsAsErrors()
+    common.applyWindowsClangContraction()
     
     startproject "Test_EngineCore"
     

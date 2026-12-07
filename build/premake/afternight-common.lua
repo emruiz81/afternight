@@ -112,6 +112,19 @@ function AfterNightCommon.applyWarningsAsErrors()
    filter {}
 end
 
+-- The clang-cl tree's floating-point contraction, stated once for every project of a workspace. Visual Studio emits
+-- /fp:precise, which clang-cl reads as -ffp-model=precise, and that model contracts a multiply and an add into one
+-- fused instruction wherever /arch:AVX2 makes the instruction available. Microsoft's compiler never contracts under
+-- /fp:precise, so without this the two Windows trees would round the same expression differently - in the product's
+-- libraries, and in the benchmark oracles that judge the engine with separate roundings. Contraction is written where
+-- it is meant (MulAdd, std::fma) and nowhere else; the engine's projects say the same beside their own flags.
+function AfterNightCommon.applyWindowsClangContraction()
+   filter { "action:vs*", "toolset:clang" }
+      buildoptions { "/clang:-ffp-contract=off", "-Wno-overriding-option" }
+
+   filter {}
+end
+
 -- The application manifest a product executable carries on Windows, which the toolset merges into the one it embeds:
 -- it declares the process long-path aware, so a path past the old 260-character limit reaches the file system wherever
 -- Windows has long paths turned on. Without it a write into a deep directory fails at the pending file it creates.

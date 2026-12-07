@@ -607,7 +607,7 @@ void demosaicAmazeBody(const DemosaicTile& tile, float* scratch, std::uint64_t s
         const std::uint64_t sites = colourSites(first, columns - 6u);
         const auto firstIndex = static_cast<std::int64_t>(row * columns + first);
         float* const test = nyquistTest + row * halfColumns + first / 2u;
-#if defined(__clang__) && !defined(_MSC_VER)
+#if defined(__clang__)
 #pragma clang loop vectorize(assume_safety)
 #endif
         for (std::uint64_t site = 0u; site < sites; ++site)
@@ -700,7 +700,7 @@ void demosaicAmazeBody(const DemosaicTile& tile, float* scratch, std::uint64_t s
             const std::int64_t downLeft = halfStep(parity, 1, -1);
             const std::int64_t downRight = halfStep(parity, 1, 1);
             const std::int64_t twoDown = halfStep(parity, 2, 0);
-#if defined(__clang__) && !defined(_MSC_VER)
+#if defined(__clang__)
 #pragma clang loop vectorize(assume_safety)
 #endif
             for (std::uint64_t site = 0u; site < sites; ++site)
@@ -779,7 +779,7 @@ void demosaicAmazeBody(const DemosaicTile& tile, float* scratch, std::uint64_t s
         const std::int64_t upRight = halfStep(parity, -1, 1);
         const std::int64_t downLeft = halfStep(parity, 1, -1);
         const std::int64_t downRight = halfStep(parity, 1, 1);
-#if defined(__clang__) && !defined(_MSC_VER)
+#if defined(__clang__)
 #pragma clang loop vectorize(assume_safety)
 #endif
         for (std::uint64_t site = 0u; site < sites; ++site)
@@ -871,7 +871,7 @@ void demosaicAmazeBody(const DemosaicTile& tile, float* scratch, std::uint64_t s
         const std::uint64_t sites = colourSites(6u, columns - 6u);
         const auto firstIndex = static_cast<std::int64_t>(row * columns + 6u);
         const std::uint64_t firstHalf = row * halfColumns + 3u;
-#if defined(__clang__) && !defined(_MSC_VER)
+#if defined(__clang__)
 #pragma clang loop vectorize(assume_safety)
 #endif
         for (std::uint64_t site = 0u; site < sites; ++site)
@@ -920,7 +920,7 @@ void demosaicAmazeBody(const DemosaicTile& tile, float* scratch, std::uint64_t s
         const std::int64_t downTwoRight = halfStep(parity, 1, 2);
         const std::int64_t twoDownOneLeft = halfStep(parity, 2, -1);
         const std::int64_t twoDownOneRight = halfStep(parity, 2, 1);
-#if defined(__clang__) && !defined(_MSC_VER)
+#if defined(__clang__)
 #pragma clang loop vectorize(assume_safety)
 #endif
         for (std::uint64_t site = 0u; site < sites; ++site)
@@ -1033,7 +1033,7 @@ void demosaicAmazeBody(const DemosaicTile& tile, float* scratch, std::uint64_t s
         const std::int64_t upRight = halfStep(parity, -1, 1);
         const std::int64_t downLeft = halfStep(parity, 1, -1);
         const std::int64_t downRight = halfStep(parity, 1, 1);
-#if defined(__clang__) && !defined(_MSC_VER)
+#if defined(__clang__)
 #pragma clang loop vectorize(assume_safety)
 #endif
         for (std::uint64_t site = 0u; site < sites; ++site)
@@ -1065,7 +1065,7 @@ void demosaicAmazeBody(const DemosaicTile& tile, float* scratch, std::uint64_t s
         const auto firstHalf = static_cast<std::int64_t>(row * halfColumns + first / 2u);
         const std::int64_t twoUp = halfStep(parity, -2, 0);
         const std::int64_t twoDown = halfStep(parity, 2, 0);
-#if defined(__clang__) && !defined(_MSC_VER)
+#if defined(__clang__)
 #pragma clang loop vectorize(assume_safety)
 #endif
         for (std::uint64_t site = 0u; site < sites; ++site)
@@ -1203,7 +1203,7 @@ void demosaicAmazeBody(const DemosaicTile& tile, float* scratch, std::uint64_t s
         const std::int64_t upOneLeft = halfStep(parity, -1, -1);
         const std::int64_t downThreeRight = halfStep(parity, 1, 3);
         const std::int64_t threeDownOneRight = halfStep(parity, 3, 1);
-#if defined(__clang__) && !defined(_MSC_VER)
+#if defined(__clang__)
 #pragma clang loop vectorize(assume_safety)
 #endif
         for (std::uint64_t site = 0u; site < sites; ++site)
@@ -1264,7 +1264,7 @@ void demosaicAmazeBody(const DemosaicTile& tile, float* scratch, std::uint64_t s
         const std::uint64_t rightHalf = row * halfColumns + (greenColumn + 1u) / 2u;
         const std::uint64_t greenIndex = row * columns + greenColumn;
         const std::uint64_t colourIndex = row * columns + colourColumn;
-#if defined(__clang__) && !defined(_MSC_VER)
+#if defined(__clang__)
 #pragma clang loop vectorize(assume_safety)
 #endif
         for (std::uint64_t pair = 0u; pair < pairs; ++pair)

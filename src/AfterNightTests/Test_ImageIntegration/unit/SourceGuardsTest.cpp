@@ -557,6 +557,25 @@ TEST(SourceGuards, NoRawStdMinMaxCallsInSrc)
     EXPECT_TRUE(violations.isEmpty()) << violations.join(QStringLiteral("\n")).toStdString();
 }
 
+// A Clang loop hint reaches every Clang, clang-cl included. clang-cl defines _MSC_VER beside __clang__, so a hint
+// guarded on `defined(__clang__) && !defined(_MSC_VER)` reaches the Linux build only, and the Windows build - which
+// clang-cl makes - compiles the loop without it: neither the Clang pragma nor Microsoft's `#pragma loop`, which
+// clang-cl does not take. A Clang pragma is guarded on __clang__ alone.
+TEST(SourceGuards, ClangLoopHintsReachClangCl)
+{
+    const QString root = repositoryRoot();
+    ASSERT_FALSE(root.isEmpty());
+
+    const QRegularExpression hiddenHint(QStringLiteral(
+        R"(defined\s*\(\s*__clang__\s*\)\s*&&\s*!\s*defined\s*\(\s*_MSC_VER\s*\)[^\n]*\n\s*#\s*pragma\s+clang\s+loop)"));
+    int read = 0;
+    const QList<Finding> findings = findingsInSources(root, hiddenHint, true, &read);
+    EXPECT_GT(read, 1000) << "the guard read too few sources to have read the tree";
+    EXPECT_TRUE(findings.isEmpty()) << "a Clang loop hint that clang-cl never sees; guard it on defined(__clang__) "
+                                       "alone:\n"
+                                    << described(findings).toStdString();
+}
+
 // No source reads or spells a floating number through the C library's locale - the string-to-number calls of the C
 // and C++ libraries, a printf or scanf conversion of a floating number. Qt sets that locale from the environment on
 // Unix, and under a decimal comma "120.5" read as 120 and 0.8 was spelled "0,8": a card's exposure, a decimal EXIF
