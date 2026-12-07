@@ -437,3 +437,38 @@ Beside the benchmark, the same suite holds what the preview shows: `Dialogs/Real
 settled preview of every stretch-based dialog and of brightness and contrast - its samples, the statistics the preview
 view presented them with and the dialog's histograms - exactly with the references under
 `src/AfterNightTests/fixtures/references/realtime-preview/`, whose README says how they are captured.
+
+## Every process over one image
+
+`ProcessApplyBenchmark.EveryRegisteredProcess`, an opt-in case of `Test_ProcessesShared`, times every registered
+process that runs over one image as the product runs it: each is launched through its own descriptor on the active
+view, over a frame made for it, run once with the values it opens with, and timed from the run's start until its
+result has landed and every window and view is idle - so a run's history step and its publication are inside the
+time. A window with a real-time preview is applied as its Apply button applies it; any other window with the Ok or
+Apply button of its button box; an action that runs without a window (a channel extraction, a conversion) from its
+launch. Each process runs under a process context of its own, so the views its runs made go before the next one
+starts. A process that cannot run at its defaults over one image reports why (`launch-refused`, `no-apply-button`,
+`failed`, `no-change`, a timeout) instead of a time.
+
+| Knob | What it sets | Default |
+|---|---|---|
+| `AN_BENCH_PROCESSES` | `all`, or descriptor ids separated by commas | none: the case is skipped |
+| `AN_BENCH_SKIP` | descriptor ids separated by commas that are not run | none |
+| `AN_BENCH_IMAGE` | `synthetic:<uint16 or float32>:<width>x<height>`, the drag benchmark's starry sky | `synthetic:float32:4000x3000` |
+| `AN_BENCH_WIDTH` | the session's width | the host's |
+| `AN_BENCH_REPEATS` | the runs of each process, each over a frame made for it | `1` |
+| `AN_BENCH_PATIENCE` | the seconds a window may take to open, or a run to land | `600` |
+| `AN_BENCH_TRACE` | a file the case appends one tab-separated row per run to: the process, how it ran, its window's class, the frame's channels, the repetition, the status, the window's opening and the run in milliseconds, and the messages it showed | none |
+
+```cmd
+set AFTERNIGHT_TEST_STORAGE_ROOT=%TEMP%\at_procs
+set AN_BENCH_PROCESSES=all
+set AN_BENCH_REPEATS=2
+set AN_BENCH_TRACE=%TEMP%\processes.tsv
+bin\clang-cl\release\Test_ProcessesShared.exe --gtest_filter=ProcessApplyBenchmark.*
+```
+
+Times are read between turns of the GUI thread's event loop and carry a few milliseconds of resolution; compare two
+builds by alternating runs of each on one quiet host, as the drags are compared. Actions that open a file dialog or
+need a mask or a sequence (Export, the conversions to FITS, SER and an image list, Extract Frame, Select and Remove
+Mask) change nothing over a bare frame and wait out the patience; name them in `AN_BENCH_SKIP`.

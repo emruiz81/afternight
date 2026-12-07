@@ -3822,6 +3822,7 @@ sources Test_ProcessesShared
     unit     src/AfterNightTests/Test_ProcessesShared/ImageListHelpersTest.cpp
     unit     src/AfterNightTests/Test_ProcessesShared/ImageOperationsTest.cpp
     unit     src/AfterNightTests/Test_ProcessesShared/MaskActionsTest.cpp
+    unit     src/AfterNightTests/Test_ProcessesShared/ProcessApplyBenchmark.cpp
     unit     src/AfterNightTests/Test_ProcessesShared/ProcessChoiceMapsTest.cpp
     unit     src/AfterNightTests/Test_ProcessesShared/ProcessLauncherTest.cpp
     unit     src/AfterNightTests/Test_ProcessesShared/ProcessRegistryTest.cpp
