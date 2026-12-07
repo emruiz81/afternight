@@ -36,7 +36,7 @@ AppName=AfterNight
 VersionInfoVersion=1.2.3.0
 
 [Files]
-Source: "..\\bin\\msvc\\release\\*"; DestDir: "{app}"; Excludes: "%s"; Flags: ignoreversion recursesubdirs
+Source: "..\\bin\\{#BinTree}\\release\\*"; DestDir: "{app}"; Excludes: "%s"; Flags: ignoreversion recursesubdirs
 Source: "..\\docs\\user-guide\\site\\*"; DestDir: "{app}\\docs"; Flags: ignoreversion recursesubdirs
 """
 
@@ -263,6 +263,13 @@ class RuntimeDebrisShipsTests(PackagerCase):
 
 class PythonAdapterShipsTests(PackagerCase):
     """The optional Python adapter is named, so a payload that ships the engine cannot ship it."""
+
+    def test_windows_payload_rule_is_found_in_every_toolchain_s_tree(self):
+        for tree in ('{#BinTree}', 'clang-cl', 'msvc'):
+            text = 'Source: "..\\bin\\%s\\release\\*"; DestDir: "{app}"; Excludes: "Test_*"' % tree
+            rule = payload.parse_windows_packager(text)
+            self.assertIsNotNone(rule, tree)
+            self.assertIn('Test_*', rule.excludes, tree)
 
     def test_windows_missing_python_adapter_exclusion_fails(self):
         self.write(windows_excludes=GOOD_WINDOWS_EXCLUDES.replace('AfterNightEnginePythonAdapter*,', ''))

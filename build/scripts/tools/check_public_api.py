@@ -56,7 +56,7 @@ Usage:
     python build/scripts/tools/check_public_api.py [--repo-root <dir>] [--snapshot <file>]
     python build/scripts/tools/check_public_api.py --record
     python build/scripts/tools/check_public_api.py --history <base commit>
-    python build/scripts/tools/check_public_api.py --binaries bin/msvc/release [--binary-tool <llvm-readobj>]
+    python build/scripts/tools/check_public_api.py --binaries bin/clang-cl/release [--binary-tool <llvm-readobj>]
 
 Exits 0 when the surface is the one recorded, and 1 otherwise, printing one line per difference plus
 the rule each one has to satisfy before the snapshot is recorded again. A difference never passes by

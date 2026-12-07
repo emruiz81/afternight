@@ -16,7 +16,7 @@ are described once, as recipes, so that the whole guide can be taken again when 
 
 ## What you need
 
-- **A deployed Release build** on Windows: `bin\msvc\release\AfterNight.exe`, built at the commit the picture is of.
+- **A deployed Release build** on Windows: `bin\clang-cl\release\AfterNight.exe`, built at the commit the picture is of.
 - **Windows PowerShell 5.1** (`powershell.exe`), which carries UI Automation. The capture script does not run under
   PowerShell 7.
 - **Pillow, in the documentation environment.** The build helper makes `docs\user-guide\.venv`; Pillow is pinned
@@ -81,7 +81,7 @@ A dialog is taken as its own window; a task floated in a window of its own (`-Fl
 
 ```cmd
 powershell -NoProfile -ExecutionPolicy Bypass -File build\scripts\tools\capture_guide_screenshots.ps1 ^
-    -Application bin\msvc\release\AfterNight.exe -Output <a folder outside the repository> ^
+    -Application bin\clang-cl\release\AfterNight.exe -Output <a folder outside the repository> ^
     -Open <the linear master> -Display Autostretch ^
     -Page processes\stretching\histogram-transformation.md -Set "shadowsValue=0.02;midtonesValue=0.02"
 ```
@@ -131,7 +131,7 @@ judged by its result ends with the image before and after. One run takes all thr
 
 ```cmd
 powershell -NoProfile -ExecutionPolicy Bypass -File build\scripts\tools\capture_guide_screenshots.ps1 ^
-    -Application bin\msvc\release\AfterNight.exe -Output <a folder outside the repository> ^
+    -Application bin\clang-cl\release\AfterNight.exe -Output <a folder outside the repository> ^
     -Open <the linear master> -Page processes\stretching\histogram-transformation.md ^
     -Set "shadowsValue=0.02;midtonesValue=0.02" -Apply
 ```
@@ -218,7 +218,7 @@ The picture's name without its extension is the capture's: `-Page x.md` saves `x
 ```cmd
 powershell -NoProfile -ExecutionPolicy Bypass -File build\scripts\tools\capture_guide_screenshots.ps1 ^
     -Recipes docs\user-guide\captures -Only processes/stretching/ ^
-    -Application bin\msvc\release\AfterNight.exe -Output <a folder outside the repository> ^
+    -Application bin\clang-cl\release\AfterNight.exe -Output <a folder outside the repository> ^
     -Data "linear=<the linear master>;flat=<a master flat>" ^
     -Optimize docs\user-guide\.venv\Scripts\python.exe -Commit <the build's commit>
 ```

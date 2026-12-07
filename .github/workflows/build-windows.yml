@@ -1,4 +1,4 @@
-name: Build Windows MSVC
+name: Build Windows clang-cl
 
 on:
   workflow_call:
@@ -121,6 +121,23 @@ jobs:
           SHORT_SHA=$(echo "${{ github.sha }}" | cut -c1-7)
           echo "name=afternight-windows-${SHORT_SHA}" >> "$GITHUB_OUTPUT"
 
+      # clang-cl builds the product: the compiler, lld-link and the ClangCL toolset Visual Studio's C++ Clang
+      # components install. A runner image without them fails here, by name, rather than inside the build.
+      - name: Check the clang-cl toolchain
+        shell: pwsh
+        run: |
+          $vs = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products * -property installationPath
+          $required = @(
+            "$vs\VC\Tools\Llvm\x64\bin\clang-cl.exe",
+            "$vs\VC\Tools\Llvm\x64\bin\lld-link.exe",
+            "$vs\MSBuild\Microsoft\VC\v180\Microsoft.Cpp.ClangCl.Common.props"
+          )
+          $missing = @($required | Where-Object { -not (Test-Path $_) })
+          if ($missing.Count -gt 0) {
+            throw "The clang-cl toolchain is not installed: $($missing -join ', ')"
+          }
+          & "$vs\VC\Tools\Llvm\x64\bin\clang-cl.exe" --version
+
       # ===== Restore dependency caches =====
       - name: Restore vcpkg installed packages cache
         uses: actions/cache/restore@v5
@@ -233,11 +250,11 @@ jobs:
         run: |
           cd installer
           if ("${{ inputs.upload_release_assets }}" -eq "true") {
-            & "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" win_installer.iss /DMSVC /DREQUIRE_DOCS
-            & "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" win_installer.iss /DMSVC /DADMIN /DREQUIRE_DOCS
+            & "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" win_installer.iss /DREQUIRE_DOCS
+            & "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" win_installer.iss /DADMIN /DREQUIRE_DOCS
           } else {
-            & "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" win_installer.iss /DMSVC
-            & "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" win_installer.iss /DMSVC /DADMIN
+            & "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" win_installer.iss
+            & "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" win_installer.iss /DADMIN
           }
 
       - name: Package Windows debug symbols for release
@@ -245,7 +262,7 @@ jobs:
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Path release-artifacts -Force | Out-Null
-          $pdbs = @(Get-ChildItem -Path "bin/msvc/release" -Filter "*.pdb" -Recurse -File)
+          $pdbs = @(Get-ChildItem -Path "bin/clang-cl/release" -Filter "*.pdb" -Recurse -File)
           if ($pdbs.Count -gt 0) {
             Compress-Archive -Path $pdbs.FullName -DestinationPath "release-artifacts/AfterNight-${{ inputs.release_version }}-windows-debug-symbols.zip" -Force
           }
@@ -290,8 +307,8 @@ jobs:
         with:
           name: ${{ steps.set-artifact-name.outputs.name }}
           path: |
-            bin/msvc/release/
-            !bin/msvc/release/**/*.pdb
+            bin/clang-cl/release/
+            !bin/clang-cl/release/**/*.pdb
           retention-days: 7
 
       - name: Upload debug symbols (PDB files)
@@ -299,7 +316,7 @@ jobs:
         uses: actions/upload-artifact@v6
         with:
           name: afternight-windows-debug-symbols-${{ github.sha }}
-          path: bin/msvc/release/**/*.pdb
+          path: bin/clang-cl/release/**/*.pdb
           retention-days: 30
           if-no-files-found: ignore
 

@@ -443,7 +443,8 @@ that release, so it cannot be captured again: it is never regenerated, and a sto
 own beside it.
 
 **A record can be specific to a build.** A behavior record is the reference build's answer, and the
-reference build is MSVC on Windows. A case another build does not reproduce keeps that build's own
+reference build is the Microsoft compiler's on Windows, which recorded them; clang-cl, which builds the product on
+Windows, reproduces every one. A case another build does not reproduce keeps that build's own
 record beside it, in `behavior/<compiler>-<platform>/` named as the record's provenance names the
 build, and only that build compares the case with it;
 `fixtures/common/expectations/behavior/clang-linux-x64/` holds one. A build

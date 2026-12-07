@@ -12,7 +12,8 @@ REM Usage: build_afternightengine.bat [release^|debug] [--with-tests] [--toolcha
 set "CONFIG=%~1"
 if "%CONFIG%"=="" set "CONFIG=release"
 set "WITH_TESTS=0"
-set "TOOLCHAIN=msvc"
+call "%~dp0_toolchain.bat" || exit /b 1
+set "TOOLCHAIN=%AFTERNIGHT_TOOLCHAIN%"
 shift
 :parse_options
 if "%~1"=="" goto options_parsed

@@ -33,19 +33,27 @@ Premake5 generates native projects — **there is no CMake**. `tools/` holds the
 - `build/premake/afternight-test-pm5.lua` — the `Test_*` Google Test projects
 - `build/premake/afternight-targets.lua` — reads the target registry `build/scripts/tools/consumer_targets.txt`;
   a **new project needs a record there** or generation stops, and an opt-in target is generated only when asked for
-- Generated output: `build/vs2026-msvc/AfterNight.slnx`, `build/vs2026-msvc/tests/AfterNightTest.slnx`,
+- Generated output: `build/vs2026-clang/AfterNight.slnx` and `build/vs2026-clang/tests/AfterNightTest.slnx` (clang-cl,
+  the Windows toolchain), the same pair under `build/vs2026-msvc/` (the Microsoft compiler, optional),
   `build/make-linux/`
 - Sources are globbed (`src/AfterNightEngine/**`), so a **new file only needs `01-create_project_files.*`
   re-run** - except in an isolated test executable, which compiles only its list in
   `build/scripts/tools/isolated_sources.txt`, so a new file there needs its entry too.
 
 The step order is mandatory on every platform: generate projects → install deps → build main projects →
-deploy runtime deps. On MSVC the deployment comes first, and the numbering is deliberately
+deploy runtime deps. On Windows the deployment comes first, and the numbering is deliberately
 `04*-deploy*` before `05*-build_afternight*`.
 
 ## Commands
 
-### Windows MSVC (this repo's primary dev platform)
+### Windows (this repo's primary dev platform)
+
+clang-cl builds the product on Windows: `build/vs2026-clang` into `bin\clang-cl\<config>`, with lld-link, through
+Visual Studio 2026's own LLVM - the "C++ Clang tools for Windows" components (clang-cl, lld-link and the ClangCL
+toolset) are required. `AFTERNIGHT_TOOLCHAIN=msvc` makes every script and tool build, deploy and read the Microsoft
+compiler's tree instead (`build/vs2026-msvc` into `bin\msvc\<config>`); `01` generates both. The dependencies -
+vcpkg's ports, Qt, OpenFITS, OpenXISF, KDDockWidgets - are the Microsoft-built binaries under either.
+`_toolchain.bat` and `build/scripts/tools/windows_toolchain.py` are where the choice is made.
 
 The `.bat` scripts self-bootstrap the VS environment through `_setup_vsdev_env.bat` (vswhere), so they
 work from a plain shell; a VS 2026 Developer Command Prompt is still the documented environment.
@@ -69,8 +77,8 @@ when the host is not deployed beside the suites.
 Build one project or one test without the full solution:
 
 ```cmd
-msbuild build\vs2026-msvc\AfterNight.slnx /t:AfterNightPlatform /p:Configuration=Release;Platform=x64
-msbuild build\vs2026-msvc\tests\AfterNightTest.slnx /t:Test_ControlsServices /p:Configuration=Release;Platform=x64
+msbuild build\vs2026-clang\AfterNight.slnx /t:AfterNightPlatform /p:Configuration=Release;Platform=x64
+msbuild build\vs2026-clang\tests\AfterNightTest.slnx /t:Test_ControlsServices /p:Configuration=Release;Platform=x64
 ```
 
 Run one `msbuild` per project: a `/t:` list has been seen to build only its first target and leave the
@@ -81,13 +89,13 @@ workspace:
 
 ```cmd
 build\scripts\msvc\build_afternightengine.bat release --with-tests
-bin\msvc\release\Test_EngineCore.exe
-bin\msvc\release\Test_EngineRuntime.exe
-bin\msvc\release\Test_EngineImage.exe
-bin\msvc\release\Test_EngineInterop.exe
-bin\msvc\release\Test_EngineKernels.exe
-bin\msvc\release\Test_EngineFixtureBridge.exe
-bin\msvc\release\Test_EnginePublicHeaders.exe
+bin\clang-cl\release\Test_EngineCore.exe
+bin\clang-cl\release\Test_EngineRuntime.exe
+bin\clang-cl\release\Test_EngineImage.exe
+bin\clang-cl\release\Test_EngineInterop.exe
+bin\clang-cl\release\Test_EngineKernels.exe
+bin\clang-cl\release\Test_EngineFixtureBridge.exe
+bin\clang-cl\release\Test_EnginePublicHeaders.exe
 ```
 
 `build/scripts/linux/build_afternightengine.sh` is the Linux equivalent. An engine-only change
@@ -112,18 +120,18 @@ cd build/scripts/linux
 
 ### Running
 
-Binaries land in `bin/<toolchain>/<config>/` where toolchain is `msvc` or `clang`
-(Linux output is `bin/clang/`, **not** `bin/gcc/`).
+Binaries land in `bin/<toolchain>/<config>/` where toolchain is `clang-cl` on Windows (`msvc` under
+`AFTERNIGHT_TOOLCHAIN=msvc`) and `clang` on Linux (**not** `bin/gcc/`).
 
-- `bin\msvc\release\AfterNight.exe`, or `./bin/clang/release/run_AfterNight.sh` on Linux (sets lib paths)
+- `bin\clang-cl\release\AfterNight.exe`, or `./bin/clang/release/run_AfterNight.sh` on Linux (sets lib paths)
 - `bin/<toolchain>/<config>/AfterNightCLI[.exe] [options] <input> <output>` - the command-line tool;
   `--help` prints its options and exit codes
 
 ### Running a single test
 
 ```cmd
-bin\msvc\release\Test_ImageIntegration.exe --gtest_filter=*Manifest*
-bin\msvc\release\Test_EngineImage.exe --gtest_list_tests
+bin\clang-cl\release\Test_ImageIntegration.exe --gtest_filter=*Manifest*
+bin\clang-cl\release\Test_EngineImage.exe --gtest_list_tests
 ```
 
 Set `AFTERNIGHT_TEST_STORAGE_ROOT` to a throwaway directory before running a test executable by hand —
@@ -137,9 +145,9 @@ change could affect, and the `*_test.py` paired with every changed script under 
 `check_build_graph.py` and `consumer_targets.py check` read the generated projects and refuse to answer when none
 is newer than the Premake definitions and the registry - regenerate first.
 
-### Build integrity (MSVC)
+### Build integrity (Windows)
 
-An interrupted MSVC build can leave an object compiled against an older revision of a header while
+An interrupted MSBuild build, of either toolchain, can leave an object compiled against an older revision of a header while
 the rest of the binary uses the current one — two layouts of one struct in one binary, no warning.
 The `05*`/`09*` build scripts run this automatically; run it by hand after killing a build:
 
@@ -163,12 +171,12 @@ build/scripts/check_clang_format.sh origin/main
 build/scripts/format_changed.sh origin/main
 ```
 
-Linux/CI checks and formats complete changed C/C++ files under `src/`; the MSVC helper checks and
+Linux/CI checks and formats complete changed C/C++ files under `src/`; the Windows helper checks and
 formats changed lines while preserving CRLF. Use the repository helpers so external-derived engine
 sources remain excluded and formatting scope stays tied to the current change.
 
 Linux CI is pinned to `clang-format-22` (installed by `build/scripts/linux/install_clang_format.sh`
-from apt.llvm.org), matching the `clang-format.exe` that Visual Studio 2026 bundles, so the MSVC and
+from apt.llvm.org), matching the `clang-format.exe` that Visual Studio 2026 bundles, so the Windows and
 Linux helpers agree. Majors are **not** interchangeable — clang-format 18 and 22 break lines
 differently, so a file formatted by one can fail the other's check. Version 22 is not required for
 local validation: use the available repository wrapper and report the formatter version. A pass with
@@ -365,6 +373,10 @@ that cannot be captured again, and a checked-in record is never regenerated ("Th
   `strtod`, `atof`, a `printf`/`scanf` floating conversion, `std::to_string` of a double). A card's number goes through
   `parseNumericCard`, any other through `std::from_chars`; spell one with `std::to_chars`
   (`SourceGuards.NoNumberGoesThroughTheCLibrarysLocaleInSrc`).
+- **The Windows build's warnings are clang-cl's `-Wall`.** Its `/W3` means `-Wall` under `-Werror`, a stricter set than
+  the Linux build's: an unused function, variable or lambda capture fails the Windows build. A constant a lambda
+  reads without capturing is made `static constexpr` rather than dropped from the capture list (MSVC refuses the
+  bare use, C3493).
 - **Verdigris, not moc**: use `W_OBJECT`, `W_SIGNAL`, `W_SLOT` instead of `Q_OBJECT`.
 - **State what new samples start as.** An `ImageStorage` is created with a stated `StorageInitialization`, never an
   assumed one: ask for zeroed storage when a buffer is accumulated into or only partly covered. Uninitialised pixels

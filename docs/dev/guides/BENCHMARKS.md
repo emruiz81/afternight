@@ -102,7 +102,8 @@ a way to discard a conclusive regression.
 A stated `--threads` width binds the runner process-wide. Read `cpuMs` against `wallMs` per repetition before
 trusting a row: the process clock also counts the harness's sampler threads, and its resolution can move a short
 region. The runners take `--engine-lto` or `--engine-no-lto` from the linked engine's build recipe, never from the
-compiler that built the runner - the MSVC Release engine is linked with LTO, the Linux engine without - and the
+compiler that built the runner - the Windows Release engine is linked with LTO (ThinLTO under clang-cl, LTCG
+under the Microsoft compiler), the Linux engine without - and the
 controller forwards `--baseline-engine-lto`, `--candidate-engine-no-lto` and the like to each side.
 
 ## The performance and cancellation campaigns
@@ -309,7 +310,7 @@ set AFTERNIGHT_TEST_STORAGE_ROOT=%TEMP%\at_drag
 set AN_BENCH_IMAGE=synthetic
 set AN_BENCH_WIDTH=8
 set AN_BENCH_TRACE=%TEMP%\rt-preview.tsv
-bin\msvc\release\Test_ImageRTPreviewControl.exe --gtest_filter=RealtimePreviewDragBenchmark.BrightnessAndContrastSliderDrag
+bin\clang-cl\release\Test_ImageRTPreviewControl.exe --gtest_filter=RealtimePreviewDragBenchmark.BrightnessAndContrastSliderDrag
 ```
 The case prints its results and records them as its properties; it asserts only that the drag showed previews and the
 dialog went idle. Each wait for a frame, a settled dialog or an Apply allows thirty of the support's ten-second

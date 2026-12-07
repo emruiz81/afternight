@@ -163,7 +163,8 @@ def profile_lists(repo_root):
 # The Inno Setup rule that sweeps the deployed Windows binaries.
 _ISS_SOURCE = re.compile(r'^\s*Source:\s*"(?P<source>[^"]+)"', re.IGNORECASE)
 _ISS_EXCLUDES = re.compile(r'Excludes:\s*"(?P<excludes>[^"]*)"', re.IGNORECASE)
-_WINDOWS_PAYLOAD_SOURCE = re.compile(r'bin[\\/]msvc[\\/]\w+[\\/]\*$', re.IGNORECASE)
+# The deployed tree is the toolchain's - bin\clang-cl, bin\msvc - or the installer's own define naming it.
+_WINDOWS_PAYLOAD_SOURCE = re.compile(r'bin[\\/](?:msvc|clang-cl|\{#BinTree\})[\\/]\w+[\\/]\*$', re.IGNORECASE)
 
 # The rsync invocation that sweeps the deployed Linux binaries into the AppDir.
 _SHELL_ASSIGNMENT = re.compile(r'^\s*(?P<name>[A-Za-z_][A-Za-z0-9_]*)="(?P<value>[^"]*)"')

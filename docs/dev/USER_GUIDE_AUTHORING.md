@@ -477,7 +477,7 @@ and each file lists the controls the window opens with, in the order a person me
 
   ```cmd
   set AFTERNIGHT_WRITE_UI_INVENTORY=<repository>\docs\user-guide\data\ui
-  bin\msvc\release\Test_ProcessesShared.exe --gtest_filter=ProcessUiInventoryTest.*
+  bin\clang-cl\release\Test_ProcessesShared.exe --gtest_filter=ProcessUiInventoryTest.*
   ```
 
   The files are generated and never edited by hand. They record no geometry and no font, so Windows and Linux
@@ -545,7 +545,7 @@ order a person meets them, each under the name assistive technology gives it.
 
   ```cmd
   set AFTERNIGHT_WRITE_SHELL_INVENTORY=<repository>\docs\user-guide\data\ui\shell
-  bin\msvc\release\Test_ShellObservatory.exe --gtest_filter=ShellUiInventory.*
+  bin\clang-cl\release\Test_ShellObservatory.exe --gtest_filter=ShellUiInventory.*
   ```
 
 - **What it leaves out** follows what a person opened, not the part: the steps of the history strip, a task's item in
@@ -850,7 +850,7 @@ Run from the repository root:
 | `build\scripts\msvc\build_user_guide_docs.bat`, `build/scripts/linux/build_user_guide_docs.sh` | The strict build from the lock. |
 | `python build/scripts/tools/check_user_guide.py --site docs/user-guide/site`, with its test `python build/scripts/tools/check_user_guide_test.py` and the hooks' `python -m unittest discover -s docs/user-guide/hooks -p "*_test.py"`, all run with the toolchain's Python | Each page's front matter, nav entry, H1, menu paths, images and credits; its sections, budgets, vocabulary, figures, glossary links and controls; the application's help table; and what the built site references. `docs.yml` runs all three after the strict build. |
 | `python build/scripts/tools/check_user_guide.py --page <page>` | One page, with its count of words against its budget: the command to run while writing it. |
-| `bin\msvc\release\Test_ProcessesShared.exe --gtest_filter=ProcessUiInventoryTest.*`, with `AFTERNIGHT_TEST_STORAGE_ROOT` set | That every process window still opens with the controls `data/ui/` records ([The windows' controls](#the-windows-controls)). It runs with the application's suites, on both platforms. |
+| `bin\clang-cl\release\Test_ProcessesShared.exe --gtest_filter=ProcessUiInventoryTest.*`, with `AFTERNIGHT_TEST_STORAGE_ROOT` set | That every process window still opens with the controls `data/ui/` records ([The windows' controls](#the-windows-controls)). It runs with the application's suites, on both platforms. |
 | `python build/scripts/tools/optimize_guide_image_test.py` | The tool that prepares a picture. It needs Pillow and skips without it. |
 | `python build/scripts/tools/check_user_guide.py --tokens <the website's assets/css/tokens.css>` | That the theme's tokens are still the website's (R16), where the website's sources are at hand; not in CI. |
 | `node build/scripts/render_user_guide.cjs --offline` | What a reader sees in the copy the installers bundle; the script's header gives its setup, which keeps its Node packages and browsers outside the repository. |

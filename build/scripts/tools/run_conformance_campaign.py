@@ -40,6 +40,8 @@ import tempfile
 import time
 from pathlib import Path
 
+import windows_toolchain
+
 REPO_ROOT = Path(__file__).resolve().parents[3]
 REGISTRY = Path(__file__).resolve().parent / 'conformance_matrix.txt'
 
@@ -319,7 +321,7 @@ def binary_directory(repo_root, config):
     @param config `release` or `debug`.
     @return the directory, whether or not it exists.
     """
-    toolchain = 'msvc' if os.name == 'nt' else 'clang'
+    toolchain = windows_toolchain.output_tree() if os.name == 'nt' else 'clang'
     return Path(repo_root) / 'bin' / toolchain / config
 
 

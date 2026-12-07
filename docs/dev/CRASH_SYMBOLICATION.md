@@ -4,7 +4,7 @@ This guide covers how to find, analyze, and symbolicate AfterNight crash dumps o
 
 ## Background
 
-AfterNight uses [Crashpad](https://chromium.googlesource.com/crashpad/crashpad/) on Linux and Windows MSVC builds to capture crash dumps automatically. When the application crashes, Crashpad writes a minidump (`.dmp`) file to a local directory — no data is uploaded anywhere.
+AfterNight uses [Crashpad](https://chromium.googlesource.com/crashpad/crashpad/) on Linux and Windows builds to capture crash dumps automatically. When the application crashes, Crashpad writes a minidump (`.dmp`) file to a local directory — no data is uploaded anywhere.
 
 For extension-runtime triage inside the app, the Extension Status page shows each extension's last crash or termination and per-extension recovery guidance based on the most recent host launch/termination result. An extension host writes no dump of its own; see [Which Process Crashed](#which-process-crashed).
 
@@ -17,14 +17,14 @@ The handler lives in the platform library, `AfterNightPlatform` (`src/AfterNight
 | Platform | Dump location |
 |----------|---------------|
 | Linux | `$XDG_DATA_HOME/AfterNight/CrashDumps/pending/` (defaults to `~/.local/share/AfterNight/CrashDumps/pending/`) |
-| Windows (MSVC) | `%LOCALAPPDATA%\AfterNight\CrashDumps\reports\` |
+| Windows | `%LOCALAPPDATA%\AfterNight\CrashDumps\reports\` |
 
 Metrics (internal Crashpad bookkeeping) are kept alongside the dumps:
 
 | Platform | Metrics location |
 |----------|------------------|
 | Linux | `$XDG_DATA_HOME/AfterNight/CrashMetrics/` (defaults to `~/.local/share/AfterNight/CrashMetrics/`) |
-| Windows (MSVC) | `%LOCALAPPDATA%\AfterNight\CrashMetrics\` |
+| Windows | `%LOCALAPPDATA%\AfterNight\CrashMetrics\` |
 
 ## Which Process Crashed
 
@@ -81,35 +81,37 @@ The other frames resolve from the module the layering puts them in:
 - **The runtime backend** - the `_afternight_runtime` bindings the full host runs - is `liban_extension_runtime_backend.so`.
 - **The main window and its context** (`AfterNightApp`, `ApplicationSession`) are the `AfterNight` executable's own, and the context it installs (`ApplicationContext`) is `AfterNightShellCore`'s; the full host's `main.cpp`, context and native window are `AfterNightExtensionHost`'s.
 
-### Windows (MSVC)
+### Windows
 
-MSVC builds produce `.pdb` files alongside the binaries:
+Windows builds produce `.pdb` files alongside the binaries - lld-link writes them for the clang-cl build, and
+Visual Studio, WinDbg and DbgHelp read them as they read the Microsoft linker's (the `AFTERNIGHT_TOOLCHAIN=msvc`
+build writes the same set into `bin\msvc\release`):
 
 ```
-bin\msvc\release\AfterNight.exe
-bin\msvc\release\AfterNight.pdb
-bin\msvc\release\AfterNightCLI.exe
-bin\msvc\release\AfterNightCLI.pdb
-bin\msvc\release\AfterNightExtensionHost.exe
-bin\msvc\release\AfterNightExtensionHost.pdb
-bin\msvc\release\AfterNightExtensionHostLite.exe
-bin\msvc\release\AfterNightExtensionHostLite.pdb
-bin\msvc\release\AfterNightPlatform.dll
-bin\msvc\release\AfterNightPlatform.pdb
-bin\msvc\release\AfterNightEngine.dll
-bin\msvc\release\AfterNightEngine.pdb
-bin\msvc\release\AfterNightConsumerRuntime.dll
-bin\msvc\release\AfterNightConsumerRuntime.pdb
-bin\msvc\release\AfterNightControls.dll
-bin\msvc\release\AfterNightControls.pdb
-bin\msvc\release\AfterNightProcesses.dll
-bin\msvc\release\AfterNightProcesses.pdb
-bin\msvc\release\AfterNightExtensionProtocol.dll
-bin\msvc\release\AfterNightExtensionProtocol.pdb
-bin\msvc\release\an_extension_runtime_backend.dll
-bin\msvc\release\an_extension_runtime_backend.pdb
-bin\msvc\release\styles\qafternight.dll
-bin\msvc\release\styles\qafternight.pdb
+bin\clang-cl\release\AfterNight.exe
+bin\clang-cl\release\AfterNight.pdb
+bin\clang-cl\release\AfterNightCLI.exe
+bin\clang-cl\release\AfterNightCLI.pdb
+bin\clang-cl\release\AfterNightExtensionHost.exe
+bin\clang-cl\release\AfterNightExtensionHost.pdb
+bin\clang-cl\release\AfterNightExtensionHostLite.exe
+bin\clang-cl\release\AfterNightExtensionHostLite.pdb
+bin\clang-cl\release\AfterNightPlatform.dll
+bin\clang-cl\release\AfterNightPlatform.pdb
+bin\clang-cl\release\AfterNightEngine.dll
+bin\clang-cl\release\AfterNightEngine.pdb
+bin\clang-cl\release\AfterNightConsumerRuntime.dll
+bin\clang-cl\release\AfterNightConsumerRuntime.pdb
+bin\clang-cl\release\AfterNightControls.dll
+bin\clang-cl\release\AfterNightControls.pdb
+bin\clang-cl\release\AfterNightProcesses.dll
+bin\clang-cl\release\AfterNightProcesses.pdb
+bin\clang-cl\release\AfterNightExtensionProtocol.dll
+bin\clang-cl\release\AfterNightExtensionProtocol.pdb
+bin\clang-cl\release\an_extension_runtime_backend.dll
+bin\clang-cl\release\an_extension_runtime_backend.pdb
+bin\clang-cl\release\styles\qafternight.dll
+bin\clang-cl\release\styles\qafternight.pdb
 ```
 
 The modules hold the same frames as their Linux counterparts.
@@ -254,7 +256,7 @@ gdb bin/clang/release/AfterNight dump.core
 1. Locate the `.dmp` file in `%LOCALAPPDATA%\AfterNight\CrashDumps\reports\`
 2. Double-click the `.dmp` file (or use File → Open → File in Visual Studio)
 3. Visual Studio will show a Minidump File Summary. Click **Debug with Native Only**
-4. When prompted for symbols, point Visual Studio at the `bin\msvc\release\` folder containing the matching `.pdb` files
+4. When prompted for symbols, point Visual Studio at the `bin\clang-cl\release\` folder containing the matching `.pdb` files
 5. Visual Studio shows the call stack, locals, and source location of the crash
 
 > The `.pdb` files **must** come from the exact same build as the binaries that crashed. A rebuild — even without code changes — produces different `.pdb` files.
@@ -264,7 +266,7 @@ gdb bin/clang/release/AfterNight dump.core
 1. Open WinDbg and use File → Open Crash Dump
 2. Set the symbol path to include the build output:
    ```
-   .sympath+ C:\path\to\afternight\bin\msvc\release
+   .sympath+ C:\path\to\afternight\bin\clang-cl\release
    ```
 3. Reload symbols and analyze:
    ```

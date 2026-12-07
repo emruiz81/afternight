@@ -34,7 +34,7 @@ Each claim is joined to something that would have to change with it:
 
 Usage:
     python build/scripts/tools/check_safety_register.py [--repo-root <dir>]
-    python build/scripts/tools/check_safety_register.py --binaries bin/msvc/release [--binary-tool <reader>]
+    python build/scripts/tools/check_safety_register.py --binaries bin/clang-cl/release [--binary-tool <reader>]
 
 The default reads the repository. `--binaries` additionally reads the import closure of the shipped
 engine binaries in a Release deployment, which needs a built and deployed tree on each platform.

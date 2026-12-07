@@ -3,6 +3,7 @@ cd /d "%~dp0"
 
 call "%~dp0_setup_vsdev_env.bat"
 if errorlevel 1 exit /b 1
+call "%~dp0_toolchain.bat" || exit /b 1
 
 echo ****************09a-build_afternight_tests_release****************
 
@@ -15,8 +16,7 @@ REM in stale, mixing header revisions inside one binary. Deleting them here cost
 REM recompile; leaving them costs a crash nobody can attribute.
 call "%~dp0check_msbuild_dependency_tracking.bat" --fix
 
-REM PUSHD ..\..\vs2026-clang\tests
-PUSHD ..\..\vs2026-msvc\tests
+PUSHD ..\..\%AFTERNIGHT_PROJECT_TREE%\tests
 REM Build test projects in parallel, but skip per-project post-build deploys.
 REM We replay the Qt runtime deployment serially afterward to avoid shared
 REM output-folder races between multiple windeployqt invocations.
@@ -25,7 +25,7 @@ if errorlevel 1 exit /b 1
 POPD
 call "%~dp0_deploy_msvc_test_qt_runtime.bat" release
 if errorlevel 1 exit /b 1
-PUSHD ..\..\vs2026-msvc
+PUSHD ..\..\%AFTERNIGHT_PROJECT_TREE%
 call msbuild AfterNight.slnx /t:AfterNightExtensionHostLite /p:Configuration=Release;Platform=x64
 if errorlevel 1 exit /b 1
 call msbuild AfterNight.slnx /t:AfterNightExtensionHost /p:Configuration=Release;Platform=x64
@@ -34,16 +34,16 @@ call msbuild AfterNight.slnx /t:AfterNightExtensionRuntimeBackend /p:Configurati
 if errorlevel 1 exit /b 1
 POPD
 
-xcopy /Y ..\..\..\vcpkg\installed\%AFTERNIGHT_VCPKG_TRIPLET%\bin\gtest.dll ..\..\..\bin\msvc\release\
+xcopy /Y ..\..\..\vcpkg\installed\%AFTERNIGHT_VCPKG_TRIPLET%\bin\gtest.dll ..\..\..\bin\%AFTERNIGHT_BIN_TREE%\release\
 REM The library parity suite's reference implementations, which nothing that ships imports.
-xcopy /Y ..\..\..\vcpkg\installed\%AFTERNIGHT_VCPKG_TRIPLET%\bin\raw_r.dll ..\..\..\bin\msvc\release\
-xcopy /Y ..\..\..\vcpkg\installed\%AFTERNIGHT_VCPKG_TRIPLET%\bin\lcms2-2.dll ..\..\..\bin\msvc\release\
-xcopy /Y ..\..\..\vcpkg\installed\%AFTERNIGHT_VCPKG_TRIPLET%\bin\opencv_imgproc4.dll ..\..\..\bin\msvc\release\
-xcopy /Y ..\..\..\vcpkg\installed\%AFTERNIGHT_VCPKG_TRIPLET%\bin\opencv_core4.dll ..\..\..\bin\msvc\release\
-xcopy /Y ..\..\..\vcpkg\installed\%AFTERNIGHT_VCPKG_TRIPLET%\bin\libsodium.dll ..\..\..\bin\msvc\release\
+xcopy /Y ..\..\..\vcpkg\installed\%AFTERNIGHT_VCPKG_TRIPLET%\bin\raw_r.dll ..\..\..\bin\%AFTERNIGHT_BIN_TREE%\release\
+xcopy /Y ..\..\..\vcpkg\installed\%AFTERNIGHT_VCPKG_TRIPLET%\bin\lcms2-2.dll ..\..\..\bin\%AFTERNIGHT_BIN_TREE%\release\
+xcopy /Y ..\..\..\vcpkg\installed\%AFTERNIGHT_VCPKG_TRIPLET%\bin\opencv_imgproc4.dll ..\..\..\bin\%AFTERNIGHT_BIN_TREE%\release\
+xcopy /Y ..\..\..\vcpkg\installed\%AFTERNIGHT_VCPKG_TRIPLET%\bin\opencv_core4.dll ..\..\..\bin\%AFTERNIGHT_BIN_TREE%\release\
+xcopy /Y ..\..\..\vcpkg\installed\%AFTERNIGHT_VCPKG_TRIPLET%\bin\libsodium.dll ..\..\..\bin\%AFTERNIGHT_BIN_TREE%\release\
 
-if not exist "..\..\..\bin\msvc\release\platforms" mkdir "..\..\..\bin\msvc\release\platforms"
+if not exist "..\..\..\bin\%AFTERNIGHT_BIN_TREE%\release\platforms" mkdir "..\..\..\bin\%AFTERNIGHT_BIN_TREE%\release\platforms"
 REM Qt 6.10.3 package naming remains msvc2022_64 for MSVC toolchains
-xcopy /Y ..\..\..\Qt6\6.10.3\msvc2022_64\plugins\platforms\qoffscreen.dll ..\..\..\bin\msvc\release\platforms\
+xcopy /Y ..\..\..\Qt6\6.10.3\msvc2022_64\plugins\platforms\qoffscreen.dll ..\..\..\bin\%AFTERNIGHT_BIN_TREE%\release\platforms\
 
 echo Done!

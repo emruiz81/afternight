@@ -74,6 +74,8 @@ import subprocess
 import sys
 import time
 
+import windows_toolchain
+
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 REPO_ROOT = pathlib.Path(__file__).resolve().parents[3]
@@ -555,7 +557,7 @@ def create_archive(repo_root: pathlib.Path, destination: pathlib.Path, host_id: 
     repo_root = pathlib.Path(repo_root)
     destination = pathlib.Path(destination)
     platform_name = host_platform()
-    toolchain = 'msvc' if platform_name == 'windows' else 'clang'
+    toolchain = windows_toolchain.output_tree() if platform_name == 'windows' else 'clang'
     binaries = repo_root / 'bin' / toolchain / configuration_name
     driver = binaries / (DRIVER + ('.exe' if platform_name == 'windows' else ''))
     if not driver.is_file():

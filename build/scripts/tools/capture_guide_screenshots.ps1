@@ -145,7 +145,7 @@ has the whole recipe.
 
 Usage (Windows PowerShell 5.1, which carries UI Automation):
     powershell -NoProfile -ExecutionPolicy Bypass -File build\scripts\tools\capture_guide_screenshots.ps1
-        -Application bin\msvc\release\AfterNight.exe -Output <folder for the PNGs> [-Open <image>[,<image>...]]
+        -Application bin\clang-cl\release\AfterNight.exe -Output <folder for the PNGs> [-Open <image>[,<image>...]]
         [-Display <mode>] [-Page <page.md>[,...]] [-Capture "<name>=<menu path>[;...]"] [-Crop <part>] [-Float]
         [-MainWindow <name> [-MainCrop <part>]] [-Set "<control>=<value>[;...]"]
         [-Prepare "<menu path>|<control>=<value>[;...]"] [-View "<menu path>[;...]"] [-AfterView "<actions>"]

@@ -1,6 +1,6 @@
 # AfterNight – Agent Guide
 
-This document is the canonical, tool-agnostic guide for automated coding agents and human contributors working in the AfterNight repository across Windows (MSVC) and Linux.
+This document is the canonical, tool-agnostic guide for automated coding agents and human contributors working in the AfterNight repository across Windows (clang-cl) and Linux.
 
 It is intended for any agentic workflow (GitHub Copilot, Codex, Cursor, Claude Code, internal bots, etc.). Tool-specific instruction files (for example, GitHub Copilot’s repository instructions) should point here instead of duplicating these rules.
 
@@ -23,7 +23,7 @@ It is intended for any agentic workflow (GitHub Copilot, Codex, Cursor, Claude C
 - UI: Qt 6 + KDDockWidgets. The authoritative Qt version is `QT_VERSION` in `build/premake/afternight-common.lua` (currently 6.10.3).
 - Tests: Google Test
 - Deps of the product: oneTBB, Highway, OpenFITS, libtiff, libpng, libjpeg-turbo, LibRaw and a private RawSpeed build, OpenXISF, FFmpeg, Exiv2, FFTW (single precision), GSL (one function), nlohmann-json, Crashpad (MSVC/Linux), Qt's SQLite driver, and Python 3.14.7 for the extension hosts and runtime backend; `build/scripts/tools/dependencies.txt` is the register. OpenCV, the public LibRaw and, on Windows, Eigen serve only the library parity suite as reference libraries.
-- Platforms: Linux (Clang), Windows MSVC
+- Platforms: Linux (Clang), Windows (clang-cl through Visual Studio 2026; the Microsoft compiler as an option with `AFTERNIGHT_TOOLCHAIN=msvc`)
 
 Key build scripts and configs live under `build/`:
 - `build/premake/*.lua`: premake definitions and shared constants (Qt version, paths)
@@ -168,16 +168,22 @@ Always follow the numbered script sequence for the target platform. The invarian
 2) Install dependencies (Qt, toolchains, packages)
 3) Run the platform build/deploy phases exactly where its scripts place them:
    - Linux: build main projects (Engine, CLI, UI), then deploy dependencies (Qt, Python, DLLs/SOs) to `bin/*/<config>`
-   - MSVC: deploy external/vcpkg dependencies with `04*`, then build AfterNight with `05*`
+   - Windows: deploy external/vcpkg dependencies with `04*`, then build AfterNight with `05*`
 4) Run acceptance validation from the deployed `bin/*/<config>` tree when runtime checks are required
 
 Never attempt any main-project build before dependency installation. Do not run Make/MSBuild directly unless the generator step has been done.
 
-MSVC script naming currently uses `04*-deploy*` and `05*-build_afternight*`. This is intentional; follow the script order exactly as provided in `build/scripts/msvc`.
+The Windows script naming uses `04*-deploy*` and `05*-build_afternight*`. This is intentional; follow the script order exactly as provided in `build/scripts/msvc`.
 
 ## Platform build playbooks
 
-### Windows – MSVC (Developer Command Prompt required)
+### Windows (Developer Command Prompt required)
+
+clang-cl builds the product on Windows - `build/vs2026-clang` into `bin\clang-cl\<config>`, linked by lld-link - so
+Visual Studio 2026 needs its "C++ Clang tools for Windows" components (clang-cl, lld-link and the ClangCL toolset).
+`AFTERNIGHT_TOOLCHAIN=msvc` makes every script build and deploy the Microsoft compiler's tree instead
+(`build/vs2026-msvc` into `bin\msvc\<config>`); `01` generates both. The dependencies are the Microsoft-built
+binaries under either.
 
 Run from a Visual Studio Developer Command Prompt (not PowerShell/CMD without VS env):
 
@@ -185,7 +191,7 @@ Run from a Visual Studio Developer Command Prompt (not PowerShell/CMD without VS
 cd build\scripts\msvc
 01-create_project_files.bat
 02-install_msvc_deps.bat          REM Can take 30–60 minutes (vcpkg from source)
-04a-deploy_deps_release.bat        REM Copies vcpkg DLLs to bin/msvc/release
+04a-deploy_deps_release.bat        REM Copies vcpkg DLLs to bin/clang-cl/release
 05a-build_afternight_release.bat
 ```
 
@@ -207,10 +213,11 @@ Notes:
 
 ## Running and testing
 
-- Binaries are placed under `bin/<toolchain>/<config>/`, where the toolchain is `msvc` or `clang`.
+- Binaries are placed under `bin/<toolchain>/<config>/`, where the toolchain is `clang-cl` on Windows (`msvc` under
+  `AFTERNIGHT_TOOLCHAIN=msvc`) and `clang` on Linux.
 - UI app:
   - Linux: use `run_AfterNight.sh` to ensure library paths are set
-  - Windows: launch `AfterNight.exe` directly from `bin/msvc/release`
+  - Windows: launch `AfterNight.exe` directly from `bin/clang-cl/release`
 - Command-line tool: `AfterNightCLI[.exe] [options] <input> <output>`; `--help` prints its options and exit codes.
 
 ### Unit tests
@@ -224,7 +231,7 @@ Tests live under `src/AfterNightTests/`, one directory and one `Test_*` executab
   ./08b-build_afternight_tests_debug.sh
   ./run_tests.sh
   ```
-- Windows MSVC (Developer Command Prompt):
+- Windows (Developer Command Prompt):
   ```cmd
   cd build\scripts\msvc
   09a-build_afternight_tests_release.bat
@@ -238,8 +245,8 @@ Run individual tests from `bin/<toolchain>/<config>/` with `Test_*` naming, with
 
 - Modifying C++ sources:
   1. Edit files under `src/`
-  2. Run the mandatory clang-format validation for both Linux/CI and MSVC when the shell/tooling is available (see below)
-  3. Re-run only the build step for your platform (`05a-*` on MSVC, `04a-*` on Linux)
+  2. Run the mandatory clang-format validation for both Linux/CI and Windows when the shell/tooling is available (see below)
+  3. Re-run only the build step for your platform (`05a-*` on Windows, `04a-*` on Linux)
   4. Test by running binaries from `bin/*/release` (or `debug`)
 
 - Adding new source files:
@@ -263,18 +270,18 @@ Run individual tests from `bin/<toolchain>/<config>/` with `Test_*` naming, with
 Follow the repository’s `.clang-format`, `.editorconfig`, and `.clang-tidy`. Key conventions:
 - Formatting workflow for agents and contributors:
   - **Mandatory for every assigned code task:** any agent that changes C/C++ files under `src/` must run clang-format validation before final handoff. Do this even for tiny edits and test-only changes.
-  - Prefer the repository helpers over ad-hoc `clang-format` invocations. Linux/CI checks and formats complete changed C/C++ files so CRLF validation is deterministic; the MSVC helper applies equivalent changed-line validation while preserving CRLF.
+  - Prefer the repository helpers over ad-hoc `clang-format` invocations. Linux/CI checks and formats complete changed C/C++ files so CRLF validation is deterministic; the Windows helper applies equivalent changed-line validation while preserving CRLF.
   - Linux/CI authoritative check: `build/scripts/check_clang_format.sh origin/main`.
   - Linux/CI fix command: `build/scripts/format_changed.sh origin/main`.
   - On Linux, `build/scripts/linux/install_clang_format.sh` installs `clang-format-22` from apt.llvm.org. CI's format job calls it; run it once on a Linux machine that formats or checks changes.
   - `clang-format-22` is the pinned Linux/CI major version, chosen to match the `clang-format.exe` bundled with Visual Studio 2026 so Windows and Linux agree on line breaking. Formatter majors are not interchangeable: clang-format 18 and 22 produce different output for the same file, so a check that passes under one can fail under the other.
   - Version 22 is not a universal prerequisite for local validation. Use another available version when it is unavailable, and report the version used. Do not skip formatting validation merely because the pinned version is absent.
-  - MSVC check: `build\scripts\msvc\check_clang_format.bat origin/main`.
-  - MSVC fix command: `build\scripts\msvc\format_changed.bat origin/main`.
-  - On Windows, the MSVC wrappers use the `clang-format.exe` and `git-clang-format` bundled with Visual Studio's **C++ Clang tools for Windows**, which is the version 22 that CI pins. They also support standalone LLVM and the `CLANG_FORMAT_BIN` override.
+  - Windows check: `build\scripts\msvc\check_clang_format.bat origin/main`.
+  - Windows fix command: `build\scripts\msvc\format_changed.bat origin/main`.
+  - On Windows, the wrappers use the `clang-format.exe` and `git-clang-format` bundled with Visual Studio's **C++ Clang tools for Windows**, which is the version 22 that CI pins. They also support standalone LLVM and the `CLANG_FORMAT_BIN` override.
   - A successful check with another formatter version is valid local validation, but it is not a claim of exact Linux/CI version parity. If different versions disagree, the pinned CI result is authoritative; document the local version and discrepancy.
   - If `origin/main` is unavailable (shallow clone, detached checkout, fork, or alternate upstream), fetch it or pass an explicit merge-base/ref to the helper scripts. If no upstream base exists, let the helpers fall back to `HEAD~1` and document the base used in the final handoff.
-  - The MSVC wrappers load the Visual Studio developer environment, locate `clang-format.exe`, and check or format only changed C/C++ lines under `src/`. Install Visual Studio’s “C++ Clang tools for Windows” component or standalone LLVM if they fail to locate the tool.
+  - The Windows wrappers load the Visual Studio developer environment, locate `clang-format.exe`, and check or format only changed C/C++ lines under `src/`. Install Visual Studio’s “C++ Clang tools for Windows” component or standalone LLVM if they fail to locate the tool.
   - If the current machine cannot run one of the required platform checks, run every available check and explicitly document the missing shell/tooling in the final handoff. Never omit formatting validation silently.
 
 ### Line endings (mandatory)
@@ -480,7 +487,7 @@ upstream URLs belong in `src/`, and the planning-artifact rule above does not ap
 
 - Minimize allocations/copies; reserve capacities; use cache-friendly layouts.
 - In the engine, parallel work goes through `Runtime/TaskScheduler.h` under the operation's grant (see "Errors, state and execution"); in the product, heavy work runs as engine operations inside an admitted `OperationScope`. Avoid UI access from workers.
-- A loop written for a compiler to keep in vector lanes is not a vectorized loop on MSVC: one host can lose what the other wins. Check a hot engine loop with `/Qvec-report:2`, and give one MSVC leaves scalar a compiled run in `SimdKernelTables.cpp`, held to the loop by a case on every table. A compiled run keeps its counters in its own locals and returns them; a lambda that takes them by reference beside a counter store leaves them in memory.
+- A loop written for a compiler to keep in vector lanes is not a vectorized loop on MSVC: one host can lose what the other wins. Windows builds with clang-cl, but the Microsoft compiler's tree is still built on request. Check a hot engine loop with `/Qvec-report:2`, and give one MSVC leaves scalar a compiled run in `SimdKernelTables.cpp`, held to the loop by a case on every table. A compiled run keeps its counters in its own locals and returns them; a lambda that takes them by reference beside a counter store leaves them in memory.
 - A pointwise step the compiled run has no lane body for sends its whole program through the evaluator a pixel at a time: a new step kind gets a lane body in `SimdKernelTables.cpp` or a direct path in `PointwiseExecution.cpp`, held to the reference backend bit for bit.
 - A validity rule the fast paths turn away costs every caller that states it. A scan that adds a fast path for the all-valid case states which rules it serves - a rule that keeps one closed interval reads as the value window it keeps (`foldIntervalRule`) - and a case holds a rule to the window or mask stating the same samples.
 - A stage that walks its frames reads ahead and writes behind through `workflow/stages/StageFramePipeline.h` (`pipelineWidths`, `ReadAhead`, `WriteBehind`) rather than threads of its own.
@@ -533,7 +540,7 @@ upstream URLs belong in `src/`, and the planning-artifact rule above does not ap
 - Validation (green-before-done):
   - For every C/C++ code task, run clang-format validation before build/test handoff:
     - Linux/CI: `build/scripts/check_clang_format.sh origin/main`
-    - MSVC: `build\scripts\msvc\check_clang_format.bat origin/main`
+    - Windows: `build\scripts\msvc\check_clang_format.bat origin/main`
     - Fix with `build/scripts/format_changed.sh origin/main` or `build\scripts\msvc\format_changed.bat origin/main`, then re-run the check.
   - If `origin/main` is not resolvable, fetch it or pass the same explicit fallback base/ref to the check and fix helpers; document the base used.
   - Build/test the target platform(s) and configurations whose behavior could be affected; run both Release and Debug when code or build behavior changes and the required shell/tooling is available.
@@ -555,18 +562,18 @@ upstream URLs belong in `src/`, and the planning-artifact rule above does not ap
 - "make: *** No rule to make target": regenerate via `01-create_project_files.*`
 - "cannot find -lQt6Core": run deploy step `05a-deploy_all_deps_*` to copy Qt libs into `bin`
 - Python import errors at runtime: ensure deploy step copied Python runtime into `bin/*/release/PythonLib/`
-- vcpkg slow on MSVC: `02-install_msvc_deps.bat` legitimately takes 30–60 minutes; don’t interrupt
-- Crash or wrong values that appear when you change a struct and vanish when you revert it: suspect a stale object before suspecting the code. An interrupted MSVC build can leave objects compiled against an older header revision, mixing two layouts of one type into a single binary. Run `build\scripts\msvc\check_msbuild_dependency_tracking.bat --fix` (the `05*`/`09*` build scripts already do) and see `docs/dev/INCREMENTAL_BUILD_DEPENDENCY_TRACKING.md`. Do not reach for ASan first: instrumenting forces the full rebuild that repairs the condition, so it reports nothing
+- vcpkg slow on Windows: `02-install_msvc_deps.bat` legitimately takes 30–60 minutes; don’t interrupt
+- Crash or wrong values that appear when you change a struct and vanish when you revert it: suspect a stale object before suspecting the code. An interrupted MSBuild build, of either toolchain, can leave objects compiled against an older header revision, mixing two layouts of one type into a single binary. Run `build\scripts\msvc\check_msbuild_dependency_tracking.bat --fix` (the `05*`/`09*` build scripts already do) and see `docs/dev/INCREMENTAL_BUILD_DEPENDENCY_TRACKING.md`. Do not reach for ASan first: instrumenting forces the full rebuild that repairs the condition, so it reports nothing
 - `check_build_graph.py` or `consumer_targets.py` refusing to answer with "no current generated tree": the generated projects are older than the Premake definitions or the registry; re-run `01-create_project_files.*`
 
 ## Crash dump analysis
 
-AfterNight uses Crashpad on Linux and Windows MSVC builds. See `docs/dev/CRASH_SYMBOLICATION.md` for the full guide. Quick reference for agents:
+AfterNight uses Crashpad on Linux and Windows builds. See `docs/dev/CRASH_SYMBOLICATION.md` for the full guide. Quick reference for agents:
 
 ### Dump locations
 
 - Linux: `~/.local/share/AfterNight/CrashDumps/pending/*.dmp`
-- Windows MSVC: `%LOCALAPPDATA%\AfterNight\CrashDumps\reports\*.dmp` (Crashpad's Windows database keeps its reports there; there is no `pending` folder)
+- Windows: `%LOCALAPPDATA%\AfterNight\CrashDumps\reports\*.dmp` (Crashpad's Windows database keeps its reports there; there is no `pending` folder)
 
 ### Linux — LLDB (recommended)
 
@@ -596,7 +603,7 @@ holds the logger and the crash handler, when their frames are:
 
 ### Windows — Visual Studio
 
-Open the `.dmp` file in Visual Studio, click "Debug with Native Only", and point at the `bin\msvc\release\` folder containing the matching `.pdb` files. The `.pdb` files must come from the exact same build.
+Open the `.dmp` file in Visual Studio, click "Debug with Native Only", and point at the `bin\clang-cl\release\` folder containing the matching `.pdb` files. The `.pdb` files must come from the exact same build.
 
 ### Key rule
 
@@ -617,7 +624,7 @@ Debug symbols (`.debug` on Linux, `.pdb` on Windows) must match the exact binary
 
 ## Installer builds
 
-- Windows (Inno Setup): ensure deploy has populated `bin/msvc/release`; build the user guide with `build\scripts\msvc\build_user_guide_docs.bat`; install Inno Setup 6.6+ (continuous integration pins 6.7.1); run `iscc installer\win_installer.iss /DMSVC`. The wizard's pictures are checked in under `installer/artwork/`, drawn from the logo by `build/scripts/tools/render_installer_artwork.py` at each size the wizard shows; run it only to change them, and `--check` holds the set. Local/manual builds bundle `docs/user-guide/site/` when it exists. Release builds must pass `/DREQUIRE_DOCS` so missing offline docs fail loudly. Use `/DADMIN=1` for elevation.
+- Windows (Inno Setup): ensure deploy has populated `bin/clang-cl/release`; build the user guide with `build\scripts\msvc\build_user_guide_docs.bat`; install Inno Setup 6.6+ (continuous integration pins 6.7.1); run `iscc installer\win_installer.iss` (`/DBinTree=msvc` packages the Microsoft compiler's build instead). The wizard's pictures are checked in under `installer/artwork/`, drawn from the logo by `build/scripts/tools/render_installer_artwork.py` at each size the wizard shows; run it only to change them, and `--check` holds the set. Local/manual builds bundle `docs/user-guide/site/` when it exists. Release builds must pass `/DREQUIRE_DOCS` so missing offline docs fail loudly. Use `/DADMIN=1` for elevation.
 - Linux AppImage: complete release build and deploy; build the user guide with `build/scripts/linux/build_user_guide_docs.sh`; run `installer/linux_packager.sh` (downloads `appimagetool` if needed). Local/manual builds bundle `docs/user-guide/site/` when it exists. Release builds must run with `REQUIRE_DOCS_SITE=1` so missing offline docs fail loudly. Output: `installer/AfterNight-<version>-x86_64.AppImage`.
 
 ## User documentation system

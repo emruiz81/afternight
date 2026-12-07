@@ -58,6 +58,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import binary_imports  # noqa: E402
 import consumer_targets  # noqa: E402
+import windows_toolchain  # noqa: E402
 
 REPO_ROOT = consumer_targets.REPO_ROOT
 MANIFEST = 'deploy-manifest.json'
@@ -75,7 +76,9 @@ def host_platform() -> str:
 
 
 def _toolchain(platform: str) -> str:
-    return 'msvc' if platform == 'windows' else 'clang'
+    """The directory under `bin` the platform's toolchain writes: clang-cl's on Windows unless
+    AFTERNIGHT_TOOLCHAIN names the Microsoft compiler."""
+    return windows_toolchain.output_tree() if platform == 'windows' else 'clang'
 
 
 # ---- Build.
@@ -94,8 +97,8 @@ def build_commands(repo_root, config: str, with_tests: bool, platform: str, jobs
         if not names:
             continue
         if platform == 'windows':
-            solution = (repo_root / 'build/vs2026-msvc' / ('AfterNight.slnx' if workspace == 'main'
-                                                          else 'tests/AfterNightTest.slnx'))
+            solution = (repo_root / windows_toolchain.project_tree() / ('AfterNight.slnx' if workspace == 'main'
+                                                                       else 'tests/AfterNightTest.slnx'))
             commands.append(['msbuild', str(solution), '/m', '/t:' + ';'.join(names),
                              '/p:Configuration=' + config.capitalize() + ';Platform=x64'])
         else:

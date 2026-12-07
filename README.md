@@ -161,7 +161,7 @@ git clone https://github.com/emruiz81/afternight.git
 cd afternight
 git submodule update --init --recursive
 build\scripts\msvc\build_all_release.bat
-bin\msvc\release\AfterNight.exe
+bin\clang-cl\release\AfterNight.exe
 ```
 
 On Linux:

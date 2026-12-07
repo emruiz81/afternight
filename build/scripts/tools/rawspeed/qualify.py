@@ -21,6 +21,9 @@ import threading
 import time
 import urllib.request
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+import windows_toolchain  # noqa: E402
+
 REPO = Path(__file__).resolve().parents[4]
 MANIFEST = REPO / 'docs/dev/rawspeed-corpus.json'
 GOLDENS = REPO / 'docs/dev/rawspeed-goldens.json'
@@ -451,7 +454,8 @@ def main():
     parser.add_argument('--root', type=Path)
     parser.add_argument('--paths', type=Path, help='Local JSON object mapping fixture IDs to literal paths')
     parser.add_argument('--download', action='store_true', help='Fetch only manifest-licensed public inputs into --root')
-    parser.add_argument('--bin', type=Path, default=REPO / ('bin/msvc/release' if os.name == 'nt' else 'bin/clang/release'))
+    parser.add_argument('--bin', type=Path, default=REPO / 'bin' / (windows_toolchain.output_tree() if os.name == 'nt'
+                                                                    else 'clang') / 'release')
     parser.add_argument('--output', type=Path, required=True)
     parser.add_argument('--rounds', type=int, default=9)
     parser.add_argument('--seed', type=int, default=20260911)

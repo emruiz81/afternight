@@ -1,8 +1,9 @@
 @echo off
 setlocal enabledelayedexpansion
 cd /d "%~dp0"
+call "%~dp0_toolchain.bat" || exit /b 1
 
-set BIN_DIR=..\..\..\bin\msvc\release
+set BIN_DIR=..\..\..\bin\%AFTERNIGHT_BIN_TREE%\release
 set RESULTS_FILE=%BIN_DIR%\test_results.txt
 
 echo. > "%RESULTS_FILE%"

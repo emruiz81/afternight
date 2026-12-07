@@ -43,11 +43,17 @@ is numbered `04` and the build `05`; on Linux the build is `04` and the deployme
 deliberate - run the scripts in the order given.
 
 AfterNight uses Premake5, not CMake; the Premake binary is under `tools/`. `01-create_project_files` writes
-`build/vs2026-msvc/AfterNight.slnx` and `build/vs2026-msvc/tests/AfterNightTest.slnx` on Windows and the Makefiles
-under `build/make-linux/` on Linux. Sources are globbed, so a new source file only needs `01-create_project_files`
+`build/vs2026-clang/AfterNight.slnx` and `build/vs2026-clang/tests/AfterNightTest.slnx` on Windows - and the same pair
+under `build/vs2026-msvc/` for the Microsoft compiler - and the Makefiles under `build/make-linux/` on Linux. Sources are globbed, so a new source file only needs `01-create_project_files`
 run again.
 
-## Windows (MSVC)
+## Windows
+
+clang-cl builds AfterNight on Windows, with lld-link, through Visual Studio 2026's own LLVM: install its "C++ Clang
+tools for Windows" components (clang-cl, lld-link and the ClangCL toolset) with the C++ workload. The binaries land
+in `bin\clang-cl\<config>`. Set `AFTERNIGHT_TOOLCHAIN=msvc` to build and deploy with the Microsoft compiler into
+`bin\msvc\<config>` instead. The dependencies - vcpkg's ports, Qt, OpenFITS, OpenXISF, KDDockWidgets - are the
+Microsoft-built binaries under either.
 
 The whole chain, release configuration:
 
@@ -69,13 +75,13 @@ cd build\scripts\msvc
 Run the application from the repository root:
 
 ```cmd
-bin\msvc\release\AfterNight.exe
+bin\clang-cl\release\AfterNight.exe
 ```
 
 The `b` scripts (`04b`, `05b`) and `build_all_debug.bat` build the debug configuration, whose binaries carry
 a `_d` suffix. `build_active_targets.bat release --tests` builds every active target, test suites included.
 
-If an MSVC build is interrupted, run `build\scripts\msvc\check_msbuild_dependency_tracking.bat --fix` before the
+If a Windows build is interrupted, run `build\scripts\msvc\check_msbuild_dependency_tracking.bat --fix` before the
 next one; the `05` and `09` scripts already do. An interrupted build can leave an object compiled against an older
 revision of a header, which [docs/dev/INCREMENTAL_BUILD_DEPENDENCY_TRACKING.md](docs/dev/INCREMENTAL_BUILD_DEPENDENCY_TRACKING.md)
 describes.
@@ -135,7 +141,7 @@ writes into the application's own data directory:
 
 ```cmd
 set AFTERNIGHT_TEST_STORAGE_ROOT=%TEMP%\an_test_image_integration
-bin\msvc\release\Test_ImageIntegration.exe --gtest_filter=*Manifest*
+bin\clang-cl\release\Test_ImageIntegration.exe --gtest_filter=*Manifest*
 ```
 
 The engine has a shorter loop of its own, which builds the engine and its direct suites and nothing else:
@@ -189,11 +195,12 @@ Package only after a successful release build, the deployment step and a user gu
 Windows, with Inno Setup:
 
 ```cmd
-iscc installer\win_installer.iss /DMSVC
-iscc installer\win_installer.iss /DMSVC /DADMIN=1
+iscc installer\win_installer.iss
+iscc installer\win_installer.iss /DADMIN=1
 ```
 
-The first builds the per-user installer, the second the one that installs for all users.
+The first builds the per-user installer, the second the one that installs for all users. Both package
+`bin\clang-cl\release`; `/DBinTree=msvc` packages the Microsoft compiler's build instead.
 
 Linux AppImage (the script downloads `appimagetool` when it is missing):
 

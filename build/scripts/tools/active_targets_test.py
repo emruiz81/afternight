@@ -88,12 +88,19 @@ class BuildTest(ActiveCase):
 
     def test_the_windows_build_names_projects_to_msbuild(self) -> None:
         self.plant()
-        commands = active.build_commands(self.root, 'debug', with_tests=True, platform='windows', jobs=1)
+        with unittest.mock.patch.dict(os.environ, {'AFTERNIGHT_TOOLCHAIN': ''}):
+            commands = active.build_commands(self.root, 'debug', with_tests=True, platform='windows', jobs=1)
         self.assertEqual(commands[0][0], 'msbuild')
-        self.assertTrue(commands[0][1].endswith(os.path.join('vs2026-msvc', 'AfterNight.slnx')))
+        self.assertTrue(commands[0][1].endswith(os.path.join('vs2026-clang', 'AfterNight.slnx')))
         self.assertIn('/p:Configuration=Debug;Platform=x64', commands[0])
         named = next(argument[3:].split(';') for argument in commands[0] if argument.startswith('/t:'))
         self.assertLess(named.index('AfterNightPlatform'), named.index('AfterNightControls'))
+
+    def test_the_windows_build_reads_the_microsoft_compiler_s_tree_when_asked(self) -> None:
+        self.plant()
+        with unittest.mock.patch.dict(os.environ, {'AFTERNIGHT_TOOLCHAIN': 'msvc'}):
+            commands = active.build_commands(self.root, 'release', with_tests=False, platform='windows', jobs=1)
+        self.assertTrue(commands[0][1].endswith(os.path.join('vs2026-msvc', 'AfterNight.slnx')))
 
     def test_a_tree_the_registry_does_not_hold_is_refused_before_anything_builds(self) -> None:
         self.projects['Test_Stray'] = ['tests', 'Test_Stray', [], [], []]

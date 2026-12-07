@@ -2,7 +2,7 @@
 setlocal
 cd /d "%~dp0"
 
-REM Deploys a package profile's targets, or the named ones, from bin\msvc\<config> into a clean directory with the
+REM Deploys a package profile's targets, or the named ones, from bin\<toolchain>\<config> into a clean directory with the
 REM libraries their imports reach there, and records every file's hash and imports in deploy-manifest.json. The
 REM deployment directory is never the build output directory, so a stale DLL in bin cannot satisfy a deployed
 REM binary. Imports are read with llvm-readobj; pass --binary-tool when it is not on PATH. The Linux counterpart is

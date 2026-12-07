@@ -1,7 +1,9 @@
 ﻿; The Windows installer of AfterNight, compiled by Inno Setup 6.6 or later:
 ;
-;   iscc win_installer.iss /DMSVC                 the installer for one account, which asks for no rights
-;   iscc win_installer.iss /DMSVC /DADMIN         the installer for every account
+;   iscc win_installer.iss                        the installer for one account, which asks for no rights
+;   iscc win_installer.iss /DADMIN                the installer for every account
+;   ... /DBinTree=msvc                            from the Microsoft compiler's build in bin\msvc rather than
+;                                                 clang-cl's in bin\clang-cl
 ;   ... /DREQUIRE_DOCS                            a release: a missing user guide stops the build
 ;
 ; The version is stated once, below, and build/scripts/tools/check_installer_payload.py holds it to the version the
@@ -9,6 +11,10 @@
 
 #if Ver < EncodeVer(6, 6, 0)
   #error Inno Setup 6.6 or later is needed: the dark wizard and its pictures per display size do not exist before it.
+#endif
+
+#ifndef BinTree
+  #define BinTree "clang-cl"
 #endif
 
 #define MyAppName "AfterNight"
@@ -84,7 +90,7 @@ Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{
 ; suite imports, the optional Python adapter, the opt-in GPU backend and the Debug builds of the private RAW runtime;
 ; build/scripts/tools/check_installer_payload.py proves each is excluded and that the product's own libraries, the
 ; platform library among them, are not.
-Source: "..\bin\msvc\release\*"; DestDir: "{app}"; Excludes: "*.gitkeep,gtest.dll,*.log,*.pdb,.engine-instrumentation,Test_*,Fuzz_*,Raw*Bench*,Raw*Oracle*,RawRuntimeProbe*,RawNativeTests*,AfterNightEngineBench*,AfterNightWorkflowDriver*,AfterNightEnginePythonAdapter*,AfterNightEngineOpenClBackend*,afternight_libraw_rd.*,afternight_rawspeedd.*,opencv_*,raw_r*,lcms2-2*"; Flags: ignoreversion recursesubdirs
+Source: "..\bin\{#BinTree}\release\*"; DestDir: "{app}"; Excludes: "*.gitkeep,gtest.dll,*.log,*.pdb,.engine-instrumentation,Test_*,Fuzz_*,Raw*Bench*,Raw*Oracle*,RawRuntimeProbe*,RawNativeTests*,AfterNightEngineBench*,AfterNightWorkflowDriver*,AfterNightEnginePythonAdapter*,AfterNightEngineOpenClBackend*,afternight_libraw_rd.*,afternight_rawspeedd.*,opencv_*,raw_r*,lcms2-2*"; Flags: ignoreversion recursesubdirs
 
 ; Documentation (release builds require the pre-built HTML artifact; local builds include it when present)
 #ifdef REQUIRE_DOCS

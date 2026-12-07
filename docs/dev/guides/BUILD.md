@@ -9,13 +9,17 @@ page is the engine's part of them.
 
 | Platform | Toolchain | Project tree | Binaries |
 |---|---|---|---|
-| Windows 11, x86-64 | MSVC (Visual Studio 2026) | `build/vs2026-msvc` | `bin/msvc/<config>` |
+| Windows 11, x86-64 | clang-cl and lld-link (Visual Studio 2026's LLVM) | `build/vs2026-clang` | `bin/clang-cl/<config>` |
 | Ubuntu, x86-64 | Clang | `build/make-linux` | `bin/clang/<config>` |
 
-A second Windows tree, `build/vs2026-clang`, builds the same sources with clang-cl into
-`bin/clang-cl/<config>`. It is non-shipping and exists because it is the one place on Windows that
-catches several classes of defect - an above-floor instruction set, Clang's diagnostics - before a
-Linux build does.
+A second Windows tree, `build/vs2026-msvc`, builds the same sources with the Microsoft compiler into
+`bin/msvc/<config>` when `AFTERNIGHT_TOOLCHAIN=msvc` asks for it; every run of `01` generates both. clang-cl ships
+because it was measured faster - the engine's algorithm groups by about 11% in the geometric mean, the Image
+Integration workflow by about 10%, a clean build of the product and its suites by 16% - and because one compiler
+family on both platforms keeps one set of diagnostics. The dependencies are the Microsoft-built binaries under
+either toolchain. The clang-cl tree states what the ClangCL toolset leaves out: Release link-time optimization of
+the engine (`-flto=thin`, which lld-link completes), no floating-point contraction in any project, and precompiled
+headers built without instantiating templates into them, which a clang-cl defect with Microsoft's `<future>` needs.
 
 Pull requests to `main` run `.github/workflows/ci.yml`: the Linux format check over the complete
 changed C/C++ files under `src/`, and the Windows and Linux builds with every `Test_*` suite. The
@@ -45,7 +49,7 @@ is what a change that touches the product builds.
 Release is the per-change configuration. Debug is built for a change to a public layout, the ABI or
 the build itself.
 
-**After an interrupted MSVC build**, run `build\scripts\msvc\check_msbuild_dependency_tracking.bat
+**After an interrupted build**, run `build\scripts\msvc\check_msbuild_dependency_tracking.bat
 --fix` before trusting the next one. An object compiled against an older revision of a header links
 silently beside the current one, and the symptom - a crash that appears when a struct grows and
 vanishes when it shrinks - looks like a memory defect and is not one. The build scripts run the check
@@ -130,7 +134,7 @@ libraries and, on Linux, Qt Test.
 
 ## Formatting and warnings
 
-The engine builds with zero warnings under `/WX` on MSVC and `-Werror` on Clang, in both
-configurations. clang-format 22 is the pinned formatter; `build\scripts\msvc\format_changed.bat` and
+The engine builds with zero warnings under clang-cl's `-Wall` and `/WX` on Windows, under the Microsoft compiler's
+`/W3 /WX` when that tree is built, and under `-Werror` on Linux, in both configurations. clang-format 22 is the pinned formatter; `build\scripts\msvc\format_changed.bat` and
 `build/scripts/format_changed.sh` format the changed lines, and the `check_clang_format` scripts check
 them. Every file this engine owns uses CRLF line endings, except shell scripts that run on Linux.

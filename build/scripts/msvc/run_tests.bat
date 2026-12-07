@@ -1,6 +1,7 @@
 @echo off
 setlocal enabledelayedexpansion
 cd /d "%~dp0"
+call "%~dp0_toolchain.bat" || exit /b 1
 
 :: A sweep compares the records; with the variable that writes them set, every record case would write and compare
 :: nothing.
@@ -25,7 +26,7 @@ if /I "%NATIVE_LOOK%"=="--native-look" (
     echo Usage: run_tests.bat [release^|debug] [--native-look]
     exit /b 2
 )
-set "BIN_DIR=..\..\..\bin\msvc\%CONFIG%"
+set "BIN_DIR=..\..\..\bin\%AFTERNIGHT_BIN_TREE%\%CONFIG%"
 set "TEST_SUFFIX="
 if /I "%CONFIG%"=="debug" set "TEST_SUFFIX=_d"
 set "FOUND_TESTS=0"

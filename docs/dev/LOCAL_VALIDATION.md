@@ -102,7 +102,7 @@ meant to agree; record that they did.
 
 ## Windows validation
 
-Generate projects and install dependencies through the numbered MSVC scripts before using the
+Generate projects and install dependencies through the numbered Windows scripts before using the
 target-select command. A dependency added since the last run needs `02-install_msvc_deps.bat`
 again: the engine's vector kernels compile against the `highway[contrib]` port, and a tree
 without it fails to compile one translation unit rather than quietly building a slower engine. Then run both
@@ -114,7 +114,8 @@ build\scripts\msvc\build_afternightengine.bat debug --with-tests
 ```
 
 With `AFTERNIGHT_TEST_STORAGE_ROOT` set to a unique temporary directory outside the production
-AfterNight tree, run these from both `bin\msvc\release` and `bin\msvc\debug` as applicable:
+AfterNight tree, run these from both `bin\clang-cl\release` and `bin\clang-cl\debug` as applicable (`bin\msvc\...` when
+`AFTERNIGHT_TOOLCHAIN=msvc` built the Microsoft compiler's tree):
 
 ```text
 Test_EngineCore.exe
@@ -263,7 +264,7 @@ in Chrome and Firefox:
 
 ```text
 set AFTERNIGHT_WRITE_REPORT_SAMPLES=<folder>
-bin\msvc\release\Test_ImageIntegration.exe --gtest_filter=ReportSamples.*:ReportChartSamples.*
+bin\clang-cl\release\Test_ImageIntegration.exe --gtest_filter=ReportSamples.*:ReportChartSamples.*
 set NODE_PATH=%TEMP%\afternight-guide-render\node_modules
 node build/scripts/render_integration_report.cjs --samples <folder> --shots <folder>
 ```

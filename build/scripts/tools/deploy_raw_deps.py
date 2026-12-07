@@ -10,6 +10,8 @@ from pathlib import Path
 import shutil
 import struct
 
+import windows_toolchain
+
 REPO = Path(__file__).resolve().parents[3]
 # The private packages deployment names, each with its debug suffix to fill; check_installer_payload.py reads
 # this to keep them out of the installers.
@@ -105,7 +107,9 @@ def deploy(configuration: str, toolchain: str, destination: Path | None = None) 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--config', choices=('debug', 'release'), required=True)
-    parser.add_argument('--toolchain', choices=('msvc', 'clang'), default='msvc')
+    parser.add_argument('--toolchain', choices=tuple(output for _, output in windows_toolchain.TOOLCHAINS.values()),
+                        default=windows_toolchain.output_tree(),
+                        help='the directory under bin to deploy into: the toolchain AFTERNIGHT_TOOLCHAIN chooses')
     parser.add_argument('--destination', type=Path)
     args = parser.parse_args()
     for path in deploy(args.config, args.toolchain, args.destination):
