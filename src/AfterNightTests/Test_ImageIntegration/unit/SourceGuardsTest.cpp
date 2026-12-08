@@ -917,7 +917,9 @@ TEST(SourceGuards, NoClassicProfileIsLeft)
 // library at all. Its name in prose, with its apostrophe, credits the filter Local Contrast Enhancement derives from,
 // in that process's sources and the About dialog, and is not one of the names. Not read: the table of retired targets
 // and its test, which name the library, the adapter and the suite so that a host that built them removes what they
-// left; a generated project tree, which the definitions write; and this file, which holds the patterns.
+// left; a generated project tree, which the definitions write; the folder the Linux packager stages the AppImage in,
+// which holds the product as built and its guide, whose pages give the credit; and this file, which holds the
+// patterns.
 TEST(SourceGuards, NoBuildNameOfTheRetiredInterpreterIsLeft)
 {
     const QString root = repositoryRoot();
@@ -941,6 +943,8 @@ TEST(SourceGuards, NoBuildNameOfTheRetiredInterpreterIsLeft)
         QStringLiteral("build/scripts/tools/active_targets_test.py"),
         QStringLiteral("src/AfterNightTests/Test_ImageIntegration/unit/SourceGuardsTest.cpp"),
     };
+    // Where `installer/linux_packager.sh` stages the AppImage, which the repository ignores.
+    static const QString staged = QStringLiteral("installer/AppDir/");
     static const QStringList textSuffixes{
         QStringLiteral("bat"),          QStringLiteral("c"),        QStringLiteral("cc"),
         QStringLiteral("cjs"),          QStringLiteral("cmake"),    QStringLiteral("cmd"),
@@ -980,7 +984,7 @@ TEST(SourceGuards, NoBuildNameOfTheRetiredInterpreterIsLeft)
             if (notRead.contains(relative) || relative.contains(QLatin1String("/__pycache__/")) ||
                 std::any_of(generated.cbegin(), generated.cend(),
                             [&relative](const QString& folder) { return relative.startsWith(folder); }) ||
-                !textSuffixes.contains(QFileInfo(path).suffix().toLower()))
+                relative.startsWith(staged) || !textSuffixes.contains(QFileInfo(path).suffix().toLower()))
             {
                 continue;
             }
