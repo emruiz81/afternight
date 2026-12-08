@@ -40,6 +40,7 @@ namespace an::ui
 
 class AnCollapsibleSection;
 class AnInfoBanner;
+class AnSideBySideLayout;
 struct JobHeading;
 
 /// The parts of a standard process window, as `initializeStandardProcess` is handed them.
@@ -215,6 +216,12 @@ public:
 
     /// A full page's scroll area, which holds the process whole; null on a page with a column.
     [[nodiscard]] QScrollArea* fullArea() const noexcept;
+
+    /// Lets a full page's side margins give way before a row of it turns: where the page cannot hold the row's parts
+    /// side by side, the margins come down to the interface's smallest gap first, and the row stands its parts one
+    /// under another only past that; they come back where the row has the room for them. Nothing on a page with a
+    /// column.
+    void letMarginsGiveWayFor(AnSideBySideLayout& row);
 
     /// A full page's menus: the menus of the process's own menu bar, in its order, which the page hides; none for a
     /// process with no menu bar and on a page with a column.

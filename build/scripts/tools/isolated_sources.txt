@@ -609,6 +609,8 @@ sources Test_ControlsProcessFramework
     header   src/AfterNightPlatform/include/AfterNightPlatform/PlatformExport.h
     header   src/AfterNightControls/app/ProcessRegistry.h
     header   src/AfterNightControls/components/AnCollapsibleSection.h
+    header   src/AfterNightControls/components/AnFoldingGridLayout.h
+    header   src/AfterNightControls/components/AnSideBySideLayout.h
     header   src/AfterNightControls/components/AnInfoBanner.h
     header   src/AfterNightControls/controls/PageShortcutScope.h
     header   src/AfterNightControls/controls/ProcessLaunchScope.h

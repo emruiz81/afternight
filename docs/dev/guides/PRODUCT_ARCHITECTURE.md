@@ -502,16 +502,17 @@ process already is:
   the page's Cancel requests through the tool's `cancelRun`.
 - **A full page** (`ProcessPageLayout::Description::fullPage`, the default arrangement of a process whose descriptor
   states one) is the process whole, with no canvas and no column: what its window laid out is moved into a scroll area
-  that fills the page and scrolls only when the page is smaller than the least the process takes. Its own menu bar is
+  that fills the page and scrolls only when the page is smaller than the least the process takes; a row the process
+  names (`ProcessPageLayout::letMarginsGiveWayFor`) stands its parts one under another only once the page's side margins
+  have given way down to the smallest gap, and the margins come back where the row has the room. Its own menu bar is
   hidden there and its menus offered (`ProcessPageLayout::menus`); the Observatory shell lists them under the task
   header's menu button, each entry the process's own action. At its head, over the area, the page says the process's
-  message (`showProcessMessage`) as a column's banner does - a full page has no window banner to say it in - and
-  during a run shows the run's own row in the message's place, with Cancel at its end, which asks the process to stop
-  the run (`cancelRun`): a full page has no footer for Cancel to take Apply's place in. What the process laid out is
-  not disabled meanwhile: the process disables what it must, as it does behind a progress window, which is not modal. A
-  process that shows its run in itself - Image Integration and its Lite front end, whose run's view has its own
-  Cancel - says so (`TopLevelProcessBaseControl::showsRunInItself`) and has no such row
-  (`Description::runAtHead`).
+  message (`showProcessMessage`) as a column's banner does - a full page has no window banner to say it in - and during
+  a run shows the run's own row in the message's place, with Cancel at its end, which asks the process to stop the run
+  (`cancelRun`): a full page has no footer for Cancel to take Apply's place in. What the process laid out is not
+  disabled meanwhile: the process disables what it must, as it does behind a progress window, which is not modal. A
+  process that shows its run in itself - Image Integration and its Lite front end, whose run's view has its own Cancel -
+  says so (`TopLevelProcessBaseControl::showsRunInItself`) and has no such row (`Description::runAtHead`).
 - **A job** (`ProcessPageLayout::setJobHeading`, `JobHeading` in `components/AnTaskHeader.h`). A process that holds a
   body of work with a name of its own - an integration - says it to its page for a shell's task header to show in
   place of the process's name: an eyebrow, the job's name, its facts on a line, a measure with a bar (a share, and
@@ -2655,12 +2656,16 @@ starts folded, and under 720 the Astrometry card too, until a person's own folds
 its longest item a process's combo box elides its chosen item, its list showing each whole; the readout's plot
 resolution goes under the tools; a page's canvas view takes a small preview's least (240 x 180). A font that draws text
 wider than the design's - DejaVu Sans, which a Linux without Noto falls back to - grows no column either: a page's side
-margins give way down to the smallest gap and then its fields do, a field a builder stated wider than it needs taking
-its own least and a combo box eliding where that narrows it; and the rows and grids such a font draws wider than their
-column stand one part under another where they do not fit beside it (`AnSideBySideLayout`, `AnFoldingGridLayout`) -
-Image Integration's run sheet foot, whose list then scrolls its rows, Rotate's angle, Multiscale Linear Transform's
-layer header, Pixel Math's options and formats, NB Color Mapper's output options, Resize's sizes, the drawing toolbar's
-file buttons and an extension's card. At 1920 x 1080 and
+margins give way down to the smallest gap and then its fields do, a field a builder stated wider than it needs - a
+slider too - taking its own least and a combo box eliding where that narrows it, while a field stated narrower than it
+needs, a spin box held under its widest value, is given its need, a width the builder fixed with it; and the rows and
+grids such a font draws wider than their column stand one part under another where they do not fit beside it
+(`AnSideBySideLayout`, `AnFoldingGridLayout`) - Image Integration's run sheet foot, whose list then scrolls its rows,
+Rotate's angle, Multiscale Linear Transform's layer header, Pixel Math's options and formats, NB Color Mapper's output
+options, Resize's sizes, the drawing toolbar's file buttons, an extension's card and the Image List Analyzer's image
+chosen, whose acts stand under its preview once the full page's side margins have given way, so that page scrolls
+down there and never sideways. The Star Profiler's summary halves its columns where a figure would be cut short
+(`AnReadoutGrid::setFolds`). At 1920 x 1080 and
 1536 x 864 nothing scrolls but a task's body - Home may scroll down at 1536 x 864, at the maintainer's word - and a
 full page fits the centre: Image Integration Lite and Image List Analyzer read across two columns on their pages
 (Lite's dataset over its frames beside its setup over its settings; the Analyzer's images beside the image chosen),

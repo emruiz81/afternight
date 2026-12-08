@@ -10,6 +10,7 @@
 #include "components/AnCollapsibleSection.h"
 #include "components/AnIconButton.h"
 #include "components/AnInfoBanner.h"
+#include "components/AnSideBySideLayout.h"
 #include "components/AnTag.h"
 #include "components/AnTaskHeader.h"
 #include "controls/IAppContext.h"
@@ -43,9 +44,11 @@
 #include <QMenuBar>
 #include <QPainter>
 #include <QPainterPath>
+#include <QPointer>
 #include <QPushButton>
 #include <QScrollArea>
 #include <QScrollBar>
+#include <QSlider>
 #include <QSpacerItem>
 #include <QSplitter>
 #include <QTabWidget>
@@ -760,6 +763,12 @@ struct ProcessPageLayout::Impl : public QObject
     std::uint64_t useClock = 0;
     bool fitting = false;
     bool fitQueued = false;
+    // The row of a full page whose turn its side margins give way before, the widget whose layout holds it, the margins
+    // the page was built with, and a fit of them asked for.
+    QPointer<QLayout> marginRow;
+    QPointer<QWidget> marginRowHolder;
+    QMargins fullMargins;
+    bool marginFitQueued = false;
 
     QPointer<ImageViewControl> preview;
     std::vector<QMetaObject::Connection> previewConnections;
@@ -1601,7 +1610,7 @@ struct ProcessPageLayout::Impl : public QObject
         // items are shorter than an elided box would be.
         if (available > 0 && body->widget() != nullptr)
         {
-            bool elided = false;
+            bool refit = false;
             for (QComboBox* const combo : body->widget()->findChildren<QComboBox*>())
             {
                 const bool shown = combo->isVisibleTo(body);
@@ -1625,7 +1634,7 @@ struct ProcessPageLayout::Impl : public QObject
                     sizing.setHorizontalPolicy(QSizePolicy::Expanding);
                     combo->setSizePolicy(sizing);
                     combo->setProperty(kElidedComboProperty, true);
-                    elided = true;
+                    refit = true;
                 }
                 // An elided box needs the room of its elided item and no more. Qt keeps the least it measured before
                 // the box elided - its longest item's, once it had its items - which would hold the row as wide as
@@ -1638,19 +1647,20 @@ struct ProcessPageLayout::Impl : public QObject
                     if (least > shows)
                     {
                         combo->setMinimumWidth(shows);
-                        elided = true;
+                        refit = true;
                     }
                 }
             }
             // A field stated wider than it needs - a process's builder states its least width in pixels; a spin box's
-            // own is its widest value's, a line edit's a few characters', a combo box's its item's - gives way to what
-            // it needs where the controls are too wide.
+            // own is its widest value's, a line edit's a few characters', a combo box's its item's, a slider's its
+            // handle's - gives way to what it needs where the controls are too wide.
             if (tooWide)
             {
                 for (QWidget* const field : body->widget()->findChildren<QWidget*>())
                 {
                     int needs = 0;
-                    if (qobject_cast<QAbstractSpinBox*>(field) != nullptr || qobject_cast<QLineEdit*>(field) != nullptr)
+                    if (qobject_cast<QAbstractSpinBox*>(field) != nullptr ||
+                        qobject_cast<QLineEdit*>(field) != nullptr || qobject_cast<QSlider*>(field) != nullptr)
                     {
                         needs = field->minimumSizeHint().width();
                     }
@@ -1661,11 +1671,32 @@ struct ProcessPageLayout::Impl : public QObject
                     if (needs > 0 && field->isVisibleTo(body) && field->minimumWidth() > needs)
                     {
                         field->setMinimumWidth(needs);
-                        elided = true;
+                        refit = true;
                     }
                 }
             }
-            if (elided)
+            // A field stated narrower than it needs - a spin box's least in pixels under its widest value's - is given
+            // what it needs. A layout takes a field's stated least for its own: it would squeeze the field under its
+            // text, and a row or a grid that stands its parts apart where they do not fit would hold them side by side.
+            for (QWidget* const field : body->widget()->findChildren<QWidget*>())
+            {
+                if (qobject_cast<QAbstractSpinBox*>(field) == nullptr && qobject_cast<QLineEdit*>(field) == nullptr)
+                {
+                    continue;
+                }
+                const int needs = field->minimumSizeHint().width();
+                if (field->minimumWidth() > 0 && field->minimumWidth() < needs && field->isVisibleTo(body))
+                {
+                    // A width a builder fixed is fixed at what the field needs.
+                    if (field->maximumWidth() < needs)
+                    {
+                        field->setMaximumWidth(needs);
+                    }
+                    field->setMinimumWidth(needs);
+                    refit = true;
+                }
+            }
+            if (refit)
             {
                 queueBodyFit();
             }
@@ -1691,9 +1722,56 @@ struct ProcessPageLayout::Impl : public QObject
             Qt::QueuedConnection);
     }
 
+    /// A full page's side margins give way before the row it names turns - down to the interface's smallest gap - and
+    /// come back where the row, side by side, has the room for them.
+    void fitFullMargins()
+    {
+        marginFitQueued = false;
+        auto* const row = dynamic_cast<AnSideBySideLayout*>(marginRow.data());
+        QWidget* const contents = fullArea != nullptr ? fullArea->widget() : nullptr;
+        QLayout* const margins = contents != nullptr ? contents->layout() : nullptr;
+        if (row == nullptr || margins == nullptr)
+        {
+            return;
+        }
+        const QMargins now = margins->contentsMargins();
+        if (!row->sideBySide())
+        {
+            const int smallest = tokens().spacing.xs;
+            const QMargins given((std::min)(fullMargins.left(), smallest), now.top(),
+                                 (std::min)(fullMargins.right(), smallest), now.bottom());
+            if (given != now)
+            {
+                margins->setContentsMargins(given);
+            }
+            return;
+        }
+        const int taken = (fullMargins.left() - now.left()) + (fullMargins.right() - now.right());
+        if (taken > 0 && row->geometry().width() - row->sideBySideWidth() >= taken)
+        {
+            margins->setContentsMargins(fullMargins.left(), now.top(), fullMargins.right(), now.bottom());
+        }
+    }
+
+    /// Fits a full page's margins once the layout in progress is done: the row turns as it is laid out.
+    void queueMarginFit()
+    {
+        if (marginFitQueued || marginRow.isNull())
+        {
+            return;
+        }
+        marginFitQueued = true;
+        QMetaObject::invokeMethod(this, [this]() { fitFullMargins(); }, Qt::QueuedConnection);
+    }
+
     bool eventFilter(QObject* watched, QEvent* event) override
     {
         const QEvent::Type type = event->type();
+        if (!marginRow.isNull() && (type == QEvent::Resize || type == QEvent::LayoutRequest) &&
+            (watched == marginRowHolder || (fullArea != nullptr && watched == fullArea->viewport())))
+        {
+            queueMarginFit();
+        }
         if (watched == page && (type == QEvent::Resize || type == QEvent::ParentChange || type == QEvent::Show))
         {
             columnResized();
@@ -1884,6 +1962,27 @@ const ProcessStandardParts& ProcessPageLayout::parts() const noexcept
 QScrollArea* ProcessPageLayout::fullArea() const noexcept
 {
     return m_impl->fullArea;
+}
+
+void ProcessPageLayout::letMarginsGiveWayFor(AnSideBySideLayout& row)
+{
+    Impl& impl = *m_impl;
+    QWidget* const contents = impl.fullArea != nullptr ? impl.fullArea->widget() : nullptr;
+    QLayout* const margins = contents != nullptr ? contents->layout() : nullptr;
+    if (margins == nullptr)
+    {
+        return;
+    }
+    impl.marginRow = &row;
+    impl.fullMargins = margins->contentsMargins();
+    // The row turns as the widget that holds it lays it out, and the area's width is what the page has.
+    impl.marginRowHolder = row.parentWidget();
+    if (impl.marginRowHolder != nullptr)
+    {
+        impl.marginRowHolder->installEventFilter(&impl);
+    }
+    impl.fullArea->viewport()->installEventFilter(&impl);
+    impl.queueMarginFit();
 }
 
 QList<QMenu*> ProcessPageLayout::menus() const

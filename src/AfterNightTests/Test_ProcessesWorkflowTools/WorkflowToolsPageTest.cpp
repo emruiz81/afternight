@@ -118,7 +118,14 @@ protected:
         run->setEnabled(offered);
 
         // The page scrolls only where the centre is smaller than the least the tool takes: a centre as large holds
-        // the tool whole, and a smaller one scrolls to the rest, the tool keeping its least size.
+        // the tool whole, and a smaller one scrolls to the rest, the tool keeping its least size. The least is that
+        // of the tool's narrowest arrangement - where the page cannot hold a row of it side by side, its margins give
+        // way and the row stands one part under another, taller - so it is measured in a centre smaller than it.
+        host->resize(1, 1);
+        for (int round = 0; round < 3; ++round)
+        {
+            QCoreApplication::processEvents();
+        }
         const QSize least = leastSizeOf(*area->widget());
         ASSERT_TRUE(least.isValid());
         ::testing::Test::RecordProperty("leastWidth", least.width());

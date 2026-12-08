@@ -12,6 +12,7 @@
 
 #include "app/ProcessRegistry.h"
 #include "components/AnCollapsibleSection.h"
+#include "components/AnFoldingGridLayout.h"
 #include "components/AnInfoBanner.h"
 #include "controls/PageShortcutScope.h"
 #include "controls/ProcessLaunchScope.h"
@@ -40,6 +41,7 @@
 #include <QScrollArea>
 #include <QScrollBar>
 #include <QShortcut>
+#include <QSlider>
 #include <QSpacerItem>
 #include <QSpinBox>
 #include <QSplitter>
@@ -50,6 +52,7 @@
 
 #include <gtest/gtest.h>
 
+#include <algorithm>
 #include <tuple>
 #include <vector>
 
@@ -503,6 +506,114 @@ TEST(ProcessPageLayout, AFieldGivesWayBeforeTheControlsMarginsFallUnderTheSmalle
     const QPoint at = group->mapTo(page->bodyContent(), QPoint(0, 0));
     EXPECT_GE(at.x(), smallest) << "the controls lie closer to the column's side than the smallest gap";
     EXPECT_GE(column - at.x() - group->width(), smallest) << "and at the other side";
+    process.reset();
+}
+
+// A field stated narrower than it needs is given what it needs. A layout takes a field's stated least for its own:
+// 1.1's builders state a spin box's least in pixels - Resize's six, 80 px each - and where the style measures a box's
+// widest value wider than that (the Observatory field under Fusion, in DejaVu Sans), the boxes were squeezed under
+// their values, and the grid that stands them under their label where they do not fit held them beside it. A width a
+// builder fixed - the third box's here, as Background Neutralization fixes its region's - is fixed at the need.
+TEST(ProcessPageLayout, AFieldStatedNarrowerThanItNeedsIsGivenWhatItNeeds)
+{
+    PagedContext paged(QSize(1492, 1000));
+    ASSERT_NE(paged.context, nullptr);
+    ViewHandle target = flatTarget(paged.context->engineSession(), 0.25f);
+    ProcessHandle process = openProcess(*target, TestProcessOptions{.groups = 1});
+    auto* const group = process->findChild<QGroupBox*>(QStringLiteral("group1"));
+    ASSERT_NE(group, nullptr);
+    ASSERT_NE(group->layout(), nullptr);
+    auto* const row = new QWidget(group);
+    auto* const sizes = new QGridLayout(row);
+    sizes->setContentsMargins(0, 0, 0, 0);
+    auto* const label = new QLabel(QStringLiteral("Width"), row);
+    sizes->addWidget(label, 0, 0);
+    constexpr int kStated = 20;
+    std::vector<QSpinBox*> spins;
+    for (int place = 1; place <= 3; ++place)
+    {
+        auto* const spin = new QSpinBox(row);
+        spin->setMaximum(999);
+        if (place < 3)
+        {
+            spin->setMinimumWidth(kStated);
+        }
+        else
+        {
+            spin->setFixedWidth(kStated);
+        }
+        sizes->addWidget(spin, 0, place);
+        spins.push_back(spin);
+    }
+    an::ui::AnFoldingGridLayout* const folding = an::ui::foldWhereItDoesNotFit(*sizes, 1);
+    group->layout()->addWidget(row);
+    process->show();
+    pumpQuietly();
+    pumpQuietly();
+    ProcessPageLayout* page = process->pageLayout();
+    ASSERT_NE(page, nullptr);
+    const int column = page->body()->viewport()->width();
+    const int room = row->width();
+    const int needs = spins.front()->minimumSizeHint().width();
+    const int gap = (std::max)(0, folding->horizontalSpacing());
+    ASSERT_LE(3 * needs + 2 * gap, room) << "the boxes do not fit under their label either";
+    ASSERT_GT(needs, kStated + 2) << "the boxes need no more than they are stated: the case shows nothing";
+    // A label that leaves the boxes beside it a pixel less than they need: as stated they fit there, as they need they
+    // do not; folded, the first box stands under it and the others beside that one.
+    label->setMinimumWidth(room - 3 * (needs + gap) + 1);
+    label->updateGeometry();
+    pumpQuietly();
+    pumpQuietly();
+    EXPECT_TRUE(folding->folded()) << "the boxes stand beside their label, where they do not fit";
+    for (const QSpinBox* spin : spins)
+    {
+        EXPECT_GE(spin->width(), spin->minimumSizeHint().width()) << "a box is cut short";
+        EXPECT_LE(spin->mapTo(page->bodyContent(), QPoint(spin->width(), 0)).x(), column)
+            << "a box lies past the column";
+    }
+    process.reset();
+}
+
+// A slider stated wider than it needs gives way where the controls are too wide, as a field does: a row of a box and a
+// slider stated 150 px - Background Neutralization's limits - came to 364 px in a 360 px column once its box, six
+// decimals in DejaVu Sans, was given what it needs.
+TEST(ProcessPageLayout, ASliderStatedWiderThanItNeedsGivesWayWhereTheControlsAreTooWide)
+{
+    PagedContext paged(QSize(1492, 1000));
+    ASSERT_NE(paged.context, nullptr);
+    ViewHandle target = flatTarget(paged.context->engineSession(), 0.25f);
+    ProcessHandle process = openProcess(*target, TestProcessOptions{.groups = 1});
+    auto* const group = process->findChild<QGroupBox*>(QStringLiteral("group1"));
+    ASSERT_NE(group, nullptr);
+    ASSERT_NE(group->layout(), nullptr);
+    auto* const row = new QWidget(group);
+    auto* const parts = new QHBoxLayout(row);
+    parts->setContentsMargins(0, 0, 0, 0);
+    auto* const box = new QSpinBox(row);
+    box->setMaximum(100000);
+    parts->addWidget(box);
+    auto* const slider = new QSlider(Qt::Horizontal, row);
+    parts->addWidget(slider);
+    group->layout()->addWidget(row);
+    process->show();
+    pumpQuietly();
+    pumpQuietly();
+    ProcessPageLayout* page = process->pageLayout();
+    ASSERT_NE(page, nullptr);
+    const int column = page->body()->viewport()->width();
+    const int stated = column - box->minimumSizeHint().width();
+    ASSERT_GT(stated, slider->minimumSizeHint().width())
+        << "the slider needs as much as it is stated: the case shows nothing";
+
+    slider->setMinimumWidth(stated);
+    slider->updateGeometry();
+    pumpQuietly();
+    pumpQuietly();
+    EXPECT_LT(slider->minimumWidth(), stated) << "the slider keeps the width it is stated";
+    EXPECT_LE(page->bodyContent()->minimumSizeHint().width(), column) << "the controls are wider than the column";
+    EXPECT_GE(box->width(), box->minimumSizeHint().width()) << "the box is cut short";
+    EXPECT_LE(slider->mapTo(page->bodyContent(), QPoint(slider->width(), 0)).x(), column)
+        << "the slider lies past the column";
     process.reset();
 }
 

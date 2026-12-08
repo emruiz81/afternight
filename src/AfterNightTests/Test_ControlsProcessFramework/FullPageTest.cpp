@@ -13,6 +13,7 @@
 
 #include "app/ProcessRegistry.h"
 #include "components/AnInfoBanner.h"
+#include "components/AnSideBySideLayout.h"
 #include "components/AnTaskHeader.h"
 #include "components/BodyWheel.h"
 #include "controls/ProcessLaunchScope.h"
@@ -352,6 +353,70 @@ TEST(FullPage, AProcessThatShowsItsRunInItselfHasNoRowAtItsHead)
     process.clearProcessMessage();
     pumpQuietly();
     EXPECT_FALSE(page->banner()->isVisibleTo(&process));
+}
+
+// A full page's side margins give way before a row it names turns: where the page holds the row side by side only
+// without them they come down to the interface's smallest gap and the row stands side by side; where it does not hold
+// it even then the row turns, the margins still given; and where the page is wide again they come back.
+TEST(FullPage, ItsMarginsGiveWayBeforeARowItNamesTurns)
+{
+    FullPageCase paged;
+    ASSERT_NE(paged.context, nullptr);
+    MenuBarProcess& process = paged.open();
+    ProcessPageLayout* const page = process.pageLayout();
+    ASSERT_NE(page, nullptr);
+    QScrollArea* const area = page->fullArea();
+    ASSERT_NE(area, nullptr);
+    ASSERT_NE(area->widget(), nullptr);
+    QLayout* const margins = area->widget()->layout();
+    ASSERT_NE(margins, nullptr);
+    auto* const parts = new QVBoxLayout(process.body);
+    parts->setContentsMargins(0, 0, 0, 0);
+    auto* const row = new an::ui::AnSideBySideLayout();
+    row->setSpacing(0);
+    parts->addLayout(row);
+    parts->addStretch(1);
+    for (int index = 0; index < 2; ++index)
+    {
+        auto* const part = new QWidget(process.body);
+        part->setMinimumSize(350, 40);
+        row->addWidget(part);
+    }
+    page->letMarginsGiveWayFor(*row);
+    pumpQuietly();
+    const QMargins full = margins->contentsMargins();
+    const int smallest = an::ui::tokens().spacing.xs;
+    ASSERT_GT(full.left() + full.right(), 2 * smallest + 2)
+        << "the page has no margins to give: the case shows nothing";
+    QWidget* const host = paged.presenter.hostOf(process);
+    ASSERT_NE(host, nullptr);
+    const int sideBySide = row->sideBySideWidth();
+    // The area's width: room for the row and the margins, room for the row alone, and not even for it.
+    const int wide = sideBySide + full.left() + full.right() + 20;
+    const int given = sideBySide + 2 * smallest + 2;
+    const int narrow = sideBySide + 2 * smallest - 10;
+    ASSERT_GT(narrow, kLeast.width() + 2 * smallest) << "the process's least would make the page scroll sideways";
+    for (const int width : {wide, given, narrow, wide})
+    {
+        SCOPED_TRACE(width);
+        host->resize(host->width() + width - area->viewport()->width(), 900);
+        for (int round = 0; round < 4; ++round)
+        {
+            pumpQuietly();
+        }
+        ASSERT_EQ(area->viewport()->width(), width);
+        const QMargins now = margins->contentsMargins();
+        if (width == wide)
+        {
+            EXPECT_EQ(now, full) << "the margins did not come back";
+            EXPECT_TRUE(row->sideBySide());
+            continue;
+        }
+        EXPECT_EQ(now.left(), smallest) << "the margins did not give way";
+        EXPECT_EQ(now.right(), smallest);
+        EXPECT_EQ(now.top(), full.top()) << "only the side margins give way";
+        EXPECT_EQ(row->sideBySide(), width == given);
+    }
 }
 
 // A process made outside every launch belongs to no descriptor: it stays the window it is, its menu bar its own.

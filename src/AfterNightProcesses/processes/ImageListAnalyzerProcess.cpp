@@ -12,6 +12,7 @@
 #include "app/FileCompanions.h"
 #include "app/UiStyleTokens.h"
 #include "common.h"
+#include "components/AnSideBySideLayout.h"
 #include "controls/AutostretchApply.h"
 #include "controls/ExportSequenceControl.h"
 #include "controls/IAppContext.h"
@@ -873,6 +874,7 @@ std::unique_ptr<an::ui::ProcessPageLayout> ImageListAnalyzerProcess::makePageLay
 {
     an::ui::processes::ImageListAnalyzerProcessUiElements& elements = ui();
     QVBoxLayout* const main = elements.verticalLayout_Main;
+    an::ui::AnSideBySideLayout* imageChosen = nullptr;
     if (main != nullptr && elements.imagePreviewLayout != nullptr && elements.tableLayout != nullptr)
     {
         const int at = (std::min)(main->indexOf(elements.imagePreviewLayout), main->indexOf(elements.tableLayout));
@@ -897,8 +899,19 @@ std::unique_ptr<an::ui::ProcessPageLayout> ImageListAnalyzerProcess::makePageLay
                                         an::ui::parts::kPageCanvasViewLeastHeight);
             }
         }
+        // The image chosen - its preview, and beside it its summary, histogram and acts - stands its acts under its
+        // preview where the page cannot hold them side by side, as under a font wider than the interface's at 1280 px:
+        // the page then scrolls down, never sideways.
+        imageChosen = an::ui::standSideBySideWhereItFits(*elements.imagePreviewLayout);
     }
-    return TopLevelProcessBaseControl::makePageLayout();
+    std::unique_ptr<an::ui::ProcessPageLayout> page = TopLevelProcessBaseControl::makePageLayout();
+    // The page's side margins give way before the image chosen turns: under Segoe UI in the comfortable density they
+    // are all that a 1280 px window lacks.
+    if (page != nullptr && imageChosen != nullptr)
+    {
+        page->letMarginsGiveWayFor(*imageChosen);
+    }
+    return page;
 }
 
 void ImageListAnalyzerProcess::closeEvent(QCloseEvent* evt)

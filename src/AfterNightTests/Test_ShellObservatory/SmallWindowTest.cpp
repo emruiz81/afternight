@@ -816,7 +816,9 @@ TEST_F(FullPages, ImageRegistrationHoldsItsSettingsAndFrameNumbersWhole)
 // lies over another, the list's labels read whole, and the summary of the image chosen breaks its name and its path
 // between their parts, never inside one - a capture program's name has no place a line may break by the rules of text.
 // The player keeps everything it shows in sight - at 1280 px its frame counter and its rate box lay behind its bar's
-// extension button - and the playback rate is the page's own box, whole.
+// extension button - and the playback rate is the page's own box, whole where the page brings it into sight. The page
+// never scrolls sideways: under DejaVu Sans at 1280 px it hid the image chosen's column so, and the page now gives its
+// margins and then stands that column under the preview.
 TEST_F(FullPages, ImageListAnalyzerHoldsItsControlsAndBreaksNamesBetweenTheirParts)
 {
     if (!textIsMeasured())
@@ -864,10 +866,25 @@ TEST_F(FullPages, ImageListAnalyzerHoldsItsControlsAndBreaksNamesBetweenTheirPar
             {
                 faults.append(QStringLiteral("no player"));
             }
+            QScrollArea* const area = tool->pageLayout() != nullptr ? tool->pageLayout()->fullArea() : nullptr;
             auto* const rate = tool->findChild<QSpinBox*>(QStringLiteral("playbackRate"));
-            if (rate == nullptr || !rate->isVisible() || rate->visibleRegion().boundingRect() != rate->rect())
+            if (area == nullptr || rate == nullptr || !rate->isVisible())
             {
-                faults.append(QStringLiteral("the playback rate is not whole in sight"));
+                faults.append(QStringLiteral("no playback rate on a full page"));
+            }
+            else
+            {
+                if (area->horizontalScrollBar()->isVisible())
+                {
+                    faults.append(QStringLiteral("the page scrolls sideways"));
+                }
+                area->ensureWidgetVisible(rate);
+                QCoreApplication::processEvents();
+                if (rate->visibleRegion().boundingRect() != rate->rect())
+                {
+                    faults.append(QStringLiteral("the playback rate is not whole in sight"));
+                }
+                area->verticalScrollBar()->setValue(0);
             }
             EXPECT_TRUE(faults.isEmpty())
                 << "Image List Analyzer in a " << sizeName(size) << " window, " << densityName(density) << ":\n  "
