@@ -64,7 +64,7 @@ Each is an environment variable read when the projects are generated, not when t
 | `AFTERNIGHT_PYTHON=0` | on | Builds the Python adapter without Python: it reports itself absent and refuses every call |
 | `AFTERNIGHT_RAWSPEED=0` | on | Builds without the private RawSpeed decoder, leaving LibRaw's own |
 | `AFTERNIGHT_OPENCL=1` | off | Adds the opt-in device backend and its one suite; needs the SDK installed first |
-| `AFTERNIGHT_SANITIZE=address` | off | Instruments the engine, its suites, the benchmark layer and the product's libraries and suites into an object directory of their own, `obj/sanitize-<name>/` |
+| `AFTERNIGHT_SANITIZE=address` | off | Instruments the engine, its suites, the benchmark layer and the product's libraries and suites into an object directory of their own, `obj/sanitize-<name>/`; on Windows the Microsoft compiler's tree alone, which the scripts and tools build and read while the switch is set, whatever `AFTERNIGHT_TOOLCHAIN` names |
 | `AFTERNIGHT_SANITIZE=thread` | off | The thread sanitizer; a Clang arrangement that refuses to generate on Windows |
 | `AFTERNIGHT_FUZZ=1` | off | On Clang, the libFuzzer generation: every library and suite instrumented with coverage counters and the address and undefined-behaviour sanitizers into `obj/sanitize-<name>/` as `fuzzer`, and the fuzz targets linked with libFuzzer; it refuses to be asked for beside `AFTERNIGHT_SANITIZE` |
 

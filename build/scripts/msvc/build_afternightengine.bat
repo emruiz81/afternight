@@ -13,7 +13,10 @@ set "CONFIG=%~1"
 if "%CONFIG%"=="" set "CONFIG=release"
 set "WITH_TESTS=0"
 call "%~dp0_toolchain.bat" || exit /b 1
-set "TOOLCHAIN=%AFTERNIGHT_TOOLCHAIN%"
+REM The toolchain _toolchain.bat chose - the Microsoft compiler's for a sanitizer generation - unless --toolchain
+REM names one.
+set "TOOLCHAIN=clang"
+if /I "%AFTERNIGHT_PROJECT_TREE%"=="vs2026-msvc" set "TOOLCHAIN=msvc"
 shift
 :parse_options
 if "%~1"=="" goto options_parsed

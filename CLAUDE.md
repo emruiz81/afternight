@@ -51,8 +51,10 @@ deploy runtime deps. On Windows the deployment comes first, and the numbering is
 clang-cl builds the product on Windows: `build/vs2026-clang` into `bin\clang-cl\<config>`, with lld-link, through
 Visual Studio 2026's own LLVM - the "C++ Clang tools for Windows" components (clang-cl, lld-link and the ClangCL
 toolset) are required. `AFTERNIGHT_TOOLCHAIN=msvc` makes every script and tool build, deploy and read the Microsoft
-compiler's tree instead (`build/vs2026-msvc` into `bin\msvc\<config>`); `01` generates both. The dependencies -
-vcpkg's ports, Qt, OpenFITS, OpenXISF, KDDockWidgets - are the Microsoft-built binaries under either.
+compiler's tree instead (`build/vs2026-msvc` into `bin\msvc\<config>`); `01` generates both. So does
+`AFTERNIGHT_SANITIZE`, whatever the toolchain: the Windows sanitizer generation instruments the Microsoft compiler's
+tree alone. The dependencies - vcpkg's ports, Qt, OpenFITS, OpenXISF, KDDockWidgets - are the Microsoft-built
+binaries under either.
 `_toolchain.bat` and `build/scripts/tools/windows_toolchain.py` are where the choice is made.
 
 The `.bat` scripts self-bootstrap the VS environment through `_setup_vsdev_env.bat` (vswhere), so they

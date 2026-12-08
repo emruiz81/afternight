@@ -522,13 +522,15 @@ def host_name():
 
 
 def binary_directory(repo_root, config):
-    """Where the built targets are.
+    """Where the built targets are: on Windows the Microsoft compiler's tree, the one a sanitizer generation
+    instruments there, whatever toolchain the environment names and whether or not AFTERNIGHT_SANITIZE is still set
+    where the campaign is started.
 
     @param repo_root the repository root.
     @param config `release` or `debug`.
     @return the directory, whether or not it exists.
     """
-    toolchain = windows_toolchain.output_tree() if os.name == 'nt' else 'clang'
+    toolchain = windows_toolchain.sanitizer_output_tree() if os.name == 'nt' else 'clang'
     return Path(repo_root) / 'bin' / toolchain / config
 
 

@@ -331,6 +331,23 @@ names what CPython, NumPy, pybind11 and PySide6 keep past a finalized interprete
 AfterNight's. It does not print the suppressions it used: an extension host the suites start inherits the
 options, and the cases read the host's output.
 
+On Windows the address configuration is the Microsoft compiler's instrumented build, the one the matrix's Windows
+rows were proved with. The generation instruments `build/vs2026-msvc` alone; while `AFTERNIGHT_SANITIZE` is set the
+scripts build that tree into `bin\msvc\<config>` whatever `AFTERNIGHT_TOOLCHAIN` names, and the runner reads it and
+finds the sanitizer's runtime in the Microsoft toolset:
+
+```text
+set AFTERNIGHT_SANITIZE=address
+build\scripts\msvc\01-create_project_files.bat
+build\scripts\msvc\04a-deploy_deps_release.bat
+build\scripts\msvc\build_afternightengine.bat release --with-tests
+python build\scripts\tools\run_sanitizer_campaign.py --configuration address
+```
+
+`05a` and `09a` build the product's libraries and suites into the same tree. clang-cl's tree is never instrumented,
+so its build stays as it was; clearing the switch and running `01` again returns the Microsoft compiler's tree to its
+ordinary generation.
+
 ThreadSanitizer is a second generation of the same tree:
 
 ```text
