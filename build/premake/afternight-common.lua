@@ -138,6 +138,18 @@ function AfterNightCommon.applyWindowsClangPrecompiledHeaders()
    filter {}
 end
 
+-- pybind11's argument vector asserts with offsetof that the members of its union begin with their tag, on a type that
+-- holds a std::vector. A Debug build's checked containers make that type non-standard-layout, and clang-cl reports
+-- offsetof on one (-Winvalid-offsetof, fatal under warnings as errors) where the Microsoft compiler does not; the
+-- assertion itself holds. A project whose units include pybind11 turns the warning off in the clang-cl tree's Debug
+-- configuration alone, so its Release build, whose containers are plain, keeps the check.
+function AfterNightCommon.applyWindowsClangPybind11Debug()
+   filter { "action:vs*", "toolset:clang", "configurations:Debug" }
+      buildoptions { "-Wno-invalid-offsetof" }
+
+   filter {}
+end
+
 -- The application manifest a product executable carries on Windows, which the toolset merges into the one it embeds:
 -- it declares the process long-path aware, so a path past the old 260-character limit reaches the file system wherever
 -- Windows has long paths turned on. Without it a write into a deep directory fails at the pending file it creates.

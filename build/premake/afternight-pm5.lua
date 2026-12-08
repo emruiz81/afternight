@@ -2419,6 +2419,9 @@ workspace "AfterNight"
             optimize "Speed"
             targetname "AfterNightExtensionHost"
 
+        -- The host's units include pybind11's headers.
+        common.applyWindowsClangPybind11Debug()
+
         -- The instrumentation this tree was generated for, if any: the consumer closures are instrumented with the
         -- engine they run on, so a sanitizer run over a consumer suite covers the libraries it exercises. Last in the
         -- project, because it overrides link-time code generation and incremental linking.
@@ -2533,6 +2536,9 @@ workspace "AfterNight"
             defines { "NDEBUG", "WIN32" }
             symbols "On"
             optimize "Speed"
+
+        -- The backend's units include pybind11's headers.
+        common.applyWindowsClangPybind11Debug()
 
         -- The instrumentation this tree was generated for, if any: the consumer closures are instrumented with the
         -- engine they run on, so a sanitizer run over a consumer suite covers the libraries it exercises. Last in the

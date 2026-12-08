@@ -754,6 +754,8 @@ end
     -- libraries. It starts the bundled interpreter and loads the backend module as the host does, so it names the
     -- interpreter as an external library.
     addIsolatedTestProject { name = "Test_ExtensionHostNative" }
+    -- Its units include pybind11's headers, as the host's do.
+    common.applyWindowsClangPybind11Debug()
 
     filter {} -- Clear all filters
 
@@ -842,6 +844,9 @@ end
 
 
     filter {} -- Clear all filters
+
+        -- The driver's units include pybind11's headers, as the backend's do.
+        common.applyWindowsClangPybind11Debug()
 
         -- The instrumentation this tree was generated for, if any: the consumer closures are instrumented with the
         -- engine they run on, so a sanitizer run over a consumer suite covers the libraries it exercises. Last in the
