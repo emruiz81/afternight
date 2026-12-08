@@ -37,6 +37,7 @@
 #include <QScrollBar>
 #include <QSignalSpy>
 #include <QTest>
+#include <QVBoxLayout>
 
 #include <algorithm>
 #include <cmath>
@@ -211,6 +212,90 @@ TEST(ReadoutFigures, ClippingSharesAndResolutionNames)
     EXPECT_EQ(an::ui::histogramResolutionShortName(an::ui::HistogramResolution::Bits14), QStringLiteral("14-bit"));
     EXPECT_EQ(an::ui::histogramResolutionShortName(an::ui::HistogramResolution::Levels1000),
               QStringLiteral("1000 levels"));
+}
+
+// ---- A grid of read-outs
+
+// A grid that folds stands its cells in its own columns wherever each reads whole, in half as many - each pair still
+// side by side - where its width would cut one short, and in its own again once the width comes back; its height is
+// that of the rows it stands in. A grid that does not fold keeps its columns and cuts the cell short.
+TEST(ReadoutGrid, AFoldingGridHalvesItsColumnsWhereACellWouldBeCutShort)
+{
+    std::vector<an::ui::ReadoutCell> cells;
+    for (int index = 0; index < 8; ++index)
+    {
+        cells.push_back(
+            an::ui::ReadoutCell{.label = QStringLiteral("Cell %1").arg(index), .value = QStringLiteral("0.5")});
+    }
+    cells[5].value = QStringLiteral("0.000123456789");
+    an::ui::AnReadoutGrid grid(4);
+    grid.setCells(cells);
+    const int widest = grid.widestCell();
+    const int gap = an::ui::parts::kReadoutCellGap;
+    // Four cells as wide as the widest one.
+    const int whole = 4 * widest + 3 * gap;
+    ASSERT_GT(widest, 2 * gap) << "the wide figure is wider than the labels";
+
+    grid.resize(whole - 2, 100);
+    EXPECT_FALSE(grid.folds());
+    EXPECT_EQ(grid.columnsShown(), 4) << "a grid that does not fold keeps its columns";
+    EXPECT_LT(grid.cellRect(0).width(), widest);
+
+    grid.setFolds(true);
+    grid.resize(whole, 100);
+    EXPECT_EQ(grid.columnsShown(), 4) << "every cell reads whole in four columns";
+    EXPECT_GE(grid.cellRect(0).width(), widest);
+    const int twoRows = grid.heightForWidth(whole);
+
+    grid.resize(whole - 2, 100);
+    EXPECT_EQ(grid.columnsShown(), 2) << "the columns are halved where a cell would be cut short";
+    EXPECT_GE(grid.cellRect(0).width(), widest);
+    EXPECT_EQ(grid.cellRect(1).top(), grid.cellRect(0).top()) << "a pair stands side by side";
+    EXPECT_GT(grid.cellRect(2).top(), grid.cellRect(0).top());
+    EXPECT_EQ(grid.cellRect(7).bottom() + 1, grid.heightForWidth(whole - 2)) << "the height is the rows'";
+    EXPECT_EQ(grid.heightForWidth(whole - 2), 2 * twoRows + gap) << "four rows where there were two";
+
+    grid.resize(widest + 4, 100);
+    EXPECT_EQ(grid.columnsShown(), 1);
+    EXPECT_GE(grid.cellRect(0).width(), widest);
+
+    grid.resize(whole, 100);
+    EXPECT_EQ(grid.columnsShown(), 4) << "the columns come back with the width";
+    EXPECT_EQ(grid.heightForWidth(whole), twoRows);
+}
+
+// A layout gives a grid that folds the height of the rows its cells stand in, and lays what follows right under them,
+// whichever columns the width stands them in: a grid of a fixed height is held to its size hint's, which had been the
+// height of its own columns' rows - the folded grid lay in the middle of a room twice its height.
+TEST(ReadoutGrid, ALayoutGivesAFoldingGridTheHeightOfItsRows)
+{
+    QWidget holder;
+    auto* const column = new QVBoxLayout(&holder);
+    column->setContentsMargins(0, 0, 0, 0);
+    constexpr int kSpacing = 6;
+    column->setSpacing(kSpacing);
+    auto* const grid = new an::ui::AnReadoutGrid(4, &holder);
+    grid->setFolds(true);
+    grid->setCells(std::vector<an::ui::ReadoutCell>(
+        8, an::ui::ReadoutCell{.label = QStringLiteral("Cell"), .value = QStringLiteral("0.000123456789")}));
+    auto* const below = new QWidget(&holder);
+    below->setFixedHeight(20);
+    column->addWidget(grid);
+    column->addWidget(below);
+    column->addStretch(1);
+    const int whole = 4 * grid->widestCell() + 3 * an::ui::parts::kReadoutCellGap;
+    holder.resize(whole, 600);
+    showOffScreen(holder);
+    for (const int width : {whole, whole - 2, whole, whole - 2})
+    {
+        holder.resize(width, 600);
+        QCoreApplication::processEvents();
+        QCoreApplication::processEvents();
+        EXPECT_EQ(grid->columnsShown(), width == whole ? 4 : 2) << "at " << width << " px";
+        EXPECT_EQ(grid->height(), grid->heightForWidth(grid->width())) << "at " << width << " px";
+        EXPECT_EQ(grid->y(), 0) << "at " << width << " px";
+        EXPECT_EQ(below->y(), grid->geometry().bottom() + 1 + kSpacing) << "at " << width << " px";
+    }
 }
 
 // ---- The icon button

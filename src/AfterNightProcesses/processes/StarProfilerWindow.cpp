@@ -179,6 +179,8 @@ void StarProfilerWindow::attachWidgets(const an::ui::processes::StarProfilerWidg
     drawStarsOn(interactionView());
     m_widgets.table->setListener(this);
     initializeTable();
+    // A font that draws a figure wider than a quarter of the column holds the summary in two columns, its pairs kept.
+    m_widgets.summary->setFolds(true);
     showSummary();
     updateControls();
 }

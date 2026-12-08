@@ -12,6 +12,7 @@
 #include <QHBoxLayout>
 #include <QPainter>
 #include <QPaintEvent>
+#include <QResizeEvent>
 #include <QSizePolicy>
 #include <QStackedLayout>
 #include <QStringList>
@@ -102,6 +103,42 @@ void AnReadoutGrid::setColumns(const int columns)
     update();
 }
 
+void AnReadoutGrid::setFolds(const bool folds)
+{
+    if (m_folds == folds)
+    {
+        return;
+    }
+    m_folds = folds;
+    updateGeometry();
+    update();
+}
+
+bool AnReadoutGrid::folds() const noexcept
+{
+    return m_folds;
+}
+
+int AnReadoutGrid::columnsShown() const
+{
+    return columnsAt(width());
+}
+
+int AnReadoutGrid::columnsAt(const int width) const
+{
+    int columns = m_columns;
+    if (!m_folds || width <= 0)
+    {
+        return columns;
+    }
+    const int widest = widestCell();
+    while (columns > 1 && (width - parts::kReadoutCellGap * (columns - 1)) / columns < widest)
+    {
+        columns = (columns + 1) / 2;
+    }
+    return columns;
+}
+
 void AnReadoutGrid::setStale(const bool stale)
 {
     if (m_stale == stale)
@@ -117,10 +154,10 @@ bool AnReadoutGrid::isStale() const noexcept
     return m_stale;
 }
 
-int AnReadoutGrid::rows() const
+int AnReadoutGrid::rows(const int columns) const
 {
-    return static_cast<int>((m_cells.size() + static_cast<std::size_t>(m_columns) - 1u) /
-                            static_cast<std::size_t>(m_columns));
+    return static_cast<int>((m_cells.size() + static_cast<std::size_t>(columns) - 1u) /
+                            static_cast<std::size_t>(columns));
 }
 
 int AnReadoutGrid::cellHeight() const
@@ -136,14 +173,19 @@ int AnReadoutGrid::cellHeight() const
 
 QRect AnReadoutGrid::cellRect(const int index) const
 {
+    return cellRectIn(index, columnsShown());
+}
+
+QRect AnReadoutGrid::cellRectIn(const int index, const int columns) const
+{
     if (index < 0 || index >= static_cast<int>(m_cells.size()))
     {
         return {};
     }
     const int gap = parts::kReadoutCellGap;
-    const int cellWidth = (std::max)(0, (width() - gap * (m_columns - 1)) / m_columns);
-    const int row = index / m_columns;
-    const int column = index % m_columns;
+    const int cellWidth = (std::max)(0, (width() - gap * (columns - 1)) / columns);
+    const int row = index / columns;
+    const int column = index % columns;
     const int height = cellHeight();
     return QRect(column * (cellWidth + gap), row * (height + gap), cellWidth, height);
 }
@@ -153,9 +195,9 @@ bool AnReadoutGrid::hasHeightForWidth() const
     return true;
 }
 
-int AnReadoutGrid::heightForWidth(int /*width*/) const
+int AnReadoutGrid::heightForWidth(const int width) const
 {
-    const int count = rows();
+    const int count = rows(columnsAt(width));
     return count == 0 ? 0 : count * cellHeight() + (count - 1) * parts::kReadoutCellGap;
 }
 
@@ -178,12 +220,24 @@ int AnReadoutGrid::widestCell() const
 
 QSize AnReadoutGrid::sizeHint() const
 {
-    return QSize(m_columns * widestCell() + (m_columns - 1) * parts::kReadoutCellGap, heightForWidth(0));
+    // A layout holds a grid of a fixed height to its hint's: the height of the rows at the width it was laid out at.
+    return QSize(m_columns * widestCell() + (m_columns - 1) * parts::kReadoutCellGap, heightForWidth(m_laidWidth));
 }
 
 QSize AnReadoutGrid::minimumSizeHint() const
 {
-    return QSize(0, heightForWidth(0));
+    return QSize(0, heightForWidth(m_laidWidth));
+}
+
+void AnReadoutGrid::resizeEvent(QResizeEvent* event)
+{
+    QWidget::resizeEvent(event);
+    // A width that stands the cells in other columns asks the layout again for the height of their rows.
+    const int laid = std::exchange(m_laidWidth, width());
+    if (m_folds && columnsAt(laid) != columnsAt(m_laidWidth))
+    {
+        updateGeometry();
+    }
 }
 
 void AnReadoutGrid::describe()
@@ -213,11 +267,12 @@ void AnReadoutGrid::paintEvent(QPaintEvent* /*event*/)
     const int valueHeight = static_cast<int>(std::ceil(valueMetrics.height()));
     const int noteHeight = static_cast<int>(std::ceil(noteMetrics.height()));
     const qreal valueOpacity = m_stale ? parts::kReadoutStaleOpacity : 1.0;
+    const int columns = columnsShown();
 
     for (int index = 0; index < static_cast<int>(m_cells.size()); ++index)
     {
         const ReadoutCell& cell = m_cells[static_cast<std::size_t>(index)];
-        const QRect box = cellRect(index);
+        const QRect box = cellRectIn(index, columns);
 
         painter.setOpacity(1.0);
         painter.setFont(label);

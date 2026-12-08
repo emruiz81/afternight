@@ -18,6 +18,7 @@
 #include <vector>
 
 class QPaintEvent;
+class QResizeEvent;
 class QStackedLayout;
 
 namespace an::ui
@@ -36,10 +37,11 @@ struct ReadoutCell
     [[nodiscard]] bool operator==(const ReadoutCell&) const = default;
 };
 
-/// Paints its read-outs in rows of `columns` equal cells, a cell gap apart: the label in the caption's caps in the
-/// tertiary text, the value in the body's monospace in the primary text, a unit in the caption in the secondary text,
-/// and a note in the caption's monospace in the secondary text. While stale, the values, units and notes are drawn at
-/// 55 %; the labels stay. Assistive technology reads every cell as "label value unit".
+/// Paints its read-outs in rows of `columns` equal cells, a cell gap apart - fewer where it folds and its width would
+/// cut a cell short: the label in the caption's caps in the tertiary text, the value in the body's monospace in the
+/// primary text, a unit in the caption in the secondary text, and a note in the caption's monospace in the secondary
+/// text. While stale, the values, units and notes are drawn at 55 %; the labels stay. Assistive technology reads every
+/// cell as "label value unit".
 class AFTERNIGHTCONTROLS_API AnReadoutGrid final : public QWidget
 {
 public:
@@ -51,6 +53,15 @@ public:
 
     [[nodiscard]] int columns() const noexcept;
     void setColumns(int columns);
+
+    /// Whether the grid halves its columns where its width would cut a cell short - four to two, two to one - and has
+    /// its own wherever every cell reads whole. Halved, not one fewer, so that cells set out in pairs stay paired. A
+    /// grid that does not fold keeps its columns and elides what they cut short.
+    void setFolds(bool folds);
+    [[nodiscard]] bool folds() const noexcept;
+
+    /// The columns the cells stand in at the grid's width: its own, or fewer where it folds.
+    [[nodiscard]] int columnsShown() const;
 
     /// Whether the values are drawn at 55 %.
     void setStale(bool stale);
@@ -69,14 +80,22 @@ public:
 
 protected:
     void paintEvent(QPaintEvent* event) override;
+    void resizeEvent(QResizeEvent* event) override;
 
 private:
     [[nodiscard]] int cellHeight() const;
-    [[nodiscard]] int rows() const;
+    [[nodiscard]] int rows(int columns) const;
+    /// The columns the cells stand in at a width.
+    [[nodiscard]] int columnsAt(int width) const;
+    /// The rectangle of a cell where the cells stand in so many columns.
+    [[nodiscard]] QRect cellRectIn(int index, int columns) const;
     void describe();
 
     std::vector<ReadoutCell> m_cells;
     int m_columns = 1;
+    bool m_folds = false;
+    // The width the grid was laid out at last: its size hint is the height of the rows its cells stand in there.
+    int m_laidWidth = 0;
     bool m_stale = false;
 };
 
