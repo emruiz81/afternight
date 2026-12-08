@@ -298,8 +298,8 @@ class InvalidationTest(ActiveCase):
                   'bin/clang/release/lib/libfftw3.so.3.6.10']
         kept = ['bin/msvc/release/fftw3f.dll', 'bin/msvc/debug/fftw3f.dll', 'bin/clang/release/lib/libfftw3f.so',
                 'bin/clang/release/lib/libfftw3f.so.3', 'bin/clang/release/lib/libfftw3f.so.3.6.10',
-                'bin/clang/release/lib/libfftw3f_threads.so.3', 'bin/msvc/release/AfterNightEngine.dll',
-                'bin/msvc/release/AfterNightEnginePythonAdapter.dll', 'bin/msvc/release/Test_EnginePythonAdapter.exe',
+                'bin/msvc/release/AfterNightEngine.dll', 'bin/msvc/release/AfterNightEnginePythonAdapter.dll',
+                'bin/msvc/release/Test_EnginePythonAdapter.exe',
                 'bin/clang/release/libAfterNightEnginePythonAdapter.so']
         left = ['build/vs2026-msvc/3rdparty/cgmic.vcxproj', 'build/make-linux/3rdparty/cgmic.make',
                 'build/vs2026-msvc/AfterNightEngineGmicAdapter.vcxproj',
@@ -317,6 +317,25 @@ class InvalidationTest(ActiveCase):
             self.assertTrue((self.root / relative).exists(), relative)
         projects = active.remove_retired_projects(self.root)
         self.assertEqual(sorted(path.relative_to(self.root).as_posix() for path in projects), sorted(left))
+
+    # On Linux the deployment copied every library of the system's FFTW beside the binaries - each precision, with its
+    # threads and OpenMP builds - until it copied the single-precision library the engine imports alone. A host that
+    # deployed before keeps the others, which a packager sweeping the directory would ship, two of them needing the
+    # double-precision library that went; every one goes, under the bare name, the soname and the real name, and the
+    # single-precision library stays.
+    def test_invalidation_removes_every_fftw_library_but_the_one_the_engine_imports(self) -> None:
+        self.plant()
+        variants = ('fftw3_omp', 'fftw3_threads', 'fftw3f_omp', 'fftw3f_threads', 'fftw3l', 'fftw3l_omp',
+                    'fftw3l_threads', 'fftw3q', 'fftw3q_omp', 'fftw3q_threads')
+        staged = ['bin/clang/release/lib/lib%s.so%s' % (variant, version) for variant in variants
+                  for version in ('', '.3', '.3.6.10')]
+        kept = ['bin/clang/release/lib/libfftw3f.so', 'bin/clang/release/lib/libfftw3f.so.3',
+                'bin/clang/release/lib/libfftw3f.so.3.6.10', 'bin/msvc/release/fftw3f.dll']
+        self.plant_files(staged + kept)
+        removed = active.invalidate(self.root)
+        self.assertEqual(sorted(path.relative_to(self.root).as_posix() for path in removed), sorted(staged))
+        for relative in kept:
+            self.assertTrue((self.root / relative).exists(), relative)
 
     # The repository's scripts folder held one file, a filter collection of the interpreter no process reads, and every
     # deployment copied the folder beside the binaries until it went. A host that deployed it keeps the copies, which

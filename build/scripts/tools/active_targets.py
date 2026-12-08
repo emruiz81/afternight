@@ -288,13 +288,17 @@ WINDOWS_STAGED_SUFFIXES = ('.exe', '.dll', '.pdb', '.lib', '.exp', '.ilk')
 # in place would be shipped by a packager sweeping the directory, and the suite run as a current one. G'MIC - the
 # library `cgmic`, the last target of the 3rdparty workspace, which went with it - its adapter and the adapter's suite
 # went when no process ran a G'MIC command, and with them the double-precision FFTW, deployed from vcpkg for the
-# library alone: each left in place would be shipped, and the suite run.
+# library alone: each left in place would be shipped, and the suite run. On Linux the deployment had copied
+# every library of the system's FFTW - each precision, with its threads and OpenMP builds - and now copies the
+# single-precision library alone, so the others are retired with the double-precision one: two of them need it.
 RETIRED_TARGETS = ('AfterNightEngineBenchCompare', 'AfterNightEngineGmicAdapter', 'AfterNightShellClassic',
                    'Test_EngineGmicAdapter', 'Test_FixtureNext', 'Test_ShellClassic', 'cfitsio', 'cgmic', 'fftw3',
                    'libxisf', 'pthreads')
 
 # The names a retired target's binaries took when they were not its own, as `output` and `debug` gave them.
-RETIRED_OUTPUT_NAMES = {'cfitsio': ('cfitsio',), 'cgmic': ('cgmic', 'cgmicd'), 'fftw3': ('fftw3',),
+RETIRED_OUTPUT_NAMES = {'cfitsio': ('cfitsio',), 'cgmic': ('cgmic', 'cgmicd'),
+                        'fftw3': ('fftw3', 'fftw3_omp', 'fftw3_threads', 'fftw3f_omp', 'fftw3f_threads', 'fftw3l',
+                                  'fftw3l_omp', 'fftw3l_threads', 'fftw3q', 'fftw3q_omp', 'fftw3q_threads'),
                         'libxisf': ('xisf', 'xisfd'), 'pthreads': ('pthreadVC3', 'pthreadVC3d')}
 
 
