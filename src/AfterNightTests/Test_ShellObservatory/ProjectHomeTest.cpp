@@ -174,6 +174,14 @@ protected:
             .entryList({QStringLiteral("*.xisf"), QStringLiteral("*.ansnap")}, QDir::Files);
     }
 
+    /// The steps the index of an image's history in the project lists: what Project Home counts.
+    [[nodiscard]] static std::size_t stepsListedFor(const QString& file)
+    {
+        const an::ui::shell::ProjectImage* const image = projects().imageFor(file);
+        return image != nullptr ? an::ui::history::measureStoredHistory(projects().historyDirectoryFor(image->id)).steps
+                                : 0u;
+    }
+
     /// Shows Project Home as the rail's Home does, and waits until its storage is measured.
     static bool showProjectHome()
     {
@@ -372,6 +380,12 @@ TEST_F(ProjectHome, TheImagesSayTheirHistoryAndWhereTheyAreOpen)
     ASSERT_NE(closing, nullptr);
     ASSERT_TRUE(closing->close());
     settleProjects();
+    // The page counts the steps a history's index lists, which the history writes on a worker a moment after a step's
+    // file lands and never waits for: measured as soon as the files were there, an image's row said a step fewer than
+    // it keeps - once in twenty runs on a loaded core, and on a hosted runner.
+    ASSERT_TRUE(an::tests::app::processEventsUntil(
+        [&shown, &closed]() { return stepsListedFor(shown) == 2u && stepsListedFor(closed) == 1u; }, kWaitMs))
+        << "the histories' indexes do not list their steps";
     ASSERT_TRUE(showProjectHome());
 
     const std::vector<ProjectHomePage::ImageRow> rows = page().imageRows();
