@@ -399,14 +399,14 @@ EDITS = (
          removes=1,
          replacement=()),
     Edit('installer/win_installer.iss',
-         start='Source: "..\\bin\\msvc\\release\\*"; DestDir: "{app}"; Excludes: "*.gitkeep,gtest.dll,*.log,*.pdb,'
+         start='Source: "..\\bin\\{#BinTree}\\release\\*"; DestDir: "{app}"; Excludes: "*.gitkeep,gtest.dll,*.log,*.pdb,'
                '.engine-instrumentation,Test_*,Fuzz_*,Raw*Bench*,Raw*Oracle*,RawRuntimeProbe*,RawNativeTests*,'
                'AfterNightEngineBench*,AfterNightWorkflowDriver*,AfterNightEnginePythonAdapter*,'
                'AfterNightEngineOpenClBackend*,afternight_libraw_rd.*,afternight_rawspeedd.*,opencv_*,raw_r*,'
                'lcms2-2*"; Flags: ignoreversion recursesubdirs',
          before=None,
          removes=1,
-         replacement=('Source: "..\\bin\\msvc\\release\\*"; DestDir: "{app}"; Excludes: "*.gitkeep,gtest.dll,*.log,*.pdb,'
+         replacement=('Source: "..\\bin\\{#BinTree}\\release\\*"; DestDir: "{app}"; Excludes: "*.gitkeep,gtest.dll,*.log,*.pdb,'
                       '.engine-instrumentation,Test_*,Fuzz_*,Raw*Bench*,Raw*Oracle*,RawRuntimeProbe*,'
                       'RawNativeTests*,AfterNightEngineBench*,AfterNightWorkflowDriver*,'
                       'AfterNightEnginePythonAdapter*,afternight_libraw_rd.*,afternight_rawspeedd.*,opencv_*,'
