@@ -15,6 +15,7 @@
 #include "controls/ImageViewFiles.h"
 #include "controls/ProcessExecution.h"
 #include "controls/ProcessPresentation.h"
+#include "controls/RTPreviewUiCommon.h"
 #include "controls/TypedProcessControl.h"
 #include "session/IEngineSessionProvider.h"
 
@@ -1008,6 +1009,14 @@ struct TestProcessOptions
     /// Whether the window is a row of its controls' layout and its preview's, with no splitter.
     bool row = false;
 
+    /// Whether the window's splitter is the one the process builders make: its preview pane holds an empty host above
+    /// the preview, at the pane's margins and the style's spacing.
+    bool builtSplitter = false;
+
+    /// In the builders' splitter, whether the preview lies in a layout of its own inside the pane, with an empty host
+    /// above it, as a builder that nests it does.
+    bool nestedPreview = false;
+
     /// Whether the window restores what the process settings store keeps of it as it is made, as a launched process
     /// does.
     bool restoresSettings = false;
@@ -1080,6 +1089,21 @@ public:
             previewLayout = new QVBoxLayout();
             mainLayout->addLayout(controlsLayout);
             mainLayout->addLayout(previewLayout, 1);
+        }
+        else if (options.builtSplitter)
+        {
+            const an::ui::processes::rt_preview_ui::SplitterPaneElements split =
+                an::ui::processes::rt_preview_ui::buildMainProcessSplitter(mainLayout, this);
+            controlsPanel = split.controlsPanel;
+            controlsLayout = split.controlsLayout;
+            previewLayout = split.previewLayout;
+            if (options.nestedPreview)
+            {
+                previewLayout = new QVBoxLayout();
+                previewLayout->addWidget(new QWidget(split.previewPanel));
+                split.previewLayout->addLayout(previewLayout);
+            }
+            owner = controlsPanel;
         }
         else
         {

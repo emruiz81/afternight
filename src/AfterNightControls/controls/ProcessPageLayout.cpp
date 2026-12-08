@@ -614,6 +614,30 @@ struct Slot
     return nullptr;
 }
 
+/// The layouts from one down to another it holds, both included, through the layouts each holds: empty when the second
+/// is not in the first.
+[[nodiscard]] std::vector<QLayout*> layoutsDownTo(QLayout* from, QLayout* to)
+{
+    if (from == nullptr || to == nullptr)
+    {
+        return {};
+    }
+    if (from == to)
+    {
+        return {from};
+    }
+    for (int index = 0; index < from->count(); ++index)
+    {
+        std::vector<QLayout*> below = layoutsDownTo(from->itemAt(index)->layout(), to);
+        if (!below.empty())
+        {
+            below.insert(below.begin(), from);
+            return below;
+        }
+    }
+    return {};
+}
+
 /// The top-level group boxes of the controls: those a walk of the controls' layout meets, into its child layouts and
 /// into the layouts of plain containers, never into a group, a tab widget, a scroll area or a splitter.
 void collectGroups(QLayout* layout, std::vector<QGroupBox*>& groups)
@@ -1024,9 +1048,10 @@ struct ProcessPageLayout::Impl : public QObject
     {
         auto* const mainBox = qobject_cast<QBoxLayout*>(standard.mainLayout);
         QSplitter* const splitter = findMainProcessSplitter(mainBox);
+        QWidget* previewPane = nullptr;
         if (splitter != nullptr && splitter->count() >= 2)
         {
-            QWidget* const previewPane = splitter->widget(1);
+            previewPane = splitter->widget(1);
             controls = splitter->widget(0);
             previewPane->setParent(canvas);
             previewPane->setMinimumWidth(0);
@@ -1074,10 +1099,26 @@ struct ProcessPageLayout::Impl : public QObject
             bodyLayout->addWidget(controls);
             controlsLayout = wrap;
         }
-        // The preview's own margins are the canvas's to give up: the image takes the whole canvas.
-        if (standard.previewLayout != nullptr)
+        // The preview's margins and spacing are the canvas's to give up: the image takes the whole canvas. A builder's
+        // pane holds an empty host above the preview, at the pane's margins and the style's spacing, and may hold the
+        // preview's layout inside its own; every layout from the pane's down to the preview's gives them up, or they
+        // would leave a band of the canvas along the view's edges.
+        QLayout* const paneLayout = previewPane != nullptr ? previewPane->layout() : standard.previewLayout;
+        std::vector<QLayout*> givingUp = layoutsDownTo(paneLayout, standard.previewLayout);
+        if (givingUp.empty())
         {
-            standard.previewLayout->setContentsMargins(0, 0, 0, 0);
+            for (QLayout* const layout : {paneLayout, standard.previewLayout})
+            {
+                if (layout != nullptr)
+                {
+                    givingUp.push_back(layout);
+                }
+            }
+        }
+        for (QLayout* const layout : givingUp)
+        {
+            layout->setContentsMargins(0, 0, 0, 0);
+            layout->setSpacing(0);
         }
         if (QWidget* const previewPanel = findPreviewPanelWidget(standard.previewLayout))
         {

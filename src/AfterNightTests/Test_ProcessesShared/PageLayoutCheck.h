@@ -6,12 +6,12 @@
 /// @file
 /// A family's process held to its page: in its column at 600 px of height and at the height a 1536 x 864 window's
 /// centre leaves, in both densities of the Observatory look, every control is in the column and reached by Tab - none
-/// left beside the preview in the canvas - Target image and Channel lead the body, no group is left empty, no button
-/// box is left among the controls (the window's buttons are the footer's), the rows lie together at the body's top with
-/// the room it has to spare under them, nothing lies past the body's end or under its footer and, where the platform
-/// measures text as the interface does, nothing in the body lies past the column's side or closer to it than the
-/// interface's smallest gap; and the same parameters applied through the page give the window's result, whether it
-/// lands in the target or in a new image.
+/// left beside the preview in the canvas, whose view takes it whole - Target image and Channel lead the body, no group
+/// is left empty, no button box is left among the controls (the window's buttons are the footer's), the rows lie
+/// together at the body's top with the room it has to spare under them, nothing lies past the body's end or under its
+/// footer and, where the platform measures text as the interface does, nothing in the body lies past the column's side
+/// or closer to it than the interface's smallest gap; and the same parameters applied through the page give the
+/// window's result, whether it lands in the target or in a new image.
 ///
 /// Whether nothing is clipped depends on how wide text is, and the suites' own platform draws text in a box font about
 /// twice the interface's width: there the case asserts what holds whatever the font and is reported skipped for the
@@ -41,6 +41,7 @@
 #include <QLabel>
 #include <QLineEdit>
 #include <QPointer>
+#include <QPoint>
 #include <QProgressBar>
 #include <QRect>
 #include <QScrollArea>
@@ -456,6 +457,16 @@ inline bool expectPageFitsItsColumn(const std::string& descriptorId, ImageViewCo
             }
         }
         EXPECT_TRUE(inCanvas.isEmpty()) << "left in the canvas: " << inCanvas.join(QStringLiteral(", ")).toStdString();
+
+        // The view takes the whole canvas: no band of the canvas lies along one of its edges.
+        if (const ImageViewControl* const view = page->previewView(); view != nullptr && view->isVisibleTo(process))
+        {
+            const QRect shown(view->mapTo(page->canvas(), QPoint(0, 0)), view->size());
+            const QRect canvas = page->canvas()->rect();
+            EXPECT_EQ(shown, canvas) << "the view lies at " << shown.x() << ", " << shown.y() << ", " << shown.width()
+                                     << " x " << shown.height() << " in a canvas of " << canvas.width() << " x "
+                                     << canvas.height();
+        }
 
         // Target image and Channel lead the body, outside every group of the controls; and no group is left empty.
         const an::ui::ProcessStandardParts& parts = page->parts();

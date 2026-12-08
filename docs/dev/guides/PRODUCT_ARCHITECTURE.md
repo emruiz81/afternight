@@ -389,7 +389,10 @@ process already is:
   reference: a splitter's two panes are reparented, a row's two layouts are taken out and given widgets of their own,
   the preview's pane to the canvas and the controls into a body that scrolls. The main layout stays the process
   widget's layout - its old items hidden - and holds the page, and the preview layout goes on receiving the preview
-  view, so everything the framework reads through them still holds. Nothing is deleted.
+  view, so everything the framework reads through them still holds. Nothing is deleted. The view takes the whole
+  canvas: every layout from the pane's down to the preview layout gives up its margins and its spacing, which beside
+  the empty host the builders put above the preview would leave a band of the canvas along the view's edge, and
+  `PageLayoutCheck.h` holds every family's page to it.
 - **The column.** Beside the canvas, 360 px wide or 520 px for a wide process, 320 and 440 px in a window under
   1200 px wide: a slot for the shell's compact readout, the header (the category a shell names, the process's name with
   its description as the tooltip, Close), the toggles (the process's own preview checkbox, moved; Preview area and

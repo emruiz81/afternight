@@ -38,6 +38,7 @@
 #include <QMainWindow>
 #include <QMenu>
 #include <QPoint>
+#include <QRect>
 #include <QScrollArea>
 #include <QScrollBar>
 #include <QShortcut>
@@ -54,6 +55,7 @@
 
 #include <algorithm>
 #include <tuple>
+#include <utility>
 #include <vector>
 
 namespace
@@ -943,6 +945,47 @@ TEST(ProcessPageLayout, ARowIsArrangedAsASplitterIs)
     ASSERT_TRUE(settleProcess(*process));
     ASSERT_NE(process->previewView(), nullptr);
     EXPECT_TRUE(page->canvas()->isAncestorOf(process->previewView()));
+}
+
+// The preview takes the whole canvas however the window lays it out - a splitter, a row, the builders' splitter whose
+// pane holds an empty host above the preview at the pane's margins and the style's spacing, or a layout of the
+// preview's own inside that pane - so no band of the canvas lies along an edge of the view; and again once the preview
+// is off and on.
+TEST(ProcessPageLayout, ThePreviewTakesTheWholeCanvas)
+{
+    const std::vector<std::pair<const char*, TestProcessOptions>> shapes{
+        {"a splitter", TestProcessOptions{.preview = true}},
+        {"a row", TestProcessOptions{.preview = true, .row = true}},
+        {"the builders' splitter", TestProcessOptions{.preview = true, .builtSplitter = true}},
+        {"a nested preview in the builders' splitter",
+         TestProcessOptions{.preview = true, .builtSplitter = true, .nestedPreview = true}},
+    };
+    for (const auto& [shape, options] : shapes)
+    {
+        SCOPED_TRACE(shape);
+        PagedContext paged;
+        ASSERT_NE(paged.context, nullptr);
+        ViewHandle target = flatTarget(paged.context->engineSession(), 0.25f);
+        ProcessHandle process = showProcess(*target, options);
+        ProcessPageLayout* page = process->pageLayout();
+        ASSERT_NE(page, nullptr);
+        ASSERT_TRUE(settleProcess(*process));
+        for (const char* when : {"as opened", "off and on again"})
+        {
+            SCOPED_TRACE(when);
+            ImageViewControl* const preview = process->previewView();
+            ASSERT_NE(preview, nullptr);
+            const QRect shown(preview->mapTo(page->canvas(), QPoint(0, 0)), preview->size());
+            const QRect canvas = page->canvas()->rect();
+            EXPECT_EQ(shown, canvas) << "the view lies at " << shown.x() << ", " << shown.y() << ", " << shown.width()
+                                     << " x " << shown.height() << " in a canvas of " << canvas.width() << " x "
+                                     << canvas.height();
+            process->previewCheckbox->click();
+            ASSERT_TRUE(settleProcess(*process));
+            process->previewCheckbox->click();
+            ASSERT_TRUE(settleProcess(*process));
+        }
+    }
 }
 
 // The toggles row acts on the preview: Preview area draws the area as the view's own checkbox does, and Compare shows

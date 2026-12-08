@@ -574,6 +574,8 @@ sources Test_ControlsProcessFramework
     header   src/AfterNightControls/controls/ProcessExecution.h
     header   src/AfterNightControls/controls/ProgressDialogControl.h
     header   src/AfterNightControls/controls/ProgressDialogControlUiBuilder.h
+    header   src/AfterNightControls/controls/RTPreviewHistogramToolbar.h
+    header   src/AfterNightControls/controls/RTPreviewUiCommon.h
     header   src/AfterNightControls/controls/SequenceContainers.h
     header   src/AfterNightControls/controls/TopLevelProcessBaseControl.h
     header   src/AfterNightControls/controls/ProcessPresentation.h
@@ -651,6 +653,8 @@ sources Test_ImageProcessControl
     header   src/AfterNightControls/controls/ImageProcessControl.h
     header   src/AfterNightControls/controls/ImageRTPreviewControl.h
     header   src/AfterNightControls/controls/ImageViewCompanions.h
+    header   src/AfterNightControls/controls/RTPreviewHistogramToolbar.h
+    header   src/AfterNightControls/controls/RTPreviewUiCommon.h
     header   src/AfterNightControls/controls/ViewChrome.h
     header   src/AfterNightControls/controls/ImageViewControl.h
     header   src/AfterNightControls/controls/ImageViewControlListener.h
@@ -3866,6 +3870,8 @@ sources Test_ProcessesShared
     header   src/AfterNightControls/controls/ImageProcessControl.h
     header   src/AfterNightControls/controls/ImageRTPreviewControl.h
     header   src/AfterNightControls/controls/ImageViewCompanions.h
+    header   src/AfterNightControls/controls/RTPreviewHistogramToolbar.h
+    header   src/AfterNightControls/controls/RTPreviewUiCommon.h
     header   src/AfterNightControls/controls/ViewChrome.h
     header   src/AfterNightControls/controls/ImageViewControl.h
     header   src/AfterNightControls/controls/ImageViewControlListener.h
@@ -4542,6 +4548,8 @@ sources Test_ProcessesChannels
     header   src/AfterNightControls/controls/ImageProcessControl.h
     header   src/AfterNightControls/controls/ImageRTPreviewControl.h
     header   src/AfterNightControls/controls/ImageViewCompanions.h
+    header   src/AfterNightControls/controls/RTPreviewHistogramToolbar.h
+    header   src/AfterNightControls/controls/RTPreviewUiCommon.h
     header   src/AfterNightControls/controls/ViewChrome.h
     header   src/AfterNightControls/controls/ImageViewControl.h
     header   src/AfterNightControls/controls/ImageViewControlListener.h
@@ -4792,6 +4800,8 @@ sources Test_ProcessesColorTools
     header   src/AfterNightControls/controls/ImageProcessControl.h
     header   src/AfterNightControls/controls/ImageRTPreviewControl.h
     header   src/AfterNightControls/controls/ImageViewCompanions.h
+    header   src/AfterNightControls/controls/RTPreviewHistogramToolbar.h
+    header   src/AfterNightControls/controls/RTPreviewUiCommon.h
     header   src/AfterNightControls/controls/ViewChrome.h
     header   src/AfterNightControls/controls/ImageViewControl.h
     header   src/AfterNightControls/controls/ImageViewControlListener.h
@@ -4922,6 +4932,8 @@ sources Test_ProcessesPixelMath
     header   src/AfterNightControls/controls/ImageProcessControl.h
     header   src/AfterNightControls/controls/ImageRTPreviewControl.h
     header   src/AfterNightControls/controls/ImageViewCompanions.h
+    header   src/AfterNightControls/controls/RTPreviewHistogramToolbar.h
+    header   src/AfterNightControls/controls/RTPreviewUiCommon.h
     header   src/AfterNightControls/controls/ViewChrome.h
     header   src/AfterNightControls/controls/ImageViewControl.h
     header   src/AfterNightControls/controls/ImageViewControlListener.h
@@ -5050,6 +5062,8 @@ sources Test_ProcessesExternalTools
     header   src/AfterNightControls/controls/ImageProcessControl.h
     header   src/AfterNightControls/controls/ImageRTPreviewControl.h
     header   src/AfterNightControls/controls/ImageViewCompanions.h
+    header   src/AfterNightControls/controls/RTPreviewHistogramToolbar.h
+    header   src/AfterNightControls/controls/RTPreviewUiCommon.h
     header   src/AfterNightControls/controls/ViewChrome.h
     header   src/AfterNightControls/controls/ImageViewControl.h
     header   src/AfterNightControls/controls/ImageViewControlListener.h
@@ -5185,6 +5199,8 @@ sources Test_ProcessesPhotometric
     header   src/AfterNightControls/controls/ImageProcessControl.h
     header   src/AfterNightControls/controls/ImageRTPreviewControl.h
     header   src/AfterNightControls/controls/ImageViewCompanions.h
+    header   src/AfterNightControls/controls/RTPreviewHistogramToolbar.h
+    header   src/AfterNightControls/controls/RTPreviewUiCommon.h
     header   src/AfterNightControls/controls/ViewChrome.h
     header   src/AfterNightControls/controls/ImageViewControl.h
     header   src/AfterNightControls/controls/ImageViewControlListener.h
@@ -5454,6 +5470,8 @@ sources Test_ProcessesStarProfilers
     header   src/AfterNightControls/controls/ImageRTPreviewControl.h
     header   src/AfterNightControls/controls/ImageStarSelectionController.h
     header   src/AfterNightControls/controls/ImageViewCompanions.h
+    header   src/AfterNightControls/controls/RTPreviewHistogramToolbar.h
+    header   src/AfterNightControls/controls/RTPreviewUiCommon.h
     header   src/AfterNightControls/controls/ViewChrome.h
     header   src/AfterNightControls/controls/ImageViewControl.h
     header   src/AfterNightControls/controls/ImageViewControlListener.h
@@ -5585,6 +5603,8 @@ sources Test_ProcessesWorkflowTools
     header   src/AfterNightControls/controls/ImageRTPreviewControl.h
     header   src/AfterNightControls/controls/ImageStarSelectionController.h
     header   src/AfterNightControls/controls/ImageViewCompanions.h
+    header   src/AfterNightControls/controls/RTPreviewHistogramToolbar.h
+    header   src/AfterNightControls/controls/RTPreviewUiCommon.h
     header   src/AfterNightControls/controls/ViewChrome.h
     header   src/AfterNightControls/controls/ImageViewControl.h
     header   src/AfterNightControls/controls/ImageViewControlListener.h

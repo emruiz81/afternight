@@ -1088,8 +1088,10 @@ std::unique_ptr<an::ui::ProcessPageLayout> MultiscaleLinearProcess::makePageLayo
     }
 
     // What the preview shows is a row of the target's form, labelled: its Preview check box, which labels it in the
-    // window, goes to the page's toggles.
+    // window, goes to the page's toggles. The row they leave stays under the preview, in the canvas, and its spacer
+    // gives up the height it keeps there, or a band of the canvas would lie under the view.
     m_ui.previewLayout->removeWidget(m_ui.previewModeComboBox);
+    m_ui.previewSpacer->changeSize(0, 0, QSizePolicy::Expanding, QSizePolicy::Minimum);
     auto* const previewModeLabel =
         new QLabel(QCoreApplication::translate("MultiscaleLinearProcess", "Preview Mode"), m_ui.rightPanelWidget);
     previewModeLabel->setObjectName(QStringLiteral("previewModeLabel"));
