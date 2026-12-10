@@ -580,6 +580,27 @@ TEST(ColorTransformTest, OpacityIsNeitherInventedNorDiscardedAndOutOfGamutValues
     EXPECT_LT(roundTripError(an::ColorEncoding{}, srgbEncoded(), {-0.2, 0.5, 1.4}), 1e-12);
 }
 
+// A hue that is not finite has no sextant - a pixel with no colour reaches the conversion back from HSV with one,
+// handed to a channel scope's operation as a quiet NaN - and the conversion is defined for it in every hue
+// convention: it succeeds, and what it gives is not a colour.
+TEST(ColorTransformTest, AHueThatIsNotFiniteConvertsBackFromHsvToNoColour)
+{
+    for (const an::HueConvention convention : {an::HueConvention::TurnFraction, an::HueConvention::Degrees})
+    {
+        an::ColorEncoding hsv = schemaEncoding(an::ChannelSchema::Hsv);
+        hsv.hue = convention;
+        const an::Result<an::ColorConversionPlan> toRgb = an::planColorConversion(hsv, an::ColorEncoding{});
+        ASSERT_TRUE(toRgb.hasValue()) << toRgb.status().message();
+        for (const double hue : {std::numeric_limits<double>::quiet_NaN(), std::numeric_limits<double>::infinity(),
+                                 -std::numeric_limits<double>::infinity()})
+        {
+            const std::array<double, 3u> rgb = convert(*toRgb, {hue, 0.5, 0.8});
+            EXPECT_TRUE(std::isnan(rgb[0]) || std::isnan(rgb[1]) || std::isnan(rgb[2]))
+                << "hue " << hue << " came back as " << rgb[0] << ", " << rgb[1] << ", " << rgb[2];
+        }
+    }
+}
+
 TEST(ColorTransformTest, AConversionRedescribesTheImageItConverted)
 {
     const std::optional<an::ImageExtent> extent = an::ImageExtent::create(8u, 4u, 3u, an::defaultEngineLimits());
