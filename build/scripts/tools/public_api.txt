@@ -1,4 +1,4 @@
-version 4.0.1 8
+version 4.1.0 8
 joining 2
 api engine Algorithms/Astrometry/AstrometryHints.h an [[nodiscard]] AFTERNIGHTENGINE_API OpticalHints readOpticalHints(std::span<const CodecCard> cards) noexcept
 api engine Algorithms/Astrometry/AstrometryHints.h an [[nodiscard]] AFTERNIGHTENGINE_API PointingKeywords pointingCardKeywords(PointingCards cards) noexcept
@@ -943,6 +943,7 @@ api engine Algorithms/Stacking/StackExecutor.h an::ResidentStackFrameSource [[no
 api engine Algorithms/Stacking/StackExecutor.h an::ResidentStackFrameSource [[nodiscard]] AFTERNIGHTENGINE_API std::uint32_t frameCount() const noexcept
 api engine Algorithms/Stacking/StackExecutor.h an::ResidentStackFrameSource [[nodiscard]] static AFTERNIGHTENGINE_API Result<ResidentStackFrameSource> create(std::span<const StackSourceBand> frames, StackSourceAccess access = StackSourceAccess::WholeFrame)
 api engine Algorithms/Stacking/StackExecutor.h an::ResidentStackFrameSource public: AFTERNIGHTENGINE_API ~ResidentStackFrameSource() override
+api engine Algorithms/Stacking/StackExecutor.h an::StackOutputSink public: virtual AFTERNIGHTENGINE_API ~StackOutputSink()
 api engine Algorithms/Stacking/StackFrameSource.h an [[nodiscard]] AFTERNIGHTENGINE_API const char* stackSourceAccessName(StackSourceAccess access) noexcept
 api engine Algorithms/Stacking/StackFrameWeighting.h an [[nodiscard]] AFTERNIGHTENGINE_API Result<StackFrameWeightingResult> computeStackFrameWeights(const ExecutionContext& execution, const StackModel& model, std::span<const StackFrameMeasurement> measurements, std::span<double> frameWeights)
 api engine Algorithms/Stacking/StackFrameWeighting.h an [[nodiscard]] AFTERNIGHTENGINE_API Status checkStackFrameWeights(const StackModel& model, const StackFrameWeights& weights)
@@ -2160,7 +2161,7 @@ header engine Algorithms/Stacking/PhotometricWeighting.h eca53f79f5f5965d
 header engine Algorithms/Stacking/StackAccumulatorRules.h 21d24437552cb7e6
 header engine Algorithms/Stacking/StackAccumulators.h 8b57115ae3fb5d35
 header engine Algorithms/Stacking/StackCombination.h 3491a2ac63437260
-header engine Algorithms/Stacking/StackExecutor.h 70268df8c7cbe773
+header engine Algorithms/Stacking/StackExecutor.h 7a288b05c52cd7f2
 header engine Algorithms/Stacking/StackFrameSource.h 4c9fb4ed688d48f6
 header engine Algorithms/Stacking/StackFrameWeighting.h 732ac2a7bfd32c30
 header engine Algorithms/Stacking/StackMemoryRules.h 1d6e5db3537a3bab
@@ -2209,7 +2210,7 @@ header engine Core/ImageLayout.h 19a9142333de7498
 header engine Core/LibraryInfo.h 1bfecceb973c07f1
 header engine Core/Result.h e0327ad962e10e4b
 header engine Core/Status.h a843439f21221219
-header engine Core/Version.h 35dac4883cae028e
+header engine Core/Version.h bfa9eed7adbb369d
 header engine IO/ArtifactIdentity.h 66c96b929d36b24e
 header engine IO/AviSequence.h 595917f483188e5e
 header engine IO/CodecCapabilities.h daadf4c45a2db525

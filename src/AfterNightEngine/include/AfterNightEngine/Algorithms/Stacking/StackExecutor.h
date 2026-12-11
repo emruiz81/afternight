@@ -241,7 +241,11 @@ class AFTERNIGHTENGINE_INTERFACE StackOutputSink
 {
 public:
     /// Releases whatever the sink holds; must not throw.
-    virtual ~StackOutputSink() = default;
+    ///
+    /// Defined in the library rather than inline, because no type of the library implements the sink: under the
+    /// Itanium ABI a class's vtable and type information are emitted where its first virtual function that is not
+    /// inline is defined, so this definition is what makes them the library's.
+    virtual AFTERNIGHTENGINE_API ~StackOutputSink();
 
     /// Takes one finished tile.
     ///

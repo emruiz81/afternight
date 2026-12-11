@@ -214,6 +214,9 @@ static_assert(alignof(std::span<std::byte>) <= kStackFrameCounterBytes, "a slice
 
 } // namespace
 
+// Defined here so the sink's vtable and type information are this library's, as every interface type's are.
+StackOutputSink::~StackOutputSink() = default;
+
 Result<StackResult> executeStack(const EngineContext& engine, const ExecutionContext& execution,
                                  const StackModel& model, StackFrameSource& source, const StackSourceContract& contract,
                                  const StackExecutionRequest& request, const StackExecutionOutputs& outputs)

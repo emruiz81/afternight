@@ -27,6 +27,7 @@ python build/scripts/tools/check_budgets.py check
 python build/scripts/tools/check_build_graph.py
 python build/scripts/tools/check_header_architecture.py
 python build/scripts/tools/check_public_api.py
+python build/scripts/tools/check_public_api.py --binaries bin/<toolchain>/<configuration>
 python build/scripts/tools/check_installer_payload.py
 python build/scripts/tools/render_installer_artwork.py --check
 python build/scripts/tools/check_deployed_runtimes.py --binaries bin/<toolchain>/<configuration>
@@ -52,12 +53,15 @@ python build/scripts/tools/product_measurement.py check
 python build/scripts/tools/check_shell_capabilities.py --require-shell observatory
 ```
 
-Every check in that list but three answers from a checkout alone. `check_build_graph.py` and
+Every check in that list but four answers from a checkout alone. `check_build_graph.py` and
 `consumer_targets.py` read the projects `01-create_project_files` generates, and refuse to answer when no
 generated tree is newer than the Premake definitions, the target registry and `isolated_sources.txt`.
 `check_deployed_runtimes.py` answers from a built and deployed tree instead, so it is run once per configuration
 after the deployment step and its counts are recorded; a directory that was never deployed is reported rather than
-read as clean.
+read as clean. `check_public_api.py --binaries` reads a built tree too: what the engine's libraries export against
+what its headers declare exported, in both directions, through an `llvm-readobj` - `--binary-tool <path>` names
+one that is not on `PATH`, as Ubuntu's versioned `llvm-readobj-<major>` is not. Run it after a change to a
+published header; a declaration no symbol backs is a link error only in the first program outside the engine.
 
 `check_budgets.py check` measures compile time with a C++ compiler and compares it with the host's recorded
 baselines, so on a machine with none on `PATH` - this Windows host among them - it needs both
