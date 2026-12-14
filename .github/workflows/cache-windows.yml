@@ -18,6 +18,9 @@ on:
       openfits_key:
         description: 'The key the OpenFITS build is cached under'
         value: ${{ jobs.cache.outputs.openfits_key }}
+      kddockwidgets_key:
+        description: 'The key the KDDockWidgets build is cached under'
+        value: ${{ jobs.cache.outputs.kddockwidgets_key }}
   workflow_dispatch:
     inputs:
       variant:
@@ -63,6 +66,7 @@ jobs:
       vcpkg_key: ${{ steps.vcpkg-key.outputs.key }}
       openxisf_key: ${{ steps.vcpkg-key.outputs.openxisf }}
       openfits_key: ${{ steps.vcpkg-key.outputs.openfits }}
+      kddockwidgets_key: ${{ steps.vcpkg-key.outputs.kddockwidgets }}
 
     steps:
       - name: Checkout repository
@@ -78,7 +82,8 @@ jobs:
       # install scripts and the overlay ports and triplets, so the key is made of exactly those: a change to any of
       # them installs afresh instead of restoring a tree that no longer matches the scripts. OpenXISF and OpenFITS are
       # each built by a script, which pins the release, against the ports the vcpkg key names, so each key is its
-      # script's and that one.
+      # script's and that one. KDDockWidgets is built by the image's compiler from the submodule's commit, by the step
+      # below: its key names the commit, and its last part moves when that step does.
       - name: Compute the vcpkg cache key
         id: vcpkg-key
         shell: bash
@@ -88,6 +93,7 @@ jobs:
             echo "key=$key"
             echo "openxisf=openxisf-release-${{ hashFiles('build/scripts/msvc/_build_openxisf.bat') }}-$key"
             echo "openfits=openfits-release-${{ hashFiles('build/scripts/msvc/_build_openfits.bat') }}-$key"
+            echo "kddockwidgets=kddockwidgets-${ImageOS}-release-${QT_VERSION}-$(git rev-parse HEAD:kddockwidgets)-v5"
           } >> "$GITHUB_OUTPUT"
 
       - name: Restore vcpkg installed packages cache
@@ -256,7 +262,7 @@ jobs:
         uses: actions/cache/restore@v5
         with:
           path: kddockwidgets/build-msvc-install
-          key: kddockwidgets-windows-release-${{ env.QT_VERSION }}-${{ hashFiles('kddockwidgets/CMakeLists.txt') }}-v4
+          key: ${{ steps.vcpkg-key.outputs.kddockwidgets }}
 
       - name: Build KDDockWidgets (release-only)
         if: steps.cache-kddockwidgets.outputs.cache-hit != 'true'
@@ -288,4 +294,4 @@ jobs:
         uses: actions/cache/save@v5
         with:
           path: kddockwidgets/build-msvc-install
-          key: kddockwidgets-windows-release-${{ env.QT_VERSION }}-${{ hashFiles('kddockwidgets/CMakeLists.txt') }}-v4
+          key: ${{ steps.vcpkg-key.outputs.kddockwidgets }}

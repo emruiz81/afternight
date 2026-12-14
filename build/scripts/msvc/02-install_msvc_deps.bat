@@ -23,9 +23,11 @@ call bootstrap-vcpkg.bat -disableMetrics
 
 vcpkg install libpng --triplet=%AFTERNIGHT_VCPKG_TRIPLET% --vcpkg-root=.\ || exit /b 1
 vcpkg install tbb[hwloc] --triplet=%AFTERNIGHT_VCPKG_TRIPLET% --vcpkg-root=.\ || exit /b 1
-REM FFmpeg and Expat come from overlay ports that pin a newer upstream release than this vcpkg checkout
-REM carries: the pinned ones are inside published advisories for code the engine reaches from a file.
-REM --recurse rebuilds what is already installed against them. See each overlay's README.
+REM FFmpeg, Expat and LibRaw come from overlay ports that pin a newer upstream release than this vcpkg checkout
+REM carries, or repairs no release carries yet: the pinned ones are inside published advisories for code the
+REM engine reaches from a file. FFmpeg's libvpx and x264 come from overlays too, and amd-amf pins the AMF headers
+REM archive AMD re-published after this checkout. --recurse rebuilds what is already installed against them. See
+REM each overlay's README.
 vcpkg install ffmpeg[aom,avcodec,avdevice,avfilter,avformat,swresample,swscale,webp,x264,x265,vpx,nvcodec,qsv,amf] --triplet=%AFTERNIGHT_VCPKG_TRIPLET% --vcpkg-root=.\ --overlay-ports=..\build\vcpkg\overlay-ports --recurse || exit /b 1
 vcpkg install libjpeg-turbo[jpeg8] --triplet=%AFTERNIGHT_VCPKG_TRIPLET% --vcpkg-root=.\ || exit /b 1
 vcpkg install liblzma --triplet=%AFTERNIGHT_VCPKG_TRIPLET% --vcpkg-root=.\ || exit /b 1

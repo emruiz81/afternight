@@ -1,9 +1,10 @@
 vcpkg_from_github(
     OUT_SOURCE_PATH SOURCE_PATH
     REPO LibRaw/LibRaw
-    REF 0.22.1
-    SHA512 123050ea30366ada37b40e0aee84453f71f10a5e5e39261a1d16b96dc395f85a9ecdfd043d51b4c347a67546affdfa7ca84c10fa84d73b9b4070c074f1d301e8
-    PATCHES 0001-private-bridge.patch 0002-zero-jpeg-difference.patch 0003-canon-sraw-scaling.patch
+    REF 0.22.3
+    SHA512 a9453f8cff55302926c11c47ba7c8d04d81023bbbcad145551d2c0cc601de7eea8218d00a073e6b9ece845d3420897a2272a34fabf55f5b821183eaa7f66b3ef
+    PATCHES "${CMAKE_CURRENT_LIST_DIR}/../libraw/upstream-86c4d21b-cr3-plane-output-bound.patch" "${CMAKE_CURRENT_LIST_DIR}/../libraw/upstream-42f89c16-cr3-plane-buffer-items.patch" "${CMAKE_CURRENT_LIST_DIR}/../libraw/upstream-491ad238-cr3-sample-table-check.patch" "${CMAKE_CURRENT_LIST_DIR}/../libraw/upstream-d270dbf5-sony-ycc-huffman-index.patch" "${CMAKE_CURRENT_LIST_DIR}/../libraw/upstream-b41cbbd6-tiff-newsubfiletype-type.patch"
+            0001-private-bridge.patch 0002-zero-jpeg-difference.patch 0003-canon-sraw-scaling.patch
 )
 vcpkg_from_github(
     OUT_SOURCE_PATH CMAKE_SOURCE
@@ -28,5 +29,8 @@ file(REMOVE_RECURSE "${CURRENT_PACKAGES_DIR}/debug/include" "${CURRENT_PACKAGES_
 file(INSTALL "${SOURCE_PATH}/" DESTINATION "${CURRENT_PACKAGES_DIR}/share/${PORT}/source")
 foreach(RECIPE AnRawBackend.cpp AnRawBackend.h CMakeLists.txt README.md 0001-private-bridge.patch 0002-zero-jpeg-difference.patch 0003-canon-sraw-scaling.patch dependencies.patch)
     file(INSTALL "${CMAKE_CURRENT_LIST_DIR}/${RECIPE}" DESTINATION "${CURRENT_PACKAGES_DIR}/share/${PORT}/recipe")
+endforeach()
+foreach(RECIPE upstream-86c4d21b-cr3-plane-output-bound.patch upstream-42f89c16-cr3-plane-buffer-items.patch upstream-491ad238-cr3-sample-table-check.patch upstream-d270dbf5-sony-ycc-huffman-index.patch upstream-b41cbbd6-tiff-newsubfiletype-type.patch)
+    file(INSTALL "${CMAKE_CURRENT_LIST_DIR}/../libraw/${RECIPE}" DESTINATION "${CURRENT_PACKAGES_DIR}/share/${PORT}/recipe")
 endforeach()
 vcpkg_install_copyright(FILE_LIST "${SOURCE_PATH}/COPYRIGHT" "${SOURCE_PATH}/LICENSE.LGPL" "${SOURCE_PATH}/LICENSE.CDDL")

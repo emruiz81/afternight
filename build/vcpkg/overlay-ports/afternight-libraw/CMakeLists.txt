@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.25)
-project(AfterNightLibRaw VERSION 0.22.1 LANGUAGES C CXX)
+project(AfterNightLibRaw VERSION 0.22.3 LANGUAGES C CXX)
 include(GNUInstallDirs)
 find_package(AfterNightRawSpeed CONFIG REQUIRED)
 set(CMAKE_POSITION_INDEPENDENT_CODE ON)

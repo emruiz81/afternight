@@ -45,15 +45,15 @@ xcopy /Y ..\..\..\vcpkg\installed\%AFTERNIGHT_VCPKG_TRIPLET%\bin\brotlidec.dll .
 xcopy /Y ..\..\..\vcpkg\installed\%AFTERNIGHT_VCPKG_TRIPLET%\bin\brotlicommon.dll ..\..\..\bin\%AFTERNIGHT_BIN_TREE%\release\ || exit /b 1
 xcopy /Y ..\..\..\vcpkg\installed\%AFTERNIGHT_VCPKG_TRIPLET%\bin\z.dll ..\..\..\bin\%AFTERNIGHT_BIN_TREE%\release\ || exit /b 1
 xcopy /Y ..\..\..\vcpkg\installed\%AFTERNIGHT_VCPKG_TRIPLET%\bin\libpng16.dll ..\..\..\bin\%AFTERNIGHT_BIN_TREE%\release\ || exit /b 1
-xcopy /Y ..\..\..\vcpkg\installed\%AFTERNIGHT_VCPKG_TRIPLET%\bin\avcodec-62.dll ..\..\..\bin\%AFTERNIGHT_BIN_TREE%\release\ || exit /b 1
-xcopy /Y ..\..\..\vcpkg\installed\%AFTERNIGHT_VCPKG_TRIPLET%\bin\avutil-60.dll ..\..\..\bin\%AFTERNIGHT_BIN_TREE%\release\ || exit /b 1
-xcopy /Y ..\..\..\vcpkg\installed\%AFTERNIGHT_VCPKG_TRIPLET%\bin\avformat-62.dll ..\..\..\bin\%AFTERNIGHT_BIN_TREE%\release\ || exit /b 1
-xcopy /Y ..\..\..\vcpkg\installed\%AFTERNIGHT_VCPKG_TRIPLET%\bin\swscale-9.dll ..\..\..\bin\%AFTERNIGHT_BIN_TREE%\release\ || exit /b 1
+xcopy /Y ..\..\..\vcpkg\installed\%AFTERNIGHT_VCPKG_TRIPLET%\bin\avcodec-63.dll ..\..\..\bin\%AFTERNIGHT_BIN_TREE%\release\ || exit /b 1
+xcopy /Y ..\..\..\vcpkg\installed\%AFTERNIGHT_VCPKG_TRIPLET%\bin\avutil-61.dll ..\..\..\bin\%AFTERNIGHT_BIN_TREE%\release\ || exit /b 1
+xcopy /Y ..\..\..\vcpkg\installed\%AFTERNIGHT_VCPKG_TRIPLET%\bin\avformat-63.dll ..\..\..\bin\%AFTERNIGHT_BIN_TREE%\release\ || exit /b 1
+xcopy /Y ..\..\..\vcpkg\installed\%AFTERNIGHT_VCPKG_TRIPLET%\bin\swscale-10.dll ..\..\..\bin\%AFTERNIGHT_BIN_TREE%\release\ || exit /b 1
 xcopy /Y ..\..\..\vcpkg\installed\%AFTERNIGHT_VCPKG_TRIPLET%\bin\libx265.dll ..\..\..\bin\%AFTERNIGHT_BIN_TREE%\release\ || exit /b 1
-xcopy /Y ..\..\..\vcpkg\installed\%AFTERNIGHT_VCPKG_TRIPLET%\bin\libx264-164.dll ..\..\..\bin\%AFTERNIGHT_BIN_TREE%\release\ || exit /b 1
+xcopy /Y ..\..\..\vcpkg\installed\%AFTERNIGHT_VCPKG_TRIPLET%\bin\libx264-165.dll ..\..\..\bin\%AFTERNIGHT_BIN_TREE%\release\ || exit /b 1
 xcopy /Y ..\..\..\vcpkg\installed\%AFTERNIGHT_VCPKG_TRIPLET%\bin\aom.dll ..\..\..\bin\%AFTERNIGHT_BIN_TREE%\release\ || exit /b 1
 xcopy /Y ..\..\..\vcpkg\installed\%AFTERNIGHT_VCPKG_TRIPLET%\bin\libwebpmux.dll ..\..\..\bin\%AFTERNIGHT_BIN_TREE%\release\ || exit /b 1
-xcopy /Y ..\..\..\vcpkg\installed\%AFTERNIGHT_VCPKG_TRIPLET%\bin\swresample-6.dll ..\..\..\bin\%AFTERNIGHT_BIN_TREE%\release\ || exit /b 1
+xcopy /Y ..\..\..\vcpkg\installed\%AFTERNIGHT_VCPKG_TRIPLET%\bin\swresample-7.dll ..\..\..\bin\%AFTERNIGHT_BIN_TREE%\release\ || exit /b 1
 xcopy /Y ..\..\..\vcpkg\installed\%AFTERNIGHT_VCPKG_TRIPLET%\bin\libvpl.dll ..\..\..\bin\%AFTERNIGHT_BIN_TREE%\release\ || exit /b 1
 
 echo ****************Deploying crashpad_handler****************

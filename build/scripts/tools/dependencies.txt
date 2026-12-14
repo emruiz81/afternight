@@ -179,7 +179,7 @@ library libpng
     role        Reads and writes the PNG container behind the PNG codec.
     kind        packaged
     linkage     shared
-    version     1.6.58 on Windows; the nominated Linux host's libpng-dev
+    version     1.6.59 on Windows; the nominated Linux host's libpng-dev
     source      vcpkg port `libpng` on Windows; the distribution's libpng-dev on Linux
     upstream    http://www.libpng.org/pub/png/libpng.html
     license     libpng-2.0 (PNG Reference Library License version 2)
@@ -216,15 +216,18 @@ library libraw
     role        Decodes camera RAW containers behind the RAW codec.
     kind        packaged
     linkage     shared on Windows, static on Linux
-    version     0.22.1 in both ports: the stock `libraw` port, and the private `afternight-libraw` port a
-                tree generated with AFTERNIGHT_RAWSPEED uses instead
+    version     0.22.3 in both ports, each with five commits of LibRaw's master branch: the stock `libraw` port,
+                and the private `afternight-libraw` port a tree generated with AFTERNIGHT_RAWSPEED uses instead
     source      vcpkg port `libraw[dng-lossy,x3f]` through build/vcpkg/overlay-ports/libraw by default; the
-                private `afternight-libraw` port, which is that release with three recorded patches and a
-                reentrant boundary, in the RawSpeed configuration
+                private `afternight-libraw` port, which is that release and those commits with three recorded
+                patches and a reentrant boundary, in the RawSpeed configuration
     upstream    https://www.libraw.org
-    license     LGPL-2.1-only OR CDDL-1.0; copyright 2008-2025 LibRaw LLC
-    security    Upstream releases at libraw.org; both ports pin the same upstream release, and
-                build/vcpkg/overlay-ports/afternight-libraw carries the patches this repository applies to it
+    license     LGPL-2.1-only OR CDDL-1.0; copyright 2008-2025 LibRaw LLC. The X3F decoder the `x3f` feature
+                builds carries Roland Karlsson's BSD-3-Clause licence
+    security    Upstream releases at libraw.org and LibRaw's master branch, whose repairs reach a release
+                months later: build/vcpkg/overlay-ports/libraw carries the master commits both ports apply,
+                and build/vcpkg/overlay-ports/afternight-libraw the patches this repository adds to the private
+                one
     build       build/scripts/msvc/02-install_msvc_deps.bat and build/scripts/msvc/install_raw_deps.bat;
                 build/scripts/linux/02-install_linux_deps.sh and build/scripts/linux/install_raw_deps.sh
     deploy      build/scripts/msvc/04a-deploy_deps_release.bat copies raw_r.dll, and
@@ -271,7 +274,7 @@ library exiv2
     role        Reads and writes the Exif and XMP blocks the raster codecs carry.
     kind        packaged
     linkage     shared on Windows, static on Linux
-    version     0.28.8 on both platforms
+    version     0.28.9 on both platforms
     source      vcpkg port `exiv2[bmff,nls,png,xmp]` on Windows and `exiv2[bmff,png,xmp]` on Linux; Linux
                 omits only the command-line tools' translated messages and links the library plus its XML
                 closure as position-independent static archives
@@ -354,10 +357,10 @@ library ffmpeg
     role        Decodes and encodes the video containers behind the video sequence source and sinks.
     kind        packaged
     linkage     shared on Windows, static on Linux
-    version     8.1.3 on both platforms
+    version     9.0.3 on both platforms
     source      vcpkg port `ffmpeg[aom,avcodec,avdevice,avfilter,avformat,swresample,swscale,webp,x264,x265,vpx,nvcodec,qsv,amf]`
                 on Windows, taken from build/vcpkg/overlay-ports/ffmpeg because the pinned vcpkg checkout
-                carries 8.1.2, which is inside advisories for code this engine reaches from a file; Linux uses
+                carries 9.0.2, which is inside advisories for code this engine reaches from a file; Linux uses
                 that overlay's `ffmpeg[core,avcodec,avformat,swresample,swscale,vpx,x264,x265]` port as
                 position-independent static archives
     upstream    https://ffmpeg.org
@@ -368,10 +371,10 @@ library ffmpeg
                 checker refuses an engine include from the protocol library
     security    Upstream releases and security advisories at ffmpeg.org, and the distribution's advisories
     build       build/scripts/msvc/02-install_msvc_deps.bat, build/scripts/linux/02-install_linux_deps.sh
-    deploy      build/scripts/msvc/04a-deploy_deps_release.bat copies avcodec-62.dll, avformat-62.dll,
-                avutil-60.dll and swscale-9.dll; the Linux archives are inside the engine and its dynamic
+    deploy      build/scripts/msvc/04a-deploy_deps_release.bat copies avcodec-63.dll, avformat-63.dll,
+                avutil-61.dll and swscale-10.dll; the Linux archives are inside the engine and its dynamic
                 symbol table excludes them
-    artifacts   avcodec-62.dll, avformat-62.dll, avutil-60.dll, swscale-9.dll
+    artifacts   avcodec-63.dll, avformat-63.dll, avutil-61.dll, swscale-10.dll
     boundary    include group `ffmpeg`, allowed below the io/sequences/ffmpeg directory alone, so an FFmpeg
                 type cannot reach another format adapter, the sequence handles or any published header
     targets     AfterNightEngine, Test_EngineImage, AfterNightEngineBench
@@ -395,7 +398,8 @@ library libvpx
                 port's `vpx` feature on both platforms; 1.16.0 was rejected at the Linux safety gate because
                 it predates the upstream repair for CVE-2026-2447
     upstream    https://chromium.googlesource.com/webm/libvpx/
-    license     BSD-3-Clause; copyright 2010 The WebM project authors
+    license     BSD-3-Clause; copyright 2010 The WebM project authors. The x86inc assembly macros it assembles
+                on x86 and x64 (third_party/x86inc) are ISC
     security    NVD and upstream releases; the static archive is part of the engine rather than a loaded module
     build       pulled in by FFmpeg from build/scripts/msvc/02-install_msvc_deps.bat and
                 build/scripts/linux/02-install_linux_deps.sh
@@ -409,7 +413,7 @@ library x264
     role        The H.264 software encoder selected by the video sink through FFmpeg.
     kind        transitive
     linkage     shared on Windows, static on Linux
-    version     0.164.3108
+    version     0.165.3222
     source      vcpkg port `x264[asm,gpl]`, patched by build/vcpkg/overlay-ports/x264 - its AVX-512 macroblock-tree
                 pass read past a row - and pulled in by the FFmpeg port's `x264` feature
     upstream    https://code.videolan.org/videolan/x264
@@ -417,9 +421,9 @@ library x264
     security    NVD and upstream commits
     build       pulled in by FFmpeg from build/scripts/msvc/02-install_msvc_deps.bat and
                 build/scripts/linux/02-install_linux_deps.sh
-    deploy      build/scripts/msvc/04a-deploy_deps_release.bat copies libx264-164.dll; the Linux archive is
+    deploy      build/scripts/msvc/04a-deploy_deps_release.bat copies libx264-165.dll; the Linux archive is
                 inside the engine and excluded from its dynamic symbol table
-    artifacts   libx264-164.dll
+    artifacts   libx264-165.dll
     boundary    none: no source of this engine includes it; FFmpeg owns the encoder boundary
     targets     AfterNightEngine, Test_EngineImage
     links       x264
@@ -428,7 +432,7 @@ library x265
     role        The H.265 software encoder selected by the video sink through FFmpeg.
     kind        transitive
     linkage     shared on Windows, static on Linux
-    version     4.2
+    version     4.3
     source      vcpkg port `x265`, pulled in by the FFmpeg port's `x265` feature
     upstream    https://bitbucket.org/multicoreware/x265_git/
     license     GPL-2.0-or-later; copyright the x265 project authors
@@ -465,7 +469,7 @@ library expat
     role        Parses the XMP XML that Exiv2 extracts from raster metadata.
     kind        transitive
     linkage     shared on Windows, static on Linux
-    version     2.8.5
+    version     2.11.0
     source      vcpkg port `expat`, pinned by build/vcpkg/overlay-ports/expat and pulled in by Exiv2
     upstream    https://libexpat.github.io
     license     MIT
@@ -683,7 +687,7 @@ library gtest
     role        The test framework every direct engine suite links; no engine, adapter or backend does.
     kind        packaged
     linkage     static
-    version     1.17.0 on Windows; the nominated Linux host's libgtest-dev
+    version     1.18.0 on Windows; the nominated Linux host's libgtest-dev
     source      vcpkg port `gtest` on Windows; the distribution's libgtest-dev on Linux
     upstream    https://github.com/google/googletest
     license     BSD-3-Clause; copyright 2008 Google Inc.
@@ -700,7 +704,7 @@ library opencv4
                 computes itself that OpenCV also provides.
     kind        packaged
     linkage     shared
-    version     4.12.0 on Windows; the nominated Linux host's libopencv-dev
+    version     4.14.0 on Windows; the nominated Linux host's libopencv-dev
     source      vcpkg port `opencv4[dnn,eigen,ipp,jpeg,nonfree,openexr,png,tbb,tiff,webp]` on Windows; the
                 distribution's libopencv-dev on Linux
     upstream    https://opencv.org

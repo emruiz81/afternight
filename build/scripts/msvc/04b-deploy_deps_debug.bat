@@ -42,15 +42,15 @@ xcopy /Y ..\..\..\vcpkg\installed\x64-windows\debug\bin\brotlicommon.dll ..\..\.
 xcopy /Y ..\..\..\vcpkg\installed\x64-windows\debug\bin\zd.dll ..\..\..\bin\%AFTERNIGHT_BIN_TREE%\debug\ || exit /b 1
 xcopy /Y ..\..\..\vcpkg\installed\x64-windows\bin\z.dll ..\..\..\bin\%AFTERNIGHT_BIN_TREE%\debug\ || exit /b 1
 xcopy /Y ..\..\..\vcpkg\installed\x64-windows\debug\bin\libpng16d.dll ..\..\..\bin\%AFTERNIGHT_BIN_TREE%\debug\ || exit /b 1
-xcopy /Y ..\..\..\vcpkg\installed\x64-windows\debug\bin\avcodec-62.dll ..\..\..\bin\%AFTERNIGHT_BIN_TREE%\debug\ || exit /b 1
-xcopy /Y ..\..\..\vcpkg\installed\x64-windows\debug\bin\avutil-60.dll ..\..\..\bin\%AFTERNIGHT_BIN_TREE%\debug\ || exit /b 1
-xcopy /Y ..\..\..\vcpkg\installed\x64-windows\debug\bin\avformat-62.dll ..\..\..\bin\%AFTERNIGHT_BIN_TREE%\debug\ || exit /b 1
-xcopy /Y ..\..\..\vcpkg\installed\x64-windows\debug\bin\swscale-9.dll ..\..\..\bin\%AFTERNIGHT_BIN_TREE%\debug\ || exit /b 1
+xcopy /Y ..\..\..\vcpkg\installed\x64-windows\debug\bin\avcodec-63.dll ..\..\..\bin\%AFTERNIGHT_BIN_TREE%\debug\ || exit /b 1
+xcopy /Y ..\..\..\vcpkg\installed\x64-windows\debug\bin\avutil-61.dll ..\..\..\bin\%AFTERNIGHT_BIN_TREE%\debug\ || exit /b 1
+xcopy /Y ..\..\..\vcpkg\installed\x64-windows\debug\bin\avformat-63.dll ..\..\..\bin\%AFTERNIGHT_BIN_TREE%\debug\ || exit /b 1
+xcopy /Y ..\..\..\vcpkg\installed\x64-windows\debug\bin\swscale-10.dll ..\..\..\bin\%AFTERNIGHT_BIN_TREE%\debug\ || exit /b 1
 xcopy /Y ..\..\..\vcpkg\installed\x64-windows\debug\bin\libx265.dll ..\..\..\bin\%AFTERNIGHT_BIN_TREE%\debug\ || exit /b 1
-xcopy /Y ..\..\..\vcpkg\installed\x64-windows\debug\bin\libx264-164.dll ..\..\..\bin\%AFTERNIGHT_BIN_TREE%\debug\ || exit /b 1
+xcopy /Y ..\..\..\vcpkg\installed\x64-windows\debug\bin\libx264-165.dll ..\..\..\bin\%AFTERNIGHT_BIN_TREE%\debug\ || exit /b 1
 xcopy /Y ..\..\..\vcpkg\installed\x64-windows\debug\bin\aom.dll ..\..\..\bin\%AFTERNIGHT_BIN_TREE%\debug\ || exit /b 1
 xcopy /Y ..\..\..\vcpkg\installed\x64-windows\debug\bin\libwebpmux.dll ..\..\..\bin\%AFTERNIGHT_BIN_TREE%\debug\ || exit /b 1
-xcopy /Y ..\..\..\vcpkg\installed\x64-windows\debug\bin\swresample-6.dll ..\..\..\bin\%AFTERNIGHT_BIN_TREE%\debug\ || exit /b 1
+xcopy /Y ..\..\..\vcpkg\installed\x64-windows\debug\bin\swresample-7.dll ..\..\..\bin\%AFTERNIGHT_BIN_TREE%\debug\ || exit /b 1
 xcopy /Y ..\..\..\vcpkg\installed\x64-windows\debug\bin\libvpld.dll ..\..\..\bin\%AFTERNIGHT_BIN_TREE%\debug\ || exit /b 1
 
 echo ****************Deploying crashpad_handler****************

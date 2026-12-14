@@ -166,7 +166,7 @@ jobs:
         uses: actions/cache/restore@v5
         with:
           path: kddockwidgets/build-msvc-install
-          key: kddockwidgets-windows-release-${{ env.QT_VERSION }}-${{ hashFiles('kddockwidgets/CMakeLists.txt') }}-v4
+          key: ${{ needs.prepare-cache.outputs.kddockwidgets_key }}
           fail-on-cache-miss: true
 
       - name: Restore OpenXISF cache
