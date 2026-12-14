@@ -66,7 +66,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-import check_build_graph as build_graph  # noqa: E402
+import build_graph  # noqa: E402
 import consumer_source  # noqa: E402
 
 REPO_ROOT = pathlib.Path(__file__).resolve().parents[3]

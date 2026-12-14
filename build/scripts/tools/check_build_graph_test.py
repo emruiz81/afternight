@@ -1567,52 +1567,6 @@ class InstructionSetTests(unittest.TestCase):
                                     ('the whole project', '-fPIC')]})
         self.assertEqual(graph.check_instruction_sets(space), [])
 
-    def test_a_generated_visual_studio_project_reports_both_scopes(self):
-        root = tempfile.mkdtemp(prefix='an-graph-isa-')
-        self.addCleanup(shutil.rmtree, root, True)
-        path = os.path.join(root, 'P.vcxproj')
-        with open(path, 'w', encoding='utf-8') as handle:
-            handle.write(
-                '<?xml version="1.0" encoding="utf-8"?>\n'
-                '<Project xmlns="http://schemas.microsoft.com/developer/msbuild/2003">\n'
-                '  <ItemDefinitionGroup>\n'
-                '    <ClCompile>\n'
-                '      <AdditionalOptions>/arch:AVX2 %(AdditionalOptions)</AdditionalOptions>\n'
-                '      <EnableEnhancedInstructionSet>AdvancedVectorExtensions2'
-                '</EnableEnhancedInstructionSet>\n'
-                '    </ClCompile>\n'
-                '  </ItemDefinitionGroup>\n'
-                '  <ItemGroup>\n'
-                '    <ClCompile Include="a\\b\\Simd.cpp">\n'
-                '      <AdditionalOptions>-maes %(AdditionalOptions)</AdditionalOptions>\n'
-                '    </ClCompile>\n'
-                '  </ItemGroup>\n'
-                '</Project>\n')
-        target = graph.parse_vcxproj(path)
-        self.assertIn(('the whole project', '/arch:AVX2'), target.compile_flags)
-        self.assertIn(('the whole project', 'AdvancedVectorExtensions2'), target.compile_flags)
-        self.assertIn(('a\\b\\Simd.cpp', '-maes'), target.compile_flags)
-
-    def test_a_generated_makefile_pairs_a_per_file_flag_set_with_its_source(self):
-        root = tempfile.mkdtemp(prefix='an-graph-isa-make-')
-        self.addCleanup(shutil.rmtree, root, True)
-        path = os.path.join(root, 'P.make')
-        with open(path, 'w', encoding='utf-8') as handle:
-            handle.write(
-                'ALL_CXXFLAGS += $(CXXFLAGS) -m64 -mavx2\n'
-                'PERFILE_FLAGS_0 = $(ALL_CXXFLAGS) -maes -mpclmul\n'
-                'TARGET = $(TARGETDIR)/libP.so\n'
-                '$(OBJDIR)/Other.o: ../src/Other.cpp\n'
-                '\t@echo "$(notdir $<)"\n'
-                '\t$(SILENT) $(CXX) $(ALL_CXXFLAGS) -c "$<"\n'
-                '$(OBJDIR)/Simd.o: ../src/Simd.cpp\n'
-                '\t@echo "$(notdir $<)"\n'
-                '\t$(SILENT) $(CXX) $(PERFILE_FLAGS_0) -c "$<"\n')
-        target = graph.parse_make_project(path)
-        self.assertIn(('the whole project', '-mavx2'), target.compile_flags)
-        self.assertIn(('../src/Simd.cpp', '-maes'), target.compile_flags)
-        self.assertNotIn(('../src/Other.cpp', '-maes'), target.compile_flags)
-
     def test_stack_vector_sources_can_complete_but_not_raise_the_packaged_floor(self):
         for name in ('StackAccumulatorCpu.cpp', 'StackMethodCpu.cpp', 'StackRejectionCpu.cpp', 'StackSourceCpu.cpp'):
             with self.subTest(name=name):
@@ -1634,22 +1588,6 @@ class InstructionSetTests(unittest.TestCase):
 
 class TargetRegistryTests(VisualStudioTreeCase):
     """The target registry is an input of the generator, and every inspected tree is held to it."""
-
-    def test_the_registry_is_a_definition_a_tree_can_be_older_than(self):
-        definitions = os.path.join(self.root, 'build', 'premake', 'premake5.lua')
-        os.makedirs(os.path.dirname(definitions), exist_ok=True)
-        with open(definitions, 'w') as handle:
-            handle.write('-- definitions\n')
-        os.utime(definitions, (1000, 1000))
-        for relative in ('consumer_targets.txt', 'isolated_sources.txt'):
-            registry = os.path.join(self.root, 'build', 'scripts', 'tools', relative)
-            os.makedirs(os.path.dirname(registry), exist_ok=True)
-            with open(registry, 'w') as handle:
-                handle.write('# registry\n')
-            os.utime(registry, (2000, 2000))
-            self.assertEqual(graph.newest_definition_mtime(self.root), 2000)
-            os.utime(registry, (500, 500))
-        self.assertEqual(graph.newest_definition_mtime(self.root), 1000)
 
     def test_a_tree_the_registry_does_not_declare_fails(self):
         self.build_tree()
@@ -1825,108 +1763,6 @@ class PrecompiledHeaderTests(unittest.TestCase):
         space = self.workspace({graph.ENGINE_PROJECT: ((('src/core/Version.cpp', 'Use pch.hpp'),), ())})
         problems = graph.check_precompiled_headers(space)
         self.assertTrue(any('src/core/Version.cpp' in problem for problem in problems), problems)
-
-    def test_the_visual_studio_setting_that_means_none_is_not_a_finding(self):
-        """Premake emits `NotUsing` for every file of a project without one; that is the clean tree."""
-        root = tempfile.mkdtemp(prefix='an-graph-pch-vs-')
-        self.addCleanup(shutil.rmtree, root, True)
-        path = os.path.join(root, 'AfterNightEngine.vcxproj')
-        with open(path, 'w', encoding='utf-8') as handle:
-            handle.write(
-                '<?xml version="1.0" encoding="utf-8"?>\n'
-                '<Project xmlns="http://schemas.microsoft.com/developer/msbuild/2003">\n'
-                '  <ItemDefinitionGroup>\n'
-                '    <ClCompile>\n'
-                '      <PrecompiledHeader>NotUsing</PrecompiledHeader>\n'
-                '    </ClCompile>\n'
-                '  </ItemDefinitionGroup>\n'
-                '</Project>\n')
-        target = graph.parse_vcxproj(path)
-        self.assertEqual(target.precompiled_headers, [])
-        self.assertEqual(target.forced_includes, [])
-
-    def test_a_generated_visual_studio_project_reports_both_scopes(self):
-        root = tempfile.mkdtemp(prefix='an-graph-pch-vs-used-')
-        self.addCleanup(shutil.rmtree, root, True)
-        path = os.path.join(root, 'AfterNightEngine.vcxproj')
-        with open(path, 'w', encoding='utf-8') as handle:
-            handle.write(
-                '<?xml version="1.0" encoding="utf-8"?>\n'
-                '<Project xmlns="http://schemas.microsoft.com/developer/msbuild/2003">\n'
-                '  <ItemDefinitionGroup>\n'
-                '    <ClCompile>\n'
-                '      <PrecompiledHeader>Use</PrecompiledHeader>\n'
-                '      <PrecompiledHeaderFile>pch.hpp</PrecompiledHeaderFile>\n'
-                '      <ForcedIncludeFiles>framework.h;%(ForcedIncludeFiles)</ForcedIncludeFiles>\n'
-                '    </ClCompile>\n'
-                '  </ItemDefinitionGroup>\n'
-                '  <ItemGroup>\n'
-                '    <ClCompile Include="a\\b\\pch.cpp">\n'
-                '      <PrecompiledHeader>Create</PrecompiledHeader>\n'
-                '    </ClCompile>\n'
-                '  </ItemGroup>\n'
-                '</Project>\n')
-        target = graph.parse_vcxproj(path)
-        self.assertIn(('the whole project', 'Use pch.hpp'), target.precompiled_headers)
-        self.assertIn(('a\\b\\pch.cpp', 'Create pch.hpp'), target.precompiled_headers)
-        self.assertIn(('the whole project', 'framework.h'), target.forced_includes)
-
-    def test_a_generated_makefile_reports_its_precompiled_header_and_forced_include(self):
-        root = tempfile.mkdtemp(prefix='an-graph-pch-make-')
-        self.addCleanup(shutil.rmtree, root, True)
-        path = os.path.join(root, 'AfterNightEngine.make')
-        with open(path, 'w', encoding='utf-8') as handle:
-            handle.write(
-                'PCH = ../../src/AfterNightEngine/pch.hpp\n'
-                'PCH_PLACEHOLDER = $(OBJDIR)/$(notdir $(PCH))\n'
-                'GCH = $(PCH_PLACEHOLDER).gch\n'
-                'FORCE_INCLUDE += -include framework.h\n'
-                'ALL_CXXFLAGS += $(CXXFLAGS) -m64\n'
-                '$(OBJDIR)/Thing.o: ../../src/AfterNightEngine/src/Thing.cpp\n'
-                '\t$(SILENT) $(CXX) -include $(PCH_PLACEHOLDER) $(ALL_CXXFLAGS) -c "$<"\n'
-                '-include $(OBJECTS:%.o=%.d)\n')
-        target = graph.parse_make_project(path)
-        self.assertIn(('the whole project', '../../src/AfterNightEngine/pch.hpp'),
-                      target.precompiled_headers)
-        self.assertIn(('the whole project', '-include framework.h'), target.forced_includes)
-
-    def test_a_generated_makefile_without_one_reports_neither(self):
-        """An empty `FORCE_INCLUDE +=` and the unused `.gch` rule template are what premake always
-        emits; only a value means the target has one."""
-        root = tempfile.mkdtemp(prefix='an-graph-pch-make-clean-')
-        self.addCleanup(shutil.rmtree, root, True)
-        path = os.path.join(root, 'AfterNightEngine.make')
-        with open(path, 'w', encoding='utf-8') as handle:
-            handle.write(
-                'FORCE_INCLUDE +=\n'
-                'ALL_CXXFLAGS += $(CXXFLAGS) -m64\n'
-                '$(PCH_PLACEHOLDER).gch: $(PCH)\n'
-                '\t$(SILENT) $(CXX) -x c++-header $(ALL_CXXFLAGS) -o "$@" -c "$<"\n'
-                '$(OBJDIR)/Thing.o: ../../src/AfterNightEngine/src/Thing.cpp\n'
-                '\t$(SILENT) $(CXX) $(ALL_CXXFLAGS) $(FORCE_INCLUDE) -c "$<"\n'
-                '-include $(OBJECTS:%.o=%.d)\n'
-                'ifneq (,$(PCH))\n'
-                '  -include $(PCH_PLACEHOLDER).d\n'
-                'endif\n')
-        target = graph.parse_make_project(path)
-        self.assertEqual(target.precompiled_headers, [])
-        self.assertEqual(target.forced_includes, [])
-
-    def test_a_generated_makefiles_own_name_among_its_link_prerequisites_is_not_a_link(self):
-        """Every binary depends on its own makefile, so that a changed link line relinks it; the makefile is a
-        prerequisite of the link and nothing the link reads."""
-        root = tempfile.mkdtemp(prefix='an-graph-own-make-')
-        self.addCleanup(shutil.rmtree, root, True)
-        path = os.path.join(root, 'Fuzz_EngineCodec.make')
-        with open(path, 'w', encoding='utf-8') as handle:
-            handle.write(
-                'LDDEPS += ../../bin/clang/release/libEngineBenchCommon.a\n'
-                'LDDEPS += Fuzz_EngineCodec.make\n'
-                'TARGET = $(TARGETDIR)/Fuzz_EngineCodec\n')
-        target = graph.parse_make_project(path)
-        self.assertIn('../../bin/clang/release/libEngineBenchCommon.a', target.links)
-        self.assertIn('../../bin/clang/release/libEngineBenchCommon.a', target.link_dependencies)
-        self.assertNotIn('Fuzz_EngineCodec.make', target.links)
 
 
 if __name__ == '__main__':

@@ -112,6 +112,21 @@ include which library), `check_header_architecture.py` (header size and the empt
 explicit-instantiation register) and `check_budgets.py` (include counts, compile time and
 per-instruction-set object size per unit, per host, against `docs/dev/budgets.json`).
 
+The model these checks read is `build/scripts/tools/build_graph.py`'s: a target per generated project - what it
+links, includes, defines and compiles, what it builds after, what it writes - filled by one reader per generator,
+and the rule that tells a current tree from a stale one. A reader for another generator gives every check its tree
+without a change to any rule. `build_graph.py dump <tree> --output <file>` writes one tree's model as a JSON
+document.
+
+`build/scripts/tools/build_parity.py` compares two builds of one commit, so that one build definition can replace
+another without a flag lost or gained on the way: a suite that passes does not show a changed rounding, layout or
+inlining. It reads a built tree into a capture - the graph, every compile, link and archive command, what each
+binary exports and imports, the runnable directory, and, when given them, the suites' reports and the timings - and
+compares two captures level by level. One thing written two ways is one thing: a path from the root or from the
+project, `-I` or `/I`, where an object or a program database is written, options in another order. Every other
+difference is a row, and a difference made on purpose is entered in a register with its reason. The tool goes when
+the build has moved.
+
 ## Deployment and packaging
 
 The build deploys the engine, both adapters and their runtime libraries beside the product in

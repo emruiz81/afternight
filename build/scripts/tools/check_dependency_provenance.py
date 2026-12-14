@@ -57,7 +57,8 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-import check_build_graph as graph  # noqa: E402
+import build_graph as graph  # noqa: E402
+import check_build_graph as rules  # noqa: E402
 import check_include_layers as layers  # noqa: E402
 
 REPO_ROOT = layers.REPO_ROOT
@@ -358,7 +359,7 @@ def engine_link_tokens(repo_root):
         found = 0
         for workspace in workspaces:
             for name, target in sorted(workspace.targets.items()):
-                if not graph.is_engine_target(name):
+                if not rules.is_engine_target(name):
                     continue
                 found += 1
                 for entry in target.links:

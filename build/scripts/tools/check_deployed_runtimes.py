@@ -95,7 +95,8 @@ import zlib
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-import check_build_graph as graph  # noqa: E402
+import build_graph as graph  # noqa: E402
+import check_build_graph as rules  # noqa: E402
 
 REPO_ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', '..'))
 
@@ -114,7 +115,7 @@ TREE_BY_TOOLCHAIN = {
 # Every engine the build graph knows, each of which the deployment has to hold. This is the property
 # the whole arrangement rests on, so it is named rather than derived from the expectation: an
 # expectation that had quietly lost an engine would otherwise pass every other check in this file.
-ENGINE_PROJECTS = graph.ENGINE_PROJECTS
+ENGINE_PROJECTS = rules.ENGINE_PROJECTS
 
 # What makes a file this product's own binary rather than something deployed beside it. The prefix
 # is matched with case, because the privately packaged RAW libraries are spelled in lower case and

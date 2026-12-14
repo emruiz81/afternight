@@ -20,7 +20,7 @@ import tempfile
 import time
 import unittest
 
-import check_build_graph as build_graph
+import build_graph
 import consumer_targets as targets
 
 REPO_ROOT = targets.REPO_ROOT

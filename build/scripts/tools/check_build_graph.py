@@ -108,9 +108,10 @@ Usage:
 Exits 0 when every property holds, 1 otherwise, printing one line per problem.
 
 Both generator front ends are supported: Visual Studio (`build/vs2026-msvc`, `build/vs2026-clang`)
-and GNU Make (`build/make-linux`). A generated tree that exists but yields no projects is reported
-as a problem rather than skipped, so a front end whose assumptions stop matching its generator
-fails loudly instead of passing vacuously.
+and GNU Make (`build/make-linux`). They, the model they fill and the rule that tells a current tree
+from a stale one are `build_graph.py`'s; this module holds the rules. A generated tree that exists
+but yields no projects is reported as a problem rather than skipped, so a front end whose
+assumptions stop matching its generator fails loudly instead of passing vacuously.
 
 Tests: build/scripts/tools/check_build_graph_test.py
 """
@@ -119,11 +120,43 @@ from __future__ import annotations
 
 import argparse
 import os
+import pathlib
 import re
 import sys
-import xml.etree.ElementTree as ElementTree
 
-REPO_ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', '..'))
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+
+# The model of a generated tree and the readers that fill it. The rules below read nothing else, and the
+# names are this module's too, for the tools and tests that reach them through it.
+from build_graph import (  # noqa: E402,F401
+    GENERATED_TREES,
+    GENERATION_STAMP,
+    GENERATOR_REGISTRIES,
+    MSBUILD_NAMESPACE,
+    PREMAKE_DIR,
+    REPO_ROOT,
+    Target,
+    Workspace,
+    _artifact_key,
+    generation_mtime,
+    link_base_name,
+    linked_static_libraries,
+    links_project,
+    load_make_workspace,
+    load_tree,
+    load_vs_workspace,
+    newest_definition_mtime,
+    newest_project_mtime,
+    parse_make_project,
+    parse_make_workspace_order,
+    parse_slnx,
+    parse_slnx_entries,
+    parse_vcxproj,
+    path_components,
+    produces_static_library,
+    references_directory,
+)
+import consumer_targets  # noqa: E402
 
 # The projects the repository generates beside the engine, which `check_engine_present` asks for on its own.
 # Losing one is a regression in the product graph, so this list is a floor, not an inventory: a new project is
@@ -306,28 +339,6 @@ RUNNER_ENGINES = (
     (BENCH_RUNNER, ENGINE_PROJECT),
 )
 
-# Directories a generator may have written, relative to the repository root. Each entry is the
-# workspace directory; its `tests` subdirectory, when present, holds the test workspace.
-#
-# The CodeLite workspace the Linux generator also emits is deliberately absent: it is an editor
-# convenience, no build script consumes it, and it comes from the same Premake definitions as the
-# makefiles, so a violation could not appear there without appearing in a tree checked here.
-GENERATED_TREES = (
-    ('vs2026-msvc', os.path.join('build', 'vs2026-msvc'), 'vs'),
-    ('vs2026-clang', os.path.join('build', 'vs2026-clang'), 'vs'),
-    ('make-linux', os.path.join('build', 'make-linux'), 'make'),
-)
-
-# Where the definitions that produce every tree live. A tree older than these describes a graph
-# that is no longer the one being built.
-PREMAKE_DIR = os.path.join('build', 'premake')
-GENERATION_STAMP = '.premake-generated'
-# The registries the generator reads besides the definitions: which targets exist, and what an isolated one compiles.
-GENERATOR_REGISTRIES = (os.path.join('build', 'scripts', 'tools', 'consumer_targets.txt'),
-                        os.path.join('build', 'scripts', 'tools', 'isolated_sources.txt'))
-
-MSBUILD_NAMESPACE = '{http://schemas.microsoft.com/developer/msbuild/2003}'
-
 
 def is_engine_target(name):
     """True for a target that is allowed - and required - to depend on the engine.
@@ -345,380 +356,6 @@ def is_engine_target(name):
     return (name == ENGINE_PROJECT or name in OPTIONAL_ADAPTER_SUITES or name in OPTIONAL_BACKEND_SUITES
             or (name.startswith('Test_Engine') and name not in NEUTRAL_SUITES) or name.startswith('Fuzz_Engine')
             or name == BENCH_RUNNER)
-
-
-class Target:
-    """One generated project: what it links, what it includes, and what it compiles."""
-
-    def __init__(self, name, location):
-        self.name = name
-        self.location = location
-        self.links = []
-        self.include_dirs = []
-        self.library_dirs = []
-        self.sources = []
-        self.build_dependencies = []
-        self.link_dependencies = []
-        self.outputs = []
-        self.artifacts = []
-        self.compile_flags = []
-        # Two ways a build puts a header into a translation unit that never asked for one, each as
-        # (scope, what), where scope is a source path for a per-file setting and "the whole
-        # project" otherwise. Both are empty for a target that compiles what its sources include.
-        self.precompiled_headers = []
-        self.forced_includes = []
-
-    def add_artifact(self, kind, path):
-        path = path.strip()
-        if path:
-            self.artifacts.append((kind, path))
-
-    def __repr__(self):  # pragma: no cover - diagnostic aid only
-        return 'Target(%s)' % self.name
-
-
-class Workspace:
-    """A generated workspace: a label for messages plus its targets by name."""
-
-    def __init__(self, label, expected, kind='vs'):
-        self.label = label
-        self.expected = expected
-        self.kind = kind
-        self.targets = {}
-        # Per generated solution, every project it lists: {solution file name: {project name: (Target or None,
-        # [the projects this solution builds it after])}}. A project generated into another workspace's
-        # directory is read from there; its Target is None only when its file does not exist.
-        self.solutions = {}
-
-
-def path_components(text):
-    """Lowercased path components of `text`, with separators of either platform and no `.`/`..`."""
-    parts = re.split(r'[\\/]+', text.strip())
-    return tuple(part.lower() for part in parts if part not in ('', '.', '..'))
-
-
-def references_directory(text, directory):
-    """True when `text` is, or descends into, the directory named by the `directory` components.
-
-    Compares whole path components. A substring test would report `src/AfterNightEnginePythonAdapter`
-    as a reference to `src/AfterNightEngine`, which is exactly the mistake this checker exists to
-    avoid making about itself.
-    """
-    components = path_components(text)
-    span = len(directory)
-    for index in range(len(components) - span + 1):
-        if components[index:index + span] == directory:
-            return True
-    return False
-
-
-def link_base_name(entry):
-    """Reduce one link entry to the project name it refers to, or '' when it names no project.
-
-    Accepts what either linker command line carries: `AfterNightPlatform.lib`, a path to one,
-    `-lAfterNightPlatform`, and the `_d` debug spelling of each.
-    """
-    text = entry.strip()
-    if not text:
-        return ''
-    if text.startswith('-l'):
-        text = text[2:]
-    text = re.split(r'[\\/]', text)[-1]
-    for suffix in ('.lib', '.a', '.so'):
-        if text.lower().endswith(suffix):
-            text = text[: -len(suffix)]
-    if text.lower().startswith('lib'):
-        text = text[3:]
-    if text.endswith('_d'):
-        text = text[:-2]
-    return text
-
-
-def links_project(target, project):
-    """True when `target` links the import or shared library produced by `project`."""
-    return any(link_base_name(entry).lower() == project.lower() for entry in target.links)
-
-
-# --- Visual Studio front end -----------------------------------------------------------------
-
-
-def _element_texts(root, tag):
-    for element in root.iter(MSBUILD_NAMESPACE + tag):
-        if element.text:
-            yield element.text
-
-
-def parse_vcxproj(path):
-    """Read one generated `.vcxproj` into a Target."""
-    name = os.path.splitext(os.path.basename(path))[0]
-    target = Target(name, path)
-    try:
-        root = ElementTree.parse(path).getroot()
-    except ElementTree.ParseError as error:
-        target.outputs.append(name)
-        target.add_artifact('target binary name', name)
-        target.sources.append('<unparsable: %s>' % error)
-        return target
-
-    for text in _element_texts(root, 'AdditionalDependencies'):
-        target.links.extend(entry for entry in text.split(';') if not entry.startswith('%('))
-    for text in _element_texts(root, 'AdditionalIncludeDirectories'):
-        target.include_dirs.extend(entry for entry in text.split(';') if not entry.startswith('%('))
-    for text in _element_texts(root, 'AdditionalLibraryDirectories'):
-        target.library_dirs.extend(entry for entry in text.split(';') if not entry.startswith('%('))
-    for text in _element_texts(root, 'AdditionalOptions'):
-        target.links.extend(entry for entry in text.split() if entry.startswith('-l'))
-    link_outputs = {}
-    for group in root.iter(MSBUILD_NAMESPACE + 'ItemDefinitionGroup'):
-        condition = group.get('Condition') or ''
-        values = link_outputs.setdefault(condition, {})
-        for tag, kind in (
-                ('ImportLibrary', 'import library'),
-                ('ProgramDatabaseFile', 'symbol file'),
-                ('ProgramDataBaseFile', 'symbol file')):
-            element = group.find('.//' + MSBUILD_NAMESPACE + tag)
-            if element is not None and element.text and element.text.strip():
-                values[tag] = element.text.strip()
-                target.add_artifact(kind, element.text)
-
-    for group in root.iter(MSBUILD_NAMESPACE + 'PropertyGroup'):
-        values = {}
-        for element in group:
-            tag = element.tag.rsplit('}', 1)[-1]
-            if element.text and element.text.strip():
-                values[tag] = element.text.strip()
-        intermediate = values.get('IntDir', '')
-        if intermediate:
-            target.add_artifact('intermediate directory', intermediate)
-
-        target_name = values.get('TargetName', '')
-        if not target_name:
-            continue
-        target.outputs.append(target_name)
-        output_directory = values.get('OutDir', '')
-        extension = values.get('TargetExt', '')
-        if output_directory:
-            binary = output_directory.rstrip('/\\') + os.sep + target_name + extension
-            target.add_artifact('target binary', binary)
-            condition = group.get('Condition') or ''
-            configured = link_outputs.get(condition, {})
-            has_explicit_pdb = ('ProgramDatabaseFile' in configured or
-                                'ProgramDataBaseFile' in configured)
-            if extension.lower() in ('.dll', '.exe') and not has_explicit_pdb:
-                target.add_artifact(
-                    'symbol file',
-                    output_directory.rstrip('/\\') + os.sep + target_name + '.pdb')
-        else:
-            target.add_artifact('target binary name', target_name + extension)
-    # The precompiled header a per-file `Create` or `Use` refers to is stated once, at project
-    # scope, so it is read before the per-file settings that inherit it.
-    project_precompiled_file = ''
-    for group in root.iter(MSBUILD_NAMESPACE + 'ItemDefinitionGroup'):
-        element = group.find('.//' + MSBUILD_NAMESPACE + 'PrecompiledHeaderFile')
-        if element is not None and element.text and element.text.strip():
-            project_precompiled_file = element.text.strip()
-
-    for element in root.iter(MSBUILD_NAMESPACE + 'ClCompile'):
-        include = element.get('Include')
-        if include:
-            target.sources.append(include)
-        # A compile option is project-wide when it sits in an item definition and per-file
-        # when it sits on the file's own item, and the difference is the whole point: one
-        # raises a translation unit and the other raises a project.
-        scope = include if include else 'the whole project'
-        setting = element.find(MSBUILD_NAMESPACE + 'PrecompiledHeader')
-        if setting is not None and setting.text and setting.text.strip() not in ('', 'NotUsing'):
-            named = element.find(MSBUILD_NAMESPACE + 'PrecompiledHeaderFile')
-            spelled = named.text.strip() if named is not None and named.text else project_precompiled_file
-            target.precompiled_headers.append(
-                (scope, (setting.text.strip() + ' ' + spelled).strip()))
-        forced = element.find(MSBUILD_NAMESPACE + 'ForcedIncludeFiles')
-        if forced is not None and forced.text:
-            for entry in forced.text.split(';'):
-                if entry.strip() and not entry.strip().startswith('%('):
-                    target.forced_includes.append((scope, entry.strip()))
-        for tag in ('AdditionalOptions', 'EnableEnhancedInstructionSet'):
-            option = element.find(MSBUILD_NAMESPACE + tag)
-            if option is None or not option.text:
-                continue
-            for flag in option.text.split():
-                if not flag.startswith('%('):
-                    target.compile_flags.append((scope, flag))
-    if not target.outputs:
-        target.outputs.append(name)
-        target.add_artifact('target binary name', name)
-    return target
-
-
-def parse_slnx_entries(path):
-    """Read a generated `.slnx` into {project name: (project file path, [dependency project names])}.
-
-    The project file path is resolved against the solution's directory, which is what tells a project
-    of this workspace from one the solution lists from another.
-    """
-    entries = {}
-    try:
-        root = ElementTree.parse(path).getroot()
-    except (ElementTree.ParseError, OSError):
-        return entries
-    directory = os.path.dirname(os.path.abspath(path))
-    for project in root.iter('Project'):
-        project_path = (project.get('Path') or '').replace('\\', os.sep).replace('/', os.sep)
-        name = os.path.splitext(os.path.basename(project_path))[0]
-        if not name:
-            continue
-        names = []
-        for dependency in project.iter('BuildDependency'):
-            dependency_path = (dependency.get('Project') or '').replace('\\', os.sep).replace('/', os.sep)
-            dependency_name = os.path.splitext(os.path.basename(dependency_path))[0]
-            if dependency_name:
-                names.append(dependency_name)
-        entries[name] = (os.path.normpath(os.path.join(directory, project_path)), names)
-    return entries
-
-
-def parse_slnx(path):
-    """Read a generated `.slnx` into {project name: [dependency project names]}."""
-    return {name: dependencies for name, (_location, dependencies) in parse_slnx_entries(path).items()}
-
-
-def load_vs_workspace(directory, label, expected):
-    workspace = Workspace(label, expected, kind='vs')
-    if not os.path.isdir(directory):
-        return None
-    for entry in sorted(os.listdir(directory)):
-        if entry.lower().endswith('.vcxproj'):
-            target = parse_vcxproj(os.path.join(directory, entry))
-            workspace.targets[target.name] = target
-    for entry in sorted(os.listdir(directory)):
-        if entry.lower().endswith('.slnx'):
-            listed = {}
-            for name, (location, dependencies) in parse_slnx_entries(os.path.join(directory, entry)).items():
-                if name in workspace.targets:
-                    workspace.targets[name].build_dependencies.extend(dependencies)
-                    listed[name] = (workspace.targets[name], dependencies)
-                elif os.path.isfile(location):
-                    listed[name] = (parse_vcxproj(location), dependencies)
-                else:
-                    listed[name] = (None, dependencies)
-            workspace.solutions[entry] = listed
-    return workspace
-
-
-# --- GNU Make front end ----------------------------------------------------------------------
-
-_MAKE_ASSIGNMENT = re.compile(r'^\s*(?P<name>[A-Z_][A-Z_0-9]*)\s*(?:\+=|:=|=)\s*(?P<value>.*)$')
-_MAKE_RULE_SOURCE = re.compile(r'^\s*\$\(OBJDIR\)/\S+\s*:\s*(?P<source>\S+)')
-_MAKE_PERFILE_USE = re.compile(r'\$\((?P<name>PERFILE_FLAGS_[0-9]+)\)')
-_MAKE_PROJECT_RULE = re.compile(r'^(?P<name>[A-Za-z_][A-Za-z0-9_.+-]*)\s*:(?!=)(?P<prerequisites>.*)$')
-
-
-def parse_make_project(path):
-    """Read one generated `.make` project file into a Target."""
-    name = os.path.splitext(os.path.basename(path))[0]
-    target = Target(name, path)
-    variables = {}
-    per_file_flags = {}
-    pending_source = None
-    with open(path, encoding='utf-8', errors='replace') as handle:
-        for line in handle:
-            # A per-file flag set is a variable, and which file uses it is only visible in the
-            # recipe that names both. Nothing else in this file pairs the two, so the pairing is
-            # kept here rather than reconstructed from a naming convention.
-            recipe = _MAKE_PERFILE_USE.search(line)
-            if recipe and pending_source is not None:
-                for flag in per_file_flags.get(recipe.group('name'), ()):
-                    target.compile_flags.append((pending_source, flag))
-                pending_source = None
-            rule = _MAKE_RULE_SOURCE.match(line)
-            if rule:
-                target.sources.append(rule.group('source'))
-                pending_source = rule.group('source')
-                continue
-            assignment = _MAKE_ASSIGNMENT.match(line)
-            if not assignment:
-                continue
-            key = assignment.group('name')
-            value = assignment.group('value')
-            variables[key] = value.strip()
-            if key.startswith('PERFILE_FLAGS_'):
-                per_file_flags[key] = [flag for flag in value.split() if not flag.startswith('$(')]
-            elif key in ('ALL_CXXFLAGS', 'ALL_CFLAGS'):
-                target.compile_flags.extend(
-                    ('the whole project', flag) for flag in value.split() if not flag.startswith('$('))
-            elif key == 'PCH':
-                # Premake writes this only for a project that has one; a project without it has no
-                # such assignment at all, while the `.gch` rule template and the empty
-                # `FORCE_INCLUDE +=` are written for every project and say nothing.
-                if value.strip():
-                    target.precompiled_headers.append(('the whole project', value.strip()))
-            elif key == 'FORCE_INCLUDE':
-                if value.strip():
-                    target.forced_includes.append(('the whole project', value.strip()))
-            if key == 'INCLUDES':
-                target.include_dirs.extend(entry[2:] for entry in value.split() if entry.startswith('-I'))
-            elif key in ('LIBS', 'LDDEPS', 'ALL_LDFLAGS', 'LINKCMD'):
-                target.links.extend(entry for entry in value.split() if entry.startswith('-l'))
-                target.library_dirs.extend(entry[2:] for entry in value.split() if entry.startswith('-L'))
-                if key in ('LIBS', 'LDDEPS'):
-                    # A library named as a file rather than with -l: both a link input and, in
-                    # LDDEPS, the prerequisite that makes the consumer relink when it changes. The
-                    # project's own makefile is a prerequisite too, so that a changed link line
-                    # relinks it, and nothing the link reads.
-                    target.links.extend(entry for entry in value.split()
-                                        if not entry.startswith('-') and not entry.endswith('.make'))
-                if key == 'LDDEPS':
-                    target.link_dependencies.extend(value.split())
-            elif key == 'TARGET':
-                expanded = value.strip().replace('$(TARGETDIR)', variables.get('TARGETDIR', ''))
-                produced = os.path.basename(expanded)
-                if produced and '$' not in produced:
-                    target.outputs.append(produced)
-                    target.add_artifact('target binary', expanded)
-                    target.add_artifact('symbol file', expanded + '.debug')
-            elif key == 'OBJDIR':
-                target.add_artifact('intermediate directory', value)
-    if not target.outputs:
-        target.outputs.append(name)
-        target.add_artifact('target binary name', name)
-    return target
-
-
-def parse_make_workspace_order(path, known):
-    """Read the master `Makefile` into {project name: [project names it builds after]}.
-
-    Only prerequisites naming a project of this workspace are kept. `all`, `clean` and the
-    variable-expanded `$(PROJECTS)` say nothing about the order of any two projects.
-    """
-    order = {}
-    try:
-        handle = open(path, encoding='utf-8', errors='replace')
-    except OSError:
-        return order
-    with handle:
-        for line in handle:
-            rule = _MAKE_PROJECT_RULE.match(line)
-            if not rule:
-                continue
-            name = rule.group('name')
-            if name not in known:
-                continue
-            order[name] = [entry for entry in rule.group('prerequisites').split() if entry in known]
-    return order
-
-
-def load_make_workspace(directory, label, expected):
-    workspace = Workspace(label, expected, kind='make')
-    if not os.path.isdir(directory):
-        return None
-    for entry in sorted(os.listdir(directory)):
-        if entry.lower().endswith('.make'):
-            target = parse_make_project(os.path.join(directory, entry))
-            workspace.targets[target.name] = target
-    order = parse_make_workspace_order(os.path.join(directory, 'Makefile'), workspace.targets)
-    for name, prerequisites in order.items():
-        workspace.targets[name].build_dependencies.extend(prerequisites)
-    return workspace
 
 
 # --- checks ----------------------------------------------------------------------------------
@@ -744,35 +381,6 @@ def check_engine_present(workspace):
         if adapter not in workspace.targets:
             problems.append('%s: project %s is not generated' % (workspace.label, adapter))
     return problems
-
-
-def linked_static_libraries(workspace, name):
-    """The workspace static libraries whose objects end up inside this target, transitively.
-
-    A static library is not a boundary. Its objects are copied into whatever links it, so a forbidden
-    include directory, source or import library named by one reaches the consumer exactly as if the
-    consumer had named it - while every line of the consumer's own project stays clean. The engine's
-    benchmark runner links one such library of engine-neutral fixtures, which is the arrangement
-    this exists for.
-
-    A shared library is a boundary and is not followed: its code is resolved when the process loads,
-    and what it links is its own project's business, checked there.
-    """
-    reached = []
-    seen = {name}
-    frontier = [name]
-    while frontier:
-        current = workspace.targets.get(frontier.pop())
-        if current is None:
-            continue
-        for other in sorted(workspace.targets):
-            if other in seen or not produces_static_library(workspace.targets[other]):
-                continue
-            if links_project(current, other):
-                seen.add(other)
-                reached.append(other)
-                frontier.append(other)
-    return reached
 
 
 def check_engine_isolation(workspace):
@@ -817,7 +425,6 @@ def check_engine_isolation(workspace):
                 problems.append('%s: %s includes %s, a private directory of %s'
                                 % (workspace.label, name, directory, ENGINE_PROJECT))
     return problems
-
 
 
 def reaches_qt(target):
@@ -1285,7 +892,6 @@ def check_runner_engines(workspace):
     return problems
 
 
-
 def check_intra_workspace_build_order(workspace):
     """A project that links another project of its own workspace must build after it.
 
@@ -1342,20 +948,6 @@ def check_solution_build_order(workspace):
     return problems
 
 
-def produces_static_library(target):
-    """True when this project's output is a static archive rather than a shared library.
-
-    Both front ends are asked the same way. A makefile names the archive in `TARGET`, so the output
-    carries `.a`; a generated `.vcxproj` puts the extension in `TargetExt`, which reaches the target
-    binary artifact rather than the output name. A shared library's own import library is a separate
-    artifact kind, so it cannot be mistaken for this.
-    """
-    if any(output.lower().endswith('.a') for output in target.outputs):
-        return True
-    return any(kind in ('target binary', 'target binary name') and path.lower().endswith(('.lib', '.a'))
-               for kind, path in target.artifacts)
-
-
 def check_relink_dependencies(workspace):
     """A makefile target must name the workspace *static* library it links as a link prerequisite.
 
@@ -1382,17 +974,6 @@ def check_relink_dependencies(workspace):
                                 'it, so it will not relink when %s changes'
                                 % (workspace.label, name, other, other))
     return problems
-
-
-def _artifact_key(target, kind, artifact):
-    if kind == 'target binary name':
-        return 'name:' + artifact.lower()
-    project_directory = os.path.dirname(os.path.abspath(target.location))
-    resolved = artifact.replace('$(ProjectDir)', project_directory + os.sep)
-    resolved = resolved.replace('\\', os.sep).replace('/', os.sep)
-    if not os.path.isabs(resolved):
-        resolved = os.path.join(project_directory, resolved)
-    return os.path.normcase(os.path.normpath(resolved)).lower()
 
 
 def check_output_collisions(label, workspaces):
@@ -1634,67 +1215,6 @@ def check_tree(label, workspaces):
     return problems
 
 
-def newest_definition_mtime(repo_root):
-    """Newest modification time among the Premake definitions, or 0 when none are present.
-
-    0 means "cannot tell", and every tree is then treated as current. That is the right default for
-    a checkout that holds generated trees but not the definitions - a job that only unpacks build
-    output - because refusing to check anything would be worse than checking a tree that might be
-    stale.
-    """
-    newest = 0.0
-    for base, _directories, files in os.walk(os.path.join(repo_root, PREMAKE_DIR)):
-        for name in files:
-            if name.lower().endswith('.lua'):
-                newest = max(newest, os.path.getmtime(os.path.join(base, name)))
-    for relative in GENERATOR_REGISTRIES:
-        path = os.path.join(repo_root, relative)
-        if os.path.isfile(path):
-            newest = max(newest, os.path.getmtime(path))
-    return newest
-
-
-def newest_project_mtime(workspaces):
-    """Newest modification time among the generated project files of one tree."""
-    newest = 0.0
-    for workspace in workspaces:
-        for target in workspace.targets.values():
-            try:
-                newest = max(newest, os.path.getmtime(target.location))
-            except OSError:
-                continue
-    return newest
-
-
-def generation_mtime(directory, workspaces):
-    """When this tree was last generated, falling back for older generator scripts.
-
-    Premake deliberately leaves a project file untouched when its generated bytes are unchanged.
-    A successful comment-only regeneration can therefore have no project newer than the input
-    definition. The generator scripts write a stamp after both workspaces succeed so freshness
-    describes the generation event, not whether Premake happened to rewrite an identical file.
-    """
-    stamp = os.path.join(directory, GENERATION_STAMP)
-    try:
-        return os.path.getmtime(stamp)
-    except OSError:
-        return newest_project_mtime(workspaces)
-
-
-
-def load_tree(repo_root, label, relative, kind):
-    """Load the main and test workspaces of one generated tree, or None when it is not generated."""
-    directory = os.path.join(repo_root, relative)
-    if not os.path.isdir(directory):
-        return None
-    loader = load_vs_workspace if kind == 'vs' else load_make_workspace
-    main = loader(directory, '%s/main' % label, EXPECTED_MAIN_PROJECTS)
-    tests = loader(os.path.join(directory, 'tests'), '%s/tests' % label, EXPECTED_TEST_PROJECTS)
-    workspaces = [workspace for workspace in (main, tests) if workspace is not None]
-    return workspaces or None
-
-
-
 def registry_findings(repo_root, trees):
     """The target registry's rules for every current tree, or nothing when the checkout holds no registry.
 
@@ -1703,9 +1223,6 @@ def registry_findings(repo_root, trees):
     """
     if not os.path.isfile(os.path.join(repo_root, GENERATOR_REGISTRIES[0])):
         return []
-    # Imported here because that module imports this one for its readers.
-    import pathlib
-    import consumer_targets
     registry = consumer_targets.read_registry(pathlib.Path(repo_root))
     problems = list(registry.problems)
     for label, workspaces in trees:
@@ -1727,7 +1244,8 @@ def main(argv=None, stream=None):
     definitions_mtime = newest_definition_mtime(options.repo_root)
     for label, relative, kind in GENERATED_TREES:
         directory = os.path.join(options.repo_root, relative)
-        workspaces = load_tree(options.repo_root, label, relative, kind)
+        workspaces = load_tree(options.repo_root, label, relative, kind,
+                               (EXPECTED_MAIN_PROJECTS, EXPECTED_TEST_PROJECTS))
         if workspaces is None:
             continue
         if not any(workspace.targets for workspace in workspaces):

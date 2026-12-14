@@ -1,0 +1,566 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# SPDX-FileCopyrightText: 2026 Ezequiel Ruiz
+"""Tests for build_parity: what it reads of a build, what it takes for one thing written two ways, and what it reports.
+
+Run with:
+    python build/scripts/tools/build_parity_test.py
+
+Every case writes its command logs, trees and reports under a temporary directory of its own; no case runs a compiler,
+make or a symbol reader. Each normalization has a case that two spellings of one command meet, and beside it a case
+where a real difference survives it, so that no normalization can hide what it was not written to hide.
+"""
+
+from __future__ import annotations
+
+import io
+import json
+import os
+import shutil
+import sys
+import tempfile
+import unittest
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+
+import build_parity as parity  # noqa: E402
+
+# A Windows command is read by Windows' path rules and a GNU one by POSIX rules, on any host, so the cases name a
+# checkout of each kind rather than this host's.
+ROOT = 'E:\\afternight'
+PROJECT = ROOT + '\\build\\vs2026-clang'
+GNU_ROOT = '/work/afternight'
+
+
+def write_log(path, records, encoding='utf-16'):
+    """A command log as MSBuild writes one: each record a `^` line of sources, then its command."""
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    text = ''.join('^%s\r\n%s\r\n' % ('|'.join(sources), command) for sources, command in records)
+    with open(path, 'wb') as handle:
+        handle.write(text.encode(encoding))
+
+
+def compile_rows(first, second, style='msvc', first_directory=PROJECT, second_directory=PROJECT,
+                 source='E:\\afternight\\src\\A\\a.cpp', root=ROOT):
+    return parity.fact_rows(parity.normalize_compile(first, style, first_directory, root, source),
+                            parity.normalize_compile(second, style, second_directory, root, source))
+
+
+def link_rows(first, second, style='msvc', first_directory=PROJECT, second_directory=PROJECT, root=ROOT):
+    return parity.fact_rows(parity.normalize_link(first, style, first_directory, root),
+                            parity.normalize_link(second, style, second_directory, root))
+
+
+class ScratchCase(unittest.TestCase):
+    def setUp(self):
+        self.root = tempfile.mkdtemp(prefix='an-build-parity-test-')
+        self.addCleanup(shutil.rmtree, self.root, True)
+
+    def path(self, *parts):
+        return os.path.join(self.root, *parts)
+
+    def write(self, relative, text):
+        path = self.path(relative)
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, 'w', encoding='utf-8') as handle:
+            handle.write(text)
+        return path
+
+
+class CommandLogTests(ScratchCase):
+    def test_a_compile_log_of_the_clang_cl_toolset_is_read_per_source(self):
+        path = self.path('X.tlog', 'clang-cl.command.1.tlog')
+        write_log(path, [(['E:\\AFTERNIGHT\\SRC\\X\\A.CPP'], '/c /O2 E:\\AFTERNIGHT\\SRC\\X\\A.CPP'),
+                         (['E:\\AFTERNIGHT\\SRC\\X\\B.CPP'], '/c /O1 E:\\AFTERNIGHT\\SRC\\X\\B.CPP')])
+        self.assertEqual(parity.read_command_log(path),
+                         [(['E:\\AFTERNIGHT\\SRC\\X\\A.CPP'], '/c /O2 E:\\AFTERNIGHT\\SRC\\X\\A.CPP'),
+                          (['E:\\AFTERNIGHT\\SRC\\X\\B.CPP'], '/c /O1 E:\\AFTERNIGHT\\SRC\\X\\B.CPP')])
+
+    def test_a_link_log_of_lld_link_is_read_whole_across_its_lines(self):
+        """A link record names its objects on the `^` line and runs its command on across several lines, one object
+        a line; the command is all of them."""
+        path = self.path('X.tlog', 'lld-link.command.1.tlog')
+        os.makedirs(os.path.dirname(path))
+        with open(path, 'wb') as handle:
+            handle.write(('^E:\\A.OBJ|E:\\B.OBJ\r\n/OUT:"E:\\BIN\\X.EXE" X.LIB  "E:\\A.OBJ"\r\n"E:\\B.OBJ"\r\n'
+                          ).encode('utf-16'))
+        self.assertEqual(parity.read_command_log(path),
+                         [(['E:\\A.OBJ', 'E:\\B.OBJ'], '/OUT:"E:\\BIN\\X.EXE" X.LIB  "E:\\A.OBJ" "E:\\B.OBJ"')])
+
+    def test_the_microsoft_compilers_logs_are_read_alike_and_a_record_of_several_sources_serves_each(self):
+        """CL compiles several sources in one call; the record lists them all and its command serves each."""
+        directory = self.path('obj', 'X', 'msvc', 'x64', 'Release')
+        write_log(os.path.join(directory, 'X.tlog', 'CL.command.1.tlog'),
+                  [(['E:\\S\\A.CPP', 'E:\\S\\B.CPP'], '/c /O2 E:\\S\\A.CPP E:\\S\\B.CPP')])
+        write_log(os.path.join(directory, 'X.tlog', 'link.command.1.tlog'), [(['E:\\O\\A.OBJ'], '/OUT:X.EXE A.OBJ')])
+        logs = parity.command_logs(directory)
+        self.assertEqual(sorted(logs), ['compile', 'link'])
+        self.assertEqual(parity.read_command_log(logs['compile'][0])[0][0], ['E:\\S\\A.CPP', 'E:\\S\\B.CPP'])
+
+    def test_command_logs_are_found_by_toolset_and_the_other_logs_are_not_commands(self):
+        directory = self.path('obj', 'X', 'clang-cl', 'x64', 'Release')
+        for name in ('clang-cl.command.1.tlog', 'lld-link.command.1.tlog', 'clang-cl.read.1.tlog',
+                     'rc.command.1.tlog', 'Cl.items.tlog'):
+            write_log(os.path.join(directory, 'AfterNig.C7D0EF2D.tlog', name), [(['E:\\A'], '/c')])
+        write_log(os.path.join(directory, 'Lib.tlog', 'llvm-lib.command.1.tlog'), [(['E:\\A.OBJ'], '/OUT:A.LIB')])
+        logs = parity.command_logs(directory)
+        self.assertEqual({kind: [os.path.basename(path) for path in paths] for kind, paths in logs.items()},
+                         {'compile': ['clang-cl.command.1.tlog'], 'link': ['lld-link.command.1.tlog'],
+                          'archive': ['llvm-lib.command.1.tlog']})
+
+    def test_a_log_without_a_byte_order_mark_is_read_as_utf_8(self):
+        path = self.path('X.tlog', 'clang-cl.command.1.tlog')
+        write_log(path, [(['E:\\A.CPP'], '/c E:\\A.CPP')], encoding='utf-8')
+        self.assertEqual(parity.read_command_log(path), [(['E:\\A.CPP'], '/c E:\\A.CPP')])
+
+
+class SplitTests(unittest.TestCase):
+    def test_a_windows_command_line_keeps_a_quoted_path_whole_and_drops_its_quotes(self):
+        self.assertEqual(parity.split_windows('/c /I"..\\A B\\inc" /Fo"E:\\X\\\\" /D NDEBUG'),
+                         ['/c', '/I..\\A B\\inc', '/FoE:\\X\\', '/D', 'NDEBUG'])
+
+    def test_an_escaped_quote_is_part_of_its_argument(self):
+        self.assertEqual(parity.split_windows('/D "NAME=\\"value\\"" x'), ['/D', 'NAME="value"', 'x'])
+
+
+class PathRootTests(unittest.TestCase):
+    """A path written from the repository root and one written from the project's directory are one path."""
+
+    def test_a_path_from_the_root_and_from_the_project_directory_are_one_path(self):
+        self.assertEqual(compile_rows('/c /IE:\\AFTERNIGHT\\SRC\\A\\INCLUDE /I"E:\\afternight\\vcpkg\\inc"',
+                                      '/c /I..\\..\\src\\A\\include /I..\\..\\vcpkg\\inc'), [])
+
+    def test_a_project_elsewhere_writes_the_same_path_another_way(self):
+        """A CMake tree writes from build/cmake/<preset>; the directory each command ran in resolves it."""
+        self.assertEqual(compile_rows('/c /I..\\..\\src\\A\\include',
+                                      '/c /I..\\..\\..\\src\\A\\include',
+                                      second_directory=ROOT + '\\build\\cmake\\clang-cl-release'), [])
+
+    def test_two_include_directories_in_another_order_are_a_difference(self):
+        rows = compile_rows('/c /I..\\..\\src\\A\\include /I..\\..\\src\\B\\include',
+                            '/c /I..\\..\\src\\B\\include /I..\\..\\src\\A\\include')
+        self.assertEqual(len(rows), 1, rows)
+        self.assertTrue(rows[0].startswith('include directories in another order'), rows)
+
+
+class SpellingTests(unittest.TestCase):
+    """`-I` and `/I`, `-D` and `/D`, attached and apart, quoted and bare: one option each."""
+
+    def test_the_spellings_of_an_include_and_a_define_are_one(self):
+        self.assertEqual(compile_rows('/c -I ..\\..\\src\\A -DFOO=1 -D BAR /UOLD',
+                                      '/c /I"..\\..\\src\\A" /D FOO=1 /DBAR -U OLD'), [])
+
+    def test_a_changed_define_is_a_difference(self):
+        rows = compile_rows('/c /D FOO=1', '/c /D FOO=2')
+        self.assertEqual(sorted(rows), ['define only in the first: FOO=1', 'define only in the second: FOO=2'])
+
+    def test_a_system_include_is_not_an_include(self):
+        """A third-party directory searched as the system's is a stated difference of the new build, never an
+        include written another way."""
+        rows = compile_rows('/c /I..\\..\\vcpkg\\inc', '/c /external:I..\\..\\vcpkg\\inc')
+        self.assertIn('include directory only in the first: vcpkg/inc', rows)
+        self.assertIn('system include directory only in the second: vcpkg/inc', rows)
+
+
+class OutputPathTests(unittest.TestCase):
+    """Where an object, a program database or a binary is written is the layout's business, not the command's."""
+
+    def test_object_and_program_database_paths_are_not_compared(self):
+        self.assertEqual(compile_rows('/c /O2 /Fo"E:\\AFTERNIGHT\\OBJ\\A\\\\" /Fd"E:\\AFTERNIGHT\\OBJ\\A\\vc.pdb"',
+                                      '/c /O2 /FoCMakeFiles\\A.dir\\a.cpp.obj /FdCMakeFiles\\A.dir\\'), [])
+        self.assertEqual(link_rows('/OUT:"E:\\AFTERNIGHT\\BIN\\CLANG-CL\\RELEASE\\A.EXE" '
+                                   '/PDB:"E:\\AFTERNIGHT\\BIN\\A.PDB" '
+                                   '"E:\\AFTERNIGHT\\OBJ\\A\\CLANG-CL\\X64\\RELEASE\\MAIN.OBJ" B.LIB',
+                                   '/OUT:..\\..\\..\\bin\\clang-cl-cmake\\release\\A.exe /PDB:A.pdb '
+                                   'CMakeFiles\\A.dir\\src\\main.cpp.obj ..\\..\\..\\lib\\b.lib',
+                                   second_directory=ROOT + '\\build\\cmake\\clang-cl-release'), [])
+
+    def test_a_dropped_instruction_set_is_a_difference(self):
+        rows = compile_rows('/c /O2 /arch:AVX2 /FoA\\', '/c /O2 /FoB\\')
+        self.assertEqual(rows, ['option only in the first: /arch:AVX2'])
+
+    def test_a_binary_of_another_name_is_a_difference(self):
+        rows = link_rows('/OUT:A.EXE A.OBJ', '/OUT:A_d.exe A.OBJ')
+        self.assertEqual(sorted(rows), ['output only in the first: a.exe', 'output only in the second: a_d.exe'])
+
+
+class OrderTests(unittest.TestCase):
+    """Options are a set; include directories, defines and link inputs are a sequence."""
+
+    def test_options_in_another_order_are_one_command(self):
+        self.assertEqual(compile_rows('/c /O2 /GS /EHsc /std:c++20', '/c /std:c++20 /EHsc /GS /O2'), [])
+        self.assertEqual(link_rows('/OUT:A.EXE /OPT:REF /OPT:ICF A.OBJ B.OBJ',
+                                   '/OPT:ICF /OUT:A.EXE B.OBJ A.OBJ /OPT:REF'), [])
+
+    def test_a_library_dropped_from_a_link_line_is_a_difference(self):
+        rows = link_rows('/OUT:A.EXE A.OBJ ENGINE.LIB GSL.LIB', '/OUT:A.EXE A.OBJ ENGINE.LIB')
+        self.assertEqual(rows, ['library only in the first: gsl.lib'])
+
+    def test_libraries_in_another_order_are_a_difference(self):
+        rows = link_rows('/OUT:A.EXE ENGINE.LIB GSL.LIB', '/OUT:A.EXE GSL.LIB ENGINE.LIB')
+        self.assertEqual(len(rows), 1, rows)
+        self.assertTrue(rows[0].startswith('libraries in another order'), rows)
+
+    def test_a_define_given_twice_keeps_both(self):
+        rows = compile_rows('/c /D A=1 /D A=2', '/c /D A=1')
+        self.assertEqual(rows, ['define only in the first: A=2'])
+
+
+class GnuCommandTests(unittest.TestCase):
+    def test_a_gnu_command_is_normalized_alike(self):
+        directory = GNU_ROOT + '/build/make-linux'
+        rows = compile_rows('clang++ -c -O3 -I../../src/A -isystem ../../vcpkg/inc -DNDEBUG -MMD -MP '
+                            '-MF "../../obj/A/a.d" -o "../../obj/A/a.o" "../../src/A/a.cpp"',
+                            'clang++ -O3 -c -I ../../src/A -isystem../../vcpkg/inc -D NDEBUG -MMD -MP '
+                            '-MF CMakeFiles/A.dir/a.cpp.o.d -o CMakeFiles/A.dir/a.cpp.o ../../src/A/a.cpp',
+                            style='gnu', first_directory=directory, second_directory=directory,
+                            source='../../src/A/a.cpp', root=GNU_ROOT)
+        self.assertEqual(rows, [])
+
+    def test_a_gnu_link_names_its_libraries_and_their_order(self):
+        directory = GNU_ROOT + '/build/make-linux'
+        first = parity.normalize_link('clang++ -o ../../bin/clang/release/A a.o -L../../lib -lEngine -lgsl '
+                                      '-Wl,-rpath,$$ORIGIN', 'gnu', directory, GNU_ROOT)
+        self.assertEqual(first['library'], ['-lEngine', '-lgsl'])
+        self.assertEqual(first['library directory'], ['lib'])
+        self.assertEqual(first['output'], ['A'])
+        second = parity.normalize_link('clang++ -o A a.o -L../../lib -lgsl -lEngine -Wl,-rpath,$$ORIGIN', 'gnu',
+                                       directory, GNU_ROOT)
+        rows = parity.fact_rows(first, second)
+        self.assertEqual(len(rows), 1, rows)
+        self.assertTrue(rows[0].startswith('libraries in another order'), rows)
+
+
+class MakeDryRunTests(unittest.TestCase):
+    def test_a_dry_run_gives_each_unit_its_command_and_the_link_its_own(self):
+        text = ('echo "==== Building AfterNightPlatform (release) ===="\n'
+                'mkdir -p ../../obj/AfterNightPlatform/clang/Release\n'
+                'echo "Logger.cpp"\n'
+                'clang++ -O3 -c -o "../../obj/P/Logger.o" -MF "../../obj/P/Logger.d" "../../src/P/Logger.cpp"\n'
+                'echo Linking AfterNightPlatform\n'
+                'clang++ -o "../../bin/clang/release/libAfterNightPlatform.so" ../../obj/P/Logger.o -shared -lpthread\n'
+                'ar -rcs "../../bin/clang/release/libStatic.a" ../../obj/P/Logger.o\n')
+        records = parity.parse_make_dry_run(text)
+        self.assertEqual([sources for sources, _command in records['compile']], [['../../src/P/Logger.cpp']])
+        self.assertEqual(len(records['link']), 1)
+        self.assertIn('-shared', records['link'][0][1])
+        self.assertEqual(len(records['archive']), 1)
+
+
+PE_READING = """\
+File: E:/afternight/bin/clang-cl/release/AfterNightPlatform.dll
+Format: COFF-x86-64
+ImageFileHeader {
+  Machine: IMAGE_FILE_MACHINE_AMD64 (0x8664)
+}
+ImageOptionalHeader {
+  Subsystem: IMAGE_SUBSYSTEM_WINDOWS_CUI (0x3)
+  SizeOfStackReserve: 1048576
+}
+Export {
+  Ordinal: 1
+  Name: ??0LoggingConfig@platform@an@@QEAA@XZ
+  RVA: 0x46770
+}
+Export {
+  Ordinal: 2
+  Name: initializeLogging
+  RVA: 0x465A0
+}
+Import {
+  Name: KERNEL32.dll
+  ImportLookupTableRVA: 0x1
+  Symbol: CloseHandle (0)
+}
+DelayImport {
+  Name: dbghelp.dll
+  Symbol: StackWalk64 (0)
+}
+Resources [
+  Type: MANIFEST (ID 24) [
+    Name: (ID 1) [
+      Language: (ID 1033) [
+        Data [
+          Data (
+            0000: 3C777332 3A6C6F6E 67506174 68417761 |<ws2:longPathAwa|
+            0010: 72653E74 7275653C 2F777332 3A6C6F6E |re>true</ws2:lon|
+            0020: 67506174 68417761 72653E            |gPathAware>|
+          )
+        ]
+      ]
+    ]
+  ]
+]
+"""
+
+ELF_READING = """\
+File: ../../bin/clang/release/libAfterNightPlatform.so
+Format: elf64-x86-64
+DynamicSection [ (30 entries)
+  Tag                Type                 Name/Value
+  0x0000000000000001 NEEDED               Shared library: [libc.so.6]
+  0x000000000000001D RUNPATH              Library runpath: [$ORIGIN:$ORIGIN/lib]
+]
+NeededLibraries [
+  libc.so.6
+  libstdc++.so.6
+]
+DynamicSymbols [
+  Symbol {
+    Name:  (0)
+    Section: Undefined (0x0)
+  }
+  Symbol {
+    Name: _ZN2an8platform17initializeLoggingEv (812)
+    Section: .text (0xE)
+  }
+  Symbol {
+    Name: malloc@GLIBC_2.2.5 (40)
+    Section: Undefined (0x0)
+  }
+]
+"""
+
+DEBUGLINK_READING = """\
+String dump of section '.gnu_debuglink':
+[     0] libAfterNightPlatform.so.debug
+"""
+
+
+class BinaryFactTests(unittest.TestCase):
+    def test_a_pe_reading_gives_exports_imports_subsystem_stack_and_long_paths(self):
+        facts = parity.pe_facts(PE_READING)
+        self.assertEqual(facts['export'], ['??0LoggingConfig@platform@an@@QEAA@XZ', 'initializeLogging'])
+        self.assertEqual(facts['import'], ['delay:dbghelp.dll', 'kernel32.dll'])
+        self.assertEqual(facts['subsystem'], ['IMAGE_SUBSYSTEM_WINDOWS_CUI'])
+        self.assertEqual(facts['stack reserve'], ['1048576'])
+        self.assertEqual(facts['long path aware'], ['true'])
+
+    def test_a_pe_without_a_manifest_says_so(self):
+        facts = parity.pe_facts(PE_READING.split('Resources [')[0])
+        self.assertEqual(facts['long path aware'], ['no manifest'])
+
+    def test_an_elf_reading_gives_symbols_needed_runpath_and_debug_link(self):
+        facts = parity.elf_facts(ELF_READING, DEBUGLINK_READING)
+        self.assertEqual(facts['export'], ['_ZN2an8platform17initializeLoggingEv'])
+        self.assertEqual(facts['needed'], ['libc.so.6', 'libstdc++.so.6'])
+        self.assertEqual(facts['runpath'], ['$ORIGIN:$ORIGIN/lib'])
+        self.assertEqual(facts['debug link'], ['libAfterNightPlatform.so.debug'])
+
+
+class RegisterTests(ScratchCase):
+    def test_an_entry_names_rows_by_pattern_and_a_reason(self):
+        path = self.write('register.txt',
+                          '# level  target  subject  difference  reason\n'
+                          'L2\t*\t*\toption only in the first: /Zi\tRelease writes /Z7, which a compiler cache can '
+                          'cache\n')
+        entries = parity.read_register(path)
+        row = parity.Row('L2', 'AfterNightCLI', 'src/afternightcli/main.cpp', 'option only in the first: /Zi')
+        self.assertEqual(parity.explaining(entries, row).reason,
+                         'Release writes /Z7, which a compiler cache can cache')
+        self.assertIsNone(parity.explaining(entries, row._replace(difference='option only in the first: /Od')))
+
+    def test_an_entry_without_a_reason_is_refused(self):
+        path = self.write('register.txt', 'L2\t*\t*\toption only in the first: /Zi\t\n')
+        with self.assertRaises(parity.RegisterError):
+            parity.read_register(path)
+
+    def test_an_entry_of_an_unknown_level_is_refused(self):
+        path = self.write('register.txt', 'L9\t*\t*\t*\twhy\n')
+        with self.assertRaises(parity.RegisterError):
+            parity.read_register(path)
+
+
+VCXPROJ = """\
+<?xml version="1.0" encoding="utf-8"?>
+<Project xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Release|x64'">
+    <OutDir>..\\..\\bin\\clang-cl\\release\\</OutDir>
+    <IntDir>..\\..\\obj\\{name}\\clang-cl\\x64\\Release\\</IntDir>
+    <TargetName>{name}</TargetName>
+    <TargetExt>.exe</TargetExt>
+  </PropertyGroup>
+  <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Release|x64'">
+    <ClCompile>
+      <AdditionalIncludeDirectories>..\\..\\src\\{name}\\include</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>NDEBUG;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <Link>
+      <AdditionalDependencies>AfterNightEngine.lib;%(AdditionalDependencies)</AdditionalDependencies>
+    </Link>
+  </ItemDefinitionGroup>
+  <ItemGroup>
+    <ClCompile Include="..\\..\\src\\{name}\\main.cpp" />
+  </ItemGroup>
+</Project>
+"""
+
+
+def gtest_report(cases):
+    """A report as gtest writes one: `cases` maps `Suite.Case` to passed, skipped or failed."""
+    suites = {}
+    for name, outcome in cases.items():
+        suite, case = name.split('.')
+        entry = {'name': case, 'status': 'RUN', 'result': 'SKIPPED' if outcome == 'skipped' else 'COMPLETED',
+                 'classname': suite}
+        if outcome == 'failed':
+            entry['failures'] = [{'failure': 'expected 1', 'type': ''}]
+        suites.setdefault(suite, []).append(entry)
+    return {'tests': len(cases), 'name': 'AllTests',
+            'testsuites': [{'name': suite, 'testsuite': entries} for suite, entries in suites.items()]}
+
+
+class CaptureCase(ScratchCase):
+    """A scratch checkout with a generated tree, its object directory's command logs and a runnable directory."""
+
+    def make_checkout(self, root=None, compile_command='/c /O2 /arch:AVX2 /I..\\..\\src\\App\\include '
+                                                       '/D NDEBUG /Fo"{root}\\obj\\App\\\\" {root}\\src\\App\\main.cpp'):
+        root = root or self.path('checkout')
+        tree = os.path.join(root, 'build', 'vs2026-clang')
+        os.makedirs(os.path.join(tree, 'tests'))
+        with open(os.path.join(tree, 'App.vcxproj'), 'w', encoding='utf-8') as handle:
+            handle.write(VCXPROJ.format(name='App'))
+        with open(os.path.join(tree, 'AfterNight.slnx'), 'w', encoding='utf-8') as handle:
+            handle.write('<Solution>\n  <Project Path="App.vcxproj" />\n</Solution>\n')
+        logs = os.path.join(root, 'obj', 'App', 'clang-cl', 'x64', 'Release', 'App.tlog')
+        source = os.path.join(root, 'src', 'App', 'main.cpp').upper()
+        write_log(os.path.join(logs, 'clang-cl.command.1.tlog'),
+                  [([source], compile_command.format(root=root.upper())),
+                   ([os.path.join(root, 'src', 'App', 'gone.cpp').upper()], '/c /O2 GONE.CPP')])
+        write_log(os.path.join(logs, 'lld-link.command.1.tlog'),
+                  [([os.path.join(root, 'obj', 'App', 'MAIN.OBJ')],
+                    '/OUT:"%s\\BIN\\CLANG-CL\\RELEASE\\APP.EXE" AFTERNIGHTENGINE.LIB "%s\\OBJ\\APP\\MAIN.OBJ"'
+                    % (root.upper(), root.upper()))])
+        binaries = os.path.join(root, 'bin', 'clang-cl', 'release')
+        os.makedirs(binaries)
+        for name, size in (('App.exe', 10), ('App.pdb', 20), ('Qt6Core.dll', 300)):
+            with open(os.path.join(binaries, name), 'wb') as handle:
+                handle.write(b'x' * size)
+        return root
+
+    def read_binary(self, path):
+        return {'export': [], 'import': ['kernel32.dll'], 'subsystem': ['IMAGE_SUBSYSTEM_WINDOWS_CUI']}
+
+    def capture(self, root, name, **options):
+        output = self.path('captures', name)
+        options.setdefault('read_binary', self.read_binary)
+        parity.capture(os.path.join(root, 'build', 'vs2026-clang'), output, root, **options)
+        return output
+
+    def run_main(self, *arguments):
+        stream = io.StringIO()
+        return parity.main(list(arguments), stream=stream), stream.getvalue()
+
+
+class CaptureTests(CaptureCase):
+    def test_a_capture_holds_each_level_it_was_given(self):
+        output = self.capture(self.make_checkout(), 'first')
+        with open(os.path.join(output, 'manifest.json'), encoding='utf-8') as handle:
+            manifest = json.load(handle)
+        self.assertEqual(manifest['tree'], 'vs2026-clang')
+        self.assertEqual(manifest['levels'], ['L1', 'L2', 'L3', 'L5'])
+
+    def test_a_log_entry_for_a_source_the_project_no_longer_compiles_is_left_out(self):
+        output = self.capture(self.make_checkout(), 'first')
+        with open(os.path.join(output, 'l2.json'), encoding='utf-8') as handle:
+            units = json.load(handle)['targets']['App']['compile']
+        self.assertEqual(len(units), 1)
+        self.assertTrue(units[0]['sources'][0].endswith('MAIN.CPP'))
+
+    def test_the_listing_records_sizes_only_of_what_the_build_does_not_produce(self):
+        output = self.capture(self.make_checkout(), 'first')
+        with open(os.path.join(output, 'l5.json'), encoding='utf-8') as handle:
+            files = json.load(handle)['files']
+        self.assertEqual(files, {'App.exe': None, 'App.pdb': None, 'Qt6Core.dll': 300})
+
+    def test_a_stale_tree_is_refused(self):
+        root = self.make_checkout()
+        definitions = os.path.join(root, 'build', 'premake', 'premake5.lua')
+        os.makedirs(os.path.dirname(definitions))
+        with open(definitions, 'w', encoding='utf-8') as handle:
+            handle.write('-- newer than the tree\n')
+        later = os.path.getmtime(os.path.join(root, 'build', 'vs2026-clang', 'App.vcxproj')) + 60
+        os.utime(definitions, (later, later))
+        with self.assertRaises(parity.CaptureError):
+            self.capture(root, 'first')
+        self.assertFalse(os.path.exists(self.path('captures', 'first')))
+
+
+class CompareTests(CaptureCase):
+    def test_a_capture_compared_with_itself_finds_nothing(self):
+        output = self.capture(self.make_checkout(), 'first')
+        code, text = self.run_main('compare', output, output)
+        self.assertEqual(code, 0, text)
+        self.assertIn('no difference', text)
+
+    def test_two_checkouts_of_one_build_in_two_places_are_one_build(self):
+        first = self.capture(self.make_checkout(self.path('one')), 'first')
+        second = self.capture(self.make_checkout(self.path('two', 'deeper')), 'second')
+        code, text = self.run_main('compare', first, second)
+        self.assertEqual(code, 0, text)
+
+    def test_a_difference_planted_in_a_copy_is_reported(self):
+        first = self.capture(self.make_checkout(self.path('one')), 'first')
+        planted = self.make_checkout(self.path('two'), compile_command='/c /O2 /I..\\..\\src\\App\\include '
+                                                                       '/D NDEBUG /Fo"{root}\\obj\\App\\\\" '
+                                                                       '{root}\\src\\App\\main.cpp')
+        second = self.capture(planted, 'second')
+        code, text = self.run_main('compare', first, second)
+        self.assertEqual(code, 1, text)
+        self.assertIn('L2\tApp\tsrc/app/main.cpp\toption only in the first: /arch:AVX2', text)
+        self.assertIn('1 unexplained', text)
+
+    def test_a_row_the_register_explains_is_reported_and_does_not_fail(self):
+        first = self.capture(self.make_checkout(self.path('one')), 'first')
+        second = self.capture(self.make_checkout(self.path('two'), compile_command='/c /O2 /I..\\..\\src\\App\\include '
+                                                                                   '/D NDEBUG /Fo"{root}\\obj\\App\\\\" '
+                                                                                   '{root}\\src\\App\\main.cpp'),
+                              'second')
+        register = self.write('register.txt', 'L2\tApp\t*\toption only in the first: /arch:AVX2\tthe new build '
+                                              'states the floor once, for the whole target\n')
+        code, text = self.run_main('compare', first, second, '--register', register)
+        self.assertEqual(code, 0, text)
+        self.assertIn('explained: the new build states the floor once', text)
+
+    def test_results_are_compared_suite_by_suite(self):
+        root = self.make_checkout()
+        results = {}
+        for name, cases in (('first', {'A.One': 'passed', 'A.Two': 'skipped', 'B.Three': 'passed'}),
+                            ('second', {'A.One': 'passed', 'A.Two': 'passed'})):
+            directory = self.path('results', name)
+            os.makedirs(directory)
+            with open(os.path.join(directory, 'Test_App.json'), 'w', encoding='utf-8') as handle:
+                json.dump(gtest_report(cases), handle)
+            results[name] = self.capture(root, name, results=directory)
+        code, text = self.run_main('compare', results['first'], results['second'])
+        self.assertEqual(code, 1, text)
+        self.assertIn('L4\tTest_App\tcases\tonly in the first: B.Three', text)
+        self.assertIn('L4\tTest_App\tskipped\tonly in the first: 1', text)
+        self.assertIn('L4\tTest_App\tran\tonly in the first: 3', text)
+
+    def test_a_level_only_one_capture_holds_is_named_and_not_compared(self):
+        root = self.make_checkout()
+        first = self.capture(root, 'first')
+        second = self.capture(root, 'second', read_binary=None)
+        code, text = self.run_main('compare', first, second)
+        self.assertEqual(code, 0, text)
+        self.assertIn('L3 is not in the second capture', text)
+
+    def test_timings_are_reported_and_never_fail(self):
+        root = self.make_checkout()
+        captures = []
+        for name, seconds in (('first', 100.0), ('second', 150.0)):
+            timings = self.write(name + '-timings.json', json.dumps({'cold build': seconds}))
+            captures.append(self.capture(root, name, timings=timings))
+        code, text = self.run_main('compare', *captures)
+        self.assertEqual(code, 0, text)
+        self.assertIn('L6\tcold build: 100 s, then 150 s (+50 %)', text)
+
+    def test_compare_refuses_a_directory_that_is_no_capture(self):
+        output = self.capture(self.make_checkout(), 'first')
+        code, text = self.run_main('compare', output, self.root)
+        self.assertEqual(code, 2)
+        self.assertIn('not a capture', text)
+
+
+if __name__ == '__main__':
+    unittest.main(verbosity=2)
