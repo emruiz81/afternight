@@ -4,10 +4,14 @@
 #include <gtest/gtest.h>
 
 #include <QColor>
+#include <QCoreApplication>
+#include <QGuiApplication>
 #include <QPalette>
+#include <QStyleHints>
 
 #include "app/ThemeManager.h"
 #include "app/UiStyleTokens.h"
+#include "theme/AnDesignTokens.h"
 
 TEST(ThemeSystemDarkModeDetection, ResolveThemeColorSchemeDark)
 {
@@ -155,4 +159,60 @@ TEST(ThemeSystemDarkModeDetection, DetectThemeVariantFromPalette)
     QPalette lightPalette;
     lightPalette.setColor(QPalette::Window, QColor(245, 245, 245));
     EXPECT_EQ(an::ui::styling::detectThemeVariant(lightPalette), an::ui::styling::ThemeVariant::Light);
+}
+
+// Under the System preference the theme is the system's colour scheme, not the application's own palette, which the
+// style fills from the tokens: read, it made the theme depend on the theme before it - a light system stayed dark
+// after Night was switched on and off, or after a dark theme was previewed and discarded.
+TEST(ThemeSystemDarkModeDetection, FollowSystemReadsTheSystemsSchemeNotTheApplicationsPalette)
+{
+    QStyleHints* const hints = QGuiApplication::styleHints();
+    const an::ui::ThemePreference preference = an::ui::themePreference();
+    const bool night = an::ui::nightModeSet();
+    const QPalette palette = QGuiApplication::palette();
+    hints->setColorScheme(Qt::ColorScheme::Light);
+    QCoreApplication::processEvents();
+    if (const Qt::ColorScheme stated = hints->colorScheme(); stated != Qt::ColorScheme::Light)
+    {
+        hints->setColorScheme(Qt::ColorScheme::Unknown);
+        GTEST_SKIP() << "the platform takes no colour scheme it is asked for; it states " << static_cast<int>(stated);
+    }
+    // The palette the style fills from the dark tokens, as Night or a dark theme leaves it.
+    QPalette dark = palette;
+    dark.setColor(QPalette::Window, QColor(18, 18, 20));
+    QGuiApplication::setPalette(dark);
+    an::ui::setNightMode(false);
+    an::ui::setThemePreference(an::ui::ThemePreference::System);
+    EXPECT_FALSE(an::ui::isDarkTheme()) << "a light system is dark under a dark palette";
+    an::ui::setNightMode(true);
+    EXPECT_TRUE(an::ui::isDarkTheme()) << "Night is dark";
+    an::ui::setNightMode(false);
+    EXPECT_FALSE(an::ui::isDarkTheme()) << "a light system stayed dark after Night";
+
+    // And a dark system is dark under a light palette.
+    QPalette light = palette;
+    light.setColor(QPalette::Window, QColor(240, 240, 240));
+    QGuiApplication::setPalette(light);
+    hints->setColorScheme(Qt::ColorScheme::Dark);
+    QCoreApplication::processEvents();
+    an::ui::setThemePreference(an::ui::ThemePreference::System);
+    EXPECT_TRUE(an::ui::isDarkTheme()) << "a dark system is light under a light palette";
+
+    QGuiApplication::setPalette(palette);
+    hints->setColorScheme(Qt::ColorScheme::Unknown);
+    QCoreApplication::processEvents();
+    an::ui::setNightMode(night);
+    an::ui::setThemePreference(preference);
+}
+
+// The System preference is the system's colour scheme where the platform states one, whatever the palette; the
+// palette's window decides only where the platform states none.
+TEST(ThemeSystemDarkModeDetection, TheSystemsSchemeDecidesBeforeThePalette)
+{
+    const QColor dark(18, 18, 20);
+    const QColor light(240, 240, 240);
+    EXPECT_FALSE(an::ui::systemPrefersDark(Qt::ColorScheme::Light, dark));
+    EXPECT_TRUE(an::ui::systemPrefersDark(Qt::ColorScheme::Dark, light));
+    EXPECT_TRUE(an::ui::systemPrefersDark(Qt::ColorScheme::Unknown, dark));
+    EXPECT_FALSE(an::ui::systemPrefersDark(Qt::ColorScheme::Unknown, light));
 }

@@ -11,7 +11,6 @@
 #include "session/ImageDocument.h"
 
 #include <QPointer>
-#include <QScrollArea>
 #include <QTimer>
 #include <QWidget>
 
@@ -53,16 +52,28 @@ void applyPendingChanges(ImageViewControl* imageViewControl, const bool pendingC
     }
 }
 
-void ensureDockManagerVisible(const an::ui::ViewCreationCoordinator::Dependencies& dependencies)
+/// Gives a view made in the standard mode its icon and its place: through the placement the coordinator was given, or
+/// docked beside its neighbour.
+void placeCreatedView(const an::ui::ViewCreationCoordinator::Dependencies& dependencies,
+                      ImageViewControl& imageViewControl, ImageViewControl* neighbour, const bool keepFocusedNeighbour,
+                      const bool fromSequence)
 {
-    auto* dockMainWindow = dependencies.dockMainWindow ? *dependencies.dockMainWindow : nullptr;
-    const QWidget* currentWidget = dependencies.currentCentralWidget ? dependencies.currentCentralWidget() : nullptr;
-
-    if (!dockMainWindow || currentWidget == dockMainWindow || !dependencies.switchToDockManager)
+    auto* dockWidget = imageViewControl.getDockWidget();
+    if (dockWidget && dependencies.iconProvider)
     {
+        dockWidget->setIcon(dependencies.iconProvider(an::ui::iconNameForCreatedView(fromSequence)));
+    }
+
+    if (dependencies.placeView)
+    {
+        dependencies.placeView(imageViewControl, neighbour, keepFocusedNeighbour);
         return;
     }
-    dependencies.switchToDockManager();
+
+    if (dockWidget)
+    {
+        an::ui::dockCreatedView(imageViewControl, neighbour, nullptr);
+    }
 }
 
 void scheduleImageFitAfterDockLayoutSettles(ImageViewControl* imageViewControl,
@@ -148,6 +159,25 @@ void propagateLineage(ImageViewControl* sourceControl, ImageViewControl* newCont
 namespace an::ui
 {
 
+void dockCreatedView(ImageViewControl& view, ImageViewControl* neighbour,
+                     KDDockWidgets::QtWidgets::MainWindow* dockMainWindow)
+{
+    auto* dockWidget = view.getDockWidget();
+    if (!dockWidget)
+    {
+        return;
+    }
+
+    if (neighbour && neighbour->getDockWidget())
+    {
+        neighbour->getDockWidget()->addDockWidgetAsTab(dockWidget);
+    }
+    else if (dockMainWindow)
+    {
+        dockMainWindow->addDockWidget(dockWidget, KDDockWidgets::Location_OnRight);
+    }
+}
+
 ViewCreationCoordinator::ViewCreationCoordinator(const Dependencies& dependencies) : m_dependencies(dependencies) {}
 
 ImageViewControl* ViewCreationCoordinator::createNewImageViewControl(const std::string& name, QWidget* parent,
@@ -157,36 +187,6 @@ ImageViewControl* ViewCreationCoordinator::createNewImageViewControl(const std::
     if (!m_dependencies.imageViewControlManager)
     {
         return nullptr;
-    }
-
-    if (mode == ViewControlMode::standard)
-    {
-        const QWidget* currentWidget =
-            m_dependencies.currentCentralWidget ? m_dependencies.currentCentralWidget() : nullptr;
-        QScrollArea* mainDashboard =
-            m_dependencies.mainDashboardScrollArea ? *m_dependencies.mainDashboardScrollArea : nullptr;
-        auto* dockMainWindow = m_dependencies.dockMainWindow ? *m_dependencies.dockMainWindow : nullptr;
-
-        ImageViewControl* activeControl = nullptr;
-        if (currentWidget && currentWidget != mainDashboard && currentWidget != dockMainWindow)
-        {
-            activeControl = m_dependencies.imageViewControlManager->getActiveImageViewControl();
-        }
-
-        const NewViewLayoutTransitionDecision decision = decideNewViewLayoutTransition(
-            true, currentWidget == mainDashboard, currentWidget == dockMainWindow, activeControl != nullptr,
-            activeControl ? activeControl->isInFloatingWindow() : false,
-            activeControl ? activeControl->isMaximized() : false);
-
-        if (decision.shouldRestoreMaximizedActiveView && activeControl)
-        {
-            activeControl->switchMaximized();
-        }
-
-        if (decision.shouldSwitchToDockManager && m_dependencies.switchToDockManager)
-        {
-            m_dependencies.switchToDockManager();
-        }
     }
 
     auto* imageViewControl = new ImageViewControl(parent);
@@ -204,8 +204,6 @@ ImageViewControl* ViewCreationCoordinator::createNewImageViewControlFromImage(
     const ViewControlMode mode, ImageViewControl* neighbour, const bool keepFocusedNeighbour,
     const bool pendingChanges) const
 {
-    (void)keepFocusedNeighbour;
-
     // A document no view is made for is left with the caller as it was handed in.
     if (!m_dependencies.imageViewControlManager || !document.valid() || !document.isOpen())
     {
@@ -231,24 +229,7 @@ ImageViewControl* ViewCreationCoordinator::createNewImageViewControlFromImage(
 
     if (mode == ViewControlMode::standard)
     {
-        if (auto* dockWidget = imageViewControl->getDockWidget())
-        {
-            if (m_dependencies.iconProvider)
-            {
-                dockWidget->setIcon(m_dependencies.iconProvider(iconNameForCreatedView(false)));
-            }
-
-            if (neighbour)
-            {
-                neighbour->getDockWidget()->addDockWidgetAsTab(dockWidget);
-            }
-            else if (m_dependencies.dockMainWindow && *m_dependencies.dockMainWindow)
-            {
-                (*m_dependencies.dockMainWindow)->addDockWidget(dockWidget, KDDockWidgets::Location_OnRight);
-            }
-
-            ensureDockManagerVisible(m_dependencies);
-        }
+        placeCreatedView(m_dependencies, *imageViewControl, neighbour, keepFocusedNeighbour, false);
     }
 
     std::string prefix;
@@ -291,8 +272,6 @@ ImageViewControl* ViewCreationCoordinator::createNewImageViewControlFromSequence
     const std::string& historyDesc, const ViewControlMode mode, ImageViewControl* neighbour,
     const bool keepFocusedNeighbour, const bool pendingChanges) const
 {
-    (void)keepFocusedNeighbour;
-
     // A document that states no sequence makes no view, and stays the caller's.
     if (!m_dependencies.imageViewControlManager || !document.valid() || !document.isOpen() ||
         !document.sequence().has_value())
@@ -318,24 +297,7 @@ ImageViewControl* ViewCreationCoordinator::createNewImageViewControlFromSequence
 
     if (mode == ViewControlMode::standard)
     {
-        if (auto* dockWidget = imageViewControl->getDockWidget())
-        {
-            if (m_dependencies.iconProvider)
-            {
-                dockWidget->setIcon(m_dependencies.iconProvider(iconNameForCreatedView(true)));
-            }
-
-            if (neighbour)
-            {
-                neighbour->getDockWidget()->addDockWidgetAsTab(dockWidget);
-            }
-            else if (m_dependencies.dockMainWindow && *m_dependencies.dockMainWindow)
-            {
-                (*m_dependencies.dockMainWindow)->addDockWidget(dockWidget, KDDockWidgets::Location_OnRight);
-            }
-
-            ensureDockManagerVisible(m_dependencies);
-        }
+        placeCreatedView(m_dependencies, *imageViewControl, neighbour, keepFocusedNeighbour, true);
     }
 
     imageViewControl->setWindowTitle(QString::fromUtf8(imageViewControl->getUniqueName()));

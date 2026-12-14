@@ -4,7 +4,9 @@
 #include "stdafx.hpp"
 #include "AboutDialog.h"
 #include "app/UiStyleTokens.h"
+#include "app/WindowPlacement.h"
 #include "components/AnCardWidget.h"
+#include "components/AnWindowHeading.h"
 #include "controls/EngineVersionReport.h"
 #include "controls/ProcessTabStyling.h"
 #include "theme/AnDesignTokens.h"
@@ -165,6 +167,7 @@ AboutDialog::AboutDialog(QWidget* parent, bool darkMode) : QDialog(parent), m_Da
     // Set minimum size and center on screen
     setMinimumSize(700, 550);
     resize(880, 640);
+    an::ui::holdWithinAvailableAreaWhenFirstShown(*this);
 
     // Center on parent or primary screen available geometry (exclude taskbar)
     const auto centerTo = [this](const QRect& area) {
@@ -232,6 +235,9 @@ void AboutDialog::setupUi()
     headerLayout->addWidget(subtitleLabel);
     headerCard->setContentLayout(headerLayout);
     mainLayout->addWidget(headerCard);
+    // The card is a window's heading: the product over its version and what it is.
+    an::ui::headWindowInPlaceOf(headerCard, titleLabel->text(),
+                                an::ui::windowEyebrow(versionText, subtitleLabel->text()), QString());
 
     // Create tab widget
     m_TabWidget = new QTabWidget(this);
@@ -453,8 +459,7 @@ QString AboutDialog::getLibrariesText() const
         }
         s << " — `" << an::ui::engineLibraryVersionText(library) << "`\n";
     }
-    s << "\nPython and G'MIC are not part of the engine: the extension host runs Python, and G'MIC is reached through "
-         "an optional adapter.\n\n";
+    s << "\nPython is not part of the engine: the extension host runs Python.\n\n";
 
     s << "### Runtime & Diagnostics\n\n";
     s << "- [Crashpad](https://chromium.googlesource.com/crashpad/crashpad/) — `" << sv(crashpadVersion) << "`\n";
@@ -507,6 +512,13 @@ QString AboutDialog::getLicenseText() const
          "Richard, Copyright (C) 2026 Cyril Richard, licensed under GPL-3.0-or-later: its background estimate follows "
          "the script's method, and it is distributed under that licence. The port uses AfterNight Engine "
          "image containers and native Qt controls; Siril UI/runtime objects are not included.\n\n";
+    s << "## Local Contrast Enhancement Provenance\n\n";
+    s << "The native Local Contrast Enhancement process is a derived work of Local Contrast Enhancement (fx_LCE), a "
+         "filter of the G'MIC community filters by Arto Huotari and PhotoComiX, whose note credits the original "
+         "unsharp-mask code to David Tschumperlé. Its file states no copyright line and places its filters under "
+         "the CeCILL licence of G'MIC: the process's arithmetic follows the filter's, and as the CeCILL licence "
+         "allows, AfterNight distributes it under the GNU GPL. The engine computes it with its own exact "
+         "Gaussian.\n\n";
     s << "## RawTherapee Provenance\n\n";
     s << "AfterNight Engine's demosaicing - the Fast, AMaZE, RCD, LMMSE, luminance-only AHD, VNG4, Markesteijn "
          "and fast X-Trans methods and the border rule they share - is a derived work of RawTherapee's raw "

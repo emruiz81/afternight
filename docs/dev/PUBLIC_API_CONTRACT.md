@@ -251,13 +251,18 @@ because the identity of everything in it has to be one thing across a process - 
 and counted rather than compared. What a consumer can rely on is the same on both: every declared
 name is there, and nothing of this engine's that was not declared.
 
-Four types are exported for their identity rather than for a declaration. `Runtime/MemoryResource.h`'s
-`MemoryResource`, `IO/ImageCodec.h`'s `ImageCodec` and `IO/FrameSource.h`'s `FrameSourceBackend` are
-the types a consumer implements, and `Algorithms/Drizzle/DrizzleStackSource.h`'s
-`DrizzledStackFrameSource` is one a consumer constructs and moves; all four carry
-`AFTERNIGHTENGINE_INTERFACE` so that their vtable and type information are reachable from the code
-that derives from, constructs or moves them. The macro is the visibility attribute where the ABI
-needs it and nothing on Windows, where the compiler emits both beside the derived class already.
+Five types are exported for their identity rather than for a declaration. `Runtime/MemoryResource.h`'s
+`MemoryResource`, `IO/ImageCodec.h`'s `ImageCodec`, `IO/FrameSource.h`'s `FrameSourceBackend` and
+`Algorithms/Stacking/StackExecutor.h`'s `StackOutputSink` are the types a consumer implements, and
+`Algorithms/Drizzle/DrizzleStackSource.h`'s `DrizzledStackFrameSource` is one a consumer constructs and
+moves; all five carry `AFTERNIGHTENGINE_INTERFACE` so that their vtable and type information are reachable
+from the code that derives from, constructs or moves them. The macro is the visibility attribute where the
+ABI needs it and nothing on Windows, where the compiler emits both beside the derived class already. The
+attribute exports only what the library defines: under the Itanium ABI a class's vtable and type
+information are emitted where its first virtual function that is not inline is defined, so a type the
+library implements nowhere itself - the stack's output sink - defines its destructor in the library, and
+`check_public_api.py --binaries` reads a type whose identity the library does not hold as the declaration
+no symbol backs that it is.
 
 **It does not promise** binary compatibility across commits. There is no C shim, no stability
 guarantee and no SDK: every consumer is built from this checkout with this engine, and the version

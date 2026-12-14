@@ -4,6 +4,9 @@
 #include "stdafx.hpp"
 #include "LocalNormalizationSettingsDialog.h"
 
+#include "app/WindowPlacement.h"
+#include "components/AnWindowHeading.h"
+
 #include <cmath>
 
 #include <verdigris/wobjectimpl.h>
@@ -86,6 +89,11 @@ namespace
 LocalNormalizationSettingsDialog::LocalNormalizationSettingsDialog(QWidget* parent) : QDialog(parent)
 {
     m_ui = an::ui::imageintegration::buildLocalNormalizationSettingsDialogUi(this);
+    // The line that says what the settings do is the description of a window's heading, which the window's column
+    // always takes.
+    an::ui::headWindow(*this, windowTitle(), m_ui.infoLabel->text(), tr("Image Integration"));
+    m_ui.infoLabel->setVisible(false);
+    an::ui::holdWithinAvailableAreaWhenFirstShown(*this);
     setWindowModality(Qt::WindowModal);
     setModal(true);
     setWindowFlag(Qt::WindowContextHelpButtonHint, false);

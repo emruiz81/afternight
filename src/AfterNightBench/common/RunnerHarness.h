@@ -142,6 +142,9 @@ void resolveRunOptions(RunOptions& options);
 /// The current time as an ISO-8601 UTC string.
 [[nodiscard]] std::string currentTimestamp();
 
+/// The microcode revision a run states: the one the host reports, or `kMicrocodeNotReported` when it reports none.
+[[nodiscard]] std::string statedMicrocodeVersion(const std::string& reported);
+
 /// The checked-out commit, from `git rev-parse HEAD`, and whether the tree carried changes.
 ///
 /// Returns an empty string when git is unavailable or the working directory is not a repository.

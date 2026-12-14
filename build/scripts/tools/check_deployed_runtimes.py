@@ -69,7 +69,7 @@ A third party's build that put its link directories there, and a binary GNU Make
 no longer states, both show here.
 
 Usage:
-    python build/scripts/tools/check_deployed_runtimes.py --binaries bin/msvc/release
+    python build/scripts/tools/check_deployed_runtimes.py --binaries bin/clang-cl/release
     python build/scripts/tools/check_deployed_runtimes.py --binaries bin/clang/debug
 
 Exits 0 when the deployment holds, 1 otherwise, printing one line per problem. A clean run prints
@@ -734,7 +734,7 @@ def main(argv=None, stream=None):
     parser.add_argument('--repo-root', default=REPO_ROOT,
                         help='repository root to inspect (default: the checkout this script lives in)')
     parser.add_argument('--binaries', required=True,
-                        help='the deployed directory to read, such as bin/msvc/release')
+                        help='the deployed directory to read, such as bin/clang-cl/release')
     options = parser.parse_args(argv)
     stream = stream or sys.stdout
 

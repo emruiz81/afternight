@@ -44,7 +44,7 @@ revision.
 
 Usage:
     python build/scripts/tools/consumer_targets.py check [--repo-root <dir>]
-    python build/scripts/tools/consumer_targets.py order [main|tests|3rdparty] [--repo-root <dir>]
+    python build/scripts/tools/consumer_targets.py order [main|tests] [--repo-root <dir>]
     python build/scripts/tools/consumer_targets.py suites [--repo-root <dir>]
     python build/scripts/tools/consumer_targets.py manifest [--rev <revision>] [--repo-root <dir>]
 
@@ -78,7 +78,7 @@ RUNNERS = ('build/scripts/linux/run_tests.sh', 'build/scripts/msvc/run_tests.bat
 BUILD_DEFINITIONS = ('build/premake', 'build/scripts/tools', 'python')
 
 NONE = '-'
-WORKSPACES = ('main', 'tests', '3rdparty')
+WORKSPACES = ('main', 'tests')
 KINDS = ('shared', 'static', 'console', 'windowed')
 CLASSES = ('none', 'engine')
 STATES = ('active', 'opt-in')
@@ -728,7 +728,7 @@ def _repository_path(repo_root: pathlib.Path, base: str, entry: str) -> str | No
 
 
 def current_tree(repo_root: pathlib.Path):
-    """(label, [main, tests, 3rdparty workspaces]) of the first tree newer than the Premake definitions, or None."""
+    """(label, [main, tests workspaces]) of the first tree newer than the Premake definitions, or None."""
     definitions = newest_definition_mtime(repo_root)
     for label, relative, kind in build_graph.GENERATED_TREES:
         workspaces = build_graph.load_tree(str(repo_root), label, relative, kind)
@@ -737,9 +737,7 @@ def current_tree(repo_root: pathlib.Path):
         directory = os.path.join(str(repo_root), relative)
         if definitions > build_graph.generation_mtime(directory, workspaces):
             continue
-        loader = build_graph.load_vs_workspace if kind == 'vs' else build_graph.load_make_workspace
-        third = loader(os.path.join(directory, '3rdparty'), '%s/3rdparty' % label, ())
-        return label, workspaces + ([third] if third is not None and third.targets else [])
+        return label, workspaces
     return None
 
 

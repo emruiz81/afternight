@@ -2,8 +2,8 @@
 // SPDX-FileCopyrightText: 2026 Ezequiel Ruiz
 
 /// @file
-/// The star dialogs as their builders make them - Star Mask, Multiscale Sharpen Alpha, Starmask Recombination, Profiled
-/// Starmask Recombination and the two star profilers: the widgets each window reads, their titles and their buttons.
+/// The star dialogs as their builders make them - Star Mask, Starmask Recombination, Profiled Starmask Recombination
+/// and the two star profilers: the widgets each window reads, their titles and their buttons.
 
 #include <gtest/gtest.h>
 
@@ -12,10 +12,8 @@
 #include <QWidget>
 
 #include "processes/ProfiledStarmaskRecombinationProcessUiBuilder.h"
-#include "processes/SharpenAlphaProcessUiBuilder.h"
 #include "processes/StarMaskProcessUiBuilder.h"
-#include "processes/StarProfilerProcessV1UiBuilder.h"
-#include "processes/StarProfilerProcessV2UiBuilder.h"
+#include "processes/StarProfilerProcessUiBuilder.h"
 #include "processes/StarmaskRecombinationProcessUiBuilder.h"
 
 namespace
@@ -53,24 +51,6 @@ TEST(StarMaskProgrammaticUiTest, ConstructorDefaultsMatchContract)
     expectButtonSet(ui.buttonBox, {QDialogButtonBox::Apply, QDialogButtonBox::Close, QDialogButtonBox::Reset});
 }
 
-// The Multiscale Sharpen Alpha dialog opens with the widgets its window reads, and Apply, Close and Reset.
-TEST(SharpenAlphaProgrammaticUiTest, ConstructorDefaultsMatchContract)
-{
-    QWidget host;
-    auto ui = an::ui::processes::buildSharpenAlphaProcessUi(&host);
-
-    ASSERT_NE(ui.amplitudeValue, nullptr);
-    ASSERT_NE(ui.numOfScalesValue, nullptr);
-    ASSERT_NE(ui.anisotropyValue, nullptr);
-    ASSERT_NE(ui.amountValue, nullptr);
-    ASSERT_NE(ui.targetImageSelector, nullptr);
-    ASSERT_NE(ui.channelSelector, nullptr);
-    ASSERT_NE(ui.preview, nullptr);
-
-    EXPECT_EQ(host.windowTitle(), QStringLiteral("Multiscale Sharpen Alpha"));
-    expectButtonSet(ui.buttonBox, {QDialogButtonBox::Apply, QDialogButtonBox::Close, QDialogButtonBox::Reset});
-}
-
 // The Starmask Recombination dialog opens with the widgets its window reads and its buttons.
 TEST(StarmaskRecombinationProgrammaticUiTest, ConstructorDefaultsMatchContract)
 {
@@ -104,28 +84,11 @@ TEST(ProfiledStarmaskRecombinationProgrammaticUiTest, ConstructorDefaultsMatchCo
     expectButtonSet(ui.buttonBox, {QDialogButtonBox::Close, QDialogButtonBox::Ok, QDialogButtonBox::Reset});
 }
 
-// The first star profiler's dialog opens with the widgets its window reads and its buttons.
-TEST(StarProfilerProcessV1ProgrammaticUiTest, ConstructorDefaultsMatchContract)
-{
-    QWidget host;
-    auto ui = an::ui::processes::buildStarProfilerProcessV1Ui(&host);
-
-    ASSERT_NE(ui.detectStarsButton, nullptr);
-    ASSERT_NE(ui.resetButton, nullptr);
-    ASSERT_NE(ui.loadProfileButton, nullptr);
-    ASSERT_NE(ui.saveProfileButton, nullptr);
-    ASSERT_NE(ui.starsFilterButton, nullptr);
-    ASSERT_NE(ui.tableWidget, nullptr);
-
-    EXPECT_EQ(host.windowTitle(), QStringLiteral("Star Profiler V1"));
-    expectButtonSet(ui.buttonBox, {QDialogButtonBox::Close});
-}
-
 // The star profiler's dialog opens with the widgets its window reads and its buttons.
-TEST(StarProfilerProcessV2ProgrammaticUiTest, ConstructorDefaultsMatchContract)
+TEST(StarProfilerProcessProgrammaticUiTest, ConstructorDefaultsMatchContract)
 {
     QWidget host;
-    auto ui = an::ui::processes::buildStarProfilerProcessV2Ui(&host);
+    auto ui = an::ui::processes::buildStarProfilerProcessUi(&host);
 
     ASSERT_NE(ui.detectStarsButton, nullptr);
     ASSERT_NE(ui.radiusValue, nullptr);

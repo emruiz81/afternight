@@ -2,18 +2,20 @@
 // SPDX-FileCopyrightText: 2026 Ezequiel Ruiz
 
 /// @file
-/// The two detail filters' dialogs, the high pass and the unsharp mask. The high pass blurs a plane every sample of
-/// which is valid by the engine's compiled Gaussian, as the Gaussian blur's own dialog does, so its Apply is the source
-/// less that dialog's answer, raised to mid-grey and held to full scale; the unsharp mask, whose blur mirrors the edge
-/// sample, keeps the engine's detail filter. Neither refuses a frame wider than a band of its blur fits the stencil's
-/// scratch. An interactive frame runs over the target reduced by the preview view's factor at the radius reduced with
-/// it, and beyond one kernel's reach blurs by the real-time preview's boxes; the settled frame a change rests on is the
-/// Apply's answer, sample for sample.
+/// The three detail filters' dialogs: the high pass, the unsharp mask and the local contrast enhancement. The high pass
+/// blurs a plane every sample of which is valid by the engine's compiled Gaussian, as the Gaussian blur's own dialog
+/// does, so its Apply is the source less that dialog's answer, raised to mid-grey and held to full scale; the unsharp
+/// mask, whose blur mirrors the edge sample, keeps the engine's detail filter; the local contrast enhancement is the
+/// asymmetric unsharp mask over a blur that repeats the edge sample, which the compiled kernels run too. Neither of the
+/// first two refuses a frame wider than a band of its blur fits the stencil's scratch. An interactive frame runs over
+/// the target reduced by the preview view's factor at the radius reduced with it, and beyond one kernel's reach blurs
+/// by the real-time preview's boxes; the settled frame a change rests on is the Apply's answer, sample for sample.
 
 #include "Test_ProcessesSpatial/SpatialProcessesTestSupport.h"
 
 #include "processes/GaussianBlurProcess.h"
 #include "processes/HighPassFilterProcess.h"
+#include "processes/LocalContrastEnhancementProcess.h"
 #include "processes/UnsharpMaskProcess.h"
 #include "session/ImageDocument.h"
 #include "session/PreviewProxies.h"
@@ -157,6 +159,38 @@ constexpr std::uint32_t kSceneHeight = 480u;
                                                                   .rowAlignmentBytes = 1u},
                                            row, row * height, an::defaultEngineLimits());
     return *layout;
+}
+
+/// The engine's Gaussian blur of a grey plane packed tight, at a sigma and under a border.
+[[nodiscard]] std::vector<float> engineBlur(const an::consumer::EngineSession& session, const std::vector<float>& plane,
+                                            std::uint32_t width, std::uint32_t height, double sigma,
+                                            an::KernelBorderMode border)
+{
+    std::vector<float> blurred(plane.size(), 0.0f);
+    an::Result<an::consumer::OperationScope> scope =
+        session.admit(an::consumer::OperationRequest{.purpose = an::consumer::OperationPurpose::Apply});
+    EXPECT_TRUE(scope.hasValue()) << scope.status().message();
+    const an::Result<an::GaussianPlan> plan =
+        an::planGaussianBlur(an::GaussianRequest{.sigmaX = sigma, .sigmaY = sigma, .borders = {.border = border}});
+    EXPECT_TRUE(plan.hasValue()) << plan.status().message();
+    if (!scope.hasValue() || !plan.hasValue())
+    {
+        return blurred;
+    }
+    const an::ImageLayout layout = tightPlane(width, height);
+    const an::Result<an::SpatialFilterResult> ran = an::blurImageGaussian(
+        scope->execution(), an::SampleType::Float32, plane.data(), layout, blurred.data(), layout, *plan);
+    EXPECT_TRUE(ran.hasValue()) << ran.status().message();
+    return blurred;
+}
+
+/// The local contrast of a sample over its blur: the sample plus the weight times the part of its difference from the
+/// blur above it by the lightness level and the part below it by the darkness level, held to full scale.
+[[nodiscard]] double localContrastOf(double sample, double blur, double weight, double darkness, double lightness)
+{
+    const double detail = sample - blur;
+    return std::clamp(sample + weight * (lightness * (std::max)(detail, 0.0) + darkness * (std::min)(detail, 0.0)), 0.0,
+                      1.0);
 }
 
 /// Holds a grey image to a plane, sample for sample, and says where the first difference is.
@@ -583,4 +617,159 @@ TEST(DetailFilterTest, ASettledUnsharpMaskFrameIsTheApplysAnswer)
     expectTheSettledFramesAreTheApplys([](ImageViewControl& view) { return openProbed<UnsharpMaskProcess>(view); },
                                        [](QWidget& window) { setReal(window, "amountValue", 2.0); },
                                        [](QWidget& window) { setReal(window, "radiusValue", 4.0); }, false);
+}
+
+// Local contrast is the engine's asymmetric unsharp mask: the source plus the weight times its difference from a
+// Gaussian blur at the spatial radius, the part above the blur weighed by the lightness level and the part below it by
+// the darkness level, held to full scale - the blur repeating the edge sample beyond the frame, as the filter the
+// process comes from does. Each of the dialog's four values reaches the arithmetic, and a blur that mirrors at the
+// edge is another answer.
+TEST(DetailFilterTest, ALocalContrastApplyIsTheAsymmetricUnsharpMaskOverABlurThatRepeatsTheEdge)
+{
+    std::unique_ptr<ProcessTestContext> context = openProcessContext();
+    ASSERT_NE(context, nullptr);
+    const InstalledContext installed(*context);
+    const an::consumer::EngineSession& session = context->engineSession();
+    std::optional<an::ui::ImageDocument> document = sceneDocument(session);
+    ASSERT_TRUE(document.has_value());
+    const TargetView target(*context, "scene", std::move(*document));
+    const std::optional<fixtures::FixtureSamples> source = documentSamples(target.view().document());
+    ASSERT_TRUE(source.has_value());
+
+    const ProbedWindow window = openProbed<LocalContrastEnhancementProcess>(target.view());
+    setReal(*window, "spatialRadiusValue", 40.0);
+    setReal(*window, "weightValue", 0.8);
+    setReal(*window, "darknessLevelValue", 0.5);
+    setReal(*window, "lightnessLevelValue", 1.5);
+    const std::optional<fixtures::FixtureSamples> applied =
+        bodyOver(window, session, target.view().document(), applyRun());
+    ASSERT_TRUE(applied.has_value());
+
+    const std::vector<float> sky = planeOf(*source);
+    const std::vector<float> repeated =
+        engineBlur(session, sky, kSceneWidth, kSceneHeight, 40.0, an::KernelBorderMode::Clamp);
+    const std::vector<float> mirrored =
+        engineBlur(session, sky, kSceneWidth, kSceneHeight, 40.0, an::KernelBorderMode::ReflectExcludingEdge);
+    const std::vector<float> shown = planeOf(*applied);
+    double fromRepeated = 0.0;
+    double fromMirrored = 0.0;
+    for (std::size_t index = 0u; index < sky.size(); ++index)
+    {
+        fromRepeated = (std::max)(fromRepeated,
+                                  std::abs(shown[index] - localContrastOf(sky[index], repeated[index], 0.8, 0.5, 1.5)));
+        fromMirrored = (std::max)(fromMirrored,
+                                  std::abs(shown[index] - localContrastOf(sky[index], mirrored[index], 0.8, 0.5, 1.5)));
+    }
+    EXPECT_LT(fromRepeated, 2.0e-6) << "the Apply is not the asymmetric unsharp mask over the edge repeated";
+    EXPECT_GT(fromMirrored, 1.0e-3) << "the border made no difference";
+}
+
+// Over a frame narrower than twice the blur's kernel, the exact blur runs as several passes. Under the repeated edge
+// each pass would repeat the edge of what the pass before wrote, which beside a bright star on the edge is another
+// blur: the passes run over the frame padded with its edge samples, so the Apply is one Gaussian blur over the repeated
+// edge, computed here in double precision.
+TEST(DetailFilterTest, ALocalContrastApplyOverAFrameNarrowerThanItsKernelIsOneBlurOverTheRepeatedEdge)
+{
+    constexpr std::uint32_t kWidth = 96u;
+    constexpr std::uint32_t kHeight = 72u;
+    constexpr double kRadius = 40.0;
+    std::unique_ptr<ProcessTestContext> context = openProcessContext();
+    ASSERT_NE(context, nullptr);
+    const InstalledContext installed(*context);
+    const an::consumer::EngineSession& session = context->engineSession();
+    // A sky with a bright star on the corner and another on the top edge.
+    const auto sample = [](std::uint32_t x, std::uint32_t y) {
+        const double corner = 0.7 * std::exp(-(static_cast<double>(x * x) + static_cast<double>(y * y)) / 8.0);
+        const double dx = static_cast<double>(x) - 50.0;
+        const double edge = 0.6 * std::exp(-(dx * dx + static_cast<double>(y * y)) / 6.0);
+        return static_cast<float>(0.15 + 0.05 * std::sin(static_cast<double>(x + 2u * y) / 9.0) + corner + edge);
+    };
+    std::optional<an::ui::ImageDocument> document = an::tests::viewer::makeDocument<float>(
+        session, kWidth, kHeight, an::tests::viewer::Channels::Grey,
+        [&sample](std::uint32_t x, std::uint32_t y, std::uint32_t) { return sample(x, y); });
+    ASSERT_TRUE(document.has_value());
+    const TargetView target(*context, "small", std::move(*document));
+    const ProbedWindow window = openProbed<LocalContrastEnhancementProcess>(target.view());
+    setReal(*window, "spatialRadiusValue", kRadius);
+    setReal(*window, "weightValue", 1.0);
+    const std::optional<fixtures::FixtureSamples> applied =
+        bodyOver(window, session, target.view().document(), applyRun());
+    ASSERT_TRUE(applied.has_value());
+
+    // The Gaussian of four sigmas, renormalized, along each axis in turn, a neighbour beyond an edge the edge sample.
+    const auto radius = static_cast<std::int64_t>(std::ceil(4.0 * kRadius));
+    std::vector<double> taps(static_cast<std::size_t>(2 * radius + 1));
+    double total = 0.0;
+    for (std::int64_t k = -radius; k <= radius; ++k)
+    {
+        taps[static_cast<std::size_t>(k + radius)] = std::exp(-0.5 * static_cast<double>(k * k) / (kRadius * kRadius));
+        total += taps[static_cast<std::size_t>(k + radius)];
+    }
+    const auto at = [](std::int64_t index, std::uint32_t length) {
+        return static_cast<std::uint32_t>(std::clamp<std::int64_t>(index, 0, static_cast<std::int64_t>(length) - 1));
+    };
+    std::vector<double> across(static_cast<std::size_t>(kWidth) * kHeight, 0.0);
+    for (std::uint32_t y = 0u; y < kHeight; ++y)
+    {
+        for (std::uint32_t x = 0u; x < kWidth; ++x)
+        {
+            double sum = 0.0;
+            for (std::int64_t k = -radius; k <= radius; ++k)
+            {
+                sum += taps[static_cast<std::size_t>(k + radius)] * sample(at(x + k, kWidth), y);
+            }
+            across[static_cast<std::size_t>(y) * kWidth + x] = sum / total;
+        }
+    }
+    double worst = 0.0;
+    for (std::uint32_t y = 0u; y < kHeight; ++y)
+    {
+        for (std::uint32_t x = 0u; x < kWidth; ++x)
+        {
+            double blur = 0.0;
+            for (std::int64_t k = -radius; k <= radius; ++k)
+            {
+                blur += taps[static_cast<std::size_t>(k + radius)] *
+                        across[static_cast<std::size_t>(at(y + k, kHeight)) * kWidth + x];
+            }
+            blur /= total;
+            const double expected = localContrastOf(sample(x, y), blur, 1.0, 1.0, 1.0);
+            worst = (std::max)(worst, std::abs(applied->value(x, y, 0u) - expected));
+        }
+    }
+    EXPECT_LT(worst, 1.0e-5) << "the Apply is not one Gaussian blur over the repeated edge";
+}
+
+// A frame over a part of the target reads around it as far as the blur it runs there reaches: one kernel's radius
+// while the stencil family's widest kernel reaches the spatial radius, and the real-time preview's boxes beyond it.
+TEST(DetailFilterTest, ALocalContrastFrameReadsAsFarAsItsBlurReaches)
+{
+    std::unique_ptr<ProcessTestContext> context = openProcessContext();
+    ASSERT_NE(context, nullptr);
+    const InstalledContext installed(*context);
+    std::optional<an::ui::ImageDocument> document = sceneDocument(context->engineSession());
+    ASSERT_TRUE(document.has_value());
+    const TargetView target(*context, "scene", std::move(*document));
+    const ProbedWindow window = openProbed<LocalContrastEnhancementProcess>(target.view());
+    setReal(*window, "spatialRadiusValue", 30.0);
+    EXPECT_EQ(window.probe->regionMargin(), 120u) << "four sigmas of one exact kernel";
+    for (const double radius : {80.0, 200.0})
+    {
+        setReal(*window, "spatialRadiusValue", radius);
+        const an::Result<an::GaussianPlan> boxes = an::planRealtimePreviewGaussianBlur(
+            {.sigmaX = radius, .sigmaY = radius, .borders = {.border = an::KernelBorderMode::Clamp}});
+        ASSERT_TRUE(boxes.hasValue()) << boxes.status().message();
+        EXPECT_EQ(window.probe->regionMargin(), boxes->horizontalRadius()) << "the boxes' reach at radius " << radius;
+    }
+}
+
+// The spatial radius is beyond one kernel's reach, so the interactive frame over the part shown blurs by the boxes and
+// comes close to the Apply's answer; the settled frame is the Apply's answer, sample for sample, at four times and at a
+// quarter.
+TEST(DetailFilterTest, ASettledLocalContrastFrameIsTheApplysAnswer)
+{
+    expectTheSettledFramesAreTheApplys(
+        [](ImageViewControl& view) { return openProbed<LocalContrastEnhancementProcess>(view); },
+        [](QWidget& window) { setReal(window, "spatialRadiusValue", 40.0); },
+        [](QWidget& window) { setReal(window, "weightValue", 1.2); }, true);
 }

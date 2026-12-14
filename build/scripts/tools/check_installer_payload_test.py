@@ -36,7 +36,7 @@ AppName=AfterNight
 VersionInfoVersion=1.2.3.0
 
 [Files]
-Source: "..\\bin\\msvc\\release\\*"; DestDir: "{app}"; Excludes: "%s"; Flags: ignoreversion recursesubdirs
+Source: "..\\bin\\{#BinTree}\\release\\*"; DestDir: "{app}"; Excludes: "%s"; Flags: ignoreversion recursesubdirs
 Source: "..\\docs\\user-guide\\site\\*"; DestDir: "{app}\\docs"; Flags: ignoreversion recursesubdirs
 """
 
@@ -77,7 +77,7 @@ LINUX_TARGET_SELECT_TEMPLATE = """\
 SANITIZER_MARKER="../../../bin/clang/${{CONFIG}}/{record}"
 """
 
-# The product: the engine, its G'MIC adapter, the consumer runtime, the libraries, both hosts, the CLI, the runtime
+# The product: the engine, the consumer runtime, the libraries, both hosts, the CLI, the runtime
 # backend, the style plugin and the private RAW runtime the engine imports ship; the Python adapter, the opt-in GPU
 # backend, every validation tool and the reference libraries only the library parity suite imports stay out.
 GOOD_WINDOWS_EXCLUDES = ('*.gitkeep,gtest.dll,*.log,*.pdb,.engine-instrumentation,Test_*,Fuzz_*,Raw*Bench*,Raw*Oracle*,'
@@ -264,6 +264,13 @@ class RuntimeDebrisShipsTests(PackagerCase):
 class PythonAdapterShipsTests(PackagerCase):
     """The optional Python adapter is named, so a payload that ships the engine cannot ship it."""
 
+    def test_windows_payload_rule_is_found_in_every_toolchain_s_tree(self):
+        for tree in ('{#BinTree}', 'clang-cl', 'msvc'):
+            text = 'Source: "..\\bin\\%s\\release\\*"; DestDir: "{app}"; Excludes: "Test_*"' % tree
+            rule = payload.parse_windows_packager(text)
+            self.assertIsNotNone(rule, tree)
+            self.assertIn('Test_*', rule.excludes, tree)
+
     def test_windows_missing_python_adapter_exclusion_fails(self):
         self.write(windows_excludes=GOOD_WINDOWS_EXCLUDES.replace('AfterNightEnginePythonAdapter*,', ''))
         code, output = self.run_check()
@@ -309,7 +316,7 @@ class ProductShipsTests(PackagerCase):
 
 
 class OptionalGpuBackendShipsTests(PackagerCase):
-    """The opt-in GPU backend is named, so a payload that ships the engine and its G'MIC adapter cannot ship it."""
+    """The opt-in GPU backend is named, so a payload that ships the engine cannot ship it."""
 
     def test_windows_missing_backend_exclusion_fails(self):
         self.write(windows_excludes=GOOD_WINDOWS_EXCLUDES.replace('AfterNightEngineOpenClBackend*,', ''))
@@ -588,10 +595,12 @@ class RegistryDerivedListTests(PackagerCase):
         self.assertIn('linux_packager.sh: AfterNightExtensionHostLite would be excluded from the package', output)
 
     def test_a_third_party_runtime_built_from_source_is_held_in(self):
-        self.write(windows_excludes=GOOD_WINDOWS_EXCLUDES + ',cgmic*')
+        # The docking library is built from source beside the product and deployed by the deployment script; it is no
+        # target's output, so the profile names it.
+        self.write(windows_excludes=GOOD_WINDOWS_EXCLUDES + ',kddockwidgets*')
         code, output = self.run_check()
         self.assertEqual(code, 1)
-        self.assertIn('win_installer.iss: cgmic.dll would be excluded from the package', output)
+        self.assertIn('win_installer.iss: kddockwidgets-qt6.dll would be excluded from the package', output)
 
 
     def test_a_missing_registry_is_reported_rather_than_read_as_no_targets(self):

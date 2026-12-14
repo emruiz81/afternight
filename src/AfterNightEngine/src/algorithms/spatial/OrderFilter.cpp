@@ -352,7 +352,7 @@ template <std::uint32_t RadiusV>
                 answer[x] = atTruncatedBorder(x);
             }
             selectionProduced += interiorFirstX;
-#if defined(__clang__) && !defined(_MSC_VER)
+#if defined(__clang__)
 #pragma clang loop vectorize(assume_safety) interleave(enable)
 #endif
             for (std::uint32_t x = interiorFirstX; x < interiorLastX; ++x)

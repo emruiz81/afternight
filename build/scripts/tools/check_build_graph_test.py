@@ -111,6 +111,11 @@ class VisualStudioTreeCase(unittest.TestCase):
             built_after = PRODUCT_ENGINE
             if name == graph.STYLE_PLUGIN_PROJECT:
                 links, built_after = graph.STYLE_PLUGIN_THROUGH + '.lib', graph.STYLE_PLUGIN_THROUGH
+            # The engine-free extension boundary: the Lite host links the protocol library alone, which links nothing.
+            for boundary, allowed in graph.EXTENSION_BOUNDARY:
+                if name == boundary:
+                    links = ';'.join(project + '.lib' for project in allowed)
+                    built_after = allowed[0] if allowed else built_after
             kwargs = dict({'links': links}, **main_overrides.get(name, {}))
             links = kwargs['links']
             write_vcxproj(self.main, name, **kwargs)
@@ -496,22 +501,16 @@ class OptionalAdapterTests(VisualStudioTreeCase):
         tests = graph.load_vs_workspace(self.tests, 'vs2026-msvc/tests', graph.EXPECTED_TEST_PROJECTS)
         return graph.check_optional_adapters(tests)
 
-    def test_a_named_consumer_may_link_the_adapter_it_asked_for(self):
+    def test_no_product_library_may_link_the_adapter(self):
         self.build_tree(main_overrides={'AfterNightProcesses': {
-            'links': 'AfterNightControls.lib;AfterNightEngine.lib;AfterNightEngineGmicAdapter.lib'}})
+            'links': 'AfterNightControls.lib;AfterNightEngine.lib;AfterNightEnginePythonAdapter.lib'}})
         main = graph.load_vs_workspace(self.main, 'vs2026-msvc', graph.EXPECTED_MAIN_PROJECTS)
-        self.assertEqual(graph.check_optional_adapters(main), [])
-
-    def test_the_suite_of_the_processes_it_runs_reaches_the_adapter_only_through_the_library(self):
-        self.build_tree(extra_tests=[(
-            'Test_ProcessesSpatial',
-            {'links': 'AfterNightEngine.lib;AfterNightProcesses.lib;AfterNightEngineGmicAdapter.lib;gtest.lib'})])
-        problems = self.adapter_problems()
-        expected = ('Test_ProcessesSpatial links AfterNightEngineGmicAdapter; only Test_EngineGmicAdapter or '
-                    'AfterNightProcesses may link an optional adapter')
+        problems = graph.check_optional_adapters(main)
+        expected = ('AfterNightProcesses links AfterNightEnginePythonAdapter; only Test_EnginePythonAdapter '
+                    'may link an optional adapter')
         self.assertTrue(any(expected in problem for problem in problems), problems)
 
-    def test_a_named_consumer_of_one_adapter_may_not_link_another(self):
+    def test_a_suite_of_the_product_may_not_link_the_adapter(self):
         self.build_tree(extra_tests=[(
             'Test_ProcessesSpatial',
             {'links': 'AfterNightEngine.lib;AfterNightEnginePythonAdapter.lib;gtest.lib'})])
@@ -519,14 +518,6 @@ class OptionalAdapterTests(VisualStudioTreeCase):
         expected = ('Test_ProcessesSpatial links AfterNightEnginePythonAdapter; only Test_EnginePythonAdapter '
                     'may link an optional adapter')
         self.assertTrue(any(expected in problem for problem in problems), problems)
-
-    def test_the_refusal_names_every_target_that_may_link_the_adapter(self):
-        self.build_tree(extra_tests=[(
-            'Test_EngineImage2',
-            {'links': 'AfterNightEngine.lib;AfterNightEngineGmicAdapter.lib'})])
-        code, output = self.run_check()
-        self.assertEqual(code, 1)
-        self.assertIn('only Test_EngineGmicAdapter or AfterNightProcesses may link an optional adapter', output)
 
     def test_a_product_target_building_after_an_adapter_fails(self):
         self.build_tree(main_dependencies={
@@ -561,7 +552,6 @@ class ReferencedProjectBuildOrderTests(VisualStudioTreeCase):
         self.assertEqual(code, 1)
         self.assertIn('vs2026-msvc/tests: AfterNightTest.slnx lists AfterNightEnginePythonAdapter from another '
                       'workspace and does not build it after AfterNightEngine, which it links', output)
-        self.assertNotIn('AfterNightEngineGmicAdapter from another workspace', output)
 
     def test_a_suite_linking_a_referenced_adapter_it_does_not_build_after_fails(self):
         self.build_tree(
@@ -659,6 +649,49 @@ class PlatformIsolationTests(VisualStudioTreeCase):
         code, output = self.run_check()
         self.assertEqual(code, 1)
         self.assertIn('AfterNightExtensionProtocol includes', output)
+
+
+class ExtensionBoundaryTests(VisualStudioTreeCase):
+    """The licensing boundary: the Lite host reaches the protocol library alone, and the protocol library nothing."""
+
+    def test_the_boundary_linking_what_it_always_linked_passes(self):
+        self.build_tree()
+        code, output = self.run_check()
+        self.assertEqual(code, 0, output)
+
+    def test_the_lite_host_linking_controls_fails(self):
+        self.build_tree(main_overrides={'AfterNightExtensionHostLite': {
+                            'links': 'AfterNightExtensionProtocol.lib;AfterNightControls.lib'}},
+                        main_dependencies={'AfterNightExtensionHostLite.vcxproj': [
+                            'AfterNightExtensionProtocol.vcxproj', 'AfterNightControls.vcxproj']})
+        code, output = self.run_check()
+        self.assertEqual(code, 1)
+        self.assertIn('AfterNightExtensionHostLite links AfterNightControls; the engine-free extension boundary '
+                      "reaches AfterNightExtensionProtocol of AfterNight's", output)
+        self.assertIn('AfterNightExtensionHostLite builds after AfterNightControls', output)
+
+    def test_the_lite_host_linking_the_engine_fails(self):
+        self.build_tree(main_overrides={'AfterNightExtensionHostLite': {
+            'links': 'AfterNightExtensionProtocol.lib;' + PRODUCT_ENGINE + '.lib'}})
+        code, output = self.run_check()
+        self.assertEqual(code, 1)
+        self.assertIn('AfterNightExtensionHostLite links %s; the engine-free extension boundary reaches '
+                      "AfterNightExtensionProtocol of AfterNight's" % PRODUCT_ENGINE, output)
+
+    def test_the_lite_host_including_the_controls_tree_fails(self):
+        controls_include = os.path.join('..', '..', 'src', 'AfterNightControls')
+        self.build_tree(main_overrides={'AfterNightExtensionHostLite': {'includes': controls_include}})
+        code, output = self.run_check()
+        self.assertEqual(code, 1)
+        self.assertIn('AfterNightExtensionHostLite includes %s from the AfterNightControls tree' % controls_include,
+                      output)
+
+    def test_the_protocol_library_linking_controls_fails(self):
+        self.build_tree(main_overrides={'AfterNightExtensionProtocol': {'links': 'AfterNightControls.lib'}})
+        code, output = self.run_check()
+        self.assertEqual(code, 1)
+        self.assertIn('AfterNightExtensionProtocol links AfterNightControls; the engine-free extension boundary '
+                      "reaches nothing of AfterNight's", output)
 
 
 class StylePluginIsolationTests(VisualStudioTreeCase):
@@ -788,8 +821,8 @@ class CommandLineToolIsolationTests(VisualStudioTreeCase):
         self.assertTrue(any('AfterNightCLI links AfterNightControls' in problem for problem in problems), problems)
 
     def test_the_tool_linking_an_optional_adapter_fails(self):
-        problems = self.tool_problems(tool={'links': 'AfterNightEngine.lib;AfterNightEngineGmicAdapter.lib'})
-        self.assertTrue(any('AfterNightCLI links AfterNightEngineGmicAdapter' in problem for problem in problems),
+        problems = self.tool_problems(tool={'links': 'AfterNightEngine.lib;AfterNightEnginePythonAdapter.lib'})
+        self.assertTrue(any('AfterNightCLI links AfterNightEnginePythonAdapter' in problem for problem in problems),
                         problems)
 
     def test_the_tool_reaching_qt_fails(self):
@@ -948,6 +981,199 @@ class ProductLayerTests(VisualStudioTreeCase):
         self.assertEqual(code, 0, output)
 
 
+SHELL_CORE_INCLUDE = os.path.join('..', '..', 'src', 'AfterNightShellCore')
+
+
+class ShellCoreLayerTests(VisualStudioTreeCase):
+    """The shell core sits above Controls and Processes and below the application; no extension host reaches it."""
+
+    def test_the_shell_core_is_generated(self):
+        self.assertIn('AfterNightShellCore', graph.EXPECTED_MAIN_PROJECTS)
+        self.assertIn('Test_ShellCore', graph.EXPECTED_TEST_PROJECTS)
+
+    def test_controls_including_the_shell_core_tree_fails(self):
+        self.build_tree(main_overrides={'AfterNightControls': {'includes': CONTROLS_INCLUDE + ';' + SHELL_CORE_INCLUDE}})
+        code, output = self.run_check()
+        self.assertEqual(code, 1)
+        self.assertIn('AfterNightControls includes %s from the AfterNightShellCore tree' % SHELL_CORE_INCLUDE, output)
+
+    def test_processes_linking_the_shell_core_fails(self):
+        self.build_tree(main_overrides={'AfterNightProcesses': {
+                            'links': PRODUCT_ENGINE + '.lib;AfterNightShellCore.lib'}},
+                        main_dependencies={'AfterNightProcesses.vcxproj': ['AfterNightShellCore.vcxproj']})
+        code, output = self.run_check()
+        self.assertEqual(code, 1)
+        self.assertIn('AfterNightProcesses links AfterNightShellCore', output)
+        self.assertIn('AfterNightProcesses builds after AfterNightShellCore', output)
+
+    def test_the_shell_core_including_the_application_tree_fails(self):
+        application = os.path.join('..', '..', 'src', 'AfterNightApp')
+        self.build_tree(main_overrides={'AfterNightShellCore': {'includes': SHELL_CORE_INCLUDE + ';' + application}})
+        code, output = self.run_check()
+        self.assertEqual(code, 1)
+        self.assertIn('AfterNightShellCore includes %s from the AfterNightApp tree' % application, output)
+
+    def test_the_shell_core_linking_the_full_host_fails(self):
+        self.build_tree(main_overrides={'AfterNightShellCore': {
+            'links': PRODUCT_ENGINE + '.lib;AfterNightExtensionHost.lib'}})
+        code, output = self.run_check()
+        self.assertEqual(code, 1)
+        self.assertIn('AfterNightShellCore links AfterNightExtensionHost', output)
+
+    def test_the_shell_core_reaching_processes_and_controls_passes(self):
+        self.build_tree(main_overrides={'AfterNightShellCore': {
+                            'includes': SHELL_CORE_INCLUDE + ';' + PROCESSES_INCLUDE + ';' + CONTROLS_INCLUDE,
+                            'links': PRODUCT_ENGINE + '.lib;AfterNightProcesses.lib;AfterNightControls.lib'}},
+                        main_dependencies={'AfterNightShellCore.vcxproj': [
+                            PRODUCT_ENGINE + '.vcxproj', 'AfterNightProcesses.vcxproj', 'AfterNightControls.vcxproj']})
+        code, output = self.run_check()
+        self.assertEqual(code, 0, output)
+
+    def test_the_full_host_linking_the_shell_core_fails(self):
+        self.build_tree(main_overrides={'AfterNightExtensionHost': {
+            'links': PRODUCT_ENGINE + '.lib;AfterNightShellCore.lib'}})
+        code, output = self.run_check()
+        self.assertEqual(code, 1)
+        self.assertIn('AfterNightExtensionHost links AfterNightShellCore; an extension host links no shell library',
+                      output)
+
+    def test_the_full_host_including_the_shell_core_tree_fails(self):
+        self.build_tree(main_overrides={'AfterNightExtensionHost': {'includes': SHELL_CORE_INCLUDE}})
+        code, output = self.run_check()
+        self.assertEqual(code, 1)
+        self.assertIn('AfterNightExtensionHost includes %s from the AfterNightShellCore tree' % SHELL_CORE_INCLUDE,
+                      output)
+
+    def test_the_application_linking_the_shell_core_passes(self):
+        self.build_tree(main_overrides={'AfterNightApp': {
+                            'links': PRODUCT_ENGINE + '.lib;AfterNightShellCore.lib;AfterNightProcesses.lib'}},
+                        main_dependencies={'AfterNightApp.vcxproj': [
+                            PRODUCT_ENGINE + '.vcxproj', 'AfterNightShellCore.vcxproj', 'AfterNightProcesses.vcxproj']})
+        code, output = self.run_check()
+        self.assertEqual(code, 0, output)
+
+
+class ClassicShellRetiredTests(unittest.TestCase):
+    """The classic shell went: neither its library nor its suite is a project of a tree, and the shell libraries the
+    layers hold are the shell core and the Observatory shell."""
+
+    def test_the_classic_shell_is_not_generated(self):
+        self.assertNotIn('AfterNightShellClassic', graph.EXPECTED_MAIN_PROJECTS)
+        self.assertNotIn('Test_ShellClassic', graph.EXPECTED_TEST_PROJECTS)
+        self.assertIn('Test_ShellParity', graph.EXPECTED_TEST_PROJECTS)
+
+    def test_the_shell_libraries_are_the_shell_core_and_the_observatory_shell(self):
+        self.assertEqual(graph.SHELL_LIBRARIES, ('AfterNightShellCore', 'AfterNightShellObservatory'))
+        held = {library for library, _ in graph.PRODUCT_LAYERS}
+        held.update(above for _, targets in graph.PRODUCT_LAYERS for above in targets)
+        self.assertNotIn('AfterNightShellClassic', held)
+
+
+SHELL_OBSERVATORY_INCLUDE = os.path.join('..', '..', 'src', 'AfterNightShellObservatory')
+
+
+class ObservatoryShellLayerTests(VisualStudioTreeCase):
+    """The Observatory shell sits above the shell core and below the application; no extension host reaches it."""
+
+    def test_the_observatory_shell_is_generated(self):
+        self.assertIn('AfterNightShellObservatory', graph.EXPECTED_MAIN_PROJECTS)
+        self.assertIn('Test_ShellObservatory', graph.EXPECTED_TEST_PROJECTS)
+
+    def test_the_observatory_shell_is_a_shell_library(self):
+        self.assertIn('AfterNightShellObservatory', graph.SHELL_LIBRARIES)
+
+    def test_the_shell_core_including_the_observatory_shell_tree_fails(self):
+        self.build_tree(main_overrides={'AfterNightShellCore': {
+            'includes': SHELL_CORE_INCLUDE + ';' + SHELL_OBSERVATORY_INCLUDE}})
+        code, output = self.run_check()
+        self.assertEqual(code, 1)
+        self.assertIn('AfterNightShellCore includes %s from the AfterNightShellObservatory tree'
+                      % SHELL_OBSERVATORY_INCLUDE, output)
+
+    def test_controls_linking_the_observatory_shell_fails(self):
+        self.build_tree(main_overrides={'AfterNightControls': {
+            'links': PRODUCT_ENGINE + '.lib;AfterNightShellObservatory.lib'}})
+        code, output = self.run_check()
+        self.assertEqual(code, 1)
+        self.assertIn('AfterNightControls links AfterNightShellObservatory', output)
+
+    def test_processes_linking_the_observatory_shell_fails(self):
+        self.build_tree(main_overrides={'AfterNightProcesses': {
+                            'links': PRODUCT_ENGINE + '.lib;AfterNightShellObservatory.lib'}},
+                        main_dependencies={'AfterNightProcesses.vcxproj': ['AfterNightShellObservatory.vcxproj']})
+        code, output = self.run_check()
+        self.assertEqual(code, 1)
+        self.assertIn('AfterNightProcesses links AfterNightShellObservatory', output)
+        self.assertIn('AfterNightProcesses builds after AfterNightShellObservatory', output)
+
+    def test_the_shell_core_compiling_an_observatory_shell_source_fails(self):
+        foreign = os.path.join('..', '..', 'src', 'AfterNightShellObservatory', 'ObservatoryShell.cpp')
+        self.build_tree(main_overrides={'AfterNightShellCore': {'sources': (foreign,)}})
+        code, output = self.run_check()
+        self.assertEqual(code, 1)
+        self.assertIn('AfterNightShellCore compiles %s from the AfterNightShellObservatory tree' % foreign, output)
+
+    def test_the_observatory_shell_including_the_application_tree_fails(self):
+        application = os.path.join('..', '..', 'src', 'AfterNightApp')
+        self.build_tree(main_overrides={'AfterNightShellObservatory': {
+            'includes': SHELL_OBSERVATORY_INCLUDE + ';' + application}})
+        code, output = self.run_check()
+        self.assertEqual(code, 1)
+        self.assertIn('AfterNightShellObservatory includes %s from the AfterNightApp tree' % application, output)
+
+    def test_the_observatory_shell_linking_the_full_host_fails(self):
+        self.build_tree(main_overrides={'AfterNightShellObservatory': {
+            'links': PRODUCT_ENGINE + '.lib;AfterNightExtensionHost.lib'}})
+        code, output = self.run_check()
+        self.assertEqual(code, 1)
+        self.assertIn('AfterNightShellObservatory links AfterNightExtensionHost', output)
+
+    def test_the_full_host_linking_the_observatory_shell_fails(self):
+        self.build_tree(main_overrides={'AfterNightExtensionHost': {
+            'links': PRODUCT_ENGINE + '.lib;AfterNightShellObservatory.lib'}})
+        code, output = self.run_check()
+        self.assertEqual(code, 1)
+        self.assertIn('AfterNightExtensionHost links AfterNightShellObservatory; an extension host links no shell '
+                      'library', output)
+
+    def test_the_full_host_including_the_observatory_shell_tree_fails(self):
+        self.build_tree(main_overrides={'AfterNightExtensionHost': {'includes': SHELL_OBSERVATORY_INCLUDE}})
+        code, output = self.run_check()
+        self.assertEqual(code, 1)
+        self.assertIn('AfterNightExtensionHost includes %s from the AfterNightShellObservatory tree'
+                      % SHELL_OBSERVATORY_INCLUDE, output)
+
+    def test_the_lite_host_linking_the_observatory_shell_fails(self):
+        self.build_tree(main_overrides={'AfterNightExtensionHostLite': {
+            'links': 'AfterNightShellObservatory.lib'}})
+        code, output = self.run_check()
+        self.assertEqual(code, 1)
+        self.assertIn('AfterNightExtensionHostLite links AfterNightShellObservatory; an extension host links no '
+                      'shell library', output)
+
+    def test_the_observatory_shell_reaching_the_shell_core_passes(self):
+        self.build_tree(main_overrides={'AfterNightShellObservatory': {
+                            'includes': SHELL_OBSERVATORY_INCLUDE + ';' + SHELL_CORE_INCLUDE + ';' + PROCESSES_INCLUDE
+                                        + ';' + CONTROLS_INCLUDE,
+                            'links': PRODUCT_ENGINE + '.lib;AfterNightShellCore.lib;AfterNightProcesses.lib;'
+                                     'AfterNightControls.lib'}},
+                        main_dependencies={'AfterNightShellObservatory.vcxproj': [
+                            PRODUCT_ENGINE + '.vcxproj', 'AfterNightShellCore.vcxproj', 'AfterNightProcesses.vcxproj',
+                            'AfterNightControls.vcxproj']})
+        code, output = self.run_check()
+        self.assertEqual(code, 0, output)
+
+    def test_the_application_linking_the_shell_passes(self):
+        self.build_tree(main_overrides={'AfterNightApp': {
+                            'includes': SHELL_OBSERVATORY_INCLUDE,
+                            'links': PRODUCT_ENGINE + '.lib;AfterNightShellCore.lib;AfterNightShellObservatory.lib'}},
+                        main_dependencies={'AfterNightApp.vcxproj': [
+                            PRODUCT_ENGINE + '.vcxproj', 'AfterNightShellCore.vcxproj',
+                            'AfterNightShellObservatory.vcxproj']})
+        code, output = self.run_check()
+        self.assertEqual(code, 0, output)
+
+
 OPENCL_SDK_INCLUDE = os.path.join('..', '..', 'vcpkg', 'installed', 'x64-windows-opencl', 'include')
 GPU_BACKEND = 'AfterNightEngineOpenClBackend'
 GPU_BACKEND_SUITE = 'Test_EngineOpenClBackend'
@@ -1097,6 +1323,10 @@ class MakefileTreeCase(unittest.TestCase):
             if name == graph.STYLE_PLUGIN_PROJECT:
                 # The style plugin links the Controls library whose theme it draws, as the generator emits it.
                 libs = '-l' + graph.STYLE_PLUGIN_THROUGH
+            # The engine-free extension boundary: the Lite host links the protocol library alone, which links nothing.
+            for boundary, allowed in graph.EXTENSION_BOUNDARY:
+                if name == boundary:
+                    libs = ' '.join('-l' + project for project in allowed)
             kwargs = dict({'target': 'lib%s.so' % name, 'libs': libs}, **main_overrides.get(name, {}))
             self.write_project(self.make, name, **kwargs)
         self.write_project(self.make, graph.ENGINE_PROJECT, includes=engine_includes,
@@ -1116,6 +1346,8 @@ class MakefileTreeCase(unittest.TestCase):
         for adapter in adapters:
             prerequisites[adapter] = [graph.ENGINE_PROJECT]
         prerequisites[graph.STYLE_PLUGIN_PROJECT] = [graph.STYLE_PLUGIN_THROUGH]
+        for boundary, allowed in graph.EXTENSION_BOUNDARY:
+            prerequisites[boundary] = list(allowed)
         self.write_workspace(self.make, main_names, prerequisites)
         test_libs = test_libs or {}
         test_lddeps = test_lddeps or {}
@@ -1429,6 +1661,33 @@ class TargetRegistryTests(VisualStudioTreeCase):
         code, output = self.run_check()
         self.assertEqual(code, 1, output)
         self.assertIn('vs2026-msvc: AfterNightApp is generated and consumer_targets.txt does not declare it', output)
+
+    def test_the_shell_core_without_its_record_fails(self):
+        self.build_tree()
+        registry = os.path.join(self.root, 'build', 'scripts', 'tools', 'consumer_targets.txt')
+        os.makedirs(os.path.dirname(registry), exist_ok=True)
+        with open(registry, 'w') as handle:
+            handle.write('# a registry that declares no shell core\n')
+        os.utime(registry, (1000, 1000))
+        code, output = self.run_check()
+        self.assertEqual(code, 1, output)
+        self.assertIn('vs2026-msvc: AfterNightShellCore is generated and consumer_targets.txt does not declare it',
+                      output)
+        self.assertIn('vs2026-msvc: Test_ShellCore is generated and consumer_targets.txt does not declare it', output)
+
+    def test_the_observatory_shell_without_its_record_fails(self):
+        self.build_tree()
+        registry = os.path.join(self.root, 'build', 'scripts', 'tools', 'consumer_targets.txt')
+        os.makedirs(os.path.dirname(registry), exist_ok=True)
+        with open(registry, 'w') as handle:
+            handle.write('# a registry that declares no Observatory shell\n')
+        os.utime(registry, (1000, 1000))
+        code, output = self.run_check()
+        self.assertEqual(code, 1, output)
+        self.assertIn('vs2026-msvc: AfterNightShellObservatory is generated and consumer_targets.txt does not '
+                      'declare it', output)
+        self.assertIn('vs2026-msvc: Test_ShellObservatory is generated and consumer_targets.txt does not declare it',
+                      output)
 
 
 class NoGeneratedTreeTests(unittest.TestCase):

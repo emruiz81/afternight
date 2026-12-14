@@ -22,6 +22,7 @@
 #include <QMetaObject>
 #include <QPointer>
 #include <QString>
+#include <QStringList>
 #include <QThreadPool>
 #include <QtWidgets/QDialog>
 
@@ -31,6 +32,7 @@
 #include <functional>
 #include <memory>
 #include <set>
+#include <stop_token>
 #include <string>
 #include <type_traits>
 #include <utility>
@@ -64,6 +66,10 @@ public:
 
     virtual void changeTargetViewControl(ImageViewControl* control);
 
+    /// Lets the target go: the process holds no image, listens to none and tells the presenter it targets none. For a
+    /// process whose target is the image an input of its names - its first component - when that input names none.
+    void releaseTargetViewControl();
+
     // View control listener callbacks
     void onImageRenamed(ImageViewControl* ctrl) override;
 
@@ -87,6 +93,16 @@ public:
 
     virtual bool isRTPreviewProcess() const;
 
+    /// The view the process runs on; null once it has closed.
+    [[nodiscard]] ImageViewControl* processTarget() const override;
+
+    /// The view the person marks the process's selections on - an area, a rectangle to keep - and looks at the target
+    /// in: the target's own view while the process is a window; in a mirror page, the page's view of the target, a view
+    /// in `ViewControlMode::st_preview` over the target's image, shared and never written, which follows each edit of
+    /// the target and goes when the process closes. The target's view then shows nothing of the process. Null once the
+    /// target has closed. GUI thread.
+    [[nodiscard]] ImageViewControl* interactionView() const;
+
     // The view's attachment
 
     /// The process's name, which is unique among the processes attached to one view.
@@ -109,6 +125,10 @@ public:
 
     [[nodiscard]] std::string getProcessName() const;
 
+    /// The name a history step the process writes gives it: the process as a person reads it - its name, unless that
+    /// runs words together, when the process states the words (`setHistoryStepName`).
+    [[nodiscard]] std::string historyStepName() const;
+
     /// The channel or colour component the selector names now: the scope its item carries, and the whole image for a
     /// process without a selector or a grey image. Read on the GUI thread, when a run is issued.
     [[nodiscard]] an::ChannelScope selectedChannelScope() const;
@@ -121,8 +141,20 @@ public:
     /// has landed too. The GUI thread waits for a run this way, never blocked.
     void whenRunIdle(std::function<void()> continuation);
 
-    /// Stops the run on its way as closing the window does - its progress cancelled, nothing it ends with shown - and
-    /// waits for nothing; the window's stop token is requested before it is called.
+    /// Stops the run on its way that took the process's run stop (`beginRunStop`): a page's Cancel, for a run that
+    /// shows no progress window of its own.
+    ///
+    /// @return false when no run is on its way, or the one on its way took no stop.
+    bool cancelRun() override;
+
+    /// The images the process still needs before it can show its result, by the names its controls give them - "Star
+    /// image" - in its controls' order; none once every one is chosen. A page whose canvas has nothing to show names
+    /// them there. GUI thread.
+    [[nodiscard]] const QStringList& missingInputs() const;
+
+    /// Stops the run on its way as closing the window does - its progress cancelled, the stop of its own requested
+    /// when it took one (`beginRunStop`), nothing it ends with shown - and waits for nothing; the window's stop token
+    /// is requested before it is called.
     void onStopWorkInFlight() override;
 
     void notifyErrorMessage(const QString& title, const QString& text);
@@ -170,6 +202,33 @@ protected:
 
     /// Closes the window, or hides it and closes it when its last run lands.
     void closeEvent(QCloseEvent* event) override;
+
+    /// States the name a history step gives the process, for a process whose name runs words together: "Color
+    /// Calibration" for ColorCalibration. Called in its constructor.
+    void setHistoryStepName(std::string name);
+
+    /// A process whose descriptor states a mirror page is arranged as one: what its window laid out in the body, the
+    /// selectors and the button box it recorded (`initializeTargetViewControlComboBox`,
+    /// `initializeListOfSupportedChannelslComboBox`, the window's own box), and a view of its target in the canvas.
+    /// Any other answers null, as a process that cannot be a page does.
+    [[nodiscard]] std::unique_ptr<an::ui::ProcessPageLayout> makePageLayout() override;
+
+    /// Arranges the process as a mirror page when its descriptor states one, as `makePageLayout` does; a process that
+    /// arranges its controls itself first calls it once they are arranged.
+    ///
+    /// @param controlsFillTheBody whether the controls take every height the body leaves them, for a part that grows
+    ///        with the column.
+    /// @return the page, or null for a process whose descriptor states no mirror page.
+    [[nodiscard]] std::unique_ptr<an::ui::ProcessPageLayout> makeMirrorPageLayout(bool controlsFillTheBody);
+
+    /// A mirror page's view of the target is made and laid in the canvas, and the process told its interaction view
+    /// changed.
+    void pageLayoutMade() override;
+
+    /// The view the process marks its selections on changed - from the target's view to a mirror page's when its page
+    /// is made - and nothing of the process is to be left on `previous`: a process that draws on its view moves what it
+    /// draws to `now`. Nothing by default.
+    virtual void interactionViewChanged(ImageViewControl* previous, ImageViewControl* now) {}
 
     virtual void on_targetImageSelector_currentTextChangedInternal(const QString& text) {}
     virtual void on_channelSelector_currentTextChangedInternal(const QString& text) {}
@@ -244,6 +303,21 @@ protected:
     /// @return the token; whatever carries the run's work and its completion holds a copy.
     [[nodiscard]] std::shared_ptr<void> beginRunInFlight();
 
+    /// A stop of its own for the run that starts now, which `cancelRun` - a page's Cancel - requests: a run that shows
+    /// no progress window takes it, so the page can stop it. The application's exit requests it too, and so does a
+    /// close of a process arranged as a page (`onStopWorkInFlight`, `closeEvent`): it is the only stop such a run
+    /// has. A window of its own closed over such a run lets it land and shows it. Each call begins a new one. GUI
+    /// thread.
+    [[nodiscard]] std::stop_token beginRunStop();
+
+    /// States the images the process still needs before it can show its result (`missingInputs`), and tells its page.
+    void setMissingInputs(QStringList inputs);
+
+    /// Closes the process because its target became an image it cannot work on - an edit made it grey under a process
+    /// of colour alone - and says so first, under the process's name: "The target image '<name>' has changed and isn't
+    /// supported by this process any more. The process will be closed." GUI thread.
+    void closeForUnsupportedTarget(const ImageViewControl& target);
+
     /// Runs `work` on a worker and `done(result)` on the GUI thread, while the window lives. The work is a run in
     /// flight from now until its completion has run or been dropped.
     ///
@@ -276,6 +350,10 @@ protected:
                         {
                             result.reset();
                         }
+                    }
+                    else
+                    {
+                        static_cast<void>(recovered);
                     }
                 };
                 try
@@ -315,6 +393,10 @@ protected:
 private:
     void endRun();
 
+    /// Shows the target's image in a mirror page's view, shared, when it shows another; and, when asked, presents it as
+    /// the target's view presents it - its display mode and its stretch. Nothing while the process is a window.
+    void showTargetInMirror(bool asTheTargetShowsIt);
+
     /// Logs a work of `runThenPublish` that threw, whose completion runs with a failure when `recovered`, and is
     /// dropped otherwise. Any thread.
     static void logWorkThatThrew(const std::string& processName, const char* what, bool recovered) noexcept;
@@ -338,3 +420,22 @@ protected:
     QComboBox*& m_UiListOfSupportedChannels;
     bool& m_IgnoreLastUiListOfSupportedChannelsEvent;
 };
+
+namespace an::ui
+{
+/// Where a run's operation reports when a process window's run state follows it: what `observer` shows - a progress
+/// window, or nothing - and the share of the work done, as the process's run progress (`reportRunProgress`). Reports go
+/// to the GUI thread only while the observer's receiver, or else the process, lives.
+///
+/// @param observer what the run reports to already; its receiver, when it has one, still guards every delivery.
+/// @param process the window whose run state follows the run, or null for none: `observer` is returned as it is.
+/// @return the observer.
+[[nodiscard]] AFTERNIGHTCONTROLS_API ExecutionObserver withRunProgress(ExecutionObserver observer,
+                                                                       TopLevelProcessBaseControl* process);
+
+/// An observer that tells a process how far the frame a run over a sequence is processing has come - the run's
+/// Processing, `reportFrameProgress` - as well as what `observer` shows. Reports go to the GUI thread as
+/// `withRunProgress`'s do.
+[[nodiscard]] AFTERNIGHTCONTROLS_API ExecutionObserver withFrameProgress(ExecutionObserver observer,
+                                                                         TopLevelProcessBaseControl* process);
+} // namespace an::ui

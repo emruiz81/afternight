@@ -32,6 +32,7 @@
 #include <AfterNightEngine/Core/Status.h>
 #include <AfterNightEngine/Image/ImageDescriptor.h>
 
+#include <QPointer>
 #include <QString>
 
 #include <cstdint>
@@ -39,6 +40,7 @@
 #include <memory>
 #include <optional>
 #include <span>
+#include <stop_token>
 #include <string>
 #include <string_view>
 #include <variant>
@@ -46,6 +48,7 @@
 
 class ImageViewControl;
 class QComboBox;
+class TopLevelProcessBaseControl;
 
 namespace an::ui::processes
 {
@@ -227,6 +230,10 @@ struct GeometryRunWords
 
     /// The sentence that leads a failure's text: "An error occurred when executing the crop process".
     std::string errorLead;
+
+    /// The process window whose page says a failure in its banner, opening no dialog, while it is arranged as a page;
+    /// a run of a window, or of none, says it in a message box. A run fills it from its request's process.
+    QPointer<TopLevelProcessBaseControl> page;
 };
 
 /// An image made of one image.
@@ -250,13 +257,22 @@ struct InPlaceRunRequest
     /// What each image becomes.
     ImageOperation operation;
 
-    /// Whether a run over a still image shows the words' progress window too, as a run over a sequence does: its
-    /// Cancel stops the run, and the operation's own progress reports move it. A run that may take long - one that
-    /// waits on another program - asks for it; a geometry step does not.
+    /// Whether a run over a still image shows the words' progress window too, as a run over a sequence does in a
+    /// window of its own: its Cancel stops the run, and the operation's own progress reports move it. A run that may
+    /// take long - one that waits on another program - asks for it; a geometry step does not. A process arranged as a
+    /// page shows no progress window for any run.
     bool progressWindow = false;
+
+    /// The run's own stop - the process's run stop, `ImageProcessControl::beginRunStop` - which a run that shows no
+    /// progress window stops at: a page's Cancel requests it, over a still image and over a sequence.
+    std::stop_token stop;
 
     /// The window's count of runs in flight, held until the run has landed.
     std::shared_ptr<void> inFlight;
+
+    /// The process window the run is of, whose run state follows the run: running from its start, moving with the
+    /// frames of a sequence and the operation's own reports, and ended as the run lands. Null for none.
+    QPointer<TopLevelProcessBaseControl> process;
 
     /// Called with the run's operation once it is admitted; empty in the product.
     AdmissionHook admissionHook;
@@ -273,7 +289,9 @@ struct InPlaceRunRequest
 /// reports move; over a sequence, takes the view for the run, reads every frame - demosaiced when the view demosaics
 /// them, by the method the sequence states - writes what each becomes into a new sequence published whole, and shows
 /// it in the view as one history step, behind a progress window whose Cancel stops it and which counts the frames. A
-/// failure is reported under the run's words and in the log; a stop the user asked for is quiet. GUI thread.
+/// process arranged as a page opens no progress window: its run state shows the run - the frames done and the frame on
+/// its way apart over a sequence - and the request's stop, which the page's Cancel requests, stops it. A failure is
+/// reported under the run's words and in the log; a stop the user asked for is quiet. GUI thread.
 ///
 /// @param view the view.
 /// @param request the run.
@@ -314,12 +332,21 @@ struct NewViewsRunRequest
     /// The frames a sequence's run reads, ascending; nothing for every frame of the sequence.
     std::optional<std::vector<std::uint64_t>> frames;
 
-    /// Whether a run over a still image shows the words' progress window too, as a run over a sequence does: its
-    /// Cancel stops the run, and the operation's own progress reports move it.
+    /// Whether a run over a still image shows the words' progress window too, as a run over a sequence does in a
+    /// window of its own: its Cancel stops the run, and the operation's own progress reports move it. A process
+    /// arranged as a page shows no progress window for any run.
     bool progressWindow = false;
+
+    /// The run's own stop - the process's run stop, `ImageProcessControl::beginRunStop` - which a run that shows no
+    /// progress window stops at: a page's Cancel requests it, over a still image and over a sequence.
+    std::stop_token stop;
 
     /// The window's count of runs in flight, held until the run has landed.
     std::shared_ptr<void> inFlight;
+
+    /// The process window the run is of, whose run state follows the run: running from its start, moving with the
+    /// frames of a sequence and the operation's own reports, and ended as the run lands. Null for none.
+    QPointer<TopLevelProcessBaseControl> process;
 
     /// Called with the run's operation once it is admitted; empty in the product.
     AdmissionHook admissionHook;
@@ -335,16 +362,18 @@ struct NewViewsRunRequest
 /// progress window when the request asks for one, whose Cancel stops the run and which the operation's progress
 /// reports move; over a sequence, takes the view for the run, writes what each frame becomes into one new sequence per
 /// output, each published whole, and opens a view of each, behind a progress window whose Cancel stops it and which
-/// counts the frames. Nothing is opened unless the whole run succeeded; a view the application cannot make leaves the
-/// views opened before it, and the sequences no view shows are removed. A failure is reported under the run's words
-/// and in the log; a stop the user asked for is quiet. GUI thread.
+/// counts the frames. A process arranged as a page opens no progress window: its run state shows the run, and the
+/// request's stop, which the page's Cancel requests, stops it. Nothing is opened unless the whole run succeeded; a
+/// view the application cannot make leaves the views opened before it, and the sequences no view shows are removed. A
+/// failure is reported under the run's words and in the log; a stop the user asked for is quiet. GUI thread.
 ///
 /// @param view the view.
 /// @param request the run.
 /// @param done told what the run came to; may be empty.
 AFTERNIGHTPROCESSES_API void runToNewViews(ImageViewControl& view, NewViewsRunRequest request, GeometryRunDone done);
 
-/// Reports a run's failure under its words and in the log; a stop the user asked for and a busy view say nothing.
+/// Reports a run's failure under its words and in the log; a stop the user asked for and a busy view say nothing. A
+/// run whose words name a process arranged as a page says it in the page's banner and opens no dialog.
 ///
 /// @param parent the window the message belongs to, or null.
 /// @param words the run's words.

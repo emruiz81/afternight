@@ -22,6 +22,7 @@
 #include "widgets/waitingspinnerwidget.h"
 #include "processes/ImageCompareProcess.h"
 #include "processes/NBColorMapperProcess.h"
+#include "processes/NarrowbandPaletteComposerPreviewGridWidget.h"
 #include "processes/NarrowbandPaletteComposerProcess.h"
 #include "processes/PointwiseProcessUtils.h"
 #include "processes/ProfiledStarmaskRecombinationProcess.h"
@@ -29,6 +30,7 @@
 #include "widgets/ImageViewWidget.h"
 #include "widgets/SplitComparisonDisplayModule.h"
 
+#include <AfterNightEngine/Algorithms/Stars/StarProfile.h>
 #include <AfterNightEngine/IO/ProcessingStateCards.h>
 #include <AfterNightEngine/IO/StarProfileFile.h>
 #include <AfterNightEngine/Image/CodecMetadata.h>
@@ -37,13 +39,16 @@
 #include <AfterNightEngine/Interop/StarProfileDocument.h>
 
 #include <QAbstractButton>
+#include <QAccessible>
 #include <QDialogButtonBox>
 #include <QLabel>
 #include <QLineEdit>
 #include <QMouseEvent>
 #include <QPushButton>
+#include <QScrollArea>
 #include <QTemporaryDir>
 #include <QThreadPool>
+#include <QToolButton>
 
 #include <gtest/gtest.h>
 
@@ -240,26 +245,28 @@ void mouse(QWidget& widget, QEvent::Type type, const QPoint& position, Qt::Mouse
     QCoreApplication::sendEvent(&widget, &event);
 }
 
-/// Writes a first-generation profile of stars at positions, each of a radius; fails the case when it cannot.
+/// Writes a profile of round Gaussian stars at positions, each of a full width; fails the case when it cannot.
 [[nodiscard]] QString writeProfile(const an::consumer::EngineSession& session, const QTemporaryDir& directory,
-                                   const std::vector<std::pair<double, double>>& positions, double radius)
+                                   const std::vector<std::pair<double, double>>& positions, double fullWidth)
 {
-    an::StarProfileFile profile;
-    profile.generation = an::StarProfileGeneration::Version1;
-    an::StarProfileV1 payload;
+    an::StarProfileDocument profile;
     for (const auto& [x, y] : positions)
     {
-        an::StarProfileV1Star star;
-        star.x = x;
-        star.y = y;
-        star.radius = radius;
-        star.meanRadius = radius;
-        star.intensity = 0.5;
-        star.quality = 1.0;
-        payload.stars.push_back(star);
+        an::StarProfileStar star;
+        star.position = {.x = x, .y = y};
+        star.psf.amplitude = 0.5;
+        star.psf.fullWidthX = fullWidth;
+        star.psf.fullWidthY = fullWidth;
+        star.psf.scaleX = fullWidth / an::kGaussianFullWidthPerSigma;
+        star.psf.scaleY = star.psf.scaleX;
+        // A Gaussian's exponent is written as minus one.
+        star.psf.beta = -1.0;
+        star.metrics.fullWidth = fullWidth;
+        star.metrics.roundness = 1.0;
+        star.metrics.circularity = 1.0;
+        profile.stars.push_back(star);
     }
-    profile.payload = payload;
-    const QString path = directory.filePath(QStringLiteral("stars-%1.anspv1").arg(positions.size()));
+    const QString path = directory.filePath(QStringLiteral("stars-%1.anstars").arg(positions.size()));
     std::optional<an::consumer::OperationScope> scope = an::tests::viewer::admitted(session);
     EXPECT_TRUE(scope.has_value());
     if (!scope.has_value())
@@ -533,6 +540,45 @@ TEST_F(CombinationsProcessCase, ImageCompareLeavesTheTargetAndSharesThePreview)
     dropTargets(context(), targets);
 }
 
+// Channel Composition holds the image its first component names, and only while it names it: chosen, that image has
+// the process attached and is its target; another chosen, the first is let go; none chosen, the process holds no image
+// and targets none.
+TEST_F(CombinationsProcessCase, ChannelCompositionHoldsOnlyTheFirstComponentChosen)
+{
+    const CombinationsProcess& under = processNamed("ChannelComposition");
+    Targets targets = openScene(context(), under);
+    // The components are the scene's grey images.
+    ImageViewControl* const first = targets.side("red");
+    ImageViewControl* const other = targets.side("green");
+    ASSERT_NE(first, nullptr);
+    ASSERT_NE(other, nullptr);
+    WindowHandle window = under.open(nullptr);
+    auto* const process = dynamic_cast<TopLevelProcessBaseControl*>(window.get());
+    ASSERT_NE(process, nullptr);
+    auto* const red = window->findChild<QComboBox*>(QStringLiteral("redChannel"));
+    ASSERT_NE(red, nullptr);
+    const std::size_t firstHeld = first->numOfAttachedProcesses();
+    const std::size_t otherHeld = other->numOfAttachedProcesses();
+
+    red->setCurrentText(QString::fromStdString(first->getUniqueName()));
+    QCoreApplication::processEvents();
+    EXPECT_EQ(process->processTarget(), first);
+    EXPECT_EQ(first->numOfAttachedProcesses(), firstHeld + 1u);
+
+    red->setCurrentText(QString::fromStdString(other->getUniqueName()));
+    QCoreApplication::processEvents();
+    EXPECT_EQ(process->processTarget(), other);
+    EXPECT_EQ(first->numOfAttachedProcesses(), firstHeld) << "the image no longer chosen still holds the process";
+    EXPECT_EQ(other->numOfAttachedProcesses(), otherHeld + 1u);
+
+    red->setCurrentText(NO_IMAGE_STR);
+    QCoreApplication::processEvents();
+    EXPECT_EQ(process->processTarget(), nullptr) << "with no first component the process still targets an image";
+    EXPECT_EQ(other->numOfAttachedProcesses(), otherHeld) << "the image no longer chosen still holds the process";
+    window.reset();
+    dropTargets(context(), targets);
+}
+
 // The second selector offers the views of the target's size and no other.
 TEST_F(CombinationsProcessCase, ImageCompareOffersOnlyViewsOfTheTargetsSize)
 {
@@ -769,6 +815,42 @@ TEST_F(CombinationsProcessCase, ImageCompareCountsAHistogramPerImage)
     EXPECT_EQ(opened.compare->primaryHistogram()->getHistogramResolution(),
               opened.compare->secondaryHistogram()->getHistogramResolution());
     ASSERT_TRUE(settleComparison(*opened.compare));
+    opened.window.reset();
+    dropTargets(context(), opened.targets);
+}
+
+// A mode button checked without a click - the toggle a screen reader or UI Automation asks of it - sets the mode it
+// shows: the split, its second histogram and both captions, as a click would.
+TEST_F(CombinationsProcessCase, ImageCompareTakesTheModeItsButtonShowsHoweverItWasChecked)
+{
+    OpenedComparison opened = openComparison(context());
+    ASSERT_NE(opened.widget, nullptr);
+    ASSERT_TRUE(settleComparison(*opened.compare));
+    ASSERT_EQ(opened.compare->compareMode(), an::ui::processes::ImageCompareMode::Toggle);
+    auto* const split = opened.window->findChild<QToolButton*>(QStringLiteral("horizontalSplitButton"));
+    ASSERT_NE(split, nullptr);
+    QAccessibleInterface* const accessible = QAccessible::queryAccessibleInterface(split);
+    ASSERT_NE(accessible, nullptr);
+    ASSERT_NE(accessible->actionInterface(), nullptr);
+    accessible->actionInterface()->doAction(QAccessibleActionInterface::toggleAction());
+    ASSERT_TRUE(split->isChecked());
+    ASSERT_TRUE(settleComparison(*opened.compare));
+    EXPECT_EQ(opened.compare->compareMode(), an::ui::processes::ImageCompareMode::HorizontalSplit)
+        << "the mode is the one its button shows";
+    EXPECT_TRUE(opened.compare->secondaryHistogram()->isVisibleTo(opened.window.get()));
+    bool captioned = false;
+    for (const QLabel* label : opened.window->findChildren<QLabel*>())
+    {
+        captioned = captioned || label->text() == QStringLiteral("Image 2: second");
+    }
+    EXPECT_TRUE(captioned) << "the second histogram is captioned with its image";
+
+    auto* const toggle = opened.window->findChild<QToolButton*>(QStringLiteral("toggleModeButton"));
+    ASSERT_NE(toggle, nullptr);
+    toggle->setChecked(true);
+    ASSERT_TRUE(settleComparison(*opened.compare));
+    EXPECT_EQ(opened.compare->compareMode(), an::ui::processes::ImageCompareMode::Toggle);
+    EXPECT_FALSE(opened.compare->secondaryHistogram()->isVisibleTo(opened.window.get()));
     opened.window.reset();
     dropTargets(context(), opened.targets);
 }
@@ -1054,6 +1136,47 @@ TEST_F(CombinationsProcessCase, NarrowbandPaletteGridReadsItsSourcesOffTheGuiThr
     dropTargets(context(), targets);
 }
 
+// A grid that lands after the person chose another palette shows its pictures and leaves the choice alone: it was
+// started while SHO was selected, HOO was chosen while it waited for a source, and Apply composes HOO.
+TEST_F(CombinationsProcessCase, NarrowbandPaletteGridThatLandsLateKeepsThePaletteChosenMeanwhile)
+{
+    const CombinationsProcess& under = processNamed("NarrowbandPaletteComposer");
+    Targets targets = openScene(context(), under);
+    ASSERT_NE(targets.target, nullptr);
+    ImageViewControl* ha = targets.side("ha");
+    ASSERT_NE(ha, nullptr);
+    WindowHandle window = under.open(nullptr);
+    auto* composer = dynamic_cast<NarrowbandPaletteComposerProcess*>(window.get());
+    ASSERT_NE(composer, nullptr);
+    auto* scrollArea = widgetOf<QScrollArea>(*window, "paletteGridScrollArea");
+    ASSERT_NE(scrollArea, nullptr);
+    auto* grid = dynamic_cast<an::ui::processes::NarrowbandPaletteComposerPreviewGridWidget*>(scrollArea->widget());
+    ASSERT_NE(grid, nullptr);
+    std::optional<an::ui::ImageDocumentWriter> writer = writerOf(*ha);
+    ASSERT_TRUE(writer.has_value());
+    HeldWriter gate(std::move(*writer));
+
+    under.configure(*window, targets, "-");
+    ASSERT_TRUE(composer->isGridBuilding()) << "the grid for SHO waits for its H-alpha source";
+    grid->setSelectedPalette(an::NarrowbandPalette::Hoo);
+    pumpQuietly();
+    EXPECT_FALSE(composer->hasGrid());
+
+    gate.letGo();
+    EXPECT_FALSE(gate.releasedAtDeadline());
+    ASSERT_TRUE(pumpUntil([composer]() { return !composer->isGridBuilding() && composer->hasGrid(); }));
+    EXPECT_EQ(grid->selectedPalette(), an::NarrowbandPalette::Hoo) << "the grid that landed put its own palette back";
+
+    const std::size_t before = context().madeViews.size();
+    const std::optional<fixtures::FixtureSamples> composed = applyAndRead(context(), under, *window, targets);
+    ASSERT_TRUE(composed.has_value());
+    const std::vector<ImageViewControl*> made = viewsMadeSince(context(), before);
+    ASSERT_EQ(made.size(), 1u);
+    EXPECT_NE(made.front()->getUniqueName().find("HOO"), std::string::npos) << made.front()->getUniqueName();
+    window.reset();
+    dropTargets(context(), targets);
+}
+
 // The grid reads its sources under leases it takes before it asks to be admitted: an edit of a source's view holds that
 // writer and then asks to be admitted, so at a width of one a grid admitted first would hold the only thread while it
 // waited for the writer, and the edit would wait for the thread.
@@ -1165,7 +1288,7 @@ TEST_F(CombinationsProcessCase, ProfiledRecombinationLoadsAProfileOffTheGuiThrea
     const CombinationsProcess& under = processNamed("ProfiledStarmaskRecombination");
     QTemporaryDir directory;
     ASSERT_TRUE(directory.isValid());
-    const QString path = writeProfile(session(), directory, {{10.0, 12.0}, {30.0, 20.0}}, 3.0);
+    const QString path = writeProfile(session(), directory, {{10.0, 12.0}, {30.0, 20.0}}, 1.5);
     ASSERT_FALSE(path.isEmpty());
     Targets targets = openScene(context(), under);
     ASSERT_NE(targets.target, nullptr);
@@ -1181,7 +1304,7 @@ TEST_F(CombinationsProcessCase, ProfiledRecombinationLoadsAProfileOffTheGuiThrea
     EXPECT_EQ(profiled->profileStarCount(), 2u);
     EXPECT_EQ(widgetOf<QLineEdit>(*window, "filteredStarsTxt")->text(), QStringLiteral("2"));
 
-    profiled->loadProfile(directory.filePath(QStringLiteral("missing.anspv1")));
+    profiled->loadProfile(directory.filePath(QStringLiteral("missing.anstars")));
     ASSERT_TRUE(pumpUntil([profiled]() { return !profiled->isProfileLoading(); }));
     EXPECT_EQ(profiled->profileStarCount(), 0u);
     EXPECT_EQ(context().errorCount(), 1) << "the window says the file could not be read";
@@ -1196,7 +1319,7 @@ TEST_F(CombinationsProcessCase, ProfiledRecombinationClosedWhileItsProfileLoadsL
     const CombinationsProcess& under = processNamed("ProfiledStarmaskRecombination");
     QTemporaryDir directory;
     ASSERT_TRUE(directory.isValid());
-    const QString path = writeProfile(session(), directory, {{10.0, 12.0}}, 3.0);
+    const QString path = writeProfile(session(), directory, {{10.0, 12.0}}, 1.5);
     ASSERT_FALSE(path.isEmpty());
     Targets targets = openScene(context(), under);
     ASSERT_NE(targets.target, nullptr);
@@ -1237,7 +1360,7 @@ TEST_F(CombinationsProcessCase, ProfiledRecombinationPutsBackTheStarsOfTheProfil
     const std::uint32_t starX = scene->width() / 4u;
     const std::uint32_t starY = scene->height() / 4u;
     const QString path =
-        writeProfile(session(), directory, {{static_cast<double>(starX), static_cast<double>(starY)}}, 6.0);
+        writeProfile(session(), directory, {{static_cast<double>(starX), static_cast<double>(starY)}}, 3.0);
     ASSERT_FALSE(path.isEmpty());
 
     const std::optional<fixtures::FixtureSamples> unmasked = recombineWithProfile(context(), QString(), 0u);
@@ -1263,7 +1386,7 @@ TEST_F(CombinationsProcessCase, ProfiledRecombinationShapesFollowTheSelector)
     const CombinationsProcess& under = processNamed("ProfiledStarmaskRecombination");
     QTemporaryDir directory;
     ASSERT_TRUE(directory.isValid());
-    const QString path = writeProfile(session(), directory, {{5.0, 5.0}}, 3.0);
+    const QString path = writeProfile(session(), directory, {{5.0, 5.0}}, 1.5);
     ASSERT_FALSE(path.isEmpty());
     Targets targets = openScene(context(), under);
     ASSERT_NE(targets.target, nullptr);

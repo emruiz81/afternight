@@ -3,6 +3,7 @@
   "window": "Image List Analyzer",
   "controls": [
     {"label": "Optimize For Fast Play", "kind": "button", "object": "optimizeButton", "group": "", "visible": true, "default": ""},
+    {"label": "Playback rate", "kind": "spinbox", "object": "playbackRate", "group": "No Optimization Needed", "visible": true, "default": "1", "min": 1, "max": 60, "step": 1, "suffix": "FPS"},
     {"label": "Export Sequence", "kind": "button", "object": "exportSequenceButton", "group": "No Optimization Needed", "visible": true, "default": ""},
     {"label": "Add Files", "kind": "button", "object": "addFiles", "group": "", "visible": true, "default": ""},
     {"label": "Add Folder", "kind": "button", "object": "addFolder", "group": "", "visible": true, "default": ""},

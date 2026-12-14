@@ -731,7 +731,7 @@ TEST_F(MasksProcessCase, DarkStructureOpensItsMaskBesideTheTarget)
     const std::size_t before = context().madeViews.size();
     ASSERT_TRUE(applyAndSettle(*window, *target));
     EXPECT_EQ(window->runTelemetry().runsCommitted, 1u);
-    EXPECT_EQ(madeNames(before), std::vector<std::string>{"target - DarkStructureEnhance Mask"});
+    EXPECT_EQ(madeNames(before), std::vector<std::string>{"target - Dark Structure Enhance Mask"});
     const std::vector<ImageViewControl*> made = viewsMadeSince(context(), before);
     ASSERT_EQ(made.size(), 1u);
     EXPECT_TRUE(carriesTheScenesStep(*made.front())) << "the mask derives its record from the target";
@@ -1064,7 +1064,7 @@ TEST_F(MasksProcessCase, AStarMaskWindowClosedLeavesNothingItMadeBehind)
 {
     ViewHandle target = sceneView(session(), "stars-mono-float32", "target");
     ASSERT_NE(target, nullptr);
-    const std::vector<std::string> survivors = an::tests::harness::leftBehindBy([this, &target]() {
+    const std::vector<std::string> survivors = an::tests::harness::leftBehindBy([&target]() {
         WindowHandle window = named("StarMask").open(*target);
         EXPECT_TRUE(settleWindow(*window));
     });

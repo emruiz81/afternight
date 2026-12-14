@@ -4,13 +4,17 @@
 #pragma once
 
 #include "AfterNightControlsExport.h"
+#include "theme/AnDesignTokens.h"
 
 #include <QProxyStyle>
+#include <QRect>
+
+#include <optional>
 
 namespace an::ui
 {
 
-struct DesignTokens;
+class NightCaret;
 
 /// High-performance QProxyStyle replacement for QSS-based theming.
 ///
@@ -79,32 +83,39 @@ public:
     /// Call after changing AnDesignTokens theme to refresh the style.
     void refreshThemeTokens();
 
+protected:
+    /// Keeps a menu's surface where the menu is placed: the window holds the margin its shadow is drawn in, and is
+    /// moved by that margin when it is shown.
+    bool eventFilter(QObject* watched, QEvent* event) override;
+
 private:
-    // Helpers for drawing specific widget types
-    void drawGroupBox(const QStyleOption* option, QPainter* painter, const QWidget* widget) const;
-    void drawPushButton(const QStyleOption* option, QPainter* painter, const QWidget* widget) const;
-    void drawPushButtonLabel(const QStyleOption* option, QPainter* painter, const QWidget* widget) const;
-    void drawComboBox(const QStyleOptionComplex* option, QPainter* painter, const QWidget* widget) const;
-    void drawSpinBox(const QStyleOptionComplex* option, QPainter* painter, const QWidget* widget) const;
-    void drawSlider(const QStyleOptionComplex* option, QPainter* painter, const QWidget* widget) const;
-    void drawScrollBar(const QStyleOptionComplex* option, QPainter* painter, const QWidget* widget) const;
-    void drawProgressBar(const QStyleOption* option, QPainter* painter, const QWidget* widget) const;
-    void drawProgressBarContents(const QStyleOption* option, QPainter* painter, const QWidget* widget) const;
-    void drawTabBarTab(const QStyleOption* option, QPainter* painter, const QWidget* widget) const;
-    void drawHeaderSection(const QStyleOption* option, QPainter* painter, const QWidget* widget) const;
-    void drawMenuItem(const QStyleOption* option, QPainter* painter, const QWidget* widget) const;
-    void drawToolButton(const QStyleOption* option, QPainter* painter, const QWidget* widget) const;
-    void drawCheckBoxIndicator(const QStyleOption* option, QPainter* painter, const QWidget* widget) const;
-    void drawRadioButtonIndicator(const QStyleOption* option, QPainter* painter, const QWidget* widget) const;
-    void drawItemViewItem(const QStyleOption* option, QPainter* painter, const QWidget* widget) const;
-    void drawLineEditFrame(const QStyleOption* option, QPainter* painter, const QWidget* widget) const;
-    void drawToolTip(const QStyleOption* option, QPainter* painter, const QWidget* widget) const;
-    void drawMenuBarItem(const QStyleOption* option, QPainter* painter, const QWidget* widget) const;
-    void drawSplitterHandle(const QStyleOption* option, QPainter* painter, const QWidget* widget) const;
+    // The painters of the standard widgets (AnProxyStyleObservatory.cpp). Each of the three draw calls hands an element
+    // to these first; each answers whether it drew the element, and what it leaves is drawn by the style's own
+    // code (AnProxyStyle.cpp) or by the base style.
+    [[nodiscard]] bool drawObservatoryPrimitive(PrimitiveElement element, const QStyleOption* option, QPainter* painter,
+                                                const QWidget* widget) const;
+    [[nodiscard]] bool drawObservatoryControl(ControlElement element, const QStyleOption* option, QPainter* painter,
+                                              const QWidget* widget) const;
+    [[nodiscard]] bool drawObservatoryComplexControl(ComplexControl control, const QStyleOptionComplex* option,
+                                                     QPainter* painter, const QWidget* widget) const;
+    /// The geometry of a sub-control the painters decide; nothing for the one the style's own code or the base answers.
+    [[nodiscard]] std::optional<QRect> observatorySubControlRect(ComplexControl control,
+                                                                 const QStyleOptionComplex* option,
+                                                                 SubControl subControl, const QWidget* widget) const;
+    /// The answer to a style hint the painters decide; nothing for the one the style's own code or the base answers.
+    [[nodiscard]] std::optional<int> observatoryStyleHint(StyleHint hint, const QStyleOption* option,
+                                                          const QWidget* widget) const;
+    /// What the painters set on a widget when it is polished: the translucent window and the margin a menu's or a
+    /// tooltip's shadow is drawn in, a tooltip's font.
+    void polishObservatory(QWidget* widget);
 
     void setupPalette(QPalette& palette) const;
 
-    const DesignTokens* m_tokens = nullptr;
+    TokensInForce m_tokens;
+    /// The set in force when the style last refreshed itself, for what a change of density moves.
+    const DesignTokens* m_lastTokens = nullptr;
+    /// What has Qt draw a text field's caret in the text's colour under Night; a child of the style.
+    NightCaret* m_nightCaret = nullptr;
 };
 
 /// Install the AnProxyStyle as the application style. Call once at startup.

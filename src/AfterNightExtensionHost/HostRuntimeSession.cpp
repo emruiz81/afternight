@@ -49,10 +49,14 @@ namespace
 
 #ifdef _WIN32
 constexpr const char* kRuntimeBackendFilename = "an_extension_runtime_backend.dll";
+#ifndef NDEBUG
 constexpr const char* kRuntimeBackendFilenameDebug = "an_extension_runtime_backend_d.dll";
+#endif
 #else
 constexpr const char* kRuntimeBackendFilename = "liban_extension_runtime_backend.so";
+#ifndef NDEBUG
 constexpr const char* kRuntimeBackendFilenameDebug = "liban_extension_runtime_backend_d.so";
+#endif
 #endif
 
 /// The loader's reason for the last failure, in words.

@@ -36,9 +36,8 @@ The four categories, and why each is allowed to exist at all:
    acquire a library's process state.
 
 4. `adapter-seat`. An optional adapter's record of the single per-process instance of the library it
-   adapts. One Python interpreter and one G'MIC library exist per process, so the adapter that owns
-   one has to know whether the seat is taken, which thread is starting it, and why the last start
-   failed. An entry here may only live in an optional adapter or backend, and `thread_local` is
+   adapts. One Python interpreter exists per process, so the adapter that owns it has to know
+   whether the seat is taken, which thread is starting it, and why the last start failed. An entry here may only live in an optional adapter or backend, and `thread_local` is
    included here: a foreign callback that runs on the thread that installed it reads its scope
    through one.
 
@@ -84,12 +83,11 @@ import sys
 
 REPO_ROOT = pathlib.Path(__file__).resolve().parents[3]
 
-# The engine, the two optional adapters and the opt-in proof backend: every library on the engine's
+# The engine, the optional adapter and the opt-in proof backend: every library on the engine's
 # side of the tree. A directory that is not there is not scanned - the proof backend exists only in a
 # tree generated with its switch, and its removal takes it away entirely.
 SCANNED_TREES = (
     'src/AfterNightEngine',
-    'src/AfterNightEngineGmicAdapter',
     'src/AfterNightEngineOpenClBackend',
     'src/AfterNightEnginePythonAdapter',
 )
@@ -195,40 +193,6 @@ DECLARED = (
         'A trace function is installed per thread state and runs on the thread whose code it traces, so '
         'the scope it reads is thread-local; nothing else can see it, which is what makes it safe where '
         'a cross-thread interrupt would not be.'),
-
-    # ---- The optional G'MIC adapter. The library keeps state of its own, so calls into it are serialized.
-    ProcessDatum(
-        'src/AfterNightEngineGmicAdapter/src/GmicSession.cpp', 'gLibraryMutex', '',
-        ADAPTER_SEAT,
-        "G'MIC and CImg keep state of their own, so every call into the library is serialized whatever "
-        'engine context asked for it.'),
-    ProcessDatum(
-        'src/AfterNightEngineGmicAdapter/src/GmicSession.cpp', 'gProbeMutex', '',
-        ADAPTER_SEAT,
-        'The one probe that decides whether the library is usable happens once, and two threads asking '
-        'at the same time get one answer.'),
-    ProcessDatum(
-        'src/AfterNightEngineGmicAdapter/src/GmicSession.cpp', 'gProbed', '',
-        ADAPTER_SEAT,
-        'Whether that probe has run, read without the lock by a capability report that cannot block.'),
-    ProcessDatum(
-        'src/AfterNightEngineGmicAdapter/src/GmicSession.cpp', 'gOpenSessions', '',
-        ADAPTER_SEAT,
-        'How many adapter sessions are open in this process, which is what lets the last one out tear '
-        "down the library's state and no earlier one do it."),
-    ProcessDatum(
-        'src/AfterNightEngineGmicAdapter/src/GmicSession.cpp', 'gCallsInFlight', '',
-        ADAPTER_SEAT,
-        'How many calls are inside the library now, so a teardown that would pull state out from under '
-        'one is refused rather than raced.'),
-    ProcessDatum(
-        'src/AfterNightEngineGmicAdapter/src/GmicSession.cpp', 'gLastFailureCode', '',
-        ADAPTER_SEAT,
-        'Why the last session in this process failed, for a capability report that has no session to ask.'),
-    ProcessDatum(
-        'src/AfterNightEngineGmicAdapter/src/GmicSession.cpp', 'gLastFailureReason', '',
-        ADAPTER_SEAT,
-        'The named reason beside that code, for the same report.'),
 
     # ---- The opt-in proof backend, which exists only in a tree generated with its switch.
     ProcessDatum(

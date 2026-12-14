@@ -5,6 +5,7 @@
 
 #include "AfterNightControlsExport.h"
 
+#include "app/AfterNightExtensionProtocol.h"
 #include "app/ProcessRegistry.h"
 
 #include <QCborMap>
@@ -107,11 +108,38 @@ extensionPreviewScalingFromName(std::string_view name) noexcept;
 /// The farthest reach around a pixel a manifest may state for a `native_region` preview.
 inline constexpr std::uint32_t kMaxExtensionPreviewRegionMargin = 4096u;
 
+/// Who draws an extension's process, as its manifest's `capabilities.interface` states it.
+enum class ExtensionInterface
+{
+    /// `panel`: the application draws a panel from the parameters the extension describes, in a task page; the
+    /// extension's code runs in its host.
+    Panel,
+
+    /// `window`: the extension shows a window of its own - its host's process window, or its own toolkit's - which the
+    /// application lists as a task that raises it.
+    Window,
+
+    /// `none`: nothing is drawn; the extension does its work in its session, which the application lists as a task with
+    /// its progress.
+    None
+};
+
+/// The manifest's word for an interface: `panel`, `window` or `none`.
+[[nodiscard]] AFTERNIGHTCONTROLS_API std::string_view extensionInterfaceName(ExtensionInterface value) noexcept;
+
+/// The interface a manifest's word names, or nothing for another word.
+[[nodiscard]] AFTERNIGHTCONTROLS_API std::optional<ExtensionInterface>
+extensionInterfaceFromName(std::string_view name) noexcept;
+
 struct ExtensionCapabilities
 {
     bool execute = true;
     bool preview = false;
     bool keep_open = false;
+    /// Who draws the process, when the manifest states it (`capabilities.interface`); absent, it is inferred from the
+    /// parameters read when the package was found (`resolvedExtensionInterface`). Not named `interface`, which the
+    /// Windows headers define as a macro.
+    std::optional<ExtensionInterface> interface_kind;
     /// What an interactive preview frame may run the extension over, and the reach a `native_region` body states.
     ExtensionPreviewScaling preview_scaling = ExtensionPreviewScaling::FullOnly;
     std::uint32_t preview_region_margin = 0u;
@@ -451,7 +479,14 @@ struct ExtensionLoadResult
     ExtensionPackageSource source = ExtensionPackageSource::User;
     ExtensionLoadStatus status = ExtensionLoadStatus::Invalid;
     std::string diagnostic;
+    /// The id the package's manifest states, read even when the manifest is refused; empty when the file states none or
+    /// cannot be read. What tells which extension a package is when it has no manifest.
+    std::string declared_id;
     std::optional<ExtensionManifest> manifest;
+    /// The processes the extension contributed while it ran and the application kept, as they hold against `manifest`:
+    /// registered and listed after the manifest's own (`ExtensionSdkService::attachContributedProcesses`). Empty when
+    /// it contributed none.
+    std::vector<ContributedProcessEntry> contributed_processes;
     std::optional<ExtensionEnvironmentSnapshot> environment;
     std::optional<ExtensionSettingsSchemaSnapshot> settings_schema;
     std::optional<ExtensionRuntimeStatusSnapshot> runtime_status;
@@ -587,6 +622,15 @@ struct ExtensionRepositoryBrowseOptions
     std::string search_query;
 };
 
+/// Who draws one process of an installed package, by the process's name.
+struct ExtensionProcessInterface
+{
+    std::string display_name;
+    ExtensionInterface interface_kind = ExtensionInterface::Panel;
+
+    [[nodiscard]] bool operator==(const ExtensionProcessInterface&) const = default;
+};
+
 struct ExtensionRepositoryBrowseEntry
 {
     std::string id;
@@ -638,6 +682,12 @@ struct ExtensionRepositoryBrowseEntry
     ExtensionEnvironmentState installed_environment_state = ExtensionEnvironmentState::Missing;
     std::string installed_status_diagnostic;
     std::string installed_environment_diagnostic;
+    /// The backend the installed package's host runs, as its manifest states it (`runtime`, `protocol`); empty when the
+    /// package is not installed.
+    std::string installed_sdk_backend;
+    /// Who draws each process of the installed package, resolved as its launch resolves it
+    /// (`resolvedExtensionInterface`), in its manifest's order; empty when the package is not installed.
+    std::vector<ExtensionProcessInterface> installed_process_interfaces;
 };
 
 struct ExtensionPackageArchiveLimits
@@ -872,12 +922,47 @@ extension_package_source_from_id(std::string_view source_id);
 
 [[nodiscard]] AFTERNIGHTCONTROLS_API std::string extension_sdk_backend_id(ExtensionSdkBackend backend);
 
+/// Who draws a process: what its manifest states (`capabilities.interface`), else what the parameters read when its
+/// package was found say. A list the native process window reads is a panel the application draws: a `runtime`
+/// extension's list, since every one is written for that window, and a `protocol` one's that states the window's look
+/// (the `meta` entry `process_window_meta()` makes), since a Lite extension's `get_params()` meant nothing to the
+/// application before it could draw one. With no such list the extension shows a window of its own.
+///
+/// @param keptParams the parameters read when the package was found; null when none were.
+[[nodiscard]] AFTERNIGHTCONTROLS_API ExtensionInterface resolvedExtensionInterface(
+    const ExtensionCapabilities& capabilities, ExtensionSdkBackend backend, const QJsonArray* keptParams);
+
 [[nodiscard]] AFTERNIGHTCONTROLS_API std::string extension_host_mode_label(ExtensionSdkBackend backend);
 
 [[nodiscard]] AFTERNIGHTCONTROLS_API std::string extension_host_mode_description(ExtensionSdkBackend backend);
 
 [[nodiscard]] AFTERNIGHTCONTROLS_API std::string default_extension_action_object_name(std::string_view extension_id,
                                                                                       std::string_view id_suffix = {});
+
+/// The id of a process an extension contributed: the extension's id, a dot and the entry's `id_suffix`, as a manifest
+/// process's is.
+[[nodiscard]] AFTERNIGHTCONTROLS_API std::string contributedProcessId(std::string_view extension_id,
+                                                                      const ContributedProcessEntry& entry);
+
+/// The manifest process a contributed one runs as: the one its `host_process` names, the manifest's first when it names
+/// none; null when the manifest has no such process.
+[[nodiscard]] AFTERNIGHTCONTROLS_API const ExtensionProcessManifest*
+hostProcessOf(const ExtensionManifest& manifest, const ContributedProcessEntry& entry);
+
+/// The descriptor a process an extension contributed registered: the registry's of its id when it is that extension's
+/// contribution. One of another origin under the id - a process of the application's, or of another extension's -
+/// refused the entry, and is not the entry's to bind or to remember. Null when the registry holds none of the entry's.
+[[nodiscard]] AFTERNIGHTCONTROLS_API process_registry::ProcessDescriptor*
+contributedDescriptorOf(process_registry::ProcessRegistry& registry, const ExtensionManifest& manifest,
+                        const ContributedProcessEntry& entry);
+
+/// Checks a list of contributed processes an extension stated against its manifest, refused whole at the first error
+/// and saying which entry was wrong and how: no entry's `id_suffix` is one of the manifest's processes', and none's
+/// action is one a manifest process names; each `category` is one the registry has; each `host_process` names one of
+/// the manifest's processes. What the protocol itself refuses (`contributedProcessEntriesFromCbor`) is read before.
+[[nodiscard]] AFTERNIGHTCONTROLS_API bool
+validateContributedProcesses(const ExtensionManifest& manifest, const std::vector<ContributedProcessEntry>& entries,
+                             std::string* error = nullptr);
 
 [[nodiscard]] AFTERNIGHTCONTROLS_API ExtensionLoadResult load_extension_manifest_file(
     const std::filesystem::path& manifest_path, ExtensionPackageSource source, const ExtensionDiscoveryContext& context,
@@ -950,6 +1035,10 @@ class AFTERNIGHTCONTROLS_API ExtensionManager
 public:
     [[nodiscard]] std::vector<ExtensionLoadResult> discoverExtensions(const ExtensionDiscoveryOptions& options) const;
 
+    /// Registers the processes of the packages `discovered` that are not invalid, in place of the extensions' processes
+    /// registered before: every manifest's processes first, then each package's contributed processes
+    /// (`ExtensionLoadResult::contributed_processes`), each a descriptor of its own with its extension's availability
+    /// and its host process's capabilities, and an action of its own (`default_extension_action_object_name`).
     void registerDiscoveredProcesses(const std::vector<ExtensionLoadResult>& discovered,
                                      process_registry::ProcessRegistry& registry) const;
 };

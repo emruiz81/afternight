@@ -9,7 +9,6 @@
 
 #include "processes/ProfiledStarmaskRecombinationProcess.h"
 #include "processes/RangeSelectionProcess.h"
-#include "processes/SharpenAlphaProcess.h"
 #include "processes/TotalVariationDenoiseProcess.h"
 
 #include <QCheckBox>
@@ -64,9 +63,6 @@ template <typename WindowT> WindowHandle<QWidget> openTyped(ImageViewControl& ta
 [[nodiscard]] std::vector<ResetValue> resetValues()
 {
     return {
-        ResetValue{"Multiscale Alpha Sharpen", openTyped<SharpenAlphaProcess>,
-                   [](const QWidget& window) { return spinText<QSpinBox>(window, "numOfScalesValue"); },
-                   [](const QWidget& window) { moveSpin<QSpinBox>(window, "numOfScalesValue"); }},
         ResetValue{"Range Selection", openTyped<RangeSelectionProcess>,
                    [](const QWidget& window) {
                        const auto* box = widgetNamed<QCheckBox>(window, "lightness");

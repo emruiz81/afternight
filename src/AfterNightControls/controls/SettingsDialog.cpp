@@ -5,14 +5,18 @@
 #include "SettingsDialog.h"
 #include "settings/SettingsPage.h"
 #include "settings/PathPickerWidget.h"
+#include "settings/SettingsSearchTable.h"
+#include "app/WindowPlacement.h"
 #include "components/AnSectionHeader.h"
 #include "theme/AnDesignTokens.h"
+#include "theme/ComponentParts.h"
 
 #include <verdigris/wobjectimpl.h>
 
 #include <QVBoxLayout>
 #include <QHBoxLayout>
 #include <QListWidget>
+#include <QMargins>
 #include <QStackedWidget>
 #include <QLineEdit>
 #include <QPushButton>
@@ -23,7 +27,12 @@
 #include <QScreen>
 #include <QFrame>
 #include <QScrollArea>
+#include <QScrollBar>
+#include <QShowEvent>
 #include <QSizePolicy>
+
+#include <algorithm>
+#include <vector>
 
 W_OBJECT_IMPL(SettingsDialog)
 
@@ -31,14 +40,87 @@ namespace
 {
 constexpr int NAV_ICON_SIZE = 20;
 constexpr int NAV_ITEM_HEIGHT = 36;
-constexpr int MIN_NAV_WIDTH = 200;
-constexpr int MIN_CONTENT_WIDTH = 550;
 constexpr int MIN_DIALOG_HEIGHT = 600;
 constexpr int DEFAULT_DIALOG_WIDTH = 900;
 constexpr int DEFAULT_DIALOG_HEIGHT = 700;
 
 // Role for storing page pointer in list items
 constexpr int PagePointerRole = Qt::UserRole + 1;
+
+/// The navigation column's width.
+constexpr int kNavigationWidth = an::ui::parts::kSettingsNavigationWidth;
+
+/// The page's least width, which the Comfortable density's larger controls need.
+constexpr int kPageLeastWidth = an::ui::parts::kSettingsPageLeastWidth;
+
+/// The pages' stack, as tall as the page it shows. A stack is as tall as its tallest page, and in the dialog's scroll
+/// area every page would then scroll as far as that one does, into empty room under a shorter page's rows.
+class ShownPageStack final : public QStackedWidget
+{
+public:
+    using QStackedWidget::QStackedWidget;
+
+    [[nodiscard]] QSize sizeHint() const override
+    {
+        const QWidget* const page = currentWidget();
+        return page != nullptr ? page->sizeHint() + marginsSize() : QStackedWidget::sizeHint();
+    }
+
+    [[nodiscard]] QSize minimumSizeHint() const override
+    {
+        const QWidget* const page = currentWidget();
+        return page != nullptr ? page->minimumSizeHint() + marginsSize() : QStackedWidget::minimumSizeHint();
+    }
+
+    [[nodiscard]] bool hasHeightForWidth() const override
+    {
+        const QWidget* const page = currentWidget();
+        return page != nullptr ? page->hasHeightForWidth() : QStackedWidget::hasHeightForWidth();
+    }
+
+    /// The height the page shown needs at a width: the scroll area asks for it whenever one of the pages' heights
+    /// follows its width, as its stack's layout answers for all of them.
+    [[nodiscard]] int heightForWidth(const int width) const override
+    {
+        const QWidget* const page = currentWidget();
+        if (page == nullptr)
+        {
+            return QStackedWidget::heightForWidth(width);
+        }
+        const QMargins margins = contentsMargins();
+        const int least = page->minimumSizeHint().height();
+        const int rows =
+            page->hasHeightForWidth() ? page->heightForWidth(width - margins.left() - margins.right()) : least;
+        return (std::max)(rows, least) + margins.top() + margins.bottom();
+    }
+
+private:
+    [[nodiscard]] QSize marginsSize() const
+    {
+        const QMargins margins = contentsMargins();
+        return {margins.left() + margins.right(), margins.top() + margins.bottom()};
+    }
+};
+
+/// Whether a page's rows, as the Settings' search table states them, hold a text: a row's label or its section.
+bool rowsHold(const std::vector<an::ui::SettingsSearchPage>& table, const QString& title, const QString& search)
+{
+    for (const an::ui::SettingsSearchPage& entry : table)
+    {
+        if (entry.title != title)
+        {
+            continue;
+        }
+        for (const an::ui::SettingsSearchRow& row : entry.rows)
+        {
+            if (row.label.toLower().contains(search) || row.section.toLower().contains(search))
+            {
+                return true;
+            }
+        }
+    }
+    return false;
+}
 } // namespace
 
 SettingsDialog::SettingsDialog(QWidget* parent) : QDialog(parent)
@@ -49,7 +131,7 @@ SettingsDialog::SettingsDialog(QWidget* parent) : QDialog(parent)
     // Set dialog properties
     setWindowTitle(tr("Settings"));
     setWindowFlags(windowFlags() & ~Qt::WindowContextHelpButtonHint);
-    setMinimumSize(MIN_NAV_WIDTH + MIN_CONTENT_WIDTH + 50, MIN_DIALOG_HEIGHT);
+    setMinimumSize(kNavigationWidth + kPageLeastWidth + 50, MIN_DIALOG_HEIGHT);
     resize(DEFAULT_DIALOG_WIDTH, DEFAULT_DIALOG_HEIGHT);
 
     // Center on parent or primary screen
@@ -109,7 +191,7 @@ void SettingsDialog::setupUi()
     m_NavigationList->setFocusPolicy(Qt::StrongFocus);
     navLayout->addWidget(m_NavigationList, 1);
 
-    navPanel->setMinimumWidth(MIN_NAV_WIDTH);
+    navPanel->setMinimumWidth(kNavigationWidth);
     splitter->addWidget(navPanel);
 
     // === Right Panel (Content) ===
@@ -121,6 +203,7 @@ void SettingsDialog::setupUi()
     // Page header (AnSectionHeader with inline Reset Page action)
     m_PageSectionHeader = new an::ui::AnSectionHeader(QString(), QString(), tr("Reset Page"), contentPanel);
     m_PageSectionHeader->setObjectName(QStringLiteral("settingsPageSectionHeader"));
+    m_PageSectionHeader->actionButton()->setObjectName(QStringLiteral("settingsResetPageButton"));
     m_PageSectionHeader->actionButton()->setToolTip(tr("Reset all settings on this page to defaults"));
     contentLayout->addWidget(m_PageSectionHeader);
 
@@ -131,18 +214,18 @@ void SettingsDialog::setupUi()
     m_PageScrollArea->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
 
     // Stacked widget for pages
-    m_PageStack = new QStackedWidget(m_PageScrollArea);
+    m_PageStack = new ShownPageStack(m_PageScrollArea);
     m_PageStack->setContentsMargins(0, 0, tokenSet.spacing.sm, 0);
     m_PageStack->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Expanding);
     m_PageScrollArea->setWidget(m_PageStack);
 
     contentLayout->addWidget(m_PageScrollArea, 1);
 
-    contentPanel->setMinimumWidth(MIN_CONTENT_WIDTH);
+    contentPanel->setMinimumWidth(kPageLeastWidth);
     splitter->addWidget(contentPanel);
 
     // Set initial splitter sizes (nav:content = 1:3)
-    splitter->setSizes({MIN_NAV_WIDTH, MIN_CONTENT_WIDTH + 100});
+    splitter->setSizes({kNavigationWidth, kPageLeastWidth + 100});
     splitter->setStretchFactor(0, 0);
     splitter->setStretchFactor(1, 1);
 
@@ -155,6 +238,7 @@ void SettingsDialog::setupUi()
     buttonLayout->setSpacing(8);
 
     m_ResetAllButton = new QPushButton(tr("Reset All to Defaults"), buttonBar);
+    m_ResetAllButton->setObjectName(QStringLiteral("settingsResetAllButton"));
     m_ResetAllButton->setToolTip(tr("Reset all settings in all categories to their default values"));
     buttonLayout->addWidget(m_ResetAllButton);
 
@@ -235,6 +319,18 @@ void SettingsDialog::addPage(SettingsPage* page)
 
     // Connect to page's modified signal
     connect(page, &SettingsPage::settingsModified, this, &SettingsDialog::updateUiState);
+    // A page that wrote the store - an import - has every other page that was shown read it again: saved on OK, a page
+    // that showed what was stored before would write it back over what was imported.
+    connect(page, &SettingsPage::storeWritten, this, [this, page]() {
+        for (SettingsPage* other : m_Pages)
+        {
+            if (other != page && other->isSettingsLoaded())
+            {
+                other->loadSettings();
+            }
+        }
+        updateUiState();
+    });
 
     // Note: Settings will be loaded lazily when page is first activated
 
@@ -306,6 +402,11 @@ int SettingsDialog::pageCount() const
     return m_Pages.size();
 }
 
+SettingsPage* SettingsDialog::page(const int index) const
+{
+    return index >= 0 && index < m_Pages.size() ? m_Pages.at(index) : nullptr;
+}
+
 bool SettingsDialog::hasUnsavedChanges() const
 {
     for (const auto* page : m_Pages)
@@ -344,6 +445,42 @@ void SettingsDialog::accept()
     QDialog::accept();
 }
 
+void SettingsDialog::showEvent(QShowEvent* event)
+{
+    QDialog::showEvent(event);
+    // A window that stays a window opens within its screen: on a small display its default size would put its title bar
+    // above the screen's top.
+    if (!m_Shown && !event->spontaneous())
+    {
+        m_Shown = true;
+        widenForThePages();
+        an::ui::holdWithinAvailableArea(*this);
+    }
+}
+
+void SettingsDialog::widenForThePages()
+{
+    QWidget* const column = m_PageScrollArea->parentWidget();
+    int widest = 0;
+    for (SettingsPage* const page : m_Pages)
+    {
+        page->ensurePolished();
+        widest = (std::max)(widest, page->minimumSizeHint().width());
+    }
+    // The page within the stack's margins, in the scroll area beside the bar a page taller than the area shows, within
+    // the column's margins.
+    const QMargins stack = m_PageStack->contentsMargins();
+    const QMargins around = column->layout() != nullptr ? column->layout()->contentsMargins() : QMargins();
+    const int needs = widest + stack.left() + stack.right() + 2 * m_PageScrollArea->frameWidth() +
+                      m_PageScrollArea->verticalScrollBar()->sizeHint().width() + around.left() + around.right();
+    const int least = (std::max)(kPageLeastWidth, needs);
+    if (least != column->minimumWidth())
+    {
+        column->setMinimumWidth(least);
+        setMinimumWidth(kNavigationWidth + least + 50);
+    }
+}
+
 void SettingsDialog::reject()
 {
     if (hasUnsavedChanges())
@@ -352,13 +489,28 @@ void SettingsDialog::reject()
         {
             return;
         }
+        // What a page showed at once goes with its unsaved changes.
+        for (auto* page : m_Pages)
+        {
+            if (page->hasUnsavedChanges())
+            {
+                page->discardChanges();
+            }
+        }
     }
     QDialog::reject();
+}
+
+void SettingsDialog::setSearchScope(const an::ui::SettingsSearchScope& scope)
+{
+    m_SearchScope = scope;
 }
 
 void SettingsDialog::filterPages(const QString& searchText)
 {
     const QString search = searchText.trimmed().toLower();
+    const std::vector<an::ui::SettingsSearchPage> table =
+        search.isEmpty() ? std::vector<an::ui::SettingsSearchPage>{} : an::ui::settingsSearchPages(m_SearchScope);
 
     for (int i = 0; i < m_NavigationList->count(); ++i)
     {
@@ -387,6 +539,8 @@ void SettingsDialog::filterPages(const QString& searchText)
                         }
                     }
                 }
+                // And the rows the page shows.
+                visible = visible || rowsHold(table, page->pageTitle(), search);
             }
         }
 
@@ -424,6 +578,7 @@ void SettingsDialog::onNavigationItemChanged(QListWidgetItem* current, QListWidg
         m_PageSectionHeader->setTitle(QString());
         m_PageSectionHeader->actionButton()->setEnabled(false);
         m_PageStack->setCurrentIndex(0); // Show empty placeholder
+        m_PageStack->updateGeometry();
         updateUiState();
         return;
     }
@@ -444,12 +599,19 @@ void SettingsDialog::onNavigationItemChanged(QListWidgetItem* current, QListWidg
         page->loadSettings();
         page->setSettingsLoaded(true);
     }
+    // A page loaded first now may need more width than it did before it was filled.
+    if (m_Shown)
+    {
+        widenForThePages();
+    }
 
     // Update title
     m_PageSectionHeader->setTitle(page->pageTitle());
 
     // Switch stacked widget to the page (add 1 to skip empty placeholder at index 0)
     m_PageStack->setCurrentWidget(page);
+    // The page's height is the stack's now: the scroll area scrolls as far as this page needs.
+    m_PageStack->updateGeometry();
 
     // Notify page it's being activated
     page->onPageActivated();

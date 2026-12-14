@@ -163,11 +163,6 @@ QString describeFrameList(const std::vector<FrameId>& frames)
     return entries.join(QStringLiteral("; "));
 }
 
-QString normalizeToken(const QString& value)
-{
-    return value.trimmed().isEmpty() ? QStringLiteral("-") : value;
-}
-
 QString resolveDefaultDemosaicLabel()
 {
     const QString fallback = QString(SettingsDefaults::RAW_DEMOSAIC_ALGORITHM);
@@ -665,7 +660,6 @@ WorkflowManifest ManifestBuilder::buildInternal(std::optional<IntegrationGroupKe
 
     const GroupedFrameView empty_groups;
 
-    const auto& light_groups = m_model.lightGroups();
     const auto& bias_groups = m_includeBiasFrames ? m_model.biasGroups() : empty_groups;
     const auto& dark_groups = m_includeDarkFrames ? m_model.darkGroups() : empty_groups;
     const auto& flat_groups = m_includeFlatFrames ? m_model.flatGroups() : empty_groups;

@@ -11,6 +11,7 @@
 #include <QSpinBox>
 #include <QtTest/QTest>
 
+#include "Test_ImageIntegration/ui/DialogSectionFolding.h"
 #include "components/AnCollapsibleSection.h"
 #include "processes/ImageIntegration/dialogs/BlinkComparatorDialog.h"
 #include "processes/ImageIntegration/controls/LightCalibrationSettingsDialog.h"
@@ -191,18 +192,13 @@ TEST(DialogModernizationLifecycle, CalibrationDialogCollapsingSectionsResizesHei
     ASSERT_NE(section, nullptr);
     ASSERT_NE(section->toggleButton(), nullptr);
 
-    const int expandedHeight = dialog.height();
-    const int expandedWidth = dialog.width();
+    const an::tests::integration::DialogExtent open = an::tests::integration::extentOf(dialog);
 
     QTest::mouseClick(section->toggleButton(), Qt::LeftButton);
     QTest::qWait(section->animationDuration() + 80);
     QApplication::processEvents();
 
-    const int collapsedHeight = dialog.height();
-    const int collapsedWidth = dialog.width();
-
-    EXPECT_LT(collapsedHeight, expandedHeight);
-    EXPECT_EQ(collapsedWidth, expandedWidth);
+    an::tests::integration::expectTheDialogFollowsItsBody(an::tests::integration::extentOf(dialog), open);
 }
 
 TEST(DialogModernizationLifecycle, StackingDialogSectionsResizeHeightWithoutChangingWidth)
@@ -217,34 +213,23 @@ TEST(DialogModernizationLifecycle, StackingDialogSectionsResizeHeightWithoutChan
     ASSERT_NE(rejectionSection, nullptr);
     ASSERT_NE(rejectionSection->toggleButton(), nullptr);
 
-    const int expandedHeight = dialog.height();
-    const int expandedWidth = dialog.width();
+    const an::tests::integration::DialogExtent open = an::tests::integration::extentOf(dialog);
 
     QTest::mouseClick(rejectionSection->toggleButton(), Qt::LeftButton);
     QTest::qWait(rejectionSection->animationDuration() + 80);
     QApplication::processEvents();
 
-    const int collapsedHeight = dialog.height();
-    const int collapsedWidth = dialog.width();
-
-    EXPECT_LT(collapsedHeight, expandedHeight);
-    EXPECT_EQ(collapsedWidth, expandedWidth);
+    const an::tests::integration::DialogExtent rejectionFolded = an::tests::integration::extentOf(dialog);
+    an::tests::integration::expectTheDialogFollowsItsBody(rejectionFolded, open);
 
     auto* drizzleSection = findSectionByTitle(dialog, QStringLiteral("Drizzle"));
     ASSERT_NE(drizzleSection, nullptr);
     ASSERT_NE(drizzleSection->toggleButton(), nullptr);
     ASSERT_FALSE(drizzleSection->isExpanded());
 
-    const int drizzleCollapsedHeight = dialog.height();
-    const int drizzleCollapsedWidth = dialog.width();
-
     QTest::mouseClick(drizzleSection->toggleButton(), Qt::LeftButton);
     QTest::qWait(drizzleSection->animationDuration() + 80);
     QApplication::processEvents();
 
-    const int drizzleExpandedHeight = dialog.height();
-    const int drizzleExpandedWidth = dialog.width();
-
-    EXPECT_GT(drizzleExpandedHeight, drizzleCollapsedHeight);
-    EXPECT_EQ(drizzleExpandedWidth, drizzleCollapsedWidth);
+    an::tests::integration::expectTheDialogFollowsItsBody(rejectionFolded, an::tests::integration::extentOf(dialog));
 }

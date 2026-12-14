@@ -13,6 +13,7 @@
 #include "DockableControl.h"
 
 class QLabel;
+class QToolBar;
 class LogViewerSettingsControl;
 class LogViewerFindTextControl;
 
@@ -89,6 +90,15 @@ public:
     void beginBatchUpdate();
     void endBatchUpdate();
 
+    /// The console's toolbar, made by initialize(), to which a host may add parts of its own.
+    [[nodiscard]] QToolBar* toolBar() const noexcept;
+    /// The toolbar's Search entry.
+    [[nodiscard]] QAction* searchAction() const noexcept;
+
+    /// Reads again the file logging level Settings > Logging stores and says it in the toolbar's "File log" readout.
+    /// The console reads it each time it is shown; a host reads it too when the person turns to the console.
+    void refreshFileLogReadout();
+
     virtual ~LogViewerControl();
 
 private:
@@ -119,8 +129,15 @@ private:
     void search();
     void save();
 
+protected:
+    bool event(QEvent* event) override;
+    void keyPressEvent(QKeyEvent* event) override;
+
 private:
     void closeEvent(QCloseEvent* event) override;
+    void showEvent(QShowEvent* event) override;
+    /// The console's own action a key press is the shortcut of; null for none.
+    [[nodiscard]] QAction* ownActionFor(const QKeyEvent& key) const;
     // void resizeEvent(QResizeEvent* event) override;
 
     void updateSettings();
@@ -128,11 +145,13 @@ private:
     QVBoxLayout* m_CanvasLayout = nullptr;
 
     QPlainTextEdit* m_TextEdit = nullptr;
+    QToolBar* m_ToolBar = nullptr;
 
     QAction* m_WordWrapAction = nullptr;
     QAction* m_AnsiColorsAction = nullptr;
     QAction* m_SettingsAction = nullptr;
     QAction* m_SearchAction = nullptr;
+    QAction* m_SaveAction = nullptr;
 
     QColor m_BackgroundColor;
     QColor m_FontColor;

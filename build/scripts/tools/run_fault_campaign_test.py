@@ -28,6 +28,7 @@ import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
+import windows_toolchain  # noqa: E402
 import run_fault_campaign as campaign  # noqa: E402
 
 
@@ -451,7 +452,8 @@ class BinaryPathTests(unittest.TestCase):
 
     def test_the_directory_follows_the_toolchain(self):
         directory = campaign.binary_directory(pathlib.Path('repo'), 'release')
-        self.assertEqual(directory.parts[-2:], ('msvc' if os.name == 'nt' else 'clang', 'release'))
+        expected = windows_toolchain.output_tree() if os.name == 'nt' else 'clang'
+        self.assertEqual(directory.parts[-2:], (expected, 'release'))
 
 
 class RepositoryTests(unittest.TestCase):

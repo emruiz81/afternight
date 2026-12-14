@@ -5,9 +5,13 @@
 
 #include "theme/AnDesignTokens.h"
 
+#include <QCoreApplication>
+#include <QEvent>
 #include <QGridLayout>
 #include <QLayout>
 #include <QMargins>
+#include <QObject>
+#include <QScrollArea>
 #include <QWidget>
 
 namespace an::ui
@@ -46,8 +50,21 @@ inline void reparentLayoutWidgets(QLayout* layout, QWidget* parent)
 }
 
 /// Maps common hardcoded spacing values to the nearest design token value.
-[[nodiscard]] inline int normalizeSpacingValueToTokens(const int value, const SpacingTokens& spacing)
+/// Sizes a layout keeps whatever the spacing tokens are: the density's gap and a panel's padding, which a widget sized
+/// from the metric tokens sets. -1 keeps nothing.
+struct KeptSpacings
 {
+    int gap = -1;
+    int pad = -1;
+};
+
+[[nodiscard]] inline int normalizeSpacingValueToTokens(const int value, const SpacingTokens& spacing,
+                                                       const KeptSpacings kept = {})
+{
+    if (value >= 0 && (value == kept.gap || value == kept.pad))
+    {
+        return value;
+    }
     if (value <= 0)
     {
         return value;
@@ -84,16 +101,17 @@ inline void reparentLayoutWidgets(QLayout* layout, QWidget* parent)
     }
 }
 
-[[nodiscard]] inline QMargins normalizeMarginsToTokens(const QMargins& margins, const SpacingTokens& spacing)
+[[nodiscard]] inline QMargins normalizeMarginsToTokens(const QMargins& margins, const SpacingTokens& spacing,
+                                                       const KeptSpacings kept = {})
 {
-    return QMargins(normalizeSpacingValueToTokens(margins.left(), spacing),
-                    normalizeSpacingValueToTokens(margins.top(), spacing),
-                    normalizeSpacingValueToTokens(margins.right(), spacing),
-                    normalizeSpacingValueToTokens(margins.bottom(), spacing));
+    return QMargins(normalizeSpacingValueToTokens(margins.left(), spacing, kept),
+                    normalizeSpacingValueToTokens(margins.top(), spacing, kept),
+                    normalizeSpacingValueToTokens(margins.right(), spacing, kept),
+                    normalizeSpacingValueToTokens(margins.bottom(), spacing, kept));
 }
 
 /// Recursively normalizes layout spacing/margins to design token spacing values.
-inline void normalizeLayoutSpacingToTokens(QLayout* layout, const SpacingTokens& spacing)
+inline void normalizeLayoutSpacingToTokens(QLayout* layout, const SpacingTokens& spacing, const KeptSpacings kept = {})
 {
     if (!layout)
     {
@@ -108,7 +126,7 @@ inline void normalizeLayoutSpacingToTokens(QLayout* layout, const SpacingTokens&
     {
         if (const int currentSpacing = layout->spacing(); currentSpacing >= 0)
         {
-            const int normalizedSpacing = normalizeSpacingValueToTokens(currentSpacing, spacing);
+            const int normalizedSpacing = normalizeSpacingValueToTokens(currentSpacing, spacing, kept);
             if (normalizedSpacing != currentSpacing)
             {
                 layout->setSpacing(normalizedSpacing);
@@ -119,7 +137,7 @@ inline void normalizeLayoutSpacingToTokens(QLayout* layout, const SpacingTokens&
         {
             if (const int currentHorizontal = gridLayout->horizontalSpacing(); currentHorizontal >= 0)
             {
-                const int normalizedHorizontal = normalizeSpacingValueToTokens(currentHorizontal, spacing);
+                const int normalizedHorizontal = normalizeSpacingValueToTokens(currentHorizontal, spacing, kept);
                 if (normalizedHorizontal != currentHorizontal)
                 {
                     gridLayout->setHorizontalSpacing(normalizedHorizontal);
@@ -128,7 +146,7 @@ inline void normalizeLayoutSpacingToTokens(QLayout* layout, const SpacingTokens&
 
             if (const int currentVertical = gridLayout->verticalSpacing(); currentVertical >= 0)
             {
-                const int normalizedVertical = normalizeSpacingValueToTokens(currentVertical, spacing);
+                const int normalizedVertical = normalizeSpacingValueToTokens(currentVertical, spacing, kept);
                 if (normalizedVertical != currentVertical)
                 {
                     gridLayout->setVerticalSpacing(normalizedVertical);
@@ -140,7 +158,7 @@ inline void normalizeLayoutSpacingToTokens(QLayout* layout, const SpacingTokens&
     if (!keepMargins)
     {
         const QMargins currentMargins = layout->contentsMargins();
-        const QMargins normalizedMargins = normalizeMarginsToTokens(currentMargins, spacing);
+        const QMargins normalizedMargins = normalizeMarginsToTokens(currentMargins, spacing, kept);
         if (normalizedMargins != currentMargins)
         {
             layout->setContentsMargins(normalizedMargins);
@@ -153,10 +171,42 @@ inline void normalizeLayoutSpacingToTokens(QLayout* layout, const SpacingTokens&
         {
             if (QLayout* childLayout = item->layout())
             {
-                normalizeLayoutSpacingToTokens(childLayout, spacing);
+                normalizeLayoutSpacingToTokens(childLayout, spacing, kept);
             }
         }
     }
+}
+
+/// Keeps a scroll area's content as tall as its width needs. The area sizes its content for its width when it lays out,
+/// and a content whose height for its width grows as the text it shows is laid out - wrapped labels polished after they
+/// were placed, details shown - lays out only itself: each time it does, the area is asked to lay out again, the
+/// request posted so that it is answered once the content has. Called once, after the content is set.
+inline void keepScrollContentSizedForItsWidth(QScrollArea* area)
+{
+    if (area == nullptr || area->widget() == nullptr)
+    {
+        return;
+    }
+
+    class ContentFollower final : public QObject
+    {
+    public:
+        explicit ContentFollower(QScrollArea* followed) : QObject(followed), m_area(followed) {}
+
+        bool eventFilter(QObject* watched, QEvent* event) override
+        {
+            if (event->type() == QEvent::LayoutRequest && watched == m_area->widget())
+            {
+                QCoreApplication::postEvent(m_area, new QEvent(QEvent::LayoutRequest));
+            }
+            return QObject::eventFilter(watched, event);
+        }
+
+    private:
+        QScrollArea* m_area;
+    };
+
+    area->widget()->installEventFilter(new ContentFollower(area));
 }
 
 } // namespace an::ui

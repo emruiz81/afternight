@@ -21,6 +21,7 @@
 
 #include <gtest/gtest.h>
 
+#include <chrono>
 #include <future>
 #include <set>
 #include <stop_token>
@@ -287,6 +288,45 @@ TEST(ImageDocumentTest, AReplacementIsANewAssetUnderTheSameDocument)
     ASSERT_TRUE(old.hasValue()) << "the replaced asset lives on for whoever still holds it";
     EXPECT_EQ(sampleAt(old->image(), 0u, 0u), 1.0f);
     EXPECT_NE(document->asset(), replaced);
+}
+
+// A reader that can give way is told when a writer asks for the document's image: its token stops while the writer
+// waits for the reader's lease, and a reader that asks once the writer has the image is given a token of its own.
+TEST(ImageDocumentTest, AReaderIsToldToGiveWayWhileAWriterAsks)
+{
+    std::optional<an::tests::controls::TestSessionProvider> provider = openProvider(2u);
+    ASSERT_TRUE(provider.has_value());
+    const an::consumer::EngineSession& session = provider->engineSession();
+    std::optional<ImageDocument> document = filledDocument(session, 1.0f);
+    ASSERT_TRUE(document.has_value());
+    const std::stop_token reading = document->giveWayToken();
+    EXPECT_TRUE(reading.stop_possible());
+    EXPECT_FALSE(reading.stop_requested()) << "a reader was told to give way with no writer";
+
+    an::Result<AssetReadLease> lease = document->read();
+    ASSERT_TRUE(lease.hasValue());
+    std::promise<void> asked;
+    std::future<bool> writer = std::async(std::launch::async, [&document, &asked] {
+        asked.set_value();
+        an::Result<ImageDocumentWriter> taken = document->write();
+        return taken.hasValue();
+    });
+    asked.get_future().wait();
+    // Told while the writer waits for the lease the reader holds.
+    const auto patience = std::chrono::steady_clock::now() + std::chrono::seconds(5);
+    while (!reading.stop_requested() && std::chrono::steady_clock::now() < patience)
+    {
+        std::this_thread::sleep_for(std::chrono::milliseconds(1));
+    }
+    EXPECT_TRUE(reading.stop_requested()) << "the reader was not told that a writer asks";
+    EXPECT_TRUE(stillWaiting(writer)) << "the writer did not wait for the reader";
+    lease->release();
+    ASSERT_TRUE(answers(writer));
+    EXPECT_TRUE(writer.get());
+
+    const std::stop_token after = document->giveWayToken();
+    EXPECT_FALSE(after.stop_requested()) << "a reader after the writer was told to give way";
+    EXPECT_TRUE(ImageDocument{}.giveWayToken().stop_requested() == false);
 }
 
 TEST(ImageDocumentTest, AReaderWaitingThroughAReplacementReadsTheReplacement)

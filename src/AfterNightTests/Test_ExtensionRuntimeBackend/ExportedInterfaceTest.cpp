@@ -247,7 +247,7 @@ TEST(RuntimeBackendClosureTest, AModuleNameIsReducedToTheEngineBehindIt)
 {
     EXPECT_EQ(an::sdk::engineModuleOf("libAfterNightEngine"), an::sdk::EngineModule::Engine);
     EXPECT_EQ(an::sdk::engineModuleOf("AfterNightEngine_d"), an::sdk::EngineModule::Engine);
-    EXPECT_EQ(an::sdk::engineModuleOf("AfterNightEngineGmicAdapter"), an::sdk::EngineModule::None);
+    EXPECT_EQ(an::sdk::engineModuleOf("AfterNightEnginePythonAdapter"), an::sdk::EngineModule::None);
     EXPECT_EQ(an::sdk::engineModuleOf("libpython3"), an::sdk::EngineModule::None);
 }
 

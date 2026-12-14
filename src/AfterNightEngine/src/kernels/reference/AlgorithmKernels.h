@@ -460,15 +460,17 @@ using StencilRowRunFn = void (*)(const float* padded, std::uint64_t count, const
 using StencilColumnRunFn = void (*)(const double* band, std::uint64_t rowStride, std::uint64_t count,
                                     const double* taps, std::uint32_t tapCount, float* destination) noexcept;
 
-/// One row of a symmetric Float32 horizontal Gaussian pass.
+/// One row of a symmetric Float32 horizontal Gaussian pass. A neighbour beyond an end of the row is the edge sample
+/// itself when `repeatEdge` is set, and the row mirrored about the edge sample without repeating it otherwise.
 using SymmetricGaussianHorizontalRunFn = void (*)(const float* source, float* destination, std::uint32_t width,
-                                                  const float* taps, std::uint32_t radius) noexcept;
+                                                  const float* taps, std::uint32_t radius, bool repeatEdge) noexcept;
 
 /// One row of a symmetric Float32 vertical Gaussian pass over a run of a plane's columns: `count` samples from the
-/// run's first column, the plane's rows `rowStride` samples apart.
+/// run's first column, the plane's rows `rowStride` samples apart, a row beyond the top or the bottom answered as
+/// `repeatEdge` says the horizontal pass answers a sample beyond an end.
 using SymmetricGaussianVerticalRunFn = void (*)(const float* source, float* destination, std::uint32_t count,
                                                 std::uint64_t rowStride, std::uint32_t height, std::uint32_t row,
-                                                const float* taps, std::uint32_t radius) noexcept;
+                                                const float* taps, std::uint32_t radius, bool repeatEdge) noexcept;
 
 /// The lowest exponent the preview gamma table's vector run states a bound for.
 inline constexpr double kPreviewGammaVectorLowestExponent = 0.125;

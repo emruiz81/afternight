@@ -13,7 +13,6 @@
 
 #include "app/ProcessRegistry.h"
 #include "controls/SequenceContainers.h"
-#include "processes/GmicProcessSupport.h"
 
 #include <AfterNightEngine/Core/ErrorCode.h>
 #include <AfterNightEngine/IO/ProcessingStateCards.h>
@@ -182,10 +181,6 @@ protected:
     {
         m_spec = spatialProcess(GetParam());
         ASSERT_NE(m_spec, nullptr);
-        if (!runsHere(*m_spec))
-        {
-            GTEST_SKIP() << "this build carries no G'MIC library; GmicProcessTest holds the refusal";
-        }
         m_context = openProcessContext();
         ASSERT_NE(m_context, nullptr);
         m_installed = std::make_unique<InstalledContext>(*m_context);
@@ -686,9 +681,8 @@ TEST_P(SpatialProcessTest, EveryRepresentationIsProcessedInItself)
     }
 }
 
-// A sample that is not a finite number, in an image that states every sample valid: a G'MIC process refuses the image
-// by name under the framework's error and changes nothing, a process that ranks its neighbours ranks the finite ones
-// and leaves the sample where it is, and every other publishes what its arithmetic makes of it.
+// A sample that is not a finite number, in an image that states every sample valid: a process that ranks its neighbours
+// ranks the finite ones and leaves the sample where it is, and every other publishes what its arithmetic makes of it.
 TEST_P(SpatialProcessTest, ANonFiniteSampleIsReadAsTheProcessReadsIt)
 {
     constexpr std::uint32_t kWidth = 48u;
@@ -707,8 +701,6 @@ TEST_P(SpatialProcessTest, ANonFiniteSampleIsReadAsTheProcessReadsIt)
     std::optional<an::ui::ImageDocument> document = greyDocument(session(), kWidth, kHeight, value);
     ASSERT_TRUE(document.has_value());
     const TargetView target(context(), "stars", std::move(*document));
-    const std::optional<fixtures::FixtureSamples> before = documentSamples(target.view().document());
-    ASSERT_TRUE(before.has_value());
     const ProbedWindow window = spec().open(target.view());
     setChecked(*window, "preview", false);
     spec().configure(*window);
@@ -719,15 +711,6 @@ TEST_P(SpatialProcessTest, ANonFiniteSampleIsReadAsTheProcessReadsIt)
 
     switch (spec().nonFinite)
     {
-    case NonFiniteReading::Refused:
-        EXPECT_EQ(window->runTelemetry().runsFailed, 1u);
-        EXPECT_EQ(window->runTelemetry().runsCommitted, 0u);
-        ASSERT_FALSE(context().errorTexts.isEmpty());
-        EXPECT_TRUE(context().errorTexts.back().contains(QStringLiteral("not a finite number")))
-            << context().errorTexts.back().toStdString();
-        EXPECT_EQ(largestDifference(*before, *after), 0.0);
-        EXPECT_NE(target.view().viewHistory()->previousStepName(), spec().name);
-        break;
     case NonFiniteReading::Excluded:
         ASSERT_EQ(window->runTelemetry().runsCommitted, 1u) << context().errorTexts.join("; ").toStdString();
         for (std::uint32_t y = 0u; y < kHeight; ++y)

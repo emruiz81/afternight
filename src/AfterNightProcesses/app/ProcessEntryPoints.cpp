@@ -13,6 +13,9 @@
 
 #include "controls/IAppContext.h"
 #include "controls/ImageViewControl.h"
+#include "controls/TopLevelProcessBaseControl.h"
+#include "controls/ProcessPresentation.h"
+#include "controls/ProcessLaunchScope.h"
 
 #include "processes/ProcessCommonUtils.h"
 
@@ -43,13 +46,13 @@
 #include "processes/GammaCorrectionProcess.h"
 #include "processes/GaussianBlurProcess.h"
 #include "processes/GHTransformationProcess.h"
-#include "processes/GRAYCstorationProcess.h"
 #include "processes/HighPassFilterProcess.h"
 #include "processes/HistogramTransformationProcess.h"
 #include "processes/ImageBlendProcess.h"
 #include "processes/ImageCalibrationProcess.h"
 #include "processes/ImageCompareProcess.h"
 #include "processes/ImageIntegration/ImageIntegrationProcess.h"
+#include "processes/ImageIntegration/model/IntegrationDataModel.h"
 #include "processes/ImageIntegrationLiteProcess.h"
 #include "processes/ImageListAnalyzerProcess.h"
 #include "processes/ImageRegistrationProcess.h"
@@ -57,7 +60,6 @@
 #include "processes/IntegerResampleProcess.h"
 #include "processes/LinearMatchProcess.h"
 #include "processes/LocalContrastEnhancementProcess.h"
-#include "processes/LocalHistogramEqualizationProcess.h"
 #include "processes/LRGBCombinationProcess.h"
 #include "processes/MaskDrawingProcess.h"
 #include "processes/MedianFilterProcess.h"
@@ -69,7 +71,6 @@
 #include "processes/NBRGBCombinationProcess.h"
 #include "processes/NoiseGeneratorProcess.h"
 #include "processes/NonInteractiveProcesses.h"
-#include "processes/PatchPCADenoiseProcess.h"
 #include "processes/NarrowbandPaletteComposerProcess.h"
 #include "processes/PixelMathProcess.h"
 #include "processes/ProfiledStarmaskRecombinationProcess.h"
@@ -78,12 +79,10 @@
 #include "processes/ResizeProcess.h"
 #include "processes/RotateProcess.h"
 #include "processes/SCNRProcess.h"
-#include "processes/SharpenAlphaProcess.h"
 #include "processes/SplitCFAProcess.h"
 #include "processes/StarReductionProcess.h"
 #include "processes/StarMaskProcess.h"
-#include "processes/StarProfilerProcessV1.h"
-#include "processes/StarProfilerProcessV2.h"
+#include "processes/StarProfilerProcess.h"
 #include "processes/SpectrophotometricColorCalibration/SpectrophotometricColorCalibrationProcess.h"
 #include "processes/StarnetProcess.h"
 #include "processes/StarnetStarMaskProcess.h"
@@ -92,10 +91,14 @@
 #include "processes/TightenEdgesProcess.h"
 #include "processes/TotalVariationDenoiseProcess.h"
 #include "processes/UnsharpMaskProcess.h"
-#include "processes/WaveletDenoiseProcess.h"
 
 namespace an::ui
 {
+
+/// The descriptors of the processes another process opens: Star Reduction opens StarNet, Image Integration Lite opens
+/// Image Integration.
+constexpr char kStarnetDescriptor[] = "star_object.actionStarnet";
+constexpr char kImageIntegrationDescriptor[] = "multi_image_stacking.actionImage_Integration";
 
 #define LAUNCH_SINGLE_IMAGE_PROCESS(PROCESS_TYPE)            \
     launchSingleImageProcess([](ImageViewControl* control) { \
@@ -116,7 +119,7 @@ void ProcessLauncher::extractSequence() const
 
 void ProcessLauncher::executeExtractFrame() const
 {
-    auto* control = process_utils::currentActiveViewControl();
+    auto* control = process_utils::currentSubjectViewControl();
     if (!control)
     {
         if (auto* dialogService = process_utils::currentDialogService())
@@ -187,9 +190,55 @@ void ProcessLauncher::openIntegratedStarlessGeneration(ImageViewControl* target,
     {
         return;
     }
+    // Made inside StarNet's launch, so it is StarNet's task as its menu entry opens it: a page, with its guide page.
+    const process_registry::ProcessDescriptor* const descriptor =
+        process_registry::ProcessRegistry::instance().find(kStarnetDescriptor);
+    std::optional<ProcessLaunchScope> scope;
+    if (descriptor != nullptr)
+    {
+        scope.emplace(*descriptor);
+    }
     auto* process = new StarnetProcess(target);
     process->configureIntegratedStarlessGeneration(std::move(onStarless));
     process->show();
+}
+
+bool ProcessLauncher::openImageIntegrationWith(const QJsonObject& setup, const QString& projectName)
+{
+    const process_registry::ProcessDescriptor* const descriptor =
+        process_registry::ProcessRegistry::instance().find(kImageIntegrationDescriptor);
+    IAppContext* const context = appContext();
+    if (descriptor != nullptr && descriptor->single_instance && context != nullptr &&
+        context->getProcessRegistry() != nullptr)
+    {
+        // Kept at one at a time: the one open is shown as a launch shows it, and keeps the setup it holds.
+        if (TopLevelProcessBaseControl* const open =
+                context->getProcessRegistry()->openInstanceOf(kImageIntegrationDescriptor))
+        {
+            IProcessPresenter* const presenter = context->getProcessPresenter();
+            if (presenter == nullptr || !presenter->present(*open))
+            {
+                open->show();
+                open->raise();
+                open->activateWindow();
+            }
+            return false;
+        }
+    }
+    // Made inside Image Integration's launch, so it is its task as its menu entry opens it.
+    std::optional<ProcessLaunchScope> scope;
+    if (descriptor != nullptr)
+    {
+        scope.emplace(*descriptor);
+    }
+    auto* process = new ImageIntegrationProcess(process_utils::currentMainWindow());
+    if (IntegrationDataModel* const model = process->model())
+    {
+        model->fromJson(setup);
+    }
+    process->setProjectName(projectName);
+    process->show();
+    return true;
 }
 
 void ProcessLauncher::starmaskRecombination() const
@@ -237,24 +286,9 @@ void ProcessLauncher::executeNLBayesFilter() const
     LAUNCH_SINGLE_IMAGE_PROCESS(NLBayesProcess);
 }
 
-void ProcessLauncher::executeWaveletDenoiseFilter() const
-{
-    LAUNCH_SINGLE_IMAGE_PROCESS(WaveletDenoiseProcess);
-}
-
-void ProcessLauncher::executePatchPCAFilter() const
-{
-    LAUNCH_SINGLE_IMAGE_PROCESS(PatchPCADenoiseProcess);
-}
-
 void ProcessLauncher::executeStatisticalStretch() const
 {
     LAUNCH_SINGLE_IMAGE_PROCESS(StatisticalStretch);
-}
-
-void ProcessLauncher::executeLocalHistogramEqualizationFilter() const
-{
-    LAUNCH_SINGLE_IMAGE_PROCESS(LocalHistogramEqualizationProcess);
 }
 
 void ProcessLauncher::executeLocalContrastEnhancementFilter() const
@@ -265,11 +299,6 @@ void ProcessLauncher::executeLocalContrastEnhancementFilter() const
 void ProcessLauncher::executeDarkStructureEnhance() const
 {
     LAUNCH_SINGLE_IMAGE_PROCESS(DarkStructureEnhanceProcess);
-}
-
-void ProcessLauncher::executeSharpenAlphaFilter() const
-{
-    LAUNCH_SINGLE_IMAGE_PROCESS(SharpenAlphaProcess);
 }
 
 void ProcessLauncher::executeGaussianBlurFilter() const
@@ -407,11 +436,6 @@ void ProcessLauncher::executeTightenEdges() const
     LAUNCH_SINGLE_IMAGE_PROCESS(TightenEdgesProcess);
 }
 
-void ProcessLauncher::executeGRAYCstoration() const
-{
-    LAUNCH_SINGLE_IMAGE_PROCESS(GRAYCstorationProcess);
-}
-
 void ProcessLauncher::executeCosmeticCorrection() const
 {
     LAUNCH_SINGLE_IMAGE_PROCESS(CosmeticCorrectionProcess);
@@ -427,14 +451,9 @@ void ProcessLauncher::executeBilateralFilter() const
     LAUNCH_SINGLE_IMAGE_PROCESS(BilateralFilterProcess);
 }
 
-void ProcessLauncher::executeStarProfilerV1() const
+void ProcessLauncher::executeStarProfiler() const
 {
-    LAUNCH_SINGLE_IMAGE_PROCESS(StarProfilerProcessV1);
-}
-
-void ProcessLauncher::executeStarProfilerV2() const
-{
-    LAUNCH_SINGLE_IMAGE_PROCESS(StarProfilerProcessV2);
+    LAUNCH_SINGLE_IMAGE_PROCESS(StarProfilerProcess);
 }
 
 void ProcessLauncher::executeUnsharpMask() const

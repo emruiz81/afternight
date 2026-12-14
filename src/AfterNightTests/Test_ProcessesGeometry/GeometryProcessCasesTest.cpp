@@ -1294,6 +1294,41 @@ TEST_F(GeometryProcessCase, MergeCfaJoinsItsPlanesAndRefusesWhatCannotBeJoined)
     }
 }
 
+// A still image's run that waits to be admitted ends when its document is replaced under it, at once: it holds the
+// image's writer meanwhile, and the session's only thread may be held for as long as another run takes. Nothing of it
+// lands afterwards: the image that replaced the document is left as it is.
+TEST_F(GeometryProcessCaseAtWidthOne, ARunWaitingToBeAdmittedEndsWhenItsDocumentIsReplaced)
+{
+    std::optional<an::consumer::ImageAsset> asset = an::tests::viewer::makeAsset<float>(
+        session(), 16u, 12u, Channels::Grey, [](std::uint32_t, std::uint32_t, std::uint32_t) { return 0.25f; });
+    ASSERT_TRUE(asset.has_value());
+    ViewHandle target = assetView(std::move(*asset), "waiting");
+    activate(context(), *target);
+    WindowHandle window = openKept<IntegerResampleProcess>(*target);
+    auto* const process = dynamic_cast<TopLevelProcessBaseControl*>(window.get());
+    ASSERT_NE(process, nullptr);
+
+    std::optional<an::consumer::OperationScope> held = an::tests::viewer::admitted(session());
+    ASSERT_TRUE(held.has_value()) << "the session's only thread could not be held";
+    pressOk(*window);
+    ASSERT_TRUE(pumpUntil([process]() { return process->runState().running(); })) << "the run did not start";
+    std::optional<an::ui::ImageDocument> replacement = an::tests::viewer::makeDocument<float>(
+        session(), 16u, 12u, Channels::Grey, [](std::uint32_t, std::uint32_t, std::uint32_t) { return 0.5f; });
+    ASSERT_TRUE(replacement.has_value());
+    target->setDocument(std::move(*replacement));
+    EXPECT_TRUE(pumpUntil([process]() { return !process->runState().running(); }))
+        << "the run went on waiting to be admitted after its document was replaced";
+    EXPECT_NE(process->runState().phase, an::ui::ProcessRunState::Phase::Succeeded);
+    held.reset();
+    ASSERT_TRUE(settleWindow(context(), *window));
+    const std::optional<an::ImageDescriptor> shown = target->imageDescriptor();
+    ASSERT_TRUE(shown.has_value());
+    EXPECT_EQ(shown->extent().width(), 16u) << "the run resampled the image that replaced its document";
+    EXPECT_EQ(shown->extent().height(), 12u);
+    window.reset();
+    dropView(context(), target);
+}
+
 // Merge CFA over four sequences joins them frame by frame into one mosaic sequence, published whole.
 // A merge reads its planes under leases taken before it asks to be admitted. An edit of a plane's view holds its writer
 // and then asks to be admitted, so at a width of one a merge admitted first would hold the only thread while it waited
@@ -1321,11 +1356,14 @@ TEST_F(GeometryProcessCaseAtWidthOne, MergeCfaWaitingForAnEditsWriterHoldsNoThre
     }
     WindowHandle window(new MergeCFAProcess());
     window->setAttribute(Qt::WA_DeleteOnClose, false);
+    // The case is about Ok's run: the preview's frames, runs of their own, are left out.
+    setChecked(*window, "preview", false);
     for (std::size_t plane = 0u; plane < 4u; ++plane)
     {
         const std::string selector = "cfa" + std::to_string(plane) + "Selector";
         setComboText(*window, selector.c_str(), QString::fromStdString(planes[plane]->getUniqueName()));
     }
+    ASSERT_TRUE(settleWindow(context(), *window));
     const std::size_t before = context().madeViews.size();
 
     an::tests::viewer::EditHoldingTheWriter edit(*planes[1]);
@@ -2262,6 +2300,44 @@ TEST_F(GeometryProcessCase, SplitAndMergeCfaCarryNoWorldCoordinateCards)
         dropView(context(), plane);
     }
     dropView(context(), target);
+}
+
+// Merge CFA holds the image its first plane names, and only while it names it: another chosen, the first is let go;
+// none chosen, the process holds no image and targets none.
+TEST_F(GeometryProcessCase, MergeCfaHoldsOnlyTheFirstPlaneChosen)
+{
+    std::vector<ViewHandle> planes;
+    for (const char* name : {"plane-a", "plane-b"})
+    {
+        std::optional<an::consumer::ImageAsset> asset = an::tests::viewer::makeAsset<float>(
+            session(), 8u, 6u, Channels::Grey, [](std::uint32_t, std::uint32_t, std::uint32_t) { return 0.25f; });
+        ASSERT_TRUE(asset.has_value());
+        planes.push_back(assetView(std::move(*asset), name));
+        activate(context(), *planes.back());
+    }
+    WindowHandle merge(new MergeCFAProcess());
+    merge->setAttribute(Qt::WA_DeleteOnClose, false);
+    auto* const process = dynamic_cast<TopLevelProcessBaseControl*>(merge.get());
+    ASSERT_NE(process, nullptr);
+    ImageViewControl* const first = planes[0].get();
+    ImageViewControl* const other = planes[1].get();
+    const std::size_t firstHeld = first->numOfAttachedProcesses();
+    const std::size_t otherHeld = other->numOfAttachedProcesses();
+
+    setComboText(*merge, "cfa0Selector", QString::fromStdString(first->getUniqueName()));
+    EXPECT_EQ(process->processTarget(), first);
+    EXPECT_EQ(first->numOfAttachedProcesses(), firstHeld + 1u);
+    setComboText(*merge, "cfa0Selector", QString::fromStdString(other->getUniqueName()));
+    EXPECT_EQ(process->processTarget(), other);
+    EXPECT_EQ(first->numOfAttachedProcesses(), firstHeld) << "the plane no longer chosen still holds the process";
+    setComboText(*merge, "cfa0Selector", NO_IMAGE_STR);
+    EXPECT_EQ(process->processTarget(), nullptr) << "with no first plane the process still targets an image";
+    EXPECT_EQ(other->numOfAttachedProcesses(), otherHeld) << "the plane no longer chosen still holds the process";
+    merge.reset();
+    for (ViewHandle& plane : planes)
+    {
+        dropView(context(), plane);
+    }
 }
 
 // Merge CFA asked to run with a plane it cannot find says what is missing.

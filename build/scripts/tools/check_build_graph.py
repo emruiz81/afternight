@@ -15,11 +15,10 @@ visible in a build log:
    no source of another target, so it stays usable without the product.
 
 An optional adapter is a fourth kind of target and carries the same properties from the other
-side: `AfterNightEnginePythonAdapter` and `AfterNightEngineGmicAdapter` link the engine's
-published surface, the engine links neither them nor the libraries they adapt, and nothing links an
-adapter but its own suite and the consumers named here as having asked for it. That is what
+side: `AfterNightEnginePythonAdapter` links the engine's published surface, the engine links
+neither it nor the library it adapts, and nothing links the adapter but its own suite. That is what
 "optional" means in a build rather than in prose - a consumer that did not ask for Python does not
-acquire a Python dependency by linking this engine, and the same holds for G'MIC.
+acquire a Python dependency by linking this engine.
 
 An opt-in GPU backend is the same kind of target with the opposite default. It is generated only when
 a build asks for it by name, so a default tree has none and that absence is not a finding; when one is
@@ -69,8 +68,11 @@ AfterNight's; and the Lite host and the protocol library, which the licensing bo
 do not reach the platform library either.
 
 A tenth holds the product's own libraries to their order: `AfterNightControls` reaches neither
-`AfterNightProcesses` nor the application or the full host, and `AfterNightProcesses` reaches neither of those
-two. A library that reached upward could not be built or tested without the target above it.
+`AfterNightProcesses`, `AfterNightShellCore`, the shell, the application nor the full host; `AfterNightProcesses`
+reaches none of the last four; `AfterNightShellCore` neither the shell, the application nor the full host; and the
+shell, `AfterNightShellObservatory`, neither the application nor the full host. A library that reached upward could
+not be built or tested without the target above it. No extension host reaches a shell library, which only the
+application composes.
 
 An eleventh holds every inspected tree to the target registry, `build/scripts/tools/consumer_targets.txt`, which
 states per target whether it reaches the engine, what it links and what it may compile: every generated project is
@@ -91,6 +93,11 @@ protocol library, the style plugin, an optional adapter or the GPU backend - and
 sources, its suite only the tool's, its own and the engine-neutral fixture layer's. Whether they reach the engine is
 the registry's class rule, which the eleventh applies: the tool is class `engine`, so the consumer runtime, the engine
 and the platform library are its whole first-party closure.
+
+A fourteenth holds the licensing boundary itself: the Lite host reaches nothing of AfterNight's but the protocol
+library, and the protocol library nothing at all - by link, include, source or build order. A `protocol` extension may
+have its panel drawn by the application, and the description it sends is protocol data, so the Lite host serves that
+panel linking what it always linked; this keeps it so.
 
 This reads the *generated* projects rather than the Premake sources, because the generated graph is
 what the compiler and linker actually obey.
@@ -131,6 +138,8 @@ EXPECTED_MAIN_PROJECTS = (
     'AfterNightExtensionRuntimeBackend',
     'AfterNightPlatform',
     'AfterNightProcesses',
+    'AfterNightShellCore',
+    'AfterNightShellObservatory',
     'AfterNightStylePlugin',
 )
 
@@ -152,12 +161,14 @@ EXPECTED_TEST_PROJECTS = (
     'Test_Persistence',
     'Test_Platform',
     'Test_ProcessFramework',
+    'Test_ShellCore',
+    'Test_ShellObservatory',
+    'Test_ShellParity',
     'Test_EngineConsumerProbes',
     'Test_EngineCalibration',
     'Test_EngineCore',
     'Test_EngineFaults',
     'Test_EngineFixtureBridge',
-    'Test_EngineGmicAdapter',
     'Test_EngineImage',
     'Test_EngineImageOps',
     'Test_EngineInterop',
@@ -196,6 +207,13 @@ STYLE_PLUGIN_THROUGH = 'AfterNightControls'
 # the protocol - the platform library included.
 PLATFORM_FREE_PROJECTS = ('AfterNightExtensionHostLite', 'AfterNightExtensionProtocol')
 
+# What each target of the engine-free extension boundary may reach of this workspace: the Lite host the protocol
+# library, the protocol library nothing.
+EXTENSION_BOUNDARY = (
+    ('AfterNightExtensionHostLite', ('AfterNightExtensionProtocol',)),
+    ('AfterNightExtensionProtocol', ()),
+)
+
 # The consumer runtime and its suite, and what each may link of this workspace. The runtime is built on the engine's
 # published surface and logs through the platform library; its suite adds the runtime. The projects that must not
 # reach it are the engine and the platform library below it, and the engine-free extension boundary.
@@ -223,13 +241,24 @@ RUNTIME_BACKEND_SUITE = 'Test_ExtensionRuntimeBackend'
 RUNTIME_BACKEND_SOURCE_DIR = ('src', 'afternightextensionruntimebackend')
 RUNTIME_BACKEND_SUITE_SOURCE_DIRS = (('src', 'afternighttests', 'test_extensionruntimebackend'),)
 
-# The product's two Qt libraries and the targets above each. Controls is the reusable layer Processes is built on,
-# and the application and the full host compose both, so a library that reached upward would make its own
-# consumer a dependency: it could no longer be built or tested before the target above it.
+# The product's Qt libraries and the targets above each. Controls is the reusable layer Processes is built on, the
+# shell core - the application without a window, which every shell is built on - is built on both, and the
+# application and the full host compose them, so a library that reached upward would make its own consumer a
+# dependency: it could no longer be built or tested before the target above it.
 PRODUCT_LAYERS = (
-    ('AfterNightControls', ('AfterNightProcesses', 'AfterNightApp', 'AfterNightExtensionHost')),
-    ('AfterNightProcesses', ('AfterNightApp', 'AfterNightExtensionHost')),
+    ('AfterNightControls', ('AfterNightProcesses', 'AfterNightShellCore', 'AfterNightShellObservatory',
+                            'AfterNightApp', 'AfterNightExtensionHost')),
+    ('AfterNightProcesses', ('AfterNightShellCore', 'AfterNightShellObservatory', 'AfterNightApp',
+                             'AfterNightExtensionHost')),
+    ('AfterNightShellCore', ('AfterNightShellObservatory', 'AfterNightApp', 'AfterNightExtensionHost')),
+    ('AfterNightShellObservatory', ('AfterNightApp', 'AfterNightExtensionHost')),
 )
+
+# The shell libraries, which only the application composes. An extension host shows a process's window in a process
+# of its own and has no main window to put a shell in, so a host that reached a shell library would carry the
+# application's window code into every extension's process.
+SHELL_LIBRARIES = ('AfterNightShellCore', 'AfterNightShellObservatory')
+SHELL_FREE_PROJECTS = ('AfterNightExtensionHost', 'AfterNightExtensionHostLite')
 
 # The optional adapters, and the one suite each is allowed to be linked by. An adapter exists so a
 # consumer that wants the library it adapts can ask for it, which means the interesting property is
@@ -238,17 +267,7 @@ PRODUCT_LAYERS = (
 # link line. The value is the suite that tests the adapter, which is the one target that has to link
 # it.
 OPTIONAL_ADAPTER_SUITES = {
-    'AfterNightEngineGmicAdapter': 'Test_EngineGmicAdapter',
     'AfterNightEnginePythonAdapter': 'Test_EnginePythonAdapter',
-}
-
-# The targets besides its own suite that link an optional adapter because they asked for the library
-# it adapts, each named here on purpose so that a convenience link anywhere else still fails. The
-# product's processes library runs its G'MIC processes through the G'MIC adapter; the suite that holds
-# those processes reaches the adapter only through the library it links, so it is not named. A build
-# without the library still links the adapter, which then refuses every call by name.
-OPTIONAL_ADAPTER_CONSUMERS = {
-    'AfterNightEngineGmicAdapter': ('AfterNightProcesses',),
 }
 
 # The opt-in GPU backends, and the one suite each is allowed to be linked by. Unlike an adapter, a
@@ -381,7 +400,7 @@ def path_components(text):
 def references_directory(text, directory):
     """True when `text` is, or descends into, the directory named by the `directory` components.
 
-    Compares whole path components. A substring test would report `src/AfterNightEngineGmicAdapter`
+    Compares whole path components. A substring test would report `src/AfterNightEnginePythonAdapter`
     as a reference to `src/AfterNightEngine`, which is exactly the mistake this checker exists to
     avoid making about itself.
     """
@@ -1073,6 +1092,58 @@ def check_product_layers(workspace):
     return problems
 
 
+def check_extension_boundary(workspace):
+    """The engine-free extension boundary reaches nothing of AfterNight's but what licensing lets it: the Lite host the
+    protocol library alone, and the protocol library nothing - by its link line, its include directories, its sources
+    or its build order. A protocol extension's panel the application draws is protocol data the Lite host carries, so
+    serving it links nothing new. The platform library, the consumer runtime and the shell libraries are held by their
+    own rules and not repeated here.
+    """
+    held_elsewhere = {PLATFORM_PROJECT, CONSUMER_RUNTIME_PROJECT} | set(SHELL_LIBRARIES)
+    first_party = tuple(name for name in EXPECTED_MAIN_PROJECTS + (ENGINE_PROJECT,) if name not in held_elsewhere)
+    problems = []
+    for name, allowed in EXTENSION_BOUNDARY:
+        target = workspace.targets.get(name)
+        if target is None:
+            continue
+        reach = ' and '.join(allowed) if allowed else 'nothing'
+        for project in first_party:
+            if project == name or project in allowed:
+                continue
+            if links_project(target, project):
+                problems.append('%s: %s links %s; the engine-free extension boundary reaches %s of AfterNight\'s'
+                                % (workspace.label, name, project, reach))
+            for directory in target.include_dirs:
+                if references_directory(directory, ('src', project.lower())):
+                    problems.append('%s: %s includes %s from the %s tree' % (workspace.label, name, directory, project))
+            for source in target.sources:
+                if references_directory(source, ('src', project.lower())):
+                    problems.append('%s: %s compiles %s from the %s tree' % (workspace.label, name, source, project))
+            if project in target.build_dependencies:
+                problems.append('%s: %s builds after %s' % (workspace.label, name, project))
+    return problems
+
+
+def check_shell_free_hosts(workspace):
+    """No extension host reaches a shell library: by its link line, its include directories or its sources."""
+    problems = []
+    for name in SHELL_FREE_PROJECTS:
+        target = workspace.targets.get(name)
+        if target is None:
+            continue
+        for library in SHELL_LIBRARIES:
+            if links_project(target, library):
+                problems.append('%s: %s links %s; an extension host links no shell library'
+                                % (workspace.label, name, library))
+            for directory in target.include_dirs:
+                if references_directory(directory, ('src', library.lower())):
+                    problems.append('%s: %s includes %s from the %s tree' % (workspace.label, name, directory, library))
+            for source in target.sources:
+                if references_directory(source, ('src', library.lower())):
+                    problems.append('%s: %s compiles %s from the %s tree' % (workspace.label, name, source, library))
+    return problems
+
+
 def check_precompiled_headers(workspace):
     """Nothing on this engine's side of the workspace compiles through a header it did not include.
 
@@ -1116,9 +1187,7 @@ def check_optional_adapters(workspace):
     """
     problems = []
     for adapter, suite in sorted(OPTIONAL_ADAPTER_SUITES.items()):
-        problems.extend(_check_optional_component(workspace, adapter, suite, 'adapter',
-                                                  'the library it adapts',
-                                                  OPTIONAL_ADAPTER_CONSUMERS.get(adapter, ())))
+        problems.extend(_check_optional_component(workspace, adapter, suite, 'adapter', 'the library it adapts'))
     return problems
 
 
@@ -1135,15 +1204,15 @@ def check_optional_backends(workspace):
     return problems
 
 
-def _check_optional_component(workspace, component, suite, kind, acquired, consumers=()):
-    """The two link rules of one optional component, which only its own suite and its named consumers may link."""
+def _check_optional_component(workspace, component, suite, kind, acquired):
+    """The two link rules of one optional component, which only its own suite may link."""
     problems = []
     target = workspace.targets.get(component)
     if target is not None and not links_project(target, ENGINE_PROJECT):
         problems.append('%s: %s does not link %s' % (workspace.label, component, ENGINE_PROJECT))
-    allowed = ' or '.join((suite,) + tuple(consumers))
+    allowed = suite
     for name in sorted(workspace.targets):
-        if name in (component, suite) or name in consumers:
+        if name in (component, suite):
             continue
         other = workspace.targets[name]
         if links_project(other, component):
@@ -1547,6 +1616,8 @@ def check_tree(label, workspaces):
         problems.extend(check_command_line_tool_isolation(workspace))
         problems.extend(check_runtime_backend_isolation(workspace))
         problems.extend(check_product_layers(workspace))
+        problems.extend(check_extension_boundary(workspace))
+        problems.extend(check_shell_free_hosts(workspace))
         problems.extend(check_precompiled_headers(workspace))
         problems.extend(check_optional_adapters(workspace))
         problems.extend(check_optional_backends(workspace))
@@ -1637,14 +1708,8 @@ def registry_findings(repo_root, trees):
     import consumer_targets
     registry = consumer_targets.read_registry(pathlib.Path(repo_root))
     problems = list(registry.problems)
-    kinds = {label: (relative, kind) for label, relative, kind in GENERATED_TREES}
     for label, workspaces in trees:
-        relative, kind = kinds[label]
-        loader = load_vs_workspace if kind == 'vs' else load_make_workspace
-        third = loader(os.path.join(repo_root, relative, '3rdparty'), '%s/3rdparty' % label, ())
-        extra = [third] if third is not None and third.targets else []
-        problems.extend(consumer_targets.generated_findings(registry, label, list(workspaces) + extra,
-                                                            pathlib.Path(repo_root)))
+        problems.extend(consumer_targets.generated_findings(registry, label, list(workspaces), pathlib.Path(repo_root)))
     return problems
 
 

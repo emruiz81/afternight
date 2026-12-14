@@ -2,15 +2,16 @@
 // SPDX-FileCopyrightText: 2026 Ezequiel Ruiz
 
 /// @file
-/// The two star-profiler windows as a person runs them: the launch through the registry, a detection over a planted
+/// The star profiler's window as a person runs it: the launch through the registry, a detection over a planted
 /// field shown in the table, a mask left unapplied, a sequence's shown frame, the image and its history untouched,
 /// the dialog's defaults and a profile saved and read back - one the engine's writer wrote among them - a stopped
 /// or closed detection, the dialog read when the detection was asked for, every representation, a detection the
-/// engine refuses, the curation of the table, the filter and mask windows shown without a modal loop, and the event
-/// loop turning while a detection runs.
+/// engine refuses, the curation of the table and the summary that follows it, the filter and mask windows shown
+/// without a modal loop, and the event loop turning while a detection runs.
 
 #include "Test_ProcessesStarProfilers/StarProfilerTestSupport.h"
 
+#include "components/AnReadoutGrid.h"
 #include "controls/ImageViewControl.h"
 #include "controls/ProfiledStarMaskCreatorControl.h"
 #include "controls/StarsFilterWindow.h"
@@ -40,9 +41,7 @@
 #include <chrono>
 #include <memory>
 #include <thread>
-#include <type_traits>
 #include <utility>
-#include <variant>
 #include <vector>
 
 namespace
@@ -52,60 +51,90 @@ using namespace an::tests::processes;
 using namespace an::tests::processes::stars;
 namespace profiler = an::ui::processes;
 
-/// What a case needs to know of each layout.
+/// The summary of the stars a window holds now, taken as the window takes it.
+[[nodiscard]] std::optional<profiler::ProfileSummary> summaryOfHeld(const ProfilerCase& test,
+                                                                    StarProfilerWindow& window)
+{
+    if (!window.profileHeader().has_value())
+    {
+        return std::nullopt;
+    }
+    an::Result<an::ui::ExecutionScope> scope = an::ui::ExecutionScope::admit(
+        test.session(), an::ui::ExecutionRequest{.purpose = an::consumer::OperationPurpose::Apply},
+        an::ui::ExecutionObserver{});
+    EXPECT_TRUE(scope.hasValue()) << scope.status().message();
+    if (!scope.hasValue())
+    {
+        return std::nullopt;
+    }
+    const an::ui::StarList stars = heldStars(window);
+    an::Result<profiler::ProfileSummary> summary = profiler::summarizeProfile(
+        scope->execution(), stars, window.enrichment(), profiler::profileChannel(*window.profileHeader()));
+    scope->finish(an::Status::success());
+    EXPECT_TRUE(summary.hasValue()) << summary.status().message();
+    return summary.hasValue() ? std::optional<profiler::ProfileSummary>(std::move(*summary)) : std::nullopt;
+}
+
+/// The labels a window's summary shows, cell by cell.
+[[nodiscard]] QStringList summaryLabels(const an::ui::AnReadoutGrid& grid)
+{
+    QStringList labels;
+    for (const an::ui::ReadoutCell& cell : grid.cells())
+    {
+        labels << cell.label;
+    }
+    return labels;
+}
+
+/// The values a window's summary shows, cell by cell.
+[[nodiscard]] QStringList summaryValues(const an::ui::AnReadoutGrid& grid)
+{
+    QStringList values;
+    for (const an::ui::ReadoutCell& cell : grid.cells())
+    {
+        values << cell.value;
+    }
+    return values;
+}
+
+/// The values a summary is shown as: the stars, the width in pixels and on the sky, the eccentricity, the sky and its
+/// noise, the zero point and the faintest matched magnitude.
+[[nodiscard]] QStringList valuesOf(const profiler::ProfileSummary& summary)
+{
+    return {QString::number(summary.field.stars),
+            profiler::figureText(summary.field.fullWidth, 2),
+            profiler::figureText(summary.field.fullWidthArcseconds, 2),
+            profiler::figureText(summary.field.eccentricity, 3),
+            profiler::figureText(summary.field.background, 6),
+            profiler::figureText(summary.field.backgroundNoise, 6),
+            profiler::figureText(summary.catalog.zeroPointG, 3),
+            profiler::figureText(summary.catalog.limitingMagnitude, 2)};
+}
+
+/// The values shown of no stars.
+[[nodiscard]] QStringList noSummary()
+{
+    QStringList values{QStringLiteral("0")};
+    for (int cell = 1; cell < 8; ++cell)
+    {
+        values << QStringLiteral("-");
+    }
+    return values;
+}
+
+/// What a case needs to know of the window.
 template <typename WindowT> struct Layout;
 
-template <> struct Layout<StarProfilerProcessV1>
+template <> struct Layout<StarProfilerProcess>
 {
-    static constexpr const char* kDescriptorId = "star_object.actionStar_Profiler_v1";
-    static constexpr const char* kAction = "actionStar_Profiler_v1";
-    static constexpr const char* kClassName = "StarProfilerProcessV1";
-    static constexpr const char* kProcessName = "StarProfilerV1";
-    static constexpr const char* kExtension = "anspv1";
-    static constexpr an::StarProfileGeneration kGeneration = an::StarProfileGeneration::Version1;
-    static constexpr int kColumns = 13;
-
-    /// Changes the dialog away from its defaults.
-    static void change(StarProfilerProcessV1& window)
-    {
-        window.ui().detectionThresholdValue->setValue(0.3);
-        window.ui().roundnessToleranceValue->setValue(4.0);
-        window.ui().minSizeValue->setValue(4);
-        window.ui().maxSizeValue->setValue(12);
-    }
-
-    /// Whether the dialog shows its defaults.
-    static bool showsDefaults(StarProfilerProcessV1& window)
-    {
-        const profiler::FirstProfilerSettings settings = window.settings();
-        return settings.detectionThreshold == 0.1 && settings.roundnessTolerance == 2.0 && settings.minimumSize == 2 &&
-               settings.maximumSize == 25;
-    }
-
-    /// The dialog's recorded parameters in a header, as a threshold.
-    static double recordedThreshold(const an::StarProfilePayload& header)
-    {
-        return std::get<an::StarProfileV1>(header).parameters.detectionThreshold;
-    }
-
-    /// Sets the dialog's threshold.
-    static void setThreshold(StarProfilerProcessV1& window, double value)
-    {
-        window.ui().detectionThresholdValue->setValue(value);
-    }
-};
-
-template <> struct Layout<StarProfilerProcessV2>
-{
-    static constexpr const char* kDescriptorId = "star_object.actionStar_Profiler_v2";
-    static constexpr const char* kAction = "actionStar_Profiler_v2";
-    static constexpr const char* kClassName = "StarProfilerProcessV2";
+    static constexpr const char* kDescriptorId = "star_object.actionStar_Profiler";
+    static constexpr const char* kAction = "actionStar_Profiler";
+    static constexpr const char* kClassName = "StarProfilerProcess";
     static constexpr const char* kProcessName = "StarProfiler";
-    static constexpr const char* kExtension = "anspv2";
-    static constexpr an::StarProfileGeneration kGeneration = an::StarProfileGeneration::Version2;
+    static constexpr const char* kExtension = "anstars";
     static constexpr int kColumns = 15;
 
-    static void change(StarProfilerProcessV2& window)
+    static void change(StarProfilerProcess& window)
     {
         window.ui().radiusValue->setValue(8);
         window.ui().thresholdValue->setValue(2.0);
@@ -115,20 +144,21 @@ template <> struct Layout<StarProfilerProcessV2>
         window.ui().profileTypeSelector->setCurrentText(QStringLiteral("Moffat"));
     }
 
-    static bool showsDefaults(StarProfilerProcessV2& window)
+    static bool showsDefaults(StarProfilerProcess& window)
     {
-        const profiler::SecondProfilerSettings settings = window.settings();
+        const profiler::ProfilerSettings settings = window.settings();
         return settings.radius == 5 && settings.sigma == 1.0 && !settings.amplitudeRange && settings.roundness == 0.5 &&
                !settings.roundnessRange && settings.convergence == 1 && !settings.relaxChecks && !settings.moffat &&
                settings.minimumBeta == 1.5 && !settings.useLightness;
     }
 
-    static double recordedThreshold(const an::StarProfilePayload& header)
+    /// The dialog's recorded parameters in a header, as a threshold.
+    static double recordedThreshold(const an::StarProfileDocument& header)
     {
-        return std::get<an::StarProfileV2>(header).parameters.sigma;
+        return header.parameters.sigma;
     }
 
-    static void setThreshold(StarProfilerProcessV2& window, double value)
+    static void setThreshold(StarProfilerProcess& window, double value)
     {
         window.ui().thresholdValue->setValue(value);
     }
@@ -218,7 +248,7 @@ protected:
             star.psf.fullWidthX = 3.0;
             star.psf.fullWidthY = 3.0;
             result.stars.push_back(star);
-            result.header = an::StarProfileV1{};
+            result.header = an::StarProfileDocument{};
             return result;
         };
     }
@@ -267,8 +297,7 @@ private:
     StarField m_field;
 };
 
-using FirstProfilerWindowTest = StarProfilerWindowTest<StarProfilerProcessV1>;
-using SecondProfilerWindowTest = StarProfilerWindowTest<StarProfilerProcessV2>;
+using ProfilerWindowTest = StarProfilerWindowTest<StarProfilerProcess>;
 
 // launch: the registered action opens the layout's window over the active view, attached under its name and needing
 // the view to itself.
@@ -298,14 +327,22 @@ template <typename WindowT> void theRegisteredActionOpensTheWindow(StarProfilerW
     test.context().setActiveImageViewControl(nullptr);
 }
 
-TEST_F(FirstProfilerWindowTest, TheRegisteredActionOpensTheWindow)
+TEST_F(ProfilerWindowTest, TheRegisteredActionOpensTheWindow)
 {
     theRegisteredActionOpensTheWindow(*this);
 }
 
-TEST_F(SecondProfilerWindowTest, TheRegisteredActionOpensTheWindow)
+// The amplitude range names its bounds Minimum and Maximum, beside the values they label.
+TEST_F(ProfilerWindowTest, TheAmplitudeRangeNamesItsBoundsMinimumAndMaximum)
 {
-    theRegisteredActionOpensTheWindow(*this);
+    ViewHandle view = target();
+    ASSERT_NE(view, nullptr);
+    auto window = openProfiler<StarProfilerProcess>(*view);
+    const auto& ui = window->ui();
+    ASSERT_NE(ui.label_3, nullptr);
+    ASSERT_NE(ui.label_4, nullptr);
+    EXPECT_EQ(ui.label_3->text().toStdString(), "Minimum");
+    EXPECT_EQ(ui.label_4->text().toStdString(), "Maximum");
 }
 
 // apply: a detection lands in the table - one row per star, every planted star found at its engine pixel coordinate,
@@ -330,22 +367,9 @@ template <typename WindowT> void aDetectionShowsEveryPlantedStarInTheTable(StarP
     EXPECT_TRUE(ui.createMaskButton->isEnabled());
     EXPECT_TRUE(test.context().messages.contains(QStringLiteral("info:Detect star profile")));
     EXPECT_EQ(test.context().errorCount(), 0);
-    if constexpr (std::is_same_v<WindowT, StarProfilerProcessV1>)
-    {
-        for (std::size_t index = 1u; index < stars.size(); ++index)
-        {
-            EXPECT_GE(stars[index - 1u].psf.amplitude, stars[index].psf.amplitude) << "the first layout shows the "
-                                                                                      "brightest first";
-        }
-    }
 }
 
-TEST_F(FirstProfilerWindowTest, ADetectionShowsEveryPlantedStarInTheTable)
-{
-    aDetectionShowsEveryPlantedStarInTheTable(*this);
-}
-
-TEST_F(SecondProfilerWindowTest, ADetectionShowsEveryPlantedStarInTheTable)
+TEST_F(ProfilerWindowTest, ADetectionShowsEveryPlantedStarInTheTable)
 {
     aDetectionShowsEveryPlantedStarInTheTable(*this);
 }
@@ -371,12 +395,7 @@ template <typename WindowT> void aMaskOnTheTargetIsNotApplied(StarProfilerWindow
     view->removeCurrentMask();
 }
 
-TEST_F(FirstProfilerWindowTest, AMaskOnTheTargetIsNotApplied)
-{
-    aMaskOnTheTargetIsNotApplied(*this);
-}
-
-TEST_F(SecondProfilerWindowTest, AMaskOnTheTargetIsNotApplied)
+TEST_F(ProfilerWindowTest, AMaskOnTheTargetIsNotApplied)
 {
     aMaskOnTheTargetIsNotApplied(*this);
 }
@@ -394,12 +413,7 @@ template <typename WindowT> void overASequenceTheShownFrameIsProfiled(StarProfil
     EXPECT_EQ(test.context().errorCount(), 0);
 }
 
-TEST_F(FirstProfilerWindowTest, OverASequenceTheShownFrameIsProfiled)
-{
-    overASequenceTheShownFrameIsProfiled(*this);
-}
-
-TEST_F(SecondProfilerWindowTest, OverASequenceTheShownFrameIsProfiled)
+TEST_F(ProfilerWindowTest, OverASequenceTheShownFrameIsProfiled)
 {
     overASequenceTheShownFrameIsProfiled(*this);
 }
@@ -419,12 +433,7 @@ template <typename WindowT> void aDetectionChangesNeitherTheImageNorItsHistory(S
     EXPECT_FALSE(window->manuallyEdited());
 }
 
-TEST_F(FirstProfilerWindowTest, ADetectionChangesNeitherTheImageNorItsHistory)
-{
-    aDetectionChangesNeitherTheImageNorItsHistory(*this);
-}
-
-TEST_F(SecondProfilerWindowTest, ADetectionChangesNeitherTheImageNorItsHistory)
+TEST_F(ProfilerWindowTest, ADetectionChangesNeitherTheImageNorItsHistory)
 {
     aDetectionChangesNeitherTheImageNorItsHistory(*this);
 }
@@ -441,18 +450,12 @@ template <typename WindowT> void theProfileRecordsTheDialogAndTheFrame(StarProfi
     ASSERT_TRUE(detectAndSettle(*window));
     ASSERT_TRUE(window->profileHeader().has_value());
     EXPECT_DOUBLE_EQ(Traits::recordedThreshold(*window->profileHeader()), 0.2);
-    const std::optional<an::StarProfileFile> document = window->currentDocument();
+    const std::optional<an::StarProfileDocument> document = window->currentDocument();
     ASSERT_TRUE(document.has_value());
-    EXPECT_EQ(document->generation, Traits::kGeneration);
-    std::visit([](const auto& payload) { EXPECT_GT(payload.global.fullWidth, 0.0); }, document->payload);
+    EXPECT_GT(document->global.fullWidth, 0.0);
 }
 
-TEST_F(FirstProfilerWindowTest, TheProfileRecordsTheDialogAndTheFrame)
-{
-    theProfileRecordsTheDialogAndTheFrame(*this);
-}
-
-TEST_F(SecondProfilerWindowTest, TheProfileRecordsTheDialogAndTheFrame)
+TEST_F(ProfilerWindowTest, TheProfileRecordsTheDialogAndTheFrame)
 {
     theProfileRecordsTheDialogAndTheFrame(*this);
 }
@@ -476,18 +479,13 @@ template <typename WindowT> void aWindowOpensAtItsDefaultsAndResetRestoresThem(S
     EXPECT_TRUE(Traits::showsDefaults(*again)) << "a window keeps nothing between openings";
 }
 
-TEST_F(FirstProfilerWindowTest, AWindowOpensAtItsDefaultsAndResetRestoresThem)
-{
-    aWindowOpensAtItsDefaultsAndResetRestoresThem(*this);
-}
-
-TEST_F(SecondProfilerWindowTest, AWindowOpensAtItsDefaultsAndResetRestoresThem)
+TEST_F(ProfilerWindowTest, AWindowOpensAtItsDefaultsAndResetRestoresThem)
 {
     aWindowOpensAtItsDefaultsAndResetRestoresThem(*this);
 }
 
 // persistence: a profile saved is the profile read back - the same stars at the same positions, the same header,
-// nothing moved by half a pixel - in the window's own generation, published whole.
+// nothing moved by half a pixel - published whole.
 template <typename WindowT> void aSavedProfileIsReadBackAsItWasSaved(StarProfilerWindowTest<WindowT>& test)
 {
     using Traits = Layout<WindowT>;
@@ -512,40 +510,28 @@ template <typename WindowT> void aSavedProfileIsReadBackAsItWasSaved(StarProfile
     {
         EXPECT_DOUBLE_EQ(read[index].positionX, saved[index].positionX);
         EXPECT_DOUBLE_EQ(read[index].positionY, saved[index].positionY);
-        if constexpr (std::is_same_v<WindowT, StarProfilerProcessV1>)
-        {
-            // A first-generation document holds one width a star: the mean.
-            EXPECT_NEAR(read[index].psf.fullWidthX, saved[index].metrics.meanFullWidth, 1.0e-9);
-        }
-        else
-        {
-            EXPECT_DOUBLE_EQ(read[index].psf.fullWidthX, saved[index].psf.fullWidthX);
-            EXPECT_DOUBLE_EQ(read[index].psf.amplitude, saved[index].psf.amplitude);
-        }
+        EXPECT_DOUBLE_EQ(read[index].psf.fullWidthX, saved[index].psf.fullWidthX);
+        EXPECT_DOUBLE_EQ(read[index].psf.fullWidthY, saved[index].psf.fullWidthY);
+        EXPECT_DOUBLE_EQ(read[index].psf.angleDegrees, saved[index].psf.angleDegrees);
+        EXPECT_DOUBLE_EQ(read[index].psf.amplitude, saved[index].psf.amplitude);
     }
     EXPECT_TRUE(test.context().messages.contains(QStringLiteral("info:Load star profile")));
     EXPECT_EQ(reader->ui().tableWidget->rowCount(), static_cast<int>(saved.size()));
 }
 
-TEST_F(FirstProfilerWindowTest, ASavedProfileIsReadBackAsItWasSaved)
+TEST_F(ProfilerWindowTest, ASavedProfileIsReadBackAsItWasSaved)
 {
     aSavedProfileIsReadBackAsItWasSaved(*this);
 }
 
-TEST_F(SecondProfilerWindowTest, ASavedProfileIsReadBackAsItWasSaved)
-{
-    aSavedProfileIsReadBackAsItWasSaved(*this);
-}
-
-// persistence: a profile of this layout's generation written outside the window - by the engine's writer, over the
-// field's planted stars - loads in this window with every star where the document puts it, and the window's own save of
-// it reads back the same: nothing is shifted on the way in or on the way out. The other layout's window refuses it by
-// name.
+// persistence: a profile written outside the window - by the engine's writer, over the field's planted stars - loads
+// in the window with every star where the document puts it, and the window's own save of it reads back the same:
+// nothing is shifted on the way in or on the way out.
 template <typename WindowT> void aProfileWrittenElsewhereLoadsAsItWasWritten(StarProfilerWindowTest<WindowT>& test)
 {
     using Traits = Layout<WindowT>;
-    const QString document = test.writtenProfile(QStringLiteral("planted.") + Traits::kExtension,
-                                                 plantedProfile(Traits::kGeneration, test.field()));
+    const QString document =
+        test.writtenProfile(QStringLiteral("planted.") + Traits::kExtension, plantedProfile(test.field()));
     ASSERT_FALSE(document.isEmpty()) << "the profile could not be written";
     std::vector<std::pair<double, double>> written;
     {
@@ -553,12 +539,11 @@ template <typename WindowT> void aProfileWrittenElsewhereLoadsAsItWasWritten(Sta
         ASSERT_TRUE(file.open(QIODevice::ReadOnly));
         const QJsonObject profile =
             QJsonDocument::fromJson(file.readAll()).object().value(QStringLiteral("stars_profile")).toObject();
-        const bool first = Traits::kGeneration == an::StarProfileGeneration::Version1;
         for (const auto& value : profile.value(QStringLiteral("stars")).toArray())
         {
             const QJsonObject star = value.toObject();
-            written.emplace_back(star.value(first ? QStringLiteral("x") : QStringLiteral("xpos")).toDouble(),
-                                 star.value(first ? QStringLiteral("y") : QStringLiteral("ypos")).toDouble());
+            written.emplace_back(star.value(QStringLiteral("xpos")).toDouble(),
+                                 star.value(QStringLiteral("ypos")).toDouble());
         }
     }
     ASSERT_FALSE(written.empty());
@@ -591,51 +576,24 @@ template <typename WindowT> void aProfileWrittenElsewhereLoadsAsItWasWritten(Sta
         EXPECT_DOUBLE_EQ(again[index].positionX, written[index].first) << index;
         EXPECT_DOUBLE_EQ(again[index].positionY, written[index].second) << index;
     }
-
-    using OtherWindowT = std::conditional_t<std::is_same_v<WindowT, StarProfilerProcessV1>, StarProfilerProcessV2,
-                                            StarProfilerProcessV1>;
-    reader.reset();
-    window.reset();
-    auto other = openProfiler<OtherWindowT>(*view);
-    ASSERT_TRUE(other->loadProfileFrom(document));
-    ASSERT_TRUE(settleProfiler(*other));
-    EXPECT_TRUE(test.context().messages.contains(QStringLiteral("error:Load Star Profile")));
-    EXPECT_TRUE(heldStars(*other).empty());
 }
 
-TEST_F(FirstProfilerWindowTest, AProfileWrittenElsewhereLoadsAsItWasWritten)
+TEST_F(ProfilerWindowTest, AProfileWrittenElsewhereLoadsAsItWasWritten)
 {
     aProfileWrittenElsewhereLoadsAsItWasWritten(*this);
 }
 
-TEST_F(SecondProfilerWindowTest, AProfileWrittenElsewhereLoadsAsItWasWritten)
+// persistence: a profile of the first schema - the format of a profiler the product no longer has - is refused with
+// the reason the engine gives, whatever the file is called, and the stars the window holds stay.
+template <typename WindowT> void aProfileOfTheFirstSchemaIsRefused(StarProfilerWindowTest<WindowT>& test)
 {
-    aProfileWrittenElsewhereLoadsAsItWasWritten(*this);
-}
-
-// persistence: a profile of the other generation is refused by name, and the stars the window holds stay.
-template <typename WindowT> void aProfileOfTheOtherGenerationIsRefused(StarProfilerWindowTest<WindowT>& test)
-{
-    using Traits = Layout<WindowT>;
-    an::StarProfileFile other;
-    if (Traits::kGeneration == an::StarProfileGeneration::Version1)
+    const QString path = test.temporaryPath(QStringLiteral("first.anstars"));
     {
-        other.generation = an::StarProfileGeneration::Version2;
-        other.payload = an::StarProfileV2{};
-    }
-    else
-    {
-        other.generation = an::StarProfileGeneration::Version1;
-        other.payload = an::StarProfileV1{};
-    }
-    const QString path = test.temporaryPath(QStringLiteral("other.profile"));
-    {
-        std::optional<an::consumer::OperationScope> scope = an::tests::viewer::admitted(test.session());
-        ASSERT_TRUE(scope.has_value());
-        const an::Result<an::StarProfileWriteReport> written =
-            an::writeStarProfileFile(scope->engine(), scope->execution(),
-                                     an::StarProfileWriteRequest{.destinationPath = path.toStdString()}, other);
-        ASSERT_TRUE(written.hasValue()) << written.status().message();
+        QFile file(path);
+        ASSERT_TRUE(file.open(QIODevice::WriteOnly));
+        ASSERT_GT(file.write(R"({"stars_profile":{"engine":"v1","version":1,"params":{},"global":{},)"
+                             R"("stars":[{"x":10.5,"y":12.5,"radius":6.0,"intensity":0.5}]}})"),
+                  0);
     }
     ViewHandle view = test.target();
     ASSERT_NE(view, nullptr);
@@ -648,14 +606,9 @@ template <typename WindowT> void aProfileOfTheOtherGenerationIsRefused(StarProfi
     EXPECT_EQ(heldStars(*window).size(), held);
 }
 
-TEST_F(FirstProfilerWindowTest, AProfileOfTheOtherGenerationIsRefused)
+TEST_F(ProfilerWindowTest, AProfileOfTheFirstSchemaIsRefused)
 {
-    aProfileOfTheOtherGenerationIsRefused(*this);
-}
-
-TEST_F(SecondProfilerWindowTest, AProfileOfTheOtherGenerationIsRefused)
-{
-    aProfileOfTheOtherGenerationIsRefused(*this);
+    aProfileOfTheFirstSchemaIsRefused(*this);
 }
 
 // persistence: a read the window refuses supersedes nothing - a detection running when it was asked for is not
@@ -688,12 +641,7 @@ template <typename WindowT> void aRefusedReadLeavesTheRunningDetection(StarProfi
     ASSERT_TRUE(window->profileHeader().has_value());
 }
 
-TEST_F(FirstProfilerWindowTest, ARefusedReadLeavesTheRunningDetection)
-{
-    aRefusedReadLeavesTheRunningDetection(*this);
-}
-
-TEST_F(SecondProfilerWindowTest, ARefusedReadLeavesTheRunningDetection)
+TEST_F(ProfilerWindowTest, ARefusedReadLeavesTheRunningDetection)
 {
     aRefusedReadLeavesTheRunningDetection(*this);
 }
@@ -712,12 +660,7 @@ template <typename WindowT> void aStoppedDetectionPublishesNothingAndSaysNothing
     EXPECT_TRUE(window->ui().detectStarsButton->isEnabled());
 }
 
-TEST_F(FirstProfilerWindowTest, AStoppedDetectionPublishesNothingAndSaysNothing)
-{
-    aStoppedDetectionPublishesNothingAndSaysNothing(*this);
-}
-
-TEST_F(SecondProfilerWindowTest, AStoppedDetectionPublishesNothingAndSaysNothing)
+TEST_F(ProfilerWindowTest, AStoppedDetectionPublishesNothingAndSaysNothing)
 {
     aStoppedDetectionPublishesNothingAndSaysNothing(*this);
 }
@@ -742,12 +685,7 @@ template <typename WindowT> void closingTheWindowStopsItsDetection(StarProfilerW
     EXPECT_EQ(test.context().errorCount(), 0);
 }
 
-TEST_F(FirstProfilerWindowTest, ClosingTheWindowStopsItsDetection)
-{
-    closingTheWindowStopsItsDetection(*this);
-}
-
-TEST_F(SecondProfilerWindowTest, ClosingTheWindowStopsItsDetection)
+TEST_F(ProfilerWindowTest, ClosingTheWindowStopsItsDetection)
 {
     closingTheWindowStopsItsDetection(*this);
 }
@@ -774,12 +712,7 @@ template <typename WindowT> void aDetectionReadsTheDialogAsItWasWhenAsked(StarPr
     EXPECT_FALSE(heldStars(*window).empty());
 }
 
-TEST_F(FirstProfilerWindowTest, ADetectionReadsTheDialogAsItWasWhenAsked)
-{
-    aDetectionReadsTheDialogAsItWasWhenAsked(*this);
-}
-
-TEST_F(SecondProfilerWindowTest, ADetectionReadsTheDialogAsItWasWhenAsked)
+TEST_F(ProfilerWindowTest, ADetectionReadsTheDialogAsItWasWhenAsked)
 {
     aDetectionReadsTheDialogAsItWasWhenAsked(*this);
 }
@@ -810,12 +743,7 @@ template <typename WindowT> void theEventLoopTurnsWhileADetectionRuns(StarProfil
     EXPECT_TRUE(heldStars(*window).empty()) << "a cleared window shows no detection that was superseded";
 }
 
-TEST_F(FirstProfilerWindowTest, TheEventLoopTurnsWhileADetectionRuns)
-{
-    theEventLoopTurnsWhileADetectionRuns(*this);
-}
-
-TEST_F(SecondProfilerWindowTest, TheEventLoopTurnsWhileADetectionRuns)
+TEST_F(ProfilerWindowTest, TheEventLoopTurnsWhileADetectionRuns)
 {
     theEventLoopTurnsWhileADetectionRuns(*this);
 }
@@ -850,12 +778,7 @@ template <typename WindowT> void everyRepresentationIsReadAsFractionsOfFullScale
     run(fieldView<std::int32_t>(test.session(), test.field(), metadata), "Int32");
 }
 
-TEST_F(FirstProfilerWindowTest, EveryRepresentationIsReadAsFractionsOfFullScale)
-{
-    everyRepresentationIsReadAsFractionsOfFullScale(*this);
-}
-
-TEST_F(SecondProfilerWindowTest, EveryRepresentationIsReadAsFractionsOfFullScale)
+TEST_F(ProfilerWindowTest, EveryRepresentationIsReadAsFractionsOfFullScale)
 {
     everyRepresentationIsReadAsFractionsOfFullScale(*this);
 }
@@ -877,12 +800,7 @@ void aDetectionTheEngineRefusesSaysWhyAndChangesNothing(StarProfilerWindowTest<W
     EXPECT_TRUE(window->ui().detectStarsButton->isEnabled());
 }
 
-TEST_F(FirstProfilerWindowTest, ADetectionTheEngineRefusesSaysWhyAndChangesNothing)
-{
-    aDetectionTheEngineRefusesSaysWhyAndChangesNothing(*this);
-}
-
-TEST_F(SecondProfilerWindowTest, ADetectionTheEngineRefusesSaysWhyAndChangesNothing)
+TEST_F(ProfilerWindowTest, ADetectionTheEngineRefusesSaysWhyAndChangesNothing)
 {
     aDetectionTheEngineRefusesSaysWhyAndChangesNothing(*this);
 }
@@ -938,14 +856,109 @@ template <typename WindowT> void theTableIsOrderedDeletedFilteredAndCleared(Star
     EXPECT_FALSE(window->ui().saveProfileButton->isEnabled());
 }
 
-TEST_F(FirstProfilerWindowTest, TheTableIsOrderedDeletedFilteredAndCleared)
+TEST_F(ProfilerWindowTest, TheTableIsOrderedDeletedFilteredAndCleared)
 {
     theTableIsOrderedDeletedFilteredAndCleared(*this);
 }
 
-TEST_F(SecondProfilerWindowTest, TheTableIsOrderedDeletedFilteredAndCleared)
+// summary: above the table the window says what the stars it holds say of the frame - how many, their width in pixels
+// and on the sky, their eccentricity, the sky and its noise, the zero point and the faintest matched magnitude - and it
+// follows the list: a star deleted or left out by a filter leaves the figures with it, a clear leaves none, a saved
+// profile records the figures shown and a profile read back shows them again.
+template <typename WindowT> void theSummaryIsOfTheStarsThatRemain(StarProfilerWindowTest<WindowT>& test)
 {
-    theTableIsOrderedDeletedFilteredAndCleared(*this);
+    InstalledCatalog catalog(test.context());
+    ASSERT_TRUE(catalog.install(test.field()));
+    ViewHandle view = test.target();
+    ASSERT_NE(view, nullptr);
+    auto window = openProfiler<WindowT>(*view);
+    const auto* grid = dynamic_cast<const an::ui::AnReadoutGrid*>(
+        window->template findChild<QWidget*>(QStringLiteral("fieldSummary")));
+    ASSERT_NE(grid, nullptr) << "the summary stands above the table";
+    EXPECT_EQ(summaryLabels(*grid),
+              QStringList({QStringLiteral("Stars"), QStringLiteral("FWHM"), QStringLiteral("FWHM"),
+                           QStringLiteral("Eccentricity"), QStringLiteral("Background"), QStringLiteral("Noise"),
+                           QStringLiteral("Zero point"), QStringLiteral("Limit")}));
+    EXPECT_EQ(summaryValues(*grid), noSummary()) << "nothing is said of stars not yet found";
+
+    ASSERT_TRUE(detectAndSettle(*window));
+    const std::optional<profiler::ProfileSummary> detected = summaryOfHeld(test, *window);
+    ASSERT_TRUE(detected.has_value());
+    EXPECT_EQ(summaryValues(*grid), valuesOf(*detected));
+    EXPECT_EQ(detected->field.stars, test.field().stars.size());
+    EXPECT_TRUE(detected->field.fullWidthArcseconds.has_value()) << "a solved image's widths are on the sky too";
+    EXPECT_TRUE(detected->catalog.zeroPointG.has_value()) << "the installed catalog matched the stars";
+    EXPECT_EQ(grid->cells()[1].unit, QStringLiteral("px"));
+    EXPECT_EQ(grid->cells()[2].unit, QStringLiteral("″"));
+
+    // The faintest matched star is deleted: the limit is the next one's.
+    const an::ui::StarList held = heldStars(*window);
+    int faintest = -1;
+    double faintestMagnitude = -99.0;
+    for (std::size_t row = 0u; row < held.size(); ++row)
+    {
+        const profiler::StarEnrichment* recorded = profiler::enrichmentOf(window->enrichment(), held[row]);
+        if (recorded != nullptr && recorded->match.has_value() && recorded->match->magnitudeG > faintestMagnitude)
+        {
+            faintestMagnitude = recorded->match->magnitudeG;
+            faintest = static_cast<int>(row);
+        }
+    }
+    ASSERT_GE(faintest, 0);
+    window->selectStar(faintest);
+    window->deleteSelectedStar();
+    ASSERT_TRUE(settleProfiler(*window));
+    const std::optional<profiler::ProfileSummary> deleted = summaryOfHeld(test, *window);
+    ASSERT_TRUE(deleted.has_value());
+    EXPECT_EQ(deleted->field.stars, held.size() - 1u);
+    EXPECT_LT(deleted->catalog.limitingMagnitude.value_or(99.0), faintestMagnitude);
+    EXPECT_EQ(summaryValues(*grid), valuesOf(*deleted));
+
+    // A filter keeps the narrower half.
+    an::ui::StarList narrower = heldStars(*window);
+    std::sort(narrower.begin(), narrower.end(), [](const an::DetectedStar& a, const an::DetectedStar& b) {
+        return a.metrics.meanFullWidth < b.metrics.meanFullWidth;
+    });
+    narrower.resize(narrower.size() / 2u);
+    window->setCurrentStarList(std::make_shared<const an::ui::StarList>(narrower));
+    ASSERT_TRUE(settleProfiler(*window));
+    const std::optional<profiler::ProfileSummary> filtered = summaryOfHeld(test, *window);
+    ASSERT_TRUE(filtered.has_value());
+    EXPECT_EQ(filtered->field.stars, narrower.size());
+    EXPECT_LT(filtered->field.fullWidth.value_or(99.0), deleted->field.fullWidth.value_or(0.0));
+    EXPECT_EQ(summaryValues(*grid), valuesOf(*filtered));
+
+    // An ordering moves no figure.
+    window->orderByColumn(static_cast<int>(profiler::ProfilerColumn::Magnitude));
+    ASSERT_TRUE(settleProfiler(*window));
+    EXPECT_EQ(summaryValues(*grid), valuesOf(*filtered));
+
+    // The profile saved records the figures shown, and read back shows them again.
+    const std::optional<an::StarProfileDocument> document = window->currentDocument();
+    ASSERT_TRUE(document.has_value());
+    EXPECT_EQ(document->global.fullWidth, filtered->field.fullWidth.value_or(0.0));
+    EXPECT_EQ(document->global.zeroPointG, filtered->catalog.zeroPointG.value_or(0.0));
+    EXPECT_EQ(document->global.limitingMagnitude, filtered->catalog.limitingMagnitude.value_or(0.0));
+    EXPECT_EQ(document->global.catalogMatchedCount, filtered->catalog.matchedCount);
+    const QString path = test.temporaryPath(QStringLiteral("summary.anstars"));
+    ASSERT_TRUE(window->saveProfileTo(path));
+    ASSERT_TRUE(settleProfiler(*window));
+    const QStringList shown = summaryValues(*grid);
+    window->clearProfile();
+    ASSERT_TRUE(settleProfiler(*window));
+    EXPECT_EQ(summaryValues(*grid), noSummary()) << "a clear leaves no figure";
+    ASSERT_TRUE(window->loadProfileFrom(path));
+    ASSERT_TRUE(settleProfiler(*window));
+    EXPECT_EQ(summaryValues(*grid), shown);
+    const std::optional<an::StarProfileDocument> read = window->currentDocument();
+    ASSERT_TRUE(read.has_value());
+    EXPECT_EQ(read->global.fullWidth, document->global.fullWidth);
+    EXPECT_EQ(read->global.limitingMagnitude, document->global.limitingMagnitude);
+}
+
+TEST_F(ProfilerWindowTest, TheSummaryIsOfTheStarsThatRemain)
+{
+    theSummaryIsOfTheStarsThatRemain(*this);
 }
 
 // The stars filter and the mask window are shown, not run in a modal loop: the call returns at once with the window
@@ -984,12 +997,7 @@ template <typename WindowT> void theFilterAndMaskWindowsAreShownAndNotModal(Star
     pumpQuietly();
 }
 
-TEST_F(FirstProfilerWindowTest, TheFilterAndMaskWindowsAreShownAndNotModal)
-{
-    theFilterAndMaskWindowsAreShownAndNotModal(*this);
-}
-
-TEST_F(SecondProfilerWindowTest, TheFilterAndMaskWindowsAreShownAndNotModal)
+TEST_F(ProfilerWindowTest, TheFilterAndMaskWindowsAreShownAndNotModal)
 {
     theFilterAndMaskWindowsAreShownAndNotModal(*this);
 }
@@ -1013,12 +1021,7 @@ template <typename WindowT> void closingAWindowThatHoldsStarsAsksFirst(StarProfi
     EXPECT_FALSE(window->isVisible());
 }
 
-TEST_F(FirstProfilerWindowTest, ClosingAWindowThatHoldsStarsAsksFirst)
-{
-    closingAWindowThatHoldsStarsAsksFirst(*this);
-}
-
-TEST_F(SecondProfilerWindowTest, ClosingAWindowThatHoldsStarsAsksFirst)
+TEST_F(ProfilerWindowTest, ClosingAWindowThatHoldsStarsAsksFirst)
 {
     closingAWindowThatHoldsStarsAsksFirst(*this);
 }
@@ -1043,12 +1046,7 @@ template <typename WindowT> void aClickFindsTheStarByItsPosition(StarProfilerWin
     EXPECT_DOUBLE_EQ(heldStars(*window)[static_cast<std::size_t>(row)].positionX, lastX);
 }
 
-TEST_F(FirstProfilerWindowTest, AClickFindsTheStarByItsPosition)
-{
-    aClickFindsTheStarByItsPosition(*this);
-}
-
-TEST_F(SecondProfilerWindowTest, AClickFindsTheStarByItsPosition)
+TEST_F(ProfilerWindowTest, AClickFindsTheStarByItsPosition)
 {
     aClickFindsTheStarByItsPosition(*this);
 }
@@ -1073,12 +1071,7 @@ template <typename WindowT> void theProgressWindowCancelStopsTheRun(StarProfiler
     EXPECT_EQ(test.context().errorCount(), 0);
 }
 
-TEST_F(FirstProfilerWindowTest, TheProgressWindowCancelStopsTheRun)
-{
-    theProgressWindowCancelStopsTheRun(*this);
-}
-
-TEST_F(SecondProfilerWindowTest, TheProgressWindowCancelStopsTheRun)
+TEST_F(ProfilerWindowTest, TheProgressWindowCancelStopsTheRun)
 {
     theProgressWindowCancelStopsTheRun(*this);
 }
@@ -1141,52 +1134,22 @@ template <typename WindowT> void aSupersededDetectionPublishesNothing(StarProfil
     }
 }
 
-TEST_F(FirstProfilerWindowTest, ASupersededDetectionPublishesNothing)
+TEST_F(ProfilerWindowTest, ASupersededDetectionPublishesNothing)
 {
     aSupersededDetectionPublishesNothing(*this);
 }
 
-TEST_F(SecondProfilerWindowTest, ASupersededDetectionPublishesNothing)
-{
-    aSupersededDetectionPublishesNothing(*this);
-}
+// ---- The sky and the catalog.
 
-// ---- What only one layout does.
-
-// The first layout's size window keeps only the stars whose mean full width lies inside it, and its threshold only
-// those whose amplitude stands above it.
-TEST_F(FirstProfilerWindowTest, TheSizeWindowAndTheThresholdHoldTheStars)
-{
-    ViewHandle view = this->target();
-    ASSERT_NE(view, nullptr);
-    auto window = openProfiler<StarProfilerProcessV1>(*view);
-    window->ui().detectionThresholdValue->setValue(0.45);
-    ASSERT_TRUE(detectAndSettle(*window));
-    const an::ui::StarList bright = heldStars(*window);
-    ASSERT_FALSE(bright.empty());
-    for (const an::DetectedStar& star : bright)
-    {
-        EXPECT_GE(star.psf.amplitude, 0.45);
-    }
-    EXPECT_LT(bright.size(), field().stars.size());
-
-    window->ui().detectionThresholdValue->setValue(0.1);
-    window->ui().minSizeValue->setValue(20);
-    window->ui().maxSizeValue->setValue(25);
-    ASSERT_TRUE(detectAndSettle(*window));
-    EXPECT_TRUE(heldStars(*window).empty()) << "no planted star is twenty pixels wide";
-    EXPECT_TRUE(context().messages.contains(QStringLiteral("warning:Detect star profile")));
-}
-
-// The second layout places every star on the sky through the image's solution and matches it against the installed
-// Gaia catalog; its table shows the coordinates, and its saved document carries them and the matches.
-TEST_F(SecondProfilerWindowTest, EveryStarIsPlacedOnTheSkyAndMatchedAgainstTheCatalog)
+// The profiler places every star on the sky through the image's solution and matches it against the installed Gaia
+// catalog; its table shows the coordinates, and its saved document carries them and the matches.
+TEST_F(ProfilerWindowTest, EveryStarIsPlacedOnTheSkyAndMatchedAgainstTheCatalog)
 {
     InstalledCatalog catalog(context());
     ASSERT_TRUE(catalog.install(field()));
     ViewHandle view = this->target();
     ASSERT_NE(view, nullptr);
-    auto window = openProfiler<StarProfilerProcessV2>(*view);
+    auto window = openProfiler<StarProfilerProcess>(*view);
     ASSERT_TRUE(detectAndSettle(*window));
     const an::ui::StarList stars = heldStars(*window);
     ASSERT_FALSE(stars.empty());
@@ -1205,17 +1168,17 @@ TEST_F(SecondProfilerWindowTest, EveryStarIsPlacedOnTheSkyAndMatchedAgainstTheCa
     }
     EXPECT_EQ(matched, stars.size());
 
-    const QString path = temporaryPath(QStringLiteral("enriched.anspv2"));
+    const QString path = temporaryPath(QStringLiteral("enriched.anstars"));
     ASSERT_TRUE(window->saveProfileTo(path));
     ASSERT_TRUE(settleProfiler(*window));
     std::optional<an::consumer::OperationScope> scope = an::tests::viewer::admitted(session());
     ASSERT_TRUE(scope.has_value());
-    const an::Result<an::StarProfileFile> read = an::readStarProfileFile(scope->execution(), path.toStdString());
+    const an::Result<an::StarProfileDocument> read = an::readStarProfileFile(scope->execution(), path.toStdString());
     ASSERT_TRUE(read.hasValue()) << read.status().message();
-    const auto& written = std::get<an::StarProfileV2>(read->payload);
+    const an::StarProfileDocument& written = *read;
     EXPECT_EQ(written.global.catalogMatchedCount, stars.size());
     EXPECT_GT(written.global.limitingMagnitude, 0.0);
-    for (const an::StarProfileV2Star& star : written.stars)
+    for (const an::StarProfileStar& star : written.stars)
     {
         EXPECT_TRUE(star.astrometry.hasWorldCoordinates);
         EXPECT_TRUE(star.astrometry.hasCatalogMatch);
@@ -1224,35 +1187,35 @@ TEST_F(SecondProfilerWindowTest, EveryStarIsPlacedOnTheSkyAndMatchedAgainstTheCa
 }
 
 // The dialog offers the detector largest search radius and no more.
-TEST_F(SecondProfilerWindowTest, TheRadiusIsHeldToTheDetectorsLargest)
+TEST_F(ProfilerWindowTest, TheRadiusIsHeldToTheDetectorsLargest)
 {
     ViewHandle view = this->target();
     ASSERT_NE(view, nullptr);
-    auto window = openProfiler<StarProfilerProcessV2>(*view);
+    auto window = openProfiler<StarProfilerProcess>(*view);
     window->ui().radiusValue->setValue(64);
     EXPECT_EQ(window->ui().radiusValue->value(), 32);
     EXPECT_EQ(window->settings().radius, 32);
     EXPECT_EQ(window->ui().radiusSlider->maximum(), 32);
 }
 
-/// The second layout with its detection work reachable.
-class ExposedSecondProfiler final : public StarProfilerProcessV2
+/// The profiler with its detection work reachable.
+class ExposedProfiler final : public StarProfilerProcess
 {
 public:
-    using StarProfilerProcessV2::detectionWork;
-    using StarProfilerProcessV2::StarProfilerProcessV2;
+    using StarProfilerProcess::detectionWork;
+    using StarProfilerProcess::StarProfilerProcess;
 };
 
 // A catalog directory that is not ready, a chunk its manifest lists being missing, is not opened: the stars are placed
 // and matched against nothing, and the detection reports no catalog failure.
-TEST_F(SecondProfilerWindowTest, AnUnreadyCatalogIsNotOpened)
+TEST_F(ProfilerWindowTest, AnUnreadyCatalogIsNotOpened)
 {
     InstalledCatalog catalog(context());
     ASSERT_TRUE(catalog.install(field()));
     ASSERT_TRUE(QFile::remove(QDir(catalog.directory()).filePath(QStringLiteral("gaia_dr3_chunk_00.ansp"))));
     ViewHandle view = this->target();
     ASSERT_NE(view, nullptr);
-    ExposedSecondProfiler window(view.get());
+    ExposedProfiler window(view.get());
     const profiler::StarProfileWork work = window.detectionWork();
     an::Result<an::ui::ExecutionScope> scope = an::ui::ExecutionScope::admit(
         session(), an::ui::ExecutionRequest{.purpose = an::consumer::OperationPurpose::Apply},
@@ -1270,26 +1233,36 @@ TEST_F(SecondProfilerWindowTest, AnUnreadyCatalogIsNotOpened)
 }
 
 // An image without a solution is profiled without world coordinates: its table shows "-" and nothing is matched.
-TEST_F(SecondProfilerWindowTest, AnUnsolvedImageIsProfiledWithoutWorldCoordinates)
+TEST_F(ProfilerWindowTest, AnUnsolvedImageIsProfiledWithoutWorldCoordinates)
 {
     ViewHandle view = fieldView<float>(session(), field(), fieldMetadata(field(), false));
     ASSERT_NE(view, nullptr);
-    auto window = openProfiler<StarProfilerProcessV2>(*view);
+    auto window = openProfiler<StarProfilerProcess>(*view);
     ASSERT_TRUE(detectAndSettle(*window));
     ASSERT_FALSE(heldStars(*window).empty());
     EXPECT_TRUE(window->enrichment().empty());
     EXPECT_EQ(cellText(*window->ui().tableWidget, 0, 5), QStringLiteral("-"));
     EXPECT_EQ(cellText(*window->ui().tableWidget, 0, 6), QStringLiteral("-"));
+    // Its widths are in pixels only, and no zero point or limit is fitted.
+    const auto* grid =
+        dynamic_cast<const an::ui::AnReadoutGrid*>(window->findChild<QWidget*>(QStringLiteral("fieldSummary")));
+    ASSERT_NE(grid, nullptr);
+    const QStringList values = summaryValues(*grid);
+    ASSERT_EQ(values.size(), 8);
+    EXPECT_NE(values[1], QStringLiteral("-"));
+    EXPECT_EQ(values[2], QStringLiteral("-"));
+    EXPECT_EQ(values[6], QStringLiteral("-"));
+    EXPECT_EQ(values[7], QStringLiteral("-"));
 }
 
-// The second layout finds a colour image's stars in its green channel, or in its lightness when asked, and a Moffat
+// The profiler finds a colour image's stars in its green channel, or in its lightness when asked, and a Moffat
 // profile's stars carry their exponent.
-TEST_F(SecondProfilerWindowTest, AColourImagesStarsAreFoundInItsGreenOrItsLightness)
+TEST_F(ProfilerWindowTest, AColourImagesStarsAreFoundInItsGreenOrItsLightness)
 {
     const StarField colour = makeStarField(320u, 240u, 3u);
     ViewHandle view = fieldView<float>(session(), colour, fieldMetadata(colour));
     ASSERT_NE(view, nullptr);
-    auto window = openProfiler<StarProfilerProcessV2>(*view);
+    auto window = openProfiler<StarProfilerProcess>(*view);
     ASSERT_TRUE(detectAndSettle(*window));
     an::ui::StarList stars = heldStars(*window);
     EXPECT_EQ(plantedStarsFound(colour, stars, 0.1), colour.stars.size());

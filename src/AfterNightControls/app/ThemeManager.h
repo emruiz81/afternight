@@ -18,7 +18,6 @@
 #include "theme/AnDesignTokens.h"
 
 class ImageViewControlManager;
-class MainDashboard;
 class QToolButton;
 class TopLevelProcessBaseControl;
 
@@ -230,6 +229,101 @@ inline QString themeSurfaceTintFamilyId(const ThemeSurfaceTintFamily family)
     }
 }
 
+/// The tint strength a setting names: `off`, `subtle`, `balanced` or `strong`, in any case; anything else is Balanced.
+inline ThemeTintStrength resolveThemeTintStrength(const QString& strengthId)
+{
+    const QString normalizedStrengthId = strengthId.trimmed().toLower();
+
+    if (normalizedStrengthId == QStringLiteral("off"))
+    {
+        return ThemeTintStrength::Off;
+    }
+
+    if (normalizedStrengthId == QStringLiteral("subtle"))
+    {
+        return ThemeTintStrength::Subtle;
+    }
+
+    if (normalizedStrengthId == QStringLiteral("strong"))
+    {
+        return ThemeTintStrength::Strong;
+    }
+
+    return ThemeTintStrength::Balanced;
+}
+
+/// The setting's value for a tint strength.
+inline QString themeTintStrengthId(const ThemeTintStrength strength)
+{
+    switch (strength)
+    {
+    case ThemeTintStrength::Off:
+        return QStringLiteral("off");
+    case ThemeTintStrength::Subtle:
+        return QStringLiteral("subtle");
+    case ThemeTintStrength::Strong:
+        return QStringLiteral("strong");
+    case ThemeTintStrength::Balanced:
+    default:
+        return QStringLiteral("balanced");
+    }
+}
+
+/// The density a setting names: `compact` or `comfortable`, in any case; anything else is Compact.
+inline ThemeDensity resolveThemeDensity(const QString& densityId)
+{
+    if (densityId.trimmed().toLower() == QStringLiteral("comfortable"))
+    {
+        return ThemeDensity::Comfortable;
+    }
+
+    return ThemeDensity::Compact;
+}
+
+/// The setting's value for a density.
+inline QString themeDensityId(const ThemeDensity density)
+{
+    return density == ThemeDensity::Comfortable ? QStringLiteral("comfortable") : QStringLiteral("compact");
+}
+
+/// The setting's value for a colour preset.
+inline QString themePresetId(const ThemePreset preset)
+{
+    switch (preset)
+    {
+    case ThemePreset::SlateBlue:
+        return QStringLiteral("slate");
+    case ThemePreset::Observatory:
+        return QStringLiteral("observatory");
+    case ThemePreset::DeepSea:
+        return QStringLiteral("deepsea");
+    case ThemePreset::Graphite:
+        return QStringLiteral("graphite");
+    case ThemePreset::Nebula:
+        return QStringLiteral("nebula");
+    case ThemePreset::Aurora:
+        return QStringLiteral("aurora");
+    case ThemePreset::Custom:
+    default:
+        return QStringLiteral("custom");
+    }
+}
+
+/// The colour preset a setting names, in any case; anything else is Custom.
+inline ThemePreset resolveThemePreset(const QString& presetId)
+{
+    const QString normalizedPresetId = presetId.trimmed().toLower();
+    for (const ThemePreset preset : {ThemePreset::SlateBlue, ThemePreset::Observatory, ThemePreset::DeepSea,
+                                     ThemePreset::Graphite, ThemePreset::Nebula, ThemePreset::Aurora})
+    {
+        if (normalizedPresetId == themePresetId(preset))
+        {
+            return preset;
+        }
+    }
+    return ThemePreset::Custom;
+}
+
 inline std::pair<QColor, QColor> iconPaletteForTheme(const bool darkMode)
 {
     const auto& colors = darkMode ? resolvedDarkTokens().colors : resolvedLightTokens().colors;
@@ -268,13 +362,13 @@ public:
         std::function<void()> setActionIcons;
 
         // Cascade dependencies
-        MainDashboard** mainDashboard = nullptr;
         QToolButton** toolbarLockLayout = nullptr;
-        std::atomic_bool* isLayoutLocked = nullptr;
+        std::function<bool()> isLayoutLocked;
         ImageViewControlManager* imageViewControlManager = nullptr;
         KDDockWidgets::QtWidgets::MainWindow** dockMainWindow = nullptr;
-        std::mutex* openProcessesMutex = nullptr;
-        std::set<TopLevelProcessBaseControl*>* openProcesses = nullptr;
+        /// Visits each open process window, under the lock of whatever holds them; the visit may not open or close
+        /// one.
+        std::function<void(const std::function<void(TopLevelProcessBaseControl*)>&)> forEachOpenProcess;
         QWidget* mainWindow = nullptr;
         std::function<QIcon(const std::string&)> iconProvider;
     };

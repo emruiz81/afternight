@@ -313,10 +313,16 @@ class RepositoryCase(unittest.TestCase):
         # A check whose trees had all been renamed would pass the case above by finding nothing at
         # all, which is the way a green check goes quiet.
         found = process_state.scan_source(process_state.REPO_ROOT)
-        self.assertGreaterEqual(len(found), 20, 'the scanned trees reached almost nothing')
+        self.assertGreaterEqual(len(found), 10, 'the scanned trees reached almost nothing')
 
     def test_every_declaration_names_a_file_that_exists(self):
         for datum in process_state.declared_for(process_state.present_trees(process_state.REPO_ROOT)):
+            self.assertTrue((process_state.REPO_ROOT / datum.path).is_file(), datum.path)
+
+    def test_a_library_that_left_the_repository_left_the_table(self):
+        # The leniency for an absent tree is for a library a procedure removes with its entries, not for one that went
+        # and left them: a declaration of a file that is gone reads as a reason kept for nothing.
+        for datum in process_state.DECLARED:
             self.assertTrue((process_state.REPO_ROOT / datum.path).is_file(), datum.path)
 
     def test_every_declaration_carries_a_reason(self):

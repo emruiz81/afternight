@@ -1312,6 +1312,236 @@ TEST(ExtensionManagerTest, ProtocolBackendPackageValidatorRejectsNativeUiModuleI
         << describeValidationIssues(validation.issues);
 }
 
+namespace
+{
+
+/// A protocol package under another licence whose process states `interface` and whose module's text is `source`.
+std::filesystem::path protocolPanelPackage(const std::filesystem::path& root, const std::string& name,
+                                           const std::string& interface_word, const std::string& source)
+{
+    const std::filesystem::path package_root = createExtensionPackage(root, name,
+                                                                      R"json({
+          "id": ")json" + name + R"json(",
+          "name": "Protocol Panel",
+          "version": "1.0.0",
+          "type": "python",
+          "entry_point": "panel_ext",
+          "process_class": "PanelExtension",
+          "category": "filters",
+          "license": "MIT",
+          "launch_mode": "single_image",
+          "sdk_backend": "protocol",
+          "capabilities": {
+            "interface": ")json" + interface_word + R"json(",
+            "preview": true
+          },
+          "package_format_version": 1,
+          "protocol_version": 1,
+          "sdk_version": 1
+        })json");
+    writeTextFile(package_root / "panel_ext.py", source);
+    return package_root;
+}
+
+} // namespace
+
+// A protocol package describes its panel with the protocol side of the SDK alone and is accepted under any licence.
+TEST(ExtensionManagerTest, AProtocolPackageWhosePanelTheApplicationDrawsIsAcceptedUnderAnyLicence)
+{
+    ScopedTempDirectory temp_dir;
+    const auto package_root = protocolPanelPackage(
+        temp_dir.path(), "mit_protocol_panel", "panel",
+        "import afternight.ui_protocol as ui\n"
+        "from afternight.lite import LiteProcessExtension\n"
+        "class PanelExtension(LiteProcessExtension):\n"
+        "    def get_params(self):\n"
+        "        return [ui.process_window_meta(), {'id': 'gain', 'type': 'float', 'default': 1.0}]\n");
+
+    an::ui::extensions::ExtensionPackageValidationOptions options;
+    options.source = ExtensionPackageSource::User;
+    options.context = defaultContext();
+    const auto validation = an::ui::extensions::validate_extension_package_root(package_root, options);
+
+    EXPECT_TRUE(validation.valid) << describeValidationIssues(validation.issues);
+}
+
+// A protocol package with a panel that imports the native interface module is still refused: the panel's calls are the
+// protocol side's.
+TEST(ExtensionManagerTest, AProtocolPanelPackageThatImportsTheNativeInterfaceModuleIsStillRefused)
+{
+    ScopedTempDirectory temp_dir;
+    const auto package_root =
+        protocolPanelPackage(temp_dir.path(), "native_import_protocol_panel", "panel",
+                             "from afternight.ui import process_window_meta\nclass PanelExtension: pass\n");
+
+    an::ui::extensions::ExtensionPackageValidationOptions options;
+    options.source = ExtensionPackageSource::User;
+    options.context = defaultContext();
+    const auto validation = an::ui::extensions::validate_extension_package_root(package_root, options);
+
+    EXPECT_FALSE(validation.valid);
+    EXPECT_TRUE(
+        hasValidationIssue(validation, "protocol_backend_native_ui_import", ExtensionPackageValidationSeverity::Error))
+        << describeValidationIssues(validation.issues);
+}
+
+// `capabilities.interface` is read: `panel`, `window` and `none`, each by its word; a manifest that states none leaves
+// it to the parameters read when the package is found.
+TEST(ExtensionManagerTest, CapabilitiesInterfaceIsReadAsPanelWindowOrNone)
+{
+    using an::ui::extensions::ExtensionInterface;
+    ScopedTempDirectory temp_dir;
+    for (const auto& [word, expected] : {std::pair{std::string("panel"), ExtensionInterface::Panel},
+                                         std::pair{std::string("window"), ExtensionInterface::Window},
+                                         std::pair{std::string("none"), ExtensionInterface::None}})
+    {
+        SCOPED_TRACE(word);
+        const auto package_root =
+            protocolPanelPackage(temp_dir.path(), "interface_" + word, word, "class PanelExtension: pass\n");
+        const auto result = an::ui::extensions::load_extension_manifest_file(
+            package_root / "extension.json", ExtensionPackageSource::User, defaultContext());
+        ASSERT_EQ(result.status, ExtensionLoadStatus::Ready) << result.diagnostic;
+        ASSERT_TRUE(result.manifest.has_value());
+        ASSERT_EQ(result.manifest->processes.size(), 1u);
+        EXPECT_EQ(result.manifest->processes.front().capabilities.interface_kind, expected);
+        EXPECT_EQ(an::ui::extensions::extensionInterfaceName(expected), word);
+        EXPECT_EQ(an::ui::extensions::extensionInterfaceFromName(word), expected);
+    }
+
+    const auto absent = createExtensionPackage(temp_dir.path(), "interface_absent", R"json({
+          "id": "interface_absent",
+          "name": "Interface Absent",
+          "version": "1.0.0",
+          "type": "python",
+          "entry_point": "absent_ext",
+          "process_class": "AbsentExtension",
+          "category": "filters",
+          "launch_mode": "single_image",
+          "sdk_backend": "runtime",
+          "package_format_version": 1,
+          "protocol_version": 1,
+          "sdk_version": 1
+        })json");
+    writeTextFile(absent / "absent_ext.py", "class AbsentExtension: pass\n");
+    const auto read = an::ui::extensions::load_extension_manifest_file(absent / "extension.json",
+                                                                       ExtensionPackageSource::User, defaultContext());
+    ASSERT_EQ(read.status, ExtensionLoadStatus::Ready) << read.diagnostic;
+    EXPECT_FALSE(read.manifest->processes.front().capabilities.interface_kind.has_value());
+}
+
+// A word `capabilities.interface` does not know is refused by name, and so is a value that is no word at all.
+TEST(ExtensionManagerTest, ACapabilitiesInterfaceOfAnotherWordIsRefusedByName)
+{
+    ScopedTempDirectory temp_dir;
+    const auto package_root =
+        protocolPanelPackage(temp_dir.path(), "interface_dialog", "dialog", "class PanelExtension: pass\n");
+    const auto result = an::ui::extensions::load_extension_manifest_file(
+        package_root / "extension.json", ExtensionPackageSource::User, defaultContext());
+    EXPECT_EQ(result.status, ExtensionLoadStatus::Invalid);
+    EXPECT_NE(result.diagnostic.find("capabilities.interface must be one of panel, window and none"), std::string::npos)
+        << result.diagnostic;
+    EXPECT_NE(result.diagnostic.find("'dialog'"), std::string::npos) << result.diagnostic;
+    EXPECT_FALSE(an::ui::extensions::extensionInterfaceFromName("Panel").has_value()) << "the words are exact";
+
+    const auto numeric = createExtensionPackage(temp_dir.path(), "interface_numeric", R"json({
+          "id": "interface_numeric",
+          "name": "Interface Numeric",
+          "version": "1.0.0",
+          "type": "python",
+          "entry_point": "numeric_ext",
+          "process_class": "NumericExtension",
+          "category": "filters",
+          "launch_mode": "single_image",
+          "sdk_backend": "protocol",
+          "capabilities": {"interface": 1},
+          "package_format_version": 1,
+          "protocol_version": 1,
+          "sdk_version": 1
+        })json");
+    writeTextFile(numeric / "numeric_ext.py", "class NumericExtension: pass\n");
+    const auto refused = an::ui::extensions::load_extension_manifest_file(
+        numeric / "extension.json", ExtensionPackageSource::User, defaultContext());
+    EXPECT_EQ(refused.status, ExtensionLoadStatus::Invalid);
+    EXPECT_NE(refused.diagnostic.find("capabilities.interface must be one of panel, window and none"),
+              std::string::npos)
+        << refused.diagnostic;
+}
+
+// Absent from the manifest, the interface is what the parameters read when the package was found say: a runtime
+// extension's list - every one is written for the native process window - and a protocol one's that states the
+// window's look mean a panel; a protocol list without it, or no list at all, means a window of its own. What the
+// manifest states wins.
+TEST(ExtensionManagerTest, AnAbsentInterfaceIsInferredFromTheParametersKept)
+{
+    using an::ui::extensions::ExtensionInterface;
+    using an::ui::extensions::ExtensionSdkBackend;
+    using an::ui::extensions::resolvedExtensionInterface;
+    const QJsonArray plain{
+        QJsonObject{{QStringLiteral("id"), QStringLiteral("note")}, {QStringLiteral("type"), QStringLiteral("info")}}};
+    QJsonArray native = plain;
+    native.prepend(QJsonObject{{QStringLiteral("id"), QStringLiteral("window_meta")},
+                               {QStringLiteral("type"), QStringLiteral("meta")},
+                               {QStringLiteral("panel_variant"), QStringLiteral("native")}});
+    const an::ui::extensions::ExtensionCapabilities absent;
+
+    EXPECT_EQ(resolvedExtensionInterface(absent, ExtensionSdkBackend::Runtime, &plain), ExtensionInterface::Panel);
+    EXPECT_EQ(resolvedExtensionInterface(absent, ExtensionSdkBackend::Runtime, nullptr), ExtensionInterface::Window);
+    EXPECT_EQ(resolvedExtensionInterface(absent, ExtensionSdkBackend::Protocol, &plain), ExtensionInterface::Window);
+    EXPECT_EQ(resolvedExtensionInterface(absent, ExtensionSdkBackend::Protocol, &native), ExtensionInterface::Panel);
+    EXPECT_EQ(resolvedExtensionInterface(absent, ExtensionSdkBackend::Protocol, nullptr), ExtensionInterface::Window);
+
+    an::ui::extensions::ExtensionCapabilities stated;
+    stated.interface_kind = ExtensionInterface::None;
+    EXPECT_EQ(resolvedExtensionInterface(stated, ExtensionSdkBackend::Runtime, &native), ExtensionInterface::None);
+    stated.interface_kind = ExtensionInterface::Panel;
+    EXPECT_EQ(resolvedExtensionInterface(stated, ExtensionSdkBackend::Protocol, &plain), ExtensionInterface::Panel);
+}
+
+// Whether the application draws a bound process follows its interface: a runtime extension's panel where the shell
+// takes processes into pages, as before; one that states a window of its own or no interface never; a protocol
+// extension's panel in every shell, since its host has no window to draw it in; never a process whose parameters were
+// not kept, nor a workflow's.
+TEST(ExtensionManagerTest, TheApplicationDrawsAProcessWhoseInterfaceIsAPanel)
+{
+    using an::ui::extensions::ExtensionInterface;
+    an::ui::extensions::ExtensionHostLaunchCoordinator coordinator;
+    bool pages = true;
+    coordinator.setHostsPanels([&pages]() { return pages; });
+
+    an::ui::extensions::ExtensionHostLaunchBinding runtime;
+    runtime.sdk_backend = "runtime";
+    runtime.extension_host_owns_process_window = true;
+    runtime.has_cached_native_param_schema = true;
+    runtime.cached_native_param_schema =
+        QJsonArray{QJsonObject{{QStringLiteral("id"), QStringLiteral("gain")}, {QStringLiteral("type"), "float"}}};
+    EXPECT_EQ(an::ui::extensions::interfaceOf(runtime), ExtensionInterface::Panel);
+    EXPECT_TRUE(coordinator.hostsPanels(runtime));
+    pages = false;
+    EXPECT_FALSE(coordinator.hostsPanels(runtime)) << "a shell with no pages keeps the host's window";
+    pages = true;
+    runtime.process_capabilities.interface_kind = ExtensionInterface::Window;
+    EXPECT_FALSE(coordinator.hostsPanels(runtime)) << "an extension with a window of its own keeps it";
+    runtime.process_capabilities.interface_kind = ExtensionInterface::None;
+    EXPECT_FALSE(coordinator.hostsPanels(runtime));
+
+    an::ui::extensions::ExtensionHostLaunchBinding protocol = runtime;
+    protocol.sdk_backend = "protocol";
+    protocol.extension_host_owns_process_window = false;
+    protocol.process_capabilities.interface_kind.reset();
+    EXPECT_EQ(an::ui::extensions::interfaceOf(protocol), ExtensionInterface::Window)
+        << "a Lite extension's list without the window's look is no panel";
+    EXPECT_FALSE(coordinator.hostsPanels(protocol));
+    protocol.process_capabilities.interface_kind = ExtensionInterface::Panel;
+    EXPECT_TRUE(coordinator.hostsPanels(protocol));
+    pages = false;
+    EXPECT_TRUE(coordinator.hostsPanels(protocol)) << "a protocol extension's panel is drawn in every shell";
+    protocol.has_cached_native_param_schema = false;
+    EXPECT_FALSE(coordinator.hostsPanels(protocol)) << "its parameters were not read when its package was found";
+    protocol.has_cached_native_param_schema = true;
+    protocol.launch_mode = an::ui::extensions::ExtensionLaunchMode::Workflow;
+    EXPECT_FALSE(coordinator.hostsPanels(protocol));
+}
+
 // A manifest that does not mark itself for development only is not.
 TEST(ExtensionManagerTest, DevelopmentOnlyManifestMarkerDefaultsToFalse)
 {
@@ -4241,6 +4471,78 @@ TEST(ExtensionManagerTest, RepositoryBrowseEntriesSelectRuntimeAssetAndUpdateSta
     EXPECT_EQ(entries.front().installed_source, ExtensionPackageSource::Repository);
 }
 
+// A browse entry of an installed package says the backend its host runs and who draws each process, resolved as a
+// launch resolves it: what the manifest states, else a panel for a list of parameters kept when the package was found,
+// else a window of its own. One not installed says neither.
+TEST(ExtensionManagerTest, RepositoryBrowseEntriesSayHowAnInstalledPackageRunsAndWhoDrawsEachProcess)
+{
+    an::ui::extensions::ExtensionRepositoryReleaseAsset asset;
+    asset.name = "drawn-1.0.0-linux.tar.zst";
+    asset.download_url = "archives/" + asset.name;
+    asset.package_hash_sha256 = std::string(64, 'a');
+    asset.runtime_targets = {"linux-clang-x86_64"};
+    asset.signature_state = ExtensionPackageSignatureState::Unsigned;
+    an::ui::extensions::ExtensionRepositoryRelease release;
+    release.version = "1.0.0";
+    release.runtime_targets = {"linux-clang-x86_64"};
+    release.sdk_backend = "protocol";
+    release.assets = {asset};
+    an::ui::extensions::ExtensionRepositoryPackage drawn;
+    drawn.id = "drawn";
+    drawn.name = "Drawn";
+    drawn.latest_version = "1.0.0";
+    drawn.releases = {release};
+    an::ui::extensions::ExtensionRepositoryPackage absent = drawn;
+    absent.id = "absent";
+    absent.name = "Absent";
+    an::ui::extensions::ExtensionRepositoryIndex index;
+    index.packages = {drawn, absent};
+
+    an::ui::extensions::ExtensionManifest manifest;
+    manifest.id = "drawn";
+    manifest.version = "1.0.0";
+    manifest.sdk_backend = an::ui::extensions::ExtensionSdkBackend::Runtime;
+    const auto process = [](const std::string& name, const std::string& class_name) {
+        an::ui::extensions::ExtensionProcessManifest made;
+        made.display_name = name;
+        made.class_name = class_name;
+        return made;
+    };
+    manifest.processes = {process("Panel", "PanelProcess"), process("Stated", "StatedProcess"),
+                          process("Unlisted", "UnlistedProcess")};
+    manifest.processes[1].capabilities.interface_kind = an::ui::extensions::ExtensionInterface::None;
+    an::ui::extensions::ExtensionLoadResult installed;
+    installed.status = ExtensionLoadStatus::Ready;
+    installed.source = ExtensionPackageSource::Repository;
+    installed.manifest = manifest;
+    an::ui::extensions::ExtensionSettingsSchemaSnapshot kept;
+    kept.state = an::ui::extensions::ExtensionSettingsSchemaState::Ready;
+    kept.process_params_schemas["PanelProcess"] =
+        QJsonArray{QJsonObject{{QStringLiteral("type"), QStringLiteral("int")}}};
+    kept.process_params_schemas["StatedProcess"] = QJsonArray{};
+    installed.settings_schema = kept;
+
+    an::ui::extensions::ExtensionRepositoryBrowseOptions options;
+    options.context = defaultContext();
+    options.context.runtime_target = "linux-clang-x86_64";
+    const auto entries = an::ui::extensions::build_extension_repository_browse_entries(index, {installed}, options);
+    ASSERT_EQ(entries.size(), 2u);
+
+    const auto& installed_entry = entries[0].id == "drawn" ? entries[0] : entries[1];
+    EXPECT_EQ(installed_entry.release_sdk_backend, "protocol") << "the release's, as the repository states it";
+    EXPECT_EQ(installed_entry.installed_sdk_backend, "runtime") << "the installed manifest's";
+    using an::ui::extensions::ExtensionInterface;
+    using an::ui::extensions::ExtensionProcessInterface;
+    EXPECT_EQ(installed_entry.installed_process_interfaces,
+              (std::vector<ExtensionProcessInterface>{{"Panel", ExtensionInterface::Panel},
+                                                      {"Stated", ExtensionInterface::None},
+                                                      {"Unlisted", ExtensionInterface::Window}}));
+
+    const auto& absent_entry = entries[0].id == "absent" ? entries[0] : entries[1];
+    EXPECT_TRUE(absent_entry.installed_sdk_backend.empty());
+    EXPECT_TRUE(absent_entry.installed_process_interfaces.empty());
+}
+
 // A browse entry says where an installed copy of the package came from.
 TEST(ExtensionManagerTest, RepositoryBrowseEntriesDistinguishInstalledPackageSources)
 {
@@ -6430,6 +6732,60 @@ TEST(ExtensionManagerTest, VeraLuxRepositoryPackageInstallsProvisionsAndCachesPe
     EXPECT_NE(registry.find("veralux.silentium"), nullptr);
     EXPECT_NE(registry.find("veralux.starcomposer"), nullptr);
     EXPECT_NE(registry.find("veralux.vectra"), nullptr);
+    registry.clear();
+}
+
+// A contributed process whose id is one the registry already holds - a process of the application's - is refused by the
+// registry, and the process there stays as it was: the entry has no descriptor of its own to bind a launcher to or to
+// remember starting facts for. An entry whose id is free has its own.
+TEST(ExtensionManagerTest, AContributionWhoseIdIsTakenHasNoDescriptorOfItsOwn)
+{
+    const an::tests::processes::shared::RegistrySnapshot registrySnapshot;
+    ProcessRegistry& registry = ProcessRegistry::instance();
+    registry.clear();
+    an::ui::process_registry::ProcessDescriptor application;
+    application.id = "tools.curves";
+    application.display_name = "Curves";
+    application.category = "filters";
+    application.action_object_name = "actionCurvesOfTheApplication";
+    ASSERT_TRUE(registry.registerProcess(application));
+
+    an::ui::extensions::ExtensionManifest manifest;
+    manifest.id = "tools";
+    manifest.name = "Tools";
+    an::ui::extensions::ExtensionProcessManifest runner;
+    runner.id_suffix = "runner";
+    runner.id = "tools.runner";
+    runner.class_name = "Runner";
+    runner.display_name = "Runner";
+    runner.process_name = "Runner";
+    runner.category = "filters";
+    runner.action_object_name = an::ui::extensions::default_extension_action_object_name("tools", "runner");
+    manifest.processes.push_back(runner);
+    an::ui::extensions::ContributedProcessEntry taken;
+    taken.id_suffix = "curves";
+    taken.display_name = "Curves Script";
+    an::ui::extensions::ContributedProcessEntry unclaimed;
+    unclaimed.id_suffix = "tone";
+    unclaimed.display_name = "Tone";
+    an::ui::extensions::ExtensionLoadResult result;
+    result.status = an::ui::extensions::ExtensionLoadStatus::Ready;
+    result.manifest = manifest;
+    result.contributed_processes = {taken, unclaimed};
+    ExtensionManager().registerDiscoveredProcesses({result}, registry);
+
+    const an::ui::process_registry::ProcessDescriptor* const there = registry.find("tools.curves");
+    ASSERT_NE(there, nullptr);
+    EXPECT_EQ(there->display_name, "Curves") << "the contribution took the application's process";
+    EXPECT_FALSE(there->is_contributed_process);
+    EXPECT_EQ(an::ui::extensions::contributedDescriptorOf(registry, manifest, taken), nullptr)
+        << "an entry the registry refused is given the application's process to bind";
+    an::ui::process_registry::ProcessDescriptor* const own =
+        an::ui::extensions::contributedDescriptorOf(registry, manifest, unclaimed);
+    ASSERT_NE(own, nullptr);
+    EXPECT_EQ(own->id, "tools.tone");
+    EXPECT_TRUE(own->is_contributed_process);
+    EXPECT_EQ(own->extension_id, "tools");
     registry.clear();
 }
 
@@ -10351,4 +10707,292 @@ TEST(ExtensionManagerTest, DeployedBundledExtensionRootDiscoversReferenceDemoExt
     EXPECT_FALSE(standalone_preview_it->manifest->processes.front().capabilities.masks_output);
     EXPECT_TRUE(standalone_preview_it->manifest->processes.front().capabilities.weights_input);
     EXPECT_EQ(standalone_preview_it->manifest->processes.front().capabilities.ui, "auto");
+}
+
+// ---- The processes an extension contributed, kept and registered
+
+namespace
+{
+
+using an::tests::processes::framework::InMemorySettings;
+
+/// A package of two processes, the runner a filter and the batch a colour process, under a version and a backend.
+std::string scriptsManifest(const std::string& version = "1.0.0", const std::string& backend = "protocol",
+                            const std::string& batch_action = {})
+{
+    const std::string batch_action_field =
+        batch_action.empty() ? std::string() : ", \"action_object_name\": \"" + batch_action + "\"";
+    return R"json({
+      "id": "an.test.scripts",
+      "name": "Script Runner",
+      "version": ")json" +
+           version + R"json(",
+      "type": "python",
+      "entry_point": "scripts.entry",
+      "category": "filters",
+      "launch_mode": "single_image",
+      "package_format_version": 1,
+      "protocol_version": 1,
+      "sdk_version": 1,
+      "sdk_backend": ")json" +
+           backend + R"json(",
+      "processes": [
+        {"id_suffix": "runner", "class": "Runner", "display_name": "Run Script"},
+        {"id_suffix": "batch", "class": "Batch", "display_name": "Batch Scripts", "category": "color")json" +
+           batch_action_field + R"json(}
+      ]
+    })json";
+}
+
+an::ui::extensions::ContributedProcessEntry contributedEntry(std::string id_suffix, std::string display_name,
+                                                             std::string group = {}, std::string category = {},
+                                                             std::string host_process = {})
+{
+    an::ui::extensions::ContributedProcessEntry entry;
+    entry.id_suffix = std::move(id_suffix);
+    entry.display_name = std::move(display_name);
+    entry.group = std::move(group);
+    entry.category = std::move(category);
+    entry.host_process = std::move(host_process);
+    return entry;
+}
+
+/// The two entries the cases keep: one in a group and a category of its own, one run by the batch.
+std::vector<an::ui::extensions::ContributedProcessEntry> twoEntries()
+{
+    auto tone = contributedEntry("m42", "M42 Tone", "Nebulae", "tone_brightness");
+    tone.summary = "Brings out the faint arms";
+    return {tone, contributedEntry("stars", "Star Fix", {}, {}, "batch")};
+}
+
+an::ui::extensions::ExtensionLoadResult loadScripts(const std::filesystem::path& package_root)
+{
+    return an::ui::extensions::load_extension_manifest_file(package_root / "extension.json",
+                                                            ExtensionPackageSource::User, defaultContext());
+}
+
+std::vector<an::ui::extensions::ContributedProcessEntry> keptOf(an::ui::extensions::ExtensionSdkService& sdk,
+                                                                const std::string& extension_id)
+{
+    std::vector<an::ui::extensions::ContributedProcessEntry> entries;
+    std::string error;
+    EXPECT_TRUE(sdk.keptContributedProcesses(extension_id, &entries, &error)) << error;
+    return entries;
+}
+
+} // namespace
+
+// A list the application kept is registered as the packages are found at start, with no host started: each entry a
+// descriptor of its own after every manifest's processes, named, grouped and summarized as it was stated, in its
+// category or its host process's.
+TEST(ContributedProcesses, AKeptListIsRegisteredAtDiscoveryWithNoHostStarted)
+{
+    ScopedTempDirectory temp_dir;
+    const auto package_root = createExtensionPackage(temp_dir.path(), "scripts", scriptsManifest());
+    InMemorySettings settings_store;
+    an::ui::extensions::ExtensionSdkService sdk(&settings_store.repository());
+    std::string error;
+    ASSERT_TRUE(sdk.keepContributedProcesses("an.test.scripts", twoEntries(), &error)) << error;
+
+    std::vector<an::ui::extensions::ExtensionLoadResult> discovered{loadScripts(package_root)};
+    ASSERT_TRUE(discovered.front().manifest.has_value()) << discovered.front().diagnostic;
+    EXPECT_EQ(discovered.front().declared_id, "an.test.scripts");
+    sdk.attachContributedProcesses(&discovered);
+    ASSERT_EQ(discovered.front().contributed_processes, twoEntries());
+
+    const an::tests::processes::shared::RegistrySnapshot registrySnapshot;
+    ProcessRegistry& registry = ProcessRegistry::instance();
+    registry.clear();
+    ExtensionManager().registerDiscoveredProcesses(discovered, registry);
+
+    const auto* const tone = registry.find("an.test.scripts.m42");
+    ASSERT_NE(tone, nullptr);
+    EXPECT_EQ(tone->display_name, "M42 Tone");
+    EXPECT_EQ(tone->process_name, "M42 Tone");
+    EXPECT_EQ(tone->category, "tone_brightness");
+    EXPECT_EQ(tone->extension_group, "Nebulae");
+    EXPECT_EQ(tone->summary, "Brings out the faint arms");
+    EXPECT_TRUE(tone->is_extension_process);
+    EXPECT_TRUE(tone->is_contributed_process);
+    EXPECT_EQ(tone->extension_id, "an.test.scripts");
+
+    const auto* const stars = registry.find("an.test.scripts.stars");
+    ASSERT_NE(stars, nullptr);
+    EXPECT_EQ(stars->category, "color") << "an entry stating no category is in its host process's";
+    EXPECT_TRUE(stars->extension_group.empty());
+
+    const auto* const runner = registry.find("an.test.scripts.runner");
+    ASSERT_NE(runner, nullptr);
+    EXPECT_FALSE(runner->is_contributed_process);
+    const auto& all = registry.all();
+    const auto indexOf = [&all](const std::string& id) {
+        return std::find_if(all.begin(), all.end(), [&id](const auto& descriptor) { return descriptor.id == id; }) -
+               all.begin();
+    };
+    EXPECT_LT(indexOf("an.test.scripts.batch"), indexOf("an.test.scripts.m42"));
+    EXPECT_LT(indexOf("an.test.scripts.m42"), indexOf("an.test.scripts.stars"));
+
+    // A package found with no list kept registers its manifest's processes alone.
+    ASSERT_TRUE(sdk.keepContributedProcesses("an.test.scripts", {}, &error)) << error;
+    sdk.attachContributedProcesses(&discovered);
+    ExtensionManager().registerDiscoveredProcesses(discovered, registry);
+    EXPECT_EQ(registry.find("an.test.scripts.m42"), nullptr);
+    EXPECT_NE(registry.find("an.test.scripts.runner"), nullptr);
+    registry.clear();
+}
+
+// An entry stands as its extension does: one that cannot run is registered disabled, saying why, as its manifest's
+// processes are.
+TEST(ContributedProcesses, AnEntrysDescriptorCarriesItsExtensionsAvailabilityAndReason)
+{
+    ScopedTempDirectory temp_dir;
+    const auto package_root = createExtensionPackage(temp_dir.path(), "scripts", scriptsManifest("1.0.0", "rpc"));
+    InMemorySettings settings_store;
+    an::ui::extensions::ExtensionSdkService sdk(&settings_store.repository());
+    std::string error;
+    ASSERT_TRUE(sdk.keepContributedProcesses("an.test.scripts", twoEntries(), &error)) << error;
+    std::vector<an::ui::extensions::ExtensionLoadResult> discovered{loadScripts(package_root)};
+    sdk.attachContributedProcesses(&discovered);
+
+    const an::tests::processes::shared::RegistrySnapshot registrySnapshot;
+    ProcessRegistry& registry = ProcessRegistry::instance();
+    registry.clear();
+    ExtensionManager().registerDiscoveredProcesses(discovered, registry);
+
+    const auto* const runner = registry.find("an.test.scripts.runner");
+    const auto* const tone = registry.find("an.test.scripts.m42");
+    ASSERT_NE(runner, nullptr);
+    ASSERT_NE(tone, nullptr);
+    EXPECT_EQ(runner->availability, ProcessAvailability::Incompatible);
+    EXPECT_EQ(tone->availability, runner->availability);
+    EXPECT_EQ(tone->availability_reason, runner->availability_reason);
+    EXPECT_NE(tone->availability_reason.find("rpc SDK backend"), std::string::npos);
+    registry.clear();
+}
+
+// An entry's action is its own, named for the entry, never a catalogue action a manifest process took; an entry whose
+// action a manifest process names is refused.
+TEST(ContributedProcesses, AnEntryNeverTakesACatalogueActionsPlace)
+{
+    ScopedTempDirectory temp_dir;
+    const auto package_root = createExtensionPackage(temp_dir.path(), "scripts",
+                                                     scriptsManifest("1.0.0", "protocol", "actionHistogramTransform"));
+    InMemorySettings settings_store;
+    an::ui::extensions::ExtensionSdkService sdk(&settings_store.repository());
+    std::string error;
+    ASSERT_TRUE(sdk.keepContributedProcesses("an.test.scripts",
+                                             {contributedEntry("histogram", "Histogram", {}, {}, "batch")}, &error))
+        << error;
+    std::vector<an::ui::extensions::ExtensionLoadResult> discovered{loadScripts(package_root)};
+    sdk.attachContributedProcesses(&discovered);
+
+    const an::tests::processes::shared::RegistrySnapshot registrySnapshot;
+    ProcessRegistry& registry = ProcessRegistry::instance();
+    registry.clear();
+    ExtensionManager().registerDiscoveredProcesses(discovered, registry);
+    const auto* const batch = registry.find("an.test.scripts.batch");
+    const auto* const entry = registry.find("an.test.scripts.histogram");
+    ASSERT_NE(batch, nullptr);
+    ASSERT_NE(entry, nullptr);
+    EXPECT_EQ(batch->action_object_name, "actionHistogramTransform") << "a manifest process may take one";
+    EXPECT_EQ(entry->action_object_name,
+              an::ui::extensions::default_extension_action_object_name("an.test.scripts", "histogram"));
+    registry.clear();
+
+    // A manifest process naming the action an entry would have leaves the entry none to take.
+    const auto taken = createExtensionPackage(
+        temp_dir.path(), "taken",
+        scriptsManifest("1.0.0", "protocol",
+                        an::ui::extensions::default_extension_action_object_name("an.test.scripts", "mine")));
+    const auto takenResult = loadScripts(taken);
+    ASSERT_TRUE(takenResult.manifest.has_value()) << takenResult.diagnostic;
+    EXPECT_FALSE(an::ui::extensions::validateContributedProcesses(*takenResult.manifest,
+                                                                  {contributedEntry("mine", "Mine")}, &error));
+    EXPECT_NE(error.find("would take the action of the manifest's process 'Batch Scripts'"), std::string::npos)
+        << error;
+}
+
+// The list goes with its extension: a whole discovery that no longer finds the extension forgets it, one that finds it
+// at a new version keeps it, and one with a package whose manifest names no extension forgets nothing.
+TEST(ContributedProcesses, RemovingTheExtensionRemovesItsListAndAnUpdateKeepsIt)
+{
+    ScopedTempDirectory temp_dir;
+    const auto package_root = createExtensionPackage(temp_dir.path(), "scripts", scriptsManifest());
+    InMemorySettings settings_store;
+    an::ui::extensions::ExtensionSdkService sdk(&settings_store.repository());
+    std::string error;
+    ASSERT_TRUE(sdk.keepContributedProcesses("an.test.scripts", twoEntries(), &error)) << error;
+    ASSERT_TRUE(sdk.keepContributedProcesses("an.test.removed", {contributedEntry("gone", "Gone")}, &error)) << error;
+
+    sdk.forgetContributedProcessesOfRemovedExtensions({loadScripts(package_root)});
+    EXPECT_EQ(keptOf(sdk, "an.test.scripts").size(), 2u);
+    EXPECT_TRUE(keptOf(sdk, "an.test.removed").empty()) << "no package is that extension any more";
+
+    // Updated: the same extension at a new version keeps its list, which is given to it again.
+    writeTextFile(package_root / "extension.json", scriptsManifest("1.1.0"));
+    std::vector<an::ui::extensions::ExtensionLoadResult> updated{loadScripts(package_root)};
+    ASSERT_EQ(updated.front().manifest->version, "1.1.0");
+    sdk.forgetContributedProcessesOfRemovedExtensions(updated);
+    sdk.attachContributedProcesses(&updated);
+    EXPECT_EQ(updated.front().contributed_processes, twoEntries());
+
+    // A package whose manifest cannot be read could be any extension: nothing is forgotten.
+    an::ui::extensions::ExtensionLoadResult unreadable;
+    unreadable.status = ExtensionLoadStatus::Invalid;
+    unreadable.diagnostic = "Failed to read extension.json";
+    sdk.forgetContributedProcessesOfRemovedExtensions({unreadable});
+    EXPECT_EQ(keptOf(sdk, "an.test.scripts").size(), 2u);
+
+    // One refused with its id still stated is that extension, kept.
+    an::ui::extensions::ExtensionLoadResult refused = unreadable;
+    refused.declared_id = "an.test.scripts";
+    sdk.forgetContributedProcessesOfRemovedExtensions({refused});
+    EXPECT_EQ(keptOf(sdk, "an.test.scripts").size(), 2u);
+
+    // Removed: no package names it.
+    sdk.forgetContributedProcessesOfRemovedExtensions({});
+    EXPECT_TRUE(keptOf(sdk, "an.test.scripts").empty());
+    EXPECT_FALSE(
+        settings_store.repository()
+            .selectOptional(an::ui::extensions::ExtensionSdkService::contributedProcessesStorageKey("an.test.scripts"))
+            .has_value());
+}
+
+// The list of an extension that is invalid is kept and not registered; a list the manifest no longer holds after an
+// update - its host process gone - is kept and not given to the package.
+TEST(ContributedProcesses, AListIsKeptButNotRegisteredWhileItsExtensionCannotHoldIt)
+{
+    ScopedTempDirectory temp_dir;
+    const auto package_root = createExtensionPackage(temp_dir.path(), "scripts", scriptsManifest());
+    InMemorySettings settings_store;
+    an::ui::extensions::ExtensionSdkService sdk(&settings_store.repository());
+    std::string error;
+    ASSERT_TRUE(sdk.keepContributedProcesses("an.test.scripts", twoEntries(), &error)) << error;
+
+    std::vector<an::ui::extensions::ExtensionLoadResult> invalid{loadScripts(package_root)};
+    sdk.attachContributedProcesses(&invalid);
+    invalid.front().status = ExtensionLoadStatus::Invalid;
+    const an::tests::processes::shared::RegistrySnapshot registrySnapshot;
+    ProcessRegistry& registry = ProcessRegistry::instance();
+    registry.clear();
+    ExtensionManager().registerDiscoveredProcesses(invalid, registry);
+    EXPECT_EQ(registry.find("an.test.scripts.m42"), nullptr);
+    EXPECT_EQ(keptOf(sdk, "an.test.scripts").size(), 2u);
+
+    // The batch is gone from the manifest: the entry it ran cannot run, and the list is not given.
+    writeTextFile(package_root / "extension.json", R"json({
+      "id": "an.test.scripts", "name": "Script Runner", "version": "2.0.0", "type": "python",
+      "entry_point": "scripts.entry", "category": "filters", "launch_mode": "single_image",
+      "package_format_version": 1, "protocol_version": 1, "sdk_version": 1, "sdk_backend": "protocol",
+      "processes": [{"id_suffix": "runner", "class": "Runner", "display_name": "Run Script"}]
+    })json");
+    std::vector<an::ui::extensions::ExtensionLoadResult> narrowed{loadScripts(package_root)};
+    ASSERT_TRUE(narrowed.front().manifest.has_value()) << narrowed.front().diagnostic;
+    sdk.attachContributedProcesses(&narrowed);
+    EXPECT_TRUE(narrowed.front().contributed_processes.empty());
+    ExtensionManager().registerDiscoveredProcesses(narrowed, registry);
+    EXPECT_EQ(registry.find("an.test.scripts.m42"), nullptr);
+    EXPECT_NE(registry.find("an.test.scripts.runner"), nullptr);
+    EXPECT_EQ(keptOf(sdk, "an.test.scripts").size(), 2u) << "the list stays for the extension to state again";
+    registry.clear();
 }

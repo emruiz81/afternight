@@ -9,13 +9,17 @@ page is the engine's part of them.
 
 | Platform | Toolchain | Project tree | Binaries |
 |---|---|---|---|
-| Windows 11, x86-64 | MSVC (Visual Studio 2026) | `build/vs2026-msvc` | `bin/msvc/<config>` |
+| Windows 11, x86-64 | clang-cl and lld-link (Visual Studio 2026's LLVM) | `build/vs2026-clang` | `bin/clang-cl/<config>` |
 | Ubuntu, x86-64 | Clang | `build/make-linux` | `bin/clang/<config>` |
 
-A second Windows tree, `build/vs2026-clang`, builds the same sources with clang-cl into
-`bin/clang-cl/<config>`. It is non-shipping and exists because it is the one place on Windows that
-catches several classes of defect - an above-floor instruction set, Clang's diagnostics - before a
-Linux build does.
+A second Windows tree, `build/vs2026-msvc`, builds the same sources with the Microsoft compiler into
+`bin/msvc/<config>` when `AFTERNIGHT_TOOLCHAIN=msvc` asks for it; every run of `01` generates both. clang-cl ships
+because it was measured faster - the engine's algorithm groups by about 11% in the geometric mean, the Image
+Integration workflow by about 10%, a clean build of the product and its suites by 16% - and because one compiler
+family on both platforms keeps one set of diagnostics. The dependencies are the Microsoft-built binaries under
+either toolchain. The clang-cl tree states what the ClangCL toolset leaves out: Release link-time optimization of
+the engine (`-flto=thin`, which lld-link completes), no floating-point contraction in any project, and precompiled
+headers built without instantiating templates into them, which a clang-cl defect with Microsoft's `<future>` needs.
 
 Pull requests to `main` run `.github/workflows/ci.yml`: the Linux format check over the complete
 changed C/C++ files under `src/`, and the Windows and Linux builds with every `Test_*` suite. The
@@ -45,7 +49,7 @@ is what a change that touches the product builds.
 Release is the per-change configuration. Debug is built for a change to a public layout, the ABI or
 the build itself.
 
-**After an interrupted MSVC build**, run `build\scripts\msvc\check_msbuild_dependency_tracking.bat
+**After an interrupted build**, run `build\scripts\msvc\check_msbuild_dependency_tracking.bat
 --fix` before trusting the next one. An object compiled against an older revision of a header links
 silently beside the current one, and the symptom - a crash that appears when a struct grows and
 vanishes when it shrinks - looks like a memory defect and is not one. The build scripts run the check
@@ -58,10 +62,9 @@ Each is an environment variable read when the projects are generated, not when t
 | Switch | Default | Effect |
 |---|---|---|
 | `AFTERNIGHT_PYTHON=0` | on | Builds the Python adapter without Python: it reports itself absent and refuses every call |
-| `AFTERNIGHT_GMIC=0` | on | The same for the G'MIC adapter |
 | `AFTERNIGHT_RAWSPEED=0` | on | Builds without the private RawSpeed decoder, leaving LibRaw's own |
 | `AFTERNIGHT_OPENCL=1` | off | Adds the opt-in device backend and its one suite; needs the SDK installed first |
-| `AFTERNIGHT_SANITIZE=address` | off | Instruments the engine, its suites, the benchmark layer and the product's libraries and suites into an object directory of their own, `obj/sanitize-<name>/` |
+| `AFTERNIGHT_SANITIZE=address` | off | Instruments the engine, its suites, the benchmark layer and the product's libraries and suites into an object directory of their own, `obj/sanitize-<name>/`; on Windows the Microsoft compiler's tree alone, which the scripts and tools build and read while the switch is set, whatever `AFTERNIGHT_TOOLCHAIN` names |
 | `AFTERNIGHT_SANITIZE=thread` | off | The thread sanitizer; a Clang arrangement that refuses to generate on Windows |
 | `AFTERNIGHT_FUZZ=1` | off | On Clang, the libFuzzer generation: every library and suite instrumented with coverage counters and the address and undefined-behaviour sanitizers into `obj/sanitize-<name>/` as `fuzzer`, and the fuzz targets linked with libFuzzer; it refuses to be asked for beside `AFTERNIGHT_SANITIZE` |
 
@@ -78,7 +81,7 @@ These are read when the scripts run.
 | `AFTERNIGHT_VCPKG_TRIPLET=x64-windows-release` | `x64-windows` | The triplet `build/scripts/msvc/02-install_msvc_deps.bat` installs the ports into and `build/scripts/msvc/04a-deploy_deps_release.bat` and `build/scripts/msvc/09a-build_afternight_tests_release.bat` deploy from; continuous integration names the release-only one, which has no Debug libraries |
 | `AFTERNIGHT_SKIP_TESTS=<names>` | none | Executables `build/scripts/msvc/run_tests.bat` and `build/scripts/linux/run_tests.sh` leave out, separated by spaces |
 | `AFTERNIGHT_TEST_RESULTS_DIR=<directory>` | none | Where the two runners write each executable's gtest JSON report |
-| `AFTERNIGHT_SKIP_RECORDS=<ids>` | none | Behaviour records `Test_ProcessesSpatial` leaves out, by id and separated by spaces, each noted in its report; the Linux workflow names the one the hosted runners answer differently from the machine that captured it |
+| `AFTERNIGHT_SKIP_RECORDS=<ids>` | none | Behaviour records `Test_ProcessesSpatial` leaves out, by id and separated by spaces, each noted in its report |
 
 Each install script also runs one stage when asked: `02-install_msvc_deps.bat vcpkg` installs the vcpkg ports
 and the private RAW packages and stops, and `02-install_linux_deps.sh system` installs the distribution packages
@@ -95,8 +98,8 @@ the `make-linux` tree - and fails when:
 - a target reaches the engine, through its libraries, its headers or its sources, when its registry
   class excludes it - the engine-neutral benchmark and fixture layers, the Lite host, the protocol and
   platform libraries among them - or reaches more of the product than its rules allow;
-- anything but `Test_EnginePythonAdapter` and `Test_EngineGmicAdapter` links an optional adapter, or the
-  engine links an adapter or the library it adapts;
+- anything but `Test_EnginePythonAdapter` links the optional adapter, or the engine links the adapter or
+  the library it adapts;
 - a target other than the opt-in backend and its suite reaches a GPU SDK;
 - two projects, or two generated trees, write the same binary, symbol file or object directory;
 - a project is compiled at an instruction set above the packaged floor, or leaves implicit fused
@@ -131,7 +134,7 @@ libraries and, on Linux, Qt Test.
 
 ## Formatting and warnings
 
-The engine builds with zero warnings under `/WX` on MSVC and `-Werror` on Clang, in both
-configurations. clang-format 22 is the pinned formatter; `build\scripts\msvc\format_changed.bat` and
+The engine builds with zero warnings under clang-cl's `-Wall` and `/WX` on Windows, under the Microsoft compiler's
+`/W3 /WX` when that tree is built, and under `-Werror` on Linux, in both configurations. clang-format 22 is the pinned formatter; `build\scripts\msvc\format_changed.bat` and
 `build/scripts/format_changed.sh` format the changed lines, and the `check_clang_format` scripts check
 them. Every file this engine owns uses CRLF line endings, except shell scripts that run on Linux.

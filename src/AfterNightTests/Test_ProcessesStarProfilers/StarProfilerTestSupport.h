@@ -2,7 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Ezequiel Ruiz
 
 /// @file
-/// What the star profilers' cases share: star fields whose stars are planted where the case knows, plate-solved, a Gaia
+/// What the star profiler's cases share: star fields whose stars are planted where the case knows, plate-solved, a Gaia
 /// catalog of those stars written as the product installs one, the targets the windows open on, the windows
 /// themselves, and the waiting a case does for a detection, a read or a write to land.
 ///
@@ -13,8 +13,7 @@
 
 #include "Test_ProcessesShared/ProcessesSharedTestSupport.h"
 
-#include "processes/StarProfilerProcessV1.h"
-#include "processes/StarProfilerProcessV2.h"
+#include "processes/StarProfilerProcess.h"
 
 #include <AfterNightEngine/Algorithms/Astrometry/WcsSolution.h>
 #include <AfterNightEngine/Image/ImageMetadata.h>
@@ -49,8 +48,11 @@ struct PlantedStar
     /// Its peak above the sky, as a fraction of full scale.
     double amplitude = 0.4;
 
-    /// Its standard deviation, in pixels.
+    /// Its standard deviation, in pixels: across, and down too for a round star.
     double sigma = 1.6;
+
+    /// Its standard deviation down, in pixels, for a star longer one way than the other.
+    std::optional<double> sigmaY;
 
     /// Where the field's solution puts it on the sky.
     an::SkyCoordinate direction{};
@@ -81,8 +83,11 @@ struct StarField
     }
 };
 
+/// The plate scale a field is solved at, in arc seconds a pixel.
+inline constexpr double kFieldArcsecondsPerPixel = 2.4;
+
 /// A field of round stars of a few amplitudes, scattered apart from one another and from the edges, over a sky with a
-/// small deterministic speckle, plate-solved at 2.4 arcseconds a pixel.
+/// small deterministic speckle, plate-solved at `kFieldArcsecondsPerPixel`.
 ///
 /// @param width the field's width.
 /// @param height the field's height.
@@ -90,6 +95,17 @@ struct StarField
 /// @return the field.
 [[nodiscard]] StarField makeStarField(std::uint32_t width = 320u, std::uint32_t height = 240u,
                                       std::uint32_t channels = 1u);
+
+/// The grey field `makeStarField` makes, every star drawn with the same shape: longer across than down, or the other
+/// way, with its axes along the frame's.
+///
+/// @param sigmaX every star's standard deviation across, in pixels.
+/// @param sigmaY every star's standard deviation down, in pixels.
+/// @param width the field's width.
+/// @param height the field's height.
+/// @return the field.
+[[nodiscard]] StarField makeShapedStarField(double sigmaX, double sigmaY, std::uint32_t width = 320u,
+                                            std::uint32_t height = 240u);
 
 /// The planted star nearest a position, and how far it is.
 struct NearestStar
@@ -161,7 +177,7 @@ template <typename WindowT> [[nodiscard]] WindowHandle<WindowT> openProfiler(Ima
 /// The text of a table cell of a window.
 [[nodiscard]] QString cellText(const TableWidget& table, int row, int column);
 
-/// The directory a case installs its catalog in, named in the settings the second profiler reads.
+/// The directory a case installs its catalog in, named in the settings the profiler reads.
 class InstalledCatalog
 {
 public:
@@ -177,14 +193,13 @@ private:
     QTemporaryDir m_root;
 };
 
-/// A profile document of a generation over a field's planted stars, as a profiler states one: every star where it was
-/// planted - a first-generation star by `x` and `y`, a second-generation one by `xpos` and `ypos` and its fitted box -
-/// with the figures a fit over it would give, under the header a profiler's defaults give.
+/// A profile document over a field's planted stars, as the profiler states one: every star where it was planted, by
+/// `xpos` and `ypos` and its fitted box, with the figures a fit over it would give, under the header the profiler's
+/// defaults give.
 ///
-/// @param generation the document's generation.
 /// @param field the field whose stars it lists.
 /// @return the document.
-[[nodiscard]] an::StarProfileFile plantedProfile(an::StarProfileGeneration generation, const StarField& field);
+[[nodiscard]] an::StarProfileDocument plantedProfile(const StarField& field);
 
 /// A case's context over the processes' session, installed as the application's.
 class ProfilerCase : public ::testing::Test
@@ -211,7 +226,7 @@ public:
     /// @param name the file's name.
     /// @param document the document.
     /// @return the file's path, or an empty string when it cannot be written.
-    [[nodiscard]] QString writtenProfile(const QString& name, const an::StarProfileFile& document) const;
+    [[nodiscard]] QString writtenProfile(const QString& name, const an::StarProfileDocument& document) const;
 
 private:
     std::unique_ptr<ProcessTestContext> m_context;

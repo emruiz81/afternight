@@ -2,6 +2,7 @@
 setlocal
 call "%~dp0_setup_vsdev_env.bat"
 if errorlevel 1 exit /b 1
+call "%~dp0_toolchain.bat" || exit /b 1
 set "AN_RAW_CONFIG=%~1"
 if "%AN_RAW_CONFIG%"=="" set "AN_RAW_CONFIG=Release"
 set "AN_RAW_REPO=%~dp0..\..\.."
@@ -11,5 +12,5 @@ cmake --fresh -S "%AN_RAW_REPO%\build\scripts\tools\rawspeed" -B "%AN_RAW_REPO%\
 if errorlevel 1 exit /b 1
 cmake --build "%AN_RAW_REPO%\obj\raw-qualification\%AN_RAW_CONFIG%" --parallel 4
 if errorlevel 1 exit /b 1
-cmake --install "%AN_RAW_REPO%\obj\raw-qualification\%AN_RAW_CONFIG%" --prefix "%AN_RAW_REPO%\bin\msvc\%AN_RAW_CONFIG%"
+cmake --install "%AN_RAW_REPO%\obj\raw-qualification\%AN_RAW_CONFIG%" --prefix "%AN_RAW_REPO%\bin\%AFTERNIGHT_BIN_TREE%\%AN_RAW_CONFIG%"
 exit /b %ERRORLEVEL%

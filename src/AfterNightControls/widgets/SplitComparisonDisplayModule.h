@@ -3,6 +3,7 @@
 
 #pragma once
 
+#include "theme/NightImage.h"
 #include "AfterNightControlsExport.h"
 
 #include <QImage>
@@ -76,6 +77,8 @@ private:
     void drawLabels(QPainter& painter, const QRect& viewportRect, int splitPosVp) const;
 
     QImage m_overlayImage;
+    /// The overlay's Night form, kept here: a whole image can be larger than the forms `nightImage` keeps.
+    NightImageForm m_overlayNight;
     QPixmap m_overlayPixmap;
     SplitOrientation m_orientation = SplitOrientation::Horizontal;
     double m_splitPosition = 0.5;

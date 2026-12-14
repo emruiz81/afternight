@@ -2,21 +2,18 @@
 // SPDX-FileCopyrightText: 2026 Ezequiel Ruiz
 
 /// @file
-/// The noise reduction dialogs as their builders make them - GRAYCstoration, Non Local Bayes, Patch PCA Denoise, Total
-/// Variation Denoise and Wavelet Denoise - with the widgets each window reads at their defaults, and the Non Local
-/// Bayes run's own choices once the Anscombe transform is asked for.
+/// The noise reduction dialogs as their builders make them - Non Local Bayes and Total Variation Denoise - with the
+/// widgets each window reads at their defaults, and the Non Local Bayes run's own choices once the Anscombe transform
+/// is asked for.
 
 #include <gtest/gtest.h>
 
 #include <QDialogButtonBox>
 #include <QWidget>
 
-#include "processes/GRAYCstorationProcessUiBuilder.h"
 #include "processes/NLBayesProcess.h"
 #include "processes/NLBayesProcessUiBuilder.h"
-#include "processes/PatchPCADenoiseProcessUiBuilder.h"
 #include "processes/TotalVariationDenoiseProcessUiBuilder.h"
-#include "processes/WaveletDenoiseProcessUiBuilder.h"
 
 namespace
 {
@@ -28,35 +25,6 @@ void expectButtonSet(QDialogButtonBox* button_box, std::initializer_list<QDialog
     {
         EXPECT_NE(button_box->button(button), nullptr);
     }
-}
-
-// The GRAYCstoration dialog opens at its size on one iteration at an amplitude of 60, a sharpness of 0.7, a noise scale
-// of 0.6 and a regularity of 1.1, no fast approximation, the preview on.
-TEST(GRAYCstorationProgrammaticUiTest, ConstructorDefaultsMatchContract)
-{
-    QWidget host;
-    auto ui = an::ui::processes::buildGRAYCstorationProcessUi(&host);
-
-    ASSERT_NE(ui.iterationsValue, nullptr);
-    ASSERT_NE(ui.amplitudeValue, nullptr);
-    ASSERT_NE(ui.sharpnessValue, nullptr);
-    ASSERT_NE(ui.noiseScaleValue, nullptr);
-    ASSERT_NE(ui.regularityValue, nullptr);
-    ASSERT_NE(ui.fastApproximation, nullptr);
-    ASSERT_NE(ui.interpolationSelector, nullptr);
-    ASSERT_NE(ui.targetImageSelector, nullptr);
-    ASSERT_NE(ui.channelSelector, nullptr);
-
-    EXPECT_EQ(host.size(), QSize(989, 577));
-    EXPECT_EQ(host.windowTitle(), QStringLiteral("GRAYCstoration"));
-    EXPECT_EQ(ui.iterationsValue->value(), 1);
-    EXPECT_EQ(ui.amplitudeValue->value(), 60);
-    EXPECT_DOUBLE_EQ(ui.sharpnessValue->value(), 0.7);
-    EXPECT_DOUBLE_EQ(ui.noiseScaleValue->value(), 0.6);
-    EXPECT_DOUBLE_EQ(ui.regularityValue->value(), 1.1);
-    EXPECT_FALSE(ui.fastApproximation->isChecked());
-    EXPECT_TRUE(ui.preview->isChecked());
-    expectButtonSet(ui.buttonBox, {QDialogButtonBox::Apply, QDialogButtonBox::Close, QDialogButtonBox::Reset});
 }
 
 // The Non Local Bayes dialog opens on the first area with its sigma found automatically, one second-order pass at 0.8,
@@ -119,29 +87,6 @@ TEST(NLBayesProgrammaticUiTest, AnscombeExecutionSanitizationDisablesConflicting
     EXPECT_DOUBLE_EQ(effective.sosRho, 0.9);
 }
 
-// The Patch PCA Denoise dialog opens at a strength of 1.8 over seven-pixel patches, an eight-pixel search and a spatial
-// sampling of seven, the preview on.
-TEST(PatchPCADenoiseProgrammaticUiTest, ConstructorDefaultsMatchContract)
-{
-    QWidget host;
-    auto ui = an::ui::processes::buildPatchPCADenoiseProcessUi(&host);
-
-    ASSERT_NE(ui.strenghtValue, nullptr);
-    ASSERT_NE(ui.patchSizeValue, nullptr);
-    ASSERT_NE(ui.lookupSizeValue, nullptr);
-    ASSERT_NE(ui.spatialSamplingValue, nullptr);
-    ASSERT_NE(ui.targetImageSelector, nullptr);
-    ASSERT_NE(ui.channelSelector, nullptr);
-
-    EXPECT_EQ(host.windowTitle(), QStringLiteral("Patch PCA Denoise"));
-    EXPECT_DOUBLE_EQ(ui.strenghtValue->value(), 1.8);
-    EXPECT_EQ(ui.patchSizeValue->value(), 7);
-    EXPECT_EQ(ui.lookupSizeValue->value(), 8);
-    EXPECT_EQ(ui.spatialSamplingValue->value(), 7);
-    EXPECT_TRUE(ui.preview->isChecked());
-    expectButtonSet(ui.buttonBox, {QDialogButtonBox::Apply, QDialogButtonBox::Close, QDialogButtonBox::Reset});
-}
-
 // The Total Variation Denoise dialog opens isotropic at a weight of 0.5, an epsilon of 0.001 and a hundred iterations
 // at most, the preview on.
 TEST(TotalVariationDenoiseProgrammaticUiTest, ConstructorDefaultsMatchContract)
@@ -163,29 +108,6 @@ TEST(TotalVariationDenoiseProgrammaticUiTest, ConstructorDefaultsMatchContract)
     EXPECT_DOUBLE_EQ(ui.epsValue->value(), 0.001);
     EXPECT_EQ(ui.maxIterationsValue->value(), 100);
     EXPECT_TRUE(ui.isotropic->isChecked());
-    EXPECT_TRUE(ui.preview->isChecked());
-    expectButtonSet(ui.buttonBox, {QDialogButtonBox::Apply, QDialogButtonBox::Close, QDialogButtonBox::Reset});
-}
-
-// The Wavelet Denoise dialog opens at a threshold of 1.4 over six scales and ten iterations at full amount, the preview
-// on.
-TEST(WaveletDenoiseProgrammaticUiTest, ConstructorDefaultsMatchContract)
-{
-    QWidget host;
-    auto ui = an::ui::processes::buildWaveletDenoiseProcessUi(&host);
-
-    ASSERT_NE(ui.thresholdValue, nullptr);
-    ASSERT_NE(ui.scalesValue, nullptr);
-    ASSERT_NE(ui.iterationsValue, nullptr);
-    ASSERT_NE(ui.amountValue, nullptr);
-    ASSERT_NE(ui.targetImageSelector, nullptr);
-    ASSERT_NE(ui.channelSelector, nullptr);
-
-    EXPECT_EQ(host.windowTitle(), QStringLiteral("Wavelet Denoise"));
-    EXPECT_DOUBLE_EQ(ui.thresholdValue->value(), 1.4);
-    EXPECT_EQ(ui.scalesValue->value(), 6);
-    EXPECT_EQ(ui.iterationsValue->value(), 10);
-    EXPECT_DOUBLE_EQ(ui.amountValue->value(), 1.0);
     EXPECT_TRUE(ui.preview->isChecked());
     expectButtonSet(ui.buttonBox, {QDialogButtonBox::Apply, QDialogButtonBox::Close, QDialogButtonBox::Reset});
 }

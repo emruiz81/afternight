@@ -4,6 +4,9 @@
 #pragma once
 
 #include "AfterNightControlsExport.h"
+#include "controls/ProcessPresentation.h"
+
+#include <QString>
 
 #include <cstddef>
 #include <functional>
@@ -13,6 +16,11 @@
 #include <vector>
 
 class ImageViewControl;
+
+namespace an::ui
+{
+class IViewAttachment;
+} // namespace an::ui
 
 namespace an::ui::process_registry
 {
@@ -41,10 +49,13 @@ struct ProcessDescriptor
     std::string display_name;
     std::string category;
     std::string action_object_name;
-    std::string icon_key; // Reserved for future use; currently set via MenuActionManager::setActionIcons().
+    std::string icon_key; // Reserved for future use; an action's icon is the application's action catalogue's.
     std::string process_name;
     ProcessLaunchMode launch_mode = ProcessLaunchMode::SingleImage;
     bool requires_exclusive_access = false;
+    /// One of it at a time: a launch while one is open shows that one (`IProcessPresenter::present`) instead of making
+    /// another. Image Integration keeps one job and autosaves it, and two over the same job overwrite each other.
+    bool single_instance = false;
     bool requires_still_image = false;
     std::vector<int> source_channel_filter;
     int sort_order = 100;
@@ -57,6 +68,12 @@ struct ProcessDescriptor
     std::string availability_reason;
     bool is_extension_process = false;
     std::string extension_id;
+    /// Whether an extension added the process while it ran rather than in its manifest: one it contributed.
+    bool is_contributed_process = false;
+    /// For a contributed process: the group of its family's menu it is listed in, and what it does in a line; empty for
+    /// none.
+    std::string extension_group;
+    std::string summary;
     bool provides_starless_output = false;
     bool provides_star_mask_output = false;
 
@@ -64,6 +81,16 @@ struct ProcessDescriptor
     /// (`processes/stretching/histogram-transformation.html`); empty for a process the guide has no page of, an
     /// extension's among them. Help opens it from a window of the process.
     std::string helpPath;
+
+    /// The names of the processes the product retired whose work this one does now, as their menus named them: the
+    /// command palette finds this process by them. Empty for a process that took over none.
+    std::vector<std::string> retiredNames;
+
+    /// Where the process is shown when a shell's presenter takes it: a window, until the process is given a page.
+    ProcessSurface surface = ProcessSurface::Window;
+
+    /// The width of its page's column.
+    ProcessColumnWidth columnWidth = ProcessColumnWidth::Standard;
 
     [[nodiscard]] bool is_available() const noexcept
     {
@@ -109,6 +136,11 @@ AFTERNIGHTCONTROLS_API LaunchGuardResult evaluateSingleImageLaunchGuards(const P
                                                                          const LaunchGuardInput& input);
 AFTERNIGHTCONTROLS_API LaunchGuardResult evaluateProcessAvailability(const ProcessDescriptor& descriptor);
 
+/// The quiet tag an extension's process carries wherever it is listed - its page's header, the command palette, the
+/// menus - "extension", and what the tag's tooltip says of it: that it runs in a process of its own.
+[[nodiscard]] AFTERNIGHTCONTROLS_API QString extensionProcessTag();
+[[nodiscard]] AFTERNIGHTCONTROLS_API QString extensionProcessTagToolTip();
+
 /// Whether a launch of an unavailable descriptor prepares its process rather than refusing it: an extension's process
 /// whose environment is still to be installed, refreshed or repaired, or is being prepared, is prepared - its
 /// environment made ready - and then launched. A descriptor available, refused by validation or compatibility, or of
@@ -127,6 +159,19 @@ AFTERNIGHTCONTROLS_API LaunchGuardResult evaluateProcessAvailability(const Proce
 /// @return the guards' input; a null view, or one that shows no image, has no active image.
 AFTERNIGHTCONTROLS_API LaunchGuardInput launchGuardInputFor(const ProcessDescriptor& descriptor,
                                                             const ImageViewControl* view);
+
+/// What the guards read of a view for a launch that starts into a process already attached to it - the page an
+/// extension's process showed over the image while its environment was prepared. That page is the launch's own
+/// process, not another of its kind: it is left out of what is attached.
+///
+/// @param descriptor the process's descriptor.
+/// @param view the view, or null for none.
+/// @param startsInto the attached process the launch starts into, or null for none; one attached under another name,
+///        or not attached to the view, changes nothing.
+/// @return the guards' input, as the view stands without `startsInto`.
+AFTERNIGHTCONTROLS_API LaunchGuardInput launchGuardInputFor(const ProcessDescriptor& descriptor,
+                                                            const ImageViewControl* view,
+                                                            const an::ui::IViewAttachment* startsInto);
 
 class AFTERNIGHTCONTROLS_API ProcessRegistry
 {

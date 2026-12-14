@@ -58,6 +58,9 @@
 !build/scripts/tools/consumer_targets.txt
 !build/scripts/tools/isolated_sources.txt
 !build/scripts/tools/package_profiles.txt
+!src/AfterNightTests/Test_ShellParity/Capabilities.txt
+# Every suite's records: a record added beside any suite is checked in, never ignored.
+!src/AfterNightTests/*/data/*.txt
 *.mk
 *.tlog
 
@@ -69,6 +72,8 @@ temp_images/
 !extensions/graxpert/requirements.lock
 *.ipch
 *.db
+# The settings store AfterNight 1.1.0 wrote, a test input (its PROVENANCE.md beside it).
+!src/AfterNightTests/fixtures/common/settings/*.db
 *.db-shm
 *.db-wal
 *.opendb

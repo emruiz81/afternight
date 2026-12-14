@@ -3,6 +3,8 @@
 
 #pragma once
 
+#include "AfterNightControlsExport.h"
+
 #include <QWidget>
 #include <kddockwidgets/DockWidget.h>
 
@@ -10,7 +12,8 @@
 
 class AN_TabBar;
 class AN_Stack;
-class DockableControl : public QWidget
+// Exported: the image view and the log viewer, exported themselves, derive from it.
+class AFTERNIGHTCONTROLS_API DockableControl : public QWidget
 {
 public:
     enum class DockableControlType

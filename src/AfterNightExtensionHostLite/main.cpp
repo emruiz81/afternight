@@ -32,6 +32,7 @@
 #include <QJsonObject>
 #include <QJsonValue>
 #include <QLocalSocket>
+#include <QString>
 #include <QTimer>
 #include <QUuid>
 
@@ -41,6 +42,11 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
+#include <thread>
+#include <mutex>
+#include <functional>
+#include <condition_variable>
+#include <chrono>
 #include <deque>
 #include <filesystem>
 #include <iostream>
@@ -1030,6 +1036,36 @@ struct LiteImageBinding
     bool writable = false;
 };
 
+/// A request of the panel the application draws - a frame of its preview, or an Apply - from the time it was read to
+/// its answer.
+struct LitePanelRequest
+{
+    /// Which request it is, so a run scheduled for one never runs another.
+    std::uint64_t number = 0;
+    std::string request_id;
+    /// "preview" or "execute".
+    std::string kind;
+    QCborMap params;
+    std::vector<an::ui::extensions::SharedBufferDescriptor> buffers;
+    /// The extension committed an image of its own for this Apply (`ui.commit_image`), which answered it.
+    bool committed = false;
+};
+
+/// Text the application reads as plain: a line break stays where `keepLineBreaks` says, any other control goes; cut to
+/// a bound.
+[[nodiscard]] std::string plainProtocolText(const std::string& text, const std::size_t limit,
+                                            const bool keepLineBreaks = false)
+{
+    QString plain = QString::fromStdString(text);
+    plain.erase(std::remove_if(plain.begin(), plain.end(),
+                               [keepLineBreaks](const QChar character) {
+                                   return character.category() == QChar::Other_Control &&
+                                          !(keepLineBreaks && character == QLatin1Char('\n'));
+                               }),
+                plain.end());
+    return plain.left(static_cast<qsizetype>(limit)).trimmed().toStdString();
+}
+
 bool dispatchLiteViewNotification(const an::ui::extensions::ExtensionProtocolMessage& inbound, std::string* error);
 
 [[nodiscard]] bool isLiteViewNotification(const std::string_view type) noexcept
@@ -1047,6 +1083,24 @@ bool dispatchLiteViewNotification(const an::ui::extensions::ExtensionProtocolMes
     return isProtocolErrorMessage(type) || (type.size() >= 7 && type.substr(type.size() - 7) == ".result");
 }
 
+/// The extension's code of one run on a thread of its own while the session's thread answers the application
+/// (`runOffTheSessionThread`). Every call of the SDK the run makes reads or writes the session's socket and its state,
+/// so it is handed to the session's thread, which runs it with the interpreter and hands back its result: nothing of
+/// the session is touched from two threads.
+struct LiteOffThreadRun
+{
+    std::thread::id session_thread = std::this_thread::get_id();
+    std::mutex lock;
+    std::condition_variable changed;
+    /// What the run asked of the session's thread that it has not run yet.
+    std::deque<std::function<void()>> asked;
+    bool finished = false;
+
+    /// Runs `call` on the session's thread, the interpreter held there, for the run's thread, which lets the
+    /// interpreter go while it waits; an error the call raised is raised again here. Called with the interpreter held.
+    PyObject* callOnSessionThread(const std::function<PyObject*()>& call);
+};
+
 struct LitePythonHostBridge
 {
     QLocalSocket* socket = nullptr;
@@ -1055,11 +1109,139 @@ struct LitePythonHostBridge
     QString session_id;
     QString launch_mode;
     QString sdk_backend;
+    /// The `id_suffix` of the process the extension contributed that the session was started for; empty for one of its
+    /// manifest's processes.
+    QString contributed_process;
     bool standalone_mode = false;
     bool cancel_requested = false;
     int timeout_ms = kDefaultIoTimeoutMs;
     std::unordered_map<std::string, LiteImageBinding> image_bindings;
     std::deque<an::ui::extensions::ExtensionProtocolMessage> deferred_protocol_responses;
+    /// The theme state the application sent last (`theme.describe`, `theme.changed`): what `theme_tokens` answers an
+    /// extension that paints itself. Empty until one is sent.
+    QCborMap theme_tokens;
+
+    // ---- The panel the application draws
+
+    /// Whether the application draws the session's panel: its acknowledgement stated `kHostedPanelCapability`.
+    bool hosted_panel = false;
+    /// What the panel's tool configuration resolved, which answers the extension's settings reads first.
+    QCborMap hosted_tool_record;
+    /// The image the session is bound to, as the application last named it: a request's target.
+    QString bound_view_name;
+    /// The request of the panel on its way; none between requests.
+    std::optional<LitePanelRequest> panel_request;
+    std::uint64_t panel_requests_read = 0;
+    /// How long the next frame or Apply is held before it runs, as a case states it.
+    int preview_delay_ms = 0;
+    int execute_delay_ms = 0;
+    /// What arrived while the extension ran - a request of the panel, or its own run - other than a heartbeat, a cancel
+    /// or the theme: handled once the run ends, in the order it came.
+    std::deque<an::ui::extensions::ExtensionProtocolMessage> kept_inbound;
+    QElapsedTimer pump_clock;
+
+    // ---- What the application is told of a run (`session.activity`)
+
+    /// Whether the run under way is one the application is told of: an Apply of the panel, or the extension's own run
+    /// at its start.
+    bool reports_run = false;
+    bool told_run = false;
+    std::optional<int> told_percent;
+    std::string told_text;
+
+    /// The extension closed its process window: the session ends.
+    bool close_requested = false;
+
+    /// Writes a message the application is not asked to answer; false, and why, when the socket refuses it.
+    bool tell(const an::ui::extensions::ExtensionProtocolMessage& message, std::string* error = nullptr);
+
+    /// What the application is told of the run under way: that it runs, how far it has come - each whole percent, or a
+    /// new text - and nothing for a run it is not told of. `progress` is a percent, from 0 to 100, as the SDK's
+    /// `Progress.set_value` states it and the full host reads it.
+    void tellRunProgress(std::optional<double> progress, const std::optional<std::string>& text)
+    {
+        if (!reports_run || !hasControlSocket())
+        {
+            return;
+        }
+        // A progress is a percent, as the SDK passes it and the full host reads it.
+        std::optional<int> percent;
+        if (progress.has_value() && std::isfinite(*progress))
+        {
+            percent = static_cast<int>(std::clamp(*progress, 0.0, 100.0));
+        }
+        const std::string plain =
+            text.has_value() ? plainProtocolText(*text, an::ui::extensions::kSessionActivityTextLimit) : told_text;
+        if (told_run && percent == told_percent && plain == told_text)
+        {
+            return;
+        }
+        told_run = true;
+        if (percent.has_value())
+        {
+            told_percent = percent;
+        }
+        told_text = plain;
+        an::ui::extensions::SessionActivityMessage activity;
+        activity.session_id = session_id.toStdString();
+        activity.running = true;
+        if (told_percent.has_value())
+        {
+            activity.progress = static_cast<double>(*told_percent) / 100.0;
+        }
+        activity.text = told_text;
+        static_cast<void>(tell(an::ui::extensions::toProtocolMessage(activity)));
+    }
+
+    /// The run the application is told of ended - "succeeded", "failed" or "cancelled", and why it failed.
+    void tellRunEnded(const std::string& outcome, const std::string& detail = {})
+    {
+        if (reports_run && hasControlSocket())
+        {
+            an::ui::extensions::SessionActivityMessage activity;
+            activity.session_id = session_id.toStdString();
+            activity.running = false;
+            activity.outcome = outcome;
+            activity.text = plainProtocolText(detail, an::ui::extensions::kSessionActivityTextLimit);
+            static_cast<void>(tell(an::ui::extensions::toProtocolMessage(activity)));
+        }
+        reports_run = false;
+        told_run = false;
+        told_percent.reset();
+        told_text.clear();
+    }
+
+    /// While the extension runs, what the application sends meanwhile is read - at most every 20 ms, never waiting: a
+    /// heartbeat is answered, a cancel taken and the theme kept; anything else is kept for when the run ends.
+    void pumpWhileRunning();
+
+    /// What `pumpWhileRunning` reads, read now: the session's thread's turn while a run is on a thread of its own.
+    void answerWhileRunning();
+
+    /// The run on a thread of its own, while one is; none otherwise.
+    LiteOffThreadRun* off_thread_run = nullptr;
+
+    /// Keeps the theme state a theme message carries; a message that is not one changes nothing.
+    void takeTheme(const an::ui::extensions::ExtensionProtocolMessage& inbound)
+    {
+        std::string ignored;
+        if (inbound.type == "theme.describe")
+        {
+            an::ui::extensions::ThemeDescribeMessage message;
+            if (an::ui::extensions::themeDescribeFromProtocolMessage(inbound, &message, &ignored))
+            {
+                theme_tokens = std::move(message.tokens);
+            }
+        }
+        else if (inbound.type == "theme.changed")
+        {
+            an::ui::extensions::ThemeChangedMessage message;
+            if (an::ui::extensions::themeChangedFromProtocolMessage(inbound, &message, &ignored))
+            {
+                theme_tokens = std::move(message.tokens);
+            }
+        }
+    }
 
     [[nodiscard]] bool hasControlSocket() const noexcept
     {
@@ -1072,6 +1254,7 @@ struct LitePythonHostBridge
                         {QStringLiteral("session_id"), session_id},
                         {QStringLiteral("launch_mode"), launch_mode},
                         {QStringLiteral("sdk_backend"), sdk_backend},
+                        {QStringLiteral("contributed_process"), contributed_process},
                         {QStringLiteral("is_standalone"), standalone_mode}};
     }
 
@@ -1106,9 +1289,14 @@ struct LitePythonHostBridge
             if (an::ui::extensions::protocolErrorFromCborValue(response.fields.value(QStringLiteral("error")),
                                                                &protocol_error, &parse_error))
             {
+                // What was refused and why, as the full host says it: an extension is told the application's reason.
                 if (error)
                 {
                     *error = protocol_error.message.empty() ? response.type : protocol_error.message;
+                    if (!protocol_error.details.empty())
+                    {
+                        *error += ": " + protocol_error.details;
+                    }
                 }
             }
             else if (error)
@@ -1163,6 +1351,12 @@ struct LitePythonHostBridge
             return true;
         }
 
+        if (inbound.type == "theme.describe" || inbound.type == "theme.changed")
+        {
+            takeTheme(inbound);
+            return true;
+        }
+
         if (isLiteViewNotification(inbound.type))
         {
             return dispatchLiteViewNotification(inbound, error);
@@ -1171,6 +1365,41 @@ struct LitePythonHostBridge
         if (!inbound.request_id.empty() && isProtocolResponseMessage(inbound.type))
         {
             deferred_protocol_responses.push_back(std::move(inbound));
+        }
+        else
+        {
+            // A request of the panel, a person's event or a raise that came while the extension waited is handled once
+            // the session's loop turns again.
+            kept_inbound.push_back(std::move(inbound));
+        }
+        return true;
+    }
+
+    /// While a run is on a thread of its own, a view's notification the session's thread read between two of the run's
+    /// calls waits among what is kept: it is dispatched as the run's next request of the application is made, as one
+    /// that comes while a request waits for its answer is - the extension hears of a view while it waits in a call, as
+    /// it did when it ran on this thread.
+    [[nodiscard]] bool dispatchKeptViewNotifications(std::string* error)
+    {
+        std::deque<an::ui::extensions::ExtensionProtocolMessage> views;
+        for (auto it = kept_inbound.begin(); it != kept_inbound.end();)
+        {
+            if (isLiteViewNotification(it->type))
+            {
+                views.push_back(std::move(*it));
+                it = kept_inbound.erase(it);
+            }
+            else
+            {
+                ++it;
+            }
+        }
+        for (const an::ui::extensions::ExtensionProtocolMessage& view : views)
+        {
+            if (!dispatchLiteViewNotification(view, error))
+            {
+                return false;
+            }
         }
         return true;
     }
@@ -1193,6 +1422,10 @@ struct LitePythonHostBridge
             {
                 *error = "The lite host bridge has no active control socket";
             }
+            return false;
+        }
+        if (off_thread_run != nullptr && !dispatchKeptViewNotifications(error))
+        {
             return false;
         }
 
@@ -1270,6 +1503,115 @@ struct LitePythonHostBridge
 
 LitePythonHostBridge* g_lite_python_bridge = nullptr;
 
+PyObject* LiteOffThreadRun::callOnSessionThread(const std::function<PyObject*()>& call)
+{
+    PyObject* result = nullptr;
+    PyObject* raised = nullptr;
+    bool answered = false;
+    Py_BEGIN_ALLOW_THREADS
+    {
+        std::unique_lock<std::mutex> held(lock);
+        asked.emplace_back([this, &call, &result, &raised, &answered]() {
+            result = call();
+            if (result == nullptr)
+            {
+                raised = PyErr_GetRaisedException();
+            }
+            const std::lock_guard<std::mutex> done(lock);
+            answered = true;
+        });
+        changed.notify_all();
+        changed.wait(held, [&answered]() { return answered; });
+    }
+    Py_END_ALLOW_THREADS if (result == nullptr)
+    {
+        // The error the call raised on the session's thread is the run's.
+        if (raised != nullptr)
+        {
+            PyErr_SetRaisedException(raised);
+        }
+        else if (PyErr_Occurred() == nullptr)
+        {
+            PyErr_SetString(PyExc_RuntimeError, "The host's call failed");
+        }
+    }
+    return result;
+}
+
+bool LitePythonHostBridge::tell(const an::ui::extensions::ExtensionProtocolMessage& message, std::string* error)
+{
+    if (!hasControlSocket())
+    {
+        if (error)
+        {
+            *error = "The lite host bridge has no active control socket";
+        }
+        return false;
+    }
+    return writeProtocolMessage(*socket, message, error);
+}
+
+void LitePythonHostBridge::pumpWhileRunning()
+{
+    if (!hasControlSocket() || (pump_clock.isValid() && pump_clock.elapsed() < 20))
+    {
+        return;
+    }
+    pump_clock.start();
+    answerWhileRunning();
+}
+
+void LitePythonHostBridge::answerWhileRunning()
+{
+    if (!hasControlSocket())
+    {
+        return;
+    }
+    socket->waitForReadyRead(1);
+    buffered_input->append(socket->readAll());
+    for (;;)
+    {
+        an::ui::extensions::ExtensionProtocolMessage inbound;
+        std::string error;
+        if (an::ui::extensions::tryConsumeFramedProtocolMessage(buffered_input, &inbound, &error) !=
+            an::ui::extensions::ProtocolFrameDecodeStatus::Complete)
+        {
+            return;
+        }
+        if (inbound.type == "runtime.ping")
+        {
+            an::ui::extensions::RuntimePingMessage ping;
+            if (an::ui::extensions::runtimePingFromProtocolMessage(inbound, &ping))
+            {
+                an::ui::extensions::RuntimePongMessage pong;
+                pong.session_id = ping.session_id;
+                pong.request_id = ping.request_id;
+                pong.sequence = ping.sequence;
+                static_cast<void>(writePong(*socket, pong, nullptr));
+            }
+            continue;
+        }
+        if (inbound.type == "execution.cancel")
+        {
+            // The run under way stops at the extension's next look; a cancel of a request not yet run is answered when
+            // the run ends.
+            an::ui::extensions::ExecutionCancelMessage cancel;
+            const bool parsed = an::ui::extensions::executionCancelFromProtocolMessage(inbound, &cancel);
+            if (!panel_request.has_value() || (parsed && cancel.target_request_id == panel_request->request_id))
+            {
+                cancel_requested = true;
+                continue;
+            }
+        }
+        else if (inbound.type == "theme.describe" || inbound.type == "theme.changed")
+        {
+            takeTheme(inbound);
+            continue;
+        }
+        kept_inbound.push_back(std::move(inbound));
+    }
+}
+
 PyObject* pyRaiseRuntimeError(const std::string& message)
 {
     PyErr_SetString(PyExc_RuntimeError, message.c_str());
@@ -1323,6 +1665,85 @@ PyObject* liteHostLogEvent(PyObject*, PyObject* args)
         return pyRaiseRuntimeError(error);
     }
     Py_RETURN_NONE;
+}
+
+/// Shows one of the application's messages - `ui.show_info`, `ui.show_warning` or `ui.show_error` - as the full host
+/// asks for it; nothing without a session.
+PyObject* liteHostUiNotify(const char* type, PyObject* args, const char* format)
+{
+    const char* title = nullptr;
+    const char* message = nullptr;
+    if (!PyArg_ParseTuple(args, format, &title, &message))
+    {
+        return nullptr;
+    }
+    if (!g_lite_python_bridge || !g_lite_python_bridge->hasControlSocket())
+    {
+        Py_RETURN_FALSE;
+    }
+    an::ui::extensions::ExtensionProtocolMessage response;
+    std::string error;
+    if (!g_lite_python_bridge->sendProtocolRequestAwaitResponse(
+            type,
+            QCborMap{{QStringLiteral("title"), QString::fromUtf8(title)},
+                     {QStringLiteral("message"), QString::fromUtf8(message)}},
+            &response, &error))
+    {
+        return pyRaiseRuntimeError(error.empty() ? std::string(type) + " failed" : error);
+    }
+    Py_RETURN_TRUE;
+}
+
+PyObject* liteHostUiShowError(PyObject*, PyObject* args)
+{
+    return liteHostUiNotify("ui.show_error", args, "ss:ui_show_error");
+}
+
+PyObject* liteHostUiShowWarning(PyObject*, PyObject* args)
+{
+    return liteHostUiNotify("ui.show_warning", args, "ss:ui_show_warning");
+}
+
+PyObject* liteHostUiShowInfo(PyObject*, PyObject* args)
+{
+    return liteHostUiNotify("ui.show_info", args, "ss:ui_show_info");
+}
+
+/// Asks the application's question (`ui.confirm`) and answers what the person chose; false without a session.
+PyObject* liteHostUiConfirm(PyObject*, PyObject* args)
+{
+    const char* title = nullptr;
+    const char* message = nullptr;
+    int warn = 0;
+    if (!PyArg_ParseTuple(args, "ssp:ui_confirm", &title, &message, &warn))
+    {
+        return nullptr;
+    }
+    if (!g_lite_python_bridge || !g_lite_python_bridge->hasControlSocket())
+    {
+        Py_RETURN_FALSE;
+    }
+    an::ui::extensions::ExtensionProtocolMessage response;
+    std::string error;
+    if (!g_lite_python_bridge->sendProtocolRequestAwaitResponse(
+            "ui.confirm",
+            QCborMap{{QStringLiteral("title"), QString::fromUtf8(title)},
+                     {QStringLiteral("message"), QString::fromUtf8(message)},
+                     {QStringLiteral("warn"), warn != 0}},
+            &response, &error))
+    {
+        return pyRaiseRuntimeError(error.empty() ? "ui.confirm failed" : error);
+    }
+    const auto confirmed = response.fields.find(QStringLiteral("confirmed"));
+    if (confirmed == response.fields.end() || !confirmed->isBool())
+    {
+        return pyRaiseRuntimeError("ui.confirm result is missing the confirmed flag");
+    }
+    if (confirmed->toBool())
+    {
+        Py_RETURN_TRUE;
+    }
+    Py_RETURN_FALSE;
 }
 
 PyObject* liteHostListViews(PyObject*, PyObject*)
@@ -2075,6 +2496,19 @@ bool bindSnapshotBuffer(const an::ui::extensions::SharedBufferDescriptor& descri
     return true;
 }
 
+/// Lets an image the host bound for the extension go: its mapping is closed and its token answers nothing more.
+PyObject* liteHostImageRelease(PyObject*, PyObject* args)
+{
+    const char* token = nullptr;
+    if (!PyArg_ParseTuple(args, "s:image_release", &token))
+    {
+        return nullptr;
+    }
+    const bool released = g_lite_python_bridge != nullptr && token != nullptr &&
+                          g_lite_python_bridge->image_bindings.erase(std::string(token)) > 0u;
+    return PyBool_FromLong(released ? 1 : 0);
+}
+
 PyObject* liteHostViewSnapshot(PyObject*, PyObject* args)
 {
     const char* view_name = nullptr;
@@ -2488,6 +2922,24 @@ PyObject* liteHostViewCommitNumpy(PyObject*, PyObject* args)
     view_commit.session_id = g_lite_python_bridge->session_id.toStdString();
     view_commit.request_id = generateLiteOpaqueToken();
     view_commit.view_id = view_commit.session_id;
+    // Inside a panel's Apply the image is that Apply's answer - the one way to give back a result of another size - as
+    // on the full host: it goes under the Apply's request, once, and the Apply's end commits nothing more.
+    LitePanelRequest* const apply =
+        g_lite_python_bridge->panel_request.has_value() && g_lite_python_bridge->panel_request->kind == "execute"
+            ? &*g_lite_python_bridge->panel_request
+            : nullptr;
+    if (apply != nullptr)
+    {
+        if (apply->committed)
+        {
+            return pyRaiseRuntimeError("the Apply already committed an image");
+        }
+        view_commit.request_id = apply->request_id;
+        view_commit.view_id = g_lite_python_bridge->bound_view_name.isEmpty()
+                                  ? view_commit.session_id
+                                  : g_lite_python_bridge->bound_view_name.toStdString();
+        view_commit.params = apply->params;
+    }
     view_commit.history_step_name =
         history_step_name && std::strlen(history_step_name) > 0 ? history_step_name : "Extension Apply";
     view_commit.history_step_description = history_step_description && std::strlen(history_step_description) > 0
@@ -2502,6 +2954,10 @@ PyObject* liteHostViewCommitNumpy(PyObject*, PyObject* args)
         return pyRaiseRuntimeError(error.empty() ? "view.commit failed" : error);
     }
 
+    if (apply != nullptr)
+    {
+        apply->committed = true;
+    }
     LiteImageBinding binding;
     binding.descriptor = descriptor;
     binding.mapping = std::move(output_mapping);
@@ -2522,6 +2978,12 @@ PyObject* liteHostSettingsGet(PyObject*, PyObject* args)
     {
         Py_INCREF(default_object);
         return default_object;
+    }
+    // What the panel's tool configuration resolved answers first, as the window's always did.
+    if (const auto told = g_lite_python_bridge->hosted_tool_record.constFind(QString::fromUtf8(key));
+        told != g_lite_python_bridge->hosted_tool_record.constEnd())
+    {
+        return cborValueToPythonObject(told.value());
     }
 
     QCborValue default_value;
@@ -2621,26 +3083,169 @@ PyObject* liteHostSettingsKeys(PyObject*, PyObject*)
 
 PyObject* liteHostProgressSetValue(PyObject*, PyObject* args)
 {
-    double unused_value = 0.0;
-    if (!PyArg_ParseTuple(args, "d:progress_set_value", &unused_value))
+    double value = 0.0;
+    if (!PyArg_ParseTuple(args, "d:progress_set_value", &value))
     {
         return nullptr;
+    }
+    if (g_lite_python_bridge)
+    {
+        g_lite_python_bridge->tellRunProgress(value, std::nullopt);
+        g_lite_python_bridge->pumpWhileRunning();
     }
     Py_RETURN_NONE;
 }
 
 PyObject* liteHostProgressSetText(PyObject*, PyObject* args)
 {
-    const char* unused_text = nullptr;
-    if (!PyArg_ParseTuple(args, "s:progress_set_text", &unused_text))
+    const char* text = nullptr;
+    if (!PyArg_ParseTuple(args, "s:progress_set_text", &text))
     {
         return nullptr;
+    }
+    if (g_lite_python_bridge)
+    {
+        g_lite_python_bridge->tellRunProgress(std::nullopt, std::string(text != nullptr ? text : ""));
+        g_lite_python_bridge->pumpWhileRunning();
     }
     Py_RETURN_NONE;
 }
 
+/// States the processes the extension adds while it runs, its whole list (`processes.contribute`), and answers how
+/// many the application kept; a list the application refuses raises its reason. With no application - a standalone
+/// launch - nothing keeps the list, and none is kept.
+PyObject* liteHostContributeProcesses(PyObject*, PyObject* args)
+{
+    PyObject* entries_object = nullptr;
+    if (!PyArg_ParseTuple(args, "O:contribute_processes", &entries_object))
+    {
+        return nullptr;
+    }
+    if (!g_lite_python_bridge || !g_lite_python_bridge->hasControlSocket())
+    {
+        return PyLong_FromLong(0);
+    }
+
+    QCborValue entries;
+    std::string error;
+    if (!pythonObjectToCborValue(entries_object, &entries, &error))
+    {
+        return pyRaiseRuntimeError(error);
+    }
+
+    an::ui::extensions::ExtensionProtocolMessage response;
+    if (!g_lite_python_bridge->sendProtocolRequestAwaitResponse(
+            "processes.contribute", QCborMap{{QStringLiteral("entries"), entries}}, &response, &error))
+    {
+        return pyRaiseRuntimeError(error);
+    }
+    return PyLong_FromLongLong(response.fields.value(QStringLiteral("count")).toInteger());
+}
+
+/// Asks something of the view the session is bound to (`view.overlay`, `view.selection`, `view.display`,
+/// `view.history`) and answers the application's answer; a request the application refuses raises its reason. With no
+/// application - a standalone launch - there is no view, and nothing is answered.
+PyObject* liteHostViewRequest(PyObject*, PyObject* args)
+{
+    const char* type = nullptr;
+    PyObject* fields_object = nullptr;
+    if (!PyArg_ParseTuple(args, "sO:view_request", &type, &fields_object))
+    {
+        return nullptr;
+    }
+    if (an::ui::extensions::viewRequestCapability(type).empty())
+    {
+        PyErr_SetString(PyExc_ValueError, (std::string("'") + type + "' is not a request of the view").c_str());
+        return nullptr;
+    }
+    if (!g_lite_python_bridge || !g_lite_python_bridge->hasControlSocket())
+    {
+        Py_RETURN_NONE;
+    }
+
+    QCborValue fields;
+    std::string error;
+    if (!pythonObjectToCborValue(fields_object, &fields, &error))
+    {
+        return pyRaiseRuntimeError(error);
+    }
+    if (!fields.isMap())
+    {
+        return pyRaiseRuntimeError(std::string(type) + " is asked with a mapping of its fields");
+    }
+
+    an::ui::extensions::ExtensionProtocolMessage response;
+    if (!g_lite_python_bridge->sendProtocolRequestAwaitResponse(type, fields.toMap(), &response, &error))
+    {
+        return pyRaiseRuntimeError(error);
+    }
+    return cborValueToPythonObject(QCborValue(response.fields));
+}
+
+/// Hides the process window: with a panel the application draws, the application puts the panel's task away; with
+/// none, the Lite host has no window to hide.
+PyObject* liteHostProcessWindowHide(PyObject*, PyObject*)
+{
+    if (!g_lite_python_bridge || !g_lite_python_bridge->hosted_panel || !g_lite_python_bridge->hasControlSocket())
+    {
+        Py_RETURN_FALSE;
+    }
+    an::ui::extensions::PanelHideMessage hide;
+    hide.session_id = g_lite_python_bridge->session_id.toStdString();
+    std::string error;
+    if (!g_lite_python_bridge->tell(an::ui::extensions::toProtocolMessage(hide), &error))
+    {
+        return pyRaiseRuntimeError(error);
+    }
+    Py_RETURN_TRUE;
+}
+
+/// Closes the process window: the session ends, as it does when a window is closed - the application is told
+/// (`runtime.closed`) and the host stops once the extension's code returns.
+PyObject* liteHostProcessWindowClose(PyObject*, PyObject*)
+{
+    if (!g_lite_python_bridge)
+    {
+        Py_RETURN_FALSE;
+    }
+    if (!g_lite_python_bridge->close_requested)
+    {
+        g_lite_python_bridge->close_requested = true;
+        // The run the application was told of ends before the session does, which ends it on the application's side.
+        if (g_lite_python_bridge->told_run && !g_lite_python_bridge->panel_request.has_value())
+        {
+            g_lite_python_bridge->tellRunEnded(g_lite_python_bridge->cancel_requested ? "cancelled" : "succeeded");
+        }
+        if (g_lite_python_bridge->hasControlSocket())
+        {
+            an::ui::extensions::ExtensionProtocolMessage closed;
+            closed.type = "runtime.closed";
+            closed.session_id = g_lite_python_bridge->session_id.toStdString();
+            closed.request_id = generateLiteOpaqueToken();
+            closed.fields.insert(QStringLiteral("active_work"), g_lite_python_bridge->panel_request.has_value());
+            static_cast<void>(g_lite_python_bridge->tell(closed));
+            g_lite_python_bridge->socket->flush();
+        }
+        QTimer::singleShot(0, QCoreApplication::instance(), &QCoreApplication::quit);
+    }
+    Py_RETURN_TRUE;
+}
+
+PyObject* liteHostThemeTokens(PyObject*, PyObject*)
+{
+    if (!g_lite_python_bridge)
+    {
+        return PyDict_New();
+    }
+    return cborMapToPythonDict(g_lite_python_bridge->theme_tokens);
+}
+
 PyObject* liteHostProgressIsCancelled(PyObject*, PyObject*)
 {
+    if (g_lite_python_bridge)
+    {
+        g_lite_python_bridge->pumpWhileRunning();
+    }
     if (g_lite_python_bridge && g_lite_python_bridge->cancel_requested)
     {
         Py_RETURN_TRUE;
@@ -2648,28 +3253,50 @@ PyObject* liteHostProgressIsCancelled(PyObject*, PyObject*)
     Py_RETURN_FALSE;
 }
 
+/// An SDK call, made where the session's socket and state are: on the session's thread. One the extension makes from
+/// the thread its run is on is handed to the session's thread (`LiteOffThreadRun`).
+template <PyCFunction Call> PyObject* onTheSessionThread(PyObject* self, PyObject* args)
+{
+    LiteOffThreadRun* const run = g_lite_python_bridge != nullptr ? g_lite_python_bridge->off_thread_run : nullptr;
+    if (run == nullptr || std::this_thread::get_id() == run->session_thread)
+    {
+        return Call(self, args);
+    }
+    return run->callOnSessionThread([self, args]() { return Call(self, args); });
+}
+
 PyMethodDef kLiteHostMethods[] = {
-    {"session_info", liteHostSessionInfo, METH_NOARGS, nullptr},
-    {"session_paths", liteHostSessionPaths, METH_NOARGS, nullptr},
-    {"has_control_socket", liteHostHasControlSocket, METH_NOARGS, nullptr},
-    {"log_event", liteHostLogEvent, METH_VARARGS, nullptr},
-    {"list_views", liteHostListViews, METH_NOARGS, nullptr},
-    {"view_snapshot", liteHostViewSnapshot, METH_VARARGS, nullptr},
-    {"image_to_numpy", liteHostImageToNumpy, METH_VARARGS, nullptr},
-    {"image_clone", liteHostImageClone, METH_VARARGS, nullptr},
-    {"image_from_numpy", liteHostImageFromNumpy, METH_VARARGS, nullptr},
-    {"image_properties", liteHostImageProperties, METH_VARARGS, nullptr},
-    {"image_metadata", liteHostImageMetadata, METH_VARARGS, nullptr},
-    {"image_set_metadata", liteHostImageSetMetadata, METH_VARARGS, nullptr},
-    {"ui_open_image", liteHostUiOpenImage, METH_VARARGS, nullptr},
-    {"view_commit_numpy", liteHostViewCommitNumpy, METH_VARARGS, nullptr},
-    {"settings_get", liteHostSettingsGet, METH_VARARGS, nullptr},
-    {"settings_set", liteHostSettingsSet, METH_VARARGS, nullptr},
-    {"settings_remove", liteHostSettingsRemove, METH_VARARGS, nullptr},
-    {"settings_keys", liteHostSettingsKeys, METH_NOARGS, nullptr},
-    {"progress_set_value", liteHostProgressSetValue, METH_VARARGS, nullptr},
-    {"progress_set_text", liteHostProgressSetText, METH_VARARGS, nullptr},
-    {"progress_is_cancelled", liteHostProgressIsCancelled, METH_NOARGS, nullptr},
+    {"session_info", onTheSessionThread<liteHostSessionInfo>, METH_NOARGS, nullptr},
+    {"session_paths", onTheSessionThread<liteHostSessionPaths>, METH_NOARGS, nullptr},
+    {"has_control_socket", onTheSessionThread<liteHostHasControlSocket>, METH_NOARGS, nullptr},
+    {"log_event", onTheSessionThread<liteHostLogEvent>, METH_VARARGS, nullptr},
+    {"list_views", onTheSessionThread<liteHostListViews>, METH_NOARGS, nullptr},
+    {"view_snapshot", onTheSessionThread<liteHostViewSnapshot>, METH_VARARGS, nullptr},
+    {"image_release", onTheSessionThread<liteHostImageRelease>, METH_VARARGS, nullptr},
+    {"image_to_numpy", onTheSessionThread<liteHostImageToNumpy>, METH_VARARGS, nullptr},
+    {"image_clone", onTheSessionThread<liteHostImageClone>, METH_VARARGS, nullptr},
+    {"image_from_numpy", onTheSessionThread<liteHostImageFromNumpy>, METH_VARARGS, nullptr},
+    {"image_properties", onTheSessionThread<liteHostImageProperties>, METH_VARARGS, nullptr},
+    {"image_metadata", onTheSessionThread<liteHostImageMetadata>, METH_VARARGS, nullptr},
+    {"image_set_metadata", onTheSessionThread<liteHostImageSetMetadata>, METH_VARARGS, nullptr},
+    {"ui_open_image", onTheSessionThread<liteHostUiOpenImage>, METH_VARARGS, nullptr},
+    {"view_commit_numpy", onTheSessionThread<liteHostViewCommitNumpy>, METH_VARARGS, nullptr},
+    {"settings_get", onTheSessionThread<liteHostSettingsGet>, METH_VARARGS, nullptr},
+    {"settings_set", onTheSessionThread<liteHostSettingsSet>, METH_VARARGS, nullptr},
+    {"settings_remove", onTheSessionThread<liteHostSettingsRemove>, METH_VARARGS, nullptr},
+    {"settings_keys", onTheSessionThread<liteHostSettingsKeys>, METH_NOARGS, nullptr},
+    {"progress_set_value", onTheSessionThread<liteHostProgressSetValue>, METH_VARARGS, nullptr},
+    {"ui_show_error", onTheSessionThread<liteHostUiShowError>, METH_VARARGS, nullptr},
+    {"ui_show_warning", onTheSessionThread<liteHostUiShowWarning>, METH_VARARGS, nullptr},
+    {"ui_show_info", onTheSessionThread<liteHostUiShowInfo>, METH_VARARGS, nullptr},
+    {"ui_confirm", onTheSessionThread<liteHostUiConfirm>, METH_VARARGS, nullptr},
+    {"progress_set_text", onTheSessionThread<liteHostProgressSetText>, METH_VARARGS, nullptr},
+    {"progress_is_cancelled", onTheSessionThread<liteHostProgressIsCancelled>, METH_NOARGS, nullptr},
+    {"theme_tokens", onTheSessionThread<liteHostThemeTokens>, METH_NOARGS, nullptr},
+    {"contribute_processes", onTheSessionThread<liteHostContributeProcesses>, METH_VARARGS, nullptr},
+    {"view_request", onTheSessionThread<liteHostViewRequest>, METH_VARARGS, nullptr},
+    {"process_window_hide", onTheSessionThread<liteHostProcessWindowHide>, METH_NOARGS, nullptr},
+    {"process_window_close", onTheSessionThread<liteHostProcessWindowClose>, METH_NOARGS, nullptr},
     {nullptr, nullptr, 0, nullptr},
 };
 
@@ -2869,9 +3496,500 @@ bool dispatchLiteViewNotification(const an::ui::extensions::ExtensionProtocolMes
     return true;
 }
 
+// ---- The panel the application draws
+//
+// With `kHostedPanelCapability` acknowledged, the Lite host serves the panel as the full host does: it tells the
+// application the extension's parameters once its runtime is ready (`ui.describe`), hears what a person does in the
+// panel (`ui.event`) and answers an action (`ui.patch`), and runs each frame of the preview and each Apply the
+// application sends over the buffers it lent, writing the output it lent: a frame answered by `execution.result`, an
+// Apply by `view.commit`, or by `execution.result` when it failed or was cancelled. One request at a time, taken
+// between turns of the event loop, the extension's part of it on a thread of its own while this one answers the
+// application (`runOffTheSessionThread`); a cancel that comes before a request runs answers it, and one that comes
+// while it runs is the flag the extension reads when it next asks whether it was cancelled.
+
+/// The extension's instance, as the host made it: borrowed, `None` when there is none.
+PyObject* liteInstance()
+{
+    PyObject* main_module = PyImport_AddModule("__main__");
+    PyObject* globals = main_module ? PyModule_GetDict(main_module) : nullptr;
+    PyObject* instance = globals ? PyDict_GetItemString(globals, "instance") : nullptr;
+    return instance != nullptr ? instance : Py_None;
+}
+
+/// Calls a function of `afternight.lite`: the new reference it returns, or null with the Python error set.
+PyObject* callLiteSdk(const char* name, PyObject* args)
+{
+    PyObjectHolder module(PyImport_ImportModule("afternight.lite"));
+    if (!module.value)
+    {
+        return nullptr;
+    }
+    PyObjectHolder function(PyObject_GetAttrString(module.value, name));
+    if (!function.value)
+    {
+        return nullptr;
+    }
+    return PyObject_CallObject(function.value, args);
+}
+
+/// The cards a buffer's sidecar holds; none when it has no sidecar, or one that cannot be read.
+QCborMap loadLiteSidecar(const std::string& path)
+{
+    if (path.empty())
+    {
+        return {};
+    }
+    QFile file(QString::fromStdString(path));
+    if (!file.open(QIODevice::ReadOnly))
+    {
+        return {};
+    }
+    const QJsonDocument document = QJsonDocument::fromJson(file.readAll());
+    return document.isObject() ? QCborMap::fromJsonObject(document.object()) : QCborMap{};
+}
+
+/// Tells the application the extension's parameters (`ui.describe`): the list its `get_params()` returns.
+bool describeLitePanel(std::string* error)
+{
+    if (!g_lite_python_bridge || !Py_IsInitialized())
+    {
+        return true;
+    }
+    PyObject* main_module = PyImport_AddModule("__main__");
+    PyObject* globals = main_module ? PyModule_GetDict(main_module) : nullptr;
+    PyObject* result = globals ? PyRun_String("import json as __afternight_json\n"
+                                              "instance = globals().get('instance')\n"
+                                              "__afternight_panel_json = __afternight_json.dumps(\n"
+                                              "    list(instance.get_params()) if instance is not None else [])\n",
+                                              Py_file_input, globals, globals)
+                               : nullptr;
+    if (!result)
+    {
+        if (error)
+        {
+            *error = "The extension's parameters could not be read: " + pythonExceptionMessage();
+        }
+        return false;
+    }
+    Py_DECREF(result);
+    PyObject* json_value = PyDict_GetItemString(globals, "__afternight_panel_json");
+    const char* json_text = json_value != nullptr ? PyUnicode_AsUTF8(json_value) : nullptr;
+    const QJsonDocument document = QJsonDocument::fromJson(QByteArray(json_text != nullptr ? json_text : "[]"));
+    if (!document.isArray())
+    {
+        if (error)
+        {
+            *error = "The extension's parameters are not a list";
+        }
+        return false;
+    }
+    return g_lite_python_bridge->tell(
+        an::ui::extensions::hostedPanelDescription(g_lite_python_bridge->session_id.toStdString(), document.array()),
+        error);
+}
+
+/// What a person did in the panel: the parameters' change and the tool's record told to the extension, an action run
+/// and its answer sent back. A failure of the extension's is answered or written, never fatal to the session.
+bool serveLitePanelEvent(const an::ui::extensions::ExtensionProtocolMessage& message)
+{
+    an::ui::extensions::HostedPanelEvent event;
+    std::string error;
+    if (!an::ui::extensions::hostedPanelEventFrom(message, &event, &error))
+    {
+        printError("A hosted panel's event was refused: " + error);
+        return true;
+    }
+    switch (event.kind)
+    {
+    case an::ui::extensions::HostedPanelEvent::Kind::ToolRecord:
+        g_lite_python_bridge->hosted_tool_record = event.toolRecord;
+        return true;
+    case an::ui::extensions::HostedPanelEvent::Kind::ParametersChanged: {
+        PyObject* instance = liteInstance();
+        if (instance == Py_None || !PyObject_HasAttrString(instance, "on_parameters_changed"))
+        {
+            return true;
+        }
+        PyObjectHolder params(cborMapToPythonDict(event.params));
+        PyObjectHolder changed(PyList_New(0));
+        for (const QString& key : event.changedKeys)
+        {
+            PyObjectHolder name(PyUnicode_FromString(key.toUtf8().constData()));
+            if (changed.value && name.value)
+            {
+                PyList_Append(changed.value, name.value);
+            }
+        }
+        PyObjectHolder reason(PyUnicode_FromString(event.reason.toUtf8().constData()));
+        PyObjectHolder hook(PyObject_GetAttrString(instance, "on_parameters_changed"));
+        PyObjectHolder result(
+            hook.value && params.value && changed.value && reason.value
+                ? PyObject_CallFunctionObjArgs(hook.value, params.value, changed.value, reason.value, nullptr)
+                : nullptr);
+        if (!result.value)
+        {
+            printError("Extension on_parameters_changed() failed: " + pythonExceptionMessage());
+        }
+        return true;
+    }
+    case an::ui::extensions::HostedPanelEvent::Kind::Action:
+        break;
+    }
+
+    QCborMap values;
+    std::string action_error;
+    PyObjectHolder params(cborMapToPythonDict(event.params));
+    PyObjectHolder args(params.value ? Py_BuildValue("(OsO)", liteInstance(), event.actionId.c_str(), params.value)
+                                     : nullptr);
+    PyObjectHolder answer(args.value ? callLiteSdk("_serve_panel_action", args.value) : nullptr);
+    QCborValue answered;
+    if (!answer.value)
+    {
+        action_error = pythonExceptionMessage();
+    }
+    else if (!pythonObjectToCborValue(answer.value, &answered, &action_error) || !answered.isMap())
+    {
+        action_error = action_error.empty() ? std::string("handle_param_action() must return a dict") : action_error;
+    }
+    else
+    {
+        values = answered.toMap();
+    }
+    if (!action_error.empty())
+    {
+        printError("A hosted panel's action '" + event.actionId + "' failed: " + action_error);
+    }
+    return g_lite_python_bridge->tell(
+        an::ui::extensions::hostedActionAnswer(g_lite_python_bridge->session_id.toStdString(), event.actionId, values,
+                                               action_error),
+        &error);
+}
+
+/// Answers the request of the panel on its way and lets it go.
+bool answerLitePanelRequest(const std::string& status, const std::string& detail,
+                            const an::ui::extensions::SharedBufferDescriptor* output)
+{
+    const LitePanelRequest request = std::move(*g_lite_python_bridge->panel_request);
+    g_lite_python_bridge->panel_request.reset();
+    g_lite_python_bridge->cancel_requested = false;
+    const std::string session_id = g_lite_python_bridge->session_id.toStdString();
+    if (request.kind == "execute")
+    {
+        g_lite_python_bridge->tellRunEnded(status, status == "failed" ? detail : std::string());
+    }
+    std::string error;
+    if (request.committed)
+    {
+        // The extension's own image answered the Apply; anything after it would answer a request that has ended.
+        if (status != "succeeded")
+        {
+            printError("The Apply committed an image and then " + status + ": " + detail);
+        }
+        return true;
+    }
+    if (request.kind == "execute" && status == "succeeded" && output != nullptr)
+    {
+        an::ui::extensions::ViewCommitMessage commit;
+        commit.session_id = session_id;
+        commit.request_id = request.request_id;
+        commit.view_id = g_lite_python_bridge->bound_view_name.isEmpty()
+                             ? session_id
+                             : g_lite_python_bridge->bound_view_name.toStdString();
+        commit.history_step_name = "Extension Apply";
+        commit.history_step_description = "Applied extension execution result";
+        commit.params = request.params;
+        commit.result_buffers = {*output};
+        return g_lite_python_bridge->tell(an::ui::extensions::toProtocolMessage(commit), &error);
+    }
+    an::ui::extensions::ExecutionResultMessage result;
+    result.session_id = session_id;
+    result.request_id = generateLiteOpaqueToken();
+    result.target_request_id = request.request_id;
+    result.result_kind = request.kind;
+    result.status = status;
+    result.detail = plainProtocolText(detail, an::ui::extensions::kPanelPatchErrorLimit, true);
+    if (status == "succeeded" && output != nullptr)
+    {
+        result.output_buffers = {*output};
+    }
+    return g_lite_python_bridge->tell(an::ui::extensions::toProtocolMessage(result), &error);
+}
+
+bool handleInboundMessage(QLocalSocket& socket, const an::ui::extensions::ExtensionProtocolMessage& inbound,
+                          std::string* error);
+
+/// Runs `work` - the extension's code of a run the application asks for, or of its own run at its start - on a thread
+/// of its own, the interpreter held there, while this thread goes on answering the application: a heartbeat answered,
+/// a cancel taken, the theme kept, any other message kept for when the run has ended, and every call of the SDK the
+/// run makes served. Run on this thread, the extension answered the heartbeat only when it called the SDK, so one call
+/// that said nothing for three heartbeats - a library's, a subprocess's - ended the session as a host that stopped.
+/// Called on the session's thread with the interpreter held; returns once the run has ended. A session with no
+/// application to answer - a standalone run - runs the work here.
+void runOffTheSessionThread(LitePythonHostBridge& bridge, const std::function<void()>& work)
+{
+    if (!bridge.hasControlSocket() || bridge.off_thread_run != nullptr)
+    {
+        work();
+        return;
+    }
+    LiteOffThreadRun run;
+    bridge.off_thread_run = &run;
+    PyThreadState* session_state = PyEval_SaveThread();
+    std::thread worker([&run, &work]() {
+        const PyGILState_STATE held = PyGILState_Ensure();
+        work();
+        PyGILState_Release(held);
+        {
+            const std::lock_guard<std::mutex> done(run.lock);
+            run.finished = true;
+        }
+        run.changed.notify_all();
+    });
+    for (;;)
+    {
+        std::deque<std::function<void()>> due;
+        bool finished = false;
+        {
+            std::unique_lock<std::mutex> held(run.lock);
+            run.changed.wait_for(held, std::chrono::milliseconds(10),
+                                 [&run]() { return !run.asked.empty() || run.finished; });
+            due.swap(run.asked);
+            finished = run.finished;
+        }
+        for (const std::function<void()>& asked : due)
+        {
+            PyEval_RestoreThread(session_state);
+            asked();
+            session_state = PyEval_SaveThread();
+            run.changed.notify_all();
+        }
+        if (finished)
+        {
+            break;
+        }
+        bridge.answerWhileRunning();
+    }
+    worker.join();
+    PyEval_RestoreThread(session_state);
+    bridge.off_thread_run = nullptr;
+}
+
+/// Runs the request of the panel on its way, when it is still the one a run was scheduled for: the buffers it lent
+/// bound to the extension's images, its `execute_preview()` or `execute()` run over them, its answer sent, and what
+/// arrived meanwhile handled.
+void runLitePanelRequest(const std::uint64_t number)
+{
+    LitePythonHostBridge* const bridge = g_lite_python_bridge;
+    if (bridge == nullptr || !bridge->panel_request.has_value() || bridge->panel_request->number != number)
+    {
+        return;
+    }
+    const LitePanelRequest& request = *bridge->panel_request;
+    const auto source = std::find_if(request.buffers.begin(), request.buffers.end(), [](const auto& buffer) {
+        return buffer.buffer_role == an::ui::extensions::SharedBufferRole::Source;
+    });
+    const an::ui::extensions::SharedBufferDescriptor* lent =
+        an::ui::extensions::lentOutputOf(request.kind, request.buffers);
+    if (source == request.buffers.end() || lent == nullptr)
+    {
+        static_cast<void>(answerLitePanelRequest("failed", "The request lent no source or no output", nullptr));
+        return;
+    }
+    const an::ui::extensions::SharedBufferDescriptor output = *lent;
+
+    // The images the request lent, by tokens of their own; a mask or a weight map by its name.
+    std::vector<std::string> tokens;
+    QCborMap masks;
+    QCborMap weights;
+    std::string error;
+    const QCborMap source_cards = loadLiteSidecar(source->metadata_sidecar);
+    bool bound = bindSnapshotBuffer(*source, source_cards, "panel:source", &error) &&
+                 bindSnapshotBuffer(output, source_cards, "panel:output", &error);
+    tokens = {"panel:source", "panel:output"};
+    for (const auto& buffer : request.buffers)
+    {
+        const bool mask = buffer.buffer_role == an::ui::extensions::SharedBufferRole::Mask;
+        if (!bound || (!mask && buffer.buffer_role != an::ui::extensions::SharedBufferRole::Weight))
+        {
+            continue;
+        }
+        const std::string name = buffer.symbolic_name.empty() ? buffer.buffer_id : buffer.symbolic_name;
+        const std::string token = std::string(mask ? "panel:mask:" : "panel:weight:") + name;
+        bound = bindSnapshotBuffer(buffer, {}, token, &error);
+        tokens.push_back(token);
+        (mask ? masks : weights).insert(QString::fromStdString(name), QString::fromStdString(token));
+    }
+
+    std::string status = "failed";
+    std::string detail = error;
+    if (bound)
+    {
+        // An Apply's progress is told to the application as the extension reports it.
+        bridge->reports_run = request.kind == "execute";
+        bridge->pump_clock.invalidate();
+        const QByteArray view_name = bridge->bound_view_name.toUtf8();
+        // The extension's part runs on a thread of its own while this one answers the application.
+        runOffTheSessionThread(*bridge, [&request, &masks, &weights, &view_name, &status, &detail]() {
+            PyObjectHolder params(cborMapToPythonDict(request.params));
+            PyObjectHolder mask_tokens(cborMapToPythonDict(masks));
+            PyObjectHolder weight_tokens(cborMapToPythonDict(weights));
+            PyObjectHolder args(params.value && mask_tokens.value && weight_tokens.value
+                                    ? Py_BuildValue("(OsssOsOO)", liteInstance(), request.kind.c_str(), "panel:source",
+                                                    "panel:output", params.value, view_name.constData(),
+                                                    mask_tokens.value, weight_tokens.value)
+                                    : nullptr);
+            PyObjectHolder answered(args.value ? callLiteSdk("_serve_panel_request", args.value) : nullptr);
+            const char* told = answered.value != nullptr ? PyUnicode_AsUTF8(answered.value) : nullptr;
+            if (told != nullptr)
+            {
+                status = told;
+                detail = status == "cancelled" ? "Cancelled by host request" : std::string();
+            }
+            else
+            {
+                detail = pythonExceptionMessage();
+                detail = detail.empty() ? std::string("The extension's run failed") : detail;
+            }
+        });
+        // An Apply's cards go into the output's sidecar before the application reads it.
+        if (status == "succeeded" && request.kind == "execute" && !output.metadata_sidecar.empty())
+        {
+            if (LiteImageBinding* written = bridge->findImageBinding("panel:output"))
+            {
+                PyObjectHolder cards(cborMapToPythonDict(written->metadata));
+                std::string sidecar_error;
+                if (!cards.value || !writeMetadataSidecarDict(output.metadata_sidecar, cards.value, &sidecar_error))
+                {
+                    status = "failed";
+                    detail =
+                        sidecar_error.empty() ? std::string("The result's cards could not be written") : sidecar_error;
+                }
+            }
+        }
+    }
+    // Every file the request lent is let go before it is answered, so the application may remove it once it has heard.
+    for (const std::string& token : tokens)
+    {
+        bridge->image_bindings.erase(token);
+    }
+    if (!answerLitePanelRequest(status, detail, &output))
+    {
+        printError("A hosted panel's answer could not be sent");
+    }
+
+    // What arrived while the extension ran is handled now, in the order it came.
+    std::deque<an::ui::extensions::ExtensionProtocolMessage> kept = std::move(bridge->kept_inbound);
+    bridge->kept_inbound.clear();
+    for (const auto& message : kept)
+    {
+        std::string kept_error;
+        if (bridge->socket != nullptr && !handleInboundMessage(*bridge->socket, message, &kept_error))
+        {
+            printError(kept_error);
+            QCoreApplication::quit();
+            return;
+        }
+    }
+}
+
+/// Reads a frame or an Apply of the panel: held as the request on its way, and run once its delay - none outside a case
+/// that states one - has passed. A second request while one is on its way breaks the protocol.
+bool takeLitePanelRequest(const an::ui::extensions::ExtensionProtocolMessage& inbound, std::string* error)
+{
+    LitePanelRequest request;
+    if (inbound.type == "execution.preview")
+    {
+        an::ui::extensions::ExecutionPreviewMessage preview;
+        if (!an::ui::extensions::executionPreviewFromProtocolMessage(inbound, &preview, error))
+        {
+            return false;
+        }
+        request.request_id = preview.request_id;
+        request.kind = "preview";
+        request.params = preview.params;
+        request.buffers = std::move(preview.buffers);
+    }
+    else
+    {
+        an::ui::extensions::ExecutionExecuteMessage execute;
+        if (!an::ui::extensions::executionExecuteFromProtocolMessage(inbound, &execute, error))
+        {
+            return false;
+        }
+        request.request_id = execute.request_id;
+        request.kind = "execute";
+        request.params = execute.params;
+        request.buffers = std::move(execute.buffers);
+    }
+    if (g_lite_python_bridge->panel_request.has_value())
+    {
+        if (error)
+        {
+            *error = "Received " + inbound.type + " while another request was still in flight";
+        }
+        return false;
+    }
+    request.number = ++g_lite_python_bridge->panel_requests_read;
+    const int delay_ms =
+        request.kind == "preview" ? g_lite_python_bridge->preview_delay_ms : g_lite_python_bridge->execute_delay_ms;
+    const std::uint64_t number = request.number;
+    g_lite_python_bridge->cancel_requested = false;
+    g_lite_python_bridge->panel_request = std::move(request);
+    QTimer::singleShot((std::max)(0, delay_ms), QCoreApplication::instance(),
+                       [number]() { runLitePanelRequest(number); });
+    return true;
+}
+
 bool handleInboundMessage(QLocalSocket& socket, const an::ui::extensions::ExtensionProtocolMessage& inbound,
                           std::string* error)
 {
+    if (g_lite_python_bridge && (inbound.type == "view.describe" || inbound.type == "view.bound"))
+    {
+        const QString named = inbound.fields.value(QStringLiteral("view_name")).toString();
+        g_lite_python_bridge->bound_view_name =
+            named.isEmpty() ? inbound.fields.value(QStringLiteral("view_id")).toString() : named;
+    }
+    if (inbound.type == "window.raise")
+    {
+        // A person asked to see the extension's window: an extension that owns one raises it.
+        std::string raise_error;
+        if (!callLiteLifecycleHook("on_raise_window", nullptr, &raise_error))
+        {
+            printError("Extension on_raise_window() failed: " + raise_error);
+        }
+        return true;
+    }
+    if (g_lite_python_bridge && g_lite_python_bridge->hosted_panel)
+    {
+        if (inbound.type == "execution.preview" || inbound.type == "execution.execute")
+        {
+            return takeLitePanelRequest(inbound, error);
+        }
+        if (inbound.type == "execution.cancel" && g_lite_python_bridge->panel_request.has_value())
+        {
+            // The request has not run yet: it is answered cancelled, never run.
+            an::ui::extensions::ExecutionCancelMessage cancel;
+            if (!an::ui::extensions::executionCancelFromProtocolMessage(inbound, &cancel, error))
+            {
+                return false;
+            }
+            if (cancel.target_request_id == g_lite_python_bridge->panel_request->request_id)
+            {
+                std::string hook_error;
+                if (!callLiteLifecycleHook("on_cancel", nullptr, &hook_error))
+                {
+                    printError("Extension on_cancel() failed: " + hook_error);
+                }
+                return answerLitePanelRequest("cancelled", "Cancelled by host request", nullptr);
+            }
+            return true;
+        }
+        if (inbound.type == "ui.event")
+        {
+            return serveLitePanelEvent(inbound);
+        }
+    }
+
     if (inbound.type != "runtime.ping")
     {
         if (inbound.type == "execution.cancel" && g_lite_python_bridge)
@@ -2886,6 +4004,10 @@ bool handleInboundMessage(QLocalSocket& socket, const an::ui::extensions::Extens
             inbound.type == "view.destroyed")
         {
             return dispatchLiteViewNotification(inbound, error);
+        }
+        if ((inbound.type == "theme.describe" || inbound.type == "theme.changed") && g_lite_python_bridge)
+        {
+            g_lite_python_bridge->takeTheme(inbound);
         }
         return true;
     }
@@ -2948,6 +4070,10 @@ int main(int argc, char* argv[])
                                                 QStringLiteral("module"));
     const QCommandLineOption process_class_option(QStringLiteral("process-class"), QStringLiteral("Process class."),
                                                   QStringLiteral("class"));
+    const QCommandLineOption contributed_process_option(
+        QStringLiteral("contributed-process"),
+        QStringLiteral("The process the extension contributed that the session is started for, by its id_suffix."),
+        QStringLiteral("id_suffix"));
 #ifdef _WIN32
     const QCommandLineOption session_secret_handle_option(QStringLiteral("session-secret-handle"),
                                                           QStringLiteral("Inherited session-secret handle."),
@@ -2959,6 +4085,12 @@ int main(int argc, char* argv[])
     const QCommandLineOption standalone_option(
         QStringLiteral("standalone"),
         QStringLiteral("Run without a host control socket using mock app/view protocol services."));
+    const QCommandLineOption preview_delay_option(
+        QStringLiteral("preview-delay-ms"), QStringLiteral("Hold each frame of a panel's preview before it runs."),
+        QStringLiteral("ms"), QStringLiteral("0"));
+    const QCommandLineOption execute_delay_option(QStringLiteral("execute-delay-ms"),
+                                                  QStringLiteral("Hold each Apply of a panel before it runs."),
+                                                  QStringLiteral("ms"), QStringLiteral("0"));
 
     parser.addOption(endpoint_option);
     parser.addOption(session_option);
@@ -2977,11 +4109,14 @@ int main(int argc, char* argv[])
     parser.addOption(runtime_root_option);
     parser.addOption(entry_point_option);
     parser.addOption(process_class_option);
+    parser.addOption(contributed_process_option);
 #ifdef _WIN32
     parser.addOption(session_secret_handle_option);
 #endif
     parser.addOption(stay_alive_option);
     parser.addOption(standalone_option);
+    parser.addOption(preview_delay_option);
+    parser.addOption(execute_delay_option);
     parser.process(app);
 
     const QString display_name = parser.value(display_name_option).trimmed();
@@ -3019,7 +4154,10 @@ int main(int argc, char* argv[])
     python_bridge.session_id = session_id;
     python_bridge.launch_mode = launch_mode;
     python_bridge.sdk_backend = sdk_backend;
+    python_bridge.contributed_process = parser.value(contributed_process_option).trimmed();
     python_bridge.standalone_mode = standalone_mode;
+    python_bridge.preview_delay_ms = (std::max)(0, parser.value(preview_delay_option).trimmed().toInt());
+    python_bridge.execute_delay_ms = (std::max)(0, parser.value(execute_delay_option).trimmed().toInt());
     g_lite_python_bridge = &python_bridge;
 
     if (parser.isSet(inspect_option))
@@ -3143,6 +4281,20 @@ int main(int argc, char* argv[])
     hello.sdk_backend = sdk_backend.toStdString();
     hello.host_version = parser.value(host_version_option).trimmed().toStdString();
     hello.capabilities = splitCapabilities(parser.value(capabilities_option));
+    // What the Lite host serves beside what it was launched with: the panel the application draws, the raise of the
+    // extension's own window, where the run it is told of stands, the processes the extension contributes, and what it
+    // asks of its view.
+    for (const std::string_view served :
+         {an::ui::extensions::kHostedPanelCapability, an::ui::extensions::kWindowRaiseCapability,
+          an::ui::extensions::kSessionActivityCapability, an::ui::extensions::kContributedProcessesCapability,
+          an::ui::extensions::kViewOverlayCapability, an::ui::extensions::kViewSelectionCapability,
+          an::ui::extensions::kViewDisplayCapability, an::ui::extensions::kViewHistoryCapability})
+    {
+        if (std::find(hello.capabilities.begin(), hello.capabilities.end(), served) == hello.capabilities.end())
+        {
+            hello.capabilities.emplace_back(served);
+        }
+    }
     hello.session_secret_proof = session_secret;
     hello.native_process_window = false;
     hello.bootstrap_status_messages = deferred_managed_start;
@@ -3208,6 +4360,8 @@ int main(int argc, char* argv[])
     python_bridge.launch_mode = launch_mode;
     python_bridge.sdk_backend = sdk_backend;
     python_bridge.standalone_mode = false;
+    // The application draws the session's panel itself: the Lite host serves it.
+    python_bridge.hosted_panel = an::ui::extensions::servesHostedPanel(ack);
 
     // Ready once the extension is imported, as it was at the acknowledgement when it was imported first: its launch
     // hook runs with the application already answering the session's notifications and requests.
@@ -3219,13 +4373,36 @@ int main(int argc, char* argv[])
 
     if (Py_IsInitialized())
     {
+        // The extension's own run at its start - an extension with no interface does its work there - is told to the
+        // application as it reports its progress, and its end once it reported any.
+        python_bridge.reports_run = true;
         std::string launch_error;
-        if (!callLiteLaunchHook(&launch_error))
+        bool launched = false;
+        // It runs on a thread of its own while this one answers the application, as a run the application asks for.
+        runOffTheSessionThread(python_bridge,
+                               [&launched, &launch_error]() { launched = callLiteLaunchHook(&launch_error); });
+        if (!launched)
         {
+            if (python_bridge.told_run)
+            {
+                python_bridge.tellRunEnded("failed", launch_error);
+            }
             printError(launch_error);
             Py_Finalize();
             g_lite_python_bridge = nullptr;
             return 12;
+        }
+        if (python_bridge.told_run)
+        {
+            python_bridge.tellRunEnded(python_bridge.cancel_requested ? "cancelled" : "succeeded");
+        }
+        python_bridge.reports_run = false;
+
+        // The panel the application draws starts from the parameters the extension describes.
+        std::string describe_error;
+        if (python_bridge.hosted_panel && !python_bridge.close_requested && !describeLitePanel(&describe_error))
+        {
+            printError(describe_error);
         }
     }
 
@@ -3243,23 +4420,33 @@ int main(int argc, char* argv[])
     }
 
     QObject::connect(&socket, &QLocalSocket::disconnected, &app, &QCoreApplication::quit);
-    QObject::connect(&socket, &QLocalSocket::readyRead, &app, [&socket, &buffered_input, &app]() {
+    // What the application sent: what was kept while the extension waited or ran first, since it came first, then what
+    // the socket holds now.
+    const auto serve_inbound = [&socket, &buffered_input, &app, &python_bridge]() {
         buffered_input.append(socket.readAll());
         while (true)
         {
             an::ui::extensions::ExtensionProtocolMessage inbound;
             std::string local_error;
-            const auto status =
-                an::ui::extensions::tryConsumeFramedProtocolMessage(&buffered_input, &inbound, &local_error);
-            if (status == an::ui::extensions::ProtocolFrameDecodeStatus::NeedMoreData)
+            if (!python_bridge.kept_inbound.empty())
             {
-                return;
+                inbound = std::move(python_bridge.kept_inbound.front());
+                python_bridge.kept_inbound.pop_front();
             }
-            if (status == an::ui::extensions::ProtocolFrameDecodeStatus::InvalidFrame)
+            else
             {
-                printError(local_error.empty() ? "Invalid protocol frame" : local_error);
-                app.quit();
-                return;
+                const auto status =
+                    an::ui::extensions::tryConsumeFramedProtocolMessage(&buffered_input, &inbound, &local_error);
+                if (status == an::ui::extensions::ProtocolFrameDecodeStatus::NeedMoreData)
+                {
+                    return;
+                }
+                if (status == an::ui::extensions::ProtocolFrameDecodeStatus::InvalidFrame)
+                {
+                    printError(local_error.empty() ? "Invalid protocol frame" : local_error);
+                    app.quit();
+                    return;
+                }
             }
             if (!handleInboundMessage(socket, inbound, &local_error))
             {
@@ -3268,7 +4455,25 @@ int main(int argc, char* argv[])
                 return;
             }
         }
-    });
+    };
+    // Served from the loop, never inside the socket's own signal: the extension's code a message runs may ask the
+    // application something and wait on this socket for the answer, which a wait nested in the socket's signal never
+    // reads on Windows' named pipes.
+    bool serving_scheduled = false;
+    const auto schedule_serving = [&app, &serving_scheduled, serve_inbound]() {
+        if (serving_scheduled)
+        {
+            return;
+        }
+        serving_scheduled = true;
+        QTimer::singleShot(0, &app, [&serving_scheduled, serve_inbound]() {
+            serving_scheduled = false;
+            serve_inbound();
+        });
+    };
+    QObject::connect(&socket, &QLocalSocket::readyRead, &app, schedule_serving);
+    // What arrived before the loop listened - while the extension started - is served as the loop starts.
+    schedule_serving();
 
     QTimer::singleShot(stay_alive_ms, &app, &QCoreApplication::quit);
     const int exit_code = app.exec();

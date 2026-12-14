@@ -102,10 +102,65 @@ class ConsumerStateTest(unittest.TestCase):
         self.entries.append(('src/AfterNightApp/app/Session.cpp', 'gSession', 'application-seat', 'GUI thread'))
         self.write_register()
         problems = state.check(self.root)
-        self.assertTrue(any('gServices: application-seat state may only live in the application or its context '
-                            'locator' in p for p in problems), problems)
+        self.assertTrue(any('gServices: application-seat state may only live in the application, its context '
+                            "locator, the shell core's core or a shell" in p for p in problems), problems)
         self.assertTrue(any('gSession: application-seat state holds an engine image' in p for p in problems), problems)
         self.assertFalse(any('gWindow' in p or 'g_app_context' in p for p in problems), problems)
+
+    def test_the_shell_core_is_read(self) -> None:
+        write(self.root, 'src/AfterNightShellCore/services/Cache.cpp', 'static QHash<int, int> gCache;\n')
+        problems = state.check(self.root)
+        self.assertTrue(any('src/AfterNightShellCore/services/Cache.cpp:1: gCache has process lifetime' in p
+                            for p in problems), problems)
+
+    def test_the_shell_core_is_a_qt_layer(self) -> None:
+        write(self.root, 'src/AfterNightShellCore/actions/Order.cpp', 'static int gOrder = 0;\n')
+        self.entries.append(('src/AfterNightShellCore/actions/Order.cpp', 'gOrder', 'ui-state', 'GUI thread'))
+        self.write_register()
+        self.assertEqual(state.check(self.root), [])
+
+    def test_an_application_seat_may_live_in_the_shell_cores_core(self) -> None:
+        write(self.root, 'src/AfterNightShellCore/core/Seat.cpp', 'static Core* gCore = nullptr;\n')
+        write(self.root, 'src/AfterNightShellCore/services/Seat.cpp', 'static Bus* gBus = nullptr;\n')
+        self.entries.append(('src/AfterNightShellCore/core/Seat.cpp', 'gCore', 'application-seat', 'GUI thread'))
+        self.entries.append(('src/AfterNightShellCore/services/Seat.cpp', 'gBus', 'application-seat', 'GUI thread'))
+        self.write_register()
+        problems = state.check(self.root)
+        self.assertTrue(any('gBus: application-seat state may only live in the application, its context locator, '
+                            "the shell core's core or a shell" in p for p in problems), problems)
+        self.assertFalse(any('gCore' in p for p in problems), problems)
+
+    def test_the_classic_shell_is_not_read(self) -> None:
+        # The classic shell went; a tree of that name left in a clone is no product's.
+        write(self.root, 'src/AfterNightShellClassic/Cache.cpp', 'static QHash<int, int> gCache;\n')
+        self.assertEqual(state.check(self.root), [])
+
+    def test_the_observatory_shell_is_read(self) -> None:
+        write(self.root, 'src/AfterNightShellObservatory/pages/Cache.cpp', 'static QHash<int, int> gCache;\n')
+        problems = state.check(self.root)
+        self.assertTrue(any('src/AfterNightShellObservatory/pages/Cache.cpp:1: gCache has process lifetime' in p
+                            for p in problems), problems)
+
+    def test_the_observatory_shell_is_a_qt_layer(self) -> None:
+        write(self.root, 'src/AfterNightShellObservatory/chrome/Order.cpp', 'static int gOrder = 0;\n')
+        self.entries.append(('src/AfterNightShellObservatory/chrome/Order.cpp', 'gOrder', 'ui-state', 'GUI thread'))
+        self.write_register()
+        self.assertEqual(state.check(self.root), [])
+
+    def test_an_application_seat_may_live_in_the_observatory_shell(self) -> None:
+        write(self.root, 'src/AfterNightShellObservatory/ObservatoryWindow.cpp', 'static Window* gWindow = nullptr;\n')
+        self.entries.append(('src/AfterNightShellObservatory/ObservatoryWindow.cpp', 'gWindow', 'application-seat',
+                             'GUI thread'))
+        self.write_register()
+        self.assertEqual(state.check(self.root), [])
+
+    def test_the_observatory_shell_holds_no_module_seat(self) -> None:
+        write(self.root, 'src/AfterNightShellObservatory/Seat.cpp', 'Seat gSeat;\n')
+        self.entries.append(('src/AfterNightShellObservatory/Seat.cpp', 'gSeat', 'module-seat', 'a lock'))
+        self.write_register()
+        problems = state.check(self.root)
+        self.assertTrue(any('gSeat: module-seat state may only live in the runtime backend, an extension host or '
+                            'the command-line tool' in p for p in problems), problems)
 
     def test_platform_services_live_only_in_the_platform_library(self) -> None:
         write(self.root, 'src/AfterNightPlatform/src/Logging.cpp', 'std::shared_ptr<int> gLogger;\n')

@@ -432,6 +432,78 @@ class ImageSizeTests(TempDir):
         self.assertIsNone(model.image_size(self.write('b.jpg', b'\xff\xd8\xff')))
 
 
+def _png(width, height, density_ppm=None, unit=1):
+    """A PNG's signature, header and, when given, its pHYs chunk, ahead of an empty IDAT chunk."""
+    def chunk(kind, data):
+        return struct.pack('>I', len(data)) + kind + data + b'\x00' * 4
+    phys = chunk(b'pHYs', struct.pack('>IIB', density_ppm, density_ppm, unit)) if density_ppm else b''
+    return (b'\x89PNG\r\n\x1a\n' + chunk(b'IHDR', struct.pack('>II', width, height) + b'\x08\x06\x00\x00\x00') +
+            phys + chunk(b'IDAT', b''))
+
+
+def _exif(dpi, order='>', unit=2):
+    """A TIFF block of an Exif chunk: XResolution as a rational and ResolutionUnit, in either byte order."""
+    head = (b'MM' if order == '>' else b'II') + struct.pack(order + 'HI', 42, 8)
+    entries = 2
+    rational_at = 8 + 2 + entries * 12 + 4
+    ifd = struct.pack(order + 'H', entries)
+    ifd += struct.pack(order + 'HHII', 0x011A, 5, 1, rational_at)
+    ifd += struct.pack(order + 'HHIHH', 0x0128, 3, 1, unit, 0)
+    ifd += struct.pack(order + 'I', 0)
+    return head + ifd + struct.pack(order + 'II', int(dpi * 100), 100)
+
+
+def _webp(width, height, exif=None, pixels=0):
+    """An extended WebP: its VP8X chunk, a lossy frame of `pixels` bytes of data and, after it, an Exif chunk."""
+    flags = b'\x08\x00\x00\x00' if exif else b'\x00\x00\x00\x00'
+    vp8x = flags + (width - 1).to_bytes(3, 'little') + (height - 1).to_bytes(3, 'little')
+    frame = b'\x00\x00\x00\x9d\x01\x2a' + struct.pack('<HH', width, height) + b'\x00' * pixels
+    body = b'VP8X' + struct.pack('<I', len(vp8x)) + vp8x + b'VP8 ' + struct.pack('<I', len(frame)) + frame
+    if len(frame) & 1:
+        body += b'\x00'
+    if exif:
+        body += b'EXIF' + struct.pack('<I', len(exif)) + exif + (b'\x00' if len(exif) & 1 else b'')
+    return b'RIFF' + struct.pack('<I', 4 + len(body)) + b'WEBP' + body
+
+
+class ImageDensityTests(TempDir):
+    def test_a_png_states_its_density_in_pixels_per_metre(self):
+        path = self.write('a.png', _png(780, 1135, density_ppm=5669))
+        self.assertAlmostEqual(model.image_density(path), 144.0, places=0)
+        self.assertEqual(model.display_size(path), (520, 757))
+
+    def test_a_png_without_a_physical_unit_states_none(self):
+        self.assertIsNone(model.image_density(self.write('a.png', _png(10, 10, density_ppm=5669, unit=0))))
+        self.assertIsNone(model.image_density(self.write('b.png', _png(10, 10))))
+
+    def test_a_webp_states_it_in_an_exif_chunk_after_its_pixels(self):
+        # The chunk lies past the first 64 KB of the file, as it does after a large picture's data.
+        path = self.write('a.webp', _webp(1600, 1116, exif=_exif(121.39), pixels=70000))
+        self.assertAlmostEqual(model.image_density(path), 121.39, places=2)
+        self.assertEqual(model.display_size(path), (1265, 883))
+
+    def test_either_byte_order_and_centimetres(self):
+        little = self.write('a.webp', _webp(300, 200, exif=_exif(144, order='<')))
+        self.assertAlmostEqual(model.image_density(little), 144.0, places=2)
+        metric = self.write('b.webp', _webp(300, 200, exif=_exif(56.7, unit=3)))
+        self.assertAlmostEqual(model.image_density(metric), 144.0, places=0)
+
+    def test_a_jpeg_states_it_in_its_jfif_header(self):
+        app0 = b'\xff\xe0' + struct.pack('>H', 16) + b'JFIF\x00' + b'\x01\x02' + b'\x01' + struct.pack('>HH', 192, 192) + b'\x00\x00'
+        sof = b'\xff\xc0' + struct.pack('>H', 17) + b'\x08' + struct.pack('>HH', 400, 600) + b'\x03' + b'\x00' * 9
+        path = self.write('a.jpg', b'\xff\xd8' + app0 + sof + b'\xff\xd9')
+        self.assertEqual(model.image_density(path), 192)
+        self.assertEqual(model.display_size(path), (300, 200))
+
+    def test_a_picture_is_never_laid_out_larger_than_its_pixels(self):
+        # 72 dpi is the print size many tools stamp, not a capture's scale; the page's own 96 is no scale either.
+        for dpi in (72, 96):
+            path = self.write('p%d.webp' % dpi, _webp(800, 600, exif=_exif(dpi)))
+            self.assertEqual(model.display_size(path), (800, 600))
+        self.assertEqual(model.display_size(self.write('none.webp', _webp(800, 600))), (800, 600))
+        self.assertIsNone(model.display_size(self.write('a.gif', b'GIF89a' + b'\x00' * 20)))
+
+
 PROSE = """# Title
 
 Opening with `code` and \\( x^2 \\) and a [link](../page.md "Title").
@@ -686,6 +758,72 @@ class UiInventoryTests(TempDir):
         with self.assertRaises(model.GuideDataError) as raised:
             model.load_ui_inventory(str(self.root))
         self.assertIn('are inventories of one action, actionLevels', str(raised.exception))
+
+
+def menu_bar_file(menus=None, identifier='shell.menu-bar'):
+    return json.dumps({'id': identifier, 'menus': menus if menus is not None else [
+        {'menu': 'File', 'entries': ['Open', 'Open Recent', 'New Project...', 'Exit']},
+        {'menu': 'File > Open Recent', 'varies': True},
+        {'menu': 'View', 'entries': ['Command Palette...', 'Night', 'Density']},
+        {'menu': 'View > Density', 'entries': ['Compact', 'Comfortable']},
+    ]})
+
+
+class ShellMenuTests(TempDir):
+    def test_a_guide_without_a_record_has_no_menus(self):
+        self.assertEqual(model.load_shell_menus(str(self.root)), {})
+
+    def test_the_menus_are_read_by_their_paths_with_their_entries(self):
+        self.write('data/ui/shell/shell.menu-bar.json', menu_bar_file())
+        menus = model.load_shell_menus(str(self.root))
+        self.assertEqual(list(menus), ['File', 'File > Open Recent', 'View', 'View > Density'])
+        self.assertEqual(menus['File'].entries, ('Open', 'Open Recent', 'New Project...', 'Exit'))
+        self.assertEqual((menus['File > Open Recent'].varies, menus['File > Open Recent'].entries), (True, ()))
+        self.assertEqual((menus['View > Density'].varies, menus['View > Density'].entries),
+                         (False, ('Compact', 'Comfortable')))
+
+    def test_its_paths_are_every_menu_and_every_entry(self):
+        self.write('data/ui/shell/shell.menu-bar.json', menu_bar_file())
+        paths = model.shell_menu_paths(model.load_shell_menus(str(self.root)))
+        for path in ('File', 'File > New Project...', 'File > Open Recent', 'View > Command Palette...',
+                     'View > Density', 'View > Density > Compact'):
+            self.assertIn(path, paths)
+        for path in ('File > New Project', 'Density', 'View > Density > Normal', 'File > Open Recent > a.fits'):
+            self.assertNotIn(path, paths)
+
+    def test_the_record_is_no_part_of_the_shell(self):
+        self.write('data/ui/shell/shell.menu-bar.json', menu_bar_file())
+        self.write('data/ui/shell/shell.rail.json', ui_file('shell.rail', 'Rail', []))
+        self.assertEqual(list(model.load_shell_inventory(str(self.root))), ['shell.rail'])
+
+    def test_the_record_of_the_guide_reads(self):
+        menus = model.load_shell_menus(str(GUIDE_DIR))
+        self.assertIn('View > Command Palette...', model.shell_menu_paths(menus))
+        self.assertIn('File > New Project...', model.shell_menu_paths(menus))
+
+    def test_what_is_not_a_record_is_refused(self):
+        file_menu = {'menu': 'File', 'entries': ['Open']}
+        for text, message in (
+                ('{"id": "shell.menu-bar"', 'cannot be read'),
+                ('[]', 'states `id`, "shell.menu-bar", and `menus`'),
+                (menu_bar_file(identifier='shell.menus'), 'states `id`, "shell.menu-bar", and `menus`'),
+                (menu_bar_file([{'entries': ['Open']}]), 'menu 1 is no mapping that names its `menu`'),
+                (menu_bar_file([dict(file_menu, shown=True)]), 'menu 1 states the unknown key `shown`'),
+                (menu_bar_file([dict(file_menu, varies='yes')]), "menu 1: `varies` is 'yes'"),
+                (menu_bar_file([dict(file_menu, varies=True)]), 'menu 1 varies, and lists no entries'),
+                (menu_bar_file([{'menu': 'File', 'entries': ['Open', '']}]), 'menu 1: `entries` is a list of texts'),
+                (menu_bar_file([{'menu': 'File'}]), 'menu 1: `entries` is a list of texts'),
+                (menu_bar_file([file_menu, file_menu]), 'menu 2: File is recorded twice'),
+                (menu_bar_file([file_menu, {'menu': 'File > Recent', 'varies': True}]),
+                 'menu 2: File > Recent is no entry of a menu recorded before it'),
+                (menu_bar_file([{'menu': 'View > Density', 'entries': []}]),
+                 'menu 1: View > Density is no entry of a menu recorded before it'),
+        ):
+            with self.subTest(message):
+                self.write('data/ui/shell/shell.menu-bar.json', text)
+                with self.assertRaises(model.GuideDataError) as raised:
+                    model.load_shell_menus(str(self.root))
+                self.assertIn(message, str(raised.exception))
 
 
 LIMITS = (GUIDE_DIR / 'data' / 'limits.yml').read_text(encoding='utf-8')

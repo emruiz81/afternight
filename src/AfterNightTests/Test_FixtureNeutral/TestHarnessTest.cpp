@@ -95,12 +95,34 @@ TEST(TestHarnessTest, TheCrashHandlerWritesIntoTheStorageRoot)
 TEST(TestHarnessTest, QtsOwnFileDialogStoreIsUnderTheStorageRoot)
 {
 #ifdef _WIN32
-    GTEST_SKIP() << "Qt's native store is the registry on Windows, which no storage root redirects";
+    GTEST_SKIP() << "Qt's native store is the registry on Windows, which no storage root redirects; the harness gives "
+                    "it back as it found it (QtsOwnStoreIsGivenBackAsItWasFound)";
 #else
     const QSettings dialogStore(QSettings::UserScope, QStringLiteral("QtProject"));
     const std::filesystem::path file = dialogStore.fileName().toStdString();
     EXPECT_TRUE(inside(file, storageRoot())) << file << " is outside " << storageRoot();
 #endif
+}
+
+// Qt's own store is given back as the harness found it: a key a case wrote goes, a key it changed is as it was.
+TEST(TestHarnessTest, QtsOwnStoreIsGivenBackAsItWasFound)
+{
+    const QString written = QStringLiteral("AfterNightHarnessProbe/written");
+    const QString changed = QStringLiteral("AfterNightHarnessProbe/changed");
+    QSettings(QSettings::UserScope, QStringLiteral("QtProject")).setValue(changed, QStringLiteral("before"));
+    {
+        const an::tests::harness::QtStoreKeeper keeper;
+        {
+            QSettings store(QSettings::UserScope, QStringLiteral("QtProject"));
+            store.setValue(written, 1);
+            store.setValue(changed, QStringLiteral("after"));
+        }
+        keeper.giveBack();
+    }
+    QSettings store(QSettings::UserScope, QStringLiteral("QtProject"));
+    EXPECT_FALSE(store.contains(written)) << "a key a case wrote was left";
+    EXPECT_EQ(store.value(changed).toString(), QStringLiteral("before")) << "a key a case changed was not given back";
+    store.remove(QStringLiteral("AfterNightHarnessProbe"));
 }
 
 TEST(TestHarnessTest, TheApplicationIsHeadless)

@@ -102,10 +102,10 @@ class LexicalRuleTests(TreeTest):
         self.assertEqual(self.lexical(), [])
 
     def test_a_file_with_no_module_comment_is_found(self):
-        write(self.root, 'src/AfterNightEngineGmicAdapter/src/Bare.cpp', 'namespace an\n{\n}\n')
+        write(self.root, 'src/AfterNightEnginePythonAdapter/src/Bare.cpp', 'namespace an\n{\n}\n')
         problems = self.rules('module-comment')
         self.assertEqual(len(problems), 1, problems)
-        self.assertIn('src/AfterNightEngineGmicAdapter/src/Bare.cpp:1', problems[0])
+        self.assertIn('src/AfterNightEnginePythonAdapter/src/Bare.cpp:1', problems[0])
 
     def test_a_work_unit_identifier_in_a_comment_is_a_planning_reference(self):
         write(self.root, 'src/AfterNightEngine/src/core/Ref.cpp',
@@ -205,6 +205,14 @@ class GuideRuleTests(TreeTest):
         problems = self.rules('guide-path')
         self.assertEqual(len(problems), 1, problems)
         self.assertIn('controls/Gone.h', problems[0])
+
+    def test_a_shell_core_unit_named_by_its_path_inside_its_library_is_found(self):
+        write(self.root, 'src/AfterNightShellCore/core/ShellRegistry.h', '// The shells.\n')
+        write(self.root, documentation.GUIDES_DIR + '/ARCHITECTURE.md',
+              '# Architecture\n\nThe shells are in `core/ShellRegistry.h`, and `core/Gone.h` is not there.\n')
+        problems = self.rules('guide-path')
+        self.assertEqual(len(problems), 1, problems)
+        self.assertIn('core/Gone.h', problems[0])
 
     def test_a_name_spelled_nowhere_in_the_code_is_found(self):
         write(self.root, documentation.GUIDES_DIR + '/ARCHITECTURE.md',

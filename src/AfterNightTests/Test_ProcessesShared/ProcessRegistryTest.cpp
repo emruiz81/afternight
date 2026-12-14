@@ -12,10 +12,12 @@
 #include "Test_ProcessesShared/ProcessesSharedTestSupport.h"
 #include "fixtures/harness/QObjectCensus.h"
 
-#include "app/MenuActionManager.h"
 #include "app/ProcessRegistry.h"
+#include "controls/ImageRTPreviewControl.h"
+#include "controls/ProcessPageLayout.h"
 
 #include <QAction>
+#include <QCheckBox>
 #include <QObject>
 #include <QString>
 #include <QThreadPool>
@@ -73,7 +75,7 @@ struct Registration
 
 /// Every registration the registry holds, in its order, and each process's name and exclusive access as the class's
 /// own static members state them.
-constexpr std::array<Registration, 122u> kRegistrations{{
+constexpr std::array<Registration, 116u> kRegistrations{{
     {"non_interactive", "actionExtract_Frame", Mode::NonInteractive, Kind::Launcher, "executeExtractFrame",
      "NonInteractiveProcesses::extractFrame", "", false, false},
     {"multi_image_stacking", "actionExtract_Sequence", Mode::SingleImage, Kind::Launcher, "extractSequence",
@@ -196,20 +198,11 @@ constexpr std::array<Registration, 122u> kRegistrations{{
      false, false},
     {"denoising", "actionNon_Local_Bayes_Filter", Mode::SingleImage, Kind::Launcher, "executeNLBayesFilter",
      "NLBayesProcess", "Non-Local Bayes", false, false},
-    {"denoising", "actionWavelet_Denoise_Filter", Mode::SingleImage, Kind::Launcher, "executeWaveletDenoiseFilter",
-     "WaveletDenoiseProcess", "Wavelet Denoise", false, false},
-    {"denoising", "actionPatch_PCA_Filter", Mode::SingleImage, Kind::Launcher, "executePatchPCAFilter",
-     "PatchPCADenoiseProcess", "Patch PCA Denoise", false, false},
-    {"sharpening_enhancement", "actionLocal_Histogram_Equalization", Mode::SingleImage, Kind::Launcher,
-     "executeLocalHistogramEqualizationFilter", "LocalHistogramEqualizationProcess", "Local Histogram Equalization",
-     false, false},
     {"sharpening_enhancement", "actionLocal_Contrast_Enhancement", Mode::SingleImage, Kind::Launcher,
      "executeLocalContrastEnhancementFilter", "LocalContrastEnhancementProcess", "Local Contrast Enhancement", false,
      false},
     {"sharpening_enhancement", "actionDark_Structure_Enhance", Mode::SingleImage, Kind::Launcher,
      "executeDarkStructureEnhance", "DarkStructureEnhanceProcess", "DarkStructureEnhance", false, false},
-    {"sharpening_enhancement", "actionMultiscale_Alpha_Sharpen", Mode::SingleImage, Kind::Launcher,
-     "executeSharpenAlphaFilter", "SharpenAlphaProcess", "Multiscale Sharpen Alpha", false, false},
     {"filters", "actionGaussian_Blur", Mode::SingleImage, Kind::Launcher, "executeGaussianBlurFilter",
      "GaussianBlurProcess", "Gaussian Blur", false, false},
     {"sharpening_enhancement", "actionHigh_Pass", Mode::SingleImage, Kind::Launcher, "executeHighPassFilter",
@@ -268,18 +261,14 @@ constexpr std::array<Registration, 122u> kRegistrations{{
      false},
     {"sharpening_enhancement", "actionTighten_Edges", Mode::SingleImage, Kind::Launcher, "executeTightenEdges",
      "TightenEdgesProcess", "Tighten Edges", false, false},
-    {"denoising", "actionGRAYCstoration_Filter", Mode::SingleImage, Kind::Launcher, "executeGRAYCstoration",
-     "GRAYCstorationProcess", "GRAYCstoration", false, false},
     {"filters", "actionCosmetic_Correction_Filter", Mode::SingleImage, Kind::Launcher, "executeCosmeticCorrection",
      "CosmeticCorrectionProcess", "Cosmetic Correction", false, false},
     {"filters", "actionBanding_Reduction_Filter", Mode::SingleImage, Kind::Launcher, "executeBandingReduction",
      "BandingReductionProcess", "Banding Reduction", false, false},
     {"filters", "actionBilateral_Filter", Mode::SingleImage, Kind::Launcher, "executeBilateralFilter",
      "BilateralFilterProcess", "Bilateral Filter", false, false},
-    {"star_object", "actionStar_Profiler_v1", Mode::SingleImage, Kind::Launcher, "executeStarProfilerV1",
-     "StarProfilerProcessV1", "StarProfilerV1", true, false},
-    {"star_object", "actionStar_Profiler_v2", Mode::SingleImage, Kind::Launcher, "executeStarProfilerV2",
-     "StarProfilerProcessV2", "StarProfiler", true, false},
+    {"star_object", "actionStar_Profiler", Mode::SingleImage, Kind::Launcher, "executeStarProfiler",
+     "StarProfilerProcess", "StarProfiler", true, false},
     {"tone_brightness", "actionStatistical_Stretch", Mode::SingleImage, Kind::Launcher, "executeStatisticalStretch",
      "StatisticalStretch", "Statistical Stretch", false, false},
     {"sharpening_enhancement", "actionUnsharp_Mask", Mode::SingleImage, Kind::Launcher, "executeUnsharpMask",
@@ -396,6 +385,42 @@ TEST(ProcessRegistryTest, TheRegistryHoldsEveryStatedActionAndNothingElse)
     EXPECT_TRUE(an::ui::process_registry::ProcessRegistry::instance().validateUniqueDescriptorIds());
 }
 
+// A process the product retired is answered by the process that does its work now: that process's descriptor carries
+// the retired name, which the command palette finds it by, and no process of the registry is the retired one. A process
+// that took none carries none.
+TEST(ProcessRegistryTest, EachRetiredProcessIsNamedByTheProcessThatDoesItsWork)
+{
+    struct Retired
+    {
+        const char* action;
+        const char* name;
+        const char* cover;
+    };
+    constexpr std::array<Retired, 6u> kRetired{{
+        {"actionMultiscale_Alpha_Sharpen", "Multiscale Alpha Sharpen", "actionMultiscale_Linear_Transform"},
+        {"actionWavelet_Denoise_Filter", "Wavelet Denoise Filter", "actionMultiscale_Linear_Transform"},
+        {"actionPatch_PCA_Filter", "Patch PCA Denoise Filter", "actionNon_Local_Bayes_Filter"},
+        {"actionGRAYCstoration_Filter", "GRAYCstoration Filter", "actionNon_Local_Bayes_Filter"},
+        {"actionLocal_Histogram_Equalization", "Local Histogram Equalization", "actionCLA_Histogram_Equalization"},
+        {"actionStar_Profiler_v1", "Star Profiler v1", "actionStar_Profiler"},
+    }};
+    std::size_t carried = 0u;
+    for (const an::ui::process_registry::ProcessDescriptor& descriptor :
+         an::ui::process_registry::ProcessRegistry::instance().all())
+    {
+        carried += descriptor.retiredNames.size();
+        for (const Retired& retired : kRetired)
+        {
+            EXPECT_NE(descriptor.action_object_name, retired.action) << "the registry still holds " << retired.action;
+            const bool names =
+                std::ranges::find(descriptor.retiredNames, std::string(retired.name)) != descriptor.retiredNames.end();
+            EXPECT_EQ(names, descriptor.action_object_name == retired.cover)
+                << descriptor.id << " and " << retired.name;
+        }
+    }
+    EXPECT_EQ(carried, kRetired.size());
+}
+
 // A process's descriptor states the name its window attaches to a view under, whether it needs the view to itself and
 // whether it refuses a sequence - what its class says of itself - so the menu's action state and the launcher read one
 // fact. An action that opens no process of its own keeps the name the menu gives it.
@@ -418,81 +443,6 @@ TEST(ProcessRegistryTest, EveryProcessDescriptorStatesWhatItsProcessSaysOfItself
                                  expected.action == std::string("actionNBColorMapper");
         EXPECT_EQ(descriptor->requires_still_image, expected.stillImage || stillByRole) << descriptor->id;
     }
-}
-
-// The menu names each descriptor by its action's text when it binds the action, and leaves the name the process
-// attaches to a view under, which the guards and an attached window's exclusive access are read by; an action that
-// opens no process of its own is named by the menu throughout.
-TEST(ProcessRegistryTest, TheMenuNamesADescriptorWithoutRenamingItsProcess)
-{
-    const RegistrySnapshot snapshot;
-    QObject signalContext;
-    an::ui::MenuActionManager::Dependencies dependencies;
-    dependencies.signalContext = &signalContext;
-    const an::ui::MenuActionManager menu(dependencies);
-
-    for (const Registration& expected : kRegistrations)
-    {
-        QAction action(QStringLiteral("&Menu text of %1...").arg(QString::fromLatin1(expected.action)));
-        action.setObjectName(QString::fromLatin1(expected.action));
-        menu.bindRegistryAction(&action, expected.category);
-
-        const auto* descriptor = registered(idOf(expected));
-        ASSERT_NE(descriptor, nullptr) << idOf(expected);
-        EXPECT_EQ(descriptor->display_name, "Menu text of " + std::string(expected.action) + "...") << descriptor->id;
-        if (std::string(expected.processName).empty())
-        {
-            EXPECT_EQ(descriptor->process_name, descriptor->display_name) << descriptor->id;
-        }
-        else
-        {
-            EXPECT_EQ(descriptor->process_name, expected.processName) << descriptor->id;
-        }
-    }
-}
-
-// An extension's action stays enabled while its environment can be prepared - a launch prepares it - and says why the
-// environment is not ready yet; one whose environment cannot be prepared, an incompatible one here, is disabled.
-TEST(ProcessRegistryTest, AnExtensionsActionStaysEnabledWhileItsEnvironmentCanBePrepared)
-{
-    using an::ui::process_registry::ProcessAvailability;
-
-    const RegistrySnapshot snapshot;
-    auto& registry = an::ui::process_registry::ProcessRegistry::instance();
-    const auto registerExtensionProcess = [&registry](const std::string& name, const ProcessAvailability availability,
-                                                      const std::string& reason) {
-        an::ui::process_registry::ProcessDescriptor descriptor;
-        descriptor.id = "extensions." + name;
-        descriptor.display_name = name;
-        descriptor.category = "extensions";
-        descriptor.action_object_name = "action_" + name;
-        descriptor.process_name = name;
-        descriptor.is_extension_process = true;
-        descriptor.extension_id = name;
-        descriptor.availability = availability;
-        descriptor.availability_reason = reason;
-        return registry.registerProcess(std::move(descriptor));
-    };
-    ASSERT_TRUE(registerExtensionProcess("preparable", ProcessAvailability::InstallNeeded,
-                                         "Extension environment has not been provisioned yet."));
-    ASSERT_TRUE(registerExtensionProcess("incompatible", ProcessAvailability::Incompatible,
-                                         "Requires AfterNight 99.0 or newer."));
-
-    QObject signalContext;
-    an::ui::MenuActionManager::Dependencies dependencies;
-    dependencies.signalContext = &signalContext;
-    const an::ui::MenuActionManager menu(dependencies);
-
-    QAction preparable(QStringLiteral("Preparable"));
-    preparable.setObjectName(QStringLiteral("action_preparable"));
-    menu.bindRegistryAction(&preparable, "extensions", "extensions.preparable");
-    EXPECT_TRUE(preparable.isEnabled());
-    EXPECT_EQ(preparable.toolTip(), QStringLiteral("Extension environment has not been provisioned yet."));
-
-    QAction incompatible(QStringLiteral("Incompatible"));
-    incompatible.setObjectName(QStringLiteral("action_incompatible"));
-    menu.bindRegistryAction(&incompatible, "extensions", "extensions.incompatible");
-    EXPECT_FALSE(incompatible.isEnabled());
 }
 
 // The roles the registry states beside the facts: the starless and star-mask outputs of StarNet, the colour-only NBRGB
@@ -562,7 +512,74 @@ TEST(ProcessRegistryTest, EveryProcessActionOpensItsProcessWindow)
         ++windows;
         closeOpenedProcessWindows();
     }
-    EXPECT_EQ(windows, 76);
+    EXPECT_EQ(windows, 70);
+    EXPECT_TRUE(context->messages.isEmpty()) << context->messages.join(QStringLiteral(", ")).toStdString();
+}
+
+namespace
+{
+
+/// The check box that turns a process's preview on and off: the one the framework was handed, else the process's own
+/// named for the preview; null for a process with none.
+[[nodiscard]] QCheckBox* previewCheckBoxOf(TopLevelProcessBaseControl& process)
+{
+    if (const auto* preview = dynamic_cast<const ImageRTPreviewControl*>(&process);
+        preview != nullptr && preview->standardParts().previewCheckbox != nullptr)
+    {
+        return preview->standardParts().previewCheckbox;
+    }
+    for (const QString& name : {QStringLiteral("preview"), QStringLiteral("previewCheckbox")})
+    {
+        if (auto* box = process.findChild<QCheckBox*>(name))
+        {
+            return box;
+        }
+    }
+    return nullptr;
+}
+
+} // namespace
+
+// Every process shown as a page with a preview holds its preview check box where every page does, in the toggles row
+// beside Preview area and Compare, under the name every page gives it: Preview. Only Image Compare, LRGB Combination,
+// NBRGB Combination, NB Color Mapper and Narrowband Palette Composer, which always show their preview, have none.
+TEST(ProcessRegistryTest, EveryPreviewPageHoldsItsPreviewCheckBoxInItsTogglesRow)
+{
+    const RegistrySnapshot snapshot;
+    std::unique_ptr<ProcessTestContext> context = openProcessContext();
+    ASSERT_NE(context, nullptr);
+    const InstalledContext installed(*context);
+    const an::tests::processes::shared::ClosesOpenedWindows closesWindows;
+    ViewHandle view = activeColourView(*context);
+    closeOpenedProcessWindows();
+    an::tests::processes::PagePresenter presenter;
+    context->presenter = &presenter;
+
+    int checked = 0;
+    for (const auto& descriptor : an::ui::process_registry::ProcessRegistry::instance().all())
+    {
+        if (descriptor.surface != an::ui::ProcessSurface::PreviewPage || descriptor.is_extension_process)
+        {
+            continue;
+        }
+        launch(descriptor, view.get());
+        an::tests::processes::pumpQuietly();
+        const std::vector<an::tests::processes::shared::OpenedProcessWindow> opened = openedProcessWindows();
+        ASSERT_EQ(opened.size(), 1u) << descriptor.id;
+        TopLevelProcessBaseControl* const process = opened[0].window;
+        an::ui::ProcessPageLayout* const page = process->pageLayout();
+        ASSERT_NE(page, nullptr) << descriptor.id << " is a page";
+        if (QCheckBox* const box = previewCheckBoxOf(*process); box != nullptr)
+        {
+            ++checked;
+            EXPECT_TRUE(page->toggles()->isAncestorOf(box))
+                << descriptor.id << ": its preview check box is in the toggles row, not among its controls";
+            EXPECT_EQ(box->text(), QStringLiteral("Preview")) << descriptor.id;
+        }
+        closeOpenedProcessWindows();
+    }
+    context->presenter = nullptr;
+    EXPECT_EQ(checked, 40) << "the preview pages with a preview check box";
     EXPECT_TRUE(context->messages.isEmpty()) << context->messages.join(QStringLiteral(", ")).toStdString();
 }
 
@@ -622,7 +639,7 @@ TEST(ProcessRegistryTest, EveryProcessWindowClosedLeavesNothingItMadeBehind)
         EXPECT_TRUE(survivors.empty()) << descriptor->id << " left behind:" << an::tests::harness::listed(survivors);
         ++windows;
     }
-    EXPECT_EQ(windows, 76);
+    EXPECT_EQ(windows, 70);
 }
 
 // Extract Frame runs the non-interactive frame extraction on the active view, which refuses a still image by saying

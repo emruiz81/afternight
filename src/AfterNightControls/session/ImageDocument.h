@@ -261,6 +261,12 @@ public:
     /// @return the writer, `ErrorCode::Busy`, or what `write` refuses otherwise.
     [[nodiscard]] AFTERNIGHTCONTROLS_API an::Result<ImageDocumentWriter> tryWrite();
 
+    /// What a reader that can give way to a writer observes - a measurement a later one replaces, which is better
+    /// ended than finished while an edit waits for it: stopped while a writer asks for the document's image, until the
+    /// writer has it. A reader that asks after that is given a token of its own. An empty token for a document that
+    /// holds nothing.
+    [[nodiscard]] AFTERNIGHTCONTROLS_API std::stop_token giveWayToken() const;
+
     /// Makes another asset the document's image without waiting for its readers, as a writer's `replace` does but with
     /// no writer: what reads the image the document holds now keeps reading that image, and every lease asked for from
     /// now on is taken on the replacement. A writer holding the document is never cut short - the replacement is

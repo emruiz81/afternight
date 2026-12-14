@@ -456,28 +456,6 @@ RegistrationSettings::CometTrackingSettings makePersistedCometSettings(const Fra
     return settings;
 }
 
-bool hasValidationIssue(const WorkflowValidationResult& validation, FixTarget target, const QString& needle)
-{
-    for (const auto& issue : validation.issues)
-    {
-        if (issue.fixTarget == target && issue.message.contains(needle, Qt::CaseInsensitive))
-        {
-            return true;
-        }
-    }
-    return false;
-}
-
-QString validationMessages(const WorkflowValidationResult& validation)
-{
-    QStringList messages;
-    for (const auto& issue : validation.issues)
-    {
-        messages.push_back(issue.message);
-    }
-    return messages.join(QStringLiteral("\n"));
-}
-
 void configurePersistedCometWorkflow(IntegrationDataModel& model, const QString& registration_mode,
                                      const QString& stacking_mode)
 {

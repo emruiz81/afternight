@@ -102,7 +102,8 @@ a way to discard a conclusive regression.
 A stated `--threads` width binds the runner process-wide. Read `cpuMs` against `wallMs` per repetition before
 trusting a row: the process clock also counts the harness's sampler threads, and its resolution can move a short
 region. The runners take `--engine-lto` or `--engine-no-lto` from the linked engine's build recipe, never from the
-compiler that built the runner - the MSVC Release engine is linked with LTO, the Linux engine without - and the
+compiler that built the runner - the Windows Release engine is linked with LTO (ThinLTO under clang-cl, LTCG
+under the Microsoft compiler), the Linux engine without - and the
 controller forwards `--baseline-engine-lto`, `--candidate-engine-no-lto` and the like to each side.
 
 ## The performance and cancellation campaigns
@@ -302,13 +303,14 @@ a floating one unrounded, as a stack holds it - and `synthetic:<representation>:
 | `AN_BENCH_FPS` | the previews a second the Processing settings state, from 5 to 60 | the product's default, `30` |
 | `AN_BENCH_WIDTH` | the session's width | the host's |
 | `AN_BENCH_TRACE` | a file the case appends its results to, one tab-separated row per run, the header first | none |
+| `AN_BENCH_PAGE` | `1` takes the dialog into a page of a host window, as a shell's presenter does; `0` leaves it a window; either brings the preview view to 1000 by 760 pixels, so that a preview in a page and in a window are compared at one size | not set: a window of the dialog's own size |
 
 ```cmd
 set AFTERNIGHT_TEST_STORAGE_ROOT=%TEMP%\at_drag
 set AN_BENCH_IMAGE=synthetic
 set AN_BENCH_WIDTH=8
 set AN_BENCH_TRACE=%TEMP%\rt-preview.tsv
-bin\msvc\release\Test_ImageRTPreviewControl.exe --gtest_filter=RealtimePreviewDragBenchmark.BrightnessAndContrastSliderDrag
+bin\clang-cl\release\Test_ImageRTPreviewControl.exe --gtest_filter=RealtimePreviewDragBenchmark.BrightnessAndContrastSliderDrag
 ```
 The case prints its results and records them as its properties; it asserts only that the drag showed previews and the
 dialog went idle. Each wait for a frame, a settled dialog or an Apply allows thirty of the support's ten-second
@@ -403,6 +405,20 @@ buffers back (`take_mean_ms`), each step of the seam's way (`span_lend_source_ms
 `span_lend_mask_ms`, `span_take_ms`, `span_release_ms`) and the pool's bounds; what a package's Python adds is the
 stand-in's place.
 
+The hosted process has the same drag in `Test_ControlsExtensionSeam`:
+`HostedProcessPreviewBenchmark.ASliderDragThroughTheHostedPath` opens an extension's process the application draws over
+a target of the same frame, drags its slider as the window's case does and lends every frame's source and output from
+the hosted session's pool on the application's side; the request crosses the session's socket to a stand-in host served
+on a thread of its own, which writes the output with the window case's stand-in and answers, and the session is pumped
+as the application pumps it - when its socket has something to read, and every 100 ms. It takes the window case's
+`AN_BENCH_IMAGE`, `AN_BENCH_SCALING`, `AN_BENCH_ZOOM100`, `AN_BENCH_STEPS`, `AN_BENCH_STEP_MS`, `AN_BENCH_FPS`,
+`AN_BENCH_CHANNELS` and `AN_BENCH_FLOAT`, and prints the same `previews_per_s_in_drag`, frames, megapixels, view factor
+and `settled_after_release_ms`, with the stand-in's own times (`host_open_mean_ms`, `stand_in_mean_ms`); the stand-in
+keeps its mappings of the frame's files as the full host does. The two are compared run in alternation at the same
+frame size, the median of each read: the hosted drag is meant to keep within 10 % of the window's, a comparison measured
+and never asserted. Both drags step from a precise timer while the event loop waits for events, as the application's
+does: a loop that slept the GUI thread between steps held each hosted frame's two turns of it back.
+
 What a real host adds - the extension's word on the parameters, the bridge's binding of the buffers, the Python run and
 the flush of what it set on its result - is measured in `Test_ProcessFramework`:
 `ExtensionHostManagerTest.TheFramesOfANativeWindowInARealHostAreTraced` runs when `AN_BENCH_HOST_FRAMES` names a number
@@ -422,3 +438,38 @@ Beside the benchmark, the same suite holds what the preview shows: `Dialogs/Real
 settled preview of every stretch-based dialog and of brightness and contrast - its samples, the statistics the preview
 view presented them with and the dialog's histograms - exactly with the references under
 `src/AfterNightTests/fixtures/references/realtime-preview/`, whose README says how they are captured.
+
+## Every process over one image
+
+`ProcessApplyBenchmark.EveryRegisteredProcess`, an opt-in case of `Test_ProcessesShared`, times every registered
+process that runs over one image as the product runs it: each is launched through its own descriptor on the active
+view, over a frame made for it, run once with the values it opens with, and timed from the run's start until its
+result has landed and every window and view is idle - so a run's history step and its publication are inside the
+time. A window with a real-time preview is applied as its Apply button applies it; any other window with the Ok or
+Apply button of its button box; an action that runs without a window (a channel extraction, a conversion) from its
+launch. Each process runs under a process context of its own, so the views its runs made go before the next one
+starts. A process that cannot run at its defaults over one image reports why (`launch-refused`, `no-apply-button`,
+`failed`, `no-change`, a timeout) instead of a time.
+
+| Knob | What it sets | Default |
+|---|---|---|
+| `AN_BENCH_PROCESSES` | `all`, or descriptor ids separated by commas | none: the case is skipped |
+| `AN_BENCH_SKIP` | descriptor ids separated by commas that are not run | none |
+| `AN_BENCH_IMAGE` | `synthetic:<uint16 or float32>:<width>x<height>`, the drag benchmark's starry sky | `synthetic:float32:4000x3000` |
+| `AN_BENCH_WIDTH` | the session's width | the host's |
+| `AN_BENCH_REPEATS` | the runs of each process, each over a frame made for it | `1` |
+| `AN_BENCH_PATIENCE` | the seconds a window may take to open, or a run to land | `600` |
+| `AN_BENCH_TRACE` | a file the case appends one tab-separated row per run to: the process, how it ran, its window's class, the frame's channels, the repetition, the status, the window's opening and the run in milliseconds, and the messages it showed | none |
+
+```cmd
+set AFTERNIGHT_TEST_STORAGE_ROOT=%TEMP%\at_procs
+set AN_BENCH_PROCESSES=all
+set AN_BENCH_REPEATS=2
+set AN_BENCH_TRACE=%TEMP%\processes.tsv
+bin\clang-cl\release\Test_ProcessesShared.exe --gtest_filter=ProcessApplyBenchmark.*
+```
+
+Times are read between turns of the GUI thread's event loop and carry a few milliseconds of resolution; compare two
+builds by alternating runs of each on one quiet host, as the drags are compared. Actions that open a file dialog or
+need a mask or a sequence (Export, the conversions to FITS, SER and an image list, Extract Frame, Select and Remove
+Mask) change nothing over a bare frame and wait out the patience; name them in `AN_BENCH_SKIP`.

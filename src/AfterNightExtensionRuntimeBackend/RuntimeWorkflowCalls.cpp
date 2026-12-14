@@ -40,6 +40,7 @@
 #include <AfterNightEngine/Algorithms/Stars/StarAlignment.h>
 #include <AfterNightEngine/Core/ErrorCode.h>
 #include <AfterNightEngine/IO/CodecIO.h>
+#include <AfterNightEngine/IO/CodecMetadataProjection.h>
 #include <AfterNightEngine/IO/CodecRequests.h>
 #include <AfterNightEngine/Image/CfaPattern.h>
 #include <AfterNightEngine/Image/ConversionPolicy.h>
@@ -1498,20 +1499,13 @@ private:
 {
     for (const an::CodecCard& card : metadata.cards)
     {
+        // Read as every reader of a card's number reads it, whatever locale the process runs under: through the C
+        // library's, which Qt sets from the environment, an exposure of 0.5 s read as 0 under a decimal comma.
         if (card.keyword() == keyword)
         {
-            try
+            if (const an::Result<double> value = an::parseNumericCard(card.value()); value.hasValue())
             {
-                std::size_t used = 0u;
-                const double value = std::stod(cardText(card), &used);
-                if (used > 0u && std::isfinite(value))
-                {
-                    return value;
-                }
-            }
-            catch (const std::exception&)
-            {
-                return std::nullopt;
+                return *value;
             }
         }
     }

@@ -31,7 +31,6 @@
 #include "processes/ExposureCorrectionProcessUiBuilder.h"
 #include "processes/ExtractSequenceProcessUiBuilder.h"
 #include "processes/GHTransformationProcessUiBuilder.h"
-#include "processes/GRAYCstorationProcessUiBuilder.h"
 #include "processes/GammaCorrectionProcessUiBuilder.h"
 #include "processes/GaussianBlurProcessUiBuilder.h"
 #include "processes/HighPassFilterProcessUiBuilder.h"
@@ -53,25 +52,21 @@
 #include "processes/LRGBCombinationProcessUiBuilder.h"
 #include "processes/LinearMatchProcessUiBuilder.h"
 #include "processes/LocalContrastEnhancementProcessUiBuilder.h"
-#include "processes/LocalHistogramEqualizationProcessUiBuilder.h"
 #include "processes/MedianFilterProcessUiBuilder.h"
 #include "processes/MergeCFAProcessUiBuilder.h"
 #include "processes/MorphologicalTransformationProcessUiBuilder.h"
 #include "processes/MultiscaleLinearProcessUiBuilder.h"
 #include "processes/NLBayesProcessUiBuilder.h"
 #include "processes/NoiseGeneratorProcessUiBuilder.h"
-#include "processes/PatchPCADenoiseProcessUiBuilder.h"
 #include "processes/PixelMathProcessUiBuilder.h"
 #include "processes/ProfiledStarmaskRecombinationProcessUiBuilder.h"
 #include "processes/RangeSelectionProcessUiBuilder.h"
 #include "processes/ResizeProcessUiBuilder.h"
 #include "processes/RotateProcessUiBuilder.h"
 #include "processes/SCNRProcessUiBuilder.h"
-#include "processes/SharpenAlphaProcessUiBuilder.h"
 #include "processes/SplitCFAProcessUiBuilder.h"
 #include "processes/StarMaskProcessUiBuilder.h"
-#include "processes/StarProfilerProcessV1UiBuilder.h"
-#include "processes/StarProfilerProcessV2UiBuilder.h"
+#include "processes/StarProfilerProcessUiBuilder.h"
 #include "processes/StarmaskRecombinationProcessUiBuilder.h"
 #include "processes/StarnetProcessUiBuilder.h"
 #include "processes/StarnetStarMaskProcessUiBuilder.h"
@@ -79,7 +74,6 @@
 #include "processes/TightenEdgesProcessUiBuilder.h"
 #include "processes/TotalVariationDenoiseProcessUiBuilder.h"
 #include "processes/UnsharpMaskProcessUiBuilder.h"
-#include "processes/WaveletDenoiseProcessUiBuilder.h"
 #include "theme/AnDesignTokens.h"
 
 #include <QDialog>
@@ -181,22 +175,17 @@ namespace integration = an::ui::imageintegration;
         {"ColorSaturation", overAWindow(processes::buildColorSaturationProcessUi)},
         {"LRGBCombination", overAWindow(processes::buildLRGBCombinationProcessUi)},
         {"TotalVariationDenoise", overAWindow(processes::buildTotalVariationDenoiseProcessUi)},
-        {"WaveletDenoise", overAWindow(processes::buildWaveletDenoiseProcessUi)},
-        {"PatchPCADenoise", overAWindow(processes::buildPatchPCADenoiseProcessUi)},
         {"NLBayes", overAWindow(processes::buildNLBayesProcessUi)},
         {"MedianFilter", overAWindow(processes::buildMedianFilterProcessUi)},
         {"BilateralFilter", overAWindow(processes::buildBilateralFilterProcessUi)},
         {"GaussianBlur", overAWindow(processes::buildGaussianBlurProcessUi)},
         {"UnsharpMask", overAWindow(processes::buildUnsharpMaskProcessUi)},
-        {"LocalHistogramEqualization", overAWindow(processes::buildLocalHistogramEqualizationProcessUi)},
         {"LocalContrastEnhancement", overAWindow(processes::buildLocalContrastEnhancementProcessUi)},
         {"HighPassFilter", overAWindow(processes::buildHighPassFilterProcessUi)},
         {"Starnet", overAWindow(processes::buildStarnetProcessUi)},
         {"StarnetStarMask", overAWindow(processes::buildStarnetStarMaskProcessUi)},
-        {"StarProfilerV1",
-         withItsRootLayout(processes::buildStarProfilerProcessV1Ui, [](auto& ui) { return ui.verticalLayout; })},
-        {"StarProfilerV2",
-         withItsRootLayout(processes::buildStarProfilerProcessV2Ui, [](auto& ui) { return ui.verticalLayout; })},
+        {"StarProfiler",
+         withItsRootLayout(processes::buildStarProfilerProcessUi, [](auto& ui) { return ui.verticalLayout; })},
         {"ProfiledStarmaskRecombination", withItsRootLayout(processes::buildProfiledStarmaskRecombinationProcessUi,
                                                             [](auto& ui) { return ui.horizontalLayoutMain; })},
         {"StarmaskRecombination", withItsRootLayout(processes::buildStarmaskRecombinationProcessUi,
@@ -224,9 +213,7 @@ namespace integration = an::ui::imageintegration;
         {"CLAHE", overAWindow(processes::buildCLAHEProcessUi)},
         {"ArcSinhStretch", overAWindow(processes::buildArcSinhStretchProcessUi)},
         {"AdjustLCh", overAWindow(processes::buildAdjustLChProcessUi)},
-        {"SharpenAlpha", overAWindow(processes::buildSharpenAlphaProcessUi)},
         {"ImageListAnalyzer", overAWindow(processes::buildImageListAnalyzerProcessUi)},
-        {"GRAYCstoration", overAWindow(processes::buildGRAYCstorationProcessUi)},
         {"ImageCompare", overAWindow(processes::buildImageCompareProcessUi)},
         {"GammaCorrection", overAWindow(processes::buildGammaCorrectionProcessUi)},
         {"ExtractSequence", overAWindow(processes::buildExtractSequenceProcessUi)},
@@ -243,16 +230,12 @@ namespace integration = an::ui::imageintegration;
     static const QStringList resizable{QStringLiteral("MultiscaleLinear"),
                                        QStringLiteral("GHTransformation"),
                                        QStringLiteral("PixelMath"),
-                                       QStringLiteral("StarProfilerV1"),
-                                       QStringLiteral("StarProfilerV2"),
+                                       QStringLiteral("StarProfiler"),
                                        QStringLiteral("ProfiledStarmaskRecombination"),
                                        QStringLiteral("LRGBCombination"),
                                        QStringLiteral("TotalVariationDenoise"),
-                                       QStringLiteral("WaveletDenoise"),
-                                       QStringLiteral("PatchPCADenoise"),
                                        QStringLiteral("NLBayes"),
                                        QStringLiteral("UnsharpMask"),
-                                       QStringLiteral("LocalHistogramEqualization"),
                                        QStringLiteral("LocalContrastEnhancement"),
                                        QStringLiteral("HighPassFilter"),
                                        QStringLiteral("StarnetStarMask"),
@@ -263,8 +246,6 @@ namespace integration = an::ui::imageintegration;
                                        QStringLiteral("CurvesTransformation"),
                                        QStringLiteral("TightenEdges"),
                                        QStringLiteral("CLAHE"),
-                                       QStringLiteral("SharpenAlpha"),
-                                       QStringLiteral("GRAYCstoration"),
                                        QStringLiteral("Colorize"),
                                        QStringLiteral("AdjustBrightnessAndContrast")};
     return resizable.contains(QString::fromLatin1(name));
@@ -277,18 +258,13 @@ namespace integration = an::ui::imageintegration;
     static const QStringList growable{QStringLiteral("GHTransformation"),
                                       QStringLiteral("PixelMath"),
                                       QStringLiteral("TotalVariationDenoise"),
-                                      QStringLiteral("WaveletDenoise"),
-                                      QStringLiteral("PatchPCADenoise"),
                                       QStringLiteral("UnsharpMask"),
                                       QStringLiteral("HighPassFilter"),
-                                      QStringLiteral("LocalHistogramEqualization"),
                                       QStringLiteral("LocalContrastEnhancement"),
                                       QStringLiteral("Binarize"),
                                       QStringLiteral("RangeSelection"),
                                       QStringLiteral("TightenEdges"),
                                       QStringLiteral("CLAHE"),
-                                      QStringLiteral("SharpenAlpha"),
-                                      QStringLiteral("GRAYCstoration"),
                                       QStringLiteral("Colorize"),
                                       QStringLiteral("AdjustBrightnessAndContrast")};
     return growable.contains(QString::fromLatin1(name));
@@ -332,7 +308,7 @@ TEST(ProcessWindowLayoutTest, EveryResizableProcessWindowLaysOutWhatItShows)
             EXPECT_NE(window->sizePolicy().verticalPolicy(), QSizePolicy::Fixed) << built.name;
         }
     }
-    EXPECT_EQ(resizable, 27);
+    EXPECT_EQ(resizable, 21);
 }
 
 // The integration tabs set their margins and spacing in the tokens' steps.
@@ -455,8 +431,9 @@ TEST(ProcessWindowLayoutTest, MultiscaleAndGeneralizedHyperbolicUseTokenSpacing)
     EXPECT_EQ(ghHost.layout()->contentsMargins().left(), t.spacing.md);
     EXPECT_EQ(ghHost.layout()->contentsMargins().top(), t.spacing.md);
     EXPECT_EQ(ghUi.horizontalLayoutMain->spacing(), t.spacing.md);
-    EXPECT_EQ(ghUi.scrollAreaWidgetContents->minimumSize(), QSize(508, 248));
-    EXPECT_EQ(ghUi.scrollAreaWidgetContents_4->minimumSize(), QSize(508, 248));
+    // Its charts are as wide as Histogram Transformation's, which a task's wide column holds clear of its sides.
+    EXPECT_EQ(ghUi.scrollAreaWidgetContents->minimumSize(), QSize(348, 248));
+    EXPECT_EQ(ghUi.scrollAreaWidgetContents_4->minimumSize(), QSize(348, 248));
     ghHost.resize(1180, 860);
     EXPECT_GE(ghHost.width(), 1180);
     EXPECT_GE(ghHost.height(), 860);
@@ -516,28 +493,18 @@ TEST(ProcessWindowLayoutTest, PixelMathLaysItsContentInItsRootLayout)
 
 // The star profilers and the profiled star mask recombination space their sections in the tokens' steps, and each
 // profiler's Detect button is the window's primary action.
-TEST(ProcessWindowLayoutTest, StarProfilersAndProfiledRecombinationUseTokenSpacing)
+TEST(ProcessWindowLayoutTest, StarProfilerAndProfiledRecombinationUseTokenSpacing)
 {
     const auto& t = an::ui::tokens();
 
     QWidget profilerHost;
-    auto profilerUi = an::ui::processes::buildStarProfilerProcessV2Ui(&profilerHost);
+    auto profilerUi = an::ui::processes::buildStarProfilerProcessUi(&profilerHost);
     ASSERT_NE(profilerUi.verticalLayout, nullptr);
     ASSERT_NE(profilerUi.detectedStarsVerticalLayout, nullptr);
     EXPECT_EQ(profilerUi.verticalLayout->spacing(), t.spacing.md);
     EXPECT_EQ(profilerUi.detectedStarsVerticalLayout->contentsMargins().left(), t.spacing.md);
     ASSERT_NE(profilerUi.detectStarsButton, nullptr);
     EXPECT_EQ(profilerUi.detectStarsButton->property("anButtonVariant").toString(), QStringLiteral("primary"));
-
-    QWidget firstProfilerHost;
-    auto firstProfilerUi = an::ui::processes::buildStarProfilerProcessV1Ui(&firstProfilerHost);
-    ASSERT_NE(firstProfilerUi.verticalLayout, nullptr);
-    ASSERT_NE(firstProfilerUi.starDetectionVerticalLayout, nullptr);
-    EXPECT_EQ(firstProfilerUi.verticalLayout->spacing(), t.spacing.md);
-    EXPECT_EQ(firstProfilerUi.verticalLayout->contentsMargins().left(), t.spacing.md);
-    EXPECT_EQ(firstProfilerUi.starDetectionVerticalLayout->spacing(), t.spacing.md);
-    ASSERT_NE(firstProfilerUi.detectStarsButton, nullptr);
-    EXPECT_EQ(firstProfilerUi.detectStarsButton->property("anButtonVariant").toString(), QStringLiteral("primary"));
 
     QWidget profiledHost;
     auto profiledUi = an::ui::processes::buildProfiledStarmaskRecombinationProcessUi(&profiledHost);
@@ -607,8 +574,10 @@ TEST(ProcessWindowLayoutTest, ChannelCompositionColorSaturationAndLrgbUseTokenSp
     QWidget channelHost;
     const auto channelUi = an::ui::processes::buildChannelCompositionProcessUi(&channelHost);
     ASSERT_NE(channelUi.verticalLayout, nullptr);
+    ASSERT_NE(channelUi.horizontalLayoutMain, nullptr);
     EXPECT_EQ(channelUi.verticalLayout->spacing(), t.spacing.md);
-    EXPECT_EQ(channelUi.verticalLayout->contentsMargins().left(), t.spacing.md);
+    EXPECT_EQ(channelUi.horizontalLayoutMain->spacing(), t.spacing.md);
+    EXPECT_EQ(channelUi.horizontalLayoutMain->contentsMargins().left(), t.spacing.md);
 
     QWidget saturationHost;
     const auto saturationUi = an::ui::processes::buildColorSaturationProcessUi(&saturationHost);
@@ -649,30 +618,6 @@ TEST(ProcessWindowLayoutTest, NoiseReductionWindowsUseTokenSpacing)
     EXPECT_EQ(totalUi.horizontalLayoutMain->contentsMargins().left(), t.spacing.md);
     EXPECT_EQ(totalUi.verticalLayout->contentsMargins().top(), t.spacing.md);
     EXPECT_EQ(totalHost.layout()->indexOf(totalUi.horizontalLayoutWidget_4), 0);
-
-    QWidget waveletHost;
-    const auto waveletUi = an::ui::processes::buildWaveletDenoiseProcessUi(&waveletHost);
-    ASSERT_NE(waveletHost.layout(), nullptr);
-    ASSERT_NE(waveletUi.horizontalLayoutMain, nullptr);
-    ASSERT_NE(waveletUi.horizontalLayoutWidget_4, nullptr);
-    ASSERT_NE(waveletUi.gridLayout, nullptr);
-    EXPECT_EQ(waveletHost.layout()->contentsMargins().left(), t.spacing.md);
-    EXPECT_EQ(waveletUi.horizontalLayoutMain->spacing(), t.spacing.md);
-    EXPECT_EQ(waveletUi.gridLayout->horizontalSpacing(), t.spacing.md);
-    EXPECT_EQ(waveletUi.gridLayout->verticalSpacing(), t.spacing.sm);
-    EXPECT_EQ(waveletHost.layout()->indexOf(waveletUi.horizontalLayoutWidget_4), 0);
-
-    QWidget patchPcaHost;
-    const auto patchPcaUi = an::ui::processes::buildPatchPCADenoiseProcessUi(&patchPcaHost);
-    ASSERT_NE(patchPcaHost.layout(), nullptr);
-    ASSERT_NE(patchPcaUi.horizontalLayoutMain, nullptr);
-    ASSERT_NE(patchPcaUi.horizontalLayoutWidget_4, nullptr);
-    ASSERT_NE(patchPcaUi.gridLayout, nullptr);
-    EXPECT_EQ(patchPcaHost.layout()->contentsMargins().left(), t.spacing.md);
-    EXPECT_EQ(patchPcaUi.horizontalLayoutMain->spacing(), t.spacing.md);
-    EXPECT_EQ(patchPcaUi.gridLayout->horizontalSpacing(), t.spacing.md);
-    EXPECT_EQ(patchPcaUi.gridLayout->verticalSpacing(), t.spacing.sm);
-    EXPECT_EQ(patchPcaHost.layout()->indexOf(patchPcaUi.horizontalLayoutWidget_4), 0);
 
     QWidget nlBayesHost;
     const auto nlBayesUi = an::ui::processes::buildNLBayesProcessUi(&nlBayesHost);
@@ -736,23 +681,10 @@ TEST(ProcessWindowLayoutTest, FilterWindowsUseTokenSpacing)
     EXPECT_GT(highPassHost.maximumSize().height(), 10000);
 }
 
-// The local histogram equalization and local contrast enhancement windows space their content in the tokens' steps,
-// keep their scrolled settings at their designed size and are not capped in size.
-TEST(ProcessWindowLayoutTest, LocalContrastAndHistogramUseTokenSpacing)
+// The local contrast enhancement window spaces its content in the tokens' steps and is not capped in size.
+TEST(ProcessWindowLayoutTest, LocalContrastUsesTokenSpacing)
 {
     const auto& t = an::ui::tokens();
-
-    QWidget histogramHost;
-    const auto histogramUi = an::ui::processes::buildLocalHistogramEqualizationProcessUi(&histogramHost);
-    ASSERT_NE(histogramHost.layout(), nullptr);
-    ASSERT_NE(histogramUi.horizontalLayoutMain, nullptr);
-    ASSERT_NE(histogramUi.verticalLayout, nullptr);
-    ASSERT_NE(histogramUi.scrollAreaWidgetContents, nullptr);
-    EXPECT_EQ(histogramHost.layout()->contentsMargins().left(), t.spacing.md);
-    EXPECT_EQ(histogramUi.horizontalLayoutMain->spacing(), t.spacing.md);
-    EXPECT_EQ(histogramUi.horizontalLayoutMain->contentsMargins().left(), t.spacing.md);
-    EXPECT_EQ(histogramUi.verticalLayout->contentsMargins().top(), t.spacing.md);
-    EXPECT_EQ(histogramUi.scrollAreaWidgetContents->minimumSize(), QSize(417, 218));
 
     QWidget contrastHost;
     const auto contrastUi = an::ui::processes::buildLocalContrastEnhancementProcessUi(&contrastHost);
@@ -1147,41 +1079,17 @@ TEST(ProcessWindowLayoutTest, ClaheArcSinhAndLchUseTokenSpacing)
     EXPECT_EQ(adjustUi.horizontalLayoutMain->contentsMargins().left(), t.spacing.md);
 }
 
-// The sharpening, analysis, G'MIC, comparison and tone windows space their content in the tokens' steps; the ones the
-// person resizes lay their content in their root layout and are not capped in size.
-TEST(ProcessWindowLayoutTest, SharpeningAnalysisAndToneWindowsUseTokenSpacing)
+// The analysis, comparison and tone windows space their content in the tokens' steps; the ones the person resizes lay
+// their content in their root layout and are not capped in size.
+TEST(ProcessWindowLayoutTest, AnalysisAndToneWindowsUseTokenSpacing)
 {
     const auto& t = an::ui::tokens();
-
-    QWidget sharpenHost;
-    const auto sharpenUi = an::ui::processes::buildSharpenAlphaProcessUi(&sharpenHost);
-    ASSERT_NE(sharpenHost.layout(), nullptr);
-    ASSERT_NE(sharpenUi.horizontalLayoutMain, nullptr);
-    ASSERT_NE(sharpenUi.horizontalLayoutWidget_4, nullptr);
-    ASSERT_NE(sharpenUi.verticalLayout, nullptr);
-    EXPECT_EQ(sharpenHost.layout()->contentsMargins().left(), t.spacing.md);
-    EXPECT_EQ(sharpenUi.horizontalLayoutMain->spacing(), t.spacing.md);
-    EXPECT_EQ(sharpenUi.horizontalLayoutMain->contentsMargins().left(), t.spacing.md);
-    EXPECT_EQ(sharpenUi.verticalLayout->contentsMargins().top(), t.spacing.md);
-    EXPECT_EQ(sharpenHost.layout()->indexOf(sharpenUi.horizontalLayoutWidget_4), 0);
 
     QWidget analyzerHost;
     const auto analyzerUi = an::ui::processes::buildImageListAnalyzerProcessUi(&analyzerHost);
     ASSERT_NE(analyzerUi.verticalLayout_Main, nullptr);
     EXPECT_EQ(analyzerUi.verticalLayout_Main->spacing(), t.spacing.md);
     EXPECT_EQ(analyzerUi.verticalLayout_Main->contentsMargins().left(), t.spacing.md);
-
-    QWidget grayHost;
-    const auto grayUi = an::ui::processes::buildGRAYCstorationProcessUi(&grayHost);
-    ASSERT_NE(grayHost.layout(), nullptr);
-    ASSERT_NE(grayUi.horizontalLayoutMain, nullptr);
-    ASSERT_NE(grayUi.verticalLayout, nullptr);
-    EXPECT_EQ(grayHost.layout()->contentsMargins().left(), t.spacing.md);
-    EXPECT_EQ(grayUi.horizontalLayoutMain->spacing(), t.spacing.md);
-    EXPECT_EQ(grayUi.horizontalLayoutMain->contentsMargins().left(), t.spacing.md);
-    EXPECT_EQ(grayUi.verticalLayout->contentsMargins().top(), t.spacing.md);
-    EXPECT_GT(grayHost.maximumSize().width(), 10000);
-    EXPECT_GT(grayHost.maximumSize().height(), 10000);
 
     QWidget compareHost;
     const auto compareUi = an::ui::processes::buildImageCompareProcessUi(&compareHost);

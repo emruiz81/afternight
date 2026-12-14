@@ -34,7 +34,7 @@ at the last, so every sample is compared exactly rather than by a statistic.
 ```cmd
 set AFTERNIGHT_TEST_STORAGE_ROOT=<scratch>\storage
 set AFTERNIGHT_XISF_WRITTEN_UNITS=<scratch>\units
-bin\msvc\release\Test_EngineImage.exe --gtest_filter=*EveryFormTheWriter*
+bin\clang-cl\release\Test_EngineImage.exe --gtest_filter=*EveryFormTheWriter*
 "C:\Program Files\PixInsight\bin\PixInsight.exe" -n --automation-mode -r="<repository>/src/AfterNightTests/Test_EngineImage/pixinsight/read_written_units.js,<scratch>/units,<repository>/src/AfterNightTests/fixtures/common/xisf,<scratch>/report.txt" --force-exit
 ```
 

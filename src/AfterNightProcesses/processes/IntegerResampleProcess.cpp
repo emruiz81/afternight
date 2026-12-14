@@ -3,6 +3,7 @@
 
 #include "stdafx.hpp"
 #include "IntegerResampleProcess.h"
+#include "controls/ProcessPageLayout.h"
 #include "ProcessCommonUtils.h"
 #include "controls/ProcessButtonIcons.h"
 #include "controls/ImageViewControl.h"
@@ -69,6 +70,18 @@ IntegerResampleProcess::IntegerResampleProcess(ImageViewControl* control)
 
     initialize();
     refreshTheme();
+}
+
+std::unique_ptr<an::ui::ProcessPageLayout> IntegerResampleProcess::makePageLayout()
+{
+    if (processSurface() == an::ui::ProcessSurface::MirrorPage)
+    {
+        if (auto* resample = qobject_cast<QBoxLayout*>(m_ui.groupBox_2->layout()))
+        {
+            an::ui::processes::wrapRowUnder(*resample, {m_ui.label_6, m_ui.downsampleMode});
+        }
+    }
+    return ImageProcessControl::makePageLayout();
 }
 
 std::string IntegerResampleProcess::getProcessNameStatic()
@@ -288,14 +301,16 @@ void IntegerResampleProcess::executeImageResample()
             fmt::format("Executing integer resample to sequence {}", m_image_view_control->getUniqueName())),
         .errorTitle = QStringLiteral("Error running integer resample"),
         .errorLead = "An error occurred when executing the integer resample process"};
-    request.stepName = getProcessName();
+    request.stepName = historyStepName();
     request.stepDescription = stepDescription(asked);
     request.operation = [resample, mosaicAsGrey](const an::ui::ExecutionScope& scope,
                                                  const an::ui::ProcessSource& source) {
         const std::array<an::ui::processes::GeometryStep, 1u> steps{resample};
         return an::ui::processes::transformImage(scope, source, steps, "Integer Resample", mosaicAsGrey);
     };
+    request.stop = beginRunStop();
     request.inFlight = beginRunInFlight();
+    request.process = this;
     request.admissionHook = admissionHook();
     QPointer<IntegerResampleProcess> guard(this);
     an::ui::processes::runInPlace(*m_image_view_control, std::move(request),

@@ -48,6 +48,9 @@ struct CompanionRecord
     int undosAsked = 0;
     int redosAsked = 0;
 
+    /// How many jumps to a step the histories were asked for.
+    int jumpsAsked = 0;
+
     /// How many renames the histories recorded.
     int renames = 0;
 
@@ -76,6 +79,10 @@ struct CompanionRecord
     /// The layers handed to the catalogue overlay, in order: whether it draws the deep-sky objects, and the bright
     /// stars.
     std::vector<std::pair<bool, bool>> overlayLayers;
+
+    /// How many shape overlays were made, and the shapes handed to them, in order; a null entry drew none.
+    int shapeOverlaysMade = 0;
+    std::vector<std::shared_ptr<const an::ui::ViewShapes>> shapesHanded;
 
     /// The counts the lens histograms were handed.
     std::vector<an::ui::LensHistogram> lensCounts;

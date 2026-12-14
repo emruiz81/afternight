@@ -241,19 +241,27 @@ blurGaussian(const an::EngineContext& engine, const an::ExecutionContext& execut
                                           an::KernelBorderMode border = an::KernelBorderMode::ReflectExcludingEdge,
                                           BlurKind kind = BlurKind::Exact);
 
-/// What one of the two detail filters - the high pass and the unsharp mask - asks for, in the fractions of full scale
-/// their dialogs speak.
+/// What one of the three detail filters - the high pass, the unsharp mask and the asymmetric unsharp mask local
+/// contrast runs - asks for, in the fractions of full scale their dialogs speak.
 struct DetailRequest
 {
-    /// `source - blur + offset`, or `source + amount * (source - blur)`.
+    /// `source - blur + offset`; `source + amount * (source - blur)`; or the asymmetric unsharp mask, the source plus
+    /// the amount times the part of `source - blur` above zero weighed by `brightGain` and the part below it by
+    /// `darkGain`.
     an::DetailFilterMethod method = an::DetailFilterMethod::HighPass;
 
     /// The blur's standard deviation, in pixels. One the engine builds no kernel for blurs nothing: the blur taken away
     /// is the plane itself.
     double sigma = 1.0;
 
-    /// The unsharp mask's amount; any finite value, a negative one blurring.
+    /// The unsharp masks' amount; any finite value, a negative one blurring.
     double amount = 1.0;
+
+    /// The asymmetric unsharp mask's weight of the detail above the blur; finite and not negative.
+    double brightGain = 1.0;
+
+    /// The asymmetric unsharp mask's weight of the detail below the blur; finite and not negative.
+    double darkGain = 1.0;
 
     /// The high pass's offset, as a fraction of full scale.
     double offset = 0.0;
@@ -265,12 +273,13 @@ struct DetailRequest
     BlurKind blur = BlurKind::Exact;
 };
 
-/// One of the two detail filters over a channel scope's plane, its result held to full scale.
+/// One of the three detail filters over a channel scope's plane, its result held to full scale.
 ///
-/// A plane every sample of which is valid, blurred under the border the engine's compiled Gaussian mirrors at
-/// (`an::KernelBorderMode::ReflectExcludingEdge`), is composed over a unit-interval working copy of the output, which
-/// starts as the input, at every sigma: the compiled Float32 Gaussian, in the passes `blurGaussian` runs over such a
-/// copy, then the difference, the amount or the offset, and the clamp, each in Float32. The Gaussian blur's own dialog
+/// A plane every sample of which is valid, blurred under one of the two borders the engine's compiled Gaussian knows -
+/// the mirror without the edge sample (`an::KernelBorderMode::ReflectExcludingEdge`) and the edge sample repeated
+/// (`an::KernelBorderMode::Clamp`) - is composed over a unit-interval working copy of the output, which starts as the
+/// input, at every sigma: the compiled Float32 Gaussian, in the passes `blurGaussian` runs over such a copy, then the
+/// difference, the amount, the gains or the offset, and the clamp, each in Float32. The Gaussian blur's own dialog
 /// blurs a plane by the same kernels. Any other plane - one whose validity rule or mask the blur honours, or one
 /// blurred under another border - runs the engine's detail filter over its stored values, accumulating in Float64,
 /// when one plan can: a sigma the stencil family's widest kernel reaches and an amount that is not negative; and is

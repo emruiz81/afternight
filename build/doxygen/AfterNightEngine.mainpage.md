@@ -4,15 +4,14 @@ This is the generated reference for the published surface of the AfterNight imag
 header a consumer may include, every declaration in it, and each header's own account of what it is
 for. It is generated from the headers and nothing else, so what it says is what the code says.
 
-Three libraries publish a surface, each with its own include root:
+Two libraries publish a surface, each with its own include root:
 
 | Library | Include as | What it is |
 |---|---|---|
 | The engine | `<AfterNightEngine/<Area>/<Name>.h>` | Images, their meaning and their memory; the runtime that owns threads, memory and cancellation; every algorithm; codecs and sequences |
 | The Python adapter | `<AfterNightEnginePythonAdapter/<Name>.h>` | An optional library that runs a caller's Python on engine images. It reports itself absent in a build without Python |
-| The G'MIC adapter | `<AfterNightEngineGmicAdapter/<Name>.h>` | An optional library that runs G'MIC pipelines on engine images. It reports itself absent in a build without G'MIC |
 
-A tree generated with the opt-in device backend publishes a fourth surface for it; it is a
+A tree generated with the opt-in device backend publishes a third surface for it; it is a
 non-shipping proof of the device seam in `Algorithms/Kernel/DeviceBackend.h` and nothing links it
 but its own suite.
 

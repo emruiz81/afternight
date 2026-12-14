@@ -2,7 +2,7 @@
 # Builds the active target set the target registry names, build/scripts/tools/consumer_targets.txt, in
 # dependency order: the main workspace, and with --tests the test workspace. It holds the generated tree to the
 # registry first and builds nothing when they disagree, so a stale project or a target the registry does not
-# build cannot be built by accident. The third-party workspace is built by 03a/03b.
+# build cannot be built by accident.
 #
 # It builds what 04a/08a build, named by the registry rather than by whatever the generated tree holds. The
 # Windows counterpart is build/scripts/msvc/build_active_targets.bat.

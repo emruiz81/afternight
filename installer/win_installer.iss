@@ -1,7 +1,9 @@
 ﻿; The Windows installer of AfterNight, compiled by Inno Setup 6.6 or later:
 ;
-;   iscc win_installer.iss /DMSVC                 the installer for one account, which asks for no rights
-;   iscc win_installer.iss /DMSVC /DADMIN         the installer for every account
+;   iscc win_installer.iss                        the installer for one account, which asks for no rights
+;   iscc win_installer.iss /DADMIN                the installer for every account
+;   ... /DBinTree=msvc                            from the Microsoft compiler's build in bin\msvc rather than
+;                                                 clang-cl's in bin\clang-cl
 ;   ... /DREQUIRE_DOCS                            a release: a missing user guide stops the build
 ;
 ; The version is stated once, below, and build/scripts/tools/check_installer_payload.py holds it to the version the
@@ -11,8 +13,12 @@
   #error Inno Setup 6.6 or later is needed: the dark wizard and its pictures per display size do not exist before it.
 #endif
 
+#ifndef BinTree
+  #define BinTree "clang-cl"
+#endif
+
 #define MyAppName "AfterNight"
-#define MyAppVersion "1.1.0"
+#define MyAppVersion "2.0.0"
 #define MyAppPublisher "Ezequiel Ruiz"
 #define MyAppExeName "AfterNight.exe"
 #define MyAppId "{9D5A6D59-2A02-4464-A8CA-939FCDA20912}"
@@ -76,7 +82,7 @@ Name: "english"; MessagesFile: "compiler:Default.isl"
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked
 
 [Files]
-; The deployed directory is the product: the engine and its G'MIC adapter, the private RAW runtime the engine
+; The deployed directory is the product: the engine, the private RAW runtime the engine
 ; imports, AfterNightPlatform (the logger and the crash handler every binary loads), the consumer runtime, the
 ; libraries, the application, both extension hosts, the command-line tool, the runtime backend, the style plugin and
 ; the crash handler process. Development builds also leave beside it the engine's build record, the test, fuzz,
@@ -84,7 +90,7 @@ Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{
 ; suite imports, the optional Python adapter, the opt-in GPU backend and the Debug builds of the private RAW runtime;
 ; build/scripts/tools/check_installer_payload.py proves each is excluded and that the product's own libraries, the
 ; platform library among them, are not.
-Source: "..\bin\msvc\release\*"; DestDir: "{app}"; Excludes: "*.gitkeep,gtest.dll,*.log,*.pdb,.engine-instrumentation,Test_*,Fuzz_*,Raw*Bench*,Raw*Oracle*,RawRuntimeProbe*,RawNativeTests*,AfterNightEngineBench*,AfterNightWorkflowDriver*,AfterNightEnginePythonAdapter*,AfterNightEngineOpenClBackend*,afternight_libraw_rd.*,afternight_rawspeedd.*,opencv_*,raw_r*,lcms2-2*"; Flags: ignoreversion recursesubdirs
+Source: "..\bin\{#BinTree}\release\*"; DestDir: "{app}"; Excludes: "*.gitkeep,gtest.dll,*.log,*.pdb,.engine-instrumentation,Test_*,Fuzz_*,Raw*Bench*,Raw*Oracle*,RawRuntimeProbe*,RawNativeTests*,AfterNightEngineBench*,AfterNightWorkflowDriver*,AfterNightEnginePythonAdapter*,AfterNightEngineOpenClBackend*,afternight_libraw_rd.*,afternight_rawspeedd.*,opencv_*,raw_r*,lcms2-2*"; Flags: ignoreversion recursesubdirs
 
 ; Documentation (release builds require the pre-built HTML artifact; local builds include it when present)
 #ifdef REQUIRE_DOCS

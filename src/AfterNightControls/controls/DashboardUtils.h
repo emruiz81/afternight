@@ -4,58 +4,25 @@
 #pragma once
 
 /// @file DashboardUtils.h
-/// Lightweight, dependency-light helpers shared across dashboard-related code.
+/// Lightweight, dependency-light helpers of Home's recent files.
 /// Keep includes minimal so that adding this header does not pull in heavy Qt or
 /// project headers.
 
-#include <QApplication>
 #include <QDir>
-#include <QFont>
+#include <QFileInfo>
+#include <QSet>
 #include <QString>
+#include <QStringList>
 #include <QUrl>
-#include <QWidget>
 
-#include "theme/AnDesignTokens.h"
+#include "controls/DashboardPreferences.h"
 
 #include <algorithm>
-#include <cmath>
+#include <deque>
+#include <vector>
 
 namespace DashboardUtils
 {
-
-/// Scale a base pixel value by a DPI factor, clamping to a minimum.
-[[nodiscard]] inline int scaledPixels(qreal scale, int value, int minimum = 0)
-{
-    return (std::max)(minimum, static_cast<int>(std::lround(static_cast<double>(value) * scale)));
-}
-
-/// Return a system font scaled by @p scale with the given weight and style.
-[[nodiscard]] inline QFont scaledSystemFont(const QWidget* widget, qreal scale, QFont::Weight weight = QFont::Normal,
-                                            bool italic = false)
-{
-    const auto& typography = an::ui::tokens().typography;
-    QFont font = typography.body;
-    if (scale >= 1.35)
-    {
-        font = typography.heading2;
-    }
-    else if (scale >= 1.15)
-    {
-        font = typography.heading3;
-    }
-    else if (scale <= 0.9)
-    {
-        font = typography.caption;
-    }
-
-    if (widget)
-    {
-        font.setStyleHint(widget->font().styleHint());
-    }
-    font.setWeight(weight);
-    font.setItalic(italic);
-    return font;
-}
 
 /// Normalize a recent-file path: strip BOMs, trim, resolve file:// URLs,
 /// and clean the resulting local path.  Returns an empty string on failure.
@@ -98,6 +65,56 @@ namespace DashboardUtils
     }
 
     return cleanLocalPath(trimmedPath);
+}
+
+/// The recent files as the dashboard shows them: those whose path or name holds the search, case aside, in the sort's
+/// order - most recent first, by name, or by type and then name - with the pinned files first, each group keeping that
+/// order. The dashboard's grid and Home's recent files order them so.
+///
+/// @param recentFiles the recent files, most recent first.
+/// @param search the search; an empty one keeps every file.
+/// @param sortMode a `DashboardPreferences::RECENT_SORT_*`.
+/// @param pinned the pinned files, normalized.
+[[nodiscard]] inline QStringList visibleRecentFileOrder(const std::deque<QString>& recentFiles, const QString& search,
+                                                        const int sortMode, const QSet<QString>& pinned)
+{
+    std::vector<QString> shown;
+    shown.reserve(recentFiles.size());
+    for (const QString& filePath : recentFiles)
+    {
+        if (search.isEmpty() || filePath.contains(search, Qt::CaseInsensitive) ||
+            QFileInfo(filePath).fileName().contains(search, Qt::CaseInsensitive))
+        {
+            shown.push_back(filePath);
+        }
+    }
+
+    if (sortMode == DashboardPreferences::RECENT_SORT_NAME)
+    {
+        std::stable_sort(shown.begin(), shown.end(), [](const QString& lhs, const QString& rhs) {
+            return QString::localeAwareCompare(QFileInfo(lhs).fileName(), QFileInfo(rhs).fileName()) < 0;
+        });
+    }
+    else if (sortMode == DashboardPreferences::RECENT_SORT_TYPE)
+    {
+        std::stable_sort(shown.begin(), shown.end(), [](const QString& lhs, const QString& rhs) {
+            const QFileInfo left(lhs);
+            const QFileInfo right(rhs);
+            const QString leftSuffix = left.suffix().toLower();
+            const QString rightSuffix = right.suffix().toLower();
+            if (leftSuffix != rightSuffix)
+            {
+                return leftSuffix < rightSuffix;
+            }
+            return QString::localeAwareCompare(left.fileName(), right.fileName()) < 0;
+        });
+    }
+
+    std::stable_partition(shown.begin(), shown.end(), [&pinned](const QString& filePath) {
+        const QString normalized = normalizeRecentFilePath(filePath);
+        return !normalized.isEmpty() && pinned.contains(normalized);
+    });
+    return QStringList(shown.cbegin(), shown.cend());
 }
 
 /// Whether a path names a file on another machine: a Windows network path in either spelling - `\\server\share\...`

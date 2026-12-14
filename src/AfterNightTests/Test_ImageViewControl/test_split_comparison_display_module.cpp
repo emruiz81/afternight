@@ -44,42 +44,6 @@
 namespace
 {
 
-std::filesystem::path findRepoRoot()
-{
-    std::filesystem::path current = std::filesystem::current_path();
-    while (!current.empty())
-    {
-        if (std::filesystem::exists(current / "src" / "AfterNightApp"))
-        {
-            return current;
-        }
-        if (current == current.root_path())
-        {
-            break;
-        }
-        current = current.parent_path();
-    }
-
-    return {};
-}
-
-std::string loadTextFile(const std::filesystem::path& relativePath)
-{
-    const auto root = findRepoRoot();
-    if (root.empty())
-    {
-        return {};
-    }
-
-    std::ifstream file(root / relativePath, std::ios::in | std::ios::binary);
-    if (!file)
-    {
-        return {};
-    }
-
-    return std::string(std::istreambuf_iterator<char>(file), std::istreambuf_iterator<char>());
-}
-
 QImage buildHighFrequencyTestImage(const QSize& size)
 {
     QImage image(size, QImage::Format_RGB888);

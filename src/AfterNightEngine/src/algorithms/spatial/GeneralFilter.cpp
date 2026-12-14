@@ -359,6 +359,17 @@ Result<DetailFilterPlan> planDetailFilter(const DetailFilterRequest& request)
                               "detail arithmetic needs a non-negative finite amount, a finite offset and ordered "
                               "finite clamp bounds");
     }
+    // Both gains are checked whatever the method, so a request is valid or not by its fields alone.
+    if (!std::isfinite(request.brightGain) || request.brightGain < 0.0)
+    {
+        return spatialFailure(ErrorCode::InvalidArgument, kDetailOperation,
+                              "the bright gain of a detail filter is a finite number and not negative");
+    }
+    if (!std::isfinite(request.darkGain) || request.darkGain < 0.0)
+    {
+        return spatialFailure(ErrorCode::InvalidArgument, kDetailOperation,
+                              "the dark gain of a detail filter is a finite number and not negative");
+    }
     GaussianRequest gaussian{.sigmaX = request.sigmaX,
                              .sigmaY = request.sigmaY,
                              .method = GaussianMethod::SeparableTaps,
@@ -455,10 +466,25 @@ Result<SpatialFilterResult> filterImageDetail(const ExecutionContext& execution,
                         }
                         const double sourceValue = original[x];
                         const double lowPassValue = answer[x];
-                        const double value =
-                            request.method == DetailFilterMethod::HighPass
-                                ? sourceValue - lowPassValue + request.offset
-                                : sourceValue + request.amount * (sourceValue - lowPassValue) + request.offset;
+                        double value = 0.0;
+                        switch (request.method)
+                        {
+                        case DetailFilterMethod::HighPass:
+                            value = sourceValue - lowPassValue + request.offset;
+                            break;
+                        case DetailFilterMethod::UnsharpMask:
+                            value = sourceValue + request.amount * (sourceValue - lowPassValue) + request.offset;
+                            break;
+                        case DetailFilterMethod::AsymmetricUnsharpMask: {
+                            // Each side of the detail is weighed by its own gain; at both gains one the weighed sum is
+                            // the detail itself, exactly, and the answer the unsharp mask's.
+                            const double detail = sourceValue - lowPassValue;
+                            const double weighed = request.brightGain * (std::max)(detail, 0.0) +
+                                                   request.darkGain * (std::min)(detail, 0.0);
+                            value = sourceValue + request.amount * weighed + request.offset;
+                            break;
+                        }
+                        }
                         answer[x] = static_cast<float>((std::clamp)(value, request.lowest, request.highest));
                     }
                 }

@@ -2,8 +2,8 @@
 // SPDX-FileCopyrightText: 2026 Ezequiel Ruiz
 
 /// @file
-/// Reusable plans for the remaining local image filters: the box average, the high-pass and unsharp
-/// mask, edge tightening, morphology, and contrast-limited adaptive histogram equalization.
+/// Reusable plans for the remaining local image filters: the box average, the high pass and the two
+/// unsharp masks, edge tightening, morphology, and contrast-limited adaptive histogram equalization.
 ///
 /// These operations share the spatial family's representation, validity, border, allocation and
 /// write-back rules, stated in `Algorithms/Spatial/SpatialFilter.h`. A box average is expressed
@@ -148,16 +148,24 @@ enum class DetailFilterMethod : std::uint8_t
     HighPass = 0u,
 
     /// Write `source + amount * (source - lowPass) + offset`.
-    UnsharpMask = 1u
+    UnsharpMask = 1u,
+
+    /// Write `source + amount * (brightGain * max(source - lowPass, 0) + darkGain * min(source - lowPass, 0)) +
+    /// offset`.
+    ///
+    /// An unsharp mask whose detail above the low pass and detail below it are weighed apart, so the light side of a
+    /// structure can be lifted more than its dark side is deepened, or less. With both gains one it is `UnsharpMask`,
+    /// sample for sample.
+    AsymmetricUnsharpMask = 2u
 };
 
 /// Whether a value names a supported detail operation.
 ///
 /// @param method the value to inspect.
-/// @return true for both declared methods.
+/// @return true for each of the three declared methods.
 [[nodiscard]] constexpr bool isDetailFilterMethod(DetailFilterMethod method) noexcept
 {
-    return static_cast<std::uint8_t>(method) <= static_cast<std::uint8_t>(DetailFilterMethod::UnsharpMask);
+    return static_cast<std::uint8_t>(method) <= static_cast<std::uint8_t>(DetailFilterMethod::AsymmetricUnsharpMask);
 }
 
 /// A detail-filter request.
@@ -173,9 +181,16 @@ struct DetailFilterRequest
     /// Vertical Gaussian standard deviation, in pixels, under the same rules as `sigmaX`.
     double sigmaY = 1.0;
 
-    /// Detail multiplier for `UnsharpMask`; finite and non-negative. Checked but not read by
-    /// `HighPass`.
+    /// Detail multiplier for `UnsharpMask` and `AsymmetricUnsharpMask`; finite and non-negative. Checked but not read
+    /// by `HighPass`.
     double amount = 1.0;
+
+    /// Weight of the detail above the low pass for `AsymmetricUnsharpMask`; finite and non-negative. Checked for every
+    /// method and read by that one alone.
+    double brightGain = 1.0;
+
+    /// Weight of the detail below the low pass for `AsymmetricUnsharpMask`, under the same rules as `brightGain`.
+    double darkGain = 1.0;
 
     /// Constant added after detail arithmetic, in stored code-value units.
     double offset = 0.0;
@@ -226,14 +241,15 @@ private:
 
 /// Checks a detail operation and builds its exact Gaussian low pass.
 ///
-/// @param request method, sigmas, amount, offset, clamp and output policy.
+/// @param request method, sigmas, amount, gains, offset, clamp and output policy.
 /// @return a reusable plan; `ErrorCode::InvalidArgument` for an unknown method, a non-finite value,
-///         a negative amount or unordered bounds; whatever `planGaussianBlur` refuses; or
+///         a negative amount, a gain that is negative or not finite - whatever the method, its
+///         message naming the gain - or unordered bounds; whatever `planGaussianBlur` refuses; or
 ///         `ErrorCode::OutOfRange` when the low pass's radius is above `kMaxStencilRadius`, whose
 ///         tap arrays the stencil family's separable path holds, carrying the radius and the limit.
 [[nodiscard]] AFTERNIGHTENGINE_API Result<DetailFilterPlan> planDetailFilter(const DetailFilterRequest& request);
 
-/// Applies a planned high-pass or unsharp-mask operation.
+/// Applies a planned high pass or unsharp mask, symmetric or asymmetric.
 ///
 /// Each channel is low-passed by the plan's Gaussian through the stencil family's separable path,
 /// with Float64 accumulation - never through `blurImageGaussian`'s symmetric Float32 path - and the

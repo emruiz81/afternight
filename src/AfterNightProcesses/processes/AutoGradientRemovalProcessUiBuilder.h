@@ -24,7 +24,7 @@
 #include <QtWidgets/QVBoxLayout>
 #include <QtWidgets/QWidget>
 
-#include "processes/RTPreviewUiCommon.h"
+#include "controls/RTPreviewUiCommon.h"
 #include "theme/AnDesignTokens.h"
 
 namespace an::ui::processes
@@ -348,7 +348,7 @@ private:
         previewRow->setSpacing(t.spacing.md);
 
         previewCheckbox =
-            new QCheckBox(QCoreApplication::translate("AutoGradientRemovalProcess", "Enable preview", nullptr), parent);
+            new QCheckBox(QCoreApplication::translate("AutoGradientRemovalProcess", "Preview", nullptr), parent);
         previewCheckbox->setObjectName(QStringLiteral("previewCheckbox"));
         previewCheckbox->setChecked(true);
         previewRow->addWidget(previewCheckbox);

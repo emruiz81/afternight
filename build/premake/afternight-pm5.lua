@@ -21,9 +21,6 @@ local rawspeedEnabled = os.getenv("AFTERNIGHT_RAWSPEED") ~= "0"
 -- product target. Only an explicit 0 generates it without the Python runtime, which is the
 -- configuration where it reports itself absent and refuses every call by name.
 local pythonAdapterEnabled = os.getenv("AFTERNIGHT_PYTHON") ~= "0"
--- The optional G'MIC adapter follows the same rule, with its own switch: only an explicit 0
--- generates it without the library, which is the configuration where it reports itself absent.
-local gmicAdapterEnabled = os.getenv("AFTERNIGHT_GMIC") ~= "0"
 -- The OpenCL proof backend has the opposite default: it is generated only when AFTERNIGHT_OPENCL=1
 -- asks for it by name, and a tree generated with nothing set contains no GPU project at all. It is a
 -- non-shipping instrument for proving the device seam on a GPU, and a contributor who never installed
@@ -54,6 +51,8 @@ workspace "AfterNight"
     cppdialect(common.Configs.cppdialect)
     cdialect(common.Configs.cdialect)
     common.applyWarningsAsErrors()
+    common.applyWindowsClangContraction()
+    common.applyWindowsClangPrecompiledHeaders()
     
     startproject "AfterNightApp"
     
@@ -135,7 +134,7 @@ workspace "AfterNight"
         filter {"action:vs*"}
             includedirs { "../../vcpkg/installed/x64-windows/include", "../../vcpkg/installed/x64-windows-release/include" }
             objdir ("../../obj/AfterNightPlatform/" .. common.WindowsOutputDir)
-            disablewarnings { "4251" }
+            disablewarnings(common.DllInterfaceWarnings)
             multiprocessorcompile "On"
             buildoptions { "/utf-8", "/Zc:__cplusplus", "/FS" }
 
@@ -337,6 +336,13 @@ workspace "AfterNight"
                     "avformat.lib", "avcodec.lib", "avutil.lib", "swscale.lib" }
             multiprocessorcompile "On"
             linktimeoptimization "On"
+
+        -- The ClangCL toolset ignores WholeProgramOptimization - its targets pass the setting to neither
+        -- clang-cl nor lld-link - so the link-time optimization the Microsoft build of this library has is
+        -- stated as a compile option here. lld-link optimizes the bitcode objects it is handed at the link
+        -- without being asked, so the link needs nothing more.
+        filter {"action:vs*", "toolset:clang", "configurations:Release"}
+            buildoptions { "-flto=thin" }
 
         ------------- Clang (Linux) -------------
         filter {"system:linux"}
@@ -564,17 +570,15 @@ workspace "AfterNight"
 
     -- The AfterNightEnginePythonAdapter shared library: the optional Python seam.
     --
-    -- The engine links no Python runtime and no G'MIC library, and a consumer that wants either
-    -- acquires the corresponding adapter explicitly. That is a build property before it is an API
-    -- property, and this project is where it is stated:
+    -- The engine links no Python runtime, and a consumer that wants one acquires the adapter
+    -- explicitly. That is a build property before it is an API property, and this project is where
+    -- it is stated:
     --
     --   - the adapter links the engine's published surface and the Python runtime. The engine links
     --     neither the adapter nor Python, so nothing that uses the engine acquires a Python
     --     dependency by linking it, and the engine's own build stays free of a Python toolchain;
-    --   - nothing links this project except its own suite and the consumers that asked for G'MIC -
-    --     the processes library, whose G'MIC processes run through it, and the suite that compiles
-    --     those processes in isolation. It is optional in the sense a consumer cares about: absent
-    --     unless something asked for it; and
+    --   - nothing links this project except its own suite. It is optional in the sense a consumer
+    --     cares about: absent unless something asked for it; and
     --   - the project exists in every generated tree whether or not the Python runtime is present,
     --     because the absent case is an ordinary outcome this engine reports rather than a
     --     configuration that cannot be built. AFTERNIGHT_PYTHON=0 regenerates it without the
@@ -716,160 +720,6 @@ workspace "AfterNight"
         filter {}
 
 
-    -- The AfterNightEngineGmicAdapter shared library: the optional G'MIC seam.
-    --
-    -- The second of the two adapters, built to the same rule as the first: the engine links no
-    -- G'MIC library, and a consumer that wants one acquires this adapter explicitly. What that
-    -- rule is, in a build rather than in prose:
-    --
-    --   - the adapter links the engine's published surface and the G'MIC library. The engine links
-    --     neither the adapter nor G'MIC, so nothing that uses the engine acquires a G'MIC
-    --     dependency by linking it;
-    --   - nothing links this project except its own suite. It is optional in the sense a consumer
-    --     cares about: absent unless something asked for it; and
-    --   - the project exists in every generated tree whether or not the G'MIC library is present,
-    --     because the absent case is an ordinary outcome this engine reports rather than a
-    --     configuration that cannot be built. AFTERNIGHT_GMIC=0 regenerates it without the
-    --     library, and it then reports itself absent and refuses every call by name.
-    --
-    -- Only the library's C bridge is compiled against, which is why the include root is the
-    -- 3rdparty source directory and not the interpreter's own header directory: `gmic_libc.h` is
-    -- two structures and three functions, where `gmic.h` would pull CImg into this binary.
-    --
-    -- build/scripts/tools/check_build_graph.py fails the graph when the first two stop holding, and
-    -- build/scripts/tools/check_installer_payload.py fails the packagers when either artifact would
-    -- reach an installer payload.
-    project "AfterNightEngineGmicAdapter"
-
-        kind "SharedLib"
-        language "C++"
-
-        dependson { "AfterNightEngine" }
-
-        ------------- Source code -------------
-        files { "../../src/AfterNightEngineGmicAdapter/**.h",
-                "../../src/AfterNightEngineGmicAdapter/**.cpp" }
-
-        vpaths {
-            ["public"] = { "../../src/AfterNightEngineGmicAdapter/include/**" },
-            ["private"] = { "../../src/AfterNightEngineGmicAdapter/src/**" }
-        }
-
-        -- Three include roots and no fourth, for the reason the Python adapter states: this
-        -- adapter's own public and private headers, and the engine's *public* surface - not the
-        -- engine's private src root, because an adapter outside the engine binary reaching an
-        -- engine implementation header would be linking against something the engine does not
-        -- export.
-        includedirs { "../../src/AfterNightEngineGmicAdapter/include",
-                      "../../src/AfterNightEngineGmicAdapter/src",
-                      "../../src/AfterNightEngine/include" }
-
-        ------------- MSVC -------------
-        filter {"action:vs*"}
-            objdir  ("../../obj/AfterNightEngineGmicAdapter/" .. common.WindowsOutputDir)
-            if gmicAdapterEnabled then
-                includedirs { "../../3rdparty/src" }
-                defines { "AFTERNIGHT_HAS_GMIC" }
-            end
-            if _OPTIONS["cc"] == "msc" then
-                buildoptions { "/utf-8", "/Zc:__cplusplus", "/FS" }
-            elseif _OPTIONS["cc"] == "clang" then
-                -- The engine's contraction policy, for the reason its own project states it: this
-                -- adapter compiles the engine's public headers, and nothing here may round in a
-                -- different place than the engine does.
-                buildoptions { "/clang:-ffp-contract=off", "-Wno-overriding-option" }
-            end
-
-        filter {"action:vs*", "configurations:Debug"}
-            targetdir ("../../bin/" .. common.WindowsOutputDir .. "/debug")
-            implibdir ("../../lib/" .. common.WindowsOutputDir)
-            libdirs { ("../../lib/" .. common.WindowsOutputDir), "../../3rdparty/lib/msvc/debug" }
-            links { "AfterNightEngine_d.lib" }
-            if gmicAdapterEnabled then
-                links { "cgmicd.lib" }
-            end
-            multiprocessorcompile "On"
-
-        filter {"action:vs*", "configurations:Release"}
-            targetdir ("../../bin/" .. common.WindowsOutputDir .. "/release")
-            implibdir ("../../lib/" .. common.WindowsOutputDir)
-            libdirs { ("../../lib/" .. common.WindowsOutputDir), "../../3rdparty/lib/msvc/release" }
-            links { "AfterNightEngine.lib" }
-            if gmicAdapterEnabled then
-                links { "cgmic.lib" }
-            end
-            multiprocessorcompile "On"
-
-        ------------- Clang (Linux) -------------
-        filter {"system:linux"}
-            objdir  "../../obj/AfterNightEngineGmicAdapter/clang"
-            buildoptions { "-fPIC", "-ffp-contract=off" }
-            -- The export macro this engine's public headers carry is
-            -- __attribute__((visibility("default"))) on this compiler, which says nothing unless
-            -- the default is hidden. Without this flag every symbol with external linkage reaches
-            -- the dynamic symbol table, so the binary interface is the whole implementation rather
-            -- than the published surface, and it differs from the Microsoft build, where only a
-            -- decorated declaration reaches the export table. With it the two agree, and
-            -- build/scripts/tools/check_public_api.py --binaries reads the same answer on both.
-            buildoptions { "-fvisibility=hidden" }
-            if gmicAdapterEnabled then
-                includedirs { "../../3rdparty/src" }
-                defines { "AFTERNIGHT_HAS_GMIC" }
-            end
-
-        filter {"system:linux", "configurations:Debug"}
-            targetdir "../../bin/clang/debug"
-            libdirs { "../../bin/clang/debug", "../../3rdparty/bin/clang/debug" }
-            linkoptions { "-lAfterNightEngine_d", "-Wl,-rpath,'$$ORIGIN'" }
-            if gmicAdapterEnabled then
-                linkoptions { "-lcgmicd" }
-            end
-
-        filter {"system:linux", "configurations:Release"}
-            targetdir "../../bin/clang/release"
-            libdirs { "../../bin/clang/release", "../../3rdparty/bin/clang/release" }
-            linkoptions { "-lAfterNightEngine", "-Wl,-rpath,'$$ORIGIN'" }
-            if gmicAdapterEnabled then
-                linkoptions { "-lcgmic" }
-            end
-            postbuildcommands {
-                "objcopy --only-keep-debug \"%{cfg.buildtarget.relpath}\" \"%{cfg.buildtarget.relpath}.debug\"",
-                "objcopy --strip-debug --strip-unneeded \"%{cfg.buildtarget.relpath}\"",
-                "objcopy --add-gnu-debuglink=\"%{cfg.buildtarget.relpath}.debug\" \"%{cfg.buildtarget.relpath}\""
-            }
-
-        ------------- Common Linux-------------
-        filter {"system:linux","configurations:Debug"}
-            defines { "_DEBUG","DEBUG", "linux", "__linux__", "AFTERNIGHTENGINEGMICADAPTER_EXPORTS" }
-            symbols "On"
-            targetname "AfterNightEngineGmicAdapter_d"
-
-        filter {"system:linux","configurations:Release"}
-            defines { "NDEBUG","linux", "__linux__", "AFTERNIGHTENGINEGMICADAPTER_EXPORTS" }
-            symbols "On"
-            optimize "Speed"
-            targetname "AfterNightEngineGmicAdapter"
-
-        ------------- Common Windows-------------
-        filter {"system:windows","configurations:Debug"}
-            defines { "_DEBUG","DEBUG","AFTERNIGHTENGINEGMICADAPTER_EXPORTS", "WIN32" }
-            symbols "On"
-            targetname "AfterNightEngineGmicAdapter_d"
-
-        filter {"system:windows","configurations:Release"}
-            defines { "NDEBUG","AFTERNIGHTENGINEGMICADAPTER_EXPORTS", "WIN32" }
-            symbols "On"
-            optimize "Speed"
-            targetname "AfterNightEngineGmicAdapter"
-
-        -- The instrumentation this tree was generated for, if any. Last in the project because it
-        -- overrides link-time code generation and incremental linking, which the address sanitizer
-        -- cannot be combined with on Microsoft's toolchain.
-        common.applyEngineSanitizer()
-
-        filter {}
-
-
     -- AfterNightConsumerRuntime: what a consumer of the engine owns that the engine does not - the
     -- session that owns one engine context and admits every operation run in it, the operation scope that
     -- owns one execution, the image asset that owns one image behind read and write leases, and the
@@ -908,7 +758,7 @@ workspace "AfterNight"
             -- The logger's spdlog and fmt, which the platform library's header names.
             includedirs { "../../vcpkg/installed/x64-windows/include", "../../vcpkg/installed/x64-windows-release/include" }
             objdir ("../../obj/AfterNightConsumerRuntime/" .. common.WindowsOutputDir)
-            disablewarnings { "4251" }
+            disablewarnings(common.DllInterfaceWarnings)
             multiprocessorcompile "On"
             if _OPTIONS["cc"] == "msc" then
                 buildoptions { "/utf-8", "/Zc:__cplusplus", "/FS" }
@@ -1083,8 +933,8 @@ workspace "AfterNight"
     -- The CLI interface
     --
     -- AfterNightCLI: one image read, stretched for display and written, over the consumer runtime and the engine.
-    -- It links the runtime, the engine and the platform library and nothing else of AfterNight's - no Qt, no Python, no
-    -- G'MIC and no crash-handler client it never calls - which check_build_graph.py holds it to.
+    -- It links the runtime, the engine and the platform library and nothing else of AfterNight's - no Qt, no Python and
+    -- no crash-handler client it never calls - which check_build_graph.py holds it to.
     project "AfterNightCLI"
 
         kind "ConsoleApp"
@@ -1110,7 +960,7 @@ workspace "AfterNight"
         filter {"action:vs*"}
             -- The logger's spdlog and fmt, which the platform library's header names.
             includedirs { "../../vcpkg/installed/x64-windows/include", "../../vcpkg/installed/x64-windows-release/include" }
-            disablewarnings { "4251" }
+            disablewarnings(common.DllInterfaceWarnings)
             if _OPTIONS["cc"] == "msc" then
                 buildoptions { "/utf-8", "/Zc:__cplusplus", "/FS" }
             elseif _OPTIONS["cc"] == "clang" then
@@ -1223,7 +1073,7 @@ workspace "AfterNight"
 
         filter {"action:vs*"}
             buildoptions { "/Zc:__cplusplus", "/utf-8", "/FS" }
-            disablewarnings { "4251" }
+            disablewarnings(common.DllInterfaceWarnings)
             objdir ("../../obj/AfterNightExtensionProtocol/" .. common.WindowsOutputDir)
             qtincludepath("../../Qt6/" .. common.QT_VERSION .. "/msvc2022_64/include")
             qtlibpath("../../Qt6/" .. common.QT_VERSION .. "/msvc2022_64/lib")
@@ -1281,7 +1131,7 @@ workspace "AfterNight"
     -- AfterNightControls: Shared library containing the process control framework,
     -- reusable UI widgets, and app services under src/AfterNightControls.
     -- Concrete process shells and implementations live in AfterNightProcesses.
-    -- The executable shell (main.cpp, AfterNightApp, and AfterNightAppContext)
+    -- The executable shell (main.cpp, AfterNightApp, the session and the start-up order)
     -- stays in src/AfterNightApp.
     project "AfterNightControls"
 
@@ -1378,15 +1228,15 @@ workspace "AfterNight"
         filter {"action:vs*"}
             forceincludes { "stdafx.hpp" }
             multiprocessorcompile "On"
-            disablewarnings { "4251" }
+            disablewarnings(common.DllInterfaceWarnings)
             objdir ("../../obj/AfterNightControls/" .. common.WindowsOutputDir)
         filter {}
 
         ------------- MSVC Qt Configuration -------------
         filter {"action:vs*", "configurations:Debug"}
             targetdir ("../../bin/" .. common.WindowsOutputDir .. "/debug")
-            libdirs { "../../Qt6/" .. common.QT_VERSION .. "/msvc2022_64/lib", ("../../lib/" .. common.WindowsOutputDir), "../../3rdparty/lib/msvc/debug", "../../kddockwidgets/build-msvc-install/lib", "../../vcpkg/installed/x64-windows/debug/lib", "../../vcpkg/installed/x64-windows-release/lib" }
-            links { "AfterNightConsumerRuntime_d.lib", "AfterNightEngine_d.lib", "AfterNightPlatform_d.lib", "AfterNightExtensionProtocol_d.lib", "kddockwidgets-qt6d.lib", "tbb12_debug.lib", "zstd.lib", "libsodium.lib" }
+            libdirs { "../../Qt6/" .. common.QT_VERSION .. "/msvc2022_64/lib", ("../../lib/" .. common.WindowsOutputDir), "../../kddockwidgets/build-msvc-install/lib", "../../vcpkg/installed/x64-windows/debug/lib", "../../vcpkg/installed/x64-windows-release/lib" }
+            links { "AfterNightConsumerRuntime_d.lib", "AfterNightEngine_d.lib", "AfterNightPlatform_d.lib", "AfterNightExtensionProtocol_d.lib", "kddockwidgets-qt6d.lib", "tbb12_debug.lib", "zstd.lib", "libsodium.lib", "zd.lib" }
             qtincludepath("../../Qt6/" .. common.QT_VERSION .. "/msvc2022_64/include")
             qtlibpath("../../Qt6/" .. common.QT_VERSION .. "/msvc2022_64/lib")
             qtbinpath("../../Qt6/" .. common.QT_VERSION .. "/msvc2022_64/bin")
@@ -1395,8 +1245,8 @@ workspace "AfterNight"
 
         filter {"action:vs*", "configurations:Release"}
             targetdir ("../../bin/" .. common.WindowsOutputDir .. "/release")
-            libdirs { "../../Qt6/" .. common.QT_VERSION .. "/msvc2022_64/lib", ("../../lib/" .. common.WindowsOutputDir), "../../3rdparty/lib/msvc/release", "../../kddockwidgets/build-msvc-install/lib", "../../vcpkg/installed/x64-windows/lib", "../../vcpkg/installed/x64-windows-release/lib" }
-            links { "AfterNightConsumerRuntime.lib", "AfterNightEngine.lib", "AfterNightPlatform.lib", "AfterNightExtensionProtocol.lib", "kddockwidgets-qt6.lib", "tbb12.lib", "zstd.lib", "libsodium.lib" }
+            libdirs { "../../Qt6/" .. common.QT_VERSION .. "/msvc2022_64/lib", ("../../lib/" .. common.WindowsOutputDir), "../../kddockwidgets/build-msvc-install/lib", "../../vcpkg/installed/x64-windows/lib", "../../vcpkg/installed/x64-windows-release/lib" }
+            links { "AfterNightConsumerRuntime.lib", "AfterNightEngine.lib", "AfterNightPlatform.lib", "AfterNightExtensionProtocol.lib", "kddockwidgets-qt6.lib", "tbb12.lib", "zstd.lib", "libsodium.lib", "z.lib" }
             qtincludepath("../../Qt6/" .. common.QT_VERSION .. "/msvc2022_64/include")
             qtlibpath("../../Qt6/" .. common.QT_VERSION .. "/msvc2022_64/lib")
             qtbinpath("../../Qt6/" .. common.QT_VERSION .. "/msvc2022_64/bin")
@@ -1416,8 +1266,8 @@ workspace "AfterNight"
             symbols "On"
             targetname "AfterNightControls_d"
             targetdir "../../bin/clang/debug"
-            libdirs { "../../bin/clang/debug", "../../3rdparty/bin/clang/debug", "../../kddockwidgets/build-clang-install/lib", "../../vcpkg/installed/x64-linux/debug/lib", "../../vcpkg/installed/x64-linux-release/lib" }
-            linkoptions { "-lAfterNightConsumerRuntime_d", "-lAfterNightEngine_d", "-lAfterNightPlatform_d", "-lAfterNightExtensionProtocol_d", "-lkddockwidgets-qt6", "-ltbb", "-lzstd", "-lsodium", "-Wl,-rpath,'$$ORIGIN'" }
+            libdirs { "../../bin/clang/debug", "../../kddockwidgets/build-clang-install/lib", "../../vcpkg/installed/x64-linux/debug/lib", "../../vcpkg/installed/x64-linux-release/lib" }
+            linkoptions { "-lAfterNightConsumerRuntime_d", "-lAfterNightEngine_d", "-lAfterNightPlatform_d", "-lAfterNightExtensionProtocol_d", "-lkddockwidgets-qt6", "-ltbb", "-lzstd", "-lsodium", "-lz", "-Wl,-rpath,'$$ORIGIN'" }
 
         filter {"system:linux","configurations:Release"}
             defines { "NDEBUG","linux", "__linux__", "KDDW_FRONTEND_QT", "KDDW_FRONTEND_QTWIDGETS" }
@@ -1425,8 +1275,8 @@ workspace "AfterNight"
             optimize "Speed"
             targetname "AfterNightControls"
             targetdir "../../bin/clang/release"
-            libdirs { "../../bin/clang/release", "../../3rdparty/bin/clang/release", "../../kddockwidgets/build-clang-install/lib", "../../vcpkg/installed/x64-linux/lib", "../../vcpkg/installed/x64-linux-release/lib" }
-            linkoptions { "-lAfterNightConsumerRuntime", "-lAfterNightEngine", "-lAfterNightPlatform", "-lAfterNightExtensionProtocol", "-lkddockwidgets-qt6", "-ltbb", "-lzstd", "-lsodium", "-Wl,-rpath,'$$ORIGIN'" }
+            libdirs { "../../bin/clang/release", "../../kddockwidgets/build-clang-install/lib", "../../vcpkg/installed/x64-linux/lib", "../../vcpkg/installed/x64-linux-release/lib" }
+            linkoptions { "-lAfterNightConsumerRuntime", "-lAfterNightEngine", "-lAfterNightPlatform", "-lAfterNightExtensionProtocol", "-lkddockwidgets-qt6", "-ltbb", "-lzstd", "-lsodium", "-lz", "-Wl,-rpath,'$$ORIGIN'" }
             postbuildcommands {
                 "objcopy --only-keep-debug \"%{cfg.buildtarget.relpath}\" \"%{cfg.buildtarget.relpath}.debug\"",
                 "objcopy --strip-debug --strip-unneeded \"%{cfg.buildtarget.relpath}\"",
@@ -1488,25 +1338,24 @@ workspace "AfterNight"
         defines { "AFTERNIGHTPROCESSES_EXPORTS" }
 
         -- The library is built on the Controls library, the consumer runtime and the engine: every unit under its
-        -- directory includes the engine's published headers. Its G'MIC processes run through the G'MIC adapter, which
-        -- refuses every call by name in a build without the library it adapts. The registry states the class; a
-        -- record that says otherwise is refused here.
+        -- directory includes the engine's published headers. The registry states the class; a record that says
+        -- otherwise is refused here.
         if targets.engineClass("AfterNightProcesses") ~= "engine" then
             error("AfterNightProcesses compiles against the engine; consumer_targets.txt must give it class engine")
         end
 
-        dependson { "AfterNightControls", "AfterNightConsumerRuntime", "AfterNightEngine", "AfterNightEngineGmicAdapter", "AfterNightPlatform", "AfterNightExtensionProtocol" }
+        dependson { "AfterNightControls", "AfterNightConsumerRuntime", "AfterNightEngine", "AfterNightPlatform", "AfterNightExtensionProtocol" }
 
         vectorextensions "AVX2"
 
         ------------- Source code -------------
         filter { "system:linux" }
-            includedirs { "../../src/AfterNightConsumerRuntime/include", "../../src/AfterNightEngine/include", "../../src/AfterNightEngineGmicAdapter/include", "../../src/AfterNightPlatform/include", "../../src/AfterNightProcesses", "../../src/AfterNightControls", "../../3rdparty/src", "../../kddockwidgets/build-clang-install/include/kddockwidgets-qt6", "../../vcpkg/installed/x64-linux/include", "../../vcpkg/installed/x64-linux-release/include" }
+            includedirs { "../../src/AfterNightConsumerRuntime/include", "../../src/AfterNightEngine/include", "../../src/AfterNightPlatform/include", "../../src/AfterNightProcesses", "../../src/AfterNightControls", "../../3rdparty/src", "../../kddockwidgets/build-clang-install/include/kddockwidgets-qt6", "../../vcpkg/installed/x64-linux/include", "../../vcpkg/installed/x64-linux-release/include" }
             -- The engine's contraction policy: the library compiles the engine's public headers.
             buildoptions { "-ffp-contract=off" }
 
         filter {"action:vs*"}
-            includedirs { "../../src/AfterNightConsumerRuntime/include", "../../src/AfterNightEngine/include", "../../src/AfterNightEngineGmicAdapter/include", "../../src/AfterNightPlatform/include", "../../src/AfterNightProcesses", "../../src/AfterNightControls", "../../3rdparty/src", "../../kddockwidgets/build-msvc-install/include/kddockwidgets-qt6", "../../vcpkg/installed/x64-windows/include", "../../vcpkg/installed/x64-windows-release/include" }
+            includedirs { "../../src/AfterNightConsumerRuntime/include", "../../src/AfterNightEngine/include", "../../src/AfterNightPlatform/include", "../../src/AfterNightProcesses", "../../src/AfterNightControls", "../../3rdparty/src", "../../kddockwidgets/build-msvc-install/include/kddockwidgets-qt6", "../../vcpkg/installed/x64-windows/include", "../../vcpkg/installed/x64-windows-release/include" }
             buildoptions { "/Zc:__cplusplus", "/utf-8", "/FS", "/bigobj" }
 
         filter {}
@@ -1541,7 +1390,7 @@ workspace "AfterNight"
         filter {"action:vs*"}
             forceincludes { "stdafx.hpp" }
             multiprocessorcompile "On"
-            disablewarnings { "4251" }
+            disablewarnings(common.DllInterfaceWarnings)
             objdir ("../../obj/AfterNightProcesses/" .. common.WindowsOutputDir)
         filter {}
 
@@ -1549,8 +1398,8 @@ workspace "AfterNight"
         filter {"action:vs*", "configurations:Debug"}
             targetdir ("../../bin/" .. common.WindowsOutputDir .. "/debug")
             implibdir ("../../lib/" .. common.WindowsOutputDir)
-            libdirs { "../../Qt6/" .. common.QT_VERSION .. "/msvc2022_64/lib", ("../../lib/" .. common.WindowsOutputDir), "../../3rdparty/lib/msvc/debug", "../../kddockwidgets/build-msvc-install/lib", "../../vcpkg/installed/x64-windows/debug/lib", "../../vcpkg/installed/x64-windows-release/lib" }
-            links { "AfterNightControls_d.lib", "AfterNightConsumerRuntime_d.lib", "AfterNightEngine_d.lib", "AfterNightEngineGmicAdapter_d.lib", "AfterNightPlatform_d.lib", "AfterNightExtensionProtocol_d.lib", "kddockwidgets-qt6d.lib", "tbb12_debug.lib", "zstd.lib", "libsodium.lib" }
+            libdirs { "../../Qt6/" .. common.QT_VERSION .. "/msvc2022_64/lib", ("../../lib/" .. common.WindowsOutputDir), "../../kddockwidgets/build-msvc-install/lib", "../../vcpkg/installed/x64-windows/debug/lib", "../../vcpkg/installed/x64-windows-release/lib" }
+            links { "AfterNightControls_d.lib", "AfterNightConsumerRuntime_d.lib", "AfterNightEngine_d.lib", "AfterNightPlatform_d.lib", "AfterNightExtensionProtocol_d.lib", "kddockwidgets-qt6d.lib", "tbb12_debug.lib", "zstd.lib", "libsodium.lib" }
             qtincludepath("../../Qt6/" .. common.QT_VERSION .. "/msvc2022_64/include")
             qtlibpath("../../Qt6/" .. common.QT_VERSION .. "/msvc2022_64/lib")
             qtbinpath("../../Qt6/" .. common.QT_VERSION .. "/msvc2022_64/bin")
@@ -1560,8 +1409,8 @@ workspace "AfterNight"
         filter {"action:vs*", "configurations:Release"}
             targetdir ("../../bin/" .. common.WindowsOutputDir .. "/release")
             implibdir ("../../lib/" .. common.WindowsOutputDir)
-            libdirs { "../../Qt6/" .. common.QT_VERSION .. "/msvc2022_64/lib", ("../../lib/" .. common.WindowsOutputDir), "../../3rdparty/lib/msvc/release", "../../kddockwidgets/build-msvc-install/lib", "../../vcpkg/installed/x64-windows/lib", "../../vcpkg/installed/x64-windows-release/lib" }
-            links { "AfterNightControls.lib", "AfterNightConsumerRuntime.lib", "AfterNightEngine.lib", "AfterNightEngineGmicAdapter.lib", "AfterNightPlatform.lib", "AfterNightExtensionProtocol.lib", "kddockwidgets-qt6.lib", "tbb12.lib", "zstd.lib", "libsodium.lib" }
+            libdirs { "../../Qt6/" .. common.QT_VERSION .. "/msvc2022_64/lib", ("../../lib/" .. common.WindowsOutputDir), "../../kddockwidgets/build-msvc-install/lib", "../../vcpkg/installed/x64-windows/lib", "../../vcpkg/installed/x64-windows-release/lib" }
+            links { "AfterNightControls.lib", "AfterNightConsumerRuntime.lib", "AfterNightEngine.lib", "AfterNightPlatform.lib", "AfterNightExtensionProtocol.lib", "kddockwidgets-qt6.lib", "tbb12.lib", "zstd.lib", "libsodium.lib" }
             qtincludepath("../../Qt6/" .. common.QT_VERSION .. "/msvc2022_64/include")
             qtlibpath("../../Qt6/" .. common.QT_VERSION .. "/msvc2022_64/lib")
             qtbinpath("../../Qt6/" .. common.QT_VERSION .. "/msvc2022_64/bin")
@@ -1581,8 +1430,8 @@ workspace "AfterNight"
             symbols "On"
             targetname "AfterNightProcesses_d"
             targetdir "../../bin/clang/debug"
-            libdirs { "../../bin/clang/debug", "../../3rdparty/bin/clang/debug", "../../kddockwidgets/build-clang-install/lib", "../../vcpkg/installed/x64-linux/debug/lib", "../../vcpkg/installed/x64-linux-release/lib" }
-            linkoptions { "-lAfterNightControls_d", "-lAfterNightConsumerRuntime_d", "-lAfterNightEngine_d", "-lAfterNightEngineGmicAdapter_d", "-lAfterNightPlatform_d", "-lAfterNightExtensionProtocol_d", "-lkddockwidgets-qt6", "-ltbb", "-lzstd", "-lsodium", "-Wl,-rpath,'$$ORIGIN'" }
+            libdirs { "../../bin/clang/debug", "../../kddockwidgets/build-clang-install/lib", "../../vcpkg/installed/x64-linux/debug/lib", "../../vcpkg/installed/x64-linux-release/lib" }
+            linkoptions { "-lAfterNightControls_d", "-lAfterNightConsumerRuntime_d", "-lAfterNightEngine_d", "-lAfterNightPlatform_d", "-lAfterNightExtensionProtocol_d", "-lkddockwidgets-qt6", "-ltbb", "-lzstd", "-lsodium", "-Wl,-rpath,'$$ORIGIN'" }
 
         filter {"system:linux","configurations:Release"}
             defines { "NDEBUG","linux", "__linux__", "KDDW_FRONTEND_QT", "KDDW_FRONTEND_QTWIDGETS" }
@@ -1590,8 +1439,8 @@ workspace "AfterNight"
             optimize "Speed"
             targetname "AfterNightProcesses"
             targetdir "../../bin/clang/release"
-            libdirs { "../../bin/clang/release", "../../3rdparty/bin/clang/release", "../../kddockwidgets/build-clang-install/lib", "../../vcpkg/installed/x64-linux/lib", "../../vcpkg/installed/x64-linux-release/lib" }
-            linkoptions { "-lAfterNightControls", "-lAfterNightConsumerRuntime", "-lAfterNightEngine", "-lAfterNightEngineGmicAdapter", "-lAfterNightPlatform", "-lAfterNightExtensionProtocol", "-lkddockwidgets-qt6", "-ltbb", "-lzstd", "-lsodium", "-Wl,-rpath,'$$ORIGIN'" }
+            libdirs { "../../bin/clang/release", "../../kddockwidgets/build-clang-install/lib", "../../vcpkg/installed/x64-linux/lib", "../../vcpkg/installed/x64-linux-release/lib" }
+            linkoptions { "-lAfterNightControls", "-lAfterNightConsumerRuntime", "-lAfterNightEngine", "-lAfterNightPlatform", "-lAfterNightExtensionProtocol", "-lkddockwidgets-qt6", "-ltbb", "-lzstd", "-lsodium", "-Wl,-rpath,'$$ORIGIN'" }
             postbuildcommands {
                 "objcopy --only-keep-debug \"%{cfg.buildtarget.relpath}\" \"%{cfg.buildtarget.relpath}.debug\"",
                 "objcopy --strip-debug --strip-unneeded \"%{cfg.buildtarget.relpath}\"",
@@ -1611,6 +1460,328 @@ workspace "AfterNight"
             symbols "On"
             optimize "Speed"
             targetname "AfterNightProcesses"
+
+        filter {"system:windows","action:vs*","configurations:Release"}
+            implibdir ("../../lib/" .. common.WindowsOutputDir)
+
+        -- The instrumentation this tree was generated for, if any: the consumer closures are instrumented with the
+        -- engine they run on, so a sanitizer run over a consumer suite covers the libraries it exercises. Last in the
+        -- project, because it overrides link-time code generation and incremental linking.
+        common.applyEngineSanitizer()
+        filter {}
+
+    -- AfterNightShellCore: Shared library holding the application without a window - what every shell needs and none
+    -- owns: the choice of a shell and the contract a shell implements - under src/AfterNightShellCore. It is built on
+    -- the processes and Controls libraries; the application links it, and no extension host does.
+    project "AfterNightShellCore"
+
+        qt.enable(6)
+        qtuseexternalinclude ( true )
+
+        filter {"system:windows"}
+            qtmodules { "core", "gui", "widgets", "svg", "sql", "network" }
+
+        filter {"system:linux"}
+            qtmodules { "core", "gui", "widgets", "svg", "sql", "network" }
+
+        filter {"action:vs*", "configurations:Debug"}
+            links { "Qt6Concurrentd" }
+
+        filter {"action:vs*", "configurations:Release"}
+            links { "Qt6Concurrent" }
+
+        filter {"system:linux"}
+            links { "Qt6Concurrent" }
+
+        filter {}
+
+        qtprefix "Qt6"
+
+        kind "SharedLib"
+        language "C++"
+        defines { "AFTERNIGHTSHELLCORE_EXPORTS" }
+
+        -- The library is built on the processes and Controls libraries, the consumer runtime and the engine, whose
+        -- published headers the libraries below it name. The registry states the class; a record that says otherwise
+        -- is refused here.
+        if targets.engineClass("AfterNightShellCore") ~= "engine" then
+            error("AfterNightShellCore compiles against the engine; consumer_targets.txt must give it class engine")
+        end
+
+        dependson { "AfterNightProcesses", "AfterNightControls", "AfterNightConsumerRuntime", "AfterNightEngine", "AfterNightPlatform", "AfterNightExtensionProtocol" }
+
+        vectorextensions "AVX2"
+
+        ------------- Source code -------------
+        filter { "system:linux" }
+            includedirs { "../../src/AfterNightConsumerRuntime/include", "../../src/AfterNightEngine/include", "../../src/AfterNightPlatform/include", "../../src/AfterNightShellCore", "../../src/AfterNightProcesses", "../../src/AfterNightControls", "../../3rdparty/src", "../../kddockwidgets/build-clang-install/include/kddockwidgets-qt6", "../../vcpkg/installed/x64-linux/include", "../../vcpkg/installed/x64-linux-release/include" }
+            -- The engine's contraction policy: the library compiles the engine's public headers.
+            buildoptions { "-ffp-contract=off" }
+
+        filter {"action:vs*"}
+            includedirs { "../../src/AfterNightConsumerRuntime/include", "../../src/AfterNightEngine/include", "../../src/AfterNightPlatform/include", "../../src/AfterNightShellCore", "../../src/AfterNightProcesses", "../../src/AfterNightControls", "../../3rdparty/src", "../../kddockwidgets/build-msvc-install/include/kddockwidgets-qt6", "../../vcpkg/installed/x64-windows/include", "../../vcpkg/installed/x64-windows-release/include" }
+            buildoptions { "/Zc:__cplusplus", "/utf-8", "/FS" }
+
+        filter {}
+            files {
+                "../../src/AfterNightShellCore/**.h",
+                "../../src/AfterNightShellCore/**.hpp",
+                "../../src/AfterNightShellCore/**.inl",
+                "../../src/AfterNightShellCore/**.cpp"
+            }
+
+        filter {}
+
+        ------------- Virtual folders -------------
+        vpaths {
+                ["base"] = {
+                    "../../src/AfterNightShellCore/AfterNightShellCoreExport.h",
+                    "../../src/AfterNightShellCore/stdafx.*"
+                },
+                ["actions"] = { "../../src/AfterNightShellCore/actions/**.*" },
+                ["commands"] = { "../../src/AfterNightShellCore/commands/**.*" },
+                ["core"] = { "../../src/AfterNightShellCore/core/**.*" },
+                ["projects"] = { "../../src/AfterNightShellCore/projects/**.*" },
+                ["services"] = { "../../src/AfterNightShellCore/services/**.*" },
+                ["views"] = { "../../src/AfterNightShellCore/views/**.*" }
+               }
+
+        pchheader "stdafx.hpp"
+        pchsource "../../src/AfterNightShellCore/stdafx.cpp"
+
+        filter {"action:vs*"}
+            forceincludes { "stdafx.hpp" }
+            multiprocessorcompile "On"
+            disablewarnings(common.DllInterfaceWarnings)
+            objdir ("../../obj/AfterNightShellCore/" .. common.WindowsOutputDir)
+        filter {}
+
+        ------------- MSVC Qt Configuration -------------
+        filter {"action:vs*", "configurations:Debug"}
+            targetdir ("../../bin/" .. common.WindowsOutputDir .. "/debug")
+            implibdir ("../../lib/" .. common.WindowsOutputDir)
+            libdirs { "../../Qt6/" .. common.QT_VERSION .. "/msvc2022_64/lib", ("../../lib/" .. common.WindowsOutputDir), "../../kddockwidgets/build-msvc-install/lib", "../../vcpkg/installed/x64-windows/debug/lib", "../../vcpkg/installed/x64-windows-release/lib" }
+            links { "AfterNightProcesses_d.lib", "AfterNightControls_d.lib", "AfterNightConsumerRuntime_d.lib", "AfterNightEngine_d.lib", "AfterNightPlatform_d.lib", "AfterNightExtensionProtocol_d.lib", "kddockwidgets-qt6d.lib", "tbb12_debug.lib" }
+            qtincludepath("../../Qt6/" .. common.QT_VERSION .. "/msvc2022_64/include")
+            qtlibpath("../../Qt6/" .. common.QT_VERSION .. "/msvc2022_64/lib")
+            qtbinpath("../../Qt6/" .. common.QT_VERSION .. "/msvc2022_64/bin")
+            qtgenerateddir ("../../obj/AfterNightShellCore/" .. common.WindowsOutputDir)
+            qtsuffix "d"
+
+        filter {"action:vs*", "configurations:Release"}
+            targetdir ("../../bin/" .. common.WindowsOutputDir .. "/release")
+            implibdir ("../../lib/" .. common.WindowsOutputDir)
+            libdirs { "../../Qt6/" .. common.QT_VERSION .. "/msvc2022_64/lib", ("../../lib/" .. common.WindowsOutputDir), "../../kddockwidgets/build-msvc-install/lib", "../../vcpkg/installed/x64-windows/lib", "../../vcpkg/installed/x64-windows-release/lib" }
+            links { "AfterNightProcesses.lib", "AfterNightControls.lib", "AfterNightConsumerRuntime.lib", "AfterNightEngine.lib", "AfterNightPlatform.lib", "AfterNightExtensionProtocol.lib", "kddockwidgets-qt6.lib", "tbb12.lib" }
+            qtincludepath("../../Qt6/" .. common.QT_VERSION .. "/msvc2022_64/include")
+            qtlibpath("../../Qt6/" .. common.QT_VERSION .. "/msvc2022_64/lib")
+            qtbinpath("../../Qt6/" .. common.QT_VERSION .. "/msvc2022_64/bin")
+            qtgenerateddir ("../../obj/AfterNightShellCore/" .. common.WindowsOutputDir)
+
+        ------------- Clang (Linux) Qt Configuration -------------
+        filter {"system:linux"}
+            buildoptions { "-fPIC" }
+            objdir "../../obj/AfterNightShellCore/clang"
+            qtincludepath("../../Qt6/" .. common.QT_VERSION .. "/gcc_64/include")
+            qtlibpath("../../Qt6/" .. common.QT_VERSION .. "/gcc_64/lib")
+            qtbinpath("../../Qt6/" .. common.QT_VERSION .. "/gcc_64/libexec")
+            qtgenerateddir "../../obj/AfterNightShellCore/clang"
+
+        filter {"system:linux","configurations:Debug"}
+            defines { "_DEBUG","DEBUG","linux", "__linux__", "KDDW_FRONTEND_QT", "KDDW_FRONTEND_QTWIDGETS" }
+            symbols "On"
+            targetname "AfterNightShellCore_d"
+            targetdir "../../bin/clang/debug"
+            libdirs { "../../bin/clang/debug", "../../kddockwidgets/build-clang-install/lib", "../../vcpkg/installed/x64-linux/debug/lib", "../../vcpkg/installed/x64-linux-release/lib" }
+            linkoptions { "-lAfterNightProcesses_d", "-lAfterNightControls_d", "-lAfterNightConsumerRuntime_d", "-lAfterNightEngine_d", "-lAfterNightPlatform_d", "-lAfterNightExtensionProtocol_d", "-lkddockwidgets-qt6", "-ltbb", "-Wl,-rpath,'$$ORIGIN'" }
+
+        filter {"system:linux","configurations:Release"}
+            defines { "NDEBUG","linux", "__linux__", "KDDW_FRONTEND_QT", "KDDW_FRONTEND_QTWIDGETS" }
+            symbols "On"
+            optimize "Speed"
+            targetname "AfterNightShellCore"
+            targetdir "../../bin/clang/release"
+            libdirs { "../../bin/clang/release", "../../kddockwidgets/build-clang-install/lib", "../../vcpkg/installed/x64-linux/lib", "../../vcpkg/installed/x64-linux-release/lib" }
+            linkoptions { "-lAfterNightProcesses", "-lAfterNightControls", "-lAfterNightConsumerRuntime", "-lAfterNightEngine", "-lAfterNightPlatform", "-lAfterNightExtensionProtocol", "-lkddockwidgets-qt6", "-ltbb", "-Wl,-rpath,'$$ORIGIN'" }
+            postbuildcommands {
+                "objcopy --only-keep-debug \"%{cfg.buildtarget.relpath}\" \"%{cfg.buildtarget.relpath}.debug\"",
+                "objcopy --strip-debug --strip-unneeded \"%{cfg.buildtarget.relpath}\"",
+                "objcopy --add-gnu-debuglink=\"%{cfg.buildtarget.relpath}.debug\" \"%{cfg.buildtarget.relpath}\""
+            }
+
+        filter {"system:windows","configurations:Debug"}
+            defines { "_DEBUG","DEBUG","WIN32", "KDDW_FRONTEND_QT", "KDDW_FRONTEND_QTWIDGETS" }
+            symbols "On"
+            targetname "AfterNightShellCore_d"
+
+        filter {"system:windows","action:vs*","configurations:Debug"}
+            implibdir ("../../lib/" .. common.WindowsOutputDir)
+
+        filter {"system:windows","configurations:Release"}
+            defines { "NDEBUG","WIN32", "KDDW_FRONTEND_QT", "KDDW_FRONTEND_QTWIDGETS" }
+            symbols "On"
+            optimize "Speed"
+            targetname "AfterNightShellCore"
+
+        filter {"system:windows","action:vs*","configurations:Release"}
+            implibdir ("../../lib/" .. common.WindowsOutputDir)
+
+        -- The instrumentation this tree was generated for, if any: the consumer closures are instrumented with the
+        -- engine they run on, so a sanitizer run over a consumer suite covers the libraries it exercises. Last in the
+        -- project, because it overrides link-time code generation and incremental linking.
+        common.applyEngineSanitizer()
+        filter {}
+
+    -- AfterNightShellObservatory: Shared library holding the Observatory shell - AfterNight's window of places and tasks,
+    -- its chrome, its pages and its workspaces - under src/AfterNightShellObservatory. It is built on the shell core; the
+    -- application links it, and no extension host does.
+    project "AfterNightShellObservatory"
+
+        qt.enable(6)
+        qtuseexternalinclude ( true )
+
+        filter {"system:windows"}
+            qtmodules { "core", "gui", "widgets", "svg", "sql", "network" }
+
+        filter {"system:linux"}
+            qtmodules { "core", "gui", "widgets", "svg", "sql", "network" }
+
+        filter {"action:vs*", "configurations:Debug"}
+            links { "Qt6Concurrentd" }
+
+        filter {"action:vs*", "configurations:Release"}
+            links { "Qt6Concurrent" }
+
+        filter {"system:linux"}
+            links { "Qt6Concurrent" }
+
+        filter {}
+
+        qtprefix "Qt6"
+
+        kind "SharedLib"
+        language "C++"
+        defines { "AFTERNIGHTSHELLOBSERVATORY_EXPORTS" }
+
+        -- The library is built on the shell core, the processes and Controls libraries, the consumer runtime and the
+        -- engine, whose published headers the libraries below it name. The registry states the class; a record that
+        -- says otherwise is refused here.
+        if targets.engineClass("AfterNightShellObservatory") ~= "engine" then
+            error("AfterNightShellObservatory compiles against the engine; consumer_targets.txt must give it class engine")
+        end
+
+        dependson { "AfterNightShellCore", "AfterNightProcesses", "AfterNightControls", "AfterNightConsumerRuntime", "AfterNightEngine", "AfterNightPlatform", "AfterNightExtensionProtocol" }
+
+        vectorextensions "AVX2"
+
+        ------------- Source code -------------
+        filter { "system:linux" }
+            includedirs { "../../src/AfterNightConsumerRuntime/include", "../../src/AfterNightEngine/include", "../../src/AfterNightPlatform/include", "../../src/AfterNightShellObservatory", "../../src/AfterNightShellCore", "../../src/AfterNightProcesses", "../../src/AfterNightControls", "../../src/AfterNightExtensionProtocol", "../../3rdparty/src", "../../kddockwidgets/build-clang-install/include/kddockwidgets-qt6", "../../vcpkg/installed/x64-linux/include", "../../vcpkg/installed/x64-linux-release/include" }
+            -- The engine's contraction policy: the library compiles the engine's public headers.
+            buildoptions { "-ffp-contract=off" }
+
+        filter {"action:vs*"}
+            includedirs { "../../src/AfterNightConsumerRuntime/include", "../../src/AfterNightEngine/include", "../../src/AfterNightPlatform/include", "../../src/AfterNightShellObservatory", "../../src/AfterNightShellCore", "../../src/AfterNightProcesses", "../../src/AfterNightControls", "../../src/AfterNightExtensionProtocol", "../../3rdparty/src", "../../kddockwidgets/build-msvc-install/include/kddockwidgets-qt6", "../../vcpkg/installed/x64-windows/include", "../../vcpkg/installed/x64-windows-release/include" }
+            buildoptions { "/Zc:__cplusplus", "/utf-8", "/FS" }
+
+        filter {}
+            files {
+                "../../src/AfterNightShellObservatory/**.h",
+                "../../src/AfterNightShellObservatory/**.hpp",
+                "../../src/AfterNightShellObservatory/**.inl",
+                "../../src/AfterNightShellObservatory/**.cpp"
+            }
+
+        filter {}
+
+        ------------- Virtual folders -------------
+        vpaths {
+                ["base"] = {
+                    "../../src/AfterNightShellObservatory/AfterNightShellObservatoryExport.h",
+                    "../../src/AfterNightShellObservatory/stdafx.*"
+                },
+                ["shell"] = { "../../src/AfterNightShellObservatory/*.h", "../../src/AfterNightShellObservatory/*.cpp" },
+                ["chrome"] = { "../../src/AfterNightShellObservatory/chrome/**" },
+                ["pages"] = { "../../src/AfterNightShellObservatory/pages/**" },
+                ["workspaces"] = { "../../src/AfterNightShellObservatory/workspaces/**" }
+               }
+
+        pchheader "stdafx.hpp"
+        pchsource "../../src/AfterNightShellObservatory/stdafx.cpp"
+
+        filter {"action:vs*"}
+            forceincludes { "stdafx.hpp" }
+            multiprocessorcompile "On"
+            disablewarnings(common.DllInterfaceWarnings)
+            objdir ("../../obj/AfterNightShellObservatory/" .. common.WindowsOutputDir)
+        filter {}
+
+        ------------- MSVC Qt Configuration -------------
+        filter {"action:vs*", "configurations:Debug"}
+            targetdir ("../../bin/" .. common.WindowsOutputDir .. "/debug")
+            implibdir ("../../lib/" .. common.WindowsOutputDir)
+            libdirs { "../../Qt6/" .. common.QT_VERSION .. "/msvc2022_64/lib", ("../../lib/" .. common.WindowsOutputDir), "../../kddockwidgets/build-msvc-install/lib", "../../vcpkg/installed/x64-windows/debug/lib", "../../vcpkg/installed/x64-windows-release/lib" }
+            links { "AfterNightShellCore_d.lib", "AfterNightProcesses_d.lib", "AfterNightControls_d.lib", "AfterNightConsumerRuntime_d.lib", "AfterNightEngine_d.lib", "AfterNightPlatform_d.lib", "AfterNightExtensionProtocol_d.lib", "kddockwidgets-qt6d.lib", "tbb12_debug.lib" }
+            qtincludepath("../../Qt6/" .. common.QT_VERSION .. "/msvc2022_64/include")
+            qtlibpath("../../Qt6/" .. common.QT_VERSION .. "/msvc2022_64/lib")
+            qtbinpath("../../Qt6/" .. common.QT_VERSION .. "/msvc2022_64/bin")
+            qtgenerateddir ("../../obj/AfterNightShellObservatory/" .. common.WindowsOutputDir)
+            qtsuffix "d"
+
+        filter {"action:vs*", "configurations:Release"}
+            targetdir ("../../bin/" .. common.WindowsOutputDir .. "/release")
+            implibdir ("../../lib/" .. common.WindowsOutputDir)
+            libdirs { "../../Qt6/" .. common.QT_VERSION .. "/msvc2022_64/lib", ("../../lib/" .. common.WindowsOutputDir), "../../kddockwidgets/build-msvc-install/lib", "../../vcpkg/installed/x64-windows/lib", "../../vcpkg/installed/x64-windows-release/lib" }
+            links { "AfterNightShellCore.lib", "AfterNightProcesses.lib", "AfterNightControls.lib", "AfterNightConsumerRuntime.lib", "AfterNightEngine.lib", "AfterNightPlatform.lib", "AfterNightExtensionProtocol.lib", "kddockwidgets-qt6.lib", "tbb12.lib" }
+            qtincludepath("../../Qt6/" .. common.QT_VERSION .. "/msvc2022_64/include")
+            qtlibpath("../../Qt6/" .. common.QT_VERSION .. "/msvc2022_64/lib")
+            qtbinpath("../../Qt6/" .. common.QT_VERSION .. "/msvc2022_64/bin")
+            qtgenerateddir ("../../obj/AfterNightShellObservatory/" .. common.WindowsOutputDir)
+
+        ------------- Clang (Linux) Qt Configuration -------------
+        filter {"system:linux"}
+            buildoptions { "-fPIC" }
+            objdir "../../obj/AfterNightShellObservatory/clang"
+            qtincludepath("../../Qt6/" .. common.QT_VERSION .. "/gcc_64/include")
+            qtlibpath("../../Qt6/" .. common.QT_VERSION .. "/gcc_64/lib")
+            qtbinpath("../../Qt6/" .. common.QT_VERSION .. "/gcc_64/libexec")
+            qtgenerateddir "../../obj/AfterNightShellObservatory/clang"
+
+        filter {"system:linux","configurations:Debug"}
+            defines { "_DEBUG","DEBUG","linux", "__linux__", "KDDW_FRONTEND_QT", "KDDW_FRONTEND_QTWIDGETS" }
+            symbols "On"
+            targetname "AfterNightShellObservatory_d"
+            targetdir "../../bin/clang/debug"
+            libdirs { "../../bin/clang/debug", "../../kddockwidgets/build-clang-install/lib", "../../vcpkg/installed/x64-linux/debug/lib", "../../vcpkg/installed/x64-linux-release/lib" }
+            linkoptions { "-lAfterNightShellCore_d", "-lAfterNightProcesses_d", "-lAfterNightControls_d", "-lAfterNightConsumerRuntime_d", "-lAfterNightEngine_d", "-lAfterNightPlatform_d", "-lAfterNightExtensionProtocol_d", "-lkddockwidgets-qt6", "-ltbb", "-Wl,-rpath,'$$ORIGIN'" }
+
+        filter {"system:linux","configurations:Release"}
+            defines { "NDEBUG","linux", "__linux__", "KDDW_FRONTEND_QT", "KDDW_FRONTEND_QTWIDGETS" }
+            symbols "On"
+            optimize "Speed"
+            targetname "AfterNightShellObservatory"
+            targetdir "../../bin/clang/release"
+            libdirs { "../../bin/clang/release", "../../kddockwidgets/build-clang-install/lib", "../../vcpkg/installed/x64-linux/lib", "../../vcpkg/installed/x64-linux-release/lib" }
+            linkoptions { "-lAfterNightShellCore", "-lAfterNightProcesses", "-lAfterNightControls", "-lAfterNightConsumerRuntime", "-lAfterNightEngine", "-lAfterNightPlatform", "-lAfterNightExtensionProtocol", "-lkddockwidgets-qt6", "-ltbb", "-Wl,-rpath,'$$ORIGIN'" }
+            postbuildcommands {
+                "objcopy --only-keep-debug \"%{cfg.buildtarget.relpath}\" \"%{cfg.buildtarget.relpath}.debug\"",
+                "objcopy --strip-debug --strip-unneeded \"%{cfg.buildtarget.relpath}\"",
+                "objcopy --add-gnu-debuglink=\"%{cfg.buildtarget.relpath}.debug\" \"%{cfg.buildtarget.relpath}\""
+            }
+
+        filter {"system:windows","configurations:Debug"}
+            defines { "_DEBUG","DEBUG","WIN32", "KDDW_FRONTEND_QT", "KDDW_FRONTEND_QTWIDGETS" }
+            symbols "On"
+            targetname "AfterNightShellObservatory_d"
+
+        filter {"system:windows","action:vs*","configurations:Debug"}
+            implibdir ("../../lib/" .. common.WindowsOutputDir)
+
+        filter {"system:windows","configurations:Release"}
+            defines { "NDEBUG","WIN32", "KDDW_FRONTEND_QT", "KDDW_FRONTEND_QTWIDGETS" }
+            symbols "On"
+            optimize "Speed"
+            targetname "AfterNightShellObservatory"
 
         filter {"system:windows","action:vs*","configurations:Release"}
             implibdir ("../../lib/" .. common.WindowsOutputDir)
@@ -1648,26 +1819,32 @@ workspace "AfterNight"
 
         kind "WindowedApp"
         language "C++"
+        -- Qt's entry-point library defines both WinMain and wWinMain. Microsoft's linker starts a Unicode program at
+        -- wWinMain; lld-link, handed both, takes WinMain and warns. The Unicode entry is stated, so both linkers start
+        -- the application at the same place.
+        filter {"action:vs*"}
+            entrypoint "wWinMainCRTStartup"
+        filter {}
         -- Declared long-path aware on Windows, as every executable of the product is.
         common.applyApplicationManifest()
 
-        -- The application is built on the processes and Controls libraries, the consumer runtime and the engine: its
-        -- window, context and session include the engine's published headers. It owns the process's one engine
-        -- session. The registry states the class; a record that says otherwise is refused here.
+        -- The application is built on the shell core, the processes and Controls libraries, the consumer runtime and
+        -- the engine: its window, context and session include the engine's published headers. It owns the process's
+        -- one engine session. The registry states the class; a record that says otherwise is refused here.
         if targets.engineClass("AfterNightApp") ~= "engine" then
             error("AfterNightApp compiles against the engine; consumer_targets.txt must give it class engine")
         end
 
-        dependson { "AfterNightProcesses", "AfterNightControls", "AfterNightConsumerRuntime", "AfterNightEngine", "AfterNightPlatform", "AfterNightExtensionProtocol" }
+        dependson { "AfterNightShellObservatory", "AfterNightShellCore", "AfterNightProcesses", "AfterNightControls", "AfterNightConsumerRuntime", "AfterNightEngine", "AfterNightPlatform", "AfterNightExtensionProtocol" }
 
         ------------- Source code (app shell only — controls/processes are in shared libraries) -------------
         filter { "system:linux" }
-            includedirs { "../../src/AfterNightConsumerRuntime/include", "../../src/AfterNightEngine/include", "../../src/AfterNightPlatform/include", "../../src/AfterNightApp", "../../src/AfterNightProcesses", "../../src/AfterNightProcesses/app", "../../src/AfterNightControls", "../../src/AfterNightControls/app", "../../src/AfterNightExtensionProtocol", "../../3rdparty/src", "../../kddockwidgets/build-clang-install/include/kddockwidgets-qt6", "../../vcpkg/installed/x64-linux/include", "../../vcpkg/installed/x64-linux-release/include" }
+            includedirs { "../../src/AfterNightConsumerRuntime/include", "../../src/AfterNightEngine/include", "../../src/AfterNightPlatform/include", "../../src/AfterNightApp", "../../src/AfterNightProcesses", "../../src/AfterNightProcesses/app", "../../src/AfterNightControls", "../../src/AfterNightControls/app", "../../src/AfterNightShellCore", "../../src/AfterNightShellObservatory", "../../src/AfterNightExtensionProtocol", "../../3rdparty/src", "../../kddockwidgets/build-clang-install/include/kddockwidgets-qt6", "../../vcpkg/installed/x64-linux/include", "../../vcpkg/installed/x64-linux-release/include" }
             -- The engine's contraction policy: the application compiles the engine's public headers.
             buildoptions { "-ffp-contract=off" }
 
         filter {"action:vs*"}
-            includedirs { "../../src/AfterNightConsumerRuntime/include", "../../src/AfterNightEngine/include", "../../src/AfterNightPlatform/include", "../../src/AfterNightApp", "../../src/AfterNightProcesses", "../../src/AfterNightProcesses/app", "../../src/AfterNightControls", "../../src/AfterNightControls/app", "../../src/AfterNightExtensionProtocol", "../../3rdparty/src", "../../kddockwidgets/build-msvc-install/include/kddockwidgets-qt6", "../../vcpkg/installed/x64-windows/include", "../../vcpkg/installed/x64-windows-release/include" }
+            includedirs { "../../src/AfterNightConsumerRuntime/include", "../../src/AfterNightEngine/include", "../../src/AfterNightPlatform/include", "../../src/AfterNightApp", "../../src/AfterNightProcesses", "../../src/AfterNightProcesses/app", "../../src/AfterNightControls", "../../src/AfterNightControls/app", "../../src/AfterNightShellCore", "../../src/AfterNightShellObservatory", "../../src/AfterNightExtensionProtocol", "../../3rdparty/src", "../../kddockwidgets/build-msvc-install/include/kddockwidgets-qt6", "../../vcpkg/installed/x64-windows/include", "../../vcpkg/installed/x64-windows-release/include" }
             buildoptions { "/Zc:__cplusplus", "/utf-8", "/FS" }
 
         filter { "system:windows" }
@@ -1675,30 +1852,30 @@ workspace "AfterNight"
                 "../../src/AfterNightApp/main.cpp",
                 "../../src/AfterNightApp/AfterNightApp.ico",
                 "../../src/AfterNightApp/AfterNightAppResources.rc",
-                "../../src/AfterNightApp/app/AfterNightApp.h",
-                "../../src/AfterNightApp/app/AfterNightApp.cpp",
-                "../../src/AfterNightApp/app/AfterNightAppContext.h",
-                "../../src/AfterNightApp/app/AfterNightAppContext.cpp",
-                "../../src/AfterNightApp/app/ApplicationSession.h",
-                "../../src/AfterNightApp/app/ApplicationSession.cpp"
+                "../../src/AfterNightApp/app/ApplicationMain.h",
+                "../../src/AfterNightApp/app/ApplicationMain.cpp",
+                "../../src/AfterNightApp/app/ApplicationStart.h",
+                "../../src/AfterNightApp/app/ApplicationStart.cpp",
+                "../../src/AfterNightApp/app/SingleInstance.h",
+                "../../src/AfterNightApp/app/SingleInstance.cpp"
             }
 
         filter { "system:linux" }
             files {
                 "../../src/AfterNightApp/main.cpp",
-                "../../src/AfterNightApp/app/AfterNightApp.h",
-                "../../src/AfterNightApp/app/AfterNightApp.cpp",
-                "../../src/AfterNightApp/app/AfterNightAppContext.h",
-                "../../src/AfterNightApp/app/AfterNightAppContext.cpp",
-                "../../src/AfterNightApp/app/ApplicationSession.h",
-                "../../src/AfterNightApp/app/ApplicationSession.cpp"
+                "../../src/AfterNightApp/app/ApplicationMain.h",
+                "../../src/AfterNightApp/app/ApplicationMain.cpp",
+                "../../src/AfterNightApp/app/ApplicationStart.h",
+                "../../src/AfterNightApp/app/ApplicationStart.cpp",
+                "../../src/AfterNightApp/app/SingleInstance.h",
+                "../../src/AfterNightApp/app/SingleInstance.cpp"
             }
 
         filter {}
 
         ------------- Virtual folders (app shell only) -------------
         vpaths {
-                ["app"] = { "../../src/AfterNightApp/app/AfterNightApp.*", "../../src/AfterNightApp/app/AfterNightAppContext.*", "../../src/AfterNightApp/app/ApplicationSession.*" },
+                ["app"] = { "../../src/AfterNightApp/app/ApplicationMain.*", "../../src/AfterNightApp/app/ApplicationStart.*", "../../src/AfterNightApp/app/SingleInstance.*" },
                 ["base"] = { "../../src/AfterNightApp/main.cpp", "../../src/AfterNightApp/AfterNightAppResources.rc", "../../src/AfterNightApp/AfterNightApp.ico" }
                }
 
@@ -1707,16 +1884,16 @@ workspace "AfterNight"
         ------------- MSVC -------------
 
         filter {"action:vs*"}
-            disablewarnings { "4251" }
+            disablewarnings(common.DllInterfaceWarnings)
             multiprocessorcompile "On"
             objdir  ("../../obj/AfterNightApp/" .. common.WindowsOutputDir)
 
         ------------- MSVC Qt Configuration -------------
         filter {"action:vs*", "configurations:Debug"}
-            links { "AfterNightProcesses_d.lib", "AfterNightControls_d.lib", "AfterNightConsumerRuntime_d.lib", "AfterNightEngine_d.lib", "AfterNightPlatform_d.lib", "AfterNightExtensionProtocol_d.lib", "kddockwidgets-qt6d.lib", "tbb12_debug.lib" }
+            links { "AfterNightShellObservatory_d.lib", "AfterNightShellCore_d.lib", "AfterNightProcesses_d.lib", "AfterNightControls_d.lib", "AfterNightConsumerRuntime_d.lib", "AfterNightEngine_d.lib", "AfterNightPlatform_d.lib", "AfterNightExtensionProtocol_d.lib", "kddockwidgets-qt6d.lib", "tbb12_debug.lib" }
             targetdir ("../../bin/" .. common.WindowsOutputDir .. "/debug")
             debugdir ("../../bin/" .. common.WindowsOutputDir .. "/debug")
-            libdirs { "../../Qt6/" .. common.QT_VERSION .. "/msvc2022_64/lib", ("../../lib/" .. common.WindowsOutputDir), "../../3rdparty/lib/msvc/debug", "../../kddockwidgets/build-msvc-install/lib", "../../vcpkg/installed/x64-windows/debug/lib", "../../vcpkg/installed/x64-windows-release/lib" }
+            libdirs { "../../Qt6/" .. common.QT_VERSION .. "/msvc2022_64/lib", ("../../lib/" .. common.WindowsOutputDir), "../../kddockwidgets/build-msvc-install/lib", "../../vcpkg/installed/x64-windows/debug/lib", "../../vcpkg/installed/x64-windows-release/lib" }
             linkoptions { "/STACK:4194304"}
             qtincludepath("../../Qt6/" .. common.QT_VERSION .. "/msvc2022_64/include")
             qtlibpath("../../Qt6/" .. common.QT_VERSION .. "/msvc2022_64/lib")
@@ -1726,10 +1903,10 @@ workspace "AfterNight"
             postbuildcommands { "call \"$(VCInstallDir)Auxiliary\\Build\\vcvars64.bat\"", "..\\..\\Qt6\\" .. common.QT_VERSION .. "\\msvc2022_64\\bin\\windeployqt $(TargetPath) --no-translations" }
 
         filter {"action:vs*", "configurations:Release"}
-            links { "AfterNightProcesses.lib", "AfterNightControls.lib", "AfterNightConsumerRuntime.lib", "AfterNightEngine.lib", "AfterNightPlatform.lib", "AfterNightExtensionProtocol.lib", "kddockwidgets-qt6.lib", "tbb12.lib" }
+            links { "AfterNightShellObservatory.lib", "AfterNightShellCore.lib", "AfterNightProcesses.lib", "AfterNightControls.lib", "AfterNightConsumerRuntime.lib", "AfterNightEngine.lib", "AfterNightPlatform.lib", "AfterNightExtensionProtocol.lib", "kddockwidgets-qt6.lib", "tbb12.lib" }
             targetdir ("../../bin/" .. common.WindowsOutputDir .. "/release")
             debugdir ("../../bin/" .. common.WindowsOutputDir .. "/release")
-            libdirs { "../../Qt6/" .. common.QT_VERSION .. "/msvc2022_64/lib", ("../../lib/" .. common.WindowsOutputDir), "../../3rdparty/lib/msvc/release", "../../kddockwidgets/build-msvc-install/lib", "../../vcpkg/installed/x64-windows/lib", "../../vcpkg/installed/x64-windows-release/lib" }
+            libdirs { "../../Qt6/" .. common.QT_VERSION .. "/msvc2022_64/lib", ("../../lib/" .. common.WindowsOutputDir), "../../kddockwidgets/build-msvc-install/lib", "../../vcpkg/installed/x64-windows/lib", "../../vcpkg/installed/x64-windows-release/lib" }
             linkoptions { "/STACK:4194304"}
 
             qtincludepath("../../Qt6/" .. common.QT_VERSION .. "/msvc2022_64/include")
@@ -1761,8 +1938,8 @@ workspace "AfterNight"
             targetname "AfterNight_d"
             targetdir "../../bin/clang/debug"
             debugdir "../../bin/clang/debug"
-            libdirs { "../../bin/clang/debug", "../../3rdparty/bin/clang/debug", "../../kddockwidgets/build-clang-install/lib", "../../vcpkg/installed/x64-linux/debug/lib", "../../vcpkg/installed/x64-linux-release/lib" }
-            linkoptions  { "-lAfterNightProcesses_d", "-lAfterNightControls_d", "-lAfterNightConsumerRuntime_d", "-lAfterNightEngine_d", "-lAfterNightPlatform_d", "-lAfterNightExtensionProtocol_d", "-lkddockwidgets-qt6", "-ltbb", "-Wl,-z,noexecstack", "-Wl,-rpath,'$$ORIGIN'" }
+            libdirs { "../../bin/clang/debug", "../../kddockwidgets/build-clang-install/lib", "../../vcpkg/installed/x64-linux/debug/lib", "../../vcpkg/installed/x64-linux-release/lib" }
+            linkoptions  { "-lAfterNightShellObservatory_d", "-lAfterNightShellCore_d", "-lAfterNightProcesses_d", "-lAfterNightControls_d", "-lAfterNightConsumerRuntime_d", "-lAfterNightEngine_d", "-lAfterNightPlatform_d", "-lAfterNightExtensionProtocol_d", "-lkddockwidgets-qt6", "-ltbb", "-Wl,-z,noexecstack", "-Wl,-rpath,'$$ORIGIN'" }
 
         filter {"system:linux","configurations:Release"}
             defines { "NDEBUG", "linux", "__linux__", "KDDW_FRONTEND_QT", "KDDW_FRONTEND_QTWIDGETS" }
@@ -1771,8 +1948,8 @@ workspace "AfterNight"
             targetname "AfterNight"
             targetdir "../../bin/clang/release"
             debugdir "../../bin/clang/release"
-            libdirs { "../../bin/clang/release", "../../3rdparty/bin/clang/release", "../../kddockwidgets/build-clang-install/lib", "../../vcpkg/installed/x64-linux/lib", "../../vcpkg/installed/x64-linux-release/lib" }
-            linkoptions  { "-lAfterNightProcesses", "-lAfterNightControls", "-lAfterNightConsumerRuntime", "-lAfterNightEngine", "-lAfterNightPlatform", "-lAfterNightExtensionProtocol", "-lkddockwidgets-qt6", "-ltbb", "-Wl,-z,noexecstack", "-Wl,-rpath,'$$ORIGIN'" }
+            libdirs { "../../bin/clang/release", "../../kddockwidgets/build-clang-install/lib", "../../vcpkg/installed/x64-linux/lib", "../../vcpkg/installed/x64-linux-release/lib" }
+            linkoptions  { "-lAfterNightShellObservatory", "-lAfterNightShellCore", "-lAfterNightProcesses", "-lAfterNightControls", "-lAfterNightConsumerRuntime", "-lAfterNightEngine", "-lAfterNightPlatform", "-lAfterNightExtensionProtocol", "-lkddockwidgets-qt6", "-ltbb", "-Wl,-z,noexecstack", "-Wl,-rpath,'$$ORIGIN'" }
             postbuildcommands {
                 "objcopy --only-keep-debug \"%{cfg.buildtarget.relpath}\" \"%{cfg.buildtarget.relpath}.debug\"",
                 "objcopy --strip-debug --strip-unneeded \"%{cfg.buildtarget.relpath}\"",
@@ -1848,7 +2025,7 @@ workspace "AfterNight"
             }
             buildoptions { "/Zc:__cplusplus", "/utf-8", "/FS" }
             multiprocessorcompile "On"
-            disablewarnings { "4251" }
+            disablewarnings(common.DllInterfaceWarnings)
             objdir ("../../obj/AfterNightStylePlugin/" .. common.WindowsOutputDir)
 
         filter {}
@@ -1860,7 +2037,7 @@ workspace "AfterNight"
         ------------- MSVC Qt Configuration -------------
         filter {"action:vs*", "configurations:Debug"}
             targetdir ("../../bin/" .. common.WindowsOutputDir .. "/debug/styles")
-            libdirs { "../../Qt6/" .. common.QT_VERSION .. "/msvc2022_64/lib", ("../../lib/" .. common.WindowsOutputDir), "../../3rdparty/lib/msvc/debug", "../../kddockwidgets/build-msvc-install/lib" }
+            libdirs { "../../Qt6/" .. common.QT_VERSION .. "/msvc2022_64/lib", ("../../lib/" .. common.WindowsOutputDir), "../../kddockwidgets/build-msvc-install/lib" }
             links { "AfterNightControls_d.lib" }
             qtincludepath("../../Qt6/" .. common.QT_VERSION .. "/msvc2022_64/include")
             qtlibpath("../../Qt6/" .. common.QT_VERSION .. "/msvc2022_64/lib")
@@ -1870,7 +2047,7 @@ workspace "AfterNight"
 
         filter {"action:vs*", "configurations:Release"}
             targetdir ("../../bin/" .. common.WindowsOutputDir .. "/release/styles")
-            libdirs { "../../Qt6/" .. common.QT_VERSION .. "/msvc2022_64/lib", ("../../lib/" .. common.WindowsOutputDir), "../../3rdparty/lib/msvc/release", "../../kddockwidgets/build-msvc-install/lib" }
+            libdirs { "../../Qt6/" .. common.QT_VERSION .. "/msvc2022_64/lib", ("../../lib/" .. common.WindowsOutputDir), "../../kddockwidgets/build-msvc-install/lib" }
             links { "AfterNightControls.lib" }
             qtincludepath("../../Qt6/" .. common.QT_VERSION .. "/msvc2022_64/include")
             qtlibpath("../../Qt6/" .. common.QT_VERSION .. "/msvc2022_64/lib")
@@ -1890,7 +2067,7 @@ workspace "AfterNight"
             symbols "On"
             targetname "qafternight_d"
             targetdir "../../bin/clang/debug/styles"
-            libdirs { "../../bin/clang/debug", "../../3rdparty/bin/clang/debug", "../../kddockwidgets/build-clang-install/lib", "../../vcpkg/installed/x64-linux/debug/lib", "../../vcpkg/installed/x64-linux-release/lib" }
+            libdirs { "../../bin/clang/debug", "../../kddockwidgets/build-clang-install/lib", "../../vcpkg/installed/x64-linux/debug/lib", "../../vcpkg/installed/x64-linux-release/lib" }
             linkoptions { "-lAfterNightControls_d", "-lkddockwidgets-qt6", "-ltbb" }
 
         filter {"system:linux","configurations:Release"}
@@ -1899,7 +2076,7 @@ workspace "AfterNight"
             optimize "Speed"
             targetname "qafternight"
             targetdir "../../bin/clang/release/styles"
-            libdirs { "../../bin/clang/release", "../../3rdparty/bin/clang/release", "../../kddockwidgets/build-clang-install/lib", "../../vcpkg/installed/x64-linux/lib", "../../vcpkg/installed/x64-linux-release/lib" }
+            libdirs { "../../bin/clang/release", "../../kddockwidgets/build-clang-install/lib", "../../vcpkg/installed/x64-linux/lib", "../../vcpkg/installed/x64-linux-release/lib" }
             linkoptions { "-lAfterNightControls", "-lkddockwidgets-qt6", "-ltbb" }
             postbuildcommands {
                 "objcopy --only-keep-debug \"%{cfg.buildtarget.relpath}\" \"%{cfg.buildtarget.relpath}.debug\"",
@@ -2157,11 +2334,11 @@ workspace "AfterNight"
         filter {"action:vs*", "configurations:Debug"}
             targetdir ("../../bin/" .. common.WindowsOutputDir .. "/debug")
             debugdir ("../../bin/" .. common.WindowsOutputDir .. "/debug")
-            libdirs { "../../Qt6/" .. common.QT_VERSION .. "/msvc2022_64/lib", ("../../lib/" .. common.WindowsOutputDir), "../../3rdparty/lib/msvc/debug", "../../kddockwidgets/build-msvc-install/lib", "../../python/python/tools_msvc/libs", "../../vcpkg/installed/x64-windows/debug/lib", "../../vcpkg/installed/x64-windows/lib", "../../vcpkg/installed/x64-windows-release/lib" }
+            libdirs { "../../Qt6/" .. common.QT_VERSION .. "/msvc2022_64/lib", ("../../lib/" .. common.WindowsOutputDir), "../../kddockwidgets/build-msvc-install/lib", "../../python/python/tools_msvc/libs", "../../vcpkg/installed/x64-windows/debug/lib", "../../vcpkg/installed/x64-windows/lib", "../../vcpkg/installed/x64-windows-release/lib" }
             linkoptions { "/STACK:4194304"}
             objdir  ("../../obj/AfterNightExtensionHost/" .. common.WindowsOutputDir)
             links { "kddockwidgets-qt6d.lib", "tbb12_debug.lib" }
-            disablewarnings { "4251" }
+            disablewarnings(common.DllInterfaceWarnings)
             qtincludepath("../../Qt6/" .. common.QT_VERSION .. "/msvc2022_64/include")
             qtlibpath("../../Qt6/" .. common.QT_VERSION .. "/msvc2022_64/lib")
             qtbinpath("../../Qt6/" .. common.QT_VERSION .. "/msvc2022_64/bin")
@@ -2171,11 +2348,11 @@ workspace "AfterNight"
         filter {"action:vs*", "configurations:Release"}
             targetdir ("../../bin/" .. common.WindowsOutputDir .. "/release")
             debugdir ("../../bin/" .. common.WindowsOutputDir .. "/release")
-            libdirs { "../../Qt6/" .. common.QT_VERSION .. "/msvc2022_64/lib", ("../../lib/" .. common.WindowsOutputDir), "../../3rdparty/lib/msvc/release", "../../kddockwidgets/build-msvc-install/lib", "../../python/python/tools_msvc/libs", "../../vcpkg/installed/x64-windows/lib", "../../vcpkg/installed/x64-windows-release/lib" }
+            libdirs { "../../Qt6/" .. common.QT_VERSION .. "/msvc2022_64/lib", ("../../lib/" .. common.WindowsOutputDir), "../../kddockwidgets/build-msvc-install/lib", "../../python/python/tools_msvc/libs", "../../vcpkg/installed/x64-windows/lib", "../../vcpkg/installed/x64-windows-release/lib" }
             linkoptions { "/STACK:4194304"}
             objdir  ("../../obj/AfterNightExtensionHost/" .. common.WindowsOutputDir)
             links { "kddockwidgets-qt6.lib", "tbb12.lib" }
-            disablewarnings { "4251" }
+            disablewarnings(common.DllInterfaceWarnings)
             qtincludepath("../../Qt6/" .. common.QT_VERSION .. "/msvc2022_64/include")
             qtlibpath("../../Qt6/" .. common.QT_VERSION .. "/msvc2022_64/lib")
             qtbinpath("../../Qt6/" .. common.QT_VERSION .. "/msvc2022_64/bin")
@@ -2205,7 +2382,6 @@ workspace "AfterNight"
         filter {"system:linux","configurations:Debug"}
             libdirs {
                 "../../bin/clang/debug",
-                "../../3rdparty/bin/clang/debug",
                 "../../python/python/tools_linux/lib",
                 "../../kddockwidgets/build-clang-install/lib",
                 "../../vcpkg/installed/x64-linux/debug/lib",
@@ -2219,7 +2395,6 @@ workspace "AfterNight"
         filter {"system:linux","configurations:Release"}
             libdirs {
                 "../../bin/clang/release",
-                "../../3rdparty/bin/clang/release",
                 "../../python/python/tools_linux/lib",
                 "../../kddockwidgets/build-clang-install/lib",
                 "../../vcpkg/installed/x64-linux/lib",
@@ -2243,6 +2418,9 @@ workspace "AfterNight"
             links { "AfterNightProcesses.lib", "AfterNightControls.lib", "AfterNightConsumerRuntime.lib", "AfterNightEngine.lib", "AfterNightPlatform.lib", "AfterNightExtensionProtocol.lib", "kddockwidgets-qt6.lib", "tbb12.lib" }
             optimize "Speed"
             targetname "AfterNightExtensionHost"
+
+        -- The host's units include pybind11's headers.
+        common.applyWindowsClangPybind11Debug()
 
         -- The instrumentation this tree was generated for, if any: the consumer closures are instrumented with the
         -- engine they run on, so a sanitizer run over a consumer suite covers the libraries it exercises. Last in the
@@ -2301,7 +2479,7 @@ workspace "AfterNight"
                 "../../vcpkg/installed/x64-windows/include", "../../vcpkg/installed/x64-windows-release/include",
                 "../../python/python/tools_msvc/include"
             }
-            disablewarnings { "4251" }
+            disablewarnings(common.DllInterfaceWarnings)
             if _OPTIONS["cc"] == "msc" then
                 buildoptions { "/Zc:__cplusplus", "/utf-8", "/FS" }
             elseif _OPTIONS["cc"] == "clang" then
@@ -2358,6 +2536,9 @@ workspace "AfterNight"
             defines { "NDEBUG", "WIN32" }
             symbols "On"
             optimize "Speed"
+
+        -- The backend's units include pybind11's headers.
+        common.applyWindowsClangPybind11Debug()
 
         -- The instrumentation this tree was generated for, if any: the consumer closures are instrumented with the
         -- engine they run on, so a sanitizer run over a consumer suite covers the libraries it exercises. Last in the

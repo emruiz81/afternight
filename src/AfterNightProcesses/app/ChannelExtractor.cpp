@@ -22,7 +22,7 @@ bool ChannelExtractor::executeOperation(const QString& title, const QString& mes
 
 ImageViewControl* ChannelExtractor::activeControl() const
 {
-    return process_utils::currentActiveViewControl();
+    return process_utils::currentSubjectViewControl();
 }
 
 void ChannelExtractor::extractRedChannel() const

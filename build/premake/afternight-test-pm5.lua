@@ -46,6 +46,8 @@ workspace "AfterNightTest"
     cppdialect(common.Configs.cppdialect)
     cdialect(common.Configs.cdialect)
     common.applyWarningsAsErrors()
+    common.applyWindowsClangContraction()
+    common.applyWindowsClangPrecompiledHeaders()
     
     startproject "Test_EngineCore"
     
@@ -152,26 +154,6 @@ if _ACTION and _ACTION:find("^vs") then
         externalproject "AfterNightEnginePythonAdapter"
             location(common.ProjectDirs.vs2026.clang)
             filename "AfterNightEnginePythonAdapter"
-            kind "SharedLib"
-            language "C++"
-            dependson { "AfterNightEngine" }
-    end
-end
-
-    -- The optional G'MIC adapter, referenced on the same terms: for its own suite, and for the isolated suite of the
-    -- processes that run a G'MIC command through it.
-if _ACTION and _ACTION:find("^vs") then
-    if _OPTIONS["cc"] == "msc" then
-        externalproject "AfterNightEngineGmicAdapter"
-            location(common.ProjectDirs.vs2026.msc)
-            filename "AfterNightEngineGmicAdapter"
-            kind "SharedLib"
-            language "C++"
-            dependson { "AfterNightEngine" }
-    elseif _OPTIONS["cc"] == "clang" then
-        externalproject "AfterNightEngineGmicAdapter"
-            location(common.ProjectDirs.vs2026.clang)
-            filename "AfterNightEngineGmicAdapter"
             kind "SharedLib"
             language "C++"
             dependson { "AfterNightEngine" }
@@ -321,14 +303,21 @@ end
             linux_debug = { "-lAfterNightProcesses_d", "-Wl,-rpath-link," .. kddockwidgetsLinuxLibdir },
             dependson = { "AfterNightProcesses" }
         },
-        -- The optional G'MIC adapter, which the processes that run a G'MIC command reach; built with or without the
-        -- library, as AFTERNIGHT_GMIC says.
-        AfterNightEngineGmicAdapter = {
-            windows_release = { "AfterNightEngineGmicAdapter.lib" },
-            windows_debug = { "AfterNightEngineGmicAdapter_d.lib" },
-            linux_release = { "-lAfterNightEngineGmicAdapter" },
-            linux_debug = { "-lAfterNightEngineGmicAdapter_d" },
-            dependson = { "AfterNightEngineGmicAdapter" }
+        -- The shell core: a suite that links it compiles its own cases against the library's binary. It links the
+        -- processes and Controls libraries, so GNU ld needs the docking framework's directory for the same reason.
+        AfterNightShellCore = {
+            windows_release = { "AfterNightShellCore.lib" }, windows_debug = { "AfterNightShellCore_d.lib" },
+            linux_release = { "-lAfterNightShellCore", "-Wl,-rpath-link," .. kddockwidgetsLinuxLibdir },
+            linux_debug = { "-lAfterNightShellCore_d", "-Wl,-rpath-link," .. kddockwidgetsLinuxLibdir },
+            dependson = { "AfterNightShellCore" }
+        },
+        -- The Observatory shell: a suite that links it drives the Observatory window from the library's binary. It links
+        -- the shell core and the libraries below it, so GNU ld needs the docking framework's directory for the same reason.
+        AfterNightShellObservatory = {
+            windows_release = { "AfterNightShellObservatory.lib" }, windows_debug = { "AfterNightShellObservatory_d.lib" },
+            linux_release = { "-lAfterNightShellObservatory", "-Wl,-rpath-link," .. kddockwidgetsLinuxLibdir },
+            linux_debug = { "-lAfterNightShellObservatory_d", "-Wl,-rpath-link," .. kddockwidgetsLinuxLibdir },
+            dependson = { "AfterNightShellObservatory" }
         }
     }
 
@@ -488,7 +477,7 @@ end
                 links(linked.windows_debug)
                 links(external.windows_debug)
                 links { "gtest.lib" }
-                disablewarnings { "4251" }
+                disablewarnings(common.DllInterfaceWarnings)
 
             filter {"action:vs*", "configurations:Release"}
                 targetdir ("../../bin/" .. common.WindowsOutputDir .. "/release")
@@ -498,7 +487,7 @@ end
                 links(linked.windows_release)
                 links(external.windows_release)
                 links { "gtest.lib" }
-                disablewarnings { "4251" }
+                disablewarnings(common.DllInterfaceWarnings)
 
             if usesQt then
                 filter {"action:vs*", "configurations:Debug"}
@@ -592,7 +581,7 @@ end
     -- fuzz harness. AFTERNIGHT_FUZZ=1 regenerates them for libFuzzer as it does the engine's: libFuzzer supplies `main`,
     -- the sanitizers come with it, and the standalone driver their lists name is left out.
     local consumerFuzzInstrumented = os.getenv("AFTERNIGHT_FUZZ") == "1" and not os.istarget("windows")
-    for _, consumerFuzzTarget in ipairs({ "Fuzz_ConsumerDocuments", "Fuzz_ConsumerProtocol" }) do
+    for _, consumerFuzzTarget in ipairs({ "Fuzz_ConsumerDocuments", "Fuzz_ConsumerProtocol", "Fuzz_ConsumerPanel" }) do
         addIsolatedTestProject { name = consumerFuzzTarget }
         if consumerFuzzInstrumented then
             removefiles { "../../src/AfterNightTests/FuzzEngine/FuzzDriver.cpp" }
@@ -652,6 +641,9 @@ end
     -- and the opener of a view's tool windows, and the PixelMath editor.
     addIsolatedTestProject { name = "Test_ControlsDialogs" }
 
+    -- The dock library held to what the interface is built on, and the application's dock decorations over it.
+    addIsolatedTestProject { name = "Test_ControlsDocking" }
+
     -- The cases that need the Controls classes they exercise compiled into the executable: the close-during-work cases,
     -- whose freed-memory quarantine holds a class's freed blocks only when the class is compiled here, and the case that
     -- observes what the view tells its companions through registered stand-ins. Every other Controls suite links the
@@ -672,8 +664,7 @@ end
     -- dialogs.
     addIsolatedTestProject { name = "Test_ProcessesStretching" }
 
-    -- The spatial and noise processes, each driven through its own dialog, among them the six that run a G'MIC
-    -- command through the G'MIC adapter.
+    -- The spatial and noise processes, each driven through its own dialog.
     addIsolatedTestProject { name = "Test_ProcessesSpatial" }
 
     -- The mask, star and background processes and the helpers they share.
@@ -734,9 +725,21 @@ end
     addIsolatedTestProject { name = "Test_Widgets" }
     addIsolatedTestProject { name = "Test_ThemeSystem" }
 
-    -- The application's suite: its main window, context and session compiled from the application's sources and
-    -- linked against the processes and Controls libraries, beside the cases over the settings pages, dialogs and
-    -- coordinators it opens.
+    -- The shell core's suite: the application without a window, its cases linked against the shell core and the
+    -- Controls library.
+    addIsolatedTestProject { name = "Test_ShellCore" }
+
+    -- The Observatory shell's suite: its window driven as a person drives it, from the library's binary, in one engine
+    -- session the suite owns as the application owns its own; the records of the interface it is held to, the settings
+    -- pages and dialogs it opens, and the units they share.
+    addIsolatedTestProject { name = "Test_ShellObservatory" }
+
+    -- The parity scenarios: written once against a driver and run for every registered shell, each started and ended
+    -- by the application's own start and end, which the suite compiles.
+    addIsolatedTestProject { name = "Test_ShellParity" }
+
+    -- The application's suite: its start and end, compiled from the application's sources and linked against the
+    -- shell libraries, and the session the application owns.
     addIsolatedTestProject { name = "Test_AfterNightApp" }
 
     -- The fixture layers: the engine-neutral layer with the Qt-only harness, and the engine's fixture adapter, each in
@@ -751,6 +754,8 @@ end
     -- libraries. It starts the bundled interpreter and loads the backend module as the host does, so it names the
     -- interpreter as an external library.
     addIsolatedTestProject { name = "Test_ExtensionHostNative" }
+    -- Its units include pybind11's headers, as the host's do.
+    common.applyWindowsClangPybind11Debug()
 
     filter {} -- Clear all filters
 
@@ -779,7 +784,7 @@ end
             buildoptions { "/utf-8", "/Zc:__cplusplus", "/FS", "/bigobj" }
             includedirs { "../../vcpkg/installed/x64-windows/include", "../../vcpkg/installed/x64-windows-release/include",
                           "../../python/python/tools_msvc/include" }
-            disablewarnings { "4251" }
+            disablewarnings(common.DllInterfaceWarnings)
             defines { "NOMINMAX" }
             if _OPTIONS["cc"] == "clang" then
                 buildoptions { "/clang:-ffp-contract=off", "-Wno-overriding-option" }
@@ -839,6 +844,9 @@ end
 
 
     filter {} -- Clear all filters
+
+        -- The driver's units include pybind11's headers, as the backend's do.
+        common.applyWindowsClangPybind11Debug()
 
         -- The instrumentation this tree was generated for, if any: the consumer closures are instrumented with the
         -- engine they run on, so a sanitizer run over a consumer suite covers the libraries it exercises. Last in the
@@ -1408,19 +1416,6 @@ end
         linux_release_links = { "-lAfterNightEnginePythonAdapter" },
         linux_debug_links = { "-lAfterNightEnginePythonAdapter_d" } }
 
-    -- The optional G'MIC adapter. Its own suite for the reason the Python adapter's is its own: what
-    -- it covers is not part of the engine binary - the adapter's capability report, the image bridge
-    -- whose whole job is to refuse a layout the library cannot address, and, when a library is
-    -- present, the commands, the copies and the cancellation it owns. check_build_graph.py permits
-    -- the link here and nowhere else.
-    addEngineTestProject { name = "Test_EngineGmicAdapter", links_gtest = true,
-        additional_includedirs = { "../../src/AfterNightEngineGmicAdapter/include" },
-        additional_dependson = { "AfterNightEngineGmicAdapter" },
-        windows_release_links = { "AfterNightEngineGmicAdapter.lib" },
-        windows_debug_links = { "AfterNightEngineGmicAdapter_d.lib" },
-        linux_release_links = { "-lAfterNightEngineGmicAdapter" },
-        linux_debug_links = { "-lAfterNightEngineGmicAdapter_d" } }
-
     -- The opt-in OpenCL proof backend's suite, generated with the backend or not at all. What it covers
     -- is a real GPU behind the engine's device seam, reached through the checked facade exactly as the
     -- mock in Test_EngineKernels is, and every device case skips by name on a host with no OpenCL GPU.
@@ -1591,7 +1586,7 @@ end
             dependson { "AfterNightPlatform" }
             buildoptions { "/utf-8", "/Zc:__cplusplus" }
             includedirs { "../../vcpkg/installed/x64-windows/include", "../../vcpkg/installed/x64-windows-release/include" }
-            disablewarnings { "4251" }
+            disablewarnings(common.DllInterfaceWarnings)
 
         filter {"action:vs*", "configurations:Debug"}
             targetdir ("../../bin/" .. common.WindowsOutputDir .. "/debug")
@@ -1668,7 +1663,7 @@ end
             dependson { "AfterNightConsumerRuntime", "AfterNightEngine", "AfterNightPlatform" }
             buildoptions { "/utf-8", "/Zc:__cplusplus" }
             includedirs { "../../vcpkg/installed/x64-windows/include", "../../vcpkg/installed/x64-windows-release/include" }
-            disablewarnings { "4251" }
+            disablewarnings(common.DllInterfaceWarnings)
 
         filter {"action:vs*", "configurations:Debug"}
             targetdir ("../../bin/" .. common.WindowsOutputDir .. "/debug")
@@ -1759,7 +1754,7 @@ end
             dependson { "AfterNightCLI", "AfterNightConsumerRuntime", "AfterNightEngine", "AfterNightPlatform" }
             buildoptions { "/utf-8", "/Zc:__cplusplus" }
             includedirs { "../../vcpkg/installed/x64-windows/include", "../../vcpkg/installed/x64-windows-release/include" }
-            disablewarnings { "4251" }
+            disablewarnings(common.DllInterfaceWarnings)
             if _OPTIONS["cc"] == "clang" then
                 buildoptions { "/clang:-ffp-contract=off", "-Wno-overriding-option" }
             end

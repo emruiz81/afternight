@@ -6,7 +6,10 @@
 
 #pragma once
 
+#include <QtCore/QMimeData>
 #include <QtCore/QVariant>
+#include <QtGui/QTextCursor>
+#include <QtGui/QTextDocumentFragment>
 #include <QtWidgets/QAbstractButton>
 #include <QtWidgets/QApplication>
 #include <QtWidgets/QDialogButtonBox>
@@ -15,6 +18,7 @@
 #include <QtWidgets/QLabel>
 #include <QtWidgets/QPushButton>
 #include <QtWidgets/QSpacerItem>
+#include <QtWidgets/QSpinBox>
 #include <QtWidgets/QTextEdit>
 #include <QtWidgets/QVBoxLayout>
 #include <QtWidgets/QWidget>
@@ -24,6 +28,38 @@
 
 namespace an::ui::processes
 {
+
+/// The mark the summary of the image chosen puts where a file's name or its path may break between its parts: a
+/// zero-width space, which only the text's layout reads.
+inline constexpr char16_t kSummaryBreakMark = 0x200B;
+
+/// A text of the summary without its break marks, the characters or an HTML reference to them: what a copy gives.
+[[nodiscard]] inline QString withoutSummaryBreakMarks(QString text)
+{
+    text.remove(QChar(kSummaryBreakMark));
+    text.remove(QStringLiteral("&#8203;"));
+    text.remove(QStringLiteral("&#x200b;"), Qt::CaseInsensitive);
+    return text;
+}
+
+/// The summary of the image chosen. A file's name and its path are said in it free to break between their parts, at
+/// marks the text's layout alone reads: a copy of the summary, a drag of it and the selection it offers give its text
+/// without them, so a path copied from it pastes whole into a file dialog or a file manager.
+class ImageSummaryText : public QTextEdit
+{
+public:
+    using QTextEdit::QTextEdit;
+
+protected:
+    [[nodiscard]] QMimeData* createMimeDataFromSelection() const override
+    {
+        const QTextDocumentFragment selected = textCursor().selection();
+        auto* const data = new QMimeData();
+        data->setText(withoutSummaryBreakMarks(selected.toPlainText()));
+        data->setHtml(withoutSummaryBreakMarks(selected.toHtml()));
+        return data;
+    }
+};
 
 class ImageListAnalyzerProcessUiElements
 {
@@ -39,6 +75,8 @@ public:
     HistogramWidget* histogramWidget;
     QPushButton* optimizeButton;
     QLabel* showInfoLabel;
+    /// The rate the list plays at, beside what plays: a narrow preview leaves the player's bar no room for it.
+    QSpinBox* playbackRate;
     QHBoxLayout* horizontalLayout;
     QPushButton* exportSequenceButton;
     QVBoxLayout* tableLayout;
@@ -96,7 +134,7 @@ public:
 
         verticalLayout = new QVBoxLayout();
         verticalLayout->setObjectName("verticalLayout");
-        imageSummary = new QTextEdit(layoutWidget);
+        imageSummary = new ImageSummaryText(layoutWidget);
         imageSummary->setObjectName("imageSummary");
         imageSummary->setReadOnly(true);
 
@@ -119,6 +157,21 @@ public:
         showInfoLabel->setAlignment(Qt::AlignmentFlag::AlignCenter);
 
         verticalLayout->addWidget(showInfoLabel);
+
+        auto* playbackRateLayout = new QHBoxLayout();
+        playbackRateLayout->setObjectName("playbackRateLayout");
+        auto* playbackRateLabel = new QLabel(QStringLiteral("Playback rate"), layoutWidget);
+        playbackRateLabel->setObjectName("playbackRateLabel");
+        playbackRate = new QSpinBox(layoutWidget);
+        playbackRate->setObjectName("playbackRate");
+        playbackRate->setRange(1, 60);
+        playbackRate->setValue(1);
+        playbackRate->setSuffix(QStringLiteral(" FPS"));
+        playbackRate->setToolTip(QStringLiteral("Frames per second the list plays at"));
+        playbackRateLabel->setBuddy(playbackRate);
+        playbackRateLayout->addWidget(playbackRateLabel);
+        playbackRateLayout->addWidget(playbackRate, 1);
+        verticalLayout->addLayout(playbackRateLayout);
 
         horizontalLayout = new QHBoxLayout();
         horizontalLayout->setObjectName("horizontalLayout");
@@ -227,6 +280,10 @@ public:
         exportSequenceButton->setText(
             QCoreApplication::translate("ImageListAnalyzerProcess", "Export Sequence", nullptr));
         addFiles->setText(QCoreApplication::translate("ImageListAnalyzerProcess", "Add Files", nullptr));
+        // What assistive technology names the summary and the list by: no label stands beside them.
+        imageSummary->setAccessibleName(
+            QCoreApplication::translate("ImageListAnalyzerProcess", "Image summary", nullptr));
+        tableWidget->setAccessibleName(QCoreApplication::translate("ImageListAnalyzerProcess", "Images", nullptr));
         addFolder->setText(QCoreApplication::translate("ImageListAnalyzerProcess", "Add Folder", nullptr));
         removeSelected->setText(QCoreApplication::translate("ImageListAnalyzerProcess", "Remove Selected", nullptr));
         label_27->setText(QCoreApplication::translate("ImageListAnalyzerProcess", "Current Image: ", nullptr));

@@ -19,6 +19,7 @@
 #include <cassert>
 #include <cstdint>
 #include <deque>
+#include <functional>
 #include <memory>
 #include <optional>
 #include <string>
@@ -51,7 +52,9 @@ class IDialogService;
 class IEngineSessionProvider;
 class ImageDocument;
 class IInterfaceSettingsRuntimeService;
+class IJobProjects;
 class IPathMemoryService;
+class IProcessPresenter;
 class IFileDialogService;
 class IViewRegistry;
 class IAppEventBus;
@@ -124,6 +127,13 @@ public:
 // IInterfaceSettingsRuntimeService - apply saved interface settings live
 // ---------------------------------------------------------------------------
 
+/// A shell a person can choose: its id, as the setting `interface/shell` stores it, and the name a person reads.
+struct ShellOption
+{
+    QString id;
+    QString displayName;
+};
+
 class AFTERNIGHTCONTROLS_API IInterfaceSettingsRuntimeService
 {
 public:
@@ -131,6 +141,12 @@ public:
 
     virtual void applyTheme(const QString& themeId) = 0;
     virtual void refreshAllZoomSettings() = 0;
+
+    /// The shells the application can make, in the order it registered them; none when it offers no choice.
+    [[nodiscard]] virtual std::vector<ShellOption> availableShells() const
+    {
+        return {};
+    }
 };
 
 // ---------------------------------------------------------------------------
@@ -236,8 +252,28 @@ class AFTERNIGHTCONTROLS_API IViewRegistry
 public:
     virtual ~IViewRegistry() = default;
 
+    /// The view made active last: the one a person clicked, or the one registered last.
     [[nodiscard]] virtual ImageViewControl* getActiveImageViewControl() = 0;
     virtual void setActiveImageViewControl(ImageViewControl* view) = 0;
+
+    /// The view an action on an image acts on, which every handler of such an action reads - Save as, a conversion, a
+    /// channel's extraction, a mask's overlay, the launch of a process. It is the active view unless what shows the
+    /// application names another: a shell showing a task's page names the task's target, whichever view was made active
+    /// under the page, and no view for a task with no single target. An action's enabled state follows this view, so a
+    /// handler that read the active view instead would act on an image the person was not shown.
+    [[nodiscard]] virtual ImageViewControl* getActionSubjectView()
+    {
+        return getActiveImageViewControl();
+    }
+
+    /// The view that is active beside `view`, which Pixel Math's `$A` reads beside its target: the active view when it
+    /// is another one. Where a shell shows a task's page the target is always the active view, and the view beside it
+    /// is the one that was active when the person came to the page. Null when there is none.
+    [[nodiscard]] virtual ImageViewControl* getActiveViewBeside(const ImageViewControl* view)
+    {
+        ImageViewControl* const active = getActiveImageViewControl();
+        return active != view ? active : nullptr;
+    }
 };
 
 // ---------------------------------------------------------------------------
@@ -267,6 +303,15 @@ public:
 
     virtual void registerProcessInstance(TopLevelProcessBaseControl* process) = 0;
     virtual void unregisterProcessInstance(TopLevelProcessBaseControl* process) = 0;
+
+    /// The open process launched as a descriptor, when one is: what a process kept at one at a time
+    /// (`ProcessDescriptor::single_instance`) is shown as rather than made again. Null when none is open, and where
+    /// nothing keeps the open processes, which is so unless a registry says otherwise.
+    [[nodiscard]] virtual TopLevelProcessBaseControl* openInstanceOf(const std::string& descriptorId) const
+    {
+        static_cast<void>(descriptorId);
+        return nullptr;
+    }
 };
 
 // ---------------------------------------------------------------------------
@@ -327,6 +372,15 @@ public:
     [[nodiscard]] virtual std::deque<std::string> getRecentFilesList() const = 0;
     virtual void openRecentSingleFile(const QString& filePath) = 0;
     virtual void openDroppedFiles(const QStringList& files) = 0;
+
+    /// Opens images a run wrote, one after another, each docked beside the first, as views of the run's and not the
+    /// person's: a shell keeps the place it shows and no progress window opens. Each file enters the recent list as
+    /// an opened file does, and the first view is the active one once the open ends. Called on the GUI thread;
+    /// returns at once.
+    ///
+    /// @param files the files.
+    /// @param finished told on the GUI thread once the open has ended, whatever it came to; may be empty.
+    virtual void openRunResults(const QStringList& files, std::function<void()> finished) = 0;
 };
 
 // ---------------------------------------------------------------------------
@@ -430,14 +484,28 @@ public:
     /// The top-level application widget, used as default parent for dialogs
     /// and process windows.
     [[nodiscard]] virtual QWidget* getMainWindow() = 0;
+
+    /// What shows a process as a page of the main window rather than a window of its own; null where every process
+    /// is a window, which is so unless a context says otherwise.
+    [[nodiscard]] virtual IProcessPresenter* getProcessPresenter()
+    {
+        return nullptr;
+    }
+
+    /// What the application's projects are to a job that runs in it (`app/JobProjects.h`); null where the application
+    /// offers no projects, which is so unless a context says otherwise.
+    [[nodiscard]] virtual IJobProjects* getJobProjects()
+    {
+        return nullptr;
+    }
 };
 
 } // namespace an::ui
 
 // ---------------------------------------------------------------------------
 // Process-global accessor — set once per process at startup.
-// AfterNightApp sets it to AfterNightAppContext; the extension host will
-// set it to ExtensionAppContext.
+// The application sets it to the shell core's ApplicationContext; the
+// extension host sets it to ExtensionAppContext.
 // ---------------------------------------------------------------------------
 
 namespace an::ui

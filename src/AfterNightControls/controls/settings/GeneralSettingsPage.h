@@ -6,10 +6,14 @@
 #include "AfterNightControlsExport.h"
 #include "SettingsPage.h"
 
+#include <AfterNightPlatform/LoggingConfig.h>
+
 #include <QByteArray>
 #include <QHash>
 #include <QJsonObject>
 #include <QSaveFile>
+
+#include <optional>
 
 class QComboBox;
 class QSpinBox;
@@ -106,12 +110,15 @@ public:
     void loadSettings() override;
     void saveSettings() override;
     void resetToDefaults() override;
+    /// Puts back what an import replaced in the store, and the logging configuration in force before it.
+    void discardChanges() override;
 
     [[nodiscard]] ValidationResult validateSettings() const override;
 
     /// Stages the settings a settings file states: the General controls take its values and every other recognized
-    /// section is held until the page is saved, except Logging, which is written and applied at once. Import Settings
-    /// reads the file and calls this.
+    /// section - Logging among them - is held until the page is saved. Import Settings reads the file, calls this, and
+    /// then writes what is held at once, keeping what it replaced: the dialog's other pages read it again, OK keeps it
+    /// and Cancel puts back what was there (`discardChanges`).
     ///
     /// @param root the file's JSON object.
     /// @return whether the file stated any setting the page recognizes.
@@ -124,6 +131,11 @@ public:
     /// @param error receives why nothing was staged.
     /// @return whether the file was read and staged.
     bool importSettingsFile(const QString& filePath, QString* error);
+
+    /// Writes what an import staged into the store at once, keeping what it replaced, and says the store was written
+    /// (`storeWritten`), as Import Settings does once the file is staged: the dialog's OK keeps it and its Cancel puts
+    /// back what it replaced.
+    void writeStagedImport();
 
     /// Every setting the page exports, as Export Settings writes them to a settings file.
     [[nodiscard]] QJsonObject exportedSettings() const;
@@ -154,5 +166,12 @@ private:
     QPushButton* m_ImportButton = nullptr;
     QPushButton* m_ExportButton = nullptr;
 
+    /// Publishes the RAW settings stored as the policy of the reads asked for from now, when any key named is one.
+    void publishRawSettings(const QList<QString>& keys) const;
+
     QHash<QString, QString> m_PendingImportUpserts;
+    std::optional<an::platform::LoggingConfig> m_PendingImportLogging;
+    /// What the import written at once replaced: each key's value before it, none for a key that was not stored.
+    QHash<QString, std::optional<QString>> m_ImportReplaced;
+    std::optional<an::platform::LoggingConfig> m_LoggingBeforeImport;
 };

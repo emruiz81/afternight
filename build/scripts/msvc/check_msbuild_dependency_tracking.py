@@ -80,10 +80,21 @@ def parse_tlog(path):
     return entries
 
 
+# The compiler read logs of a .tlog directory: CL.read.*.tlog where the Microsoft compiler wrote them, and
+# Microsoft.Build.CPPTasks.CL.read.*.tlog where clang-cl did - the ClangCL toolset's MultiToolTask names its logs
+# after the task. Both hold the same records.
+READ_LOG_PATTERNS = ('CL.read.*.tlog', 'Microsoft.Build.CPPTasks.CL.read.*.tlog')
+
+
+def read_logs(tlog_dir):
+    """The compiler read logs of one .tlog directory, in a stable order."""
+    return sorted(path for pattern in READ_LOG_PATTERNS for path in glob.glob(os.path.join(tlog_dir, pattern)))
+
+
 def merge_read_tlogs(tlog_dir):
-    """Union the CL.read.*.tlog entries of one .tlog directory, the way MSBuild reads them."""
+    """Union the compiler read log entries of one .tlog directory, the way MSBuild reads them."""
     merged = {}
-    for path in sorted(glob.glob(os.path.join(tlog_dir, 'CL.read.*.tlog'))):
+    for path in read_logs(tlog_dir):
         for source, reads in parse_tlog(path).items():
             merged.setdefault(source, set()).update(reads)
     return merged
@@ -250,7 +261,7 @@ def find_tlog_dirs(obj_root):
             if not name.lower().endswith('.tlog'):
                 continue
             candidate = os.path.join(current, name)
-            if glob.glob(os.path.join(candidate, 'CL.read.*.tlog')):
+            if read_logs(candidate):
                 found.append(candidate)
     return sorted(found)
 

@@ -7,9 +7,12 @@
 #include "app/ApplicationStorage.h"
 #include "app/DesktopUtils.h"
 #include "app/FileDialogUtils.h"
+#include "app/JobProjects.h"
 #include "controls/CalibrationPreviewConfig.h"
 #include "controls/ImageViewControl.h"
+#include "controls/ProcessPageLayout.h"
 #include "components/AnProgressCard.h"
+#include "components/AnTaskHeader.h"
 #include "processes/ProcessCommonUtils.h"
 #include "processes/ImageIntegration/model/IntegrationDataModel.h"
 #include "processes/ImageIntegration/model/CalibrationMatcher.h"
@@ -26,7 +29,6 @@
 #include "processes/ImageIntegration/tabs/RegistrationTab.h"
 #include "processes/ImageIntegration/tabs/StackingTab.h"
 #include "processes/ImageIntegration/tabs/SummaryTab.h"
-#include "processes/ImageIntegration/widgets/TabIssueBadge.h"
 #include "processes/ImageIntegration/workflow/ManifestBuilder.h"
 #include "processes/ImageIntegration/workflow/ExecutionPlanner.h"
 #include "processes/ImageIntegration/workflow/ExecutionPreparationSnapshot.h"
@@ -45,6 +47,13 @@
 #include "processes/ImageIntegration/persistence/PresetManager.h"
 #include "processes/ImageIntegration/persistence/ProjectManager.h"
 #include "processes/ImageIntegration/persistence/SessionDocument.h"
+#include "processes/ImageIntegration/ui_models/IntegrationJobFacts.h"
+#include "processes/ImageIntegration/ui_models/IntegrationJobsModel.h"
+#include "processes/ImageIntegration/ui_models/IntegrationStageStates.h"
+#include "processes/ImageIntegration/widgets/StageListNavigator.h"
+#include "processes/ImageIntegration/widgets/StageNavigator.h"
+#include "processes/ImageIntegration/widgets/WorkflowRunView.h"
+#include "processes/ImageIntegration/workflow/WorkflowRunStanding.h"
 #include "processes/ImageIntegration/model/UndoCommands.h"
 #include "processes/ImageIntegration/ImageIntegrationConstants.h"
 #include "processes/ImageIntegration/ImageIntegrationImportSession.h"
@@ -57,6 +66,7 @@
 #include "controls/JsonSerializer.h"
 #include "controls/PersistenceDbExecutor.h"
 #include "theme/AnDesignTokens.h"
+#include "theme/ComponentParts.h"
 
 #include <QAction>
 #include <QAbstractButton>
@@ -68,6 +78,7 @@
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QKeyEvent>
 #include <QLabel>
 #include <QLayout>
 #include <QLineEdit>
@@ -79,8 +90,7 @@
 #include <QUrl>
 #include <QSignalBlocker>
 #include <QSettings>
-#include <QTabWidget>
-#include <QTabBar>
+#include <QThreadPool>
 #include <QTimer>
 #include <QMenu>
 #include <QMenuBar>
@@ -120,6 +130,7 @@
 #include <algorithm>
 #include <atomic>
 #include <chrono>
+#include <cmath>
 #include <functional>
 #include <map>
 #include <memory>
@@ -146,18 +157,7 @@ enum class LogicalTabIndex : int
     Summary
 };
 
-enum class RootTabIndex : int
-{
-    FrameSources = 0,
-    Workflow = 1
-};
-
 constexpr int toIndex(const LogicalTabIndex tab)
-{
-    return static_cast<int>(tab);
-}
-
-constexpr int toIndex(const RootTabIndex tab)
 {
     return static_cast<int>(tab);
 }
@@ -205,133 +205,6 @@ std::vector<FrameInfo> collectFramesForUndo(const IntegrationDataModel* model, F
     return out;
 }
 
-QString formatBytesHuman(qint64 bytes)
-{
-    if (bytes <= 0)
-    {
-        return QStringLiteral("-");
-    }
-
-    constexpr qint64 kKB = 1024;
-    constexpr qint64 kMB = 1024 * kKB;
-    constexpr qint64 kGB = 1024 * kMB;
-
-    const QLocale locale;
-    if (bytes >= kGB)
-    {
-        return locale.toString(bytes / static_cast<double>(kGB), 'f', 2) + QStringLiteral(" GB");
-    }
-    if (bytes >= kMB)
-    {
-        return locale.toString(bytes / static_cast<double>(kMB), 'f', 1) + QStringLiteral(" MB");
-    }
-    if (bytes >= kKB)
-    {
-        return locale.toString(bytes / static_cast<double>(kKB), 'f', 1) + QStringLiteral(" KB");
-    }
-    return locale.toString(bytes) + QStringLiteral(" B");
-}
-
-QString summarizeValues(const QStringList& values)
-{
-    if (values.isEmpty())
-    {
-        return QStringLiteral("-");
-    }
-    const QString first = values.front();
-    for (const auto& v : values)
-    {
-        if (v != first)
-        {
-            return QStringLiteral("Varies");
-        }
-    }
-    return first;
-}
-
-QString boolLabel(bool value, const QString& on_label, const QString& off_label)
-{
-    return value ? on_label : off_label;
-}
-
-QString normalizationModeLabel(int mode)
-{
-    switch (static_cast<NormalizationMode>(mode))
-    {
-    case NormalizationMode::None:
-        return QStringLiteral("None");
-    case NormalizationMode::Global:
-        return QStringLiteral("Global");
-    case NormalizationMode::Local:
-        return QStringLiteral("Local");
-    }
-    return QStringLiteral("Unknown");
-}
-
-QString globalNormalizationMethodLabel(int mode)
-{
-    switch (static_cast<GlobalNormalizationMethod>(mode))
-    {
-    case GlobalNormalizationMethod::Additive:
-        return QStringLiteral("Additive");
-    case GlobalNormalizationMethod::Multiplicative:
-        return QStringLiteral("Multiplicative");
-    case GlobalNormalizationMethod::AdditiveScaling:
-        return QStringLiteral("Additive With Scaling");
-    case GlobalNormalizationMethod::MultiplicativeScaling:
-        return QStringLiteral("Multiplicative With Scaling");
-    }
-    return QStringLiteral("Additive With Scaling");
-}
-
-QString scaleEstimatorLabel(int method)
-{
-    switch (static_cast<ScaleEstimatorMethod>(method))
-    {
-    case ScaleEstimatorMethod::MAD:
-        return QStringLiteral("MAD");
-    case ScaleEstimatorMethod::IKSS:
-        return QStringLiteral("IKSS");
-    }
-    return QStringLiteral("MAD");
-}
-
-QString formatFloatCompact(double value, int decimals = 2)
-{
-    QString s = QString::number(value, 'f', decimals);
-    while (s.contains('.') && (s.endsWith('0') || s.endsWith('.')))
-    {
-        s.chop(1);
-    }
-    return s;
-}
-
-bool isAverageStackMethod(const QString& method)
-{
-    const QString normalized = method.trimmed().toLower();
-    return normalized.contains(QStringLiteral("average")) || normalized == QStringLiteral("mean");
-}
-
-bool isWeightingEnabled(const QString& weighting)
-{
-    const QString normalized = weighting.trimmed().toLower();
-    return !normalized.isEmpty() && normalized != QStringLiteral("none") && normalized != QStringLiteral("off") &&
-           normalized != QStringLiteral("disabled");
-}
-
-QJsonObject findFirstObjectByKey(const QJsonArray& array, const QString& keyName, const QString& keyValue)
-{
-    for (const auto& v : array)
-    {
-        const QJsonObject obj = v.toObject();
-        if (obj.value(keyName).toString() == keyValue)
-        {
-            return obj;
-        }
-    }
-    return QJsonObject();
-}
-
 int tabIndexForFixTarget(FixTarget target)
 {
     switch (target)
@@ -360,6 +233,70 @@ int tabIndexForFixTarget(FixTarget target)
 
 } // namespace
 
+namespace
+{
+/// The files a run made that a project keeps as its images: the masters it stacked and its stacked images. A run
+/// that did not succeed made none to keep.
+[[nodiscard]] QStringList runOutputs(const WorkflowExecutor::Result& result)
+{
+    if (!result.success)
+    {
+        return {};
+    }
+    return result.generatedBiasMasters + result.generatedDarkMasters + result.generatedFlatMasters +
+           result.generatedLightMasters;
+}
+
+/// Opens what a run that succeeded wrote in views of the run's - they land in a workspace and the run's page stays -
+/// the masters when `openIntegratedFiles` asks for them.
+void openWhatTheRunWrote(const WorkflowManifest& manifest, const WorkflowExecutor::Result& result,
+                         bool openIntegratedFiles);
+} // namespace
+
+/// What the page's header says of the job, and what it was last read from.
+struct ImageIntegrationProcess::JobHeadingState
+{
+    ImageIntegration::IntegrationJobFacts facts;
+    ImageIntegration::IntegrationJobDisk disk;
+
+    /// The lights and the folder the disk was last read for; a read is asked again when they change.
+    QStringList readPaths;
+    QString readFolder;
+    bool everRead = false;
+
+    /// Whether the disk is to be read again whatever it was last read for: a run ended, the page is shown again.
+    bool readWanted = false;
+
+    /// The read asked for last: one that lands after a later one was asked for is dropped.
+    quint64 generation = 0;
+
+    /// Gathers the changes of a burst - an import adds its frames one signal each - into one refresh.
+    QTimer debounce;
+};
+
+/// Where the job's stages stand, and what it was last read from.
+struct ImageIntegrationProcess::StageStatesState
+{
+    /// The job as it stands, with what its validation says of each page.
+    ImageIntegration::StageModelFacts model;
+
+    /// What its output folder says of its runs, as the last read found it.
+    ImageIntegration::StageRunFacts run;
+
+    /// A run on its way: the stage it is at and how far it has come.
+    std::optional<WorkflowProgress> progress;
+
+    /// The read asked for last: one that lands after a later one was asked for is dropped.
+    quint64 generation = 0;
+
+    /// One read at a time: a change that comes while one is on the pool asks for another when it lands.
+    bool reading = false;
+    bool readAgain = false;
+
+    /// Gathers the changes of a burst into one read.
+    QTimer debounce;
+};
+
 ImageIntegrationProcess::ImageIntegrationProcess(QObject* parent) : TopLevelProcessBaseControl(getProcessNameStatic())
 {
     Q_UNUSED(parent);
@@ -370,8 +307,6 @@ ImageIntegrationProcess::ImageIntegrationProcess(QObject* parent) : TopLevelProc
 
     verticalLayout = m_ui.verticalLayout;
     mainMenuBar = m_ui.mainMenuBar;
-    rootTabWidget = m_ui.rootTabWidget;
-    sourceTabWidget = m_ui.sourceTabWidget;
     biasTab = m_ui.biasTab;
     darkTab = m_ui.darkTab;
     flatTab = m_ui.flatTab;
@@ -380,26 +315,24 @@ ImageIntegrationProcess::ImageIntegrationProcess(QObject* parent) : TopLevelProc
     verticalLayout_3 = m_ui.verticalLayout_3;
     verticalLayout_4 = m_ui.verticalLayout_4;
     verticalLayout_5 = m_ui.verticalLayout_5;
-    workflowTabWidget = m_ui.workflowTabWidget;
     calibrationTab = m_ui.calibrationTab;
     registrationTab = m_ui.registrationTab;
     stackingTab = m_ui.stackingTab;
     summaryTab = m_ui.summaryTab;
     outputDirectoryEdit = m_ui.outputDirectoryEdit;
     outputDirectoryBrowseButton = m_ui.outputDirectoryBrowseButton;
-    dialogButtonBox = m_ui.dialogButtonBox;
     if (outputDirectoryBrowseButton)
     {
         outputDirectoryBrowseButton->setProperty("anButtonVariant", QStringLiteral("secondary"));
     }
 
     // Ensure background is painted during interactive resizing; without this some styles can leave
-    // stale pixels when large child widgets move/resize within tabs (appearing as overlap trails).
+    // stale pixels when large child widgets move/resize within the pages (appearing as overlap trails).
     setAutoFillBackground(true);
     setAttribute(Qt::WA_StyledBackground, true);
     if (verticalLayout)
     {
-        // Prevent the top-level window's minimum size from "jumping" as different tabs
+        // Prevent the top-level window's minimum size from "jumping" as different pages
         // compute different minimum layout sizes (Qt's default constraint for top-level
         // widgets is to apply the layout minimum size to the window).
         verticalLayout->setSizeConstraint(QLayout::SetNoConstraint);
@@ -416,7 +349,22 @@ ImageIntegrationProcess::ImageIntegrationProcess(QObject* parent) : TopLevelProc
         (void)dir.mkpath(QStringLiteral("."));
     }
 
-    m_database = std::make_unique<IntegrationDatabase>(dir.filePath(QStringLiteral("image_integration_sessions.db")));
+    m_sessionDatabasePath = ImageIntegration::applicationSessionDatabasePath();
+    // Made while a project is open, the job is the project's: its session is kept in the project's own database.
+    std::optional<an::ui::JobProject> project;
+    if (const an::ui::IJobProjects* const projects = an::ui::jobProjects())
+    {
+        project = projects->openProject();
+    }
+    if (project.has_value() && QDir().mkpath(project->jobsFolder))
+    {
+        m_sessionDatabasePath = ImageIntegration::projectSessionDatabasePath(project->jobsFolder);
+    }
+    else
+    {
+        project.reset();
+    }
+    m_database = std::make_unique<IntegrationDatabase>(m_sessionDatabasePath);
     // What the person is told about the stored sessions once the window is up. A database of another format is never
     // read, written or deleted: it is set aside beside itself and a new one made in its place. A database or a session
     // that cannot be read otherwise is left as it is, and nothing is saved over it automatically.
@@ -446,6 +394,7 @@ ImageIntegrationProcess::ImageIntegrationProcess(QObject* parent) : TopLevelProc
         {
             LOG_WARNING("ImageIntegrationProcess: the stored session '{}' was refused and kept as it is: {}",
                         m_sessionName.toStdString(), loaded.error.toStdString());
+            m_storedSessionKept = true;
             startupIcon = QMessageBox::Warning;
             startupMessage = tr("The last Image Integration session could not be restored and was kept as it is. "
                                 "Changes in this window are not saved automatically.\n\n%1")
@@ -453,13 +402,7 @@ ImageIntegrationProcess::ImageIntegrationProcess(QObject* parent) : TopLevelProc
         }
         else
         {
-            m_autosave = std::make_unique<AutosaveManager>(m_model.get(), m_database.get(), m_sessionName);
-            connect(m_autosave.get(), &AutosaveManager::autosaveFailed, this, [this](const QString& msg) {
-                const QString title = tr("Autosave");
-                const QString summary = tr("Autosave failed: %1").arg(msg);
-                notifyWarnOrDialog(this, title, summary);
-            });
-            m_autosave->start(ImageIntegration::Config::kAutosaveIntervalMs);
+            startAutosave();
         }
     }
     else
@@ -479,6 +422,12 @@ ImageIntegrationProcess::ImageIntegrationProcess(QObject* parent) : TopLevelProc
         QTimer::singleShot(0, this, [this, startupIcon, startupMessage]() {
             openNonBlockingMessageBox(this, startupIcon, tr("Saved Sessions"), startupMessage);
         });
+    }
+
+    // A job of a project that names no output folder yet writes into one of its own under the project's.
+    if (project.has_value() && m_model->outputDirectory().trimmed().isEmpty())
+    {
+        m_model->setOutputDirectory(QDir(project->jobsFolder).filePath(m_sessionName));
     }
 
     m_presetManager = std::make_unique<PresetManager>(dir.filePath(QStringLiteral("presets")));
@@ -530,7 +479,10 @@ void ImageIntegrationProcess::refreshTheme()
 
     TopLevelProcessBaseControl::refreshTheme();
 
-    setupTabIcons();
+    if (m_stageList)
+    {
+        m_stageList->refreshTheme();
+    }
 
     if (m_addFilesAction)
     {
@@ -633,19 +585,18 @@ void ImageIntegrationProcess::refreshTheme()
     {
         m_summaryTab->update();
     }
-
-    // Ensure visible tab badges pick up refreshed token colors/fonts.
-    updateTabBadgesNow();
 }
 
 ImageIntegrationProcess::~ImageIntegrationProcess()
 {
     QCoreApplication::removePostedEvents(this, QEvent::MetaCall);
 
-    if (m_tabBadgeDebounce)
+    if (m_issuesDebounce)
     {
-        m_tabBadgeDebounce->stop();
+        m_issuesDebounce->stop();
     }
+    // A width a person gave the asides a moment ago is kept before the page goes.
+    keepAsideWidthNow();
 
     // Model-bound objects own raw model pointers internally, so they must be torn down
     // before the model itself. The model is intentionally not parented to this widget.
@@ -669,7 +620,17 @@ IntegrationDataModel* ImageIntegrationProcess::model() const noexcept
 
 void ImageIntegrationProcess::refreshAfterRun()
 {
-    // The tabs read the output directory's registration records only when something moves them; a run writes them
+    // The process's own acts waited for the run.
+    releasePageAfterRun();
+    // A run wrote into the output folder: what is free there is read again for the page's header, and where its
+    // stages stand for the stage list.
+    scheduleJobHeadingRefresh(true);
+    if (m_stageStates)
+    {
+        m_stageStates->progress.reset();
+        scheduleStageStatesRead();
+    }
+    // The pages read the output directory's registration records only when something moves them; a run writes them
     // without moving anything.
     if (m_registrationTab)
     {
@@ -721,6 +682,85 @@ void ImageIntegrationProcess::updateWindowTitle()
     setWindowTitle(title);
 }
 
+void ImageIntegrationProcess::startAutosave()
+{
+    m_autosave = std::make_unique<AutosaveManager>(m_model.get(), m_database.get(), m_sessionName);
+    connect(m_autosave.get(), &AutosaveManager::autosaveFailed, this, [this](const QString& msg) {
+        const QString title = tr("Autosave");
+        const QString summary = tr("Autosave failed: %1").arg(msg);
+        notifyWarnOrDialog(this, title, summary);
+    });
+    m_autosave->start(ImageIntegration::Config::kAutosaveIntervalMs);
+}
+
+const QString& ImageIntegrationProcess::sessionDatabasePath() const noexcept
+{
+    return m_sessionDatabasePath;
+}
+
+const QString& ImageIntegrationProcess::sessionName() const noexcept
+{
+    return m_sessionName;
+}
+
+bool ImageIntegrationProcess::openSession(const QString& databasePath, const QString& name)
+{
+    if (m_database && name == m_sessionName &&
+        ImageIntegration::sameSessionDatabase(databasePath, m_sessionDatabasePath))
+    {
+        return true;
+    }
+    const QString title = tr("Open Session");
+    if (runState().running() || m_importInProgress)
+    {
+        openNonBlockingMessageBox(
+            this, QMessageBox::Information, title,
+            tr("The session '%1' opens once the run or the import on its way has ended.").arg(name));
+        return false;
+    }
+    auto database = std::make_unique<IntegrationDatabase>(databasePath);
+    if (!QFileInfo(databasePath).isFile() || !database->initialize())
+    {
+        const QString reason = database->lastError();
+        openNonBlockingMessageBox(this, QMessageBox::Warning, title,
+                                  tr("The sessions in %1 could not be opened.\n\n%2")
+                                      .arg(QDir::toNativeSeparators(databasePath),
+                                           reason.isEmpty() ? tr("The session database is not there.") : reason));
+        return false;
+    }
+    const SessionLoadResult loaded = database->loadSessionResult(name);
+    if (!loaded.model.has_value())
+    {
+        openNonBlockingMessageBox(
+            this, QMessageBox::Warning, title,
+            loaded.error.isEmpty()
+                ? tr("There is no session '%1' in %2.").arg(name, QDir::toNativeSeparators(databasePath))
+                : tr("The session '%1' could not be read, and nothing was loaded.\n\n%2").arg(name, loaded.error));
+        return false;
+    }
+    // What the window shows now is saved before the other session takes its place.
+    if (m_autosave)
+    {
+        m_autosave->triggerNow();
+        m_autosave->stop();
+        m_autosave.reset();
+    }
+    m_database = std::move(database);
+    m_sessionDatabasePath = databasePath;
+    m_sessionName = name;
+    m_model->fromJson(*loaded.model);
+    // The undo history was the other job's: an Undo now would apply its change to this one, which autosaves it.
+    if (m_undoStack)
+    {
+        m_undoStack->clear();
+    }
+    startAutosave();
+    updateWindowTitle();
+    scheduleJobHeadingRefresh(true);
+    scheduleStageStatesRead();
+    return true;
+}
+
 void ImageIntegrationProcess::closeEvent(QCloseEvent* evt)
 {
     if (m_autosave)
@@ -730,6 +770,775 @@ void ImageIntegrationProcess::closeEvent(QCloseEvent* evt)
     }
 
     TopLevelProcessBaseControl::closeEvent(evt);
+}
+
+void ImageIntegrationProcess::keepStateAtExit()
+{
+    if (!m_autosave)
+    {
+        return;
+    }
+    // The event loop has ended: a save that fails is logged, never shown.
+    disconnect(m_autosave.get(), &AutosaveManager::autosaveFailed, this, nullptr);
+    connect(m_autosave.get(), &AutosaveManager::autosaveFailed, this, [this](const QString& message) {
+        LOG_WARNING("The session {} was not saved as the application ended: {}", m_sessionName.toStdString(),
+                    message.toStdString());
+    });
+    m_autosave->triggerNow();
+    m_autosave->stop();
+}
+
+bool ImageIntegrationProcess::triggerPrimaryAction()
+{
+    if (runState().running() || m_executeAction == nullptr || !m_executeAction->isEnabled())
+    {
+        return false;
+    }
+    m_executeAction->trigger();
+    return true;
+}
+
+void ImageIntegrationProcess::keyPressEvent(QKeyEvent* evt)
+{
+    // In a window Esc closes the import's dialog, which cancels the import; on a page it cancels the import shown
+    // there, and closes the page only when none is on its way.
+    if (evt->key() == Qt::Key_Escape && !m_pageImportPanel.isNull())
+    {
+        m_pageImportPanel->cancel();
+        evt->accept();
+        return;
+    }
+    TopLevelProcessBaseControl::keyPressEvent(evt);
+}
+
+void ImageIntegrationProcess::showEvent(QShowEvent* evt)
+{
+    TopLevelProcessBaseControl::showEvent(evt);
+    // What is free on the disk may have changed while the page was not shown, and so may what the output folder holds.
+    scheduleJobHeadingRefresh(true);
+    scheduleStageStatesRead();
+}
+
+ImageIntegration::StageNavigator* ImageIntegrationProcess::stageNavigator() const noexcept
+{
+    return m_stageList;
+}
+
+void ImageIntegrationProcess::presentStages()
+{
+    if (m_stageList != nullptr || verticalLayout == nullptr)
+    {
+        return;
+    }
+    const std::array<QWidget*, ImageIntegration::kStagePageCount> pages = {
+        biasTab, darkTab, flatTab, lightTab, calibrationTab, registrationTab, stackingTab, summaryTab};
+    const ImageIntegration::StageListNavigator::Foot foot{.outputLabel = m_ui.label,
+                                                          .outputEdit = outputDirectoryEdit,
+                                                          .outputBrowse = outputDirectoryBrowseButton,
+                                                          .importProject = m_importProjectAction,
+                                                          .exportProject = m_exportProjectAction,
+                                                          .recentProjects = m_recentProjectsMenu,
+                                                          .presets = m_presetsMenu,
+                                                          .resetSettings = m_resetAction};
+
+    // The list and the page of the stage selected take the window's room under its menu bar.
+    m_stageList = new ImageIntegration::StageListNavigator(pages, ImageIntegration::StagePage::Bias, foot, this, this);
+    verticalLayout->addWidget(m_stageList->widget(), 1);
+
+    // The pages share the room beside the list: a side panel is an aside - one width for every page's, which a person
+    // drags within the aside's bounds - and the stacking page's execution options stand in two rows.
+    const int asideWidth = keptAsideWidth();
+    for (FrameSourceTab* const tab : m_frameSourceTabs)
+    {
+        if (tab != nullptr)
+        {
+            tab->presentSidePanelAsAside(asideWidth, an::ui::parts::kStageAsideMinWidth,
+                                         an::ui::parts::kStageAsideMaxWidth);
+            connect(tab, &FrameSourceTab::asideWidthChanged, this, &ImageIntegrationProcess::asideWidthChosen);
+        }
+    }
+    if (m_calibrationTab != nullptr)
+    {
+        m_calibrationTab->presentSidePanelAsAside(asideWidth, an::ui::parts::kStageAsideMinWidth,
+                                                  an::ui::parts::kStageAsideMaxWidth);
+        connect(m_calibrationTab, &CalibrationTab::asideWidthChanged, this, &ImageIntegrationProcess::asideWidthChosen);
+    }
+    if (m_stackingTab != nullptr)
+    {
+        m_stackingTab->layExecutionOptionsInRows();
+    }
+    // A page that was never shown keeps the least size it was last asked for: a layout that was never activated tells
+    // none above it of a change, and a hidden page tells its parent of none. Every layout of each page measures again,
+    // and every widget forgets the size its place in a layout remembered, so the page's least size is the arranged
+    // pages' from its first show.
+    for (QWidget* const page : pages)
+    {
+        if (page == nullptr)
+        {
+            continue;
+        }
+        for (QLayout* const layout : page->findChildren<QLayout*>())
+        {
+            layout->invalidate();
+        }
+        for (QWidget* const part : page->findChildren<QWidget*>())
+        {
+            part->updateGeometry();
+        }
+        page->updateGeometry();
+    }
+
+    // The rows follow the job: its model, what its validation says, and what its output folder holds of its runs.
+    m_stageStates = std::make_unique<StageStatesState>();
+    m_stageStates->debounce.setSingleShot(true);
+    m_stageStates->debounce.setInterval(ImageIntegration::Config::kDebounceIntervalMs);
+    connect(&m_stageStates->debounce, &QTimer::timeout, this, &ImageIntegrationProcess::readStageStates);
+    if (m_model)
+    {
+        const IntegrationDataModel* const model = m_model.get();
+        const auto moved = [this]() { scheduleStageStatesRead(); };
+        connect(model, &IntegrationDataModel::framesAdded, this, moved);
+        connect(model, &IntegrationDataModel::framesRemoved, this, moved);
+        connect(model, &IntegrationDataModel::frameUpdated, this, moved);
+        connect(model, &IntegrationDataModel::groupingChanged, this, moved);
+        connect(model, &IntegrationDataModel::calibrationChanged, this, moved);
+        connect(model, &IntegrationDataModel::registrationChanged, this, moved);
+        connect(model, &IntegrationDataModel::integrationGroupsChanged, this, moved);
+        connect(model, &IntegrationDataModel::stackExclusionsChanged, this, moved);
+        connect(model, &IntegrationDataModel::settingsChanged, this, moved);
+        connect(model, &IntegrationDataModel::outputDirectoryChanged, this, moved);
+        connect(model, &IntegrationDataModel::modelReset, this, moved);
+    }
+    updateIssuesNow();
+    readStageStates();
+}
+
+void ImageIntegrationProcess::followNavigator()
+{
+    if (m_stageList == nullptr)
+    {
+        return;
+    }
+    connect(m_stageList, &ImageIntegration::StageNavigator::currentPageChanged, this,
+            [this](const ImageIntegration::StagePage page) {
+                // The frame source shown last is the one the acts of the other pages add frames to.
+                const int index = static_cast<int>(page);
+                if (index >= 0 && index < kFrameTabCount)
+                {
+                    m_lastFrameTabIndex = index;
+
+                    // Ensure the page's grouping widget reflects any model changes.
+                    if (auto* tab = frameSourceTabForIndex(index))
+                    {
+                        tab->refreshGroupingOptionsFromModel();
+                    }
+                }
+                // What the page left may have changed what a run would do: the stacking page's execution options.
+                scheduleStageStatesRead();
+            });
+}
+
+void ImageIntegrationProcess::scheduleStageStatesRead()
+{
+    if (m_stageStates)
+    {
+        m_stageStates->debounce.start();
+    }
+}
+
+void ImageIntegrationProcess::readStageStates()
+{
+    if (!m_stageStates || !m_model)
+    {
+        return;
+    }
+    StageStatesState& state = *m_stageStates;
+    const auto issues = state.model.issues;
+    state.model = ImageIntegration::stageModelFacts(*m_model);
+    state.model.issues = issues;
+    publishStageRows();
+
+    // A run writes the folder its stages are read from: they are read when it ends.
+    if (runState().running())
+    {
+        return;
+    }
+    if (state.reading)
+    {
+        state.readAgain = true;
+        return;
+    }
+    state.reading = true;
+    const quint64 generation = ++state.generation;
+    const ImageIntegration::FullWorkflowOptions options{
+        .reprocessExisting = m_stackingTab ? m_stackingTab->isReprocessExistingEnabled() : false,
+        .maxParallelCores = m_stackingTab ? m_stackingTab->maxParallelCores() : 0,
+        .combineRgbImages = m_stackingTab ? m_stackingTab->isCombineRgbImagesEnabled() : false};
+    const QPointer<ImageIntegrationProcess> self(this);
+    QThreadPool::globalInstance()->start([self, generation, snapshot = m_model->toJson(), options]() {
+        const ImageIntegration::StageRunFacts facts = ImageIntegration::readStageRunFacts(snapshot, options);
+        QObject* const application = QCoreApplication::instance();
+        if (application == nullptr)
+        {
+            return;
+        }
+        QMetaObject::invokeMethod(
+            application,
+            [self, generation, facts]() {
+                if (self.isNull() || !self->m_stageStates)
+                {
+                    return;
+                }
+                StageStatesState& landed = *self->m_stageStates;
+                landed.reading = false;
+                if (landed.generation == generation && facts.known)
+                {
+                    landed.run = facts;
+                    self->publishStageRows();
+                }
+                if (landed.readAgain)
+                {
+                    landed.readAgain = false;
+                    self->scheduleStageStatesRead();
+                }
+            },
+            Qt::QueuedConnection);
+    });
+}
+
+int ImageIntegrationProcess::keptAsideWidth()
+{
+    const QSettings settings = an::ui::applicationSettings();
+    const int kept =
+        settings.value(QString::fromLatin1(ImageIntegration::kPageAsideWidthSetting), an::ui::parts::kStageAsideWidth)
+            .toInt();
+    return (std::clamp)(kept, an::ui::parts::kStageAsideMinWidth, an::ui::parts::kStageAsideMaxWidth);
+}
+
+void ImageIntegrationProcess::asideWidthChosen(const int width)
+{
+    // Every page's aside is one aside: the others take the width, each as it is shown.
+    for (FrameSourceTab* const tab : m_frameSourceTabs)
+    {
+        if (tab != nullptr && tab != sender())
+        {
+            tab->setAsideWidth(width);
+        }
+    }
+    if (m_calibrationTab != nullptr && m_calibrationTab != sender())
+    {
+        m_calibrationTab->setAsideWidth(width);
+    }
+    // A drag tells many widths: the one it ends at is kept, once it rests.
+    m_asideWidthToKeep = width;
+    if (m_asideWidthDebounce == nullptr)
+    {
+        m_asideWidthDebounce = new QTimer(this);
+        m_asideWidthDebounce->setSingleShot(true);
+        m_asideWidthDebounce->setInterval(250);
+        connect(m_asideWidthDebounce, &QTimer::timeout, this, &ImageIntegrationProcess::keepAsideWidthNow);
+    }
+    m_asideWidthDebounce->start();
+}
+
+void ImageIntegrationProcess::keepAsideWidthNow()
+{
+    if (m_asideWidthDebounce != nullptr)
+    {
+        m_asideWidthDebounce->stop();
+    }
+    if (m_asideWidthToKeep <= 0)
+    {
+        return;
+    }
+    QSettings settings = an::ui::applicationSettings();
+    settings.setValue(QString::fromLatin1(ImageIntegration::kPageAsideWidthSetting), m_asideWidthToKeep);
+    m_asideWidthToKeep = 0;
+}
+
+void ImageIntegrationProcess::publishStageRows()
+{
+    if (!m_stageStates || m_stageList == nullptr)
+    {
+        return;
+    }
+    StageStatesState& state = *m_stageStates;
+    // A progress that lands after its run ended says nothing any more.
+    if (state.progress.has_value() && !runState().running())
+    {
+        state.progress.reset();
+    }
+    std::vector<an::ui::StageRow> rows = ImageIntegration::integrationStageRows(state.model, state.run, state.progress);
+    // The summary's bar is the whole run's, as the run's view says it; the stages' bars are their own.
+    if (state.progress.has_value() && !m_runView.isNull() && !m_runView->isFinished())
+    {
+        const int whole = static_cast<int>(std::lround(m_runView->standing().fraction * 100.0));
+        for (an::ui::StageRow& row : rows)
+        {
+            if (row.id == QLatin1String("summary") && row.progress.has_value())
+            {
+                row.progress = whole;
+            }
+        }
+    }
+    m_stageList->setRows(rows);
+}
+
+void ImageIntegrationProcess::workflowRunProgressed(const WorkflowProgress& progress)
+{
+    if (!m_stageStates)
+    {
+        return;
+    }
+    m_stageStates->progress = progress;
+    publishStageRows();
+}
+
+bool ImageIntegrationProcess::showWorkflowRun(WorkflowRunView* const view)
+{
+    if (view == nullptr || m_stageList == nullptr)
+    {
+        return false;
+    }
+    if (m_showRunAction == nullptr)
+    {
+        m_showRunAction = new QAction(this);
+        m_showRunAction->setObjectName(QStringLiteral("actionShowRunProgress"));
+        connect(m_showRunAction, &QAction::triggered, this, [this]() {
+            if (m_stageList != nullptr)
+            {
+                m_stageList->showRunAgain();
+            }
+        });
+    }
+    m_runView = view;
+    // The view of a run before, still shown with how it ended, gives way.
+    m_stageList->showRun(view);
+    connect(view, &WorkflowRunView::closeRequested, this, [this]() { dismissRun(); });
+    connect(view, &WorkflowRunView::standingChanged, this, [this]() { updateShowRunAction(); });
+    updateShowRunAction();
+    holdPageForRun();
+    publishJobHeading();
+    return true;
+}
+
+WorkflowRunView* ImageIntegrationProcess::runView() const noexcept
+{
+    return m_runView.data();
+}
+
+bool ImageIntegrationProcess::isRunShown() const
+{
+    return m_stageList != nullptr && m_stageList->isRunShown();
+}
+
+bool ImageIntegrationProcess::startRun(const WorkflowManifest& manifest,
+                                       std::function<std::unique_ptr<WorkflowExecutor>()> pipeline)
+{
+    if (!m_model || runState().running())
+    {
+        return false;
+    }
+    joinProjectForRun(manifest.outputDirectory);
+    WorkflowExecutionController executionController(m_model.get(), this);
+    executionController.setPipeline(std::move(pipeline));
+    const QPointer<ImageIntegrationProcess> self(this);
+    const bool openIntegratedFiles = m_stackingTab ? m_stackingTab->isOpenIntegratedFilesEnabled() : true;
+    return executionController.runAsyncPrevalidated(
+        manifest, [self, manifest, openIntegratedFiles](const WorkflowExecutor::Result& result) {
+            if (self)
+            {
+                self->endRun(runOutputs(result), result.success,
+                             [&]() { openWhatTheRunWrote(manifest, result, openIntegratedFiles); });
+            }
+        });
+}
+
+const std::optional<an::ui::JobProject>& ImageIntegrationProcess::runProject() const noexcept
+{
+    return m_runProject;
+}
+
+void ImageIntegrationProcess::joinProjectForRun(const QString& outputDirectory)
+{
+    m_runProject.reset();
+    an::ui::IJobProjects* const projects = an::ui::jobProjects();
+    if (projects == nullptr)
+    {
+        return;
+    }
+    // The project that is open, or - with none open - the one the application gives the job in its output folder,
+    // which is about the object the OBJECT cards of the lights the job stacks agree on.
+    std::optional<an::ui::JobProject> project = projects->openProject();
+    if (!project.has_value())
+    {
+        QStringList objectCards;
+        if (m_model)
+        {
+            for (const FrameInfo& frame : m_model->lightFrames().frames())
+            {
+                if (!frame.excluded)
+                {
+                    objectCards.push_back(frame.metadata.objectName());
+                }
+            }
+        }
+        project = projects->projectForJob(outputDirectory, objectCards);
+    }
+    if (!project.has_value())
+    {
+        return;
+    }
+    const QString projectDatabase = ImageIntegration::projectSessionDatabasePath(project->jobsFolder);
+    // A job kept in a project's database is that project's. Run while another project is open - its page outlives the
+    // project it was made in - it joins no other: moved, its own project would go on listing a job its database no
+    // longer held.
+    const bool keptInAProject = !m_sessionDatabasePath.isEmpty() &&
+                                !ImageIntegration::sameSessionDatabase(
+                                    m_sessionDatabasePath, ImageIntegration::applicationSessionDatabasePath());
+    if (keptInAProject && !ImageIntegration::sameSessionDatabase(m_sessionDatabasePath, projectDatabase))
+    {
+        LOG_INFO("ImageIntegrationProcess: the job '{}' is kept in another project and joins none for this run",
+                 m_sessionName.toStdString());
+        return;
+    }
+    if (!moveSessionInto(projectDatabase))
+    {
+        return;
+    }
+    projects->recordJob(*project, m_sessionName, outputDirectory);
+    m_runProject = project;
+}
+
+bool ImageIntegrationProcess::moveSessionInto(const QString& databasePath)
+{
+    if (!m_model)
+    {
+        return false;
+    }
+    if (m_database && ImageIntegration::sameSessionDatabase(databasePath, m_sessionDatabasePath))
+    {
+        return true;
+    }
+    if (!QDir().mkpath(QFileInfo(databasePath).absolutePath()))
+    {
+        LOG_WARNING("ImageIntegrationProcess: the folder of the session database '{}' could not be made",
+                    databasePath.toStdString());
+        return false;
+    }
+    auto database = std::make_unique<IntegrationDatabase>(databasePath);
+    if (!database->initialize())
+    {
+        LOG_WARNING("ImageIntegrationProcess: the session database '{}' was refused: {}", databasePath.toStdString(),
+                    database->lastError().toStdString());
+        return false;
+    }
+    // A job of this name that is there already is this job when it writes to the same folder - it ran there before -
+    // and another job otherwise, which is not written over: this one takes a name of its own.
+    const QString folder = QDir::cleanPath(m_model->outputDirectory());
+    QString name = m_sessionName;
+    for (int number = 2;; ++number)
+    {
+        const SessionLoadResult there = database->loadSessionResult(name);
+        if (!there.model.has_value() && there.error.isEmpty())
+        {
+            break;
+        }
+        if (there.model.has_value())
+        {
+            IntegrationDataModel held;
+            held.fromJson(*there.model);
+            // The same folder, as the host's file systems tell paths apart: the comparison two databases' paths take.
+            if (ImageIntegration::sameSessionDatabase(held.outputDirectory(), folder))
+            {
+                break;
+            }
+        }
+        name = QStringLiteral("%1 %2").arg(m_sessionName).arg(number);
+    }
+    if (!database->saveSession(name, m_model->toJson()))
+    {
+        LOG_WARNING("ImageIntegrationProcess: the session '{}' could not be saved into '{}': {}", name.toStdString(),
+                    databasePath.toStdString(), database->lastError().toStdString());
+        return false;
+    }
+    // The job is kept there from now on, and the database it was in holds it no more: it is listed once.
+    if (m_autosave)
+    {
+        m_autosave->stop();
+        m_autosave.reset();
+    }
+    // A stored session the window refused at its opening stays where it was, as the window said it would: the job is
+    // this window's, saved anew, and the row it found is not its to take away.
+    if (m_database && !m_storedSessionKept)
+    {
+        (void)m_database->deleteSession(m_sessionName);
+    }
+    m_storedSessionKept = false;
+    m_database = std::move(database);
+    m_sessionDatabasePath = databasePath;
+    m_sessionName = name;
+    startAutosave();
+    updateWindowTitle();
+    scheduleJobHeadingRefresh();
+    return true;
+}
+
+void ImageIntegrationProcess::recordRunOutputs(const QStringList& files)
+{
+    an::ui::IJobProjects* const projects = an::ui::jobProjects();
+    if (projects == nullptr || files.isEmpty() || !m_runProject.has_value())
+    {
+        return;
+    }
+    // The project the run joined, which records them only while it is the one that is open.
+    projects->addJobImages(*m_runProject, files);
+}
+
+bool ImageIntegrationProcess::cancelRun()
+{
+    if (!runState().running())
+    {
+        return false;
+    }
+    // The run is stopped through its view, which the process shows.
+    WorkflowRunView* const view = m_runView.data();
+    if (view == nullptr || view->isFinished())
+    {
+        return false;
+    }
+    view->requestCancellation();
+    return true;
+}
+
+void ImageIntegrationProcess::holdPageForRun()
+{
+    if (m_runHolds)
+    {
+        return;
+    }
+    m_runHolds = true;
+    if (m_stageList != nullptr)
+    {
+        m_stageList->setPagesHeld(true);
+    }
+    // Every entry of the menus waits - the header's Undo, Redo and Execute and the page's keys with them - but the
+    // ones that move between the stages, which can still be looked at, and the help.
+    m_runHeldActions.clear();
+    const std::function<void(const QList<QAction*>&)> hold = [this, &hold](const QList<QAction*>& entries) {
+        for (QAction* entry : entries)
+        {
+            const QMenu* const menu = entry->menu();
+            if (menu != nullptr && (menu == m_navigateMenu.data() || menu == m_helpMenu.data()))
+            {
+                continue;
+            }
+            if (entry->isEnabled())
+            {
+                m_runHeldActions.emplace_back(entry);
+                entry->setEnabled(false);
+            }
+            if (menu != nullptr)
+            {
+                hold(menu->actions());
+            }
+        }
+    };
+    if (mainMenuBar != nullptr)
+    {
+        hold(mainMenuBar->actions());
+    }
+}
+
+void ImageIntegrationProcess::releasePageAfterRun()
+{
+    if (!m_runHolds)
+    {
+        return;
+    }
+    m_runHolds = false;
+    if (m_stageList != nullptr)
+    {
+        m_stageList->setPagesHeld(false);
+    }
+    // Every act that waited is given back; the ones that follow the job - Execute, the removals - are then set from it.
+    for (const QPointer<QAction>& entry : m_runHeldActions)
+    {
+        if (!entry.isNull())
+        {
+            entry->setEnabled(true);
+        }
+    }
+    m_runHeldActions.clear();
+    updateButtonStates();
+    // How the run ended is shown, whatever stage was looked at meanwhile.
+    if (m_stageList != nullptr && !m_runView.isNull())
+    {
+        m_stageList->showRunAgain();
+    }
+    publishJobHeading();
+}
+
+void ImageIntegrationProcess::dismissRun()
+{
+    if (m_runView.isNull() || !m_runView->isFinished())
+    {
+        return;
+    }
+    m_runView = nullptr;
+    if (m_stageList != nullptr)
+    {
+        m_stageList->dismissRun();
+    }
+    publishJobHeading();
+}
+
+void ImageIntegrationProcess::updateShowRunAction()
+{
+    if (m_showRunAction == nullptr)
+    {
+        return;
+    }
+    const ImageIntegration::WorkflowRunStanding standing =
+        m_runView.isNull() ? ImageIntegration::WorkflowRunStanding{} : m_runView->standing();
+    const int percent = static_cast<int>(std::lround(standing.fraction * 100.0));
+    const QString step = ImageIntegration::workflowRunStandingText(standing);
+    m_showRunAction->setText(tr("Show progress %1 %").arg(percent));
+    m_showRunAction->setToolTip(step.isEmpty() ? tr("The run is on its way: show its progress.")
+                                               : tr("The run is on its way - %1: show its progress.").arg(step));
+}
+
+void ImageIntegrationProcess::pageLayoutMade()
+{
+    m_jobHeading = std::make_unique<JobHeadingState>();
+    m_jobHeading->debounce.setSingleShot(true);
+    m_jobHeading->debounce.setInterval(ImageIntegration::Config::kDebounceIntervalMs);
+    connect(&m_jobHeading->debounce, &QTimer::timeout, this, &ImageIntegrationProcess::refreshJobHeading);
+    if (m_model)
+    {
+        // Whatever moves the job's facts: its frames, their grouping and exclusion, what a run would write, where.
+        const IntegrationDataModel* const model = m_model.get();
+        const auto moved = [this]() { scheduleJobHeadingRefresh(); };
+        connect(model, &IntegrationDataModel::framesAdded, this, moved);
+        connect(model, &IntegrationDataModel::framesRemoved, this, moved);
+        connect(model, &IntegrationDataModel::frameUpdated, this, moved);
+        connect(model, &IntegrationDataModel::groupingChanged, this, moved);
+        connect(model, &IntegrationDataModel::calibrationChanged, this, moved);
+        connect(model, &IntegrationDataModel::integrationGroupsChanged, this, moved);
+        connect(model, &IntegrationDataModel::settingsChanged, this, moved);
+        connect(model, &IntegrationDataModel::outputDirectoryChanged, this, moved);
+        connect(model, &IntegrationDataModel::modelReset, this, moved);
+    }
+    refreshJobHeading();
+}
+
+void ImageIntegrationProcess::scheduleJobHeadingRefresh(const bool readDisk)
+{
+    if (!m_jobHeading)
+    {
+        return;
+    }
+    m_jobHeading->readWanted = m_jobHeading->readWanted || readDisk;
+    m_jobHeading->debounce.start();
+}
+
+void ImageIntegrationProcess::refreshJobHeading()
+{
+    if (!m_jobHeading || !m_model || pageLayout() == nullptr)
+    {
+        return;
+    }
+    JobHeadingState& state = *m_jobHeading;
+    state.facts = ImageIntegration::integrationJobFacts(*m_model);
+    publishJobHeading();
+
+    // What the disk adds - what the lights' files weigh, what is free where the runs write - is read on the thread
+    // pool, and the header says it when it lands; until then it says what it read last.
+    const bool moved =
+        !state.everRead || state.readPaths != state.facts.lightPaths || state.readFolder != state.facts.outputDirectory;
+    if (!moved && !state.readWanted)
+    {
+        return;
+    }
+    state.everRead = true;
+    state.readWanted = false;
+    state.readPaths = state.facts.lightPaths;
+    state.readFolder = state.facts.outputDirectory;
+    const quint64 generation = ++state.generation;
+    const QPointer<ImageIntegrationProcess> self(this);
+    QThreadPool::globalInstance()->start([self, generation, paths = state.readPaths, folder = state.readFolder]() {
+        const ImageIntegration::IntegrationJobDisk disk = ImageIntegration::readIntegrationJobDisk(paths, folder);
+        QObject* const application = QCoreApplication::instance();
+        if (application == nullptr)
+        {
+            return;
+        }
+        QMetaObject::invokeMethod(
+            application,
+            [self, generation, disk]() {
+                if (self.isNull() || !self->m_jobHeading || self->m_jobHeading->generation != generation)
+                {
+                    return;
+                }
+                self->m_jobHeading->disk = disk;
+                self->publishJobHeading();
+            },
+            Qt::QueuedConnection);
+    });
+}
+
+void ImageIntegrationProcess::publishJobHeading()
+{
+    an::ui::ProcessPageLayout* const page = pageLayout();
+    if (page == nullptr || !m_jobHeading)
+    {
+        return;
+    }
+    const JobHeadingState& state = *m_jobHeading;
+    an::ui::JobHeading job;
+    job.eyebrow = tr("Image Integration \u00B7 Job");
+    job.title = m_sessionName;
+    job.facts = ImageIntegration::integrationJobFactsText(state.facts, state.disk);
+    const QString disk = ImageIntegration::integrationJobDiskText(state.facts, state.disk);
+    if (!state.facts.outputDirectory.isEmpty() && !disk.isEmpty())
+    {
+        QString tip = QDir::toNativeSeparators(state.facts.outputDirectory) + QLatin1Char('\n') +
+                      tr("Available: %1").arg(ImageIntegration::formatOutputBytes(state.disk.freeBytes));
+        if (state.facts.neededBytes > 0)
+        {
+            tip += QLatin1Char('\n') +
+                   tr("Estimated needed: ~%1").arg(ImageIntegration::formatOutputBytes(state.facts.neededBytes));
+        }
+        job.meter =
+            an::ui::JobHeading::Meter{.label = tr("Disk space"),
+                                      .text = disk,
+                                      .share = ImageIntegration::integrationJobDiskShare(state.facts, state.disk),
+                                      .exceeded = ImageIntegration::integrationJobDiskExceeded(state.facts, state.disk),
+                                      .toolTip = tip};
+    }
+    job.acts = {an::ui::JobHeading::Act{m_undoAction, QStringLiteral("undo")},
+                an::ui::JobHeading::Act{m_redoAction, QStringLiteral("redo")}};
+    // A run that ended is offered again while its view is kept: a stage looked at since took its place, and its log
+    // and its report are there.
+    if (!m_runHolds && !m_runView.isNull() && m_runView->isFinished())
+    {
+        if (m_showLastRunAction == nullptr)
+        {
+            m_showLastRunAction = new QAction(tr("Show Last Run"), this);
+            m_showLastRunAction->setObjectName(QStringLiteral("actionShowLastRun"));
+            m_showLastRunAction->setToolTip(tr("Show how the last run ended: its stages, its log and its report."));
+            connect(m_showLastRunAction, &QAction::triggered, this, [this]() {
+                if (m_stageList != nullptr)
+                {
+                    m_stageList->showRunAgain();
+                }
+            });
+        }
+        job.acts.push_back(an::ui::JobHeading::Act{m_showLastRunAction, QStringLiteral("history")});
+    }
+    // While a run shown in the page is on its way, the way back to its progress takes Execute's place.
+    job.primary = m_runHolds && m_showRunAction != nullptr ? m_showRunAction : m_executeAction;
+    page->setJobHeading(job);
 }
 
 std::string ImageIntegrationProcess::serialize_json_settings()
@@ -778,8 +1587,7 @@ void ImageIntegrationProcess::setupShortcuts()
         {
             m_stackingTab->refreshAll();
         }
-        scheduleTabBadgeRefresh();
-        updateFrameTabLabels();
+        scheduleIssuesRefresh();
     });
 }
 
@@ -833,7 +1641,7 @@ void ImageIntegrationProcess::setupTabs()
 
     // Config tabs - replacing placeholder widgets if necessary or just adding to layouts
     // In .ui, calibrationTab etc. are just QWidgets.
-    auto addTabWidget = [this](QWidget* placeholder, QWidget* actual) {
+    auto addTabWidget = [](QWidget* placeholder, QWidget* actual) {
         if (!placeholder || !actual)
             return;
         auto* layout = new QVBoxLayout(placeholder);
@@ -859,117 +1667,30 @@ void ImageIntegrationProcess::setupTabs()
     m_modelBoundCleanup.add(m_summaryTab);
     addTabWidget(summaryTab, m_summaryTab);
 
-    // Add tab icons for visual differentiation.
-    setupTabIcons();
-
-    // Add notification badges to tabs indicating issues.
-    const auto createTabIssueBadge = [this](QTabBar* bar, const QString& objectName) -> QLabel* {
-        if (!bar)
-        {
-            return nullptr;
-        }
-
-        auto* badge = new TabIssueBadge(bar);
-        badge->setObjectName(objectName);
-        badge->setVisible(false);
-        badge->setAlignment(Qt::AlignCenter);
-        badge->setProperty("anTabIssueBadge", true);
-        applyBadgeSeverityStyle(badge, ValidationIssue::Severity::Warning);
-        return badge;
-    };
-
-    if (sourceTabWidget)
-    {
-        auto* bar = sourceTabWidget->tabBar();
-        for (int i = 0; i < kFrameTabCount; ++i)
-        {
-            auto* badge = createTabIssueBadge(bar, QStringLiteral("childBadge_%1").arg(i));
-            if (!badge)
-            {
-                continue;
-            }
-            bar->setTabButton(i, QTabBar::RightSide, badge);
-            m_tabBadges[static_cast<size_t>(i)] = badge;
-        }
-    }
-
-    if (workflowTabWidget)
-    {
-        auto* bar = workflowTabWidget->tabBar();
-        for (int i = 0; i < kFrameTabCount; ++i)
-        {
-            const int logicalIndex = i + toIndex(LogicalTabIndex::Calibration);
-            auto* badge = createTabIssueBadge(bar, QStringLiteral("childBadge_%1").arg(logicalIndex));
-            if (!badge)
-            {
-                continue;
-            }
-            bar->setTabButton(i, QTabBar::RightSide, badge);
-            m_tabBadges[static_cast<size_t>(logicalIndex)] = badge;
-        }
-    }
-
-    if (rootTabWidget)
-    {
-        auto* bar = rootTabWidget->tabBar();
-        for (int i = 0; i < kParentTabCount; ++i)
-        {
-            auto* badge = createTabIssueBadge(bar, QStringLiteral("parentBadge_%1").arg(i));
-            if (!badge)
-            {
-                continue;
-            }
-            bar->setTabButton(i, QTabBar::RightSide, badge);
-            m_parentTabBadges[static_cast<size_t>(i)] = badge;
-        }
-    }
-
-    // Update badges synchronously on first run to prevent flicker.
-    // Subsequent updates can use the debounced version.
-    updateTabBadgesNow();
+    // The pages are moved between by the list of the job's stages, whose rows say what the validation finds at once,
+    // so that the list does not open on rows that change a moment later.
+    presentStages();
 }
 
-void ImageIntegrationProcess::scheduleTabBadgeRefresh()
+void ImageIntegrationProcess::scheduleIssuesRefresh()
 {
-    if (!m_tabBadgeDebounce)
+    if (!m_issuesDebounce)
     {
-        m_tabBadgeDebounce = new QTimer(this);
-        m_tabBadgeDebounce->setSingleShot(true);
-        m_tabBadgeDebounce->setInterval(200);
-        connect(m_tabBadgeDebounce, &QTimer::timeout, this, &ImageIntegrationProcess::updateTabBadgesNow);
+        m_issuesDebounce = new QTimer(this);
+        m_issuesDebounce->setSingleShot(true);
+        m_issuesDebounce->setInterval(200);
+        connect(m_issuesDebounce, &QTimer::timeout, this, &ImageIntegrationProcess::updateIssuesNow);
     }
 
-    m_tabBadgeDebounce->start();
+    m_issuesDebounce->start();
 }
 
-void ImageIntegrationProcess::updateTabBadgesNow()
+void ImageIntegrationProcess::updateIssuesNow()
 {
-    if (!rootTabWidget || !m_model)
+    if (!m_stageStates || !m_model)
     {
         return;
     }
-
-    const auto forceTabRelayout = [](QTabWidget* tabs) {
-        if (!tabs)
-        {
-            return;
-        }
-
-        // Qt doesn't always recompute tab widths when a tab button widget (badge)
-        // changes visibility/text. Nudge it by re-applying tab text.
-        for (int i = 0; i < tabs->count(); ++i)
-        {
-            tabs->setTabText(i, tabs->tabText(i));
-        }
-
-        if (auto* bar = tabs->tabBar())
-        {
-            bar->updateGeometry();
-            bar->update();
-        }
-        tabs->updateGeometry();
-        tabs->update();
-    };
 
     std::array<int, kLogicalTabCount> counts{};
     std::array<std::optional<ValidationIssue::Severity>, kLogicalTabCount> severity{};
@@ -977,7 +1698,7 @@ void ImageIntegrationProcess::updateTabBadgesNow()
 
     const WorkflowValidationResult validation = m_model->validate();
 
-    const auto buildTooltipForIssues = [this](const std::vector<const ValidationIssue*>& issues) -> QString {
+    const auto buildTooltipForIssues = [](const std::vector<const ValidationIssue*>& issues) -> QString {
         if (issues.empty())
         {
             return QString();
@@ -1282,200 +2003,38 @@ void ImageIntegrationProcess::updateTabBadgesNow()
                 // lines << tr("(Using nearby session - yellow cells in table)");
             }
 
-            lines << QString();
-            lines << tr("Click to open Calibration tab.");
             details.toolTip = lines.join(QStringLiteral("\n"));
 
             calibrationDetails = details;
         }
     }
 
-    bool any_badge_geometry_changed = false;
+    // What each page's validation says: how many issues, how grave, and spelled out.
+    std::array<ImageIntegration::StagePageIssues, kLogicalTabCount> said;
     for (int i = 0; i < kLogicalTabCount; ++i)
     {
-        QLabel* badge = m_tabBadges[static_cast<size_t>(i)];
-        if (!badge)
-        {
-            continue;
-        }
-
-        const bool wasVisible = badge->isVisible();
-        const QString oldText = badge->text();
-        const QColor oldBadgeColor = badge->palette().color(QPalette::Window);
-
-        int count = counts[static_cast<size_t>(i)]; // Use mutable local var for adjustment
-
-        if (i == toIndex(LogicalTabIndex::Calibration) && calibrationDetails.has_value())
-        {
-            // Sync the count to what is displayed on the badge
-            count = calibrationDetails->displayedCount;
-            counts[static_cast<size_t>(i)] = count; // Update array for parent aggregation
-        }
-
+        const bool calibration = i == toIndex(LogicalTabIndex::Calibration) && calibrationDetails.has_value();
+        // The calibration page counts the groups its table shows as missing or fallen back, not the raw issues.
+        const int count = calibration ? calibrationDetails->displayedCount : counts[static_cast<size_t>(i)];
         if (count <= 0)
         {
-            badge->setVisible(false);
-            badge->setToolTip(QString());
-
-            if (wasVisible)
-            {
-                any_badge_geometry_changed = true;
-            }
             continue;
         }
-
-        QString text = (count > 99) ? QStringLiteral("99+") : QString::number(count);
-        QString tooltip = buildTooltipForIssues(issues_by_tab[static_cast<size_t>(i)]);
-
         auto sev = severity[static_cast<size_t>(i)].value_or(ValidationIssue::Severity::Warning);
-        if (i == toIndex(LogicalTabIndex::Calibration) && calibrationDetails.has_value())
+        ImageIntegration::StagePageIssues& page = said[static_cast<size_t>(i)];
+        page.count = count;
+        page.text = (count > 99) ? QStringLiteral("99+") : QString::number(count);
+        page.toolTip = buildTooltipForIssues(issues_by_tab[static_cast<size_t>(i)]);
+        if (calibration)
         {
-            text = calibrationDetails->badgeText;
-            tooltip = calibrationDetails->toolTip;
+            page.text = calibrationDetails->badgeText;
+            page.toolTip = calibrationDetails->toolTip;
             sev = calibrationDetails->worstSeverity.value_or(sev);
         }
-
-        badge->setText(text);
-        badge->setToolTip(tooltip);
-
-        applyBadgeSeverityStyle(badge, sev);
-        badge->setVisible(true);
-
-        if (!wasVisible || oldText != badge->text() || oldBadgeColor != badge->palette().color(QPalette::Window))
-        {
-            any_badge_geometry_changed = true;
-        }
+        page.errors = sev == ValidationIssue::Severity::Error;
     }
-
-    // Propagate status to parent tabs
-    if (rootTabWidget)
-    {
-        bool any_parent_badge_geometry_changed = false;
-        for (int p = 0; p < kParentTabCount; ++p)
-        {
-            QLabel* parentBadge = m_parentTabBadges[static_cast<size_t>(p)];
-            if (!parentBadge)
-                continue;
-
-            const bool wasVisible = parentBadge->isVisible();
-            const QString oldText = parentBadge->text();
-
-            int totalIssues = 0;
-            auto worstSev = std::optional<ValidationIssue::Severity>();
-
-            const int start = (p == toIndex(RootTabIndex::FrameSources)) ? 0 : toIndex(LogicalTabIndex::Calibration);
-            const int end =
-                (p == toIndex(RootTabIndex::FrameSources)) ? toIndex(LogicalTabIndex::Calibration) : kLogicalTabCount;
-
-            for (int i = start; i < end; ++i)
-            {
-                if (counts[static_cast<size_t>(i)] > 0)
-                {
-                    totalIssues += counts[static_cast<size_t>(i)];
-                    auto s = severity[static_cast<size_t>(i)];
-                    if (!worstSev.has_value() || (s.has_value() && *s == ValidationIssue::Severity::Error))
-                    {
-                        worstSev = s;
-                    }
-                }
-            }
-
-            if (totalIssues > 0)
-            {
-                parentBadge->setVisible(true);
-                QString text = (totalIssues > 99) ? QStringLiteral("99+") : QString::number(totalIssues);
-                parentBadge->setText(text);
-
-                auto s = worstSev.value_or(ValidationIssue::Severity::Warning);
-                applyBadgeSeverityStyle(parentBadge, s);
-
-                QStringList summaryLines;
-                const int errCount =
-                    (s == ValidationIssue::Severity::Error) ? 1 : 0; // Rough heuristic for header color/tone
-
-                // Header
-                summaryLines << (totalIssues == 1 ? tr("1 Issue Found:") : tr("%1 Issues Found:").arg(totalIssues));
-
-                for (int i = start; i < end; ++i)
-                {
-                    const int c = counts[static_cast<size_t>(i)];
-                    if (c > 0)
-                    {
-                        QString name;
-                        if (p == 0 && sourceTabWidget)
-                            name = sourceTabWidget->tabText(i);
-                        else if (p == 1 && workflowTabWidget)
-                            name = workflowTabWidget->tabText(i - 4);
-
-                        // Clean name
-                        int paren = name.lastIndexOf(" (");
-                        if (paren > 0)
-                            name = name.left(paren);
-
-                        // Determine type label
-                        auto tabSev = severity[static_cast<size_t>(i)].value_or(ValidationIssue::Severity::Warning);
-                        QString typeLabel =
-                            (tabSev == ValidationIssue::Severity::Error) ? tr("Errors") : tr("Warnings");
-
-                        // Format: "• Calibration Warnings (5)"
-                        summaryLines << tr("• %1 %2 (%3)").arg(name, typeLabel, QString::number(c));
-                    }
-                }
-                parentBadge->setToolTip(summaryLines.join(QStringLiteral("\n")));
-
-                if (!wasVisible || oldText != parentBadge->text())
-                {
-                    any_parent_badge_geometry_changed = true;
-                }
-            }
-            else
-            {
-                parentBadge->setVisible(false);
-
-                if (wasVisible)
-                {
-                    any_parent_badge_geometry_changed = true;
-                }
-            }
-        }
-
-        if (any_parent_badge_geometry_changed)
-        {
-            any_badge_geometry_changed = true;
-        }
-    }
-
-    if (any_badge_geometry_changed)
-    {
-        forceTabRelayout(sourceTabWidget);
-        forceTabRelayout(workflowTabWidget);
-        forceTabRelayout(rootTabWidget);
-    }
-}
-
-void ImageIntegrationProcess::updateFrameTabLabels()
-{
-    if (!sourceTabWidget || !m_model)
-    {
-        return;
-    }
-
-    // Frame type tab names with counts
-    const std::array<QString, 4> baseNames = {tr("Bias"), tr("Darks"), tr("Flats"), tr("Lights")};
-
-    const std::array<FrameType, kFrameTabCount> types = {FrameType::Bias, FrameType::Dark, FrameType::Flat,
-                                                         FrameType::Light};
-
-    for (int i = 0; i < kFrameTabCount; ++i)
-    {
-        const size_t count = m_model->frames(types[static_cast<size_t>(i)]).size();
-        QString tabText = baseNames[static_cast<size_t>(i)];
-        if (count > 0)
-        {
-            tabText += QStringLiteral(" (%1)").arg(count);
-        }
-        sourceTabWidget->setTabText(i, tabText);
-    }
+    m_stageStates->model.issues = said;
+    publishStageRows();
 }
 
 void ImageIntegrationProcess::updateLightCalibrationPreview(const QString& selectedPath)
@@ -1808,7 +2367,7 @@ void ImageIntegrationProcess::setupUIConnections()
                 &ImageIntegrationProcess::onFixWithGroupRequested);
         connect(m_summaryTab, &SummaryTab::executeRequested, this, &ImageIntegrationProcess::onExecute);
 
-        connect(m_summaryTab, &SummaryTab::openRequested, this, [this](const QString& path) {
+        connect(m_summaryTab, &SummaryTab::openRequested, this, [](const QString& path) {
             const QString trimmed = path.trimmed();
             if (trimmed.isEmpty())
             {
@@ -1842,107 +2401,91 @@ void ImageIntegrationProcess::setupUIConnections()
         connect(m_summaryTab, &SummaryTab::saveReportAsOneFileRequested, this,
                 &ImageIntegrationProcess::onSaveReportAsOneFile);
 
-        connect(m_summaryTab, &SummaryTab::rerunRequested, this, [this](const QString& runDir) {
-            const QString trimmed = runDir.trimmed();
-            if (trimmed.isEmpty())
-            {
-                return;
-            }
-
-            const QString manifestPath = QDir(trimmed).filePath(QStringLiteral("workflow_manifest.json"));
-            QFile file(manifestPath);
-            if (!file.open(QIODevice::ReadOnly))
-            {
-                openNonBlockingMessageBox(this, QMessageBox::Warning, tr("Re-run"),
-                                          tr("Could not open workflow manifest: %1").arg(manifestPath));
-                return;
-            }
-
-            const QJsonDocument doc = QJsonDocument::fromJson(file.readAll());
-            if (!doc.isObject())
-            {
-                openNonBlockingMessageBox(this, QMessageBox::Warning, tr("Re-run"),
-                                          tr("Invalid workflow manifest: %1").arg(manifestPath));
-                return;
-            }
-
-            const QJsonObject root = doc.object();
-            const QJsonObject embeddedManifest = root.value(QStringLiteral("manifest")).toObject();
-            if (embeddedManifest.isEmpty())
-            {
-                openNonBlockingMessageBox(
-                    this, QMessageBox::Warning, tr("Re-run"),
-                    tr("Workflow archive does not include an embedded manifest: %1").arg(manifestPath));
-                return;
-            }
-
-            WorkflowManifest archivedManifest = WorkflowManifest::fromJson(embeddedManifest);
-            if (!archivedManifest.isCurrentFormat())
-            {
-                openNonBlockingMessageBox(this, QMessageBox::Warning, tr("Re-run"),
-                                          tr("The workflow manifest in %1 %2; this version of AfterNight reads format "
-                                             "%3, and the run was not started.")
-                                              .arg(QDir::toNativeSeparators(manifestPath),
-                                                   archivedManifest.version > 0
-                                                       ? tr("was written in format %1").arg(archivedManifest.version)
-                                                       : tr("states no format version"))
-                                              .arg(WorkflowManifest::kFormatVersion));
-                return;
-            }
-            archivedManifest.executionId.clear();
-            if (!m_model->outputDirectory().trimmed().isEmpty())
-            {
-                archivedManifest.outputDirectory = m_model->outputDirectory();
-            }
-            if (!checkOutputDirectoryBeforeRun(this, archivedManifest.outputDirectory))
-            {
-                return;
-            }
-            WorkflowExecutionController executionController(m_model.get(), this);
-            const QPointer<ImageIntegrationProcess> self(this);
-            const bool launched =
-                executionController.runAsyncValidated(archivedManifest, [self](const WorkflowExecutor::Result&) {
-                    if (!self)
-                    {
-                        return;
-                    }
-                    self->refreshAfterRun();
-                    if (self->m_summaryTab)
-                    {
-                        self->m_summaryTab->refreshAll();
-                    }
-                });
-            if (!launched && m_summaryTab)
-            {
-                m_summaryTab->refreshAll();
-            }
-        });
+        connect(m_summaryTab, &SummaryTab::rerunRequested, this,
+                [this](const QString& runDir) { rerunFromArchive(runDir); });
     }
 
-    // Track most recently used frame tab for actions invoked from non-frame tabs.
-    if (sourceTabWidget)
-    {
-        connect(sourceTabWidget, &QTabWidget::currentChanged, this, [this](int index) {
-            if (index >= 0 && index < kFrameTabCount)
-            {
-                m_lastFrameTabIndex = index;
+    // Track the frame source shown last for actions invoked from the other pages.
+    followNavigator();
+}
 
-                // Ensure the tab's grouping widget reflects any model changes.
-                if (auto* tab = frameSourceTabForIndex(index))
-                {
-                    tab->refreshGroupingOptionsFromModel();
-                }
-            }
-        });
+void ImageIntegrationProcess::rerunFromArchive(const QString& runDir)
+{
+    const QString trimmed = runDir.trimmed();
+    if (trimmed.isEmpty())
+    {
+        return;
     }
 
-    if (dialogButtonBox)
+    const QString manifestPath = QDir(trimmed).filePath(QStringLiteral("workflow_manifest.json"));
+    QFile file(manifestPath);
+    if (!file.open(QIODevice::ReadOnly))
     {
-        connect(dialogButtonBox, &QDialogButtonBox::rejected, this, &ImageIntegrationProcess::close);
-        if (auto* resetBtn = dialogButtonBox->button(QDialogButtonBox::Reset))
-        {
-            connect(resetBtn, &QPushButton::clicked, this, &ImageIntegrationProcess::onReset);
-        }
+        openNonBlockingMessageBox(this, QMessageBox::Warning, tr("Re-run"),
+                                  tr("Could not open workflow manifest: %1").arg(manifestPath));
+        return;
+    }
+
+    const QJsonDocument doc = QJsonDocument::fromJson(file.readAll());
+    if (!doc.isObject())
+    {
+        openNonBlockingMessageBox(this, QMessageBox::Warning, tr("Re-run"),
+                                  tr("Invalid workflow manifest: %1").arg(manifestPath));
+        return;
+    }
+
+    const QJsonObject root = doc.object();
+    const QJsonObject embeddedManifest = root.value(QStringLiteral("manifest")).toObject();
+    if (embeddedManifest.isEmpty())
+    {
+        openNonBlockingMessageBox(this, QMessageBox::Warning, tr("Re-run"),
+                                  tr("Workflow archive does not include an embedded manifest: %1").arg(manifestPath));
+        return;
+    }
+
+    WorkflowManifest archivedManifest = WorkflowManifest::fromJson(embeddedManifest);
+    if (!archivedManifest.isCurrentFormat())
+    {
+        openNonBlockingMessageBox(this, QMessageBox::Warning, tr("Re-run"),
+                                  tr("The workflow manifest in %1 %2; this version of AfterNight reads format "
+                                     "%3, and the run was not started.")
+                                      .arg(QDir::toNativeSeparators(manifestPath),
+                                           archivedManifest.version > 0
+                                               ? tr("was written in format %1").arg(archivedManifest.version)
+                                               : tr("states no format version"))
+                                      .arg(WorkflowManifest::kFormatVersion));
+        return;
+    }
+    archivedManifest.executionId.clear();
+    if (!m_model->outputDirectory().trimmed().isEmpty())
+    {
+        archivedManifest.outputDirectory = m_model->outputDirectory();
+    }
+    if (!checkOutputDirectoryBeforeRun(this, archivedManifest.outputDirectory))
+    {
+        return;
+    }
+    // The run is launched as the others are: once its manifest is found valid the job joins its project, and the run
+    // ends through the end they share. It runs the archived settings without a plan, and opens nothing.
+    WorkflowExecutionController executionController(m_model.get(), this);
+    const QPointer<ImageIntegrationProcess> self(this);
+    const bool launched = executionController.runAsyncValidated(
+        archivedManifest,
+        [self](const WorkflowExecutor::Result& result) {
+            if (!self)
+            {
+                return;
+            }
+            self->endRun(runOutputs(result), result.success, {});
+            if (self->m_summaryTab)
+            {
+                self->m_summaryTab->refreshAll();
+            }
+        },
+        {}, {}, [this](const WorkflowManifest& valid) { joinProjectForRun(valid.outputDirectory); });
+    if (!launched && m_summaryTab)
+    {
+        m_summaryTab->refreshAll();
     }
 }
 
@@ -2033,29 +2576,22 @@ void ImageIntegrationProcess::setupModelConnections()
     connect(m_model.get(), &IntegrationDataModel::selectionChanged, this,
             &ImageIntegrationProcess::syncSelectionFromModel);
 
-    // Tab badges are driven by validation state.
-    connect(m_model.get(), &IntegrationDataModel::framesAdded, this, [this](FrameType, const QStringList&) {
-        scheduleTabBadgeRefresh();
-        updateFrameTabLabels();
-    });
-    connect(m_model.get(), &IntegrationDataModel::framesRemoved, this, [this](FrameType, const QStringList&) {
-        scheduleTabBadgeRefresh();
-        updateFrameTabLabels();
-    });
+    // What the stage list's rows say of each page's issues follows the validation.
+    connect(m_model.get(), &IntegrationDataModel::framesAdded, this,
+            [this](FrameType, const QStringList&) { scheduleIssuesRefresh(); });
+    connect(m_model.get(), &IntegrationDataModel::framesRemoved, this,
+            [this](FrameType, const QStringList&) { scheduleIssuesRefresh(); });
     connect(m_model.get(), &IntegrationDataModel::groupingChanged, this,
-            [this](FrameType) { scheduleTabBadgeRefresh(); });
+            [this](FrameType) { scheduleIssuesRefresh(); });
     connect(m_model.get(), &IntegrationDataModel::calibrationChanged, this,
-            [this](FrameType) { scheduleTabBadgeRefresh(); });
-    connect(m_model.get(), &IntegrationDataModel::registrationChanged, this, [this]() { scheduleTabBadgeRefresh(); });
+            [this](FrameType) { scheduleIssuesRefresh(); });
+    connect(m_model.get(), &IntegrationDataModel::registrationChanged, this, [this]() { scheduleIssuesRefresh(); });
     connect(m_model.get(), &IntegrationDataModel::integrationGroupsChanged, this,
-            [this]() { scheduleTabBadgeRefresh(); });
-    connect(m_model.get(), &IntegrationDataModel::settingsChanged, this, [this]() { scheduleTabBadgeRefresh(); });
+            [this]() { scheduleIssuesRefresh(); });
+    connect(m_model.get(), &IntegrationDataModel::settingsChanged, this, [this]() { scheduleIssuesRefresh(); });
     connect(m_model.get(), &IntegrationDataModel::outputDirectoryChanged, this,
-            [this](const QString&) { scheduleTabBadgeRefresh(); });
-    connect(m_model.get(), &IntegrationDataModel::modelReset, this, [this]() {
-        scheduleTabBadgeRefresh();
-        updateFrameTabLabels();
-    });
+            [this](const QString&) { scheduleIssuesRefresh(); });
+    connect(m_model.get(), &IntegrationDataModel::modelReset, this, [this]() { scheduleIssuesRefresh(); });
 }
 
 void ImageIntegrationProcess::setupTreeConnections()
@@ -2468,6 +3004,8 @@ void ImageIntegrationProcess::onOutputDirectoryChanged(const QString& path)
 
     QSignalBlocker blocker(outputDirectoryEdit);
     outputDirectoryEdit->setText(path);
+    // A field narrower than its path says the whole path when it is pointed at.
+    outputDirectoryEdit->setToolTip(QDir::toNativeSeparators(path));
     updateButtonStates();
     refreshAfterOutputDirectoryChange();
 }
@@ -2825,6 +3363,11 @@ void ImageIntegrationProcess::onOpenRecentProject(const QString& projectPath)
     }
 
     m_model->fromJson(*read.model);
+    // The undo history was of what the window showed before the project file took its place.
+    if (m_undoStack)
+    {
+        m_undoStack->clear();
+    }
     if (m_projectManager)
     {
         m_projectManager->setProjectName(QFileInfo(file).completeBaseName());
@@ -3217,11 +3760,6 @@ private:
     an::ui::AnProgressCard* m_progress_card = nullptr;
 };
 
-[[nodiscard]] qint64 elapsedMilliseconds(const std::chrono::steady_clock::time_point start)
-{
-    return std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - start).count();
-}
-
 void prepareExecutionPlanAsync(QWidget* parent, std::function<WorkflowManifest()> prepare_manifest,
                                std::optional<IntegrationGroupKey> forced_integration_group,
                                std::function<void(PreparedExecutionPlan)> on_finished)
@@ -3376,7 +3914,32 @@ struct IntegratedOutputOpenPlan
     plan.extraOutputFiles.removeDuplicates();
     return plan;
 }
+
+void openWhatTheRunWrote(const WorkflowManifest& manifest, const WorkflowExecutor::Result& result,
+                         const bool openIntegratedFiles)
+{
+    const IntegratedOutputOpenPlan openPlan = buildIntegratedOutputOpenPlan(manifest, result);
+    ImageIntegration::openIntegratedOutputsForManifest(QDir(manifest.outputDirectory), manifest.integrationGroups,
+                                                       openIntegratedFiles, openPlan.skipIntegrationGroupKeys,
+                                                       openPlan.extraOutputFiles);
+}
 } // namespace
+
+void ImageIntegrationProcess::endRun(const QStringList& outputs, const bool succeeded,
+                                     const std::function<void()>& openWhatItWrote)
+{
+    recordRunOutputs(outputs);
+    if (succeeded && m_summaryTab && m_model)
+    {
+        const int lightCount = static_cast<int>(m_model->lightFrames().size());
+        m_summaryTab->setLastSuccessfulRun(QDateTime::currentDateTimeUtc(), lightCount, m_model->outputDirectory());
+    }
+    refreshAfterRun();
+    if (succeeded && openWhatItWrote)
+    {
+        openWhatItWrote();
+    }
+}
 
 void ImageIntegrationProcess::applyExecutionOptions(WorkflowManifest& manifest) const
 {
@@ -3482,35 +4045,15 @@ void ImageIntegrationProcess::onExecute()
                         return;
                     }
 
+                    self->joinProjectForRun(manifest.outputDirectory);
                     WorkflowExecutionController executionController(self->m_model.get(), self);
                     (void)executionController.runAsyncPrevalidated(
                         manifest,
                         [self, manifest, openIntegratedFiles](const WorkflowExecutor::Result& result) {
-                            if (!self)
+                            if (self)
                             {
-                                return;
-                            }
-                            self->refreshAfterRun();
-                            if (!result.success)
-                            {
-                                return;
-                            }
-
-                            if (self->m_summaryTab && self->m_model)
-                            {
-                                const int lightCount = static_cast<int>(self->m_model->lightFrames().size());
-                                self->m_summaryTab->setLastSuccessfulRun(QDateTime::currentDateTimeUtc(), lightCount,
-                                                                         self->m_model->outputDirectory());
-                            }
-
-                            if (self->m_model)
-                            {
-                                const QDir outputDir(self->m_model->outputDirectory());
-                                const IntegratedOutputOpenPlan openPlan =
-                                    buildIntegratedOutputOpenPlan(manifest, result);
-                                ImageIntegration::openIntegratedOutputsForManifest(
-                                    outputDir, manifest.integrationGroups, openIntegratedFiles,
-                                    openPlan.skipIntegrationGroupKeys, openPlan.extraOutputFiles);
+                                self->endRun(runOutputs(result), result.success,
+                                             [&]() { openWhatTheRunWrote(manifest, result, openIntegratedFiles); });
                             }
                         },
                         preparation_timing, std::move(preparation_snapshot));
@@ -3617,33 +4160,16 @@ void ImageIntegrationProcess::onRunIntegrationForGroup(const QString& integratio
                         return;
                     }
 
+                    self->joinProjectForRun(manifest.outputDirectory);
                     WorkflowExecutionController executionController(self->m_model.get(), self);
                     (void)executionController.runAsyncPrevalidated(
                         manifest,
                         [self, manifest, openIntegratedFiles](const WorkflowExecutor::Result& result) {
-                            if (!self)
+                            if (self)
                             {
-                                return;
+                                self->endRun(runOutputs(result), result.success,
+                                             [&]() { openWhatTheRunWrote(manifest, result, openIntegratedFiles); });
                             }
-
-                            if (result.success && self->m_summaryTab && self->m_model)
-                            {
-                                const int lightCount = static_cast<int>(self->m_model->lightFrames().size());
-                                self->m_summaryTab->setLastSuccessfulRun(QDateTime::currentDateTimeUtc(), lightCount,
-                                                                         self->m_model->outputDirectory());
-                            }
-
-                            if (result.success && self->m_model)
-                            {
-                                const QDir outputDir(self->m_model->outputDirectory());
-                                const IntegratedOutputOpenPlan openPlan =
-                                    buildIntegratedOutputOpenPlan(manifest, result);
-                                ImageIntegration::openIntegratedOutputsForManifest(
-                                    outputDir, manifest.integrationGroups, openIntegratedFiles,
-                                    openPlan.skipIntegrationGroupKeys, openPlan.extraOutputFiles);
-                            }
-
-                            self->refreshAfterRun();
                         },
                         preparation_timing, std::move(preparation_snapshot));
                 });
@@ -3771,12 +4297,14 @@ void ImageIntegrationProcess::onRunRegistrationForGroup(const QString& registrat
             if (!self || !self->m_model)
                 return;
 
+            self->joinProjectForRun(pass1.outputDirectory);
             WorkflowExecutionController executionController(self->m_model.get(), self);
             (void)executionController.runAsyncValidated(
                 pass1,
                 [self, pass1](const WorkflowExecutor::Result& result) {
                     if (!self)
                         return;
+                    self->recordRunOutputs(runOutputs(result));
                     if (result.success && self->m_model)
                     {
                         const QString metrics_path =
@@ -3870,12 +4398,14 @@ void ImageIntegrationProcess::onRunRegistrationForAllGroups()
                     if (!self || !self->m_model)
                         return;
                     self->m_runRegistrationAllInProgress = true;
+                    self->joinProjectForRun(unfilteredManifest.outputDirectory);
                     WorkflowExecutionController executionController(self->m_model.get(), self);
                     const bool launched = executionController.runAsyncValidated(
                         manifest,
                         [self, unfilteredManifest](const WorkflowExecutor::Result& result) {
                             if (!self)
                                 return;
+                            self->recordRunOutputs(runOutputs(result));
                             if (result.success && self->m_model)
                             {
                                 const QString metrics_path = QDir(unfilteredManifest.outputDirectory)
@@ -3969,6 +4499,12 @@ void ImageIntegrationProcess::onFixWithGroupRequested(FixTarget target, const QS
 
 void ImageIntegrationProcess::updateButtonStates()
 {
+    // While an import or a run shown in the process holds its acts, they stay as it left them; they are set again from
+    // the job when it ends.
+    if (!m_importHeldActions.empty() || m_runHolds)
+    {
+        return;
+    }
     bool ready = m_model && m_model->isReadyForIntegration();
     if (m_executeAction)
     {
@@ -4437,59 +4973,14 @@ void ImageIntegrationProcess::showKeyboardShortcutsHelp()
 
 void ImageIntegrationProcess::setCurrentLogicalIndex(int index)
 {
-    if (index < 0 || index >= kLogicalTabCount)
+    if (index < 0 || index >= kLogicalTabCount || m_stageList == nullptr)
     {
         return;
     }
-
-    if (index < kFrameTabCount)
-    {
-        if (rootTabWidget)
-            rootTabWidget->setCurrentIndex(toIndex(RootTabIndex::FrameSources));
-        if (sourceTabWidget)
-            sourceTabWidget->setCurrentIndex(index);
-    }
-    else
-    {
-        if (rootTabWidget)
-            rootTabWidget->setCurrentIndex(toIndex(RootTabIndex::Workflow));
-        if (workflowTabWidget)
-            workflowTabWidget->setCurrentIndex(index - toIndex(LogicalTabIndex::Calibration));
-    }
+    m_stageList->setCurrentPage(static_cast<ImageIntegration::StagePage>(index));
 }
 
 int ImageIntegrationProcess::currentLogicalIndex() const
 {
-    if (!rootTabWidget)
-    {
-        return 0;
-    }
-
-    const int rootIdx = rootTabWidget->currentIndex();
-    if (rootIdx == toIndex(RootTabIndex::FrameSources))
-    {
-        return sourceTabWidget ? sourceTabWidget->currentIndex() : 0;
-    }
-
-    return workflowTabWidget ? (toIndex(LogicalTabIndex::Calibration) + workflowTabWidget->currentIndex())
-                             : toIndex(LogicalTabIndex::Calibration);
-}
-
-void ImageIntegrationProcess::setupTabIcons()
-{
-    if (sourceTabWidget)
-    {
-        sourceTabWidget->setTabIcon(0, integrationIcon(QStringLiteral("image_linear"))); // Bias
-        sourceTabWidget->setTabIcon(1, integrationIcon(QStringLiteral("image_linear"))); // Darks
-        sourceTabWidget->setTabIcon(2, integrationIcon(QStringLiteral("image_linear"))); // Flats
-        sourceTabWidget->setTabIcon(3, integrationIcon(QStringLiteral("camera"))); // Lights
-    }
-
-    if (workflowTabWidget)
-    {
-        workflowTabWidget->setTabIcon(0, integrationIcon(QStringLiteral("settings"))); // Calibration
-        workflowTabWidget->setTabIcon(1, integrationIcon(QStringLiteral("grid"))); // Registration
-        workflowTabWidget->setTabIcon(2, integrationIcon(QStringLiteral("stack"))); // Stacking
-        workflowTabWidget->setTabIcon(3, integrationIcon(QStringLiteral("summary"))); // Summary
-    }
+    return m_stageList != nullptr ? static_cast<int>(m_stageList->currentPage()) : 0;
 }

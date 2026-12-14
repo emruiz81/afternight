@@ -18,6 +18,7 @@
 #include "processes/ImageIntegration/widgets/GroupingOptionsWidget.h"
 #include "controls/ImageViewControl.h"
 #include "processes/ImageIntegration/widgets/TreeDisplayModeWidget.h"
+#include "theme/ComponentParts.h"
 
 #include <QCheckBox>
 #include <QAction>
@@ -42,6 +43,7 @@
 #include <QKeyEvent>
 #include <QPalette>
 #include <QStyle>
+#include <algorithm>
 #include <cmath>
 
 #include <verdigris/wobjectimpl.h>
@@ -87,7 +89,7 @@ FrameSourceTab::FrameSourceTab(FrameType type, IntegrationDataModel* model, QWid
     auto* action_strip = new QWidget(this);
     action_strip->setObjectName(QStringLiteral("frameSourceActionStrip"));
     action_strip->setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Fixed);
-    action_strip->setFixedHeight(26);
+    // The strip is as high as its buttons, which the style sizes from its density.
     auto* action_layout = new QHBoxLayout(action_strip);
     action_layout->setContentsMargins(0, 0, 0, 0);
     action_layout->setSpacing(4);
@@ -201,6 +203,16 @@ FrameSourceTab::FrameSourceTab(FrameType type, IntegrationDataModel* model, QWid
         m_splitterUserSized = true;
         schedulePreviewPanelAspectClamp();
         schedulePersistUiState();
+        // An aside a person dragged: its width is told, for the other pages' asides to follow.
+        if (m_asideWidth > 0)
+        {
+            const int width = m_splitter->sizes().value(1);
+            if (width > 0 && width != m_asideWidth)
+            {
+                m_asideWidth = width;
+                emit asideWidthChanged(width);
+            }
+        }
     });
     root->addWidget(m_splitter);
 
@@ -267,6 +279,7 @@ FrameSourceTab::FrameSourceTab(FrameType type, IntegrationDataModel* model, QWid
     left_layout->addWidget(search_row, /*stretch=*/0);
 
     m_tree = new FrameTreeView(this);
+    m_tree->setAccessibleName(tr("Frames"));
     m_tree->setFrameType(type);
     m_tree->setGroupTreeModel(m_treeModel);
     if (m_tree && m_tree->header())
@@ -614,6 +627,59 @@ QLabel* FrameSourceTab::statsLabel() const
 QLineEdit* FrameSourceTab::searchBar() const
 {
     return m_searchBar;
+}
+
+void FrameSourceTab::presentSidePanelAsAside(const int width, const int leastWidth, const int greatestWidth)
+{
+    QWidget* const side = sidePanel();
+    if (side == nullptr || width <= 0)
+    {
+        return;
+    }
+    m_asideLeastWidth = (std::max)(1, leastWidth);
+    m_asideGreatestWidth = (std::max)(m_asideLeastWidth, greatestWidth);
+    // The panel's parts fit the aside: its scrolling part has no least width of its own, its padding is the aside's,
+    // and its three quick actions stand in two rows.
+    if (auto* const scroll = side->findChild<QScrollArea*>(QStringLiteral("frameSourceRightScrollArea")))
+    {
+        scroll->setMinimumWidth(0);
+        if (QWidget* const contents = scroll->widget(); contents != nullptr && contents->layout() != nullptr)
+        {
+            const int padding = an::ui::parts::kStageAsidePadding;
+            contents->layout()->setContentsMargins(padding, padding, padding, padding);
+        }
+    }
+    if (m_preview)
+    {
+        m_preview->setMinimumWidth(0);
+    }
+    if (m_quickActionsWidget)
+    {
+        m_quickActionsWidget->setNarrow(true);
+    }
+    // The line between the frames and the aside is dragged, between the aside's least and its greatest width.
+    side->setMinimumWidth(m_asideLeastWidth);
+    side->setMaximumWidth(m_asideGreatestWidth);
+    m_splitterUserSized = true;
+    setAsideWidth(width);
+}
+
+void FrameSourceTab::setAsideWidth(const int width)
+{
+    if (m_asideLeastWidth <= 0 || m_splitter == nullptr)
+    {
+        return;
+    }
+    m_asideWidth = (std::clamp)(width, m_asideLeastWidth, m_asideGreatestWidth);
+    // The splitter keeps the width it last gave each part and gives a part that does not stretch that width again:
+    // told the aside's width, it gives the frames everything else, at whatever width the page is shown.
+    m_splitter->setSizes({(std::max)(1, m_splitter->width() - m_asideWidth), m_asideWidth});
+    schedulePreviewPanelAspectClamp();
+}
+
+QWidget* FrameSourceTab::sidePanel() const
+{
+    return m_splitter != nullptr && m_splitter->count() >= 2 ? m_splitter->widget(1) : nullptr;
 }
 
 void FrameSourceTab::refreshGroupingOptionsFromModel()
@@ -977,7 +1043,12 @@ void FrameSourceTab::persistUiStateNow()
 
     QSettings settings = an::ui::applicationSettings();
     settings.beginGroup(settingsGroupFor(m_type));
-    settings.setValue(QStringLiteral("splitterState"), m_splitter->saveState());
+    if (m_asideWidth <= 0)
+    {
+        // An aside's width is one for every page's, kept by the page: the width given in a window stays the one
+        // kept here.
+        settings.setValue(QStringLiteral("splitterState"), m_splitter->saveState());
+    }
     if (m_tree && m_tree->header())
     {
         settings.setValue(QStringLiteral("treeHeaderState"), m_tree->header()->saveState());

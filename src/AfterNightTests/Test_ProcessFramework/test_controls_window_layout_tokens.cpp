@@ -11,7 +11,6 @@
 #include "Test_ProcessFramework/ProcessFrameworkSuiteSupport.h"
 #include "Test_ProcessFramework/WindowLayoutChecks.h"
 
-#include "app/AfterNightAppUiBuilder.h"
 #include "controls/AutostretchSettingsControlUiBuilder.h"
 #include "controls/ExportSequenceControlUiBuilder.h"
 #include "controls/ImageEXIFViewerControlUiBuilder.h"
@@ -28,16 +27,13 @@
 #include "controls/NewSequenceControl.h"
 #include "controls/ProfiledStarMaskCreatorControlUiBuilder.h"
 #include "controls/ProgressDialogControlUiBuilder.h"
-#include "controls/StarsFilterControlV1UiBuilder.h"
-#include "controls/StarsFilterControlV2UiBuilder.h"
+#include "controls/StarsFilterControlUiBuilder.h"
 #include "controls/SystemInformationDialogUiBuilder.h"
 #include "theme/AnDesignTokens.h"
 
 #include <QCoreApplication>
 #include <QLayout>
-#include <QMainWindow>
 #include <QMargins>
-#include <QMenuBar>
 #include <QSize>
 #include <QSizePolicy>
 #include <QStringList>
@@ -72,8 +68,7 @@ struct BuiltWindow
 [[nodiscard]] std::vector<BuiltWindow> everyControlsWindow()
 {
     return {
-        {"StarsFilterV1", [](QWidget& window) { (void)controls::buildStarsFilterControlV1Ui(&window); }, true},
-        {"StarsFilterV2", [](QWidget& window) { (void)controls::buildStarsFilterControlV2Ui(&window); }, true},
+        {"StarsFilter", [](QWidget& window) { (void)controls::buildStarsFilterControlUi(&window); }, true},
         {"ProfiledStarMaskCreator",
          [](QWidget& window) { (void)controls::buildProfiledStarMaskCreatorControlUi(&window); }, true},
         {"ImageHistogram", [](QWidget& window) { (void)controls::buildImageHistogramControlUi(&window); }, false},
@@ -127,11 +122,6 @@ TEST(ControlsWindowLayoutTest, EveryControlsWindowTakesItsFontsFromTheTokens)
         const QStringList outside = fontsOutsideTheTokens(window);
         EXPECT_TRUE(outside.isEmpty()) << built.name << ": " << outside.join(QStringLiteral(", ")).toStdString();
     }
-
-    QMainWindow mainWindow;
-    (void)an::ui::app::buildAfterNightAppUi(&mainWindow);
-    const QStringList outside = fontsOutsideTheTokens(mainWindow);
-    EXPECT_TRUE(outside.isEmpty()) << "main window: " << outside.join(QStringLiteral(", ")).toStdString();
 }
 
 // A Controls window that resizes lays out everything it shows: no widget sits at a fixed geometry outside the
@@ -152,39 +142,25 @@ TEST(ControlsWindowLayoutTest, EveryResizableControlsWindowLaysOutWhatItShows)
         const QStringList outside = widgetsOutsideTheLayout(window);
         EXPECT_TRUE(outside.isEmpty()) << built.name << ": " << outside.join(QStringLiteral(", ")).toStdString();
     }
-    EXPECT_EQ(resizable, 10);
+    EXPECT_EQ(resizable, 9);
 }
 
-// The star filter windows space their grids in the tokens' steps.
-TEST(ControlsWindowLayoutTest, StarsFilterWindowsUseTokenSpacing)
+// The stars filter window spaces its grids in the tokens' steps.
+TEST(ControlsWindowLayoutTest, StarsFilterWindowUsesTokenSpacing)
 {
     const auto& t = an::ui::tokens();
 
-    QWidget firstHost;
-    const auto firstUi = controls::buildStarsFilterControlV1Ui(&firstHost);
-    ASSERT_NE(firstUi.gridLayout1, nullptr);
-    ASSERT_NE(firstUi.gridLayout1_2, nullptr);
-    ASSERT_NE(firstUi.gridLayout1_3, nullptr);
-    ASSERT_NE(firstUi.groupBox, nullptr);
-    ASSERT_NE(firstUi.groupBox_2, nullptr);
-    ASSERT_NE(firstHost.layout(), nullptr);
-    EXPECT_EQ(firstUi.gridLayout1->spacing(), t.spacing.md);
-    EXPECT_EQ(firstUi.gridLayout1->contentsMargins().left(), t.spacing.md);
-    EXPECT_EQ(firstUi.gridLayout1_2->spacing(), t.spacing.md);
-    EXPECT_EQ(firstUi.gridLayout1_3->spacing(), t.spacing.md);
-
-    QWidget secondHost;
-    const auto secondUi = controls::buildStarsFilterControlV2Ui(&secondHost);
-    ASSERT_NE(secondUi.gridLayout1, nullptr);
-    ASSERT_NE(secondUi.gridLayout1_2, nullptr);
-    ASSERT_NE(secondUi.gridLayout1_3, nullptr);
-    ASSERT_NE(secondUi.groupBox, nullptr);
-    ASSERT_NE(secondUi.groupBox_2, nullptr);
-    ASSERT_NE(secondHost.layout(), nullptr);
-    EXPECT_EQ(secondUi.gridLayout1->spacing(), t.spacing.md);
-    EXPECT_EQ(secondUi.gridLayout1->contentsMargins().left(), t.spacing.md);
-    EXPECT_EQ(secondUi.gridLayout1_2->spacing(), t.spacing.md);
-    EXPECT_EQ(secondUi.gridLayout1_3->spacing(), t.spacing.md);
+    QWidget host;
+    const auto ui = controls::buildStarsFilterControlUi(&host);
+    ASSERT_NE(host.layout(), nullptr);
+    ASSERT_NE(ui.groupBox, nullptr);
+    ASSERT_NE(ui.groupBox_2, nullptr);
+    for (const QGridLayout* grid : {ui.gridLayout1, ui.gridLayout1_2, ui.gridLayout1_3, ui.gridLayout1_4})
+    {
+        ASSERT_NE(grid, nullptr);
+        EXPECT_EQ(grid->spacing(), t.spacing.md);
+        EXPECT_EQ(grid->contentsMargins().left(), t.spacing.md);
+    }
 }
 
 // The profiled star mask window spaces its settings in the tokens' steps.
@@ -432,19 +408,4 @@ TEST(ControlsWindowLayoutTest, NewSequenceWindowUsesTokenSpacing)
     EXPECT_EQ(output->contentsMargins(), QMargins(t.spacing.md, t.spacing.md, t.spacing.md, t.spacing.md));
     const QStringList outside = fontsOutsideTheTokens(*window);
     EXPECT_TRUE(outside.isEmpty()) << outside.join(QStringLiteral(", ")).toStdString();
-}
-
-// The main window is built with its menu bar, tool bar, status bar and central stack in place, the menu bar holding
-// the application's menus.
-TEST(ControlsWindowLayoutTest, TheMainWindowsMenusAreBuilt)
-{
-    QMainWindow host;
-    const auto ui = an::ui::app::buildAfterNightAppUi(&host);
-    ASSERT_NE(ui.centralWidget, nullptr);
-    ASSERT_NE(ui.menuBar, nullptr);
-    ASSERT_NE(ui.mainToolBar, nullptr);
-    ASSERT_NE(ui.statusBar, nullptr);
-    EXPECT_EQ(host.menuBar(), ui.menuBar);
-    EXPECT_EQ(host.centralWidget(), ui.centralWidget);
-    EXPECT_GT(ui.menuBar->actions().size(), 0);
 }

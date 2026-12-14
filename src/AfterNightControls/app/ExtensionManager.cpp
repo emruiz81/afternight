@@ -59,6 +59,8 @@ using an::ui::extensions::ExtensionDependencySpec;
 using an::ui::extensions::ExtensionDiscoveryContext;
 using an::ui::extensions::ExtensionEnvironmentManager;
 using an::ui::extensions::ExtensionEnvironmentState;
+using an::ui::extensions::ExtensionInterface;
+using an::ui::extensions::extensionInterfaceFromName;
 using an::ui::extensions::ExtensionLaunchMode;
 using an::ui::extensions::ExtensionLoadResult;
 using an::ui::extensions::ExtensionLoadStatus;
@@ -108,7 +110,6 @@ using an::ui::process_registry::ProcessAvailability;
 using an::ui::process_registry::ProcessDescriptor;
 using an::ui::process_registry::ProcessLaunchMode;
 
-constexpr std::string_view kDefaultPythonCompat = ">=3.14,<4";
 constexpr std::string_view kUnavailableLaunchReason = "Extension process launch is not wired into this build yet.";
 constexpr std::string_view kWorkflowLaunchUnavailableReason =
     "The workflow launch mode is not available in this build yet.";
@@ -1287,6 +1288,28 @@ bool parseCapabilitiesObject(const QJsonObject& object, ExtensionCapabilities* o
             return false;
         }
         capabilities.preview_region_margin = static_cast<std::uint32_t>(margin);
+    }
+
+    // Who draws the process, when the extension states it: inferred from its parameters otherwise.
+    const QJsonValue interface_value = object.value(QStringLiteral("interface"));
+    if (!interface_value.isUndefined())
+    {
+        const std::optional<ExtensionInterface> interface_kind =
+            interface_value.isString() ? extensionInterfaceFromName(interface_value.toString().toStdString())
+                                       : std::nullopt;
+        if (!interface_kind.has_value())
+        {
+            if (error)
+            {
+                *error = "capabilities.interface must be one of panel, window and none";
+                if (interface_value.isString())
+                {
+                    *error += ", not '" + interface_value.toString().left(64).toStdString() + "'";
+                }
+            }
+            return false;
+        }
+        capabilities.interface_kind = *interface_kind;
     }
 
     const QJsonValue ui = object.value(QStringLiteral("ui"));
@@ -4046,6 +4069,7 @@ void applyCompatibilityStatus(ExtensionLoadResult& result, const ExtensionDiscov
     ExtensionManifest manifest;
     std::string error;
     const QJsonObject root = document.object();
+    result.declared_id = root.value(QStringLiteral("id")).toString().toStdString();
     if (!parseTopLevelMetadata(root, manifest_path, manifest, &error) || !normalizeProcesses(root, manifest, &error) ||
         !validateDeclaredPackageArtifacts(manifest, &error))
     {
@@ -5680,6 +5704,55 @@ std::optional<ExtensionPreviewScaling> extensionPreviewScalingFromName(const std
     return std::nullopt;
 }
 
+std::string_view extensionInterfaceName(const ExtensionInterface value) noexcept
+{
+    switch (value)
+    {
+    case ExtensionInterface::Panel:
+        return "panel";
+    case ExtensionInterface::Window:
+        return "window";
+    case ExtensionInterface::None:
+        break;
+    }
+    return "none";
+}
+
+std::optional<ExtensionInterface> extensionInterfaceFromName(const std::string_view name) noexcept
+{
+    for (const ExtensionInterface value :
+         {ExtensionInterface::Panel, ExtensionInterface::Window, ExtensionInterface::None})
+    {
+        if (name == extensionInterfaceName(value))
+        {
+            return value;
+        }
+    }
+    return std::nullopt;
+}
+
+ExtensionInterface resolvedExtensionInterface(const ExtensionCapabilities& capabilities,
+                                              const ExtensionSdkBackend backend, const QJsonArray* keptParams)
+{
+    if (capabilities.interface_kind.has_value())
+    {
+        return *capabilities.interface_kind;
+    }
+    if (keptParams == nullptr)
+    {
+        return ExtensionInterface::Window;
+    }
+    if (backend == ExtensionSdkBackend::Runtime)
+    {
+        return ExtensionInterface::Panel;
+    }
+    // A Lite extension's list is the native window's when it states the window's look.
+    const bool statesTheWindow = std::any_of(keptParams->begin(), keptParams->end(), [](const QJsonValue& entry) {
+        return entry.toObject().value(QStringLiteral("type")).toString() == QLatin1String("meta");
+    });
+    return statesTheWindow ? ExtensionInterface::Panel : ExtensionInterface::Window;
+}
+
 std::filesystem::path bundled_extensions_root(const std::filesystem::path& app_dir)
 {
     return app_dir / "extensions";
@@ -6076,6 +6149,76 @@ std::string default_extension_action_object_name(std::string_view extension_id, 
     return action_name;
 }
 
+std::string contributedProcessId(const std::string_view extension_id, const ContributedProcessEntry& entry)
+{
+    return std::string(extension_id) + "." + entry.id_suffix;
+}
+
+const ExtensionProcessManifest* hostProcessOf(const ExtensionManifest& manifest, const ContributedProcessEntry& entry)
+{
+    if (entry.host_process.empty())
+    {
+        return manifest.processes.empty() ? nullptr : &manifest.processes.front();
+    }
+    const auto host = std::find_if(
+        manifest.processes.begin(), manifest.processes.end(),
+        [&entry](const ExtensionProcessManifest& process) { return process.id_suffix == entry.host_process; });
+    return host != manifest.processes.end() ? &*host : nullptr;
+}
+
+process_registry::ProcessDescriptor* contributedDescriptorOf(process_registry::ProcessRegistry& registry,
+                                                             const ExtensionManifest& manifest,
+                                                             const ContributedProcessEntry& entry)
+{
+    process_registry::ProcessDescriptor* const descriptor =
+        registry.findMutable(contributedProcessId(manifest.id, entry));
+    return descriptor != nullptr && descriptor->is_contributed_process && descriptor->extension_id == manifest.id
+               ? descriptor
+               : nullptr;
+}
+
+bool validateContributedProcesses(const ExtensionManifest& manifest,
+                                  const std::vector<ContributedProcessEntry>& entries, std::string* error)
+{
+    const auto refuse = [error](std::string reason) {
+        if (error)
+        {
+            *error = std::move(reason);
+        }
+        return false;
+    };
+    for (std::size_t index = 0; index < entries.size(); ++index)
+    {
+        const ContributedProcessEntry& entry = entries[index];
+        const std::string named = "entry " + std::to_string(index + 1) + " ('" + entry.id_suffix + "')";
+        const std::string id = contributedProcessId(manifest.id, entry);
+        const std::string action = default_extension_action_object_name(manifest.id, entry.id_suffix);
+        for (const ExtensionProcessManifest& process : manifest.processes)
+        {
+            if (process.id_suffix == entry.id_suffix || process.id == id)
+            {
+                return refuse(named + " states the id_suffix of the manifest's process '" + process.display_name + "'");
+            }
+            if (process.action_object_name == action)
+            {
+                return refuse(named + " would take the action of the manifest's process '" + process.display_name +
+                              "'");
+            }
+        }
+        if (!entry.category.empty() && !isSupportedCategory(entry.category))
+        {
+            return refuse(named + " states the category '" + entry.category + "', which the registry has not");
+        }
+        if (hostProcessOf(manifest, entry) == nullptr)
+        {
+            return refuse(entry.host_process.empty() ? named + " names no host process, and the manifest has none"
+                                                     : named + " names the host process '" + entry.host_process +
+                                                           "', which the manifest has not");
+        }
+    }
+    return true;
+}
+
 ExtensionLoadResult load_extension_manifest_file(const std::filesystem::path& manifest_path,
                                                  const ExtensionPackageSource source,
                                                  const ExtensionDiscoveryContext& context,
@@ -6408,6 +6551,26 @@ build_extension_repository_browse_entries(const ExtensionRepositoryIndex& index,
             entry.installed_status_available = true;
             entry.installed_load_status = installed.status;
             entry.installed_status_diagnostic = installed.diagnostic;
+            entry.installed_sdk_backend = extension_sdk_backend_id(installed.manifest->sdk_backend);
+            // Who draws each process, as its launch would decide it: from its manifest, else from the parameters read
+            // when the package was found.
+            const bool kept_params = installed.settings_schema.has_value() &&
+                                     installed.settings_schema->state == ExtensionSettingsSchemaState::Ready;
+            for (const ExtensionProcessManifest& process : installed.manifest->processes)
+            {
+                const QJsonArray* params = nullptr;
+                if (kept_params)
+                {
+                    const auto found = installed.settings_schema->process_params_schemas.find(process.class_name);
+                    if (found != installed.settings_schema->process_params_schemas.end())
+                    {
+                        params = &found->second;
+                    }
+                }
+                entry.installed_process_interfaces.push_back(ExtensionProcessInterface{
+                    process.display_name,
+                    resolvedExtensionInterface(process.capabilities, installed.manifest->sdk_backend, params)});
+            }
             if (installed.environment.has_value())
             {
                 entry.installed_environment_available = true;
@@ -8092,6 +8255,23 @@ void ExtensionManager::registerDiscoveredProcesses(const std::vector<ExtensionLo
         }
     }
 
+    // What every process of an extension takes from its package: how it launches, whether it can, and why not.
+    const auto describedFor = [](const ExtensionLoadResult& result, const ExtensionProcessManifest& process) {
+        ProcessDescriptor descriptor;
+        descriptor.category = process.category;
+        descriptor.launch_mode = toRegistryLaunchMode(result.manifest->launch_mode);
+        descriptor.requires_exclusive_access = result.manifest->requires_exclusive_access;
+        descriptor.source_channel_filter = process.capabilities.source_channel_filter;
+        descriptor.sort_order = 1000;
+        descriptor.availability = extensionProcessAvailability(result);
+        descriptor.availability_reason = extensionDescriptorAvailabilityReason(result);
+        descriptor.is_extension_process = true;
+        descriptor.extension_id = result.manifest->id;
+        descriptor.provides_starless_output = process.capabilities.starless_generator;
+        descriptor.provides_star_mask_output = process.capabilities.star_mask_generator;
+        return descriptor;
+    };
+
     for (const ExtensionLoadResult& result : discovered)
     {
         if (!result.manifest || result.status == ExtensionLoadStatus::Invalid)
@@ -8101,26 +8281,52 @@ void ExtensionManager::registerDiscoveredProcesses(const std::vector<ExtensionLo
 
         for (const ExtensionProcessManifest& process : result.manifest->processes)
         {
-            ProcessDescriptor descriptor;
+            ProcessDescriptor descriptor = describedFor(result, process);
             descriptor.id = process.id;
             descriptor.display_name = buildDisambiguatedDisplayName(*result.manifest, process, display_name_collisions);
-            descriptor.category = process.category;
             descriptor.action_object_name = process.action_object_name;
             descriptor.process_name = process.process_name;
-            descriptor.launch_mode = toRegistryLaunchMode(result.manifest->launch_mode);
-            descriptor.requires_exclusive_access = result.manifest->requires_exclusive_access;
-            descriptor.source_channel_filter = process.capabilities.source_channel_filter;
-            descriptor.sort_order = 1000;
-            descriptor.availability = extensionProcessAvailability(result);
-            descriptor.availability_reason = extensionDescriptorAvailabilityReason(result);
-            descriptor.is_extension_process = true;
-            descriptor.extension_id = result.manifest->id;
-            descriptor.provides_starless_output = process.capabilities.starless_generator;
-            descriptor.provides_star_mask_output = process.capabilities.star_mask_generator;
 
             if (!registry.registerProcess(std::move(descriptor)))
             {
                 LOG_WARNING("Extension process registration skipped duplicate descriptor id={}", process.id);
+            }
+        }
+    }
+
+    // The processes the extensions contributed come after every manifest's, so that none takes a manifest process's id;
+    // each runs as its host process does and has an action of its own.
+    for (const ExtensionLoadResult& result : discovered)
+    {
+        if (!result.manifest || result.status == ExtensionLoadStatus::Invalid)
+        {
+            continue;
+        }
+
+        for (const ContributedProcessEntry& entry : result.contributed_processes)
+        {
+            const ExtensionProcessManifest* const host = hostProcessOf(*result.manifest, entry);
+            if (host == nullptr)
+            {
+                continue;
+            }
+            ProcessDescriptor descriptor = describedFor(result, *host);
+            descriptor.id = contributedProcessId(result.manifest->id, entry);
+            descriptor.display_name = entry.display_name;
+            if (!entry.category.empty())
+            {
+                descriptor.category = entry.category;
+            }
+            descriptor.action_object_name = default_extension_action_object_name(result.manifest->id, entry.id_suffix);
+            descriptor.process_name = entry.display_name;
+            descriptor.is_contributed_process = true;
+            descriptor.extension_group = entry.group;
+            descriptor.summary = entry.summary;
+
+            const std::string id = descriptor.id;
+            if (!registry.registerProcess(std::move(descriptor)))
+            {
+                LOG_WARNING("Extension contributed process registration skipped duplicate descriptor id={}", id);
             }
         }
     }

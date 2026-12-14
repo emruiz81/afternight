@@ -193,6 +193,11 @@ struct WorkflowFileListOptions
     /// Whether the context menu offers Open In Editor.
     bool offerOpenInEditor = false;
 
+    /// Whether the table's columns share its width and it never scrolls sideways - each column the width its contents
+    /// need, the file's name what they leave, cut in the middle - rather than each the standard width of its kind.
+    /// For a list set in a column narrower than its columns' standard widths.
+    bool fitColumnsToWidth = false;
+
     /// The text of a custom column for a row.
     std::function<QString(int row, const WorkflowFile& file, std::size_t column)> customText;
 

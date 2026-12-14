@@ -32,13 +32,19 @@ constexpr bool kInstrumented = false;
 constexpr bool kInstrumented = false;
 #endif
 
+// Whether this is an optimised build, whose time measures the machine.
+#if defined(NDEBUG)
+constexpr bool kOptimised = true;
+#else
+constexpr bool kOptimised = false;
+#endif
+
 // A wall-clock budget is a Release figure. A Debug build measures the compiler rather than the machine, and an
 // instrumented build the sanitizer's checks, and on a loaded host neither time decides anything about the code, so
 // those builds run each case for its results and leave its time unjudged.
 void expectWithinBudget(qint64 elapsedMs, qint64 releaseBudgetMs)
 {
-#if defined(NDEBUG)
-    if constexpr (!kInstrumented)
+    if constexpr (kOptimised && !kInstrumented)
     {
         EXPECT_LT(elapsedMs, releaseBudgetMs);
     }
@@ -47,10 +53,6 @@ void expectWithinBudget(qint64 elapsedMs, qint64 releaseBudgetMs)
         static_cast<void>(elapsedMs);
         static_cast<void>(releaseBudgetMs);
     }
-#else
-    static_cast<void>(elapsedMs);
-    static_cast<void>(releaseBudgetMs);
-#endif
 }
 
 [[nodiscard]] qint64 measureGroupingBatchNsecs(const GroupingEngine& engine, const std::vector<FrameInfo>& frames,

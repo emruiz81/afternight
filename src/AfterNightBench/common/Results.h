@@ -16,6 +16,7 @@
 #include <map>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace an::bench
@@ -138,6 +139,11 @@ struct SampledRange
     std::uint32_t samples = 0;
 };
 
+/// What a run states as its microcode revision on a host whose operating system reports none - a virtual machine's
+/// guest, whose processor's description carries no revision. A manifest may state it; one that states nothing is
+/// incomplete.
+inline constexpr std::string_view kMicrocodeNotReported = "not-reported";
+
 /// The machine a run happened on.
 ///
 /// Absolute figures are never compared across machines of different class and vendor. `hostId` is what
@@ -147,7 +153,8 @@ struct EnvironmentManifest
 {
     std::string hostId;
     std::string cpuModel;
-    std::string microcodeVersion; ///< Firmware revision reported by the operating system.
+    /// Firmware revision reported by the operating system, or `kMicrocodeNotReported` on a host that reports none.
+    std::string microcodeVersion;
     std::uint32_t physicalCores = 0;
     std::uint32_t logicalCores = 0;
     std::uint32_t numaNodes = 0; ///< NUMA nodes visible to the process.

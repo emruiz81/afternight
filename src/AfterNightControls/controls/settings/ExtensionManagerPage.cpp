@@ -9,8 +9,11 @@
 #include "app/ExtensionCommon.h"
 #include "app/ExtensionEnvironmentManager.h"
 #include "app/FileDialogUtils.h"
+#include "app/ProcessRegistry.h"
 #include "components/AnCardWidget.h"
 #include "components/AnInfoBanner.h"
+#include "components/AnLayoutUtils.h"
+#include "components/AnSideBySideLayout.h"
 #include "components/AnStatusBadge.h"
 #include "controls/GlobalSettingsPersistence.h"
 #include "controls/IAppContext.h"
@@ -81,6 +84,7 @@ using an::ui::ExtensionManagerPageRemoveResult;
 using an::ui::ExtensionManagerPageRepositorySnapshot;
 using an::ui::extensions::ExtensionDiscoveryOptions;
 using an::ui::extensions::ExtensionEnvironmentManager;
+using an::ui::extensions::ExtensionInterface;
 using an::ui::extensions::ExtensionLoadResult;
 using an::ui::extensions::ExtensionManager;
 using an::ui::extensions::ExtensionOperationCancellationToken;
@@ -90,6 +94,7 @@ using an::ui::extensions::ExtensionPackageRemoveRequest;
 using an::ui::extensions::ExtensionPackageSignatureState;
 using an::ui::extensions::ExtensionPackageSource;
 using an::ui::extensions::ExtensionPackageTransactionService;
+using an::ui::extensions::ExtensionProcessInterface;
 using an::ui::extensions::ExtensionRepositoryBrowseEntry;
 using an::ui::extensions::ExtensionRepositoryBrowseOptions;
 using an::ui::extensions::ExtensionRepositoryClient;
@@ -515,26 +520,6 @@ QString extensionSummaryText(const ExtensionRepositoryBrowseEntry& entry)
     return QObject::tr("No summary provided.");
 }
 
-QString compactVersionText(const ExtensionRepositoryBrowseEntry& entry)
-{
-    if (!entry.latest_version.empty() && !entry.installed_version.empty() &&
-        entry.latest_version != entry.installed_version)
-    {
-        return QObject::tr("%1 available, %2 installed")
-            .arg(QString::fromStdString(entry.latest_version), QString::fromStdString(entry.installed_version));
-    }
-    if (!entry.latest_version.empty())
-    {
-        return QObject::tr("Latest %1").arg(QString::fromStdString(entry.latest_version));
-    }
-    if (!entry.installed_version.empty())
-    {
-        return QObject::tr("Installed %1").arg(QString::fromStdString(entry.installed_version));
-    }
-
-    return QObject::tr("Version unavailable");
-}
-
 bool updateAvailable(const ExtensionRepositoryBrowseEntry& entry)
 {
     return entry.install_state == ExtensionRepositoryInstallState::UpdateAvailable;
@@ -707,13 +692,6 @@ QString versionBadgeTooltipText(const ExtensionRepositoryBrowseEntry& entry)
                                : fragments.join(QStringLiteral("\n"));
 }
 
-QString installedVersionBadgeText(const ExtensionRepositoryBrowseEntry& entry)
-{
-    return entry.installed_version.empty()
-               ? QString()
-               : QObject::tr("Installed %1").arg(QString::fromStdString(entry.installed_version));
-}
-
 QString updateVersionCalloutText(const ExtensionRepositoryBrowseEntry& entry)
 {
     if (!updateAvailable(entry))
@@ -750,37 +728,6 @@ an::ui::AnStatusBadge::Status versionBadgeStatus(const ExtensionRepositoryBrowse
     }
 
     return an::ui::AnStatusBadge::Status::Info;
-}
-
-QString compactOverviewText(const ExtensionRepositoryBrowseEntry& entry)
-{
-    QStringList fragments;
-    fragments.push_back(compactVersionText(entry));
-    if (!entry.author.empty())
-    {
-        fragments.push_back(QString::fromStdString(entry.author));
-    }
-    if (!entry.license.empty())
-    {
-        fragments.push_back(QString::fromStdString(entry.license));
-    }
-    if (!entry.release_launch_mode.empty())
-    {
-        if (entry.release_launch_mode == "single_image")
-        {
-            fragments.push_back(QObject::tr("Single image"));
-        }
-        else if (entry.release_launch_mode == "workflow")
-        {
-            fragments.push_back(QObject::tr("Workflow"));
-        }
-        else
-        {
-            fragments.push_back(QString::fromStdString(entry.release_launch_mode));
-        }
-    }
-
-    return fragments.join(QStringLiteral(" | "));
 }
 
 an::ui::AnStatusBadge::Status installStateBadgeStatus(const ExtensionRepositoryInstallState state)
@@ -1061,6 +1008,37 @@ std::vector<std::string> stringVectorFromJson(const QJsonValue& value)
     return values;
 }
 
+QJsonArray processInterfacesToJson(const std::vector<ExtensionProcessInterface>& interfaces)
+{
+    QJsonArray array;
+    for (const ExtensionProcessInterface& process : interfaces)
+    {
+        array.append(
+            QJsonObject{{QStringLiteral("display_name"), QString::fromStdString(process.display_name)},
+                        {QStringLiteral("interface"),
+                         QString::fromLatin1(an::ui::extensions::extensionInterfaceName(process.interface_kind))}});
+    }
+    return array;
+}
+
+std::vector<ExtensionProcessInterface> processInterfacesFromJson(const QJsonValue& value)
+{
+    std::vector<ExtensionProcessInterface> interfaces;
+    for (const QJsonValue& item : value.toArray())
+    {
+        const QJsonObject object = item.toObject();
+        const std::optional<ExtensionInterface> kind = an::ui::extensions::extensionInterfaceFromName(
+            object.value(QStringLiteral("interface")).toString().toStdString());
+        if (!kind.has_value())
+        {
+            continue;
+        }
+        interfaces.push_back(
+            ExtensionProcessInterface{object.value(QStringLiteral("display_name")).toString().toStdString(), *kind});
+    }
+    return interfaces;
+}
+
 QJsonObject repositoryEntryToCacheJson(const ExtensionRepositoryBrowseEntry& entry)
 {
     return {
@@ -1118,6 +1096,8 @@ QJsonObject repositoryEntryToCacheJson(const ExtensionRepositoryBrowseEntry& ent
         {QStringLiteral("installed_status_diagnostic"), QString::fromStdString(entry.installed_status_diagnostic)},
         {QStringLiteral("installed_environment_diagnostic"),
          QString::fromStdString(entry.installed_environment_diagnostic)},
+        {QStringLiteral("installed_sdk_backend"), QString::fromStdString(entry.installed_sdk_backend)},
+        {QStringLiteral("installed_process_interfaces"), processInterfacesToJson(entry.installed_process_interfaces)},
     };
 }
 
@@ -1201,6 +1181,9 @@ std::optional<ExtensionRepositoryBrowseEntry> repositoryEntryFromCacheJson(const
         object.value(QStringLiteral("installed_status_diagnostic")).toString().toStdString();
     entry.installed_environment_diagnostic =
         object.value(QStringLiteral("installed_environment_diagnostic")).toString().toStdString();
+    entry.installed_sdk_backend = object.value(QStringLiteral("installed_sdk_backend")).toString().toStdString();
+    entry.installed_process_interfaces =
+        processInterfacesFromJson(object.value(QStringLiteral("installed_process_interfaces")));
     return entry;
 }
 
@@ -1400,6 +1383,15 @@ QString removeActionTooltipText(const ExtensionRepositoryBrowseEntry& entry)
     return QObject::tr("Uninstall %1 from disk.").arg(extension_name);
 }
 
+/// The size policy of a label whose text wraps and that takes the width its row leaves: its height follows its width,
+/// which a policy set after the word wrap would otherwise forget, so its row grows for every line of its text.
+QSizePolicy wrappedTextPolicy()
+{
+    QSizePolicy policy(QSizePolicy::Expanding, QSizePolicy::Preferred);
+    policy.setHeightForWidth(true);
+    return policy;
+}
+
 QMargins flushMargins()
 {
     return {};
@@ -1435,11 +1427,6 @@ void applyButtonRole(QPushButton* button, const QString& role)
 
     button->setProperty("anButtonVariant", role);
     button->setProperty("anProcessButtonRole", role);
-}
-
-QString extensionStatusPageTitle()
-{
-    return QCoreApplication::translate("ExtensionStatusPage", "Extensions");
 }
 
 QString versionText(const ExtensionRepositoryBrowseEntry& entry)
@@ -1524,6 +1511,85 @@ QString assetText(const ExtensionRepositoryBrowseEntry& entry)
     return QString::fromStdString(entry.selected_asset_name);
 }
 
+/// How an extension runs: with the engine's access when its host is the full one (`runtime`), without it otherwise -
+/// the installed package's backend, else the release's.
+QString runsText(const ExtensionRepositoryBrowseEntry& entry)
+{
+    const std::string& backend =
+        entry.installed_sdk_backend.empty() ? entry.release_sdk_backend : entry.installed_sdk_backend;
+    if (backend == "runtime")
+    {
+        return QObject::tr("With engine access");
+    }
+    if (backend == "protocol" || backend == "rpc")
+    {
+        return QObject::tr("Without engine access");
+    }
+    return QObject::tr("Not declared");
+}
+
+/// Where a process of an interface opens: a panel the application draws in the main window, as a page; a window the
+/// extension draws in a window of its own.
+QString opensText(const ExtensionInterface interface_kind)
+{
+    switch (interface_kind)
+    {
+    case ExtensionInterface::Panel:
+        return QObject::tr("In the main window");
+    case ExtensionInterface::Window:
+        return QObject::tr("In a window of its own");
+    case ExtensionInterface::None:
+        return QObject::tr("Nowhere, it has no interface");
+    }
+    return {};
+}
+
+/// Where an extension's processes open: one place for all of them, or each process's where they differ. Known only
+/// once the package is installed, since its manifest says it.
+QString opensText(const ExtensionRepositoryBrowseEntry& entry)
+{
+    if (entry.installed_version.empty() || entry.installed_process_interfaces.empty())
+    {
+        return QObject::tr("Known once it is installed");
+    }
+    QStringList places;
+    for (const ExtensionProcessInterface& process : entry.installed_process_interfaces)
+    {
+        const QString place = opensText(process.interface_kind);
+        if (!places.contains(place))
+        {
+            places.append(place);
+        }
+    }
+    if (places.size() == 1)
+    {
+        return places.front();
+    }
+    QStringList each;
+    for (const ExtensionProcessInterface& process : entry.installed_process_interfaces)
+    {
+        each.append(QObject::tr("%1: %2").arg(QString::fromStdString(process.display_name),
+                                              opensText(process.interface_kind).toLower()));
+    }
+    return each.join(QStringLiteral("; "));
+}
+
+/// How many processes an extension contributed while it ran that the application lists now: the registry's.
+int contributedProcessCount(const std::string& extension_id)
+{
+    const auto& descriptors = an::ui::process_registry::ProcessRegistry::instance().all();
+    return static_cast<int>(
+        std::count_if(descriptors.begin(), descriptors.end(), [&extension_id](const auto& descriptor) {
+            return descriptor.is_contributed_process && descriptor.extension_id == extension_id;
+        }));
+}
+
+/// How many processes an extension added, as its details say it.
+QString addedText(const int count)
+{
+    return count == 1 ? QObject::tr("1 process") : QObject::tr("%1 processes").arg(count);
+}
+
 QString compatibilityText(const ExtensionRepositoryBrowseEntry& entry)
 {
     if (entry.runtime_compatible)
@@ -1556,7 +1622,7 @@ void addMetadataSectionRow(QGridLayout* layout, const int row, const QString& ti
 
 void addMetadataRow(QGridLayout* layout, const int row, const int col, const QString& label_text,
                     const QString& value_text, const QString& object_name, const bool selectable = false,
-                    const bool link_urls = false)
+                    const bool link_urls = false, const int value_columns = 1)
 {
     if (!layout)
     {
@@ -1587,7 +1653,7 @@ void addMetadataRow(QGridLayout* layout, const int row, const int col, const QSt
         value->setTextInteractionFlags(value->textFormat() == Qt::RichText ? Qt::TextBrowserInteraction
                                                                            : Qt::TextSelectableByMouse);
     }
-    layout->addWidget(value, row, col * 2 + 1);
+    layout->addWidget(value, row, col * 2 + 1, 1, value_columns);
 }
 
 void addMetadataBadgeRow(QGridLayout* layout, const int row, const int col, const QString& label_text,
@@ -2597,17 +2663,25 @@ void ExtensionManagerPage::setupUi()
     m_EnvironmentStorageLabel->setVisible(false);
     main_layout->addWidget(m_EnvironmentStorageLabel);
 
+    // What an operation under way shows - its words, its bar and what waits behind it - is one group, its parts close
+    // together; a group whose parts are all hidden takes no room and no gap.
+    auto* operation_layout = new QVBoxLayout();
+    operation_layout->setObjectName(QStringLiteral("anExtensionManagerOperationLayout"));
+    applyFlushMargins(operation_layout);
+    operation_layout->setSpacing(t.spacing.sm);
+    main_layout->addLayout(operation_layout);
+
     m_ProgressLabel = new QLabel(this);
     m_ProgressLabel->setObjectName(QStringLiteral("anExtensionManagerProgressLabel"));
     m_ProgressLabel->setProperty("anStatusTone", QStringLiteral("secondary"));
     m_ProgressLabel->setVisible(false);
-    main_layout->addWidget(m_ProgressLabel);
+    operation_layout->addWidget(m_ProgressLabel);
 
     m_ProgressBar = new QProgressBar(this);
     m_ProgressBar->setObjectName(QStringLiteral("anExtensionManagerProgressBar"));
     m_ProgressBar->setVisible(false);
     m_ProgressBar->setTextVisible(true);
-    main_layout->addWidget(m_ProgressBar);
+    operation_layout->addWidget(m_ProgressBar);
 
     m_QueueContainer = new QWidget(this);
     m_QueueContainer->setObjectName(QStringLiteral("anExtensionManagerPendingQueue"));
@@ -2616,7 +2690,7 @@ void ExtensionManagerPage::setupUi()
     m_QueueLayout->setSpacing(t.spacing.sm);
     applyFlushMargins(m_QueueLayout);
     m_QueueContainer->setVisible(false);
-    main_layout->addWidget(m_QueueContainer);
+    operation_layout->addWidget(m_QueueContainer);
 
     auto* actions_layout = new QHBoxLayout();
     actions_layout->setObjectName(QStringLiteral("anExtensionManagerActionsLayout"));
@@ -2708,7 +2782,17 @@ void ExtensionManagerPage::setupUi()
     m_CardsLayout->setSpacing(t.spacing.sm);
     applyFlushMargins(m_CardsLayout);
     m_CardsScrollArea->setWidget(m_CardsContainer);
+    // A card's details and a long name make it taller for its width once their text is laid out.
+    keepScrollContentSizedForItsWidth(m_CardsScrollArea);
     main_layout->addWidget(m_CardsScrollArea, 1);
+
+    // The policies under the list - the environments' cleanup, the unsigned packages' warning and their switch - are
+    // one group too, its parts close together, so that the dialog fits a small display in either density.
+    auto* policies_layout = new QVBoxLayout();
+    policies_layout->setObjectName(QStringLiteral("anExtensionManagerPoliciesLayout"));
+    applyFlushMargins(policies_layout);
+    policies_layout->setSpacing(t.spacing.sm);
+    main_layout->addLayout(policies_layout);
 
     m_AutomaticEnvironmentCleanupCheck = new QCheckBox(tr("Automatically remove unused extension environments"), this);
     m_AutomaticEnvironmentCleanupCheck->setObjectName(
@@ -2728,7 +2812,7 @@ void ExtensionManagerPage::setupUi()
         }
         clearModified();
     });
-    main_layout->addWidget(m_AutomaticEnvironmentCleanupCheck);
+    policies_layout->addWidget(m_AutomaticEnvironmentCleanupCheck);
 
     m_UnsignedExtensionsWarningBanner =
         new AnInfoBanner(tr("Unsigned extensions can run code that AfterNight cannot authenticate. Only enable this "
@@ -2736,7 +2820,7 @@ void ExtensionManagerPage::setupUi()
                          AnInfoBanner::Tone::Warning, this);
     m_UnsignedExtensionsWarningBanner->setObjectName(QStringLiteral("anExtensionManagerUnsignedWarningBanner"));
     m_UnsignedExtensionsWarningBanner->setVisible(false);
-    main_layout->addWidget(m_UnsignedExtensionsWarningBanner);
+    policies_layout->addWidget(m_UnsignedExtensionsWarningBanner);
 
     m_AllowUnsignedExtensionsCheck = new QCheckBox(tr("Allow unsigned extensions"), this);
     m_AllowUnsignedExtensionsCheck->setObjectName(QStringLiteral("anExtensionManagerAllowUnsignedExtensionsCheck"));
@@ -2768,7 +2852,7 @@ void ExtensionManagerPage::setupUi()
         updateUnsignedExtensionsWarningBanner();
         clearModified();
     });
-    main_layout->addWidget(m_AllowUnsignedExtensionsCheck);
+    policies_layout->addWidget(m_AllowUnsignedExtensionsCheck);
 }
 
 void ExtensionManagerPage::refreshRepository(const bool preserveCurrentCards)
@@ -3686,6 +3770,8 @@ void ExtensionManagerPage::markEntryUninstalled(const std::string& extensionId)
     entry_iter->installed_environment_available = not_installed.installed_environment_available;
     entry_iter->installed_environment_state = not_installed.installed_environment_state;
     entry_iter->installed_environment_diagnostic.clear();
+    entry_iter->installed_sdk_backend.clear();
+    entry_iter->installed_process_interfaces.clear();
     entry_iter->install_state = installStateForCurrentInstalledVersion(*entry_iter);
     // The cache is what the page shows first the next time it loads, and all it shows while the repository is offline.
     persistCurrentRepositorySnapshotCache();
@@ -4208,7 +4294,7 @@ void ExtensionManagerPage::updatePendingOperationsView()
             QStringLiteral("anExtensionManagerPendingQueueLabel_%1").arg(sanitizeObjectToken(operation.entry.id)));
         label->setFont(t.typography.body);
         label->setWordWrap(true);
-        label->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Preferred);
+        label->setSizePolicy(wrappedTextPolicy());
         row_layout->addWidget(label, 1);
 
         auto* cancel_button = new QPushButton(tr("Cancel"), row);
@@ -4501,6 +4587,13 @@ QWidget* ExtensionManagerPage::buildRepositoryCard(const ExtensionRepositoryBrow
     layout->setSpacing(t.spacing.sm);
     applyFlushMargins(layout);
 
+    // The name and its badges, and the actions at the right where the card holds them beside the name; a font that
+    // draws them wider than the card stands the actions under the name.
+    auto* head_row = new an::ui::AnSideBySideLayout();
+    head_row->setObjectName(fieldObjectName(entry.id, "headLayout"));
+    head_row->setSpacing(t.spacing.sm);
+    applyFlushMargins(head_row);
+
     auto* title_row = new QHBoxLayout();
     title_row->setObjectName(fieldObjectName(entry.id, "titleLayout"));
     title_row->setSpacing(t.spacing.sm);
@@ -4510,7 +4603,7 @@ QWidget* ExtensionManagerPage::buildRepositoryCard(const ExtensionRepositoryBrow
     title_label->setObjectName(fieldObjectName(entry.id, "title"));
     title_label->setFont(t.typography.heading3);
     title_label->setWordWrap(true);
-    title_label->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Preferred);
+    title_label->setSizePolicy(wrappedTextPolicy());
     title_row->addWidget(title_label, 1);
 
     // Badges
@@ -4594,8 +4687,9 @@ QWidget* ExtensionManagerPage::buildRepositoryCard(const ExtensionRepositoryBrow
     actions_layout->addWidget(details_button);
     m_DetailButtons.push_back(details_button);
 
-    title_row->addLayout(actions_layout);
-    layout->addLayout(title_row);
+    head_row->addLayout(title_row, 1);
+    head_row->addLayout(actions_layout);
+    layout->addLayout(head_row);
 
     auto* summary_label = new QLabel(extensionSummaryText(entry), card->contentWidget());
     summary_label->setObjectName(fieldObjectName(entry.id, "summary"));
@@ -4644,6 +4738,13 @@ QWidget* ExtensionManagerPage::buildRepositoryCard(const ExtensionRepositoryBrow
     addMetadataRow(grid, row, 0, tr("Publisher:"), metadataText(entry.publisher_id),
                    fieldObjectName(entry.id, "publisher"));
     addMetadataRow(grid, row++, 1, tr("License:"), metadataText(entry.license), fieldObjectName(entry.id, "license"));
+    addMetadataRow(grid, row, 0, tr("How It Runs:"), runsText(entry), fieldObjectName(entry.id, "runs"));
+    addMetadataRow(grid, row++, 1, tr("Where It Opens:"), opensText(entry), fieldObjectName(entry.id, "opens"));
+    // An extension that added processes while it ran says how many it has added.
+    if (const int added = contributedProcessCount(entry.id); added > 0)
+    {
+        addMetadataRow(grid, row++, 0, tr("Processes It Added:"), addedText(added), fieldObjectName(entry.id, "added"));
+    }
 
     addMetadataSectionRow(grid, row++, tr("Provenance"), fieldObjectName(entry.id, "provenanceSection"));
     addMetadataRow(grid, row, 0, tr("Attribution:"), metadataText(entry.attribution),
@@ -4684,9 +4785,10 @@ QWidget* ExtensionManagerPage::buildRepositoryCard(const ExtensionRepositoryBrow
                         fieldObjectName(entry.id, "signature"));
     addMetadataRow(grid, row++, 1, tr("Signature Key:"), metadataText(entry.selected_asset_signature_key_id),
                    fieldObjectName(entry.id, "signatureKey"), true);
-    addMetadataRow(grid, row, 0, tr("Package Hash:"), metadataText(entry.selected_asset_package_hash_sha256),
-                   fieldObjectName(entry.id, "hash"), true);
-    addMetadataRow(grid, row++, 1, tr("Compatibility:"), compatibilityText(entry),
+    // A hash never wraps: it takes the row's whole width of values, so no font makes it widen the card.
+    addMetadataRow(grid, row++, 0, tr("Package Hash:"), metadataText(entry.selected_asset_package_hash_sha256),
+                   fieldObjectName(entry.id, "hash"), true, false, 3);
+    addMetadataRow(grid, row++, 0, tr("Compatibility:"), compatibilityText(entry),
                    fieldObjectName(entry.id, "compatibility"));
 
     if (!entry.compatibility_diagnostic.empty() || !entry.selected_asset_signature_detail.empty())

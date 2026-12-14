@@ -3,20 +3,82 @@
 
 #include "stdafx.hpp"
 #include "PixelMathProcess.h"
+#include "components/AnSideBySideLayout.h"
 #include "controls/ImageViewControl.h"
 #include "controls/PixelMathVocabulary.h"
+#include "controls/ProcessPageLayout.h"
 #include "processes/ProcessCommonUtils.h"
 #include "theme/AnDesignTokens.h"
+
+#include <QEvent>
+#include <QGridLayout>
+#include <QHeaderView>
+#include <QScrollArea>
+#include <QTabBar>
 
 #include <fmt/format.h>
 
 #include <algorithm>
 #include <atomic>
+#include <initializer_list>
 #include <memory>
 #include <random>
+#include <utility>
 
 namespace
 {
+
+/// How many rows of a reference table a page shows before the table scrolls.
+constexpr int kReferenceRows = 6;
+
+/// The height that shows a table's header and a number of its rows.
+[[nodiscard]] int heightForRows(const QTableWidget& table, const int rows)
+{
+    const QHeaderView* rowsHeader = table.verticalHeader();
+    const int row = (std::max)(rowsHeader->defaultSectionSize(), rowsHeader->minimumSectionSize());
+    return table.horizontalHeader()->sizeHint().height() + row * rows + 2 * table.frameWidth();
+}
+
+/// Keeps a page's expression tabs at least a third of the body's height besides what their bar and a tab's margins
+/// take, so the editor in a tab keeps it: set again whenever the body is resized. What the tabs take besides the editor
+/// is read from their hints, never from sizes that may be in the middle of a resize.
+class EditorHeight final : public QObject
+{
+public:
+    EditorHeight(QWidget& viewport, QTabWidget& tabs) : QObject(&tabs), m_viewport(&viewport), m_tabs(&tabs)
+    {
+        viewport.installEventFilter(this);
+        apply();
+    }
+
+protected:
+    bool eventFilter(QObject* watched, QEvent* event) override
+    {
+        if (watched == m_viewport && (event->type() == QEvent::Resize || event->type() == QEvent::Show))
+        {
+            apply();
+        }
+        return QObject::eventFilter(watched, event);
+    }
+
+private:
+    void apply()
+    {
+        int chrome = m_tabs->tabBar()->sizeHint().height();
+        if (const QWidget* page = m_tabs->currentWidget(); page != nullptr && page->layout() != nullptr)
+        {
+            chrome += page->layout()->contentsMargins().top() + page->layout()->contentsMargins().bottom();
+        }
+        const int wanted = (m_viewport->height() + 2) / 3 + chrome;
+        if (m_tabs->minimumHeight() != wanted)
+        {
+            m_tabs->setMinimumHeight(wanted);
+        }
+    }
+
+    QWidget* m_viewport;
+    QTabWidget* m_tabs;
+};
 
 /// The words a run says itself in.
 [[nodiscard]] an::ui::processes::GeometryRunWords runWords(const ImageViewControl& view)
@@ -32,6 +94,7 @@ namespace
 
 PixelMathProcess::PixelMathProcess(ImageViewControl* control) : ImageProcessControl(control, getProcessNameStatic())
 {
+    setHistoryStepName(an::ui::processes::kPixelMathStepName);
     setWindowSizeFitMultipliers(1.25, 1.0);
     m_ui = an::ui::processes::buildPixelMathProcessUi(this);
 
@@ -166,7 +229,9 @@ an::ui::processes::PixelMathImageSet PixelMathProcess::imageSet() const
         images.others.push_back(
             an::ui::processes::PixelMathNamedImage{.name = view->getUniqueName(), .asset = view->document().asset()});
     }
-    ImageViewControl* active = process_utils::currentActiveViewControl();
+    // `$A`: the image active beside the target. On the task's page the target is always the active view, and the image
+    // beside it is the one the person came to the page from.
+    ImageViewControl* active = process_utils::currentActiveViewBeside(m_image_view_control);
     if (active != nullptr && active != m_image_view_control && active->hasImage())
     {
         images.active = active->document().asset();
@@ -265,6 +330,86 @@ void PixelMathProcess::onRowDoubleClicked(TableWidget* sender, int row)
 }
 
 PixelMathProcess::~PixelMathProcess() {}
+
+std::unique_ptr<an::ui::ProcessPageLayout> PixelMathProcess::makePageLayout()
+{
+    if (processSurface() != an::ui::ProcessSurface::MirrorPage)
+    {
+        return ImageProcessControl::makePageLayout();
+    }
+    arrangeForPage();
+    return makeMirrorPageLayout(true);
+}
+
+void PixelMathProcess::pageLayoutMade()
+{
+    ImageProcessControl::pageLayoutMade();
+    if (an::ui::ProcessPageLayout* page = pageLayout())
+    {
+        new EditorHeight(*page->body()->viewport(), *m_ui.tabWidget);
+    }
+}
+
+void PixelMathProcess::arrangeForPage()
+{
+    // The expressions take the height the body leaves: their row stretches, and the tabs share the column, each tab no
+    // wider than its title.
+    m_ui.tabWidget->setMinimumSize(0, 0);
+    m_ui.tabWidget->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
+    m_ui.tabWidget->tabBar()->setProperty("anTabMinWidth", QVariant());
+    m_ui.tabWidget->tabBar()->setUsesScrollButtons(true);
+    m_ui.verticalLayout->setStretchFactor(m_ui.horizontalLayout, 1);
+
+    // One set of tables serves the expression of whichever tab is shown: the first tab's, in a group of their own under
+    // the expressions, which the page makes a section; the other tabs keep none.
+    auto* reference = new QGroupBox(tr("Functions, operators and symbols"), m_ui.verticalLayoutWidget);
+    reference->setObjectName(QStringLiteral("pixelMathReference"));
+    auto* referenceLayout = new QGridLayout(reference);
+    TableWidget* const functions = m_ui.functionsTableWidget1;
+    TableWidget* const operators = m_ui.operatorsTableWidget1;
+    TableWidget* const symbols = m_ui.symbolsTableWidget1;
+    for (TableWidget* table : {functions, operators, symbols})
+    {
+        m_ui.verticalLayout_2->removeWidget(table);
+        table->setMinimumWidth(0);
+        table->setMaximumSize(QWIDGETSIZE_MAX, heightForRows(*table, kReferenceRows));
+        table->horizontalHeader()->setStretchLastSection(true);
+    }
+    referenceLayout->addWidget(functions, 0, 0);
+    referenceLayout->addWidget(operators, 0, 1);
+    referenceLayout->addWidget(symbols, 1, 0, 1, 2);
+    for (TableWidget* table : {m_ui.functionsTableWidget2, m_ui.operatorsTableWidget2, m_ui.symbolsTableWidget2,
+                               m_ui.functionsTableWidget3, m_ui.operatorsTableWidget3, m_ui.symbolsTableWidget3,
+                               m_ui.functionsTableWidget4, m_ui.operatorsTableWidget4, m_ui.symbolsTableWidget4})
+    {
+        table->hide();
+    }
+    m_ui.verticalLayout->insertWidget(m_ui.verticalLayout->indexOf(m_ui.horizontalLayout_2) + 1, reference);
+
+    // The Settings group's row of sizes and formats wraps: the colour space and the format on a row of their own, each
+    // beside its label, the format under the colour space where a font draws the two wider than the column.
+    if (auto* settings = qobject_cast<QBoxLayout*>(m_ui.groupBox->layout()))
+    {
+        auto* formats = new an::ui::AnSideBySideLayout();
+        formats->setObjectName(QStringLiteral("formatsLayout"));
+        settings->insertLayout(settings->indexOf(m_ui.horizontalLayout_10) + 1, formats);
+        for (const auto& [label, selector] : std::initializer_list<std::pair<QWidget*, QWidget*>>{
+                 {m_ui.label_6, m_ui.colorSpaceSelector}, {m_ui.label_8, m_ui.colorFormatSelector}})
+        {
+            auto* labelled = new QHBoxLayout();
+            formats->addLayout(labelled);
+            for (QWidget* widget : {label, selector})
+            {
+                m_ui.horizontalLayout_10->removeWidget(widget);
+                labelled->addWidget(widget);
+            }
+        }
+        formats->addStretch(1);
+    }
+    // The three options of the run side by side where the column holds them, one under another where a font draws them
+    // wider.
+    an::ui::standSideBySideWhereItFits(*m_ui.horizontalLayout_6);
+}
 
 void PixelMathProcess::on_useSingleRGBKExpression_clicked(Qt::CheckState state)
 {
@@ -897,11 +1042,13 @@ void PixelMathProcess::executePixelMath()
     {
         InPlaceRunRequest request;
         request.words = runWords(*m_image_view_control);
-        request.stepName = kPixelMathStepName;
+        request.stepName = historyStepName();
         request.stepDescription = std::string();
         request.operation = runOnce;
         request.reads = pixelMathImagesRead(asked, images);
+        request.stop = beginRunStop();
         request.inFlight = beginRunInFlight();
+        request.process = this;
         request.admissionHook = admissionHook();
         runInPlace(*m_image_view_control, std::move(request), done);
         return;
@@ -929,7 +1076,9 @@ void PixelMathProcess::executePixelMath()
     request.readDemosaiced = m_image_view_control->isSequence() && m_image_view_control->isSequenceAutodebayerEnabled();
     request.showDemosaiced = false;
     request.reads = pixelMathImagesRead(asked, images);
+    request.stop = beginRunStop();
     request.inFlight = beginRunInFlight();
+    request.process = this;
     request.admissionHook = admissionHook();
     runToNewViews(*m_image_view_control, std::move(request), done);
 }

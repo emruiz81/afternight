@@ -27,6 +27,7 @@ python build/scripts/tools/check_budgets.py check
 python build/scripts/tools/check_build_graph.py
 python build/scripts/tools/check_header_architecture.py
 python build/scripts/tools/check_public_api.py
+python build/scripts/tools/check_public_api.py --binaries bin/<toolchain>/<configuration>
 python build/scripts/tools/check_installer_payload.py
 python build/scripts/tools/render_installer_artwork.py --check
 python build/scripts/tools/check_deployed_runtimes.py --binaries bin/<toolchain>/<configuration>
@@ -41,19 +42,26 @@ python build/scripts/tools/check_dependency_provenance.py
 python build/scripts/tools/check_safety_register.py
 python build/scripts/tools/check_license_headers.py
 python build/scripts/tools/check_markdown_links.py
+python build/scripts/tools/check_case_references.py
+python build/scripts/tools/check_signoff.py
+python build/scripts/tools/panel_kinds_reference.py --check
 python build/scripts/tools/generate_skimage_goldens.py check
 python build/scripts/tools/check_consumer_state.py
 python build/scripts/tools/check_consumer_layering.py
 python build/scripts/tools/consumer_targets.py check
 python build/scripts/tools/product_measurement.py check
+python build/scripts/tools/check_shell_capabilities.py --require-shell observatory
 ```
 
-Every check in that list but three answers from a checkout alone. `check_build_graph.py` and
+Every check in that list but four answers from a checkout alone. `check_build_graph.py` and
 `consumer_targets.py` read the projects `01-create_project_files` generates, and refuse to answer when no
 generated tree is newer than the Premake definitions, the target registry and `isolated_sources.txt`.
 `check_deployed_runtimes.py` answers from a built and deployed tree instead, so it is run once per configuration
 after the deployment step and its counts are recorded; a directory that was never deployed is reported rather than
-read as clean.
+read as clean. `check_public_api.py --binaries` reads a built tree too: what the engine's libraries export against
+what its headers declare exported, in both directions, through an `llvm-readobj` - `--binary-tool <path>` names
+one that is not on `PATH`, as Ubuntu's versioned `llvm-readobj-<major>` is not. Run it after a change to a
+published header; a declaration no symbol backs is a link error only in the first program outside the engine.
 
 `check_budgets.py check` measures compile time with a C++ compiler and compares it with the host's recorded
 baselines, so on a machine with none on `PATH` - this Windows host among them - it needs both
@@ -67,7 +75,15 @@ and Python - to its licence header: an `SPDX-License-Identifier` line and an `SP
 its first line of code, stating `GPL-3.0-or-later`, or `Apache-2.0` on the extension protocol boundary, or the
 licence a derived file's upstream grants. `--apply` inserts the header a file lacks and changes nothing else in it.
 `check_markdown_links.py` reads every link of the developer documents - `docs/dev/`, the contributor guides, the
-README and the repository's other root documents - and fails the one that leads to no file.
+README and the repository's other root documents - and fails the one that leads to no file; `check_case_references.py`
+reads the same documents and fails a test case one names in a code span - `Suite.Case` - that its suite does not
+declare. `check_signoff.py` reads
+every commit of `origin/main..HEAD` (`--range` names another) and fails the one whose message holds no
+`Signed-off-by` line of its author and that no later commit of its author signs off; a pull request runs it over its
+own commits (`.github/workflows/signoff.yml`). `panel_kinds_reference.py --check` fails
+`docs/dev/EXTENSION_PANEL_KINDS.md` when it is not what `Test_ControlsExtensionSeam/data/PanelKinds.txt` generates: a
+change to the record writes the page again with `--write` in the same diff, and the documentation workflow runs the
+check on every pull request.
 
 Run the Python test file paired with every changed script under `build/scripts/tools/`, and with every script
 that imports one. Run clang-format on changed C/C++
@@ -90,7 +106,7 @@ meant to agree; record that they did.
 
 ## Windows validation
 
-Generate projects and install dependencies through the numbered MSVC scripts before using the
+Generate projects and install dependencies through the numbered Windows scripts before using the
 target-select command. A dependency added since the last run needs `02-install_msvc_deps.bat`
 again: the engine's vector kernels compile against the `highway[contrib]` port, and a tree
 without it fails to compile one translation unit rather than quietly building a slower engine. Then run both
@@ -102,7 +118,8 @@ build\scripts\msvc\build_afternightengine.bat debug --with-tests
 ```
 
 With `AFTERNIGHT_TEST_STORAGE_ROOT` set to a unique temporary directory outside the production
-AfterNight tree, run these from both `bin\msvc\release` and `bin\msvc\debug` as applicable:
+AfterNight tree, run these from both `bin\clang-cl\release` and `bin\clang-cl\debug` as applicable (`bin\msvc\...` when
+`AFTERNIGHT_TOOLCHAIN=msvc` built the Microsoft compiler's tree):
 
 ```text
 Test_EngineCore.exe
@@ -123,11 +140,19 @@ Test_EnginePublicHeaders.exe
 Test_EngineConsumerProbes.exe
 Test_EngineLibraryParity.exe
 Test_EnginePythonAdapter.exe
-Test_EngineGmicAdapter.exe
 ```
 
 Run affected benchmark suites and the runner's dry-run in Release. Record the compiler version,
 configuration, suite counts, checker results and benchmark bundle with the change.
+
+The cases that hold that text fits - `SmallWindow.*`, `DisplaySizes.*`, `FullPages.*`, `Scaling.*`, the clipping halves
+of `WindowLook.*` and `PageLayout.*`, the `NoControlIsClipped` cases - skip under the suites' platform on this host,
+whose box font is no font a person sees, and Linux asserts them under `offscreen`. Run them under the native platform
+after a change to what a window, a page or the readout holds, and at each gate, and record the counts:
+
+```text
+build\scripts\msvc\run_tests.bat release --native-look
+```
 
 ### The functional conformance campaign
 
@@ -158,13 +183,13 @@ evidence names which of the local fixtures those are. The paths are host-local a
 here or in the registry, for the reason a skip is never registered either: an environmental fact
 belongs to the session, and what the campaign owes is to say which cases it cost.
 
-### The optional adapters' two configurations
+### The optional adapter's two configurations
 
-An optional adapter has to be validated in both of the configurations it claims to have, because the
-absent one is a code path rather than an absence. The default build links the library the adapter
-adapts; `AFTERNIGHT_PYTHON=0` and `AFTERNIGHT_GMIC=0` regenerate the project tree without one of
-them, and that adapter then reports itself absent and refuses every call by name. A change that
-touches an adapter runs its suite in both.
+The optional adapter has to be validated in both of the configurations it claims to have, because the
+absent one is a code path rather than an absence. The default build links the Python runtime the
+adapter adapts; `AFTERNIGHT_PYTHON=0` regenerates the project tree without it, and the adapter then
+reports itself absent and refuses every call by name. A change that touches the adapter runs its
+suite in both.
 
 ```text
 set AFTERNIGHT_PYTHON=0
@@ -176,11 +201,6 @@ build\scripts\msvc\01-create_project_files.bat
 build\scripts\msvc\build_afternightengine.bat release --with-tests
 Test_EnginePythonAdapter.exe
 ```
-
-The G'MIC adapter is the same two runs with its own switch and its own suite, `AFTERNIGHT_GMIC=0`
-and `Test_EngineGmicAdapter.exe`. It needs no installation to be stated, unlike the Python one: the
-library carries its standard commands compiled into itself, so the enabled configuration's cases run
-wherever `cgmic` is deployed beside the engine, and only the absent-path case skips there.
 
 Both configurations pass with cases skipped rather than absent: the enabled build skips the
 absent-path cases and the disabled build skips the interpreter cases, and in each one the passing
@@ -248,7 +268,7 @@ in Chrome and Firefox:
 
 ```text
 set AFTERNIGHT_WRITE_REPORT_SAMPLES=<folder>
-bin\msvc\release\Test_ImageIntegration.exe --gtest_filter=ReportSamples.*:ReportChartSamples.*
+bin\clang-cl\release\Test_ImageIntegration.exe --gtest_filter=ReportSamples.*:ReportChartSamples.*
 set NODE_PATH=%TEMP%\afternight-guide-render\node_modules
 node build/scripts/render_integration_report.cjs --samples <folder> --shots <folder>
 ```
@@ -282,8 +302,7 @@ commands are:
 Set `AFTERNIGHT_TEST_STORAGE_ROOT` to a unique `mktemp -d` directory, put
 `bin/clang/<configuration>` first in `LD_LIBRARY_PATH`, and run the same direct suites from
 each applicable configuration. The adapter configurations are the same two, with
-`AFTERNIGHT_PYTHON=0 ./build/scripts/linux/01-create_project_files.sh` and
-`AFTERNIGHT_GMIC=0 ./build/scripts/linux/01-create_project_files.sh` regenerating the disabled ones;
+`AFTERNIGHT_PYTHON=0 ./build/scripts/linux/01-create_project_files.sh` regenerating the disabled one;
 the touch-between-configurations caveat applies to the GNU Make front end for the same reason. Also
 run this first-call case in a process of its own and reject an empty filter:
 
@@ -316,6 +335,23 @@ names what CPython, NumPy, pybind11 and PySide6 keep past a finalized interprete
 AfterNight's. It does not print the suppressions it used: an extension host the suites start inherits the
 options, and the cases read the host's output.
 
+On Windows the address configuration is the Microsoft compiler's instrumented build, the one the matrix's Windows
+rows were proved with. The generation instruments `build/vs2026-msvc` alone; while `AFTERNIGHT_SANITIZE` is set the
+scripts build that tree into `bin\msvc\<config>` whatever `AFTERNIGHT_TOOLCHAIN` names, and the runner reads it and
+finds the sanitizer's runtime in the Microsoft toolset:
+
+```text
+set AFTERNIGHT_SANITIZE=address
+build\scripts\msvc\01-create_project_files.bat
+build\scripts\msvc\04a-deploy_deps_release.bat
+build\scripts\msvc\build_afternightengine.bat release --with-tests
+python build\scripts\tools\run_sanitizer_campaign.py --configuration address
+```
+
+`05a` and `09a` build the product's libraries and suites into the same tree. clang-cl's tree is never instrumented,
+so its build stays as it was; clearing the switch and running `01` again returns the Microsoft compiler's tree to its
+ordinary generation.
+
 ThreadSanitizer is a second generation of the same tree:
 
 ```text
@@ -330,9 +366,9 @@ build the matching instrumented oneTBB with `build/scripts/linux/build_tsan_onet
 output directory first in `LD_LIBRARY_PATH`: the runner refuses every thread row without one, because
 a sanitizer proves a happens-before edge by watching the code that establishes it and this engine's
 edges are established inside that library. `Test_EngineCore` is skipped in that configuration because it
-replaces global allocation functions and must still contain no thread-starting code, and the two
-adapter suites and the library-parity suite are skipped because their concurrency crosses into
-CPython, G'MIC and OpenCV, none of which is instrumented here. The matrix at
+replaces global allocation functions and must still contain no thread-starting code, and the
+adapter's suite and the library-parity suite are skipped because their concurrency crosses into
+CPython and OpenCV, neither of which is instrumented here. The matrix at
 `build/scripts/tools/sanitizer_matrix.txt` states every row and every reason, and
 `run_sanitizer_campaign.py --check` fails a suite that has left it.
 

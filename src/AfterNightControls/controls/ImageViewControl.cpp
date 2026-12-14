@@ -9,6 +9,7 @@
 #include "ImageZoomAndPanController.h"
 #include "ToolbarOverflowLayout.h"
 #include "controls/ImageViewCompanions.h"
+#include "controls/ViewShapes.h"
 #include "controls/ImageViewFiles.h"
 #include "widgets/ImageViewWidget.h"
 #include "widgets/ImagePreviewWidget.h"
@@ -30,6 +31,7 @@
 
 #include "controls/AutostretchSettingsControl.h"
 #include "controls/StaticPreviewCacheLimits.h"
+#include "controls/ViewProcessingNotice.h"
 #include "controls/annotation/AnnotationSettings.h"
 
 #include <AfterNightConsumerRuntime/EngineSession.h>
@@ -66,6 +68,7 @@
 #include <QTimer>
 #include <QToolButton>
 #include <QThreadPool>
+#include <QUuid>
 #include <verdigris/wobjectimpl.h>
 
 #include <algorithm>
@@ -469,6 +472,24 @@ void hideDefaultToolbarExtensionButton(QToolBar* toolbar, const QIcon& fallbackI
         extensionButton->setAttribute(Qt::WA_TransparentForMouseEvents, true);
         extensionButton->hide();
     }
+}
+
+/// Whether the toolbar's own layout finds no room for every entry it shows: laid out again, it shows its extension
+/// button. The button is hidden first, so that showing it is this layout's answer.
+[[nodiscard]] bool toolbarLayoutRunsOutOfRoom(QToolBar* toolbar)
+{
+    auto* extensionButton =
+        toolbar != nullptr
+            ? toolbar->findChild<QToolButton*>(QStringLiteral("qt_toolbar_ext_button"), Qt::FindDirectChildrenOnly)
+            : nullptr;
+    if (extensionButton == nullptr || toolbar->layout() == nullptr)
+    {
+        return false;
+    }
+    extensionButton->hide();
+    toolbar->layout()->invalidate();
+    toolbar->layout()->activate();
+    return extensionButton->isVisibleTo(toolbar);
 }
 
 // A toolbar action the overflow hides reads as disabled, whatever it was set to, so the overflow records each action's
@@ -1003,6 +1024,21 @@ struct ImageViewControl::Impl
 
     QToolBar* m_ToolBar = nullptr;
 
+    /// Where the toolbar is: the view's first row, or outside the view.
+    an::ui::ViewChromeMode m_ChromeMode = an::ui::ViewChromeMode::Embedded;
+
+    /// What a toolbar shows of the view, read again whenever a choice is offered or withdrawn.
+    an::ui::ViewChromeActions m_ChromeActions;
+
+    /// The notice of a run over the view, the widget that shows it, and the group that holds the toolbar's actions
+    /// disabled under it.
+    std::optional<an::ui::ProcessingNotice> m_Notice;
+    an::ui::ViewProcessingNotice* m_NoticeOverlay = nullptr;
+    QActionGroup* m_NoticeActions = nullptr;
+
+    /// The processing lock's state the listeners were last told.
+    bool m_LockNotified = false;
+
     bool m_IsFloating = false;
 
     bool m_ShowAutostretchBanner = true;
@@ -1038,6 +1074,14 @@ struct ImageViewControl::Impl
     std::unique_ptr<ImageViewWidgetDisplayModule> m_DistortionMapDisplayModule;
     /// The catalogue annotations: the deep-sky objects and the bright stars, each a layer of the one overlay.
     std::unique_ptr<ImageViewWidgetDisplayModule> m_CatalogAnnotationDisplayModule;
+
+    /// The shapes an owner draws over the view, and the overlay that draws them.
+    struct OwnedShapes
+    {
+        std::shared_ptr<const an::ui::ViewShapes> shapes;
+        std::unique_ptr<ImageViewWidgetDisplayModule> overlay;
+    };
+    std::map<std::string, OwnedShapes> m_OwnedShapes;
 
     /// Draws the catalogue annotations' layers the menu checks while the astrometry overlays are shown, and nothing
     /// when neither is checked.
@@ -1283,8 +1327,13 @@ KDDockWidgets::QtWidgets::DockWidget* ImageViewControl::getDockWidget()
     {
         auto title = QString::fromUtf8(getUniqueName());
 
+        // The dock library tells its dock widgets apart by a name each keeps for good, and a saved layout names a
+        // view by it. It is the dock widget's own, never the view's title: a view is renamed, another may then take
+        // the name it had, and two dock widgets of one name are a layout the library refuses to write.
+        const QString dockName = QStringLiteral("an.view.") + QUuid::createUuid().toString(QUuid::WithoutBraces);
+
         KDDockWidgets::DockWidgetOptions options = KDDockWidgets::DockWidgetOption_DeleteOnClose;
-        m_DockWidget = new CustomDockWidget(title, options);
+        m_DockWidget = new CustomDockWidget(dockName, options);
         m_DockWidget->setWidget(this);
         m_DockWidget->setTitle(title);
 
@@ -1446,7 +1495,7 @@ void ImageViewControl::initialize(const std::string& uniqueName, const ViewContr
     {
         m_impl->m_ViewControlTextOverlay = new ViewControlTextOverlay();
         m_impl->m_ViewControlTextOverlay->move(15, 15);
-        m_impl->m_ViewControlTextOverlay->setText("AUTOSTRETCH", an::ui::imageViewOverlayAutostretchColor(darkMode));
+        m_impl->m_ViewControlTextOverlay->setText("AUTOSTRETCH", ViewOverlayTone::Preview);
         m_impl->m_ViewControlTextOverlay->setEnabled(false);
 
         m_impl->m_imageViewModeComboBox = new QComboBox();
@@ -1500,34 +1549,41 @@ void ImageViewControl::initialize(const std::string& uniqueName, const ViewContr
         // Astrometry overlay toggle (master switch)
         m_impl->m_AstrometryToggleAction =
             m_impl->m_ToolBar->addAction(iconManager->getIcon("star"), tr("Show Astrometry"));
+        m_impl->m_AstrometryToggleAction->setObjectName(QStringLiteral("astrometryOverlayAction"));
         m_impl->m_AstrometryToggleAction->setCheckable(true);
         m_impl->m_AstrometryToggleAction->setChecked(astrometryOverlayEnabled);
         m_impl->m_AstrometryToggleAction->setToolTip(tr("Toggle astrometry overlays on solved images (Ctrl+Shift+W)"));
 
         // Astrometry settings button with popup menu
         m_impl->m_AstrometrySettingsMenu = new QMenu(this);
+        m_impl->m_AstrometrySettingsMenu->setObjectName(QStringLiteral("astrometrySettingsMenu"));
 
         m_impl->m_AstrometryGridMenuAction = m_impl->m_AstrometrySettingsMenu->addAction(tr("Equatorial Grid\tCtrl+1"));
+        m_impl->m_AstrometryGridMenuAction->setObjectName(QStringLiteral("astrometryGridAction"));
         m_impl->m_AstrometryGridMenuAction->setCheckable(true);
         m_impl->m_AstrometryGridMenuAction->setChecked(coordinateGridEnabled);
 
         m_impl->m_AstrometryAnnotationsMenuAction =
             m_impl->m_AstrometrySettingsMenu->addAction(tr("Deep-Sky Annotations\tCtrl+2"));
+        m_impl->m_AstrometryAnnotationsMenuAction->setObjectName(QStringLiteral("astrometryAnnotationsAction"));
         m_impl->m_AstrometryAnnotationsMenuAction->setCheckable(true);
         m_impl->m_AstrometryAnnotationsMenuAction->setChecked(catalogAnnotationsEnabled);
 
         m_impl->m_AstrometryStarLabelsMenuAction =
             m_impl->m_AstrometrySettingsMenu->addAction(tr("Star Labels\tCtrl+3"));
+        m_impl->m_AstrometryStarLabelsMenuAction->setObjectName(QStringLiteral("astrometryStarLabelsAction"));
         m_impl->m_AstrometryStarLabelsMenuAction->setCheckable(true);
         m_impl->m_AstrometryStarLabelsMenuAction->setChecked(starLabelsEnabled);
 
         m_impl->m_AstrometrySipMenuAction =
             m_impl->m_AstrometrySettingsMenu->addAction(tr("SIP Distortion Map\tCtrl+5"));
+        m_impl->m_AstrometrySipMenuAction->setObjectName(QStringLiteral("astrometrySipMapAction"));
         m_impl->m_AstrometrySipMenuAction->setCheckable(true);
         m_impl->m_AstrometrySipMenuAction->setChecked(distortionMapEnabled);
 
         m_impl->m_AstrometryDetectedStarsMenuAction =
             m_impl->m_AstrometrySettingsMenu->addAction(tr("Detected Stars\tCtrl+4"));
+        m_impl->m_AstrometryDetectedStarsMenuAction->setObjectName(QStringLiteral("astrometryDetectedStarsAction"));
         m_impl->m_AstrometryDetectedStarsMenuAction->setCheckable(true);
         m_impl->m_AstrometryDetectedStarsMenuAction->setChecked(detectedStarsEnabled);
 
@@ -1652,7 +1708,7 @@ void ImageViewControl::initialize(const std::string& uniqueName, const ViewContr
     {
         m_impl->m_ViewControlTextOverlay = new ViewControlTextOverlay();
         m_impl->m_ViewControlTextOverlay->move(15, 15);
-        m_impl->m_ViewControlTextOverlay->setText("AUTOSTRETCH", an::ui::imageViewOverlayAutostretchColor(darkMode));
+        m_impl->m_ViewControlTextOverlay->setText("AUTOSTRETCH", ViewOverlayTone::Preview);
         m_impl->m_ViewControlTextOverlay->setEnabled(false);
 
         m_impl->m_chkCalibrationPreview = new QCheckBox(tr("Calibrated"));
@@ -1711,25 +1767,21 @@ void ImageViewControl::initialize(const std::string& uniqueName, const ViewContr
     m_impl->m_NoImagePreviewWidget = new NoImagePreviewWidget(nullptr);
 
     m_impl->m_ScrollArea = new ImageViewScrollArea();
+    // The image in it is what the keyboard reaches; the area scrolls it.
+    m_impl->m_ScrollArea->setFocusPolicy(Qt::NoFocus);
 
     m_impl->m_ScrollArea->setViewControl(this);
 
-    if (m_impl->m_ViewControlMode == ViewControlMode::st_preview)
-    {
-        m_impl->m_CanvasLayout->addWidget(m_impl->m_ToolBar);
-    }
-    else
-    {
-        m_impl->m_CanvasLayout->setMenuBar(m_impl->m_ToolBar);
-    }
     m_impl->m_CanvasLayout->addWidget(m_impl->m_ScrollArea);
     m_impl->m_CanvasLayout->addWidget(m_impl->m_NoImagePreviewWidget);
 
     m_impl->m_CanvasLayout->setContentsMargins(QMargins(0, 0, 0, 0));
     m_impl->m_CanvasLayout->setSpacing(0);
+    placeToolbar();
 
     m_impl->m_ImageViewWidget = new ImageViewWidget(this);
     m_impl->m_ImageViewWidget->installEventFilter(this);
+    m_impl->m_ImageViewWidget->setAccessibleName(QString::fromUtf8(m_impl->m_UniqueName));
     m_impl->m_ImageViewWidget->setBackgroundRole(QPalette::Base);
     m_impl->m_ImageViewWidget->enablePerformanceMode(m_impl->m_ViewControlMode == ViewControlMode::rt_preview);
 
@@ -1777,14 +1829,14 @@ void ImageViewControl::initialize(const std::string& uniqueName, const ViewContr
         m_impl->showAnnotationChoices();
         m_impl->showCatalogAnnotations(astrometryOverlayEnabled, catalogAnnotationsEnabled, starLabelsEnabled);
     }
-    const auto persistBoolSetting = [this](const QString& key, const bool enabled) {
+    const auto persistBoolSetting = [](const QString& key, const bool enabled) {
         if (auto* persistence = an::ui::appContext()->getGlobalSettings())
         {
             persistence->upsert(key, enabled ? QStringLiteral("1") : QStringLiteral("0"));
         }
     };
 
-    const auto persistStringSetting = [this](const QString& key, const QString& value) {
+    const auto persistStringSetting = [](const QString& key, const QString& value) {
         if (auto* persistence = an::ui::appContext()->getGlobalSettings())
         {
             persistence->upsert(key, value);
@@ -1794,43 +1846,41 @@ void ImageViewControl::initialize(const std::string& uniqueName, const ViewContr
     // Astrometry master toggle
     if (m_impl->m_AstrometryToggleAction)
     {
-        QObject::connect(m_impl->m_AstrometryToggleAction, &QAction::toggled, this,
-                         [this, persistBoolSetting](bool enabled) {
-                             if (m_impl->m_AstrometrySettingsAction)
-                             {
-                                 m_impl->m_AstrometrySettingsAction->setEnabled(enabled);
-                             }
+        QObject::connect(m_impl->m_AstrometryToggleAction, &QAction::toggled, this, [this](bool enabled) {
+            if (m_impl->m_AstrometrySettingsAction)
+            {
+                m_impl->m_AstrometrySettingsAction->setEnabled(enabled);
+            }
 
-                             const bool gridChecked =
-                                 m_impl->m_AstrometryGridMenuAction && m_impl->m_AstrometryGridMenuAction->isChecked();
-                             const bool annotationsChecked = m_impl->m_AstrometryAnnotationsMenuAction &&
-                                                             m_impl->m_AstrometryAnnotationsMenuAction->isChecked();
-                             const bool starLabelsChecked = m_impl->m_AstrometryStarLabelsMenuAction &&
-                                                            m_impl->m_AstrometryStarLabelsMenuAction->isChecked();
-                             const bool sipChecked =
-                                 m_impl->m_AstrometrySipMenuAction && m_impl->m_AstrometrySipMenuAction->isChecked();
-                             const bool starsChecked = m_impl->m_AstrometryDetectedStarsMenuAction &&
-                                                       m_impl->m_AstrometryDetectedStarsMenuAction->isChecked();
+            const bool gridChecked =
+                m_impl->m_AstrometryGridMenuAction && m_impl->m_AstrometryGridMenuAction->isChecked();
+            const bool annotationsChecked =
+                m_impl->m_AstrometryAnnotationsMenuAction && m_impl->m_AstrometryAnnotationsMenuAction->isChecked();
+            const bool starLabelsChecked =
+                m_impl->m_AstrometryStarLabelsMenuAction && m_impl->m_AstrometryStarLabelsMenuAction->isChecked();
+            const bool sipChecked = m_impl->m_AstrometrySipMenuAction && m_impl->m_AstrometrySipMenuAction->isChecked();
+            const bool starsChecked =
+                m_impl->m_AstrometryDetectedStarsMenuAction && m_impl->m_AstrometryDetectedStarsMenuAction->isChecked();
 
-                             if (m_impl->m_CoordinateGridDisplayModule)
-                             {
-                                 m_impl->m_CoordinateGridDisplayModule->enableDisplayModule(enabled && gridChecked);
-                             }
-                             if (m_impl->m_DistortionMapDisplayModule)
-                             {
-                                 m_impl->m_DistortionMapDisplayModule->enableDisplayModule(enabled && sipChecked);
-                             }
-                             m_impl->showCatalogAnnotations(enabled, annotationsChecked, starLabelsChecked);
-                             if (m_impl->m_AstrometryStarDisplayModule)
-                             {
-                                 m_impl->m_AstrometryStarDisplayModule->enableDisplayModule(enabled && starsChecked);
-                             }
-                             // Master toggle state intentionally not persisted; starts unchecked per session.
-                             if (m_impl->m_ImageViewWidget)
-                             {
-                                 m_impl->m_ImageViewWidget->update();
-                             }
-                         });
+            if (m_impl->m_CoordinateGridDisplayModule)
+            {
+                m_impl->m_CoordinateGridDisplayModule->enableDisplayModule(enabled && gridChecked);
+            }
+            if (m_impl->m_DistortionMapDisplayModule)
+            {
+                m_impl->m_DistortionMapDisplayModule->enableDisplayModule(enabled && sipChecked);
+            }
+            m_impl->showCatalogAnnotations(enabled, annotationsChecked, starLabelsChecked);
+            if (m_impl->m_AstrometryStarDisplayModule)
+            {
+                m_impl->m_AstrometryStarDisplayModule->enableDisplayModule(enabled && starsChecked);
+            }
+            // Master toggle state intentionally not persisted; starts unchecked per session.
+            if (m_impl->m_ImageViewWidget)
+            {
+                m_impl->m_ImageViewWidget->update();
+            }
+        });
     }
 
     // Astrometry settings button opens popup menu
@@ -2021,6 +2071,7 @@ void ImageViewControl::initialize(const std::string& uniqueName, const ViewContr
     {
         customToolBar->refreshOverflow();
     }
+    refreshChromeActions();
 
     if (m_impl->m_ViewControlMode == ViewControlMode::st_preview)
     {
@@ -2936,6 +2987,13 @@ void ImageViewControl::setUniqueName(const std::string& name)
         }
 
         setWindowTitle(title);
+        // Assistive technology names the picture by its image, a preview as one.
+        if (m_impl->m_ImageViewWidget != nullptr)
+        {
+            const QString name = QString::fromUtf8(m_impl->m_UniqueName);
+            m_impl->m_ImageViewWidget->setAccessibleName(
+                m_impl->m_ViewControlMode == ViewControlMode::rt_preview ? tr("Preview of %1").arg(name) : name);
+        }
 
         if (m_DockWidget)
         {
@@ -2967,6 +3025,41 @@ std::string ImageViewControl::getFileName() const
 std::shared_ptr<const an::ui::ViewOverlayStars> ImageViewControl::overlayStars() const
 {
     return m_impl->m_OverlayStars;
+}
+
+void ImageViewControl::setOwnedShapes(const std::string& owner, std::shared_ptr<const an::ui::ViewShapes> shapes)
+{
+    if (!shapes || shapes->shapes.empty())
+    {
+        if (m_impl->m_OwnedShapes.erase(owner) > 0u && m_impl->m_ImageViewWidget != nullptr)
+        {
+            m_impl->m_ImageViewWidget->update();
+        }
+        return;
+    }
+    Impl::OwnedShapes& owned = m_impl->m_OwnedShapes[owner];
+    if (!owned.overlay)
+    {
+        owned.overlay = an::ui::createShapeOverlay(*this);
+        if (!owned.overlay)
+        {
+            m_impl->m_OwnedShapes.erase(owner);
+            return;
+        }
+        owned.overlay->attachToViewWidget(m_impl->m_ImageViewWidget);
+    }
+    owned.shapes = shapes;
+    an::ui::setShapeOverlayShapes(*owned.overlay, std::move(shapes));
+    if (m_impl->m_ImageViewWidget != nullptr)
+    {
+        m_impl->m_ImageViewWidget->update();
+    }
+}
+
+std::shared_ptr<const an::ui::ViewShapes> ImageViewControl::ownedShapes(const std::string& owner) const
+{
+    const auto found = m_impl->m_OwnedShapes.find(owner);
+    return found != m_impl->m_OwnedShapes.end() ? found->second.shapes : nullptr;
 }
 
 const std::optional<an::WcsSolution>& ImageViewControl::imageSolution() const
@@ -3148,6 +3241,7 @@ void ImageViewControl::setPresentationChoicesOffered(const bool offered)
     {
         customToolBar->refreshOverflow();
     }
+    refreshChromeActions();
 }
 
 void ImageViewControl::showPreviewStatistics(const std::optional<an::ui::ViewImageStatistics>& statistics)
@@ -3526,7 +3620,11 @@ void ImageViewControl::setPreviewContentVisible(const bool hasContent)
     // All current callers run on the main thread (directly or via Qt::QueuedConnection
     // callbacks).  The macro handles the rare future path where this might be called
     // from a worker without requiring further changes at all call sites.
-    SAFE_INVOKE_METHOD_IN_GUI_THREAD_BLOCK(m_impl->m_ToolBar, setVisible, hasContent || preserveToolbarWhenEmpty);
+    // A toolbar outside the view is no row of it, and stays hidden.
+    if (m_impl->m_ChromeMode == an::ui::ViewChromeMode::Embedded)
+    {
+        SAFE_INVOKE_METHOD_IN_GUI_THREAD_BLOCK(m_impl->m_ToolBar, setVisible, hasContent || preserveToolbarWhenEmpty);
+    }
     SAFE_INVOKE_METHOD_IN_GUI_THREAD_BLOCK(m_impl->m_ScrollArea, setVisible, hasContent);
     SAFE_INVOKE_METHOD_IN_GUI_THREAD_BLOCK(m_impl->m_NoImagePreviewWidget, setVisible, !hasContent);
 }
@@ -4207,12 +4305,18 @@ void ImageViewControl::zoomAndCenterOn(int x, int y, float scaleFactor)
     m_impl->m_ImageViewWidget->scaleImageView(scaleFactor, true);
     const double actualScaleFactor = m_impl->m_ImageViewWidget->getCurrentScaleFactor();
 
-    auto scrollArea = m_impl->m_ScrollArea->rect();
-    int offsetx = static_cast<int>(std::lround(x * actualScaleFactor - scrollArea.center().x()));
-    int offsety = static_cast<int>(std::lround(y * actualScaleFactor - scrollArea.center().y()));
-
-    m_impl->m_ScrollArea->horizontalScrollBar()->setValue(offsetx);
-    m_impl->m_ScrollArea->verticalScrollBar()->setValue(offsety);
+    // The point is put at the middle of what the view shows: its viewport, inside the scroll bars and the frame. A zoom
+    // that makes the scroll bars appear or go changes the viewport on the next turn of the event loop, so the point is
+    // centred again then.
+    const auto centre = [this, x, y, actualScaleFactor]() {
+        const QPointF middle = QRectF(m_impl->m_ScrollArea->viewport()->rect()).center();
+        m_impl->m_ScrollArea->horizontalScrollBar()->setValue(
+            static_cast<int>(std::lround(x * actualScaleFactor - middle.x())));
+        m_impl->m_ScrollArea->verticalScrollBar()->setValue(
+            static_cast<int>(std::lround(y * actualScaleFactor - middle.y())));
+    };
+    centre();
+    QMetaObject::invokeMethod(this, centre, Qt::QueuedConnection);
 }
 
 float ImageViewControl::getCurrentZoom()
@@ -4512,31 +4616,29 @@ void ImageViewControl::setRTPreviewShowOriginalLabel(bool val)
 {
     if (m_impl->m_ViewControlMode == ViewControlMode::rt_preview)
     {
-        const bool darkMode = resolveDarkMode(palette());
-        const QColor originalColor = an::ui::imageViewOverlayOriginalColor(darkMode);
-        const QColor previewColor = an::ui::imageViewOverlayAutostretchColor(darkMode);
         m_impl->m_RTPreviewShowOriginalLabelEnabled = val;
 
         if (val)
         {
             if (!m_impl->m_AlternateRTPreviewLabel2.isEmpty())
             {
-                m_impl->m_ViewControlTextOverlay->setText(m_impl->m_AlternateRTPreviewLabel2, originalColor);
+                m_impl->m_ViewControlTextOverlay->setText(m_impl->m_AlternateRTPreviewLabel2,
+                                                          ViewOverlayTone::Original);
             }
             else
             {
-                m_impl->m_ViewControlTextOverlay->setText(RT_PREVIEW_SHOW_ORIGINAL_LABEL, originalColor);
+                m_impl->m_ViewControlTextOverlay->setText(RT_PREVIEW_SHOW_ORIGINAL_LABEL, ViewOverlayTone::Original);
             }
         }
         else
         {
             if (!m_impl->m_AlternateRTPreviewLabel1.isEmpty())
             {
-                m_impl->m_ViewControlTextOverlay->setText(m_impl->m_AlternateRTPreviewLabel1, previewColor);
+                m_impl->m_ViewControlTextOverlay->setText(m_impl->m_AlternateRTPreviewLabel1, ViewOverlayTone::Preview);
             }
             else
             {
-                m_impl->m_ViewControlTextOverlay->setText(RT_PREVIEW_SHOW_PREVIEW_LABEL, previewColor);
+                m_impl->m_ViewControlTextOverlay->setText(RT_PREVIEW_SHOW_PREVIEW_LABEL, ViewOverlayTone::Preview);
             }
         }
 
@@ -4592,8 +4694,7 @@ void ImageViewControl::updateAutostretchBannerText()
         return;
     }
 
-    const bool darkMode = resolveDarkMode(palette());
-    m_impl->m_ViewControlTextOverlay->setText("AUTOSTRETCH", an::ui::imageViewOverlayAutostretchColor(darkMode));
+    m_impl->m_ViewControlTextOverlay->setText("AUTOSTRETCH", ViewOverlayTone::Preview);
     m_impl->layoutStaticPreviewStatsOverlay();
 }
 
@@ -4635,6 +4736,7 @@ void ImageViewControl::enableRTPreviewAutostretchControls(bool enabled)
         {
             customToolBar->refreshOverflow();
         }
+        refreshChromeActions();
 
         return;
     }
@@ -4721,6 +4823,7 @@ void ImageViewControl::enableRTPreviewAutostretchControls(bool enabled)
     {
         customToolBar->refreshOverflow();
     }
+    refreshChromeActions();
 }
 
 void ImageViewControl::setShowAutostretchBanner(bool show)
@@ -5002,6 +5105,7 @@ bool ImageViewControl::tryRequestLockForProcessing()
     {
         return false;
     }
+    scheduleProcessingLockNotification();
 
     if (isSequence() && m_impl->m_SequencePlayer)
     {
@@ -5028,6 +5132,7 @@ bool ImageViewControl::isLockedForProcessing()
 void ImageViewControl::releaseLockForProcessing()
 {
     m_impl->m_IsLockedForProcessing.store(false, std::memory_order_release);
+    scheduleProcessingLockNotification();
 
     if (isSequence() && m_impl->m_SequencePlayer)
     {
@@ -5041,6 +5146,265 @@ void ImageViewControl::releaseLockForProcessing()
         };
         SAFE_INVOKE_LAMBDA_IN_GUI_THREAD(this, release);
     }
+}
+
+void ImageViewControl::scheduleProcessingLockNotification()
+{
+    // The lock is taken on whichever thread starts a run; its listeners are told on the GUI thread, of the state the
+    // lock is in when they are told, so a notification that arrives after a later one tells nothing new.
+    QPointer<ImageViewControl> guard(this);
+    auto notify = [guard]() {
+        if (guard)
+        {
+            guard->notifyProcessingLockChanged();
+        }
+    };
+    SAFE_INVOKE_LAMBDA_IN_GUI_THREAD(this, notify);
+}
+
+void ImageViewControl::notifyProcessingLockChanged()
+{
+    const bool locked = m_impl->m_IsLockedForProcessing.load(std::memory_order_acquire);
+    if (locked == m_impl->m_LockNotified || m_impl->m_ControlIsClosing.load())
+    {
+        return;
+    }
+    m_impl->m_LockNotified = locked;
+
+    std::vector<ImageViewControlListener*> listenersCopy;
+    {
+        std::shared_lock lock(m_impl->m_listeners_mutex);
+        listenersCopy = m_impl->m_listeners;
+    }
+    for (ImageViewControlListener* listener : listenersCopy)
+    {
+        listener->onProcessingLockChanged(this, locked);
+    }
+}
+
+void ImageViewControl::setChromeMode(const an::ui::ViewChromeMode mode)
+{
+    if (m_impl->m_ChromeMode == mode)
+    {
+        return;
+    }
+    m_impl->m_ChromeMode = mode;
+    placeToolbar();
+}
+
+an::ui::ViewChromeMode ImageViewControl::chromeMode() const
+{
+    return m_impl->m_ChromeMode;
+}
+
+const an::ui::ViewChromeActions& ImageViewControl::chromeActions() const
+{
+    return m_impl->m_ChromeActions;
+}
+
+void ImageViewControl::placeToolbar()
+{
+    QToolBar* toolbar = m_impl->m_ToolBar;
+    QVBoxLayout* layout = m_impl->m_CanvasLayout;
+    if (toolbar == nullptr || layout == nullptr)
+    {
+        // Not initialized yet: initialize places it.
+        return;
+    }
+    auto* customToolBar = dynamic_cast<CustomToolBar*>(toolbar);
+    if (layout->menuBar() == toolbar)
+    {
+        layout->setMenuBar(nullptr);
+    }
+    layout->removeWidget(toolbar);
+
+    if (m_impl->m_ChromeMode == an::ui::ViewChromeMode::External)
+    {
+        // No row: the toolbar keeps the actions and choices it holds, hidden, and moves none of them out of sight,
+        // since the part showing them follows their own visibility.
+        if (customToolBar != nullptr)
+        {
+            customToolBar->setOverflowEnabled(false);
+        }
+        toolbar->hide();
+        return;
+    }
+
+    // The first row: a static preview's is the layout's first item, every other view's its menu bar.
+    if (m_impl->m_ViewControlMode == ViewControlMode::st_preview)
+    {
+        layout->insertWidget(0, toolbar);
+    }
+    else
+    {
+        layout->setMenuBar(toolbar);
+    }
+    if (customToolBar != nullptr)
+    {
+        customToolBar->setOverflowEnabled(true);
+    }
+    if (toolbar->testAttribute(Qt::WA_WState_ExplicitShowHide) && m_impl->m_ScrollArea != nullptr)
+    {
+        // Back from outside the view, where it was hidden: shown as `setPreviewContentVisible` shows the row - unless
+        // the canvas was hidden for having nothing to show, but always in a static preview. A widget never shown reads
+        // as hidden, so only a canvas hidden on purpose counts as hidden.
+        const QWidget* canvas = m_impl->m_ScrollArea;
+        const bool contentShown = !(canvas->testAttribute(Qt::WA_WState_ExplicitShowHide) && canvas->isHidden());
+        toolbar->setVisible(contentShown || m_impl->m_ViewControlMode == ViewControlMode::st_preview);
+    }
+}
+
+void ImageViewControl::refreshChromeActions()
+{
+    an::ui::ViewChromeActions actions;
+    actions.fit = m_impl->m_FitToWindowAction;
+    actions.zoomIn = m_impl->m_ZoomInAction;
+    actions.zoomOut = m_impl->m_ZoomOutAction;
+    actions.zoom100 = m_impl->m_Zoom100Action;
+    actions.maximize = m_impl->m_MaximizeAction;
+
+    // A choice that is a widget is offered while the view offers the presentation choices and, for the display mode
+    // of a real-time preview, once the preview offers its autostretch controls.
+    const bool presentation = m_impl->m_PresentationChoicesOffered;
+    actions.channel = presentation ? m_impl->m_imageViewChannelComboBox : nullptr;
+    const bool displayModeOffered =
+        m_impl->m_ViewControlMode != ViewControlMode::rt_preview ||
+        (m_impl->m_ImageViewModeComboBoxAction != nullptr && m_impl->m_ImageViewModeComboBoxAction->isVisible());
+    actions.displayMode = presentation && displayModeOffered ? m_impl->m_imageViewModeComboBox : nullptr;
+    actions.autostretchSettings = m_impl->m_AutostretchSettingsAction;
+
+    actions.undo = m_impl->m_UndoAction;
+    actions.redo = m_impl->m_RedoAction;
+    actions.history = m_impl->m_HistoryAction;
+
+    actions.statistics = m_impl->m_StatisticsAction;
+    actions.histogram = m_impl->m_HistogramAction;
+    actions.exif = m_impl->m_EXIFViewerAction;
+    actions.fitsHeader = m_impl->m_FITSViewerAction;
+    actions.summary = m_impl->m_ImageSummaryAction;
+
+    actions.showAstrometry = m_impl->m_AstrometryToggleAction;
+    actions.astrometryMenu = m_impl->m_AstrometrySettingsMenu;
+    actions.astrometrySettings = m_impl->m_AstrometrySettingsAction;
+    actions.astrometryInfo = m_impl->m_AstrometryInfoAction;
+    actions.annotate = m_impl->m_AnnotateImageToolbarAction;
+    actions.plateSolve = m_impl->m_PlateSolveToolbarAction;
+
+    actions.switchImage = m_impl->m_RTPreviewShowOriginalAction;
+    const bool previewAreaOffered =
+        m_impl->m_RTPreviewAreaAction != nullptr && m_impl->m_RTPreviewAreaAction->isVisible();
+    actions.previewArea = previewAreaOffered ? m_impl->m_chkRTPreviewArea : nullptr;
+    actions.takeSnapshot = m_impl->m_RTPreviewTakeSnapshotAction;
+    actions.statisticsOverlay = m_impl->m_StatsOverlayToggleAction;
+
+    if (actions == m_impl->m_ChromeActions)
+    {
+        return;
+    }
+    m_impl->m_ChromeActions = actions;
+
+    std::vector<ImageViewControlListener*> listenersCopy;
+    {
+        std::shared_lock lock(m_impl->m_listeners_mutex);
+        listenersCopy = m_impl->m_listeners;
+    }
+    for (ImageViewControlListener* listener : listenersCopy)
+    {
+        listener->onChromeActionsChanged(this);
+    }
+}
+
+void ImageViewControl::setProcessingNotice(const an::ui::ProcessingNotice& notice)
+{
+    CHECK_IF_CONTROL_IS_CLOSING;
+
+    if (m_impl->m_ScrollArea == nullptr)
+    {
+        return;
+    }
+
+    // The toolbar's actions are held disabled by a group: an action the view enables meanwhile is enabled when the
+    // group lets it go, one it disables stays disabled - each comes back as the view would have it.
+    if (m_impl->m_NoticeActions == nullptr)
+    {
+        m_impl->m_NoticeActions = new QActionGroup(this);
+        m_impl->m_NoticeActions->setExclusionPolicy(QActionGroup::ExclusionPolicy::None);
+    }
+    const an::ui::ViewChromeActions& actions = m_impl->m_ChromeActions;
+    for (QAction* action : {actions.fit,
+                            actions.zoomIn,
+                            actions.zoomOut,
+                            actions.zoom100,
+                            actions.maximize,
+                            actions.autostretchSettings,
+                            actions.undo,
+                            actions.redo,
+                            actions.history,
+                            actions.statistics,
+                            actions.histogram,
+                            actions.exif,
+                            actions.fitsHeader,
+                            actions.summary,
+                            actions.showAstrometry,
+                            actions.astrometrySettings,
+                            actions.astrometryInfo,
+                            actions.annotate,
+                            actions.plateSolve,
+                            actions.switchImage,
+                            actions.takeSnapshot,
+                            actions.statisticsOverlay})
+    {
+        if (action != nullptr && action->actionGroup() == nullptr)
+        {
+            m_impl->m_NoticeActions->addAction(action);
+        }
+    }
+    m_impl->m_NoticeActions->setEnabled(false);
+    // The choices that are widgets are the toolbar's children: a disabled toolbar disables them, and gives each back
+    // the state it holds of its own when it is enabled again.
+    if (m_impl->m_ToolBar != nullptr)
+    {
+        m_impl->m_ToolBar->setEnabled(false);
+    }
+
+    if (m_impl->m_NoticeOverlay == nullptr)
+    {
+        m_impl->m_NoticeOverlay = new an::ui::ViewProcessingNotice(m_impl->m_ScrollArea);
+    }
+    m_impl->m_NoticeOverlay->setNotice(notice);
+    m_impl->m_NoticeOverlay->setGeometry(m_impl->m_ScrollArea->rect());
+    m_impl->m_NoticeOverlay->show();
+    m_impl->m_NoticeOverlay->raise();
+    m_impl->m_Notice = notice;
+}
+
+void ImageViewControl::clearProcessingNotice()
+{
+    if (!m_impl->m_Notice.has_value())
+    {
+        return;
+    }
+    m_impl->m_Notice.reset();
+    if (m_impl->m_NoticeActions != nullptr)
+    {
+        m_impl->m_NoticeActions->setEnabled(true);
+        // The actions leave the group, so nothing of the notice is left on them.
+        delete m_impl->m_NoticeActions;
+        m_impl->m_NoticeActions = nullptr;
+    }
+    if (m_impl->m_ToolBar != nullptr)
+    {
+        m_impl->m_ToolBar->setEnabled(true);
+    }
+    if (m_impl->m_NoticeOverlay != nullptr)
+    {
+        m_impl->m_NoticeOverlay->hide();
+    }
+}
+
+bool ImageViewControl::hasProcessingNotice() const
+{
+    return m_impl->m_Notice.has_value();
 }
 
 void ImageViewControl::setRTPreviewTakeSnapshotActionEnabled(bool enabled)
@@ -5066,6 +5430,7 @@ void ImageViewControl::setRTPreviewAreaActionEnabled(bool enabled)
         {
             customToolBar->refreshOverflow();
         }
+        refreshChromeActions();
     }
 }
 
@@ -5395,6 +5760,7 @@ ImageViewControl::~ImageViewControl()
     m_impl->m_CoordinateGridDisplayModule.reset();
     m_impl->m_DistortionMapDisplayModule.reset();
     m_impl->m_CatalogAnnotationDisplayModule.reset();
+    m_impl->m_OwnedShapes.clear();
     m_impl->m_History.reset();
     if (m_impl->m_SequencePlayer)
     {
@@ -6079,10 +6445,10 @@ ViewControlTextOverlay::ViewControlTextOverlay(QWidget* parent, Qt::WindowFlags 
     this->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
 }
 
-void ViewControlTextOverlay::setText(const QString& text, const QColor& color)
+void ViewControlTextOverlay::setText(const QString& text, const ViewOverlayTone tone)
 {
     m_Text = text;
-    m_Color = color;
+    m_Tone = tone;
 
     const QFont bannerFont = an::ui::tokens().typography.heading1;
     QFontMetrics metrics(bannerFont);
@@ -6095,17 +6461,23 @@ void ViewControlTextOverlay::setText(const QString& text, const QColor& color)
     update();
 }
 
+QColor ViewControlTextOverlay::textColour() const
+{
+    const bool darkMode = an::ui::isDarkTheme();
+    return m_Tone == ViewOverlayTone::Original ? an::ui::imageViewOverlayOriginalColor(darkMode)
+                                               : an::ui::imageViewOverlayAutostretchColor(darkMode);
+}
+
 void ViewControlTextOverlay::paintEvent(QPaintEvent* ev)
 {
     QWidget::paintEvent(ev);
 
     QPainter painter(this);
-    const bool darkMode = an::ui::styling::isDarkPalette(palette());
-    painter.fillRect(rect(), an::ui::imageViewOverlayBackdropColor(darkMode));
+    painter.fillRect(rect(), an::ui::imageViewOverlayBackdropColor(an::ui::isDarkTheme()));
 
     QPen pen = painter.pen();
 
-    pen.setColor(m_Color);
+    pen.setColor(textColour());
     pen.setWidth(3);
     painter.setPen(pen);
 
@@ -6150,6 +6522,39 @@ void CustomToolBar::setOverflowIconColors(const QColor& normalColor, const QColo
 void CustomToolBar::refreshOverflow()
 {
     queueOverflowRefresh();
+}
+
+void CustomToolBar::setOverflowEnabled(const bool enabled)
+{
+    if (m_OverflowEnabled == enabled)
+    {
+        return;
+    }
+    m_OverflowEnabled = enabled;
+    if (enabled)
+    {
+        queueOverflowRefresh();
+        return;
+    }
+    // The actions the overflow hid are shown again, by their own action, and the overflow's button goes.
+    for (QAction* action : m_OverflowedActions)
+    {
+        if (action != nullptr && action->property(kOverflowHiddenProperty).toBool())
+        {
+            action->setProperty(kOverflowHiddenProperty, false);
+            action->setProperty(kOverflowWasEnabledProperty, QVariant());
+            action->setVisible(true);
+        }
+    }
+    m_OverflowedActions.clear();
+    if (m_OverflowMenu != nullptr)
+    {
+        m_OverflowMenu->clear();
+    }
+    if (m_OverflowAction != nullptr)
+    {
+        m_OverflowAction->setVisible(false);
+    }
 }
 
 void CustomToolBar::resizeEvent(QResizeEvent* event)
@@ -6245,7 +6650,7 @@ void CustomToolBar::queueOverflowRefresh()
 
 void CustomToolBar::updateOverflowLayout()
 {
-    if (m_UpdatingOverflowLayout || !m_OverflowButton || !m_OverflowMenu || !m_OverflowAction)
+    if (!m_OverflowEnabled || m_UpdatingOverflowLayout || !m_OverflowButton || !m_OverflowMenu || !m_OverflowAction)
     {
         return;
     }
@@ -6328,35 +6733,48 @@ void CustomToolBar::updateOverflowLayout()
     const int availableWidth = (std::max)(0, contentsRect().width());
     const int overflowButtonWidth = resolveToolbarActionWidth(this, m_OverflowAction, m_OverflowButton);
 
+    const int count = static_cast<int>(candidates.size());
     int overflowIndex = an::ui::controls::firstOverflowIndex(widths, availableWidth, overflowButtonWidth);
     if (overflowIndex < 0)
     {
-        m_OverflowAction->setVisible(false);
-        m_OverflowButton->setVisible(false);
-        m_OverflowMenu->clear();
-        m_UpdatingOverflowLayout = false;
-        return;
+        overflowIndex = count;
     }
 
-    while (overflowIndex > 0 && candidates[overflowIndex - 1].action->isSeparator())
+    // The toolbar's own layout has the last word: it measures the entries with margins and spacing of its own, and
+    // where it finds no room for one it hides it behind its extension button, which the overflow button stands in for
+    // and which takes no click. So while the layout runs out of room, one more entry goes into the menu.
+    int hiddenFrom = count;
+    while (true)
     {
-        --overflowIndex;
+        while (overflowIndex > 0 && overflowIndex < count && candidates[overflowIndex - 1].action->isSeparator())
+        {
+            --overflowIndex;
+        }
+        for (int i = overflowIndex; i < hiddenFrom; ++i)
+        {
+            auto& candidate = candidates[static_cast<size_t>(i)];
+            candidate.action->setProperty(kOverflowWasEnabledProperty, candidate.action->isEnabled());
+            candidate.action->setProperty(kOverflowHiddenProperty, true);
+            candidate.action->setVisible(false);
+        }
+        hiddenFrom = (std::min)(hiddenFrom, overflowIndex);
+
+        m_OverflowedActions.clear();
+        for (int i = hiddenFrom; i < count; ++i)
+        {
+            m_OverflowedActions.append(candidates[static_cast<size_t>(i)].action);
+        }
+        rebuildOverflowMenu();
+
+        const bool hasOverflowEntries = !m_OverflowMenu->actions().isEmpty();
+        m_OverflowAction->setVisible(hasOverflowEntries);
+        m_OverflowButton->setVisible(hasOverflowEntries);
+        if (hiddenFrom == 0 || !toolbarLayoutRunsOutOfRoom(this))
+        {
+            break;
+        }
+        overflowIndex = hiddenFrom - 1;
     }
-
-    for (int i = overflowIndex; i < static_cast<int>(candidates.size()); ++i)
-    {
-        auto& candidate = candidates[static_cast<size_t>(i)];
-        candidate.action->setProperty(kOverflowWasEnabledProperty, candidate.action->isEnabled());
-        candidate.action->setProperty(kOverflowHiddenProperty, true);
-        candidate.action->setVisible(false);
-        m_OverflowedActions.append(candidate.action);
-    }
-
-    rebuildOverflowMenu();
-
-    const bool hasOverflowEntries = !m_OverflowMenu->actions().isEmpty();
-    m_OverflowAction->setVisible(hasOverflowEntries);
-    m_OverflowButton->setVisible(hasOverflowEntries);
     hideDefaultToolbarExtensionButton(this);
 
     m_UpdatingOverflowLayout = false;

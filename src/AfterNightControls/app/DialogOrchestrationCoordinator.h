@@ -5,6 +5,7 @@
 
 #include "AfterNightControlsExport.h"
 #include "app/ExtensionManager.h"
+#include "controls/settings/SettingsPages.h"
 
 #include <algorithm>
 #include <cstddef>
@@ -22,7 +23,6 @@
 #include <QStringList>
 #include <QUrl>
 
-class MainDashboard;
 class GlobalSettingsPersistence;
 class QWidget;
 
@@ -226,7 +226,6 @@ public:
         QWidget* mainWindow = nullptr;
         bool* darkMode = nullptr;
         std::deque<std::string>* recentFiles = nullptr;
-        MainDashboard** mainDashboard = nullptr;
         extensions::ExtensionOperationCancellationToken extensionBackgroundWorkCancellationToken;
 
         std::function<GlobalSettingsPersistence*()> globalSettingsPersistence;
@@ -237,6 +236,9 @@ public:
         std::function<void()> updateRecentFilesMenuEntries;
         // Called on the GUI thread each time the Settings dialog applies what it holds, after its pages have stored it.
         std::function<void()> settingsApplied;
+        // Keeps the shell's menu bar shown or lets it show on Alt, at once: set by a shell whose bar shows on Alt,
+        // whose Interface page then offers "Always show the menu bar".
+        std::function<void(bool)> keepMenuBarShown;
     };
 
     explicit DialogOrchestrationCoordinator(const Dependencies& dependencies);
@@ -249,16 +251,14 @@ public:
     void openHelp() const;
     void openSettings() const;
     void openSettingsAt(const QString& pageName) const;
+    /// What the Settings dialog is built with: the shells to choose among and the keeper of the shell's menu bar.
+    [[nodiscard]] SettingsPagesOptions settingsPagesOptions() const;
     void openExtensions() const;
     void openExtensionsAt(const QString& pageName) const;
     [[nodiscard]] bool openExtensionSettingsDialog(std::string_view extension_id, QString* diagnostic = nullptr) const;
     void checkExtensionUpdatesOnStartup() const;
     void systemInformation() const;
 
-    void notifyErrorMessage(QWidget* parent, const QString& title, const QString& text) const;
-    void notifyWarnMessage(QWidget* parent, const QString& title, const QString& text) const;
-    void notifyInfoMessage(QWidget* parent, const QString& title, const QString& text) const;
-    void messageBoxYesNo(QWidget* parent, const QString& title, const QString& text, bool warn, int* ret) const;
     void openMessageBoxYesNo(QWidget* parent, const QString& title, const QString& text, bool warn,
                              std::function<void(int result)> onFinished) const;
 

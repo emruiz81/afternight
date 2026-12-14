@@ -10,6 +10,8 @@
 #include "app/ProcessRegistry.h"
 #include "app/AfterNightExtensionProtocol.h"
 #include "app/ExtensionSdkService.h"
+#include "app/ExtensionSessionFeed.h"
+#include "app/ExtensionViewRequests.h"
 #include "app/SharedBufferManager.h"
 #include "controls/ImageCropController.h"
 
@@ -44,6 +46,9 @@ class ImageViewControl;
 namespace an::ui::extensions
 {
 
+class ExtensionHostedProcess;
+class ExtensionHostedSession;
+
 struct ExtensionHostLaunchRequest
 {
     std::string extension_id;
@@ -65,6 +70,12 @@ struct ExtensionHostLaunchRequest
     /// the handshake is acknowledged. Otherwise the host starts its runtime first, and the launch waits for it to
     /// connect for as long as it runs, up to the runtime's start bound, and returns with the runtime ready.
     bool defer_runtime_bootstrap = false;
+    /// The application draws the session's panel itself (`kHostedPanelCapability`): the acknowledgement states it when
+    /// the host's hello does, and the host then shows no window of its own.
+    bool hosted_panel = false;
+    /// The extension states it has no interface (`capabilities.interface` is `none`): the full host is launched to show
+    /// no window (`--no-process-window`), and the session raises none when a person asks to see it.
+    bool no_interface = false;
 };
 
 struct ExtensionHostPreparedSession
@@ -83,6 +94,8 @@ struct ExtensionHostPreparedSession
     std::string inspect_settings_snapshot_cbor_base64;
     int handshake_timeout_ms = 5000;
     bool defer_runtime_bootstrap = false;
+    bool hosted_panel = false;
+    bool no_interface = false;
     RuntimeHelloAckMessage ack_template;
 };
 
@@ -155,6 +168,16 @@ struct ExtensionHostRunningSession
     std::optional<ExecutionResultMessage> last_preview_result;
     // Execute requests complete via view.commit.
     std::optional<ViewCommitMessage> last_view_commit;
+    /// What the host last told of the run of the window it shows (`session.activity`); none before it tells.
+    std::optional<SessionActivityMessage> run_activity;
+    /// Whether the application draws the session's panel: both the hello and the acknowledgement stated
+    /// `kHostedPanelCapability`. Such a host answers an execute that failed or was cancelled with `execution.result`,
+    /// and a cancel it takes its time over ends nothing: a frame of a preview may run on until the extension next
+    /// looks.
+    bool hosted_panel = false;
+    /// What a host serving a hosted panel told of it (`ui.describe`, `ui.patch`) and nobody has taken yet, in order;
+    /// read unchecked, for the panel to refuse what is not whole.
+    std::vector<ExtensionProtocolMessage> panel_inbox;
     std::string latest_ui_validation_request_id;
     std::optional<UiValidateResultMessage> last_ui_validation_result;
     std::string last_error;
@@ -214,6 +237,8 @@ struct ExtensionHostLaunchOptions
     bool close_after_successful_execute = false;
     bool create_result_view_after_successful_execute = false;
     std::string initial_view_name;
+    /// A hosted process whose host failed, started again: the new session is bound to it, and no other process is made.
+    ExtensionHostedProcess* hosted_process = nullptr;
 };
 
 // An image the application lends a request beside the source - a mask or a weight map - exported under a read lease
@@ -233,7 +258,7 @@ struct ManagedNamedImageResult
     an::consumer::ImageAsset image;
 };
 
-struct AFTERNIGHTCONTROLS_API ExtensionSessionController : public ImageAreaSelectorControl
+struct AFTERNIGHTCONTROLS_API ExtensionSessionController final : public ImageAreaSelectorControl
 {
     struct ProcessMessageState
     {
@@ -324,12 +349,22 @@ struct AFTERNIGHTCONTROLS_API ExtensionSessionController : public ImageAreaSelec
     bool execute_request_pending = false;
     bool managed_preview_sub_area_enabled = false;
     bool launch_outcome_recorded = false;
+    /// The state the session was in when the application stopped it: `Active` for one it stopped while it ran, a
+    /// terminal state for one that had ended; `Inactive` until it is stopped.
+    ExtensionHostSessionState ended_as = ExtensionHostSessionState::Inactive;
     QSize managed_preview_sub_area_size;
     QString managed_preview_sub_area_label;
     std::unique_ptr<ImageCropController> managed_preview_crop_controller;
     std::function<void()> managed_preview_sub_area_changed;
     // The import of a result on its way, or landed; null while none was started.
     std::shared_ptr<Materialization> materialization;
+    /// For a session whose panel the application draws (`ExtensionHostRunningSession::hosted_panel`): what its process
+    /// shares with it, bound while the session runs, and the process; null for another.
+    std::shared_ptr<ExtensionHostedSession> hosted;
+    QPointer<QWidget> hosted_process;
+    /// What the extension asked of its view beyond its pixels, and what that left there; let go with the session's
+    /// views.
+    ExtensionViewRequests view_requests;
 
     ExtensionSessionController() = default;
     ExtensionSessionController(const ExtensionSessionController&) = delete;
@@ -339,6 +374,14 @@ struct AFTERNIGHTCONTROLS_API ExtensionSessionController : public ImageAreaSelec
     ~ExtensionSessionController();
 
     void detachUiHandles();
+
+    /// The view the extension's requests of its view are drawn and marked on: a hosted page's canvas - its preview, or
+    /// its view of the target - and otherwise the view the session is bound to; null for a session bound to none.
+    [[nodiscard]] ImageViewControl* requestView() const;
+
+    /// Takes away what the extension's requests left on its views: the view it is bound to is closing, or the session
+    /// ends.
+    void releaseViewRequests();
     void configureManagedPreviewSubArea();
     void clearManagedPreviewSubArea();
     void discardMaterializedBuffers() noexcept;
@@ -589,8 +632,37 @@ struct AFTERNIGHTCONTROLS_API ExtensionSessionController : public ImageAreaSelec
     void newSelectionFinished() override;
 };
 
+/// Takes a `session.activity` a host sent into its session: what the run of the window it shows is now. Refused for a
+/// host that did not state `kSessionActivityCapability` in its hello, for one that is not the session's, and for a
+/// message that is not a valid `session.activity`.
+[[nodiscard]] AFTERNIGHTCONTROLS_API bool takeSessionActivity(ExtensionHostRunningSession* running_session,
+                                                              const ExtensionProtocolMessage& message,
+                                                              std::string* error = nullptr);
+
+/// Where a session stands, as a shell shows it: its host starting, ready or not responding; the run of the window it
+/// shows, as its host tells it or as the application's execute in flight is; and whether its host raises its window.
+[[nodiscard]] AFTERNIGHTCONTROLS_API ExtensionSessionStanding standingOf(const ExtensionSessionController& session);
+
+/// How a session the application stopped ended: failed when its host had crashed, stopped answering, refused what it
+/// was sent or failed to start - with why - and as it should otherwise.
+[[nodiscard]] AFTERNIGHTCONTROLS_API ExtensionSessionEnd endOf(const ExtensionSessionController& session);
+
+/// Who draws a bound process: its manifest's `capabilities.interface`, else what the parameters kept of it when its
+/// package was found say (`resolvedExtensionInterface`).
+[[nodiscard]] AFTERNIGHTCONTROLS_API ExtensionInterface interfaceOf(const ExtensionHostLaunchBinding& binding);
+
+/// How a process an extension contributed is launched: as its host process is - the same host, class, environment,
+/// launch mode and surface, the parameters kept for that class - under the entry's id and name, so that its task and
+/// the recent processes are named for it, with the host told which entry it was started for (`--contributed-process`).
+[[nodiscard]] AFTERNIGHTCONTROLS_API ExtensionHostLaunchBinding contributedProcessBinding(
+    ExtensionHostLaunchBinding hostProcess, std::string_view extension_id, const ContributedProcessEntry& entry);
+
 [[nodiscard]] AFTERNIGHTCONTROLS_API std::optional<QRect>
 normalizeManagedPreviewSubArea(bool selection_enabled, const QSize& source_image_size, const QRect& selection_area);
+
+/// What an extension's Apply did, as its history step says it: "Parameters used:" and each parameter a person sees, a
+/// line each, in the order of their names; "Parameters used: none" for none.
+[[nodiscard]] AFTERNIGHTCONTROLS_API std::string extensionHistoryParametersText(const QCborMap& params);
 
 /// The longest path a local socket can have where local sockets are files: a socket address holds 108 bytes of path,
 /// its terminator among them.
@@ -671,13 +743,22 @@ public:
     [[nodiscard]] bool pumpManagedSession(ExtensionHostExecutionGateState* gate_state,
                                           ExtensionHostRunningSession* running_session, int timeout_ms,
                                           std::string* error = nullptr) const;
+    /// Asks a host to show its window in front (`window.raise`); refused for a host that did not state
+    /// `kWindowRaiseCapability`, which would refuse the message. Where the window system lets only the application in
+    /// front bring another's window forward, the host is let do it first.
+    [[nodiscard]] bool sendWindowRaise(ExtensionHostRunningSession* running_session,
+                                       std::string* error = nullptr) const;
+    /// Tells a host serving a hosted panel what a person did in it (`ui.event`); refused for a session whose panel the
+    /// application does not draw (`ExtensionHostRunningSession::hosted_panel`), and for one not running.
+    [[nodiscard]] bool sendPanelEvent(ExtensionHostRunningSession* running_session, const UiEventMessage& event,
+                                      std::string* error = nullptr) const;
     void stopSession(ExtensionHostRunningSession* running_session) const;
 
 private:
     ExtensionSdkService* sdk_service_ = nullptr;
 };
 
-class AFTERNIGHTCONTROLS_API ExtensionHostLaunchCoordinator
+class AFTERNIGHTCONTROLS_API ExtensionHostLaunchCoordinator : public IExtensionSessionFeed
 {
 public:
     // The application's side of a managed session: how a result lands in the target view (recorded as a history
@@ -700,7 +781,19 @@ public:
     ExtensionHostLaunchCoordinator& operator=(const ExtensionHostLaunchCoordinator&) = delete;
     ExtensionHostLaunchCoordinator(ExtensionHostLaunchCoordinator&&) noexcept = delete;
     ExtensionHostLaunchCoordinator& operator=(ExtensionHostLaunchCoordinator&&) noexcept = delete;
-    ~ExtensionHostLaunchCoordinator();
+    ~ExtensionHostLaunchCoordinator() override;
+
+    // ---- IExtensionSessionFeed: the sessions as a shell shows them. A session is told of once it starts, again each
+    // time where it stands changes - at a launch, at each pump - and once more when it ends.
+
+    [[nodiscard]] std::vector<ExtensionSessionStanding> sessionStandings() const override;
+    std::size_t observeSessions(Observer observer) override;
+    void stopObservingSessions(std::size_t token) override;
+    bool raiseSessionWindow(std::string_view session_id, std::string* error = nullptr) override;
+    void closeSession(std::string_view session_id) override;
+
+    /// The SDK the sessions talk to: the extensions' settings, and the processes they contributed.
+    [[nodiscard]] ExtensionSdkService& sdkService() noexcept;
 
     void configureSdkService(GlobalSettingsPersistence* global_settings_persistence,
                              ExtensionSdkViewStateProvider view_state_provider = {},
@@ -717,6 +810,43 @@ public:
                               ManagedGeneratedResultPresenter generated_result_presenter = {});
     void setManagedViewNameProvider(ManagedViewNameProvider view_name_provider);
     void setSessionPumpWakeCallback(SessionPumpWakeCallback callback);
+
+    /// States whether a launch of a `runtime` extension that describes its parameters is drawn by the application -
+    /// a hosted panel, its process an `ExtensionHostedProcess` a shell shows as a page - rather than in a window of its
+    /// host. By default the application draws it when a shell takes processes into pages (`IAppContext`'s process
+    /// presenter), and the host draws it otherwise, as it always did. Null states the default again.
+    void setHostsPanels(std::function<bool()> policy);
+
+    /// Whether a launch of a binding is a hosted panel's: a process of one image whose parameters were kept when its
+    /// package was found and whose interface is a panel (`interfaceOf`). A `protocol` extension's is drawn by the
+    /// application in every shell, since its host has no window to draw it in; a `runtime` extension's as the policy
+    /// above says.
+    [[nodiscard]] bool hostsPanels(const ExtensionHostLaunchBinding& binding) const;
+
+    /// The hosted processes of the sessions running now, in the order they started.
+    [[nodiscard]] std::vector<ExtensionHostedProcess*> hostedProcesses() const;
+
+    /// Makes the page of an extension's process whose environment is still being prepared, as a hosted process starts -
+    /// its body saying so - over the image it will run on: the launch that follows the preparation starts its session
+    /// into it. Null where the process would not be drawn by the application, or with no image.
+    ///
+    /// @param descriptor_id the process's descriptor.
+    /// @param display_name its name.
+    /// @param capabilities what its manifest declares of it.
+    /// @param control the image it runs on.
+    /// @param sdk_backend the backend its host runs: a runtime extension's page is made unless its manifest states
+    /// another interface than a panel, a protocol one's only when its manifest states a panel.
+    ExtensionHostedProcess* openStartingPage(const std::string& descriptor_id, const std::string& display_name,
+                                             const ExtensionCapabilities& capabilities, ImageViewControl* control,
+                                             const std::string& sdk_backend = "runtime");
+
+    /// The page `openStartingPage` made, still waiting over `control` for the launch that starts into it; null when
+    /// none waits there. The page stays the coordinator's to hand to that launch.
+    ///
+    /// @param descriptor_id the process's descriptor.
+    /// @param control the image the launch is of.
+    [[nodiscard]] ExtensionHostedProcess* startingPageOver(const std::string& descriptor_id,
+                                                           const ImageViewControl* control) const;
 
     /// How long a launch's parameter schema read may run before the launch is refused, unless a caller states another:
     /// the bound on a host runtime's start, since the read starts one and ends when its host exits.
@@ -756,7 +886,15 @@ public:
     [[nodiscard]] bool submitExecuteForDescriptor(std::string_view descriptor_id, ImageViewControl* control,
                                                   ExtensionHostExecutionDispatchResult* dispatch_result = nullptr,
                                                   std::string* error = nullptr);
+    /// Makes one pass over the sessions: each one's heartbeat and messages, its results landed and shown, a session
+    /// that ended stopped, and the stopped ones removed at the pass's end. One pass is made at a time: asked for while
+    /// one runs - from an event loop something the pass called ran - it is refused and made once that pass has ended
+    /// (the wake callback is called). Nothing a pass says waits for an answer. GUI thread.
     void pumpSessions();
+
+    /// How many passes over the sessions were made; one refused because a pass was running is not one.
+    [[nodiscard]] std::uint64_t pumpPasses() const noexcept;
+
     void stopAllSessions();
 
     [[nodiscard]] bool hasActiveSessionForDescriptor(std::string_view descriptor_id,
@@ -778,6 +916,10 @@ public:
                                   const ImageViewControl* control, std::string_view file_name = {},
                                   std::string_view selector_tooltip = {});
 
+    /// Holds a session made elsewhere among its own: what a case states of a session at a point of its life a host
+    /// would take long to reach. The coordinator then treats it as one it launched. For the suites.
+    void holdSession(std::unique_ptr<ExtensionSessionController> session);
+
 private:
     [[nodiscard]] bool startExecuteForSession(ExtensionSessionController* session,
                                               ExtensionHostExecutionDispatchResult* dispatch_result = nullptr,
@@ -789,6 +931,25 @@ private:
     void stopManagedSessionBySessionId(std::string_view session_id);
     void recordReadySessionLaunch(ExtensionSessionController* session);
     void armSessionPumpWake(ExtensionSessionController* session);
+    /// Tells the observers where every session stands now.
+    void reportSessions();
+
+    /// Binds a session whose panel the application draws to its process - one made now, the one started again, or a
+    /// page made while its environment was prepared (`adopted`), which is given the session's hooks - and shows a
+    /// process made now.
+    void bindHostedProcess(ExtensionSessionController* session, const ExtensionHostLaunchBinding& binding,
+                           ImageViewControl* control, ExtensionHostedProcess* restarted, bool adopted = false);
+
+    /// Makes a hosted process of a binding over an image, under a launch scope stating where it is shown.
+    [[nodiscard]] ExtensionHostedProcess* makeHostedProcess(const ExtensionHostLaunchBinding& binding,
+                                                            ImageViewControl* control);
+
+    /// Takes the page made for a process while its environment was prepared, when it is over the image the launch is
+    /// of; null otherwise.
+    [[nodiscard]] ExtensionHostedProcess* takeStartingPage(const std::string& descriptor_id, ImageViewControl* control);
+
+    /// The open images as an extension lists them.
+    [[nodiscard]] std::vector<std::map<std::string, QVariant>> hostedViewList() const;
 
     // The parameter schemas launches read and the reads still running; defined beside the launches.
     struct SchemaReads;
@@ -801,6 +962,11 @@ private:
     ExtensionSdkService sdk_service_;
     ExtensionHostExecutionGateState execution_gate_;
     std::vector<std::unique_ptr<ExtensionSessionController>> sessions_;
+    /// Whether a pass over the sessions is running, whether another was asked for meanwhile, and how many were made.
+    bool pumping_ = false;
+    bool pump_again_ = false;
+    std::uint64_t pump_passes_ = 0;
+    ExtensionSessionReport session_report_;
     ManagedResultPresenter managed_result_presenter_;
     ManagedGeneratedResultPresenter managed_generated_result_presenter_;
     ManagedPreviewPresenter managed_preview_presenter_;
@@ -809,6 +975,13 @@ private:
     ManagedPreviewSubAreaProvider managed_preview_sub_area_provider_;
     ManagedViewNameProvider managed_view_name_provider_;
     SessionPumpWakeCallback session_pump_wake_callback_;
+    std::function<bool()> hosts_panels_;
+    // What opens an extension's settings, kept for the hosted processes, which ask it of no host.
+    ExtensionSdkUiInteractionHandler ui_interaction_handler_;
+    // Held while the coordinator lives: a hosted process's hooks reach the coordinator only while it does.
+    std::shared_ptr<int> alive_ = std::make_shared<int>(0);
+    /// The pages made while their process's environment is prepared, by descriptor, until their launch takes them.
+    std::map<std::string, QPointer<QWidget>> starting_pages_;
     int parameter_schema_read_bound_ms_ = kDefaultParameterSchemaReadBoundMs;
     // The rate the settings answered last and whether a read is on its way, shared with the worker that reads them.
     struct PreviewFrameRateRead;

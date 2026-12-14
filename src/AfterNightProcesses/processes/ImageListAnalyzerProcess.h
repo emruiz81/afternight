@@ -81,6 +81,13 @@ public:
     /// Opens Export Sequence over the original files, as the button does.
     void exportSequence();
 
+    /// A page's primary action: the Optimize For Fast Play button, pressed when it is offered and no run is on its
+    /// way.
+    bool triggerPrimaryAction() override;
+
+    /// Stops the optimization on its way, as its progress window's Cancel does: what a page's Cancel asks.
+    bool cancelRun() override;
+
     /// The file list.
     [[nodiscard]] const an::ui::processes::WorkflowFileList& fileList() const;
 
@@ -114,6 +121,11 @@ public:
 protected:
     void closeEvent(QCloseEvent* evt) override;
 
+    /// As a page it reads across two columns, which the centre of the floor display holds whole: the images at the left
+    /// with what adds and removes them, and at the right the image chosen - its preview, its summary and histogram, and
+    /// what makes a sequence of them. In a window of its own it is the preview over the list, as it was.
+    [[nodiscard]] std::unique_ptr<an::ui::ProcessPageLayout> makePageLayout() override;
+
 private:
     void on_dialog_box_button_clicked(QAbstractButton* button);
     void on_addFilesButtonPushed();
@@ -124,6 +136,8 @@ private:
     void previewFrameShown();
     /// Takes the rate the preview's player shows as the window's, when a player shows one.
     void keepPlayerRate();
+    /// Shows the rate the window keeps in the page's playback rate box, telling no one.
+    void showPlaybackRate();
     /// The preview's display mode or automatic stretch settings changed: heard from the view while it changes them,
     /// followed from the event loop, once for every change heard until then.
     void previewDisplayChanged();

@@ -42,12 +42,18 @@ namespace an::tests::runtime_backend
 namespace
 {
 
+#ifdef NDEBUG
 #ifdef _WIN32
 constexpr const char* kModuleFilename = "an_extension_runtime_backend.dll";
-constexpr const char* kModuleFilenameDebug = "an_extension_runtime_backend_d.dll";
 #else
 constexpr const char* kModuleFilename = "liban_extension_runtime_backend.so";
+#endif
+#else
+#ifdef _WIN32
+constexpr const char* kModuleFilenameDebug = "an_extension_runtime_backend_d.dll";
+#else
 constexpr const char* kModuleFilenameDebug = "liban_extension_runtime_backend_d.so";
+#endif
 #endif
 
 [[nodiscard]] std::filesystem::path executableDirectory()

@@ -6,12 +6,17 @@
 #include <QCborArray>
 #include <QCborParserError>
 #include <QCborValue>
+#include <QChar>
+#include <QString>
 #include <QtEndian>
 
 #include <algorithm>
 #include <array>
+#include <cmath>
 #include <cstring>
+#include <initializer_list>
 #include <limits>
+#include <optional>
 #include <string>
 #include <utility>
 #include <vector>
@@ -2091,6 +2096,1191 @@ bool themeChangedFromProtocolMessage(const ExtensionProtocolMessage& message, Th
     return true;
 }
 
+ExtensionProtocolMessage toProtocolMessage(const SessionActivityMessage& message)
+{
+    ExtensionProtocolMessage protocol;
+    protocol.type = "session.activity";
+    protocol.session_id = message.session_id;
+    protocol.request_id = message.request_id;
+    protocol.fields[QStringLiteral("running")] = message.running;
+    if (message.progress.has_value())
+    {
+        protocol.fields[QStringLiteral("progress")] = *message.progress;
+    }
+    if (!message.text.empty())
+    {
+        protocol.fields[QStringLiteral("text")] = QString::fromStdString(message.text);
+    }
+    if (!message.outcome.empty())
+    {
+        protocol.fields[QStringLiteral("outcome")] = QString::fromStdString(message.outcome);
+    }
+    return protocol;
+}
+
+ExtensionProtocolMessage toProtocolMessage(const WindowRaiseMessage& message)
+{
+    ExtensionProtocolMessage protocol;
+    protocol.type = "window.raise";
+    protocol.session_id = message.session_id;
+    protocol.request_id = message.request_id;
+    return protocol;
+}
+
+bool sessionActivityFromProtocolMessage(const ExtensionProtocolMessage& message, SessionActivityMessage* out_message,
+                                        std::string* error)
+{
+    const auto refuse = [error](const char* reason) {
+        if (error)
+        {
+            *error = reason;
+        }
+        return false;
+    };
+    if (!parseRuntimeMessageType(message, "session.activity", error))
+    {
+        return false;
+    }
+
+    SessionActivityMessage parsed;
+    parsed.session_id = message.session_id;
+    parsed.request_id = message.request_id;
+    const auto running = message.fields.find(QStringLiteral("running"));
+    if (running == message.fields.end() || !running->isBool())
+    {
+        return refuse("session.activity requires a boolean field: running");
+    }
+    parsed.running = running->toBool();
+
+    if (const auto progress = message.fields.find(QStringLiteral("progress")); progress != message.fields.end())
+    {
+        if (!progress->isDouble() && !progress->isInteger())
+        {
+            return refuse("session.activity progress must be a number");
+        }
+        const double value = progress->toDouble();
+        if (!std::isfinite(value) || value < 0.0 || value > 1.0)
+        {
+            return refuse("session.activity progress must be from 0 to 1");
+        }
+        if (!parsed.running)
+        {
+            return refuse("session.activity states a progress only while a run is on its way");
+        }
+        parsed.progress = value;
+    }
+
+    if (const auto text = message.fields.find(QStringLiteral("text")); text != message.fields.end())
+    {
+        if (!text->isString())
+        {
+            return refuse("session.activity text must be a string");
+        }
+        const QString value = text->toString();
+        if (static_cast<std::size_t>(value.size()) > kSessionActivityTextLimit)
+        {
+            return refuse("session.activity text is longer than its limit");
+        }
+        if (std::any_of(value.cbegin(), value.cend(),
+                        [](const QChar character) { return character.category() == QChar::Other_Control; }))
+        {
+            return refuse("session.activity text must be plain text");
+        }
+        parsed.text = value.toStdString();
+    }
+
+    if (const auto outcome = message.fields.find(QStringLiteral("outcome")); outcome != message.fields.end())
+    {
+        if (!outcome->isString())
+        {
+            return refuse("session.activity outcome must be a string");
+        }
+        parsed.outcome = outcome->toString().toStdString();
+    }
+    if (parsed.running && !parsed.outcome.empty())
+    {
+        return refuse("session.activity states an outcome only once a run is not running");
+    }
+    if (!parsed.running && parsed.outcome != "succeeded" && parsed.outcome != "failed" && parsed.outcome != "cancelled")
+    {
+        return refuse("session.activity outcome must be succeeded, failed or cancelled");
+    }
+
+    if (out_message)
+    {
+        *out_message = std::move(parsed);
+    }
+    return true;
+}
+
+bool windowRaiseFromProtocolMessage(const ExtensionProtocolMessage& message, WindowRaiseMessage* out_message,
+                                    std::string* error)
+{
+    if (!parseRuntimeMessageType(message, "window.raise", error))
+    {
+        return false;
+    }
+    if (out_message)
+    {
+        out_message->session_id = message.session_id;
+        out_message->request_id = message.request_id;
+    }
+    return true;
+}
+
+ExtensionProtocolMessage toProtocolMessage(const PanelDescribeMessage& message)
+{
+    ExtensionProtocolMessage protocol;
+    protocol.type = "ui.describe";
+    protocol.session_id = message.session_id;
+    protocol.request_id = message.request_id;
+    protocol.fields[QStringLiteral("params")] = message.params;
+    return protocol;
+}
+
+ExtensionProtocolMessage toProtocolMessage(const PanelPatchMessage& message)
+{
+    ExtensionProtocolMessage protocol;
+    protocol.type = "ui.patch";
+    protocol.session_id = message.session_id;
+    protocol.request_id = message.request_id;
+    protocol.fields[QStringLiteral("action")] = QString::fromStdString(message.action_id);
+    protocol.fields[QStringLiteral("values")] = message.values;
+    if (!message.error.empty())
+    {
+        protocol.fields[QStringLiteral("error")] = QString::fromStdString(message.error);
+    }
+    return protocol;
+}
+
+bool panelDescribeFromProtocolMessage(const ExtensionProtocolMessage& message, PanelDescribeMessage* out_message,
+                                      std::string* error)
+{
+    const auto refuse = [error](const char* reason) {
+        if (error)
+        {
+            *error = reason;
+        }
+        return false;
+    };
+    if (!parseRuntimeMessageType(message, "ui.describe", error))
+    {
+        return false;
+    }
+    const auto params = message.fields.find(QStringLiteral("params"));
+    if (params == message.fields.end() || !params->isArray())
+    {
+        return refuse("ui.describe requires an array field: params");
+    }
+    const QCborArray entries = params->toArray();
+    if (static_cast<std::size_t>(entries.size()) > kPanelDescribeEntryLimit)
+    {
+        return refuse("ui.describe states more parameters than its limit");
+    }
+    if (std::any_of(entries.cbegin(), entries.cend(), [](const QCborValue& entry) { return !entry.isMap(); }))
+    {
+        return refuse("ui.describe params must each be a map");
+    }
+    if (out_message)
+    {
+        out_message->session_id = message.session_id;
+        out_message->request_id = message.request_id;
+        out_message->params = entries;
+    }
+    return true;
+}
+
+bool panelPatchFromProtocolMessage(const ExtensionProtocolMessage& message, PanelPatchMessage* out_message,
+                                   std::string* error)
+{
+    const auto refuse = [error](const char* reason) {
+        if (error)
+        {
+            *error = reason;
+        }
+        return false;
+    };
+    if (!parseRuntimeMessageType(message, "ui.patch", error))
+    {
+        return false;
+    }
+    const auto action = message.fields.find(QStringLiteral("action"));
+    if (action == message.fields.end() || !action->isString() || action->toString().isEmpty())
+    {
+        return refuse("ui.patch requires a string field that is not empty: action");
+    }
+    const auto values = message.fields.find(QStringLiteral("values"));
+    if (values == message.fields.end() || !values->isMap())
+    {
+        return refuse("ui.patch requires a map field: values");
+    }
+    PanelPatchMessage parsed;
+    if (const auto failure = message.fields.find(QStringLiteral("error")); failure != message.fields.end())
+    {
+        if (!failure->isString())
+        {
+            return refuse("ui.patch error must be a string");
+        }
+        const QString text = failure->toString();
+        if (static_cast<std::size_t>(text.size()) > kPanelPatchErrorLimit)
+        {
+            return refuse("ui.patch error is longer than its limit");
+        }
+        if (std::any_of(text.cbegin(), text.cend(), [](const QChar character) {
+                return character.category() == QChar::Other_Control && character != QLatin1Char('\n');
+            }))
+        {
+            return refuse("ui.patch error must be plain text");
+        }
+        parsed.error = text.toStdString();
+    }
+    if (out_message)
+    {
+        parsed.session_id = message.session_id;
+        parsed.request_id = message.request_id;
+        parsed.action_id = action->toString().toStdString();
+        parsed.values = values->toMap();
+        *out_message = std::move(parsed);
+    }
+    return true;
+}
+
+ExtensionProtocolMessage toProtocolMessage(const PanelHideMessage& message)
+{
+    ExtensionProtocolMessage protocol;
+    protocol.type = "ui.hide";
+    protocol.session_id = message.session_id;
+    protocol.request_id = message.request_id;
+    return protocol;
+}
+
+bool panelHideFromProtocolMessage(const ExtensionProtocolMessage& message, PanelHideMessage* out_message,
+                                  std::string* error)
+{
+    if (!parseRuntimeMessageType(message, "ui.hide", error))
+    {
+        return false;
+    }
+    if (out_message)
+    {
+        out_message->session_id = message.session_id;
+        out_message->request_id = message.request_id;
+    }
+    return true;
+}
+
+namespace
+{
+
+/// The fields an entry of a list of contributed processes may state, and where each is held.
+struct ContributedProcessField
+{
+    const char* name;
+    std::string ContributedProcessEntry::* member;
+};
+
+constexpr std::array<ContributedProcessField, 6> kContributedProcessFields = {{
+    {"id_suffix", &ContributedProcessEntry::id_suffix},
+    {"display_name", &ContributedProcessEntry::display_name},
+    {"group", &ContributedProcessEntry::group},
+    {"category", &ContributedProcessEntry::category},
+    {"summary", &ContributedProcessEntry::summary},
+    {"host_process", &ContributedProcessEntry::host_process},
+}};
+
+/// A name a manifest's process may have: letters, digits, `_` and `.`, and no `..`.
+[[nodiscard]] bool isSafeIdentifier(const std::string& value)
+{
+    return !value.empty() && value.find("..") == std::string::npos &&
+           std::all_of(value.begin(), value.end(), [](const char character) {
+               return (character >= 'a' && character <= 'z') || (character >= 'A' && character <= 'Z') ||
+                      (character >= '0' && character <= '9') || character == '_' || character == '.';
+           });
+}
+
+/// Text a person reads as it is: no control character, not even a line break.
+[[nodiscard]] bool isPlainText(const QString& value)
+{
+    return std::none_of(value.cbegin(), value.cend(),
+                        [](const QChar character) { return character.category() == QChar::Other_Control; });
+}
+
+/// What a refusal quotes of a value an entry stated: no more than a name's length of it.
+[[nodiscard]] std::string quotedValue(const std::string& value)
+{
+    return "'" +
+           QString::fromStdString(value).left(static_cast<qsizetype>(kContributedProcessNameLimit)).toStdString() + "'";
+}
+
+} // namespace
+
+ExtensionProtocolMessage toProtocolMessage(const ProcessesContributeMessage& message)
+{
+    ExtensionProtocolMessage protocol;
+    protocol.type = "processes.contribute";
+    protocol.session_id = message.session_id;
+    protocol.request_id = message.request_id;
+    protocol.fields[QStringLiteral("entries")] = contributedProcessEntriesToCbor(message.entries);
+    return protocol;
+}
+
+bool processesContributeFromProtocolMessage(const ExtensionProtocolMessage& message,
+                                            ProcessesContributeMessage* out_message, std::string* error)
+{
+    if (!parseRuntimeMessageType(message, "processes.contribute", error))
+    {
+        return false;
+    }
+    if (message.request_id.empty())
+    {
+        if (error)
+        {
+            *error = "processes.contribute requires a request_id";
+        }
+        return false;
+    }
+    const auto entries = message.fields.find(QStringLiteral("entries"));
+    if (entries == message.fields.end())
+    {
+        if (error)
+        {
+            *error = "processes.contribute requires an array field: entries";
+        }
+        return false;
+    }
+    ProcessesContributeMessage parsed;
+    if (!contributedProcessEntriesFromCbor(entries.value(), &parsed.entries, error))
+    {
+        return false;
+    }
+    if (out_message)
+    {
+        parsed.session_id = message.session_id;
+        parsed.request_id = message.request_id;
+        *out_message = std::move(parsed);
+    }
+    return true;
+}
+
+QCborArray contributedProcessEntriesToCbor(const std::vector<ContributedProcessEntry>& entries)
+{
+    QCborArray array;
+    for (const ContributedProcessEntry& entry : entries)
+    {
+        QCborMap map;
+        for (const ContributedProcessField& field : kContributedProcessFields)
+        {
+            const std::string& value = entry.*field.member;
+            if (!value.empty())
+            {
+                map[QString::fromLatin1(field.name)] = QString::fromStdString(value);
+            }
+        }
+        array.push_back(map);
+    }
+    return array;
+}
+
+bool contributedProcessEntriesFromCbor(const QCborValue& value, std::vector<ContributedProcessEntry>* out_entries,
+                                       std::string* error)
+{
+    const auto refuse = [error](std::string reason) {
+        if (error)
+        {
+            *error = std::move(reason);
+        }
+        return false;
+    };
+    if (!value.isArray())
+    {
+        return refuse("the contributed processes must be an array");
+    }
+    const QCborArray array = value.toArray();
+    if (static_cast<std::size_t>(array.size()) > kContributedProcessLimit)
+    {
+        return refuse(fmt::format("the list holds {} entries, more than its limit of {}", array.size(),
+                                  kContributedProcessLimit));
+    }
+
+    std::vector<ContributedProcessEntry> entries;
+    entries.reserve(static_cast<std::size_t>(array.size()));
+    for (qsizetype index = 0; index < array.size(); ++index)
+    {
+        const std::string where = fmt::format("entry {}", index + 1);
+        const QCborValue item = array.at(index);
+        if (!item.isMap())
+        {
+            return refuse(where + " is not a map");
+        }
+        const QCborMap map = item.toMap();
+        for (auto it = map.constBegin(); it != map.constEnd(); ++it)
+        {
+            const QString key = it.key().isString() ? it.key().toString() : QString();
+            const bool known =
+                std::any_of(kContributedProcessFields.begin(), kContributedProcessFields.end(),
+                            [&key](const ContributedProcessField& field) { return key == QLatin1String(field.name); });
+            if (!known)
+            {
+                return refuse(where + " states a field a contributed process has not: " +
+                              (key.isEmpty() ? std::string("(not a name)") : key.toStdString()));
+            }
+            if (!it.value().isString())
+            {
+                return refuse(where + "'s " + key.toStdString() + " is not a string");
+            }
+        }
+
+        const auto text = [&map](const char* name) { return map.value(QLatin1String(name)).toString(); };
+        ContributedProcessEntry entry;
+        // An identifier is bounded as a name is: it becomes a process's id, an action's name and a settings key.
+        for (const char* identifier : {"id_suffix", "category", "host_process"})
+        {
+            const QString stated = text(identifier);
+            if (static_cast<std::size_t>(stated.size()) > kContributedProcessIdentifierLimit)
+            {
+                return refuse(fmt::format("{}'s {} is {} characters long, longer than its limit of {}", where,
+                                          identifier, stated.size(), kContributedProcessIdentifierLimit));
+            }
+        }
+        entry.id_suffix = text("id_suffix").toStdString();
+        if (!isSafeIdentifier(entry.id_suffix))
+        {
+            return refuse(where + "'s id_suffix " + quotedValue(entry.id_suffix) + " is not a safe identifier");
+        }
+        const std::string named = where + " (" + quotedValue(entry.id_suffix) + ")";
+        if (std::any_of(entries.begin(), entries.end(), [&entry](const ContributedProcessEntry& earlier) {
+                return earlier.id_suffix == entry.id_suffix;
+            }))
+        {
+            return refuse(named + " states an id_suffix an earlier entry stated");
+        }
+
+        struct Bounded
+        {
+            const char* name;
+            std::size_t limit;
+            std::string ContributedProcessEntry::* member;
+        };
+        for (const Bounded& bounded :
+             {Bounded{"display_name", kContributedProcessNameLimit, &ContributedProcessEntry::display_name},
+              Bounded{"group", kContributedProcessGroupLimit, &ContributedProcessEntry::group},
+              Bounded{"summary", kContributedProcessSummaryLimit, &ContributedProcessEntry::summary}})
+        {
+            const QString stated = text(bounded.name);
+            if (static_cast<std::size_t>(stated.size()) > bounded.limit)
+            {
+                return refuse(fmt::format("{}'s {} is {} characters long, longer than its limit of {}", named,
+                                          bounded.name, stated.size(), bounded.limit));
+            }
+            if (!isPlainText(stated))
+            {
+                return refuse(named + "'s " + bounded.name + " is not plain text");
+            }
+            entry.*bounded.member = stated.toStdString();
+        }
+        if (entry.display_name.empty())
+        {
+            return refuse(named + " states no display_name");
+        }
+
+        for (const char* identifier : {"category", "host_process"})
+        {
+            const std::string stated = text(identifier).toStdString();
+            if (map.contains(QLatin1String(identifier)) && !isSafeIdentifier(stated))
+            {
+                return refuse(named + "'s " + identifier + " " + quotedValue(stated) + " is not a safe identifier");
+            }
+        }
+        entry.category = text("category").toStdString();
+        entry.host_process = text("host_process").toStdString();
+        entries.push_back(std::move(entry));
+    }
+
+    if (out_entries)
+    {
+        *out_entries = std::move(entries);
+    }
+    return true;
+}
+
+namespace
+{
+
+/// A refusal of a request, saying what was wrong.
+[[nodiscard]] bool refuseRequest(std::string* error, std::string reason)
+{
+    if (error)
+    {
+        *error = std::move(reason);
+    }
+    return false;
+}
+
+/// Whether a request names only the fields it may: the first it names that it may not, or none.
+[[nodiscard]] std::optional<std::string> fieldNotStated(const QCborMap& fields,
+                                                        const std::initializer_list<const char*> allowed)
+{
+    for (auto it = fields.constBegin(); it != fields.constEnd(); ++it)
+    {
+        const QString key = it.key().isString() ? it.key().toString() : QString();
+        const bool known = std::any_of(allowed.begin(), allowed.end(),
+                                       [&key](const char* name) { return key == QLatin1String(name); });
+        if (!known)
+        {
+            return key.isEmpty() ? std::string("(not a name)") : key.toStdString();
+        }
+    }
+    return std::nullopt;
+}
+
+/// A finite number of a CBOR value: an integer or a floating-point number.
+[[nodiscard]] std::optional<double> finiteNumber(const QCborValue& value)
+{
+    if (value.isInteger())
+    {
+        return static_cast<double>(value.toInteger());
+    }
+    if (value.isDouble() && std::isfinite(value.toDouble()))
+    {
+        return value.toDouble();
+    }
+    return std::nullopt;
+}
+
+/// A colour written `#rrggbb` (opaque) or `#rrggbbaa`, as 0xAARRGGBB.
+[[nodiscard]] std::optional<std::uint32_t> colorFromText(const QString& text)
+{
+    if (!text.startsWith(QLatin1Char('#')) || (text.size() != 7 && text.size() != 9) ||
+        !std::all_of(text.cbegin() + 1, text.cend(), [](const QChar character) {
+            const char16_t code = character.unicode();
+            return (code >= u'0' && code <= u'9') || (code >= u'a' && code <= u'f') || (code >= u'A' && code <= u'F');
+        }))
+    {
+        return std::nullopt;
+    }
+    bool parsed = false;
+    const std::uint32_t value = text.mid(1).toUInt(&parsed, 16);
+    if (!parsed)
+    {
+        return std::nullopt;
+    }
+    return text.size() == 7 ? (0xFF000000u | value) : (((value & 0xFFu) << 24u) | (value >> 8u));
+}
+
+/// A colour as 0xAARRGGBB, written `#rrggbbaa`.
+[[nodiscard]] QString colorToText(const std::uint32_t color)
+{
+    return QString::fromStdString(fmt::format("#{:06x}{:02x}", color & 0x00FFFFFFu, color >> 24u));
+}
+
+/// A name a display mode is reported under: letters, digits and `_`.
+[[nodiscard]] bool isModeName(const std::string& value)
+{
+    return !value.empty() && value.size() <= 64u && std::all_of(value.begin(), value.end(), [](const char character) {
+        return (character >= 'a' && character <= 'z') || (character >= 'A' && character <= 'Z') ||
+               (character >= '0' && character <= '9') || character == '_';
+    });
+}
+
+/// Reads one shape of a `view.overlay`'s `add`, refused at its first error; `where` names it in the refusal.
+[[nodiscard]] bool viewOverlayShapeFromCbor(const QCborValue& value, const std::string& where,
+                                            ViewOverlayShape* out_shape, std::string* error)
+{
+    if (!value.isMap())
+    {
+        return refuseRequest(error, where + " is not a map");
+    }
+    const QCborMap map = value.toMap();
+    if (const auto stray = fieldNotStated(map, {"kind", "points", "color", "filled", "label"}))
+    {
+        return refuseRequest(error, where + " states a field a shape has not: " + *stray);
+    }
+
+    ViewOverlayShape shape;
+    const QCborValue kind = map.value(QStringLiteral("kind"));
+    if (!kind.isString() || (kind.toString() != QLatin1String("polygon") && kind.toString() != QLatin1String("line")))
+    {
+        return refuseRequest(error, where + "'s kind is neither 'polygon' nor 'line'");
+    }
+    shape.closed = kind.toString() == QLatin1String("polygon");
+
+    const QCborValue points = map.value(QStringLiteral("points"));
+    if (!points.isArray())
+    {
+        return refuseRequest(error, where + "'s points are not an array");
+    }
+    const QCborArray coordinates = points.toArray();
+    if (coordinates.isEmpty() || coordinates.size() % 2 != 0)
+    {
+        return refuseRequest(error, where + "'s points are not pairs of an x and a y, at least one");
+    }
+    shape.points.reserve(static_cast<std::size_t>(coordinates.size() / 2));
+    for (qsizetype index = 0; index < coordinates.size(); index += 2)
+    {
+        const std::optional<double> x = finiteNumber(coordinates.at(index));
+        const std::optional<double> y = finiteNumber(coordinates.at(index + 1));
+        if (!x.has_value() || !y.has_value())
+        {
+            return refuseRequest(error, fmt::format("{}'s point {} is not finite", where, index / 2 + 1));
+        }
+        shape.points.push_back(ViewOverlayPoint{*x, *y});
+    }
+
+    const QCborValue color = map.value(QStringLiteral("color"));
+    const std::optional<std::uint32_t> parsed_color =
+        color.isString() ? colorFromText(color.toString()) : std::optional<std::uint32_t>();
+    if (!parsed_color.has_value())
+    {
+        return refuseRequest(error, where + "'s color is not written '#rrggbb' or '#rrggbbaa'");
+    }
+    shape.color = *parsed_color;
+
+    if (map.contains(QStringLiteral("filled")))
+    {
+        const QCborValue filled = map.value(QStringLiteral("filled"));
+        if (!filled.isBool())
+        {
+            return refuseRequest(error, where + "'s filled is not a bool");
+        }
+        if (filled.toBool() && !shape.closed)
+        {
+            return refuseRequest(error, where + " is a line, which is never filled");
+        }
+        shape.filled = filled.toBool();
+    }
+
+    if (map.contains(QStringLiteral("label")))
+    {
+        const QCborValue label = map.value(QStringLiteral("label"));
+        if (!label.isString())
+        {
+            return refuseRequest(error, where + "'s label is not a string");
+        }
+        const QString text = label.toString();
+        if (static_cast<std::size_t>(text.size()) > kViewOverlayLabelLimit)
+        {
+            return refuseRequest(error, fmt::format("{}'s label is {} characters long, longer than its limit of {}",
+                                                    where, text.size(), kViewOverlayLabelLimit));
+        }
+        if (!isPlainText(text))
+        {
+            return refuseRequest(error, where + "'s label is not plain text");
+        }
+        shape.label = text.toStdString();
+    }
+
+    if (out_shape)
+    {
+        *out_shape = std::move(shape);
+    }
+    return true;
+}
+
+/// Reads what every request of a view checks first: its type and session, and a request id.
+[[nodiscard]] bool viewRequestHead(const ExtensionProtocolMessage& message, const std::string_view type,
+                                   std::string* error)
+{
+    if (!parseRuntimeMessageType(message, type, error))
+    {
+        return false;
+    }
+    if (message.request_id.empty())
+    {
+        return refuseRequest(error, std::string(type) + " requires a request_id");
+    }
+    return true;
+}
+
+} // namespace
+
+ExtensionProtocolMessage toProtocolMessage(const ViewOverlayMessage& message)
+{
+    ExtensionProtocolMessage protocol;
+    protocol.type = "view.overlay";
+    protocol.session_id = message.session_id;
+    protocol.request_id = message.request_id;
+    if (message.clear)
+    {
+        protocol.fields[QStringLiteral("clear")] = true;
+    }
+    if (!message.remove.empty())
+    {
+        QCborArray remove;
+        for (const std::int64_t id : message.remove)
+        {
+            remove.push_back(static_cast<qint64>(id));
+        }
+        protocol.fields[QStringLiteral("remove")] = remove;
+    }
+    if (!message.add.empty())
+    {
+        QCborArray add;
+        for (const ViewOverlayShape& shape : message.add)
+        {
+            QCborArray points;
+            for (const ViewOverlayPoint& point : shape.points)
+            {
+                points.push_back(point.x);
+                points.push_back(point.y);
+            }
+            QCborMap map{{QStringLiteral("kind"), shape.closed ? QStringLiteral("polygon") : QStringLiteral("line")},
+                         {QStringLiteral("points"), points},
+                         {QStringLiteral("color"), colorToText(shape.color)}};
+            if (shape.filled)
+            {
+                map[QStringLiteral("filled")] = true;
+            }
+            if (!shape.label.empty())
+            {
+                map[QStringLiteral("label")] = QString::fromStdString(shape.label);
+            }
+            add.push_back(map);
+        }
+        protocol.fields[QStringLiteral("add")] = add;
+    }
+    return protocol;
+}
+
+bool viewOverlayFromProtocolMessage(const ExtensionProtocolMessage& message, ViewOverlayMessage* out_message,
+                                    std::string* error)
+{
+    if (!viewRequestHead(message, "view.overlay", error))
+    {
+        return false;
+    }
+    if (const auto stray = fieldNotStated(message.fields, {"clear", "remove", "add"}))
+    {
+        return refuseRequest(error, "view.overlay states a field it has not: " + *stray);
+    }
+
+    ViewOverlayMessage parsed;
+    if (message.fields.contains(QStringLiteral("clear")))
+    {
+        const QCborValue clear = message.fields.value(QStringLiteral("clear"));
+        if (!clear.isBool())
+        {
+            return refuseRequest(error, "view.overlay's clear is not a bool");
+        }
+        parsed.clear = clear.toBool();
+    }
+
+    if (message.fields.contains(QStringLiteral("remove")))
+    {
+        const QCborValue remove = message.fields.value(QStringLiteral("remove"));
+        if (!remove.isArray())
+        {
+            return refuseRequest(error, "view.overlay's remove is not an array");
+        }
+        const QCborArray ids = remove.toArray();
+        if (static_cast<std::size_t>(ids.size()) > kViewOverlayShapeLimit)
+        {
+            return refuseRequest(error, fmt::format("view.overlay removes {} shapes, more than a session may keep ({})",
+                                                    ids.size(), kViewOverlayShapeLimit));
+        }
+        for (qsizetype index = 0; index < ids.size(); ++index)
+        {
+            const QCborValue id = ids.at(index);
+            if (!id.isInteger() || id.toInteger() <= 0)
+            {
+                return refuseRequest(error, fmt::format("view.overlay's remove {} is not a shape's id", index + 1));
+            }
+            if (std::find(parsed.remove.begin(), parsed.remove.end(), id.toInteger()) != parsed.remove.end())
+            {
+                return refuseRequest(error, fmt::format("view.overlay removes shape {} twice", id.toInteger()));
+            }
+            parsed.remove.push_back(id.toInteger());
+        }
+        if (parsed.clear && !parsed.remove.empty())
+        {
+            return refuseRequest(error, "view.overlay clears every shape and names shapes to remove");
+        }
+    }
+
+    if (message.fields.contains(QStringLiteral("add")))
+    {
+        const QCborValue add = message.fields.value(QStringLiteral("add"));
+        if (!add.isArray())
+        {
+            return refuseRequest(error, "view.overlay's add is not an array");
+        }
+        const QCborArray shapes = add.toArray();
+        if (static_cast<std::size_t>(shapes.size()) > kViewOverlayShapeLimit)
+        {
+            return refuseRequest(error, fmt::format("view.overlay adds {} shapes, more than a session may keep ({})",
+                                                    shapes.size(), kViewOverlayShapeLimit));
+        }
+        std::size_t points = 0u;
+        parsed.add.reserve(static_cast<std::size_t>(shapes.size()));
+        for (qsizetype index = 0; index < shapes.size(); ++index)
+        {
+            // The points are counted before a shape is read, so a request far over the limit is refused unread.
+            const QCborValue stated = shapes.at(index).toMap().value(QStringLiteral("points"));
+            points += stated.isArray() ? static_cast<std::size_t>(stated.toArray().size() / 2) : 0u;
+            if (points > kViewOverlayPointLimit)
+            {
+                return refuseRequest(error, fmt::format("view.overlay adds more than {} points, the most a session's "
+                                                        "shapes may hold together",
+                                                        kViewOverlayPointLimit));
+            }
+            ViewOverlayShape shape;
+            if (!viewOverlayShapeFromCbor(shapes.at(index), fmt::format("shape {}", index + 1), &shape, error))
+            {
+                return false;
+            }
+            parsed.add.push_back(std::move(shape));
+        }
+    }
+
+    if (out_message)
+    {
+        parsed.session_id = message.session_id;
+        parsed.request_id = message.request_id;
+        *out_message = std::move(parsed);
+    }
+    return true;
+}
+
+ExtensionProtocolMessage toProtocolMessage(const ViewSelectionMessage& message)
+{
+    ExtensionProtocolMessage protocol;
+    protocol.type = "view.selection";
+    protocol.session_id = message.session_id;
+    protocol.request_id = message.request_id;
+    protocol.fields[QStringLiteral("enabled")] = message.enabled;
+    if (message.rect.has_value())
+    {
+        protocol.fields[QStringLiteral("rect")] =
+            QCborArray{message.rect->x, message.rect->y, message.rect->width, message.rect->height};
+    }
+    return protocol;
+}
+
+bool viewSelectionFromProtocolMessage(const ExtensionProtocolMessage& message, ViewSelectionMessage* out_message,
+                                      std::string* error)
+{
+    if (!viewRequestHead(message, "view.selection", error))
+    {
+        return false;
+    }
+    if (const auto stray = fieldNotStated(message.fields, {"enabled", "rect"}))
+    {
+        return refuseRequest(error, "view.selection states a field it has not: " + *stray);
+    }
+    const QCborValue enabled = message.fields.value(QStringLiteral("enabled"));
+    if (!enabled.isBool())
+    {
+        return refuseRequest(error, "view.selection's enabled is not a bool");
+    }
+
+    ViewSelectionMessage parsed;
+    parsed.enabled = enabled.toBool();
+    if (message.fields.contains(QStringLiteral("rect")))
+    {
+        if (!parsed.enabled)
+        {
+            return refuseRequest(error, "view.selection states a rectangle for an area it turns off");
+        }
+        const QCborValue rect = message.fields.value(QStringLiteral("rect"));
+        const QCborArray sides = rect.isArray() ? rect.toArray() : QCborArray();
+        const bool integers = sides.size() == 4 && std::all_of(sides.begin(), sides.end(), [](const QCborValue& side) {
+                                  return side.isInteger() && side.toInteger() >= std::numeric_limits<int>::min() &&
+                                         side.toInteger() <= std::numeric_limits<int>::max();
+                              });
+        if (!integers)
+        {
+            return refuseRequest(error, "view.selection's rect is not four integers: x, y, width, height");
+        }
+        ViewSelectionRect read{static_cast<int>(sides.at(0).toInteger()), static_cast<int>(sides.at(1).toInteger()),
+                               static_cast<int>(sides.at(2).toInteger()), static_cast<int>(sides.at(3).toInteger())};
+        if (read.width <= 0 || read.height <= 0)
+        {
+            return refuseRequest(error, "view.selection's rect has a side that is not positive");
+        }
+        parsed.rect = read;
+    }
+
+    if (out_message)
+    {
+        parsed.session_id = message.session_id;
+        parsed.request_id = message.request_id;
+        *out_message = std::move(parsed);
+    }
+    return true;
+}
+
+ExtensionProtocolMessage toProtocolMessage(const ViewDisplayMessage& message)
+{
+    ExtensionProtocolMessage protocol;
+    protocol.type = "view.display";
+    protocol.session_id = message.session_id;
+    protocol.request_id = message.request_id;
+    if (message.zoom_percent.has_value())
+    {
+        protocol.fields[QStringLiteral("zoom")] = *message.zoom_percent;
+    }
+    if (message.center.has_value())
+    {
+        protocol.fields[QStringLiteral("center")] = QCborArray{message.center->x, message.center->y};
+    }
+    if (message.fit)
+    {
+        protocol.fields[QStringLiteral("fit")] = true;
+    }
+    if (!message.mode.empty())
+    {
+        protocol.fields[QStringLiteral("mode")] = QString::fromStdString(message.mode);
+    }
+    return protocol;
+}
+
+bool viewDisplayFromProtocolMessage(const ExtensionProtocolMessage& message, ViewDisplayMessage* out_message,
+                                    std::string* error)
+{
+    if (!viewRequestHead(message, "view.display", error))
+    {
+        return false;
+    }
+    if (const auto stray = fieldNotStated(message.fields, {"zoom", "center", "fit", "mode"}))
+    {
+        return refuseRequest(error, "view.display states a field it has not: " + *stray);
+    }
+
+    ViewDisplayMessage parsed;
+    if (message.fields.contains(QStringLiteral("zoom")))
+    {
+        const std::optional<double> zoom = finiteNumber(message.fields.value(QStringLiteral("zoom")));
+        if (!zoom.has_value() || *zoom <= 0.0)
+        {
+            return refuseRequest(error, "view.display's zoom is not a finite positive number");
+        }
+        parsed.zoom_percent = *zoom;
+    }
+    if (message.fields.contains(QStringLiteral("center")))
+    {
+        const QCborValue center = message.fields.value(QStringLiteral("center"));
+        const QCborArray coordinates = center.isArray() ? center.toArray() : QCborArray();
+        const std::optional<double> x = coordinates.size() == 2 ? finiteNumber(coordinates.at(0)) : std::nullopt;
+        const std::optional<double> y = coordinates.size() == 2 ? finiteNumber(coordinates.at(1)) : std::nullopt;
+        if (!x.has_value() || !y.has_value())
+        {
+            return refuseRequest(error, "view.display's center is not two finite numbers");
+        }
+        parsed.center = ViewOverlayPoint{*x, *y};
+    }
+    if (message.fields.contains(QStringLiteral("fit")))
+    {
+        const QCborValue fit = message.fields.value(QStringLiteral("fit"));
+        if (!fit.isBool())
+        {
+            return refuseRequest(error, "view.display's fit is not a bool");
+        }
+        parsed.fit = fit.toBool();
+    }
+    if (parsed.fit && (parsed.zoom_percent.has_value() || parsed.center.has_value()))
+    {
+        return refuseRequest(error, "view.display states fit to window with a zoom or a centre, which it sets itself");
+    }
+    if (message.fields.contains(QStringLiteral("mode")))
+    {
+        const QCborValue mode = message.fields.value(QStringLiteral("mode"));
+        if (!mode.isString() || !isModeName(mode.toString().toStdString()))
+        {
+            return refuseRequest(error, "view.display's mode is not a display mode's name");
+        }
+        parsed.mode = mode.toString().toStdString();
+    }
+    if (!parsed.zoom_percent.has_value() && !parsed.center.has_value() && !parsed.fit && parsed.mode.empty())
+    {
+        return refuseRequest(error, "view.display states none of a zoom, a centre, fit to window and a mode");
+    }
+
+    if (out_message)
+    {
+        parsed.session_id = message.session_id;
+        parsed.request_id = message.request_id;
+        *out_message = std::move(parsed);
+    }
+    return true;
+}
+
+ExtensionProtocolMessage toProtocolMessage(const ViewHistoryMessage& message)
+{
+    ExtensionProtocolMessage protocol;
+    protocol.type = "view.history";
+    protocol.session_id = message.session_id;
+    protocol.request_id = message.request_id;
+    protocol.fields[QStringLiteral("action")] =
+        message.action == ViewHistoryAction::Undo ? QStringLiteral("undo") : QStringLiteral("redo");
+    return protocol;
+}
+
+bool viewHistoryFromProtocolMessage(const ExtensionProtocolMessage& message, ViewHistoryMessage* out_message,
+                                    std::string* error)
+{
+    if (!viewRequestHead(message, "view.history", error))
+    {
+        return false;
+    }
+    if (const auto stray = fieldNotStated(message.fields, {"action"}))
+    {
+        return refuseRequest(error, "view.history states a field it has not: " + *stray);
+    }
+    const QCborValue action = message.fields.value(QStringLiteral("action"));
+    if (!action.isString() ||
+        (action.toString() != QLatin1String("undo") && action.toString() != QLatin1String("redo")))
+    {
+        return refuseRequest(error, "view.history's action is neither 'undo' nor 'redo'");
+    }
+
+    if (out_message)
+    {
+        ViewHistoryMessage parsed;
+        parsed.session_id = message.session_id;
+        parsed.request_id = message.request_id;
+        parsed.action = action.toString() == QLatin1String("undo") ? ViewHistoryAction::Undo : ViewHistoryAction::Redo;
+        *out_message = std::move(parsed);
+    }
+    return true;
+}
+
+std::string_view viewRequestCapability(const std::string_view message_type)
+{
+    if (message_type == "view.overlay")
+    {
+        return kViewOverlayCapability;
+    }
+    if (message_type == "view.selection")
+    {
+        return kViewSelectionCapability;
+    }
+    if (message_type == "view.display")
+    {
+        return kViewDisplayCapability;
+    }
+    if (message_type == "view.history")
+    {
+        return kViewHistoryCapability;
+    }
+    return {};
+}
+
+bool servesHostedPanel(const RuntimeHelloAckMessage& ack)
+{
+    return std::find(ack.capabilities.begin(), ack.capabilities.end(), kHostedPanelCapability) !=
+           ack.capabilities.end();
+}
+
+bool hostedPanelEventFrom(const ExtensionProtocolMessage& message, HostedPanelEvent* event, std::string* error)
+{
+    const auto refuse = [error](const char* reason) {
+        if (error)
+        {
+            *error = reason;
+        }
+        return false;
+    };
+    UiEventMessage told;
+    if (!uiEventFromProtocolMessage(message, &told, error))
+    {
+        return false;
+    }
+    if (!told.value.isMap())
+    {
+        return refuse("a hosted panel's ui.event carries a map");
+    }
+    const QCborMap value = told.value.toMap();
+    HostedPanelEvent read;
+    if (told.event_name == "parameters_changed")
+    {
+        read.kind = HostedPanelEvent::Kind::ParametersChanged;
+        const QCborValue params = value.value(QStringLiteral("params"));
+        const QCborValue changed = value.value(QStringLiteral("changed"));
+        const QCborValue reason = value.value(QStringLiteral("reason"));
+        if (!params.isMap() || !changed.isArray() || !reason.isString())
+        {
+            return refuse("parameters_changed states its params, the keys that changed and why");
+        }
+        read.params = params.toMap();
+        for (const QCborValue& key : changed.toArray())
+        {
+            if (!key.isString())
+            {
+                return refuse("parameters_changed names its keys as strings");
+            }
+            read.changedKeys.push_back(key.toString());
+        }
+        read.reason = reason.toString();
+    }
+    else if (told.event_name == "clicked")
+    {
+        read.kind = HostedPanelEvent::Kind::Action;
+        const QCborValue params = value.value(QStringLiteral("params"));
+        if (told.widget_id.empty() || !params.isMap())
+        {
+            return refuse("clicked names its action and states the params");
+        }
+        read.actionId = told.widget_id;
+        read.params = params.toMap();
+    }
+    else if (told.event_name == "tool_record")
+    {
+        read.kind = HostedPanelEvent::Kind::ToolRecord;
+        read.toolRecord = value;
+    }
+    else
+    {
+        return refuse("a hosted panel's ui.event is parameters_changed, clicked or tool_record");
+    }
+    if (event)
+    {
+        *event = std::move(read);
+    }
+    return true;
+}
+
+ExtensionProtocolMessage hostedPanelDescription(const std::string& sessionId, const QJsonArray& params)
+{
+    PanelDescribeMessage described;
+    described.session_id = sessionId;
+    described.params = QCborArray::fromJsonArray(params);
+    return toProtocolMessage(described);
+}
+
+ExtensionProtocolMessage hostedActionAnswer(const std::string& sessionId, const std::string& actionId,
+                                            const QCborMap& values, const std::string& error)
+{
+    PanelPatchMessage patch;
+    patch.session_id = sessionId;
+    patch.action_id = actionId;
+    if (error.empty())
+    {
+        patch.values = values;
+    }
+    else
+    {
+        // What the application reads is plain text of a bound: a line break stays, any other control goes.
+        QString text = QString::fromStdString(error).left(static_cast<qsizetype>(kPanelPatchErrorLimit));
+        text.erase(std::remove_if(text.begin(), text.end(),
+                                  [](const QChar character) {
+                                      return character.category() == QChar::Other_Control &&
+                                             character != QLatin1Char('\n');
+                                  }),
+                   text.end());
+        patch.error = text.isEmpty() ? std::string("The action failed") : text.toStdString();
+    }
+    return toProtocolMessage(patch);
+}
+
+const SharedBufferDescriptor* lentOutputOf(const std::string_view requestKind,
+                                           const std::vector<SharedBufferDescriptor>& buffers)
+{
+    const SharedBufferRole role = requestKind == "preview" ? SharedBufferRole::Preview : SharedBufferRole::Destination;
+    const auto lent = std::find_if(buffers.begin(), buffers.end(), [role](const SharedBufferDescriptor& buffer) {
+        return buffer.buffer_role == role && buffer.access_mode == SharedBufferAccessMode::ReadWrite;
+    });
+    return lent != buffers.end() ? &*lent : nullptr;
+}
+
 QCborMap sharedBufferDescriptorToCborMap(const SharedBufferDescriptor& descriptor)
 {
     QCborMap map;
@@ -2271,6 +3461,21 @@ bool sharedBufferDescriptorFromCborValue(const QCborValue& value, SharedBufferDe
     return true;
 }
 
+namespace
+{
+
+/// The product of two sizes, or none when it would leave 64 bits: a layout past them is no buffer's.
+std::optional<std::uint64_t> productOf(const std::uint64_t a, const std::uint64_t b) noexcept
+{
+    if (a != 0u && b > std::numeric_limits<std::uint64_t>::max() / a)
+    {
+        return std::nullopt;
+    }
+    return a * b;
+}
+
+} // namespace
+
 SharedBufferDescriptorValidation validateSharedBufferDescriptor(const SharedBufferDescriptor& descriptor)
 {
     SharedBufferDescriptorValidation validation;
@@ -2297,22 +3502,35 @@ SharedBufferDescriptorValidation validateSharedBufferDescriptor(const SharedBuff
         return validation;
     }
 
-    const auto expected_row_stride =
-        static_cast<std::uint64_t>(descriptor.width) * static_cast<std::uint64_t>(sample_bytes);
-    if (descriptor.row_stride != expected_row_stride)
+    // Each size is worked out in 64 bits and refused when it would leave them: a wrapped stride is a small number a
+    // small buffer meets, under a width and a height a reader indexes far past it.
+    const std::optional<std::uint64_t> expected_row_stride =
+        productOf(static_cast<std::uint64_t>(descriptor.width), static_cast<std::uint64_t>(sample_bytes));
+    const std::optional<std::uint64_t> expected_plane_stride =
+        expected_row_stride.has_value() ? productOf(*expected_row_stride, static_cast<std::uint64_t>(descriptor.height))
+                                        : std::nullopt;
+    const std::optional<std::uint64_t> minimum_layout =
+        expected_plane_stride.has_value()
+            ? productOf(*expected_plane_stride, static_cast<std::uint64_t>(descriptor.channels))
+            : std::nullopt;
+    if (!minimum_layout.has_value())
+    {
+        validation.error = "Shared buffer descriptor declares a layout larger than 64 bits can address";
+        return validation;
+    }
+    if (descriptor.row_stride != *expected_row_stride)
     {
         validation.error = "Shared buffer descriptor row_stride does not match the v1 planar contract";
         return validation;
     }
 
-    const auto expected_plane_stride = descriptor.row_stride * static_cast<std::uint64_t>(descriptor.height);
-    if (descriptor.plane_stride != expected_plane_stride)
+    if (descriptor.plane_stride != *expected_plane_stride)
     {
         validation.error = "Shared buffer descriptor plane_stride does not match the v1 planar contract";
         return validation;
     }
 
-    const auto minimum_byte_size = descriptor.plane_stride * static_cast<std::uint64_t>(descriptor.channels);
+    const auto minimum_byte_size = *minimum_layout;
     if (descriptor.byte_size < minimum_byte_size)
     {
         validation.error = "Shared buffer descriptor byte_size is smaller than the declared image layout";
@@ -2339,8 +3557,9 @@ SharedBufferDescriptorValidation validateSharedBufferDescriptor(const SharedBuff
             validation.error = "Shared buffer descriptor sub-area fields must be non-negative and bounded";
             return validation;
         }
-        if (*descriptor.offset_x + descriptor.width > *descriptor.source_width ||
-            *descriptor.offset_y + descriptor.height > *descriptor.source_height)
+        // The sums in 64 bits: an offset near an int's end and a width would pass its range.
+        if (static_cast<std::int64_t>(*descriptor.offset_x) + descriptor.width > *descriptor.source_width ||
+            static_cast<std::int64_t>(*descriptor.offset_y) + descriptor.height > *descriptor.source_height)
         {
             validation.error = "Shared buffer descriptor sub-area exceeds the declared source bounds";
             return validation;

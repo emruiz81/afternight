@@ -140,11 +140,24 @@ namespace process_utils
     return {};
 }
 
-[[nodiscard]] inline ImageViewControl* currentActiveViewControl()
+/// The view an action on an image acts on (`IViewRegistry::getActionSubjectView`): what a handler of such an action
+/// reads, never the active view.
+[[nodiscard]] inline ImageViewControl* currentSubjectViewControl()
 {
     if (auto* viewRegistry = currentViewRegistry())
     {
-        return viewRegistry->getActiveImageViewControl();
+        return viewRegistry->getActionSubjectView();
+    }
+
+    return nullptr;
+}
+
+/// The view that is active beside `view` (`IViewRegistry::getActiveViewBeside`); null when there is none.
+[[nodiscard]] inline ImageViewControl* currentActiveViewBeside(const ImageViewControl* view)
+{
+    if (auto* viewRegistry = currentViewRegistry())
+    {
+        return viewRegistry->getActiveViewBeside(view);
     }
 
     return nullptr;

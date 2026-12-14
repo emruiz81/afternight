@@ -349,7 +349,6 @@ an::Result<an::consumer::ImageAsset> annotatedPictureAsset(const an::consumer::E
     {
         return refused(an::ErrorCode::InvalidArgument, "the picture is larger than an image may be");
     }
-    const an::ImageExtent& extent = descriptor->extent();
 
     // What still describes the picture: the frame's observing context and integration, its solution at the picture's
     // scale, and that its samples are no longer linear.

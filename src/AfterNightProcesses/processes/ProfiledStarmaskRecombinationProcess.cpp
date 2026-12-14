@@ -12,7 +12,8 @@
 #include "controls/ImageSelectorTooltipBuilder.h"
 #include "controls/ImageViewControl.h"
 #include "controls/ProcessButtonIcons.h"
-#include "controls/StarsFilterControlV2.h"
+#include "controls/ProcessPageLayout.h"
+#include "controls/StarsFilterControl.h"
 #include "processes/CombinationProcessSupport.h"
 #include "processes/ProcessCommonUtils.h"
 #include "processes/StarProfileStars.h"
@@ -175,9 +176,10 @@ ProfiledStarmaskRecombinationProcess::ProfiledStarmaskRecombinationProcess(QWidg
     m_ImagePreviewLayout = m_ui.verticalLayout_2;
     m_MainHorizontalLayout = m_ui.horizontalLayoutMain;
 
-    initializeStandardProcess(m_ui.horizontalLayoutMain, m_ui.verticalLayout_2, m_ui.preview, nullptr, nullptr, nullptr,
-                              {.supportPerChannel = false, .showWaitingSpinner = true});
-
+    initializeStandardProcess(m_ui.horizontalLayoutMain, m_ui.verticalLayout_2, m_ui.preview, m_ui.buttonBox, nullptr,
+                              nullptr, {.supportPerChannel = false, .showWaitingSpinner = true});
+    // The box is handed over for a page's footer; Ok, Close and Reset are answered here.
+    QObject::disconnect(m_ui.buttonBox, &QDialogButtonBox::clicked, this, nullptr);
     QObject::connect(m_ui.buttonBox, &QDialogButtonBox::clicked, this,
                      &ProfiledStarmaskRecombinationProcess::on_dialog_box_button_clicked);
     for (QComboBox* selector : {m_ui.starmaskImage, m_ui.starlessImage})
@@ -429,6 +431,16 @@ void ProfiledStarmaskRecombinationProcess::validateSelectedImages()
                                   ? nullptr
                                   : process_utils::findViewControlByName(starmaskStr);
     const bool ready = starless != nullptr && starless == m_image_view_control && stars != nullptr && stars->hasImage();
+    QStringList missing;
+    if (starless == nullptr)
+    {
+        missing.append(m_ui.label->text());
+    }
+    if (stars == nullptr || !stars->hasImage())
+    {
+        missing.append(m_ui.label_2->text());
+    }
+    setMissingInputs(missing);
     m_ui.preview->setEnabled(ready);
     if (ready)
     {
@@ -589,7 +601,7 @@ void ProfiledStarmaskRecombinationProcess::on_openStarsProfileButtonPushed()
 {
     const QStringList selectedFiles = process_utils::selectFiles(this, QStringLiteral("Load star profile..."),
                                                                  QStringLiteral("__PROF_STAR_MASK_RECOMB_FOLDER__"),
-                                                                 {QStringLiteral("Files (*.anspv1;*.anspv2)")});
+                                                                 {QStringLiteral("Files (*.anstars)")});
     if (!selectedFiles.empty())
     {
         m_ui.starsProfile->setText(selectedFiles.back());
@@ -598,7 +610,7 @@ void ProfiledStarmaskRecombinationProcess::on_openStarsProfileButtonPushed()
 
 void ProfiledStarmaskRecombinationProcess::on_starsFilterButtonPushed()
 {
-    auto* filter = new StarsFilterControlV2(this);
+    auto* filter = new StarsFilterControl(this);
     filter->show();
 }
 
@@ -812,6 +824,16 @@ an::Status ProfiledStarmaskRecombinationProcess::executeTypedProcessImpl(
     return destination.replace(std::move(*composed));
 }
 
+std::unique_ptr<an::ui::ProcessPageLayout> ProfiledStarmaskRecombinationProcess::makePageLayout()
+{
+    // The row of the stars' filter and its choices is wider than the wide column: its two check boxes go under it.
+    if (auto* const profile = qobject_cast<QBoxLayout*>(m_ui.groupBox_2->layout()))
+    {
+        an::ui::processes::wrapRowUnder(*profile, {m_ui.showStarProfiles, m_ui.invertSelection});
+    }
+    return ImageRTPreviewControl::makePageLayout();
+}
+
 an::ui::PreviewScaling ProfiledStarmaskRecombinationProcess::previewScaling() const
 {
     // The mask is painted from the profile's stars over the whole image and cut with it, and the stars are put back
@@ -832,9 +854,9 @@ ProfiledStarmaskRecombinationProcess::describeTypedProcessStep(const ProfiledSta
 {
     const std::size_t stars = params.profileStars ? params.profileStars->size() : 0u;
     return an::ui::ProcessStep{
-        .name = getProcessName(),
+        .name = historyStepName(),
         .description = fmt::format(
-            "ProfiledStarmaskRecombinationProcess: Image created from starless image '{}' and starmask image '{}' "
+            "Profiled Starmask Recombination: Image created from starless image '{}' and starmask image '{}' "
             "using operation add; {} profiled stars as {}{}{}{}",
             params.starlessName.toStdString(), params.starsName.toStdString(), stars,
             params.binaryAreas

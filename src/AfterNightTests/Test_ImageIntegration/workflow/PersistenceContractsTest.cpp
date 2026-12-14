@@ -49,14 +49,6 @@ QJsonArray matrixJson(const std::array<double, 9>& m)
     return rows;
 }
 
-an::RegistrationTransform parsed(const QString& json)
-{
-    an::RegistrationTransform transform;
-    QString error;
-    EXPECT_TRUE(stage_utils::parseRegistrationTransformJson(json, transform, error)) << error.toStdString();
-    return transform;
-}
-
 /// A record as this version's writer writes it for the identity, with one field set to another value.
 QString recordWith(const QString& field, const QJsonValue& value)
 {

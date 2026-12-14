@@ -59,7 +59,7 @@ def register(
 ):
     """Register and align a sequence through AfterNightEngine's native pipeline.
 
-    Frames are star-detected with ``star_profiler_v2``, matched through the
+    Frames are star-detected with the engine's star detector, matched through the
     engine registration solver, warped into reference space, and returned as a
     new sequence with per-frame transform and quality metadata.
     """

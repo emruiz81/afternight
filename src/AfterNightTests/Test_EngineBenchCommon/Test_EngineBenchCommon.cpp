@@ -453,6 +453,25 @@ TEST(ResultTest, ThroughputIsDerivedFromTheMedian)
     EXPECT_DOUBLE_EQ(r.bytesPerSecond(), 1000000.0);
 }
 
+// A host that reports no CPU microcode revision - a virtual machine's guest has none in its processor's description -
+// is stated as not reported, which a manifest may say: such a run was refused whole. A revision reported is kept as it
+// is, and a manifest that states nothing at all is still incomplete.
+TEST(ResultTest, AHostThatReportsNoMicrocodeIsStatedAsNotReported)
+{
+    EXPECT_EQ(statedMicrocodeVersion(std::string()), std::string(kMicrocodeNotReported));
+    EXPECT_EQ(statedMicrocodeVersion("0x0b404032"), "0x0b404032");
+
+    RunManifest run = makeRun();
+    run.environment.microcodeVersion = statedMicrocodeVersion(std::string());
+    for (const std::string& problem : run.validate())
+    {
+        EXPECT_EQ(problem.find("microcode"), std::string::npos) << problem;
+    }
+    run.environment.microcodeVersion.clear();
+    const std::vector<std::string> problems = run.validate();
+    EXPECT_NE(std::find(problems.begin(), problems.end(), "run manifest has no CPU microcode version"), problems.end());
+}
+
 TEST(ResultTest, ABackendSubstitutionIsInvalid)
 {
     ResultRecord r = makeResult("s", 1.0, "digest");

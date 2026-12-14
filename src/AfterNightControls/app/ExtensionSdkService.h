@@ -17,6 +17,7 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <variant>
 #include <vector>
 
 class GlobalSettingsPersistence;
@@ -166,12 +167,34 @@ struct ExtensionWorkflowOutput
 using ExtensionWorkflowOutputHandler = std::function<bool(
     std::string_view session_id, const std::vector<ExtensionWorkflowOutput>& outputs, std::string* error)>;
 
+/// The manifest of an installed extension, by its id: what the processes it contributes are checked against. Nothing
+/// for an extension the application does not know.
+using ExtensionSdkManifestProvider = std::function<std::optional<ExtensionManifest>(std::string_view extension_id)>;
+
+/// Told on the GUI thread once the list of processes an extension contributed was kept, or withdrawn: the processes are
+/// registered and listed again.
+using ExtensionSdkContributedProcessesKept = std::function<void(std::string_view extension_id)>;
+
+/// What an extension asks of the view its session is bound to beyond its pixels, read and held to the protocol's
+/// limits.
+using ExtensionViewRequest =
+    std::variant<ViewOverlayMessage, ViewSelectionMessage, ViewDisplayMessage, ViewHistoryMessage>;
+
+/// Answers a request of a session's view on the GUI thread, waiting for nothing: true with the answer's fields, or
+/// false with why it was refused, the view left as it was.
+using ExtensionSdkViewRequestHandler = std::function<bool(
+    std::string_view session_id, const ExtensionViewRequest& request, QCborMap* answer, std::string* reason)>;
+
 class AFTERNIGHTCONTROLS_API ExtensionSdkService
 {
 public:
     explicit ExtensionSdkService(GlobalSettingsPersistence* global_settings_persistence = nullptr);
 
+    /// The settings store the service reads and keeps what extensions state in; null takes it away, and the
+    /// service then reads and keeps nothing. The store is its lender's: it is taken back before it goes.
     void setGlobalSettingsPersistence(GlobalSettingsPersistence* global_settings_persistence);
+    /// Whether the service holds a settings store.
+    [[nodiscard]] bool hasGlobalSettingsPersistence() const noexcept;
     void setViewStateProvider(ExtensionSdkViewStateProvider view_state_provider);
     void setViewSnapshotProvider(ExtensionSdkViewSnapshotProvider view_snapshot_provider);
     void setViewBindingHandler(ExtensionSdkViewBindingHandler view_binding_handler);
@@ -179,6 +202,16 @@ public:
     void setUiInteractionHandler(ExtensionSdkUiInteractionHandler ui_interaction_handler);
     void setUiOpenImageHandler(ExtensionSdkUiOpenImageHandler ui_open_image_handler);
     void setWorkflowOutputHandler(ExtensionWorkflowOutputHandler workflow_output_handler);
+
+    /// What `processes.contribute` is checked against and who is told once a list is kept; with no manifest provider
+    /// every list is refused.
+    void setContributedProcessesHooks(ExtensionSdkManifestProvider manifest_provider,
+                                      ExtensionSdkContributedProcessesKept kept = {});
+
+    /// Who answers what an extension asks of its view (`view.overlay`, `view.selection`, `view.display`,
+    /// `view.history`), each request read and held to the protocol's limits first, and refused from a host that did not
+    /// state its capability; with none every such request is refused.
+    void setViewRequestHandler(ExtensionSdkViewRequestHandler view_request_handler);
 
     [[nodiscard]] bool buildThemeChangedMessage(std::string_view session_id, ThemeChangedMessage* out_message,
                                                 bool* out_has_message, std::string* error = nullptr) const;
@@ -198,6 +231,9 @@ public:
                                                std::string_view view_name, ViewUpdatedMessage* out_message,
                                                bool* out_has_message, std::string* error = nullptr) const;
 
+    /// The open images as the view state provider states them, in its order.
+    [[nodiscard]] bool viewStates(std::vector<ExtensionViewState>* out_views, std::string* error = nullptr) const;
+
     [[nodiscard]] bool upsertExtensionSetting(std::string_view extension_id, std::string_view setting_key,
                                               const QString& value, std::string* error = nullptr);
     [[nodiscard]] bool upsertExtensionSetting(std::string_view extension_id, std::string_view setting_key,
@@ -215,6 +251,42 @@ public:
     [[nodiscard]] bool dispatchProtocolMessage(const ExtensionProtocolMessage& request, std::string_view extension_id,
                                                ExtensionLaunchMode launch_mode, ExtensionProtocolMessage* response,
                                                std::string* error = nullptr);
+
+    /// Answers a host's request as the overload above does, knowing the capabilities the host stated in its hello: a
+    /// request a capability announces (`processes.contribute`) is refused from a host that did not state it.
+    [[nodiscard]] bool dispatchProtocolMessage(const ExtensionProtocolMessage& request, std::string_view extension_id,
+                                               ExtensionLaunchMode launch_mode,
+                                               const std::vector<std::string>& host_capabilities,
+                                               ExtensionProtocolMessage* response, std::string* error = nullptr);
+
+    // ---- The processes extensions contribute, kept in the global settings store
+    //
+    // One entry an extension, `extensions/contributedProcesses/<extension id>`, the JSON array of its list as it was
+    // validated; absent when it contributed none. Written by the application alone: an extension's own settings live
+    // under `extension/<extension id>/`, which no setting key it states can leave.
+
+    /// The key an extension's list is kept under.
+    [[nodiscard]] static QString contributedProcessesStorageKey(std::string_view extension_id);
+
+    /// Keeps an extension's whole list in place of the one kept before; an empty list removes it.
+    [[nodiscard]] bool keepContributedProcesses(std::string_view extension_id,
+                                                const std::vector<ContributedProcessEntry>& entries,
+                                                std::string* error = nullptr);
+
+    /// The list kept for an extension, read as the protocol reads one; empty when none is kept.
+    [[nodiscard]] bool keptContributedProcesses(std::string_view extension_id,
+                                                std::vector<ContributedProcessEntry>* out_entries,
+                                                std::string* error = nullptr);
+
+    /// Gives each package of `discovered` the list its extension contributed, when it still holds against the
+    /// package's manifest (`validateContributedProcesses`); a list that does not - the manifest changed in an update -
+    /// stays kept and is not given, and is logged.
+    void attachContributedProcesses(std::vector<ExtensionLoadResult>* discovered);
+
+    /// Forgets the lists of the extensions no package of a whole discovery `discovered` is: the ones removed. An
+    /// update keeps its list, and nothing is forgotten when a package's manifest states no id, since which extension
+    /// that is cannot be told.
+    void forgetContributedProcessesOfRemovedExtensions(const std::vector<ExtensionLoadResult>& discovered);
     // Must be called from the main thread (pump timer context).
     [[nodiscard]] std::vector<ExtensionProtocolMessage> takeDeferredProtocolResponses(std::string_view session_id);
     [[nodiscard]] const std::vector<ExtensionLogEvent>& recentLogEvents() const noexcept;
@@ -267,6 +339,9 @@ private:
     ExtensionSdkUiInteractionHandler ui_interaction_handler_;
     ExtensionSdkUiOpenImageHandler ui_open_image_handler_;
     ExtensionWorkflowOutputHandler workflow_output_handler_;
+    ExtensionSdkManifestProvider manifest_provider_;
+    ExtensionSdkContributedProcessesKept contributed_processes_kept_;
+    ExtensionSdkViewRequestHandler view_request_handler_;
     std::vector<ExtensionLogEvent> recent_log_events_;
     std::vector<ExtensionDiagnosticCheckpoint> diagnostic_checkpoints_;
     std::vector<ExtensionWorkflowOutput> workflow_outputs_;

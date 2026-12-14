@@ -252,10 +252,14 @@ an::Result<ImageDocumentWriter> ImageDocument::write(std::stop_token stop)
         return sharedDocument();
     }
     detail::DocumentState& state = *m_state;
+    // The readers that can give way are told while the writer waits for them, so it does not wait for as long as they
+    // would run.
+    state.writerAsks();
     auto leased = leaseCurrent<an::consumer::AssetWriteLease>(
         state, [&stop](an::consumer::ImageAsset& asset) { return asset.write(stop); },
         [&state] { return state.closed() ? closedDocument() : an::Status::success(); },
         [&state](const an::consumer::ImageAsset* asset) { return state.claimWriter(asset); });
+    state.writerAnswered();
     if (!leased.hasValue())
     {
         return leased.status();
@@ -266,6 +270,11 @@ an::Result<ImageDocumentWriter> ImageDocument::write(std::stop_token stop)
         return closedDocument();
     }
     return ImageDocumentWriter(m_state, std::move(leased->first), std::move(leased->second));
+}
+
+std::stop_token ImageDocument::giveWayToken() const
+{
+    return m_state != nullptr ? m_state->giveWayToken() : std::stop_token{};
 }
 
 an::Result<ImageDocumentWriter> ImageDocument::tryWrite()

@@ -4,7 +4,6 @@
 #include "stdafx.hpp"
 #include "TableWidget.h"
 
-#include "app/ModernizationFeatureFlags.h"
 #include "theme/AnDesignTokens.h"
 
 namespace
@@ -218,6 +217,22 @@ void TableWidget::updateHeaders()
 void TableWidget::setupSelectionColors()
 {
     // Proxy style handles table selection colors via QPalette.
+}
+
+void TableWidget::fitColumnsToWidth(const int stretchingColumn)
+{
+    // The first paint hands every column to the person to size; a fitted table keeps its modes.
+    m_FirstUpdate = false;
+    QHeaderView* const header = horizontalHeader();
+    header->setStretchLastSection(false);
+    header->setMinimumSectionSize(header->fontMetrics().horizontalAdvance(QStringLiteral("M...")));
+    for (int column = 0; column < columnCount(); ++column)
+    {
+        header->setSectionResizeMode(column,
+                                     column == stretchingColumn ? QHeaderView::Stretch : QHeaderView::ResizeToContents);
+    }
+    setTextElideMode(Qt::ElideMiddle);
+    setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
 }
 
 TableWidget::~TableWidget() {}

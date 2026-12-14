@@ -25,9 +25,159 @@ The checked-in examples are package roots that should stay validator-clean:
 - `rt_preview_process/` - native RT preview process with sub-area preview metadata.
 - `settings_diagnostics_process/` - settings schema, persisted settings, logs, session metadata, and artifacts.
 - `auxiliary_buffers_process/` - mask input, weight input, and output mask buffers.
-- `standalone_preview_process/` - non-blocking PySide6 dialog that commits with `ui.commit_image()`.
-- `lite_protocol_process/` - protocol-only lite hosted package that avoids Engine/native-control imports, uses `afternight.ui_protocol` for host result/dialog helpers, and may use a non-GPL license.
+- `standalone_preview_process/` - a window of its own (`interface: "window"`): non-blocking PySide6 dialog that commits with `ui.commit_image()`.
+- `lite_protocol_process/` - a protocol-only lite hosted package that owns its interface (`interface: "window"`), raises its window in `on_raise_window()`, avoids Engine/native-control imports, uses `afternight.ui_protocol` for host result/dialog helpers, and may use a non-GPL license.
+- `protocol_panel_process/` - a protocol package whose panel AfterNight draws (`interface: "panel"`): its parameters described with `afternight.ui_protocol`, previewed and applied through `execute_preview()` and `execute()` on the Lite host, under a non-GPL license.
+- `protocol_batch_process/` - a protocol package with no interface (`interface: "none"`): its own run processes the image it was started on, reports its progress, commits and closes.
+- `contributing_process/` - a protocol package that adds processes while it runs (`afternight.contribute_processes()`): its catalogue process states the entries a person enabled, which AfterNight lists as the extension's processes, and a session started for one reads which from `current_session().contributed_process`.
+- `view_requests_process/` - a protocol package with no interface that asks things of its view (`afternight.ui_protocol`'s `overlay_add()`, `set_selection()`, `set_display()`, `undo()` and `redo()`): it draws shapes over the image, reads back the selection area a person draws, zooms, and undoes and redoes the step it committed.
 - `locked_wheelhouse_process/` - hash-locked dependency declarations plus the exceptional custom/private wheelhouse path.
+
+## Parameters And Settings
+
+A process's parameters (`get_params()`) and its settings (`get_settings_params()`) are data AfterNight draws.
+[The kinds of an extension's panel](../dev/EXTENSION_PANEL_KINDS.md) lists every kind, each field, what it holds,
+what its absence means and how long it may be. A list that breaks any of it is refused whole, with the reason, and its
+panel is drawn empty.
+
+## Who Draws The Process
+
+`capabilities.interface` in a process's manifest says who draws it:
+
+- `"panel"` - AfterNight draws a panel from the parameters the process describes, in a task page of the main window,
+  with the preview, the target, Reset and Apply of a built-in process. The extension's code still runs in its own
+  process: its host runs `execute_preview()` for each frame and `execute()` for an Apply over the images AfterNight
+  lends, and hears `on_parameters_changed()` and, when the extension has one, `handle_param_action()` for an action
+  button. A `runtime` extension is drawn so where the shell takes processes into pages, and in its host's native window
+  elsewhere; a `protocol` extension is drawn so in every shell.
+- `"window"` - the extension shows a window of its own. A `runtime` extension's host shows its native process window,
+  which the extension may hide to show its own toolkit's; a `protocol` extension shows whatever it owns and raises it in
+  `on_raise_window()` when a person asks to see it. AfterNight lists the session as a task with Show.
+- `"none"` - nothing is drawn. A `protocol` extension's own run at its start (`run()`) does its work, its
+  `set_progress()` shown with its task; a `runtime` extension's host shows no window.
+
+Leave it out and AfterNight infers it from the parameters it reads when it finds the package: a `runtime` extension's
+list is a panel; a `protocol` extension's is a panel when it states the window's look with `process_window_meta()`, and
+a window of its own otherwise. Any other word is refused by name.
+
+The calls that describe a process window are protocol-safe and live in `afternight.ui_protocol`:
+`process_window_meta()` states the window's look, `hide_process_window()` puts the process away - its task stays and is
+shown again from the rail - and `close_process_window()` closes it, ending the session. `afternight.ui` hands out the
+very same functions, so a `runtime` extension imports them as it always did; a `protocol` extension imports
+`afternight.ui_protocol` and subclasses `afternight.lite.LiteProcessExtension`:
+
+```python
+import afternight.ui_protocol as ui
+from afternight.lite import LiteProcessExtension
+
+
+class Gain(LiteProcessExtension):
+    def get_params(self):
+        return [ui.process_window_meta(), {"id": "gain", "type": "float", "default": 1.0, "min": 0.0, "max": 4.0}]
+
+    def execute_preview(self, target, src_image, preview_image, params, progress, masks=None, weights=None):
+        preview_image.from_numpy(src_image.to_numpy() * float(params["gain"]))
+
+    def execute(self, target, src_image, dst_image, params, progress, masks=None, weights=None, output_masks=None):
+        dst_image.from_numpy(src_image.to_numpy() * float(params["gain"]))
+```
+
+`protocol_panel_process/` is that package whole. Under the Lite host, `to_numpy()` returns a view of the lent buffer,
+valid for the call alone, and `from_numpy()` writes the output AfterNight lent; check `progress.is_cancelled()` in a long
+loop, since a cancel reaches the extension when it next reports its progress or asks.
+
+## Processes An Extension Contributes
+
+An extension's processes are the entries of its manifest's `processes[]`. One that keeps a catalogue of its own -
+scripts a person enables, models a person downloads - states the entries a person chose while it runs, and AfterNight
+lists each as a process of the extension: in its family's menu of the Extensions menu, after the family's own entries,
+in a submenu for each `group`; in the Process menu of its `category` when it states one; in the palette, under its
+family and its group, with the "extension" tag; among the recent processes and the favourites. Its task is named for
+it, not for the package that runs it. Both hosts carry the call, which lives in the protocol half of the SDK:
+
+```python
+import afternight
+
+kept = afternight.contribute_processes([
+    {"id_suffix": "deepen_shadows", "display_name": "Deepen Shadows", "group": "Tone",
+     "category": "tone_brightness", "summary": "Darkens the faint end of the image"},
+    {"id_suffix": "lift_highlights", "display_name": "Lift Highlights", "group": "Tone"},
+])
+```
+
+- The list is the whole list each time: what an earlier call stated and this one does not is withdrawn, and an empty
+  list withdraws every entry. The call answers how many entries AfterNight kept - 0 with no application to keep them,
+  as in a standalone launch.
+- An entry is data, never code. `id_suffix` (letters, digits, `_` and `.`, at most 64, stated once, and not one of the
+  manifest's processes') and `display_name` (at most 80 characters) are required; `group` (at most 40), `category`
+  (one of the registry's categories, at most 64), `summary` (at most 200; the entry's tooltip, and what the palette
+  finds it by) and `host_process` (the `id_suffix` of the manifest process whose class runs it, at most 64; the
+  manifest's first when absent) are optional. Texts are plain text: no line break, no control character. At most 512 entries.
+- An entry's id is the extension's id, a dot and its `id_suffix`, as a manifest process's is, so a recent process or a
+  favourite keeps it by the same key; it has an action of its own and never takes a catalogue action's place.
+- A list that breaks any rule is refused whole: the call raises `RuntimeError` with AfterNight's reason, which the
+  session console shows too, and the list kept before stays. A list that is not a list of mappings of strings naming
+  these fields raises `TypeError` before anything is sent.
+- AfterNight keeps the list, so the menus are whole at the next start before any host has started. It goes when the
+  extension is removed and stays when it is updated; an entry whose host process an update removed is not listed until
+  the extension states its list again.
+- Starting an entry starts the extension's host as its `host_process` starts - the same class, environment and
+  interface - with the entry named: the session reads it from `afternight.current_session().contributed_process`,
+  empty for one of the manifest's processes.
+
+`contributing_process/` is that package whole: a `protocol` package with no interface whose catalogue process states
+the entries a person enabled (its setting `enabled`) and whose session started for an entry reads which.
+
+## What An Extension May Do To Its View
+
+An extension reads the view its session is bound to and commits to it. Beyond its pixels it may draw shapes over it, use
+its selection area, set how it is shown and ask for an Undo or a Redo - each a request AfterNight validates and may
+refuse. Both hosts carry the calls, which live in the protocol half of the SDK:
+
+```python
+import afternight.ui_protocol as ui
+
+ids = ui.overlay_add([
+    {"points": [(120, 80), (260, 80), (260, 190), (120, 190)], "closed": True, "color": "#ffd54a",
+     "label": "Region"},
+    {"points": [(40, 300), (400, 320)], "color": (90, 200, 255)},
+])
+ui.overlay_remove(ids[1:])
+area = ui.set_selection()            # on; the next drag on the image draws it
+ui.set_display(zoom=200, center=(190, 135))
+ui.undo()
+```
+
+- A request names no view: it acts on the view the session is bound to, and a session bound to none is refused. For an
+  extension drawn in a page, `set_display()` acts on the page's canvas and the shapes and the selection area are drawn
+  there, the selection's rectangle still in the image's pixels; the history is the task's target's, as the page's own
+  image actions are.
+- **Shapes** (`overlay_add`, `overlay_remove`, `overlay_clear`): a closed polygon or an open line of points in the
+  image's pixels, a colour (`"#rrggbb"`, `"#rrggbbaa"` or an (r, g, b[, a]) tuple), whether a polygon is filled, and a
+  label drawn beside it. `overlay_add` answers each shape's id. A session keeps at most 4,096 shapes holding at most
+  262,144 points together; a label is at most 120 characters of plain text and every point is finite. The shapes follow
+  the view's zoom and scroll, take no click, and are in no saved image, no project and no annotated picture; under Night
+  they are drawn red, as everything over an image is. They go when the session ends, when its host stops and when the
+  view closes.
+- **The selection area** (`set_selection`): the view's one rectangle, the one a crop and a preview's part use. Turned
+  on with a rectangle it is set there, kept inside the image; with none, the next drag on the image draws it. A person
+  moves and sizes it as always, and the extension is told the rectangle once, when the mouse is released, in its view's
+  state (`selection_area`). An extension whose preview runs over a part gets that same rectangle. It is refused while
+  another process holds the area, and the session's end turns off an area the session turned on.
+- **The display** (`set_display`): a zoom in percent (within the view's range, 1 % to 6,400 %), a point of the image
+  to centre, fit to window, a display mode by the name the view's state reports (`"linear"`, `"autostretch"`). A mode
+  the view has not is refused by name.
+- **The history** (`undo`, `redo`): the view's Undo or Redo, by the path its action takes. Refused with nothing to undo
+  or to redo, while a run holds the view, and until the session's own commit has landed - ask again once it has. No
+  request clears a history: its steps are the person's.
+- AfterNight answers at once and waits for nothing: an Undo is answered once it is asked for, and what the view became
+  reaches the extension as every change of its view does. A request refused raises `RuntimeError` with AfterNight's
+  reason, which the session console shows too, and changes nothing. With no application - a standalone launch - every
+  call does nothing.
+
+`view_requests_process/` is that package whole: a `protocol` package with no interface that draws two shapes and takes
+one away, asks for the selection area and reads back the rectangle a person draws, zooms, commits a step, and undoes and
+redoes it.
 
 ## Manifest Rules
 
@@ -58,8 +208,9 @@ Choose host mode deliberately:
 - `sdk_backend: "protocol"` launches `AfterNightExtensionHostLite`, can use
   only protocol-safe app/view services, must not import `_afternight_runtime`
   or Engine-backed/native `afternight` modules, should import
-  `afternight.ui_protocol` instead of `afternight.ui`, and may use non-GPL
-  licenses if the package and dependency terms allow it.
+  `afternight.ui_protocol` instead of `afternight.ui` - which holds the calls
+  that describe a panel AfterNight draws - and may use non-GPL licenses if the
+  package and dependency terms allow it.
 - `sdk_backend: "rpc"` is reserved until the AfterNight RPC backend ships.
 
 See `docs/dev/EXTENSION_HOST_MODES_AND_LICENSING.md` for the full host-mode
@@ -93,7 +244,8 @@ With `sdk_backend: "runtime"`, `image.to_numpy()` returns the image's own sample
 
 ## Real-Time Preview Scaling
 
-A Full hosted process with `"preview": true` previews in a native process window as the built-in process windows do:
+A process with `"preview": true` whose panel AfterNight draws - or a Full hosted one in its native process window -
+previews as the built-in processes do:
 while a person drags a slider or a curve, frames are shown at the rate the application's Processing page sets, and
 letting go runs one settled frame over the whole image. What a frame of the drag hands `execute_preview` is the
 process's to state in `capabilities`:

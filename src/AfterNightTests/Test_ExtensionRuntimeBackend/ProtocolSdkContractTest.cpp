@@ -7,8 +7,9 @@
 /// with no host, through a host bridge that serves a call, and where a call fails. These are the calls every extension
 /// makes on either host, and the package did not change when the engine did; the cases hold that each still says what
 /// it said, over a bridge that records what it was asked. Two bridges stand in for the two hosts: the Lite host's
-/// serves the session, settings, progress, view, image and result calls and nothing of the native window, the theme,
-/// the dialogs or a workflow; the full host's serves those and does not clone an image or report its control socket.
+/// serves the session, settings, progress, view, image and result calls and the theme state it was sent, and nothing of
+/// the native window, the dialogs or a workflow; the full host's serves those and does not clone an image or report its
+/// control socket. The tokens either answers are the application's theme state, under the names it states.
 
 #include "RuntimeBackendTestSupport.h"
 
@@ -44,7 +45,7 @@ def hosted(bridge):
 @contextlib.contextmanager
 def session_variables(**values):
     names = ["AFTERNIGHT_" + name for name in ("EXTENSION_ID", "SESSION_ID", "LAUNCH_MODE", "SDK_BACKEND",
-                                                "IS_STANDALONE")]
+                                                "IS_STANDALONE", "CONTRIBUTED_PROCESS")]
     saved = {name: os.environ.get(name) for name in names}
     for name in names:
         os.environ.pop(name, None)
@@ -123,6 +124,30 @@ class CommonBridge:
     def settings_keys(self):
         return sorted(self.settings)
 
+    def view_request(self, kind, fields):
+        if fields.get("mode") == "false_color":
+            raise RuntimeError("view.display is refused: the view has no display mode 'false_color'")
+        self.calls.append(("view", kind, fields))
+        if kind == "view.overlay":
+            added = list(fields.get("add", []))
+            return {"accepted": True, "ids": list(range(7, 7 + len(added))), "shape_count": 1 + len(added),
+                    "point_count": 4}
+        if kind == "view.selection":
+            answer = {"accepted": True, "enabled": fields["enabled"]}
+            if "rect" in fields:
+                answer["rect"] = fields["rect"]
+            return answer
+        if kind == "view.display":
+            return {"accepted": True, "zoom": fields.get("zoom", 100.0), "mode": fields.get("mode", "linear")}
+        return {"accepted": True, "action": fields["action"]}
+
+    def contribute_processes(self, entries):
+        if any(entry.get("id_suffix") == "refused" for entry in entries):
+            raise RuntimeError("Invalid processes.contribute request: entry 1 ('refused') states the id_suffix of the "
+                               "manifest's process 'Runner'")
+        self.calls.append(("contribute", list(entries)))
+        return len(entries)
+
     def progress_set_value(self, value):
         self.calls.append(("progress_value", value))
 
@@ -163,19 +188,38 @@ class CommonBridge:
 
 
 class LiteBridge(CommonBridge):
-    """The Lite host's bridge: it clones an image and says whether a control socket is connected."""
+    """The Lite host's bridge: it clones an image, says whether a control socket is connected, answers the theme state
+    the application sent it last - none before it sends one - and hides or closes the panel the application draws: it
+    hides only while it serves one, and closing ends the session."""
 
-    def __init__(self, backend="protocol", control_socket=True):
+    def __init__(self, backend="protocol", control_socket=True, serves_panel=False):
         super().__init__(backend)
         self.control_socket = control_socket
+        self.theme = {}
+        self.serves_panel = serves_panel
 
     def has_control_socket(self):
         return self.control_socket
+
+    def process_window_hide(self):
+        self.calls.append(("hide",))
+        return self.serves_panel
+
+    def process_window_close(self):
+        self.calls.append(("close",))
+        return True
+
+    def theme_tokens(self):
+        return dict(self.theme)
 
     def image_clone(self, token):
         clone = token + ".clone"
         self.images[clone] = np.array(self.images[token])
         return clone
+
+    def image_release(self, token):
+        self.calls.append(("release", token))
+        return True
 
 
 class FullBridge(CommonBridge):
@@ -457,6 +501,116 @@ with hosted(FullBridge()) as bridge:
 
 with hosted(LiteBridge()):
     assert protocol.emit_settings_action_update({"ok": True}) is False, "the Lite host serves no settings action"
+)PY");
+}
+
+// An extension states the processes it contributes through the protocol half of the SDK on either host: the list goes
+// to the host as it was stated, an empty field left out; the answer is how many the application kept; a refusal raises
+// its reason; and a list that is not a list of mappings of strings naming an entry's fields is refused before it is
+// sent. With no host, nothing keeps it.
+TEST(ProtocolSdkContractTest, AnExtensionContributesItsProcessesThroughEitherHost)
+{
+    expectProtocolPython(R"PY(
+entries = [{"id_suffix": "m42", "display_name": "M42 Tone", "group": "Nebulae", "category": "color",
+            "summary": "Brings out the faint arms"},
+           {"id_suffix": "stars", "display_name": "Star Fix", "host_process": "batch", "group": ""}]
+sent = [entries[0], {"id_suffix": "stars", "display_name": "Star Fix", "host_process": "batch"}]
+assert afternight.contribute_processes is protocol.contribute_processes
+for bridge in (LiteBridge(), FullBridge()):
+    with hosted(bridge):
+        assert afternight.contribute_processes(entries) == 2
+        assert bridge.calls[-1] == ("contribute", sent), bridge.calls[-1]
+        assert afternight.contribute_processes(tuple(entries[:1])) == 1
+        assert afternight.contribute_processes([]) == 0 and bridge.calls[-1] == ("contribute", [])
+        refuses(RuntimeError, lambda: afternight.contribute_processes([{"id_suffix": "refused", "display_name": "No"}]),
+                "the id_suffix of the manifest's process")
+        before = len(bridge.calls)
+        refuses(TypeError, lambda: afternight.contribute_processes({"id_suffix": "x"}), "a list of mappings")
+        refuses(TypeError, lambda: afternight.contribute_processes("m42"), "a list of mappings")
+        refuses(TypeError, lambda: afternight.contribute_processes([("id_suffix", "x")]),
+                "contributed process 1 is not a mapping")
+        refuses(TypeError, lambda: afternight.contribute_processes([entries[0], {"id_suffix": "x", "command": "rm"}]),
+                "contributed process 2 states a field a contributed process has not: 'command'")
+        refuses(TypeError, lambda: afternight.contribute_processes([{"id_suffix": "x", "display_name": 7}]),
+                "contributed process 1's display_name is not a string")
+        assert len(bridge.calls) == before, "a list refused before it is sent reaches no host"
+with session_variables():
+    assert protocol.contribute_processes(entries) == 0, "with no host nothing keeps the list"
+)PY");
+}
+
+// An extension asks things of its view through the protocol half of the SDK on either host: shapes drawn, taken away
+// and cleared, the selection area, the display, an Undo and a Redo, each sent as the request the application reads; a
+// refusal raises its reason; a shape or a colour that is not one is refused before anything is sent. With no host,
+// every call does nothing.
+TEST(ProtocolSdkContractTest, AnExtensionAsksThingsOfItsViewThroughEitherHost)
+{
+    expectProtocolPython(R"PY(
+assert ui.overlay_add is ui_protocol.overlay_add and ui.undo is ui_protocol.undo
+for bridge in (LiteBridge(), FullBridge()):
+    with hosted(bridge):
+        ids = ui_protocol.overlay_add([
+            {"points": [(1, 2), (5.5, 2), (5.5, 7)], "closed": True, "filled": True, "color": (255, 128, 0, 128),
+             "label": "Region"},
+            {"points": [[0, 0], [10, 10]]}])
+        assert ids == [7, 8], ids
+        assert bridge.calls[-1] == ("view", "view.overlay", {"add": [
+            {"kind": "polygon", "points": [1.0, 2.0, 5.5, 2.0, 5.5, 7.0], "color": "#ff800080", "filled": True,
+             "label": "Region"},
+            {"kind": "line", "points": [0.0, 0.0, 10.0, 10.0], "color": "#ffd54a"}]}), bridge.calls[-1]
+        assert ui_protocol.overlay_remove([8]) == 1
+        assert bridge.calls[-1] == ("view", "view.overlay", {"remove": [8]})
+        assert ui_protocol.overlay_clear() is True
+        assert bridge.calls[-1] == ("view", "view.overlay", {"clear": True})
+        assert ui_protocol.set_selection((4, 3, 20, 10)) == (4, 3, 20, 10)
+        assert bridge.calls[-1] == ("view", "view.selection", {"enabled": True, "rect": [4, 3, 20, 10]})
+        assert ui_protocol.set_selection() is None, "no rectangle until a drag draws one"
+        assert ui_protocol.set_selection(enabled=False) is None
+        assert bridge.calls[-1] == ("view", "view.selection", {"enabled": False})
+        assert ui_protocol.set_display(zoom=200, center=(30, 20.5), mode="autostretch") == 200.0
+        assert bridge.calls[-1] == ("view", "view.display",
+                                    {"zoom": 200.0, "center": [30.0, 20.5], "mode": "autostretch"}), bridge.calls[-1]
+        ui_protocol.set_display(fit=True)
+        assert bridge.calls[-1] == ("view", "view.display", {"fit": True})
+        assert ui_protocol.undo() is True and bridge.calls[-1] == ("view", "view.history", {"action": "undo"})
+        assert ui_protocol.redo() is True and bridge.calls[-1] == ("view", "view.history", {"action": "redo"})
+        refuses(RuntimeError, lambda: ui_protocol.set_display(mode="false_color"), "no display mode 'false_color'")
+        before = len(bridge.calls)
+        refuses(TypeError, lambda: ui_protocol.overlay_add(["not a shape"]), "a shape is a mapping")
+        refuses(ValueError, lambda: ui_protocol.overlay_add([{"points": [(1, 1)], "color": (300, 0, 0)}]),
+                "a colour is")
+        assert len(bridge.calls) == before, "a shape refused before it is sent reaches no host"
+assert ui_protocol.OVERLAY_SHAPE_LIMIT == 4096 and ui_protocol.OVERLAY_POINT_LIMIT == 262144
+assert ui_protocol.OVERLAY_LABEL_LIMIT == 120
+assert ui_protocol.overlay_add([{"points": [(1, 1)]}]) == [], "with no host nothing is drawn"
+assert ui_protocol.overlay_remove([1]) == 0 and ui_protocol.overlay_clear() is False
+assert ui_protocol.set_selection() is None and ui_protocol.set_display(fit=True) is None
+assert ui_protocol.undo() is False and ui_protocol.redo() is False
+)PY");
+}
+
+// A session started for a process the extension contributed names it; one started for a manifest's process names none,
+// on either host and from the session's variables.
+TEST(ProtocolSdkContractTest, TheSessionNamesTheContributedProcessItWasStartedFor)
+{
+    expectProtocolPython(R"PY(
+class StartedForAnEntry(LiteBridge):
+    def session_info(self):
+        info = super().session_info()
+        info["contributed_process"] = "m42"
+        return info
+
+with hosted(StartedForAnEntry()):
+    assert afternight.current_session().contributed_process == "m42"
+    assert lite.LiteExtension(None).session_info().contributed_process == "m42"
+for bridge in (LiteBridge(), FullBridge()):
+    with hosted(bridge):
+        assert afternight.current_session().contributed_process == "", "a manifest process's session names none"
+with session_variables(CONTRIBUTED_PROCESS="stars"):
+    assert protocol.current_session().contributed_process == "stars"
+with session_variables():
+    assert protocol.current_session().contributed_process == ""
+assert protocol.SessionInfo().contributed_process == ""
 )PY");
 }
 
@@ -786,9 +940,132 @@ assert ui.hide_process_window() is False and ui.close_process_window() is False
 with hosted(FullBridge()) as bridge:
     assert ui.hide_process_window() is True and ui.close_process_window() is False
     assert bridge.calls == [("hide",), ("close",)]
+)PY");
+}
+
+// The calls that describe a process window are the protocol side's: `afternight.ui` hands out the very functions
+// `afternight.ui_protocol` defines, so a `protocol` extension describes its parameters as a `runtime` one does without
+// importing the native interface module. On the Lite host, hiding answers whether a panel the application draws was put
+// away - none without one - and closing ends the session.
+TEST(ProtocolSdkContractTest, TheProcessWindowCallsAreTheProtocolSidesOnEitherHost)
+{
+    expectProtocolPython(R"PY(
+for name in ("process_window_meta", "hide_process_window", "close_process_window"):
+    assert getattr(ui, name) is getattr(ui_protocol, name), name
+    assert getattr(ui_protocol, name).__module__ == "afternight.ui_protocol", name
+    assert name in ui_protocol.__all__ and name in ui.__all__, name
+assert ui_protocol.process_window_meta(sub_area=True, controls_panel_width=500) == {
+    "id": "window_meta", "type": "meta", "panel_variant": "native", "sub_area": True, "controls_panel_width": 500}
+refuses(ValueError, lambda: ui_protocol.process_window_meta(controls_panel_width=-1), "must be positive")
+assert ui_protocol.hide_process_window() is False and ui_protocol.close_process_window() is False
+
+with hosted(LiteBridge()) as bridge:
+    assert ui_protocol.hide_process_window() is False, "a Lite host that draws no panel has nothing to hide"
+    assert ui_protocol.close_process_window() is True
+    assert bridge.calls == [("hide",), ("close",)]
+with hosted(LiteBridge(serves_panel=True)) as bridge:
+    assert ui_protocol.hide_process_window() is True, "the panel's task is put away"
+    assert bridge.calls == [("hide",)]
+)PY");
+}
+
+// A Lite process extension serves the panel the application draws: a frame of its preview through execute_preview(),
+// an Apply through execute(), each over the images the request lent by their tokens, a mask and a weight map only when
+// lent, its target the image the session shows; a request cancelled while it ran says so. What the extension does not
+// implement, a request of another kind and a session with no extension are refused.
+TEST(ProtocolSdkContractTest, ALiteProcessServesThePanelTheApplicationDraws)
+{
+    expectProtocolPython(R"PY(
+class Scaler(lite.LiteProcessExtension):
+    def __init__(self, context=None):
+        super().__init__(context)
+        self.seen = []
+
+    def execute_preview(self, target, src_image, preview_image, params, progress, masks=None, weights=None):
+        self.seen.append(("preview", target.view_name, sorted(masks or {}), sorted(weights or {})))
+        preview_image.from_numpy(src_image.to_numpy() * float(params["strength"]))
+
+    def execute(self, target, src_image, dst_image, params, progress):
+        self.seen.append(("execute", target.view_name))
+        progress.set_value(0.5)
+        dst_image.from_numpy(src_image.to_numpy() + float(params["strength"]))
+        dst_image.set_metadata("example.strength", params["strength"])
+
+with hosted(LiteBridge()) as bridge:
+    bridge.images["out-1"] = np.zeros((3, 4), np.float32)
+    bridge.images["mask-1"] = np.ones((3, 4), np.float32)
+    extension = Scaler()
+    assert lite._serve_panel_request(extension, "preview", "src-1", "out-1", {"strength": 2.0}, "M42",
+                                     masks={"selection": "mask-1"}) == "succeeded"
+    assert extension.seen[-1] == ("preview", "M42", ["selection"], [])
+    assert float(bridge.images["out-1"][2, 3]) == 22.0
+
+    assert lite._serve_panel_request(extension, "execute", "src-1", "out-1", {"strength": 0.5}) == "succeeded"
+    assert extension.seen[-1] == ("execute", ""), "no mask is handed to an execute that was lent none"
+    assert float(bridge.images["out-1"][0, 1]) == 1.5
+    assert bridge.metadata["out-1"]["example.strength"] == "0.5"
+    assert ("progress_value", 0.5) in bridge.calls
+
+    bridge.cancelled = True
+    assert lite._serve_panel_request(extension, "preview", "src-1", "out-1", {"strength": 1.0}) == "cancelled"
+    bridge.cancelled = False
+
+    refuses(ValueError, lambda: lite._serve_panel_request(extension, "workflow", "src-1", "out-1", {}), "workflow")
+    refuses(RuntimeError, lambda: lite._serve_panel_request(None, "preview", "src-1", "out-1", {}), "No extension")
+    bare = lite.LiteProcessExtension()
+    refuses(NotImplementedError, lambda: lite._serve_panel_request(bare, "preview", "src-1", "out-1", {}))
+    refuses(NotImplementedError, lambda: lite._serve_panel_request(bare, "execute", "src-1", "out-1", {}))
+    refuses(TypeError, lambda: lite._serve_panel_request(extension, "execute", "src-1", "out-1", {"strength": 1},
+                                                         masks={"selection": "mask-1"}))
+    assert bare.on_parameters_changed({"strength": 1}, ["strength"], "user") is None
+)PY");
+}
+
+// An action pressed in a Lite extension's panel is answered with what its handle_param_action() sets, over the image
+// the application shows, which is let go once it is answered; an extension without one, or one that answers something
+// other than a map, is refused.
+TEST(ProtocolSdkContractTest, ALitePanelsActionAnswersWhatItSets)
+{
+    expectProtocolPython(R"PY(
+class Acting(lite.LiteProcessExtension):
+    def handle_param_action(self, action_id, view, source, params):
+        return {"strength": float(params["strength"]) * 2, "seen": [action_id, view.view_name, source._token]}
+
+class Wrong(lite.LiteProcessExtension):
+    def handle_param_action(self, action_id, view, source, params):
+        return ["strength"]
+
+with hosted(LiteBridge()) as bridge:
+    answer = lite._serve_panel_action(Acting(), "auto", {"strength": 0.25})
+    assert answer == {"strength": 0.5, "seen": ["auto", "M42", "src-1"]}, answer
+    assert ("snapshot", "") in bridge.calls
+    # The view the action was shown is let go once it is answered: none of its images stays mapped.
+    for token in ("src-1", "mask-1", "weight-1"):
+        assert ("release", token) in bridge.calls, (token, bridge.calls)
+    refuses(RuntimeError, lambda: lite._serve_panel_action(lite.LiteProcessExtension(), "auto", {}),
+            "does not implement parameter actions")
+    refuses(TypeError, lambda: lite._serve_panel_action(Wrong(), "auto", {}), "must return a dict")
+)PY");
+}
+
+// A Lite extension that owns a window raises it when a person asks to see it - Show on its task: the Lite host calls
+// on_raise_window(), which every Lite extension has and which does nothing unless the extension says what.
+TEST(ProtocolSdkContractTest, ALiteExtensionIsAskedToRaiseItsOwnWindow)
+{
+    expectProtocolPython(R"PY(
+class Windowed(lite.LiteExtension):
+    raised = 0
+
+    def on_raise_window(self):
+        Windowed.raised += 1
+
 with hosted(LiteBridge()):
-    refuses(AttributeError, ui.hide_process_window)
-    refuses(AttributeError, ui.close_process_window)
+    assert lite.LiteExtension().on_raise_window() is None
+    windowed = Windowed()
+    windowed.on_raise_window()
+    assert Windowed.raised == 1
+    import inspect
+    assert str(inspect.signature(lite.LiteExtension.on_raise_window)) == "(self)"
 )PY");
 }
 
@@ -840,11 +1117,52 @@ with hosted(Refusing()):
     refuses(RuntimeError, lambda: ui_protocol.commit_image(array), "refused")
 
 with hosted(LiteBridge()) as bridge:
-    assert ui_protocol.tokens() == {}, "the Lite host serves no theme"
+    assert ui_protocol.tokens() == {}, "a Lite host the application sent no theme serves none"
     assert ui_protocol.commit_image(array) is True and ui_protocol.open_image(array, title="Lite") is True
     for call in (lambda: ui_protocol.show_error("e"), lambda: ui_protocol.show_warning("w"),
                  lambda: ui_protocol.show_info("i"), lambda: ui_protocol.confirm("c")):
         refuses(AttributeError, call)
+)PY");
+}
+
+// What `afternight.ui_protocol.tokens()` answers on either host is the theme state the application sent it, whole: the
+// choices in force - the theme, the style profile, the contrast, the accent, the tint, its strength, the preset, the
+// density and Night - and the tokens they resolve to, the surface ladder and the sizes among them. The names are the
+// contract an extension that paints itself reads: the package states them (`THEME_STATE_NAMES`), and the application
+// sends the same ones (`extensionThemeStateNames`).
+TEST(ProtocolSdkContractTest, TheTokensAreTheApplicationsThemeStateOnEitherHost)
+{
+    expectProtocolPython(R"PY(
+STATE = {
+    "is_dark": True, "style_profile": "observatory", "contrast_profile": 0, "accent_family": 2,
+    "surface_tint_family": 1, "tint_strength": 3, "preset": 1, "density": 1, "night": True,
+    "colors": {"bgPrimary": "#ff0d0000", "textPrimary": "#ffb30000", "accentPrimary": "#ff800000"},
+    "layers": {"surface0": "#ff0d0000", "surface1": "#ff120000", "surface2": "#ff170000", "surface3": "#ff1c0000",
+               "surface4": "#ff210000"},
+    "metrics": {"fontBody": 14, "control": 36, "rowTable": 34, "pad": 16, "gap": 10},
+    "spacing": {"xs": 4, "sm": 8, "md": 12, "lg": 16, "xl": 24},
+    "radius": {"none": 0, "sm": 4, "md": 8, "lg": 12, "xl": 14},
+    "typography": {"body": {"family": "Inter", "point_size": 10.0}},
+}
+NAMES = ["is_dark", "style_profile", "contrast_profile", "accent_family", "surface_tint_family", "tint_strength",
+         "preset", "density", "night", "colors", "layers", "metrics", "spacing", "radius", "typography"]
+assert list(STATE) == NAMES
+assert ui_protocol.THEME_STATE_NAMES == tuple(NAMES), "the package states the names the application sends"
+
+class TwoPointZero(FullBridge):
+    def theme_tokens(self):
+        return dict(STATE)
+
+for bridge in (TwoPointZero(), LiteBridge()):
+    bridge.theme = dict(STATE)
+    with hosted(bridge):
+        answered = ui_protocol.tokens()
+        assert list(answered) == NAMES, list(answered)
+        assert answered == STATE
+        assert answered["style_profile"] == "observatory" and answered["night"] is True
+        assert answered["tint_strength"] == 3 and answered["preset"] == 1 and answered["density"] == 1
+        assert answered["layers"]["surface3"] == "#ff1c0000" and answered["metrics"]["control"] == 36
+        assert ui.tokens() == STATE, "afternight.ui answers the same tokens"
 )PY");
 }
 

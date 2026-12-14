@@ -13,6 +13,7 @@
 #include "app/SpccResponseSettings.h"
 #include "controls/ImageViewControl.h"
 #include "controls/ProcessButtonIcons.h"
+#include "controls/ProcessPageLayout.h"
 #include "controls/ProgressDialogControl.h"
 #include "processes/PhotometricCalibrationSupport.h"
 #include "processes/ProcessCommonUtils.h"
@@ -518,7 +519,7 @@ an::ui::ProcessStep SpectrophotometricColorCalibrationProcess::describeTypedProc
     const SpectrophotometricColorCalibrationParams& params) const
 {
     return an::ui::ProcessStep{
-        .name = getProcessName(),
+        .name = historyStepName(),
         .description = fmt::format("Response profile: {}, White reference: {}, Background neutralization: {}",
                                    params.responseProfileId.toStdString(), params.whiteReferenceId.toStdString(),
                                    params.applyBackgroundNeutralization ? "on" : "off")};
@@ -1446,7 +1447,14 @@ void SpectrophotometricColorCalibrationProcess::updateControlsEnabled()
         {
             const bool downloading = m_spccCatalogDownloadService && m_spccCatalogDownloadService->isBusy();
             closeButton->setEnabled(true);
-            closeButton->setText(busy || downloading ? tr("Cancel") : tr("Close"));
+            // A page's run row holds the run's own Cancel: on a page the button stays Close during a run, and reads
+            // Cancel while a download goes, as in a window. The page's footer is told what it says.
+            const bool cancels = downloading || (busy && !hasPageLayout());
+            closeButton->setText(cancels ? tr("Cancel") : tr("Close"));
+            if (an::ui::ProcessPageLayout* const page = pageLayout())
+            {
+                page->followButton(*closeButton);
+            }
         }
     }
 }

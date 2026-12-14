@@ -1,14 +1,32 @@
 @echo off
 setlocal enabledelayedexpansion
 cd /d "%~dp0"
+call "%~dp0_toolchain.bat" || exit /b 1
+
+:: A sweep compares the records; with the variable that writes them set, every record case would write and compare
+:: nothing.
+if defined AFTERNIGHT_WRITE_BASELINE_RECORDS (
+    echo AFTERNIGHT_WRITE_BASELINE_RECORDS is set: a sweep compares the records and writes none. Unset it and run again.
+    exit /b 2
+)
 
 set "CONFIG=%~1"
 if "%CONFIG%"=="" set "CONFIG=release"
 if /I not "%CONFIG%"=="release" if /I not "%CONFIG%"=="debug" (
-    echo Usage: run_tests.bat [release^|debug]
+    echo Usage: run_tests.bat [release^|debug] [--native-look]
     exit /b 2
 )
-set "BIN_DIR=..\..\..\bin\msvc\%CONFIG%"
+:: --native-look runs the cases that hold that text fits - which skip under the suites' platform, whose box font is no
+:: font a person sees - under the native one, every suite filtered to them.
+set "NATIVE_LOOK=%~2"
+if /I "%NATIVE_LOOK%"=="--native-look" (
+    set "QT_QPA_PLATFORM=windows"
+    set "GTEST_FILTER=WindowLook.*:PageLayout.*:ProcessPageLayout.*:SmallWindow.*:EveryReadoutCardOpen.*:DisplaySizes.*:Scaling.*:FullPages.*:*.NoControlIsClipped"
+) else if not "%NATIVE_LOOK%"=="" (
+    echo Usage: run_tests.bat [release^|debug] [--native-look]
+    exit /b 2
+)
+set "BIN_DIR=..\..\..\bin\%AFTERNIGHT_BIN_TREE%\%CONFIG%"
 set "TEST_SUFFIX="
 if /I "%CONFIG%"=="debug" set "TEST_SUFFIX=_d"
 set "FOUND_TESTS=0"
@@ -17,7 +35,7 @@ set "FAILED_TESTS="
 :: The full extension host is built with the product, so a case that starts it fails rather than skips when it
 :: is not deployed beside the suites.
 set "AFTERNIGHT_TEST_REQUIRE_EXTENSION_HOST=1"
-set "TEST_NAMES=Test_AfterNightApp Test_AfterNightCLI Test_ConsumerFaults Test_ConsumerRuntime Test_ControlsAstrometry Test_ControlsDialogs Test_ControlsExtensionSeam Test_ControlsFiles Test_ControlsHistory Test_ControlsProcessFramework Test_ControlsSeams Test_ControlsSequences Test_ControlsServices Test_ControlsSession Test_ControlsStatistics Test_ControlsViewer Test_ExtensionHostNative Test_ExtensionRuntimeBackend Test_FixtureNeutral Test_FixtureEngine Test_ImageIntegration Test_ImageProcessControl Test_ImageRTPreviewControl Test_ImageViewControl Test_MainDashboard Test_MaskDrawing Test_Persistence Test_Platform Test_ProcessFramework Test_ProcessesChannels Test_ProcessesColorTools Test_ProcessesCombinations Test_ProcessesExternalTools Test_ProcessesGeometry Test_ProcessesMasks Test_ProcessesPhotometric Test_ProcessesPixelMath Test_ProcessesPointwise Test_ProcessesShared Test_ProcessesSpatial Test_ProcessesStarProfilers Test_ProcessesStretching Test_ProcessesWorkflowTools Test_SystemInformationPanel Test_ThemeSystem Test_Widgets"
+set "TEST_NAMES=Test_AfterNightApp Test_AfterNightCLI Test_ConsumerFaults Test_ConsumerRuntime Test_ControlsAstrometry Test_ControlsDialogs Test_ControlsDocking Test_ControlsExtensionSeam Test_ControlsFiles Test_ControlsHistory Test_ControlsProcessFramework Test_ControlsSeams Test_ControlsSequences Test_ControlsServices Test_ControlsSession Test_ControlsStatistics Test_ControlsViewer Test_ExtensionHostNative Test_ExtensionRuntimeBackend Test_FixtureNeutral Test_FixtureEngine Test_ImageIntegration Test_ImageProcessControl Test_ImageRTPreviewControl Test_ImageViewControl Test_MainDashboard Test_MaskDrawing Test_Persistence Test_Platform Test_ProcessFramework Test_ProcessesChannels Test_ProcessesColorTools Test_ProcessesCombinations Test_ProcessesExternalTools Test_ProcessesGeometry Test_ProcessesMasks Test_ProcessesPhotometric Test_ProcessesPixelMath Test_ProcessesPointwise Test_ProcessesShared Test_ProcessesSpatial Test_ProcessesStarProfilers Test_ProcessesStretching Test_ProcessesWorkflowTools Test_ShellCore Test_ShellObservatory Test_ShellParity Test_SystemInformationPanel Test_ThemeSystem Test_Widgets"
 :: Stale AfterNight test scratch stranded in %TEMP% by earlier runs that crashed,
 :: were Ctrl-C'd, or were killed is reclaimed before this run starts.  Only
 :: entries that have been untouched for at least this many hours are removed, so

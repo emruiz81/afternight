@@ -609,7 +609,9 @@ void runStage(ColorStage stage, const ColorConversionPlan& plan, std::array<doub
         const double falling = value * (1.0 - saturation);
         const double descending = value * (1.0 - saturation * fraction);
         const double ascending = value * (1.0 - saturation * (1.0 - fraction));
-        switch (static_cast<int>(sextant))
+        // A hue that is not finite has no sextant, and converting it to an integer is undefined, so it takes the last
+        // sextant's branch without the conversion; its fraction is not a number, and neither is what it gives.
+        switch (std::isfinite(sextant) ? static_cast<int>(sextant) : 5)
         {
         case 0:
             channels = {value, ascending, falling};

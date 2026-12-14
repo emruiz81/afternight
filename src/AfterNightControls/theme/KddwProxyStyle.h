@@ -3,30 +3,23 @@
 
 #pragma once
 
+#include "AfterNightControlsExport.h"
+#include "theme/AnDesignTokens.h"
+
 #include <QProxyStyle>
+#include <QRect>
+
+#include <optional>
 
 namespace an::ui
 {
 
-struct DesignTokens;
-
-/// QProxyStyle specifically designed for the KDDockWidgets subsystem.
+/// The style of the dock library's tab strips and of a workspace's dock main window.
 ///
-/// This style is installed on the KDDW main window so that all dock-related
-/// child widgets (title bars, tab bars, separators, group frames, floating
-/// windows, corner buttons) render consistently with the AnDesignTokens
-/// color/spacing/radius system.
-///
-/// It delegates standard widget painting to the global AnProxyStyle (via the
-/// proxy chain) and adds KDDW-specific overrides:
-///
-///   - CE_DockWidgetTitle  : gradient title-bar background + accent underline
-///   - CE_Splitter         : thin separator with hover glow
-///   - CE_TabBarTabShape   : KDDW tab shape with forceUnselected support
-///   - CE_TabBarTabLabel   : KDDW tab label coloring
-///   - PE_PanelButtonTool  : transparent base, rounded hover/press for KDDW btns
-///   - PE_Frame            : KDDW group-frame border with token colors
-///   - CC_ToolButton       : title-bar button icon rendering
+/// Installed on a dock main window, it gives the window the dock palette, which the parts inside the dock area inherit;
+/// a style set on a widget is that widget's alone - Qt hands it to no child - so the parts themselves, the title bars,
+/// the separators, the groups and their buttons, are drawn by their own paint events (`controls/KDDockWidgetsHelper.h`)
+/// and by the application's style. Standard painting is delegated to an AfterNight base style through the proxy chain.
 ///
 /// Usage:
 /// @code
@@ -34,7 +27,13 @@ struct DesignTokens;
 ///   // ... on theme change:
 ///   kddwStyle->refreshThemeTokens();
 /// @endcode
-class KddwProxyStyle : public QProxyStyle
+///
+/// It is also the style of each tab strip of the dock library (`AN_TabBar` sets it, in place of the library's own),
+/// so that what the library paints itself - the tabs, and the picture of a tab dragged along its strip - is drawn in
+/// the Observatory look: the strip tells it what each tab shows (`ObservatoryDockTabSource`), and it places the tab's
+/// close button and keeps the library's rule that tabs are not animated. Each override hands a tab strip's element to
+/// the strip's code in one line at its top; what that code leaves falls through to the base style.
+class AFTERNIGHTCONTROLS_API KddwProxyStyle : public QProxyStyle
 {
 public:
     /// Constructs the KDDW proxy style.
@@ -50,16 +49,15 @@ public:
     void drawControl(ControlElement element, const QStyleOption* option, QPainter* painter,
                      const QWidget* widget = nullptr) const override;
 
-    // ── Complex controls ────────────────────────────────────────
-    void drawComplexControl(ComplexControl control, const QStyleOptionComplex* option, QPainter* painter,
-                            const QWidget* widget = nullptr) const override;
-
     // ── Geometry ────────────────────────────────────────────────
     [[nodiscard]] int pixelMetric(PixelMetric metric, const QStyleOption* option = nullptr,
                                   const QWidget* widget = nullptr) const override;
 
-    [[nodiscard]] QSize sizeFromContents(ContentsType type, const QStyleOption* option, const QSize& contentsSize,
-                                         const QWidget* widget = nullptr) const override;
+    [[nodiscard]] QRect subElementRect(SubElement element, const QStyleOption* option,
+                                       const QWidget* widget = nullptr) const override;
+
+    [[nodiscard]] int styleHint(StyleHint hint, const QStyleOption* option = nullptr, const QWidget* widget = nullptr,
+                                QStyleHintReturn* returnData = nullptr) const override;
 
     // ── Polish / Unpolish ───────────────────────────────────────
     void polish(QWidget* widget) override;
@@ -70,24 +68,27 @@ public:
     void refreshThemeTokens();
 
 private:
-    void drawDockTitleBar(const QStyleOption* option, QPainter* painter, const QWidget* widget) const;
-    void drawDockSeparator(const QStyleOption* option, QPainter* painter, const QWidget* widget) const;
-    void drawDockTabShape(const QStyleOption* option, QPainter* painter, const QWidget* widget) const;
-    void drawDockTabLabel(const QStyleOption* option, QPainter* painter, const QWidget* widget) const;
-    void drawDockToolButton(const QStyleOptionComplex* option, QPainter* painter, const QWidget* widget) const;
-    void drawDockButtonPanel(const QStyleOption* option, QPainter* painter, const QWidget* widget) const;
-    void drawDockGroupFrame(const QStyleOption* option, QPainter* painter, const QWidget* widget) const;
+    // The drawing of a dock tab strip. Each answers whether it decided the element; what it leaves is the overrides'
+    // of the other dock widgets.
+    [[nodiscard]] bool drawObservatoryPrimitive(PrimitiveElement element, const QStyleOption* option,
+                                                const QWidget* widget) const;
+    [[nodiscard]] bool drawObservatoryControl(ControlElement element, const QStyleOption* option, QPainter* painter,
+                                              const QWidget* widget) const;
+    [[nodiscard]] std::optional<int> observatoryPixelMetric(PixelMetric metric, const QWidget* widget) const;
+    [[nodiscard]] std::optional<QRect> observatorySubElementRect(SubElement element, const QStyleOption* option,
+                                                                 const QWidget* widget) const;
+    [[nodiscard]] std::optional<int> observatoryStyleHint(StyleHint hint, const QWidget* widget) const;
 
     void setupDockPalette(QPalette& palette) const;
 
-    const DesignTokens* m_tokens = nullptr;
+    TokensInForce m_tokens;
 };
 
 /// Install a KddwProxyStyle on @p dockMainWindow. Call once during bootstrap.
 /// Returns a non-owning pointer (the widget takes ownership).
-KddwProxyStyle* installKddwProxyStyle(QWidget* dockMainWindow);
+AFTERNIGHTCONTROLS_API KddwProxyStyle* installKddwProxyStyle(QWidget* dockMainWindow);
 
 /// Returns the currently installed KddwProxyStyle, or nullptr.
-[[nodiscard]] KddwProxyStyle* installedKddwProxyStyle();
+[[nodiscard]] AFTERNIGHTCONTROLS_API KddwProxyStyle* installedKddwProxyStyle();
 
 } // namespace an::ui

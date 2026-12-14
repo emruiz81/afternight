@@ -130,6 +130,11 @@ public:
     /// Should update UI and mark as modified if values changed.
     virtual void resetToDefaults() = 0;
 
+    /// Discards what the page shows and has not saved: called when the dialog is cancelled. A page that shows a change
+    /// at once - a theme previewed as it is chosen - puts back what was in force; the others need do nothing, since
+    /// they show the stored settings again when they are next loaded.
+    virtual void discardChanges() {}
+
     // ═══════════════════════════════════════════════════════════════════════
     // Validation
     // ═══════════════════════════════════════════════════════════════════════
@@ -156,6 +161,10 @@ public:
 signals:
     /// Emitted when any setting on this page is changed by the user
     void settingsModified() W_SIGNAL(settingsModified);
+
+    /// Emitted when the page wrote the settings store outside a save - an imported settings file - so that the other
+    /// pages of the dialog show what is stored, and save it, rather than what they showed before.
+    void storeWritten() W_SIGNAL(storeWritten);
 
 protected:
     // ═══════════════════════════════════════════════════════════════════════

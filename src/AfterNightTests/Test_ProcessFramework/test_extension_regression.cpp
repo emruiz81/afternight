@@ -12,6 +12,10 @@
 /// preview answers with nothing and lets the next one land; an execute or a workflow is cancelled while it is in
 /// flight, and nothing it would have committed or opened reaches the application. Each in-flight request is held in
 /// flight by the host's own delay, so the cancellation lands at the same point on every run.
+///
+/// Every subject of the full host that runs on one image is run on both paths: its window's, and the hosted panel's - a
+/// session whose panel the application draws, each request lending the output the host writes - with the same answers
+/// expected of both, a cancelled Apply on the hosted path answered and the session going on.
 
 #include "Test_ProcessFramework/ExtensionHostTestSupport.h"
 #include "Test_ProcessFramework/ExtensionTestSupport.h"
@@ -19,25 +23,34 @@
 #include "app/AfterNightExtensionProtocol.h"
 #include "app/ExtensionCommon.h"
 #include "app/ExtensionHostManager.h"
+#include "app/ExtensionHostedSession.h"
 #include "app/ExtensionManager.h"
 #include "app/ExtensionSdkService.h"
 #include "app/SharedBufferManager.h"
+#include "controls/ExtensionHostedProcess.h"
+#include "controls/ImageCropController.h"
 #include "controls/ImageViewControl.h"
+#include "controls/ImageViewControlListener.h"
+#include "controls/ImageViewScrollArea.h"
 #include "controls/ImageViewFiles.h"
 #include "fixtures/common/FixtureExpectation.h"
 #include "fixtures/common/FixtureFits.h"
 #include "fixtures/common/SidecarCases.h"
+#include "widgets/ImageViewWidget.h"
 
 #include <AfterNightConsumerRuntime/ImageAsset.h>
 
 #include <AfterNightEngine/IO/FitsHeaderCards.h>
 
 #include <QCborMap>
+#include <QCoreApplication>
 #include <QCborValue>
 #include <QFile>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QMouseEvent>
+#include <QElapsedTimer>
 #include <QRect>
 #include <QString>
 #include <QStringList>
@@ -48,6 +61,7 @@
 #include <cmath>
 #include <cstdint>
 #include <filesystem>
+#include <functional>
 #include <fstream>
 #include <map>
 #include <memory>
@@ -224,22 +238,115 @@ void expectSamples(const an::consumer::ImageAsset& result, const an::consumer::I
     }
 }
 
-/// One subject's session: launched as the application launches it, stopped however the case ends.
+/// The way a subject's requests go: through its own window's session, or through a session whose panel the
+/// application draws, each request lending the output the host writes.
+enum class Path
+{
+    Window,
+    Hosted
+};
+
+constexpr Path kPaths[] = {Path::Window, Path::Hosted};
+
+[[nodiscard]] const char* nameOf(const Path path)
+{
+    return path == Path::Hosted ? "hosted" : "window";
+}
+
+/// The first source among a request's buffers, or null.
+[[nodiscard]] const SharedBufferDescriptor* sourceOf(const std::vector<SharedBufferDescriptor>& buffers)
+{
+    const auto found = std::find_if(buffers.begin(), buffers.end(), [](const SharedBufferDescriptor& buffer) {
+        return buffer.buffer_role == SharedBufferRole::Source;
+    });
+    return found != buffers.end() ? &*found : nullptr;
+}
+
+/// One subject's session: launched as the application launches it, on a path, stopped however the case ends.
 class SubjectSession
 {
 public:
     SubjectSession(const ExtensionLoadResult& subject, const std::vector<std::string>& extra_arguments = {},
-                   an::ui::extensions::ExtensionSdkService* sdk_service = nullptr)
-        : m_root(uniqueSharedBufferRootForTest("regression-" + subject.manifest->id)), m_removeRoot{m_root}
+                   an::ui::extensions::ExtensionSdkService* sdk_service = nullptr, const Path path = Path::Window)
+        : m_root(uniqueSharedBufferRootForTest("regression-" + subject.manifest->id)), m_removeRoot{m_root},
+          m_path(path)
     {
         removeAllNoThrow(m_root);
         if (sdk_service != nullptr)
         {
             m_manager.setSdkService(sdk_service);
         }
-        const auto prepared = m_manager.prepareSession(launchRequestFor(subject, extra_arguments));
+        an::ui::extensions::ExtensionHostLaunchRequest request = launchRequestFor(subject, extra_arguments);
+        request.hosted_panel = path == Path::Hosted;
+        const auto prepared = m_manager.prepareSession(request);
         m_launched = m_manager.launchSession(prepared, &m_session, &m_error);
         m_guard.emplace(m_manager, m_session);
+        if (m_launched)
+        {
+            EXPECT_EQ(m_session.hosted_panel, path == Path::Hosted) << "the host serves the panel it was asked for";
+        }
+    }
+
+    [[nodiscard]] Path path() const noexcept
+    {
+        return m_path;
+    }
+
+    /// The output the application lends a request on the hosted path, of its source's shape, as the hosted process
+    /// lends one: a frame's of its own, an Apply's beside its source and sharing its sidecar.
+    [[nodiscard]] SharedBufferDescriptor lendOutput(const SharedBufferDescriptor& source, const SharedBufferRole role)
+    {
+        const an::ui::extensions::SharedBufferManager manager(m_root);
+        an::ui::extensions::SharedImageBufferSpec spec;
+        spec.sessionId = m_session.prepared_session.session_id;
+        spec.bufferId = "lent-" + std::to_string(m_lent.size());
+        spec.symbolicName = role == SharedBufferRole::Preview ? "preview" : "destination";
+        spec.width = source.width;
+        spec.height = source.height;
+        spec.channels = source.channels;
+        spec.pixelType = source.pixel_type;
+        spec.pixelFormat = source.pixel_format;
+        spec.colorSpace = source.color_space;
+        spec.accessMode = SharedBufferAccessMode::ReadWrite;
+        spec.bufferRole = role;
+        if (role == SharedBufferRole::Destination)
+        {
+            spec.metadataSidecar = source.metadata_sidecar;
+        }
+        an::Result<an::ui::extensions::SharedImageBuffer> allocated = manager.allocateBuffer(spec);
+        EXPECT_TRUE(allocated.hasValue()) << (allocated.hasValue() ? std::string() : allocated.status().message());
+        if (!allocated.hasValue())
+        {
+            return {};
+        }
+        m_lent.push_back(std::move(*allocated));
+        m_lentOutput = m_lent.back().descriptor();
+        return m_lentOutput;
+    }
+
+    /// A request's buffers as its path sends them: on the hosted path, with the output lent for its source.
+    [[nodiscard]] std::vector<SharedBufferDescriptor> sent(const std::vector<SharedBufferDescriptor>& buffers,
+                                                           const SharedBufferRole outputRole)
+    {
+        std::vector<SharedBufferDescriptor> sent = buffers;
+        if (m_path == Path::Hosted)
+        {
+            if (const SharedBufferDescriptor* source = sourceOf(buffers))
+            {
+                sent.push_back(lendOutput(*source, outputRole));
+            }
+        }
+        return sent;
+    }
+
+    /// On the hosted path, an answer names the output it was lent.
+    void expectAnsweredAsLent(const SharedBufferDescriptor& answered) const
+    {
+        if (m_path == Path::Hosted)
+        {
+            EXPECT_EQ(answered.buffer_id, m_lentOutput.buffer_id) << "the host writes into the output it was lent";
+            EXPECT_EQ(answered.mapped_file_path, m_lentOutput.mapped_file_path);
+        }
     }
 
     SubjectSession(const SubjectSession&) = delete;
@@ -285,7 +392,8 @@ public:
     [[nodiscard]] bool execute(const QCborMap& params, const std::vector<SharedBufferDescriptor>& buffers)
     {
         std::string request_id;
-        if (!m_manager.sendExecuteRequest(&m_session, "regression-execute", params, buffers, &request_id, &m_error))
+        if (!m_manager.sendExecuteRequest(&m_session, "regression-execute", params,
+                                          sent(buffers, SharedBufferRole::Destination), &request_id, &m_error))
         {
             return false;
         }
@@ -296,7 +404,8 @@ public:
     [[nodiscard]] bool preview(const QCborMap& params, const std::vector<SharedBufferDescriptor>& buffers)
     {
         std::string request_id;
-        if (!m_manager.sendPreviewRequest(&m_session, "regression-preview", params, buffers, &request_id, &m_error))
+        if (!m_manager.sendPreviewRequest(&m_session, "regression-preview", params,
+                                          sent(buffers, SharedBufferRole::Preview), &request_id, &m_error))
         {
             return false;
         }
@@ -311,6 +420,8 @@ private:
     std::vector<an::ui::extensions::SharedImageBuffer> m_lent;
     std::optional<SessionGuard> m_guard;
     std::string m_error;
+    Path m_path = Path::Window;
+    SharedBufferDescriptor m_lentOutput;
     bool m_launched = false;
 };
 
@@ -352,7 +463,7 @@ TEST(ExtensionRegression, EveryBundledExtensionAndTemplateStatesTheVersionsThePr
     EXPECT_EQ(an::ui::extensions::kExtensionProtocolVersion, 1);
     EXPECT_EQ(an::ui::extensions::kExtensionSdkVersion, 1);
     const auto manifests = subjectManifests();
-    ASSERT_EQ(manifests.size(), 12u) << "five bundled extensions and seven author templates";
+    ASSERT_EQ(manifests.size(), 16u) << "five bundled extensions and eleven author templates";
     for (const auto& [directory, manifest] : manifests)
     {
         EXPECT_EQ(manifest.value(QStringLiteral("package_format_version")).toInt(), 1) << directory;
@@ -452,37 +563,42 @@ TEST(ExtensionRegression, AHostThatSpeaksAnotherSdkVersionIsRefused)
 TEST(ExtensionRegression, TheEchoDemoInvertsItsSourceAndRecordsTheRun)
 {
     AN_REGRESSION_REQUIRES_FULL_HOST();
-    const ExtensionLoadResult* subject = readySubject(Origin::Bundled, "an_echo_demo");
-    ASSERT_NE(subject, nullptr);
-
-    for (const bool integer : {false, true})
+    for (const Path path : kPaths)
     {
-        SCOPED_TRACE(integer ? "UInt16" : "Float32");
-        SubjectSession session(*subject);
-        ASSERT_TRUE(session.launched()) << session.error();
-        const auto source = integer ? makeMonoUInt16Image("echo", 6, 4, 100, 997) : unitRamp(6, 4);
-        ASSERT_TRUE(source);
-        const SharedBufferDescriptor lent =
-            session.lend(source, SharedBufferRole::Source, SharedBufferAccessMode::ReadWrite, "source");
-        ASSERT_TRUE(session.execute({}, {lent})) << session.error();
+        SCOPED_TRACE(nameOf(path));
+        const ExtensionLoadResult* subject = readySubject(Origin::Bundled, "an_echo_demo");
+        ASSERT_NE(subject, nullptr);
 
-        const SharedBufferDescriptor* destination = resultOfRole(session.session(), SharedBufferRole::Destination);
-        ASSERT_NE(destination, nullptr);
-        const std::optional<an::consumer::ImageAsset> result = importResult(session.root(), *destination);
-        ASSERT_TRUE(result);
-        EXPECT_EQ(hasSampleType(*result, an::SampleType::UInt16), integer);
-        const double full = integer ? 65535.0 : 1.0;
-        expectSamples(*result, *source, [full](double value, auto, auto, auto) { return full - value; });
+        for (const bool integer : {false, true})
+        {
+            SCOPED_TRACE(integer ? "UInt16" : "Float32");
+            SubjectSession session(*subject, {}, nullptr, path);
+            ASSERT_TRUE(session.launched()) << session.error();
+            const auto source = integer ? makeMonoUInt16Image("echo", 6, 4, 100, 997) : unitRamp(6, 4);
+            ASSERT_TRUE(source);
+            const SharedBufferDescriptor lent =
+                session.lend(source, SharedBufferRole::Source, SharedBufferAccessMode::ReadWrite, "source");
+            ASSERT_TRUE(session.execute({}, {lent})) << session.error();
 
-        const QJsonObject sidecar = sidecarOf(*destination);
-        EXPECT_EQ(sidecar.value(QStringLiteral("an.demo.echo.label")).toString(), QStringLiteral("Echo Demo"));
-        EXPECT_EQ(sidecar.value(QStringLiteral("an.demo.echo.pixel_type")).toString(),
-                  integer ? QStringLiteral("uint16") : QStringLiteral("float32"));
-        EXPECT_EQ(sidecar.value(QStringLiteral("an.demo.echo.width")).toString(), QStringLiteral("6"));
-        EXPECT_EQ(sidecar.value(QStringLiteral("an.demo.echo.session_id")).toString().toStdString(),
-                  session.session().prepared_session.session_id);
-        EXPECT_EQ(sidecar.value(QStringLiteral("an.demo.echo.extension_id")).toString(),
-                  QStringLiteral("an.demo.echo"));
+            const SharedBufferDescriptor* destination = resultOfRole(session.session(), SharedBufferRole::Destination);
+            ASSERT_NE(destination, nullptr);
+            session.expectAnsweredAsLent(*destination);
+            const std::optional<an::consumer::ImageAsset> result = importResult(session.root(), *destination);
+            ASSERT_TRUE(result);
+            EXPECT_EQ(hasSampleType(*result, an::SampleType::UInt16), integer);
+            const double full = integer ? 65535.0 : 1.0;
+            expectSamples(*result, *source, [full](double value, auto, auto, auto) { return full - value; });
+
+            const QJsonObject sidecar = sidecarOf(*destination);
+            EXPECT_EQ(sidecar.value(QStringLiteral("an.demo.echo.label")).toString(), QStringLiteral("Echo Demo"));
+            EXPECT_EQ(sidecar.value(QStringLiteral("an.demo.echo.pixel_type")).toString(),
+                      integer ? QStringLiteral("uint16") : QStringLiteral("float32"));
+            EXPECT_EQ(sidecar.value(QStringLiteral("an.demo.echo.width")).toString(), QStringLiteral("6"));
+            EXPECT_EQ(sidecar.value(QStringLiteral("an.demo.echo.session_id")).toString().toStdString(),
+                      session.session().prepared_session.session_id);
+            EXPECT_EQ(sidecar.value(QStringLiteral("an.demo.echo.extension_id")).toString(),
+                      QStringLiteral("an.demo.echo"));
+        }
     }
 }
 
@@ -490,40 +606,46 @@ TEST(ExtensionRegression, TheEchoDemoInvertsItsSourceAndRecordsTheRun)
 TEST(ExtensionRegression, TheRealTimePreviewDemoPreviewsWhatItCommits)
 {
     AN_REGRESSION_REQUIRES_FULL_HOST();
-    const ExtensionLoadResult* subject = readySubject(Origin::Bundled, "an_rt_preview_demo");
-    ASSERT_NE(subject, nullptr);
-    SubjectSession session(*subject);
-    ASSERT_TRUE(session.launched()) << session.error();
-    const auto source = makeRgbGradientImage(6, 5);
-    ASSERT_TRUE(source);
-    const QCborMap params{{QStringLiteral("strength"), 0.6},
-                          {QStringLiteral("lift"), 0.02},
-                          {QStringLiteral("mode"), QStringLiteral("punchy")},
-                          {QStringLiteral("preserve_background"), false}};
-    const auto expected = [](double value, auto, auto, auto) {
-        return expectedRtPreviewDemoValue(value, 0.6, 0.02, QStringLiteral("punchy"), false);
-    };
+    for (const Path path : kPaths)
+    {
+        SCOPED_TRACE(nameOf(path));
+        const ExtensionLoadResult* subject = readySubject(Origin::Bundled, "an_rt_preview_demo");
+        ASSERT_NE(subject, nullptr);
+        SubjectSession session(*subject, {}, nullptr, path);
+        ASSERT_TRUE(session.launched()) << session.error();
+        const auto source = makeRgbGradientImage(6, 5);
+        ASSERT_TRUE(source);
+        const QCborMap params{{QStringLiteral("strength"), 0.6},
+                              {QStringLiteral("lift"), 0.02},
+                              {QStringLiteral("mode"), QStringLiteral("punchy")},
+                              {QStringLiteral("preserve_background"), false}};
+        const auto expected = [](double value, auto, auto, auto) {
+            return expectedRtPreviewDemoValue(value, 0.6, 0.02, QStringLiteral("punchy"), false);
+        };
 
-    const SharedBufferDescriptor lent =
-        session.lend(source, SharedBufferRole::Source, SharedBufferAccessMode::ReadOnly, "source");
-    ASSERT_TRUE(session.preview(params, {lent})) << session.error();
-    ASSERT_TRUE(session.session().last_preview_result.has_value());
-    EXPECT_EQ(session.session().last_preview_result->status, "succeeded")
-        << session.session().last_preview_result->detail;
-    ASSERT_FALSE(session.session().last_preview_result->output_buffers.empty());
-    const std::optional<an::consumer::ImageAsset> preview =
-        importResult(session.root(), session.session().last_preview_result->output_buffers.front());
-    ASSERT_TRUE(preview);
-    expectSamples(*preview, *source, expected);
+        const SharedBufferDescriptor lent =
+            session.lend(source, SharedBufferRole::Source, SharedBufferAccessMode::ReadOnly, "source");
+        ASSERT_TRUE(session.preview(params, {lent})) << session.error();
+        ASSERT_TRUE(session.session().last_preview_result.has_value());
+        EXPECT_EQ(session.session().last_preview_result->status, "succeeded")
+            << session.session().last_preview_result->detail;
+        ASSERT_FALSE(session.session().last_preview_result->output_buffers.empty());
+        session.expectAnsweredAsLent(session.session().last_preview_result->output_buffers.front());
+        const std::optional<an::consumer::ImageAsset> preview =
+            importResult(session.root(), session.session().last_preview_result->output_buffers.front());
+        ASSERT_TRUE(preview);
+        expectSamples(*preview, *source, expected);
 
-    const SharedBufferDescriptor target =
-        session.lend(source, SharedBufferRole::Source, SharedBufferAccessMode::ReadWrite, "source");
-    ASSERT_TRUE(session.execute(params, {target})) << session.error();
-    const SharedBufferDescriptor* destination = resultOfRole(session.session(), SharedBufferRole::Destination);
-    ASSERT_NE(destination, nullptr);
-    const std::optional<an::consumer::ImageAsset> committed = importResult(session.root(), *destination);
-    ASSERT_TRUE(committed);
-    expectSamples(*committed, *source, expected);
+        const SharedBufferDescriptor target =
+            session.lend(source, SharedBufferRole::Source, SharedBufferAccessMode::ReadWrite, "source");
+        ASSERT_TRUE(session.execute(params, {target})) << session.error();
+        const SharedBufferDescriptor* destination = resultOfRole(session.session(), SharedBufferRole::Destination);
+        ASSERT_NE(destination, nullptr);
+        session.expectAnsweredAsLent(*destination);
+        const std::optional<an::consumer::ImageAsset> committed = importResult(session.root(), *destination);
+        ASSERT_TRUE(committed);
+        expectSamples(*committed, *source, expected);
+    }
 }
 
 // ---- The author templates.
@@ -532,20 +654,25 @@ TEST(ExtensionRegression, TheRealTimePreviewDemoPreviewsWhatItCommits)
 TEST(ExtensionRegression, TheBasicTemplateScalesItsSourceByItsStrength)
 {
     AN_REGRESSION_REQUIRES_FULL_HOST();
-    const ExtensionLoadResult* subject = readySubject(Origin::Template, "basic_process");
-    ASSERT_NE(subject, nullptr);
-    SubjectSession session(*subject);
-    ASSERT_TRUE(session.launched()) << session.error();
-    const auto source = makeRgbGradientImage(5, 4);
-    ASSERT_TRUE(source);
-    const SharedBufferDescriptor lent =
-        session.lend(source, SharedBufferRole::Source, SharedBufferAccessMode::ReadWrite, "source");
-    ASSERT_TRUE(session.execute(QCborMap{{QStringLiteral("strength"), 0.5}}, {lent})) << session.error();
-    const SharedBufferDescriptor* destination = resultOfRole(session.session(), SharedBufferRole::Destination);
-    ASSERT_NE(destination, nullptr);
-    const std::optional<an::consumer::ImageAsset> result = importResult(session.root(), *destination);
-    ASSERT_TRUE(result);
-    expectSamples(*result, *source, [](double value, auto, auto, auto) { return 0.5 * value; });
+    for (const Path path : kPaths)
+    {
+        SCOPED_TRACE(nameOf(path));
+        const ExtensionLoadResult* subject = readySubject(Origin::Template, "basic_process");
+        ASSERT_NE(subject, nullptr);
+        SubjectSession session(*subject, {}, nullptr, path);
+        ASSERT_TRUE(session.launched()) << session.error();
+        const auto source = makeRgbGradientImage(5, 4);
+        ASSERT_TRUE(source);
+        const SharedBufferDescriptor lent =
+            session.lend(source, SharedBufferRole::Source, SharedBufferAccessMode::ReadWrite, "source");
+        ASSERT_TRUE(session.execute(QCborMap{{QStringLiteral("strength"), 0.5}}, {lent})) << session.error();
+        const SharedBufferDescriptor* destination = resultOfRole(session.session(), SharedBufferRole::Destination);
+        ASSERT_NE(destination, nullptr);
+        session.expectAnsweredAsLent(*destination);
+        const std::optional<an::consumer::ImageAsset> result = importResult(session.root(), *destination);
+        ASSERT_TRUE(result);
+        expectSamples(*result, *source, [](double value, auto, auto, auto) { return 0.5 * value; });
+    }
 }
 
 // The settings and diagnostics template scales its source, records the run on the result, stores what it last did in
@@ -553,42 +680,48 @@ TEST(ExtensionRegression, TheBasicTemplateScalesItsSourceByItsStrength)
 TEST(ExtensionRegression, TheSettingsDiagnosticsTemplateScalesRecordsAndReports)
 {
     AN_REGRESSION_REQUIRES_FULL_HOST();
-    const ExtensionLoadResult* subject = readySubject(Origin::Template, "settings_diagnostics_process");
-    ASSERT_NE(subject, nullptr);
-    InMemorySettings settings_store;
-    an::ui::extensions::ExtensionSdkService sdk_service(&settings_store.repository());
-    SubjectSession session(*subject, {}, &sdk_service);
-    ASSERT_TRUE(session.launched()) << session.error();
-    const auto source = unitRamp(5, 3);
-    ASSERT_TRUE(source);
-    const SharedBufferDescriptor lent =
-        session.lend(source, SharedBufferRole::Source, SharedBufferAccessMode::ReadWrite, "source");
-    ASSERT_TRUE(
-        session.execute(QCborMap{{QStringLiteral("strength"), 0.5}, {QStringLiteral("write_artifact"), true}}, {lent}))
-        << session.error();
-    const SharedBufferDescriptor* destination = resultOfRole(session.session(), SharedBufferRole::Destination);
-    ASSERT_NE(destination, nullptr);
-    const std::optional<an::consumer::ImageAsset> result = importResult(session.root(), *destination);
-    ASSERT_TRUE(result);
-    expectSamples(*result, *source, [](double value, auto, auto, auto) { return 0.5 * value; });
+    for (const Path path : kPaths)
+    {
+        SCOPED_TRACE(nameOf(path));
+        const ExtensionLoadResult* subject = readySubject(Origin::Template, "settings_diagnostics_process");
+        ASSERT_NE(subject, nullptr);
+        InMemorySettings settings_store;
+        an::ui::extensions::ExtensionSdkService sdk_service(&settings_store.repository());
+        SubjectSession session(*subject, {}, &sdk_service, path);
+        ASSERT_TRUE(session.launched()) << session.error();
+        const auto source = unitRamp(5, 3);
+        ASSERT_TRUE(source);
+        const SharedBufferDescriptor lent =
+            session.lend(source, SharedBufferRole::Source, SharedBufferAccessMode::ReadWrite, "source");
+        ASSERT_TRUE(session.execute(
+            QCborMap{{QStringLiteral("strength"), 0.5}, {QStringLiteral("write_artifact"), true}}, {lent}))
+            << session.error();
+        const SharedBufferDescriptor* destination = resultOfRole(session.session(), SharedBufferRole::Destination);
+        ASSERT_NE(destination, nullptr);
+        session.expectAnsweredAsLent(*destination);
+        const std::optional<an::consumer::ImageAsset> result = importResult(session.root(), *destination);
+        ASSERT_TRUE(result);
+        expectSamples(*result, *source, [](double value, auto, auto, auto) { return 0.5 * value; });
 
-    const QJsonObject sidecar = sidecarOf(*destination);
-    EXPECT_EQ(sidecar.value(QStringLiteral("example.settings_diagnostics.strength")).toString(), QStringLiteral("0.5"));
-    EXPECT_EQ(sidecar.value(QStringLiteral("example.settings_diagnostics.session_id")).toString().toStdString(),
-              session.session().prepared_session.session_id);
-    const std::string artifact =
-        sidecar.value(QStringLiteral("example.settings_diagnostics.artifact")).toString().toStdString();
-    ASSERT_FALSE(artifact.empty()) << "the template writes its report where the session keeps artifacts";
-    std::ifstream report{std::filesystem::path(artifact)};
-    std::stringstream text;
-    text << report.rdbuf();
-    EXPECT_NE(text.str().find("strength=0.500"), std::string::npos) << text.str();
+        const QJsonObject sidecar = sidecarOf(*destination);
+        EXPECT_EQ(sidecar.value(QStringLiteral("example.settings_diagnostics.strength")).toString(),
+                  QStringLiteral("0.5"));
+        EXPECT_EQ(sidecar.value(QStringLiteral("example.settings_diagnostics.session_id")).toString().toStdString(),
+                  session.session().prepared_session.session_id);
+        const std::string artifact =
+            sidecar.value(QStringLiteral("example.settings_diagnostics.artifact")).toString().toStdString();
+        ASSERT_FALSE(artifact.empty()) << "the template writes its report where the session keeps artifacts";
+        std::ifstream report{std::filesystem::path(artifact)};
+        std::stringstream text;
+        text << report.rdbuf();
+        EXPECT_NE(text.str().find("strength=0.500"), std::string::npos) << text.str();
 
-    QCborValue strength;
-    ASSERT_TRUE(
-        sdk_service.selectExtensionSetting(subject->manifest->id, "last_strength", &strength, {}, &session.error()))
-        << session.error();
-    EXPECT_DOUBLE_EQ(strength.toDouble(), 0.5);
+        QCborValue strength;
+        ASSERT_TRUE(
+            sdk_service.selectExtensionSetting(subject->manifest->id, "last_strength", &strength, {}, &session.error()))
+            << session.error();
+        EXPECT_DOUBLE_EQ(strength.toDouble(), 0.5);
+    }
 }
 
 // The auxiliary buffers template blends the selection mask and the weight map the application lends it into its
@@ -596,39 +729,45 @@ TEST(ExtensionRegression, TheSettingsDiagnosticsTemplateScalesRecordsAndReports)
 TEST(ExtensionRegression, TheAuxiliaryBuffersTemplateBlendsItsMaskAndWeightAndReturnsAMask)
 {
     AN_REGRESSION_REQUIRES_FULL_HOST();
-    const ExtensionLoadResult* subject = readySubject(Origin::Template, "auxiliary_buffers_process");
-    ASSERT_NE(subject, nullptr);
-    SubjectSession session(*subject);
-    ASSERT_TRUE(session.launched()) << session.error();
-    const auto source = makeMonoFloatImage("source", 5, 4, 0.1f, 0.02f);
-    const auto selection = makeMonoFloatImage("selection", 5, 4, 0.0f, 0.05f);
-    const auto weight = makeMonoFloatImage("weight", 5, 4, 0.3f, -0.01f);
-    const auto mask_template = makeMonoFloatImage("output", 5, 4, 0.0f, 0.0f);
-    ASSERT_TRUE(source && selection && weight && mask_template);
-    const std::vector<SharedBufferDescriptor> buffers = {
-        session.lend(source, SharedBufferRole::Source, SharedBufferAccessMode::ReadWrite, "source"),
-        session.lend(selection, SharedBufferRole::Mask, SharedBufferAccessMode::ReadOnly, "selection"),
-        session.lend(weight, SharedBufferRole::Weight, SharedBufferAccessMode::ReadOnly, "weight_map"),
-        session.lend(mask_template, SharedBufferRole::Mask, SharedBufferAccessMode::ReadWrite, "output_mask")};
-    ASSERT_TRUE(session.execute(
-        QCborMap{{QStringLiteral("mask_strength"), 0.4}, {QStringLiteral("weight_boost"), 0.25}}, buffers))
-        << session.error();
+    for (const Path path : kPaths)
+    {
+        SCOPED_TRACE(nameOf(path));
+        const ExtensionLoadResult* subject = readySubject(Origin::Template, "auxiliary_buffers_process");
+        ASSERT_NE(subject, nullptr);
+        SubjectSession session(*subject, {}, nullptr, path);
+        ASSERT_TRUE(session.launched()) << session.error();
+        const auto source = makeMonoFloatImage("source", 5, 4, 0.1f, 0.02f);
+        const auto selection = makeMonoFloatImage("selection", 5, 4, 0.0f, 0.05f);
+        const auto weight = makeMonoFloatImage("weight", 5, 4, 0.3f, -0.01f);
+        const auto mask_template = makeMonoFloatImage("output", 5, 4, 0.0f, 0.0f);
+        ASSERT_TRUE(source && selection && weight && mask_template);
+        const std::vector<SharedBufferDescriptor> buffers = {
+            session.lend(source, SharedBufferRole::Source, SharedBufferAccessMode::ReadWrite, "source"),
+            session.lend(selection, SharedBufferRole::Mask, SharedBufferAccessMode::ReadOnly, "selection"),
+            session.lend(weight, SharedBufferRole::Weight, SharedBufferAccessMode::ReadOnly, "weight_map"),
+            session.lend(mask_template, SharedBufferRole::Mask, SharedBufferAccessMode::ReadWrite, "output_mask")};
+        ASSERT_TRUE(session.execute(
+            QCborMap{{QStringLiteral("mask_strength"), 0.4}, {QStringLiteral("weight_boost"), 0.25}}, buffers))
+            << session.error();
 
-    const SharedBufferDescriptor* destination = resultOfRole(session.session(), SharedBufferRole::Destination);
-    const SharedBufferDescriptor* output_mask = resultOfRole(session.session(), SharedBufferRole::Mask, "output_mask");
-    ASSERT_NE(destination, nullptr);
-    ASSERT_NE(output_mask, nullptr);
-    const std::optional<an::consumer::ImageAsset> result = importResult(session.root(), *destination);
-    const std::optional<an::consumer::ImageAsset> mask = importResult(session.root(), *output_mask);
-    ASSERT_TRUE(result && mask);
-    expectSamples(*result, *source, [&](double value, std::uint32_t x, std::uint32_t y, std::uint32_t) {
-        const double m = sampleAt(*selection, x, y, 0u);
-        const double w = sampleAt(*weight, x, y, 0u);
-        return std::clamp(value * (1.0 - m * 0.4) + m * 0.4 + w * 0.25, 0.0, 1.0);
-    });
-    expectSamples(*mask, *source, [&](double, std::uint32_t x, std::uint32_t y, std::uint32_t) {
-        return std::clamp((std::max)(sampleAt(*selection, x, y, 0u), sampleAt(*weight, x, y, 0u)), 0.0, 1.0);
-    });
+        const SharedBufferDescriptor* destination = resultOfRole(session.session(), SharedBufferRole::Destination);
+        const SharedBufferDescriptor* output_mask =
+            resultOfRole(session.session(), SharedBufferRole::Mask, "output_mask");
+        ASSERT_NE(destination, nullptr);
+        session.expectAnsweredAsLent(*destination);
+        ASSERT_NE(output_mask, nullptr);
+        const std::optional<an::consumer::ImageAsset> result = importResult(session.root(), *destination);
+        const std::optional<an::consumer::ImageAsset> mask = importResult(session.root(), *output_mask);
+        ASSERT_TRUE(result && mask);
+        expectSamples(*result, *source, [&](double value, std::uint32_t x, std::uint32_t y, std::uint32_t) {
+            const double m = sampleAt(*selection, x, y, 0u);
+            const double w = sampleAt(*weight, x, y, 0u);
+            return std::clamp(value * (1.0 - m * 0.4) + m * 0.4 + w * 0.25, 0.0, 1.0);
+        });
+        expectSamples(*mask, *source, [&](double, std::uint32_t x, std::uint32_t y, std::uint32_t) {
+            return std::clamp((std::max)(sampleAt(*selection, x, y, 0u), sampleAt(*weight, x, y, 0u)), 0.0, 1.0);
+        });
+    }
 }
 
 // The locked wheelhouse template runs from the environment installed from its own wheelhouse and leaves its source as
@@ -636,62 +775,568 @@ TEST(ExtensionRegression, TheAuxiliaryBuffersTemplateBlendsItsMaskAndWeightAndRe
 TEST(ExtensionRegression, TheLockedWheelhouseTemplateRunsFromItsInstalledWheelhouse)
 {
     AN_REGRESSION_REQUIRES_FULL_HOST();
-    const ExtensionLoadResult* subject = readySubject(Origin::Template, "locked_wheelhouse_process");
-    ASSERT_NE(subject, nullptr);
-    EXPECT_EQ(subject->manifest->dependencies.dependency_context,
-              an::ui::extensions::ExtensionDependencyContext::Private);
-    SubjectSession session(*subject);
-    ASSERT_TRUE(session.launched()) << session.error();
-    const auto source = unitRamp(4, 4);
-    ASSERT_TRUE(source);
-    const SharedBufferDescriptor lent =
-        session.lend(source, SharedBufferRole::Source, SharedBufferAccessMode::ReadWrite, "source");
-    ASSERT_TRUE(session.execute({}, {lent})) << session.error();
-    const SharedBufferDescriptor* destination = resultOfRole(session.session(), SharedBufferRole::Destination);
-    ASSERT_NE(destination, nullptr);
-    const std::optional<an::consumer::ImageAsset> result = importResult(session.root(), *destination);
-    ASSERT_TRUE(result);
-    expectSamples(*result, *source, [](double value, auto, auto, auto) { return value; });
+    for (const Path path : kPaths)
+    {
+        SCOPED_TRACE(nameOf(path));
+        const ExtensionLoadResult* subject = readySubject(Origin::Template, "locked_wheelhouse_process");
+        ASSERT_NE(subject, nullptr);
+        EXPECT_EQ(subject->manifest->dependencies.dependency_context,
+                  an::ui::extensions::ExtensionDependencyContext::Private);
+        SubjectSession session(*subject, {}, nullptr, path);
+        ASSERT_TRUE(session.launched()) << session.error();
+        const auto source = unitRamp(4, 4);
+        ASSERT_TRUE(source);
+        const SharedBufferDescriptor lent =
+            session.lend(source, SharedBufferRole::Source, SharedBufferAccessMode::ReadWrite, "source");
+        ASSERT_TRUE(session.execute({}, {lent})) << session.error();
+        const SharedBufferDescriptor* destination = resultOfRole(session.session(), SharedBufferRole::Destination);
+        ASSERT_NE(destination, nullptr);
+        session.expectAnsweredAsLent(*destination);
+        const std::optional<an::consumer::ImageAsset> result = importResult(session.root(), *destination);
+        ASSERT_TRUE(result);
+        expectSamples(*result, *source, [](double value, auto, auto, auto) { return value; });
+    }
 }
 
 // The real-time preview template previews its transform and commits it with the scale and offset it applied.
 TEST(ExtensionRegression, TheRealTimePreviewTemplatePreviewsAndCommitsItsTransform)
 {
     AN_REGRESSION_REQUIRES_FULL_HOST();
-    const ExtensionLoadResult* subject = readySubject(Origin::Template, "rt_preview_process");
+    for (const Path path : kPaths)
+    {
+        SCOPED_TRACE(nameOf(path));
+        const ExtensionLoadResult* subject = readySubject(Origin::Template, "rt_preview_process");
+        ASSERT_NE(subject, nullptr);
+        SubjectSession session(*subject, {}, nullptr, path);
+        ASSERT_TRUE(session.launched()) << session.error();
+        const auto source = makeRgbGradientImage(5, 4);
+        ASSERT_TRUE(source);
+        const QCborMap params{{QStringLiteral("strength"), 0.5},
+                              {QStringLiteral("black_point"), 0.05},
+                              {QStringLiteral("mode"), QStringLiteral("darken")}};
+        const double scale = 1.0 - 0.5 * 0.30;
+        const double offset = -0.5 * 0.10 + 0.05;
+        const auto expected = [scale, offset](double value, auto, auto, auto) { return scale * value + offset; };
+
+        ASSERT_TRUE(session.preview(
+            params, {session.lend(source, SharedBufferRole::Source, SharedBufferAccessMode::ReadOnly, "source")}))
+            << session.error();
+        ASSERT_TRUE(session.session().last_preview_result.has_value());
+        ASSERT_FALSE(session.session().last_preview_result->output_buffers.empty());
+        session.expectAnsweredAsLent(session.session().last_preview_result->output_buffers.front());
+        const std::optional<an::consumer::ImageAsset> preview =
+            importResult(session.root(), session.session().last_preview_result->output_buffers.front());
+        ASSERT_TRUE(preview);
+        expectSamples(*preview, *source, expected);
+
+        ASSERT_TRUE(session.execute(
+            params, {session.lend(source, SharedBufferRole::Source, SharedBufferAccessMode::ReadWrite, "source")}))
+            << session.error();
+        const SharedBufferDescriptor* destination = resultOfRole(session.session(), SharedBufferRole::Destination);
+        ASSERT_NE(destination, nullptr);
+        session.expectAnsweredAsLent(*destination);
+        const std::optional<an::consumer::ImageAsset> committed = importResult(session.root(), *destination);
+        ASSERT_TRUE(committed);
+        expectSamples(*committed, *source, expected);
+        const QJsonObject sidecar = sidecarOf(*destination);
+        EXPECT_NEAR(sidecar.value(QStringLiteral("example.rt_preview.scale")).toString().toDouble(), scale, 1e-12);
+        EXPECT_NEAR(sidecar.value(QStringLiteral("example.rt_preview.offset")).toString().toDouble(), offset, 1e-12);
+    }
+}
+
+// ---- Protocol extensions on the Lite host: a panel the application draws, a window of their own, no interface.
+
+namespace
+{
+
+/// Pumps a session until a condition holds; false, with why in `error`, when the bound passes first.
+[[nodiscard]] bool pumpUntilHolds(ExtensionHostManager& manager, ExtensionHostRunningSession& session,
+                                  const std::function<bool()>& condition, std::string* error,
+                                  const int bound_ms = 8000 * kIpcTimingMultiplier)
+{
+    QElapsedTimer clock;
+    clock.start();
+    while (clock.elapsed() < bound_ms)
+    {
+        QCoreApplication::processEvents(QEventLoop::AllEvents, 1);
+        static_cast<void>(manager.pumpSession(&session, 20, error));
+        if (condition())
+        {
+            return true;
+        }
+    }
+    if (error != nullptr && error->empty())
+    {
+        *error = "the condition did not hold in time";
+    }
+    return condition();
+}
+
+} // namespace
+
+// The protocol panel template describes its parameters as a runtime extension does, with the protocol side of the SDK
+// alone: the Lite host tells the application the list it kept of the template when it found it, the window's look among
+// it, so the application draws its panel.
+TEST(ExtensionRegression, TheProtocolPanelTemplateTellsTheParametersItsPanelDrawsOnTheLiteHost)
+{
+    const ExtensionLoadResult* subject = readySubject(Origin::Template, "protocol_panel_process");
     ASSERT_NE(subject, nullptr);
-    SubjectSession session(*subject);
+    const an::ui::extensions::ExtensionProcessManifest& process = subject->manifest->processes.front();
+    EXPECT_EQ(process.capabilities.interface_kind, an::ui::extensions::ExtensionInterface::Panel);
+    ASSERT_TRUE(subject->settings_schema.has_value());
+    const auto kept = subject->settings_schema->process_params_schemas.find(process.class_name);
+    ASSERT_NE(kept, subject->settings_schema->process_params_schemas.end());
+
+    SubjectSession session(*subject, {}, nullptr, Path::Hosted);
+    ASSERT_TRUE(session.launched()) << session.error();
+    EXPECT_TRUE(session.session().hosted_panel) << "the Lite host serves the panel the application draws";
+    ASSERT_TRUE(pumpUntilHolds(
+        session.manager(), session.session(), [&]() { return !session.session().panel_inbox.empty(); },
+        &session.error()))
+        << session.error();
+    an::ui::extensions::PanelDescribeMessage described;
+    ASSERT_TRUE(an::ui::extensions::panelDescribeFromProtocolMessage(session.session().panel_inbox.front(), &described,
+                                                                     &session.error()))
+        << session.error();
+    EXPECT_EQ(described.params.toJsonArray(), kept->second) << "the list the application kept when it found it";
+    ASSERT_EQ(described.params.size(), 4);
+    EXPECT_EQ(described.params.at(0).toMap().value(QStringLiteral("type")).toString(), QStringLiteral("meta"));
+    EXPECT_EQ(described.params.at(2).toMap().value(QStringLiteral("id")).toString(), QStringLiteral("gain"));
+    EXPECT_EQ(an::ui::extensions::resolvedExtensionInterface(
+                  process.capabilities, an::ui::extensions::ExtensionSdkBackend::Protocol, &kept->second),
+              an::ui::extensions::ExtensionInterface::Panel);
+}
+
+// The protocol panel template is previewed, executed and cancelled on the Lite host as the application drives a hosted
+// panel: each frame and each Apply lend the output the host writes, a frame answers with what the template's
+// execute_preview() wrote, an Apply commits what its execute() wrote with its cards, and a request cancelled in flight
+// answers that it was, shows and commits nothing, and lets the next one land.
+TEST(ExtensionRegression, TheProtocolPanelTemplateIsPreviewedExecutedAndCancelledOnTheLiteHost)
+{
+    const ExtensionLoadResult* subject = readySubject(Origin::Template, "protocol_panel_process");
+    ASSERT_NE(subject, nullptr);
+    const std::string delay = std::to_string(600 * kIpcTimingMultiplier);
+    SubjectSession session(*subject, {"--preview-delay-ms", delay, "--execute-delay-ms", delay}, nullptr, Path::Hosted);
     ASSERT_TRUE(session.launched()) << session.error();
     const auto source = makeRgbGradientImage(5, 4);
     ASSERT_TRUE(source);
-    const QCborMap params{{QStringLiteral("strength"), 0.5},
-                          {QStringLiteral("black_point"), 0.05},
-                          {QStringLiteral("mode"), QStringLiteral("darken")}};
-    const double scale = 1.0 - 0.5 * 0.30;
-    const double offset = -0.5 * 0.10 + 0.05;
-    const auto expected = [scale, offset](double value, auto, auto, auto) { return scale * value + offset; };
+    const QCborMap params{{QStringLiteral("gain"), 1.5}, {QStringLiteral("offset"), -0.1}};
+    const auto expected = [](double value, auto, auto, auto) { return 1.5 * value - 0.1; };
 
-    ASSERT_TRUE(session.preview(
-        params, {session.lend(source, SharedBufferRole::Source, SharedBufferAccessMode::ReadOnly, "source")}))
-        << session.error();
+    // A frame of the preview.
+    const SharedBufferDescriptor frame_source =
+        session.lend(source, SharedBufferRole::Source, SharedBufferAccessMode::ReadOnly, "source");
+    ASSERT_TRUE(session.preview(params, {frame_source})) << session.error();
     ASSERT_TRUE(session.session().last_preview_result.has_value());
+    EXPECT_EQ(session.session().last_preview_result->status, "succeeded");
     ASSERT_FALSE(session.session().last_preview_result->output_buffers.empty());
+    session.expectAnsweredAsLent(session.session().last_preview_result->output_buffers.front());
     const std::optional<an::consumer::ImageAsset> preview =
         importResult(session.root(), session.session().last_preview_result->output_buffers.front());
     ASSERT_TRUE(preview);
     expectSamples(*preview, *source, expected);
 
-    ASSERT_TRUE(session.execute(
-        params, {session.lend(source, SharedBufferRole::Source, SharedBufferAccessMode::ReadWrite, "source")}))
-        << session.error();
+    // An Apply.
+    const SharedBufferDescriptor apply_source =
+        session.lend(source, SharedBufferRole::Source, SharedBufferAccessMode::ReadWrite, "source");
+    ASSERT_TRUE(session.execute(params, {apply_source})) << session.error();
     const SharedBufferDescriptor* destination = resultOfRole(session.session(), SharedBufferRole::Destination);
     ASSERT_NE(destination, nullptr);
+    session.expectAnsweredAsLent(*destination);
     const std::optional<an::consumer::ImageAsset> committed = importResult(session.root(), *destination);
     ASSERT_TRUE(committed);
     expectSamples(*committed, *source, expected);
     const QJsonObject sidecar = sidecarOf(*destination);
-    EXPECT_NEAR(sidecar.value(QStringLiteral("example.rt_preview.scale")).toString().toDouble(), scale, 1e-12);
-    EXPECT_NEAR(sidecar.value(QStringLiteral("example.rt_preview.offset")).toString().toDouble(), offset, 1e-12);
+    EXPECT_EQ(sidecar.value(QStringLiteral("example.protocol_panel.gain")).toString(), QStringLiteral("1.5"));
+    EXPECT_EQ(sidecar.value(QStringLiteral("example.protocol_panel.offset")).toString(), QStringLiteral("-0.1"));
+    ASSERT_TRUE(session.session().run_activity.has_value()) << "an Apply's run is told to the application";
+    EXPECT_FALSE(session.session().run_activity->running);
+    EXPECT_EQ(session.session().run_activity->outcome, "succeeded");
+
+    // A frame cancelled in flight shows nothing, and the next one lands.
+    std::string request_id;
+    ASSERT_TRUE(session.manager().sendPreviewRequest(&session.session(), "superseded", params,
+                                                     session.sent({frame_source}, SharedBufferRole::Preview),
+                                                     &request_id, &session.error()))
+        << session.error();
+    ASSERT_TRUE(session.manager().sendCancelRequest(&session.session(), nullptr, &session.error())) << session.error();
+    ASSERT_TRUE(
+        pumpUntilRequestCompletes(session.manager(), &session.session(), 5000 * kIpcTimingMultiplier, &session.error()))
+        << session.error();
+    ASSERT_TRUE(session.session().last_preview_result.has_value());
+    EXPECT_EQ(session.session().last_preview_result->result_kind, "preview");
+    EXPECT_EQ(session.session().last_preview_result->status, "cancelled");
+    EXPECT_TRUE(session.session().last_preview_result->output_buffers.empty());
+    ASSERT_TRUE(session.preview(params, {frame_source})) << session.error();
+    EXPECT_EQ(session.session().last_preview_result->status, "succeeded");
+
+    // An Apply cancelled in flight commits nothing and leaves its source as it was; the session goes on, and its next
+    // Apply commits.
+    session.session().last_view_commit.reset();
+    const auto ramp = unitRamp(4, 3);
+    ASSERT_TRUE(ramp);
+    const SharedBufferDescriptor lent =
+        session.lend(ramp, SharedBufferRole::Source, SharedBufferAccessMode::ReadWrite, "cancelled-source");
+    ASSERT_TRUE(session.manager().sendExecuteRequest(&session.session(), "cancelled", params,
+                                                     session.sent({lent}, SharedBufferRole::Destination), &request_id,
+                                                     &session.error()))
+        << session.error();
+    ASSERT_TRUE(session.manager().sendCancelRequest(&session.session(), nullptr, &session.error())) << session.error();
+    EXPECT_FALSE(
+        pumpUntilRequestCompletes(session.manager(), &session.session(), 5000 * kIpcTimingMultiplier, &session.error()))
+        << "an execute lands only with a commit";
+    EXPECT_FALSE(session.session().last_view_commit.has_value());
+    EXPECT_TRUE(session.session().in_flight_request_id.empty()) << session.error();
+    ASSERT_TRUE(session.session().last_preview_result.has_value());
+    EXPECT_EQ(session.session().last_preview_result->result_kind, "execute");
+    EXPECT_EQ(session.session().last_preview_result->status, "cancelled");
+    EXPECT_EQ(session.session().state, an::ui::extensions::ExtensionHostSessionState::Active);
+    const std::optional<an::consumer::ImageAsset> after = importResult(session.root(), lent);
+    ASSERT_TRUE(after);
+    expectSamples(*after, *ramp, [](double value, auto, auto, auto) { return value; }, 0.0);
+    ASSERT_TRUE(session.execute(params, {lent})) << session.error();
+    ASSERT_NE(resultOfRole(session.session(), SharedBufferRole::Destination), nullptr);
+}
+
+// The Lite template owns its interface - a window of its own - and the application draws nothing of it: its session
+// raises its window when a person asks to see it, the Lite host calling the template's on_raise_window().
+TEST(ExtensionRegression, TheLiteTemplateOwnsItsWindowAndIsAskedToRaiseIt)
+{
+    const ExtensionLoadResult* subject = readySubject(Origin::Template, "lite_protocol_process");
+    ASSERT_NE(subject, nullptr);
+    EXPECT_EQ(subject->manifest->processes.front().capabilities.interface_kind,
+              an::ui::extensions::ExtensionInterface::Window);
+    InMemorySettings settings_store;
+    an::ui::extensions::ExtensionSdkService sdk_service(&settings_store.repository());
+    // The template lists the open images as it launches: none are open.
+    sdk_service.setViewStateProvider([]() { return std::vector<an::ui::extensions::ExtensionViewState>{}; });
+    SubjectSession session(*subject, {}, &sdk_service);
+    ASSERT_TRUE(session.launched()) << session.error();
+    EXPECT_FALSE(session.session().hosted_panel);
+    const std::vector<std::string>& stated = session.session().handshake.hello.capabilities;
+    EXPECT_NE(std::find(stated.begin(), stated.end(), an::ui::extensions::kWindowRaiseCapability), stated.end())
+        << "the Lite host raises the window its extension owns";
+
+    ASSERT_TRUE(session.manager().sendWindowRaise(&session.session(), &session.error())) << session.error();
+    const auto raised = [&]() {
+        QCborValue requests;
+        return sdk_service.selectExtensionSetting(subject->manifest->id, "raise_requests", &requests, QCborValue(0),
+                                                  nullptr) &&
+               requests.toVariant().toLongLong() == 1;
+    };
+    EXPECT_TRUE(pumpUntilHolds(session.manager(), session.session(), raised, &session.error()))
+        << session.error() << "; host output: "
+        << (session.session().process ? QString::fromUtf8(session.session().process->readAllStandardError() +
+                                                          session.session().process->readAllStandardOutput())
+                                            .toStdString()
+                                      : std::string());
+}
+
+// The protocol batch template has no interface: the application draws nothing and the Lite host shows nothing, and its
+// own run - started with the session - reads the image it was started on, commits the result as one step, tells the
+// application how far it has come and that it ended, and closes its task, its session ending as one closed should.
+TEST(ExtensionRegression, TheProtocolBatchTemplateRunsWithNoInterfaceCommitsAndCloses)
+{
+    const ExtensionLoadResult* subject = readySubject(Origin::Template, "protocol_batch_process");
+    ASSERT_NE(subject, nullptr);
+    EXPECT_EQ(subject->manifest->processes.front().capabilities.interface_kind,
+              an::ui::extensions::ExtensionInterface::None);
+    const auto ramp = unitRamp(4, 3);
+    ASSERT_TRUE(ramp);
+
+    InMemorySettings settings_store;
+    an::ui::extensions::ExtensionSdkService sdk_service(&settings_store.repository());
+    an::ui::extensions::ExtensionViewState shown;
+    shown.view_name = "regression-batch-view";
+    shown.file_name = "regression-batch-view.fits";
+    shown.width = 4;
+    shown.height = 3;
+    shown.channels = 1;
+    shown.is_active = true;
+    shown.has_image = true;
+    sdk_service.setViewStateProvider([shown]() { return std::vector<an::ui::extensions::ExtensionViewState>{shown}; });
+    // The image is lent as the application lends a view's snapshot - a buffer of the session's under a root of its own
+    // - from the launch on, which sends the session the image it is bound to.
+    const std::filesystem::path snapshots = uniqueSharedBufferRootForTest("regression-batch-snapshots");
+    removeAllNoThrow(snapshots);
+    const RemovePathOnExit remove_snapshots{snapshots};
+    std::vector<an::ui::extensions::SharedImageBuffer> lent;
+    sdk_service.setViewSnapshotProvider(
+        [&lent, &snapshots, ramp](const std::string_view session_id, const std::string_view, const std::string_view,
+                                  an::ui::extensions::ExtensionViewSnapshot* snapshot, std::string* error) {
+            lent.push_back(makeImageBuffer(snapshots, std::string(session_id), ramp, SharedBufferRole::Source,
+                                           SharedBufferAccessMode::ReadOnly, "batch-source", error));
+            if (snapshot == nullptr || !lent.back().valid())
+            {
+                return false;
+            }
+            *snapshot = an::ui::extensions::ExtensionViewSnapshot{};
+            snapshot->source_buffer = lent.back().descriptor();
+            return true;
+        });
+
+    SubjectSession session(*subject, {}, &sdk_service);
+    ASSERT_TRUE(session.launched()) << session.error();
+    EXPECT_FALSE(session.session().hosted_panel);
+    static_cast<void>(pumpUntilHolds(
+        session.manager(), session.session(),
+        [&]() { return session.session().state != an::ui::extensions::ExtensionHostSessionState::Active; },
+        &session.error()));
+
+    ASSERT_TRUE(session.session().last_view_commit.has_value()) << session.error();
+    const auto& commit = *session.session().last_view_commit;
+    EXPECT_EQ(commit.history_step_name, "Example Protocol Batch");
+    ASSERT_EQ(commit.result_buffers.size(), 1u);
+    const std::filesystem::path written =
+        std::filesystem::path(commit.result_buffers.front().mapped_file_path).lexically_normal();
+    const std::optional<an::consumer::ImageAsset> result =
+        importResult(written.parent_path().parent_path(), commit.result_buffers.front());
+    ASSERT_TRUE(result);
+    expectSamples(*result, *ramp, [](double value, auto, auto, auto) { return 1.0 - value; });
+
+    ASSERT_TRUE(session.session().run_activity.has_value()) << "its run is told to the application";
+    EXPECT_FALSE(session.session().run_activity->running);
+    EXPECT_EQ(session.session().run_activity->outcome, "succeeded");
+    EXPECT_TRUE(session.session().native_window_close_requested) << "it closed its task: " << session.error();
+}
+
+// The contributing template states, started as its catalogue, the entries a person enabled - every one by default - as
+// processes of its own, which the application keeps; started for each entry, it reads which it was started for; with
+// one no longer enabled, its list withdraws that one and keeps the other.
+TEST(ExtensionRegression, TheContributingTemplateContributesItsEntriesAndIsStartedForEach)
+{
+    const ExtensionLoadResult* subject = readySubject(Origin::Template, "contributing_process");
+    ASSERT_NE(subject, nullptr);
+    const std::string& extension_id = subject->manifest->id;
+    InMemorySettings settings_store;
+    an::ui::extensions::ExtensionSdkService sdk_service(&settings_store.repository());
+    sdk_service.setContributedProcessesHooks(
+        [subject](const std::string_view id) -> std::optional<an::ui::extensions::ExtensionManifest> {
+            if (id == subject->manifest->id)
+            {
+                return subject->manifest;
+            }
+            return std::nullopt;
+        });
+    const auto run = [&](const std::vector<std::string>& arguments) {
+        SubjectSession session(*subject, arguments, &sdk_service);
+        ASSERT_TRUE(session.launched()) << session.error();
+        const std::vector<std::string>& stated = session.session().handshake.hello.capabilities;
+        EXPECT_NE(std::find(stated.begin(), stated.end(), an::ui::extensions::kContributedProcessesCapability),
+                  stated.end());
+        static_cast<void>(pumpUntilHolds(
+            session.manager(), session.session(),
+            [&]() { return session.session().state != an::ui::extensions::ExtensionHostSessionState::Active; },
+            &session.error()));
+        EXPECT_TRUE(session.session().native_window_close_requested) << "its run closes its task: " << session.error();
+    };
+    const auto kept = [&]() {
+        std::vector<an::ui::extensions::ContributedProcessEntry> entries;
+        std::string error;
+        EXPECT_TRUE(sdk_service.keptContributedProcesses(extension_id, &entries, &error)) << error;
+        return entries;
+    };
+
+    run({});
+    const auto stated = kept();
+    ASSERT_EQ(stated.size(), 2u);
+    EXPECT_EQ(stated[0].id_suffix, "deepen_shadows");
+    EXPECT_EQ(stated[0].display_name, "Deepen Shadows");
+    EXPECT_EQ(stated[0].group, "Tone");
+    EXPECT_EQ(stated[0].category, "tone_brightness");
+    EXPECT_FALSE(stated[0].summary.empty());
+    EXPECT_EQ(stated[1].id_suffix, "lift_highlights");
+    EXPECT_TRUE(stated[1].category.empty());
+
+    for (const char* entry : {"deepen_shadows", "lift_highlights"})
+    {
+        SCOPED_TRACE(entry);
+        run({"--contributed-process", entry});
+        QString started_for;
+        ASSERT_TRUE(sdk_service.selectExtensionSetting(extension_id, "last_started_for", &started_for));
+        EXPECT_EQ(started_for, QString::fromLatin1(entry));
+    }
+    EXPECT_EQ(kept().size(), 2u) << "a session started for an entry states no list";
+
+    std::string error;
+    ASSERT_TRUE(sdk_service.upsertExtensionSetting(extension_id, "enabled",
+                                                   QCborValue(QCborArray{QStringLiteral("lift_highlights")}), &error))
+        << error;
+    run({});
+    const auto narrowed = kept();
+    ASSERT_EQ(narrowed.size(), 1u);
+    EXPECT_EQ(narrowed.front().id_suffix, "lift_highlights");
+}
+
+// The view requests template, launched on the Lite host through the coordinator as the application launches a protocol
+// extension with no interface over an image: it draws two shapes and takes one away; asks for the selection area, which
+// the case draws by a drag on the view, and reads the rectangle back; zooms the view; commits a step and undoes and
+// redoes it, the view's own Undo and Redo; and its session's end takes its shape and its area away.
+TEST(ExtensionRegression, TheViewRequestsTemplateDrawsSelectsZoomsAndUndoes)
+{
+    const ExtensionLoadResult* subject = readySubject(Origin::Template, "view_requests_process");
+    ASSERT_NE(subject, nullptr);
+    const an::ui::extensions::ExtensionProcessManifest& process = subject->manifest->processes.front();
+    EXPECT_EQ(process.capabilities.interface_kind, an::ui::extensions::ExtensionInterface::None);
+
+    const std::filesystem::path root = uniqueSharedBufferRootForTest("regression-view-requests");
+    removeAllNoThrow(root);
+    const RemovePathOnExit remove_root{root};
+    const auto image = makeRgbGradientImage(64, 48);
+    ASSERT_TRUE(image);
+    const std::string view_name = "regression-view-requests";
+    an::tests::processes::ViewHandle target = targetViewOf(view_name, image, "regression-view-requests.fits");
+    ASSERT_NE(target, nullptr);
+    target->initializeNewImageHistory("Image opened");
+    target->resize(400, 300);
+    target->show();
+    target->getViewWidget()->scaleImageView(1.0, true);
+    ASSERT_TRUE(an::tests::processes::settleView(*target));
+    const std::size_t modules = target->getViewWidget()->getNumOfDisplayModules();
+
+    InMemorySettings settings_store;
+    an::tests::processes::framework::CaseLaunchCoordinator coordinator;
+    coordinator.configureSdkService(
+        &settings_store.repository(),
+        // The view's state as the application states it: its selection area among it.
+        [&]() -> std::vector<an::ui::extensions::ExtensionViewState> {
+            an::ui::extensions::ExtensionViewState view_state;
+            view_state.view_name = view_name;
+            view_state.is_active = true;
+            view_state.has_image = true;
+            view_state.width = static_cast<int>(widthOf(*image));
+            view_state.height = static_cast<int>(heightOf(*image));
+            view_state.channels = static_cast<int>(channelsOf(*image));
+            view_state.zoom_percent = target->getCurrentZoom();
+            const QRect area = target->getViewWidget()->getCurrentSelectionArea();
+            view_state.selection_area_enabled = target->getViewWidget()->isSelectionAreaEnabled();
+            view_state.selection_area_x = area.x();
+            view_state.selection_area_y = area.y();
+            view_state.selection_area_width = area.width();
+            view_state.selection_area_height = area.height();
+            return {view_state};
+        },
+        [&image, &root](const std::string_view session_id, const std::string_view request_id, const std::string_view,
+                        an::ui::extensions::ExtensionViewSnapshot* snapshot, std::string* snapshot_error) -> bool {
+            *snapshot = an::ui::extensions::ExtensionViewSnapshot{};
+            an::ui::extensions::SharedImageBuffer buffer;
+            if (!exportImageOrReport(an::ui::extensions::SharedBufferManager(root), *image, session_id,
+                                     SharedBufferRole::Preview, &buffer, snapshot_error,
+                                     std::string(request_id) + ".snapshot", "snapshot",
+                                     SharedBufferAccessMode::ReadOnly))
+            {
+                return false;
+            }
+            snapshot->source_buffer = buffer.descriptor();
+            return true;
+        },
+        {}, {}, {}, {});
+    // A commit is an edit of the view, recorded in its history before it is shown, as the application presents one.
+    coordinator.setManagedImageHooks(
+        [](ImageViewControl* control, an::consumer::ImageAsset&& result, const std::string& step,
+           const std::string& description) {
+            auto kept = std::make_shared<an::consumer::ImageAsset>(std::move(result));
+            control->editImage(
+                step, description,
+                [kept](const an::consumer::EngineSession&, const an::consumer::AssetWriteLease&,
+                       std::stop_token) -> an::Result<an::consumer::ImageAsset> { return std::move(*kept); });
+        },
+        {}, {}, {}, {}, {});
+
+    an::ui::extensions::ExtensionHostLaunchBinding binding;
+    binding.descriptor_id = process.id;
+    binding.extension_id = subject->manifest->id;
+    binding.display_name = subject->manifest->name;
+    binding.sdk_backend = "protocol";
+    binding.launch_mode = an::ui::extensions::ExtensionLaunchMode::SingleImage;
+    binding.host_executable = extensionHostLitePathForCurrentAppDir();
+    binding.capabilities = {"execute"};
+    binding.process_capabilities = process.capabilities;
+    binding.host_arguments = {"--extension-package-root",
+                              subject->manifest->package_root,
+                              "--entry-point",
+                              subject->manifest->entry_point,
+                              "--process-class",
+                              process.class_name,
+                              "--environment-root",
+                              subject->environment->environment_path.string(),
+                              "--runtime-root",
+                              runtimeRootForCurrentAppDir().string()};
+    const auto launch = [&]() {
+        std::string error;
+        ASSERT_TRUE(coordinator.launchBoundDescriptor(binding, target.get(), &error)) << error;
+    };
+    const auto areaTool = [&target]() { return ImageCropController::holding(target->getScrollArea()); };
+    an::ui::extensions::ExtensionSdkService settings_reader(&settings_store.repository());
+    const auto setting = [&](const char* key) {
+        QCborValue value;
+        static_cast<void>(
+            settings_reader.selectExtensionSetting(binding.extension_id, key, &value, QCborValue(), nullptr));
+        return value;
+    };
+
+    int imageUpdates = 0;
+    struct Updates final : ImageViewControlListener
+    {
+        Updates(ImageViewControl* view, int* count) : ImageViewControlListener(view), count(count)
+        {
+            view->subscribeListener(this);
+        }
+        ~Updates() override
+        {
+            if (m_image_view_control != nullptr)
+            {
+                m_image_view_control->unsubscribeListener(this);
+            }
+        }
+        void onImageUpdated(ImageViewControl*) override
+        {
+            ++*count;
+        }
+        int* count;
+    } updates(target.get(), &imageUpdates);
+    launch();
+    ASSERT_TRUE(pumpCoordinatorUntil(coordinator, 20000 * kIpcTimingMultiplier, [&]() {
+        return areaTool() != nullptr && target->getViewWidget()->getNumOfDisplayModules() == modules + 1u;
+    })) << "the template never drew its shape and asked for the area";
+    EXPECT_EQ(setting("shapes_kept").toInteger(), 1) << "it drew two shapes and took one away";
+    EXPECT_FALSE(target->getViewWidget()->isSelectionAreaEnabled()) << "no area is drawn before the drag";
+
+    // The case draws the area as a person does: over the image, pressed, dragged, released.
+    ImageViewWidget* const widget = target->getViewWidget();
+    const auto send = [widget](const QEvent::Type type, const QPointF at, const Qt::MouseButton button,
+                               const Qt::MouseButtons buttons) {
+        QMouseEvent event(type, at, widget->mapToGlobal(at), button, buttons, Qt::NoModifier);
+        QCoreApplication::sendEvent(widget, &event);
+    };
+    send(QEvent::MouseMove, QPointF(10.0, 8.0), Qt::NoButton, Qt::NoButton);
+    send(QEvent::MouseButtonPress, QPointF(10.0, 8.0), Qt::LeftButton, Qt::LeftButton);
+    send(QEvent::MouseMove, QPointF(25.0, 20.0), Qt::NoButton, Qt::LeftButton);
+    send(QEvent::MouseMove, QPointF(40.0, 30.0), Qt::NoButton, Qt::LeftButton);
+    send(QEvent::MouseButtonRelease, QPointF(40.0, 30.0), Qt::LeftButton, Qt::NoButton);
+    const QRect drawn = widget->getCurrentSelectionArea();
+    ASSERT_TRUE(widget->isSelectionAreaEnabled());
+
+    ASSERT_TRUE(pumpCoordinatorUntil(coordinator, 30000 * kIpcTimingMultiplier, [&]() {
+        return setting("done").toBool() && coordinator.activeSessionCount() == 0u;
+    })) << "the template did not finish";
+    const QCborArray area = setting("area").toArray();
+    ASSERT_EQ(area.size(), 4);
+    EXPECT_EQ(QRect(static_cast<int>(area.at(0).toInteger()), static_cast<int>(area.at(1).toInteger()),
+                    static_cast<int>(area.at(2).toInteger()), static_cast<int>(area.at(3).toInteger())),
+              drawn)
+        << "the rectangle it read back is not the one drawn";
+    EXPECT_NEAR(setting("zoom").toDouble(), 200.0, 0.01);
+    EXPECT_NEAR(target->getCurrentZoom(), 200.0, 0.01) << "its zoom is not the view's";
+
+    ASSERT_TRUE(an::tests::processes::settleView(*target));
+    an::ui::IViewHistory* const history = target->viewHistory();
+    EXPECT_EQ(history->previousStepName(), "Example View Requests") << "its step, undone and redone, is current";
+    EXPECT_TRUE(history->nextStepName().empty());
+    EXPECT_EQ(history->steps().steps.size(), 2u) << "the image opened and the template's step";
+    EXPECT_GE(imageUpdates, 3) << "the commit, the Undo and the Redo each showed a step";
+    EXPECT_EQ(target->getViewWidget()->getNumOfDisplayModules(), modules) << "its shape outlived its session";
+    EXPECT_EQ(areaTool(), nullptr) << "the area it turned on outlived its session";
 }
 
 // ---- Cancellation, as the application cancels each kind of subject.
@@ -701,92 +1346,310 @@ TEST(ExtensionRegression, TheRealTimePreviewTemplatePreviewsAndCommitsItsTransfo
 TEST(ExtensionRegression, APreviewCancelledInFlightShowsNothingAndTheNextOneLands)
 {
     AN_REGRESSION_REQUIRES_FULL_HOST();
-    struct Previewing
+    for (const Path path : kPaths)
     {
-        Origin origin;
-        const char* directory;
-    };
-    for (const Previewing previewing :
-         {Previewing{Origin::Bundled, "an_rt_preview_demo"}, Previewing{Origin::Template, "rt_preview_process"}})
-    {
-        SCOPED_TRACE(previewing.directory);
-        const ExtensionLoadResult* subject = readySubject(previewing.origin, previewing.directory);
-        ASSERT_NE(subject, nullptr);
-        SubjectSession session(*subject, {"--preview-delay-ms", std::to_string(600 * kIpcTimingMultiplier)});
-        ASSERT_TRUE(session.launched()) << session.error();
-        const auto source = makeRgbGradientImage(4, 3);
-        ASSERT_TRUE(source);
-        const SharedBufferDescriptor lent =
-            session.lend(source, SharedBufferRole::Source, SharedBufferAccessMode::ReadOnly, "source");
+        SCOPED_TRACE(nameOf(path));
+        struct Previewing
+        {
+            Origin origin;
+            const char* directory;
+        };
+        for (const Previewing previewing :
+             {Previewing{Origin::Bundled, "an_rt_preview_demo"}, Previewing{Origin::Template, "rt_preview_process"}})
+        {
+            SCOPED_TRACE(previewing.directory);
+            const ExtensionLoadResult* subject = readySubject(previewing.origin, previewing.directory);
+            ASSERT_NE(subject, nullptr);
+            SubjectSession session(*subject, {"--preview-delay-ms", std::to_string(600 * kIpcTimingMultiplier)},
+                                   nullptr, path);
+            ASSERT_TRUE(session.launched()) << session.error();
+            const auto source = makeRgbGradientImage(4, 3);
+            ASSERT_TRUE(source);
+            const SharedBufferDescriptor lent =
+                session.lend(source, SharedBufferRole::Source, SharedBufferAccessMode::ReadOnly, "source");
 
-        std::string request_id;
-        ASSERT_TRUE(session.manager().sendPreviewRequest(&session.session(), "superseded", QCborMap{}, {lent},
-                                                         &request_id, &session.error()))
-            << session.error();
-        ASSERT_TRUE(session.manager().sendCancelRequest(&session.session(), nullptr, &session.error()))
-            << session.error();
-        ASSERT_TRUE(pumpUntilRequestCompletes(session.manager(), &session.session(), 5000 * kIpcTimingMultiplier,
-                                              &session.error()))
-            << session.error();
-        ASSERT_TRUE(session.session().last_preview_result.has_value());
-        EXPECT_EQ(session.session().last_preview_result->result_kind, "preview");
-        EXPECT_EQ(session.session().last_preview_result->status, "cancelled");
-        EXPECT_TRUE(session.session().last_preview_result->output_buffers.empty());
+            std::string request_id;
+            ASSERT_TRUE(session.manager().sendPreviewRequest(&session.session(), "superseded", QCborMap{},
+                                                             session.sent({lent}, SharedBufferRole::Preview),
+                                                             &request_id, &session.error()))
+                << session.error();
+            ASSERT_TRUE(session.manager().sendCancelRequest(&session.session(), nullptr, &session.error()))
+                << session.error();
+            ASSERT_TRUE(pumpUntilRequestCompletes(session.manager(), &session.session(), 5000 * kIpcTimingMultiplier,
+                                                  &session.error()))
+                << session.error();
+            ASSERT_TRUE(session.session().last_preview_result.has_value());
+            EXPECT_EQ(session.session().last_preview_result->result_kind, "preview");
+            EXPECT_EQ(session.session().last_preview_result->status, "cancelled");
+            EXPECT_TRUE(session.session().last_preview_result->output_buffers.empty());
 
-        ASSERT_TRUE(session.preview(QCborMap{}, {lent})) << session.error();
-        EXPECT_EQ(session.session().last_preview_result->status, "succeeded");
-        ASSERT_FALSE(session.session().last_preview_result->output_buffers.empty());
-        const std::optional<an::consumer::ImageAsset> preview =
-            importResult(session.root(), session.session().last_preview_result->output_buffers.front());
-        ASSERT_TRUE(preview);
-        EXPECT_EQ(widthOf(*preview), widthOf(*source));
-        EXPECT_GT(std::fabs(sampleAt(*preview, 3u, 2u, 0u) - sampleAt(*source, 3u, 2u, 0u)), 1e-6)
-            << "the next preview applies the subject's transform";
+            ASSERT_TRUE(session.preview(QCborMap{}, {lent})) << session.error();
+            EXPECT_EQ(session.session().last_preview_result->status, "succeeded");
+            ASSERT_FALSE(session.session().last_preview_result->output_buffers.empty());
+            session.expectAnsweredAsLent(session.session().last_preview_result->output_buffers.front());
+            const std::optional<an::consumer::ImageAsset> preview =
+                importResult(session.root(), session.session().last_preview_result->output_buffers.front());
+            ASSERT_TRUE(preview);
+            EXPECT_EQ(widthOf(*preview), widthOf(*source));
+            EXPECT_GT(std::fabs(sampleAt(*preview, 3u, 2u, 0u) - sampleAt(*source, 3u, 2u, 0u)), 1e-6)
+                << "the next preview applies the subject's transform";
+        }
     }
 }
 
-// An execute cancelled while it is in flight commits nothing, leaves the image it was lent as it was, and ends the
-// session: the application accepts no execute that answers without a commit - for each subject that executes.
+// An execute cancelled while it is in flight commits nothing and leaves the image it was lent as it was - for each
+// subject that executes. Through its window it ends the session: the application accepts no execute of a window that
+// answers without a commit. Hosted, its cancel is answered and the session goes on.
 TEST(ExtensionRegression, AnExecuteCancelledInFlightCommitsNothingAndLeavesItsSourceAsItWas)
 {
     AN_REGRESSION_REQUIRES_FULL_HOST();
-    struct Executing
+    for (const Path path : kPaths)
+    {
+        SCOPED_TRACE(nameOf(path));
+        struct Executing
+        {
+            Origin origin;
+            const char* directory;
+        };
+        for (const Executing executing :
+             {Executing{Origin::Bundled, "an_echo_demo"}, Executing{Origin::Bundled, "an_custom_ui_demo"},
+              Executing{Origin::Bundled, "an_rt_preview_demo"}, Executing{Origin::Template, "basic_process"},
+              Executing{Origin::Template, "auxiliary_buffers_process"},
+              Executing{Origin::Template, "locked_wheelhouse_process"},
+              Executing{Origin::Template, "rt_preview_process"},
+              Executing{Origin::Template, "settings_diagnostics_process"}})
+        {
+            SCOPED_TRACE(executing.directory);
+            const ExtensionLoadResult* subject = readySubject(executing.origin, executing.directory);
+            ASSERT_NE(subject, nullptr);
+            SubjectSession session(*subject, {"--execute-delay-ms", std::to_string(600 * kIpcTimingMultiplier)},
+                                   nullptr, path);
+            ASSERT_TRUE(session.launched()) << session.error();
+            const auto source = unitRamp(4, 3);
+            ASSERT_TRUE(source);
+            const SharedBufferDescriptor lent =
+                session.lend(source, SharedBufferRole::Source, SharedBufferAccessMode::ReadWrite, "source");
+
+            std::string request_id;
+            ASSERT_TRUE(session.manager().sendExecuteRequest(&session.session(), "cancelled", QCborMap{},
+                                                             session.sent({lent}, SharedBufferRole::Destination),
+                                                             &request_id, &session.error()))
+                << session.error();
+            ASSERT_TRUE(session.manager().sendCancelRequest(&session.session(), nullptr, &session.error()))
+                << session.error();
+            // An execute lands only with a commit.
+            const bool landed = pumpUntilRequestCompletes(session.manager(), &session.session(),
+                                                          5000 * kIpcTimingMultiplier, &session.error());
+            EXPECT_FALSE(landed);
+            EXPECT_FALSE(session.session().last_view_commit.has_value());
+            if (path == Path::Hosted)
+            {
+                // A hosted process's Cancel is answered, and the session goes on to its next request.
+                EXPECT_TRUE(session.session().in_flight_request_id.empty()) << session.error();
+                ASSERT_TRUE(session.session().last_preview_result.has_value());
+                EXPECT_EQ(session.session().last_preview_result->result_kind, "execute");
+                EXPECT_EQ(session.session().last_preview_result->status, "cancelled");
+                EXPECT_EQ(session.session().state, an::ui::extensions::ExtensionHostSessionState::Active);
+            }
+            else
+            {
+                EXPECT_EQ(session.session().state, an::ui::extensions::ExtensionHostSessionState::Failed);
+                EXPECT_NE(session.error().find("view.commit"), std::string::npos) << session.error();
+            }
+
+            const std::optional<an::consumer::ImageAsset> after = importResult(session.root(), lent);
+            ASSERT_TRUE(after);
+            expectSamples(*after, *source, [](double value, auto, auto, auto) { return value; }, 0.0);
+            if (path == Path::Hosted)
+            {
+                // The next Apply of the same session commits.
+                ASSERT_TRUE(session.execute(QCborMap{}, {lent})) << session.error();
+                const SharedBufferDescriptor* destination =
+                    resultOfRole(session.session(), SharedBufferRole::Destination);
+                ASSERT_NE(destination, nullptr);
+                session.expectAnsweredAsLent(*destination);
+            }
+        }
+    }
+}
+
+// A bundled preview extension the application draws, launched through the coordinator as the application launches
+// it: its page over the view, its frame shown, its host killed - the page stays and says so, the view's lock let go -
+// Restart bringing the panel back, and its Apply one step of the view's history.
+TEST(ExtensionRegression, TheRealTimePreviewDemoHostedPreviewsOutlivesItsHostAndApplies)
+{
+    AN_REGRESSION_REQUIRES_FULL_HOST();
+    const ExtensionLoadResult* subject = readySubject(Origin::Bundled, "an_rt_preview_demo");
+    ASSERT_NE(subject, nullptr);
+    const an::ui::extensions::ExtensionProcessManifest& process = subject->manifest->processes.front();
+    ASSERT_TRUE(subject->settings_schema.has_value());
+    const auto schema = subject->settings_schema->process_params_schemas.find(process.class_name);
+    ASSERT_NE(schema, subject->settings_schema->process_params_schemas.end());
+
+    const std::filesystem::path root = uniqueSharedBufferRootForTest("regression-hosted-demo");
+    removeAllNoThrow(root);
+    const RemovePathOnExit remove_root{root};
+    const auto image = makeRgbGradientImage(6, 5);
+    ASSERT_TRUE(image);
+    const std::string view_name = "regression-hosted-view";
+    an::tests::processes::ViewHandle target = targetViewOf(view_name, image, "regression-hosted-view.fits");
+    ASSERT_NE(target, nullptr);
+    target->initializeNewImageHistory("Image opened");
+
+    InMemorySettings settings_store;
+    an::tests::processes::framework::CaseLaunchCoordinator coordinator;
+    coordinator.configureSdkService(
+        &settings_store.repository(),
+        [&]() -> std::vector<an::ui::extensions::ExtensionViewState> {
+            an::ui::extensions::ExtensionViewState view_state;
+            view_state.view_name = view_name;
+            view_state.is_active = true;
+            view_state.has_image = true;
+            view_state.width = static_cast<int>(widthOf(*image));
+            view_state.height = static_cast<int>(heightOf(*image));
+            view_state.channels = static_cast<int>(channelsOf(*image));
+            return {view_state};
+        },
+        [&image, &root](const std::string_view session_id, const std::string_view request_id, const std::string_view,
+                        an::ui::extensions::ExtensionViewSnapshot* snapshot, std::string* snapshot_error) -> bool {
+            *snapshot = an::ui::extensions::ExtensionViewSnapshot{};
+            an::ui::extensions::SharedImageBuffer buffer;
+            if (!exportImageOrReport(an::ui::extensions::SharedBufferManager(root), *image, session_id,
+                                     SharedBufferRole::Preview, &buffer, snapshot_error,
+                                     std::string(request_id) + ".snapshot", "snapshot",
+                                     SharedBufferAccessMode::ReadOnly))
+            {
+                return false;
+            }
+            snapshot->source_buffer = buffer.descriptor();
+            return true;
+        },
+        {}, {}, {}, {});
+    coordinator.setHostsPanels([]() { return true; });
+
+    an::ui::extensions::ExtensionHostLaunchBinding binding;
+    binding.descriptor_id = process.id;
+    binding.extension_id = subject->manifest->id;
+    binding.display_name = subject->manifest->name;
+    binding.sdk_backend = "runtime";
+    binding.launch_mode = an::ui::extensions::ExtensionLaunchMode::SingleImage;
+    binding.host_executable = extensionHostPathForCurrentAppDir();
+    binding.capabilities = {"execute", "preview"};
+    binding.process_capabilities = process.capabilities;
+    binding.extension_host_owns_process_window = true;
+    binding.has_cached_native_param_schema = true;
+    binding.cached_native_param_schema = schema->second;
+    binding.host_arguments = {"--extension-package-root",
+                              subject->manifest->package_root,
+                              "--entry-point",
+                              subject->manifest->entry_point,
+                              "--process-class",
+                              process.class_name,
+                              "--environment-root",
+                              subject->environment->environment_path.string(),
+                              "--runtime-root",
+                              runtimeRootForCurrentAppDir().string()};
+    const auto launch = [&]() {
+        std::string error;
+        ASSERT_TRUE(coordinator.launchBoundDescriptor(binding, target.get(), &error)) << error;
+    };
+    launch();
+    const std::vector<an::ui::extensions::ExtensionHostedProcess*> hosted = coordinator.hostedProcesses();
+    ASSERT_EQ(hosted.size(), 1u) << "the application draws the extension's process";
+    const QPointer<an::ui::extensions::ExtensionHostedProcess> page = hosted.front();
+    const auto shown = [&page]() {
+        const ImageViewControl* preview = page ? page->previewView() : nullptr;
+        return preview != nullptr && preview->hasImage() &&
+               page->runTelemetry().settledPreviewsCommitted + page->runTelemetry().interactivePreviewsCommitted > 0u;
+    };
+    ASSERT_TRUE(pumpCoordinatorUntil(coordinator, 20000 * kIpcTimingMultiplier,
+                                     [&]() { return page && page->hostReady() && shown(); }));
+    EXPECT_EQ(page->runTelemetry().previewsFailed, 0u);
+
+    // The host killed: the page stays, says so, and lets the view go.
+    an::ui::extensions::ExtensionSessionController* const session = page->hostedSession()->boundSession();
+    ASSERT_NE(session, nullptr);
+    ASSERT_TRUE(session->running_session.process);
+    session->running_session.process->kill();
+    ASSERT_TRUE(pumpCoordinatorUntil(coordinator, 10000 * kIpcTimingMultiplier, [&]() {
+        return page && page->hostFailed() && coordinator.activeSessionCount() == 0u;
+    }));
+    EXPECT_TRUE(page->isVisible());
+    EXPECT_TRUE(page->processMessage().contains(QStringLiteral("stopped responding")))
+        << page->processMessage().toStdString();
+    EXPECT_EQ(page->processMessageActions(), (QStringList{QStringLiteral("Restart"), QStringLiteral("Close")}));
+    EXPECT_FALSE(target->isLockedForProcessing());
+
+    // Restart: a new host into the same page, which is ready and previews again.
+    QPushButton* restart = nullptr;
+    for (QPushButton* button : page->findChildren<QPushButton*>(QStringLiteral("anMessageAction")))
+    {
+        if (button->text() == QStringLiteral("Restart") && button->window() == page->window())
+        {
+            restart = button;
+        }
+    }
+    ASSERT_NE(restart, nullptr);
+    restart->click();
+    ASSERT_TRUE(pumpCoordinatorUntil(coordinator, 20000 * kIpcTimingMultiplier,
+                                     [&]() { return page && page->hostReady() && !page->hostFailed(); }));
+    EXPECT_EQ(coordinator.hostedProcesses().size(), 1u) << "the same page, not a second one";
+
+    // The Apply: one step of the view's history, named as the process, under the view's lock.
+    page->applyProcess();
+    ASSERT_TRUE(pumpCoordinatorUntil(coordinator, 20000 * kIpcTimingMultiplier, [&]() {
+        const an::ui::IViewHistory* history = target->viewHistory();
+        return !target->isLockedForProcessing() && history != nullptr &&
+               history->previousStepName() == binding.display_name;
+    }));
+    EXPECT_TRUE(stopCoordinatorAndWaitForSessionAbsence(coordinator, 5000 * kIpcTimingMultiplier));
+}
+
+// Hosted, a subject tells the parameters its window draws - the list the application kept of it when it found the
+// package - once its runtime is ready, whole.
+TEST(ExtensionRegression, AHostedSubjectTellsTheParametersItsWindowDraws)
+{
+    AN_REGRESSION_REQUIRES_FULL_HOST();
+    struct Hosted
     {
         Origin origin;
         const char* directory;
     };
-    for (const Executing executing :
-         {Executing{Origin::Bundled, "an_echo_demo"}, Executing{Origin::Bundled, "an_custom_ui_demo"},
-          Executing{Origin::Bundled, "an_rt_preview_demo"}, Executing{Origin::Template, "basic_process"},
-          Executing{Origin::Template, "auxiliary_buffers_process"},
-          Executing{Origin::Template, "locked_wheelhouse_process"}, Executing{Origin::Template, "rt_preview_process"},
-          Executing{Origin::Template, "settings_diagnostics_process"}})
+    for (const Hosted hosted :
+         {Hosted{Origin::Bundled, "an_echo_demo"}, Hosted{Origin::Bundled, "an_custom_ui_demo"},
+          Hosted{Origin::Bundled, "an_rt_preview_demo"}, Hosted{Origin::Template, "basic_process"},
+          Hosted{Origin::Template, "auxiliary_buffers_process"}, Hosted{Origin::Template, "locked_wheelhouse_process"},
+          Hosted{Origin::Template, "rt_preview_process"}, Hosted{Origin::Template, "settings_diagnostics_process"}})
     {
-        SCOPED_TRACE(executing.directory);
-        const ExtensionLoadResult* subject = readySubject(executing.origin, executing.directory);
+        SCOPED_TRACE(hosted.directory);
+        const ExtensionLoadResult* subject = readySubject(hosted.origin, hosted.directory);
         ASSERT_NE(subject, nullptr);
-        SubjectSession session(*subject, {"--execute-delay-ms", std::to_string(600 * kIpcTimingMultiplier)});
+        SubjectSession session(*subject, {}, nullptr, Path::Hosted);
         ASSERT_TRUE(session.launched()) << session.error();
-        const auto source = unitRamp(4, 3);
-        ASSERT_TRUE(source);
-        const SharedBufferDescriptor lent =
-            session.lend(source, SharedBufferRole::Source, SharedBufferAccessMode::ReadWrite, "source");
 
-        std::string request_id;
-        ASSERT_TRUE(session.manager().sendExecuteRequest(&session.session(), "cancelled", QCborMap{}, {lent},
-                                                         &request_id, &session.error()))
-            << session.error();
-        ASSERT_TRUE(session.manager().sendCancelRequest(&session.session(), nullptr, &session.error()))
-            << session.error();
-        EXPECT_FALSE(pumpUntilRequestCompletes(session.manager(), &session.session(), 5000 * kIpcTimingMultiplier,
-                                               &session.error()));
-        EXPECT_FALSE(session.session().last_view_commit.has_value());
-        EXPECT_EQ(session.session().state, an::ui::extensions::ExtensionHostSessionState::Failed);
-        EXPECT_NE(session.error().find("view.commit"), std::string::npos) << session.error();
-
-        const std::optional<an::consumer::ImageAsset> after = importResult(session.root(), lent);
-        ASSERT_TRUE(after);
-        expectSamples(*after, *source, [](double value, auto, auto, auto) { return value; }, 0.0);
+        std::optional<an::ui::extensions::PanelDescribeMessage> described;
+        QElapsedTimer clock;
+        clock.start();
+        while (!described.has_value() && clock.elapsed() < 15000 * kIpcTimingMultiplier)
+        {
+            ASSERT_TRUE(session.manager().pumpSession(&session.session(), 20, &session.error())) << session.error();
+            for (const an::ui::extensions::ExtensionProtocolMessage& message : session.session().panel_inbox)
+            {
+                an::ui::extensions::PanelDescribeMessage read;
+                if (message.type == "ui.describe" &&
+                    an::ui::extensions::panelDescribeFromProtocolMessage(message, &read, &session.error()))
+                {
+                    described = std::move(read);
+                }
+            }
+        }
+        ASSERT_TRUE(described.has_value()) << session.error();
+        EXPECT_EQ(described->session_id, session.session().prepared_session.session_id);
+        ASSERT_TRUE(subject->settings_schema.has_value());
+        const auto kept =
+            subject->settings_schema->process_params_schemas.find(subject->manifest->processes.front().class_name);
+        ASSERT_NE(kept, subject->settings_schema->process_params_schemas.end());
+        EXPECT_EQ(described->params.toJsonArray(), kept->second);
     }
 }
 

@@ -116,7 +116,8 @@ void AnButtonGroup::refreshTheme()
 
     if (m_layout)
     {
-        m_layout->setSpacing(tokenSet.spacing.sm);
+        // The buttons a panel's gap apart.
+        m_layout->setSpacing(tokenSet.metrics.gap);
     }
 
     const QList<QPushButton*> buttonList = buttons();

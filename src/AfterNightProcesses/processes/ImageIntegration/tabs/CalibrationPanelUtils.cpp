@@ -558,38 +558,6 @@ private:
     return name.trimmed().isEmpty() ? QStringLiteral("[Unknown]") : name;
 }
 
-[[nodiscard]] QString confidenceSuffix(const CalibrationMatch& match)
-{
-    if (match.type == CalibrationMatch::MatchType::None)
-    {
-        return QString();
-    }
-
-    if (match.confidence <= 0.0)
-    {
-        return QString();
-    }
-
-    const int pct = std::clamp(static_cast<int>(match.confidence * 100.0 + 0.5), 0, 100);
-    return QStringLiteral(" (%1%)").arg(pct);
-}
-
-[[nodiscard]] QString fallbackSuffix(const CalibrationMatch& match)
-{
-    switch (match.type)
-    {
-    case CalibrationMatch::MatchType::ClosestDate:
-        return QCoreApplication::translate("CalibrationPanelUtils", " (+/-%1d)")
-            .arg(std::abs(match.dateDifferencesDays));
-    case CalibrationMatch::MatchType::ClosestExposure:
-        return QCoreApplication::translate("CalibrationPanelUtils", " (+/-%1s)")
-            .arg(match.exposureDifference, 0, 'f', 2);
-    default:
-        break;
-    }
-    return QString();
-}
-
 [[nodiscard]] QIcon tintedSvgIcon(const QString& resourcePath, const QColor& color)
 {
     static QHash<QString, QIcon> cache;

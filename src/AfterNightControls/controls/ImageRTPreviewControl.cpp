@@ -6,6 +6,7 @@
 #include "ImageViewControl.h"
 #include "controls/IAppContext.h"
 #include "controls/ImageViewScrollArea.h"
+#include "controls/ProcessPageLayout.h"
 #include "controls/ProcessPreviewLayout.h"
 #include "controls/QSliderSpinBox.h"
 #include "controls/settings/ProcessingLimits.h"
@@ -354,7 +355,8 @@ struct RunResult
 
 /// Posts the overall progress of a sequence run to its dialog, from any thread; nothing happens once the dialog is
 /// gone.
-void postSequenceProgress(const QPointer<ProgressDialogControl>& dialog, int value, const QString& text)
+void postSequenceProgress(const QPointer<ProgressDialogControl>& dialog,
+                          const QPointer<TopLevelProcessBaseControl>& process, int value, const QString& text)
 {
     QCoreApplication* application = QCoreApplication::instance();
     if (application == nullptr)
@@ -363,11 +365,17 @@ void postSequenceProgress(const QPointer<ProgressDialogControl>& dialog, int val
     }
     QMetaObject::invokeMethod(
         application,
-        [dialog, value, text]() {
+        [dialog, process, value, text]() {
             if (dialog)
             {
                 dialog->setSeqValue(value);
                 dialog->setSeqText(text);
+            }
+            if (process)
+            {
+                // A frame starts: the share of the frames done, and the new frame's from none.
+                process->reportRunProgress(static_cast<double>(value) / 100.0);
+                process->reportFrameProgress(0.0);
             }
         },
         Qt::QueuedConnection);
@@ -889,6 +897,16 @@ struct ImageRTPreviewControl::Impl
 
     an::ui::RequestTracker m_Runs;
 
+    /// The stop of the Apply, new image or sequence run on its way that has no progress window: a page's Cancel.
+    std::stop_source m_RunCancel;
+
+    /// What `initializeStandardProcess` was handed, which a page is arranged from.
+    an::ui::ProcessStandardParts m_StandardParts;
+
+    /// Who is told of each frame the preview view shows, and how many it has shown.
+    std::function<void(bool)> m_FrameListener;
+    std::uint64_t m_FramesShown = 0u;
+
     ProcessRunTelemetry m_Telemetry;
 
     /// Last splitter proportions recorded before the preview was hidden,
@@ -981,6 +999,12 @@ void ImageRTPreviewControl::initializeStandardProcess(QLayout* mainLayout, QLayo
 
     m_MainHorizontalLayout = dynamic_cast<QBoxLayout*>(mainLayout);
     m_ImagePreviewLayout = previewLayout;
+    m_impl->m_StandardParts = an::ui::ProcessStandardParts{.mainLayout = mainLayout,
+                                                           .previewLayout = previewLayout,
+                                                           .previewCheckbox = previewCheckbox,
+                                                           .buttonBox = buttonBox,
+                                                           .targetSelector = targetSelector,
+                                                           .channelSelector = channelSelector};
 
     if (m_MainHorizontalLayout)
     {
@@ -1324,6 +1348,13 @@ void ImageRTPreviewControl::newSelectionFinished() {}
 /// explanation of the setFixedSize / deferred-unlock technique.
 void ImageRTPreviewControl::disableRTPreview()
 {
+    if (m_rt_preview_view_control && hasPageLayout())
+    {
+        cancelPreviews();
+        destroyPreviewControl();
+        enablePreview(false);
+        return;
+    }
     if (m_rt_preview_view_control)
     {
         int leftPaneWidth = -1;
@@ -1393,6 +1424,76 @@ void ImageRTPreviewControl::disableRTPreview()
     }
 }
 
+bool ImageRTPreviewControl::cancelRun()
+{
+    if (!m_ExecutionInProgress)
+    {
+        return false;
+    }
+    if (ProgressDialogControl* progress = currentProgressDialog())
+    {
+        progress->requestCancel();
+    }
+    m_impl->m_RunCancel.request_stop();
+    return true;
+}
+
+void ImageRTPreviewControl::setPreviewFrameListener(std::function<void(bool interactive)> listener)
+{
+    m_impl->m_FrameListener = std::move(listener);
+}
+
+std::uint64_t ImageRTPreviewControl::previewFramesShown() const
+{
+    return m_impl->m_FramesShown;
+}
+
+const an::ui::ProcessStandardParts& ImageRTPreviewControl::standardParts() const
+{
+    return m_impl->m_StandardParts;
+}
+
+std::unique_ptr<an::ui::ProcessPageLayout> ImageRTPreviewControl::makePageLayout()
+{
+    const an::ui::ProcessStandardParts& parts = m_impl->m_StandardParts;
+    if (parts.previewLayout == nullptr || processSurface() == an::ui::ProcessSurface::FullPage)
+    {
+        // A process of the framework with no preview is arranged as one of no preview is: a mirror page, when its
+        // descriptor states one.
+        return ImageProcessControl::makePageLayout();
+    }
+    auto* const main = qobject_cast<QBoxLayout*>(parts.mainLayout);
+    if (main == nullptr || layout() == nullptr)
+    {
+        return nullptr;
+    }
+    // A splitter of the controls and the preview, or a row of their layouts: the shapes a page is arranged from.
+    const QSplitter* const splitter = an::ui::findMainProcessSplitter(main);
+    const bool splitterShape = splitter != nullptr && splitter->count() >= 2;
+    const bool rowShape = !splitterShape && main->indexOf(parts.previewLayout) >= 0;
+    if (!splitterShape && !rowShape)
+    {
+        return nullptr;
+    }
+    an::ui::ProcessPageLayout::Description description;
+    description.title = QString::fromUtf8(getProcessName());
+    description.description = property("anProcessDescription").toString();
+    description.columnWidth = processColumnWidth();
+    description.settingsKey = QStringLiteral("%1#page").arg(description.title);
+    description.hasPreview = parts.previewLayout != nullptr;
+    return std::make_unique<an::ui::ProcessPageLayout>(*this, parts, std::move(description));
+}
+
+void ImageRTPreviewControl::pageLayoutMade()
+{
+    if (m_rt_preview_view_control != nullptr)
+    {
+        m_rt_preview_view_control->setChromeMode(an::ui::ViewChromeMode::External);
+        pageLayout()->setPreviewView(m_rt_preview_view_control);
+    }
+    ImageProcessControl::pageLayoutMade();
+}
+
 void ImageRTPreviewControl::onStopWorkInFlight()
 {
     ImageProcessControl::onStopWorkInFlight();
@@ -1419,6 +1520,20 @@ ImageRTPreviewControl::~ImageRTPreviewControl() noexcept
 
 void ImageRTPreviewControl::on_rt_preview_clicked(Qt::CheckState state)
 {
+    if (hasPageLayout())
+    {
+        // A page's preview is its canvas: no window is resized for it.
+        if (state == Qt::CheckState::Checked)
+        {
+            createPreviewControl();
+        }
+        else
+        {
+            cancelPreviews();
+            destroyPreviewControl();
+        }
+        return;
+    }
     if (state == Qt::CheckState::Checked)
     {
         // -----------------------------------------------------------
@@ -1655,8 +1770,15 @@ void ImageRTPreviewControl::applyProcess()
     enableProcessControls(false);
 
     const bool sequence = m_image_view_control->isSequence();
-    ProgressDialogControl* progress = getProgressDialogControl(sequence);
-    if (sequence && !progress)
+    // A run over a sequence counts its frames from none, and its frame's progress apart; one over an image says how far
+    // it is when its operation does.
+    setRunState(sequence ? an::ui::sequenceRunningState(an::ui::applyingRunText())
+                         : an::ui::runningState(an::ui::applyingRunText()));
+    // A page's Cancel stops a run that has no progress window of its own.
+    m_impl->m_RunCancel = std::stop_source();
+    // A page shows its run in its own row, Overall and Processing over a sequence: no progress window opens.
+    ProgressDialogControl* progress = hasPageLayout() ? nullptr : getProgressDialogControl(sequence);
+    if (sequence && !progress && !hasPageLayout())
     {
         progress = new ProgressDialogControl(
             this, QString::fromUtf8(fmt::format("{} <{}>", getProcessName(), m_image_view_control->getUniqueName())));
@@ -1684,6 +1806,7 @@ void ImageRTPreviewControl::applyProcess()
         sequence ? an::ui::ProcessRunKind::SequenceFrame
                  : (createNewImage ? an::ui::ProcessRunKind::NewImage : an::ui::ProcessRunKind::Apply);
     std::shared_ptr<RunSnapshot> snapshot = snapshotRun(kind, getProcessParamsForExecution());
+    snapshot->cancel = m_impl->m_RunCancel.get_token();
     if (sequence)
     {
         runOverSequence(std::move(snapshot), progress, createNewImage, newImageName, closeAtEnd);
@@ -3024,10 +3147,12 @@ void ImageRTPreviewControl::startPreview(an::ui::PreviewFrameKind kind)
                             // copy of the target itself; another base is built once per revision of the target and
                             // per description of its patches.
                             const an::consumer::AnyImage* baseImage = nullptr;
+                            const an::ValidityMask* baseValidity = nullptr;
                             std::optional<an::consumer::AssetReadLease> baseLease;
                             if (*baseDescribed == *targetDescribed && isPlanar(lease->image()))
                             {
                                 baseImage = &lease->image();
+                                baseValidity = lease->validity();
                             }
                             else
                             {
@@ -3051,10 +3176,11 @@ void ImageRTPreviewControl::startPreview(an::ui::PreviewFrameKind kind)
                                 }
                                 baseLease.emplace(std::move(*read));
                                 baseImage = &baseLease->image();
+                                baseValidity = baseLease->validity();
                             }
                             an::Result<an::consumer::ImageAsset> composite = an::ui::composeProcessRegion(
-                                *session, scope->engine(), scope->execution(), *baseImage, patchLease->image(),
-                                patchLease->validity(), shared->area.topLeft());
+                                *session, scope->engine(), scope->execution(), *baseImage, baseValidity,
+                                patchLease->image(), patchLease->validity(), shared->area.topLeft());
                             if (!composite.hasValue())
                             {
                                 return composite.status();
@@ -3435,6 +3561,11 @@ void ImageRTPreviewControl::startPreview(an::ui::PreviewFrameKind kind)
             {
                 const auto took =
                     std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::steady_clock::now() - started);
+                ++m_impl->m_FramesShown;
+                if (m_impl->m_FrameListener)
+                {
+                    m_impl->m_FrameListener(shared->run.frameKind == an::ui::PreviewFrameKind::Interactive);
+                }
                 ++m_impl->m_Telemetry.previewsCommitted;
                 if (shared->run.frameKind == an::ui::PreviewFrameKind::Interactive)
                 {
@@ -3544,6 +3675,11 @@ bool ImageRTPreviewControl::showSharedPreview(const std::shared_ptr<const an::co
         m_HistogramPreview->setImage(image);
     }
     clearReportedPreviewFailure();
+    ++m_impl->m_FramesShown;
+    if (m_impl->m_FrameListener)
+    {
+        m_impl->m_FrameListener(false);
+    }
     return true;
 }
 
@@ -3835,6 +3971,7 @@ void ImageRTPreviewControl::runApplyInPlace(std::shared_ptr<RunSnapshot> snapsho
         snapshot->observer = progress->observer();
         snapshot->cancel = progress->stopToken();
     }
+    snapshot->observer = an::ui::withRunProgress(std::move(snapshot->observer), this);
 
     // What the edit's worker found, read by its completion on the GUI thread after the worker let it go.
     struct Outcome
@@ -3942,6 +4079,7 @@ void ImageRTPreviewControl::runToNewImage(std::shared_ptr<RunSnapshot> snapshot,
         shared->observer = progress->observer();
         shared->cancel = progress->stopToken();
     }
+    shared->observer = an::ui::withRunProgress(std::move(shared->observer), this);
     const ResultHook hook = [this](const an::ui::ProcessSource& result, const an::ui::ProcessRun& run) {
         imageReadyToRender(result, run);
     };
@@ -4183,7 +4321,7 @@ void ImageRTPreviewControl::takeSnapshot(const std::string& newImageName)
                     return baseLease.status();
                 }
                 return an::ui::composeProcessRegion(*session, scope->engine(), scope->execution(), baseLease->image(),
-                                                    patchLease->image(), patchLease->validity(),
+                                                    baseLease->validity(), patchLease->image(), patchLease->validity(),
                                                     shared->area.topLeft());
             }();
             if (composite.hasValue())
@@ -4277,6 +4415,8 @@ void ImageRTPreviewControl::runOverSequence(std::shared_ptr<RunSnapshot> snapsho
         shared->cancel = progress->stopToken();
         shared->progressDialog = progress;
     }
+    // The frame's progress is the run's Processing, beside a progress window's or in place of it.
+    shared->observer = an::ui::withFrameProgress(std::move(shared->observer), this);
     // The frames the run reads are the ones the player shows; it holds still until the run lands.
     if (an::ui::IViewSequencePlayer* player = m_image_view_control->sequencePlayer())
     {
@@ -4285,8 +4425,10 @@ void ImageRTPreviewControl::runOverSequence(std::shared_ptr<RunSnapshot> snapsho
     const ResultHook hook = [this](const an::ui::ProcessSource& result, const an::ui::ProcessRun& run) {
         imageReadyToRender(result, run);
     };
+    // The run's state follows its frames; the guard is made here, on the GUI thread, for the worker's reports.
+    const QPointer<TopLevelProcessBaseControl> owner(this);
     runThenPublish(
-        [session, shared, hook, this]() {
+        [session, shared, hook, owner, this]() {
             RunResult result;
             const RunBody body = [this, shared](const an::ui::ProcessSource& source,
                                                 an::ui::ProcessDestination& destination, const an::ui::ProcessRun& run,
@@ -4361,7 +4503,7 @@ void ImageRTPreviewControl::runOverSequence(std::shared_ptr<RunSnapshot> snapsho
                     {
                         break;
                     }
-                    postSequenceProgress(shared->progressDialog,
+                    postSequenceProgress(shared->progressDialog, owner,
                                          total > 0u ? static_cast<int>((written * 100u) / total) : 0,
                                          QString::fromStdString(fmt::format(
                                              "Executing process in sequence. Frame {}/{}", written + 1u, total)));
@@ -4511,6 +4653,7 @@ void ImageRTPreviewControl::finishRun(RTPreviewMode mode, bool sequenceMode, an:
         LOG_WARNING("Process '{}' produced a result that was not published: its image changed or closed under it",
                     getProcessName());
     }
+    setRunState(an::ui::endedRunState(status, published));
 
     executeProcessEnded(mode, sequenceMode, published);
 
@@ -4561,7 +4704,7 @@ void ImageRTPreviewControl::executeProcessEnded(const RTPreviewMode previewMode,
 
 an::ui::ProcessStep ImageRTPreviewControl::describeProcessStep(const ProcessExecutionParams*) const
 {
-    return an::ui::ProcessStep{.name = getProcessName(), .description = std::string()};
+    return an::ui::ProcessStep{.name = historyStepName(), .description = std::string()};
 }
 
 std::vector<std::shared_ptr<const an::consumer::ImageAsset>>
@@ -4646,6 +4789,11 @@ void ImageRTPreviewControl::createPreviewControl()
     }
 
     auto* previewControl = new ImageViewControl(this);
+    if (hasPageLayout())
+    {
+        // In a page the preview's toolbar floats over the canvas, outside the view.
+        previewControl->setChromeMode(an::ui::ViewChromeMode::External);
+    }
     previewControl->initialize(getWindowTitle(), ViewControlMode::rt_preview);
     if (startingDocument.has_value())
     {
@@ -4709,7 +4857,10 @@ void ImageRTPreviewControl::createPreviewControl()
     {
         m_ImagePreviewLayout->addWidget(m_rt_preview_view_control);
         m_rt_preview_view_control->show();
-        resize(m_DefaultSizePreview);
+        if (!hasPageLayout())
+        {
+            resize(m_DefaultSizePreview);
+        }
     }
 
     if (m_MainHorizontalLayout)
@@ -4757,6 +4908,11 @@ void ImageRTPreviewControl::createPreviewControl()
     refreshFramePeriod();
 
     m_FitToWindowRequested = true;
+
+    if (an::ui::ProcessPageLayout* page = pageLayout())
+    {
+        page->setPreviewView(m_rt_preview_view_control);
+    }
 
     previewControlStarted();
 
@@ -4832,7 +4988,11 @@ void ImageRTPreviewControl::destroyPreviewControl(bool processEnding)
             m_MainHorizontalLayout->setStretch(1, 0);
         }
 
-        if (!processEnding)
+        if (an::ui::ProcessPageLayout* page = pageLayout())
+        {
+            page->setPreviewView(nullptr);
+        }
+        else if (!processEnding)
         {
             adjustSize();
             resize(m_DefaultSizeNoPreview);

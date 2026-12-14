@@ -2,14 +2,13 @@
 // SPDX-FileCopyrightText: 2026 Ezequiel Ruiz
 
 /// @file
-/// The versions the about dialog, the system information dialog and the dashboard show: the product's, which the
-/// application states, and the engine's and its libraries', as the loaded engine reports them; and what the about
-/// dialog's licence says of the processes derived from other people's work and of the one that is not.
+/// The versions the about dialog and the system information dialog show: the product's, which the application states,
+/// and the engine's and its libraries', as the loaded engine reports them; and what the about dialog's licence says of
+/// the processes derived from other people's work and of the one that is not.
 
 #include "Test_ControlsDialogs/DialogsTestSupport.h"
 
 #include "controls/AboutDialog.h"
-#include "controls/DashboardIdentityBar.h"
 #include "controls/EngineVersionReport.h"
 #include "controls/SystemInformationDialog.h"
 
@@ -152,7 +151,8 @@ TEST_F(VersionDialogsTest, TheAboutDialogShowsTheProductsVersionTheEngineAndTheE
         EXPECT_TRUE(libraries.contains(library.label)) << library.label.toStdString();
         EXPECT_TRUE(libraries.contains(an::ui::engineLibraryVersionText(library))) << library.label.toStdString();
     }
-    EXPECT_TRUE(libraries.contains(QStringLiteral("Python and G'MIC are not part of the engine")));
+    EXPECT_TRUE(
+        libraries.contains(QStringLiteral("Python is not part of the engine: the extension host runs Python.")));
 }
 
 // The Libraries text credits what the product links. The integration report is written as HTML directly, so the
@@ -199,22 +199,6 @@ TEST_F(VersionDialogsTest, TheSystemInformationListsTheProductsVersionTheEngineA
     {
         EXPECT_TRUE(dependencies.contains(library.label)) << library.label.toStdString();
     }
-}
-
-TEST_F(VersionDialogsTest, TheDashboardShowsTheProductsVersionAndDevWhenNoneIsStated)
-{
-    {
-        const StatedVersion stated(QStringLiteral("3.2.1"));
-        an::ui::DashboardIdentityBar bar;
-        auto* label = bar.findChild<QLabel*>(QStringLiteral("dashboardIdentityBarVersion"));
-        ASSERT_NE(label, nullptr);
-        EXPECT_EQ(label->text(), QStringLiteral("v3.2.1"));
-    }
-    const StatedVersion none{QString()};
-    an::ui::DashboardIdentityBar bar;
-    auto* label = bar.findChild<QLabel*>(QStringLiteral("dashboardIdentityBarVersion"));
-    ASSERT_NE(label, nullptr);
-    EXPECT_EQ(label->text(), QStringLiteral("dev"));
 }
 
 /// The licence's paragraph under one provenance heading, up to the next heading of its kind.
@@ -270,6 +254,17 @@ TEST_F(VersionDialogsTest, TheLicenceCreditsEachDerivedProcessAndDescribesTheOri
         EXPECT_TRUE(section.contains(QString::fromLatin1(process.author))) << section.toStdString();
         EXPECT_TRUE(section.contains(QString::fromLatin1(process.licence))) << section.toStdString();
         EXPECT_TRUE(section.contains(QStringLiteral("distributed under that licence"))) << section.toStdString();
+    }
+
+    // Local Contrast Enhancement derives from a filter whose file states no copyright line and places it under the
+    // CeCILL licence of G'MIC, which lets a work that includes it be distributed under the GNU GPL: the credit names
+    // the filter's authors, its licence and the GPL the product distributes it under.
+    const QString localContrast = provenanceSection(licence, QStringLiteral("Local Contrast Enhancement Provenance"));
+    ASSERT_FALSE(localContrast.isEmpty()) << licence.toStdString();
+    for (const char* words : {"is a derived work of", "fx_LCE", "Arto Huotari", "PhotoComiX", "David Tschumperl",
+                              "states no copyright line", "CeCILL", "distributes it under the GNU GPL"})
+    {
+        EXPECT_TRUE(localContrast.contains(QString::fromUtf8(words))) << words << ": " << localContrast.toStdString();
     }
 }
 

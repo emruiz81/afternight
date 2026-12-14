@@ -69,7 +69,8 @@ void PathPickerWidget::setupUi()
     m_BrowseButton = new QPushButton(this);
     refreshBrowseIcon();
     m_BrowseButton->setToolTip(tr("Browse..."));
-    m_BrowseButton->setFixedWidth(32);
+    // As wide as the style draws an icon button in the density in force, which the Comfortable one makes wider.
+    m_BrowseButton->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
     m_BrowseButton->setAutoDefault(false);
     m_BrowseButton->setDefault(false);
     m_BrowseButton->setProperty("anProcessButtonRole", QStringLiteral("secondary"));
@@ -322,7 +323,8 @@ void PathPickerWidget::changeEvent(QEvent* event)
         return;
     }
 
-    if (event->type() == QEvent::ApplicationPaletteChange || event->type() == QEvent::ThemeChange)
+    if (event->type() == QEvent::PaletteChange || event->type() == QEvent::ApplicationPaletteChange ||
+        event->type() == QEvent::ThemeChange)
     {
         refreshBrowseIcon();
     }

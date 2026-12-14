@@ -40,6 +40,7 @@
 #include <vector>
 
 #include "Test_ControlsViewer/ViewerTestContext.h"
+#include "Test_ImageIntegration/ui/DialogSectionFolding.h"
 #include "Test_ImageIntegration/ui/ProcessWindowContext.h"
 
 #include "components/AnCollapsibleSection.h"
@@ -261,16 +262,6 @@ QLabel* findCometFallbackPreview(QWidget& widget)
 QWidget* findCometPendingPointOverlay(QWidget& widget)
 {
     return widget.findChild<QWidget*>(QStringLiteral("cometPendingPointOverlay"));
-}
-
-QCheckBox* findCometCombineWithStarsCheckBox(QWidget& widget)
-{
-    const auto checkboxes = widget.findChildren<QCheckBox*>();
-    const auto it = std::find_if(checkboxes.cbegin(), checkboxes.cend(), [](const QCheckBox* checkbox) {
-        return checkbox != nullptr &&
-               checkbox->text().contains(QStringLiteral("Combine with star-based alignment"), Qt::CaseInsensitive);
-    });
-    return it == checkboxes.cend() ? nullptr : *it;
 }
 
 /// The Track Comet dialog's tracking and fit option controls, found by their names.
@@ -2191,17 +2182,13 @@ TEST(RegistrationSettingsDialog, CollapsingMainSectionsResizesDialogHeight)
     ASSERT_NE(section, nullptr);
     ASSERT_NE(section->toggleButton(), nullptr);
 
-    const int expandedHeight = dialog.height();
-    const int expandedWidth = dialog.width();
+    const an::tests::integration::DialogExtent open = an::tests::integration::extentOf(dialog);
 
     QTest::mouseClick(section->toggleButton(), Qt::LeftButton);
     QTest::qWait(section->animationDuration() + 80);
     QApplication::processEvents();
 
-    const int collapsedHeight = dialog.height();
-    const int collapsedWidth = dialog.width();
-    EXPECT_LT(collapsedHeight, expandedHeight);
-    EXPECT_EQ(collapsedWidth, expandedWidth);
+    an::tests::integration::expectTheDialogFollowsItsBody(an::tests::integration::extentOf(dialog), open);
 }
 
 TEST(RegistrationSettingsDialog, CollapsingAdvancedSectionsResizesAdvancedDialogHeight)
@@ -2226,17 +2213,41 @@ TEST(RegistrationSettingsDialog, CollapsingAdvancedSectionsResizesAdvancedDialog
     ASSERT_NE(section, nullptr);
     ASSERT_NE(section->toggleButton(), nullptr);
 
-    const int expandedHeight = advancedDialog->height();
-    const int expandedWidth = advancedDialog->width();
+    const an::tests::integration::DialogExtent open = an::tests::integration::extentOf(*advancedDialog);
 
     QTest::mouseClick(section->toggleButton(), Qt::LeftButton);
     QTest::qWait(section->animationDuration() + 80);
     QApplication::processEvents();
 
-    const int collapsedHeight = advancedDialog->height();
-    const int collapsedWidth = advancedDialog->width();
-    EXPECT_LT(collapsedHeight, expandedHeight);
-    EXPECT_EQ(collapsedWidth, expandedWidth);
+    an::tests::integration::expectTheDialogFollowsItsBody(an::tests::integration::extentOf(*advancedDialog), open);
+}
+
+// The advanced dialog keeps the least width its layout gives it: its resize, asked for as it is made and run before its
+// first show, held its width while it measured and set back the least width it read - none yet - which Qt then keeps as
+// a stated width of nothing, so the dialog could be made 1 px wide with its heading, body and buttons outside it.
+TEST(RegistrationSettingsDialog, TheAdvancedDialogCannotBeMadeNarrowerThanItsLayout)
+{
+    ensureQApplication();
+
+    RegistrationSettingsDialog dialog(QStringLiteral("Group 1"), {QStringLiteral("C:/light_a.fit")});
+    dialog.show();
+    QApplication::processEvents();
+
+    auto* button = dialog.findChild<QPushButton*>(QStringLiteral("advancedSettingsButton"));
+    ASSERT_NE(button, nullptr);
+    QTest::mouseClick(button, Qt::LeftButton);
+    QApplication::processEvents();
+
+    auto* advancedDialog = dialog.findChild<QDialog*>(QStringLiteral("registrationAdvancedSettingsDialog"));
+    ASSERT_NE(advancedDialog, nullptr);
+    ASSERT_TRUE(advancedDialog->isVisible());
+    ASSERT_NE(advancedDialog->layout(), nullptr);
+
+    advancedDialog->resize(1, 1);
+    QApplication::processEvents();
+    EXPECT_GE(advancedDialog->width(), advancedDialog->layout()->totalMinimumSize().width())
+        << "the dialog was made " << advancedDialog->width() << " px wide where its layout needs "
+        << advancedDialog->layout()->totalMinimumSize().width();
 }
 
 TEST(RegistrationSettingsDialog, DetailedTooltipsArePresentForMainAndAdvancedParameters)

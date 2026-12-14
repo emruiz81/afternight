@@ -12,9 +12,10 @@ its nav label, the category is its nav group, related pages are links in its tex
 `data/limits.yml`.
 
 The module also reads a page's body as what it says - its headings, lists, tables and prose, outside code and math -
-for the rules that hold a page to its template, its budgets and its vocabulary - and the inventory of the controls
-every process window opens with (`data/ui/`), which a test of the application writes and a page's `controls` blocks
-are held to.
+for the rules that hold a page to its template, its budgets and its vocabulary - and the inventories of the controls
+every process window opens with (`data/ui/`) and of the main window's own parts (`data/ui/shell/`), which tests of
+the application write and a page's `controls` blocks are held to, and the record of the main window's menu bar
+(`data/ui/shell/shell.menu-bar.json`), which a page's `menu` paths are held to.
 
 Tests: docs/user-guide/hooks/guide_model_test.py
 """
@@ -63,7 +64,7 @@ KEY_KINDS = {
     'external': _PROCESS,
     'glance': _PROCESS,
     'derived': _PROCESS,
-    'controls_ignore': _PROCESS,
+    'controls_ignore': _PROCESS | frozenset({'interface'}),
     'needs': _SPANNING,
     'hero': frozenset({'home'}),
     'notice': frozenset({'home'}),
@@ -679,6 +680,112 @@ def load_ui_inventory(guide_dir):
     return windows
 
 
+# --- The inventory of the shell's own controls -------------------------------------------------------------------------
+# One file per part of the Observatory window under data/ui/shell/ - the rail, the top bar, the floating toolbar, the
+# readout and the rest - named by its id, `shell.<part>`, written as a process window's is (ShellUiInventory in
+# Test_ShellObservatory), and held to the interface pages whose `controls` blocks name the part.
+
+SHELL_INVENTORY = os.path.join(UI_INVENTORY, 'shell')
+# The menu bar's record, beside the parts' and written by the same case: it is no part.
+SHELL_MENU_BAR = 'shell.menu-bar'
+
+
+def load_shell_inventory(guide_dir):
+    """The inventory of the shell's parts, by id, in the order of their files: the files of data/ui/shell/ but the
+    menu bar's record. Empty when the guide has none. A part's `name` is its title, which a `controls` block names as
+    its `window`."""
+    folder = os.path.join(guide_dir, SHELL_INVENTORY)
+    parts = {}
+    if not os.path.isdir(folder):
+        return parts
+    for name in sorted(os.listdir(folder)):
+        if not name.endswith('.json') or name == SHELL_MENU_BAR + '.json':
+            continue
+        path = os.path.join(folder, name)
+        try:
+            data = json.loads(read_text(path))
+        except (OSError, ValueError) as error:
+            raise GuideDataError('%s cannot be read: %s' % (path, error)) from error
+        part = _ui_window(path, data)
+        if not part.id.startswith('shell.'):
+            raise GuideDataError('%s: a part of the shell is named `shell.<part>`' % path)
+        if any(other.name == part.name for other in parts.values()):
+            raise GuideDataError('%s: two parts of the shell are called "%s"' % (path, part.name))
+        parts[part.id] = part
+    return parts
+
+
+# --- The menu bar ------------------------------------------------------------------------------------------------------
+# data/ui/shell/shell.menu-bar.json, which ShellUiInventory writes beside the parts: every menu of the Observatory
+# window's menu bar from the bar down - the menu tree's, and what the window adds to it as it is built - one a line, its
+# path as a page's `menu` names it, and its entries, its actions and its submenus, by their texts as the menu shows
+# them. A menu whose entries follow what a person did - the files and processes used last, the favourites - states
+# `varies: true` and lists none. A page's `menu` path is held to it as to the menu tree (check_user_guide.py, R4).
+
+_SHELL_MENU_KEYS = ('menu', 'entries', 'varies')
+
+
+@dataclass(frozen=True)
+class ShellMenu:
+    """One menu of the menu bar: its path from the bar down, its entries in their order, and whether they vary."""
+
+    path: str
+    entries: tuple
+    varies: bool
+
+
+def load_shell_menus(guide_dir):
+    """The menus of the main window's menu bar, by path, in the record's order: data/ui/shell/shell.menu-bar.json.
+    Empty when the guide has no record. A submenu's path is its menu's and its own title, an entry of that menu."""
+    path = os.path.join(guide_dir, SHELL_INVENTORY, SHELL_MENU_BAR + '.json')
+    if not os.path.isfile(path):
+        return {}
+    try:
+        data = json.loads(read_text(path))
+    except (OSError, ValueError) as error:
+        raise GuideDataError('%s cannot be read: %s' % (path, error)) from error
+
+    def fail(message):
+        raise GuideDataError('%s: %s' % (path, message))
+
+    if not isinstance(data, dict) or set(data) != {'id', 'menus'} or data['id'] != SHELL_MENU_BAR \
+            or not isinstance(data['menus'], list):
+        fail('the menu bar\'s record states `id`, "%s", and `menus`' % SHELL_MENU_BAR)
+    menus = {}
+    for index, record in enumerate(data['menus']):
+        who = 'menu %d' % (index + 1)
+        if not isinstance(record, dict) or not _is_text(record.get('menu')):
+            fail('%s is no mapping that names its `menu`' % who)
+        for key in record:
+            if key not in _SHELL_MENU_KEYS:
+                fail('%s states the unknown key `%s`' % (who, key))
+        varies = record.get('varies', False)
+        if not isinstance(varies, bool):
+            fail('%s: `varies` is %r' % (who, varies))
+        entries = record.get('entries')
+        if varies and entries is not None:
+            fail('%s varies, and lists no entries' % who)
+        if not varies and (not isinstance(entries, list) or not all(_is_text(entry) for entry in entries)):
+            fail('%s: `entries` is a list of texts' % who)
+        menu = record['menu']
+        if menu in menus:
+            fail('%s: %s is recorded twice' % (who, menu))
+        parent, _, title = menu.rpartition(MENU_SEPARATOR)
+        if parent and (parent not in menus or title not in menus[parent].entries):
+            fail('%s: %s is no entry of a menu recorded before it' % (who, menu))
+        menus[menu] = ShellMenu(path=menu, entries=tuple(entries or ()), varies=varies)
+    return menus
+
+
+def shell_menu_paths(menus):
+    """Every menu path the menu bar's record holds: each menu's, and each of its entries'."""
+    paths = set()
+    for menu in menus.values():
+        paths.add(menu.path)
+        paths.update(menu.path + MENU_SEPARATOR + entry for entry in menu.entries)
+    return paths
+
+
 class _NavLoader(yaml.SafeLoader):
     """A safe loader that reads mkdocs.yml's `!!python/name:` and `!ENV` tags as nothing: only the nav matters here."""
 
@@ -1153,3 +1260,104 @@ def image_size(path):
                     return width, height
                 handle.seek(length - 2, os.SEEK_CUR)
     return None
+
+
+# The density a page lays a picture out at: one pixel of the file to one pixel of the page. A picture captured from an
+# application drawn at 150 % states 144 dots per inch, and the page shows it at two thirds of its pixels, so its text
+# stands as large as the window's own while a high-density screen draws every pixel of it.
+PAGE_DPI = 96.0
+# Reading a density stops at the first chunk of pixels of a PNG and after this many bytes of a file's metadata.
+_DENSITY_READ = 1 << 16
+
+
+def _tiff_density(data):
+    """Dots per inch an Exif block states horizontally (XResolution in ResolutionUnit), or None."""
+    if data.startswith(b'Exif\x00\x00'):
+        data = data[6:]
+    order = {b'II': '<', b'MM': '>'}.get(data[:2])
+    if order is None or len(data) < 8:
+        return None
+    first = struct.unpack(order + 'I', data[4:8])[0]
+    if first + 2 > len(data):
+        return None
+    count = struct.unpack(order + 'H', data[first:first + 2])[0]
+    resolution, unit = None, 2
+    for index in range(count):
+        at = first + 2 + 12 * index
+        if at + 12 > len(data):
+            return None
+        tag, kind = struct.unpack(order + 'HH', data[at:at + 4])
+        if tag == 0x011A and kind == 5:
+            offset = struct.unpack(order + 'I', data[at + 8:at + 12])[0]
+            if offset + 8 > len(data):
+                return None
+            numerator, denominator = struct.unpack(order + 'II', data[offset:offset + 8])
+            resolution = numerator / denominator if denominator else None
+        elif tag == 0x0128 and kind == 3:
+            unit = struct.unpack(order + 'H', data[at + 8:at + 10])[0]
+    if not resolution or unit not in (2, 3):
+        return None
+    return resolution if unit == 2 else resolution * 2.54
+
+
+def image_density(path):
+    """The dots per inch a PNG, WebP or JPEG file states for itself, or None when it states none: a PNG's pHYs chunk in
+    pixels per metre, a WebP's Exif chunk, a JPEG's JFIF header or Exif segment."""
+    with open(path, 'rb') as handle:
+        data = handle.read(_DENSITY_READ)
+    if data[:8] == b'\x89PNG\r\n\x1a\n':
+        at = 8
+        while at + 8 <= len(data):
+            length = struct.unpack('>I', data[at:at + 4])[0]
+            kind = data[at + 4:at + 8]
+            if kind == b'pHYs' and length >= 9 and at + 17 <= len(data):
+                across, _, unit = struct.unpack('>IIB', data[at + 8:at + 17])
+                return across * 0.0254 if unit == 1 and across else None
+            if kind in (b'IDAT', b'IEND'):
+                return None
+            at += 12 + length
+        return None
+    if data[:4] == b'RIFF' and data[8:12] == b'WEBP':
+        # A WebP keeps its Exif chunk after the picture's data: its chunks are walked by their headers.
+        with open(path, 'rb') as handle:
+            handle.seek(12)
+            while True:
+                header = handle.read(8)
+                if len(header) < 8:
+                    return None
+                length = struct.unpack('<I', header[4:8])[0]
+                if header[:4] == b'EXIF':
+                    return _tiff_density(handle.read(min(length, _DENSITY_READ)))
+                handle.seek(length + (length & 1), os.SEEK_CUR)
+    if data[:2] == b'\xff\xd8':
+        at = 2
+        while at + 4 <= len(data) and data[at] == 0xFF:
+            code = data[at + 1]
+            length = struct.unpack('>H', data[at + 2:at + 4])[0]
+            segment = data[at + 4:at + 2 + length]
+            if code == 0xE0 and segment[:5] == b'JFIF\x00' and len(segment) >= 12:
+                unit, across = segment[7], struct.unpack('>H', segment[8:10])[0]
+                if unit in (1, 2) and across:
+                    return across if unit == 1 else across * 2.54
+            if code == 0xE1 and segment[:6] == b'Exif\x00\x00':
+                found = _tiff_density(segment)
+                if found:
+                    return found
+            if code == 0xDA:
+                return None
+            at += 2 + length
+    return None
+
+
+def display_size(path):
+    """(width, height) a page lays a picture out at, in its own pixels: the file's pixels at the density it states
+    when that is above the page's, else the file's pixels - a picture is never drawn larger than it is, and the 72 dpi
+    many tools stamp on a file is a print size, not a capture's scale. None when the file is no PNG, WebP or JPEG."""
+    size = image_size(path)
+    if size is None:
+        return None
+    density = image_density(path)
+    if not density or density < PAGE_DPI + 0.5:
+        return size
+    scale = density / PAGE_DPI
+    return max(1, round(size[0] / scale)), max(1, round(size[1] / scale))

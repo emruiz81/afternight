@@ -78,8 +78,6 @@
         <file alias="icons/PNG/afternight_icon_256x256_blue.png">../../icons/afternight_icon_256x256_blue.png</file>
         <file alias="icons/PNG/afternight_icon_512x512_blue.png">../../icons/afternight_icon_512x512_blue.png</file>
         <file alias="icons/PNG/afternight_icon_924x924_blue.png">../../icons/afternight_icon_924x924_blue.png</file>
-        <file>icons/PNG/onboarding_bg_dark.png</file>
-        <file>icons/PNG/onboarding_bg_light.png</file>
         <file>icons/SVG/computer.svg</file>
         <file>icons/SVG/help.svg</file>
         <file>icons/SVG/info.svg</file>
@@ -131,6 +129,19 @@
         <file>icons/SVG/global.svg</file>
         <file>icons/SVG/terminal.svg</file>
         <file>icons/SVG/extension.svg</file>
+        <file>icons/SVG/chevron_down.svg</file>
+        <file>icons/SVG/chevron_right.svg</file>
+        <file>icons/SVG/home.svg</file>
+        <file>icons/SVG/image.svg</file>
+        <file>icons/SVG/images.svg</file>
+        <file>icons/SVG/information.svg</file>
+        <file>icons/SVG/layers.svg</file>
+        <file>icons/SVG/moon.svg</file>
+        <file>icons/SVG/more_horiz.svg</file>
+        <file>icons/SVG/open_in_new.svg</file>
+        <file>icons/SVG/panel_right.svg</file>
+        <file>icons/SVG/tune.svg</file>
+        <file>icons/SVG/window.svg</file>
         <file>data/deep_sky_catalog.csv</file>
         <file>data/bright_star_catalog.csv</file>
     </qresource>

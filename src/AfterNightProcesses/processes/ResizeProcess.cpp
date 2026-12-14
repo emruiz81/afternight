@@ -3,9 +3,11 @@
 
 #include "stdafx.hpp"
 #include "ResizeProcess.h"
+#include "components/AnFoldingGridLayout.h"
 #include "controls/ProcessButtonIcons.h"
 #include "ProcessCommonUtils.h"
 #include "controls/ImageViewControl.h"
+#include "controls/ProcessPageLayout.h"
 
 #include <fmt/format.h>
 
@@ -109,6 +111,24 @@ void ResizeProcess::onViewControlChanged(ImageViewControl* oldCtrl, ImageViewCon
     ImageProcessControl::onViewControlChanged(oldCtrl, newCtrl);
 
     initialize();
+}
+
+std::unique_ptr<an::ui::ProcessPageLayout> ResizeProcess::makePageLayout()
+{
+    if (processSurface() == an::ui::ProcessSurface::MirrorPage)
+    {
+        if (auto* const column = qobject_cast<QBoxLayout*>(layout()))
+        {
+            an::ui::processes::wrapRowUnder(*column, {m_ui.newSizeLbl, m_ui.newSize});
+        }
+        // The sizes under their headings beside Width and Height where the column holds them; a font that draws them
+        // wider than the column stands each of Width and Height over its fields.
+        if (auto* const sizes = findChild<QGridLayout*>(QStringLiteral("gridLayout")); sizes != nullptr)
+        {
+            an::ui::foldWhereItDoesNotFit(*sizes, 1);
+        }
+    }
+    return ImageProcessControl::makePageLayout();
 }
 
 void ResizeProcess::refreshTheme()
@@ -371,14 +391,16 @@ void ResizeProcess::executeImageResize()
             fmt::format("Executing resize to sequence {}", m_image_view_control->getUniqueName())),
         .errorTitle = QStringLiteral("Error running resize"),
         .errorLead = "An error occurred when executing the resize process"};
-    request.stepName = getProcessName();
+    request.stepName = historyStepName();
     request.stepDescription = stepDescription(asked);
     request.operation = [resize, mosaicAsGrey](const an::ui::ExecutionScope& scope,
                                                const an::ui::ProcessSource& source) {
         const std::array<an::ui::processes::GeometryStep, 1u> steps{resize};
         return an::ui::processes::transformImage(scope, source, steps, "Resize", mosaicAsGrey);
     };
+    request.stop = beginRunStop();
     request.inFlight = beginRunInFlight();
+    request.process = this;
     request.admissionHook = admissionHook();
     QPointer<ResizeProcess> guard(this);
     an::ui::processes::runInPlace(*m_image_view_control, std::move(request),

@@ -165,7 +165,7 @@ public:
     {
         const std::size_t index = m_boxes.size();
         m_boxes.push_back(Entry{.box = box, .owner = owner});
-        visit(box, [this, index](std::vector<std::uint32_t>& cell) {
+        visit(box, [index](std::vector<std::uint32_t>& cell) {
             cell.push_back(static_cast<std::uint32_t>(index));
             return false;
         });

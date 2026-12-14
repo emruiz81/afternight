@@ -132,7 +132,7 @@ std::uint64_t mapLinearRow(const RegistrationTransform& transform, const PixelCo
         double* const runDenominators = denominators.data();
         double* const runX = xs.data();
         double* const runY = ys.data();
-#if defined(__clang__) && !defined(_MSC_VER)
+#if defined(__clang__)
 #pragma clang loop vectorize(assume_safety) interleave(enable)
 #elif defined(_MSC_VER) && !defined(__clang__)
 #pragma loop(ivdep)

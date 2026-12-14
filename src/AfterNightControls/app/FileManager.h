@@ -34,17 +34,14 @@ class QAction;
 class FolderTrackerPersistence;
 class GlobalSettingsPersistence;
 class ImageViewControl;
+class QMenu;
 class QObject;
 class ThumbnailPersistence;
-
-namespace an::ui::app
-{
-class AfterNightAppUiElements;
-}
 
 namespace an::ui
 {
 
+class IViewFactory;
 class RawOpenPolicy;
 
 inline QString resolveSequenceSaveSuffix(const int sequenceType, const QString& sourcePath,
@@ -179,17 +176,30 @@ public:
     struct Dependencies
     {
         QObject* signalContext = nullptr;
-        an::ui::app::AfterNightAppUiElements* ui = nullptr;
+        /// The menu that lists the recent files; none, the files are kept but listed nowhere.
+        QMenu* recentFilesMenu = nullptr;
         std::deque<std::string>* recentFiles = nullptr;
         std::string* lastOpenDirectory = nullptr;
-        QString* localDataPath = nullptr;
         ThumbnailPersistence* thumbnailPersistence = nullptr;
         FolderTrackerPersistence* folderTrackerPersistence = nullptr;
         GlobalSettingsPersistence* globalSettingsPersistence = nullptr;
         std::function<void(const QString&)> persistLastOpenDirectory;
         std::function<QString()> thumbnailsDirPath;
         std::function<void()> switchToDockManager;
+
+        /// What makes the views a file opened is shown in; null, the application context's.
+        IViewFactory* viewFactory = nullptr;
+
+        /// What makes the views a run's results are shown in - views of the run's, not the person's; null, the
+        /// application context's.
+        IViewFactory* resultViewFactory = nullptr;
         std::function<void()> updateImageViewControlList;
+
+        /// How many files the recent list keeps; empty, twenty.
+        std::function<size_t()> recentFilesLimit;
+
+        /// Writes the recent list where it is kept, after a change; empty, the list is kept in memory only.
+        std::function<void()> saveRecentFiles;
 
         /// The dashboard reloads the recent files' thumbnails.
         std::function<void()> reloadRecentFilesThumbnails;
@@ -228,12 +238,18 @@ public:
     /// Opens files as the file dialog or a drop does, without a dialog.
     void openFiles(const QStringList& files, const QString& directory) const;
 
+    /// Opens images a run wrote, each docked beside the first, in views of the run's
+    /// (`FileWorkflowRunner::openResults`): no progress window, and the place shown stays.
+    ///
+    /// @param files the files.
+    /// @param finished told once the open has ended, after `openFinished`; may be empty.
+    void openRunResults(const QStringList& files, std::function<void()> finished) const;
+
     /// Writes what a view shows to a file as Save does, without a dialog.
     void saveViewToFile(ImageViewControl& view, const QString& path) const;
 
     size_t getRecentFilesLimit() const;
     void persistRecentFiles() const;
-    void loadRecentFilesFromDisk() const;
     void updateRecentFilesMenuEntries() const;
 
     void addRecentFile(const std::string& fileName, const std::shared_ptr<const an::consumer::ImageAsset>& image) const;

@@ -4,8 +4,8 @@
 expectation  local-contrast-enhancement.default/stars-mono-float32
 operation    radius 80, weight 0.5, darkness and lightness 1 - the dialog's values, through G'MIC
 input        stars-mono-float32 description=0f8cce350d5bd0930f5a9c553ac5a59f61e8c952100c7f1551ed17235390535a samples=2224e39543b8f1b7c57f29792e507450d2dc6571b4e4541cfc829a6e421357e7
-class        tolerance
-tolerance    absolute=1e-06 relative=1e-06
+class        accepted
+accepted     the record blurs with a recursive approximation of a Gaussian; the engine's low pass is the Gaussian itself, truncated at four sigmas, over the same repeated edge
 producer     AfterNightEngine reference abi=-
 configuration Release
 compiler     msvc 19.51.36252

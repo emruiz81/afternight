@@ -3,6 +3,7 @@
 
 #include "stdafx.hpp"
 #include "PhotometricColorCalibrationProcess.h"
+#include "controls/ProcessPageLayout.h"
 
 #include "app/GaiaCatalogSettings.h"
 #include "app/GaiaCatalogSource.h"
@@ -320,7 +321,7 @@ void PhotometricColorCalibrationProcess::selectionAreaUpdated()
     }
 
     m_IgnoreLastCropMoveEvent = true;
-    const auto selection = m_image_view_control->getViewWidget()->getCurrentSelectionArea();
+    const auto selection = interactionView()->getViewWidget()->getCurrentSelectionArea();
     m_ui.backgroundRoiLeftValue->setValue(selection.x());
     m_ui.backgroundRoiTopValue->setValue(selection.y());
     m_ui.backgroundRoiWidthValue->setValue(selection.width());
@@ -490,11 +491,14 @@ void PhotometricColorCalibrationProcess::applyCalibration()
     }
     m_runStop = std::make_shared<std::stop_source>();
     outcome->stop = m_runStop;
+    // The process's run stop, which a page's Cancel requests: its run shows in the page's row, not in a window.
+    const std::stop_token pageStop = beginRunStop();
     calibrationStarting(*m_runStop);
 
     clearCalibrationResult(true);
     m_ui.statusLabel->setText(tr("Calibrating photometric gains from Gaia-matched stars..."));
     m_ExecutionInProgress = true;
+    setRunState(an::ui::runningState());
     updateAvailabilityState();
     LOG_INFO("Executing process '{}' on image '{}'... ", getProcessName(), m_image_view_control->getUniqueName());
 
@@ -517,6 +521,7 @@ void PhotometricColorCalibrationProcess::applyCalibration()
             guard->m_ui.statusLabel->setText(text);
         }
     };
+    observer = an::ui::withRunProgress(std::move(observer), this);
     const std::shared_ptr<void> inFlight = beginRunInFlight();
     // The mask is another view's image, leased by the edit with the target's writer, in one order, before the run asks
     // to be admitted.
@@ -526,13 +531,15 @@ void PhotometricColorCalibrationProcess::applyCalibration()
     timer.start();
     m_image_view_control->editImage(
         getProcessName(), description,
-        [outcome, observer, inFlight, reads, processStop = windowStopToken()](
-            const an::consumer::EngineSession& session, const an::consumer::AssetWriteLease& image,
-            std::stop_token stop) -> an::Result<an::consumer::ImageAsset> {
-            // The edit's own stop - the document changed or closed - the run's and the window's going all stop the run.
+        [outcome, observer, inFlight, reads, processStop = windowStopToken(),
+         pageStop](const an::consumer::EngineSession& session, const an::consumer::AssetWriteLease& image,
+                   std::stop_token stop) -> an::Result<an::consumer::ImageAsset> {
+            // The edit's own stop - the document changed or closed - the run's, the page's Cancel and the window's
+            // going all stop the run.
             std::stop_source runStop;
             const std::stop_callback onEdit(stop, [&runStop]() { runStop.request_stop(); });
             const std::stop_callback onWindow(outcome->stop->get_token(), [&runStop]() { runStop.request_stop(); });
+            const std::stop_callback onPage(pageStop, [&runStop]() { runStop.request_stop(); });
             const std::stop_callback onProcess(processStop, [&runStop]() { runStop.request_stop(); });
             an::Result<an::ui::ExecutionScope> scope =
                 an::ui::ExecutionScope::admit(session,
@@ -713,6 +720,7 @@ void PhotometricColorCalibrationProcess::finalizeCalibration(const RunOutcome& o
 {
     m_ExecutionInProgress = false;
     m_runStop.reset();
+    setRunState(an::ui::endedRunState(outcome.status, shown));
     const QString title =
         QCoreApplication::translate("PhotometricColorCalibrationProcess", "Photometric Color Calibration");
     const bool closing = m_ProcessCloseRequested.load();
@@ -799,12 +807,12 @@ void PhotometricColorCalibrationProcess::onBackgroundRoiSelectionButtonClicked(c
         destroyCropController();
         resetBackgroundRoiValues();
 
-        m_CropController = std::make_unique<ImageCropController>(m_image_view_control->getScrollArea(), this);
+        ImageViewControl* const view = interactionView();
+        m_CropController = std::make_unique<ImageCropController>(view->getScrollArea(), this);
         m_CropController->setListenerEnabled(true);
         m_CropController->enableOneClickMove(true);
         m_CropController->startNewSelection();
-        m_image_view_control->getViewWidget()->setImageViewSelectionStyle(
-            ImageViewSelectionStyle::AREA_SELECTION_STYLE);
+        view->getViewWidget()->setImageViewSelectionStyle(ImageViewSelectionStyle::AREA_SELECTION_STYLE);
         updateSelectionArea();
     }
     else
@@ -1029,8 +1037,39 @@ void PhotometricColorCalibrationProcess::attachOverlayToMainView()
     if (!m_starOverlay && m_image_view_control)
     {
         m_starOverlay = std::make_unique<PccMatchedStarOverlay>();
-        m_starOverlay->attachToViewWidget(m_image_view_control->getViewWidget());
+        m_starOverlay->attachToViewWidget(interactionView()->getViewWidget());
         m_starOverlay->enableDisplayModule(m_ui.showMatchedStars->isChecked());
+    }
+}
+
+std::unique_ptr<an::ui::ProcessPageLayout> PhotometricColorCalibrationProcess::makePageLayout()
+{
+    if (processSurface() == an::ui::ProcessSurface::MirrorPage && layout() != nullptr)
+    {
+        an::ui::processes::spanFormRow(*layout(), *m_ui.backgroundNeutralizationCheck);
+    }
+    return ImageProcessControl::makePageLayout();
+}
+
+void PhotometricColorCalibrationProcess::interactionViewChanged(ImageViewControl* /*previous*/, ImageViewControl* now)
+{
+    if (now == nullptr)
+    {
+        return;
+    }
+    // The matched stars and an area being marked are drawn on the view the person works on now.
+    if (m_starOverlay)
+    {
+        m_starOverlay->attachToViewWidget(now->getViewWidget());
+    }
+    if (m_CropController)
+    {
+        destroyCropController();
+        m_CropController = std::make_unique<ImageCropController>(now->getScrollArea(), this);
+        m_CropController->setListenerEnabled(true);
+        m_CropController->enableOneClickMove(true);
+        now->getViewWidget()->setImageViewSelectionStyle(ImageViewSelectionStyle::AREA_SELECTION_STYLE);
+        updateSelectionArea();
     }
 }
 

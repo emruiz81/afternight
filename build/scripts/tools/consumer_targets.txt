@@ -13,7 +13,7 @@
 # further:
 #
 #   target <project name>
-#       workspace    main | tests | 3rdparty - the Premake workspace that defines it
+#       workspace    main | tests - the Premake workspace that defines it
 #       kind         shared | static | console | windowed
 #       output       <its binary's name when that is not the project name>
 #       debug        <its Debug binary's name when that is not <output>_d>
@@ -60,15 +60,6 @@ target AfterNightEnginePythonAdapter
     depends      AfterNightEngine
     sources      src/AfterNightEnginePythonAdapter
     note         Never ships.
-
-target AfterNightEngineGmicAdapter
-    workspace    main
-    kind         shared
-    class        engine
-    state        active
-    depends      AfterNightEngine, cgmic
-    sources      src/AfterNightEngineGmicAdapter
-    ship         product
 
 # The opt-in OpenCL proof backend and its suite.
 
@@ -191,12 +182,35 @@ target AfterNightProcesses
     kind         shared
     class        engine
     state        active
-    depends      AfterNightConsumerRuntime, AfterNightControls, AfterNightEngine, AfterNightEngineGmicAdapter, AfterNightExtensionProtocol, AfterNightPlatform
+    depends      AfterNightConsumerRuntime, AfterNightControls, AfterNightEngine, AfterNightExtensionProtocol, AfterNightPlatform
     sources      src/AfterNightProcesses
     ship         product
     note         Compiles every unit under its directory, among them three no isolated suite compiles - the launcher's
-                 entry points, the pipeline manifest and the precompiled header's unit. It runs its G'MIC processes
-                 through the G'MIC adapter.
+                 entry points, the pipeline manifest and the precompiled header's unit.
+
+target AfterNightShellCore
+    workspace    main
+    kind         shared
+    class        engine
+    state        active
+    depends      AfterNightConsumerRuntime, AfterNightControls, AfterNightEngine, AfterNightExtensionProtocol, AfterNightPlatform, AfterNightProcesses
+    sources      src/AfterNightShellCore
+    ship         product
+    note         The application without a window: what every shell needs and none owns - the choice of a shell and
+                 the contract a shell implements. Built on the processes and Controls libraries; only the application
+                 links it, never an extension host.
+
+target AfterNightShellObservatory
+    workspace    main
+    kind         shared
+    class        engine
+    state        active
+    depends      AfterNightConsumerRuntime, AfterNightControls, AfterNightEngine, AfterNightExtensionProtocol, AfterNightPlatform, AfterNightProcesses, AfterNightShellCore
+    sources      src/AfterNightShellObservatory
+    ship         product
+    note         The Observatory shell: AfterNight's window of places and tasks - its top bar, its rail, its centre of
+                 pages, the readout column and the status line, its workspaces - made by the application through its
+                 descriptor. Built on the shell core; only the application links it, never an extension host.
 
 target AfterNightApp
     workspace    main
@@ -204,11 +218,11 @@ target AfterNightApp
     output       AfterNight
     class        engine
     state        active
-    depends      AfterNightConsumerRuntime, AfterNightControls, AfterNightEngine, AfterNightExtensionProtocol, AfterNightPlatform, AfterNightProcesses
+    depends      AfterNightConsumerRuntime, AfterNightControls, AfterNightEngine, AfterNightExtensionProtocol, AfterNightPlatform, AfterNightProcesses, AfterNightShellCore, AfterNightShellObservatory
     sources      src/AfterNightApp
     ship         product
-    note         It owns the process's one engine session. Its main window, context and session are compiled by its
-                 suite as well.
+    note         The composition: it owns the process's one engine session, registers the shells it links, chooses one
+                 and starts it, and ends the application in its order. Its start is compiled by its suite as well.
 
 target AfterNightStylePlugin
     workspace    main
@@ -252,13 +266,40 @@ target Test_AfterNightApp
     kind         console
     class        engine
     state        active
-    depends      AfterNightConsumerRuntime, AfterNightControls, AfterNightEngine, AfterNightExtensionProtocol, AfterNightPlatform, AfterNightProcesses
+    depends      AfterNightConsumerRuntime, AfterNightControls, AfterNightEngine, AfterNightExtensionProtocol, AfterNightPlatform, AfterNightProcesses, AfterNightShellCore, AfterNightShellObservatory
     sources      @Test_AfterNightApp
+    fixture      none
+    runner       product
+    note         The application's own suite: its start - the stores, the shell chosen among those registered, the
+                 style, the shell made and built - and its end in their order, compiled from the application's
+                 sources and linked against the shell libraries, and the session the application owns.
+
+target Test_ShellObservatory
+    workspace    tests
+    kind         console
+    class        engine
+    state        active
+    depends      AfterNightConsumerRuntime, AfterNightControls, AfterNightEngine, AfterNightExtensionProtocol, AfterNightPlatform, AfterNightProcesses, AfterNightShellCore, AfterNightShellObservatory
+    sources      @Test_ShellObservatory
     fixture      adapter
     runner       product
-    note         Its cases compile the application's main window, its context and its session from the application's
-                 sources, linked against the processes and Controls libraries, and run them in one engine session the
-                 suite owns as the application owns its own.
+    note         The Observatory shell's suite: its window driven as a person drives it, in one engine session the
+                 suite owns as the application owns its own - its regions, its places, its pages and its chrome -
+                 the records of the interface it is held to, the settings pages and dialogs it opens and the units
+                 they share, linked against the Observatory shell and the libraries below it.
+
+target Test_ShellParity
+    workspace    tests
+    kind         console
+    class        engine
+    state        active
+    depends      AfterNightConsumerRuntime, AfterNightControls, AfterNightEngine, AfterNightExtensionProtocol, AfterNightPlatform, AfterNightProcesses, AfterNightShellCore, AfterNightShellObservatory
+    sources      @Test_ShellParity
+    fixture      none
+    runner       product
+    note         The parity scenarios: what a person does to the application, written once against a driver and run
+                 for every registered shell, each shell started and ended as the application starts and ends it -
+                 compiled with the application's start and linked against the shell libraries.
 
 target Test_ExtensionHostNative
     workspace    tests
@@ -600,6 +641,33 @@ target Test_ControlsDialogs
                  are compiled from its explicit list and linked against the Controls library, so the library's own
                  companions answer it.
 
+target Test_ControlsDocking
+    workspace    tests
+    kind         console
+    class        engine
+    state        active
+    depends      AfterNightConsumerRuntime, AfterNightControls, AfterNightEngine, AfterNightPlatform
+    sources      @Test_ControlsDocking
+    fixture      none
+    runner       product
+    note         The dock library held to what the interface is built on - several main windows as the pages of one
+                 stack, affinities, one saved layout for all of them, the three process-wide hooks, a drag started by
+                 code - and the application's dock decorations and dock style over it. Its cases are compiled from its
+                 explicit list and linked against the Controls library.
+
+target Test_ShellCore
+    workspace    tests
+    kind         console
+    class        engine
+    state        active
+    depends      AfterNightConsumerRuntime, AfterNightControls, AfterNightEngine, AfterNightPlatform, AfterNightShellCore
+    sources      @Test_ShellCore
+    fixture      none
+    runner       product
+    note         The shell core's suite: the application without a window - the choice of a shell among those
+                 registered and the contract a shell implements - its cases compiled from its explicit list and linked
+                 against the shell core and the Controls library, compiling nothing of either.
+
 target Test_ProcessesShared
     workspace    tests
     kind         console
@@ -653,10 +721,9 @@ target Test_ProcessesSpatial
     runner       product
     note         The spatial and noise processes - the blurs and the median, the bilateral, banding, NL-Bayes, total
                  variation and cosmetic denoisers, the detail filters, the noise generator, the morphology and the local
-                 contrast and histogram equalizers, and the six that run a G'MIC command through the optional adapter,
-                 which the processes library alone links - compiled from their explicit list and linked against the
-                 processes library, which they are launched through; each driven through its own dialog and held to the
-                 behaviour corpus's captures through the fixture adapter.
+                 contrast and histogram equalizers - compiled from their explicit list and linked against the processes
+                 library, which they are launched through; each driven through its own dialog and held to the behaviour
+                 corpus's captures through the fixture adapter.
 
 target Test_ProcessesMasks
     workspace    tests
@@ -863,14 +930,14 @@ target Fuzz_ConsumerDocuments
     kind         console
     class        engine
     state        active
-    depends      AfterNightConsumerRuntime, AfterNightControls, AfterNightEngine, AfterNightPlatform, AfterNightProcesses
+    depends      AfterNightConsumerRuntime, AfterNightControls, AfterNightEngine, AfterNightPlatform, AfterNightProcesses, AfterNightShellCore
     sources      @Fuzz_ConsumerDocuments
     fixture      none
-    note         The integration's durable documents fuzzed: the session document, the envelope every non-image document
-                 is published in, the registration's transform records, the drizzle descriptor, the normalization
-                 set's coefficients and the report model a run's archive keeps, each held to answering and to reading
-                 back what its own writer writes. Compiled from its explicit list with the fuzz harness and, outside a
-                 libFuzzer build, its standalone driver.
+    note         The product's durable documents fuzzed: the integration's session document, the envelope every
+                 non-image document is published in, the registration's transform records, the drizzle descriptor, the
+                 normalization set's coefficients and the report model a run's archive keeps, and a project's document,
+                 each held to answering and to reading back what its own writer writes. Compiled from its explicit list
+                 with the fuzz harness and, outside a libFuzzer build, its standalone driver.
 
 target Fuzz_ConsumerProtocol
     workspace    tests
@@ -883,6 +950,19 @@ target Fuzz_ConsumerProtocol
     note         The extension protocol fuzzed: messages, frames, buffer descriptions and error records an extension
                  host or the application could send, each held to answering and to round-tripping. It links the
                  Apache-2.0 protocol library and Qt's core alone, as the lite host does.
+
+target Fuzz_ConsumerPanel
+    workspace    tests
+    kind         console
+    class        engine
+    state        active
+    depends      AfterNightConsumerRuntime, AfterNightControls, AfterNightEngine, AfterNightExtensionProtocol, AfterNightPlatform
+    sources      @Fuzz_ConsumerPanel
+    fixture      none
+    note         The description of an extension's panel fuzzed: a description in its own form, a process window's
+                 list of parameters and a tree of widgets, each read or refused with a reason, and every description
+                 the validator accepts written and read back the same. Compiled from its explicit list with the fuzz
+                 harness and its standalone driver, against the Controls library that holds the description.
 
 target Fuzz_EngineCodec
     workspace    tests
@@ -999,15 +1079,6 @@ target Test_EngineFixtureBridge
     state        active
     depends      AfterNightEngine, EngineBenchCommon
     sources      src/AfterNightTests, src/AfterNightBench/engine
-    fixture      engine
-
-target Test_EngineGmicAdapter
-    workspace    tests
-    kind         console
-    class        engine
-    state        active
-    depends      AfterNightEngine, AfterNightEngineGmicAdapter
-    sources      src/AfterNightTests
     fixture      engine
 
 target Test_EngineImage
@@ -1136,16 +1207,3 @@ target AfterNightEngineBench
     depends      AfterNightEngine, EngineBenchCommon
     sources      src/AfterNightBench/engine
     fixture      engine
-
-# ---- The third-party libraries built from source by the 3rdparty workspace.
-
-target cgmic
-    workspace    3rdparty
-    kind         shared
-    debug        cgmicd
-    class        none
-    state        active
-    depends      -
-    sources      3rdparty/src/gmic
-    ship         product
-

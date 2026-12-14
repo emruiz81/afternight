@@ -55,6 +55,11 @@ public:
     // TODO: Make this more customizable
     void setupSelectionColors();
 
+    /// Fits the columns to the table's width, and keeps them fitted: each column the width its contents need, the
+    /// stretching one what they leave, its text cut in the middle, and no scrolling sideways. A table whose columns a
+    /// person sizes is the default; this one the person does not size.
+    void fitColumnsToWidth(int stretchingColumn);
+
     ~TableWidget();
 
 protected:

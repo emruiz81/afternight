@@ -4,10 +4,12 @@
 #pragma once
 
 #include "AfterNightControlsExport.h"
+#include "theme/StyleProfile.h"
 
 #include <QColor>
 #include <QFont>
 
+#include <optional>
 #include <string>
 
 namespace an::ui
@@ -58,6 +60,47 @@ enum class ThemeVariant
 {
     Dark,
     Light
+};
+
+/// How much of the surface tint goes into the surfaces and the lines: Off, Subtle 5 % and 8 %, Balanced 8 % and 12 %
+/// (1.1's blend), Strong 12 % and 18 %. The Neutral tint is Off whatever the strength.
+enum class ThemeTintStrength
+{
+    Off,
+    Subtle,
+    Balanced,
+    Strong
+};
+
+/// How dense the interface is laid out: Compact (the default) or Comfortable, a column of the metric tokens each.
+enum class ThemeDensity
+{
+    Compact,
+    Comfortable
+};
+
+/// A colour preset: an accent, a surface tint and a tint strength chosen together under one name. The theme and the
+/// contrast profile stay the user's. A combination no preset names is `Custom`, so a part changed by hand leaves the
+/// preset; the preset in force is always the one the parts in force make.
+enum class ThemePreset
+{
+    SlateBlue, ///< Blue, Neutral, Balanced: the default.
+    Observatory, ///< Amber, Ocean, Strong.
+    DeepSea, ///< Teal, Ocean, Balanced.
+    Graphite, ///< Amber, Neutral, Balanced.
+    Nebula, ///< Rose, Amethyst, Balanced.
+    Aurora, ///< Teal, Mint, Subtle.
+    Custom ///< Any other combination.
+};
+
+/// The three parts a preset sets.
+struct ThemePresetParts
+{
+    ThemeAccentFamily accent = ThemeAccentFamily::Blue;
+    ThemeSurfaceTintFamily tint = ThemeSurfaceTintFamily::Neutral;
+    ThemeTintStrength strength = ThemeTintStrength::Balanced;
+
+    [[nodiscard]] bool operator==(const ThemePresetParts&) const = default;
 };
 
 enum class SemanticColorRole
@@ -250,6 +293,37 @@ struct ColorTokens
 
     QColor shadowOverlay;
 
+    // The roles the Observatory profile added to AfterNight 1.1's.
+
+    QColor bgCanvas; ///< Behind an image in a view.
+    QColor bgWell; ///< Behind a plot: dark in both themes, as an image is judged against dark.
+    QColor bgSnack; ///< A transient message's fill.
+    QColor textOnSnack; ///< Text on bgSnack.
+    QColor stateLayer; ///< Laid over a control at 8 % while it is hovered and at 12 % while it is pressed.
+    QColor scrim; ///< Under text laid over an image.
+    QColor scrimSoft; ///< A lighter scrim: under a control laid over an image.
+    QColor edge; ///< The 1 px line under a raised part (a menu, a tooltip, a popover).
+    QColor textOnImage; ///< Text laid over an image, on a scrim.
+    QColor textOnImageSecondary; ///< Secondary text laid over an image.
+    QColor accentOnImage; ///< The accent drawn over an image.
+    QColor textOnAccentImage; ///< Text on an accentOnImage fill.
+    QColor accentContainer; ///< A chosen item's tonal fill.
+    QColor textOnAccentContainer; ///< Text and icons on accentContainer.
+    QColor accentTrack; ///< A slider's or a progress's track.
+    QColor accentSoft; ///< The accent at 16 %: a selected row.
+    QColor accentSofter; ///< The accent at 8 %: a hovered item of an accent group.
+    QColor accentLine; ///< The accent at 45 %: an accent outline.
+    QColor channelRed; ///< A channel's dot or label.
+    QColor channelGreen;
+    QColor channelBlue;
+    QColor channelGray;
+    QColor plotRed; ///< A channel's curve in a well.
+    QColor plotGreen;
+    QColor plotBlue;
+    QColor plotGray;
+    /// A plot's grid in a well: the dark theme's outline in both themes, the well being dark in both.
+    QColor plotGrid;
+
     [[nodiscard]] BackgroundGroup bg()
     {
         return {bgPrimary, bgSurface, bgCard, bgCardPrimary, bgCardSecondary, bgInput, bgHover};
@@ -373,6 +447,38 @@ struct TypographyTokens
     [[nodiscard]] bool operator==(const TypographyTokens&) const = default;
 };
 
+/// The sizes of the interface, in logical pixels: what a control, a row and a bar are high, the font sizes, a panel's
+/// padding and gaps - the density's column (the defaults below are Compact's). The proxy style sizes the standard
+/// widgets from them, and a widget sizes itself from them in its sizeHint().
+struct MetricTokens
+{
+    int fontBody = 13; ///< The body text.
+    int fontSmall = 12; ///< Secondary text: a status line, a tab's name, a key and its value.
+    int fontCaption = 11; ///< A caption, a chip's text, a table's header.
+    int control = 32; ///< A button, a field, a combo box, a spin box, an icon button (a square).
+    int controlSmall = 28; ///< A small button; a tab inside a panel.
+    int controlXSmall = 24; ///< An icon button in a strip.
+    int controlLarge = 40; ///< A large button.
+    int rowTable = 30; ///< A row of a table, a list or a tree, and a table's header.
+    int rowDense = 28; ///< A menu's item; a row of a dense list.
+    int rowKeyValue = 24; ///< A row of keys and values.
+    int rowSettings = 38; ///< A row of a settings page.
+    int rowPalette = 30; ///< A row of the command palette.
+    int barTop = 44; ///< The top bar.
+    int strip = 34; ///< A tab strip, the history strip, a task's header.
+    int statusLine = 26; ///< The status line.
+    int rail = 44; ///< The rail's width.
+    int pad = 12; ///< A panel's padding.
+    int gap = 8; ///< The gap between a panel's parts.
+    int sectionHeader = 32; ///< A section's header.
+    int chip = 24; ///< A chip.
+    int tag = 20; ///< A tag.
+    int floatingToolbar = 40; ///< A tool bar floating over an image.
+    int scrollBar = 8; ///< A scroll bar's thickness; the same in both densities.
+
+    [[nodiscard]] bool operator==(const MetricTokens&) const = default;
+};
+
 struct DesignTokens
 {
     ColorTokens colors;
@@ -381,15 +487,57 @@ struct DesignTokens
     LayerTokens layers;
     MaterialTokens materials;
     TypographyTokens typography;
+    MetricTokens metrics;
 
     [[nodiscard]] bool operator==(const DesignTokens&) const = default;
 };
 
+/// Everything one resolution of the tokens reads: the theme it resolves and the user's choices. The application's state
+/// is one of these per theme (refreshTokens()); a suite resolves any of them with resolveDesignTokens() and no global.
+struct ThemeChoices
+{
+    ThemeVariant theme = ThemeVariant::Dark;
+    ThemeContrastProfile contrast = ThemeContrastProfile::Balanced;
+    ThemeAccentFamily accent = ThemeAccentFamily::Blue;
+    ThemeSurfaceTintFamily tint = ThemeSurfaceTintFamily::Neutral;
+    ThemeTintStrength tintStrength = ThemeTintStrength::Balanced;
+    ThemeDensity density = ThemeDensity::Compact;
+    /// Whether Night is on: the resolution's last step resolves the dark theme with the tint off and maps every colour
+    /// to its luma in red (`THEME_SYSTEM.md`, "Night").
+    bool night = false;
+    /// Whether the material surfaces take the window system's backdrop (setMaterialBackdropMode()).
+    bool nativeBackdrop = false;
+
+    [[nodiscard]] bool operator==(const ThemeChoices&) const = default;
+};
+
+/// Resolves the tokens of one combination in the pipeline's order - the base, the accent, the tint, the contrast
+/// profile, the text on the accent, the materials, the sizes and the type scale, and Night last. Reads and writes no
+/// global state, so it may be called from any thread.
+[[nodiscard]] AFTERNIGHTCONTROLS_API DesignTokens resolveDesignTokens(const ThemeChoices& choices);
+
 [[nodiscard]] AFTERNIGHTCONTROLS_API const DesignTokens& tokens();
+/// The dark and the light theme's sets of the default choices (`ThemeChoices{}`), resolved once: what a part reads that
+/// keeps one theme's look whatever the choices in force.
 [[nodiscard]] AFTERNIGHTCONTROLS_API const DesignTokens& darkTokens();
 [[nodiscard]] AFTERNIGHTCONTROLS_API const DesignTokens& lightTokens();
 [[nodiscard]] AFTERNIGHTCONTROLS_API const DesignTokens& resolvedDarkTokens();
 [[nodiscard]] AFTERNIGHTCONTROLS_API const DesignTokens& resolvedLightTokens();
+
+/// The design tokens in force, read at each use through `->` and `*`: what a style keeps in place of a pointer to the
+/// set it was made under, so that a style made for one strip or one window paints in the theme in force with no
+/// refresh of its own to miss.
+struct TokensInForce
+{
+    const DesignTokens* operator->() const
+    {
+        return &tokens();
+    }
+    const DesignTokens& operator*() const
+    {
+        return tokens();
+    }
+};
 [[nodiscard]] AFTERNIGHTCONTROLS_API QColor compositeOver(const QColor& foreground, const QColor& background);
 [[nodiscard]] AFTERNIGHTCONTROLS_API double contrastRatio(const QColor& a, const QColor& b);
 [[nodiscard]] AFTERNIGHTCONTROLS_API QColor bestContrastTextColor(const QColor& background, const QColor& preferred,
@@ -406,6 +554,12 @@ AFTERNIGHTCONTROLS_API void logResolvedTokensReport();
 AFTERNIGHTCONTROLS_API void setThemePreference(ThemePreference preference);
 [[nodiscard]] AFTERNIGHTCONTROLS_API ThemePreference themePreference();
 
+/// Whether the System preference resolves to the dark set: the system's colour scheme where the platform states one
+/// (`QStyleHints::colorScheme`), and the darkness of `window` - the application palette's window colour - only where it
+/// states none. The palette is what the style fills from the tokens, so read first it made the theme depend on the
+/// theme before it.
+[[nodiscard]] AFTERNIGHTCONTROLS_API bool systemPrefersDark(Qt::ColorScheme scheme, const QColor& window);
+
 AFTERNIGHTCONTROLS_API void setMaterialBackdropMode(MaterialBackdropMode mode);
 [[nodiscard]] AFTERNIGHTCONTROLS_API MaterialBackdropMode materialBackdropMode();
 AFTERNIGHTCONTROLS_API void setThemeContrastProfile(ThemeContrastProfile profile);
@@ -414,6 +568,49 @@ AFTERNIGHTCONTROLS_API void setThemeAccentFamily(ThemeAccentFamily family);
 [[nodiscard]] AFTERNIGHTCONTROLS_API ThemeAccentFamily themeAccentFamily();
 AFTERNIGHTCONTROLS_API void setThemeSurfaceTintFamily(ThemeSurfaceTintFamily family);
 [[nodiscard]] AFTERNIGHTCONTROLS_API ThemeSurfaceTintFamily themeSurfaceTintFamily();
+AFTERNIGHTCONTROLS_API void setThemeTintStrength(ThemeTintStrength strength);
+[[nodiscard]] AFTERNIGHTCONTROLS_API ThemeTintStrength themeTintStrength();
+
+/// Puts a density in force and resolves the tokens again. A window shown at the time is sized again when the proxy
+/// style refreshes its tokens (AnProxyStyle::refreshThemeTokens()), as a theme change does.
+AFTERNIGHTCONTROLS_API void setThemeDensity(ThemeDensity density);
+[[nodiscard]] AFTERNIGHTCONTROLS_API ThemeDensity themeDensity();
+
+/// The parts a preset sets; nothing for `Custom`.
+[[nodiscard]] AFTERNIGHTCONTROLS_API std::optional<ThemePresetParts> themePresetParts(ThemePreset preset);
+
+/// The preset an accent, a tint and a strength make: the one whose three parts they are, or `Custom`. The settings of
+/// an earlier version, which hold no strength, are read with the Balanced one.
+[[nodiscard]] AFTERNIGHTCONTROLS_API ThemePreset themePresetOf(ThemeAccentFamily accent, ThemeSurfaceTintFamily tint,
+                                                               ThemeTintStrength strength);
+
+/// Puts a preset's three parts in force and resolves the tokens again, once; the theme and the contrast profile are
+/// left as they are. `Custom` names no parts and changes nothing.
+AFTERNIGHTCONTROLS_API void applyThemePreset(ThemePreset preset);
+
+/// The preset the accent, the tint and the strength in force make.
+[[nodiscard]] AFTERNIGHTCONTROLS_API ThemePreset themePreset();
+
+/// Sets Night on or off and resolves the tokens again. Night is never kept with the other choices: it is off at every
+/// start unless the user asked to start in it. Switched off, it lets go of the Night pictures it kept.
+AFTERNIGHTCONTROLS_API void setNightMode(bool night);
+
+/// Whether Night is set.
+[[nodiscard]] AFTERNIGHTCONTROLS_API bool nightModeSet();
+
+/// Whether Night is in force. What a widget asks before it paints a picture, and what the viewer asks before it
+/// presents one.
+[[nodiscard]] AFTERNIGHTCONTROLS_API bool isNightMode();
+
+/// Puts a style profile in force. The application sets the profile its shell names once, before its first widget: a
+/// widget is sized and painted under one profile for its life. One profile exists, `Observatory`, in force from the
+/// start, so there is none to refuse.
+///
+/// @return whether `profile` is in force when the call returns: always, while one profile exists.
+AFTERNIGHTCONTROLS_API bool setStyleProfile(StyleProfile profile);
+
+/// The style profile in force: `Observatory`, the one the shell names.
+[[nodiscard]] AFTERNIGHTCONTROLS_API StyleProfile styleProfile();
 [[nodiscard]] AFTERNIGHTCONTROLS_API bool nativeBackdropSupported();
 [[nodiscard]] AFTERNIGHTCONTROLS_API bool usingNativeBackdropMaterials();
 

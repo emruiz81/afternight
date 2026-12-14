@@ -2208,7 +2208,7 @@ void resizePackedColumnPass(const reference_detail::SamplingPlan& plan, const Pa
                 const float* const samples = row + static_cast<std::uint64_t>(columns.runs[runIndex].sourceBegin);
                 const double* const runWeights = weights + begin;
                 double* const runBand = band + begin;
-#if defined(__clang__) && !defined(_MSC_VER)
+#if defined(__clang__)
 #pragma clang loop vectorize(assume_safety) interleave(enable)
 #elif defined(_MSC_VER) && !defined(__clang__)
 #pragma loop(ivdep)
@@ -2226,7 +2226,7 @@ void resizePackedColumnPass(const reference_detail::SamplingPlan& plan, const Pa
     {
         const std::int64_t* const indices = columns.indices + static_cast<std::uint64_t>(tap) * width;
         const double* const weights = columns.weights + static_cast<std::uint64_t>(tap) * width;
-#if defined(__clang__) && !defined(_MSC_VER)
+#if defined(__clang__)
 #pragma clang loop vectorize(assume_safety) interleave(enable)
 #elif defined(_MSC_VER) && !defined(__clang__)
 #pragma loop(ivdep)

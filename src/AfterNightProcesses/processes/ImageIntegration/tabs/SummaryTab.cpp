@@ -14,6 +14,7 @@
 #include "processes/ImageIntegration/tabs/WorkflowHistoryModel.h"
 #include "processes/ImageIntegration/tabs/RunHistoryThumbnailCache.h"
 #include "processes/ImageIntegration/ImageIntegrationProcessShared.h"
+#include "processes/ImageIntegration/ui_models/IntegrationJobFacts.h"
 #include "processes/ImageIntegration/core/FileImport.h"
 
 #include <AfterNightConsumerRuntime/EngineSession.h>
@@ -167,35 +168,6 @@ struct ComparableMasterSelection
     QVariantList historyRows;
 };
 
-std::optional<QJsonObject> readJsonObject(const QString& path)
-{
-    QFile file(path);
-    if (!file.open(QIODevice::ReadOnly))
-    {
-        return std::nullopt;
-    }
-
-    const QJsonDocument doc = QJsonDocument::fromJson(file.readAll());
-    if (!doc.isObject())
-    {
-        return std::nullopt;
-    }
-
-    return doc.object();
-}
-
-QDateTime parseRunTimestamp(const QString& run_dir_name)
-{
-    const QString trimmed = run_dir_name.size() > 19 ? run_dir_name.left(19) : run_dir_name;
-    const QDateTime parsed = QDateTime::fromString(trimmed, QStringLiteral("yyyyMMdd_HHmmss_zzz"));
-    return parsed.isValid() ? parsed : QDateTime();
-}
-
-QString boolLabel(bool value, const QString& on_label, const QString& off_label)
-{
-    return value ? on_label : off_label;
-}
-
 QString normalizedHistoryToken(const QString& value)
 {
     const QString trimmed = value.trimmed();
@@ -313,6 +285,7 @@ int historyContextMatchScore(const QModelIndex& source, const QModelIndex& candi
 }
 
 QString formatDuration(double seconds);
+using ImageIntegration::formatOutputBytes;
 
 struct MasterFileMetadata
 {
@@ -451,93 +424,6 @@ QString contextWithActualImageResolution(const QString& context, const QString& 
         return 0.0;
     }
     return *exposureSeconds * static_cast<double>(frameCount);
-}
-
-QString normalizationModeLabel(int mode)
-{
-    switch (static_cast<NormalizationMode>(mode))
-    {
-    case NormalizationMode::None:
-        return QStringLiteral("None");
-    case NormalizationMode::Global:
-        return QStringLiteral("Global");
-    case NormalizationMode::Local:
-        return QStringLiteral("Local");
-    }
-    return QStringLiteral("Unknown");
-}
-
-QString globalNormalizationMethodLabel(int mode)
-{
-    switch (static_cast<GlobalNormalizationMethod>(mode))
-    {
-    case GlobalNormalizationMethod::Additive:
-        return QStringLiteral("Additive");
-    case GlobalNormalizationMethod::Multiplicative:
-        return QStringLiteral("Multiplicative");
-    case GlobalNormalizationMethod::AdditiveScaling:
-        return QStringLiteral("Additive+Scale");
-    case GlobalNormalizationMethod::MultiplicativeScaling:
-        return QStringLiteral("Multiplicative+Scale");
-    }
-    return QStringLiteral("Additive+Scale");
-}
-
-QString scaleEstimatorLabel(int method)
-{
-    switch (static_cast<ScaleEstimatorMethod>(method))
-    {
-    case ScaleEstimatorMethod::MAD:
-        return QStringLiteral("MAD");
-    case ScaleEstimatorMethod::IKSS:
-        return QStringLiteral("IKSS");
-    }
-    return QStringLiteral("MAD");
-}
-
-QString formatFloatCompact(double value, int decimals = 2)
-{
-    QString s = QString::number(value, 'f', decimals);
-    while (s.contains('.') && (s.endsWith('0') || s.endsWith('.')))
-    {
-        s.chop(1);
-    }
-    return s;
-}
-
-bool isAverageStackMethod(const QString& method)
-{
-    const QString normalized = method.trimmed().toLower();
-    return normalized.contains(QStringLiteral("average")) || normalized == QStringLiteral("mean");
-}
-
-bool isWeightingEnabled(const QString& weighting)
-{
-    const QString normalized = weighting.trimmed().toLower();
-    return !normalized.isEmpty() && normalized != QStringLiteral("none") && normalized != QStringLiteral("off") &&
-           normalized != QStringLiteral("disabled");
-}
-
-QString summarizeValues(const QStringList& values)
-{
-    if (values.isEmpty())
-    {
-        return QStringLiteral("-");
-    }
-    const QString first = values.front();
-    for (const auto& v : values)
-    {
-        if (v != first)
-        {
-            return QStringLiteral("Varies");
-        }
-    }
-    return first;
-}
-
-QString summaryValueOrVaries(const QStringList& values)
-{
-    return summarizeValues(values);
 }
 
 struct BreakdownStats
@@ -710,350 +596,6 @@ BreakdownText formatFilterBreakdown(const QMap<QString, BreakdownStats>& perFilt
     return out;
 }
 
-QString buildRunSummaryTooltip(const QJsonObject& manifest)
-{
-    QStringList lines;
-
-    const QJsonArray lights_cal = manifest.value(QStringLiteral("lightsCalibration")).toArray();
-    if (lights_cal.isEmpty())
-    {
-        lines << QStringLiteral("Calibration: none");
-    }
-    else
-    {
-        QStringList ccd_modes;
-        QStringList cosmetic;
-        QStringList sigma_hot;
-        QStringList sigma_cold;
-        QStringList dark_opt;
-        QStringList dark_mult;
-        QStringList flat_auto;
-        QStringList pedestal;
-
-        for (const auto& v : lights_cal)
-        {
-            const QJsonObject settings = v.toObject().value(QStringLiteral("settings")).toObject();
-            ccd_modes << boolLabel(settings.value(QStringLiteral("subtractBiasFromDark")).toBool(),
-                                   QStringLiteral("On"), QStringLiteral("Off"));
-            cosmetic << boolLabel(settings.value(QStringLiteral("cosmeticCorrection")).toBool(), QStringLiteral("On"),
-                                  QStringLiteral("Off"));
-            sigma_hot << QString::number(settings.value(QStringLiteral("sigmaHot")).toDouble(), 'f', 2);
-            sigma_cold << QString::number(settings.value(QStringLiteral("sigmaCold")).toDouble(), 'f', 2);
-            dark_opt << boolLabel(settings.value(QStringLiteral("darkOptimization")).toBool(), QStringLiteral("On"),
-                                  QStringLiteral("Off"));
-            dark_mult << QString::number(settings.value(QStringLiteral("darkMultiplicationFactor")).toDouble(), 'f', 2);
-            flat_auto << boolLabel(settings.value(QStringLiteral("flatAutoLevel")).toBool(), QStringLiteral("On"),
-                                   QStringLiteral("Off"));
-            pedestal << QString::number(settings.value(QStringLiteral("pedestal")).toDouble(), 'f', 2);
-        }
-
-        lines << QStringLiteral("Calibration: %1 lights | CCD: %2 | Cosmetic: %3 | SigmaHot/Cold: %4/%5 | DarkOpt: %6 "
-                                "| DarkMult: %7 | FlatAuto: %8 | Pedestal: %9")
-                     .arg(lights_cal.size())
-                     .arg(summaryValueOrVaries(ccd_modes))
-                     .arg(summaryValueOrVaries(cosmetic))
-                     .arg(summaryValueOrVaries(sigma_hot))
-                     .arg(summaryValueOrVaries(sigma_cold))
-                     .arg(summaryValueOrVaries(dark_opt))
-                     .arg(summaryValueOrVaries(dark_mult))
-                     .arg(summaryValueOrVaries(flat_auto))
-                     .arg(summaryValueOrVaries(pedestal));
-    }
-
-    const QJsonArray reg_groups = manifest.value(QStringLiteral("registrationGroups")).toArray();
-    if (reg_groups.isEmpty())
-    {
-        lines << QStringLiteral("Registration: none");
-    }
-    else
-    {
-        QStringList alignmentModes;
-        QStringList transform;
-        QStringList interpolation;
-        QStringList cfa_pattern;
-        QStringList debayer;
-        for (const auto& v : reg_groups)
-        {
-            const QJsonObject settings = v.toObject().value(QStringLiteral("settings")).toObject();
-            alignmentModes << settings.value(QStringLiteral("alignmentMode")).toString();
-            const QString method = settings.value(QStringLiteral("registrationMethod")).toString();
-            if (method.trimmed().compare(QStringLiteral("phase_correlation"), Qt::CaseInsensitive) == 0)
-            {
-                transform << QStringLiteral("Phase Correlation");
-            }
-            else if (method.trimmed().compare(QStringLiteral("comet_tracking"), Qt::CaseInsensitive) == 0 ||
-                     method.trimmed().compare(QStringLiteral("comet tracking"), Qt::CaseInsensitive) == 0)
-            {
-                transform << QStringLiteral("Comet Tracking");
-            }
-            else if (method.trimmed().compare(QStringLiteral("manual_points"), Qt::CaseInsensitive) == 0 ||
-                     method.trimmed().compare(QStringLiteral("manual points"), Qt::CaseInsensitive) == 0)
-            {
-                transform << QStringLiteral("Manual Points");
-            }
-            else
-            {
-                transform << settings.value(QStringLiteral("transformation")).toString();
-            }
-            interpolation << settings.value(QStringLiteral("interpolation")).toString();
-            cfa_pattern << settings.value(QStringLiteral("cfaPattern")).toString();
-            debayer << settings.value(QStringLiteral("debayerMethod")).toString();
-        }
-
-        bool anyCfa = false;
-        for (const auto& v : cfa_pattern)
-        {
-            if (!v.trimmed().isEmpty())
-            {
-                anyCfa = true;
-                break;
-            }
-        }
-
-        if (!anyCfa)
-        {
-            lines << QStringLiteral("Registration: %1 groups | Align: %2 | Transform: %3 | Interp: %4")
-                         .arg(reg_groups.size())
-                         .arg(summaryValueOrVaries(alignmentModes))
-                         .arg(summaryValueOrVaries(transform))
-                         .arg(summaryValueOrVaries(interpolation));
-        }
-        else
-        {
-            lines << QStringLiteral(
-                         "Registration: %1 groups | Align: %2 | Transform: %3 | Interp: %4 | CFA: %5 | Debayer: %6")
-                         .arg(reg_groups.size())
-                         .arg(summaryValueOrVaries(alignmentModes))
-                         .arg(summaryValueOrVaries(transform))
-                         .arg(summaryValueOrVaries(interpolation))
-                         .arg(summaryValueOrVaries(cfa_pattern))
-                         .arg(summaryValueOrVaries(debayer));
-        }
-    }
-
-    const QJsonArray int_groups = manifest.value(QStringLiteral("integrationGroups")).toArray();
-    if (int_groups.isEmpty())
-    {
-        lines << QStringLiteral("Stacking: none");
-    }
-    else
-    {
-        QStringList stack_method;
-        QStringList rejection;
-        QStringList sigma_low;
-        QStringList sigma_high;
-        QStringList weighting;
-        QStringList star_scale;
-        QStringList alpha;
-        QStringList min_floor;
-        QStringList norm_mode;
-        QStringList global_norm_method;
-        QStringList scale_estimator;
-        QStringList local_grid;
-        QStringList local_ref;
-        QStringList local_scale;
-        QStringList drizzle;
-        QStringList drizzle_details;
-        for (const auto& v : int_groups)
-        {
-            const QJsonObject stacking = v.toObject().value(QStringLiteral("stacking")).toObject();
-            const QString stackMethod = stacking.value(QStringLiteral("stackMethod")).toString();
-            stack_method << stackMethod;
-
-            if (isAverageStackMethod(stackMethod))
-            {
-                rejection << stacking.value(QStringLiteral("rejectionMethod")).toString();
-                sigma_low << formatFloatCompact(stacking.value(QStringLiteral("sigmaLow")).toDouble(), 2);
-                sigma_high << formatFloatCompact(stacking.value(QStringLiteral("sigmaHigh")).toDouble(), 2);
-            }
-
-            const QString weightingMode = stacking.value(QStringLiteral("weighting")).toString();
-            weighting << (isWeightingEnabled(weightingMode) ? weightingMode : QStringLiteral("Off"));
-            star_scale << stacking.value(QStringLiteral("starCountScaling")).toString();
-            alpha << formatFloatCompact(stacking.value(QStringLiteral("exponentialAlpha")).toDouble(), 2);
-            min_floor << formatFloatCompact(stacking.value(QStringLiteral("minWeightFloor")).toDouble(), 2);
-
-            norm_mode << normalizationModeLabel(stacking.value(QStringLiteral("normalizationMode")).toInt());
-            global_norm_method << globalNormalizationMethodLabel(
-                stacking.value(QStringLiteral("globalNormalizationMethod")).toInt());
-            scale_estimator << scaleEstimatorLabel(stacking.value(QStringLiteral("scaleEstimator")).toInt());
-
-            const QJsonObject local_obj = stacking.value(QStringLiteral("localNormalization")).toObject();
-            local_grid << QString::number(local_obj.value(QStringLiteral("gridSize")).toInt());
-            local_ref << local_obj.value(QStringLiteral("referenceStrategy")).toString();
-            local_scale << boolLabel(local_obj.value(QStringLiteral("localScaleEnabled")).toBool(),
-                                     QStringLiteral("On"), QStringLiteral("Off"));
-
-            const QJsonObject drizzle_obj = stacking.value(QStringLiteral("drizzle")).toObject();
-            const bool drizzleEnabled = drizzle_obj.value(QStringLiteral("enabled")).toBool();
-            drizzle << boolLabel(drizzleEnabled, QStringLiteral("On"), QStringLiteral("Off"));
-            if (drizzleEnabled)
-            {
-                drizzle_details
-                    << QStringLiteral("%1x, pf=%2, %3")
-                           .arg(formatFloatCompact(drizzle_obj.value(QStringLiteral("scale")).toDouble(), 2))
-                           .arg(formatFloatCompact(drizzle_obj.value(QStringLiteral("pixelFraction")).toDouble(), 2))
-                           .arg(drizzle_obj.value(QStringLiteral("kernel")).toString());
-            }
-            else
-            {
-                drizzle_details << QStringLiteral("-");
-            }
-        }
-
-        const QString methodSummary = summaryValueOrVaries(stack_method);
-        const bool showRejection = !rejection.isEmpty();
-
-        QString stackingLine = QStringLiteral("Stacking: %1 groups | Method: %2 | Normalization: %3 | Drizzle: %4")
-                                   .arg(int_groups.size())
-                                   .arg(methodSummary)
-                                   .arg(summaryValueOrVaries(norm_mode))
-                                   .arg(summaryValueOrVaries(drizzle));
-
-        if (showRejection)
-        {
-            stackingLine += QStringLiteral(" | Rejection(avg): %1 (%2/%3)")
-                                .arg(summaryValueOrVaries(rejection))
-                                .arg(summaryValueOrVaries(sigma_low))
-                                .arg(summaryValueOrVaries(sigma_high));
-        }
-
-        lines << stackingLine;
-
-        QStringList detailParts;
-        detailParts << QStringLiteral("Weighting: %1").arg(summaryValueOrVaries(weighting));
-        if (isWeightingEnabled(summaryValueOrVaries(weighting)))
-        {
-            const QString sc = summaryValueOrVaries(star_scale);
-            if (!sc.trimmed().isEmpty())
-            {
-                detailParts << QStringLiteral("StarScale: %1").arg(sc);
-            }
-            detailParts << QStringLiteral("Alpha: %1").arg(summaryValueOrVaries(alpha));
-            detailParts << QStringLiteral("Floor: %1").arg(summaryValueOrVaries(min_floor));
-        }
-
-        const QString norm = summaryValueOrVaries(norm_mode);
-        if (norm == QStringLiteral("Global"))
-        {
-            detailParts << QStringLiteral("GlobalNorm: %1").arg(summaryValueOrVaries(global_norm_method));
-            detailParts << QStringLiteral("ScaleEst: %1").arg(summaryValueOrVaries(scale_estimator));
-        }
-        else if (norm == QStringLiteral("Local"))
-        {
-            detailParts << QStringLiteral("LocalNorm: grid=%1, ref=%2, localScale=%3")
-                               .arg(summaryValueOrVaries(local_grid))
-                               .arg(summaryValueOrVaries(local_ref))
-                               .arg(summaryValueOrVaries(local_scale));
-            detailParts << QStringLiteral("GlobalOnTop: Additive With Scaling");
-            detailParts << QStringLiteral("ScaleEst: %1").arg(summaryValueOrVaries(scale_estimator));
-        }
-
-        if (summaryValueOrVaries(drizzle) == QStringLiteral("On"))
-        {
-            detailParts << QStringLiteral("Drizzle: %1").arg(summaryValueOrVaries(drizzle_details));
-        }
-
-        if (!detailParts.isEmpty())
-        {
-            lines << detailParts.join(QStringLiteral(" | "));
-        }
-    }
-
-    return lines.join(QStringLiteral("\n"));
-}
-
-QString buildRunSummaryLine(const QJsonObject& manifest)
-{
-    const QJsonArray int_groups = manifest.value(QStringLiteral("integrationGroups")).toArray();
-    if (int_groups.isEmpty())
-    {
-        return QString();
-    }
-
-    QStringList stack_method;
-    QStringList rejection;
-    QStringList sigma_low;
-    QStringList sigma_high;
-    QStringList weighting;
-    QStringList alpha;
-    QStringList min_floor;
-    QStringList norm_mode;
-    QStringList drizzle;
-    QStringList drizzle_compact;
-
-    for (const auto& v : int_groups)
-    {
-        const QJsonObject stacking = v.toObject().value(QStringLiteral("stacking")).toObject();
-        const QString stackMethod = stacking.value(QStringLiteral("stackMethod")).toString();
-        stack_method << stackMethod;
-
-        if (isAverageStackMethod(stackMethod))
-        {
-            rejection << stacking.value(QStringLiteral("rejectionMethod")).toString();
-            sigma_low << formatFloatCompact(stacking.value(QStringLiteral("sigmaLow")).toDouble(), 2);
-            sigma_high << formatFloatCompact(stacking.value(QStringLiteral("sigmaHigh")).toDouble(), 2);
-        }
-
-        const QString weightingMode = stacking.value(QStringLiteral("weighting")).toString();
-        weighting << (isWeightingEnabled(weightingMode) ? weightingMode : QStringLiteral("Off"));
-        alpha << formatFloatCompact(stacking.value(QStringLiteral("exponentialAlpha")).toDouble(), 2);
-        min_floor << formatFloatCompact(stacking.value(QStringLiteral("minWeightFloor")).toDouble(), 2);
-        norm_mode << normalizationModeLabel(stacking.value(QStringLiteral("normalizationMode")).toInt());
-
-        const QJsonObject drizzle_obj = stacking.value(QStringLiteral("drizzle")).toObject();
-        const bool drizzleEnabled = drizzle_obj.value(QStringLiteral("enabled")).toBool();
-        drizzle << boolLabel(drizzleEnabled, QStringLiteral("On"), QStringLiteral("Off"));
-        if (drizzleEnabled)
-        {
-            drizzle_compact << QStringLiteral("%1x,pf%2")
-                                   .arg(formatFloatCompact(drizzle_obj.value(QStringLiteral("scale")).toDouble(), 2))
-                                   .arg(formatFloatCompact(
-                                       drizzle_obj.value(QStringLiteral("pixelFraction")).toDouble(), 2));
-        }
-    }
-
-    const QString methodSummary = summaryValueOrVaries(stack_method);
-    const bool showRejection = !rejection.isEmpty();
-
-    QStringList parts;
-    parts << QStringLiteral("Stack: %1").arg(methodSummary);
-    if (showRejection)
-    {
-        parts << QStringLiteral("Rej(avg): %1 (%2/%3)")
-                     .arg(summaryValueOrVaries(rejection))
-                     .arg(summaryValueOrVaries(sigma_low))
-                     .arg(summaryValueOrVaries(sigma_high));
-    }
-
-    const QString weightSummary = summaryValueOrVaries(weighting);
-    if (isWeightingEnabled(weightSummary))
-    {
-        parts << QStringLiteral("Weight: %1 (α=%2, floor=%3)")
-                     .arg(weightSummary)
-                     .arg(summaryValueOrVaries(alpha))
-                     .arg(summaryValueOrVaries(min_floor));
-    }
-    else
-    {
-        parts << QStringLiteral("Weight: Off");
-    }
-
-    parts << QStringLiteral("Norm: %1").arg(summaryValueOrVaries(norm_mode));
-
-    const QString drizzleSummary = summaryValueOrVaries(drizzle);
-    if (drizzleSummary == QStringLiteral("On"))
-    {
-        parts << QStringLiteral("Drizzle: On (%1)").arg(summaryValueOrVaries(drizzle_compact));
-    }
-    else
-    {
-        parts << QStringLiteral("Drizzle: Off");
-    }
-
-    return parts.join(QStringLiteral(" \u00B7 "));
-}
-
 QString formatDuration(double seconds)
 {
     if (seconds <= 0.0)
@@ -1075,51 +617,6 @@ QString formatDuration(double seconds)
         return SummaryTab::tr("%1m %2s").arg(minutes).arg(secs);
     }
     return SummaryTab::tr("%1s").arg(secs);
-}
-
-QString formatOutputBytes(qint64 bytes)
-{
-    if (bytes < 1024)
-        return QString::number(bytes) + " B";
-    double kb = bytes / 1024.0;
-    if (kb < 1024)
-        return QString::number(kb, 'f', 1) + " KB";
-    double mb = kb / 1024.0;
-    if (mb < 1024)
-        return QString::number(mb, 'f', 1) + " MB";
-    double gb = mb / 1024.0;
-    return QString::number(gb, 'f', 2) + " GB";
-}
-
-/// What the files a run makes from one light weigh. Every image the run writes holds 32-bit floats: calibrated, the
-/// light keeps its own channels; registered or stacked, it holds the demosaiced ones.
-struct LightOutputBytes
-{
-    qint64 calibrated = 0;
-    qint64 developed = 0;
-    /// Whether the import recorded no layout, so the light counted as a colour mosaic.
-    bool layoutAssumed = false;
-};
-
-LightOutputBytes lightOutputBytes(const FrameInfo& frame)
-{
-    constexpr qint64 kSampleBytes = 4;
-    const QSize dimensions = frame.metadata.dimensions();
-    if (dimensions.width() <= 0 || dimensions.height() <= 0)
-    {
-        // The probe read no size: the file's own size is the only figure left.
-        const QFileInfo info(frame.displayPath);
-        const qint64 fileBytes = info.exists() ? info.size() : 0;
-        return LightOutputBytes{.calibrated = fileBytes, .developed = fileBytes};
-    }
-    const qint64 plane = static_cast<qint64>(dimensions.width()) * dimensions.height() * kSampleBytes;
-    const std::optional<FrameSampleLayout> layout = frame.metadata.sampleLayout();
-    if (!layout.has_value())
-    {
-        // A project saved before the import recorded the layout: the heavier reading, a colour mosaic.
-        return LightOutputBytes{.calibrated = plane, .developed = plane * 3, .layoutAssumed = true};
-    }
-    return LightOutputBytes{.calibrated = plane * layout->channels, .developed = plane * layout->developedChannels()};
 }
 
 QString summarizeDirectories(const QStringList& dirs, int maxCount = 3)
@@ -1858,7 +1355,7 @@ public:
                              }
                          });
 
-        QObject::connect(historyDelegate, &WorkflowHistoryDelegate::logRequested, [this](const QModelIndex& index) {
+        QObject::connect(historyDelegate, &WorkflowHistoryDelegate::logRequested, [](const QModelIndex& index) {
             QString path = index.data(WorkflowHistoryModel::LogPathRole).toString();
             if (!path.isEmpty())
             {
@@ -2574,107 +2071,18 @@ public:
         const QStorageInfo storage(outputDir);
         const qint64 freeBytes = storage.isValid() ? static_cast<qint64>(storage.bytesAvailable()) : 0;
 
-        // What the run writes is read from each light's size and layout, not from its file: a raw file holds one
-        // mosaic plane of 12 or 16 bits, its calibrated copy that plane in 32-bit floats, and its registered copy
-        // three.
-        int includedLights = 0;
-        qint64 registeredLightBytes = 0;
-        // A stacked image or map is as large as the largest light, demosaiced.
-        qint64 largestLightBytes = 0;
-        bool anyLayoutAssumed = false;
-        const auto frames = model->lightFrames().frames();
-        for (const auto& frame : frames)
-        {
-            if (frame.excluded)
-            {
-                continue;
-            }
-            ++includedLights;
-            const LightOutputBytes bytes = lightOutputBytes(frame);
-            registeredLightBytes += bytes.developed;
-            largestLightBytes = (std::max)(largestLightBytes, bytes.developed);
-            anyLayoutAssumed = anyLayoutAssumed || bytes.layoutAssumed;
-        }
-
-        const auto& groupKeys = model->integrationGroups();
-        const int groupCount = (std::max<int>)(1, static_cast<int>(groupKeys.size()));
-
-        const auto& stackingSettings = model->stackingSettings(FrameType::Light);
-        // A group with no settings of its own runs with the defaults, as the manifest builds it.
-        const StackingSettings defaultSettings{};
-        bool anyDrizzle = false;
-        bool anyNonDrizzle = false;
-        int rejectionMapFiles = 0;
-        for (const auto& key : groupKeys)
-        {
-            const auto it = stackingSettings.find(key);
-            const StackingSettings& settings = it != stackingSettings.end() ? it->second : defaultSettings;
-            anyDrizzle = anyDrizzle || settings.drizzle.enabled;
-            anyNonDrizzle = anyNonDrizzle || !settings.drizzle.enabled;
-
-            if (settings.createRejectionMaps && isAverageStackMethod(settings.stackMethod))
-            {
-                rejectionMapFiles += settings.mergeRejectionMaps ? 1 : 2;
-            }
-        }
-
-        const qint64 stackedBytes = largestLightBytes * groupCount;
-        const qint64 rejectionBytes = largestLightBytes * rejectionMapFiles;
-
-        // Calculate calibrated frame count excluding pre-calibrated groups
-        const bool calibrationToDisk = (model->lightCalibrationCacheMode() == LightCalibrationCacheMode::Disk);
-        int calibratedLightCount = 0;
-        qint64 calibratedBytes = 0;
-        if (calibrationToDisk)
-        {
-            const auto& lightCalibSettings = model->lightCalibrationSettings();
-            for (const auto& group : model->lightGroups())
-            {
-                // Check if this group is pre-calibrated
-                auto calIt = lightCalibSettings.find(group.key);
-                const bool isPreCalibrated = (calIt != lightCalibSettings.end() && calIt->second.preCalibrated);
-
-                if (!isPreCalibrated)
-                {
-                    for (const auto& frame : group.frames)
-                    {
-                        if (!frame.excluded)
-                        {
-                            ++calibratedLightCount;
-                            calibratedBytes += lightOutputBytes(frame).calibrated;
-                        }
-                    }
-                }
-            }
-        }
-
-        const qint64 registeredBytes = anyNonDrizzle ? registeredLightBytes : 0;
-
-        qint64 drizzlePixmapBytes = 0;
-        if (anyDrizzle)
-        {
-            for (const auto& frame : frames)
-            {
-                if (frame.excluded)
-                {
-                    continue;
-                }
-
-                const QSize dims = frame.metadata.dimensions();
-                if (dims.width() <= 0 || dims.height() <= 0)
-                {
-                    continue;
-                }
-
-                const qint64 w = static_cast<qint64>(dims.width());
-                const qint64 h = static_cast<qint64>(dims.height());
-                // Pixmaps store x/y maps as 2 floats per pixel.
-                drizzlePixmapBytes += w * h * 8;
-            }
-        }
-
-        const qint64 estimatedBytes =
-            stackedBytes + rejectionBytes + calibratedBytes + registeredBytes + drizzlePixmapBytes;
+        // What the run would write, as the page's header says it too.
+        const ImageIntegration::IntegrationOutputEstimate estimate =
+            ImageIntegration::estimateIntegrationOutput(*model);
+        const int groupCount = estimate.groups;
+        const int rejectionMapFiles = estimate.rejectionMapFiles;
+        const int calibratedLightCount = estimate.calibratedLights;
+        const qint64 stackedBytes = estimate.stackedBytes;
+        const qint64 rejectionBytes = estimate.rejectionBytes;
+        const qint64 calibratedBytes = estimate.calibratedBytes;
+        const qint64 registeredBytes = estimate.registeredBytes;
+        const bool anyLayoutAssumed = estimate.layoutAssumed;
+        const qint64 estimatedBytes = estimate.total();
 
         const bool tight = (estimatedBytes > 0 && freeBytes > 0 && freeBytes < estimatedBytes);
 
@@ -2711,17 +2119,9 @@ public:
             if (registeredBytes > 0)
             {
                 tooltip += SummaryTab::tr("- Registered lights (%1): ~%2\n  %3\n")
-                               .arg(includedLights)
+                               .arg(estimate.registeredLights)
                                .arg(formatOutputBytes(registeredBytes))
                                .arg(QDir(outputDir).filePath(QStringLiteral("registered_lights")));
-            }
-            if (drizzlePixmapBytes > 0)
-            {
-                tooltip += SummaryTab::tr("- Drizzle pixmaps (%1): ~%2\n  %3\n")
-                               .arg(includedLights)
-                               .arg(formatOutputBytes(drizzlePixmapBytes))
-                               .arg(QDir(outputDir).filePath(
-                                   QStringLiteral(".afternight/image_integration/artifacts/drizzle/[group]/pixmaps")));
             }
 
             tooltip += QStringLiteral("\n");
@@ -2733,11 +2133,8 @@ public:
                 tooltip += SummaryTab::tr("- Lights whose color layout was not recorded count as color mosaics; add "
                                           "them again for an exact figure.\n");
             }
-            if (drizzlePixmapBytes > 0)
-            {
-                tooltip +=
-                    SummaryTab::tr("- Drizzle pixmaps are estimated from frame dimensions (2 floats per pixel).\n");
-            }
+            tooltip += SummaryTab::tr("- Registered lights are written for the groups that keep them; a group that is "
+                                      "drizzled, or that discards them after stacking, writes none.\n");
         }
         ui.lblResourceStatus->setToolTip(tooltip.trimmed());
 

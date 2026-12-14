@@ -6,13 +6,20 @@
 #include "ImageSelectorTooltipBuilder.h"
 #include "ImageViewControl.h"
 #include "controls/IAppContext.h"
+#include "controls/ImageViewScrollArea.h"
+#include "controls/ProcessPageLayout.h"
+#include "controls/ViewChrome.h"
 #include "app/AppContextHelpers.h"
 #include "app/ProcessRegistry.h"
 #include "session/IEngineSessionProvider.h"
+#include "widgets/ImageViewWidget.h"
 
 #include <AfterNightEngine/Core/ErrorCode.h>
 
 #include <QCloseEvent>
+#include <QDialogButtonBox>
+#include <QEvent>
+#include <QTimer>
 #include <QVariant>
 
 #include <vector>
@@ -54,6 +61,103 @@ private:
     bool m_writesEverySample = false;
 };
 
+/// Keeps a mirror page's view fitted to the canvas - when it is first shown, when it shows an image of another size and
+/// whenever the canvas is resized - until the person zooms it.
+class MirrorFit final : public QObject, public ImageViewControlListener
+{
+public:
+    explicit MirrorFit(ImageViewControl& mirror)
+        : QObject(&mirror), ImageViewControlListener(&mirror), m_mirror(&mirror)
+    {
+        if (mirror.getScrollArea() != nullptr && mirror.getScrollArea()->viewport() != nullptr)
+        {
+            mirror.getScrollArea()->viewport()->installEventFilter(this);
+        }
+    }
+
+    /// The image shown changed: fitted again when it is another size and the person has not zoomed.
+    void shown()
+    {
+        const ImageViewWidget* widget = m_mirror->getViewWidget();
+        const QSize size = widget != nullptr ? widget->imageSize() : QSize();
+        if (size != m_size)
+        {
+            m_size = size;
+            queueFit();
+        }
+    }
+
+    void onImageViewScaled(ImageViewControl* /*ctrl*/) override
+    {
+        if (!m_fitting)
+        {
+            m_fitted = false;
+        }
+    }
+
+protected:
+    bool eventFilter(QObject* watched, QEvent* event) override
+    {
+        if (m_fitted && (event->type() == QEvent::Resize || event->type() == QEvent::Show))
+        {
+            queueFit();
+        }
+        return QObject::eventFilter(watched, event);
+    }
+
+private:
+    /// Fits once the layout the event belongs to has settled.
+    void queueFit()
+    {
+        QTimer::singleShot(0, this, [this]() { fitNow(); });
+    }
+
+    void fitNow()
+    {
+        if (!m_fitted || !m_mirror->hasImage() || !m_mirror->isVisible())
+        {
+            return;
+        }
+        m_fitting = true;
+        m_mirror->fitToWindow();
+        m_fitting = false;
+    }
+
+    ImageViewControl* m_mirror;
+    QSize m_size;
+    bool m_fitted = true;
+    bool m_fitting = false;
+};
+
+/// The button box a process window lays its buttons in: of the boxes it holds, the one nearest the window that holds a
+/// standard button a page's footer shows.
+[[nodiscard]] QDialogButtonBox* processButtonBox(const QWidget& process)
+{
+    QDialogButtonBox* nearest = nullptr;
+    int nearestDepth = 0;
+    for (QDialogButtonBox* box : process.findChildren<QDialogButtonBox*>())
+    {
+        const bool holdsOne =
+            box->button(QDialogButtonBox::Apply) != nullptr || box->button(QDialogButtonBox::Ok) != nullptr ||
+            box->button(QDialogButtonBox::Close) != nullptr || box->button(QDialogButtonBox::Cancel) != nullptr;
+        if (!holdsOne)
+        {
+            continue;
+        }
+        int depth = 0;
+        for (const QWidget* at = box; at != nullptr && at != &process; at = at->parentWidget())
+        {
+            ++depth;
+        }
+        if (nearest == nullptr || depth < nearestDepth)
+        {
+            nearest = box;
+            nearestDepth = depth;
+        }
+    }
+    return nearest;
+}
+
 } // namespace
 
 struct ImageProcessControl::Impl
@@ -61,6 +165,9 @@ struct ImageProcessControl::Impl
     explicit Impl(const std::string& processName) : m_ProcessName(processName) {}
 
     std::string m_ProcessName;
+
+    /// The name a history step gives the process, when it states one other than its name.
+    std::string m_HistoryStepName;
 
     std::atomic_bool m_ExecutionInProgress = false;
     std::atomic_bool m_ProcessCloseRequested = false;
@@ -87,6 +194,27 @@ struct ImageProcessControl::Impl
 
     /// Whether the target view let the process go because it is closing.
     bool m_DetachedFromView = false;
+
+    /// A mirror page's view of the target, and what keeps it fitted; null while the process is a window.
+    QPointer<ImageViewControl> m_Mirror;
+    MirrorFit* m_MirrorFit = nullptr;
+
+    /// The stop of the run that took one last (`beginRunStop`), and whether one did.
+    std::stop_source m_RunStop;
+    bool m_RunStopTaken = false;
+
+    /// Requests the stop of the run that took one last; nothing when none did. A run that shows no progress window
+    /// has no other stop: the window's token and a progress window's Cancel do not reach it.
+    void stopOwnRun() noexcept
+    {
+        if (m_RunStopTaken)
+        {
+            (void)m_RunStop.request_stop();
+        }
+    }
+
+    /// The images the process still needs, by their names in its controls.
+    QStringList m_MissingInputs;
 };
 
 ImageProcessControl::ImageProcessControl(ImageViewControl* control, const std::string& name)
@@ -105,6 +233,156 @@ ImageProcessControl::ImageProcessControl(ImageViewControl* control, const std::s
     if (control)
     {
         control->attachProcess(*this);
+    }
+    notifyTargetChanged(control);
+}
+
+ImageViewControl* ImageProcessControl::processTarget() const
+{
+    return m_image_view_control;
+}
+
+ImageViewControl* ImageProcessControl::interactionView() const
+{
+    if (m_image_view_control == nullptr)
+    {
+        return nullptr;
+    }
+    return m_impl->m_Mirror ? m_impl->m_Mirror.data() : m_image_view_control;
+}
+
+std::unique_ptr<an::ui::ProcessPageLayout> ImageProcessControl::makePageLayout()
+{
+    if (processSurface() == an::ui::ProcessSurface::FullPage)
+    {
+        return TopLevelProcessBaseControl::makePageLayout();
+    }
+    return makeMirrorPageLayout(false);
+}
+
+std::unique_ptr<an::ui::ProcessPageLayout> ImageProcessControl::makeMirrorPageLayout(const bool controlsFillTheBody)
+{
+    if (processSurface() != an::ui::ProcessSurface::MirrorPage || layout() == nullptr)
+    {
+        return nullptr;
+    }
+    const an::ui::ProcessStandardParts parts{.mainLayout = layout(),
+                                             .previewLayout = nullptr,
+                                             .previewCheckbox = nullptr,
+                                             .buttonBox = processButtonBox(*this),
+                                             .targetSelector = m_UiListOfSupportedViewControls,
+                                             .channelSelector = m_UiListOfSupportedChannels};
+    an::ui::ProcessPageLayout::Description description;
+    description.title = QString::fromUtf8(getProcessName());
+    description.description = property("anProcessDescription").toString();
+    description.columnWidth = processColumnWidth();
+    description.settingsKey = QStringLiteral("%1#page").arg(description.title);
+    description.hasPreview = false;
+    description.controlsFillTheBody = controlsFillTheBody;
+    return std::make_unique<an::ui::ProcessPageLayout>(*this, parts, std::move(description));
+}
+
+std::stop_token ImageProcessControl::beginRunStop()
+{
+    m_impl->m_RunStop = std::stop_source();
+    m_impl->m_RunStopTaken = true;
+    return m_impl->m_RunStop.get_token();
+}
+
+bool ImageProcessControl::cancelRun()
+{
+    if (!runState().running() || !m_impl->m_RunStopTaken)
+    {
+        return false;
+    }
+    return m_impl->m_RunStop.request_stop();
+}
+
+const QStringList& ImageProcessControl::missingInputs() const
+{
+    return m_impl->m_MissingInputs;
+}
+
+void ImageProcessControl::setMissingInputs(QStringList inputs)
+{
+    if (inputs == m_impl->m_MissingInputs)
+    {
+        return;
+    }
+    m_impl->m_MissingInputs = std::move(inputs);
+    if (an::ui::ProcessPageLayout* const page = pageLayout())
+    {
+        page->setMissingInputs(m_impl->m_MissingInputs);
+    }
+}
+
+void ImageProcessControl::pageLayoutMade()
+{
+    an::ui::ProcessPageLayout* const page = pageLayout();
+    if (page != nullptr)
+    {
+        page->setMissingInputs(m_impl->m_MissingInputs);
+    }
+    if (page == nullptr || processSurface() != an::ui::ProcessSurface::MirrorPage || m_impl->m_Mirror)
+    {
+        return;
+    }
+    // The canvas shows the target in a view of its own, whose toolbar floats over the canvas, outside the view.
+    auto* mirror = new ImageViewControl(page->canvas());
+    mirror->setObjectName(QStringLiteral("pageMirrorView"));
+    mirror->setChromeMode(an::ui::ViewChromeMode::External);
+    mirror->initialize(getWindowTitle(), ViewControlMode::st_preview);
+    mirror->setUniqueName(getWindowTitle());
+    m_impl->m_Mirror = mirror;
+    m_impl->m_MirrorFit = new MirrorFit(*mirror);
+    page->setCanvasView(mirror);
+    showTargetInMirror(true);
+    interactionViewChanged(m_image_view_control, mirror);
+}
+
+void ImageProcessControl::showTargetInMirror(const bool asTheTargetShowsIt)
+{
+    ImageViewControl* const mirror = m_impl->m_Mirror.data();
+    if (mirror == nullptr)
+    {
+        return;
+    }
+    ImageViewControl* const target = m_image_view_control;
+    std::shared_ptr<const an::consumer::ImageAsset> asset =
+        target != nullptr && target->hasImage() ? target->document().asset() : nullptr;
+    if (asset == nullptr)
+    {
+        if (mirror->hasImage())
+        {
+            mirror->clear();
+        }
+        return;
+    }
+    if (!mirror->hasImage() || mirror->document().asset() != asset)
+    {
+        // The target's own image, shared: never copied, and never written through the mirror's document.
+        an::Result<an::ui::ImageDocument> shared = an::ui::ImageDocument::share(
+            std::move(asset), an::ui::DocumentNames{.displayName = QString::fromUtf8(target->getUniqueName())});
+        if (!shared.hasValue())
+        {
+            LOG_WARNING("'{}': the page cannot show its target: {}", m_ProcessName, shared.status().message());
+            mirror->clear();
+            return;
+        }
+        mirror->setDocument(std::move(*shared));
+    }
+    if (asTheTargetShowsIt)
+    {
+        if (ImageViewWidget* const widget = mirror->getViewWidget())
+        {
+            widget->setAutostretchSettings(target->getAutostretchSettings(), false);
+        }
+        mirror->setViewMode(target->isAutoStretchEnabled() ? ImageViewMode::AUTOSTRETCH_MODE
+                                                           : ImageViewMode::LINEAR_MODE);
+    }
+    if (m_impl->m_MirrorFit != nullptr)
+    {
+        m_impl->m_MirrorFit->shown();
     }
 }
 
@@ -131,7 +409,27 @@ void ImageProcessControl::changeTargetViewControl(ImageViewControl* control)
 
     updateWindowTitle();
 
+    // A mirror page shows the new target before the process reads it, so what the process draws lies on its image.
+    showTargetInMirror(true);
+
+    notifyTargetChanged(m_image_view_control);
+
     onViewControlChanged(old, m_image_view_control);
+}
+
+void ImageProcessControl::releaseTargetViewControl()
+{
+    if (m_image_view_control == nullptr)
+    {
+        return;
+    }
+    m_image_view_control->detachProcess(*this);
+    ImageViewControl* const old = m_image_view_control;
+    setViewControl(nullptr);
+    updateWindowTitle();
+    showTargetInMirror(false);
+    notifyTargetChanged(nullptr);
+    onViewControlChanged(old, nullptr);
 }
 
 void ImageProcessControl::onImageRenamed(ImageViewControl* ctrl)
@@ -141,6 +439,10 @@ void ImageProcessControl::onImageRenamed(ImageViewControl* ctrl)
 
 void ImageProcessControl::onImageLoaded(ImageViewControl* ctrl)
 {
+    if (ctrl == m_image_view_control)
+    {
+        showTargetInMirror(false);
+    }
     if (m_SupportPerChannelProcessing && ctrl == m_image_view_control)
     {
         refreshListOfSupportedChannels();
@@ -151,18 +453,12 @@ void ImageProcessControl::onImageUpdated(ImageViewControl* ctrl)
 {
     if (ctrl == m_image_view_control)
     {
+        // A mirror page follows each edit of its target: it shows the image the target holds now.
+        showTargetInMirror(false);
+
         if (m_SupportTargetViewControlSelection && !isViewControlSupported(m_image_view_control))
         {
-            auto stdtitle = fmt::format("{}", getProcessName());
-            auto stdmsg = fmt::format("The target image '{}' has changed and isn't supported by this process any more. "
-                                      "The process will be closed.",
-                                      ctrl->getUniqueName());
-
-            if (auto* dialogService = process_utils::currentDialogService())
-            {
-                dialogService->notifyWarnMessage(this, QString::fromUtf8(stdtitle), QString::fromUtf8(stdmsg));
-            }
-            close();
+            closeForUnsupportedTarget(*ctrl);
         }
 
         if (m_SupportPerChannelProcessing)
@@ -174,23 +470,27 @@ void ImageProcessControl::onImageUpdated(ImageViewControl* ctrl)
 
 void ImageProcessControl::onViewControlChanged(ImageViewControl* oldCtrl, ImageViewControl* newCtrl)
 {
-    if (m_SupportTargetViewControlSelection && !isViewControlSupported(newCtrl))
+    if (m_SupportTargetViewControlSelection && newCtrl != nullptr && !isViewControlSupported(newCtrl))
     {
-        auto stdtitle = fmt::format("{}", getProcessName());
-        auto stdmsg = fmt::format("The target image '{}' has changed and isn't supported by this process any more. The "
-                                  "process will be closed.",
-                                  newCtrl->getUniqueName());
-        if (auto* dialogService = process_utils::currentDialogService())
-        {
-            dialogService->notifyWarnMessage(this, QString::fromUtf8(stdtitle), QString::fromUtf8(stdmsg));
-        }
-        close();
+        closeForUnsupportedTarget(*newCtrl);
     }
 
     if (m_SupportPerChannelProcessing)
     {
         refreshListOfSupportedChannels();
     }
+}
+
+void ImageProcessControl::closeForUnsupportedTarget(const ImageViewControl& target)
+{
+    const std::string message = fmt::format(
+        "The target image '{}' has changed and isn't supported by this process any more. The process will be closed.",
+        target.getUniqueName());
+    if (auto* dialogService = process_utils::currentDialogService())
+    {
+        dialogService->notifyWarnMessage(this, QString::fromUtf8(getProcessName()), QString::fromUtf8(message));
+    }
+    close();
 }
 
 void ImageProcessControl::onImageViewControlDestroyed(ImageViewControl* ctrl)
@@ -212,6 +512,8 @@ void ImageProcessControl::onImageViewControlDestroyed(ImageViewControl* ctrl)
         }
 
         m_image_view_control = nullptr;
+        showTargetInMirror(false);
+        notifyTargetChanged(nullptr);
         close();
     }
 }
@@ -361,6 +663,16 @@ std::string ImageProcessControl::getProcessName() const
     return m_ProcessName;
 }
 
+std::string ImageProcessControl::historyStepName() const
+{
+    return m_impl->m_HistoryStepName.empty() ? m_ProcessName : m_impl->m_HistoryStepName;
+}
+
+void ImageProcessControl::setHistoryStepName(std::string name)
+{
+    m_impl->m_HistoryStepName = std::move(name);
+}
+
 an::ChannelScope ImageProcessControl::selectedChannelScope() const
 {
     if (!m_UiListOfSupportedChannels || m_UiListOfSupportedChannels->count() == 0)
@@ -424,6 +736,7 @@ void ImageProcessControl::onStopWorkInFlight()
 {
     m_ProcessCloseRequested = true;
     cancelCurrentProgressDialog();
+    m_impl->stopOwnRun();
 }
 
 void ImageProcessControl::whenRunIdle(std::function<void()> continuation)
@@ -444,17 +757,43 @@ void ImageProcessControl::closeEvent(QCloseEvent* event)
 {
     m_ProcessCloseRequested = true;
     cancelCurrentProgressDialog();
+    // A process arranged as a page is not closed by a person while it runs - its Close is refused then - so a close
+    // that comes during its run is its target's or the application's going, and nothing the run ends with can be
+    // shown: the run is stopped. A window of its own that a person closes over a run with no progress window lets
+    // that run land and shows it, as it always did.
+    if (hasPageLayout())
+    {
+        m_impl->stopOwnRun();
+    }
     if (m_impl->m_RunsInFlight > 0)
     {
-        // Nothing waits on the GUI thread: the window goes out of sight and closes when its last run has landed.
+        // Nothing waits on the GUI thread: the window goes out of sight and closes when its last run has landed. It
+        // stays alive meanwhile, since the work on its way reads it.
         m_impl->m_CloseDeferred = true;
         setEnabled(false);
         hide();
+        if (hasPageLayout())
+        {
+            // A page's task goes now - its page and its rail item with it - and its image takes the process again at
+            // once: the process lets the image go. It stays among the open processes, which the exit ends before the
+            // session. Its run was stopped above, and nothing it lands with is shown.
+            if (m_image_view_control && !m_impl->m_DetachedFromView)
+            {
+                m_image_view_control->detachProcess(*this);
+                m_impl->m_DetachedFromView = true;
+            }
+            notifyClosesOutOfSight();
+        }
         event->ignore();
         return;
     }
 
     TopLevelProcessBaseControl::closeEvent(event);
+    if (event->isAccepted() && m_impl->m_Mirror && m_impl->m_Mirror->hasImage())
+    {
+        // A closed task holds nothing of its target: its page's view lets the target's image go.
+        m_impl->m_Mirror->clear();
+    }
 }
 
 std::string ImageProcessControl::getWindowTitle() const
@@ -471,6 +810,11 @@ void ImageProcessControl::updateWindowTitle()
 void ImageProcessControl::notifyErrorMessage(const QString& title, const QString& text)
 {
     showProcessMessage(title, text, ProcessMessageTone::Error);
+    // A page says it in its banner and opens no dialog over the main window.
+    if (hasPageLayout())
+    {
+        return;
+    }
     if (auto* dialogService = process_utils::currentDialogService())
     {
         dialogService->notifyErrorMessage(nullptr, title, text);
@@ -485,6 +829,11 @@ void ImageProcessControl::notifyErrorMessageAsync(const QString& title, const QS
 void ImageProcessControl::notifyWarnMessage(const QString& title, const QString& text)
 {
     showProcessMessage(title, text, ProcessMessageTone::Warning);
+    // A page says it in its banner and opens no dialog over the main window.
+    if (hasPageLayout())
+    {
+        return;
+    }
     if (auto* dialogService = process_utils::currentDialogService())
     {
         dialogService->notifyWarnMessage(nullptr, title, text);
@@ -499,6 +848,11 @@ void ImageProcessControl::notifyWarnMessageAsync(const QString& title, const QSt
 void ImageProcessControl::notifyInfoMessage(const QString& title, const QString& text)
 {
     showProcessMessage(title, text, ProcessMessageTone::Info);
+    // A page says it in its banner and opens no dialog over the main window.
+    if (hasPageLayout())
+    {
+        return;
+    }
     if (auto* dialogService = process_utils::currentDialogService())
     {
         dialogService->notifyInfoMessage(nullptr, title, text);
@@ -823,6 +1177,59 @@ void ImageProcessControl::endRun()
     if (m_impl->m_RunsInFlight == 0 && m_impl->m_CloseDeferred)
     {
         m_impl->m_CloseDeferred = false;
+        // The close ends as one with nothing on its way does: a window kept past it is not left disabled.
+        setEnabled(true);
         close();
     }
 }
+
+namespace an::ui
+{
+ExecutionObserver withRunProgress(ExecutionObserver observer, TopLevelProcessBaseControl* process)
+{
+    if (process == nullptr)
+    {
+        return observer;
+    }
+    if (observer.receiver.isNull())
+    {
+        observer.receiver = process;
+    }
+    QPointer<TopLevelProcessBaseControl> guard(process);
+    observer.progress = [shown = std::move(observer.progress), guard](const ExecutionProgress& report) {
+        if (shown)
+        {
+            shown(report);
+        }
+        if (guard && report.total > 0u)
+        {
+            guard->reportRunProgress(static_cast<double>(report.completed) / static_cast<double>(report.total));
+        }
+    };
+    return observer;
+}
+
+ExecutionObserver withFrameProgress(ExecutionObserver observer, TopLevelProcessBaseControl* process)
+{
+    if (process == nullptr)
+    {
+        return observer;
+    }
+    if (observer.receiver.isNull())
+    {
+        observer.receiver = process;
+    }
+    QPointer<TopLevelProcessBaseControl> guard(process);
+    observer.progress = [shown = std::move(observer.progress), guard](const ExecutionProgress& report) {
+        if (shown)
+        {
+            shown(report);
+        }
+        if (guard && report.total > 0u)
+        {
+            guard->reportFrameProgress(static_cast<double>(report.completed) / static_cast<double>(report.total));
+        }
+    };
+    return observer;
+}
+} // namespace an::ui

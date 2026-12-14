@@ -37,9 +37,10 @@ are read from, what a complete page contains and how its media is handled.
 | `docs/user-guide/requirements.in` | The direct pins of the documentation toolchain. |
 | `docs/user-guide/requirements.txt` | The resolved lock, with hashes, generated from `requirements.in`. |
 | `docs/user-guide/requirements-capture.in`, `requirements-capture.txt` | Pillow, pinned and locked for the script that prepares a captured picture ([Media](#media)). Installed by hand by whoever captures, never in continuous integration. |
-| `docs/user-guide/SCREENSHOTS.md` | How a picture of a window is captured and prepared ([Media](#media)). |
+| `docs/user-guide/SCREENSHOTS.md` | How a picture of the application is captured and prepared ([Media](#media)). |
+| `docs/user-guide/captures/` | The recipes of the guide's pictures: a JSON file per group of pages, each picture with its page, the roles of the data it opens, what it shows and the capture script's options, and `roles.json`, what each role of data is ([Media](#media)). |
 | `docs/user-guide/docs/en/` | The English pages; `mkdocs.yml` names this directory `docs_dir`. |
-| `docs/user-guide/data/` | The guide's data: `stages.yml`, the stages of the pipeline that pages name ([Page metadata](#page-metadata)); `limits.yml`, the budgets of a page, and `vocabulary.yml`, the words a page does not use ([What a complete page contains](#what-a-complete-page-contains)); and `ui/`, the inventory of the controls every process window opens with, which a test of the application writes ([The windows' controls](#the-windows-controls)). |
+| `docs/user-guide/data/` | The guide's data: `stages.yml`, the stages of the pipeline that pages name ([Page metadata](#page-metadata)); `limits.yml`, the budgets of a page, and `vocabulary.yml`, the words a page does not use ([What a complete page contains](#what-a-complete-page-contains)); and `ui/`, the inventory of the controls every process window opens with, and `ui/shell/`, the inventory of the main window's own parts and the record of its menu bar, which tests of the application write ([The windows' controls](#the-windows-controls)). |
 | `docs/user-guide/hooks/` | The theme's MkDocs hooks - `guide_hooks.py` (the events, and the only file `mkdocs.yml` names), `guide_fences.py` (the `controls` and `figure` blocks), `guide_html.py` (the passes over each page's HTML) and `guide_search.py` (the search index) - and `guide_model.py`, the schema of the pages' front matter and the readers of the guide's data and navigation, which the hooks and `check_user_guide.py` share; their tests beside them. |
 | `docs/user-guide/hooks/fixtures/components/` | A small made-up guide that shows every page kind and component of the theme. The hooks' tests build it strictly, and it is the site to look at while changing the theme ([Components and blocks](#components-and-blocks)). |
 | `docs/user-guide/theme/` | The theme: `main.html`, `base.html`, `404.html`, a layout per page kind in `layouts/`, the shared parts in `partials/`, and under `assets/guide/` its CSS (`tokens.css` a copy of the website's), JavaScript, fonts and the vendored lunr. |
@@ -114,7 +115,7 @@ data_out: nonlinear
 | `stages` | Workflow; a tutorial that walks through part of the pipeline | The stages it spans, in pipeline order. |
 | `menu` | Process; any other page may state it | The menu path as the application shows it, with ` > ` between the levels, or a list of paths. |
 | `data_in`, `data_out` | Process | `linear`, `nonlinear`, `either` or `cfa`: the state the process expects, and the state its result is recorded in. Stated only where the page establishes it. |
-| `derived` | Process | `true` when the process's result is computed, in whole or in part, by another project's code, by a bundled upstream library such as G'MIC, or by an external tool or service, or needs licensed data. The page credits that work ([Naming other programs](#naming-other-programs)). |
+| `derived` | Process | `true` when the process's result is computed, in whole or in part, by another project's code or a bundled upstream library, or by an external tool or service, or needs licensed data. The page credits that work ([Naming other programs](#naming-other-programs)). |
 | `needs` | Tutorial, workflow | What it needs from outside AfterNight; an empty list when nothing. |
 | `destructive`, `preview`, `sequences`, `masks`, `external`, `glance` | Process | What the page's "At a glance" shows: whether Apply replaces the target (`true` or `false`), the preview (`real-time`, `static` or `none`), whether sequences are processed, what a mask does (`post-blend`, `modulates` or `none`), what the process needs from outside (`none` or a short phrase), and four texts - `enabled`, `inputs`, `outputs` and `state`. A process page states them all, and `derived` (rule R12). |
 | `controls_ignore` | Process | The window's controls the page leaves out on purpose, each as `{label, reason}`, with the `object` of the one control meant when the window has several of that label ([The windows' controls](#the-windows-controls)). |
@@ -129,11 +130,15 @@ data_out: nonlinear
   short description and a hue for each theme, readable at 4.5:1 or better on the backgrounds it is drawn on. A process
   page's stage is its own, not its menu category's: most noise reduction, StarNet and Star Mask work on linear data
   before the stretch, and their pages say so, so a stage per category would teach the wrong order.
-- **Menus.** `check_user_guide.py` reads the application's menus from `AfterNightAppUiBuilder.h` and its registered
-  actions from `ProcessRegistryBuiltins.cpp`. Every `menu` path a page states must exist. A path may name a submenu,
-  which covers every action under it, as the Non-Interactive Processes page names the submenus of immediate actions.
-  Every registered action, and every other action of the Process menu, must sit on some page's `menu`, so a process
-  cannot ship without a page.
+- **Menus.** `check_user_guide.py` reads the application's menus from the shell core's `MenuTree.cpp`, their labels
+  from `ActionCatalogue.cpp` and its registered actions from `ProcessRegistryBuiltins.cpp`, and the menu bar of the
+  main window as it is once built from the record `docs/user-guide/data/ui/shell/shell.menu-bar.json`, which holds
+  the entries the window adds to the menu tree - View > Command Palette..., View > Night, View > Density > Compact,
+  File > New Project..., Window > New Workspace and the rest ([The main window's own
+  controls](#the-main-windows-own-controls)). Every `menu` path a page states must exist in either. A path may name a
+  submenu, which covers every action under it, as the Non-Interactive Processes page names the submenus of immediate
+  actions. Every registered action, and every other action of the Process menu, must sit on some page's `menu`, so a
+  process cannot ship without a page.
 
 ## The guide's own theme
 
@@ -296,7 +301,7 @@ that is not beside it). It loads neither MathJax nor Mermaid, which are checked 
     lede: One or two sentences under the title.
     actions:                     # one to three; the first is the main one
       - {label: Run the quick start, page: getting-started/quick-start.md}
-    image: assets/images/interface/hero-screenshot.png   # with alt and caption, or none of the three
+    image: assets/images/interface/hero-screenshot.webp   # with alt and caption, or none of the three
     alt: What the picture shows.
     caption: Its caption.
   notice: A sentence the reader must not miss.
@@ -402,7 +407,10 @@ guide otherwise, as the home page opens.
   (`TopLevelProcessBaseControl::setHelpPath`). An entry point makes and shows its own window and hands nothing back,
   so the window is the process window shown after the launch that was not shown before it.
   `DialogOrchestrationCoordinator::openHelp` walks up from the widget with the keyboard focus to the nearest process
-  window that states a page (`an::ui::helpPathFor`). A path that is not a page inside the guide - one that climbs out
+  window that states a page (`an::ui::helpPathFor`). A process shown as a task is inside the main window, which
+  states the page of the task it shows while that task's page is current, so Help asked from the task's header, its
+  canvas or the window itself opens the process's page too (`TaskHelp.*` in `Test_ShellObservatory`). A path that is
+  not a page inside the guide - one that climbs out
   of it, an absolute one, an address - is not followed, and the home page opens (`an::ui::userGuidePage`).
 - **One F1.** A process window is a window of its own, and a shortcut of the main window's context is not heard
   there, so **Help > User Guide** has the application's shortcut context. Qt runs neither command when two shortcuts
@@ -411,15 +419,17 @@ guide otherwise, as the home page opens.
 - **Moving or renaming a page** changes its row in the same change. Rule R15 of `check_user_guide.py` reads the
   table from the source: every path is a page the guide has, every row is of a registered action, every registered
   action has a row or is a non-interactive operation, and the page a row names is one whose `menu` reaches the
-  action. `Test_AfterNightApp` holds the same of the descriptors the application registers, and
-  `Test_ProcessesShared` that every window a launch shows carries its descriptor's page.
+  action. `ProcessRegistry.InventoryMatchesTheRecord` in `Test_ShellObservatory` holds the page each descriptor the
+  application registers states to the record of the processes (`ProcessInventory.txt`), and `Test_ProcessesShared`
+  that every window a launch shows carries its descriptor's page.
 
 ## Sources of truth
 
 A page states what the product does, and each statement is read from the product, in this order:
 
 1. **Reachability and labels:** `src/AfterNightProcesses/app/ProcessRegistryBuiltins.cpp`,
-   `src/AfterNightControls/app/AfterNightAppUiBuilder.h`, `src/AfterNightControls/app/MenuActionManager.cpp`, the
+   `src/AfterNightShellCore/actions/MenuTree.cpp`, `ActionCatalogue.cpp` and `ProcessMenuModel.cpp` (the favourite,
+   recent and extensions' processes the process menus list), the Observatory shell's own actions (`src/AfterNightShellObservatory/ShellActions.cpp`), the
    action-state code and the registration of dialogs and pages - for Settings,
    `DialogOrchestrationCoordinator::openSettingsAt`.
 2. **Control behavior:** the process or control implementation, its UI builder, its parameter structs, settings keys
@@ -467,7 +477,7 @@ and each file lists the controls the window opens with, in the order a person me
 
   ```cmd
   set AFTERNIGHT_WRITE_UI_INVENTORY=<repository>\docs\user-guide\data\ui
-  bin\msvc\release\Test_ProcessesShared.exe --gtest_filter=ProcessUiInventoryTest.*
+  bin\clang-cl\release\Test_ProcessesShared.exe --gtest_filter=ProcessUiInventoryTest.*
   ```
 
   The files are generated and never edited by hand. They record no geometry and no font, so Windows and Linux
@@ -492,7 +502,7 @@ and each file lists the controls the window opens with, in the order a person me
   the image: the size a geometry tool starts from, the open images a combo lists. The number of threads a window
   offers follows the machine and is recorded the same way.
 - **`shared`** marks what every window has, which a process page leaves out: `rt-preview` is the histogram toolbar
-  of a real-time preview, which the Process windows page describes once; `process-window` is a window's own Apply,
+  of a real-time preview, which the Tasks page describes once; `process-window` is a window's own Apply,
   Reset and Close. The image view inside a window - the preview and its toolbar - is the image viewer and is not
   recorded: it is the same in every window, and how much of its toolbar shows depends on the window's width.
 - **What the inventory does not have:** a dialog one of the window's buttons opens, a window that is no registered
@@ -518,6 +528,42 @@ submenus, is not held to the windows that have pages of their own.
 
 **A new page's blocks start from the inventory.** The names, kinds, defaults, numbers and choices of a `controls`
 block are copied from the window's file, in the window's order; the writer adds what each control does.
+
+### The main window's own controls
+
+The main window has controls that belong to no process: the rail's places, the top bar's buttons, the layout icons,
+the floating toolbar of an image view, the history strip, the readout's cards, the status line and the chrome of a
+task's page. `docs/user-guide/data/ui/shell/` records them, a file a part (`shell.rail.json`), in the same form as a
+process window's record: each part's `window` is the title an interface page's block names it by - `Rail`, `Top bar`,
+`Layout icons`, `Floating toolbar`, `History strip`, `Readout`, `Status line`, `Task page` - and its controls are in the
+order a person meets them, each under the name assistive technology gives it.
+
+- **A test of the application writes the files, and fails when a part no longer matches its file.**
+  `ShellUiInventory.MatchesTheRecord` in `Test_ShellObservatory` starts the window, opens an image and a task as a
+  person does and walks each part. To write the records, run it with `AFTERNIGHT_WRITE_SHELL_INVENTORY` naming the
+  folder:
+
+  ```cmd
+  set AFTERNIGHT_WRITE_SHELL_INVENTORY=<repository>\docs\user-guide\data\ui\shell
+  bin\clang-cl\release\Test_ShellObservatory.exe --gtest_filter=ShellUiInventory.*
+  ```
+
+- **What it leaves out** follows what a person opened, not the part: the steps of the history strip, a task's item in
+  the rail, a slot of the floating toolbar that the view shown has not filled. What only follows the image - the
+  channel a view shows, the images the status line lists - is recorded as varying.
+- **Rule R14 holds the interface pages to it.** A `controls` block of an interface page whose `window` is a part's
+  title, or the title of a group in one (a readout card, "Task header"), is held to that part as a process page's block
+  is to its window. Every part is named by one interface page's block, and every control of it is listed there, or in
+  another interface page's block of it, or named in the page's `controls_ignore` with the reason.
+- **The menu bar is recorded beside the parts**, in `shell.menu-bar.json`, which the same case writes and holds: every
+  menu from the bar down, one a line, its path as a page's `menu` names it (`View > Density`) and its entries - its
+  actions and its submenus - by their texts as the menu shows them, mnemonics and shortcuts left out. It is the menu
+  tree and what the window adds to it as it is built: its own actions in the View, Window, File and Process menus,
+  which `MenuTree.cpp` does not hold. A menu whose entries follow what a person did - Open Recent, Favorite Processes,
+  Recent Processes - is recorded as varying, with no entries, and what an installed extension adds is left out. It is
+  no part, and no `controls` block names it: rule R4 accepts a page's `menu` path when the menu tree or this record has
+  it ([Page metadata](#page-metadata)), so a page about an entry only the window adds states its path, and a change to
+  the window's menus fails the case until the record is written again.
 
 ## Verifying in the application
 
@@ -666,23 +712,38 @@ written, links, credits and length.
 ## Media
 
 - **Format and size.** A picture is a WebP file at quality 90, or a PNG when that is smaller; a JPEG is accepted.
-  Its longest side is at most 1,600 px and it weighs at most 400 KB (`images` in `limits.yml`; rule R11). A
-  lossless PNG of a window with a sky image in it weighs from 400 KB to over 1 MB, and the same picture as WebP at
+  Its longest side is at most 1,600 px of the file and it weighs at most 400 KB (`images` in `limits.yml`; rule R11).
+  A lossless PNG of a window with a sky image in it weighs from 400 KB to over 1 MB, and the same picture as WebP at
   quality 90 between 130 and 280 KB.
+- **Density.** A window is captured at 150 % and its file states the density it was kept at (144 dots per inch, less
+  when it was scaled down to the longest side). A page lays a picture out at the density it states, so the window's
+  text stands as large on the page as on its own screen and a high-density screen draws every pixel; a picture is
+  never laid out larger than its file. Image data - a pair, a crop of a view - is captured at 100 %.
 - **Names.** A process page's window is `assets/images/processes/<group>/<page>.webp`; another page's is
   `assets/images/<section>/<page>.webp`; a second picture of a page is `<page>-<what>.webp`.
-- **The window.** The application runs in its dark theme at 100 % scale, in the `en_US` locale, with an isolated
-  profile (`AFTERNIGHT_TEST_STORAGE_ROOT`). A process window is captured at its default size, with the real-time
-  preview on, its title visible and the mouse outside it, cropped to the window's frame.
-- **The window at work.** A process page's opening picture shows the window in the state of the page's worked
-  example, not as it opens: a stretch at its defaults shows a black preview and a histogram that is one spike,
-  which tells a reader nothing of what the window is for. The caption names the settings, and the capture script
-  sets them (`-Set`).
+- **The window.** The application runs as a new profile starts it - the dark theme, the default preset, the Compact
+  density - drawn at 150 %, in the `en_US` locale, with an isolated profile (`AFTERNIGHT_TEST_STORAGE_ROOT`), its main
+  window 1440 x 900 at 100 %, the mouse outside it. A process opens as a task: a process page's picture is the task's
+  **column** - the readout of the preview, the controls, the footer - at its own width, in a window 980 px tall so that
+  it shows as much of itself as it can, with the real-time preview on; a full page (the integration processes) shows
+  the task whole. The rail and the top bar are in a picture only on a page about them; an interface page shows the
+  whole window, taken 1280 x 900, or the part it is about, and a dialog is its own window.
+- **Wide pictures.** A picture wider than a figure stands among the text (760 px) is a wide figure: its page leaves its
+  right rail for it - the table of contents and a process page's controls move under the left navigation - and a
+  tutorial shows it above its steps rather than beside them. A window's picture is wide; a column never is.
+- **The task at work.** A process page's opening picture shows the task in the state of the page's worked example,
+  not as it opens: a stretch at its defaults shows a black preview and a histogram that is one spike, which tells a
+  reader nothing of what the process is for. The caption names the settings, and the capture script sets them
+  (`-Set`).
 - **The tools.** `build/scripts/tools/capture_guide_screenshots.ps1` takes the picture that way from a deployed
   build, and `build/scripts/tools/optimize_guide_image.py` makes the capture fit the limits and prints its
   provenance row; [docs/user-guide/SCREENSHOTS.md](../user-guide/SCREENSHOTS.md) is the recipe. The capture script
   is committed because the harness that took the README's pictures lived in a scratch folder and was lost. Pillow,
   which the second script needs, is pinned in `docs/user-guide/requirements-capture.txt`.
+- **The recipes.** Every picture is a recipe in `docs/user-guide/captures/`, written with the page that shows it: its
+  page, the roles of the data it opens, what it shows and the script's options. The script runs the recipes of a group
+  of pages, or of the whole guide, into the docs folder, so that the guide's pictures can be taken again when the
+  window changes, and `-WhatIf` lists the pictures they make.
 - **The data** is the maintainer's own, or data the project may publish: a linear color master for the color, noise,
   stretch and finishing pages; a stretched copy of it for the finishing pages; the frame sets the workflows name
   for calibration, registration and stacking; a synthetic frame for a tool that needs no sky.
@@ -692,7 +753,8 @@ written, links, credits and length.
   before and after Apply with the worked example's settings, under the same display mode, which the caption
   names. A process that changes the tone of the whole picture - a stretch, a curve - shows the whole frame; one
   whose effect is in the detail - noise, sharpening, stars - shows a crop at 100 %. The capture script takes both
-  from the main window in one run (`-Apply`), so the two are the same place at the same zoom.
+  from the image's view in one run (`-Apply`), the upper two thirds of it, clear of its floating toolbar, so the two
+  are the same place at the same zoom.
 - **A process that works on a stretched image** is captured on the linear master after the stretch its worked
   example names, which the capture script applies first (`-Prepare`): the guide's data stays one file, and a
   reader can reproduce the picture from the page.
@@ -712,7 +774,8 @@ written, links, credits and length.
   `before_after_groups` that shows no pair on purpose - DeepSNR's, a program whose licence limits what its
   outputs may be used for - is named in `before_after_exempt` of `limits.yml` with its reason, instead of owing
   a pair for ever.
-- **Recapture with the window.** A change that alters a window recaptures its picture in the same pull request.
+- **Recapture with the window.** A change that alters a window, a task or a part of the main window recaptures its
+  picture, from its recipe, in the same change.
 - **What may be committed.** Captures and processed examples made by the maintainer from data the project may
   publish. No third-party astrophotography images, catalog screenshots, captures of other applications or
   downloaded media unless redistribution in the repository and the installers is explicitly allowed; unknown
@@ -787,7 +850,7 @@ Run from the repository root:
 | `build\scripts\msvc\build_user_guide_docs.bat`, `build/scripts/linux/build_user_guide_docs.sh` | The strict build from the lock. |
 | `python build/scripts/tools/check_user_guide.py --site docs/user-guide/site`, with its test `python build/scripts/tools/check_user_guide_test.py` and the hooks' `python -m unittest discover -s docs/user-guide/hooks -p "*_test.py"`, all run with the toolchain's Python | Each page's front matter, nav entry, H1, menu paths, images and credits; its sections, budgets, vocabulary, figures, glossary links and controls; the application's help table; and what the built site references. `docs.yml` runs all three after the strict build. |
 | `python build/scripts/tools/check_user_guide.py --page <page>` | One page, with its count of words against its budget: the command to run while writing it. |
-| `bin\msvc\release\Test_ProcessesShared.exe --gtest_filter=ProcessUiInventoryTest.*`, with `AFTERNIGHT_TEST_STORAGE_ROOT` set | That every process window still opens with the controls `data/ui/` records ([The windows' controls](#the-windows-controls)). It runs with the application's suites, on both platforms. |
+| `bin\clang-cl\release\Test_ProcessesShared.exe --gtest_filter=ProcessUiInventoryTest.*`, with `AFTERNIGHT_TEST_STORAGE_ROOT` set | That every process window still opens with the controls `data/ui/` records ([The windows' controls](#the-windows-controls)). It runs with the application's suites, on both platforms. |
 | `python build/scripts/tools/optimize_guide_image_test.py` | The tool that prepares a picture. It needs Pillow and skips without it. |
 | `python build/scripts/tools/check_user_guide.py --tokens <the website's assets/css/tokens.css>` | That the theme's tokens are still the website's (R16), where the website's sources are at hand; not in CI. |
 | `node build/scripts/render_user_guide.cjs --offline` | What a reader sees in the copy the installers bundle; the script's header gives its setup, which keeps its Node packages and browsers outside the repository. |
@@ -841,7 +904,9 @@ R7 to R14 hold every page to its template, its budgets, the style guide and its 
 - R14 holds the `controls` blocks of a process page to the inventory of its windows
   ([The windows' controls](#the-windows-controls)): every control of a window listed, excused or shared; every
   control listed in the window under its label, with the window's kind, default, numbers and choices. Controls in
-  another order than the window's are a warning, and so is an entry of `controls_ignore` that excuses nothing.
+  another order than the window's are a warning, and so is an entry of `controls_ignore` that excuses nothing. It holds
+  the interface pages to the record of the main window's own parts the same way, and every part to some interface page
+  ([The main window's own controls](#the-main-windows-own-controls)).
 
 Rule R1 holds the built site: every relative reference in its pages and stylesheets names a file inside the
 site, spelled in the file's own case, and nothing the site loads comes from the network; a link a reader follows may

@@ -77,7 +77,6 @@ run address suite.publicheaders Test_EnginePublicHeaders whole
 run address suite.consumerprobes Test_EngineConsumerProbes whole
 run address suite.libraryparity Test_EngineLibraryParity whole
 run address suite.pythonadapter Test_EnginePythonAdapter whole
-run address suite.gmicadapter Test_EngineGmicAdapter whole
 run address suite.openclbackend Test_EngineOpenClBackend skip=The opt-in proof backend is non-shipping, absent from a default tree, and its work runs inside a vendor driver this campaign did not compile. A report from there would be the driver's and there would be nothing to fix in this engine.
 
 run address pipeline.orchestration Test_EngineConsumerProbes whole repeat=2
@@ -126,7 +125,6 @@ run leak suite.publicheaders Test_EnginePublicHeaders whole
 run leak suite.consumerprobes Test_EngineConsumerProbes whole
 run leak suite.libraryparity Test_EngineLibraryParity whole
 run leak suite.pythonadapter Test_EnginePythonAdapter skip=An interpreter that has been initialised in a process never gives every allocation back, and CPython says so itself. What the adapter owns is proved by the address and thread rows; a leak row here would report the interpreter.
-run leak suite.gmicadapter Test_EngineGmicAdapter skip=The library builds its command list once per process and never gives it back, and says so: every block this row reports is allocated inside gmic::_gmic and its own image lists, with no frame of this engine at any depth. What the adapter owns is proved by the address and thread rows, as it is for the interpreter above.
 run leak suite.openclbackend Test_EngineOpenClBackend skip=The opt-in proof backend is non-shipping and absent from a default tree, and a vendor driver's own allocations are not this engine's.
 
 run leak pipeline.orchestration Test_EngineConsumerProbes whole
@@ -176,7 +174,6 @@ run thread suite.publicheaders Test_EnginePublicHeaders whole
 run thread suite.consumerprobes Test_EngineConsumerProbes whole
 run thread suite.libraryparity Test_EngineLibraryParity skip=It compares this engine against OpenCV, whose own parallel backend is not instrumented here, so the races reported would be that library's synchronisation being invisible rather than this engine's being absent.
 run thread suite.pythonadapter Test_EnginePythonAdapter skip=Its concurrency is CPython's, which is not instrumented here; the interpreter's own lock would read as unsynchronised. What the adapter serialises for itself is covered by the address configuration.
-run thread suite.gmicadapter Test_EngineGmicAdapter skip=Its concurrency is the G'MIC library's own threads, which are not instrumented here. The seat the adapter holds around them is covered by the address configuration.
 run thread suite.openclbackend Test_EngineOpenClBackend skip=The opt-in proof backend is non-shipping and absent from a default tree, and a vendor driver's threads are not instrumented.
 
 run thread pipeline.orchestration Test_EngineConsumerProbes whole repeat=2
@@ -195,11 +192,14 @@ run thread pipeline.firstcall Test_EngineRuntime filter=CpuCapabilitiesTest.Dete
 # suite links to carry the instrumentation beside it, as it requires the engine.
 
 run address suite.consumer.afterNightApp Test_AfterNightApp whole
+run address suite.consumer.shellObservatory Test_ShellObservatory whole
+run address suite.consumer.shellParity Test_ShellParity whole
 run address suite.consumer.afterNightCLI Test_AfterNightCLI whole
 run address suite.consumer.consumerFaults Test_ConsumerFaults whole
 run address suite.consumer.consumerRuntime Test_ConsumerRuntime whole
 run address suite.consumer.controlsAstrometry Test_ControlsAstrometry whole
 run address suite.consumer.controlsDialogs Test_ControlsDialogs whole
+run address suite.consumer.controlsDocking Test_ControlsDocking whole
 run address suite.consumer.controlsExtensionSeam Test_ControlsExtensionSeam whole
 run address suite.consumer.controlsFiles Test_ControlsFiles whole
 run address suite.consumer.controlsHistory Test_ControlsHistory whole
@@ -237,6 +237,7 @@ run address suite.consumer.processesSpatial Test_ProcessesSpatial whole
 run address suite.consumer.processesStarProfilers Test_ProcessesStarProfilers whole
 run address suite.consumer.processesStretching Test_ProcessesStretching whole
 run address suite.consumer.processesWorkflowTools Test_ProcessesWorkflowTools whole
+run address suite.consumer.shellCore Test_ShellCore whole
 run address suite.consumer.systemInformationPanel Test_SystemInformationPanel whole
 run address suite.consumer.themeSystem Test_ThemeSystem whole
 run address suite.consumer.widgets Test_Widgets whole
@@ -249,11 +250,14 @@ run address pipeline.consumer.hostsessions Test_ProcessFramework filter=Extensio
 run address pipeline.consumer.publication Test_ImageIntegration filter=DocumentPublicationTest.*:DocumentEnvelopeTest.*:SessionDatabaseFormatTest.*:RegistrationMetricsFormatTest.*:WorkflowExecutor.*:WorkflowCancellationTest.*:NormalizationDocumentTest.* repeat=2 shuffle
 
 run leak suite.consumer.afterNightApp Test_AfterNightApp whole
+run leak suite.consumer.shellObservatory Test_ShellObservatory whole
+run leak suite.consumer.shellParity Test_ShellParity whole
 run leak suite.consumer.afterNightCLI Test_AfterNightCLI whole
 run leak suite.consumer.consumerFaults Test_ConsumerFaults whole
 run leak suite.consumer.consumerRuntime Test_ConsumerRuntime whole
 run leak suite.consumer.controlsAstrometry Test_ControlsAstrometry whole
 run leak suite.consumer.controlsDialogs Test_ControlsDialogs whole
+run leak suite.consumer.controlsDocking Test_ControlsDocking whole
 run leak suite.consumer.controlsExtensionSeam Test_ControlsExtensionSeam whole
 run leak suite.consumer.controlsFiles Test_ControlsFiles whole
 run leak suite.consumer.controlsHistory Test_ControlsHistory whole
@@ -291,6 +295,7 @@ run leak suite.consumer.processesSpatial Test_ProcessesSpatial whole
 run leak suite.consumer.processesStarProfilers Test_ProcessesStarProfilers whole
 run leak suite.consumer.processesStretching Test_ProcessesStretching whole
 run leak suite.consumer.processesWorkflowTools Test_ProcessesWorkflowTools whole
+run leak suite.consumer.shellCore Test_ShellCore whole
 run leak suite.consumer.systemInformationPanel Test_SystemInformationPanel whole
 run leak suite.consumer.themeSystem Test_ThemeSystem whole
 run leak suite.consumer.widgets Test_Widgets whole
@@ -303,11 +308,14 @@ run leak pipeline.consumer.hostsessions Test_ProcessFramework filter=ExtensionHo
 run leak pipeline.consumer.publication Test_ImageIntegration filter=DocumentPublicationTest.*:DocumentEnvelopeTest.*:SessionDatabaseFormatTest.*:RegistrationMetricsFormatTest.*:WorkflowExecutor.*:WorkflowCancellationTest.*:NormalizationDocumentTest.*
 
 run thread suite.consumer.afterNightApp Test_AfterNightApp skip=Its concurrency runs through Qt - its mutexes, its thread pool and its queued connections - which is not instrumented here, so every edge those establish is invisible to ThreadSanitizer and its reports would be about the library rather than this product. The deterministic race cases in the consumer suites and the address configuration hold these paths instead.
+run thread suite.consumer.shellObservatory Test_ShellObservatory skip=Its concurrency runs through Qt - its mutexes, its thread pool and its queued connections - which is not instrumented here, so every edge those establish is invisible to ThreadSanitizer and its reports would be about the library rather than this product. The deterministic race cases in the consumer suites and the address configuration hold these paths instead.
+run thread suite.consumer.shellParity Test_ShellParity skip=Its concurrency runs through Qt - its mutexes, its thread pool and its queued connections - which is not instrumented here, so every edge those establish is invisible to ThreadSanitizer and its reports would be about the library rather than this product. The deterministic race cases in the consumer suites and the address configuration hold these paths instead.
 run thread suite.consumer.afterNightCLI Test_AfterNightCLI whole
 run thread suite.consumer.consumerFaults Test_ConsumerFaults skip=Its concurrency runs through Qt - its mutexes, its thread pool and its queued connections - which is not instrumented here, so every edge those establish is invisible to ThreadSanitizer and its reports would be about the library rather than this product. The deterministic race cases in the consumer suites and the address configuration hold these paths instead.
 run thread suite.consumer.consumerRuntime Test_ConsumerRuntime whole
 run thread suite.consumer.controlsAstrometry Test_ControlsAstrometry skip=Its concurrency runs through Qt - its mutexes, its thread pool and its queued connections - which is not instrumented here, so every edge those establish is invisible to ThreadSanitizer and its reports would be about the library rather than this product. The deterministic race cases in the consumer suites and the address configuration hold these paths instead.
 run thread suite.consumer.controlsDialogs Test_ControlsDialogs skip=Its concurrency runs through Qt - its mutexes, its thread pool and its queued connections - which is not instrumented here, so every edge those establish is invisible to ThreadSanitizer and its reports would be about the library rather than this product. The deterministic race cases in the consumer suites and the address configuration hold these paths instead.
+run thread suite.consumer.controlsDocking Test_ControlsDocking skip=Its concurrency runs through Qt - its mutexes, its thread pool and its queued connections - which is not instrumented here, so every edge those establish is invisible to ThreadSanitizer and its reports would be about the library rather than this product. The deterministic race cases in the consumer suites and the address configuration hold these paths instead.
 run thread suite.consumer.controlsExtensionSeam Test_ControlsExtensionSeam skip=Its concurrency runs through Qt - its mutexes, its thread pool and its queued connections - which is not instrumented here, so every edge those establish is invisible to ThreadSanitizer and its reports would be about the library rather than this product. The deterministic race cases in the consumer suites and the address configuration hold these paths instead.
 run thread suite.consumer.controlsFiles Test_ControlsFiles skip=Its concurrency runs through Qt - its mutexes, its thread pool and its queued connections - which is not instrumented here, so every edge those establish is invisible to ThreadSanitizer and its reports would be about the library rather than this product. The deterministic race cases in the consumer suites and the address configuration hold these paths instead.
 run thread suite.consumer.controlsHistory Test_ControlsHistory skip=Its concurrency runs through Qt - its mutexes, its thread pool and its queued connections - which is not instrumented here, so every edge those establish is invisible to ThreadSanitizer and its reports would be about the library rather than this product. The deterministic race cases in the consumer suites and the address configuration hold these paths instead.
@@ -345,6 +353,7 @@ run thread suite.consumer.processesSpatial Test_ProcessesSpatial skip=Its concur
 run thread suite.consumer.processesStarProfilers Test_ProcessesStarProfilers skip=Its concurrency runs through Qt - its mutexes, its thread pool and its queued connections - which is not instrumented here, so every edge those establish is invisible to ThreadSanitizer and its reports would be about the library rather than this product. The deterministic race cases in the consumer suites and the address configuration hold these paths instead.
 run thread suite.consumer.processesStretching Test_ProcessesStretching skip=Its concurrency runs through Qt - its mutexes, its thread pool and its queued connections - which is not instrumented here, so every edge those establish is invisible to ThreadSanitizer and its reports would be about the library rather than this product. The deterministic race cases in the consumer suites and the address configuration hold these paths instead.
 run thread suite.consumer.processesWorkflowTools Test_ProcessesWorkflowTools skip=Its concurrency runs through Qt - its mutexes, its thread pool and its queued connections - which is not instrumented here, so every edge those establish is invisible to ThreadSanitizer and its reports would be about the library rather than this product. The deterministic race cases in the consumer suites and the address configuration hold these paths instead.
+run thread suite.consumer.shellCore Test_ShellCore skip=Its concurrency runs through Qt - its mutexes, its thread pool and its queued connections - which is not instrumented here, so every edge those establish is invisible to ThreadSanitizer and its reports would be about the library rather than this product. The deterministic race cases in the consumer suites and the address configuration hold these paths instead.
 run thread suite.consumer.systemInformationPanel Test_SystemInformationPanel skip=Its concurrency runs through Qt - its mutexes, its thread pool and its queued connections - which is not instrumented here, so every edge those establish is invisible to ThreadSanitizer and its reports would be about the library rather than this product. The deterministic race cases in the consumer suites and the address configuration hold these paths instead.
 run thread suite.consumer.themeSystem Test_ThemeSystem skip=Its concurrency runs through Qt - its mutexes, its thread pool and its queued connections - which is not instrumented here, so every edge those establish is invisible to ThreadSanitizer and its reports would be about the library rather than this product. The deterministic race cases in the consumer suites and the address configuration hold these paths instead.
 run thread suite.consumer.widgets Test_Widgets skip=Its concurrency runs through Qt - its mutexes, its thread pool and its queued connections - which is not instrumented here, so every edge those establish is invisible to ThreadSanitizer and its reports would be about the library rather than this product. The deterministic race cases in the consumer suites and the address configuration hold these paths instead.

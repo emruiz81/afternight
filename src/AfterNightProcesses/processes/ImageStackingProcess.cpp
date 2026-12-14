@@ -17,6 +17,7 @@
 #include "processes/ImageListProcessHelpers.h"
 #include "processes/ProcessCommonUtils.h"
 #include "processes/WorkflowToolFiles.h"
+#include "processes/WorkflowToolRun.h"
 #include "processes/core/StandaloneStackingSettingsPersistence.h"
 #include "processes/core/WorkflowToolCompanions.h"
 #include "session/IEngineSessionProvider.h"
@@ -38,16 +39,21 @@
 #include <QElapsedTimer>
 #include <QFileInfo>
 #include <QGroupBox>
+#include <QHeaderView>
 #include <QLineEdit>
 #include <QMetaObject>
 #include <QPointer>
 #include <QPushButton>
+#include <QScrollArea>
 #include <QSpinBox>
+#include <QStyle>
+#include <QTableWidget>
 #include <QTableWidgetItem>
 #include <QThreadPool>
 
 #include <nlohmann/json.hpp>
 
+#include <algorithm>
 #include <cmath>
 #include <stop_token>
 #include <utility>
@@ -157,6 +163,32 @@ void setComboText(QComboBox* combo, const QString& text)
                                    .exposureSeconds = file.figures.exposureSeconds()};
 }
 
+/// How many rows of the frames' table, and of the groups', show however little room the window or the page leaves the
+/// cards under the settings: the cards scroll rather than give a table less.
+constexpr int kFrameRowsShown = 3;
+constexpr int kGroupRowsShown = 2;
+
+/// The height a table in a scroll area of its own takes to show its header and `rows` rows beside the scroll bar it
+/// shows when its columns are wider than it.
+[[nodiscard]] int heightShowingRows(const QScrollArea& area, const QTableWidget& table, const int rows)
+{
+    const QHeaderView* const rowsHeader = table.verticalHeader();
+    const int row = (std::max)(rowsHeader->defaultSectionSize(), rowsHeader->minimumSectionSize());
+    const int scrollBar = table.style()->pixelMetric(QStyle::PM_ScrollBarExtent, nullptr, &table);
+    return table.horizontalHeader()->sizeHint().height() + row * rows + scrollBar + 2 * table.frameWidth() +
+           2 * area.frameWidth();
+}
+
+/// Gives the frames' and the groups' tables a height of their own: they had none, so where the page left the cards less
+/// than all they hold, the cards kept their buttons and their group boxes and no row of either table showed. Read again
+/// as the theme changes, since its density sets the rows' height.
+void keepTableHeights(const an::ui::processes::ImageStackingProcessUiElements& ui)
+{
+    ui.tableScrollArea->setMinimumHeight(heightShowingRows(*ui.tableScrollArea, *ui.tableWidget, kFrameRowsShown));
+    ui.groupTableScrollArea->setMinimumHeight(
+        heightShowingRows(*ui.groupTableScrollArea, *ui.groupTable, kGroupRowsShown));
+}
+
 } // namespace
 
 struct ImageStackingProcess::Impl
@@ -172,7 +204,9 @@ struct ImageStackingProcess::Impl
     bool running = false;
     std::uint64_t bannerGeneration = 0u;
     std::uint32_t bannersInFlight = 0u;
-    QPointer<ProgressDialogControl> progress;
+
+    /// The front of the run on its way: its progress window in a window, the page's Cancel on a page.
+    an::ui::processes::WorkflowToolRun run;
 };
 
 ImageStackingProcess::ImageStackingProcess(QWidget* parent)
@@ -285,6 +319,7 @@ ImageStackingProcess::ImageStackingProcess(QWidget* parent)
     m_impl->files->onImportFinished = [this](const an::ui::processes::WorkflowImportReport& report) {
         an::ui::processes::sayWorkflowImport(this, report);
     };
+    keepTableHeights(ui);
 
     resetSettings();
     initializeTopLevelProcess();
@@ -306,6 +341,7 @@ void ImageStackingProcess::refreshTheme()
     }
     m_impl->ui.tableWidget->setupSelectionColors();
     m_impl->ui.groupTable->setupSelectionColors();
+    keepTableHeights(m_impl->ui);
     if (const auto iconProvider = process_utils::currentIconProvider())
     {
         m_impl->ui.moveUpButton->setIcon(iconProvider->getIcon("up"));
@@ -446,19 +482,17 @@ void ImageStackingProcess::stack()
     // What the last run said is cleared; this run says what it has to once it ends.
     clearProcessMessage();
 
-    auto* progress = new ProgressDialogControl(this, QStringLiteral("Image Stacking"));
-    progress->setProgressBarRange(0, 100);
-    progress->setValue(0);
-    progress->show();
-    m_impl->progress = progress;
+    // A window shows the run in a progress window; a page shows it at its own head and opens none.
+    m_impl->run = an::ui::processes::WorkflowToolRun::open(*this, QStringLiteral("Image Stacking"));
     m_impl->running = true;
     m_impl->lastWritten.clear();
+    setRunState(an::ui::runningState(QStringLiteral("stacking"), 0.0));
     updateControls();
 
     QPointer<ImageStackingProcess> guard(this);
-    QPointer<ProgressDialogControl> dialog(progress);
+    QPointer<ProgressDialogControl> dialog(m_impl->run.window());
     const std::stop_token windowStop = windowStopToken();
-    const std::stop_token cancel = progress->stopToken();
+    const std::stop_token cancel = m_impl->run.cancelToken();
     QThreadPool::globalInstance()->start([session, run, groups, openAfter, guard, dialog, windowStop, cancel]() {
         std::stop_source stop;
         const std::stop_callback onClose(windowStop, [&stop]() { stop.request_stop(); });
@@ -480,24 +514,34 @@ void ImageStackingProcess::stack()
                 stopped = true;
                 break;
             }
-            postToGui([dialog, group, index, count = groups.size()]() {
+            postToGui([dialog, guard, group, index, count = groups.size()]() {
+                const QString text = QStringLiteral("Stacking group '%1' (%2 frames), %3 of %4")
+                                         .arg(group.label)
+                                         .arg(group.images.size())
+                                         .arg(index + 1u)
+                                         .arg(count);
                 if (dialog)
                 {
-                    dialog->setText(QStringLiteral("Stacking group '%1' (%2 frames), %3 of %4")
-                                        .arg(group.label)
-                                        .arg(group.images.size())
-                                        .arg(index + 1u)
-                                        .arg(count));
+                    dialog->setText(text);
+                }
+                else if (guard)
+                {
+                    // A page's row says what the progress window says.
+                    guard->reportRunProgress(guard->runState().progress, text);
                 }
             });
             const double share = 100.0 / static_cast<double>(groups.size());
             an::Result<an::ui::processes::StackedGroup> stacked = an::ui::processes::stackStandaloneGroup(
-                *session, group, run, stop.get_token(), [dialog, index, share](double fraction) {
+                *session, group, run, stop.get_token(), [dialog, guard, index, share](double fraction) {
                     const int percent = static_cast<int>(share * (static_cast<double>(index) + fraction));
-                    postToGui([dialog, percent]() {
+                    postToGui([dialog, guard, percent]() {
                         if (dialog)
                         {
                             dialog->setValue(percent);
+                        }
+                        if (guard)
+                        {
+                            guard->reportRunProgress(static_cast<double>(percent) / 100.0);
                         }
                     });
                 });
@@ -569,6 +613,17 @@ void ImageStackingProcess::stack()
             guard->runFinished();
             if (!failure.isEmpty())
             {
+                guard->setRunState(
+                    an::ui::ProcessRunState{.phase = an::ui::ProcessRunState::Phase::Failed, .text = failure});
+            }
+            else
+            {
+                guard->setRunState(an::ui::ProcessRunState{.phase = stopped
+                                                                        ? an::ui::ProcessRunState::Phase::Cancelled
+                                                                        : an::ui::ProcessRunState::Phase::Succeeded});
+            }
+            if (!failure.isEmpty())
+            {
                 process_utils::notifyErrorMessage(
                     guard, QStringLiteral("Error stacking images"),
                     QStringLiteral("An error occurred while stacking images: %1").arg(failure));
@@ -593,8 +648,23 @@ void ImageStackingProcess::stack()
 void ImageStackingProcess::runFinished()
 {
     m_impl->running = false;
-    m_impl->progress.clear();
+    m_impl->run = {};
     updateControls();
+}
+
+bool ImageStackingProcess::triggerPrimaryAction()
+{
+    return !runState().running() && an::ui::processes::pressWhenOffered(m_impl->ui.stackImagesButton);
+}
+
+bool ImageStackingProcess::cancelRun()
+{
+    if (!m_impl->running)
+    {
+        return false;
+    }
+    m_impl->run.requestCancel();
+    return true;
 }
 
 void ImageStackingProcess::on_addFilesButtonPushed()
@@ -906,10 +976,7 @@ void ImageStackingProcess::closeEvent(QCloseEvent* evt)
 {
     // Everything the window started stops with the window's token, requested as the base closes, and lands on a window
     // that is gone; nothing is waited for.
-    if (m_impl->progress)
-    {
-        m_impl->progress->requestCancel();
-    }
+    m_impl->run.requestCancel();
     TopLevelProcessBaseControl::closeEvent(evt);
 }
 

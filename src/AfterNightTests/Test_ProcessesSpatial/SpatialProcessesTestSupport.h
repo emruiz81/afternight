@@ -43,8 +43,8 @@ namespace an::tests::processes::spatial
 
 namespace fixtures = an::tests::fixtures;
 
-/// How long a case waits for a process's run: a G'MIC command or the patch denoiser over a hundred-pixel frame takes
-/// seconds in a Debug build, more than the framework suites' patience allows.
+/// How long a case waits for a process's run: the patch denoiser over a hundred-pixel frame takes seconds in a Debug
+/// build, more than the framework suites' patience allows.
 inline constexpr std::chrono::seconds kRunPatience{60};
 
 /// Turns the event loop until a condition holds or the run patience runs out.
@@ -467,13 +467,10 @@ enum class NonFiniteReading : std::uint8_t
     Computed,
 
     /// It ranks the finite neighbours and leaves the non-finite sample where it is.
-    Excluded,
-
-    /// It refuses the image by name and changes nothing.
-    Refused
+    Excluded
 };
 
-/// One of the nineteen spatial and noise processes, as the cases that hold every one of them to a behavior see it.
+/// One of the fourteen spatial and noise processes, as the cases that hold every one of them to a behavior see it.
 struct SpatialProcessSpec
 {
     /// The registry's action and the class the launcher opens for it.
@@ -490,9 +487,6 @@ struct SpatialProcessSpec
     /// Sets the window to something other than what it opens with that changes the image and the history step.
     std::function<void(QWidget&)> configure;
 
-    /// Whether the process runs a G'MIC command.
-    bool gmic = false;
-
     /// The operation its result's processing-state cards say left the samples nonlinear; empty for a process that
     /// leaves the state as it was.
     std::string nonlinearOperation{};
@@ -501,14 +495,11 @@ struct SpatialProcessSpec
     NonFiniteReading nonFinite = NonFiniteReading::Computed;
 };
 
-/// The nineteen, in the registry's order of their actions.
+/// The fourteen, in the registry's order of their actions.
 [[nodiscard]] const std::vector<SpatialProcessSpec>& spatialProcesses();
 
 /// The spec of an action; fails the case when there is none.
 [[nodiscard]] const SpatialProcessSpec* spatialProcess(std::string_view action);
-
-/// Whether a spec can run here: every process but the G'MIC ones, and those when the build carries the library.
-[[nodiscard]] bool runsHere(const SpatialProcessSpec& spec);
 
 /// What running a window's body directly came to: the published asset, or why there is none.
 [[nodiscard]] an::Result<an::consumer::ImageAsset> runProbeBody(ProbeAccess& probe,

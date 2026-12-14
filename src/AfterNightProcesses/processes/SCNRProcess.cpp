@@ -6,6 +6,7 @@
 #include "ProcessCommonUtils.h"
 #include "controls/ProcessButtonIcons.h"
 #include "controls/ImageViewControl.h"
+#include "controls/ProcessPageLayout.h"
 
 #include <fmt/format.h>
 
@@ -42,6 +43,15 @@ std::string SCNRProcess::getProcessNameStatic()
 bool SCNRProcess::requiresExclusiveAccessStatic()
 {
     return false;
+}
+
+std::unique_ptr<an::ui::ProcessPageLayout> SCNRProcess::makePageLayout()
+{
+    if (processSurface() == an::ui::ProcessSurface::MirrorPage)
+    {
+        m_ui.amountSlider->setMinimumWidth(m_ui.amountSlider->sizeHint().width());
+    }
+    return ImageProcessControl::makePageLayout();
 }
 
 void SCNRProcess::refreshTheme()
@@ -119,7 +129,7 @@ void SCNRProcess::executeSCNR()
             QString::fromStdString(fmt::format("Executing SCNR to sequence {}", m_image_view_control->getUniqueName())),
         .errorTitle = QStringLiteral("Error running SCNR"),
         .errorLead = "An error occurred when executing the SCNR process"};
-    request.stepName = getProcessName();
+    request.stepName = historyStepName();
     request.stepDescription = stepDescription(asked);
     request.operation = [suppression = asked.suppression, mask](const an::ui::ExecutionScope& scope,
                                                                 const an::ui::ProcessSource& source) {
@@ -127,7 +137,9 @@ void SCNRProcess::executeSCNR()
     };
     // The mask is another view's image, leased before the run is admitted.
     request.reads = {mask.asset};
+    request.stop = beginRunStop();
     request.inFlight = beginRunInFlight();
+    request.process = this;
     request.admissionHook = admissionHook();
     QPointer<SCNRProcess> guard(this);
     an::ui::processes::runInPlace(*m_image_view_control, std::move(request),

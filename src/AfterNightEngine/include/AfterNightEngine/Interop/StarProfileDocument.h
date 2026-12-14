@@ -4,53 +4,37 @@
 /// @file
 /// Bounded records and text conversion for persisted star profiles.
 ///
-/// A frame's detected stars are persisted as a JSON document in one of two schemas: version one,
-/// the geometric profile of a DeepSkyStacker-derived detector, and version two, the fitted
-/// point-spread functions, photometry and catalogue associations of a profiler that fits them. This
-/// header carries every field either schema persists as a typed record, so a
-/// consumer can read, change and write a profile without the JSON library and without losing a
-/// field. `IO/StarProfileFile.h` reads and publishes such documents as files; this header is the
-/// text half.
+/// A frame's detected stars are persisted as a JSON document: the fitted point-spread functions,
+/// photometry and catalogue associations of the profiler that fits them. This header carries every
+/// field the schema persists as a typed record, so a consumer can read, change and write a profile
+/// without the JSON library and without losing a field. `IO/StarProfileFile.h` reads and publishes
+/// such documents as files; this header is the text half.
 ///
-/// **The schema comes from the document, not the file name.** `parseStarProfileDocument` reads the
-/// generation from the `version` and `engine` members of the document's `stars_profile` object and
-/// refuses a combination it does not know. A version-one field the document leaves out reads as
-/// zero rather than as the member's default; version two refuses a document missing any parameter
-/// or frame-level field.
+/// **The schema comes from the document, not the file name.** A document states its schema by the
+/// integer `version` of its `stars_profile` object, 2, and names no `engine`: a document of an
+/// earlier star profiler names the one that wrote it, and `parseStarProfileDocument` refuses it, as
+/// it refuses any other version and a document missing any parameter or frame-level field.
 ///
-/// **Every input is bounded.** `StarProfileReadLimits` caps the document's bytes, the star count and
-/// each string, on read and on write, so a crafted document is refused as `ErrorCode::LimitExceeded`
-/// rather than becoming an allocation. The JSON library's values and exceptions never cross this
-/// header.
+/// **Every input is bounded.** `StarProfileReadLimits` caps the document's bytes, the star count
+/// and each string, on read and on write, so a crafted document is refused as
+/// `ErrorCode::LimitExceeded` rather than becoming an allocation. The JSON library's values and
+/// exceptions never cross this header.
 
 #pragma once
 
 #include <AfterNightEngine/Core/Api.h>
 #include <AfterNightEngine/Core/Result.h>
-#include <AfterNightEngine/Core/Status.h>
 
 #include <array>
 #include <cstdint>
 #include <string>
 #include <string_view>
-#include <variant>
 #include <vector>
 
 namespace an
 {
 
-/// Which persisted star-profiler schema a document carries.
-enum class StarProfileGeneration : std::uint8_t
-{
-    /// The geometric profile written by the first profiler, which derives from DeepSkyStacker's
-    /// star detection.
-    Version1 = 0u,
-
-    /// The fitted point-spread-function and photometry profile written by the second profiler.
-    Version2 = 1u
-};
-
-/// The analytic profile name stored by the version-two schema.
+/// The analytic profile name a document stores.
 ///
 /// A document whose spelling is none of the three reads as `Gaussian`.
 enum class PersistedPsfModel : std::uint8_t
@@ -65,102 +49,8 @@ enum class PersistedPsfModel : std::uint8_t
     MoffatFixedBeta = 2u
 };
 
-/// Detection inputs stored by a version-one document.
-///
-/// The member defaults are for a record built in memory; a read fills a field the document leaves
-/// out with zero, as it does every version-one field.
-struct StarProfileV1Parameters
-{
-    /// Candidate threshold in the detector's image domain.
-    double detectionThreshold = 0.1;
-
-    /// Maximum accepted axis ratio.
-    double roundnessTolerance = 2.0;
-
-    /// Smallest accepted star size, in pixels.
-    double minimumSize = 2.0;
-
-    /// Largest accepted star size, in pixels.
-    double maximumSize = 25.0;
-};
-
-/// Frame figures stored by a version-one document.
-struct StarProfileV1Global
-{
-    /// Frame full width at half maximum, in pixels.
-    double fullWidth = 0.0;
-
-    /// The detector's frame-quality figure.
-    double quality = 0.0;
-
-    /// Frame background in the source numeric domain.
-    double background = 0.0;
-
-    /// Frame background noise in the source numeric domain.
-    double backgroundNoise = 0.0;
-};
-
-/// One version-one geometric star record.
-struct StarProfileV1Star
-{
-    /// Integrated intensity in the detector's numeric domain.
-    double intensity = 0.0;
-
-    /// Percentage of the local brightness assigned to this star.
-    double percentage = 0.0;
-
-    /// Difference between the detector's two radius estimates, in pixels.
-    double deltaRadius = 0.0;
-
-    /// The detector's star-quality figure.
-    double quality = 0.0;
-
-    /// The detector's mean radius, in pixels.
-    double meanRadius = 0.0;
-
-    /// Full-width-derived radius, in pixels.
-    double radius = 0.0;
-
-    /// Horizontal position in the version-one schema's pixel coordinates.
-    double x = 0.0;
-
-    /// Vertical position in the version-one schema's pixel coordinates.
-    double y = 0.0;
-
-    /// Larger fitted major-axis radius, in pixels.
-    double largeMajorAxis = 0.0;
-
-    /// Smaller fitted major-axis radius, in pixels.
-    double smallMajorAxis = 0.0;
-
-    /// Larger fitted minor-axis radius, in pixels.
-    double largeMinorAxis = 0.0;
-
-    /// Smaller fitted minor-axis radius, in pixels.
-    double smallMinorAxis = 0.0;
-
-    /// Major-axis angle in the version-one schema's convention, in degrees.
-    double majorAxisAngle = 0.0;
-};
-
-/// A complete version-one profile.
-struct StarProfileV1
-{
-    /// Detection inputs that produced the record.
-    StarProfileV1Parameters parameters{};
-
-    /// Frame-level figures.
-    StarProfileV1Global global{};
-
-    /// Whether a consumer changed the star list after detection.
-    bool manuallyEdited = false;
-
-    /// Stars in persisted order; bounded by `StarProfileReadLimits::maximumStars` on input.
-    std::vector<StarProfileV1Star> stars{};
-};
-
-/// Detection inputs stored by a version-two document.
-struct StarProfileV2Parameters
+/// Detection inputs a document stores.
+struct StarProfileParameters
 {
     /// Half-width of the candidate box, in pixels.
     std::int32_t radius = 5;
@@ -199,8 +89,8 @@ struct StarProfileV2Parameters
     double maximumRoundness = 1.0;
 };
 
-/// Frame figures stored by a version-two document.
-struct StarProfileV2Global
+/// Frame figures a document stores.
+struct StarProfileGlobal
 {
     /// Median fitted full width, in pixels.
     double fullWidth = 0.0;
@@ -251,8 +141,8 @@ struct StarProfileV2Global
     std::array<double, 3u> channelRobustScale{};
 };
 
-/// Fitted parameters stored for one version-two star.
-struct StarProfileV2Psf
+/// Fitted parameters stored for one star.
+struct StarProfilePsf
 {
     /// Local background, stored as `B`.
     double background = 0.0;
@@ -306,8 +196,8 @@ struct StarProfileV2Psf
     PersistedPsfModel profile = PersistedPsfModel::Gaussian;
 };
 
-/// Image position stored for one version-two star.
-struct StarProfileV2Position
+/// Image position stored for one star.
+struct StarProfilePosition
 {
     /// Horizontal source position, in pixels.
     double x = 0.0;
@@ -316,8 +206,8 @@ struct StarProfileV2Position
     double y = 0.0;
 };
 
-/// Photometry stored for one version-two star.
-struct StarProfileV2Photometry
+/// Photometry stored for one star.
+struct StarProfilePhotometry
 {
     /// Instrumental magnitude.
     double magnitude = 0.0;
@@ -341,8 +231,8 @@ struct StarProfileV2Photometry
     double colorIndexBv = 0.0;
 };
 
-/// Relative fit uncertainties stored for one version-two star.
-struct StarProfileV2Uncertainty
+/// Relative fit uncertainties stored for one star.
+struct StarProfileUncertainty
 {
     /// Background uncertainty.
     double background = 0.0;
@@ -369,8 +259,8 @@ struct StarProfileV2Uncertainty
     double beta = 0.0;
 };
 
-/// Astrometry and catalogue association stored for one version-two star.
-struct StarProfileV2Astrometry
+/// Astrometry and catalogue association stored for one star.
+struct StarProfileAstrometry
 {
     /// Source channel index.
     std::int32_t channel = 0;
@@ -409,8 +299,8 @@ struct StarProfileV2Astrometry
     bool hasCatalogMatch = false;
 };
 
-/// Derived figures stored for one version-two star.
-struct StarProfileV2Metrics
+/// Derived figures stored for one star.
+struct StarProfileMetrics
 {
     /// Fitted-axis roundness.
     double roundness = 0.0;
@@ -422,62 +312,48 @@ struct StarProfileV2Metrics
     double fullWidth = 0.0;
 };
 
-/// One complete version-two star record.
-struct StarProfileV2Star
+/// One complete star record.
+struct StarProfileStar
 {
     /// Caller-visible name, bounded by `StarProfileReadLimits::maximumStringBytes` on input.
     std::string name{};
 
     /// Fitted distribution.
-    StarProfileV2Psf psf{};
+    StarProfilePsf psf{};
 
     /// Source position.
-    StarProfileV2Position position{};
+    StarProfilePosition position{};
 
     /// Photometric figures.
-    StarProfileV2Photometry photometry{};
+    StarProfilePhotometry photometry{};
 
     /// Fit uncertainties.
-    StarProfileV2Uncertainty uncertainty{};
+    StarProfileUncertainty uncertainty{};
 
     /// World position and catalogue association.
-    StarProfileV2Astrometry astrometry{};
+    StarProfileAstrometry astrometry{};
 
     /// Derived shape figures.
-    StarProfileV2Metrics metrics{};
+    StarProfileMetrics metrics{};
 };
 
-/// A complete version-two profile.
-struct StarProfileV2
+/// A complete profile document.
+struct StarProfileDocument
 {
     /// Detection inputs that produced the record.
-    StarProfileV2Parameters parameters{};
+    StarProfileParameters parameters{};
 
     /// Frame-level figures.
-    StarProfileV2Global global{};
+    StarProfileGlobal global{};
 
     /// Whether a consumer changed the star list after detection.
     ///
-    /// The version-two schema has no member for it, so a read defaults it to false and a write cannot
+    /// The schema has no member for it, so a read defaults it to false and a write cannot
     /// persist true.
     bool manuallyEdited = false;
 
     /// Stars in persisted order; bounded by `StarProfileReadLimits::maximumStars` on input.
-    std::vector<StarProfileV2Star> stars{};
-};
-
-/// The version-specific payload of a persisted profile.
-using StarProfilePayload = std::variant<StarProfileV1, StarProfileV2>;
-
-/// A profile whose schema was detected from its document rather than its filename.
-struct StarProfileFile
-{
-    /// Detected schema generation. A parsed record always agrees with the active alternative in
-    /// `payload`, and `writeStarProfileDocument` refuses one that does not.
-    StarProfileGeneration generation = StarProfileGeneration::Version1;
-
-    /// Version-specific fields.
-    StarProfilePayload payload = StarProfileV1{};
+    std::vector<StarProfileStar> stars{};
 };
 
 /// Resource bounds applied before and during profile import.
@@ -493,95 +369,38 @@ struct StarProfileReadLimits
     std::uint32_t maximumStringBytes = 4096u;
 };
 
-/// Fields by which a version-one star list can be ordered.
-enum class StarProfileV1SortKey : std::uint8_t
-{
-    /// `StarProfileV1Star::intensity`.
-    Intensity = 0u,
-    /// `StarProfileV1Star::percentage`.
-    Percentage,
-    /// `StarProfileV1Star::deltaRadius`.
-    DeltaRadius,
-    /// `StarProfileV1Star::quality`.
-    Quality,
-    /// `StarProfileV1Star::meanRadius`.
-    MeanRadius,
-    /// `StarProfileV1Star::radius`.
-    Radius,
-    /// `StarProfileV1Star::x`.
-    PositionX,
-    /// `StarProfileV1Star::y`.
-    PositionY,
-    /// `StarProfileV1Star::largeMajorAxis`.
-    LargeMajorAxis,
-    /// `StarProfileV1Star::smallMajorAxis`.
-    SmallMajorAxis,
-    /// `StarProfileV1Star::largeMinorAxis`.
-    LargeMinorAxis,
-    /// `StarProfileV1Star::smallMinorAxis`.
-    SmallMinorAxis,
-    /// `StarProfileV1Star::majorAxisAngle`; deliberately last for range checking.
-    MajorAxisAngle
-};
-
-/// Which way a star list is ordered.
-enum class StarProfileSortDirection : std::uint8_t
-{
-    /// Smallest first.
-    Ascending = 0u,
-
-    /// Largest first.
-    Descending = 1u
-};
-
-/// Orders a version-one star list by any of the fields `StarProfileV1SortKey` names.
+/// Parses and validates one profile document.
 ///
-/// Equal keys keep their input order. Runs on the calling thread and allocates no engine memory.
-///
-/// @param stars the list to reorder in place.
-/// @param key the persisted field to compare.
-/// @param direction which way to order it.
-/// @return success; `ErrorCode::InvalidArgument` for an out-of-range key or direction, leaving the
-///         list untouched; or the translation of an allocation failure.
-[[nodiscard]] AFTERNIGHTENGINE_API Status
-sortStarProfileV1(std::vector<StarProfileV1Star>& stars, StarProfileV1SortKey key,
-                  StarProfileSortDirection direction = StarProfileSortDirection::Descending);
-
-/// Parses and validates one version-one or version-two profile document.
-///
-/// The document is one JSON object holding a `stars_profile` object. An integer `version` of 1 is
-/// version one whatever the `engine` member says, an `engine` of `"v1"` with no `version` is version
-/// one too, and version two needs both `engine` `"v2"` and `version` 2. The byte bound is checked
-/// before the text is parsed, the star bound before the star array is reserved, and each string's
-/// bound as it is read. The external JSON value and exceptions stay inside the implementation
-/// adapter.
+/// The document is one JSON object holding a `stars_profile` object whose integer `version` is 2 and
+/// which names no `engine`. The byte bound is checked before the text is parsed, the star bound
+/// before the star array is reserved, and each string's bound as it is read. The external JSON value
+/// and exceptions stay inside the implementation adapter.
 ///
 /// @param text borrowed UTF-8 JSON document.
 /// @param limits input bounds; every one must be positive.
 /// @return the typed record; `ErrorCode::InvalidArgument` for a zero limit;
 ///         `ErrorCode::LimitExceeded` when the document, the star array or a string exceeds its
 ///         bound, carrying the size and the bound; `ErrorCode::InvalidData` for text that is not
-///         JSON, a missing `stars_profile`, `params` or `global` object, a missing version-two
-///         field, or a member of the wrong type; `ErrorCode::Unsupported` for any other
-///         combination of `engine` and `version`; or a translated allocation failure.
-[[nodiscard]] AFTERNIGHTENGINE_API Result<StarProfileFile>
+///         JSON, a missing `stars_profile`, `params` or `global` object, a missing parameter or
+///         frame-level field, or a member of the wrong type; `ErrorCode::Unsupported` for any other
+///         `version`, or for a document that names an `engine`, as an earlier profiler's does; or a
+///         translated allocation failure.
+[[nodiscard]] AFTERNIGHTENGINE_API Result<StarProfileDocument>
 parseStarProfileDocument(std::string_view text, const StarProfileReadLimits& limits = {});
 
-/// Serializes one version-one or version-two profile document.
+/// Serializes one profile document.
 ///
-/// The active payload must agree with `profile.generation`. Version two does not persist
-/// `StarProfileV2::manuallyEdited`, which its schema has no member for. The external JSON value
-/// and exceptions stay inside the implementation adapter.
+/// The schema does not persist `StarProfileDocument::manuallyEdited`, which it has no member for.
+/// The external JSON value and exceptions stay inside the implementation adapter.
 ///
 /// @param profile the record to write; borrowed for the call.
 /// @param limits output bounds, applied to the star count, each string and the finished text; every
 ///        one must be positive.
-/// @return JSON text; `ErrorCode::IncompatibleArguments` when the generation is unknown or disagrees
-///         with the payload; `ErrorCode::InvalidArgument` for a zero limit, a PSF model outside its
+/// @return JSON text; `ErrorCode::InvalidArgument` for a zero limit, a PSF model outside its
 ///         enumeration or a string that is not UTF-8; `ErrorCode::LimitExceeded` when the star
 ///         array, a string or the finished text exceeds its bound; or a translated allocation
 ///         failure.
 [[nodiscard]] AFTERNIGHTENGINE_API Result<std::string>
-writeStarProfileDocument(const StarProfileFile& profile, const StarProfileReadLimits& limits = {});
+writeStarProfileDocument(const StarProfileDocument& profile, const StarProfileReadLimits& limits = {});
 
 } // namespace an

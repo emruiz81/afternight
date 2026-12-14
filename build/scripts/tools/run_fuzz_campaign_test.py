@@ -27,6 +27,7 @@ import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
+import windows_toolchain  # noqa: E402
 import run_fuzz_campaign as campaign  # noqa: E402
 
 
@@ -442,7 +443,37 @@ class BinaryPathTests(unittest.TestCase):
 
     def test_the_directory_follows_the_toolchain(self):
         directory = campaign.binary_directory(pathlib.Path('repo'), 'release')
-        self.assertEqual(directory.parts[-2:], ('msvc' if os.name == 'nt' else 'clang', 'release'))
+        expected = windows_toolchain.output_tree() if os.name == 'nt' else 'clang'
+        self.assertEqual(directory.parts[-2:], (expected, 'release'))
+
+
+class TargetEnvironmentTests(unittest.TestCase):
+    """What a target is started with: its own storage and, on Linux, the deployment on the library path, as the suites'
+    runner puts it - a library a target loads from lib/ finds what it needs beside it only through that path."""
+
+    def test_the_target_writes_in_its_own_storage(self):
+        environment = campaign.target_environment(pathlib.Path('bin') / 'Fuzz_ConsumerProtocol',
+                                                  pathlib.Path('storage'), {}, 'posix')
+        self.assertEqual(environment['AFTERNIGHT_TEST_STORAGE_ROOT'], 'storage')
+
+    def test_on_linux_the_deployment_comes_first_on_the_library_path(self):
+        directory = pathlib.Path('bin') / 'clang' / 'release'
+        environment = campaign.target_environment(directory / 'Fuzz_ConsumerProtocol', pathlib.Path('storage'),
+                                                  {'LD_LIBRARY_PATH': '/elsewhere'}, 'posix')
+        self.assertEqual(environment['LD_LIBRARY_PATH'].split(':'),
+                         [str(directory), str(directory / 'lib'), '/elsewhere'])
+
+    def test_on_linux_an_empty_library_path_gains_nothing_but_the_deployment(self):
+        directory = pathlib.Path('bin') / 'clang' / 'release'
+        environment = campaign.target_environment(directory / 'Fuzz_ConsumerPanel', pathlib.Path('storage'), {},
+                                                  'posix')
+        self.assertEqual(environment['LD_LIBRARY_PATH'].split(':'), [str(directory), str(directory / 'lib')])
+
+    def test_on_windows_the_library_path_is_left_alone(self):
+        environment = campaign.target_environment(pathlib.Path('bin') / 'Fuzz_ConsumerPanel.exe',
+                                                  pathlib.Path('storage'), {'PATH': 'C:\\tools'}, 'nt')
+        self.assertNotIn('LD_LIBRARY_PATH', environment)
+        self.assertEqual(environment['PATH'], 'C:\\tools')
 
 
 class RepositoryTests(unittest.TestCase):
@@ -450,10 +481,11 @@ class RepositoryTests(unittest.TestCase):
 
     def test_the_registry_reads(self):
         targets = campaign.read_registry()
-        self.assertEqual(len(targets), 8)
+        self.assertEqual(len(targets), 9)
         self.assertEqual({target.name for target in targets},
                          {'Fuzz_EngineDescriptor', 'Fuzz_EngineConversion', 'Fuzz_EnginePixelMath', 'Fuzz_EngineMetadata',
-                          'Fuzz_EngineCodec', 'Fuzz_EngineSequence', 'Fuzz_ConsumerDocuments', 'Fuzz_ConsumerProtocol'})
+                          'Fuzz_EngineCodec', 'Fuzz_EngineSequence', 'Fuzz_ConsumerDocuments', 'Fuzz_ConsumerProtocol',
+                          'Fuzz_ConsumerPanel'})
 
     def test_every_registered_target_has_a_source_directory(self):
         for target in campaign.read_registry():

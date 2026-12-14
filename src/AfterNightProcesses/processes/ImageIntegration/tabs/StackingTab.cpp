@@ -408,44 +408,6 @@ public:
         applyToCard(frameQualityPreviewCard);
     }
 
-    void applyGroupBoxTitleStyling()
-    {
-        QFont base_font = an::ui::tokens().typography.body;
-        // Explicitly set weight and size into the resolve mask.  Without this,
-        // child widgets inherit the QGroupBox's enlarged bold title font because
-        // Qt's font cascade only overrides properties that are explicitly marked
-        // in the resolve mask — and q->font() leaves them unresolved when no
-        // explicit setFont() was ever called on the tab widget itself.
-        base_font.setWeight(base_font.weight());
-        if (base_font.pointSizeF() > 0.0)
-        {
-            base_font.setPointSizeF(base_font.pointSizeF());
-        }
-        QFont title_font = an::ui::tokens().typography.heading3;
-        title_font.setWeight(QFont::DemiBold);
-
-        const auto apply_groupbox_title_font = [&base_font, &title_font](QGroupBox* box) {
-            if (!box)
-            {
-                return;
-            }
-
-            box->setFont(title_font);
-            const auto direct_children = box->findChildren<QWidget*>(QString(), Qt::FindDirectChildrenOnly);
-            for (QWidget* child : direct_children)
-            {
-                if (child)
-                {
-                    child->setFont(base_font);
-                }
-            }
-        };
-
-        // apply_groupbox_title_font is not needed for AnCardWidget
-        // apply_groupbox_title_font is not needed for AnCardWidget
-        // apply_groupbox_title_font is not needed for AnCardWidget
-    }
-
     QStringList frameIdsForIntegrationGroup(const GroupKey& key) const
     {
         if (key.toString().trimmed().isEmpty())
@@ -585,8 +547,7 @@ public:
         // shrinkable (tables/histogram use vertical QSizePolicy::Ignored).
         dashboardGroup->setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Preferred);
         dashboardGroup->setMinimumHeight(0);
-        // AnCardWidget handles its own background internally through anCardBgColor property
-        // applyBackground(dashboardGroup);
+        // The card paints its own background: no background is applied to it.
 
         // Keep Frame Quality usable when the top-level window is restored to a small height:
         // use a scroll area for the whole dashboard instead of forcing the window to grow.
@@ -623,8 +584,6 @@ public:
                 ui.verticalLayout->setStretchFactor(ui.grpExecutionOptions, 0);
             }
         }
-
-        applyGroupBoxTitleStyling();
 
         setupTable();
         setupControls();
@@ -694,13 +653,7 @@ public:
 
         applyBackground();
         applyCardContentMargins();
-        applyGroupBoxTitleStyling();
 
-        if (auto* frameQualityGroup = q->findChild<QWidget*>(QStringLiteral("grpFrameQualityPreview")))
-        {
-            // an::ui::AnCardWidget handles its own background rendering
-            // applyBackground(frameQualityGroup); // No longer needed for AnCardWidget
-        }
         if (auto* frameQualityScroll = q->findChild<QScrollArea*>(QStringLiteral("frameQualityScrollArea")))
         {
             applyBackground(frameQualityScroll);
@@ -1770,6 +1723,35 @@ bool StackingTab::isCombineRgbImagesEnabled() const
 {
     return m_impl->ui.chkCombineRgbImages && m_impl->ui.chkCombineRgbImages->isEnabled() &&
            m_impl->ui.chkCombineRgbImages->isChecked();
+}
+
+void StackingTab::layExecutionOptionsInRows()
+{
+    auto& ui = m_impl->ui;
+    QHBoxLayout* const row = ui.horizontalLayoutOptions;
+    QVBoxLayout* const card = ui.verticalLayout_3;
+    const int at = row != nullptr && card != nullptr ? card->indexOf(row) : -1;
+    if (at < 0 || card->findChild<QHBoxLayout*>(QStringLiteral("horizontalLayoutMachineOptions")) != nullptr)
+    {
+        return;
+    }
+    // What a run writes and reads stays in the first row; what it may use of the machine goes to a second.
+    auto* machine = new QHBoxLayout();
+    machine->setObjectName(QStringLiteral("horizontalLayoutMachineOptions"));
+    machine->setSpacing(row->spacing());
+    for (QWidget* const option :
+         {static_cast<QWidget*>(ui.chkSaveCalibratedFrames), static_cast<QWidget*>(ui.chkLimitMemory),
+          static_cast<QWidget*>(ui.spinMaxMemory), static_cast<QWidget*>(ui.lblMaxParallelCores),
+          static_cast<QWidget*>(ui.spinMaxParallelCores)})
+    {
+        if (option != nullptr)
+        {
+            row->removeWidget(option);
+            machine->addWidget(option);
+        }
+    }
+    machine->addStretch(1);
+    card->insertLayout(at + 1, machine);
 }
 
 int StackingTab::maxParallelCores() const

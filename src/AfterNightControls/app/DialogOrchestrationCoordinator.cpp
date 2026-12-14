@@ -4,25 +4,19 @@
 #include "stdafx.hpp"
 
 #include "app/DialogOrchestrationCoordinator.h"
+#include "app/MessageBoxes.h"
+#include "app/WindowPlacement.h"
+#include "components/AnWindowHeading.h"
 
 #include "controls/AboutDialog.h"
-#include "controls/MainDashboard.h"
 #include "controls/SettingsDialog.h"
 #include "controls/SystemInformationDialog.h"
 #include "controls/TopLevelProcessBaseControl.h"
 #include "controls/GlobalSettingsPersistence.h"
-#include "controls/settings/CatalogsDataSettingsPage.h"
-#include "controls/settings/ExportSettingsPage.h"
 #include "controls/settings/ExtensionManagerPage.h"
 #include "controls/settings/ExtensionStatusPage.h"
-#include "controls/settings/ExternalToolsSettingsPage.h"
-#include "controls/settings/GeneralSettingsPage.h"
-#include "controls/settings/InterfaceSettingsPage.h"
-#include "controls/settings/LoggingSettingsPage.h"
-#include "controls/settings/PlateSolvingSettingsPage.h"
-#include "controls/settings/ProcessingSettingsPage.h"
-#include "controls/settings/RawImageSettingsPage.h"
 #include "controls/settings/SettingsDefaults.h"
+#include "controls/settings/SettingsPages.h"
 #include "controls/settings/SettingsKeys.h"
 #include "controls/settings/SettingsPage.h"
 #include "theme/AnDesignTokens.h"
@@ -62,117 +56,19 @@
 namespace
 {
 
+using an::ui::ScopedTopLevelFlagRestorer;
+using an::ui::showModernMessageBox;
+
+/// Says something over `parent`, as the application's notes are said.
+void showNotice(QWidget* parent, const QString& title, const QString& text)
+{
+    const ScopedTopLevelFlagRestorer restorer;
+    showModernMessageBox(parent, QMessageBox::Information, title, text, QMessageBox::Ok, QMessageBox::Ok);
+}
+
 // Give activation reconciliation time to populate the startup catalog so the
 // update check does not launch a duplicate cold discovery pass.
 constexpr int kExtensionStartupUpdateDelayMs = 3000;
-
-class ScopedTopLevelFlagRestorer
-{
-public:
-    explicit ScopedTopLevelFlagRestorer(const Qt::WindowFlags clearFlag = Qt::WindowStaysOnTopHint)
-        : m_clearFlag(clearFlag)
-    {
-        const auto topLevels = QApplication::topLevelWidgets();
-        for (QWidget* widget : topLevels)
-        {
-            if (!widget || !widget->isVisible())
-            {
-                continue;
-            }
-
-            const Qt::WindowFlags flags = widget->windowFlags();
-            if (flags & clearFlag)
-            {
-                m_originalFlags[widget] = flags;
-                widget->setWindowFlags(flags & ~clearFlag);
-                widget->hide();
-                widget->show();
-            }
-        }
-    }
-
-    ~ScopedTopLevelFlagRestorer()
-    {
-        for (auto it = m_originalFlags.begin(); it != m_originalFlags.end(); ++it)
-        {
-            QWidget* widget = it.key();
-            const Qt::WindowFlags flags = it.value();
-            if (widget)
-            {
-                widget->setWindowFlags(flags);
-                widget->hide();
-                widget->show();
-            }
-        }
-    }
-
-private:
-    QMap<QWidget*, Qt::WindowFlags> m_originalFlags;
-    Qt::WindowFlags m_clearFlag;
-};
-
-void applyMessageBoxButtonRole(QMessageBox& messageBox, const QMessageBox::StandardButton standardButton,
-                               const char* role)
-{
-    if (!role)
-    {
-        return;
-    }
-
-    if (auto* button = messageBox.button(standardButton))
-    {
-        button->setProperty("anProcessButtonRole", QString::fromUtf8(role));
-    }
-}
-
-void applyModernMessageBoxButtonRoles(QMessageBox& messageBox)
-{
-    applyMessageBoxButtonRole(messageBox, QMessageBox::Ok, "primary");
-    applyMessageBoxButtonRole(messageBox, QMessageBox::Yes, "primary");
-    applyMessageBoxButtonRole(messageBox, QMessageBox::YesToAll, "primary");
-    applyMessageBoxButtonRole(messageBox, QMessageBox::Save, "primary");
-    applyMessageBoxButtonRole(messageBox, QMessageBox::SaveAll, "primary");
-    applyMessageBoxButtonRole(messageBox, QMessageBox::Open, "primary");
-    applyMessageBoxButtonRole(messageBox, QMessageBox::Apply, "primary");
-    applyMessageBoxButtonRole(messageBox, QMessageBox::Retry, "primary");
-
-    applyMessageBoxButtonRole(messageBox, QMessageBox::No, "secondary");
-    applyMessageBoxButtonRole(messageBox, QMessageBox::NoToAll, "secondary");
-    applyMessageBoxButtonRole(messageBox, QMessageBox::Cancel, "secondary");
-    applyMessageBoxButtonRole(messageBox, QMessageBox::Close, "secondary");
-    applyMessageBoxButtonRole(messageBox, QMessageBox::Ignore, "secondary");
-    applyMessageBoxButtonRole(messageBox, QMessageBox::Help, "secondary");
-
-    applyMessageBoxButtonRole(messageBox, QMessageBox::Reset, "neutral");
-
-    applyMessageBoxButtonRole(messageBox, QMessageBox::Discard, "danger");
-    applyMessageBoxButtonRole(messageBox, QMessageBox::Abort, "danger");
-}
-
-QMessageBox::StandardButton
-showModernMessageBox(QWidget* parent, const QMessageBox::Icon icon, const QString& title, const QString& text,
-                     const QMessageBox::StandardButtons buttons = QMessageBox::Ok,
-                     const QMessageBox::StandardButton defaultButton = QMessageBox::NoButton)
-{
-    QMessageBox messageBox(parent);
-    messageBox.setObjectName(QStringLiteral("anMessageBox"));
-    messageBox.setProperty("anDialogVariant", QStringLiteral("messageBox"));
-    messageBox.setIcon(icon);
-    messageBox.setWindowTitle(title);
-    messageBox.setText(text);
-    messageBox.setStandardButtons(buttons);
-    messageBox.setWindowModality(parent ? Qt::WindowModal : Qt::ApplicationModal);
-    messageBox.setTextInteractionFlags(Qt::TextSelectableByMouse);
-
-    if (defaultButton != QMessageBox::NoButton)
-    {
-        messageBox.setDefaultButton(defaultButton);
-    }
-
-    applyModernMessageBoxButtonRoles(messageBox);
-
-    return static_cast<QMessageBox::StandardButton>(messageBox.exec());
-}
 
 [[nodiscard]] QString extensionDialogTitle()
 {
@@ -350,6 +246,10 @@ public:
         setWindowFlags(windowFlags() & ~Qt::WindowContextHelpButtonHint);
         setMinimumSize(860, 640);
         resize(980, 740);
+        // Its title alone: a line of description would make the dialog higher at the least than a small display
+        // leaves it, and its two tabs say what it holds.
+        an::ui::headWindow(*this, extensionDialogTitle(), QString());
+        an::ui::holdWithinAvailableAreaWhenFirstShown(*this);
 
         onCurrentTabChanged(m_Tabs->currentIndex());
         updateUiState();
@@ -411,9 +311,7 @@ private:
             tab_bar->setUsesScrollButtons(false);
             tab_bar->setDrawBase(false);
             tab_bar->setProperty("anTabCompact", true);
-            tab_bar->setProperty("anTabHeightScale", 1.0);
             tab_bar->setProperty("anTabMinWidth", 170);
-            tab_bar->setProperty("anTabMinHeight", 22);
             tab_bar->setProperty("anTabAccentLinePosition", QStringLiteral("top"));
         }
         root_layout->addWidget(m_Tabs, 1);
@@ -758,9 +656,9 @@ void DialogOrchestrationCoordinator::openHelp() const
         LOG_WARNING("AfterNight bundled user guide was not found or could not be opened. Online fallback is disabled "
                     "by {}. Checked candidates: {}",
                     kAfterNightDisableOnlineUserGuideEnv, candidates.join(QStringLiteral("; ")).toStdString());
-        notifyInfoMessage(m_dependencies.mainWindow, QObject::tr("Help"),
-                          QObject::tr("The offline AfterNight User Guide could not be opened, and online fallback is "
-                                      "disabled by policy."));
+        showNotice(m_dependencies.mainWindow, QObject::tr("Help"),
+                   QObject::tr("The offline AfterNight User Guide could not be opened, and online fallback is "
+                               "disabled by policy."));
         return;
     }
 
@@ -771,13 +669,25 @@ void DialogOrchestrationCoordinator::openHelp() const
 
     LOG_WARNING("Failed to open AfterNight user guide locally or online at '{}'. Checked candidates: {}",
                 onlineUrl->toString().toStdString(), candidates.join(QStringLiteral("; ")).toStdString());
-    notifyInfoMessage(m_dependencies.mainWindow, QObject::tr("Help"),
-                      QObject::tr("The AfterNight User Guide could not be opened locally or online."));
+    showNotice(m_dependencies.mainWindow, QObject::tr("Help"),
+               QObject::tr("The AfterNight User Guide could not be opened locally or online."));
 }
 
 void DialogOrchestrationCoordinator::openSettings() const
 {
     openSettingsAt(QString());
+}
+
+SettingsPagesOptions DialogOrchestrationCoordinator::settingsPagesOptions() const
+{
+    SettingsPagesOptions pages;
+    pages.keepMenuBarShown = m_dependencies.keepMenuBarShown;
+    if (auto* context = an::ui::appContext();
+        context != nullptr && context->getInterfaceSettingsRuntimeService() != nullptr)
+    {
+        pages.shells = context->getInterfaceSettingsRuntimeService()->availableShells();
+    }
+    return pages;
 }
 
 void DialogOrchestrationCoordinator::openSettingsAt(const QString& pageName) const
@@ -792,15 +702,7 @@ void DialogOrchestrationCoordinator::openSettingsAt(const QString& pageName) con
     GlobalSettingsPersistence* settingsPersistence =
         m_dependencies.globalSettingsPersistence ? m_dependencies.globalSettingsPersistence() : nullptr;
 
-    dialog.addPage(new GeneralSettingsPage(settingsPersistence, &dialog));
-    dialog.addPage(new RawImageSettingsPage(settingsPersistence, &dialog));
-    dialog.addPage(new ExternalToolsSettingsPage(settingsPersistence, &dialog));
-    dialog.addPage(new InterfaceSettingsPage(settingsPersistence, &dialog));
-    dialog.addPage(new ExportSettingsPage(settingsPersistence, &dialog));
-    dialog.addPage(new ProcessingSettingsPage(settingsPersistence, &dialog));
-    dialog.addPage(new LoggingSettingsPage(settingsPersistence, &dialog));
-    dialog.addPage(new CatalogsDataSettingsPage(settingsPersistence, &dialog));
-    dialog.addPage(new PlateSolvingSettingsPage(settingsPersistence, &dialog));
+    addSettingsPages(dialog, settingsPersistence, settingsPagesOptions());
 
     QObject::connect(&dialog, &SettingsDialog::settingsApplied, m_dependencies.mainWindow, [this]() {
         if (m_dependencies.settingsApplied)
@@ -838,10 +740,6 @@ void DialogOrchestrationCoordinator::openSettingsAt(const QString& pageName) con
         if (m_dependencies.updateRecentFilesMenuEntries)
         {
             m_dependencies.updateRecentFilesMenuEntries();
-        }
-        if (m_dependencies.mainDashboard && *m_dependencies.mainDashboard)
-        {
-            (*m_dependencies.mainDashboard)->reloadRecentFilesThumbnails();
         }
     });
 
@@ -1033,44 +931,6 @@ void DialogOrchestrationCoordinator::systemInformation() const
     ScopedTopLevelFlagRestorer _;
     SystemInformationDialog dialog(m_dependencies.mainWindow);
     dialog.exec();
-}
-
-void DialogOrchestrationCoordinator::notifyErrorMessage(QWidget* parent, const QString& title,
-                                                        const QString& text) const
-{
-    ScopedTopLevelFlagRestorer _;
-    QWidget* dialogParent = resolveDialogParent(m_dependencies.mainWindow, parent);
-    showModernMessageBox(dialogParent, QMessageBox::Critical, title, text, QMessageBox::Ok, QMessageBox::Ok);
-}
-
-void DialogOrchestrationCoordinator::notifyWarnMessage(QWidget* parent, const QString& title, const QString& text) const
-{
-    ScopedTopLevelFlagRestorer _;
-    QWidget* dialogParent = resolveDialogParent(m_dependencies.mainWindow, parent);
-    showModernMessageBox(dialogParent, QMessageBox::Warning, title, text, QMessageBox::Ok, QMessageBox::Ok);
-}
-
-void DialogOrchestrationCoordinator::notifyInfoMessage(QWidget* parent, const QString& title, const QString& text) const
-{
-    ScopedTopLevelFlagRestorer _;
-    QWidget* dialogParent = resolveDialogParent(m_dependencies.mainWindow, parent);
-    showModernMessageBox(dialogParent, QMessageBox::Information, title, text, QMessageBox::Ok, QMessageBox::Ok);
-}
-
-void DialogOrchestrationCoordinator::messageBoxYesNo(QWidget* parent, const QString& title, const QString& text,
-                                                     const bool warn, int* ret) const
-{
-    ScopedTopLevelFlagRestorer _;
-    QWidget* dialogParent = resolveDialogParent(m_dependencies.mainWindow, parent);
-
-    const auto icon = warn ? QMessageBox::Warning : QMessageBox::Question;
-    const auto result =
-        showModernMessageBox(dialogParent, icon, title, text, QMessageBox::Yes | QMessageBox::No, QMessageBox::No);
-
-    if (ret)
-    {
-        *ret = static_cast<int>(result);
-    }
 }
 
 void DialogOrchestrationCoordinator::openMessageBoxYesNo(QWidget* parent, const QString& title, const QString& text,

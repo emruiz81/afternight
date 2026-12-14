@@ -18,9 +18,11 @@
 #include "Test_ProcessFramework/ProcessFrameworkSuiteSupport.h"
 #include "fixtures/TestImageGenerators.h"
 
+#include "app/ExtensionThemeState.h"
 #include "app/ExtensionCommon.h"
 #include "app/ExtensionEnvironmentManager.h"
 #include "app/ExtensionHostManager.h"
+#include "app/ExtensionViewRequests.h"
 #include "app/ExtensionManager.h"
 #include "app/ExtensionSdkService.h"
 #include "app/SharedBufferManager.h"
@@ -52,6 +54,7 @@
 #include <QCheckBox>
 #include <QComboBox>
 #include <QCoreApplication>
+#include <QDateTime>
 #include <QCryptographicHash>
 #include <QDir>
 #include <QDoubleSpinBox>
@@ -70,6 +73,7 @@
 #include <QProcessEnvironment>
 #include <QPushButton>
 #include <QRect>
+#include <QScopeGuard>
 #include <QSize>
 #include <QSpinBox>
 #include <QStandardPaths>
@@ -91,6 +95,7 @@
 #include <cstdint>
 #include <cstdio>
 #include <filesystem>
+#include <functional>
 #include <fstream>
 #include <iostream>
 #include <memory>
@@ -195,19 +200,6 @@ std::string quotedPythonString(const std::string_view value)
     return result;
 }
 
-QTimer* findChildTimerByInterval(QObject* object, const int interval_ms)
-{
-    if (!object)
-    {
-        return nullptr;
-    }
-
-    const auto timers = object->findChildren<QTimer*>();
-    const auto it = std::find_if(timers.begin(), timers.end(),
-                                 [interval_ms](QTimer* timer) { return timer && timer->interval() == interval_ms; });
-    return it != timers.end() ? *it : nullptr;
-}
-
 std::filesystem::path repositoryBundledPythonPath()
 {
     std::error_code ec;
@@ -287,32 +279,12 @@ double expectedStandalonePreviewDemoValue(const double source_value, const doubl
     return result;
 }
 
-double expectedStandalonePreviewOutputMaskValue(const double source_value, const double strength, const QString& mode,
-                                                const double source_scale = 1.0)
-{
-    double gamma = 1.0 / (1.0 + strength);
-    if (mode == QStringLiteral("contrast"))
-        gamma *= 0.85;
-    else if (mode == QStringLiteral("gentle"))
-        gamma = 1.0 / (1.0 + strength * 0.5);
-
-    double clamped = (std::max)(source_value, 0.0);
-    if (source_scale > 1.0)
-    {
-        clamped = std::clamp(clamped / source_scale, 0.0, 1.0);
-    }
-    const double enhancement = std::abs(std::pow(clamped, gamma) - clamped);
-    return enhancement / (1.0 + enhancement);
-}
-
+#ifndef _WIN32
 std::filesystem::path environmentPythonPath(const std::filesystem::path& environment_root)
 {
-#ifdef _WIN32
-    return environment_root / "Scripts" / "python.exe";
-#else
     return environment_root / "bin" / "python";
-#endif
 }
+#endif
 
 std::string trimWhitespace(std::string value)
 {
@@ -769,20 +741,6 @@ an::ui::extensions::ExtensionProtocolMessage makeDeclarativeUiDescribeRequest(co
     return request;
 }
 
-an::ui::extensions::ExtensionProtocolMessage makeDeclarativeUiPatchRequest(const std::string_view session_id,
-                                                                           const std::string_view request_id)
-{
-    an::ui::extensions::ExtensionProtocolMessage request;
-    request.type = "ui.patch";
-    request.session_id = std::string(session_id);
-    request.request_id = std::string(request_id);
-    request.fields =
-        QCborMap{{QStringLiteral("patches"), QCborArray{QCborMap{{QStringLiteral("id"), QStringLiteral("strength")},
-                                                                 {QStringLiteral("prop"), QStringLiteral("value")},
-                                                                 {QStringLiteral("value"), 0.8}}}}};
-    return request;
-}
-
 bool pumpManagedSessions(an::ui::extensions::ExtensionHostManager& manager,
                          an::ui::extensions::ExtensionHostExecutionGateState* gate_state,
                          const std::vector<an::ui::extensions::ExtensionHostRunningSession*>& sessions,
@@ -980,29 +938,6 @@ bool waitForProcessExit(const qint64 pid, const int timeout_ms)
     return !processExists(pid);
 }
 
-bool tryWriteTextFile(const std::filesystem::path& path, const std::string& contents)
-{
-    std::error_code ec;
-    const auto parent = path.parent_path();
-    if (!parent.empty())
-    {
-        std::filesystem::create_directories(parent, ec);
-        if (ec)
-        {
-            return false;
-        }
-    }
-
-    std::ofstream out(path, std::ios::binary);
-    if (!out.is_open())
-    {
-        return false;
-    }
-
-    out << contents;
-    return out.good();
-}
-
 std::string readTextFileForTests(const std::filesystem::path& path)
 {
     std::ifstream in(path, std::ios::binary);
@@ -1078,104 +1013,6 @@ bool jsonStringArrayContains(const QJsonArray& array, const QString& value)
 {
     return std::any_of(array.begin(), array.end(),
                        [&value](const QJsonValue& entry) { return entry.toString() == value; });
-}
-
-QJsonDocument inspectExtensionProcessSchema(const std::filesystem::path& host_path,
-                                            const std::filesystem::path& runtime_root,
-                                            const std::filesystem::path& package_root,
-                                            const std::filesystem::path& env_root, const QString& entry_point,
-                                            const QString& process_class,
-                                            const QProcessEnvironment& process_environment, const bool inspect_settings,
-                                            const bool inspect_params, std::string* output)
-{
-    QProcess inspect;
-    inspect.setProgram(QString::fromStdString(host_path.string()));
-    inspect.setProcessChannelMode(QProcess::MergedChannels);
-    inspect.setProcessEnvironment(process_environment);
-
-    QStringList arguments;
-    arguments << QStringLiteral("--inspect");
-    if (inspect_settings)
-    {
-        arguments << QStringLiteral("--inspect-settings");
-    }
-    if (inspect_params)
-    {
-        arguments << QStringLiteral("--inspect-params");
-    }
-    arguments << QStringLiteral("--sdk-backend") << QStringLiteral("runtime")
-              << QStringLiteral("--extension-package-root") << QString::fromStdString(package_root.string())
-              << QStringLiteral("--entry-point") << entry_point << QStringLiteral("--process-class") << process_class
-              << QStringLiteral("--environment-root") << QString::fromStdString(env_root.string())
-              << QStringLiteral("--runtime-root") << QString::fromStdString(runtime_root.string());
-    inspect.setArguments(arguments);
-
-    inspect.start();
-    if (!inspect.waitForStarted() || !inspect.waitForFinished(hostProcessWaitMs()))
-    {
-        if (output != nullptr)
-        {
-            *output = inspect.readAllStandardOutput().toStdString();
-        }
-        return {};
-    }
-
-    const std::string merged_output = inspect.readAllStandardOutput().toStdString();
-    if (output != nullptr)
-    {
-        *output = merged_output;
-    }
-
-    if (inspect.exitStatus() != QProcess::NormalExit || inspect.exitCode() != 0)
-    {
-        return {};
-    }
-
-    QJsonParseError parse_error;
-    const QJsonDocument document =
-        QJsonDocument::fromJson(QByteArray::fromStdString(merged_output).trimmed(), &parse_error);
-    if (parse_error.error != QJsonParseError::NoError || !document.isObject())
-    {
-        return {};
-    }
-
-    return document;
-}
-
-QJsonObject findSchemaEntryById(const QJsonArray& schema, const QString& id)
-{
-    const auto it = std::find_if(schema.begin(), schema.end(), [&id](const QJsonValue& value) {
-        return value.toObject().value(QStringLiteral("id")).toString() == id;
-    });
-    return it != schema.end() ? it->toObject() : QJsonObject{};
-}
-
-QJsonArray choiceOptionValues(const QJsonObject& schema_entry)
-{
-    QJsonArray values;
-    for (const auto& option_value : schema_entry.value(QStringLiteral("options")).toArray())
-    {
-        const QJsonArray option = option_value.toArray();
-        if (option.size() >= 2)
-        {
-            values.append(option.at(1));
-        }
-    }
-    return values;
-}
-
-QJsonArray choiceOptionLabels(const QJsonObject& schema_entry)
-{
-    QJsonArray labels;
-    for (const auto& option_value : schema_entry.value(QStringLiteral("options")).toArray())
-    {
-        const QJsonArray option = option_value.toArray();
-        if (!option.isEmpty())
-        {
-            labels.append(option.at(0));
-        }
-    }
-    return labels;
 }
 
 struct ScopedEnvironmentVariable
@@ -2049,6 +1886,171 @@ TEST(ExtensionHostManagerTest, ExtensionHostLiteManagedSessionDispatchesProtocol
     EXPECT_EQ(size.value(QStringLiteral("height")).toInteger(), 18);
 }
 
+// A run's progress is a percent on the Lite host as on the full one: an extension's `progress.set_value(50)` - the
+// SDK's unit, which its workflow progress already turns a fraction into - is told to the application as halfway, not as
+// done.
+TEST(ExtensionHostManagerTest, ExtensionHostLiteTellsAProgressOfFiftyAsHalfway)
+{
+    const std::filesystem::path host_path = extensionHostLitePathForCurrentAppDir();
+    const std::filesystem::path runtime_root = runtimeRootForCurrentAppDir();
+    const std::filesystem::path bundled_python = repositoryBundledPythonPath();
+    ASSERT_FALSE(host_path.empty()) << "AfterNightExtensionHostLite must be built before this test runs";
+    ASSERT_TRUE(std::filesystem::exists(host_path)) << host_path;
+    ASSERT_TRUE(std::filesystem::exists(runtime_root)) << runtime_root;
+    ASSERT_FALSE(bundled_python.empty()) << "Repository bundled Python runtime must be available for lite managed";
+
+    const auto temp_root = uniqueExtensionRuntimeRootForTest("lite-protocol-progress");
+    removeAllNoThrow(temp_root);
+    RemovePathOnExit cleanup{temp_root};
+    std::filesystem::create_directories(temp_root);
+    const auto env_root = temp_root / "env";
+    const auto package_root = temp_root / "lite_progress_ext";
+    std::filesystem::create_directories(package_root);
+    createVirtualEnvironment(bundled_python, env_root);
+    {
+        std::ofstream out(package_root / "lite_progress_ext.py", std::ios::binary);
+        ASSERT_TRUE(out.is_open());
+        out << "from afternight.lite import LiteProcessExtension\n\n"
+            << "class LiteProgressExtension(LiteProcessExtension):\n"
+            << "    def on_launch(self):\n"
+            << "        self.progress.set_value(50)\n"
+            << "        self.settings.set('progress_told', True)\n";
+    }
+
+    InMemorySettings settings_store;
+    GlobalSettingsPersistence& settings = settings_store.repository();
+    an::ui::extensions::ExtensionSdkService sdk_service(&settings);
+    an::ui::extensions::ExtensionHostManager manager;
+    manager.setSdkService(&sdk_service);
+    an::ui::extensions::ExtensionHostLaunchRequest request;
+    request.extension_id = "an.demo.lite.progress";
+    request.sdk_backend = "protocol";
+    request.host_executable = host_path;
+    request.capabilities = {"app"};
+    request.host_arguments = {
+        "--extension-package-root", package_root.string(), "--entry-point",
+        "lite_progress_ext",        "--process-class",     "LiteProgressExtension",
+        "--environment-root",       env_root.string(),     "--runtime-root",
+        runtime_root.string(),      "--stay-alive-ms",     std::to_string(5000 * kIpcTimingMultiplier)};
+    std::string error;
+    auto prepared = manager.prepareSession(request);
+    an::ui::extensions::ExtensionHostRunningSession running_session;
+    ASSERT_TRUE(manager.launchSession(prepared, &running_session, &error)) << error;
+    SessionGuard session_guard{manager, running_session};
+
+    // The progress is told before the setting is asked for, on the same socket.
+    QElapsedTimer timer;
+    timer.start();
+    bool told = false;
+    while (!told && timer.elapsed() < 5000 * kIpcTimingMultiplier)
+    {
+        QCoreApplication::processEvents(QEventLoop::AllEvents, 1);
+        ASSERT_TRUE(manager.pumpSession(&running_session, 20, &error)) << error;
+        QCborValue value;
+        told =
+            sdk_service.selectExtensionSetting(request.extension_id, "progress_told", &value, QCborValue(), nullptr) &&
+            value.toBool();
+    }
+    ASSERT_TRUE(told) << "the extension's launch never ran";
+    ASSERT_TRUE(running_session.run_activity.has_value()) << "the progress was not told";
+    ASSERT_TRUE(running_session.run_activity->progress.has_value());
+    EXPECT_DOUBLE_EQ(*running_session.run_activity->progress, 0.5)
+        << "a progress of 50 percent was told as " << *running_session.run_activity->progress;
+}
+
+// The application's messages and its question reach a Lite extension as they reach a full one: `ui.show_info`,
+// `show_warning`, `show_error` and `confirm` - which the note's own Lite example calls in `on_launch()` - are shown by
+// the application, and the answer to the question comes back. On the Lite host each raised AttributeError.
+TEST(ExtensionHostManagerTest, ExtensionHostLiteShowsTheApplicationsMessagesAndAsksItsQuestion)
+{
+    const std::filesystem::path host_path = extensionHostLitePathForCurrentAppDir();
+    const std::filesystem::path runtime_root = runtimeRootForCurrentAppDir();
+    const std::filesystem::path bundled_python = repositoryBundledPythonPath();
+    ASSERT_FALSE(host_path.empty()) << "AfterNightExtensionHostLite must be built before this test runs";
+    ASSERT_TRUE(std::filesystem::exists(host_path)) << host_path;
+    ASSERT_TRUE(std::filesystem::exists(runtime_root)) << runtime_root;
+    ASSERT_FALSE(bundled_python.empty()) << "Repository bundled Python runtime must be available for lite managed";
+
+    const auto temp_root = uniqueExtensionRuntimeRootForTest("lite-protocol-messages");
+    removeAllNoThrow(temp_root);
+    RemovePathOnExit cleanup{temp_root};
+    std::filesystem::create_directories(temp_root);
+    const auto env_root = temp_root / "env";
+    const auto package_root = temp_root / "lite_messages_ext";
+    std::filesystem::create_directories(package_root);
+    createVirtualEnvironment(bundled_python, env_root);
+    {
+        std::ofstream out(package_root / "lite_messages_ext.py", std::ios::binary);
+        ASSERT_TRUE(out.is_open());
+        out << "import afternight.ui_protocol as ui\n"
+            << "from afternight.lite import LiteProcessExtension\n\n"
+            << "class LiteMessagesExtension(LiteProcessExtension):\n"
+            << "    def on_launch(self):\n"
+            << "        try:\n"
+            << "            ui.show_info('Lite process launched', title='Lite')\n"
+            << "            ui.show_warning('A warning')\n"
+            << "            ui.show_error('An error')\n"
+            << "            answered = ui.confirm('Go on?')\n"
+            << "            self.settings.set('outcome', 'answered ' + str(answered))\n"
+            << "        except Exception as exc:\n"
+            << "            self.settings.set('outcome', type(exc).__name__ + ': ' + str(exc))\n";
+    }
+
+    InMemorySettings settings_store;
+    GlobalSettingsPersistence& settings = settings_store.repository();
+    an::ui::extensions::ExtensionSdkService sdk_service(&settings);
+    std::vector<std::string> shown;
+    an::ui::extensions::ExtensionSdkUiInteractionHandler handler;
+    const auto said = [&shown](const char* kind) {
+        return [&shown, kind](std::string_view, std::string_view, const QString& title, const QString& message,
+                              std::string*) {
+            shown.push_back(std::string(kind) + " " + title.toStdString() + ": " + message.toStdString());
+            return true;
+        };
+    };
+    handler.show_info = said("info");
+    handler.show_warning = said("warning");
+    handler.show_error = said("error");
+    handler.confirm = [&shown](std::string_view, std::string_view, const QString&, const QString& message, bool,
+                               an::ui::extensions::ExtensionSdkUiConfirmCompletion completion, std::string*) {
+        shown.push_back("confirm " + message.toStdString());
+        completion(true, {});
+        return true;
+    };
+    sdk_service.setUiInteractionHandler(std::move(handler));
+    an::ui::extensions::ExtensionHostManager manager;
+    manager.setSdkService(&sdk_service);
+    an::ui::extensions::ExtensionHostLaunchRequest request;
+    request.extension_id = "an.demo.lite.messages";
+    request.sdk_backend = "protocol";
+    request.host_executable = host_path;
+    request.capabilities = {"app"};
+    request.host_arguments = {
+        "--extension-package-root", package_root.string(), "--entry-point",
+        "lite_messages_ext",        "--process-class",     "LiteMessagesExtension",
+        "--environment-root",       env_root.string(),     "--runtime-root",
+        runtime_root.string(),      "--stay-alive-ms",     std::to_string(5000 * kIpcTimingMultiplier)};
+    std::string error;
+    auto prepared = manager.prepareSession(request);
+    an::ui::extensions::ExtensionHostRunningSession running_session;
+    ASSERT_TRUE(manager.launchSession(prepared, &running_session, &error)) << error;
+    SessionGuard session_guard{manager, running_session};
+
+    QElapsedTimer timer;
+    timer.start();
+    QString outcome;
+    while (outcome.isEmpty() && timer.elapsed() < 5000 * kIpcTimingMultiplier)
+    {
+        QCoreApplication::processEvents(QEventLoop::AllEvents, 1);
+        ASSERT_TRUE(manager.pumpSession(&running_session, 20, &error)) << error;
+        static_cast<void>(sdk_service.selectExtensionSetting(request.extension_id, "outcome", &outcome, {}, nullptr));
+    }
+    EXPECT_EQ(outcome, QStringLiteral("answered True")) << outcome.toStdString();
+    EXPECT_EQ(shown,
+              (std::vector<std::string>{"info Lite: Lite process launched", "warning Extension Warning: A warning",
+                                        "error Extension Error: An error", "confirm Go on?"}));
+}
+
 // A Lite extension reads a view snapshot's shared buffer as an array of the buffer's shape and type.
 TEST(ExtensionHostManagerTest, ExtensionHostLiteManagedSessionReadsSnapshotSharedBuffer)
 {
@@ -2394,6 +2396,121 @@ TEST(ExtensionHostManagerTest, ExtensionHostLiteManagedSessionWritesClonedImageH
     EXPECT_EQ(heightOf(*committed_image), 2u);
     EXPECT_NEAR(sampleAt(*committed_image, 0, 0, 0), 11.0, 1e-6);
     EXPECT_NEAR(sampleAt(*committed_image, 2, 1, 0), 16.0, 1e-6);
+}
+
+// On either host, an extension whose panel the application draws hides it and closes it as it would its window:
+// hiding asks the application to put the panel's task away (`ui.hide`) and the session goes on; closing ends the
+// session as a closed window does (`runtime.closed`).
+TEST(ExtensionHostManagerTest, AHostedPanelsExtensionHidesAndClosesItsTaskOnEitherHost)
+{
+    const std::filesystem::path runtime_root = runtimeRootForCurrentAppDir();
+    const std::filesystem::path bundled_python = repositoryBundledPythonPath();
+    ASSERT_TRUE(std::filesystem::exists(runtime_root)) << runtime_root;
+    ASSERT_FALSE(bundled_python.empty()) << "Repository bundled Python runtime must be available";
+    struct Backend
+    {
+        const char* name;
+        std::filesystem::path host;
+        const char* module;
+    };
+    const Backend backends[] = {{"protocol", extensionHostLitePathForCurrentAppDir(),
+                                 "import afternight.ui_protocol as ui\n"
+                                 "from afternight.lite import LiteProcessExtension as Base\n"},
+                                {"runtime", extensionHostPathForCurrentAppDir(),
+                                 "import afternight.ui as ui\n"
+                                 "Base = ui.ProcessWindow\n"}};
+    for (const Backend& backend : backends)
+    {
+        SCOPED_TRACE(backend.name);
+        if (std::string_view(backend.name) == "runtime")
+        {
+            AN_REQUIRE_FULL_EXTENSION_HOST(backend.host);
+        }
+        ASSERT_TRUE(std::filesystem::exists(backend.host)) << backend.host;
+        const auto temp_root = uniqueExtensionRuntimeRootForTest(std::string("hosted-hide-close-") + backend.name);
+        removeAllNoThrow(temp_root);
+        const RemovePathOnExit remove_temp_root{temp_root};
+        const auto env_root = temp_root / "env";
+        const auto package_root = temp_root / "hosted_hide_close_ext";
+        std::filesystem::create_directories(package_root);
+        createVirtualEnvironment(bundled_python, env_root);
+        if (!provisionBundledRuntimePackageIntoEnvironment(runtime_root, env_root, "numpy"))
+        {
+            GTEST_SKIP() << "numpy not available in bundled runtime";
+        }
+        {
+            std::ofstream out(package_root / "hosted_hide_close_ext.py", std::ios::binary);
+            ASSERT_TRUE(out.is_open());
+            out << backend.module << "class HostedHideCloseExtension(Base):\n"
+                << "    def get_params(self):\n"
+                << "        return [ui.process_window_meta(), {'id': 'step', 'type': 'string', 'default': ''}]\n\n"
+                << "    def on_parameters_changed(self, params, changed_keys, reason):\n"
+                << "        if params.get('step') == 'hide':\n"
+                << "            assert ui.hide_process_window() is True\n"
+                << "        elif params.get('step') == 'close':\n"
+                << "            assert ui.close_process_window() is True\n";
+        }
+
+        InMemorySettings settings_store;
+        an::ui::extensions::ExtensionSdkService sdk_service(&settings_store.repository());
+        an::ui::extensions::ExtensionHostManager manager;
+        manager.setSdkService(&sdk_service);
+        an::ui::extensions::ExtensionHostLaunchRequest request;
+        request.extension_id = std::string("an.test.hosted_hide_close.") + backend.name;
+        request.sdk_backend = backend.name;
+        request.host_executable = backend.host;
+        request.capabilities = {"execute"};
+        request.hosted_panel = true;
+        request.host_arguments = {
+            "--extension-package-root", package_root.string(), "--entry-point",
+            "hosted_hide_close_ext",    "--process-class",     "HostedHideCloseExtension",
+            "--environment-root",       env_root.string(),     "--runtime-root",
+            runtime_root.string(),      "--stay-alive-ms",     std::to_string(8000 * kIpcTimingMultiplier)};
+        auto prepared = manager.prepareSession(request);
+        an::ui::extensions::ExtensionHostRunningSession running;
+        std::string error;
+        ASSERT_TRUE(manager.launchSession(prepared, &running, &error)) << error;
+        SessionGuard guard{manager, running};
+        ASSERT_TRUE(running.hosted_panel) << "the host serves the panel the application draws";
+
+        const auto pumpFor = [&](const std::function<bool()>& condition) {
+            QElapsedTimer clock;
+            clock.start();
+            while (clock.elapsed() < 8000 * kIpcTimingMultiplier)
+            {
+                QCoreApplication::processEvents(QEventLoop::AllEvents, 1);
+                static_cast<void>(manager.pumpSession(&running, 20, &error));
+                if (condition())
+                {
+                    return true;
+                }
+            }
+            return condition();
+        };
+        const auto told = [&](const std::string& type) {
+            return std::any_of(running.panel_inbox.begin(), running.panel_inbox.end(),
+                               [&type](const auto& message) { return message.type == type; });
+        };
+        ASSERT_TRUE(pumpFor([&]() { return running.runtime_ready && told("ui.describe"); })) << error;
+        const auto step = [&](const char* value) {
+            an::ui::extensions::UiEventMessage event;
+            event.widget_id = "panel";
+            event.event_name = "parameters_changed";
+            event.value = QCborMap{{QStringLiteral("params"), QCborMap{{QStringLiteral("step"), value}}},
+                                   {QStringLiteral("changed"), QCborArray{QStringLiteral("step")}},
+                                   {QStringLiteral("reason"), QStringLiteral("user")}};
+            return manager.sendPanelEvent(&running, event, &error);
+        };
+
+        ASSERT_TRUE(step("hide")) << error;
+        ASSERT_TRUE(pumpFor([&]() { return told("ui.hide"); })) << error;
+        EXPECT_EQ(running.state, an::ui::extensions::ExtensionHostSessionState::Active) << "the session goes on";
+
+        ASSERT_TRUE(step("close")) << error;
+        ASSERT_TRUE(pumpFor([&]() { return running.state != an::ui::extensions::ExtensionHostSessionState::Active; }))
+            << error;
+        EXPECT_TRUE(running.native_window_close_requested) << error;
+    }
 }
 
 // An image a Lite extension generates is handed to the application to open, with its title and samples.
@@ -3291,7 +3408,7 @@ TEST(ExtensionHostManagerTest, PreliminaryEndToEndColdStartBaseline)
     ASSERT_TRUE(std::filesystem::exists(custom_ui_package_root / "extension.json")) << custom_ui_package_root;
 
     constexpr int kSampleCount = 5;
-    constexpr qint64 kColdStartBudgetMs = 500;
+    static constexpr qint64 kColdStartBudgetMs = 500;
 
     const auto temp_root = uniqueExtensionRuntimeRootForTest("cold-start-baseline");
     removeAllNoThrow(temp_root);
@@ -3305,8 +3422,7 @@ TEST(ExtensionHostManagerTest, PreliminaryEndToEndColdStartBaseline)
 
     InMemorySettings settings_store;
 
-    auto summarize_and_print = [kColdStartBudgetMs](const std::string_view label,
-                                                    const std::vector<qint64>& durations_ms) {
+    auto summarize_and_print = [](const std::string_view label, const std::vector<qint64>& durations_ms) {
         ASSERT_FALSE(durations_ms.empty());
 
         std::vector<qint64> sorted_durations = durations_ms;
@@ -6125,6 +6241,53 @@ TEST(ExtensionHostManagerTest, PumpSessionDispatchesSettingsServiceMessagesThrou
     EXPECT_EQ(settings.select(QStringLiteral("extension/an.demo/tools/executable_path")), QStringLiteral("/opt/demo"));
 }
 
+// A request a host sends is the session's whose socket it came on, whatever session it names: a request of a view
+// that names another session is handed to the application as one of its own session, which is bound to its own view.
+// Session ids are on every host's command line, so one extension could otherwise clear another's shapes or undo
+// another's view; the settings it reads and writes are its own too.
+TEST(ExtensionHostManagerTest, ARequestIsTheSessionsWhoseSocketItCameOnWhateverSessionItNames)
+{
+    const std::filesystem::path host_path = extensionHostPathForCurrentAppDir();
+    AN_REQUIRE_FULL_EXTENSION_HOST(host_path);
+
+    an::ui::extensions::ExtensionSdkService sdk_service;
+    std::vector<std::string> handedSessions;
+    sdk_service.setViewRequestHandler([&handedSessions](const std::string_view session_id,
+                                                        const an::ui::extensions::ExtensionViewRequest& /*request*/,
+                                                        QCborMap* answer, std::string* /*reason*/) {
+        handedSessions.emplace_back(session_id);
+        (*answer)[QStringLiteral("handled")] = true;
+        return true;
+    });
+    an::ui::extensions::ExtensionHostManager manager;
+    manager.setSdkService(&sdk_service);
+
+    auto request = makeLaunchRequest(host_path, {"--stay-alive-ms", std::to_string(1000 * kIpcTimingMultiplier)});
+    request.heartbeat_interval_ms = 200 * kIpcTimingMultiplier;
+    const auto session = manager.prepareSession(request);
+
+    an::ui::extensions::ExtensionHostRunningSession running_session;
+    std::string error;
+    ASSERT_TRUE(manager.launchSession(session, &running_session, &error)) << error;
+    SessionGuard guard{manager, running_session};
+    running_session.handshake.hello.capabilities.emplace_back(an::ui::extensions::kViewDisplayCapability);
+
+    an::ui::extensions::ExtensionProtocolMessage display;
+    display.type = "view.display";
+    display.session_id = "another-extensions-session";
+    display.request_id = "view-request-1";
+    display.fields = QCborMap{{QStringLiteral("fit"), true}};
+    const QByteArray frame = an::ui::extensions::frameProtocolMessage(display, &error);
+    ASSERT_FALSE(frame.isEmpty()) << error;
+    running_session.buffered_input.append(frame);
+
+    ASSERT_TRUE(manager.pumpSession(&running_session, 20, &error)) << error;
+    ASSERT_EQ(handedSessions.size(), 1u) << "the request of a view was not handed to the application";
+    EXPECT_EQ(handedSessions.front(), session.session_id)
+        << "a request acted on the session it named, not the one whose socket it came on";
+    EXPECT_EQ(running_session.state, an::ui::extensions::ExtensionHostSessionState::Active);
+}
+
 // Validation results for an interface that turned validation off are not kept.
 TEST(ExtensionHostManagerTest, PumpSessionIgnoresUiValidationResultsWhenDescriptionDisablesValidation)
 {
@@ -6364,6 +6527,586 @@ TEST(ExtensionHostManagerTest, SendPreviewRequestPreservesSubAreaDescriptorField
     EXPECT_EQ(*output_descriptor.source_height, 6);
 
     removeAllNoThrow(shared_buffer_root);
+}
+
+/// A buffer of the source's shape the application lends a request as its output: writable, of a role, its own sidecar.
+an::ui::extensions::SharedImageBuffer
+makeLentOutput(const std::filesystem::path& root_path, const an::ui::extensions::SharedBufferDescriptor& source,
+               const std::string& id, const an::ui::extensions::SharedBufferRole role, std::string* error)
+{
+    an::ui::extensions::SharedBufferManager manager(root_path);
+    an::ui::extensions::SharedImageBufferSpec spec;
+    spec.sessionId = std::filesystem::path(source.mapped_file_path).parent_path().filename().string();
+    spec.bufferId = id;
+    spec.symbolicName = role == an::ui::extensions::SharedBufferRole::Preview ? "preview" : "destination";
+    spec.width = source.width;
+    spec.height = source.height;
+    spec.channels = source.channels;
+    spec.pixelType = source.pixel_type;
+    spec.pixelFormat = source.pixel_format;
+    spec.colorSpace = source.color_space;
+    spec.accessMode = an::ui::extensions::SharedBufferAccessMode::ReadWrite;
+    spec.bufferRole = role;
+    an::ui::extensions::SharedImageBuffer buffer;
+    if (!allocateBufferOrReport(manager, spec, &buffer, error))
+    {
+        return {};
+    }
+    return buffer;
+}
+
+// A host the application asks to serve a hosted panel states it can and is acknowledged so; it writes a frame and an
+// Apply into the outputs it was lent and answers each as it was lent; a cancelled frame ends nothing, and a panel's
+// event is heard, not refused. A host asked nothing of the kind is acknowledged as before.
+TEST(ExtensionHostManagerTest, AHostServingAHostedPanelWritesIntoTheOutputsItIsLent)
+{
+    const std::filesystem::path host_path = extensionHostPathForCurrentAppDir();
+    AN_REQUIRE_FULL_EXTENSION_HOST(host_path);
+
+    const auto shared_buffer_root = uniqueSharedBufferRootForTest("hosted-panel");
+    removeAllNoThrow(shared_buffer_root);
+    const RemovePathOnExit remove_shared_buffer_root{shared_buffer_root};
+
+    an::ui::extensions::ExtensionHostManager manager;
+    auto request = makeLaunchRequest(
+        host_path, {"--stay-alive-ms", std::to_string(3000 * kIpcTimingMultiplier), "--preview-delay-ms", "30"});
+    request.heartbeat_interval_ms = 200 * kIpcTimingMultiplier;
+    request.hosted_panel = true;
+    const auto session = manager.prepareSession(request);
+
+    std::string error;
+    auto source_buffer = makeSourceBuffer(shared_buffer_root, session.session_id, &error);
+    ASSERT_TRUE(source_buffer.valid()) << error;
+    auto preview_buffer = makeLentOutput(shared_buffer_root, source_buffer.descriptor(), "lent-preview",
+                                         an::ui::extensions::SharedBufferRole::Preview, &error);
+    ASSERT_TRUE(preview_buffer.valid()) << error;
+    auto destination_buffer = makeLentOutput(shared_buffer_root, source_buffer.descriptor(), "lent-destination",
+                                             an::ui::extensions::SharedBufferRole::Destination, &error);
+    ASSERT_TRUE(destination_buffer.valid()) << error;
+
+    an::ui::extensions::ExtensionHostRunningSession running_session;
+    ASSERT_TRUE(manager.launchSession(session, &running_session, &error)) << error;
+    SessionGuard guard{manager, running_session};
+    EXPECT_TRUE(running_session.hosted_panel);
+    const auto& stated = running_session.handshake.hello.capabilities;
+    EXPECT_NE(std::find(stated.begin(), stated.end(), an::ui::extensions::kHostedPanelCapability), stated.end());
+    const auto& acknowledged = running_session.handshake.ack.capabilities;
+    EXPECT_NE(std::find(acknowledged.begin(), acknowledged.end(), an::ui::extensions::kHostedPanelCapability),
+              acknowledged.end());
+
+    // A panel's change is heard: the host goes on.
+    an::ui::extensions::UiEventMessage changed;
+    changed.widget_id = "panel";
+    changed.event_name = "parameters_changed";
+    changed.value = QCborMap{{QStringLiteral("params"), QCborMap{{QStringLiteral("strength"), 0.5}}},
+                             {QStringLiteral("changed"), QCborArray{QStringLiteral("strength")}},
+                             {QStringLiteral("reason"), QStringLiteral("user")}};
+    ASSERT_TRUE(manager.sendPanelEvent(&running_session, changed, &error)) << error;
+
+    // A frame into the output it was lent, answered as lent.
+    ASSERT_TRUE(manager.sendPreviewRequest(&running_session, "params-preview", QCborMap(),
+                                           {source_buffer.descriptor(), preview_buffer.descriptor()}, nullptr, &error))
+        << error;
+    ASSERT_TRUE(pumpUntilRequestCompletes(manager, &running_session, 2000 * kIpcTimingMultiplier, &error)) << error;
+    ASSERT_TRUE(running_session.last_preview_result.has_value());
+    EXPECT_EQ(running_session.last_preview_result->status, "succeeded");
+    ASSERT_EQ(running_session.last_preview_result->output_buffers.size(), 1u);
+    EXPECT_EQ(running_session.last_preview_result->output_buffers.front().buffer_id, "lent-preview");
+    EXPECT_EQ(running_session.last_preview_result->output_buffers.front().metadata_sidecar,
+              preview_buffer.descriptor().metadata_sidecar);
+
+    // A frame cancelled before it ran: answered cancelled, and the session goes on.
+    std::string cancelled_id;
+    ASSERT_TRUE(manager.sendPreviewRequest(&running_session, "params-preview", QCborMap(),
+                                           {source_buffer.descriptor(), preview_buffer.descriptor()}, &cancelled_id,
+                                           &error))
+        << error;
+    ASSERT_TRUE(manager.sendCancelRequest(&running_session, nullptr, &error)) << error;
+    ASSERT_TRUE(pumpUntilRequestCompletes(manager, &running_session, 2000 * kIpcTimingMultiplier, &error)) << error;
+    ASSERT_TRUE(running_session.last_preview_result.has_value());
+    EXPECT_EQ(running_session.last_preview_result->target_request_id, cancelled_id);
+    EXPECT_EQ(running_session.last_preview_result->status, "cancelled");
+    EXPECT_EQ(running_session.state, an::ui::extensions::ExtensionHostSessionState::Active);
+
+    // An Apply into the destination it was lent, committed as lent.
+    ASSERT_TRUE(manager.sendExecuteRequest(&running_session, "params-execute", QCborMap(),
+                                           {source_buffer.descriptor(), destination_buffer.descriptor()}, nullptr,
+                                           &error))
+        << error;
+    ASSERT_TRUE(pumpUntilRequestCompletes(manager, &running_session, 2000 * kIpcTimingMultiplier, &error)) << error;
+    ASSERT_TRUE(running_session.last_view_commit.has_value());
+    ASSERT_EQ(running_session.last_view_commit->result_buffers.size(), 1u);
+    EXPECT_EQ(running_session.last_view_commit->result_buffers.front().buffer_id, "lent-destination");
+    EXPECT_EQ(running_session.state, an::ui::extensions::ExtensionHostSessionState::Active);
+
+    // A host whose application draws no panel is acknowledged as before and hears no panel's event.
+    an::ui::extensions::ExtensionHostManager windowed_manager;
+    auto windowed_request =
+        makeLaunchRequest(host_path, {"--stay-alive-ms", std::to_string(2000 * kIpcTimingMultiplier)});
+    const auto windowed = windowed_manager.prepareSession(windowed_request);
+    an::ui::extensions::ExtensionHostRunningSession windowed_session;
+    ASSERT_TRUE(windowed_manager.launchSession(windowed, &windowed_session, &error)) << error;
+    SessionGuard windowed_guard{windowed_manager, windowed_session};
+    EXPECT_FALSE(windowed_session.hosted_panel);
+    const auto& windowed_ack = windowed_session.handshake.ack.capabilities;
+    EXPECT_EQ(std::find(windowed_ack.begin(), windowed_ack.end(), an::ui::extensions::kHostedPanelCapability),
+              windowed_ack.end());
+    EXPECT_FALSE(windowed_manager.sendPanelEvent(&windowed_session, changed, &error));
+}
+
+// An Apply the application asks of a host that serves a hosted panel lasts as long as the extension takes. The host
+// goes on answering the application while the extension runs, so an extension that spends longer than the heartbeat
+// allows in one call - a library's, a subprocess's - and never looks whether it was cancelled is not taken for a host
+// that stopped: in a window of its own the same code ran on a worker while the window's host answered. What it
+// reported before the call is told while it runs.
+TEST(ExtensionHostManagerTest, AHostedApplyThatSaysNothingForLongerThanTheHeartbeatAllowsRunsToItsEnd)
+{
+    const std::filesystem::path host_path = extensionHostPathForCurrentAppDir();
+    const std::filesystem::path runtime_root = runtimeRootForCurrentAppDir();
+    const std::filesystem::path bundled_python = repositoryBundledPythonPath();
+    AN_REQUIRE_FULL_EXTENSION_HOST(host_path);
+    ASSERT_TRUE(std::filesystem::exists(runtime_root)) << runtime_root;
+    ASSERT_FALSE(bundled_python.empty()) << "Repository bundled Python runtime must be available";
+
+    const auto temp_root = uniqueExtensionRuntimeRootForTest("hosted-silent-apply");
+    removeAllNoThrow(temp_root);
+    const RemovePathOnExit remove_temp_root{temp_root};
+    std::filesystem::create_directories(temp_root);
+    const auto env_root = temp_root / "env";
+    const auto package_root = temp_root / "silent_apply_ext";
+    std::filesystem::create_directories(package_root);
+    createVirtualEnvironment(bundled_python, env_root);
+
+    // Three heartbeats missed end a session; the extension's one call lasts three times that.
+    constexpr int kHeartbeatMs = 60 * kIpcTimingMultiplier;
+    constexpr int kMissLimit = 3;
+    constexpr int kSilentMs = 3 * kMissLimit * kHeartbeatMs;
+    writeTextFile(package_root / "silent_apply_ext.py",
+                  "import time\n"
+                  "import afternight\n\n"
+                  "class SilentApplyExtension(afternight.ProcessExtension):\n"
+                  "    def execute(self, target, src_image, dst_image, params, progress, masks=None, weights=None, "
+                  "output_masks=None):\n"
+                  "        progress.set_text('One long call')\n"
+                  "        # One call that says nothing and never asks whether it was cancelled.\n"
+                  // Whole milliseconds: a fraction std::to_string spells is the C locale's, which Qt sets from the
+                  // environment on Unix - "0,540000" under a decimal comma, two arguments to Python.
+                  "        time.sleep(" +
+                      std::to_string(kSilentMs) +
+                      " / 1000)\n"
+                      "        afternight.Settings().set('finished', True)\n");
+
+    InMemorySettings settings_store;
+    an::ui::extensions::ExtensionSdkService sdk_service(&settings_store.repository());
+    an::ui::extensions::ExtensionHostManager manager;
+    manager.setSdkService(&sdk_service);
+
+    an::ui::extensions::ExtensionHostLaunchRequest request;
+    request.extension_id = "an.demo.silent_apply";
+    request.sdk_backend = "runtime";
+    request.host_executable = host_path;
+    request.capabilities = {"execute"};
+    request.hosted_panel = true;
+    request.heartbeat_interval_ms = kHeartbeatMs;
+    request.heartbeat_miss_limit = kMissLimit;
+    request.host_arguments = {
+        "--extension-package-root", package_root.string(), "--entry-point",
+        "silent_apply_ext",         "--process-class",     "SilentApplyExtension",
+        "--environment-root",       env_root.string(),     "--runtime-root",
+        runtime_root.string(),      "--stay-alive-ms",     std::to_string(kSilentMs + 8000 * kIpcTimingMultiplier)};
+
+    const auto prepared = manager.prepareSession(request);
+    an::ui::extensions::ExtensionHostRunningSession running_session;
+    std::string error;
+    ASSERT_TRUE(manager.launchSession(prepared, &running_session, &error)) << error;
+    SessionGuard session_guard{manager, running_session};
+    ASSERT_TRUE(running_session.hosted_panel);
+
+    const auto root = uniqueSharedBufferRootForTest("hosted-silent-apply");
+    removeAllNoThrow(root);
+    const RemovePathOnExit remove_root{root};
+    auto source_buffer = makeSourceBuffer(root, running_session.prepared_session.session_id, &error);
+    ASSERT_TRUE(source_buffer.valid()) << error;
+    auto destination_buffer = makeLentOutput(root, source_buffer.descriptor(), "lent-destination",
+                                             an::ui::extensions::SharedBufferRole::Destination, &error);
+    ASSERT_TRUE(destination_buffer.valid()) << error;
+    ASSERT_TRUE(manager.sendExecuteRequest(&running_session, "silent-apply", QCborMap(),
+                                           {source_buffer.descriptor(), destination_buffer.descriptor()}, nullptr,
+                                           &error))
+        << error;
+
+    // The session is pumped as the application pumps it, until the Apply ends or the session does.
+    const int completed_before = running_session.completed_request_count;
+    bool told_while_running = false;
+    bool session_stands = true;
+    QElapsedTimer timer;
+    timer.start();
+    while (timer.elapsed() < kSilentMs + 6000 * kIpcTimingMultiplier &&
+           running_session.completed_request_count == completed_before)
+    {
+        QCoreApplication::processEvents(QEventLoop::AllEvents, 1);
+        session_stands = manager.pumpSession(&running_session, 20, &error);
+        if (!session_stands)
+        {
+            break;
+        }
+        if (running_session.run_activity.has_value() && running_session.run_activity->running &&
+            running_session.run_activity->text.find("One long call") != std::string::npos)
+        {
+            told_while_running = true;
+        }
+    }
+    ASSERT_TRUE(session_stands) << "the session ended while its extension ran: " << error;
+    // What the host answered an Apply that failed: a hosted panel's host answers it with an execution result.
+    const std::string answered = running_session.last_preview_result.has_value()
+                                     ? " - the host answered " + running_session.last_preview_result->status + ": " +
+                                           running_session.last_preview_result->detail
+                                     : std::string();
+    EXPECT_GE(timer.elapsed(), kSilentMs) << "the Apply ended before the extension's call did" << answered;
+    EXPECT_EQ(running_session.state, an::ui::extensions::ExtensionHostSessionState::Active);
+    ASSERT_GT(running_session.completed_request_count, completed_before) << "the Apply did not end";
+    ASSERT_TRUE(running_session.last_view_commit.has_value()) << "the Apply was not committed" << answered;
+    ASSERT_EQ(running_session.last_view_commit->result_buffers.size(), 1u);
+    EXPECT_EQ(running_session.last_view_commit->result_buffers.front().buffer_id, "lent-destination");
+    EXPECT_TRUE(told_while_running) << "what the extension reported was not told while it ran";
+
+    QCborValue finished;
+    ASSERT_TRUE(sdk_service.selectExtensionSetting("an.demo.silent_apply", "finished", &finished, false, &error))
+        << error;
+    EXPECT_TRUE(finished.toBool()) << "the extension's run was cut short";
+
+    removeAllNoThrow(root);
+    removeAllNoThrow(temp_root);
+}
+
+// An Apply of a Lite panel lasts as long as the extension takes, as on the full host: the Lite host goes on answering
+// the application while the extension runs, so one call that says nothing for longer than the heartbeat allows - a
+// library's, a subprocess's, a sleep - and never looks whether it was cancelled is not taken for a host that stopped.
+// What it reported before the call is told while it runs, and the SDK calls it makes after it are served.
+TEST(ExtensionHostManagerTest, ExtensionHostLiteApplyThatSaysNothingForLongerThanTheHeartbeatAllowsRunsToItsEnd)
+{
+    const std::filesystem::path host_path = extensionHostLitePathForCurrentAppDir();
+    const std::filesystem::path runtime_root = runtimeRootForCurrentAppDir();
+    const std::filesystem::path bundled_python = repositoryBundledPythonPath();
+    ASSERT_FALSE(host_path.empty()) << "AfterNightExtensionHostLite must be built before this test runs";
+    ASSERT_TRUE(std::filesystem::exists(host_path)) << host_path;
+    ASSERT_TRUE(std::filesystem::exists(runtime_root)) << runtime_root;
+    ASSERT_FALSE(bundled_python.empty()) << "Repository bundled Python runtime must be available for lite managed";
+
+    const auto temp_root = uniqueExtensionRuntimeRootForTest("lite-silent-apply");
+    removeAllNoThrow(temp_root);
+    RemovePathOnExit cleanup{temp_root};
+    std::filesystem::create_directories(temp_root);
+    const auto env_root = temp_root / "env";
+    const auto package_root = temp_root / "lite_silent_apply_ext";
+    std::filesystem::create_directories(package_root);
+    createVirtualEnvironment(bundled_python, env_root);
+
+    // Three heartbeats missed end a session; the extension's one call lasts three times that.
+    constexpr int kHeartbeatMs = 60 * kIpcTimingMultiplier;
+    constexpr int kMissLimit = 3;
+    constexpr int kSilentMs = 3 * kMissLimit * kHeartbeatMs;
+    {
+        std::ofstream out(package_root / "lite_silent_apply_ext.py", std::ios::binary);
+        ASSERT_TRUE(out.is_open());
+        out << "import time\n"
+            << "from afternight.lite import LiteProcessExtension\n\n"
+            << "class LiteSilentApplyExtension(LiteProcessExtension):\n"
+            << "    def get_params(self):\n"
+            << "        return [{'id': 'gain', 'type': 'float', 'default': 1.0, 'min': 0.0, 'max': 2.0}]\n\n"
+            << "    def execute(self, target, src_image, dst_image, params, progress, masks=None, weights=None, "
+            << "output_masks=None):\n"
+            << "        progress.set_text('One long call')\n"
+            << "        # One call that says nothing and never asks whether it was cancelled.\n"
+            << "        time.sleep(" << (kSilentMs / 1000.0) << ")\n"
+            << "        self.settings.set('finished', True)\n";
+    }
+
+    InMemorySettings settings_store;
+    an::ui::extensions::ExtensionSdkService sdk_service(&settings_store.repository());
+    an::ui::extensions::ExtensionHostManager manager;
+    manager.setSdkService(&sdk_service);
+    an::ui::extensions::ExtensionHostLaunchRequest request;
+    request.extension_id = "an.demo.lite.silent_apply";
+    request.sdk_backend = "protocol";
+    request.host_executable = host_path;
+    request.capabilities = {"execute"};
+    request.hosted_panel = true;
+    request.heartbeat_interval_ms = kHeartbeatMs;
+    request.heartbeat_miss_limit = kMissLimit;
+    request.host_arguments = {
+        "--extension-package-root", package_root.string(), "--entry-point",
+        "lite_silent_apply_ext",    "--process-class",     "LiteSilentApplyExtension",
+        "--environment-root",       env_root.string(),     "--runtime-root",
+        runtime_root.string(),      "--stay-alive-ms",     std::to_string(kSilentMs + 8000 * kIpcTimingMultiplier)};
+    const auto prepared = manager.prepareSession(request);
+    an::ui::extensions::ExtensionHostRunningSession running_session;
+    std::string error;
+    ASSERT_TRUE(manager.launchSession(prepared, &running_session, &error)) << error;
+    SessionGuard session_guard{manager, running_session};
+    ASSERT_TRUE(running_session.hosted_panel);
+
+    const auto root = uniqueSharedBufferRootForTest("lite-silent-apply");
+    removeAllNoThrow(root);
+    const RemovePathOnExit remove_root{root};
+    auto source_buffer = makeSourceBuffer(root, running_session.prepared_session.session_id, &error);
+    ASSERT_TRUE(source_buffer.valid()) << error;
+    auto destination_buffer = makeLentOutput(root, source_buffer.descriptor(), "lent-destination",
+                                             an::ui::extensions::SharedBufferRole::Destination, &error);
+    ASSERT_TRUE(destination_buffer.valid()) << error;
+
+    // The host is ready once its panel is described.
+    QElapsedTimer timer;
+    timer.start();
+    while (!running_session.runtime_ready && timer.elapsed() < 8000 * kIpcTimingMultiplier)
+    {
+        QCoreApplication::processEvents(QEventLoop::AllEvents, 1);
+        ASSERT_TRUE(manager.pumpSession(&running_session, 20, &error)) << error;
+    }
+    ASSERT_TRUE(running_session.runtime_ready) << "the Lite host never became ready";
+
+    ASSERT_TRUE(manager.sendExecuteRequest(&running_session, "lite-silent-apply", QCborMap(),
+                                           {source_buffer.descriptor(), destination_buffer.descriptor()}, nullptr,
+                                           &error))
+        << error;
+
+    // The session is pumped as the application pumps it, until the Apply ends or the session does.
+    const int completed_before = running_session.completed_request_count;
+    bool told_while_running = false;
+    bool session_stands = true;
+    timer.restart();
+    while (timer.elapsed() < kSilentMs + 6000 * kIpcTimingMultiplier &&
+           running_session.completed_request_count == completed_before)
+    {
+        QCoreApplication::processEvents(QEventLoop::AllEvents, 1);
+        session_stands = manager.pumpSession(&running_session, 20, &error);
+        if (!session_stands)
+        {
+            break;
+        }
+        if (running_session.run_activity.has_value() && running_session.run_activity->running &&
+            running_session.run_activity->text.find("One long call") != std::string::npos)
+        {
+            told_while_running = true;
+        }
+    }
+    ASSERT_TRUE(session_stands) << "the session ended while its extension ran: " << error;
+    // What the host answered an Apply that failed: a hosted panel's host answers it with an execution result.
+    const std::string answered = running_session.last_preview_result.has_value()
+                                     ? " - the host answered " + running_session.last_preview_result->status + ": " +
+                                           running_session.last_preview_result->detail
+                                     : std::string();
+    EXPECT_GE(timer.elapsed(), kSilentMs) << "the Apply ended before the extension's call did" << answered;
+    EXPECT_EQ(running_session.state, an::ui::extensions::ExtensionHostSessionState::Active);
+    ASSERT_GT(running_session.completed_request_count, completed_before) << "the Apply did not end";
+    ASSERT_TRUE(running_session.last_view_commit.has_value()) << "the Apply was not committed" << answered;
+    ASSERT_EQ(running_session.last_view_commit->result_buffers.size(), 1u);
+    EXPECT_EQ(running_session.last_view_commit->result_buffers.front().buffer_id, "lent-destination");
+    EXPECT_TRUE(told_while_running) << "what the extension reported was not told while it ran";
+
+    QCborValue finished;
+    ASSERT_TRUE(sdk_service.selectExtensionSetting(request.extension_id, "finished", &finished, false, &error))
+        << error;
+    EXPECT_TRUE(finished.toBool()) << "the extension's run was cut short";
+}
+
+// The run an extension with no interface does at its start is its work, and the Lite host answers the application
+// while it lasts too: a launch that says nothing for longer than the heartbeat allows ends with its work done and the
+// session standing.
+TEST(ExtensionHostManagerTest, ExtensionHostLiteLaunchRunThatSaysNothingForLongerThanTheHeartbeatAllowsRunsToItsEnd)
+{
+    const std::filesystem::path host_path = extensionHostLitePathForCurrentAppDir();
+    const std::filesystem::path runtime_root = runtimeRootForCurrentAppDir();
+    const std::filesystem::path bundled_python = repositoryBundledPythonPath();
+    ASSERT_FALSE(host_path.empty()) << "AfterNightExtensionHostLite must be built before this test runs";
+    ASSERT_TRUE(std::filesystem::exists(host_path)) << host_path;
+    ASSERT_TRUE(std::filesystem::exists(runtime_root)) << runtime_root;
+    ASSERT_FALSE(bundled_python.empty()) << "Repository bundled Python runtime must be available for lite managed";
+
+    const auto temp_root = uniqueExtensionRuntimeRootForTest("lite-silent-launch");
+    removeAllNoThrow(temp_root);
+    RemovePathOnExit cleanup{temp_root};
+    std::filesystem::create_directories(temp_root);
+    const auto env_root = temp_root / "env";
+    const auto package_root = temp_root / "lite_silent_launch_ext";
+    std::filesystem::create_directories(package_root);
+    createVirtualEnvironment(bundled_python, env_root);
+
+    constexpr int kHeartbeatMs = 60 * kIpcTimingMultiplier;
+    constexpr int kMissLimit = 3;
+    constexpr int kSilentMs = 3 * kMissLimit * kHeartbeatMs;
+    {
+        std::ofstream out(package_root / "lite_silent_launch_ext.py", std::ios::binary);
+        ASSERT_TRUE(out.is_open());
+        out << "import time\n"
+            << "from afternight.lite import LiteProcessExtension\n\n"
+            << "class LiteSilentLaunchExtension(LiteProcessExtension):\n"
+            << "    def on_launch(self):\n"
+            << "        # One call that says nothing.\n"
+            << "        time.sleep(" << (kSilentMs / 1000.0) << ")\n"
+            << "        self.settings.set('finished', True)\n";
+    }
+
+    InMemorySettings settings_store;
+    an::ui::extensions::ExtensionSdkService sdk_service(&settings_store.repository());
+    an::ui::extensions::ExtensionHostManager manager;
+    manager.setSdkService(&sdk_service);
+    an::ui::extensions::ExtensionHostLaunchRequest request;
+    request.extension_id = "an.demo.lite.silent_launch";
+    request.sdk_backend = "protocol";
+    request.host_executable = host_path;
+    request.capabilities = {"app"};
+    request.heartbeat_interval_ms = kHeartbeatMs;
+    request.heartbeat_miss_limit = kMissLimit;
+    request.host_arguments = {
+        "--extension-package-root", package_root.string(), "--entry-point",
+        "lite_silent_launch_ext",   "--process-class",     "LiteSilentLaunchExtension",
+        "--environment-root",       env_root.string(),     "--runtime-root",
+        runtime_root.string(),      "--stay-alive-ms",     std::to_string(kSilentMs + 6000 * kIpcTimingMultiplier)};
+    const auto prepared = manager.prepareSession(request);
+    an::ui::extensions::ExtensionHostRunningSession running_session;
+    std::string error;
+    ASSERT_TRUE(manager.launchSession(prepared, &running_session, &error)) << error;
+    SessionGuard session_guard{manager, running_session};
+
+    bool finished = false;
+    bool session_stands = true;
+    QElapsedTimer timer;
+    timer.start();
+    while (!finished && timer.elapsed() < kSilentMs + 6000 * kIpcTimingMultiplier)
+    {
+        QCoreApplication::processEvents(QEventLoop::AllEvents, 1);
+        session_stands = manager.pumpSession(&running_session, 20, &error);
+        if (!session_stands)
+        {
+            break;
+        }
+        QCborValue told;
+        finished = sdk_service.selectExtensionSetting(request.extension_id, "finished", &told, false, nullptr) &&
+                   told.toBool();
+    }
+    ASSERT_TRUE(session_stands) << "the session ended while its extension ran: " << error;
+    EXPECT_TRUE(finished) << "the extension's launch did not end";
+    EXPECT_GE(timer.elapsed(), kSilentMs) << "the launch ended before the extension's call did";
+    EXPECT_EQ(running_session.state, an::ui::extensions::ExtensionHostSessionState::Active);
+}
+
+// An image a Lite panel's execute() commits itself - the one way to give back a result of another size - is that
+// Apply's answer, as on the full host: the application is sent one commit, for the Apply, holding that image, and the
+// session stands. The commit went under a request id of its own and the Apply then committed the lent output too, and
+// the application ended the session for a commit of a request it never made.
+TEST(ExtensionHostManagerTest, ExtensionHostLiteApplyThatCommitsItsOwnImageIsAnsweredByIt)
+{
+    const std::filesystem::path host_path = extensionHostLitePathForCurrentAppDir();
+    const std::filesystem::path runtime_root = runtimeRootForCurrentAppDir();
+    const std::filesystem::path bundled_python = repositoryBundledPythonPath();
+    ASSERT_FALSE(host_path.empty()) << "AfterNightExtensionHostLite must be built before this test runs";
+    ASSERT_TRUE(std::filesystem::exists(host_path)) << host_path;
+    ASSERT_TRUE(std::filesystem::exists(runtime_root)) << runtime_root;
+    ASSERT_FALSE(bundled_python.empty()) << "Repository bundled Python runtime must be available for lite managed";
+
+    const auto temp_root = uniqueExtensionRuntimeRootForTest("lite-protocol-own-commit");
+    removeAllNoThrow(temp_root);
+    RemovePathOnExit cleanup{temp_root};
+    std::filesystem::create_directories(temp_root);
+    const auto env_root = temp_root / "env";
+    const auto package_root = temp_root / "lite_own_commit_ext";
+    std::filesystem::create_directories(package_root);
+    createVirtualEnvironment(bundled_python, env_root);
+    if (!provisionBundledRuntimePackageIntoEnvironment(runtime_root, env_root, "numpy"))
+    {
+        GTEST_SKIP() << "numpy not available in bundled runtime";
+    }
+    {
+        std::ofstream out(package_root / "lite_own_commit_ext.py", std::ios::binary);
+        ASSERT_TRUE(out.is_open());
+        out << "import numpy as np\n"
+            << "import afternight.ui_protocol as ui\n"
+            << "from afternight.lite import LiteProcessExtension\n\n"
+            << "class LiteOwnCommitExtension(LiteProcessExtension):\n"
+            << "    def get_params(self):\n"
+            << "        return [{'id': 'gain', 'type': 'float', 'default': 1.0, 'min': 0.0, 'max': 2.0}]\n\n"
+            << "    def execute(self, target, src_image, dst_image, params, progress, masks=None, weights=None, "
+            << "output_masks=None):\n"
+            << "        assert ui.commit_image(np.full((5, 7), 0.25, dtype=np.float32), allow_resized_output=True)\n";
+    }
+
+    InMemorySettings settings_store;
+    an::ui::extensions::ExtensionSdkService sdk_service(&settings_store.repository());
+    an::ui::extensions::ExtensionHostManager manager;
+    manager.setSdkService(&sdk_service);
+    an::ui::extensions::ExtensionHostLaunchRequest request;
+    request.extension_id = "an.demo.lite.own_commit";
+    request.sdk_backend = "protocol";
+    request.host_executable = host_path;
+    request.capabilities = {"execute"};
+    request.hosted_panel = true;
+    request.host_arguments = {
+        "--extension-package-root", package_root.string(), "--entry-point",
+        "lite_own_commit_ext",      "--process-class",     "LiteOwnCommitExtension",
+        "--environment-root",       env_root.string(),     "--runtime-root",
+        runtime_root.string(),      "--stay-alive-ms",     std::to_string(8000 * kIpcTimingMultiplier)};
+    const auto prepared = manager.prepareSession(request);
+    an::ui::extensions::ExtensionHostRunningSession running_session;
+    std::string error;
+    ASSERT_TRUE(manager.launchSession(prepared, &running_session, &error)) << error;
+    SessionGuard session_guard{manager, running_session};
+    ASSERT_TRUE(running_session.hosted_panel);
+
+    const auto root = uniqueSharedBufferRootForTest("lite-own-commit");
+    removeAllNoThrow(root);
+    const RemovePathOnExit remove_root{root};
+    auto source_buffer = makeSourceBuffer(root, running_session.prepared_session.session_id, &error);
+    ASSERT_TRUE(source_buffer.valid()) << error;
+    auto destination_buffer = makeLentOutput(root, source_buffer.descriptor(), "lent-destination",
+                                             an::ui::extensions::SharedBufferRole::Destination, &error);
+    ASSERT_TRUE(destination_buffer.valid()) << error;
+
+    // The host is ready once its panel is described.
+    QElapsedTimer timer;
+    timer.start();
+    while (!running_session.runtime_ready && timer.elapsed() < 8000 * kIpcTimingMultiplier)
+    {
+        QCoreApplication::processEvents(QEventLoop::AllEvents, 1);
+        ASSERT_TRUE(manager.pumpSession(&running_session, 20, &error)) << error;
+    }
+    ASSERT_TRUE(running_session.runtime_ready) << "the Lite host never became ready";
+
+    std::string request_id;
+    ASSERT_TRUE(manager.sendExecuteRequest(&running_session, "lite-own-commit", QCborMap(),
+                                           {source_buffer.descriptor(), destination_buffer.descriptor()}, &request_id,
+                                           &error))
+        << error;
+    const int completed_before = running_session.completed_request_count;
+    bool session_stands = true;
+    timer.restart();
+    while (timer.elapsed() < 8000 * kIpcTimingMultiplier && running_session.completed_request_count == completed_before)
+    {
+        QCoreApplication::processEvents(QEventLoop::AllEvents, 1);
+        session_stands = manager.pumpSession(&running_session, 20, &error);
+        if (!session_stands)
+        {
+            break;
+        }
+    }
+    ASSERT_TRUE(session_stands) << "the session ended: " << error;
+    ASSERT_GT(running_session.completed_request_count, completed_before) << "the Apply did not end";
+    ASSERT_TRUE(running_session.last_view_commit.has_value()) << "the Apply was not committed";
+    EXPECT_EQ(running_session.last_view_commit->request_id, request_id);
+    ASSERT_EQ(running_session.last_view_commit->result_buffers.size(), 1u);
+    EXPECT_EQ(running_session.last_view_commit->result_buffers.front().width, 7);
+    EXPECT_EQ(running_session.last_view_commit->result_buffers.front().height, 5);
+
+    // Nothing more comes for the Apply: no second commit of the lent output, and the session stands.
+    timer.restart();
+    while (timer.elapsed() < 500)
+    {
+        QCoreApplication::processEvents(QEventLoop::AllEvents, 1);
+        ASSERT_TRUE(manager.pumpSession(&running_session, 20, &error)) << "the session ended: " << error;
+    }
+    EXPECT_EQ(running_session.state, an::ui::extensions::ExtensionHostSessionState::Active);
+    EXPECT_EQ(running_session.last_view_commit->result_buffers.front().width, 7)
+        << "the lent output was committed after the extension's own image";
 }
 
 // An execute answers a destination buffer holding the source's bytes, which imports as the source's samples.
@@ -7692,6 +8435,237 @@ TEST(ExtensionHostManagerTest, LaunchCoordinatorRecordsRuntimeTerminationStatusF
     EXPECT_FALSE(snapshot->termination_diagnostics.session_id.empty());
 
     runtime_status_registry.clear();
+}
+
+// A session that ended with an error is said once, and by no message that waits for its answer inside the pass over
+// the sessions. Such a message runs an event loop of its own, in which the application's timer and the session's socket
+// ask for another pass: that pass found the session still ended, said it a second time, stopped it and removed it, and
+// the first pass went on over a controller that was gone.
+TEST(ExtensionHostManagerTest, ASessionThatEndedIsSaidOnceByAMessageThatDoesNotWaitInsideThePump)
+{
+    const std::filesystem::path host_path = extensionHostPathForCurrentAppDir();
+    AN_REQUIRE_FULL_EXTENSION_HOST(host_path);
+
+    auto& runtime_status_registry = an::ui::extensions::ExtensionRuntimeStatusRegistry::instance();
+    runtime_status_registry.clear();
+    auto& context = an::tests::processes::framework::suiteContext();
+
+    an::tests::processes::framework::CaseLaunchCoordinator coordinator;
+    an::ui::extensions::ExtensionHostLaunchBinding binding;
+    binding.descriptor_id = "filters.demo_said_once";
+    binding.extension_id = "an.demo.said_once";
+    binding.display_name = "Demo Said Once";
+    binding.host_executable = host_path;
+    binding.capabilities = {"execute"};
+    binding.host_arguments = {"--stay-alive-ms", std::to_string(1500 * kIpcTimingMultiplier), "--crash-after-ack-ms",
+                              std::to_string(75 * kIpcTimingMultiplier)};
+
+    // While a message waits, the sessions are pumped, as the application's timer pumps them in the message's loop.
+    int pumped_while_waiting = 0;
+    context.whileAMessageWaits = [&coordinator, &pumped_while_waiting]() {
+        ++pumped_while_waiting;
+        coordinator.pumpSessions();
+    };
+    const auto clear_hook = qScopeGuard([&context]() { context.whileAMessageWaits = nullptr; });
+    const int waiting_before = context.waitingMessages;
+    const QString said = QStringLiteral("warning:") + QString::fromStdString(binding.display_name);
+    const qsizetype said_before = context.messages.count(said);
+
+    std::string error;
+    ASSERT_TRUE(coordinator.launchBoundDescriptor(binding, fakeTargetControl(), &error)) << error;
+    ASSERT_TRUE(pumpCoordinatorUntil(coordinator, 1500 * kIpcTimingMultiplier,
+                                     [&coordinator]() { return coordinator.activeSessionCount() == 0u; }));
+
+    EXPECT_EQ(context.waitingMessages, waiting_before)
+        << "the session's end was said by a message that waits for its answer inside the pump";
+    EXPECT_EQ(pumped_while_waiting, 0);
+    EXPECT_EQ(context.messages.count(said), said_before + 1) << "the session's end was not said once";
+
+    runtime_status_registry.clear();
+}
+
+// One pass over the sessions is made at a time. A pass asked for while one runs - here by an observer told of a
+// session's end from inside the pass, as by the pump's timer firing in an event loop something the pass called ran - is
+// refused there and made once the pass has ended: the wake is asked for.
+TEST(ExtensionHostManagerTest, APassOverTheSessionsAskedForDuringAPassIsMadeAfterIt)
+{
+    const std::filesystem::path host_path = extensionHostPathForCurrentAppDir();
+    AN_REQUIRE_FULL_EXTENSION_HOST(host_path);
+
+    auto& runtime_status_registry = an::ui::extensions::ExtensionRuntimeStatusRegistry::instance();
+    runtime_status_registry.clear();
+
+    an::tests::processes::framework::CaseLaunchCoordinator coordinator;
+    int wakes = 0;
+    coordinator.setSessionPumpWakeCallback([&wakes]() { ++wakes; });
+    // How many passes each asking from inside a pass made, and how many wakes had been asked for before it.
+    std::vector<std::uint64_t> made_inside;
+    std::vector<int> wakes_before;
+    const std::size_t token = coordinator.observeSessions({[](const an::ui::extensions::ExtensionSessionStanding&) {},
+                                                           [&](const an::ui::extensions::ExtensionSessionEnd&) {
+                                                               const std::uint64_t before = coordinator.pumpPasses();
+                                                               wakes_before.push_back(wakes);
+                                                               coordinator.pumpSessions();
+                                                               made_inside.push_back(coordinator.pumpPasses() - before);
+                                                           }});
+
+    an::ui::extensions::ExtensionHostLaunchBinding binding;
+    binding.descriptor_id = "filters.demo_one_pass";
+    binding.extension_id = "an.demo.one_pass";
+    binding.display_name = "Demo One Pass";
+    binding.host_executable = host_path;
+    binding.capabilities = {"execute"};
+    binding.host_arguments = {"--stay-alive-ms", std::to_string(1500 * kIpcTimingMultiplier), "--crash-after-ack-ms",
+                              std::to_string(75 * kIpcTimingMultiplier)};
+    std::string error;
+    ASSERT_TRUE(coordinator.launchBoundDescriptor(binding, fakeTargetControl(), &error)) << error;
+
+    // The host crashes: its session's end is told from inside the pass that stops it.
+    ASSERT_TRUE(pumpCoordinatorUntil(coordinator, 1500 * kIpcTimingMultiplier, [&made_inside]() {
+        return !made_inside.empty();
+    })) << "the session's end was not told";
+    ASSERT_EQ(made_inside.size(), 1u);
+    EXPECT_EQ(made_inside.front(), 0u) << "a pass was made inside a pass";
+    EXPECT_GT(wakes, wakes_before.front()) << "the pass asked for meanwhile was not asked for again";
+    ASSERT_TRUE(pumpCoordinatorUntil(coordinator, 1500 * kIpcTimingMultiplier,
+                                     [&coordinator]() { return coordinator.activeSessionCount() == 0u; }));
+    coordinator.stopObservingSessions(token);
+    runtime_status_registry.clear();
+}
+
+// A real full host's session, launched for a window of its own, is told to a shell from its launch: named by its
+// descriptor, its host stating that it tells of its run and raises its window once its runtime is ready - started under
+// the application's style profile, an argument a host that did not take it would refuse at its start - and, when the
+// host crashes, ended failed with why.
+TEST(ExternalTasks, ARealFullHostIsToldFromItsLaunchToItsCrash)
+{
+    const std::filesystem::path host_path = extensionHostPathForCurrentAppDir();
+    AN_REQUIRE_FULL_EXTENSION_HOST(host_path);
+
+    an::tests::processes::framework::CaseLaunchCoordinator coordinator;
+    std::vector<an::ui::extensions::ExtensionSessionStanding> stood;
+    std::vector<an::ui::extensions::ExtensionSessionEnd> ended;
+    const std::size_t token = coordinator.observeSessions(
+        {[&stood](const an::ui::extensions::ExtensionSessionStanding& standing) { stood.push_back(standing); },
+         [&ended](const an::ui::extensions::ExtensionSessionEnd& end) { ended.push_back(end); }});
+
+    an::ui::extensions::ExtensionHostLaunchBinding binding;
+    binding.descriptor_id = "filters.demo_external_task";
+    binding.extension_id = "an.demo.external_task";
+    binding.display_name = "Demo External Task";
+    binding.host_executable = host_path;
+    binding.capabilities = {"execute"};
+    binding.extension_host_owns_process_window = true;
+    binding.host_arguments = {"--stay-alive-ms", std::to_string(4000 * kIpcTimingMultiplier), "--crash-after-ack-ms",
+                              std::to_string(1500 * kIpcTimingMultiplier)};
+
+    std::string error;
+    ASSERT_TRUE(coordinator.launchBoundDescriptor(binding, fakeTargetControl(), &error)) << error;
+    ASSERT_FALSE(stood.empty()) << "a session is told from its launch";
+    const std::string session_id = stood.front().sessionId;
+    EXPECT_FALSE(session_id.empty());
+    EXPECT_EQ(stood.front().descriptorId, binding.descriptor_id);
+    EXPECT_EQ(stood.front().displayName, QStringLiteral("Demo External Task"));
+
+    ASSERT_TRUE(pumpCoordinatorUntil(coordinator, 1000 * kIpcTimingMultiplier, [&stood]() {
+        return stood.back().host == an::ui::extensions::ExtensionHostStanding::Ready && stood.back().raisesItsWindow;
+    })) << "the host states that it raises its window";
+    ASSERT_EQ(coordinator.sessionStandings().size(), 1u);
+    EXPECT_TRUE(coordinator.raiseSessionWindow(session_id, &error)) << error;
+
+    ASSERT_TRUE(pumpCoordinatorUntil(coordinator, 4000 * kIpcTimingMultiplier, [&ended]() { return !ended.empty(); }));
+    ASSERT_EQ(ended.size(), 1u);
+    EXPECT_EQ(ended.front().sessionId, session_id);
+    EXPECT_TRUE(ended.front().failed) << "a host that crashed ends its session failed";
+    EXPECT_FALSE(ended.front().reason.isEmpty());
+    EXPECT_TRUE(coordinator.sessionStandings().empty());
+    coordinator.stopObservingSessions(token);
+}
+
+// A protocol extension that paints itself reads the application's look through `afternight.ui_protocol.tokens()` on a
+// real Lite host: the theme state the application sends the session, under every name the application states it by.
+TEST(ExternalTasks, ALiteExtensionReadsTheApplicationsThemeStateThroughItsTokens)
+{
+    const std::filesystem::path host_path = extensionHostLitePathForCurrentAppDir();
+    const std::filesystem::path runtime_root = runtimeRootForCurrentAppDir();
+    const std::filesystem::path bundled_python = repositoryBundledPythonPath();
+    ASSERT_FALSE(host_path.empty()) << "AfterNightExtensionHostLite must be built before this test runs";
+    ASSERT_TRUE(std::filesystem::exists(host_path)) << host_path;
+    ASSERT_TRUE(std::filesystem::exists(runtime_root)) << runtime_root;
+    ASSERT_FALSE(bundled_python.empty()) << "Repository bundled Python runtime must be available";
+
+    const auto temp_root = uniqueExtensionRuntimeRootForTest("lite-theme-tokens");
+    removeAllNoThrow(temp_root);
+    RemovePathOnExit cleanup{temp_root};
+    std::filesystem::create_directories(temp_root);
+    const auto env_root = temp_root / "env";
+    const auto package_root = temp_root / "lite_theme_ext";
+    std::filesystem::create_directories(package_root);
+    createVirtualEnvironment(bundled_python, env_root);
+    {
+        std::ofstream out(package_root / "lite_theme_ext.py", std::ios::binary);
+        ASSERT_TRUE(out.is_open());
+        // A settings call is a request, during which the host reads what the application sent meanwhile.
+        out << "from afternight import ui_protocol\n"
+            << "from afternight.lite import LiteProcessExtension\n\n"
+            << "class LiteThemeExtension(LiteProcessExtension):\n"
+            << "    def on_launch(self):\n"
+            << "        for _ in range(2000):\n"
+            << "            if ui_protocol.tokens():\n"
+            << "                break\n"
+            << "            self.settings.get('waiting', False)\n"
+            << "        tokens = ui_protocol.tokens()\n"
+            << "        self.settings.set('theme_profile', str(tokens.get('style_profile', '')))\n"
+            << "        self.settings.set('theme_names', list(tokens.keys()))\n";
+    }
+
+    InMemorySettings settings_store;
+    GlobalSettingsPersistence& settings = settings_store.repository();
+    an::ui::extensions::ExtensionSdkService settings_reader(&settings);
+    an::tests::processes::framework::CaseLaunchCoordinator coordinator;
+    coordinator.configureSdkService(&settings, {}, {},
+                                    []() { return an::ui::extensions::currentExtensionThemeSnapshot(); });
+
+    an::ui::extensions::ExtensionHostLaunchBinding binding;
+    binding.descriptor_id = "lite.theme.descriptor";
+    binding.extension_id = "an.demo.lite.theme";
+    binding.display_name = "Lite Theme Probe";
+    binding.sdk_backend = "protocol";
+    binding.launch_mode = an::ui::extensions::ExtensionLaunchMode::SingleImage;
+    binding.host_executable = host_path;
+    binding.capabilities = {"app", "views"};
+    binding.host_arguments = {
+        "--extension-package-root", package_root.string(), "--entry-point",
+        "lite_theme_ext",           "--process-class",     "LiteThemeExtension",
+        "--environment-root",       env_root.string(),     "--runtime-root",
+        runtime_root.string(),      "--stay-alive-ms",     std::to_string(5000 * kIpcTimingMultiplier)};
+
+    std::string error;
+    ASSERT_TRUE(coordinator.launchBoundDescriptor(binding, fakeTargetControl(), &error)) << error;
+    ASSERT_TRUE(
+        pumpCoordinatorUntilNativeSessionReady(coordinator, binding.descriptor_id, 5000 * kIpcTimingMultiplier));
+    ASSERT_TRUE(pumpCoordinatorUntil(coordinator, 5000 * kIpcTimingMultiplier, [&settings_reader, &binding]() {
+        QCborValue names;
+        return settings_reader.selectExtensionSetting(binding.extension_id, "theme_names", &names, QCborValue(),
+                                                      nullptr) &&
+               names.isArray();
+    }));
+
+    QCborValue names_value;
+    ASSERT_TRUE(
+        settings_reader.selectExtensionSetting(binding.extension_id, "theme_names", &names_value, QCborValue(), &error))
+        << error;
+    std::vector<QString> names;
+    for (const QCborValue& name : names_value.toArray())
+    {
+        names.push_back(name.toString());
+    }
+    EXPECT_EQ(names, an::ui::extensions::extensionThemeStateNames());
+    QString profile;
+    ASSERT_TRUE(settings_reader.selectExtensionSetting(binding.extension_id, "theme_profile", &profile, {}, &error))
+        << error;
+    EXPECT_EQ(profile, an::ui::extensions::styleProfileName(an::ui::styleProfile()));
+    ASSERT_TRUE(stopCoordinatorAndWaitForSessionAbsence(coordinator, 1500 * kIpcTimingMultiplier));
 }
 
 // A host that exits after its native window was closed is not reported as a crash.
@@ -12776,6 +13750,89 @@ TEST(ExtensionHostManagerTest, ShelllessRequestPrepUsesSeededAutoParamDefaults)
     EXPECT_FALSE(execute_owned_buffers.empty());
 }
 
+// A session no longer active - ended with its commit still to land - lets go of its view when the view goes: what the
+// coordinator tells of it names no view that is gone.
+TEST(ExtensionHostManagerTest, AnEndedSessionLetsGoOfAViewThatGoes)
+{
+    an::tests::processes::framework::CaseLaunchCoordinator coordinator;
+    auto view = std::make_unique<ImageViewControl>();
+    view->initialize("ended-session-target", ViewControlMode::rt_preview);
+    auto session = std::make_unique<an::ui::extensions::ExtensionSessionController>();
+    session->descriptor_id = "filters.ended_session";
+    session->display_name = "Ended Session";
+    session->target_control = view.get();
+    session->running_session.prepared_session.session_id = "ended-session";
+    session->running_session.state = an::ui::extensions::ExtensionHostSessionState::Exited;
+    coordinator.holdSession(std::move(session));
+    // Another session, whose close tells where every session stands.
+    auto other = std::make_unique<an::ui::extensions::ExtensionSessionController>();
+    other->descriptor_id = "filters.other_session";
+    other->running_session.prepared_session.session_id = "other-session";
+    other->running_session.state = an::ui::extensions::ExtensionHostSessionState::Exited;
+    coordinator.holdSession(std::move(other));
+
+    coordinator.handleViewControlDestroyed(view.get(), "ended-session-target");
+    view.reset();
+    coordinator.closeSession("other-session");
+    const std::vector<an::ui::extensions::ExtensionSessionStanding> standings = coordinator.sessionStandings();
+    const auto ended = std::find_if(standings.begin(), standings.end(),
+                                    [](const auto& standing) { return standing.sessionId == "ended-session"; });
+    ASSERT_NE(ended, standings.end()) << "the ended session is not told";
+    EXPECT_TRUE(ended->target.isNull()) << "the ended session still names the view that went";
+}
+
+// A panel's event and a window raised are handed to the host's socket and the GUI thread goes on: it never waits for
+// the host to read them. What waits unread is bounded.
+TEST(ExtensionHostManagerTest, APanelEventNeverWaitsForTheHostToReadIt)
+{
+    QLocalServer server;
+    const QString name = QStringLiteral("an-panel-events-%1-%2")
+                             .arg(QCoreApplication::applicationPid())
+                             .arg(QDateTime::currentMSecsSinceEpoch());
+    ASSERT_TRUE(server.listen(name)) << server.errorString().toStdString();
+    an::ui::extensions::ExtensionHostRunningSession running;
+    running.socket = std::make_unique<QLocalSocket>();
+    running.socket->connectToServer(name);
+    ASSERT_TRUE(running.socket->waitForConnected(5000));
+    ASSERT_TRUE(server.waitForNewConnection(5000));
+    QLocalSocket* const peer = server.nextPendingConnection();
+    ASSERT_NE(peer, nullptr) << "the host's end, which reads nothing";
+    running.state = an::ui::extensions::ExtensionHostSessionState::Active;
+    running.runtime_ready = true;
+    running.hosted_panel = true;
+    running.prepared_session.session_id = "panel-events";
+    running.prepared_session.handshake_timeout_ms = 5000;
+
+    an::ui::extensions::UiEventMessage event;
+    event.widget_id = "strength";
+    event.event_name = "changed";
+    event.value = QString(512 * 1024, QLatin1Char('v'));
+    const an::ui::extensions::ExtensionHostManager manager;
+    QElapsedTimer timer;
+    timer.start();
+    for (int sent = 0; sent < 8; ++sent)
+    {
+        std::string error;
+        EXPECT_TRUE(manager.sendPanelEvent(&running, event, &error)) << error;
+    }
+    EXPECT_LT(timer.elapsed(), 2000) << "the GUI thread waited for the host to read its events";
+
+    // A host that reads nothing for long is not handed more than the bound: an event past it is refused, saying the
+    // host is not reading. (A named pipe takes what is written into the system's own buffers, so on Windows nothing
+    // waits.)
+    for (int sent = 0; sent < 64; ++sent)
+    {
+        std::string error;
+        if (!manager.sendPanelEvent(&running, event, &error))
+        {
+            EXPECT_NE(error.find("not reading"), std::string::npos) << error;
+        }
+        EXPECT_LE(running.socket->bytesToWrite(), qint64{16} * 1024 * 1024) << "what waits unread for the host";
+    }
+    EXPECT_LT(timer.elapsed(), 4000) << "the GUI thread waited for the host to read its events";
+    running.socket->abort();
+}
+
 // A native result's history step is named after the process and lists the visible parameters.
 TEST(ExtensionHostManagerTest, ShelllessExecutePresentationUsesProcessNameAndParametersForHistory)
 {
@@ -13138,4 +14195,312 @@ TEST(ExtensionHostManagerTest, MarkPreviewResultConsumedPreservesPendingRefreshM
     EXPECT_FALSE(controller.last_preview_dispatch_result.has_value());
     ASSERT_TRUE(controller.current_process_message.has_value());
     EXPECT_EQ(controller.current_process_message->message, QStringLiteral("Preview refresh is pending."));
+}
+
+// A process an extension contributed is launched as its host process is - the same host, class, environment, launch
+// mode, capabilities and kept parameters - under the entry's id and name, the host told which entry it is for.
+TEST(ContributedProcesses, ALaunchIsBoundAsItsHostProcessIsWithTheEntryNamed)
+{
+    an::ui::extensions::ExtensionHostLaunchBinding host;
+    host.descriptor_id = "an.demo.scripts.runner";
+    host.extension_id = "an.demo.scripts";
+    host.display_name = "Script Runner";
+    host.sdk_backend = "protocol";
+    host.host_executable = "AfterNightExtensionHostLite";
+    host.capabilities = {"execute", "preview"};
+    host.process_capabilities.preview = true;
+    host.host_arguments = {"--extension-package-root", "/packages/scripts", "--process-class", "Runner"};
+    host.has_cached_native_param_schema = true;
+    host.cached_native_param_schema = QJsonArray{QJsonObject{{QStringLiteral("id"), QStringLiteral("strength")}}};
+
+    an::ui::extensions::ContributedProcessEntry entry;
+    entry.id_suffix = "m42_tone";
+    entry.display_name = "M42 Tone";
+    entry.group = "Nebulae";
+
+    const auto bound = an::ui::extensions::contributedProcessBinding(host, "an.demo.scripts", entry);
+    EXPECT_EQ(bound.descriptor_id, "an.demo.scripts.m42_tone");
+    EXPECT_EQ(bound.display_name, "M42 Tone") << "its task and the recent processes are named for the entry";
+    EXPECT_EQ(bound.extension_id, host.extension_id);
+    EXPECT_EQ(bound.sdk_backend, host.sdk_backend);
+    EXPECT_EQ(bound.host_executable, host.host_executable);
+    EXPECT_EQ(bound.capabilities, host.capabilities);
+    EXPECT_TRUE(bound.process_capabilities.preview);
+    EXPECT_TRUE(bound.has_cached_native_param_schema);
+    EXPECT_EQ(bound.cached_native_param_schema, host.cached_native_param_schema);
+    const std::vector<std::string> arguments{"--extension-package-root", "/packages/scripts",
+                                             "--process-class",          "Runner",
+                                             "--contributed-process",    "m42_tone"};
+    EXPECT_EQ(bound.host_arguments, arguments);
+}
+
+// On either host an extension states the processes it contributes, through the protocol half of the SDK, and is
+// answered how many were kept; a list the application refuses raises its reason; a session started for an entry
+// reads which one from its session.
+TEST(ContributedProcesses, AnExtensionContributesAndIsToldWhichEntryItWasStartedForOnEitherHost)
+{
+    const std::filesystem::path runtime_root = runtimeRootForCurrentAppDir();
+    const std::filesystem::path bundled_python = repositoryBundledPythonPath();
+    ASSERT_TRUE(std::filesystem::exists(runtime_root)) << runtime_root;
+    ASSERT_FALSE(bundled_python.empty()) << "Repository bundled Python runtime must be available";
+    struct Backend
+    {
+        const char* name;
+        std::filesystem::path host;
+        const char* module;
+    };
+    const Backend backends[] = {{"protocol", extensionHostLitePathForCurrentAppDir(),
+                                 "import afternight.ui_protocol as ui\n"
+                                 "from afternight.lite import LiteProcessExtension as Base\n"},
+                                {"runtime", extensionHostPathForCurrentAppDir(),
+                                 "import afternight.ui as ui\n"
+                                 "Base = ui.ProcessWindow\n"}};
+    for (const Backend& backend : backends)
+    {
+        SCOPED_TRACE(backend.name);
+        if (std::string_view(backend.name) == "runtime")
+        {
+            AN_REQUIRE_FULL_EXTENSION_HOST(backend.host);
+        }
+        ASSERT_TRUE(std::filesystem::exists(backend.host)) << backend.host;
+        const auto temp_root = uniqueExtensionRuntimeRootForTest(std::string("contributing-") + backend.name);
+        removeAllNoThrow(temp_root);
+        const RemovePathOnExit remove_temp_root{temp_root};
+        const auto env_root = temp_root / "env";
+        const auto package_root = temp_root / "contributing_ext";
+        std::filesystem::create_directories(package_root);
+        createVirtualEnvironment(bundled_python, env_root);
+        if (!provisionBundledRuntimePackageIntoEnvironment(runtime_root, env_root, "numpy"))
+        {
+            GTEST_SKIP() << "numpy not available in bundled runtime";
+        }
+        {
+            std::ofstream out(package_root / "contributing_ext.py", std::ios::binary);
+            ASSERT_TRUE(out.is_open());
+            out << "import afternight\n"
+                << backend.module << "class ContributingExtension(Base):\n"
+                << "    def get_params(self):\n"
+                << "        return [ui.process_window_meta()]\n\n"
+                << "    def _contribute(self):\n"
+                << "        settings = afternight.Settings()\n"
+                << "        settings.set('started_for', afternight.current_session().contributed_process)\n"
+                << "        try:\n"
+                << "            afternight.contribute_processes([{'id_suffix': 'runner', 'display_name': 'Clash'}])\n"
+                << "        except RuntimeError as error:\n"
+                << "            settings.set('refused', str(error))\n"
+                << "        kept = afternight.contribute_processes([\n"
+                << "            {'id_suffix': 'one', 'display_name': 'One', 'group': 'Firsts'},\n"
+                << "            {'id_suffix': 'two', 'display_name': 'Two', 'host_process': 'runner'}])\n"
+                << "        settings.set('kept', kept)\n\n"
+                << "    def on_launch(self):\n"
+                << "        self._contribute()\n\n"
+                << "    def on_process_launch(self):\n"
+                << "        self._contribute()\n";
+        }
+
+        const std::string extension_id = std::string("an.test.contributing.") + backend.name;
+        an::ui::extensions::ExtensionManifest manifest;
+        manifest.id = extension_id;
+        an::ui::extensions::ExtensionProcessManifest runner;
+        runner.id_suffix = "runner";
+        runner.id = extension_id + ".runner";
+        runner.class_name = "ContributingExtension";
+        runner.display_name = "Runner";
+        runner.category = "filters";
+        runner.action_object_name = an::ui::extensions::default_extension_action_object_name(extension_id, "runner");
+        manifest.processes.push_back(runner);
+
+        InMemorySettings settings_store;
+        an::ui::extensions::ExtensionSdkService sdk_service(&settings_store.repository());
+        std::vector<std::string> told;
+        sdk_service.setContributedProcessesHooks(
+            [&manifest](const std::string_view id) -> std::optional<an::ui::extensions::ExtensionManifest> {
+                return id == manifest.id ? std::optional(manifest) : std::nullopt;
+            },
+            [&told](const std::string_view id) { told.emplace_back(id); });
+        an::ui::extensions::ExtensionHostManager manager;
+        manager.setSdkService(&sdk_service);
+        an::ui::extensions::ExtensionHostLaunchRequest request;
+        request.extension_id = extension_id;
+        request.sdk_backend = backend.name;
+        request.host_executable = backend.host;
+        request.capabilities = {"execute"};
+        request.hosted_panel = true;
+        request.host_arguments = {"--extension-package-root",
+                                  package_root.string(),
+                                  "--entry-point",
+                                  "contributing_ext",
+                                  "--process-class",
+                                  "ContributingExtension",
+                                  "--environment-root",
+                                  env_root.string(),
+                                  "--runtime-root",
+                                  runtime_root.string(),
+                                  "--stay-alive-ms",
+                                  std::to_string(8000 * kIpcTimingMultiplier),
+                                  "--contributed-process",
+                                  "two"};
+        auto prepared = manager.prepareSession(request);
+        an::ui::extensions::ExtensionHostRunningSession running;
+        std::string error;
+        ASSERT_TRUE(manager.launchSession(prepared, &running, &error)) << error;
+        SessionGuard guard{manager, running};
+        const auto& stated = running.handshake.hello.capabilities;
+        EXPECT_NE(std::find(stated.begin(), stated.end(), an::ui::extensions::kContributedProcessesCapability),
+                  stated.end());
+
+        const auto setting = [&](const char* key) {
+            QCborValue value;
+            static_cast<void>(sdk_service.selectExtensionSetting(extension_id, key, &value, QCborValue(), nullptr));
+            return value;
+        };
+        QElapsedTimer clock;
+        clock.start();
+        while (clock.elapsed() < 8000 * kIpcTimingMultiplier && setting("kept").isUndefined())
+        {
+            QCoreApplication::processEvents(QEventLoop::AllEvents, 1);
+            static_cast<void>(manager.pumpSession(&running, 20, &error));
+        }
+        ASSERT_FALSE(setting("kept").isUndefined()) << error;
+        EXPECT_EQ(setting("kept").toInteger(), 2);
+        EXPECT_EQ(setting("started_for").toString(), QStringLiteral("two"));
+        EXPECT_TRUE(setting("refused").toString().contains(QStringLiteral("the id_suffix of the manifest's process")))
+            << setting("refused").toString().toStdString();
+
+        std::vector<an::ui::extensions::ContributedProcessEntry> kept;
+        ASSERT_TRUE(sdk_service.keptContributedProcesses(extension_id, &kept, &error)) << error;
+        ASSERT_EQ(kept.size(), 2u);
+        EXPECT_EQ(kept[0].id_suffix, "one");
+        EXPECT_EQ(kept[0].group, "Firsts");
+        EXPECT_EQ(kept[1].id_suffix, "two");
+        EXPECT_EQ(kept[1].host_process, "runner");
+        EXPECT_EQ(told, std::vector<std::string>{extension_id});
+    }
+}
+
+// On either host an extension asks things of the view its session is bound to through the protocol half of the SDK -
+// shapes drawn, the display set - and the application does them to that view; a request it refuses raises its reason
+// in the extension.
+TEST(ViewRequests, AnExtensionAsksThingsOfItsViewOnEitherHost)
+{
+    const std::filesystem::path runtime_root = runtimeRootForCurrentAppDir();
+    const std::filesystem::path bundled_python = repositoryBundledPythonPath();
+    ASSERT_TRUE(std::filesystem::exists(runtime_root)) << runtime_root;
+    ASSERT_FALSE(bundled_python.empty()) << "Repository bundled Python runtime must be available";
+    struct Backend
+    {
+        const char* name;
+        std::filesystem::path host;
+        const char* module;
+    };
+    const Backend backends[] = {{"protocol", extensionHostLitePathForCurrentAppDir(),
+                                 "import afternight.ui_protocol as ui\n"
+                                 "from afternight.lite import LiteProcessExtension as Base\n"},
+                                {"runtime", extensionHostPathForCurrentAppDir(),
+                                 "import afternight.ui as ui\n"
+                                 "Base = ui.ProcessWindow\n"}};
+    for (const Backend& backend : backends)
+    {
+        SCOPED_TRACE(backend.name);
+        if (std::string_view(backend.name) == "runtime")
+        {
+            AN_REQUIRE_FULL_EXTENSION_HOST(backend.host);
+        }
+        ASSERT_TRUE(std::filesystem::exists(backend.host)) << backend.host;
+        const auto temp_root = uniqueExtensionRuntimeRootForTest(std::string("view-asking-") + backend.name);
+        removeAllNoThrow(temp_root);
+        const RemovePathOnExit remove_temp_root{temp_root};
+        const auto env_root = temp_root / "env";
+        const auto package_root = temp_root / "view_asking_ext";
+        std::filesystem::create_directories(package_root);
+        createVirtualEnvironment(bundled_python, env_root);
+        if (!provisionBundledRuntimePackageIntoEnvironment(runtime_root, env_root, "numpy"))
+        {
+            GTEST_SKIP() << "numpy not available in bundled runtime";
+        }
+        {
+            std::ofstream out(package_root / "view_asking_ext.py", std::ios::binary);
+            ASSERT_TRUE(out.is_open());
+            out << "import afternight\n"
+                << backend.module << "class ViewAskingExtension(Base):\n"
+                << "    def get_params(self):\n"
+                << "        return [ui.process_window_meta()]\n\n"
+                << "    def _ask(self):\n"
+                << "        settings = afternight.Settings()\n"
+                << "        settings.set('ids', ui.overlay_add([{'points': [(2, 2), (20, 2), (20, 12)],\n"
+                << "                                            'closed': True, 'color': '#ff0000'}]))\n"
+                << "        settings.set('zoom', ui.set_display(zoom=300))\n"
+                << "        try:\n"
+                << "            ui.set_display(mode='false_color')\n"
+                << "        except RuntimeError as error:\n"
+                << "            settings.set('refused', str(error))\n\n"
+                << "    def on_launch(self):\n"
+                << "        self._ask()\n\n"
+                << "    def on_process_launch(self):\n"
+                << "        self._ask()\n";
+        }
+
+        const auto image = makeRgbGradientImage(32, 24);
+        ASSERT_TRUE(image);
+        an::tests::processes::ViewHandle view = targetViewOf(std::string("view-asking-") + backend.name, image);
+        ASSERT_NE(view, nullptr);
+        const std::string extension_id = std::string("an.test.view_asking.") + backend.name;
+        InMemorySettings settings_store;
+        an::ui::extensions::ExtensionSdkService sdk_service(&settings_store.repository());
+        an::ui::extensions::ExtensionSessionController session;
+        session.target_control = view.get();
+        sdk_service.setViewRequestHandler([&session](const std::string_view,
+                                                     const an::ui::extensions::ExtensionViewRequest& asked,
+                                                     QCborMap* answer, std::string* reason) {
+            return an::ui::extensions::answerViewRequest(session, asked, answer, reason);
+        });
+        an::ui::extensions::ExtensionHostManager manager;
+        manager.setSdkService(&sdk_service);
+        an::ui::extensions::ExtensionHostLaunchRequest request;
+        request.extension_id = extension_id;
+        request.sdk_backend = backend.name;
+        request.host_executable = backend.host;
+        request.capabilities = {"execute"};
+        request.hosted_panel = true;
+        request.host_arguments = {
+            "--extension-package-root", package_root.string(), "--entry-point",
+            "view_asking_ext",          "--process-class",     "ViewAskingExtension",
+            "--environment-root",       env_root.string(),     "--runtime-root",
+            runtime_root.string(),      "--stay-alive-ms",     std::to_string(8000 * kIpcTimingMultiplier)};
+        auto prepared = manager.prepareSession(request);
+        session.running_session.prepared_session.session_id = prepared.session_id;
+        an::ui::extensions::ExtensionHostRunningSession running;
+        std::string error;
+        ASSERT_TRUE(manager.launchSession(prepared, &running, &error)) << error;
+        SessionGuard guard{manager, running};
+        const auto& stated = running.handshake.hello.capabilities;
+        for (const std::string_view capability :
+             {an::ui::extensions::kViewOverlayCapability, an::ui::extensions::kViewSelectionCapability,
+              an::ui::extensions::kViewDisplayCapability, an::ui::extensions::kViewHistoryCapability})
+        {
+            EXPECT_NE(std::find(stated.begin(), stated.end(), capability), stated.end()) << capability;
+        }
+
+        const auto setting = [&](const char* key) {
+            QCborValue value;
+            static_cast<void>(sdk_service.selectExtensionSetting(extension_id, key, &value, QCborValue(), nullptr));
+            return value;
+        };
+        QElapsedTimer clock;
+        clock.start();
+        while (clock.elapsed() < 8000 * kIpcTimingMultiplier && setting("refused").isUndefined())
+        {
+            QCoreApplication::processEvents(QEventLoop::AllEvents, 1);
+            static_cast<void>(manager.pumpSession(&running, 20, &error));
+        }
+        ASSERT_FALSE(setting("refused").isUndefined()) << error;
+        EXPECT_EQ(setting("ids").toArray().size(), 1);
+        EXPECT_NEAR(setting("zoom").toDouble(), 300.0, 0.01);
+        EXPECT_TRUE(setting("refused").toString().contains(QStringLiteral("no display mode 'false_color'")))
+            << setting("refused").toString().toStdString();
+        ASSERT_NE(view->ownedShapes(prepared.session_id), nullptr) << "the extension's shape is not over its view";
+        EXPECT_NEAR(view->getCurrentZoom(), 300.0, 0.01) << "the extension's zoom is not its view's";
+        session.releaseViewRequests();
+        EXPECT_EQ(view->ownedShapes(prepared.session_id), nullptr);
+    }
 }

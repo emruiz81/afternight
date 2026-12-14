@@ -928,6 +928,11 @@ NarrowbandPaletteComposerProcess::NarrowbandPaletteComposerProcess(QWidget* pare
 
     initializeStandardProcess(m_ui.horizontalLayoutMain, m_ui.previewLayout, nullptr, m_ui.buttonBox, nullptr, nullptr,
                               ImageRTPreviewControl::ProcessInitOptions{.previewAreaSelectionEnabled = false});
+    // The grid of previews is what a page's canvas shows.
+    if (m_ui.previewStack != nullptr)
+    {
+        m_ui.previewStack->setProperty("anCanvasContent", true);
+    }
     setExecutionAutostretchSupported(true);
     m_DefaultSizePreview = QSize(an::ui::processes::kNarrowbandPaletteComposerInitialWindowWidth,
                                  an::ui::processes::kNarrowbandPaletteComposerInitialWindowHeight);
@@ -1165,7 +1170,7 @@ an::Status NarrowbandPaletteComposerProcess::executeTypedProcessImpl(
 an::ui::ProcessStep
 NarrowbandPaletteComposerProcess::describeTypedProcessStep(const NarrowbandPaletteComposerProcessParams& params) const
 {
-    return an::ui::ProcessStep{.name = getProcessName(),
+    return an::ui::ProcessStep{.name = historyStepName(),
                                .description = std::string("Created ") + an::narrowbandPaletteName(params.palette) +
                                               " Narrowband Palette Composer image" +
                                               fmt::format(" (Ha {:.2f}, OIII {:.2f}, SII {:.2f}{}{})",
@@ -1349,6 +1354,22 @@ void NarrowbandPaletteComposerProcess::validateSelections()
     {
         changeTargetViewControl(reference);
     }
+    // The palettes need OIII and Ha or SII; a one-shot-colour source gives both.
+    const auto chosen = [](const QComboBox* selector) {
+        const QString text = selector != nullptr ? selector->currentText() : QString();
+        return !text.isEmpty() && text != NO_IMAGE_STR && process_utils::findViewControlByName(text) != nullptr;
+    };
+    const bool osc = chosen(m_ui.osc1SourceSelector) || chosen(m_ui.osc2SourceSelector);
+    QStringList missing;
+    if (!osc && !chosen(m_ui.oiiiSourceSelector))
+    {
+        missing.append(QStringLiteral("OIII"));
+    }
+    if (!osc && !chosen(m_ui.haSourceSelector) && !chosen(m_ui.siiSourceSelector))
+    {
+        missing.append(QStringLiteral("Ha or SII"));
+    }
+    setMissingInputs(missing);
 }
 
 void NarrowbandPaletteComposerProcess::refreshPaletteGridItems()
@@ -1599,7 +1620,7 @@ void NarrowbandPaletteComposerProcess::startGridBuild()
             }
             scope.finish(landing->outcome);
         }
-        postToGui([guard, grid, generation, landing, params]() {
+        postToGui([guard, grid, generation, landing]() {
             if (!guard)
             {
                 return;
@@ -1630,12 +1651,15 @@ void NarrowbandPaletteComposerProcess::startGridBuild()
                 return;
             }
             window.m_ui.warningLabel->setText(landing->warnings.join(QStringLiteral("\n")));
+            // The palette shown selected is the one chosen now: the grid may have been asked for before another was
+            // chosen, and the pictures do not take the choice back.
+            const an::NarrowbandPalette chosen = window.selectedPalette();
             window.m_syncingPaletteSelection = true;
             std::vector<an::ui::processes::NarrowbandPaletteComposerPreviewFrame> singleFrames = landing->frames;
             window.m_ui.paletteGrid->setPreviewImages(std::move(landing->frames));
-            window.m_ui.paletteGrid->setSelectedPalette(params->palette);
+            window.m_ui.paletteGrid->setSelectedPalette(chosen);
             window.m_ui.singlePreview->setPreviewImages(std::move(singleFrames));
-            window.m_ui.singlePreview->setSelectedPalette(params->palette);
+            window.m_ui.singlePreview->setSelectedPalette(chosen);
             window.m_syncingPaletteSelection = false;
             ++grid->shown;
             window.m_ui.statusLabel->setText(QStringLiteral("Palette grid ready."));

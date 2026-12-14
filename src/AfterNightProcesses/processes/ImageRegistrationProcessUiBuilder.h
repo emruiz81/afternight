@@ -10,6 +10,7 @@
 
 #include "components/AnCardWidget.h"
 #include "components/AnCollapsibleSection.h"
+#include "components/AnVerticalScrollArea.h"
 #include "theme/AnDesignTokens.h"
 #include "widgets/TableWidget.h"
 
@@ -150,24 +151,33 @@ inline ImageRegistrationProcessUiElements buildImageRegistrationProcessUi(QWidge
     ui.imagePreviewWidget->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
     ui.verticalLayout_2->addWidget(ui.imagePreviewWidget, 1);
 
-    auto* rightColumnScrollArea = new QScrollArea(parent);
+    // The settings scroll up and down alone and are never narrower than they need: given less, a row would lay its
+    // controls over each other and cut its boxes' texts. Beside them the preview gives way.
+    auto* rightColumnScrollArea = new an::ui::AnVerticalScrollArea(parent);
     rightColumnScrollArea->setObjectName(QStringLiteral("settingsScrollArea"));
     rightColumnScrollArea->setWidgetResizable(true);
     rightColumnScrollArea->setFrameShape(QFrame::NoFrame);
-    rightColumnScrollArea->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
-    rightColumnScrollArea->setMinimumWidth(360);
     rightColumnScrollArea->setMinimumHeight(0);
     rightColumnScrollArea->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
     rightColumnScrollArea->setSizeAdjustPolicy(QAbstractScrollArea::AdjustIgnored);
     auto* rightColumnWidget = new QWidget(rightColumnScrollArea);
     rightColumnWidget->setObjectName(QStringLiteral("settingsScrollAreaContents"));
-    rightColumnWidget->setMinimumWidth(0);
-    rightColumnWidget->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
     auto* rightColumn = new QVBoxLayout(rightColumnWidget);
     rightColumn->setSpacing(t.spacing.md);
     rightColumn->setContentsMargins(t.spacing.xs, 0, t.spacing.xs, 0);
     rightColumnScrollArea->setWidget(rightColumnWidget);
-    topLayout->addWidget(rightColumnScrollArea, 2);
+    // The runs lie under the settings, not among them, so they stay in sight however little room the settings have:
+    // the settings scroll and the page does not. Among them, Align lay at the column's fold at 1536 x 864.
+    auto* rightPane = new QVBoxLayout();
+    rightPane->setSpacing(t.spacing.md);
+    rightPane->setContentsMargins(0, 0, 0, 0);
+    rightPane->addWidget(rightColumnScrollArea, 1);
+    auto* runsLayout = new QHBoxLayout();
+    runsLayout->setObjectName(QStringLiteral("registrationRunsLayout"));
+    runsLayout->setSpacing(t.spacing.sm);
+    runsLayout->setContentsMargins(t.spacing.xs, 0, t.spacing.xs, 0);
+    rightPane->addLayout(runsLayout);
+    topLayout->addLayout(rightPane, 2);
 
     ui.registrationGroupBox = new an::ui::AnCardWidget(QStringLiteral("Registration"), parent);
     rightColumn->addWidget(ui.registrationGroupBox);
@@ -282,11 +292,11 @@ inline ImageRegistrationProcessUiElements buildImageRegistrationProcessUi(QWidge
     registrationToggleRow2->addWidget(ui.clearRegisteredDataButton);
     registrationLayout->addLayout(registrationToggleRow2);
 
-    ui.registerButton = new QPushButton(QStringLiteral("Register"), ui.registrationGroupBox);
+    ui.registerButton = new QPushButton(QStringLiteral("Register"), parent);
     ui.registerButton->setObjectName(QStringLiteral("registerButton"));
     ui.registerButton->setProperty("anButtonVariant", QStringLiteral("primary"));
     ui.registerButton->setMinimumHeight(50);
-    registrationLayout->addWidget(ui.registerButton);
+    runsLayout->addWidget(ui.registerButton, 1);
 
     ui.alignmentGroupBox = new an::ui::AnCardWidget(QStringLiteral("Alignment"), parent);
     rightColumn->addWidget(ui.alignmentGroupBox);
@@ -326,11 +336,11 @@ inline ImageRegistrationProcessUiElements buildImageRegistrationProcessUi(QWidge
     interpolationLayout->addStretch(1);
     alignmentLayout->addLayout(interpolationLayout);
 
-    ui.alignButton = new QPushButton(QStringLiteral("Align"), ui.alignmentGroupBox);
+    ui.alignButton = new QPushButton(QStringLiteral("Align"), parent);
     ui.alignButton->setObjectName(QStringLiteral("alignButton"));
     ui.alignButton->setProperty("anButtonVariant", QStringLiteral("primary"));
     ui.alignButton->setMinimumHeight(50);
-    alignmentLayout->addWidget(ui.alignButton);
+    runsLayout->addWidget(ui.alignButton, 1);
 
     // --- Extended Settings (shared between Registration and Alignment) ---
     ui.advancedSettingsButton = new QPushButton(QStringLiteral("Extended Settings..."), parent);

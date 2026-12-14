@@ -82,7 +82,6 @@ INTERNAL_DOXYFILE = 'build/doxygen/AfterNightEngineInternal.doxyfile'
 # or not a tree was generated with it, as every other checker on this side of the workspace does.
 COMPONENT_ROOTS = (
     'src/AfterNightEngine',
-    'src/AfterNightEngineGmicAdapter',
     'src/AfterNightEnginePythonAdapter',
     'src/AfterNightEngineOpenClBackend',
 )
@@ -118,9 +117,10 @@ INTERNAL_REQUIRED_SETTINGS = {
 
 GUIDES_DIR = 'docs/dev/guides'
 GUIDES_INDEX = GUIDES_DIR + '/README.md'
-# Documents outside the guides directory that are read as guides: what is true of every header, and
-# the page the generated reference opens on.
-EXTRA_GUIDES = ('docs/dev/PUBLIC_API_CONTRACT.md', 'build/doxygen/AfterNightEngine.mainpage.md')
+# Documents outside the guides directory that are read as guides: what is true of every header, the
+# page the generated reference opens on, and the extension author's reference of a panel's kinds.
+EXTRA_GUIDES = ('docs/dev/PUBLIC_API_CONTRACT.md', 'build/doxygen/AfterNightEngine.mainpage.md',
+                'docs/dev/EXTENSION_PANEL_KINDS.md')
 
 TOOL_UNUSABLE = 2
 PROBLEMS_FOUND = 1
@@ -157,20 +157,20 @@ PATH_SUFFIXES = ('.h', '.hpp', '.inl', '.cpp', '.py', '.md', '.txt', '.bat', '.s
                  '.tsv', '.doxyfile', '.cmake', '.ps1', '.cl')
 IDENTIFIER = re.compile(r'[A-Za-z_]\w*')
 # Names a guide may give from another library's own namespace, which no source of this tree defines.
-EXTERNAL_NAMESPACES = ('std', 'cv', 'tbb', 'hwy', 'Exiv2', 'pybind11', 'py', 'gmic_library', 'Imf',
-                       'LibRaw', 'rawspeed')
+EXTERNAL_NAMESPACES = ('std', 'cv', 'tbb', 'hwy', 'Exiv2', 'pybind11', 'py', 'Imf', 'LibRaw', 'rawspeed')
 # Where a relative path in a code span is looked for, in order. A guide names a published header by
 # its area (`Runtime/EngineContext.h`), a private one by its layer (`runtime/ProgressRange.h`), a
 # unit of the product by its path inside its library (`controls/ImageViewControl.h`,
 # `workflow/stages/StageFramePipeline.h`), a script by its name, and a document relative to itself.
 PATH_BASES = ('', 'src/AfterNightEngine/include/AfterNightEngine', 'src/AfterNightEngine/include',
-              'src/AfterNightEngine/src', 'src/AfterNightEnginePythonAdapter/include',
-              'src/AfterNightEngineGmicAdapter/include', 'src', 'src/AfterNightTests', 'src/AfterNightBench',
+              'src/AfterNightEngine/src', 'src/AfterNightEnginePythonAdapter/include', 'src',
+              'src/AfterNightTests', 'src/AfterNightBench',
               'src/AfterNightPlatform/include', 'src/AfterNightPlatform/include/AfterNightPlatform',
               'src/AfterNightConsumerRuntime/include',
               'src/AfterNightConsumerRuntime/include/AfterNightConsumerRuntime', 'src/AfterNightCLI',
               'src/AfterNightControls', 'src/AfterNightProcesses', 'src/AfterNightProcesses/processes',
-              'src/AfterNightProcesses/processes/ImageIntegration', 'src/AfterNightApp',
+              'src/AfterNightProcesses/processes/ImageIntegration', 'src/AfterNightShellCore',
+              'src/AfterNightShellObservatory', 'src/AfterNightApp',
               'src/AfterNightExtensionHost', 'src/AfterNightExtensionRuntimeBackend',
               'build/scripts/tools', 'build/scripts/msvc', 'build/scripts/linux', 'build/scripts',
               'build/premake', 'build/doxygen', 'docs/dev', GUIDES_DIR,

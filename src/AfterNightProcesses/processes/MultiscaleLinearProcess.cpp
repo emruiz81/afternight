@@ -3,7 +3,9 @@
 
 #include "stdafx.hpp"
 #include "MultiscaleLinearProcess.h"
+#include "components/AnSideBySideLayout.h"
 #include "controls/ImageViewControl.h"
+#include "controls/ProcessPageLayout.h"
 #include "processes/PointwiseProcessUtils.h"
 #include "processes/ProcessCommonUtils.h"
 
@@ -12,6 +14,8 @@
 #include <AfterNightEngine/Image/ImageMetadata.h>
 #include <AfterNightEngine/Image/Provenance.h>
 
+#include <QCoreApplication>
+#include <QLabel>
 #include <QTreeWidgetItem>
 
 #include <array>
@@ -1001,7 +1005,7 @@ an::Status MultiscaleLinearProcess::executeTypedProcessImpl(const an::ui::Proces
 
 an::ui::ProcessStep MultiscaleLinearProcess::describeTypedProcessStep(const MultiscaleParams& params) const
 {
-    return an::ui::ProcessStep{.name = getProcessName(), .description = detail::describeTransform(params)};
+    return an::ui::ProcessStep{.name = historyStepName(), .description = detail::describeTransform(params)};
 }
 
 void MultiscaleLinearProcess::executeProcessStarted(const RTPreviewMode previewMode, const bool sequenceMode)
@@ -1057,6 +1061,57 @@ void MultiscaleLinearProcess::resetSettings()
     {
         schedulePreviewProcessExecution();
     }
+}
+
+std::unique_ptr<an::ui::ProcessPageLayout> MultiscaleLinearProcess::makePageLayout()
+{
+    // The selected layer's controls under the layers it is chosen from, its name on a row of its own: beside its switch
+    // and its two buttons it would be wider than the column.
+    m_ui.rightPanelLayout->removeWidget(m_ui.layerInspectorGroup);
+    m_ui.leftPanelLayout->insertWidget(m_ui.leftPanelLayout->indexOf(m_ui.layerTreeGroup) + 1,
+                                       m_ui.layerInspectorGroup);
+    m_ui.layerHeaderLayout->removeWidget(m_ui.layerNameLabel);
+    m_ui.layerInspectorLayout->insertWidget(0, m_ui.layerNameLabel);
+    // Its switch and its two buttons side by side where the column holds them; a font that draws them wider stands them
+    // one under another.
+    an::ui::standSideBySideWhereItFits(*m_ui.layerHeaderLayout);
+
+    // The global settings without the scroll area the window gives them, and without the least size it sets for its
+    // wider pane: the page's body scrolls, and a column never scrolls sideways.
+    if (QWidget* const settings = m_ui.globalSettingsScrollArea->takeWidget())
+    {
+        settings->setMinimumSize(0, 0);
+        m_ui.globalSettingsOuterLayout->removeWidget(m_ui.globalSettingsScrollArea);
+        m_ui.globalSettingsScrollArea->hide();
+        m_ui.globalSettingsOuterLayout->addWidget(settings);
+        settings->show();
+    }
+
+    // What the preview shows is a row of the target's form, labelled: its Preview check box, which labels it in the
+    // window, goes to the page's toggles. The row they leave stays under the preview, in the canvas, and its spacer
+    // gives up the height it keeps there, or a band of the canvas would lie under the view.
+    m_ui.previewLayout->removeWidget(m_ui.previewModeComboBox);
+    m_ui.previewSpacer->changeSize(0, 0, QSizePolicy::Expanding, QSizePolicy::Minimum);
+    auto* const previewModeLabel =
+        new QLabel(QCoreApplication::translate("MultiscaleLinearProcess", "Preview Mode"), m_ui.rightPanelWidget);
+    previewModeLabel->setObjectName(QStringLiteral("previewModeLabel"));
+    previewModeLabel->setToolTip(m_ui.previewModeComboBox->toolTip());
+    m_ui.targetFormLayout->addRow(previewModeLabel, m_ui.previewModeComboBox);
+
+    // The target's form at the head of the controls, where the page finds the target and the channel.
+    m_ui.rightPanelLayout->removeItem(m_ui.targetFormLayout);
+    m_ui.targetFormLayout->setParent(nullptr);
+    m_ui.leftPanelLayout->insertLayout(0, m_ui.targetFormLayout);
+
+    // Reset Biases under the two buttons that switch every layer: the three in a row are wider than the column in a
+    // font wider than the interface's.
+    an::ui::processes::wrapRowUnder(*m_ui.layerTreeLayout, {m_ui.resetBiasesButton});
+
+    // The controls keep the side margins a process's controls pane has, which are the column's padding - the target's
+    // form among them: the window lays its panes against its splitter with none.
+    const an::ui::DesignTokens& t = an::ui::tokens();
+    m_ui.leftPanelLayout->setContentsMargins(t.spacing.md, t.spacing.sm, t.spacing.md, t.spacing.sm);
+    return ImageRTPreviewControl::makePageLayout();
 }
 
 void MultiscaleLinearProcess::on_channelSelector_currentTextChangedInternal(const QString& text)
@@ -1182,8 +1237,6 @@ void MultiscaleLinearProcess::rebuildLayerTree()
     m_UpdatingLayerTree = true;
 
     m_ui.layerTreeWidget->clear();
-
-    int numDetailLayers = m_ui.numLayersSpinBox->value();
 
     for (size_t i = 0; i < m_LayerParams.size(); ++i)
     {

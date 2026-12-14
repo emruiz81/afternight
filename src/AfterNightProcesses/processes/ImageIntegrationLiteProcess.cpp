@@ -5,21 +5,27 @@
 #include "ImageIntegrationLiteProcess.h"
 
 #include "app/FileDialogUtils.h"
+#include "app/ProcessLauncher.h"
 #include "controls/JsonSerializer.h"
+#include "controls/ProcessPageLayout.h"
 #include "processes/ProcessCommonUtils.h"
+#include "processes/WorkflowToolRun.h"
 #include "processes/ImageIntegration/core/FileImport.h"
 #include "processes/ImageIntegration/core/ParallelExecutionUtils.h"
 #include "processes/ImageIntegration/ImageIntegrationProcess.h"
 #include "processes/ImageIntegration/ImageIntegrationProcessShared.h"
 #include "processes/ImageIntegration/model/IntegrationDataModel.h"
+#include "processes/ImageIntegration/widgets/WorkflowRunView.h"
 #include "processes/ImageIntegration/workflow/ManifestBuilder.h"
 #include "processes/ImageIntegration/workflow/WorkflowExecutionController.h"
+#include "processes/ImageIntegration/workflow/WorkflowExecutor.h"
 #include "processes/ImageIntegration/workflow/WorkflowResultOpener.h"
 
 #include <AfterNightPlatform/Logging.h>
 
 #include <QAbstractButton>
 #include <QAction>
+#include <QBoxLayout>
 #include <QCheckBox>
 #include <QDirIterator>
 #include <QDoubleSpinBox>
@@ -30,12 +36,16 @@
 #include <QMenu>
 #include <QMessageBox>
 #include <QPointer>
+#include <QScrollArea>
 #include <QSet>
 #include <QSignalBlocker>
 #include <QSpinBox>
 #include <QTableWidgetItem>
 #include <QVariant>
 #include <QtConcurrent/QtConcurrentRun>
+
+#include <QHBoxLayout>
+#include <QVBoxLayout>
 
 #include <algorithm>
 #include <array>
@@ -67,6 +77,27 @@ enum class LiteFrameRole
 [[nodiscard]] FrameType frameTypeFromIndexValue(const int value)
 {
     return frameTypeForIndex(value);
+}
+
+/// Hides every widget a layout holds that is shown - in it, or in a layout it holds - and keeps it, to be shown again.
+void holdShownWidgets(const QLayout& layout, std::vector<QPointer<QWidget>>& held)
+{
+    for (int at = 0; at < layout.count(); ++at)
+    {
+        QLayoutItem* const item = layout.itemAt(at);
+        if (QWidget* const part = item->widget(); part != nullptr)
+        {
+            if (!part->isHidden())
+            {
+                held.emplace_back(part);
+                part->hide();
+            }
+        }
+        else if (const QLayout* const inner = item->layout(); inner != nullptr)
+        {
+            holdShownWidgets(*inner, held);
+        }
+    }
 }
 
 [[nodiscard]] LiteFrameRole liteFrameRoleFromValue(const int value)
@@ -721,6 +752,10 @@ std::string ImageIntegrationLiteProcess::getProcessNameStatic()
 void ImageIntegrationLiteProcess::refreshTheme()
 {
     TopLevelProcessBaseControl::refreshTheme();
+    if (!m_runView.isNull())
+    {
+        m_runView->refreshTheme();
+    }
     if (m_ui.statusBanner)
     {
         m_ui.statusBanner->refreshTheme();
@@ -1020,6 +1055,154 @@ void ImageIntegrationLiteProcess::onClearAll()
     messageBox->open();
 }
 
+bool ImageIntegrationLiteProcess::triggerPrimaryAction()
+{
+    return !runState().running() && an::ui::processes::pressWhenOffered(m_ui.runButton);
+}
+
+bool ImageIntegrationLiteProcess::cancelRun()
+{
+    if (!runState().running())
+    {
+        return false;
+    }
+    // The run is stopped through its view, which the process shows.
+    WorkflowRunView* const view = m_runView.data();
+    if (view == nullptr || view->isFinished())
+    {
+        return false;
+    }
+    view->requestCancellation();
+    return true;
+}
+
+std::unique_ptr<an::ui::ProcessPageLayout> ImageIntegrationLiteProcess::makePageLayout()
+{
+    QVBoxLayout* const main = m_ui.mainLayout;
+    if (main != nullptr && m_ui.summaryCard != nullptr && m_ui.setupCard != nullptr && m_ui.settingsCard != nullptr &&
+        m_ui.framesCard != nullptr)
+    {
+        const int at = main->indexOf(m_ui.summaryCard);
+        for (QWidget* const card : {static_cast<QWidget*>(m_ui.summaryCard), static_cast<QWidget*>(m_ui.setupCard),
+                                    static_cast<QWidget*>(m_ui.settingsCard), static_cast<QWidget*>(m_ui.framesCard)})
+        {
+            main->removeWidget(card);
+        }
+        auto* const columns = new QHBoxLayout();
+        columns->setObjectName(QStringLiteral("litePageColumns"));
+        columns->setSpacing(main->spacing());
+        auto* const frames = new QVBoxLayout();
+        frames->setSpacing(main->spacing());
+        frames->addWidget(m_ui.summaryCard);
+        frames->addWidget(m_ui.framesCard, 1);
+        columns->addLayout(frames, 3);
+        auto* const set = new QVBoxLayout();
+        set->setSpacing(main->spacing());
+        set->addWidget(m_ui.setupCard);
+        set->addWidget(m_ui.settingsCard);
+        set->addStretch(1);
+        columns->addLayout(set, 2);
+        main->insertLayout(at, columns, 1);
+    }
+    return TopLevelProcessBaseControl::makePageLayout();
+}
+
+bool ImageIntegrationLiteProcess::showsRunInItself() const
+{
+    return true;
+}
+
+bool ImageIntegrationLiteProcess::showWorkflowRun(WorkflowRunView* const view)
+{
+    an::ui::ProcessPageLayout* const page = pageLayout();
+    if (view != nullptr && page == nullptr)
+    {
+        return showRunInItsBody(view);
+    }
+    auto* const pageBox =
+        page != nullptr && page->page() != nullptr ? qobject_cast<QBoxLayout*>(page->page()->layout()) : nullptr;
+    if (view == nullptr || pageBox == nullptr || page->fullArea() == nullptr)
+    {
+        return false;
+    }
+    // The view of a run before, still shown with how it ended, gives way.
+    if (WorkflowRunView* const before = m_runView.data())
+    {
+        before->hide();
+        before->deleteLater();
+    }
+    m_runView = view;
+    // The run's view takes the process's place in the page until it is closed.
+    view->setParent(page->page());
+    pageBox->addWidget(view, 1);
+    page->fullArea()->hide();
+    view->show();
+    connect(view, &WorkflowRunView::closeRequested, this, [this]() { dismissRun(); });
+    return true;
+}
+
+bool ImageIntegrationLiteProcess::showRunInItsBody(WorkflowRunView* const view)
+{
+    auto* const body = qobject_cast<QBoxLayout*>(layout());
+    if (body == nullptr)
+    {
+        return false;
+    }
+    if (WorkflowRunView* const before = m_runView.data())
+    {
+        // The view of a run before, still shown with how it ended, gives way; what the window lays out is put away
+        // already.
+        before->hide();
+        before->deleteLater();
+    }
+    else
+    {
+        // What the window lays out gives way to the run's view, and is shown again as it was once the view is closed.
+        m_heldForRun.clear();
+        holdShownWidgets(*body, m_heldForRun);
+    }
+    m_runView = view;
+    view->setParent(this);
+    body->addWidget(view, 1);
+    view->show();
+    connect(view, &WorkflowRunView::closeRequested, this, [this]() { dismissRun(); });
+    return true;
+}
+
+WorkflowRunView* ImageIntegrationLiteProcess::runView() const noexcept
+{
+    return m_runView.data();
+}
+
+void ImageIntegrationLiteProcess::setRunPipeline(std::function<std::unique_ptr<WorkflowExecutor>()> pipeline)
+{
+    m_runPipeline = std::move(pipeline);
+}
+
+void ImageIntegrationLiteProcess::dismissRun()
+{
+    WorkflowRunView* const view = m_runView.data();
+    if (view == nullptr || !view->isFinished())
+    {
+        return;
+    }
+    m_runView = nullptr;
+    view->hide();
+    view->deleteLater();
+    if (an::ui::ProcessPageLayout* const page = pageLayout(); page != nullptr && page->fullArea() != nullptr)
+    {
+        page->fullArea()->show();
+    }
+    for (const QPointer<QWidget>& part : m_heldForRun)
+    {
+        if (!part.isNull())
+        {
+            part->show();
+        }
+    }
+    m_heldForRun.clear();
+}
+
 void ImageIntegrationLiteProcess::onExecute()
 {
     if (!m_model)
@@ -1037,7 +1220,6 @@ void ImageIntegrationLiteProcess::onExecute()
     {
         m_ui.runButton->setEnabled(false);
     }
-    showProcessMessage(tr("Preparing"), tr("Preparing Image Integration Lite workflow."));
     m_ui.statusBanner->setTone(an::ui::AnInfoBanner::Tone::Info);
     m_ui.statusBanner->setMessage(tr("Preparing integration..."));
 
@@ -1047,6 +1229,10 @@ void ImageIntegrationLiteProcess::onExecute()
     QPointer<ImageIntegrationLiteProcess> self(this);
     const bool openIntegratedFiles = m_ui.openResultsCheck ? m_ui.openResultsCheck->isChecked() : true;
     WorkflowExecutionController executionController(m_model.get(), this);
+    if (m_runPipeline)
+    {
+        executionController.setPipeline(m_runPipeline);
+    }
     const bool started = executionController.runAsyncPrepared(
         [modelSnapshot, processingOptions, reprocessExisting]() {
             return ImageIntegrationLite::prepareManifest(modelSnapshot, processingOptions, reprocessExisting);
@@ -1100,16 +1286,12 @@ void ImageIntegrationLiteProcess::onOpenFullProcess()
         return;
     }
 
-    auto* process = new ImageIntegrationProcess(nullptr);
-    if (auto* fullModel = process->model())
-    {
-        fullModel->fromJson(m_model->toJson());
-    }
-    process->setProjectName(tr("Lite handoff"));
-    process->show();
-
+    // Image Integration opens as its launch opens it - a task, with its guide page - and is kept at one at a time.
+    const bool handed = an::ui::ProcessLauncher::openImageIntegrationWith(m_model->toJson(), tr("Lite handoff"));
     m_ui.statusBanner->setTone(an::ui::AnInfoBanner::Tone::Info);
-    m_ui.statusBanner->setMessage(tr("Opened the current Lite setup in the full Image Integration process."));
+    m_ui.statusBanner->setMessage(
+        handed ? tr("Opened the current Lite setup in the full Image Integration process.")
+               : tr("Image Integration is already open, with its own setup: close it to open this setup in it."));
 }
 
 void ImageIntegrationLiteProcess::onProcessingOptionsChanged()

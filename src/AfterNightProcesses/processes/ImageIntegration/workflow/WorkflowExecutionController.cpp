@@ -9,9 +9,12 @@
 #include "processes/ImageIntegration/workflow/ExecutionPreparationSnapshot.h"
 #include "processes/ImageIntegration/workflow/WorkflowProgressController.h"
 #include "processes/ImageIntegration/workflow/WorkflowPreparation.h"
-#include "processes/ImageIntegration/dialogs/WorkflowProgressDialogV2.h"
+#include "processes/ImageIntegration/workflow/WorkflowRunObserver.h"
+#include "processes/ImageIntegration/workflow/WorkflowRunStanding.h"
+#include "processes/ImageIntegration/widgets/WorkflowRunView.h"
 
 #include "controls/IAppContext.h"
+#include "controls/TopLevelProcessBaseControl.h"
 #include "session/IEngineSessionProvider.h"
 
 #include <AfterNightPlatform/Logging.h>
@@ -26,9 +29,11 @@
 #include <algorithm>
 #include <atomic>
 #include <chrono>
+#include <cmath>
 #include <cstdint>
 #include <exception>
 #include <memory>
+#include <optional>
 #include <stdexcept>
 #include <unordered_set>
 
@@ -94,9 +99,115 @@ void openWarningMessage(QWidget* parent, const QString& title, const QString& te
     return validateManifestAndWarn(parent, manifest.validate());
 }
 
-[[nodiscard]] qint64 elapsedMilliseconds(const std::chrono::steady_clock::time_point start)
+/// Makes the run state of the process window a workflow is launched from follow the workflow: running from now, and
+/// ended - cancelled, failed with its message, or succeeded - by what the returned call is given, which the workflow's
+/// end and a preparation that never reached it both call. A launch from no process window follows nothing.
+///
+/// @param parent the widget the workflow is launched from.
+/// @return what ends the run state.
+[[nodiscard]] std::function<void(const WorkflowExecutor::Result&)> followRunState(QWidget* parent)
 {
-    return std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - start).count();
+    // A process window declares no meta-object of its own, so it is known by its type.
+    auto* process = dynamic_cast<TopLevelProcessBaseControl*>(parent);
+    if (process == nullptr)
+    {
+        return [](const WorkflowExecutor::Result&) {};
+    }
+    process->setRunState(an::ui::runningState(QStringLiteral("running")));
+    return [guard = QPointer<TopLevelProcessBaseControl>(process)](const WorkflowExecutor::Result& result) {
+        if (!guard)
+        {
+            return;
+        }
+        if (result.cancelled)
+        {
+            guard->setRunState(an::ui::ProcessRunState{.phase = an::ui::ProcessRunState::Phase::Cancelled});
+        }
+        else if (!result.success)
+        {
+            guard->setRunState(
+                an::ui::ProcessRunState{.phase = an::ui::ProcessRunState::Phase::Failed, .text = result.errorMessage});
+        }
+        else
+        {
+            guard->setRunState(an::ui::ProcessRunState{.phase = an::ui::ProcessRunState::Phase::Succeeded});
+        }
+    };
+}
+
+/// Tells the widget a workflow is launched from each progress the run reports, when the widget asks to be told
+/// (`IWorkflowRunObserver`), for as long as the widget lives.
+void followRunProgress(WorkflowProgressController& controller, QWidget* parent)
+{
+    auto* const observer = dynamic_cast<IWorkflowRunObserver*>(parent);
+    if (observer == nullptr)
+    {
+        return;
+    }
+    QObject::connect(&controller, &WorkflowProgressController::progressUpdated, parent,
+                     [observer](const WorkflowProgress& progress) { observer->workflowRunProgressed(progress); });
+}
+
+/// Makes the run state of the process window a workflow is launched from say where the run stands as its view says
+/// it: the step it is at among its stages - "Step 5/9: Registration" - and how far the whole has come, to the percent.
+/// A run at none of its stages yet - it prepares - says nothing more than that it runs.
+void followRunStanding(WorkflowRunView& view, QWidget* parent)
+{
+    auto* process = dynamic_cast<TopLevelProcessBaseControl*>(parent);
+    if (process == nullptr)
+    {
+        return;
+    }
+    QObject::connect(
+        &view, &WorkflowRunView::standingChanged, process,
+        [guard = QPointer<TopLevelProcessBaseControl>(process), shown = QPointer<WorkflowRunView>(&view)]() {
+            if (!guard || !shown || shown->isFinished())
+            {
+                return;
+            }
+            const ImageIntegration::WorkflowRunStanding& standing = shown->standing();
+            const QString text = ImageIntegration::workflowRunStandingText(standing);
+            if (text.isEmpty())
+            {
+                return;
+            }
+            guard->reportRunProgress(std::round(standing.fraction * 100.0) / 100.0, text);
+        });
+}
+
+/// What shows a run: its controller, and its view, which the front end the run is launched from holds.
+struct RunFront
+{
+    WorkflowProgressController* controller = nullptr;
+    WorkflowRunView* view = nullptr;
+};
+
+/// Makes a run's controller and its view and asks the front end the run is launched from to show the view in itself;
+/// the controller then lives with the view. Every front end that launches a run is a host that shows it: one that is
+/// not, or that refuses the view, is a fault of the code that launched the run, which no person can act on. It is
+/// logged, nothing made is kept, and the run is not started - no run goes on unseen.
+///
+/// @return what shows the run; none when the front end shows no run.
+[[nodiscard]] std::optional<RunFront> openRunFront(IntegrationDataModel* model, QWidget* parent,
+                                                   const WorkflowExecutionController::Pipeline& pipeline)
+{
+    auto* const host = dynamic_cast<IWorkflowRunHost*>(parent);
+    if (host == nullptr)
+    {
+        LOG_ERROR("WorkflowExecutionController: a run launched from a front end that shows no run was not started");
+        return std::nullopt;
+    }
+    auto* const controller = new WorkflowProgressController(model, applicationSession(), nullptr, pipeline);
+    auto* const view = new WorkflowRunView(controller);
+    if (!host->showWorkflowRun(view))
+    {
+        delete view;
+        delete controller;
+        LOG_ERROR("WorkflowExecutionController: the front end refused to show a run, and the run was not started");
+        return std::nullopt;
+    }
+    controller->setParent(view);
+    return RunFront{.controller = controller, .view = view};
 }
 
 [[nodiscard]] WorkflowExecutor::Result failedResult(const QString& message,
@@ -208,6 +319,11 @@ WorkflowExecutionController::WorkflowExecutionController(IntegrationDataModel* m
 {
 }
 
+void WorkflowExecutionController::setPipeline(Pipeline pipeline)
+{
+    m_pipeline = std::move(pipeline);
+}
+
 void WorkflowExecutionController::normalizeManifestForExecution(
     WorkflowManifest& manifest, const std::optional<std::uint64_t> availablePhysicalBytes)
 {
@@ -221,7 +337,7 @@ bool WorkflowExecutionController::validateManifestAndWarn(const WorkflowManifest
 
 bool WorkflowExecutionController::runAsyncValidated(
     const WorkflowManifest& manifest, CompletionCallback onFinished, WorkflowPreparationTiming preparationTiming,
-    std::shared_ptr<const ExecutionPreparationSnapshot> preparationSnapshot) const
+    std::shared_ptr<const ExecutionPreparationSnapshot> preparationSnapshot, const StartingCallback& starting) const
 {
     if (!m_model)
     {
@@ -234,6 +350,10 @@ bool WorkflowExecutionController::runAsyncValidated(
     if (!validateManifestAndWarn(normalizedManifest))
     {
         return false;
+    }
+    if (starting)
+    {
+        starting(normalizedManifest);
     }
 
     if (!preparationSnapshot)
@@ -252,27 +372,35 @@ bool WorkflowExecutionController::runAsyncPrevalidated(
     {
         return false;
     }
-    if (!preparationSnapshot)
+    // A pipeline of the caller's own runs the manifest as it is; the application's needs what a preparation read.
+    if (!preparationSnapshot && !m_pipeline)
     {
         return runAsyncPrepared([manifest]() { return manifest; }, std::move(onFinished));
     }
 
-    auto* controller = new WorkflowProgressController(m_model, applicationSession());
-    auto* dialog = new WorkflowProgressDialogV2(controller, m_parent);
-    controller->setParent(dialog);
-    dialog->setStages(manifest.stageSequence);
+    const std::optional<RunFront> front = openRunFront(m_model, m_parent, m_pipeline);
+    if (!front.has_value())
+    {
+        return false;
+    }
+    WorkflowProgressController* const controller = front->controller;
+    WorkflowRunView* const view = front->view;
+    followRunProgress(*controller, m_parent);
+    view->setStages(manifest.stageSequence, ImageIntegration::workflowStageWeights(manifest));
 
-    QObject::connect(controller, &WorkflowProgressController::finished, dialog,
-                     [onFinished = std::move(onFinished)](const WorkflowExecutor::Result& result) {
+    QObject::connect(controller, &WorkflowProgressController::finished, view,
+                     [onFinished = std::move(onFinished),
+                      endRunState = followRunState(m_parent)](const WorkflowExecutor::Result& result) {
+                         endRunState(result);
                          if (onFinished)
                          {
                              onFinished(result);
                          }
                      });
-    QObject::connect(dialog, &QDialog::finished, dialog, [dialog](int) { dialog->deleteLater(); });
+    followRunStanding(*view, m_parent);
 
     const auto executionManifest = std::make_shared<WorkflowManifest>(manifest);
-    QTimer::singleShot(0, dialog,
+    QTimer::singleShot(0, view,
                        [controllerPtr = QPointer<WorkflowProgressController>(controller), executionManifest,
                         preparationTiming, preparationSnapshot = std::move(preparationSnapshot)]() mutable {
                            if (controllerPtr)
@@ -281,7 +409,6 @@ bool WorkflowExecutionController::runAsyncPrevalidated(
                                                     std::move(preparationSnapshot));
                            }
                        });
-    dialog->open();
     return true;
 }
 
@@ -293,40 +420,61 @@ bool WorkflowExecutionController::runAsyncPrepared(ManifestPreparationCallback p
         return false;
     }
 
-    auto* controller = new WorkflowProgressController(m_model, applicationSession());
-    auto* dialog = new WorkflowProgressDialogV2(controller, m_parent);
-    controller->setParent(dialog);
-    dialog->setStages({trImageIntegrationProcess("Preparing")});
-    dialog->onLogMessage(WorkflowLogLevel::Info, trImageIntegrationProcess("Preparing workflow..."));
+    const std::optional<RunFront> front = openRunFront(m_model, m_parent, m_pipeline);
+    if (!front.has_value())
+    {
+        return false;
+    }
+    WorkflowProgressController* const controller = front->controller;
+    WorkflowRunView* const view = front->view;
+    followRunProgress(*controller, m_parent);
+    view->setStages({trImageIntegrationProcess("Preparing")});
+    view->onLogMessage(WorkflowLogLevel::Info, trImageIntegrationProcess("Preparing workflow..."));
 
-    auto* watcher = new QFutureWatcher<PreparedWorkflowManifest>(dialog);
+    auto* watcher = new QFutureWatcher<PreparedWorkflowManifest>(view);
     const auto preparationCancelled = std::make_shared<std::atomic_bool>(false);
-    const auto completion = std::make_shared<CompletionCallback>(std::move(onFinished));
+    // The run state ends with the workflow, or with a preparation that never reached it.
+    const auto endRunState =
+        std::make_shared<std::function<void(const WorkflowExecutor::Result&)>>(followRunState(m_parent));
+    const auto completion = std::make_shared<CompletionCallback>(
+        [endRunState, onFinished = std::move(onFinished)](const WorkflowExecutor::Result& result) {
+            (*endRunState)(result);
+            if (onFinished)
+            {
+                onFinished(result);
+            }
+        });
 
-    QObject::connect(dialog, &WorkflowProgressDialogV2::cancelRequested, dialog,
+    QObject::connect(view, &WorkflowRunView::cancelRequested, view,
                      [preparationCancelled]() { preparationCancelled->store(true, std::memory_order_relaxed); });
-    QObject::connect(controller, &WorkflowProgressController::finished, dialog,
+    QObject::connect(controller, &WorkflowProgressController::finished, view,
                      [completion](const WorkflowExecutor::Result& result) {
                          if (completion && *completion)
                          {
                              (*completion)(result);
                          }
                      });
-    QObject::connect(dialog, &QDialog::finished, dialog, [dialog](int) { dialog->deleteLater(); });
+    followRunStanding(*view, m_parent);
     QObject::connect(
-        watcher, &QFutureWatcher<PreparedWorkflowManifest>::finished, dialog,
-        [watcher, dialogPtr = QPointer<WorkflowProgressDialogV2>(dialog),
+        watcher, &QFutureWatcher<PreparedWorkflowManifest>::finished, view,
+        [watcher, viewPtr = QPointer<WorkflowRunView>(view),
          controllerPtr = QPointer<WorkflowProgressController>(controller), parent = QPointer<QWidget>(m_parent),
          completion, preparationCancelled]() {
             watcher->deleteLater();
 
-            if (!dialogPtr || !controllerPtr)
+            if (!viewPtr || !controllerPtr)
             {
                 return;
             }
 
             const auto finishWithoutExecutor = [&](const WorkflowExecutor::Result& result) {
-                dialogPtr->onFinished(result);
+                // A run that ends before its executor ran says why in its log: the executor that would have said it
+                // never ran.
+                if (!result.success && !result.cancelled && !result.errorMessage.trimmed().isEmpty())
+                {
+                    viewPtr->onLogMessage(WorkflowLogLevel::Error, result.errorMessage);
+                }
+                viewPtr->onFinished(result);
                 if (completion && *completion)
                 {
                     (*completion)(result);
@@ -357,10 +505,11 @@ bool WorkflowExecutionController::runAsyncPrepared(ManifestPreparationCallback p
                 return;
             }
 
-            dialogPtr->setStages(normalizedManifest.stageSequence);
+            viewPtr->setStages(normalizedManifest.stageSequence,
+                               ImageIntegration::workflowStageWeights(normalizedManifest));
 
             const auto executionManifest = std::make_shared<WorkflowManifest>(std::move(normalizedManifest));
-            QTimer::singleShot(0, dialogPtr,
+            QTimer::singleShot(0, viewPtr,
                                [controllerPtr, executionManifest, preparationTiming = prepared.preparationTiming,
                                 preparationSnapshot = std::move(prepared.preparationSnapshot)]() mutable {
                                    if (controllerPtr)
@@ -371,9 +520,8 @@ bool WorkflowExecutionController::runAsyncPrepared(ManifestPreparationCallback p
                                });
         });
 
-    dialog->open();
     QTimer::singleShot(
-        0, dialog, [watcher, prepareManifest = std::move(prepareManifest), preparationCancelled]() mutable {
+        0, view, [watcher, prepareManifest = std::move(prepareManifest), preparationCancelled]() mutable {
             watcher->setFuture(QtConcurrent::run([prepareManifest = std::move(prepareManifest), preparationCancelled,
                                                   session = applicationSession()]() mutable {
                 return ImageIntegration::prepareDirectWorkflowExecution(

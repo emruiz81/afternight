@@ -286,7 +286,7 @@ class ClosureTests(unittest.TestCase):
         self.assertEqual(self.closure_problems(closure), [])
 
     def test_the_engines_own_binaries_need_no_review(self):
-        closure = {'AfterNightEngineGmicAdapter.dll': ['AfterNightEngine.dll', 'tiff.dll'],
+        closure = {'AfterNightEnginePythonAdapter.dll': ['AfterNightEngine.dll', 'tiff.dll'],
                    'AfterNightEngine.dll': ['tiff.dll'], 'tiff.dll': ['z.dll'], 'z.dll': []}
         self.assertEqual(self.closure_problems(closure), [])
 

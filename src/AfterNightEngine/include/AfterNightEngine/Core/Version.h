@@ -21,20 +21,20 @@ namespace an
 
 /// Major version. Incremented when the public surface changes in a way that is not a superset of
 /// the previous one.
-inline constexpr int kEngineVersionMajor = 1;
+inline constexpr int kEngineVersionMajor = 4;
 
 /// Minor version. Incremented when the public surface gains something without losing anything.
-inline constexpr int kEngineVersionMinor = 6;
+inline constexpr int kEngineVersionMinor = 1;
 
 /// Patch version. Incremented for a change that leaves the public surface as it was.
-inline constexpr int kEngineVersionPatch = 2;
+inline constexpr int kEngineVersionPatch = 0;
 
 /// The three components spelled `major.minor.patch`, for a report or a log line.
 ///
 /// Written out rather than assembled from the constants above, because assembling a string literal
 /// from integers needs the preprocessor and this header is deliberately macro-free. A test asserts
 /// that this spelling and those numbers agree, so the duplication cannot drift silently.
-inline constexpr const char* kEngineVersionString = "1.6.2";
+inline constexpr const char* kEngineVersionString = "4.1.0";
 
 /// Generation of the engine's binary interface: the layout of its public types and the signatures
 /// of its exported functions.
@@ -54,7 +54,7 @@ inline constexpr const char* kEngineVersionString = "1.6.2";
 /// wrong about data it passes or reads. A virtual table a caller implements is a layout in this
 /// sense. `build/scripts/tools/check_public_api.py` compares the published declarations with the
 /// recorded surface and fails such a change while this number stays where it was.
-inline constexpr int kEngineAbiGeneration = 3;
+inline constexpr int kEngineAbiGeneration = 8;
 
 /// A three-part version number.
 ///

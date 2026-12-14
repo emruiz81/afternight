@@ -23,6 +23,7 @@
 #include <limits>
 #include <new>
 #include <optional>
+#include <string>
 #include <utility>
 #include <vector>
 
@@ -32,6 +33,7 @@ namespace
 using spatial_test::makeEngine;
 using spatial_test::makeExecution;
 using spatial_test::planarLayout;
+using spatial_test::randomPlane;
 
 /// Whether two planes hold the same bits, a NaN where the other holds a NaN with whatever payload. When two NaNs meet
 /// in one operation, C++ does not fix which operand's payload the result keeps, and the compilers choose differently.
@@ -92,7 +94,8 @@ TEST(GeneralFilterTest, DetailPlanStatesHighPassAndUnsharpArithmetic)
     const an::ImageLayout layout = planarLayout(an::SampleType::Float32, 9u, 7u);
     const std::vector<float> source(63u, 0.25f);
 
-    for (const an::DetailFilterMethod method : {an::DetailFilterMethod::HighPass, an::DetailFilterMethod::UnsharpMask})
+    for (const an::DetailFilterMethod method : {an::DetailFilterMethod::HighPass, an::DetailFilterMethod::UnsharpMask,
+                                                an::DetailFilterMethod::AsymmetricUnsharpMask})
     {
         an::DetailFilterRequest request{};
         request.method = method;
@@ -120,7 +123,8 @@ TEST(GeneralFilterTest, DetailPlanStatesHighPassAndUnsharpArithmetic)
 TEST(GeneralFilterTest, ADetailPlanIsHeldToTheStencilFamilysWidestKernel)
 {
     ASSERT_TRUE(an::planGaussianBlur({.sigmaX = 40.0, .sigmaY = 40.0}).hasValue());
-    for (const an::DetailFilterMethod method : {an::DetailFilterMethod::HighPass, an::DetailFilterMethod::UnsharpMask})
+    for (const an::DetailFilterMethod method : {an::DetailFilterMethod::HighPass, an::DetailFilterMethod::UnsharpMask,
+                                                an::DetailFilterMethod::AsymmetricUnsharpMask})
     {
         an::DetailFilterRequest request{};
         request.method = method;
@@ -132,6 +136,164 @@ TEST(GeneralFilterTest, ADetailPlanIsHeldToTheStencilFamilysWidestKernel)
         request.sigmaX = 32.0;
         request.sigmaY = 32.0;
         EXPECT_TRUE(an::planDetailFilter(request).hasValue());
+    }
+}
+
+/// The detail filter's answer over a grey Float32 plane, or a plane of -1 when the request is refused.
+[[nodiscard]] std::vector<float> detailOf(const an::ExecutionContext& execution, const std::vector<float>& source,
+                                          std::uint32_t width, std::uint32_t height,
+                                          const an::DetailFilterRequest& request)
+{
+    std::vector<float> destination(source.size(), -1.0f);
+    const an::Result<an::DetailFilterPlan> planned = an::planDetailFilter(request);
+    EXPECT_TRUE(planned.hasValue()) << planned.status().message();
+    if (!planned.hasValue())
+    {
+        return destination;
+    }
+    const an::ImageLayout layout = planarLayout(an::SampleType::Float32, width, height);
+    const an::Result<an::SpatialFilterResult> filtered = an::filterImageDetail(
+        execution, an::SampleType::Float32, source.data(), layout, destination.data(), layout, *planned);
+    EXPECT_TRUE(filtered.hasValue()) << filtered.status().message();
+    return destination;
+}
+
+// With both gains one the asymmetric unsharp mask weighs the detail above its low pass and the detail below it alike,
+// which is the unsharp mask: the same answer, sample for sample, under every border.
+TEST(GeneralFilterTest, AnAsymmetricUnsharpMaskWithBothGainsOneIsTheUnsharpMask)
+{
+    constexpr std::uint32_t kWidth = 41u;
+    constexpr std::uint32_t kHeight = 29u;
+    const an::EngineContext engine = makeEngine();
+    const an::ExecutionContext execution = makeExecution(engine);
+    const std::vector<float> source = randomPlane(kWidth, kHeight, 83u);
+    for (const an::KernelBorderMode border :
+         {an::KernelBorderMode::ReflectExcludingEdge, an::KernelBorderMode::Clamp, an::KernelBorderMode::Reflect})
+    {
+        an::DetailFilterRequest request{.method = an::DetailFilterMethod::UnsharpMask,
+                                        .sigmaX = 2.5,
+                                        .sigmaY = 1.5,
+                                        .amount = 1.3,
+                                        .borders = {.border = border}};
+        const std::vector<float> unsharp = detailOf(execution, source, kWidth, kHeight, request);
+        request.method = an::DetailFilterMethod::AsymmetricUnsharpMask;
+        const std::vector<float> asymmetric = detailOf(execution, source, kWidth, kHeight, request);
+        EXPECT_TRUE(sameBitsButNaNPayloads(asymmetric, unsharp)) << "border " << static_cast<int>(border);
+    }
+}
+
+// The gains weigh the detail above the low pass and the detail below it apart: with the bright gain at zero no sample
+// rises above its source, with the dark gain at zero none falls below it, and the answer is linear in each gain - the
+// source plus each gain times the change its side alone makes at a gain of one.
+TEST(GeneralFilterTest, AnAsymmetricUnsharpMaskWeighsTheDetailAboveAndBelowItsLowPassApart)
+{
+    constexpr std::uint32_t kWidth = 37u;
+    constexpr std::uint32_t kHeight = 31u;
+    const an::EngineContext engine = makeEngine();
+    const an::ExecutionContext execution = makeExecution(engine);
+    const std::vector<float> source = randomPlane(kWidth, kHeight, 89u);
+    // Bounds no answer reaches, so the arithmetic is seen whole.
+    const auto request = [](double bright, double dark) {
+        return an::DetailFilterRequest{.method = an::DetailFilterMethod::AsymmetricUnsharpMask,
+                                       .sigmaX = 3.0,
+                                       .sigmaY = 3.0,
+                                       .amount = 1.5,
+                                       .brightGain = bright,
+                                       .darkGain = dark,
+                                       .lowest = -8.0,
+                                       .highest = 8.0,
+                                       .borders = {.border = an::KernelBorderMode::Clamp}};
+    };
+    const std::vector<float> brightOnly = detailOf(execution, source, kWidth, kHeight, request(1.0, 0.0));
+    const std::vector<float> darkOnly = detailOf(execution, source, kWidth, kHeight, request(0.0, 1.0));
+    std::size_t rose = 0u;
+    std::size_t fell = 0u;
+    std::size_t brightened = 0u;
+    std::size_t darkened = 0u;
+    for (std::size_t index = 0u; index < source.size(); ++index)
+    {
+        rose += darkOnly[index] > source[index] ? 1u : 0u;
+        fell += brightOnly[index] < source[index] ? 1u : 0u;
+        brightened += brightOnly[index] > source[index] ? 1u : 0u;
+        darkened += darkOnly[index] < source[index] ? 1u : 0u;
+    }
+    EXPECT_EQ(rose, 0u) << "a sample rose with the bright gain at zero";
+    EXPECT_EQ(fell, 0u) << "a sample fell with the dark gain at zero";
+    EXPECT_GT(brightened, source.size() / 4u);
+    EXPECT_GT(darkened, source.size() / 4u);
+
+    for (const auto& [bright, dark] :
+         {std::pair{2.5, 0.0}, std::pair{0.0, 3.0}, std::pair{0.75, 1.75}, std::pair{4.0, 4.0}})
+    {
+        const std::vector<float> weighed = detailOf(execution, source, kWidth, kHeight, request(bright, dark));
+        double worst = 0.0;
+        for (std::size_t index = 0u; index < source.size(); ++index)
+        {
+            const double expected = static_cast<double>(source[index]) +
+                                    bright * (static_cast<double>(brightOnly[index]) - source[index]) +
+                                    dark * (static_cast<double>(darkOnly[index]) - source[index]);
+            worst = (std::max)(worst, std::abs(static_cast<double>(weighed[index]) - expected));
+        }
+        EXPECT_LT(worst, 4.0e-6) << "gains " << bright << " and " << dark;
+    }
+}
+
+// However far the gains push an answer, it is held to the request's bounds.
+TEST(GeneralFilterTest, AnAsymmetricUnsharpMaskIsHeldToItsBounds)
+{
+    constexpr std::uint32_t kWidth = 33u;
+    constexpr std::uint32_t kHeight = 25u;
+    const an::EngineContext engine = makeEngine();
+    const an::ExecutionContext execution = makeExecution(engine);
+    const std::vector<float> source = randomPlane(kWidth, kHeight, 97u);
+    const std::vector<float> held = detailOf(execution, source, kWidth, kHeight,
+                                             {.method = an::DetailFilterMethod::AsymmetricUnsharpMask,
+                                              .sigmaX = 2.0,
+                                              .sigmaY = 2.0,
+                                              .amount = 4.0,
+                                              .brightGain = 3.0,
+                                              .darkGain = 2.5,
+                                              .lowest = 0.2,
+                                              .highest = 0.8});
+    std::size_t atLowest = 0u;
+    std::size_t atHighest = 0u;
+    for (const float value : held)
+    {
+        EXPECT_GE(value, 0.2f);
+        EXPECT_LE(value, 0.8f);
+        atLowest += value == 0.2f ? 1u : 0u;
+        atHighest += value == 0.8f ? 1u : 0u;
+    }
+    EXPECT_GT(atLowest, 0u);
+    EXPECT_GT(atHighest, 0u);
+}
+
+// A gain that is negative or not a finite number is refused by name for every method, though only the asymmetric
+// unsharp mask reads one; a gain of zero is a gain.
+TEST(GeneralFilterTest, ADetailGainThatIsNegativeOrNotFiniteIsRefusedByName)
+{
+    EXPECT_TRUE(an::isDetailFilterMethod(an::DetailFilterMethod::AsymmetricUnsharpMask));
+    EXPECT_FALSE(an::isDetailFilterMethod(static_cast<an::DetailFilterMethod>(3u)));
+    for (const an::DetailFilterMethod method : {an::DetailFilterMethod::HighPass, an::DetailFilterMethod::UnsharpMask,
+                                                an::DetailFilterMethod::AsymmetricUnsharpMask})
+    {
+        for (const double gain :
+             {-0.5, std::numeric_limits<double>::quiet_NaN(), std::numeric_limits<double>::infinity()})
+        {
+            SCOPED_TRACE(gain);
+            const an::Result<an::DetailFilterPlan> bright =
+                an::planDetailFilter({.method = method, .brightGain = gain});
+            ASSERT_FALSE(bright.hasValue());
+            EXPECT_EQ(bright.status().code(), an::ErrorCode::InvalidArgument);
+            EXPECT_NE(std::string(bright.status().message()).find("bright gain"), std::string::npos)
+                << bright.status().message();
+            const an::Result<an::DetailFilterPlan> dark = an::planDetailFilter({.method = method, .darkGain = gain});
+            ASSERT_FALSE(dark.hasValue());
+            EXPECT_EQ(dark.status().code(), an::ErrorCode::InvalidArgument);
+            EXPECT_NE(std::string(dark.status().message()).find("dark gain"), std::string::npos)
+                << dark.status().message();
+        }
+        EXPECT_TRUE(an::planDetailFilter({.method = method, .brightGain = 0.0, .darkGain = 0.0}).hasValue());
     }
 }
 

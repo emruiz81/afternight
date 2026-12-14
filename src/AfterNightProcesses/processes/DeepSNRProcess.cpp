@@ -145,7 +145,7 @@ void DeepSNRProcess::startExecution()
         .progressText = QString::fromStdString(fmt::format("Executing DeepSNR on {}", target)),
         .errorTitle = QStringLiteral("Error running DeepSNR"),
         .errorLead = "An error occurred when running DeepSNR process"};
-    request.stepName = getProcessName();
+    request.stepName = historyStepName();
     request.stepDescription = stepDescription(asked);
     request.operation = [tool](const an::ui::ExecutionScope& scope,
                                const an::ui::ProcessSource& source) -> an::Result<an::consumer::ImageAsset> {
@@ -157,8 +157,12 @@ void DeepSNRProcess::startExecution()
         }
         return std::move(*answers->image);
     };
-    request.progressWindow = true;
+    // A window shows the run in a progress window of its own, whose Cancel stops the program; a page shows it in
+    // the page, whose Cancel stops it through the run's own stop.
+    request.progressWindow = !hasPageLayout();
+    request.stop = beginRunStop();
     request.inFlight = beginRunInFlight();
+    request.process = this;
     request.admissionHook = admissionHook();
     QPointer<DeepSNRProcess> guard(this);
     an::ui::processes::runInPlace(*m_image_view_control, std::move(request),

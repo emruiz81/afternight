@@ -34,6 +34,12 @@ case "$config" in
     release|debug) ;;
     *) echo "Usage: $0 [release|debug]" >&2; exit 2 ;;
 esac
+# A sweep compares the records; with the variable that writes them set, every record case would write and compare
+# nothing.
+if [[ -n "${AFTERNIGHT_WRITE_BASELINE_RECORDS:-}" ]]; then
+    echo "AFTERNIGHT_WRITE_BASELINE_RECORDS is set: a sweep compares the records and writes none. Unset it and run again." >&2
+    exit 2
+fi
 BIN_DIR="$(realpath "../../../bin/clang/$config")"
 test_suffix=""
 [[ "$config" == "debug" ]] && test_suffix="_d"
@@ -127,7 +133,7 @@ sweep_stale_test_scratch() {
 cd "$BIN_DIR"
 
 expected_tests=(Test_AfterNightApp Test_AfterNightCLI Test_ConsumerFaults Test_ConsumerRuntime Test_ControlsAstrometry
-    Test_ControlsDialogs Test_ControlsExtensionSeam Test_ControlsFiles Test_ControlsHistory
+    Test_ControlsDialogs Test_ControlsDocking Test_ControlsExtensionSeam Test_ControlsFiles Test_ControlsHistory
     Test_ControlsProcessFramework Test_ControlsSeams Test_ControlsSequences Test_ControlsServices Test_ControlsSession
     Test_ControlsStatistics Test_ControlsViewer Test_ExtensionHostNative Test_ExtensionRuntimeBackend
     Test_FixtureNeutral Test_FixtureEngine Test_ImageIntegration Test_ImageProcessControl Test_ImageRTPreviewControl
@@ -135,7 +141,8 @@ expected_tests=(Test_AfterNightApp Test_AfterNightCLI Test_ConsumerFaults Test_C
     Test_ProcessesChannels Test_ProcessesColorTools Test_ProcessesCombinations Test_ProcessesExternalTools
     Test_ProcessesGeometry Test_ProcessesMasks Test_ProcessesPhotometric Test_ProcessesPixelMath
     Test_ProcessesPointwise Test_ProcessesShared Test_ProcessesSpatial Test_ProcessesStarProfilers
-    Test_ProcessesStretching Test_ProcessesWorkflowTools Test_SystemInformationPanel Test_ThemeSystem Test_Widgets)
+    Test_ProcessesStretching Test_ProcessesWorkflowTools Test_ShellCore Test_ShellObservatory Test_ShellParity
+    Test_SystemInformationPanel Test_ThemeSystem Test_Widgets)
 for expected in "${expected_tests[@]}"; do
     if [[ ! -x "$expected$test_suffix" ]]; then
         echo "Missing expected test executable: $expected$test_suffix" >&2

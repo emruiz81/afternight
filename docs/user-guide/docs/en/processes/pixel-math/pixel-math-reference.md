@@ -6,7 +6,7 @@ summary: >-
 ---
 # Pixel Math Reference
 
-This page holds what [Pixel Math](pixel-math.md) leaves out to stay readable beside its window: how an expression is
+This page holds what [Pixel Math](pixel-math.md) leaves out to stay readable beside its [task](../../reference/glossary.md#task): how an expression is
 written, its operators in the order they bind, the images and symbols it reads, every function with its arguments
 and what it returns, the two ways an expression runs, the messages a refused expression gives, the `.anpm` settings
 file and what a run records. Names are case-sensitive everywhere, and each section can be read on its own.
@@ -106,7 +106,7 @@ Any value other than 0, a value that is not a number included, counts as true in
 | --- | --- |
 | `$T` | The image being written: the target, or the frame of its [sequence](../../reference/glossary.md#sequence) being worked, at the result's size and in the result's channels |
 | The target's view name | The same image as `$T` |
-| `$A` | The image of the view that was active when you pressed **Apply**, or `$T` when that view is the target or no view is active |
+| `$A` | The image of the view that is active beside the target. On the task's page that is the view you came to the task from: make another image the active one, then show the task again. With the task in a window of its own it is the view active when you press **Apply**. `$T` when that view is the target or no other view is open |
 | `$M` | The image the target's view uses as its [mask](../../reference/glossary.md#mask), enabled or not, as its samples are: **Invert Mask** does not turn it round. Refused when the view has no mask. |
 | `NAME` | The image the view of that name showed when you pressed **Apply**: for a sequence, the frame on show |
 | `NAME[n]`, `$T[n]` | Channel `n` of that image, from 0 |
@@ -363,8 +363,8 @@ The evaluator
 
 ## Messages
 
-Every refusal is shown under "Error running PixelMath", after "An error occurred when executing the PixelMath
-process:", and written to the log. A reason about an expression starts with its tab, `RGB/K`, `R`, `G`, `B` or `A`,
+Every refusal is shown in the message strip of the task's column, as "Error running PixelMath: An error occurred when
+executing the PixelMath process:" and the reason, and written to the log. A reason about an expression starts with its tab, `RGB/K`, `R`, `G`, `B` or `A`,
 and the part of the expression it is about: `RGB/K expression at 'NAME': nothing is bound to the name 'NAME' at byte
 <n>`. Below, the reasons follow the tab's part.
 
@@ -441,7 +441,7 @@ reason about a call's image, the name is the function's: `the image 'med' at byt
 `the expression names more than 16 images`
 :   The expression reads too many images.
 
-### The window's own refusals
+### The task's own refusals
 
 "The pixel math expression is empty"
 :   Every expression the result uses is blank.
@@ -525,7 +525,7 @@ reason about a call's image, the name is the function's: `the image 'med' at byt
 ## What a run records
 
 - With **Replace target image**, the target's [history](../../reference/glossary.md#history) gets one step named
-  **PixelMath**, without a description, which undoes the run. A new image's history begins with "Image created from
+  **Pixel Math**, without a description, which undoes the run. A new image's history begins with "Image created from
   PixelMath script", and a new sequence's with "Sequence created from PixelMath script".
 - The result's [processing state](../../reference/glossary.md#processing-state) is recorded as nonlinear with the
   operation `pixelmath`, whatever the expression. An image described as linear is no longer described so, and an

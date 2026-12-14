@@ -46,10 +46,10 @@ the complete private PE import closure before copying. Then, from the repository
 ```text
 build\scripts\msvc\build_raw_qualification.bat Release
 build\scripts\msvc\build_raw_qualification.bat Debug
-python build/scripts/tools/rawspeed/qualify.py qualify --bin bin/msvc/release --paths <local.json> --output <evidence>/release.json
-python build/scripts/tools/rawspeed/qualify.py qualify --bin bin/msvc/debug --paths <local.json> --output <evidence>/debug.json
-python build/scripts/tools/rawspeed/check_runtime.py --bin bin/msvc/release --config release --paths <local.json> --fault-library obj/raw-qualification/Release/fault/afternight_rawspeed.dll --output <evidence>/runtime-release.json
-python build/scripts/tools/rawspeed/check_runtime.py --bin bin/msvc/debug --config debug --paths <local.json> --fault-library obj/raw-qualification/Debug/fault/afternight_rawspeedd.dll --output <evidence>/runtime-debug.json
+python build/scripts/tools/rawspeed/qualify.py qualify --bin bin/clang-cl/release --paths <local.json> --output <evidence>/release.json
+python build/scripts/tools/rawspeed/qualify.py qualify --bin bin/clang-cl/debug --paths <local.json> --output <evidence>/debug.json
+python build/scripts/tools/rawspeed/check_runtime.py --bin bin/clang-cl/release --config release --paths <local.json> --fault-library obj/raw-qualification/Release/fault/afternight_rawspeed.dll --output <evidence>/runtime-release.json
+python build/scripts/tools/rawspeed/check_runtime.py --bin bin/clang-cl/debug --config debug --paths <local.json> --fault-library obj/raw-qualification/Debug/fault/afternight_rawspeedd.dll --output <evidence>/runtime-debug.json
 build\scripts\msvc\check_raw_cache.bat
 ```
 
@@ -119,7 +119,7 @@ The Automatic criterion is exactness followed by at least 10% median improvement
 greater than three times the sum of native/accelerated MADs. Unknown and marginal profiles stay native.
 
 ```text
-python build/scripts/tools/rawspeed/qualify.py benchmark --bin bin/msvc/release --paths <local.json> --rounds 9 --output <evidence>/warm.json
+python build/scripts/tools/rawspeed/qualify.py benchmark --bin bin/clang-cl/release --paths <local.json> --rounds 9 --output <evidence>/warm.json
 python3 build/scripts/tools/rawspeed/qualify.py benchmark --bin bin/clang/release --root <corpus-root> --rounds 9 --output <evidence>/warm.json
 python3 build/scripts/tools/rawspeed/qualify.py benchmark --bin bin/clang/release --root <corpus-root> --rounds 9 --cold-cache --output <evidence>/cold.json
 ```
@@ -138,7 +138,7 @@ Set `AFTERNIGHT_RAWSPEED=0` in the environment before generation, then build the
 targets in this mode. Keep the normal stock dependency/deployment prerequisites. Run:
 
 ```text
-python build/scripts/tools/rawspeed/native_only.py --bin bin/msvc/release --paths <local.json> --output <evidence>/native-only.json
+python build/scripts/tools/rawspeed/native_only.py --bin bin/clang-cl/release --paths <local.json> --output <evidence>/native-only.json
 ```
 
 Use the corresponding Linux paths/`python3` there. This compares all native/Automatic outputs to

@@ -55,15 +55,16 @@
 
 #include <algorithm>
 #include <atomic>
+#include <charconv>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
-#include <cstdio>
 #include <cstring>
 #include <limits>
 #include <optional>
 #include <span>
 #include <string>
+#include <system_error>
 #include <utility>
 
 namespace an
@@ -117,15 +118,16 @@ using stacking::windowHistory;
     return Status::success();
 }
 
-/// A number spelled for a diagnostic sentence.
+/// A number spelled for a diagnostic sentence, as the C locale spells it whatever locale the process runs under.
 ///
 /// @param value the number.
-/// @return its shortest round-trip spelling.
+/// @return its spelling to nine significant digits.
 [[nodiscard]] std::string spelled(double value)
 {
     char buffer[32] = {};
-    std::snprintf(buffer, sizeof(buffer), "%.9g", value);
-    return std::string(buffer);
+    const std::to_chars_result written =
+        std::to_chars(buffer, buffer + sizeof(buffer), value, std::chars_format::general, 9);
+    return written.ec == std::errc{} ? std::string(buffer, written.ptr) : std::string("nan");
 }
 
 /// The public combination, spelled the way the column row reads it.

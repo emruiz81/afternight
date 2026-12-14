@@ -8,7 +8,7 @@
 #include "app/FileDialogUtils.h"
 #include "app/FilePolicies.h"
 #include "app/FileWorkflowRunner.h"
-#include "app/AfterNightAppUiBuilder.h"
+#include "app/MessageBoxes.h"
 
 #include "controls/AutostretchApply.h"
 #include "controls/DashboardUtils.h"
@@ -212,50 +212,6 @@ an::Result<std::optional<an::consumer::AnyImage>> reduceForThumbnail(const an::c
     }
     return Reduced(an::consumer::AnyImage(std::move(*reduced)));
 }
-
-class ScopedTopLevelFlagRestorer
-{
-public:
-    explicit ScopedTopLevelFlagRestorer(Qt::WindowFlags clearFlag = Qt::WindowStaysOnTopHint) : m_clearFlag(clearFlag)
-    {
-        const auto topLevels = QApplication::topLevelWidgets();
-        for (QWidget* w : topLevels)
-        {
-            if (!w || !w->isVisible())
-            {
-                continue;
-            }
-
-            const Qt::WindowFlags flags = w->windowFlags();
-            if (flags & clearFlag)
-            {
-                m_originalFlags[w] = flags;
-                w->setWindowFlags(flags & ~clearFlag);
-                w->hide();
-                w->show();
-            }
-        }
-    }
-
-    ~ScopedTopLevelFlagRestorer()
-    {
-        for (auto it = m_originalFlags.begin(); it != m_originalFlags.end(); ++it)
-        {
-            QWidget* w = it.key();
-            const Qt::WindowFlags flags = it.value();
-            if (w)
-            {
-                w->setWindowFlags(flags);
-                w->hide();
-                w->show();
-            }
-        }
-    }
-
-private:
-    QMap<QWidget*, Qt::WindowFlags> m_originalFlags;
-    Qt::WindowFlags m_clearFlag;
-};
 
 template <typename SettingsT>
 static void initializeImageFileDialog(const std::string& defaultDir, const std::string& defaultFile,
@@ -554,6 +510,7 @@ FileWorkflowRunner::Dependencies FileManager::workflowDependencies() const
     const Dependencies deps = m_deps;
     workflow.persistLastOpenDirectory = [deps](const QString& path) { persistLastOpenDirectory(deps, path); };
     workflow.switchToDockManager = deps.switchToDockManager;
+    workflow.viewFactory = deps.viewFactory;
     // Every call below comes on the GUI thread from a run that ends when the signal context goes, as this manager does.
     workflow.addRecentFile = [this](const std::string& fileName,
                                     const std::shared_ptr<const an::consumer::ImageAsset>& image) {
@@ -672,6 +629,32 @@ void FileManager::openRecentSingleFile(const QString& filePath) const
     FileWorkflowRunner::openRecentFile(workflowDependencies(), filePath, progress);
 }
 
+void FileManager::openRunResults(const QStringList& files, std::function<void()> finished) const
+{
+    if (files.isEmpty())
+    {
+        if (finished)
+        {
+            finished();
+        }
+        return;
+    }
+    FileWorkflowRunner::Dependencies workflow = workflowDependencies();
+    workflow.viewFactory = m_deps.resultViewFactory;
+    workflow.openFinished = [told = m_deps.openFinished,
+                             finished = std::move(finished)](const FileOpenOutcome& outcome) {
+        if (told)
+        {
+            told(outcome);
+        }
+        if (finished)
+        {
+            finished();
+        }
+    };
+    FileWorkflowRunner::openResults(workflow, files);
+}
+
 void FileManager::saveFile() const
 {
     if (!m_deps.lastOpenDirectory)
@@ -679,7 +662,7 @@ void FileManager::saveFile() const
         return;
     }
 
-    auto* control = process_utils::currentActiveViewControl();
+    auto* control = process_utils::currentSubjectViewControl();
 
     if (!control || !control->hasImage())
     {
@@ -758,131 +741,45 @@ void FileManager::saveViewToFile(ImageViewControl& view, const QString& path) co
 
 size_t FileManager::getRecentFilesLimit() const
 {
-    if (m_deps.globalSettingsPersistence)
-    {
-        const QString limitStr = m_deps.globalSettingsPersistence->select(SettingsKeys::GENERAL_RECENT_FILES_LIMIT,
-                                                                          QString::number(DEFAULT_RECENT_FILES_LIMIT));
-        bool ok = false;
-        const int limit = limitStr.toInt(&ok);
-        if (ok && limit > 0)
-        {
-            return static_cast<size_t>(limit);
-        }
-    }
-
-    return DEFAULT_RECENT_FILES_LIMIT;
+    return m_deps.recentFilesLimit ? m_deps.recentFilesLimit() : DEFAULT_RECENT_FILES_LIMIT;
 }
 
 void FileManager::persistRecentFiles() const
 {
-    if (!m_deps.localDataPath || !m_deps.recentFiles)
+    if (m_deps.saveRecentFiles)
     {
-        return;
-    }
-
-    QFile file(*m_deps.localDataPath + "/recent_files");
-    if (!file.open(QIODevice::WriteOnly | QIODevice::Text | QIODevice::Truncate))
-    {
-        return;
-    }
-
-    QTextStream out(&file);
-    out.setEncoding(QStringConverter::Utf8);
-    out.setGenerateByteOrderMark(false);
-
-    for (const auto& item : *m_deps.recentFiles)
-    {
-        out << QString::fromUtf8(item);
-        out << '\n';
-    }
-
-    file.close();
-}
-
-void FileManager::loadRecentFilesFromDisk() const
-{
-    if (!m_deps.localDataPath || !m_deps.recentFiles)
-    {
-        return;
-    }
-
-    QFile file(*m_deps.localDataPath + "/recent_files");
-    bool recentFilesSanitized = false;
-
-    if (file.open(QIODevice::ReadOnly | QIODevice::Text))
-    {
-        QTextStream in(&file);
-        in.setEncoding(QStringConverter::Utf8);
-
-        const size_t recentFilesLimit = getRecentFilesLimit();
-        QString line = in.readLine();
-        while (!line.isNull())
-        {
-            const QString normalizedPath = DashboardUtils::normalizeRecentFilePath(line);
-            recentFilesSanitized = recentFilesSanitized || (normalizedPath != line);
-
-            if (!normalizedPath.isEmpty())
-            {
-                const std::string normalizedPathStd = normalizedPath.toUtf8().toStdString();
-                const auto duplicateIt =
-                    std::find(m_deps.recentFiles->begin(), m_deps.recentFiles->end(), normalizedPathStd);
-                if (duplicateIt == m_deps.recentFiles->end())
-                {
-                    m_deps.recentFiles->push_back(normalizedPathStd);
-                    if (m_deps.recentFiles->size() >= recentFilesLimit)
-                    {
-                        break;
-                    }
-                }
-                else
-                {
-                    recentFilesSanitized = true;
-                }
-            }
-            else
-            {
-                recentFilesSanitized = true;
-            }
-
-            line = in.readLine();
-        }
-
-        file.close();
-    }
-
-    if (recentFilesSanitized)
-    {
-        persistRecentFiles();
+        m_deps.saveRecentFiles();
     }
 }
 
 void FileManager::updateRecentFilesMenuEntries() const
 {
     QObject* signalContext = resolveSignalContext(m_deps);
-    if (!m_deps.ui || !m_deps.recentFiles || !signalContext)
+    QMenu* const menu = m_deps.recentFilesMenu;
+    if (!menu || !m_deps.recentFiles || !signalContext)
     {
         return;
     }
 
-    m_deps.ui->menuOpen_Recent->clear();
+    menu->clear();
     if (m_deps.recentFiles->empty())
     {
-        m_deps.ui->menuOpen_Recent->setEnabled(false);
+        menu->setEnabled(false);
         return;
     }
 
-    m_deps.ui->menuOpen_Recent->setEnabled(true);
+    menu->setEnabled(true);
 
     for (const auto& recentFileName : *m_deps.recentFiles)
     {
         const auto recentFilePath = QString::fromUtf8(recentFileName);
-        auto* action = m_deps.ui->menuOpen_Recent->addAction(recentFilePath);
+        auto* action = menu->addAction(recentFilePath);
         QObject::connect(action, &QAction::triggered, signalContext,
                          [this, recentFilePath]() { openRecentSingleFile(recentFilePath); });
     }
 
-    m_deps.ui->menuOpen_Recent->addSeparator();
-    auto* clearAction = m_deps.ui->menuOpen_Recent->addAction("Clear recent files list");
+    menu->addSeparator();
+    auto* clearAction = menu->addAction("Clear recent files list");
 
     QObject::connect(clearAction, &QAction::triggered, signalContext, [this]() { clearRecentFilesList(); });
 }

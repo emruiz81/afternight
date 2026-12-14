@@ -62,6 +62,14 @@ inline constexpr auto INTERFACE_MATERIAL_BACKDROP_MODE = "auto";
 inline constexpr auto INTERFACE_THEME_CONTRAST_PROFILE = "balanced";
 inline constexpr auto INTERFACE_THEME_ACCENT_FAMILY = "blue";
 inline constexpr auto INTERFACE_THEME_SURFACE_TINT_FAMILY = "neutral";
+inline constexpr auto INTERFACE_THEME_TINT_STRENGTH = "balanced";
+inline constexpr auto INTERFACE_DENSITY = "compact";
+inline constexpr auto INTERFACE_THEME_PRESET = "slate";
+inline constexpr bool INTERFACE_START_IN_NIGHT = false;
+inline constexpr bool INTERFACE_ALWAYS_SHOW_MENU_BAR = false; // the menu bar shows on Alt
+inline constexpr bool INTERFACE_CONSOLE_DRAWER_OPEN = false;
+inline constexpr int INTERFACE_CONSOLE_DRAWER_HEIGHT = 220; // pixels
+inline constexpr bool INTERFACE_CONSOLE_FLOATING = false; // the console in its drawer, not a window of its own
 inline constexpr int INTERFACE_ZOOM_SENSITIVITY = 50;
 inline constexpr bool INTERFACE_ZOOM_REQUIRES_CTRL = false;
 inline constexpr bool INTERFACE_LOCK_LAYOUT_BY_DEFAULT = false;
@@ -74,6 +82,25 @@ inline constexpr bool INTERFACE_USE_SYSTEM_FILE_BROWSER = true;
 #else
 inline constexpr bool INTERFACE_USE_SYSTEM_FILE_BROWSER = false;
 #endif
+// The shell a store that names none starts, a 1.1 store among them; `--shell` and `AFTERNIGHT_SHELL` name another.
+inline constexpr auto INTERFACE_SHELL = "observatory";
+inline constexpr auto INTERFACE_PALETTE_RECENT_COMMANDS = ""; // the palette has run nothing yet
+// How Home shows the recent files; DashboardPreferences reads an absent or unknown value as it.
+inline constexpr auto INTERFACE_DASHBOARD_RECENT_ARRANGEMENT = "grid";
+inline constexpr auto INTERFACE_READOUT_CARDS = ""; // no card folded but by the window's height
+inline constexpr bool INTERFACE_READOUT_COLLAPSED = false;
+
+// ═══════════════════════════════════════════════════════════════
+// Projects and the history
+// ═══════════════════════════════════════════════════════════════
+// PROJECTS_DEFAULT_LOCATION: an::ui::defaultProjectsLocation() at runtime
+inline constexpr bool PROJECTS_CREATE_FOR_INTEGRATION_JOBS = true;
+inline constexpr bool PROJECTS_OPEN_LAST_ON_STARTUP = false;
+inline constexpr auto PROJECTS_RECENT = ""; // none
+inline constexpr auto PROJECTS_LAST = ""; // none
+inline constexpr auto PROJECTS_STARTING = ""; // none
+inline constexpr auto HISTORY_COMPRESSION = "lz4";
+inline constexpr int PROJECTS_COMPACT_ASK_THRESHOLD_GB = 10;
 
 // ═══════════════════════════════════════════════════════════════
 // Export Settings

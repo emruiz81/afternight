@@ -15,8 +15,8 @@ one the packagers produce: every target that profile ships must reach the payloa
 other declared target - a suite, a runner, and each optional adapter or opt-in backend by its own name - must stay
 out of it in both configurations' spellings, because a rule written against the Release spelling
 alone lets the Debug binary through, and a developer machine packaging a Debug tree is exactly when that happens. The
-profile adds the payload that is no target's output - a Qt runtime, the product's RAW decoder, which must ship - and
-representative debris that must not. A target declared tomorrow is therefore held by the next run without an edit
+profile adds the payload that is no target's output - a Qt runtime, the docking library built from source beside the
+product, the product's RAW decoder, which must ship - and representative debris that must not. A target declared tomorrow is therefore held by the next run without an edit
 here, and moving the packagers to another profile moves both lists. An adapter is held by its own name rather than
 left to a wildcard: a pattern that excluded an engine by its prefix would happen to exclude the adapter too, and a
 property that holds by accident is one a narrower pattern silently loses.
@@ -51,7 +51,7 @@ carries under `PythonLib`, which must ship with it.
 Both packagers also name the product's version - the Windows installer's one statement of it, from which its name,
 its registration and its file version are taken, the AppImage's name - and each is held to the version the application
 states, `kProductVersion` in
-`src/AfterNightApp/app/ApplicationSession.h`, because a package that names another version than the window, the log
+`src/AfterNightShellCore/core/ApplicationSession.h`, because a package that names another version than the window, the log
 and the crash reports it installs is a release nobody can match to its reports.
 
 The binary the Linux packager copies by a rule of its own - the application, which the profile leaves out of the sweep
@@ -107,7 +107,7 @@ PROFILES = os.path.join('build', 'scripts', 'tools', 'package_profiles.txt')
 REGISTRIES = (REGISTRY, SOURCE_LISTS, PROFILES)
 
 # Where the application states the product's version, which both packagers name.
-PRODUCT_VERSION_SOURCE = os.path.join('src', 'AfterNightApp', 'app', 'ApplicationSession.h')
+PRODUCT_VERSION_SOURCE = os.path.join('src', 'AfterNightShellCore', 'core', 'ApplicationSession.h')
 PRODUCT_VERSION = re.compile(r'kProductVersion\[\]\s*=\s*"([^"]+)"')
 # What each packager states the version as, and the spellings of the product's version each statement may take: the
 # installer's one statement of it, which names the package and registers it, and its file version, which Inno Setup
@@ -163,7 +163,8 @@ def profile_lists(repo_root):
 # The Inno Setup rule that sweeps the deployed Windows binaries.
 _ISS_SOURCE = re.compile(r'^\s*Source:\s*"(?P<source>[^"]+)"', re.IGNORECASE)
 _ISS_EXCLUDES = re.compile(r'Excludes:\s*"(?P<excludes>[^"]*)"', re.IGNORECASE)
-_WINDOWS_PAYLOAD_SOURCE = re.compile(r'bin[\\/]msvc[\\/]\w+[\\/]\*$', re.IGNORECASE)
+# The deployed tree is the toolchain's - bin\clang-cl, bin\msvc - or the installer's own define naming it.
+_WINDOWS_PAYLOAD_SOURCE = re.compile(r'bin[\\/](?:msvc|clang-cl|\{#BinTree\})[\\/]\w+[\\/]\*$', re.IGNORECASE)
 
 # The rsync invocation that sweeps the deployed Linux binaries into the AppDir.
 _SHELL_ASSIGNMENT = re.compile(r'^\s*(?P<name>[A-Za-z_][A-Za-z0-9_]*)="(?P<value>[^"]*)"')

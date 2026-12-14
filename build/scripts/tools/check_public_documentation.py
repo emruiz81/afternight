@@ -70,7 +70,7 @@ PUBLIC_INCLUDE_DIR = 'src/AfterNightEngine/include'
 # lives - so the configured input is the set of them, and a run that lost one would report a clean
 # surface it had not read. The opt-in GPU backend's surface is read whether or not a tree was generated
 # with it, because it needs no SDK to be documented.
-PUBLIC_INCLUDE_DIRS = (PUBLIC_INCLUDE_DIR, 'src/AfterNightEngineGmicAdapter/include',
+PUBLIC_INCLUDE_DIRS = (PUBLIC_INCLUDE_DIR,
                        'src/AfterNightEngineOpenClBackend/include',
                        'src/AfterNightEnginePythonAdapter/include')
 

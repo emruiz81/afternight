@@ -56,17 +56,6 @@ namespace
     return QString::number(value, 'g', 16).toStdString();
 }
 
-/// A card's value with its quotes and surrounding spaces stripped.
-[[nodiscard]] QString cardText(const an::CodecCard& card)
-{
-    QString value = QString::fromStdString(card.value()).trimmed();
-    if (value.size() >= 2 && value.startsWith(QLatin1Char('\'')) && value.endsWith(QLatin1Char('\'')))
-    {
-        value = value.mid(1, value.size() - 2).trimmed();
-    }
-    return value;
-}
-
 [[nodiscard]] const an::CodecCard* findFits(std::span<const an::CodecCard> cards, std::string_view keyword)
 {
     const auto found = std::find_if(cards.begin(), cards.end(), [keyword](const an::CodecCard& card) {

@@ -48,7 +48,6 @@ suite Test_EngineConsumerProbes   always
 suite Test_EnginePublicHeaders    always     program
 suite Test_EngineFixtureBridge    always
 suite Test_EnginePythonAdapter    always
-suite Test_EngineGmicAdapter      always
 
 # The device proof's suite, generated with its backend or not at all. `optional` is decided by
 # the generated tree and never by a binary: a leftover of an earlier generated tree runs and passes.

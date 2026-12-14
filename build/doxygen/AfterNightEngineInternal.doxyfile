@@ -2,8 +2,8 @@
 #
 # A private header is an interface too: one translation unit declares something there so that
 # another can use it, and the reader of the second has nothing but the declaration to go on. So every
-# declaration in a private header of the engine, the two optional adapters and the opt-in device
-# backend carries documentation, and this configuration is the check that says so - the same
+# declaration in a private header of the engine, the optional adapter and the opt-in device backend
+# carries documentation, and this configuration is the check that says so - the same
 # generator and the same rule as the public reference, run over the implementation's headers.
 #
 # It asks for less than the public configuration does, deliberately. WARN_NO_PARAMDOC is off: an
@@ -33,7 +33,7 @@ OUTPUT_LANGUAGE        = English
 
 FULL_PATH_NAMES        = YES
 STRIP_FROM_PATH        = .
-STRIP_FROM_INC_PATH    = src/AfterNightEngine/src src/AfterNightEngineGmicAdapter/src src/AfterNightEnginePythonAdapter/src
+STRIP_FROM_INC_PATH    = src/AfterNightEngine/src src/AfterNightEnginePythonAdapter/src
 
 JAVADOC_AUTOBRIEF      = YES
 QT_AUTOBRIEF           = YES
@@ -80,7 +80,7 @@ WARN_IF_UNDOC_ENUM_VAL = YES
 WARN_AS_ERROR          = FAIL_ON_WARNINGS
 WARN_FORMAT            = "$file:$line: $text"
 
-INPUT                  = src/AfterNightEngine/src src/AfterNightEngineGmicAdapter/src src/AfterNightEnginePythonAdapter/src
+INPUT                  = src/AfterNightEngine/src src/AfterNightEnginePythonAdapter/src
 INPUT_ENCODING         = UTF-8
 FILE_PATTERNS          = *.h *.inl
 RECURSIVE              = YES
@@ -106,11 +106,11 @@ ENABLE_PREPROCESSING   = YES
 MACRO_EXPANSION        = YES
 EXPAND_ONLY_PREDEF     = YES
 SEARCH_INCLUDES        = YES
-INCLUDE_PATH           = src/AfterNightEngine/include src/AfterNightEngine/src src/AfterNightEngineGmicAdapter/include src/AfterNightEnginePythonAdapter/include
-PREDEFINED             = AFTERNIGHTENGINE_API= AFTERNIGHTENGINE_INTERFACE= AFTERNIGHTENGINEGMICADAPTER_API= AFTERNIGHTENGINEPYTHONADAPTER_API=
+INCLUDE_PATH           = src/AfterNightEngine/include src/AfterNightEngine/src src/AfterNightEnginePythonAdapter/include
+PREDEFINED             = AFTERNIGHTENGINE_API= AFTERNIGHTENGINE_INTERFACE= AFTERNIGHTENGINEPYTHONADAPTER_API=
 SKIP_FUNCTION_MACROS   = YES
 
-# The opt-in device backend's implementation is read like the adapters'. These four lines go with the
+# The opt-in device backend's implementation is read like the Python adapter's. These four lines go with the
 # backend when its removal procedure runs.
 INPUT                 += src/AfterNightEngineOpenClBackend/src
 STRIP_FROM_INC_PATH   += src/AfterNightEngineOpenClBackend/src

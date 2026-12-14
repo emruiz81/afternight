@@ -14,6 +14,8 @@
 #include "controls/ImageViewControl.h"
 #include "controls/ImageViewFiles.h"
 #include "controls/ProcessExecution.h"
+#include "controls/ProcessPresentation.h"
+#include "controls/RTPreviewUiCommon.h"
 #include "controls/TypedProcessControl.h"
 #include "session/IEngineSessionProvider.h"
 
@@ -31,6 +33,9 @@
 #include <QComboBox>
 #include <QCoreApplication>
 #include <QDialogButtonBox>
+#include <QFormLayout>
+#include <QGroupBox>
+#include <QGuiApplication>
 #include <QHBoxLayout>
 #include <QHash>
 #include <QIcon>
@@ -38,9 +43,13 @@
 #include <QPixmap>
 #include <QPointer>
 #include <QPushButton>
+#include <QLabel>
+#include <QSpinBox>
 #include <QSplitter>
 #include <QStringList>
 #include <QTemporaryDir>
+#include <QThread>
+#include <QSemaphore>
 #include <QThreadPool>
 #include <QVBoxLayout>
 
@@ -85,7 +94,10 @@ public:
     }
     [[nodiscard]] QPixmap loadSvgFileAsPixmap(const QString&, QSize size, QColor) override
     {
-        return QPixmap(size);
+        // An empty picture of the size asked for: a pixmap made and not filled holds whatever memory it was given.
+        QPixmap pixmap(size);
+        pixmap.fill(Qt::transparent);
+        return pixmap;
     }
     [[nodiscard]] QColor getColorNormal() const override
     {
@@ -95,6 +107,172 @@ public:
     {
         return QColor(Qt::gray);
     }
+};
+
+/// A presenter that takes no process into a page and keeps what it is told, in order, with whether it was told on the
+/// GUI thread.
+class RecordingPresenter final : public an::ui::IProcessPresenter
+{
+public:
+    /// A run state a process told.
+    struct Told
+    {
+        const TopLevelProcessBaseControl* process = nullptr;
+        an::ui::ProcessRunState state;
+        bool onGuiThread = false;
+    };
+
+    /// A target a process told.
+    struct Targeted
+    {
+        const TopLevelProcessBaseControl* process = nullptr;
+        QPointer<ImageViewControl> target;
+        bool onGuiThread = false;
+    };
+
+    bool adopt(TopLevelProcessBaseControl&) override
+    {
+        ++adoptions;
+        return false;
+    }
+
+    void runStateChanged(TopLevelProcessBaseControl& process, const an::ui::ProcessRunState& state) override
+    {
+        states.push_back(Told{.process = &process, .state = state, .onGuiThread = onGuiThread()});
+    }
+
+    void targetChanged(TopLevelProcessBaseControl& process, ImageViewControl* target) override
+    {
+        targets.push_back(Targeted{.process = &process, .target = target, .onGuiThread = onGuiThread()});
+    }
+
+    /// The phases a process told, in order, a phase told again with only its progress or text changed kept once.
+    [[nodiscard]] std::vector<an::ui::ProcessRunState::Phase> phasesOf(const TopLevelProcessBaseControl* process) const
+    {
+        std::vector<an::ui::ProcessRunState::Phase> phases;
+        for (const Told& told : states)
+        {
+            if (told.process == process && (phases.empty() || phases.back() != told.state.phase))
+            {
+                phases.push_back(told.state.phase);
+            }
+        }
+        return phases;
+    }
+
+    /// The states a process told, in order.
+    [[nodiscard]] std::vector<an::ui::ProcessRunState> statesOf(const TopLevelProcessBaseControl* process) const
+    {
+        std::vector<an::ui::ProcessRunState> told;
+        for (const Told& entry : states)
+        {
+            if (entry.process == process)
+            {
+                told.push_back(entry.state);
+            }
+        }
+        return told;
+    }
+
+    /// Whether everything was told on the GUI thread.
+    [[nodiscard]] bool everythingToldOnTheGuiThread() const
+    {
+        return std::all_of(states.cbegin(), states.cend(), [](const Told& told) { return told.onGuiThread; }) &&
+               std::all_of(targets.cbegin(), targets.cend(), [](const Targeted& told) { return told.onGuiThread; });
+    }
+
+    std::vector<Told> states;
+    std::vector<Targeted> targets;
+    int adoptions = 0;
+
+private:
+    [[nodiscard]] static bool onGuiThread()
+    {
+        return QCoreApplication::instance() != nullptr &&
+               QThread::currentThread() == QCoreApplication::instance()->thread();
+    }
+};
+
+/// A presenter that takes every process it is asked about into a page of a host window of its own - a stand-in for a
+/// shell's centre - kept off the screen, and keeps the run states it is told. The hosts go with the presenter, and the
+/// processes in them with the hosts: a case deletes its processes first.
+class PagePresenter final : public an::ui::IProcessPresenter
+{
+public:
+    /// A centre of the size a 1536 x 864 window leaves a page: the rail, the top bar and the status line taken.
+    static constexpr QSize kCentre{1492, 794};
+
+    explicit PagePresenter(QSize centre = kCentre) : m_centre(centre) {}
+
+    ~PagePresenter() override
+    {
+        for (QPointer<QWidget>& host : hosts)
+        {
+            delete host.data();
+        }
+    }
+
+    PagePresenter(const PagePresenter&) = delete;
+    PagePresenter& operator=(const PagePresenter&) = delete;
+
+    bool adopt(TopLevelProcessBaseControl& process) override
+    {
+        ++adoptions;
+        if (!adopting)
+        {
+            return false;
+        }
+        auto* host = new QWidget();
+        host->setObjectName(QStringLiteral("pageHost"));
+        // Kept off the screen under a platform that would show it; the suites' own show nothing, and a window kept off
+        // the screen is never made active there.
+        const QString platform = QGuiApplication::platformName();
+        if (platform != QLatin1String("minimal") && platform != QLatin1String("offscreen"))
+        {
+            host->setAttribute(Qt::WA_DontShowOnScreen, true);
+        }
+        auto* layout = new QVBoxLayout(host);
+        layout->setContentsMargins(0, 0, 0, 0);
+        layout->setSpacing(0);
+        host->resize(m_centre);
+        if (!process.attachToPage(*host))
+        {
+            delete host;
+            return false;
+        }
+        host->show();
+        hosts.emplace_back(host);
+        return true;
+    }
+
+    void runStateChanged(TopLevelProcessBaseControl& process, const an::ui::ProcessRunState& state) override
+    {
+        states.emplace_back(&process, state);
+    }
+
+    void targetChanged(TopLevelProcessBaseControl&, ImageViewControl*) override {}
+
+    /// The host a process lies in; null for one it does not.
+    [[nodiscard]] QWidget* hostOf(const TopLevelProcessBaseControl& process) const
+    {
+        for (const QPointer<QWidget>& host : hosts)
+        {
+            if (host && host->isAncestorOf(&process))
+            {
+                return host.data();
+            }
+        }
+        return nullptr;
+    }
+
+    /// Whether processes are taken into pages; false leaves every one a window.
+    bool adopting = true;
+    int adoptions = 0;
+    std::vector<QPointer<QWidget>> hosts;
+    std::vector<std::pair<const TopLevelProcessBaseControl*, an::ui::ProcessRunState>> states;
+
+private:
+    QSize m_centre;
 };
 
 /// An application context over one engine session, implementing what the framework and the viewer reach.
@@ -218,6 +396,10 @@ public:
     {
         return nullptr;
     }
+    [[nodiscard]] an::ui::IProcessPresenter* getProcessPresenter() override
+    {
+        return presenter;
+    }
 
     // ---- IEngineSessionProvider.
 
@@ -260,14 +442,17 @@ public:
     {
         messages.push_back(QStringLiteral("error:") + title);
         errorTexts.push_back(text);
+        messageWaits();
     }
     void notifyErrorMessageAsync(QWidget*, const QString& title, const QString& text) override
     {
-        notifyErrorMessage(nullptr, title, text);
+        messages.push_back(QStringLiteral("error:") + title);
+        errorTexts.push_back(text);
     }
     void notifyWarnMessage(QWidget*, const QString& title, const QString&) override
     {
         messages.push_back(QStringLiteral("warning:") + title);
+        messageWaits();
     }
     void notifyWarnMessageAsync(QWidget*, const QString& title, const QString&) override
     {
@@ -276,6 +461,7 @@ public:
     void notifyInfoMessage(QWidget*, const QString& title, const QString&) override
     {
         messages.push_back(QStringLiteral("info:") + title);
+        messageWaits();
     }
     void notifyInfoMessageAsync(QWidget*, const QString& title, const QString&) override
     {
@@ -446,7 +632,8 @@ public:
         return m_temporary.path();
     }
 
-    // ---- IProcessRegistry and IProcessSettingsProvider: the open process windows, and no remembered geometry.
+    // ---- IProcessRegistry and IProcessSettingsProvider: the open process windows, and what the store keeps of each
+    // process, in memory.
 
     void registerProcessInstance(TopLevelProcessBaseControl* process) override
     {
@@ -456,19 +643,45 @@ public:
     {
         openProcesses.erase(std::remove(openProcesses.begin(), openProcesses.end(), process), openProcesses.end());
     }
-    bool upsert(const QString&, int, int, int, const QString&) override
+    bool upsert(const QString& processName, int state, int width, int height, const QString& json) override
     {
+        processSettings.insert(processName, StoredProcessSettings{state, width, height, json});
         return true;
     }
-    [[nodiscard]] bool select(const QString&, int&, int&, int&, QString&) override
+    [[nodiscard]] bool select(const QString& processName, int& state, int& width, int& height, QString& json) override
     {
-        return false;
+        const auto found = processSettings.constFind(processName);
+        if (found == processSettings.constEnd())
+        {
+            return false;
+        }
+        state = found->state;
+        width = found->width;
+        height = found->height;
+        json = found->json;
+        return true;
     }
 
     // ---- What the cases read and steer.
 
     /// The process windows registered and not yet unregistered.
     std::vector<TopLevelProcessBaseControl*> openProcesses;
+
+    /// What the process settings store keeps of a process: its window's state and size, and its JSON settings.
+    struct StoredProcessSettings
+    {
+        int state = 0;
+        int width = -1;
+        int height = -1;
+        QString json;
+    };
+
+    /// The process settings store, by process name.
+    QHash<QString, StoredProcessSettings> processSettings;
+
+    /// The presenter the context lends; none, as in a shell that shows every process as a window, unless a case sets
+    /// one.
+    an::ui::IProcessPresenter* presenter = nullptr;
 
     /// How a yes-or-no question is answered.
     bool answerYes = false;
@@ -482,6 +695,14 @@ public:
     /// Every dialog and toast, as "kind:title".
     QStringList messages;
 
+    /// How many messages waited for their answer: the ones said through a call that returns once the person has
+    /// answered, which the application shows in an event loop of its own.
+    int waitingMessages = 0;
+
+    /// What happens while such a message waits - what the application's timers and sockets do in the message's event
+    /// loop; nothing by default.
+    std::function<void()> whileAMessageWaits;
+
     /// The text of every error shown.
     QStringList errorTexts;
 
@@ -489,6 +710,16 @@ public:
     std::vector<ImageViewControl*> madeViews;
     std::vector<ImageViewControl*> madeNeighbours;
     std::vector<std::string> madeHistories;
+
+    /// Counts a message that waits for its answer, and runs what a case says happens meanwhile.
+    void messageWaits()
+    {
+        ++waitingMessages;
+        if (whileAMessageWaits)
+        {
+            whileAMessageWaits();
+        }
+    }
 
     /// How many errors were shown.
     [[nodiscard]] int errorCount() const
@@ -765,6 +996,30 @@ struct TestProcessOptions
     bool closeAtEnd = false;
     bool progressDialog = false;
     bool supportStretch = false;
+
+    /// How many group boxes the controls hold, each titled "Group <n>" and holding a spin box, of a fixed height.
+    int groups = 0;
+
+    /// The fixed height of each group box.
+    int groupHeight = 120;
+
+    /// Whether the controls end in a form row naming the target image, as a builder that puts it at their foot does.
+    bool targetSelector = false;
+
+    /// Whether the window is a row of its controls' layout and its preview's, with no splitter.
+    bool row = false;
+
+    /// Whether the window's splitter is the one the process builders make: its preview pane holds an empty host above
+    /// the preview, at the pane's margins and the style's spacing.
+    bool builtSplitter = false;
+
+    /// In the builders' splitter, whether the preview lies in a layout of its own inside the pane, with an empty host
+    /// above it, as a builder that nests it does.
+    bool nestedPreview = false;
+
+    /// Whether the window restores what the process settings store keeps of it as it is made, as a launched process
+    /// does.
+    bool restoresSettings = false;
 };
 
 /// Multiplies a plane of any representation by a factor, through the samples' own type, rounding to it.
@@ -826,29 +1081,81 @@ public:
         : TypedProcessControl<TestParams>(target, name), m_options(options)
     {
         auto* mainLayout = new QHBoxLayout(this);
-        auto* splitter = new QSplitter(Qt::Horizontal);
-        splitter->setObjectName(QStringLiteral("mainSplitter"));
-        auto* controlsPanel = new QWidget(splitter);
-        auto* controlsLayout = new QVBoxLayout(controlsPanel);
-        auto* previewPanel = new QWidget(splitter);
-        auto* previewLayout = new QVBoxLayout(previewPanel);
-        mainLayout->addWidget(splitter);
+        QWidget* owner = this;
+        QVBoxLayout* previewLayout = nullptr;
+        if (options.row)
+        {
+            controlsLayout = new QVBoxLayout();
+            previewLayout = new QVBoxLayout();
+            mainLayout->addLayout(controlsLayout);
+            mainLayout->addLayout(previewLayout, 1);
+        }
+        else if (options.builtSplitter)
+        {
+            const an::ui::processes::rt_preview_ui::SplitterPaneElements split =
+                an::ui::processes::rt_preview_ui::buildMainProcessSplitter(mainLayout, this);
+            controlsPanel = split.controlsPanel;
+            controlsLayout = split.controlsLayout;
+            previewLayout = split.previewLayout;
+            if (options.nestedPreview)
+            {
+                previewLayout = new QVBoxLayout();
+                previewLayout->addWidget(new QWidget(split.previewPanel));
+                split.previewLayout->addLayout(previewLayout);
+            }
+            owner = controlsPanel;
+        }
+        else
+        {
+            auto* splitter = new QSplitter(Qt::Horizontal);
+            splitter->setObjectName(QStringLiteral("mainSplitter"));
+            controlsPanel = new QWidget(splitter);
+            controlsLayout = new QVBoxLayout(controlsPanel);
+            auto* previewPanel = new QWidget(splitter);
+            previewLayout = new QVBoxLayout(previewPanel);
+            mainLayout->addWidget(splitter);
+            owner = controlsPanel;
+        }
 
-        previewCheckbox = new QCheckBox(QStringLiteral("Preview"), controlsPanel);
+        previewCheckbox = new QCheckBox(QStringLiteral("Preview"), owner);
         previewCheckbox->setChecked(options.preview);
         controlsLayout->addWidget(previewCheckbox);
-        channelSelector = new QComboBox(controlsPanel);
+        channelSelector = new QComboBox(owner);
         controlsLayout->addWidget(channelSelector);
-        buttons = new QDialogButtonBox(QDialogButtonBox::Apply | QDialogButtonBox::Close | QDialogButtonBox::Reset,
-                                       controlsPanel);
+        for (int group = 1; group <= options.groups; ++group)
+        {
+            auto* box = new QGroupBox(QStringLiteral("Group %1").arg(group), owner);
+            box->setObjectName(QStringLiteral("group%1").arg(group));
+            box->setFixedHeight(options.groupHeight);
+            auto* inside = new QVBoxLayout(box);
+            auto* value = new QSpinBox(box);
+            value->setObjectName(QStringLiteral("groupValue%1").arg(group));
+            inside->addWidget(value);
+            controlsLayout->addWidget(box);
+        }
+        if (options.targetSelector)
+        {
+            auto* form = new QFormLayout();
+            targetLabel = new QLabel(QStringLiteral("Target image"), owner);
+            targetSelector = new QComboBox(owner);
+            form->addRow(targetLabel, targetSelector);
+            controlsLayout->addLayout(form);
+        }
+        buttons =
+            new QDialogButtonBox(QDialogButtonBox::Apply | QDialogButtonBox::Close | QDialogButtonBox::Reset, owner);
         controlsLayout->addWidget(buttons);
 
         ProcessInitOptions init;
         init.supportPerChannel = options.perChannel;
         init.previewAreaSelectionEnabled = options.previewArea;
-        initializeStandardProcess(mainLayout, previewLayout, previewCheckbox, buttons, nullptr, channelSelector, init);
+        initializeStandardProcess(mainLayout, previewLayout, previewCheckbox, buttons, targetSelector, channelSelector,
+                                  init);
         setExecutionAutostretchSupported(options.supportStretch);
         setupPreviewControl(options.previewArea, options.previewAreaSize, QStringLiteral("Preview area"));
+        if (options.restoresSettings)
+        {
+            initializeTopLevelProcess();
+        }
     }
 
     // ---- What the case steers.
@@ -918,7 +1225,21 @@ public:
     using ImageRTPreviewControl::schedulePreviewProcessExecution;
     using ImageRTPreviewControl::selectedChannelScope;
 
+    /// What the process's JSON settings hold when they are stored, and what the store handed it as it was made.
+    std::string json = "{\"factor\":2}";
+    std::string restoredJson;
+
 protected:
+    std::string serialize_json_settings() override
+    {
+        return json;
+    }
+
+    void deserialize_json_settings(const std::string& settings) override
+    {
+        restoredJson = settings;
+    }
+
     [[nodiscard]] bool isPreviewEnabled() const override
     {
         return previewCheckbox != nullptr && previewCheckbox->isChecked();
@@ -1122,7 +1443,13 @@ private:
 public:
     QCheckBox* previewCheckbox = nullptr;
     QComboBox* channelSelector = nullptr;
+    QComboBox* targetSelector = nullptr;
+    QLabel* targetLabel = nullptr;
     QDialogButtonBox* buttons = nullptr;
+
+    /// The controls' pane, null in a row; and the controls' layout.
+    QWidget* controlsPanel = nullptr;
+    QVBoxLayout* controlsLayout = nullptr;
 
 private:
     TestProcessOptions m_options;
@@ -1195,5 +1522,85 @@ using ProcessHandle = std::unique_ptr<TestProcess, ProcessDeleter>;
         return session.memory().counters(an::consumer::MemoryCategory::PendingSnapshots).entries == 0u;
     });
 }
+
+/// Holds every thread of the pool until it goes, so a run started meanwhile waits, its state on screen.
+class PoolHold
+{
+public:
+    PoolHold() : m_state(std::make_shared<State>()), m_threads(QThreadPool::globalInstance()->maxThreadCount())
+    {
+        for (int thread = 0; thread < m_threads; ++thread)
+        {
+            QThreadPool::globalInstance()->start([state = m_state]() {
+                state->started.release();
+                state->letGo.acquire();
+            });
+        }
+        m_held = pumpUntil([this]() { return m_state->started.available() >= m_threads; });
+    }
+
+    ~PoolHold()
+    {
+        m_state->letGo.release(m_threads);
+    }
+
+    PoolHold(const PoolHold&) = delete;
+    PoolHold& operator=(const PoolHold&) = delete;
+    PoolHold(PoolHold&&) = delete;
+    PoolHold& operator=(PoolHold&&) = delete;
+
+    /// Whether every thread of the pool is held.
+    [[nodiscard]] bool held() const noexcept
+    {
+        return m_held;
+    }
+
+private:
+    struct State
+    {
+        QSemaphore started;
+        QSemaphore letGo;
+    };
+    std::shared_ptr<State> m_state;
+    int m_threads = 0;
+    bool m_held = false;
+};
+
+/// Counts the progress windows shown while it lives: a page shows its run in its own row and opens none.
+class ProgressWindowsShown final : public QObject
+{
+public:
+    ProgressWindowsShown()
+    {
+        qApp->installEventFilter(this);
+    }
+    ~ProgressWindowsShown() override
+    {
+        qApp->removeEventFilter(this);
+    }
+
+    ProgressWindowsShown(const ProgressWindowsShown&) = delete;
+    ProgressWindowsShown& operator=(const ProgressWindowsShown&) = delete;
+    ProgressWindowsShown(ProgressWindowsShown&&) = delete;
+    ProgressWindowsShown& operator=(ProgressWindowsShown&&) = delete;
+
+    [[nodiscard]] int count() const noexcept
+    {
+        return m_count;
+    }
+
+protected:
+    bool eventFilter(QObject* watched, QEvent* event) override
+    {
+        if (event->type() == QEvent::Show && dynamic_cast<ProgressDialogControl*>(watched) != nullptr)
+        {
+            ++m_count;
+        }
+        return QObject::eventFilter(watched, event);
+    }
+
+private:
+    int m_count = 0;
+};
 
 } // namespace an::tests::processes

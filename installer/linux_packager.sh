@@ -5,7 +5,7 @@ SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)"
 cd "$SCRIPT_DIR"
 
 APP_NAME="AfterNight"
-APP_VERSION="1.1.0"
+APP_VERSION="2.0.0"
 DEPLOY_DIR="$SCRIPT_DIR/../bin/clang/release"
 APPDIR="$SCRIPT_DIR/AppDir"
 APPIMAGE_TOOL="$SCRIPT_DIR/appimagetool-x86_64.AppImage"
@@ -33,7 +33,7 @@ echo "[2/8] Copying libraries..."
 # Copy everything except the main binary, debug symbol sidecars, the engine's build record, test and fuzz
 # executables, the RAW qualification tools, the benchmark runners, the measurement driver, the optional Python
 # adapter and the opt-in GPU backend into usr/lib.
-# That keeps the engine and its G'MIC adapter, libAfterNightPlatform.so (the logger and the crash handler every
+# That keeps the engine, libAfterNightPlatform.so (the logger and the crash handler every
 # binary loads), the consumer runtime, the libraries, both extension hosts, the command-line tool, the runtime backend,
 # the style plugin and the crash handler process; build/scripts/tools/check_installer_payload.py holds the exclusions
 # to both. A core dump is excluded at the top level only: rsync matches an unanchored pattern at every depth, and

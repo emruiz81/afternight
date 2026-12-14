@@ -4,13 +4,16 @@
 #include "stdafx.hpp"
 #include "TopLevelProcessBaseControl.h"
 #include "controls/IAppContext.h"
-#include "app/ModernizationFeatureFlags.h"
 #include "controls/GlobalSettingsPersistence.h"
 #include "controls/ImageViewControl.h"
 #include "theme/AnDesignTokens.h"
+#include "theme/ComponentParts.h"
 #include "controls/settings/SettingsDefaults.h"
 #include "controls/settings/SettingsKeys.h"
+#include "controls/PageShortcutScope.h"
 #include "controls/ProcessButtonIcons.h"
+#include "controls/ProcessLaunchScope.h"
+#include "controls/ProcessPageLayout.h"
 
 #include <QDialogButtonBox>
 #include <QFrame>
@@ -29,6 +32,7 @@
 #include <QShowEvent>
 #include <QStyle>
 #include <QThreadPool>
+#include <QThread>
 #include <QTimer>
 #include <QVBoxLayout>
 #include <QWindow>
@@ -39,6 +43,7 @@
 namespace
 {
 constexpr auto PROCESS_DESCRIPTION_PROPERTY = "anProcessDescription";
+constexpr auto PROCESS_CREDITS_PROPERTY = "anProcessCredits";
 constexpr auto PROCESS_MODERN_SHELL_ENABLED_PROPERTY = "anModernProcessShellEnabled";
 constexpr auto PROCESS_WINDOW_SIZE_MULTIPLIER_X_PROPERTY = "anProcessWindowSizeMultiplierX";
 constexpr auto PROCESS_WINDOW_SIZE_MULTIPLIER_Y_PROPERTY = "anProcessWindowSizeMultiplierY";
@@ -438,6 +443,50 @@ QProgressBar* findInfoBannerProgressBar(QWidget* root)
     return root ? root->findChild<QProgressBar*>(QString::fromUtf8(PROCESS_BANNER_PROGRESS_OBJECT_NAME)) : nullptr;
 }
 
+/// The row of the acts a window's message offers, under the message; null while it offers none.
+QWidget* findInfoBannerActions(QWidget* banner)
+{
+    return banner ? banner->findChild<QWidget*>(QStringLiteral("anProcessBannerActions"), Qt::FindDirectChildrenOnly)
+                  : nullptr;
+}
+
+/// The acts a window's message offers, a button each at the end of a row under it; none takes the row away. The row
+/// offered before goes at once, even when one of its buttons asked for this, and is deleted once that press returned.
+void setInfoBannerActions(QWidget* banner, std::vector<an::ui::ProcessMessageAction> actions)
+{
+    if (QWidget* offered = findInfoBannerActions(banner))
+    {
+        offered->hide();
+        offered->setParent(nullptr);
+        offered->deleteLater();
+    }
+    auto* bannerLayout = banner ? qobject_cast<QBoxLayout*>(banner->layout()) : nullptr;
+    if (actions.empty() || bannerLayout == nullptr)
+    {
+        return;
+    }
+    auto* row = new QWidget(banner);
+    row->setObjectName(QStringLiteral("anProcessBannerActions"));
+    auto* rowLayout = new QHBoxLayout(row);
+    rowLayout->setContentsMargins(0, 0, 0, 0);
+    rowLayout->setSpacing(an::ui::tokens().spacing.sm);
+    rowLayout->addStretch(1);
+    for (an::ui::ProcessMessageAction& action : actions)
+    {
+        auto* button = new QPushButton(action.text, row);
+        button->setObjectName(QStringLiteral("anMessageAction"));
+        button->setProperty("anProcessButtonRole", QStringLiteral("secondary"));
+        QObject::connect(button, &QPushButton::clicked, row, [act = std::move(action.act)]() {
+            if (act)
+            {
+                act();
+            }
+        });
+        rowLayout->addWidget(button);
+    }
+    bannerLayout->addWidget(row);
+}
+
 void fitFreeformButtonWidths(QWidget* root)
 {
     if (!root)
@@ -490,11 +539,6 @@ void ensureModernShellSize(QWidget* root, const double widthMultiplier, const do
         return;
     }
 
-    if (!an::ui::modernization::ModernizationFeatureFlags::uiTokensEnabled())
-    {
-        return;
-    }
-
     if (!findShellCard(root))
     {
         return;
@@ -532,8 +576,11 @@ void ensureModernShellSize(QWidget* root, const double widthMultiplier, const do
 
     // Keep non-fixed windows shrinkable down to their natural minimum
     // (unscaled), while still opening them larger when multipliers apply.
-    const QSize minSizeTarget = wasFixedSize ? root->minimumSize().expandedTo(scaledRequiredSize)
-                                             : root->minimumSize().expandedTo(baseRequiredSize);
+    // A window that can be resized shrinks to what its layout needs at the least, so that it fits a small display.
+    const bool toLayoutsLeast = layoutMinSize.isValid();
+    const QSize minSizeTarget = wasFixedSize
+                                    ? root->minimumSize().expandedTo(scaledRequiredSize)
+                                    : root->minimumSize().expandedTo(toLayoutsLeast ? layoutMinSize : baseRequiredSize);
     const QSize minSize = sanitizeMinSize(minSizeTarget);
     root->setMinimumSize(minSize);
 
@@ -640,9 +687,21 @@ TopLevelProcessBaseControl::TopLevelProcessBaseControl(const std::string& proces
                                                          Qt::WindowMaximizeButtonHint),
       m_tl_process_name(processName)
 {
+    m_WindowFlags = windowFlags();
     this->setAttribute(Qt::WA_DeleteOnClose);
     this->setProperty("anProcessShell", true);
+    // In a window of its own it stays a window as a dialog does, and lies on the surface a dialog lies on.
+    this->setProperty(an::ui::parts::kDialogSurfaceProperty, true);
     setWindowSizeFitMultipliers(PROCESS_WINDOW_SIZE_MULTIPLIER_DEFAULT, PROCESS_WINDOW_SIZE_MULTIPLIER_DEFAULT);
+    // A window made inside a launch belongs to the launch's descriptor - its guide page, its surface and its column -
+    // and is registered knowing it.
+    if (const an::ui::ProcessLaunchScope::Stated* launched = an::ui::ProcessLaunchScope::current())
+    {
+        m_DescriptorId = launched->descriptorId;
+        m_HelpPath = launched->helpPath;
+        m_Surface = launched->surface;
+        m_ColumnWidth = launched->columnWidth;
+    }
     an::ui::appContext()->getProcessRegistry()->registerProcessInstance(this);
     refreshTheme();
 }
@@ -787,12 +846,7 @@ void TopLevelProcessBaseControl::setModernShellEnabled(const bool enabled)
 
 void TopLevelProcessBaseControl::initializeModernProcessShell()
 {
-    if (findShellCard(this))
-    {
-        return;
-    }
-
-    if (!an::ui::modernization::ModernizationFeatureFlags::uiTokensEnabled())
+    if (m_Page != nullptr || findShellCard(this))
     {
         return;
     }
@@ -807,7 +861,10 @@ void TopLevelProcessBaseControl::initializeModernProcessShell()
         return;
     }
 
-    const QString processDescription = property(PROCESS_DESCRIPTION_PROPERTY).toString();
+    // A window shows a process's credits with its description, in its header, as it always did.
+    const QString processCredits = property(PROCESS_CREDITS_PROPERTY).toString();
+    const QString processDescription =
+        processCredits.isEmpty() ? property(PROCESS_DESCRIPTION_PROPERTY).toString() : processCredits;
     QLayout* previousLayout = layout();
     const bool hasPreviousLayout = (previousLayout != nullptr);
     const auto topLevelChildren = findChildren<QWidget*>(QString(), Qt::FindDirectChildrenOnly);
@@ -831,7 +888,7 @@ void TopLevelProcessBaseControl::initializeModernProcessShell()
 
     auto* processShellHeaderTitle = new QLabel(QString::fromUtf8(m_tl_process_name), processShellHeader);
     processShellHeaderTitle->setObjectName(QString::fromUtf8(PROCESS_HEADER_TITLE_OBJECT_NAME));
-    processShellHeaderTitle->setFont(tok.typography.heading1);
+    processShellHeaderTitle->setFont(an::ui::parts::windowHeadingTitleFont(tok));
     {
         QPalette pal = processShellHeaderTitle->palette();
         pal.setColor(QPalette::WindowText, tok.colors.textPrimary);
@@ -841,9 +898,11 @@ void TopLevelProcessBaseControl::initializeModernProcessShell()
 
     auto* processShellHeaderDescription = new QLabel(processDescription, processShellHeader);
     processShellHeaderDescription->setObjectName(QString::fromUtf8(PROCESS_HEADER_DESCRIPTION_OBJECT_NAME));
+    // A description and a message may be an extension's or a host's: shown as written, never laid out as markup.
+    processShellHeaderDescription->setTextFormat(Qt::PlainText);
     processShellHeaderDescription->setWordWrap(true);
     processShellHeaderDescription->setVisible(!processDescription.isEmpty());
-    processShellHeaderDescription->setFont(tok.typography.body);
+    processShellHeaderDescription->setFont(an::ui::parts::windowHeadingDescriptionFont(tok));
     {
         QPalette pal = processShellHeaderDescription->palette();
         pal.setColor(QPalette::WindowText, tok.colors.textSecondary);
@@ -858,6 +917,7 @@ void TopLevelProcessBaseControl::initializeModernProcessShell()
     bannerLayout->setSpacing(sp.xs);
     auto* processShellInfoBannerMessage = new QLabel(processShellInfoBanner);
     processShellInfoBannerMessage->setObjectName(QString::fromUtf8(PROCESS_BANNER_MESSAGE_OBJECT_NAME));
+    processShellInfoBannerMessage->setTextFormat(Qt::PlainText);
     processShellInfoBannerMessage->setWordWrap(true);
     processShellInfoBannerMessage->setFont(tok.typography.caption);
     bannerLayout->addWidget(processShellInfoBannerMessage);
@@ -1051,7 +1111,7 @@ void TopLevelProcessBaseControl::refreshTheme()
 
     if (auto* titleLabel = findChild<QLabel*>(QString::fromUtf8(PROCESS_HEADER_TITLE_OBJECT_NAME)))
     {
-        titleLabel->setFont(tok.typography.heading1);
+        titleLabel->setFont(an::ui::parts::windowHeadingTitleFont(tok));
         QPalette pal = titleLabel->palette();
         pal.setColor(QPalette::WindowText, tok.colors.textPrimary);
         titleLabel->setPalette(pal);
@@ -1059,7 +1119,7 @@ void TopLevelProcessBaseControl::refreshTheme()
 
     if (auto* descLabel = findChild<QLabel*>(QString::fromUtf8(PROCESS_HEADER_DESCRIPTION_OBJECT_NAME)))
     {
-        descLabel->setFont(tok.typography.body);
+        descLabel->setFont(an::ui::parts::windowHeadingDescriptionFont(tok));
         QPalette pal = descLabel->palette();
         pal.setColor(QPalette::WindowText, tok.colors.textSecondary);
         descLabel->setPalette(pal);
@@ -1094,10 +1154,35 @@ void TopLevelProcessBaseControl::setProcessDescription(const QString& descriptio
     const QString trimmedDescription = description.trimmed();
     setProperty(PROCESS_DESCRIPTION_PROPERTY, trimmedDescription);
 
+    // A window's header shows the credits while there are some, as it always did.
+    const QString credits = property(PROCESS_CREDITS_PROPERTY).toString();
     if (QLabel* headerDescription = findHeaderDescriptionLabel(this))
     {
-        headerDescription->setText(trimmedDescription);
-        headerDescription->setVisible(!trimmedDescription.isEmpty());
+        const QString shown = credits.isEmpty() ? trimmedDescription : credits;
+        headerDescription->setText(shown);
+        headerDescription->setVisible(!shown.isEmpty());
+    }
+    // A page shows it as its title's tooltip, and follows a description stated after it was arranged.
+    if (m_Page != nullptr)
+    {
+        m_Page->setDescription(trimmedDescription);
+    }
+}
+
+void TopLevelProcessBaseControl::setProcessCredits(const QString& credits)
+{
+    const QString trimmed = credits.trimmed();
+    setProperty(PROCESS_CREDITS_PROPERTY, trimmed);
+    // A window shows them with its description, in its header; a page at the foot of its body.
+    if (QLabel* headerDescription = findHeaderDescriptionLabel(this))
+    {
+        const QString shown = trimmed.isEmpty() ? property(PROCESS_DESCRIPTION_PROPERTY).toString() : trimmed;
+        headerDescription->setText(shown);
+        headerDescription->setVisible(!shown.isEmpty());
+    }
+    if (m_Page != nullptr)
+    {
+        m_Page->setCredits(trimmed);
     }
 }
 
@@ -1105,6 +1190,22 @@ void TopLevelProcessBaseControl::showProcessMessage(const QString& title, const 
                                                     const ProcessMessageTone tone,
                                                     const std::optional<double> progressPercent)
 {
+    if (m_Page != nullptr)
+    {
+        const QString trimmedTitle = title.trimmed();
+        const QString trimmedMessage = message.trimmed();
+        const QString merged =
+            trimmedTitle.isEmpty()
+                ? trimmedMessage
+                : (trimmedMessage.isEmpty() ? trimmedTitle
+                                            : QStringLiteral("%1: %2").arg(trimmedTitle, trimmedMessage));
+        const an::ui::PageMessageTone pageTone = tone == ProcessMessageTone::Error ? an::ui::PageMessageTone::Error
+                                                 : tone == ProcessMessageTone::Warning
+                                                     ? an::ui::PageMessageTone::Warning
+                                                     : an::ui::PageMessageTone::Info;
+        m_Page->showMessage(merged, pageTone, progressPercent);
+        return;
+    }
     initializeModernProcessShell();
 
     QWidget* infoBanner = findInfoBanner(this);
@@ -1128,6 +1229,7 @@ void TopLevelProcessBaseControl::showProcessMessage(const QString& title, const 
         return;
     }
 
+    setInfoBannerActions(infoBanner, {});
     infoBanner->setProperty("anProcessMessageTone", tonePropertyValue(tone));
     if (auto* style = infoBanner->style())
     {
@@ -1155,6 +1257,11 @@ void TopLevelProcessBaseControl::showProcessMessage(const QString& title, const 
 
 void TopLevelProcessBaseControl::clearProcessMessage()
 {
+    if (m_Page != nullptr)
+    {
+        m_Page->showMessage(QString(), an::ui::PageMessageTone::Info, std::nullopt);
+        return;
+    }
     QWidget* infoBanner = findInfoBanner(this);
     QLabel* infoBannerMessage = findInfoBannerMessageLabel(this);
     if (!infoBanner || !infoBannerMessage)
@@ -1163,6 +1270,7 @@ void TopLevelProcessBaseControl::clearProcessMessage()
     }
 
     infoBannerMessage->clear();
+    setInfoBannerActions(infoBanner, {});
     if (QProgressBar* infoBannerProgress = findInfoBannerProgressBar(this))
     {
         infoBannerProgress->setVisible(false);
@@ -1171,8 +1279,46 @@ void TopLevelProcessBaseControl::clearProcessMessage()
     infoBanner->setVisible(false);
 }
 
+void TopLevelProcessBaseControl::showProcessMessageWithActions(const QString& title, const QString& message,
+                                                               const ProcessMessageTone tone,
+                                                               std::vector<an::ui::ProcessMessageAction> actions)
+{
+    showProcessMessage(title, message, tone);
+    if (m_Page != nullptr)
+    {
+        m_Page->setMessageActions(std::move(actions));
+        return;
+    }
+    if (QWidget* infoBanner = findInfoBanner(this); infoBanner != nullptr && !infoBanner->isHidden())
+    {
+        setInfoBannerActions(infoBanner, std::move(actions));
+    }
+}
+
+QStringList TopLevelProcessBaseControl::processMessageActions() const
+{
+    if (m_Page != nullptr)
+    {
+        return m_Page->messageActions();
+    }
+    QStringList texts;
+    auto* const infoBanner = findChild<QWidget*>(QString::fromUtf8(PROCESS_BANNER_OBJECT_NAME));
+    if (QWidget* row = findInfoBannerActions(infoBanner))
+    {
+        for (const QPushButton* button : row->findChildren<QPushButton*>(QStringLiteral("anMessageAction")))
+        {
+            texts.push_back(button->text());
+        }
+    }
+    return texts;
+}
+
 QString TopLevelProcessBaseControl::processMessage() const
 {
+    if (m_Page != nullptr)
+    {
+        return m_Page->message();
+    }
     const auto* infoBanner = findChild<QWidget*>(QString::fromUtf8(PROCESS_BANNER_OBJECT_NAME));
     const auto* infoBannerMessage = findChild<QLabel*>(QString::fromUtf8(PROCESS_BANNER_MESSAGE_OBJECT_NAME));
     if (infoBanner == nullptr || infoBannerMessage == nullptr || infoBanner->isHidden())
@@ -1192,6 +1338,287 @@ QString TopLevelProcessBaseControl::helpPath() const
     return m_HelpPath;
 }
 
+const std::string& TopLevelProcessBaseControl::processName() const noexcept
+{
+    return m_tl_process_name;
+}
+
+const std::string& TopLevelProcessBaseControl::descriptorId() const noexcept
+{
+    return m_DescriptorId;
+}
+
+an::ui::ProcessSurface TopLevelProcessBaseControl::processSurface() const
+{
+    return m_Surface;
+}
+
+an::ui::ProcessColumnWidth TopLevelProcessBaseControl::processColumnWidth() const
+{
+    return m_ColumnWidth;
+}
+
+ImageViewControl* TopLevelProcessBaseControl::processTarget() const
+{
+    return nullptr;
+}
+
+namespace
+{
+
+/// Whether the caller is on the application's GUI thread; true with no application, where there is no other.
+[[nodiscard]] bool onGuiThread()
+{
+    const QCoreApplication* application = QCoreApplication::instance();
+    return application == nullptr || QThread::currentThread() == application->thread();
+}
+
+[[nodiscard]] an::ui::IProcessPresenter* currentPresenter()
+{
+    an::ui::IAppContext* context = an::ui::appContext();
+    return context != nullptr ? context->getProcessPresenter() : nullptr;
+}
+
+} // namespace
+
+void TopLevelProcessBaseControl::notifyClosesOutOfSight()
+{
+    if (an::ui::IProcessPresenter* presenter = currentPresenter())
+    {
+        presenter->closesOutOfSight(*this);
+    }
+}
+
+void TopLevelProcessBaseControl::setRunState(const an::ui::ProcessRunState& state)
+{
+    if (!onGuiThread())
+    {
+        // Handed to the GUI thread through the window's own queue: a window gone before it lands drops it.
+        QMetaObject::invokeMethod(this, [this, state]() { setRunState(state); }, Qt::QueuedConnection);
+        return;
+    }
+    if (state == m_RunState)
+    {
+        return;
+    }
+    const bool wasRunning = m_RunState.running();
+    m_RunState = state;
+    if (wasRunning != m_RunState.running())
+    {
+        // The process's own Close is withdrawn while a run is on its way, as a page's header and Esc refuse to close
+        // it then - a press would close the page under the run - and offered again once the run has ended. Only the
+        // buttons of its own window: a dialog it opened keeps its own.
+        for (QDialogButtonBox* box : findChildren<QDialogButtonBox*>())
+        {
+            if (box->window() != window())
+            {
+                continue;
+            }
+            if (QPushButton* const close = box->button(QDialogButtonBox::Close))
+            {
+                close->setEnabled(!m_RunState.running());
+            }
+        }
+    }
+    if (m_Page != nullptr)
+    {
+        m_Page->setRunState(m_RunState);
+    }
+    if (an::ui::IProcessPresenter* presenter = currentPresenter())
+    {
+        presenter->runStateChanged(*this, m_RunState);
+    }
+}
+
+const an::ui::ProcessRunState& TopLevelProcessBaseControl::runState() const noexcept
+{
+    return m_RunState;
+}
+
+void TopLevelProcessBaseControl::reportRunProgress(const std::optional<double> progress, const QString& text)
+{
+    if (!onGuiThread())
+    {
+        QMetaObject::invokeMethod(
+            this, [this, progress, text]() { reportRunProgress(progress, text); }, Qt::QueuedConnection);
+        return;
+    }
+    if (!m_RunState.running())
+    {
+        return;
+    }
+    an::ui::ProcessRunState moved = m_RunState;
+    moved.progress = progress.has_value() && std::isfinite(*progress)
+                         ? std::optional<double>((std::clamp)(*progress, 0.0, 1.0))
+                         : std::nullopt;
+    if (!text.isEmpty())
+    {
+        moved.text = text;
+    }
+    setRunState(moved);
+}
+
+void TopLevelProcessBaseControl::reportFrameProgress(const std::optional<double> progress)
+{
+    if (!onGuiThread())
+    {
+        QMetaObject::invokeMethod(this, [this, progress]() { reportFrameProgress(progress); }, Qt::QueuedConnection);
+        return;
+    }
+    // A frame's progress is a run over a sequence's alone, and lands only while that run is on its way.
+    if (!m_RunState.running() || !m_RunState.sequence)
+    {
+        return;
+    }
+    an::ui::ProcessRunState moved = m_RunState;
+    moved.frameProgress = progress.has_value() && std::isfinite(*progress)
+                              ? std::optional<double>((std::clamp)(*progress, 0.0, 1.0))
+                              : std::nullopt;
+    setRunState(moved);
+}
+
+void TopLevelProcessBaseControl::notifyTargetChanged(ImageViewControl* target)
+{
+    if (an::ui::IProcessPresenter* presenter = currentPresenter())
+    {
+        presenter->targetChanged(*this, target);
+    }
+}
+
+void TopLevelProcessBaseControl::setVisible(const bool visible)
+{
+    if (visible && !m_PresenterAsked && m_Page == nullptr)
+    {
+        // Asked once, before the first show: a presenter that takes the process lays it into a page here.
+        m_PresenterAsked = true;
+        if (an::ui::IProcessPresenter* presenter = currentPresenter())
+        {
+            (void)presenter->adopt(*this);
+        }
+    }
+    QWidget::setVisible(visible);
+}
+
+bool TopLevelProcessBaseControl::isPresentedAsPage() const noexcept
+{
+    return m_Page != nullptr && m_InPage;
+}
+
+bool TopLevelProcessBaseControl::hasPageLayout() const noexcept
+{
+    return m_Page != nullptr;
+}
+
+an::ui::ProcessPageLayout* TopLevelProcessBaseControl::pageLayout() const noexcept
+{
+    return m_Page.get();
+}
+
+std::unique_ptr<an::ui::ProcessPageLayout> TopLevelProcessBaseControl::makePageLayout()
+{
+    if (m_Surface != an::ui::ProcessSurface::FullPage || layout() == nullptr)
+    {
+        return nullptr;
+    }
+    an::ui::ProcessPageLayout::Description description;
+    description.title = QString::fromStdString(m_tl_process_name);
+    description.description = property(PROCESS_DESCRIPTION_PROPERTY).toString();
+    description.hasPreview = false;
+    description.fullPage = true;
+    description.runAtHead = !showsRunInItself();
+    return std::make_unique<an::ui::ProcessPageLayout>(*this, an::ui::ProcessStandardParts{.mainLayout = layout()},
+                                                       std::move(description));
+}
+
+bool TopLevelProcessBaseControl::attachToPage(QWidget& host)
+{
+    if (m_Page == nullptr)
+    {
+        std::unique_ptr<an::ui::ProcessPageLayout> made = makePageLayout();
+        if (made == nullptr)
+        {
+            return false;
+        }
+        m_Page = std::move(made);
+        m_Page->setCredits(property(PROCESS_CREDITS_PROPERTY).toString());
+        // A window marked as of a fixed size fits and locks itself at every show; a page is sized by its host.
+        setProperty("anFixedSizeWindow", false);
+        m_Page->setHooks({.close = [this]() { close(); }, .cancelRun = [this]() { (void)cancelRun(); }});
+        m_Page->setRunState(m_RunState);
+        m_PageShortcuts = new an::ui::PageShortcutScope(*this);
+        // Ctrl+Enter is the page's primary action, from either Enter key.
+        m_PageShortcuts->addKeys({QKeySequence(Qt::CTRL | Qt::Key_Return), QKeySequence(Qt::CTRL | Qt::Key_Enter)},
+                                 [this]() { return triggerPrimaryAction(); });
+        pageLayoutMade();
+    }
+    const bool shown = isVisible();
+    // The window's state goes with its flags: a page is neither maximized nor minimized.
+    setWindowState(Qt::WindowNoState);
+    setParent(&host, Qt::Widget);
+    setMinimumSize(0, 0);
+    setMaximumSize(QWIDGETSIZE_MAX, QWIDGETSIZE_MAX);
+    if (QLayout* const hostLayout = host.layout())
+    {
+        hostLayout->addWidget(this);
+    }
+    m_InPage = true;
+    m_PageShortcuts->setActive(true);
+    if (shown)
+    {
+        show();
+    }
+    m_Page->windowResized();
+    return true;
+}
+
+void TopLevelProcessBaseControl::detachToWindow()
+{
+    if (m_Page == nullptr)
+    {
+        return;
+    }
+    const QSize size = this->size();
+    m_InPage = false;
+    m_PageShortcuts->setActive(false);
+    QWidget* const owner = an::ui::appContext() != nullptr ? an::ui::appContext()->getMainWindow() : nullptr;
+    setParent(owner, m_WindowFlags);
+    resize(size);
+    show();
+    m_Page->windowResized();
+}
+
+bool TopLevelProcessBaseControl::triggerPrimaryAction()
+{
+    if (m_RunState.running())
+    {
+        return false;
+    }
+    const auto buttonBoxes = findChildren<QDialogButtonBox*>();
+    for (QDialogButtonBox* box : buttonBoxes)
+    {
+        // The process's own buttons only: a dialog the process opened is a window of its own, whose OK is its own.
+        if (box->window() != window())
+        {
+            continue;
+        }
+        for (const QDialogButtonBox::StandardButton which : {QDialogButtonBox::Apply, QDialogButtonBox::Ok})
+        {
+            QAbstractButton* const button = box->button(which);
+            if (button != nullptr && button->isEnabled() && !button->isHidden())
+            {
+                button->click();
+                return true;
+            }
+        }
+    }
+    return false;
+}
+
+bool TopLevelProcessBaseControl::cancelRun()
+{
+    return false;
+}
+
 QString an::ui::helpPathFor(const QWidget* widget)
 {
     for (; widget != nullptr; widget = widget->parentWidget())
@@ -1202,6 +1629,14 @@ QString an::ui::helpPathFor(const QWidget* widget)
         {
             return window->helpPath();
         }
+        // A window that shows a process's page without being the process - the Observatory window showing a task -
+        // states that page in its `anHelpPath` property, so Help asked from its header or from the window itself
+        // opens it too (ObservatoryWindow keeps it to the task it shows).
+        const QString stated = widget->property("anHelpPath").toString();
+        if (!stated.isEmpty())
+        {
+            return stated;
+        }
     }
     return {};
 }
@@ -1210,7 +1645,12 @@ void TopLevelProcessBaseControl::keyPressEvent(QKeyEvent* evt)
 {
     if (evt->key() == Qt::Key_Escape)
     {
-        close();
+        // A page closes when it is idle, and a run on its way ends by Cancel; a window that is no page closes at once.
+        if (m_Page == nullptr || !m_RunState.running())
+        {
+            close();
+        }
+        evt->accept();
         return;
     }
     QWidget::keyPressEvent(evt);
@@ -1222,7 +1662,24 @@ void TopLevelProcessBaseControl::closeEvent(QCloseEvent* evt)
     m_WindowStop.request_stop();
     const QString json_settings = QString::fromStdString(serialize_json_settings());
 
-    if (shouldRememberWindowGeometry())
+    if (m_Page != nullptr)
+    {
+        // A page has no window geometry of its own: the stored one is kept for the window, and the settings stored.
+        int state = Qt::WindowNoState;
+        int width = -1;
+        int height = -1;
+        QString previous;
+        if (!an::ui::appContext()->getProcessSettings()->select(QString::fromUtf8(m_tl_process_name), state, width,
+                                                                height, previous))
+        {
+            state = Qt::WindowNoState;
+            width = -1;
+            height = -1;
+        }
+        an::ui::appContext()->getProcessSettings()->upsert(QString::fromUtf8(m_tl_process_name), state, width, height,
+                                                           json_settings);
+    }
+    else if (shouldRememberWindowGeometry())
     {
         QSize normalSize = normalGeometry().size();
         an::ui::appContext()->getProcessSettings()->upsert(QString::fromUtf8(m_tl_process_name), this->windowState(),
@@ -1239,6 +1696,11 @@ void TopLevelProcessBaseControl::showEvent(QShowEvent* evt)
 {
     refreshTheme();
     QWidget::showEvent(evt);
+    if (m_Page != nullptr)
+    {
+        // A page is sized by what holds it: nothing of a window's fitting applies.
+        return;
+    }
 
     const double widthMultiplier = windowSizeFitMultiplierX();
     const double heightMultiplier = windowSizeFitMultiplierY();
@@ -1281,6 +1743,44 @@ void TopLevelProcessBaseControl::resizeEvent(QResizeEvent* evt)
 
 namespace an::ui
 {
+QStringList runningProcessNames(const std::vector<TopLevelProcessBaseControl*>& windows)
+{
+    QStringList names;
+    for (const TopLevelProcessBaseControl* window : windows)
+    {
+        if (window != nullptr && window->runState().running())
+        {
+            names.append(QString::fromStdString(window->processName()));
+        }
+    }
+    names.sort(Qt::CaseInsensitive);
+    return names;
+}
+
+void stopRunningProcesses(const std::vector<TopLevelProcessBaseControl*>& windows)
+{
+    // A process may close another as it stops, so each is held by a guard.
+    const std::vector<QPointer<TopLevelProcessBaseControl>> held(windows.begin(), windows.end());
+    for (const QPointer<TopLevelProcessBaseControl>& window : held)
+    {
+        if (window.isNull() || !window->runState().running() || window->cancelRun())
+        {
+            continue;
+        }
+        // No Cancel reaches this run: it is stopped as the exit stops it. Nothing it ends with is shown from here on,
+        // so for the interface it is a cancelled run, and the window - which starts nothing more - closes.
+        window->stopWorkInFlight();
+        if (!window.isNull() && window->runState().running())
+        {
+            window->setRunState(an::ui::ProcessRunState{.phase = an::ui::ProcessRunState::Phase::Cancelled});
+        }
+        if (!window.isNull())
+        {
+            (void)window->close();
+        }
+    }
+}
+
 void destroyProcessWindowsAtExit(const std::vector<QPointer<TopLevelProcessBaseControl>>& windows)
 {
     for (const QPointer<TopLevelProcessBaseControl>& window : windows)
@@ -1291,6 +1791,14 @@ void destroyProcessWindowsAtExit(const std::vector<QPointer<TopLevelProcessBaseC
         }
     }
     QThreadPool::globalInstance()->waitForDone();
+    // Deleted, not closed: what a window keeps at its close it keeps now, with its work stopped.
+    for (const QPointer<TopLevelProcessBaseControl>& window : windows)
+    {
+        if (window)
+        {
+            window->keepStateAtExit();
+        }
+    }
     for (const QPointer<TopLevelProcessBaseControl>& window : windows)
     {
         delete window.data();

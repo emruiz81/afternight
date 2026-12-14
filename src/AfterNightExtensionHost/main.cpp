@@ -62,6 +62,7 @@
 #include <cstdlib>
 #include <filesystem>
 #include <functional>
+#include <future>
 #include <limits>
 #include <memory>
 #include <mutex>
@@ -73,6 +74,7 @@
 #include <type_traits>
 #include <unordered_map>
 #include <unordered_set>
+#include <utility>
 #include <vector>
 
 #ifdef slots
@@ -93,12 +95,14 @@
 #endif
 
 #include "ExtensionAppContext.h"
-#include "ExtensionNativeProcessWindow.h"
+#include "controls/ExtensionNativeProcessWindow.h"
 #include "HostImageDescription.h"
 #include "HostInFlightExecution.h"
-#include "HostPreviewFrames.h"
+#include "HostedPanelService.h"
+#include "app/ExtensionPreviewFrames.h"
 #include "HostRuntimeSession.h"
 #include "HostThemeSync.h"
+#include "app/ExtensionThemeState.h"
 #include "app/AfterNightExtensionProtocol.h"
 #include "app/ExtensionCommon.h"
 #include "app/ExtensionManager.h"
@@ -117,6 +121,7 @@
 #include <AfterNightEngine/Core/Result.h>
 #include <AfterNightEngine/Core/Status.h>
 #include <AfterNightEngine/Image/ImageDescriptor.h>
+#include <AfterNightPlatform/Logging.h>
 
 namespace
 {
@@ -138,7 +143,6 @@ namespace py = pybind11;
 }
 
 constexpr const char* kSettingsActionUpdatePrefix = "@@AFTERNIGHT_SETTINGS_ACTION_UPDATE@@";
-constexpr const char* kEmbeddedPythonVersion = "3.14";
 
 struct ExtensionSessionPaths
 {
@@ -1111,34 +1115,6 @@ constexpr int kMaxPythonSettingsValueDepth = 64;
     return std::nullopt;
 }
 
-[[nodiscard]] bool instanceMethodUsesImplementation(const py::object& instance, const char* method_name,
-                                                    const py::object& implementation)
-{
-    if (!py::hasattr(instance, method_name))
-    {
-        return false;
-    }
-
-    const py::object method = instance.attr(method_name);
-    if (!py::hasattr(method, "__func__"))
-    {
-        return false;
-    }
-
-    return method.attr("__func__").ptr() == implementation.ptr();
-}
-
-[[nodiscard]] bool instanceHasCallableMethod(const py::object& instance, const char* method_name)
-{
-    if (!py::hasattr(instance, method_name))
-    {
-        return false;
-    }
-
-    const py::object method = instance.attr(method_name);
-    return PyCallable_Check(method.ptr()) != 0;
-}
-
 std::filesystem::path sharedBufferRootPathForDescriptor(const an::ui::extensions::SharedBufferDescriptor& descriptor)
 {
     if (descriptor.mapped_file_path.empty())
@@ -1443,6 +1419,18 @@ public:
     void setStandalone(const bool standalone) noexcept
     {
         standalone_ = standalone;
+    }
+
+    /// The process the extension contributed that the session was started for, by its `id_suffix`; empty for one of
+    /// its manifest's processes.
+    void setContributedProcess(std::string contributed_process) noexcept
+    {
+        contributed_process_ = std::move(contributed_process);
+    }
+
+    [[nodiscard]] const std::string& contributedProcess() const noexcept
+    {
+        return contributed_process_;
     }
 
     [[nodiscard]] bool isStandalone() const noexcept
@@ -1775,9 +1763,53 @@ public:
             applyThemeState(message.theme_name, message.tokens);
             return true;
         }
+        if (inbound.type == "window.raise")
+        {
+            an::ui::extensions::WindowRaiseMessage message;
+            if (!an::ui::extensions::windowRaiseFromProtocolMessage(inbound, &message, error))
+            {
+                return false;
+            }
+            raiseNativeProcessWindow();
+            return true;
+        }
 
         *handled = false;
         return true;
+    }
+
+    /// Shows the native window in front, as the application asked: brought back when minimized and raised; a window the
+    /// extension hid stays hidden.
+    void raiseNativeProcessWindow()
+    {
+        if (!native_process_window_ || native_process_window_hidden_by_extension_)
+        {
+            return;
+        }
+        QWidget* const window = native_process_window_->window();
+        if (window->isMinimized())
+        {
+            window->showNormal();
+        }
+        else if (!window->isVisible())
+        {
+            window->show();
+        }
+        window->raise();
+        window->activateWindow();
+    }
+
+    /// How far the native window's run has come, from 0 to 1, when it can tell. Read on the GUI thread.
+    [[nodiscard]] std::optional<double> nativeProgressFraction() const
+    {
+        return native_progress_value_.has_value() ? std::optional<double>(*native_progress_value_ / 100.0)
+                                                  : std::nullopt;
+    }
+
+    /// What the native window's run says it does. Read on the GUI thread.
+    [[nodiscard]] const std::string& nativeProgressText() const noexcept
+    {
+        return native_progress_text_;
     }
 
     void setIgnoreCancel(const bool ignore_cancel) noexcept
@@ -1919,6 +1951,60 @@ public:
         }
     }
 
+    /// States the processes the extension adds while it runs, its whole list (`processes.contribute`), and answers how
+    /// many the application kept; a list the application refuses raises its reason. With no application - a standalone
+    /// launch - nothing keeps the list, and none is kept.
+    long long contributeProcesses(const py::object& entries)
+    {
+        if (!socket_)
+        {
+            return 0;
+        }
+
+        an::ui::extensions::ExtensionProtocolMessage request;
+        request.type = "processes.contribute";
+        request.session_id = session_id_;
+        request.request_id = an::ui::extensions::generateOpaqueToken();
+        request.fields = QCborMap{{QStringLiteral("entries"), pythonObjectToCborValue(entries)}};
+
+        an::ui::extensions::ExtensionProtocolMessage response;
+        std::string error;
+        if (!sendProtocolRequestAwaitResponse(request, &response, &error))
+        {
+            throw std::runtime_error(error);
+        }
+        return response.fields.value(QStringLiteral("count")).toInteger();
+    }
+
+    /// Asks something of the view the session is bound to (`view.overlay`, `view.selection`, `view.display`,
+    /// `view.history`) and answers the application's answer; a request the application refuses raises its reason. With
+    /// no application - a standalone launch - there is no view, and nothing is answered.
+    py::object viewRequest(const std::string& type, const py::object& fields)
+    {
+        if (an::ui::extensions::viewRequestCapability(type).empty())
+        {
+            throw std::invalid_argument("'" + type + "' is not a request of the view");
+        }
+        if (!socket_)
+        {
+            return py::none();
+        }
+
+        an::ui::extensions::ExtensionProtocolMessage request;
+        request.type = type;
+        request.session_id = session_id_;
+        request.request_id = an::ui::extensions::generateOpaqueToken();
+        request.fields = pythonObjectToCborValue(fields).toMap();
+
+        an::ui::extensions::ExtensionProtocolMessage response;
+        std::string error;
+        if (!sendProtocolRequestAwaitResponse(request, &response, &error))
+        {
+            throw std::runtime_error(error);
+        }
+        return cborValueToPythonObject(QCborValue(response.fields));
+    }
+
     bool settingValue(const QString& key, const QCborValue& default_value, QCborValue* out_value, std::string* error)
     {
         if (!out_value)
@@ -1938,6 +2024,12 @@ public:
                 *out_value = transient_value;
                 return true;
             }
+        }
+        // What the application's panel resolved answers first, as the window's own configuration always did.
+        if (const auto told = hosted_tool_record_.constFind(key); told != hosted_tool_record_.constEnd())
+        {
+            *out_value = told.value();
+            return true;
         }
         if (!socket_)
         {
@@ -2223,7 +2315,8 @@ public:
     {
         if (!native_process_window_)
         {
-            return false;
+            // A host serving a panel the application draws has no window: the application puts the panel's task away.
+            return hideWithoutWindow();
         }
         if (!isGuiThread())
         {
@@ -2604,6 +2697,29 @@ public:
         windowless_close_ = std::move(handler);
     }
 
+    /// What hiding the process window does in a host serving a panel the application draws.
+    void setWindowlessHideHandler(std::function<void()> handler)
+    {
+        windowless_hide_ = std::move(handler);
+    }
+
+    bool hideWithoutWindow() noexcept
+    {
+        if (!windowless_hide_)
+        {
+            return false;
+        }
+        if (!isGuiThread())
+        {
+            bool hidden = false;
+            const bool invoked = QMetaObject::invokeMethod(
+                qApp, [this, &hidden]() { hidden = hideWithoutWindow(); }, Qt::BlockingQueuedConnection);
+            return invoked && hidden;
+        }
+        windowless_hide_();
+        return true;
+    }
+
     bool closeWithoutWindow() noexcept
     {
         if (!windowless_close_)
@@ -2761,17 +2877,34 @@ public:
         return cancelled_.load(std::memory_order_acquire);
     }
 
+    /// Hands a change of what a run reports to the GUI thread, where it is kept and told from: to the native window
+    /// while the host shows one - a change that lands after the window went is dropped with it - and to the
+    /// application otherwise, which is how the run of a host with no window reports from its worker. A change a
+    /// later run's reset made stale is dropped.
+    template <typename Change> void handProgressToGuiThread(const std::uint64_t generation, Change change)
+    {
+        QPointer<an::ui::extensions::ExtensionNativeProcessWindow> window(native_process_window_);
+        const bool windowed = !window.isNull();
+        QObject* const context = windowed ? static_cast<QObject*>(window.data()) : QCoreApplication::instance();
+        if (context == nullptr)
+        {
+            return;
+        }
+        QMetaObject::invokeMethod(context, [this, window, windowed, generation, change = std::move(change)]() mutable {
+            if ((windowed && !window) || native_progress_generation_.load(std::memory_order_acquire) != generation)
+            {
+                return;
+            }
+            change();
+        });
+    }
+
     void resetProgressFeedback() noexcept
     {
         const std::uint64_t generation = native_progress_generation_.fetch_add(1, std::memory_order_acq_rel) + 1;
-        if (native_process_window_ && !isGuiThread())
+        if (!isGuiThread())
         {
-            QPointer<an::ui::extensions::ExtensionNativeProcessWindow> window(native_process_window_);
-            QMetaObject::invokeMethod(native_process_window_, [this, window, generation]() {
-                if (!window || native_progress_generation_.load(std::memory_order_acquire) != generation)
-                {
-                    return;
-                }
+            handProgressToGuiThread(generation, [this]() {
                 native_progress_text_.clear();
                 native_progress_value_.reset();
                 native_progress_value_explicit_ = false;
@@ -2787,14 +2920,9 @@ public:
     void progressSetText(const std::string& text)
     {
         const std::uint64_t generation = native_progress_generation_.load(std::memory_order_acquire);
-        if (native_process_window_ && !isGuiThread())
+        if (!isGuiThread())
         {
-            QPointer<an::ui::extensions::ExtensionNativeProcessWindow> window(native_process_window_);
-            QMetaObject::invokeMethod(native_process_window_, [this, window, text, generation]() {
-                if (!window || native_progress_generation_.load(std::memory_order_acquire) != generation)
-                {
-                    return;
-                }
+            handProgressToGuiThread(generation, [this, text]() {
                 native_progress_text_ = text;
                 refreshNativeProgressFeedback();
             });
@@ -2810,14 +2938,9 @@ public:
         const std::uint64_t generation = native_progress_generation_.load(std::memory_order_acquire);
         const std::optional<double> progress_value =
             std::isfinite(value) ? std::optional<double>((std::clamp)(value, 0.0, 100.0)) : std::nullopt;
-        if (native_process_window_ && !isGuiThread())
+        if (!isGuiThread())
         {
-            QPointer<an::ui::extensions::ExtensionNativeProcessWindow> window(native_process_window_);
-            QMetaObject::invokeMethod(native_process_window_, [this, window, progress_value, generation]() {
-                if (!window || native_progress_generation_.load(std::memory_order_acquire) != generation)
-                {
-                    return;
-                }
+            handProgressToGuiThread(generation, [this, progress_value]() {
                 native_progress_value_ = progress_value;
                 native_progress_value_explicit_ = progress_value.has_value();
                 refreshNativeProgressFeedback();
@@ -2844,12 +2967,10 @@ public:
         const std::uint64_t generation = native_progress_generation_.load(std::memory_order_acquire);
         const std::optional<double> progress_value =
             std::isfinite(value) ? std::optional<double>((std::clamp)(value, 0.0, 100.0)) : std::nullopt;
-        if (native_process_window_ && !isGuiThread())
+        if (!isGuiThread())
         {
-            QPointer<an::ui::extensions::ExtensionNativeProcessWindow> window(native_process_window_);
-            QMetaObject::invokeMethod(native_process_window_, [this, window, progress_value, generation]() {
-                if (!window || native_progress_generation_.load(std::memory_order_acquire) != generation ||
-                    native_progress_value_explicit_)
+            handProgressToGuiThread(generation, [this, progress_value]() {
+                if (native_progress_value_explicit_)
                 {
                     return;
                 }
@@ -2911,6 +3032,11 @@ public:
     {
         if (!native_process_window_)
         {
+            // With no window, a run the application asked for is told to it, when it listens.
+            if (progress_listener_ && isGuiThread())
+            {
+                progress_listener_();
+            }
             return;
         }
         if (!isGuiThread())
@@ -4432,11 +4558,87 @@ private:
                 continue;
             }
 
+            // What a person did in a hosted panel while the extension ran is the session loop's, in the order it came.
+            if (inbound.type == "ui.event")
+            {
+                std::string frame_error;
+                const QByteArray kept = an::ui::extensions::frameProtocolMessage(inbound, &frame_error);
+                if (!kept.isEmpty())
+                {
+                    kept_panel_events_.append(kept);
+                }
+                continue;
+            }
+
             // Ignore any unrelated control traffic here. Cooperative cancel only
             // requires ping/cancel servicing while Python execution is active.
         }
     }
 
+public:
+    /// The panel's events read while the extension ran, framed, for the session loop to read first.
+    [[nodiscard]] QByteArray takeKeptPanelEvents()
+    {
+        return std::exchange(kept_panel_events_, QByteArray());
+    }
+
+    /// What a hosted panel's tool configuration resolved, which answers the extension's settings first.
+    void setHostedToolRecord(QCborMap record)
+    {
+        hosted_tool_record_ = std::move(record);
+    }
+
+    /// Told of the progress of a run when no window shows it.
+    void setProgressListener(std::function<void()> listener)
+    {
+        progress_listener_ = std::move(listener);
+    }
+
+    /// The image the session is bound to, as the application lent it: what a hosted panel's action runs over.
+    [[nodiscard]] NativeSource hostedViewSource(std::string* error)
+    {
+        NativeSource source;
+        const an::consumer::EngineSession* session = hostEngineSession();
+        if (!current_view_source_buffer_.has_value() || !current_view_source_buffer_->valid() || session == nullptr)
+        {
+            if (error)
+            {
+                *error = "The application has lent no image of the view the session is bound to";
+            }
+            return source;
+        }
+        // The buffer lies in its session's directory under the managed root, as every buffer the application lends.
+        const std::filesystem::path root =
+            std::filesystem::path(current_view_source_buffer_->descriptor().mapped_file_path)
+                .lexically_normal()
+                .parent_path()
+                .parent_path();
+        if (root.empty())
+        {
+            if (error)
+            {
+                *error = "The view's image lies outside a managed root";
+            }
+            return source;
+        }
+        const an::ui::extensions::SharedBufferManager manager(root);
+        an::Result<an::ui::extensions::ImportedImage> imported =
+            manager.importMapped(*session, *current_view_source_buffer_);
+        if (!imported.hasValue())
+        {
+            if (error)
+            {
+                *error = imported.status().message();
+            }
+            return source;
+        }
+        source.image = std::make_shared<an::consumer::ImageAsset>(std::move(imported->asset));
+        source.name = current_view_name_;
+        source.file_name = current_file_name_;
+        return source;
+    }
+
+private:
     QLocalSocket* socket_ = nullptr;
     QByteArray* buffered_input_ = nullptr;
     std::string session_id_;
@@ -4447,6 +4649,7 @@ private:
     QCborMap current_request_params_;
     std::string current_view_name_ = "Extension";
     std::string launch_mode_ = "single_image";
+    std::string contributed_process_;
     std::string theme_name_;
     std::atomic_bool cancelled_{false};
     bool ignore_cancel_ = false;
@@ -4463,6 +4666,10 @@ private:
     an::ui::extensions::ExtensionNativeProcessWindow* native_process_window_ = nullptr;
     bool native_process_window_hidden_by_extension_ = false;
     std::function<void()> windowless_close_;
+    std::function<void()> windowless_hide_;
+    QByteArray kept_panel_events_;
+    QCborMap hosted_tool_record_;
+    std::function<void()> progress_listener_;
     std::unordered_map<std::string, RuntimeImageBinding> images_;
     std::unordered_map<std::string, an::ui::extensions::SharedImageBuffer> snapshot_image_buffers_;
     std::unordered_map<std::string, RuntimeImageBinding> current_view_images_;
@@ -4572,6 +4779,12 @@ PYBIND11_EMBEDDED_MODULE(_afternight_host, m)
     });
     m.def("settings_keys",
           []() { return currentPythonHostBridge() ? currentPythonHostBridge()->settingsKeys() : py::list(); });
+    m.def("contribute_processes", [](const py::object& entries) -> long long {
+        return currentPythonHostBridge() ? currentPythonHostBridge()->contributeProcesses(entries) : 0;
+    });
+    m.def("view_request", [](const std::string& type, const py::object& fields) -> py::object {
+        return currentPythonHostBridge() ? currentPythonHostBridge()->viewRequest(type, fields) : py::none();
+    });
     m.def("log_event", [](const std::string& severity, const std::string& component, const std::string& message) {
         if (currentPythonHostBridge())
         {
@@ -4652,6 +4865,7 @@ PYBIND11_EMBEDDED_MODULE(_afternight_host, m)
         info[py::str("request_id")] = py::str(currentPythonHostBridge()->currentRequestId());
         info[py::str("launch_mode")] = py::str(currentPythonHostBridge()->launchMode());
         info[py::str("view_name")] = py::str(currentPythonHostBridge()->currentViewName());
+        info[py::str("contributed_process")] = py::str(currentPythonHostBridge()->contributedProcess());
         info[py::str("is_standalone")] = currentPythonHostBridge()->isStandalone();
         return info;
     });
@@ -4937,6 +5151,11 @@ public:
     void setWindowlessCloseHandler(std::function<void()> handler)
     {
         bridge_.setWindowlessCloseHandler(std::move(handler));
+    }
+
+    void setWindowlessHideHandler(std::function<void()> handler)
+    {
+        bridge_.setWindowlessHideHandler(std::move(handler));
     }
 
     void setIgnoreCancel(const bool ignore_cancel) noexcept
@@ -7001,13 +7220,30 @@ struct PreparedExecutionBuffers
     an::ui::extensions::SharedImageBuffer source_buffer;
     an::ui::extensions::SharedImageBuffer output_buffer;
     std::vector<an::ui::extensions::SharedImageBuffer> auxiliary_buffers;
+    /// The output the application lent the request, answered as it was lent; none when the host made the output.
+    std::optional<an::ui::extensions::SharedBufferDescriptor> lent_output;
 };
 
 bool prepareExecutionBuffersForRequest(const std::string& session_id, const std::string& request_kind,
                                        const std::vector<an::ui::extensions::SharedBufferDescriptor>& input_buffers,
                                        const std::optional<an::ui::extensions::SharedBufferRole>& forced_buffer_role,
-                                       PreparedExecutionBuffers* prepared_buffers, std::string* error)
+                                       PreparedExecutionBuffers* prepared_buffers, std::string* error,
+                                       an::ui::extensions::KeptFrameMappings* kept_frames = nullptr)
 {
+    // A hosted panel's host keeps the mappings of the files a frame names, and lets every other go before it answers:
+    // an Apply's files are its own, and none is kept for it.
+    const bool keeps_frames = kept_frames != nullptr && request_kind == "preview";
+    if (kept_frames != nullptr)
+    {
+        kept_frames->keepOnly(keeps_frames ? input_buffers : std::vector<an::ui::extensions::SharedBufferDescriptor>{});
+    }
+    const auto open_lent = [kept_frames, keeps_frames](const an::ui::extensions::SharedBufferManager& manager,
+                                                       const an::ui::extensions::SharedBufferDescriptor& descriptor,
+                                                       an::ui::extensions::SharedImageBuffer* opened,
+                                                       std::string* why) {
+        return keeps_frames ? kept_frames->open(manager, descriptor, opened, why)
+                            : openSharedBuffer(manager, descriptor, opened, why);
+    };
     if (input_buffers.empty())
     {
         return true;
@@ -7039,9 +7275,61 @@ bool prepareExecutionBuffersForRequest(const std::string& session_id, const std:
 
     an::ui::extensions::SharedBufferManager manager(*root_path);
     an::ui::extensions::SharedImageBuffer source_buffer;
-    if (!openSharedBuffer(manager, *source_it, &source_buffer, error))
+    if (!open_lent(manager, *source_it, &source_buffer, error))
     {
         return false;
+    }
+
+    // An output the application lent - a hosted panel's frame or Apply, a buffer of its own pool - is written in place:
+    // it starts as the application made it, and nothing of the source is copied into it.
+    if (const auto* lent = an::ui::extensions::lentOutputOf(request_kind, input_buffers); lent != nullptr)
+    {
+        an::ui::extensions::SharedImageBuffer output_buffer;
+        if (!open_lent(manager, *lent, &output_buffer, error))
+        {
+            return false;
+        }
+        if (!output_buffer.valid() || output_buffer.mappedSize() != source_buffer.mappedSize())
+        {
+            if (error)
+            {
+                *error = "The output the application lent is not of the source's shape";
+            }
+            return false;
+        }
+        std::vector<an::ui::extensions::SharedImageBuffer> auxiliary_buffers;
+        for (const auto& descriptor : input_buffers)
+        {
+            if ((descriptor.buffer_role != an::ui::extensions::SharedBufferRole::Mask &&
+                 descriptor.buffer_role != an::ui::extensions::SharedBufferRole::Weight) ||
+                descriptor.symbolic_name.empty())
+            {
+                continue;
+            }
+            if (descriptor.access_mode == an::ui::extensions::SharedBufferAccessMode::ReadWrite &&
+                request_kind != "execute")
+            {
+                if (error)
+                {
+                    *error = "Preview requests do not support writable output mask buffers";
+                }
+                return false;
+            }
+            an::ui::extensions::SharedImageBuffer auxiliary_buffer;
+            if (!open_lent(manager, descriptor, &auxiliary_buffer, error))
+            {
+                return false;
+            }
+            auxiliary_buffers.push_back(std::move(auxiliary_buffer));
+        }
+        if (prepared_buffers)
+        {
+            prepared_buffers->source_buffer = std::move(source_buffer);
+            prepared_buffers->output_buffer = std::move(output_buffer);
+            prepared_buffers->auxiliary_buffers = std::move(auxiliary_buffers);
+            prepared_buffers->lent_output = *lent;
+        }
+        return true;
     }
 
     an::ui::extensions::SharedImageBufferSpec output_spec;
@@ -7170,6 +7458,10 @@ int main(int argc, char* argv[])
     const QCommandLineOption process_class_option(QStringLiteral("process-class"),
                                                   QStringLiteral("Extension process class to resolve."),
                                                   QStringLiteral("class"));
+    const QCommandLineOption contributed_process_option(
+        QStringLiteral("contributed-process"),
+        QStringLiteral("The process the extension contributed that the session is started for, by its id_suffix."),
+        QStringLiteral("id_suffix"));
     const QCommandLineOption environment_root_option(QStringLiteral("environment-root"),
                                                      QStringLiteral("Resolved extension environment root."),
                                                      QStringLiteral("path"));
@@ -7232,6 +7524,9 @@ int main(int argc, char* argv[])
     const QCommandLineOption stay_alive_option(QStringLiteral("stay-alive-ms"),
                                                QStringLiteral("Keep the control channel alive after handshake."),
                                                QStringLiteral("ms"), QStringLiteral("0"));
+    const QCommandLineOption no_process_window_option(
+        QStringLiteral("no-process-window"),
+        QStringLiteral("Show no process window: the extension states it has no interface."));
     const QCommandLineOption ignore_pings_option(QStringLiteral("ignore-pings"),
                                                  QStringLiteral("Ignore runtime.ping heartbeats instead of replying."));
     const QCommandLineOption disconnect_after_ack_option(
@@ -7288,12 +7583,18 @@ int main(int argc, char* argv[])
         QStringLiteral("preview-region-margin"),
         QStringLiteral("How far a native_region preview's answer at a pixel reads around it, in pixels."),
         QStringLiteral("pixels"), QStringLiteral("0"));
+    const QCommandLineOption style_profile_option(
+        QStringLiteral("style-profile"),
+        QStringLiteral("The style profile the application draws under, which the host's windows are drawn under too: "
+                       "observatory."),
+        QStringLiteral("profile"));
     parser.addOption(endpoint_option);
     parser.addOption(session_option);
     parser.addOption(extension_option);
     parser.addOption(extension_package_root_option);
     parser.addOption(entry_point_option);
     parser.addOption(process_class_option);
+    parser.addOption(contributed_process_option);
     parser.addOption(environment_root_option);
     parser.addOption(runtime_root_option);
     parser.addOption(inspect_option);
@@ -7317,6 +7618,7 @@ int main(int argc, char* argv[])
 #endif
     parser.addOption(duplicate_connect_option);
     parser.addOption(stay_alive_option);
+    parser.addOption(no_process_window_option);
     parser.addOption(ignore_pings_option);
     parser.addOption(disconnect_after_ack_option);
     parser.addOption(crash_after_ack_option);
@@ -7333,7 +7635,25 @@ int main(int argc, char* argv[])
     parser.addOption(preview_frame_rate_option);
     parser.addOption(preview_scaling_option);
     parser.addOption(preview_region_margin_option);
+    parser.addOption(style_profile_option);
     parser.process(app);
+
+    // The host draws under the application's style profile, put in force before its first widget as the application
+    // puts it.
+    if (parser.isSet(style_profile_option))
+    {
+        if (const std::optional<an::ui::StyleProfile> profile =
+                an::ui::extensions::styleProfileNamed(parser.value(style_profile_option));
+            profile.has_value())
+        {
+            (void)an::ui::setStyleProfile(*profile);
+        }
+        else
+        {
+            LOG_WARNING("Extension host: the style profile '{}' is not one; the Observatory profile is kept",
+                        parser.value(style_profile_option).toStdString());
+        }
+    }
 
     const QString endpoint_name = parser.value(endpoint_option).trimmed();
     QString session_id = parser.value(session_option).trimmed();
@@ -7531,6 +7851,7 @@ int main(int argc, char* argv[])
     extension_runtime.setInspectSettingsSnapshot(inspect_settings_snapshot);
     extension_runtime.bridge()->setLaunchMode(launch_mode);
     extension_runtime.bridge()->setStandalone(standalone_mode);
+    extension_runtime.bridge()->setContributedProcess(parser.value(contributed_process_option).trimmed().toStdString());
     std::string extension_runtime_initialization_error;
     const auto initialize_extension_runtime = [&]() {
         if (environment_root.empty() && entry_point.empty() && !inspect_only)
@@ -7685,6 +8006,15 @@ int main(int argc, char* argv[])
     // test environments.
     hello.native_process_window = true;
     hello.bootstrap_status_messages = deferred_managed_bootstrap;
+    // The host tells the application where its window's run stands, raises its window when asked, and can serve a panel
+    // the application draws.
+    for (const std::string_view capability : an::ui::extensions::fullHostCapabilities())
+    {
+        if (std::find(hello.capabilities.begin(), hello.capabilities.end(), capability) == hello.capabilities.end())
+        {
+            hello.capabilities.emplace_back(capability);
+        }
+    }
 
     QLocalSocket duplicate_socket;
     if (parser.isSet(duplicate_connect_option))
@@ -7767,8 +8097,13 @@ int main(int argc, char* argv[])
         return 3;
     }
 
-    // Complete the native process window binding when the host confirms the mode.
-    if (ack.native_process_window && !headless_qt_platform)
+    // The application draws the session's panel itself: the host shows no window, and serves the panel instead.
+    const bool hosted_panel = an::ui::extensions::servesHostedPanel(ack);
+    // The files a hosted panel's frames are lent, kept mapped from one request to the next.
+    an::ui::extensions::KeptFrameMappings kept_frames;
+
+    // Complete the native process window binding when the host confirms the mode - and the extension has an interface.
+    if (an::ui::extensions::showsNativeWindow(ack, headless_qt_platform, parser.isSet(no_process_window_option)))
     {
         if (!native_process_window)
         {
@@ -8025,6 +8360,55 @@ int main(int argc, char* argv[])
             socket.write(frame);
             socket.flush();
         };
+        // Where the native window's run stands, told to the application (`session.activity`): its start, how far it has
+        // come - each whole percent, or a new text - and its end. A text is made plain and cut to the protocol's limit,
+        // since the application refuses a message that is not one whole.
+        std::optional<int> told_percent;
+        std::string told_text;
+        const auto activity_text = [](const std::string& text) {
+            QString plain = QString::fromStdString(text).simplified();
+            plain.removeIf([](const QChar character) { return character.category() == QChar::Other_Control; });
+            return plain.left(static_cast<qsizetype>(an::ui::extensions::kSessionActivityTextLimit)).toStdString();
+        };
+        const auto send_session_activity = [&](const bool running, const std::optional<double> progress,
+                                               const std::string& text, const std::string& outcome) {
+            if (socket.state() != QLocalSocket::ConnectedState)
+            {
+                return;
+            }
+            an::ui::extensions::SessionActivityMessage activity;
+            activity.session_id = hello.session_id;
+            activity.request_id = generateOpaqueToken();
+            activity.running = running;
+            if (running && progress.has_value())
+            {
+                activity.progress = (std::clamp)(*progress, 0.0, 1.0);
+            }
+            activity.text = activity_text(text);
+            activity.outcome = running ? std::string() : outcome;
+            std::string activity_error;
+            const QByteArray frame = an::ui::extensions::frameProtocolMessage(
+                an::ui::extensions::toProtocolMessage(activity), &activity_error);
+            if (frame.isEmpty())
+            {
+                return;
+            }
+            socket.write(frame);
+            socket.flush();
+        };
+        const auto report_run_progress = [&]() {
+            const std::optional<double> fraction = extension_runtime.bridge()->nativeProgressFraction();
+            const std::optional<int> percent =
+                fraction.has_value() ? std::optional<int>(static_cast<int>(*fraction * 100.0)) : std::nullopt;
+            const std::string& text = extension_runtime.bridge()->nativeProgressText();
+            if (percent == told_percent && text == told_text)
+            {
+                return;
+            }
+            told_percent = percent;
+            told_text = text;
+            send_session_activity(true, fraction, text, {});
+        };
         const auto send_runtime_closed_once = [&](const bool active_work) {
             if (native_closed_message_sent)
             {
@@ -8106,12 +8490,17 @@ int main(int argc, char* argv[])
                                                           TopLevelProcessBaseControl::ProcessMessageTone::Info);
             }
         };
-        const auto validate_native_process = [&](const QCborMap& params, const QString& title) -> bool {
+        const auto validate_native_process = [&](const QCborMap& params, const QString& title,
+                                                 std::string* why = nullptr) -> bool {
             QCborValue diagnostics;
             std::string validation_error;
             if (!extension_runtime.validateProcess(params, &diagnostics, &validation_error))
             {
                 LOG_WARNING("Extension validate_process() failed: {}", validation_error);
+                if (why)
+                {
+                    *why = validation_error;
+                }
                 if (native_process_window)
                 {
                     native_process_window->showProcessMessage(title, QString::fromStdString(validation_error),
@@ -8124,6 +8513,10 @@ int main(int argc, char* argv[])
                 blocking_message.has_value())
             {
                 LOG_WARNING("Native process validation blocked execution: {}", blocking_message->toStdString());
+                if (why)
+                {
+                    *why = blocking_message->toStdString();
+                }
                 if (native_process_window)
                 {
                     native_process_window->showProcessMessage(title, *blocking_message,
@@ -8364,6 +8757,9 @@ int main(int argc, char* argv[])
                                                           TopLevelProcessBaseControl::ProcessMessageTone::Info);
                 extension_runtime.bridge()->progressSetText(execute_progress_text);
                 extension_runtime.bridge()->progressSetSyntheticValue(0.0);
+                told_percent.reset();
+                told_text.clear();
+                report_run_progress();
 
                 auto* execute_progress_timer = new QTimer(native_process_window.get());
                 execute_progress_timer->setInterval(250);
@@ -8379,6 +8775,7 @@ int main(int argc, char* argv[])
                                      const double elapsed_ms = static_cast<double>(execute_progress_elapsed->elapsed());
                                      const double progress = (std::min)(95.0, 1.0 + elapsed_ms / 750.0);
                                      extension_runtime.bridge()->progressSetSyntheticValue(progress);
+                                     report_run_progress();
                                  });
                 execute_progress_timer->start();
 
@@ -8406,6 +8803,12 @@ int main(int argc, char* argv[])
                         }
 
                         extension_runtime.bridge()->resetProgressFeedback();
+                        const bool run_cancelled = native_window_close_requested || native_execution_cancel_requested ||
+                                                   (window_guard && window_guard->executionCancelRequested()) ||
+                                                   result.cancelled;
+                        send_session_activity(false, std::nullopt,
+                                              run_cancelled || result.ok ? std::string() : result.error,
+                                              run_cancelled ? "cancelled" : (result.ok ? "succeeded" : "failed"));
                         if (!window_guard)
                         {
                             return;
@@ -8656,6 +9059,20 @@ int main(int argc, char* argv[])
         {
             extension_runtime.setWindowlessCloseHandler([&]() { request_native_window_shutdown(true); });
         }
+        // Serving a panel the application draws, an extension hiding its process window has the application put the
+        // panel's task away.
+        if (hosted_panel)
+        {
+            extension_runtime.setWindowlessHideHandler([&]() {
+                an::ui::extensions::PanelHideMessage hide;
+                hide.session_id = hello.session_id;
+                std::string hide_error;
+                if (!writeProtocolEnvelope(socket, an::ui::extensions::toProtocolMessage(hide), &hide_error))
+                {
+                    LOG_WARNING("The panel's task could not be put away: {}", hide_error);
+                }
+            });
+        }
 
         // Wire the close callback so that closing the native window exits the
         // session loop and lets the host manager detect the disconnect.
@@ -8677,6 +9094,92 @@ int main(int argc, char* argv[])
             return 13;
         }
 
+        // A hosted panel is told the extension's parameters once the runtime is ready, the list its window would read.
+        if (hosted_panel && extension_runtime.hasExecutableExtension())
+        {
+            if (!writeProtocolEnvelope(socket,
+                                       an::ui::extensions::hostedPanelDescription(
+                                           hello.session_id, extension_runtime.inspectedParamsSchema()),
+                                       &error))
+            {
+                printError(error);
+                return 31;
+            }
+            // The run of an Apply the application asked for is told to it as the extension reports it.
+            extension_runtime.bridge()->setProgressListener([&]() {
+                if (in_flight.active() && in_flight.kind() == "execute")
+                {
+                    report_run_progress();
+                }
+            });
+        }
+
+        // What a person did in a hosted panel, answered on this thread between requests: the parameters' change and the
+        // tool's record told to the extension, an action run over the image the session is bound to and its answer
+        // sent back. One that came while a request was in flight waits for it to end.
+        std::vector<an::ui::extensions::ExtensionProtocolMessage> waiting_panel_events;
+        const auto serve_panel_event = [&](const an::ui::extensions::ExtensionProtocolMessage& message) {
+            an::ui::extensions::HostedPanelEvent event;
+            std::string event_error;
+            if (!an::ui::extensions::hostedPanelEventFrom(message, &event, &event_error))
+            {
+                LOG_WARNING("A hosted panel's event was refused: {}", event_error);
+                return true;
+            }
+            switch (event.kind)
+            {
+            case an::ui::extensions::HostedPanelEvent::Kind::ParametersChanged:
+                if (!extension_runtime.notifyParametersChanged(event.params, event.changedKeys, event.reason,
+                                                               &event_error))
+                {
+                    LOG_WARNING("Extension on_parameters_changed() failed: {}", event_error);
+                }
+                return true;
+            case an::ui::extensions::HostedPanelEvent::Kind::ToolRecord:
+                extension_runtime.bridge()->setHostedToolRecord(event.toolRecord);
+                return true;
+            case an::ui::extensions::HostedPanelEvent::Kind::Action:
+                break;
+            }
+            QCborMap updates;
+            std::string action_error;
+            const NativeSource action_source = extension_runtime.bridge()->hostedViewSource(&action_error);
+            const bool acted =
+                action_source.image != nullptr &&
+                extension_runtime.runNativeParamAction(hello.session_id, generateOpaqueToken(), event.actionId,
+                                                       event.params, &updates, &action_error, action_source);
+            if (acted && QString::fromStdString(event.actionId).contains(QStringLiteral("preset"), Qt::CaseInsensitive))
+            {
+                QCborMap loaded_params = event.params;
+                for (auto it = updates.begin(); it != updates.end(); ++it)
+                {
+                    loaded_params.insert(it.key(), it.value());
+                }
+                QCborMap preset_metadata;
+                preset_metadata.insert(QStringLiteral("action_id"), QString::fromStdString(event.actionId));
+                preset_metadata.insert(QStringLiteral("source"), QStringLiteral("param_action"));
+                std::string preset_error;
+                if (!extension_runtime.notifyPresetLoaded(loaded_params, preset_metadata, &preset_error))
+                {
+                    LOG_WARNING("Extension on_preset_loaded() failed: {}", preset_error);
+                }
+            }
+            if (!acted)
+            {
+                LOG_WARNING("A hosted panel's action '{}' failed: {}", event.actionId, action_error);
+            }
+            extension_runtime.bridge()->resetProgressFeedback();
+            if (!writeProtocolEnvelope(socket,
+                                       an::ui::extensions::hostedActionAnswer(hello.session_id, event.actionId, updates,
+                                                                              acted ? std::string() : action_error),
+                                       &error))
+            {
+                printError(error);
+                return false;
+            }
+            return true;
+        };
+
         // Ends the request in flight, however it ended - its result written, a cancel, a refusal: the frames held for
         // its run are let go, and the target chosen while a run of the GUI thread's own held them is bound.
         const auto end_in_flight = [&]() {
@@ -8685,6 +9188,101 @@ int main(int argc, char* argv[])
             {
                 rebind_target_when_frames_land();
             }
+        };
+
+        // The extension's part of a request the application asked for, run on a thread of its own while this one goes
+        // on answering the application - its pings above all. A run is no silence: a host that ran its extension on
+        // this thread answered nothing between two of the extension's looks at its cancellation, and one whose
+        // extension spent three heartbeats in a single call was taken for a host that stopped and was ended with its
+        // Apply lost, where the same code in a window of its own ran on a worker while the window's host answered. A
+        // cancel is heard as the extension hears it when it looks - the same flag, set as the message comes - and
+        // whatever else comes is this loop's once the run has ended, in the order it came.
+        const auto run_while_answering = [&](const std::function<bool()>& run) {
+            std::future<bool> ended = std::async(std::launch::async, run);
+            QByteArray kept_for_loop;
+            bool cancel_heard = false;
+            while (ended.wait_for(std::chrono::milliseconds(0)) != std::future_status::ready)
+            {
+                {
+                    // What the run asks of this thread - a request of the application, its progress - is served here.
+                    ScopedPythonHostBridgeBinding event_loop_bridge(extension_runtime.bridge());
+                    QCoreApplication::processEvents(QEventLoop::AllEvents, 16);
+                }
+                if (socket.state() != QLocalSocket::ConnectedState)
+                {
+                    // The application is gone: the run is told to stop, and this loop ends the session once it has.
+                    cancel_heard = true;
+                }
+                else
+                {
+                    buffered.append(socket.readAll());
+                    if (buffered.isEmpty())
+                    {
+                        socket.waitForReadyRead(1);
+                        buffered.append(socket.readAll());
+                    }
+                }
+                while (true)
+                {
+                    an::ui::extensions::ExtensionProtocolMessage inbound;
+                    std::string frame_error;
+                    if (an::ui::extensions::tryConsumeFramedProtocolMessage(&buffered, &inbound, &frame_error) !=
+                        an::ui::extensions::ProtocolFrameDecodeStatus::Complete)
+                    {
+                        // More is to come, or what came is no frame: this loop reads it once the run has ended.
+                        break;
+                    }
+                    if (inbound.type == "runtime.ping")
+                    {
+                        an::ui::extensions::RuntimePingMessage ping;
+                        if (an::ui::extensions::runtimePingFromProtocolMessage(inbound, &ping, &frame_error))
+                        {
+                            if (!ignore_pings)
+                            {
+                                an::ui::extensions::RuntimePongMessage pong;
+                                pong.session_id = ping.session_id;
+                                pong.request_id = ping.request_id;
+                                pong.sequence = ping.sequence;
+                                // A pong that cannot be written is the socket's end, which the loop finds.
+                                (void)writePong(socket, pong, &frame_error);
+                            }
+                            continue;
+                        }
+                    }
+                    else if (inbound.type == "execution.cancel")
+                    {
+                        an::ui::extensions::ExecutionCancelMessage cancel;
+                        if (an::ui::extensions::executionCancelFromProtocolMessage(inbound, &cancel, &frame_error) &&
+                            in_flight.active() && cancel.target_request_id == in_flight.requestId())
+                        {
+                            cancel_heard = cancel_heard || !ignore_cancel;
+                            continue;
+                        }
+                    }
+                    const QByteArray kept = an::ui::extensions::frameProtocolMessage(inbound, &frame_error);
+                    if (!kept.isEmpty())
+                    {
+                        kept_for_loop.append(kept);
+                    }
+                }
+                if (cancel_heard)
+                {
+                    // Said again at each turn: a run that had not started when the cancel came clears the flag as it
+                    // starts.
+                    extension_runtime.bridge()->setCancelled(true);
+                }
+                if (socket.state() != QLocalSocket::ConnectedState)
+                {
+                    std::this_thread::sleep_for(std::chrono::milliseconds(2));
+                }
+            }
+            buffered.prepend(kept_for_loop);
+            return ended.get();
+        };
+        // A host that shows a window of its own keeps such a run on this thread: the window's frames are held for a run
+        // of the GUI thread's own, and its own Apply already runs on a worker.
+        const auto run_for_the_application = [&](const std::function<bool()>& run) {
+            return native_process_window ? run() : run_while_answering(run);
         };
 
         while ((!native_window_closed && lifetime.elapsed() < stay_alive_ms) || native_async_execution_in_progress ||
@@ -8751,6 +9349,20 @@ int main(int argc, char* argv[])
                 {
                     socket.waitForReadyRead(1);
                     buffered.append(socket.readAll());
+                }
+            }
+            // The panel's events the extension's run read are read first, in the order they came.
+            buffered.prepend(extension_runtime.bridge()->takeKeptPanelEvents());
+            if (hosted_panel && !in_flight.active() && !waiting_panel_events.empty())
+            {
+                std::vector<an::ui::extensions::ExtensionProtocolMessage> ready = std::move(waiting_panel_events);
+                waiting_panel_events.clear();
+                for (const auto& message : ready)
+                {
+                    if (!serve_panel_event(message))
+                    {
+                        return 32;
+                    }
                 }
             }
 
@@ -8872,6 +9484,19 @@ int main(int argc, char* argv[])
                     continue;
                 }
 
+                if (hosted_panel && inbound.type == "ui.event")
+                {
+                    if (in_flight.active())
+                    {
+                        waiting_panel_events.push_back(std::move(inbound));
+                    }
+                    else if (!serve_panel_event(inbound))
+                    {
+                        return 32;
+                    }
+                    continue;
+                }
+
                 bool handled_host_notification = false;
                 if (!extension_runtime.handleInboundHostNotification(inbound, &handled_host_notification, &error))
                 {
@@ -8880,8 +9505,9 @@ int main(int argc, char* argv[])
                 }
                 if (handled_host_notification)
                 {
-                    if (native_process_window && (inbound.type == "view.bound" || inbound.type == "view.updated" ||
-                                                  inbound.type == "view.renamed" || inbound.type == "view.destroyed"))
+                    if ((native_process_window || hosted_panel) &&
+                        (inbound.type == "view.bound" || inbound.type == "view.updated" ||
+                         inbound.type == "view.renamed" || inbound.type == "view.destroyed"))
                     {
                         std::string input_error;
                         if (!extension_runtime.notifyInputChanged(&input_error))
@@ -8922,11 +9548,14 @@ int main(int argc, char* argv[])
                 const QString validation_title = in_flight.kind() == "preview" ? QStringLiteral("Preview unavailable")
                                                                                : QStringLiteral("Validation failed");
                 // Asked with no frame of a native window in the extension, as an Apply's is.
-                const bool valid = validate_native_process(in_flight.params(), validation_title);
+                std::string validation_message;
+                const bool valid = validate_native_process(in_flight.params(), validation_title, &validation_message);
                 if (!valid)
                 {
                     result.status = "failed";
-                    result.detail = "Validation failed";
+                    // A hosted panel shows why in its banner, as the window shows it in its own.
+                    result.detail = hosted_panel && !validation_message.empty() ? validation_message
+                                                                                : std::string("Validation failed");
                     if (!writeExecutionResult(socket, result, &error))
                     {
                         printError(error);
@@ -8941,8 +9570,11 @@ int main(int argc, char* argv[])
                     if (extension_runtime.hasExecutableExtension())
                     {
                         ScopedNativeProcessWindowExecutionLock execution_lock(native_process_window.get());
-                        if (!extension_runtime.executeWorkflow(hello.session_id, in_flight.requestId(),
-                                                               in_flight.params(), &error))
+                        const auto run_workflow = [&]() {
+                            return extension_runtime.executeWorkflow(hello.session_id, in_flight.requestId(),
+                                                                     in_flight.params(), &error);
+                        };
+                        if (!run_for_the_application(run_workflow))
                         {
                             result.status = "failed";
                             result.detail = error;
@@ -8976,7 +9608,8 @@ int main(int argc, char* argv[])
                     continue;
                 }
                 if (!prepareExecutionBuffersForRequest(hello.session_id, in_flight.kind(), in_flight.buffers(),
-                                                       forced_result_buffer_role, &prepared_buffers, &error))
+                                                       forced_result_buffer_role, &prepared_buffers, &error,
+                                                       hosted_panel ? &kept_frames : nullptr))
                 {
                     printError(error);
                     return 28;
@@ -9014,12 +9647,12 @@ int main(int argc, char* argv[])
                         bool extension_ok = false;
                         if (in_flight.kind() == "preview")
                         {
-                            extension_ok = run_extension();
+                            extension_ok = run_for_the_application(run_extension);
                         }
                         else
                         {
                             ScopedNativeProcessWindowExecutionLock execution_lock(native_process_window.get());
-                            extension_ok = run_extension();
+                            extension_ok = run_for_the_application(run_extension);
                         }
 
                         if (!extension_ok)
@@ -9034,7 +9667,9 @@ int main(int argc, char* argv[])
                         }
                         else
                         {
-                            result.output_buffers.push_back(prepared_buffers.output_buffer.descriptor());
+                            result.output_buffers.push_back(prepared_buffers.lent_output.has_value()
+                                                                ? *prepared_buffers.lent_output
+                                                                : prepared_buffers.output_buffer.descriptor());
                             for (const auto& auxiliary_buffer : prepared_buffers.auxiliary_buffers)
                             {
                                 const auto& descriptor = auxiliary_buffer.descriptor();
@@ -9048,11 +9683,20 @@ int main(int argc, char* argv[])
                     }
                     else
                     {
-                        result.output_buffers.push_back(prepared_buffers.output_buffer.descriptor());
+                        result.output_buffers.push_back(prepared_buffers.lent_output.has_value()
+                                                            ? *prepared_buffers.lent_output
+                                                            : prepared_buffers.output_buffer.descriptor());
                     }
                 }
                 // The run is over: the frames are let go before the commit, which may close the window and its buffers.
                 in_flight.releaseFrames();
+                if (hosted_panel && in_flight.kind() == "execute")
+                {
+                    send_session_activity(false, std::nullopt,
+                                          result.status == "failed" ? result.detail : std::string(), result.status);
+                    told_percent.reset();
+                    told_text.clear();
+                }
                 const bool manual_view_commit_emitted = extension_runtime.bridge()->manualViewCommitEmitted();
                 bool emitted_view_commit =
                     manual_view_commit_emitted && result.status == "succeeded" && in_flight.kind() == "execute";
@@ -9111,7 +9755,7 @@ int main(int argc, char* argv[])
             }
         }
 
-        if (native_process_window && !native_process_close_notified)
+        if ((native_process_window || hosted_panel) && !native_process_close_notified)
         {
             native_process_close_notified = true;
             std::string close_hook_error;

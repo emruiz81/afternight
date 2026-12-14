@@ -6,11 +6,6 @@ echo ****************05b-deploy_all_deps_debug****************
 
 ./_ensure_afternight_not_running.sh
 
-echo ****************Deploying Clang 3rdparty deps****************
-
-cp -f ../../../3rdparty/bin/clang/debug/*.so ../../../bin/clang/debug/
-
-
 # Ensure the destination directory exists and copy python*.so files
 cp -f ../../../python/python/tools_linux/lib/*.so ../../../bin/clang/debug/
 cp -f ../../../python/python/tools_linux/lib/*.so.* ../../../bin/clang/debug/
@@ -58,9 +53,6 @@ else
     echo "Warning: crashpad_handler not found at $CRASHPAD_HANDLER"
 fi
 
-
-echo ****************Deploying Clang Scripts****************
-cp -f -r ../../../scripts ../../../bin/clang/debug/
 
 echo ****************Deploying Linux desktop integration files****************
 # Copy multi-resolution app icons so run_AfterNight.sh can install them into

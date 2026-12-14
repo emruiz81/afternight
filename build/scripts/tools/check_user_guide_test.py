@@ -199,23 +199,58 @@ REAL_DATA['vocabulary.yml'] = re.sub(r'(?ms)^allow:.*\Z', 'allow: []\n', REAL_DA
 REAL_DATA['limits.yml'] = re.sub(r'(?ms)^before_after_exempt:.*\Z', 'before_after_exempt: []\n',
                                  REAL_DATA['limits.yml'])
 
-UI_BUILDER = '''\
-        menuProcess->setTitle(QCoreApplication::translate("AfterNightAppClass", "&Process", nullptr));
-        menuStretch->setTitle(QCoreApplication::translate("AfterNightAppClass", "Intensity Transformations", nullptr));
-        menuAdjustments->setTitle(QCoreApplication::translate("AfterNightAppClass", "Adjustments", nullptr));
-        menuImage->setTitle(QCoreApplication::translate("AfterNightAppClass", "Image", nullptr));
-        actionHT->setText(QCoreApplication::translate("AfterNightAppClass", "Histogram Transformation", nullptr));
-        actionCurves->setText(QCoreApplication::translate("AfterNightAppClass", "Curves Transformation", nullptr));
-        actionNegative->setText(QCoreApplication::translate("AfterNightAppClass", "Negative Transformation", nullptr));
-        actionZoom->setText(QCoreApplication::translate("AfterNightAppClass", "Zoom &In", nullptr));
-        menuBar->addAction(menuProcess->menuAction());
-        menuBar->addAction(menuImage->menuAction());
-        menuProcess->addAction(menuStretch->menuAction());
-        menuProcess->addAction(menuAdjustments->menuAction());
-        menuStretch->addAction(actionHT);
-        menuStretch->addAction(actionCurves);
-        menuAdjustments->addAction(actionNegative);
-        menuImage->addAction(actionZoom);
+ACTION_IDS = '''\
+namespace an::ui::shell::ids
+{
+inline constexpr std::string_view kHT = "actionHT";
+inline constexpr std::string_view kCurves = "actionCurves";
+inline constexpr std::string_view kNegative = "actionNegative";
+inline constexpr std::string_view kZoom = "actionZoom";
+} // namespace an::ui::shell::ids
+'''
+
+ACTION_CATALOGUE = '''\
+constexpr ActionSpec kSpecs[] = {
+    {.id = ids::kHT, .text = "Histogram Transformation", .group = ActionGroup::Process},
+    {.id = ids::kCurves, .text = "Curves Transformation", .group = ActionGroup::Process},
+    {.id = ids::kNegative, .text = "Negative Transformation", .group = ActionGroup::Process},
+    {.id = ids::kZoom, .text = "Zoom &In", .group = ActionGroup::Image, .shortcut = "Ctrl++"},
+};
+'''
+
+# The Negative item is on line 15, where a finding about it is reported.
+MENU_TREE = '''\
+namespace an::ui::shell
+{
+constexpr MenuItem kProcessItems[] = {
+    {MenuItemKind::Menu, "menuStretch"},
+    {MenuItemKind::Menu, "menuAdjustments"},
+};
+
+constexpr MenuItem kStretchItems[] = {
+    {MenuItemKind::Action, ids::kHT},
+    {MenuItemKind::Action, ids::kCurves},
+};
+
+constexpr MenuItem kAdjustmentsItems[] = {
+    {MenuItemKind::Separator, {}},
+    {MenuItemKind::Action, ids::kNegative},
+};
+
+constexpr MenuItem kImageItems[] = {
+    {MenuItemKind::Action, ids::kZoom},
+};
+
+constexpr MenuNode kMenus[] = {
+    {"menuProcess", "&Process", false, true, kProcessItems},
+    {"menuStretch", "Intensity Transformations", false, true, kStretchItems},
+    {"menuAdjustments", "Adjustments", false, true, kAdjustmentsItems},
+    {"menuRecent", "Recent", true, false, {}},
+    {"menuImage", "Image", false, true, kImageItems},
+};
+
+constexpr std::string_view kTopLevel[] = {"menuProcess", "menuImage"};
+} // namespace an::ui::shell
 '''
 
 REGISTRY = '''\
@@ -344,7 +379,9 @@ class GuideCase(unittest.TestCase):
     def setUp(self):
         self.root = pathlib.Path(tempfile.mkdtemp())
         self.addCleanup(shutil.rmtree, self.root, True)
-        self.write('src/AfterNightControls/app/AfterNightAppUiBuilder.h', UI_BUILDER)
+        self.write('src/AfterNightShellCore/actions/ActionIds.h', ACTION_IDS)
+        self.write('src/AfterNightShellCore/actions/ActionCatalogue.cpp', ACTION_CATALOGUE)
+        self.write('src/AfterNightShellCore/actions/MenuTree.cpp', MENU_TREE)
         self.write('src/AfterNightProcesses/app/ProcessRegistryBuiltins.cpp', REGISTRY)
         self.write('README.md', '# Repository\n')
         self.write('docs/user-guide/mkdocs.yml', MKDOCS)
@@ -471,7 +508,7 @@ class MenuRuleTests(GuideCase):
     def test_an_uncovered_process_menu_action_is_reported_at_its_menu_line(self):
         self.page('processes/adjustments.md', PAGES['processes/adjustments.md'].replace(
             'menu: Process > Adjustments', 'menu: Process > Intensity Transformations > Curves Transformation'))
-        self.assertOneFinding('R4', 'AfterNightAppUiBuilder.h', 15, 'Process menu action actionNegative')
+        self.assertOneFinding('R4', 'MenuTree.cpp', 15, 'Process menu action actionNegative')
 
     def test_a_submenu_covers_every_action_under_it(self):
         self.page('processes/ht.md', PAGES['processes/ht.md'].replace(
@@ -484,6 +521,35 @@ class MenuRuleTests(GuideCase):
                    REGISTRY.replace('"processes/curves.html"', '"processes/ht.html"'))
         code, found = self.findings('R4')
         self.assertEqual((code, found), (0, []))
+
+    def shell_menu_page(self, menu):
+        """The glossary, naming a menu entry the window adds to the menu bar as it is built."""
+        self.page('reference/glossary.md', '---\nkind: reference\nsummary: The terms.\nmenu: %s\n---\n# Glossary\n' %
+                  menu)
+
+    def shell_menu_bar(self, *menus):
+        self.write('docs/user-guide/data/ui/shell/shell.menu-bar.json',
+                   json.dumps({'id': 'shell.menu-bar', 'menus': list(menus)}) + '\n')
+
+    def test_a_menu_path_of_the_window_passes_when_the_menu_bar_record_has_it(self):
+        self.shell_menu_page('[View > Command Palette..., View > Density > Compact, File > New Project...]')
+        self.shell_menu_bar({'menu': 'File', 'entries': ['Open', 'New Project...']},
+                            {'menu': 'View', 'entries': ['Command Palette...', 'Density']},
+                            {'menu': 'View > Density', 'entries': ['Compact', 'Comfortable']})
+        code, found = self.findings('R4')
+        self.assertEqual((code, found), (0, []))
+
+    def test_a_menu_path_of_the_window_fails_when_the_menu_bar_record_lacks_it(self):
+        self.shell_menu_page('View > Command Palette...')
+        code, found = self.findings('R4')
+        self.assertEqual(len(found), 1, found)
+        self.assertIn('reference/glossary.md:4: R4 `menu` names View > Command Palette..., which is no menu or action '
+                      'of the application', found[0].replace('\\', '/'))
+        self.shell_menu_bar({'menu': 'View', 'entries': ['Command Palette', 'Night']})
+        code, found = self.findings('R4')
+        self.assertEqual(len(found), 1, found)
+        self.assertIn('`menu` names View > Command Palette...', found[0])
+        self.assertEqual(code, 1)
 
     def test_a_registered_action_without_a_menu_fails(self):
         self.write('src/AfterNightProcesses/app/ProcessRegistryBuiltins.cpp',
@@ -1853,6 +1919,87 @@ class ControlsRuleTests(WritingCase):
         code, output = self.run_main()
         self.assertEqual(code, 2)
         self.assertIn("the guide's data cannot be read", output)
+        self.assertIn('an inventory states `id`, `window` and `controls`', output)
+
+
+# The rail of the Observatory window, as the application's test records the shell's parts.
+RAIL_PART = [ui_control('Home', 'button', 'home', 'Places'), ui_control('Settings', 'button', 'settings', 'Foot')]
+
+RAIL_BLOCK = """\
+```controls
+window: Rail
+controls:
+  - name: Home
+    kind: button
+    default: ""
+    effect: Shows Home.
+  - name: Settings
+    kind: button
+    default: ""
+    effect: Opens the Settings dialog.
+```
+"""
+
+
+class ShellControlsRuleTests(WritingCase):
+    """The interface page of the writing cases and the rail of the Observatory window, which the application's test
+    records under data/ui/shell."""
+
+    def setUp(self):
+        super().setUp()
+        self.part('shell.rail', 'Rail', RAIL_PART)
+
+    def part(self, identifier, title, controls):
+        """Plants the record of a part of the shell: the file the application's test writes for it."""
+        return self.write('docs/user-guide/data/ui/shell/%s.json' % identifier,
+                          json.dumps({'id': identifier, 'window': title, 'controls': controls}, indent=2) + '\n')
+
+    def describe(self, block, ignore=''):
+        """The interface page with a `Controls` section that holds `block`, and `ignore` in its front matter."""
+        text = WRITING_PAGES['interface/viewer.md']
+        text = text.replace('## When it goes wrong', '## Controls\n\n' + block + '\n## When it goes wrong', 1)
+        self.page('interface/viewer.md', text.replace('menu: Image > Zoom In\n', 'menu: Image > Zoom In\n' + ignore, 1))
+
+    def test_an_interface_page_is_held_to_the_part_its_block_names(self):
+        self.describe(RAIL_BLOCK)
+        self.assertPasses()
+        code, output = self.run_main()
+        self.assertIn('shell: 1 of the 1 parts of the shell described', output)
+
+    def test_a_part_no_interface_page_describes_fails(self):
+        self.assertFails('R14', 'shell.rail.json:1: R14 the shell\'s "Rail" is described by no interface page; a '
+                         '`controls` block of the page that describes it names it with `window: Rail`')
+
+    def test_a_control_of_a_part_no_block_lists_fails_unless_the_page_says_why(self):
+        self.describe(RAIL_BLOCK[:RAIL_BLOCK.index('  - name: Settings')] + '```\n')
+        self.assertFails('R14', 'viewer.md:', 'the shell\'s "Rail" has the button "Settings" (under "Foot"), which no '
+                         '`controls` block of an interface page lists')
+        self.describe(RAIL_BLOCK[:RAIL_BLOCK.index('  - name: Settings')] + '```\n',
+                      'controls_ignore:\n  - {label: Settings, reason: The Settings dialog has a page of its own.}\n')
+        self.assertPasses()
+
+    def test_a_control_the_part_lacks_fails_on_its_line(self):
+        self.describe(RAIL_BLOCK.replace('- name: Home', '- name: home'))
+        self.assertFails('R14', 'viewer.md:', '"home" is no control of the window "Rail"; the window labels it "Home"')
+
+    def test_a_block_of_a_window_the_shell_does_not_record_is_not_held(self):
+        self.describe(RAIL_BLOCK + '\n```controls\nwindow: Rename Workspace\ncontrols:\n  - name: Name\n    kind: '
+                      'field\n    default: ""\n    effect: The workspace\'s name.\n```\n')
+        self.assertPasses()
+
+    def test_a_page_checked_by_name_is_held_to_its_parts_and_not_to_the_rest(self):
+        self.describe(RAIL_BLOCK.replace('- name: Home', '- name: home'))
+        code, found = self.findings('R14', '--page', 'interface/viewer.md')
+        self.assertEqual(len(found), 1, found)
+        self.assertIn('"home" is no control of the window "Rail"', found[0])
+        self.restore()
+        code, found = self.findings('R14', '--page', 'interface/viewer.md')
+        self.assertEqual(found, [])
+
+    def test_a_record_that_cannot_be_read_stops_the_check(self):
+        self.write('docs/user-guide/data/ui/shell/shell.rail.json', '{"id": "shell.rail"}\n')
+        code, output = self.run_main()
+        self.assertEqual(code, 2)
         self.assertIn('an inventory states `id`, `window` and `controls`', output)
 
 

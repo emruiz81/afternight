@@ -97,9 +97,6 @@ jobs:
       - name: Generate the instrumented projects
         run: AFTERNIGHT_SANITIZE=address build/scripts/linux/01-create_project_files.sh
 
-      - name: Build 3rd party libraries
-        run: build/scripts/linux/03a-build_3rdparty_libs_release.sh
-
       # The suites are built with the active set, before the deployment that build-linux.yml runs ahead of them:
       # building a suite reads nothing the deployment copies, only running one does.
       - name: Build the active set and its tests

@@ -65,7 +65,7 @@ reproduce a record exactly keeps its own beside them, under `<compiler>-<platfor
 set AFTERNIGHT_TEST_STORAGE_ROOT=%TEMP%\at_references
 set AFTERNIGHT_FIXTURE_CAPTURE=%TEMP%\references-capture
 set AFTERNIGHT_FIXTURE_CAPTURE_COMMIT=<the commit the libraries were built from>
-bin\msvc\release\Test_ImageRTPreviewControl.exe --gtest_filter=Dialogs/RealtimePreviewReferences.*
+bin\clang-cl\release\Test_ImageRTPreviewControl.exe --gtest_filter=Dialogs/RealtimePreviewReferences.*
 ```
 
 The cases then write fresh records under `%AFTERNIGHT_FIXTURE_CAPTURE%\references\realtime-preview\` and are reported

@@ -22,7 +22,7 @@
 #include <QtWidgets/QSplitter>
 #include <QtWidgets/QWidget>
 
-#include "processes/RTPreviewUiCommon.h"
+#include "controls/RTPreviewUiCommon.h"
 #include "theme/AnDesignTokens.h"
 
 namespace an::ui::processes
@@ -278,12 +278,12 @@ public:
         auto* previewRow = new QHBoxLayout();
         previewRow->setSpacing(t.spacing.md);
 
-        previewCheckbox = new QCheckBox(
-            QCoreApplication::translate("BackgroundExtractionProcess", "Enable preview", nullptr), controlsPanel);
+        previewCheckbox = new QCheckBox(QCoreApplication::translate("BackgroundExtractionProcess", "Preview", nullptr),
+                                        controlsPanel);
         previewCheckbox->setObjectName(QStringLiteral("previewCheckbox"));
         previewCheckbox->setChecked(true);
-        previewCheckbox->setToolTip(QCoreApplication::translate("BackgroundExtractionProcess",
-                                                                "Show or hide the real-time preview pane.", nullptr));
+        previewCheckbox->setToolTip(
+            QCoreApplication::translate("BackgroundExtractionProcess", "Show or hide the real-time preview.", nullptr));
         previewRow->addWidget(previewCheckbox);
         previewRow->addStretch(1);
 

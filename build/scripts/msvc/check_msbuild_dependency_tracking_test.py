@@ -42,14 +42,14 @@ class TrackingCheckTestCase(unittest.TestCase):
             handle.write(text)
         return path
 
-    def write_read_tlog(self, groups):
-        """groups: [(sources, reads)] - written exactly as MSBuild writes them."""
+    def write_read_tlog(self, groups, name='CL.read.1.tlog'):
+        """groups: [(sources, reads)] - written exactly as MSBuild writes them, under the log name it uses."""
         lines = []
         for sources, reads in groups:
             lines.append('^' + '|'.join(source.upper() for source in sources))
             lines.extend(read.upper() for read in reads)
         payload = ('﻿' + '\r\n'.join(lines) + '\r\n').encode('utf-16-le')
-        with open(os.path.join(self.tlog_dir, 'CL.read.1.tlog'), 'wb') as handle:
+        with open(os.path.join(self.tlog_dir, name), 'wb') as handle:
             handle.write(payload)
 
     def write_object(self, name):
@@ -111,6 +111,17 @@ class TrackingCheckTestCase(unittest.TestCase):
         code, output = self.run_checker()
         self.assertEqual(code, 1, output)
         self.assertIn('Model.h', output)
+
+    def test_clang_cl_read_log_is_checked_as_well(self):
+        # The ClangCL toolset names its compiler read log after the task that writes it.
+        self.write_source('Widget.h', '#pragma once\n')
+        source = self.write_source('Widget.cpp', '#include "Widget.h"\n')
+        self.write_read_tlog([([source], [])], name='Microsoft.Build.CPPTasks.CL.read.1.tlog')
+        self.write_object('Widget.obj')
+
+        code, output = self.run_checker()
+        self.assertEqual(code, 1, output)
+        self.assertIn('Widget.h', output)
 
     def test_missing_object_is_not_a_finding(self):
         self.write_source('Widget.h', '#pragma once\n')

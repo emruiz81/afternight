@@ -22,6 +22,7 @@
 #include <memory>
 #include <mutex>
 #include <optional>
+#include <stop_token>
 #include <utility>
 
 namespace an::ui::detail
@@ -211,6 +212,32 @@ public:
         return m_presentationGeneration.load(std::memory_order_acquire);
     }
 
+    /// The token a reader that can give way to a writer observes: stopped while a writer asks for the image.
+    [[nodiscard]] std::stop_token giveWayToken() const
+    {
+        std::lock_guard lock(m_mutex);
+        return m_giveWay.get_token();
+    }
+
+    /// A writer asks for the image: the readers that can give way are told.
+    void writerAsks()
+    {
+        std::lock_guard lock(m_mutex);
+        ++m_writersAsking;
+        (void)m_giveWay.request_stop();
+    }
+
+    /// A writer has the image, or stopped asking: once no writer asks, a reader is given a token of its own.
+    void writerAnswered()
+    {
+        std::lock_guard lock(m_mutex);
+        m_writersAsking -= m_writersAsking > 0u ? 1u : 0u;
+        if (m_writersAsking == 0u && m_giveWay.stop_requested())
+        {
+            m_giveWay = std::stop_source{};
+        }
+    }
+
 private:
     std::uint64_t m_identity;
     bool m_shared;
@@ -223,6 +250,9 @@ private:
     DocumentPresentation m_presentation{};
     std::atomic<std::uint64_t> m_presentationGeneration{0u};
     std::atomic<bool> m_closed{false};
+    /// What the readers that can give way are told by, and how many writers ask for the image now.
+    std::stop_source m_giveWay;
+    std::uint32_t m_writersAsking = 0u;
 };
 
 } // namespace an::ui::detail

@@ -6,36 +6,18 @@
 #include "components/AnCardWidget.h"
 
 #include "components/AnLayoutUtils.h"
-#include "theme/AnimationUtils.h"
 #include "theme/AnDesignTokens.h"
-#include "app/UiStyleTokens.h"
 
-#include <QEasingCurve>
 #include <QAbstractButton>
-#include <QEnterEvent>
-#include <QEvent>
 #include <QLabel>
 #include <QLayout>
-#include <QMargins>
 #include <QPainter>
 #include <QPaintEvent>
 #include <QVariant>
-#include <QVariantAnimation>
 #include <QVBoxLayout>
-
-#include <algorithm>
 
 namespace
 {
-
-QColor blendColors(const QColor& from, const QColor& to, const qreal t)
-{
-    const qreal clamped = std::clamp(t, 0.0, 1.0);
-    return QColor(static_cast<int>(from.red() + (to.red() - from.red()) * clamped),
-                  static_cast<int>(from.green() + (to.green() - from.green()) * clamped),
-                  static_cast<int>(from.blue() + (to.blue() - from.blue()) * clamped),
-                  static_cast<int>(from.alpha() + (to.alpha() - from.alpha()) * clamped));
-}
 
 void applyDisabledTextRoles(QWidget* root, const an::ui::DesignTokens& tokenSet)
 {
@@ -89,16 +71,6 @@ void applyDisabledTextRoles(QWidget* root, const an::ui::DesignTokens& tokenSet)
     return an::ui::compositeOver(foreground, resolvedOpaqueBackingSurface(tokenSet));
 }
 
-[[nodiscard]] QColor resolvedOpaqueSurface(const QColor& foreground, const QColor& backingSurface)
-{
-    if (foreground.alpha() >= 255)
-    {
-        return foreground;
-    }
-
-    return an::ui::compositeOver(foreground, backingSurface);
-}
-
 [[nodiscard]] QColor configuredBackdropColor(const QWidget* widget)
 {
     if (!widget)
@@ -143,6 +115,8 @@ AnCardWidget::AnCardWidget(const QString& title, QWidget* parent) : QFrame(paren
 
     m_headerLabel = new QLabel(this);
     m_headerLabel->setObjectName(QStringLiteral("anCardWidgetHeader"));
+    // A card's title may be an extension's: shown as written, never laid out as markup.
+    m_headerLabel->setTextFormat(Qt::PlainText);
     m_headerLabel->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Maximum);
 
     m_contentWidget = new QWidget(this);
@@ -151,19 +125,6 @@ AnCardWidget::AnCardWidget(const QString& title, QWidget* parent) : QFrame(paren
 
     rootLayout->addWidget(m_headerLabel, 0);
     rootLayout->addWidget(m_contentWidget, 1);
-
-    // Hover animation: animate background between bgCardPrimary and bgHover.
-    m_hoverAnimation = new QVariantAnimation(this);
-    m_hoverAnimation->setDuration(AnimationUtils::duration(200));
-    m_hoverAnimation->setEasingCurve(QEasingCurve::OutCubic);
-    connect(m_hoverAnimation, &QVariantAnimation::valueChanged, this, [this](const QVariant& value) {
-        const qreal t = value.toReal();
-        const auto& tk = tokens();
-        m_currentBgColor = blendColors(tk.colors.bgCardPrimary, tk.colors.bgHover, t);
-        update();
-    });
-
-    setAttribute(Qt::WA_Hover, true);
 
     setTitle(title);
     refreshTheme();
@@ -234,8 +195,9 @@ void AnCardWidget::refreshTheme()
     refreshTokens();
     const auto& tokenSet = tokens();
     const bool compact = property("anCardCompact").toBool();
-    const int outerMargin = compact ? tokenSet.spacing.sm : tokenSet.spacing.lg;
-    const int outerSpacing = compact ? tokenSet.spacing.xs : tokenSet.spacing.sm;
+    // A card is padded as a panel is, by the density.
+    const int outerMargin = compact ? tokenSet.metrics.gap : tokenSet.metrics.pad;
+    const int outerSpacing = compact ? tokenSet.spacing.xs : tokenSet.metrics.gap;
     const int bodyMargin = property("anCardBodyPadded").toBool() ? tokenSet.spacing.sm : 0;
 
     if (auto* rootLayout = qobject_cast<QVBoxLayout*>(layout()))
@@ -254,7 +216,7 @@ void AnCardWidget::refreshTheme()
 
     // Use palette-based styling instead of QSS — AnProxyStyle handles the painting.
     QPalette headerPal = m_headerLabel->palette();
-    headerPal.setColor(QPalette::WindowText, tokenSet.colors.textAccent);
+    headerPal.setColor(QPalette::WindowText, tokenSet.colors.textPrimary);
     headerPal.setColor(QPalette::Disabled, QPalette::WindowText, tokenSet.colors.textTertiary);
     headerPal.setColor(QPalette::Disabled, QPalette::Text, tokenSet.colors.textTertiary);
     headerPal.setColor(QPalette::Disabled, QPalette::PlaceholderText, tokenSet.colors.textTertiary);
@@ -263,21 +225,6 @@ void AnCardWidget::refreshTheme()
         auto headerFont = m_headerLabel->font();
         headerFont.setWeight(QFont::DemiBold);
         m_headerLabel->setFont(headerFont);
-    }
-
-    // Store card visual parameters as properties for the proxy style to read
-    setProperty("anCardBgColor", tokenSet.colors.bgCardPrimary);
-    setProperty("anCardBorderColor", tokenSet.colors.borderPrimary);
-    setProperty("anCardRadius", tokenSet.radius.lg);
-
-    // Initialise animated colors to the resting state (no hover).
-    m_currentBgColor = tokenSet.colors.bgCardPrimary;
-    m_currentBorderColor = tokenSet.colors.borderPrimary;
-
-    // Refresh the hover animation duration in case the toggle changed.
-    if (m_hoverAnimation)
-    {
-        m_hoverAnimation->setDuration(AnimationUtils::duration(200));
     }
 
     applyDisabledTextRoles(this, tokenSet);
@@ -294,154 +241,22 @@ void AnCardWidget::updateHeaderVisibility()
     m_headerLabel->setVisible(!m_headerLabel->text().isEmpty());
 }
 
-void AnCardWidget::startHoverAnimation(const QColor& targetBg)
-{
-    if (!m_hoverAnimation)
-    {
-        return;
-    }
-
-    // Record current interpolation progress so rapid enter/leave looks smooth.
-    const qreal currentT = (m_hoverAnimation->state() == QVariantAnimation::Running)
-                               ? m_hoverAnimation->currentValue().toReal()
-                               : (m_currentBgColor == tokens().colors.bgHover ? 1.0 : 0.0);
-
-    const qreal targetT = (targetBg == tokens().colors.bgHover) ? 1.0 : 0.0;
-
-    m_hoverAnimation->stop();
-    m_hoverAnimation->setStartValue(currentT);
-    m_hoverAnimation->setEndValue(targetT);
-    m_hoverAnimation->setDuration(AnimationUtils::duration(200));
-    m_hoverAnimation->start();
-}
-
-void AnCardWidget::changeEvent(QEvent* event)
-{
-    QFrame::changeEvent(event);
-
-    if (event && event->type() == QEvent::EnabledChange)
-    {
-        if (!isEnabled() && m_hoverAnimation)
-        {
-            m_hoverAnimation->stop();
-        }
-        m_currentBgColor = tokens().colors.bgCardPrimary;
-        update();
-    }
-}
-
-void AnCardWidget::enterEvent(QEnterEvent* event)
-{
-    QFrame::enterEvent(event);
-
-    if (!isEnabled())
-    {
-        return;
-    }
-
-    if (!AnimationUtils::animationsEnabled())
-    {
-        m_currentBgColor = tokens().colors.bgHover;
-        update();
-        return;
-    }
-
-    startHoverAnimation(tokens().colors.bgHover);
-}
-
-void AnCardWidget::leaveEvent(QEvent* event)
-{
-    QFrame::leaveEvent(event);
-
-    if (!AnimationUtils::animationsEnabled())
-    {
-        m_currentBgColor = tokens().colors.bgCardPrimary;
-        update();
-        return;
-    }
-
-    startHoverAnimation(tokens().colors.bgCardPrimary);
-}
-
 void AnCardWidget::paintEvent(QPaintEvent* /*event*/)
 {
     QPainter painter(this);
     painter.setRenderHint(QPainter::Antialiasing, true);
 
     const auto& tokenSet = tokens();
-    const bool flatCard = property("anCardFlat").toBool();
-    const QColor backdropSurface = resolvedBackdropSurface(this, tokenSet);
-    if (!flatCard)
+    if (!property("anCardFlat").toBool())
     {
-        painter.fillRect(rect(), backdropSurface);
+        painter.fillRect(rect(), resolvedBackdropSurface(this, tokenSet));
     }
 
-    const int r = property("anCardRadius").toInt();
-    const int radius = r > 0 ? r : tokenSet.radius.lg;
-
-    const bool enabled = isEnabled();
-    const QColor rawBg = enabled ? (m_currentBgColor.isValid() ? m_currentBgColor : tokenSet.colors.bgCardPrimary)
-                                 : tokenSet.colors.bgSurface;
-    const QColor bg = resolvedOpaqueSurface(rawBg, backdropSurface);
-    const QColor border = enabled
-                              ? (m_currentBorderColor.isValid() ? m_currentBorderColor : tokenSet.colors.borderPrimary)
-                              : tokenSet.colors.borderSubtle;
-
-    QRectF bounds = QRectF(rect());
-    if (m_contentWidget)
-    {
-        QMargins bodyMargins;
-        int bodyTopInset = 0;
-        if (QLayout* rootLayout = layout())
-        {
-            bodyMargins = rootLayout->contentsMargins();
-            bodyTopInset = rootLayout->spacing();
-        }
-        if (bodyTopInset < 0)
-        {
-            bodyTopInset = 0;
-        }
-
-        const bool titleVisible = m_headerLabel && !m_headerLabel->isHidden();
-        if (!titleVisible)
-        {
-            bodyTopInset = bodyMargins.top();
-        }
-
-        bounds = QRectF(m_contentWidget->geometry())
-                     .adjusted(-bodyMargins.left(), -bodyTopInset, bodyMargins.right(), bodyMargins.bottom())
-                     .intersected(QRectF(rect()));
-    }
-
-    const bool shadowEnabled = enabled && !flatCard;
-    if (shadowEnabled)
-    {
-        // Paint a drop shadow for elevation.
-        const bool isDark = an::ui::styling::isDarkPalette(palette());
-        const int shadowBlur = 4;
-        const int shadowOffset = 2;
-        const QColor shadowColor = isDark ? QColor(0, 0, 0, 40) : QColor(0, 0, 0, 20);
-
-        QRectF shadowBounds = bounds.adjusted(shadowBlur, shadowBlur + shadowOffset, -shadowBlur, -shadowBlur);
-        QPainterPath shadowPath;
-        shadowPath.addRoundedRect(shadowBounds, radius, radius);
-
-        // Simple fast shadow by filling the rect multiple times with low opacity.
-        painter.setPen(Qt::NoPen);
-        QColor c = shadowColor;
-        for (int i = 0; i < shadowBlur; ++i)
-        {
-            c.setAlphaF(shadowColor.alphaF() * (1.0 - static_cast<qreal>(i) / shadowBlur));
-            painter.setBrush(c);
-            painter.drawRoundedRect(shadowBounds.adjusted(-i, -i, i, i), radius + i, radius + i);
-        }
-
-        bounds.adjust(shadowBlur, shadowBlur, -shadowBlur, -shadowBlur - shadowOffset);
-    }
-
-    painter.setPen(QPen(border, 1));
-    painter.setBrush(bg);
-    painter.drawRoundedRect(bounds.adjusted(0.5, 0.5, -0.5, -0.5), radius, radius);
+    // A tonal container: the second surface over the whole card, its title inside it, no border and no shadow. A card
+    // is a surface, not a control: it does not answer the pointer.
+    painter.setPen(Qt::NoPen);
+    painter.setBrush(tokenSet.colors.bgCard);
+    painter.drawRoundedRect(QRectF(rect()), tokenSet.radius.lg, tokenSet.radius.lg);
 }
 
 } // namespace an::ui

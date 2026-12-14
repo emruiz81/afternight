@@ -27,6 +27,7 @@
 #include "processes/ImageListProcessHelpers.h"
 #include "processes/ProcessCommonUtils.h"
 #include "processes/WorkflowToolFiles.h"
+#include "processes/WorkflowToolRun.h"
 #include "processes/core/RegistrationRun.h"
 #include "processes/core/StandaloneRegistrationPersistence.h"
 #include "processes/core/StandaloneRegistrationUtils.h"
@@ -311,7 +312,9 @@ struct ImageRegistrationProcess::Impl
     bool running = false;
     std::uint32_t workersInFlight = 0u;
     std::uint64_t restoreGeneration = 0u;
-    QPointer<ProgressDialogControl> progress;
+
+    /// The front of the run on its way: its progress window in a window, the page's Cancel on a page.
+    an::ui::processes::WorkflowToolRun run;
     QString statusText;
 
     [[nodiscard]] int rowOfReference() const
@@ -819,26 +822,24 @@ void ImageRegistrationProcess::registerFrames()
     const QString catalogDirectory = an::ui::resolveGaiaCatalogDirectory(plateSolve).trimmed();
     const std::unordered_map<QString, an::WcsSolution> solvedByHand = m_impl->solvedByHand;
 
-    auto* progress = new ProgressDialogControl(this, QStringLiteral("Registration"));
-    progress->setProgressBarRange(0, 100);
-    progress->setValue(0);
-    progress->show();
-    m_impl->progress = progress;
+    // A window shows the run in a progress window; a page shows it at its own head and opens none.
+    m_impl->run = an::ui::processes::WorkflowToolRun::open(*this, QStringLiteral("Registration"));
     m_impl->running = true;
+    setRunState(an::ui::runningState(QStringLiteral("registering"), 0.0));
     updateControls();
 
     QPointer<ImageRegistrationProcess> guard(this);
-    QPointer<ProgressDialogControl> dialog(progress);
+    QPointer<ProgressDialogControl> dialog(m_impl->run.window());
     const std::stop_token windowStop = windowStopToken();
-    const std::stop_token cancel = progress->stopToken();
+    const std::stop_token cancel = m_impl->run.cancelToken();
     QThreadPool::globalInstance()->start([session, settings, method, files, outputDirectory, reuse, ignored, thresholds,
                                           plateSolve, catalogDirectory, solvedByHand, guard, dialog, windowStop,
                                           cancel]() {
         std::stop_source stop;
         const std::stop_callback onClose(windowStop, [&stop]() { stop.request_stop(); });
         const std::stop_callback onCancel(cancel, [&stop]() { stop.request_stop(); });
-        const auto report = [dialog](int percent, const QString& text) {
-            postToGui([dialog, percent, text]() {
+        const auto report = [dialog, guard](int percent, const QString& text) {
+            postToGui([dialog, guard, percent, text]() {
                 if (dialog)
                 {
                     dialog->setValue(percent);
@@ -846,6 +847,11 @@ void ImageRegistrationProcess::registerFrames()
                     {
                         dialog->setText(text);
                     }
+                }
+                if (guard)
+                {
+                    // A page's row says what the progress window says.
+                    guard->reportRunProgress(static_cast<double>(percent) / 100.0, dialog ? QString() : text);
                 }
             });
         };
@@ -1273,7 +1279,12 @@ void ImageRegistrationProcess::registerFrames()
             }
             Impl& impl = *guard->m_impl;
             impl.running = false;
-            impl.progress.clear();
+            impl.run = {};
+            guard->setRunState(an::ui::ProcessRunState{
+                .phase = outcome->stopped ? an::ui::ProcessRunState::Phase::Cancelled
+                                          : (outcome->failure.isEmpty() ? an::ui::ProcessRunState::Phase::Succeeded
+                                                                        : an::ui::ProcessRunState::Phase::Failed),
+                .text = outcome->stopped ? QString() : outcome->failure});
             if (outcome->stopped || !outcome->failure.isEmpty())
             {
                 // A stopped or failed run leaves nothing recorded in the window.
@@ -1403,18 +1414,16 @@ void ImageRegistrationProcess::alignFrames()
     const an::ui::processes::RegistrationDemosaic demosaic = an::ui::processes::registrationDemosaicOf(settings);
     const an::ImageExtent extent = entries.front().descriptor.extent();
 
-    auto* progress = new ProgressDialogControl(this, QStringLiteral("Image Alignment"));
-    progress->setProgressBarRange(0, 100);
-    progress->setValue(0);
-    progress->show();
-    m_impl->progress = progress;
+    // A window shows the run in a progress window; a page shows it at its own head and opens none.
+    m_impl->run = an::ui::processes::WorkflowToolRun::open(*this, QStringLiteral("Image Alignment"));
     m_impl->running = true;
+    setRunState(an::ui::runningState(QStringLiteral("aligning"), 0.0));
     updateControls();
 
     QPointer<ImageRegistrationProcess> guard(this);
-    QPointer<ProgressDialogControl> dialog(progress);
+    QPointer<ProgressDialogControl> dialog(m_impl->run.window());
     const std::stop_token windowStop = windowStopToken();
-    const std::stop_token cancel = progress->stopToken();
+    const std::stop_token cancel = m_impl->run.cancelToken();
     const an::KernelInterpolation sampling = *interpolation;
     QThreadPool::globalInstance()->start([session, frames, referenceIndex, extent, mode, sampling, demosaic,
                                           outputDirectory, guard, dialog, windowStop, cancel]() {
@@ -1447,14 +1456,22 @@ void ImageRegistrationProcess::alignFrames()
                     stopped = true;
                     break;
                 }
-                postToGui([dialog, index, count = frames.size(), name = QFileInfo(frames[index].path).fileName()]() {
-                    if (dialog)
-                    {
-                        dialog->setText(
-                            QStringLiteral("Aligning image %1/%2: %3").arg(index + 1u).arg(count).arg(name));
-                        dialog->setValue(static_cast<int>((index * 100u) / count));
-                    }
-                });
+                postToGui(
+                    [dialog, guard, index, count = frames.size(), name = QFileInfo(frames[index].path).fileName()]() {
+                        const QString text =
+                            QStringLiteral("Aligning image %1/%2: %3").arg(index + 1u).arg(count).arg(name);
+                        if (dialog)
+                        {
+                            dialog->setText(text);
+                            dialog->setValue(static_cast<int>((index * 100u) / count));
+                        }
+                        if (guard)
+                        {
+                            // A page's row says what the progress window says.
+                            guard->reportRunProgress(static_cast<double>(index) / static_cast<double>(count),
+                                                     dialog ? QString() : text);
+                        }
+                    });
                 const an::Status written = an::ui::processes::alignRegisteredFrame(
                     *session, frames[index].path, frames[index].transform, frames[index].distortion, *canvas, sampling,
                     demosaic, an::ui::processes::alignedOutputPath(frames[index].path, outputDirectory),
@@ -1484,7 +1501,12 @@ void ImageRegistrationProcess::alignFrames()
                 return;
             }
             guard->m_impl->running = false;
-            guard->m_impl->progress.clear();
+            guard->m_impl->run = {};
+            guard->setRunState(an::ui::ProcessRunState{
+                .phase = !failure.isEmpty() ? an::ui::ProcessRunState::Phase::Failed
+                                            : (stopped ? an::ui::ProcessRunState::Phase::Cancelled
+                                                       : an::ui::ProcessRunState::Phase::Succeeded),
+                .text = failure});
             guard->updateControls();
             if (!failure.isEmpty())
             {
@@ -2034,6 +2056,11 @@ void ImageRegistrationProcess::updateControls()
     const bool editable = !m_impl->running;
     ui.addFiles->setEnabled(editable);
     ui.addFolder->setEnabled(editable);
+    // Register and Align lie outside their cards, under the settings: each says itself when it is offered and why not.
+    const auto offerRun = [](QPushButton* const run, const bool offered, const QString& whyNot) {
+        run->setEnabled(offered);
+        run->setToolTip(offered ? QString() : whyNot);
+    };
     if (rows == 0)
     {
         ui.registrationGroupBox->setEnabled(false);
@@ -2041,6 +2068,9 @@ void ImageRegistrationProcess::updateControls()
         ui.alignmentGroupBox->setEnabled(false);
         ui.alignmentGroupBox->setToolTip(
             QStringLiteral("Add at least two frames and register them to enable alignment"));
+        offerRun(ui.registerButton, false, QStringLiteral("Add at least two frames to enable registration"));
+        offerRun(ui.alignButton, false,
+                 QStringLiteral("Add at least two frames and register them to enable alignment"));
         ui.advancedCard->setEnabled(false);
         ui.advancedCard->setToolTip(QStringLiteral("Add frames to enable quality thresholds"));
         ui.advancedSettingsButton->setEnabled(false);
@@ -2074,6 +2104,9 @@ void ImageRegistrationProcess::updateControls()
     ui.registrationGroupBox->setEnabled(editable && rows > 1);
     ui.registrationGroupBox->setToolTip(rows > 1 ? QString()
                                                  : QStringLiteral("Add at least two frames to enable registration"));
+    offerRun(ui.registerButton, editable && rows > 1,
+             rows > 1 ? QStringLiteral("A run is working")
+                      : QStringLiteral("Add at least two frames to enable registration"));
     ui.advancedSettingsButton->setEnabled(editable);
     ui.removeFailedImagesButton->setEnabled(editable && failed > 0);
     ui.nextFailedButton->setEnabled(failed > 0);
@@ -2122,7 +2155,25 @@ void ImageRegistrationProcess::updateControls()
         ui.advancedCard->setEnabled(editable);
         ui.advancedCard->setToolTip(QString());
     }
-    ui.alignButton->setEnabled(editable && current && included >= 2 && !ui.outputDirectory->text().trimmed().isEmpty());
+    const bool hasOutput = !ui.outputDirectory->text().trimmed().isEmpty();
+    QString alignWhyNot;
+    if (!editable)
+    {
+        alignWhyNot = QStringLiteral("A run is working");
+    }
+    else if (!current)
+    {
+        alignWhyNot = QStringLiteral("Registration needs to be run or updated before alignment");
+    }
+    else if (included < 2)
+    {
+        alignWhyNot = QStringLiteral("At least two included, successfully registered frames are required");
+    }
+    else if (!hasOutput)
+    {
+        alignWhyNot = QStringLiteral("Choose an output directory to align into");
+    }
+    offerRun(ui.alignButton, editable && current && included >= 2 && hasOutput, alignWhyNot);
     if (QPushButton* reset = ui.buttonBox->button(QDialogButtonBox::Reset))
     {
         reset->setEnabled(editable);
@@ -2199,14 +2250,35 @@ void ImageRegistrationProcess::resetSettings()
     on_registrationMethodChanged();
 }
 
+bool ImageRegistrationProcess::triggerPrimaryAction()
+{
+    if (runState().running())
+    {
+        return false;
+    }
+    // Align is the next act once the registration is current; until then, and where Align is not offered, Register.
+    if (registrationIsCurrent() && an::ui::processes::pressWhenOffered(m_impl->ui.alignButton))
+    {
+        return true;
+    }
+    return an::ui::processes::pressWhenOffered(m_impl->ui.registerButton);
+}
+
+bool ImageRegistrationProcess::cancelRun()
+{
+    if (!m_impl->running)
+    {
+        return false;
+    }
+    m_impl->run.requestCancel();
+    return true;
+}
+
 void ImageRegistrationProcess::closeEvent(QCloseEvent* evt)
 {
     // Everything the window started stops with the window's token, requested as the base closes, and lands on a window
     // that is gone; nothing is waited for.
-    if (m_impl->progress)
-    {
-        m_impl->progress->requestCancel();
-    }
+    m_impl->run.requestCancel();
     TopLevelProcessBaseControl::closeEvent(evt);
 }
 

@@ -7,6 +7,8 @@
 
 #include <QPainter>
 
+#include "theme/AnDesignTokens.h"
+#include "theme/NightImage.h"
 #include "widgets/ImageViewWidget.h"
 
 namespace an::ui
@@ -15,6 +17,7 @@ namespace an::ui
 void ComparisonDisplayModule::setOverlayImage(const QImage& image)
 {
     m_overlayImage = image;
+    m_overlayNight.setPicture(image);
     requestUpdate();
 }
 
@@ -26,6 +29,7 @@ void ComparisonDisplayModule::clearOverlayImage()
     }
 
     m_overlayImage = QImage();
+    m_overlayNight.clear();
     requestUpdate();
 }
 
@@ -58,9 +62,17 @@ void ComparisonDisplayModule::onDraw(QPainter& painter)
         return;
     }
 
+    // Under Night the overlay's Night form, made off the GUI thread: nothing until it is, and the view painted again
+    // then.
+    ImageViewWidget* const view = m_ViewWidget;
+    const QImage overlay = m_overlayNight.shown(view, [view]() { view->update(); });
+    if (overlay.isNull())
+    {
+        return;
+    }
     painter.save();
     painter.setOpacity(m_overlayOpacity);
-    painter.drawImage(targetRect, m_overlayImage);
+    painter.drawImage(targetRect, overlay);
     painter.restore();
 }
 

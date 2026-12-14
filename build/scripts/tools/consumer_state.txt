@@ -236,6 +236,14 @@ state src/AfterNightControls/theme/AnDesignTokens.cpp g_themePreference
     synchronization  an atomic
     reason           The user's light, dark or system preference, which decides g_isDarkTheme.
 
+state src/AfterNightControls/theme/AnimationUtils.cpp g_animationsEnabled
+    scope            anonymous namespace
+    category         theme-service
+    owner            the Interface settings, at start and when the user changes them
+    lifetime         the whole process
+    synchronization  an atomic
+    reason           Every widget that animates asks whether the interface animates, in whichever library it lives.
+
 state src/AfterNightControls/theme/AnDesignTokens.cpp g_materialBackdropMode
     scope            anonymous namespace
     category         theme-service
@@ -267,6 +275,38 @@ state src/AfterNightControls/theme/AnDesignTokens.cpp g_themeSurfaceTintFamily
     lifetime         the whole process
     synchronization  an atomic
     reason           The surface tint family the token resolution applies.
+
+state src/AfterNightControls/theme/AnDesignTokens.cpp g_themeTintStrength
+    scope            anonymous namespace
+    category         theme-service
+    owner            the theme manager
+    lifetime         the whole process
+    synchronization  an atomic
+    reason           How much of the surface tint the Observatory profile's resolution blends in.
+
+state src/AfterNightControls/theme/AnDesignTokens.cpp g_themeDensity
+    scope            anonymous namespace
+    category         theme-service
+    owner            the theme manager
+    lifetime         the whole process
+    synchronization  an atomic
+    reason           The density the Observatory profile's resolution sizes the interface by.
+
+state src/AfterNightControls/theme/AnDesignTokens.cpp g_styleProfile
+    scope            anonymous namespace
+    category         theme-service
+    owner            the application's style step, once, before the first widget; the suites' scoped profile
+    lifetime         the whole process
+    synchronization  an atomic, written before any widget exists and read by every resolution
+    reason           The style profile the token resolution resolves under, which the started shell names.
+
+state src/AfterNightControls/theme/AnDesignTokens.cpp g_nightMode
+    scope            anonymous namespace
+    category         theme-service
+    owner            the Interface page's Night switch and the start, which reads whether to start in Night
+    lifetime         the whole process
+    synchronization  an atomic
+    reason           Whether Night is set: the Observatory profile's resolution maps every colour to red while it is.
 
 state src/AfterNightControls/theme/AnDesignTokens.cpp g_nativeBackdropSupported
     scope            anonymous namespace
@@ -303,6 +343,15 @@ state src/AfterNightControls/theme/AnDesignTokens.cpp g_resolvedTokenSnapshotHis
     synchronization  it is the lock
     reason           Orders publications of new snapshots.
 
+state src/AfterNightControls/theme/NightImage.cpp images
+    scope            nightImages
+    category         theme-service
+    owner            made at the first ask for a Night picture; left to the end of the process
+    lifetime         from the first ask for a Night picture to the end of the process
+    synchronization  its own mutex orders the kept forms and the waiters; the pass counters are atomics
+    reason           The Night forms of the pictures shown, made once each on the thread pool and kept while Night is,
+                     so a picture is never mapped on the GUI thread nor twice; Night switched off lets them go.
+
 state src/AfterNightControls/theme/AnProxyStyle.cpp g_installedStyle
     scope            anonymous namespace
     category         theme-service
@@ -310,6 +359,16 @@ state src/AfterNightControls/theme/AnProxyStyle.cpp g_installedStyle
     lifetime         while the application style is installed
     synchronization  GUI thread: styles are created, installed and destroyed there
     reason           Controls that paint outside the style's own calls reach the installed style.
+
+state src/AfterNightControls/theme/Elevation.cpp images
+    scope            shadowImages
+    category         theme-service
+    owner            made at the first ask for a raised part's shadow; left to the end of the process
+    lifetime         from the first shadow painted to the end of the process
+    synchronization  its own mutex orders the kept images; the render counter is an atomic
+    reason           A raised part's shadow is a nine-patch rendered once per corner radius, device pixel ratio and
+                     colour and kept, so a menu or a tooltip of any size draws nine images and blurs nothing; a theme
+                     change lets them go.
 
 state src/AfterNightControls/theme/KddwProxyStyle.cpp g_installedKddwStyle
     scope            anonymous namespace
@@ -440,15 +499,6 @@ state src/AfterNightControls/controls/PixelMathEditControl.cpp m_formats_allowed
 
 # ---- UI state kept between uses of a view.
 
-state src/AfterNightApp/app/AfterNightApp.cpp cleanupMissingStoredProcessIdsOnNextRefresh
-    scope            anonymous namespace
-    category         ui-state
-    owner            the application's menu refresh sets and consumes it
-    lifetime         the whole process
-    synchronization  GUI thread
-    reason           Defers pruning stored process identifiers until the next menu refresh, once every registry
-                     source has reported.
-
 state src/AfterNightControls/app/ExtensionEnvironmentManager.cpp g_environmentPreparations
     scope            an::ui::extensions (anonymous namespace)
     category         ui-state
@@ -470,6 +520,31 @@ state src/AfterNightControls/controls/settings/ExtensionStatusPage.cpp cache
     synchronization  GUI thread: the discovery result arrives through a QFutureWatcher
     reason           Discovering installed extensions reads every package from disk; reopening the settings page
                      shows the last result while a fresh one is computed.
+
+state src/AfterNightControls/controls/ImageHistoryIndex.cpp registry
+    scope            closingHistories
+    category         ui-state
+    owner            the first history that is given a project's folder, or the first that is asked about one; each
+                     history enters the directory it keeps its steps in and removes it when its last write there has
+                     landed, and a worker that compacts a history enters and removes the directory it holds
+    lifetime         from first use to process exit
+    synchronization  its own mutex orders every read and write of the directories; whoever waits for one sleeps on
+                     the condition variable beside it, which every history that finishes notifies
+    reason           One history keeps a directory at a time, so a second view of a file never reads, sweeps or
+                     writes the first view's steps; and a view that closes inside a project lets its history's writes
+                     finish behind it, on a worker, so the same image opened again must read what that history left
+                     only once it has. Nothing else connects the histories of two views.
+
+state src/AfterNightControls/controls/ProcessLaunchScope.cpp g_innermost
+    scope            an::ui (anonymous namespace)
+    category         ui-state
+    owner            each ProcessLaunchScope makes itself the innermost as it is made and puts back the one it was made
+                     inside as it ends
+    lifetime         the whole process; it names a scope only while a launch runs
+    synchronization  GUI thread: launches run there, and process windows are made there
+    reason           A process's entry point makes and shows its window and hands nothing back, so the launcher names
+                     the launch's descriptor here and the window reads it as it is made: which descriptor it belongs
+                     to, its guide page, its surface and its column width.
 
 state src/AfterNightControls/widgets/SubStageIndicatorWidget.cpp empty
     scope            SubStageIndicatorWidget::getSubStageStats
@@ -545,6 +620,17 @@ state src/AfterNightProcesses/processes/ImageIntegration/widgets/FrameQualityDas
     synchronization  GUI thread
     reason           Keeps the user's sort order when the dashboard is rebuilt.
 
+state src/AfterNightShellCore/views/DockHooks.cpp state
+    scope            dispatcher
+    category         ui-state
+    owner            the first call to DockHooks, which the application's core makes as it is made; each subscription
+                     joins it and leaves it as the subscription goes
+    lifetime         from first use to process exit
+    synchronization  GUI thread: the dock library asks its hooks there, and subscriptions are made and dropped there
+    reason           The dock library's three hooks are plain functions, one each for the whole process, that capture
+                     nothing: the dispatcher installed as them finds its subscribers, and what the drag it last allowed
+                     named, here. It also keeps that the library was configured, which the library takes only once.
+
 # ---- Identity.
 
 state src/AfterNightProcesses/processes/ImageIntegration/core/DatabaseUtils.h counter
@@ -575,24 +661,6 @@ state src/AfterNightControls/session/ImageDocument.cpp counter
                      from one document can never be taken for another's, whatever the cache that keeps it.
 
 # ---- Application seats: the main window and the context the Qt layers reach the application through.
-
-state src/AfterNightApp/app/AfterNightApp.h m_Instance
-    scope            AfterNightApp
-    category         application-seat
-    owner            AfterNightApp::getInstance() creates the main window on first call; destroyInstance() deletes it
-    lifetime         from the first call in main to the window's destruction before QApplication's
-    synchronization  GUI thread
-    reason           The main window's one owner, reached through getInstance() and instanceOrNull(). It holds no
-                     engine image, context or session: main.cpp's ApplicationSession owns the session, and the
-                     application context lends it.
-
-state src/AfterNightApp/app/AfterNightApp.cpp m_Instance
-    scope            AfterNightApp
-    category         application-seat
-    owner            AfterNightApp::getInstance() creates the main window on first call; destroyInstance() deletes it
-    lifetime         from the first call in main to the window's destruction before QApplication's
-    synchronization  GUI thread
-    reason           The storage behind the declaration above.
 
 state src/AfterNightControls/controls/IAppContext.cpp g_app_context
     scope            anonymous namespace

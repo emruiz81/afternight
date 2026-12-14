@@ -17,6 +17,7 @@
 #include <QDir>
 #include <QFileInfo>
 #include <QGuiApplication>
+#include <QKeyEvent>
 #include <QLabel>
 #include <QPalette>
 #include <QScrollBar>
@@ -536,6 +537,7 @@ void LogViewerControl::initialize()
 
     // Create the toolbar
     auto tb = new QToolBar();
+    m_ToolBar = tb;
 
     tb->setAutoFillBackground(true);
 
@@ -588,11 +590,17 @@ void LogViewerControl::initialize()
 
     tb->addSeparator();
 
+    // The console's own keys act while the focus is in it - a page of the window may answer the same key, as Home's
+    // search answers Ctrl+F - and, there, before the window's shortcuts.
     m_SearchAction = tb->addAction(iconFor("search"), "Search...", this, &LogViewerControl::search);
     m_SearchAction->setShortcut(QKeySequence(Qt::CTRL | Qt::Key_F));
+    m_SearchAction->setShortcutContext(Qt::WidgetWithChildrenShortcut);
+    addAction(m_SearchAction);
 
-    auto actionSave = tb->addAction(iconFor("file_save"), "Export visible session text", this, &LogViewerControl::save);
-    actionSave->setShortcut(QKeySequence(Qt::CTRL | Qt::Key_S));
+    m_SaveAction = tb->addAction(iconFor("file_save"), "Export visible session text", this, &LogViewerControl::save);
+    m_SaveAction->setShortcut(QKeySequence(Qt::CTRL | Qt::Key_S));
+    m_SaveAction->setShortcutContext(Qt::WidgetWithChildrenShortcut);
+    addAction(m_SaveAction);
 
     m_TextEdit = new QPlainTextEdit(this);
 
@@ -788,6 +796,16 @@ void LogViewerControl::endBatchUpdate()
 {
     m_updatingSettings = false;
     updateSettings();
+}
+
+QToolBar* LogViewerControl::toolBar() const noexcept
+{
+    return m_ToolBar;
+}
+
+QAction* LogViewerControl::searchAction() const noexcept
+{
+    return m_SearchAction;
 }
 
 void LogViewerControl::setMaxLines(const int maxLines)
@@ -1228,6 +1246,42 @@ void LogViewerControl::settings()
     m_LogViewerSettingsControl->show();
 }
 
+QAction* LogViewerControl::ownActionFor(const QKeyEvent& key) const
+{
+    const QKeySequence pressed(key.keyCombination());
+    for (QAction* const own : {m_SearchAction, m_SaveAction})
+    {
+        if (own != nullptr && own->isEnabled() && own->shortcut() == pressed)
+        {
+            return own;
+        }
+    }
+    return nullptr;
+}
+
+bool LogViewerControl::event(QEvent* event)
+{
+    // A key of the console's own, pressed with the focus in it, is the console's: the window's shortcuts do not take
+    // it, and the press comes to the console.
+    if (event->type() == QEvent::ShortcutOverride && ownActionFor(*static_cast<QKeyEvent*>(event)) != nullptr)
+    {
+        event->accept();
+        return true;
+    }
+    return DockableControl::event(event);
+}
+
+void LogViewerControl::keyPressEvent(QKeyEvent* event)
+{
+    if (QAction* const own = ownActionFor(*event))
+    {
+        own->trigger();
+        event->accept();
+        return;
+    }
+    DockableControl::keyPressEvent(event);
+}
+
 void LogViewerControl::search()
 {
     m_SearchAction->setEnabled(false);
@@ -1298,6 +1352,18 @@ void LogViewerControl::closeEvent(QCloseEvent* event)
     }
 
     QWidget::closeEvent(event);
+}
+
+void LogViewerControl::showEvent(QShowEvent* event)
+{
+    DockableControl::showEvent(event);
+    // The level may have changed in Settings while the console was out of sight.
+    refreshFileLogReadout();
+}
+
+void LogViewerControl::refreshFileLogReadout()
+{
+    updateFileLogLevelIndicator();
 }
 
 void LogViewerControl::updateSettings()

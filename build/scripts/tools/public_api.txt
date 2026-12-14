@@ -1,4 +1,4 @@
-version 1.6.2 3
+version 4.1.0 8
 joining 2
 api engine Algorithms/Astrometry/AstrometryHints.h an [[nodiscard]] AFTERNIGHTENGINE_API OpticalHints readOpticalHints(std::span<const CodecCard> cards) noexcept
 api engine Algorithms/Astrometry/AstrometryHints.h an [[nodiscard]] AFTERNIGHTENGINE_API PointingKeywords pointingCardKeywords(PointingCards cards) noexcept
@@ -943,6 +943,7 @@ api engine Algorithms/Stacking/StackExecutor.h an::ResidentStackFrameSource [[no
 api engine Algorithms/Stacking/StackExecutor.h an::ResidentStackFrameSource [[nodiscard]] AFTERNIGHTENGINE_API std::uint32_t frameCount() const noexcept
 api engine Algorithms/Stacking/StackExecutor.h an::ResidentStackFrameSource [[nodiscard]] static AFTERNIGHTENGINE_API Result<ResidentStackFrameSource> create(std::span<const StackSourceBand> frames, StackSourceAccess access = StackSourceAccess::WholeFrame)
 api engine Algorithms/Stacking/StackExecutor.h an::ResidentStackFrameSource public: AFTERNIGHTENGINE_API ~ResidentStackFrameSource() override
+api engine Algorithms/Stacking/StackExecutor.h an::StackOutputSink public: virtual AFTERNIGHTENGINE_API ~StackOutputSink()
 api engine Algorithms/Stacking/StackFrameSource.h an [[nodiscard]] AFTERNIGHTENGINE_API const char* stackSourceAccessName(StackSourceAccess access) noexcept
 api engine Algorithms/Stacking/StackFrameWeighting.h an [[nodiscard]] AFTERNIGHTENGINE_API Result<StackFrameWeightingResult> computeStackFrameWeights(const ExecutionContext& execution, const StackModel& model, std::span<const StackFrameMeasurement> measurements, std::span<double> frameWeights)
 api engine Algorithms/Stacking/StackFrameWeighting.h an [[nodiscard]] AFTERNIGHTENGINE_API Status checkStackFrameWeights(const StackModel& model, const StackFrameWeights& weights)
@@ -1345,8 +1346,8 @@ api engine IO/SerSequence.h an [[nodiscard]] AFTERNIGHTENGINE_API Result<FrameSi
 api engine IO/SerSequence.h an [[nodiscard]] AFTERNIGHTENGINE_API Result<FrameSource> createSerSource(const EngineContext& engine, const ExecutionContext& execution, std::string_view path, const SerSourceOptions& options)
 api engine IO/SerSequence.h an [[nodiscard]] AFTERNIGHTENGINE_API Result<SerContainer> inspectSerContainer(std::span<const std::byte> header, std::uint64_t fileBytes, const SerSourceOptions& options, const EngineLimits& limits)
 api engine IO/SerSequence.h an [[nodiscard]] AFTERNIGHTENGINE_API Result<SerFileInfo> inspectSerFile(const EngineContext& engine, const ExecutionContext& execution, std::string_view path, const SerSourceOptions& options)
-api engine IO/StarProfileFile.h an [[nodiscard]] AFTERNIGHTENGINE_API Result<StarProfileFile> readStarProfileFile(const ExecutionContext& execution, std::string_view path, const StarProfileReadLimits& limits = {})
-api engine IO/StarProfileFile.h an [[nodiscard]] AFTERNIGHTENGINE_API Result<StarProfileWriteReport> writeStarProfileFile(const EngineContext& engine, const ExecutionContext& execution, const StarProfileWriteRequest& request, const StarProfileFile& profile)
+api engine IO/StarProfileFile.h an [[nodiscard]] AFTERNIGHTENGINE_API Result<StarProfileDocument> readStarProfileFile(const ExecutionContext& execution, std::string_view path, const StarProfileReadLimits& limits = {})
+api engine IO/StarProfileFile.h an [[nodiscard]] AFTERNIGHTENGINE_API Result<StarProfileWriteReport> writeStarProfileFile(const EngineContext& engine, const ExecutionContext& execution, const StarProfileWriteRequest& request, const StarProfileDocument& profile)
 api engine IO/TiffCodec.h an [[nodiscard]] AFTERNIGHTENGINE_API Result<std::shared_ptr<const ImageCodec>> createTiffCodec()
 api engine IO/XisfCodec.h an [[nodiscard]] AFTERNIGHTENGINE_API Result<bool> supportsBoundedXisfRegionDecode(const EngineContext& engine, const ExecutionContext& execution, std::string_view path, const XisfCodecOptions& options = {})
 api engine IO/XisfCodec.h an [[nodiscard]] AFTERNIGHTENGINE_API Result<std::shared_ptr<const ImageCodec>> createXisfCodec()
@@ -1562,9 +1563,8 @@ api engine Interop/GslAdapter.h an [[nodiscard]] AFTERNIGHTENGINE_API std::optio
 api engine Interop/OpenCvAdapter.h an [[nodiscard]] AFTERNIGHTENGINE_API BridgeRefusal adoptOpenCvMatCheck(const OpenCvMatDescription& description, const ExternalBufferContract& contract, const OpenCvTypeLayout& typeLayout) noexcept
 api engine Interop/OpenCvAdapter.h an [[nodiscard]] AFTERNIGHTENGINE_API std::optional<ImageLayout> openCvMatLayout(const OpenCvMatDescription& description, const OpenCvTypeLayout& typeLayout, const EngineLimits& limits) noexcept
 api engine Interop/OpenCvAdapter.h an [[nodiscard]] AFTERNIGHTENGINE_API std::optional<SampleType> openCvMatSampleType(const OpenCvMatDescription& description, const OpenCvTypeLayout& typeLayout) noexcept
-api engine Interop/StarProfileDocument.h an [[nodiscard]] AFTERNIGHTENGINE_API Result<StarProfileFile> parseStarProfileDocument(std::string_view text, const StarProfileReadLimits& limits = {})
-api engine Interop/StarProfileDocument.h an [[nodiscard]] AFTERNIGHTENGINE_API Result<std::string> writeStarProfileDocument(const StarProfileFile& profile, const StarProfileReadLimits& limits = {})
-api engine Interop/StarProfileDocument.h an [[nodiscard]] AFTERNIGHTENGINE_API Status sortStarProfileV1(std::vector<StarProfileV1Star>& stars, StarProfileV1SortKey key, StarProfileSortDirection direction = StarProfileSortDirection::Descending)
+api engine Interop/StarProfileDocument.h an [[nodiscard]] AFTERNIGHTENGINE_API Result<StarProfileDocument> parseStarProfileDocument(std::string_view text, const StarProfileReadLimits& limits = {})
+api engine Interop/StarProfileDocument.h an [[nodiscard]] AFTERNIGHTENGINE_API Result<std::string> writeStarProfileDocument(const StarProfileDocument& profile, const StarProfileReadLimits& limits = {})
 api engine Runtime/BackendDispatch.h an [[nodiscard]] AFTERNIGHTENGINE_API InstructionSet instructionSetOfDispatchedCode(const ExecutionContext& execution) noexcept
 api engine Runtime/BackendDispatch.h an [[nodiscard]] AFTERNIGHTENGINE_API Result<BackendSelection> selectBackend(const ExecutionContext& execution)
 api engine Runtime/BackendDispatch.h an [[nodiscard]] AFTERNIGHTENGINE_API bool instructionSetIsCompiledIn(InstructionSet instructionSet) noexcept
@@ -1646,21 +1646,6 @@ api engine Runtime/TaskScheduler.h an [[nodiscard]] AFTERNIGHTENGINE_API std::ui
 api engine Runtime/TaskScheduler.h an [[nodiscard]] AFTERNIGHTENGINE_API std::uint64_t chooseGrainSize(std::uint64_t itemCount, const TaskCost& cost, std::uint32_t concurrency) noexcept
 api engine Runtime/TaskScheduler.h an [[nodiscard]] AFTERNIGHTENGINE_API std::uint64_t deterministicChunkCount(std::uint64_t itemCount, const TaskCost& cost) noexcept
 api engine Runtime/TraceSink.h an [[nodiscard]] AFTERNIGHTENGINE_API const char* traceEventKindName(TraceEventKind kind) noexcept
-api gmic-adapter GmicAdapterCapabilities.h an [[nodiscard]] AFTERNIGHTENGINEGMICADAPTER_API GmicAdapterCapabilities gmicAdapterCapabilities() noexcept
-api gmic-adapter GmicAdapterCapabilities.h an [[nodiscard]] AFTERNIGHTENGINEGMICADAPTER_API GmicAdapterReason gmicAdapterReason(const Status& status) noexcept
-api gmic-adapter GmicAdapterCapabilities.h an [[nodiscard]] AFTERNIGHTENGINEGMICADAPTER_API const char* gmicAdapterReasonName(GmicAdapterReason reason) noexcept
-api gmic-adapter GmicAdapterCapabilities.h an [[nodiscard]] AFTERNIGHTENGINEGMICADAPTER_API const char* gmicAdapterStateName(GmicAdapterState state) noexcept
-api gmic-adapter GmicImageBridge.h an [[nodiscard]] AFTERNIGHTENGINEGMICADAPTER_API std::optional<ImageLayout> gmicResultLayout(const GmicImageDescription& description, const EngineLimits& limits) noexcept
-api gmic-adapter GmicRuntimeAdapter.h an::GmicRuntimeAdapter AFTERNIGHTENGINEGMICADAPTER_API GmicRuntimeAdapter& operator=(GmicRuntimeAdapter&& other) noexcept
-api gmic-adapter GmicRuntimeAdapter.h an::GmicRuntimeAdapter AFTERNIGHTENGINEGMICADAPTER_API ~GmicRuntimeAdapter()
-api gmic-adapter GmicRuntimeAdapter.h an::GmicRuntimeAdapter [[nodiscard]] AFTERNIGHTENGINEGMICADAPTER_API GmicAdapterCapabilities capabilities() const noexcept
-api gmic-adapter GmicRuntimeAdapter.h an::GmicRuntimeAdapter [[nodiscard]] AFTERNIGHTENGINEGMICADAPTER_API GmicCallCounters counters() const noexcept
-api gmic-adapter GmicRuntimeAdapter.h an::GmicRuntimeAdapter [[nodiscard]] AFTERNIGHTENGINEGMICADAPTER_API Result<RawFrame> run(const ExecutionContext& execution, const GmicImageCall& call)
-api gmic-adapter GmicRuntimeAdapter.h an::GmicRuntimeAdapter [[nodiscard]] AFTERNIGHTENGINEGMICADAPTER_API Status execute(const ExecutionContext& execution, std::string_view command)
-api gmic-adapter GmicRuntimeAdapter.h an::GmicRuntimeAdapter [[nodiscard]] AFTERNIGHTENGINEGMICADAPTER_API Status shutdown()
-api gmic-adapter GmicRuntimeAdapter.h an::GmicRuntimeAdapter [[nodiscard]] AFTERNIGHTENGINEGMICADAPTER_API std::uint64_t callsInFlight() const noexcept
-api gmic-adapter GmicRuntimeAdapter.h an::GmicRuntimeAdapter [[nodiscard]] AFTERNIGHTENGINEGMICADAPTER_API std::uint64_t engineContextId() const noexcept
-api gmic-adapter GmicRuntimeAdapter.h an::GmicRuntimeAdapter [[nodiscard]] static AFTERNIGHTENGINEGMICADAPTER_API Result<GmicRuntimeAdapter> create(const EngineContext& engine, const GmicRuntimeOptions& options)
 api python-adapter PythonAdapterCapabilities.h an [[nodiscard]] AFTERNIGHTENGINEPYTHONADAPTER_API PythonAdapterCapabilities pythonAdapterCapabilities() noexcept
 api python-adapter PythonAdapterCapabilities.h an [[nodiscard]] AFTERNIGHTENGINEPYTHONADAPTER_API PythonAdapterReason pythonAdapterReason(const Status& status) noexcept
 api python-adapter PythonAdapterCapabilities.h an [[nodiscard]] AFTERNIGHTENGINEPYTHONADAPTER_API const char* pythonAdapterReasonName(PythonAdapterReason reason) noexcept
@@ -1854,7 +1839,7 @@ enum engine Algorithms/Registration/RegistrationTransform.h an::RegistrationInve
 enum engine Algorithms/Registration/RegistrationTransform.h an::RegistrationTransformKind Similarity=0u Affine Projective Polynomial2 Polynomial3 Polynomial4
 enum engine Algorithms/Spatial/DrawingPrimitives.h an::BrushTipShape Round=0u Square=1u
 enum engine Algorithms/Spatial/Gaussian.h an::GaussianMethod SeparableTaps=0u RepeatedBox=1u
-enum engine Algorithms/Spatial/GeneralFilter.h an::DetailFilterMethod HighPass=0u UnsharpMask=1u
+enum engine Algorithms/Spatial/GeneralFilter.h an::DetailFilterMethod HighPass=0u UnsharpMask=1u AsymmetricUnsharpMask=2u
 enum engine Algorithms/Spatial/GeneralFilter.h an::MorphologyOperation Erode=0u Dilate=1u Open=2u Close=3u Gradient=4u TopHat=5u BlackHat=6u HitMiss=7u
 enum engine Algorithms/Spatial/GeneralFilter.h an::MorphologyShape Rectangle=0u Ellipse=1u Diamond=2u Cross=3u DiagonalCross=4u Custom=5u
 enum engine Algorithms/Spatial/OrderFilter.h an::OrderFilterMethod Automatic=0u SelectionKernel=1u SortingNetwork=2u
@@ -1928,6 +1913,7 @@ enum engine Core/Version.h an::EngineCompatibility Compatible VersionMismatch Ab
 enum engine IO/AviSequence.h an::AviMosaicPolicy Refuse WriteSamplesAsMono
 enum engine IO/CodecError.h an::CodecFailure UnknownFormat Unavailable UnsupportedOperation UnsupportedRepresentation InvalidCapabilities DuplicateFormat DescriptorMismatch UnsafeLifetime ForeignAllocation InvalidMetadata MetadataUnreadable PayloadUnreadable CallbackFailure InvalidIdentity PendingConflict DestinationUnavailable ShortWrite FlushFailure PublishFailure ExistingDestination
 enum engine IO/CodecFormat.h an::CodecFormat Unknown Fits Xisf Raw Png Jpeg Tiff Dump
+enum engine IO/CodecFormat.h an::OutputHeaderProlog Specified Blank
 enum engine IO/CodecMetadataPolicy.h an::CardDisposition Written ForeignNamespace StructuralKeyword IdentityKeyword NotInAllowlist UnsupportedDestination
 enum engine IO/CodecMetadataProjection.h an::FrameType Unknown Light Dark Flat Bias
 enum engine IO/CodecRequests.h an::CodecProbeDisposition DecodeRequired PayloadValidatedWithoutDecode
@@ -2029,9 +2015,6 @@ enum engine Interop/FftwAdapter.h an::FftwPrecision Single Double
 enum engine Interop/GslAdapter.h an::GslPrecision Single Double
 enum engine Interop/OpenCvAdapter.h an::OpenCvDepth Unsigned8=0 Signed8=1 Unsigned16=2 Signed16=3 Signed32=4 Float32=5 Float64=6
 enum engine Interop/StarProfileDocument.h an::PersistedPsfModel Gaussian=0u MoffatFreeBeta=1u MoffatFixedBeta=2u
-enum engine Interop/StarProfileDocument.h an::StarProfileGeneration Version1=0u Version2=1u
-enum engine Interop/StarProfileDocument.h an::StarProfileSortDirection Ascending=0u Descending=1u
-enum engine Interop/StarProfileDocument.h an::StarProfileV1SortKey Intensity=0u Percentage DeltaRadius Quality MeanRadius Radius PositionX PositionY LargeMajorAxis SmallMajorAxis LargeMinorAxis SmallMinorAxis MajorAxisAngle
 enum engine Runtime/CpuCapabilities.h an::InstructionSet Automatic=0 Scalar Sse2 Sse42 Avx Avx2 Avx512Skylake Neon
 enum engine Runtime/DeviceError.h an::DeviceFailure InvalidCapabilities DeviceShutDown DeviceInUse InvalidDescriptor ResidencyNotOffered ResourceTooLarge ResourceReleased ForeignDevice NotHostAddressable NotDeviceReachable ResourceMapped PendingUse UndeclaredDependency KernelNotSupported InvalidKernel BindingMismatch BindingAliased TransferOutOfRange TransferOverlap EmptySubmission SubmissionTooLarge InvalidDependency DependencyFailed WorkAbandoned IncompleteReport UnproducedBuffer UnusedBuffer BackendFailure
 enum engine Runtime/DeviceEvent.h an::DeviceWorkPhase Waiting Queued Running Finished
@@ -2042,11 +2025,6 @@ enum engine Runtime/ExecutionPolicy.h an::BackendFallback Allowed Forbidden
 enum engine Runtime/ExecutionPolicy.h an::ComputeBackend Automatic Reference Cpu Gpu
 enum engine Runtime/ExecutionPolicy.h an::ReductionDeterminism DecisionFeeding All
 enum engine Runtime/TraceSink.h an::TraceEventKind Instant SpanBegin SpanEnd Counter
-enum gmic-adapter GmicAdapterCapabilities.h an::GmicAdapterReason None LibraryNotCompiledIn LibraryProbeFailed OptionsRejected AdapterShutDown CallInFlight CommandEmpty CommandFailed Interrupted BufferBridgeRefused SourceNotShareable ResultMissing ResultImageCountUnexpected ResultGeometryRejected ResultFormatUnexpected ResultNameOverflowed CallThreadNotStarted
-enum gmic-adapter GmicAdapterCapabilities.h an::GmicAdapterState Absent Available Loaded FailedToLoad
-enum gmic-adapter GmicImageBridge.h an::GmicPixelFormat Float32=0 UInt8=1
-enum gmic-adapter GmicRuntimeAdapter.h an::GmicCancellationPolicy AtBoundary DuringCall
-enum gmic-adapter GmicRuntimeAdapter.h an::GmicSourceSharing Copy Share
 enum python-adapter PythonAdapterCapabilities.h an::PythonAdapterReason None RuntimeNotCompiledIn ForeignInterpreterActive AdapterAlreadyActive InterpreterStartupFailed InterpreterConfigurationRejected AdapterShutDown CallInFlight PythonExceptionRaised PythonInterrupted ModuleNotFound AttributeNotFound NotCallable BufferBridgeRefused BufferPermissionMismatch UnexpectedResult
 enum python-adapter PythonAdapterCapabilities.h an::PythonAdapterState Absent Available Loaded FailedToLoad
 enum python-adapter PythonBufferBridge.h an::PythonBufferFormat UInt8 Int8 UInt16 Int16 UInt32 Int32 Float32 Float64
@@ -2166,7 +2144,7 @@ header engine Algorithms/Registration/RegistrationTransform.h 164726eb14919e02
 header engine Algorithms/Spatial/Convolution.h fd917374ac779766
 header engine Algorithms/Spatial/DrawingPrimitives.h 31a612e87f88c1e5
 header engine Algorithms/Spatial/Gaussian.h 7470cc8f3d0f3c89
-header engine Algorithms/Spatial/GeneralFilter.h 12e2097ee111f23e
+header engine Algorithms/Spatial/GeneralFilter.h f6dd810eeb263c9c
 header engine Algorithms/Spatial/OrderFilter.h fa1021395b5ef2a2
 header engine Algorithms/Spatial/SpatialFilter.h 9e2e8a078433eda9
 header engine Algorithms/Spectrophotometry/AperturePhotometry.h d24d480ce4684ca8
@@ -2183,7 +2161,7 @@ header engine Algorithms/Stacking/PhotometricWeighting.h eca53f79f5f5965d
 header engine Algorithms/Stacking/StackAccumulatorRules.h 21d24437552cb7e6
 header engine Algorithms/Stacking/StackAccumulators.h 8b57115ae3fb5d35
 header engine Algorithms/Stacking/StackCombination.h 3491a2ac63437260
-header engine Algorithms/Stacking/StackExecutor.h 70268df8c7cbe773
+header engine Algorithms/Stacking/StackExecutor.h 7a288b05c52cd7f2
 header engine Algorithms/Stacking/StackFrameSource.h 4c9fb4ed688d48f6
 header engine Algorithms/Stacking/StackFrameWeighting.h 732ac2a7bfd32c30
 header engine Algorithms/Stacking/StackMemoryRules.h 1d6e5db3537a3bab
@@ -2232,17 +2210,17 @@ header engine Core/ImageLayout.h 19a9142333de7498
 header engine Core/LibraryInfo.h 1bfecceb973c07f1
 header engine Core/Result.h e0327ad962e10e4b
 header engine Core/Status.h a843439f21221219
-header engine Core/Version.h 14aab003d44dd267
+header engine Core/Version.h bfa9eed7adbb369d
 header engine IO/ArtifactIdentity.h 66c96b929d36b24e
 header engine IO/AviSequence.h 595917f483188e5e
 header engine IO/CodecCapabilities.h daadf4c45a2db525
 header engine IO/CodecError.h 848128438f856d71
-header engine IO/CodecFormat.h 4033c09fefb2375f
+header engine IO/CodecFormat.h b8568f4ce0c20b1c
 header engine IO/CodecIO.h 514a08edb4307adf
 header engine IO/CodecMetadataPolicy.h 2a45022e505af9ec
 header engine IO/CodecMetadataProjection.h 9bd2b3d64f590c12
 header engine IO/CodecRegistry.h 3b67c499d68d5934
-header engine IO/CodecRequests.h a723d554ba1952bf
+header engine IO/CodecRequests.h 88b21ee8691bebec
 header engine IO/CombinedMetadata.h ad72cb9edfbef51f
 header engine IO/DummySource.h d6644b14557dfb5d
 header engine IO/DumpCodec.h e447c3e1ca941ce4
@@ -2264,7 +2242,7 @@ header engine IO/ImageListSource.h f7246e673c267869
 header engine IO/ImageSnapshot.h f6bc39dc900fb076
 header engine IO/JpegCodec.h 3b2003b4db62a667
 header engine IO/ObservationCards.h 8e3cb5d90e7852ea
-header engine IO/OutputTransaction.h 9da0878a3b8c1a20
+header engine IO/OutputTransaction.h 8421b483f9806440
 header engine IO/PendingOutput.h ce052043493b0706
 header engine IO/PngCodec.h 5ca9775c8d95e475
 header engine IO/ProcessingStateCards.h ab316f063bcb6427
@@ -2276,7 +2254,7 @@ header engine IO/SequenceFrame.h 73b38afdf098643e
 header engine IO/SequenceOutput.h 2d5bfe797856ce37
 header engine IO/SequenceSelection.h 9ccb15aaaa239ecc
 header engine IO/SerSequence.h 8429079f7e9a4ccc
-header engine IO/StarProfileFile.h 499afd476ad0422f
+header engine IO/StarProfileFile.h dac7272f41c1e947
 header engine IO/TiffCodec.h 602e38f9bc48f798
 header engine IO/XisfCodec.h 098dc04da9b89dbf
 header engine Image/AcquisitionMetadata.h 275a3b5c2083a474
@@ -2306,7 +2284,7 @@ header engine Image/RawCameraMetadata.h dcc120f281fded75
 header engine Image/RawFrame.h 1b30bca8fae7438c
 header engine Image/RawSampleFormat.h 69993790cceeb295
 header engine Image/SampleBuffer.h 29a0d9518f638d62
-header engine Image/SampleConversion.h 9852dcef1e5f9b8f
+header engine Image/SampleConversion.h 973bbb3d89ca8a2c
 header engine Image/SampleTraits.h 681dca658fad91b5
 header engine Image/SampleType.h 52337cbdba30576d
 header engine Image/SkyCoordinate.h 63924fff2c2d111b
@@ -2318,7 +2296,7 @@ header engine Interop/ExternalBuffer.h 7c7032b2656cf579
 header engine Interop/FftwAdapter.h 6aa14b54f8657ef6
 header engine Interop/GslAdapter.h 4a7e415f221a31e2
 header engine Interop/OpenCvAdapter.h b9afb0e977bf0860
-header engine Interop/StarProfileDocument.h 99ad92f1390bac20
+header engine Interop/StarProfileDocument.h e0293a82525126d5
 header engine Runtime/BackendDispatch.h 8a2f65d182763300
 header engine Runtime/CpuCapabilities.h 8a5c420721a32fde
 header engine Runtime/DeviceError.h ded0fa6a9435b2e0
@@ -2335,10 +2313,6 @@ header engine Runtime/ProgressSink.h d5c793aa6c5b63db
 header engine Runtime/ScratchArena.h ae531c4d323d8ba9
 header engine Runtime/TaskScheduler.h b150a67b71a31522
 header engine Runtime/TraceSink.h 3076adffe0c38908
-header gmic-adapter Api.h e3b0c44298fc1c14
-header gmic-adapter GmicAdapterCapabilities.h 9c5b756609b40751
-header gmic-adapter GmicImageBridge.h ad27f83d01b1e5dc
-header gmic-adapter GmicRuntimeAdapter.h 4c256034bff80ed7
 header python-adapter Api.h e3b0c44298fc1c14
 header python-adapter PythonAdapterCapabilities.h 8ba3fd304887c5c4
 header python-adapter PythonBufferBridge.h a84588c83bf4890b
@@ -4854,11 +4828,13 @@ member engine Algorithms/Spatial/GeneralFilter.h an::DetailFilterRequest#000 Det
 member engine Algorithms/Spatial/GeneralFilter.h an::DetailFilterRequest#001 double sigmaX = 1.0
 member engine Algorithms/Spatial/GeneralFilter.h an::DetailFilterRequest#002 double sigmaY = 1.0
 member engine Algorithms/Spatial/GeneralFilter.h an::DetailFilterRequest#003 double amount = 1.0
-member engine Algorithms/Spatial/GeneralFilter.h an::DetailFilterRequest#004 double offset = 0.0
-member engine Algorithms/Spatial/GeneralFilter.h an::DetailFilterRequest#005 double lowest = 0.0
-member engine Algorithms/Spatial/GeneralFilter.h an::DetailFilterRequest#006 double highest = 1.0
-member engine Algorithms/Spatial/GeneralFilter.h an::DetailFilterRequest#007 StencilBorderPolicy borders {.border = KernelBorderMode::ReflectExcludingEdge}
-member engine Algorithms/Spatial/GeneralFilter.h an::DetailFilterRequest#008 SpatialOutputPolicy output {}
+member engine Algorithms/Spatial/GeneralFilter.h an::DetailFilterRequest#004 double brightGain = 1.0
+member engine Algorithms/Spatial/GeneralFilter.h an::DetailFilterRequest#005 double darkGain = 1.0
+member engine Algorithms/Spatial/GeneralFilter.h an::DetailFilterRequest#006 double offset = 0.0
+member engine Algorithms/Spatial/GeneralFilter.h an::DetailFilterRequest#007 double lowest = 0.0
+member engine Algorithms/Spatial/GeneralFilter.h an::DetailFilterRequest#008 double highest = 1.0
+member engine Algorithms/Spatial/GeneralFilter.h an::DetailFilterRequest#009 StencilBorderPolicy borders {.border = KernelBorderMode::ReflectExcludingEdge}
+member engine Algorithms/Spatial/GeneralFilter.h an::DetailFilterRequest#010 SpatialOutputPolicy output {}
 member engine Algorithms/Spatial/GeneralFilter.h an::EdgeTightenRequest#000 double amount = 1.0
 member engine Algorithms/Spatial/GeneralFilter.h an::EdgeTightenRequest#001 double offset = 0.0
 member engine Algorithms/Spatial/GeneralFilter.h an::EdgeTightenRequest#002 double lowest = 0.0
@@ -6088,6 +6064,7 @@ member engine IO/CodecRequests.h an::CodecEncodeReport#000 std::uint64_t bytesWr
 member engine IO/CodecRequests.h an::CodecEncodeRequest#000 std::string_view pendingPath
 member engine IO/CodecRequests.h an::CodecEncodeRequest#001 CodecFormat format = CodecFormat::Unknown
 member engine IO/CodecRequests.h an::CodecEncodeRequest#002 const OutputIntent* intent = nullptr
+member engine IO/CodecRequests.h an::CodecEncodeRequest#003 OutputHeaderProlog headerProlog = OutputHeaderProlog::Specified
 member engine IO/CodecRequests.h an::CodecImageInfo#000 RawFrameDescriptor descriptor
 member engine IO/CodecRequests.h an::CodecImageInfo#001 ImageLayout decodedLayout
 member engine IO/CodecRequests.h an::CodecImageInfo#002 std::uint64_t imageCount = 1u
@@ -6277,6 +6254,7 @@ member engine IO/OutputTransaction.h an::OutputRequest#003 const ArtifactIdentit
 member engine IO/OutputTransaction.h an::OutputRequest#004 OutputDurability durability = OutputDurability::FlushBeforePublish
 member engine IO/OutputTransaction.h an::OutputRequest#005 OutputReplacePolicy replacePolicy = OutputReplacePolicy::ReplaceExisting
 member engine IO/OutputTransaction.h an::OutputRequest#006 OutputByteSink* byteSink = nullptr
+member engine IO/OutputTransaction.h an::OutputRequest#007 OutputHeaderProlog headerProlog = OutputHeaderProlog::Specified
 member engine IO/OutputTransaction.h an::OutputTransaction#000 std::unique_ptr<OutputTransactionState> m_state
 member engine IO/ProcessingStateCards.h an::CalibrationPayloadReading#000 std::string document {}
 member engine IO/ProcessingStateCards.h an::CalibrationPayloadReading#001 CalibrationPayloadStatus status {}
@@ -6664,124 +6642,97 @@ member engine Interop/OpenCvAdapter.h an::OpenCvMatDescription#004 std::size_t s
 member engine Interop/OpenCvAdapter.h an::OpenCvTypeLayout#000 std::int32_t channelShift
 member engine Interop/OpenCvAdapter.h an::OpenCvTypeLayout#001 std::int32_t depthMask
 member engine Interop/OpenCvAdapter.h an::OpenCvTypeLayout#002 std::int32_t maxChannels
-member engine Interop/StarProfileDocument.h an::StarProfileFile#000 StarProfileGeneration generation = StarProfileGeneration::Version1
-member engine Interop/StarProfileDocument.h an::StarProfileFile#001 StarProfilePayload payload = StarProfileV1 {}
+member engine Interop/StarProfileDocument.h an::StarProfileAstrometry#000 std::int32_t channel = 0
+member engine Interop/StarProfileDocument.h an::StarProfileAstrometry#001 std::string units =
+member engine Interop/StarProfileDocument.h an::StarProfileAstrometry#002 double rightAscension = 0.0
+member engine Interop/StarProfileDocument.h an::StarProfileAstrometry#003 double declination = 0.0
+member engine Interop/StarProfileDocument.h an::StarProfileAstrometry#004 bool hasWorldCoordinates = false
+member engine Interop/StarProfileDocument.h an::StarProfileAstrometry#005 std::string catalogId {}
+member engine Interop/StarProfileDocument.h an::StarProfileAstrometry#006 double catalogMagnitudeG = 0.0
+member engine Interop/StarProfileDocument.h an::StarProfileAstrometry#007 double catalogMagnitudeBp = 0.0
+member engine Interop/StarProfileDocument.h an::StarProfileAstrometry#008 double catalogMagnitudeRp = 0.0
+member engine Interop/StarProfileDocument.h an::StarProfileAstrometry#009 double colorIndexBpRp = 0.0
+member engine Interop/StarProfileDocument.h an::StarProfileAstrometry#010 double matchSeparationArcseconds = 0.0
+member engine Interop/StarProfileDocument.h an::StarProfileAstrometry#011 bool hasCatalogMatch = false
+member engine Interop/StarProfileDocument.h an::StarProfileDocument#000 StarProfileParameters parameters {}
+member engine Interop/StarProfileDocument.h an::StarProfileDocument#001 StarProfileGlobal global {}
+member engine Interop/StarProfileDocument.h an::StarProfileDocument#002 bool manuallyEdited = false
+member engine Interop/StarProfileDocument.h an::StarProfileDocument#003 std::vector<StarProfileStar> stars {}
+member engine Interop/StarProfileDocument.h an::StarProfileGlobal#000 double fullWidth = 0.0
+member engine Interop/StarProfileDocument.h an::StarProfileGlobal#001 double roundness = 0.0
+member engine Interop/StarProfileDocument.h an::StarProfileGlobal#002 double quality = 0.0
+member engine Interop/StarProfileDocument.h an::StarProfileGlobal#003 double signalToNoise = 0.0
+member engine Interop/StarProfileDocument.h an::StarProfileGlobal#004 double background = 0.0
+member engine Interop/StarProfileDocument.h an::StarProfileGlobal#005 double backgroundNoise = 0.0
+member engine Interop/StarProfileDocument.h an::StarProfileGlobal#006 double medianAbsoluteDeviation = 0.0
+member engine Interop/StarProfileDocument.h an::StarProfileGlobal#007 double robustScale = 0.0
+member engine Interop/StarProfileDocument.h an::StarProfileGlobal#008 double zeroPointG = 0.0
+member engine Interop/StarProfileDocument.h an::StarProfileGlobal#009 double zeroPointError = 0.0
+member engine Interop/StarProfileDocument.h an::StarProfileGlobal#010 std::uint64_t catalogMatchedCount = 0u
+member engine Interop/StarProfileDocument.h an::StarProfileGlobal#011 double limitingMagnitude = 0.0
+member engine Interop/StarProfileDocument.h an::StarProfileGlobal#012 std::uint32_t channelCount = 1u
+member engine Interop/StarProfileDocument.h an::StarProfileGlobal#013 std::array<double, 3u> channelBackgroundNoise {}
+member engine Interop/StarProfileDocument.h an::StarProfileGlobal#014 std::array<double, 3u> channelMedianAbsoluteDeviation {}
+member engine Interop/StarProfileDocument.h an::StarProfileGlobal#015 std::array<double, 3u> channelRobustScale {}
+member engine Interop/StarProfileDocument.h an::StarProfileMetrics#000 double roundness = 0.0
+member engine Interop/StarProfileDocument.h an::StarProfileMetrics#001 double circularity = 0.0
+member engine Interop/StarProfileDocument.h an::StarProfileMetrics#002 double fullWidth = 0.0
+member engine Interop/StarProfileDocument.h an::StarProfileParameters#000 std::int32_t radius = 5
+member engine Interop/StarProfileDocument.h an::StarProfileParameters#001 double sigma = 1.0
+member engine Interop/StarProfileDocument.h an::StarProfileParameters#002 double roundness = 0.5
+member engine Interop/StarProfileDocument.h an::StarProfileParameters#003 double focalLength = 0.0
+member engine Interop/StarProfileDocument.h an::StarProfileParameters#004 double pixelSizeX = 0.0
+member engine Interop/StarProfileDocument.h an::StarProfileParameters#005 std::int32_t convergence = 1
+member engine Interop/StarProfileDocument.h an::StarProfileParameters#006 bool relaxChecks = false
+member engine Interop/StarProfileDocument.h an::StarProfileParameters#007 PersistedPsfModel profile = PersistedPsfModel::Gaussian
+member engine Interop/StarProfileDocument.h an::StarProfileParameters#008 double minimumBeta = 1.5
+member engine Interop/StarProfileDocument.h an::StarProfileParameters#009 double minimumAmplitude = 0.0
+member engine Interop/StarProfileDocument.h an::StarProfileParameters#010 double maximumAmplitude = 0.0
+member engine Interop/StarProfileDocument.h an::StarProfileParameters#011 double maximumRoundness = 1.0
+member engine Interop/StarProfileDocument.h an::StarProfilePhotometry#000 double magnitude = 0.0
+member engine Interop/StarProfileDocument.h an::StarProfilePhotometry#001 double backgroundMagnitude = 0.0
+member engine Interop/StarProfileDocument.h an::StarProfilePhotometry#002 double magnitudeError = 0.0
+member engine Interop/StarProfileDocument.h an::StarProfilePhotometry#003 double backgroundMagnitudeError = 0.0
+member engine Interop/StarProfileDocument.h an::StarProfilePhotometry#004 double signalToNoise = 0.0
+member engine Interop/StarProfileDocument.h an::StarProfilePhotometry#005 bool valid = false
+member engine Interop/StarProfileDocument.h an::StarProfilePhotometry#006 double colorIndexBv = 0.0
+member engine Interop/StarProfileDocument.h an::StarProfilePosition#000 double x = 0.0
+member engine Interop/StarProfileDocument.h an::StarProfilePosition#001 double y = 0.0
+member engine Interop/StarProfileDocument.h an::StarProfilePsf#000 double background = 0.0
+member engine Interop/StarProfileDocument.h an::StarProfilePsf#001 double amplitude = 0.0
+member engine Interop/StarProfileDocument.h an::StarProfilePsf#002 double centreX = 0.0
+member engine Interop/StarProfileDocument.h an::StarProfilePsf#003 double centreY = 0.0
+member engine Interop/StarProfileDocument.h an::StarProfilePsf#004 double scaleX = 0.0
+member engine Interop/StarProfileDocument.h an::StarProfilePsf#005 double scaleY = 0.0
+member engine Interop/StarProfileDocument.h an::StarProfilePsf#006 double fullWidthX = 0.0
+member engine Interop/StarProfileDocument.h an::StarProfilePsf#007 double fullWidthY = 0.0
+member engine Interop/StarProfileDocument.h an::StarProfilePsf#008 double fullWidthXArcseconds = 0.0
+member engine Interop/StarProfileDocument.h an::StarProfilePsf#009 double fullWidthYArcseconds = 0.0
+member engine Interop/StarProfileDocument.h an::StarProfilePsf#010 double angle = 0.0
+member engine Interop/StarProfileDocument.h an::StarProfilePsf#011 double residualRootMeanSquare = 0.0
+member engine Interop/StarProfileDocument.h an::StarProfilePsf#012 double saturation = 0.0
+member engine Interop/StarProfileDocument.h an::StarProfilePsf#013 std::int32_t boxRadius = 0
+member engine Interop/StarProfileDocument.h an::StarProfilePsf#014 bool saturated = false
+member engine Interop/StarProfileDocument.h an::StarProfilePsf#015 double beta = 0.0
+member engine Interop/StarProfileDocument.h an::StarProfilePsf#016 PersistedPsfModel profile = PersistedPsfModel::Gaussian
 member engine Interop/StarProfileDocument.h an::StarProfileReadLimits#000 std::uint64_t maximumFileBytes = 64u * 1024u * 1024u
 member engine Interop/StarProfileDocument.h an::StarProfileReadLimits#001 std::uint32_t maximumStars = 1000000u
 member engine Interop/StarProfileDocument.h an::StarProfileReadLimits#002 std::uint32_t maximumStringBytes = 4096u
-member engine Interop/StarProfileDocument.h an::StarProfileV1#000 StarProfileV1Parameters parameters {}
-member engine Interop/StarProfileDocument.h an::StarProfileV1#001 StarProfileV1Global global {}
-member engine Interop/StarProfileDocument.h an::StarProfileV1#002 bool manuallyEdited = false
-member engine Interop/StarProfileDocument.h an::StarProfileV1#003 std::vector<StarProfileV1Star> stars {}
-member engine Interop/StarProfileDocument.h an::StarProfileV1Global#000 double fullWidth = 0.0
-member engine Interop/StarProfileDocument.h an::StarProfileV1Global#001 double quality = 0.0
-member engine Interop/StarProfileDocument.h an::StarProfileV1Global#002 double background = 0.0
-member engine Interop/StarProfileDocument.h an::StarProfileV1Global#003 double backgroundNoise = 0.0
-member engine Interop/StarProfileDocument.h an::StarProfileV1Parameters#000 double detectionThreshold = 0.1
-member engine Interop/StarProfileDocument.h an::StarProfileV1Parameters#001 double roundnessTolerance = 2.0
-member engine Interop/StarProfileDocument.h an::StarProfileV1Parameters#002 double minimumSize = 2.0
-member engine Interop/StarProfileDocument.h an::StarProfileV1Parameters#003 double maximumSize = 25.0
-member engine Interop/StarProfileDocument.h an::StarProfileV1Star#000 double intensity = 0.0
-member engine Interop/StarProfileDocument.h an::StarProfileV1Star#001 double percentage = 0.0
-member engine Interop/StarProfileDocument.h an::StarProfileV1Star#002 double deltaRadius = 0.0
-member engine Interop/StarProfileDocument.h an::StarProfileV1Star#003 double quality = 0.0
-member engine Interop/StarProfileDocument.h an::StarProfileV1Star#004 double meanRadius = 0.0
-member engine Interop/StarProfileDocument.h an::StarProfileV1Star#005 double radius = 0.0
-member engine Interop/StarProfileDocument.h an::StarProfileV1Star#006 double x = 0.0
-member engine Interop/StarProfileDocument.h an::StarProfileV1Star#007 double y = 0.0
-member engine Interop/StarProfileDocument.h an::StarProfileV1Star#008 double largeMajorAxis = 0.0
-member engine Interop/StarProfileDocument.h an::StarProfileV1Star#009 double smallMajorAxis = 0.0
-member engine Interop/StarProfileDocument.h an::StarProfileV1Star#010 double largeMinorAxis = 0.0
-member engine Interop/StarProfileDocument.h an::StarProfileV1Star#011 double smallMinorAxis = 0.0
-member engine Interop/StarProfileDocument.h an::StarProfileV1Star#012 double majorAxisAngle = 0.0
-member engine Interop/StarProfileDocument.h an::StarProfileV2#000 StarProfileV2Parameters parameters {}
-member engine Interop/StarProfileDocument.h an::StarProfileV2#001 StarProfileV2Global global {}
-member engine Interop/StarProfileDocument.h an::StarProfileV2#002 bool manuallyEdited = false
-member engine Interop/StarProfileDocument.h an::StarProfileV2#003 std::vector<StarProfileV2Star> stars {}
-member engine Interop/StarProfileDocument.h an::StarProfileV2Astrometry#000 std::int32_t channel = 0
-member engine Interop/StarProfileDocument.h an::StarProfileV2Astrometry#001 std::string units =
-member engine Interop/StarProfileDocument.h an::StarProfileV2Astrometry#002 double rightAscension = 0.0
-member engine Interop/StarProfileDocument.h an::StarProfileV2Astrometry#003 double declination = 0.0
-member engine Interop/StarProfileDocument.h an::StarProfileV2Astrometry#004 bool hasWorldCoordinates = false
-member engine Interop/StarProfileDocument.h an::StarProfileV2Astrometry#005 std::string catalogId {}
-member engine Interop/StarProfileDocument.h an::StarProfileV2Astrometry#006 double catalogMagnitudeG = 0.0
-member engine Interop/StarProfileDocument.h an::StarProfileV2Astrometry#007 double catalogMagnitudeBp = 0.0
-member engine Interop/StarProfileDocument.h an::StarProfileV2Astrometry#008 double catalogMagnitudeRp = 0.0
-member engine Interop/StarProfileDocument.h an::StarProfileV2Astrometry#009 double colorIndexBpRp = 0.0
-member engine Interop/StarProfileDocument.h an::StarProfileV2Astrometry#010 double matchSeparationArcseconds = 0.0
-member engine Interop/StarProfileDocument.h an::StarProfileV2Astrometry#011 bool hasCatalogMatch = false
-member engine Interop/StarProfileDocument.h an::StarProfileV2Global#000 double fullWidth = 0.0
-member engine Interop/StarProfileDocument.h an::StarProfileV2Global#001 double roundness = 0.0
-member engine Interop/StarProfileDocument.h an::StarProfileV2Global#002 double quality = 0.0
-member engine Interop/StarProfileDocument.h an::StarProfileV2Global#003 double signalToNoise = 0.0
-member engine Interop/StarProfileDocument.h an::StarProfileV2Global#004 double background = 0.0
-member engine Interop/StarProfileDocument.h an::StarProfileV2Global#005 double backgroundNoise = 0.0
-member engine Interop/StarProfileDocument.h an::StarProfileV2Global#006 double medianAbsoluteDeviation = 0.0
-member engine Interop/StarProfileDocument.h an::StarProfileV2Global#007 double robustScale = 0.0
-member engine Interop/StarProfileDocument.h an::StarProfileV2Global#008 double zeroPointG = 0.0
-member engine Interop/StarProfileDocument.h an::StarProfileV2Global#009 double zeroPointError = 0.0
-member engine Interop/StarProfileDocument.h an::StarProfileV2Global#010 std::uint64_t catalogMatchedCount = 0u
-member engine Interop/StarProfileDocument.h an::StarProfileV2Global#011 double limitingMagnitude = 0.0
-member engine Interop/StarProfileDocument.h an::StarProfileV2Global#012 std::uint32_t channelCount = 1u
-member engine Interop/StarProfileDocument.h an::StarProfileV2Global#013 std::array<double, 3u> channelBackgroundNoise {}
-member engine Interop/StarProfileDocument.h an::StarProfileV2Global#014 std::array<double, 3u> channelMedianAbsoluteDeviation {}
-member engine Interop/StarProfileDocument.h an::StarProfileV2Global#015 std::array<double, 3u> channelRobustScale {}
-member engine Interop/StarProfileDocument.h an::StarProfileV2Metrics#000 double roundness = 0.0
-member engine Interop/StarProfileDocument.h an::StarProfileV2Metrics#001 double circularity = 0.0
-member engine Interop/StarProfileDocument.h an::StarProfileV2Metrics#002 double fullWidth = 0.0
-member engine Interop/StarProfileDocument.h an::StarProfileV2Parameters#000 std::int32_t radius = 5
-member engine Interop/StarProfileDocument.h an::StarProfileV2Parameters#001 double sigma = 1.0
-member engine Interop/StarProfileDocument.h an::StarProfileV2Parameters#002 double roundness = 0.5
-member engine Interop/StarProfileDocument.h an::StarProfileV2Parameters#003 double focalLength = 0.0
-member engine Interop/StarProfileDocument.h an::StarProfileV2Parameters#004 double pixelSizeX = 0.0
-member engine Interop/StarProfileDocument.h an::StarProfileV2Parameters#005 std::int32_t convergence = 1
-member engine Interop/StarProfileDocument.h an::StarProfileV2Parameters#006 bool relaxChecks = false
-member engine Interop/StarProfileDocument.h an::StarProfileV2Parameters#007 PersistedPsfModel profile = PersistedPsfModel::Gaussian
-member engine Interop/StarProfileDocument.h an::StarProfileV2Parameters#008 double minimumBeta = 1.5
-member engine Interop/StarProfileDocument.h an::StarProfileV2Parameters#009 double minimumAmplitude = 0.0
-member engine Interop/StarProfileDocument.h an::StarProfileV2Parameters#010 double maximumAmplitude = 0.0
-member engine Interop/StarProfileDocument.h an::StarProfileV2Parameters#011 double maximumRoundness = 1.0
-member engine Interop/StarProfileDocument.h an::StarProfileV2Photometry#000 double magnitude = 0.0
-member engine Interop/StarProfileDocument.h an::StarProfileV2Photometry#001 double backgroundMagnitude = 0.0
-member engine Interop/StarProfileDocument.h an::StarProfileV2Photometry#002 double magnitudeError = 0.0
-member engine Interop/StarProfileDocument.h an::StarProfileV2Photometry#003 double backgroundMagnitudeError = 0.0
-member engine Interop/StarProfileDocument.h an::StarProfileV2Photometry#004 double signalToNoise = 0.0
-member engine Interop/StarProfileDocument.h an::StarProfileV2Photometry#005 bool valid = false
-member engine Interop/StarProfileDocument.h an::StarProfileV2Photometry#006 double colorIndexBv = 0.0
-member engine Interop/StarProfileDocument.h an::StarProfileV2Position#000 double x = 0.0
-member engine Interop/StarProfileDocument.h an::StarProfileV2Position#001 double y = 0.0
-member engine Interop/StarProfileDocument.h an::StarProfileV2Psf#000 double background = 0.0
-member engine Interop/StarProfileDocument.h an::StarProfileV2Psf#001 double amplitude = 0.0
-member engine Interop/StarProfileDocument.h an::StarProfileV2Psf#002 double centreX = 0.0
-member engine Interop/StarProfileDocument.h an::StarProfileV2Psf#003 double centreY = 0.0
-member engine Interop/StarProfileDocument.h an::StarProfileV2Psf#004 double scaleX = 0.0
-member engine Interop/StarProfileDocument.h an::StarProfileV2Psf#005 double scaleY = 0.0
-member engine Interop/StarProfileDocument.h an::StarProfileV2Psf#006 double fullWidthX = 0.0
-member engine Interop/StarProfileDocument.h an::StarProfileV2Psf#007 double fullWidthY = 0.0
-member engine Interop/StarProfileDocument.h an::StarProfileV2Psf#008 double fullWidthXArcseconds = 0.0
-member engine Interop/StarProfileDocument.h an::StarProfileV2Psf#009 double fullWidthYArcseconds = 0.0
-member engine Interop/StarProfileDocument.h an::StarProfileV2Psf#010 double angle = 0.0
-member engine Interop/StarProfileDocument.h an::StarProfileV2Psf#011 double residualRootMeanSquare = 0.0
-member engine Interop/StarProfileDocument.h an::StarProfileV2Psf#012 double saturation = 0.0
-member engine Interop/StarProfileDocument.h an::StarProfileV2Psf#013 std::int32_t boxRadius = 0
-member engine Interop/StarProfileDocument.h an::StarProfileV2Psf#014 bool saturated = false
-member engine Interop/StarProfileDocument.h an::StarProfileV2Psf#015 double beta = 0.0
-member engine Interop/StarProfileDocument.h an::StarProfileV2Psf#016 PersistedPsfModel profile = PersistedPsfModel::Gaussian
-member engine Interop/StarProfileDocument.h an::StarProfileV2Star#000 std::string name {}
-member engine Interop/StarProfileDocument.h an::StarProfileV2Star#001 StarProfileV2Psf psf {}
-member engine Interop/StarProfileDocument.h an::StarProfileV2Star#002 StarProfileV2Position position {}
-member engine Interop/StarProfileDocument.h an::StarProfileV2Star#003 StarProfileV2Photometry photometry {}
-member engine Interop/StarProfileDocument.h an::StarProfileV2Star#004 StarProfileV2Uncertainty uncertainty {}
-member engine Interop/StarProfileDocument.h an::StarProfileV2Star#005 StarProfileV2Astrometry astrometry {}
-member engine Interop/StarProfileDocument.h an::StarProfileV2Star#006 StarProfileV2Metrics metrics {}
-member engine Interop/StarProfileDocument.h an::StarProfileV2Uncertainty#000 double background = 0.0
-member engine Interop/StarProfileDocument.h an::StarProfileV2Uncertainty#001 double amplitude = 0.0
-member engine Interop/StarProfileDocument.h an::StarProfileV2Uncertainty#002 double centreX = 0.0
-member engine Interop/StarProfileDocument.h an::StarProfileV2Uncertainty#003 double centreY = 0.0
-member engine Interop/StarProfileDocument.h an::StarProfileV2Uncertainty#004 double scaleX = 0.0
-member engine Interop/StarProfileDocument.h an::StarProfileV2Uncertainty#005 double scaleY = 0.0
-member engine Interop/StarProfileDocument.h an::StarProfileV2Uncertainty#006 double angle = 0.0
-member engine Interop/StarProfileDocument.h an::StarProfileV2Uncertainty#007 double beta = 0.0
+member engine Interop/StarProfileDocument.h an::StarProfileStar#000 std::string name {}
+member engine Interop/StarProfileDocument.h an::StarProfileStar#001 StarProfilePsf psf {}
+member engine Interop/StarProfileDocument.h an::StarProfileStar#002 StarProfilePosition position {}
+member engine Interop/StarProfileDocument.h an::StarProfileStar#003 StarProfilePhotometry photometry {}
+member engine Interop/StarProfileDocument.h an::StarProfileStar#004 StarProfileUncertainty uncertainty {}
+member engine Interop/StarProfileDocument.h an::StarProfileStar#005 StarProfileAstrometry astrometry {}
+member engine Interop/StarProfileDocument.h an::StarProfileStar#006 StarProfileMetrics metrics {}
+member engine Interop/StarProfileDocument.h an::StarProfileUncertainty#000 double background = 0.0
+member engine Interop/StarProfileDocument.h an::StarProfileUncertainty#001 double amplitude = 0.0
+member engine Interop/StarProfileDocument.h an::StarProfileUncertainty#002 double centreX = 0.0
+member engine Interop/StarProfileDocument.h an::StarProfileUncertainty#003 double centreY = 0.0
+member engine Interop/StarProfileDocument.h an::StarProfileUncertainty#004 double scaleX = 0.0
+member engine Interop/StarProfileDocument.h an::StarProfileUncertainty#005 double scaleY = 0.0
+member engine Interop/StarProfileDocument.h an::StarProfileUncertainty#006 double angle = 0.0
+member engine Interop/StarProfileDocument.h an::StarProfileUncertainty#007 double beta = 0.0
 member engine Runtime/BackendDispatch.h an::BackendSelection#000 ComputeBackend backend = ComputeBackend::Reference
 member engine Runtime/BackendDispatch.h an::BackendSelection#001 InstructionSet instructionSet = InstructionSet::Scalar
 member engine Runtime/CpuCapabilities.h an::CpuCapabilities#000 InstructionSet highestSupported = InstructionSet::Scalar
@@ -6935,43 +6886,6 @@ member engine Runtime/TraceSink.h an::TraceEvent#004 const char* category =
 member engine Runtime/TraceSink.h an::TraceEvent#005 const char* name =
 member engine Runtime/TraceSink.h an::TraceEvent#006 double value = 0.0
 member engine Runtime/TraceSink.h an::TraceEvent#007 const char* unit =
-member gmic-adapter GmicAdapterCapabilities.h an::GmicAdapterCapabilities#000 GmicAdapterState state = GmicAdapterState::Absent
-member gmic-adapter GmicAdapterCapabilities.h an::GmicAdapterCapabilities#001 bool libraryCompiledIn = false
-member gmic-adapter GmicAdapterCapabilities.h an::GmicAdapterCapabilities#002 bool probed = false
-member gmic-adapter GmicAdapterCapabilities.h an::GmicAdapterCapabilities#003 std::uint64_t openSessions = 0u
-member gmic-adapter GmicAdapterCapabilities.h an::GmicAdapterCapabilities#004 std::uint64_t callsInFlight = 0u
-member gmic-adapter GmicAdapterCapabilities.h an::GmicAdapterCapabilities#005 ErrorCode loadFailure = ErrorCode::Ok
-member gmic-adapter GmicAdapterCapabilities.h an::GmicAdapterCapabilities#006 GmicAdapterReason loadReason = GmicAdapterReason::None
-member gmic-adapter GmicImageBridge.h an::GmicImageDescription#000 void* data
-member gmic-adapter GmicImageBridge.h an::GmicImageDescription#001 std::uint32_t width
-member gmic-adapter GmicImageBridge.h an::GmicImageDescription#002 std::uint32_t height
-member gmic-adapter GmicImageBridge.h an::GmicImageDescription#003 std::uint32_t depth
-member gmic-adapter GmicImageBridge.h an::GmicImageDescription#004 std::uint32_t spectrum
-member gmic-adapter GmicImageBridge.h an::GmicImageDescription#005 bool interleaved
-member gmic-adapter GmicImageBridge.h an::GmicImageDescription#006 GmicPixelFormat format
-member gmic-adapter GmicImageBridge.h an::GmicImageDescription#007 bool readOnly
-member gmic-adapter GmicRuntimeAdapter.h an::GmicCallCounters#000 std::uint64_t calls = 0u
-member gmic-adapter GmicRuntimeAdapter.h an::GmicCallCounters#001 std::uint64_t sharedBytes = 0u
-member gmic-adapter GmicRuntimeAdapter.h an::GmicCallCounters#002 std::uint64_t copiedIntoLibraryBytes = 0u
-member gmic-adapter GmicRuntimeAdapter.h an::GmicCallCounters#003 std::uint64_t libraryResultBytes = 0u
-member gmic-adapter GmicRuntimeAdapter.h an::GmicCallCounters#004 std::uint64_t peakLibraryResultBytes = 0u
-member gmic-adapter GmicRuntimeAdapter.h an::GmicCallCounters#005 std::uint64_t bridgeRefusals = 0u
-member gmic-adapter GmicRuntimeAdapter.h an::GmicCallCounters#006 std::uint64_t cancellations = 0u
-member gmic-adapter GmicRuntimeAdapter.h an::GmicCallCounters#007 std::uint64_t commandFailures = 0u
-member gmic-adapter GmicRuntimeAdapter.h an::GmicImageCall#000 std::string_view command
-member gmic-adapter GmicRuntimeAdapter.h an::GmicImageCall#001 std::string_view imageName {}
-member gmic-adapter GmicRuntimeAdapter.h an::GmicImageCall#002 GmicImageDescription source
-member gmic-adapter GmicRuntimeAdapter.h an::GmicImageCall#003 GmicSourceSharing sharing = GmicSourceSharing::Copy
-member gmic-adapter GmicRuntimeAdapter.h an::GmicImageCall#004 GmicResultIntent intent {}
-member gmic-adapter GmicRuntimeAdapter.h an::GmicResultIntent#000 ChannelSchema channelSchema = ChannelSchema::Mono
-member gmic-adapter GmicRuntimeAdapter.h an::GmicResultIntent#001 ColorSpace colorSpace = ColorSpace::Unspecified
-member gmic-adapter GmicRuntimeAdapter.h an::GmicResultIntent#002 NumericDomain numericDomain = NumericDomain::NormalizedLinear
-member gmic-adapter GmicRuntimeAdapter.h an::GmicResultIntent#003 CoordinateOrigin coordinateOrigin = CoordinateOrigin::TopLeft
-member gmic-adapter GmicRuntimeAdapter.h an::GmicResultIntent#004 double pixelAspectRatio = 1.0
-member gmic-adapter GmicRuntimeAdapter.h an::GmicRuntimeAdapter#000 std::shared_ptr<GmicSessionState> m_state
-member gmic-adapter GmicRuntimeAdapter.h an::GmicRuntimeOptions#000 std::string_view customCommands {}
-member gmic-adapter GmicRuntimeAdapter.h an::GmicRuntimeOptions#001 bool useStandardLibrary = true
-member gmic-adapter GmicRuntimeAdapter.h an::GmicRuntimeOptions#002 GmicCancellationPolicy cancellation = GmicCancellationPolicy::DuringCall
 member python-adapter PythonAdapterCapabilities.h an::PythonAdapterCapabilities#000 PythonAdapterState state = PythonAdapterState::Absent
 member python-adapter PythonAdapterCapabilities.h an::PythonAdapterCapabilities#001 bool runtimeCompiledIn = false
 member python-adapter PythonAdapterCapabilities.h an::PythonAdapterCapabilities#002 PythonRuntimeVersion buildVersion {}
@@ -7880,22 +7794,17 @@ type engine Interop/GslAdapter.h an::GslMatrixDescription struct GslMatrixDescri
 type engine Interop/GslAdapter.h an::GslVectorDescription struct GslVectorDescription
 type engine Interop/OpenCvAdapter.h an::OpenCvMatDescription struct OpenCvMatDescription
 type engine Interop/OpenCvAdapter.h an::OpenCvTypeLayout struct OpenCvTypeLayout
-type engine Interop/StarProfileDocument.h an::StarProfileFile struct StarProfileFile
+type engine Interop/StarProfileDocument.h an::StarProfileAstrometry struct StarProfileAstrometry
+type engine Interop/StarProfileDocument.h an::StarProfileDocument struct StarProfileDocument
+type engine Interop/StarProfileDocument.h an::StarProfileGlobal struct StarProfileGlobal
+type engine Interop/StarProfileDocument.h an::StarProfileMetrics struct StarProfileMetrics
+type engine Interop/StarProfileDocument.h an::StarProfileParameters struct StarProfileParameters
+type engine Interop/StarProfileDocument.h an::StarProfilePhotometry struct StarProfilePhotometry
+type engine Interop/StarProfileDocument.h an::StarProfilePosition struct StarProfilePosition
+type engine Interop/StarProfileDocument.h an::StarProfilePsf struct StarProfilePsf
 type engine Interop/StarProfileDocument.h an::StarProfileReadLimits struct StarProfileReadLimits
-type engine Interop/StarProfileDocument.h an::StarProfileV1 struct StarProfileV1
-type engine Interop/StarProfileDocument.h an::StarProfileV1Global struct StarProfileV1Global
-type engine Interop/StarProfileDocument.h an::StarProfileV1Parameters struct StarProfileV1Parameters
-type engine Interop/StarProfileDocument.h an::StarProfileV1Star struct StarProfileV1Star
-type engine Interop/StarProfileDocument.h an::StarProfileV2 struct StarProfileV2
-type engine Interop/StarProfileDocument.h an::StarProfileV2Astrometry struct StarProfileV2Astrometry
-type engine Interop/StarProfileDocument.h an::StarProfileV2Global struct StarProfileV2Global
-type engine Interop/StarProfileDocument.h an::StarProfileV2Metrics struct StarProfileV2Metrics
-type engine Interop/StarProfileDocument.h an::StarProfileV2Parameters struct StarProfileV2Parameters
-type engine Interop/StarProfileDocument.h an::StarProfileV2Photometry struct StarProfileV2Photometry
-type engine Interop/StarProfileDocument.h an::StarProfileV2Position struct StarProfileV2Position
-type engine Interop/StarProfileDocument.h an::StarProfileV2Psf struct StarProfileV2Psf
-type engine Interop/StarProfileDocument.h an::StarProfileV2Star struct StarProfileV2Star
-type engine Interop/StarProfileDocument.h an::StarProfileV2Uncertainty struct StarProfileV2Uncertainty
+type engine Interop/StarProfileDocument.h an::StarProfileStar struct StarProfileStar
+type engine Interop/StarProfileDocument.h an::StarProfileUncertainty struct StarProfileUncertainty
 type engine Runtime/BackendDispatch.h an::BackendSelection struct BackendSelection
 type engine Runtime/CpuCapabilities.h an::CpuCapabilities struct CpuCapabilities
 type engine Runtime/DeviceEvent.h an::DeviceEvent class DeviceEvent
@@ -7930,13 +7839,6 @@ type engine Runtime/TaskScheduler.h an::WorkerTaskBody class WorkerTaskBody
 type engine Runtime/TraceSink.h an::OperationCounters struct OperationCounters
 type engine Runtime/TraceSink.h an::TraceEvent struct TraceEvent
 type engine Runtime/TraceSink.h an::TraceSink class TraceSink
-type gmic-adapter GmicAdapterCapabilities.h an::GmicAdapterCapabilities struct GmicAdapterCapabilities
-type gmic-adapter GmicImageBridge.h an::GmicImageDescription struct GmicImageDescription
-type gmic-adapter GmicRuntimeAdapter.h an::GmicCallCounters struct GmicCallCounters
-type gmic-adapter GmicRuntimeAdapter.h an::GmicImageCall struct GmicImageCall
-type gmic-adapter GmicRuntimeAdapter.h an::GmicResultIntent struct GmicResultIntent
-type gmic-adapter GmicRuntimeAdapter.h an::GmicRuntimeAdapter class GmicRuntimeAdapter
-type gmic-adapter GmicRuntimeAdapter.h an::GmicRuntimeOptions struct GmicRuntimeOptions
 type python-adapter PythonAdapterCapabilities.h an::PythonAdapterCapabilities struct PythonAdapterCapabilities
 type python-adapter PythonAdapterCapabilities.h an::PythonRuntimeVersion struct PythonRuntimeVersion
 type python-adapter PythonBufferBridge.h an::PythonBufferDescription struct PythonBufferDescription

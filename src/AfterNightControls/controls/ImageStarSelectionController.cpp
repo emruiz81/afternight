@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Ezequiel Ruiz
 
 #include "stdafx.hpp"
+#include "theme/NightImage.h"
 #include "ImageViewScrollArea.h"
 #include "controls/ImageViewControl.h"
 #include "controls/ImageViewControlListener.h"
@@ -219,9 +220,9 @@ void ImageStarSelectionController::drawStarSelection(QPainter& painter)
     {
         QPen pen = painter.pen();
         if (star.psf.saturated)
-            pen.setColor(Qt::magenta);
+            pen.setColor(an::ui::colorAsShown(Qt::magenta));
         else
-            pen.setColor(Qt::yellow);
+            pen.setColor(an::ui::colorAsShown(Qt::yellow));
 
         pen.setWidth(1);
         pen.setCosmetic(true);

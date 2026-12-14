@@ -5,17 +5,25 @@
 
 #include "app/ExtensionHostManager.h"
 #include "app/ExtensionCommon.h"
+#include "app/ExtensionHostedSession.h"
+#include "app/ProcessRegistry.h"
+#include "controls/ExtensionHostedProcess.h"
+#include "controls/ProcessLaunchScope.h"
 #include "app/ReadRequests.h"
 #include "app/ExtensionProtocolFraming.h"
+#include "app/ExtensionThemeState.h"
 #include "controls/IAppContext.h"
 #include "controls/ExtensionUiSchemaUtils.h"
 #include "controls/ImageCropController.h"
 #include "controls/ImageViewControl.h"
 #include "widgets/ImageViewWidget.h"
 #include "controls/ProcessExecution.h"
+#include "controls/ProcessPageLayout.h"
+#include "controls/TopLevelProcessBaseControl.h"
 #include "controls/settings/ProcessingLimits.h"
 #include "session/IEngineSessionProvider.h"
 #include "session/ImageDocument.h"
+#include "theme/AnDesignTokens.h"
 
 #include <AfterNightConsumerRuntime/EngineSession.h>
 #include <AfterNightConsumerRuntime/ImageAsset.h>
@@ -37,6 +45,7 @@
 #include <QLocalSocket>
 #include <QProcess>
 #include <QProcessEnvironment>
+#include <QScopeGuard>
 #include <QStringList>
 #include <QThreadPool>
 #include <QTimer>
@@ -855,6 +864,17 @@ bool connectsBeforeRuntimeStart(const an::ui::extensions::ExtensionHostLaunchBin
     return binding.extension_host_owns_process_window || binding.sdk_backend != "runtime";
 }
 
+// The backend a binding's host runs, by the name the binding carries.
+an::ui::extensions::ExtensionSdkBackend backendOf(const an::ui::extensions::ExtensionHostLaunchBinding& binding)
+{
+    if (binding.sdk_backend == "protocol")
+    {
+        return an::ui::extensions::ExtensionSdkBackend::Protocol;
+    }
+    return binding.sdk_backend == "rpc" ? an::ui::extensions::ExtensionSdkBackend::Rpc
+                                        : an::ui::extensions::ExtensionSdkBackend::Runtime;
+}
+
 std::string defaultExecuteParamsToken(const std::string_view descriptor_id)
 {
     return descriptor_id.empty() ? "extension.execute" : std::string(descriptor_id) + ".execute";
@@ -1544,6 +1564,24 @@ bool validateExecutionOutputDescriptor(const std::string_view request_kind, cons
         }
         return false;
     }
+
+    // An output the application lent the request - a hosted panel's frame or Apply, which writes into a buffer of its
+    // own sidecar - comes back as it was lent.
+    if (const auto* lent_output =
+            request_buffers ? findBufferDescriptorById(*request_buffers, output_descriptor.buffer_id) : nullptr;
+        lent_output != nullptr && lent_output->buffer_role == expected_role)
+    {
+        if (lent_output->access_mode != an::ui::extensions::SharedBufferAccessMode::ReadWrite)
+        {
+            if (error)
+            {
+                *error = "Extension returned an output buffer it was lent to read";
+            }
+            return false;
+        }
+        return validateDescriptorMatchesExpectedDescriptor(output_descriptor, *lent_output, error);
+    }
+
     if (!source_descriptor)
     {
         return true;
@@ -1730,7 +1768,12 @@ bool validateManagedExecutionOutputDescriptor(const an::ui::extensions::Extensio
                                               std::string* error, const bool allow_resized_output = false)
 {
     const auto* source_descriptor = findOwnedBufferDescriptor(session, an::ui::extensions::SharedBufferRole::Source);
-    if (!source_descriptor && !session.running_session.handshake.ack.native_process_window)
+    // A protocol extension commits from a run of its own - with no interface, or from a window of its own - with no
+    // request of the application's behind it, so no source was lent to compare its result with, as for a native
+    // window's own commit.
+    const std::string& backend = session.running_session.prepared_session.sdk_backend;
+    const bool protocol_session = backend == "protocol" || backend == "rpc";
+    if (!source_descriptor && !session.running_session.handshake.ack.native_process_window && !protocol_session)
     {
         if (error)
         {
@@ -1860,6 +1903,53 @@ bool writeProtocolMessage(QLocalSocket* socket, const an::ui::extensions::Extens
     return true;
 }
 
+/// Hands a message to the host's socket and goes on: what the GUI thread sends while a person works - a panel's events,
+/// a window raised - never waits for the host to read it; the event loop writes it. What the host has not read stays
+/// bounded: past the bound the host is taken as not reading, and the message is refused.
+bool queueProtocolMessage(QLocalSocket* socket, const an::ui::extensions::ExtensionProtocolMessage& message,
+                          std::string* error)
+{
+    constexpr qint64 kUnreadBound = qint64{16} * 1024 * 1024;
+    if (!socket)
+    {
+        if (error)
+        {
+            *error = "Extension host session has no connected control socket";
+        }
+        return false;
+    }
+    std::string local_error;
+    const QByteArray frame = an::ui::extensions::frameProtocolMessage(message, &local_error);
+    if (frame.isEmpty() && !local_error.empty())
+    {
+        if (error)
+        {
+            *error = local_error;
+        }
+        return false;
+    }
+    if (socket->bytesToWrite() + frame.size() > kUnreadBound)
+    {
+        if (error)
+        {
+            *error = "The extension host is not reading its messages: " + std::to_string(socket->bytesToWrite()) +
+                     " bytes wait for it";
+        }
+        return false;
+    }
+    if (socket->write(frame) != frame.size())
+    {
+        if (error)
+        {
+            *error =
+                "Failed to hand a control message to the extension host (" + socket->errorString().toStdString() + ")";
+        }
+        return false;
+    }
+    (void)socket->flush();
+    return true;
+}
+
 bool dispatchSdkServiceMessage(an::ui::extensions::ExtensionSdkService* sdk_service,
                                an::ui::extensions::ExtensionHostRunningSession* running_session,
                                const an::ui::extensions::ExtensionProtocolMessage& message, std::string* error)
@@ -1872,7 +1962,8 @@ bool dispatchSdkServiceMessage(an::ui::extensions::ExtensionSdkService* sdk_serv
     an::ui::extensions::ExtensionProtocolMessage response;
     std::string local_error;
     if (!sdk_service->dispatchProtocolMessage(message, running_session->prepared_session.extension_id,
-                                              running_session->prepared_session.launch_mode, &response, &local_error))
+                                              running_session->prepared_session.launch_mode,
+                                              running_session->handshake.hello.capabilities, &response, &local_error))
     {
         if (error)
         {
@@ -2353,6 +2444,18 @@ void appendNativePreviewArguments(const an::ui::extensions::ExtensionCapabilitie
     }
     const std::vector<std::string> preview = an::ui::extensions::nativePreviewHostArguments(capabilities, frame_rate);
     host_arguments.insert(host_arguments.end(), preview.begin(), preview.end());
+}
+
+/// The look a full host is started under, for a launch whose arguments do not state it already: the style profile in
+/// force, so the host's windows are drawn as the application's are.
+void appendHostLookArguments(std::vector<std::string>& host_arguments)
+{
+    if (hasHostArgument(host_arguments, "--style-profile"))
+    {
+        return;
+    }
+    const std::vector<std::string> look = an::ui::extensions::hostLookArguments(an::ui::styleProfile());
+    host_arguments.insert(host_arguments.end(), look.begin(), look.end());
 }
 
 struct PreviewSubAreaSchemaConfig
@@ -2915,6 +3018,30 @@ struct ExtensionHostLaunchCoordinator::PreviewFrameRateRead
 ExtensionHostLaunchCoordinator::ExtensionHostLaunchCoordinator()
     : preview_frame_rate_(std::make_shared<PreviewFrameRateRead>()), schema_reads_(std::make_unique<SchemaReads>())
 {
+    // What an extension asks of its view is answered for its session, on the GUI thread, when its messages are pumped.
+    sdk_service_.setViewRequestHandler([this](const std::string_view session_id, const ExtensionViewRequest& request,
+                                              QCborMap* answer, std::string* reason) {
+        ExtensionSessionController* const session = findSessionControllerBySessionId(sessions_, session_id);
+        if (session == nullptr)
+        {
+            if (reason)
+            {
+                *reason = "the session is not one the application runs";
+            }
+            return false;
+        }
+        if (!answerViewRequest(*session, request, answer, reason))
+        {
+            return false;
+        }
+        // A display changed the view: the host is told its state, as for any change of its view. An Undo is told when
+        // the step it asked for is shown.
+        if (std::holds_alternative<ViewDisplayMessage>(request))
+        {
+            handleViewControlUpdated(session->target_control);
+        }
+        return true;
+    });
 }
 
 ExtensionHostLaunchCoordinator::~ExtensionHostLaunchCoordinator()
@@ -2922,8 +3049,231 @@ ExtensionHostLaunchCoordinator::~ExtensionHostLaunchCoordinator()
     stopAllSessions();
 }
 
+bool takeSessionActivity(ExtensionHostRunningSession* running_session, const ExtensionProtocolMessage& message,
+                         std::string* error)
+{
+    const auto refuse = [error](std::string reason) {
+        if (error)
+        {
+            *error = std::move(reason);
+        }
+        return false;
+    };
+    if (!running_session)
+    {
+        return refuse("Extension host running session is null");
+    }
+    if (!hasCapability(running_session->handshake.hello.capabilities, kSessionActivityCapability))
+    {
+        return refuse("Extension host sent session.activity without stating the session_activity capability");
+    }
+    if (message.session_id != running_session->prepared_session.session_id)
+    {
+        return refuse("Extension host sent session.activity for another session");
+    }
+    SessionActivityMessage activity;
+    std::string local_error;
+    if (!sessionActivityFromProtocolMessage(message, &activity, &local_error))
+    {
+        return refuse(std::move(local_error));
+    }
+    running_session->run_activity = std::move(activity);
+    return true;
+}
+
+ExtensionHostLaunchBinding contributedProcessBinding(ExtensionHostLaunchBinding hostProcess,
+                                                     const std::string_view extension_id,
+                                                     const ContributedProcessEntry& entry)
+{
+    hostProcess.descriptor_id = contributedProcessId(extension_id, entry);
+    hostProcess.display_name = entry.display_name;
+    hostProcess.host_arguments.push_back("--contributed-process");
+    hostProcess.host_arguments.push_back(entry.id_suffix);
+    return hostProcess;
+}
+
+ExtensionSessionStanding standingOf(const ExtensionSessionController& session)
+{
+    const ExtensionHostRunningSession& running = session.running_session;
+    ExtensionSessionStanding standing;
+    standing.sessionId = running.prepared_session.session_id;
+    standing.descriptorId = session.descriptor_id;
+    standing.displayName = QString::fromStdString(session.display_name);
+    standing.target = session.target_control;
+    if (running.state == ExtensionHostSessionState::Unresponsive)
+    {
+        standing.host = ExtensionHostStanding::NotResponding;
+    }
+    else if (session.isActive() && !running.runtime_ready)
+    {
+        standing.host = ExtensionHostStanding::Starting;
+    }
+    else
+    {
+        standing.host = ExtensionHostStanding::Ready;
+    }
+
+    // The application's own execute in flight is a run; otherwise the run is what the host last told of its window's.
+    if (running.in_flight_request_kind == "execute" || running.in_flight_request_kind == "workflow")
+    {
+        standing.run = runningState();
+    }
+    else if (running.run_activity.has_value())
+    {
+        const SessionActivityMessage& activity = *running.run_activity;
+        const QString text = QString::fromStdString(activity.text);
+        if (activity.running)
+        {
+            standing.run = runningState(text, activity.progress);
+        }
+        else if (activity.outcome == "succeeded")
+        {
+            standing.run.phase = ProcessRunState::Phase::Succeeded;
+        }
+        else if (activity.outcome == "failed")
+        {
+            standing.run.phase = ProcessRunState::Phase::Failed;
+            standing.run.text = text;
+        }
+        else
+        {
+            standing.run.phase = ProcessRunState::Phase::Cancelled;
+        }
+    }
+    // A host is asked nothing before its runtime is ready: it reads no such message while it starts. A host serving a
+    // hosted panel shows no window to raise, nor does one whose extension states it has no interface.
+    standing.hostedPanel = running.hosted_panel;
+    standing.raisesItsWindow = session.isActive() && running.runtime_ready && !running.hosted_panel &&
+                               !running.prepared_session.no_interface &&
+                               hasCapability(running.handshake.hello.capabilities, kWindowRaiseCapability);
+    return standing;
+}
+
+ExtensionInterface interfaceOf(const ExtensionHostLaunchBinding& binding)
+{
+    return resolvedExtensionInterface(binding.process_capabilities, backendOf(binding),
+                                      binding.has_cached_native_param_schema ? &binding.cached_native_param_schema
+                                                                             : nullptr);
+}
+
+ExtensionSessionEnd endOf(const ExtensionSessionController& session)
+{
+    const ExtensionHostRunningSession& running = session.running_session;
+    ExtensionSessionEnd end;
+    end.sessionId = running.prepared_session.session_id;
+    const ExtensionHostSessionState state =
+        session.ended_as != ExtensionHostSessionState::Inactive ? session.ended_as : running.state;
+    // A host that went before its runtime was ready failed to start, unless its window was closed meanwhile.
+    const bool startFailed =
+        (state == ExtensionHostSessionState::Disconnected || state == ExtensionHostSessionState::Exited) &&
+        !running.runtime_ready && !running.native_window_close_requested;
+    switch (state)
+    {
+    case ExtensionHostSessionState::Unresponsive:
+        end.failed = true;
+        end.reason = QStringLiteral("The extension stopped responding.");
+        return end;
+    case ExtensionHostSessionState::Crashed:
+    case ExtensionHostSessionState::Failed:
+        end.failed = true;
+        break;
+    default:
+        // A host serving a panel the application draws has no window a person closes: one that went when neither the
+        // application nor the extension asked it to failed.
+        end.failed = startFailed ||
+                     (running.hosted_panel && !running.native_window_close_requested &&
+                      (state == ExtensionHostSessionState::Disconnected || state == ExtensionHostSessionState::Exited));
+        break;
+    }
+    if (end.failed)
+    {
+        // What the session's last error says, without the host's output it carries.
+        QString reason = QString::fromStdString(running.last_error).trimmed();
+        if (const qsizetype output = reason.indexOf(QStringLiteral(" output: ")); output >= 0)
+        {
+            reason.truncate(output);
+        }
+        constexpr qsizetype kReasonLimit = 300;
+        if (reason.size() > kReasonLimit)
+        {
+            reason = reason.left(kReasonLimit).trimmed() + QStringLiteral("...");
+        }
+        end.reason = reason.isEmpty() ? QStringLiteral("The extension's host ended unexpectedly.") : reason;
+    }
+    return end;
+}
+
+void ExtensionHostLaunchCoordinator::holdSession(std::unique_ptr<ExtensionSessionController> session)
+{
+    if (session)
+    {
+        sessions_.push_back(std::move(session));
+    }
+}
+
+std::vector<ExtensionSessionStanding> ExtensionHostLaunchCoordinator::sessionStandings() const
+{
+    return session_report_.told();
+}
+
+std::size_t ExtensionHostLaunchCoordinator::observeSessions(Observer observer)
+{
+    return session_report_.observe(std::move(observer));
+}
+
+void ExtensionHostLaunchCoordinator::stopObservingSessions(const std::size_t token)
+{
+    session_report_.stopObserving(token);
+}
+
+bool ExtensionHostLaunchCoordinator::raiseSessionWindow(const std::string_view session_id, std::string* error)
+{
+    ExtensionSessionController* const session = findSessionControllerBySessionId(sessions_, session_id);
+    if (!session || !session->isActive())
+    {
+        if (error)
+        {
+            *error = "No running extension host session has that id";
+        }
+        return false;
+    }
+    return host_manager_.sendWindowRaise(&session->running_session, error);
+}
+
+void ExtensionHostLaunchCoordinator::closeSession(const std::string_view session_id)
+{
+    ExtensionSessionController* const session = findSessionControllerBySessionId(sessions_, session_id);
+    if (!session)
+    {
+        return;
+    }
+    stopManagedSession(session, false);
+    // The session ends as it should, and goes at the next pump.
+    reportSessions();
+}
+
+void ExtensionHostLaunchCoordinator::reportSessions()
+{
+    for (const auto& session : sessions_)
+    {
+        if (!session)
+        {
+            continue;
+        }
+        if (session->isStopped())
+        {
+            session_report_.ended(endOf(*session));
+        }
+        else
+        {
+            session_report_.stood(standingOf(*session));
+        }
+    }
+}
+
 void ExtensionSessionController::detachUiHandles()
 {
+    releaseViewRequests();
     clearManagedPreviewSubArea();
     preview_request_pending = false;
     execute_request_pending = false;
@@ -2944,6 +3294,28 @@ void ExtensionSessionController::detachUiHandles()
             preview_control_ref->deepClose();
         }
     }
+}
+
+ImageViewControl* ExtensionSessionController::requestView() const
+{
+    if (target_control == nullptr)
+    {
+        return nullptr;
+    }
+    if (const auto* process = dynamic_cast<const TopLevelProcessBaseControl*>(hosted_process.data()))
+    {
+        if (const an::ui::ProcessPageLayout* layout = process->pageLayout();
+            layout != nullptr && layout->previewView() != nullptr)
+        {
+            return layout->previewView();
+        }
+    }
+    return target_control;
+}
+
+void ExtensionSessionController::releaseViewRequests()
+{
+    view_requests.release();
 }
 
 void ExtensionSessionController::configureManagedPreviewSubArea()
@@ -3043,8 +3415,9 @@ void ExtensionSessionController::reportPendingExecuteFailure(const std::string& 
     }
     if (auto* dialog_service = currentDialogService())
     {
-        dialog_service->notifyErrorMessage(nullptr, QString::fromStdString(display_name),
-                                           QString::fromStdString(error));
+        // Said without waiting for its answer, as everything a pass over the sessions says is.
+        dialog_service->notifyErrorMessageAsync(nullptr, QString::fromStdString(display_name),
+                                                QString::fromStdString(error));
     }
 }
 
@@ -3385,7 +3758,8 @@ materializePreviewOnWorker(const an::consumer::EngineSession& session, const std
     if (*composite_descriptor == *base_descriptor)
     {
         return an::ui::composeProcessRegion(session, scope->engine(), scope->execution(), base_lease->image(),
-                                            patch_lease->image(), patch_lease->validity(), origin);
+                                            base_lease->validity(), patch_lease->image(), patch_lease->validity(),
+                                            origin);
     }
     an::Result<an::consumer::ImageAsset> composite_base =
         an::ui::buildProcessCompositeBase(session, scope->engine(), scope->execution(), base_lease->image(),
@@ -3400,7 +3774,8 @@ materializePreviewOnWorker(const an::consumer::EngineSession& session, const std
         return composite_lease.status();
     }
     return an::ui::composeProcessRegion(session, scope->engine(), scope->execution(), composite_lease->image(),
-                                        patch_lease->image(), patch_lease->validity(), origin);
+                                        composite_lease->validity(), patch_lease->image(), patch_lease->validity(),
+                                        origin);
 }
 
 // Imports an execute's destination buffer and each of its masks as an asset of its own.
@@ -3725,8 +4100,9 @@ void ExtensionSessionController::reportPreviewMaterializationFailure(const std::
                     result_error);
         if (auto* dialog_service = currentDialogService())
         {
-            dialog_service->notifyErrorMessage(nullptr, QString::fromStdString(display_name),
-                                               QString::fromStdString(result_error));
+            // Said without waiting for its answer, as everything a pass over the sessions says is.
+            dialog_service->notifyErrorMessageAsync(nullptr, QString::fromStdString(display_name),
+                                                    QString::fromStdString(result_error));
         }
     }
 }
@@ -3739,8 +4115,9 @@ void ExtensionSessionController::reportExecuteMaterializationFailure(const std::
                     result_error);
         if (auto* dialog_service = currentDialogService())
         {
-            dialog_service->notifyErrorMessage(nullptr, QString::fromStdString(display_name),
-                                               QString::fromStdString(result_error));
+            // Said without waiting for its answer, as everything a pass over the sessions says is.
+            dialog_service->notifyErrorMessageAsync(nullptr, QString::fromStdString(display_name),
+                                                    QString::fromStdString(result_error));
         }
     }
 
@@ -3804,12 +4181,17 @@ void ExtensionSessionController::recordTerminalTransition() const
     const bool benign_termination = running_session.state == ExtensionHostSessionState::Disconnected ||
                                     running_session.state == ExtensionHostSessionState::Exited;
 
-    if (!running_session.last_error.empty() && !benign_termination)
+    // A session whose process the application draws says its end in that process's banner, with what can be done about
+    // it: a message beside it would say the same thing a second time.
+    if (!running_session.last_error.empty() && !benign_termination && hosted == nullptr)
     {
         if (auto* dialog_service = currentDialogService())
         {
-            dialog_service->notifyWarnMessage(nullptr, QString::fromStdString(display_name),
-                                              QString::fromStdString(running_session.last_error));
+            // Said without waiting for its answer. This is called from the pass over the sessions, and a message that
+            // waits runs an event loop of its own, in which the pump's timer and the session's socket ask for another
+            // pass over a session that is still ended and not yet stopped.
+            dialog_service->notifyWarnMessageAsync(nullptr, QString::fromStdString(display_name),
+                                                   QString::fromStdString(running_session.last_error));
         }
     }
 }
@@ -3849,6 +4231,11 @@ ExtensionSessionController::PumpAction ExtensionSessionController::advanceAfterM
     }
 
     return PumpAction::None;
+}
+
+std::string extensionHistoryParametersText(const QCborMap& params)
+{
+    return formatExtensionHistoryParams(params);
 }
 
 std::optional<QRect> normalizeManagedPreviewSubArea(const bool selection_enabled, const QSize& source_image_size,
@@ -3914,6 +4301,11 @@ std::string localEndpointName(const std::string& name, const std::string& tempor
     return name;
 }
 
+ExtensionSdkService& ExtensionHostLaunchCoordinator::sdkService() noexcept
+{
+    return sdk_service_;
+}
+
 void ExtensionHostLaunchCoordinator::configureSdkService(
     GlobalSettingsPersistence* global_settings_persistence, ExtensionSdkViewStateProvider view_state_provider,
     ExtensionSdkViewSnapshotProvider view_snapshot_provider, ExtensionSdkThemeSnapshotProvider theme_snapshot_provider,
@@ -3924,11 +4316,330 @@ void ExtensionHostLaunchCoordinator::configureSdkService(
     sdk_service_.setViewStateProvider(std::move(view_state_provider));
     sdk_service_.setViewSnapshotProvider(std::move(view_snapshot_provider));
     sdk_service_.setThemeSnapshotProvider(std::move(theme_snapshot_provider));
+    ui_interaction_handler_ = ui_interaction_handler;
     sdk_service_.setUiInteractionHandler(std::move(ui_interaction_handler));
     sdk_service_.setViewBindingHandler(std::move(view_binding_handler));
     sdk_service_.setUiOpenImageHandler(std::move(ui_open_image_handler));
     sdk_service_.setWorkflowOutputHandler(std::move(workflow_output_handler));
     host_manager_.setSdkService(&sdk_service_);
+}
+
+void ExtensionHostLaunchCoordinator::setHostsPanels(std::function<bool()> policy)
+{
+    hosts_panels_ = std::move(policy);
+}
+
+std::vector<ExtensionHostedProcess*> ExtensionHostLaunchCoordinator::hostedProcesses() const
+{
+    std::vector<ExtensionHostedProcess*> processes;
+    for (const auto& session : sessions_)
+    {
+        if (session && session->hosted_process)
+        {
+            processes.push_back(static_cast<ExtensionHostedProcess*>(session->hosted_process.data()));
+        }
+    }
+    return processes;
+}
+
+bool ExtensionHostLaunchCoordinator::hostsPanels(const ExtensionHostLaunchBinding& binding) const
+{
+    // Only a process of one image whose parameters the application read when it found the package, and whose
+    // interface is a panel - stated, or inferred from those parameters - can be drawn by the application.
+    if (binding.launch_mode != ExtensionLaunchMode::SingleImage || !binding.has_cached_native_param_schema ||
+        interfaceOf(binding) != ExtensionInterface::Panel)
+    {
+        return false;
+    }
+    // A protocol extension's host has no window to draw its panel in: the application draws it in every shell, as a
+    // page where a shell takes processes into pages and as a window of its own elsewhere.
+    if (binding.sdk_backend == "protocol")
+    {
+        return true;
+    }
+    if (binding.sdk_backend != "runtime" || !binding.extension_host_owns_process_window)
+    {
+        return false;
+    }
+    if (hosts_panels_)
+    {
+        return hosts_panels_();
+    }
+    an::ui::IAppContext* const context = an::ui::appContext();
+    return context != nullptr && context->getProcessPresenter() != nullptr;
+}
+
+std::vector<std::map<std::string, QVariant>> ExtensionHostLaunchCoordinator::hostedViewList() const
+{
+    std::vector<std::map<std::string, QVariant>> views;
+    std::vector<ExtensionViewState> states;
+    std::string error;
+    if (!sdk_service_.viewStates(&states, &error))
+    {
+        LOG_DEBUG("The open images could not be listed for a hosted panel: {}", error);
+        return views;
+    }
+    for (const ExtensionViewState& state : states)
+    {
+        std::map<std::string, QVariant> view;
+        view["name"] = QString::fromStdString(state.view_name);
+        view["file_name"] = QString::fromStdString(state.file_name);
+        view["width"] = state.width;
+        view["height"] = state.height;
+        view["channels"] = state.channels;
+        view["is_active"] = state.is_active;
+        view["has_image"] = state.has_image;
+        view["has_sequence"] = state.has_sequence;
+        if (!state.selector_tooltip.empty())
+        {
+            view["selector_tooltip"] = QString::fromStdString(state.selector_tooltip);
+        }
+        views.push_back(std::move(view));
+    }
+    return views;
+}
+
+ExtensionHostedProcess* ExtensionHostLaunchCoordinator::makeHostedProcess(const ExtensionHostLaunchBinding& binding,
+                                                                          ImageViewControl* control)
+{
+    ExtensionHostedProcess* process = nullptr;
+    ExtensionHostedProcess::Setup setup;
+    setup.displayName = binding.display_name;
+    setup.previews = binding.process_capabilities.preview;
+    switch (binding.process_capabilities.preview_scaling)
+    {
+    case ExtensionPreviewScaling::Decimated:
+        setup.previewScaling = an::ui::PreviewScaling::Decimated;
+        break;
+    case ExtensionPreviewScaling::NativeRegion:
+        setup.previewScaling = an::ui::PreviewScaling::NativeRegion;
+        setup.previewRegionMargin = binding.process_capabilities.preview_region_margin;
+        break;
+    case ExtensionPreviewScaling::FullOnly:
+        setup.previewScaling = an::ui::PreviewScaling::FullOnly;
+        break;
+    }
+    setup.keptParams = binding.cached_native_param_schema;
+    setup.keepOpen = binding.process_capabilities.keep_open;
+    // The process is the descriptor's, as a process the launcher opens is: its task, its help and its name follow.
+    // Where it is shown is its manifest's, stated in the launch so that what reads it as the process registers -
+    // its task - reads what the process itself answers.
+    const auto* registered = process_registry::ProcessRegistry::instance().find(binding.descriptor_id);
+    process_registry::ProcessDescriptor stated;
+    if (registered != nullptr)
+    {
+        stated = *registered;
+    }
+    else
+    {
+        stated.id = binding.descriptor_id;
+        stated.display_name = binding.display_name;
+        stated.process_name = binding.display_name;
+    }
+    stated.surface = setup.previews ? an::ui::ProcessSurface::PreviewPage : an::ui::ProcessSurface::MirrorPage;
+    stated.columnWidth = an::ui::ProcessColumnWidth::Standard;
+    for (const QJsonValue& entry : binding.cached_native_param_schema)
+    {
+        const QJsonObject meta = entry.toObject();
+        if (meta.value(QStringLiteral("type")).toString() == QLatin1String("meta") &&
+            meta.value(QStringLiteral("controls_panel_width")).toDouble(0.0) >
+                static_cast<double>(ExtensionHostedProcess::kStandardColumnWidth))
+        {
+            stated.columnWidth = an::ui::ProcessColumnWidth::Wide;
+        }
+    }
+    {
+        const an::ui::ProcessLaunchScope launch(stated);
+        process = new ExtensionHostedProcess(control, std::move(setup));
+    }
+    return process;
+}
+
+ExtensionHostedProcess* ExtensionHostLaunchCoordinator::openStartingPage(const std::string& descriptor_id,
+                                                                         const std::string& display_name,
+                                                                         const ExtensionCapabilities& capabilities,
+                                                                         ImageViewControl* control,
+                                                                         const std::string& sdk_backend)
+{
+    if (control == nullptr)
+    {
+        return nullptr;
+    }
+    // Drawn by the application as its launch will be once the preparation has read the extension's parameters: a
+    // runtime extension's are a panel unless its manifest says otherwise, and a protocol one's only when it says so.
+    ExtensionHostLaunchBinding binding;
+    binding.descriptor_id = descriptor_id;
+    binding.display_name = display_name;
+    binding.sdk_backend = sdk_backend;
+    binding.launch_mode = ExtensionLaunchMode::SingleImage;
+    binding.extension_host_owns_process_window = sdk_backend == "runtime";
+    binding.has_cached_native_param_schema = true;
+    binding.process_capabilities = capabilities;
+    if (sdk_backend != "runtime" && capabilities.interface_kind != ExtensionInterface::Panel)
+    {
+        return nullptr;
+    }
+    if (!hostsPanels(binding))
+    {
+        return nullptr;
+    }
+    binding.has_cached_native_param_schema = false;
+    ExtensionHostedProcess* page = makeHostedProcess(binding, control);
+    starting_pages_[descriptor_id] = page;
+    page->show();
+    return page;
+}
+
+ExtensionHostedProcess* ExtensionHostLaunchCoordinator::startingPageOver(const std::string& descriptor_id,
+                                                                         const ImageViewControl* control) const
+{
+    const auto found = starting_pages_.find(descriptor_id);
+    if (found == starting_pages_.end() || control == nullptr)
+    {
+        return nullptr;
+    }
+    auto* const page = qobject_cast<ExtensionHostedProcess*>(found->second.data());
+    return page != nullptr && page->processTarget() == control ? page : nullptr;
+}
+
+ExtensionHostedProcess* ExtensionHostLaunchCoordinator::takeStartingPage(const std::string& descriptor_id,
+                                                                         ImageViewControl* control)
+{
+    const auto found = starting_pages_.find(descriptor_id);
+    if (found == starting_pages_.end())
+    {
+        return nullptr;
+    }
+    auto* const page = qobject_cast<ExtensionHostedProcess*>(found->second.data());
+    starting_pages_.erase(found);
+    return page != nullptr && page->processTarget() == control ? page : nullptr;
+}
+
+void ExtensionHostLaunchCoordinator::bindHostedProcess(ExtensionSessionController* session,
+                                                       const ExtensionHostLaunchBinding& binding,
+                                                       ImageViewControl* control, ExtensionHostedProcess* restarted,
+                                                       const bool adopted)
+{
+    if (!session)
+    {
+        return;
+    }
+    ExtensionHostedProcess* process = restarted;
+    if (process == nullptr)
+    {
+        process = makeHostedProcess(binding, control);
+    }
+    if (restarted == nullptr || adopted)
+    {
+        const std::weak_ptr<int> alive = alive_;
+        const std::weak_ptr<ExtensionHostedSession> hosted = process->hostedSession();
+        const std::string extension_id = binding.extension_id;
+        ExtensionHostedProcess::Hooks hooks;
+        hooks.closeSession = [this, alive, hosted]() {
+            const std::shared_ptr<ExtensionHostedSession> shared = hosted.lock();
+            if (alive.expired() || !shared || !shared->bound())
+            {
+                return;
+            }
+            closeSession(shared->sessionId());
+        };
+        hooks.restartSession = [this, alive, binding,
+                                guard = QPointer<ExtensionHostedProcess>(process)](std::string* error) -> bool {
+            if (alive.expired() || !guard)
+            {
+                return false;
+            }
+            ExtensionHostLaunchOptions options;
+            options.hosted_process = guard.data();
+            std::string why;
+            if (!launchBoundDescriptor(binding, guard->processTarget(), options, &why))
+            {
+                LOG_WARNING("The extension '{}' could not be started again: {}", binding.display_name, why);
+                if (error != nullptr)
+                {
+                    *error = why;
+                }
+                return false;
+            }
+            return true;
+        };
+        hooks.listViews = [this, alive]() {
+            return alive.expired() ? std::vector<std::map<std::string, QVariant>>() : hostedViewList();
+        };
+        hooks.targetChosen = [this, alive, hosted,
+                              guard = QPointer<ExtensionHostedProcess>(process)](const std::string& view_name) {
+            const std::shared_ptr<ExtensionHostedSession> shared = hosted.lock();
+            if (alive.expired() || !shared || !shared->bound() || !guard)
+            {
+                return;
+            }
+            std::string error;
+            if (!bindSessionTargetView(shared->sessionId(), view_name, &error))
+            {
+                LOG_WARNING("A hosted panel's target could not be bound: {}", error);
+                return;
+            }
+            an::ui::IAppContext* const context = an::ui::appContext();
+            an::ui::IViewControlManager* const views = context ? context->getViewControlManager() : nullptr;
+            if (ImageViewControl* const view = views ? views->getViewControlByName(view_name) : nullptr)
+            {
+                guard->setSourceView(view);
+            }
+        };
+        hooks.settingGet = [this, alive, extension_id, guard = QPointer<ExtensionHostedProcess>(process)](
+                               const QString& key, const QCborValue& default_value) {
+            if (guard)
+            {
+                const QCborValue transient = guard->transientExternalToolSettingValue(key, QCborValue());
+                if (!transient.isUndefined())
+                {
+                    return transient;
+                }
+            }
+            QCborValue value = default_value;
+            std::string error;
+            if (!alive.expired() &&
+                !sdk_service_.selectExtensionSetting(extension_id, key.toStdString(), &value, default_value, &error))
+            {
+                LOG_WARNING("Failed to read extension setting '{}': {}", key.toStdString(), error);
+            }
+            return value;
+        };
+        hooks.settingSet = [this, alive, extension_id](const QString& key, const QCborValue& value,
+                                                       std::string* error) {
+            return !alive.expired() &&
+                   sdk_service_.upsertExtensionSetting(extension_id, key.toStdString(), value, error);
+        };
+        hooks.openSettings = [this, alive, extension_id, hosted](std::string* error) {
+            const std::shared_ptr<ExtensionHostedSession> shared = hosted.lock();
+            if (alive.expired() || !ui_interaction_handler_.open_extension_settings)
+            {
+                if (error)
+                {
+                    *error = "The extension's settings cannot be opened here";
+                }
+                return false;
+            }
+            return ui_interaction_handler_.open_extension_settings(
+                shared ? shared->sessionId() : std::string(), generateOpaqueToken(), extension_id,
+                [](const std::string& completion_error) {
+                    if (!completion_error.empty())
+                    {
+                        LOG_WARNING("The extension's settings could not be opened: {}", completion_error);
+                    }
+                },
+                error);
+        };
+        process->setHooks(std::move(hooks));
+    }
+
+    session->hosted = process->hostedSession();
+    session->hosted_process = process;
+    session->hosted->bind(host_manager_, *session);
+    if (restarted == nullptr)
+    {
+        process->show();
+    }
 }
 
 bool ExtensionHostLaunchCoordinator::bindSessionTargetView(const std::string_view session_id,
@@ -3997,6 +4708,17 @@ bool ExtensionHostLaunchCoordinator::bindSessionTargetView(const std::string_vie
             session->running_session.initial_view_name = session->target_view_name;
         }
         session->target_file_name.clear();
+        // The host is told the view it works on now - its state, the selection in it among the rest - as it is told of
+        // any change of its view. One that has not been told its first state is told this view in it.
+        if (session->running_session.initial_sdk_state_attempted &&
+            sessionCanReceiveRuntimeNotifications(session.get()))
+        {
+            std::string notified;
+            if (!sendViewUpdatedNotification(&sdk_service_, session.get(), &notified))
+            {
+                markRuntimeNotificationFailure(session.get(), "view.updated", notified);
+            }
+        }
         return true;
     }
 
@@ -4149,6 +4871,14 @@ ExtensionHostPreparedSession ExtensionHostManager::prepareSession(const Extensio
     session.inspect_settings_snapshot_cbor_base64 = request.inspect_settings_snapshot_cbor_base64;
     session.handshake_timeout_ms = request.handshake_timeout_ms;
     session.defer_runtime_bootstrap = request.defer_runtime_bootstrap;
+    session.hosted_panel = request.hosted_panel;
+    session.no_interface = request.no_interface;
+    // An extension with no interface: the full host shows no window. The Lite host never shows one of its own.
+    if (session.no_interface && session.sdk_backend == "runtime" &&
+        !hasHostArgument(session.host_arguments, "--no-process-window"))
+    {
+        session.host_arguments.push_back("--no-process-window");
+    }
 
     std::filesystem::path resolved_app_dir = app_dir;
     if (resolved_app_dir.empty() && QCoreApplication::instance())
@@ -4429,6 +5159,12 @@ bool ExtensionHostManager::launchSession(const ExtensionHostPreparedSession& ses
     RuntimeHelloAckMessage accepted_ack = session.ack_template;
     accepted_ack.native_process_window = hello.native_process_window;
     accepted_ack.bootstrap_status_messages = hello.bootstrap_status_messages;
+    // The application draws the panel only of a host that can serve one; another shows its window as before.
+    const bool hosted_panel = session.hosted_panel && hasCapability(hello.capabilities, kHostedPanelCapability);
+    if (hosted_panel)
+    {
+        accepted_ack.capabilities.emplace_back(kHostedPanelCapability);
+    }
 
     if (!writeAckMessage(socket.get(), session.handshake_timeout_ms, accepted_ack, &local_error))
     {
@@ -4468,6 +5204,9 @@ bool ExtensionHostManager::launchSession(const ExtensionHostPreparedSession& ses
     running_session->runtime_bootstrap_state_ready = false;
     running_session->last_preview_result.reset();
     running_session->last_view_commit.reset();
+    running_session->run_activity.reset();
+    running_session->hosted_panel = hosted_panel;
+    running_session->panel_inbox.clear();
     running_session->latest_ui_validation_request_id.clear();
     running_session->last_ui_validation_result.reset();
     running_session->last_error.clear();
@@ -4793,7 +5532,8 @@ bool ExtensionHostManager::pumpSession(ExtensionHostRunningSession* running_sess
                                       "complete via view.commit")
                         : std::string("Extension host replied with an unexpected execution result target id"));
             }
-            if (execute_result)
+            // A hosted panel's execute that failed or was cancelled is answered so; any other completes by view.commit.
+            if (execute_result && !running_session->hosted_panel)
             {
                 return fail_session(ExtensionHostSessionState::Failed,
                                     "Extension host sent execute completion via execution.result; execute must "
@@ -4872,6 +5612,24 @@ bool ExtensionHostManager::pumpSession(ExtensionHostRunningSession* running_sess
             continue;
         }
 
+        if (message.type == "session.activity")
+        {
+            if (!takeSessionActivity(running_session, message, &local_error))
+            {
+                return fail_session(ExtensionHostSessionState::Failed,
+                                    "Extension host sent an invalid session.activity message: " + local_error);
+            }
+            continue;
+        }
+
+        // What a host serving a hosted panel tells of it waits for the panel, which refuses what is not whole.
+        if (running_session->hosted_panel && message.request_id.empty() &&
+            (message.type == "ui.describe" || message.type == "ui.patch" || message.type == "ui.hide"))
+        {
+            running_session->panel_inbox.push_back(std::move(message));
+            continue;
+        }
+
         if (message.type == "ui.validate.result")
         {
             // A declarative UI validation result is not acted on; its state is cleared.
@@ -4883,6 +5641,18 @@ bool ExtensionHostManager::pumpSession(ExtensionHostRunningSession* running_sess
         // Attempt SDK service dispatch for messages with a request_id.
         if (!message.request_id.empty())
         {
+            // A request is the session's whose socket it came on, whatever session it names: what it asks of a view,
+            // a workflow or the settings is that session's. Session ids are on every host's command line.
+            if (message.session_id != running_session->prepared_session.session_id)
+            {
+                if (!message.session_id.empty())
+                {
+                    LOG_WARNING("Extension host session id={} sent a {} request naming another session; it is answered "
+                                "as its own",
+                                running_session->prepared_session.session_id, message.type);
+                }
+                message.session_id = running_session->prepared_session.session_id;
+            }
             const bool handled_by_sdk_service =
                 sdk_service_ && dispatchSdkServiceMessage(sdk_service_, running_session, message, &local_error);
             if (handled_by_sdk_service)
@@ -4898,7 +5668,8 @@ bool ExtensionHostManager::pumpSession(ExtensionHostRunningSession* running_sess
 
             if ((message.type.rfind("logging.", 0) == 0) || (message.type.rfind("settings.", 0) == 0) ||
                 (message.type.rfind("ui.", 0) == 0) || (message.type.rfind("views.", 0) == 0) ||
-                (message.type.rfind("diagnostics.", 0) == 0))
+                (message.type.rfind("diagnostics.", 0) == 0) || (message.type.rfind("processes.", 0) == 0) ||
+                !viewRequestCapability(message.type).empty())
             {
                 if (!writeSdkServiceFallbackResponse(running_session, message, &local_error))
                 {
@@ -5023,7 +5794,10 @@ bool ExtensionHostManager::pumpSession(ExtensionHostRunningSession* running_sess
         }
     }
 
-    if (running_session->cancel_requested && running_session->cancel_requested_elapsed_ms >= 0 &&
+    // A hosted panel's host hears a cancel when the extension next looks, as its window's own run did: the request is
+    // answered then, and the heartbeat still tells a host that stopped.
+    if (!running_session->hosted_panel && running_session->cancel_requested &&
+        running_session->cancel_requested_elapsed_ms >= 0 &&
         elapsed_ms - running_session->cancel_requested_elapsed_ms >=
             running_session->handshake.ack.cancel_grace_period_ms)
     {
@@ -5502,6 +6276,63 @@ bool ExtensionHostManager::pumpManagedSession(ExtensionHostExecutionGateState* g
     return true;
 }
 
+bool ExtensionHostManager::sendWindowRaise(ExtensionHostRunningSession* running_session, std::string* error) const
+{
+    if (!running_session || running_session->state != ExtensionHostSessionState::Active ||
+        !running_session->runtime_ready || !running_session->socket)
+    {
+        if (error)
+        {
+            *error = "The extension host session is not running";
+        }
+        return false;
+    }
+    if (!hasCapability(running_session->handshake.hello.capabilities, kWindowRaiseCapability))
+    {
+        if (error)
+        {
+            *error = "The extension's host does not raise its window";
+        }
+        return false;
+    }
+#ifdef _WIN32
+    // Only the application in front may bring a window forward: the host is let do it before it is asked.
+    if (running_session->process && running_session->process->processId() > 0)
+    {
+        static_cast<void>(AllowSetForegroundWindow(static_cast<DWORD>(running_session->process->processId())));
+    }
+#endif
+    WindowRaiseMessage message;
+    message.session_id = running_session->prepared_session.session_id;
+    message.request_id = generateOpaqueToken();
+    return queueProtocolMessage(running_session->socket.get(), toProtocolMessage(message), error);
+}
+
+bool ExtensionHostManager::sendPanelEvent(ExtensionHostRunningSession* running_session, const UiEventMessage& event,
+                                          std::string* error) const
+{
+    if (!running_session || running_session->state != ExtensionHostSessionState::Active ||
+        !running_session->runtime_ready || !running_session->socket)
+    {
+        if (error)
+        {
+            *error = "The extension host session is not running";
+        }
+        return false;
+    }
+    if (!running_session->hosted_panel)
+    {
+        if (error)
+        {
+            *error = "The application does not draw the extension's panel";
+        }
+        return false;
+    }
+    UiEventMessage message = event;
+    message.session_id = running_session->prepared_session.session_id;
+    return queueProtocolMessage(running_session->socket.get(), toProtocolMessage(message), error);
+}
+
 void ExtensionHostManager::stopSession(ExtensionHostRunningSession* running_session) const
 {
     if (!running_session)
@@ -5745,7 +6576,15 @@ bool ExtensionHostLaunchCoordinator::launchBoundDescriptor(const ExtensionHostLa
     request.host_executable = binding.host_executable;
     request.host_arguments = binding.host_arguments;
     request.defer_runtime_bootstrap = connectsBeforeRuntimeStart(binding);
-    if (const auto cached_schema = cachedNativeParamSchemaArgument(binding))
+    // A page made while the extension's environment was prepared is the process this launch starts.
+    ExtensionHostedProcess* const adopted_page = options.hosted_process == nullptr && hostsPanels(binding)
+                                                     ? takeStartingPage(binding.descriptor_id, control)
+                                                     : nullptr;
+    request.hosted_panel = options.hosted_process != nullptr || hostsPanels(binding);
+    request.no_interface = interfaceOf(binding) == ExtensionInterface::None;
+    // The full host starts from the parameters kept; the Lite host reads its extension's own.
+    if (const auto cached_schema =
+            binding.sdk_backend == "runtime" ? cachedNativeParamSchemaArgument(binding) : std::nullopt)
     {
         request.host_arguments.push_back("--cached-param-schema");
         request.host_arguments.push_back(*cached_schema);
@@ -5767,6 +6606,7 @@ bool ExtensionHostLaunchCoordinator::launchBoundDescriptor(const ExtensionHostLa
         // after this one.
         appendNativePreviewArguments(binding.process_capabilities, previewFrameRate(), request.host_arguments);
         refreshPreviewFrameRate();
+        appendHostLookArguments(request.host_arguments);
     }
 
     ExtensionSessionController session_controller;
@@ -5783,6 +6623,9 @@ bool ExtensionHostLaunchCoordinator::launchBoundDescriptor(const ExtensionHostLa
         session_controller.target_view_name = options.initial_view_name;
         session_controller.running_session.initial_view_name = options.initial_view_name;
     }
+    // A person who lets go of the selection area the extension asked for tells it the view's state, the rectangle in
+    // it.
+    session_controller.view_requests.setAreaReleased([this, control]() { handleViewControlUpdated(control); });
     if (const auto preview_sub_area_config = parsePreviewSubAreaSchemaConfig(auto_ui_inspection.schema))
     {
         session_controller.managed_preview_sub_area_enabled = true;
@@ -5810,7 +6653,9 @@ bool ExtensionHostLaunchCoordinator::launchBoundDescriptor(const ExtensionHostLa
 
     if (session_controller.running_session.handshake.ack.native_process_window)
     {
-        session_controller.running_session.native_process_window_rt_preview = binding.process_capabilities.preview;
+        // A host whose window previews may crash as that window closes; a hosted panel's host has no window.
+        session_controller.running_session.native_process_window_rt_preview =
+            binding.process_capabilities.preview && !session_controller.running_session.hosted_panel;
         session_controller.managed_preview_sub_area_enabled = false;
         session_controller.managed_preview_sub_area_size = QSize();
         session_controller.managed_preview_sub_area_label.clear();
@@ -5847,11 +6692,35 @@ bool ExtensionHostLaunchCoordinator::launchBoundDescriptor(const ExtensionHostLa
 
     sessions_.push_back(std::make_unique<ExtensionSessionController>(std::move(session_controller)));
     armSessionPumpWake(sessions_.back().get());
+    {
+        // A person who lets go of the selection area, or moves the preview's, tells the host the state of the view the
+        // session is bound to at that time: the one it was launched over, or one it was bound to since.
+        ExtensionSessionController* const held = sessions_.back().get();
+        const auto tellItsView = [this, session_id = held->sessionId()]() {
+            ExtensionSessionController* const now = findSessionControllerBySessionId(sessions_, session_id);
+            if (now != nullptr && now->target_control != nullptr)
+            {
+                handleViewControlUpdated(now->target_control);
+            }
+        };
+        held->view_requests.setAreaReleased(tellItsView);
+        if (held->managed_preview_sub_area_changed)
+        {
+            held->managed_preview_sub_area_changed = tellItsView;
+        }
+    }
+    if (sessions_.back()->running_session.hosted_panel)
+    {
+        bindHostedProcess(sessions_.back().get(), binding, control,
+                          options.hosted_process != nullptr ? options.hosted_process : adopted_page,
+                          adopted_page != nullptr);
+    }
     if (sessions_.back()->managed_preview_sub_area_enabled)
     {
         sessions_.back()->configureManagedPreviewSubArea();
     }
     recordReadySessionLaunch(sessions_.back().get());
+    reportSessions();
     return true;
 }
 
@@ -6044,7 +6913,9 @@ bool ExtensionHostLaunchCoordinator::launchWorkflowDescriptor(const ExtensionHos
     request.host_executable = binding.host_executable;
     request.host_arguments = binding.host_arguments;
     request.defer_runtime_bootstrap = connectsBeforeRuntimeStart(binding);
-    if (const auto cached_schema = cachedNativeParamSchemaArgument(binding))
+    request.no_interface = interfaceOf(binding) == ExtensionInterface::None;
+    if (const auto cached_schema =
+            binding.sdk_backend == "runtime" ? cachedNativeParamSchemaArgument(binding) : std::nullopt)
     {
         request.host_arguments.push_back("--cached-param-schema");
         request.host_arguments.push_back(*cached_schema);
@@ -6059,6 +6930,10 @@ bool ExtensionHostLaunchCoordinator::launchWorkflowDescriptor(const ExtensionHos
     {
         request.host_arguments.push_back("--stay-alive-ms");
         request.host_arguments.push_back("86400000");
+    }
+    if (binding.extension_host_owns_process_window)
+    {
+        appendHostLookArguments(request.host_arguments);
     }
 
     ExtensionSessionController session_controller;
@@ -6103,7 +6978,25 @@ bool ExtensionHostLaunchCoordinator::launchWorkflowDescriptor(const ExtensionHos
 
     sessions_.push_back(std::make_unique<ExtensionSessionController>(std::move(session_controller)));
     armSessionPumpWake(sessions_.back().get());
+    {
+        // A person who lets go of the selection area, or moves the preview's, tells the host the state of the view the
+        // session is bound to at that time: the one it was launched over, or one it was bound to since.
+        ExtensionSessionController* const held = sessions_.back().get();
+        const auto tellItsView = [this, session_id = held->sessionId()]() {
+            ExtensionSessionController* const now = findSessionControllerBySessionId(sessions_, session_id);
+            if (now != nullptr && now->target_control != nullptr)
+            {
+                handleViewControlUpdated(now->target_control);
+            }
+        };
+        held->view_requests.setAreaReleased(tellItsView);
+        if (held->managed_preview_sub_area_changed)
+        {
+            held->managed_preview_sub_area_changed = tellItsView;
+        }
+    }
     recordReadySessionLaunch(sessions_.back().get());
+    reportSessions();
     return true;
 }
 
@@ -6312,6 +7205,10 @@ void ExtensionHostLaunchCoordinator::stopManagedSession(ExtensionSessionControll
 
     session->detachUiHandles();
     session->cancelMaterialization();
+    if (session->ended_as == ExtensionHostSessionState::Inactive)
+    {
+        session->ended_as = session->running_session.state;
+    }
 
     if (!session->launch_outcome_recorded)
     {
@@ -6335,6 +7232,13 @@ void ExtensionHostLaunchCoordinator::stopManagedSession(ExtensionSessionControll
 
     removeSessionFromExecutionGate(&execution_gate_, &session->running_session);
     host_manager_.stopSession(&session->running_session);
+    // The hosted process is told how its session ended - every request on its way answered, the frames' pool closed -
+    // before the session's buffers are removed.
+    if (std::shared_ptr<ExtensionHostedSession> hosted = std::move(session->hosted))
+    {
+        hosted->unbind(endOf(*session));
+    }
+    session->hosted_process.clear();
     clearSessionControllerBuffers(session);
 }
 
@@ -6371,17 +7275,52 @@ void ExtensionHostLaunchCoordinator::recordReadySessionLaunch(ExtensionSessionCo
 
 void ExtensionHostLaunchCoordinator::pumpSessions()
 {
-    // Pump active sessions (heartbeat, message dispatch, queue drain).
-    for (auto& session : sessions_)
+    // One pass at a time. What a pass calls may run an event loop of its own - a presenter that asks a question, a
+    // dialog a handler opens - and in that loop the pump's timer fires and a session's socket asks for a pass. A pass
+    // made inside a pass would stop and remove a session the outer one is still on, which would then go on over a
+    // controller that is gone. The pass asked for meanwhile is made once this one has ended.
+    if (pumping_)
     {
-        if (!session)
+        pump_again_ = true;
+        return;
+    }
+    pumping_ = true;
+    ++pump_passes_;
+    const auto end_of_pass = qScopeGuard([this]() {
+        pumping_ = false;
+        if (std::exchange(pump_again_, false) && session_pump_wake_callback_)
         {
-            continue;
+            session_pump_wake_callback_();
         }
+    });
 
+    // Pump active sessions (heartbeat, message dispatch, queue drain): the ones held as the pass starts. A session
+    // launched while it runs is the next pass's, and none is removed before this pass's end, so each stays where it is
+    // whatever the list does meanwhile.
+    std::vector<ExtensionSessionController*> held;
+    held.reserve(sessions_.size());
+    for (const std::unique_ptr<ExtensionSessionController>& owned : sessions_)
+    {
+        if (owned)
+        {
+            held.push_back(owned.get());
+        }
+    }
+    for (ExtensionSessionController* const session : held)
+    {
         session->advanceActivePump([this](ExtensionHostRunningSession* running_session, std::string* error) {
             return host_manager_.pumpManagedSession(&execution_gate_, running_session, 0, error);
         });
+        // A hosted panel's process takes its answers before a commit the extension made itself lands as its window's.
+        if (session->hosted)
+        {
+            session->hosted->route();
+        }
+        // The shapes the extension drew follow its view: a hosted page's canvas is made when its preview is.
+        if (session->isActive() && session->view_requests.shapeCount() > 0u)
+        {
+            session->view_requests.drawOn(session->sessionId(), session->requestView());
+        }
 
         if (!session->launch_outcome_recorded && !session->isActive())
         {
@@ -6403,7 +7342,7 @@ void ExtensionHostLaunchCoordinator::pumpSessions()
         }
         else
         {
-            recordReadySessionLaunch(session.get());
+            recordReadySessionLaunch(session);
         }
 
         // A completed result is imported on a worker, one import at a time, and presented once it lands.
@@ -6426,7 +7365,7 @@ void ExtensionHostLaunchCoordinator::pumpSessions()
                 else
                 {
                     session->reportPreviewMaterializationFailure("Application context lends no engine session");
-                    stopManagedSession(session.get(), true);
+                    stopManagedSession(session, true);
                 }
             }
             else
@@ -6444,7 +7383,7 @@ void ExtensionHostLaunchCoordinator::pumpSessions()
             else
             {
                 session->reportExecuteMaterializationFailure("Application context lends no engine session");
-                stopManagedSession(session.get(), true);
+                stopManagedSession(session, true);
             }
         }
 
@@ -6461,7 +7400,7 @@ void ExtensionHostLaunchCoordinator::pumpSessions()
                 else
                 {
                     session->reportPreviewMaterializationFailure(landed->image.status().message());
-                    stopManagedSession(session.get(), true);
+                    stopManagedSession(session, true);
                 }
             }
             else if (landed.has_value())
@@ -6474,13 +7413,13 @@ void ExtensionHostLaunchCoordinator::pumpSessions()
 
                     if (session->shouldStopAfterSuccessfulExecutePresentation(isHeadlessQtPlatform()))
                     {
-                        stopManagedSession(session.get(), false);
+                        stopManagedSession(session, false);
                     }
                 }
                 else
                 {
                     session->reportExecuteMaterializationFailure(landed->image.status().message());
-                    stopManagedSession(session.get(), true);
+                    stopManagedSession(session, true);
                 }
             }
         }
@@ -6489,7 +7428,7 @@ void ExtensionHostLaunchCoordinator::pumpSessions()
         if (session->shouldRetryPendingExecute())
         {
             std::string execute_error;
-            if (!startExecuteForSession(session.get(), nullptr, &execute_error))
+            if (!startExecuteForSession(session, nullptr, &execute_error))
             {
                 session->reportPendingExecuteFailure(execute_error);
             }
@@ -6499,9 +7438,17 @@ void ExtensionHostLaunchCoordinator::pumpSessions()
                 return startPreviewForSession(controller, error);
             }) == ExtensionSessionController::PumpAction::StopSession)
         {
-            stopManagedSession(session.get(), true);
+            stopManagedSession(session, true);
+        }
+
+        if (session->hosted)
+        {
+            session->hosted->dispatch();
         }
     }
+
+    // Where every session stands now is told, a stopped session's end with it, before it is pruned.
+    reportSessions();
 
     // Prune fully stopped sessions from the managed list, each out of the execution gate before it is destroyed.
     sessions_.erase(std::remove_if(sessions_.begin(), sessions_.end(),
@@ -6520,6 +7467,11 @@ void ExtensionHostLaunchCoordinator::pumpSessions()
                     sessions_.end());
 }
 
+std::uint64_t ExtensionHostLaunchCoordinator::pumpPasses() const noexcept
+{
+    return pump_passes_;
+}
+
 void ExtensionHostLaunchCoordinator::stopAllSessions()
 {
     endSchemaReads(nullptr);
@@ -6529,6 +7481,14 @@ void ExtensionHostLaunchCoordinator::stopAllSessions()
         {
             stopManagedSession(session.get(), true);
         }
+    }
+    reportSessions();
+    if (pumping_)
+    {
+        // Asked from inside a pass over the sessions - an exit agreed to in a dialog a presenter opened: the pass is
+        // still on these controllers, so they are left for the pass that follows it to remove, stopped as they are.
+        pump_again_ = true;
+        return;
     }
     sessions_.clear();
 }
@@ -6602,6 +7562,28 @@ void ExtensionHostLaunchCoordinator::handleViewControlCreated(const ImageViewCon
         return;
     }
 
+    // A hosted process lists the open images itself, as its host's window lists them.
+    if (const std::vector<ExtensionHostedProcess*> hosted = hostedProcesses(); !hosted.empty())
+    {
+        const QString name = QString::fromUtf8(view_name.empty() ? view_id : view_name);
+        for (const std::map<std::string, QVariant>& view : hostedViewList())
+        {
+            const auto listed = view.find("name");
+            if (listed == view.end() || listed->second.toString() != name)
+            {
+                continue;
+            }
+            for (ExtensionHostedProcess* process : hosted)
+            {
+                if (process->hasTargetSelector())
+                {
+                    process->addOrUpdateTargetSelectorView(view);
+                }
+                process->addOrUpdateViewSelectorView(view);
+            }
+        }
+    }
+
     for (auto& session : sessions_)
     {
         if (!sessionCanReceiveRuntimeNotifications(session.get()))
@@ -6648,8 +7630,24 @@ void ExtensionHostLaunchCoordinator::handleViewControlDestroyed(const ImageViewC
     // A launch still reading its schema for the view has nothing to start once the view is gone.
     endSchemaReads(control);
 
+    for (ExtensionHostedProcess* process : hostedProcesses())
+    {
+        const QString name = QString::fromStdString(control->getUniqueName());
+        process->removeTargetSelectorView(name);
+        process->removeViewSelectorView(name);
+    }
+
     for (auto& session : sessions_)
     {
+        // A session no longer active - ended with its commit still to land - lets go of a view that goes too: nothing
+        // it keeps, and nothing told of it, names a view that is gone.
+        if (session && !session->isActive() && session->isBoundTo(control))
+        {
+            session->releaseViewRequests();
+            session->clearManagedPreviewSubArea();
+            session->target_control = nullptr;
+            continue;
+        }
         const bool destroys_bound_target = session && session->isActive() && session->isBoundTo(control);
         if (destroys_bound_target && !session->running_session.runtime_ready)
         {
@@ -6661,6 +7659,7 @@ void ExtensionHostLaunchCoordinator::handleViewControlDestroyed(const ImageViewC
         {
             if (destroys_bound_target)
             {
+                session->releaseViewRequests();
                 session->clearManagedPreviewSubArea();
                 session->target_control = nullptr;
             }
@@ -6676,6 +7675,7 @@ void ExtensionHostLaunchCoordinator::handleViewControlDestroyed(const ImageViewC
         {
             if (destroys_bound_target)
             {
+                session->releaseViewRequests();
                 session->clearManagedPreviewSubArea();
                 session->target_control = nullptr;
             }
@@ -6690,6 +7690,7 @@ void ExtensionHostLaunchCoordinator::handleViewControlDestroyed(const ImageViewC
         }
         if (destroys_bound_target)
         {
+            session->releaseViewRequests();
             session->clearManagedPreviewSubArea();
             session->target_control = nullptr;
         }
@@ -6726,6 +7727,14 @@ void ExtensionHostLaunchCoordinator::handleViewControlRenamed(const std::string&
     if (!control && new_name.empty() && old_name.empty())
     {
         return;
+    }
+
+    for (ExtensionHostedProcess* process : hostedProcesses())
+    {
+        process->renameTargetSelectorView(QString::fromStdString(old_name), QString::fromStdString(new_name),
+                                          QString::fromUtf8(file_name), QString::fromUtf8(selector_tooltip));
+        process->renameViewSelectorView(QString::fromStdString(old_name), QString::fromStdString(new_name),
+                                        QString::fromUtf8(file_name), QString::fromUtf8(selector_tooltip));
     }
 
     const std::string fallback_file_name(file_name);

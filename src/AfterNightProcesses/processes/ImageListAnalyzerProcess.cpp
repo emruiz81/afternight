@@ -12,9 +12,12 @@
 #include "app/FileCompanions.h"
 #include "app/UiStyleTokens.h"
 #include "common.h"
+#include "components/AnSideBySideLayout.h"
 #include "controls/AutostretchApply.h"
 #include "controls/ExportSequenceControl.h"
 #include "controls/IAppContext.h"
+#include "controls/ProcessPageLayout.h"
+#include "theme/ComponentParts.h"
 #include "controls/ImageViewControl.h"
 #include "controls/ImageViewControlListener.h"
 #include "controls/ImageViewFiles.h"
@@ -24,6 +27,7 @@
 #include "processes/ImageListProcessHelpers.h"
 #include "processes/ProcessCommonUtils.h"
 #include "processes/WorkflowToolFiles.h"
+#include "processes/WorkflowToolRun.h"
 #include "session/IEngineSessionProvider.h"
 #include "theme/AnDesignTokens.h"
 #include "widgets/HistogramCompanions.h"
@@ -49,13 +53,19 @@
 #include <QMetaObject>
 #include <QPointer>
 #include <QPushButton>
+#include <QSpinBox>
+#include <QSignalBlocker>
 #include <QTemporaryDir>
 #include <QThreadPool>
 #include <QUuid>
 
 #include <nlohmann/json.hpp>
 
+#include <QHBoxLayout>
+#include <QVBoxLayout>
+
 #include <algorithm>
+#include <cmath>
 #include <atomic>
 #include <iterator>
 #include <memory>
@@ -323,6 +333,26 @@ struct ProxyFile
     AutostretchParams stretch;
 };
 
+/// A file's name or path as the summary says it: a line may break between its parts - after an underscore, a hyphen
+/// or a folder's separator - and nowhere inside one. A capture program's name has no other place the rules of text let
+/// a line break, and the summary's narrow column would break it anywhere. The marks are the layout's alone: a copy of
+/// the summary drops them (`ImageSummaryText`).
+[[nodiscard]] QString breakableBetweenParts(const QString& text)
+{
+    QString breakable;
+    breakable.reserve(text.size() + text.size() / 4);
+    for (const QChar character : text)
+    {
+        breakable.append(character);
+        if (character == QLatin1Char('_') || character == QLatin1Char('-') || character == QLatin1Char('/') ||
+            character == QLatin1Char('\\'))
+        {
+            breakable.append(QChar(an::ui::processes::kSummaryBreakMark));
+        }
+    }
+    return breakable;
+}
+
 } // namespace
 
 struct ImageListAnalyzerProcess::Impl
@@ -370,7 +400,9 @@ struct ImageListAnalyzerProcess::Impl
 
     /// The proxies being written, or none.
     bool optimizing = false;
-    QPointer<ProgressDialogControl> progress;
+
+    /// The front of the optimization on its way: its progress window in a window, the page's Cancel on a page.
+    an::ui::processes::WorkflowToolRun run;
 
     double framesPerSecond = kDefaultFramesPerSecond;
     bool ignoreFrameChange = false;
@@ -409,6 +441,15 @@ ImageListAnalyzerProcess::ImageListAnalyzerProcess(QWidget* parent)
     QObject::connect(ui.clearAll, &QPushButton::released, this, [this]() { m_impl->files->clear(); });
     QObject::connect(ui.exportSequenceButton, &QPushButton::released, this, &ImageListAnalyzerProcess::exportSequence);
     QObject::connect(ui.optimizeButton, &QPushButton::released, this, &ImageListAnalyzerProcess::optimize);
+    // The playback rate is the page's own box: the player plays at it.
+    QObject::connect(ui.playbackRate, &QSpinBox::valueChanged, this, [this](const int framesPerSecond) {
+        m_impl->framesPerSecond = static_cast<double>(framesPerSecond);
+        if (auto* player =
+                dynamic_cast<SequencePlayerControl*>(m_impl->preview ? m_impl->preview->sequencePlayer() : nullptr))
+        {
+            player->setFramesPerSecond(m_impl->framesPerSecond);
+        }
+    });
 
     m_impl->preview = process_utils::createStaticPreviewInPlaceholder(ui.imagePreviewWidget, "Image Preview");
     // The preview starts in the autostretch display, the one linear frames are seen in and the one the proxies hold.
@@ -433,6 +474,8 @@ ImageListAnalyzerProcess::ImageListAnalyzerProcess(QWidget* parent)
                        {QStringLiteral("Depth"), WorkflowFileColumn::Depth}};
     options.offerMoves = false;
     options.offerOpenInEditor = true;
+    // Its page sets the list in a column beside the preview, too narrow for the standard widths: the columns share it.
+    options.fitColumnsToWidth = true;
     options.busy = [this]() { return busy(); };
     options.stop = windowStopToken();
     m_impl->files = std::make_unique<WorkflowFileList>(
@@ -606,19 +649,17 @@ void ImageListAnalyzerProcess::optimize()
     const an::DemosaicMethod demosaic = an::ui::demosaicMethodFromSettings();
     const an::ui::AutostretchApplySettings stretch = stretchOf(shown);
 
-    auto* progress = new ProgressDialogControl(this, QStringLiteral("Optimizing image list"));
-    progress->setProgressBarRange(0, 100);
-    progress->setValue(0);
-    progress->setText(QStringLiteral("Optimizing %1 images").arg(pending.size()));
-    progress->show();
-    m_impl->progress = progress;
+    // A window shows the run in a progress window; a page shows it at its own head and opens none.
+    m_impl->run = an::ui::processes::WorkflowToolRun::open(*this, QStringLiteral("Optimizing image list"),
+                                                           QStringLiteral("Optimizing %1 images").arg(pending.size()));
     setBusy(true);
     m_impl->optimizing = true;
+    setRunState(an::ui::runningState(QStringLiteral("optimizing"), 0.0));
 
     QPointer<ImageListAnalyzerProcess> guard(this);
-    QPointer<ProgressDialogControl> dialog(progress);
+    QPointer<ProgressDialogControl> dialog(m_impl->run.window());
     const std::stop_token windowStop = windowStopToken();
-    const std::stop_token cancel = progress->stopToken();
+    const std::stop_token cancel = m_impl->run.cancelToken();
     QThreadPool::globalInstance()->start([session, pending, demosaic, stretch, shown, resolution, guard, dialog,
                                           windowStop, cancel]() {
         std::stop_source stop;
@@ -659,10 +700,14 @@ void ImageListAnalyzerProcess::optimize()
                 failures->emplace_back(pending[index].source, made);
             }
             const int percent = static_cast<int>(((index + 1u) * 100u) / pending.size());
-            postToGui([dialog, percent]() {
+            postToGui([dialog, guard, percent]() {
                 if (dialog)
                 {
                     dialog->setValue(percent);
+                }
+                if (guard)
+                {
+                    guard->reportRunProgress(static_cast<double>(percent) / 100.0);
                 }
             });
         }
@@ -718,7 +763,22 @@ void ImageListAnalyzerProcess::optimize()
                 QFile::remove(proxy);
             }
             impl.optimizing = false;
-            impl.progress.clear();
+            impl.run = {};
+            // A stop says nothing; files that could not be optimized are the run's failure.
+            if (stopped)
+            {
+                guard->setRunState(an::ui::ProcessRunState{.phase = an::ui::ProcessRunState::Phase::Cancelled});
+            }
+            else if (!failures->empty())
+            {
+                guard->setRunState(
+                    an::ui::ProcessRunState{.phase = an::ui::ProcessRunState::Phase::Failed,
+                                            .text = QString::fromStdString(failures->front().second.message())});
+            }
+            else
+            {
+                guard->setRunState(an::ui::ProcessRunState{.phase = an::ui::ProcessRunState::Phase::Succeeded});
+            }
             guard->setBusy(false);
             guard->updateOptimizationControls();
             guard->rebuildPreviewSequence();
@@ -733,6 +793,21 @@ void ImageListAnalyzerProcess::optimize()
             }
         });
     });
+}
+
+bool ImageListAnalyzerProcess::triggerPrimaryAction()
+{
+    return !runState().running() && an::ui::processes::pressWhenOffered(m_impl->ui.optimizeButton);
+}
+
+bool ImageListAnalyzerProcess::cancelRun()
+{
+    if (!m_impl->optimizing)
+    {
+        return false;
+    }
+    m_impl->run.requestCancel();
+    return true;
 }
 
 void ImageListAnalyzerProcess::exportSequence()
@@ -795,14 +870,55 @@ void ImageListAnalyzerProcess::exportSequence()
     });
 }
 
+std::unique_ptr<an::ui::ProcessPageLayout> ImageListAnalyzerProcess::makePageLayout()
+{
+    an::ui::processes::ImageListAnalyzerProcessUiElements& elements = ui();
+    QVBoxLayout* const main = elements.verticalLayout_Main;
+    an::ui::AnSideBySideLayout* imageChosen = nullptr;
+    if (main != nullptr && elements.imagePreviewLayout != nullptr && elements.tableLayout != nullptr)
+    {
+        const int at = (std::min)(main->indexOf(elements.imagePreviewLayout), main->indexOf(elements.tableLayout));
+        main->removeItem(elements.imagePreviewLayout);
+        main->removeItem(elements.tableLayout);
+        // A layout taken out keeps its parent, which a layout it is added to refuses.
+        elements.imagePreviewLayout->setParent(nullptr);
+        elements.tableLayout->setParent(nullptr);
+        auto* const columns = new QHBoxLayout();
+        columns->setObjectName(QStringLiteral("analyzerPageColumns"));
+        columns->setSpacing(main->spacing());
+        columns->addLayout(elements.tableLayout, 2);
+        columns->addLayout(elements.imagePreviewLayout, 3);
+        main->insertLayout((std::max)(0, at), columns, 1);
+        // The preview and its view take a canvas view's least: beside the list, the window's would make the page wider
+        // than the centre.
+        for (QWidget* const preview : {elements.imagePreviewWidget, static_cast<QWidget*>(m_impl->preview)})
+        {
+            if (preview != nullptr)
+            {
+                preview->setMinimumSize(an::ui::parts::kPageCanvasViewLeastWidth,
+                                        an::ui::parts::kPageCanvasViewLeastHeight);
+            }
+        }
+        // The image chosen - its preview, and beside it its summary, histogram and acts - stands its acts under its
+        // preview where the page cannot hold them side by side, as under a font wider than the interface's at 1280 px:
+        // the page then scrolls down, never sideways.
+        imageChosen = an::ui::standSideBySideWhereItFits(*elements.imagePreviewLayout);
+    }
+    std::unique_ptr<an::ui::ProcessPageLayout> page = TopLevelProcessBaseControl::makePageLayout();
+    // The page's side margins give way before the image chosen turns: under Segoe UI in the comfortable density they
+    // are all that a 1280 px window lacks.
+    if (page != nullptr && imageChosen != nullptr)
+    {
+        page->letMarginsGiveWayFor(*imageChosen);
+    }
+    return page;
+}
+
 void ImageListAnalyzerProcess::closeEvent(QCloseEvent* evt)
 {
     // Everything the window started stops with the window's token, requested as the base closes, and lands on a window
     // that is gone; nothing is waited for.
-    if (m_impl->progress)
-    {
-        m_impl->progress->requestCancel();
-    }
+    m_impl->run.requestCancel();
     if (auto* player = m_impl->preview ? m_impl->preview->sequencePlayer() : nullptr)
     {
         player->shutdown();
@@ -833,6 +949,7 @@ void ImageListAnalyzerProcess::deserialize_json_settings(const std::string& json
         {
             const double fps = params->value("fps", kDefaultFramesPerSecond);
             m_impl->framesPerSecond = std::clamp(fps, 1.0, 60.0);
+            showPlaybackRate();
             // A player already shown takes the restored rate, which it otherwise would hand back on its next read.
             if (auto* player =
                     dynamic_cast<SequencePlayerControl*>(m_impl->preview ? m_impl->preview->sequencePlayer() : nullptr))
@@ -858,6 +975,7 @@ void ImageListAnalyzerProcess::on_dialog_box_button_clicked(QAbstractButton* but
     {
         // The window keeps one setting, the playback rate, which Reset returns to its default.
         m_impl->framesPerSecond = kDefaultFramesPerSecond;
+        showPlaybackRate();
         if (auto* player = dynamic_cast<SequencePlayerControl*>(m_impl->preview->sequencePlayer()))
         {
             player->setFramesPerSecond(kDefaultFramesPerSecond);
@@ -949,11 +1067,21 @@ void ImageListAnalyzerProcess::previewFrameShown()
 
 void ImageListAnalyzerProcess::keepPlayerRate()
 {
-    // The player's control is where the person sets the rate, so what it shows is the rate the window keeps.
+    // The rate the player plays at is the one the window keeps, set through the page's box or the player itself.
     if (auto* player =
             dynamic_cast<SequencePlayerControl*>(m_impl->preview ? m_impl->preview->sequencePlayer() : nullptr))
     {
         m_impl->framesPerSecond = player->framesPerSecond();
+        showPlaybackRate();
+    }
+}
+
+void ImageListAnalyzerProcess::showPlaybackRate()
+{
+    if (QSpinBox* const rate = m_impl->ui.playbackRate)
+    {
+        const QSignalBlocker quiet(rate);
+        rate->setValue(static_cast<int>(std::lround(m_impl->framesPerSecond)));
     }
 }
 
@@ -1124,7 +1252,8 @@ void ImageListAnalyzerProcess::rebuildPreviewSequence()
             }
             if (auto* player = dynamic_cast<SequencePlayerControl*>(impl.preview->sequencePlayer()))
             {
-                player->setFramesPerSecondControlVisible(true);
+                // The rate is the page's own box, beside what plays: the player's bar keeps its room for the frame.
+                player->setFramesPerSecondControlVisible(false);
                 player->setFramesPerSecond(impl.framesPerSecond);
             }
             guard->updateOptimizationControls();
@@ -1203,8 +1332,12 @@ void ImageListAnalyzerProcess::updateSummaryAndHistogram()
         m_impl->preview->showPreviewStatistics(std::nullopt);
         return;
     }
-    m_impl->ui.imageSummary->setHtml(QString::fromUtf8(getImageFullReport(
-        file->entry.descriptor, file->entry.metadata, reportFileFacts(file->path().toUtf8().toStdString()))));
+    // The file's facts are read at its path; its name and path are said free to break between their parts.
+    ReportFileFacts facts = reportFileFacts(file->path().toUtf8().toStdString());
+    facts.path = breakableBetweenParts(file->path()).toUtf8().toStdString();
+    const std::string name = breakableBetweenParts(QFileInfo(file->path()).fileName()).toUtf8().toStdString();
+    m_impl->ui.imageSummary->setHtml(
+        QString::fromUtf8(getImageFullReport(file->entry.descriptor, file->entry.metadata, facts, name)));
     queueFrameStatistics();
 }
 

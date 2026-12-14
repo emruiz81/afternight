@@ -615,7 +615,11 @@ TEST_F(XisfInteropTest, AFilterArrayAndItsNameTravelWithTheFrame)
 {
     auto decoded = decode(unit("d2-cfa-raw.xisf"));
     ASSERT_TRUE(decoded.hasValue()) << decoded.status().rootCause().message();
-    const auto& cfa = decoded->frame.descriptor()->cfa();
+    // The descriptor is held: a frame hands back a copy of its own, and a reference into that copy lives only as
+    // long as the statement that made it.
+    const auto descriptor = decoded->frame.descriptor();
+    ASSERT_TRUE(descriptor.has_value());
+    const auto& cfa = descriptor->cfa();
     ASSERT_TRUE(cfa.isMosaiced());
     EXPECT_EQ(cfa.colorAt(0u, 0u), an::CfaColor::Red);
     EXPECT_EQ(cfa.colorAt(1u, 1u), an::CfaColor::Blue);
@@ -1124,7 +1128,9 @@ TEST_F(XisfInteropTest, TheLargeUnitDecodesWhenACopyIsNamed)
                      << " to a copy of tests/data/large/l1-rgb-f32-zlib.xisf to read it";
     auto decoded = decode(named, 0u, false);
     ASSERT_TRUE(decoded.hasValue()) << decoded.status().message() << " / " << decoded.status().rootCause().message();
-    const auto& extent = decoded->frame.descriptor()->extent();
+    const auto descriptor = decoded->frame.descriptor();
+    ASSERT_TRUE(descriptor.has_value());
+    const auto& extent = descriptor->extent();
     ASSERT_EQ(extent.width(), 22000u);
     ASSERT_EQ(extent.height(), 17000u);
     ASSERT_EQ(extent.channelCount(), 3u);

@@ -11,6 +11,7 @@
 
 #ifdef _WIN32
 #include <QProcess>
+#include <QProcessEnvironment>
 #include <QString>
 #include <QTemporaryDir>
 #endif
@@ -20,6 +21,7 @@
 #include <string>
 #include <string_view>
 #include <system_error>
+#include <utility>
 
 namespace
 {
@@ -95,8 +97,9 @@ TEST(MsvcDeployDependenciesScriptTest, EveryLibraryCopyFailsTheStepWhenItFails)
 #endif
 }
 
-// The script deploys every extension directory of the checkout into the named configuration's binaries and removes a
-// deployed package the checkout no longer holds.
+// The script deploys every extension directory of the checkout into the named configuration's binaries of the
+// toolchain _toolchain.bat chooses - clang-cl's, unless AFTERNIGHT_TOOLCHAIN names the Microsoft compiler - and
+// removes a deployed package the checkout no longer holds.
 TEST(MsvcDeployExtensionsScriptTest, CopiesBundledExtensionDirectoriesForExplicitConfig)
 {
 #ifndef _WIN32
@@ -105,41 +108,58 @@ TEST(MsvcDeployExtensionsScriptTest, CopiesBundledExtensionDirectoriesForExplici
     const auto repo_root = findRepoRoot();
     ASSERT_FALSE(repo_root.empty()) << "Could not locate repository root";
 
-    const auto script_source = repo_root / "build" / "scripts" / "msvc" / "deploy_extensions.bat";
-    ASSERT_TRUE(std::filesystem::exists(script_source)) << script_source.string();
+    const auto scripts = repo_root / "build" / "scripts" / "msvc";
+    for (const char* name : {"deploy_extensions.bat", "_toolchain.bat"})
+    {
+        ASSERT_TRUE(std::filesystem::exists(scripts / name)) << (scripts / name).string();
+    }
 
-    QTemporaryDir scratch;
-    ASSERT_TRUE(scratch.isValid());
-    const std::filesystem::path temp_root(scratch.path().toStdWString());
-    const auto temp_script_dir = temp_root / "build" / "scripts" / "msvc";
-    const auto temp_script = temp_script_dir / "deploy_extensions.bat";
+    // The toolchain AFTERNIGHT_TOOLCHAIN names - none, the default - and the directory under bin it deploys into.
+    const std::pair<QString, const char*> choices[] = {{QString(), "clang-cl"}, {QStringLiteral("msvc"), "msvc"}};
+    for (const auto& [toolchain, tree] : choices)
+    {
+        SCOPED_TRACE(tree);
+        QTemporaryDir scratch;
+        ASSERT_TRUE(scratch.isValid());
+        const std::filesystem::path temp_root(scratch.path().toStdWString());
+        const auto temp_script_dir = temp_root / "build" / "scripts" / "msvc";
+        const auto deployed = temp_root / "bin" / tree / "release" / "extensions";
 
-    std::filesystem::create_directories(temp_script_dir);
-    std::filesystem::create_directories(temp_root / "bin" / "msvc" / "release");
-    std::filesystem::create_directories(temp_root / "extensions" / "an_echo_demo");
-    std::filesystem::create_directories(temp_root / "extensions" / "an_rt_preview_demo");
-    std::filesystem::create_directories(temp_root / "bin" / "msvc" / "release" / "extensions" / "stale_package");
-    writeTextFile(temp_root / "extensions" / "an_echo_demo" / "extension.json", "{}\n");
-    writeTextFile(temp_root / "extensions" / "an_rt_preview_demo" / "extension.json", "{}\n");
-    writeTextFile(temp_root / "bin" / "msvc" / "release" / "extensions" / "stale_package" / "extension.json", "{}\n");
-    std::filesystem::copy_file(script_source, temp_script, std::filesystem::copy_options::overwrite_existing);
+        std::filesystem::create_directories(temp_script_dir);
+        std::filesystem::create_directories(temp_root / "extensions" / "an_echo_demo");
+        std::filesystem::create_directories(temp_root / "extensions" / "an_rt_preview_demo");
+        std::filesystem::create_directories(deployed / "stale_package");
+        writeTextFile(temp_root / "extensions" / "an_echo_demo" / "extension.json", "{}\n");
+        writeTextFile(temp_root / "extensions" / "an_rt_preview_demo" / "extension.json", "{}\n");
+        writeTextFile(deployed / "stale_package" / "extension.json", "{}\n");
+        for (const char* name : {"deploy_extensions.bat", "_toolchain.bat"})
+        {
+            std::filesystem::copy_file(scripts / name, temp_script_dir / name,
+                                       std::filesystem::copy_options::overwrite_existing);
+        }
 
-    QProcess process;
-    process.setProgram(QStringLiteral("cmd.exe"));
-    process.setArguments(
-        {QStringLiteral("/c"), QString::fromStdWString(temp_script.wstring()), QStringLiteral("release")});
-    process.start();
-    ASSERT_TRUE(process.waitForFinished(10000))
-        << process.readAllStandardOutput().toStdString() << process.readAllStandardError().toStdString();
-    EXPECT_EQ(process.exitStatus(), QProcess::NormalExit);
-    EXPECT_EQ(process.exitCode(), 0) << process.readAllStandardOutput().toStdString()
-                                     << process.readAllStandardError().toStdString();
+        QProcessEnvironment environment = QProcessEnvironment::systemEnvironment();
+        environment.remove(QStringLiteral("AFTERNIGHT_TOOLCHAIN"));
+        if (!toolchain.isEmpty())
+        {
+            environment.insert(QStringLiteral("AFTERNIGHT_TOOLCHAIN"), toolchain);
+        }
+        QProcess process;
+        process.setProcessEnvironment(environment);
+        process.setProgram(QStringLiteral("cmd.exe"));
+        process.setArguments({QStringLiteral("/c"),
+                              QString::fromStdWString((temp_script_dir / "deploy_extensions.bat").wstring()),
+                              QStringLiteral("release")});
+        process.start();
+        ASSERT_TRUE(process.waitForFinished(10000))
+            << process.readAllStandardOutput().toStdString() << process.readAllStandardError().toStdString();
+        EXPECT_EQ(process.exitStatus(), QProcess::NormalExit);
+        EXPECT_EQ(process.exitCode(), 0) << process.readAllStandardOutput().toStdString()
+                                         << process.readAllStandardError().toStdString();
 
-    EXPECT_TRUE(std::filesystem::exists(temp_root / "bin" / "msvc" / "release" / "extensions" / "an_echo_demo" /
-                                        "extension.json"));
-    EXPECT_TRUE(std::filesystem::exists(temp_root / "bin" / "msvc" / "release" / "extensions" / "an_rt_preview_demo" /
-                                        "extension.json"));
-    EXPECT_FALSE(std::filesystem::exists(temp_root / "bin" / "msvc" / "release" / "extensions" / "stale_package" /
-                                         "extension.json"));
+        EXPECT_TRUE(std::filesystem::exists(deployed / "an_echo_demo" / "extension.json"));
+        EXPECT_TRUE(std::filesystem::exists(deployed / "an_rt_preview_demo" / "extension.json"));
+        EXPECT_FALSE(std::filesystem::exists(deployed / "stale_package" / "extension.json"));
+    }
 #endif
 }

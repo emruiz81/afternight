@@ -121,7 +121,6 @@ constexpr int kMarginTop = 10;
 constexpr int kMarginBottom = 40;
 constexpr int kLegendGap = 10;
 constexpr int kPointRadius = 3;
-constexpr int kHoverRadius = 6;
 constexpr int kStatsPanelHeight = 24;
 
 struct ChartStatistics
@@ -1882,7 +1881,7 @@ void QualityDistributionWidget::setMetric(QualityMetric metric)
     }
 }
 
-QualityDistributionWidget::QualityMetric QualityDistributionWidget::metric() const
+QualityDistributionWidget::QualityMetric QualityDistributionWidget::currentMetric() const
 {
     return m_impl->currentMetric;
 }

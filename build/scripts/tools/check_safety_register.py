@@ -34,7 +34,7 @@ Each claim is joined to something that would have to change with it:
 
 Usage:
     python build/scripts/tools/check_safety_register.py [--repo-root <dir>]
-    python build/scripts/tools/check_safety_register.py --binaries bin/msvc/release [--binary-tool <reader>]
+    python build/scripts/tools/check_safety_register.py --binaries bin/clang-cl/release [--binary-tool <reader>]
 
 The default reads the repository. `--binaries` additionally reads the import closure of the shipped
 engine binaries in a Release deployment, which needs a built and deployed tree on each platform.
@@ -78,7 +78,7 @@ STATUSES = ('open', 'repaired', 'not-applicable', 'accepted')
 # A finding at one of these severities is resolved only by a repair or by showing it cannot happen here.
 BLOCKING = ('critical', 'high')
 RESOLVED = ('repaired', 'not-applicable')
-COMPONENTS = ('engine', 'python-adapter', 'gmic-adapter', 'opencl-backend', 'tests', 'tooling')
+COMPONENTS = ('engine', 'python-adapter', 'opencl-backend', 'tests', 'tooling')
 
 DATE = re.compile(r'^\d{4}-\d{2}-\d{2}$')
 ADVISORY = re.compile(r'^[A-Z][A-Z0-9]*-[0-9A-Za-z][0-9A-Za-z-]*$')

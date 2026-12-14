@@ -33,19 +33,29 @@ Premake5 generates native projects — **there is no CMake**. `tools/` holds the
 - `build/premake/afternight-test-pm5.lua` — the `Test_*` Google Test projects
 - `build/premake/afternight-targets.lua` — reads the target registry `build/scripts/tools/consumer_targets.txt`;
   a **new project needs a record there** or generation stops, and an opt-in target is generated only when asked for
-- Generated output: `build/vs2026-msvc/AfterNight.slnx`, `build/vs2026-msvc/tests/AfterNightTest.slnx`,
+- Generated output: `build/vs2026-clang/AfterNight.slnx` and `build/vs2026-clang/tests/AfterNightTest.slnx` (clang-cl,
+  the Windows toolchain), the same pair under `build/vs2026-msvc/` (the Microsoft compiler, optional),
   `build/make-linux/`
 - Sources are globbed (`src/AfterNightEngine/**`), so a **new file only needs `01-create_project_files.*`
   re-run** - except in an isolated test executable, which compiles only its list in
   `build/scripts/tools/isolated_sources.txt`, so a new file there needs its entry too.
 
-The step order is mandatory on every platform: generate projects → install deps → build 3rdparty →
-build main projects → deploy runtime deps. On MSVC the numbering is deliberately
+The step order is mandatory on every platform: generate projects → install deps → build main projects →
+deploy runtime deps. On Windows the deployment comes first, and the numbering is deliberately
 `04*-deploy*` before `05*-build_afternight*`.
 
 ## Commands
 
-### Windows MSVC (this repo's primary dev platform)
+### Windows (this repo's primary dev platform)
+
+clang-cl builds the product on Windows: `build/vs2026-clang` into `bin\clang-cl\<config>`, with lld-link, through
+Visual Studio 2026's own LLVM - the "C++ Clang tools for Windows" components (clang-cl, lld-link and the ClangCL
+toolset) are required. `AFTERNIGHT_TOOLCHAIN=msvc` makes every script and tool build, deploy and read the Microsoft
+compiler's tree instead (`build/vs2026-msvc` into `bin\msvc\<config>`); `01` generates both. So does
+`AFTERNIGHT_SANITIZE`, whatever the toolchain: the Windows sanitizer generation instruments the Microsoft compiler's
+tree alone. The dependencies - vcpkg's ports, Qt, OpenFITS, OpenXISF, KDDockWidgets - are the Microsoft-built
+binaries under either.
+`_toolchain.bat` and `build/scripts/tools/windows_toolchain.py` are where the choice is made.
 
 The `.bat` scripts self-bootstrap the VS environment through `_setup_vsdev_env.bat` (vswhere), so they
 work from a plain shell; a VS 2026 Developer Command Prompt is still the documented environment.
@@ -54,14 +64,13 @@ work from a plain shell; a VS 2026 Developer Command Prompt is still the documen
 cd build\scripts\msvc
 01-create_project_files.bat          REM regenerate after adding/removing source files
 02-install_msvc_deps.bat             REM vcpkg from source: 30-60 min, do not interrupt
-03a-build_3rdparty_libs_release.bat
 04a-deploy_deps_release.bat
 05a-build_afternight_release.bat     REM the usual iterate-on-C++ step
 09a-build_afternight_tests_release.bat
 run_tests.bat [release|debug]
 ```
 
-`b`-suffixed scripts (`03b`, `04b`, `05b`, `09b`) are the debug equivalents; debug binaries carry a
+`b`-suffixed scripts (`04b`, `05b`, `09b`) are the debug equivalents; debug binaries carry a
 `_d` suffix. `build_all_release.bat` / `build_all_debug.bat` run the whole chain, and
 `build_active_targets.bat release --tests` builds the whole active set, suites included. The runners set
 `AFTERNIGHT_TEST_REQUIRE_EXTENSION_HOST=1`, so a case that starts the full extension host fails rather than skips
@@ -70,8 +79,8 @@ when the host is not deployed beside the suites.
 Build one project or one test without the full solution:
 
 ```cmd
-msbuild build\vs2026-msvc\AfterNight.slnx /t:AfterNightPlatform /p:Configuration=Release;Platform=x64
-msbuild build\vs2026-msvc\tests\AfterNightTest.slnx /t:Test_ControlsServices /p:Configuration=Release;Platform=x64
+msbuild build\vs2026-clang\AfterNight.slnx /t:AfterNightPlatform /p:Configuration=Release;Platform=x64
+msbuild build\vs2026-clang\tests\AfterNightTest.slnx /t:Test_ControlsServices /p:Configuration=Release;Platform=x64
 ```
 
 Run one `msbuild` per project: a `/t:` list has been seen to build only its first target and leave the
@@ -82,13 +91,13 @@ workspace:
 
 ```cmd
 build\scripts\msvc\build_afternightengine.bat release --with-tests
-bin\msvc\release\Test_EngineCore.exe
-bin\msvc\release\Test_EngineRuntime.exe
-bin\msvc\release\Test_EngineImage.exe
-bin\msvc\release\Test_EngineInterop.exe
-bin\msvc\release\Test_EngineKernels.exe
-bin\msvc\release\Test_EngineFixtureBridge.exe
-bin\msvc\release\Test_EnginePublicHeaders.exe
+bin\clang-cl\release\Test_EngineCore.exe
+bin\clang-cl\release\Test_EngineRuntime.exe
+bin\clang-cl\release\Test_EngineImage.exe
+bin\clang-cl\release\Test_EngineInterop.exe
+bin\clang-cl\release\Test_EngineKernels.exe
+bin\clang-cl\release\Test_EngineFixtureBridge.exe
+bin\clang-cl\release\Test_EnginePublicHeaders.exe
 ```
 
 `build/scripts/linux/build_afternightengine.sh` is the Linux equivalent. An engine-only change
@@ -105,7 +114,6 @@ per-change one.
 cd build/scripts/linux
 ./01-create_project_files.sh
 ./02-install_linux_deps.sh
-./03a-build_3rdparty_libs_release.sh
 ./04a-build_afternight_release.sh
 ./05a-deploy_all_deps_release.sh
 ./08a-build_afternight_tests_release.sh
@@ -114,18 +122,18 @@ cd build/scripts/linux
 
 ### Running
 
-Binaries land in `bin/<toolchain>/<config>/` where toolchain is `msvc` or `clang`
-(Linux output is `bin/clang/`, **not** `bin/gcc/`).
+Binaries land in `bin/<toolchain>/<config>/` where toolchain is `clang-cl` on Windows (`msvc` under
+`AFTERNIGHT_TOOLCHAIN=msvc`) and `clang` on Linux (**not** `bin/gcc/`).
 
-- `bin\msvc\release\AfterNight.exe`, or `./bin/clang/release/run_AfterNight.sh` on Linux (sets lib paths)
+- `bin\clang-cl\release\AfterNight.exe`, or `./bin/clang/release/run_AfterNight.sh` on Linux (sets lib paths)
 - `bin/<toolchain>/<config>/AfterNightCLI[.exe] [options] <input> <output>` - the command-line tool;
   `--help` prints its options and exit codes
 
 ### Running a single test
 
 ```cmd
-bin\msvc\release\Test_ImageIntegration.exe --gtest_filter=*Manifest*
-bin\msvc\release\Test_EngineImage.exe --gtest_list_tests
+bin\clang-cl\release\Test_ImageIntegration.exe --gtest_filter=*Manifest*
+bin\clang-cl\release\Test_EngineImage.exe --gtest_list_tests
 ```
 
 Set `AFTERNIGHT_TEST_STORAGE_ROOT` to a throwaway directory before running a test executable by hand —
@@ -139,9 +147,9 @@ change could affect, and the `*_test.py` paired with every changed script under 
 `check_build_graph.py` and `consumer_targets.py check` read the generated projects and refuse to answer when none
 is newer than the Premake definitions and the registry - regenerate first.
 
-### Build integrity (MSVC)
+### Build integrity (Windows)
 
-An interrupted MSVC build can leave an object compiled against an older revision of a header while
+An interrupted MSBuild build, of either toolchain, can leave an object compiled against an older revision of a header while
 the rest of the binary uses the current one — two layouts of one struct in one binary, no warning.
 The `05*`/`09*` build scripts run this automatically; run it by hand after killing a build:
 
@@ -165,12 +173,12 @@ build/scripts/check_clang_format.sh origin/main
 build/scripts/format_changed.sh origin/main
 ```
 
-Linux/CI checks and formats complete changed C/C++ files under `src/`; the MSVC helper checks and
+Linux/CI checks and formats complete changed C/C++ files under `src/`; the Windows helper checks and
 formats changed lines while preserving CRLF. Use the repository helpers so external-derived engine
 sources remain excluded and formatting scope stays tied to the current change.
 
 Linux CI is pinned to `clang-format-22` (installed by `build/scripts/linux/install_clang_format.sh`
-from apt.llvm.org), matching the `clang-format.exe` that Visual Studio 2026 bundles, so the MSVC and
+from apt.llvm.org), matching the `clang-format.exe` that Visual Studio 2026 bundles, so the Windows and
 Linux helpers agree. Majors are **not** interchangeable — clang-format 18 and 22 break lines
 differently, so a file formatted by one can fail the other's check. Version 22 is not required for
 local validation: use the available repository wrapper and report the formatter version. A pass with
@@ -188,8 +196,10 @@ AfterNightEngine (shared lib, an)                    <- the image engine; no Qt
 AfterNightConsumerRuntime (shared lib, an::consumer) <- Engine + Platform: session, operation scope, image asset; no Qt or Python
 AfterNightExtensionProtocol (shared lib)             <- engine-free, Apache-2.0 boundary
 AfterNightControls (shared lib, an::ui)              <- ConsumerRuntime + Engine + Platform + Protocol + Qt + KDDockWidgets
-AfterNightProcesses (shared lib, an::ui::processes)  <- Controls + ConsumerRuntime + Engine + GmicAdapter + Platform + Protocol
-AfterNightApp (exe)                                  <- Processes + Controls + ConsumerRuntime + Engine + Platform + Protocol
+AfterNightProcesses (shared lib, an::ui::processes)  <- Controls + ConsumerRuntime + Engine + Platform + Protocol
+AfterNightShellCore (shared lib, an::ui::shell)      <- Processes + Controls + ConsumerRuntime + Engine + Platform + Protocol
+AfterNightShellObservatory (shared lib, an::ui::observatory) <- ShellCore + Processes + Controls + ConsumerRuntime + Engine + Platform + Protocol
+AfterNightApp (exe)                                  <- ShellObservatory + ShellCore + Processes + Controls + ConsumerRuntime + Engine + Platform + Protocol
 ```
 
 `AfterNightCLI` links ConsumerRuntime, the engine and Platform. `AfterNightExtensionHost` links the processes and
@@ -207,8 +217,8 @@ The engine every product target links, in `namespace an`, PascalCase. Public hea
 failures are returned as `Status`/`Result<T>`; the engine owns no globals (a caller owns an `EngineContext`); every
 non-trivial algorithm takes an `ExecutionContext`; parallel work goes only through `Runtime/TaskScheduler.h`; memory
 comes from the context; an image's meaning is stated in its `ImageDescriptor` and metadata, never inferred from a C++
-type. `src/AfterNightEnginePythonAdapter/` and `src/AfterNightEngineGmicAdapter/` are separate optional libraries
-(`AFTERNIGHT_PYTHON=0`, `AFTERNIGHT_GMIC=0` build them absent). Its version started at 1.0.0 and its ABI
+type. `src/AfterNightEnginePythonAdapter/` is a separate optional library (`AFTERNIGHT_PYTHON=0` builds it
+absent). Its version started at 1.0.0 and its ABI
 generation at 1 (`Core/Version.h`). The rules are AGENTS.md's "The engine"; the guides
 start at `docs/dev/PUBLIC_API_CONTRACT.md` and `docs/dev/guides/ARCHITECTURE.md`; the API reference is
 generated by `python build/scripts/tools/check_public_documentation.py --output-dir <dir>`.
@@ -268,14 +278,71 @@ model/workflow helpers and should be reused by Lite. Every generated image goes 
 a payload: read `docs/dev/IMAGE_INTEGRATION_ARTIFACT_VALIDATION.md` before touching artifact validation or output
 writing.
 
+### AfterNightShellCore (`src/AfterNightShellCore/`)
+
+The application without a window, `namespace an::ui::shell`: what every shell (a main window) needs and none owns.
+`core/IShell.h` is the contract a shell implements, `core/ShellRegistry` the shells a run can make and
+`core/ShellSelection` the one it makes (`--shell=<id>`, then `AFTERNIGHT_SHELL`, then the setting `interface/shell`,
+then the default). `core/ApplicationCore` is what the application holds that is not a window - the persistence stores
+(`openStores()` makes no widget), the folder last opened, the temporary and thumbnail folders, `services/` (the
+listeners, the open process windows, the recent files and processes, the favourites; `DialogService`,
+`FileDialogService`, `ProcessLaunchService`, `ExtensionService` - the installed extensions and their host sessions),
+`views/ViewService` (the views and what the shell is told of them), `actions/` (`ActionCatalogue`, the 180 actions by
+the ids of `ActionIds.h`, which a shell's window hosts while it lives; `ActionBindings`, what they do;
+`ActionStateCoordinator`; `ProcessMenuModel`; `MenuTree`, the menu bar as data; `ViewMenuBuilder`, the view's and the
+tab's menus), `commands/` (`CommandIndex`, every command the palette searches, with no widget, and its
+providers), `readout/ReadoutController` (what the readout column and a task's compact readout show, measured on the
+thread pool as a preview that never waits, never on the GUI thread), `projects/` (`ProjectDocument`, a project folder's
+`project.anproj` read and written whole, `ProjectService`, the project that is open, its lock, the ones used
+last and the guard asked before it is left, `ProjectHistoryBinder`, which keeps the undo history of a project's images
+in its folder, `JobProjects`, which answers a job that asks for a project - an integration run with none open is
+given one in its output folder - and `ProjectLayoutStore`, which keeps a project's workspaces and the images open in them and puts them
+back when it is opened again: no dialog), `views/DockHooks` (the only setter of the dock library's process-wide
+configuration and hooks, and where a saved layout is taken and applied) and
+`views/DockLayoutOperations` (group, split, fit, lock, on a workspace or the only dock area), `views/WorkspaceModel`
+(a shell's workspaces, no widget), `views/ViewChromeBinder` (a floating toolbar and a history strip
+bound to a view whose toolbar is outside it), `services/WindowGeometryStore` and `services/FileDropHandler` -
+and the receiver of the work threads
+hand the GUI thread (`core/ApplicationEvents.h`); a unit of Controls is handed the actions as an `ActionLookup`
+(`app/ActionLookup.h`) and never names the catalogue. `core/ApplicationSession` is the engine session the application
+owns, and `shutDownApplication` the order it shuts down in. `main` makes the core before the shell and the shell over
+it, and the shell is what the core's services answer through (`setShell`). It sits above Processes and below the
+shell and the application; Controls and Processes never include it, it never includes a shell, the application or a
+host, and no extension host links it (`check_consumer_layering.py`, `check_build_graph.py`). A case about one of its
+classes lives in `Test_ShellCore`.
+
+### AfterNightShellObservatory (`src/AfterNightShellObservatory/`)
+
+The application's shell, `namespace an::ui::observatory`, drawn in the Observatory style profile: `ObservatoryWindow`
+(QMainWindow) of regions sized from the density's metrics - `chrome/TopBar`, the rail (`AnIconRail`), the centre's
+pages (`pages/HomePage`, Home, of Controls' Home parts; a `pages/WorkspacePage` each over the dock areas of the workspaces
+`workspaces/WorkspaceHost` makes; `pages/IntegrationHubPage`, the Integration place, over Processes'
+`IntegrationJobsModel`), the
+column and `chrome/StatusLine` - implementing `IViewHost` and `IStatusDisplay`; `ObservatoryShell` behind `IShell`, and
+`observatoryShellDescriptor()` how the application registers it (`observatory`; `--shell=observatory`). The rail selects
+the places, the readout column follows the active view (`ReadoutController`), the status line writes the image's facts
+(`widgets/ImageStatusTexts.h`) and the menu bar shows on Alt (`chrome/MenuBarOnAlt`, `interface/alwaysShowMenuBar`)
+while every catalogue action is the window's own. It composes Controls' coordinators (`DialogOrchestrationCoordinator`,
+`PersistenceCoordinator`, `AppLifecycleCoordinator`, …); every process opens as a task, a page of the centre
+(`tasks/TaskPresenter`, `pages/TaskPage`). `projects/ProjectFlows` is what the window does about projects: the shell's
+project actions, the top bar's switcher and its menu, what a project that cannot be opened is said as and the images
+of one that were not found. A project's images close with it, and what it was left with is back when it is opened
+again (`ProjectLayoutStore`). Nothing below the shell includes it (`SourceGuards.ShellsDoNotReachEachOther`), and
+no source names the Classic style profile or includes a header that went with the classic shell of AfterNight 1.1
+(`SourceGuards.NoClassicProfileIsLeft`). Its cases are in `Test_ShellObservatory`, over `ObservatoryWindowCase`, beside
+the records of the interface (`data/*.txt`) and the cases of the settings pages and dialogs it opens; one of them,
+`ShellUiInventory.MatchesTheRecord`, holds the user guide's record of the window's own controls
+(`docs/user-guide/data/ui/shell/`, written by the case with `AFTERNIGHT_WRITE_SHELL_INVENTORY`).
+
 ### AfterNightApp (`src/AfterNightApp/`)
 
-Thin shell: `AfterNightApp` (QMainWindow) composes coordinators that live in
-`AfterNightControls/app/` (`UiBootstrapCoordinator`, `ViewCreationCoordinator`,
-`WindowLayoutCoordinator`, `DialogOrchestrationCoordinator`, `PersistenceCoordinator`,
-`AppLifecycleCoordinator`, …), and `AfterNightAppContext` implements the `IAppContext` service
-interfaces. Put new logic in a coordinator or service, not in `AfterNightApp.cpp`. `ApplicationSession` is the engine
-session `main.cpp` owns, and `shutDownApplication` the order the application shuts down in.
+The executable: `main.cpp` calls `app/ApplicationMain`'s `runApplication`, which owns the `ApplicationSession` and the
+`ApplicationCore`, registers the shells it can make (`registerApplicationShells`: `observatory`; a later shell registers
+there) and runs them in `app/ApplicationStart`'s order - the stores, the shell chosen, the style, the core initialized and started (the context,
+the session, the interface's settings, the extensions), the shell made and built (`startApplication`), shown
+(`showApplication`), and
+at the end its geometry kept and the application shut down (`stopApplication`). Put new logic in a coordinator or a
+service, not in a shell's window.
 
 ### The extension hosts and the runtime backend
 
@@ -288,8 +355,11 @@ heartbeat-supervised by the application; `src/AfterNightExtensionHostLite/` link
 One directory and one `Test_*` executable per area: the engine's direct suites (`Test_EngineCore`, `Test_EngineImage`,
 `Test_EngineRuntime`, …), the consumer suites (`Test_Platform`, `Test_ConsumerRuntime`, `Test_AfterNightCLI`, the
 `Test_Controls*` suites, the `Test_Processes*` families, `Test_ImageIntegration`, `Test_ProcessFramework`,
-`Test_AfterNightApp`, `Test_ExtensionHostNative`, `Test_ExtensionRuntimeBackend`, `Test_ThemeSystem`,
-`Test_Persistence`, …), the `Fuzz_*` targets and the fixture executables. Test inputs come from the fixture layers
+`Test_ShellCore`, `Test_ShellObservatory`, `Test_ShellParity`, `Test_AfterNightApp`, `Test_ExtensionHostNative`,
+`Test_ExtensionRuntimeBackend`, `Test_ThemeSystem`, `Test_Persistence`, …), the `Fuzz_*` targets and the fixture
+executables. `Test_ShellParity` runs what a person does in every registered shell (`ShellScenario.<Case>/observatory`,
+over a `ShellDriver` per shell), and its `Capabilities.txt` names the cases that prove each capability of the interface,
+held by `check_shell_capabilities.py`. Test inputs come from the fixture layers
 under `src/AfterNightTests/fixtures/` (`common/`, `harness/`, `engine/`, held by `Test_FixtureNeutral` and
 `Test_FixtureEngine`); the expectations under `fixtures/common/expectations/` are recorded reference expectations
 that cannot be captured again, and a checked-in record is never regenerated ("The fixture layers" in
@@ -300,6 +370,15 @@ that cannot be captured again, and a checked-in record is never regenerated ("Th
 - **`(std::max)(a, b)` / `(std::min)(a, b)`** with parentheses around the name, everywhere under
   `src/` — otherwise the Windows SDK `min`/`max` macros expand the call. `SourceGuards.NoRawStdMinMaxCallsInSrc`
   in `Test_ImageIntegration` reads every C/C++ file under `src/`, so run it for a change anywhere there.
+- **A number is read and spelled the same under every locale.** Qt sets the C library's locale from the
+  environment on Unix: no source but the cases and the bench converts a floating number through it (`std::stod`,
+  `strtod`, `atof`, a `printf`/`scanf` floating conversion, `std::to_string` of a double). A card's number goes through
+  `parseNumericCard`, any other through `std::from_chars`; spell one with `std::to_chars`
+  (`SourceGuards.NoNumberGoesThroughTheCLibrarysLocaleInSrc`).
+- **The Windows build's warnings are clang-cl's `-Wall`.** Its `/W3` means `-Wall` under `-Werror`, a stricter set than
+  the Linux build's: an unused function, variable or lambda capture fails the Windows build. A constant a lambda
+  reads without capturing is made `static constexpr` rather than dropped from the capture list (MSVC refuses the
+  bare use, C3493).
 - **Verdigris, not moc**: use `W_OBJECT`, `W_SIGNAL`, `W_SLOT` instead of `Q_OBJECT`.
 - **State what new samples start as.** An `ImageStorage` is created with a stated `StorageInitialization`, never an
   assumed one: ask for zeroed storage when a buffer is accumulated into or only partly covered. Uninitialised pixels
@@ -321,15 +400,19 @@ that cannot be captured again, and a checked-in record is never regenerated ("Th
   records it with `registerEditBeforePublishing` and shows it only when that returns true - Apply Stretch
   (`controls/AutostretchApply.h`) is the model; `registerShownState` is for a state a process already showed. Never
   write the shown image in place: other threads read it.
-- **No QSS.** `setStyleSheet()` is forbidden project-wide. No hardcoded colors/spacing/radii/fonts —
+- **No QSS.** `setStyleSheet()` is forbidden project-wide (`SourceGuards.NoStyleSheetsInSrc`). No hardcoded
+  colors/spacing/radii/fonts —
   resolve through `an::ui::tokens()`, and call it *inside* `paintEvent()` (never cache it in the
-  constructor) so theme switches apply. Read `docs/dev/THEME_SYSTEM.md` before touching UI.
+  constructor) so theme switches apply; across the interface the guards
+  `SourceGuards.NoLookLiteralsInShellsAndComponents` and `.TokensAreNotCachedInConstructors` hold both, but in the
+  older sources each names as keeping 1.1's look - a new source is never one of them. Read
+  `docs/dev/THEME_SYSTEM.md` before touching UI.
 - **Naming**: PascalCase is the convention for all new code — PascalCase types and enumerators,
   camelCase methods/locals, `m_` members, `k`-prefixed constants, PascalCase files. Add no new snake_case public API
   anywhere. A library with its own `.clang-tidy` (the engine, its adapters, the platform and consumer runtime
-  libraries, the CLI, Controls' `session/`) enforces the table. New framework/control classes go in `namespace an::ui`,
-  new process UI builders in `namespace an::ui::processes`. The engine lives in `namespace an`. Do not
-  retro-namespace existing classes.
+  libraries, the CLI, the shell core, Controls' `session/`) enforces the table. New framework/control classes go in
+  `namespace an::ui`, new process UI builders in `namespace an::ui::processes`, the shell core's classes in
+  `namespace an::ui::shell`. The engine lives in `namespace an`. Do not retro-namespace existing classes.
 - **No planning-artifact references in code.** No reference to a unit of *work* under `src/` or in
   the Premake files — comments and test failure messages included. That covers work-unit IDs of any
   shape (`Task 1.3`, `Phase 2`, `Step 3 of the redesign`, `Milestone 2`, `Iteration 5`, `Sprint 14`,
@@ -368,7 +451,7 @@ that cannot be captured again, and a checked-in record is never regenerated ("Th
 - **Interface settings are a file, never the registry.** Product code reads and writes them through
   `an::ui::applicationSettings()` (`app/ApplicationStorage.h`), an INI file under the application's local data; a
   default `QSettings` or one named by organization and application is the native store - the registry on Windows -
-  which no test storage root redirects.
+  which no test storage root redirects. `SourceGuards.NoDefaultQSettingsInSrc` fails a `QSettings` made anywhere else.
 - **A new static, namespace-scope object or singleton in product code** needs an entry in
   `build/scripts/tools/consumer_state.txt` (`check_consumer_state.py`); in the engine, one in
   `check_process_state.py`'s table.
@@ -381,6 +464,11 @@ that cannot be captured again, and a checked-in record is never regenerated ("Th
   `build/scripts/tools/dependencies.txt` whose marker is the copyright line, which `check_dependency_provenance.py`
   enforces; and the About dialog's licence credit, held by `Test_ControlsDialogs`. Licence and copyright text is not a
   planning reference. See AGENTS.md, "Credit for derived code".
+- **The interface's records are edited, never regenerated.** The actions, menus, shortcuts, process registry, the
+  shape of every process window, the pages of Image Integration and the Session Console's toolbar are held to text
+  records beside `Test_ShellObservatory`, `Test_ProcessFramework` and `Test_ImageIntegration` (`data/*.txt`). A change that
+  means to move one edits its entry in the same diff; see "The interface's records" in
+  [docs/dev/guides/TESTING.md](docs/dev/guides/TESTING.md).
 - **TDD is mandatory** for new features (failing test first), and bug fixes need a regression test.
 
 ## Documentation

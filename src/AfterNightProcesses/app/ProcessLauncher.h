@@ -23,6 +23,8 @@
 
 #include <QString>
 
+class QJsonObject;
+
 class ImageViewControl;
 
 namespace an::ui
@@ -120,14 +122,10 @@ public:
     void executeMedianFilter() const;
     void executeDeepSNR() const;
     void executeNLBayesFilter() const;
-    void executeWaveletDenoiseFilter() const;
-    void executePatchPCAFilter() const;
     void executeStatisticalStretch() const;
 
-    void executeLocalHistogramEqualizationFilter() const;
     void executeLocalContrastEnhancementFilter() const;
     void executeDarkStructureEnhance() const;
-    void executeSharpenAlphaFilter() const;
     void executeGaussianBlurFilter() const;
     void executeHighPassFilter() const;
 
@@ -163,13 +161,11 @@ public:
 
     void executeMorphologicalTransformation() const;
     void executeTightenEdges() const;
-    void executeGRAYCstoration() const;
     void executeCosmeticCorrection() const;
     void executeBandingReduction() const;
     void executeBilateralFilter() const;
 
-    void executeStarProfilerV1() const;
-    void executeStarProfilerV2() const;
+    void executeStarProfiler() const;
 
     void executeUnsharpMask() const;
     void executeNoiseGenerator() const;
@@ -201,6 +197,15 @@ public:
     /// @param onStarless what receives the starless view StarNet makes.
     static void openIntegratedStarlessGeneration(ImageViewControl* target,
                                                  std::function<void(ImageViewControl*)> onStarless);
+
+    /// Opens Image Integration with a setup another front end hands over - Lite's Open Full Process - as its launch
+    /// opens it: a task of its descriptor's, with its guide page. Kept at one at a time, an Image Integration already
+    /// open is shown instead, with the setup it holds, and nothing is handed over.
+    ///
+    /// @param setup the setup, as `IntegrationDataModel::toJson` writes it.
+    /// @param projectName the name the opened process's project is given.
+    /// @return whether the setup was handed over: false when an Image Integration was open.
+    static bool openImageIntegrationWith(const QJsonObject& setup, const QString& projectName);
 
 private:
     /// Opens a single-image process on the active view when the guards of the descriptor the launcher acts for admit

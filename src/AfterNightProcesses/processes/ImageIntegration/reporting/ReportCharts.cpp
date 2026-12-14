@@ -956,13 +956,11 @@ QString segmentedBar(const SegmentedBar& bar)
 {
     static const QLatin1String kKind("segments");
     std::vector<const ChartSegment*> drawn;
-    double total = 0.0;
     for (const ChartSegment& segment : bar.segments)
     {
         if (std::isfinite(segment.value) && segment.value > 0.0)
         {
             drawn.push_back(&segment);
-            total += segment.value;
         }
     }
     if (drawn.empty())

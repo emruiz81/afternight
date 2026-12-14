@@ -25,6 +25,7 @@ import stat
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
@@ -387,6 +388,24 @@ class SuppressionTests(unittest.TestCase):
         self.assertEqual(value, 'report_objects=1:suppressions=%s:print_suppressions=1'
                          % (self.root / 'build/leaks.txt'))
         self.assertEqual(campaign.resolve_suppressions('halt_on_error=1', self.root), 'halt_on_error=1')
+
+
+class DirectoryTests(unittest.TestCase):
+    """Where a campaign finds what it runs."""
+
+    def test_a_windows_campaign_runs_the_microsoft_compilers_tree(self):
+        """The address sanitizer on Windows is that compiler's, and the generation instruments its tree alone, so the
+        campaign reads that tree whatever toolchain the environment it starts from names, and whether or not
+        AFTERNIGHT_SANITIZE is still set there - the procedure sets it for the generation."""
+        for named in (None, 'clang', 'msvc'):
+            with mock.patch.dict(os.environ):
+                os.environ.pop('AFTERNIGHT_SANITIZE', None)
+                os.environ.pop('AFTERNIGHT_TOOLCHAIN', None)
+                if named is not None:
+                    os.environ['AFTERNIGHT_TOOLCHAIN'] = named
+                directory = campaign.binary_directory(pathlib.Path('repo'), 'release')
+            expected = 'msvc' if os.name == 'nt' else 'clang'
+            self.assertEqual(directory.parts[-2:], (expected, 'release'), named)
 
 
 class InstrumentationTests(unittest.TestCase):

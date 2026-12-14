@@ -5,12 +5,10 @@
 
 #include "app/ThemeManager.h"
 
-#include "app/ModernizationFeatureFlags.h"
 #include "controls/ImageHistogramControl.h"
 #include "controls/ImageViewControl.h"
 #include "controls/ImageViewControlManager.h"
 #include "controls/KDDockWidgetsHelper.h"
-#include "controls/MainDashboard.h"
 #include "controls/NewSequenceControl.h"
 #include "controls/TopLevelProcessBaseControl.h"
 #include "theme/AnDesignTokens.h"
@@ -215,14 +213,9 @@ void ThemeManager::applyTheme(const QString& themeId) const
 
 void ThemeManager::refreshCascade() const
 {
-    if (m_deps.mainDashboard && *m_deps.mainDashboard)
-    {
-        (*m_deps.mainDashboard)->refreshIcons();
-    }
-
     if (m_deps.toolbarLockLayout && *m_deps.toolbarLockLayout && m_deps.iconProvider)
     {
-        if (m_deps.isLayoutLocked && m_deps.isLayoutLocked->load())
+        if (m_deps.isLayoutLocked && m_deps.isLayoutLocked())
         {
             (*m_deps.toolbarLockLayout)->setIcon(m_deps.iconProvider("unlock"));
         }
@@ -257,13 +250,9 @@ void ThemeManager::refreshCascade() const
         }
     }
 
-    if (m_deps.openProcessesMutex && m_deps.openProcesses)
+    if (m_deps.forEachOpenProcess)
     {
-        std::lock_guard<std::mutex> lock(*m_deps.openProcessesMutex);
-        for (auto* process : *m_deps.openProcesses)
-        {
-            process->refreshTheme();
-        }
+        m_deps.forEachOpenProcess([](TopLevelProcessBaseControl* process) { process->refreshTheme(); });
     }
 
     if (m_deps.mainWindow)

@@ -56,6 +56,19 @@ inline constexpr auto INTERFACE_MATERIAL_BACKDROP_MODE = "interface/materialBack
 inline constexpr auto INTERFACE_THEME_CONTRAST_PROFILE = "interface/themeContrastProfile";
 inline constexpr auto INTERFACE_THEME_ACCENT_FAMILY = "interface/themeAccentFamily";
 inline constexpr auto INTERFACE_THEME_SURFACE_TINT_FAMILY = "interface/themeSurfaceTintFamily";
+inline constexpr auto INTERFACE_THEME_TINT_STRENGTH = "interface/themeTintStrength";
+inline constexpr auto INTERFACE_DENSITY = "interface/density";
+// The colour preset the accent, the tint and the strength were chosen as; read at start, it puts its three parts in
+// force. Absent, the parts stored are kept as they are.
+inline constexpr auto INTERFACE_THEME_PRESET = "interface/themePreset";
+// Whether the application starts in Night, which is otherwise off at every start and never kept.
+inline constexpr auto INTERFACE_START_IN_NIGHT = "interface/startInNight";
+// Whether a shell whose menu bar shows on Alt keeps it shown.
+inline constexpr auto INTERFACE_ALWAYS_SHOW_MENU_BAR = "interface/alwaysShowMenuBar";
+// Whether a shell's Session Console drawer is open, how high it is, and whether the console is in a window of its own.
+inline constexpr auto INTERFACE_CONSOLE_DRAWER_OPEN = "interface/consoleDrawerOpen";
+inline constexpr auto INTERFACE_CONSOLE_DRAWER_HEIGHT = "interface/consoleDrawerHeight";
+inline constexpr auto INTERFACE_CONSOLE_FLOATING = "interface/consoleFloating";
 inline constexpr auto INTERFACE_ZOOM_SENSITIVITY = "interface/zoomSensitivity";
 inline constexpr auto INTERFACE_ZOOM_REQUIRES_CTRL = "interface/zoomRequiresCtrl";
 inline constexpr auto INTERFACE_LOCK_LAYOUT_BY_DEFAULT = "interface/lockLayoutByDefault";
@@ -72,11 +85,50 @@ inline constexpr auto INTERFACE_DASHBOARD_PINNED_RECENTS = "interface/dashboardP
 inline constexpr auto INTERFACE_DASHBOARD_PINNED_HERO_FILE = "interface/dashboardPinnedHeroFile";
 inline constexpr auto INTERFACE_DASHBOARD_RECENT_SORT_MODE = "interface/dashboardRecentSortMode";
 inline constexpr auto INTERFACE_DASHBOARD_RECENT_SEARCH_TEXT = "interface/dashboardRecentSearchText";
+/// How Home shows the recent files: `grid` or `list`.
+inline constexpr auto INTERFACE_DASHBOARD_RECENT_ARRANGEMENT = "interface/dashboardRecentArrangement";
 inline constexpr auto INTERFACE_DASHBOARD_LAST_ACTION = "interface/dashboardLastAction";
 inline constexpr auto INTERFACE_RECENT_PROCESS_IDS = "interface/recentProcessIds";
 inline constexpr auto INTERFACE_FAVORITE_PROCESS_IDS = "interface/favoriteProcessIds";
 inline constexpr auto INTERFACE_ANIMATIONS_ENABLED = "interface/animationsEnabled";
 inline constexpr auto INTERFACE_USE_SYSTEM_FILE_BROWSER = "interface/useSystemFileBrowser";
+// The shell the application starts with, by its id; read at start, so a change takes effect at the next one.
+inline constexpr auto INTERFACE_SHELL = "interface/shell";
+// The commands the command palette ran last, most recent first, one id a line: no more than twenty.
+inline constexpr auto INTERFACE_PALETTE_RECENT_COMMANDS = "interface/paletteRecentCommands";
+// The readout's cards the person folded, by name, comma separated ("statistics,image"); absent until a card is folded
+// or opened, and then the Image card starts folded only in a short window.
+inline constexpr auto INTERFACE_READOUT_CARDS = "interface/readoutCards";
+// Whether the readout column is collapsed to its button.
+inline constexpr auto INTERFACE_READOUT_COLLAPSED = "interface/readoutCollapsed";
+
+// ═══════════════════════════════════════════════════════════════
+// Projects and the history
+// ═══════════════════════════════════════════════════════════════
+// The folder a new project is offered in.
+inline constexpr auto PROJECTS_DEFAULT_LOCATION = "projects/defaultLocation";
+// Whether an integration job run with no project open makes one in its output folder.
+inline constexpr auto PROJECTS_CREATE_FOR_INTEGRATION_JOBS = "projects/createForIntegrationJobs";
+// Whether the project used last is opened as the application starts.
+inline constexpr auto PROJECTS_OPEN_LAST_ON_STARTUP = "projects/openLastOnStartup";
+// The projects used last, most recent first: a JSON array of each one's folder and the name it was opened under.
+inline constexpr auto PROJECTS_RECENT = "projects/recent";
+// The folder of the project used last.
+inline constexpr auto PROJECTS_LAST = "projects/last";
+// The folder of the project a start is opening by itself, kept until that opening has ended: a start that finds it
+// naming the last project does not open the project by itself again.
+inline constexpr auto PROJECTS_STARTING = "projects/starting";
+// How a history step's samples are compressed: `lz4`, `none` or `zstd`; a new project starts from it.
+inline constexpr auto HISTORY_COMPRESSION = "history/compression";
+// Above how many gigabytes of undo history a project asks to compact it: a whole number, at least one.
+inline constexpr auto PROJECTS_COMPACT_ASK_THRESHOLD_GB = "projects/compactAskThresholdGb";
+
+// ═══════════════════════════════════════════════════════════════
+// Extensions
+// ═══════════════════════════════════════════════════════════════
+// The processes an extension contributed while it ran, under this prefix and the extension's id: the JSON array of its
+// list as the application validated it, written by the application alone; absent when it contributed none.
+inline constexpr auto EXTENSIONS_CONTRIBUTED_PROCESSES_PREFIX = "extensions/contributedProcesses/";
 
 // ═══════════════════════════════════════════════════════════════
 // Export Settings

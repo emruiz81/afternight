@@ -154,7 +154,7 @@ public:
     // === Configuration ===
 
     void setMetric(QualityMetric metric);
-    [[nodiscard]] QualityMetric metric() const;
+    [[nodiscard]] QualityMetric currentMetric() const;
 
     void setPlotStyle(PlotStyle style);
     [[nodiscard]] PlotStyle plotStyle() const;

@@ -108,7 +108,6 @@ TEST(PreviewToggleResize, HidingPreviewPaneReducesSplitterSizeHint)
 TEST(PreviewToggleResize, ResizeIsClampedButSetFixedSizeIsNot)
 {
     SplitterFixture f;
-    const int originalWidth = f.window.width();
 
     // The layout enforces a minimum that includes both panels.
     const int targetWidth = 350; // smaller than the two-panel minimum

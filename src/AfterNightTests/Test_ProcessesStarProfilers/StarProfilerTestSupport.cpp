@@ -58,11 +58,11 @@ namespace
     return (a + b - 1.0) * 0.0025;
 }
 
-/// The solution of a field: 2.4 arcseconds a pixel, turned 17 degrees about the frame's centre.
+/// The solution of a field: its plate scale, turned 17 degrees about the frame's centre.
 [[nodiscard]] std::optional<an::WcsSolution> fieldSolution(std::uint32_t width, std::uint32_t height)
 {
     constexpr double angle = 17.0 * std::numbers::pi / 180.0;
-    const double scaleDegrees = 2.4 / 3600.0;
+    const double scaleDegrees = kFieldArcsecondsPerPixel / 3600.0;
     an::WcsSolutionRequest request;
     request.referencePixel = {.x = 0.5 * width, .y = 0.5 * height};
     request.referencePoint = {.rightAscensionDegrees = 83.6331, .declinationDegrees = 22.0145};
@@ -94,7 +94,9 @@ void render(StarField& field)
     }
     for (const PlantedStar& star : field.stars)
     {
-        const double reach = 5.0 * star.sigma;
+        const double across = star.sigma;
+        const double down = star.sigmaY.value_or(star.sigma);
+        const double reach = 5.0 * (std::max)(across, down);
         const auto left = static_cast<std::int64_t>(std::floor(star.x - reach));
         const auto top = static_cast<std::int64_t>(std::floor(star.y - reach));
         const auto right = static_cast<std::int64_t>(std::ceil(star.x + reach));
@@ -108,7 +110,11 @@ void render(StarField& field)
                 // A sample's value is its pixel's centre, at one half past each whole pixel.
                 const double dx = static_cast<double>(x) + 0.5 - star.x;
                 const double dy = static_cast<double>(y) + 0.5 - star.y;
-                const double shape = std::exp(-(dx * dx + dy * dy) / (2.0 * star.sigma * star.sigma));
+                // A round star is drawn as it always was, sample for sample.
+                const double shape =
+                    star.sigmaY.has_value()
+                        ? std::exp(-(dx * dx / (2.0 * across * across) + dy * dy / (2.0 * down * down)))
+                        : std::exp(-(dx * dx + dy * dy) / (2.0 * star.sigma * star.sigma));
                 for (std::uint32_t channel = 0u; channel < field.channels; ++channel)
                 {
                     field.samples[channel * plane + static_cast<std::size_t>(y) * field.width +
@@ -176,6 +182,19 @@ StarField makeStarField(const std::uint32_t width, const std::uint32_t height, c
             }
         }
         field.stars.push_back(star);
+    }
+    render(field);
+    return field;
+}
+
+StarField makeShapedStarField(const double sigmaX, const double sigmaY, const std::uint32_t width,
+                              const std::uint32_t height)
+{
+    StarField field = makeStarField(width, height);
+    for (PlantedStar& star : field.stars)
+    {
+        star.sigma = sigmaX;
+        star.sigmaY = sigmaY;
     }
     render(field);
     return field;
@@ -514,7 +533,7 @@ QString ProfilerCase::temporaryPath(const QString& name) const
     return m_files.filePath(name);
 }
 
-QString ProfilerCase::writtenProfile(const QString& name, const an::StarProfileFile& document) const
+QString ProfilerCase::writtenProfile(const QString& name, const an::StarProfileDocument& document) const
 {
     std::optional<an::consumer::OperationScope> scope = an::tests::viewer::admitted(session());
     if (!scope.has_value())
@@ -529,42 +548,17 @@ QString ProfilerCase::writtenProfile(const QString& name, const an::StarProfileF
     return written.hasValue() ? path : QString();
 }
 
-an::StarProfileFile plantedProfile(const an::StarProfileGeneration generation, const StarField& field)
+an::StarProfileDocument plantedProfile(const StarField& field)
 {
     // A Gaussian's full width at half maximum, by its standard deviation.
     const double widthPerSigma = 2.0 * std::sqrt(2.0 * std::numbers::ln2);
-    if (generation == an::StarProfileGeneration::Version1)
-    {
-        an::StarProfileV1 payload;
-        for (const PlantedStar& planted : field.stars)
-        {
-            const double fullWidth = widthPerSigma * planted.sigma;
-            an::StarProfileV1Star star;
-            star.intensity = planted.amplitude;
-            star.percentage = 1.0;
-            star.deltaRadius = 1.0;
-            star.quality = planted.amplitude / 0.05;
-            star.meanRadius = 0.5 * fullWidth + 0.5;
-            star.radius = 2.0 * fullWidth;
-            star.x = planted.x;
-            star.y = planted.y;
-            star.largeMajorAxis = 0.5 * fullWidth + 0.25;
-            star.smallMajorAxis = 0.5 * fullWidth;
-            star.largeMinorAxis = 0.5 * fullWidth;
-            star.smallMinorAxis = 0.5 * fullWidth - 0.25;
-            star.majorAxisAngle = 0.0;
-            payload.stars.push_back(star);
-        }
-        return an::StarProfileFile{.generation = generation, .payload = std::move(payload)};
-    }
-
-    an::StarProfileV2 payload;
+    an::StarProfileDocument payload;
     constexpr std::int32_t kBoxRadius = 11;
     for (std::size_t index = 0u; index < field.stars.size(); ++index)
     {
         const PlantedStar& planted = field.stars[index];
         const double fullWidth = widthPerSigma * planted.sigma;
-        an::StarProfileV2Star star;
+        an::StarProfileStar star;
         star.position = {.x = planted.x, .y = planted.y};
         star.psf.background = field.background;
         star.psf.amplitude = planted.amplitude;
@@ -585,7 +579,7 @@ an::StarProfileFile plantedProfile(const an::StarProfileGeneration generation, c
         star.metrics.circularity = 0.8;
         payload.stars.push_back(star);
     }
-    return an::StarProfileFile{.generation = generation, .payload = std::move(payload)};
+    return payload;
 }
 
 } // namespace an::tests::processes::stars

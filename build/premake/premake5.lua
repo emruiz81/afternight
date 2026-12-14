@@ -17,7 +17,6 @@ require "qt"
 local targets = require "afternight-targets"
 
 -- Load project configurations
-dofile "afternight-3rdparty-pm5.lua"
 dofile "afternight-pm5.lua"
 dofile "afternight-test-pm5.lua"
 

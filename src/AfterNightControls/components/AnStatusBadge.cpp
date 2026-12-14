@@ -15,6 +15,8 @@
 namespace
 {
 
+/// A soft status colour's share.
+constexpr float kSoftShare = 0.16f;
 QColor toneForStatus(const an::ui::DesignTokens& tokenSet, const an::ui::AnStatusBadge::Status status)
 {
     switch (status)
@@ -66,15 +68,10 @@ void AnStatusBadge::refreshTheme()
     refreshTokens();
     const auto& tokenSet = tokens();
     const QColor toneColor = toneForStatus(tokenSet, m_status);
-
     m_toneColor = toneColor;
-
+    // A tag: the status colour's soft share and no border.
     m_bgColor = toneColor;
-    m_bgColor.setAlpha(46);
-
-    m_borderColor = toneColor;
-    m_borderColor.setAlpha(170);
-
+    m_bgColor.setAlphaF(toneColor.alphaF() * kSoftShare);
     m_radius = tokenSet.radius.sm;
 
     QFont font = tokenSet.typography.caption;
@@ -86,10 +83,24 @@ void AnStatusBadge::refreshTheme()
     pal.setColor(QPalette::WindowText, toneColor);
     setPalette(pal);
 
-    // Padding via content margins (vertical=xs, horizontal=sm)
-    setContentsMargins(tokenSet.spacing.sm, tokenSet.spacing.xs, tokenSet.spacing.sm, tokenSet.spacing.xs);
-
+    // Padding via content margins, at the sides alone; a tag's height is its token's.
+    setContentsMargins(tokenSet.spacing.sm, 0, tokenSet.spacing.sm, 0);
+    updateGeometry();
     update();
+}
+
+QSize AnStatusBadge::sizeHint() const
+{
+    QSize size = QLabel::sizeHint();
+    size.setHeight(tokens().metrics.tag);
+    return size;
+}
+
+QSize AnStatusBadge::minimumSizeHint() const
+{
+    QSize size = QLabel::minimumSizeHint();
+    size.setHeight(tokens().metrics.tag);
+    return size;
 }
 
 void AnStatusBadge::paintEvent(QPaintEvent* /*event*/)
@@ -97,9 +108,10 @@ void AnStatusBadge::paintEvent(QPaintEvent* /*event*/)
     QPainter painter(this);
     painter.setRenderHint(QPainter::Antialiasing, true);
 
-    painter.setPen(QPen(m_borderColor, 1));
+    // A tag with no border fills its whole rectangle.
     painter.setBrush(m_bgColor);
-    painter.drawRoundedRect(QRectF(rect()).adjusted(0.5, 0.5, -0.5, -0.5), m_radius, m_radius);
+    painter.setPen(Qt::NoPen);
+    painter.drawRoundedRect(QRectF(rect()), m_radius, m_radius);
 
     // Draw text
     painter.setPen(m_toneColor);
