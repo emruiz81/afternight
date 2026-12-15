@@ -23,7 +23,8 @@ A build is read into a capture directory, once:
 
 `<tree>` is a generated Premake tree (`build/vs2026-clang`, `build/vs2026-msvc`, `build/make-linux`), which must
 be current and built. L1 is its model; L2 is read from MSBuild's command logs in each target's object directory, or
-from `make -n -B` over each project's makefile; L3 and L5 from the runnable directory (`bin/<toolchain>/<config>`
+from `make -n -B` over each project's makefile, asked for the configuration as the makefile names it (`release_x64`
+for `--config release`); L3 and L5 from the runnable directory (`bin/<toolchain>/<config>`
 unless `--binaries` names another), L3 through `llvm-readobj`; L4 from a directory of gtest JSON reports, as
 `AFTERNIGHT_TEST_RESULTS_DIR` gathers them; L6 from a JSON file of {step: seconds}.
 
@@ -95,6 +96,13 @@ _PROGRAM = re.compile(r'^(clang\+\+|clang|g\+\+|gcc|c\+\+|cc|ld|ld\.lld|lld|ar|l
                       r'llvm-lib)(-\d+(\.\d+)*)?(\.exe)?$', re.IGNORECASE)
 _ARCHIVERS = ('ar', 'llvm-ar', 'lib', 'llvm-lib')
 SOURCE_EXTENSIONS = ('.c', '.cc', '.cpp', '.cxx', '.c++', '.m', '.mm')
+# A header a compile can name as its unit: a precompiled header is compiled from one.
+HEADER_EXTENSIONS = ('.h', '.hh', '.hpp', '.hxx', '.h++')
+
+# A configuration a Premake makefile selects on, which it names by the configuration and the platform: `release_x64`.
+_MAKE_CONFIGURATION = re.compile(r'^[ \t]*(?:else[ \t]+)?ifeq[ \t]*\(\$\(config\),[ \t]*(?P<name>[^)\s]+)[ \t]*\)',
+                                 re.MULTILINE)
+
 OBJECT_EXTENSIONS = ('.obj', '.o', '.res')
 LIBRARY_EXTENSIONS = ('.lib', '.a')
 
@@ -226,11 +234,31 @@ def is_program(token):
     return bool(_PROGRAM.match(re.split(r'[\\/]', token)[-1]))
 
 
+def compiled_units(tokens):
+    """The units one GNU compile command names: its sources, or for a header compiled on its own (`-x c++-header`, a
+    precompiled header) that header - the unit MSVC's precompiled header is compiled from is a source, and this one is
+    the header itself. A value of an option is never a unit: neither a header the command force-includes nor a file it
+    writes."""
+    separate = ({'-' + option for option, _fact, _kind in _GNU_COMPILE_VALUES}
+                | {'-' + option for option in _GNU_WRITTEN} | set(_JOINED_WITH_NEXT) | {'-imacros'})
+    header = any(token == '-x' and following.endswith('-header') for token, following in zip(tokens, tokens[1:]))
+    extensions = SOURCE_EXTENSIONS + HEADER_EXTENSIONS if header else SOURCE_EXTENSIONS
+    units = []
+    arguments = iter(tokens[1:])
+    for token in arguments:
+        if token in separate:
+            next(arguments, None)
+        elif not token.startswith('-') and token.lower().endswith(extensions):
+            units.append(token)
+    return units
+
+
 def parse_make_dry_run(text):
     """The commands `make -n -B` prints for one project, by what they run: {'compile'|'link'|'archive': [records]}.
 
     A record is (sources, command) as a command log's is. A compile is a compiler with `-c`; an archive is an
     archiver; a link is a compiler or linker without `-c`. Echoes, directory making and the like are none of them.
+    A compile's sources are its units (`compiled_units`), so a precompiled header is named by its header.
     """
     records = {'compile': [], 'link': [], 'archive': []}
     for line in text.splitlines():
@@ -248,9 +276,7 @@ def parse_make_dry_run(text):
         if name in _ARCHIVERS:
             records['archive'].append(([], line))
         elif '-c' in tokens:
-            sources = [token for token in tokens[1:]
-                       if not token.startswith('-') and token.lower().endswith(SOURCE_EXTENSIONS)]
-            records['compile'].append((sources, line))
+            records['compile'].append((compiled_units(tokens), line))
         else:
             records['link'].append(([], line))
     return records
@@ -742,12 +768,36 @@ def run_make_dry(directory, makefile, config):
     return result.stdout
 
 
+def make_configuration(makefile, config):
+    """The name a Premake makefile gives a configuration, and every name it gives one.
+
+    Premake names a makefile's configurations by configuration and platform, `release_x64`, and a makefile asked for
+    one it does not name selects none and runs no command - so `config=release` would capture nothing, and nothing
+    would say so. The name is the one that is `config` itself or begins with it and an underscore, told apart without
+    regard to case; None when there is no such name.
+    """
+    with open(makefile, encoding='utf-8', errors='replace') as handle:
+        names = _MAKE_CONFIGURATION.findall(handle.read())
+    wanted = config.lower()
+    for name in names:
+        if name.lower() == wanted or name.lower().startswith(wanted + '_'):
+            return name, names
+    return None, names
+
+
 def _make_commands(workspaces, config, repo_root, run_make):
     targets = {}
     for workspace in workspaces:
         for name, target in sorted(workspace.targets.items()):
             directory = os.path.dirname(os.path.abspath(target.location))
-            records = parse_make_dry_run(run_make(directory, os.path.basename(target.location), config))
+            named, names = make_configuration(target.location, config)
+            if named is None:
+                raise CaptureError('%s names no %s configuration (it names: %s)'
+                                   % (target.location, config, ', '.join(names) or 'none'))
+            records = parse_make_dry_run(run_make(directory, os.path.basename(target.location), named))
+            if not any(records.values()):
+                raise CaptureError('make -n -B over %s printed no command for config=%s'
+                                   % (target.location, named))
             targets[name] = {'directory': build_graph.from_root(directory, repo_root),
                              'compile': [{'sources': s, 'command': c} for s, c in records['compile']],
                              'link': [{'sources': s, 'command': c} for s, c in records['link']],

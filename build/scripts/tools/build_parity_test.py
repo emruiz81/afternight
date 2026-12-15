@@ -245,6 +245,17 @@ class MakeDryRunTests(unittest.TestCase):
         self.assertIn('-shared', records['link'][0][1])
         self.assertEqual(len(records['archive']), 1)
 
+    def test_a_precompiled_header_is_the_unit_its_compile_names(self):
+        """A header compiled on its own is a unit of the build, as the source that makes MSVC's precompiled header is:
+        named by the header, not by the header it force-includes or by the files the command writes."""
+        text = ('clang++ -x c++-header -MD -MP -DNDEBUG -include "../../src/P/Config.hpp" '
+                '-o "../../obj/P/stdafx.hpp.gch" -MF "../../obj/P/stdafx.hpp.d" -c "../../src/P/stdafx.hpp"\n'
+                'clang++ -MD -MP -DNDEBUG -include ../../obj/P/stdafx.hpp -o "../../obj/P/Logger.o" '
+                '-MF "../../obj/P/Logger.d" -c "../../src/P/Logger.cpp"\n')
+        records = parity.parse_make_dry_run(text)
+        self.assertEqual([sources for sources, _command in records['compile']],
+                         [['../../src/P/stdafx.hpp'], ['../../src/P/Logger.cpp']])
+
 
 PE_READING = """\
 File: E:/afternight/bin/clang-cl/release/AfterNightPlatform.dll
@@ -490,6 +501,79 @@ class CaptureTests(CaptureCase):
         with self.assertRaises(parity.CaptureError):
             self.capture(root, 'first')
         self.assertFalse(os.path.exists(self.path('captures', 'first')))
+
+
+# A project makefile as Premake writes one: each configuration is named by its configuration and its platform.
+MAKE_PROJECT = ('ifndef config\n'
+                '  config=release_x64\n'
+                'endif\n'
+                'ifeq ($(config),release_x64)\n'
+                'TARGETDIR = ../../bin/clang/release\n'
+                'TARGET = $(TARGETDIR)/App\n'
+                'OBJDIR = ../../obj/App/clang/x64/Release\n'
+                'else ifeq ($(config),debug_x64)\n'
+                'TARGETDIR = ../../bin/clang/debug\n'
+                'TARGET = $(TARGETDIR)/App_d\n'
+                'OBJDIR = ../../obj/App/clang/x64/Debug\n'
+                'endif\n'
+                '$(OBJDIR)/main.o: ../../src/App/main.cpp\n')
+
+# What `make -n -B` prints for that project in its Release configuration.
+MAKE_DRY_RUN = ('echo "main.cpp"\n'
+                'clang++   -MD -MP -DNDEBUG -I../../src/App/include -m64 -O2 '
+                '-o "../../obj/App/clang/x64/Release/main.o" -MF "../../obj/App/clang/x64/Release/main.d" '
+                '-c "../../src/App/main.cpp"\n'
+                'echo Linking App\n'
+                'clang++ -o "../../bin/clang/release/App" ../../obj/App/clang/x64/Release/main.o -lAfterNightEngine\n'
+                'objcopy --only-keep-debug "../../bin/clang/release/App" "../../bin/clang/release/App.debug"\n')
+
+
+class MakeCaptureTests(CaptureCase):
+    """A make tree's commands come from make's dry run, asked for the configuration as the makefiles name it."""
+
+    def make_tree(self, project=MAKE_PROJECT):
+        root = self.path('checkout')
+        tree = os.path.join(root, 'build', 'make-linux')
+        os.makedirs(tree)
+        with open(os.path.join(tree, 'App.make'), 'w', encoding='utf-8') as handle:
+            handle.write(project)
+        with open(os.path.join(tree, 'Makefile'), 'w', encoding='utf-8') as handle:
+            handle.write('App:\n')
+        binaries = os.path.join(root, 'bin', 'clang', 'release')
+        os.makedirs(binaries)
+        with open(os.path.join(binaries, 'App'), 'wb') as handle:
+            handle.write(b'x' * 10)
+        return root
+
+    def capture_make(self, root, dry_run=MAKE_DRY_RUN):
+        asked = []
+
+        def run_make(directory, makefile, config):
+            asked.append(config)
+            return dry_run if config == 'release_x64' else ':\n'
+
+        output = self.path('captures', 'make')
+        parity.capture(os.path.join(root, 'build', 'make-linux'), output, root, read_binary=None, run_make=run_make)
+        return output, asked
+
+    def test_make_is_asked_for_the_configuration_the_makefile_names(self):
+        output, asked = self.capture_make(self.make_tree())
+        self.assertEqual(asked, ['release_x64'])
+        with open(os.path.join(output, 'l2.json'), encoding='utf-8') as handle:
+            commands = json.load(handle)['targets']['App']
+        self.assertEqual([unit['sources'] for unit in commands['compile']], [['../../src/App/main.cpp']])
+        self.assertEqual(len(commands['link']), 1)
+
+    def test_a_makefile_that_names_no_such_configuration_is_refused(self):
+        project = MAKE_PROJECT.replace('release_x64', 'profile_x64')
+        with self.assertRaisesRegex(parity.CaptureError, 'names no release configuration'):
+            self.capture_make(self.make_tree(project))
+        self.assertFalse(os.path.exists(self.path('captures', 'make')))
+
+    def test_a_project_make_runs_no_command_for_is_refused(self):
+        with self.assertRaisesRegex(parity.CaptureError, 'no command'):
+            self.capture_make(self.make_tree(), dry_run='echo nothing to do\n')
+        self.assertFalse(os.path.exists(self.path('captures', 'make')))
 
 
 class CompareTests(CaptureCase):
