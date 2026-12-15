@@ -184,7 +184,8 @@ class OutputPathTests(unittest.TestCase):
 
 
 class OrderTests(unittest.TestCase):
-    """Options are a set; include directories, defines and link inputs are a sequence."""
+    """Options are a set; include directories and link inputs are a sequence, and defines are one where a macro is
+    named twice."""
 
     def test_options_in_another_order_are_one_command(self):
         self.assertEqual(compile_rows('/c /O2 /GS /EHsc /std:c++20', '/c /std:c++20 /EHsc /GS /O2'), [])
@@ -203,6 +204,18 @@ class OrderTests(unittest.TestCase):
     def test_a_define_given_twice_keeps_both(self):
         rows = compile_rows('/c /D A=1 /D A=2', '/c /D A=1')
         self.assertEqual(rows, ['define only in the first: A=2'])
+
+    def test_defines_in_another_order_are_one_command(self):
+        self.assertEqual(compile_rows('/c /D WIN64 /D A_EXPORTS /D NDEBUG', '/c -DA_EXPORTS -DNDEBUG -DWIN64'), [])
+
+    def test_a_macro_named_twice_keeps_its_order(self):
+        rows = compile_rows('/c /D A=1 /D B /D A=2', '/c /D A=2 /D B /D A=1')
+        self.assertEqual(len(rows), 1, rows)
+        self.assertTrue(rows[0].startswith('defines in another order'), rows)
+
+    def test_an_option_given_twice_is_given(self):
+        self.assertEqual(compile_rows('/c /O2 -fPIC -fPIC', '/c /O2 -fPIC'), [])
+        self.assertEqual(link_rows('/OUT:A.EXE /OPT:REF /OPT:REF A.OBJ', '/OUT:A.EXE /OPT:REF A.OBJ'), [])
 
 
 class GnuCommandTests(unittest.TestCase):
@@ -651,6 +664,241 @@ class CompareTests(CaptureCase):
         code, text = self.run_main('compare', output, self.root)
         self.assertEqual(code, 2)
         self.assertIn('not a capture', text)
+
+
+class CMakeSpellingTests(unittest.TestCase):
+    """What a CMake tree's commands carry that is not a difference: the compiler's path at their head, the end of the
+    options, `-` where MSBuild writes `/`, the dependency files Ninja reads, and a program database named for a
+    compile that writes none."""
+
+    BUILD = ROOT + '\\build\\cmake\\clang-cl-release'
+
+    def test_a_cmake_compile_of_clang_cl_reads_as_msbuild_s(self):
+        msbuild = ('/c /I..\\..\\SRC\\A\\INCLUDE /Z7 /nologo /W3 /WX /O2 /D WIN64 /D A_EXPORTS /D NDEBUG /GF /EHsc /MD '
+                   '/std:c++20 /Fo"E:\\AFTERNIGHT\\OBJ\\A\\CLANG-CL\\X64\\RELEASE\\\\" /TP '
+                   '/clang:-ffp-contract=off -Wno-overriding-option  E:\\AFTERNIGHT\\SRC\\A\\A.CPP')
+        cmake = ('C:\\PROGRA~1\\MICROS~1\\18\\COMMUN~1\\VC\\Tools\\Llvm\\x64\\bin\\clang-cl.exe  /nologo -TP '
+                 '-DA_EXPORTS -DNDEBUG -DWIN64 -IE:\\afternight\\src\\A\\include -std:c++20 -MD -Z7 /W3 /O2 /GF /EHsc '
+                 '/clang:-ffp-contract=off -Wno-overriding-option -WX -clang:-MD '
+                 '-clang:-MTsrc\\A\\CMakeFiles\\A.dir\\a.cpp.obj -clang:-MFsrc\\A\\CMakeFiles\\A.dir\\a.cpp.obj.d '
+                 '/Fosrc\\A\\CMakeFiles\\A.dir\\a.cpp.obj /Fdsrc\\A\\CMakeFiles\\A.dir\\ -c -- E:\\afternight\\src\\A\\a.cpp')
+        self.assertEqual(compile_rows(msbuild, cmake, second_directory=self.BUILD), [])
+
+    def test_the_microsoft_compiler_s_dependency_listing_is_bookkeeping(self):
+        self.assertEqual(compile_rows('/c /O2', 'cl.exe /O2 /showIncludes -c -- E:\\afternight\\src\\A\\a.cpp',
+                                      second_directory=self.BUILD), [])
+
+    def test_an_option_spelled_with_a_dash_is_still_compared(self):
+        rows = compile_rows('/c /O2 /GS', '-c -O1 -GS')
+        self.assertEqual(sorted(rows), ['option only in the first: /O2', 'option only in the second: /O1'])
+
+    def test_a_program_database_beside_a_shared_one_is_compared(self):
+        """Under /Zi the compile writes the program database /Fd names, so whether it names one is a difference."""
+        rows = compile_rows('/c /Zi /FdE:\\X\\vc.pdb', '/c /Zi')
+        self.assertEqual(rows, ['option only in the first: /Fd<path>'])
+
+    def test_a_gnu_dependency_file_is_bookkeeping(self):
+        directory = GNU_ROOT + '/build/cmake/linux-release'
+        self.assertEqual(compile_rows('clang++ -MD -MP -O3 -MF ../../obj/a.d -o ../../obj/a.o -c ../../src/A/a.cpp',
+                                      '/usr/bin/clang++ -O3 -MD -MT CMakeFiles/A.dir/a.cpp.o -MF CMakeFiles/A.dir/a.cpp.o.d '
+                                      '-o CMakeFiles/A.dir/a.cpp.o -c /work/afternight/src/A/a.cpp',
+                                      style='gnu', first_directory=GNU_ROOT + '/build/make-linux',
+                                      second_directory=directory, source='/work/afternight/src/A/a.cpp',
+                                      root=GNU_ROOT), [])
+
+    def test_a_cmake_link_reads_as_msbuild_s(self):
+        msbuild = ('/OUT:"E:\\AFTERNIGHT\\BIN\\CLANG-CL\\RELEASE\\A.DLL" /IMPLIB:"..\\..\\LIB\\CLANG-CL\\A.LIB" '
+                   '/PDB:"E:\\AFTERNIGHT\\BIN\\CLANG-CL\\RELEASE\\A.PDB" /DLL /DEBUG:FULL /OPT:REF B.LIB KERNEL32.LIB '
+                   '"E:\\AFTERNIGHT\\OBJ\\A\\CLANG-CL\\X64\\RELEASE\\A.OBJ"')
+        cmake = ('C:\\PROGRA~1\\MICROS~1\\18\\COMMUN~1\\VC\\Tools\\Llvm\\x64\\bin\\lld-link.exe '
+                 'src\\A\\CMakeFiles\\A.dir\\src\\a.cpp.obj /out:E:\\afternight\\bin\\clang-cl-cmake\\release\\A.dll '
+                 '/implib:lib\\A.lib /pdb:E:\\afternight\\bin\\clang-cl-cmake\\release\\A.pdb /dll /OPT:REF '
+                 '/DEBUG:FULL E:\\afternight\\vcpkg\\installed\\x64-windows\\lib\\b.lib kernel32.lib')
+        self.assertEqual(link_rows(msbuild, cmake, second_directory=self.BUILD), [])
+
+
+class UnwrapTests(unittest.TestCase):
+    """CMake runs a Windows link inside `cmd /C` and its own `cmake -E vs_link_*`, and a Linux link between `:` and its
+    post-build steps; what is compared is the linker's own command."""
+
+    def test_a_windows_link_is_taken_out_of_cmd_and_cmake_s_wrapper(self):
+        command = ('C:\\WINDOWS\\system32\\cmd.exe /C "cd . && "C:\\Program Files\\CMake\\bin\\cmake.exe" '
+                   '-E vs_link_dll --msvc-ver=1951 --intdir=src\\A\\CMakeFiles\\A.dir --rc=rc.exe --mt=llvm-mt.exe '
+                   '--manifests  -- C:\\LLVM\\bin\\lld-link.exe /nologo a.cpp.obj /out:A.dll /dll && cd ."')
+        self.assertEqual(parity.unwrap_cmake_command(command, 'msvc'),
+                         'C:\\LLVM\\bin\\lld-link.exe /nologo a.cpp.obj /out:A.dll /dll')
+
+    def test_a_windows_archive_is_taken_out_of_cmd(self):
+        command = 'C:\\WINDOWS\\system32\\cmd.exe /C "cd . && C:\\LLVM\\bin\\llvm-lib.exe /nologo /out:lib\\A.lib a.obj && cd ."'
+        self.assertEqual(parity.unwrap_cmake_command(command, 'msvc'),
+                         'C:\\LLVM\\bin\\llvm-lib.exe /nologo /out:lib\\A.lib a.obj')
+
+    def test_a_linux_link_is_taken_from_between_its_steps(self):
+        command = (': && /usr/bin/clang++ -fPIC -shared -o libA.so a.cpp.o -lz && cd /b/src/A && '
+                   '/usr/bin/objcopy --only-keep-debug libA.so libA.so.debug && :')
+        self.assertEqual(parity.unwrap_cmake_command(command, 'gnu'),
+                         '/usr/bin/clang++ -fPIC -shared -o libA.so a.cpp.o -lz')
+
+    def test_a_plain_command_is_itself(self):
+        self.assertEqual(parity.unwrap_cmake_command('C:\\LLVM\\bin\\clang-cl.exe /c a.cpp', 'msvc'),
+                         'C:\\LLVM\\bin\\clang-cl.exe /c a.cpp')
+
+
+def cmake_unit(build, root, target, source):
+    """One entry of compile_commands.json as CMake writes one for clang-cl."""
+    relative = 'src\\%s\\CMakeFiles\\%s.dir\\src\\%s.obj' % (target, target, source)
+    return {'directory': build.replace('\\', '/'),
+            'command': ('C:\\LLVM\\bin\\clang-cl.exe  -DNDEBUG -I%s\\src\\%s\\include /O2 /arch:AVX2 '
+                        '-clang:-MD /Fo%s -c -- %s\\src\\%s\\%s' % (root, target, relative, root, target, source)),
+            'file': ('%s\\src\\%s\\%s' % (root, target, source)).replace('\\', '/'),
+            'output': ('%s\\%s' % (build, relative)).replace('\\', '/')}
+
+
+class CMakeCaptureCase(CaptureCase):
+    """A scratch checkout holding a configured and built CMake tree: its cache, its compile database, what Ninja says
+    of every edge, and a runnable directory."""
+
+    def make_cmake_tree(self, root=None, targets=(('App', 'exe', ('main.cpp',)),)):
+        root = root or self.path('checkout')
+        build = os.path.join(root, 'build', 'cmake', 'clang-cl-release')
+        binaries = os.path.join(root, 'bin', 'clang-cl-cmake', 'release')
+        os.makedirs(build, exist_ok=True)
+        os.makedirs(binaries, exist_ok=True)
+        with open(os.path.join(build, 'CMakeCache.txt'), 'w', encoding='utf-8') as handle:
+            handle.write('# This is the CMakeCache file.\n'
+                         'CMAKE_BUILD_TYPE:STRING=Release\n'
+                         'CMAKE_HOME_DIRECTORY:INTERNAL=%s\n'
+                         'CMAKE_MAKE_PROGRAM:FILEPATH=C:/Ninja/ninja.exe\n'
+                         'AN_TOOLCHAIN:INTERNAL=clang-cl\n'
+                         'AN_RUNNABLE_DIRECTORY:INTERNAL=%s\n' % (root.replace('\\', '/'), binaries.replace('\\', '/')))
+        units = []
+        edges = [{'directory': build, 'command': 'C:\\WINDOWS\\system32\\cmd.exe /C "cd /D %s && cmake.exe -E echo '
+                  'No interactive CMake dialog available."' % build, 'file': 'CMakeFiles/edit_cache.util',
+                  'output': 'edit_cache'}]
+        for target, kind, sources in targets:
+            objects = []
+            for source in sources:
+                unit = cmake_unit(build, root, target, source)
+                units.append(unit)
+                edges.append(dict(unit))
+                objects.append('src\\%s\\CMakeFiles\\%s.dir\\src\\%s.obj' % (target, target, source))
+            binary = os.path.join(binaries, '%s.%s' % (target, kind))
+            wrapper = 'vs_link_exe' if kind == 'exe' else 'vs_link_dll'
+            edges.append({'directory': build,
+                          'command': ('C:\\WINDOWS\\system32\\cmd.exe /C "cd . && C:\\CMake\\bin\\cmake.exe -E %s '
+                                      '--intdir=src\\%s\\CMakeFiles\\%s.dir --manifests  -- C:\\LLVM\\bin\\lld-link.exe '
+                                      '%s /out:%s AfterNightEngine.lib && cd ."'
+                                      % (wrapper, target, target, ' '.join(objects), binary)),
+                          'file': objects[0], 'output': binary.replace('\\', '/')})
+            for name, size in ((os.path.basename(binary), 10), (target + '.pdb', 20)):
+                with open(os.path.join(binaries, name), 'wb') as handle:
+                    handle.write(b'x' * size)
+        with open(os.path.join(binaries, 'Qt6Core.dll'), 'wb') as handle:
+            handle.write(b'x' * 300)
+        with open(os.path.join(build, 'compile_commands.json'), 'w', encoding='utf-8') as handle:
+            json.dump(units, handle)
+        self.ninja_edges = edges
+        return root
+
+    def run_ninja(self, ninja, build):
+        self.ninja_asked = (ninja, build)
+        return json.dumps(self.ninja_edges)
+
+    def capture_cmake(self, root, name, **options):
+        output = self.path('captures', name)
+        options.setdefault('read_binary', self.read_binary)
+        options.setdefault('run_ninja', self.run_ninja)
+        parity.capture_cmake(os.path.join(root, 'build', 'cmake', 'clang-cl-release'), output, root, **options)
+        return output
+
+
+class CMakeCaptureTests(CMakeCaptureCase):
+    def test_a_cmake_tree_is_captured_by_target_without_a_graph_level(self):
+        output = self.capture_cmake(self.make_cmake_tree(), 'cmake')
+        with open(os.path.join(output, 'manifest.json'), encoding='utf-8') as handle:
+            manifest = json.load(handle)
+        self.assertEqual((manifest['kind'], manifest['tree'], manifest['config']),
+                         ('cmake', 'build/cmake/clang-cl-release', 'release'))
+        self.assertEqual(manifest['levels'], ['L2', 'L3', 'L5'])
+        with open(os.path.join(output, 'l2.json'), encoding='utf-8') as handle:
+            l2 = json.load(handle)
+        self.assertEqual(l2['style'], 'msvc')
+        app = l2['targets']['App']
+        self.assertEqual(app['directory'], 'build/cmake/clang-cl-release')
+        self.assertEqual(len(app['compile']), 1)
+        self.assertTrue(app['compile'][0]['sources'][0].endswith('src/App/main.cpp'))
+        self.assertEqual(len(app['link']), 1)
+        self.assertTrue(app['link'][0]['command'].startswith('C:\\LLVM\\bin\\lld-link.exe '), app['link'][0])
+        self.assertEqual(self.ninja_asked[0], 'C:/Ninja/ninja.exe')
+
+    def test_the_binaries_and_the_listing_are_the_runnable_tree_s(self):
+        output = self.capture_cmake(self.make_cmake_tree(targets=(('App', 'exe', ('main.cpp',)),
+                                                                  ('Lib', 'dll', ('lib.cpp', 'more.cpp')))), 'cmake')
+        with open(os.path.join(output, 'l3.json'), encoding='utf-8') as handle:
+            l3 = json.load(handle)
+        self.assertEqual(sorted(l3['binaries']), ['App.exe', 'Lib.dll'])
+        self.assertEqual(l3['owners'], {'App.exe': 'App', 'Lib.dll': 'Lib'})
+        with open(os.path.join(output, 'l5.json'), encoding='utf-8') as handle:
+            files = json.load(handle)['files']
+        self.assertEqual(files, {'App.exe': None, 'App.pdb': None, 'Lib.dll': None, 'Lib.pdb': None,
+                                 'Qt6Core.dll': 300})
+
+    def test_a_tree_never_configured_is_refused(self):
+        root = self.path('checkout')
+        os.makedirs(os.path.join(root, 'build', 'cmake', 'clang-cl-release'))
+        with self.assertRaisesRegex(parity.CaptureError, 'configure'):
+            self.capture_cmake(root, 'cmake')
+        self.assertFalse(os.path.exists(self.path('captures', 'cmake')))
+
+    def test_a_tree_without_a_compile_database_is_refused(self):
+        root = self.make_cmake_tree()
+        os.remove(os.path.join(root, 'build', 'cmake', 'clang-cl-release', 'compile_commands.json'))
+        with self.assertRaisesRegex(parity.CaptureError, 'compile_commands.json'):
+            self.capture_cmake(root, 'cmake')
+
+    def test_a_tree_not_built_is_refused(self):
+        root = self.make_cmake_tree()
+        shutil.rmtree(os.path.join(root, 'bin', 'clang-cl-cmake'))
+        with self.assertRaisesRegex(parity.CaptureError, 'build'):
+            self.capture_cmake(root, 'cmake')
+
+    def test_main_captures_a_cmake_tree(self):
+        root = self.make_cmake_tree()
+        code, text = self.run_main('capture', '--cmake', os.path.join(root, 'build', 'cmake', 'clang-cl-release'),
+                                   '--output', self.path('captures', 'main'), '--repo-root', root, '--no-binaries')
+        self.assertEqual(code, 1, text)
+        self.assertIn('ninja', text)
+
+
+class CMakeCompareTests(CMakeCaptureCase):
+    """A CMake capture against a Premake one, while the CMake build makes some of the targets."""
+
+    def test_the_same_commands_from_both_builds_are_one_build(self):
+        premake = self.capture(self.make_checkout(self.path('one')), 'premake')
+        cmake = self.capture_cmake(self.make_cmake_tree(self.path('two')), 'cmake')
+        code, text = self.run_main('compare', premake, cmake, '--target', 'App')
+        self.assertEqual(code, 0, text)
+        self.assertIn('L1 is not in the second capture', text)
+        self.assertIn('L5 is not compared when targets are named', text)
+
+    def test_naming_a_target_leaves_out_the_others(self):
+        premake = self.capture(self.make_checkout(self.path('one')), 'premake')
+        cmake = self.capture_cmake(self.make_cmake_tree(self.path('two'), targets=(
+            ('App', 'exe', ('main.cpp',)), ('Lib', 'dll', ('lib.cpp',)))), 'cmake')
+        code, text = self.run_main('compare', premake, cmake)
+        self.assertEqual(code, 1, text)
+        self.assertIn('L2\tLib\tcommands\tonly in the second', text)
+        self.assertIn('L3\tLib.dll\tbinary\tonly in the second', text)
+        code, text = self.run_main('compare', premake, cmake, '--target', 'App')
+        self.assertEqual(code, 0, text)
+        self.assertNotIn('Lib', text)
+
+    def test_a_target_named_that_neither_capture_holds_is_refused(self):
+        premake = self.capture(self.make_checkout(self.path('one')), 'premake')
+        cmake = self.capture_cmake(self.make_cmake_tree(self.path('two')), 'cmake')
+        code, text = self.run_main('compare', premake, cmake, '--target', 'Nothing')
+        self.assertEqual(code, 2, text)
+        self.assertIn('Nothing', text)
 
 
 if __name__ == '__main__':

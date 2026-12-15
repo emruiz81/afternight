@@ -17,26 +17,37 @@ or inlining in ways no suite may cover. This reads what each build really did an
 
 A build is read into a capture directory, once:
 
-    python build/scripts/tools/build_parity.py capture --premake <tree> --output <dir>
+    python build/scripts/tools/build_parity.py capture (--premake <tree> | --cmake <build-dir>) --output <dir>
         [--config release] [--binaries <dir> | --no-binaries] [--reader <llvm-readobj>]
         [--results <dir>] [--timings <file>] [--repo-root <dir>]
 
-`<tree>` is a generated Premake tree (`build/vs2026-clang`, `build/vs2026-msvc`, `build/make-linux`), which must
-be current and built. L1 is its model; L2 is read from MSBuild's command logs in each target's object directory, or
-from `make -n -B` over each project's makefile, asked for the configuration as the makefile names it (`release_x64`
-for `--config release`); L3 and L5 from the runnable directory (`bin/<toolchain>/<config>`
-unless `--binaries` names another), L3 through `llvm-readobj`; L4 from a directory of gtest JSON reports, as
+`--premake <tree>` names a generated Premake tree (`build/vs2026-clang`, `build/vs2026-msvc`, `build/make-linux`),
+which must be current and built. L1 is its model; L2 is read from MSBuild's command logs in each target's object
+directory, or from `make -n -B` over each project's makefile, asked for the configuration as the makefile names it
+(`release_x64` for `--config release`); L3 and L5 from the runnable directory (`bin/<toolchain>/<config>` unless
+`--binaries` names another), L3 through `llvm-readobj`; L4 from a directory of gtest JSON reports, as
 `AFTERNIGHT_TEST_RESULTS_DIR` gathers them; L6 from a JSON file of {step: seconds}.
+
+`--cmake <build-dir>` names a configured and built CMake tree (`build/cmake/<preset>`). It has no L1: the commands
+hold the graph's facts, and the build's rules hold the graph. L2 is read from its `compile_commands.json` (every unit,
+each by the target whose object directory it writes) and from what Ninja says of every edge (`ninja -t compdb -x`,
+response files expanded), whose links and archives are taken out of the wrappers CMake runs them in; the
+configuration, the toolchain and the runnable directory from its cache; L3 to L6 as a Premake capture's.
 
 Two captures are compared:
 
-    python build/scripts/tools/build_parity.py compare <capture> <capture> [--register <file>]
+    python build/scripts/tools/build_parity.py compare <capture> <capture> [--register <file>] [--target <name>]...
 
 It prints one row per difference - level, target, subject, difference, tab-separated - and names a level only one
 capture holds. What is one thing written two ways is not a difference: a path from the repository root and one from
-the project's directory, `-I` and `/I`, `/D NAME` and `-DNAME`, where an object, a program database or a binary is
-written, and the order of options where order means nothing. Order means something for include directories,
-defines and link inputs, and a difference there is a row.
+the project's directory, `-I` and `/I`, `/D NAME` and `-DNAME`, `-O2` and `/O2`, a compiler's path at the head of its
+command, where an object, a program database or a binary is written - and a program database named for a compile
+that embeds its debug information (`/Z7`), which writes none - the dependency files and listings a build reads to know
+what to compile again, an option given twice, and the order of options where order means nothing. Order means
+something for include directories, link inputs and a macro defined more than once, and a difference there is a row.
+
+`--target` compares only the targets it names, at L1, L2 and L4, and at L3 their binaries; L5 is the whole tree's, so
+it is not compared then. A target neither capture holds is refused.
 
 A difference the new build makes on purpose is entered in a register, one per line:
 
@@ -45,8 +56,9 @@ A difference the new build makes on purpose is entered in a register, one per li
 the first four shell patterns matched against a row. A row an entry matches is printed with its reason and does not
 fail the comparison.
 
-Exits 0 when every row is explained, 1 when any is not, 2 when an input is not a capture or the register cannot be
-read. `capture` exits 0 when written, 1 when the tree is missing, stale or not built, or the output is taken.
+Exits 0 when every row is explained, 1 when any is not, 2 when an input is not a capture, the register cannot be read
+or a target named is in neither capture. `capture` exits 0 when written, 1 when the tree is missing, stale or not
+built, or the output is taken.
 
 Tests: build/scripts/tools/build_parity_test.py
 """
@@ -130,6 +142,10 @@ class CaptureFormatError(Exception):
 
 class RegisterError(Exception):
     """A register line that cannot be read as an entry."""
+
+
+class CompareError(Exception):
+    """A comparison asked for what neither capture holds."""
 
 
 Row = collections.namedtuple('Row', 'level target subject difference')
@@ -340,7 +356,13 @@ _GNU_COMPILE_VALUES = (
     ('D', 'define', 'text'),
     ('U', 'undefine', 'text'),
 )
-_GNU_WRITTEN = ('o', 'MF', 'MT', 'MQ')
+_GNU_WRITTEN = ('o',)
+# What a build hands a compiler so it can tell later which headers a unit read: the build's own record, never a
+# difference. Under clang-cl, CMake asks for a dependency file through `-clang:`; the Microsoft compiler lists them.
+_MSVC_BOOKKEEPING = ('showIncludes', 'clang:-MD', 'clang:-MMD')
+_MSVC_BOOKKEEPING_WITH_VALUE = ('clang:-MT', 'clang:-MF', 'clang:-MQ')
+_GNU_BOOKKEEPING = ('-MD', '-MMD', '-MP')
+_GNU_BOOKKEEPING_WITH_VALUE = ('-MT', '-MF', '-MQ')
 # Options that take the next argument as part of themselves.
 _JOINED_WITH_NEXT = ('-Xclang', '-x', '-arch', '-target', '-Xlinker', '-mllvm')
 
@@ -363,7 +385,7 @@ def normalize_compile(command, style, directory, repo_root, source=None):
     left out of the command it is compiled by.
     """
     tokens = _tokens(command, style)
-    if style == 'gnu' and tokens and is_program(tokens[0]):
+    if tokens and is_program(tokens[0]):
         tokens = tokens[1:]
     values = _MSVC_COMPILE_VALUES if style == 'msvc' else _GNU_COMPILE_VALUES
     written = _MSVC_WRITTEN if style == 'msvc' else _GNU_WRITTEN
@@ -378,6 +400,20 @@ def normalize_compile(command, style, directory, repo_root, source=None):
     while index < len(tokens):
         token = tokens[index]
         index += 1
+        if token == '--':
+            continue
+        if style == 'msvc' and token[:1] in prefixes and not token.startswith('--'):
+            body = token[1:]
+            if body in _MSVC_BOOKKEEPING or body.startswith(_MSVC_BOOKKEEPING_WITH_VALUE):
+                continue
+        if style == 'gnu':
+            if token in _GNU_BOOKKEEPING:
+                continue
+            if token in _GNU_BOOKKEEPING_WITH_VALUE:
+                index += 1
+                continue
+            if token.startswith(_GNU_BOOKKEEPING_WITH_VALUE):
+                continue
         if token in _JOINED_WITH_NEXT and index < len(tokens):
             add('option', token + ' ' + tokens[index])
             index += 1
@@ -407,7 +443,8 @@ def normalize_compile(command, style, directory, repo_root, source=None):
                     break
             if matched:
                 continue
-            add('option', token)
+            # Windows' compilers take an option after `-` or `/` alike, so it is written one way here.
+            add('option', '/' + body if style == 'msvc' else token)
             continue
         if token.startswith('-'):
             add('option', token)
@@ -415,6 +452,13 @@ def normalize_compile(command, style, directory, repo_root, source=None):
         path = normalize_path(token, style, directory, repo_root)
         if path != unit:
             add('input', path)
+    options = list(dict.fromkeys(facts.get('option', [])))
+    # A compile that embeds its debug information in the object writes no program database, so where /Fd would put
+    # one names nothing.
+    if style == 'msvc' and '/Z7' in options:
+        options = [option for option in options if option != '/Fd<path>']
+    if options:
+        facts['option'] = options
     return dict(facts)
 
 
@@ -508,12 +552,20 @@ def normalize_link(command, style, directory, repo_root):
             add('library', file_name(token))
         else:
             add('input', normalize_path(token, style, directory, repo_root))
+    if 'option' in facts:
+        facts['option'] = list(dict.fromkeys(facts['option']))
     return dict(facts)
+
+
+def _names_a_macro_twice(defines):
+    names = [define.split('=', 1)[0] for define in defines]
+    return len(set(names)) < len(names)
 
 
 def fact_differences(first, second, ordered=ORDERED_FACTS):
     """How two {fact: [values]} differ: [(fact, text)], each value one side has more of than the other, and, where the
-    values agree but the order does not, one entry for a fact whose order means something."""
+    values agree but the order does not, one entry for a fact whose order means something. The order of defines means
+    something only where a macro is defined more than once, the later winning."""
     differences = []
     for fact in sorted(set(first) | set(second)):
         left = list(first.get(fact, []))
@@ -527,6 +579,8 @@ def fact_differences(first, second, ordered=ORDERED_FACTS):
             for value in dict.fromkeys(right):
                 if right_counts[value] > left_counts[value]:
                     differences.append((fact, 'only in the second: %s' % value))
+        elif fact == 'define' and not _names_a_macro_twice(left) and not _names_a_macro_twice(right):
+            continue
         elif fact in ordered and left != right:
             differences.append((fact, 'in another order: first [%s]; second [%s]'
                                 % (', '.join(left), ', '.join(right))))
@@ -856,6 +910,199 @@ def _listing(runnable, produced):
     return files
 
 
+def unwrap_cmake_command(command, style):
+    """The compiler's, linker's or archiver's own command out of what Ninja runs for a CMake tree.
+
+    On Windows CMake runs a link inside `cmd /C "cd . && ... && cd ."`, and a program or a library's link through its
+    own `cmake -E vs_link_exe|vs_link_dll ... -- <linker> ...`, which embeds the manifest and the resources; on Linux it
+    runs a link between `: &&` and `&& :`, with the post-build steps after it. The command is the step that runs a
+    compiler, a linker or an archiver, with CMake's wrapper taken off; a command that is one step is itself.
+    """
+    text = command.strip()
+    if style == 'msvc':
+        match = re.match(r'^\S*cmd(?:\.exe)?\s+/[Cc]\s+"(.*)"\s*$', text, re.DOTALL)
+        if match:
+            text = match.group(1)
+    steps = [step.strip() for step in text.split(' && ')] if ' && ' in text else [text]
+    for step in steps:
+        wrapped = re.match(r'^(?:"[^"]*cmake(?:\.exe)?"|\S*cmake(?:\.exe)?)\s+-E\s+vs_link_(?:exe|dll)\b.*?\s--\s+(.*)$',
+                           step, re.DOTALL | re.IGNORECASE)
+        if wrapped:
+            return wrapped.group(1).strip()
+        tokens = _tokens(step, style)
+        if tokens and is_program(tokens[0]):
+            return step
+    return text
+
+
+def read_cmake_cache(build_dir):
+    """The entries of a CMake tree's cache, {name: value}; None when the tree was never configured."""
+    path = os.path.join(build_dir, 'CMakeCache.txt')
+    if not os.path.isfile(path):
+        return None
+    entries = {}
+    with open(path, encoding='utf-8', errors='replace') as handle:
+        for line in handle:
+            line = line.rstrip('\r\n')
+            if not line or line.startswith(('#', '//')):
+                continue
+            match = re.match(r'^([^:=]+)(?::[^=]*)?=(.*)$', line)
+            if match:
+                entries[match.group(1)] = match.group(2)
+    return entries
+
+
+def run_ninja_compdb(ninja, build_dir):
+    """What Ninja says of every edge of a tree: `ninja -t compdb -x`, response files expanded."""
+    try:
+        result = subprocess.run([ninja, '-C', build_dir, '-t', 'compdb', '-x'], capture_output=True, text=True,
+                                check=False)
+    except OSError as error:
+        raise CaptureError('ninja cannot be run (%s: %s); run the capture where the tree builds' % (ninja, error))
+    if result.returncode != 0:
+        raise CaptureError('ninja -t compdb over %s failed: %s' % (build_dir, result.stderr.strip()[:400]))
+    return result.stdout
+
+
+# The target an object belongs to, by the directory CMake compiles it into.
+_CMAKE_OBJECT_DIRECTORY = re.compile(r'CMakeFiles[\\/]([^\\/]+)\.dir[\\/]')
+
+
+def _cmake_target_of(text):
+    match = _CMAKE_OBJECT_DIRECTORY.search(text)
+    return match.group(1) if match else None
+
+
+def _is_compile(tokens, style):
+    if style == 'msvc':
+        return any(token in ('/c', '-c') for token in tokens)
+    return '-c' in tokens
+
+
+def _cmake_commands(build_dir, style, repo_root, ninja, run_ninja):
+    """L2 of a CMake tree, and its links' and archives' outputs: ({target: entry}, [(target, kind, path)])."""
+    database = os.path.join(build_dir, 'compile_commands.json')
+    if not os.path.isfile(database):
+        raise CaptureError('%s has no compile_commands.json; configure it with CMAKE_EXPORT_COMPILE_COMMANDS (every '
+                           'preset does)' % build_dir)
+    with open(database, encoding='utf-8') as handle:
+        units = json.load(handle)
+    directory = build_graph.from_root(build_dir, repo_root)
+    targets = {}
+
+    def entry_of(name):
+        return targets.setdefault(name, {'directory': directory, 'compile': [], 'link': [], 'archive': []})
+
+    for unit in units:
+        target = _cmake_target_of(unit.get('output', ''))
+        if target is None:
+            continue
+        command = unit.get('command')
+        if command is None:
+            arguments = unit.get('arguments', [])
+            command = subprocess.list2cmdline(arguments) if style == 'msvc' else shlex.join(arguments)
+        entry_of(target)['compile'].append({'sources': [unit['file']], 'command': command})
+
+    outputs = []
+    for edge in json.loads(run_ninja(ninja, build_dir)):
+        command = unwrap_cmake_command(edge.get('command', ''), style)
+        tokens = _tokens(command, style)
+        if not tokens or not is_program(tokens[0]) or _is_compile(tokens, style):
+            continue
+        target = next((name for name in map(_cmake_target_of, tokens[1:]) if name), None)
+        if target is None:
+            raise CaptureError('the link of %s names no object of a target' % edge.get('output', '?'))
+        name = re.sub(r'(-\d+(\.\d+)*)?(\.exe)?$', '', re.split(r'[\\/]', tokens[0])[-1].lower())
+        kind = 'archive' if name in _ARCHIVERS else 'link'
+        entry_of(target)[kind].append({'sources': [], 'command': command})
+        output = edge.get('output', '')
+        if not os.path.isabs(output):
+            output = os.path.join(edge.get('directory', build_dir), output)
+        outputs.append((target, kind, os.path.normpath(output)))
+    return targets, outputs
+
+
+def capture_cmake(build_dir, output, repo_root, binaries=None, read_binary=None, results=None, timings=None,
+                  run_ninja=run_ninja_compdb):
+    """Read one configured and built CMake tree into a capture directory; return what was captured.
+
+    Nothing is written until every level is read.
+    """
+    build_dir = os.path.abspath(build_dir)
+    cache = read_cmake_cache(build_dir)
+    if cache is None:
+        raise CaptureError('%s holds no CMake cache; configure it through a preset first' % build_dir)
+    toolchain = cache.get('AN_TOOLCHAIN')
+    if toolchain not in ('clang-cl', 'msvc', 'clang'):
+        raise CaptureError('%s was not configured by AfterNight\'s CMake build (its cache names no toolchain)'
+                           % build_dir)
+    style = 'gnu' if toolchain == 'clang' else 'msvc'
+    config = cache.get('CMAKE_BUILD_TYPE', '').lower()
+    if os.path.isdir(output) and os.listdir(output):
+        raise CaptureError('%s already holds files; capture into an empty directory' % output)
+
+    commands, outputs = _cmake_commands(build_dir, style, repo_root, cache.get('CMAKE_MAKE_PROGRAM', 'ninja'),
+                                        run_ninja)
+    if not commands:
+        raise CaptureError('%s: no target has a command; configure it through a preset first' % build_dir)
+    if not any(os.path.isfile(path) for _, _, path in outputs):
+        raise CaptureError('%s: none of its binaries exists; build the tree before capturing' % build_dir)
+    levels = {'L2': {'style': style, 'targets': commands}}
+    summary = {'targets': len(commands), 'commanded': len(commands), 'left out': 0}
+
+    if binaries is None:
+        binaries = cache.get('AN_RUNNABLE_DIRECTORY')
+    if binaries and os.path.isdir(binaries):
+        runnable = os.path.normcase(os.path.abspath(binaries))
+        produced = set()
+        found = {}
+        owners = {}
+        for target, kind, path in outputs:
+            key = os.path.normcase(path)
+            if os.path.dirname(key) != runnable and not key.startswith(runnable + os.sep):
+                continue
+            relative = os.path.relpath(path, binaries)
+            stem = os.path.splitext(relative)[0]
+            produced.update({os.path.normcase(relative), os.path.normcase(relative + '.debug')})
+            produced.update(os.path.normcase(stem + extension) for extension in ('.pdb', '.lib', '.exp', '.ilk'))
+            if kind == 'link' and os.path.isfile(path):
+                found[relative.replace('\\', '/')] = path
+                owners[relative.replace('\\', '/')] = target
+        if read_binary is not None:
+            facts = {}
+            for relative, path in sorted(found.items()):
+                read = read_binary(path)
+                if read is not None:
+                    facts[relative] = read
+            levels['L3'] = {'binaries': facts, 'owners': {key: owners[key] for key in facts}}
+            summary['binaries'] = len(facts)
+        levels['L5'] = {'directory': build_graph.from_root(binaries, repo_root), 'files': _listing(binaries, produced)}
+        summary['files'] = len(levels['L5']['files'])
+    if results:
+        levels['L4'] = {'suites': read_results(results)}
+        summary['suites'] = len(levels['L4']['suites'])
+    if timings:
+        with open(timings, encoding='utf-8') as handle:
+            levels['L6'] = {'timings': {step: float(seconds) for step, seconds in json.load(handle).items()}}
+
+    manifest = {'format': CAPTURE_FORMAT, 'tree': build_graph.from_root(build_dir, repo_root), 'kind': 'cmake',
+                'config': config, 'repo_root': os.path.abspath(repo_root), 'commit': _commit(repo_root),
+                'levels': [level for level in LEVELS if level in levels]}
+    _write_capture(output, levels, manifest)
+    return manifest, summary
+
+
+def _write_capture(output, levels, manifest):
+    os.makedirs(output, exist_ok=True)
+    for level, data in levels.items():
+        with open(os.path.join(output, level.lower() + '.json'), 'w', encoding='utf-8') as handle:
+            json.dump(data, handle, indent=1, sort_keys=True)
+            handle.write('\n')
+    with open(os.path.join(output, 'manifest.json'), 'w', encoding='utf-8') as handle:
+        json.dump(manifest, handle, indent=1, sort_keys=True)
+        handle.write('\n')
+
+
 def _commit(repo_root):
     try:
         result = subprocess.run(['git', '-C', repo_root, 'rev-parse', 'HEAD'], capture_output=True, text=True,
@@ -924,14 +1171,7 @@ def capture(tree, output, repo_root, config='release', binaries=None, read_binar
     manifest = {'format': CAPTURE_FORMAT, 'tree': label, 'kind': kind, 'config': config,
                 'repo_root': os.path.abspath(repo_root), 'commit': _commit(repo_root),
                 'levels': [level for level in LEVELS if level in levels]}
-    os.makedirs(output, exist_ok=True)
-    for level, data in levels.items():
-        with open(os.path.join(output, level.lower() + '.json'), 'w', encoding='utf-8') as handle:
-            json.dump(data, handle, indent=1, sort_keys=True)
-            handle.write('\n')
-    with open(os.path.join(output, 'manifest.json'), 'w', encoding='utf-8') as handle:
-        json.dump(manifest, handle, indent=1, sort_keys=True)
-        handle.write('\n')
+    _write_capture(output, levels, manifest)
     return manifest, summary
 
 
@@ -1093,10 +1333,41 @@ def _timing_lines(first, second):
     return lines
 
 
-def compare(first_directory, second_directory):
-    """(rows, notes, timing lines) of two captures."""
+def _binary_owners(manifest, levels):
+    """{binary: target} of a capture's L3: as a CMake capture records it, or by each target's binary in its L1."""
+    owners = dict(levels['L3'].get('owners', {}))
+    if owners or 'L1' not in levels:
+        return owners
+    by_name = {}
+    for workspace in build_graph.load_dump(levels['L1'], manifest['repo_root']):
+        for name, target in workspace.targets.items():
+            for kind, artifact in target.artifacts:
+                if kind == 'target binary':
+                    by_name[re.split(r'[\\/]', artifact)[-1].lower()] = name
+    for binary in levels['L3']['binaries']:
+        owner = by_name.get(binary.rsplit('/', 1)[-1].lower())
+        if owner is not None:
+            owners[binary] = owner
+    return owners
+
+
+def _named(data, wanted):
+    return {name: value for name, value in data.items() if name in wanted}
+
+
+def compare(first_directory, second_directory, targets=None):
+    """(rows, notes, timing lines) of two captures; with `targets`, of those targets alone."""
     first_manifest, first = load_capture(first_directory)
     second_manifest, second = load_capture(second_directory)
+    wanted = set(targets or [])
+    if wanted:
+        held = set()
+        for levels in (first, second):
+            held.update(levels.get('L2', {}).get('targets', {}))
+            held.update(levels.get('L4', {}).get('suites', {}))
+        missing = sorted(wanted - held)
+        if missing:
+            raise CompareError('the comparison names a target neither capture holds: %s' % ', '.join(missing))
     rows = []
     notes = []
     timings = []
@@ -1108,16 +1379,34 @@ def compare(first_directory, second_directory):
                          % (level, 'second' if level in first else 'first'))
             continue
         if level == 'L1':
-            rows.extend(_paired_rows('L1', _graph_targets(first_manifest, first['L1']),
-                                     _graph_targets(second_manifest, second['L1']), 'target'))
+            left = _graph_targets(first_manifest, first['L1'])
+            right = _graph_targets(second_manifest, second['L1'])
+            if wanted:
+                left, right = _named(left, wanted), _named(right, wanted)
+            rows.extend(_paired_rows('L1', left, right, 'target'))
         elif level == 'L2':
-            rows.extend(_command_rows(_command_units(first_manifest, first['L2']),
-                                      _command_units(second_manifest, second['L2'])))
+            left = _command_units(first_manifest, first['L2'])
+            right = _command_units(second_manifest, second['L2'])
+            if wanted:
+                left, right = _named(left, wanted), _named(right, wanted)
+            rows.extend(_command_rows(left, right))
         elif level == 'L3':
-            rows.extend(_paired_rows('L3', first['L3']['binaries'], second['L3']['binaries'], 'binary'))
+            left, right = first['L3']['binaries'], second['L3']['binaries']
+            if wanted:
+                left_owners = _binary_owners(first_manifest, first)
+                right_owners = _binary_owners(second_manifest, second)
+                left = {binary: facts for binary, facts in left.items() if left_owners.get(binary) in wanted}
+                right = {binary: facts for binary, facts in right.items() if right_owners.get(binary) in wanted}
+            rows.extend(_paired_rows('L3', left, right, 'binary'))
         elif level == 'L4':
-            rows.extend(_paired_rows('L4', first['L4']['suites'], second['L4']['suites'], 'suite'))
+            left, right = first['L4']['suites'], second['L4']['suites']
+            if wanted:
+                left, right = _named(left, wanted), _named(right, wanted)
+            rows.extend(_paired_rows('L4', left, right, 'suite'))
         elif level == 'L5':
+            if wanted:
+                notes.append('L5 is not compared when targets are named: the runnable directory is the whole tree\'s')
+                continue
             rows.extend(_listing_rows(first['L5']['files'], second['L5']['files']))
         else:
             timings.extend(_timing_lines(first['L6']['timings'], second['L6']['timings']))
@@ -1173,17 +1462,26 @@ def _capture_command(options, out):
         else:
             read_binary = binary_reader(reader)
     try:
-        manifest, summary = capture(options.premake, options.output, options.repo_root, config=options.config,
-                                    binaries=options.binaries if not options.no_binaries else '',
-                                    read_binary=read_binary, results=options.results, timings=options.timings)
+        if options.cmake:
+            manifest, summary = capture_cmake(options.cmake, options.output, options.repo_root,
+                                              binaries=options.binaries if not options.no_binaries else '',
+                                              read_binary=read_binary, results=options.results,
+                                              timings=options.timings)
+        else:
+            manifest, summary = capture(options.premake, options.output, options.repo_root, config=options.config,
+                                        binaries=options.binaries if not options.no_binaries else '',
+                                        read_binary=read_binary, results=options.results, timings=options.timings)
     except CaptureError as error:
         out.write('%s\n' % error)
         return 1
     for note in notes:
         out.write('%s\n' % note)
-    parts = ['L1 %d targets' % summary['targets'],
-             'L2 the commands of %d targets (%d log entries of sources no longer compiled left out)'
-             % (summary['commanded'], summary['left out'])]
+    if 'L1' in manifest['levels']:
+        parts = ['L1 %d targets' % summary['targets'],
+                 'L2 the commands of %d targets (%d log entries of sources no longer compiled left out)'
+                 % (summary['commanded'], summary['left out'])]
+    else:
+        parts = ['L2 the commands of %d targets' % summary['commanded']]
     if 'binaries' in summary:
         parts.append('L3 %d binaries' % summary['binaries'])
     if 'suites' in summary:
@@ -1200,8 +1498,8 @@ def _capture_command(options, out):
 def _compare_command(options, out):
     try:
         entries = read_register(options.register) if options.register else []
-        rows, notes, timings = compare(options.first, options.second)
-    except (CaptureFormatError, RegisterError, OSError) as error:
+        rows, notes, timings = compare(options.first, options.second, options.target)
+    except (CaptureFormatError, RegisterError, CompareError, OSError) as error:
         out.write('%s\n' % error)
         return 2
     for note in notes:
@@ -1229,7 +1527,9 @@ def main(argv=None, stream=None):
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     commands = parser.add_subparsers(dest='command', required=True)
     capture_parser = commands.add_parser('capture', help='read one built tree into a capture directory')
-    capture_parser.add_argument('--premake', required=True, help='a generated Premake tree, built')
+    source = capture_parser.add_mutually_exclusive_group(required=True)
+    source.add_argument('--premake', help='a generated Premake tree, built')
+    source.add_argument('--cmake', help='a configured CMake tree (build/cmake/<preset>), built')
     capture_parser.add_argument('--output', required=True, help='an empty or new directory for the capture')
     capture_parser.add_argument('--config', default='release', help='the configuration to read (default: release)')
     capture_parser.add_argument('--binaries', default=None,
@@ -1244,6 +1544,8 @@ def main(argv=None, stream=None):
     compare_parser.add_argument('first', help='a capture directory')
     compare_parser.add_argument('second', help='another capture directory')
     compare_parser.add_argument('--register', default=None, help='the differences that are intended')
+    compare_parser.add_argument('--target', action='append', default=None,
+                                help='compare this target alone (repeat for more); L5 is then not compared')
     options = parser.parse_args(argv)
     out = stream if stream is not None else sys.stdout
     if options.command == 'capture':

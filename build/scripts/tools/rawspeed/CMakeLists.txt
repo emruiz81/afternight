@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# SPDX-FileCopyrightText: 2026 Ezequiel Ruiz
+
 cmake_minimum_required(VERSION 3.25)
 project(AfterNightRawQualification LANGUAGES CXX)
 set(CMAKE_CXX_STANDARD 20)

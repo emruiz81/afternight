@@ -2,12 +2,12 @@
 # SPDX-FileCopyrightText: 2026 Ezequiel Ruiz
 """Fail a source file that does not state its licence and its copyright.
 
-Every C, C++ and Python file AfterNight owns states both in two SPDX lines before its first line of code:
+Every C, C++, Python and CMake file AfterNight owns states both in two SPDX lines before its first line of code:
 
     // SPDX-License-Identifier: GPL-3.0-or-later
     // SPDX-FileCopyrightText: 2026 Ezequiel Ruiz
 
-with `#` in Python. The licence is GPL-3.0-or-later, the program's own, with two kinds of exception:
+with `#` in Python and in CMake (`CMakeLists.txt` and `*.cmake`). The licence is GPL-3.0-or-later, the program's own, with two kinds of exception:
 
 * **The extension protocol's boundary is Apache-2.0** (`APACHE_BOUNDARY`): the protocol library, the Lite host and the
   protocol half of the Python SDK, so that an extension written against the protocol alone is not bound by the GPL.
@@ -21,7 +21,9 @@ A line counts only as a `//` (or `#`) comment before the first line of code: a d
 not code, and a module docstring is. A file states one licence. A copyright line names whoever holds a copyright in
 the file; the check asks that there is one and leaves its text to its author.
 
-Read: every file of the tree with a suffix in `SUFFIXES`, outside `3rdparty/` and the submodules' checkouts.
+Read: every file of the tree with a suffix in `SUFFIXES`, and every `CMakeLists.txt` and `*.cmake`, outside
+`3rdparty/` and the submodules' checkouts. A vcpkg overlay port that copies vcpkg's own port keeps that port's terms,
+so the CMake files of an overlay port are read only when the port is AfterNight's (`afternight-*`).
 
 `--apply` gives a file with no header both lines, and a file that states its licence but no copyright the copyright
 line beneath the licence. The lines go after a byte-order mark, a shebang and a coding declaration, and after an
@@ -59,6 +61,9 @@ SCRIPT = 'build/scripts/tools/check_license_headers.py'
 
 SUFFIXES = ('.h', '.hpp', '.c', '.cpp', '.inl', '.py')
 EXCLUDED = ('3rdparty/',)
+# The overlay ports, where a directory not named afternight-* is a copy of vcpkg's port and keeps vcpkg's terms.
+OVERLAY_PORTS = 'build/vcpkg/overlay-ports/'
+OWN_PORT_PREFIX = 'afternight-'
 
 GPL = 'GPL-3.0-or-later'
 APACHE = 'Apache-2.0'
@@ -123,9 +128,24 @@ class Refused(Exception):
     """A header this tool will not write: the file states the wrong licence, or the change is not comment-only."""
 
 
+def is_cmake(relative):
+    """Whether the file is written in CMake's language: a `CMakeLists.txt` or a `*.cmake` module or script."""
+    return relative.rsplit('/', 1)[-1] == 'CMakeLists.txt' or relative.endswith('.cmake')
+
+
+def _in_copied_port(relative):
+    if not relative.startswith(OVERLAY_PORTS):
+        return False
+    return not relative[len(OVERLAY_PORTS):].startswith(OWN_PORT_PREFIX)
+
+
 def held(relative):
     """Whether the file at a repository-relative path is one the check reads."""
-    return relative.endswith(SUFFIXES) and not relative.startswith(EXCLUDED)
+    if relative.startswith(EXCLUDED):
+        return False
+    if is_cmake(relative):
+        return not _in_copied_port(relative)
+    return relative.endswith(SUFFIXES)
 
 
 def in_apache_boundary(relative):
@@ -140,8 +160,13 @@ def expected_expression(relative, expressions=None):
     return entry[0] if entry else GPL
 
 
+def _hashed(relative):
+    """Whether the file's comments open with `#`: Python and CMake."""
+    return relative.endswith('.py') or is_cmake(relative)
+
+
 def _marker(relative):
-    return '#' if relative.endswith('.py') else '//'
+    return '#' if _hashed(relative) else '//'
 
 
 def _split(text):
@@ -175,7 +200,7 @@ def _code_start_c(body):
 def _header_lines(relative, text):
     """(index, line) of every comment line that stands where a header is read, before the first line of code."""
     bom, lines = _split(text)
-    if relative.endswith('.py'):
+    if _hashed(relative):
         found = []
         for index, line in enumerate(lines):
             stripped = line.strip()
@@ -263,6 +288,20 @@ def _opening_comment_end(lines):
     return end
 
 
+def _opening_hash_comment_end(lines):
+    """The index after the last line of the `#` comment a CMake file opens with, 0 when it opens with a command."""
+    end = 0
+    for index, line in enumerate(lines):
+        stripped = line.strip()
+        if not stripped:
+            continue
+        if stripped.startswith('#'):
+            end = index + 1
+        else:
+            break
+    return end
+
+
 def insert_header(relative, text, expressions=None):
     """The file's text with whatever header it lacks inserted; the text itself when it lacks nothing."""
     identifiers, copyrights = _read_header(relative, text)
@@ -295,7 +334,7 @@ def insert_header(relative, text, expressions=None):
                 position = index + 1
         block = header
     else:
-        end = _opening_comment_end(lines)
+        end = _opening_hash_comment_end(lines) if is_cmake(relative) else _opening_comment_end(lines)
         if end and NOTICE.search(''.join(lines[:end])):
             position = end
             block = [newline] + header
@@ -324,6 +363,12 @@ def _code_lines(text):
             if line.strip()]
 
 
+def _cmake_command_lines(text):
+    """A CMake file's lines that are not blank and not a whole-line `#` comment, which is all a header adds."""
+    return [line.rstrip() for line in text.replace('\r\n', '\n').split('\n')
+            if line.strip() and not line.strip().startswith('#')]
+
+
 def prove_comment_only(relative, old, new):
     """Raise `Refused` unless `new` is `old` with header and blank lines inserted, and its code unchanged."""
     old_bom, old_lines = _split(old)
@@ -349,6 +394,9 @@ def prove_comment_only(relative, old, new):
             raise Refused('%s: does not parse, so the change cannot be proved: %s' % (relative, error))
         if before != after:
             raise Refused('%s: the syntax tree changed' % relative)
+    elif is_cmake(relative):
+        if _cmake_command_lines(old[len(old_bom):]) != _cmake_command_lines(new[len(new_bom):]):
+            raise Refused('%s: the commands changed, not only their comments' % relative)
     elif _code_lines(old[len(old_bom):]) != _code_lines(new[len(new_bom):]):
         raise Refused('%s: the code changed, not only its comments' % relative)
 

@@ -36,8 +36,8 @@
 *.vsidx
 *.idx
 *.txt
-!/build/vcpkg/overlay-ports/afternight-*/CMakeLists.txt
-!/build/scripts/tools/rawspeed/CMakeLists.txt
+# Every CMakeLists.txt is a build definition, never an ignored text file.
+!CMakeLists.txt
 !LICENSES/*.txt
 !docs/user-guide/requirements.txt
 !docs/user-guide/requirements-capture.txt
@@ -94,6 +94,8 @@ build/make-linux/**
 build/make-tests-linux/**
 build/vs2026-clang/**
 build/vs2026-msvc/**
+# The CMake trees, one per preset.
+build/cmake/
 obj/**
 bin/**
 deploy/**

@@ -27,7 +27,8 @@ checks and campaigns in [TESTING.md](TESTING.md) run locally.
 
 ## The short loop
 
-Premake generates the projects; there is no CMake. Sources are globbed, so a new file needs the
+Premake generates the projects of the build of record (a CMake build is being written beside it, below).
+Sources are globbed, so a new file needs the
 project generation step again and nothing else:
 
 ```text
@@ -146,6 +147,48 @@ minus patterns, and `check_installer_payload.py` holds those patterns to everyth
 from outside the two solutions: the Python adapter, the opt-in backend, the benchmark runners, the
 fuzz registry, the build record, the RAW qualification tools, the library parity suite's reference
 libraries and, on Linux, Qt Test.
+
+## CMake (being introduced)
+
+A CMake build is being written beside the Premake one, which stays the build of record until the CMake build replaces
+it whole. While both exist, a target the CMake build makes is defined in both, in the same change. It is configured
+and built through the presets of `CMakePresets.json`, with Ninja, one tree per preset under `build/cmake/<preset>`:
+
+| Preset | Compiler | Runnable tree |
+|---|---|---|
+| `clang-cl-release`, `clang-cl-debug` | clang-cl, lld-link, llvm-lib | `bin/clang-cl-cmake/<config>` |
+| `msvc-release`, `msvc-debug` | cl, link | `bin/msvc-cmake/<config>` |
+| `linux-release`, `linux-debug` | clang, clang++ | `bin/clang-cmake/<config>` |
+
+```text
+build\scripts\vsenv.cmd cmake --preset clang-cl-release
+build\scripts\vsenv.cmd cmake --build --preset clang-cl-release
+```
+
+`vsenv.cmd` runs one command in Visual Studio's developer environment with Visual Studio's own CMake (4.3 or later),
+Ninja and LLVM first on the path; Visual Studio and VS Code open the folder and read the presets themselves. A CMake
+runnable tree carries `-cmake` in its name so that neither build overwrites the other's binaries.
+
+It makes `AfterNightPlatform` so far. The root `CMakeLists.txt` lists the registry's records it does not make yet, and
+configure refuses an active record that is neither made nor listed.
+
+- **The registry stays the authority.** `cmake/AfterNightRegistry.cmake` reads `consumer_targets.txt` and
+  `isolated_sources.txt` as the Premake definitions do, and `an_library` makes a target from its record: its kind
+  (refused when it differs), its binary's name, and the targets its record depends on, linked privately - a library
+  passes another on to its consumers only when one of its published headers exposes it. A target with no record, an
+  opt-in record made without its option, `AFTERNIGHT_PRODUCT_ENGINE` and an instrumentation no tree can be made for are
+  refused; both files are configure dependencies. `build/scripts/tools/cmake_registry_test.py` holds the module.
+- **The compile contract is stated, not inherited.** `cmake/AfterNightFlagsInit.cmake` empties CMake's own flag
+  strings, and `cmake/AfterNightToolchain.cmake` states every option per toolchain and configuration - the Premake
+  build's, including what MSBuild adds without being asked - because a flag lost or gained changes rounding, layout or
+  inlining in ways no suite may cover. Release embeds debug information in the objects (`/Z7`), so no compile shares a
+  program database.
+- **A dependency is an imported target.** `cmake/AfterNightDependencies.cmake` is the only file that names where a
+  dependency lives or what its library file is called, and a third-party library's headers are system include
+  directories, so a warning inside another project's header fails no build.
+- **The two builds are compared.** `build/scripts/tools/build_parity.py capture --cmake build/cmake/<preset>` reads a
+  built tree's commands from its compile database and from Ninja, and its binaries; `compare --target <name>`
+  holds a target to a Premake capture of the same configuration, a difference either repaired or recorded as intended.
 
 ## Formatting and warnings
 

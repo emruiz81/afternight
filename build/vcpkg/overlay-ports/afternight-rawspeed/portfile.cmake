@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# SPDX-FileCopyrightText: 2026 Ezequiel Ruiz
+
 vcpkg_from_github(
     OUT_SOURCE_PATH SOURCE_PATH
     REPO darktable-org/rawspeed

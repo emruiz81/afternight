@@ -19,7 +19,9 @@ It is intended for any agentic workflow (GitHub Copilot, Codex, Cursor, Claude C
 ## Repository overview
 
 - Language: C++20 (C for some deps)
-- Build system: Premake5 generates native projects (Makefiles, VS2026)
+- Build system: Premake5 generates native projects (Makefiles, VS2026); a CMake build (`CMakeLists.txt`,
+  `CMakePresets.json`, `cmake/`) is being written beside it - "CMake (being introduced)" in
+  `docs/dev/guides/BUILD.md`
 - UI: Qt 6 + KDDockWidgets. The authoritative Qt version is `QT_VERSION` in `build/premake/afternight-common.lua` (currently 6.10.3).
 - Tests: Google Test
 - Deps of the product: oneTBB, Highway, OpenFITS, libtiff, libpng, libjpeg-turbo, LibRaw and a private RawSpeed build, OpenXISF, FFmpeg, Exiv2, FFTW (single precision), GSL (one function), nlohmann-json, Crashpad (MSVC/Linux), Qt's SQLite driver, and Python 3.14.7 for the extension hosts and runtime backend; `build/scripts/tools/dependencies.txt` is the register. OpenCV, the public LibRaw and, on Windows, Eigen serve only the library parity suite as reference libraries.
@@ -158,7 +160,7 @@ How each area of the product uses the engine - the viewer, the history, files, t
 
 ### Targets and the registry
 
-- **What is generated is a registry.** `build/scripts/tools/consumer_targets.txt` declares every project the Premake definitions generate: its engine class (`none`, or `engine` when its link closure holds the engine), its state (`active` or `opt-in`), what it links and compiles, its fixture and the package profiles that ship it. `build/premake/afternight-targets.lua` reads it: a project with no record stops generation, and an opt-in target is generated only when asked for. A new project gets its record, and both runners' suite lists (`run_tests.bat`, `run_tests.sh`) its entry, in the change that adds it. An isolated test executable (`addIsolatedTestProject`) compiles exactly its list in `build/scripts/tools/isolated_sources.txt`, so a new file in one needs its entry there too. `consumer_targets.py check` holds the tree and the runners to the registry, `check_installer_payload.py` derives both packagers' lists from `package_profiles.txt`, and `build_active_targets` and `deploy_active_targets` under `build/scripts/msvc` and `build/scripts/linux` build and deploy the active set.
+- **What is generated is a registry.** `build/scripts/tools/consumer_targets.txt` declares every project the Premake definitions generate: its engine class (`none`, or `engine` when its link closure holds the engine), its state (`active` or `opt-in`), what it links and compiles, its fixture and the package profiles that ship it. `build/premake/afternight-targets.lua` reads it: a project with no record stops generation, and an opt-in target is generated only when asked for. A new project gets its record, and both runners' suite lists (`run_tests.bat`, `run_tests.sh`) its entry, in the change that adds it. An isolated test executable (`addIsolatedTestProject`) compiles exactly its list in `build/scripts/tools/isolated_sources.txt`, so a new file in one needs its entry there too. `consumer_targets.py check` holds the tree and the runners to the registry, `check_installer_payload.py` derives both packagers' lists from `package_profiles.txt`, and `build_active_targets` and `deploy_active_targets` under `build/scripts/msvc` and `build/scripts/linux` build and deploy the active set. The CMake build reads the same registry (`cmake/AfterNightRegistry.cmake`): while it is written beside Premake, a target it makes is defined in both in the same change, and its root `CMakeLists.txt` lists the records it does not make yet.
 - **The product is measured through its own workflow.** `AfterNightWorkflowDriver` runs the ImageIntegration workflow over the pinned reference set in one engine session, through the product's own import and the shared preparation in `processes/ImageIntegration/workflow/WorkflowPreparation.h`; a front end that prepares a workflow calls that preparation rather than writing its own. `build/scripts/tools/product_measurement.py` archives a deployment, runs the paired protocol and compares outputs and timings; `product_measurement.py check` holds `build/scripts/tools/product_measurement.json`.
 
 ## Critical build rules (mandatory order)
@@ -328,7 +330,7 @@ Follow the repository’s `.clang-format`, `.editorconfig`, and `.clang-tidy`. K
     alone, a name that breaks the table above passes silently.
 
 - **No planning-artifact references in code.** A reference to a unit of *work* must not appear
-  anywhere under `src/` or in the Premake definitions. This covers comments and test failure
+  anywhere under `src/`, in the Premake definitions or in the CMake files. This covers comments and test failure
   messages, not just identifiers. The banned forms include:
   - Work-unit IDs of any shape: `Task 1.3`, `Phase 2`, `Plan 3`, `Step 4 of the redesign`,
     `Stage 2 of the rollout`, `Milestone 2`, `Iteration 5`, `Sprint 14`, `Wave 1`, `Round 2`,

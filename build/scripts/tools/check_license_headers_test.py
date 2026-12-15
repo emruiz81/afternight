@@ -106,6 +106,18 @@ class CheckTests(TreeCase):
     def test_a_python_line_is_not_read_in_c_form(self):
         self.assertProblem('build/x.py', GPL.replace('//', '#') + '// SPDX-FileCopyrightText: x\n', 'states no copyright')
 
+    def test_a_cmake_file_without_its_lines_is_named(self):
+        self.assertProblem('CMakeLists.txt', 'cmake_minimum_required(VERSION 4.3)\n', 'states no licence')
+        self.assertProblem('src/A/CMakeLists.txt', 'an_library(A)\n', 'states no licence')
+        self.assertProblem('cmake/AfterNightA.cmake', 'include_guard(GLOBAL)\n', 'states no licence')
+
+    def test_a_cmake_file_states_both_lines_in_hash_comments(self):
+        self.assertClean('CMakeLists.txt', PY_GPL + PY_COPYRIGHT + '\ncmake_minimum_required(VERSION 4.3)\n')
+        self.assertClean('cmake/AfterNightA.cmake', PY_GPL + PY_COPYRIGHT + '# What it does.\ninclude_guard(GLOBAL)\n')
+        self.assertProblem('cmake/AfterNightA.cmake', 'include_guard(GLOBAL)\n' + PY_GPL + PY_COPYRIGHT,
+                           'states no licence')
+        self.assertProblem('cmake/AfterNightA.cmake', GPL + COPYRIGHT + 'include_guard(GLOBAL)\n', 'states no licence')
+
 
 class ScopeTests(TreeCase):
     def test_owned_sources_are_read_and_others_are_not(self):
@@ -116,6 +128,18 @@ class ScopeTests(TreeCase):
         self.assertFalse(headers.held('3rdparty/src/verdigris/wobjectdefs.h'))
         self.assertFalse(headers.held('docs/dev/README.md'))
         self.assertFalse(headers.held('build/premake/afternight-pm5.lua'))
+
+    def test_the_build_s_own_cmake_files_are_read_and_vcpkg_s_ports_are_not(self):
+        self.assertTrue(headers.held('CMakeLists.txt'))
+        self.assertTrue(headers.held('src/AfterNightPlatform/CMakeLists.txt'))
+        self.assertTrue(headers.held('cmake/AfterNightRegistry.cmake'))
+        self.assertTrue(headers.held('build/vcpkg/triplets/x64-windows-raw.cmake'))
+        self.assertTrue(headers.held('build/vcpkg/overlay-ports/afternight-libraw/portfile.cmake'))
+        self.assertTrue(headers.held('build/vcpkg/overlay-ports/afternight-libraw/CMakeLists.txt'))
+        self.assertFalse(headers.held('build/vcpkg/overlay-ports/ffmpeg/portfile.cmake'))
+        self.assertFalse(headers.held('build/vcpkg/overlay-ports/libraw/vcpkg-cmake-wrapper.cmake'))
+        self.assertFalse(headers.held('src/A/notes.txt'))
+        self.assertFalse(headers.held('CMakePresets.json'))
 
     def test_the_check_walks_a_tree_and_names_each_file(self):
         self.write('src/A/A.cpp', GPL + COPYRIGHT + 'int a;\n')
@@ -216,8 +240,13 @@ class InsertTests(TreeCase):
         for relative, text in (('src/A/A.cpp', '#include "A.h"\n'),
                                ('src/AfterNightExtensionProtocol/P.h', '#pragma once\n' + APACHE),
                                ('build/x.py', '#!/usr/bin/env python3\nimport os\n'),
-                               ('src/E/D.h', '// Copyright (C) 2023 A. Person, GPL-3.0-or-later.\nint d;\n')):
+                               ('src/E/D.h', '// Copyright (C) 2023 A. Person, GPL-3.0-or-later.\nint d;\n'),
+                               ('cmake/A.cmake', '# What it does.\ninclude_guard(GLOBAL)\n')):
             self.assertClean(relative, headers.insert_header(relative, text))
+
+    def test_a_cmake_file_gets_both_hash_lines_and_a_blank_line_at_the_top(self):
+        new = headers.insert_header('build/vcpkg/triplets/x.cmake', '# Why.\r\nset(A 1)\r\n')
+        self.assertEqual(new, (PY_GPL + PY_COPYRIGHT + '\n# Why.\nset(A 1)\n').replace('\n', '\r\n'))
 
 
 class ProofTests(unittest.TestCase):
@@ -238,6 +267,11 @@ class ProofTests(unittest.TestCase):
         new = 'auto s = R"(\n' + GPL + COPYRIGHT + 'x\n)";\n'
         with self.assertRaises(headers.Refused):
             headers.prove_comment_only('src/A/A.cpp', old, new)
+
+    def test_a_cmake_insertion_is_comment_only_and_a_changed_command_is_not(self):
+        headers.prove_comment_only('CMakeLists.txt', 'set(A 1)\n', PY_GPL + PY_COPYRIGHT + '\nset(A 1)\n')
+        with self.assertRaises(headers.Refused):
+            headers.prove_comment_only('CMakeLists.txt', 'set(A 1)\n', PY_GPL + PY_COPYRIGHT + 'set(A 2)\n')
 
     def test_a_python_header_landing_inside_a_string_is_refused(self):
         old = 'X = """\nx\n"""\n'

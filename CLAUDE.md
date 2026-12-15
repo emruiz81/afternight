@@ -23,7 +23,10 @@ maintainer's private notes, kept outside this repository; attribution of derived
 
 ## Build system
 
-Premake5 generates native projects — **there is no CMake**. `tools/` holds the Premake binary.
+Premake5 generates the native projects of the build of record. `tools/` holds the Premake binary. A CMake build
+(`CMakeLists.txt`, `CMakePresets.json`, `cmake/`, a `CMakeLists.txt` beside each module) is being written beside
+it and so far makes `AfterNightPlatform`; see "CMake (being introduced)" in
+[docs/dev/guides/BUILD.md](docs/dev/guides/BUILD.md).
 
 - `build/premake/premake5.lua` — entry point; loads the other definitions
 - `build/premake/afternight-common.lua` — `QT_VERSION` (currently 6.10.3) and shared paths; the single

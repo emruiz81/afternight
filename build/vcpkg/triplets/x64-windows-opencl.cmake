@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# SPDX-FileCopyrightText: 2026 Ezequiel Ruiz
+
 # The OpenCL proof backend's own dependency tree, and nothing else's.
 #
 # The GPU backend is opt-in and off by default, so the headers and import library it compiles against

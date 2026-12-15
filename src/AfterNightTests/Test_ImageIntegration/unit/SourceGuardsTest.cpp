@@ -960,8 +960,9 @@ TEST(SourceGuards, NoBuildNameOfTheRetiredInterpreterIsLeft)
         QStringLiteral("yml"),
     };
 
-    // The project trees a generation wrote, each marked by the stamp the configure scripts leave in it.
-    QStringList generated;
+    // The project trees a generation wrote, each marked by the stamp the configure scripts leave in it, and the CMake
+    // build's trees, one per preset under build/cmake.
+    QStringList generated{QStringLiteral("build/cmake/")};
     for (const QString& folder :
          QDir(rootFolder.filePath(QStringLiteral("build"))).entryList(QDir::Dirs | QDir::NoDotAndDotDot))
     {

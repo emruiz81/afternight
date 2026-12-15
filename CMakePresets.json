@@ -1,0 +1,104 @@
+{
+  "version": 10,
+  "$comment": "Every way AfterNight's CMake build is configured and built. One tree per preset under build/cmake/<preset>, with Ninja; the runnable tree is bin/<tag>/<configuration>, where the tag carries -cmake while the Premake build is the build of record. From a plain Windows shell: build\\scripts\\vsenv.cmd cmake --preset <preset>.",
+  "cmakeMinimumRequired": { "major": 4, "minor": 3, "patch": 0 },
+  "configurePresets": [
+    {
+      "name": "base",
+      "hidden": true,
+      "generator": "Ninja",
+      "binaryDir": "${sourceDir}/build/cmake/${presetName}",
+      "cacheVariables": {
+        "CMAKE_EXPORT_COMPILE_COMMANDS": "ON",
+        "CMAKE_USER_MAKE_RULES_OVERRIDE": "${sourceDir}/cmake/AfterNightFlagsInit.cmake"
+      }
+    },
+    {
+      "name": "windows",
+      "hidden": true,
+      "inherits": "base",
+      "condition": { "type": "equals", "lhs": "${hostSystemName}", "rhs": "Windows" },
+      "architecture": { "value": "x64", "strategy": "external" },
+      "toolset": { "value": "host=x64", "strategy": "external" },
+      "cacheVariables": { "AN_VCPKG_TRIPLET": "x64-windows" }
+    },
+    {
+      "name": "linux",
+      "hidden": true,
+      "inherits": "base",
+      "condition": { "type": "equals", "lhs": "${hostSystemName}", "rhs": "Linux" },
+      "cacheVariables": {
+        "AN_VCPKG_TRIPLET": "x64-linux",
+        "CMAKE_C_COMPILER": "clang",
+        "CMAKE_CXX_COMPILER": "clang++",
+        "AN_RUNNABLE_TAG": "clang-cmake"
+      }
+    },
+    {
+      "name": "clang-cl",
+      "hidden": true,
+      "$comment": "The shipping Windows compiler, with Visual Studio's LLVM linker and librarian.",
+      "cacheVariables": {
+        "CMAKE_C_COMPILER": "clang-cl",
+        "CMAKE_CXX_COMPILER": "clang-cl",
+        "CMAKE_LINKER": "lld-link",
+        "CMAKE_AR": "llvm-lib",
+        "AN_RUNNABLE_TAG": "clang-cl-cmake"
+      }
+    },
+    {
+      "name": "msvc",
+      "hidden": true,
+      "$comment": "The Microsoft compiler, kept buildable beside clang-cl.",
+      "cacheVariables": {
+        "CMAKE_C_COMPILER": "cl",
+        "CMAKE_CXX_COMPILER": "cl",
+        "AN_RUNNABLE_TAG": "msvc-cmake"
+      }
+    },
+    {
+      "name": "clang-cl-release",
+      "displayName": "clang-cl, Release",
+      "inherits": [ "windows", "clang-cl" ],
+      "cacheVariables": { "CMAKE_BUILD_TYPE": "Release" }
+    },
+    {
+      "name": "clang-cl-debug",
+      "displayName": "clang-cl, Debug",
+      "inherits": [ "windows", "clang-cl" ],
+      "cacheVariables": { "CMAKE_BUILD_TYPE": "Debug" }
+    },
+    {
+      "name": "msvc-release",
+      "displayName": "Microsoft compiler, Release",
+      "inherits": [ "windows", "msvc" ],
+      "cacheVariables": { "CMAKE_BUILD_TYPE": "Release" }
+    },
+    {
+      "name": "msvc-debug",
+      "displayName": "Microsoft compiler, Debug",
+      "inherits": [ "windows", "msvc" ],
+      "cacheVariables": { "CMAKE_BUILD_TYPE": "Debug" }
+    },
+    {
+      "name": "linux-release",
+      "displayName": "Clang on Linux, Release",
+      "inherits": "linux",
+      "cacheVariables": { "CMAKE_BUILD_TYPE": "Release" }
+    },
+    {
+      "name": "linux-debug",
+      "displayName": "Clang on Linux, Debug",
+      "inherits": "linux",
+      "cacheVariables": { "CMAKE_BUILD_TYPE": "Debug" }
+    }
+  ],
+  "buildPresets": [
+    { "name": "clang-cl-release", "configurePreset": "clang-cl-release" },
+    { "name": "clang-cl-debug", "configurePreset": "clang-cl-debug" },
+    { "name": "msvc-release", "configurePreset": "msvc-release" },
+    { "name": "msvc-debug", "configurePreset": "msvc-debug" },
+    { "name": "linux-release", "configurePreset": "linux-release" },
+    { "name": "linux-debug", "configurePreset": "linux-debug" }
+  ]
+}
