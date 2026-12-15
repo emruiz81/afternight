@@ -4,7 +4,10 @@
 It is the input of `SettingsCarryOver` in `Test_Persistence`, which opens a copy of it as this version opens a person's
 store and holds that nothing a 1.1 user chose is lost. It cannot be captured again from this tree - no build here is
 1.1.0 - so it is never regenerated: a case copies it and never writes it, and a store of another release is a file of
-its own beside it.
+its own beside it. `ApplicationStart.AStoreAfterNight1_1WroteStartsTheApplicationWithItsChoices` in
+`Test_AfterNightApp` starts the application over a copy of its own, in which it first names a temporary folder inside
+the case's root: the one stored, `general/tempFilesLocation` below, is a folder of the host it was recorded on, and
+the application makes it as it opens the stores.
 
 ## How it was written
 

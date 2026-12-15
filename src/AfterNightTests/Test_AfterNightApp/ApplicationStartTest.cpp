@@ -16,6 +16,7 @@
 #include "core/ShellSelection.h"
 
 #include "app/ExtensionThemeState.h"
+#include "app/RuntimeStorageCoordinator.h"
 #include "controls/GlobalSettingsPersistence.h"
 #include "controls/IAppContext.h"
 #include "controls/settings/SettingsKeys.h"
@@ -33,6 +34,8 @@
 #include <QFont>
 #include <QPalette>
 #include <QProcessEnvironment>
+#include <QSqlDatabase>
+#include <QSqlQuery>
 #include <QString>
 #include <QStringList>
 #include <QTemporaryDir>
@@ -479,10 +482,36 @@ QString fileAbove(const QString& path)
     return {};
 }
 
+/// Names `folder` the temporary folder in the settings store at `databasePath`, through a connection of its own that is
+/// gone again when this returns: true when the store's one row of it was written.
+bool nameTheTemporaryFolder(const QString& databasePath, const QString& folder)
+{
+    bool written = false;
+    const QString connection = QStringLiteral("application_start_temporary_folder");
+    {
+        QSqlDatabase db = QSqlDatabase::addDatabase(QStringLiteral("QSQLITE"), connection);
+        db.setDatabaseName(databasePath);
+        if (db.open())
+        {
+            QSqlQuery update(db);
+            written =
+                update.prepare(QStringLiteral("UPDATE global_settings SET setting_value = ? WHERE setting_key = ?"));
+            update.addBindValue(folder);
+            update.addBindValue(QString::fromLatin1(SettingsKeys::GENERAL_TEMP_FILES_LOCATION));
+            written = written && update.exec() && update.numRowsAffected() == 1;
+            db.close();
+        }
+    }
+    QSqlDatabase::removeDatabase(connection);
+    return written;
+}
+
 // The settings store AfterNight 1.1.0 wrote starts this version, as a person who updates starts it: the store is not
 // set aside, and the theme, the contrast, the accent and the tint they chose are in force, Compact the density and the
 // Observatory the shell, which 1.1 stored none of. Test_Persistence holds the store's every key; this starts the
-// application over it.
+// application over it. The one key changed in the copy is the temporary folder: 1.1 stored the folder of the host it
+// was recorded on, which the application makes as it opens the stores - on Windows a folder of another drive, elsewhere
+// a path under the working directory - so the copy names one inside the case's root, and nothing is written outside it.
 TEST(ApplicationStart, AStoreAfterNight1_1WroteStartsTheApplicationWithItsChoices)
 {
     const QString recorded =
@@ -493,6 +522,8 @@ TEST(ApplicationStart, AStoreAfterNight1_1WroteStartsTheApplicationWithItsChoice
     const QString store = QDir(root.path()).filePath(QStringLiteral("afternight_data.db"));
     ASSERT_TRUE(QFile::copy(recorded, store));
     ASSERT_TRUE(QFile::setPermissions(store, QFile::ReadOwner | QFile::WriteOwner));
+    ASSERT_TRUE(nameTheTemporaryFolder(store, QDir(root.path()).filePath(QStringLiteral("temp"))))
+        << "the copy of the 1.1 store holds no temporary folder to move";
     const TestHelpers::ScopedEnvVar storage("AFTERNIGHT_TEST_STORAGE_ROOT", root.path().toUtf8().constData());
 
     {
@@ -502,6 +533,9 @@ TEST(ApplicationStart, AStoreAfterNight1_1WroteStartsTheApplicationWithItsChoice
         const ShellRegistry registry = applicationShells();
         core.openStores();
         ASSERT_NE(core.globalSettingsStore(), nullptr) << "the 1.1 store did not open";
+        const QString temporary = QDir::cleanPath(core.runtimeStorage().getTempDirPath());
+        EXPECT_TRUE(temporary.startsWith(QDir::cleanPath(root.path()) + QLatin1Char('/')))
+            << "the session's temporary folder is outside the case's storage root: " << temporary.toStdString();
 
         an::ui::StartedApplication started =
             an::ui::startApplication(core, registry, {QStringLiteral("AfterNight")}, QProcessEnvironment(), {});
