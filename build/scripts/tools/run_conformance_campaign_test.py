@@ -23,6 +23,7 @@ import unittest
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import run_conformance_campaign as campaign  # noqa: E402
+import cmake_tree_fixture as fixture  # noqa: E402
 
 
 REGISTRY = ('# a comment\n'
@@ -258,6 +259,20 @@ class RepositoryTest(unittest.TestCase):
                      'RegistrationPlanTest.AnAffineModelMapsForwardToTheBitsOfTheSameMatrixDeclaredProjective',
                      'PhotometricColorCalibrationTest.ARowThatLeavesTheIntervalAtOneEndAloneIsCountedAndHeld'):
             self.assertIn(case, nominated)
+
+
+class CMakeTreeTest(unittest.TestCase):
+    """A suite a configured CMake tree makes is generated, as one a generated project defines is."""
+
+    def setUp(self):
+        self.directory = tempfile.TemporaryDirectory()
+        self.addCleanup(self.directory.cleanup)
+        self.root = pathlib.Path(self.directory.name)
+        fixture.materialize(str(self.root))
+
+    def test_a_suite_the_tree_makes_is_generated_and_another_is_not(self):
+        self.assertTrue(campaign.is_generated(self.root, 'Test_EngineCore'))
+        self.assertFalse(campaign.is_generated(self.root, 'Test_EngineImage'))
 
 
 if __name__ == '__main__':

@@ -172,7 +172,7 @@ runnable tree carries `-cmake` in its name so that neither build overwrites the 
 It makes the platform library and the engine's side so far: the engine, its Python adapter, the opt-in OpenCL backend
 (`-DAFTERNIGHT_OPENCL=ON`), the benchmark layer, the engine's suites and fuzz targets, and the platform library's suite.
 The root `CMakeLists.txt` lists the registry's records it does not make yet, and configure refuses an active record
-that is neither made nor listed.
+that is neither made nor listed; it keeps the list in the tree's cache, `AN_REGISTRY_PENDING`, where the checks read it.
 
 The engine loop is one command, or two:
 
@@ -214,6 +214,27 @@ out of date, and it schedules every target's units at once.
 - **The two builds are compared.** `build/scripts/tools/build_parity.py capture --cmake build/cmake/<preset>` reads a
   built tree's commands from its compile database and from Ninja, and its binaries; `compare --target <name>`
   holds a target to a Premake capture of the same configuration, a difference either repaired or recorded as intended.
+- **The checks read every configured tree.** `build/scripts/tools/build_graph.py` reads a tree under `build/cmake`
+  into the model the checks hold the generated projects to - from its File API reply, which every configure writes
+  because `cmake/AfterNightChecks.cmake` asks for it with `cmake_file_api(QUERY)`, and from its compile database, for
+  what each unit is really compiled with - so `check_build_graph.py`, `consumer_targets.py check`,
+  `check_deployed_runtimes.py`, `check_dependency_provenance.py` and the campaign runners' `--check` read the CMake
+  trees beside the generated ones. A tree has no workspaces: each target is in the one its registry record names, and
+  each workspace expects the active records of it but those still pending. A tree configured before an input of its
+  configure changed - a definition, a module, the registry - is stale, and is skipped and named with its preset until
+  it is configured again, which its next build does. Two rules have no meaning in a CMake tree and are not asked of
+  one: build order across solutions, and make's relink prerequisites (Ninja relinks a program whose link inputs
+  change). One rule is asked of nothing else: no first-party target passes a first-party library on to what links it,
+  since a `PUBLIC` link would put that library on every consumer's command lines without a line of theirs saying so.
+  The registry's runner rule reads what CTest lists for the tree: every suite it builds is one test, run through the
+  launcher beside its binary, labelled as its record says.
+- **The checks and the tools' tests are CTest tests.** `cmake/AfterNightChecks.cmake` registers every check of
+  [LOCAL_VALIDATION.md](../LOCAL_VALIDATION.md)'s common list that answers in seconds, labelled `checks`, with the
+  list's arguments and this tree's runnable directory where the list names one, and every `*_test.py` under
+  `build/scripts/tools`, labelled `tools`; `build\scripts\vsenv.cmd ctest --preset clang-cl-release-checks` and
+  `ctest --preset clang-cl-release-tools` run them, and the test preset of every suite runs neither. The deployment
+  check is registered and held off (`DISABLED`) until a CMake tree's deployment carries the Visual C++ runtime its
+  binaries import, the one thing it finds missing there.
 
 ## Formatting and warnings
 

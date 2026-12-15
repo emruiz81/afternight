@@ -49,6 +49,7 @@ import sys
 import time
 from pathlib import Path
 
+import build_graph
 import windows_toolchain
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
@@ -62,7 +63,8 @@ CONSUMER_LIBRARIES = ('AfterNightPlatform', 'AfterNightConsumerRuntime', 'AfterN
                       'AfterNightControls', 'AfterNightProcesses')
 
 # Where a generator writes the test workspace, and how a project file is named in each. Both front
-# ends are read, because the matrix has to agree with whichever tree this host generated.
+# ends are read, because the matrix has to agree with whichever tree this host generated; every
+# configured CMake tree is read beside them, through its File API reply.
 GENERATED_TEST_TREES = (
     (Path('build') / 'vs2026-msvc' / 'tests', '.vcxproj'),
     (Path('build') / 'vs2026-clang' / 'tests', '.vcxproj'),
@@ -334,6 +336,9 @@ def generated_suites(repo_root=REPO_ROOT):
             name = entry.name[: -len(suffix)] if entry.name.endswith(suffix) else ''
             if entry.is_file() and name.startswith('Test_Engine') and name not in NOT_ENGINE_SUITES:
                 found.add(name)
+    for relative, names in build_graph.cmake_tree_targets(str(repo_root)):
+        trees.append(relative)
+        found.update(name for name in names if name.startswith('Test_Engine') and name not in NOT_ENGINE_SUITES)
     return found, trees
 
 

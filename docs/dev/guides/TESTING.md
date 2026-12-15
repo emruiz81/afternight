@@ -52,6 +52,9 @@ gives the suite a UTF-8 character set; and with `AFTERNIGHT_TEST_RESULTS_DIR` se
 there. A test named `stale-scratch` sweeps what earlier runs left in the temporary directory, once, before the suites.
 The labels are `engine` for the suites above, `product` for those the registry gives the product's runner, and `slow`
 for the four that run over two minutes; `ctest --preset clang-cl-release-engine` runs the first, one suite at a time.
+The build's checks and the tests of its tools are CTest tests of the same tree, labelled `checks` and `tools`
+(`ctest --preset clang-cl-release-checks`, `ctest --preset clang-cl-release-tools`); the preset of every suite runs
+neither, and `consumer_targets.py check` holds what CTest lists to the registry.
 
 **What a case is written against.** A test is written before the code it proves, and a repaired
 defect gains the case that would have caught it. A differential case compares a compiled path with the

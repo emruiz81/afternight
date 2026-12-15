@@ -99,19 +99,31 @@ library, and the protocol library nothing at all - by link, include, source or b
 have its panel drawn by the application, and the description it sends is protocol data, so the Lite host serves that
 panel linking what it always linked; this keeps it so.
 
+A fifteenth holds what CMake would otherwise do behind every one of them: no first-party target passes a
+first-party library on to what links it. A `PUBLIC` or `INTERFACE` link copies the library's include root and link onto
+every consumer's command lines without a line of the consumer's saying so, which is how the Lite host's closure or an
+engine suite's could widen with nobody writing a wrong line. A target links PRIVATE what it links, and each consumer
+states its own; the rules above read the direct links, so the widening is reported here, at the library that does it.
+A library whose published header exposes another may pass that one on, and `PASSED_ON` names the header that does.
+
 This reads the *generated* projects rather than the Premake sources, because the generated graph is
-what the compiler and linker actually obey.
+what the compiler and linker actually obey; a CMake tree is read from what its configure wrote, the File
+API reply and the compile database, for the same reason.
 
 Usage:
     python build/scripts/tools/check_build_graph.py [--repo-root <dir>]
 
 Exits 0 when every property holds, 1 otherwise, printing one line per problem.
 
-Both generator front ends are supported: Visual Studio (`build/vs2026-msvc`, `build/vs2026-clang`)
-and GNU Make (`build/make-linux`). They, the model they fill and the rule that tells a current tree
-from a stale one are `build_graph.py`'s; this module holds the rules. A generated tree that exists
-but yields no projects is reported as a problem rather than skipped, so a front end whose
-assumptions stop matching its generator fails loudly instead of passing vacuously.
+Three front ends are supported: Visual Studio (`build/vs2026-msvc`, `build/vs2026-clang`), GNU Make
+(`build/make-linux`) and every configured CMake tree (`build/cmake/<preset>`). They, the model they fill
+and the rules that tell a current tree from a stale one are `build_graph.py`'s; this module holds the
+rules. A CMake tree has no solution and Ninja relinks a program whose link command or inputs change, so
+the two rules about build order across solutions and make's relink prerequisites are not asked of one;
+its workspaces are the registry's, and each expects the active records of it but those its configure
+lists as made by no CMake definition yet. A generated tree that exists but yields no projects is
+reported as a problem rather than skipped, so a front end whose assumptions stop matching its generator
+fails loudly instead of passing vacuously.
 
 Tests: build/scripts/tools/check_build_graph_test.py
 """
@@ -129,19 +141,24 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 # The model of a generated tree and the readers that fill it. The rules below read nothing else, and the
 # names are this module's too, for the tools and tests that reach them through it.
 from build_graph import (  # noqa: E402,F401
+    GENERATED_TREE_COMPILERS,
     GENERATED_TREES,
     GENERATION_STAMP,
     GENERATOR_REGISTRIES,
     MSBUILD_NAMESPACE,
     PREMAKE_DIR,
     REPO_ROOT,
+    CMakeReplyError,
     Target,
     Workspace,
     _artifact_key,
+    cmake_stale_inputs,
+    cmake_tree_directories,
     generation_mtime,
     link_base_name,
     linked_static_libraries,
     links_project,
+    load_cmake_tree,
     load_make_workspace,
     load_tree,
     load_vs_workspace,
@@ -154,6 +171,7 @@ from build_graph import (  # noqa: E402,F401
     parse_vcxproj,
     path_components,
     produces_static_library,
+    read_cmake_reply,
     references_directory,
 )
 import consumer_targets  # noqa: E402
@@ -751,6 +769,31 @@ def check_shell_free_hosts(workspace):
     return problems
 
 
+# The first-party libraries a library may pass on to what links it, each with the published header of the library that
+# exposes the other, and so makes every consumer of the one compile against the other: {(library, passed on): header}.
+# No library of the build does: each consumer links what it uses.
+PASSED_ON = {}
+
+
+def check_private_links(workspace, passed_on=None):
+    """No first-party target passes a first-party library on to what links it, but where `PASSED_ON` says why.
+
+    A library that links another PUBLIC, or names it in its interface, puts that library's include root and link on
+    the command lines of every target that links it, without a line of theirs saying so - and every rule above reads
+    what a target links itself. Only a CMake tree states what a target passes on; a generated project names what it
+    links and nothing reaches its consumers.
+    """
+    passed_on = PASSED_ON if passed_on is None else passed_on
+    problems = []
+    for name in sorted(workspace.targets):
+        for passed in workspace.targets[name].interface_links:
+            if (name, passed) in passed_on:
+                continue
+            problems.append('%s: %s passes %s on to every target that links it; a first-party link is private, so that '
+                            'what a target reaches is what its own definition links' % (workspace.label, name, passed))
+    return problems
+
+
 def check_precompiled_headers(workspace):
     """Nothing on this engine's side of the workspace compiles through a header it did not include.
 
@@ -1051,11 +1094,24 @@ CONTRACTION_ON_FLAGS = ('/fp:contract', '/fp:fast', '-ffast-math', '-ofast', '-f
 # Which switches turn it off, in the two spellings the engine uses.
 CONTRACTION_OFF_FLAGS = ('-ffp-contract=off', '/clang:-ffp-contract=off')
 
-# The trees whose compiler has no switch to state it with. Microsoft's `/fp:precise` is the default
-# and does not contract, `/fp:contract` turns contraction on, and `/fp:contract-` is rejected as an
-# unknown option - so the rule there is the prohibition above and nothing further. Naming the tree
-# rather than inferring the compiler keeps the exemption something a reader can check.
-CONTRACTION_FLAGLESS_TREES = ('vs2026-msvc',)
+# clang-cl hands an option of the GNU driver through, as `/clang:-ffp-contract=fast` - which turns contraction on as
+# surely as the driver's own spelling does.
+DRIVER_PASSTHROUGH = ('/clang:', '-clang:')
+
+# The compilers that have no switch to state it with. Microsoft's `/fp:precise` is the default and
+# does not contract, `/fp:contract` turns contraction on, and `/fp:contract-` is rejected as an
+# unknown option - so the rule there is the prohibition above and nothing further. The compiler is
+# the one a tree states it was made for: a generated tree by its name, a CMake tree in its reply.
+CONTRACTION_FLAGLESS_COMPILERS = ('msvc',)
+
+
+def turns_contraction_on(flag):
+    """Whether one switch, in either spelling clang-cl accepts, turns implicit fused multiply-add on."""
+    lowered = flag.lower()
+    for passthrough in DRIVER_PASSTHROUGH:
+        if lowered.startswith(passthrough):
+            lowered = lowered[len(passthrough):]
+    return lowered in CONTRACTION_ON_FLAGS
 
 
 def is_instruction_set_flag(flag):
@@ -1122,18 +1178,20 @@ def check_contraction(label, workspace):
 
     The prohibition applies to every project of every tree: a contraction switch anywhere would be a
     numeric change to a shipping binary. The positive half applies to the engine alone, and only on
-    a toolchain that has a switch to state it with.
+    a compiler that has a switch to state it with - the workspace's own, or the one its tree's name
+    says it was generated for.
     """
     problems = []
     for name in sorted(workspace.targets):
         target = workspace.targets[name]
         for scope, flag in target.compile_flags:
-            if flag.lower() in CONTRACTION_ON_FLAGS:
+            if turns_contraction_on(flag):
                 problems.append(
                     '%s: %s compiles %s with %s; implicit fused multiply-add changes where a '
                     'rounding happens and would fuse a scalar reference as readily as the kernel '
                     'that reference judges' % (workspace.label, name, scope, flag))
-    if label in CONTRACTION_FLAGLESS_TREES:
+    compiler = workspace.compiler or GENERATED_TREE_COMPILERS.get(label)
+    if compiler in CONTRACTION_FLAGLESS_COMPILERS:
         return problems
     target = workspace.targets.get(ENGINE_PROJECT)
     if target is None:
@@ -1199,14 +1257,16 @@ def check_tree(label, workspaces):
         problems.extend(check_product_layers(workspace))
         problems.extend(check_extension_boundary(workspace))
         problems.extend(check_shell_free_hosts(workspace))
+        problems.extend(check_private_links(workspace))
         problems.extend(check_precompiled_headers(workspace))
         problems.extend(check_optional_adapters(workspace))
         problems.extend(check_optional_backends(workspace))
         problems.extend(check_gpu_sdk_reach(workspace))
         problems.extend(check_runner_engines(workspace))
         problems.extend(check_intra_workspace_build_order(workspace))
-        problems.extend(check_solution_build_order(workspace))
-        problems.extend(check_relink_dependencies(workspace))
+        if workspace.kind != 'cmake':
+            problems.extend(check_solution_build_order(workspace))
+            problems.extend(check_relink_dependencies(workspace))
         problems.extend(check_instruction_sets(workspace))
         problems.extend(check_contraction(label, workspace))
     if any(workspace.targets for workspace in workspaces):
@@ -1267,11 +1327,35 @@ def main(argv=None, stream=None):
         if main_workspace.targets:
             problems.extend(check_engine_present(main_workspace))
 
+    stale_cmake = []
+    for label, directory in cmake_tree_directories(options.repo_root):
+        try:
+            reply = read_cmake_reply(directory)
+            if cmake_stale_inputs(directory, reply):
+                # Configured before one of its inputs changed: Ninja configures it again on its next build, and until
+                # then its reply describes a build that is not the one its definitions make.
+                stale_cmake.append('%s (cmake --preset %s)' % (label, os.path.basename(directory)))
+                continue
+            workspaces = load_cmake_tree(directory, options.repo_root, label=label)
+        except CMakeReplyError as error:
+            inspected.append(label)
+            problems.append(str(error))
+            continue
+        inspected.append(label)
+        if not any(workspace.targets for workspace in workspaces):
+            problems.append('%s: its reply holds no target of the build; configure it again with its preset' % label)
+            continue
+        current.append((label, workspaces))
+        problems.extend(check_tree(label, workspaces))
+        problems.extend(check_engine_present(workspaces[0]))
+
     problems.extend(check_cross_tree_collisions(current))
     problems.extend(registry_findings(options.repo_root, current))
 
     if stale:
         out.write('skipped stale generated trees, older than the Premake definitions: %s\n' % ', '.join(stale))
+    if stale_cmake:
+        out.write('skipped stale CMake trees, configured before an input changed: %s\n' % ', '.join(stale_cmake))
 
     if not inspected:
         out.write('no current generated project tree found; generate projects first '

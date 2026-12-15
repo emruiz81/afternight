@@ -344,7 +344,8 @@ function(an_registry_isolated_list name prefix)
 endfunction()
 
 # Called once at the end of configure: every active record is made, unless PENDING names it as a record no CMake
-# definition makes yet. A name PENDING lists must be a record, and one that is not made.
+# definition makes yet. A name PENDING lists must be a record, and one that is not made. The names are kept in the
+# cache, AN_REGISTRY_PENDING, where the checks that hold a tree to the registry read them.
 function(an_registry_verify)
     cmake_parse_arguments(PARSE_ARGV 0 ARG "" "" "PENDING")
     get_property(made GLOBAL PROPERTY _AN_REGISTRY_MADE)
@@ -365,6 +366,9 @@ function(an_registry_verify)
     endforeach()
     if(NOT missing STREQUAL "")
         message(FATAL_ERROR "Records with no target:${missing}")
+    endif()
+    if(NOT CMAKE_SCRIPT_MODE_FILE)
+        set(AN_REGISTRY_PENDING "${ARG_PENDING}" CACHE INTERNAL "The registry's records no CMake definition makes yet")
     endif()
 endfunction()
 

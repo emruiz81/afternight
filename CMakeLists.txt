@@ -8,19 +8,15 @@
 # registry (build/scripts/tools/consumer_targets.txt) states every target and cmake/AfterNightRegistry.cmake makes
 # each from its record; cmake/AfterNightToolchain.cmake states the compile contract; cmake/AfterNightOutputs.cmake
 # places the binaries in the runnable tree, bin/<tag>/<configuration>; cmake/AfterNightDependencies.cmake finds every
-# external library. A module's own definition lives beside its sources, in src/<Module>/CMakeLists.txt.
+# external library; cmake/AfterNightChecks.cmake registers the build's checks and its tools' tests, and asks for the File
+# API reply the checks read every tree through. A module's own definition lives beside its sources, in
+# src/<Module>/CMakeLists.txt.
 #
 # The Premake build (build/premake) is the build of record while this one is completed beside it. The two never share
 # a file: this one writes build/cmake/<preset> and bin/<toolchain>-cmake/<configuration> only, and a target added to
 # the registry is defined in both.
 
 cmake_minimum_required(VERSION 4.3)
-
-# The File API query, before anything else, so that every configure of every tree writes the reply the build's checks
-# read: the targets and their direct links, the cache, the files the configure read and the toolchains.
-file(WRITE "${CMAKE_BINARY_DIR}/.cmake/api/v1/query/client-afternight/query.json"
-     "{\"requests\": [{\"kind\": \"codemodel\", \"version\": 2}, {\"kind\": \"cache\", \"version\": 2}, "
-     "{\"kind\": \"cmakeFiles\", \"version\": 1}, {\"kind\": \"toolchains\", \"version\": 1}]}\n")
 
 # The product's version, from the one place the application states it.
 set(_an_version_header "${CMAKE_SOURCE_DIR}/src/AfterNightShellCore/core/ApplicationSession.h")
@@ -57,6 +53,7 @@ include(AfterNightOutputs)
 include(AfterNightDependencies)
 include(AfterNightTesting)
 include(AfterNightRuntime)
+include(AfterNightChecks)
 enable_testing()
 
 # The modules, in link order, then the test side.
@@ -71,8 +68,10 @@ endif()
 add_subdirectory(src/AfterNightBench)
 add_subdirectory(src/AfterNightTests)
 
-# Every test executable under CTest, and the deployments of what the binaries load at run time.
+# Every test executable under CTest, the checks and the tools' tests beside them, and the deployments of what the
+# binaries load at run time.
 an_register_suites()
+an_register_checks()
 an_runtime_targets()
 
 # Every active record is made, but for those named here, which no CMake definition makes yet.

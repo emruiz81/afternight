@@ -27,6 +27,7 @@ import unittest
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import check_dependency_provenance as provenance  # noqa: E402
+import cmake_tree_fixture as fixture  # noqa: E402
 
 
 LIBRARY = """\
@@ -557,6 +558,33 @@ class LicenceHeaderCase(RegisterCase):
             self.write('src/AfterNightEngine/src/io/tiff/TiffCodec.cpp', header + 'int a;\n')
             self.assertTrue(any('and no ported record claims it' in problem
                                 for problem in self.findings(LIBRARY + '\n' + PORTED)), header)
+
+
+class CMakeTreeCase(unittest.TestCase):
+    """A configured CMake tree is read for the links its engine targets carry, as a generated tree is."""
+
+    def setUp(self):
+        self.root = tempfile.mkdtemp(prefix='an-provenance-cmake-')
+        self.addCleanup(shutil.rmtree, self.root, True)
+        self.build = fixture.materialize(self.root)
+
+    def test_a_current_cmake_tree_is_read(self):
+        usable, unusable = provenance.usable_trees(self.root)
+        self.assertEqual([label for label, _workspaces in usable], ['cmake/fixture'])
+        self.assertNotIn('cmake/fixture', ' '.join(unusable))
+
+    def test_the_engine_targets_of_a_cmake_tree_carry_their_links(self):
+        tokens, problems, _unusable = provenance.engine_link_tokens(self.root)
+        self.assertEqual(problems, [])
+        self.assertEqual(tokens.get('tbb12'), {'AfterNightEngine'})
+        self.assertIn('Test_EngineCore', tokens.get('enginebenchcommon', set()))
+
+    def test_a_stale_cmake_tree_is_named_rather_than_read(self):
+        later = os.path.getmtime(fixture.cmake_tree_index(self.build)) + 60
+        os.utime(os.path.join(self.root, 'CMakeLists.txt'), (later, later))
+        usable, unusable = provenance.usable_trees(self.root)
+        self.assertEqual(usable, [])
+        self.assertIn('build/cmake/fixture (stale)', [entry.replace('\\', '/') for entry in unusable])
 
 
 if __name__ == '__main__':

@@ -21,13 +21,16 @@ Three registries, all hand-written, none generated:
 - `package_profiles.txt` - what each package profile is, which one is active, which one the real packagers
   produce, and the payload that is no target's output.
 
-**What `check` holds**, from a checkout and the first generated tree newer than the Premake definitions:
+**What `check` holds**, from a checkout, the first generated tree newer than the Premake definitions and every
+configured CMake tree newer than the inputs of its configure:
 
 - The registry reads: known fields, valid values, every target once, every dependency declared, and exactly one
   active profile and one the packagers produce.
 - The classes agree: a `none` target reaches no engine through its dependencies and an `engine` one reaches it, and a
   fixture matches its target's class.
-- Both runners expect exactly the active suites the registry says they run.
+- Both runners expect exactly the active suites the registry says they run, and in a CMake tree CTest runs every
+  suite it builds - each through the launcher, beside its binary, with the runners' environment, labelled `product`
+  when its record gives it to the runners and `engine` otherwise - and no test of a suite without a record.
 - Every source list names files that exist, no pattern, a reason for every stub, every first-party file its
   units reach, and only external libraries the isolated factory knows how to link; and a list of class `none`
   reaches no header of the engine.
@@ -35,7 +38,8 @@ Three registries, all hand-written, none generated:
   first-party links match; no `none` target includes a directory, compiles a source or links the library of the
   engine, nor do its sources reach a header of it, even through a relative include; an isolated target compiles
   exactly its directories; and every other target compiles and includes only under the roots it and its
-  dependencies declare.
+  dependencies declare. A CMake tree is held to every active record but those its configure lists as pending, made by
+  no CMake definition yet.
 
 `order` prints the active targets of a workspace in build order, `suites` the suites the runners expect, and
 `manifest` a digest of the sources a build is made from, so a measurement can name what it measured: the SHA-256 of
@@ -57,6 +61,7 @@ import argparse
 import collections
 import dataclasses
 import hashlib
+import json
 import os
 import pathlib
 import posixpath
@@ -74,6 +79,12 @@ REGISTRY = 'build/scripts/tools/consumer_targets.txt'
 SOURCE_LISTS = 'build/scripts/tools/isolated_sources.txt'
 PROFILES = 'build/scripts/tools/package_profiles.txt'
 RUNNERS = ('build/scripts/linux/run_tests.sh', 'build/scripts/msvc/run_tests.bat')
+# What CTest starts every suite through (cmake/AfterNightTesting.cmake), and the environment it gives each.
+SUITE_LAUNCHER = 'build/scripts/tools/run_suite.py'
+SUITE_ENVIRONMENT = 'AFTERNIGHT_TEST_REQUIRE_EXTENSION_HOST=1'
+# The tests of a CMake tree that run no suite: the sweep of what earlier runs left, and the checks and the tools' tests.
+NOT_SUITES = ('stale-scratch',)
+NOT_SUITE_LABELS = ('checks', 'tools')
 # The inputs every build reads besides the sources of its targets, so every manifest covers them.
 BUILD_DEFINITIONS = ('build/premake', 'build/scripts/tools', 'python')
 
@@ -529,6 +540,74 @@ def runner_findings(registry: Registry, repo_root: pathlib.Path) -> list[str]:
     return problems
 
 
+def list_tests(build_directory: str, ctest: str | None) -> dict:
+    """What CTest lists for one tree, as `ctest --show-only=json-v1` writes it."""
+    result = subprocess.run([ctest or 'ctest', '--test-dir', build_directory, '--show-only=json-v1'],
+                            capture_output=True, text=True, encoding='utf-8', errors='replace', check=False)
+    if result.returncode != 0:
+        raise RuntimeError(f'ctest exited {result.returncode}: {result.stderr.strip()[:300]}')
+    return json.loads(result.stdout)
+
+
+def _properties(test: dict) -> dict:
+    return {entry.get('name'): entry.get('value') for entry in test.get('properties', [])}
+
+
+def _same_path(first: str, second: str) -> bool:
+    return os.path.normcase(os.path.normpath(first)) == os.path.normcase(os.path.normpath(second))
+
+
+def ctest_findings(registry: Registry, label: str, workspaces, listing: dict) -> list[str]:
+    """The runner rule in a CMake tree: what CTest runs is every suite the tree builds, as the runners ran it.
+
+    Every `Test_*` program the tree builds is one test of its name, started through the launcher, which runs the
+    program's own binary in the program's own directory with the runners' environment; its labels name `product` when
+    its record gives it to the runners and `engine` otherwise; and CTest runs no suite the registry does not declare.
+    The stale-scratch sweep and the tests labelled `checks` or `tools` run no suite.
+    """
+    problems = []
+    built = {}
+    for workspace in workspaces:
+        for name, target in workspace.targets.items():
+            if name.startswith('Test_') and _generated_kind(target) == 'executable':
+                binaries = [path for kind, path in target.artifacts if kind == 'target binary']
+                built[name] = binaries[0] if binaries else None
+    tests = {}
+    for test in listing.get('tests', []):
+        properties = _properties(test)
+        labels = properties.get('LABELS') or []
+        if test.get('name') in NOT_SUITES or any(label_ in NOT_SUITE_LABELS for label_ in labels):
+            continue
+        tests[test.get('name')] = (test, properties, labels)
+    for name in sorted(set(built) - set(tests)):
+        problems.append(f'{label}: {name} is built and CTest runs no test of it')
+    for name in sorted(tests):
+        test, properties, labels = tests[name]
+        entry = registry.targets.get(name)
+        if entry is None or not entry.is_test:
+            problems.append(f'{label}: CTest runs {name}, which no registry record declares')
+            continue
+        wanted = 'product' if entry.runner == 'product' else 'engine'
+        other = 'engine' if wanted == 'product' else 'product'
+        if wanted not in labels or other in labels:
+            article = 'a' if wanted == 'product' else 'an'
+            problems.append(f'{label}: {name} is labelled {", ".join(labels) or "nothing"}, and its record makes it '
+                            f'{article} {wanted} suite')
+        command = list(test.get('command') or [])
+        launcher = pathlib.PurePath(command[1].replace('\\', '/')).name if len(command) > 1 else ''
+        if len(command) < 3 or launcher != pathlib.PurePath(SUITE_LAUNCHER).name:
+            problems.append(f'{label}: {name} is not run through {SUITE_LAUNCHER}')
+        binary = built.get(name)
+        if binary is not None and command and not _same_path(command[-1], binary):
+            problems.append(f'{label}: {name} runs {command[-1]} rather than its own binary, {binary}')
+        directory = properties.get('WORKING_DIRECTORY')
+        if binary is not None and (directory is None or not _same_path(directory, os.path.dirname(binary))):
+            problems.append(f'{label}: {name} runs in {directory or "the tree"}, not beside its binary')
+        if SUITE_ENVIRONMENT not in (properties.get('ENVIRONMENT') or []):
+            problems.append(f'{label}: {name} runs without {SUITE_ENVIRONMENT}')
+    return problems
+
+
 # ---- Include closures.
 
 _INCLUDE = re.compile(r'^[ \t]*#[ \t]*include[ \t]*([<"])([^>"]+)[>"]', re.MULTILINE)
@@ -741,6 +820,24 @@ def current_tree(repo_root: pathlib.Path):
     return None
 
 
+def current_cmake_trees(repo_root: pathlib.Path, registry: Registry | None = None):
+    """[(label, [main, tests workspaces], reply)] of every configured CMake tree newer than its configure's inputs, and
+    the problems of those that cannot be read."""
+    trees = []
+    problems = []
+    for label, directory in build_graph.cmake_tree_directories(str(repo_root)):
+        try:
+            reply = build_graph.read_cmake_reply(directory)
+            if build_graph.cmake_stale_inputs(directory, reply):
+                continue
+            workspaces = build_graph.load_cmake_tree(directory, str(repo_root), registry=registry, label=label)
+        except build_graph.CMakeReplyError as error:
+            problems.append(str(error))
+            continue
+        trees.append((label, workspaces, reply))
+    return trees, problems
+
+
 def newest_definition_mtime(repo_root: pathlib.Path) -> float:
     """The Premake definitions and the registries they read: a tree older than any of them is stale."""
     newest = build_graph.newest_definition_mtime(str(repo_root))
@@ -808,7 +905,10 @@ def _linked_targets(registry: Registry, generated) -> set[str]:
 
 def generated_findings(registry: Registry, label: str, workspaces, repo_root: pathlib.Path) -> list[str]:
     problems = []
-    platform = _tree_platform(label)
+    platform = next((workspace.platform for workspace in workspaces if getattr(workspace, 'platform', None)),
+                    None) or _tree_platform(label)
+    # The records a CMake tree's configure names as made by no CMake definition yet.
+    pending = {name for workspace in workspaces for name in getattr(workspace, 'pending', ())}
     generated: dict[str, tuple[str, object]] = {}
     for workspace in workspaces:
         for name, target in workspace.targets.items():
@@ -826,7 +926,8 @@ def generated_findings(registry: Registry, label: str, workspaces, repo_root: pa
             problems.append(f'{label}: {name} is generated in the {workspace} workspace and declared in '
                             f'{entry.workspace}')
     for name, entry in sorted(registry.targets.items()):
-        if entry.state == 'active' and name not in generated and entry.workspace in present_workspaces:
+        if (entry.state == 'active' and name not in generated and entry.workspace in present_workspaces
+                and name not in pending):
             problems.append(f'{label}: {name} is active and not generated')
 
     # What each project links of the registry's targets, and what that reaches in this tree. A platform may leave a
@@ -875,7 +976,8 @@ def generated_findings(registry: Registry, label: str, workspaces, repo_root: pa
         includes = [path for path in (_repository_path(repo_root, base, directory)
                                       for directory in target.include_dirs) if path]
         sources = [path for path in (_repository_path(repo_root, base, source) for source in target.sources) if path]
-        sources = [path for path in sources if not path.startswith('obj/')]
+        # What a build writes and then compiles - Premake's objects directory, a CMake tree's - is no source of it.
+        sources = [path for path in sources if not path.startswith(('obj/', 'build/'))]
         # What a class excludes, read directly.
         if name not in ENGINES.values():
             carriers = [(name, includes, sources)]
@@ -1015,18 +1117,31 @@ def manifest_digest(registry: Registry, repo_root: pathlib.Path, rev: str | None
 
 # ---- The command line.
 
-def check(repo_root: pathlib.Path) -> list[str]:
-    """Every rule's findings for the checkout at repo_root."""
+def check(repo_root: pathlib.Path, list_tests=None) -> list[str]:
+    """Every rule's findings for the checkout at repo_root; `list_tests(build directory, ctest)` lists a CMake tree's
+    tests, `ctest --show-only=json-v1` by default."""
     repo_root = pathlib.Path(repo_root)
+    list_tests = list_tests or globals()['list_tests']
     registry = read_registry(repo_root)
     problems = registry_findings(registry, repo_root)
     problems.extend(runner_findings(registry, repo_root))
     problems.extend(source_list_findings(registry, repo_root))
     tree = current_tree(repo_root)
-    if tree is None:
-        problems.append('no current generated project tree; generate projects first (01-create_project_files)')
-    else:
+    cmake_trees, unreadable = current_cmake_trees(repo_root, registry)
+    problems.extend(unreadable)
+    if tree is None and not cmake_trees and not unreadable:
+        problems.append('no current generated project tree; generate projects first (01-create_project_files) or '
+                        'configure a CMake preset')
+    if tree is not None:
         problems.extend(generated_findings(registry, tree[0], tree[1], repo_root))
+    for label, workspaces, reply in cmake_trees:
+        problems.extend(generated_findings(registry, label, workspaces, repo_root))
+        try:
+            listing = list_tests(reply.build_directory, reply.ctest)
+        except (OSError, RuntimeError, ValueError) as error:
+            problems.append(f'{label}: CTest cannot list its tests ({error})')
+            continue
+        problems.extend(ctest_findings(registry, label, workspaces, listing))
     return problems
 
 
@@ -1048,10 +1163,13 @@ def main(argv=None) -> int:
             return 1
         registry = read_registry(repo_root)
         states = collections.Counter(entry.state for entry in registry.targets.values())
-        label = current_tree(repo_root)[0]
+        tree = current_tree(repo_root)
+        labels = ([tree[0]] if tree is not None else []) + [label for label, _workspaces, _reply in
+                                                           current_cmake_trees(repo_root, registry)[0]]
         print(f'the target registry holds: {len(registry.targets)} targets '
               f'({", ".join(f"{count} {state}" for state, count in sorted(states.items()))}), '
-              f'{len(registry.sources)} source lists and {len(registry.profiles)} package profiles, against {label}')
+              f'{len(registry.sources)} source lists and {len(registry.profiles)} package profiles, against '
+              f'{", ".join(labels)}')
         return 0
     registry = read_registry(repo_root)
     if registry.problems:

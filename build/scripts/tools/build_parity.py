@@ -202,47 +202,8 @@ def command_logs(directory):
     return found
 
 
-def split_windows(text):
-    """A Windows command line split as the C runtime splits one: quotes group and are dropped, 2n backslashes before a
-    quote are n and the quote groups, 2n+1 are n and a literal quote."""
-    tokens = []
-    current = []
-    in_quotes = False
-    started = False
-    index = 0
-    while index < len(text):
-        character = text[index]
-        if character == '\\':
-            end = index
-            while end < len(text) and text[end] == '\\':
-                end += 1
-            count = end - index
-            if end < len(text) and text[end] == '"':
-                current.append('\\' * (count // 2))
-                if count % 2:
-                    current.append('"')
-                    end += 1
-                index = end
-            else:
-                current.append('\\' * count)
-                index = end
-            started = True
-            continue
-        if character == '"':
-            in_quotes = not in_quotes
-            started = True
-        elif character in ' \t' and not in_quotes:
-            if started:
-                tokens.append(''.join(current))
-                current = []
-                started = False
-        else:
-            current.append(character)
-            started = True
-        index += 1
-    if started:
-        tokens.append(''.join(current))
-    return tokens
+# A Windows command line split as the C runtime splits one; the build-graph model's, which reads the same commands.
+split_windows = build_graph.split_windows
 
 
 def is_program(token):

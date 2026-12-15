@@ -30,6 +30,7 @@ from unittest import mock
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import run_sanitizer_campaign as campaign  # noqa: E402
+import cmake_tree_fixture as fixture  # noqa: E402
 
 
 MATRIX = ('# a comment\n'
@@ -636,6 +637,20 @@ class RunTests(unittest.TestCase):
         written = (self.root / 'evidence' / 'address' / 'suite.core.log').read_text(encoding='utf-8')
         self.assertIn(str(self.root / 'storage'), written)
         self.assertIn('suite.core', written)
+
+
+class CMakeTreeTests(unittest.TestCase):
+    """An engine suite a configured CMake tree makes is generated, as one a generated project defines is."""
+
+    def setUp(self):
+        self.root = tempfile.mkdtemp(prefix='an-sanitizer-cmake-')
+        self.addCleanup(shutil.rmtree, self.root, True)
+        fixture.materialize(self.root)
+
+    def test_a_configured_tree_is_read_through_its_reply(self):
+        found, trees = campaign.generated_suites(self.root)
+        self.assertEqual(found, {'Test_EngineCore'})
+        self.assertEqual(trees, ['build/cmake/fixture'])
 
 
 if __name__ == '__main__':

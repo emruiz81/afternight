@@ -57,6 +57,7 @@ import sys
 import time
 from pathlib import Path
 
+import build_graph
 import windows_toolchain
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
@@ -85,7 +86,8 @@ FAILURE_TAIL_LINES = 60
 TARGET_PREFIXES = ('Fuzz_Engine', 'Fuzz_Consumer')
 
 # Where a generator writes the test workspace, and how a project file is named in each. Both front
-# ends are read, because the registry has to agree with whichever tree this host generated.
+# ends are read, because the registry has to agree with whichever tree this host generated; every
+# configured CMake tree is read beside them, through its File API reply.
 GENERATED_TEST_TREES = (
     (Path('build') / 'vs2026-msvc' / 'tests', '.vcxproj'),
     (Path('build') / 'vs2026-clang' / 'tests', '.vcxproj'),
@@ -175,6 +177,11 @@ def generated_targets(repo_root=REPO_ROOT):
         for entry in sorted(directory.iterdir()):
             if entry.is_file() and entry.name.endswith(suffix) and entry.name.startswith(TARGET_PREFIXES):
                 found.setdefault(entry.name[: -len(suffix)], []).append(str(relative))
+    for relative, names in build_graph.cmake_tree_targets(str(repo_root)):
+        trees.append(relative)
+        for name in sorted(names):
+            if name.startswith(TARGET_PREFIXES):
+                found.setdefault(name, []).append(relative)
     return found, trees
 
 

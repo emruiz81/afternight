@@ -10,11 +10,12 @@ build that never ran print the same clean line, and the failure this is written 
 binary overwriting or silently omitting another, or a binary deployed without the symbols its
 configuration promises - happens when something copies, not when something generates.
 
-The expectation is read from the generated tree rather than listed here. Every target binary the
-graph places in the given directory has to be there, with the symbol file that configuration
-produces, so a suite that was never built and an engine that was never deployed are both findings
-rather than silence. Listing the names instead would make this check the one place that never
-learns about a new target.
+The expectation is read from the generated tree rather than listed here - the Premake tree the
+directory's toolchain names, or the configured CMake tree whose configure named the directory as its
+runnable tree. Every target binary the graph places in the given directory has to be there, with the
+symbol file that configuration produces, so a suite that was never built and an engine that was never
+deployed are both findings rather than silence. Listing the names instead would make this check the one
+place that never learns about a new target.
 
 Three further things it refuses, each a real way a shared deployment directory goes wrong:
 
@@ -175,17 +176,35 @@ def tree_for(directory):
     return TREE_BY_TOOLCHAIN.get(parts[-2])
 
 
+def workspaces_for(repo_root, directory):
+    """The workspaces of the tree that deploys into this directory, or None when no tree does.
+
+    A Premake tree is the one the directory's toolchain names; a CMake tree is the configured one whose configure named
+    the directory as its runnable tree.
+    """
+    tree = tree_for(directory)
+    if tree is not None:
+        label, relative, kind = tree
+        return graph.load_tree(repo_root, label, relative, kind)
+    wanted = os.path.normcase(os.path.normpath(os.path.abspath(directory)))
+    for label, build in graph.cmake_tree_directories(repo_root):
+        try:
+            reply = graph.read_cmake_reply(build)
+            runnable = reply.cache.get('AN_RUNNABLE_DIRECTORY')
+            if runnable and os.path.normcase(os.path.normpath(os.path.abspath(runnable))) == wanted:
+                return graph.load_cmake_tree(build, repo_root, label=label)
+        except graph.CMakeReplyError:
+            continue
+    return None
+
+
 def expected_deployment(repo_root, directory):
     """What the generated graph places in one deployment directory, as {file name: Expected}.
 
     Returns None when the tree that would produce this directory is not generated, so that an
     ungenerated checkout is reported as such rather than as an empty expectation.
     """
-    tree = tree_for(directory)
-    if tree is None:
-        return None
-    label, relative, kind = tree
-    workspaces = graph.load_tree(repo_root, label, relative, kind)
+    workspaces = workspaces_for(repo_root, directory)
     if workspaces is None:
         return None
     wanted = os.path.normcase(os.path.normpath(os.path.abspath(directory))).lower()
@@ -735,7 +754,8 @@ def main(argv=None, stream=None):
     parser.add_argument('--repo-root', default=REPO_ROOT,
                         help='repository root to inspect (default: the checkout this script lives in)')
     parser.add_argument('--binaries', required=True,
-                        help='the deployed directory to read, such as bin/clang-cl/release')
+                        help='the deployed directory to read, such as bin/clang-cl/release or a CMake tree\'s '
+                             'bin/clang-cl-cmake/release')
     options = parser.parse_args(argv)
     stream = stream or sys.stdout
 

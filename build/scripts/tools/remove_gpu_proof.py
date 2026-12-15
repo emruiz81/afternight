@@ -66,9 +66,10 @@ PROOF_TOKENS = ('opencl',)
 # names, which the product writes as `openCluster` and `OpenCluster`.
 PROOF_TOKEN_EXCEPTIONS = ('opencluster',)
 
-# Where a build can be made of something. Markdown under these roots is prose and is read by a
-# person, like the documentation below.
-SCANNED_ROOTS = ('build', 'src')
+# Where a build can be made of something: the trees the sources and the scripts are in, and the CMake build's
+# definitions at the root and under cmake/. Markdown under these roots is prose and is read by a person, like the
+# documentation below.
+SCANNED_ROOTS = ('build', 'src', 'cmake', 'CMakeLists.txt', 'CMakePresets.json')
 PROSE_SUFFIXES = ('.md',)
 
 # Files that may still name the SDK after the proof is gone. The build-graph checker names it because
@@ -127,6 +128,8 @@ GENERATED_GLOBS = (
     'lib/*/AfterNightEngineOpenClBackend*',
     'obj/AfterNightEngineOpenClBackend',
     'obj/AfterNightTests/Test_EngineOpenClBackend',
+    'build/cmake/*/src/AfterNightEngineOpenClBackend',
+    'build/cmake/*/src/AfterNightTests/CMakeFiles/Test_EngineOpenClBackend.dir',
 )
 
 
@@ -210,6 +213,37 @@ EDITS = (
          before='REM An instrumented generation and an ordinary one write their binaries to one directory and their',
          removes=3,
          replacement=('',)),
+
+    # ---- The CMake build: the option, the backend's directory, the loader it links and the suite made with it.
+    Edit('CMakeLists.txt',
+         start='# adapter likewise, OFF building it without the runtime, where it reports itself absent. The OpenCL proof '
+               'backend has',
+         before='option(AFTERNIGHT_RAWSPEED "Build the private RAW decoding stack into the engine" ON)',
+         removes=2,
+         replacement=('# adapter likewise, OFF building it without the runtime, where it reports itself absent.',)),
+    Edit('CMakeLists.txt',
+         start='option(AFTERNIGHT_OPENCL "Build the OpenCL proof backend and its suite (Windows, never shipped)" OFF)',
+         before=None,
+         removes=1,
+         replacement=()),
+    Edit('CMakeLists.txt',
+         start='if(AFTERNIGHT_OPENCL AND WIN32)',
+         before='add_subdirectory(src/AfterNightBench)',
+         removes=5,
+         replacement=()),
+    Edit('cmake/AfterNightDependencies.cmake',
+         start="    # The OpenCL loader's import library, for the opt-in proof backend, which loads the loader on demand; "
+               'the loader is',
+         before='else()',
+         removes=13,
+         replacement=()),
+    Edit('src/AfterNightTests/CMakeLists.txt',
+         start="# The opt-in OpenCL proof backend's suite, made with the backend or not at all. Every device case skips "
+               'by name on a',
+         before='# The fuzz targets: one program per subject, the shape a coverage-guided fuzzer requires, each '
+                'driving one',
+         removes=6,
+         replacement=()),
 
     # ---- The provenance register loses the SDK it recorded, and the checker that reads it loses the
     #      backend's tree. Both keep everything else: the register still holds every other library,
@@ -569,7 +603,8 @@ def _relative(repo_root, path):
 
 
 def tracked_files(repo_root, roots):
-    """Every file under `roots` that the repository tracks, or that is there when git cannot say."""
+    """Every file under `roots`, or that a root names, that the repository tracks, or that is there when git cannot
+    say."""
     result = subprocess.run(['git', 'ls-files', '--', *roots], cwd=repo_root,
                             capture_output=True, text=True, check=False)
     if result.returncode == 0 and result.stdout.strip():
@@ -577,6 +612,9 @@ def tracked_files(repo_root, roots):
     found = []
     for root in roots:
         base = repo_root / root
+        if base.is_file():
+            found.append(_relative(repo_root, base))
+            continue
         if not base.is_dir():
             continue
         for path in base.rglob('*'):

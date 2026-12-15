@@ -336,7 +336,9 @@ def usable_trees(repo_root):
     The two exclusions are `check_build_graph.py`'s and are excluded for its reasons: a tree that
     was never generated here says nothing, and a tree older than the definitions that produce it
     describes a graph that is not the one being built - so reading its link lines would be a false
-    result in either direction.
+    result in either direction. Every configured CMake tree is read beside the generated ones, and one
+    configured before an input of its configure changed is stale in the same way; a preset never
+    configured on this host has no tree and is not one that could be read.
     """
     usable = []
     unusable = []
@@ -348,6 +350,18 @@ def usable_trees(repo_root):
             continue
         if definitions > graph.generation_mtime(os.path.join(str(repo_root), directory), workspaces):
             unusable.append(directory + ' (stale)')
+            continue
+        usable.append((label, workspaces))
+    for label, directory in graph.cmake_tree_directories(str(repo_root)):
+        relative = os.path.relpath(directory, str(repo_root))
+        try:
+            reply = graph.read_cmake_reply(directory)
+            if graph.cmake_stale_inputs(directory, reply):
+                unusable.append(relative + ' (stale)')
+                continue
+            workspaces = graph.load_cmake_tree(directory, str(repo_root), label=label)
+        except graph.CMakeReplyError:
+            unusable.append(relative + ' (unreadable)')
             continue
         usable.append((label, workspaces))
     return usable, unusable

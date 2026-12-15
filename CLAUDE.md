@@ -148,8 +148,10 @@ write into the production `%LOCALAPPDATA%\AfterNight\` tree, which the test-isol
 
 The common check list is in [docs/dev/LOCAL_VALIDATION.md](docs/dev/LOCAL_VALIDATION.md); run the ones a
 change could affect, and the `*_test.py` paired with every changed script under `build/scripts/tools/`.
-`check_build_graph.py` and `consumer_targets.py check` read the generated projects and refuse to answer when none
-is newer than the Premake definitions and the registry - regenerate first.
+`check_build_graph.py` and `consumer_targets.py check` read the generated projects and every configured CMake tree, and
+refuse to answer when none is current - regenerate, or configure the preset again, first. In a CMake tree
+`ctest --preset clang-cl-release-checks` runs the common list but the compile-time budgets, and
+`ctest --preset clang-cl-release-tools` every tool's test.
 
 ### Build integrity (Windows)
 

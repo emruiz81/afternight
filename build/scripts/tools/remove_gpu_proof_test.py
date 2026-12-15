@@ -197,6 +197,15 @@ class SurvivingMentionTests(RemovalCase):
         self.assertEqual(len(problems), 1, problems)
         self.assertIn('build/scripts/extra.py:1', problems[0])
 
+    def test_a_mention_in_a_build_definition_outside_build_and_src_is_a_problem(self):
+        """The CMake build's definitions are at the root and under cmake/, and a build is made of them as much."""
+        self.write('CMakeLists.txt', 'option(AFTERNIGHT_OPENCL "x" OFF)\n')
+        self.write('CMakePresets.json', '{"cacheVariables": {"AFTERNIGHT_OPENCL": "ON"}}\n')
+        self.write('cmake/Dependencies.cmake', 'set(root x64-windows-opencl)\n')
+        problems = self.check()
+        self.assertEqual(sorted(problem.split(' ', 1)[0] for problem in problems),
+                         ['CMakeLists.txt:1', 'CMakePresets.json:1', 'cmake/Dependencies.cmake:1'])
+
     def test_a_mention_spelled_inside_a_name_is_found(self):
         self.write('build/scripts/extra.py', 'TARGET = "AfterNightEngineOpenClBackend"\n')
         problems = self.check()

@@ -25,6 +25,7 @@ import unittest.mock
 from contextlib import redirect_stdout
 
 import consumer_targets as targets
+import cmake_tree_fixture as fixture
 
 # The planted registry: the platform library, the engine, a library and an application on it, and the suites over them.
 REGISTRY = '''# the planted registry
@@ -672,6 +673,142 @@ class RepositoryTest(unittest.TestCase):
         with redirect_stdout(stream):
             code = targets.main(['check'])
         self.assertEqual(code, 0, stream.getvalue())
+
+
+class CMakeTreeCase(unittest.TestCase):
+    """The fixture project's configured CMake tree under a throwaway checkout whose registry declares its targets, with
+    runners that expect no suite and what CTest lists for the tree, as the build registers its suites."""
+
+    def setUp(self) -> None:
+        self.directory = tempfile.TemporaryDirectory()
+        self.addCleanup(self.directory.cleanup)
+        self.root = pathlib.Path(self.directory.name)
+        self.build = fixture.materialize(str(self.root))
+        write(self.root, targets.RUNNERS[0], '#!/bin/bash\nexpected_tests=()\n')
+        write(self.root, targets.RUNNERS[1], '@echo off\nset "TEST_NAMES="\n')
+        self.listing = fixture.ctest_listing(self.build)
+        self.read_trees = []
+
+    def list_tests(self, build_directory, ctest):
+        self.read_trees.append(build_directory)
+        return copy.deepcopy(self.listing)
+
+    def findings(self) -> list[str]:
+        return targets.check(self.root, list_tests=self.list_tests)
+
+    def assertFinding(self, fragment: str) -> None:
+        findings = self.findings()
+        self.assertTrue(any(fragment in finding for finding in findings),
+                        f'no finding contains {fragment!r}:\n' + '\n'.join(findings))
+
+    def listed(self, name: str) -> dict:
+        return next(test for test in self.listing['tests'] if test['name'] == name)
+
+    def set_property(self, name: str, key: str, value) -> None:
+        properties = self.listed(name)['properties']
+        properties[:] = [entry for entry in properties if entry['name'] != key]
+        if value is not None:
+            properties.append({'name': key, 'value': value})
+
+
+class CMakeTreeRegistryTest(CMakeTreeCase):
+    def test_the_fixture_tree_holds_the_registry(self) -> None:
+        self.assertEqual(self.findings(), [])
+        self.assertEqual(self.read_trees, [self.build])
+
+    def test_the_command_line_names_the_tree_it_checked(self) -> None:
+        stream = io.StringIO()
+        with unittest.mock.patch.object(targets, 'list_tests', self.list_tests), redirect_stdout(stream):
+            code = targets.main(['check', '--repo-root', str(self.root)])
+        self.assertEqual(code, 0, stream.getvalue())
+        self.assertIn('against cmake/fixture', stream.getvalue())
+
+    def test_a_record_the_configure_names_as_pending_is_not_missing_and_any_other_is(self) -> None:
+        self.assertEqual(self.findings(), [])
+
+        def none_pending(document):
+            for entry in document['entries']:
+                if entry['name'] == 'AN_REGISTRY_PENDING':
+                    entry['value'] = ''
+        fixture.edit_reply(self.build, 'cache-v2', none_pending)
+        self.assertFinding('cmake/fixture: AfterNightCLI is active and not generated')
+
+    def test_a_link_the_record_does_not_name_is_refused(self) -> None:
+        fixture.add_link(self.build, 'AfterNightExtensionHostLite', 'AfterNightPlatform')
+        self.assertFinding('cmake/fixture: AfterNightExtensionHostLite links AfterNightPlatform, which its depends does '
+                           'not name')
+
+    def test_a_stale_tree_is_not_read(self) -> None:
+        later = time.time() + 60
+        os.utime(self.root / 'CMakeLists.txt', (later, later))
+        self.assertFinding('no current generated project tree')
+        self.assertEqual(self.read_trees, [])
+
+
+class CMakeTreeRunnerTest(CMakeTreeCase):
+    """The registry's runner rule over what CTest runs: every suite the tree builds is one test, through the launcher,
+    beside its binary, with the environment the runners gave it, labelled as its record says, and no test of a suite
+    exists without a record."""
+
+    def test_a_built_suite_ctest_does_not_run_is_refused(self) -> None:
+        self.listing['tests'] = [test for test in self.listing['tests'] if test['name'] != 'Test_EngineCore']
+        self.assertFinding('cmake/fixture: Test_EngineCore is built and CTest runs no test of it')
+
+    def test_a_suite_without_a_record_is_refused(self) -> None:
+        stray = copy.deepcopy(self.listed('Test_EngineCore'))
+        stray['name'] = 'Test_Stray'
+        self.listing['tests'].append(stray)
+        self.assertFinding('cmake/fixture: CTest runs Test_Stray, which no registry record declares')
+
+    def test_a_suite_labelled_against_its_record_is_refused(self) -> None:
+        self.set_property('Test_EngineCore', 'LABELS', ['product'])
+        self.assertFinding('cmake/fixture: Test_EngineCore is labelled product, and its record makes it an engine suite')
+
+    def test_a_product_suite_is_labelled_product(self) -> None:
+        registry = self.root / targets.REGISTRY
+        text = registry.read_text(encoding='utf-8').replace(
+            '    fixture      engine\n', '    fixture      engine\n    runner       product\n', 1)
+        registry.write_text(text, encoding='utf-8')
+        write(self.root, targets.RUNNERS[0], '#!/bin/bash\nexpected_tests=(Test_EngineCore)\n')
+        write(self.root, targets.RUNNERS[1], '@echo off\nset "TEST_NAMES=Test_EngineCore"\n')
+        later = os.path.getmtime(fixture.cmake_tree_index(self.build)) - 1
+        os.utime(registry, (later, later))
+        self.assertFinding('cmake/fixture: Test_EngineCore is labelled engine, and its record makes it a product suite')
+        self.set_property('Test_EngineCore', 'LABELS', ['product', 'slow'])
+        self.assertEqual(self.findings(), [])
+
+    def test_a_suite_run_without_the_launcher_is_refused(self) -> None:
+        test = self.listed('Test_EngineCore')
+        test['command'] = test['command'][2:]
+        self.assertFinding('cmake/fixture: Test_EngineCore is not run through build/scripts/tools/run_suite.py')
+
+    def test_a_suite_running_another_binary_is_refused(self) -> None:
+        test = self.listed('Test_EngineCore')
+        test['command'][-1] = test['command'][-1].replace('Test_EngineCore', 'Test_Other')
+        self.assertFinding('cmake/fixture: Test_EngineCore runs ')
+        self.assertFinding('rather than its own binary')
+
+    def test_a_suite_run_away_from_its_binary_is_refused(self) -> None:
+        self.set_property('Test_EngineCore', 'WORKING_DIRECTORY', str(self.root))
+        self.assertFinding('cmake/fixture: Test_EngineCore runs in ')
+
+    def test_a_suite_run_without_the_environment_of_the_runners_is_refused(self) -> None:
+        self.set_property('Test_EngineCore', 'ENVIRONMENT', None)
+        self.assertFinding('cmake/fixture: Test_EngineCore runs without AFTERNIGHT_TEST_REQUIRE_EXTENSION_HOST=1')
+
+    def test_the_sweep_and_the_checks_are_no_suites(self) -> None:
+        self.listing['tests'].append({'name': 'checks.check_build_graph', 'command': ['python', 'x.py'],
+                                      'properties': [{'name': 'LABELS', 'value': ['checks']}]})
+        self.listing['tests'].append({'name': 'tools.build_graph_test', 'command': ['python', 'y.py'],
+                                      'properties': [{'name': 'LABELS', 'value': ['tools']}]})
+        self.assertEqual(self.findings(), [])
+
+    def test_a_tree_ctest_cannot_list_is_a_finding(self) -> None:
+        def failing(build_directory, ctest):
+            raise RuntimeError('ctest exited 1')
+        findings = targets.check(self.root, list_tests=failing)
+        self.assertTrue(any('cmake/fixture: CTest cannot list its tests (ctest exited 1)' in finding
+                            for finding in findings), findings)
 
 
 if __name__ == '__main__':

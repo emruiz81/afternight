@@ -16,11 +16,13 @@ import os
 import shutil
 import sys
 import tempfile
+import time
 import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import check_build_graph as graph  # noqa: E402
+import cmake_tree_fixture as fixture  # noqa: E402
 
 
 VCXPROJ = """\
@@ -1763,6 +1765,174 @@ class PrecompiledHeaderTests(unittest.TestCase):
         space = self.workspace({graph.ENGINE_PROJECT: ((('src/core/Version.cpp', 'Use pch.hpp'),), ())})
         problems = graph.check_precompiled_headers(space)
         self.assertTrue(any('src/core/Version.cpp' in problem for problem in problems), problems)
+
+
+class CMakeTreeCase(unittest.TestCase):
+    """The fixture project's configured CMake tree under a temporary checkout, with the registry of its targets.
+
+    Every rule runs over it as it runs over a generated tree, and each case below plants one violation in a copy of it
+    the way a definition would have written it, and asks for the finding.
+    """
+
+    def setUp(self):
+        self.root = tempfile.mkdtemp(prefix='an-graph-cmake-test-')
+        self.addCleanup(shutil.rmtree, self.root, True)
+        self.build = fixture.materialize(self.root)
+
+    def run_check(self):
+        stream = io.StringIO()
+        code = graph.main(['--repo-root', self.root], stream=stream)
+        return code, stream.getvalue()
+
+    def assertFinding(self, fragment):
+        code, output = self.run_check()
+        self.assertEqual(code, 1, output)
+        self.assertIn(fragment, output)
+        return output
+
+
+class CMakeTreeTests(CMakeTreeCase):
+    def test_the_fixture_tree_holds_every_rule(self):
+        code, output = self.run_check()
+        self.assertEqual(code, 0, output)
+        self.assertIn('inspected generated trees: cmake/fixture', output)
+
+    def test_the_lite_host_linking_controls_fails(self):
+        fixture.add_link(self.build, 'AfterNightExtensionHostLite', 'AfterNightControls')
+        self.assertFinding('cmake/fixture/main: AfterNightExtensionHostLite links AfterNightControls; the engine-free '
+                           'extension boundary')
+
+    def test_an_engine_suite_linking_processes_fails(self):
+        fixture.add_link(self.build, 'Test_EngineCore', 'AfterNightProcesses')
+        output = self.assertFinding('cmake/fixture/tests: Test_EngineCore links ')
+        self.assertIn('AfterNightProcesses.lib', output)
+
+    def test_a_public_link_widening_a_closure_fails(self):
+        """`target_link_libraries(AfterNightControls PUBLIC AfterNightPlatform)` gives every target that links the
+        library the platform library's include root and link, though none of them wrote it."""
+        platform = fixture.target_id(self.build, 'AfterNightPlatform')
+
+        def public(target):
+            target['interfaceLinkLibraries'] = [{'id': platform}]
+            target['interfaceCompileDependencies'] = [{'id': platform}]
+        fixture.edit_target(self.build, 'AfterNightControls', public)
+        self.assertFinding('cmake/fixture/main: AfterNightControls passes AfterNightPlatform on to every target that '
+                           'links it')
+
+    def test_a_library_whose_published_header_exposes_another_may_pass_it_on(self):
+        platform = fixture.target_id(self.build, 'AfterNightPlatform')
+
+        def public(target):
+            target['interfaceCompileDependencies'] = [{'id': platform}]
+        fixture.edit_target(self.build, 'AfterNightControls', public)
+        main, _tests = graph.load_cmake_tree(self.build, self.root)
+        self.assertTrue(graph.check_private_links(main))
+        self.assertEqual(graph.check_private_links(main, {('AfterNightControls', 'AfterNightPlatform'):
+                                                          'AfterNightControls/LoggedWidget.h'}), [])
+
+    def test_an_instruction_set_above_the_floor_on_an_engine_unit_fails(self):
+        fixture.add_flag(self.build, 'src/AfterNightEngine/src/core/Status.cpp', '/arch:AVX512F')
+        self.assertFinding('AfterNightEngine compiles src/AfterNightEngine/src/core/Status.cpp with /arch:AVX512F')
+
+    def test_implicit_contraction_fails(self):
+        fixture.add_flag(self.build, 'src/AfterNightProcesses/Processes.cpp', '-ffp-contract=fast')
+        self.assertFinding('AfterNightProcesses compiles the whole project with -ffp-contract=fast; implicit fused '
+                           'multiply-add')
+
+    def test_implicit_contraction_asked_of_clang_cl_through_its_driver_option_fails(self):
+        fixture.add_flag(self.build, 'src/AfterNightProcesses/Processes.cpp', '/clang:-ffp-contract=fast')
+        self.assertFinding('AfterNightProcesses compiles the whole project with /clang:-ffp-contract=fast')
+
+    def test_a_precompiled_header_on_the_engine_side_fails(self):
+        def precompiled(target):
+            for group in target['compileGroups']:
+                group['precompileHeaders'] = [{'header': self.root + '/src/AfterNightEngine/src/pch.h'}]
+        fixture.edit_target(self.build, 'Test_EngineCore', precompiled)
+        self.assertFinding('cmake/fixture/tests: Test_EngineCore compiles through a precompiled header')
+
+    def test_a_forced_include_on_the_engine_side_fails(self):
+        fixture.add_flag(self.build, 'src/AfterNightEngine/src/core/Status.cpp', '/FIsrc/AfterNightEngine/Forced.h')
+        self.assertFinding('AfterNightEngine forces an include')
+
+    def test_the_product_librarys_precompiled_header_is_no_finding(self):
+        workspaces = graph.load_cmake_tree(self.build, self.root)
+        self.assertTrue(workspaces[0].targets['AfterNightControls'].precompiled_headers)
+        self.assertEqual(graph.check_precompiled_headers(workspaces[0]), [])
+
+    def test_two_targets_writing_one_symbol_file_fail(self):
+        engine_pdb = self.root + '/bin/fixture/release/AfterNightEngine.pdb'
+
+        def shared(target):
+            for artifact in target['artifacts']:
+                if artifact['path'].endswith('.pdb'):
+                    artifact['path'] = engine_pdb
+        fixture.edit_target(self.build, 'AfterNightPlatform', shared)
+        self.assertFinding('cmake/fixture: AfterNightEngine and AfterNightPlatform share symbol file')
+
+    def test_the_microsoft_compiler_needs_no_contraction_setting_and_clang_cl_does(self):
+        def unstated(units):
+            for unit in units:
+                unit['command'] = unit['command'].replace(' /clang:-ffp-contract=off', '')
+        fixture.edit_units(self.build, unstated)
+        self.assertFinding('AfterNightEngine states no contraction setting')
+
+        def microsoft(document):
+            for toolchain in document['toolchains']:
+                toolchain['compiler']['id'] = 'MSVC'
+                toolchain['compiler']['path'] = 'C:/VC/bin/Hostx64/x64/cl.exe'
+        fixture.edit_reply(self.build, 'toolchains-v1', microsoft)
+        code, output = self.run_check()
+        self.assertEqual(code, 0, output)
+
+    def test_build_order_across_solutions_and_relink_prerequisites_are_not_asked_of_a_cmake_tree(self):
+        """Ninja relinks a program when a library it links changes and there is no solution, so neither rule has a
+        meaning here; the same workspace read as a makefile tree is a finding, which is what the rule holds there."""
+        _main, tests = graph.load_cmake_tree(self.build, self.root)
+        self.assertTrue(graph.produces_static_library(tests.targets['EngineBenchCommon']))
+        self.assertEqual(graph.check_tree('cmake/fixture', [tests]), [])
+        tests.kind = 'make'
+        self.assertTrue(graph.check_relink_dependencies(tests))
+
+    def test_a_pending_record_is_not_expected_and_any_other_active_one_is(self):
+        def none_pending(document):
+            for entry in document['entries']:
+                if entry['name'] == 'AN_REGISTRY_PENDING':
+                    entry['value'] = ''
+        fixture.edit_reply(self.build, 'cache-v2', none_pending)
+        output = self.assertFinding('cmake/fixture/main: project AfterNightCLI is no longer generated')
+        self.assertIn('cmake/fixture: AfterNightCLI is active and not generated', output)
+
+    def test_a_target_the_registry_does_not_declare_fails(self):
+        path = os.path.join(self.root, 'build', 'scripts', 'tools', 'consumer_targets.txt')
+        with open(path, encoding='utf-8') as handle:
+            text = handle.read()
+        start = text.index('target EngineBenchCommon\n')
+        end = text.index('\ntarget ', start)
+        with open(path, 'w', encoding='utf-8') as handle:
+            handle.write(text[:start] + text[end + 1:])
+        later = os.path.getmtime(fixture.cmake_tree_index(self.build)) - 1
+        os.utime(path, (later, later))
+        self.assertFinding('cmake/fixture: EngineBenchCommon is generated and consumer_targets.txt does not declare it')
+
+    def test_a_tree_older_than_an_input_of_its_configure_is_skipped_with_its_preset(self):
+        later = time.time() + 60
+        os.utime(os.path.join(self.root, 'CMakeLists.txt'), (later, later))
+        stream = io.StringIO()
+        code = graph.main(['--repo-root', self.root], stream=stream)
+        self.assertEqual(code, 1)
+        self.assertIn('skipped stale CMake trees, configured before an input changed: cmake/fixture '
+                      '(cmake --preset fixture)', stream.getvalue())
+        self.assertIn('no current generated project tree found', stream.getvalue())
+
+    def test_two_configured_trees_writing_one_binary_collide(self):
+        fixture.materialize(self.root, preset='second')
+        output = self.assertFinding('cmake/fixture and cmake/second share the target binary')
+        self.assertIn('afternightengine.dll', output.lower())
+
+    def test_a_reply_that_cannot_be_read_is_a_finding(self):
+        index = fixture.cmake_tree_index(self.build)
+        fixture.edit_json(index, lambda document: document['reply'].pop('codemodel-v2') and None)
+        self.assertFinding('its File API reply holds no codemodel object; configure the tree again')
 
 
 if __name__ == '__main__':

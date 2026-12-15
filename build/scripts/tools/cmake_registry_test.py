@@ -25,8 +25,12 @@ import unittest
 REPO_ROOT = pathlib.Path(__file__).resolve().parents[3]
 MODULE = REPO_ROOT / 'cmake' / 'AfterNightRegistry.cmake'
 TESTING_MODULE = REPO_ROOT / 'cmake' / 'AfterNightTesting.cmake'
+CHECKS_MODULE = REPO_ROOT / 'cmake' / 'AfterNightChecks.cmake'
 CMAKE = os.environ.get('AFTERNIGHT_CMAKE') or shutil.which('cmake')
 NINJA = os.environ.get('AFTERNIGHT_NINJA') or shutil.which('ninja')
+CTEST = os.path.join(os.path.dirname(CMAKE), 'ctest') if CMAKE else None
+# The common checks that are not run under CTest: the compile-time budgets measure a compiler for minutes.
+HEAVY_CHECKS = ('check_budgets.py',)
 
 REGISTRY = """\
 # A scratch registry; a line naming a list; with a semicolon must not split it.
@@ -373,6 +377,133 @@ class ConfigureTests(RegistryCase):
         paths = {os.path.normcase(os.path.abspath(os.path.join(str(project), entry['path']))) for entry in inputs}
         self.assertIn(os.path.normcase(str(self.registry)), paths)
         self.assertIn(os.path.normcase(str(self.sources)), paths)
+
+
+def configure(project, build, *defines):
+    """Configures a scratch project with Ninja; returns (exit code, output)."""
+    result = subprocess.run([CMAKE, '-S', str(project), '-B', str(build), '-G', 'Ninja',
+                             '-DCMAKE_MAKE_PROGRAM=%s' % _quoted(NINJA)] + ['-D%s' % define for define in defines],
+                            capture_output=True, text=True, check=False)
+    return result.returncode, result.stdout + result.stderr
+
+
+@unittest.skipIf(NINJA is None, 'no ninja found; set AFTERNIGHT_NINJA')
+class FileApiTests(RegistryCase):
+    def test_the_first_configure_of_an_empty_tree_writes_the_reply_the_checks_read(self):
+        """A query file a configure writes is read only by the next configure; the checks read the reply of every tree,
+        the one a preset has just configured from empty included."""
+        project = self.root / 'project'
+        project.mkdir()
+        (project / 'CMakeLists.txt').write_text(
+            'cmake_minimum_required(VERSION 3.27)\nproject(Scratch LANGUAGES NONE)\ninclude("%s")\n'
+            % _quoted(CHECKS_MODULE), encoding='utf-8')
+        build = self.root / 'build'
+        code, output = configure(project, build)
+        self.assertEqual(code, 0, output)
+        index = json.loads(next((build / '.cmake' / 'api' / 'v1' / 'reply').glob('index-*.json')).read_text(
+            encoding='utf-8'))
+        self.assertEqual(sorted(kind for kind in index['reply'] if not kind.startswith('client-')),
+                         ['cache-v2', 'cmakeFiles-v1', 'codemodel-v2', 'toolchains-v1'])
+        self.assertGreaterEqual(index['reply']['codemodel-v2']['version']['minor'], 9)
+
+    def test_the_records_still_pending_are_in_the_cache(self):
+        project = self.root / 'project'
+        project.mkdir()
+        (project / 'CMakeLists.txt').write_text(
+            'cmake_minimum_required(VERSION 3.27)\nproject(Scratch LANGUAGES NONE)\ninclude("%s")\n'
+            'an_registry_admit(Lib shared)\nan_registry_verify(PENDING App Test_Isolated)\n' % _quoted(MODULE),
+            encoding='utf-8')
+        build = self.root / 'build'
+        code, output = configure(project, build, 'AN_REGISTRY_FILE=%s' % _quoted(self.registry),
+                                 'AN_ISOLATED_SOURCES_FILE=%s' % _quoted(self.sources))
+        self.assertEqual(code, 0, output)
+        cache = (build / 'CMakeCache.txt').read_text(encoding='utf-8')
+        self.assertIn('AN_REGISTRY_PENDING:INTERNAL=App;Test_Isolated\n', cache)
+
+
+@unittest.skipIf(NINJA is None, 'no ninja found; set AFTERNIGHT_NINJA')
+class ChecksRegistrationTests(RegistryCase):
+    """cmake/AfterNightChecks.cmake: the tools' tests and the light common checks, each one CTest test."""
+
+    def setUp(self):
+        super().setUp()
+        self.tools = self.root / 'tools'
+        (self.tools / 'nested').mkdir(parents=True)
+        for name in ('first_test.py', 'second_test.py', 'nested/third_test.py', 'helper.py'):
+            (self.tools / name).write_text('', encoding='utf-8')
+        self.runnable = self.root / 'bin' / 'tag' / 'release'
+
+    def listing(self, tools=None):
+        project = self.root / 'project'
+        project.mkdir(exist_ok=True)
+        (project / 'CMakeLists.txt').write_text(
+            'cmake_minimum_required(VERSION 3.27)\nproject(Scratch LANGUAGES NONE)\ninclude("%s")\n'
+            'enable_testing()\nan_register_checks()\n' % _quoted(CHECKS_MODULE), encoding='utf-8')
+        build = self.root / 'build'
+        defines = ['AN_PYTHON=%s' % _quoted(sys.executable), 'AN_RUNNABLE_DIRECTORY=%s' % _quoted(self.runnable)]
+        if tools is not False:
+            defines.append('AN_TOOLS_DIRECTORY=%s' % _quoted(tools or self.tools))
+        code, output = configure(project, build, *defines)
+        self.assertEqual(code, 0, output)
+        result = subprocess.run([CTEST, '--test-dir', str(build), '--show-only=json-v1'], capture_output=True,
+                                text=True, check=False)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        tests = {}
+        for test in json.loads(result.stdout)['tests']:
+            properties = {entry['name']: entry['value'] for entry in test.get('properties', [])}
+            tests[test['name']] = (test['command'], properties)
+        return tests
+
+    def test_every_tool_test_is_one_test_labelled_tools_and_nothing_else_of_the_tools_is(self):
+        tests = self.listing()
+        tools = {name: value for name, value in tests.items() if name.startswith('tools.')}
+        self.assertEqual(sorted(tools), ['tools.first_test', 'tools.nested.third_test', 'tools.second_test'])
+        command, properties = tools['tools.first_test']
+        self.assertEqual(command, [_quoted(sys.executable), _quoted(self.tools / 'first_test.py')])
+        self.assertEqual(properties['LABELS'], ['tools'])
+        self.assertIn('TIMEOUT', properties)
+        self.assertTrue(any(entry.startswith('AFTERNIGHT_CMAKE=') for entry in properties['ENVIRONMENT']))
+
+    def test_the_checks_are_labelled_checks_and_read_this_trees_runnable_directory(self):
+        tests = self.listing()
+        checks = {name: value for name, value in tests.items() if name.startswith('checks.')}
+        self.assertIn('checks.check_build_graph', checks)
+        self.assertTrue(all(properties['LABELS'] == ['checks'] for _command, properties in checks.values()))
+        command, properties = checks['checks.check_deployed_runtimes']
+        self.assertEqual(command[-2:], ['--binaries', _quoted(self.runnable)])
+        self.assertNotIn('checks.check_budgets', checks)
+        # A tree's deployment does not carry all its binaries load yet, which the deployment check refuses; it is
+        # registered, and held off until the deployment does. No other check is.
+        self.assertIs(properties.get('DISABLED'), True)
+        self.assertEqual([name for name, (_command, properties) in checks.items() if properties.get('DISABLED')],
+                         ['checks.check_deployed_runtimes'])
+
+    def test_the_checks_are_the_light_ones_of_the_common_list_with_its_arguments(self):
+        """docs/dev/LOCAL_VALIDATION.md's common list is the checks: each line one test with the arguments the line
+        gives, a runnable tree the line names this tree's. The compile-time budgets are measured by hand."""
+        text = (REPO_ROOT / 'docs' / 'dev' / 'LOCAL_VALIDATION.md').read_text(encoding='utf-8')
+        block = text.split('## Checks common to both platforms', 1)[1].split('```text', 1)[1].split('```', 1)[0]
+        expected = set()
+        for line in block.splitlines():
+            words = line.split()
+            if not words:
+                continue
+            self.assertEqual(words[:1], ['python'], line)
+            script = words[1].rsplit('/', 1)[-1]
+            arguments = tuple(_quoted(self.runnable) if word == 'bin/<toolchain>/<configuration>' else word
+                              for word in words[2:])
+            if script not in HEAVY_CHECKS:
+                expected.add((script,) + arguments)
+        registered = set()
+        for name, (command, _properties) in self.listing(tools=False).items():
+            if not name.startswith('checks.'):
+                continue
+            arguments = list(command[2:])
+            if '--binary-tool' in arguments:
+                at = arguments.index('--binary-tool')
+                del arguments[at:at + 2]
+            registered.add((command[1].rsplit('/', 1)[-1],) + tuple(arguments))
+        self.assertEqual(registered, expected)
 
 
 if __name__ == '__main__':

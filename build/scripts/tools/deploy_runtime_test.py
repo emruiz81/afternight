@@ -177,9 +177,9 @@ class ImportTests(DeployCase):
         self.assertTrue((self.destination / 'b.dll').is_file())
 
     def test_a_library_loaded_on_demand_may_be_absent(self):
-        (self.destination / 'Lib.dll').write_bytes(pe(['kernel32.dll'], delay=['OpenCL.dll']))
+        (self.destination / 'Lib.dll').write_bytes(pe(['kernel32.dll'], delay=['OnDemand.dll']))
         self.deploy()
-        self.assertNotIn('OpenCL.dll', _files(self.destination))
+        self.assertNotIn('OnDemand.dll', _files(self.destination))
 
     def test_a_library_loaded_on_demand_is_deployed_when_a_search_directory_holds_it(self):
         (self.destination / 'Lib.dll').write_bytes(pe(['kernel32.dll'], delay=['unused.dll']))

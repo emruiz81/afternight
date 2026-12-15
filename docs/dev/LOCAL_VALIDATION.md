@@ -54,8 +54,9 @@ python build/scripts/tools/check_shell_capabilities.py --require-shell observato
 ```
 
 Every check in that list but four answers from a checkout alone. `check_build_graph.py` and
-`consumer_targets.py` read the projects `01-create_project_files` generates, and refuse to answer when no
-generated tree is newer than the Premake definitions, the target registry and `isolated_sources.txt`.
+`consumer_targets.py` read the projects `01-create_project_files` generates and every configured CMake tree, and
+refuse to answer when no tree is current: no generated tree newer than the Premake definitions, the target registry
+and `isolated_sources.txt`, and no CMake tree newer than the inputs of its configure.
 `check_deployed_runtimes.py` answers from a built and deployed tree instead, so it is run once per configuration
 after the deployment step and its counts are recorded; a directory that was never deployed is reported rather than
 read as clean. `check_public_api.py --binaries` reads a built tree too: what the engine's libraries export against
@@ -69,6 +70,15 @@ baselines, so on a machine with none on `PATH` - this Windows host among them - 
 [the benchmarks guide](guides/BENCHMARKS.md) gives. Without a compiler it checks the include budgets alone and exits 1,
 having measured nothing; without a host id it measures every unit and exits 0, but its last line says nothing was
 compared, which is not a pass.
+
+In a configured CMake tree the list but `check_budgets.py` is one command, each check run with the list's arguments
+and the tree's own runnable directory - the deployment check listed and not run until the tree's deployment carries
+the Visual C++ runtime - and a second runs the test of every script under `build/scripts/tools`:
+
+```text
+build\scripts\vsenv.cmd ctest --preset clang-cl-release-checks
+build\scripts\vsenv.cmd ctest --preset clang-cl-release-tools
+```
 
 `check_license_headers.py` holds every source file AfterNight owns - C and C++ (`.h`, `.hpp`, `.cpp`, `.c`, `.inl`)
 and Python - to its licence header: an `SPDX-License-Identifier` line and an `SPDX-FileCopyrightText` line before

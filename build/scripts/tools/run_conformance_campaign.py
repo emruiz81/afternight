@@ -40,6 +40,7 @@ import tempfile
 import time
 from pathlib import Path
 
+import build_graph
 import windows_toolchain
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
@@ -56,7 +57,8 @@ HARNESSES = ('gtest', 'program')
 
 # Where a generated project for one target would be. An optional suite is evidence only when the
 # tree generates it: a binary a build of an earlier generated tree left in the deployed directory
-# runs, passes and is three days older than the engine beside it.
+# runs, passes and is three days older than the engine beside it. A configured CMake tree says what
+# it makes in its File API reply.
 GENERATED_PROJECTS = ((Path('build') / 'vs2026-msvc', '%s.vcxproj'),
                       (Path('build') / 'vs2026-clang', '%s.vcxproj'),
                       (Path('build') / 'make-linux', '%s.make'))
@@ -350,7 +352,7 @@ def is_generated(repo_root, suite):
             continue
         if any(path.is_file() for path in directory.rglob(pattern % suite)):
             return True
-    return False
+    return any(suite in names for _relative, names in build_graph.cmake_tree_targets(str(repo_root)))
 
 
 def run_suites(registry, repo_root, directory, config, output_directory, timeout, stream=sys.stdout):

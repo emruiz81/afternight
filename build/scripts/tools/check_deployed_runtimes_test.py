@@ -25,6 +25,7 @@ import unittest
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import check_deployed_runtimes as deployed  # noqa: E402
+import cmake_tree_fixture as fixture  # noqa: E402
 
 
 REPO_ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', '..'))
@@ -626,6 +627,37 @@ class RepositoryTests(unittest.TestCase):
                              stream=stream)
         self.assertEqual(code, 1)
         self.assertIn('no such directory', stream.getvalue())
+
+
+class CMakeTreeExpectationTests(unittest.TestCase):
+    """A CMake tree's runnable directory is read from the tree whose configure named it: the fixture project's."""
+
+    def setUp(self):
+        self.root = tempfile.mkdtemp(prefix='an-deployed-cmake-')
+        self.addCleanup(shutil.rmtree, self.root, True)
+        self.build = fixture.materialize(self.root)
+        self.runnable = os.path.join(self.root, 'bin', 'fixture', 'release')
+
+    def test_the_tree_whose_configure_named_the_directory_states_what_it_holds(self):
+        expected = deployed.expected_deployment(self.root, self.runnable)
+        self.assertIsNotNone(expected)
+        self.assertEqual(sorted(expected), [
+            'AfterNightControls.dll', 'AfterNightEngine.dll', 'AfterNightEnginePythonAdapter.dll',
+            'AfterNightExtensionHostLite.exe', 'AfterNightExtensionProtocol.dll', 'AfterNightPlatform.dll',
+            'AfterNightProcesses.dll', 'Fuzz_EngineCodec.exe', 'Test_EngineCore.exe'])
+        self.assertEqual(expected['AfterNightEngine.dll'].symbol, 'AfterNightEngine.pdb')
+        self.assertEqual(expected['Test_EngineCore.exe'].project, 'Test_EngineCore')
+
+    def test_a_directory_no_configure_named_has_no_expectation(self):
+        self.assertIsNone(deployed.expected_deployment(self.root, os.path.join(self.root, 'bin', 'other', 'release')))
+
+    def test_the_command_line_reads_a_cmake_runnable_directory(self):
+        os.makedirs(self.runnable)
+        stream = io.StringIO()
+        code = deployed.main(['--repo-root', self.root, '--binaries', self.runnable], stream=stream)
+        self.assertEqual(code, 1)
+        self.assertIn('AfterNightEngine.dll', stream.getvalue())
+        self.assertNotIn('no generated tree produces this directory', stream.getvalue())
 
 
 if __name__ == '__main__':

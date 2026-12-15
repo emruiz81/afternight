@@ -28,6 +28,7 @@ import unittest
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import windows_toolchain  # noqa: E402
+import cmake_tree_fixture as fixture  # noqa: E402
 import run_fuzz_campaign as campaign  # noqa: E402
 
 
@@ -498,6 +499,20 @@ class RepositoryTests(unittest.TestCase):
         names = {target.name for target in campaign.read_registry()}
         for subject in ('Descriptor', 'Conversion', 'PixelMath', 'Metadata', 'Codec', 'Sequence'):
             self.assertIn('Fuzz_Engine' + subject, names)
+
+
+class CMakeTreeTests(unittest.TestCase):
+    """A fuzz target a configured CMake tree makes is generated, as one a generated project defines is."""
+
+    def setUp(self):
+        self.root = tempfile.mkdtemp(prefix='an-fuzz-cmake-')
+        self.addCleanup(shutil.rmtree, self.root, True)
+        fixture.materialize(self.root)
+
+    def test_a_configured_tree_is_read_through_its_reply(self):
+        found, trees = campaign.generated_targets(self.root)
+        self.assertEqual(found, {'Fuzz_EngineCodec': ['build/cmake/fixture']})
+        self.assertEqual(trees, ['build/cmake/fixture'])
 
 
 if __name__ == '__main__':
