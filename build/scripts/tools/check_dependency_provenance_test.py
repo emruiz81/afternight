@@ -441,6 +441,45 @@ class InstalledCase(RegisterCase):
                             for problem in self.installed_findings(self.linux_record())))
 
 
+class ToolCase(RegisterCase):
+    """The tool that installs the ports is the release the vcpkg checkout names, not one kept from an earlier one."""
+
+    def setUp(self):
+        super().setUp()
+        self.vcpkg = self.root / 'vcpkg'
+        self.write('vcpkg/scripts/vcpkg-tool-metadata.txt',
+                   'VCPKG_TOOL_RELEASE_TAG=2026-09-26\nVCPKG_GLIBC_SHA=0123abcd\n')
+
+    def tool_findings(self, version_text):
+        problems = []
+        provenance.check_tool(str(self.vcpkg), problems, version_text=version_text)
+        return problems
+
+    def test_the_release_the_checkout_names_passes(self):
+        self.assertEqual(self.tool_findings(
+            'vcpkg package management program version 2026-09-26-1fd7f1fd6fd3ab3b42e4a8b02b5dd3ea12c50f97\n'), [])
+
+    def test_a_tool_kept_from_an_earlier_checkout_is_named(self):
+        problems = self.tool_findings(
+            'vcpkg package management program version 2026-07-27-98d7cb0cf1f4686a3e43aa5672b6230c1d56bce8\n')
+        self.assertEqual(len(problems), 1)
+        self.assertIn('2026-07-27', problems[0])
+        self.assertIn('2026-09-26', problems[0])
+
+    def test_a_root_with_no_tool_says_so_rather_than_passing(self):
+        problems = self.tool_findings(None)
+        self.assertEqual(len(problems), 1)
+        self.assertIn('no bootstrapped vcpkg tool', problems[0])
+
+    def test_output_that_names_no_version_is_a_finding(self):
+        self.assertEqual(len(self.tool_findings('vcpkg: command failed\n')), 1)
+
+    def test_a_checkout_that_names_no_tool_release_is_a_finding(self):
+        self.write('vcpkg/scripts/vcpkg-tool-metadata.txt', 'VCPKG_GLIBC_SHA=0123abcd\n')
+        self.assertEqual(len(self.tool_findings(
+            'vcpkg package management program version 2026-09-26-1fd7f1fd\n')), 1)
+
+
 def archive_patterns():
     """The archive set's patterns as `check_public_hygiene.py` reads them, or none where that check is absent - the
     public tree carries neither the check nor its manifest."""

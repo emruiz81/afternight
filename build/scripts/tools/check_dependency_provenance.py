@@ -40,7 +40,9 @@ Usage:
 
 The default reads the repository. `--installed` additionally compares every packaged version in the
 register against the package database of the host it is run on, which is the one check that needs a
-provisioned machine and is therefore recorded per host rather than assumed.
+provisioned machine and is therefore recorded per host rather than assumed, and asks the host's vcpkg
+tool for its version: the ports of a checkout are written for the tool release it names, and a tool
+bootstrapped before the submodule moved is the previous release's.
 
 Exits 0 when the register and the tree agree, 1 otherwise, printing one line per finding.
 
@@ -53,6 +55,7 @@ import argparse
 import os
 import pathlib
 import re
+import subprocess
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -132,6 +135,12 @@ RECORD_DOCUMENT = re.compile(r'\b(docs/[A-Za-z0-9_./-]+\.md)\b')
 VERSION_IN_TEXT = re.compile(r'\b\d+\.\d+(?:\.\d+)?\b')
 PORT_SPEC = re.compile(r'`([A-Za-z0-9][A-Za-z0-9_.+-]*)(\[[^`\]]*\])?`')
 REPORTED = re.compile(r'^compiled=(yes|no) loaded=(yes|no)$')
+
+# The tool release a vcpkg checkout's ports are written for, and the version a bootstrapped tool prints. A tool release
+# is tagged with the date its version begins with.
+TOOL_METADATA = 'scripts/vcpkg-tool-metadata.txt'
+TOOL_RELEASE = re.compile(r'^VCPKG_TOOL_RELEASE_TAG=(\S+)[ \t]*$', re.MULTILINE)
+TOOL_VERSION = re.compile(r'\bversion (\d{4}-\d{2}-\d{2})\b')
 ENGINE_REPORT_NAME = re.compile(r'entry\.name\s*=\s*"([^"]+)"\s*;')
 SUITE_EXPECTATION = re.compile(r'\{"([^"]+)",\s*(true|false),\s*(true|false)\}')
 
@@ -690,6 +699,47 @@ def check_installed(records, vcpkg_root, problems, repo_root=None):
                                    record.fields.get('version')))
 
 
+def tool_version_text(vcpkg_root):
+    """What the checkout's bootstrapped tool says its version is, or None where there is no tool to ask."""
+    tool = pathlib.Path(vcpkg_root) / ('vcpkg.exe' if os.name == 'nt' else 'vcpkg')
+    if not tool.is_file():
+        return None
+    try:
+        completed = subprocess.run([str(tool), 'version'], capture_output=True, text=True, timeout=120,
+                                   check=False)
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    return completed.stdout
+
+
+def check_tool(vcpkg_root, problems, version_text=None):
+    """The tool that installs the ports is the release the checkout names.
+
+    `version_text` is the tool's `version` output; it is asked for when not given."""
+    metadata = pathlib.Path(vcpkg_root) / TOOL_METADATA
+    if not metadata.is_file():
+        problems.append('%s: no %s to name the tool release its ports are written for' % (vcpkg_root, TOOL_METADATA))
+        return
+    release = TOOL_RELEASE.search(metadata.read_bytes().decode('utf-8', 'replace').replace('\r\n', '\n'))
+    if not release:
+        problems.append('%s: %s names no VCPKG_TOOL_RELEASE_TAG' % (vcpkg_root, TOOL_METADATA))
+        return
+    if version_text is None:
+        version_text = tool_version_text(vcpkg_root)
+    if version_text is None:
+        problems.append('%s: no bootstrapped vcpkg tool to ask for its version; run its bootstrap script'
+                        % vcpkg_root)
+        return
+    version = TOOL_VERSION.search(version_text)
+    if not version:
+        problems.append('%s: the vcpkg tool printed no version (%s)'
+                        % (vcpkg_root, version_text.strip().splitlines()[:1]))
+        return
+    if version.group(1) != release.group(1):
+        problems.append('%s: the vcpkg tool is release %s and the checkout names %s; run its bootstrap script'
+                        % (vcpkg_root, version.group(1), release.group(1)))
+
+
 def check(repo_root, installed=False, vcpkg_root=None, out=None):
     """Return every finding, in the order the rules are stated."""
     path = pathlib.Path(repo_root) / REGISTER
@@ -705,6 +755,7 @@ def check(repo_root, installed=False, vcpkg_root=None, out=None):
     check_engine_report(repo_root, records, problems)
     check_ported(repo_root, records, problems)
     if installed:
+        check_tool(vcpkg_root or os.path.join(repo_root, 'vcpkg'), problems)
         check_installed(records, vcpkg_root or os.path.join(repo_root, 'vcpkg'), problems,
                         repo_root=repo_root)
     return problems

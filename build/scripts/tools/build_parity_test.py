@@ -409,6 +409,13 @@ def gtest_report(cases):
             'testsuites': [{'name': suite, 'testsuite': entries} for suite, entries in suites.items()]}
 
 
+def windows_spelling(path):
+    """A path as MSBuild's logs spell it: upper case, with backslashes. The scratch checkout is a directory of the host,
+    so off Windows its root is a POSIX path, which a Windows command written with forward slashes would turn into a
+    `/` option - as clang-cl itself reads one - where Windows' rules read the same path rooted with a backslash."""
+    return path.upper().replace('/', '\\')
+
+
 class CaptureCase(ScratchCase):
     """A scratch checkout with a generated tree, its object directory's command logs and a runnable directory."""
 
@@ -422,14 +429,14 @@ class CaptureCase(ScratchCase):
         with open(os.path.join(tree, 'AfterNight.slnx'), 'w', encoding='utf-8') as handle:
             handle.write('<Solution>\n  <Project Path="App.vcxproj" />\n</Solution>\n')
         logs = os.path.join(root, 'obj', 'App', 'clang-cl', 'x64', 'Release', 'App.tlog')
-        source = os.path.join(root, 'src', 'App', 'main.cpp').upper()
+        source = windows_spelling(os.path.join(root, 'src', 'App', 'main.cpp'))
         write_log(os.path.join(logs, 'clang-cl.command.1.tlog'),
-                  [([source], compile_command.format(root=root.upper())),
-                   ([os.path.join(root, 'src', 'App', 'gone.cpp').upper()], '/c /O2 GONE.CPP')])
+                  [([source], compile_command.format(root=windows_spelling(root))),
+                   ([windows_spelling(os.path.join(root, 'src', 'App', 'gone.cpp'))], '/c /O2 GONE.CPP')])
         write_log(os.path.join(logs, 'lld-link.command.1.tlog'),
-                  [([os.path.join(root, 'obj', 'App', 'MAIN.OBJ')],
+                  [([windows_spelling(os.path.join(root, 'obj', 'App', 'MAIN.OBJ'))],
                     '/OUT:"%s\\BIN\\CLANG-CL\\RELEASE\\APP.EXE" AFTERNIGHTENGINE.LIB "%s\\OBJ\\APP\\MAIN.OBJ"'
-                    % (root.upper(), root.upper()))])
+                    % (windows_spelling(root), windows_spelling(root)))])
         binaries = os.path.join(root, 'bin', 'clang-cl', 'release')
         os.makedirs(binaries)
         for name, size in (('App.exe', 10), ('App.pdb', 20), ('Qt6Core.dll', 300)):

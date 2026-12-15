@@ -91,10 +91,10 @@ fi
 
 echo "** Installing vcpkg dependencies (x64-linux) **"
 pushd ../../../vcpkg || exit 1
-if [ ! -x "./vcpkg" ]; then
-    ./bootstrap-vcpkg.sh -disableMetrics || exit 1
-fi
-./vcpkg install crashpad --triplet x64-linux --overlay-ports=../build/scripts/linux/vcpkg/overlay-ports || exit 1
+# The tool is bootstrapped on every run, as the Windows script does: the checkout names the tool release its ports are
+# written for (scripts/vcpkg-tool-metadata.txt), and a tool kept from before the submodule moved is the previous one's.
+./bootstrap-vcpkg.sh -disableMetrics || exit 1
+./vcpkg install crashpad --triplet x64-linux || exit 1
 # The portable vector abstraction the engine writes its CPU kernels against. It comes
 # from vcpkg on both platforms rather than from a distribution package, so both compile the same
 # port version; the contrib feature carries the vectorized transcendentals a later kernel family
