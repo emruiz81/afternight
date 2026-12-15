@@ -55,14 +55,28 @@ endif()
 include(AfterNightToolchain)
 include(AfterNightOutputs)
 include(AfterNightDependencies)
+include(AfterNightTesting)
+include(AfterNightRuntime)
+enable_testing()
 
-# The modules, in link order.
+# The modules, in link order, then the test side.
 add_subdirectory(src/AfterNightPlatform)
+add_subdirectory(src/AfterNightEngine)
+add_subdirectory(src/AfterNightEnginePythonAdapter)
+if(AFTERNIGHT_OPENCL AND WIN32)
+    add_subdirectory(src/AfterNightEngineOpenClBackend)
+elseif(AFTERNIGHT_OPENCL)
+    message(STATUS "AFTERNIGHT_OPENCL makes nothing here: the OpenCL proof backend is made on Windows alone")
+endif()
+add_subdirectory(src/AfterNightBench)
+add_subdirectory(src/AfterNightTests)
+
+# Every test executable under CTest, and the deployments of what the binaries load at run time.
+an_register_suites()
+an_runtime_targets()
 
 # Every active record is made, but for those named here, which no CMake definition makes yet.
 an_registry_verify(PENDING
-    AfterNightEngine
-    AfterNightEnginePythonAdapter
     AfterNightExtensionProtocol
     AfterNightExtensionHostLite
     AfterNightConsumerRuntime
@@ -123,37 +137,9 @@ an_registry_verify(PENDING
     Test_ProcessesWorkflowTools
     Test_ProcessesCombinations
     Test_ControlsSeams
-    Test_Platform
     Test_FixtureNeutral
     Test_FixtureEngine
     Fuzz_ConsumerDocuments
     Fuzz_ConsumerProtocol
     Fuzz_ConsumerPanel
-    Fuzz_EngineCodec
-    Fuzz_EngineConversion
-    Fuzz_EngineDescriptor
-    Fuzz_EngineMetadata
-    Fuzz_EnginePixelMath
-    Fuzz_EngineSequence
-    Test_EngineAstrometry
-    Test_EngineCalibration
-    Test_EngineColor
-    Test_EngineConsumerProbes
-    Test_EngineCore
-    Test_EngineFaults
-    Test_EngineFixtureBridge
-    Test_EngineImage
-    Test_EngineImageOps
-    Test_EngineInterop
-    Test_EngineKernels
-    Test_EngineLibraryParity
-    Test_EnginePublicHeaders
-    Test_EnginePythonAdapter
-    Test_EngineRegistration
-    Test_EngineRuntime
-    Test_EngineStacking
-    Test_EngineStars
-    EngineBenchCommon
-    Test_EngineBenchCommon
-    AfterNightEngineBench
 )

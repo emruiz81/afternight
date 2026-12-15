@@ -41,6 +41,18 @@ drive as that temporary directory, because one case builds a relative path betwe
 `Test_EnginePythonAdapter` from the deployment directory, where it finds the deployed Python; elsewhere
 it skips half its cases and says why.
 
+**CTest (being introduced).** The CMake build ("CMake (being introduced)" in [BUILD.md](BUILD.md)) registers every
+test executable it makes as one CTest test, from its registry record, and runs it through
+`build/scripts/tools/run_suite.py`, which does around one suite what the runners do around each: it refuses to run while
+`AFTERNIGHT_WRITE_BASELINE_RECORDS` is set; it gives the suite a storage root of its own directly under the temporary
+directory, short enough for the deepest fixture paths, and removes it afterwards - a root that cannot be removed fails
+the test; it runs the suite in its own directory with `AFTERNIGHT_TEST_REQUIRE_EXTENSION_HOST=1`; on Windows it ends
+whatever process the suite leaves running, and on Linux it puts the runnable tree's libraries on the library path and
+gives the suite a UTF-8 character set; and with `AFTERNIGHT_TEST_RESULTS_DIR` set it asks for the Google Test report
+there. A test named `stale-scratch` sweeps what earlier runs left in the temporary directory, once, before the suites.
+The labels are `engine` for the suites above, `product` for those the registry gives the product's runner, and `slow`
+for the four that run over two minutes; `ctest --preset clang-cl-release-engine` runs the first, one suite at a time.
+
 **What a case is written against.** A test is written before the code it proves, and a repaired
 defect gains the case that would have caught it. A differential case compares a compiled path with the
 reference (`ComputeBackend::Reference`); a parity case compares with the library that defines an

@@ -42,3 +42,6 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
     target_compile_options(AfterNightPlatform PRIVATE -fvisibility=hidden)
     target_link_options(AfterNightPlatform PRIVATE "LINKER:-z,noexecstack" "LINKER:--no-warn-execstack")
 endif()
+
+# Crashpad's handler, which the crash handler starts as a process of its own to write a dump of this one.
+an_runtime_files(AfterNightPlatform FILES "${AN_CRASHPAD_HANDLER}")

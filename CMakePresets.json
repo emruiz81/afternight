@@ -1,6 +1,6 @@
 {
   "version": 10,
-  "$comment": "Every way AfterNight's CMake build is configured and built. One tree per preset under build/cmake/<preset>, with Ninja; the runnable tree is bin/<tag>/<configuration>, where the tag carries -cmake while the Premake build is the build of record. From a plain Windows shell: build\\scripts\\vsenv.cmd cmake --preset <preset>.",
+  "$comment": "Every way AfterNight's CMake build is configured, built and tested. One tree per preset under build/cmake/<preset>, with Ninja; the runnable tree is bin/<tag>/<configuration>, where the tag carries -cmake while the Premake build is the build of record. The build preset of a configure preset builds everything and deploys it; <preset>-engine builds the engine loop's targets - the engine, its adapters, the benchmark layer, the engine's suites and fuzz targets - and deploys what they load. The test preset of a configure preset runs every suite, one at a time; <preset>-engine the suites labelled engine. The engine-<preset> workflows configure, build and test the engine loop in one command. From a plain Windows shell: build\\scripts\\vsenv.cmd cmake --preset <preset>.",
   "cmakeMinimumRequired": { "major": 4, "minor": 3, "patch": 0 },
   "configurePresets": [
     {
@@ -95,10 +95,62 @@
   ],
   "buildPresets": [
     { "name": "clang-cl-release", "configurePreset": "clang-cl-release" },
+    { "name": "clang-cl-release-engine", "configurePreset": "clang-cl-release", "targets": [ "runtime-engine" ] },
     { "name": "clang-cl-debug", "configurePreset": "clang-cl-debug" },
+    { "name": "clang-cl-debug-engine", "configurePreset": "clang-cl-debug", "targets": [ "runtime-engine" ] },
     { "name": "msvc-release", "configurePreset": "msvc-release" },
+    { "name": "msvc-release-engine", "configurePreset": "msvc-release", "targets": [ "runtime-engine" ] },
     { "name": "msvc-debug", "configurePreset": "msvc-debug" },
+    { "name": "msvc-debug-engine", "configurePreset": "msvc-debug", "targets": [ "runtime-engine" ] },
     { "name": "linux-release", "configurePreset": "linux-release" },
-    { "name": "linux-debug", "configurePreset": "linux-debug" }
+    { "name": "linux-release-engine", "configurePreset": "linux-release", "targets": [ "runtime-engine" ] },
+    { "name": "linux-debug", "configurePreset": "linux-debug" },
+    { "name": "linux-debug-engine", "configurePreset": "linux-debug", "targets": [ "runtime-engine" ] }
+  ],
+  "testPresets": [
+    {
+      "name": "base",
+      "hidden": true,
+      "output": { "outputOnFailure": true },
+      "execution": { "jobs": 1, "noTestsAction": "error" }
+    },
+    { "name": "clang-cl-release", "inherits": "base", "configurePreset": "clang-cl-release" },
+    { "name": "clang-cl-release-engine", "inherits": "base", "configurePreset": "clang-cl-release", "filter": { "include": { "label": "^engine$" } } },
+    { "name": "clang-cl-debug", "inherits": "base", "configurePreset": "clang-cl-debug" },
+    { "name": "clang-cl-debug-engine", "inherits": "base", "configurePreset": "clang-cl-debug", "filter": { "include": { "label": "^engine$" } } },
+    { "name": "msvc-release", "inherits": "base", "configurePreset": "msvc-release" },
+    { "name": "msvc-release-engine", "inherits": "base", "configurePreset": "msvc-release", "filter": { "include": { "label": "^engine$" } } },
+    { "name": "msvc-debug", "inherits": "base", "configurePreset": "msvc-debug" },
+    { "name": "msvc-debug-engine", "inherits": "base", "configurePreset": "msvc-debug", "filter": { "include": { "label": "^engine$" } } },
+    { "name": "linux-release", "inherits": "base", "configurePreset": "linux-release" },
+    { "name": "linux-release-engine", "inherits": "base", "configurePreset": "linux-release", "filter": { "include": { "label": "^engine$" } } },
+    { "name": "linux-debug", "inherits": "base", "configurePreset": "linux-debug" },
+    { "name": "linux-debug-engine", "inherits": "base", "configurePreset": "linux-debug", "filter": { "include": { "label": "^engine$" } } }
+  ],
+  "workflowPresets": [
+    {
+      "name": "engine-clang-cl-release",
+      "steps": [
+        { "type": "configure", "name": "clang-cl-release" },
+        { "type": "build", "name": "clang-cl-release-engine" },
+        { "type": "test", "name": "clang-cl-release-engine" }
+      ]
+    },
+    {
+      "name": "engine-msvc-release",
+      "steps": [
+        { "type": "configure", "name": "msvc-release" },
+        { "type": "build", "name": "msvc-release-engine" },
+        { "type": "test", "name": "msvc-release-engine" }
+      ]
+    },
+    {
+      "name": "engine-linux-release",
+      "steps": [
+        { "type": "configure", "name": "linux-release" },
+        { "type": "build", "name": "linux-release-engine" },
+        { "type": "test", "name": "linux-release-engine" }
+      ]
+    }
   ]
 }

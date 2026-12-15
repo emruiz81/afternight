@@ -383,6 +383,38 @@ function(_an_glob_sources out)
     set(${out} "${sources}" PARENT_SCOPE)
 endfunction()
 
+# The sources a target compiles: those under its GLOB roots, then the files SOURCES names, each relative to the
+# module's directory or whole.
+function(_an_target_sources out)
+    cmake_parse_arguments(PARSE_ARGV 1 ARG "" "" "GLOB;SOURCES")
+    _an_glob_sources(sources ${ARG_GLOB})
+    foreach(file IN LISTS ARG_SOURCES)
+        get_filename_component(path "${file}" ABSOLUTE BASE_DIR "${CMAKE_CURRENT_SOURCE_DIR}")
+        list(APPEND sources "${path}")
+    endforeach()
+    set(${out} "${sources}" PARENT_SCOPE)
+endfunction()
+
+# What every target made from a record is given once it exists: its include roots, its defines, its links - the
+# registry targets its record depends on, linked PRIVATE, then the external libraries LINK names - the compile contract
+# and the outputs. A library passes another on to its consumers only when one of its published headers exposes it, and
+# says so where it does.
+function(_an_target_finish name)
+    cmake_parse_arguments(PARSE_ARGV 1 ARG "" "" "PUBLIC_INCLUDE;PRIVATE_INCLUDE;DEFINES;LINK;INSTALL_RPATH")
+    foreach(root IN LISTS ARG_PUBLIC_INCLUDE)
+        target_include_directories(${name} PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/${root}")
+    endforeach()
+    foreach(root IN LISTS ARG_PRIVATE_INCLUDE)
+        get_filename_component(path "${root}" ABSOLUTE BASE_DIR "${CMAKE_CURRENT_SOURCE_DIR}")
+        target_include_directories(${name} PRIVATE "${path}")
+    endforeach()
+    target_compile_definitions(${name} PRIVATE ${ARG_DEFINES})
+    an_registry_depends(${name} depends)
+    target_link_libraries(${name} PRIVATE ${depends} ${ARG_LINK})
+    an_apply_contract(${name})
+    an_apply_outputs(${name} INSTALL_RPATH ${ARG_INSTALL_RPATH})
+endfunction()
+
 # Makes a first-party library from its registry record, which it must have and whose kind it must be.
 #
 #   an_library(<name> [STATIC] [OPTION <option>]
@@ -392,9 +424,8 @@ endfunction()
 #
 # GLOB names the roots under the module's directory whose sources it compiles; PUBLIC_INCLUDE the roots its consumers
 # include its headers from, PRIVATE_INCLUDE its own; DEFINES the macros it is compiled with; LINK the external
-# libraries it links. The registry targets its record depends on are linked PRIVATE: a library passes another on to
-# its consumers only when one of its published headers exposes it, and says so where it does. STATIC makes a static
-# library; OPTION names the option an opt-in record is made under. The compile contract and the outputs follow.
+# libraries it links. STATIC makes a static library; OPTION names the option an opt-in record is made under. The
+# compile contract and the outputs follow.
 function(an_library name)
     cmake_parse_arguments(PARSE_ARGV 1 ARG "STATIC" "OPTION"
                           "GLOB;SOURCES;PUBLIC_INCLUDE;PRIVATE_INCLUDE;DEFINES;LINK;INSTALL_RPATH")
@@ -414,23 +445,75 @@ function(an_library name)
     endif()
     an_registry_admit(${name} ${kind} ${admission})
 
-    _an_glob_sources(sources ${ARG_GLOB})
-    foreach(file IN LISTS ARG_SOURCES)
-        list(APPEND sources "${CMAKE_CURRENT_SOURCE_DIR}/${file}")
-    endforeach()
+    _an_target_sources(sources GLOB ${ARG_GLOB} SOURCES ${ARG_SOURCES})
     add_library(${name} ${type} ${sources})
     # A library states its own export macro in DEFINES; CMake's <name>_EXPORTS would be a second one nothing reads.
     set_target_properties(${name} PROPERTIES DEFINE_SYMBOL "")
+    _an_target_finish(${name} PUBLIC_INCLUDE ${ARG_PUBLIC_INCLUDE} PRIVATE_INCLUDE ${ARG_PRIVATE_INCLUDE}
+                      DEFINES ${ARG_DEFINES} LINK ${ARG_LINK} INSTALL_RPATH ${ARG_INSTALL_RPATH})
+endfunction()
 
-    foreach(root IN LISTS ARG_PUBLIC_INCLUDE)
-        target_include_directories(${name} PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/${root}")
-    endforeach()
-    foreach(root IN LISTS ARG_PRIVATE_INCLUDE)
-        target_include_directories(${name} PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/${root}")
-    endforeach()
-    target_compile_definitions(${name} PRIVATE ${ARG_DEFINES})
-    an_registry_depends(${name} depends)
-    target_link_libraries(${name} PRIVATE ${depends} ${ARG_LINK})
-    an_apply_contract(${name})
-    an_apply_outputs(${name} INSTALL_RPATH ${ARG_INSTALL_RPATH})
+# Makes a first-party program from its registry record: a console program, or with WINDOWED one with a window and no
+# console, whichever its record declares. The rest as an_library's, but a program publishes no include root.
+#
+#   an_executable(<name> [WINDOWED] [OPTION <option>] [GLOB <roots>...] [SOURCES <files>...]
+#                 [PRIVATE_INCLUDE <roots>...] [DEFINES <macros>...] [LINK <imported targets>...]
+#                 [INSTALL_RPATH <entries>...])
+function(an_executable name)
+    cmake_parse_arguments(PARSE_ARGV 1 ARG "WINDOWED" "OPTION"
+                          "GLOB;SOURCES;PRIVATE_INCLUDE;DEFINES;LINK;INSTALL_RPATH")
+    if(ARG_UNPARSED_ARGUMENTS)
+        message(FATAL_ERROR "an_executable(${name}) was given what it does not read: ${ARG_UNPARSED_ARGUMENTS}")
+    endif()
+    set(kind console)
+    set(subsystem "")
+    if(ARG_WINDOWED)
+        set(kind windowed)
+        set(subsystem WIN32)
+    endif()
+    set(admission "")
+    if(ARG_OPTION)
+        set(admission OPTION ${ARG_OPTION})
+    endif()
+    an_registry_admit(${name} ${kind} ${admission})
+
+    _an_target_sources(sources GLOB ${ARG_GLOB} SOURCES ${ARG_SOURCES})
+    add_executable(${name} ${subsystem} ${sources})
+    _an_target_finish(${name} PRIVATE_INCLUDE ${ARG_PRIVATE_INCLUDE} DEFINES ${ARG_DEFINES} LINK ${ARG_LINK}
+                      INSTALL_RPATH ${ARG_INSTALL_RPATH})
+endfunction()
+
+# Makes a test executable from its registry record, a console program: a Google Test suite, compiled with
+# AFTERNIGHT_TESTS and linked to the test framework after the registry targets it depends on, unless NO_GTEST makes it
+# a plain program whose exit status is its one case. RUNS names the programs and modules it starts or loads at run time,
+# which are built before it, so a suite can never run against a stale host, plugin or tool. The rest as an_executable's.
+#
+#   an_suite(<name> [NO_GTEST] [OPTION <option>] [GLOB <roots>...] [SOURCES <files>...]
+#            [PRIVATE_INCLUDE <roots>...] [DEFINES <macros>...] [LINK <imported targets>...] [RUNS <targets>...]
+#            [INSTALL_RPATH <entries>...])
+function(an_suite name)
+    cmake_parse_arguments(PARSE_ARGV 1 ARG "NO_GTEST" "OPTION"
+                          "GLOB;SOURCES;PRIVATE_INCLUDE;DEFINES;LINK;RUNS;INSTALL_RPATH")
+    if(ARG_UNPARSED_ARGUMENTS)
+        message(FATAL_ERROR "an_suite(${name}) was given what it does not read: ${ARG_UNPARSED_ARGUMENTS}")
+    endif()
+    set(admission "")
+    if(ARG_OPTION)
+        set(admission OPTION ${ARG_OPTION})
+    endif()
+    an_registry_admit(${name} console ${admission})
+
+    _an_target_sources(sources GLOB ${ARG_GLOB} SOURCES ${ARG_SOURCES})
+    add_executable(${name} ${sources})
+    set(defines ${ARG_DEFINES})
+    set(framework "")
+    if(NOT ARG_NO_GTEST)
+        list(PREPEND defines AFTERNIGHT_TESTS)
+        set(framework an::gtest)
+    endif()
+    _an_target_finish(${name} PRIVATE_INCLUDE ${ARG_PRIVATE_INCLUDE} DEFINES ${defines}
+                      LINK ${framework} ${ARG_LINK} INSTALL_RPATH ${ARG_INSTALL_RPATH})
+    if(ARG_RUNS)
+        add_dependencies(${name} ${ARG_RUNS})
+    endif()
 endfunction()

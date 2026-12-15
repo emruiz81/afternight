@@ -122,3 +122,69 @@ function(an_apply_contract target)
         COMPILE_WARNING_AS_ERROR ON)
     target_link_libraries(${target} PRIVATE an_contract)
 endfunction()
+
+# The instruction-set floor the engine's side is built for, AVX2: the engine, the units that compile its public
+# headers' inline code, and the benchmark layer whose oracles judge it. The product's libraries are not raised.
+function(an_vector_floor target)
+    if(WIN32)
+        target_compile_options(${target} PRIVATE /arch:AVX2)
+    else()
+        target_compile_options(${target} PRIVATE -mavx2)
+    endif()
+endfunction()
+
+# No fused multiply-add the source does not write, on Linux: a vector kernel and the scalar reference it is judged
+# against must round in the same places, and Clang contracts within a statement by default. clang-cl's is in the
+# contract above; the Microsoft compiler never contracts under /fp:precise.
+function(an_no_contraction target)
+    if(NOT WIN32)
+        target_compile_options(${target} PRIVATE -ffp-contract=off)
+    endif()
+endfunction()
+
+# The completion of the floor in the units the vector library compiles once per packaged instruction set. /arch:AVX2
+# implies AES and PCLMUL under the Microsoft compiler and not under Clang, and the library's AVX2 target sits on a
+# baseline that requires them; -mavx2 implies none of the rest. Each file asserts the target it ended up with, so a lost
+# flag is a compile error rather than a narrower binary. Nothing above the floor is named on a command line: the
+# AVX-512 bodies are per-target functions the library emits inside the same object.
+function(an_isa_completion target)
+    cmake_parse_arguments(PARSE_ARGV 1 ARG "" "" "FILES")
+    if(AN_TOOLCHAIN STREQUAL "clang-cl")
+        set(options -maes -mpclmul)
+    elseif(AN_TOOLCHAIN STREQUAL "clang")
+        set(options -mfma -mf16c -mbmi -mbmi2 -mlzcnt -mmovbe -maes -mpclmul)
+    else()
+        return()
+    endif()
+    foreach(file IN LISTS ARG_FILES)
+        get_filename_component(path "${file}" ABSOLUTE BASE_DIR "${CMAKE_CURRENT_SOURCE_DIR}")
+        if(NOT EXISTS "${path}")
+            message(FATAL_ERROR "an_isa_completion(${target}) names ${file}, which does not exist")
+        endif()
+        set_property(SOURCE "${path}" DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}" APPEND PROPERTY COMPILE_OPTIONS
+                     ${options})
+    endforeach()
+endfunction()
+
+# Link-time code generation, in Release: the Microsoft compiler's whole-program optimization, or clang-cl's ThinLTO,
+# whose bitcode objects lld-link optimizes without being asked. Linux links without it.
+function(an_link_time_optimization target)
+    if(NOT CMAKE_BUILD_TYPE STREQUAL "Release")
+        return()
+    endif()
+    if(AN_TOOLCHAIN STREQUAL "msvc")
+        target_compile_options(${target} PRIVATE /GL)
+        target_link_options(${target} PRIVATE /LTCG)
+    elseif(AN_TOOLCHAIN STREQUAL "clang-cl")
+        target_compile_options(${target} PRIVATE -flto=thin)
+    endif()
+endfunction()
+
+# The application manifest a program carries on Windows, merged into the one it embeds: it declares the process
+# long-path aware, so a path past the old 260-character limit reaches the file system wherever Windows has long paths
+# turned on.
+function(an_application_manifest target)
+    if(WIN32)
+        target_sources(${target} PRIVATE "${CMAKE_SOURCE_DIR}/src/AfterNightPlatform/resources/AfterNight.manifest")
+    endif()
+endfunction()

@@ -169,8 +169,24 @@ build\scripts\vsenv.cmd cmake --build --preset clang-cl-release
 Ninja and LLVM first on the path; Visual Studio and VS Code open the folder and read the presets themselves. A CMake
 runnable tree carries `-cmake` in its name so that neither build overwrites the other's binaries.
 
-It makes `AfterNightPlatform` so far. The root `CMakeLists.txt` lists the registry's records it does not make yet, and
-configure refuses an active record that is neither made nor listed.
+It makes the platform library and the engine's side so far: the engine, its Python adapter, the opt-in OpenCL backend
+(`-DAFTERNIGHT_OPENCL=ON`), the benchmark layer, the engine's suites and fuzz targets, and the platform library's suite.
+The root `CMakeLists.txt` lists the registry's records it does not make yet, and configure refuses an active record
+that is neither made nor listed.
+
+The engine loop is one command, or two:
+
+```text
+build\scripts\vsenv.cmd cmake --workflow --preset engine-clang-cl-release
+build\scripts\vsenv.cmd cmake --build --preset clang-cl-release-engine
+build\scripts\vsenv.cmd ctest --preset clang-cl-release-engine
+```
+
+The build preset builds the engine, its adapters, the benchmark layer, the engine's suites and fuzz targets, and
+deploys what they load (the target `runtime-engine`); the test preset runs the suites labelled `engine`, the list
+`build_afternightengine.bat --with-tests` builds for the Premake tree and LOCAL_VALIDATION.md has a person run by hand.
+`GTEST_FILTER` in the environment narrows a suite's cases. Ninja builds every target it is asked for and only what is
+out of date, and it schedules every target's units at once.
 
 - **The registry stays the authority.** `cmake/AfterNightRegistry.cmake` reads `consumer_targets.txt` and
   `isolated_sources.txt` as the Premake definitions do, and `an_library` makes a target from its record: its kind
@@ -186,6 +202,15 @@ configure refuses an active record that is neither made nor listed.
 - **A dependency is an imported target.** `cmake/AfterNightDependencies.cmake` is the only file that names where a
   dependency lives or what its library file is called, and a third-party library's headers are system include
   directories, so a warning inside another project's header fails no build.
+- **One step deploys what a tree loads.** `runtime`, which `all` includes, and `runtime-engine` run
+  `build/scripts/tools/deploy_runtime.py` over a manifest the configure writes (`cmake/AfterNightRuntime.cmake`): the
+  run-time libraries of the imported targets the binaries link, what a target declares it loads besides (Crashpad's
+  handler, the Python standard library), the private RAW runtime through `deploy_raw_deps.py`'s checked walk, and on
+  Windows every library a binary imports from vcpkg's, OpenFITS's or OpenXISF's folders, read from the import tables.
+  An import that nothing holds fails the step, and only what changed is copied.
+- **Every suite is a CTest test.** `cmake/AfterNightTesting.cmake` registers each test executable from its record, run
+  through `build/scripts/tools/run_suite.py` with the labels `product`, `engine` and `slow`; "CTest (being introduced)"
+  in [TESTING.md](TESTING.md) says what the launcher does around a suite.
 - **The two builds are compared.** `build/scripts/tools/build_parity.py capture --cmake build/cmake/<preset>` reads a
   built tree's commands from its compile database and from Ninja, and its binaries; `compare --target <name>`
   holds a target to a Premake capture of the same configuration, a difference either repaired or recorded as intended.

@@ -24,6 +24,7 @@ import unittest
 
 REPO_ROOT = pathlib.Path(__file__).resolve().parents[3]
 MODULE = REPO_ROOT / 'cmake' / 'AfterNightRegistry.cmake'
+TESTING_MODULE = REPO_ROOT / 'cmake' / 'AfterNightTesting.cmake'
 CMAKE = os.environ.get('AFTERNIGHT_CMAKE') or shutil.which('cmake')
 NINJA = os.environ.get('AFTERNIGHT_NINJA') or shutil.which('ninja')
 
@@ -96,10 +97,10 @@ class RegistryCase(unittest.TestCase):
         self.registry.write_text(REGISTRY, encoding='utf-8')
         self.sources.write_text(SOURCES, encoding='utf-8')
 
-    def run_script(self, body, defines=None, environment=None, registry=None, sources=None):
+    def run_script(self, body, defines=None, environment=None, registry=None, sources=None, module=MODULE):
         """Runs `body` after including the module, under `cmake -P`; returns (exit code, output)."""
         script = self.root / 'case.cmake'
-        script.write_text('include("%s")\n%s\n' % (_quoted(MODULE), body), encoding='utf-8')
+        script.write_text('include("%s")\n%s\n' % (_quoted(module), body), encoding='utf-8')
         arguments = [CMAKE,
                      '-DAN_REGISTRY_FILE=%s' % _quoted(registry or self.registry),
                      '-DAN_ISOLATED_SOURCES_FILE=%s' % _quoted(sources or self.sources)]
@@ -276,6 +277,75 @@ class RepositoryTests(RegistryCase):
                                        sources=REPO_ROOT / 'build/scripts/tools/isolated_sources.txt')
         self.assertEqual(code, 0, output)
         self.assertRegex(output, r'lists=[1-9][0-9]*')
+
+
+SUITES = """\
+target Test_ProductSuite
+    workspace    tests
+    kind         console
+    class        engine
+    state        active
+    depends      -
+    sources      src/AfterNightTests
+    runner       product
+
+target Test_EngineSide
+    workspace    tests
+    kind         console
+    class        engine
+    state        active
+    depends      -
+    sources      src/AfterNightTests
+
+target Test_ProcessFramework
+    workspace    tests
+    kind         console
+    class        engine
+    state        active
+    depends      -
+    sources      src/AfterNightTests
+    runner       product
+"""
+
+
+class SuiteRegistrationTests(RegistryCase):
+    """cmake/AfterNightTesting.cmake: what a suite is labelled and how long it may run, from its record."""
+
+    def labels(self, name):
+        self.registry.write_text(SUITES, encoding='utf-8')
+        code, output = self.run_script('an_suite_labels(%s labels)\nan_suite_timeout(%s timeout)\n'
+                                       'message(STATUS "labels=[${labels}] timeout=${timeout}")' % (name, name),
+                                       module=TESTING_MODULE)
+        self.assertEqual(code, 0, output)
+        return output
+
+    def test_a_suite_the_product_runner_runs_is_labelled_product(self):
+        self.assertIn('labels=[product] timeout=600', self.labels('Test_ProductSuite'))
+
+    def test_every_other_suite_is_labelled_engine(self):
+        self.assertIn('labels=[engine] timeout=600', self.labels('Test_EngineSide'))
+
+    def test_a_slow_suite_is_labelled_slow_and_may_run_three_times_its_measured_run(self):
+        self.assertIn('labels=[product;slow] timeout=2760', self.labels('Test_ProcessFramework'))
+
+    def test_a_suite_with_no_record_is_refused(self):
+        self.registry.write_text(SUITES, encoding='utf-8')
+        self.assertRefused('an_suite_labels(Test_Nope labels)', 'Test_Nope is not declared in', module=TESTING_MODULE)
+
+    def test_the_repository_s_suites_are_labelled_as_the_runners_ran_them(self):
+        body = '\n'.join(('an_registry_names(names)', 'set(product 0)', 'set(engine 0)', 'foreach(name IN LISTS names)',
+                          '  an_registry_field(${name} state state)',
+                          '  if(name MATCHES "^Test_" AND state STREQUAL "active")',
+                          '    an_suite_labels(${name} labels)',
+                          '    if("product" IN_LIST labels)', '      math(EXPR product "${product} + 1")',
+                          '    else()', '      math(EXPR engine "${engine} + 1")', '    endif()', '  endif()',
+                          'endforeach()', 'message(STATUS "product=${product} engine=${engine}")'))
+        code, output = self.run_script(body, registry=REPO_ROOT / 'build/scripts/tools/consumer_targets.txt',
+                                       sources=REPO_ROOT / 'build/scripts/tools/isolated_sources.txt',
+                                       module=TESTING_MODULE)
+        self.assertEqual(code, 0, output)
+        # The 50 suites both runners list by name, and the 19 on the engine's side they ran by their glob alone.
+        self.assertIn('product=50 engine=19', output)
 
 
 @unittest.skipIf(CMAKE is None or NINJA is None, 'no cmake or ninja found; set AFTERNIGHT_CMAKE and AFTERNIGHT_NINJA')
