@@ -174,12 +174,19 @@ PATH_BASES = ('', 'src/AfterNightEngine/include/AfterNightEngine', 'src/AfterNig
               'src/AfterNightExtensionHost', 'src/AfterNightExtensionRuntimeBackend',
               'build/scripts/tools', 'build/scripts/msvc', 'build/scripts/linux', 'build/scripts',
               'build/premake', 'build/doxygen', 'docs/dev', GUIDES_DIR,
+              # The docking framework's headers, by the paths its build publishes them under and a consumer includes.
+              'kddockwidgets/src/fwd_headers',
               )
 # Where the identifier universe is read from: every C++ source in the tree, since a guide names the
 # engine and its consumers alike, and the scripts that define the build switches a guide names.
 UNIVERSE_CODE_ROOTS = ('src',)
 UNIVERSE_SCRIPT_ROOTS = ('build/premake', 'build/scripts')
 UNIVERSE_SCRIPT_SUFFIXES = ('.py', '.bat', '.sh', '.lua', '.ps1', '.txt', '.cmake')
+# The CMake build's definitions, whose functions, options and presets a guide names: its modules, every module's
+# CMakeLists.txt and the presets.
+UNIVERSE_CMAKE_ROOTS = ('cmake',)
+UNIVERSE_CMAKE_FILES = ('CMakeLists.txt', 'CMakePresets.json')
+CMAKE_DEFINITION = 'CMakeLists.txt'
 
 
 class Problem:
@@ -378,7 +385,7 @@ def guide_files(repo_root):
 
 
 def identifier_universe(repo_root):
-    """Every identifier spelled in the code of the tree's C++ sources and build scripts."""
+    """Every identifier spelled in the code of the tree's C++ sources, its build scripts and its CMake definitions."""
     names = set()
     for root in UNIVERSE_CODE_ROOTS:
         base = repo_root / root
@@ -387,6 +394,16 @@ def identifier_universe(repo_root):
         for path in base.rglob('*'):
             if path.suffix in SOURCE_SUFFIXES and path.is_file():
                 names.update(IDENTIFIER.findall(source_scan.strip_comments(read_text(path))))
+            elif path.name == CMAKE_DEFINITION and path.is_file():
+                names.update(IDENTIFIER.findall(read_text(path)))
+    for root in UNIVERSE_CMAKE_ROOTS:
+        base = repo_root / root
+        if base.is_dir():
+            for path in base.rglob('*.cmake'):
+                names.update(IDENTIFIER.findall(read_text(path)))
+    for name in UNIVERSE_CMAKE_FILES:
+        if (repo_root / name).is_file():
+            names.update(IDENTIFIER.findall(read_text(repo_root / name)))
     for root in UNIVERSE_SCRIPT_ROOTS:
         base = repo_root / root
         if not base.is_dir():

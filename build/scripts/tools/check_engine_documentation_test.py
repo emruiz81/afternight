@@ -240,6 +240,29 @@ class GuideRuleTests(TreeTest):
         self.assertEqual(len(problems), 1, problems)
         self.assertIn('AFTERNIGHT_GONE', problems[0])
 
+    def test_a_name_the_cmake_definitions_define_is_spelled_in_the_tree(self):
+        """The CMake build's functions and options, in cmake/ and in a module's CMakeLists.txt, as the Premake build's
+        switches in its definitions."""
+        write(self.root, 'cmake/AfterNightRuntime.cmake', 'function(an_runtime_files target)\nendfunction()\n')
+        write(self.root, 'src/AfterNightThing/CMakeLists.txt', 'an_thing_runtime(AfterNightThing)\n')
+        write(self.root, 'CMakeLists.txt', 'option(AFTERNIGHT_THING_OPTION "A thing" ON)\n')
+        write(self.root, documentation.GUIDES_DIR + '/ARCHITECTURE.md',
+              '# Architecture\n\n`an_runtime_files`, `an_thing_runtime`, `AFTERNIGHT_THING_OPTION=OFF` and '
+              '`an_gone_function`.\n')
+        problems = self.rules('guide-name')
+        self.assertEqual(len(problems), 1, problems)
+        self.assertIn('an_gone_function', problems[0])
+
+    def test_a_docking_framework_header_named_by_its_include_path_is_found(self):
+        """The docking framework's build publishes its headers from its source tree, by the paths a consumer includes
+        them by."""
+        write(self.root, 'kddockwidgets/src/fwd_headers/kddockwidgets/qtwidgets/views/View.h', '// A view.\n')
+        write(self.root, documentation.GUIDES_DIR + '/ARCHITECTURE.md',
+              '# Architecture\n\nInclude `kddockwidgets/qtwidgets/views/View.h`, not `kddockwidgets/qtwidgets/Gone.h`.\n')
+        problems = self.rules('guide-path')
+        self.assertEqual(len(problems), 1, problems)
+        self.assertIn('Gone.h', problems[0])
+
     def test_a_missing_index_is_found(self):
         (self.root / documentation.GUIDES_INDEX).unlink()
         self.assertEqual(len(self.rules('guide-index')), 1)

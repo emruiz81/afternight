@@ -25,3 +25,6 @@ endif()
 if(AN_TOOLCHAIN STREQUAL "msvc")
     target_compile_options(AfterNightExtensionProtocol PRIVATE /wd4251)
 endif()
+
+# On Linux the library is deployed into lib/ as well, its one run path, with the libraries it needs.
+an_runtime_files(AfterNightExtensionProtocol CLOSURE CLOSURE_COPY)

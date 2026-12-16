@@ -14,30 +14,56 @@ includes, and `runtime-engine` for the engine loop's targets alone. The manifest
      "libraries": [<a run-time library, deployed by its own name>],
      "files": [{"source": <a file>, "destination": <its path in the runnable tree>, "program": true, if it is one}],
      "trees": [{"source": <a folder>, "destination": <its path in the runnable tree>}],
+     "owned": [<a folder of the runnable tree the deployment replaces whole>],
+     "folders": [<a folder the deployment makes, which may stay empty>],
+     "required": [<a file or folder that must exist for the deployment to be made>],
      "search": [<the folders the dependencies' run-time libraries are found in>],
-     "raw": null | {"triplet": <the vcpkg triplet the tree links>}}
+     "raw": null | {"triplet": <the vcpkg triplet the tree links>},
+     "qt": null | {"deploy": <windeployqt>, "libraries": <Qt's folder of libraries>, "plugins": [<a plugin>]},
+     "closure": null | {"roots": [<a binary>], "copies": [<a binary>], "into": <a folder of the runnable tree>,
+                        "plugins": <a folder of the runnable tree>, "qt": <Qt's folder of libraries>},
+     "launcher": null | {"template": <a file>, "destination": <its name>, "program": <the program it starts>}}
 
 What it deploys, in order:
 
-1. With `raw`, the private RAW runtime, through deploy_raw_deps.py's own checked walk of that closure.
-2. Every file the manifest declares - the run-time libraries of the imported targets the binaries link, and what a
-   target states it loads (a tool it starts, an interpreter's library) - and every folder, mirrored: a file its source
-   no longer holds is removed from the copy, so a deployment never keeps what was dropped. A program, a tool a binary
-   starts, is deployed executable outside Windows whatever its installed copy's mode: Crashpad's handler is installed
-   without its execute bit on Linux.
-3. On Windows, the libraries the binaries import that nothing above deployed: each image's import table is read, and an
-   import is satisfied by a binary of the tree, by a declared file, by the RAW runtime, by the first search folder that
-   holds it - copied, and its own imports read in turn - or by the system. An import none of them holds fails the
-   step, naming the image that imports it. A library loaded on demand (a delay-load import) may be absent. The Visual
-   C++ runtime is never taken from a search folder: it is the toolset's to deploy, never a dependency's private copy.
+1. On Linux, nothing while a process of the runnable tree runs: a library replaced under a live process is the one it
+   faults in next. A process is the tree's when its executable is there, deleted or not.
+2. With `raw`, the private RAW runtime, through deploy_raw_deps.py's own checked walk of that closure.
+3. Every file the manifest declares - the run-time libraries of the imported targets the binaries link, and what a
+   target states it loads (a tool it starts, an interpreter's library and modules) - and every folder's files, a folder
+   named twice merged, the later one winning a name both hold, and a placeholder (`.gitkeep`) never deployed. A program,
+   a tool a binary starts, is deployed executable outside Windows whatever its installed copy's mode: Crashpad's handler
+   is installed without its execute bit on Linux. A link in a folder is deployed as the same link outside Windows.
+4. On Windows, the libraries the binaries import that nothing above deployed: each image's import table is read, and an
+   import is satisfied by a binary of the tree, by a declared file, by the RAW runtime, by Qt, by the first search
+   folder that holds it - copied, and its own imports read in turn - or by the system. An import none of them holds
+   fails the step, naming the image that imports it. A library loaded on demand (a delay-load import) may be absent. The
+   Visual C++ runtime is never taken from a search folder: it is the toolset's to deploy, never a dependency's private
+   copy.
+5. With `qt` (Windows), Qt itself, by Qt's own tool: windeployqt runs once over every binary at the top of the tree that
+   imports a library of Qt's folder, without translations and with the plugins `qt` names, and every Qt library a
+   binary imports must be in the tree afterwards. A Qt library a target declares is left to it: Qt's package declares
+   every module a target links, and windeployqt deploys what the binaries import (and the plugins, the graphics
+   libraries and the redistributable it decides on from the environment it runs in, the build's).
+6. With `closure` (Linux), the libraries the loader resolves for its roots, for every file below its `plugins` folder
+   and for every file of its `into` folder, copied into that folder once by name - a Qt library from the build's Qt,
+   which is searched first, and never the C runtime's own libraries the system carries; and each of its `copies`
+   copied there by name too.
+7. With `launcher` (Linux), the launcher written from its template, `@AFTERNIGHT_PROGRAM@` read as the program it
+   starts, executable.
+8. Every folder `folders` names, made; and in every folder `owned` names, whatever the deployment did not put there and
+   is not a binary of the tree or a binary's symbols, removed - a package a source no longer holds, a library an
+   earlier deployment needed. A folder no deployment owns is never swept: the engine loop's deployment and the whole
+   tree's write the same runnable tree, and the whole tree's owns the folders both write.
 
 Every source is checked, and every import resolved, before anything is copied; a file is copied only when it is
-missing or differs from its source in size or time, or is a program that cannot be run. Linux has no import walk here:
-its suites find the system's and the distribution's libraries where they are installed.
+missing or differs from its source in size or time, or is a program that cannot be run, and a copy that fails fails the
+step, naming the file.
 
-Exits 0 when deployed, 1 when a source is missing, an import cannot be satisfied or the manifest cannot be read.
+Exits 0 when deployed, 1 when a source is missing, an import cannot be satisfied, a copy fails, a process of the tree
+runs or the manifest cannot be read.
 
-Tests: build/scripts/tools/deploy_runtime_test.py
+Tests: build/scripts/tools/deploy_runtime_test.py, build/scripts/tools/linux_deploy_guard_test.py
 """
 
 from __future__ import annotations
@@ -48,6 +74,7 @@ import json
 import os
 import pathlib
 import shutil
+import subprocess
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -61,6 +88,20 @@ IMAGE_SUFFIXES = ('.dll', '.exe', '.pyd')
 
 # The Visual C++ runtime's libraries, which only the toolset's own redistributable provides.
 VISUAL_CPP_RUNTIME = ('msvcp140', 'vcruntime140', 'concrt140', 'vccorlib140')
+
+# The libraries of the C runtime every Linux system carries, which a deployment never copies: the loader's own
+# companions, by the start of their names.
+LINUX_SYSTEM_LIBRARIES = ('libc.so', 'libpthread.so', 'libdl.so', 'librt.so', 'libm.so', 'libresolv.so', 'libgcc_s.so',
+                          'libcrypt.so')
+
+# A placeholder that keeps an empty folder in the repository, and nothing a deployment carries.
+PLACEHOLDER = '.gitkeep'
+
+# The symbol files a binary of the tree may have beside it.
+SYMBOL_SUFFIXES = ('.pdb', '.debug')
+
+# The name in a launcher's template that is the program it starts.
+LAUNCHER_PROGRAM = '@AFTERNIGHT_PROGRAM@'
 
 Result = collections.namedtuple('Result', 'copied removed unchanged planned')
 
@@ -83,15 +124,65 @@ def _raw_deployer(configuration, destination, triplet):
                                   general_triplet=triplet)
 
 
+def run_windeployqt(command):
+    """Runs Qt's deployment tool; returns its exit status and what it printed."""
+    try:
+        completed = subprocess.run(command, capture_output=True, text=True, check=False)
+    except OSError as error:
+        return 1, str(error)
+    return completed.returncode, completed.stdout + completed.stderr
+
+
+def ldd_needed(path, library_path):
+    """The libraries the loader resolves for one file, as `ldd` prints them: every one it found a file for.
+
+    @param path the binary.
+    @param library_path the folder searched first, as LD_LIBRARY_PATH: the build's Qt.
+    @return the resolved files, absolute.
+    """
+    environment = dict(os.environ)
+    environment['LD_LIBRARY_PATH'] = library_path + (':' + environment['LD_LIBRARY_PATH']
+                                                     if environment.get('LD_LIBRARY_PATH') else '')
+    completed = subprocess.run(['ldd', str(path)], capture_output=True, text=True, env=environment, check=False)
+    resolved = []
+    for line in completed.stdout.splitlines():
+        fields = line.split()
+        if len(fields) >= 3 and fields[1] == '=>' and fields[2].startswith('/'):
+            resolved.append(fields[2])
+    return resolved
+
+
+def linux_processes(proc='/proc'):
+    """Every process this host runs, with the executable it was started from, as (pid, path)."""
+    found = []
+    try:
+        entries = os.listdir(proc)
+    except OSError:
+        return found
+    for entry in entries:
+        if not entry.isdigit():
+            continue
+        try:
+            found.append((int(entry), os.readlink(os.path.join(proc, entry, 'exe'))))
+        except OSError:
+            continue
+    return found
+
+
 # The execute bits a program is deployed with, for whoever may read it.
 EXECUTE = 0o111
+
+
+def _runnable(path):
+    """Whether a file can be run by whoever may read it; on Windows, where no mode says so, always."""
+    return os.name == 'nt' or path.stat().st_mode & EXECUTE == EXECUTE
 
 
 def _changed(source, target, program=False):
     if not target.is_file():
         return True
     left, right = source.stat(), target.stat()
-    if program and right.st_mode & EXECUTE != EXECUTE:
+    if program and not _runnable(target):
         return True
     return left.st_size != right.st_size or int(left.st_mtime) != int(right.st_mtime)
 
@@ -112,6 +203,15 @@ def _imports(path):
         raise DeployError('%s cannot be read as an x64 image: %s' % (path, error)) from error
 
 
+def _key(path):
+    return os.path.normcase(os.path.abspath(path))
+
+
+def _inside(path, folder):
+    path, folder = _key(path), _key(folder)
+    return path == folder or path.startswith(folder.rstrip(os.sep) + os.sep)
+
+
 def read_manifest(path):
     try:
         with open(path, encoding='utf-8') as handle:
@@ -124,14 +224,85 @@ def read_manifest(path):
     return manifest
 
 
-def deploy(manifest, system_library=None, raw_deployer=None):
+def refuse_while_the_tree_runs(destination, processes):
+    running = []
+    for pid, executable in processes():
+        if executable.endswith(' (deleted)'):
+            executable = executable[:-len(' (deleted)')]
+        if _inside(executable, destination):
+            running.append('%s (%d)' % (executable, pid))
+    if running:
+        raise DeployError('refusing to deploy into %s while a process of it runs - its libraries would be replaced under '
+                          'it: %s; close it first' % (destination, ', '.join(sorted(running))))
+
+
+def _tree_files(source):
+    """The files and links of one folder, as {path in the folder: file}, a placeholder left out."""
+    found = {}
+    for base, directories, names in os.walk(source):
+        directories.sort()
+        for name in list(directories):
+            path = pathlib.Path(base) / name
+            if path.is_symlink():
+                directories.remove(name)
+                found[str(path.relative_to(source))] = path
+        for name in sorted(names):
+            if name == PLACEHOLDER:
+                continue
+            path = pathlib.Path(base) / name
+            found[str(path.relative_to(source))] = path
+    return found
+
+
+def _copy(source, target, windows, program=False, link=False):
+    """Copies one file - with `link`, outside Windows, a link is reproduced as one instead - and returns whether
+    anything was written."""
+    if link and not windows and source.is_symlink():
+        link = os.readlink(source)
+        if target.is_symlink() and os.readlink(target) == link:
+            return False
+        try:
+            target.parent.mkdir(parents=True, exist_ok=True)
+            if target.is_symlink() or target.is_file():
+                target.unlink()
+            os.symlink(link, target)
+        except OSError as error:
+            raise DeployError('%s could not be linked as %s: %s' % (target, link, error)) from error
+        return True
+    program = program and not windows
+    if not _changed(source, target, program):
+        return False
+    try:
+        target.parent.mkdir(parents=True, exist_ok=True)
+        # The file itself, never into a folder of its name.
+        shutil.copyfile(source, target)
+        shutil.copystat(source, target)
+        if program:
+            _make_executable(target)
+    except OSError as error:
+        raise DeployError('%s could not be copied to %s: %s' % (source, target, error)) from error
+    return True
+
+
+def deploy(manifest, system_library=None, raw_deployer=None, run_qt=None, needed=None, processes=None):
     """Deploys one manifest; returns what was copied and removed. Raises DeployError before copying anything when a
-    source is missing or an import cannot be satisfied (the RAW runtime's own step aside, which checks its closure
-    before it copies)."""
+    process of the tree runs, a source is missing or an import cannot be satisfied (the RAW runtime's own step aside,
+    which checks its closure before it copies), and when a copy fails."""
     destination = pathlib.Path(manifest['destination'])
     windows = manifest.get('system') == 'windows'
     system_library = system_library or windows_system_library
     raw_deployer = raw_deployer or _raw_deployer
+    run_qt = run_qt or run_windeployqt
+    needed = needed or ldd_needed
+    processes = processes or linux_processes
+
+    if not windows:
+        refuse_while_the_tree_runs(destination, processes)
+
+    qt = manifest.get('qt') if windows else None
+    qt_folder = _key(qt['libraries']) if qt else None
+    qt_names = ({entry.lower(): entry for entry in os.listdir(qt['libraries'])}
+                if qt and os.path.isdir(qt['libraries']) else {})
 
     problems = []
     binaries = [pathlib.Path(path) for path in manifest.get('binaries', []) if path]
@@ -144,10 +315,12 @@ def deploy(manifest, system_library=None, raw_deployer=None):
         # A library the tree builds is where it is deployed already, and is a binary of the tree whether or not a record
         # of the registry made it: a third-party project built in the tree writes its library there too, and only the
         # run-time list of a target that links it names it.
-        if os.path.normcase(os.path.abspath(source.parent)) == os.path.normcase(os.path.abspath(destination)):
-            if os.path.normcase(os.path.abspath(source)) not in {os.path.normcase(os.path.abspath(binary))
-                                                                for binary in binaries}:
+        if _key(source.parent) == _key(destination):
+            if _key(source) not in {_key(binary) for binary in binaries}:
                 binaries.append(source)
+            continue
+        # Qt's own libraries are its deployment tool's.
+        if qt_folder and _key(source.parent) == qt_folder:
             continue
         if not source.is_file():
             problems.append('%s does not exist; the dependency steps install it' % source)
@@ -164,12 +337,22 @@ def deploy(manifest, system_library=None, raw_deployer=None):
     for binary in binaries:
         if not binary.is_file():
             problems.append('%s is not built; build the tree before deploying it' % binary)
-    trees = []
+    trees = collections.OrderedDict()
     for entry in manifest.get('trees', []):
         source = pathlib.Path(entry['source'])
         if not source.is_dir():
             problems.append('the folder %s does not exist; the dependency steps install it' % source)
-        trees.append((source, destination / entry['destination']))
+            continue
+        for relative, path in _tree_files(source).items():
+            target = destination / entry['destination'] / relative
+            trees.pop(_key(target), None)
+            trees[_key(target)] = (path, target)
+    for required in manifest.get('required', []):
+        if not os.path.exists(required):
+            problems.append('%s does not exist; the dependency steps install it' % required)
+    launcher = manifest.get('launcher') if not windows else None
+    if launcher and not os.path.isfile(launcher['template']):
+        problems.append('the launcher\'s template %s does not exist' % launcher['template'])
     if problems:
         raise DeployError('\n'.join(problems))
 
@@ -188,6 +371,7 @@ def deploy(manifest, system_library=None, raw_deployer=None):
                 searched.setdefault(entry.lower(), pathlib.Path(folder) / entry)
 
     copies = list(files)
+    qt_images, qt_imports = [], set()
     if windows:
         pending = collections.deque(path for path in binaries if _image(path))
         pending.extend(source for source, _target, _program in files if _image(source))
@@ -204,6 +388,11 @@ def deploy(manifest, system_library=None, raw_deployer=None):
                     if provided[name] not in binaries and _image(provided[name]):
                         pending.append(provided[name])
                     continue
+                if name in qt_names:
+                    qt_imports.add(qt_names[name])
+                    if image in binaries and _key(image.parent) == _key(destination) and image not in qt_images:
+                        qt_images.append(image)
+                    continue
                 if name in searched and not name.startswith(VISUAL_CPP_RUNTIME):
                     provided[name] = searched[name]
                     copies.append((searched[name], destination / searched[name].name, False))
@@ -217,40 +406,106 @@ def deploy(manifest, system_library=None, raw_deployer=None):
             raise DeployError('\n'.join(problems))
 
     copied, removed, unchanged = [], [], 0
-    for source, target, program in copies:
-        program = program and not windows
-        if _changed(source, target, program):
-            target.parent.mkdir(parents=True, exist_ok=True)
-            shutil.copy2(source, target)
-            if program:
-                _make_executable(target)
+    planned = set()
+    for source, target, program, link in ([entry + (False,) for entry in copies]
+                                          + [(path, target, False, True) for path, target in trees.values()]):
+        # A file two declarations name is the first one's.
+        if _key(target) in planned:
+            continue
+        planned.add(_key(target))
+        if _copy(source, target, windows, program, link):
             copied.append(str(target))
         else:
             unchanged += 1
-    for source, target in trees:
-        kept = set()
-        for path in sorted(source.rglob('*')):
-            relative = path.relative_to(source)
-            kept.add(os.path.normcase(str(relative)))
-            if path.is_dir():
-                continue
-            copy = target / relative
-            if _changed(path, copy):
-                copy.parent.mkdir(parents=True, exist_ok=True)
-                shutil.copy2(path, copy)
-                copied.append(str(copy))
+
+    if qt_images:
+        command = [qt['deploy'], '--no-translations']
+        if qt.get('plugins'):
+            command += ['--include-plugins', ','.join(qt['plugins'])]
+        command += [str(image) for image in qt_images]
+        code, output = run_qt(command)
+        if code != 0:
+            raise DeployError('windeployqt failed (exit %d) deploying Qt for %s:\n%s'
+                              % (code, ', '.join(image.name for image in qt_images), output.strip()))
+        absent = sorted(name for name in qt_imports if not (destination / name).is_file())
+        if absent:
+            raise DeployError('windeployqt did not deploy %s, which the binaries import' % ', '.join(absent))
+
+    closure = manifest.get('closure') if not windows else None
+    if closure:
+        into = destination / closure.get('into', 'lib')
+        library_path = closure.get('qt', '')
+        built = {_key(binary) for binary in binaries}
+        # What the folder holds: what this deployment put there and what the tree built there. A file an earlier
+        # deployment left is neither, and is swept below unless the closure needs it again.
+        held = {path.name: path for path in (sorted(into.iterdir()) if into.is_dir() else [])
+                if path.is_file() and (_key(path) in planned or _key(path) in built)}
+        plugins = destination / closure['plugins'] if closure.get('plugins') else None
+        roots = [pathlib.Path(path) for path in closure.get('roots', [])]
+        if plugins and plugins.is_dir():
+            roots += sorted(path for path in plugins.rglob('*') if path.is_file() and _key(path) in planned)
+        found = collections.OrderedDict()
+        for copy in closure.get('copies', []):
+            if pathlib.Path(copy).name not in held:
+                found.setdefault(pathlib.Path(copy).name, pathlib.Path(copy))
+
+        # Every root, then what the folder holds, then each library found, read once: what the loader resolves for
+        # one of them that the folder does not hold yet is found for it.
+        queue = roots + list(held.values()) + list(found.values())
+        for path in queue:
+            for library in needed(str(path), library_path):
+                name = os.path.basename(library)
+                if name.startswith(LINUX_SYSTEM_LIBRARIES) or name in held or name in found:
+                    continue
+                preferred = pathlib.Path(library_path) / name if library_path else None
+                source = preferred if 'Qt6' in name and preferred and preferred.is_file() else pathlib.Path(library)
+                found[name] = source
+                queue.append(source)
+        for name, source in found.items():
+            target = into / name
+            planned.add(_key(target))
+            if _copy(source, target, windows):
+                copied.append(str(target))
             else:
                 unchanged += 1
-        if target.is_dir():
-            for path in sorted(target.rglob('*'), key=lambda item: len(item.parts), reverse=True):
-                if os.path.normcase(str(path.relative_to(target))) in kept:
-                    continue
-                if path.is_dir():
-                    if not any(path.iterdir()):
-                        path.rmdir()
-                else:
-                    path.unlink()
-                    removed.append(str(path))
+
+    if launcher:
+        target = destination / launcher['destination']
+        with open(launcher['template'], encoding='utf-8', newline='') as handle:
+            text = handle.read().replace(LAUNCHER_PROGRAM, launcher['program'])
+        planned.add(_key(target))
+        current = target.read_text(encoding='utf-8', newline='') if target.is_file() else None
+        if current != text or not _runnable(target):
+            try:
+                with open(target, 'w', encoding='utf-8', newline='') as handle:
+                    handle.write(text)
+                _make_executable(target)
+            except OSError as error:
+                raise DeployError('the launcher %s could not be written: %s' % (target, error)) from error
+            copied.append(str(target))
+        else:
+            unchanged += 1
+
+    for folder in manifest.get('folders', []):
+        (destination / folder).mkdir(parents=True, exist_ok=True)
+
+    kept = set(planned)
+    for binary in binaries:
+        kept.add(_key(binary))
+        for suffix in SYMBOL_SUFFIXES:
+            kept.add(_key(str(binary) + suffix))
+            kept.add(_key(binary.with_suffix(suffix)))
+    for folder in manifest.get('owned', []):
+        root = destination / folder
+        if not root.is_dir():
+            continue
+        for path in sorted(root.rglob('*'), key=lambda item: len(item.parts), reverse=True):
+            if path.is_dir() and not path.is_symlink():
+                if not any(path.iterdir()):
+                    path.rmdir()
+            elif _key(path) not in kept:
+                path.unlink()
+                removed.append(str(path))
     return Result(copied, removed, unchanged, [(source, target) for source, target, _program in copies])
 
 

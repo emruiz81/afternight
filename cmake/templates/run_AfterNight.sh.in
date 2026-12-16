@@ -1,0 +1,70 @@
+#!/bin/bash
+# Launcher for AfterNight – registers the .desktop file and icon into the
+# user's local XDG directories so that Wayland compositors can look up the
+# correct icon via the XDG icon theme, then starts the application.
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+
+ensure_utf8_ctype() {
+    local charmap normalized candidate candidate_normalized utf8_locale=""
+    charmap="$(locale charmap 2>/dev/null || true)"
+    normalized="${charmap//[-_]/}"
+    if [[ "${normalized^^}" == "UTF8" ]]; then
+        return
+    fi
+
+    while IFS= read -r candidate; do
+        candidate_normalized="${candidate//[-_.]/}"
+        if [[ "${candidate_normalized^^}" == *"UTF8"* ]]; then
+            utf8_locale="$candidate"
+            break
+        fi
+    done < <(locale -a 2>/dev/null || true)
+
+    if [[ -z "$utf8_locale" ]]; then
+        echo "No UTF-8 locale is installed; AfterNight requires a UTF-8 character environment." >&2
+        exit 1
+    fi
+
+    unset LC_ALL
+    export LC_CTYPE="$utf8_locale"
+}
+
+ensure_utf8_ctype
+
+# Register desktop entry and icon sizes for Wayland app_id → icon resolution
+XDG_DATA="${HOME}/.local/share"
+DESKTOP_DIR="${XDG_DATA}/applications"
+ICON_BASE="${XDG_DATA}/icons/hicolor"
+
+mkdir -p "${DESKTOP_DIR}" \
+         "${ICON_BASE}/128x128/apps" \
+         "${ICON_BASE}/256x256/apps" \
+         "${ICON_BASE}/512x512/apps"
+
+# Install the desktop file (override Exec to use the absolute launcher path)
+if [ -f "${SCRIPT_DIR}/AfterNight.desktop" ]; then
+    sed "s|^Exec=.*|Exec=${SCRIPT_DIR}/run_AfterNight.sh|" \
+        "${SCRIPT_DIR}/AfterNight.desktop" > "${DESKTOP_DIR}/AfterNight.desktop"
+fi
+
+# Install icon sizes
+for size in 128 256 512; do
+    src="${SCRIPT_DIR}/icons/afternight_icon_${size}x${size}_blue.png"
+    if [ -f "${src}" ]; then
+        cp -f "${src}" "${ICON_BASE}/${size}x${size}/apps/AfterNight.png"
+    fi
+done
+
+# Refresh caches if tools are available
+if command -v gtk-update-icon-cache &>/dev/null; then
+    gtk-update-icon-cache -f -t "${ICON_BASE}" 2>/dev/null || true
+fi
+if command -v update-desktop-database &>/dev/null; then
+    update-desktop-database "${DESKTOP_DIR}" 2>/dev/null || true
+fi
+
+export LD_LIBRARY_PATH="${SCRIPT_DIR}:${SCRIPT_DIR}/lib:${LD_LIBRARY_PATH:-}"
+export QT_PLUGIN_PATH="${SCRIPT_DIR}/plugins"
+export QT_QPA_PLATFORMTHEME="${QT_QPA_PLATFORMTHEME:-xdgdesktopportal}"
+exec "${SCRIPT_DIR}/@AFTERNIGHT_PROGRAM@" "$@"

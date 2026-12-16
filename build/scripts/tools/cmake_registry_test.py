@@ -505,11 +505,8 @@ class ChecksRegistrationTests(RegistryCase):
         command, properties = checks['checks.check_deployed_runtimes']
         self.assertEqual(command[-2:], ['--binaries', _quoted(self.runnable)])
         self.assertNotIn('checks.check_budgets', checks)
-        # A tree's deployment does not carry all its binaries load yet, which the deployment check refuses; it is
-        # registered, and held off until the deployment does. No other check is.
-        self.assertIs(properties.get('DISABLED'), True)
-        self.assertEqual([name for name, (_command, properties) in checks.items() if properties.get('DISABLED')],
-                         ['checks.check_deployed_runtimes'])
+        # A tree's deployment carries all its binaries load, the Visual C++ runtime among them, so no check is held off.
+        self.assertEqual([name for name, (_command, properties) in checks.items() if properties.get('DISABLED')], [])
 
     def test_the_checks_are_the_light_ones_of_the_common_list_with_its_arguments(self):
         """docs/dev/LOCAL_VALIDATION.md's common list is the checks: each line one test with the arguments the line
@@ -543,19 +540,36 @@ class ChecksRegistrationTests(RegistryCase):
 class RuntimeManifestTests(RegistryCase):
     """cmake/AfterNightRuntime.cmake: the manifest a deployment target hands build/scripts/tools/deploy_runtime.py."""
 
-    def manifest(self, declarations):
+    def configure_manifest(self, declarations, system=None, configuration='Release', product=False, defines=()):
+        """Configures a scratch project whose one target, Tool, makes the declarations; returns (exit code, output,
+        the manifest of its deployment or None). `system` configures it as another system's (no language is enabled,
+        so no compiler is looked for). Configured as Linux's, Tool is a program built elsewhere, whose file a
+        declaration can name; otherwise it builds nothing (Windows' run-time libraries of an imported program are not
+        asked of a project with no language)."""
         project = self.root / 'project'
-        project.mkdir()
+        project.mkdir(exist_ok=True)
+        tool = 'add_custom_target(Tool)\n'
+        if system == 'Linux':
+            tool = ('add_executable(Tool IMPORTED GLOBAL)\nset_target_properties(Tool PROPERTIES IMPORTED_LOCATION '
+                    '"/built/Tool")\n')
         (project / 'CMakeLists.txt').write_text(
-            'cmake_minimum_required(VERSION 3.27)\nproject(Scratch LANGUAGES NONE)\ninclude("%s")\n'
-            'add_custom_target(Tool)\n%s\nan_runtime_target(deployment TARGETS Tool)\n'
-            % (_quoted(RUNTIME_MODULE), declarations), encoding='utf-8')
+            'cmake_minimum_required(VERSION 3.27)\nproject(Scratch LANGUAGES NONE)\ninclude("%s")\n%s%s\n'
+            'an_runtime_target(deployment %sTARGETS Tool)\n'
+            % (_quoted(RUNTIME_MODULE), tool, declarations, 'PRODUCT ' if product else ''), encoding='utf-8')
         build = self.root / 'build'
-        code, output = configure(project, build, 'AN_PYTHON=%s' % _quoted(sys.executable),
-                                 'AN_RUNNABLE_DIRECTORY=%s' % _quoted(self.root / 'bin'), 'CMAKE_BUILD_TYPE=Release',
-                                 'AN_VCPKG_TRIPLET=x64-scratch')
+        shutil.rmtree(build, True)
+        arguments = ['AN_PYTHON=%s' % _quoted(sys.executable), 'AN_RUNNABLE_DIRECTORY=/runnable',
+                     'CMAKE_BUILD_TYPE=%s' % configuration, 'AN_VCPKG_TRIPLET=x64-scratch'] + list(defines)
+        if system:
+            arguments.append('CMAKE_SYSTEM_NAME=%s' % system)
+        code, output = configure(project, build, *arguments)
+        manifest = build / 'runtime' / 'deployment.json'
+        return code, output, json.loads(manifest.read_text(encoding='utf-8')) if code == 0 else None
+
+    def manifest(self, declarations, **options):
+        code, output, manifest = self.configure_manifest(declarations, **options)
         self.assertEqual(code, 0, output)
-        return json.loads((build / 'runtime' / 'deployment.json').read_text(encoding='utf-8'))
+        return manifest
 
     def test_a_program_is_declared_as_one_and_a_file_is_not(self):
         """A program a binary starts is deployed executable, which an installed copy need not be (Crashpad's handler
@@ -564,6 +578,76 @@ class RuntimeManifestTests(RegistryCase):
         self.assertEqual(manifest['files'], [{'source': '/deps/data.zip', 'destination': 'data.zip'},
                                              {'source': '/deps/tools/handler', 'destination': 'handler',
                                               'program': True}])
+
+    def test_a_file_is_deployed_by_the_name_as_gives_it_and_as_names_one_file(self):
+        """The application's desktop entry is deployed by the program's name, AfterNight_d's in Debug."""
+        manifest = self.manifest('an_runtime_files(Tool FILES /deps/entry.desktop AS "$<TARGET_FILE_NAME:Tool>.desktop")',
+                                 system='Linux')
+        self.assertEqual(manifest['files'], [{'source': '/deps/entry.desktop', 'destination': 'Tool.desktop'}])
+        code, output, _manifest = self.configure_manifest('an_runtime_files(Tool FILES /deps/a /deps/b AS one)')
+        self.assertNotEqual(code, 0)
+        self.assertIn('AS names one file', output)
+
+    def test_owned_made_and_required_folders_reach_the_manifest_once(self):
+        manifest = self.manifest(
+            'an_runtime_files(Tool TREE /deps/packages PythonLib/Lib/site-packages /deps/sdk PythonLib/Lib/site-packages '
+            'OWN PythonLib FOLDER accessiblebridge REQUIRE /deps/packages/PySide6)\n'
+            'an_runtime_files(Tool OWN PythonLib)')
+        self.assertEqual(manifest['trees'], [{'source': '/deps/packages', 'destination': 'PythonLib/Lib/site-packages'},
+                                             {'source': '/deps/sdk', 'destination': 'PythonLib/Lib/site-packages'}])
+        self.assertEqual(manifest['owned'], ['PythonLib'])
+        self.assertEqual(manifest['folders'], ['accessiblebridge'])
+        self.assertEqual(manifest['required'], ['/deps/packages/PySide6'])
+
+    def test_a_declaration_two_targets_make_is_written_once(self):
+        """Every target that embeds the bundled Python declares its runtime; the deployment walks each folder once."""
+        manifest = self.manifest('an_runtime_files(Tool FILES /deps/data.zip TREE /deps/lib PythonLib/lib)\n'
+                                 'an_runtime_files(Tool FILES /deps/data.zip TREE /deps/lib PythonLib/lib)')
+        self.assertEqual(manifest['files'], [{'source': '/deps/data.zip', 'destination': 'data.zip'}])
+        self.assertEqual(manifest['trees'], [{'source': '/deps/lib', 'destination': 'PythonLib/lib'}])
+
+    def test_the_closure_and_the_launcher_are_linux_ones(self):
+        declarations = ('an_runtime_files(Tool PROGRAMS /deps/tools/handler CLOSURE CLOSURE_COPY)\n'
+                        'an_runtime_launcher(Tool TEMPLATE /templates/run.sh.in DESTINATION "run_$<TARGET_FILE_NAME:Tool>.sh")')
+        manifest = self.manifest(declarations, system='Linux')
+        self.assertEqual(manifest['closure']['roots'], ['/runnable/handler', '/built/Tool'])
+        self.assertEqual(manifest['closure']['copies'], ['/built/Tool'])
+        self.assertEqual((manifest['closure']['into'], manifest['closure']['plugins']), ('lib', 'plugins'))
+        self.assertEqual(manifest['launcher'], {'template': '/templates/run.sh.in', 'destination': 'run_Tool.sh',
+                                                'program': 'Tool'})
+        manifest = self.manifest(declarations, system='Windows')
+        self.assertIsNone(manifest['closure'])
+        self.assertIsNone(manifest['launcher'])
+
+    def test_the_product_carries_the_visual_cpp_runtime_of_its_configuration_and_its_empty_folder(self):
+        redistributable = self.root / 'redist'
+        (redistributable / 'x64' / 'Microsoft.VC145.CRT').mkdir(parents=True)
+        define = 'AN_VISUAL_CPP_REDIST=%s' % _quoted(redistributable)
+        release = self.manifest('', system='Windows', product=True, defines=[define])
+        self.assertEqual([entry['destination'] for entry in release['files']],
+                         ['vcruntime140.dll', 'vcruntime140_1.dll', 'msvcp140.dll', 'msvcp140_1.dll', 'msvcp140_2.dll',
+                          'msvcp140_atomic_wait.dll'])
+        self.assertTrue(all(entry['source'].startswith(_quoted(redistributable / 'x64' / 'Microsoft.VC145.CRT'))
+                            for entry in release['files']))
+        self.assertEqual(release['folders'], ['accessiblebridge'])
+        debug = self.manifest('', system='Windows', product=True, configuration='Debug', defines=[define])
+        self.assertEqual([entry['destination'] for entry in debug['files']],
+                         ['vcruntime140.dll', 'vcruntime140_1.dll', 'msvcp140.dll'])
+        self.assertEqual(self.manifest('', system='Windows', defines=[define])['files'], [])
+
+    def test_a_product_without_the_redistributable_runtime_is_refused(self):
+        code, output, _manifest = self.configure_manifest('', system='Windows', product=True,
+                                                          defines=['AN_VISUAL_CPP_REDIST=%s' % _quoted(self.root)])
+        self.assertNotEqual(code, 0)
+        self.assertIn('Visual C++ runtime', output)
+
+    def test_a_third_party_library_the_tree_builds_is_a_binary_of_the_product(self):
+        declarations = ('add_library(Docking SHARED IMPORTED GLOBAL)\n'
+                        'set_target_properties(Docking PROPERTIES IMPORTED_LOCATION /built/lib/libdocking.so.4 '
+                        'IMPORTED_SONAME libdocking.so.4)\nan_runtime_third_party(Docking)')
+        manifest = self.manifest(declarations, system='Linux', product=True)
+        self.assertIn('/built/lib/libdocking.so.4', manifest['binaries'])
+        self.assertNotIn('/built/lib/libdocking.so.4', self.manifest(declarations, system='Linux')['binaries'])
 
 
 if __name__ == '__main__':

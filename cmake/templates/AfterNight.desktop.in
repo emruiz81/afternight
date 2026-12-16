@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=@AFTERNIGHT_PROGRAM@
+Comment=Astrophotography processing tool
+Exec=./run_@AFTERNIGHT_PROGRAM@.sh
+Icon=@AFTERNIGHT_PROGRAM@
+Categories=Graphics;Photography;Science;
+Terminal=false
+StartupWMClass=@AFTERNIGHT_PROGRAM@
+StartupNotify=true

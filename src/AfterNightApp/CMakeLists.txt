@@ -52,3 +52,28 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
     target_compile_options(AfterNightApp PRIVATE -fPIC)
     target_link_options(AfterNightApp PRIVATE "LINKER:-z,noexecstack")
 endif()
+
+# What the application loads besides its libraries: the bundled extensions, which the deployment replaces whole, so a
+# package the checkout no longer holds is not offered. On Linux, the libraries the program needs go into lib/ (its run
+# path's second folder), and beside it are its launcher, which registers the desktop entry and the icons for the
+# compositor's icon lookup and starts it, the desktop entry by the program's name and its icons. The desktop entry is
+# the installer's own, which the Linux package carries too; a checkout without it is given a minimal one from
+# cmake/templates.
+an_runtime_files(AfterNightApp TREE "${CMAKE_SOURCE_DIR}/extensions" extensions OWN extensions CLOSURE)
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+    an_registry_binary_name(AfterNightApp "${CMAKE_BUILD_TYPE}" AFTERNIGHT_PROGRAM)
+    set(_an_desktop "${CMAKE_SOURCE_DIR}/installer/AfterNight.desktop")
+    if(NOT EXISTS "${_an_desktop}")
+        set(_an_desktop "${CMAKE_BINARY_DIR}/runtime/${AFTERNIGHT_PROGRAM}.desktop")
+        configure_file("${CMAKE_SOURCE_DIR}/cmake/templates/AfterNight.desktop.in" "${_an_desktop}" @ONLY)
+    endif()
+    an_runtime_files(AfterNightApp FILES "${_an_desktop}" AS "${AFTERNIGHT_PROGRAM}.desktop")
+    unset(_an_desktop)
+    unset(AFTERNIGHT_PROGRAM)
+    an_runtime_files(AfterNightApp DESTINATION icons
+                     FILES "${CMAKE_SOURCE_DIR}/icons/afternight_icon_128x128_blue.png"
+                           "${CMAKE_SOURCE_DIR}/icons/afternight_icon_256x256_blue.png"
+                           "${CMAKE_SOURCE_DIR}/icons/afternight_icon_512x512_blue.png")
+    an_runtime_launcher(AfterNightApp TEMPLATE "${CMAKE_SOURCE_DIR}/cmake/templates/run_AfterNight.sh.in"
+                        DESTINATION "run_$<TARGET_FILE_NAME:AfterNightApp>.sh")
+endif()

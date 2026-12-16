@@ -27,8 +27,9 @@ Premake5 generates the native projects of the build of record. `tools/` holds th
 (`CMakeLists.txt`, `CMakePresets.json`, `cmake/`, a `CMakeLists.txt` beside each module) is being written beside
 it and so far makes the platform library, the engine's side - the engine, its adapters, the benchmark layer, the
 engine's suites under CTest (`ctest --preset clang-cl-release-engine`) and its fuzz targets - and every library and
-program of the product, KDDockWidgets built in the tree, but not yet the product's suites; see
-"CMake (being introduced)" in [docs/dev/guides/BUILD.md](docs/dev/guides/BUILD.md).
+program of the product, KDDockWidgets built in the tree, with everything they load deployed beside them (the target
+`runtime`, which `all` includes: Qt, the Python runtime, the extensions, the Visual C++ runtime), but not yet the
+product's suites; see "CMake (being introduced)" in [docs/dev/guides/BUILD.md](docs/dev/guides/BUILD.md).
 
 - `build/premake/premake5.lua` — entry point; loads the other definitions
 - `build/premake/afternight-common.lua` — `QT_VERSION` (currently 6.10.3) and shared paths; the single

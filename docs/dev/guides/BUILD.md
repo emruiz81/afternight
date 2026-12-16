@@ -223,16 +223,30 @@ out of date, and it schedules every target's units at once.
   its installed tree keeps as well. Its target is in the folder `third-party`, by which the checks read it as an
   external library rather than a target of the registry.
 - **One step deploys what a tree loads.** `runtime`, which `all` includes, and `runtime-engine` run
-  `build/scripts/tools/deploy_runtime.py` over a manifest the configure writes (`cmake/AfterNightRuntime.cmake`): the
-  run-time libraries of the imported targets the binaries link, what a target declares it loads besides (Crashpad's
-  handler, the Python standard library), the private RAW runtime through `deploy_raw_deps.py`'s checked walk, and on
-  Windows every library a binary imports from vcpkg's, OpenFITS's or OpenXISF's folders, read from the import tables.
-  An import that nothing holds fails the step, and only what changed is copied; a library the tree builds is held
-  where it is built, whether a record of the registry made it or a third-party project built in the tree did. The rest
-  of the application's run time - Qt's plugins, the Python runtime's packages, the extensions - is not deployed by it
-  yet. A program a binary starts is declared
-  as one (`an_runtime_files(... PROGRAMS ...)`) and deployed executable whatever its installed copy's mode: vcpkg
-  installs Crashpad's Linux handler without its execute bit.
+  `build/scripts/tools/deploy_runtime.py` over a manifest the configure writes (`cmake/AfterNightRuntime.cmake`), in
+  place of the Premake build's deployment scripts, and the runnable tree it leaves is theirs:
+  - the run-time libraries of the imported targets the binaries link, the private RAW runtime through
+    `deploy_raw_deps.py`'s checked walk, and on Windows every library a binary imports from vcpkg's, OpenFITS's or
+    OpenXISF's folders, read from the import tables - an import that nothing holds fails the step;
+  - what a target declares it loads (`an_runtime_files`): Crashpad's handler, the extensions (`extensions/`), and the
+    bundled Python runtime (`an_python_runtime`, on every target that embeds or starts the interpreter) - its libraries
+    and interpreters beside the binaries and `PythonLib`, its extension modules and packages with the extension SDK;
+  - Qt: on Windows by `windeployqt`, run once over the binaries that import it, with the `qminimal` and `qoffscreen`
+    platforms the suites start on - a Qt library a target links but no binary imports is not deployed - and on Linux its
+    libraries (Qt Test among them) into `lib/`, its plugins into the runnable tree's plugins folder, and `qt.conf`;
+  - on Windows the Visual C++ runtime from the toolset's redistributable (`VCToolsRedistDir`), the release runtime's
+    six libraries, or in a Debug tree the three the bundled Python loads;
+  - on Linux the libraries the loader resolves for the application, the engine, the platform and protocol libraries,
+    Crashpad's handler, the plugins and what `lib/` holds, found through the build's Qt first and copied into `lib/`
+    (not the C runtime's own), the launcher written from `cmake/templates/run_AfterNight.sh.in`, the desktop entry and
+    the icons; and nothing at all while a program of the runnable tree runs.
+
+  A folder a deployment owns - `PythonLib`, `extensions`, and on Linux `lib/` and the plugins folder - is replaced
+  whole: what its sources no longer hold is removed, while a folder the engine loop's deployment copies into is never
+  swept, since the whole tree's owns it. Only what changed is copied, and a copy that fails fails the step; a library
+  the tree builds is held where it is built, whether a record of the registry made it or a third-party project built in
+  the tree did. A program a binary starts is declared as one (`an_runtime_files(... PROGRAMS ...)`) and deployed
+  executable whatever its installed copy's mode: vcpkg installs Crashpad's Linux handler without its execute bit.
 - **Every suite is a CTest test.** `cmake/AfterNightTesting.cmake` registers each test executable from its record, run
   through `build/scripts/tools/run_suite.py` with the labels `product`, `engine` and `slow`; "CTest (being introduced)"
   in [TESTING.md](TESTING.md) says what the launcher does around a suite.
@@ -257,9 +271,7 @@ out of date, and it schedules every target's units at once.
   [LOCAL_VALIDATION.md](../LOCAL_VALIDATION.md)'s common list that answers in seconds, labelled `checks`, with the
   list's arguments and this tree's runnable directory where the list names one, and every `*_test.py` under
   `build/scripts/tools`, labelled `tools`; `build\scripts\vsenv.cmd ctest --preset clang-cl-release-checks` and
-  `ctest --preset clang-cl-release-tools` run them, and the test preset of every suite runs neither. The deployment
-  check is registered and held off (`DISABLED`) until a CMake tree's deployment carries the Visual C++ runtime its
-  binaries import, the one thing it finds missing there.
+  `ctest --preset clang-cl-release-tools` run them, and the test preset of every suite runs neither.
 
 ## Formatting and warnings
 

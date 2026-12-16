@@ -25,3 +25,6 @@ endif()
 if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
     target_compile_options(AfterNightExtensionHostLite PRIVATE -fPIC)
 endif()
+
+# The bundled Python runtime, which the host embeds.
+an_python_runtime(AfterNightExtensionHostLite)

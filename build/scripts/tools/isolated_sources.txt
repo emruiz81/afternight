@@ -6382,7 +6382,6 @@ sources Test_ProcessFramework
     unit     src/AfterNightTests/Test_ProcessFramework/test_linux_deploy_guard_script.cpp
     unit     src/AfterNightTests/Test_ProcessFramework/test_lrgb_combination_programmatic_ui.cpp
     unit     src/AfterNightTests/Test_ProcessFramework/test_median_filter_programmatic_ui.cpp
-    unit     src/AfterNightTests/Test_ProcessFramework/test_msvc_deploy_extensions_script.cpp
     unit     src/AfterNightTests/Test_ProcessFramework/test_narrowbandpalettecomposer_process_contracts.cpp
     unit     src/AfterNightTests/Test_ProcessFramework/test_narrowbandpalettecomposer_programmatic_ui.cpp
     unit     src/AfterNightTests/Test_ProcessFramework/test_nbcolormapper_process_contracts.cpp

@@ -41,3 +41,6 @@ endif()
 if(AN_TOOLCHAIN STREQUAL "msvc")
     target_compile_options(AfterNightControls PRIVATE /wd4251)
 endif()
+
+# The bundled Python runtime, which the extension services provision the extensions' environments from and start.
+an_python_runtime(AfterNightControls)

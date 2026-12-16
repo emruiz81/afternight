@@ -115,4 +115,15 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
         VERBATIM)
 endif()
 
+# On Linux the libraries the engine needs go into lib/, and FFTW by every name the distribution gives its library.
+an_runtime_files(AfterNightEngine CLOSURE)
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+    find_library(AN_FFTW3F_LIBRARY fftw3f REQUIRED)
+    get_filename_component(_an_fftw_directory "${AN_FFTW3F_LIBRARY}" DIRECTORY)
+    file(GLOB _an_fftw "${_an_fftw_directory}/libfftw3f.so*")
+    an_runtime_files(AfterNightEngine FILES ${_an_fftw} DESTINATION lib)
+    unset(_an_fftw_directory)
+    unset(_an_fftw)
+endif()
+
 an_engine_loop(AfterNightEngine)

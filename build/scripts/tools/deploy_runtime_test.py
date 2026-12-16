@@ -155,12 +155,95 @@ class ManifestTests(DeployCase):
         (self.search / 'b.dll').write_bytes(pe(['kernel32.dll']) + b'a newer build')
         self.assertEqual([pathlib.Path(path).name for path in self.deploy().copied], ['b.dll'])
 
-    def test_a_folder_is_mirrored(self):
+    def test_an_owned_folder_is_mirrored(self):
+        self.manifest['owned'] = ['PythonLib']
         self.deploy()
         (self.root / 'python' / 'DLLs' / 'nested' / 'two.txt').unlink()
         result = self.deploy()
         self.assertNotIn('PythonLib/DLLs/nested/two.txt', _files(self.destination))
         self.assertEqual(len(result.removed), 1)
+
+    def test_a_folder_no_deployment_owns_is_never_swept(self):
+        """Two deployments write one runnable tree - the engine loop's and the whole tree's - and a folder one of them
+        copies into may hold what the other put there; only the deployment that owns a folder replaces it whole."""
+        self.deploy()
+        (self.root / 'python' / 'DLLs' / 'nested' / 'two.txt').unlink()
+        (self.destination / 'PythonLib' / 'DLLs' / 'theirs.txt').write_bytes(b'another deployment\'s')
+        result = self.deploy()
+        self.assertIn('PythonLib/DLLs/nested/two.txt', _files(self.destination))
+        self.assertIn('PythonLib/DLLs/theirs.txt', _files(self.destination))
+        self.assertEqual(result.removed, [])
+
+    def test_an_owned_folder_is_replaced_whole(self):
+        """The bundled extensions: a package the checkout no longer holds goes, and a placeholder is never deployed."""
+        source = self.root / 'extensions'
+        for package in ('echo', 'preview'):
+            (source / package).mkdir(parents=True)
+            (source / package / 'extension.json').write_bytes(b'{}')
+        (source / '.gitkeep').write_bytes(b'')
+        stale = self.destination / 'extensions' / 'stale_package'
+        stale.mkdir(parents=True)
+        (stale / 'extension.json').write_bytes(b'{}')
+        self.manifest['trees'].append({'source': str(source), 'destination': 'extensions'})
+        self.manifest['owned'] = ['extensions']
+        self.deploy()
+        self.assertEqual([path for path in _files(self.destination) if path.startswith('extensions/')],
+                         ['extensions/echo/extension.json', 'extensions/preview/extension.json'])
+        self.assertFalse(stale.exists())
+
+    def test_trees_into_one_owned_folder_are_merged_the_later_one_winning(self):
+        """The bundled runtime's packages and the extension SDK go into one site-packages folder, the SDK copied last."""
+        packages, sdk = self.root / 'site-packages', self.root / 'modules'
+        (packages / 'PySide6').mkdir(parents=True)
+        (packages / 'PySide6' / '__init__.py').write_bytes(b'pyside')
+        (packages / 'shared.py').write_bytes(b'the runtime\'s')
+        (sdk / 'afternight').mkdir(parents=True)
+        (sdk / 'afternight' / '__init__.py').write_bytes(b'sdk')
+        (sdk / 'shared.py').write_bytes(b'the sdk\'s')
+        self.manifest['trees'] += [{'source': str(packages), 'destination': 'PythonLib/Lib/site-packages'},
+                                   {'source': str(sdk), 'destination': 'PythonLib/Lib/site-packages'}]
+        self.manifest['owned'] = ['PythonLib']
+        self.deploy()
+        site = self.destination / 'PythonLib' / 'Lib' / 'site-packages'
+        self.assertEqual(sorted(str(path.relative_to(site)).replace('\\', '/') for path in site.rglob('*')
+                                if path.is_file()), ['PySide6/__init__.py', 'afternight/__init__.py', 'shared.py'])
+        self.assertEqual((site / 'shared.py').read_bytes(), b'the sdk\'s')
+        self.assertEqual(self.deploy().removed, [])
+
+    def test_an_owned_folder_keeps_the_binaries_of_the_tree(self):
+        """On Linux the docking framework is built into lib/, which the deployment owns."""
+        library = self.destination / 'lib'
+        library.mkdir()
+        (library / 'libdocking.so.4').write_bytes(b'built')
+        (library / 'libdocking.so.4.debug').write_bytes(b'its symbols')
+        (library / 'left.so').write_bytes(b'from an earlier deployment')
+        self.manifest['system'] = 'linux'
+        self.manifest['binaries'].append(str(library / 'libdocking.so.4'))
+        self.manifest['owned'] = ['lib']
+        result = self.deploy()
+        self.assertEqual(sorted(path.name for path in library.iterdir()), ['libdocking.so.4', 'libdocking.so.4.debug'])
+        self.assertEqual([pathlib.Path(path).name for path in result.removed], ['left.so'])
+
+    def test_an_empty_folder_is_made(self):
+        self.manifest['folders'] = ['accessiblebridge']
+        self.deploy()
+        self.assertTrue((self.destination / 'accessiblebridge').is_dir())
+
+    def test_a_required_source_that_is_missing_fails_the_step_and_copies_nothing(self):
+        """The bundled runtime the application provisions extension environments from must hold its Qt binding."""
+        self.manifest['required'] = [str(self.root / 'python' / 'site-packages' / 'PySide6')]
+        with self.assertRaises(deploy_runtime.DeployError) as raised:
+            self.deploy()
+        self.assertIn('PySide6', str(raised.exception))
+        self.assertEqual(_files(self.destination), ['App.exe', 'Lib.dll'])
+
+    def test_a_copy_that_fails_fails_the_step(self):
+        """Every copy is checked: a file that cannot be written - here a folder stands where it goes - stops the
+        deployment with its name, rather than the first program that loads it."""
+        (self.destination / 'handler.exe').mkdir()
+        with self.assertRaises(deploy_runtime.DeployError) as raised:
+            self.deploy()
+        self.assertIn('handler.exe', str(raised.exception))
 
     @unittest.skipIf(os.name == 'nt', 'a file mode is a POSIX file system\'s')
     def test_a_program_is_deployed_executable_on_linux(self):
@@ -252,6 +335,203 @@ class ImportTests(DeployCase):
         self.deploy()
         self.assertEqual(_files(self.destination), ['App.exe', 'Lib.dll', 'PythonLib/DLLs/nested/two.txt',
                                                     'PythonLib/DLLs/one.pyd', 'handler.exe', 'stdlib.zip'])
+
+
+class QtTests(DeployCase):
+    """On Windows Qt is deployed by its own tool, windeployqt, over the binaries that import it."""
+
+    def setUp(self):
+        super().setUp()
+        self.qt = self.root / 'Qt' / 'bin'
+        self.qt.mkdir(parents=True)
+        for name in ('Qt6Core.dll', 'Qt6Concurrent.dll'):
+            (self.qt / name).write_bytes(pe(['kernel32.dll']))
+        (self.destination / 'App.exe').write_bytes(pe(['a.dll', 'Lib.dll', 'Qt6Core.dll']))
+        self.manifest['qt'] = {'deploy': str(self.qt / 'windeployqt.exe'), 'libraries': str(self.qt),
+                               'plugins': ['qminimal', 'qoffscreen']}
+        self.runs = []
+
+    def windeployqt(self, writes=('Qt6Core.dll',), code=0):
+        def run(command):
+            self.runs.append(command)
+            for name in writes:
+                (self.destination / name).write_bytes((self.qt / name).read_bytes())
+            return code, 'windeployqt said this'
+        return run
+
+    def deploy(self, manifest=None, raw=None, run_qt=None):
+        return deploy_runtime.deploy(manifest or self.manifest, system_library=lambda name: name == 'kernel32.dll',
+                                     raw_deployer=raw, run_qt=run_qt or self.windeployqt())
+
+    def test_windeployqt_runs_once_over_the_binaries_that_import_qt(self):
+        (self.destination / 'Tool.exe').write_bytes(pe(['Qt6Core.dll']))
+        self.manifest['binaries'].append(str(self.destination / 'Tool.exe'))
+        self.deploy()
+        self.assertEqual(len(self.runs), 1)
+        command = self.runs[0]
+        self.assertEqual(command[0], str(self.qt / 'windeployqt.exe'))
+        self.assertIn('--no-translations', command)
+        self.assertEqual(command[command.index('--include-plugins') + 1], 'qminimal,qoffscreen')
+        self.assertEqual([pathlib.Path(argument).name for argument in command if argument.endswith(('.exe', '.dll'))
+                          and argument != command[0]], ['App.exe', 'Tool.exe'])
+        self.assertIn('Qt6Core.dll', _files(self.destination))
+
+    def test_a_qt_library_a_target_declares_is_left_to_windeployqt(self):
+        """Qt's package declares every module a target links - Qt Concurrent among them, whose functions are all in its
+        headers - and windeployqt deploys what the binaries import."""
+        self.manifest['libraries'] = [str(self.qt / 'Qt6Concurrent.dll'), str(self.qt / 'Qt6Core.dll')]
+        result = self.deploy()
+        self.assertNotIn('Qt6Concurrent.dll', _files(self.destination))
+        self.assertFalse(any(str(source).startswith(str(self.qt)) for source, _target in result.planned))
+
+    def test_without_a_binary_that_imports_qt_windeployqt_does_not_run(self):
+        (self.destination / 'App.exe').write_bytes(pe(['a.dll', 'Lib.dll']))
+        self.deploy()
+        self.assertEqual(self.runs, [])
+
+    def test_a_windeployqt_failure_fails_the_step(self):
+        with self.assertRaises(deploy_runtime.DeployError) as raised:
+            self.deploy(run_qt=self.windeployqt(writes=(), code=1))
+        self.assertIn('windeployqt said this', str(raised.exception))
+
+    def test_a_qt_library_windeployqt_did_not_deploy_fails_the_step(self):
+        with self.assertRaises(deploy_runtime.DeployError) as raised:
+            self.deploy(run_qt=self.windeployqt(writes=()))
+        self.assertIn('Qt6Core.dll', str(raised.exception))
+
+
+class LinuxTests(DeployCase):
+    """The Linux half: the library closure into lib/, the launcher, and the guard against a running tree."""
+
+    def setUp(self):
+        super().setUp()
+        self.manifest['system'] = 'linux'
+        self.system = self.root / 'usr' / 'lib'
+        self.system.mkdir(parents=True)
+        self.qt = self.root / 'Qt' / 'lib'
+        self.qt.mkdir(parents=True)
+        for folder, name in ((self.system, 'libfftw3f.so.3'), (self.system, 'libX11.so.6'),
+                             (self.system, 'libQt6Core.so.6'), (self.qt, 'libQt6Core.so.6'), (self.qt, 'libQt6Xcb.so.6'),
+                             (self.system, 'libc.so.6'), (self.system, 'libxcb.so.1')):
+            (folder / name).write_bytes(('%s of %s' % (name, folder.parent.name)).encode())
+        self.plugins = self.root / 'Qt' / 'plugins' / 'platforms'
+        self.plugins.mkdir(parents=True)
+        (self.plugins / 'libqxcb.so').write_bytes(b'plugin')
+        (self.destination / 'lib').mkdir()
+        (self.destination / 'lib' / 'libdocking.so.4').write_bytes(b'built')
+        self.manifest['binaries'].append(str(self.destination / 'lib' / 'libdocking.so.4'))
+        self.manifest['trees'].append({'source': str(self.plugins), 'destination': 'plugins/platforms'})
+        self.manifest['files'].append({'source': str(self.qt / 'libQt6Xcb.so.6'), 'destination': 'lib/libQt6Xcb.so.6'})
+        self.manifest['closure'] = {'roots': [str(self.destination / 'App.exe')], 'copies': [],
+                                    'into': 'lib', 'plugins': 'plugins', 'qt': str(self.qt)}
+        self.needs = {
+            'App.exe': ['libc.so.6', 'libfftw3f.so.3', 'libQt6Core.so.6', 'Lib.dll', 'libdocking.so.4'],
+            'libqxcb.so': ['libxcb.so.1', 'libQt6Core.so.6'],
+            'libQt6Xcb.so.6': ['libX11.so.6'],
+        }
+        self.asked = []
+
+    def needed(self, path, library_path):
+        """What `ldd` resolves for one file: the build's Qt first on the library path, then the run path's folders."""
+        self.asked.append((pathlib.Path(path).name, library_path))
+        resolved = []
+        for name in self.needs.get(pathlib.Path(path).name, []):
+            for folder in (self.qt, self.destination, self.destination / 'lib', self.system):
+                if (folder / name).is_file():
+                    resolved.append(str(folder / name))
+                    break
+        return resolved
+
+    def deploy(self, manifest=None, raw=None, processes=()):
+        return deploy_runtime.deploy(manifest or self.manifest, system_library=lambda name: False, raw_deployer=raw,
+                                     needed=self.needed, processes=lambda: list(processes))
+
+    def test_the_closure_goes_into_lib_with_the_builds_qt_and_without_the_c_runtime(self):
+        self.deploy()
+        library = sorted(path.name for path in (self.destination / 'lib').iterdir())
+        self.assertEqual(library, ['Lib.dll', 'libQt6Core.so.6', 'libQt6Xcb.so.6', 'libX11.so.6', 'libdocking.so.4',
+                                   'libfftw3f.so.3', 'libxcb.so.1'])
+        self.assertEqual((self.destination / 'lib' / 'libQt6Core.so.6').read_bytes(), b'libQt6Core.so.6 of Qt')
+        self.assertEqual((self.destination / 'lib' / 'libdocking.so.4').read_bytes(), b'built')
+        self.assertTrue(all(library_path == str(self.qt) for _name, library_path in self.asked))
+
+    def test_the_closure_reads_the_plugins_and_what_lib_holds(self):
+        """A plugin's needs, and those of a library deployed into lib/ by name, are deployed beside them."""
+        self.deploy()
+        asked = {name for name, _library_path in self.asked}
+        self.assertTrue({'App.exe', 'libqxcb.so', 'libQt6Xcb.so.6'} <= asked)
+        self.assertIn('libxcb.so.1', os.listdir(self.destination / 'lib'))
+        self.assertIn('libX11.so.6', os.listdir(self.destination / 'lib'))
+
+    def test_a_binary_the_closure_names_is_copied_into_lib_too(self):
+        self.manifest['closure']['copies'] = [str(self.destination / 'Lib.dll')]
+        self.needs['App.exe'].remove('Lib.dll')
+        self.deploy()
+        self.assertIn('Lib.dll', os.listdir(self.destination / 'lib'))
+
+    def test_without_a_closure_no_library_is_read(self):
+        del self.manifest['closure']
+        self.deploy()
+        self.assertEqual(self.asked, [])
+
+    def test_the_launcher_is_written_from_its_template_for_the_configurations_program(self):
+        template = self.root / 'run.sh.in'
+        template.write_bytes(b'#!/bin/bash\nexec "${SCRIPT_DIR}/@AFTERNIGHT_PROGRAM@" "$@"\n')
+        self.manifest['configuration'] = 'debug'
+        self.manifest['launcher'] = {'template': str(template), 'destination': 'run_AfterNight_d.sh',
+                                     'program': 'AfterNight_d'}
+        self.deploy()
+        launcher = self.destination / 'run_AfterNight_d.sh'
+        self.assertEqual(launcher.read_bytes(), b'#!/bin/bash\nexec "${SCRIPT_DIR}/AfterNight_d" "$@"\n')
+        if os.name != 'nt':
+            self.assertEqual(launcher.stat().st_mode & 0o111, 0o111)
+        self.assertEqual(self.deploy().copied, [])
+
+    def test_the_repository_launcher_starts_the_program_it_is_written_for(self):
+        """The application's launcher, from its template in cmake/templates: a Linux script that ends by starting the
+        configuration's program beside it."""
+        template = TOOL.parents[3] / 'cmake' / 'templates' / 'run_AfterNight.sh.in'
+        self.manifest['launcher'] = {'template': str(template), 'destination': 'run_AfterNight_d.sh',
+                                     'program': 'AfterNight_d'}
+        self.deploy()
+        text = (self.destination / 'run_AfterNight_d.sh').read_bytes()
+        self.assertTrue(text.startswith(b'#!/bin/bash\n'))
+        self.assertNotIn(b'\r', text)
+        self.assertNotIn(b'@AFTERNIGHT_PROGRAM@', text)
+        self.assertTrue(text.endswith(b'exec "${SCRIPT_DIR}/AfterNight_d" "$@"\n'))
+
+    def test_the_guard_refuses_while_a_process_of_the_tree_runs(self):
+        running = [(4242, str(self.destination / 'App.exe')), (77, '/usr/bin/AfterNight')]
+        with self.assertRaises(deploy_runtime.DeployError) as raised:
+            self.deploy(processes=running)
+        self.assertIn('4242', str(raised.exception))
+        self.assertNotIn('77', str(raised.exception))
+        self.assertEqual(_files(self.destination), ['App.exe', 'Lib.dll', 'lib/libdocking.so.4'])
+
+    def test_the_guard_refuses_while_a_deleted_executable_of_the_tree_runs(self):
+        with self.assertRaises(deploy_runtime.DeployError) as raised:
+            self.deploy(processes=[(4243, str(self.destination / 'App.exe') + ' (deleted)')])
+        self.assertIn('4243', str(raised.exception))
+
+    def test_a_process_outside_the_tree_does_not_stop_the_deployment(self):
+        self.deploy(processes=[(77, str(self.root / 'elsewhere' / 'App.exe'))])
+        self.assertIn('lib/libfftw3f.so.3', _files(self.destination))
+
+    def test_the_guard_does_not_run_on_windows(self):
+        self.manifest['system'] = 'windows'
+        del self.manifest['closure']
+        (self.destination / 'App.exe').write_bytes(pe(['a.dll', 'Lib.dll']))
+        deploy_runtime.deploy(self.manifest, system_library=lambda name: name == 'kernel32.dll',
+                              processes=lambda: [(4242, str(self.destination / 'App.exe'))])
+
+    @unittest.skipIf(os.name == 'nt', 'a symbolic link is a POSIX file system\'s here')
+    def test_a_link_in_a_tree_is_deployed_as_a_link(self):
+        """The bundled runtime names its library by its link names, which stay links rather than copies of it."""
+        (self.plugins / 'libqalias.so').symlink_to('libqxcb.so')
+        self.deploy()
+        deployed = self.destination / 'plugins' / 'platforms' / 'libqalias.so'
+        self.assertTrue(deployed.is_symlink())
+        self.assertEqual(os.readlink(deployed), 'libqxcb.so')
 
 
 class CommandLineTests(DeployCase):

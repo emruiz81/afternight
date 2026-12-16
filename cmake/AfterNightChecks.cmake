@@ -97,9 +97,6 @@ function(an_register_checks)
     an_check(check_installer_payload check_installer_payload.py)
     an_check(render_installer_artwork render_installer_artwork.py --check)
     an_check(check_deployed_runtimes check_deployed_runtimes.py --binaries "${AN_RUNNABLE_DIRECTORY}")
-    # A tree's deployment does not carry all its binaries load yet - on Windows the Visual C++ runtime they import,
-    # which the check refuses there and nothing else it reads - so the check stays registered, held off until it does.
-    set_tests_properties(checks.check_deployed_runtimes PROPERTIES DISABLED TRUE)
     an_check(check_gpu_backend_optionality check_gpu_backend_optionality.py)
     an_check(remove_gpu_proof remove_gpu_proof.py)
     an_check(run_fuzz_campaign run_fuzz_campaign.py --check)

@@ -47,5 +47,11 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
     target_link_options(AfterNightPlatform PRIVATE "LINKER:-z,noexecstack" "LINKER:--no-warn-execstack")
 endif()
 
-# Crashpad's handler, which the crash handler starts as a process of its own to write a dump of this one.
-an_runtime_files(AfterNightPlatform PROGRAMS "${AN_CRASHPAD_HANDLER}")
+# Crashpad's handler, which the crash handler starts as a process of its own to write a dump of this one. On Linux the
+# libraries the library and the handler need go into lib/.
+an_runtime_files(AfterNightPlatform PROGRAMS "${AN_CRASHPAD_HANDLER}" CLOSURE)
+# The handler is vcpkg's release build in both configurations, and imports the release zlib, which a Debug tree's
+# binaries do not: that tree carries it beside the debug one.
+if(WIN32 AND CMAKE_BUILD_TYPE STREQUAL "Debug")
+    an_runtime_files(AfterNightPlatform FILES "${AN_VCPKG_ROOT}/bin/z.dll")
+endif()

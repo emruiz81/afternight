@@ -100,3 +100,5 @@ endif()
 unset(_an_kddw_output)
 
 add_library(an::kddockwidgets ALIAS kddockwidgets)
+# Its library is a binary of the tree, which the deployment keeps where it is built.
+an_runtime_third_party(kddockwidgets)
