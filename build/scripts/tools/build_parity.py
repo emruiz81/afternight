@@ -129,7 +129,13 @@ ORDERED_FACTS = {
     'library': 'libraries',
     'library directory': 'library directories',
     'link': 'links',
+    'object': 'objects',
 }
+# The facts whose order is compared over the values both sides hold even when one holds a value the other does not: a
+# link's objects, whose order is the order a program's static objects are made in - and a test framework registers its
+# cases, and runs them, in that order - which a precompiled header's object one build links and the other does not
+# must not hide.
+ORDERED_WHERE_SHARED = ('object',)
 
 
 class CaptureError(Exception):
@@ -487,7 +493,7 @@ def _linker_arguments(tokens):
 
 def normalize_link(command, style, directory, repo_root):
     """What one link or archive command means, as {fact: [values]}: its options as a set; the libraries it links and
-    the directories it searches, in order; its objects as a set, by the sources they came from; the file it writes, by
+    the directories it searches, in order; its objects in order, by the sources they came from; the file it writes, by
     name. A Windows linker's option is the same option in any case, so its name and its value are compared without
     one; a path in it is compared from the root. A GNU linker's option is written `-Wl,<option>[,<value>]` however the
     driver was handed it, and a library inside a whole-archive region is named after `--whole-archive`.
@@ -618,10 +624,22 @@ def _names_a_macro_twice(defines):
     return len(set(names)) < len(names)
 
 
+def _held(values, counts):
+    """The values in their order, each no more times than `counts` holds it."""
+    taken = collections.Counter()
+    held = []
+    for value in values:
+        if taken[value] < counts[value]:
+            taken[value] += 1
+            held.append(value)
+    return held
+
+
 def fact_differences(first, second, ordered=ORDERED_FACTS):
     """How two {fact: [values]} differ: [(fact, text)], each value one side has more of than the other, and, where the
-    values agree but the order does not, one entry for a fact whose order means something. The order of defines means
-    something only where a macro is defined more than once, the later winning."""
+    values agree but the order does not, one entry for a fact whose order means something - for a link's objects, the
+    order of those both hold, whatever else either holds. The order of defines means something only where a macro is
+    defined more than once, the later winning."""
     differences = []
     for fact in sorted(set(first) | set(second)):
         left = list(first.get(fact, []))
@@ -635,6 +653,13 @@ def fact_differences(first, second, ordered=ORDERED_FACTS):
             for value in dict.fromkeys(right):
                 if right_counts[value] > left_counts[value]:
                     differences.append((fact, 'only in the second: %s' % value))
+            if fact in ordered and fact in ORDERED_WHERE_SHARED:
+                shared = left_counts & right_counts
+                left_shared = _held(left, shared)
+                right_shared = _held(right, shared)
+                if left_shared != right_shared:
+                    differences.append((fact, 'in another order: first [%s]; second [%s]'
+                                        % (', '.join(left_shared), ', '.join(right_shared))))
         elif fact == 'define' and not _names_a_macro_twice(left) and not _names_a_macro_twice(right):
             continue
         elif fact in ordered and left != right:

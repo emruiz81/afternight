@@ -30,10 +30,11 @@ configured CMake tree newer than the inputs of its configure:
   fixture matches its target's class.
 - Both runners expect exactly the active suites the registry says they run, and in a CMake tree CTest runs every
   suite it builds - each through the launcher, beside its binary, with the runners' environment, labelled `product`
-  when its record gives it to the runners and `engine` otherwise - and no test of a suite without a record.
-- Every source list names files that exist, no pattern, a reason for every stub, every first-party file its
-  units reach, and only external libraries the isolated factory knows how to link; and a list of class `none`
-  reaches no header of the engine.
+  when its record gives it to the runners and `engine` otherwise - every suite the registry gives the runners among
+  them, and no test of a suite without a record.
+- Every source list names files that exist, no pattern, each translation unit once, a reason for every stub, every
+  first-party file its units reach, and only external libraries the isolated factory knows how to link; and a list
+  of class `none` reaches no header of the engine.
 - The generated tree agrees: every project is declared and every active target generated; kind, output and
   first-party links match; no `none` target includes a directory, compiles a source or links the library of the
   engine, nor do its sources reach a header of it, even through a relative include; an isolated target compiles
@@ -364,6 +365,11 @@ def _parse_sources(text: str, problems: list[str]) -> dict[str, SourceList]:
                     externals.append(path)
                 else:
                     includes.append(path)
+        # A translation unit is named once: a build compiles it once whatever the list says, so a second line only
+        # hides which of the two an edit meant.
+        compiled = [path for path, _ in units] + [path for path, _ in stubs]
+        for path in sorted({path for path in compiled if compiled.count(path) > 1}):
+            problems.append(f'{where} names {path} twice')
         if name in lists:
             problems.append(f'{SOURCE_LISTS}: the source list {name} is declared twice')
             continue
@@ -581,6 +587,12 @@ def ctest_findings(registry: Registry, label: str, workspaces, listing: dict) ->
         tests[test.get('name')] = (test, properties, labels)
     for name in sorted(set(built) - set(tests)):
         problems.append(f'{label}: {name} is built and CTest runs no test of it')
+    # What the runners were given to run, CTest runs: a suite the registry gives them is a test of the tree unless the
+    # configure names its record as one no definition makes yet.
+    pending = {name for workspace in workspaces for name in getattr(workspace, 'pending', ())}
+    for name in runner_suites(registry):
+        if name not in tests and name not in built and name not in pending:
+            problems.append(f'{label}: {name} is a suite the registry gives the runners, and CTest runs no test of it')
     for name in sorted(tests):
         test, properties, labels = tests[name]
         entry = registry.targets.get(name)

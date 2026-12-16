@@ -25,7 +25,8 @@
 #       fixture      for a test only - none (it builds no image input) | engine (it builds its inputs through the
 #                    engine it tests) | neutral (the engine-neutral fixture layer) | adapter (the engine's fixture
 #                    adapter, src/AfterNightTests/fixtures/engine)
-#       runner       product - the numbered runners, run_tests.sh and run_tests.bat, expect it
+#       runner       product - the numbered runners, run_tests.sh and run_tests.bat, expect it, and CTest labels it
+#                    product
 #       ship         <the package profiles that carry it, comma-separated>
 #       note         <free text>
 #

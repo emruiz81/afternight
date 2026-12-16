@@ -51,7 +51,11 @@ whatever process the suite leaves running, and on Linux it puts the runnable tre
 gives the suite a UTF-8 character set; and with `AFTERNIGHT_TEST_RESULTS_DIR` set it asks for the Google Test report
 there. A test named `stale-scratch` sweeps what earlier runs left in the temporary directory, once, before the suites.
 The labels are `engine` for the suites above, `product` for those the registry gives the product's runner, and `slow`
-for the four that run over two minutes; `ctest --preset clang-cl-release-engine` runs the first, one suite at a time.
+for the four that run over two minutes. `ctest --preset clang-cl-release` runs every suite, one at a time; the
+`-engine` and `-product` presets the suites of one label, `-quick` all but the slow ones;
+`ctest --preset clang-cl-release-native-look` is `run_tests.bat --native-look`, and on Linux
+`ctest --preset linux-release-handshake` runs the full extension host's two start-up measurements, as
+`09-measure_extension_host_handshake_release.sh` did.
 The build's checks and the tests of its tools are CTest tests of the same tree, labelled `checks` and `tools`
 (`ctest --preset clang-cl-release-checks`, `ctest --preset clang-cl-release-tools`); the preset of every suite runs
 neither, and `consumer_targets.py check` holds what CTest lists to the registry.

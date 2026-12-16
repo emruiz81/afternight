@@ -190,7 +190,20 @@ class OrderTests(unittest.TestCase):
     def test_options_in_another_order_are_one_command(self):
         self.assertEqual(compile_rows('/c /O2 /GS /EHsc /std:c++20', '/c /std:c++20 /EHsc /GS /O2'), [])
         self.assertEqual(link_rows('/OUT:A.EXE /OPT:REF /OPT:ICF A.OBJ B.OBJ',
-                                   '/OPT:ICF /OUT:A.EXE B.OBJ A.OBJ /OPT:REF'), [])
+                                   '/OPT:ICF /OUT:A.EXE A.OBJ /OPT:REF B.OBJ'), [])
+
+    def test_objects_in_another_order_are_a_difference(self):
+        """A program's static objects are made in the order its objects are linked, and a test framework registers
+        its cases, and runs them, in that order."""
+        rows = link_rows('/OUT:A.EXE A.OBJ B.OBJ C.OBJ', '/OUT:A.EXE B.cpp.obj A.cpp.obj C.cpp.obj')
+        self.assertEqual(rows, ['objects in another order: first [a, b, c]; second [b, a, c]'])
+
+    def test_the_objects_both_links_hold_keep_their_order_beside_one_only_one_holds(self):
+        rows = link_rows('/OUT:A.EXE A.OBJ B.OBJ', '/OUT:A.EXE PCH.OBJ B.OBJ A.OBJ')
+        self.assertEqual(sorted(rows), ['object only in the second: pch',
+                                        'objects in another order: first [a, b]; second [b, a]'])
+        self.assertEqual(link_rows('/OUT:A.EXE A.OBJ B.OBJ', '/OUT:A.EXE PCH.OBJ A.OBJ B.OBJ'),
+                         ['object only in the second: pch'])
 
     def test_a_library_dropped_from_a_link_line_is_a_difference(self):
         rows = link_rows('/OUT:A.EXE A.OBJ ENGINE.LIB GSL.LIB', '/OUT:A.EXE A.OBJ ENGINE.LIB')

@@ -1,6 +1,6 @@
 {
   "version": 10,
-  "$comment": "Every way AfterNight's CMake build is configured, built and tested. One tree per preset under build/cmake/<preset>, with Ninja; the runnable tree is bin/<tag>/<configuration>, where the tag carries -cmake while the Premake build is the build of record. The build preset of a configure preset builds everything and deploys it; <preset>-engine builds the engine loop's targets - the engine, its adapters, the benchmark layer, the engine's suites and fuzz targets - and deploys what they load. The test preset of a configure preset runs every suite, one at a time; <preset>-engine the suites labelled engine, <preset>-checks the build's common checks and <preset>-tools the tests of its tools, which the test preset of every suite runs neither of. The engine-<preset> workflows configure, build and test the engine loop in one command. From a plain Windows shell: build\\scripts\\vsenv.cmd cmake --preset <preset>.",
+  "$comment": "Every way AfterNight's CMake build is configured, built and tested. One tree per preset under build/cmake/<preset>, with Ninja; the runnable tree is bin/<tag>/<configuration>, where the tag carries -cmake while the Premake build is the build of record. The build preset of a configure preset builds everything and deploys it; <preset>-engine builds the engine loop's targets - the engine, its adapters, the benchmark layer, the engine's suites and fuzz targets - and deploys what they load. The test preset of a configure preset runs every suite, one at a time; <preset>-engine the suites labelled engine, <preset>-product those labelled product, <preset>-quick every suite but those labelled slow, <preset>-checks the build's common checks and <preset>-tools the tests of its tools, which no preset of the suites runs; clang-cl-release-native-look the cases that hold text to fit under the native platform, and linux-release-handshake the full extension host's start-up measurements. The engine-<preset> workflows configure, build and test the engine loop in one command. From a plain Windows shell: build\\scripts\\vsenv.cmd cmake --preset <preset>.",
   "cmakeMinimumRequired": { "major": 4, "minor": 3, "patch": 0 },
   "configurePresets": [
     {
@@ -122,26 +122,60 @@
     },
     { "name": "clang-cl-release", "inherits": "base", "configurePreset": "clang-cl-release" },
     { "name": "clang-cl-release-engine", "inherits": "base", "configurePreset": "clang-cl-release", "filter": { "include": { "label": "^engine$" } } },
+    { "name": "clang-cl-release-product", "inherits": "base", "configurePreset": "clang-cl-release", "filter": { "include": { "label": "^product$" } } },
+    { "name": "clang-cl-release-quick", "inherits": "run", "configurePreset": "clang-cl-release", "filter": { "exclude": { "label": "^(checks|tools|slow)$" } } },
     { "name": "clang-cl-release-checks", "inherits": "run", "configurePreset": "clang-cl-release", "filter": { "include": { "label": "^checks$" } } },
     { "name": "clang-cl-release-tools", "inherits": "run", "configurePreset": "clang-cl-release", "filter": { "include": { "label": "^tools$" } } },
+    {
+      "name": "clang-cl-release-native-look",
+      "$comment": "The cases that hold that text fits, which skip under the suites' own platform, whose box font is no font a person sees, run under the native one: every suite filtered to them.",
+      "inherits": "base",
+      "configurePreset": "clang-cl-release",
+      "environment": {
+        "QT_QPA_PLATFORM": "windows",
+        "GTEST_FILTER": "WindowLook.*:PageLayout.*:ProcessPageLayout.*:SmallWindow.*:EveryReadoutCardOpen.*:DisplaySizes.*:Scaling.*:FullPages.*:*.NoControlIsClipped"
+      }
+    },
     { "name": "clang-cl-debug", "inherits": "base", "configurePreset": "clang-cl-debug" },
     { "name": "clang-cl-debug-engine", "inherits": "base", "configurePreset": "clang-cl-debug", "filter": { "include": { "label": "^engine$" } } },
+    { "name": "clang-cl-debug-product", "inherits": "base", "configurePreset": "clang-cl-debug", "filter": { "include": { "label": "^product$" } } },
+    { "name": "clang-cl-debug-quick", "inherits": "run", "configurePreset": "clang-cl-debug", "filter": { "exclude": { "label": "^(checks|tools|slow)$" } } },
     { "name": "clang-cl-debug-checks", "inherits": "run", "configurePreset": "clang-cl-debug", "filter": { "include": { "label": "^checks$" } } },
     { "name": "clang-cl-debug-tools", "inherits": "run", "configurePreset": "clang-cl-debug", "filter": { "include": { "label": "^tools$" } } },
     { "name": "msvc-release", "inherits": "base", "configurePreset": "msvc-release" },
     { "name": "msvc-release-engine", "inherits": "base", "configurePreset": "msvc-release", "filter": { "include": { "label": "^engine$" } } },
+    { "name": "msvc-release-product", "inherits": "base", "configurePreset": "msvc-release", "filter": { "include": { "label": "^product$" } } },
+    { "name": "msvc-release-quick", "inherits": "run", "configurePreset": "msvc-release", "filter": { "exclude": { "label": "^(checks|tools|slow)$" } } },
     { "name": "msvc-release-checks", "inherits": "run", "configurePreset": "msvc-release", "filter": { "include": { "label": "^checks$" } } },
     { "name": "msvc-release-tools", "inherits": "run", "configurePreset": "msvc-release", "filter": { "include": { "label": "^tools$" } } },
     { "name": "msvc-debug", "inherits": "base", "configurePreset": "msvc-debug" },
     { "name": "msvc-debug-engine", "inherits": "base", "configurePreset": "msvc-debug", "filter": { "include": { "label": "^engine$" } } },
+    { "name": "msvc-debug-product", "inherits": "base", "configurePreset": "msvc-debug", "filter": { "include": { "label": "^product$" } } },
+    { "name": "msvc-debug-quick", "inherits": "run", "configurePreset": "msvc-debug", "filter": { "exclude": { "label": "^(checks|tools|slow)$" } } },
     { "name": "msvc-debug-checks", "inherits": "run", "configurePreset": "msvc-debug", "filter": { "include": { "label": "^checks$" } } },
     { "name": "msvc-debug-tools", "inherits": "run", "configurePreset": "msvc-debug", "filter": { "include": { "label": "^tools$" } } },
     { "name": "linux-release", "inherits": "base", "configurePreset": "linux-release" },
     { "name": "linux-release-engine", "inherits": "base", "configurePreset": "linux-release", "filter": { "include": { "label": "^engine$" } } },
+    { "name": "linux-release-product", "inherits": "base", "configurePreset": "linux-release", "filter": { "include": { "label": "^product$" } } },
+    { "name": "linux-release-quick", "inherits": "run", "configurePreset": "linux-release", "filter": { "exclude": { "label": "^(checks|tools|slow)$" } } },
     { "name": "linux-release-checks", "inherits": "run", "configurePreset": "linux-release", "filter": { "include": { "label": "^checks$" } } },
     { "name": "linux-release-tools", "inherits": "run", "configurePreset": "linux-release", "filter": { "include": { "label": "^tools$" } } },
+    {
+      "name": "linux-release-handshake",
+      "$comment": "The full extension host's two start-up measurements, spawn to handshake and a bundled extension's cold start to a ready session, each printed with its samples.",
+      "inherits": "run",
+      "configurePreset": "linux-release",
+      "output": { "verbosity": "verbose" },
+      "filter": { "include": { "name": "^Test_ProcessFramework$" } },
+      "environment": {
+        "QT_QPA_PLATFORM": "offscreen",
+        "GTEST_FILTER": "ExtensionHostManagerTest.PreliminarySpawnToHandshakeBaseline:ExtensionHostManagerTest.PreliminaryEndToEndColdStartBaseline"
+      }
+    },
     { "name": "linux-debug", "inherits": "base", "configurePreset": "linux-debug" },
     { "name": "linux-debug-engine", "inherits": "base", "configurePreset": "linux-debug", "filter": { "include": { "label": "^engine$" } } },
+    { "name": "linux-debug-product", "inherits": "base", "configurePreset": "linux-debug", "filter": { "include": { "label": "^product$" } } },
+    { "name": "linux-debug-quick", "inherits": "run", "configurePreset": "linux-debug", "filter": { "exclude": { "label": "^(checks|tools|slow)$" } } },
     { "name": "linux-debug-checks", "inherits": "run", "configurePreset": "linux-debug", "filter": { "include": { "label": "^checks$" } } },
     { "name": "linux-debug-tools", "inherits": "run", "configurePreset": "linux-debug", "filter": { "include": { "label": "^tools$" } } }
   ],

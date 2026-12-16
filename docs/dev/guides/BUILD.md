@@ -178,10 +178,10 @@ It makes the platform library, the engine's side - the engine, its Python adapte
 (`-DAFTERNIGHT_OPENCL=ON`), the benchmark layer, the engine's suites and fuzz targets, and the platform library's suite
 - and every library and program of the product: the consumer runtime, the extension protocol, Controls with the
 docking framework, the style plugin, the processes, the shell core, the Observatory shell, the extension runtime
-backend, the application, the command-line tool and both extension hosts. The product's suites are the Premake
-build's alone so far.
-The root `CMakeLists.txt` lists the registry's records it does not make yet, and configure refuses an active record
-that is neither made nor listed; it keeps the list in the tree's cache, `AN_REGISTRY_PENDING`, where the checks read it.
+backend, the application, the command-line tool and both extension hosts - and the product's suites: every record of
+the registry. Configure refuses an active record no definition makes; `an_registry_verify` at the end of the root
+`CMakeLists.txt` can name records still to be made (`PENDING`), and keeps that list in the tree's cache,
+`AN_REGISTRY_PENDING`, where the checks read it.
 
 The engine loop is one command, or two:
 
@@ -247,9 +247,27 @@ out of date, and it schedules every target's units at once.
   the tree builds is held where it is built, whether a record of the registry made it or a third-party project built in
   the tree did. A program a binary starts is declared as one (`an_runtime_files(... PROGRAMS ...)`) and deployed
   executable whatever its installed copy's mode: vcpkg installs Crashpad's Linux handler without its execute bit.
+- **An isolated suite is made from its list alone.** `an_isolated_suite` makes a test executable whose record names a
+  list in `isolated_sources.txt` from that list and nothing else: its units of the platform and its stubs, each
+  compiled once; its include directories, then the published headers of the class's engine; its definitions after
+  `AFTERNIGHT_TESTS`; and what it names - a registry library for its binary alone (`$<LINK_ONLY:...>`), so nothing a
+  library hands its consumers reaches the suite unnamed, an external library and a Qt module through their imported
+  targets - then the test framework. `consumer_targets.py` refuses a unit a list names twice.
+- **Objects are linked in the build of record's order.** `an_order_sources` orders every target's sources as the
+  Premake build links a project's objects - on Windows by their paths, byte by byte, a resource script first, as
+  MSBuild links a project's items; on Linux by the objects' names, as its make files list them - the units Qt's
+  resource compiler writes among them. A program's static objects are made in the order its objects are linked, and a
+  test framework registers its cases and runs them in that order, so a different order runs the same cases
+  differently; `build_parity.py` compares the order of the objects two links both hold.
+- **What a suite runs, it builds.** A suite names with `RUNS` the programs and modules it starts or loads at run time,
+  which are built before it: both extension hosts, the runtime backend and the style plugin for the process framework's
+  and the Observatory shell's suites, which start a host; the runtime backend for its driver and the full host's native
+  suite; the style plugin for the widgets' and the theme's; the command-line tool for its suite; the benchmark runner
+  for the fixture bridge; and the external tools' suite, the stand-in the Observatory shell's suite points the product
+  at. A stale host or plugin can no longer be tested by accident.
 - **Every suite is a CTest test.** `cmake/AfterNightTesting.cmake` registers each test executable from its record, run
   through `build/scripts/tools/run_suite.py` with the labels `product`, `engine` and `slow`; "CTest (being introduced)"
-  in [TESTING.md](TESTING.md) says what the launcher does around a suite.
+  in [TESTING.md](TESTING.md) says what the launcher does around a suite and which presets run which suites.
 - **The two builds are compared.** `build/scripts/tools/build_parity.py capture --cmake build/cmake/<preset>` reads a
   built tree's commands from its compile database and from Ninja, and its binaries; `compare --target <name>`
   holds a target to a Premake capture of the same configuration, a difference either repaired or recorded as intended.

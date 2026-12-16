@@ -82,65 +82,14 @@ add_subdirectory(src/AfterNightExtensionHost)
 add_subdirectory(src/AfterNightExtensionHostLite)
 add_subdirectory(src/AfterNightTests)
 
+# Every target's sources in the order the Premake build of record links their objects.
+an_order_sources()
+
 # Every test executable under CTest, the checks and the tools' tests beside them, and the deployments of what the
 # binaries load at run time.
 an_register_suites()
 an_register_checks()
 an_runtime_targets()
 
-# Every active record is made, but for those named here, which no CMake definition makes yet.
-an_registry_verify(PENDING
-    Test_ConsumerFaults
-    Test_ConsumerRuntime
-    Test_AfterNightCLI
-    Test_AfterNightApp
-    Test_ShellObservatory
-    Test_ShellParity
-    Test_ExtensionHostNative
-    Test_ExtensionRuntimeBackend
-    AfterNightWorkflowDriver
-    Test_ImageIntegration
-    Test_ImageProcessControl
-    Test_ImageRTPreviewControl
-    Test_ImageViewControl
-    Test_MainDashboard
-    Test_MaskDrawing
-    Test_Persistence
-    Test_ProcessFramework
-    Test_ThemeSystem
-    Test_Widgets
-    Test_SystemInformationPanel
-    Test_ControlsSession
-    Test_ControlsServices
-    Test_ControlsViewer
-    Test_ControlsProcessFramework
-    Test_ControlsHistory
-    Test_ControlsFiles
-    Test_ControlsAstrometry
-    Test_ControlsStatistics
-    Test_ControlsSequences
-    Test_ControlsExtensionSeam
-    Test_ControlsDialogs
-    Test_ControlsDocking
-    Test_ShellCore
-    Test_ProcessesShared
-    Test_ProcessesPointwise
-    Test_ProcessesStretching
-    Test_ProcessesSpatial
-    Test_ProcessesMasks
-    Test_ProcessesChannels
-    Test_ProcessesGeometry
-    Test_ProcessesColorTools
-    Test_ProcessesPixelMath
-    Test_ProcessesExternalTools
-    Test_ProcessesPhotometric
-    Test_ProcessesStarProfilers
-    Test_ProcessesWorkflowTools
-    Test_ProcessesCombinations
-    Test_ControlsSeams
-    Test_FixtureNeutral
-    Test_FixtureEngine
-    Fuzz_ConsumerDocuments
-    Fuzz_ConsumerProtocol
-    Fuzz_ConsumerPanel
-)
+# Every active record is made.
+an_registry_verify()

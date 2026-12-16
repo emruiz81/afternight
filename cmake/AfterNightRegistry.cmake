@@ -21,8 +21,8 @@
 # - the AFTERNIGHT_PRODUCT_ENGINE environment variable: whether a target reaches the engine is stated per target, and
 #   no flag sets it for every source file at once;
 # - an instrumentation this tree cannot be made for (an_registry_check_options);
-# - an isolated list that links a target the registry declares as no library, or names an external library the build
-#   knows nothing of;
+# - an isolated list that links a target the registry declares as no library, or names an external library or a Qt
+#   module the build knows nothing of;
 # - at the end of configure, an active record no definition made (an_registry_verify).
 #
 # Tests: build/scripts/tools/cmake_registry_test.py
@@ -534,6 +534,127 @@ function(an_suite name)
     endif()
     _an_target_finish(${name} PRIVATE_INCLUDE ${ARG_PRIVATE_INCLUDE} DEFINES ${defines}
                       LINK ${framework} ${ARG_LINK} INSTALL_RPATH ${ARG_INSTALL_RPATH})
+    if(ARG_RUNS)
+        add_dependencies(${name} ${ARG_RUNS})
+    endif()
+endfunction()
+
+# Orders the sources of every target the functions here made as the Premake build of record links a project's
+# objects: on Windows in its sources' order, which Premake sorts by path, byte by byte, MSBuild linking the compiled
+# resources ahead of them; on Linux by the objects' names, byte by byte, as its make files list them - ties, there, by
+# path. A program's static objects are made in the order its objects are linked: a test framework registers its cases,
+# and runs them, in it, and a static object made from another made in a second unit reads that one made or not by it.
+# Called once, after every definition, so that the units a generator writes into the tree - Qt's resource compiler's -
+# are ordered with the others.
+function(an_order_sources)
+    _an_registry_system(system)
+    string(ASCII 1 tie)
+    get_property(made GLOBAL PROPERTY _AN_REGISTRY_MADE)
+    foreach(target IN LISTS made)
+        get_target_property(sources ${target} SOURCES)
+        if(NOT sources)
+            continue()
+        endif()
+        get_target_property(directory ${target} SOURCE_DIR)
+        set(keyed "")
+        foreach(source IN LISTS sources)
+            cmake_path(ABSOLUTE_PATH source BASE_DIRECTORY "${directory}" NORMALIZE OUTPUT_VARIABLE path)
+            if(system STREQUAL "Linux")
+                cmake_path(GET path STEM LAST_ONLY stem)
+                set(key "${stem}.o${tie}${path}")
+            elseif(path MATCHES "\\.[rR][cC]$")
+                set(key "0${path}")
+            else()
+                set(key "1${path}")
+            endif()
+            list(APPEND keyed "${key}\t${path}")
+        endforeach()
+        list(SORT keyed)
+        list(TRANSFORM keyed REPLACE "^[^\t]*\t" "")
+        set_property(TARGET ${target} PROPERTY SOURCES ${keyed})
+    endforeach()
+endfunction()
+
+# The Qt package's target for a module a source list names by its one lower-case word.
+set(_AN_QT_MODULES core=Core gui=Gui widgets=Widgets sql=Sql svg=Svg network=Network concurrent=Concurrent testlib=Test)
+function(an_qt_module module out)
+    foreach(entry IN LISTS _AN_QT_MODULES)
+        string(REPLACE "=" ";" pair "${entry}")
+        list(GET pair 0 word)
+        list(GET pair 1 component)
+        if(module STREQUAL word)
+            set(${out} "Qt6::${component}" PARENT_SCOPE)
+            return()
+        endif()
+    endforeach()
+    message(FATAL_ERROR "A source list in ${AN_ISOLATED_SOURCES_FILE} names the Qt module ${module}, which the build "
+                        "does not know")
+endfunction()
+
+# Makes an isolated test executable from its registry record and its source list in isolated_sources.txt, and from
+# nothing else, so what it proves is the closure its list names: the list's units of the platform and its stubs, each
+# compiled once; the list's include directories in its order, then the published headers of the class's engine, which
+# it links; its definitions, after AFTERNIGHT_TESTS; and the libraries it names - a registry library for its binary
+# alone ($<LINK_ONLY:...>), so that nothing a library hands its consumers reaches the suite unnamed, an external one and
+# a Qt module through its imported target - then the test framework and vcpkg's header-only libraries, which every
+# suite reads. A list's headers are the checks' business. A suite of Qt reads no directory of the build or the sources
+# through Qt Test, and on Linux finds the libraries the deployment puts beside it in lib/. RUNS names the programs and
+# modules it starts or loads at run time, which are built before it.
+#
+#   an_isolated_suite(<name> [RUNS <targets>...])
+function(an_isolated_suite name)
+    cmake_parse_arguments(PARSE_ARGV 1 ARG "" "" "RUNS")
+    if(ARG_UNPARSED_ARGUMENTS)
+        message(FATAL_ERROR "an_isolated_suite(${name}) was given what it does not read: ${ARG_UNPARSED_ARGUMENTS}")
+    endif()
+    an_registry_admit(${name} console)
+    an_registry_isolated_list(${name} list)
+
+    _an_registry_system(system)
+    set(units ${list_UNITS} ${list_STUBS})
+    if(system STREQUAL "Linux")
+        list(APPEND units ${list_LINUX_UNITS})
+    elseif(system STREQUAL "Windows")
+        list(APPEND units ${list_WINDOWS_UNITS})
+    endif()
+    list(REMOVE_DUPLICATES units)
+    list(TRANSFORM units PREPEND "${CMAKE_SOURCE_DIR}/")
+    add_executable(${name} ${units})
+
+    foreach(directory IN LISTS list_INCLUDES)
+        target_include_directories(${name} PRIVATE "${CMAKE_SOURCE_DIR}/${directory}")
+    endforeach()
+    target_compile_definitions(${name} PRIVATE AFTERNIGHT_TESTS ${list_DEFINES})
+
+    set(links "")
+    set(named "")
+    an_registry_field(${name} class class)
+    if(class STREQUAL "engine")
+        list(APPEND links AfterNightEngine)
+        list(APPEND named AfterNightEngine)
+    endif()
+    foreach(link IN LISTS list_LINKS)
+        if(NOT link IN_LIST named)
+            list(APPEND links "$<LINK_ONLY:${link}>")
+            list(APPEND named ${link})
+        endif()
+    endforeach()
+    foreach(external IN LISTS list_EXTERNALS)
+        list(APPEND links an::${external})
+    endforeach()
+    foreach(module IN LISTS list_QT)
+        an_qt_module(${module} target)
+        list(APPEND links ${target})
+    endforeach()
+    target_link_libraries(${name} PRIVATE ${links} an::gtest an::vcpkg_headers)
+
+    set(run_path "")
+    if(list_QT)
+        set_target_properties(${name} PROPERTIES QT_SKIP_DEFAULT_TESTCASE_DIRS ON)
+        set(run_path "$ORIGIN/lib")
+    endif()
+    an_apply_contract(${name})
+    an_apply_outputs(${name} INSTALL_RPATH ${run_path})
     if(ARG_RUNS)
         add_dependencies(${name} ${ARG_RUNS})
     endif()

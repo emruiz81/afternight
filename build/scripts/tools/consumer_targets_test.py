@@ -401,6 +401,12 @@ class SourceListTest(PlantedCase):
         self.edit('sources', 'controls/Parser.cpp', 'controls/*.cpp')
         self.assertFinding('names files by pattern')
 
+    def test_a_unit_named_twice_is_refused(self) -> None:
+        self.edit('sources', '    header   src/AfterNightControls/controls/Parser.h\n',
+                  '    unit     src/AfterNightControls/controls/Parser.cpp\n'
+                  '    header   src/AfterNightControls/controls/Parser.h\n')
+        self.assertFinding('Test_SystemInformationPanel names src/AfterNightControls/controls/Parser.cpp twice')
+
     def test_a_stub_needs_a_reason(self) -> None:
         self.sources += '    stub     src/AfterNightTests/Test_SystemInformationPanel/TestParserLinux.cpp\n'
         self.assertFinding('states no reason')
@@ -753,6 +759,27 @@ class CMakeTreeRunnerTest(CMakeTreeCase):
     def test_a_built_suite_ctest_does_not_run_is_refused(self) -> None:
         self.listing['tests'] = [test for test in self.listing['tests'] if test['name'] != 'Test_EngineCore']
         self.assertFinding('cmake/fixture: Test_EngineCore is built and CTest runs no test of it')
+
+    def test_a_product_suite_ctest_does_not_run_is_refused_unless_it_is_pending(self) -> None:
+        registry = self.root / targets.REGISTRY
+        text = registry.read_text(encoding='utf-8') + (
+            '\ntarget Test_ProductSuite\n    workspace    tests\n    kind         console\n    class        none\n'
+            '    state        active\n    depends      -\n    sources      src/AfterNightTests\n    fixture      none\n'
+            '    runner       product\n')
+        registry.write_text(text, encoding='utf-8')
+        write(self.root, targets.RUNNERS[0], '#!/bin/bash\nexpected_tests=(Test_ProductSuite)\n')
+        write(self.root, targets.RUNNERS[1], '@echo off\nset "TEST_NAMES=Test_ProductSuite"\n')
+        later = os.path.getmtime(fixture.cmake_tree_index(self.build)) - 1
+        os.utime(registry, (later, later))
+        self.assertFinding('cmake/fixture: Test_ProductSuite is a suite the registry gives the runners, and CTest runs '
+                           'no test of it')
+
+        def pending(document):
+            for entry in document['entries']:
+                if entry['name'] == 'AN_REGISTRY_PENDING':
+                    entry['value'] = entry['value'] + ';Test_ProductSuite'
+        fixture.edit_reply(self.build, 'cache-v2', pending)
+        self.assertFalse(any('Test_ProductSuite' in finding for finding in self.findings()))
 
     def test_a_suite_without_a_record_is_refused(self) -> None:
         stray = copy.deepcopy(self.listed('Test_EngineCore'))

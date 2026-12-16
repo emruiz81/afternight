@@ -42,8 +42,18 @@ using an::tests::integration::press;
 using an::tests::integration::pump;
 using an::tests::integration::pumpUntil;
 
-/// The session a window opens on.
-const QString kSession = an::tests::integration::kPageSession;
+/// The session a window opens on. A reference to the name, not a copy: the name is a header's inline variable, made at
+/// start-up by whichever unit the linker keeps its initialization from, which may run after this unit's own, so a copy
+/// could be taken of a string not yet made.
+const QString& kSession = an::tests::integration::kPageSession;
+
+// The session the cases read back is the one the process saves under, whatever order the program's units are
+// initialized in.
+TEST(IntegrationPageSession, IsTheOneTheProcessSavesUnder)
+{
+    EXPECT_FALSE(kSession.isEmpty());
+    EXPECT_EQ(kSession, an::tests::integration::kPageSession);
+}
 
 /// Every entry under some menus, each as `path|enabled`, in order.
 void listEntries(const QList<QAction*>& actions, const QString& path, QStringList& entries)

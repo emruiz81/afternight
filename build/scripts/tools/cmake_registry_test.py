@@ -454,6 +454,207 @@ class IncludeOnlyTests(RegistryCase):
         self.assertNotIn('Other', output.split('links [', 1)[1].split(']', 1)[0])
 
 
+ISOLATED_REGISTRY = """\
+target AfterNightEngine
+    workspace    main
+    kind         shared
+    class        engine
+    state        active
+    depends      -
+    sources      src/AfterNightEngine
+
+target Lib
+    workspace    main
+    kind         shared
+    class        none
+    state        active
+    depends      -
+    sources      src/Lib
+
+target Test_Isolated
+    workspace    tests
+    kind         console
+    class        engine
+    state        active
+    depends      AfterNightEngine, Lib
+    sources      @Test_Isolated
+"""
+
+ISOLATED_SOURCES = """\
+sources Test_Isolated
+    unit     src/T/main.cpp
+    unit     src/T/linux.cpp only=linux
+    unit     src/T/windows.cpp only=windows
+    unit     src/T/main.cpp
+    header   src/T/T.h
+    stub     src/AfterNightTests/T/Stub.cpp stands in for a heavy unit
+    include  src/T
+    include  src/Other
+    define   A_DEFINE=1
+    link     Lib
+    external tbb
+    external kddockwidgets
+    qt       core gui testlib
+"""
+
+
+@unittest.skipIf(NINJA is None, 'no ninja found; set AFTERNIGHT_NINJA')
+class IsolatedSuiteTests(RegistryCase):
+    """an_isolated_suite: an isolated test executable made from its source list alone - its units and stubs, its include
+    directories and the class's engine, its definitions, the libraries it names, and nothing a linked library would hand
+    on - and built after the programs it runs."""
+
+    def setUp(self):
+        super().setUp()
+        self.registry.write_text(ISOLATED_REGISTRY, encoding='utf-8')
+        self.sources.write_text(ISOLATED_SOURCES, encoding='utf-8')
+
+    def configure_with(self, body, *defines):
+        project = self.root / 'project'
+        project.mkdir(exist_ok=True)
+        # The compile contract and the outputs are other modules' business, and the libraries other definitions'; they
+        # are stood in for here.
+        (project / 'CMakeLists.txt').write_text(
+            'cmake_minimum_required(VERSION 3.27)\nproject(Scratch LANGUAGES NONE)\ninclude("%s")\n'
+            'function(an_apply_contract target)\nendfunction()\n'
+            'function(an_apply_outputs target)\n'
+            '  cmake_parse_arguments(PARSE_ARGV 1 ARG "" "" "INSTALL_RPATH")\n'
+            '  message(STATUS "run path [${ARG_INSTALL_RPATH}]")\nendfunction()\n'
+            'add_library(AfterNightEngine INTERFACE)\nadd_library(Lib INTERFACE)\nadd_custom_target(Runner)\n'
+            'foreach(stand_in an::gtest an::vcpkg_headers an::tbb an::kddockwidgets Qt6::Core Qt6::Gui Qt6::Test)\n'
+            '  add_library(${stand_in} INTERFACE IMPORTED)\nendforeach()\n%s\n' % (_quoted(MODULE), body),
+            encoding='utf-8')
+        shutil.rmtree(self.root / 'build', ignore_errors=True)
+        return configure(project, self.root / 'build', 'AN_REGISTRY_FILE=%s' % _quoted(self.registry),
+                         'AN_ISOLATED_SOURCES_FILE=%s' % _quoted(self.sources), *defines)
+
+    def properties(self, *defines, runs='RUNS Runner'):
+        """What an_isolated_suite gave Test_Isolated, each property with the project's directory left out."""
+        _code, output = self.configure_with(
+            'an_isolated_suite(Test_Isolated %s)\n'
+            'foreach(property SOURCES INCLUDE_DIRECTORIES COMPILE_DEFINITIONS LINK_LIBRARIES '
+            'MANUALLY_ADDED_DEPENDENCIES QT_SKIP_DEFAULT_TESTCASE_DIRS)\n'
+            '  get_target_property(value Test_Isolated ${property})\n'
+            '  list(TRANSFORM value REPLACE "^${CMAKE_SOURCE_DIR}/" "")\n'
+            '  message(STATUS "${property} [${value}]")\nendforeach()\n' % runs, *defines)
+        found = {}
+        for line in output.splitlines():
+            line = line.replace('-- ', '', 1)
+            name, _, value = line.partition(' [')
+            if value.endswith(']'):
+                found[name.strip()] = value[:-1]
+        return found, output
+
+    def test_the_units_and_stubs_of_its_platform_are_compiled_once_each_and_its_headers_are_not(self):
+        found, output = self.properties('CMAKE_SYSTEM_NAME=Windows')
+        self.assertEqual(found.get('SOURCES', '').split(';'),
+                         ['src/T/main.cpp', 'src/AfterNightTests/T/Stub.cpp', 'src/T/windows.cpp'], output)
+        found, output = self.properties('CMAKE_SYSTEM_NAME=Linux')
+        self.assertEqual(found.get('SOURCES', '').split(';'),
+                         ['src/T/main.cpp', 'src/AfterNightTests/T/Stub.cpp', 'src/T/linux.cpp'], output)
+
+    def test_it_includes_its_directories_and_links_what_it_names_without_what_a_library_hands_on(self):
+        found, output = self.properties()
+        self.assertEqual(found.get('INCLUDE_DIRECTORIES'), 'src/T;src/Other', output)
+        # The class's engine is linked for its published headers as well; a library the list names, for its binary
+        # alone.
+        self.assertEqual(found.get('LINK_LIBRARIES', '').split(';'),
+                         ['AfterNightEngine', '$<LINK_ONLY:Lib>', 'an::tbb', 'an::kddockwidgets', 'Qt6::Core',
+                          'Qt6::Gui', 'Qt6::Test', 'an::gtest', 'an::vcpkg_headers'], output)
+
+    def test_a_list_of_class_none_links_no_engine(self):
+        self.registry.write_text(ISOLATED_REGISTRY.replace('    class        engine\n    state        active\n'
+                                                           '    depends      AfterNightEngine, Lib',
+                                                           '    class        none\n    state        active\n'
+                                                           '    depends      Lib'), encoding='utf-8')
+        found, output = self.properties()
+        self.assertNotIn('AfterNightEngine', found.get('LINK_LIBRARIES', '').split(';'), output)
+        self.assertIn('$<LINK_ONLY:Lib>', found.get('LINK_LIBRARIES', '').split(';'), output)
+
+    def test_it_is_compiled_as_a_suite_with_the_list_s_definitions(self):
+        found, output = self.properties()
+        self.assertEqual(found.get('COMPILE_DEFINITIONS'), 'AFTERNIGHT_TESTS;A_DEFINE=1', output)
+
+    def test_it_is_built_after_what_it_runs(self):
+        found, output = self.properties()
+        self.assertEqual(found.get('MANUALLY_ADDED_DEPENDENCIES'), 'Runner', output)
+
+    def test_qt_test_writes_no_build_or_source_directory_into_it(self):
+        found, output = self.properties()
+        self.assertEqual(found.get('QT_SKIP_DEFAULT_TESTCASE_DIRS'), 'ON', output)
+
+    def test_on_linux_a_suite_of_qt_runs_with_the_libraries_beside_it_and_another_with_none(self):
+        _found, output = self.properties('CMAKE_SYSTEM_NAME=Linux')
+        self.assertIn('run path [$ORIGIN/lib]', output)
+        self.sources.write_text(ISOLATED_SOURCES.replace('    qt       core gui testlib\n', ''), encoding='utf-8')
+        _found, output = self.properties('CMAKE_SYSTEM_NAME=Linux')
+        self.assertIn('run path []', output)
+
+    def test_a_qt_module_the_build_does_not_know_is_refused(self):
+        self.sources.write_text(ISOLATED_SOURCES.replace('core gui testlib', 'core opengl'), encoding='utf-8')
+        code, output = self.configure_with('an_isolated_suite(Test_Isolated)')
+        self.assertNotEqual(code, 0, output)
+        self.assertIn('names the Qt module opengl, which the build does not know', ' '.join(output.split()))
+
+    def test_a_target_compiling_roots_is_no_isolated_suite(self):
+        self.registry.write_text(ISOLATED_REGISTRY.replace('@Test_Isolated', 'src/AfterNightTests'), encoding='utf-8')
+        code, output = self.configure_with('an_isolated_suite(Test_Isolated)')
+        self.assertNotEqual(code, 0, output)
+        self.assertIn('Test_Isolated compiles source roots', ' '.join(output.split()))
+
+    def test_every_repository_list_names_qt_modules_the_build_knows(self):
+        body = '\n'.join(('an_registry_names(names)', 'set(modules "")', 'foreach(name IN LISTS names)',
+                          '  an_registry_field(${name} sources sources)', '  if(sources MATCHES "^@")',
+                          '    an_registry_isolated_list(${name} list)', '    foreach(module IN LISTS list_QT)',
+                          '      an_qt_module(${module} target)', '      list(APPEND modules ${target})',
+                          '    endforeach()', '  endif()', 'endforeach()', 'list(REMOVE_DUPLICATES modules)',
+                          'list(SORT modules)', 'message(STATUS "modules=${modules}")'))
+        code, output = self.run_script(body, registry=REPO_ROOT / 'build/scripts/tools/consumer_targets.txt',
+                                       sources=REPO_ROOT / 'build/scripts/tools/isolated_sources.txt')
+        self.assertEqual(code, 0, output)
+        self.assertIn('modules=Qt6::Core;Qt6::Gui;Qt6::Network;Qt6::Sql;Qt6::Svg;Qt6::Test;Qt6::Widgets', output)
+
+
+@unittest.skipIf(NINJA is None, 'no ninja found; set AFTERNIGHT_NINJA')
+class SourceOrderTests(RegistryCase):
+    """an_order_sources: every target the registry's functions made has its sources in the order the Premake build of
+    record links their objects - on Windows by their paths, byte by byte, a resource script first, as MSBuild links a
+    project's items; on Linux by their objects' names, as its make files list them - whatever order they were named and
+    added in, the units a generator writes into the tree among them."""
+
+    def order(self, *defines, resources=True):
+        project = self.root / 'project'
+        shutil.rmtree(project, ignore_errors=True)
+        (project / 'sub').mkdir(parents=True)
+        names = ['main.cpp', 'Zeta.cpp', 'sub/inner.cpp', 'b_unit.cpp'] + (['zz.rc'] if resources else [])
+        for name in names:
+            (project / name).write_text('', encoding='utf-8')
+        listed = 'main.cpp Zeta.cpp sub/inner.cpp' + (' zz.rc' if resources else '')
+        (project / 'CMakeLists.txt').write_text(
+            'cmake_minimum_required(VERSION 3.27)\nproject(Scratch LANGUAGES NONE)\ninclude("%s")\n'
+            'function(an_apply_contract target)\nendfunction()\nfunction(an_apply_outputs target)\nendfunction()\n'
+            'an_executable(App SOURCES %s)\n'
+            'target_sources(App PRIVATE "${CMAKE_BINARY_DIR}/generated/qrc_unit.cpp" b_unit.cpp)\n'
+            'an_order_sources()\n'
+            'get_target_property(sources App SOURCES)\n'
+            'list(TRANSFORM sources REPLACE "^${CMAKE_BINARY_DIR}/" "<build>/")\n'
+            'list(TRANSFORM sources REPLACE "^${CMAKE_SOURCE_DIR}/" "")\n'
+            'message(STATUS "sources [${sources}]")\n' % (_quoted(MODULE), listed), encoding='utf-8')
+        _code, output = configure(project, project / 'build', 'AN_REGISTRY_FILE=%s' % _quoted(self.registry),
+                                  'AN_ISOLATED_SOURCES_FILE=%s' % _quoted(self.sources), *defines)
+        return output
+
+    def test_on_windows_a_target_s_sources_are_ordered_by_path_with_its_resources_first(self):
+        # The build tree is ordered by its path too: here it sorts among the project's files.
+        output = self.order('CMAKE_SYSTEM_NAME=Windows')
+        self.assertIn('sources [zz.rc;Zeta.cpp;b_unit.cpp;<build>/generated/qrc_unit.cpp;main.cpp;sub/inner.cpp]',
+                      output)
+
+    def test_on_linux_a_target_s_sources_are_ordered_by_their_objects_names(self):
+        output = self.order('CMAKE_SYSTEM_NAME=Linux', resources=False)
+        self.assertIn('sources [Zeta.cpp;b_unit.cpp;sub/inner.cpp;main.cpp;<build>/generated/qrc_unit.cpp]', output)
+
+
 @unittest.skipIf(NINJA is None, 'no ninja found; set AFTERNIGHT_NINJA')
 class ChecksRegistrationTests(RegistryCase):
     """cmake/AfterNightChecks.cmake: the tools' tests and the light common checks, each one CTest test."""

@@ -116,3 +116,164 @@ endif()
 if(AN_TOOLCHAIN STREQUAL "msvc")
     target_compile_options(Test_Platform PRIVATE /wd4251)
 endif()
+
+# The consumer runtime's own suite: that library, the engine it is built on, the platform library and the test
+# framework, and nothing else of AfterNight's - no Qt, no Python - the closure the command-line tool and the runtime
+# backend rely on. Its images are built through the engine directly.
+an_suite(Test_ConsumerRuntime GLOB Test_ConsumerRuntime)
+if(WIN32)
+    target_compile_options(Test_ConsumerRuntime PRIVATE /utf-8 /Zc:__cplusplus)
+endif()
+if(AN_TOOLCHAIN STREQUAL "msvc")
+    target_compile_options(Test_ConsumerRuntime PRIVATE /wd4251)
+endif()
+
+# The command-line tool's suite: the tool's units but its entry point, with the engine-neutral fixtures and records it
+# is held to, and the tool's own binary run beside it, which is therefore built before it. It links what the tool links
+# - the runtime, the engine and the platform library - and nothing else of AfterNight's: no Qt, no Python.
+an_suite(Test_AfterNightCLI
+    GLOB            Test_AfterNightCLI
+    SOURCES         ../AfterNightCLI/CommandLine.cpp ../AfterNightCLI/ConsoleText.cpp
+                    ../AfterNightCLI/InterruptWatch.cpp ../AfterNightCLI/OneShotRun.cpp
+                    ../AfterNightCLI/OutputPolicy.cpp
+                    fixtures/common/FixtureCatalogue.cpp fixtures/common/FixtureDigest.cpp
+                    fixtures/common/FixtureExpectation.cpp fixtures/common/FixtureFits.cpp
+                    fixtures/common/FixtureImage.cpp fixtures/common/PresentationCases.cpp
+    PRIVATE_INCLUDE . ../AfterNightCLI
+    RUNS            AfterNightCLI)
+an_no_contraction(Test_AfterNightCLI)
+if(WIN32)
+    target_compile_options(Test_AfterNightCLI PRIVATE /utf-8 /Zc:__cplusplus)
+endif()
+if(AN_TOOLCHAIN STREQUAL "msvc")
+    target_compile_options(Test_AfterNightCLI PRIVATE /wd4251)
+endif()
+
+# The runtime backend's driver. It loads the backend module by its file name as the full host does - so the module is
+# built before it - runs the embedded Python module through the bundled interpreter, and starts itself again for the
+# lifecycle scenarios that need a process of their own. It links what the backend links - the consumer runtime, the
+# engine, the platform library and the interpreter - to read the session capsule as the host does, and no Qt and no
+# product library, so every module the backend brings into its process is the backend's.
+an_suite(Test_ExtensionRuntimeBackend
+    GLOB            Test_ExtensionRuntimeBackend
+    PRIVATE_INCLUDE . ../AfterNightExtensionRuntimeBackend
+    LINK            an::python
+    RUNS            AfterNightExtensionRuntimeBackend)
+an_no_contraction(Test_ExtensionRuntimeBackend)
+an_pybind11_units(Test_ExtensionRuntimeBackend)
+if(WIN32)
+    target_compile_definitions(Test_ExtensionRuntimeBackend PRIVATE NOMINMAX)
+    target_compile_options(Test_ExtensionRuntimeBackend PRIVATE /utf-8 /Zc:__cplusplus /bigobj)
+endif()
+if(AN_TOOLCHAIN STREQUAL "msvc")
+    target_compile_options(Test_ExtensionRuntimeBackend PRIVATE /wd4251)
+endif()
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+    target_link_libraries(Test_ExtensionRuntimeBackend PRIVATE dl)
+    target_link_options(Test_ExtensionRuntimeBackend PRIVATE "LINKER:-z,noexecstack")
+endif()
+
+# The isolated executables: each compiles exactly the source list build/scripts/tools/isolated_sources.txt names for it
+# - no directory glob - includes exactly the directories that list names and links what it names, so a suite proves the
+# closure it names (an_isolated_suite); build/scripts/tools/consumer_targets.py holds the tree to both files. They are
+# compiled as the test side's isolated executables always were: UTF-8 sources and a truthful __cplusplus under both
+# Windows compilers, objects past the default section limit in Debug, where the larger case files have more sections
+# than the default format holds, and C4251 silenced under the Microsoft compiler.
+function(_an_isolated name)
+    an_isolated_suite(${name} ${ARGN})
+    if(WIN32)
+        target_compile_options(${name} PRIVATE /Zc:__cplusplus /utf-8 $<$<CONFIG:Debug>:/bigobj>)
+    endif()
+    if(AN_TOOLCHAIN STREQUAL "msvc")
+        target_compile_options(${name} PRIVATE /wd4251)
+    endif()
+endfunction()
+
+# The fixture layers: the engine-neutral layer with the Qt-only harness, and the engine's fixture adapter, each in an
+# executable of its own so that the neutral one reaches nothing of the engine.
+_an_isolated(Test_FixtureNeutral)
+_an_isolated(Test_FixtureEngine)
+
+# The system-information panel's memory parser, held by its suite against the Controls library.
+_an_isolated(Test_SystemInformationPanel)
+
+# The Controls suites, each compiling its own cases and linking the Controls library instead of compiling the library's
+# sources into itself: the session bridge; the consumer fault campaign over the product's publication and read paths;
+# the service interfaces; the image view; the process framework, its window and its real-time preview window; the image
+# history; the file and image coordinators; the plate solve and the catalogs; the histogram, statistics and curve
+# widgets; the mask drawing tools; the sequences; the extension buffer seam; the settings pages and dialogs; the dock
+# library and the application's decorations over it; and the cases that need the Controls classes they exercise
+# compiled into the executable.
+foreach(_an_suite Test_ControlsSession Test_ConsumerFaults Test_ControlsServices Test_ControlsViewer
+                  Test_ControlsProcessFramework Test_ImageProcessControl Test_ImageRTPreviewControl Test_ControlsHistory
+                  Test_ControlsFiles Test_ControlsAstrometry Test_ControlsStatistics Test_MaskDrawing
+                  Test_ControlsSequences Test_ControlsExtensionSeam Test_ControlsDialogs Test_ControlsDocking
+                  Test_ControlsSeams)
+    _an_isolated(${_an_suite})
+endforeach()
+# The Controls units the seams' suite compiles include the library's precompiled header, and with it oneTBB's, which
+# asks a Windows linker for its import library by name; the library is named by its path here, where the Premake
+# definitions gave every isolated suite vcpkg's library folder to find it in. On Linux the header asks for nothing.
+if(WIN32)
+    target_link_libraries(Test_ControlsSeams PRIVATE an::tbb)
+endif()
+
+# The consumer fuzz targets: the integration's durable documents, the extension protocol and the panel's parsers, each
+# with the shared fuzz harness and its standalone driver.
+foreach(_an_target Fuzz_ConsumerDocuments Fuzz_ConsumerProtocol Fuzz_ConsumerPanel)
+    _an_isolated(${_an_target})
+endforeach()
+
+# The processes suites, each compiling its own cases and linking the processes and Controls libraries: the shared
+# helpers and the launch path; the pointwise, stretching, spatial, mask, channel, geometry, colour, PixelMath and
+# photometric processes; the external tools, whose executable is also the stand-in program the product is pointed at;
+# the star profilers; the workflow tools; and the combinations.
+foreach(_an_suite Test_ProcessesShared Test_ProcessesPointwise Test_ProcessesStretching Test_ProcessesSpatial
+                  Test_ProcessesMasks Test_ProcessesChannels Test_ProcessesGeometry Test_ProcessesColorTools
+                  Test_ProcessesPixelMath Test_ProcessesExternalTools Test_ProcessesPhotometric
+                  Test_ProcessesStarProfilers Test_ProcessesWorkflowTools Test_ProcessesCombinations)
+    _an_isolated(${_an_suite})
+endforeach()
+unset(_an_suite)
+
+# The integration workflow's suite - its model, frame import, workflow core, stages, persistence, reporting and windows.
+_an_isolated(Test_ImageIntegration)
+
+# The process framework's suite. Its extension cases start both extension hosts, and the full host loads the runtime
+# backend and the style plugin.
+_an_isolated(Test_ProcessFramework
+    RUNS AfterNightExtensionHost AfterNightExtensionHostLite AfterNightExtensionRuntimeBackend AfterNightStylePlugin)
+
+# The consumer measurement driver: one measured run of the product's ImageIntegration workflow over a pinned frame set,
+# launched by build/scripts/tools/product_measurement.py from each side of a pair. It never ships.
+_an_isolated(AfterNightWorkflowDriver)
+an_application_manifest(AfterNightWorkflowDriver)
+
+# The viewer's, the dashboard's and the persistence repositories' suites, each linking the Controls library.
+foreach(_an_suite Test_ImageViewControl Test_MainDashboard Test_Persistence)
+    _an_isolated(${_an_suite})
+endforeach()
+unset(_an_suite)
+
+# The widgets' and the theme's suites, which create the application's style by its name, as Qt's style plugin offers it.
+_an_isolated(Test_Widgets RUNS AfterNightStylePlugin)
+_an_isolated(Test_ThemeSystem RUNS AfterNightStylePlugin)
+
+# The shell core's suite: the application without a window.
+_an_isolated(Test_ShellCore)
+
+# The Observatory shell's suite: its window driven as a person drives it. Its hosted tasks and its extension pages start
+# both extension hosts, and its external-tool cases point the product at the external tools' suite as their stand-in.
+_an_isolated(Test_ShellObservatory
+    RUNS AfterNightExtensionHost AfterNightExtensionHostLite AfterNightExtensionRuntimeBackend AfterNightStylePlugin
+         Test_ProcessesExternalTools)
+
+# The parity scenarios, run for every registered shell, and the application's suite: its start and end, compiled from
+# the application's sources.
+_an_isolated(Test_ShellParity)
+_an_isolated(Test_AfterNightApp)
+
+# The full host's native sources, linked against the processes and Controls libraries. It starts the bundled
+# interpreter and loads the runtime backend as the host does; its units include pybind11's headers, as the host's do.
+_an_isolated(Test_ExtensionHostNative RUNS AfterNightExtensionRuntimeBackend)
+an_pybind11_units(Test_ExtensionHostNative)

@@ -64,10 +64,10 @@ endif()
 
 # Qt, through its own CMake package, as Qt intends it to be used: each module's target carries its include
 # directories, its definitions and what it asks of a compiler, and the package brings the resource compiler and moc
-# with it. It is found in the repository's Qt alone, at the exact version, so a Qt installed elsewhere is never
-# taken instead.
+# with it; Qt Test is the suites'. It is found in the repository's Qt alone, at the exact version, so a Qt installed
+# elsewhere is never taken instead.
 if(NOT CMAKE_SCRIPT_MODE_FILE)
-    find_package(Qt6 ${AN_QT_VERSION} EXACT REQUIRED COMPONENTS Core Gui Widgets Svg Sql Network Concurrent
+    find_package(Qt6 ${AN_QT_VERSION} EXACT REQUIRED COMPONENTS Core Gui Widgets Svg Sql Network Concurrent Test
                  PATHS "${AN_QT_ROOT}" NO_DEFAULT_PATH)
 endif()
 

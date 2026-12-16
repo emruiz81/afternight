@@ -72,8 +72,7 @@ having measured nothing; without a host id it measures every unit and exits 0, b
 compared, which is not a pass.
 
 In a configured CMake tree the list but `check_budgets.py` is one command, each check run with the list's arguments
-and the tree's own runnable directory - the deployment check listed and not run until the tree's deployment carries
-the Visual C++ runtime - and a second runs the test of every script under `build/scripts/tools`:
+and the tree's own runnable directory, and a second runs the test of every script under `build/scripts/tools`:
 
 ```text
 build\scripts\vsenv.cmd ctest --preset clang-cl-release-checks
@@ -162,7 +161,10 @@ after a change to what a window, a page or the readout holds, and at each gate, 
 
 ```text
 build\scripts\msvc\run_tests.bat release --native-look
+build\scripts\vsenv.cmd ctest --preset clang-cl-release-native-look
 ```
+
+The second is the same run in the CMake tree.
 
 ### The functional conformance campaign
 
