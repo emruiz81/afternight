@@ -176,8 +176,8 @@ fuzz target and the benchmark layer keep theirs.
 
 It makes the platform library, the engine's side - the engine, its Python adapter, the opt-in OpenCL backend
 (`-DAFTERNIGHT_OPENCL=ON`), the benchmark layer, the engine's suites and fuzz targets, and the platform library's suite
-- and, of the product so far, the consumer runtime, the extension protocol, Controls with the docking framework, and the
-style plugin.
+- and, of the product so far, the consumer runtime, the extension protocol, Controls with the docking framework, the
+style plugin, the processes, the shell core, the Observatory shell and the extension runtime backend.
 The root `CMakeLists.txt` lists the registry's records it does not make yet, and configure refuses an active record
 that is neither made nor listed; it keeps the list in the tree's cache, `AN_REGISTRY_PENDING`, where the checks read it.
 

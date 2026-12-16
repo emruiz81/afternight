@@ -27,7 +27,8 @@ Premake5 generates the native projects of the build of record. `tools/` holds th
 (`CMakeLists.txt`, `CMakePresets.json`, `cmake/`, a `CMakeLists.txt` beside each module) is being written beside
 it and so far makes the platform library, the engine's side - the engine, its adapters, the benchmark layer, the
 engine's suites under CTest (`ctest --preset clang-cl-release-engine`) and its fuzz targets - and, of the product, the
-consumer runtime, the extension protocol, Controls with KDDockWidgets built in the tree, and the style plugin; see
+consumer runtime, the extension protocol, Controls with KDDockWidgets built in the tree, the style plugin, the processes,
+the shell core, the Observatory shell and the extension runtime backend; see
 "CMake (being introduced)" in [docs/dev/guides/BUILD.md](docs/dev/guides/BUILD.md).
 
 - `build/premake/premake5.lua` — entry point; loads the other definitions

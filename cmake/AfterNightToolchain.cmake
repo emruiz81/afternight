@@ -180,6 +180,17 @@ function(an_link_time_optimization target)
     endif()
 endfunction()
 
+# A target whose units include pybind11's headers. pybind11's argument vector asserts with offsetof that the members of
+# its union begin with their tag, on a type that holds a std::vector; a Debug build's checked containers make that type
+# non-standard-layout, and clang-cl reports offsetof on one (-Winvalid-offsetof, fatal under warnings as errors) where
+# the Microsoft compiler does not, and the assertion itself holds. The warning is turned off in clang-cl's Debug alone,
+# so a Release build, whose containers are plain, keeps the check.
+function(an_pybind11_units target)
+    if(AN_TOOLCHAIN STREQUAL "clang-cl")
+        target_compile_options(${target} PRIVATE $<$<CONFIG:Debug>:-Wno-invalid-offsetof>)
+    endif()
+endfunction()
+
 # A library's precompiled header: every unit of the target is compiled through <header>, the unit the resource compiler
 # generates among them. CMake builds it from a unit of its own and forces a wrapper of its own (cmake_pch.hxx), which
 # includes the header and nothing else, into every unit; under clang-cl it is built without instantiating templates into

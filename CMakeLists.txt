@@ -72,6 +72,10 @@ add_subdirectory(src/AfterNightExtensionProtocol)
 include("${CMAKE_SOURCE_DIR}/cmake/third_party/kddockwidgets.cmake")
 add_subdirectory(src/AfterNightControls)
 add_subdirectory(src/AfterNightStylePlugin)
+add_subdirectory(src/AfterNightProcesses)
+add_subdirectory(src/AfterNightShellCore)
+add_subdirectory(src/AfterNightShellObservatory)
+add_subdirectory(src/AfterNightExtensionRuntimeBackend)
 add_subdirectory(src/AfterNightTests)
 
 # Every test executable under CTest, the checks and the tools' tests beside them, and the deployments of what the
@@ -87,12 +91,8 @@ an_registry_verify(PENDING
     Test_ConsumerRuntime
     Test_AfterNightCLI
     AfterNightCLI
-    AfterNightProcesses
-    AfterNightShellCore
-    AfterNightShellObservatory
     AfterNightApp
     AfterNightExtensionHost
-    AfterNightExtensionRuntimeBackend
     Test_AfterNightApp
     Test_ShellObservatory
     Test_ShellParity
