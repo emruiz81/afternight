@@ -162,6 +162,28 @@ class ManifestTests(DeployCase):
         self.assertNotIn('PythonLib/DLLs/nested/two.txt', _files(self.destination))
         self.assertEqual(len(result.removed), 1)
 
+    @unittest.skipIf(os.name == 'nt', 'a file mode is a POSIX file system\'s')
+    def test_a_program_is_deployed_executable_on_linux(self):
+        """A program a binary starts - Crashpad's handler - may be installed without its execute bit."""
+        self.manifest['system'] = 'linux'
+        handler = self.root / 'tools' / 'handler.exe'
+        handler.chmod(0o644)
+        self.manifest['files'][0]['program'] = True
+        self.deploy()
+        self.assertEqual((self.destination / 'handler.exe').stat().st_mode & 0o777, 0o755)
+        self.assertEqual((self.destination / 'stdlib.zip').stat().st_mode & 0o111, 0)
+
+    @unittest.skipIf(os.name == 'nt', 'a file mode is a POSIX file system\'s')
+    def test_a_program_copied_without_its_execute_bit_is_made_executable(self):
+        """A copy left by an earlier deployment has the source's size and time, and is still not runnable."""
+        self.manifest['system'] = 'linux'
+        handler = self.root / 'tools' / 'handler.exe'
+        handler.chmod(0o644)
+        self.deploy()
+        self.manifest['files'][0]['program'] = True
+        self.deploy()
+        self.assertEqual((self.destination / 'handler.exe').stat().st_mode & 0o777, 0o755)
+
 
 class ImportTests(DeployCase):
     def test_an_import_no_source_holds_fails_the_step_and_copies_nothing(self):
@@ -225,10 +247,12 @@ class CommandLineTests(DeployCase):
                               text=True, check=False)
 
     def test_a_manifest_is_deployed_from_the_command_line(self):
-        # Every import here is held by the scratch tree or is the system's own.
+        # Every import here is held by the scratch tree or is the system's own. Only Windows walks the imports, so the
+        # library an import of an import names is deployed there alone.
         result = self.run_tool()
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-        self.assertTrue((self.destination / 'b.dll').is_file())
+        self.assertTrue((self.destination / 'handler.exe').is_file())
+        self.assertEqual((self.destination / 'b.dll').is_file(), sys.platform == 'win32')
 
     def test_a_failure_exits_one_and_says_why(self):
         self.manifest['files'][0]['source'] = str(self.root / 'tools' / 'gone.exe')

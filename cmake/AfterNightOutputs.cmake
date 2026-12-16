@@ -12,8 +12,11 @@
 #
 # A binary's name is its registry record's `output`, or the target's name, with `_d` in Debug unless the record names
 # its `debug` one. Linux shared objects are unversioned. On Linux a binary's run path is written as the installed one,
-# relative to $ORIGIN, so no absolute path of the machine that built it is ever written into it, and a Release binary's
-# debug information is split into <binary>.debug beside it, with a link to it.
+# relative to $ORIGIN, so no absolute path of the machine that built it is ever written into it, and the debug
+# information of a Release binary the product ships - a record of the `main` workspace - is split into <binary>.debug
+# beside it, with a link to it: the packages carry the binary without it, and a crash dump is symbolicated with it
+# (docs/dev/CRASH_SYMBOLICATION.md). A suite, a fuzz target and the benchmark layer ship nowhere and keep theirs inside,
+# and so does a static library, whose objects a link reads.
 
 include_guard(GLOBAL)
 
@@ -40,7 +43,11 @@ function(an_apply_outputs target)
         set_target_properties(${target} PROPERTIES
             BUILD_WITH_INSTALL_RPATH ON
             INSTALL_RPATH "${ARG_INSTALL_RPATH}")
-        an_split_debug_info(${target})
+        an_registry_field(${target} workspace workspace)
+        get_target_property(type ${target} TYPE)
+        if(workspace STREQUAL "main" AND NOT type STREQUAL "STATIC_LIBRARY")
+            an_split_debug_info(${target})
+        endif()
     endif()
 endfunction()
 

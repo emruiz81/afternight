@@ -28,6 +28,10 @@ an_library(AfterNightPlatform
     LINK           an::vcpkg_headers ${_an_crashpad})
 unset(_an_crashpad)
 
+# The published Logging.h includes spdlog and fmt, which are header-only, so every target that includes it - every one
+# that links this library - needs their headers: they are passed on.
+target_link_libraries(AfterNightPlatform INTERFACE an::vcpkg_headers)
+
 # UTF-8 sources and a truthful __cplusplus under both Windows compilers. C4251, a class with a dll-interface holding a
 # member without one, is a Microsoft compiler warning the shared libraries here silence; clang-cl never raises it.
 if(WIN32)
@@ -44,4 +48,4 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
 endif()
 
 # Crashpad's handler, which the crash handler starts as a process of its own to write a dump of this one.
-an_runtime_files(AfterNightPlatform FILES "${AN_CRASHPAD_HANDLER}")
+an_runtime_files(AfterNightPlatform PROGRAMS "${AN_CRASHPAD_HANDLER}")

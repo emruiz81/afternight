@@ -12,7 +12,7 @@ includes, and `runtime-engine` for the engine loop's targets alone. The manifest
      "destination": <the runnable tree>,
      "binaries": [<every binary the tree built for the deployment>],
      "libraries": [<a run-time library, deployed by its own name>],
-     "files": [{"source": <a file>, "destination": <its path in the runnable tree>}],
+     "files": [{"source": <a file>, "destination": <its path in the runnable tree>, "program": true, if it is one}],
      "trees": [{"source": <a folder>, "destination": <its path in the runnable tree>}],
      "search": [<the folders the dependencies' run-time libraries are found in>],
      "raw": null | {"triplet": <the vcpkg triplet the tree links>}}
@@ -22,7 +22,9 @@ What it deploys, in order:
 1. With `raw`, the private RAW runtime, through deploy_raw_deps.py's own checked walk of that closure.
 2. Every file the manifest declares - the run-time libraries of the imported targets the binaries link, and what a
    target states it loads (a tool it starts, an interpreter's library) - and every folder, mirrored: a file its source
-   no longer holds is removed from the copy, so a deployment never keeps what was dropped.
+   no longer holds is removed from the copy, so a deployment never keeps what was dropped. A program, a tool a binary
+   starts, is deployed executable outside Windows whatever its installed copy's mode: Crashpad's handler is installed
+   without its execute bit on Linux.
 3. On Windows, the libraries the binaries import that nothing above deployed: each image's import table is read, and an
    import is satisfied by a binary of the tree, by a declared file, by the RAW runtime, by the first search folder that
    holds it - copied, and its own imports read in turn - or by the system. An import none of them holds fails the
@@ -30,8 +32,8 @@ What it deploys, in order:
    C++ runtime is never taken from a search folder: it is the toolset's to deploy, never a dependency's private copy.
 
 Every source is checked, and every import resolved, before anything is copied; a file is copied only when it is
-missing or differs from its source in size or time. Linux has no import walk here: its suites find the system's and
-the distribution's libraries where they are installed.
+missing or differs from its source in size or time, or is a program that cannot be run. Linux has no import walk here:
+its suites find the system's and the distribution's libraries where they are installed.
 
 Exits 0 when deployed, 1 when a source is missing, an import cannot be satisfied or the manifest cannot be read.
 
@@ -81,11 +83,22 @@ def _raw_deployer(configuration, destination, triplet):
                                   general_triplet=triplet)
 
 
-def _changed(source, target):
+# The execute bits a program is deployed with, for whoever may read it.
+EXECUTE = 0o111
+
+
+def _changed(source, target, program=False):
     if not target.is_file():
         return True
     left, right = source.stat(), target.stat()
+    if program and right.st_mode & EXECUTE != EXECUTE:
+        return True
     return left.st_size != right.st_size or int(left.st_mtime) != int(right.st_mtime)
+
+
+def _make_executable(path):
+    mode = path.stat().st_mode
+    path.chmod(mode | ((mode & 0o444) >> 2))
 
 
 def _image(path):
@@ -138,14 +151,14 @@ def deploy(manifest, system_library=None, raw_deployer=None):
             problems.append('%s does not exist; the dependency steps install it' % source)
         if os.path.normcase(source.name) not in declared:
             declared.add(os.path.normcase(source.name))
-            files.append((source, destination / source.name))
+            files.append((source, destination / source.name, False))
     for entry in manifest.get('files', []):
         if not entry.get('source'):
             continue
         source = pathlib.Path(entry['source'])
         if not source.is_file():
             problems.append('%s does not exist; the dependency steps install it' % source)
-        files.append((source, destination / entry['destination']))
+        files.append((source, destination / entry['destination'], bool(entry.get('program'))))
     trees = []
     for entry in manifest.get('trees', []):
         source = pathlib.Path(entry['source'])
@@ -157,7 +170,7 @@ def deploy(manifest, system_library=None, raw_deployer=None):
 
     # Where each name a binary can import comes from, lower-cased as import tables state them.
     provided = {binary.name.lower(): binary for binary in binaries}
-    for source, target in files:
+    for source, target, _program in files:
         provided.setdefault(target.name.lower(), source)
     raw = manifest.get('raw')
     if windows and raw:
@@ -172,7 +185,7 @@ def deploy(manifest, system_library=None, raw_deployer=None):
     copies = list(files)
     if windows:
         pending = collections.deque(path for path in binaries if _image(path))
-        pending.extend(source for source, _target in files if _image(source))
+        pending.extend(source for source, _target, _program in files if _image(source))
         read = set()
         while pending:
             image = pending.popleft()
@@ -188,7 +201,7 @@ def deploy(manifest, system_library=None, raw_deployer=None):
                     continue
                 if name in searched and not name.startswith(VISUAL_CPP_RUNTIME):
                     provided[name] = searched[name]
-                    copies.append((searched[name], destination / searched[name].name))
+                    copies.append((searched[name], destination / searched[name].name, False))
                     pending.append(searched[name])
                     continue
                 if system_library(name) or not required:
@@ -199,10 +212,13 @@ def deploy(manifest, system_library=None, raw_deployer=None):
             raise DeployError('\n'.join(problems))
 
     copied, removed, unchanged = [], [], 0
-    for source, target in copies:
-        if _changed(source, target):
+    for source, target, program in copies:
+        program = program and not windows
+        if _changed(source, target, program):
             target.parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(source, target)
+            if program:
+                _make_executable(target)
             copied.append(str(target))
         else:
             unchanged += 1
@@ -230,7 +246,7 @@ def deploy(manifest, system_library=None, raw_deployer=None):
                 else:
                     path.unlink()
                     removed.append(str(path))
-    return Result(copied, removed, unchanged, copies)
+    return Result(copied, removed, unchanged, [(source, target) for source, target, _program in copies])
 
 
 def main(argv=None):

@@ -166,8 +166,13 @@ build\scripts\vsenv.cmd cmake --build --preset clang-cl-release
 ```
 
 `vsenv.cmd` runs one command in Visual Studio's developer environment with Visual Studio's own CMake (4.3 or later),
-Ninja and LLVM first on the path; Visual Studio and VS Code open the folder and read the presets themselves. A CMake
-runnable tree carries `-cmake` in its name so that neither build overwrites the other's binaries.
+Ninja and LLVM first on the path; Visual Studio and VS Code open the folder and read the presets themselves. On Linux
+the presets are run as they are, with Clang and a CMake of 4.3 or later first on the path - Ubuntu 26.04 packages 4.2.3,
+so Kitware's own release is installed ahead of it - and the engine loop is
+`cmake --workflow --preset engine-linux-release`. A CMake runnable tree carries `-cmake` in its name so that neither
+build overwrites the other's binaries. On Linux the debug information of a Release binary the product ships, a record of
+the registry's `main` workspace, is split into `<binary>.debug` beside it, as the Premake build splits it; a suite, a
+fuzz target and the benchmark layer keep theirs.
 
 It makes the platform library and the engine's side so far: the engine, its Python adapter, the opt-in OpenCL backend
 (`-DAFTERNIGHT_OPENCL=ON`), the benchmark layer, the engine's suites and fuzz targets, and the platform library's suite.
@@ -207,7 +212,9 @@ out of date, and it schedules every target's units at once.
   run-time libraries of the imported targets the binaries link, what a target declares it loads besides (Crashpad's
   handler, the Python standard library), the private RAW runtime through `deploy_raw_deps.py`'s checked walk, and on
   Windows every library a binary imports from vcpkg's, OpenFITS's or OpenXISF's folders, read from the import tables.
-  An import that nothing holds fails the step, and only what changed is copied.
+  An import that nothing holds fails the step, and only what changed is copied. A program a binary starts is declared
+  as one (`an_runtime_files(... PROGRAMS ...)`) and deployed executable whatever its installed copy's mode: vcpkg
+  installs Crashpad's Linux handler without its execute bit.
 - **Every suite is a CTest test.** `cmake/AfterNightTesting.cmake` registers each test executable from its record, run
   through `build/scripts/tools/run_suite.py` with the labels `product`, `engine` and `slow`; "CTest (being introduced)"
   in [TESTING.md](TESTING.md) says what the launcher does around a suite.

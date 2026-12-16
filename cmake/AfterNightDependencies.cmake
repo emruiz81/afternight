@@ -265,7 +265,7 @@ else()
     # own archive alone.
     _an_named_library(an::exiv2 NAMES exiv2 INIReader inih expat brotlidec brotlicommon m z
                       DIRECTORY "${_an_vcpkg_lib}" INCLUDE "${AN_VCPKG_ROOT}/include")
-    _an_named_library(an::avformat NAMES avformat avcodec vpx m x264 pthread x265 stdc++ rt dl swresample swscale avutil m
+    _an_named_library(an::avformat NAMES avformat avcodec vpx x264 pthread x265 stdc++ rt dl swresample swscale avutil m
                       DIRECTORY "${_an_vcpkg_lib}" INCLUDE "${AN_VCPKG_ROOT}/include")
     set_property(TARGET an::avformat APPEND PROPERTY INTERFACE_LINK_OPTIONS -pthread)
     _an_named_library(an::avcodec NAMES)
@@ -295,8 +295,8 @@ else()
         set(AN_OPENFITS_SHARED_OBJECT "${AN_OPENFITS_ROOT}/lib/libopenfits.so.1.0")
         set(AN_OPENXISF_SHARED_OBJECT "${AN_OPENXISF_ROOT}/lib/libopenxisf.so.1.1")
     endif()
-    # The private RAW stack's static archives, from its own triplet, then the decoder dependencies they need; or the
-    # distribution's LibRaw with its own.
+    # The private RAW stack's static archives, from its own triplet, then the decoder dependencies they need; or vcpkg's
+    # LibRaw with its own, whose headers are in vcpkg's tree.
     set(_an_raw_root "${CMAKE_SOURCE_DIR}/vcpkg/installed/x64-linux-raw")
     if(_an_debug)
         set(_an_raw "${_an_raw_root}/debug/lib/libafternight_libraw_rd.a" "${_an_raw_root}/debug/lib/libafternight_rawspeedd.a"
@@ -310,7 +310,8 @@ else()
         set(_an_jasper jasper)
     endif()
     _an_named_library(an::libraw_private NAMES ${_an_raw} INCLUDE "${_an_raw_root}/include")
-    _an_named_library(an::libraw NAMES raw_r ${_an_jasper} lcms2 z jpeg m DIRECTORY "${_an_vcpkg_lib}")
+    _an_named_library(an::libraw NAMES raw_r ${_an_jasper} lcms2 z jpeg m DIRECTORY "${_an_vcpkg_lib}"
+                      INCLUDE "${AN_VCPKG_ROOT}/include")
     unset(_an_raw_root)
     unset(_an_raw)
     unset(_an_jasper)

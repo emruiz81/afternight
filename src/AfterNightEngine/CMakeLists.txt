@@ -35,14 +35,26 @@ if(WIN32)
     set(_an_fftw_define FFTW_DLL)
 endif()
 
+# On Linux the codecs are static archives, and two of them hold zlib: vcpkg's, at the end of Exiv2's closure, and the
+# private RAW stack's own. A linker takes each member from the first archive that defines a symbol still wanted, so the
+# RAW stack's archives come after Exiv2's and FFmpeg's, and the engine carries vcpkg's zlib - the members Exiv2 pulls
+# are the ones the RAW stack then finds defined - rather than some functions of each build. On Windows every codec is
+# a DLL's import library, which a position decides nothing for.
+set(_an_codecs an::tiff an::png an::jpeg an::exiv2 an::avformat an::avcodec an::avutil an::swscale)
+if(WIN32)
+    list(PREPEND _an_codecs ${_an_raw})
+else()
+    list(APPEND _an_codecs ${_an_raw})
+endif()
+
 an_library(AfterNightEngine
     GLOB            include src
     PUBLIC_INCLUDE  include
     PRIVATE_INCLUDE src
     DEFINES         AFTERNIGHTENGINE_EXPORTS ${_an_fftw_define} ${_an_raw_define}
-    LINK            an::tbb an::fftw3f an::gsl an::gslcblas an::openfits an::openxisf ${_an_raw} an::tiff an::png
-                    an::jpeg an::exiv2 an::avformat an::avcodec an::avutil an::swscale
+    LINK            an::tbb an::fftw3f an::gsl an::gslcblas an::openfits an::openxisf ${_an_codecs}
     INSTALL_RPATH   "$ORIGIN")
+unset(_an_codecs)
 unset(_an_raw)
 unset(_an_raw_define)
 unset(_an_fftw_define)

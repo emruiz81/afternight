@@ -26,6 +26,7 @@ REPO_ROOT = pathlib.Path(__file__).resolve().parents[3]
 MODULE = REPO_ROOT / 'cmake' / 'AfterNightRegistry.cmake'
 TESTING_MODULE = REPO_ROOT / 'cmake' / 'AfterNightTesting.cmake'
 CHECKS_MODULE = REPO_ROOT / 'cmake' / 'AfterNightChecks.cmake'
+RUNTIME_MODULE = REPO_ROOT / 'cmake' / 'AfterNightRuntime.cmake'
 CMAKE = os.environ.get('AFTERNIGHT_CMAKE') or shutil.which('cmake')
 NINJA = os.environ.get('AFTERNIGHT_NINJA') or shutil.which('ninja')
 CTEST = os.path.join(os.path.dirname(CMAKE), 'ctest') if CMAKE else None
@@ -504,6 +505,33 @@ class ChecksRegistrationTests(RegistryCase):
                 del arguments[at:at + 2]
             registered.add((command[1].rsplit('/', 1)[-1],) + tuple(arguments))
         self.assertEqual(registered, expected)
+
+
+@unittest.skipIf(NINJA is None, 'no ninja found; set AFTERNIGHT_NINJA')
+class RuntimeManifestTests(RegistryCase):
+    """cmake/AfterNightRuntime.cmake: the manifest a deployment target hands build/scripts/tools/deploy_runtime.py."""
+
+    def manifest(self, declarations):
+        project = self.root / 'project'
+        project.mkdir()
+        (project / 'CMakeLists.txt').write_text(
+            'cmake_minimum_required(VERSION 3.27)\nproject(Scratch LANGUAGES NONE)\ninclude("%s")\n'
+            'add_custom_target(Tool)\n%s\nan_runtime_target(deployment TARGETS Tool)\n'
+            % (_quoted(RUNTIME_MODULE), declarations), encoding='utf-8')
+        build = self.root / 'build'
+        code, output = configure(project, build, 'AN_PYTHON=%s' % _quoted(sys.executable),
+                                 'AN_RUNNABLE_DIRECTORY=%s' % _quoted(self.root / 'bin'), 'CMAKE_BUILD_TYPE=Release',
+                                 'AN_VCPKG_TRIPLET=x64-scratch')
+        self.assertEqual(code, 0, output)
+        return json.loads((build / 'runtime' / 'deployment.json').read_text(encoding='utf-8'))
+
+    def test_a_program_is_declared_as_one_and_a_file_is_not(self):
+        """A program a binary starts is deployed executable, which an installed copy need not be (Crashpad's handler
+        is not, on Linux)."""
+        manifest = self.manifest('an_runtime_files(Tool FILES /deps/data.zip PROGRAMS /deps/tools/handler)')
+        self.assertEqual(manifest['files'], [{'source': '/deps/data.zip', 'destination': 'data.zip'},
+                                             {'source': '/deps/tools/handler', 'destination': 'handler',
+                                              'program': True}])
 
 
 if __name__ == '__main__':
