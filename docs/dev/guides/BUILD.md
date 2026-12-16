@@ -163,7 +163,11 @@ and built through the presets of `CMakePresets.json`, with Ninja, one tree per p
 ```text
 build\scripts\vsenv.cmd cmake --preset clang-cl-release
 build\scripts\vsenv.cmd cmake --build --preset clang-cl-release
+build\scripts\vsenv.cmd cmake --workflow --preset clang-cl-release
 ```
+
+The workflow of a configure preset - `clang-cl-release`, `clang-cl-debug`, `msvc-release`, `linux-release` and
+`linux-debug` - configures its tree, builds everything with its deployment and runs every suite, in one command.
 
 `vsenv.cmd` runs one command in Visual Studio's developer environment with Visual Studio's own CMake (4.3 or later),
 Ninja and LLVM first on the path; Visual Studio and VS Code open the folder and read the presets themselves. On Linux

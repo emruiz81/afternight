@@ -1,6 +1,6 @@
 {
   "version": 10,
-  "$comment": "Every way AfterNight's CMake build is configured, built and tested. One tree per preset under build/cmake/<preset>, with Ninja; the runnable tree is bin/<tag>/<configuration>, where the tag carries -cmake while the Premake build is the build of record. The build preset of a configure preset builds everything and deploys it; <preset>-engine builds the engine loop's targets - the engine, its adapters, the benchmark layer, the engine's suites and fuzz targets - and deploys what they load. The test preset of a configure preset runs every suite, one at a time; <preset>-engine the suites labelled engine, <preset>-product those labelled product, <preset>-quick every suite but those labelled slow, <preset>-checks the build's common checks and <preset>-tools the tests of its tools, which no preset of the suites runs; clang-cl-release-native-look the cases that hold text to fit under the native platform, and linux-release-handshake the full extension host's start-up measurements. The engine-<preset> workflows configure, build and test the engine loop in one command. From a plain Windows shell: build\\scripts\\vsenv.cmd cmake --preset <preset>.",
+  "$comment": "Every way AfterNight's CMake build is configured, built and tested. One tree per preset under build/cmake/<preset>, with Ninja; the runnable tree is bin/<tag>/<configuration>, where the tag carries -cmake while the Premake build is the build of record. The build preset of a configure preset builds everything and deploys it; <preset>-engine builds the engine loop's targets - the engine, its adapters, the benchmark layer, the engine's suites and fuzz targets - and deploys what they load. The test preset of a configure preset runs every suite, one at a time; <preset>-engine the suites labelled engine, <preset>-product those labelled product, <preset>-quick every suite but those labelled slow, <preset>-checks the build's common checks and <preset>-tools the tests of its tools, which no preset of the suites runs; clang-cl-release-native-look the cases that hold text to fit under the native platform, and linux-release-handshake the full extension host's start-up measurements. The workflow of a configure preset configures it, builds everything and runs every suite in one command, and the engine-<preset> workflows do the same for the engine loop. From a plain Windows shell: build\\scripts\\vsenv.cmd cmake --preset <preset>.",
   "cmakeMinimumRequired": { "major": 4, "minor": 3, "patch": 0 },
   "configurePresets": [
     {
@@ -180,6 +180,46 @@
     { "name": "linux-debug-tools", "inherits": "run", "configurePreset": "linux-debug", "filter": { "include": { "label": "^tools$" } } }
   ],
   "workflowPresets": [
+    {
+      "name": "clang-cl-release",
+      "steps": [
+        { "type": "configure", "name": "clang-cl-release" },
+        { "type": "build", "name": "clang-cl-release" },
+        { "type": "test", "name": "clang-cl-release" }
+      ]
+    },
+    {
+      "name": "clang-cl-debug",
+      "steps": [
+        { "type": "configure", "name": "clang-cl-debug" },
+        { "type": "build", "name": "clang-cl-debug" },
+        { "type": "test", "name": "clang-cl-debug" }
+      ]
+    },
+    {
+      "name": "msvc-release",
+      "steps": [
+        { "type": "configure", "name": "msvc-release" },
+        { "type": "build", "name": "msvc-release" },
+        { "type": "test", "name": "msvc-release" }
+      ]
+    },
+    {
+      "name": "linux-release",
+      "steps": [
+        { "type": "configure", "name": "linux-release" },
+        { "type": "build", "name": "linux-release" },
+        { "type": "test", "name": "linux-release" }
+      ]
+    },
+    {
+      "name": "linux-debug",
+      "steps": [
+        { "type": "configure", "name": "linux-debug" },
+        { "type": "build", "name": "linux-debug" },
+        { "type": "test", "name": "linux-debug" }
+      ]
+    },
     {
       "name": "engine-clang-cl-release",
       "steps": [

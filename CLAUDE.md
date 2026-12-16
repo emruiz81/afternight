@@ -29,7 +29,8 @@ it and so far makes the platform library, the engine's side - the engine, its ad
 engine's suites and its fuzz targets - and every library and program of the product, KDDockWidgets built in the tree,
 with everything they load deployed beside them (the target `runtime`, which `all` includes: Qt, the Python runtime, the
 extensions, the Visual C++ runtime), and every suite under CTest (`ctest --preset clang-cl-release`; `-engine`,
-`-product` and `-quick` narrow it); see "CMake (being introduced)" in
+`-product` and `-quick` narrow it; `cmake --workflow --preset clang-cl-release` configures, builds and runs them in one
+command); see "CMake (being introduced)" in
 [docs/dev/guides/BUILD.md](docs/dev/guides/BUILD.md).
 
 - `build/premake/premake5.lua` — entry point; loads the other definitions
