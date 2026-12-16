@@ -176,8 +176,10 @@ fuzz target and the benchmark layer keep theirs.
 
 It makes the platform library, the engine's side - the engine, its Python adapter, the opt-in OpenCL backend
 (`-DAFTERNIGHT_OPENCL=ON`), the benchmark layer, the engine's suites and fuzz targets, and the platform library's suite
-- and, of the product so far, the consumer runtime, the extension protocol, Controls with the docking framework, the
-style plugin, the processes, the shell core, the Observatory shell and the extension runtime backend.
+- and every library and program of the product: the consumer runtime, the extension protocol, Controls with the
+docking framework, the style plugin, the processes, the shell core, the Observatory shell, the extension runtime
+backend, the application, the command-line tool and both extension hosts. The product's suites are the Premake
+build's alone so far.
 The root `CMakeLists.txt` lists the registry's records it does not make yet, and configure refuses an active record
 that is neither made nor listed; it keeps the list in the tree's cache, `AN_REGISTRY_PENDING`, where the checks read it.
 
@@ -225,7 +227,10 @@ out of date, and it schedules every target's units at once.
   run-time libraries of the imported targets the binaries link, what a target declares it loads besides (Crashpad's
   handler, the Python standard library), the private RAW runtime through `deploy_raw_deps.py`'s checked walk, and on
   Windows every library a binary imports from vcpkg's, OpenFITS's or OpenXISF's folders, read from the import tables.
-  An import that nothing holds fails the step, and only what changed is copied. A program a binary starts is declared
+  An import that nothing holds fails the step, and only what changed is copied; a library the tree builds is held
+  where it is built, whether a record of the registry made it or a third-party project built in the tree did. The rest
+  of the application's run time - Qt's plugins, the Python runtime's packages, the extensions - is not deployed by it
+  yet. A program a binary starts is declared
   as one (`an_runtime_files(... PROGRAMS ...)`) and deployed executable whatever its installed copy's mode: vcpkg
   installs Crashpad's Linux handler without its execute bit.
 - **Every suite is a CTest test.** `cmake/AfterNightTesting.cmake` registers each test executable from its record, run

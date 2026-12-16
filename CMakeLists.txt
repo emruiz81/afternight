@@ -76,6 +76,10 @@ add_subdirectory(src/AfterNightProcesses)
 add_subdirectory(src/AfterNightShellCore)
 add_subdirectory(src/AfterNightShellObservatory)
 add_subdirectory(src/AfterNightExtensionRuntimeBackend)
+add_subdirectory(src/AfterNightApp)
+add_subdirectory(src/AfterNightCLI)
+add_subdirectory(src/AfterNightExtensionHost)
+add_subdirectory(src/AfterNightExtensionHostLite)
 add_subdirectory(src/AfterNightTests)
 
 # Every test executable under CTest, the checks and the tools' tests beside them, and the deployments of what the
@@ -86,13 +90,9 @@ an_runtime_targets()
 
 # Every active record is made, but for those named here, which no CMake definition makes yet.
 an_registry_verify(PENDING
-    AfterNightExtensionHostLite
     Test_ConsumerFaults
     Test_ConsumerRuntime
     Test_AfterNightCLI
-    AfterNightCLI
-    AfterNightApp
-    AfterNightExtensionHost
     Test_AfterNightApp
     Test_ShellObservatory
     Test_ShellParity

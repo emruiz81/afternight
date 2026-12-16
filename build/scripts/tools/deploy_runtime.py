@@ -135,17 +135,19 @@ def deploy(manifest, system_library=None, raw_deployer=None):
 
     problems = []
     binaries = [pathlib.Path(path) for path in manifest.get('binaries', []) if path]
-    for binary in binaries:
-        if not binary.is_file():
-            problems.append('%s is not built; build the tree before deploying it' % binary)
     files = []
     declared = set()
     for library in manifest.get('libraries', []):
         if not library:
             continue
         source = pathlib.Path(library)
-        # A library of the tree's own is where it is deployed already.
+        # A library the tree builds is where it is deployed already, and is a binary of the tree whether or not a record
+        # of the registry made it: a third-party project built in the tree writes its library there too, and only the
+        # run-time list of a target that links it names it.
         if os.path.normcase(os.path.abspath(source.parent)) == os.path.normcase(os.path.abspath(destination)):
+            if os.path.normcase(os.path.abspath(source)) not in {os.path.normcase(os.path.abspath(binary))
+                                                                for binary in binaries}:
+                binaries.append(source)
             continue
         if not source.is_file():
             problems.append('%s does not exist; the dependency steps install it' % source)
@@ -159,6 +161,9 @@ def deploy(manifest, system_library=None, raw_deployer=None):
         if not source.is_file():
             problems.append('%s does not exist; the dependency steps install it' % source)
         files.append((source, destination / entry['destination'], bool(entry.get('program'))))
+    for binary in binaries:
+        if not binary.is_file():
+            problems.append('%s is not built; build the tree before deploying it' % binary)
     trees = []
     for entry in manifest.get('trees', []):
         source = pathlib.Path(entry['source'])

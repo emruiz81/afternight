@@ -198,6 +198,23 @@ class ImportTests(DeployCase):
         self.deploy()
         self.assertTrue((self.destination / 'b.dll').is_file())
 
+    def test_a_library_the_tree_builds_without_a_record_holds_its_imports_and_needs_its_own(self):
+        """A third-party project built in the tree - the docking framework - writes its library where the tree's own
+        go, and only a linked library's run-time list names it: it is a binary of the tree, held where it is."""
+        (self.destination / 'Docking.dll').write_bytes(pe(['b.dll', 'kernel32.dll']))
+        (self.destination / 'App.exe').write_bytes(pe(['Docking.dll', 'Lib.dll', 'kernel32.dll']))
+        self.manifest['libraries'] = [str(self.destination / 'Docking.dll')]
+        self.deploy()
+        self.assertEqual(_files(self.destination), ['App.exe', 'Docking.dll', 'Lib.dll',
+                                                    'PythonLib/DLLs/nested/two.txt', 'PythonLib/DLLs/one.pyd',
+                                                    'b.dll', 'handler.exe', 'stdlib.zip'])
+
+    def test_a_library_of_the_tree_that_was_not_built_fails_the_step(self):
+        self.manifest['libraries'] = [str(self.destination / 'Docking.dll')]
+        with self.assertRaises(deploy_runtime.DeployError) as raised:
+            self.deploy()
+        self.assertIn('Docking.dll', str(raised.exception))
+
     def test_a_library_loaded_on_demand_may_be_absent(self):
         (self.destination / 'Lib.dll').write_bytes(pe(['kernel32.dll'], delay=['OnDemand.dll']))
         self.deploy()
