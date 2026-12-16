@@ -8,7 +8,7 @@ Run with:
 The cases run the module under `cmake -P` over a scratch registry and source lists, and one case configures a scratch
 project with no languages, so neither a compiler nor a dependency is needed - only CMake (`AFTERNIGHT_CMAKE`, else the
 `cmake` on the path) and, for that one case, Ninja (`AFTERNIGHT_NINJA`, else the `ninja` on the path). The last cases
-read the repository's own registry.
+read the repository's own registry, and its presets.
 """
 
 from __future__ import annotations
@@ -311,6 +311,19 @@ target Test_ProcessFramework
     sources      src/AfterNightTests
     runner       product
 """
+
+
+class PresetsTests(unittest.TestCase):
+    """The repository's CMakePresets.json, as the tools that open the folder read it."""
+
+    # The schema versions Visual Studio 2026 reads (its CMake package's MinimumSupportedVersion and
+    # MaximumSupportedVersion). Given any other, it takes the file for invalid and configures a default of its own, with
+    # no preset, which configure refuses.
+    VISUAL_STUDIO_VERSIONS = range(2, 10)
+
+    def test_visual_studio_reads_the_presets(self):
+        presets = json.loads((REPO_ROOT / 'CMakePresets.json').read_text(encoding='utf-8'))
+        self.assertIn(presets['version'], self.VISUAL_STUDIO_VERSIONS)
 
 
 class SuiteRegistrationTests(RegistryCase):

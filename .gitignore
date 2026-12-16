@@ -89,6 +89,8 @@ temp_images/
 **/bin/Scripts
 **/lib
 **/.vscode/**
+# Visual Studio's own state of a folder it opens.
+.vs/
 build/codelite-linux/**
 build/make-linux/**
 build/make-tests-linux/**

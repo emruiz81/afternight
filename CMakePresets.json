@@ -1,6 +1,5 @@
 {
-  "version": 10,
-  "$comment": "Every way AfterNight's CMake build is configured, built and tested. One tree per preset under build/cmake/<preset>, with Ninja; the runnable tree is bin/<tag>/<configuration>, where the tag carries -cmake while the Premake build is the build of record. The build preset of a configure preset builds everything and deploys it; <preset>-engine builds the engine loop's targets - the engine, its adapters, the benchmark layer, the engine's suites and fuzz targets - and deploys what they load. The test preset of a configure preset runs every suite, one at a time; <preset>-engine the suites labelled engine, <preset>-product those labelled product, <preset>-quick every suite but those labelled slow, <preset>-checks the build's common checks and <preset>-tools the tests of its tools, which no preset of the suites runs; clang-cl-release-native-look the cases that hold text to fit under the native platform, and linux-release-handshake the full extension host's start-up measurements. The workflow of a configure preset configures it, builds everything and runs every suite in one command, and the engine-<preset> workflows do the same for the engine loop. From a plain Windows shell: build\\scripts\\vsenv.cmd cmake --preset <preset>.",
+  "version": 9,
   "cmakeMinimumRequired": { "major": 4, "minor": 3, "patch": 0 },
   "configurePresets": [
     {
@@ -37,7 +36,7 @@
     {
       "name": "clang-cl",
       "hidden": true,
-      "$comment": "The shipping Windows compiler, with Visual Studio's LLVM linker and librarian.",
+      "description": "The shipping Windows compiler, with Visual Studio's LLVM linker and librarian.",
       "cacheVariables": {
         "CMAKE_C_COMPILER": "clang-cl",
         "CMAKE_CXX_COMPILER": "clang-cl",
@@ -49,7 +48,7 @@
     {
       "name": "msvc",
       "hidden": true,
-      "$comment": "The Microsoft compiler, kept buildable beside clang-cl.",
+      "description": "The Microsoft compiler, kept buildable beside clang-cl.",
       "cacheVariables": {
         "CMAKE_C_COMPILER": "cl",
         "CMAKE_CXX_COMPILER": "cl",
@@ -128,7 +127,7 @@
     { "name": "clang-cl-release-tools", "inherits": "run", "configurePreset": "clang-cl-release", "filter": { "include": { "label": "^tools$" } } },
     {
       "name": "clang-cl-release-native-look",
-      "$comment": "The cases that hold that text fits, which skip under the suites' own platform, whose box font is no font a person sees, run under the native one: every suite filtered to them.",
+      "description": "The cases that hold that text fits, which skip under the suites' own platform, whose box font is no font a person sees, run under the native one: every suite filtered to them.",
       "inherits": "base",
       "configurePreset": "clang-cl-release",
       "environment": {
@@ -162,7 +161,7 @@
     { "name": "linux-release-tools", "inherits": "run", "configurePreset": "linux-release", "filter": { "include": { "label": "^tools$" } } },
     {
       "name": "linux-release-handshake",
-      "$comment": "The full extension host's two start-up measurements, spawn to handshake and a bundled extension's cold start to a ready session, each printed with its samples.",
+      "description": "The full extension host's two start-up measurements, spawn to handshake and a bundled extension's cold start to a ready session, each printed with its samples.",
       "inherits": "run",
       "configurePreset": "linux-release",
       "output": { "verbosity": "verbose" },
