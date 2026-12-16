@@ -288,12 +288,8 @@ def normalize_path(token, style, directory, repo_root):
 
 
 def _tokens(command, style):
-    if style == 'msvc':
-        return split_windows(command)
-    try:
-        return shlex.split(command)
-    except ValueError:
-        return command.split()
+    """A command split as its program reads it: by Windows' rules, or the shell's (build_graph.split_command)."""
+    return build_graph.split_command(command, style)
 
 
 # The compile options whose value is a path or a name, by fact, and the options whose value is where something is
@@ -441,11 +437,39 @@ def _object_stem(path):
     return name
 
 
+# A GNU linker's options that take the next linker argument as their value; those whose value is a list of
+# directories, compared from the root; and the one that names where the linker lists the files it read, which Ninja
+# reads to know when to link again - the build's bookkeeping, as a compile's dependency file is.
+_LINKER_VALUED = ('-soname', '-h', '-z', '--exclude-libs', '-rpath', '-rpath-link', '--version-script', '-Map', '-e',
+                  '--entry', '-T', '--hash-style', '--dependency-file')
+_LINKER_DIRECTORIES = ('-rpath', '-rpath-link')
+_LINKER_BOOKKEEPING = ('--dependency-file',)
+
+
+def _linker_arguments(tokens):
+    """A GNU link's tokens with each argument the driver hands the linker - through `-Wl,a,b` or `-Xlinker a` alike -
+    as ('linker', argument), and every other token as ('driver', token), in order."""
+    items = []
+    index = 0
+    while index < len(tokens):
+        token = tokens[index]
+        index += 1
+        if token == '-Xlinker' and index < len(tokens):
+            items.append(('linker', tokens[index]))
+            index += 1
+        elif token.startswith('-Wl,'):
+            items.extend(('linker', part) for part in token[4:].split(',') if part)
+        else:
+            items.append(('driver', token))
+    return items
+
+
 def normalize_link(command, style, directory, repo_root):
     """What one link or archive command means, as {fact: [values]}: its options as a set; the libraries it links and
     the directories it searches, in order; its objects as a set, by the sources they came from; the file it writes, by
     name. A Windows linker's option is the same option in any case, so its name and its value are compared without
-    one; a path in it is compared from the root.
+    one; a path in it is compared from the root. A GNU linker's option is written `-Wl,<option>[,<value>]` however the
+    driver was handed it, and a library inside a whole-archive region is named after `--whole-archive`.
     """
     tokens = _tokens(command, style)
     archiver = False
@@ -462,11 +486,13 @@ def normalize_link(command, style, directory, repo_root):
         name = re.split(r'[\\/]', value)[-1]
         return name.lower() if style == 'msvc' else name
 
+    if style == 'gnu':
+        return _normalize_gnu_link(tokens, archiver, directory, repo_root, facts, add, file_name)
     index = 0
     while index < len(tokens):
         token = tokens[index]
         index += 1
-        if style == 'msvc' and token[:1] in ('/', '-') and not token.startswith('--'):
+        if token[:1] in ('/', '-') and not token.startswith('--'):
             name, _separator, value = token[1:].partition(':')
             upper = name.upper()
             if upper == 'OUT':
@@ -480,37 +506,85 @@ def normalize_link(command, style, directory, repo_root):
             else:
                 add('option', '/' + token[1:].upper())
             continue
-        if style == 'gnu' and token.startswith('-'):
-            if token == '-o' and index < len(tokens):
-                add('output', file_name(tokens[index]))
+        lowered = token.lower()
+        if lowered.endswith(OBJECT_EXTENSIONS):
+            add('object', _object_stem(lowered))
+        elif lowered.endswith(LIBRARY_EXTENSIONS) or re.search(r'\.so(\.\d+)*$', lowered):
+            add('library', file_name(token))
+        else:
+            add('input', normalize_path(token, style, directory, repo_root))
+    if 'option' in facts:
+        facts['option'] = list(dict.fromkeys(facts['option']))
+    return dict(facts)
+
+
+def _normalize_gnu_link(tokens, archiver, directory, repo_root, facts, add, file_name):
+    style = 'gnu'
+    items = _linker_arguments(tokens)
+    whole = False
+    states = []
+    index = 0
+    while index < len(items):
+        kind, token = items[index]
+        index += 1
+        if kind == 'linker':
+            if token == '--whole-archive':
+                whole = True
+                continue
+            if token == '--no-whole-archive':
+                whole = False
+                continue
+            if token == '--push-state':
+                states.append(whole)
+                continue
+            if token == '--pop-state':
+                whole = states.pop() if states else False
+                continue
+            name, value = token, None
+            if token.startswith('-') and '=' in token:
+                name, value = token.split('=', 1)
+            elif token in _LINKER_VALUED and index < len(items) and items[index][0] == 'linker':
+                value = items[index][1]
+                index += 1
+            if name in _LINKER_BOOKKEEPING:
+                continue
+            if name in _LINKER_DIRECTORIES and value is not None:
+                value = ':'.join(part if part.startswith('$') else normalize_path(part, style, directory, repo_root)
+                                 for part in value.split(':'))
+            add('option', '-Wl,%s' % name if value is None else '-Wl,%s,%s' % (name, value))
+            continue
+        library = '--whole-archive ' if whole else ''
+        if token.startswith('-'):
+            if token == '-o' and index < len(items):
+                add('output', file_name(items[index][1]))
                 index += 1
             elif token.startswith('-L'):
                 value = token[2:]
-                if not value and index < len(tokens):
-                    value = tokens[index]
+                if not value and index < len(items):
+                    value = items[index][1]
                     index += 1
                 add('library directory', normalize_path(value, style, directory, repo_root))
             elif token.startswith('-l'):
                 value = token[2:]
-                if not value and index < len(tokens):
-                    value = tokens[index]
+                if not value and index < len(items):
+                    value = items[index][1]
                     index += 1
-                add('library', '-l' + value)
-            elif token in _JOINED_WITH_NEXT and index < len(tokens):
-                add('option', token + ' ' + tokens[index])
+                add('library', library + '-l' + value)
+            elif token in _JOINED_WITH_NEXT and index < len(items):
+                add('option', token + ' ' + items[index][1])
                 index += 1
             else:
                 add('option', token)
             continue
         lowered = token.lower()
-        if archiver and style == 'gnu' and 'output' not in facts and lowered.endswith('.a'):
+        if archiver and 'output' not in facts and lowered.endswith('.a'):
             add('output', file_name(token))
-        elif archiver and style == 'gnu' and 'output' not in facts and re.match(r'^[a-zA-Z]+$', token):
+        elif archiver and 'output' not in facts and re.match(r'^[a-zA-Z]+$', token):
             add('option', token)
         elif lowered.endswith(OBJECT_EXTENSIONS):
-            add('object', _object_stem(lowered if style == 'msvc' else token))
+            add('object', _object_stem(token))
         elif lowered.endswith(LIBRARY_EXTENSIONS) or re.search(r'\.so(\.\d+)*$', lowered):
-            add('library', file_name(token))
+            add('library', library + file_name(token))
         else:
             add('input', normalize_path(token, style, directory, repo_root))
     if 'option' in facts:

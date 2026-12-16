@@ -243,6 +243,64 @@ class GnuCommandTests(unittest.TestCase):
         self.assertTrue(rows[0].startswith('libraries in another order'), rows)
 
 
+class GnuLinkSpellingTests(unittest.TestCase):
+    """What a GNU link spells two ways means one thing: a linker argument handed through `-Wl,` or `-Xlinker`, an
+    option's value after `=` or as the next argument, a whole-archive region closed by `--no-whole-archive` or by
+    `--pop-state`, a word the shell unquotes. The file in which the linker lists what it read is Ninja's bookkeeping."""
+
+    PREMAKE = GNU_ROOT + '/build/make-linux'
+    CMAKE = GNU_ROOT + '/build/cmake/linux-release'
+
+    def rows(self, first, second):
+        return link_rows(first, second, style='gnu', first_directory=self.PREMAKE, second_directory=self.CMAKE,
+                         root=GNU_ROOT)
+
+    def test_a_linker_argument_is_the_same_through_wl_or_xlinker(self):
+        self.assertEqual(self.rows('clang++ -shared -o libA.so a.o -Wl,-Bsymbolic -Wl,--exclude-libs,ALL '
+                                   '-Wl,-z,noexecstack',
+                                   '/usr/bin/clang++ -shared -Xlinker -Bsymbolic -Xlinker --exclude-libs -Xlinker ALL '
+                                   '-Xlinker -z -Xlinker noexecstack -o libA.so a.o'), [])
+
+    def test_an_option_s_value_after_an_equals_sign_is_the_same_value(self):
+        self.assertEqual(self.rows('clang++ -shared -o libA.so a.o -Wl,-soname=libA.so',
+                                   '/usr/bin/clang++ -shared -Wl,-soname,libA.so -o libA.so a.o'), [])
+
+    def test_a_linker_option_s_other_value_is_a_difference(self):
+        rows = self.rows('clang++ -shared -o libA.so a.o -Wl,-soname=libA.so',
+                         '/usr/bin/clang++ -shared -Xlinker -soname -Xlinker libB.so -o libA.so a.o')
+        self.assertEqual(sorted(rows), ['option only in the first: -Wl,-soname,libA.so',
+                                        'option only in the second: -Wl,-soname,libB.so'])
+
+    def test_a_whole_archive_region_closed_either_way_holds_the_same_libraries(self):
+        second = ('/usr/bin/clang++ -shared -o libA.so a.o -Xlinker --push-state -Xlinker --whole-archive -lc1 -lc2 '
+                  '-Xlinker --pop-state -lz')
+        self.assertEqual(self.rows('clang++ -shared -o libA.so a.o -Wl,--whole-archive -lc1 -lc2 '
+                                   '-Wl,--no-whole-archive -lz', second), [])
+        self.assertEqual(parity.normalize_link(second, 'gnu', self.CMAKE, GNU_ROOT)['library'],
+                         ['--whole-archive -lc1', '--whole-archive -lc2', '-lz'])
+
+    def test_a_library_taken_out_of_a_whole_archive_region_is_a_difference(self):
+        rows = self.rows('clang++ -shared -o libA.so a.o -Wl,--whole-archive -lc1 -Wl,--no-whole-archive',
+                         '/usr/bin/clang++ -shared -o libA.so a.o -lc1')
+        self.assertEqual(sorted(rows), ['library only in the first: --whole-archive -lc1',
+                                        'library only in the second: -lc1'])
+
+    def test_a_word_the_shell_unquotes_is_read_as_the_shell_reads_it(self):
+        self.assertEqual(self.rows("clang++ -shared -o libA.so a.o -Wl,-rpath,'$ORIGIN'",
+                                   '/usr/bin/clang++ -shared -o libA.so a.o -Wl,-rpath,"\\$ORIGIN"'), [])
+
+    def test_a_directory_a_run_path_names_is_read_from_the_root(self):
+        option = parity.normalize_link('/usr/bin/clang++ -o A a.o -Wl,-rpath-link,%s/openfits/lib:%s/openxisf/lib '
+                                       '-Wl,-rpath,$ORIGIN:$ORIGIN/lib' % (GNU_ROOT, GNU_ROOT), 'gnu', self.CMAKE,
+                                       GNU_ROOT)['option']
+        self.assertIn('-Wl,-rpath-link,openfits/lib:openxisf/lib', option)
+        self.assertIn('-Wl,-rpath,$ORIGIN:$ORIGIN/lib', option)
+
+    def test_the_file_of_what_a_link_read_is_bookkeeping(self):
+        self.assertEqual(self.rows('clang++ -o A a.o', '/usr/bin/clang++ -Xlinker '
+                                   '--dependency-file=src/A/CMakeFiles/A.dir/link.d -o A a.o'), [])
+
+
 class MakeDryRunTests(unittest.TestCase):
     def test_a_dry_run_gives_each_unit_its_command_and_the_link_its_own(self):
         text = ('echo "==== Building AfterNightPlatform (release) ===="\n'
@@ -745,11 +803,14 @@ class UnwrapTests(unittest.TestCase):
 
 
 def cmake_unit(build, root, target, source):
-    """One entry of compile_commands.json as CMake writes one for clang-cl."""
+    """One entry of compile_commands.json as CMake writes one for clang-cl. The command spells the scratch checkout's
+    root as a Windows command does, so that off Windows the source after `--` is not read as a `/` option."""
     relative = 'src\\%s\\CMakeFiles\\%s.dir\\src\\%s.obj' % (target, target, source)
+    spelled = windows_spelling(root)
     return {'directory': build.replace('\\', '/'),
             'command': ('C:\\LLVM\\bin\\clang-cl.exe  -DNDEBUG -I%s\\src\\%s\\include /O2 /arch:AVX2 '
-                        '-clang:-MD /Fo%s -c -- %s\\src\\%s\\%s' % (root, target, relative, root, target, source)),
+                        '-clang:-MD /Fo%s -c -- %s\\src\\%s\\%s' % (spelled, target, relative, spelled, target,
+                                                                    source)),
             'file': ('%s\\src\\%s\\%s' % (root, target, source)).replace('\\', '/'),
             'output': ('%s\\%s' % (build, relative)).replace('\\', '/')}
 

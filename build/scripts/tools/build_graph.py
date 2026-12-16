@@ -34,7 +34,6 @@ import argparse
 import json
 import os
 import re
-import shlex
 import sys
 import xml.etree.ElementTree as ElementTree
 
@@ -530,12 +529,62 @@ def split_windows(text):
     return tokens
 
 
+def split_shell(command):
+    """One command line split into words as the POSIX shell splits it, quotes removed: a backslash outside quotes takes
+    the next character as it is; inside single quotes nothing is special; inside double quotes a backslash escapes only
+    `$`, a backquote, a double quote, a backslash and a newline, and is kept before anything else. (shlex keeps it
+    before `$`, which is how CMake writes a run path that names $ORIGIN.) Raises ValueError on a quote left open."""
+    words = []
+    word = []
+    started = False
+    quote = None
+    index = 0
+    while index < len(command):
+        character = command[index]
+        if quote == "'":
+            if character == "'":
+                quote = None
+            else:
+                word.append(character)
+        elif quote == '"':
+            if character == '"':
+                quote = None
+            elif character == '\\' and index + 1 < len(command) and command[index + 1] in '$`"\\\n':
+                index += 1
+                if command[index] != '\n':
+                    word.append(command[index])
+            else:
+                word.append(character)
+        elif character in ' \t\n':
+            if started:
+                words.append(''.join(word))
+                word = []
+                started = False
+        elif character == '\\':
+            started = True
+            index += 1
+            if index < len(command) and command[index] != '\n':
+                word.append(command[index])
+        elif character in '\'"':
+            started = True
+            quote = character
+        else:
+            started = True
+            word.append(character)
+        index += 1
+    if quote is not None:
+        raise ValueError('a quote is left open in %r' % command)
+    if started:
+        words.append(''.join(word))
+    return words
+
+
 def split_command(command, style):
     """One command line as its program reads it: Windows' rules under the Microsoft spelling, the shell's otherwise."""
     if style == 'msvc':
         return split_windows(command)
     try:
-        return shlex.split(command)
+        return split_shell(command)
     except ValueError:
         return command.split()
 
@@ -611,7 +660,11 @@ def _read_json(path):
 
 
 def _absolute(path, base):
-    """A path a reply states, relative to `base` unless it is absolute on either platform."""
+    """A path a reply states, relative to `base` unless it is absolute on either platform. A backslash in it is a
+    separator wherever it is read: a tree configured on Windows may write one in a link fragment, and no path a tree
+    names holds one in a file's name."""
+    if os.sep == '/':
+        path = path.replace('\\', '/')
     if os.path.isabs(path) or _DRIVE.match(path):
         return os.path.normpath(path)
     return os.path.normpath(os.path.join(base, path))
@@ -905,6 +958,10 @@ def _cmake_target(reply, target, units, first_party, style, platform, repo_root)
                         model.library_dirs.append(_absolute(token[len(prefix):], root))
                         break
             elif role == 'libraries':
+                # CMake lists a binary's run path and an imported target's interface options among its libraries; a
+                # GNU option there names no library but -l does.
+                if token.startswith('-') and not token.startswith('-l'):
+                    continue
                 resolved = token if token.startswith('-') else os.path.normcase(_absolute(token, root))
                 if resolved in first_party_files or resolved in named:
                     continue

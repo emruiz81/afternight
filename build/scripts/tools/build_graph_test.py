@@ -43,6 +43,17 @@ class ScratchCase(unittest.TestCase):
         return path
 
 
+class SplitCommandTests(unittest.TestCase):
+    def test_a_gnu_command_is_split_as_the_shell_splits_it(self):
+        """Ninja runs a GNU command through the shell, and CMake quotes a run path that names $ORIGIN with the dollar
+        escaped inside double quotes; there a backslash escapes only $, `, ", \\ and a newline."""
+        self.assertEqual(graph.split_command('-Wl,-rpath,"\\$ORIGIN" \'a b\' c\\ d "e\\"f" "g\\h" \'\\$i\'', 'gnu'),
+                         ['-Wl,-rpath,$ORIGIN', 'a b', 'c d', 'e"f', 'g\\h', '\\$i'])
+
+    def test_a_quote_left_open_is_read_word_by_word(self):
+        self.assertEqual(graph.split_command('a "b c', 'gnu'), ['a', '"b', 'c'])
+
+
 class VisualStudioFrontEndTests(ScratchCase):
     def test_a_project_reports_an_instruction_set_at_both_scopes(self):
         path = self.write('P.vcxproj',
@@ -487,6 +498,20 @@ class CMakeFrontEndTests(CMakeFrontEndCase):
         self.assertTrue(any(graph.link_base_name(entry) == 'tbb12' for entry in engine.links), engine.links)
         self.assertIn('kernel32.lib', engine.links)
         self.assertFalse(any(graph.links_project(engine, other) for other in ('AfterNightPlatform', 'AfterNightControls')))
+
+    def test_a_linker_option_among_the_libraries_is_not_a_link(self):
+        """CMake lists a binary's run path among its link fragments with the libraries, and an imported target's
+        interface options beside them; a link is a library."""
+        def options_among_the_libraries(target):
+            target['link']['commandFragments'][:0] = [
+                {'fragment': '-Wl,-rpath,"\\$$ORIGIN"', 'role': 'libraries'},
+                {'fragment': '-pthread', 'role': 'libraries'},
+                {'fragment': '-ltbb', 'role': 'libraries'}]
+        fixture.edit_target(self.build, 'AfterNightEngine', options_among_the_libraries)
+        targets, _ = self.load()
+        links = targets['AfterNightEngine'].links
+        self.assertIn('-ltbb', links)
+        self.assertFalse([link for link in links if link.startswith('-') and not link.startswith('-l')], links)
 
     def test_a_library_reached_through_a_static_library_is_not_a_link_of_the_program(self):
         """The program's link line names what the archive links; the archive's own links are read from the archive."""

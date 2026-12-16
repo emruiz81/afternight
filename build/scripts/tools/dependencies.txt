@@ -566,11 +566,12 @@ library pugixml
     license     MIT; copyright (c) 2006-2026 Arseny Kapoulkine
     security    Upstream releases
     build       build/scripts/msvc/02-install_msvc_deps.bat, build/scripts/linux/02-install_linux_deps.sh
-    deploy      build/scripts/msvc/04a-deploy_deps_release.bat copies pugixml.dll
+    deploy      build/scripts/msvc/04a-deploy_deps_release.bat copies pugixml.dll; on Linux the private RAW
+                stack's static archive is linked into the engine, beside the stack's own
     artifacts   pugixml.dll
     boundary    none: no source of this engine includes it
     targets     AfterNightEngine
-    links       none
+    links       pugixml (AFTERNIGHT_RAWSPEED)
 
 library lz4
     role        One of the two block compressors the XISF container offers.
