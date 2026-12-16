@@ -414,9 +414,30 @@ def normalize_compile(command, style, directory, repo_root, source=None):
     # one names nothing.
     if style == 'msvc' and '/Z7' in options:
         options = [option for option in options if option != '/Fd<path>']
+    if style == 'msvc':
+        options = _precompiled_header_use(options, facts)
     if options:
         facts['option'] = options
     return dict(facts)
+
+
+def _precompiled_header_use(options, facts):
+    """A Windows unit's precompiled header compared by whether the unit builds one (/Yc) or is compiled through one
+    (/Yu), and whether it forces it into the unit: MSBuild names the target's header, `stdafx.hpp`, and CMake a
+    wrapper of its own, `cmake_pch.hxx`, which includes the target's header and nothing else. A forced include that is
+    the header the unit's /Yc or /Yu names is that header, whatever it is called."""
+    names = set()
+    kept = []
+    for option in options:
+        if option[:3] in ('/Yc', '/Yu') and len(option) > 3:
+            names.add(re.split(r'[\\/]', option[3:])[-1].lower())
+            kept.append(option[:3] + '<precompiled header>')
+        else:
+            kept.append(option)
+    if names and 'forced include' in facts:
+        facts['forced include'] = ['<precompiled header>' if re.split(r'[\\/]', value)[-1].lower() in names else value
+                                   for value in facts['forced include']]
+    return list(dict.fromkeys(kept))
 
 
 # The link options whose value is where something is written, compared by its file name alone; those whose value is a
@@ -916,7 +937,7 @@ def _produced(workspaces, runnable):
 
 def _binaries(workspaces, runnable):
     """The binaries of the runnable directory the build links: every target's that is a program or a shared
-    library."""
+    library, in the directory or in a folder of it (a style plugin's styles/)."""
     runnable_key = os.path.normcase(os.path.abspath(runnable))
     found = {}
     for workspace in workspaces:
@@ -925,7 +946,8 @@ def _binaries(workspaces, runnable):
                 if kind != 'target binary':
                     continue
                 path = _resolved(target, artifact)
-                if os.path.dirname(os.path.normcase(path)) != runnable_key or not os.path.isfile(path):
+                key = os.path.normcase(path)
+                if not key.startswith(runnable_key + os.sep) or not os.path.isfile(path):
                     continue
                 extension = os.path.splitext(path)[1].lower()
                 if extension in ('.lib', '.a'):
@@ -1300,6 +1322,19 @@ def _paired_rows(level, first, second, subject_of_missing):
     return rows
 
 
+def _unit_subject(unit, manifest, style):
+    """A unit by its path from the root, or one a build writes itself - the resource compiler's - by its file name:
+    each build writes it into its own directories, Premake's object tree or a CMake tree."""
+    generated = ['obj/']
+    if manifest.get('kind') == 'cmake' and manifest.get('tree'):
+        generated.append(manifest['tree'].rstrip('/') + '/')
+    text = unit.lower() if style == 'msvc' else unit
+    for root in generated:
+        if text.startswith(root.lower() if style == 'msvc' else root):
+            return 'generated/' + unit.rsplit('/', 1)[-1]
+    return unit
+
+
 def _command_units(manifest, data):
     """{target: {subject: normalized command}} of one capture's L2."""
     style = data['style']
@@ -1310,7 +1345,7 @@ def _command_units(manifest, data):
         commands = {}
         for record in entry.get('compile', []):
             for source in record['sources']:
-                unit = normalize_path(source, style, directory, repo_root)
+                unit = _unit_subject(normalize_path(source, style, directory, repo_root), manifest, style)
                 commands[unit] = normalize_compile(record['command'], style, directory, repo_root, source)
         for kind in ('link', 'archive'):
             for record in entry.get(kind, []):

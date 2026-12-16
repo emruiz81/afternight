@@ -62,6 +62,15 @@ else()
     set(AN_PYTHON_ROOT "${CMAKE_SOURCE_DIR}/python/python/tools_linux")
 endif()
 
+# Qt, through its own CMake package, as Qt intends it to be used: each module's target carries its include
+# directories, its definitions and what it asks of a compiler, and the package brings the resource compiler and moc
+# with it. It is found in the repository's Qt alone, at the exact version, so a Qt installed elsewhere is never
+# taken instead.
+if(NOT CMAKE_SCRIPT_MODE_FILE)
+    find_package(Qt6 ${AN_QT_VERSION} EXACT REQUIRED COMPONENTS Core Gui Widgets Svg Sql Network Concurrent
+                 PATHS "${AN_QT_ROOT}" NO_DEFAULT_PATH)
+endif()
+
 # One static or import library of vcpkg's tree as an imported target, by its file's base name: on Windows
 # <name>.lib under lib/ and debug/lib/, on Linux lib<name>.a under the same.
 function(_an_vcpkg_library target name)
@@ -224,6 +233,10 @@ if(WIN32)
                        DEBUG_LIB afternight_libraw_rd DEBUG_DLL afternight_libraw_rd INCLUDE "${_an_raw_root}/include")
     unset(_an_raw_root)
     _an_vcpkg_shared(an::libraw raw_r raw_r DEBUG raw_rd raw_rd)
+    # What the product's libraries compress and sign with: Zstandard, libsodium and zlib.
+    _an_vcpkg_shared(an::zstd zstd zstd)
+    _an_vcpkg_shared(an::sodium libsodium libsodium)
+    _an_vcpkg_shared(an::zlib z z DEBUG zd zd)
     # The test framework, shared, and the reference libraries the library-parity suite compares the engine with.
     _an_vcpkg_shared(an::gtest gtest gtest)
     _an_vcpkg_shared(an::opencv_core opencv_core4 opencv_core4 DEBUG opencv_core4d opencv_core4d)
@@ -315,6 +328,9 @@ else()
     unset(_an_raw_root)
     unset(_an_raw)
     unset(_an_jasper)
+    # What the product's libraries compress and sign with: vcpkg's static Zstandard and libsodium, and the zlib above.
+    _an_vcpkg_library(an::zstd zstd)
+    _an_vcpkg_library(an::sodium sodium)
     _an_named_library(an::gtest NAMES gtest)
     _an_named_library(an::opencv_core NAMES opencv_core INCLUDE /usr/include/opencv4)
     _an_named_library(an::opencv_imgproc NAMES opencv_imgproc)

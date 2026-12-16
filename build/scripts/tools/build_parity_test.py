@@ -764,6 +764,22 @@ class CMakeSpellingTests(unittest.TestCase):
                                       second_directory=directory, source='/work/afternight/src/A/a.cpp',
                                       root=GNU_ROOT), [])
 
+    def test_a_unit_compiled_through_cmake_s_wrapper_of_the_precompiled_header_reads_as_msbuild_s(self):
+        """MSBuild uses and forces the target's header; CMake a wrapper of its own that includes it alone."""
+        wrapper = 'E:/afternight/build/cmake/clang-cl-release/src/A/CMakeFiles/A.dir/cmake_pch.hxx'
+        msbuild = ('/c /O2 /Yu"stdafx.hpp" /Fp"E:\\AFTERNIGHT\\OBJ\\A\\CLANG-CL\\X64\\RELEASE\\A.PCH" /FISTDAFX.HPP '
+                   'E:\\AFTERNIGHT\\SRC\\A\\A.CPP')
+        cmake = ('clang-cl.exe /O2 /Yu%s /FpE:/afternight/build/cmake/clang-cl-release/src/A/CMakeFiles/A.dir/.//'
+                 'cmake_pch.cxx.pch /FI%s -c -- E:\\afternight\\src\\A\\a.cpp' % (wrapper, wrapper))
+        self.assertEqual(compile_rows(msbuild, cmake, second_directory=self.BUILD), [])
+
+    def test_a_unit_compiled_without_the_precompiled_header_is_a_difference(self):
+        rows = compile_rows('/c /O2 /Yu"stdafx.hpp" /FpE:\\X\\A.PCH /FISTDAFX.HPP', 'clang-cl.exe /O2 -c',
+                            second_directory=self.BUILD)
+        self.assertEqual(sorted(rows), ['forced include only in the first: <precompiled header>',
+                                        'option only in the first: /Fp<path>',
+                                        'option only in the first: /Yu<precompiled header>'])
+
     def test_a_cmake_link_reads_as_msbuild_s(self):
         msbuild = ('/OUT:"E:\\AFTERNIGHT\\BIN\\CLANG-CL\\RELEASE\\A.DLL" /IMPLIB:"..\\..\\LIB\\CLANG-CL\\A.LIB" '
                    '/PDB:"E:\\AFTERNIGHT\\BIN\\CLANG-CL\\RELEASE\\A.PDB" /DLL /DEBUG:FULL /OPT:REF B.LIB KERNEL32.LIB '
@@ -929,6 +945,51 @@ class CMakeCaptureTests(CMakeCaptureCase):
                                    '--output', self.path('captures', 'main'), '--repo-root', root, '--no-binaries')
         self.assertEqual(code, 1, text)
         self.assertIn('ninja', text)
+
+
+class GeneratedUnitTests(unittest.TestCase):
+    """A unit a build writes itself - the resource compiler's - is in each build's own directories, Premake's object
+    tree or a CMake tree, so it is one unit by its file name; a unit of the repository keeps its path."""
+
+    def units(self, kind, tree, directory, source):
+        manifest = {'repo_root': ROOT, 'tree': tree, 'kind': kind}
+        data = {'style': 'msvc', 'targets': {'App': {'directory': directory, 'compile': [
+            {'sources': [source], 'command': '/c /O2 /D NDEBUG %s' % source}]}}}
+        return parity._command_units(manifest, data)
+
+    def test_a_generated_unit_is_one_unit_in_both_builds(self):
+        premake = self.units('premake', 'vs2026-clang', 'build/vs2026-clang',
+                             'E:\\AFTERNIGHT\\OBJ\\APP\\CLANG-CL\\QRC_APP.CPP')
+        cmake = self.units('cmake', 'build/cmake/clang-cl-release', 'build/cmake/clang-cl-release',
+                           'E:/afternight/build/cmake/clang-cl-release/src/App/qrc_App.cpp')
+        self.assertEqual(list(premake['App']), ['generated/qrc_app.cpp'])
+        self.assertEqual(list(cmake['App']), ['generated/qrc_app.cpp'])
+        self.assertEqual(parity._command_rows(premake, cmake), [])
+
+    def test_a_unit_of_the_repository_keeps_its_path(self):
+        cmake = self.units('cmake', 'build/cmake/clang-cl-release', 'build/cmake/clang-cl-release',
+                           'E:/afternight/src/App/qrc_App.cpp')
+        self.assertEqual(list(cmake['App']), ['src/app/qrc_app.cpp'])
+
+
+class SubfolderBinaryTests(CaptureCase):
+    def test_a_binary_in_a_folder_of_the_runnable_tree_is_read(self):
+        root = self.make_checkout()
+        tree = os.path.join(root, 'build', 'vs2026-clang')
+        plugin = VCXPROJ.format(name='Plugin').replace('release\\</OutDir>', 'release\\styles\\</OutDir>')
+        with open(os.path.join(tree, 'Plugin.vcxproj'), 'w', encoding='utf-8') as handle:
+            handle.write(plugin.replace('<TargetExt>.exe', '<TargetExt>.dll'))
+        with open(os.path.join(tree, 'AfterNight.slnx'), 'w', encoding='utf-8') as handle:
+            handle.write('<Solution>\n  <Project Path="App.vcxproj" />\n  <Project Path="Plugin.vcxproj" />\n'
+                         '</Solution>\n')
+        styles = os.path.join(root, 'bin', 'clang-cl', 'release', 'styles')
+        os.makedirs(styles)
+        with open(os.path.join(styles, 'Plugin.dll'), 'wb') as handle:
+            handle.write(b'x' * 10)
+        output = self.capture(root, 'first')
+        with open(os.path.join(output, 'l3.json'), encoding='utf-8') as handle:
+            binaries = json.load(handle)['binaries']
+        self.assertEqual(sorted(binaries), ['App.exe', 'styles/Plugin.dll'])
 
 
 class CMakeCompareTests(CMakeCaptureCase):

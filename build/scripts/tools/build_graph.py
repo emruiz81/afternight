@@ -469,6 +469,18 @@ CMAKE_CLIENT = 'client-afternight'
 # make none, and an imported target is a library the build links rather than one it makes.
 CMAKE_BINARY_TYPES = ('EXECUTABLE', 'SHARED_LIBRARY', 'MODULE_LIBRARY', 'STATIC_LIBRARY')
 
+# The folder of the targets a third-party project built in the tree makes (cmake/third_party/): they have no registry
+# record and are no targets of the build, and a target that links one links an external library.
+CMAKE_THIRD_PARTY_FOLDER = 'third-party'
+
+
+def cmake_makes_first_party(target):
+    """True when a target of a CMake reply is one of the build's own that makes a binary: not imported, not one the
+    generator provides, not a third-party project's."""
+    return (target.get('type') in CMAKE_BINARY_TYPES and not target.get('imported')
+            and not target.get('isGeneratorProvided')
+            and (target.get('folder') or {}).get('name') != CMAKE_THIRD_PARTY_FOLDER)
+
 # The cache entry in which the configure lists the registry's records no CMake definition makes yet.
 CMAKE_PENDING_ENTRY = 'AN_REGISTRY_PENDING'
 
@@ -1003,8 +1015,7 @@ def cmake_tree_targets(repo_root):
             reply = None
         names = set()
         if reply is not None:
-            names = {name for name, target in reply.targets.items()
-                     if target.get('type') in CMAKE_BINARY_TYPES and not target.get('imported')}
+            names = {name for name, target in reply.targets.items() if cmake_makes_first_party(target)}
         found.append((from_root(directory, repo_root), names))
     return found
 
@@ -1045,9 +1056,7 @@ def load_cmake_tree(build_directory, repo_root=None, registry=None, label=None):
         workspaces[name] = workspace
 
     units = _cmake_units(reply, style)
-    first_party = {target['id']: name for name, target in reply.targets.items()
-                   if target.get('type') in CMAKE_BINARY_TYPES and not target.get('imported')
-                   and not target.get('isGeneratorProvided')}
+    first_party = {target['id']: name for name, target in reply.targets.items() if cmake_makes_first_party(target)}
     for name in sorted(first_party.values()):
         model = _cmake_target(reply, reply.targets[name], units.get(name, []), first_party, style, platform, repo_root)
         record = records.get(name)

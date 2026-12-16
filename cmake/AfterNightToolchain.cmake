@@ -180,6 +180,25 @@ function(an_link_time_optimization target)
     endif()
 endfunction()
 
+# A library's precompiled header: every unit of the target is compiled through <header>, the unit the resource compiler
+# generates among them. CMake builds it from a unit of its own and forces a wrapper of its own (cmake_pch.hxx), which
+# includes the header and nothing else, into every unit; under clang-cl it is built without instantiating templates into
+# it (the contract above). The engine's side has none: check_build_graph.py refuses one there.
+function(an_precompiled_header target header)
+    target_precompile_headers(${target} PRIVATE "${header}")
+endfunction()
+
+# A Qt resource collection compiled into a target: Qt's resource compiler writes one unit for <collection>, named after
+# it (qrc_<name>.cpp, its registration function the collection's name), with its files stored uncompressed, so the
+# program reads an icon or a catalogue in place rather than inflating it. The unit is compiled as the target's others
+# are, through its precompiled header too: Qt's function marks it to be left out of one, and CMake leaves out a unit
+# whose mark is there at all, whatever its value, so the mark is taken away.
+function(an_qt_resources target collection)
+    qt6_add_resources(generated "${collection}" OPTIONS -no-compress)
+    set_property(SOURCE ${generated} PROPERTY SKIP_PRECOMPILE_HEADERS)
+    target_sources(${target} PRIVATE ${generated})
+endfunction()
+
 # The application manifest a program carries on Windows, merged into the one it embeds: it declares the process
 # long-path aware, so a path past the old 260-character limit reaches the file system wherever Windows has long paths
 # turned on.

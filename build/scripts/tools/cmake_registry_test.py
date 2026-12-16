@@ -423,6 +423,38 @@ class FileApiTests(RegistryCase):
 
 
 @unittest.skipIf(NINJA is None, 'no ninja found; set AFTERNIGHT_NINJA')
+class IncludeOnlyTests(RegistryCase):
+    """A target that includes another's headers without linking it names it with INCLUDE_ONLY: it is given the other's
+    published include directories and definitions, and nothing of its link."""
+
+    def configure_with(self, body):
+        project = self.root / 'project'
+        project.mkdir()
+        # The compile contract and the outputs are other modules' business; they are stood in for here.
+        (project / 'CMakeLists.txt').write_text(
+            'cmake_minimum_required(VERSION 3.27)\nproject(Scratch LANGUAGES NONE)\ninclude("%s")\n'
+            'function(an_apply_contract target)\nendfunction()\nfunction(an_apply_outputs target)\nendfunction()\n%s\n'
+            % (_quoted(MODULE), body), encoding='utf-8')
+        return configure(project, self.root / 'build', 'AN_REGISTRY_FILE=%s' % _quoted(self.registry),
+                         'AN_ISOLATED_SOURCES_FILE=%s' % _quoted(self.sources))
+
+    def test_a_target_included_before_it_is_defined_is_refused(self):
+        code, output = self.configure_with('an_library(Lib INCLUDE_ONLY Missing)')
+        self.assertNotEqual(code, 0, output)
+        self.assertIn('Lib includes the headers of Missing, which is not defined before it', ' '.join(output.split()))
+
+    def test_the_headers_are_included_and_nothing_is_linked(self):
+        _code, output = self.configure_with(
+            'add_library(Other INTERFACE)\ntarget_include_directories(Other INTERFACE /other/include)\n'
+            'an_library(Lib INCLUDE_ONLY Other)\nget_target_property(includes Lib INCLUDE_DIRECTORIES)\n'
+            'get_target_property(definitions Lib COMPILE_DEFINITIONS)\nget_target_property(links Lib LINK_LIBRARIES)\n'
+            'message(STATUS "includes [${includes}] definitions [${definitions}] links [${links}]")')
+        self.assertIn('includes [$<TARGET_PROPERTY:Other,INTERFACE_INCLUDE_DIRECTORIES>]', output)
+        self.assertIn('definitions [$<TARGET_PROPERTY:Other,INTERFACE_COMPILE_DEFINITIONS>]', output)
+        self.assertNotIn('Other', output.split('links [', 1)[1].split(']', 1)[0])
+
+
+@unittest.skipIf(NINJA is None, 'no ninja found; set AFTERNIGHT_NINJA')
 class ChecksRegistrationTests(RegistryCase):
     """cmake/AfterNightChecks.cmake: the tools' tests and the light common checks, each one CTest test."""
 

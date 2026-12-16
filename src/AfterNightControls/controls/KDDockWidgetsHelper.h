@@ -13,8 +13,8 @@
 #include <kddockwidgets/qtwidgets/views/FloatingWindow.h>
 #include <kddockwidgets/qtwidgets/views/Separator.h>
 #include <kddockwidgets/qtwidgets/ViewFactory.h>
-#include <kddockwidgets/qtwidgets/View.h>
-#include <kddockwidgets/qtwidgets/Stack.h>
+#include <kddockwidgets/qtwidgets/views/View.h>
+#include <kddockwidgets/qtwidgets/views/Stack.h>
 
 #include <kddockwidgets/core/TitleBar.h>
 #include <kddockwidgets/core/TabBar.h>

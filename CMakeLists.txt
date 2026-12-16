@@ -66,6 +66,12 @@ elseif(AFTERNIGHT_OPENCL)
     message(STATUS "AFTERNIGHT_OPENCL makes nothing here: the OpenCL proof backend is made on Windows alone")
 endif()
 add_subdirectory(src/AfterNightBench)
+add_subdirectory(src/AfterNightConsumerRuntime)
+add_subdirectory(src/AfterNightExtensionProtocol)
+# The docking framework, a third-party project built in the tree, before the first library that links it.
+include("${CMAKE_SOURCE_DIR}/cmake/third_party/kddockwidgets.cmake")
+add_subdirectory(src/AfterNightControls)
+add_subdirectory(src/AfterNightStylePlugin)
 add_subdirectory(src/AfterNightTests)
 
 # Every test executable under CTest, the checks and the tools' tests beside them, and the deployments of what the
@@ -76,19 +82,15 @@ an_runtime_targets()
 
 # Every active record is made, but for those named here, which no CMake definition makes yet.
 an_registry_verify(PENDING
-    AfterNightExtensionProtocol
     AfterNightExtensionHostLite
-    AfterNightConsumerRuntime
     Test_ConsumerFaults
     Test_ConsumerRuntime
     Test_AfterNightCLI
     AfterNightCLI
-    AfterNightControls
     AfterNightProcesses
     AfterNightShellCore
     AfterNightShellObservatory
     AfterNightApp
-    AfterNightStylePlugin
     AfterNightExtensionHost
     AfterNightExtensionRuntimeBackend
     Test_AfterNightApp

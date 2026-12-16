@@ -25,9 +25,10 @@ maintainer's private notes, kept outside this repository; attribution of derived
 
 Premake5 generates the native projects of the build of record. `tools/` holds the Premake binary. A CMake build
 (`CMakeLists.txt`, `CMakePresets.json`, `cmake/`, a `CMakeLists.txt` beside each module) is being written beside
-it and so far makes the platform library and the engine's side - the engine, its adapters, the benchmark layer, the
-engine's suites under CTest (`ctest --preset clang-cl-release-engine`) and its fuzz targets; see "CMake (being
-introduced)" in [docs/dev/guides/BUILD.md](docs/dev/guides/BUILD.md).
+it and so far makes the platform library, the engine's side - the engine, its adapters, the benchmark layer, the
+engine's suites under CTest (`ctest --preset clang-cl-release-engine`) and its fuzz targets - and, of the product, the
+consumer runtime, the extension protocol, Controls with KDDockWidgets built in the tree, and the style plugin; see
+"CMake (being introduced)" in [docs/dev/guides/BUILD.md](docs/dev/guides/BUILD.md).
 
 - `build/premake/premake5.lua` — entry point; loads the other definitions
 - `build/premake/afternight-common.lua` — `QT_VERSION` (currently 6.10.3) and shared paths; the single

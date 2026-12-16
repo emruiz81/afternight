@@ -21,7 +21,7 @@
 #include <QPalette>
 #include <kddockwidgets/Config.h>
 #include <kddockwidgets/MainWindow.h>
-#include <kddockwidgets/qtwidgets/DockWidget.h>
+#include <kddockwidgets/qtwidgets/views/DockWidget.h>
 #include <kddockwidgets/core/DockRegistry.h>
 #include <kddockwidgets/core/DockWidget.h>
 #include <kddockwidgets/core/MainWindow.h>

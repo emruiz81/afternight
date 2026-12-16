@@ -402,15 +402,29 @@ endfunction()
 # What every target made from a record is given once it exists: its include roots, its defines, its links - the
 # registry targets its record depends on, linked PRIVATE, then the external libraries LINK names - the compile contract
 # and the outputs. A library passes another on to its consumers only when one of its published headers exposes it, and
-# says so where it does.
+# says so where it does. INCLUDE_ONLY names targets whose headers this one includes without linking them: their
+# published include directories and definitions, and nothing of their link.
 function(_an_target_finish name)
-    cmake_parse_arguments(PARSE_ARGV 1 ARG "" "" "PUBLIC_INCLUDE;PRIVATE_INCLUDE;DEFINES;LINK;INSTALL_RPATH")
+    cmake_parse_arguments(PARSE_ARGV 1 ARG "" "" "PUBLIC_INCLUDE;PRIVATE_INCLUDE;DEFINES;LINK;INCLUDE_ONLY;INSTALL_RPATH")
     foreach(root IN LISTS ARG_PUBLIC_INCLUDE)
-        target_include_directories(${name} PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/${root}")
+        get_filename_component(path "${root}" ABSOLUTE BASE_DIR "${CMAKE_CURRENT_SOURCE_DIR}")
+        target_include_directories(${name} PUBLIC "${path}")
     endforeach()
     foreach(root IN LISTS ARG_PRIVATE_INCLUDE)
         get_filename_component(path "${root}" ABSOLUTE BASE_DIR "${CMAKE_CURRENT_SOURCE_DIR}")
         target_include_directories(${name} PRIVATE "${path}")
+    endforeach()
+    foreach(other IN LISTS ARG_INCLUDE_ONLY)
+        if(NOT TARGET ${other})
+            message(FATAL_ERROR "${name} includes the headers of ${other}, which is not defined before it")
+        endif()
+        get_target_property(system ${other} SYSTEM)
+        set(scope PRIVATE)
+        if(system)
+            set(scope SYSTEM PRIVATE)
+        endif()
+        target_include_directories(${name} ${scope} "$<TARGET_PROPERTY:${other},INTERFACE_INCLUDE_DIRECTORIES>")
+        target_compile_definitions(${name} PRIVATE "$<TARGET_PROPERTY:${other},INTERFACE_COMPILE_DEFINITIONS>")
     endforeach()
     target_compile_definitions(${name} PRIVATE ${ARG_DEFINES})
     an_registry_depends(${name} depends)
@@ -424,15 +438,17 @@ endfunction()
 #   an_library(<name> [STATIC] [OPTION <option>]
 #              [GLOB <roots>...] [SOURCES <files>...]
 #              [PUBLIC_INCLUDE <roots>...] [PRIVATE_INCLUDE <roots>...]
-#              [DEFINES <macros>...] [LINK <imported targets>...] [INSTALL_RPATH <entries>...])
+#              [DEFINES <macros>...] [LINK <imported targets>...] [INCLUDE_ONLY <targets>...]
+#              [INSTALL_RPATH <entries>...])
 #
 # GLOB names the roots under the module's directory whose sources it compiles; PUBLIC_INCLUDE the roots its consumers
-# include its headers from, PRIVATE_INCLUDE its own; DEFINES the macros it is compiled with; LINK the external
-# libraries it links. STATIC makes a static library; OPTION names the option an opt-in record is made under. The
-# compile contract and the outputs follow.
+# include its headers from, PRIVATE_INCLUDE its own, in the order a unit searches them; DEFINES the macros it is
+# compiled with; LINK the external libraries it links; INCLUDE_ONLY the targets whose headers it includes without
+# linking them. STATIC makes a static library; OPTION names the option an opt-in record is made under. The compile
+# contract and the outputs follow.
 function(an_library name)
     cmake_parse_arguments(PARSE_ARGV 1 ARG "STATIC" "OPTION"
-                          "GLOB;SOURCES;PUBLIC_INCLUDE;PRIVATE_INCLUDE;DEFINES;LINK;INSTALL_RPATH")
+                          "GLOB;SOURCES;PUBLIC_INCLUDE;PRIVATE_INCLUDE;DEFINES;LINK;INCLUDE_ONLY;INSTALL_RPATH")
     if(ARG_UNPARSED_ARGUMENTS)
         message(FATAL_ERROR "an_library(${name}) was given what it does not read: ${ARG_UNPARSED_ARGUMENTS}")
     endif()
@@ -454,7 +470,8 @@ function(an_library name)
     # A library states its own export macro in DEFINES; CMake's <name>_EXPORTS would be a second one nothing reads.
     set_target_properties(${name} PROPERTIES DEFINE_SYMBOL "")
     _an_target_finish(${name} PUBLIC_INCLUDE ${ARG_PUBLIC_INCLUDE} PRIVATE_INCLUDE ${ARG_PRIVATE_INCLUDE}
-                      DEFINES ${ARG_DEFINES} LINK ${ARG_LINK} INSTALL_RPATH ${ARG_INSTALL_RPATH})
+                      DEFINES ${ARG_DEFINES} LINK ${ARG_LINK} INCLUDE_ONLY ${ARG_INCLUDE_ONLY}
+                      INSTALL_RPATH ${ARG_INSTALL_RPATH})
 endfunction()
 
 # Makes a first-party program from its registry record: a console program, or with WINDOWED one with a window and no
@@ -462,10 +479,10 @@ endfunction()
 #
 #   an_executable(<name> [WINDOWED] [OPTION <option>] [GLOB <roots>...] [SOURCES <files>...]
 #                 [PRIVATE_INCLUDE <roots>...] [DEFINES <macros>...] [LINK <imported targets>...]
-#                 [INSTALL_RPATH <entries>...])
+#                 [INCLUDE_ONLY <targets>...] [INSTALL_RPATH <entries>...])
 function(an_executable name)
     cmake_parse_arguments(PARSE_ARGV 1 ARG "WINDOWED" "OPTION"
-                          "GLOB;SOURCES;PRIVATE_INCLUDE;DEFINES;LINK;INSTALL_RPATH")
+                          "GLOB;SOURCES;PRIVATE_INCLUDE;DEFINES;LINK;INCLUDE_ONLY;INSTALL_RPATH")
     if(ARG_UNPARSED_ARGUMENTS)
         message(FATAL_ERROR "an_executable(${name}) was given what it does not read: ${ARG_UNPARSED_ARGUMENTS}")
     endif()
@@ -484,7 +501,7 @@ function(an_executable name)
     _an_target_sources(sources GLOB ${ARG_GLOB} SOURCES ${ARG_SOURCES})
     add_executable(${name} ${subsystem} ${sources})
     _an_target_finish(${name} PRIVATE_INCLUDE ${ARG_PRIVATE_INCLUDE} DEFINES ${ARG_DEFINES} LINK ${ARG_LINK}
-                      INSTALL_RPATH ${ARG_INSTALL_RPATH})
+                      INCLUDE_ONLY ${ARG_INCLUDE_ONLY} INSTALL_RPATH ${ARG_INSTALL_RPATH})
 endfunction()
 
 # Makes a test executable from its registry record, a console program: a Google Test suite, compiled with

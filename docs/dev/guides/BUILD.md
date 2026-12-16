@@ -174,8 +174,10 @@ build overwrites the other's binaries. On Linux the debug information of a Relea
 the registry's `main` workspace, is split into `<binary>.debug` beside it, as the Premake build splits it; a suite, a
 fuzz target and the benchmark layer keep theirs.
 
-It makes the platform library and the engine's side so far: the engine, its Python adapter, the opt-in OpenCL backend
-(`-DAFTERNIGHT_OPENCL=ON`), the benchmark layer, the engine's suites and fuzz targets, and the platform library's suite.
+It makes the platform library, the engine's side - the engine, its Python adapter, the opt-in OpenCL backend
+(`-DAFTERNIGHT_OPENCL=ON`), the benchmark layer, the engine's suites and fuzz targets, and the platform library's suite
+- and, of the product so far, the consumer runtime, the extension protocol, Controls with the docking framework, and the
+style plugin.
 The root `CMakeLists.txt` lists the registry's records it does not make yet, and configure refuses an active record
 that is neither made nor listed; it keeps the list in the tree's cache, `AN_REGISTRY_PENDING`, where the checks read it.
 
@@ -207,6 +209,17 @@ out of date, and it schedules every target's units at once.
 - **A dependency is an imported target.** `cmake/AfterNightDependencies.cmake` is the only file that names where a
   dependency lives or what its library file is called, and a third-party library's headers are system include
   directories, so a warning inside another project's header fails no build.
+- **Qt through its own package; the docking framework in the tree.** Qt's modules are the targets of Qt's CMake
+  package, found in the repository's Qt alone at the version `afternight-common.lua` names, so a target takes Qt's
+  include directories, its definitions - `QT_NO_DEBUG` outside Debug among them, so `Q_ASSERT` is compiled out of
+  Release as Qt intends - and what Qt asks of a compiler from them, the Microsoft compiler's conformance mode
+  (`/permissive-`) among it. `an_qt_resources` compiles a resource collection into its target, and
+  `an_precompiled_header` gives a library its precompiled header, which the resource compiler's unit is compiled through
+  as well. KDDockWidgets is built in the tree from its submodule by its own CMake definition
+  (`cmake/third_party/kddockwidgets.cmake`, its options pinned there), as `an::kddockwidgets`, with the compiler of the
+  tree; a consumer includes its headers by the paths of its source tree (`kddockwidgets/qtwidgets/views/View.h`), which
+  its installed tree keeps as well. Its target is in the folder `third-party`, by which the checks read it as an
+  external library rather than a target of the registry.
 - **One step deploys what a tree loads.** `runtime`, which `all` includes, and `runtime-engine` run
   `build/scripts/tools/deploy_runtime.py` over a manifest the configure writes (`cmake/AfterNightRuntime.cmake`): the
   run-time libraries of the imported targets the binaries link, what a target declares it loads besides (Crashpad's

@@ -528,6 +528,19 @@ class CMakeFrontEndTests(CMakeFrontEndCase):
         self.assertTrue(graph.links_project(targets['EngineBenchCommon'], 'AfterNightPlatform'))
         self.assertEqual(graph.linked_static_libraries(tests, 'Test_EngineCore'), ['EngineBenchCommon'])
 
+    def test_a_third_party_target_of_the_tree_is_an_external_library(self):
+        """A third-party project built in the tree, its targets in the folder `third-party`, has no record and is no
+        target of the build: a target that links one links an external library, by the file its link line names."""
+        def third_party(target):
+            target['folder'] = {'name': 'third-party'}
+        fixture.edit_target(self.build, 'AfterNightControls', third_party)
+        targets, _ = self.load()
+        self.assertNotIn('AfterNightControls', targets)
+        processes = targets['AfterNightProcesses']
+        self.assertNotIn('AfterNightControls', processes.build_dependencies)
+        self.assertIn('lib\\AfterNightControls.lib', processes.links)
+        self.assertNotIn('AfterNightControls', dict(graph.cmake_tree_targets(self.root))['build/cmake/fixture'])
+
     def test_a_link_a_library_passes_on_is_its_interface_and_not_its_consumers_link(self):
         targets, _ = self.load()
         self.assertEqual(targets['AfterNightControls'].interface_links, [])
