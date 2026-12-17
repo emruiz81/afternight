@@ -864,6 +864,17 @@ class CMakeSpellingTests(unittest.TestCase):
                                       second_directory=GNU_ROOT + '/build/cmake/linux-release',
                                       source=GNU_ROOT + '/src/A/a.cpp', root=GNU_ROOT), [])
 
+    def test_the_gnu_wrapper_a_precompiled_header_is_built_from_is_read_from_the_root(self):
+        """CMake builds a target's precompiled header from its wrapper, which it hands the compiler's own `-include`
+        (`-Xclang -include -Xclang <wrapper>`) by its whole path: two checkouts build it from the same file of each."""
+        def facts(root):
+            wrapper = root + '/build/cmake/linux-release/src/A/CMakeFiles/A.dir/cmake_pch.hxx'
+            command = ('/usr/bin/clang++ -O3 -Winvalid-pch -fpch-instantiate-templates -Xclang -emit-pch -Xclang '
+                       '-include -Xclang %s -x c++-header -o src/A/CMakeFiles/A.dir/cmake_pch.hxx.pch -c %s.cxx'
+                       % (wrapper, wrapper))
+            return parity.normalize_compile(command, 'gnu', root + '/build/cmake/linux-release', root, wrapper + '.cxx')
+        self.assertEqual(parity.fact_rows(facts(GNU_ROOT), facts('/work/an-scratch')), [])
+
     def test_a_gnu_unit_compiled_without_the_precompiled_header_is_a_difference(self):
         rows = compile_rows('clang++ -O3 -include ../../obj/A/clang/x64/Release/stdafx.hpp -c ../../src/A/a.cpp',
                             '/usr/bin/clang++ -O3 -c /work/afternight/src/A/a.cpp', style='gnu',

@@ -328,6 +328,9 @@ _GNU_BOOKKEEPING = ('-MD', '-MMD', '-MP')
 _GNU_BOOKKEEPING_WITH_VALUE = ('-MT', '-MF', '-MQ')
 # Options that take the next argument as part of themselves.
 _JOINED_WITH_NEXT = ('-Xclang', '-x', '-arch', '-target', '-Xlinker', '-mllvm')
+# The compiler's own options, handed it through `-Xclang`, whose value (the next `-Xclang`'s) is a file: CMake names
+# the wrapper a target's precompiled header is built from by its whole path, read from the root as any other path.
+_COMPILER_FILE_OPTIONS = ('-include', '-include-pch')
 # Where Premake's make files write a target's objects, and with them the placeholder of its precompiled header.
 _PREMAKE_OBJECTS = 'obj/'
 
@@ -383,7 +386,11 @@ def normalize_compile(command, style, directory, repo_root, source=None):
             if token.startswith(_GNU_BOOKKEEPING_WITH_VALUE):
                 continue
         if token in _JOINED_WITH_NEXT and index < len(tokens):
-            add('option', token + ' ' + tokens[index])
+            value = tokens[index]
+            if (style == 'gnu' and token == '-Xclang' and index >= 3 and tokens[index - 3] == '-Xclang'
+                    and tokens[index - 2] in _COMPILER_FILE_OPTIONS):
+                value = normalize_path(value, style, directory, repo_root)
+            add('option', token + ' ' + value)
             index += 1
             continue
         if token[:1] in prefixes and not token.startswith('--'):
