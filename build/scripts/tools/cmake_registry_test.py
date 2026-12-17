@@ -27,6 +27,7 @@ MODULE = REPO_ROOT / 'cmake' / 'AfterNightRegistry.cmake'
 TESTING_MODULE = REPO_ROOT / 'cmake' / 'AfterNightTesting.cmake'
 CHECKS_MODULE = REPO_ROOT / 'cmake' / 'AfterNightChecks.cmake'
 RUNTIME_MODULE = REPO_ROOT / 'cmake' / 'AfterNightRuntime.cmake'
+SANITIZERS_MODULE = REPO_ROOT / 'cmake' / 'AfterNightSanitizers.cmake'
 CMAKE = os.environ.get('AFTERNIGHT_CMAKE') or shutil.which('cmake')
 NINJA = os.environ.get('AFTERNIGHT_NINJA') or shutil.which('ninja')
 CTEST = os.path.join(os.path.dirname(CMAKE), 'ctest') if CMAKE else None
@@ -819,6 +820,11 @@ class RuntimeManifestTests(RegistryCase):
         self.assertEqual(code, 0, output)
         return manifest
 
+    def test_a_library_a_run_provides_is_named_and_left_to_the_run(self):
+        manifest = self.manifest('set_property(GLOBAL APPEND PROPERTY AN_RUNTIME_PROVIDED sanitizer_runtime.dll)')
+        self.assertEqual(manifest['provided'], ['sanitizer_runtime.dll'])
+        self.assertEqual(self.manifest('')['provided'], [])
+
     def test_a_program_is_declared_as_one_and_a_file_is_not(self):
         """A program a binary starts is deployed executable, which an installed copy need not be (Crashpad's handler
         is not, on Linux)."""
@@ -912,6 +918,216 @@ class RuntimeManifestTests(RegistryCase):
         manifest = self.manifest(declarations, system='Windows', product=True, defines=[define])
         self.assertIn('/runnable/docking.dll', manifest['binaries'])
         self.assertEqual(manifest['trees'], [])
+
+
+@unittest.skipIf(CMAKE is None or NINJA is None, 'no cmake or ninja found; set AFTERNIGHT_CMAKE and AFTERNIGHT_NINJA')
+class InstrumentationTests(RegistryCase):
+    """cmake/AfterNightSanitizers.cmake: an instrumented tree - a sanitizer's or the libFuzzer generation's -
+    instruments every first-party target it makes, records its instrumentation beside the binaries, and refuses a tree
+    it cannot make."""
+
+    def configure_tree(self, toolchain, *defines, body=''):
+        """Configures a scratch project that includes the module, as a tree of `toolchain` (`msvc`, `clang-cl` or
+        `clang`, Linux's), and makes a suite, a backend its definition leaves uninstrumented, the platform library and a
+        fuzz target that compiles the standalone driver; returns (exit code, output, the properties printed, the
+        runnable directory). No language is enabled, so the configure prints what it made and then fails to generate
+        it; what is read is what it printed."""
+        project = self.root / 'project'
+        project.mkdir(exist_ok=True)
+        for source in ('main.cpp', 'harness.cpp'):
+            (project / source).write_text('', encoding='utf-8')
+        driver = _quoted(REPO_ROOT / 'src' / 'AfterNightTests' / 'FuzzEngine' / 'FuzzDriver.cpp')
+        printed = ('foreach(target Test_Suite DeviceBackend AfterNightPlatform Fuzz_Thing)\n'
+                   '  foreach(property LINK_LIBRARIES COMPILE_OPTIONS LINK_OPTIONS COMPILE_DEFINITIONS SOURCES)\n'
+                   '    get_target_property(value ${target} ${property})\n'
+                   '    list(TRANSFORM value REPLACE "^.*/" "")\n'
+                   '    message(STATUS "${target} ${property} [${value}]")\n'
+                   '  endforeach()\nendforeach()\n'
+                   'foreach(property INTERFACE_COMPILE_OPTIONS INTERFACE_LINK_OPTIONS)\n'
+                   '  get_target_property(value an_instrumentation ${property})\n'
+                   '  message(STATUS "an_instrumentation ${property} [${value}]")\nendforeach()\n'
+                   'message(STATUS "instrumentation [${AN_INSTRUMENTATION}]")\n'
+                   'get_property(provided GLOBAL PROPERTY AN_RUNTIME_PROVIDED)\n'
+                   'message(STATUS "provided [${provided}]")\n'
+                   'message(STATUS "debug information [${CMAKE_MSVC_DEBUG_INFORMATION_FORMAT}]")\n')
+        (project / 'CMakeLists.txt').write_text(
+            'cmake_minimum_required(VERSION 3.27)\nproject(Scratch LANGUAGES NONE)\n'
+            'set(CMAKE_MSVC_DEBUG_INFORMATION_FORMAT "$<IF:$<CONFIG:Debug>,EditAndContinue,Embedded>")\n'
+            'include("%s")\n'
+            'an_uninstrumented(DeviceBackend)\n'
+            'foreach(target Test_Suite DeviceBackend AfterNightPlatform)\n'
+            '  add_executable(${target} main.cpp)\n  an_apply_instrumentation(${target})\nendforeach()\n'
+            'an_unannotated_containers(AfterNightPlatform)\n'
+            'add_executable(Fuzz_Thing harness.cpp "%s")\nan_apply_instrumentation(Fuzz_Thing)\n'
+            'an_libfuzzer_target(Fuzz_Thing)\n%s\n%s' % (_quoted(SANITIZERS_MODULE), driver, body, printed),
+            encoding='utf-8')
+        build = self.root / 'build'
+        shutil.rmtree(build, True)
+        runnable = self.root / 'bin' / 'scratch' / 'release'
+        arguments = ['AN_TOOLCHAIN=%s' % toolchain, 'AN_RUNNABLE_DIRECTORY=%s' % _quoted(runnable)]
+        if toolchain == 'clang':
+            arguments.append('CMAKE_SYSTEM_NAME=Linux')
+        else:
+            arguments.append('CMAKE_SYSTEM_NAME=Windows')
+        code, output = configure(project, build, *(arguments + list(defines)))
+        found = {}
+        for line in output.splitlines():
+            line = line.replace('-- ', '', 1)
+            name, _, value = line.partition(' [')
+            if value.endswith(']'):
+                found[name.strip()] = value[:-1]
+        return code, output, found, runnable
+
+    def tree(self, toolchain, *defines):
+        code, output, found, runnable = self.configure_tree(toolchain, *defines)
+        self.assertNotIn('AfterNightSanitizers.cmake', ' '.join(
+            line for line in output.splitlines() if 'CMake Error' in line), output)
+        self.assertIn('instrumentation', found, output)
+        return found, runnable
+
+    def record(self, runnable):
+        path = runnable / '.engine-instrumentation'
+        return path.read_text(encoding='utf-8').strip() if path.is_file() else None
+
+    def tsan_onetbb(self, content):
+        directory = self.root / 'tsan-onetbb'
+        directory.mkdir(exist_ok=True)
+        (directory / 'libtbb.so.12').write_bytes(content)
+        return 'AN_TSAN_ONETBB_DIR=%s' % _quoted(directory)
+
+    def test_an_ordinary_tree_instruments_nothing_and_leaves_no_record(self):
+        """A record an earlier instrumented configure of the tree left is taken away, so the directory says what it
+        holds."""
+        runnable = self.root / 'bin' / 'scratch' / 'release'
+        runnable.mkdir(parents=True)
+        (runnable / '.engine-instrumentation').write_text('address\n', encoding='utf-8')
+        found, runnable = self.tree('msvc')
+        self.assertEqual(found['instrumentation'], 'none')
+        self.assertEqual(found['provided'], '')
+        self.assertNotIn('an_instrumentation', found['Test_Suite LINK_LIBRARIES'])
+        self.assertIsNone(self.record(runnable))
+
+    def test_the_microsoft_compilers_address_tree_instruments_every_target_but_one_its_definition_leaves_out(self):
+        found, runnable = self.tree('msvc', 'AFTERNIGHT_SANITIZE=address')
+        self.assertEqual(found['instrumentation'], 'address')
+        self.assertIn('an_instrumentation', found['Test_Suite LINK_LIBRARIES'])
+        self.assertIn('an_instrumentation', found['AfterNightPlatform LINK_LIBRARIES'])
+        self.assertNotIn('an_instrumentation', found['DeviceBackend LINK_LIBRARIES'])
+        # The instrumentation adds sections to every object, and a unit of the process framework's suite passes the
+        # number the default object format holds.
+        self.assertEqual(found['an_instrumentation INTERFACE_COMPILE_OPTIONS'], '/fsanitize=address;/bigobj')
+        self.assertEqual(found['an_instrumentation INTERFACE_LINK_OPTIONS'], '/INCREMENTAL:NO')
+        # Edit and Continue is incompatible with the sanitizer.
+        self.assertEqual(found['debug information'], 'Embedded')
+        # The campaign runner puts the sanitizer's runtime on the binaries' path from the toolset that built them.
+        self.assertEqual(found['provided'], 'clang_rt.asan_dynamic-x86_64.dll')
+        self.assertEqual(self.record(runnable), 'address')
+
+    def test_the_platform_library_alone_leaves_the_containers_unannotated_in_an_address_tree(self):
+        """It links Crashpad's static libraries, built without the sanitizer, and the Microsoft library refuses to link
+        annotated and unannotated containers into one binary."""
+        found, _ = self.tree('msvc', 'AFTERNIGHT_SANITIZE=address')
+        self.assertIn('_DISABLE_STL_ANNOTATION', found['AfterNightPlatform COMPILE_DEFINITIONS'])
+        self.assertNotIn('_DISABLE_STL_ANNOTATION', found['Test_Suite COMPILE_DEFINITIONS'])
+        found, _ = self.tree('msvc')
+        self.assertNotIn('_DISABLE_STL_ANNOTATION', found['AfterNightPlatform COMPILE_DEFINITIONS'])
+        found, _ = self.tree('clang', 'AFTERNIGHT_SANITIZE=address')
+        self.assertNotIn('_DISABLE_STL_ANNOTATION', found['AfterNightPlatform COMPILE_DEFINITIONS'])
+
+    def test_a_clang_cl_tree_refuses_the_address_sanitizer(self):
+        """The Windows sanitizer is the Microsoft compiler's; a clang-cl tree would bring a second runtime the campaign
+        runner does not look for."""
+        code, output, _, _ = self.configure_tree('clang-cl', 'AFTERNIGHT_SANITIZE=address')
+        self.assertNotEqual(code, 0)
+        self.assertIn("the Microsoft compiler's", ' '.join(output.split()))
+
+    def test_the_linux_address_tree_adds_the_undefined_behaviour_sanitizer(self):
+        found, runnable = self.tree('clang', 'AFTERNIGHT_SANITIZE=address')
+        self.assertEqual(found['an_instrumentation INTERFACE_COMPILE_OPTIONS'],
+                         '-fsanitize=address,undefined;-fno-omit-frame-pointer;-fno-sanitize=vptr;-Wno-pass-failed')
+        self.assertEqual(found['an_instrumentation INTERFACE_LINK_OPTIONS'], '-fsanitize=address,undefined')
+        self.assertEqual(self.record(runnable), 'address')
+
+    def test_a_thread_tree_finds_its_instrumented_onetbb(self):
+        found, runnable = self.tree('clang', 'AFTERNIGHT_SANITIZE=thread', self.tsan_onetbb(b'\x7fELF\0__tsan_init\0'))
+        self.assertEqual(found['an_instrumentation INTERFACE_COMPILE_OPTIONS'],
+                         '-fsanitize=thread;-fno-omit-frame-pointer;-Wno-pass-failed')
+        self.assertEqual(found['an_instrumentation INTERFACE_LINK_OPTIONS'], '-fsanitize=thread')
+        self.assertEqual(self.record(runnable), 'thread')
+
+    def test_a_thread_tree_without_an_instrumented_onetbb_is_refused(self):
+        """Without it every happens-before edge oneTBB's scheduler makes is invisible, and the rows report the library's
+        synchronisation rather than the engine's."""
+        code, output, _, _ = self.configure_tree('clang', 'AFTERNIGHT_SANITIZE=thread')
+        self.assertNotEqual(code, 0)
+        self.assertIn('build_tsan_onetbb.sh', output)
+        code, output, _, _ = self.configure_tree('clang', 'AFTERNIGHT_SANITIZE=thread',
+                                                 self.tsan_onetbb(b'\x7fELF\0tbb_ordinary\0'))
+        self.assertNotEqual(code, 0)
+        self.assertIn('carries no ThreadSanitizer', ' '.join(output.split()))
+
+    def test_the_libfuzzer_tree_counts_coverage_everywhere_and_gives_each_fuzz_target_libfuzzers_main(self):
+        found, runnable = self.tree('clang', 'AFTERNIGHT_FUZZ=ON')
+        self.assertEqual(found['instrumentation'], 'fuzzer')
+        self.assertEqual(found['an_instrumentation INTERFACE_COMPILE_OPTIONS'],
+                         '-fsanitize=fuzzer-no-link,address,undefined;-fno-omit-frame-pointer;-fno-sanitize=vptr;'
+                         '-Wno-pass-failed')
+        self.assertEqual(found['an_instrumentation INTERFACE_LINK_OPTIONS'], '-fsanitize=address,undefined')
+        self.assertEqual(found['Fuzz_Thing SOURCES'], 'harness.cpp')
+        self.assertIn('AFTERNIGHT_FUZZ_LIBFUZZER', found['Fuzz_Thing COMPILE_DEFINITIONS'])
+        self.assertEqual(found['Fuzz_Thing COMPILE_OPTIONS'],
+                         '-fsanitize=fuzzer,address,undefined;-fno-omit-frame-pointer')
+        self.assertEqual(found['Fuzz_Thing LINK_OPTIONS'], '-fsanitize=fuzzer,address,undefined')
+        self.assertEqual(self.record(runnable), 'fuzzer+fuzzer')
+
+    def test_a_fuzz_target_outside_the_libfuzzer_tree_keeps_its_standalone_driver(self):
+        found, _ = self.tree('clang', 'AFTERNIGHT_SANITIZE=address')
+        self.assertEqual(found['Fuzz_Thing SOURCES'], 'harness.cpp;FuzzDriver.cpp')
+        self.assertNotIn('AFTERNIGHT_FUZZ_LIBFUZZER', found['Fuzz_Thing COMPILE_DEFINITIONS'])
+
+
+class InstrumentedPresetsTests(unittest.TestCase):
+    """The instrumented trees' presets: each a Release tree of its own, built whole or as the engine loop, whose checks
+    have a preset and whose suites do not - the campaign runners run them, under the sanitizer matrix's options."""
+
+    INSTRUMENTED = {'msvc-asan': ('AFTERNIGHT_SANITIZE', 'address', 'msvc-asan-cmake'),
+                    'linux-asan': ('AFTERNIGHT_SANITIZE', 'address', 'clang-asan-cmake'),
+                    'linux-tsan': ('AFTERNIGHT_SANITIZE', 'thread', 'clang-tsan-cmake'),
+                    'linux-fuzz': ('AFTERNIGHT_FUZZ', 'ON', 'clang-fuzz-cmake')}
+
+    def setUp(self):
+        document = json.loads((REPO_ROOT / 'CMakePresets.json').read_text(encoding='utf-8'))
+        self.configure = {preset['name']: preset for preset in document['configurePresets']}
+        self.build = {preset['name']: preset for preset in document['buildPresets']}
+        self.test = {preset['name']: preset for preset in document['testPresets']}
+
+    def variables(self, name):
+        """A configure preset's cache variables, its parents' first."""
+        preset = self.configure[name]
+        inherited = preset.get('inherits', [])
+        found = {}
+        for parent in [inherited] if isinstance(inherited, str) else inherited:
+            for key, value in self.variables(parent).items():
+                found.setdefault(key, value)
+        found.update(preset.get('cacheVariables', {}))
+        return found
+
+    def test_each_instrumented_tree_is_a_release_tree_of_its_own(self):
+        for name, (option, value, tag) in self.INSTRUMENTED.items():
+            variables = self.variables(name)
+            self.assertEqual(variables.get(option), value, name)
+            self.assertEqual(variables.get('AN_RUNNABLE_TAG'), tag, name)
+            self.assertEqual(variables.get('CMAKE_BUILD_TYPE'), 'Release', name)
+        self.assertEqual(self.variables('msvc-asan').get('CMAKE_CXX_COMPILER'), 'cl')
+        self.assertIn('AN_TSAN_ONETBB_DIR', self.variables('linux-tsan'))
+
+    def test_each_is_built_whole_or_as_the_engine_loop_and_only_its_checks_have_a_test_preset(self):
+        for name in self.INSTRUMENTED:
+            self.assertEqual(self.build[name]['configurePreset'], name)
+            self.assertEqual(self.build[name + '-engine']['targets'], ['runtime-engine'])
+            self.assertEqual(self.test[name + '-checks']['configurePreset'], name)
+            self.assertEqual([test for test, preset in self.test.items()
+                              if preset.get('configurePreset') == name], [name + '-checks'], name)
 
 
 if __name__ == '__main__':

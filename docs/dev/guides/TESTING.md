@@ -500,10 +500,18 @@ that falls behind the generated tree fails before anything is run.
 | Fuzzing | `fuzz_targets.txt` | `run_fuzz_campaign.py` | Six engine targets - descriptor, conversion, pixel math, metadata, codec, sequence - and three over the product's documents, protocol messages and panel descriptions (`Fuzz_ConsumerDocuments`, `Fuzz_ConsumerProtocol`, `Fuzz_ConsumerPanel`), each run to a stated budget. On Clang, `AFTERNIGHT_FUZZ=1` builds them with libFuzzer over libraries instrumented for coverage, and `--libfuzzer` runs them, refusing a library without counters; elsewhere a seeded driver replays and mutates their corpora reproducibly. Each counts what it reached. |
 | Sanitizers | `sanitizer_matrix.txt` | `run_sanitizer_campaign.py` | The address, leak and thread configurations over every suite and each focused pipeline. A row is refused unless both the suite and the engine beside it carry the sanitizer's runtime, and a row that ran no test fails. No suppression names this engine. |
 | Faults | `fault_points.txt` | `run_fault_campaign.py` | Each of `Test_EngineFaults`' nineteen scenarios, and of `Test_ConsumerFaults`' fifteen product scenarios, runs once uninjected to count its failure points, then once per point: allocation refused, cancellation requested, I/O or an external callback failing. Every run must return a typed failure with no partial result, leak nothing, finish inside its bound, and leave a destination whole or absent. |
-| Conformance | `conformance_matrix.txt` | `run_conformance_campaign.py` | Every direct suite and every case the registry names passes, read from the suite's own report rather than its exit code, because a suite that ran nothing exits zero; the registry is held to the generated tree in both directions, an `optional` suite runs when it is generated, and every skipped case is reported by name. |
+| Conformance | `conformance_matrix.txt` | `run_conformance_campaign.py` | Every direct suite and every case the registry names passes, read from the suite's own report rather than its exit code, because a suite that ran nothing exits zero; the registry is held in both directions to the target registry, where a suite made in every tree is `active` and one made only when an option asks for it is `opt-in`, an `optional` suite runs when the tree makes it, and every skipped case is reported by name. |
 
 All four registries and runners are in `build/scripts/tools/`, and each runner's module documentation
 states the rules it holds a run to.
+
+With `--cmake build/cmake/<preset>` a runner runs a configured CMake tree: the binaries of its runnable directory, in
+its configuration, a suite existing when that tree makes it. The sanitizer runner refuses a tree that is not
+instrumented as its configuration says (the instrumented trees are presets of their own, `msvc-asan`, `linux-asan` and
+`linux-tsan`), and still refuses each binary that carries no instrumentation; `--ctest-label engine` keeps the rows
+whose suite the tree's CTest labels so. The fuzz runner's standalone half refuses the libFuzzer tree (`linux-fuzz`) and
+its `--libfuzzer` half any other. An instrumented tree has no sweep preset: run under CTest, its suites would have
+neither the matrix's options nor, on Windows, the sanitizer's runtime.
 
 ## The checks
 

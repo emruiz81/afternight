@@ -11,6 +11,10 @@
 # loads the OpenCL loader on demand, so a host without a GPU driver still loads the backend and is told by it that no
 # device is there; the loader is the driver's own and is never deployed.
 
+# An instrumented tree leaves it uninstrumented: it is non-shipping, absent from a default tree, and the work it hands a
+# device runs inside a vendor driver no sanitizer here instruments. Its suite is instrumented.
+an_uninstrumented(AfterNightEngineOpenClBackend)
+
 an_library(AfterNightEngineOpenClBackend OPTION AFTERNIGHT_OPENCL
     GLOB            include src
     PUBLIC_INCLUDE  include

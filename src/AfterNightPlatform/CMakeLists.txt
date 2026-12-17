@@ -41,6 +41,11 @@ if(AN_TOOLCHAIN STREQUAL "msvc")
     target_compile_options(AfterNightPlatform PRIVATE /wd4251)
 endif()
 
+# Crashpad's client is four static libraries vcpkg builds without the address sanitizer, and the Microsoft compiler's
+# library refuses to link containers its units annotate with ones they do not: in that compiler's instrumented tree this
+# library's are left unannotated.
+an_unannotated_containers(AfterNightPlatform)
+
 # Hidden visibility, so what AFTERNIGHTPLATFORM_API marks is all the library exports of its own.
 if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
     target_compile_options(AfterNightPlatform PRIVATE -fvisibility=hidden)

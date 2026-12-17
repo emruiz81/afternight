@@ -29,10 +29,19 @@ Usage:
     python build/scripts/tools/run_sanitizer_campaign.py --configuration address
     python build/scripts/tools/run_sanitizer_campaign.py --check
     python build/scripts/tools/run_sanitizer_campaign.py --configuration address --label suite.core
+    python build/scripts/tools/run_sanitizer_campaign.py --configuration address --cmake build/cmake/msvc-asan
+    python build/scripts/tools/run_sanitizer_campaign.py --configuration address --cmake build/cmake/linux-asan \
+        --ctest-label engine
 
 `--check` reads the matrix and the generated projects and runs nothing, which is what a build-graph
 check wants. Running requires a tree generated with the matching `AFTERNIGHT_SANITIZE` and built; the
 procedure is in docs/dev/LOCAL_VALIDATION.md.
+
+`--cmake <tree>` runs a configured CMake tree instead - one of the instrumented presets', msvc-asan, linux-asan or
+linux-tsan - and refuses one that is not instrumented as the configuration says: its rows run the binaries of the tree's
+runnable directory, in its configuration; a row whose suite the tree does not make says so; a thread row loads the
+instrumented oneTBB the tree found first; and on Windows the sanitizer's runtime is the one beside the tree's compiler.
+`--ctest-label <label>` keeps the rows whose suite the tree's CTest gives that label (`engine`, `product`).
 
 Tests: build/scripts/tools/run_sanitizer_campaign_test.py
 """
@@ -663,17 +672,21 @@ def tests_run(output):
     return max(counts) if counts else None
 
 
-def asan_runtime_directory(explicit=None):
+def asan_runtime_directory(explicit=None, compiler=None):
     """Where the address sanitizer's runtime library is on this host.
 
     Microsoft's instrumented binaries import it by name and it is not on the ordinary path, so a row
-    started without it fails to load with an error that says nothing about sanitizers.
+    started without it fails to load with an error that says nothing about sanitizers. The toolset
+    that built them carries it beside its compiler, which a configured CMake tree names.
 
     @param explicit a directory given on the command line, if any.
+    @param compiler the compiler a configured tree was built with, if the campaign runs one.
     @return the directory, or None.
     """
     if explicit:
         return Path(explicit)
+    if compiler and (Path(compiler).parent / 'clang_rt.asan_dynamic-x86_64.dll').is_file():
+        return Path(compiler).parent
     if os.name != 'nt':
         return None
     tools = os.environ.get('VCToolsInstallDir')
@@ -690,8 +703,53 @@ def asan_runtime_directory(explicit=None):
     return None
 
 
+def library_path_first(tree, configuration, platform_name=os.name):
+    """The directories a row of a configured tree loads its libraries from before any other, on Linux.
+
+    A thread tree found the oneTBB instrumented with ThreadSanitizer when it was configured (AN_TSAN_ONETBB_DIR), and
+    its rows load it in place of the distribution's. Then the runnable directory and its lib/, as the suites' launcher
+    puts them: a suite there has no run path of its own, and finds the product's libraries and the deployment's there.
+
+    @param tree the configured tree the campaign runs, or None for a generated one.
+    @param configuration the configuration being run.
+    @param platform_name `os.name` of the host the rows run on.
+    @return the directories, in order; empty when there are none.
+    """
+    if tree is None or platform_name == 'nt':
+        return []
+    directories = []
+    onetbb = tree.cache.get('AN_TSAN_ONETBB_DIR', '')
+    if configuration.build == 'thread' and onetbb:
+        directories.append(onetbb)
+    return directories + [tree.directory, os.path.join(tree.directory, 'lib')]
+
+
+def row_environment(configuration, inherited, own_storage, runtime_directory, library_directories,
+                    repo_root=REPO_ROOT):
+    """The environment one row runs in.
+
+    @param configuration the configuration it belongs to, whose options it carries.
+    @param inherited the environment the campaign was started in.
+    @param own_storage the row's own test-owned storage.
+    @param runtime_directory the sanitizer runtime directory to put first on the path, or None.
+    @param library_directories the directories to put first on the library path, in order.
+    @param repo_root the repository root, which the suppression files the options name are read from.
+    @return the environment.
+    """
+    environment = dict(inherited)
+    environment.update({name: resolve_suppressions(value, repo_root) for name, value in configuration.options.items()})
+    environment['AFTERNIGHT_TEST_STORAGE_ROOT'] = str(own_storage)
+    if runtime_directory is not None:
+        environment['PATH'] = str(runtime_directory) + os.pathsep + environment.get('PATH', '')
+    if library_directories:
+        environment['LD_LIBRARY_PATH'] = os.pathsep.join(
+            [str(directory) for directory in library_directories]
+            + [part for part in [environment.get('LD_LIBRARY_PATH', '')] if part])
+    return environment
+
+
 def run_row(row, configuration, directory, config, storage_root, output_directory, runtime_directory,
-            stream=sys.stdout, linked=(), repo_root=REPO_ROOT):
+            stream=sys.stdout, linked=(), repo_root=REPO_ROOT, tree=None):
     """Runs one row and decides what it reported.
 
     @param row the row.
@@ -704,6 +762,7 @@ def run_row(row, configuration, directory, config, storage_root, output_director
     @param stream where to report.
     @param linked the consumer libraries the row's suite links, each of which must be instrumented beside it.
     @param repo_root the repository root, which the suppression files the options name are read from.
+    @param tree the configured CMake tree the campaign runs, or None for a generated one.
     @return `ok`, `skipped` or a sentence saying what went wrong.
     """
     if row.is_skip:
@@ -711,6 +770,8 @@ def run_row(row, configuration, directory, config, storage_root, output_director
         return 'skipped'
 
     host = host_name()
+    if tree is not None and row.target not in tree.targets:
+        return '%s is not made by %s; configure it with the option that makes it' % (row.target, tree.label)
     executable = binary_path(directory, row.target, config)
     if not executable.is_file():
         return '%s is not built' % executable
@@ -732,13 +793,10 @@ def run_row(row, configuration, directory, config, storage_root, output_director
                     'AFTERNIGHT_SANITIZE=%s and rebuild'
                     % (artifact.name, configuration.build, ', '.join(missing), configuration.build))
 
-    environment = dict(os.environ)
-    environment.update({name: resolve_suppressions(value, repo_root) for name, value in configuration.options.items()})
     own_storage = Path(storage_root) / row.configuration / row.label
     own_storage.mkdir(parents=True, exist_ok=True)
-    environment['AFTERNIGHT_TEST_STORAGE_ROOT'] = str(own_storage)
-    if runtime_directory is not None:
-        environment['PATH'] = str(runtime_directory) + os.pathsep + environment.get('PATH', '')
+    environment = row_environment(configuration, os.environ, own_storage, runtime_directory,
+                                  library_path_first(tree, configuration), repo_root)
     if configuration.build == 'thread':
         tbb = instrumented_tbb(environment)
         if tbb is None:
@@ -796,15 +854,56 @@ def run_row(row, configuration, directory, config, storage_root, output_director
     return verdict
 
 
-def main(argv=None, stream=sys.stdout):
+def configured_tree(path, repo_root, stream):
+    """The configured CMake tree a runner was pointed at with `--cmake`, or None after saying why it cannot be read.
+
+    @param path the tree's directory; a relative one is read from the repository root.
+    @param repo_root the repository root.
+    @param stream where to report.
+    @return the tree, or None.
+    """
+    try:
+        return build_graph.cmake_runnable_tree(str(path), str(repo_root))
+    except build_graph.CMakeReplyError as error:
+        print(error, file=stream)
+        return None
+
+
+def ctest_labelled(tree, label, list_tests=None):
+    """The suites a configured tree's CTest gives one label.
+
+    @param tree the configured tree.
+    @param label the label, `engine` or `product`.
+    @param list_tests `list_tests(build directory, ctest)`, what `ctest --show-only=json-v1` lists; CTest's own by
+           default.
+    @return the names.
+    """
+    if list_tests is None:
+        import consumer_targets
+        list_tests = consumer_targets.list_tests
+    listing = list_tests(tree.build_directory, tree.ctest)
+    found = set()
+    for test in listing.get('tests', []):
+        properties = {entry.get('name'): entry.get('value') for entry in test.get('properties', [])}
+        if label in (properties.get('LABELS') or []):
+            found.add(test.get('name'))
+    return found
+
+
+def main(argv=None, stream=sys.stdout, list_tests=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--repo-root', default=str(REPO_ROOT))
     parser.add_argument('--matrix', default=str(REGISTRY))
-    parser.add_argument('--config', default='release', choices=('release', 'debug'))
+    parser.add_argument('--config', default=None, choices=('release', 'debug'),
+                        help='the configuration of the binaries run (default: release, or the tree\'s with --cmake)')
     parser.add_argument('--configuration', default=None,
                         help='the instrumented configuration to run; required unless --check')
     parser.add_argument('--label', action='append', default=[],
                         help='run only this row; may be given more than once')
+    parser.add_argument('--cmake', default=None,
+                        help='run a configured CMake tree, build/cmake/<preset>: its runnable directory\'s binaries')
+    parser.add_argument('--ctest-label', default=None,
+                        help='with --cmake, run only the rows whose suite the tree\'s CTest gives this label')
     parser.add_argument('--storage-root', default=None)
     parser.add_argument('--output', default=None, help='where every row\'s whole output is kept')
     parser.add_argument('--asan-runtime-dir', default=None,
@@ -838,6 +937,24 @@ def main(argv=None, stream=sys.stdout):
               % (configuration.name, host, ','.join(configuration.hosts)), file=stream)
         return 2
 
+    tree = None
+    if args.ctest_label and not args.cmake:
+        print('--ctest-label reads the labels of a configured tree; name it with --cmake', file=stream)
+        return 2
+    if args.cmake:
+        tree = configured_tree(args.cmake, args.repo_root, stream)
+        if tree is None:
+            return 2
+        if tree.instrumentation != configuration.build:
+            print('%s is instrumented with %s, and the %s configuration runs a tree instrumented with %s; configure '
+                  'the preset of its instrumentation' % (tree.label, tree.instrumentation, configuration.name,
+                                                          configuration.build), file=stream)
+            return 2
+        if args.config is not None and args.config != tree.config:
+            print('%s is a %s tree, and --config asks for %s' % (tree.label, tree.config, args.config), file=stream)
+            return 2
+    config = tree.config if tree is not None else (args.config or 'release')
+
     selected = [row for row in rows if row.configuration == configuration.name]
     if args.label:
         wanted = set(args.label)
@@ -846,8 +963,15 @@ def main(argv=None, stream=sys.stdout):
             print('not in %s: %s' % (configuration.name, ', '.join(unknown)), file=stream)
             return 2
         selected = [row for row in selected if row.label in wanted]
+    if args.ctest_label:
+        labelled = ctest_labelled(tree, args.ctest_label, list_tests)
+        selected = [row for row in selected if row.target in labelled]
+        if not selected:
+            print('no row of %s runs a suite %s labels %s' % (configuration.name, tree.label, args.ctest_label),
+                  file=stream)
+            return 2
 
-    directory = binary_directory(Path(args.repo_root), args.config)
+    directory = Path(tree.directory) if tree is not None else binary_directory(Path(args.repo_root), config)
     storage_root = (Path(args.storage_root) if args.storage_root
                     else Path(args.repo_root) / 'obj' / 'sanitizer-storage')
     output_directory = (Path(args.output) if args.output
@@ -860,24 +984,28 @@ def main(argv=None, stream=sys.stdout):
 
     runtime_directory = None
     if host == 'windows' and configuration.build == 'address':
-        runtime_directory = asan_runtime_directory(args.asan_runtime_dir)
+        compiler = tree.cache.get('CMAKE_CXX_COMPILER') if tree is not None else None
+        runtime_directory = asan_runtime_directory(args.asan_runtime_dir, compiler=compiler)
         if runtime_directory is None:
             print('the address sanitizer runtime was not found; name its directory with '
                   '--asan-runtime-dir or the rows will not start', file=stream)
             return 2
 
     print('campaign: %s on %s, %s, %d row(s), %s'
-          % (configuration.name, host, args.config, len(selected),
+          % (configuration.name, host, config, len(selected),
              ' '.join('%s=%s' % item for item in sorted(configuration.options.items()))),
           file=stream)
+    print('binaries: %s%s' % (directory, ' (%s)' % tree.label if tree is not None else ''), file=stream)
+    if runtime_directory is not None:
+        print('sanitizer runtime: %s' % runtime_directory, file=stream)
     print('platform: %s' % platform.platform(), file=stream)
 
     failures = []
     skipped = 0
     consumers = consumer_suites(Path(args.repo_root))
     for row in selected:
-        verdict = run_row(row, configuration, directory, args.config, storage_root, output_directory,
-                          runtime_directory, stream, consumers.get(row.target, ()), args.repo_root)
+        verdict = run_row(row, configuration, directory, config, storage_root, output_directory,
+                          runtime_directory, stream, consumers.get(row.target, ()), args.repo_root, tree)
         if verdict == 'skipped':
             skipped += 1
         elif verdict != 'ok':

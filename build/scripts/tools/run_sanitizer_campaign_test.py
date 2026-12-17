@@ -503,7 +503,7 @@ class RunTests(unittest.TestCase):
         campaign.binary_path = lambda directory, name, config: directory / (name + STAND_IN_SUFFIX)
         self.addCleanup(setattr, campaign, 'binary_path', original)
         original_runtime = campaign.asan_runtime_directory
-        campaign.asan_runtime_directory = lambda explicit=None: self.root
+        campaign.asan_runtime_directory = lambda explicit=None, compiler=None: self.root
         self.addCleanup(setattr, campaign, 'asan_runtime_directory', original_runtime)
         self.engine(markers_for('address', True))
 
@@ -651,6 +651,136 @@ class CMakeTreeTests(unittest.TestCase):
         found, trees = campaign.generated_suites(self.root)
         self.assertEqual(found, {'Test_EngineCore'})
         self.assertEqual(trees, ['build/cmake/fixture'])
+
+
+TREE_MATRIX = ('configuration address build=address hosts=windows,linux timeout=600\n'
+               'run address suite.core Test_EngineCore whole\n'
+               'run address suite.image Test_EngineImage whole\n'
+               'run address pipeline.core Test_EngineCore filter=Extent*\n'
+               'configuration thread build=thread hosts=linux timeout=600\n'
+               'run thread suite.core Test_EngineCore whole\n'
+               'run thread pipeline.core Test_EngineCore filter=Extent*\n')
+
+
+class CMakeTreeRunTests(unittest.TestCase):
+    """A campaign over a configured CMake tree, `--cmake <tree>`: its rows run the binaries of the tree's runnable
+    directory, in its configuration, only when the tree is instrumented as the configuration says - and still refuse a
+    binary that is not."""
+
+    def setUp(self):
+        self.root = pathlib.Path(tempfile.mkdtemp(prefix='an-san-tree-'))
+        self.addCleanup(shutil.rmtree, self.root, True)
+        self.build = pathlib.Path(fixture.materialize(str(self.root)))
+        fixture.set_cache(str(self.build), 'AFTERNIGHT_SANITIZE', 'address')
+        self.matrix = self.root / 'sanitizer_matrix.txt'
+        self.matrix.write_text(TREE_MATRIX, encoding='utf-8')
+        self.binaries = self.root / 'bin' / 'fixture' / 'release'
+        self.binaries.mkdir(parents=True)
+        original = campaign.binary_path
+        campaign.binary_path = lambda directory, name, config: directory / (name + STAND_IN_SUFFIX)
+        self.addCleanup(setattr, campaign, 'binary_path', original)
+        original_runtime = campaign.asan_runtime_directory
+        campaign.asan_runtime_directory = lambda explicit=None, compiler=None: self.root
+        self.addCleanup(setattr, campaign, 'asan_runtime_directory', original_runtime)
+        campaign.engine_library_path(self.binaries, 'release').write_bytes(
+            '\n'.join(markers_for('address', True)).encode('ascii'))
+
+    def stand_in(self, name, **keywords):
+        keywords.setdefault('markers', markers_for('address', False))
+        write_stand_in(self.binaries / (name + STAND_IN_SUFFIX), **keywords)
+
+    def run_campaign(self, *extra, list_tests=None):
+        stream = io.StringIO()
+        code = campaign.main(['--repo-root', str(self.root), '--matrix', str(self.matrix), '--cmake', str(self.build),
+                              '--storage-root', str(self.root / 'storage'),
+                              '--output', str(self.root / 'evidence')] + list(extra), stream, list_tests=list_tests)
+        return code, stream.getvalue()
+
+    def test_an_instrumented_trees_rows_run_its_runnable_directorys_binaries(self):
+        self.stand_in('Test_EngineCore')
+        code, output = self.run_campaign('--configuration', 'address', '--label', 'suite.core')
+        self.assertEqual(code, 0, output)
+        self.assertIn(str(self.binaries), output)
+
+    def test_a_planted_uninstrumented_suite_in_an_instrumented_tree_is_refused(self):
+        """The tree is configured for the sanitizer, and a suite in its runnable directory is not instrumented: what
+        the configure asked for is no proof of what was built."""
+        self.stand_in('Test_EngineCore', markers=())
+        code, output = self.run_campaign('--configuration', 'address', '--label', 'suite.core')
+        self.assertEqual(code, 1, output)
+        self.assertIn('carries no address instrumentation', output)
+
+    def test_a_tree_configured_without_the_configurations_sanitizer_is_refused(self):
+        fixture.set_cache(str(self.build), 'AFTERNIGHT_SANITIZE', '')
+        self.stand_in('Test_EngineCore')
+        code, output = self.run_campaign('--configuration', 'address', '--label', 'suite.core')
+        self.assertEqual(code, 2, output)
+        self.assertIn('instrumented with none', output)
+
+    def test_a_row_whose_suite_the_tree_does_not_make_is_refused_as_such(self):
+        self.stand_in('Test_EngineImage')
+        code, output = self.run_campaign('--configuration', 'address', '--label', 'suite.image')
+        self.assertEqual(code, 1, output)
+        self.assertIn('Test_EngineImage is not made by cmake/fixture', output)
+
+    def test_a_directory_that_holds_no_configured_tree_is_refused(self):
+        stream = io.StringIO()
+        code = campaign.main(['--repo-root', str(self.root), '--matrix', str(self.matrix), '--configuration', 'address',
+                              '--cmake', str(self.root / 'nothing')], stream)
+        self.assertEqual(code, 2, stream.getvalue())
+        self.assertIn('configure', stream.getvalue())
+
+    def test_a_ctest_label_runs_the_rows_of_the_suites_the_tree_labels_so(self):
+        """`--ctest-label engine`: the rows whose suite the tree's CTest gives that label - the engine's suites under
+        the address sanitizer, the consumer's left for another run."""
+        self.stand_in('Test_EngineCore')
+        listing = lambda build, ctest: fixture.ctest_listing(str(self.build))
+        code, output = self.run_campaign('--configuration', 'address', '--ctest-label', 'engine', list_tests=listing)
+        self.assertEqual(code, 0, output)
+        self.assertIn('suite.core', output)
+        self.assertIn('pipeline.core', output)
+        self.assertNotIn('suite.image', output)
+        code, output = self.run_campaign('--configuration', 'address', '--ctest-label', 'product', list_tests=listing)
+        self.assertEqual(code, 2, output)
+        self.assertIn('no row of address runs a suite cmake/fixture labels product', output)
+
+    def test_a_ctest_label_needs_a_tree(self):
+        stream = io.StringIO()
+        code = campaign.main(['--repo-root', str(self.root), '--matrix', str(self.matrix), '--configuration', 'address',
+                              '--ctest-label', 'engine'], stream)
+        self.assertEqual(code, 2, stream.getvalue())
+        self.assertIn('--cmake', stream.getvalue())
+
+    def test_a_thread_trees_instrumented_onetbb_goes_first_on_the_library_path(self):
+        """On Linux a row of a tree loads the instrumented oneTBB the tree found, then the runnable directory's
+        libraries, as the suites' launcher puts them; a suite there has no run path of its own."""
+        onetbb = self.root / 'tsan-onetbb'
+        fixture.set_cache(str(self.build), 'AN_TSAN_ONETBB_DIR', str(onetbb).replace('\\', '/'))
+        fixture.set_cache(str(self.build), 'AFTERNIGHT_SANITIZE', 'thread')
+        tree = campaign.build_graph.cmake_runnable_tree(str(self.build))
+        configurations, _ = campaign.read_matrix(self.matrix)
+        deployment = [tree.directory, os.path.join(tree.directory, 'lib')]
+        self.assertEqual(campaign.library_path_first(tree, configurations['thread'], 'posix'),
+                         [str(onetbb).replace('\\', '/')] + deployment)
+        self.assertEqual(campaign.library_path_first(tree, configurations['address'], 'posix'), deployment)
+        self.assertEqual(campaign.library_path_first(tree, configurations['address'], 'nt'), [])
+        self.assertEqual(campaign.library_path_first(None, configurations['thread'], 'posix'), [])
+        environment = campaign.row_environment(configurations['thread'], {'LD_LIBRARY_PATH': '/usr/lib'},
+                                               self.root / 'own', None, ['/tsan'], self.root)
+        self.assertEqual(environment['LD_LIBRARY_PATH'], '/tsan' + os.pathsep + '/usr/lib')
+
+
+class RuntimeDirectoryTests(unittest.TestCase):
+    def test_the_runtime_beside_the_trees_compiler_is_found_first(self):
+        """The Microsoft compiler's address sanitizer runtime is the one of the toolset that built the tree, which a
+        configured tree names by its compiler."""
+        root = pathlib.Path(tempfile.mkdtemp(prefix='an-san-runtime-'))
+        self.addCleanup(shutil.rmtree, root, True)
+        tools = root / 'MSVC' / '14.99' / 'bin' / 'Hostx64' / 'x64'
+        tools.mkdir(parents=True)
+        (tools / 'clang_rt.asan_dynamic-x86_64.dll').write_bytes(b'MZ')
+        self.assertEqual(campaign.asan_runtime_directory(None, compiler=str(tools / 'cl.exe')), tools)
+        self.assertEqual(campaign.asan_runtime_directory(str(root), compiler=str(tools / 'cl.exe')), root)
 
 
 if __name__ == '__main__':

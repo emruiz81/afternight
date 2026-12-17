@@ -34,14 +34,14 @@ REGISTRY = ('# a comment\n'
             'suite Test_EngineClient always program\n'
             'case  Test_EngineCore   ExtentTest.AnExtentRefusesZero\n')
 
-PREMAKE = ('    addEngineTestProject { name = "Test_EngineCore", links_gtest = true }\n'
-           '    addEngineTestProject { name = "Test_EngineClient", links_gtest = false }\n'
-           '    if _OPTIONS["with-proof"] then\n'
-           '        addEngineTestProject { name = "Test_EngineProof", links_gtest = true }\n'
-           '    end\n'
-           '    project "Test_EngineFixtureBridge"\n'
-           # The benchmark layer's suite, which carries the engine suites' prefix and is not one of them.
-           '    project "Test_EngineBenchCommon"\n')
+# The target registry's records of the suites: three active, the proof suite opt-in, and the benchmark layer's suite,
+# which carries the engine suites' prefix and is not one of them.
+TARGETS = ''.join('target %s\n    workspace    tests\n    kind         console\n    class        engine\n'
+                  '    state        %s\n    depends      AfterNightEngine\n    sources      src/AfterNightTests\n\n'
+                  % (name, state) for name, state in (('Test_EngineCore', 'active'), ('Test_EngineClient', 'active'),
+                                                      ('Test_EngineProof', 'opt-in'),
+                                                      ('Test_EngineFixtureBridge', 'active'),
+                                                      ('Test_EngineBenchCommon', 'active')))
 
 
 def registry_from(text):
@@ -93,8 +93,9 @@ class RegistryTest(unittest.TestCase):
 class CheckTest(unittest.TestCase):
     def setUp(self):
         self.root = pathlib.Path(tempfile.mkdtemp(prefix='conformance-check-'))
-        (self.root / 'build' / 'premake').mkdir(parents=True)
-        (self.root / 'build' / 'premake' / 'afternight-test-pm5.lua').write_text(PREMAKE, encoding='utf-8')
+        self.targets = self.root / 'build' / 'scripts' / 'tools' / 'consumer_targets.txt'
+        self.targets.parent.mkdir(parents=True)
+        self.targets.write_text(TARGETS, encoding='utf-8')
         sources = self.root / 'src' / 'AfterNightTests' / 'Test_EngineCore'
         sources.mkdir(parents=True)
         (sources / 'ExtentTest.cpp').write_text('TEST(ExtentTest, AnExtentRefusesZero)\n{\n}\n', encoding='utf-8')
@@ -112,23 +113,44 @@ class CheckTest(unittest.TestCase):
         code, output = self.check()
         self.assertEqual(code, 0, output)
 
-    def test_a_suite_the_generator_does_not_define_fails(self):
+    def test_a_suite_the_target_registry_does_not_declare_fails(self):
         code, output = self.check(REGISTRY + 'suite Test_EngineGhost always\n')
         self.assertEqual(code, 1)
-        self.assertIn('Test_EngineGhost', output)
+        self.assertIn('Test_EngineGhost is registered and the target registry does not declare it', output)
 
-    def test_a_generated_suite_the_registry_does_not_name_fails(self):
+    def test_an_active_suite_the_registry_does_not_name_fails(self):
         """The register is read in both directions: a new suite is not silently outside `all`."""
         text = REGISTRY.replace('suite Test_EngineCore   always\n', '')
         text = text.replace('case  Test_EngineCore   ExtentTest.AnExtentRefusesZero\n', '')
         code, output = self.check(text)
         self.assertEqual(code, 1)
-        self.assertIn('Test_EngineCore', output)
+        self.assertIn('Test_EngineCore is active in the target registry and the registry does not name it', output)
 
-    def test_a_suite_generated_behind_a_condition_need_not_be_registered(self):
+    def test_an_opt_in_suite_need_not_be_registered(self):
         text = REGISTRY.replace('suite Test_EngineProof  optional\n', '')
         code, output = self.check(text)
         self.assertEqual(code, 0, output)
+
+    def test_presence_is_the_records_state(self):
+        """A suite made in every tree is always present, and one made only when an option asks for it is optional -
+        what the target registry states for both builds, rather than a reading of either build's definitions."""
+        self.targets.write_text(TARGETS.replace('state        opt-in', 'state        active'), encoding='utf-8')
+        code, output = self.check()
+        self.assertEqual(code, 1)
+        self.assertIn('Test_EngineProof is registered as optional and its record is active', output)
+        self.targets.write_text(TARGETS.replace('Test_EngineCore\n    workspace    tests\n    kind         console\n'
+                                                '    class        engine\n    state        active',
+                                                'Test_EngineCore\n    workspace    tests\n    kind         console\n'
+                                                '    class        engine\n    state        opt-in'), encoding='utf-8')
+        code, output = self.check()
+        self.assertEqual(code, 1)
+        self.assertIn('Test_EngineCore is registered as always present and its record is opt-in', output)
+
+    def test_a_missing_target_registry_fails(self):
+        self.targets.unlink()
+        code, output = self.check()
+        self.assertEqual(code, 1)
+        self.assertIn('consumer_targets.txt', output)
 
     def test_a_nominated_case_the_suite_does_not_define_fails(self):
         code, output = self.check(REGISTRY + 'case Test_EngineCore ExtentTest.AnExtentAllowsZero\n')
@@ -273,6 +295,20 @@ class CMakeTreeTest(unittest.TestCase):
     def test_a_suite_the_tree_makes_is_generated_and_another_is_not(self):
         self.assertTrue(campaign.is_generated(self.root, 'Test_EngineCore'))
         self.assertFalse(campaign.is_generated(self.root, 'Test_EngineImage'))
+
+    def test_a_run_over_a_tree_reads_its_suites_where_its_runnable_directory_is(self):
+        """`--cmake <tree>`: a suite exists when that tree makes it, and is run from its runnable directory."""
+        registry = self.root / 'conformance_matrix.txt'
+        registry.write_text('suite Test_EngineCore always\n', encoding='utf-8')
+        build = self.root / 'build' / 'cmake' / 'fixture'
+        stream = io.StringIO()
+        code = campaign.main(['--repo-root', str(self.root), '--registry', str(registry), '--cmake', str(build),
+                              '--output', str(self.root / 'evidence')], stream)
+        self.assertEqual(code, 1, stream.getvalue())
+        self.assertIn('Test_EngineCore is registered and is not built: %s'
+                      % (self.root / 'bin' / 'fixture' / 'release'), stream.getvalue())
+        self.assertTrue(campaign.is_generated(self.root, 'Test_EngineCore',
+                                              campaign.build_graph.cmake_runnable_tree(str(build))))
 
 
 if __name__ == '__main__':

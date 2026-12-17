@@ -411,6 +411,37 @@ any of these configurations, and the campaign's own instrumentation check is wha
 generations write the same `bin/`, so make keeps a binary newer than the objects it would link: delete
 the binaries a generation writes before building it over the other's, and look below `bin/` too.
 
+**CMake (being introduced).** In the CMake build each instrumentation is a preset of its own - `msvc-asan`,
+`linux-asan`, `linux-tsan`, `linux-fuzz` - with its own build and runnable trees, so nothing is regenerated or rebuilt
+afterwards, and each runner reads the tree it is given with `--cmake`: its runnable directory, its configuration, and
+on Windows the sanitizer's runtime beside the compiler that built it, so no developer environment is needed to run it.
+A runner refuses a tree configured for another instrumentation, and every binary that carries none:
+
+```text
+build\scripts\vsenv.cmd cmake --preset msvc-asan
+build\scripts\vsenv.cmd cmake --build --preset msvc-asan
+python build\scripts\tools\run_sanitizer_campaign.py --configuration address --cmake build/cmake/msvc-asan
+
+cmake --preset linux-asan && cmake --build --preset linux-asan
+python build/scripts/tools/run_sanitizer_campaign.py --configuration address --cmake build/cmake/linux-asan
+python build/scripts/tools/run_sanitizer_campaign.py --configuration leak --cmake build/cmake/linux-asan
+
+./build/scripts/linux/build_tsan_onetbb.sh build/tsan-onetbb
+cmake --preset linux-tsan && cmake --build --preset linux-tsan
+python build/scripts/tools/run_sanitizer_campaign.py --configuration thread --cmake build/cmake/linux-tsan
+
+python build/scripts/tools/run_fuzz_campaign.py --dump-corpus <scratch>/corpus --cmake build/cmake/linux-release
+cmake --preset linux-fuzz && cmake --build --preset linux-fuzz
+python build/scripts/tools/run_fuzz_campaign.py --libfuzzer --corpus <scratch>/corpus --cmake build/cmake/linux-fuzz
+```
+
+The thread tree refuses to configure until `build/tsan-onetbb` holds the instrumented oneTBB, and on Linux the runner
+puts that directory first on the library path itself, then the runnable tree and its `lib/`, as the suites' launcher
+does. An `-engine` build preset (`msvc-asan-engine`, ...) builds the engine
+loop's targets alone, and `--ctest-label engine` keeps the rows whose suite the tree's CTest labels `engine`. An
+instrumented tree has a `-checks` test preset and no sweep: under CTest its suites would run without the matrix's
+options, and on Windows without the sanitizer's runtime.
+
 ## The private RAW dependencies
 
 The private RAW dependencies - the RawSpeed build and the private LibRaw beside it - are a subtree of their

@@ -75,13 +75,15 @@ if(TARGET AfterNightEngineOpenClBackend)
 endif()
 
 # The fuzz targets: one program per subject, the shape a coverage-guided fuzzer requires, each driving one
-# LLVMFuzzerTestOneInput through the shared harness and, in this build, the standalone driver that replays the seeds and
-# mutates them deterministically - which makes the campaign runnable where there is no libFuzzer. A fuzz target links
-# the engine alone and no test framework: a fuzzer recognizes one way to fail.
+# LLVMFuzzerTestOneInput through the shared harness and the standalone driver that replays the seeds and mutates them
+# deterministically - which makes the campaign runnable where there is no libFuzzer. The libFuzzer generation links
+# libFuzzer's own main instead (an_libfuzzer_target). A fuzz target links the engine alone and no test framework: a
+# fuzzer recognizes one way to fail.
 foreach(_an_target Fuzz_EngineDescriptor Fuzz_EngineConversion Fuzz_EnginePixelMath Fuzz_EngineMetadata
                    Fuzz_EngineCodec Fuzz_EngineSequence)
     an_executable(${_an_target} GLOB ${_an_target} SOURCES FuzzEngine/FuzzHarness.cpp FuzzEngine/FuzzDriver.cpp)
     _an_engine_side(${_an_target})
+    an_libfuzzer_target(${_an_target})
 endforeach()
 unset(_an_target)
 
@@ -219,9 +221,10 @@ if(WIN32)
 endif()
 
 # The consumer fuzz targets: the integration's durable documents, the extension protocol and the panel's parsers, each
-# with the shared fuzz harness and its standalone driver.
+# with the shared fuzz harness and its standalone driver, which the libFuzzer generation replaces with libFuzzer's main.
 foreach(_an_target Fuzz_ConsumerDocuments Fuzz_ConsumerProtocol Fuzz_ConsumerPanel)
     _an_isolated(${_an_target})
+    an_libfuzzer_target(${_an_target})
 endforeach()
 
 # The processes suites, each compiling its own cases and linking the processes and Controls libraries: the shared

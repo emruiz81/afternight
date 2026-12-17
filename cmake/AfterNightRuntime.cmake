@@ -10,6 +10,10 @@
 # once those targets are built. The tool resolves every image's imports, copies only what changed and refuses a missing
 # source.
 #
+# A library a run puts on the binaries' path - an instrumented tree's sanitizer runtime, which the campaign runner takes
+# from the toolset that built the tree - is named in the global property AN_RUNTIME_PROVIDED: no deployment copies it,
+# and an import of it is no import nothing holds.
+#
 # Two deployments: `runtime`, of everything the tree makes, which `all` includes; and `runtime-engine`, of the engine
 # loop's targets alone - the engine, its adapters, the benchmark layer, the engine's suites and fuzz targets - which the
 # `<preset>-engine` build presets build, so the engine loop deploys what its suites need without building the product.
@@ -322,6 +326,8 @@ function(an_runtime_target name)
     _an_json_strings(folders ${property_FOLDER})
     _an_json_strings(required ${property_REQUIRE})
 
+    get_property(provided GLOBAL PROPERTY AN_RUNTIME_PROVIDED)
+    _an_json_strings(provided ${provided})
     get_property(search GLOBAL PROPERTY AN_RUNTIME_SEARCH)
     set(folders_searched "")
     foreach(folder IN LISTS search)
@@ -358,6 +364,7 @@ function(an_runtime_target name)
  \"required\": ${required},
  \"search\": [
   ${folders_searched}],
+ \"provided\": ${provided},
  \"raw\": ${raw},
  \"qt\": ${qt},
  \"closure\": ${closure},

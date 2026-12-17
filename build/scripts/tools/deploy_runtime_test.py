@@ -329,6 +329,21 @@ class ImportTests(DeployCase):
         self.deploy(raw=raw)
         self.assertEqual(calls, [('release', self.destination, 'x64-windows')])
 
+    def test_an_import_a_run_provides_is_neither_deployed_nor_refused(self):
+        """An instrumented tree's binaries import the sanitizer's runtime, which the campaign runner puts on their path
+        from the toolset that built them: the deployment leaves it to the run, even where a search folder holds it."""
+        (self.destination / 'App.exe').write_bytes(pe(['a.dll', 'clang_rt.asan_dynamic-x86_64.dll']))
+        (self.search / 'clang_rt.asan_dynamic-x86_64.dll').write_bytes(pe(['kernel32.dll']))
+        self.manifest['provided'] = ['clang_rt.asan_dynamic-x86_64.dll']
+        self.deploy()
+        self.assertNotIn('clang_rt.asan_dynamic-x86_64.dll', _files(self.destination))
+        (self.search / 'clang_rt.asan_dynamic-x86_64.dll').unlink()
+        self.deploy()
+        del self.manifest['provided']
+        with self.assertRaises(deploy_runtime.DeployError) as raised:
+            self.deploy()
+        self.assertIn('clang_rt.asan_dynamic-x86_64.dll', str(raised.exception))
+
     def test_imports_are_not_walked_on_linux(self):
         self.manifest['system'] = 'linux'
         (self.destination / 'App.exe').write_bytes(b'\x7fELF not a windows image')

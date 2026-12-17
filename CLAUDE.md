@@ -30,7 +30,8 @@ engine's suites and its fuzz targets - and every library and program of the prod
 with everything they load deployed beside them (the target `runtime`, which `all` includes: Qt, the Python runtime, the
 extensions, the Visual C++ runtime), and every suite under CTest (`ctest --preset clang-cl-release`; `-engine`,
 `-product` and `-quick` narrow it; `cmake --workflow --preset clang-cl-release` configures, builds and runs them in one
-command); see "CMake (being introduced)" in
+command), and the instrumented trees as presets of their own (`msvc-asan`, `linux-asan`, `linux-tsan`, `linux-fuzz`),
+whose suites the campaign runners run with `--cmake build/cmake/<preset>`; see "CMake (being introduced)" in
 [docs/dev/guides/BUILD.md](docs/dev/guides/BUILD.md).
 
 - `build/premake/premake5.lua` — entry point; loads the other definitions

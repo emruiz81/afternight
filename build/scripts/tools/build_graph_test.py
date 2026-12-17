@@ -643,5 +643,43 @@ class CMakeFreshnessTests(CMakeFrontEndCase):
         self.assertEqual(graph.cmake_stale_inputs(self.build), [os.path.normpath(os.path.join(self.root, 'CMakeLists.txt'))])
 
 
+class CMakeRunnableTreeTests(CMakeFrontEndCase):
+    """A configured tree as the campaign runners read it: where its binaries are, its configuration, what it makes and
+    what it is instrumented with."""
+
+    def test_an_ordinary_tree_names_its_runnable_directory_and_its_binaries(self):
+        tree = graph.cmake_runnable_tree(self.build)
+        self.assertEqual(os.path.normcase(tree.directory), os.path.normcase(self.path('bin', 'fixture', 'release')))
+        self.assertEqual(tree.config, 'release')
+        self.assertEqual(tree.instrumentation, 'none')
+        self.assertIn('Test_EngineCore', tree.targets)
+        self.assertIn('Fuzz_EngineCodec', tree.targets)
+        self.assertNotIn('runtime', tree.targets)
+        self.assertEqual(tree.label, 'cmake/fixture')
+
+    def test_the_instrumentation_is_the_one_its_options_ask_for(self):
+        fixture.set_cache(self.build, 'AFTERNIGHT_SANITIZE', 'address')
+        self.assertEqual(graph.cmake_runnable_tree(self.build).instrumentation, 'address')
+        fixture.set_cache(self.build, 'AFTERNIGHT_SANITIZE', '')
+        fixture.set_cache(self.build, 'AFTERNIGHT_FUZZ', 'ON')
+        self.assertEqual(graph.cmake_runnable_tree(self.build).instrumentation, 'fuzzer')
+        fixture.set_cache(self.build, 'AFTERNIGHT_FUZZ', 'OFF')
+        self.assertEqual(graph.cmake_runnable_tree(self.build).instrumentation, 'none')
+
+    def test_a_directory_that_holds_no_configured_tree_is_refused(self):
+        empty = os.path.join(self.root, 'build', 'cmake', 'empty')
+        os.makedirs(empty)
+        with self.assertRaises(graph.CMakeReplyError) as raised:
+            graph.cmake_runnable_tree(empty)
+        self.assertIn('configure', str(raised.exception))
+
+    def test_a_tree_that_names_no_runnable_directory_is_refused(self):
+        fixture.edit_reply(self.build, 'cache-v2', lambda document: document.update(entries=[
+            entry for entry in document['entries'] if entry['name'] != 'AN_RUNNABLE_DIRECTORY']))
+        with self.assertRaises(graph.CMakeReplyError) as raised:
+            graph.cmake_runnable_tree(self.build)
+        self.assertIn('AN_RUNNABLE_DIRECTORY', str(raised.exception))
+
+
 if __name__ == '__main__':
     unittest.main(verbosity=2)

@@ -241,6 +241,15 @@ def edit_reply(build, kind, change):
     edit_json(_reply_file(build, '%s-*.json' % kind), change)
 
 
+def set_cache(build, name, value):
+    """Give the tree's cache one entry, as configuring it with `-D<name>=<value>` writes it."""
+    def change(document):
+        entries = [entry for entry in document['entries'] if entry['name'] != name]
+        entries.append({'name': name, 'type': 'STRING', 'value': value, 'properties': []})
+        document['entries'] = sorted(entries, key=lambda entry: entry['name'])
+    edit_reply(build, 'cache-v2', change)
+
+
 def edit_units(build, change):
     """Change the compile database, a list of {directory, command, file, output}."""
     edit_json(os.path.join(build, 'compile_commands.json'), change)

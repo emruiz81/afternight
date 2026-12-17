@@ -159,6 +159,8 @@ and built through the presets of `CMakePresets.json`, with Ninja, one tree per p
 | `clang-cl-release`, `clang-cl-debug` | clang-cl, lld-link, llvm-lib | `bin/clang-cl-cmake/<config>` |
 | `msvc-release`, `msvc-debug` | cl, link | `bin/msvc-cmake/<config>` |
 | `linux-release`, `linux-debug` | clang, clang++ | `bin/clang-cmake/<config>` |
+| `msvc-asan` | cl with the address sanitizer, Release | `bin/msvc-asan-cmake/release` |
+| `linux-asan`, `linux-tsan`, `linux-fuzz` | clang with the address and undefined-behaviour sanitizers, ThreadSanitizer, or libFuzzer's coverage; Release | `bin/clang-asan-cmake/release`, `bin/clang-tsan-cmake/release`, `bin/clang-fuzz-cmake/release` |
 
 ```text
 build\scripts\vsenv.cmd cmake --preset clang-cl-release
@@ -276,6 +278,24 @@ out of date, and it schedules every target's units at once.
   suite; the style plugin for the widgets' and the theme's; the command-line tool for its suite; the benchmark runner
   for the fixture bridge; and the external tools' suite, the stand-in the Observatory shell's suite points the product
   at. A stale host or plugin can no longer be tested by accident.
+- **An instrumented tree is a preset of its own.** `msvc-asan`, `linux-asan`, `linux-tsan` and `linux-fuzz` set
+  `AFTERNIGHT_SANITIZE` (`address`, `thread`) or `AFTERNIGHT_FUZZ`, and `cmake/AfterNightSanitizers.cmake` instruments
+  every first-party target the tree makes but the OpenCL proof backend, since an instrumented suite in front of an
+  ordinary library would cover none of it; third-party code is not instrumented. Each has its own build and runnable
+  trees, so nothing is renamed and nothing goes stale between instrumentations, and the configure records the
+  instrumentation beside the binaries (`.engine-instrumentation`), which the deployment check and the campaign runners
+  read. The Windows address sanitizer is the Microsoft compiler's, the build the sanitizer matrix's Windows rows were
+  proved with, whose runtime the campaign runner finds beside the tree's compiler and puts on the binaries' path (the
+  deployment leaves it to the run, the manifest's `provided`), and a clang-cl tree refuses it. Link-time code generation
+  is off; the Microsoft compiler's tree writes the larger object format (`/bigobj`), since the instrumentation adds
+  sections to every object and a unit of the process framework's suite passes what the default holds; and its platform
+  library leaves its containers unannotated, because it links Crashpad's static libraries, built without the sanitizer.
+  A thread tree finds the oneTBB `build/scripts/linux/build_tsan_onetbb.sh` instruments (`AN_TSAN_ONETBB_DIR`,
+  `build/tsan-onetbb` in the preset) and refuses to configure without it. The libFuzzer tree counts coverage in every
+  library and suite and links each fuzz target with libFuzzer's main in place of the standalone driver
+  (`an_libfuzzer_target`). Each has a build preset, an `-engine` one, and a `-checks` test preset, and no sweep: its
+  suites are run by `run_sanitizer_campaign.py` and `run_fuzz_campaign.py` with `--cmake build/cmake/<preset>`, which
+  apply the matrix's options and refuse a binary that carries no instrumentation.
 - **Every suite is a CTest test.** `cmake/AfterNightTesting.cmake` registers each test executable from its record, run
   through `build/scripts/tools/run_suite.py` with the labels `product`, `engine` and `slow`; "CTest (being introduced)"
   in [TESTING.md](TESTING.md) says what the launcher does around a suite and which presets run which suites.

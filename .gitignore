@@ -98,6 +98,8 @@ build/vs2026-clang/**
 build/vs2026-msvc/**
 # The CMake trees, one per preset.
 build/cmake/
+# The oneTBB instrumented with ThreadSanitizer, which the linux-tsan tree's rows load.
+build/tsan-onetbb/
 obj/**
 bin/**
 deploy/**

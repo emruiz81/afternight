@@ -515,5 +515,60 @@ class CMakeTreeTests(unittest.TestCase):
         self.assertEqual(trees, ['build/cmake/fixture'])
 
 
+class CMakeTreeRunTests(unittest.TestCase):
+    """A campaign over a configured CMake tree, `--cmake <tree>`: the targets of its runnable directory, the standalone
+    half only in a tree that kept the driver and the instrumented half only in the libFuzzer generation's."""
+
+    def setUp(self):
+        self.root = pathlib.Path(tempfile.mkdtemp(prefix='an-fuzz-tree-'))
+        self.addCleanup(shutil.rmtree, self.root, True)
+        self.build = pathlib.Path(fixture.materialize(str(self.root)))
+        self.registry = self.root / 'fuzz_targets.txt'
+        self.registry.write_text('Fuzz_EngineCodec iterations=10 seconds=9\n', encoding='utf-8')
+        self.binaries = self.root / 'bin' / 'fixture' / 'release'
+        self.binaries.mkdir(parents=True)
+        self.corpus = self.root / 'corpus'
+        (self.corpus / 'Fuzz_EngineCodec').mkdir(parents=True)
+        (self.corpus / 'Fuzz_EngineCodec' / 'seed-0').write_bytes(b'seed')
+        original = campaign.binary_path
+        campaign.binary_path = lambda directory, name, config: directory / (name + STAND_IN_SUFFIX)
+        self.addCleanup(setattr, campaign, 'binary_path', original)
+
+    def run_campaign(self, *extra):
+        stream = io.StringIO()
+        code = campaign.main(['--repo-root', str(self.root), '--registry', str(self.registry),
+                              '--cmake', str(self.build), '--storage-root', str(self.root / 'storage'),
+                              '--artifacts', str(self.root / 'artifacts')] + list(extra), stream)
+        return code, stream.getvalue()
+
+    def test_the_standalone_half_runs_the_trees_targets(self):
+        write_stand_in(self.binaries / ('Fuzz_EngineCodec' + STAND_IN_SUFFIX), 0)
+        code, output = self.run_campaign()
+        self.assertEqual(code, 0, output)
+        self.assertIn('every registered target evaluated its whole budget', output)
+
+    def test_the_standalone_half_refuses_the_libfuzzer_generations_tree(self):
+        """Its targets have libFuzzer's main, which would read the driver's options as a corpus."""
+        fixture.set_cache(str(self.build), 'AFTERNIGHT_FUZZ', 'ON')
+        write_stand_in(self.binaries / ('Fuzz_EngineCodec' + STAND_IN_SUFFIX), 0)
+        code, output = self.run_campaign()
+        self.assertEqual(code, 2, output)
+        self.assertIn('--libfuzzer', output)
+
+    def test_the_instrumented_half_refuses_a_tree_of_another_generation(self):
+        code, output = self.run_campaign('--libfuzzer', '--corpus', str(self.corpus))
+        self.assertEqual(code, 2, output)
+        self.assertIn('AFTERNIGHT_FUZZ', output)
+
+    def test_the_instrumented_half_reads_the_libraries_of_the_trees_runnable_directory(self):
+        fixture.set_cache(str(self.build), 'AFTERNIGHT_FUZZ', 'ON')
+        spelled = 'AfterNightEngine.dll' if os.name == 'nt' else 'libAfterNightEngine.so'
+        (self.binaries / spelled).write_bytes(b'\x7fELF__asan_init\0')
+        write_libfuzzer_stand_in(self.binaries / ('Fuzz_EngineCodec' + STAND_IN_SUFFIX), SEEING_RUN)
+        code, output = self.run_campaign('--libfuzzer', '--corpus', str(self.corpus))
+        self.assertEqual(code, 2, output)
+        self.assertIn('%s carries no coverage instrumentation' % spelled, output)
+
+
 if __name__ == '__main__':
     unittest.main(verbosity=2)

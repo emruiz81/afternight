@@ -7,7 +7,8 @@
 # build/cmake/<preset>, with Ninja; from a plain Windows shell, prefixed with build\scripts\vsenv.cmd. The target
 # registry (build/scripts/tools/consumer_targets.txt) states every target and cmake/AfterNightRegistry.cmake makes
 # each from its record; cmake/AfterNightToolchain.cmake states the compile contract; cmake/AfterNightOutputs.cmake
-# places the binaries in the runnable tree, bin/<tag>/<configuration>; cmake/AfterNightDependencies.cmake finds every
+# places the binaries in the runnable tree, bin/<tag>/<configuration>; cmake/AfterNightSanitizers.cmake instruments an
+# instrumented tree's targets (AFTERNIGHT_SANITIZE, AFTERNIGHT_FUZZ); cmake/AfterNightDependencies.cmake finds every
 # external library; cmake/AfterNightChecks.cmake registers the build's checks and its tools' tests, and asks for the File
 # API reply the checks read every tree through. A module's own definition lives beside its sources, in
 # src/<Module>/CMakeLists.txt.
@@ -44,12 +45,9 @@ option(AFTERNIGHT_FUZZ "Instrument the tree for libFuzzer (Linux)" OFF)
 list(APPEND CMAKE_MODULE_PATH "${CMAKE_SOURCE_DIR}/cmake")
 include(AfterNightRegistry)
 an_registry_check_options()
-if(NOT AFTERNIGHT_SANITIZE STREQUAL "" OR AFTERNIGHT_FUZZ)
-    message(FATAL_ERROR "AFTERNIGHT_SANITIZE and AFTERNIGHT_FUZZ ask for an instrumented tree, which this build does "
-                        "not make yet; the Premake generation makes one (set either for 01-create_project_files)")
-endif()
 include(AfterNightToolchain)
 include(AfterNightOutputs)
+include(AfterNightSanitizers)
 include(AfterNightDependencies)
 include(AfterNightTesting)
 include(AfterNightRuntime)

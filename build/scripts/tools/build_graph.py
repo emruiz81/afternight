@@ -1020,6 +1020,59 @@ def cmake_tree_targets(repo_root):
     return found
 
 
+class CMakeRunnableTree:
+    """One configured tree as a campaign runner reads it: where its binaries are (`directory`, its runnable tree,
+    bin/<tag>/<configuration>), its configuration (`release` or `debug`), the binaries it makes (`targets`), what it is
+    instrumented with (`none`, `address`, `thread` or `fuzzer`), its `cache` and the CTest it lists its tests with."""
+
+    def __init__(self, build_directory, label, directory, config, targets, instrumentation, cache, ctest):
+        self.build_directory = build_directory
+        self.label = label
+        self.directory = directory
+        self.config = config
+        self.targets = targets
+        self.instrumentation = instrumentation
+        self.cache = cache
+        self.ctest = ctest
+
+
+def cmake_option_on(value):
+    """Whether a cache value is one CMake reads as true."""
+    return str(value).strip().upper() in ('1', 'ON', 'YES', 'TRUE', 'Y') or (
+        str(value).strip().isdigit() and int(str(value).strip()) != 0)
+
+
+def cmake_runnable_tree(build_directory, repo_root=None):
+    """The configured tree in `build_directory`, as a campaign runner reads it (CMakeRunnableTree); a relative
+    directory is read from `repo_root` when one is given.
+
+    The instrumentation is the one the options it was configured with ask for: the libFuzzer generation's under
+    AFTERNIGHT_FUZZ, else the sanitizer AFTERNIGHT_SANITIZE names. Raises CMakeReplyError for a directory that holds no
+    configured tree, or a tree whose cache names no runnable directory or configuration a preset gives.
+    """
+    if repo_root is not None and not os.path.isabs(build_directory):
+        build_directory = os.path.join(repo_root, build_directory)
+    reply = read_cmake_reply(build_directory)
+    if reply is None:
+        raise CMakeReplyError('%s holds no configured tree; configure it with its preset (cmake --preset <name>)'
+                              % build_directory)
+    directory = reply.cache.get('AN_RUNNABLE_DIRECTORY', '')
+    if not directory:
+        raise CMakeReplyError('%s: its cache names no AN_RUNNABLE_DIRECTORY, so where its binaries are is unknown; '
+                              'configure it with its preset' % build_directory)
+    config = reply.cache.get('CMAKE_BUILD_TYPE', '').lower()
+    if config not in ('release', 'debug'):
+        raise CMakeReplyError('%s is configured for "%s", where a preset configures Release or Debug'
+                              % (build_directory, reply.cache.get('CMAKE_BUILD_TYPE', '')))
+    if cmake_option_on(reply.cache.get('AFTERNIGHT_FUZZ', '')):
+        instrumentation = 'fuzzer'
+    else:
+        instrumentation = reply.cache.get('AFTERNIGHT_SANITIZE', '').strip() or 'none'
+    targets = {name for name, target in reply.targets.items() if cmake_makes_first_party(target)}
+    return CMakeRunnableTree(build_directory, cmake_tree_label(build_directory), os.path.normpath(directory), config,
+                             targets, instrumentation, reply.cache, reply.ctest)
+
+
 def load_cmake_tree(build_directory, repo_root=None, registry=None, label=None):
     """The main and tests workspaces of one configured CMake tree, or None when the directory holds no reply.
 

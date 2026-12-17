@@ -110,7 +110,8 @@ else()
 endif()
 
 # Applies the contract to one first-party target: C++20 and C17 without extensions, warnings as errors (a linker's
-# warnings are not), and the options above.
+# warnings are not), and the options above; in an instrumented tree, the instrumentation too
+# (cmake/AfterNightSanitizers.cmake).
 function(an_apply_contract target)
     set_target_properties(${target} PROPERTIES
         CXX_STANDARD 20
@@ -121,6 +122,7 @@ function(an_apply_contract target)
         C_EXTENSIONS OFF
         COMPILE_WARNING_AS_ERROR ON)
     target_link_libraries(${target} PRIVATE an_contract)
+    an_apply_instrumentation(${target})
 endfunction()
 
 # The instruction-set floor the engine's side is built for, AVX2: the engine, the units that compile its public
@@ -167,9 +169,10 @@ function(an_isa_completion target)
 endfunction()
 
 # Link-time code generation, in Release: the Microsoft compiler's whole-program optimization, or clang-cl's ThinLTO,
-# whose bitcode objects lld-link optimizes without being asked. Linux links without it.
+# whose bitcode objects lld-link optimizes without being asked. Linux links without it, and so does an instrumented
+# tree: the Microsoft compiler's address sanitizer is incompatible with it.
 function(an_link_time_optimization target)
-    if(NOT CMAKE_BUILD_TYPE STREQUAL "Release")
+    if(NOT CMAKE_BUILD_TYPE STREQUAL "Release" OR NOT AN_INSTRUMENTATION STREQUAL "none")
         return()
     endif()
     if(AN_TOOLCHAIN STREQUAL "msvc")

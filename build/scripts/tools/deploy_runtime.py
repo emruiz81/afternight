@@ -18,6 +18,7 @@ includes, and `runtime-engine` for the engine loop's targets alone. The manifest
      "folders": [<a folder the deployment makes, which may stay empty>],
      "required": [<a file or folder that must exist for the deployment to be made>],
      "search": [<the folders the dependencies' run-time libraries are found in>],
+     "provided": [<a library a run puts on the binaries' path, which no deployment copies>],
      "raw": null | {"triplet": <the vcpkg triplet the tree links>},
      "qt": null | {"deploy": <windeployqt>, "libraries": <Qt's folder of libraries>, "plugins": [<a plugin>]},
      "closure": null | {"roots": [<a binary>], "copies": [<a binary>], "into": <a folder of the runnable tree>,
@@ -36,7 +37,9 @@ What it deploys, in order:
    is installed without its execute bit on Linux. A link in a folder is deployed as the same link outside Windows.
 4. On Windows, the libraries the binaries import that nothing above deployed: each image's import table is read, and an
    import is satisfied by a binary of the tree, by a declared file, by the RAW runtime, by Qt, by the first search
-   folder that holds it - copied, and its own imports read in turn - or by the system. An import none of them holds
+   folder that holds it - copied, and its own imports read in turn - by the run, when `provided` names it (an
+   instrumented tree's sanitizer runtime, which the campaign runner takes from the toolset that built the tree), or by
+   the system. An import none of them holds
    fails the step, naming the image that imports it. A library loaded on demand (a delay-load import) may be absent. The
    Visual C++ runtime is never taken from a search folder: it is the toolset's to deploy, never a dependency's private
    copy.
@@ -364,6 +367,7 @@ def deploy(manifest, system_library=None, raw_deployer=None, run_qt=None, needed
     if windows and raw:
         for library in raw_deployer(manifest.get('configuration', 'release'), destination, raw.get('triplet')):
             provided.setdefault(pathlib.Path(library).name.lower(), pathlib.Path(library))
+    provided_by_run = {name.lower() for name in manifest.get('provided', [])}
     searched = {}
     for folder in manifest.get('search', []):
         if os.path.isdir(folder):
@@ -392,6 +396,8 @@ def deploy(manifest, system_library=None, raw_deployer=None, run_qt=None, needed
                     qt_imports.add(qt_names[name])
                     if image in binaries and _key(image.parent) == _key(destination) and image not in qt_images:
                         qt_images.append(image)
+                    continue
+                if name in provided_by_run:
                     continue
                 if name in searched and not name.startswith(VISUAL_CPP_RUNTIME):
                     provided[name] = searched[name]

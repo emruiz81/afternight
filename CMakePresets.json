@@ -80,6 +80,17 @@
       "cacheVariables": { "CMAKE_BUILD_TYPE": "Debug" }
     },
     {
+      "name": "msvc-asan",
+      "displayName": "Microsoft compiler, Release, address sanitizer",
+      "description": "Every first-party target instrumented with the Microsoft compiler's address sanitizer, the Windows rows of the sanitizer matrix; its suites are run by build/scripts/tools/run_sanitizer_campaign.py --cmake build/cmake/msvc-asan.",
+      "inherits": [ "windows", "msvc" ],
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release",
+        "AFTERNIGHT_SANITIZE": "address",
+        "AN_RUNNABLE_TAG": "msvc-asan-cmake"
+      }
+    },
+    {
       "name": "linux-release",
       "displayName": "Clang on Linux, Release",
       "inherits": "linux",
@@ -90,6 +101,40 @@
       "displayName": "Clang on Linux, Debug",
       "inherits": "linux",
       "cacheVariables": { "CMAKE_BUILD_TYPE": "Debug" }
+    },
+    {
+      "name": "linux-asan",
+      "displayName": "Clang on Linux, Release, address and undefined-behaviour sanitizers",
+      "description": "Every first-party target instrumented with the address and undefined-behaviour sanitizers; its suites are run by build/scripts/tools/run_sanitizer_campaign.py --cmake build/cmake/linux-asan.",
+      "inherits": "linux",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release",
+        "AFTERNIGHT_SANITIZE": "address",
+        "AN_RUNNABLE_TAG": "clang-asan-cmake"
+      }
+    },
+    {
+      "name": "linux-tsan",
+      "displayName": "Clang on Linux, Release, ThreadSanitizer",
+      "description": "Every first-party target instrumented with ThreadSanitizer, beside the oneTBB build/scripts/linux/build_tsan_onetbb.sh build/tsan-onetbb instruments; its suites are run by build/scripts/tools/run_sanitizer_campaign.py --cmake build/cmake/linux-tsan.",
+      "inherits": "linux",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release",
+        "AFTERNIGHT_SANITIZE": "thread",
+        "AN_TSAN_ONETBB_DIR": "${sourceDir}/build/tsan-onetbb",
+        "AN_RUNNABLE_TAG": "clang-tsan-cmake"
+      }
+    },
+    {
+      "name": "linux-fuzz",
+      "displayName": "Clang on Linux, Release, libFuzzer",
+      "description": "Every library and suite counting coverage for libFuzzer under the address and undefined-behaviour sanitizers, and the fuzz targets linked with libFuzzer; they are run by build/scripts/tools/run_fuzz_campaign.py --libfuzzer --cmake build/cmake/linux-fuzz.",
+      "inherits": "linux",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release",
+        "AFTERNIGHT_FUZZ": "ON",
+        "AN_RUNNABLE_TAG": "clang-fuzz-cmake"
+      }
     }
   ],
   "buildPresets": [
@@ -101,10 +146,18 @@
     { "name": "msvc-release-engine", "configurePreset": "msvc-release", "targets": [ "runtime-engine" ] },
     { "name": "msvc-debug", "configurePreset": "msvc-debug" },
     { "name": "msvc-debug-engine", "configurePreset": "msvc-debug", "targets": [ "runtime-engine" ] },
+    { "name": "msvc-asan", "configurePreset": "msvc-asan" },
+    { "name": "msvc-asan-engine", "configurePreset": "msvc-asan", "targets": [ "runtime-engine" ] },
     { "name": "linux-release", "configurePreset": "linux-release" },
     { "name": "linux-release-engine", "configurePreset": "linux-release", "targets": [ "runtime-engine" ] },
     { "name": "linux-debug", "configurePreset": "linux-debug" },
-    { "name": "linux-debug-engine", "configurePreset": "linux-debug", "targets": [ "runtime-engine" ] }
+    { "name": "linux-debug-engine", "configurePreset": "linux-debug", "targets": [ "runtime-engine" ] },
+    { "name": "linux-asan", "configurePreset": "linux-asan" },
+    { "name": "linux-asan-engine", "configurePreset": "linux-asan", "targets": [ "runtime-engine" ] },
+    { "name": "linux-tsan", "configurePreset": "linux-tsan" },
+    { "name": "linux-tsan-engine", "configurePreset": "linux-tsan", "targets": [ "runtime-engine" ] },
+    { "name": "linux-fuzz", "configurePreset": "linux-fuzz" },
+    { "name": "linux-fuzz-engine", "configurePreset": "linux-fuzz", "targets": [ "runtime-engine" ] }
   ],
   "testPresets": [
     {
@@ -154,6 +207,7 @@
     { "name": "msvc-debug-quick", "inherits": "run", "configurePreset": "msvc-debug", "filter": { "exclude": { "label": "^(checks|tools|slow)$" } } },
     { "name": "msvc-debug-checks", "inherits": "run", "configurePreset": "msvc-debug", "filter": { "include": { "label": "^checks$" } } },
     { "name": "msvc-debug-tools", "inherits": "run", "configurePreset": "msvc-debug", "filter": { "include": { "label": "^tools$" } } },
+    { "name": "msvc-asan-checks", "inherits": "run", "configurePreset": "msvc-asan", "filter": { "include": { "label": "^checks$" } } },
     { "name": "linux-release", "inherits": "base", "configurePreset": "linux-release" },
     { "name": "linux-release-engine", "inherits": "base", "configurePreset": "linux-release", "filter": { "include": { "label": "^engine$" } } },
     { "name": "linux-release-product", "inherits": "base", "configurePreset": "linux-release", "filter": { "include": { "label": "^product$" } } },
@@ -177,7 +231,10 @@
     { "name": "linux-debug-product", "inherits": "base", "configurePreset": "linux-debug", "filter": { "include": { "label": "^product$" } } },
     { "name": "linux-debug-quick", "inherits": "run", "configurePreset": "linux-debug", "filter": { "exclude": { "label": "^(checks|tools|slow)$" } } },
     { "name": "linux-debug-checks", "inherits": "run", "configurePreset": "linux-debug", "filter": { "include": { "label": "^checks$" } } },
-    { "name": "linux-debug-tools", "inherits": "run", "configurePreset": "linux-debug", "filter": { "include": { "label": "^tools$" } } }
+    { "name": "linux-debug-tools", "inherits": "run", "configurePreset": "linux-debug", "filter": { "include": { "label": "^tools$" } } },
+    { "name": "linux-asan-checks", "inherits": "run", "configurePreset": "linux-asan", "filter": { "include": { "label": "^checks$" } } },
+    { "name": "linux-tsan-checks", "inherits": "run", "configurePreset": "linux-tsan", "filter": { "include": { "label": "^checks$" } } },
+    { "name": "linux-fuzz-checks", "inherits": "run", "configurePreset": "linux-fuzz", "filter": { "include": { "label": "^checks$" } } }
   ],
   "workflowPresets": [
     {
