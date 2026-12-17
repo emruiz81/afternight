@@ -9,7 +9,7 @@ PUSHD ..\..\..\vcpkg
 call bootstrap-vcpkg.bat -disableMetrics
 
 vcpkg update --vcpkg-root=.\
-vcpkg upgrade --vcpkg-root=.\ --no-dry-run
+vcpkg upgrade --classic --vcpkg-root=.\ --no-dry-run
 
 POPD
 

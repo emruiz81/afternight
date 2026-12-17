@@ -94,35 +94,38 @@ pushd ../../../vcpkg || exit 1
 # The tool is bootstrapped on every run, as the Windows script does: the checkout names the tool release its ports are
 # written for (scripts/vcpkg-tool-metadata.txt), and a tool kept from before the submodule moved is the previous one's.
 ./bootstrap-vcpkg.sh -disableMetrics || exit 1
-./vcpkg install crashpad --triplet x64-linux || exit 1
+# Every install names --classic: the CMake build installs its ports from the root vcpkg.json into vcpkg_installed,
+# and these fill the classic tree, vcpkg/installed, which the Premake build reads. Without it vcpkg would find that
+# manifest above this folder and refuse a port named on the command line.
+./vcpkg install --classic crashpad --triplet x64-linux || exit 1
 # The portable vector abstraction the engine writes its CPU kernels against. It comes
 # from vcpkg on both platforms rather than from a distribution package, so both compile the same
 # port version; the contrib feature carries the vectorized transcendentals a later kernel family
 # needs and is installed with the port so the two never disagree about a version.
-./vcpkg install 'highway[contrib]' --triplet x64-linux || exit 1
-./vcpkg install fmt --triplet x64-linux || exit 1
+./vcpkg install --classic 'highway[contrib]' --triplet x64-linux || exit 1
+./vcpkg install --classic fmt --triplet x64-linux || exit 1
 # The engine takes Exiv2 and its XML stack from pinned position-independent static archives, not from
 # the distribution's copy above, whose Expat release can lag fixes for hostile XMP input and must not
 # enter the engine's runtime closure.
-./vcpkg install expat --triplet x64-linux --overlay-ports=../build/vcpkg/overlay-ports --recurse || exit 1
-./vcpkg install 'exiv2[bmff,png,xmp]' --triplet x64-linux --overlay-ports=../build/vcpkg/overlay-ports --recurse || exit 1
+./vcpkg install --classic expat --triplet x64-linux --overlay-ports=../build/vcpkg/overlay-ports --recurse || exit 1
+./vcpkg install --classic 'exiv2[bmff,png,xmp]' --triplet x64-linux --overlay-ports=../build/vcpkg/overlay-ports --recurse || exit 1
 # The engine links the FFmpeg release the overlay pins (build/vcpkg/overlay-ports/ffmpeg) as
 # position-independent static archives, so its shared library exposes none of FFmpeg's symbols and the
 # distribution's FFmpeg above stays out of its runtime closure.
-./vcpkg install 'ffmpeg[core,avcodec,avformat,swresample,swscale,vpx,x264,x265]' --triplet x64-linux --overlay-ports=../build/vcpkg/overlay-ports --recurse || exit 1
-./vcpkg install 'libraw[dng-lossy,x3f]' --triplet x64-linux --overlay-ports=../build/vcpkg/overlay-ports --recurse || exit 1
-./vcpkg install libsodium --triplet x64-linux || exit 1
-./vcpkg install nlohmann-json --triplet x64-linux || exit 1
+./vcpkg install --classic 'ffmpeg[core,avcodec,avformat,swresample,swscale,vpx,x264,x265]' --triplet x64-linux --overlay-ports=../build/vcpkg/overlay-ports --recurse || exit 1
+./vcpkg install --classic 'libraw[dng-lossy,x3f]' --triplet x64-linux --overlay-ports=../build/vcpkg/overlay-ports --recurse || exit 1
+./vcpkg install --classic libsodium --triplet x64-linux || exit 1
+./vcpkg install --classic nlohmann-json --triplet x64-linux || exit 1
 # pugixml, zlib, LZ4 and Zstandard are what OpenXISF, the XISF codec's library, is built against, and zlib is what
 # OpenFITS, the FITS codec's library, is: position-independent static archives, which each shared library carries.
 # _build_openxisf.sh and _build_openfits.sh build them from their published releases below.
-./vcpkg install pugixml --triplet x64-linux || exit 1
-./vcpkg install zlib --triplet x64-linux || exit 1
-./vcpkg install lz4 --triplet x64-linux || exit 1
-./vcpkg install zstd --triplet x64-linux || exit 1
-./vcpkg install pybind11 --triplet x64-linux || exit 1
-./vcpkg install readerwriterqueue --triplet x64-linux || exit 1
-./vcpkg install 'spdlog[fmt]' --triplet x64-linux || exit 1
+./vcpkg install --classic pugixml --triplet x64-linux || exit 1
+./vcpkg install --classic zlib --triplet x64-linux || exit 1
+./vcpkg install --classic lz4 --triplet x64-linux || exit 1
+./vcpkg install --classic zstd --triplet x64-linux || exit 1
+./vcpkg install --classic pybind11 --triplet x64-linux || exit 1
+./vcpkg install --classic readerwriterqueue --triplet x64-linux || exit 1
+./vcpkg install --classic 'spdlog[fmt]' --triplet x64-linux || exit 1
 popd || exit 1
 
 ./install_raw_deps.sh || exit 1

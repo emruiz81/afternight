@@ -115,6 +115,9 @@ python/python/**
 python/python*.zip
 *.autosave
 Qt6/**
+# The trees the vcpkg manifests are installed into: vcpkg.json's at the root, and one beside each manifest under
+# build/vcpkg.
+vcpkg_installed/
 # OpenXISF and OpenFITS, fetched from their published releases and built by build/scripts/*/_build_openxisf.* and
 # build/scripts/*/_build_openfits.*
 /openxisf/

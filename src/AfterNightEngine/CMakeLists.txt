@@ -59,9 +59,6 @@ unset(_an_raw)
 unset(_an_raw_define)
 unset(_an_fftw_define)
 
-# The codecs' own roots are searched before vcpkg's, so a header either names is the one its install tree holds.
-target_include_directories(AfterNightEngine SYSTEM PRIVATE "${AN_OPENFITS_ROOT}/include" "${AN_OPENXISF_ROOT}/include")
-
 # The instruction-set floor, AVX2, and no contraction the source does not write: a vector kernel and the scalar
 # reference it is judged against must round in the same places, and /arch:AVX2 makes the fused instruction available in
 # every unit. Contraction is written into a kernel with MulAdd and into its reference with std::fma, and nowhere else.

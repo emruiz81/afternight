@@ -30,9 +30,9 @@ def main():
     WORK.mkdir(parents=True, exist_ok=True)
     env = os.environ.copy()
     executable = str(REPO / 'vcpkg/vcpkg.exe')
-    install = [executable, 'install', 'afternight-libraw', '--vcpkg-root=.', '--triplet=x64-windows-raw',
+    install = [executable, 'install', '--classic', 'afternight-libraw', '--vcpkg-root=.', '--triplet=x64-windows-raw',
                '--overlay-ports=../build/vcpkg/overlay-ports', '--overlay-triplets=../build/vcpkg/triplets', '--recurse']
-    remove = [executable, 'remove', 'afternight-rawspeed:x64-windows-raw', '--recurse', '--vcpkg-root=.']
+    remove = [executable, 'remove', '--classic', 'afternight-rawspeed:x64-windows-raw', '--recurse', '--vcpkg-root=.']
     wrapper = REPO / 'build/vcpkg/overlay-ports/afternight-rawspeed/AnRawSpeed.cpp'
     saved_wrapper = wrapper.read_bytes()
     copied = WORK / 'llvm/bin/clang-cl.exe'; copied.parent.mkdir(parents=True, exist_ok=True)

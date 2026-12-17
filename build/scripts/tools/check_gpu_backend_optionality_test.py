@@ -98,6 +98,9 @@ class OptionalityCase(unittest.TestCase):
             self.write(definition, 'local common = require "afternight-common"\n%s\n' % optionality.OPT_IN_GATE)
         self.write(optionality.CMAKE_DEFINITION, ROOT_DEFINITION)
         self.write(optionality.REGISTRY, REGISTRY)
+        self.write('vcpkg.json', '{"dependencies": ["zlib", {"name": "ffmpeg", "features": ["avcodec"]}]}\n')
+        self.write('build/vcpkg/raw/vcpkg.json', '{"dependencies": ["afternight-libraw"]}\n')
+        self.write(optionality.OPT_IN_MANIFEST, '{"dependencies": ["opencl"]}\n')
 
     def write(self, relative, text):
         path = self.root / relative
@@ -200,6 +203,28 @@ class PremakeGateTests(OptionalityCase):
     def test_the_test_workspace_needs_the_same_gate(self):
         self.write(optionality.PREMAKE_DEFINITIONS[1], 'local common = require "afternight-common"\n')
         self.assertRejected('afternight-test-pm5.lua does not gate the GPU backend on AFTERNIGHT_OPENCL=1')
+
+
+class ManifestTests(OptionalityCase):
+    """The manifests a default install reads name no GPU SDK, and the one that installs it is a manifest of its own."""
+
+    def test_the_root_manifest_naming_a_gpu_sdk_fails(self):
+        self.write('vcpkg.json', '{"dependencies": ["zlib", "opencl"]}\n')
+        self.assertRejected('vcpkg.json names a GPU SDK (opencl); a default install installs none')
+
+    def test_a_gpu_sdk_behind_a_feature_of_a_default_manifest_fails(self):
+        self.write('build/vcpkg/raw/vcpkg.json',
+                   '{"dependencies": [{"name": "afternight-libraw", "features": ["cuda"]}]}\n')
+        self.assertRejected('build/vcpkg/raw/vcpkg.json names a GPU SDK (cuda)')
+
+    def test_a_missing_opt_in_manifest_fails(self):
+        (self.root / optionality.OPT_IN_MANIFEST).unlink()
+        self.assertRejected('build/vcpkg/opencl/vcpkg.json: not found')
+
+    def test_an_opt_in_manifest_that_installs_no_sdk_fails(self):
+        self.write(optionality.OPT_IN_MANIFEST, '{"dependencies": ["zlib"]}\n')
+        self.assertRejected('build/vcpkg/opencl/vcpkg.json installs no GPU SDK, so the opt-in backend has nothing to '
+                            'compile against')
 
 
 class CMakeDefinitionTests(OptionalityCase):

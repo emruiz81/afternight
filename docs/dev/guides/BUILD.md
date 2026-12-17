@@ -225,6 +225,26 @@ out of date, and it schedules every target's units at once.
 - **A dependency is an imported target.** `cmake/AfterNightDependencies.cmake` is the only file that names where a
   dependency lives or what its library file is called, and a third-party library's headers are system include
   directories, so a warning inside another project's header fails no build.
+- **The ports come from vcpkg manifests.** `vcpkg.json` at the root declares every port the build links, for both
+  platforms - OpenFITS and OpenXISF among them, as overlay ports of their published releases - and
+  `vcpkg-configuration.json` pins the registry to the vcpkg submodule's commit and names the repository's overlay ports
+  and triplets, so the manifest builds what the classic installs build, port for port. Its tree is
+  `vcpkg_installed/<triplet>`. The private RAW stack has a manifest of its own, `build/vcpkg/raw/vcpkg.json`, for its own
+  static triplet, and the OpenCL proof backend's SDK one more, `build/vcpkg/opencl/vcpkg.json`, which no default
+  install reads; each is installed into the tree beside it, because vcpkg installs one manifest into one triplet and a
+  second manifest installed into a tree removes what the first put there. Configure installs nothing; a tree is filled
+  by `vcpkg install`, from the root, with the manifest's folder, its tree and its triplet named:
+
+  ```text
+  vcpkg\vcpkg.exe install --x-manifest-root=. --x-install-root=vcpkg_installed --triplet=x64-windows
+  vcpkg\vcpkg.exe install --x-manifest-root=build/vcpkg/raw --x-install-root=build/vcpkg/raw/vcpkg_installed --triplet=x64-windows-raw
+  ```
+
+  The second needs `AN_RAW_CLANG_CL` naming Visual Studio's clang-cl, which builds the RAW stack. The Premake build's
+  dependency scripts install into the classic tree, `vcpkg\installed`, with `--classic`, since vcpkg finds the root
+  manifest above the folder they run in. `check_dependency_provenance.py` holds the register to the manifests: a port a
+  manifest names is recorded, or declared outside the register's scope (an `outside` record), and the feature set a
+  manifest asks of a port is one a record names.
 - **Qt through its own package; the docking framework in the tree.** Qt's modules are the targets of Qt's CMake
   package, found in the repository's Qt alone at the version `afternight-common.lua` names, so a target takes Qt's
   include directories, its definitions - `QT_NO_DEBUG` outside Debug among them, so `Q_ASSERT` is compiled out of

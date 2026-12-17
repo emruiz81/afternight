@@ -19,7 +19,8 @@ includes, and `runtime-engine` for the engine loop's targets alone. The manifest
      "required": [<a file or folder that must exist for the deployment to be made>],
      "search": [<the folders the dependencies' run-time libraries are found in>],
      "provided": [<a library a run puts on the binaries' path, which no deployment copies>],
-     "raw": null | {"triplet": <the vcpkg triplet the tree links>},
+     "raw": null | {"triplet": <the vcpkg triplet the tree links>, "private": <the private RAW triplet's installed tree>,
+             "general": <the general triplet's installed tree>},
      "qt": null | {"deploy": <windeployqt>, "libraries": <Qt's folder of libraries>, "plugins": [<a plugin>]},
      "closure": null | {"roots": [<a binary>], "copies": [<a binary>], "into": <a folder of the runnable tree>,
                         "plugins": <a folder of the runnable tree>, "qt": <Qt's folder of libraries>},
@@ -122,9 +123,10 @@ def windows_system_library(name):
     return os.path.isfile(os.path.join(system, lowered))
 
 
-def _raw_deployer(configuration, destination, triplet):
+def _raw_deployer(configuration, destination, trees):
     return deploy_raw_deps.deploy(configuration, 'cmake', destination=pathlib.Path(destination),
-                                  general_triplet=triplet)
+                                  private_root=trees.get('private'), general_root=trees.get('general'),
+                                  general_triplet=trees.get('triplet'))
 
 
 def run_windeployqt(command):
@@ -365,7 +367,7 @@ def deploy(manifest, system_library=None, raw_deployer=None, run_qt=None, needed
         provided.setdefault(target.name.lower(), source)
     raw = manifest.get('raw')
     if windows and raw:
-        for library in raw_deployer(manifest.get('configuration', 'release'), destination, raw.get('triplet')):
+        for library in raw_deployer(manifest.get('configuration', 'release'), destination, raw):
             provided.setdefault(pathlib.Path(library).name.lower(), pathlib.Path(library))
     provided_by_run = {name.lower() for name in manifest.get('provided', [])}
     searched = {}

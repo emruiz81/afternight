@@ -32,8 +32,10 @@ import sys
 
 REPO_ROOT = str(pathlib.Path(__file__).resolve().parents[4])
 
-# The private triplet's installed tree, whose share/<port>/ holds each package's source and recipe.
-RAW_PREFIX = 'vcpkg/installed/x64-linux-raw'
+# The private RAW manifest's installed tree and its triplet's, whose share/<port>/ holds each package's source and
+# recipe.
+RAW_TREE = 'build/vcpkg/raw/vcpkg_installed'
+RAW_PREFIX = RAW_TREE + '/x64-linux-raw'
 PORTS = ('afternight-rawspeed', 'afternight-libraw')
 FLAGS = '-O1 -fsanitize=address,undefined -fno-omit-frame-pointer -fno-sanitize=vptr'
 PRESET = 'linux-asan'
@@ -68,7 +70,8 @@ def commands(repo_root, boundary_arguments):
               '-DCMAKE_PREFIX_PATH=%s;%s' % (installed, raw),
               '-DCMAKE_TOOLCHAIN_FILE=' + _path(repo_root, 'vcpkg/scripts/buildsystems/vcpkg.cmake'),
               '-DVCPKG_TARGET_TRIPLET=x64-linux-raw',
-              '-DVCPKG_OVERLAY_TRIPLETS=' + _path(repo_root, 'build/vcpkg/triplets'), '-DVCPKG_MANIFEST_MODE=OFF']
+              '-DVCPKG_OVERLAY_TRIPLETS=' + _path(repo_root, 'build/vcpkg/triplets'), '-DVCPKG_MANIFEST_MODE=OFF',
+              '-DVCPKG_INSTALLED_DIR=' + _path(repo_root, RAW_TREE)]
     steps = []
     for port in PORTS:
         build = os.path.join(work, port)

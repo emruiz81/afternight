@@ -14,7 +14,10 @@ That is a property of three files nobody reads while it holds, so it is read her
    project's include or library directory can reach it; and
 3. both Premake workspaces generate the backend only when `AFTERNIGHT_OPENCL=1` asks for it, so a tree
    generated with nothing set contains no GPU target at all; and
-4. the CMake build makes it only under the same name: the root `CMakeLists.txt` declares the option `OFF`, the
+4. the vcpkg manifests a default install reads - the root `vcpkg.json` and the private RAW stack's - name no GPU SDK,
+   and the SDK the backend compiles against is installed from a manifest of its own, `build/vcpkg/opencl/vcpkg.json`,
+   into a tree and a triplet of its own that no default target's include or library directory reaches; and
+5. the CMake build makes it only under the same name: the root `CMakeLists.txt` declares the option `OFF`, the
    target registry records the backend and its suite as `opt-in` - made only when an option asks for them - and every
    configured tree under `build/cmake` makes the two when its cache says it was configured with the option, on
    Windows, and neither otherwise.
@@ -54,6 +57,10 @@ DEPENDENCY_SCRIPTS = (MSVC_DEPENDENCY_SCRIPT, LINUX_DEPENDENCY_SCRIPT)
 # The one script that installs a GPU SDK, and the triplet it must install into.
 OPT_IN_INSTALLER = 'build/scripts/msvc/install_opencl_backend_deps.bat'
 OPT_IN_TRIPLET = 'x64-windows-opencl'
+
+# The manifests a default install reads, and the one that installs the SDK.
+DEFAULT_MANIFESTS = ('vcpkg.json', 'build/vcpkg/raw/vcpkg.json')
+OPT_IN_MANIFEST = 'build/vcpkg/opencl/vcpkg.json'
 
 # The line each workspace definition must carry. Spelled out whole, because the property is its
 # polarity: `== "1"` is off unless asked for, where the adapters' `~= "0"` is on unless refused.
@@ -162,6 +169,36 @@ def check_opt_in_installer(repo_root):
     return problems
 
 
+def manifest_names(path):
+    """Every port and feature name a manifest's dependency list holds, lowercased."""
+    import json  # noqa: PLC0415 - read only here
+    names = []
+    for entry in json.loads(path.read_bytes().decode('utf-8')).get('dependencies', []):
+        if isinstance(entry, str):
+            entry = {'name': entry}
+        names.append(entry.get('name', '').lower())
+        names.extend(str(feature).lower() for feature in entry.get('features', []))
+    return names
+
+
+def check_manifests(repo_root):
+    problems = []
+    for relative in DEFAULT_MANIFESTS:
+        path = repo_root / relative
+        if not path.is_file():
+            problems.append('%s: not found' % relative)
+            continue
+        tokens = sorted({token for name in manifest_names(path) for token in gpu_sdk_tokens(name)})
+        if tokens:
+            problems.append('%s names a GPU SDK (%s); a default install installs none' % (relative, ', '.join(tokens)))
+    path = repo_root / OPT_IN_MANIFEST
+    if not path.is_file():
+        problems.append('%s: not found' % OPT_IN_MANIFEST)
+    elif not any(gpu_sdk_tokens(name) for name in manifest_names(path)):
+        problems.append('%s installs no GPU SDK, so the opt-in backend has nothing to compile against' % OPT_IN_MANIFEST)
+    return problems
+
+
 def check_premake_gates(repo_root):
     problems = []
     for relative in PREMAKE_DEFINITIONS:
@@ -255,8 +292,9 @@ def check_cmake_trees(repo_root):
 
 
 def check(repo_root):
-    return (check_dependency_scripts(repo_root) + check_opt_in_installer(repo_root) + check_premake_gates(repo_root)
-            + check_cmake_option(repo_root) + check_registry_records(repo_root) + check_cmake_trees(repo_root))
+    return (check_dependency_scripts(repo_root) + check_opt_in_installer(repo_root) + check_manifests(repo_root)
+            + check_premake_gates(repo_root) + check_cmake_option(repo_root) + check_registry_records(repo_root)
+            + check_cmake_trees(repo_root))
 
 
 def main(argv=None, stream=None):

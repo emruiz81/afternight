@@ -20,8 +20,9 @@ It is intended for any agentic workflow (GitHub Copilot, Codex, Cursor, Claude C
 
 - Language: C++20 (C for some deps)
 - Build system: Premake5 generates native projects (Makefiles, VS2026); a CMake build (`CMakeLists.txt`,
-  `CMakePresets.json`, `cmake/`) is being written beside it - "CMake (being introduced)" in
-  `docs/dev/guides/BUILD.md`
+  `CMakePresets.json`, `cmake/`, its ports from the vcpkg manifests `vcpkg.json` and `build/vcpkg/*/vcpkg.json`) is
+  being written beside it - "CMake (being introduced)" in `docs/dev/guides/BUILD.md`. The Premake build's dependency
+  scripts install into vcpkg's classic tree and name `--classic`, since vcpkg finds the root manifest above them
 - UI: Qt 6 + KDDockWidgets. The authoritative Qt version is `QT_VERSION` in `build/premake/afternight-common.lua` (currently 6.10.3).
 - Tests: Google Test
 - Deps of the product: oneTBB, Highway, OpenFITS, libtiff, libpng, libjpeg-turbo, LibRaw and a private RawSpeed build, OpenXISF, FFmpeg, Exiv2, FFTW (single precision), GSL (one function), nlohmann-json, Crashpad (MSVC/Linux), Qt's SQLite driver, and Python 3.14.7 for the extension hosts and runtime backend; `build/scripts/tools/dependencies.txt` is the register. OpenCV, the public LibRaw and, on Windows, Eigen serve only the library parity suite as reference libraries.

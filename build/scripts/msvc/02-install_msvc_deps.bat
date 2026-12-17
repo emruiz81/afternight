@@ -21,44 +21,47 @@ echo ****************02-install_msvc_deps****************
 PUSHD ..\..\..\vcpkg
 call bootstrap-vcpkg.bat -disableMetrics
 
-vcpkg install libpng --triplet=%AFTERNIGHT_VCPKG_TRIPLET% --vcpkg-root=.\ || exit /b 1
-vcpkg install tbb[hwloc] --triplet=%AFTERNIGHT_VCPKG_TRIPLET% --vcpkg-root=.\ || exit /b 1
+REM Every install names --classic: the CMake build installs its ports from the root vcpkg.json into
+REM vcpkg_installed, and these fill the classic tree, vcpkg\installed, which the Premake build reads. Without it
+REM vcpkg would find that manifest above this folder and refuse a port named on the command line.
+vcpkg install --classic libpng --triplet=%AFTERNIGHT_VCPKG_TRIPLET% --vcpkg-root=.\ || exit /b 1
+vcpkg install --classic tbb[hwloc] --triplet=%AFTERNIGHT_VCPKG_TRIPLET% --vcpkg-root=.\ || exit /b 1
 REM FFmpeg, Expat and LibRaw come from overlay ports that pin a newer upstream release than this vcpkg checkout
 REM carries, or repairs no release carries yet: the pinned ones are inside published advisories for code the
 REM engine reaches from a file. FFmpeg's libvpx and x264 come from overlays too, and amd-amf pins the AMF headers
 REM archive AMD re-published after this checkout. --recurse rebuilds what is already installed against them. See
 REM each overlay's README.
-vcpkg install ffmpeg[aom,avcodec,avdevice,avfilter,avformat,swresample,swscale,webp,x264,x265,vpx,nvcodec,qsv,amf] --triplet=%AFTERNIGHT_VCPKG_TRIPLET% --vcpkg-root=.\ --overlay-ports=..\build\vcpkg\overlay-ports --recurse || exit /b 1
-vcpkg install libjpeg-turbo[jpeg8] --triplet=%AFTERNIGHT_VCPKG_TRIPLET% --vcpkg-root=.\ || exit /b 1
-vcpkg install liblzma --triplet=%AFTERNIGHT_VCPKG_TRIPLET% --vcpkg-root=.\ || exit /b 1
-vcpkg install lz4 --triplet=%AFTERNIGHT_VCPKG_TRIPLET% --vcpkg-root=.\ || exit /b 1
-vcpkg install zstd --triplet=%AFTERNIGHT_VCPKG_TRIPLET% --vcpkg-root=.\ || exit /b 1
-vcpkg install libsodium --triplet=%AFTERNIGHT_VCPKG_TRIPLET% --vcpkg-root=.\ || exit /b 1
-vcpkg install libdeflate[compression,decompression,gzip,zlib] --triplet=%AFTERNIGHT_VCPKG_TRIPLET% --vcpkg-root=.\ || exit /b 1
-vcpkg install tiff[jpeg,lerc,libdeflate,lzma,webp,zip,zstd] --triplet=%AFTERNIGHT_VCPKG_TRIPLET% --vcpkg-root=.\ || exit /b 1
-vcpkg install gsl --triplet=%AFTERNIGHT_VCPKG_TRIPLET% --vcpkg-root=.\ || exit /b 1
+vcpkg install --classic ffmpeg[aom,avcodec,avdevice,avfilter,avformat,swresample,swscale,webp,x264,x265,vpx,nvcodec,qsv,amf] --triplet=%AFTERNIGHT_VCPKG_TRIPLET% --vcpkg-root=.\ --overlay-ports=..\build\vcpkg\overlay-ports --recurse || exit /b 1
+vcpkg install --classic libjpeg-turbo[jpeg8] --triplet=%AFTERNIGHT_VCPKG_TRIPLET% --vcpkg-root=.\ || exit /b 1
+vcpkg install --classic liblzma --triplet=%AFTERNIGHT_VCPKG_TRIPLET% --vcpkg-root=.\ || exit /b 1
+vcpkg install --classic lz4 --triplet=%AFTERNIGHT_VCPKG_TRIPLET% --vcpkg-root=.\ || exit /b 1
+vcpkg install --classic zstd --triplet=%AFTERNIGHT_VCPKG_TRIPLET% --vcpkg-root=.\ || exit /b 1
+vcpkg install --classic libsodium --triplet=%AFTERNIGHT_VCPKG_TRIPLET% --vcpkg-root=.\ || exit /b 1
+vcpkg install --classic libdeflate[compression,decompression,gzip,zlib] --triplet=%AFTERNIGHT_VCPKG_TRIPLET% --vcpkg-root=.\ || exit /b 1
+vcpkg install --classic tiff[jpeg,lerc,libdeflate,lzma,webp,zip,zstd] --triplet=%AFTERNIGHT_VCPKG_TRIPLET% --vcpkg-root=.\ || exit /b 1
+vcpkg install --classic gsl --triplet=%AFTERNIGHT_VCPKG_TRIPLET% --vcpkg-root=.\ || exit /b 1
 REM The portable vector abstraction the engine writes its CPU kernels against. The
 REM contrib feature carries the vectorized transcendentals a later kernel family needs; it is
 REM installed with the port so the two never disagree about a version.
-vcpkg install highway[contrib] --triplet=%AFTERNIGHT_VCPKG_TRIPLET% --vcpkg-root=.\ || exit /b 1
-vcpkg install fftw3[avx,avx2,sse,sse2,threads] --triplet=%AFTERNIGHT_VCPKG_TRIPLET% --vcpkg-root=.\ || exit /b 1
-vcpkg install exiv2[bmff,nls,png,xmp] --triplet=%AFTERNIGHT_VCPKG_TRIPLET% --vcpkg-root=.\ --overlay-ports=..\build\vcpkg\overlay-ports --recurse || exit /b 1
-vcpkg install libraw[dng-lossy,x3f] --triplet=%AFTERNIGHT_VCPKG_TRIPLET% --vcpkg-root=.\ --overlay-ports=..\build\vcpkg\overlay-ports --recurse || exit /b 1
-vcpkg install opencv4[dnn,eigen,ipp,jpeg,nonfree,openexr,png,tbb,tiff,webp] --triplet=%AFTERNIGHT_VCPKG_TRIPLET% --vcpkg-root=.\ || exit /b 1
-vcpkg install sqlite3 --triplet=%AFTERNIGHT_VCPKG_TRIPLET% --vcpkg-root=.\ || exit /b 1
-vcpkg install crashpad --triplet=%AFTERNIGHT_VCPKG_TRIPLET% --vcpkg-root=.\ || exit /b 1
-vcpkg install gtest --triplet=%AFTERNIGHT_VCPKG_TRIPLET% --vcpkg-root=.\ || exit /b 1
-vcpkg install eigen3 --triplet=%AFTERNIGHT_VCPKG_TRIPLET% --vcpkg-root=.\ || exit /b 1
-vcpkg install fmt --triplet=%AFTERNIGHT_VCPKG_TRIPLET% --vcpkg-root=.\ || exit /b 1
-vcpkg install nlohmann-json --triplet=%AFTERNIGHT_VCPKG_TRIPLET% --vcpkg-root=.\ || exit /b 1
+vcpkg install --classic highway[contrib] --triplet=%AFTERNIGHT_VCPKG_TRIPLET% --vcpkg-root=.\ || exit /b 1
+vcpkg install --classic fftw3[avx,avx2,sse,sse2,threads] --triplet=%AFTERNIGHT_VCPKG_TRIPLET% --vcpkg-root=.\ || exit /b 1
+vcpkg install --classic exiv2[bmff,nls,png,xmp] --triplet=%AFTERNIGHT_VCPKG_TRIPLET% --vcpkg-root=.\ --overlay-ports=..\build\vcpkg\overlay-ports --recurse || exit /b 1
+vcpkg install --classic libraw[dng-lossy,x3f] --triplet=%AFTERNIGHT_VCPKG_TRIPLET% --vcpkg-root=.\ --overlay-ports=..\build\vcpkg\overlay-ports --recurse || exit /b 1
+vcpkg install --classic opencv4[dnn,eigen,ipp,jpeg,nonfree,openexr,png,tbb,tiff,webp] --triplet=%AFTERNIGHT_VCPKG_TRIPLET% --vcpkg-root=.\ || exit /b 1
+vcpkg install --classic sqlite3 --triplet=%AFTERNIGHT_VCPKG_TRIPLET% --vcpkg-root=.\ || exit /b 1
+vcpkg install --classic crashpad --triplet=%AFTERNIGHT_VCPKG_TRIPLET% --vcpkg-root=.\ || exit /b 1
+vcpkg install --classic gtest --triplet=%AFTERNIGHT_VCPKG_TRIPLET% --vcpkg-root=.\ || exit /b 1
+vcpkg install --classic eigen3 --triplet=%AFTERNIGHT_VCPKG_TRIPLET% --vcpkg-root=.\ || exit /b 1
+vcpkg install --classic fmt --triplet=%AFTERNIGHT_VCPKG_TRIPLET% --vcpkg-root=.\ || exit /b 1
+vcpkg install --classic nlohmann-json --triplet=%AFTERNIGHT_VCPKG_TRIPLET% --vcpkg-root=.\ || exit /b 1
 REM pugixml, zlib, LZ4 and Zstandard are what OpenXISF, the XISF codec's library, is built against, and zlib
 REM is what OpenFITS, the FITS codec's library, is; _build_openxisf.bat and _build_openfits.bat build them
 REM from their published releases below.
-vcpkg install pugixml --triplet=%AFTERNIGHT_VCPKG_TRIPLET% --vcpkg-root=.\ || exit /b 1
-vcpkg install zlib --triplet=%AFTERNIGHT_VCPKG_TRIPLET% --vcpkg-root=.\ || exit /b 1
-vcpkg install pybind11 --triplet=%AFTERNIGHT_VCPKG_TRIPLET% --vcpkg-root=.\ --overlay-ports=..\build\vcpkg\overlay-ports || exit /b 1
-vcpkg install readerwriterqueue --triplet=%AFTERNIGHT_VCPKG_TRIPLET% --vcpkg-root=.\ || exit /b 1
-vcpkg install spdlog[fmt,wchar] --triplet=%AFTERNIGHT_VCPKG_TRIPLET% --vcpkg-root=.\ || exit /b 1
+vcpkg install --classic pugixml --triplet=%AFTERNIGHT_VCPKG_TRIPLET% --vcpkg-root=.\ || exit /b 1
+vcpkg install --classic zlib --triplet=%AFTERNIGHT_VCPKG_TRIPLET% --vcpkg-root=.\ || exit /b 1
+vcpkg install --classic pybind11 --triplet=%AFTERNIGHT_VCPKG_TRIPLET% --vcpkg-root=.\ --overlay-ports=..\build\vcpkg\overlay-ports || exit /b 1
+vcpkg install --classic readerwriterqueue --triplet=%AFTERNIGHT_VCPKG_TRIPLET% --vcpkg-root=.\ || exit /b 1
+vcpkg install --classic spdlog[fmt,wchar] --triplet=%AFTERNIGHT_VCPKG_TRIPLET% --vcpkg-root=.\ || exit /b 1
 
 POPD
 

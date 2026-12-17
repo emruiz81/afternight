@@ -20,7 +20,7 @@ call "%~dp0_setup_vsdev_env.bat"
 if errorlevel 1 exit /b 1
 
 pushd "%~dp0..\..\..\vcpkg"
-vcpkg install opencl --vcpkg-root=. --triplet=x64-windows-opencl --overlay-triplets=..\build\vcpkg\triplets --recurse %*
+vcpkg install --classic opencl --vcpkg-root=. --triplet=x64-windows-opencl --overlay-triplets=..\build\vcpkg\triplets --recurse %*
 set "AN_OPENCL_EXIT=%ERRORLEVEL%"
 popd
 exit /b %AN_OPENCL_EXIT%

@@ -26,6 +26,10 @@ change with it:
   OpenXISF. A licence question applies to those exactly as much;
 * the **install and deploy scripts**, so "build owner" and "deploy owner" name something that
   exists and actually mentions the package and the runtime file they claim;
+* the **vcpkg manifests** - `vcpkg.json` at the root and every one beside its own tree in a folder of `build/vcpkg/`,
+  the private RAW stack's among them - so every port a manifest names is either recorded or declared outside the register's scope (an
+  `outside` record), every port a record names is declared by a manifest, and every feature set a manifest asks of a
+  port is the one a record names;
 * the engine's **own dependency report** and the **suite that pins it**, so the register, the
   binary and the test agree about which libraries are inside this engine and which of the two
   versions each of them publishes; and
@@ -39,10 +43,11 @@ Usage:
     python build/scripts/tools/check_dependency_provenance.py --installed [--vcpkg-root <dir>]
 
 The default reads the repository. `--installed` additionally compares every packaged version in the
-register against the package database of the host it is run on, which is the one check that needs a
-provisioned machine and is therefore recorded per host rather than assumed, and asks the host's vcpkg
-tool for its version: the ports of a checkout are written for the tool release it names, and a tool
-bootstrapped before the submodule moved is the previous release's.
+register against the package databases the manifests were installed into on the host it is run on
+(`vcpkg_installed/vcpkg/status` and the one beside each of the other manifests), which is the one check
+that needs a provisioned machine and is therefore recorded per host rather than assumed, and asks the
+host's vcpkg tool for its version: the ports of a checkout are written for the tool release it names,
+and a tool bootstrapped before the submodule moved is the previous release's.
 
 Exits 0 when the register and the tree agree, 1 otherwise, printing one line per finding.
 
@@ -68,6 +73,21 @@ REPO_ROOT = layers.REPO_ROOT
 
 REGISTER = 'build/scripts/tools/dependencies.txt'
 
+# The vcpkg manifests the build's dependencies are installed from, each into the tree beside it (vcpkg_installed/): the
+# general one at the root, and one in each folder of build/vcpkg that holds one - the private RAW stack's, and an opt-in
+# SDK's.
+ROOT_MANIFEST = 'vcpkg.json'
+MANIFEST_FOLDER = 'build/vcpkg'
+INSTALL_TREE = 'vcpkg_installed'
+
+
+def manifests(repo_root):
+    """The manifests of the tree at `repo_root`, from its root: the root's, then the ones under build/vcpkg by folder."""
+    folder = pathlib.Path(repo_root) / MANIFEST_FOLDER
+    found = sorted(path.relative_to(repo_root).as_posix() for path in folder.glob('*/vcpkg.json')) \
+        if folder.is_dir() else []
+    return [ROOT_MANIFEST] + found
+
 # Where the engine's own report is assembled and where its shape is pinned. Both are read lexically:
 # the point is that three independent statements of one fact agree, so reading two of them out of
 # the same place would prove nothing.
@@ -83,6 +103,7 @@ LIBRARY_FIELDS = ('role', 'kind', 'linkage', 'version', 'source', 'upstream', 'l
 LIBRARY_OPTIONAL_FIELDS = ('reported',)
 PORTED_FIELDS = ('role', 'files', 'marker', 'upstream', 'author', 'license', 'relation', 'divergence',
                  'record')
+OUTSIDE_FIELDS = ('reason',)
 
 KINDS = ('packaged', 'fetched', 'vendored', 'distribution', 'embedded', 'transitive')
 
@@ -169,7 +190,7 @@ def parse_register(text):
         line = raw.rstrip()
         if not line.strip() or line.lstrip().startswith('#'):
             continue
-        header = re.match(r'^(library|ported) (\S+)\s*$', line)
+        header = re.match(r'^(library|ported|outside) (\S+)\s*$', line)
         if header:
             current = Record(header.group(1), header.group(2), number)
             records.append(current)
@@ -204,7 +225,7 @@ def check_schema(records, problems):
             problems.append('%s: declared twice' % where)
         seen[(record.kind, record.name)] = record
 
-        required = LIBRARY_FIELDS if record.kind == 'library' else PORTED_FIELDS
+        required = {'library': LIBRARY_FIELDS, 'ported': PORTED_FIELDS, 'outside': OUTSIDE_FIELDS}[record.kind]
         allowed = set(required) | (set(LIBRARY_OPTIONAL_FIELDS) if record.kind == 'library' else set())
         for name in required:
             if not record.fields.get(name, '').strip():
@@ -224,7 +245,7 @@ def check_schema(records, problems):
             if reported is not None and not REPORTED.match(reported):
                 problems.append('%s: reported %r is not compiled=<yes|no> loaded=<yes|no>'
                                 % (where, reported))
-        else:
+        elif record.kind == 'ported':
             if record.fields.get('relation') not in RELATIONS:
                 problems.append('%s: relation %r is not one of %s'
                                 % (where, record.fields.get('relation'), ', '.join(RELATIONS)))
@@ -243,6 +264,10 @@ def libraries(records):
 
 def ported(records):
     return [record for record in records if record.kind == 'ported']
+
+
+def outside(records):
+    return [record for record in records if record.kind == 'outside']
 
 
 def comma_list(value):
@@ -436,8 +461,111 @@ def check_links(repo_root, records, problems, out=None):
 
 
 def named_scripts(value):
-    """Every repository path in a field that looks like a script."""
-    return re.findall(r'\b(build/[A-Za-z0-9_./-]+\.(?:bat|sh|py|lua))\b', value)
+    """Every repository path in a field that names a build owner: a script, a CMake file or a vcpkg manifest."""
+    return re.findall(r'(?<![A-Za-z0-9_./-])((?:build|cmake)/[A-Za-z0-9_./-]+\.(?:bat|sh|py|lua|cmake|json)'
+                      r'|vcpkg\.json|CMakeLists\.txt)\b', value)
+
+
+def is_manifest(relative):
+    return relative.endswith('vcpkg.json')
+
+
+class Dependency:
+    """One entry of a manifest's dependency list: a port, the features it asks for, and the platform it is for."""
+
+    def __init__(self, manifest, name, features, default_features, platform):
+        self.manifest = manifest
+        self.name = name
+        self.features = frozenset(features)
+        self.default_features = default_features
+        self.platform = platform
+
+    def spec(self):
+        """The port spec a record writes for it: `name`, or `name[features]` with `core` when the defaults are off."""
+        features = set(self.features) | ({'core'} if not self.default_features else set())
+        return self.name + ('[%s]' % ','.join(sorted(features)) if features else '')
+
+    def on(self, platform):
+        """Whether the entry applies on `platform` (`windows` or `linux`), by its platform expression."""
+        if not self.platform:
+            return True
+        expression = self.platform.replace(' ', '')
+        return expression == platform or (expression.startswith('!') and expression[1:] != platform)
+
+
+def manifest_dependencies(repo_root, relative):
+    """Every dependency one manifest declares, or None when it does not exist."""
+    path = pathlib.Path(repo_root) / relative
+    if not path.is_file():
+        return None
+    import json  # noqa: PLC0415 - read only here
+    document = json.loads(path.read_bytes().decode('utf-8'))
+    found = []
+    for entry in document.get('dependencies', []):
+        if isinstance(entry, str):
+            entry = {'name': entry}
+        found.append(Dependency(relative, entry['name'], entry.get('features', []),
+                                entry.get('default-features', True), entry.get('platform')))
+    return found
+
+
+def all_manifest_dependencies(repo_root):
+    found = []
+    for relative in manifests(repo_root):
+        found.extend(manifest_dependencies(repo_root, relative) or [])
+    return found
+
+
+def normal_spec(name, features):
+    """A port spec with its features sorted, as `name[a,b]` or `name`."""
+    listed = sorted(feature.strip() for feature in features.strip('[]').split(',') if feature.strip()) if features else []
+    return name + ('[%s]' % ','.join(listed) if listed else '')
+
+
+def record_specs(records, kinds=None):
+    """{port name: {normal spec: [record names]}} of every port spec a record's source names in backticks."""
+    specs = {}
+    for record in records:
+        if record.kind != 'library' or (kinds and record.fields.get('kind') not in kinds):
+            continue
+        for name, features in PORT_SPEC.findall(record.fields.get('source', '')):
+            specs.setdefault(name, {}).setdefault(normal_spec(name, features), []).append(record.name)
+    return specs
+
+
+def check_manifests(repo_root, records, problems):
+    """Every port a manifest names is recorded or declared outside the register; every port a packaged record names is
+    declared by a manifest; and every feature set a manifest asks of a port is one a record names."""
+    dependencies = all_manifest_dependencies(repo_root)
+    if not dependencies:
+        problems.append('%s: no vcpkg manifest declares a dependency; the build installs its ports from %s'
+                        % (REGISTER, ' and '.join(manifests(repo_root))))
+        return
+    named = record_specs(records)
+    excluded = {record.name: record for record in outside(records)}
+    for dependency in dependencies:
+        if dependency.name in excluded:
+            if dependency.name in named:
+                problems.append('%s: `%s` is both recorded and declared outside the register' % (REGISTER,
+                                                                                                 dependency.name))
+            continue
+        if dependency.name not in named:
+            problems.append('%s names the port `%s`, and no record of the register names it nor declares it outside '
+                            'the register\'s scope' % (dependency.manifest, dependency.name))
+            continue
+        if (dependency.features or not dependency.default_features) and dependency.spec() not in named[dependency.name]:
+            problems.append('%s asks for `%s`%s, and no record of the register names that feature set'
+                            % (dependency.manifest, dependency.spec(),
+                               ' on %s' % dependency.platform if dependency.platform else ''))
+    declared = {dependency.name for dependency in dependencies}
+    for name, specs in sorted(record_specs(records, kinds=('packaged',)).items()):
+        if name not in declared:
+            owners = sorted({record for names in specs.values() for record in names})
+            problems.append('%s: %s names the port `%s`, which no manifest declares' % (REGISTER, ', '.join(owners),
+                                                                                        name))
+    for name, record in sorted(excluded.items()):
+        if name not in declared:
+            problems.append('%s:%d outside %s: no manifest declares that port' % (REGISTER, record.line, name))
 
 
 def read_script(repo_root, relative):
@@ -461,7 +589,7 @@ def check_fetched_release(record, where, build_scripts, repo_root, problems):
         text = read_script(repo_root, relative)
         if text is None:
             continue
-        if 'github.com/%s' % repository not in text:
+        if 'github.com/%s' % repository not in text and not re.search(r'\bREPO\s+%s\b' % re.escape(repository), text):
             problems.append('%s: %s does not fetch %s' % (where, relative, repository))
         if not re.search(r'(?<![A-Za-z0-9_.+-])%s(?![A-Za-z0-9_.+-])' % re.escape(tag), text):
             problems.append('%s: %s does not fetch %s' % (where, relative, tag))
@@ -489,10 +617,17 @@ def check_build_and_deploy(repo_root, records, problems):
             ports = [name for name, _ in PORT_SPEC.findall(record.fields.get('source', ''))]
             if not ports:
                 problems.append('%s: a packaged record names the port it comes from in backticks' % where)
+            declared = set()
+            for relative in build_scripts:
+                if is_manifest(relative):
+                    declared.update(dependency.spec() for dependency in manifest_dependencies(repo_root, relative) or [])
             for name, features in PORT_SPEC.findall(record.fields.get('source', '')):
                 spec = name + (features or '')
-                if not any(spec in text for text in texts):
+                if not any(spec in text for text in texts) and normal_spec(name, features) not in declared:
                     problems.append('%s: no script it names installs `%s`' % (where, spec))
+            if FETCHED_RELEASE.search(record.fields.get('source', '')):
+                check_fetched_release(record, where, [relative for relative in build_scripts
+                                                      if not is_manifest(relative)], repo_root, problems)
 
         if record.fields.get('kind') == 'fetched':
             check_fetched_release(record, where, build_scripts, repo_root, problems)
@@ -626,13 +761,17 @@ def check_ported(repo_root, records, problems):
                                 % relative)
 
 
-def installed_versions(vcpkg_root):
-    """What the host's package database says is installed, as {(port, triplet): version}."""
-    status = pathlib.Path(vcpkg_root) / 'installed' / 'vcpkg' / 'status'
-    if not status.is_file():
+def installed_versions(install_roots):
+    """What the host's package databases say is installed, as {(port, triplet): version}: one install tree's, or
+    several merged; None when none holds a database."""
+    if isinstance(install_roots, (str, os.PathLike)):
+        install_roots = [install_roots]
+    statuses = [pathlib.Path(root) / 'vcpkg' / 'status' for root in install_roots]
+    statuses = [status for status in statuses if status.is_file()]
+    if not statuses:
         return None
     versions = {}
-    for block in status.read_bytes().decode('utf-8', 'replace').split('\n\n'):
+    for block in '\n\n'.join(status.read_bytes().decode('utf-8', 'replace') for status in statuses).split('\n\n'):
         fields = {}
         for line in block.splitlines():
             if ': ' in line:
@@ -666,28 +805,33 @@ def script_installs_port(text, spec):
 
 
 def platform_ports(repo_root, records, platform):
-    """Ports the named install scripts actually acquire for this host platform."""
+    """Ports the manifests declare for this host platform (`msvc` or `linux`, as the databases are told apart), of the
+    ones a packaged record names."""
+    host = 'windows' if platform == 'msvc' else platform
+    declared = {dependency.name for dependency in all_manifest_dependencies(repo_root) if dependency.on(host)}
     expected = set()
-    marker = '/%s/' % platform
     for record in libraries(records):
         if record.fields.get('kind') != 'packaged':
             continue
-        scripts = [relative for relative in named_scripts(record.fields.get('build', ''))
-                   if marker in relative.replace('\\', '/')]
-        texts = [read_script(repo_root, relative) for relative in scripts]
-        texts = [text for text in texts if text is not None]
-        for name, features in PORT_SPEC.findall(record.fields.get('source', '')):
-            spec = name + (features or '')
-            if any(script_installs_port(text, spec) for text in texts):
+        for name, _features in PORT_SPEC.findall(record.fields.get('source', '')):
+            if name in declared:
                 expected.add(name)
     return expected
 
 
-def check_installed(records, vcpkg_root, problems, repo_root=None):
+def install_roots(repo_root):
+    """The trees the manifests are installed into: vcpkg_installed beside each."""
+    return [str(pathlib.Path(repo_root) / pathlib.PurePosixPath(relative).parent / INSTALL_TREE)
+            for relative in manifests(repo_root)]
+
+
+def check_installed(records, install_trees, problems, repo_root=None):
     """Every packaged version acquired on this platform is installed at its recorded version."""
-    versions = installed_versions(vcpkg_root)
+    versions = installed_versions(install_trees)
     if versions is None:
-        problems.append('%s: no package database to compare against' % vcpkg_root)
+        problems.append('%s: no package database to compare against; install the manifests first (bootstrap.py)'
+                        % ', '.join(str(tree) for tree in ([install_trees] if isinstance(install_trees, str)
+                                                            else install_trees)))
         return
     by_port = {}
     for (port, _), version in versions.items():
@@ -768,10 +912,10 @@ def check(repo_root, installed=False, vcpkg_root=None, out=None):
     check_build_and_deploy(repo_root, records, problems)
     check_engine_report(repo_root, records, problems)
     check_ported(repo_root, records, problems)
+    check_manifests(repo_root, records, problems)
     if installed:
         check_tool(vcpkg_root or os.path.join(repo_root, 'vcpkg'), problems)
-        check_installed(records, vcpkg_root or os.path.join(repo_root, 'vcpkg'), problems,
-                        repo_root=repo_root)
+        check_installed(records, install_roots(repo_root), problems, repo_root=repo_root)
     return problems
 
 
@@ -779,7 +923,8 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--repo-root', default=REPO_ROOT)
     parser.add_argument('--installed', action='store_true',
-                        help="also compare every packaged version against this host's package database")
+                        help="also compare every packaged version against the package databases the manifests were "
+                             "installed into on this host")
     parser.add_argument('--vcpkg-root', default=None)
     arguments = parser.parse_args(argv)
 

@@ -1,0 +1,192 @@
+{
+  "$schema": "https://raw.githubusercontent.com/microsoft/vcpkg-tool/main/docs/vcpkg.schema.json",
+  "description": "The libraries AfterNight's build links, from the ports of the vcpkg submodule's commit and the overlays in build/vcpkg/overlay-ports, for the host's general triplet, installed into vcpkg_installed. The private RAW stack is installed from a manifest of its own, build/vcpkg/raw, into a triplet and a tree of its own, and so is an opt-in SDK, beside its own manifest under build/vcpkg.",
+  "license": "GPL-3.0-or-later",
+  "dependencies": [
+    {
+      "name": "libpng",
+      "platform": "windows"
+    },
+    {
+      "name": "tbb",
+      "features": [
+        "hwloc"
+      ],
+      "platform": "windows"
+    },
+    {
+      "name": "ffmpeg",
+      "features": [
+        "aom",
+        "avcodec",
+        "avdevice",
+        "avfilter",
+        "avformat",
+        "swresample",
+        "swscale",
+        "webp",
+        "x264",
+        "x265",
+        "vpx",
+        "nvcodec",
+        "qsv",
+        "amf"
+      ],
+      "platform": "windows"
+    },
+    {
+      "name": "ffmpeg",
+      "default-features": false,
+      "features": [
+        "avcodec",
+        "avformat",
+        "swresample",
+        "swscale",
+        "vpx",
+        "x264",
+        "x265"
+      ],
+      "platform": "linux"
+    },
+    {
+      "name": "libjpeg-turbo",
+      "features": [
+        "jpeg8"
+      ],
+      "platform": "windows"
+    },
+    {
+      "name": "liblzma",
+      "platform": "windows"
+    },
+    "lz4",
+    "zstd",
+    "libsodium",
+    {
+      "name": "libdeflate",
+      "features": [
+        "compression",
+        "decompression",
+        "gzip",
+        "zlib"
+      ],
+      "platform": "windows"
+    },
+    {
+      "name": "tiff",
+      "features": [
+        "jpeg",
+        "lerc",
+        "libdeflate",
+        "lzma",
+        "webp",
+        "zip",
+        "zstd"
+      ],
+      "platform": "windows"
+    },
+    {
+      "name": "gsl",
+      "platform": "windows"
+    },
+    {
+      "name": "highway",
+      "features": [
+        "contrib"
+      ]
+    },
+    {
+      "name": "fftw3",
+      "features": [
+        "avx",
+        "avx2",
+        "sse",
+        "sse2",
+        "threads"
+      ],
+      "platform": "windows"
+    },
+    {
+      "name": "expat",
+      "platform": "linux"
+    },
+    {
+      "name": "exiv2",
+      "features": [
+        "bmff",
+        "nls",
+        "png",
+        "xmp"
+      ],
+      "platform": "windows"
+    },
+    {
+      "name": "exiv2",
+      "features": [
+        "bmff",
+        "png",
+        "xmp"
+      ],
+      "platform": "linux"
+    },
+    {
+      "name": "libraw",
+      "features": [
+        "dng-lossy",
+        "x3f"
+      ]
+    },
+    {
+      "name": "opencv4",
+      "features": [
+        "dnn",
+        "eigen",
+        "ipp",
+        "jpeg",
+        "nonfree",
+        "openexr",
+        "png",
+        "tbb",
+        "tiff",
+        "webp"
+      ],
+      "platform": "windows"
+    },
+    {
+      "name": "sqlite3",
+      "platform": "windows"
+    },
+    "crashpad",
+    {
+      "name": "gtest",
+      "platform": "windows"
+    },
+    {
+      "name": "eigen3",
+      "platform": "windows"
+    },
+    "fmt",
+    "nlohmann-json",
+    "pugixml",
+    "zlib",
+    "pybind11",
+    "readerwriterqueue",
+    {
+      "name": "spdlog",
+      "features": [
+        "fmt",
+        "wchar"
+      ],
+      "platform": "windows"
+    },
+    {
+      "name": "spdlog",
+      "features": [
+        "fmt"
+      ],
+      "platform": "linux"
+    },
+    "openfits",
+    "openxisf"
+  ]
+}

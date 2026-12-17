@@ -9,7 +9,7 @@ if not exist "%AN_RAW_CLANG_CL%" (
     exit /b 1
 )
 pushd "%~dp0..\..\..\vcpkg"
-vcpkg install afternight-libraw --vcpkg-root=. --triplet=x64-windows-raw --overlay-ports=..\build\vcpkg\overlay-ports --overlay-triplets=..\build\vcpkg\triplets --recurse %*
+vcpkg install --classic afternight-libraw --vcpkg-root=. --triplet=x64-windows-raw --overlay-ports=..\build\vcpkg\overlay-ports --overlay-triplets=..\build\vcpkg\triplets --recurse %*
 set "AN_RAW_EXIT=%ERRORLEVEL%"
 popd
 exit /b %AN_RAW_EXIT%

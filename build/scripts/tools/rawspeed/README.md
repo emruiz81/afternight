@@ -101,11 +101,11 @@ cache requirement. Linux's triplet also hashes both pinned compiler executables.
 ```bash
 set -euo pipefail
 mkdir -p obj/raw-cache-linux
-./vcpkg/vcpkg remove afternight-rawspeed:x64-linux-raw --recurse
+./vcpkg/vcpkg remove --classic afternight-rawspeed:x64-linux-raw --recurse
 ./build/scripts/linux/install_raw_deps.sh --binarysource=clear > obj/raw-cache-linux/source.log 2>&1
-./vcpkg/vcpkg remove afternight-rawspeed:x64-linux-raw --recurse
+./vcpkg/vcpkg remove --classic afternight-rawspeed:x64-linux-raw --recurse
 ./build/scripts/linux/install_raw_deps.sh > obj/raw-cache-linux/populate.log 2>&1
-./vcpkg/vcpkg remove afternight-rawspeed:x64-linux-raw --recurse
+./vcpkg/vcpkg remove --classic afternight-rawspeed:x64-linux-raw --recurse
 ./build/scripts/linux/install_raw_deps.sh --only-binarycaching > obj/raw-cache-linux/restore.log 2>&1
 ```
 

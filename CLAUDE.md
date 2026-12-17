@@ -31,8 +31,10 @@ with everything they load deployed beside them (the target `runtime`, which `all
 extensions, the Visual C++ runtime), and every suite under CTest (`ctest --preset clang-cl-release`; `-engine`,
 `-product` and `-quick` narrow it; `cmake --workflow --preset clang-cl-release` configures, builds and runs them in one
 command), and the instrumented trees as presets of their own (`msvc-asan`, `linux-asan`, `linux-tsan`, `linux-fuzz`),
-whose suites the campaign runners run with `--cmake build/cmake/<preset>`; see "CMake (being introduced)" in
-[docs/dev/guides/BUILD.md](docs/dev/guides/BUILD.md).
+whose suites the campaign runners run with `--cmake build/cmake/<preset>`. Its dependencies come from vcpkg manifests -
+`vcpkg.json` at the root into `vcpkg_installed/<triplet>`, the private RAW stack's `build/vcpkg/raw/vcpkg.json` into
+the tree beside it - where the Premake build's scripts install into the classic tree with `--classic`; see
+"CMake (being introduced)" in [docs/dev/guides/BUILD.md](docs/dev/guides/BUILD.md).
 
 - `build/premake/premake5.lua` — entry point; loads the other definitions
 - `build/premake/afternight-common.lua` — `QT_VERSION` (currently 6.10.3) and shared paths; the single

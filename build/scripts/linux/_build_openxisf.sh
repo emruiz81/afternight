@@ -50,7 +50,7 @@ fi
 # its archive sit in directories every project searches, where they could be found ahead of these.
 if [ -d "$VCPKG_DIR/installed/$TRIPLET/share/openxisf" ]; then
     echo "Removing the vcpkg port openxisf, which this build replaces..."
-    "$VCPKG_DIR/vcpkg" remove openxisf --triplet "$TRIPLET" --vcpkg-root "$VCPKG_DIR"
+    "$VCPKG_DIR/vcpkg" remove --classic openxisf --triplet "$TRIPLET" --vcpkg-root "$VCPKG_DIR"
 fi
 
 # The source is the release's tag, verified to be the pinned commit. A checkout already at that commit and unmodified

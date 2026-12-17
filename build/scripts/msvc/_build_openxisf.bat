@@ -62,7 +62,7 @@ REM A tree that installed OpenXISF as a vcpkg port before this script took its p
 REM and its import library sit in directories every project searches, where they could be found ahead of these.
 if exist "%VCPKG_DIR%\installed\%AFTERNIGHT_VCPKG_TRIPLET%\share\openxisf\" (
     echo Removing the vcpkg port openxisf, which this build replaces...
-    "%VCPKG_DIR%\vcpkg.exe" remove openxisf --triplet=%AFTERNIGHT_VCPKG_TRIPLET% --vcpkg-root="%VCPKG_DIR%"
+    "%VCPKG_DIR%\vcpkg.exe" remove --classic openxisf --triplet=%AFTERNIGHT_VCPKG_TRIPLET% --vcpkg-root="%VCPKG_DIR%"
     if errorlevel 1 exit /b 1
 )
 

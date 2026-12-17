@@ -14,14 +14,15 @@
       "cacheVariables": {
         "CMAKE_TOOLCHAIN_FILE": "${sourceDir}/../../../../vcpkg/scripts/buildsystems/vcpkg.cmake",
         "VCPKG_OVERLAY_TRIPLETS": "${sourceDir}/../../../../build/vcpkg/triplets",
-        "VCPKG_MANIFEST_MODE": "OFF"
+        "VCPKG_MANIFEST_MODE": "OFF",
+        "VCPKG_INSTALLED_DIR": "${sourceDir}/../../../../build/vcpkg/raw/vcpkg_installed"
       }
     },
     {
       "name": "windows",
       "hidden": true,
       "inherits": "base",
-      "description": "The Microsoft compiler, against the private RAW triplet and the engine a clang-cl tree of the repository builds.",
+      "description": "The Microsoft compiler, against the private RAW manifest's tree and the engine a clang-cl tree of the repository builds.",
       "condition": {
         "type": "equals",
         "lhs": "${hostSystemName}",
@@ -38,14 +39,16 @@
       "cacheVariables": {
         "CMAKE_C_COMPILER": "cl",
         "CMAKE_CXX_COMPILER": "cl",
-        "VCPKG_TARGET_TRIPLET": "x64-windows-raw"
+        "VCPKG_TARGET_TRIPLET": "x64-windows-raw",
+        "AN_GENERAL": "${sourceDir}/../../../../vcpkg_installed/x64-windows",
+        "AN_PRIVATE": "${sourceDir}/../../../../build/vcpkg/raw/vcpkg_installed/x64-windows-raw"
       }
     },
     {
       "name": "linux",
       "hidden": true,
       "inherits": "base",
-      "description": "The compiler the private RAW triplet nominates, against that triplet and the engine a Linux tree of the repository builds.",
+      "description": "The compiler the private RAW triplet nominates, against the private RAW manifest's tree and the engine a Linux tree of the repository builds.",
       "condition": {
         "type": "equals",
         "lhs": "${hostSystemName}",
@@ -54,7 +57,9 @@
       "cacheVariables": {
         "CMAKE_C_COMPILER": "/usr/bin/clang-21",
         "CMAKE_CXX_COMPILER": "/usr/bin/clang++-21",
-        "VCPKG_TARGET_TRIPLET": "x64-linux-raw"
+        "VCPKG_TARGET_TRIPLET": "x64-linux-raw",
+        "AN_GENERAL": "${sourceDir}/../../../../vcpkg_installed/x64-linux",
+        "AN_PRIVATE": "${sourceDir}/../../../../build/vcpkg/raw/vcpkg_installed/x64-linux-raw"
       }
     },
     {
@@ -153,7 +158,7 @@
         "BUILD_SHARED_LIBS": "OFF",
         "AN_ENGINE_DRIVERS": "OFF",
         "AN_PRIVATE_PREFIX": "${sourceDir}/../../../../build/raw-sanitizers/installed",
-        "CMAKE_PREFIX_PATH": "${sourceDir}/../../../../build/raw-sanitizers/installed;${sourceDir}/../../../../vcpkg/installed/x64-linux-raw"
+        "CMAKE_PREFIX_PATH": "${sourceDir}/../../../../build/raw-sanitizers/installed;${sourceDir}/../../../../build/vcpkg/raw/vcpkg_installed/x64-linux-raw"
       }
     }
   ],

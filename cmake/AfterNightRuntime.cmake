@@ -335,7 +335,7 @@ function(an_runtime_target name)
     endforeach()
     set(raw null)
     if(WIN32 AND AFTERNIGHT_RAWSPEED)
-        set(raw "{\"triplet\": \"${AN_VCPKG_TRIPLET}\"}")
+        set(raw "{\"triplet\": \"${AN_VCPKG_TRIPLET}\", \"private\": \"${AN_RAW_ROOT}\", \"general\": \"${AN_VCPKG_ROOT}\"}")
     endif()
     string(TOLOWER "${CMAKE_BUILD_TYPE}" configuration)
     # A declaration more than one target makes - every target that embeds the bundled Python declares its runtime - is

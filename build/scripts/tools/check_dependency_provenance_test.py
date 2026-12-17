@@ -392,54 +392,161 @@ class GeneratedTreeCase(RegisterCase):
 
 
 class InstalledCase(RegisterCase):
-    """The package database is compared with the ports acquired for its own platform."""
+    """The package databases the manifests were installed into are compared with the ports declared for their own
+    platform."""
 
     def setUp(self):
         super().setUp()
-        self.vcpkg = self.root / 'vcpkg'
-        self.write('build/scripts/linux/02-install_linux_deps.sh',
-                   "./vcpkg install 'tbb[hwloc]' --triplet x64-linux\n")
+        self.manifest('{"name": "tbb", "features": ["hwloc"]}')
+
+    def manifest(self, *entries):
+        self.write('vcpkg.json', '{"dependencies": [%s]}\n' % ', '.join(entries))
 
     def status(self, package='sentinel', version='1.0', architecture='x64-linux'):
-        self.write('vcpkg/installed/vcpkg/status',
+        self.write('vcpkg_installed/vcpkg/status',
                    'Package: %s\nVersion: %s\nArchitecture: %s\n'
                    % (package, version, architecture))
-
-    def linux_record(self):
-        return LIBRARY.replace(
-            '    build       build/scripts/msvc/02-install_msvc_deps.bat\n',
-            '    build       build/scripts/msvc/02-install_msvc_deps.bat, '
-            'build/scripts/linux/02-install_linux_deps.sh\n')
 
     def installed_findings(self, text):
         records, problems = provenance.parse_register(text)
         self.assertEqual(problems, [])
-        provenance.check_installed(records, str(self.vcpkg), problems, repo_root=str(self.root))
+        provenance.check_installed(records, provenance.install_roots(str(self.root)), problems,
+                                   repo_root=str(self.root))
         return problems
 
     def test_a_windows_only_port_is_not_required_by_a_linux_database(self):
+        self.manifest('{"name": "tbb", "features": ["hwloc"], "platform": "windows"}')
         self.status()
         self.assertEqual(self.installed_findings(LIBRARY), [])
 
-    def test_a_distribution_package_name_is_not_a_vcpkg_install(self):
+    def test_a_port_no_manifest_declares_is_not_required(self):
+        self.manifest('"zlib"')
         self.status()
-        self.write('build/scripts/linux/02-install_linux_deps.sh',
-                   'apt-get install libtbb-dev\n')
-        self.assertEqual(self.installed_findings(self.linux_record()), [])
+        self.assertEqual(self.installed_findings(LIBRARY), [])
 
-    def test_a_port_the_linux_script_installs_must_be_present(self):
+    def test_a_port_the_manifest_declares_must_be_present(self):
         self.status()
         self.assertTrue(any('`tbb` is not installed' in problem
-                            for problem in self.installed_findings(self.linux_record())))
+                            for problem in self.installed_findings(LIBRARY)))
+
+    def test_the_other_manifests_trees_are_read_as_well(self):
+        self.status()
+        self.write('build/vcpkg/raw/vcpkg.json', '{"dependencies": ["afternight-libraw"]}\n')
+        self.write('build/vcpkg/raw/vcpkg_installed/vcpkg/status',
+                   'Package: tbb\nVersion: 2023.1.0\nArchitecture: x64-linux-raw\n')
+        self.assertEqual(self.installed_findings(LIBRARY), [])
+
+    def test_no_installed_tree_is_a_finding(self):
+        self.assertTrue(any('no package database to compare against' in problem
+                            for problem in self.installed_findings(LIBRARY)))
 
     def test_a_port_at_the_recorded_version_passes(self):
         self.status(package='tbb', version='2023.1.0')
-        self.assertEqual(self.installed_findings(self.linux_record()), [])
+        self.assertEqual(self.installed_findings(LIBRARY), [])
 
     def test_a_port_at_another_version_is_named(self):
         self.status(package='tbb', version='2022.0.0')
         self.assertTrue(any('installed at 2022.0.0' in problem
-                            for problem in self.installed_findings(self.linux_record())))
+                            for problem in self.installed_findings(LIBRARY)))
+
+
+OUTSIDE = """\
+outside libsodium
+    reason      Only the product signs with it; no target of the engine links it.
+"""
+
+
+class ManifestCase(RegisterCase):
+    """The manifests the build installs its ports from and the register name the same ports and feature sets."""
+
+    def setUp(self):
+        super().setUp()
+        self.manifest('{"name": "tbb", "features": ["hwloc"]}', '"libsodium"')
+
+    def manifest(self, *entries, relative='vcpkg.json'):
+        self.write(relative, '{"dependencies": [%s]}\n' % ', '.join(entries))
+
+    def manifest_findings(self, text):
+        records, problems = provenance.parse_register(text)
+        provenance.check_schema(records, problems)
+        self.assertEqual(problems, [])
+        provenance.check_manifests(str(self.root), records, problems)
+        return problems
+
+    def test_a_manifest_the_register_describes_has_nothing_to_say(self):
+        self.assertEqual(self.manifest_findings(LIBRARY + '\n' + OUTSIDE), [])
+
+    def test_a_port_named_in_a_manifest_and_not_in_the_register_is_named(self):
+        problems = self.manifest_findings(LIBRARY)
+        self.assertTrue(any('vcpkg.json names the port `libsodium`, and no record of the register names it' in problem
+                            for problem in problems), problems)
+
+    def test_a_port_the_register_names_and_no_manifest_declares_is_named(self):
+        self.manifest('"libsodium"')
+        problems = self.manifest_findings(LIBRARY + '\n' + OUTSIDE)
+        self.assertTrue(any('onetbb names the port `tbb`, which no manifest declares' in problem
+                            for problem in problems), problems)
+
+    def test_a_feature_declared_and_not_in_the_register_is_named(self):
+        self.manifest('{"name": "tbb", "features": ["hwloc", "extra"]}', '"libsodium"')
+        problems = self.manifest_findings(LIBRARY + '\n' + OUTSIDE)
+        self.assertTrue(any('vcpkg.json asks for `tbb[extra,hwloc]`, and no record of the register names that feature '
+                            'set' in problem for problem in problems), problems)
+
+    def test_a_port_without_its_defaults_is_written_with_core(self):
+        self.manifest('{"name": "tbb", "features": ["hwloc"]}',
+                      '{"name": "tbb", "default-features": false, "features": ["hwloc"], "platform": "linux"}',
+                      '"libsodium"')
+        problems = self.manifest_findings(LIBRARY + '\n' + OUTSIDE)
+        self.assertTrue(any('asks for `tbb[core,hwloc]` on linux' in problem for problem in problems), problems)
+        both = LIBRARY.replace('vcpkg port `tbb[hwloc]`', 'vcpkg port `tbb[hwloc]`, `tbb[core,hwloc]` on Linux')
+        self.assertEqual(self.manifest_findings(both + '\n' + OUTSIDE), [])
+
+    def test_the_other_manifests_are_read_as_well(self):
+        self.manifest('"libsodium"')
+        self.manifest('{"name": "tbb", "features": ["hwloc"]}', relative='build/vcpkg/raw/vcpkg.json')
+        self.assertEqual(self.manifest_findings(LIBRARY + '\n' + OUTSIDE), [])
+
+    def test_a_port_both_recorded_and_outside_is_named(self):
+        problems = self.manifest_findings(LIBRARY + '\n' + OUTSIDE.replace('libsodium', 'tbb'))
+        self.assertTrue(any('`tbb` is both recorded and declared outside the register' in problem
+                            for problem in problems), problems)
+
+    def test_an_outside_record_no_manifest_declares_is_named(self):
+        problems = self.manifest_findings(LIBRARY + '\n' + OUTSIDE + '\n' + OUTSIDE.replace('libsodium', 'gone'))
+        self.assertTrue(any('outside gone: no manifest declares that port' in problem for problem in problems),
+                        problems)
+
+    def test_an_outside_record_states_its_reason(self):
+        records, problems = provenance.parse_register('outside libsodium\n    role        x\n')
+        provenance.check_schema(records, problems)
+        self.assertTrue(any('missing reason' in problem for problem in problems), problems)
+
+    def test_a_manifest_is_a_build_owner_that_installs_the_ports_it_declares(self):
+        text = LIBRARY.replace('    build       build/scripts/msvc/02-install_msvc_deps.bat\n',
+                               '    build       vcpkg.json\n')
+        self.assertEqual(self.findings(text + '\n' + PORTED + '\n' + OUTSIDE), [])
+        self.manifest('{"name": "tbb"}', '"libsodium"')
+        self.assertTrue(any('no script it names installs `tbb[hwloc]`' in problem
+                            for problem in self.findings(text + '\n' + PORTED + '\n' + OUTSIDE)))
+
+    def test_a_port_s_portfile_pins_the_release_its_record_names(self):
+        self.write('build/vcpkg/overlay-ports/library/portfile.cmake',
+                   'vcpkg_from_github(\n    REPO example/library\n    REF %s # the tag v1.1.0\n)\n' % COMMIT)
+        self.manifest('{"name": "tbb", "features": ["hwloc"]}', '"libsodium"', '"library"')
+        record = ('library library\n    role        A library.\n    kind        packaged\n    linkage     shared\n'
+                  '    version     1.1.0\n'
+                  '    source      overlay port `library`, the release `example/library@v1.1.0`, commit %s\n'
+                  '    upstream    https://github.com/example/library\n    license     Apache-2.0\n'
+                  '    security    Upstream releases.\n'
+                  '    build       vcpkg.json and build/vcpkg/overlay-ports/library/portfile.cmake\n'
+                  '    deploy      nothing to deploy\n    artifacts   none\n    boundary    none\n'
+                  '    targets     AfterNightEngine\n    links       none\n' % COMMIT)
+        self.assertEqual(self.findings(LIBRARY + '\n' + record + '\n' + PORTED), [])
+        self.write('build/vcpkg/overlay-ports/library/portfile.cmake',
+                   'vcpkg_from_github(\n    REPO example/library\n    REF %s # the tag v1.1.0\n)\n' % ('0' * 40))
+        self.assertTrue(any('portfile.cmake does not pin %s' % COMMIT in problem
+                            for problem in self.findings(LIBRARY + '\n' + record + '\n' + PORTED)))
 
 
 class ToolCase(RegisterCase):

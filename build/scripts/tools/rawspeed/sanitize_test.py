@@ -36,6 +36,7 @@ class CommandTests(unittest.TestCase):
             self.assertIn('-DCMAKE_BUILD_TYPE=Debug', step.argv)
             self.assertIn('-DCMAKE_CXX_FLAGS=' + sanitize.FLAGS, step.argv)
             self.assertIn('-DBUILD_SHARED_LIBS=OFF', step.argv)
+            self.assertIn('-DVCPKG_INSTALLED_DIR=' + os.path.join(ROOT, *sanitize.RAW_TREE.split('/')), step.argv)
         installs = [step.argv for step in steps if step.argv[:2] == ['cmake', '--install']]
         self.assertEqual([argv[-1] for argv in installs], [installed, installed])
 

@@ -10,6 +10,6 @@ for compiler in /usr/bin/clang-21 /usr/bin/clang++-21; do
         exit 1
     fi
 done
-"$repo_root/vcpkg/vcpkg" install afternight-libraw --triplet=x64-linux-raw \
+"$repo_root/vcpkg/vcpkg" install --classic afternight-libraw --triplet=x64-linux-raw \
     --overlay-ports="$repo_root/build/vcpkg/overlay-ports" \
     --overlay-triplets="$repo_root/build/vcpkg/triplets" --recurse "$@"

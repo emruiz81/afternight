@@ -4,9 +4,10 @@
 # Every external library the build links, as an imported target, found where the dependency steps install it.
 #
 # This is the only place a dependency's location or a library's file name is written: a target links an imported
-# target (an::<name>) and never a path. The roots are the trees the install scripts fill - vcpkg's installed tree for
-# the preset's triplet, the OpenFITS and OpenXISF install trees, the repository's Qt and the bundled Python - so moving
-# a dependency to another root changes this file alone.
+# target (an::<name>) and never a path. The roots are the trees the dependency step fills: the vcpkg manifests' install
+# trees - the root vcpkg.json's for the preset's triplet (OpenFITS and OpenXISF among its ports), and the private RAW
+# stack's and any opt-in SDK's beside their own manifests under build/vcpkg - the repository's Qt and the bundled
+# Python, so moving a dependency to another root changes this file alone.
 #
 # A library's headers are system include directories of its imported target (/external:I, -imsvc, -isystem), so a
 # warning inside another project's header is not this repository's to fix and fails no build.
@@ -22,10 +23,13 @@ if(NOT DEFINED AN_VCPKG_TRIPLET OR AN_VCPKG_TRIPLET STREQUAL "")
     message(FATAL_ERROR "AN_VCPKG_TRIPLET names the vcpkg triplet whose installed tree the build links; configure "
                         "through a preset (CMakePresets.json), which names it")
 endif()
-set(AN_VCPKG_ROOT "${CMAKE_SOURCE_DIR}/vcpkg/installed/${AN_VCPKG_TRIPLET}")
+set(AN_VCPKG_ROOT "${CMAKE_SOURCE_DIR}/vcpkg_installed/${AN_VCPKG_TRIPLET}")
 if(NOT IS_DIRECTORY "${AN_VCPKG_ROOT}/include")
-    message(FATAL_ERROR "${AN_VCPKG_ROOT} holds no installed tree; install the dependencies first")
+    message(FATAL_ERROR "${AN_VCPKG_ROOT} holds no installed tree; install the root manifest's ports for "
+                        "${AN_VCPKG_TRIPLET} first")
 endif()
+# The private RAW stack's tree: its manifest is installed into the tree beside it.
+set(AN_VCPKG_RAW_TREE "${CMAKE_SOURCE_DIR}/build/vcpkg/raw/vcpkg_installed")
 
 # The interpreter that runs the build's own tools: the suites' launcher and the deployment. The one on the path comes
 # first, as it does for every tool a person runs by hand, and the build names the interpreter itself rather than an alias
@@ -52,13 +56,9 @@ set_property(DIRECTORY "${CMAKE_SOURCE_DIR}" APPEND PROPERTY CMAKE_CONFIGURE_DEP
              "${CMAKE_SOURCE_DIR}/build/premake/afternight-common.lua")
 if(WIN32)
     set(AN_QT_ROOT "${CMAKE_SOURCE_DIR}/Qt6/${AN_QT_VERSION}/msvc2022_64")
-    set(AN_OPENFITS_ROOT "${CMAKE_SOURCE_DIR}/openfits/build-msvc-install")
-    set(AN_OPENXISF_ROOT "${CMAKE_SOURCE_DIR}/openxisf/build-msvc-install")
     set(AN_PYTHON_ROOT "${CMAKE_SOURCE_DIR}/python/python/tools_msvc")
 else()
     set(AN_QT_ROOT "${CMAKE_SOURCE_DIR}/Qt6/${AN_QT_VERSION}/gcc_64")
-    set(AN_OPENFITS_ROOT "${CMAKE_SOURCE_DIR}/openfits/build-clang-install")
-    set(AN_OPENXISF_ROOT "${CMAKE_SOURCE_DIR}/openxisf/build-clang-install")
     set(AN_PYTHON_ROOT "${CMAKE_SOURCE_DIR}/python/python/tools_linux")
 endif()
 
@@ -131,15 +131,14 @@ else()
     set(_an_debug FALSE)
 endif()
 
-# The folders a deployment finds the dependencies' run-time libraries in, when a binary imports one that no imported
-# target declares (a library's own dependency): vcpkg's, OpenFITS's and OpenXISF's, for the configuration.
+# The folder a deployment finds the dependencies' run-time libraries in, when a binary imports one that no imported
+# target declares (a library's own dependency): vcpkg's, OpenFITS's and OpenXISF's among them, for the configuration.
 if(WIN32)
     if(_an_debug)
         set_property(GLOBAL PROPERTY AN_RUNTIME_SEARCH "${AN_VCPKG_ROOT}/debug/bin")
     else()
         set_property(GLOBAL PROPERTY AN_RUNTIME_SEARCH "${AN_VCPKG_ROOT}/bin")
     endif()
-    set_property(GLOBAL APPEND PROPERTY AN_RUNTIME_SEARCH "${AN_OPENFITS_ROOT}/bin" "${AN_OPENXISF_ROOT}/bin")
 endif()
 
 # One shared library on Windows as an imported target: its import library, which a link names, and its DLL, which a
@@ -225,16 +224,13 @@ if(WIN32)
     _an_vcpkg_shared(an::avcodec avcodec avcodec-63)
     _an_vcpkg_shared(an::avutil avutil avutil-61)
     _an_vcpkg_shared(an::swscale swscale swscale-10)
-    # The FITS and XISF libraries, each from the install tree its own build step makes.
-    _an_windows_shared(an::openfits ROOT "${AN_OPENFITS_ROOT}" DEBUG_ROOT "${AN_OPENFITS_ROOT}"
-                       LIB openfits DLL openfits-1.0 DEBUG_LIB openfitsd DEBUG_DLL openfits-1.0d
-                       INCLUDE "${AN_OPENFITS_ROOT}/include")
-    _an_windows_shared(an::openxisf ROOT "${AN_OPENXISF_ROOT}" DEBUG_ROOT "${AN_OPENXISF_ROOT}"
-                       LIB openxisf DLL openxisf-1.1 DEBUG_LIB openxisfd DEBUG_DLL openxisf-1.1d
-                       INCLUDE "${AN_OPENXISF_ROOT}/include")
+    # The FITS and XISF libraries, the overlay ports of their published releases.
+    _an_vcpkg_shared(an::openfits openfits openfits-1.0 DEBUG openfitsd openfits-1.0d)
+    _an_vcpkg_shared(an::openxisf openxisf openxisf-1.1 DEBUG openxisfd openxisf-1.1d)
     # The camera RAW decoder: the private stack's LibRaw from its own static triplet, whose two DLLs the deployment's
     # checked walk of that closure copies; or, in a build that leaves the stack out, vcpkg's.
-    set(_an_raw_root "${CMAKE_SOURCE_DIR}/vcpkg/installed/x64-windows-raw")
+    set(_an_raw_root "${AN_VCPKG_RAW_TREE}/x64-windows-raw")
+    set(AN_RAW_ROOT "${_an_raw_root}")
     _an_windows_shared(an::libraw_private ROOT "${_an_raw_root}" LIB afternight_libraw_r DLL afternight_libraw_r
                        DEBUG_LIB afternight_libraw_rd DEBUG_DLL afternight_libraw_rd INCLUDE "${_an_raw_root}/include")
     unset(_an_raw_root)
@@ -255,10 +251,10 @@ if(WIN32)
     # The OpenCL loader's import library, for the opt-in proof backend, which loads the loader on demand; the loader is
     # the GPU driver's and is never deployed.
     if(AFTERNIGHT_OPENCL)
-        set(_an_opencl_root "${CMAKE_SOURCE_DIR}/vcpkg/installed/x64-windows-opencl")
+        set(_an_opencl_root "${CMAKE_SOURCE_DIR}/build/vcpkg/opencl/vcpkg_installed/x64-windows-opencl")
         if(NOT EXISTS "${_an_opencl_root}/include/CL/cl.h")
-            message(FATAL_ERROR "AFTERNIGHT_OPENCL needs the OpenCL headers in ${_an_opencl_root}; run "
-                                "build/scripts/msvc/install_opencl_backend_deps.bat first")
+            message(FATAL_ERROR "AFTERNIGHT_OPENCL needs the OpenCL headers in ${_an_opencl_root}; install "
+                                "build/vcpkg/opencl/vcpkg.json's port for x64-windows-opencl first")
         endif()
         add_library(an::opencl UNKNOWN IMPORTED GLOBAL)
         set_target_properties(an::opencl PROPERTIES IMPORTED_LOCATION "${_an_opencl_root}/lib/OpenCL.lib")
@@ -290,33 +286,31 @@ else()
     _an_named_library(an::avcodec NAMES)
     _an_named_library(an::avutil NAMES)
     _an_named_library(an::swscale NAMES)
-    # OpenFITS and OpenXISF are linked by path, so no other copy a -l could find is taken instead; the engine copies
-    # them beside itself, where its run path finds them.
+    # OpenFITS and OpenXISF, the shared libraries of their overlay ports, are linked by path, so no other copy a -l
+    # could find is taken instead; the engine copies them beside itself, where its run path finds them.
     foreach(_an_codec openfits openxisf)
-        string(TOUPPER "${_an_codec}" _an_upper)
         if(_an_debug)
-            set(_an_name "lib${_an_codec}d.so")
+            set(_an_name "debug/lib/lib${_an_codec}d.so")
         else()
-            set(_an_name "lib${_an_codec}.so")
+            set(_an_name "lib/lib${_an_codec}.so")
         endif()
         add_library(an::${_an_codec} SHARED IMPORTED GLOBAL)
-        set_target_properties(an::${_an_codec} PROPERTIES IMPORTED_LOCATION "${AN_${_an_upper}_ROOT}/lib/${_an_name}")
-        target_include_directories(an::${_an_codec} SYSTEM INTERFACE "${AN_${_an_upper}_ROOT}/include")
+        set_target_properties(an::${_an_codec} PROPERTIES IMPORTED_LOCATION "${AN_VCPKG_ROOT}/${_an_name}")
+        target_include_directories(an::${_an_codec} SYSTEM INTERFACE "${AN_VCPKG_ROOT}/include")
     endforeach()
     unset(_an_codec)
-    unset(_an_upper)
     unset(_an_name)
     # The files their sonames name, which the engine copies beside itself.
     if(_an_debug)
-        set(AN_OPENFITS_SHARED_OBJECT "${AN_OPENFITS_ROOT}/lib/libopenfitsd.so.1.0")
-        set(AN_OPENXISF_SHARED_OBJECT "${AN_OPENXISF_ROOT}/lib/libopenxisfd.so.1.1")
+        set(AN_OPENFITS_SHARED_OBJECT "${AN_VCPKG_ROOT}/debug/lib/libopenfitsd.so.1.0")
+        set(AN_OPENXISF_SHARED_OBJECT "${AN_VCPKG_ROOT}/debug/lib/libopenxisfd.so.1.1")
     else()
-        set(AN_OPENFITS_SHARED_OBJECT "${AN_OPENFITS_ROOT}/lib/libopenfits.so.1.0")
-        set(AN_OPENXISF_SHARED_OBJECT "${AN_OPENXISF_ROOT}/lib/libopenxisf.so.1.1")
+        set(AN_OPENFITS_SHARED_OBJECT "${AN_VCPKG_ROOT}/lib/libopenfits.so.1.0")
+        set(AN_OPENXISF_SHARED_OBJECT "${AN_VCPKG_ROOT}/lib/libopenxisf.so.1.1")
     endif()
     # The private RAW stack's static archives, from its own triplet, then the decoder dependencies they need; or vcpkg's
     # LibRaw with its own, whose headers are in vcpkg's tree.
-    set(_an_raw_root "${CMAKE_SOURCE_DIR}/vcpkg/installed/x64-linux-raw")
+    set(_an_raw_root "${AN_VCPKG_RAW_TREE}/x64-linux-raw")
     if(_an_debug)
         set(_an_raw "${_an_raw_root}/debug/lib/libafternight_libraw_rd.a" "${_an_raw_root}/debug/lib/libafternight_rawspeedd.a"
                     "${_an_raw_root}/debug/lib/libpugixml.a" "${_an_raw_root}/debug/lib/liblcms2.a"

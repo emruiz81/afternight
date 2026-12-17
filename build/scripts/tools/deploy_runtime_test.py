@@ -318,16 +318,16 @@ class ImportTests(DeployCase):
     def test_the_raw_runtime_is_deployed_first_and_satisfies_imports(self):
         calls = []
 
-        def raw(configuration, destination, triplet):
-            calls.append((configuration, pathlib.Path(destination), triplet))
+        def raw(configuration, destination, trees):
+            calls.append((configuration, pathlib.Path(destination), trees))
             library = pathlib.Path(destination) / 'private_raw.dll'
             library.write_bytes(pe(['kernel32.dll']))
             return [library]
 
-        self.manifest['raw'] = {'triplet': 'x64-windows'}
+        self.manifest['raw'] = {'triplet': 'x64-windows', 'private': 'raw/x64-windows-raw', 'general': 'x64-windows'}
         (self.destination / 'Lib.dll').write_bytes(pe(['private_raw.dll']))
         self.deploy(raw=raw)
-        self.assertEqual(calls, [('release', self.destination, 'x64-windows')])
+        self.assertEqual(calls, [('release', self.destination, self.manifest['raw'])])
 
     def test_an_import_a_run_provides_is_neither_deployed_nor_refused(self):
         """An instrumented tree's binaries import the sanitizer's runtime, which the campaign runner puts on their path

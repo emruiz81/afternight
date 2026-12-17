@@ -68,16 +68,17 @@ def pe_import_tables(path: Path) -> tuple[set[str], set[str]]:
 
 
 def deploy(configuration: str, toolchain: str, destination: Path | None = None,
-           general_triplet: str | None = None) -> list[Path]:
+           general_triplet: str | None = None, private_root: Path | None = None,
+           general_root: Path | None = None) -> list[Path]:
     if os.environ.get('AFTERNIGHT_RAWSPEED') == '0':
         return []
     suffix = 'd' if configuration == 'debug' else ''
     subtree = 'debug/bin' if suffix else 'bin'
-    source = REPO / 'vcpkg/installed/x64-windows-raw' / subtree
-    # The ports' own triplet, as 02-install_msvc_deps.bat installed them, unless the caller names the one its tree
-    # links.
+    # The classic trees 02-install_msvc_deps.bat and install_raw_deps.bat fill, unless the caller names the trees its
+    # build links: the CMake build names the ones its manifests were installed into.
+    source = (Path(private_root) if private_root else REPO / 'vcpkg/installed/x64-windows-raw') / subtree
     general_triplet = general_triplet or os.environ.get('AFTERNIGHT_VCPKG_TRIPLET', 'x64-windows')
-    general = REPO / 'vcpkg/installed' / general_triplet / subtree
+    general = (Path(general_root) if general_root else REPO / 'vcpkg/installed' / general_triplet) / subtree
     destination = destination or REPO / 'bin' / toolchain / configuration
     required = [library.format(suffix=suffix) for library in PRIVATE_LIBRARIES]
     pending = list(required)
