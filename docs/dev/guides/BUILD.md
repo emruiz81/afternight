@@ -171,6 +171,14 @@ build\scripts\vsenv.cmd cmake --workflow --preset clang-cl-release
 The workflow of a configure preset - `clang-cl-release`, `clang-cl-debug`, `msvc-release`, `linux-release` and
 `linux-debug` - configures its tree, builds everything with its deployment and runs every suite, in one command.
 
+The Microsoft compiler's trees are the optional toolchain's, kept buildable beside the shipping one so that a change
+only one Windows compiler refuses is found: `cmake --workflow --preset msvc-release` builds the whole product with
+`cl` and `link` - without a warning under `/W3 /WX` and the conformance mode Qt's package asks of that compiler alone
+(`/permissive-`) - and runs every suite with the clang-cl tree's cases. Two cases skip there alone, by design: they
+compare a kernel's AVX-512 row with its other rows (`StretchTest.MidtonesTransferCompiledRowIsTheSameOnEveryInstructionSet`,
+`DemosaicConformanceTest.Avx512SkylakeExecutesEveryEstimateWhenBuildAndHostOfferIt`), and the vector library compiles
+its AVX-512 targets under clang-cl and not under the Microsoft compiler.
+
 `vsenv.cmd` runs one command in Visual Studio's developer environment with Visual Studio's own CMake (4.3 or later),
 Ninja and LLVM first on the path; Visual Studio and VS Code open the folder and read the presets themselves. On Linux
 the presets are run as they are, with Clang and a CMake of 4.3 or later first on the path - Ubuntu 26.04 packages 4.2.3,
