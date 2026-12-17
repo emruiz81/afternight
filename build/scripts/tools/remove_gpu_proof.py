@@ -465,6 +465,46 @@ EDITS = (
                       '"$DEPLOY_DIR/" "$APPDIR/usr/lib/"',)),
 
 
+    # ---- The bootstrap's opt-in step, which installs the backend's SDK from its manifest, and its cases.
+    Edit('build/scripts/tools/bootstrap.py',
+         start="* `--opencl` (Windows, never by default) installs the OpenCL proof backend's SDK from build/vcpkg/opencl the "
+               'same way;',
+         before=None,
+         removes=1,
+         replacement=()),
+    Edit('build/scripts/tools/bootstrap.py',
+         start='`--all`, the default, is every step but `--opencl` and `--tsan-onetbb`. Configure never installs anything: '
+               'it finds what',
+         before=None,
+         removes=1,
+         replacement=('`--all`, the default, is every step but `--tsan-onetbb`. Configure never installs anything: it finds '
+                      'what',)),
+    Edit('build/scripts/tools/bootstrap.py',
+         start="STEPS = ('system', 'vcpkg', 'raw', 'opencl', 'qt', 'python', 'tsan-onetbb', 'tools')",
+         before=None,
+         removes=1,
+         replacement=("STEPS = ('system', 'vcpkg', 'raw', 'qt', 'python', 'tsan-onetbb', 'tools')",)),
+    Edit('build/scripts/tools/bootstrap.py',
+         start="OPENCL_TRIPLET = 'x64-windows-opencl'",
+         before=None,
+         removes=1,
+         replacement=()),
+    Edit('build/scripts/tools/bootstrap.py',
+         start='    def opencl(self):',
+         before='    def qt(self):',
+         removes=6,
+         replacement=()),
+    Edit('build/scripts/tools/bootstrap_test.py',
+         start='    def test_the_opt_in_sdk_s_manifest_is_installed_for_its_own_triplet_into_its_own_tree(self):',
+         before='    def test_a_triplet_named_replaces_the_general_one(self):',
+         removes=7,
+         replacement=()),
+    Edit('build/scripts/tools/bootstrap_test.py',
+         start="        self.assertNotIn('x64-windows-opencl', output)",
+         before=None,
+         removes=1,
+         replacement=()),
+
     # ---- The reference read the backend's surface with its own decoration expanded away, and the
     #      internal reference read its implementation.
     Edit('build/doxygen/AfterNightEngine.doxyfile',

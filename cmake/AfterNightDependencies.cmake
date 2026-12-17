@@ -26,7 +26,7 @@ endif()
 set(AN_VCPKG_ROOT "${CMAKE_SOURCE_DIR}/vcpkg_installed/${AN_VCPKG_TRIPLET}")
 if(NOT IS_DIRECTORY "${AN_VCPKG_ROOT}/include")
     message(FATAL_ERROR "${AN_VCPKG_ROOT} holds no installed tree; install the root manifest's ports for "
-                        "${AN_VCPKG_TRIPLET} first")
+                        "${AN_VCPKG_TRIPLET} first: python build/scripts/tools/bootstrap.py --vcpkg")
 endif()
 # The private RAW stack's tree: its manifest is installed into the tree beside it.
 set(AN_VCPKG_RAW_TREE "${CMAKE_SOURCE_DIR}/build/vcpkg/raw/vcpkg_installed")
@@ -47,13 +47,16 @@ if(NOT CMAKE_SCRIPT_MODE_FILE)
     unset(_an_result)
 endif()
 
-# The repository's Qt, by the version the Premake definitions name, and the bundled Python.
-file(STRINGS "${CMAKE_SOURCE_DIR}/build/premake/afternight-common.lua" _an_qt_version
-     REGEX "^AfterNightCommon\\.QT_VERSION = \"[0-9.]+\"")
-string(REGEX MATCH "[0-9]+\\.[0-9]+\\.[0-9]+" AN_QT_VERSION "${_an_qt_version}")
-unset(_an_qt_version)
-set_property(DIRECTORY "${CMAKE_SOURCE_DIR}" APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS
-             "${CMAKE_SOURCE_DIR}/build/premake/afternight-common.lua")
+# The repository's Qt, at the version build/versions.json names - the one file of every version outside vcpkg, which
+# the bootstrap installs from - and the bundled Python.
+file(READ "${CMAKE_SOURCE_DIR}/build/versions.json" _an_versions)
+string(JSON AN_QT_VERSION ERROR_VARIABLE _an_error GET "${_an_versions}" qt version)
+if(_an_error)
+    message(FATAL_ERROR "build/versions.json names no Qt version: ${_an_error}")
+endif()
+unset(_an_versions)
+unset(_an_error)
+set_property(DIRECTORY "${CMAKE_SOURCE_DIR}" APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${CMAKE_SOURCE_DIR}/build/versions.json")
 if(WIN32)
     set(AN_QT_ROOT "${CMAKE_SOURCE_DIR}/Qt6/${AN_QT_VERSION}/msvc2022_64")
     set(AN_PYTHON_ROOT "${CMAKE_SOURCE_DIR}/python/python/tools_msvc")

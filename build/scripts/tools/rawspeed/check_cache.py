@@ -7,8 +7,12 @@ import os
 from pathlib import Path
 import shutil
 import subprocess
+import sys
 
 REPO = Path(__file__).resolve().parents[4]
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+import bootstrap  # noqa: E402 - where Visual Studio's clang-cl is found
 WORK = REPO / 'obj/raw-cache-proof'
 
 
@@ -24,8 +28,16 @@ def run(name, args, env, expected=0):
 
 def main():
     if os.name != 'nt':
-        raise SystemExit('This is the mixed MSVC/clang-cl cache proof; run check_raw_cache.bat on Windows')
-    original = Path(os.environ['AN_RAW_CLANG_CL']).resolve()
+        raise SystemExit('This is the mixed MSVC/clang-cl cache proof; run it on Windows')
+    # The compiler the RAW triplet nominates: the one AN_RAW_CLANG_CL names, else Visual Studio's own.
+    nominated = os.environ.get('AN_RAW_CLANG_CL')
+    if not nominated:
+        studio = bootstrap.Host('windows').visual_studio()
+        if not studio:
+            raise RuntimeError('No Visual Studio installation provides the clang-cl the RAW triplet nominates')
+        nominated = os.path.join(studio, 'VC', 'Tools', 'Llvm', 'x64', 'bin', 'clang-cl.exe')
+        os.environ['AN_RAW_CLANG_CL'] = nominated
+    original = Path(nominated).resolve()
     if not original.is_file(): raise RuntimeError('The pinned compiler is missing')
     WORK.mkdir(parents=True, exist_ok=True)
     env = os.environ.copy()

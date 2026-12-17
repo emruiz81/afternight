@@ -232,21 +232,29 @@ out of date, and it schedules every target's units at once.
   `vcpkg_installed/<triplet>`. The private RAW stack has a manifest of its own, `build/vcpkg/raw/vcpkg.json`, for its own
   static triplet, and the OpenCL proof backend's SDK one more, `build/vcpkg/opencl/vcpkg.json`, which no default
   install reads; each is installed into the tree beside it, because vcpkg installs one manifest into one triplet and a
-  second manifest installed into a tree removes what the first put there. Configure installs nothing; a tree is filled
-  by `vcpkg install`, from the root, with the manifest's folder, its tree and its triplet named:
-
-  ```text
-  vcpkg\vcpkg.exe install --x-manifest-root=. --x-install-root=vcpkg_installed --triplet=x64-windows
-  vcpkg\vcpkg.exe install --x-manifest-root=build/vcpkg/raw --x-install-root=build/vcpkg/raw/vcpkg_installed --triplet=x64-windows-raw
-  ```
-
-  The second needs `AN_RAW_CLANG_CL` naming Visual Studio's clang-cl, which builds the RAW stack. The Premake build's
+  second manifest installed into a tree removes what the first put there. Configure installs nothing:
+  `build/scripts/tools/bootstrap.py` fills the trees (below). The Premake build's
   dependency scripts install into the classic tree, `vcpkg\installed`, with `--classic`, since vcpkg finds the root
   manifest above the folder they run in. `check_dependency_provenance.py` holds the register to the manifests: a port a
   manifest names is recorded, or declared outside the register's scope (an `outside` record), and the feature set a
   manifest asks of a port is one a record names.
+- **One command makes a machine ready to configure.** `python build/scripts/tools/bootstrap.py` installs every
+  dependency the CMake build reads where it reads it, and checks the tools it runs; `--dry-run` prints what it would
+  run. Its steps, each of which can be named alone: `--system` (Linux: the distribution packages), `--vcpkg` (the
+  vcpkg tool when it is not the release the submodule names, then the root manifest for the host's triplet or the one
+  `--triplet` names), `--raw` (the RAW manifest, with Visual Studio's clang-cl on Windows and clang-21 on Linux),
+  `--opencl` (Windows, never by default), `--qt` (Qt with a pinned aqtinstall), `--python` (the bundled runtime from
+  python-build-standalone, its archive refused unless its SHA-256 is the pinned one, with the pinned packages and
+  PySide6; on Windows the standard library packed as `python/python<version>.zip`), `--tsan-onetbb` (Linux, never by
+  default: the oneTBB the installed headers declare, built with ThreadSanitizer into `build/tsan-onetbb`) and `--tools`
+  (CMake at the presets' minimum, Ninja, the compilers, clang-format of the pinned major and Inno Setup on Windows; on
+  Linux it installs clang-format, clang-tidy, Doxygen and the pinned appimagetool where they are missing). With none
+  named it runs all but `--opencl` and `--tsan-onetbb`, and a step whose result is there at its versions does nothing.
+  Every version outside vcpkg is written once, in `build/versions.json`, which the bootstrap, the CMake build (Qt's)
+  and `product_measurement.py` read; while the Premake build exists its own copies - `QT_VERSION`, the Python setup
+  scripts - are held to that file by `bootstrap_test.py`.
 - **Qt through its own package; the docking framework in the tree.** Qt's modules are the targets of Qt's CMake
-  package, found in the repository's Qt alone at the version `afternight-common.lua` names, so a target takes Qt's
+  package, found in the repository's Qt alone at the version `build/versions.json` names, so a target takes Qt's
   include directories, its definitions - `QT_NO_DEBUG` outside Debug among them, so `Q_ASSERT` is compiled out of
   Release as Qt intends - and what Qt asks of a compiler from them, the Microsoft compiler's conformance mode
   (`/permissive-`) among it, and on Linux position-independent code. One thing of the package is taken back: on Linux

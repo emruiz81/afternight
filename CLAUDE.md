@@ -33,12 +33,14 @@ extensions, the Visual C++ runtime), and every suite under CTest (`ctest --prese
 command), and the instrumented trees as presets of their own (`msvc-asan`, `linux-asan`, `linux-tsan`, `linux-fuzz`),
 whose suites the campaign runners run with `--cmake build/cmake/<preset>`. Its dependencies come from vcpkg manifests -
 `vcpkg.json` at the root into `vcpkg_installed/<triplet>`, the private RAW stack's `build/vcpkg/raw/vcpkg.json` into
-the tree beside it - where the Premake build's scripts install into the classic tree with `--classic`; see
+the tree beside it - which `python build/scripts/tools/bootstrap.py` installs with Qt and the bundled Python, every
+version outside vcpkg from `build/versions.json`, while the Premake build's scripts install into the classic tree with
+`--classic`; see
 "CMake (being introduced)" in [docs/dev/guides/BUILD.md](docs/dev/guides/BUILD.md).
 
 - `build/premake/premake5.lua` — entry point; loads the other definitions
-- `build/premake/afternight-common.lua` — `QT_VERSION` (currently 6.10.3) and shared paths; the single
-  place to change the Qt version
+- `build/premake/afternight-common.lua` — `QT_VERSION` (currently 6.10.3) and shared paths; `build/versions.json`
+  states every version outside vcpkg, Qt's among them, and `bootstrap_test.py` holds the two equal
 - `build/premake/afternight-pm5.lua` — the main projects (the OpenCL proof backend only when
   `AFTERNIGHT_OPENCL=1` asks for it)
 - `build/premake/afternight-test-pm5.lua` — the `Test_*` Google Test projects

@@ -81,4 +81,4 @@ endlocal
 
 
 REM Use the global python interpreter for packaging the packed python
-python.exe package_python_lib.py ..\..\..\python\python\tools_msvc\Lib\ ..\..\..\python\python314.zip --exclude site-packages
+python.exe ..\tools\package_python_lib.py ..\..\..\python\python\tools_msvc\Lib\ ..\..\..\python\python314.zip --exclude site-packages

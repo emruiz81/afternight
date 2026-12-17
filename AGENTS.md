@@ -23,7 +23,7 @@ It is intended for any agentic workflow (GitHub Copilot, Codex, Cursor, Claude C
   `CMakePresets.json`, `cmake/`, its ports from the vcpkg manifests `vcpkg.json` and `build/vcpkg/*/vcpkg.json`) is
   being written beside it - "CMake (being introduced)" in `docs/dev/guides/BUILD.md`. The Premake build's dependency
   scripts install into vcpkg's classic tree and name `--classic`, since vcpkg finds the root manifest above them
-- UI: Qt 6 + KDDockWidgets. The authoritative Qt version is `QT_VERSION` in `build/premake/afternight-common.lua` (currently 6.10.3).
+- UI: Qt 6 + KDDockWidgets. The authoritative Qt version is `build/versions.json`'s (currently 6.10.3), the one file of every version outside vcpkg, which `build/scripts/tools/bootstrap.py` installs from; `QT_VERSION` in `build/premake/afternight-common.lua` is held equal to it until the Premake build goes.
 - Tests: Google Test
 - Deps of the product: oneTBB, Highway, OpenFITS, libtiff, libpng, libjpeg-turbo, LibRaw and a private RawSpeed build, OpenXISF, FFmpeg, Exiv2, FFTW (single precision), GSL (one function), nlohmann-json, Crashpad (MSVC/Linux), Qt's SQLite driver, and Python 3.14.7 for the extension hosts and runtime backend; `build/scripts/tools/dependencies.txt` is the register. OpenCV, the public LibRaw and, on Windows, Eigen serve only the library parity suite as reference libraries.
 - Platforms: Linux (Clang), Windows (clang-cl through Visual Studio 2026; the Microsoft compiler as an option with `AFTERNIGHT_TOOLCHAIN=msvc`)

@@ -50,10 +50,11 @@ python build/scripts/tools/rawspeed/qualify.py qualify --bin bin/clang-cl/releas
 python build/scripts/tools/rawspeed/qualify.py qualify --bin bin/clang-cl/debug --paths <local.json> --output <evidence>/debug.json
 python build/scripts/tools/rawspeed/check_runtime.py --bin bin/clang-cl/release --config release --paths <local.json> --fault-library obj/raw-qualification/Release/fault/afternight_rawspeed.dll --output <evidence>/runtime-release.json
 python build/scripts/tools/rawspeed/check_runtime.py --bin bin/clang-cl/debug --config debug --paths <local.json> --fault-library obj/raw-qualification/Debug/fault/afternight_rawspeedd.dll --output <evidence>/runtime-debug.json
-build\scripts\msvc\check_raw_cache.bat
+python build/scripts/tools/rawspeed/check_cache.py
 ```
 
-`check_raw_cache.bat` deliberately reinstalls only the two private packages. It proves clean source
+`check_cache.py` deliberately reinstalls only the two private packages, in the classic tree, with the clang-cl
+`AN_RAW_CLANG_CL` names or else Visual Studio's own, which it finds itself. It proves clean source
 builds, cache-only restore and cache misses after changing wrapper content or actual compiler bytes
 at a fixed path. The compiler probe uses an isolated copy with an inert PE overlay; it never modifies
 the installed VS compiler. It restores the checked-in wrapper and production package at completion.
