@@ -641,6 +641,11 @@ function(an_isolated_suite name)
     endforeach()
     foreach(external IN LISTS list_EXTERNALS)
         list(APPEND links an::${external})
+        # On Linux a suite that starts the interpreter links the dynamic loader's library with it, which the
+        # interpreter loads its extension modules through.
+        if(external STREQUAL "python" AND system STREQUAL "Linux")
+            list(APPEND links dl)
+        endif()
     endforeach()
     foreach(module IN LISTS list_QT)
         an_qt_module(${module} target)

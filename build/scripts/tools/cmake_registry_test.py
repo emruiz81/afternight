@@ -534,7 +534,8 @@ class IsolatedSuiteTests(RegistryCase):
             '  cmake_parse_arguments(PARSE_ARGV 1 ARG "" "" "INSTALL_RPATH")\n'
             '  message(STATUS "run path [${ARG_INSTALL_RPATH}]")\nendfunction()\n'
             'add_library(AfterNightEngine INTERFACE)\nadd_library(Lib INTERFACE)\nadd_custom_target(Runner)\n'
-            'foreach(stand_in an::gtest an::vcpkg_headers an::tbb an::kddockwidgets Qt6::Core Qt6::Gui Qt6::Test)\n'
+            'foreach(stand_in an::gtest an::vcpkg_headers an::tbb an::kddockwidgets an::python Qt6::Core Qt6::Gui '
+            'Qt6::Test)\n'
             '  add_library(${stand_in} INTERFACE IMPORTED)\nendforeach()\n%s\n' % (_quoted(MODULE), body),
             encoding='utf-8')
         shutil.rmtree(self.root / 'build', ignore_errors=True)
@@ -595,6 +596,17 @@ class IsolatedSuiteTests(RegistryCase):
     def test_qt_test_writes_no_build_or_source_directory_into_it(self):
         found, output = self.properties()
         self.assertEqual(found.get('QT_SKIP_DEFAULT_TESTCASE_DIRS'), 'ON', output)
+
+    def test_on_linux_a_suite_that_starts_the_interpreter_links_the_dynamic_loader_s_library(self):
+        self.sources.write_text(ISOLATED_SOURCES.replace('    external kddockwidgets\n',
+                                                         '    external kddockwidgets\n    external python\n'),
+                                encoding='utf-8')
+        found, output = self.properties('CMAKE_SYSTEM_NAME=Linux')
+        links = found.get('LINK_LIBRARIES', '').split(';')
+        self.assertIn('an::python', links, output)
+        self.assertEqual(links[links.index('an::python') + 1], 'dl', output)
+        found, output = self.properties('CMAKE_SYSTEM_NAME=Windows')
+        self.assertNotIn('dl', found.get('LINK_LIBRARIES', '').split(';'), output)
 
     def test_on_linux_a_suite_of_qt_runs_with_the_libraries_beside_it_and_another_with_none(self):
         _found, output = self.properties('CMAKE_SYSTEM_NAME=Linux')
@@ -855,13 +867,29 @@ class RuntimeManifestTests(RegistryCase):
         self.assertNotEqual(code, 0)
         self.assertIn('Visual C++ runtime', output)
 
-    def test_a_third_party_library_the_tree_builds_is_a_binary_of_the_product(self):
+    def test_on_linux_a_third_party_library_the_tree_builds_is_deployed_into_lib_with_its_links(self):
+        """Its folder of the build tree, which holds it and its links alone, is deployed whole into lib/, where the
+        deployment puts the libraries it loads: no folder a link reads its libraries from is one the deployment
+        fills."""
         declarations = ('add_library(Docking SHARED IMPORTED GLOBAL)\n'
-                        'set_target_properties(Docking PROPERTIES IMPORTED_LOCATION /built/lib/libdocking.so.4 '
-                        'IMPORTED_SONAME libdocking.so.4)\nan_runtime_third_party(Docking)')
+                        'set_target_properties(Docking PROPERTIES IMPORTED_LOCATION '
+                        '/built/third_party/lib/libdocking.so.4 IMPORTED_SONAME libdocking.so.4)\n'
+                        'an_runtime_third_party(Docking)')
         manifest = self.manifest(declarations, system='Linux', product=True)
-        self.assertIn('/built/lib/libdocking.so.4', manifest['binaries'])
-        self.assertNotIn('/built/lib/libdocking.so.4', self.manifest(declarations, system='Linux')['binaries'])
+        self.assertIn({'source': '/built/third_party/lib', 'destination': 'lib'}, manifest['trees'])
+        self.assertEqual([binary for binary in manifest['binaries'] if 'docking' in binary], [])
+        self.assertEqual(self.manifest(declarations, system='Linux')['trees'], [])
+
+    def test_on_windows_a_third_party_library_the_tree_builds_is_a_binary_of_the_product(self):
+        redistributable = self.root / 'redist'
+        (redistributable / 'x64' / 'Microsoft.VC145.CRT').mkdir(parents=True)
+        define = 'AN_VISUAL_CPP_REDIST=%s' % _quoted(redistributable)
+        declarations = ('add_library(Docking SHARED IMPORTED GLOBAL)\n'
+                        'set_target_properties(Docking PROPERTIES IMPORTED_LOCATION /runnable/docking.dll '
+                        'IMPORTED_IMPLIB /built/lib/docking.lib)\nan_runtime_third_party(Docking)')
+        manifest = self.manifest(declarations, system='Windows', product=True, defines=[define])
+        self.assertIn('/runnable/docking.dll', manifest['binaries'])
+        self.assertEqual(manifest['trees'], [])
 
 
 if __name__ == '__main__':

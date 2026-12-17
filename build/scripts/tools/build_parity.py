@@ -328,6 +328,8 @@ _GNU_BOOKKEEPING = ('-MD', '-MMD', '-MP')
 _GNU_BOOKKEEPING_WITH_VALUE = ('-MT', '-MF', '-MQ')
 # Options that take the next argument as part of themselves.
 _JOINED_WITH_NEXT = ('-Xclang', '-x', '-arch', '-target', '-Xlinker', '-mllvm')
+# Where Premake's make files write a target's objects, and with them the placeholder of its precompiled header.
+_PREMAKE_OBJECTS = 'obj/'
 
 
 def _value_of(kind, value, style, directory, repo_root):
@@ -350,6 +352,9 @@ def normalize_compile(command, style, directory, repo_root, source=None):
     tokens = _tokens(command, style)
     if tokens and is_program(tokens[0]):
         tokens = tokens[1:]
+    precompiled = False
+    if style == 'gnu':
+        tokens, precompiled = _gnu_precompiled_header_loaded(tokens)
     values = _MSVC_COMPILE_VALUES if style == 'msvc' else _GNU_COMPILE_VALUES
     written = _MSVC_WRITTEN if style == 'msvc' else _GNU_WRITTEN
     prefixes = ('/', '-') if style == 'msvc' else ('-',)
@@ -422,9 +427,43 @@ def normalize_compile(command, style, directory, repo_root, source=None):
         options = [option for option in options if option != '/Fd<path>']
     if style == 'msvc':
         options = _precompiled_header_use(options, facts)
+    else:
+        _gnu_precompiled_header_use(facts, precompiled)
     if options:
         facts['option'] = options
     return dict(facts)
+
+
+def _gnu_precompiled_header_loaded(tokens):
+    """(tokens, whether the unit loads a precompiled header) of a GNU compile, without CMake's spelling of that use:
+    `-Xclang -include-pch -Xclang <header>.pch`, the wrapper it forces after it (`-Xclang -include -Xclang
+    <wrapper>`, which includes the target's header and nothing else), and `-Winvalid-pch`, which asks for a warning
+    when the precompiled header cannot be used. A compile that loads none keeps every token."""
+    loads = any(token == '-Xclang' and following == '-include-pch' for token, following in zip(tokens, tokens[1:]))
+    if not loads:
+        return tokens, False
+    kept = []
+    index = 0
+    while index < len(tokens):
+        if (tokens[index] == '-Xclang' and index + 3 < len(tokens) and tokens[index + 2] == '-Xclang'
+                and tokens[index + 1] in ('-include-pch', '-include')):
+            index += 4
+            continue
+        if tokens[index] != '-Winvalid-pch':
+            kept.append(tokens[index])
+        index += 1
+    return kept, True
+
+
+def _gnu_precompiled_header_use(facts, loaded):
+    """A GNU unit's precompiled header compared by whether the unit is compiled through one: Premake's make file
+    forces a placeholder of the target's header from the object directory, the precompiled header (`.gch`) beside it,
+    and CMake loads its own (`_gnu_precompiled_header_loaded`). Either is the forced include `<precompiled header>`,
+    first, as both builds force it before any other."""
+    forced = [value for value in facts.get('forced include', [])
+              if not (value.startswith(_PREMAKE_OBJECTS) and value.lower().endswith(HEADER_EXTENSIONS))]
+    if loaded or len(forced) < len(facts.get('forced include', [])):
+        facts['forced include'] = ['<precompiled header>'] + forced
 
 
 def _precompiled_header_use(options, facts):
@@ -550,6 +589,8 @@ def _normalize_gnu_link(tokens, archiver, directory, repo_root, facts, add, file
     items = _linker_arguments(tokens)
     whole = False
     states = []
+    # The linker joins the directories of every -rpath, and of every -rpath-link, in order, and writes one once.
+    directories = collections.OrderedDict((name, []) for name in _LINKER_DIRECTORIES)
     index = 0
     while index < len(items):
         kind, token = items[index]
@@ -576,8 +617,10 @@ def _normalize_gnu_link(tokens, archiver, directory, repo_root, facts, add, file
             if name in _LINKER_BOOKKEEPING:
                 continue
             if name in _LINKER_DIRECTORIES and value is not None:
-                value = ':'.join(part if part.startswith('$') else normalize_path(part, style, directory, repo_root)
-                                 for part in value.split(':'))
+                directories[name].extend(part if part.startswith('$') else normalize_path(part, style, directory,
+                                                                                          repo_root)
+                                         for part in value.split(':') if part)
+                continue
             add('option', '-Wl,%s' % name if value is None else '-Wl,%s,%s' % (name, value))
             continue
         library = '--whole-archive ' if whole else ''
@@ -614,6 +657,9 @@ def _normalize_gnu_link(tokens, archiver, directory, repo_root, facts, add, file
             add('library', library + file_name(token))
         else:
             add('input', normalize_path(token, style, directory, repo_root))
+    for name, held in directories.items():
+        if held:
+            add('option', '-Wl,%s,%s' % (name, ':'.join(dict.fromkeys(held))))
     if 'option' in facts:
         facts['option'] = list(dict.fromkeys(facts['option']))
     return dict(facts)
@@ -741,11 +787,14 @@ def pe_facts(text):
 def elf_facts(text, debug_link_text=''):
     """The facts of a Linux binary from `llvm-readobj --dynamic-table --needed-libs --dyn-syms` and its
     `--string-dump=.gnu_debuglink`: the dynamic symbols it defines, the libraries it needs, its run path and its
-    debug link."""
-    facts = {'export': [], 'needed': [], 'runpath': [], 'rpath': [], 'debug link': []}
+    debug link. A weak definition is a weak export, apart from the exports: a copy of an inline function, a template's
+    instance or an inline variable, which a binary emits where its compile kept one out of line, so which of them a
+    binary carries follows its compile, where the symbols it defines once are its interface."""
+    facts = {'export': [], 'weak export': [], 'needed': [], 'runpath': [], 'rpath': [], 'debug link': []}
     in_needed = False
     in_symbol = False
     name = None
+    weak = False
     for line in text.splitlines():
         stripped = line.strip()
         match = re.match(r'^0x[0-9A-Fa-f]+\s+(RUNPATH|RPATH)\s+Library (?:runpath|rpath): \[(.*)\]$', stripped)
@@ -764,21 +813,46 @@ def elf_facts(text, debug_link_text=''):
         if stripped == 'Symbol {':
             in_symbol = True
             name = None
+            weak = False
             continue
         if in_symbol and stripped.startswith('Name:'):
             name = re.sub(r'\s*\(\d+\)$', '', stripped.split(':', 1)[1].strip())
+        elif in_symbol and stripped.startswith('Binding:'):
+            weak = stripped.split(':', 1)[1].strip().startswith('Weak')
         elif in_symbol and stripped.startswith('Section:'):
             if name and not stripped.split(':', 1)[1].strip().startswith('Undefined'):
-                facts['export'].append(name)
+                facts['weak export' if weak else 'export'].append(name)
         elif in_symbol and stripped == '}':
             in_symbol = False
     match = re.search(r'\[\s*\d+\]\s+(\S+)', debug_link_text or '')
     facts['debug link'] = [match.group(1)] if match else ['none']
     facts['export'] = sorted(facts['export'])
+    facts['weak export'] = sorted(facts['weak export'])
     facts['needed'] = sorted(facts['needed'])
     if not facts['rpath']:
         del facts['rpath']
     return facts
+
+
+def _exports_alike(first, second):
+    """Two {binary: facts} whose binaries read weak exports apart in one capture and not in the other - one taken
+    before they were - with the weak exports joined to the exports, so that the same binary compares the same."""
+    first, second = dict(first), dict(second)
+    for name in set(first) & set(second):
+        left, right = first[name], second[name]
+        if ('weak export' in left) == ('weak export' in right):
+            continue
+        if 'weak export' in left:
+            first[name] = _weak_joined(left)
+        else:
+            second[name] = _weak_joined(right)
+    return first, second
+
+
+def _weak_joined(facts):
+    joined = {fact: values for fact, values in facts.items() if fact != 'weak export'}
+    joined['export'] = sorted(facts.get('export', []) + facts['weak export'])
+    return joined
 
 
 def binary_reader(tool):
@@ -1492,6 +1566,7 @@ def compare(first_directory, second_directory, targets=None):
                 right_owners = _binary_owners(second_manifest, second)
                 left = {binary: facts for binary, facts in left.items() if left_owners.get(binary) in wanted}
                 right = {binary: facts for binary, facts in right.items() if right_owners.get(binary) in wanted}
+            left, right = _exports_alike(left, right)
             rows.extend(_paired_rows('L3', left, right, 'binary'))
         elif level == 'L4':
             left, right = first['L4']['suites'], second['L4']['suites']

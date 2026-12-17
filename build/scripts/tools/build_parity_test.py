@@ -309,6 +309,19 @@ class GnuLinkSpellingTests(unittest.TestCase):
         self.assertIn('-Wl,-rpath-link,openfits/lib:openxisf/lib', option)
         self.assertIn('-Wl,-rpath,$ORIGIN:$ORIGIN/lib', option)
 
+    def test_a_run_path_given_in_several_options_is_the_one_the_linker_writes(self):
+        """The linker joins the directories of every -rpath in order and writes a directory once."""
+        self.assertEqual(self.rows("clang++ -o A a.o -Wl,-rpath,'$ORIGIN':'$ORIGIN/lib' -Wl,-rpath,'$ORIGIN/lib'",
+                                   '/usr/bin/clang++ -o A a.o -Wl,-rpath,"\\$ORIGIN:\\$ORIGIN/lib"'), [])
+        self.assertEqual(self.rows('clang++ -o A a.o -Wl,-rpath,$ORIGIN -Xlinker -rpath -Xlinker $ORIGIN/lib',
+                                   '/usr/bin/clang++ -o A a.o -Wl,-rpath,$ORIGIN:$ORIGIN/lib'), [])
+
+    def test_a_run_path_in_another_order_is_a_difference(self):
+        rows = self.rows('clang++ -o A a.o -Wl,-rpath,$ORIGIN -Wl,-rpath,$ORIGIN/lib',
+                         '/usr/bin/clang++ -o A a.o -Wl,-rpath,$ORIGIN/lib:$ORIGIN')
+        self.assertEqual(sorted(rows), ['option only in the first: -Wl,-rpath,$ORIGIN:$ORIGIN/lib',
+                                        'option only in the second: -Wl,-rpath,$ORIGIN/lib:$ORIGIN'])
+
     def test_the_file_of_what_a_link_read_is_bookkeeping(self):
         self.assertEqual(self.rows('clang++ -o A a.o', '/usr/bin/clang++ -Xlinker '
                                    '--dependency-file=src/A/CMakeFiles/A.dir/link.d -o A a.o'), [])
@@ -406,6 +419,20 @@ DynamicSymbols [
   }
   Symbol {
     Name: _ZN2an8platform17initializeLoggingEv (812)
+    Value: 0x46770
+    Size: 112
+    Binding: Global (0x1)
+    Type: Function (0x2)
+    Other: 0
+    Section: .text (0xE)
+  }
+  Symbol {
+    Name: _ZN7QString8fromUtf8E14QByteArrayView (960)
+    Value: 0x467F0
+    Size: 64
+    Binding: Weak (0x2)
+    Type: Function (0x2)
+    Other: 0
     Section: .text (0xE)
   }
   Symbol {
@@ -440,6 +467,13 @@ class BinaryFactTests(unittest.TestCase):
         self.assertEqual(facts['needed'], ['libc.so.6', 'libstdc++.so.6'])
         self.assertEqual(facts['runpath'], ['$ORIGIN:$ORIGIN/lib'])
         self.assertEqual(facts['debug link'], ['libAfterNightPlatform.so.debug'])
+
+    def test_a_weak_definition_is_a_weak_export_and_not_an_export(self):
+        """A weak definition is a copy of an inline function, a template's instance or an inline variable, which a
+        binary emits where the compiler kept it out of line; what it defines once is its interface."""
+        facts = parity.elf_facts(ELF_READING, DEBUGLINK_READING)
+        self.assertNotIn('_ZN7QString8fromUtf8E14QByteArrayView', facts['export'])
+        self.assertEqual(facts['weak export'], ['_ZN7QString8fromUtf8E14QByteArrayView'])
 
 
 class RegisterTests(ScratchCase):
@@ -720,6 +754,34 @@ class CompareTests(CaptureCase):
         self.assertEqual(code, 0, text)
         self.assertIn('L3 is not in the second capture', text)
 
+    def elf_reader(self, exports, weak=None):
+        def read(path):
+            facts = {'export': list(exports), 'needed': ['libc.so.6'], 'runpath': ['$ORIGIN'], 'debug link': ['none']}
+            if weak is not None:
+                facts['weak export'] = list(weak)
+            return facts
+        return read
+
+    def test_a_weak_export_one_binary_holds_alone_is_a_row_of_its_own(self):
+        root = self.make_checkout()
+        first = self.capture(root, 'first', read_binary=self.elf_reader(['a'], weak=['w']))
+        second = self.capture(root, 'second', read_binary=self.elf_reader(['a'], weak=[]))
+        code, text = self.run_main('compare', first, second)
+        self.assertEqual(code, 1, text)
+        self.assertIn('\tweak export\tonly in the first: w', text)
+        self.assertNotIn('\texport\t', text)
+
+    def test_an_older_capture_that_read_weak_exports_as_exports_compares_by_every_export(self):
+        """A capture taken before weak exports were read apart holds them among its exports; the other's are
+        joined to its exports for the comparison, so the same binary compares the same."""
+        root = self.make_checkout()
+        older = self.capture(root, 'older', read_binary=self.elf_reader(['a', 'w']))
+        newer = self.capture(root, 'newer', read_binary=self.elf_reader(['a'], weak=['w']))
+        code, text = self.run_main('compare', older, newer)
+        self.assertEqual(code, 0, text)
+        code, text = self.run_main('compare', newer, older)
+        self.assertEqual(code, 0, text)
+
     def test_timings_are_reported_and_never_fail(self):
         root = self.make_checkout()
         captures = []
@@ -785,6 +847,37 @@ class CMakeSpellingTests(unittest.TestCase):
         cmake = ('clang-cl.exe /O2 /Yu%s /FpE:/afternight/build/cmake/clang-cl-release/src/A/CMakeFiles/A.dir/.//'
                  'cmake_pch.cxx.pch /FI%s -c -- E:\\afternight\\src\\A\\a.cpp' % (wrapper, wrapper))
         self.assertEqual(compile_rows(msbuild, cmake, second_directory=self.BUILD), [])
+
+    def test_a_unit_compiled_through_cmake_s_gnu_precompiled_header_reads_as_premake_s(self):
+        """Premake's make file forces a placeholder of the target's header from the object directory, its `.gch`
+        beside it; CMake loads its precompiled header and forces its wrapper, asking to be warned when it cannot be
+        used. Both compile the unit through the target's precompiled header."""
+        cmake_dir = GNU_ROOT + '/build/cmake/linux-release/src/A/CMakeFiles/A.dir'
+        premake = ('clang++ -MD -MP -DNDEBUG -O3 -include ../../obj/A/clang/x64/Release/stdafx.hpp '
+                   '-o "../../obj/A/clang/x64/Release/a.o" -MF "../../obj/A/clang/x64/Release/a.d" -c '
+                   '"../../src/A/a.cpp"')
+        cmake = ('/usr/bin/clang++ -DNDEBUG -O3 -Winvalid-pch -Xclang -include-pch -Xclang %s/cmake_pch.hxx.pch '
+                 '-Xclang -include -Xclang %s/cmake_pch.hxx -MD -MT src/A/CMakeFiles/A.dir/a.cpp.o '
+                 '-MF src/A/CMakeFiles/A.dir/a.cpp.o.d -o src/A/CMakeFiles/A.dir/a.cpp.o -c %s/src/A/a.cpp'
+                 % (cmake_dir, cmake_dir, GNU_ROOT))
+        self.assertEqual(compile_rows(premake, cmake, style='gnu', first_directory=GNU_ROOT + '/build/make-linux',
+                                      second_directory=GNU_ROOT + '/build/cmake/linux-release',
+                                      source=GNU_ROOT + '/src/A/a.cpp', root=GNU_ROOT), [])
+
+    def test_a_gnu_unit_compiled_without_the_precompiled_header_is_a_difference(self):
+        rows = compile_rows('clang++ -O3 -include ../../obj/A/clang/x64/Release/stdafx.hpp -c ../../src/A/a.cpp',
+                            '/usr/bin/clang++ -O3 -c /work/afternight/src/A/a.cpp', style='gnu',
+                            first_directory=GNU_ROOT + '/build/make-linux',
+                            second_directory=GNU_ROOT + '/build/cmake/linux-release',
+                            source=GNU_ROOT + '/src/A/a.cpp', root=GNU_ROOT)
+        self.assertEqual(rows, ['forced include only in the first: <precompiled header>'])
+
+    def test_a_header_forced_from_the_sources_is_not_a_precompiled_header(self):
+        facts = parity.normalize_compile('clang++ -O3 -Winvalid-pch -include ../../src/A/Config.hpp -c '
+                                         '../../src/A/a.cpp', 'gnu', GNU_ROOT + '/build/make-linux', GNU_ROOT,
+                                         '../../src/A/a.cpp')
+        self.assertEqual(facts['forced include'], ['src/A/Config.hpp'])
+        self.assertIn('-Winvalid-pch', facts['option'])
 
     def test_a_unit_compiled_without_the_precompiled_header_is_a_difference(self):
         rows = compile_rows('/c /O2 /Yu"stdafx.hpp" /FpE:\\X\\A.PCH /FISTDAFX.HPP', 'clang-cl.exe /O2 -c',

@@ -151,8 +151,9 @@ function(an_engine_loop)
     set_property(GLOBAL APPEND PROPERTY AN_ENGINE_LOOP ${ARGN})
 endfunction()
 
-# Adds a target of a third-party project the tree builds to what `runtime` holds: its library is a binary of the tree,
-# kept where it is built.
+# Adds a target of a third-party project the tree builds to what `runtime` holds. On Windows its library is a binary of
+# the tree, kept where it is built; on Linux the folder of the build tree it is built into, which holds it and its links
+# alone, is copied into lib/, its links as links (cmake/third_party/kddockwidgets.cmake says why).
 function(an_runtime_third_party)
     set_property(GLOBAL APPEND PROPERTY AN_RUNTIME_THIRD_PARTY ${ARGN})
 endfunction()
@@ -288,9 +289,10 @@ function(an_runtime_target name)
     if(ARG_PRODUCT)
         get_property(third_party GLOBAL PROPERTY AN_RUNTIME_THIRD_PARTY)
         foreach(target IN LISTS third_party)
-            list(APPEND binaries "\"$<TARGET_FILE:${target}>\"")
             if(system STREQUAL "linux")
-                list(APPEND binaries "\"$<TARGET_SONAME_FILE:${target}>\"" "\"$<TARGET_LINKER_FILE:${target}>\"")
+                list(APPEND trees "{\"source\": \"$<TARGET_FILE_DIR:${target}>\", \"destination\": \"lib\"}")
+            else()
+                list(APPEND binaries "\"$<TARGET_FILE:${target}>\"")
             endif()
         endforeach()
         if(WIN32)

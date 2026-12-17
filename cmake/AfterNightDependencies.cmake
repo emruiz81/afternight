@@ -69,6 +69,12 @@ endif()
 if(NOT CMAKE_SCRIPT_MODE_FILE)
     find_package(Qt6 ${AN_QT_VERSION} EXACT REQUIRED COMPONENTS Core Gui Widgets Svg Sql Network Concurrent Test
                  PATHS "${AN_QT_ROOT}" NO_DEFAULT_PATH)
+    # On Linux, Qt's Gui module names OpenGL in its link interface - the system's libOpenGL and libGLX - for a program
+    # that calls OpenGL itself. The product calls none: Qt's own libraries load what they draw with, and libQt6Gui needs
+    # neither of the two, so a binary that linked them would need two libraries of the system Qt does not.
+    if(NOT WIN32 AND TARGET WrapOpenGL::WrapOpenGL)
+        set_property(TARGET WrapOpenGL::WrapOpenGL PROPERTY INTERFACE_LINK_LIBRARIES "")
+    endif()
 endif()
 
 # One static or import library of vcpkg's tree as an imported target, by its file's base name: on Windows

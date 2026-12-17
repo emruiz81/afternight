@@ -17,9 +17,13 @@
 #
 # A consumer reads its headers as system headers, as every other library's (cmake/AfterNightDependencies.cmake), and
 # links it as an::kddockwidgets. Its binary carries the name the product has always loaded - kddockwidgets-qt6, with
-# `d` in Debug - and goes where the first-party binaries go: beside them on Windows, and on Linux into the runnable
-# tree's lib/, beside the Qt libraries it loads. Its target is in the folder `third-party`, by which the build's checks
-# tell it from a first-party target: it has no registry record, and a target that links it links an external library.
+# `d` in Debug. On Windows it goes where the first-party binaries go, beside them. On Linux it is built into a folder of
+# the build tree that holds it and its links alone, which the deployment copies into the runnable tree's lib/, beside
+# the Qt libraries it loads: lib/ also holds the copies the deployment makes of the libraries the binaries load, and
+# CMake orders the folders a link searches for the libraries a linked library needs by the files each folder holds, so
+# a link that read its library from there would be written one way before the first deployment and another after it.
+# Its target is in the folder `third-party`, by which the build's checks tell it from a first-party target: it has no
+# registry record, and a target that links it links an external library.
 
 include_guard(GLOBAL)
 
@@ -80,7 +84,7 @@ unset(_an_kddw_binary)
 
 set(_an_kddw_output "${AN_RUNNABLE_DIRECTORY}")
 if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
-    set(_an_kddw_output "${AN_RUNNABLE_DIRECTORY}/lib")
+    set(_an_kddw_output "${CMAKE_BINARY_DIR}/third_party/lib")
 endif()
 # Its own definition gives a single-configuration tree the major version as a suffix; the name the product loads has
 # none in Release and `d` in Debug.
@@ -100,5 +104,6 @@ endif()
 unset(_an_kddw_output)
 
 add_library(an::kddockwidgets ALIAS kddockwidgets)
-# Its library is a binary of the tree, which the deployment keeps where it is built.
+# Its library is deployed with the product: on Windows a binary of the tree, kept where it is built; on Linux its
+# folder, copied into lib/.
 an_runtime_third_party(kddockwidgets)

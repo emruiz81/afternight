@@ -219,12 +219,19 @@ out of date, and it schedules every target's units at once.
   package, found in the repository's Qt alone at the version `afternight-common.lua` names, so a target takes Qt's
   include directories, its definitions - `QT_NO_DEBUG` outside Debug among them, so `Q_ASSERT` is compiled out of
   Release as Qt intends - and what Qt asks of a compiler from them, the Microsoft compiler's conformance mode
-  (`/permissive-`) among it. `an_qt_resources` compiles a resource collection into its target, and
-  `an_precompiled_header` gives a library its precompiled header, which the resource compiler's unit is compiled through
-  as well. KDDockWidgets is built in the tree from its submodule by its own CMake definition
+  (`/permissive-`) among it, and on Linux position-independent code. One thing of the package is taken back: on Linux
+  Qt Gui names the system's OpenGL libraries, libOpenGL and libGLX, in its link interface (`WrapOpenGL::WrapOpenGL`)
+  for a program that calls OpenGL itself; the product calls none and `libQt6Gui` needs neither, so a binary that linked
+  them would need two libraries of the system Qt does not. `an_qt_resources` compiles a resource collection into its
+  target, and `an_precompiled_header` gives a library its precompiled header, which the resource compiler's unit is
+  compiled through as well. KDDockWidgets is built in the tree from its submodule by its own CMake definition
   (`cmake/third_party/kddockwidgets.cmake`, its options pinned there), as `an::kddockwidgets`, with the compiler of the
   tree; a consumer includes its headers by the paths of its source tree (`kddockwidgets/qtwidgets/views/View.h`), which
-  its installed tree keeps as well. Its target is in the folder `third-party`, by which the checks read it as an
+  its installed tree keeps as well. On Windows its library goes beside the first-party binaries. On Linux it is built
+  into a folder of the build tree that holds it alone and deployed, with its links, into the runnable tree's `lib/`:
+  CMake orders the folders a link searches for what a linked library needs by the files each folder holds, and `lib/`
+  holds the deployment's copies, so a link that read the library from there would be written one way before the first
+  deployment and another after it. Its target is in the folder `third-party`, by which the checks read it as an
   external library rather than a target of the registry.
 - **One step deploys what a tree loads.** `runtime`, which `all` includes, and `runtime-engine` run
   `build/scripts/tools/deploy_runtime.py` over a manifest the configure writes (`cmake/AfterNightRuntime.cmake`), in
