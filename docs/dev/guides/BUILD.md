@@ -304,6 +304,19 @@ out of date, and it schedules every target's units at once.
   (`an_libfuzzer_target`). Each has a build preset, an `-engine` one, and a `-checks` test preset, and no sweep: its
   suites are run by `run_sanitizer_campaign.py` and `run_fuzz_campaign.py` with `--cmake build/cmake/<preset>`, which
   apply the matrix's options and refuse a binary that carries no instrumentation.
+- **The generation switches are options.** `AFTERNIGHT_RAWSPEED` and `AFTERNIGHT_PYTHON` are on unless a configure
+  turns them off (`-DAFTERNIGHT_RAWSPEED=OFF` links the engine with vcpkg's LibRaw rather than the private RAW stack and
+  deploys none of that stack; `-DAFTERNIGHT_PYTHON=OFF` builds the Python adapter without the runtime, where it reports
+  itself absent), and `AFTERNIGHT_OPENCL` is off unless a configure asks for it: `-DAFTERNIGHT_OPENCL=ON` makes the
+  OpenCL proof backend and its suite, on Windows alone, and nothing else. `check_gpu_backend_optionality.py` holds the
+  last: the root `CMakeLists.txt` declares the option `OFF`, the registry records the two as `opt-in`, and every
+  configured tree makes both when its cache says it was configured with the option and neither otherwise. The RAW
+  qualification's tools (`build/scripts/tools/rawspeed/`) have presets of their own beside their project, one per
+  platform, configuration and decoder - `windows-release`, `windows-native-debug`, `linux-release`, ... - each built
+  against the engine of the CMake tree of its configuration and installed into that tree's runnable directory, and a
+  `linux-asan` preset for the boundary's regression under the sanitizers, which
+  `build/scripts/tools/rawspeed/sanitize.py` builds over the instrumented private packages and runs; its README says
+  how.
 - **Every suite is a CTest test.** `cmake/AfterNightTesting.cmake` registers each test executable from its record, run
   through `build/scripts/tools/run_suite.py` with the labels `product`, `engine` and `slow`; "CTest (being introduced)"
   in [TESTING.md](TESTING.md) says what the launcher does around a suite and which presets run which suites.

@@ -24,6 +24,7 @@ import unittest
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import check_gpu_backend_optionality as optionality  # noqa: E402
+import cmake_tree_fixture as fixture  # noqa: E402
 
 
 MSVC_DEPENDENCIES = (
@@ -47,6 +48,40 @@ OPT_IN_INSTALLER = (
     'vcpkg install opencl --vcpkg-root=. --triplet=x64-windows-opencl --overlay-triplets=..\\build\\vcpkg\\triplets\n'
 )
 
+ROOT_DEFINITION = (
+    'cmake_minimum_required(VERSION 4.3)\n'
+    'project(AfterNight LANGUAGES C CXX)\n'
+    'option(AFTERNIGHT_PYTHON "Build the engine\'s Python adapter with the bundled Python runtime" ON)\n'
+    'option(AFTERNIGHT_OPENCL "Build the OpenCL proof backend and its suite (Windows, never shipped)" OFF)\n'
+)
+
+REGISTRY = '''# The registry's records the check reads.
+
+target AfterNightEngine
+    workspace    main
+    kind         shared
+    class        engine
+    state        active
+    depends      -
+    sources      src/AfterNightEngine
+
+target AfterNightEngineOpenClBackend
+    workspace    main
+    kind         shared
+    class        engine
+    state        opt-in
+    depends      AfterNightEngine
+    sources      src/AfterNightEngineOpenClBackend
+
+target Test_EngineOpenClBackend
+    workspace    tests
+    kind         console
+    class        engine
+    state        opt-in
+    depends      AfterNightEngine, AfterNightEngineOpenClBackend
+    sources      src/AfterNightTests/Test_EngineOpenClBackend
+'''
+
 
 class OptionalityCase(unittest.TestCase):
     """A tree whose dependency scripts install no GPU SDK and whose backend is opt-in."""
@@ -61,6 +96,8 @@ class OptionalityCase(unittest.TestCase):
         self.write(optionality.OPT_IN_INSTALLER, OPT_IN_INSTALLER)
         for definition in optionality.PREMAKE_DEFINITIONS:
             self.write(definition, 'local common = require "afternight-common"\n%s\n' % optionality.OPT_IN_GATE)
+        self.write(optionality.CMAKE_DEFINITION, ROOT_DEFINITION)
+        self.write(optionality.REGISTRY, REGISTRY)
 
     def write(self, relative, text):
         path = self.root / relative
@@ -163,6 +200,65 @@ class PremakeGateTests(OptionalityCase):
     def test_the_test_workspace_needs_the_same_gate(self):
         self.write(optionality.PREMAKE_DEFINITIONS[1], 'local common = require "afternight-common"\n')
         self.assertRejected('afternight-test-pm5.lua does not gate the GPU backend on AFTERNIGHT_OPENCL=1')
+
+
+class CMakeDefinitionTests(OptionalityCase):
+    """The CMake build makes the backend only when its option asks for it, and the registry says so."""
+
+    def test_an_option_on_by_default_fails(self):
+        self.write(optionality.CMAKE_DEFINITION, ROOT_DEFINITION.replace('never shipped)" OFF)', 'never shipped)" ON)'))
+        self.assertRejected('CMakeLists.txt declares AFTERNIGHT_OPENCL ON by default; the backend is made only when '
+                            'it is asked for')
+
+    def test_a_root_definition_without_the_option_fails(self):
+        self.write(optionality.CMAKE_DEFINITION, 'cmake_minimum_required(VERSION 4.3)\nproject(AfterNight)\n')
+        self.assertRejected('CMakeLists.txt declares no AFTERNIGHT_OPENCL option')
+
+    def test_a_backend_record_that_is_active_fails(self):
+        self.write(optionality.REGISTRY, REGISTRY.replace(
+            'class        engine\n    state        opt-in\n    depends      AfterNightEngine\n',
+            'class        engine\n    state        active\n    depends      AfterNightEngine\n'))
+        self.assertRejected('consumer_targets.txt records AfterNightEngineOpenClBackend as active, where every tree '
+                            'would make it')
+
+    def test_a_registry_without_the_suite_s_record_fails(self):
+        self.write(optionality.REGISTRY, REGISTRY.split('target Test_EngineOpenClBackend')[0])
+        self.assertRejected('consumer_targets.txt has no record of Test_EngineOpenClBackend')
+
+
+class CMakeTreeTests(OptionalityCase):
+    """Every configured tree makes the backend and its suite when, and only when, it was configured to."""
+
+    def setUp(self):
+        super().setUp()
+        self.build = fixture.materialize(str(self.root), registry=False)
+        # The fixture's project brings its own root definition and registry; the check reads these.
+        self.write(optionality.CMAKE_DEFINITION, ROOT_DEFINITION)
+        self.write(optionality.REGISTRY, REGISTRY)
+
+    def plant(self, *names):
+        """Give the tree's targets the backend's names, as a tree configured with the option holds them."""
+        for planted, name in zip(('AfterNightEnginePythonAdapter', 'Test_EngineCore'), names):
+            fixture.edit_target(self.build, planted, lambda target, name=name: target.update(name=name))
+
+    def test_a_default_tree_that_makes_no_gpu_target_passes(self):
+        self.assertClean()
+
+    def test_a_default_tree_that_makes_the_backend_fails(self):
+        self.plant('AfterNightEngineOpenClBackend')
+        self.assertRejected('cmake/fixture is configured without AFTERNIGHT_OPENCL and makes '
+                            'AfterNightEngineOpenClBackend')
+
+    def test_a_tree_configured_with_the_option_makes_the_backend_and_its_suite(self):
+        fixture.set_cache(self.build, 'AFTERNIGHT_OPENCL', 'ON')
+        self.plant('AfterNightEngineOpenClBackend', 'Test_EngineOpenClBackend')
+        self.assertClean()
+
+    def test_a_tree_configured_with_the_option_that_leaves_out_the_suite_fails(self):
+        fixture.set_cache(self.build, 'AFTERNIGHT_OPENCL', 'ON')
+        self.plant('AfterNightEngineOpenClBackend')
+        self.assertRejected('cmake/fixture is configured with AFTERNIGHT_OPENCL and makes AfterNightEngineOpenClBackend '
+                            'without Test_EngineOpenClBackend')
 
 
 class RepositoryTests(unittest.TestCase):

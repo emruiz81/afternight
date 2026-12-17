@@ -222,6 +222,18 @@ object directory, between configurations, or the second run measures the first o
 link option alone does relink on Linux: every binary depends on its own makefile, which Premake rewrites
 only when its text changes.
 
+**CMake (being introduced).** In the CMake build the absent configuration is a tree of its own, configured from the
+ordinary preset with the option turned off, so nothing is regenerated over the ordinary tree and nothing needs
+touching; its engine loop builds and deploys the adapter and its suite. No other run compiles the absent configuration,
+and under clang-cl's `-Wall` a definition only the present one uses fails it, so a change to the adapter builds it.
+Remove both of its trees afterwards: the checks read every tree under the CMake build's tree folder.
+
+```text
+build\scripts\vsenv.cmd cmake --preset clang-cl-release -B build/cmake/python-off -DAFTERNIGHT_PYTHON=OFF -DAN_RUNNABLE_TAG=python-off-cmake
+build\scripts\vsenv.cmd cmake --build build/cmake/python-off --target runtime-engine
+build\scripts\vsenv.cmd ctest --test-dir build/cmake/python-off -R Test_EnginePythonAdapter
+```
+
 The interpreter cases need a Python installation and state where it is rather than searching for
 one: `AFTERNIGHT_TEST_PYTHON_HOME` names it, and `PythonLib` beside the test executable is the
 fallback,

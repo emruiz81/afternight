@@ -109,6 +109,31 @@ mkdir -p obj/raw-cache-linux
 ./build/scripts/linux/install_raw_deps.sh --only-binarycaching > obj/raw-cache-linux/restore.log 2>&1
 ```
 
+## CMake (being introduced)
+
+The project has presets of its own (`CMakePresets.json` beside it), which build the tools against the engine of
+the repository's CMake tree of the same configuration - `build/cmake/clang-cl-<config>` on Windows, the runnable
+tree `bin/clang-cmake/<config>` on Linux - and install them into that tree's runnable directory
+(`bin/clang-cl-cmake/<config>`, `bin/clang-cmake/<config>`), from build trees under `build/raw-qualification/`.
+Build the repository's tree first. A preset is run from this folder, where CMake reads the presets; on Windows, with
+the decoder's own presets for the native-only rollback (`windows-native-release`, `windows-native-debug`, built
+against a tree configured with `-DAFTERNIGHT_RAWSPEED=OFF`), and the rest from the repository root:
+
+```text
+cd build\scripts\tools\rawspeed && ..\..\vsenv.cmd cmake --workflow --preset windows-release
+python build/scripts/tools/rawspeed/qualify.py qualify --bin bin/clang-cl-cmake/release --paths <local.json> --output <evidence>/release.json
+python build/scripts/tools/rawspeed/check_runtime.py --bin bin/clang-cl-cmake/release --config release --paths <local.json> --fault-library build/raw-qualification/windows-release/fault/afternight_rawspeed.dll --output <evidence>/runtime-release.json
+```
+
+On Linux the presets are `linux-release`, `linux-debug`, `linux-native-release` and `linux-native-debug`, and the
+sanitizer run is one command, which instruments the two private packages into `build/raw-sanitizers/installed`, builds
+the `linux-asan` preset against them and runs the native regression and the boundary corpus:
+
+```text
+cd build/scripts/tools/rawspeed && cmake --workflow --preset linux-release
+python3 build/scripts/tools/rawspeed/sanitize.py --root <corpus-root>
+```
+
 ## Actual-engine performance
 
 Use the same deployed binaries as functional qualification, an otherwise idle host and the fixed

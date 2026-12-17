@@ -13,7 +13,11 @@ That is a property of three files nobody reads while it holds, so it is read her
 2. the opt-in installer that does install one puts it in a vcpkg triplet of its own, where no default
    project's include or library directory can reach it; and
 3. both Premake workspaces generate the backend only when `AFTERNIGHT_OPENCL=1` asks for it, so a tree
-   generated with nothing set contains no GPU target at all.
+   generated with nothing set contains no GPU target at all; and
+4. the CMake build makes it only under the same name: the root `CMakeLists.txt` declares the option `OFF`, the
+   target registry records the backend and its suite as `opt-in` - made only when an option asks for them - and every
+   configured tree under `build/cmake` makes the two when its cache says it was configured with the option, on
+   Windows, and neither otherwise.
 
 The generated graph's half of the same property - that no target but the backend reaches the SDK even
 in an opted-in tree - is `check_build_graph.py`'s.
@@ -32,9 +36,14 @@ Tests: build/scripts/tools/check_gpu_backend_optionality_test.py
 from __future__ import annotations
 
 import argparse
+import os
 import pathlib
 import re
 import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+
+import build_graph as graph  # noqa: E402
 
 REPO_ROOT = pathlib.Path(__file__).resolve().parents[3]
 
@@ -50,6 +59,16 @@ OPT_IN_TRIPLET = 'x64-windows-opencl'
 # polarity: `== "1"` is off unless asked for, where the adapters' `~= "0"` is on unless refused.
 PREMAKE_DEFINITIONS = ('build/premake/afternight-pm5.lua', 'build/premake/afternight-test-pm5.lua')
 OPT_IN_GATE = 'local openClBackendEnabled = os.getenv("AFTERNIGHT_OPENCL") == "1"'
+
+# The CMake build's half: the option the root definition declares, the registry that records the backend and its
+# suite, and the two records' names, which a configured tree makes or does not.
+CMAKE_DEFINITION = 'CMakeLists.txt'
+OPTION = 'AFTERNIGHT_OPENCL'
+_OPTION = re.compile(r'^\s*option\(\s*%s\s+"[^"]*"\s+(\S+)\s*\)' % OPTION, re.MULTILINE)
+REGISTRY = 'build/scripts/tools/consumer_targets.txt'
+BACKEND_RECORDS = ('AfterNightEngineOpenClBackend', 'Test_EngineOpenClBackend')
+_RECORD = re.compile(r'^target[ \t]+(\S+)[ \t]*$')
+_STATE = re.compile(r'^[ \t]+state[ \t]+(\S+)')
 
 # The names a GPU compute SDK or its loader goes by in a vcpkg port, a distribution package or a
 # toolkit: OpenCL and its distribution loader, CUDA and its compiler and libraries, SYCL and oneAPI's
@@ -157,8 +176,87 @@ def check_premake_gates(repo_root):
     return problems
 
 
+def check_cmake_option(repo_root):
+    path = repo_root / CMAKE_DEFINITION
+    if not path.is_file():
+        return ['%s: not found' % CMAKE_DEFINITION]
+    found = _OPTION.findall(path.read_text(encoding='utf-8', errors='replace'))
+    if not found:
+        return ['%s declares no %s option, so nothing states that the backend is made only when it is asked for'
+                % (CMAKE_DEFINITION, OPTION)]
+    if [value.upper() for value in found] != ['OFF']:
+        return ['%s declares %s %s by default; the backend is made only when it is asked for'
+                % (CMAKE_DEFINITION, OPTION, ', '.join(found))]
+    return []
+
+
+def record_states(text):
+    """{name: state} of every record of the target registry."""
+    states = {}
+    current = None
+    for line in text.splitlines():
+        record = _RECORD.match(line)
+        if record:
+            current = record.group(1)
+            states[current] = ''
+            continue
+        state = _STATE.match(line)
+        if state and current is not None:
+            states[current] = state.group(1)
+    return states
+
+
+def check_registry_records(repo_root):
+    path = repo_root / REGISTRY
+    if not path.is_file():
+        return ['%s: not found' % REGISTRY]
+    states = record_states(path.read_text(encoding='utf-8', errors='replace'))
+    problems = []
+    for name in BACKEND_RECORDS:
+        if name not in states:
+            problems.append('%s has no record of %s, so no option decides whether a tree makes it'
+                            % (pathlib.PurePosixPath(REGISTRY).name, name))
+        elif states[name] != 'opt-in':
+            problems.append('%s records %s as %s, where every tree would make it; the backend and its suite are opt-in'
+                            % (pathlib.PurePosixPath(REGISTRY).name, name, states[name] or 'no state'))
+    return problems
+
+
+def check_cmake_trees(repo_root):
+    """Every configured tree makes the backend and its suite as the option it was configured with says.
+
+    A tree configured with the option makes both on Windows and neither elsewhere, where the build makes the backend for
+    no platform; one configured without it makes neither. Read from each tree's File API reply - its cache and the
+    targets it makes - so a tree is judged by the configure that wrote it.
+    """
+    problems = []
+    for label, directory in graph.cmake_tree_directories(str(repo_root)):
+        try:
+            reply = graph.read_cmake_reply(directory)
+        except graph.CMakeReplyError as error:
+            problems.append(str(error))
+            continue
+        if reply is None:
+            continue
+        made = [name for name in BACKEND_RECORDS if name in reply.targets]
+        opted = graph.cmake_option_on(reply.cache.get(OPTION, ''))
+        windows = graph.cmake_compiler(reply) in ('msvc', 'clang-cl')
+        if not opted or not windows:
+            if made:
+                problems.append('%s is configured without %s%s and makes %s'
+                                % (label, OPTION, '' if not opted else ' on Windows', ', '.join(made)))
+        elif made and len(made) != len(BACKEND_RECORDS):
+            left = [name for name in BACKEND_RECORDS if name not in made]
+            problems.append('%s is configured with %s and makes %s without %s'
+                            % (label, OPTION, ', '.join(made), ', '.join(left)))
+        elif not made:
+            problems.append('%s is configured with %s and makes neither %s' % (label, OPTION, ' nor '.join(BACKEND_RECORDS)))
+    return problems
+
+
 def check(repo_root):
-    return check_dependency_scripts(repo_root) + check_opt_in_installer(repo_root) + check_premake_gates(repo_root)
+    return (check_dependency_scripts(repo_root) + check_opt_in_installer(repo_root) + check_premake_gates(repo_root)
+            + check_cmake_option(repo_root) + check_registry_records(repo_root) + check_cmake_trees(repo_root))
 
 
 def main(argv=None, stream=None):
@@ -174,9 +272,9 @@ def main(argv=None, stream=None):
     if problems:
         print('%d GPU backend optionality problem(s)' % len(problems), file=out)
         return 1
-    print('GPU backend optionality holds: no GPU SDK in %s, the opt-in installer uses %s, and both '
-          'workspaces gate the backend on AFTERNIGHT_OPENCL=1' % (' or '.join(DEPENDENCY_SCRIPTS), OPT_IN_TRIPLET),
-          file=out)
+    print('GPU backend optionality holds: no GPU SDK in %s, the opt-in installer uses %s, both '
+          'workspaces gate the backend on AFTERNIGHT_OPENCL=1, and the CMake build makes it only under its option'
+          % (' or '.join(DEPENDENCY_SCRIPTS), OPT_IN_TRIPLET), file=out)
     return 0
 
 

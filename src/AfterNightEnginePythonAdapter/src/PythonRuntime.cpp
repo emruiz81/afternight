@@ -52,9 +52,6 @@ namespace
 /// storage whose last owner another thread may be releasing.
 std::atomic<std::uint32_t> gActiveAdapter{0u};
 
-/// Serialises starting and finalising, so two threads cannot both find the seat free.
-std::mutex gStartupMutex;
-
 /// Why the last start in this process failed, for the capability report.
 std::atomic<ErrorCode> gLastFailureCode{ErrorCode::Ok};
 std::atomic<PythonAdapterReason> gLastFailureReason{PythonAdapterReason::None};
@@ -65,15 +62,7 @@ std::atomic<PythonAdapterReason> gLastFailureReason{PythonAdapterReason::None};
     return PythonRuntimeVersion{.major = kPythonBuildMajor, .minor = kPythonBuildMinor, .patch = kPythonBuildPatch};
 }
 
-/// Packs a version into the seat's word, one byte per number. The lowest byte is always one, so no
-/// packed version is the zero that means a free seat - not even a runtime that reports 0.0.0.
-[[nodiscard]] constexpr std::uint32_t encodedVersion(PythonRuntimeVersion version) noexcept
-{
-    return (static_cast<std::uint32_t>(version.major) << 24u) | (static_cast<std::uint32_t>(version.minor) << 16u) |
-           (static_cast<std::uint32_t>(version.patch) << 8u) | 1u;
-}
-
-/// Reads a version back out of the seat's word, ignoring the marker byte `encodedVersion` sets.
+/// Reads a version back out of the seat's word, ignoring the marker byte a started runtime's packing sets.
 [[nodiscard]] constexpr PythonRuntimeVersion decodedVersion(std::uint32_t version) noexcept
 {
     return {.major = static_cast<int>((version >> 24u) & 0xffu),
@@ -126,6 +115,20 @@ static_assert(PY_VERSION_HEX >= 0x030C0000, "this adapter uses PyErr_GetRaisedEx
 
 namespace
 {
+
+// Only a build with the runtime starts and finalises one, so these two exist in it alone: the build without it holds
+// no code it never calls, which its compilers refuse as unused.
+
+/// Serialises starting and finalising, so two threads cannot both find the seat free.
+std::mutex gStartupMutex;
+
+/// Packs a version into the seat's word, one byte per number. The lowest byte is always one, so no
+/// packed version is the zero that means a free seat - not even a runtime that reports 0.0.0.
+[[nodiscard]] constexpr std::uint32_t encodedVersion(PythonRuntimeVersion version) noexcept
+{
+    return (static_cast<std::uint32_t>(version.major) << 24u) | (static_cast<std::uint32_t>(version.minor) << 16u) |
+           (static_cast<std::uint32_t>(version.patch) << 8u) | 1u;
+}
 
 /// The global interpreter lock, held for the duration of a scope.
 ///

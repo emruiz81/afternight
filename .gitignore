@@ -100,6 +100,9 @@ build/vs2026-msvc/**
 build/cmake/
 # The oneTBB instrumented with ThreadSanitizer, which the linux-tsan tree's rows load.
 build/tsan-onetbb/
+# The RAW qualification's build trees, one per preset of its project, and its sanitizer run's.
+build/raw-qualification/
+build/raw-sanitizers/
 obj/**
 bin/**
 deploy/**
