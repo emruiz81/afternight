@@ -111,7 +111,7 @@
       "name": "run",
       "hidden": true,
       "output": { "outputOnFailure": true },
-      "execution": { "jobs": 1, "noTestsAction": "error" }
+      "execution": { "jobs": 4, "noTestsAction": "error" }
     },
     {
       "name": "base",
@@ -127,9 +127,10 @@
     { "name": "clang-cl-release-tools", "inherits": "run", "configurePreset": "clang-cl-release", "filter": { "include": { "label": "^tools$" } } },
     {
       "name": "clang-cl-release-native-look",
-      "description": "The cases that hold that text fits, which skip under the suites' own platform, whose box font is no font a person sees, run under the native one: every suite filtered to them.",
+      "description": "The cases that hold that text fits, which skip under the suites' own platform, whose box font is no font a person sees, run under the native one: every suite filtered to them, one at a time, as their windows are shown on the desktop.",
       "inherits": "base",
       "configurePreset": "clang-cl-release",
+      "execution": { "jobs": 1 },
       "environment": {
         "QT_QPA_PLATFORM": "windows",
         "GTEST_FILTER": "WindowLook.*:PageLayout.*:ProcessPageLayout.*:SmallWindow.*:EveryReadoutCardOpen.*:DisplaySizes.*:Scaling.*:FullPages.*:*.NoControlIsClipped"

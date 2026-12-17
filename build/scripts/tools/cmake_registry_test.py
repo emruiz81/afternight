@@ -325,6 +325,28 @@ class PresetsTests(unittest.TestCase):
         presets = json.loads((REPO_ROOT / 'CMakePresets.json').read_text(encoding='utf-8'))
         self.assertIn(presets['version'], self.VISUAL_STUDIO_VERSIONS)
 
+    def test_a_test_preset_runs_four_tests_at_once_and_the_native_look_one_one_at_a_time(self):
+        """Every suite, check and tool test passes four at a time with the counts of a run of one at a time, in a third
+        to a half of its time; the native-look cases show real windows and were measured one at a time alone."""
+        document = json.loads((REPO_ROOT / 'CMakePresets.json').read_text(encoding='utf-8'))
+        presets = {preset['name']: preset for preset in document['testPresets']}
+
+        def jobs(name):
+            preset = presets[name]
+            if 'jobs' in preset.get('execution', {}):
+                return preset['execution']['jobs']
+            inherited = preset.get('inherits', [])
+            for parent in [inherited] if isinstance(inherited, str) else inherited:
+                found = jobs(parent)
+                if found is not None:
+                    return found
+            return None
+
+        visible = [name for name, preset in presets.items() if not preset.get('hidden')]
+        self.assertTrue(visible)
+        for name in visible:
+            self.assertEqual(jobs(name), 1 if name.endswith('-native-look') else 4, name)
+
 
 class SuiteRegistrationTests(RegistryCase):
     """cmake/AfterNightTesting.cmake: what a suite is labelled and how long it may run, from its record."""
