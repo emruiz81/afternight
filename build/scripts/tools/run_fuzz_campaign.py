@@ -42,7 +42,9 @@ under libFuzzer over the seeds `--dump-corpus` wrote from an ordinary build, for
 `--libfuzzer-seconds` says otherwise. Before it runs anything it refuses a target that is not linked with
 libFuzzer and a library of this product beside the targets that carries no coverage counter - a target in
 front of an uninstrumented library mutates blind, keeps a corpus of one byte and reads as clean - and it
-fails a run that loaded no counter but its own or that libFuzzer itself reports blind. Each target's output
+fails a run that loaded no counter but its own or that libFuzzer itself reports blind. An undefined-behaviour
+report stops a target as a crash does: each is started with `UBSAN_OPTIONS=print_stacktrace=1:halt_on_error=1`
+unless the caller gave its own, since the generation's flags let that sanitizer print and go on. Each target's output
 goes to `libfuzzer.log` beside its artifacts and is read as it arrives, never held: a library that warns on
 every input writes gigabytes in a target's fifteen minutes, and a target started by a runner that held them
 would inherit its peak resident size, which libFuzzer reads as its own and stops on before its first input.
@@ -76,6 +78,12 @@ COVERAGE_MARKERS = (b'__sanitizer_cov_8bit_counters_init', b'__asan_')
 
 # One target's wall-clock budget under libFuzzer unless --libfuzzer-seconds gives another, in seconds.
 LIBFUZZER_SECONDS = 900
+
+# What the undefined-behaviour sanitizer is started with under libFuzzer unless the caller gave its own: the
+# generation's flags let it print a report and go on, so without these a target that overflowed came back clean and
+# its input was not kept. Halted, a report is a crash, with its input under the target's artifacts - the options the
+# sanitizer campaign's matrix gives every row.
+LIBFUZZER_UBSAN_OPTIONS = 'print_stacktrace=1:halt_on_error=1'
 
 # What a libFuzzer run prints that the runner decides it by: the modules whose counters registered, libFuzzer's own
 # warning that it found nothing it could tell apart, and the final statistics `-print_final_stats=1` asks for.
@@ -380,6 +388,7 @@ def run_libfuzzer_target(target, seconds, directory, config, seed, corpus, stora
     command = [str(executable), str(Path(corpus) / target.name), '-max_total_time=%d' % seconds,
                '-seed=%d' % seed, '-print_final_stats=1', '-artifact_prefix=%s%s' % (own_artifacts, os.sep)]
     environment = target_environment(executable, own_storage)
+    environment.setdefault('UBSAN_OPTIONS', LIBFUZZER_UBSAN_OPTIONS)
     log_path = own_artifacts / 'libfuzzer.log'
     print('%-22s %s' % (target.name, ' '.join(command)), file=stream)
 

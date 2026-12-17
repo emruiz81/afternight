@@ -413,10 +413,13 @@ fuzz targets with `-fsanitize=fuzzer,address,undefined`, and records `fuzzer+fuz
 binaries; it refuses to be asked for beside `AFTERNIGHT_SANITIZE`. The runner refuses to start while a
 library of this product beside the targets carries no coverage counter or a target is not linked with
 libFuzzer, and fails a target that crashed, that registered no module but its own, or that libFuzzer
-reports blind. Each target's output goes to `libfuzzer.log` beside its artifacts rather than into the
-runner, which a later target would otherwise inherit the size of. Record each target's modules,
-executions and new units, and any `crash-` or `timeout-` artifact; a finding is a defect of this
-engine or product unless the stack says otherwise, and is repaired rather than suppressed.
+reports blind. It starts each target with `UBSAN_OPTIONS=print_stacktrace=1:halt_on_error=1` unless the
+environment gives its own, so an undefined-behaviour report is a crash with its input kept: the
+generation's flags would let the sanitizer print it and go on, and the target come back clean. Each
+target's output goes to `libfuzzer.log` beside its artifacts rather than into the runner, which a later
+target would otherwise inherit the size of. Record each target's modules, executions and new units, and
+any `crash-` or `timeout-` artifact; a finding is a defect of this engine or product unless the stack
+says otherwise, and is repaired rather than suppressed.
 
 Regenerate the ordinary tree afterwards, and rebuild: an instrumented binary is left in `bin/` by
 any of these configurations, and the campaign's own instrumentation check is what tells the two apart. Both

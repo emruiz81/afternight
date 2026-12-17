@@ -254,20 +254,25 @@ class RunTests(unittest.TestCase):
         self.assertIn('not registered', output)
 
 
-def write_libfuzzer_stand_in(path, lines, exit_code=0):
+def write_libfuzzer_stand_in(path, lines, exit_code=0, variable=None):
     """A program that says it was linked with libFuzzer, prints what a libFuzzer run prints and exits.
 
     @param path where to write it.
     @param lines what it prints, one line each.
     @param exit_code what it exits with.
+    @param variable an environment variable it prints first as `<name>=<value>`, so a case can read what it was given.
     """
     marker = campaign.LIBFUZZER_ENTRY.decode('ascii')
     if os.name == 'nt':
         body = ''.join('echo {}\r\n'.format(line) for line in lines)
+        if variable:
+            body = 'echo {0}=%{0}%\r\n'.format(variable) + body
         path.write_text('@echo off\r\nrem {}\r\necho stand-in %*\r\n{}exit /b {}\r\n'.format(marker, body, exit_code),
                         encoding='utf-8')
     else:
         body = ''.join("echo '{}'\n".format(line) for line in lines)
+        if variable:
+            body = 'echo "{0}=${0}"\n'.format(variable) + body
         path.write_text('#!/bin/sh\n# {}\necho "stand-in $@"\n{}exit {}\n'.format(marker, body, exit_code),
                         encoding='utf-8')
         path.chmod(path.stat().st_mode | stat.S_IXUSR | stat.S_IXGRP | stat.S_IXOTH)
@@ -310,8 +315,8 @@ class LibFuzzerRunTests(unittest.TestCase):
         markers = b''.join(campaign.COVERAGE_MARKERS) if instrumented else b'__asan_init'
         (self.binaries / spelled).write_bytes(b'\x7fELF' + markers + b'\0')
 
-    def target(self, name, lines=SEEING_RUN, exit_code=0):
-        write_libfuzzer_stand_in(self.binaries / (name + STAND_IN_SUFFIX), lines, exit_code)
+    def target(self, name, lines=SEEING_RUN, exit_code=0, variable=None):
+        write_libfuzzer_stand_in(self.binaries / (name + STAND_IN_SUFFIX), lines, exit_code, variable)
 
     def run_campaign(self, *extra):
         stream = io.StringIO()
@@ -403,6 +408,35 @@ class LibFuzzerRunTests(unittest.TestCase):
         code, output = self.run_campaign()
         self.assertEqual(code, 1, output)
         self.assertIn('heap-use-after-free on address 0x1', output)
+
+    def test_undefined_behaviour_stops_a_target_as_a_crash_does(self):
+        """The generation's flags let the undefined-behaviour sanitizer print a report and go on, so a target that
+        overflowed came back clean and its input was not kept; halted, the report is a crash with its input."""
+        self.library('AfterNightEngine')
+        self.target('Fuzz_EngineDescriptor')
+        self.target('Fuzz_EngineCodec', variable='UBSAN_OPTIONS')
+        original = os.environ.pop('UBSAN_OPTIONS', None)
+        if original is not None:
+            self.addCleanup(os.environ.__setitem__, 'UBSAN_OPTIONS', original)
+        code, output = self.run_campaign()
+        self.assertEqual(code, 0, output)
+        log = self.root / 'artifacts' / 'Fuzz_EngineCodec' / 'libfuzzer.log'
+        self.assertIn('UBSAN_OPTIONS=print_stacktrace=1:halt_on_error=1', log.read_text(encoding='utf-8'))
+
+    def test_the_callers_own_undefined_behaviour_options_are_kept(self):
+        self.library('AfterNightEngine')
+        self.target('Fuzz_EngineDescriptor')
+        self.target('Fuzz_EngineCodec', variable='UBSAN_OPTIONS')
+        original = os.environ.get('UBSAN_OPTIONS')
+        os.environ['UBSAN_OPTIONS'] = 'halt_on_error=1:report_error_type=1'
+        if original is None:
+            self.addCleanup(os.environ.pop, 'UBSAN_OPTIONS', None)
+        else:
+            self.addCleanup(os.environ.__setitem__, 'UBSAN_OPTIONS', original)
+        code, output = self.run_campaign()
+        self.assertEqual(code, 0, output)
+        log = self.root / 'artifacts' / 'Fuzz_EngineCodec' / 'libfuzzer.log'
+        self.assertIn('UBSAN_OPTIONS=halt_on_error=1:report_error_type=1', log.read_text(encoding='utf-8'))
 
     def test_the_budget_and_the_seeds_reach_libfuzzer(self):
         self.library('AfterNightEngine')
