@@ -11,6 +11,7 @@
 #include <cstdint>
 #include <cstdlib>
 #include <exception>
+#include <limits>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -407,5 +408,28 @@ TEST(CodecMetadataProjectionTest, DateAndNumberSpellingsParseExactlyOrAreRefused
     for (const auto text :
          {"", "abc", "1/0", "inf", "nan", "1/", "/2", "1/2/3", "12x", "0x10", "1e400", "D", "1D", "1D400"})
         EXPECT_EQ(an::parseNumericCard(text).status().code(), an::ErrorCode::InvalidData) << text;
+}
+
+TEST(CodecMetadataProjectionTest, ADateAnInstantCannotHoldIsRefused)
+{
+    // An instant counts nanoseconds since 1970 in 64 bits, from 1677-09-21T00:12:43.145224192 to
+    // 2262-04-11T23:47:16.854775807. A well-formed date outside them, which a header can carry, is refused rather
+    // than read as an instant the count overflowed into.
+    for (const auto [text, nanoseconds] :
+         {std::pair{"1677-09-21T00:12:43.145224192", (std::numeric_limits<std::int64_t>::min)()},
+          std::pair{"2262-04-11T23:47:16.854775807", (std::numeric_limits<std::int64_t>::max)()},
+          std::pair{"2262-04-12T00:47:16.854775807+01:00", (std::numeric_limits<std::int64_t>::max)()}})
+    {
+        const auto parsed = an::parseDateCard(text);
+        ASSERT_TRUE(parsed.hasValue()) << text << ": " << parsed.status().message();
+        EXPECT_EQ(parsed->nanosecondsSinceEpoch, nanoseconds) << text;
+    }
+    for (const auto text : {"1677-09-21T00:12:43.145224191", "2262-04-11T23:47:16.854775808",
+                            "2262-04-11T23:47:16.854775807-01:00", "1677-09-21T00:12:43.145224192+00:01", "0899-01-01",
+                            "2300-01-01T00:00:00", "0000-01-01T00:00:00", "9999-12-31T23:59:59"})
+    {
+        const auto refused = an::parseDateCard(text);
+        EXPECT_EQ(refused.status().code(), an::ErrorCode::InvalidData) << text;
+    }
 }
 } // namespace

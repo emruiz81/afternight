@@ -168,7 +168,9 @@ acquisitionCards(const AcquisitionProjection& projection, CodecNamespace target)
 /// `+hh`, `+hhmm` or `+hh:mm` and the same with `-`, less than a day, which the instant is moved
 /// by to UTC; without one the instant is taken as UTC, because neither standard spelling carries a
 /// zone. Surrounding whitespace and one pair of single quotes are ignored. The calendar is
-/// proleptic Gregorian and the day is checked against its month.
+/// proleptic Gregorian and the day is checked against its month. An instant counts nanoseconds
+/// since 1970 in 64 bits, so a date before 1677-09-21T00:12:43.145224192 or after
+/// 2262-04-11T23:47:16.854775807 is refused as well.
 ///
 /// Thread-safe and allocation-free.
 ///
