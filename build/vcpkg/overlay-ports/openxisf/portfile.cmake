@@ -16,8 +16,14 @@ vcpkg_from_github(
 
 vcpkg_check_linkage(ONLY_DYNAMIC_LIBRARY)
 set(options "")
+# On Linux the library is compiled by Clang, the compiler of the product's own build: the triplet leaves the compiler to
+# CMake, which would take the system's GCC, and a library compiled by another compiler exports other weak definitions,
+# which every binary linking it exports in turn. It loads no library but the system's, so it is given no run path:
+# vcpkg's default, $ORIGIN, would be written in after the link, moving the dynamic section into a segment of its own.
 if(VCPKG_TARGET_IS_LINUX)
-    list(APPEND options "-DCMAKE_SHARED_LINKER_FLAGS=-Wl,--exclude-libs,ALL")
+    list(APPEND options -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++
+         "-DCMAKE_SHARED_LINKER_FLAGS=-Wl,--exclude-libs,ALL")
+    set(VCPKG_FIXUP_ELF_RPATH OFF)
 endif()
 vcpkg_cmake_configure(
     SOURCE_PATH "${SOURCE_PATH}"
