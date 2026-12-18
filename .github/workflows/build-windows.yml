@@ -87,7 +87,7 @@ permissions:
 
 env:
   # The runnable tree the ci-windows preset writes.
-  RUNNABLE: bin/clang-cl-cmake/release
+  RUNNABLE: bin/clang-cl/release
   # The compiler cache: a directory of the workspace, saved to the Actions cache per preset.
   SCCACHE_DIR: ${{ github.workspace }}\.sccache
   SCCACHE_CACHE_SIZE: 4G

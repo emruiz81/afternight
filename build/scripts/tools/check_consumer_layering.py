@@ -12,7 +12,7 @@ the full host. An include is
 resolved the way the compiler searches - beside the including file, then the library's own root, then the roots
 below it - so a path that two libraries hold is the including library's own.
 
-`check_build_graph.py` holds the generated projects to the same order.
+`check_build_graph.py` holds the configured trees to the same order.
 
 Usage:
     python build/scripts/tools/check_consumer_layering.py [--repo-root <dir>]

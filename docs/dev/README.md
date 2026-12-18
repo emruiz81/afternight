@@ -43,8 +43,8 @@ works; there are no decision records.
 
 - [LOCAL_VALIDATION.md](LOCAL_VALIDATION.md) - how a change is validated on Windows and Linux: the
   common check list, each platform's commands and the campaigns.
-- [INCREMENTAL_BUILD_DEPENDENCY_TRACKING.md](INCREMENTAL_BUILD_DEPENDENCY_TRACKING.md) - the MSVC stale-object
-  hazard and its two guards.
+- [INCREMENTAL_BUILD_DEPENDENCY_TRACKING.md](INCREMENTAL_BUILD_DEPENDENCY_TRACKING.md) - the stale-object
+  failure MSBuild could leave, why Ninja cannot, and the layout tag that answers what still can.
 - [CRASH_SYMBOLICATION.md](CRASH_SYMBOLICATION.md) - where crash dumps go and how to symbolicate them.
 - [XISF_PIXINSIGHT_CHECK.md](XISF_PIXINSIGHT_CHECK.md) - one unit of each form the XISF writer produces, read in
   PixInsight: how to run the check and what the last one found.

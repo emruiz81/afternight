@@ -1,13 +1,13 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # SPDX-FileCopyrightText: 2026 Ezequiel Ruiz
-"""Validate the build graph of the engine and of everything generated beside it.
+"""Validate the build graph of the engine and of everything built beside it.
 
-AfterNightEngine is an ordinary project in the main AfterNight workspace, and the product's
-targets link it. That arrangement only stays safe while three properties hold, and none of them is
-visible in a build log:
+AfterNightEngine is an ordinary target of the product's build, and the product's targets link it.
+That arrangement only stays safe while three properties hold, and none of them is visible in a
+build log:
 
-1. every project the repository generates is still generated. A target must not be bought by
-   quietly dropping another one from the workspace;
+1. every target the repository builds is still made. A target must not be bought by quietly
+   dropping another one from the build;
 2. the engine's own targets - its suites, fuzz targets and benchmark runner - link nothing of
    AfterNight's but the engine, so what they test and measure is the engine and not the product
    built on it; and
@@ -20,31 +20,31 @@ neither it nor the library it adapts, and nothing links the adapter but its own 
 "optional" means in a build rather than in prose - a consumer that did not ask for Python does not
 acquire a Python dependency by linking this engine.
 
-An opt-in GPU backend is the same kind of target with the opposite default. It is generated only when
-a build asks for it by name, so a default tree has none and that absence is not a finding; when one is
-generated it carries an adapter's two link rules, it is generated together with its suite or not at
-all, and it is the only target in either workspace whose include directories, library directories or
+An opt-in GPU backend is the same kind of target with the opposite default. It is made only when a
+build asks for it by name, so a default tree has none and that absence is not a finding; when one is
+made it carries an adapter's two link rules, it is made together with its suite or not at all, and
+it is the only target in either workspace whose include directories, library directories or
 link line reach a GPU SDK. That last rule is the build-graph half of "the proof leaves no dependency
 behind": an engine, product target or suite that started including a CUDA toolkit or linking an
 OpenCL loader would have made a GPU SDK part of a build that never asked for one.
 
-A fifth property is cheap to check here and expensive to discover later: no two projects may
-produce the same output file. Every project writes into one `bin/<toolchain>/<config>` directory, so
-a name collision would make a wildcard copy rule overwrite one binary with another.
+A fifth property is cheap to check here and expensive to discover later: no two targets may
+produce the same output file. Every target writes into its tree's runnable directory,
+`bin/<tag>/<configuration>`, so a name collision would make a wildcard copy rule overwrite one
+binary with another.
 
 The fifth has a second half that only two trees can show: no two *trees* may write to one object
-directory, binary or symbol file either. The same project exists in every generated tree, and the
-toolchain each was generated for is the only thing that distinguishes their output, so one tree
-built after another silently replaces it. A shared object directory is the worse half, because
-clang-cl matches MSVC's name mangling and a binary holding objects from both links instead of
-failing.
+directory, binary or symbol file either. The same target exists in every configured tree, and the
+preset each was configured by is the only thing that distinguishes their output, so one tree built
+after another silently replaces it. A shared object directory is the worse half, because clang-cl
+matches MSVC's name mangling and a binary holding objects from both links instead of failing.
 
 A sixth is invisible everywhere else: no project may be compiled at an instruction set above the
 packaged floor. The engine has kernels for more than one, and they exist as per-target functions
 the vector abstraction emits inside an ordinary object rather than as a whole translation unit
 built with a raised switch - because a raised switch frees every function in that unit to use
-instructions the host running the dispatch may not have. Only the generated projects say which
-of the two arrangements a build actually has.
+instructions the host running the dispatch may not have. Only the compile commands say which of
+the two arrangements a build actually has.
 
 A seventh is invisible in the same way and fails more quietly than any of them: no project may
 leave implicit fused multiply-add on. Contraction belongs where a kernel writes `MulAdd` and the scalar
@@ -75,11 +75,10 @@ not be built or tested without the target above it. No extension host reaches a 
 application composes.
 
 An eleventh holds every inspected tree to the target registry, `build/scripts/tools/consumer_targets.txt`, which
-states per target whether it reaches the engine, what it links and what it may compile: every generated project is
-declared and every declared one generated, and no target includes, compiles or links the engine when its class
-excludes it. The rules are `consumer_targets.py`'s own; this applies them to each current tree, Visual Studio ones
-included, because that tool reads only the first. The registry and the source lists it names are inputs of the
-generator, so a tree older than either is stale like one older than the definitions.
+states per target whether it reaches the engine, what it links and what it may compile: every target a tree makes is
+declared and every declared one made, and no target includes, compiles or links the engine when its class excludes
+it. The rules are `consumer_targets.py`'s own; this applies them to each current tree. The registry and the source
+lists it names are inputs of every configure, so a tree configured before either changed is stale.
 
 A twelfth holds the consumer runtime to what lets every consumer of the engine share it: `AfterNightConsumerRuntime`
 - the engine session, operation scope, image asset and memory allowances - reaches the engine and the platform
@@ -106,24 +105,19 @@ engine suite's could widen with nobody writing a wrong line. A target links PRIV
 states its own; the rules above read the direct links, so the widening is reported here, at the library that does it.
 A library whose published header exposes another may pass that one on, and `PASSED_ON` names the header that does.
 
-This reads the *generated* projects rather than the Premake sources, because the generated graph is
-what the compiler and linker actually obey; a CMake tree is read from what its configure wrote, the File
-API reply and the compile database, for the same reason.
+This reads what a configure wrote - the File API reply and the compile database - rather than the
+definitions, because that is the graph the compiler and the linker actually obey.
 
 Usage:
     python build/scripts/tools/check_build_graph.py [--repo-root <dir>]
 
 Exits 0 when every property holds, 1 otherwise, printing one line per problem.
 
-Three front ends are supported: Visual Studio (`build/vs2026-msvc`, `build/vs2026-clang`), GNU Make
-(`build/make-linux`) and every configured CMake tree (`build/cmake/<preset>`). They, the model they fill
-and the rules that tell a current tree from a stale one are `build_graph.py`'s; this module holds the
-rules. A CMake tree has no solution and Ninja relinks a program whose link command or inputs change, so
-the two rules about build order across solutions and make's relink prerequisites are not asked of one;
-its workspaces are the registry's, and each expects the active records of it but those its configure
-lists as made by no CMake definition yet. A generated tree that exists but yields no projects is
-reported as a problem rather than skipped, so a front end whose assumptions stop matching its generator
-fails loudly instead of passing vacuously.
+Every configured tree under `build/cmake` is read, through `build_graph.py`'s model and reader, which
+also tell a current tree from a stale one; this module holds the rules. A tree's workspaces are the
+registry's, and each expects the active records of it but those its configure lists as made by no
+definition yet. A tree that exists but yields no target is reported as a problem rather than skipped,
+so a reader whose assumptions stop matching CMake's reply fails loudly instead of passing vacuously.
 
 Tests: build/scripts/tools/check_build_graph_test.py
 """
@@ -138,15 +132,10 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-# The model of a generated tree and the readers that fill it. The rules below read nothing else, and the
-# names are this module's too, for the tools and tests that reach them through it.
+# The model of a configured tree and the reader that fills it. The rules below read nothing else, and the names are
+# this module's too, for the tools and tests that reach them through it.
 from build_graph import (  # noqa: E402,F401
-    GENERATED_TREE_COMPILERS,
-    GENERATED_TREES,
-    GENERATION_STAMP,
     GENERATOR_REGISTRIES,
-    MSBUILD_NAMESPACE,
-    PREMAKE_DIR,
     REPO_ROOT,
     CMakeReplyError,
     Target,
@@ -154,21 +143,10 @@ from build_graph import (  # noqa: E402,F401
     _artifact_key,
     cmake_stale_inputs,
     cmake_tree_directories,
-    generation_mtime,
     link_base_name,
     linked_static_libraries,
     links_project,
     load_cmake_tree,
-    load_make_workspace,
-    load_tree,
-    load_vs_workspace,
-    newest_definition_mtime,
-    newest_project_mtime,
-    parse_make_project,
-    parse_make_workspace_order,
-    parse_slnx,
-    parse_slnx_entries,
-    parse_vcxproj,
     path_components,
     produces_static_library,
     read_cmake_reply,
@@ -176,8 +154,8 @@ from build_graph import (  # noqa: E402,F401
 )
 import consumer_targets  # noqa: E402
 
-# The projects the repository generates beside the engine, which `check_engine_present` asks for on its own.
-# Losing one is a regression in the product graph, so this list is a floor, not an inventory: a new project is
+# The targets the repository builds beside the engine, which `check_engine_present` asks for on its own.
+# Losing one is a regression in the product graph, so this list is a floor, not an inventory: a new target is
 # allowed, a missing one is not.
 EXPECTED_MAIN_PROJECTS = (
     'AfterNightApp',
@@ -328,7 +306,7 @@ OPTIONAL_BACKEND_SUITES = {
     'AfterNightEngineOpenClBackend': 'Test_EngineOpenClBackend',
 }
 
-# How a GPU SDK shows up in a generated project. A directory is recognised by a whole path component -
+# How a GPU SDK shows up in a target. A directory is recognised by a whole path component -
 # the opt-in backend's own vcpkg triplet, or the NVIDIA toolkit's install tree - and a link by the
 # library it names. Whole components, for the reason `references_directory` gives: a substring test
 # would find `cuda` inside a name that has nothing to do with it.
@@ -383,21 +361,21 @@ def check_expected_projects(workspace):
     problems = []
     for name in workspace.expected:
         if name not in workspace.targets:
-            problems.append('%s: project %s is no longer generated' % (workspace.label, name))
+            problems.append('%s: target %s is no longer made' % (workspace.label, name))
     return problems
 
 
 def check_engine_present(workspace):
     problems = []
     if ENGINE_PROJECT not in workspace.targets:
-        problems.append('%s: project %s is not generated' % (workspace.label, ENGINE_PROJECT))
-    # An optional adapter is generated in every tree whether or not the library it adapts is
+        problems.append('%s: target %s is not made' % (workspace.label, ENGINE_PROJECT))
+    # An optional adapter is made in every tree whether or not the library it adapts is
     # installed: a build without the library produces an adapter that reports itself absent, which
-    # is the case a consumer has to be able to compile against. A project that stopped being
-    # generated would make that case unbuildable instead.
+    # is the case a consumer has to be able to compile against. A target that stopped being
+    # made would make that case unbuildable instead.
     for adapter in sorted(OPTIONAL_ADAPTER_SUITES):
         if adapter not in workspace.targets:
-            problems.append('%s: project %s is not generated' % (workspace.label, adapter))
+            problems.append('%s: target %s is not made' % (workspace.label, adapter))
     return problems
 
 
@@ -449,7 +427,7 @@ def reaches_qt(target):
     """Whether a target includes, searches or links any Qt 6 module.
 
     Qt is recognised by a whole path component starting `qt6` - the repository's `Qt6/<version>` tree - and by a
-    link to a `Qt6*` library, which is how either generator spells every module.
+    link to a `Qt6*` library, which is how every toolchain spells every module.
     """
     directories = list(target.include_dirs) + list(target.library_dirs)
     if any(part.startswith('qt6') for directory in directories for part in path_components(directory)):
@@ -780,8 +758,7 @@ def check_private_links(workspace, passed_on=None):
 
     A library that links another PUBLIC, or names it in its interface, puts that library's include root and link on
     the command lines of every target that links it, without a line of theirs saying so - and every rule above reads
-    what a target links itself. Only a CMake tree states what a target passes on; a generated project names what it
-    links and nothing reaches its consumers.
+    what a target links itself.
     """
     passed_on = PASSED_ON if passed_on is None else passed_on
     problems = []
@@ -842,7 +819,7 @@ def check_optional_adapters(workspace):
 
 
 def check_optional_backends(workspace):
-    """Each generated GPU backend links the engine, and nothing but its own suite links the backend.
+    """Each GPU backend a tree makes links the engine, and nothing but its own suite links the backend.
 
     The rules an adapter has, for the same reasons, read from both ends. An engine that linked the
     backend would charge every consumer for a GPU SDK, which is the dependency the proof is required
@@ -880,20 +857,20 @@ def _check_optional_component(workspace, component, suite, kind, acquired):
 
 
 def check_optional_backend_pairing(label, workspaces):
-    """A GPU backend and its suite are generated together or not at all.
+    """A GPU backend and its suite are made together or not at all.
 
-    One without the other is a tree generated half with the opt-in and half without it: a backend no
+    One without the other is a tree made half with the opt-in and half without it: a backend no
     suite proves, or a suite that cannot link.
     """
-    generated = set()
+    made = set()
     for workspace in workspaces:
-        generated.update(workspace.targets)
+        made.update(workspace.targets)
     problems = []
     for backend, suite in sorted(OPTIONAL_BACKEND_SUITES.items()):
         for present, absent in ((backend, suite), (suite, backend)):
-            if present in generated and absent not in generated:
-                problems.append('%s: %s is generated without %s; an opt-in GPU backend and its suite are '
-                                'generated together or not at all' % (label, present, absent))
+            if present in made and absent not in made:
+                problems.append('%s: %s is made without %s; an opt-in GPU backend and its suite are '
+                                'made together or not at all' % (label, present, absent))
     return problems
 
 
@@ -944,8 +921,8 @@ def check_intra_workspace_build_order(workspace):
     start first, and building a second time usually clears it - so it reads as a flake rather than
     as the missing edge it is.
 
-    Only libraries produced inside the same workspace are checked. One workspace's makefile cannot
-    name another's project, and the build scripts order the two workspaces themselves.
+    Only libraries produced inside the same workspace are checked; one built in the other workspace orders by its link
+    alone.
     """
     problems = []
     for name in sorted(workspace.targets):
@@ -957,65 +934,6 @@ def check_intra_workspace_build_order(workspace):
             if links_project(target, other):
                 problems.append('%s: %s links %s but does not declare it as a build dependency'
                                 % (workspace.label, name, other))
-    return problems
-
-
-def check_solution_build_order(workspace):
-    """A solution builds every project it lists after the projects of that solution it links.
-
-    The workspace rule above reads the projects generated into one directory. A solution may also list a
-    project from another workspace's directory - the test solution lists the engine and its optional adapters
-    so the suites can build after them - and the edge that orders such a project behind the library it links
-    has to be stated in this solution too: the other workspace's solution stating it orders a build of that
-    solution, not of this one. Without it a clean or rebuilt test solution under /m linked both optional
-    adapters before the engine's import library existed and failed with LNK1181, which reads as a flake.
-
-    Pairs of projects that both belong to this workspace are the workspace rule's, and are not reported twice.
-    """
-    problems = []
-    for solution, listed in sorted(workspace.solutions.items()):
-        for name, (target, dependencies) in sorted(listed.items()):
-            if target is None:
-                continue
-            declared = {entry.lower() for entry in dependencies}
-            for other in sorted(listed):
-                if other == name or other.lower() in declared:
-                    continue
-                if name in workspace.targets and other in workspace.targets:
-                    continue
-                if not links_project(target, other):
-                    continue
-                where = '' if name in workspace.targets else ' from another workspace'
-                problems.append('%s: %s lists %s%s and does not build it after %s, which it links'
-                                % (workspace.label, solution, name, where, other))
-    return problems
-
-
-def check_relink_dependencies(workspace):
-    """A makefile target must name the workspace *static* library it links as a link prerequisite.
-
-    Build order alone is not enough. When only the archive changes, the consumer's binary is still
-    newer than its own object files, so make relinks nothing and the executable keeps the code it
-    was linked against - one process then holds two layouts of one class, with no diagnostic and no
-    build error.
-
-    Shared libraries are exempt: their code is resolved when the process loads, so a consumer picks
-    up a rebuilt one without being relinked. MSBuild relinks on a project reference, so this is a
-    check of the make front end, which needs the dependency stated.
-    """
-    if workspace.kind != 'make':
-        return []
-    problems = []
-    for name in sorted(workspace.targets):
-        target = workspace.targets[name]
-        declared = {link_base_name(entry).lower() for entry in target.link_dependencies}
-        for other in sorted(workspace.targets):
-            if other == name or other.lower() in declared:
-                continue
-            if produces_static_library(workspace.targets[other]) and links_project(target, other):
-                problems.append('%s: %s links the static library %s without a link prerequisite on '
-                                'it, so it will not relink when %s changes'
-                                % (workspace.label, name, other, other))
     return problems
 
 
@@ -1051,8 +969,8 @@ _FEATURE_FLAG = re.compile(
 # ones a host without those instructions is about to call - would be free to use them.
 _ABOVE_FLOOR = ('avx512', 'avx10')
 
-# The packaged floor, in every spelling a generator emits for it. A project may select this and
-# nothing else at project scope: raising a whole project is exactly what the isolation exists to
+# The packaged floor, in every spelling a compiler is given it. A target may select this and
+# nothing else on all its units: raising a whole target is exactly what the isolation exists to
 # prevent, and lowering one would silently produce a build narrower than the product's floor.
 PACKAGED_FLOOR_FLAGS = ('/arch:avx2', '-mavx2', 'advancedvectorextensions2')
 
@@ -1085,8 +1003,8 @@ ENGINE_VECTOR_SOURCES = (
 )
 
 
-# Which compiler switches turn implicit fused multiply-add on, in every spelling a generator here
-# could emit. `/fp:fast` and `-ffast-math` are listed with the contraction switches rather than
+# Which compiler switches turn implicit fused multiply-add on, in every spelling a toolchain here
+# could be given. `/fp:fast` and `-ffast-math` are listed with the contraction switches rather than
 # separately because turning them on turns contraction on among much else.
 CONTRACTION_ON_FLAGS = ('/fp:contract', '/fp:fast', '-ffast-math', '-ofast', '-ffp-contract=fast',
                         '-ffp-contract=on', '-ffp-contract=fast-honor-pragmas')
@@ -1101,7 +1019,7 @@ DRIVER_PASSTHROUGH = ('/clang:', '-clang:')
 # The compilers that have no switch to state it with. Microsoft's `/fp:precise` is the default and
 # does not contract, `/fp:contract` turns contraction on, and `/fp:contract-` is rejected as an
 # unknown option - so the rule there is the prohibition above and nothing further. The compiler is
-# the one a tree states it was made for: a generated tree by its name, a CMake tree in its reply.
+# the one a tree states it was made for, in its reply.
 CONTRACTION_FLAGLESS_COMPILERS = ('msvc',)
 
 
@@ -1135,7 +1053,7 @@ def check_instruction_sets(workspace):
     instead lets the vector abstraction emit one attributed copy of each kernel per target inside an
     otherwise ordinary object, so no command line in the repository names a set above the floor.
 
-    That property is invisible in the source and lives entirely in the generated projects, which is
+    That property is invisible in the source and lives entirely in the compile commands, which is
     why it is checked here rather than beside the kernels.
     """
     problems = []
@@ -1178,8 +1096,7 @@ def check_contraction(label, workspace):
 
     The prohibition applies to every project of every tree: a contraction switch anywhere would be a
     numeric change to a shipping binary. The positive half applies to the engine alone, and only on
-    a compiler that has a switch to state it with - the workspace's own, or the one its tree's name
-    says it was generated for.
+    a compiler that has a switch to state it with, the one the tree was configured with.
     """
     problems = []
     for name in sorted(workspace.targets):
@@ -1190,7 +1107,7 @@ def check_contraction(label, workspace):
                     '%s: %s compiles %s with %s; implicit fused multiply-add changes where a '
                     'rounding happens and would fuse a scalar reference as readily as the kernel '
                     'that reference judges' % (workspace.label, name, scope, flag))
-    compiler = workspace.compiler or GENERATED_TREE_COMPILERS.get(label)
+    compiler = workspace.compiler
     if compiler in CONTRACTION_FLAGLESS_COMPILERS:
         return problems
     target = workspace.targets.get(ENGINE_PROJECT)
@@ -1208,11 +1125,11 @@ def check_contraction(label, workspace):
 
 
 def check_cross_tree_collisions(trees):
-    """No two generated trees may write to one object directory, binary or symbol file.
+    """No two configured trees may write to one object directory, binary or symbol file.
 
-    `check_output_collisions` asks the question inside one tree, which is where two *projects* can
-    collide. Two *trees* collide differently: the same project exists in both, and the toolchain
-    each was generated for is the only thing that distinguishes their output. A shared object
+    `check_output_collisions` asks the question inside one tree, which is where two *targets* can
+    collide. Two *trees* collide differently: the same target exists in both, and the preset each
+    was configured by is the only thing that distinguishes their output. A shared object
     directory is the worse half of that, because clang-cl matches MSVC's name mangling, so a binary
     holding objects from both links instead of failing.
 
@@ -1244,8 +1161,7 @@ def check_tree(label, workspaces):
     problems = []
     for workspace in workspaces:
         if not workspace.targets:
-            problems.append('%s: no project files found; regenerate with 01-create_project_files'
-                            % workspace.label)
+            problems.append('%s: no target of the build; configure the tree again with its preset' % workspace.label)
             continue
         problems.extend(check_expected_projects(workspace))
         problems.extend(check_engine_isolation(workspace))
@@ -1264,9 +1180,6 @@ def check_tree(label, workspaces):
         problems.extend(check_gpu_sdk_reach(workspace))
         problems.extend(check_runner_engines(workspace))
         problems.extend(check_intra_workspace_build_order(workspace))
-        if workspace.kind != 'cmake':
-            problems.extend(check_solution_build_order(workspace))
-            problems.extend(check_relink_dependencies(workspace))
         problems.extend(check_instruction_sets(workspace))
         problems.extend(check_contraction(label, workspace))
     if any(workspace.targets for workspace in workspaces):
@@ -1286,7 +1199,19 @@ def registry_findings(repo_root, trees):
     registry = consumer_targets.read_registry(pathlib.Path(repo_root))
     problems = list(registry.problems)
     for label, workspaces in trees:
-        problems.extend(consumer_targets.generated_findings(registry, label, list(workspaces), pathlib.Path(repo_root)))
+        problems.extend(consumer_targets.tree_findings(registry, label, list(workspaces), pathlib.Path(repo_root)))
+    return problems
+
+
+def findings(repo_root, trees):
+    """Every rule's problems for trees already read, [(label, workspaces)]: each tree's own rules, then the rules two
+    trees or the registry answer."""
+    problems = []
+    for label, workspaces in trees:
+        problems.extend(check_tree(label, workspaces))
+        problems.extend(check_engine_present(workspaces[0]))
+    problems.extend(check_cross_tree_collisions(trees))
+    problems.extend(registry_findings(repo_root, trees))
     return problems
 
 
@@ -1297,36 +1222,9 @@ def main(argv=None, stream=None):
     options = parser.parse_args(argv)
     out = stream if stream is not None else sys.stdout
 
-    problems = []
     inspected = []
     current = []
-    stale = []
-    definitions_mtime = newest_definition_mtime(options.repo_root)
-    for label, relative, kind in GENERATED_TREES:
-        directory = os.path.join(options.repo_root, relative)
-        workspaces = load_tree(options.repo_root, label, relative, kind,
-                               (EXPECTED_MAIN_PROJECTS, EXPECTED_TEST_PROJECTS))
-        if workspaces is None:
-            continue
-        if not any(workspace.targets for workspace in workspaces):
-            inspected.append(label)
-            problems.append('%s: no project files found; regenerate with 01-create_project_files'
-                            % label)
-            continue
-        if definitions_mtime > generation_mtime(directory, workspaces):
-            # Older than the definitions that produce it, so it describes a graph that is not the
-            # one being built. Reported rather than checked: treating it as authoritative would be
-            # a false result either way, and a host that generates for one platform only would
-            # otherwise fail on the other platform's leftovers.
-            stale.append(label)
-            continue
-        inspected.append(label)
-        current.append((label, workspaces))
-        problems.extend(check_tree(label, workspaces))
-        main_workspace = workspaces[0]
-        if main_workspace.targets:
-            problems.extend(check_engine_present(main_workspace))
-
+    problems = []
     stale_cmake = []
     for label, directory in cmake_tree_directories(options.repo_root):
         try:
@@ -1346,23 +1244,16 @@ def main(argv=None, stream=None):
             problems.append('%s: its reply holds no target of the build; configure it again with its preset' % label)
             continue
         current.append((label, workspaces))
-        problems.extend(check_tree(label, workspaces))
-        problems.extend(check_engine_present(workspaces[0]))
+    problems.extend(findings(options.repo_root, current))
 
-    problems.extend(check_cross_tree_collisions(current))
-    problems.extend(registry_findings(options.repo_root, current))
-
-    if stale:
-        out.write('skipped stale generated trees, older than the Premake definitions: %s\n' % ', '.join(stale))
     if stale_cmake:
         out.write('skipped stale CMake trees, configured before an input changed: %s\n' % ', '.join(stale_cmake))
 
     if not inspected:
-        out.write('no current generated project tree found; generate projects first '
-                  '(01-create_project_files)\n')
+        out.write('no current configured tree found; configure one first (cmake --preset <preset>)\n')
         return 1
 
-    out.write('inspected generated trees: %s\n' % ', '.join(inspected))
+    out.write('inspected trees: %s\n' % ', '.join(inspected))
     for problem in problems:
         out.write('%s\n' % problem)
     if problems:

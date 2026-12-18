@@ -5,11 +5,10 @@
 # configuration, stated rather than inherited.
 #
 # cmake/AfterNightFlagsInit.cmake empties CMake's own flag strings, so what a target is given is what this module and
-# the target's own definition say. The contract is the one the Premake build of record states - its definitions and
-# the defaults its generators add without being asked (MSBuild's /diagnostics:column, /Gd, /fp:precise, _WINDLL, the
-# Microsoft compiler's /FC /Gm- /Zc:forScope /Zc:inline /Zc:wchar_t, the manifest's settings and /SUBSYSTEM on a DLL) -
-# because a flag lost or gained changes rounding, layout or inlining in ways no suite may cover. A difference from
-# that build is either repaired here or intended, and an intended one says why where it is made.
+# the target's own definition say. The contract states every option, the defaults a Windows toolchain is given without
+# asking among them (/diagnostics:column, /Gd, /fp:precise, _WINDLL, the Microsoft compiler's /FC /Gm- /Zc:forScope
+# /Zc:inline /Zc:wchar_t, the manifest's settings and /SUBSYSTEM on a DLL), because a flag lost or gained changes
+# rounding, layout or inlining in ways no suite may cover. A change to it is intended, and says why where it is made.
 #
 # Three toolchains: clang-cl, which ships on Windows; the Microsoft compiler, kept buildable beside it; and Clang on
 # Linux. AN_TOOLCHAIN names the one a tree is configured with.
@@ -37,7 +36,7 @@ endif()
 
 # The runtime library and where debug information goes. Release embeds it in the objects (/Z7), so no compile shares a
 # program database and a compiler cache can keep the objects; the linker still writes one. The Microsoft compiler's
-# Debug keeps Edit and Continue (/ZI). clang-cl has none and embeds it in Debug too, as its Premake tree does.
+# Debug keeps Edit and Continue (/ZI). clang-cl has none and embeds it in Debug too.
 set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>DLL")
 if(AN_TOOLCHAIN STREQUAL "msvc")
     set(CMAKE_MSVC_DEBUG_INFORMATION_FORMAT "$<IF:$<CONFIG:Debug>,EditAndContinue,Embedded>")
@@ -45,8 +44,8 @@ else()
     set(CMAKE_MSVC_DEBUG_INFORMATION_FORMAT "Embedded")
 endif()
 
-# The run-time checks of a Debug build (/RTC1): the Microsoft compiler's, as MSBuild gives it them; clang-cl is given
-# none, as its Visual Studio toolset gives it none.
+# The run-time checks of a Debug build (/RTC1): the Microsoft compiler's; clang-cl is given none, as Visual Studio's
+# own clang-cl toolset gives it none.
 if(AN_TOOLCHAIN STREQUAL "msvc")
     set(CMAKE_MSVC_RUNTIME_CHECKS "$<$<CONFIG:Debug>:StackFrameErrorCheck;UninitializedVariable>")
 else()
@@ -71,8 +70,8 @@ if(WIN32)
         $<$<CONFIG:Debug>:_DEBUG DEBUG>
         $<$<STREQUAL:$<TARGET_PROPERTY:TYPE>,SHARED_LIBRARY>:_WINDLL>)
     # A binary's manifest is written by the linker and embedded by CMake's own link step (cmake -E vs_link_*), which
-    # merges a target's manifest files into it as MSBuild does; asking the linker to embed it as well would leave that
-    # step nothing to merge. Its settings are MSBuild's.
+    # merges a target's manifest files into it; asking the linker to embed it as well would leave that step nothing to
+    # merge. Its settings are the ones every Windows binary of the product has always carried.
     target_link_options(an_contract INTERFACE
         /DYNAMICBASE /NXCOMPAT
         "/MANIFESTUAC:level='asInvoker' uiAccess='false'"
@@ -80,7 +79,7 @@ if(WIN32)
         $<$<CONFIG:Debug>:/INCREMENTAL>
         $<$<STREQUAL:$<TARGET_PROPERTY:TYPE>,SHARED_LIBRARY>:/SUBSYSTEM:WINDOWS>)
     if(AN_TOOLCHAIN STREQUAL "msvc")
-        # What MSBuild hands the Microsoft compiler and its linker by default.
+        # The Microsoft compiler's and its linker's defaults, stated.
         target_compile_options(an_contract INTERFACE
             /FC /Gm- /Zc:forScope /Zc:inline /Zc:wchar_t /external:W0)
         target_link_options(an_contract INTERFACE /DEBUG /TLBID:1)

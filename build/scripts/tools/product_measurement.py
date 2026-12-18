@@ -602,8 +602,8 @@ def create_archive(repo_root: pathlib.Path, destination: pathlib.Path, host_id: 
                                                     else 'installer/linux_packager.sh') +
                       ', the measurement driver and every library it loads from the deployment, and the symbols of '
                       'the first-party binaries'),
-        'reproduce': ['git checkout --detach ' + commit, 'the numbered 01 to 05 scripts in Release',
-                      'msbuild tests/AfterNightTest.slnx /t:AfterNightWorkflowDriver (make on Linux)',
+        'reproduce': ['git checkout --detach ' + commit, 'python build/scripts/tools/bootstrap.py',
+                      'cmake --workflow --preset clang-cl-release (linux-release on Linux)',
                       'python build/scripts/tools/product_measurement.py archive --destination <dir> --host-id <host>'],
         'files': files,
         'totalBytes': sum(entry['bytes'] for entry in files),

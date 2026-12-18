@@ -77,7 +77,7 @@ permissions:
 
 env:
   # The runnable tree the ci-linux preset writes.
-  RUNNABLE: bin/clang-cmake/release
+  RUNNABLE: bin/clang/release
   # The compiler cache: a directory of the workspace, saved to the Actions cache. A unit that uses a precompiled header
   # is cached only when the header's definitions and times are let alone.
   CCACHE_DIR: ${{ github.workspace }}/.ccache

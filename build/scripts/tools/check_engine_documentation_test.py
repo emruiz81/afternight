@@ -232,8 +232,8 @@ class GuideRuleTests(TreeTest):
               '# Architecture\n\n```text\n`an::notReal()` [x](gone.md)\n```\n')
         self.assertEqual(self.lexical(), [])
 
-    def test_an_assignment_names_a_switch_the_scripts_must_read(self):
-        write(self.root, 'build/premake/afternight-pm5.lua', 'local on = os.getenv("AFTERNIGHT_THING") == "1"\n')
+    def test_an_assignment_names_a_switch_the_tools_must_read(self):
+        write(self.root, 'build/scripts/tools/thing.py', "on = os.environ.get('AFTERNIGHT_THING') == '1'\n")
         write(self.root, documentation.GUIDES_DIR + '/ARCHITECTURE.md',
               '# Architecture\n\n`AFTERNIGHT_THING=1` and `AFTERNIGHT_GONE=0`.\n')
         problems = self.rules('guide-name')
@@ -241,8 +241,8 @@ class GuideRuleTests(TreeTest):
         self.assertIn('AFTERNIGHT_GONE', problems[0])
 
     def test_a_name_the_cmake_definitions_define_is_spelled_in_the_tree(self):
-        """The CMake build's functions and options, in cmake/ and in a module's CMakeLists.txt, as the Premake build's
-        switches in its definitions."""
+        """The CMake build's functions and options, in cmake/ and in a module's CMakeLists.txt, as a tool's switches in
+        its source."""
         write(self.root, 'cmake/AfterNightRuntime.cmake', 'function(an_runtime_files target)\nendfunction()\n')
         write(self.root, 'src/AfterNightThing/CMakeLists.txt', 'an_thing_runtime(AfterNightThing)\n')
         write(self.root, 'CMakeLists.txt', 'option(AFTERNIGHT_THING_OPTION "A thing" ON)\n')

@@ -25,9 +25,10 @@
 #            its own sanitizers, so a clang-cl tree refuses it.
 #   thread   ThreadSanitizer, a Clang arrangement: Linux alone. It proves a happens-before edge by watching the code
 #            that makes it, and the engine's edges are made inside oneTBB, so the tree finds a oneTBB instrumented with
-#            it (AN_TSAN_ONETBB_DIR, which build/scripts/linux/build_tsan_onetbb.sh fills) and the campaign runner puts
-#            it first on the library path. Without it every edge the scheduler makes is invisible and the rows report
-#            the library's synchronisation rather than the engine's, so the configure refuses a tree without it.
+#            it (AN_TSAN_ONETBB_DIR, which build/scripts/tools/bootstrap.py --tsan-onetbb fills) and the campaign
+#            runner puts it first on the library path. Without it every edge the scheduler makes is invisible and the
+#            rows report the library's synchronisation rather than the engine's, so the configure refuses a tree
+#            without it.
 #   fuzzer   The libFuzzer generation, Linux alone: coverage counters with the address and undefined-behaviour
 #            sanitizers in every library and suite (fuzzer-no-link: the counters without libFuzzer's main), so a fuzz
 #            target - which alone links libFuzzer and takes its main, the standalone driver left out - is guided by the
@@ -105,21 +106,21 @@ if(AN_INSTRUMENTATION STREQUAL "thread")
     if(AN_TSAN_ONETBB_DIR STREQUAL "" OR NOT EXISTS "${_an_tbb}")
         message(FATAL_ERROR "A ThreadSanitizer tree needs oneTBB instrumented with it, and AN_TSAN_ONETBB_DIR "
                             "(\"${AN_TSAN_ONETBB_DIR}\") holds no libtbb.so.12: build it with "
-                            "build/scripts/linux/build_tsan_onetbb.sh <directory> and name the directory there "
-                            "(the linux-tsan preset names build/tsan-onetbb)")
+                            "build/scripts/tools/bootstrap.py --tsan-onetbb, which writes build/tsan-onetbb, the "
+                            "directory the linux-tsan preset names")
     endif()
     file(STRINGS "${_an_tbb}" _an_hooks REGEX "__tsan_" LIMIT_COUNT 1)
     if(NOT _an_hooks)
         message(FATAL_ERROR "${_an_tbb} carries no ThreadSanitizer hooks, so it would leave the scheduler's "
-                            "synchronisation invisible; build it with build/scripts/linux/build_tsan_onetbb.sh")
+                            "synchronisation invisible; build it with build/scripts/tools/bootstrap.py --tsan-onetbb")
     endif()
     unset(_an_tbb)
     unset(_an_hooks)
 endif()
 
 # The record beside the binaries: the instrumentation, and for the libFuzzer generation the fuzz targets' entry point
-# after the libraries' counters (fuzzer+fuzzer), as the Premake build's engine loop writes it. An ordinary tree holds
-# none, and loses one an earlier instrumented configure of it left.
+# after the libraries' counters (fuzzer+fuzzer), which the campaign runners and the deployment check read. An ordinary
+# tree holds none, and loses one an earlier instrumented configure of it left.
 set(_an_record "${AN_RUNNABLE_DIRECTORY}/.engine-instrumentation")
 if(AN_INSTRUMENTATION STREQUAL "none")
     file(REMOVE "${_an_record}")

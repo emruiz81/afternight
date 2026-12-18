@@ -453,8 +453,8 @@ review liblzma
 # Reviews: the Visual C++ runtime the Windows deployment carries
 #
 # Every binary built with the toolset imports its C and C++ runtime, which Windows does not provide. The deployment
-# copies it beside the binaries from the toolset's own redistributable (build/scripts/msvc/04a-deploy_deps_release.bat,
-# held by check_deployed_runtimes.py) and the product ships it, so the engine loads that copy and not one a machine
+# copies it beside the binaries from the toolset's own redistributable (build/scripts/tools/deploy_runtime.py, held by
+# check_deployed_runtimes.py) and the product ships it, so the engine loads that copy and not one a machine
 # installed. Its version is the toolset's on the host that deployed it: a newer toolset's is read again.
 # =============================================================================================
 
@@ -815,7 +815,7 @@ finding expat-linux-distribution-advisories
     advisories  none
     evidence    release expat 2.11.0, pinned through build/vcpkg/overlay-ports/expat and linked privately with static
                 Exiv2 on Linux; the ELF closure contains neither libexiv2.so nor libexpat.so
-    record      build/scripts/linux/02-install_linux_deps.sh
+    record      vcpkg.json
 
 finding expat-29-advisories
     title       Expat 2.9.0, the vcpkg checkout's, is inside four advisories 2.10.0 fixes

@@ -214,8 +214,8 @@ foreach(_an_suite Test_ControlsSession Test_ConsumerFaults Test_ControlsServices
     _an_isolated(${_an_suite})
 endforeach()
 # The Controls units the seams' suite compiles include the library's precompiled header, and with it oneTBB's, which
-# asks a Windows linker for its import library by name; the library is named by its path here, where the Premake
-# definitions gave every isolated suite vcpkg's library folder to find it in. On Linux the header asks for nothing.
+# asks a Windows linker for its import library by name; the library is named by its path here, since no library folder
+# is on an isolated suite's link line to find it in. On Linux the header asks for nothing.
 if(WIN32)
     target_link_libraries(Test_ControlsSeams PRIVATE an::tbb)
 endif()

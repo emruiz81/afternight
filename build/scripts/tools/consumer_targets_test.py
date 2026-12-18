@@ -3,10 +3,11 @@
 # SPDX-FileCopyrightText: 2026 Ezequiel Ruiz
 """Tests for consumer_targets.py.
 
-Every case plants a throwaway repository: a small target registry, source list and package profile file, the two
-test runners' suite lists, a few sources, and a generated make tree whose projects agree with the registry. A case
-then breaks one thing and asks for the finding it causes. Nothing of the real repository is read except by the one
-case that checks the checked-in registry against this checkout's generated tree.
+Most cases plant a throwaway repository - a small target registry, source list and package profile file and a few
+sources - and a tree in memory whose targets agree with the registry, as the reader of a configured tree gives them.
+A case then breaks one thing and asks for the finding it causes. The CMake cases run over the fixture project's
+configured tree, put back by cmake_tree_fixture.py. Nothing of the real repository is read except by the one case that
+checks the checked-in registry against this checkout's configured trees.
 """
 
 from __future__ import annotations
@@ -16,7 +17,6 @@ import hashlib
 import io
 import os
 import pathlib
-import shutil
 import subprocess
 import tempfile
 import time
@@ -24,6 +24,7 @@ import unittest
 import unittest.mock
 from contextlib import redirect_stdout
 
+import build_graph as graph
 import consumer_targets as targets
 import cmake_tree_fixture as fixture
 
@@ -139,20 +140,6 @@ profile deployment
 '''
 
 
-# The suites both runners expect.
-RUNNER_SUITES = ['Test_Platform', 'Test_SystemInformationPanel', 'Test_Widgets']
-
-
-def runner_scripts(suites) -> tuple[str, str]:
-    """(run_tests.sh, run_tests.bat) expecting `suites`, the shell's list broken before its last name."""
-    ordered = sorted(suites)
-    shell = ('#!/bin/bash\nexpected_tests=(' + ' '.join(ordered[:-1]) + '\n    ' + ordered[-1] + ')\n'
-             'for expected in "${expected_tests[@]}"; do :; done\n')
-    batch = '@echo off\nset "TEST_NAMES=' + ' '.join(ordered) + '"\n'
-    return shell, batch
-
-
-RUN_TESTS_SH, RUN_TESTS_BAT = runner_scripts(RUNNER_SUITES)
 
 FILES = {
     'src/AfterNightPlatform/Logging.cpp': '#include "Logging.h"\n',
@@ -162,7 +149,7 @@ FILES = {
     'src/AfterNightControls/controls/Viewer.cpp': '#include <AfterNightEngine/Core/Status.h>\n',
     'src/AfterNightControls/controls/Parser.h': '#pragma once\nint parse();\n',
     'src/AfterNightControls/controls/Parser.cpp': '#include "controls/Parser.h"\nint parse() { return 0; }\n',
-    'src/AfterNightControls/controls/IAppContext.cpp': '// a unit the consumer suites\' factory adds\n',
+    'src/AfterNightControls/controls/IAppContext.cpp': '// a unit no list names\n',
     'src/AfterNightApp/main.cpp': '#include "controls/Viewer.h"\n',
     'src/AfterNightTests/Test_Platform/TestLogging.cpp': '#include "Logging.h"\n',
     'src/AfterNightTests/Test_EngineCore/TestStatus.cpp': '#include <AfterNightEngine/Core/Status.h>\n',
@@ -172,7 +159,8 @@ FILES = {
     'src/AfterNightTests/Test_SystemInformationPanel/TestParserWindows.cpp': '#include "controls/Parser.h"\n',
 }
 
-# What each generated project compiles, includes and links, as the generator would state it.
+# What each target compiles, includes and links, as the reader of a configured tree gives it: (workspace, binary,
+# sources, include directories, the registry targets it links[, its compile options]).
 PROJECTS = {
     'AfterNightPlatform': ('main', 'libAfterNightPlatform.so', ['src/AfterNightPlatform/Logging.cpp'],
                            ['src/AfterNightPlatform'], []),
@@ -209,22 +197,8 @@ def write(root: pathlib.Path, relative: str, text: str) -> None:
     path.write_bytes(text.replace('\n', '\r\n').encode('utf-8'))
 
 
-def make_project(output: str, sources: list[str], includes: list[str], links: list[str], depth: int,
-                 flags: list[str] | None = None) -> str:
-    up = '../' * depth
-    debug = (output[:-3] + '_d.so') if output.endswith('.so') else output + '_d'
-    lines = ['INCLUDES += ' + ' '.join('-I' + up + include for include in includes),
-             'ALL_CXXFLAGS += $(CXXFLAGS) ' + ' '.join(flags or []),
-             'LIBS +=', 'LDDEPS +=',
-             'ifeq ($(config),release_x64)', 'TARGETDIR = ' + up + 'bin/clang/release',
-             'TARGET = $(TARGETDIR)/' + output,
-             'ALL_LDFLAGS += $(LDFLAGS) ' + ' '.join('-l' + link for link in links),
-             'else ifeq ($(config),debug_x64)', 'TARGETDIR = ' + up + 'bin/clang/debug',
-             'TARGET = $(TARGETDIR)/' + debug,
-             'ALL_LDFLAGS += $(LDFLAGS) ' + ' '.join('-l' + link + '_d' for link in links), 'endif']
-    for source in sources:
-        lines.append(f'$(OBJDIR)/{pathlib.PurePosixPath(source).stem}.o: {up}{source}')
-    return '\n'.join(lines) + '\n'
+# The tree a planted case builds, as a configured tree's label reads.
+LABEL = 'cmake/fixture'
 
 
 class PlantedCase(unittest.TestCase):
@@ -237,32 +211,38 @@ class PlantedCase(unittest.TestCase):
         self.registry = REGISTRY
         self.sources = SOURCES
         self.profiles = PROFILES
-        self.run_tests_sh = RUN_TESTS_SH
-        self.run_tests_bat = RUN_TESTS_BAT
         self.projects = {name: list(copy.deepcopy(value)) for name, value in PROJECTS.items()}
-        write(self.root, 'build/premake/premake5.lua', '-- definitions\n')
 
     def plant(self) -> None:
         write(self.root, targets.REGISTRY, self.registry)
         write(self.root, targets.SOURCE_LISTS, self.sources)
         write(self.root, targets.PROFILES, self.profiles)
-        write(self.root, targets.RUNNERS[0], self.run_tests_sh)
-        write(self.root, targets.RUNNERS[1], self.run_tests_bat)
-        tree = self.root / 'build/make-linux'
-        if tree.exists():
-            shutil.rmtree(tree)
+
+    def workspaces(self) -> list:
+        """The planted targets as a Linux tree's reader gives them, every path absolute."""
+        main = graph.Workspace(LABEL + '/main', ())
+        tests = graph.Workspace(LABEL + '/tests', ())
+        for workspace in (main, tests):
+            workspace.compiler, workspace.platform = 'clang', 'linux'
         for name, (workspace, output, sources, includes, links, *flags) in self.projects.items():
-            relative = f'build/make-linux/{name}.make' if workspace == 'main' else f'build/make-linux/tests/{name}.make'
-            write(self.root, relative, make_project(output, sources, includes, links,
-                                                    2 if workspace == 'main' else 3, flags[0] if flags else None))
-        stamp = tree / '.premake-generated'
-        stamp.write_text('')
-        later = time.time() + 5
-        os.utime(stamp, (later, later))
+            target = graph.Target(name, str(self.root / 'build' / 'cmake' / 'fixture' / name))
+            target.sources = [str(self.root / source) for source in sources]
+            target.include_dirs = [str(self.root / include) for include in includes]
+            target.links = ['-l' + link for link in links]
+            target.compile_flags = [('the whole project', flag) for flag in (flags[0] if flags else [])]
+            target.outputs.append(output)
+            target.add_artifact('target binary', str(self.root / 'bin' / 'clang' / 'release' / output))
+            (main if workspace == 'main' else tests).targets[name] = target
+        return [main, tests]
 
     def findings(self) -> list[str]:
+        """What `check` finds of the planted registry and the tree, the tree's CTest aside."""
         self.plant()
-        return targets.check(self.root)
+        registry = targets.read_registry(self.root)
+        problems = targets.registry_findings(registry, self.root)
+        problems.extend(targets.source_list_findings(registry, self.root))
+        problems.extend(targets.tree_findings(registry, LABEL, self.workspaces(), self.root))
+        return problems
 
     def assertFinding(self, fragment: str) -> None:
         findings = self.findings()
@@ -289,15 +269,6 @@ class PlantedCase(unittest.TestCase):
 class RegistryTest(PlantedCase):
     def test_the_planted_repository_passes(self) -> None:
         self.assertEqual(self.findings(), [])
-
-    def test_the_command_line_check_passes_and_counts_what_it_read(self) -> None:
-        self.plant()
-        stream = io.StringIO()
-        with redirect_stdout(stream):
-            code = targets.main(['check', '--repo-root', str(self.root)])
-        self.assertEqual(code, 0, stream.getvalue())
-        self.assertIn('8 targets', stream.getvalue())
-        self.assertIn('make-linux', stream.getvalue())
 
     def test_an_unknown_field_is_refused(self) -> None:
         self.edit_target('Test_EngineCore', '    fixture      engine\n', '    fixture      engine\n    colour  blue\n')
@@ -385,13 +356,6 @@ class RegistryTest(PlantedCase):
         self.assertFinding('Test_Orphan is a source list no target compiles')
 
 
-class RunnerTest(PlantedCase):
-    def test_a_runner_missing_an_active_suite_is_refused(self) -> None:
-        self.edit('run_tests_sh', 'Test_Platform ', '')
-        self.assertFinding('run_tests.sh does not expect Test_Platform')
-
-
-
 class SourceListTest(PlantedCase):
     def test_a_unit_that_does_not_exist_is_refused(self) -> None:
         self.edit('sources', 'TestMain.cpp', 'TestMissing.cpp')
@@ -419,7 +383,7 @@ class SourceListTest(PlantedCase):
         self.edit('sources', '    header   src/AfterNightControls/controls/Parser.h\n', '')
         self.assertFinding('reaches src/AfterNightControls/controls/Parser.h, which the list does not name')
 
-    def test_an_include_the_factory_defines_away_is_not_read(self) -> None:
+    def test_an_include_the_suite_defines_away_is_not_read(self) -> None:
         write(self.root, 'src/AfterNightControls/controls/Parser.cpp',
               '#ifndef AFTERNIGHT_TESTS\n#include "stdafx.hpp"\n#endif\n#include "controls/Parser.h"\n')
         write(self.root, 'src/AfterNightControls/stdafx.hpp',
@@ -488,49 +452,49 @@ class SourceListTest(PlantedCase):
         self.sources += '    qt       Core,gui\n'
         self.assertFinding("names the Qt module 'Core,gui'")
 
-    # A third-party library that is no registry target is named by the one name the isolated factory knows its
-    # include directory, macros and link line by; the generated project's link line then names it, and nothing of the
+    # A third-party library that is no registry target is named by the one name an isolated suite knows its
+    # include directory, macros and link line by; the target's link line then names it, and nothing of the
     # registry's targets is read into it.
-    def test_an_external_library_the_factory_knows_is_accepted(self) -> None:
+    def test_an_external_library_an_isolated_suite_knows_is_accepted(self) -> None:
         self.sources += '    external kddockwidgets\n'
         self.assertEqual(self.findings(), [])
         listing = targets.read_registry(self.root).sources['Test_SystemInformationPanel']
         self.assertEqual(listing.externals, ('kddockwidgets',))
 
-    # The integration report is written as HTML directly, so no suite links a Markdown renderer and the factory knows
-    # none: a source list that still names one is refused, and the names the factory knows are these and no other.
-    def test_a_markdown_renderer_is_no_external_the_factory_knows(self) -> None:
+    # The integration report is written as HTML directly, so no suite links a Markdown renderer and an isolated suite knows
+    # none: a source list that still names one is refused, and the names an isolated suite knows are these and no other.
+    def test_a_markdown_renderer_is_no_external_an_isolated_suite_knows(self) -> None:
         self.assertEqual(targets.KNOWN_EXTERNALS, ('kddockwidgets', 'python', 'sodium', 'tbb', 'zstd'))
         self.sources += '    external cmark\n'
-        self.assertFinding("links the external library 'cmark', which the isolated factory does not know")
+        self.assertFinding("links the external library 'cmark', which an isolated suite does not know")
 
     # The extension manager's cases sign and compress the repository assets they install, through libsodium and zstd.
-    def test_the_signing_and_compression_libraries_are_externals_the_factory_knows(self) -> None:
+    def test_the_signing_and_compression_libraries_are_externals_an_isolated_suite_knows(self) -> None:
         self.sources += '    external sodium\n    external zstd\n'
         self.assertEqual(self.findings(), [])
         listing = targets.read_registry(self.root).sources['Test_SystemInformationPanel']
         self.assertEqual(listing.externals, ('sodium', 'zstd'))
 
-    # The full host's native suite starts the bundled interpreter as the host does, through the factory's python name.
-    def test_the_interpreter_is_an_external_the_factory_knows(self) -> None:
+    # The full host's native suite starts the bundled interpreter as the host does, through an isolated suite's python name.
+    def test_the_interpreter_is_an_external_an_isolated_suite_knows(self) -> None:
         self.sources += '    external python\n'
         self.assertEqual(self.findings(), [])
         listing = targets.read_registry(self.root).sources['Test_SystemInformationPanel']
         self.assertEqual(listing.externals, ('python',))
 
-    def test_an_external_library_the_factory_does_not_know_is_refused(self) -> None:
+    def test_an_external_library_an_isolated_suite_does_not_know_is_refused(self) -> None:
         self.sources += '    external qwt\n'
-        self.assertFinding("links the external library 'qwt', which the isolated factory does not know")
+        self.assertFinding("links the external library 'qwt', which an isolated suite does not know")
 
 
-class GeneratedTreeTest(PlantedCase):
-    def test_a_generated_project_the_registry_does_not_declare_is_refused(self) -> None:
+class TreeTest(PlantedCase):
+    def test_a_target_the_registry_does_not_declare_is_refused(self) -> None:
         self.projects['Test_Stray'] = ['tests', 'Test_Stray', [], [], []]
-        self.assertFinding('Test_Stray is generated and consumer_targets.txt does not declare it')
+        self.assertFinding('Test_Stray is made and consumer_targets.txt does not declare it')
 
-    def test_an_active_target_that_is_not_generated_is_refused(self) -> None:
+    def test_an_active_target_that_is_not_made_is_refused(self) -> None:
         del self.projects['Test_EngineCore']
-        self.assertFinding('Test_EngineCore is active and not generated')
+        self.assertFinding('Test_EngineCore is active and not made')
 
     def test_a_link_the_registry_does_not_state_is_refused(self) -> None:
         self.projects['Test_Platform'][4].append('AfterNightControls')
@@ -539,20 +503,6 @@ class GeneratedTreeTest(PlantedCase):
     def test_a_dependency_the_project_does_not_link_is_refused(self) -> None:
         self.projects['Test_Platform'][4].remove('AfterNightPlatform')
         self.assertFinding('Test_Platform names AfterNightPlatform in depends and does not link it')
-
-    def test_a_sanitizer_generations_library_spelling_names_its_target(self) -> None:
-        """A sanitizer generation names its static libraries apart, so that a tree switched back cannot link one."""
-        links = self.projects['Test_Platform'][4]
-        self.projects['Test_Platform'][4] = [link + '-sanitize-address' if link == 'AfterNightPlatform' else link
-                                             for link in links]
-        self.assertEqual(self.findings(), [])
-
-    def test_a_sanitizer_generations_output_is_its_registry_output(self) -> None:
-        self.assertEqual(targets._output_stem('../../lib/clang/libEngineBenchCommon_d-sanitize-thread.a'),
-                         'EngineBenchCommon_d')
-        self.assertEqual(targets._output_stem('EngineBenchCommon-sanitize-address.lib'), 'EngineBenchCommon')
-        self.assertEqual(targets._output_stem('../../lib/clang/libEngineBenchCommon-sanitize-fuzzer.a'),
-                         'EngineBenchCommon')
 
     def test_a_dependency_reached_through_what_a_project_links_is_linked(self) -> None:
         """On Windows a library carries the libraries it uses; its consumers reach them through it."""
@@ -575,7 +525,7 @@ class GeneratedTreeTest(PlantedCase):
 
     def test_a_kind_that_disagrees_is_refused(self) -> None:
         self.projects['AfterNightPlatform'][1] = 'AfterNightPlatform'
-        self.assertFinding('AfterNightPlatform is declared shared and generated as an executable')
+        self.assertFinding('AfterNightPlatform is declared shared and made as an executable')
 
     def test_an_isolated_target_compiling_an_unlisted_source_is_refused(self) -> None:
         self.projects['Test_SystemInformationPanel'][2].append('src/AfterNightControls/controls/IAppContext.cpp')
@@ -586,14 +536,14 @@ class GeneratedTreeTest(PlantedCase):
         self.projects['Test_SystemInformationPanel'][2].remove('src/AfterNightControls/controls/Parser.cpp')
         self.assertFinding('Test_SystemInformationPanel does not compile src/AfterNightControls/controls/Parser.cpp')
 
-    # libFuzzer supplies `main`, so the generator leaves out the standalone driver a fuzz target's list names.
-    def test_a_libfuzzer_generation_leaves_the_standalone_driver_out(self) -> None:
+    # libFuzzer supplies `main`, so the libFuzzer tree leaves out the standalone driver a fuzz target's list names.
+    def test_a_libfuzzer_tree_leaves_the_standalone_driver_out(self) -> None:
         write(self.root, targets.FUZZ_DRIVER, 'int main() { return 0; }\n')
         self.sources += f'    unit     {targets.FUZZ_DRIVER}\n'
         self.projects['Test_SystemInformationPanel'].append(['-fsanitize=fuzzer,address,undefined'])
         self.assertEqual(self.findings(), [])
 
-    def test_an_ordinary_generation_compiles_the_standalone_driver_its_list_names(self) -> None:
+    def test_an_ordinary_tree_compiles_the_standalone_driver_its_list_names(self) -> None:
         write(self.root, targets.FUZZ_DRIVER, 'int main() { return 0; }\n')
         self.sources += f'    unit     {targets.FUZZ_DRIVER}\n'
         self.assertFinding(f'Test_SystemInformationPanel does not compile {targets.FUZZ_DRIVER}')
@@ -632,14 +582,14 @@ class OrderAndManifestTest(PlantedCase):
                        key=lambda line: line.split(' ', 1)[1])
         self.assertEqual(digest, hashlib.sha256(''.join(line + '\n' for line in lines).encode()).hexdigest())
         self.assertIn('src/AfterNightControls', paths)
-        self.assertIn('build/premake', paths)
+        self.assertIn('cmake', paths)
 
     def test_a_tracked_file_is_covered_by_a_root_it_is_or_lies_under(self) -> None:
-        roots = ['src/AfterNightControls', 'build/premake/afternight-common.lua']
+        roots = ['src/AfterNightControls', 'cmake/AfterNightRegistry.cmake']
         self.assertTrue(targets.covered_by('src/AfterNightControls/app/A.h', roots))
-        self.assertTrue(targets.covered_by('build/premake/afternight-common.lua', roots))
+        self.assertTrue(targets.covered_by('cmake/AfterNightRegistry.cmake', roots))
         self.assertFalse(targets.covered_by('src/AfterNightControlsExtra/A.h', roots))
-        self.assertFalse(targets.covered_by('build/premake/afternight-common.lua.bak', roots))
+        self.assertFalse(targets.covered_by('cmake/AfterNightRegistry.cmake.bak', roots))
 
     def test_the_manifest_digest_does_not_put_its_paths_on_the_command_line(self) -> None:
         # A closure of explicit lists names hundreds of files; Windows refuses a command line that long.
@@ -670,10 +620,10 @@ class OrderAndManifestTest(PlantedCase):
 
 
 class RepositoryTest(unittest.TestCase):
-    # The registry is held to the generated tree, and a fresh worktree has none; premake_targets_test.py generates one
-    # from the checked-in definitions and holds the registry to it there.
-    @unittest.skipIf(targets.current_tree(targets.REPO_ROOT) is None,
-                     'no generated project tree in this checkout is current with its definitions')
+    # The registry is held to every configured tree, and a fresh worktree has none; cmake_registry_test.py holds the
+    # registry's reading by the build itself.
+    @unittest.skipIf(not targets.current_cmake_trees(targets.REPO_ROOT)[0],
+                     'no configured tree in this checkout is current with its inputs')
     def test_the_checked_in_registry_holds(self) -> None:
         stream = io.StringIO()
         with redirect_stdout(stream):
@@ -682,16 +632,14 @@ class RepositoryTest(unittest.TestCase):
 
 
 class CMakeTreeCase(unittest.TestCase):
-    """The fixture project's configured CMake tree under a throwaway checkout whose registry declares its targets, with
-    runners that expect no suite and what CTest lists for the tree, as the build registers its suites."""
+    """The fixture project's configured CMake tree under a throwaway checkout whose registry declares its targets, and
+    what CTest lists for the tree, as the build registers its suites."""
 
     def setUp(self) -> None:
         self.directory = tempfile.TemporaryDirectory()
         self.addCleanup(self.directory.cleanup)
         self.root = pathlib.Path(self.directory.name)
         self.build = fixture.materialize(str(self.root))
-        write(self.root, targets.RUNNERS[0], '#!/bin/bash\nexpected_tests=()\n')
-        write(self.root, targets.RUNNERS[1], '@echo off\nset "TEST_NAMES="\n')
         self.listing = fixture.ctest_listing(self.build)
         self.read_trees = []
 
@@ -737,7 +685,7 @@ class CMakeTreeRegistryTest(CMakeTreeCase):
                 if entry['name'] == 'AN_REGISTRY_PENDING':
                     entry['value'] = ''
         fixture.edit_reply(self.build, 'cache-v2', none_pending)
-        self.assertFinding('cmake/fixture: AfterNightCLI is active and not generated')
+        self.assertFinding('cmake/fixture: AfterNightCLI is active and not made')
 
     def test_a_link_the_record_does_not_name_is_refused(self) -> None:
         fixture.add_link(self.build, 'AfterNightExtensionHostLite', 'AfterNightPlatform')
@@ -747,14 +695,14 @@ class CMakeTreeRegistryTest(CMakeTreeCase):
     def test_a_stale_tree_is_not_read(self) -> None:
         later = time.time() + 60
         os.utime(self.root / 'CMakeLists.txt', (later, later))
-        self.assertFinding('no current generated project tree')
+        self.assertFinding('no current configured tree')
         self.assertEqual(self.read_trees, [])
 
 
 class CMakeTreeRunnerTest(CMakeTreeCase):
     """The registry's runner rule over what CTest runs: every suite the tree builds is one test, through the launcher,
-    beside its binary, with the environment the runners gave it, labelled as its record says, and no test of a suite
-    exists without a record."""
+    beside its binary, with the suites' environment, labelled as its record says, and no test of a suite exists without
+    a record."""
 
     def test_a_built_suite_ctest_does_not_run_is_refused(self) -> None:
         self.listing['tests'] = [test for test in self.listing['tests'] if test['name'] != 'Test_EngineCore']
@@ -767,12 +715,10 @@ class CMakeTreeRunnerTest(CMakeTreeCase):
             '    state        active\n    depends      -\n    sources      src/AfterNightTests\n    fixture      none\n'
             '    runner       product\n')
         registry.write_text(text, encoding='utf-8')
-        write(self.root, targets.RUNNERS[0], '#!/bin/bash\nexpected_tests=(Test_ProductSuite)\n')
-        write(self.root, targets.RUNNERS[1], '@echo off\nset "TEST_NAMES=Test_ProductSuite"\n')
         later = os.path.getmtime(fixture.cmake_tree_index(self.build)) - 1
         os.utime(registry, (later, later))
-        self.assertFinding('cmake/fixture: Test_ProductSuite is a suite the registry gives the runners, and CTest runs '
-                           'no test of it')
+        self.assertFinding('cmake/fixture: Test_ProductSuite is a product suite of the registry, and CTest runs no '
+                           'test of it')
 
         def pending(document):
             for entry in document['entries']:
@@ -796,8 +742,6 @@ class CMakeTreeRunnerTest(CMakeTreeCase):
         text = registry.read_text(encoding='utf-8').replace(
             '    fixture      engine\n', '    fixture      engine\n    runner       product\n', 1)
         registry.write_text(text, encoding='utf-8')
-        write(self.root, targets.RUNNERS[0], '#!/bin/bash\nexpected_tests=(Test_EngineCore)\n')
-        write(self.root, targets.RUNNERS[1], '@echo off\nset "TEST_NAMES=Test_EngineCore"\n')
         later = os.path.getmtime(fixture.cmake_tree_index(self.build)) - 1
         os.utime(registry, (later, later))
         self.assertFinding('cmake/fixture: Test_EngineCore is labelled engine, and its record makes it a product suite')

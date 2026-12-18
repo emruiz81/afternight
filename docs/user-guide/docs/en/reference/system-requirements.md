@@ -95,9 +95,9 @@ means the package is incomplete or damaged, and the cure is to install it again.
 | --- | --- | --- |
 | AfterNight's programs | The application, the two programs that run extensions, the command-line tool and the crash handler | Built in the order of [BUILD.md](https://github.com/emruiz81/afternight/blob/main/BUILD.md) |
 | Qt | Qt 6.10.3 | The version the build definitions name |
-| Python | Python 3.14.7, for extensions. The programs that run extensions start it in processes of their own, and the application loads none. | Installed by the dependency scripts. No Python of the system is needed. |
-| The engine's libraries | OpenFITS, LibTIFF, libpng, libjpeg-turbo, LibRaw with a private build of RawSpeed, OpenXISF, Exiv2, FFmpeg, FFTW in single precision, the GNU Scientific Library and oneTBB. Highway and JSON for Modern C++ are built into the engine. | Installed or built by the numbered dependency scripts |
-| The application's libraries | KDDockWidgets and SQLite | Installed or built by the same scripts |
+| Python | Python 3.14.7, for extensions. The programs that run extensions start it in processes of their own, and the application loads none. | Installed by the bootstrap tool. No Python of the system is needed. |
+| The engine's libraries | OpenFITS, LibTIFF, libpng, libjpeg-turbo, LibRaw with a private build of RawSpeed, OpenXISF, Exiv2, FFmpeg, FFTW in single precision, the GNU Scientific Library and oneTBB. Highway and JSON for Modern C++ are built into the engine. | Installed or built by the bootstrap tool |
+| The application's libraries | KDDockWidgets and SQLite | Built with AfterNight, and installed by the bootstrap tool |
 | Crash reports | Crashpad, on Windows and Linux | Built on both |
 | This guide | A copy that opens without a network. A release package always holds it. | Built by the documentation script, before the package |
 

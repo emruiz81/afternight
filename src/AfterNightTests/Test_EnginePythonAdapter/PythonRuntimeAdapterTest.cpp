@@ -9,7 +9,7 @@
 // the boundaries of that: a second adapter, somebody else's interpreter, a shutdown with a call
 // still running, and a context that is asked to close underneath one.
 //
-// The cases that need a runtime say so. A build regenerated with AFTERNIGHT_PYTHON=0 contains this
+// The cases that need a runtime say so. A build configured with AFTERNIGHT_PYTHON=OFF contains this
 // library with no interpreter in it, and the `RequirePython` helper skips there with a message
 // instead of passing - a case that passed without running would be reporting that the refusal path
 // works when it had not been taken. The refusal path has cases of its own, which run in that

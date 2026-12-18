@@ -32,7 +32,7 @@
         "AN_VCPKG_TRIPLET": "x64-linux",
         "CMAKE_C_COMPILER": "clang",
         "CMAKE_CXX_COMPILER": "clang++",
-        "AN_RUNNABLE_TAG": "clang-cmake"
+        "AN_RUNNABLE_TAG": "clang"
       }
     },
     {
@@ -44,7 +44,7 @@
         "CMAKE_CXX_COMPILER": "clang-cl",
         "CMAKE_LINKER": "lld-link",
         "CMAKE_AR": "llvm-lib",
-        "AN_RUNNABLE_TAG": "clang-cl-cmake"
+        "AN_RUNNABLE_TAG": "clang-cl"
       }
     },
     {
@@ -54,7 +54,7 @@
       "cacheVariables": {
         "CMAKE_C_COMPILER": "cl",
         "CMAKE_CXX_COMPILER": "cl",
-        "AN_RUNNABLE_TAG": "msvc-cmake"
+        "AN_RUNNABLE_TAG": "msvc"
       }
     },
     {
@@ -89,7 +89,7 @@
       "cacheVariables": {
         "CMAKE_BUILD_TYPE": "Release",
         "AFTERNIGHT_SANITIZE": "address",
-        "AN_RUNNABLE_TAG": "msvc-asan-cmake"
+        "AN_RUNNABLE_TAG": "msvc-asan"
       }
     },
     {
@@ -112,19 +112,19 @@
       "cacheVariables": {
         "CMAKE_BUILD_TYPE": "Release",
         "AFTERNIGHT_SANITIZE": "address",
-        "AN_RUNNABLE_TAG": "clang-asan-cmake"
+        "AN_RUNNABLE_TAG": "clang-asan"
       }
     },
     {
       "name": "linux-tsan",
       "displayName": "Clang on Linux, Release, ThreadSanitizer",
-      "description": "Every first-party target instrumented with ThreadSanitizer, beside the oneTBB build/scripts/linux/build_tsan_onetbb.sh build/tsan-onetbb instruments; its suites are run by build/scripts/tools/run_sanitizer_campaign.py --cmake build/cmake/linux-tsan.",
+      "description": "Every first-party target instrumented with ThreadSanitizer, beside the oneTBB build/scripts/tools/bootstrap.py --tsan-onetbb instruments into build/tsan-onetbb; its suites are run by build/scripts/tools/run_sanitizer_campaign.py --cmake build/cmake/linux-tsan.",
       "inherits": "linux",
       "cacheVariables": {
         "CMAKE_BUILD_TYPE": "Release",
         "AFTERNIGHT_SANITIZE": "thread",
         "AN_TSAN_ONETBB_DIR": "${sourceDir}/build/tsan-onetbb",
-        "AN_RUNNABLE_TAG": "clang-tsan-cmake"
+        "AN_RUNNABLE_TAG": "clang-tsan"
       }
     },
     {
@@ -168,7 +168,7 @@
       "cacheVariables": {
         "CMAKE_BUILD_TYPE": "Release",
         "AFTERNIGHT_FUZZ": "ON",
-        "AN_RUNNABLE_TAG": "clang-fuzz-cmake"
+        "AN_RUNNABLE_TAG": "clang-fuzz"
       }
     }
   ],

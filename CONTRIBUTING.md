@@ -48,8 +48,8 @@ AGENTS.md states them in full. The ones a first change most often meets:
 - **Formatting.** Every changed C or C++ file under `src/` passes the repository's clang-format 22 check:
   `build\scripts\msvc\check_clang_format.bat origin/main` or `build/scripts/check_clang_format.sh origin/main`, and the
   `format_changed` scripts beside them fix what it finds.
-- **Line endings.** Every text file the project owns uses CRLF, whatever system it is edited on. Files under
-  `build/scripts/linux/` and the shell scripts run on Linux use LF. A file never mixes the two.
+- **Line endings.** Every text file the project owns uses CRLF, whatever system it is edited on. The shell scripts
+  run on Linux use LF. A file never mixes the two.
 - **Licence headers.** Every new `.h`, `.hpp`, `.cpp`, `.c`, `.inl` and `.py` file opens with two lines:
 
   ```cpp

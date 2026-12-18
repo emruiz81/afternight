@@ -29,7 +29,7 @@ class RawDeploymentTest(unittest.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory(); self.addCleanup(self.temp.cleanup)
         self.root = Path(self.temp.name)
-        self.source = self.root / 'vcpkg/installed/x64-windows-raw/bin'; self.source.mkdir(parents=True)
+        self.source = self.root / 'build/vcpkg/raw/vcpkg_installed/x64-windows-raw/bin'; self.source.mkdir(parents=True)
         self.destination = self.root / 'deployed'
         self.addCleanup(patch.stopall)
         patch.object(deploy, 'REPO', self.root).start()
@@ -58,9 +58,9 @@ class RawDeploymentTest(unittest.TestCase):
         with self.assertRaises(ValueError): deploy.deploy('release', 'msvc', self.destination)
         self.assertEqual(list(self.destination.iterdir()), [self.destination / 'zlib.dll'])
 
-    def test_the_trees_a_manifest_install_names_are_read(self):
-        private = self.root / 'build/vcpkg/raw/vcpkg_installed/x64-windows-raw'
-        general = self.root / 'vcpkg_installed/x64-windows'
+    def test_the_trees_the_caller_names_are_read_in_place_of_the_manifests(self):
+        private = self.root / 'elsewhere/raw/x64-windows-raw'
+        general = self.root / 'elsewhere/general/x64-windows'
         (private / 'bin').mkdir(parents=True); (general / 'bin').mkdir(parents=True)
         for name in ('afternight_libraw_r.dll', 'afternight_rawspeed.dll'):
             (private / 'bin' / name).write_bytes((self.source / name).read_bytes())

@@ -152,15 +152,16 @@ uses only the protocol half of the SDK is not bound by the GPL - see [Licence](#
 
 ## Building
 
-AfterNight is built with Premake5-generated projects and the numbered scripts under `build/scripts/`, in a fixed
-order: generate the projects, install the dependencies, build the third-party libraries, build AfterNight, deploy
-its runtime dependencies. On Windows, from a Visual Studio 2026 Developer Command Prompt:
+AfterNight is built with CMake and Ninja through the presets of `CMakePresets.json`, in two steps: the bootstrap
+installs the dependencies, then one workflow preset configures, builds, deploys the runtime and runs every suite. On
+Windows, with Visual Studio 2026 and its C++ Clang tools:
 
 ```cmd
 git clone https://github.com/emruiz81/afternight.git
 cd afternight
 git submodule update --init --recursive
-build\scripts\msvc\build_all_release.bat
+python build\scripts\tools\bootstrap.py
+build\scripts\vsenv.cmd cmake --workflow --preset clang-cl-release
 bin\clang-cl\release\AfterNight.exe
 ```
 
@@ -170,11 +171,12 @@ On Linux:
 git clone https://github.com/emruiz81/afternight.git
 cd afternight
 git submodule update --init --recursive
-build/scripts/linux/build_all_release.sh
+python3 build/scripts/tools/bootstrap.py
+cmake --workflow --preset linux-release
 ./bin/clang/release/run_AfterNight.sh
 ```
 
-The first build installs and compiles every dependency and takes a long time, an hour or more on Windows.
+The first bootstrap installs and compiles every dependency and takes a long time, an hour or more on Windows.
 [BUILD.md](BUILD.md) has the requirements, the step-by-step order, the tests and the installers. Continuous
 integration builds and tests on Linux (`ubuntu-26.04`) and on Windows (Visual Studio 2026).
 
@@ -196,7 +198,8 @@ src/AfterNightCLI/           the command-line tool
 src/AfterNightExtension*/    the extension protocol, the two extension hosts and the runtime backend
 src/AfterNightTests/         the Google Test suites, one Test_* executable per area
 src/AfterNightBench/         the benchmark runners
-build/                       Premake definitions, platform scripts and the repository's checks
+CMakeLists.txt, cmake/       the build's definitions and modules; CMakePresets.json its presets
+build/                       the dependency manifests, the bootstrap and the repository's checks
 docs/user-guide/             the user guide (MkDocs)
 docs/dev/                    developer documentation
 docs/extension-examples/     extension authoring examples

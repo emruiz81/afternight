@@ -9,8 +9,8 @@
 // a consumer reaches the adapter by linking it, and the engine it sits beside knows nothing about it.
 //
 // Roughly half the cases run in either configuration of the adapter. The other half need a Python
-// runtime, and they say so by skipping rather than by passing: a build regenerated with
-// AFTERNIGHT_PYTHON=0 has no interpreter to start, and a case that quietly reported success there
+// runtime, and they say so by skipping rather than by passing: a build configured with
+// AFTERNIGHT_PYTHON=OFF has no interpreter to start, and a case that quietly reported success there
 // would be reporting that the absent path works when it had not run it.
 //
 // The cases themselves live one file per public header.

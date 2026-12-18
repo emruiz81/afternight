@@ -6,9 +6,9 @@ reference, over five kernel shapes at two sizes. Highway was adopted; xsimd and 
 
 ## This is not part of the build
 
-There is no Premake project here and no entry in either workspace. Nothing under `src/` includes it,
-no generated solution references it, and `build/scripts/tools/check_build_graph.py` would not see it
-if it did. It compiles through its own driver:
+There is no CMake target here and no record in the target registry. Nothing under `src/` includes
+it, no configured tree makes it, and `build/scripts/tools/check_build_graph.py` would not see it if
+it did. It compiles through its own driver:
 
 ```
 python build/spike/simd/run_spike.py [--compiler msvc|clang] [--out results.csv]
@@ -37,10 +37,10 @@ another's. On that host the measured runs were also pinned to one physical core 
 which halves the cache-resident run-to-run spread.
 
 It requires `highway[contrib]`, `xsimd` and `sleef` in the vcpkg tree, at the same port versions on
-both platforms (1.4.0, 14.3.0 and 3.9.0). `highway[contrib]` is in both dependency scripts,
-because the engine adopted it and its vector kernels compile against it. **`xsimd` and `sleef`
-remain installed on the benchmark hosts only and deliberately absent from `02-install_msvc_deps.bat`
-and `02-install_linux_deps.sh`**: measuring a library is not adopting it, and both were declined.
+both platforms (1.4.0, 14.3.0 and 3.9.0). `highway[contrib]` is in the build's manifest,
+`vcpkg.json`, because the engine adopted it and its vector kernels compile against it. **`xsimd` and
+`sleef` remain installed on the benchmark hosts only and deliberately absent from the manifest**:
+measuring a library is not adopting it, and both were declined.
 OpenCV is the exception in the other direction - it is already a product dependency, and the Linux
 build takes it from `libopencv-dev` through `pkg-config`, which is where the Linux product takes it
 from.

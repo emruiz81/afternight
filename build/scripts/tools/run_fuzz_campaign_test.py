@@ -5,7 +5,7 @@
 Run with:
     python build/scripts/tools/run_fuzz_campaign_test.py
 
-Most cases write a throwaway registry and a throwaway generated tree, so the suite needs nothing from
+Most cases write a throwaway registry and a throwaway configured tree, so the suite needs nothing from
 the real repository. The last few read the repository's own registry, because a runner that only ever
 agrees with a synthetic registry proves nothing about the campaign that is actually run.
 
@@ -24,6 +24,7 @@ import stat
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
@@ -97,17 +98,24 @@ class RegistryTests(unittest.TestCase):
 
 
 class CheckTests(unittest.TestCase):
+    """The check over configured trees, stood in for: one tree, build/cmake/fixture, making what `self.made` names, as
+    its File API reply would list it, or none at all."""
+
     def setUp(self):
         self.root = pathlib.Path(tempfile.mkdtemp(prefix='an-fuzz-check-'))
         self.addCleanup(shutil.rmtree, self.root, True)
         self.registry = self.root / 'fuzz_targets.txt'
         self.registry.write_text(REGISTRY, encoding='utf-8')
-        self.tests = self.root / 'build' / 'vs2026-msvc' / 'tests'
-        self.tests.mkdir(parents=True)
+        self.made = set()
+        self.configured = True
+        patcher = mock.patch.object(
+            campaign.build_graph, 'cmake_tree_targets',
+            lambda repo_root: [('build/cmake/fixture', set(self.made))] if self.configured else [])
+        patcher.start()
+        self.addCleanup(patcher.stop)
 
-    def generate(self, *names):
-        for name in names:
-            (self.tests / (name + '.vcxproj')).write_text('<Project/>', encoding='utf-8')
+    def make(self, *names):
+        self.made.update(names)
 
     def run_check(self):
         stream = io.StringIO()
@@ -115,51 +123,40 @@ class CheckTests(unittest.TestCase):
         return code, stream.getvalue()
 
     def test_a_tree_that_defines_exactly_the_registered_targets_passes(self):
-        self.generate('Fuzz_EngineDescriptor', 'Fuzz_EngineCodec')
+        self.make('Fuzz_EngineDescriptor', 'Fuzz_EngineCodec')
         code, output = self.run_check()
         self.assertEqual(code, 0, output)
 
-    def test_a_registered_target_no_project_defines_fails(self):
-        self.generate('Fuzz_EngineDescriptor')
+    def test_a_registered_target_no_tree_makes_fails(self):
+        self.make('Fuzz_EngineDescriptor')
         code, output = self.run_check()
         self.assertEqual(code, 1)
         self.assertIn('Fuzz_EngineCodec is registered', output)
 
-    def test_a_generated_target_the_registry_does_not_run_fails(self):
+    def test_a_target_a_tree_makes_that_the_registry_does_not_run_fails(self):
         """A target nobody runs looks like coverage, which is worse than a target that is missing."""
-        self.generate('Fuzz_EngineDescriptor', 'Fuzz_EngineCodec', 'Fuzz_EngineMetadata')
+        self.make('Fuzz_EngineDescriptor', 'Fuzz_EngineCodec', 'Fuzz_EngineMetadata')
         code, output = self.run_check()
         self.assertEqual(code, 1)
-        self.assertIn('Fuzz_EngineMetadata is generated', output)
+        self.assertIn('Fuzz_EngineMetadata is made but the registry does not run it', output)
 
-    def test_the_linux_tree_is_read_where_its_generator_writes_test_projects(self):
-        """The GNU Make generator writes the test projects one directory below the workspace root."""
-        linux = self.root / 'build' / 'make-linux' / 'tests'
-        linux.mkdir(parents=True)
-        for name in ('Fuzz_EngineDescriptor', 'Fuzz_EngineCodec'):
-            (linux / (name + '.make')).write_text('', encoding='utf-8')
-        shutil.rmtree(self.root / 'build' / 'vs2026-msvc')
+    def test_other_targets_of_the_tree_are_not_fuzz_targets(self):
+        self.make('Fuzz_EngineDescriptor', 'Fuzz_EngineCodec', 'Test_EngineCore')
         code, output = self.run_check()
         self.assertEqual(code, 0, output)
 
-    def test_other_projects_in_the_tree_are_not_fuzz_targets(self):
-        self.generate('Fuzz_EngineDescriptor', 'Fuzz_EngineCodec')
-        (self.tests / 'Test_EngineCore.vcxproj').write_text('<Project/>', encoding='utf-8')
+    def test_an_unconfigured_checkout_checks_the_registry_alone(self):
+        self.configured = False
         code, output = self.run_check()
         self.assertEqual(code, 0, output)
+        self.assertIn('no configured tree was found', output)
 
-    def test_an_ungenerated_repository_checks_the_registry_alone(self):
-        shutil.rmtree(self.root / 'build')
-        code, output = self.run_check()
-        self.assertEqual(code, 0, output)
-        self.assertIn('no generated test workspace', output)
-
-    def test_a_tree_with_no_fuzz_project_at_all_fails(self):
-        """The opposite of an ungenerated repository, and it must not be mistaken for one."""
-        (self.tests / 'Test_EngineCore.vcxproj').write_text('<Project/>', encoding='utf-8')
+    def test_a_tree_with_no_fuzz_target_at_all_fails(self):
+        """The opposite of an unconfigured checkout, and it must not be mistaken for one."""
+        self.make('Test_EngineCore')
         code, output = self.run_check()
         self.assertEqual(code, 1)
-        self.assertIn('is registered but no generated project defines it', output)
+        self.assertIn('is registered but no configured tree makes it', output)
 
     def test_an_unusable_registry_fails(self):
         self.registry.write_text('Fuzz_EngineCodec\n', encoding='utf-8')
@@ -299,8 +296,10 @@ class LibFuzzerRunTests(unittest.TestCase):
         self.addCleanup(shutil.rmtree, self.root, True)
         self.registry = self.root / 'fuzz_targets.txt'
         self.registry.write_text(REGISTRY, encoding='utf-8')
-        self.binaries = campaign.binary_directory(self.root, 'release')
-        self.binaries.mkdir(parents=True)
+        self.build = pathlib.Path(fixture.materialize(str(self.root)))
+        fixture.set_cache(str(self.build), 'AFTERNIGHT_FUZZ', 'ON')
+        self.binaries = self.root / 'bin' / 'fixture' / 'release'
+        self.binaries.mkdir(parents=True, exist_ok=True)
         self.corpus = self.root / 'corpus'
         for name in ('Fuzz_EngineDescriptor', 'Fuzz_EngineCodec'):
             (self.corpus / name).mkdir(parents=True)
@@ -323,7 +322,8 @@ class LibFuzzerRunTests(unittest.TestCase):
         code = campaign.main(['--repo-root', str(self.root), '--registry', str(self.registry),
                               '--storage-root', str(self.root / 'storage'),
                               '--artifacts', str(self.root / 'artifacts'),
-                              '--libfuzzer', '--corpus', str(self.corpus)] + list(extra), stream)
+                              '--libfuzzer', '--corpus', str(self.corpus), '--cmake', str(self.build)] + list(extra),
+                             stream)
         return code, stream.getvalue()
 
     def test_targets_that_see_their_libraries_pass_and_report_what_they_found(self):
@@ -459,9 +459,18 @@ class LibFuzzerRunTests(unittest.TestCase):
 
     def test_seeds_are_required(self):
         stream = io.StringIO()
-        code = campaign.main(['--repo-root', str(self.root), '--registry', str(self.registry), '--libfuzzer'], stream)
+        code = campaign.main(['--repo-root', str(self.root), '--registry', str(self.registry), '--libfuzzer',
+                              '--cmake', str(self.build)], stream)
         self.assertEqual(code, 2)
         self.assertIn('--corpus', stream.getvalue())
+
+    def test_the_libfuzzer_generations_tree_is_required(self):
+        """Without one the runner would read the ordinary tree, whose targets carry the standalone driver."""
+        stream = io.StringIO()
+        code = campaign.main(['--repo-root', str(self.root), '--registry', str(self.registry), '--libfuzzer',
+                              '--corpus', str(self.corpus)], stream)
+        self.assertEqual(code, 2)
+        self.assertIn('--cmake build/cmake/linux-fuzz', stream.getvalue())
 
 
 class BinaryPathTests(unittest.TestCase):
@@ -536,7 +545,7 @@ class RepositoryTests(unittest.TestCase):
 
 
 class CMakeTreeTests(unittest.TestCase):
-    """A fuzz target a configured CMake tree makes is generated, as one a generated project defines is."""
+    """The fuzz targets a configured tree makes are read through its File API reply."""
 
     def setUp(self):
         self.root = tempfile.mkdtemp(prefix='an-fuzz-cmake-')
@@ -544,7 +553,7 @@ class CMakeTreeTests(unittest.TestCase):
         fixture.materialize(self.root)
 
     def test_a_configured_tree_is_read_through_its_reply(self):
-        found, trees = campaign.generated_targets(self.root)
+        found, trees = campaign.configured_targets(self.root)
         self.assertEqual(found, {'Fuzz_EngineCodec': ['build/cmake/fixture']})
         self.assertEqual(trees, ['build/cmake/fixture'])
 

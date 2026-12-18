@@ -7,7 +7,7 @@ Run with:
 
 Most cases build a throwaway deployment out of an expectation the test states itself, so the suite
 needs nothing from the real repository and writes nothing outside its own temporary directory. The
-last cases do read the repository's own generated tree, because a checker that only ever passes on
+last cases do read the repository's own configured tree, because a checker that only ever passes on
 synthetic input proves nothing about the directory it exists to guard.
 """
 
@@ -258,7 +258,7 @@ class DistinctnessTests(DeploymentCase):
         self.assertIn('afternight.EXE', output)
 
     def test_a_stray_engine_binary_no_project_produces_fails(self):
-        # The shape this is written against is a target that was renamed, removed, or generated
+        # The shape this is written against is a target that was renamed, removed, or made
         # only when a build asked for it: its binary stays in a directory nothing sweeps, and it
         # loads in preference to nothing at all. Named generically on purpose, so the case does not
         # depend on whichever optional component exists at the time.
@@ -267,7 +267,7 @@ class DistinctnessTests(DeploymentCase):
         problems, _, output = self.check(WINDOWS_EXPECTATION)
         self.assertEqual(len(problems), 1)
         self.assertIn('AfterNightEngineRetiredBackend.dll', output)
-        self.assertIn('no generated project', output)
+        self.assertIn('no target of the tree makes it', output)
 
     def test_a_foreign_binary_that_is_not_this_product_is_left_alone(self):
         self.deploy(WINDOWS_EXPECTATION)
@@ -602,28 +602,28 @@ class LongPathTests(DeploymentCase):
 
 
 class RepositoryTests(unittest.TestCase):
-    """The expectation read from this repository's own generated tree."""
+    """The expectation read from this repository's own configured tree."""
 
-    def test_the_windows_release_expectation_names_both_engines_and_their_symbols(self):
-        expected = deployed.expected_deployment(REPO_ROOT, os.path.join(REPO_ROOT, 'bin', 'msvc', 'release'))
+    def test_the_windows_release_expectation_names_the_engine_and_its_symbols(self):
+        expected = deployed.expected_deployment(REPO_ROOT, os.path.join(REPO_ROOT, 'bin', 'clang-cl', 'release'))
         if expected is None:
-            self.skipTest('the MSVC tree is not generated in this checkout')
+            self.skipTest('the clang-cl-release tree is not configured in this checkout')
         self.assertIn('AfterNightEngine.dll', expected)
         self.assertEqual(expected['AfterNightEngine.dll'].symbol, 'AfterNightEngine.pdb')
         self.assertEqual(expected['AfterNightEngine.dll'].project, 'AfterNightEngine')
-        # The test workspace deploys into the same directory, so the expectation has to span both.
+        # The suites build into the same directory, so the expectation has to span both.
         self.assertIn('Test_EngineCore.exe', expected)
 
     def test_the_debug_expectation_is_the_suffixed_spelling(self):
-        expected = deployed.expected_deployment(REPO_ROOT, os.path.join(REPO_ROOT, 'bin', 'msvc', 'debug'))
+        expected = deployed.expected_deployment(REPO_ROOT, os.path.join(REPO_ROOT, 'bin', 'clang-cl', 'debug'))
         if expected is None:
-            self.skipTest('the MSVC tree is not generated in this checkout')
+            self.skipTest('the clang-cl-debug tree is not configured in this checkout')
         self.assertIn('AfterNightEngine_d.dll', expected)
         self.assertNotIn('AfterNightEngine.dll', expected)
 
     def test_an_undeployed_directory_is_reported_rather_than_read_as_clean(self):
         stream = io.StringIO()
-        code = deployed.main(['--binaries', os.path.join(REPO_ROOT, 'bin', 'msvc', 'no-such-configuration')],
+        code = deployed.main(['--binaries', os.path.join(REPO_ROOT, 'bin', 'clang-cl', 'no-such-configuration')],
                              stream=stream)
         self.assertEqual(code, 1)
         self.assertIn('no such directory', stream.getvalue())
@@ -657,7 +657,7 @@ class CMakeTreeExpectationTests(unittest.TestCase):
         code = deployed.main(['--repo-root', self.root, '--binaries', self.runnable], stream=stream)
         self.assertEqual(code, 1)
         self.assertIn('AfterNightEngine.dll', stream.getvalue())
-        self.assertNotIn('no generated tree produces this directory', stream.getvalue())
+        self.assertNotIn('no configured tree builds into this directory', stream.getvalue())
 
 
 if __name__ == '__main__':

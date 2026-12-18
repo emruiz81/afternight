@@ -91,11 +91,6 @@ temp_images/
 **/.vscode/**
 # Visual Studio's own state of a folder it opens.
 .vs/
-build/codelite-linux/**
-build/make-linux/**
-build/make-tests-linux/**
-build/vs2026-clang/**
-build/vs2026-msvc/**
 # The CMake trees, one per preset.
 build/cmake/
 # The oneTBB instrumented with ThreadSanitizer, which the linux-tsan tree's rows load.
@@ -108,8 +103,6 @@ bin/**
 deploy/**
 installer/AppDir/**
 installer/AfterNight.AppDir/**
-3rdparty/build/**
-3rdparty/obj/**
 *.aps
 python/python/**
 python/python*.zip
@@ -118,10 +111,6 @@ Qt6/**
 # The trees the vcpkg manifests are installed into: vcpkg.json's at the root, and one beside each manifest under
 # build/vcpkg.
 vcpkg_installed/
-# OpenXISF and OpenFITS, fetched from their published releases and built by build/scripts/*/_build_openxisf.* and
-# build/scripts/*/_build_openfits.*
-/openxisf/
-/openfits/
 AfterNight.code-workspace
 *.pyc
 __pycache__/

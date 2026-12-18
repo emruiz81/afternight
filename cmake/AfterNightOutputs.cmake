@@ -7,8 +7,8 @@
 # bin/<tag>/<configuration>: the place the installers, the continuous-integration artifacts, the campaign runners and
 # the crash symbolication guide name, and from which the suites find the repository by walking up. Objects, import
 # libraries and Ninja's files stay in the build tree, build/cmake/<preset>. The tag is the toolchain's (clang-cl, msvc,
-# clang); while the Premake build is the build of record its trees are bin/<toolchain>/<configuration>, so a CMake
-# tree's tag carries "-cmake" and neither build can overwrite the other's binaries.
+# clang), and an instrumented preset's names its instrumentation beside it (msvc-asan, clang-asan, clang-tsan,
+# clang-fuzz), so no two presets write one directory.
 #
 # A binary's name is its registry record's `output`, or the target's name, with `_d` in Debug unless the record names
 # its `debug` one. Linux shared objects are unversioned. On Linux a binary's run path is written as the installed one,
@@ -21,7 +21,7 @@
 include_guard(GLOBAL)
 
 if(NOT DEFINED AN_RUNNABLE_TAG OR AN_RUNNABLE_TAG STREQUAL "")
-    set(AN_RUNNABLE_TAG "${AN_TOOLCHAIN}-cmake" CACHE STRING "The runnable tree's tag: bin/<tag>/<configuration>")
+    set(AN_RUNNABLE_TAG "${AN_TOOLCHAIN}" CACHE STRING "The runnable tree's tag: bin/<tag>/<configuration>")
 endif()
 string(TOLOWER "${CMAKE_BUILD_TYPE}" _an_configuration)
 set(AN_RUNNABLE_DIRECTORY "${CMAKE_SOURCE_DIR}/bin/${AN_RUNNABLE_TAG}/${_an_configuration}" CACHE INTERNAL

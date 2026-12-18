@@ -692,10 +692,10 @@ class IsolatedSuiteTests(RegistryCase):
 
 @unittest.skipIf(NINJA is None, 'no ninja found; set AFTERNIGHT_NINJA')
 class SourceOrderTests(RegistryCase):
-    """an_order_sources: every target the registry's functions made has its sources in the order the Premake build of
-    record links their objects - on Windows by their paths, byte by byte, a resource script first, as MSBuild links a
-    project's items; on Linux by their objects' names, as its make files list them - whatever order they were named and
-    added in, the units a generator writes into the tree among them."""
+    """an_order_sources: every target the registry's functions made has its sources in one order of its own - on
+    Windows by their paths, byte by byte, a resource script first; on Linux by their objects' names - whatever order
+    they were named and added in, the units a generator writes into the tree among them. The order of the objects on
+    a link line is the order of the cases a suite registers and runs."""
 
     def order(self, *defines, resources=True):
         project = self.root / 'project'
@@ -1099,7 +1099,7 @@ class InstrumentationTests(RegistryCase):
         synchronisation rather than the engine's."""
         code, output, _, _ = self.configure_tree('clang', 'AFTERNIGHT_SANITIZE=thread')
         self.assertNotEqual(code, 0)
-        self.assertIn('build_tsan_onetbb.sh', output)
+        self.assertIn('bootstrap.py --tsan-onetbb', output)
         code, output, _, _ = self.configure_tree('clang', 'AFTERNIGHT_SANITIZE=thread',
                                                  self.tsan_onetbb(b'\x7fELF\0tbb_ordinary\0'))
         self.assertNotEqual(code, 0)
@@ -1129,10 +1129,10 @@ class InstrumentedPresetsTests(unittest.TestCase):
     """The instrumented trees' presets: each a Release tree of its own, built whole or as the engine loop, whose checks
     have a preset and whose suites do not - the campaign runners run them, under the sanitizer matrix's options."""
 
-    INSTRUMENTED = {'msvc-asan': ('AFTERNIGHT_SANITIZE', 'address', 'msvc-asan-cmake'),
-                    'linux-asan': ('AFTERNIGHT_SANITIZE', 'address', 'clang-asan-cmake'),
-                    'linux-tsan': ('AFTERNIGHT_SANITIZE', 'thread', 'clang-tsan-cmake'),
-                    'linux-fuzz': ('AFTERNIGHT_FUZZ', 'ON', 'clang-fuzz-cmake')}
+    INSTRUMENTED = {'msvc-asan': ('AFTERNIGHT_SANITIZE', 'address', 'msvc-asan'),
+                    'linux-asan': ('AFTERNIGHT_SANITIZE', 'address', 'clang-asan'),
+                    'linux-tsan': ('AFTERNIGHT_SANITIZE', 'thread', 'clang-tsan'),
+                    'linux-fuzz': ('AFTERNIGHT_FUZZ', 'ON', 'clang-fuzz')}
 
     def setUp(self):
         document = json.loads((REPO_ROOT / 'CMakePresets.json').read_text(encoding='utf-8'))
@@ -1186,7 +1186,7 @@ class PackagingTests(RegistryCase):
             'add_custom_target(runtime)\nan_packaging_targets()\n' % _quoted(PACKAGING_MODULE), encoding='utf-8')
         build = self.root / 'build'
         shutil.rmtree(build, True)
-        arguments = ['AN_PYTHON=%s' % _quoted(sys.executable), 'AN_RUNNABLE_TAG=tag-cmake',
+        arguments = ['AN_PYTHON=%s' % _quoted(sys.executable), 'AN_RUNNABLE_TAG=tag',
                      'CMAKE_BUILD_TYPE=%s' % configuration, 'AN_ISCC=C:/Inno Setup 6/ISCC.exe',
                      'CMAKE_SYSTEM_NAME=%s' % system] + list(defines)
         code, output = configure(project, build, *arguments)
@@ -1218,7 +1218,7 @@ class PackagingTests(RegistryCase):
         self.assertEqual(len(installers), 2, commands)
         for line in installers:
             self.assertIn('/DMyAppVersion=1.2.3', line)
-            self.assertIn('/DBinTree=tag-cmake', line)
+            self.assertIn('/DBinTree=tag', line)
             self.assertIn('%s/win_installer.iss' % self.INSTALLER, line)
             self.assertNotIn('/DREQUIRE_DOCS', line)
         self.assertNotIn('/DADMIN', installers[0])
@@ -1234,7 +1234,7 @@ class PackagingTests(RegistryCase):
         commands, _needs = self.commands(system='Linux')
         packager = self.packagers(commands, 'linux_packager.sh')
         self.assertEqual(len(packager), 1, commands)
-        for word in ('APP_VERSION=1.2.3', 'BIN_TREE=tag-cmake',
+        for word in ('APP_VERSION=1.2.3', 'BIN_TREE=tag',
                      'APPIMAGE_TOOL=%s/appimagetool-x86_64.AppImage' % self.INSTALLER,
                      '%s/linux_packager.sh' % self.INSTALLER):
             self.assertIn(word, packager[0])

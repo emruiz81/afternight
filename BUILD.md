@@ -1,21 +1,22 @@
 # Building AfterNight
 
 How to build, run, test and package AfterNight from source on Windows and Linux. [AGENTS.md](AGENTS.md) is the
-canonical statement of these rules; this page is the walk-through.
+canonical statement of these rules; this page is the walk-through, and
+[docs/dev/guides/BUILD.md](docs/dev/guides/BUILD.md) describes the build itself.
 
 ## Requirements
 
 | Platform | Toolchain and shell | Notes |
 | --- | --- | --- |
-| Windows x64 | Visual Studio 2026 with the C++ desktop workload and the "C++ Clang tools for Windows" component, used from a Developer Command Prompt | The scripts load the Visual Studio environment themselves through `vswhere`, so a plain shell works too. Qt's `msvc2022_64` package is used with the Visual Studio 2026 toolchain. |
-| Linux x86-64 | An Ubuntu or Debian-style system with `sudo` | The install script installs Clang, the distribution packages, Qt, Python and the vcpkg ports. Continuous integration builds on `ubuntu-26.04`. |
+| Windows x64 | Visual Studio 2026 with the C++ desktop workload and the "C++ Clang tools for Windows" component | Visual Studio's own CMake and Ninja build it. Visual Studio and VS Code read the presets themselves; from a plain shell, prefix a command with `build\scripts\vsenv.cmd`, which loads the Visual Studio environment through `vswhere`. Qt's `msvc2022_64` package is used with the Visual Studio 2026 toolchain. |
+| Linux x86-64 | An Ubuntu or Debian-style system with `sudo` | The bootstrap installs Clang, CMake, Ninja and the distribution packages, then Qt, Python and the vcpkg ports. Continuous integration builds on `ubuntu-26.04`. |
 
-Both need Git with submodule support and Python 3 on `PATH` for the repository's checks and build helpers; the
-install step provisions the Python 3.14.7 that the product embeds. Packaging the Windows installer needs Inno Setup
-6.6 or later.
+Both need Git with submodule support, Python 3 on `PATH` for the bootstrap and the repository's checks, and CMake 4.3
+or later with Ninja; the bootstrap provisions the Python 3.14.7 that the product embeds. Packaging the Windows
+installer needs Inno Setup 6.6 or later.
 
-The first build downloads and compiles every dependency from source: expect several gigabytes on disk, and an hour
-or more for the Windows dependency step alone. Do not interrupt it.
+The first bootstrap downloads and compiles every dependency from source: expect several gigabytes on disk, and an hour
+or more for the Windows dependencies alone. Do not interrupt it.
 
 ## Clone
 
@@ -26,50 +27,40 @@ git submodule update --init --recursive
 ```
 
 The submodules are `vcpkg` and `kddockwidgets`. OpenFITS and OpenXISF, the FITS and XISF libraries, are not
-submodules: the dependency step clones each one's published release, verifies the commit and builds it as a shared
-library into `openfits/` and `openxisf/` (`build/scripts/msvc/_build_openfits.bat`, `_build_openxisf.bat`,
-`build/scripts/linux/_build_openfits.sh`, `_build_openxisf.sh`), until the vcpkg registry carries them.
+submodules: overlay ports under `build/vcpkg/overlay-ports/` fetch each one's published release, verify the commit and
+build it as a shared library, until the vcpkg registry carries them. KDDockWidgets is built with AfterNight, in its
+tree.
 
 ## The build order
 
-The order is the same on both platforms and is not optional:
+The order is the same on both platforms:
 
-1. Generate the project files with Premake5.
-2. Install the dependencies.
-3. Build AfterNight and deploy its runtime dependencies into `bin/<toolchain>/<config>/`.
+1. Install the dependencies, once per machine and again after a version moves:
+   `python build/scripts/tools/bootstrap.py`.
+2. Configure, build, deploy and test with a preset: `cmake --workflow --preset clang-cl-release` on Windows,
+   `cmake --workflow --preset linux-release` on Linux.
 
-Nothing is built before the dependencies are installed and the projects generated. On Windows the deployment script
-is numbered `04` and the build `05`; on Linux the build is `04` and the deployment `05`. Each platform's numbering is
-deliberate - run the scripts in the order given.
+The bootstrap installs everything the configure then finds - vcpkg's manifests into `vcpkg_installed/<triplet>` and
+`build/vcpkg/raw/vcpkg_installed/<triplet>`, Qt into `Qt6/`, the bundled Python into `python/python/` - and checks the
+tools; every version outside vcpkg is written once, in `build/versions.json`. A configure never installs anything.
 
-AfterNight uses Premake5, not CMake; the Premake binary is under `tools/`. `01-create_project_files` writes
-`build/vs2026-clang/AfterNight.slnx` and `build/vs2026-clang/tests/AfterNightTest.slnx` on Windows - and the same pair
-under `build/vs2026-msvc/` for the Microsoft compiler - and the Makefiles under `build/make-linux/` on Linux. Sources are globbed, so a new source file only needs `01-create_project_files`
-run again.
+A preset's build tree is `build/cmake/<preset>`, and its binaries, with everything they load at run time, land in its
+runnable tree, `bin/<tag>/<config>/`. Building deploys the runtime as well: the target `runtime`, which `all`
+includes, copies Qt, the Python runtime, the extensions and the libraries the binaries import beside them. Sources are
+globbed, so the next build picks up a new source file, configuring the tree again by itself - except in an isolated
+suite, which compiles only its list in `build/scripts/tools/isolated_sources.txt`.
 
 ## Windows
 
 clang-cl builds AfterNight on Windows, with lld-link, through Visual Studio 2026's own LLVM: install its "C++ Clang
-tools for Windows" components (clang-cl, lld-link and the ClangCL toolset) with the C++ workload. The binaries land
-in `bin\clang-cl\<config>`. Set `AFTERNIGHT_TOOLCHAIN=msvc` to build and deploy with the Microsoft compiler into
-`bin\msvc\<config>` instead. The dependencies - vcpkg's ports, Qt, OpenFITS, OpenXISF, KDDockWidgets - are the
+tools for Windows" components (clang-cl, lld-link and the ClangCL toolset) with the C++ workload. The presets
+`clang-cl-release` and `clang-cl-debug` build into `bin\clang-cl\<config>`; `msvc-release` and `msvc-debug` build with
+the Microsoft compiler into `bin\msvc\<config>`. The dependencies - vcpkg's ports, Qt, KDDockWidgets - are the
 Microsoft-built binaries under either.
 
-The whole chain, release configuration:
-
 ```cmd
-cd build\scripts\msvc
-build_all_release.bat
-```
-
-Step by step:
-
-```cmd
-cd build\scripts\msvc
-01-create_project_files.bat
-02-install_msvc_deps.bat
-04a-deploy_deps_release.bat
-05a-build_afternight_release.bat
+python build\scripts\tools\bootstrap.py
+build\scripts\vsenv.cmd cmake --workflow --preset clang-cl-release
 ```
 
 Run the application from the repository root:
@@ -78,31 +69,20 @@ Run the application from the repository root:
 bin\clang-cl\release\AfterNight.exe
 ```
 
-The `b` scripts (`04b`, `05b`) and `build_all_debug.bat` build the debug configuration, whose binaries carry
-a `_d` suffix. `build_active_targets.bat release --tests` builds every active target, test suites included.
+The debug configuration's binaries carry a `_d` suffix. To build without running the suites, or to build a few
+targets:
 
-If a Windows build is interrupted, run `build\scripts\msvc\check_msbuild_dependency_tracking.bat --fix` before the
-next one; the `05` and `09` scripts already do. An interrupted build can leave an object compiled against an older
-revision of a header, which [docs/dev/INCREMENTAL_BUILD_DEPENDENCY_TRACKING.md](docs/dev/INCREMENTAL_BUILD_DEPENDENCY_TRACKING.md)
-describes.
+```cmd
+build\scripts\vsenv.cmd cmake --preset clang-cl-release
+build\scripts\vsenv.cmd cmake --build --preset clang-cl-release
+build\scripts\vsenv.cmd cmake --build --preset clang-cl-release --target AfterNightControls Test_ControlsSession
+```
 
 ## Linux (Clang)
 
-The whole chain, release configuration:
-
 ```bash
-cd build/scripts/linux
-./build_all_release.sh
-```
-
-Step by step:
-
-```bash
-cd build/scripts/linux
-./01-create_project_files.sh
-./02-install_linux_deps.sh
-./04a-build_afternight_release.sh
-./05a-deploy_all_deps_release.sh
+python3 build/scripts/tools/bootstrap.py
+cmake --workflow --preset linux-release
 ```
 
 Run the application from the repository root; the script sets the library paths:
@@ -111,7 +91,7 @@ Run the application from the repository root; the script sets the library paths:
 ./bin/clang/release/run_AfterNight.sh
 ```
 
-The `b` scripts and `build_all_debug.sh` build the debug configuration. Linux binaries land in `bin/clang/`.
+`linux-debug` builds the debug configuration. Linux binaries land in `bin/clang/`.
 
 ## The command-line tool
 
@@ -120,38 +100,34 @@ writes the result. `--help` prints its options and exit codes.
 
 ## Tests
 
-The test projects are generated with the rest by `01-create_project_files`, one `Test_*` executable per area under
-`src/AfterNightTests/`. Build and run them:
+Every `Test_*` executable under `src/AfterNightTests/` is a CTest test of its tree, and a workflow preset runs them
+all after the build. To run them again, or some of them:
 
 ```cmd
-cd build\scripts\msvc
-09a-build_afternight_tests_release.bat
-run_tests.bat release
+ctest --preset clang-cl-release
+ctest --preset clang-cl-release-engine
+ctest --preset clang-cl-release -R Test_ControlsSession
 ```
 
-```bash
-cd build/scripts/linux
-./08a-build_afternight_tests_release.sh
-./run_tests.sh
-```
-
-The runners give every executable a throwaway storage directory of its own. To run one executable by hand, set
-`AFTERNIGHT_TEST_STORAGE_ROOT` to an empty directory under the system temporary directory first, so the suite never
-writes into the application's own data directory:
+`-engine`, `-product` and `-quick` narrow a sweep to the engine's suites, the product's, or all but the slow ones;
+`GTEST_FILTER` in the environment narrows the cases of a suite. CTest gives every executable a throwaway storage
+directory of its own. To run one executable by hand, set `AFTERNIGHT_TEST_STORAGE_ROOT` to an empty directory under
+the system temporary directory first, so the suite never writes into the application's own data directory:
 
 ```cmd
 set AFTERNIGHT_TEST_STORAGE_ROOT=%TEMP%\an_test_image_integration
 bin\clang-cl\release\Test_ImageIntegration.exe --gtest_filter=*Manifest*
 ```
 
-The engine has a shorter loop of its own, which builds the engine and its direct suites and nothing else:
+The engine has a shorter loop of its own, which builds the engine, its adapters and its direct suites and nothing
+else, then runs those suites:
 
 ```cmd
-build\scripts\msvc\build_afternightengine.bat release --with-tests
+build\scripts\vsenv.cmd cmake --workflow --preset engine-clang-cl-release
 ```
 
 ```bash
-build/scripts/linux/build_afternightengine.sh release --with-tests
+cmake --workflow --preset engine-linux-release
 ```
 
 [docs/dev/LOCAL_VALIDATION.md](docs/dev/LOCAL_VALIDATION.md) lists the repository's checks and when each runs, and
@@ -160,57 +136,45 @@ build/scripts/linux/build_afternightengine.sh release --with-tests
 ## Formatting
 
 Every change to C or C++ under `src/` is checked against the repository's `.clang-format` with clang-format 22, the
-version Visual Studio 2026 bundles and continuous integration pins:
+version Visual Studio 2026 bundles and continuous integration pins. The same command checks on both platforms, and
+`--apply` writes what it finds:
 
-```cmd
-build\scripts\msvc\check_clang_format.bat origin/main
-build\scripts\msvc\format_changed.bat origin/main
+```text
+python build/scripts/tools/format_changed.py origin/main
+python build/scripts/tools/format_changed.py --apply origin/main
 ```
 
-```bash
-build/scripts/linux/install_clang_format.sh
-build/scripts/check_clang_format.sh origin/main
-build/scripts/format_changed.sh origin/main
-```
+On Linux, `python3 build/scripts/tools/bootstrap.py --tools` installs clang-format of that major where it is missing.
 
 ## The user guide
 
-The user guide is MkDocs with the guide's own theme, under `docs/user-guide/`. The platform helpers build it in a
-locked environment:
+The user guide is MkDocs with the guide's own theme, under `docs/user-guide/`. One command builds it in a locked
+environment, on either platform; the `user-guide` target of a configured tree runs the same:
 
-```cmd
-build\scripts\msvc\build_user_guide_docs.bat
-```
-
-```bash
-build/scripts/linux/build_user_guide_docs.sh
+```text
+python build/scripts/tools/build_user_guide.py
 ```
 
 The output is `docs/user-guide/site/`, which the installers bundle for **Help > User Guide**.
 
 ## Installers
 
-Package only after a successful release build, the deployment step and a user guide build.
-
-Windows, with Inno Setup:
+The target `installers` packages a release tree's runnable directory, with the version the product states, and the
+workflow presets build, test and package in one command:
 
 ```cmd
-iscc installer\win_installer.iss
-iscc installer\win_installer.iss /DADMIN=1
+build\scripts\vsenv.cmd cmake --workflow --preset clang-cl-release-installers
 ```
-
-The first builds the per-user installer, the second the one that installs for all users. Both package
-`bin\clang-cl\release`; `/DBinTree=msvc` packages the Microsoft compiler's build instead.
-
-Linux AppImage (the script downloads `appimagetool` when it is missing):
 
 ```bash
-installer/linux_packager.sh
+cmake --workflow --preset linux-release-installers
 ```
 
-A release build passes `/DREQUIRE_DOCS` on Windows and `REQUIRE_DOCS_SITE=1` on Linux, so a missing
-`docs/user-guide/site/` fails the package instead of shipping without the offline guide. A local build bundles the
-guide when the site directory exists.
+On Windows it runs Inno Setup twice: the per-user installer, and the one that installs for all users. On Linux it
+makes the AppImage with the pinned `appimagetool`, which `bootstrap.py --tools` installs. A tree configured with
+`-DAFTERNIGHT_REQUIRE_DOCS=ON`, as a release's is, refuses to package without `docs/user-guide/site/` rather than ship
+without the offline guide; otherwise the guide is bundled when the site exists. A Debug or instrumented tree has no
+installers.
 
 ## Crash dumps
 
@@ -225,8 +189,8 @@ Crashpad writes minidumps locally and uploads nothing.
 
 ## Dependencies
 
-The install scripts install every dependency; `build/scripts/tools/dependencies.txt` is the register of what the
-engine uses, with versions, sources and licences.
+The bootstrap installs every dependency; `build/scripts/tools/dependencies.txt` is the register of what the engine
+uses, with versions, sources and licences.
 
 | Dependency | Used for |
 | --- | --- |
@@ -243,13 +207,13 @@ engine uses, with versions, sources and licences.
 | Python 3.14.7 | The extension hosts and runtime backend |
 
 OpenCV, the public LibRaw and, on Windows, Eigen are linked only by the library parity suite, as reference libraries
-the engine is compared with; none of them ships with the product. Besides KDDockWidgets, OpenFITS and OpenXISF,
-which the scripts above build, the libraries are vcpkg packages built from source, some through the overlay ports in
-`build/vcpkg/overlay-ports/`.
+the engine is compared with; none of them ships with the product. Besides KDDockWidgets, which is built in the tree,
+the libraries are vcpkg packages built from source, some through the overlay ports in `build/vcpkg/overlay-ports/`.
 
 ## Continuous integration
 
-The workflows under `.github/workflows/` run the same numbered scripts, so a change to a script reaches CI without a
-workflow edit. Linux builds and tests on `ubuntu-26.04`, Windows on the Visual Studio 2026 runner with the
-release-only `x64-windows-release` triplet, which `AFTERNIGHT_VCPKG_TRIPLET` names to the install and deploy
-scripts. `release.yml` builds both installers and the user guide from a version tag.
+The workflows under `.github/workflows/` run the bootstrap and the presets of their own - `ci-windows`, `ci-msvc` and
+`ci-linux`, the release configurations with the release-only triplets (`x64-windows-release`, `x64-linux-release`) and
+a compiler cache - so a change to the build reaches CI without a workflow edit. Linux builds and tests on
+`ubuntu-26.04`, Windows on the Visual Studio 2026 runner. `release.yml` builds both installers and the user guide from
+a version tag.

@@ -10,7 +10,7 @@
 # cmake/AfterNightToolchain.cmake states the whole contract, option by option, on the targets that take it.
 #
 # What a link names by default on Windows is stated here, because CMake appends it to every link line: the system
-# import libraries MSBuild names, in MSBuild's order.
+# import libraries every Windows binary of the product has always linked, in that order.
 
 foreach(_an_language C CXX)
     set(CMAKE_${_an_language}_FLAGS_INIT "")

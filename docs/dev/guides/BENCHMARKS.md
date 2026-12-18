@@ -119,8 +119,8 @@ python build/scripts/tools/run_performance_campaign.py --forced Scalar=<run.json
 
 A substituted backend, a row a run did not cover, or runs from different hosts or builds are refused rather than
 averaged. The `pipelines` group runs over the reference dataset on a measurement host only and is not part of the
-forced runs. The optional GPU proof has no throughput row: regenerate with `AFTERNIGHT_OPENCL=1`, require the physical
-device, keep the complete `Test_EngineOpenClBackend` result, then restore the default generated tree.
+forced runs. The optional GPU proof has no throughput row: configure a tree with `-DAFTERNIGHT_OPENCL=ON`, require the
+physical device, keep the complete `Test_EngineOpenClBackend` result, then configure the tree again without it.
 
 `cancellation_latency.py` runs the runner once per `--cancel-at` fraction and judges each probed operation by a
 budget: it passes when it returned within the budget of the stop request and either stopped with a `Cancelled` failure

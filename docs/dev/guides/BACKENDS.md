@@ -113,10 +113,10 @@ able to prove that no hidden copy happened.
 ### The GPU proof
 
 `src/AfterNightEngineOpenClBackend` implements the seam through OpenCL to prove it can be
-implemented on a real device. It is opt-in and non-shipping: only a tree generated with
-`AFTERNIGHT_OPENCL=1`, after `build\scripts\msvc\install_opencl_backend_deps.bat`, contains it or its
-suite, `Test_EngineOpenClBackend`, which is the one target that may link it. No GPU SDK appears in either
-dependency installer or reaches any other target, and its published surface names nothing of the SDK.
+implemented on a real device. It is opt-in and non-shipping: only a tree configured with
+`-DAFTERNIGHT_OPENCL=ON`, after `python build/scripts/tools/bootstrap.py --opencl`, makes it or its
+suite, `Test_EngineOpenClBackend`, which is the one target that may link it. No GPU SDK is installed by the
+bootstrap's default steps or reaches any other target, and its published surface names nothing of the SDK.
 It lowers fused pointwise programs, a three-by-three stencil and chained residency, matching the host
 reference bit for bit except at a power, which stays inside `mathUlpBound`.
 

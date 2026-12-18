@@ -2,7 +2,7 @@
 # must run and pass in them.
 #
 # It is a file rather than a paragraph because "all direct engine tests pass" is a claim about a *set*,
-# and nothing else in this repository states what that set is. A suite that stops being generated
+# and nothing else in this repository states what that set is. A suite that stops being made
 # prints nothing and disappears from "all".
 #
 # build/scripts/tools/run_conformance_campaign.py reads this file; nothing else does.
@@ -11,12 +11,12 @@
 #
 #   suite <name> <always|optional>
 #
-#       A direct engine suite. `always` means the generator defines it unconditionally, so a tree
-#       that does not build it is a failure rather than a smaller campaign; `optional` means it is
-#       generated behind a switch, and the campaign runs it when the tree contains it and says that
-#       it was not generated when it does not. The two are read against the generator in both
-#       directions: a registered suite the generator does not define, and an unconditionally
-#       generated suite the registry does not name, are both failures.
+#       A direct engine suite. `always` means every tree makes it, so a tree that does not build it
+#       is a failure rather than a smaller campaign; `optional` means it is made behind an option,
+#       and the campaign runs it when the tree makes it and says that it was not made when it does
+#       not. The two are read against the target registry in both directions: a registered suite
+#       the registry does not declare, and an active suite this file does not name, are both
+#       failures.
 #
 #   case <suite> <Fixture.Case>
 #
@@ -49,8 +49,8 @@ suite Test_EnginePublicHeaders    always     program
 suite Test_EngineFixtureBridge    always
 suite Test_EnginePythonAdapter    always
 
-# The device proof's suite, generated with its backend or not at all. `optional` is decided by
-# the generated tree and never by a binary: a leftover of an earlier generated tree runs and passes.
+# The device proof's suite, made with its backend or not at all. `optional` is decided by the
+# configured tree and never by a binary: a leftover of an earlier build runs and passes.
 suite Test_EngineOpenClBackend    optional
 
 # ---------------------------------------------------------------------------------------------

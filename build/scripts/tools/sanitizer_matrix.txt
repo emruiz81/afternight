@@ -14,7 +14,7 @@
 #
 #   configuration <name> build=<address|thread> hosts=<windows,linux> timeout=<seconds>
 #
-#       Declares a configuration. `build` is the value AFTERNIGHT_SANITIZE was generated with, and
+#       Declares a configuration. `build` is the value AFTERNIGHT_SANITIZE a tree was configured with, and
 #       the runner refuses a binary that does not carry that instrumentation. `hosts` is where the
 #       configuration can be run at all - Microsoft's compiler has no UndefinedBehaviorSanitizer and
 #       no ThreadSanitizer, so those are Linux rows and saying so here is what keeps a Windows run
@@ -38,7 +38,7 @@
 #       filter>`, or `skip=<reason...>`, and a row that runs no test at all is a failure rather than
 #       a pass.
 #
-# Every direct engine suite the generated tree defines must appear exactly once as a `suite.` row in
+# Every direct engine suite a configured tree makes must appear exactly once as a `suite.` row in
 # every configuration, run or skipped with a reason, and every configuration must have at least one
 # pipeline row. Both are checked, because a suite that quietly leaves the matrix is the way a
 # campaign stops covering something without anybody deciding to stop covering it.
@@ -139,7 +139,7 @@ run leak pipeline.faults Test_EngineFaults filter=FaultCampaign.*Stream*:FaultCa
 # ---------------------------------------------------------------------------------------------
 # thread - ThreadSanitizer.
 #
-# Linux only. It needs the separately instrumented oneTBB that build/scripts/linux/build_tsan_onetbb.sh
+# Linux only. It needs the separately instrumented oneTBB that build/scripts/tools/bootstrap.py --tsan-onetbb
 # builds, first in LD_LIBRARY_PATH, because a sanitizer proves a happens-before edge by watching the
 # code that establishes it and this engine's edges are established inside that library. The runner
 # refuses to start a thread row without it, rather than producing races that are an uninstrumented

@@ -40,8 +40,8 @@ library onetbb
     upstream    https://github.com/uxlfoundation/oneTBB
     license     Apache-2.0
     security    Upstream releases.
-    build       build/scripts/msvc/02-install_msvc_deps.bat
-    deploy      build/scripts/msvc/04a-deploy_deps_release.bat copies tbb12.dll
+    build       vcpkg.json
+    deploy      cmake/AfterNightRuntime.cmake copies tbb12.dll beside the binaries that import it
     artifacts   tbb12.dll
     boundary    include group `onetbb`, allowed to the runtime layer only
     targets     AfterNightEngine
@@ -69,8 +69,9 @@ class RegisterCase(unittest.TestCase):
     def setUp(self):
         self.root = pathlib.Path(tempfile.mkdtemp())
         self.addCleanup(shutil.rmtree, self.root, ignore_errors=True)
-        self.write('build/scripts/msvc/02-install_msvc_deps.bat', 'vcpkg install tbb[hwloc] --triplet=x64-windows\n')
-        self.write('build/scripts/msvc/04a-deploy_deps_release.bat', 'xcopy /Y ..\\vcpkg\\bin\\tbb12.dll ..\\bin\\\n')
+        self.write('vcpkg.json', '{"dependencies": [{"name": "tbb", "features": ["hwloc"]}]}\n')
+        # The runtime deployment copies every import of the binaries and names none of them.
+        self.write('cmake/AfterNightRuntime.cmake', 'function(an_runtime_deployment)\nendfunction()\n')
         self.write('docs/dev/guides/DEPENDENCIES.md', '# Dependencies\n')
         self.write('src/AfterNightEngine/src/kernels/reference/DemosaicKernelsFast.cpp',
                    '// Derived from the fast demosaic of RawTherapee, copyright 2008-2010 Emil Martinec, GPL-3.\n')
@@ -164,9 +165,8 @@ class SchemaCase(RegisterCase):
 class BuildAndDeployCase(RegisterCase):
     """Whether the scripts a record names exist and do what it says they do."""
 
-    def test_a_build_script_that_does_not_exist_is_named(self):
-        text = LIBRARY.replace('build/scripts/msvc/02-install_msvc_deps.bat',
-                               'build/scripts/msvc/99-nothing.bat')
+    def test_a_build_owner_that_does_not_exist_is_named(self):
+        text = LIBRARY.replace('    build       vcpkg.json\n', '    build       build/vcpkg/nothing/vcpkg.json\n')
         self.assertTrue(any('which does not exist' in problem
                             for problem in self.findings(text + '\n' + PORTED)))
 
@@ -180,22 +180,37 @@ class BuildAndDeployCase(RegisterCase):
         self.assertTrue(any('names the port it comes from in backticks' in problem
                             for problem in self.findings(text + '\n' + PORTED)))
 
-    def test_an_artifact_no_named_script_deploys_is_named(self):
-        text = LIBRARY.replace('    artifacts   tbb12.dll\n', '    artifacts   tbb13.dll\n')
+    def test_an_artifact_a_named_tool_does_not_deploy_is_named(self):
+        self.write('build/scripts/tools/deploy_library.py', "shutil.copy2(source / 'tbb12.dll', runnable)\n")
+        text = LIBRARY.replace('    deploy      cmake/AfterNightRuntime.cmake copies tbb12.dll beside the binaries that import it\n',
+                               '    deploy      build/scripts/tools/deploy_library.py copies tbb12.dll\n')
+        self.assertEqual(self.findings(text + '\n' + PORTED), [])
+        text = text.replace('    artifacts   tbb12.dll\n', '    artifacts   tbb13.dll\n')
         self.assertTrue(any('deploys tbb13.dll' in problem
                             for problem in self.findings(text + '\n' + PORTED)))
 
-    def test_nothing_deployed_needs_no_deploy_script(self):
+    def test_the_runtime_deployment_deploys_a_shared_library_it_does_not_name(self):
+        """It copies whatever the binaries import; that every import is beside them is held on the deployed tree."""
+        for artifact in ('tbb13.dll', 'libtbb.so.12', 'library{suffix}.dll', 'python3*.dll'):
+            text = LIBRARY.replace('    artifacts   tbb12.dll\n', '    artifacts   %s\n' % artifact)
+            self.assertEqual(self.findings(text + '\n' + PORTED), [], artifact)
+
+    def test_the_runtime_deployment_deploys_nothing_but_a_shared_library(self):
+        text = LIBRARY.replace('    artifacts   tbb12.dll\n', '    artifacts   tbb12.dll, tbb-data/\n')
+        self.assertTrue(any('deploys tbb-data/' in problem
+                            for problem in self.findings(text + '\n' + PORTED)))
+
+    def test_nothing_deployed_needs_no_deploy_owner(self):
         text = LIBRARY.replace('    artifacts   tbb12.dll\n', '    artifacts   none\n')
-        text = text.replace('    deploy      build/scripts/msvc/04a-deploy_deps_release.bat copies tbb12.dll\n',
+        text = text.replace('    deploy      cmake/AfterNightRuntime.cmake copies tbb12.dll beside the binaries that import it\n',
                             '    deploy      nothing to deploy: header-only\n')
         self.assertEqual(self.findings(text + '\n' + PORTED), [])
 
-    def test_a_glob_is_matched_the_way_the_script_writes_it(self):
-        self.write('build/scripts/msvc/04a-deploy_deps_release.bat',
-                   'xcopy /Y /E ..\\..\\..\\3rdparty\\bin\\msvc\\release\\*.dll ..\\bin\\\n')
-        text = LIBRARY.replace('    artifacts   tbb12.dll\n',
-                               '    artifacts   3rdparty/bin/msvc/release/*.dll\n')
+    def test_a_glob_is_matched_the_way_the_tool_writes_it(self):
+        self.write('build/scripts/tools/deploy_library.py', "for path in root.glob('share/tbb/*.pak'):\n    copy(path)\n")
+        text = LIBRARY.replace('    deploy      cmake/AfterNightRuntime.cmake copies tbb12.dll beside the binaries that import it\n',
+                               '    deploy      build/scripts/tools/deploy_library.py and cmake/AfterNightRuntime.cmake\n')
+        text = text.replace('    artifacts   tbb12.dll\n', '    artifacts   tbb12.dll, share/tbb/*.pak\n')
         self.assertEqual(self.findings(text + '\n' + PORTED), [])
 
 
@@ -203,16 +218,24 @@ COMMIT = 'ceca3adcfc06b66face78dd22a1422cc3ccd85cd'
 
 
 class FetchedCase(RegisterCase):
-    """A library fetched from its upstream's published release and built by scripts of this repository."""
+    """A library fetched from its upstream's published release and built by the build of this repository."""
+
+    PORTFILE = 'build/vcpkg/overlay-ports/library/portfile.cmake'
+    MODULE = 'cmake/FetchLibrary.cmake'
 
     def setUp(self):
         super().setUp()
-        script = ('set "REPOSITORY=https://github.com/example/library.git"\nset "TAG=v1.1.0"\nset "COMMIT=%s"\n'
-                  % COMMIT)
-        self.write('build/scripts/msvc/_build_library.bat', script)
-        self.write('build/scripts/linux/_build_library.sh', script.replace('set "', '').replace('"', ''))
-        self.write('build/scripts/msvc/04a-deploy_deps_release.bat',
-                   'xcopy /Y ..\\..\\..\\vcpkg\\bin\\tbb12.dll ..\\bin\\\nxcopy /Y library-1.1.dll ..\\bin\\\n')
+        self.write(self.PORTFILE, self.portfile('example/library', 'v1.1.0', COMMIT))
+        self.write(self.MODULE, self.module('example/library', 'v1.1.0', COMMIT))
+
+    @staticmethod
+    def portfile(repository, tag, commit):
+        return 'vcpkg_from_github(\n    REPO %s\n    REF %s # the tag %s\n)\n' % (repository, commit, tag)
+
+    @staticmethod
+    def module(repository, tag, commit):
+        return ('FetchContent_Declare(library GIT_REPOSITORY https://github.com/%s.git GIT_TAG %s) # %s\n'
+                % (repository, commit, tag))
 
     def record(self, source=None, build=None):
         return ('library library\n'
@@ -224,15 +247,14 @@ class FetchedCase(RegisterCase):
                 '    upstream    https://github.com/example/library\n'
                 '    license     Apache-2.0\n'
                 '    security    Upstream releases.\n'
-                '    build       ' + (build or 'build/scripts/msvc/_build_library.bat, '
-                                              'build/scripts/linux/_build_library.sh') + '\n'
-                '    deploy      build/scripts/msvc/04a-deploy_deps_release.bat\n'
+                '    build       ' + (build or self.PORTFILE + ', ' + self.MODULE) + '\n'
+                '    deploy      cmake/AfterNightRuntime.cmake\n'
                 '    artifacts   library-1.1.dll\n'
                 '    boundary    none\n'
                 '    targets     AfterNightEngine\n'
                 '    links       none\n')
 
-    def test_a_release_every_build_script_names_has_nothing_to_say(self):
+    def test_a_release_every_build_owner_names_has_nothing_to_say(self):
         self.assertEqual(self.findings(LIBRARY + '\n' + self.record() + '\n' + PORTED), [])
 
     def test_a_fetched_record_names_its_release_and_its_commit(self):
@@ -241,25 +263,21 @@ class FetchedCase(RegisterCase):
             self.assertTrue(any('names the release it is fetched from' in problem for problem in problems),
                             (source, problems))
 
-    def test_a_build_script_that_fetches_another_release_is_named(self):
-        self.write('build/scripts/linux/_build_library.sh',
-                   'REPOSITORY=https://github.com/example/library.git\nTAG=v1.0.1\nCOMMIT=%s\n' % COMMIT)
+    def test_a_build_owner_that_fetches_another_release_is_named(self):
+        self.write(self.MODULE, self.module('example/library', 'v1.0.1', COMMIT))
         problems = self.findings(LIBRARY + '\n' + self.record() + '\n' + PORTED)
-        self.assertTrue(any('_build_library.sh does not fetch v1.1.0' in problem for problem in problems), problems)
+        self.assertTrue(any('FetchLibrary.cmake does not fetch v1.1.0' in problem for problem in problems), problems)
 
-    def test_a_build_script_that_pins_another_commit_is_named(self):
-        self.write('build/scripts/msvc/_build_library.bat',
-                   'set "REPOSITORY=https://github.com/example/library.git"\nset "TAG=v1.1.0"\nset "COMMIT=%s"\n'
-                   % ('0' * 40))
+    def test_a_build_owner_that_pins_another_commit_is_named(self):
+        self.write(self.PORTFILE, self.portfile('example/library', 'v1.1.0', '0' * 40))
         problems = self.findings(LIBRARY + '\n' + self.record() + '\n' + PORTED)
-        self.assertTrue(any('_build_library.bat does not pin %s' % COMMIT in problem for problem in problems),
+        self.assertTrue(any('portfile.cmake does not pin %s' % COMMIT in problem for problem in problems),
                         problems)
 
-    def test_a_build_script_that_fetches_another_repository_is_named(self):
-        self.write('build/scripts/linux/_build_library.sh',
-                   'REPOSITORY=https://github.com/other/library.git\nTAG=v1.1.0\nCOMMIT=%s\n' % COMMIT)
+    def test_a_build_owner_that_fetches_another_repository_is_named(self):
+        self.write(self.MODULE, self.module('other/library', 'v1.1.0', COMMIT))
         problems = self.findings(LIBRARY + '\n' + self.record() + '\n' + PORTED)
-        self.assertTrue(any('_build_library.sh does not fetch example/library' in problem for problem in problems),
+        self.assertTrue(any('FetchLibrary.cmake does not fetch example/library' in problem for problem in problems),
                         problems)
 
 
@@ -364,19 +382,19 @@ class LinkSpellingCase(unittest.TestCase):
         self.assertIn('afternight_rawspeed', conditional)
 
 
-class GeneratedTreeCase(RegisterCase):
-    """What the link rules do when there is no current generated tree to read."""
+class ConfiguredTreeCase(RegisterCase):
+    """What the link rules do when there is no current configured tree to read."""
 
-    def test_a_root_with_no_generated_tree_says_so_rather_than_passing(self):
+    def test_a_root_with_no_configured_tree_says_so_rather_than_passing(self):
         self.register(LIBRARY + '\n' + PORTED)
         problems = []
         provenance.check_links(str(self.root), provenance.parse_register(
             (self.root / provenance.REGISTER).read_text(encoding='utf-8'))[0], problems, out=io.StringIO())
-        self.assertTrue(any('no current generated tree' in problem for problem in problems), problems)
+        self.assertTrue(any('no current configured tree' in problem for problem in problems), problems)
 
     def test_this_repository_has_at_least_one_current_tree(self):
         usable, _ = provenance.usable_trees(provenance.REPO_ROOT)
-        self.assertTrue(usable, 'generate projects before running this suite')
+        self.assertTrue(usable, 'configure a preset before running this suite')
 
     def test_a_tree_that_is_missing_or_stale_is_named_rather_than_ignored(self):
         report = io.StringIO()
@@ -384,7 +402,7 @@ class GeneratedTreeCase(RegisterCase):
         records, _ = provenance.parse_register(
             (pathlib.Path(provenance.REPO_ROOT) / provenance.REGISTER).read_text(encoding='utf-8'))
         provenance.check_links(str(provenance.REPO_ROOT), records, problems, out=report)
-        _, unusable = provenance.usable_trees(provenance.REPO_ROOT)
+        _, _, unusable = provenance.engine_link_tokens(provenance.REPO_ROOT)
         if unusable:
             self.assertIn('not checking for links no target carries', report.getvalue())
         else:
@@ -523,8 +541,7 @@ class ManifestCase(RegisterCase):
         self.assertTrue(any('missing reason' in problem for problem in problems), problems)
 
     def test_a_manifest_is_a_build_owner_that_installs_the_ports_it_declares(self):
-        text = LIBRARY.replace('    build       build/scripts/msvc/02-install_msvc_deps.bat\n',
-                               '    build       vcpkg.json\n')
+        text = LIBRARY
         self.assertEqual(self.findings(text + '\n' + PORTED + '\n' + OUTSIDE), [])
         self.manifest('{"name": "tbb"}', '"libsodium"')
         self.assertTrue(any('no script it names installs `tbb[hwloc]`' in problem
@@ -668,7 +685,7 @@ class LicenceHeaderCase(RegisterCase):
 
 
 class CMakeTreeCase(unittest.TestCase):
-    """A configured CMake tree is read for the links its engine targets carry, as a generated tree is."""
+    """A configured tree is read for the links its engine targets carry."""
 
     def setUp(self):
         self.root = tempfile.mkdtemp(prefix='an-provenance-cmake-')
@@ -692,6 +709,24 @@ class CMakeTreeCase(unittest.TestCase):
         usable, unusable = provenance.usable_trees(self.root)
         self.assertEqual(usable, [])
         self.assertIn('build/cmake/fixture (stale)', [entry.replace('\\', '/') for entry in unusable])
+
+    def test_a_platform_no_tree_was_configured_for_is_named_and_the_reverse_rule_waits_for_it(self):
+        """A link line is per platform: a host holding the trees of one cannot tell a record of the other's links from
+        a record nobody removed, so the rule that every claimed link is carried says it did not run."""
+        _tokens, _problems, unusable = provenance.engine_link_tokens(self.root)
+        read = {workspace.platform for _label, workspaces in provenance.usable_trees(self.root)[0]
+                for workspace in workspaces}
+        self.assertEqual(len(read), 1)
+        missing = [platform for platform in provenance.PLATFORMS if platform not in read]
+        self.assertEqual(['no configured tree of %s' % platform for platform in missing],
+                         [entry for entry in unusable if entry.startswith('no configured tree of')])
+        records, _ = provenance.parse_register(LIBRARY.replace('    links       none\n', '    links       tbb12, tbb\n'))
+        problems = []
+        report = io.StringIO()
+        provenance.check_links(self.root, records, problems, out=report)
+        self.assertIn('not checking for links no target carries: no configured tree of %s' % missing[0],
+                      report.getvalue())
+        self.assertFalse(any('claims the link tbb,' in problem for problem in problems), problems)
 
 
 if __name__ == '__main__':

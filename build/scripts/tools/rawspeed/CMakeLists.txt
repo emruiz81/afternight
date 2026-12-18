@@ -11,14 +11,16 @@ if(UNIX)
 endif()
 install(TARGETS RawRuntimeProbe RUNTIME DESTINATION .)
 get_filename_component(AN_REPO "${CMAKE_CURRENT_SOURCE_DIR}/../../../.." ABSOLUTE)
-# The general triplet's installed tree and the private RAW triplet's. The presets name the trees the CMake build's
-# manifests are installed into; left unset they are the classic trees the Premake build's dependency scripts fill.
+# The general triplet's installed tree and the private RAW triplet's: the trees the build's manifests are installed
+# into, which the presets name too.
 if(WIN32)
-    set(AN_GENERAL "${AN_REPO}/vcpkg/installed/x64-windows" CACHE PATH "The general triplet's installed tree")
-    set(AN_PRIVATE "${AN_REPO}/vcpkg/installed/x64-windows-raw" CACHE PATH "The private RAW triplet's installed tree")
+    set(AN_GENERAL "${AN_REPO}/vcpkg_installed/x64-windows" CACHE PATH "The general triplet's installed tree")
+    set(AN_PRIVATE "${AN_REPO}/build/vcpkg/raw/vcpkg_installed/x64-windows-raw" CACHE PATH
+        "The private RAW triplet's installed tree")
 else()
-    set(AN_GENERAL "${AN_REPO}/vcpkg/installed/x64-linux" CACHE PATH "The general triplet's installed tree")
-    set(AN_PRIVATE "${AN_REPO}/vcpkg/installed/x64-linux-raw" CACHE PATH "The private RAW triplet's installed tree")
+    set(AN_GENERAL "${AN_REPO}/vcpkg_installed/x64-linux" CACHE PATH "The general triplet's installed tree")
+    set(AN_PRIVATE "${AN_REPO}/build/vcpkg/raw/vcpkg_installed/x64-linux-raw" CACHE PATH
+        "The private RAW triplet's installed tree")
 endif()
 set(AN_PRIVATE_SOURCE "${AN_PRIVATE}/share/afternight-libraw/source")
 if(AN_PRIVATE_PREFIX)
@@ -38,8 +40,8 @@ if(AN_PRIVATE_PREFIX)
     endforeach()
 endif()
 option(AN_ENGINE_DRIVERS "Build the end-to-end engine benchmark drivers" ON)
-# The engine the benchmark driver links: the import library (Windows) or the shared object (Linux) a build of the
-# engine made. The presets name the one a CMake tree of the repository makes; left empty it is the Premake build's.
+# The engine the benchmark driver links: the import library (Windows) or the shared object (Linux) a tree of the
+# repository made, which the presets name.
 set(AN_ENGINE_LIBRARY "" CACHE FILEPATH "The engine library RawEngineBench links")
 option(AN_NATIVE_ONLY "Build rollback qualification without either private package" OFF)
 if(AN_ENGINE_DRIVERS)
@@ -56,16 +58,14 @@ if(AN_ENGINE_DRIVERS)
             target_link_libraries(${target} PRIVATE psapi)
         endif()
     endforeach()
-    if(AN_ENGINE_LIBRARY)
-        if(NOT EXISTS "${AN_ENGINE_LIBRARY}")
-            message(FATAL_ERROR "${AN_ENGINE_LIBRARY} does not exist; build the engine of the tree it names first")
-        endif()
-        target_link_libraries(RawEngineBench PRIVATE "${AN_ENGINE_LIBRARY}")
-    elseif(WIN32)
-        target_link_libraries(RawEngineBench PRIVATE "${AN_REPO}/lib/msvc/AfterNightEngine$<$<CONFIG:Debug>:_d>.lib")
-    else()
-        target_link_libraries(RawEngineBench PRIVATE "${AN_REPO}/bin/clang/$<LOWER_CASE:$<CONFIG>>/libAfterNightEngine$<$<CONFIG:Debug>:_d>.so")
+    if(NOT AN_ENGINE_LIBRARY)
+        message(FATAL_ERROR "AN_ENGINE_LIBRARY names no engine library for RawEngineBench to link; configure with a "
+                            "preset, which names the one its tree of the repository makes")
     endif()
+    if(NOT EXISTS "${AN_ENGINE_LIBRARY}")
+        message(FATAL_ERROR "${AN_ENGINE_LIBRARY} does not exist; build the engine of the tree it names first")
+    endif()
+    target_link_libraries(RawEngineBench PRIVATE "${AN_ENGINE_LIBRARY}")
     install(TARGETS RawEngineBench RUNTIME DESTINATION .)
 endif()
 if(NOT AN_NATIVE_ONLY)

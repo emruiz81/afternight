@@ -35,10 +35,10 @@ if(NOT DEFINED AN_TOOLS_DIRECTORY)
     get_filename_component(AN_TOOLS_DIRECTORY "${CMAKE_CURRENT_LIST_DIR}/../build/scripts/tools" ABSOLUTE)
 endif()
 
-# A check or a tool's test that runs past this many seconds has hung; the one tool test that takes minutes, the
-# Premake definitions' (five and a half on the build of record), may run three times that.
+# A check or a tool's test that runs past this many seconds has hung. A tool's test that takes minutes is named in
+# AN_SLOW_TOOL_TESTS as <test>=<seconds>, three times what it takes; none does.
 set(AN_CHECK_TIMEOUT 600)
-set(AN_SLOW_TOOL_TESTS premake_targets_test=1000)
+set(AN_SLOW_TOOL_TESTS "")
 
 # One check: `checks.<name>`, running <script> of the tools' directory with <arguments>.
 function(an_check name script)

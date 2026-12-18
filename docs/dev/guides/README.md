@@ -36,8 +36,8 @@ them.
    seam.
 6. [DEPENDENCIES.md](DEPENDENCIES.md) - which libraries the engine uses, where each may appear, how
    versions are reported and how advisories are answered.
-7. [BUILD.md](BUILD.md) - building the engine, its adapters and its suites on Windows and Linux, and
-   the generation switches.
+7. [BUILD.md](BUILD.md) - building AfterNight with CMake and its presets on Windows and Linux, the
+   options, and what the build graph is held to.
 8. [TESTING.md](TESTING.md) - the direct suites, the fixture layers and their reference expectations,
    the campaigns and the checks, and what each proves.
 9. [BENCHMARKS.md](BENCHMARKS.md) - the benchmark runner, the scenario contract, and how a comparison

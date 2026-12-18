@@ -68,7 +68,7 @@ Python is not an engine dependency at all. It is reached through a separate shar
 while the engine links neither. The adapter's own published surface includes nothing of Python
 either, so a consumer compiles against it without that toolchain.
 
-Generating with `AFTERNIGHT_PYTHON=0` builds the adapter with no runtime: it reports itself absent
+Configuring with `-DAFTERNIGHT_PYTHON=OFF` builds the adapter with no runtime: it reports itself absent
 (`pythonAdapterCapabilities`) and refuses every call by name. Both configurations are built and
 tested. The adapter is linked by its own suite, `Test_EnginePythonAdapter`, and by nothing else, and
 `check_build_graph.py` enforces it. It holds a lease on its engine context, so a context with a live

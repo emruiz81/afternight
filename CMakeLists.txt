@@ -13,9 +13,8 @@
 # API reply the checks read every tree through; cmake/AfterNightPackaging.cmake makes the installers, handing both
 # packagers the version read below. A module's own definition lives beside its sources, in src/<Module>/CMakeLists.txt.
 #
-# The Premake build (build/premake) is the build of record while this one is completed beside it. The two never share
-# a file: this one writes build/cmake/<preset> and bin/<toolchain>-cmake/<configuration> only, and a target added to
-# the registry is defined in both.
+# A tree writes its build tree, build/cmake/<preset>, and its runnable tree, bin/<tag>/<configuration>, and nothing
+# else.
 
 cmake_minimum_required(VERSION 4.3)
 
@@ -55,6 +54,20 @@ include(AfterNightChecks)
 include(AfterNightPackaging)
 enable_testing()
 
+# What a target the registry no longer builds left in a runnable tree - its binary, its symbols, its import library -
+# would pass for current, satisfy a loader looking beside it and reach a packager sweeping the directory, and nothing
+# rebuilds or deletes it: every configure removes it (build/scripts/tools/active_targets.py invalidate).
+execute_process(COMMAND "${AN_PYTHON}" "${CMAKE_SOURCE_DIR}/build/scripts/tools/active_targets.py" invalidate
+                WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}" RESULT_VARIABLE _an_result OUTPUT_VARIABLE _an_output
+                ERROR_VARIABLE _an_output)
+if(NOT _an_result EQUAL 0)
+    message(FATAL_ERROR "build/scripts/tools/active_targets.py invalidate failed:\n${_an_output}")
+endif()
+string(STRIP "${_an_output}" _an_output)
+message(STATUS "${_an_output}")
+unset(_an_result)
+unset(_an_output)
+
 # The modules, in link order, then the test side.
 add_subdirectory(src/AfterNightPlatform)
 add_subdirectory(src/AfterNightEngine)
@@ -81,7 +94,7 @@ add_subdirectory(src/AfterNightExtensionHost)
 add_subdirectory(src/AfterNightExtensionHostLite)
 add_subdirectory(src/AfterNightTests)
 
-# Every target's sources in the order the Premake build of record links their objects.
+# Every target's sources in one order, which decides the order its objects are linked in (an_order_sources says why).
 an_order_sources()
 
 # Every test executable under CTest, the checks and the tools' tests beside them, the deployments of what the binaries

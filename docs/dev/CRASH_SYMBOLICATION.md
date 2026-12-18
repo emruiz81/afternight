@@ -84,8 +84,8 @@ The other frames resolve from the module the layering puts them in:
 ### Windows
 
 Windows builds produce `.pdb` files alongside the binaries - lld-link writes them for the clang-cl build, and
-Visual Studio, WinDbg and DbgHelp read them as they read the Microsoft linker's (the `AFTERNIGHT_TOOLCHAIN=msvc`
-build writes the same set into `bin\msvc\release`):
+Visual Studio, WinDbg and DbgHelp read them as they read the Microsoft linker's (the `msvc-release` preset's build
+writes the same set into `bin\msvc\release`):
 
 ```
 bin\clang-cl\release\AfterNight.exe
@@ -124,7 +124,7 @@ The Windows installer (`installer/win_installer.iss`) and the CI pipeline both e
 
 LLDB is the recommended tool for analyzing Crashpad minidumps on Linux. It has native minidump support and reads DWARF debug information directly from the `.debug` sidecars — no format conversion needed.
 
-`build/scripts/linux/02-install_linux_deps.sh` installs `lldb` through apt.
+`python3 build/scripts/tools/bootstrap.py --system` installs `lldb` through apt.
 
 ### Windows
 

@@ -316,8 +316,7 @@ class ToolTests(BootstrapCase):
 
 
 class RepositoryVersionsTests(unittest.TestCase):
-    """The repository's versions file names every version the steps read, and the copies the build still keeps elsewhere
-    while the Premake build and its scripts exist agree with it."""
+    """The repository's versions file names every version the steps read, and the definitions agree with it."""
 
     def setUp(self):
         self.versions = json.loads((REPO_ROOT / bootstrap.VERSIONS).read_text(encoding='utf-8'))
@@ -334,18 +333,6 @@ class RepositoryVersionsTests(unittest.TestCase):
         self.assertEqual('%d.%d' % (presets['major'], presets['minor']), minimum)
         self.assertRegex((REPO_ROOT / 'CMakeLists.txt').read_text(encoding='utf-8'),
                          r'cmake_minimum_required\(VERSION %s\)' % re.escape(minimum))
-
-    def test_the_premake_build_and_the_scripts_it_keeps_name_the_same_versions(self):
-        common = (REPO_ROOT / 'build/premake/afternight-common.lua').read_text(encoding='utf-8')
-        self.assertIn('QT_VERSION = "%s"' % self.versions['qt']['version'], common)
-        python = self.versions['python']
-        for script, platform in (('build/scripts/python/setup_python_msvc.bat', 'windows'),
-                                 ('build/scripts/python/setup_python_linux.sh', 'linux')):
-            text = (REPO_ROOT / script).read_text(encoding='utf-8')
-            for value in (python['version'], python['build'], python['sha256'][platform], self.versions['pyside6']):
-                self.assertIn(value, text, script)
-        self.assertIn('CLANG_FORMAT_MAJOR:-%d' % self.versions['clang-format']['major'],
-                      (REPO_ROOT / 'build/scripts/linux/install_clang_format.sh').read_text(encoding='utf-8'))
 
 
 if __name__ == '__main__':

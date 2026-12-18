@@ -1976,7 +1976,7 @@ shell needs and none owns. A *shell* is a main window and the few answers only a
 models, the actions and the services it shows belong here, so that a shell stays thin and one can be replaced, or
 another added beside it, without the application's behaviour moving with it. The library sits above Processes and
 Controls and below the application: `check_consumer_layering.py` refuses an include of it from Controls or Processes
-and an include of the application or the full host from it, `check_build_graph.py` holds the generated projects to
+and an include of the application or the full host from it, `check_build_graph.py` holds the configured trees to
 the same order and refuses it on an extension host's link line - a host shows a process's window in a process of its
 own and has no main window to put a shell in - and `check_include_layers.py` keeps the engine from naming it. It
 ships with the product (`ship product`); the application links it.

@@ -34,7 +34,7 @@ reports:
 What this does not read: the include graph, which is `check_include_layers.py`'s, including the
 umbrella rule; the per-header include and compile budgets, which are `check_budgets.py`'s; and
 whether any target compiles through a precompiled header or a forced include, which is
-`check_build_graph.py`'s, because only the generated projects say what a build actually does.
+`check_build_graph.py`'s, because only the configured trees say what a build actually does.
 
 Comments and string literals are removed before any rule reads a line, because this engine's headers
 discuss templates, instantiation and expanded bodies constantly and on purpose.

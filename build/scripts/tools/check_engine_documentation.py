@@ -172,16 +172,15 @@ PATH_BASES = ('', 'src/AfterNightEngine/include/AfterNightEngine', 'src/AfterNig
               'src/AfterNightProcesses/processes/ImageIntegration', 'src/AfterNightShellCore',
               'src/AfterNightShellObservatory', 'src/AfterNightApp',
               'src/AfterNightExtensionHost', 'src/AfterNightExtensionRuntimeBackend',
-              'build/scripts/tools', 'build/scripts/msvc', 'build/scripts/linux', 'build/scripts',
-              'build/premake', 'build/doxygen', 'docs/dev', GUIDES_DIR,
+              'build/scripts/tools', 'build/scripts', 'build/doxygen', 'cmake', 'docs/dev', GUIDES_DIR,
               # The docking framework's headers, by the paths its build publishes them under and a consumer includes.
               'kddockwidgets/src/fwd_headers',
               )
 # Where the identifier universe is read from: every C++ source in the tree, since a guide names the
-# engine and its consumers alike, and the scripts that define the build switches a guide names.
+# engine and its consumers alike, and the tools whose switches a guide names.
 UNIVERSE_CODE_ROOTS = ('src',)
-UNIVERSE_SCRIPT_ROOTS = ('build/premake', 'build/scripts')
-UNIVERSE_SCRIPT_SUFFIXES = ('.py', '.bat', '.sh', '.lua', '.ps1', '.txt', '.cmake')
+UNIVERSE_SCRIPT_ROOTS = ('build/scripts',)
+UNIVERSE_SCRIPT_SUFFIXES = ('.py', '.ps1', '.cmd', '.txt', '.cmake')
 # The CMake build's definitions, whose functions, options and presets a guide names: its modules, every module's
 # CMakeLists.txt and the presets.
 UNIVERSE_CMAKE_ROOTS = ('cmake',)

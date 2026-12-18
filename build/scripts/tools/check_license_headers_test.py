@@ -127,7 +127,7 @@ class ScopeTests(TreeCase):
         self.assertTrue(headers.held('src/AfterNightEngine/src/kernels/reference/StackMethodRow.inl'))
         self.assertFalse(headers.held('3rdparty/src/verdigris/wobjectdefs.h'))
         self.assertFalse(headers.held('docs/dev/README.md'))
-        self.assertFalse(headers.held('build/premake/afternight-pm5.lua'))
+        self.assertFalse(headers.held('build/scripts/vsenv.cmd'))
 
     def test_the_build_s_own_cmake_files_are_read_and_vcpkg_s_ports_are_not(self):
         self.assertTrue(headers.held('CMakeLists.txt'))

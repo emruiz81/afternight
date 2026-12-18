@@ -23,120 +23,81 @@ maintainer's private notes, kept outside this repository; attribution of derived
 
 ## Build system
 
-Premake5 generates the native projects of the build of record. `tools/` holds the Premake binary. A CMake build
-(`CMakeLists.txt`, `CMakePresets.json`, `cmake/`, a `CMakeLists.txt` beside each module) is being written beside
-it and so far makes the platform library, the engine's side - the engine, its adapters, the benchmark layer, the
-engine's suites and its fuzz targets - and every library and program of the product, KDDockWidgets built in the tree,
-with everything they load deployed beside them (the target `runtime`, which `all` includes: Qt, the Python runtime, the
-extensions, the Visual C++ runtime), and every suite under CTest (`ctest --preset clang-cl-release`; `-engine`,
-`-product` and `-quick` narrow it; `cmake --workflow --preset clang-cl-release` configures, builds and runs them in one
-command), and the instrumented trees as presets of their own (`msvc-asan`, `linux-asan`, `linux-tsan`, `linux-fuzz`),
-whose suites the campaign runners run with `--cmake build/cmake/<preset>`. Its dependencies come from vcpkg manifests -
-`vcpkg.json` at the root into `vcpkg_installed/<triplet>`, the private RAW stack's `build/vcpkg/raw/vcpkg.json` into
-the tree beside it - which `python build/scripts/tools/bootstrap.py` installs with Qt and the bundled Python, every
-version outside vcpkg from `build/versions.json`, while the Premake build's scripts install into the classic tree with
-`--classic`; see
-"CMake (being introduced)" in [docs/dev/guides/BUILD.md](docs/dev/guides/BUILD.md).
+The build is CMake with Ninja, driven by the presets of `CMakePresets.json`
+([docs/dev/guides/BUILD.md](docs/dev/guides/BUILD.md) describes it). `CMakeLists.txt` at the root, the modules under
+`cmake/` and a `CMakeLists.txt` beside each module make the platform library, the engine's side - the engine, its
+adapters, the benchmark layer, the engine's suites and its fuzz targets - and every library and program of the product,
+KDDockWidgets built in the tree, with everything they load deployed beside them (the target `runtime`, which `all`
+includes: Qt, the Python runtime, the extensions, the Visual C++ runtime), and every suite under CTest.
 
-- `build/premake/premake5.lua` — entry point; loads the other definitions
-- `build/premake/afternight-common.lua` — `QT_VERSION` (currently 6.10.3) and shared paths; `build/versions.json`
-  states every version outside vcpkg, Qt's among them, and `bootstrap_test.py` holds the two equal
-- `build/premake/afternight-pm5.lua` — the main projects (the OpenCL proof backend only when
-  `AFTERNIGHT_OPENCL=1` asks for it)
-- `build/premake/afternight-test-pm5.lua` — the `Test_*` Google Test projects
-- `build/premake/afternight-targets.lua` — reads the target registry `build/scripts/tools/consumer_targets.txt`;
-  a **new project needs a record there** or generation stops, and an opt-in target is generated only when asked for
-- Generated output: `build/vs2026-clang/AfterNight.slnx` and `build/vs2026-clang/tests/AfterNightTest.slnx` (clang-cl,
-  the Windows toolchain), the same pair under `build/vs2026-msvc/` (the Microsoft compiler, optional),
-  `build/make-linux/`
-- Sources are globbed (`src/AfterNightEngine/**`), so a **new file only needs `01-create_project_files.*`
-  re-run** - except in an isolated test executable, which compiles only its list in
-  `build/scripts/tools/isolated_sources.txt`, so a new file there needs its entry too.
-
-The step order is mandatory on every platform: generate projects → install deps → build main projects →
-deploy runtime deps. On Windows the deployment comes first, and the numbering is deliberately
-`04*-deploy*` before `05*-build_afternight*`.
+- `build/scripts/tools/bootstrap.py` installs every dependency, once per machine and again after a version moves:
+  vcpkg's manifests - `vcpkg.json` at the root into `vcpkg_installed/<triplet>`, the private RAW stack's
+  `build/vcpkg/raw/vcpkg.json` into the tree beside it - Qt into `Qt6/` and the bundled Python, every version outside
+  vcpkg from `build/versions.json`. A configure installs nothing.
+- `build/scripts/tools/consumer_targets.txt` is the target registry: a **new target needs a record there** or the
+  configure stops, and an opt-in target is made only when its option asks for it (`-DAFTERNIGHT_OPENCL=ON`).
+- A preset's build tree is `build/cmake/<preset>`; its binaries land in its runnable tree, `bin/<tag>/<config>`.
+- Sources are globbed, so the next build picks up a **new file**, configuring the tree again by itself - except in an
+  isolated test executable, which compiles only its list in `build/scripts/tools/isolated_sources.txt`, so a new file
+  there needs its entry too.
+- Every configure removes the staged outputs of a target the registry records as retired
+  (`active_targets.py invalidate`).
 
 ## Commands
 
 ### Windows (this repo's primary dev platform)
 
-clang-cl builds the product on Windows: `build/vs2026-clang` into `bin\clang-cl\<config>`, with lld-link, through
-Visual Studio 2026's own LLVM - the "C++ Clang tools for Windows" components (clang-cl, lld-link and the ClangCL
-toolset) are required. `AFTERNIGHT_TOOLCHAIN=msvc` makes every script and tool build, deploy and read the Microsoft
-compiler's tree instead (`build/vs2026-msvc` into `bin\msvc\<config>`); `01` generates both. So does
-`AFTERNIGHT_SANITIZE`, whatever the toolchain: the Windows sanitizer generation instruments the Microsoft compiler's
-tree alone. The dependencies - vcpkg's ports, Qt, OpenFITS, OpenXISF, KDDockWidgets - are the Microsoft-built
-binaries under either.
-`_toolchain.bat` and `build/scripts/tools/windows_toolchain.py` are where the choice is made.
+clang-cl builds the product on Windows: the presets `clang-cl-release` and `clang-cl-debug` build into
+`bin\clang-cl\<config>`, with lld-link, through Visual Studio 2026's own LLVM - the "C++ Clang tools for Windows"
+components (clang-cl, lld-link and the ClangCL toolset) are required. `msvc-release` and `msvc-debug` build with the
+Microsoft compiler into `bin\msvc\<config>`, kept buildable beside it; `AFTERNIGHT_TOOLCHAIN=msvc` makes the tools
+read that tree. The address sanitizer's tree is the Microsoft compiler's too (`msvc-asan`, into `bin\msvc-asan`). The
+dependencies - vcpkg's ports, Qt, KDDockWidgets - are the Microsoft-built binaries under either.
 
-The `.bat` scripts self-bootstrap the VS environment through `_setup_vsdev_env.bat` (vswhere), so they
-work from a plain shell; a VS 2026 Developer Command Prompt is still the documented environment.
+Visual Studio and VS Code read the presets themselves; from a plain shell, `build\scripts\vsenv.cmd` runs one command
+in Visual Studio's developer environment with its own CMake, Ninja and LLVM first on the path:
 
 ```cmd
-cd build\scripts\msvc
-01-create_project_files.bat          REM regenerate after adding/removing source files
-02-install_msvc_deps.bat             REM vcpkg from source: 30-60 min, do not interrupt
-04a-deploy_deps_release.bat
-05a-build_afternight_release.bat     REM the usual iterate-on-C++ step
-09a-build_afternight_tests_release.bat
-run_tests.bat [release|debug]
+python build\scripts\tools\bootstrap.py                                       REM once: vcpkg from source, an hour or more
+build\scripts\vsenv.cmd cmake --workflow --preset clang-cl-release            REM configure, build, deploy, run every suite
+build\scripts\vsenv.cmd cmake --build --preset clang-cl-release               REM the usual iterate-on-C++ step
+build\scripts\vsenv.cmd ctest --preset clang-cl-release                       REM every suite, four at a time
 ```
 
-`b`-suffixed scripts (`04b`, `05b`, `09b`) are the debug equivalents; debug binaries carry a
-`_d` suffix. `build_all_release.bat` / `build_all_debug.bat` run the whole chain, and
-`build_active_targets.bat release --tests` builds the whole active set, suites included. The runners set
-`AFTERNIGHT_TEST_REQUIRE_EXTENSION_HOST=1`, so a case that starts the full extension host fails rather than skips
-when the host is not deployed beside the suites.
+Debug binaries carry a `_d` suffix. CTest runs each suite through `build/scripts/tools/run_suite.py`, which sets
+`AFTERNIGHT_TEST_REQUIRE_EXTENSION_HOST=1`, so a case that starts the full extension host fails rather than skips when
+the host is not deployed beside the suites.
 
-Build one project or one test without the full solution:
+Build some targets without the whole tree - Ninja builds every target named:
 
 ```cmd
-msbuild build\vs2026-clang\AfterNight.slnx /t:AfterNightPlatform /p:Configuration=Release;Platform=x64
-msbuild build\vs2026-clang\tests\AfterNightTest.slnx /t:Test_ControlsServices /p:Configuration=Release;Platform=x64
+build\scripts\vsenv.cmd cmake --build --preset clang-cl-release --target AfterNightPlatform Test_ControlsServices
 ```
 
-Run one `msbuild` per project: a `/t:` list has been seen to build only its first target and leave the
-others' old binaries in place, so read the log for the recompiled sources before trusting a suite.
-
-The engine has a shorter loop of its own — it builds the engine and its direct suites, and nothing else in the
-workspace:
+The engine has a shorter loop of its own — it builds the engine, its adapters, the benchmark layer and the engine's
+suites, deploys what they load, and runs those suites:
 
 ```cmd
-build\scripts\msvc\build_afternightengine.bat release --with-tests
-bin\clang-cl\release\Test_EngineCore.exe
-bin\clang-cl\release\Test_EngineRuntime.exe
-bin\clang-cl\release\Test_EngineImage.exe
-bin\clang-cl\release\Test_EngineInterop.exe
-bin\clang-cl\release\Test_EngineKernels.exe
-bin\clang-cl\release\Test_EngineFixtureBridge.exe
-bin\clang-cl\release\Test_EnginePublicHeaders.exe
+build\scripts\vsenv.cmd cmake --workflow --preset engine-clang-cl-release
+build\scripts\vsenv.cmd ctest --preset clang-cl-release-engine
 ```
 
-`build/scripts/linux/build_afternightengine.sh` is the Linux equivalent. An engine-only change
-does not need a full-product build: the isolation invariants keep the product graph unaffected and
-`check_build_graph.py` fails the change when they stop holding. Debug is a build/ABI/layout tool here, not a
-per-change one.
-
-`01-create_project_files` removes the staged outputs of a target the registry records as retired
-(`active_targets.py invalidate`).
+`cmake --workflow --preset engine-linux-release` is the Linux equivalent. An engine-only change does not need a
+full-product build: the isolation invariants keep the product graph unaffected and `check_build_graph.py` fails the
+change when they stop holding. Debug is a build/ABI/layout tool here, not a per-change one.
 
 ### Linux (Clang)
 
 ```bash
-cd build/scripts/linux
-./01-create_project_files.sh
-./02-install_linux_deps.sh
-./04a-build_afternight_release.sh
-./05a-deploy_all_deps_release.sh
-./08a-build_afternight_tests_release.sh
-./run_tests.sh
+python3 build/scripts/tools/bootstrap.py
+cmake --workflow --preset linux-release
+ctest --preset linux-release
 ```
 
 ### Running
 
-Binaries land in `bin/<toolchain>/<config>/` where toolchain is `clang-cl` on Windows (`msvc` under
-`AFTERNIGHT_TOOLCHAIN=msvc`) and `clang` on Linux (**not** `bin/gcc/`).
+Binaries land in `bin/<toolchain>/<config>/` where toolchain is `clang-cl` on Windows (`msvc` for the `msvc-*` presets)
+and `clang` on Linux (**not** `bin/gcc/`).
 
 - `bin\clang-cl\release\AfterNight.exe`, or `./bin/clang/release/run_AfterNight.sh` on Linux (sets lib paths)
 - `bin/<toolchain>/<config>/AfterNightCLI[.exe] [options] <input> <output>` - the command-line tool;
@@ -145,61 +106,38 @@ Binaries land in `bin/<toolchain>/<config>/` where toolchain is `clang-cl` on Wi
 ### Running a single test
 
 ```cmd
+build\scripts\vsenv.cmd ctest --preset clang-cl-release -R Test_ImageIntegration
 bin\clang-cl\release\Test_ImageIntegration.exe --gtest_filter=*Manifest*
 bin\clang-cl\release\Test_EngineImage.exe --gtest_list_tests
 ```
 
-Set `AFTERNIGHT_TEST_STORAGE_ROOT` to a throwaway directory before running a test executable by hand —
-`run_tests.bat`/`run_tests.sh` create a unique one per executable, and without it Qt-based suites can
-write into the production `%LOCALAPPDATA%\AfterNight\` tree, which the test-isolation policy forbids.
+`GTEST_FILTER` in the environment narrows a suite's cases under CTest. Set `AFTERNIGHT_TEST_STORAGE_ROOT` to a
+throwaway directory before running a test executable by hand — CTest's launcher creates a unique one per executable,
+and without it Qt-based suites can write into the production `%LOCALAPPDATA%\AfterNight\` tree, which the
+test-isolation policy forbids.
 
 ### Checks
 
 The common check list is in [docs/dev/LOCAL_VALIDATION.md](docs/dev/LOCAL_VALIDATION.md); run the ones a
 change could affect, and the `*_test.py` paired with every changed script under `build/scripts/tools/`.
-`check_build_graph.py` and `consumer_targets.py check` read the generated projects and every configured CMake tree, and
-refuse to answer when none is current - regenerate, or configure the preset again, first. In a CMake tree
-`ctest --preset clang-cl-release-checks` runs the common list but the compile-time budgets, and
-`ctest --preset clang-cl-release-tools` every tool's test.
-
-### Build integrity (Windows)
-
-An interrupted MSBuild build, of either toolchain, can leave an object compiled against an older revision of a header while
-the rest of the binary uses the current one — two layouts of one struct in one binary, no warning.
-The `05*`/`09*` build scripts run this automatically; run it by hand after killing a build:
-
-```cmd
-build\scripts\msvc\check_msbuild_dependency_tracking.bat --fix
-```
-
-Symptom to recognise: a crash or wrong value that appears when you grow a struct and vanishes when
-you revert it. ASan will not find it — instrumenting forces the rebuild that repairs it. See
-`docs/dev/INCREMENTAL_BUILD_DEPENDENCY_TRACKING.md`.
+`check_build_graph.py` and `consumer_targets.py check` read every configured tree, and refuse to answer when none is
+current - configure the preset again, or build it, first. `ctest --preset clang-cl-release-checks` runs the common list
+but the compile-time budgets, and `ctest --preset clang-cl-release-tools` every tool's test.
 
 ### Formatting (mandatory before handing off any C/C++ change)
 
-```cmd
-build\scripts\msvc\check_clang_format.bat origin/main
-build\scripts\msvc\format_changed.bat origin/main
+```text
+python build/scripts/tools/format_changed.py origin/main
+python build/scripts/tools/format_changed.py --apply origin/main
 ```
 
-```bash
-build/scripts/check_clang_format.sh origin/main
-build/scripts/format_changed.sh origin/main
-```
-
-Linux/CI checks and formats complete changed C/C++ files under `src/`; the Windows helper checks and
-formats changed lines while preserving CRLF. Use the repository helpers so external-derived engine
-sources remain excluded and formatting scope stays tied to the current change.
-
-Linux CI is pinned to `clang-format-22` (installed by `build/scripts/linux/install_clang_format.sh`
-from apt.llvm.org), matching the `clang-format.exe` that Visual Studio 2026 bundles, so the Windows and
-Linux helpers agree. Majors are **not** interchangeable — clang-format 18 and 22 break lines
-differently, so a file formatted by one can fail the other's check. Version 22 is not required for
-local validation: use the available repository wrapper and report the formatter version. A pass with
-another version is a valid local result, but does not claim exact Linux/CI version parity; CI is
-authoritative if versions disagree. Set `CLANG_FORMAT_BIN` when an explicit local formatter path is
-needed.
+The tool checks, or with `--apply` formats, every C/C++ file under `src/` the change adds, copies, modifies or renames,
+and every untracked one, each whole - as CI checks them - keeping each file's line endings. It runs the clang-format
+of the major `build/versions.json` pins (22): `CLANG_FORMAT_BIN`, else `clang-format-22` or `clang-format` on the
+path, else the `clang-format.exe` Visual Studio 2026 bundles. Majors are **not** interchangeable — clang-format 18 and
+22 break lines differently, so a file formatted by one can fail the other's check. A pass under another major is
+reported as one and is a valid local result, but does not claim CI's; CI is authoritative if versions disagree. On
+Linux, `bootstrap.py --tools` installs clang-format 22 where it is missing.
 
 ## Architecture
 
@@ -232,7 +170,7 @@ The engine every product target links, in `namespace an`, PascalCase. Public hea
 failures are returned as `Status`/`Result<T>`; the engine owns no globals (a caller owns an `EngineContext`); every
 non-trivial algorithm takes an `ExecutionContext`; parallel work goes only through `Runtime/TaskScheduler.h`; memory
 comes from the context; an image's meaning is stated in its `ImageDescriptor` and metadata, never inferred from a C++
-type. `src/AfterNightEnginePythonAdapter/` is a separate optional library (`AFTERNIGHT_PYTHON=0` builds it
+type. `src/AfterNightEnginePythonAdapter/` is a separate optional library (`-DAFTERNIGHT_PYTHON=OFF` builds it
 absent). Its version started at 1.0.0 and its ABI
 generation at 1 (`Core/Version.h`). The rules are AGENTS.md's "The engine"; the guides
 start at `docs/dev/PUBLIC_API_CONTRACT.md` and `docs/dev/guides/ARCHITECTURE.md`; the API reference is
@@ -429,7 +367,7 @@ that cannot be captured again, and a checked-in record is never regenerated ("Th
   `namespace an::ui`, new process UI builders in `namespace an::ui::processes`, the shell core's classes in
   `namespace an::ui::shell`. The engine lives in `namespace an`. Do not retro-namespace existing classes.
 - **No planning-artifact references in code.** No reference to a unit of *work* under `src/` or in
-  the Premake files — comments and test failure messages included. That covers work-unit IDs of any
+  the CMake files — comments and test failure messages included. That covers work-unit IDs of any
   shape (`Task 1.3`, `Phase 2`, `Step 3 of the redesign`, `Milestone 2`, `Iteration 5`, `Sprint 14`,
   `Wave 1`, `Epic`), document coordinates (`section 10.7`, `§8.13`,
   `Appendix C`, plan filenames), registry IDs (`C06`, `decision 3.5.18`, `ADR-12`, `REQ-7`), and
@@ -449,9 +387,9 @@ that cannot be captured again, and a checked-in record is never regenerated ("Th
 - **Extension host**: `AfterNightExtensionHost` is heartbeat-supervised by the main app — never block
   its event loop (no `QDialog::exec()`, no static `QFileDialog::get*()`, no synchronous waits).
 - **Line endings**: every AfterNight-owned text file uses CRLF, even when created or edited on Linux.
-  Linux-exclusive files may use LF; files under `build/scripts/linux/**` and shell scripts executed on
-  Linux must use LF. Preserve upstream endings under `3rdparty/**` and in Git submodules. Mixed line
-  endings are forbidden. See the mandatory policy in `AGENTS.md` for the current Linux script paths.
+  Linux-exclusive files may use LF; shell scripts executed on Linux (`installer/linux_packager.sh`, the templates
+  under `cmake/templates/`) must use LF. Preserve upstream endings under `3rdparty/**` and in Git submodules. Mixed
+  line endings are forbidden. See the mandatory policy in `AGENTS.md` for the current Linux script paths.
 - **Licence headers**: every `.h`, `.hpp`, `.cpp`, `.c`, `.inl` and `.py` AfterNight owns opens with
   `// SPDX-License-Identifier: GPL-3.0-or-later` and `// SPDX-FileCopyrightText: <year> <author>` (`#` in Python) -
   `Apache-2.0` on the protocol boundary (`src/AfterNightExtensionProtocol/`, `src/AfterNightExtensionHostLite/` and
@@ -493,4 +431,4 @@ symbolication, extension host modes, ImageIntegration artifact validation, SPCC 
 notes, user-guide authoring). The engine's guides and the product guide are in
 `docs/dev/guides/`, which also hold each area's design reasons. End-user docs live in
 `docs/user-guide/` (MkDocs with the guide's own theme) and build with
-`build\scripts\msvc\build_user_guide_docs.bat` or the platform equivalent.
+`python build/scripts/tools/build_user_guide.py`.

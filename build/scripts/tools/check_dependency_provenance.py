@@ -21,11 +21,15 @@ change with it:
   `check_include_layers.py` enforces the boundaries with. A group that is reached and not registered
   is a dependency nobody recorded; a group registered and reached by nothing is a record nobody
   removed;
-* the **link lines** of the generated projects, for the libraries a build acquires without any
+* the **link lines** of the configured trees, for the libraries a build acquires without any
   source including them - zlib behind libtiff, Little-CMS behind LibRaw, the compressors behind
   OpenXISF. A licence question applies to those exactly as much;
-* the **install and deploy scripts**, so "build owner" and "deploy owner" name something that
-  exists and actually mentions the package and the runtime file they claim;
+* the **build and deploy owners** - a vcpkg manifest, a portfile, a CMake module, a tool - so
+  "build owner" and "deploy owner" name something that exists and actually mentions the package and
+  the runtime file they claim. The runtime deployment (`cmake/AfterNightRuntime.cmake`) copies
+  beside the binaries every library they import and names none of them, so a shared library it is
+  the deploy owner of is held where it is deployed: `check_deployed_runtimes.py` refuses a deployed
+  tree in which an import of a binary does not resolve;
 * the **vcpkg manifests** - `vcpkg.json` at the root and every one beside its own tree in a folder of `build/vcpkg/`,
   the private RAW stack's among them - so every port a manifest names is either recorded or declared outside the register's scope (an
   `outside` record), every port a record names is declared by a manifest, and every feature set a manifest asks of a
@@ -108,8 +112,8 @@ OUTSIDE_FIELDS = ('reason',)
 KINDS = ('packaged', 'fetched', 'vendored', 'distribution', 'embedded', 'transitive')
 
 # What a `fetched` record's source names: the upstream repository and release tag in backticks, and the commit that
-# tag must resolve to. Every build script the record names fetches that repository's tag and pins that commit, so the
-# Windows and the Linux script cannot build two releases.
+# tag must resolve to. Every build owner the record names but a manifest - a portfile, a CMake module - fetches that
+# repository's tag and pins that commit, so no two of them can build two releases.
 FETCHED_RELEASE = re.compile(r'`([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+)@([A-Za-z0-9_.+-]+)`')
 FETCHED_COMMIT = re.compile(r'\b[0-9a-f]{40}\b')
 LINKAGES = ('shared', 'static', 'header-only', 'mixed', 'shared on Windows, static on Linux')
@@ -124,7 +128,7 @@ RELATIONS = ('adapted', 're-derived', 'replaced', 'not-carried')
 # document why it is not a group-per-library.
 NON_LIBRARY_GROUPS = ('platform', 'threads')
 
-# Link entries a generated project carries that name no dependency of this engine: the platform's
+# Link entries a configured target carries that name no dependency of this engine: the platform's
 # own import libraries, and the maths library every GNU-style link line ends with.
 SYSTEM_LINKS = frozenset([
     'kernel32', 'user32', 'gdi32', 'winspool', 'comdlg32', 'advapi32', 'shell32', 'ole32',
@@ -327,7 +331,7 @@ def check_groups(repo_root, records, problems):
 def registered_links(records):
     """Every link token a record claims, lowercased, to the records that claim it.
 
-    A token followed by `(SWITCH)` is one only a tree generated with that switch carries, and is
+    A token followed by `(SWITCH)` is one only a tree configured with that option carries, and is
     returned as conditional so that a default tree not carrying it is not read as a stale record.
     """
     claimed = {}
@@ -342,7 +346,7 @@ def registered_links(records):
     return claimed, conditional
 
 
-# How each library this engine links spells its Debug build. A generated Debug configuration names
+# How each library this engine links spells its Debug build. A Debug configuration names
 # `gsld` where the Release one names `gsl`, and treating those as two dependencies would put a second
 # row in the register for every library that has one. The reduction is the library's own convention
 # rather than a guess: a trailing `d` or `_debug` on a token that is otherwise claimed.
@@ -356,27 +360,14 @@ def link_spellings(token):
 
 
 def usable_trees(repo_root):
-    """Every generated tree that is current, and the labels of those that are not.
+    """Every configured tree that is current, and the labels of those that are not.
 
-    The two exclusions are `check_build_graph.py`'s and are excluded for its reasons: a tree that
-    was never generated here says nothing, and a tree older than the definitions that produce it
-    describes a graph that is not the one being built - so reading its link lines would be a false
-    result in either direction. Every configured CMake tree is read beside the generated ones, and one
-    configured before an input of its configure changed is stale in the same way; a preset never
-    configured on this host has no tree and is not one that could be read.
+    The exclusion is `check_build_graph.py`'s and is made for its reason: a tree configured before an input of its
+    configure changed describes a graph that is not the one being built, so reading its link lines would be a false
+    result in either direction. A preset never configured on this host has no tree and is not one that could be read.
     """
     usable = []
     unusable = []
-    definitions = graph.newest_definition_mtime(str(repo_root))
-    for label, directory, kind in graph.GENERATED_TREES:
-        workspaces = graph.load_tree(str(repo_root), label, directory, kind)
-        if workspaces is None or not any(workspace.targets for workspace in workspaces):
-            unusable.append(directory)
-            continue
-        if definitions > graph.generation_mtime(os.path.join(str(repo_root), directory), workspaces):
-            unusable.append(directory + ' (stale)')
-            continue
-        usable.append((label, workspaces))
     for label, directory in graph.cmake_tree_directories(str(repo_root)):
         relative = os.path.relpath(directory, str(repo_root))
         try:
@@ -395,14 +386,18 @@ def usable_trees(repo_root):
 def engine_link_tokens(repo_root):
     """Every link token an engine target carries, and the targets that carry it.
 
-    Read from the generated projects rather than from the Premake sources, for the reason
-    `check_build_graph.py` gives: the generated graph is what the linker obeys. A current tree that
-    yields no engine target is a finding, because a front end whose assumptions stopped matching its
-    generator would otherwise pass vacuously.
+    Read from the configured trees' File API replies rather than from the CMake sources, for the reason
+    `check_build_graph.py` gives: the configured graph is what the linker obeys. A current tree that
+    yields no engine target is a finding, because a reader whose assumptions stopped matching the
+    reply would otherwise pass vacuously.
     """
     tokens = {}
     problems = []
     usable, unusable = usable_trees(repo_root)
+    # A link line is per platform, so a platform no current tree was configured for is a tree this host could not
+    # read, as much as a stale one.
+    read = {workspace.platform for _label, workspaces in usable for workspace in workspaces}
+    unusable = list(unusable) + ['no configured tree of %s' % platform for platform in PLATFORMS if platform not in read]
     for label, workspaces in usable:
         found = 0
         for workspace in workspaces:
@@ -415,7 +410,7 @@ def engine_link_tokens(repo_root):
                     if base:
                         tokens.setdefault(base, set()).add(name)
         if found == 0:
-            problems.append('%s: the generated tree is current and holds no engine target, so its '
+            problems.append('%s: the configured tree is current and holds no engine target, so its '
                             'link lines prove nothing' % label)
     return tokens, problems, unusable
 
@@ -432,8 +427,8 @@ def check_links(repo_root, records, problems, out=None):
     carried, found, unusable = engine_link_tokens(repo_root)
     problems.extend(found)
     if not carried:
-        problems.append('%s: no current generated tree to read link lines from; generate projects '
-                        'first (01-create_project_files)' % REGISTER)
+        problems.append('%s: no current configured tree to read link lines from; configure one first '
+                        '(cmake --preset <preset>)' % REGISTER)
         return
 
     for token in sorted(carried):
@@ -443,11 +438,10 @@ def check_links(repo_root, records, problems, out=None):
             problems.append('%s: %s is linked by %s and no record claims it'
                             % (REGISTER, token, ', '.join(sorted(carried[token]))))
 
-    # The other direction needs every tree, because a link line is per platform and per
-    # configuration: `-lz` is on the Linux one only and `xisfd` on a Windows Debug one only, so a
-    # host whose other front end is missing or stale cannot tell a record nobody removed from a
-    # record about the tree it did not generate. When one is unusable the rule says so rather than
-    # passing quietly.
+    # The other direction needs a tree of every platform, because a link line is per platform and
+    # per configuration: `-lz` is on the Linux one only and `xisfd` on a Windows Debug one only, so a
+    # host cannot tell a record nobody removed from a record about a tree it did not configure. When
+    # a platform has no current tree the rule says so rather than passing quietly.
     if unusable:
         print('not checking for links no target carries: %s' % ', '.join(unusable),
               file=out or sys.stdout)
@@ -456,14 +450,24 @@ def check_links(repo_root, records, problems, out=None):
         if token in conditional:
             continue
         if not any(spelling in carried for spelling in link_spellings(token)):
-            problems.append('%s: %s claims the link %s, which no generated engine target carries'
+            problems.append('%s: %s claims the link %s, which no engine target of a configured tree carries'
                             % (REGISTER, ', '.join(claimed[token]), token))
 
 
 def named_scripts(value):
-    """Every repository path in a field that names a build owner: a script, a CMake file or a vcpkg manifest."""
-    return re.findall(r'(?<![A-Za-z0-9_./-])((?:build|cmake)/[A-Za-z0-9_./-]+\.(?:bat|sh|py|lua|cmake|json)'
+    """Every repository path in a field that names an owner: a tool, a CMake file or a vcpkg manifest."""
+    return re.findall(r'(?<![A-Za-z0-9_./-])((?:build|cmake)/[A-Za-z0-9_./-]+\.(?:py|cmake|json)'
                       r'|vcpkg\.json|CMakeLists\.txt)\b', value)
+
+
+# The platforms whose link lines the register's records describe between them.
+PLATFORMS = ('windows', 'linux')
+
+# The runtime deployment, which copies beside the binaries every library they import, found where the dependencies'
+# own libraries are, and so names no library itself; and how a shared library a record deploys is spelled, with the
+# globs and formatted names the register writes.
+RUNTIME_DEPLOYMENT = 'cmake/AfterNightRuntime.cmake'
+SHARED_LIBRARY = re.compile(r'\.(?:dll|so)(?:\.[0-9]+)*$', re.IGNORECASE)
 
 
 def is_manifest(relative):
@@ -598,7 +602,7 @@ def check_fetched_release(record, where, build_scripts, repo_root, problems):
 
 
 def check_build_and_deploy(repo_root, records, problems):
-    """Every script a record names exists, installs the port it claims, and copies the runtime."""
+    """Every owner a record names exists, installs the port it claims, and copies the runtime."""
     for record in libraries(records):
         where = '%s:%d %s' % (REGISTER, record.line, record.name)
 
@@ -646,8 +650,11 @@ def check_build_and_deploy(repo_root, records, problems):
                 deployed.append(text)
         for artifact in wanted:
             token = artifact.replace('\\', '/')
-            if not any(token in text for text in deployed):
-                problems.append('%s: no script it names deploys %s' % (where, artifact))
+            if any(token in text for text in deployed):
+                continue
+            if RUNTIME_DEPLOYMENT in deploy_scripts and SHARED_LIBRARY.search(token):
+                continue
+            problems.append('%s: no script it names deploys %s' % (where, artifact))
 
 
 def engine_reported_names(repo_root):

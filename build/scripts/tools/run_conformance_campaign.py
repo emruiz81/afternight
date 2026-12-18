@@ -3,7 +3,7 @@
 """Run the AfterNightEngine functional conformance campaign, and hold it to its registry.
 
 Conformance is the claim that every direct suite of this engine passes, and it is easy to appear to
-have made. A suite that stopped being generated prints nothing at all, and a list of suites kept in
+have made. A suite that stopped being made prints nothing at all, and a list of suites kept in
 prose cannot notice; a suite that ran nothing exits zero; and a suite that skipped the case a reader
 relies on passes all the same.
 
@@ -24,7 +24,8 @@ Usage:
 
 `--check` reads the registry and the repository and runs nothing, which is what the common check
 list wants. `--cmake <tree>` runs the suites a configured CMake tree makes, from its runnable directory and in its
-configuration; otherwise a suite exists when some generated or configured tree defines it.
+configuration; otherwise it runs the ordinary tree's runnable directory, bin/<toolchain>/<configuration>, and a suite
+exists when a configured tree makes it.
 
 Tests: build/scripts/tools/run_conformance_campaign_test.py
 """
@@ -55,14 +56,6 @@ PRESENCES = ('always', 'optional')
 # published-surface smoke client is a program that links the engine from outside and prints what it
 # read, and judging it by a summary it never prints would report that it did not run.
 HARNESSES = ('gtest', 'program')
-
-# Where a generated project for one target would be. An optional suite is evidence only when the
-# tree generates it: a binary a build of an earlier generated tree left in the deployed directory
-# runs, passes and is three days older than the engine beside it. A configured CMake tree says what
-# it makes in its File API reply.
-GENERATED_PROJECTS = ((Path('build') / 'vs2026-msvc', '%s.vcxproj'),
-                      (Path('build') / 'vs2026-clang', '%s.vcxproj'),
-                      (Path('build') / 'make-linux', '%s.make'))
 
 # The target registry, which states for both builds which suites are made in every tree (`active`) and which only
 # when an option asks for them (`opt-in`). An engine suite is a `Test_Engine` record; the benchmark layer's suite
@@ -338,22 +331,19 @@ def binary_path(directory, name, config):
     return Path(directory) / (name + suffix + ('.exe' if os.name == 'nt' else ''))
 
 
-def is_generated(repo_root, suite, tree=None):
-    """Whether some generated tree defines a project for one suite, or the one configured tree a run reads makes it.
+def is_made(repo_root, suite, tree=None):
+    """Whether the configured tree a run reads makes one suite, or with none named whether any configured tree does.
+
+    An optional suite is evidence only when the tree makes it: a binary an earlier build left in the runnable directory
+    runs, passes and is days older than the engine beside it.
 
     @param repo_root the repository root.
     @param suite the suite's name.
-    @param tree the configured CMake tree the campaign runs, or None.
-    @return True when a generated project for it exists.
+    @param tree the configured tree the campaign runs, or None.
+    @return True when a tree makes it.
     """
     if tree is not None:
         return suite in tree.targets
-    for tree, pattern in GENERATED_PROJECTS:
-        directory = Path(repo_root) / tree
-        if not directory.is_dir():
-            continue
-        if any(path.is_file() for path in directory.rglob(pattern % suite)):
-            return True
     return any(suite in names for _relative, names in build_graph.cmake_tree_targets(str(repo_root)))
 
 
@@ -361,13 +351,13 @@ def run_suites(registry, repo_root, directory, config, output_directory, timeout
     """Run every registered suite and judge it.
 
     @param registry the parsed registry.
-    @param repo_root the repository root, whose generated trees say which suites exist.
+    @param repo_root the repository root, whose configured trees say which suites exist.
     @param directory where the built suites are.
     @param config `release` or `debug`.
     @param output_directory where to keep each suite's output.
     @param timeout the per-suite wall-clock bound in seconds.
     @param stream where to report.
-    @param tree the configured CMake tree the campaign runs, or None for the generated ones.
+    @param tree the configured tree the campaign runs, or None for the ordinary tree's runnable directory.
     @return a pair: one message per problem, and one summary record per suite.
     """
     problems = []
@@ -376,19 +366,17 @@ def run_suites(registry, repo_root, directory, config, output_directory, timeout
           file=stream)
     for suite in registry.suites:
         executable = binary_path(directory, suite.name, config)
-        generated = is_generated(repo_root, suite.name, tree)
-        if not generated:
+        if not is_made(repo_root, suite.name, tree):
             if suite.presence == 'optional':
-                # A binary is not evidence that the tree contains the suite. This one ran an
-                # earlier generated tree's leftover, three days older than the engine beside it, and
-                # passed.
-                state = 'not generated' if not executable.is_file() else 'not generated (stale binary ignored)'
+                # A binary is not evidence that the tree makes the suite. This one ran an earlier build's
+                # leftover, three days older than the engine beside it, and passed.
+                state = 'not made' if not executable.is_file() else 'not made (stale binary ignored)'
                 summaries.append({'suite': suite.name, 'state': state})
                 print('%-28s %s' % (suite.name, state), file=stream)
                 continue
-            problems.append('%s is registered as always present and no generated tree defines it'
+            problems.append('%s is registered as always present and no configured tree makes it'
                             % suite.name)
-            summaries.append({'suite': suite.name, 'state': 'not generated'})
+            summaries.append({'suite': suite.name, 'state': 'not made'})
             continue
         if not executable.is_file():
             problems.append('%s is registered and is not built: %s' % (suite.name, executable))
@@ -440,7 +428,7 @@ def main(argv=None, stream=sys.stdout):
     parser.add_argument('--config', default=None, choices=('release', 'debug'),
                         help='the configuration of the suites run (default: release, or the tree\'s with --cmake)')
     parser.add_argument('--cmake', default=None,
-                        help='run a configured CMake tree, build/cmake/<preset>: the suites it makes, from its '
+                        help='run a configured tree, build/cmake/<preset>: the suites it makes, from its '
                              'runnable directory')
     parser.add_argument('--check', action='store_true',
                         help='read the registry and the repository and run nothing')

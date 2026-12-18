@@ -3,16 +3,15 @@
 """Prove that a deployed directory really holds what the build graph places there, each with its own symbols.
 
 `check_build_graph.py` already refuses a *definition* in which two projects could share a binary,
-an import library, a symbol file or an object directory. That is a statement about the generated
+an import library, a symbol file or an object directory. That is a statement about the configured
 graph. This one is about the directory a developer, a test run, a benchmark and a crash
 symbolication actually load from, and the two are not the same claim: a graph that is correct and a
 build that never ran print the same clean line, and the failure this is written against - one
 binary overwriting or silently omitting another, or a binary deployed without the symbols its
-configuration promises - happens when something copies, not when something generates.
+configuration promises - happens when something copies, not when something configures.
 
-The expectation is read from the generated tree rather than listed here - the Premake tree the
-directory's toolchain names, or the configured CMake tree whose configure named the directory as its
-runnable tree. Every target binary the graph places in the given directory has to be there, with the
+The expectation is read from the configured tree whose configure named the directory as its runnable
+tree, rather than listed here. Every target binary the graph places in the given directory has to be there, with the
 symbol file that configuration produces, so a suite that was never built and an engine that was never
 deployed are both findings rather than silence. Listing the names instead would make this check the one
 place that never learns about a new target.
@@ -21,13 +20,13 @@ Three further things it refuses, each a real way a shared deployment directory g
 
   - two deployed names that differ only in case, because Windows and both packagers match without
     case, so such a pair is one file on one platform and two on the other;
-  - a binary of this product that no generated project produces any more, which is what a renamed,
+  - a binary of this product that no target of the tree makes any more, which is what a renamed,
     removed or opt-in target leaves in a directory that nothing sweeps. Anything that is not this
     product's own binary - a third-party runtime, a privately packaged library, a tool built by
-    another build system - is left alone, because this check owns the two solutions' output and
-    nothing else; and
+    another build system - is left alone, because this check owns the tree's targets and nothing
+    else; and
   - a binary anywhere below the directory that names a sanitizer runtime while the directory's
-    `.engine-instrumentation` records none, which is what a sanitizer generation leaves where no
+    `.engine-instrumentation` records none, which is what an instrumented build leaves where no
     ordinary build rebuilt after it, a plugin in a directory of its own as much as a library
     beside the application. This one reads every binary below the directory, a third-party one
     included, because an ordinary tree holds no instrumented binary of anyone's.
@@ -101,18 +100,6 @@ import check_build_graph as rules  # noqa: E402
 
 REPO_ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', '..'))
 
-# Which generated tree produces which deployment directory. The toolchain component of the
-# deployment path is the same one `afternight-common.lua` derives the tree from, so the pairing is
-# read here rather than guessed from the host this runs on: a Linux deployment can be inspected from
-# Windows and every answer but one must not change - what the system's loader cache carries is read
-# from the running host, so that clause is decided on a host of the deployment's kind and reported as
-# undecided anywhere else.
-TREE_BY_TOOLCHAIN = {
-    'msvc': ('vs2026-msvc', os.path.join('build', 'vs2026-msvc'), 'vs'),
-    'clang-cl': ('vs2026-clang', os.path.join('build', 'vs2026-clang'), 'vs'),
-    'clang': ('make-linux', os.path.join('build', 'make-linux'), 'make'),
-}
-
 # Every engine the build graph knows, each of which the deployment has to hold. This is the property
 # the whole arrangement rests on, so it is named rather than derived from the expectation: an
 # expectation that had quietly lost an engine would otherwise pass every other check in this file.
@@ -120,7 +107,7 @@ ENGINE_PROJECTS = rules.ENGINE_PROJECTS
 
 # What makes a file this product's own binary rather than something deployed beside it. The prefix
 # is matched with case, because the privately packaged RAW libraries are spelled in lower case and
-# belong to `deploy_raw_deps.py` rather than to either solution.
+# belong to `deploy_raw_deps.py` rather than to the tree's targets.
 PRODUCT_PREFIXES = ('AfterNight', 'Test_', 'Fuzz_', 'EngineBench')
 BINARY_SUFFIXES = ('.dll', '.exe', '.so')
 
@@ -168,24 +155,9 @@ def _directory_of(target, artifact):
     return os.path.dirname(key)
 
 
-def tree_for(directory):
-    """The generated tree whose projects deploy into this directory, or None for an unknown one."""
-    parts = os.path.normpath(os.path.abspath(directory)).replace('\\', '/').split('/')
-    if len(parts) < 2:
-        return None
-    return TREE_BY_TOOLCHAIN.get(parts[-2])
-
-
 def workspaces_for(repo_root, directory):
-    """The workspaces of the tree that deploys into this directory, or None when no tree does.
-
-    A Premake tree is the one the directory's toolchain names; a CMake tree is the configured one whose configure named
-    the directory as its runnable tree.
-    """
-    tree = tree_for(directory)
-    if tree is not None:
-        label, relative, kind = tree
-        return graph.load_tree(repo_root, label, relative, kind)
+    """The workspaces of the configured tree whose configure named this directory as its runnable tree, or None when no
+    tree does."""
     wanted = os.path.normcase(os.path.normpath(os.path.abspath(directory)))
     for label, build in graph.cmake_tree_directories(repo_root):
         try:
@@ -199,10 +171,10 @@ def workspaces_for(repo_root, directory):
 
 
 def expected_deployment(repo_root, directory):
-    """What the generated graph places in one deployment directory, as {file name: Expected}.
+    """What the configured graph places in one runnable directory, as {file name: Expected}.
 
-    Returns None when the tree that would produce this directory is not generated, so that an
-    ungenerated checkout is reported as such rather than as an empty expectation.
+    Returns None when no configured tree builds into this directory, so that an unconfigured checkout is reported as
+    such rather than as an empty expectation.
     """
     workspaces = workspaces_for(repo_root, directory)
     if workspaces is None:
@@ -676,7 +648,7 @@ def check_deployment(directory, expected, deployed=None, imports_of=_pe_imports,
         deployed = sorted(name for name in os.listdir(directory)
                           if os.path.isfile(os.path.join(directory, name)))
     if not expected:
-        problems.append('%s: the generated graph places no binary here, so this reading proves '
+        problems.append('%s: the configured graph places no binary here, so this reading proves '
                         'nothing about it' % directory)
         return problems, Reading(0, 0, 0, 0)
 
@@ -717,7 +689,7 @@ def check_deployment(directory, expected, deployed=None, imports_of=_pe_imports,
             problems.append('%s: %s differ only in case, so they are one file where a filesystem or '
                             'a packager matches without it' % (directory, ' and '.join(names)))
 
-    # A binary of this product that no generated project produces any more.
+    # A binary of this product that no target of the tree makes any more.
     foreign = 0
     produced = {name.lower() for name in expected}
     produced.update(entry.symbol.lower() for entry in expected.values() if entry.symbol)
@@ -727,12 +699,12 @@ def check_deployment(directory, expected, deployed=None, imports_of=_pe_imports,
         if name.lower() in produced:
             continue
         foreign += 1
-        problems.append('%s: %s is deployed but no generated project produces it, so it is left over '
-                        'from a target that was renamed, removed or generated optionally'
+        problems.append('%s: %s is deployed but no target of the tree makes it, so it is left over '
+                        'from a target that was renamed, removed or made optionally'
                         % (directory, name))
 
-    # A binary built with a sanitizer below a directory that records none. A sanitizer generation builds into the same
-    # directory as an ordinary one, so whatever no ordinary build rebuilt after it stays instrumented - a plugin in a
+    # A binary built with a sanitizer below a directory that records none. An instrumented build into a directory an
+    # ordinary one builds into too leaves whatever no ordinary build rebuilt after it instrumented - a plugin in a
     # directory of its own as much as a library beside the application - and no process without that runtime loads it.
     if recorded_instrumentation(directory) == 'none':
         for relative in instrumented_binaries(directory):
@@ -754,8 +726,7 @@ def main(argv=None, stream=None):
     parser.add_argument('--repo-root', default=REPO_ROOT,
                         help='repository root to inspect (default: the checkout this script lives in)')
     parser.add_argument('--binaries', required=True,
-                        help='the deployed directory to read, such as bin/clang-cl/release or a CMake tree\'s '
-                             'bin/clang-cl-cmake/release')
+                        help='the runnable tree to read, such as bin/clang-cl/release')
     options = parser.parse_args(argv)
     stream = stream or sys.stdout
 
@@ -766,7 +737,7 @@ def main(argv=None, stream=None):
 
     expected = expected_deployment(options.repo_root, directory)
     if expected is None:
-        print('%s: no generated tree produces this directory, so nothing was read' % directory,
+        print('%s: no configured tree builds into this directory, so nothing was read' % directory,
               file=stream)
         return 1
 
@@ -776,7 +747,7 @@ def main(argv=None, stream=None):
     if problems:
         print('%d deployment problem(s).' % len(problems), file=stream)
         return 1
-    print('%d binaries the generated graph deploys into %s are present, all %d with their symbols, '
+    print('%d binaries the configured graph deploys into %s are present, all %d with their symbols, '
           'every engine among them, nothing of this product is left over there, the Visual C++ runtime its binaries '
           'import is beside them, the Qt libraries they need are in lib/, every library they need resolves, no run path '
           'below it names a directory of this host, and every binary below it is built with the instrumentation it '

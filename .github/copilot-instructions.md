@@ -21,8 +21,12 @@ the product to its code, its suite and the reasons for its design.
   to `main` runs `.github/workflows/ci.yml`; validation is local, as `docs/dev/LOCAL_VALIDATION.md` describes.
 - Never write a document that compares AfterNight with another product, measures it against one or plans to exceed
   one: such notes are kept privately, outside this repository. Attribution of derived code stays here.
-- `build/scripts/tools/consumer_targets.txt` records every target. Build the active set with `build_active_targets`
-  and the engine's own short loop with `build_afternightengine` (both under `build/scripts/<platform>/`).
+- The build is CMake with Ninja, driven by `CMakePresets.json`: `python build/scripts/tools/bootstrap.py` installs the
+  dependencies once, `cmake --workflow --preset clang-cl-release` (or `linux-release`) configures, builds, deploys and
+  runs every suite, and `cmake --workflow --preset engine-clang-cl-release` is the engine's own short loop. From a plain
+  Windows shell prefix a command with `build\scripts\vsenv.cmd`.
+- `build/scripts/tools/consumer_targets.txt` records every target the build makes; the configure refuses one it does
+  not hold.
 - A new project needs a record in `consumer_targets.txt`; an isolated test executable compiles only its list in
   `build/scripts/tools/isolated_sources.txt`.
 - Test inputs come from the fixture layers under `src/AfterNightTests/fixtures/` (`common/`, `harness/`, `engine/`,
@@ -51,11 +55,12 @@ the product to its code, its suite and the reasons for its design.
 - Naming: PascalCase types/enumerators, camelCase functions/locals, `m_` members, `k` constants, PascalCase files.
   Add no snake_case API.
 - No planning-artifact references (task/milestone IDs, plan sections, contract IDs, issue numbers) in code,
-  comments or test messages under `src/` or Premake files. State the reason instead.
+  comments or test messages under `src/` or the CMake files. State the reason instead.
 - Write `(std::max)(...)` / `(std::min)(...)` everywhere under `src/`.
 - Use Verdigris (`W_OBJECT`, `W_SIGNAL`, `W_SLOT`), not `Q_OBJECT`; never block the UI thread or the extension host's event loop.
 - Log through `<AfterNightPlatform/Logging.h>` (`LOG_*`); never print to stdout/stderr.
-- Every AfterNight-owned text file uses CRLF; Linux-exclusive files (`build/scripts/linux/**`, Linux shell scripts) use LF.
+- Every AfterNight-owned text file uses CRLF; the shell scripts run on Linux (`installer/linux_packager.sh`, the
+  templates under `cmake/templates/`) use LF.
   Never leave mixed line endings.
 - Every new `.h`, `.hpp`, `.cpp`, `.c`, `.inl` and `.py` opens with `SPDX-License-Identifier: GPL-3.0-or-later` and
   `SPDX-FileCopyrightText: <year> <author>` comment lines (`Apache-2.0` on the protocol boundary);

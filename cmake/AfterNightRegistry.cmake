@@ -10,7 +10,7 @@
 # what the registry does not declare, so the build and the checks that hold the build to the registry cannot drift
 # apart. build/scripts/tools/consumer_targets.py holds the registry's own rules.
 #
-# Read here, as build/premake/afternight-targets.lua reads them: a record opens with "<keyword> <name>" at the start
+# Read here, as consumer_targets.py reads them: a record opens with "<keyword> <name>" at the start
 # of a line, each field is an indented "<field> <value>" line, a line indented further continues the field before it,
 # and comments and blank lines are ignored. Both files are configure dependencies, so a change to either configures
 # the tree again.
@@ -539,11 +539,11 @@ function(an_suite name)
     endif()
 endfunction()
 
-# Orders the sources of every target the functions here made as the Premake build of record links a project's
-# objects: on Windows in its sources' order, which Premake sorts by path, byte by byte, MSBuild linking the compiled
-# resources ahead of them; on Linux by the objects' names, byte by byte, as its make files list them - ties, there, by
-# path. A program's static objects are made in the order its objects are linked: a test framework registers its cases,
-# and runs them, in it, and a static object made from another made in a second unit reads that one made or not by it.
+# Orders the sources of every target the functions here made, which decides the order its objects are linked in: on
+# Windows by the sources' paths, byte by byte, the compiled resources ahead of them; on Linux by the objects' names,
+# byte by byte - ties, there, by path. A program's static objects are made in the order its objects are linked: a test
+# framework registers its cases, and runs them, in it, and a static object made from another made in a second unit
+# reads that one made or not by it.
 # Called once, after every definition, so that the units a generator writes into the tree - Qt's resource compiler's -
 # are ordered with the others.
 function(an_order_sources)

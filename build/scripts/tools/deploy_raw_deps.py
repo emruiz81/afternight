@@ -74,11 +74,11 @@ def deploy(configuration: str, toolchain: str, destination: Path | None = None,
         return []
     suffix = 'd' if configuration == 'debug' else ''
     subtree = 'debug/bin' if suffix else 'bin'
-    # The classic trees 02-install_msvc_deps.bat and install_raw_deps.bat fill, unless the caller names the trees its
-    # build links: the CMake build names the ones its manifests were installed into.
-    source = (Path(private_root) if private_root else REPO / 'vcpkg/installed/x64-windows-raw') / subtree
+    # The trees the manifests were installed into, unless the caller names the ones its build links.
+    source = (Path(private_root) if private_root
+              else REPO / 'build/vcpkg/raw/vcpkg_installed/x64-windows-raw') / subtree
     general_triplet = general_triplet or os.environ.get('AFTERNIGHT_VCPKG_TRIPLET', 'x64-windows')
-    general = (Path(general_root) if general_root else REPO / 'vcpkg/installed' / general_triplet) / subtree
+    general = (Path(general_root) if general_root else REPO / 'vcpkg_installed' / general_triplet) / subtree
     destination = destination or REPO / 'bin' / toolchain / configuration
     required = [library.format(suffix=suffix) for library in PRIVATE_LIBRARIES]
     pending = list(required)
@@ -89,7 +89,7 @@ def deploy(configuration: str, toolchain: str, destination: Path | None = None,
             continue
         library = source / filename
         if not library.is_file():
-            raise FileNotFoundError(f'Package-present build requires {library}; run install_raw_deps.bat')
+            raise FileNotFoundError(f'Package-present build requires {library}; run build/scripts/tools/bootstrap.py --raw')
         checked[filename] = library
         for dependency in pe_imports(library):
             if any(marker in dependency for marker in ('vcomp', 'libomp', 'iomp', 'gomp')):
@@ -117,7 +117,7 @@ def deploy(configuration: str, toolchain: str, destination: Path | None = None,
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--config', choices=('debug', 'release'), required=True)
-    parser.add_argument('--toolchain', choices=tuple(output for _, output in windows_toolchain.TOOLCHAINS.values()),
+    parser.add_argument('--toolchain', choices=tuple(windows_toolchain.TOOLCHAINS.values()),
                         default=windows_toolchain.output_tree(),
                         help='the directory under bin to deploy into: the toolchain AFTERNIGHT_TOOLCHAIN chooses')
     parser.add_argument('--destination', type=Path)

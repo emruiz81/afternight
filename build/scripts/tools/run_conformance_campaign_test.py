@@ -5,7 +5,7 @@
 Run with:
     python build/scripts/tools/run_conformance_campaign_test.py
 
-Most cases build a throwaway registry and a throwaway generated tree, so they need nothing from the
+Most cases build a throwaway registry and a throwaway configured tree, so they need nothing from the
 real repository and nothing built. The last few read the repository's own registry and its own suite
 sources, because a runner that only ever agrees with a synthetic campaign proves nothing about the
 campaign that is run.
@@ -216,27 +216,18 @@ class SuiteTest(unittest.TestCase):
         self.assertEqual(len(campaign.judge_suite(suite, None, 0, '   \n')), 1)
 
 
-class GeneratedTreeTest(unittest.TestCase):
-    """An optional suite is evidence when the tree generates it, never when a binary is lying there."""
+class UnmadeSuiteTest(unittest.TestCase):
+    """An optional suite is evidence when a configured tree makes it, never when a binary is lying there."""
 
     def setUp(self):
-        self.root = pathlib.Path(tempfile.mkdtemp(prefix='conformance-generated-'))
-        (self.root / 'build' / 'vs2026-msvc' / 'tests').mkdir(parents=True)
-        (self.root / 'build' / 'vs2026-msvc' / 'tests' / 'Test_EngineCore.vcxproj').write_text('x',
-                                                                                             encoding='utf-8')
-        (self.root / 'build' / 'make-linux').mkdir(parents=True)
-        (self.root / 'build' / 'make-linux' / 'Test_EngineImage.make').write_text('x', encoding='utf-8')
+        self.root = pathlib.Path(tempfile.mkdtemp(prefix='conformance-unmade-'))
+        fixture.materialize(str(self.root))
 
     def tearDown(self):
         import shutil
         shutil.rmtree(self.root, ignore_errors=True)
 
-    def test_a_project_in_either_generated_tree_counts(self):
-        self.assertTrue(campaign.is_generated(self.root, 'Test_EngineCore'))
-        self.assertTrue(campaign.is_generated(self.root, 'Test_EngineImage'))
-        self.assertFalse(campaign.is_generated(self.root, 'Test_EngineProof'))
-
-    def test_an_ungenerated_optional_suite_is_not_run_even_when_a_binary_is_there(self):
+    def test_an_optional_suite_no_tree_makes_is_not_run_even_when_a_binary_is_there(self):
         binaries = self.root / 'bin' / ('msvc' if os.name == 'nt' else 'clang') / 'release'
         binaries.mkdir(parents=True)
         campaign.binary_path(binaries, 'Test_EngineProof', 'release').write_text('x', encoding='utf-8')
@@ -246,9 +237,9 @@ class GeneratedTreeTest(unittest.TestCase):
         problems, summaries = campaign.run_suites(registry, self.root, binaries, 'release', output,
                                                   60, stream=io.StringIO())
         self.assertEqual(problems, [])
-        self.assertEqual(summaries[0]['state'], 'not generated (stale binary ignored)')
+        self.assertEqual(summaries[0]['state'], 'not made (stale binary ignored)')
 
-    def test_an_ungenerated_always_present_suite_fails(self):
+    def test_an_always_present_suite_no_tree_makes_fails(self):
         registry = registry_from('suite Test_EngineProof always\n')
         output = self.root / 'out'
         output.mkdir()
@@ -284,7 +275,7 @@ class RepositoryTest(unittest.TestCase):
 
 
 class CMakeTreeTest(unittest.TestCase):
-    """A suite a configured CMake tree makes is generated, as one a generated project defines is."""
+    """The suites a configured tree makes are read through its File API reply."""
 
     def setUp(self):
         self.directory = tempfile.TemporaryDirectory()
@@ -292,9 +283,9 @@ class CMakeTreeTest(unittest.TestCase):
         self.root = pathlib.Path(self.directory.name)
         fixture.materialize(str(self.root))
 
-    def test_a_suite_the_tree_makes_is_generated_and_another_is_not(self):
-        self.assertTrue(campaign.is_generated(self.root, 'Test_EngineCore'))
-        self.assertFalse(campaign.is_generated(self.root, 'Test_EngineImage'))
+    def test_a_suite_the_tree_makes_is_made_and_another_is_not(self):
+        self.assertTrue(campaign.is_made(self.root, 'Test_EngineCore'))
+        self.assertFalse(campaign.is_made(self.root, 'Test_EngineImage'))
 
     def test_a_run_over_a_tree_reads_its_suites_where_its_runnable_directory_is(self):
         """`--cmake <tree>`: a suite exists when that tree makes it, and is run from its runnable directory."""
@@ -307,8 +298,8 @@ class CMakeTreeTest(unittest.TestCase):
         self.assertEqual(code, 1, stream.getvalue())
         self.assertIn('Test_EngineCore is registered and is not built: %s'
                       % (self.root / 'bin' / 'fixture' / 'release'), stream.getvalue())
-        self.assertTrue(campaign.is_generated(self.root, 'Test_EngineCore',
-                                              campaign.build_graph.cmake_runnable_tree(str(build))))
+        self.assertTrue(campaign.is_made(self.root, 'Test_EngineCore',
+                                         campaign.build_graph.cmake_runnable_tree(str(build))))
 
 
 if __name__ == '__main__':

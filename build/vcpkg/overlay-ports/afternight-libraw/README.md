@@ -2,7 +2,7 @@
 
 Owner: AfterNightEngine's RAW boundary. Upstream: LibRaw 0.22.3 and LibRaw-cmake
 `eb98e4325aef2ce85d2eb031c2ff18640ca616d3`; archive SHA-512 values are pinned in `portfile.cmake`.
-Stock `libraw` remains the decoder of a build without the private packages (`AFTERNIGHT_RAWSPEED=0`)
+Stock `libraw` remains the decoder of a build without the private packages (`-DAFTERNIGHT_RAWSPEED=OFF`)
 and the library parity suite's independent oracle. Headers install under
 `include/afternight-libraw/libraw`, the CMake package is `AfterNightLibRaw`, and the library is
 `afternight_libraw_r` (Debug suffix `d`). No `include/libraw` or `raw_r` file is replaced.

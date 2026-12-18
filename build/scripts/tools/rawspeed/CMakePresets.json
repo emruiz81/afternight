@@ -69,7 +69,7 @@
       "cacheVariables": {
         "CMAKE_BUILD_TYPE": "Release",
         "AN_ENGINE_LIBRARY": "${sourceDir}/../../../../build/cmake/clang-cl-release/lib/AfterNightEngine.lib",
-        "CMAKE_INSTALL_PREFIX": "${sourceDir}/../../../../bin/clang-cl-cmake/release"
+        "CMAKE_INSTALL_PREFIX": "${sourceDir}/../../../../bin/clang-cl/release"
       }
     },
     {
@@ -79,7 +79,7 @@
       "cacheVariables": {
         "CMAKE_BUILD_TYPE": "Debug",
         "AN_ENGINE_LIBRARY": "${sourceDir}/../../../../build/cmake/clang-cl-debug/lib/AfterNightEngine_d.lib",
-        "CMAKE_INSTALL_PREFIX": "${sourceDir}/../../../../bin/clang-cl-cmake/debug"
+        "CMAKE_INSTALL_PREFIX": "${sourceDir}/../../../../bin/clang-cl/debug"
       }
     },
     {
@@ -89,7 +89,7 @@
       "cacheVariables": {
         "CMAKE_BUILD_TYPE": "Release",
         "AN_ENGINE_LIBRARY": "${sourceDir}/../../../../build/cmake/clang-cl-release/lib/AfterNightEngine.lib",
-        "CMAKE_INSTALL_PREFIX": "${sourceDir}/../../../../bin/clang-cl-cmake/release",
+        "CMAKE_INSTALL_PREFIX": "${sourceDir}/../../../../bin/clang-cl/release",
         "AN_NATIVE_ONLY": "ON"
       }
     },
@@ -100,7 +100,7 @@
       "cacheVariables": {
         "CMAKE_BUILD_TYPE": "Debug",
         "AN_ENGINE_LIBRARY": "${sourceDir}/../../../../build/cmake/clang-cl-debug/lib/AfterNightEngine_d.lib",
-        "CMAKE_INSTALL_PREFIX": "${sourceDir}/../../../../bin/clang-cl-cmake/debug",
+        "CMAKE_INSTALL_PREFIX": "${sourceDir}/../../../../bin/clang-cl/debug",
         "AN_NATIVE_ONLY": "ON"
       }
     },
@@ -110,8 +110,8 @@
       "description": "The qualification tools against the engine the linux-release tree builds, installed into its runnable tree.",
       "cacheVariables": {
         "CMAKE_BUILD_TYPE": "Release",
-        "AN_ENGINE_LIBRARY": "${sourceDir}/../../../../bin/clang-cmake/release/libAfterNightEngine.so",
-        "CMAKE_INSTALL_PREFIX": "${sourceDir}/../../../../bin/clang-cmake/release"
+        "AN_ENGINE_LIBRARY": "${sourceDir}/../../../../bin/clang/release/libAfterNightEngine.so",
+        "CMAKE_INSTALL_PREFIX": "${sourceDir}/../../../../bin/clang/release"
       }
     },
     {
@@ -120,8 +120,8 @@
       "description": "The qualification tools against the engine the linux-debug tree builds, installed into its runnable tree.",
       "cacheVariables": {
         "CMAKE_BUILD_TYPE": "Debug",
-        "AN_ENGINE_LIBRARY": "${sourceDir}/../../../../bin/clang-cmake/debug/libAfterNightEngine_d.so",
-        "CMAKE_INSTALL_PREFIX": "${sourceDir}/../../../../bin/clang-cmake/debug"
+        "AN_ENGINE_LIBRARY": "${sourceDir}/../../../../bin/clang/debug/libAfterNightEngine_d.so",
+        "CMAKE_INSTALL_PREFIX": "${sourceDir}/../../../../bin/clang/debug"
       }
     },
     {
@@ -130,8 +130,8 @@
       "description": "The native-only rollback's tools, without either private package, against the engine the linux-release tree builds with AFTERNIGHT_RAWSPEED=OFF; installed into its runnable tree.",
       "cacheVariables": {
         "CMAKE_BUILD_TYPE": "Release",
-        "AN_ENGINE_LIBRARY": "${sourceDir}/../../../../bin/clang-cmake/release/libAfterNightEngine.so",
-        "CMAKE_INSTALL_PREFIX": "${sourceDir}/../../../../bin/clang-cmake/release",
+        "AN_ENGINE_LIBRARY": "${sourceDir}/../../../../bin/clang/release/libAfterNightEngine.so",
+        "CMAKE_INSTALL_PREFIX": "${sourceDir}/../../../../bin/clang/release",
         "AN_NATIVE_ONLY": "ON"
       }
     },
@@ -141,8 +141,8 @@
       "description": "The native-only rollback's tools, without either private package, against the engine the linux-debug tree builds with AFTERNIGHT_RAWSPEED=OFF; installed into its runnable tree.",
       "cacheVariables": {
         "CMAKE_BUILD_TYPE": "Debug",
-        "AN_ENGINE_LIBRARY": "${sourceDir}/../../../../bin/clang-cmake/debug/libAfterNightEngine_d.so",
-        "CMAKE_INSTALL_PREFIX": "${sourceDir}/../../../../bin/clang-cmake/debug",
+        "AN_ENGINE_LIBRARY": "${sourceDir}/../../../../bin/clang/debug/libAfterNightEngine_d.so",
+        "CMAKE_INSTALL_PREFIX": "${sourceDir}/../../../../bin/clang/debug",
         "AN_NATIVE_ONLY": "ON"
       }
     },

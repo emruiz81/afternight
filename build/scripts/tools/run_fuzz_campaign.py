@@ -10,9 +10,9 @@ truth about the four.
 What this does:
 
 1. reads `fuzz_targets.txt`, which is the registry of targets and their budgets;
-2. refuses a registry that names a target the generated projects do not define, or a target the
-   projects define and the registry does not name - a target nobody runs is worse than one that does
-   not exist, because it looks like coverage;
+2. refuses a registry that names a target no configured tree makes, or a target a tree makes and the
+   registry does not name - a target nobody runs is worse than one that does not exist, because it
+   looks like coverage;
 3. runs each target's binary with its budget, its own storage root and its own artifact directory;
    and
 4. reports one line per target and fails when any of them did not come back.
@@ -26,19 +26,20 @@ Usage:
     python build/scripts/tools/run_fuzz_campaign.py [--config release] [--seed 1] [--scale 1.0]
     python build/scripts/tools/run_fuzz_campaign.py --check
     python build/scripts/tools/run_fuzz_campaign.py --dump-corpus <dir>
-    python build/scripts/tools/run_fuzz_campaign.py --libfuzzer --corpus <dir> [--libfuzzer-seconds 900]
-    python build/scripts/tools/run_fuzz_campaign.py --libfuzzer --corpus <dir> --cmake build/cmake/linux-fuzz
+    python build/scripts/tools/run_fuzz_campaign.py --libfuzzer --corpus <dir> --cmake build/cmake/linux-fuzz \
+        [--libfuzzer-seconds 900]
 
-`--check` reads the registry and the generated projects and runs nothing, which is what a build-graph
-check wants. `--scale` multiplies every budget, so a smoke run before a real campaign costs seconds
-rather than minutes; a scaled run says so in its report and is not the campaign.
+`--check` reads the registry and the configured trees and runs nothing, which is what a build-graph check wants.
+`--scale` multiplies every budget, so a smoke run before a real campaign costs seconds rather than minutes; a scaled
+run says so in its report and is not the campaign.
 
-`--cmake <tree>` runs the targets of a configured CMake tree's runnable directory, in its configuration: the standalone
-half an ordinary tree's, the instrumented half the libFuzzer generation's (the linux-fuzz preset), and each refuses the
+The standalone half runs the targets of the ordinary tree's runnable directory, bin/<toolchain>/<configuration>, unless
+`--cmake <tree>` names a configured tree, whose runnable directory and configuration it then runs: the standalone half
+an ordinary tree's, the instrumented half the libFuzzer generation's (the linux-fuzz preset), and each refuses the
 other's tree.
 
-`--libfuzzer` runs the instrumented half, a tree generated with `AFTERNIGHT_FUZZ=1` on Clang: each target
-under libFuzzer over the seeds `--dump-corpus` wrote from an ordinary build, for fifteen minutes unless
+`--libfuzzer` runs the instrumented half, the tree of the linux-fuzz preset, configured with `AFTERNIGHT_FUZZ` on
+Clang and named with `--cmake`: each target under libFuzzer over the seeds `--dump-corpus` wrote from an ordinary build, for fifteen minutes unless
 `--libfuzzer-seconds` says otherwise. Before it runs anything it refuses a target that is not linked with
 libFuzzer and a library of this product beside the targets that carries no coverage counter - a target in
 front of an uninstrumented library mutates blind, keeps a corpus of one byte and reads as clean - and it
@@ -97,16 +98,6 @@ FAILURE_TAIL_LINES = 60
 # How a fuzz target is named: the engine's subjects, and the consumer's - the integration's durable documents and the
 # extension protocol - which the same harness and driver run.
 TARGET_PREFIXES = ('Fuzz_Engine', 'Fuzz_Consumer')
-
-# Where a generator writes the test workspace, and how a project file is named in each. Both front
-# ends are read, because the registry has to agree with whichever tree this host generated; every
-# configured CMake tree is read beside them, through its File API reply.
-GENERATED_TEST_TREES = (
-    (Path('build') / 'vs2026-msvc' / 'tests', '.vcxproj'),
-    (Path('build') / 'vs2026-clang' / 'tests', '.vcxproj'),
-    (Path('build') / 'make-linux' / 'tests', '.make'),
-)
-
 
 class RegistryError(Exception):
     """The registry does not describe a campaign that can be run."""
@@ -170,26 +161,18 @@ def read_registry(path=REGISTRY):
     return targets
 
 
-def generated_targets(repo_root=REPO_ROOT):
-    """Every `Fuzz_Engine*` and `Fuzz_Consumer*` project the generated trees define.
+def configured_targets(repo_root=REPO_ROOT):
+    """Every `Fuzz_Engine*` and `Fuzz_Consumer*` target the configured trees make.
 
-    Whether a tree exists is reported apart from what is in it, because the two mean opposite things:
-    a repository nobody has generated yet has nothing to compare the registry against, and a generated
-    tree with no fuzz project in it is the registry being wrong.
+    Whether a tree exists is reported apart from what is in it, because the two mean opposite things: a checkout nobody
+    has configured has nothing to compare the registry against, and a configured tree with no fuzz target in it is the
+    registry being wrong.
 
     @param repo_root the repository root.
-    @return the names mapped to the trees they were found in, and whether any tree was read at all.
+    @return the names mapped to the trees they were found in, and the trees read.
     """
     found = {}
     trees = []
-    for relative, suffix in GENERATED_TEST_TREES:
-        directory = Path(repo_root) / relative
-        if not directory.is_dir():
-            continue
-        trees.append(str(relative))
-        for entry in sorted(directory.iterdir()):
-            if entry.is_file() and entry.name.endswith(suffix) and entry.name.startswith(TARGET_PREFIXES):
-                found.setdefault(entry.name[: -len(suffix)], []).append(str(relative))
     for relative, names in build_graph.cmake_tree_targets(str(repo_root)):
         trees.append(relative)
         for name in sorted(names):
@@ -199,7 +182,7 @@ def generated_targets(repo_root=REPO_ROOT):
 
 
 def check(repo_root=REPO_ROOT, path=REGISTRY, stream=sys.stdout):
-    """Whether the registry and the generated projects describe the same set of targets.
+    """Whether the registry and the configured trees describe the same set of targets.
 
     @param repo_root the repository root.
     @param path the registry file.
@@ -213,16 +196,16 @@ def check(repo_root=REPO_ROOT, path=REGISTRY, stream=sys.stdout):
         return 1
 
     registered = {target.name for target in targets}
-    generated, trees = generated_targets(repo_root)
+    made, trees = configured_targets(repo_root)
     problems = []
     if not trees:
-        print('no generated test workspace was found; the registry alone was checked', file=stream)
+        print('no configured tree was found; the registry alone was checked', file=stream)
     else:
-        print('generated trees read: %s' % ', '.join(trees), file=stream)
-        for name in sorted(registered - set(generated)):
-            problems.append('%s is registered but no generated project defines it' % name)
-        for name in sorted(set(generated) - registered):
-            problems.append('%s is generated but the registry does not run it' % name)
+        print('trees read: %s' % ', '.join(trees), file=stream)
+        for name in sorted(registered - set(made)):
+            problems.append('%s is registered but no configured tree makes it' % name)
+        for name in sorted(set(made) - registered):
+            problems.append('%s is made but the registry does not run it' % name)
 
     for problem in problems:
         print(problem, file=stream)
@@ -232,7 +215,7 @@ def check(repo_root=REPO_ROOT, path=REGISTRY, stream=sys.stdout):
 
 
 def binary_directory(repo_root, config):
-    """Where the built targets are.
+    """Where the ordinary tree's targets are: its runnable directory, bin/<toolchain>/<configuration>.
 
     @param repo_root the repository root.
     @param config `release` or `debug`.
@@ -348,15 +331,15 @@ def libfuzzer_build_problems(targets, directory, config, corpus):
         data = library.read_bytes()
         missing = [marker.decode('ascii') for marker in COVERAGE_MARKERS if marker not in data]
         if missing:
-            problems.append('%s carries no coverage instrumentation (no %s in it); regenerate with AFTERNIGHT_FUZZ=1 '
-                            'and rebuild it' % (library.name, ', '.join(missing)))
+            problems.append('%s carries no coverage instrumentation (no %s in it); build it with the linux-fuzz '
+                            'preset' % (library.name, ', '.join(missing)))
     for target in targets:
         executable = binary_path(directory, target.name, config)
         if not executable.is_file():
             problems.append('%s is missing: %s' % (target.name, executable))
         elif LIBFUZZER_ENTRY not in executable.read_bytes():
-            problems.append('%s is not linked with libFuzzer (no %s in it); regenerate with AFTERNIGHT_FUZZ=1 and '
-                            'rebuild it' % (target.name, LIBFUZZER_ENTRY.decode('ascii')))
+            problems.append('%s is not linked with libFuzzer (no %s in it); build it with the linux-fuzz preset'
+                            % (target.name, LIBFUZZER_ENTRY.decode('ascii')))
         seeds = Path(corpus) / target.name
         if not seeds.is_dir() or not any(seeds.iterdir()):
             problems.append('no seeds for %s under %s; write them from an ordinary build with --dump-corpus'
@@ -490,16 +473,16 @@ def main(argv=None, stream=sys.stdout):
     parser.add_argument('--dump-corpus', default=None,
                         help='write every target\'s seeds under this directory and run nothing')
     parser.add_argument('--check', action='store_true',
-                        help='read the registry and the generated projects, and run nothing')
+                        help='read the registry and the configured trees, and run nothing')
     parser.add_argument('--libfuzzer', action='store_true',
-                        help='run the instrumented half: every target under libFuzzer, in a tree generated with '
-                             'AFTERNIGHT_FUZZ=1')
+                        help='run the instrumented half: every target under libFuzzer, in the libFuzzer '
+                             'generation\'s tree, which --cmake names')
     parser.add_argument('--corpus', default=None,
                         help='with --libfuzzer, the directory --dump-corpus wrote the seeds into')
     parser.add_argument('--libfuzzer-seconds', type=int, default=LIBFUZZER_SECONDS,
                         help='with --libfuzzer, each target\'s wall-clock budget (default: fifteen minutes)')
     parser.add_argument('--cmake', default=None,
-                        help='run a configured CMake tree, build/cmake/<preset>: its runnable directory\'s targets')
+                        help='run a configured tree, build/cmake/<preset>: its runnable directory\'s targets')
     args = parser.parse_args(argv)
 
     if args.check:
@@ -520,6 +503,10 @@ def main(argv=None, stream=sys.stdout):
         targets = [target for target in targets if target.name in wanted]
 
     tree = None
+    if args.libfuzzer and not args.cmake:
+        print('--libfuzzer runs the libFuzzer generation\'s tree; name it with --cmake build/cmake/linux-fuzz',
+              file=stream)
+        return 2
     if args.cmake:
         try:
             tree = build_graph.cmake_runnable_tree(args.cmake, args.repo_root)

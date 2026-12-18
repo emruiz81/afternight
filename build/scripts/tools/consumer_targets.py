@@ -1,19 +1,18 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-or-later
 # SPDX-FileCopyrightText: 2026 Ezequiel Ruiz
-"""Hold every generated target to the registry that says which engine it reaches, whether it is built, and why.
+"""Hold every target the build makes to the registry that says which engine it reaches, whether it is built, and why.
 
 Which targets are built, which of them reach the engine and which must not, what each may compile, and what ships,
-are facts the generator, the build scripts, the packagers and every check have to agree on. They are stated per
-target in `build/scripts/tools/consumer_targets.txt`, and this tool holds the tree to it.
+are facts the build, the packagers and every check have to agree on. They are stated per target in
+`build/scripts/tools/consumer_targets.txt`, and this tool holds every configured tree to it.
 
-Three registries, all hand-written, none generated:
+Three registries, all hand-written:
 
-- `consumer_targets.txt` - one record per generated target: its workspace, kind and output name; its engine
-  class (`none`, or `engine` when its link closure holds the engine); its state (`active` or `opt-in`); the registry
-  targets it links; the source roots it compiles and includes from, or the name of an explicit source list; for a
-  test, the fixture it builds its inputs through; whether the numbered runners expect it; and the package profiles
-  that ship it.
+- `consumer_targets.txt` - one record per target: its workspace, kind and output name; its engine class (`none`, or
+  `engine` when its link closure holds the engine); its state (`active` or `opt-in`); the registry targets it links;
+  the source roots it compiles and includes from, or the name of an explicit source list; for a test, the fixture it
+  builds its inputs through; whether CTest labels it a product suite; and the package profiles that ship it.
 - `isolated_sources.txt` - the explicit source list of an isolated test executable: every translation unit, every
   first-party header the units reach, every stub standing in for a production unit with the reason it is there,
   every include directory, and every third-party library it links that is not a registry target. No pattern, no
@@ -21,29 +20,27 @@ Three registries, all hand-written, none generated:
 - `package_profiles.txt` - what each package profile is, which one is active, which one the real packagers
   produce, and the payload that is no target's output.
 
-**What `check` holds**, from a checkout, the first generated tree newer than the Premake definitions and every
-configured CMake tree newer than the inputs of its configure:
+**What `check` holds**, from a checkout and every configured tree (`build/cmake/<preset>`) newer than the inputs of its
+configure:
 
 - The registry reads: known fields, valid values, every target once, every dependency declared, and exactly one
   active profile and one the packagers produce.
 - The classes agree: a `none` target reaches no engine through its dependencies and an `engine` one reaches it, and a
   fixture matches its target's class.
-- Both runners expect exactly the active suites the registry says they run, and in a CMake tree CTest runs every
-  suite it builds - each through the launcher, beside its binary, with the runners' environment, labelled `product`
-  when its record gives it to the runners and `engine` otherwise - every suite the registry gives the runners among
-  them, and no test of a suite without a record.
+- CTest runs every suite a tree builds - each through the launcher, beside its binary, with the launcher's
+  environment, labelled `product` when its record says so and `engine` otherwise - every product suite of the registry
+  among them, and no test of a suite without a record.
 - Every source list names files that exist, no pattern, each translation unit once, a reason for every stub, every
-  first-party file its units reach, and only external libraries the isolated factory knows how to link; and a list
-  of class `none` reaches no header of the engine.
-- The generated tree agrees: every project is declared and every active target generated; kind, output and
-  first-party links match; no `none` target includes a directory, compiles a source or links the library of the
-  engine, nor do its sources reach a header of it, even through a relative include; an isolated target compiles
-  exactly its directories; and every other target compiles and includes only under the roots it and its
-  dependencies declare. A CMake tree is held to every active record but those its configure lists as pending, made by
-  no CMake definition yet.
+  first-party file its units reach, and only external libraries an isolated suite knows how to link; and a list of
+  class `none` reaches no header of the engine.
+- The tree agrees: every target is declared and every active one made; kind, output and first-party links match; no
+  `none` target includes a directory, compiles a source or links the library of the engine, nor do its sources reach
+  a header of it, even through a relative include; an isolated target compiles exactly its directories; and every
+  other target compiles and includes only under the roots it and its dependencies declare. A tree is held to every
+  active record but those its configure lists as pending, made by no definition yet.
 
-`order` prints the active targets of a workspace in build order, `suites` the suites the runners expect, and
-`manifest` a digest of the sources a build is made from, so a measurement can name what it measured: the SHA-256 of
+`order` prints the active targets of a workspace in build order, `suites` the product's suites, and `manifest` a
+digest of the sources a build is made from, so a measurement can name what it measured: the SHA-256 of
 `<blob> <path>` lines, sorted by path, over the roots of every active target and the build definitions, at a
 revision.
 
@@ -79,7 +76,6 @@ REPO_ROOT = pathlib.Path(__file__).resolve().parents[3]
 REGISTRY = 'build/scripts/tools/consumer_targets.txt'
 SOURCE_LISTS = 'build/scripts/tools/isolated_sources.txt'
 PROFILES = 'build/scripts/tools/package_profiles.txt'
-RUNNERS = ('build/scripts/linux/run_tests.sh', 'build/scripts/msvc/run_tests.bat')
 # What CTest starts every suite through (cmake/AfterNightTesting.cmake), and the environment it gives each.
 SUITE_LAUNCHER = 'build/scripts/tools/run_suite.py'
 SUITE_ENVIRONMENT = 'AFTERNIGHT_TEST_REQUIRE_EXTENSION_HOST=1'
@@ -88,7 +84,7 @@ SUITE_ENVIRONMENT = 'AFTERNIGHT_TEST_REQUIRE_EXTENSION_HOST=1'
 NOT_SUITES = ('stale-scratch',)
 NOT_SUITE_LABELS = ('checks', 'tools', 'format')
 # The inputs every build reads besides the sources of its targets, so every manifest covers them.
-BUILD_DEFINITIONS = ('build/premake', 'build/scripts/tools', 'python')
+BUILD_DEFINITIONS = ('CMakeLists.txt', 'CMakePresets.json', 'cmake', 'build/scripts/tools', 'python')
 
 NONE = '-'
 WORKSPACES = ('main', 'tests')
@@ -110,7 +106,7 @@ ENGINES = {
 ENGINE_TREES = {
     'engine': 'src/AfterNightEngine',
 }
-# The directories the isolated factory adds for a class, beside what its list names.
+# The directories an isolated suite is given for its class, beside what its list names.
 CLASS_INCLUDES = {
     'none': (),
     'engine': ('src/AfterNightEngine/include',),
@@ -129,17 +125,16 @@ PROFILE_FIELDS = {'title', 'form', 'active', 'packagers', 'ship-windows', 'ship-
                   'keep-out-linux', 'separate-linux', 'note'}
 PROFILE_REQUIRED = ('title', 'form')
 SOURCE_KINDS = ('unit', 'header', 'stub', 'include', 'define', 'link', 'external', 'qt')
-# The third-party libraries a source list's `external` entry may name: those the isolated factory in
-# build/premake/afternight-test-pm5.lua knows the include directory, macros and link line of; oneTBB adds a link line
-# on Linux only, because MSVC links it through its own header; libsodium and zstd sign and compress the extension
-# repository assets the extension manager's cases build.
+# The third-party libraries a source list's `external` entry may name: those an isolated suite
+# (cmake/AfterNightRegistry.cmake's an_isolated_suite) knows the imported target of; libsodium and zstd sign and
+# compress the extension repository assets the extension manager's cases build.
 KNOWN_EXTERNALS = ('kddockwidgets', 'python', 'sodium', 'tbb', 'zstd')
-# Every test the factory generates is compiled with this defined, as every suite of the test workspace is.
+# Every isolated suite is compiled with this defined, as every suite is.
 FACTORY_DEFINES = ('AFTERNIGHT_TESTS',)
 PLATFORMS = ('linux', 'windows')
 COMPILED_SUFFIXES = ('.cpp', '.c', '.cc')
-# The fuzz harness's standalone driver, which supplies `main` where libFuzzer does not; the generator leaves it out of
-# a libFuzzer generation (build/premake/afternight-test-pm5.lua).
+# The fuzz harness's standalone driver, which supplies `main` where libFuzzer does not; the libFuzzer tree links
+# libFuzzer's in its place (cmake/AfterNightSanitizers.cmake).
 FUZZ_DRIVER = 'src/AfterNightTests/FuzzEngine/FuzzDriver.cpp'
 
 
@@ -361,7 +356,7 @@ def _parse_sources(text: str, problems: list[str]) -> dict[str, SourceList]:
                     links.append(path)
                 elif field == 'external':
                     if path not in KNOWN_EXTERNALS:
-                        problems.append(f'{where} links the external library {path!r}, which the isolated factory '
+                        problems.append(f'{where} links the external library {path!r}, which an isolated suite '
                                         f'does not know; it knows {", ".join(KNOWN_EXTERNALS)}')
                     externals.append(path)
                 else:
@@ -462,12 +457,12 @@ def registry_findings(registry: Registry, repo_root: pathlib.Path) -> list[str]:
         if entry.fixture == 'engine' and entry.engine_class == 'none':
             problems.append(f'{entry.name} builds its fixtures through an engine and is class none')
         if entry.runner == 'product' and not entry.is_test:
-            problems.append(f'{entry.name} is expected by the runners and is not a test')
+            problems.append(f'{entry.name} is a product suite and is not a test')
         if entry.source_list is not None and entry.source_list not in registry.sources:
             problems.append(f'{entry.name} compiles the source list {entry.source_list}, which '
                             f'{SOURCE_LISTS} does not declare')
         elif entry.source_list is not None:
-            # A library the list links is one the generated project links, so the record has to say so too.
+            # A library the list links is one the target links, so the record has to say so too.
             for library in registry.sources[entry.source_list].links:
                 if library not in targets:
                     problems.append(f'{entry.name}: the source list links {library}, which the registry does not '
@@ -516,35 +511,9 @@ def registry_findings(registry: Registry, repo_root: pathlib.Path) -> list[str]:
 
 
 def runner_suites(registry: Registry) -> list[str]:
-    """The suites the numbered runners expect: the active tests the registry says they run."""
+    """The product's suites: the active tests the registry gives the product label."""
     return sorted(name for name, entry in registry.targets.items()
                   if entry.runner == 'product' and entry.state == 'active')
-
-
-def _runner_list(relative: str, text: str) -> list[str] | None:
-    if relative.endswith('.sh'):
-        match = re.search(r'expected_tests=\((.*?)\)', text, re.DOTALL)
-        return match.group(1).split() if match else None
-    match = re.search(r'set "TEST_NAMES=([^"]*)"', text)
-    return match.group(1).split() if match else None
-
-
-def runner_findings(registry: Registry, repo_root: pathlib.Path) -> list[str]:
-    expected = set(runner_suites(registry))
-    problems = []
-    for relative in RUNNERS:
-        name = pathlib.PurePosixPath(relative).name
-        path = pathlib.Path(repo_root) / relative
-        listed = _runner_list(relative, path.read_bytes().decode('utf-8')) if path.is_file() else None
-        if listed is None:
-            problems.append(f'{relative} states no list of the suites it expects')
-            continue
-        for suite in sorted(expected - set(listed)):
-            problems.append(f'{name} does not expect {suite}, which the registry says the runners run')
-        for suite in sorted(set(listed) - expected):
-            state = registry.targets[suite].state if suite in registry.targets else 'not declared'
-            problems.append(f'{name} expects {suite}, which is {state} or not a runner suite in the registry')
-    return problems
 
 
 def list_tests(build_directory: str, ctest: str | None) -> dict:
@@ -565,11 +534,11 @@ def _same_path(first: str, second: str) -> bool:
 
 
 def ctest_findings(registry: Registry, label: str, workspaces, listing: dict) -> list[str]:
-    """The runner rule in a CMake tree: what CTest runs is every suite the tree builds, as the runners ran it.
+    """The runner rule: what CTest runs is every suite the tree builds, through the launcher.
 
     Every `Test_*` program the tree builds is one test of its name, started through the launcher, which runs the
-    program's own binary in the program's own directory with the runners' environment; its labels name `product` when
-    its record gives it to the runners and `engine` otherwise; and CTest runs no suite the registry does not declare.
+    program's own binary in the program's own directory with the suites' environment; its labels name `product` when
+    its record does and `engine` otherwise; and CTest runs no suite the registry does not declare.
     The stale-scratch sweep and the tests labelled `checks`, `tools` or `format` run no suite.
     """
     problems = []
@@ -588,12 +557,12 @@ def ctest_findings(registry: Registry, label: str, workspaces, listing: dict) ->
         tests[test.get('name')] = (test, properties, labels)
     for name in sorted(set(built) - set(tests)):
         problems.append(f'{label}: {name} is built and CTest runs no test of it')
-    # What the runners were given to run, CTest runs: a suite the registry gives them is a test of the tree unless the
-    # configure names its record as one no definition makes yet.
+    # A product suite of the registry is a test of the tree unless the configure names its record as one no definition
+    # makes yet.
     pending = {name for workspace in workspaces for name in getattr(workspace, 'pending', ())}
     for name in runner_suites(registry):
         if name not in tests and name not in built and name not in pending:
-            problems.append(f'{label}: {name} is a suite the registry gives the runners, and CTest runs no test of it')
+            problems.append(f'{label}: {name} is a product suite of the registry, and CTest runs no test of it')
     for name in sorted(tests):
         test, properties, labels = tests[name]
         entry = registry.targets.get(name)
@@ -802,11 +771,7 @@ def source_list_findings(registry: Registry, repo_root: pathlib.Path) -> list[st
     return problems
 
 
-# ---- The generated tree.
-
-def _tree_platform(label: str) -> str:
-    return 'linux' if label.startswith('make') else 'windows'
-
+# ---- The configured trees.
 
 def _repository_path(repo_root: pathlib.Path, base: str, entry: str) -> str | None:
     entry = entry.strip().strip('"')
@@ -819,23 +784,9 @@ def _repository_path(repo_root: pathlib.Path, base: str, entry: str) -> str | No
     return pathlib.PurePath(relative).as_posix()
 
 
-def current_tree(repo_root: pathlib.Path):
-    """(label, [main, tests workspaces]) of the first tree newer than the Premake definitions, or None."""
-    definitions = newest_definition_mtime(repo_root)
-    for label, relative, kind in build_graph.GENERATED_TREES:
-        workspaces = build_graph.load_tree(str(repo_root), label, relative, kind)
-        if not workspaces or not any(workspace.targets for workspace in workspaces):
-            continue
-        directory = os.path.join(str(repo_root), relative)
-        if definitions > build_graph.generation_mtime(directory, workspaces):
-            continue
-        return label, workspaces
-    return None
-
-
 def current_cmake_trees(repo_root: pathlib.Path, registry: Registry | None = None):
-    """[(label, [main, tests workspaces], reply)] of every configured CMake tree newer than its configure's inputs, and
-    the problems of those that cannot be read."""
+    """[(label, [main, tests workspaces], reply)] of every configured tree newer than its configure's inputs, and the
+    problems of those that cannot be read."""
     trees = []
     problems = []
     for label, directory in build_graph.cmake_tree_directories(str(repo_root)):
@@ -849,16 +800,6 @@ def current_cmake_trees(repo_root: pathlib.Path, registry: Registry | None = Non
             continue
         trees.append((label, workspaces, reply))
     return trees, problems
-
-
-def newest_definition_mtime(repo_root: pathlib.Path) -> float:
-    """The Premake definitions and the registries they read: a tree older than any of them is stale."""
-    newest = build_graph.newest_definition_mtime(str(repo_root))
-    for relative in (REGISTRY, SOURCE_LISTS):
-        path = pathlib.Path(repo_root) / relative
-        if path.is_file():
-            newest = max(newest, path.stat().st_mtime)
-    return newest
 
 
 def _workspace_name(label: str) -> str:
@@ -875,11 +816,6 @@ def _generated_kind(target) -> str:
     return 'executable'
 
 
-# The suffix a sanitizer generation gives a static library (afternight-common.lua's applyEngineSanitizer), so that a tree
-# switched back to an ordinary generation cannot link an instrumented one; the library is still its target's.
-_INSTRUMENTED_SUFFIX = re.compile(r'-sanitize-(?:address|thread|fuzzer)$', re.IGNORECASE)
-
-
 def _output_stem(output: str) -> str:
     stem = re.split(r'[\\/]', output)[-1]
     for suffix in ('.so', '.a', '.dll', '.lib', '.exe'):
@@ -887,11 +823,11 @@ def _output_stem(output: str) -> str:
             stem = stem[:-len(suffix)]
     if stem.startswith('lib'):
         stem = stem[3:]
-    return _INSTRUMENTED_SUFFIX.sub('', stem)
+    return stem
 
 
-def _linked_targets(registry: Registry, generated) -> set[str]:
-    """The registry targets whose library a generated project names on its link line, by output name."""
+def _linked_targets(registry: Registry, target) -> set[str]:
+    """The registry targets whose library a target names on its link line, by output name."""
     by_output: dict[str, str] = {}
     for name, entry in registry.targets.items():
         if entry.kind in ('shared', 'static'):
@@ -899,7 +835,7 @@ def _linked_targets(registry: Registry, generated) -> set[str]:
                 by_output[spelled.lower()] = name
                 by_output[_output_stem(spelled).lower()] = name
     linked = set()
-    for link in generated.links:
+    for link in target.links:
         text = link.strip()
         if text.startswith('-l'):
             text = text[2:]
@@ -907,7 +843,6 @@ def _linked_targets(registry: Registry, generated) -> set[str]:
         for suffix in ('.lib', '.a', '.so'):
             if text.lower().endswith(suffix):
                 text = text[:-len(suffix)]
-        text = _INSTRUMENTED_SUFFIX.sub('', text)
         candidates = [text, text[3:] if text.startswith('lib') else text]
         for candidate in candidates:
             if candidate.lower() in by_output:
@@ -916,11 +851,11 @@ def _linked_targets(registry: Registry, generated) -> set[str]:
     return linked
 
 
-def generated_findings(registry: Registry, label: str, workspaces, repo_root: pathlib.Path) -> list[str]:
+def tree_findings(registry: Registry, label: str, workspaces, repo_root: pathlib.Path) -> list[str]:
     problems = []
     platform = next((workspace.platform for workspace in workspaces if getattr(workspace, 'platform', None)),
-                    None) or _tree_platform(label)
-    # The records a CMake tree's configure names as made by no CMake definition yet.
+                    None) or 'windows'
+    # The records a tree's configure names as made by no definition yet.
     pending = {name for workspace in workspaces for name in getattr(workspace, 'pending', ())}
     generated: dict[str, tuple[str, object]] = {}
     for workspace in workspaces:
@@ -933,15 +868,15 @@ def generated_findings(registry: Registry, label: str, workspaces, repo_root: pa
         workspace, target = generated[name]
         entry = registry.targets.get(name)
         if entry is None:
-            problems.append(f'{label}: {name} is generated and consumer_targets.txt does not declare it')
+            problems.append(f'{label}: {name} is made and consumer_targets.txt does not declare it')
             continue
         if entry.workspace != workspace:
-            problems.append(f'{label}: {name} is generated in the {workspace} workspace and declared in '
+            problems.append(f'{label}: {name} is made in the {workspace} workspace and declared in '
                             f'{entry.workspace}')
     for name, entry in sorted(registry.targets.items()):
         if (entry.state == 'active' and name not in generated and entry.workspace in present_workspaces
                 and name not in pending):
-            problems.append(f'{label}: {name} is active and not generated')
+            problems.append(f'{label}: {name} is active and not made')
 
     # What each project links of the registry's targets, and what that reaches in this tree. A platform may leave a
     # library to the one that uses it - the engine's import library carries the codecs it links on Windows, where its
@@ -968,7 +903,7 @@ def generated_findings(registry: Registry, label: str, workspaces, repo_root: pa
         kind = _generated_kind(target)
         declared = 'executable' if entry.kind in ('console', 'windowed') else entry.kind
         if kind != declared:
-            problems.append(f'{label}: {name} is declared {entry.kind} and generated as '
+            problems.append(f'{label}: {name} is declared {entry.kind} and made as '
                             f'{"an executable" if kind == "executable" else "a " + kind + " library"}')
         stems = {_output_stem(output) for output in target.outputs}
         expected = {_output_stem(entry.output), _output_stem(entry.debug_output)}
@@ -989,8 +924,8 @@ def generated_findings(registry: Registry, label: str, workspaces, repo_root: pa
         includes = [path for path in (_repository_path(repo_root, base, directory)
                                       for directory in target.include_dirs) if path]
         sources = [path for path in (_repository_path(repo_root, base, source) for source in target.sources) if path]
-        # What a build writes and then compiles - Premake's objects directory, a CMake tree's - is no source of it.
-        sources = [path for path in sources if not path.startswith(('obj/', 'build/'))]
+        # What a build writes and then compiles - in a tree's own directory - is no source of it.
+        sources = [path for path in sources if not path.startswith('build/')]
         # What a class excludes, read directly.
         if name not in ENGINES.values():
             carriers = [(name, includes, sources)]
@@ -1137,18 +1072,13 @@ def check(repo_root: pathlib.Path, list_tests=None) -> list[str]:
     list_tests = list_tests or globals()['list_tests']
     registry = read_registry(repo_root)
     problems = registry_findings(registry, repo_root)
-    problems.extend(runner_findings(registry, repo_root))
     problems.extend(source_list_findings(registry, repo_root))
-    tree = current_tree(repo_root)
     cmake_trees, unreadable = current_cmake_trees(repo_root, registry)
     problems.extend(unreadable)
-    if tree is None and not cmake_trees and not unreadable:
-        problems.append('no current generated project tree; generate projects first (01-create_project_files) or '
-                        'configure a CMake preset')
-    if tree is not None:
-        problems.extend(generated_findings(registry, tree[0], tree[1], repo_root))
+    if not cmake_trees and not unreadable:
+        problems.append('no current configured tree; configure one first (cmake --preset <preset>)')
     for label, workspaces, reply in cmake_trees:
-        problems.extend(generated_findings(registry, label, workspaces, repo_root))
+        problems.extend(tree_findings(registry, label, workspaces, repo_root))
         try:
             listing = list_tests(reply.build_directory, reply.ctest)
         except (OSError, RuntimeError, ValueError) as error:
@@ -1176,9 +1106,7 @@ def main(argv=None) -> int:
             return 1
         registry = read_registry(repo_root)
         states = collections.Counter(entry.state for entry in registry.targets.values())
-        tree = current_tree(repo_root)
-        labels = ([tree[0]] if tree is not None else []) + [label for label, _workspaces, _reply in
-                                                           current_cmake_trees(repo_root, registry)[0]]
+        labels = [label for label, _workspaces, _reply in current_cmake_trees(repo_root, registry)[0]]
         print(f'the target registry holds: {len(registry.targets)} targets '
               f'({", ".join(f"{count} {state}" for state, count in sorted(states.items()))}), '
               f'{len(registry.sources)} source lists and {len(registry.profiles)} package profiles, against '
