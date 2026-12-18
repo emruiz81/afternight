@@ -81,6 +81,8 @@ temp_images/
 *.bin
 *.log
 *.AppImage
+# The runtime appimagetool writes at the head of the AppImage, which the bootstrap keeps beside it.
+/installer/appimage-runtime-x86_64
 *.layout
 *.depend
 **/Debug

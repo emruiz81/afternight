@@ -62,6 +62,11 @@ for the bundled Python, both extension hosts, the bundled extensions and the cra
 into `usr/bin` beside a sweep into `usr/lib` runs, and can provision no extension environment, start no host and report
 no crash.
 
+The AppImage starts with a runtime appimagetool writes at its head - the first code that runs on a user's machine - and
+appimagetool handed none downloads the newest of the day and checks nothing. So the Linux packager is held to hand it
+one with --runtime-file: the runtime build/scripts/tools/bootstrap.py --tools keeps beside the tool, at the release
+build/versions.json pins.
+
 The check does not grep for a pattern. It reconstructs the payload rule from each packager and
 runs candidate file names through it, so an exclusion that is present but does not actually match
 the file it was written for still fails. It also runs the *product's* own binaries through the
@@ -387,6 +392,28 @@ def linux_cli_launcher_problems(text):
     return problems
 
 
+# How the Linux packager runs appimagetool: a command that starts the tool the build hands it, after any variables it
+# sets for that command alone (ARCH=x86_64), and the runtime it hands it.
+_APPIMAGETOOL_RUN = re.compile(r'^\s*(?:[A-Za-z_][A-Za-z0-9_]*=\S*\s+)*"\$\{?APPIMAGE_TOOL\}?"(?P<arguments>.*)$')
+_RUNTIME_FILE = re.compile(r'(?:^|\s)--runtime-file(?:=|\s+)\S')
+
+
+def linux_appimage_runtime_problems(text):
+    """appimagetool writes a runtime at the head of the AppImage and, handed none, downloads the newest of the day from
+    the runtime's continuous release and checks nothing, so every run of it hands it one with --runtime-file: the
+    runtime the bootstrap keeps beside the tool at the release build/versions.json pins."""
+    label = os.path.basename(LINUX_PACKAGER)
+    lines = text.splitlines()
+    if not any(line.strip().startswith('rsync') for line in lines):
+        return []
+    runs = [match.group('arguments') for match in map(_APPIMAGETOOL_RUN.match, lines) if match]
+    if not runs:
+        return ['%s: runs no appimagetool ("$APPIMAGE_TOOL"), so no AppImage it makes is held to the pinned runtime'
+                % label]
+    return ['%s: runs appimagetool without --runtime-file, so appimagetool puts the newest runtime of the day in the '
+            'AppImage and checks nothing' % label for arguments in runs if not _RUNTIME_FILE.search(arguments)]
+
+
 def check_rule(label, rule, must_not_ship, must_ship, must_ship_paths=()):
     """Hold one packager rule to the lists. An entry is a file at the payload's root or, with a slash in it, a path below
     the root, judged where it lies."""
@@ -629,6 +656,7 @@ def main(argv=None, stream=None):
             text = handle.read()
         problems.extend(linux_application_problems(text, separate))
         problems.extend(linux_cli_launcher_problems(text))
+        problems.extend(linux_appimage_runtime_problems(text))
     problems.extend(desktop_entry_problems(options.repo_root))
 
     out.write('inspected packagers: %s, against the %s profile\n'

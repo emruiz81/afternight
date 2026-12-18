@@ -161,7 +161,7 @@ jobs:
           fail-on-cache-miss: true
 
       # CMake, Ninja, the compilers and clang-format at the versions the repository needs; clang-format, clang-tidy,
-      # Doxygen and the pinned appimagetool are installed where they are missing.
+      # Doxygen and the pinned appimagetool and AppImage runtime are installed where they are missing.
       - name: Check the toolchain
         run: python3 build/scripts/tools/bootstrap.py --tools
 
@@ -263,8 +263,8 @@ jobs:
           name: ${{ inputs.docs_artifact_name }}
           path: docs/user-guide/site
 
-      # The installers target checks the payload, then makes the AppImage with the appimagetool the bootstrap pinned,
-      # handing the packager the version and the tree.
+      # The installers target checks the payload, then makes the AppImage with the appimagetool and the runtime the
+      # bootstrap pinned, handing the packager the version and the tree.
       - name: Build AppImage
         if: ${{ inputs.build_installer }}
         run: cmake --build --preset ci-linux-installers

@@ -29,6 +29,10 @@ STUDIO = os.path.join('C:', os.sep, 'VS')
 PINNED_APPIMAGETOOL = json.loads((REPO_ROOT / bootstrap.VERSIONS).read_text(encoding='utf-8'))['appimagetool']['sha256']
 # The appimagetool a packager of before the pin downloaded as the newest of its day, which a checkout may still hold.
 UNPINNED_APPIMAGETOOL = 'b90f4a8b18967545fda78a445b27680a1642f1ef9488ced28b65398f2be7add2'
+PINNED_APPIMAGE_RUNTIME = json.loads((REPO_ROOT / bootstrap.VERSIONS).read_text(encoding='utf-8'))['appimage-runtime'][
+    'sha256']
+# The runtime appimagetool downloads when handed none: the continuous build of its day, here the one of 2026-10-19.
+UNPINNED_APPIMAGE_RUNTIME = '617aa77314d57c8b8e4fae9c3f0b35af7b30d5529cb69e98f64f92510ed98a46'
 
 
 class FakeHost(bootstrap.Host):
@@ -107,9 +111,12 @@ def complete_linux_host(root, **changes):
     programs = {name: '/usr/bin/' + name for name in ('clang', 'clang++', 'clang-format-22', 'clang-tidy-22',
                                                        'doxygen', 'cmake', 'ninja')}
     appimagetool = os.path.join(root, 'installer', 'appimagetool-x86_64.AppImage')
+    runtime = os.path.join(root, 'installer', 'appimage-runtime-x86_64')
     files = list(bootstrap.RAW_COMPILERS) + [os.path.join(root, 'vcpkg', 'scripts', 'buildsystems', 'vcpkg.cmake'),
-                                             appimagetool]
-    arguments = dict(files=files, programs=programs, root=root, digests={appimagetool: PINNED_APPIMAGETOOL},
+                                             appimagetool, runtime]
+    digests = {appimagetool: PINNED_APPIMAGETOOL, runtime: PINNED_APPIMAGE_RUNTIME}
+    digests.update(changes.pop('digests', {}))
+    arguments = dict(files=files, programs=programs, root=root, digests=digests,
                      outputs={'cmake': 'cmake version 4.5.1\n', 'ninja': '1.13.2\n',
                               'clang-format': 'Ubuntu clang-format version 22.1.0\n', 'doxygen': '1.14.0\n'})
     arguments.update(changes)
@@ -287,6 +294,23 @@ class LinuxStepTests(BootstrapCase):
                       output)
         self.assertNotIn('download appimagetool', self.dry_run(complete_linux_host(self.root), '--tools')[1])
 
+    def test_the_appimage_runtime_is_held_to_its_pinned_release(self):
+        """appimagetool writes a runtime at the head of every AppImage and, handed none, downloads the newest of the day
+        and checks nothing; the packager hands it the pinned one, which the bootstrap keeps beside the tool."""
+        runtime = os.path.join(self.root, 'installer', 'appimage-runtime-x86_64')
+        pinned = self.versions['appimage-runtime']
+        url = pinned['url'].format(version=pinned['version'])
+        downloaded = 'download AppImage runtime %s from %s, check its SHA-256 is %s, and keep it as %s' % (
+            pinned['version'], url, pinned['sha256'], runtime)
+        host = complete_linux_host(self.root)
+        host.files.discard(os.path.normcase(os.path.normpath(runtime)))
+        self.assertIn(downloaded, self.dry_run(host, '--tools')[1])
+        host = complete_linux_host(self.root, digests={runtime: UNPINNED_APPIMAGE_RUNTIME})
+        output = self.dry_run(host, '--tools')[1]
+        self.assertIn('replace the AppImage runtime at %s, whose SHA-256 is %s: %s'
+                      % (runtime, UNPINNED_APPIMAGE_RUNTIME, downloaded), output)
+        self.assertNotIn('download AppImage runtime', self.dry_run(complete_linux_host(self.root), '--tools')[1])
+
 
 class DigestTests(BootstrapCase):
     def test_a_download_whose_digest_differs_is_refused_and_nothing_is_kept(self):
@@ -349,6 +373,15 @@ class ToolTests(BootstrapCase):
         self.assertEqual(len(problems), 1, problems)
         self.assertIn('%s is not appimagetool %s' % (tool, self.versions['appimagetool']['version']), problems[0])
         self.assertIn(UNPINNED_APPIMAGETOOL, problems[0])
+        self.assertIn('--tools replaces it', problems[0])
+
+    def test_an_appimage_runtime_other_than_the_pinned_one_is_reported(self):
+        runtime = os.path.join(self.root, 'installer', 'appimage-runtime-x86_64')
+        problems = self.findings(complete_linux_host(self.root, digests={runtime: UNPINNED_APPIMAGE_RUNTIME}))[0]
+        self.assertEqual(len(problems), 1, problems)
+        self.assertIn('%s is not AppImage runtime %s' % (runtime, self.versions['appimage-runtime']['version']),
+                      problems[0])
+        self.assertIn(UNPINNED_APPIMAGE_RUNTIME, problems[0])
         self.assertIn('--tools replaces it', problems[0])
 
     def test_a_missing_clang_cl_is_reported(self):

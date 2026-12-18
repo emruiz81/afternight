@@ -604,7 +604,7 @@ Debug symbols (`.debug` on Linux, `.pdb` on Windows) must match the exact binary
 
 - The target `installers` of a Release tree packages its runnable directory with the version the product states: `cmake --workflow --preset clang-cl-release-installers` (or `linux-release-installers`) configures, builds, tests and packages; build the user guide first with `python build/scripts/tools/build_user_guide.py`. Local/manual builds bundle `docs/user-guide/site/` when it exists; a release configures with `-DAFTERNIGHT_REQUIRE_DOCS=ON`, so missing offline docs fail loudly.
 - Windows (Inno Setup 6.6+, continuous integration pins 6.7.1): the target runs `installer\win_installer.iss` twice, the per-user installer and, with `/DADMIN`, the one for every account. The wizard's pictures are checked in under `installer/artwork/`, drawn from the logo by `build/scripts/tools/render_installer_artwork.py` at each size the wizard shows; run it only to change them, and `--check` holds the set.
-- Linux AppImage: the target runs `installer/linux_packager.sh` with the pinned `appimagetool`, which `bootstrap.py --tools` installs. Output: `installer/AfterNight-<version>-x86_64.AppImage`.
+- Linux AppImage: the target runs `installer/linux_packager.sh` with the pinned `appimagetool` and AppImage runtime (`installer/appimage-runtime-x86_64`, handed to it with `--runtime-file`), which `bootstrap.py --tools` installs. Output: `installer/AfterNight-<version>-x86_64.AppImage`.
 
 ## User documentation system
 

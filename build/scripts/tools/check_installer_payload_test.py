@@ -58,7 +58,7 @@ cat > "$APPDIR/AppRun" <<EOF
 HERE=\\$(dirname "\\$(readlink -f "\\$0")")
 exec "\\$HERE/usr/lib/$APP_NAME" "\\$@"
 EOF
-%s"""
+%s%s"""
 
 # How the AppImage packager takes the version the build hands it.
 HANDED_LINUX_VERSION = 'APP_VERSION="${APP_VERSION:?the build hands this packager the version of the product}"'
@@ -71,6 +71,9 @@ export LD_LIBRARY_PATH="\\$ROOT/usr/lib:\\$ROOT/usr/lib/lib:\\$LD_LIBRARY_PATH"
 exec "\\$ROOT/usr/lib/AfterNightCLI" "\\$@"
 EOF
 """
+
+# How the packager runs appimagetool: with the runtime build/versions.json pins, never one appimagetool downloads.
+APPIMAGETOOL_RUN = 'ARCH=x86_64 "$APPIMAGE_TOOL" --runtime-file "$APPIMAGE_RUNTIME" "$APPDIR" "$APPIMAGE_OUTPUT"\n'
 
 # The configure of an instrumented tree records its instrumentation beside the binaries, under the name the module
 # writes it by.
@@ -145,13 +148,14 @@ class PackagerCase(unittest.TestCase):
     def write(self, windows_excludes=GOOD_WINDOWS_EXCLUDES, linux_excludes=GOOD_LINUX_EXCLUDES,
               fuzz_targets=REGISTERED_FUZZ_TARGETS, record='.engine-instrumentation',
               qualification_installs=QUALIFICATION_INSTALLS, private_libraries=PRIVATE_RAW_LIBRARIES,
-              cli_launcher=CLI_LAUNCHER, packaging=PACKAGING_MODULE_TEMPLATE, root=ROOT_DEFINITION_TEMPLATE):
+              cli_launcher=CLI_LAUNCHER, packaging=PACKAGING_MODULE_TEMPLATE, root=ROOT_DEFINITION_TEMPLATE,
+              appimagetool=APPIMAGETOOL_RUN):
         with open(os.path.join(self.root, 'installer', 'win_installer.iss'), 'w',
                   encoding='utf-8') as handle:
             handle.write(ISS_TEMPLATE % windows_excludes)
         with open(os.path.join(self.root, 'installer', 'linux_packager.sh'), 'w',
                   encoding='utf-8') as handle:
-            handle.write(SHELL_TEMPLATE % (HANDED_LINUX_VERSION, linux_excludes, cli_launcher))
+            handle.write(SHELL_TEMPLATE % (HANDED_LINUX_VERSION, linux_excludes, cli_launcher, appimagetool))
         if fuzz_targets is not None:
             registry = os.path.join(self.root, payload.FUZZ_REGISTRY)
             os.makedirs(os.path.dirname(registry), exist_ok=True)
@@ -253,6 +257,29 @@ class CliLauncherTests(PackagerCase):
         self.assertEqual(code, 1, output)
 
     def test_the_launcher_the_template_writes_passes(self):
+        self.write()
+        code, output = self.run_check()
+        self.assertEqual(code, 0, output)
+
+
+class AppImageRuntimeTests(PackagerCase):
+    """appimagetool writes a runtime at the head of the AppImage - the first code that runs on a user's machine - and,
+    handed none, downloads the newest of the day and checks nothing. The packager hands it the one build/versions.json
+    pins, which the bootstrap keeps beside the tool."""
+
+    def test_a_packager_that_lets_appimagetool_download_the_runtime_is_refused(self):
+        self.write(appimagetool=APPIMAGETOOL_RUN.replace(' --runtime-file "$APPIMAGE_RUNTIME"', ''))
+        code, output = self.run_check()
+        self.assertEqual(code, 1, output)
+        self.assertIn('--runtime-file', output)
+
+    def test_a_packager_that_never_runs_appimagetool_is_refused(self):
+        self.write(appimagetool='')
+        code, output = self.run_check()
+        self.assertEqual(code, 1, output)
+        self.assertIn('runs no appimagetool', output)
+
+    def test_a_packager_that_hands_appimagetool_the_pinned_runtime_passes(self):
         self.write()
         code, output = self.run_check()
         self.assertEqual(code, 0, output)

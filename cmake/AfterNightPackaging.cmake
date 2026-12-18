@@ -14,7 +14,8 @@
 # project's, which the root definition reads from kProductVersion, the one place the application states it, so the
 # window, the log, the crash reports and the package that installs them cannot name different releases; the tree is
 # this one's runnable directory, bin/<tag>/release. The AppImage is made by the appimagetool
-# build/scripts/tools/bootstrap.py --tools downloads and checks, at the version build/versions.json pins.
+# build/scripts/tools/bootstrap.py --tools downloads and checks, at the version build/versions.json pins, with the
+# runtime the bootstrap keeps beside it at the release pinned there, never one appimagetool downloads.
 #
 # Only a Release tree that carries no instrumentation ships: in any other tree the target says so and fails. Without
 # Inno Setup at the minimum build/versions.json names, the target says what to install and fails, so a configure never
@@ -114,7 +115,8 @@ function(an_packaging_targets)
         endif()
     else()
         set(environment "APP_VERSION=${PROJECT_VERSION}" "BIN_TREE=${AN_RUNNABLE_TAG}"
-                        "APPIMAGE_TOOL=${AN_INSTALLER_DIRECTORY}/appimagetool-x86_64.AppImage")
+                        "APPIMAGE_TOOL=${AN_INSTALLER_DIRECTORY}/appimagetool-x86_64.AppImage"
+                        "APPIMAGE_RUNTIME=${AN_INSTALLER_DIRECTORY}/appimage-runtime-x86_64")
         if(AFTERNIGHT_REQUIRE_DOCS)
             list(APPEND environment REQUIRE_DOCS_SITE=1)
         endif()

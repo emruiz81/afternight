@@ -24,8 +24,8 @@ The steps, in the order they run:
   ThreadSanitizer, into build/tsan-onetbb, where the linux-tsan preset finds it; and
 * `--tools` checks the tools the build and its checks run - CMake at the minimum build/versions.json names, Ninja, the
   compilers, clang-format of the pinned major, and Inno Setup on Windows - and on Linux installs clang-format and
-  clang-tidy of the pinned major and Doxygen where they are missing, and the pinned appimagetool where it is missing or
-  is another build, such as the newest of its day an earlier packager downloaded.
+  clang-tidy of the pinned major and Doxygen where they are missing, and the pinned appimagetool and AppImage runtime
+  where either is missing or is another build, such as the newest of its day an earlier packager downloaded.
 
 `--all`, the default, is every step but `--opencl` and `--tsan-onetbb`. Configure never installs anything: it finds what
 this tool installed. Every version outside vcpkg is written once, in build/versions.json, which CMake and the checks read
@@ -70,6 +70,11 @@ PYTHON_DIRECTORY = {'windows': 'python/python/tools_msvc', 'linux': 'python/pyth
 PYSIDE_PACKAGES = ('PySide6', 'PySide6_Addons', 'PySide6_Essentials', 'shiboken6')
 STAMP = '.bootstrap.json'
 TSAN_ONETBB = 'build/tsan-onetbb'
+# What the AppImage is made with, kept in installer/ under the names installer/linux_packager.sh looks for, each held by
+# its digest to the build/versions.json entry named: appimagetool, and the runtime it writes at the head of the package,
+# which it would otherwise download, the newest of the day, unchecked. (entry, what it is called, file, executable)
+APPIMAGE_FILES = (('appimagetool', 'appimagetool', 'appimagetool-x86_64.AppImage', True),
+                  ('appimage-runtime', 'AppImage runtime', 'appimage-runtime-x86_64', False))
 
 # What the Linux build links and builds with from the distribution: the compilers, the libraries the engine and the
 # suites take from it rather than from vcpkg, and Qt's X11, XCB and Wayland runtime.
@@ -496,16 +501,17 @@ class Bootstrap:
                 if not located(compiler, compiler if compiler.startswith('/') else None):
                     problems.append('%s is not installed; run --system' % compiler)
             formatter = located('clang-format-%d' % major)
-            appimagetool = self.path('installer', 'appimagetool-x86_64.AppImage')
-            pinned = self.versions['appimagetool']
-            found = self.host.sha256(appimagetool)
-            if found is None:
-                notes.append('appimagetool %s is not installed; --tools downloads it' % pinned['version'])
-            elif found != pinned['sha256'].lower():
-                problems.append('%s is not appimagetool %s: its SHA-256 is %s, where build/versions.json pins %s; '
-                                '--tools replaces it' % (appimagetool, pinned['version'], found, pinned['sha256']))
-            else:
-                notes.append('appimagetool %s' % pinned['version'])
+            for entry, name, file_name, _executable in APPIMAGE_FILES:
+                path = self.path('installer', file_name)
+                pinned = self.versions[entry]
+                found = self.host.sha256(path)
+                if found is None:
+                    notes.append('%s %s is not installed; --tools downloads it' % (name, pinned['version']))
+                elif found != pinned['sha256'].lower():
+                    problems.append('%s is not %s %s: its SHA-256 is %s, where build/versions.json pins %s; '
+                                    '--tools replaces it' % (path, name, pinned['version'], found, pinned['sha256']))
+                else:
+                    notes.append('%s %s' % (name, pinned['version']))
         found = re.search(r'clang-format version (\d+)', self.host.output([formatter, '--version']) or '') \
             if formatter else None
         if not found:
@@ -563,22 +569,24 @@ class Bootstrap:
 
             steps.append(Action('download Doxygen %s from %s, check its SHA-256 is %s, and install it as %s'
                                 % (doxygen['version'], doxygen['url'], doxygen['sha256'], target), install_doxygen))
-        # The appimagetool is held by its digest, not by being there: a checkout keeps the one an earlier packager
-        # downloaded, the newest of its day, where the pinned one belongs.
-        appimagetool = self.versions['appimagetool']
-        destination = self.path('installer', 'appimagetool-x86_64.AppImage')
-        held = self.host.sha256(destination)
-        if held != appimagetool['sha256'].lower():
-            url = appimagetool['url'].format(version=appimagetool['version'])
+        # What the AppImage is made with is held by its digest, not by being there: a checkout keeps the appimagetool an
+        # earlier packager downloaded, the newest of its day, where the pinned one belongs.
+        for entry, name, file_name, executable in APPIMAGE_FILES:
+            pinned = self.versions[entry]
+            destination = self.path('installer', file_name)
+            held = self.host.sha256(destination)
+            if held == pinned['sha256'].lower():
+                continue
+            url = pinned['url'].format(version=pinned['version'])
 
-            def install_appimagetool():
-                verified_download(self.host, url, destination, appimagetool['sha256'])
-                os.chmod(destination, 0o755)
+            def install(url=url, destination=destination, digest=pinned['sha256'], executable=executable):
+                verified_download(self.host, url, destination, digest)
+                if executable:
+                    os.chmod(destination, 0o755)
 
-            replaced = 'replace the appimagetool at %s, whose SHA-256 is %s: ' % (destination, held) if held else ''
-            steps.append(Action(replaced + 'download appimagetool %s from %s, check its SHA-256 is %s, and keep it as '
-                                '%s' % (appimagetool['version'], url, appimagetool['sha256'], destination),
-                                install_appimagetool))
+            replaced = 'replace the %s at %s, whose SHA-256 is %s: ' % (name, destination, held) if held else ''
+            steps.append(Action(replaced + 'download %s %s from %s, check its SHA-256 is %s, and keep it as %s'
+                                % (name, pinned['version'], url, pinned['sha256'], destination), install))
         return steps
 
     def plan(self, steps):

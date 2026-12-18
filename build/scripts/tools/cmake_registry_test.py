@@ -1232,12 +1232,13 @@ class PackagingTests(RegistryCase):
         commands, _needs = self.commands(system='Linux', defines=['AFTERNIGHT_REQUIRE_DOCS=ON'])
         self.assertIn('REQUIRE_DOCS_SITE=1', self.packagers(commands, 'linux_packager.sh')[0])
 
-    def test_the_appimage_is_handed_the_version_the_tree_and_the_appimagetool_the_bootstrap_pinned(self):
+    def test_the_appimage_is_handed_the_version_the_tree_and_the_appimagetool_and_runtime_the_bootstrap_pinned(self):
         commands, _needs = self.commands(system='Linux')
         packager = self.packagers(commands, 'linux_packager.sh')
         self.assertEqual(len(packager), 1, commands)
         for word in ('APP_VERSION=1.2.3', 'BIN_TREE=tag',
                      'APPIMAGE_TOOL=%s/appimagetool-x86_64.AppImage' % self.INSTALLER,
+                     'APPIMAGE_RUNTIME=%s/appimage-runtime-x86_64' % self.INSTALLER,
                      '%s/linux_packager.sh' % self.INSTALLER):
             self.assertIn(word, packager[0])
         self.assertNotIn('REQUIRE_DOCS_SITE', packager[0])

@@ -7,6 +7,9 @@
 #   BIN_TREE       the runnable tree bin/<tag>/release to package, clang's by default
 #   APPIMAGE_TOOL  the appimagetool build/scripts/tools/bootstrap.py --tools downloads and checks at the version
 #                  build/versions.json pins, which is where it is looked for by default
+#   APPIMAGE_RUNTIME  the runtime appimagetool writes at the head of the AppImage, which the bootstrap downloads and
+#                  checks beside it at the release build/versions.json pins; handed none, appimagetool would download
+#                  the newest of the day and check nothing
 #   REQUIRE_DOCS_SITE=1  a release: a missing user guide stops the package
 set -euo pipefail
 
@@ -19,6 +22,7 @@ BIN_TREE="${BIN_TREE:-clang}"
 DEPLOY_DIR="$SCRIPT_DIR/../bin/$BIN_TREE/release"
 APPDIR="$SCRIPT_DIR/AppDir"
 APPIMAGE_TOOL="${APPIMAGE_TOOL:-$SCRIPT_DIR/appimagetool-x86_64.AppImage}"
+APPIMAGE_RUNTIME="${APPIMAGE_RUNTIME:-$SCRIPT_DIR/appimage-runtime-x86_64}"
 APPIMAGE_OUTPUT="$SCRIPT_DIR/$APP_NAME-$APP_VERSION-x86_64.AppImage"
 
 # Clean old builds
@@ -128,12 +132,17 @@ elif [ "${REQUIRE_DOCS_SITE:-0}" = "1" ]; then
 fi
 
 echo "[8/8] Building AppImage..."
-# The pinned appimagetool, never whichever is newest that day.
+# The pinned appimagetool and runtime, never whichever is newest that day.
 if [ ! -x "$APPIMAGE_TOOL" ]; then
     echo "No appimagetool at $APPIMAGE_TOOL; python3 build/scripts/tools/bootstrap.py --tools downloads the pinned one."
     exit 1
 fi
+if [ ! -f "$APPIMAGE_RUNTIME" ]; then
+    echo "No AppImage runtime at $APPIMAGE_RUNTIME; python3 build/scripts/tools/bootstrap.py --tools downloads the" \
+         "pinned one."
+    exit 1
+fi
 
-ARCH=x86_64 "$APPIMAGE_TOOL" "$APPDIR" "$APPIMAGE_OUTPUT"
+ARCH=x86_64 "$APPIMAGE_TOOL" --runtime-file "$APPIMAGE_RUNTIME" "$APPDIR" "$APPIMAGE_OUTPUT"
 
 echo "✅ Done! Generated: $APPIMAGE_OUTPUT"

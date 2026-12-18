@@ -144,11 +144,11 @@ A sweep leaves suites out with CTest's own `-E <regex>`.
   PySide6; on Windows the standard library packed as `python/python<version>.zip`), `--tsan-onetbb` (Linux, never by
   default: the oneTBB the installed headers declare, built with ThreadSanitizer into `build/tsan-onetbb`) and `--tools`
   (CMake at the presets' minimum, Ninja, the compilers, clang-format of the pinned major and Inno Setup on Windows; on
-  Linux it installs clang-format, clang-tidy and Doxygen where they are missing, and the pinned appimagetool where it is
-  missing or its SHA-256 is not the pinned one's, as an appimagetool an earlier packager downloaded is not). With none
-  named it runs all but `--opencl` and `--tsan-onetbb`, and a step whose result is there at its versions does nothing.
-  Every version outside vcpkg is written once, in `build/versions.json`, which the bootstrap, the CMake build (Qt's)
-  and `product_measurement.py` read.
+  Linux it installs clang-format, clang-tidy and Doxygen where they are missing, and the pinned appimagetool and
+  AppImage runtime where either is missing or its SHA-256 is not the pinned one's, as an appimagetool an earlier
+  packager downloaded is not). With none named it runs all but `--opencl` and `--tsan-onetbb`, and a step whose
+  result is there at its versions does nothing. Every version outside vcpkg is written once, in `build/versions.json`,
+  which the bootstrap, the CMake build (Qt's) and `product_measurement.py` read.
 - **Qt through its own package; the docking framework in the tree.** Qt's modules are the targets of Qt's CMake
   package, found in the repository's Qt alone at the version `build/versions.json` names, so a target takes Qt's
   include directories, its definitions - `QT_NO_DEBUG` outside Debug among them, so `Q_ASSERT` is compiled out of
@@ -319,11 +319,12 @@ its compile database, and the rule that tells a current tree from a stale one.
   product's version or the tree it packages: the target hands each the project's version, which the root
   `CMakeLists.txt` reads from `kProductVersion`, the one place the application states it, and the runnable tree - so the
   window, the log, the crash reports and the package that installs them cannot name different releases - and the
-  AppImage is made by the appimagetool the bootstrap pins. Only a Release tree that carries no instrumentation ships;
-  without Inno Setup at the minimum `build/versions.json` names, the target says what to install. A release configures
-  with `-DAFTERNIGHT_REQUIRE_DOCS=ON`, under which a missing user guide stops both packagers. `user-guide` builds the
-  guide they carry with `build/scripts/tools/build_user_guide.py`: MkDocs, strictly, in `docs/user-guide/.venv` with
-  the guide's hashed requirements, into `docs/user-guide/site`.
+  AppImage is made by the appimagetool the bootstrap pins, with the runtime it pins beside it (`--runtime-file`;
+  handed none, appimagetool downloads the newest of the day unchecked). Only a Release tree that carries no
+  instrumentation ships; without Inno Setup at the minimum `build/versions.json` names, the target says what to
+  install. A release configures with `-DAFTERNIGHT_REQUIRE_DOCS=ON`, under which a missing user guide stops both
+  packagers. `user-guide` builds the guide they carry with `build/scripts/tools/build_user_guide.py`: MkDocs,
+  strictly, in `docs/user-guide/.venv` with the guide's hashed requirements, into `docs/user-guide/site`.
 
 Every configure removes what a target the registry no longer builds left in the runnable trees
 (`active_targets.py invalidate`): left in place, its binary would pass for current. `check_deployed_runtimes.py

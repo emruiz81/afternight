@@ -171,10 +171,10 @@ cmake --workflow --preset linux-release-installers
 ```
 
 On Windows it runs Inno Setup twice: the per-user installer, and the one that installs for all users. On Linux it
-makes the AppImage with the pinned `appimagetool`, which `bootstrap.py --tools` installs. A tree configured with
-`-DAFTERNIGHT_REQUIRE_DOCS=ON`, as a release's is, refuses to package without `docs/user-guide/site/` rather than ship
-without the offline guide; otherwise the guide is bundled when the site exists. A Debug or instrumented tree has no
-installers.
+makes the AppImage with the pinned `appimagetool` and the AppImage runtime pinned beside it, both of which
+`bootstrap.py --tools` installs. A tree configured with `-DAFTERNIGHT_REQUIRE_DOCS=ON`, as a release's is, refuses to
+package without `docs/user-guide/site/` rather than ship without the offline guide; otherwise the guide is bundled when
+the site exists. A Debug or instrumented tree has no installers.
 
 ## Crash dumps
 
