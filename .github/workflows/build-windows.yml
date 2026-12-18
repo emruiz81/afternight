@@ -247,14 +247,18 @@ jobs:
 
       - name: Build Windows Installer
         if: ${{ inputs.build_installer }}
+        # The installer states no version of its own: it is handed the one the application states.
         run: |
+          $match = Select-String -Path src/AfterNightShellCore/core/ApplicationSession.h -Pattern 'kProductVersion\[\] = "([0-9.]+)"'
+          if (-not $match) { throw "src/AfterNightShellCore/core/ApplicationSession.h states no kProductVersion" }
+          $version = "/DMyAppVersion=$($match.Matches[0].Groups[1].Value)"
           cd installer
           if ("${{ inputs.upload_release_assets }}" -eq "true") {
-            & "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" win_installer.iss /DREQUIRE_DOCS
-            & "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" win_installer.iss /DADMIN /DREQUIRE_DOCS
+            & "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" $version win_installer.iss /DREQUIRE_DOCS
+            & "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" $version win_installer.iss /DADMIN /DREQUIRE_DOCS
           } else {
-            & "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" win_installer.iss
-            & "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" win_installer.iss /DADMIN
+            & "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" $version win_installer.iss
+            & "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" $version win_installer.iss /DADMIN
           }
 
       - name: Package Windows debug symbols for release

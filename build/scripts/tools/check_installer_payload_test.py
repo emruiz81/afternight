@@ -26,14 +26,17 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import check_installer_payload as payload  # noqa: E402
 
 
-# The version a case's application states, and both packagers name.
+# The version a case's application states, which the build hands both packagers.
 CASE_VERSION = '1.2.3'
 
 ISS_TEMPLATE = """\
-#define MyAppVersion "1.2.3"
+#ifndef MyAppVersion
+  #error The build hands this script the product's version: /DMyAppVersion=<version>.
+#endif
 [Setup]
 AppName=AfterNight
-VersionInfoVersion=1.2.3.0
+AppVersion={#MyAppVersion}
+VersionInfoVersion={#MyAppVersion}
 
 [Files]
 Source: "..\\bin\\{#BinTree}\\release\\*"; DestDir: "{app}"; Excludes: "%s"; Flags: ignoreversion recursesubdirs
@@ -44,7 +47,7 @@ SHELL_TEMPLATE = """\
 #!/bin/bash
 
 APP_NAME="AfterNight"
-APP_VERSION="1.2.3"
+%s
 DEPLOY_DIR="../bin/clang/release"
 APPDIR="AppDir"
 
@@ -57,6 +60,9 @@ exec "\\$HERE/usr/lib/$APP_NAME" "\\$@"
 EOF
 %s"""
 
+# How the AppImage packager takes the version the build hands it.
+HANDED_LINUX_VERSION = 'APP_VERSION="${APP_VERSION:?the build hands this packager the version of the product}"'
+
 CLI_LAUNCHER = """\
 cat > "$APPDIR/usr/bin/AfterNightCLI" <<EOF
 #!/bin/bash
@@ -66,15 +72,25 @@ exec "\\$ROOT/usr/lib/AfterNightCLI" "\\$@"
 EOF
 """
 
-MSVC_TARGET_SELECT_TEMPLATE = """\
-@echo off
-set "SANITIZER_MARKER=..\\..\\..\\bin\\%BIN_DIR%\\%CONFIG%\\{record}"
-if exist "%SANITIZER_MARKER%" set /p BUILT_SANITIZER=<"%SANITIZER_MARKER%"
+# The configure of an instrumented tree records its instrumentation beside the binaries, under the name the module
+# writes it by.
+INSTRUMENTATION_MODULE_TEMPLATE = """\
+set(_an_record "${{AN_RUNNABLE_DIRECTORY}}/{record}")
+file(WRITE "${{_an_record}}" "${{AN_INSTRUMENTATION}}\\n")
 """
 
-LINUX_TARGET_SELECT_TEMPLATE = """\
-#!/usr/bin/env bash
-SANITIZER_MARKER="../../../bin/clang/${{CONFIG}}/{record}"
+# The build hands both packagers the project's version, which the root definition reads from the application.
+PACKAGING_MODULE_TEMPLATE = """\
+add_custom_target(installers
+    COMMAND "${AN_ISCC}" /DMyAppVersion=${PROJECT_VERSION} /DBinTree=${AN_RUNNABLE_TAG} win_installer.iss
+    COMMAND "${CMAKE_COMMAND}" -E env APP_VERSION=${PROJECT_VERSION} BIN_TREE=${AN_RUNNABLE_TAG} bash linux_packager.sh)
+"""
+
+ROOT_DEFINITION_TEMPLATE = """\
+set(_an_version_header "${CMAKE_SOURCE_DIR}/src/AfterNightShellCore/core/ApplicationSession.h")
+file(STRINGS "${_an_version_header}" _an_version_line REGEX "kProductVersion\\\\[\\\\] = ")
+string(REGEX MATCH "[0-9]+\\\\.[0-9]+\\\\.[0-9]+" AN_PRODUCT_VERSION "${_an_version_line}")
+project(AfterNight VERSION ${AN_PRODUCT_VERSION} LANGUAGES C CXX)
 """
 
 # The product: the engine, the consumer runtime, the libraries, both hosts, the CLI, the runtime
@@ -129,13 +145,13 @@ class PackagerCase(unittest.TestCase):
     def write(self, windows_excludes=GOOD_WINDOWS_EXCLUDES, linux_excludes=GOOD_LINUX_EXCLUDES,
               fuzz_targets=REGISTERED_FUZZ_TARGETS, record='.engine-instrumentation',
               qualification_installs=QUALIFICATION_INSTALLS, private_libraries=PRIVATE_RAW_LIBRARIES,
-              cli_launcher=CLI_LAUNCHER):
+              cli_launcher=CLI_LAUNCHER, packaging=PACKAGING_MODULE_TEMPLATE, root=ROOT_DEFINITION_TEMPLATE):
         with open(os.path.join(self.root, 'installer', 'win_installer.iss'), 'w',
                   encoding='utf-8') as handle:
             handle.write(ISS_TEMPLATE % windows_excludes)
         with open(os.path.join(self.root, 'installer', 'linux_packager.sh'), 'w',
                   encoding='utf-8') as handle:
-            handle.write(SHELL_TEMPLATE % (linux_excludes, cli_launcher))
+            handle.write(SHELL_TEMPLATE % (HANDED_LINUX_VERSION, linux_excludes, cli_launcher))
         if fuzz_targets is not None:
             registry = os.path.join(self.root, payload.FUZZ_REGISTRY)
             os.makedirs(os.path.dirname(registry), exist_ok=True)
@@ -144,9 +160,11 @@ class PackagerCase(unittest.TestCase):
                 for name in fuzz_targets:
                     handle.write('%s   iterations=1000  seconds=60\n' % name)
         if record is not None:
-            for relative, template in zip(payload.TARGET_SELECT_SCRIPTS,
-                                          (MSVC_TARGET_SELECT_TEMPLATE, LINUX_TARGET_SELECT_TEMPLATE)):
-                self.write_file(relative, template.format(record=record))
+            self.write_file(payload.INSTRUMENTATION_MODULE, INSTRUMENTATION_MODULE_TEMPLATE.format(record=record))
+        if packaging is not None:
+            self.write_file(payload.PACKAGING_MODULE, packaging)
+        if root is not None:
+            self.write_file(payload.ROOT_DEFINITION, root)
         if qualification_installs is not None:
             lines = ['cmake_minimum_required(VERSION 3.25)', 'project(AfterNightRawQualification CXX)']
             for index, targets in enumerate(qualification_installs):
@@ -388,7 +406,7 @@ class FuzzTargetShipsTests(PackagerCase):
 
 
 class InstrumentationRecordShipsTests(PackagerCase):
-    """The target-select build records its instrumentation in a file beside the binaries a packager sweeps."""
+    """An instrumented tree's configure records its instrumentation in a file beside the binaries a packager sweeps."""
 
     def test_windows_missing_record_exclusion_fails(self):
         self.write(windows_excludes=GOOD_WINDOWS_EXCLUDES.replace('.engine-instrumentation,', ''))
@@ -402,19 +420,25 @@ class InstrumentationRecordShipsTests(PackagerCase):
         self.assertEqual(code, 1)
         self.assertIn('linux_packager.sh: .engine-instrumentation would be packaged', output)
 
-    def test_the_record_is_named_by_the_scripts_that_write_it(self):
+    def test_the_record_is_named_by_the_module_that_writes_it(self):
         self.write(record='.build-instrumentation')
         code, output = self.run_check()
         self.assertEqual(code, 1)
         self.assertIn('win_installer.iss: .build-instrumentation would be packaged', output)
         self.assertIn('linux_packager.sh: .build-instrumentation would be packaged', output)
 
-    def test_a_missing_target_select_script_is_reported_rather_than_read_as_no_record(self):
+    def test_a_missing_module_is_reported_rather_than_read_as_no_record(self):
         self.write(record=None)
         code, output = self.run_check()
         self.assertEqual(code, 1)
-        self.assertIn('build/scripts/msvc/build_afternightengine.bat was not found', output)
-        self.assertIn('build/scripts/linux/build_afternightengine.sh was not found', output)
+        self.assertIn('cmake/AfterNightSanitizers.cmake was not found', output)
+
+    def test_a_module_that_names_no_record_is_reported(self):
+        self.write()
+        self.write_file(payload.INSTRUMENTATION_MODULE, 'set(AN_INSTRUMENTATION none)\n')
+        code, output = self.run_check()
+        self.assertEqual(code, 1)
+        self.assertIn('cmake/AfterNightSanitizers.cmake names no instrumentation record', output)
 
 
 class QualificationToolShipsTests(PackagerCase):
@@ -701,7 +725,8 @@ class LinuxApplicationPlacementTests(PackagerCase):
 
 
 class PackagedVersionTests(PackagerCase):
-    """Both packagers name the version the application states."""
+    """Neither packager writes the product's version: the build hands each the project's, which the root definition
+    reads from the application, and each refuses to make a package without it."""
 
     def edit_packager(self, relative, old, new):
         path = os.path.join(self.root, relative)
@@ -711,61 +736,91 @@ class PackagedVersionTests(PackagerCase):
         with open(path, 'w', encoding='utf-8') as handle:
             handle.write(text.replace(old, new, 1))
 
-    def test_the_versions_the_application_states_pass(self):
+    def test_the_versions_handed_over_pass(self):
         self.write()
         code, output = self.run_check()
         self.assertEqual(code, 0, output)
 
-    def test_an_installer_naming_another_version_fails(self):
+    def test_an_installer_that_writes_its_version_fails_even_the_applications(self):
         self.write()
-        self.edit_packager(payload.WINDOWS_PACKAGER, '#define MyAppVersion "1.2.3"', '#define MyAppVersion "1.2.2"')
+        self.edit_packager(payload.WINDOWS_PACKAGER, '#ifndef MyAppVersion',
+                           '#define MyAppVersion "1.2.3"\n#ifndef MyAppVersion')
         code, output = self.run_check()
         self.assertEqual(code, 1)
-        self.assertIn('win_installer.iss: states version 1.2.2 where the application states 1.2.3', output)
+        self.assertIn('win_installer.iss: writes the version "1.2.3" where the build hands it one', output)
 
-    def test_an_installer_file_version_of_another_release_fails(self):
+    def test_an_installer_that_does_not_refuse_without_a_version_fails(self):
         self.write()
-        self.edit_packager(payload.WINDOWS_PACKAGER, 'VersionInfoVersion=1.2.3.0', 'VersionInfoVersion=1.2.2.0')
+        self.edit_packager(payload.WINDOWS_PACKAGER, '  #error The build hands this script the product\'s version: '
+                           '/DMyAppVersion=<version>.\n', '  #define MyAppVersion "0.0.0"\n')
         code, output = self.run_check()
         self.assertEqual(code, 1)
-        self.assertIn('states version 1.2.2.0 where the application states 1.2.3 (1.2.3.0 or 1.2.3)', output)
+        self.assertIn('win_installer.iss: would be compiled without the version the build hands it', output)
 
-    def test_an_installer_taking_its_file_version_from_its_one_statement_passes(self):
+    def test_an_installer_file_version_written_rather_than_handed_fails(self):
         self.write()
-        self.edit_packager(payload.WINDOWS_PACKAGER, 'VersionInfoVersion=1.2.3.0',
-                           'VersionInfoVersion={#MyAppVersion}')
-        code, output = self.run_check()
-        self.assertEqual(code, 0, output)
-
-    def test_a_file_version_taken_from_a_statement_of_another_release_fails(self):
-        self.write()
-        self.edit_packager(payload.WINDOWS_PACKAGER, 'VersionInfoVersion=1.2.3.0',
-                           'VersionInfoVersion={#MyAppVersion}')
-        self.edit_packager(payload.WINDOWS_PACKAGER, '#define MyAppVersion "1.2.3"', '#define MyAppVersion "1.2.2"')
+        self.edit_packager(payload.WINDOWS_PACKAGER, 'VersionInfoVersion={#MyAppVersion}', 'VersionInfoVersion=1.2.3.0')
         code, output = self.run_check()
         self.assertEqual(code, 1)
-        self.assertIn('states version 1.2.2 where the application states 1.2.3 (1.2.3.0 or 1.2.3)', output)
+        self.assertIn('win_installer.iss: states VersionInfoVersion=1.2.3.0 where it takes {#MyAppVersion}', output)
 
     def test_an_installer_stating_no_file_version_fails(self):
+        """Inno Setup gives the file version 0.0.0.0 when it is not stated, whatever AppVersion says."""
         self.write()
-        self.edit_packager(payload.WINDOWS_PACKAGER, 'VersionInfoVersion=1.2.3.0\n', '')
+        self.edit_packager(payload.WINDOWS_PACKAGER, 'VersionInfoVersion={#MyAppVersion}\n', '')
         code, output = self.run_check()
         self.assertEqual(code, 1)
-        self.assertIn('win_installer.iss: states no version where', output)
+        self.assertIn('win_installer.iss: states no VersionInfoVersion', output)
 
-    def test_an_appimage_naming_another_version_fails(self):
+    def test_an_appimage_that_writes_its_version_fails(self):
         self.write()
-        self.edit_packager(payload.LINUX_PACKAGER, 'APP_VERSION="1.2.3"', 'APP_VERSION="0.5.2"')
+        self.edit_packager(payload.LINUX_PACKAGER, HANDED_LINUX_VERSION, 'APP_VERSION="1.2.3"')
         code, output = self.run_check()
         self.assertEqual(code, 1)
-        self.assertIn('linux_packager.sh: states version 0.5.2 where the application states 1.2.3', output)
+        self.assertIn('linux_packager.sh: states APP_VERSION="1.2.3" where it takes the version the build hands it '
+                      'and refuses without one', output)
+
+    def test_an_appimage_that_falls_back_to_a_version_of_its_own_fails(self):
+        self.write()
+        self.edit_packager(payload.LINUX_PACKAGER, HANDED_LINUX_VERSION, 'APP_VERSION="${APP_VERSION:-1.2.3}"')
+        code, output = self.run_check()
+        self.assertEqual(code, 1)
+        self.assertIn('linux_packager.sh: states APP_VERSION="${APP_VERSION:-1.2.3}"', output)
 
     def test_a_packager_stating_no_version_fails(self):
         self.write()
-        self.edit_packager(payload.LINUX_PACKAGER, 'APP_VERSION="1.2.3"\n', '')
+        self.edit_packager(payload.LINUX_PACKAGER, HANDED_LINUX_VERSION + '\n', '')
         code, output = self.run_check()
         self.assertEqual(code, 1)
-        self.assertIn('linux_packager.sh: states no version', output)
+        self.assertIn('linux_packager.sh: takes no APP_VERSION', output)
+
+    def test_a_packaging_module_that_hands_another_version_fails(self):
+        self.write(packaging=PACKAGING_MODULE_TEMPLATE.replace('/DMyAppVersion=${PROJECT_VERSION}',
+                                                               '/DMyAppVersion=1.2.3'))
+        code, output = self.run_check()
+        self.assertEqual(code, 1)
+        self.assertIn('cmake/AfterNightPackaging.cmake: hands win_installer.iss no /DMyAppVersion=${PROJECT_VERSION}',
+                      output)
+
+    def test_a_packaging_module_that_hands_the_appimage_no_version_fails(self):
+        self.write(packaging=PACKAGING_MODULE_TEMPLATE.replace('APP_VERSION=${PROJECT_VERSION} ', ''))
+        code, output = self.run_check()
+        self.assertEqual(code, 1)
+        self.assertIn('cmake/AfterNightPackaging.cmake: hands linux_packager.sh no APP_VERSION=${PROJECT_VERSION}',
+                      output)
+
+    def test_a_missing_packaging_module_is_reported(self):
+        self.write(packaging=None)
+        code, output = self.run_check()
+        self.assertEqual(code, 1)
+        self.assertIn('cmake/AfterNightPackaging.cmake was not found', output)
+
+    def test_a_project_whose_version_is_not_the_applications_fails(self):
+        self.write(root='project(AfterNight VERSION 1.2.3 LANGUAGES C CXX)\n')
+        code, output = self.run_check()
+        self.assertEqual(code, 1)
+        self.assertIn('CMakeLists.txt: the project\'s version, which the build hands both packagers, is not read '
+                      'from kProductVersion in src/AfterNightShellCore/core/ApplicationSession.h', output)
 
     def test_an_application_stating_no_version_fails(self):
         self.write()

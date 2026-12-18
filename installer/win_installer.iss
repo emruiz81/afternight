@@ -1,13 +1,14 @@
-﻿; The Windows installer of AfterNight, compiled by Inno Setup 6.6 or later:
+﻿; The Windows installer of AfterNight, compiled by Inno Setup 6.6 or later. The build's installers target compiles it
+; (cmake --workflow --preset clang-cl-release-installers), handing it the product's version and the tree it packages:
 ;
-;   iscc win_installer.iss                        the installer for one account, which asks for no rights
-;   iscc win_installer.iss /DADMIN                the installer for every account
-;   ... /DBinTree=msvc                            from the Microsoft compiler's build in bin\msvc rather than
-;                                                 clang-cl's in bin\clang-cl
-;   ... /DREQUIRE_DOCS                            a release: a missing user guide stops the build
+;   iscc /DMyAppVersion=<version> win_installer.iss          the installer for one account, which asks for no rights
+;   iscc /DMyAppVersion=<version> /DADMIN win_installer.iss  the installer for every account
+;   ... /DBinTree=<tag>                    the runnable tree bin\<tag>\release to package, clang-cl's by default
+;   ... /DREQUIRE_DOCS                     a release: a missing user guide stops the build
 ;
-; The version is stated once, below, and build/scripts/tools/check_installer_payload.py holds it to the version the
-; application states. The wizard's pictures are drawn by build/scripts/tools/render_installer_artwork.py.
+; The script states no version of its own: the build hands it the project's, which it reads from the one place the
+; application states it, and build/scripts/tools/check_installer_payload.py holds the script to taking what it is
+; handed. The wizard's pictures are drawn by build/scripts/tools/render_installer_artwork.py.
 
 #if Ver < EncodeVer(6, 6, 0)
   #error Inno Setup 6.6 or later is needed: the dark wizard and its pictures per display size do not exist before it.
@@ -17,8 +18,11 @@
   #define BinTree "clang-cl"
 #endif
 
+#ifndef MyAppVersion
+  #error The product's version is handed to this script, as the installers target hands it: /DMyAppVersion=<version>.
+#endif
+
 #define MyAppName "AfterNight"
-#define MyAppVersion "2.0.0"
 #define MyAppPublisher "Ezequiel Ruiz"
 #define MyAppExeName "AfterNight.exe"
 #define MyAppId "{9D5A6D59-2A02-4464-A8CA-939FCDA20912}"

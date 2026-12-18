@@ -296,6 +296,18 @@ out of date, and it schedules every target's units at once.
   the tree builds is held where it is built, whether a record of the registry made it or a third-party project built in
   the tree did. A program a binary starts is declared as one (`an_runtime_files(... PROGRAMS ...)`) and deployed
   executable whatever its installed copy's mode: vcpkg installs Crashpad's Linux handler without its execute bit.
+- **The installers are a target.** `installers` (`cmake/AfterNightPackaging.cmake`), which `all` leaves out, first runs
+  `check_installer_payload.py` and `render_installer_artwork.py --check`, then makes the packages from the tree's
+  deployed runnable directory into `installer/`: on Windows both installers, by Inno Setup's compiler over
+  `installer/win_installer.iss`, the one for an account and, with `/DADMIN`, the one for every account; on Linux the
+  AppImage, by `installer/linux_packager.sh`. `cmake --workflow --preset clang-cl-release-installers` (or
+  `linux-release-installers`) configures, builds, runs every suite and then packages. Neither packager states the
+  product's version or the tree it packages: the target hands each the project's version, which the root
+  `CMakeLists.txt` reads from `kProductVersion`, the one place the application states it, and the runnable tree - so the
+  window, the log, the crash reports and the package that installs them cannot name different releases - and the
+  AppImage is made by the appimagetool the bootstrap pins. Only a Release tree that carries no instrumentation ships;
+  without Inno Setup at the minimum `build/versions.json` names, the target says what to install. A release configures
+  with `-DAFTERNIGHT_REQUIRE_DOCS=ON`, under which a missing user guide stops both packagers.
 - **An isolated suite is made from its list alone.** `an_isolated_suite` makes a test executable whose record names a
   list in `isolated_sources.txt` from that list and nothing else: its units of the platform and its stubs, each
   compiled once; its include directories, then the published headers of the class's engine; its definitions after

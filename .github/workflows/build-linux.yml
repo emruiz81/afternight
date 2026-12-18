@@ -221,9 +221,23 @@ jobs:
           name: ${{ inputs.docs_artifact_name }}
           path: docs/user-guide/site
 
+      - name: Fetch the pinned appimagetool
+        if: ${{ inputs.build_installer }}
+        # The version and the SHA-256 build/versions.json pins, where the packager looks for it.
+        run: |
+          version="$(jq -r .appimagetool.version build/versions.json)"
+          url="$(jq -r .appimagetool.url build/versions.json)"
+          curl -fsSL "${url//\{version\}/$version}" -o installer/appimagetool-x86_64.AppImage
+          echo "$(jq -r .appimagetool.sha256 build/versions.json)  installer/appimagetool-x86_64.AppImage" | sha256sum -c -
+          chmod +x installer/appimagetool-x86_64.AppImage
+
       - name: Build AppImage
         if: ${{ inputs.build_installer }}
+        # The packager states no version of its own: it is handed the one the application states.
         run: |
+          APP_VERSION="$(sed -n 's/.*kProductVersion\[\] = "\([0-9.]*\)".*/\1/p' src/AfterNightShellCore/core/ApplicationSession.h)"
+          test -n "$APP_VERSION"
+          export APP_VERSION
           cd installer
           chmod +x linux_packager.sh
           if [ "${{ inputs.upload_release_assets }}" = "true" ]; then

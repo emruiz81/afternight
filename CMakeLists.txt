@@ -10,8 +10,8 @@
 # places the binaries in the runnable tree, bin/<tag>/<configuration>; cmake/AfterNightSanitizers.cmake instruments an
 # instrumented tree's targets (AFTERNIGHT_SANITIZE, AFTERNIGHT_FUZZ); cmake/AfterNightDependencies.cmake finds every
 # external library; cmake/AfterNightChecks.cmake registers the build's checks and its tools' tests, and asks for the File
-# API reply the checks read every tree through. A module's own definition lives beside its sources, in
-# src/<Module>/CMakeLists.txt.
+# API reply the checks read every tree through; cmake/AfterNightPackaging.cmake makes the installers, handing both
+# packagers the version read below. A module's own definition lives beside its sources, in src/<Module>/CMakeLists.txt.
 #
 # The Premake build (build/premake) is the build of record while this one is completed beside it. The two never share
 # a file: this one writes build/cmake/<preset> and bin/<toolchain>-cmake/<configuration> only, and a target added to
@@ -52,6 +52,7 @@ include(AfterNightDependencies)
 include(AfterNightTesting)
 include(AfterNightRuntime)
 include(AfterNightChecks)
+include(AfterNightPackaging)
 enable_testing()
 
 # The modules, in link order, then the test side.
@@ -83,11 +84,12 @@ add_subdirectory(src/AfterNightTests)
 # Every target's sources in the order the Premake build of record links their objects.
 an_order_sources()
 
-# Every test executable under CTest, the checks and the tools' tests beside them, and the deployments of what the
-# binaries load at run time.
+# Every test executable under CTest, the checks and the tools' tests beside them, the deployments of what the binaries
+# load at run time, and the installers made from that deployment.
 an_register_suites()
 an_register_checks()
 an_runtime_targets()
+an_packaging_targets()
 
 # Every active record is made.
 an_registry_verify()

@@ -140,6 +140,7 @@
   "buildPresets": [
     { "name": "clang-cl-release", "configurePreset": "clang-cl-release" },
     { "name": "clang-cl-release-engine", "configurePreset": "clang-cl-release", "targets": [ "runtime-engine" ] },
+    { "name": "clang-cl-release-installers", "configurePreset": "clang-cl-release", "targets": [ "installers" ] },
     { "name": "clang-cl-debug", "configurePreset": "clang-cl-debug" },
     { "name": "clang-cl-debug-engine", "configurePreset": "clang-cl-debug", "targets": [ "runtime-engine" ] },
     { "name": "msvc-release", "configurePreset": "msvc-release" },
@@ -150,6 +151,7 @@
     { "name": "msvc-asan-engine", "configurePreset": "msvc-asan", "targets": [ "runtime-engine" ] },
     { "name": "linux-release", "configurePreset": "linux-release" },
     { "name": "linux-release-engine", "configurePreset": "linux-release", "targets": [ "runtime-engine" ] },
+    { "name": "linux-release-installers", "configurePreset": "linux-release", "targets": [ "installers" ] },
     { "name": "linux-debug", "configurePreset": "linux-debug" },
     { "name": "linux-debug-engine", "configurePreset": "linux-debug", "targets": [ "runtime-engine" ] },
     { "name": "linux-asan", "configurePreset": "linux-asan" },
@@ -299,6 +301,26 @@
         { "type": "configure", "name": "linux-release" },
         { "type": "build", "name": "linux-release-engine" },
         { "type": "test", "name": "linux-release-engine" }
+      ]
+    },
+    {
+      "name": "clang-cl-release-installers",
+      "description": "The Windows installers, for one account and for every account, made from a tree that was built and passed its suites.",
+      "steps": [
+        { "type": "configure", "name": "clang-cl-release" },
+        { "type": "build", "name": "clang-cl-release" },
+        { "type": "test", "name": "clang-cl-release" },
+        { "type": "build", "name": "clang-cl-release-installers" }
+      ]
+    },
+    {
+      "name": "linux-release-installers",
+      "description": "The AppImage, made from a tree that was built and passed its suites.",
+      "steps": [
+        { "type": "configure", "name": "linux-release" },
+        { "type": "build", "name": "linux-release" },
+        { "type": "test", "name": "linux-release" },
+        { "type": "build", "name": "linux-release-installers" }
       ]
     }
   ]

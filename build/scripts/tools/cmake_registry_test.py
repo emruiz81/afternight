@@ -28,6 +28,7 @@ TESTING_MODULE = REPO_ROOT / 'cmake' / 'AfterNightTesting.cmake'
 CHECKS_MODULE = REPO_ROOT / 'cmake' / 'AfterNightChecks.cmake'
 RUNTIME_MODULE = REPO_ROOT / 'cmake' / 'AfterNightRuntime.cmake'
 SANITIZERS_MODULE = REPO_ROOT / 'cmake' / 'AfterNightSanitizers.cmake'
+PACKAGING_MODULE = REPO_ROOT / 'cmake' / 'AfterNightPackaging.cmake'
 CMAKE = os.environ.get('AFTERNIGHT_CMAKE') or shutil.which('cmake')
 NINJA = os.environ.get('AFTERNIGHT_NINJA') or shutil.which('ninja')
 CTEST = os.path.join(os.path.dirname(CMAKE), 'ctest') if CMAKE else None
@@ -1128,6 +1129,121 @@ class InstrumentedPresetsTests(unittest.TestCase):
             self.assertEqual(self.test[name + '-checks']['configurePreset'], name)
             self.assertEqual([test for test, preset in self.test.items()
                               if preset.get('configurePreset') == name], [name + '-checks'], name)
+
+
+@unittest.skipIf(NINJA is None, 'no ninja found; set AFTERNIGHT_NINJA')
+class PackagingTests(RegistryCase):
+    """cmake/AfterNightPackaging.cmake: the `installers` target, which checks the payload and the wizard's pictures and
+    then hands both packagers the project's version and the tree's runnable directory."""
+
+    INSTALLER = _quoted(REPO_ROOT / 'installer')
+
+    def commands(self, system='Windows', configuration='Release', defines=()):
+        """Configures a scratch project of version 1.2.3 with the module and a stand-in `runtime` target; returns the
+        commands Ninja runs for `installers`, one a line, and what Ninja says the target needs."""
+        project = self.root / 'project'
+        project.mkdir(exist_ok=True)
+        (project / 'CMakeLists.txt').write_text(
+            'cmake_minimum_required(VERSION 3.27)\nproject(Scratch VERSION 1.2.3 LANGUAGES NONE)\ninclude("%s")\n'
+            'add_custom_target(runtime)\nan_packaging_targets()\n' % _quoted(PACKAGING_MODULE), encoding='utf-8')
+        build = self.root / 'build'
+        shutil.rmtree(build, True)
+        arguments = ['AN_PYTHON=%s' % _quoted(sys.executable), 'AN_RUNNABLE_TAG=tag-cmake',
+                     'CMAKE_BUILD_TYPE=%s' % configuration, 'AN_ISCC=C:/Inno Setup 6/ISCC.exe',
+                     'CMAKE_SYSTEM_NAME=%s' % system] + list(defines)
+        code, output = configure(project, build, *arguments)
+        self.assertEqual(code, 0, output)
+        listed = subprocess.run([NINJA, '-C', str(build), '-t', 'commands', 'installers'], capture_output=True,
+                                text=True, check=False)
+        self.assertEqual(listed.returncode, 0, listed.stderr)
+        query = subprocess.run([NINJA, '-C', str(build), '-t', 'query', 'installers'], capture_output=True, text=True,
+                               check=False)
+        return listed.stdout.replace('\\', '/'), query.stdout
+
+    def packagers(self, commands, word):
+        """The commands naming `word`: Ninja writes a target's commands a line each on Linux, and joins them with && in
+        one shell line on Windows."""
+        return [command for line in commands.splitlines() for command in line.split(' && ') if word in command]
+
+    def test_the_payload_and_the_pictures_are_checked_before_either_installer_is_made(self):
+        commands, _needs = self.commands()
+        payload = commands.find('check_installer_payload.py')
+        artwork = commands.find('render_installer_artwork.py --check')
+        compiler = commands.find('ISCC.exe')
+        self.assertTrue(0 <= payload < compiler and 0 <= artwork < compiler, commands)
+
+    def test_both_windows_installers_are_handed_the_projects_version_and_the_trees_runnable_directory(self):
+        """The version is the project's, which the root definition reads from the application, so the installer states
+        no copy of its own; its payload is the preset's runnable tree, bin/<tag>/release."""
+        commands, _needs = self.commands()
+        installers = self.packagers(commands, 'ISCC.exe')
+        self.assertEqual(len(installers), 2, commands)
+        for line in installers:
+            self.assertIn('/DMyAppVersion=1.2.3', line)
+            self.assertIn('/DBinTree=tag-cmake', line)
+            self.assertIn('%s/win_installer.iss' % self.INSTALLER, line)
+            self.assertNotIn('/DREQUIRE_DOCS', line)
+        self.assertNotIn('/DADMIN', installers[0])
+        self.assertIn('/DADMIN', installers[1])
+
+    def test_a_release_build_of_the_installers_requires_the_user_guide(self):
+        commands, _needs = self.commands(defines=['AFTERNIGHT_REQUIRE_DOCS=ON'])
+        self.assertTrue(all('/DREQUIRE_DOCS' in line for line in self.packagers(commands, 'ISCC.exe')), commands)
+        commands, _needs = self.commands(system='Linux', defines=['AFTERNIGHT_REQUIRE_DOCS=ON'])
+        self.assertIn('REQUIRE_DOCS_SITE=1', self.packagers(commands, 'linux_packager.sh')[0])
+
+    def test_the_appimage_is_handed_the_version_the_tree_and_the_appimagetool_the_bootstrap_pinned(self):
+        commands, _needs = self.commands(system='Linux')
+        packager = self.packagers(commands, 'linux_packager.sh')
+        self.assertEqual(len(packager), 1, commands)
+        for word in ('APP_VERSION=1.2.3', 'BIN_TREE=tag-cmake',
+                     'APPIMAGE_TOOL=%s/appimagetool-x86_64.AppImage' % self.INSTALLER,
+                     '%s/linux_packager.sh' % self.INSTALLER):
+            self.assertIn(word, packager[0])
+        self.assertNotIn('REQUIRE_DOCS_SITE', packager[0])
+        self.assertEqual(self.packagers(commands, 'ISCC'), [])
+
+    def test_the_installers_are_made_after_the_runtime_is_deployed(self):
+        _commands, needs = self.commands()
+        self.assertIn('runtime', needs.split('outputs:', 1)[0])
+
+    def test_a_tree_that_does_not_ship_makes_no_installer_and_says_why(self):
+        for configuration, defines in (('Debug', ()), ('Release', ('AN_INSTRUMENTATION=address',))):
+            for system in ('Windows', 'Linux'):
+                commands, _needs = self.commands(system=system, configuration=configuration, defines=defines)
+                self.assertEqual(self.packagers(commands, 'ISCC') + self.packagers(commands, 'linux_packager.sh'), [],
+                                 commands)
+                self.assertIn('Release tree', commands)
+
+    def test_without_inno_setup_the_target_names_the_minimum_and_the_bootstrap(self):
+        commands, _needs = self.commands(defines=['AN_ISCC=AN_ISCC-NOTFOUND'])
+        self.assertEqual(self.packagers(commands, 'win_installer.iss'), [], commands)
+        self.assertIn('Inno Setup', commands)
+        self.assertIn('bootstrap.py --tools', commands)
+
+
+class InstallerPresetsTests(unittest.TestCase):
+    """The shipping trees' installers: a build preset of the `installers` target each, and a workflow that configures,
+    builds, tests and then makes them."""
+
+    SHIPPING = ('clang-cl-release', 'linux-release')
+
+    def setUp(self):
+        document = json.loads((REPO_ROOT / 'CMakePresets.json').read_text(encoding='utf-8'))
+        self.build = {preset['name']: preset for preset in document['buildPresets']}
+        self.workflow = {preset['name']: preset for preset in document['workflowPresets']}
+
+    def test_each_shipping_tree_has_a_build_preset_of_its_installers(self):
+        for name in self.SHIPPING:
+            preset = self.build[name + '-installers']
+            self.assertEqual(preset['configurePreset'], name)
+            self.assertEqual(preset['targets'], ['installers'])
+
+    def test_each_shipping_tree_has_a_workflow_that_tests_before_it_packages(self):
+        for name in self.SHIPPING:
+            steps = [(step['type'], step['name']) for step in self.workflow[name + '-installers']['steps']]
+            self.assertEqual(steps, [('configure', name), ('build', name), ('test', name),
+                                     ('build', name + '-installers')])
 
 
 if __name__ == '__main__':
