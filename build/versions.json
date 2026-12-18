@@ -43,6 +43,11 @@
     "sha256": "ed4ce84f0d9caff66f50bcca6ff6f35aae54ce8135408b3fa33abfc3cb384eb0"
   },
   "innosetup": { "minimum": "6.6" },
+  "sccache": {
+    "version": "0.21.0",
+    "url": "https://github.com/mozilla/sccache/releases/download/v{version}/sccache-v{version}-x86_64-pc-windows-msvc.zip",
+    "sha256": "1a2b19e68170ce500784a9d252c2a63eeca37fe5649bccb6a6bc681072241a34"
+  },
   "clang-format": { "major": 22 },
   "clang-tidy": { "major": 22 },
   "doxygen": {
