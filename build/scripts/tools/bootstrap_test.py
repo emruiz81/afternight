@@ -31,9 +31,11 @@ STUDIO = os.path.join('C:', os.sep, 'VS')
 class FakeHost(bootstrap.Host):
     """A machine the test describes: the files it holds, what its programs print, and what a download brings."""
 
-    def __init__(self, platform, files=(), outputs=None, programs=None, download_bytes=b'', inno=(None, None)):
+    def __init__(self, platform, files=(), outputs=None, programs=None, download_bytes=b'', inno=(None, None),
+                 root=None):
         super().__init__(platform)
         self.files = set(os.path.normcase(os.path.normpath(path)) for path in files)
+        self.root = os.path.normcase(os.path.normpath(root)) if root else None
         self.outputs = outputs or {}
         self.programs = programs or {}
         self.download_bytes = download_bytes
@@ -41,7 +43,13 @@ class FakeHost(bootstrap.Host):
         self.ran = []
 
     def exists(self, path):
-        return os.path.normcase(os.path.normpath(path)) in self.files or os.path.exists(path)
+        """A file the test describes, or one it wrote under its own scratch root - never the machine's own, which would
+        answer for a compiler a case means to be missing wherever the machine has it."""
+        normal = os.path.normcase(os.path.normpath(path))
+        if normal in self.files:
+            return True
+        inside = self.root is not None and (normal == self.root or normal.startswith(self.root + os.sep))
+        return inside and os.path.exists(path)
 
     def which(self, name):
         return self.programs.get(name)
@@ -74,7 +82,7 @@ def complete_windows_host(root, **changes):
     files = [os.path.join(llvm, name) for name in ('clang-cl.exe', 'lld-link.exe', 'llvm-lib.exe', 'clang-format.exe')]
     files += [os.path.join(cmake, 'CMake', 'bin', 'cmake.exe'), os.path.join(cmake, 'Ninja', 'ninja.exe'),
               os.path.join(root, 'vcpkg', 'scripts', 'buildsystems', 'vcpkg.cmake')]
-    arguments = dict(files=files, outputs={'cmake': 'cmake version 4.3.1\n', 'ninja': '1.13.2\n',
+    arguments = dict(files=files, root=root, outputs={'cmake': 'cmake version 4.3.1\n', 'ninja': '1.13.2\n',
                                            'clang-format': 'clang-format version 22.1.3\n'},
                      inno=('ISCC.exe', '6.7.1'))
     arguments.update(changes)
@@ -86,7 +94,7 @@ def complete_linux_host(root, **changes):
                                                        'doxygen', 'cmake', 'ninja')}
     files = list(bootstrap.RAW_COMPILERS) + [os.path.join(root, 'vcpkg', 'scripts', 'buildsystems', 'vcpkg.cmake'),
                                              os.path.join(root, 'installer', 'appimagetool-x86_64.AppImage')]
-    arguments = dict(files=files, programs=programs,
+    arguments = dict(files=files, programs=programs, root=root,
                      outputs={'cmake': 'cmake version 4.5.1\n', 'ninja': '1.13.2\n',
                               'clang-format': 'Ubuntu clang-format version 22.1.0\n', 'doxygen': '1.14.0\n'})
     arguments.update(changes)
