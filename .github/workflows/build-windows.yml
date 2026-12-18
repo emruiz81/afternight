@@ -179,7 +179,8 @@ jobs:
           read -r url sha < <(python -c "import json; s = json.load(open('build/versions.json'))['sccache']; print(s['url'].format(version=s['version']), s['sha256'])" | tr -d '\r')
           curl -fsSL "$url" -o "$RUNNER_TEMP/sccache.zip"
           echo "$sha  $RUNNER_TEMP/sccache.zip" | sha256sum -c -
-          unzip -q -j "$RUNNER_TEMP/sccache.zip" '*/sccache.exe' -d "$RUNNER_TEMP/sccache"
+          # Git's shell on the Windows runner has no unzip: Python takes the one program out of the archive.
+          python -c "import pathlib, sys, zipfile; archive = zipfile.ZipFile(sys.argv[1]); name = next(n for n in archive.namelist() if n.endswith('/sccache.exe')); target = pathlib.Path(sys.argv[2]); target.mkdir(parents=True, exist_ok=True); (target / 'sccache.exe').write_bytes(archive.read(name))" "$RUNNER_TEMP/sccache.zip" "$RUNNER_TEMP/sccache"
           echo "$RUNNER_TEMP/sccache" >> "$GITHUB_PATH"
 
       - name: Restore the compiler cache
@@ -406,7 +407,8 @@ jobs:
           read -r url sha < <(python -c "import json; s = json.load(open('build/versions.json'))['sccache']; print(s['url'].format(version=s['version']), s['sha256'])" | tr -d '\r')
           curl -fsSL "$url" -o "$RUNNER_TEMP/sccache.zip"
           echo "$sha  $RUNNER_TEMP/sccache.zip" | sha256sum -c -
-          unzip -q -j "$RUNNER_TEMP/sccache.zip" '*/sccache.exe' -d "$RUNNER_TEMP/sccache"
+          # Git's shell on the Windows runner has no unzip: Python takes the one program out of the archive.
+          python -c "import pathlib, sys, zipfile; archive = zipfile.ZipFile(sys.argv[1]); name = next(n for n in archive.namelist() if n.endswith('/sccache.exe')); target = pathlib.Path(sys.argv[2]); target.mkdir(parents=True, exist_ok=True); (target / 'sccache.exe').write_bytes(archive.read(name))" "$RUNNER_TEMP/sccache.zip" "$RUNNER_TEMP/sccache"
           echo "$RUNNER_TEMP/sccache" >> "$GITHUB_PATH"
 
       - name: Restore the compiler cache
