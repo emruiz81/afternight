@@ -183,6 +183,20 @@ jobs:
           python -c "import pathlib, sys, zipfile; archive = zipfile.ZipFile(sys.argv[1]); name = next(n for n in archive.namelist() if n.endswith('/sccache.exe')); target = pathlib.Path(sys.argv[2]); target.mkdir(parents=True, exist_ok=True); (target / 'sccache.exe').write_bytes(archive.read(name))" "$RUNNER_TEMP/sccache.zip" "$RUNNER_TEMP/sccache"
           echo "$RUNNER_TEMP/sccache" >> "$GITHUB_PATH"
 
+      # The documentation checks need a Doxygen that reads every tag of the configuration (1.10 or later); the one the
+      # runner carries is older, and ignores one. The release build/versions.json pins for Windows, refused unless its
+      # SHA-256 is the one written there, named to the checks in DOXYGEN_BIN.
+      - name: Install Doxygen
+        shell: bash
+        run: |
+          read -r url sha < <(python -c "import json; d = json.load(open('build/versions.json'))['doxygen']['windows']; print(d['url'], d['sha256'])" | tr -d '\r')
+          curl -fsSL "$url" -o "$RUNNER_TEMP/doxygen.zip"
+          echo "$sha  $RUNNER_TEMP/doxygen.zip" | sha256sum -c -
+          # The program and the library it imports.
+          python -c "import sys, zipfile; archive = zipfile.ZipFile(sys.argv[1]); [archive.extract(name, sys.argv[2]) for name in ('doxygen.exe', 'libclang.dll')]" "$RUNNER_TEMP/doxygen.zip" "$RUNNER_TEMP/doxygen"
+          echo "DOXYGEN_BIN=$RUNNER_TEMP\\doxygen\\doxygen.exe" >> "$GITHUB_ENV"
+          "$RUNNER_TEMP/doxygen/doxygen.exe" --version
+
       - name: Restore the compiler cache
         uses: actions/cache/restore@v5
         with:

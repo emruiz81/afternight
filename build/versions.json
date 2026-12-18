@@ -54,7 +54,11 @@
     "minimum": "1.10.0",
     "version": "1.14.0",
     "url": "https://github.com/doxygen/doxygen/releases/download/Release_1_14_0/doxygen-1.14.0.linux.bin.tar.gz",
-    "sha256": "e5d6ae24d0bf3f0cdc4d8f146726b89ca323922f19441af99b1872d503665ad6"
+    "sha256": "e5d6ae24d0bf3f0cdc4d8f146726b89ca323922f19441af99b1872d503665ad6",
+    "windows": {
+      "url": "https://github.com/doxygen/doxygen/releases/download/Release_1_14_0/doxygen-1.14.0.windows.x64.bin.zip",
+      "sha256": "3843742c604e145dab26f74ebd386af0656bc2feb6f834c12c1abb7b3c019d8b"
+    }
   },
   "onetbb-tsan": {
     "archive": "https://github.com/uxlfoundation/oneTBB/archive/refs/tags/v{version}.tar.gz",
