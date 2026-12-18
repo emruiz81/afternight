@@ -29,8 +29,8 @@ Usage:
     python build/scripts/tools/run_sanitizer_campaign.py --check
     python build/scripts/tools/run_sanitizer_campaign.py --configuration address
     python build/scripts/tools/run_sanitizer_campaign.py --configuration address --label suite.core
-    python build/scripts/tools/run_sanitizer_campaign.py --configuration address --cmake build/cmake/linux-asan \
-        --ctest-label engine
+    python build/scripts/tools/run_sanitizer_campaign.py --configuration address --ctest-label engine
+    python build/scripts/tools/run_sanitizer_campaign.py --configuration address --cmake build/cmake/linux-asan
 
 `--check` reads the matrix and the configured trees and runs nothing, which is what a build-graph check wants.
 
@@ -905,7 +905,7 @@ def main(argv=None, stream=sys.stdout, list_tests=None):
                         help='the instrumented tree to run, build/cmake/<preset>, in place of the one that builds into '
                              'the configuration\'s instrumented runnable tree')
     parser.add_argument('--ctest-label', default=None,
-                        help='with --cmake, run only the rows whose suite the tree\'s CTest gives this label')
+                        help='run only the rows whose suite the tree\'s CTest gives this label')
     parser.add_argument('--storage-root', default=None)
     parser.add_argument('--output', default=None, help='where every row\'s whole output is kept')
     parser.add_argument('--asan-runtime-dir', default=None,
