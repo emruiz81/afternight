@@ -387,6 +387,10 @@ struct JobsOnDisk
 
 /// Removes history folders of a project by their names; the bytes of the files it removed. A run's archive of a job
 /// that writes to the project's own folder is the job's and stays. For a worker.
+///
+/// Each folder is claimed first, as a compaction claims one: a history whose view has just closed is finishing its
+/// writes there - its index lands on a worker a moment later - and the removal waits for them, so nothing the history
+/// wrote last is left behind; a folder a view's history keeps is not removed.
 [[nodiscard]] std::uint64_t removeHistoryFolders(const QString& folder, const QStringList& names,
                                                  const ProjectOrigin origin)
 {
@@ -396,6 +400,13 @@ struct JobsOnDisk
     {
         const QString history = histories.filePath(name);
         if (!QFileInfo(history).isDir() || (origin == ProjectOrigin::IntegrationJob && isRunArchive(history)))
+        {
+            continue;
+        }
+        bool kept = false;
+        const std::shared_ptr<void> claim =
+            an::ui::history::detail::claimHistoryHome(history, an::ui::history::detail::HomeUse::Worker, {}, kept);
+        if (!claim)
         {
             continue;
         }

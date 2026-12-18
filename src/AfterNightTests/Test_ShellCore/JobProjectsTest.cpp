@@ -19,6 +19,7 @@
 #include "ShellCoreTestSupport.h"
 
 #include "app/JobProjects.h"
+#include "controls/ImageHistoryIndex.h"
 #include "controls/settings/SettingsKeys.h"
 
 #include <gtest/gtest.h>
@@ -590,6 +591,51 @@ TEST_F(JobProjectsCase, TheHistoriesNoImageListsAreNamedAndRemovedWhenAsked)
     EXPECT_EQ(after.unlistedHistoryBytes, 0u);
     EXPECT_TRUE(after.unlistedHistories.isEmpty());
     EXPECT_EQ(after.historyBytes, report.historyBytes);
+}
+
+// A history no image lists may still be finishing its writes when its removal is asked for: the view that had it
+// closed, and the history writes its index on a worker a moment later. The removal waits for those writes, as a
+// compaction does, and then removes what they left too - begun at once, it left the index it had not seen and the
+// folder with it, which the storage went on counting.
+TEST_F(JobProjectsCase, AnUnlistedHistoryStillBeingWrittenIsRemovedOnceItsWritesHaveLanded)
+{
+    ProjectCreateRequest request;
+    request.name = QStringLiteral("Closing");
+    request.location = m_root.path();
+    const ProjectOutcome made = m_service->create(request);
+    ASSERT_TRUE(made.ok()) << made.why.toStdString();
+    const QString relative = QDir(m_root.path()).relativeFilePath(made.folder);
+    const QString step = write(relative + QStringLiteral("/history/closing-1/step_1.xisf"), 3000);
+    const QString history = QFileInfo(step).absolutePath();
+    const ProjectStorageReport report = measure();
+    ASSERT_EQ(report.unlistedHistories, QStringList{QStringLiteral("closing-1")});
+
+    // The history whose view has just closed says it is finishing its writes there.
+    namespace detail = an::ui::history::detail;
+    const std::uint64_t owner = detail::noteHistoryClosing(history);
+    std::optional<std::uint64_t> freed;
+    m_service->removeUnlistedHistories(*QCoreApplication::instance(), report.unlistedHistories,
+                                       [&freed](const std::uint64_t bytes) { freed = bytes; });
+    QElapsedTimer waited;
+    waited.start();
+    while (waited.elapsed() < 300)
+    {
+        QCoreApplication::processEvents(QEventLoop::AllEvents, 20);
+    }
+    EXPECT_FALSE(freed.has_value()) << "the removal did not wait for the history finishing its writes there";
+
+    // Its last write lands, and it says so.
+    (void)write(relative + QStringLiteral("/history/closing-1/index.json"), 200);
+    detail::noteHistoryClosed(history, owner);
+    waited.restart();
+    while (!freed.has_value() && waited.elapsed() < 20000)
+    {
+        QCoreApplication::processEvents(QEventLoop::AllEvents, 20);
+    }
+    ASSERT_TRUE(freed.has_value()) << "the removal was not told";
+    EXPECT_EQ(*freed, 3200u);
+    EXPECT_FALSE(QFileInfo::exists(history)) << "the history's last write was left behind, and its folder with it";
+    EXPECT_EQ(measure().unlistedHistoryBytes, 0u);
 }
 
 // The integration jobs are read from the application's session database and, while a project is open, from the
