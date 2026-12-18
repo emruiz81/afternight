@@ -144,7 +144,8 @@ A sweep leaves suites out with CTest's own `-E <regex>`.
   PySide6; on Windows the standard library packed as `python/python<version>.zip`), `--tsan-onetbb` (Linux, never by
   default: the oneTBB the installed headers declare, built with ThreadSanitizer into `build/tsan-onetbb`) and `--tools`
   (CMake at the presets' minimum, Ninja, the compilers, clang-format of the pinned major and Inno Setup on Windows; on
-  Linux it installs clang-format, clang-tidy, Doxygen and the pinned appimagetool where they are missing). With none
+  Linux it installs clang-format, clang-tidy and Doxygen where they are missing, and the pinned appimagetool where it is
+  missing or its SHA-256 is not the pinned one's, as an appimagetool an earlier packager downloaded is not). With none
   named it runs all but `--opencl` and `--tsan-onetbb`, and a step whose result is there at its versions does nothing.
   Every version outside vcpkg is written once, in `build/versions.json`, which the bootstrap, the CMake build (Qt's)
   and `product_measurement.py` read.

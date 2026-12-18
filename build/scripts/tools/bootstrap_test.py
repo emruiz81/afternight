@@ -26,15 +26,19 @@ import bootstrap  # noqa: E402
 
 REPO_ROOT = pathlib.Path(__file__).resolve().parents[3]
 STUDIO = os.path.join('C:', os.sep, 'VS')
+PINNED_APPIMAGETOOL = json.loads((REPO_ROOT / bootstrap.VERSIONS).read_text(encoding='utf-8'))['appimagetool']['sha256']
+# The appimagetool a packager of before the pin downloaded as the newest of its day, which a checkout may still hold.
+UNPINNED_APPIMAGETOOL = 'b90f4a8b18967545fda78a445b27680a1642f1ef9488ced28b65398f2be7add2'
 
 
 class FakeHost(bootstrap.Host):
     """A machine the test describes: the files it holds, what its programs print, and what a download brings."""
 
     def __init__(self, platform, files=(), outputs=None, programs=None, download_bytes=b'', inno=(None, None),
-                 root=None):
+                 root=None, digests=None):
         super().__init__(platform)
         self.files = set(os.path.normcase(os.path.normpath(path)) for path in files)
+        self.digests = {os.path.normcase(os.path.normpath(path)): digest for path, digest in (digests or {}).items()}
         self.root = os.path.normcase(os.path.normpath(root)) if root else None
         self.outputs = outputs or {}
         self.programs = programs or {}
@@ -50,6 +54,16 @@ class FakeHost(bootstrap.Host):
             return True
         inside = self.root is not None and (normal == self.root or normal.startswith(self.root + os.sep))
         return inside and os.path.exists(path)
+
+    def sha256(self, path):
+        """The digest the test gives a file it describes, or the digest of one written under the scratch root; None for
+        a file the host does not hold."""
+        if not self.exists(path):
+            return None
+        normal = os.path.normcase(os.path.normpath(path))
+        if normal in self.digests:
+            return self.digests[normal]
+        return bootstrap.sha256_of(path) if os.path.isfile(path) else None
 
     def which(self, name):
         return self.programs.get(name)
@@ -92,9 +106,10 @@ def complete_windows_host(root, **changes):
 def complete_linux_host(root, **changes):
     programs = {name: '/usr/bin/' + name for name in ('clang', 'clang++', 'clang-format-22', 'clang-tidy-22',
                                                        'doxygen', 'cmake', 'ninja')}
+    appimagetool = os.path.join(root, 'installer', 'appimagetool-x86_64.AppImage')
     files = list(bootstrap.RAW_COMPILERS) + [os.path.join(root, 'vcpkg', 'scripts', 'buildsystems', 'vcpkg.cmake'),
-                                             os.path.join(root, 'installer', 'appimagetool-x86_64.AppImage')]
-    arguments = dict(files=files, programs=programs, root=root,
+                                             appimagetool]
+    arguments = dict(files=files, programs=programs, root=root, digests={appimagetool: PINNED_APPIMAGETOOL},
                      outputs={'cmake': 'cmake version 4.5.1\n', 'ninja': '1.13.2\n',
                               'clang-format': 'Ubuntu clang-format version 22.1.0\n', 'doxygen': '1.14.0\n'})
     arguments.update(changes)
@@ -260,6 +275,18 @@ class LinuxStepTests(BootstrapCase):
         self.assertIn('download appimagetool %s' % self.versions['appimagetool']['version'], output)
         self.assertIn(self.versions['appimagetool']['sha256'], output)
 
+    def test_an_appimagetool_that_is_not_the_pinned_build_is_replaced_by_it(self):
+        """A checkout keeps the appimagetool an earlier packager fetched where the pinned one belongs, so the tool is
+        held to the pinned build by its digest, not by being there."""
+        tool = os.path.join(self.root, 'installer', 'appimagetool-x86_64.AppImage')
+        host = complete_linux_host(self.root, digests={tool: UNPINNED_APPIMAGETOOL})
+        output = self.dry_run(host, '--tools')[1]
+        self.assertIn('replace the appimagetool at %s, whose SHA-256 is %s' % (tool, UNPINNED_APPIMAGETOOL), output)
+        self.assertIn('download appimagetool %s' % self.versions['appimagetool']['version'], output)
+        self.assertIn('check its SHA-256 is %s, and keep it as %s' % (self.versions['appimagetool']['sha256'], tool),
+                      output)
+        self.assertNotIn('download appimagetool', self.dry_run(complete_linux_host(self.root), '--tools')[1])
+
 
 class DigestTests(BootstrapCase):
     def test_a_download_whose_digest_differs_is_refused_and_nothing_is_kept(self):
@@ -279,6 +306,13 @@ class DigestTests(BootstrapCase):
         bootstrap.verified_download(host, 'https://example.invalid/file', destination,
                                     bootstrap.hashlib.sha256(b'the release').hexdigest())
         self.assertTrue(os.path.isfile(destination))
+
+    def test_the_machine_reads_a_files_digest_and_none_for_a_missing_file(self):
+        path = os.path.join(self.root, 'file')
+        pathlib.Path(path).write_bytes(b'the release')
+        machine = bootstrap.Host('linux')
+        self.assertEqual(machine.sha256(path), bootstrap.hashlib.sha256(b'the release').hexdigest())
+        self.assertIsNone(machine.sha256(os.path.join(self.root, 'missing')))
 
 
 class ToolTests(BootstrapCase):
@@ -308,6 +342,14 @@ class ToolTests(BootstrapCase):
         problems = self.findings(host)[0]
         self.assertTrue(any('clang-format 18 is installed and the formatter is pinned to 22' in p for p in problems))
         self.assertTrue(any('Inno Setup 6.5.4 is older than 6.6' in p for p in problems))
+
+    def test_an_appimagetool_other_than_the_pinned_build_is_reported(self):
+        tool = os.path.join(self.root, 'installer', 'appimagetool-x86_64.AppImage')
+        problems = self.findings(complete_linux_host(self.root, digests={tool: UNPINNED_APPIMAGETOOL}))[0]
+        self.assertEqual(len(problems), 1, problems)
+        self.assertIn('%s is not appimagetool %s' % (tool, self.versions['appimagetool']['version']), problems[0])
+        self.assertIn(UNPINNED_APPIMAGETOOL, problems[0])
+        self.assertIn('--tools replaces it', problems[0])
 
     def test_a_missing_clang_cl_is_reported(self):
         host = complete_windows_host(self.root)

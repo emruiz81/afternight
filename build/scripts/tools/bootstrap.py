@@ -24,7 +24,8 @@ The steps, in the order they run:
   ThreadSanitizer, into build/tsan-onetbb, where the linux-tsan preset finds it; and
 * `--tools` checks the tools the build and its checks run - CMake at the minimum build/versions.json names, Ninja, the
   compilers, clang-format of the pinned major, and Inno Setup on Windows - and on Linux installs clang-format and
-  clang-tidy of the pinned major, Doxygen and the pinned appimagetool where they are missing.
+  clang-tidy of the pinned major and Doxygen where they are missing, and the pinned appimagetool where it is missing or
+  is another build, such as the newest of its day an earlier packager downloaded.
 
 `--all`, the default, is every step but `--opencl` and `--tsan-onetbb`. Configure never installs anything: it finds what
 this tool installed. Every version outside vcpkg is written once, in build/versions.json, which CMake and the checks read
@@ -131,6 +132,10 @@ class Host:
 
     def exists(self, path):
         return os.path.exists(path)
+
+    def sha256(self, path):
+        """A file's SHA-256, or None when there is no such file."""
+        return sha256_of(path) if os.path.isfile(path) else None
 
     def output(self, argv):
         """What a program prints, or None when it cannot be run."""
@@ -492,9 +497,15 @@ class Bootstrap:
                     problems.append('%s is not installed; run --system' % compiler)
             formatter = located('clang-format-%d' % major)
             appimagetool = self.path('installer', 'appimagetool-x86_64.AppImage')
-            if not self.host.exists(appimagetool):
-                notes.append('appimagetool %s is not installed; --tools downloads it'
-                             % self.versions['appimagetool']['version'])
+            pinned = self.versions['appimagetool']
+            found = self.host.sha256(appimagetool)
+            if found is None:
+                notes.append('appimagetool %s is not installed; --tools downloads it' % pinned['version'])
+            elif found != pinned['sha256'].lower():
+                problems.append('%s is not appimagetool %s: its SHA-256 is %s, where build/versions.json pins %s; '
+                                '--tools replaces it' % (appimagetool, pinned['version'], found, pinned['sha256']))
+            else:
+                notes.append('appimagetool %s' % pinned['version'])
         found = re.search(r'clang-format version (\d+)', self.host.output([formatter, '--version']) or '') \
             if formatter else None
         if not found:
@@ -552,17 +563,21 @@ class Bootstrap:
 
             steps.append(Action('download Doxygen %s from %s, check its SHA-256 is %s, and install it as %s'
                                 % (doxygen['version'], doxygen['url'], doxygen['sha256'], target), install_doxygen))
+        # The appimagetool is held by its digest, not by being there: a checkout keeps the one an earlier packager
+        # downloaded, the newest of its day, where the pinned one belongs.
         appimagetool = self.versions['appimagetool']
         destination = self.path('installer', 'appimagetool-x86_64.AppImage')
-        if not self.host.exists(destination):
+        held = self.host.sha256(destination)
+        if held != appimagetool['sha256'].lower():
             url = appimagetool['url'].format(version=appimagetool['version'])
 
             def install_appimagetool():
                 verified_download(self.host, url, destination, appimagetool['sha256'])
                 os.chmod(destination, 0o755)
 
-            steps.append(Action('download appimagetool %s from %s, check its SHA-256 is %s, and keep it as %s'
-                                % (appimagetool['version'], url, appimagetool['sha256'], destination),
+            replaced = 'replace the appimagetool at %s, whose SHA-256 is %s: ' % (destination, held) if held else ''
+            steps.append(Action(replaced + 'download appimagetool %s from %s, check its SHA-256 is %s, and keep it as '
+                                '%s' % (appimagetool['version'], url, appimagetool['sha256'], destination),
                                 install_appimagetool))
         return steps
 
