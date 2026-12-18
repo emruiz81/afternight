@@ -307,7 +307,18 @@ out of date, and it schedules every target's units at once.
   window, the log, the crash reports and the package that installs them cannot name different releases - and the
   AppImage is made by the appimagetool the bootstrap pins. Only a Release tree that carries no instrumentation ships;
   without Inno Setup at the minimum `build/versions.json` names, the target says what to install. A release configures
-  with `-DAFTERNIGHT_REQUIRE_DOCS=ON`, under which a missing user guide stops both packagers.
+  with `-DAFTERNIGHT_REQUIRE_DOCS=ON`, under which a missing user guide stops both packagers. `user-guide` builds the
+  guide they carry with `build/scripts/tools/build_user_guide.py`: MkDocs, strictly, in `docs/user-guide/.venv` with
+  the guide's hashed requirements, into `docs/user-guide/site`.
+- **One formatter, as continuous integration checks.** `python build/scripts/tools/format_changed.py [--apply] [<base>]`
+  checks, or with `--apply` formats, every C and C++ file under `src/` the working tree adds, copies, modifies or renames
+  against the base (`CLANG_FORMAT_BASE`, else `origin/main`), and every untracked one, each whole - the hosted check's
+  rule, where the helpers above format and check the changed lines alone and so pass a change the hosted check fails.
+  A file keeps its line endings: the check compares lines whatever their endings, as a checkout writes every source with
+  CRLF, and `--apply` writes CRLF where the file had them and LF otherwise. It runs the clang-format of the major
+  `build/versions.json` pins where it finds one, and says when it runs another. CTest runs it as the test
+  `format.changed`, labelled `format` and in no preset, since it reads the change rather than the tree:
+  `ctest --test-dir build/cmake/<preset> -L format`.
 - **An isolated suite is made from its list alone.** `an_isolated_suite` makes a test executable whose record names a
   list in `isolated_sources.txt` from that list and nothing else: its units of the platform and its stubs, each
   compiled once; its include directories, then the published headers of the class's engine; its definitions after

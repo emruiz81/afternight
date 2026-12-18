@@ -349,6 +349,30 @@ class PresetsTests(unittest.TestCase):
         for name in visible:
             self.assertEqual(jobs(name), 1 if name.endswith('-native-look') else 4, name)
 
+    def test_a_preset_runs_the_formatters_test_only_by_its_label(self):
+        """The formatter's test reads the working tree against a base, not the tree the preset built, so a sweep, the
+        checks and the tools' tests leave it out."""
+        import re
+        document = json.loads((REPO_ROOT / 'CMakePresets.json').read_text(encoding='utf-8'))
+        presets = {preset['name']: preset for preset in document['testPresets']}
+
+        def filters(name, kind, field):
+            preset = presets[name]
+            found = [preset.get('filter', {}).get(kind, {}).get(field)]
+            inherited = preset.get('inherits', [])
+            for parent in [inherited] if isinstance(inherited, str) else inherited:
+                found += filters(parent, kind, field)
+            return [pattern for pattern in found if pattern]
+
+        def admits(name, field, value):
+            included = filters(name, 'include', field)
+            return (not included or any(re.search(pattern, value) for pattern in included)) and \
+                not any(re.search(pattern, value) for pattern in filters(name, 'exclude', field))
+
+        for name, preset in presets.items():
+            if not preset.get('hidden'):
+                self.assertFalse(admits(name, 'label', 'format') and admits(name, 'name', 'format.changed'), name)
+
 
 class SuiteRegistrationTests(RegistryCase):
     """cmake/AfterNightTesting.cmake: what a suite is labelled and how long it may run, from its record."""
@@ -757,6 +781,18 @@ class ChecksRegistrationTests(RegistryCase):
         self.assertNotIn('checks.check_budgets', checks)
         # A tree's deployment carries all its binaries load, the Visual C++ runtime among them, so no check is held off.
         self.assertEqual([name for name, (_command, properties) in checks.items() if properties.get('DISABLED')], [])
+
+    def test_the_formatter_is_one_test_labelled_format_that_checks_the_change_against_its_default_base(self):
+        """The change's C and C++ files, whole, as continuous integration checks them; no check or tool test carries
+        its label, so it runs alone or not at all."""
+        tests = self.listing()
+        formatter = {name: value for name, value in tests.items() if name.startswith('format.')}
+        self.assertEqual(sorted(formatter), ['format.changed'])
+        command, properties = formatter['format.changed']
+        self.assertEqual(command[1:], [_quoted(self.tools / 'format_changed.py'), '--check'])
+        self.assertEqual(properties['LABELS'], ['format'])
+        self.assertEqual([name for name, (_command, properties) in tests.items()
+                          if 'format' in properties['LABELS'] and not name.startswith('format.')], [])
 
     def test_the_checks_are_the_light_ones_of_the_common_list_with_its_arguments(self):
         """docs/dev/LOCAL_VALIDATION.md's common list is the checks: each line one test with the arguments the line
@@ -1214,6 +1250,14 @@ class PackagingTests(RegistryCase):
                 self.assertEqual(self.packagers(commands, 'ISCC') + self.packagers(commands, 'linux_packager.sh'), [],
                                  commands)
                 self.assertIn('Release tree', commands)
+
+    def test_the_user_guide_is_a_target_its_tool_builds(self):
+        self.commands()
+        listed = subprocess.run([NINJA, '-C', str(self.root / 'build'), '-t', 'commands', 'user-guide'],
+                                capture_output=True, text=True, check=False)
+        self.assertEqual(listed.returncode, 0, listed.stderr)
+        self.assertIn('%s/build_user_guide.py' % _quoted(REPO_ROOT / 'build' / 'scripts' / 'tools'),
+                      listed.stdout.replace('\\', '/'))
 
     def test_without_inno_setup_the_target_names_the_minimum_and_the_bootstrap(self):
         commands, _needs = self.commands(defines=['AN_ISCC=AN_ISCC-NOTFOUND'])

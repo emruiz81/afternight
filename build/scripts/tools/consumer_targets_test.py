@@ -823,11 +823,13 @@ class CMakeTreeRunnerTest(CMakeTreeCase):
         self.set_property('Test_EngineCore', 'ENVIRONMENT', None)
         self.assertFinding('cmake/fixture: Test_EngineCore runs without AFTERNIGHT_TEST_REQUIRE_EXTENSION_HOST=1')
 
-    def test_the_sweep_and_the_checks_are_no_suites(self) -> None:
+    def test_the_sweep_the_checks_and_the_formatter_are_no_suites(self) -> None:
         self.listing['tests'].append({'name': 'checks.check_build_graph', 'command': ['python', 'x.py'],
                                       'properties': [{'name': 'LABELS', 'value': ['checks']}]})
         self.listing['tests'].append({'name': 'tools.build_graph_test', 'command': ['python', 'y.py'],
                                       'properties': [{'name': 'LABELS', 'value': ['tools']}]})
+        self.listing['tests'].append({'name': 'format.changed', 'command': ['python', 'format_changed.py', '--check'],
+                                      'properties': [{'name': 'LABELS', 'value': ['format']}]})
         self.assertEqual(self.findings(), [])
 
     def test_a_tree_ctest_cannot_list_is_a_finding(self) -> None:

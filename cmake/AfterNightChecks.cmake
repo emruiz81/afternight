@@ -14,6 +14,10 @@
 # the CMake and the Ninja this tree was configured with, which the tests of the build's own definitions configure
 # scratch projects with.
 #
+# The formatter's check, format_changed.py --check, is one test labelled `format`, alone: it reads the working tree's
+# change against a base - CLANG_FORMAT_BASE, else origin/main - rather than the tree the preset built, so no preset of
+# the suites, the checks or the tools' tests runs it, and `ctest --test-dir build/cmake/<preset> -L format` does.
+#
 # The checks read a configured tree through its File API reply - the codemodel, the cache, the files the configure read
 # and the toolchains (build/scripts/tools/build_graph.py) - which this module asks for with cmake_file_api(QUERY). A
 # configure answers that in the same run, the first of an empty tree included, where a query file written during a
@@ -66,6 +70,10 @@ function(an_register_checks)
             TIMEOUT ${timeout}
             ENVIRONMENT "AFTERNIGHT_CMAKE=${CMAKE_COMMAND};AFTERNIGHT_NINJA=${CMAKE_MAKE_PROGRAM}")
     endforeach()
+
+    add_test(NAME format.changed COMMAND "${AN_PYTHON}" "${AN_TOOLS_DIRECTORY}/format_changed.py" --check
+             WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}")
+    set_tests_properties(format.changed PROPERTIES LABELS format TIMEOUT ${AN_CHECK_TIMEOUT})
 
     # What reads the symbols a published header declares exported: LLVM's reader, beside the compiler where the
     # compiler is LLVM's, and on Linux under the compiler's own version too.

@@ -83,9 +83,10 @@ RUNNERS = ('build/scripts/linux/run_tests.sh', 'build/scripts/msvc/run_tests.bat
 # What CTest starts every suite through (cmake/AfterNightTesting.cmake), and the environment it gives each.
 SUITE_LAUNCHER = 'build/scripts/tools/run_suite.py'
 SUITE_ENVIRONMENT = 'AFTERNIGHT_TEST_REQUIRE_EXTENSION_HOST=1'
-# The tests of a CMake tree that run no suite: the sweep of what earlier runs left, and the checks and the tools' tests.
+# The tests of a CMake tree that run no suite: the sweep of what earlier runs left, the checks, the tools' tests and the
+# formatter's check of the change.
 NOT_SUITES = ('stale-scratch',)
-NOT_SUITE_LABELS = ('checks', 'tools')
+NOT_SUITE_LABELS = ('checks', 'tools', 'format')
 # The inputs every build reads besides the sources of its targets, so every manifest covers them.
 BUILD_DEFINITIONS = ('build/premake', 'build/scripts/tools', 'python')
 
@@ -569,7 +570,7 @@ def ctest_findings(registry: Registry, label: str, workspaces, listing: dict) ->
     Every `Test_*` program the tree builds is one test of its name, started through the launcher, which runs the
     program's own binary in the program's own directory with the runners' environment; its labels name `product` when
     its record gives it to the runners and `engine` otherwise; and CTest runs no suite the registry does not declare.
-    The stale-scratch sweep and the tests labelled `checks` or `tools` run no suite.
+    The stale-scratch sweep and the tests labelled `checks`, `tools` or `format` run no suite.
     """
     problems = []
     built = {}

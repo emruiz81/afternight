@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # SPDX-FileCopyrightText: 2026 Ezequiel Ruiz
 #
-# The installers: the `installers` target, which `all` leaves out.
+# The installers and the user guide they carry: the targets `installers` and `user-guide`, which `all` leaves out.
 #
 # Both packagers copy the tree's deployed runnable directory and subtract a list of patterns, so the target first proves
 # what they would carry - build/scripts/tools/check_installer_payload.py over the packagers, the target registry and
@@ -21,7 +21,10 @@
 # depends on a packager. With AFTERNIGHT_REQUIRE_DOCS, a release's switch, a missing user guide stops both packagers
 # where a developer's package would leave it out.
 #
-# Tests: build/scripts/tools/cmake_registry_test.py (the target's commands), build/scripts/tools/
+# `user-guide` builds the user guide into docs/user-guide/site, where both installers take it from, by
+# build/scripts/tools/build_user_guide.py - MkDocs, strictly, in the guide's own environment of hashed requirements.
+#
+# Tests: build/scripts/tools/cmake_registry_test.py (the targets' commands), build/scripts/tools/
 # check_installer_payload_test.py (what the packagers carry, and the version they are handed)
 
 include_guard(GLOBAL)
@@ -70,8 +73,15 @@ function(_an_inno_setup compiler_out version_out minimum_out)
     set(${minimum_out} "${minimum}" PARENT_SCOPE)
 endfunction()
 
-# The `installers` target. Called once, after the runtime targets.
+# The `installers` and `user-guide` targets. Called once, after the runtime targets.
 function(an_packaging_targets)
+    add_custom_target(user-guide
+        COMMAND "${AN_PYTHON}" "${AN_TOOLS_DIRECTORY}/build_user_guide.py"
+        WORKING_DIRECTORY "${CMAKE_CURRENT_FUNCTION_LIST_DIR}/.."
+        COMMENT "Building the user guide into docs/user-guide/site"
+        USES_TERMINAL
+        VERBATIM)
+
     set(checks
         COMMAND "${AN_PYTHON}" "${AN_TOOLS_DIRECTORY}/check_installer_payload.py"
         COMMAND "${AN_PYTHON}" "${AN_TOOLS_DIRECTORY}/render_installer_artwork.py" --check)

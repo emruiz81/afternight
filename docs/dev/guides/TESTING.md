@@ -61,7 +61,9 @@ show their windows on the desktop; and on Linux
 `09-measure_extension_host_handshake_release.sh` did.
 The build's checks and the tests of its tools are CTest tests of the same tree, labelled `checks` and `tools`
 (`ctest --preset clang-cl-release-checks`, `ctest --preset clang-cl-release-tools`); the preset of every suite runs
-neither, and `consumer_targets.py check` holds what CTest lists to the registry.
+neither, and `consumer_targets.py check` holds what CTest lists to the registry. The formatter's check of the working
+tree's change, `format.changed`, is labelled `format` and run by no preset (`ctest --test-dir build/cmake/<preset> -L
+format`).
 
 **What a case is written against.** A test is written before the code it proves, and a repaired
 defect gains the case that would have caught it. A differential case compares a compiled path with the
