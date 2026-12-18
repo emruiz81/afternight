@@ -97,7 +97,9 @@ def _quoted(path):
 @unittest.skipIf(CMAKE is None, 'no cmake found; set AFTERNIGHT_CMAKE')
 class RegistryCase(unittest.TestCase):
     def setUp(self):
-        self.root = pathlib.Path(tempfile.mkdtemp())
+        # The long form of the folder: a runner's temporary folder can be named by a short one (RUNNER~1), which CMake
+        # spells long in the paths it makes and short in the source folder it was handed.
+        self.root = pathlib.Path(os.path.realpath(tempfile.mkdtemp()))
         self.addCleanup(shutil.rmtree, self.root, True)
         self.registry = self.root / 'consumer_targets.txt'
         self.sources = self.root / 'isolated_sources.txt'
