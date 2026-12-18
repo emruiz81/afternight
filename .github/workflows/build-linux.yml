@@ -76,15 +76,22 @@ permissions:
   contents: read
 
 env:
-  # Keep in sync with .github/workflows/cache-linux.yml
-  QT_VERSION: "6.10.3"
-  PYTHON_VERSION: "3.14.7"
-  PYTHON_BUILD_DATE: "20260814"
+  # The runnable tree the ci-linux preset writes.
+  RUNNABLE: bin/clang-cmake/release
+  # The compiler cache: a directory of the workspace, saved to the Actions cache. A unit that uses a precompiled header
+  # is cached only when the header's definitions and times are let alone.
+  CCACHE_DIR: ${{ github.workspace }}/.ccache
+  CCACHE_MAXSIZE: 4G
+  CCACHE_SLOPPINESS: pch_defines,time_macros,include_file_mtime,include_file_ctime
 
 jobs:
   prepare-cache:
     uses: ./.github/workflows/cache-linux.yml
 
+  # Clang builds the product through the ci-linux preset, which is linux-release with the release-only triplet and
+  # ccache in front of the compiler; CTest runs every suite, the checks and the tools' tests. The steps are the ci-linux
+  # workflow preset's, one a step, so each reports its own time and a dispatch can leave out suites (ctest -E) or the
+  # tests.
   build:
     needs: prepare-cache
     # The distribution the Linux build is validated on.
@@ -96,10 +103,12 @@ jobs:
       artifact_name: ${{ steps.set-artifact-name.outputs.name }}
 
     steps:
+      # The whole history: the sign-off check reads the commits since main.
       - name: Checkout repository
         uses: actions/checkout@v6
         with:
-          submodules: recursive
+          submodules: true
+          fetch-depth: 0
 
       - name: Set artifact name
         id: set-artifact-name
@@ -121,89 +130,122 @@ jobs:
           echo "After:"
           df -h /
 
-      # The distribution packages, exactly as a development machine installs them.
-      - name: Install system dependencies
-        run: build/scripts/linux/02-install_linux_deps.sh system
+      # The distribution packages, exactly as a development machine installs them, and the compiler cache.
+      - name: Install the distribution packages
+        run: |
+          python3 build/scripts/tools/bootstrap.py --system
+          sudo apt-get install -y ccache
 
-      # ===== Restore dependency caches =====
-      - name: Restore Qt cache
+      # ===== Restore the dependencies the cache job installed =====
+      - name: Restore the installed vcpkg manifests
         uses: actions/cache/restore@v5
         with:
-          path: Qt6
-          key: qt-linux-${{ env.QT_VERSION }}-clang-linux_gcc_64-v1
-          fail-on-cache-miss: true
-
-      - name: Restore Embedded Python cache
-        uses: actions/cache/restore@v5
-        with:
-          path: python/python/tools_linux
-          key: python-linux-${{ env.PYTHON_VERSION }}-${{ env.PYTHON_BUILD_DATE }}-${{ hashFiles('build/scripts/python/**') }}
-          fail-on-cache-miss: true
-
-      - name: Restore vcpkg installed packages cache
-        uses: actions/cache/restore@v5
-        with:
-          path: vcpkg/installed
+          path: |
+            vcpkg_installed
+            build/vcpkg/raw/vcpkg_installed
           key: ${{ needs.prepare-cache.outputs.vcpkg_key }}
           fail-on-cache-miss: true
 
-      - name: Restore KDDockWidgets cache
+      - name: Restore Qt
         uses: actions/cache/restore@v5
         with:
-          path: kddockwidgets/build-clang-install
-          key: ${{ needs.prepare-cache.outputs.kddockwidgets_key }}
+          path: Qt6
+          key: ${{ needs.prepare-cache.outputs.qt_key }}
           fail-on-cache-miss: true
 
-      - name: Restore OpenXISF cache
+      - name: Restore the bundled Python runtime
         uses: actions/cache/restore@v5
         with:
-          path: openxisf/build-clang-install
-          key: ${{ needs.prepare-cache.outputs.openxisf_key }}
+          path: python/python/tools_linux
+          key: ${{ needs.prepare-cache.outputs.python_key }}
           fail-on-cache-miss: true
 
-      - name: Restore OpenFITS cache
-        uses: actions/cache/restore@v5
-        with:
-          path: openfits/build-clang-install
-          key: ${{ needs.prepare-cache.outputs.openfits_key }}
-          fail-on-cache-miss: true
+      # CMake, Ninja, the compilers and clang-format at the versions the repository needs; clang-format, clang-tidy,
+      # Doxygen and the pinned appimagetool are installed where they are missing.
+      - name: Check the toolchain
+        run: python3 build/scripts/tools/bootstrap.py --tools
 
-      # ===== The numbered build scripts, in their mandatory order =====
-      - name: Generate project files
-        run: build/scripts/linux/01-create_project_files.sh
-
-      - name: Build AfterNight
-        run: build/scripts/linux/04a-build_afternight_release.sh
-
-      - name: Deploy dependencies
-        run: build/scripts/linux/05a-deploy_all_deps_release.sh
-
-      # ===== Build and run tests =====
-      - name: Build tests
+      # What the checks and the tools' tests import beyond the standard library: the guide's model (PyYAML, with the
+      # guide's hashed lock) and NumPy and Pillow at the bundled runtime's pins, in an environment of their own, which
+      # configure finds first.
+      - name: Install what the tools import
         if: ${{ inputs.run_tests }}
-        run: build/scripts/linux/08a-build_afternight_tests_release.sh
+        run: |
+          python3 -m venv "$RUNNER_TEMP/tools"
+          "$RUNNER_TEMP/tools/bin/python" -m pip install --require-hashes -r docs/user-guide/requirements.txt
+          read -r -a pins <<< "$(python3 -c "import json; p = json.load(open('build/versions.json'))['pip']; print('numpy==%s pillow==%s' % (p['numpy'], p['pillow']))")"
+          "$RUNNER_TEMP/tools/bin/python" -m pip install "${pins[@]}"
+          echo "$RUNNER_TEMP/tools/bin" >> "$GITHUB_PATH"
 
-      # The runner gives each executable a storage root of its own, requires the extension host beside the suites,
-      # writes each executable's report into the results directory and runs every executable, failing at the end with
-      # the list of those that failed.
+      - name: Restore the compiler cache
+        uses: actions/cache/restore@v5
+        with:
+          path: .ccache
+          key: ccache-ci-linux-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: |
+            ccache-ci-linux-
+
+      # A release requires the user guide its AppImage carries; the installers target reads that when it is configured.
+      - name: Configure
+        run: |
+          require_docs=OFF
+          if [ "${{ inputs.upload_release_assets }}" = "true" ]; then require_docs=ON; fi
+          ccache --zero-stats
+          cmake --preset ci-linux -DAFTERNIGHT_REQUIRE_DOCS=$require_docs
+
+      - name: Build
+        run: cmake --build --preset ci-linux
+
+      # How much the cache served, measured: the compiles it was asked for, its hits and its misses.
+      - name: Report the compiler cache
+        if: ${{ always() }}
+        run: |
+          ccache --show-stats --verbose | tee ccache-stats.txt
+          { echo '### ccache (ci-linux)'; echo '```'; cat ccache-stats.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Save the compiler cache
+        if: ${{ always() && github.event_name != 'pull_request' }}
+        uses: actions/cache/save@v5
+        with:
+          path: .ccache
+          key: ccache-ci-linux-${{ github.run_id }}-${{ github.run_attempt }}
+
+      # ===== Run the suites, the checks and the tools' tests =====
+      # The launcher gives each suite a storage root of its own and writes its report into the results directory;
+      # CTest runs every suite, two at a time, and writes a JUnit report beside the tree.
       - name: Run tests
         if: ${{ inputs.run_tests }}
         env:
-          AFTERNIGHT_SKIP_TESTS: ${{ inputs.skip_tests }}
+          SKIP: ${{ inputs.skip_tests }}
           AFTERNIGHT_TEST_RESULTS_DIR: ${{ github.workspace }}/test-results
         run: |
           echo "Disk before tests:"
           df -h / "${TMPDIR:-/tmp}"
           trap 'echo "Disk after tests:"; df -h / "${TMPDIR:-/tmp}"' EXIT
           mkdir -p "$AFTERNIGHT_TEST_RESULTS_DIR"
-          build/scripts/linux/run_tests.sh release
+          exclude=()
+          read -r -a skipped <<< "$SKIP"
+          if [ "${#skipped[@]}" -gt 0 ]; then
+            exclude=(-E "^($(IFS='|'; echo "${skipped[*]}"))\$")
+          fi
+          ctest --preset ci-linux "${exclude[@]}"
+
+      - name: Run the checks
+        if: ${{ inputs.run_tests && !cancelled() }}
+        run: ctest --preset ci-linux-checks
+
+      - name: Run the tools' tests
+        if: ${{ inputs.run_tests && !cancelled() }}
+        run: ctest --preset ci-linux-tools
 
       - name: Upload test results
         if: ${{ always() && inputs.run_tests }}
         uses: actions/upload-artifact@v6
         with:
           name: afternight-linux-test-results-${{ github.sha }}
-          path: test-results/
+          path: |
+            test-results/
+            build/cmake/ci-linux/ctest-junit.xml
           retention-days: 7
           if-no-files-found: ignore
 
@@ -221,36 +263,17 @@ jobs:
           name: ${{ inputs.docs_artifact_name }}
           path: docs/user-guide/site
 
-      - name: Fetch the pinned appimagetool
-        if: ${{ inputs.build_installer }}
-        # The version and the SHA-256 build/versions.json pins, where the packager looks for it.
-        run: |
-          version="$(jq -r .appimagetool.version build/versions.json)"
-          url="$(jq -r .appimagetool.url build/versions.json)"
-          curl -fsSL "${url//\{version\}/$version}" -o installer/appimagetool-x86_64.AppImage
-          echo "$(jq -r .appimagetool.sha256 build/versions.json)  installer/appimagetool-x86_64.AppImage" | sha256sum -c -
-          chmod +x installer/appimagetool-x86_64.AppImage
-
+      # The installers target checks the payload, then makes the AppImage with the appimagetool the bootstrap pinned,
+      # handing the packager the version and the tree.
       - name: Build AppImage
         if: ${{ inputs.build_installer }}
-        # The packager states no version of its own: it is handed the one the application states.
-        run: |
-          APP_VERSION="$(sed -n 's/.*kProductVersion\[\] = "\([0-9.]*\)".*/\1/p' src/AfterNightShellCore/core/ApplicationSession.h)"
-          test -n "$APP_VERSION"
-          export APP_VERSION
-          cd installer
-          chmod +x linux_packager.sh
-          if [ "${{ inputs.upload_release_assets }}" = "true" ]; then
-            REQUIRE_DOCS_SITE=1 ./linux_packager.sh
-          else
-            ./linux_packager.sh
-          fi
+        run: cmake --build --preset ci-linux-installers
 
       - name: Package Linux debug symbols for release
         if: ${{ inputs.build_installer && inputs.upload_release_assets }}
         run: |
           mkdir -p release-artifacts
-          mapfile -t debug_files < <(find bin/clang/release -type f -name '*.debug')
+          mapfile -t debug_files < <(find "$RUNNABLE" -type f -name '*.debug')
           if (( ${#debug_files[@]} > 0 )); then
             zip -r "release-artifacts/AfterNight-${{ inputs.release_version }}-linux-debug-symbols.zip" "${debug_files[@]}"
           fi
@@ -291,8 +314,8 @@ jobs:
         with:
           name: ${{ steps.set-artifact-name.outputs.name }}
           path: |
-            bin/clang/release/
-            !bin/clang/release/**/*.debug
+            ${{ env.RUNNABLE }}/
+            !${{ env.RUNNABLE }}/**/*.debug
           retention-days: 7
 
       - name: Upload debug symbols
@@ -300,7 +323,7 @@ jobs:
         uses: actions/upload-artifact@v6
         with:
           name: afternight-linux-debug-symbols-${{ github.sha }}
-          path: bin/clang/release/**/*.debug
+          path: ${{ env.RUNNABLE }}/**/*.debug
           retention-days: 30
           if-no-files-found: ignore
 

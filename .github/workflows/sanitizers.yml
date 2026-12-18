@@ -16,20 +16,16 @@ concurrency:
   group: sanitizers-${{ github.ref }}
   cancel-in-progress: true
 
-env:
-  QT_VERSION: "6.10.3"
-  PYTHON_VERSION: "3.14.7"
-  PYTHON_BUILD_DATE: "20260814"
-
 jobs:
   prepare-cache:
     uses: ./.github/workflows/cache-linux.yml
     with:
       variant: sanitizers
 
-  # The address and leak configurations of the sanitizer campaign, as docs/dev/LOCAL_VALIDATION.md runs them:
-  # the generated instrumentation, the whole active set built over it, and the campaign deciding every row from its
-  # output. The options each configuration applies are the matrix's, never typed here.
+  # The address and leak configurations of the sanitizer campaign, as docs/dev/LOCAL_VALIDATION.md runs them: the
+  # linux-asan preset's tree, every first-party target instrumented, and the campaign deciding every row from its
+  # output. The options each configuration applies are the matrix's, never typed here. The tree links the release-only
+  # dependencies continuous integration caches: an instrumented tree is a Release tree.
   address:
     name: Address and leak campaign
     needs: prepare-cache
@@ -40,7 +36,7 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v6
         with:
-          submodules: recursive
+          submodules: true
 
       - name: Free disk space
         run: |
@@ -49,61 +45,37 @@ jobs:
           sudo apt-get clean
           df -h /
 
-      - name: Install system dependencies
-        run: build/scripts/linux/02-install_linux_deps.sh system
+      - name: Install the distribution packages
+        run: python3 build/scripts/tools/bootstrap.py --system
 
-      - name: Restore Qt cache
+      - name: Restore the installed vcpkg manifests
         uses: actions/cache/restore@v5
         with:
-          path: Qt6
-          key: qt-linux-${{ env.QT_VERSION }}-clang-linux_gcc_64-v1
-          fail-on-cache-miss: true
-
-      - name: Restore Embedded Python cache
-        uses: actions/cache/restore@v5
-        with:
-          path: python/python/tools_linux
-          key: python-linux-${{ env.PYTHON_VERSION }}-${{ env.PYTHON_BUILD_DATE }}-${{ hashFiles('build/scripts/python/**') }}
-          fail-on-cache-miss: true
-
-      - name: Restore vcpkg installed packages cache
-        uses: actions/cache/restore@v5
-        with:
-          path: vcpkg/installed
+          path: |
+            vcpkg_installed
+            build/vcpkg/raw/vcpkg_installed
           key: ${{ needs.prepare-cache.outputs.vcpkg_key }}
           fail-on-cache-miss: true
 
-      - name: Restore KDDockWidgets cache
+      - name: Restore Qt
         uses: actions/cache/restore@v5
         with:
-          path: kddockwidgets/build-clang-install
-          key: ${{ needs.prepare-cache.outputs.kddockwidgets_key }}
+          path: Qt6
+          key: ${{ needs.prepare-cache.outputs.qt_key }}
           fail-on-cache-miss: true
 
-      - name: Restore OpenXISF cache
+      - name: Restore the bundled Python runtime
         uses: actions/cache/restore@v5
         with:
-          path: openxisf/build-clang-install
-          key: ${{ needs.prepare-cache.outputs.openxisf_key }}
+          path: python/python/tools_linux
+          key: ${{ needs.prepare-cache.outputs.python_key }}
           fail-on-cache-miss: true
 
-      - name: Restore OpenFITS cache
-        uses: actions/cache/restore@v5
-        with:
-          path: openfits/build-clang-install
-          key: ${{ needs.prepare-cache.outputs.openfits_key }}
-          fail-on-cache-miss: true
+      - name: Configure the instrumented tree
+        run: cmake --preset linux-asan -DAN_VCPKG_TRIPLET=x64-linux-release
 
-      - name: Generate the instrumented projects
-        run: AFTERNIGHT_SANITIZE=address build/scripts/linux/01-create_project_files.sh
-
-      # The suites are built with the active set, before the deployment that build-linux.yml runs ahead of them:
-      # building a suite reads nothing the deployment copies, only running one does.
-      - name: Build the active set and its tests
-        run: build/scripts/linux/build_active_targets.sh release --tests
-
-      - name: Deploy dependencies
-        run: build/scripts/linux/05a-deploy_all_deps_release.sh
+      - name: Build the instrumented tree
+        run: cmake --build --preset linux-asan
 
       - name: Run the address configuration
         env:
@@ -111,7 +83,7 @@ jobs:
         run: |
           selected=()
           for label in $LABELS; do selected+=(--label "$label"); done
-          python3 build/scripts/tools/run_sanitizer_campaign.py --configuration address \
+          python3 build/scripts/tools/run_sanitizer_campaign.py --configuration address --cmake build/cmake/linux-asan \
             --output "$RUNNER_TEMP/sanitizers/address" "${selected[@]}"
 
       - name: Run the leak configuration
@@ -121,7 +93,7 @@ jobs:
         run: |
           selected=()
           for label in $LABELS; do selected+=(--label "$label"); done
-          python3 build/scripts/tools/run_sanitizer_campaign.py --configuration leak \
+          python3 build/scripts/tools/run_sanitizer_campaign.py --configuration leak --cmake build/cmake/linux-asan \
             --output "$RUNNER_TEMP/sanitizers/leak" "${selected[@]}"
 
       - name: Upload the campaign output

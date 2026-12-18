@@ -9,7 +9,9 @@
       "binaryDir": "${sourceDir}/build/cmake/${presetName}",
       "cacheVariables": {
         "CMAKE_EXPORT_COMPILE_COMMANDS": "ON",
-        "CMAKE_USER_MAKE_RULES_OVERRIDE": "${sourceDir}/cmake/AfterNightFlagsInit.cmake"
+        "CMAKE_USER_MAKE_RULES_OVERRIDE": "${sourceDir}/cmake/AfterNightFlagsInit.cmake",
+        "CMAKE_C_COMPILER_LAUNCHER": "$env{AFTERNIGHT_COMPILER_LAUNCHER}",
+        "CMAKE_CXX_COMPILER_LAUNCHER": "$env{AFTERNIGHT_COMPILER_LAUNCHER}"
       }
     },
     {
@@ -126,6 +128,39 @@
       }
     },
     {
+      "name": "ci-windows",
+      "displayName": "Continuous integration, clang-cl, Release",
+      "description": "clang-cl-release on a hosted runner: the release-only triplet, and sccache in front of the compiler.",
+      "inherits": "clang-cl-release",
+      "cacheVariables": {
+        "AN_VCPKG_TRIPLET": "x64-windows-release",
+        "CMAKE_C_COMPILER_LAUNCHER": "sccache",
+        "CMAKE_CXX_COMPILER_LAUNCHER": "sccache"
+      }
+    },
+    {
+      "name": "ci-msvc",
+      "displayName": "Continuous integration, Microsoft compiler, Release",
+      "description": "msvc-release on a hosted runner, which builds the optional toolchain's whole tree and runs the engine's suites: the release-only triplet, and sccache in front of the compiler.",
+      "inherits": "msvc-release",
+      "cacheVariables": {
+        "AN_VCPKG_TRIPLET": "x64-windows-release",
+        "CMAKE_C_COMPILER_LAUNCHER": "sccache",
+        "CMAKE_CXX_COMPILER_LAUNCHER": "sccache"
+      }
+    },
+    {
+      "name": "ci-linux",
+      "displayName": "Continuous integration, Clang on Linux, Release",
+      "description": "linux-release on a hosted runner: the release-only triplet, and ccache in front of the compiler.",
+      "inherits": "linux-release",
+      "cacheVariables": {
+        "AN_VCPKG_TRIPLET": "x64-linux-release",
+        "CMAKE_C_COMPILER_LAUNCHER": "ccache",
+        "CMAKE_CXX_COMPILER_LAUNCHER": "ccache"
+      }
+    },
+    {
       "name": "linux-fuzz",
       "displayName": "Clang on Linux, Release, libFuzzer",
       "description": "Every library and suite counting coverage for libFuzzer under the address and undefined-behaviour sanitizers, and the fuzz targets linked with libFuzzer; they are run by build/scripts/tools/run_fuzz_campaign.py --libfuzzer --cmake build/cmake/linux-fuzz.",
@@ -159,7 +194,12 @@
     { "name": "linux-tsan", "configurePreset": "linux-tsan" },
     { "name": "linux-tsan-engine", "configurePreset": "linux-tsan", "targets": [ "runtime-engine" ] },
     { "name": "linux-fuzz", "configurePreset": "linux-fuzz" },
-    { "name": "linux-fuzz-engine", "configurePreset": "linux-fuzz", "targets": [ "runtime-engine" ] }
+    { "name": "linux-fuzz-engine", "configurePreset": "linux-fuzz", "targets": [ "runtime-engine" ] },
+    { "name": "ci-windows", "configurePreset": "ci-windows" },
+    { "name": "ci-windows-installers", "configurePreset": "ci-windows", "targets": [ "installers" ] },
+    { "name": "ci-msvc", "configurePreset": "ci-msvc" },
+    { "name": "ci-linux", "configurePreset": "ci-linux" },
+    { "name": "ci-linux-installers", "configurePreset": "ci-linux", "targets": [ "installers" ] }
   ],
   "testPresets": [
     {
@@ -236,7 +276,22 @@
     { "name": "linux-debug-tools", "inherits": "run", "configurePreset": "linux-debug", "filter": { "include": { "label": "^tools$" } } },
     { "name": "linux-asan-checks", "inherits": "run", "configurePreset": "linux-asan", "filter": { "include": { "label": "^checks$" } } },
     { "name": "linux-tsan-checks", "inherits": "run", "configurePreset": "linux-tsan", "filter": { "include": { "label": "^checks$" } } },
-    { "name": "linux-fuzz-checks", "inherits": "run", "configurePreset": "linux-fuzz", "filter": { "include": { "label": "^checks$" } } }
+    { "name": "linux-fuzz-checks", "inherits": "run", "configurePreset": "linux-fuzz", "filter": { "include": { "label": "^checks$" } } },
+    {
+      "name": "ci",
+      "hidden": true,
+      "description": "A hosted runner's suites: two at once, as its four processors and every suite's own thread pool allow, and a JUnit report beside the tree.",
+      "inherits": "run",
+      "output": { "outputOnFailure": true, "outputJUnitFile": "ctest-junit.xml" },
+      "execution": { "jobs": 2, "noTestsAction": "error" }
+    },
+    { "name": "ci-windows", "inherits": "ci", "configurePreset": "ci-windows", "filter": { "include": { "label": "^(product|engine)$" } } },
+    { "name": "ci-windows-checks", "inherits": "run", "configurePreset": "ci-windows", "filter": { "include": { "label": "^checks$" } } },
+    { "name": "ci-windows-tools", "inherits": "run", "configurePreset": "ci-windows", "filter": { "include": { "label": "^tools$" } } },
+    { "name": "ci-msvc-engine", "inherits": "ci", "configurePreset": "ci-msvc", "filter": { "include": { "label": "^engine$" } } },
+    { "name": "ci-linux", "inherits": "ci", "configurePreset": "ci-linux", "filter": { "include": { "label": "^(product|engine)$" } } },
+    { "name": "ci-linux-checks", "inherits": "run", "configurePreset": "ci-linux", "filter": { "include": { "label": "^checks$" } } },
+    { "name": "ci-linux-tools", "inherits": "run", "configurePreset": "ci-linux", "filter": { "include": { "label": "^tools$" } } }
   ],
   "workflowPresets": [
     {
@@ -321,6 +376,37 @@
         { "type": "build", "name": "linux-release" },
         { "type": "test", "name": "linux-release" },
         { "type": "build", "name": "linux-release-installers" }
+      ]
+    },
+    {
+      "name": "ci-windows",
+      "description": "What continuous integration runs on Windows: the tree, every suite, the checks and the tools' tests.",
+      "steps": [
+        { "type": "configure", "name": "ci-windows" },
+        { "type": "build", "name": "ci-windows" },
+        { "type": "test", "name": "ci-windows" },
+        { "type": "test", "name": "ci-windows-checks" },
+        { "type": "test", "name": "ci-windows-tools" }
+      ]
+    },
+    {
+      "name": "ci-msvc",
+      "description": "The Microsoft compiler's whole tree, and the engine's suites, as continuous integration keeps the optional toolchain buildable.",
+      "steps": [
+        { "type": "configure", "name": "ci-msvc" },
+        { "type": "build", "name": "ci-msvc" },
+        { "type": "test", "name": "ci-msvc-engine" }
+      ]
+    },
+    {
+      "name": "ci-linux",
+      "description": "What continuous integration runs on Linux: the tree, every suite, the checks and the tools' tests.",
+      "steps": [
+        { "type": "configure", "name": "ci-linux" },
+        { "type": "build", "name": "ci-linux" },
+        { "type": "test", "name": "ci-linux" },
+        { "type": "test", "name": "ci-linux-checks" },
+        { "type": "test", "name": "ci-linux-tools" }
       ]
     }
   ]

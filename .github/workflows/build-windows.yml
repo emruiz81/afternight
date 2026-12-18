@@ -33,6 +33,11 @@ on:
         required: false
         default: ''
         type: string
+      msvc:
+        description: 'Also build the Microsoft compiler''s tree and run the engine''s suites in it'
+        required: false
+        default: false
+        type: boolean
     outputs:
       artifact_name:
         description: 'Name of the uploaded artifact'
@@ -69,6 +74,11 @@ on:
         required: false
         default: ''
         type: string
+      msvc:
+        description: 'Also build the Microsoft compiler''s tree and run the engine''s suites in it'
+        required: false
+        default: false
+        type: boolean
 
 # The build reads the repository and nothing else; a release's assets are handed to the release workflow as an
 # artifact, and its publishing job attaches them.
@@ -76,12 +86,11 @@ permissions:
   contents: read
 
 env:
-  # Keep in sync with .github/workflows/cache-windows.yml
-  QT_VERSION: "6.10.3"
-  PYTHON_VERSION: "3.14.7"
-  PYTHON_BUILD_DATE: "20260814"
-  # The release-only triplet the cache workflow installs; the 04a and 09a deploy steps copy from it.
-  AFTERNIGHT_VCPKG_TRIPLET: x64-windows-release
+  # The runnable tree the ci-windows preset writes.
+  RUNNABLE: bin/clang-cl-cmake/release
+  # The compiler cache: a directory of the workspace, saved to the Actions cache per preset.
+  SCCACHE_DIR: ${{ github.workspace }}\.sccache
+  SCCACHE_CACHE_SIZE: 4G
 
 jobs:
   prepare-cache:
@@ -89,6 +98,10 @@ jobs:
     permissions:
       contents: read
 
+  # The shipping tree: clang-cl builds the product through the ci-windows preset, which is clang-cl-release with the
+  # release-only triplet and sccache in front of the compiler; CTest runs every suite, the checks and the tools' tests.
+  # The steps are the ci-windows workflow preset's, one a step, so each reports its own time and a dispatch can leave
+  # out suites (ctest -E) or the tests.
   build:
     needs: prepare-cache
     runs-on: windows-2025-vs2026
@@ -99,16 +112,13 @@ jobs:
       artifact_name: ${{ steps.set-artifact-name.outputs.name }}
 
     steps:
+      # The whole history: the sign-off check reads the commits since main.
       - name: Checkout repository
         uses: actions/checkout@v6
         with:
-          submodules: recursive
+          submodules: true
+          fetch-depth: 0
 
-      - name: Set repository vcpkg root
-        run: |
-          "VCPKG_ROOT=${{ github.workspace }}\\vcpkg" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
-
-      # The scripts below call Python helpers written for the Python the repository is developed on.
       - name: Set up Python
         uses: actions/setup-python@v6
         with:
@@ -121,117 +131,129 @@ jobs:
           SHORT_SHA=$(echo "${{ github.sha }}" | cut -c1-7)
           echo "name=afternight-windows-${SHORT_SHA}" >> "$GITHUB_OUTPUT"
 
-      # clang-cl builds the product: the compiler, lld-link and the ClangCL toolset Visual Studio's C++ Clang
-      # components install. A runner image without them fails here, by name, rather than inside the build.
-      - name: Check the clang-cl toolchain
-        shell: pwsh
-        run: |
-          $vs = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products * -property installationPath
-          $required = @(
-            "$vs\VC\Tools\Llvm\x64\bin\clang-cl.exe",
-            "$vs\VC\Tools\Llvm\x64\bin\lld-link.exe",
-            "$vs\MSBuild\Microsoft\VC\v180\Microsoft.Cpp.ClangCl.Common.props"
-          )
-          $missing = @($required | Where-Object { -not (Test-Path $_) })
-          if ($missing.Count -gt 0) {
-            throw "The clang-cl toolchain is not installed: $($missing -join ', ')"
-          }
-          & "$vs\VC\Tools\Llvm\x64\bin\clang-cl.exe" --version
-
-      # ===== Restore dependency caches =====
-      - name: Restore vcpkg installed packages cache
+      # ===== Restore the dependencies the cache job installed =====
+      - name: Restore the installed vcpkg manifests
         uses: actions/cache/restore@v5
         with:
-          path: vcpkg/installed
+          path: |
+            vcpkg_installed
+            build/vcpkg/raw/vcpkg_installed
           key: ${{ needs.prepare-cache.outputs.vcpkg_key }}
           fail-on-cache-miss: true
 
-      - name: Restore Qt cache
+      - name: Restore Qt
         uses: actions/cache/restore@v5
         with:
           path: Qt6
-          key: qt-windows-${{ env.QT_VERSION }}-msvc2022_64-vs2026-v1
+          key: ${{ needs.prepare-cache.outputs.qt_key }}
           fail-on-cache-miss: true
 
-      - name: Restore Embedded Python cache
+      - name: Restore the bundled Python runtime
         uses: actions/cache/restore@v5
         with:
           path: |
             python/python/tools_msvc
             python/python314.zip
-          key: python-windows-${{ env.PYTHON_VERSION }}-${{ env.PYTHON_BUILD_DATE }}-${{ hashFiles('build/scripts/python/**') }}
+          key: ${{ needs.prepare-cache.outputs.python_key }}
           fail-on-cache-miss: true
 
-      - name: Restore KDDockWidgets cache
-        uses: actions/cache/restore@v5
-        with:
-          path: kddockwidgets/build-msvc-install
-          key: ${{ needs.prepare-cache.outputs.kddockwidgets_key }}
-          fail-on-cache-miss: true
+      # CMake, Ninja, Visual Studio's clang-cl, lld-link and llvm-lib, clang-format and Inno Setup, each at the version
+      # the repository needs: a runner image without one fails here, by name, rather than inside the build.
+      - name: Check the toolchain
+        run: python build/scripts/tools/bootstrap.py --tools
 
-      - name: Restore OpenXISF cache
-        uses: actions/cache/restore@v5
-        with:
-          path: openxisf/build-msvc-install
-          key: ${{ needs.prepare-cache.outputs.openxisf_key }}
-          fail-on-cache-miss: true
-
-      - name: Restore OpenFITS cache
-        uses: actions/cache/restore@v5
-        with:
-          path: openfits/build-msvc-install
-          key: ${{ needs.prepare-cache.outputs.openfits_key }}
-          fail-on-cache-miss: true
-
-      # ===== The numbered build scripts, in their mandatory order =====
-      - name: Generate project files
-        shell: cmd
-        run: build\scripts\msvc\01-create_project_files.bat
-
-      - name: Deploy dependencies
-        shell: cmd
-        run: build\scripts\msvc\04a-deploy_deps_release.bat
-
-      - name: Build AfterNight
-        shell: cmd
-        run: build\scripts\msvc\05a-build_afternight_release.bat
-
-      # ===== Build and run tests =====
-      - name: Build tests
+      # What the checks and the tools' tests import beyond the standard library: the guide's model (PyYAML, with the
+      # guide's hashed lock) and NumPy and Pillow at the bundled runtime's pins.
+      - name: Install what the tools import
         if: ${{ inputs.run_tests }}
-        shell: cmd
-        run: build\scripts\msvc\09a-build_afternight_tests_release.bat
+        shell: bash
+        run: |
+          python -m pip install --require-hashes -r docs/user-guide/requirements.txt
+          read -r -a pins <<< "$(python -c "import json; p = json.load(open('build/versions.json'))['pip']; print('numpy==%s pillow==%s' % (p['numpy'], p['pillow']))")"
+          python -m pip install "${pins[@]}"
 
-      # The runner gives each executable a storage root of its own, requires the extension host beside the suites,
-      # writes each executable's report into the results directory and runs every executable, failing at the end with
-      # the list of those that failed.
+      - name: Set up sccache
+        uses: mozilla-actions/sccache-action@v0.0.11
+        with:
+          version: v0.21.0
+
+      - name: Restore the compiler cache
+        uses: actions/cache/restore@v5
+        with:
+          path: .sccache
+          key: sccache-ci-windows-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: |
+            sccache-ci-windows-
+
+      # A release requires the user guide its installers carry; the installers target reads that when it is configured.
+      - name: Configure
+        shell: cmd
+        run: |
+          set "REQUIRE_DOCS=OFF"
+          if "${{ inputs.upload_release_assets }}"=="true" set "REQUIRE_DOCS=ON"
+          build\scripts\vsenv.cmd cmake --preset ci-windows -DAFTERNIGHT_REQUIRE_DOCS=%REQUIRE_DOCS%
+
+      - name: Build
+        shell: cmd
+        run: build\scripts\vsenv.cmd cmake --build --preset ci-windows
+
+      # How much the cache served, measured: the compiles it was asked for, its hits and its misses.
+      - name: Report the compiler cache
+        if: ${{ always() }}
+        shell: bash
+        run: |
+          sccache --show-stats | tee sccache-stats.txt
+          { echo '### sccache (ci-windows)'; echo '```'; cat sccache-stats.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          sccache --stop-server > /dev/null || true
+
+      - name: Save the compiler cache
+        if: ${{ always() && github.event_name != 'pull_request' }}
+        uses: actions/cache/save@v5
+        with:
+          path: .sccache
+          key: sccache-ci-windows-${{ github.run_id }}-${{ github.run_attempt }}
+
+      # ===== Run the suites, the checks and the tools' tests =====
+      # The launcher gives each suite a storage root of its own and writes its report into the results directory;
+      # CTest runs every suite, two at a time, and writes a JUnit report beside the tree. CTest needs no developer
+      # environment, and is called without the batch wrapper, which would read the exclusion's ^ and | as its own.
       - name: Run tests
         if: ${{ inputs.run_tests }}
-        shell: cmd
+        shell: bash
         env:
-          AFTERNIGHT_SKIP_TESTS: ${{ inputs.skip_tests }}
+          SKIP: ${{ inputs.skip_tests }}
           AFTERNIGHT_TEST_RESULTS_DIR: ${{ github.workspace }}\test-results
         run: |
-          mkdir "%AFTERNIGHT_TEST_RESULTS_DIR%"
-          build\scripts\msvc\run_tests.bat release
+          mkdir -p test-results
+          exclude=()
+          read -r -a skipped <<< "$SKIP"
+          if [ "${#skipped[@]}" -gt 0 ]; then
+            exclude=(-E "^($(IFS='|'; echo "${skipped[*]}"))\$")
+          fi
+          ctest --preset ci-windows "${exclude[@]}"
+
+      - name: Run the checks
+        if: ${{ inputs.run_tests && !cancelled() }}
+        shell: cmd
+        run: build\scripts\vsenv.cmd ctest --preset ci-windows-checks
+
+      - name: Run the tools' tests
+        if: ${{ inputs.run_tests && !cancelled() }}
+        shell: cmd
+        run: build\scripts\vsenv.cmd ctest --preset ci-windows-tools
 
       - name: Upload test results
         if: ${{ always() && inputs.run_tests }}
         uses: actions/upload-artifact@v6
         with:
           name: afternight-windows-test-results-${{ github.sha }}
-          path: test-results/
+          path: |
+            test-results/
+            build/cmake/ci-windows/ctest-junit.xml
           retention-days: 7
           if-no-files-found: ignore
 
       # ===== Build Windows Installer =====
-      - name: Install Inno Setup
-        if: ${{ inputs.build_installer }}
-        # The installer's dark wizard and its pictures in every display size need Inno Setup 6.6 or later, and a
-        # release is built by the version the script was tried with rather than by whichever is newest that day.
-        run: |
-          choco upgrade innosetup --version=6.7.1 --allow-downgrade -y
-
       - name: Validate release documentation artifact input
         if: ${{ inputs.build_installer && inputs.upload_release_assets && inputs.docs_artifact_name == '' }}
         run: |
@@ -245,28 +267,19 @@ jobs:
           name: ${{ inputs.docs_artifact_name }}
           path: docs/user-guide/site
 
+      # The installers target checks the payload and the wizard's pictures, then compiles both installers with the
+      # Inno Setup the image carries, at the minimum build/versions.json names, handing each the version and the tree.
       - name: Build Windows Installer
         if: ${{ inputs.build_installer }}
-        # The installer states no version of its own: it is handed the one the application states.
-        run: |
-          $match = Select-String -Path src/AfterNightShellCore/core/ApplicationSession.h -Pattern 'kProductVersion\[\] = "([0-9.]+)"'
-          if (-not $match) { throw "src/AfterNightShellCore/core/ApplicationSession.h states no kProductVersion" }
-          $version = "/DMyAppVersion=$($match.Matches[0].Groups[1].Value)"
-          cd installer
-          if ("${{ inputs.upload_release_assets }}" -eq "true") {
-            & "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" $version win_installer.iss /DREQUIRE_DOCS
-            & "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" $version win_installer.iss /DADMIN /DREQUIRE_DOCS
-          } else {
-            & "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" $version win_installer.iss
-            & "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" $version win_installer.iss /DADMIN
-          }
+        shell: cmd
+        run: build\scripts\vsenv.cmd cmake --build --preset ci-windows-installers
 
       - name: Package Windows debug symbols for release
         if: ${{ inputs.build_installer && inputs.upload_release_assets }}
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Path release-artifacts -Force | Out-Null
-          $pdbs = @(Get-ChildItem -Path "bin/clang-cl/release" -Filter "*.pdb" -Recurse -File)
+          $pdbs = @(Get-ChildItem -Path "$env:RUNNABLE" -Filter "*.pdb" -Recurse -File)
           if ($pdbs.Count -gt 0) {
             Compress-Archive -Path $pdbs.FullName -DestinationPath "release-artifacts/AfterNight-${{ inputs.release_version }}-windows-debug-symbols.zip" -Force
           }
@@ -311,8 +324,8 @@ jobs:
         with:
           name: ${{ steps.set-artifact-name.outputs.name }}
           path: |
-            bin/clang-cl/release/
-            !bin/clang-cl/release/**/*.pdb
+            ${{ env.RUNNABLE }}/
+            !${{ env.RUNNABLE }}/**/*.pdb
           retention-days: 7
 
       - name: Upload debug symbols (PDB files)
@@ -320,7 +333,7 @@ jobs:
         uses: actions/upload-artifact@v6
         with:
           name: afternight-windows-debug-symbols-${{ github.sha }}
-          path: bin/clang-cl/release/**/*.pdb
+          path: ${{ env.RUNNABLE }}/**/*.pdb
           retention-days: 30
           if-no-files-found: ignore
 
@@ -331,3 +344,107 @@ jobs:
           name: afternight-windows-installer-${{ github.sha }}
           path: installer/AfterNight*.exe
           retention-days: 30
+
+  # The optional toolchain, kept buildable: the Microsoft compiler builds the whole tree through the ci-msvc preset and
+  # runs the engine's suites in it, as the ci-msvc workflow preset does. It packages nothing.
+  build-msvc:
+    if: ${{ inputs.msvc }}
+    needs: prepare-cache
+    runs-on: windows-2025-vs2026
+    timeout-minutes: 350
+    permissions:
+      contents: read
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+        with:
+          submodules: true
+
+      - name: Set up Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: '3.14'
+
+      - name: Restore the installed vcpkg manifests
+        uses: actions/cache/restore@v5
+        with:
+          path: |
+            vcpkg_installed
+            build/vcpkg/raw/vcpkg_installed
+          key: ${{ needs.prepare-cache.outputs.vcpkg_key }}
+          fail-on-cache-miss: true
+
+      - name: Restore Qt
+        uses: actions/cache/restore@v5
+        with:
+          path: Qt6
+          key: ${{ needs.prepare-cache.outputs.qt_key }}
+          fail-on-cache-miss: true
+
+      - name: Restore the bundled Python runtime
+        uses: actions/cache/restore@v5
+        with:
+          path: |
+            python/python/tools_msvc
+            python/python314.zip
+          key: ${{ needs.prepare-cache.outputs.python_key }}
+          fail-on-cache-miss: true
+
+      - name: Check the toolchain
+        run: python build/scripts/tools/bootstrap.py --tools
+
+      - name: Set up sccache
+        uses: mozilla-actions/sccache-action@v0.0.11
+        with:
+          version: v0.21.0
+
+      - name: Restore the compiler cache
+        uses: actions/cache/restore@v5
+        with:
+          path: .sccache
+          key: sccache-ci-msvc-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: |
+            sccache-ci-msvc-
+
+      - name: Configure
+        shell: cmd
+        run: build\scripts\vsenv.cmd cmake --preset ci-msvc
+
+      - name: Build
+        shell: cmd
+        run: build\scripts\vsenv.cmd cmake --build --preset ci-msvc
+
+      - name: Report the compiler cache
+        if: ${{ always() }}
+        shell: bash
+        run: |
+          sccache --show-stats | tee sccache-stats.txt
+          { echo '### sccache (ci-msvc)'; echo '```'; cat sccache-stats.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          sccache --stop-server > /dev/null || true
+
+      - name: Save the compiler cache
+        if: ${{ always() && github.event_name != 'pull_request' }}
+        uses: actions/cache/save@v5
+        with:
+          path: .sccache
+          key: sccache-ci-msvc-${{ github.run_id }}-${{ github.run_attempt }}
+
+      - name: Run the engine's suites
+        shell: cmd
+        env:
+          AFTERNIGHT_TEST_RESULTS_DIR: ${{ github.workspace }}\test-results
+        run: |
+          mkdir test-results
+          build\scripts\vsenv.cmd ctest --preset ci-msvc-engine
+
+      - name: Upload test results
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v6
+        with:
+          name: afternight-windows-msvc-test-results-${{ github.sha }}
+          path: |
+            test-results/
+            build/cmake/ci-msvc/ctest-junit.xml
+          retention-days: 7
+          if-no-files-found: ignore

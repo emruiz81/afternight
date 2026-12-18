@@ -310,6 +310,19 @@ out of date, and it schedules every target's units at once.
   with `-DAFTERNIGHT_REQUIRE_DOCS=ON`, under which a missing user guide stops both packagers. `user-guide` builds the
   guide they carry with `build/scripts/tools/build_user_guide.py`: MkDocs, strictly, in `docs/user-guide/.venv` with
   the guide's hashed requirements, into `docs/user-guide/site`.
+- **Continuous integration runs the presets.** The hosted workflows build, test, check and package through presets of
+  their own: `ci-windows`, `ci-linux` and `ci-msvc` are `clang-cl-release`, `linux-release` and `msvc-release` with the
+  release-only vcpkg triplet (`x64-windows-release`, `x64-linux-release`) and a compiler cache in front of the compiler -
+  sccache on Windows, ccache on Linux, each in a directory the workflow keeps in the Actions cache per preset, which
+  the objects' embedded debug information (`/Z7`) lets it serve. Their test presets run the suites two at a time, as
+  a runner's four processors and the suites' own thread pools allow, with a JUnit report beside the tree, and the
+  checks and the tools' tests; the workflow presets of the same names chain them, and the workflows run their steps
+  one at a time, so a dispatch can leave suites out (`ctest -E`). `ci-msvc` builds the Microsoft compiler's whole tree
+  and runs the engine's suites beside every Windows build, so the optional toolchain cannot rot. The dependencies come
+  from `bootstrap.py` alone - its `--vcpkg --raw` with the release-only triplet, `--qt`, `--python` and, on Linux,
+  `--system` - each tree cached under a key of what installs it, and `bootstrap.py --tools` checks the toolchain before
+  a build. Locally a compiler cache is optional: `AFTERNIGHT_COMPILER_LAUNCHER` in the environment names one for every
+  preset.
 - **One formatter, as continuous integration checks.** `python build/scripts/tools/format_changed.py [--apply] [<base>]`
   checks, or with `--apply` formats, every C and C++ file under `src/` the working tree adds, copies, modifies or renames
   against the base (`CLANG_FORMAT_BASE`, else `origin/main`), and every untracked one, each whole - the hosted check's

@@ -347,7 +347,9 @@ class PresetsTests(unittest.TestCase):
         visible = [name for name, preset in presets.items() if not preset.get('hidden')]
         self.assertTrue(visible)
         for name in visible:
-            self.assertEqual(jobs(name), 1 if name.endswith('-native-look') else 4, name)
+            # A hosted runner has four processors and every suite a thread pool of its own: two suites at once there.
+            expected = 1 if name.endswith('-native-look') else 2 if name in CiPresetsTests.SUITES else 4
+            self.assertEqual(jobs(name), expected, name)
 
     def test_a_preset_runs_the_formatters_test_only_by_its_label(self):
         """The formatter's test reads the working tree against a base, not the tree the preset built, so a sweep, the
@@ -1264,6 +1266,68 @@ class PackagingTests(RegistryCase):
         self.assertEqual(self.packagers(commands, 'win_installer.iss'), [], commands)
         self.assertIn('Inno Setup', commands)
         self.assertIn('bootstrap.py --tools', commands)
+
+
+class CiPresetsTests(unittest.TestCase):
+    """What continuous integration runs: a tree of each toolchain as its Release preset, with the release-only triplet
+    and a compiler cache in front of the compiler; its suites, checks and tools' tests; and a workflow of them."""
+
+    TREES = {'ci-windows': ('clang-cl-release', 'x64-windows-release', 'sccache'),
+             'ci-msvc': ('msvc-release', 'x64-windows-release', 'sccache'),
+             'ci-linux': ('linux-release', 'x64-linux-release', 'ccache')}
+    # The suites each tree's preset runs: every one of the shipping trees', and the engine's alone of the Microsoft
+    # compiler's, the optional toolchain CI keeps buildable.
+    SUITES = {'ci-windows': '^(product|engine)$', 'ci-msvc-engine': '^engine$', 'ci-linux': '^(product|engine)$'}
+
+    def setUp(self):
+        document = json.loads((REPO_ROOT / 'CMakePresets.json').read_text(encoding='utf-8'))
+        self.configure = {preset['name']: preset for preset in document['configurePresets']}
+        self.build = {preset['name']: preset for preset in document['buildPresets']}
+        self.test = {preset['name']: preset for preset in document['testPresets']}
+        self.workflow = {preset['name']: preset for preset in document['workflowPresets']}
+
+    def test_each_tree_is_its_release_preset_with_the_release_only_triplet_and_a_compiler_cache(self):
+        for name, (base, triplet, launcher) in self.TREES.items():
+            preset = self.configure[name]
+            self.assertEqual(preset['inherits'], base, name)
+            variables = preset['cacheVariables']
+            self.assertEqual(variables['AN_VCPKG_TRIPLET'], triplet, name)
+            self.assertEqual(variables['CMAKE_C_COMPILER_LAUNCHER'], launcher, name)
+            self.assertEqual(variables['CMAKE_CXX_COMPILER_LAUNCHER'], launcher, name)
+
+    def test_a_tree_s_compiler_cache_is_optional_elsewhere_through_the_environment(self):
+        variables = self.configure['base']['cacheVariables']
+        for language in ('C', 'CXX'):
+            self.assertEqual(variables['CMAKE_%s_COMPILER_LAUNCHER' % language], '$env{AFTERNIGHT_COMPILER_LAUNCHER}')
+
+    def test_the_suites_write_a_junit_report_and_the_checks_and_tools_have_presets(self):
+        def output(name):
+            preset = self.test[name]
+            found = {}
+            inherited = preset.get('inherits', [])
+            for parent in [inherited] if isinstance(inherited, str) else inherited:
+                found.update(output(parent))
+            found.update(preset.get('output', {}))
+            return found
+
+        for name, label in self.SUITES.items():
+            self.assertEqual(self.test[name]['filter']['include']['label'], label, name)
+            self.assertIn('outputJUnitFile', output(name), name)
+        for tree in ('ci-windows', 'ci-linux'):
+            for label in ('checks', 'tools'):
+                preset = self.test['%s-%s' % (tree, label)]
+                self.assertEqual(preset['configurePreset'], tree)
+                self.assertEqual(preset['filter']['include']['label'], '^%s$' % label)
+
+    def test_each_workflow_builds_then_runs_its_suites_and_the_shipping_trees_their_checks_and_tools(self):
+        expected = {'ci-windows': ['ci-windows', 'ci-windows-checks', 'ci-windows-tools'],
+                    'ci-msvc': ['ci-msvc-engine'],
+                    'ci-linux': ['ci-linux', 'ci-linux-checks', 'ci-linux-tools']}
+        for name, tests in expected.items():
+            steps = [(step['type'], step['name']) for step in self.workflow[name]['steps']]
+            self.assertEqual(steps, [('configure', name), ('build', name)] + [('test', test) for test in tests], name)
+        self.assertEqual(self.build['ci-windows-installers']['targets'], ['installers'])
+        self.assertEqual(self.build['ci-linux-installers']['targets'], ['installers'])
 
 
 class InstallerPresetsTests(unittest.TestCase):
