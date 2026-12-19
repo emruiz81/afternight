@@ -79,8 +79,7 @@ UI styling is governed by the theme system.
 ## Validation
 
 - Run clang-format validation for every C/C++ change under `src/`:
-  `build\scripts\msvc\check_clang_format.bat origin/main` (fix with `format_changed.bat`), or
-  `build/scripts/check_clang_format.sh origin/main` on Linux. Report the formatter version used.
+  `python build/scripts/tools/format_changed.py origin/main` (fix with `--apply`). Report the formatter version used.
 - Build and test the affected targets; for `AfterNightEngine` changes also run the engine's checks listed in
   [AGENTS.md](../AGENTS.md) (`check_include_layers.py`, `check_forbidden_constructs.py`, …).
 

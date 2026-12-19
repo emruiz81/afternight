@@ -16,7 +16,7 @@ skipped, the checks from docs/dev/LOCAL_VALIDATION.md, and anything you could no
 
 - [ ] Every commit is signed off (`git commit -s`), under the [Developer Certificate of Origin](https://developercertificate.org/).
 - [ ] A new feature has a test that failed first; a bug fix has a regression test.
-- [ ] Changed C and C++ files under `src/` pass `check_clang_format` against `origin/main`.
+- [ ] Changed C and C++ files under `src/` pass `format_changed.py origin/main`.
 - [ ] New and changed text files use CRLF (LF only where AGENTS.md says), with no mixed endings.
 - [ ] Every new source file opens with its SPDX licence and copyright lines, and `check_license_headers.py` passes.
 - [ ] Code derived from another project carries its credit, copyright line and licence in every file that holds it,

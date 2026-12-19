@@ -195,6 +195,24 @@ class GuideRuleTests(TreeTest):
         self.assertEqual(len(problems), 1, problems)
         self.assertIn('core/Gone.h', problems[0])
 
+    def test_a_contributor_document_naming_a_removed_script_is_found(self):
+        """In either platform's spelling, in prose or in a command, in the root's documents and GitHub's."""
+        write(self.root, 'build/scripts/tools/format_changed.py', '# Formats.\n')
+        write(self.root, 'AGENTS.md', 'Run `python build/scripts/tools/format_changed.py origin/main`.\n')
+        self.assertEqual(self.rules('contributor-path'), [])
+        write(self.root, 'CONTRIBUTING.md', '# Contributing\n\nRun `build\\scripts\\msvc\\gone.bat origin/main`.\n')
+        write(self.root, '.github/copilot-instructions.md', '```bash\nbuild/scripts/gone.sh origin/main\n```\n')
+        problems = self.rules('contributor-path')
+        self.assertEqual(len(problems), 2, problems)
+        self.assertIn('.github/copilot-instructions.md:2', problems[0])
+        self.assertIn('build/scripts/gone.sh', problems[0])
+        self.assertIn('CONTRIBUTING.md:3', problems[1])
+        self.assertIn('build/scripts/msvc/gone.bat', problems[1])
+
+    def test_a_contributor_document_may_name_what_a_build_writes(self):
+        write(self.root, 'BUILD.md', 'The cache is `build/cmake/clang-cl-release/CMakeCache.txt`.\n')
+        self.assertEqual(self.rules('contributor-path'), [])
+
     def test_a_product_unit_named_by_its_path_inside_its_library_is_found(self):
         write(self.root, 'src/AfterNightControls/controls/Viewer.h', '// A view.\n')
         write(self.root, 'src/AfterNightProcesses/processes/ImageIntegration/workflow/Stage.h', '// A stage.\n')

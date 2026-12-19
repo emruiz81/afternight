@@ -258,11 +258,10 @@ Follow the repository’s `.clang-format`, `.editorconfig`, and `.clang-tidy`. K
   - On Linux, `python3 build/scripts/tools/bootstrap.py --tools` installs `clang-format-22` from apt.llvm.org where it is missing; run it once on a Linux machine that formats or checks changes.
   - `clang-format-22` is the pinned major version, chosen to match the `clang-format.exe` bundled with Visual Studio 2026 so Windows and Linux agree on line breaking. Formatter majors are not interchangeable: clang-format 18 and 22 produce different output for the same file, so a check that passes under one can fail under the other.
   - Version 22 is not a universal prerequisite for local validation. Use another available version when it is unavailable, and report the version used. Do not skip formatting validation merely because the pinned version is absent.
-  - Windows fix command: `build\scripts\msvc\format_changed.bat origin/main`.
-  - On Windows, the wrappers use the `clang-format.exe` and `git-clang-format` bundled with Visual Studio's **C++ Clang tools for Windows**, which is the version 22 that CI pins. They also support standalone LLVM and the `CLANG_FORMAT_BIN` override.
+  - The tool runs the formatter `CLANG_FORMAT_BIN` names, else `clang-format-22` or `clang-format` on the path, else, on Windows, the `clang-format.exe` bundled with Visual Studio's **C++ Clang tools for Windows**, which is the version 22 that CI pins.
   - A successful check with another formatter version is valid local validation, but it is not a claim of exact Linux/CI version parity. If different versions disagree, the pinned CI result is authoritative; document the local version and discrepancy.
-  - If `origin/main` is unavailable (shallow clone, detached checkout, fork, or alternate upstream), fetch it or pass an explicit merge-base/ref to the helper scripts. If no upstream base exists, let the helpers fall back to `HEAD~1` and document the base used in the final handoff.
-  - The Windows wrappers load the Visual Studio developer environment, locate `clang-format.exe`, and check or format only changed C/C++ lines under `src/`. Install Visual Studio’s “C++ Clang tools for Windows” component or standalone LLVM if they fail to locate the tool.
+  - If `origin/main` is unavailable (shallow clone, detached checkout, fork, or alternate upstream), fetch it or pass an explicit merge-base/ref to the tool. If no upstream base exists, let it fall back to `HEAD~1` and document the base used in the final handoff.
+  - On Windows, install Visual Studio’s “C++ Clang tools for Windows” component or standalone LLVM if the tool finds no formatter.
   - If the current machine cannot run one of the required platform checks, run every available check and explicitly document the missing shell/tooling in the final handoff. Never omit formatting validation silently.
 
 ### Line endings (mandatory)

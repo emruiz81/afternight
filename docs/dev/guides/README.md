@@ -49,5 +49,5 @@ them.
 and the reference's main page, and fails when a link does not resolve, a path a code span names does
 not exist, or an identifier a code span names is spelled nowhere in the tree's code. It also fails
 when a guide in this directory is missing from this page. That catches the renamed symbol and
-the moved file; whether a sentence is still true is caught by whoever changes the code it describes,
+the moved file, as does its check that every file the root's documents and GitHub's templates name exists; whether a sentence is still true is caught by whoever changes the code it describes,
 in the same change.
