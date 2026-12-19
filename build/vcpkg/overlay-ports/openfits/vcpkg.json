@@ -1,0 +1,13 @@
+{
+  "name": "openfits",
+  "version": "1.0.0",
+  "description": "C++20 library for reading and writing FITS files",
+  "homepage": "https://github.com/astroformats/openfits",
+  "license": "Apache-2.0",
+  "supports": "x64 & (windows | linux) & !uwp",
+  "dependencies": [
+    "zlib",
+    { "name": "vcpkg-cmake", "host": true },
+    { "name": "vcpkg-cmake-config", "host": true }
+  ]
+}

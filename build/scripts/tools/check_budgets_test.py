@@ -35,7 +35,7 @@ class RawBackendCompileTest(unittest.TestCase):
             root = pathlib.Path(temporary)
             unit = 'src/AfterNightEngine/src/io/raw/RawBackend.cpp'
             self.assertEqual(budgets.raw_backend_defines(root, unit), ())
-            header = root / 'vcpkg/installed/x64-windows-raw/include/afternight-libraw/libraw/libraw.h'
+            header = root / 'build/vcpkg/raw/vcpkg_installed/x64-windows-raw/include/afternight-libraw/libraw/libraw.h'
             header.parent.mkdir(parents=True); header.touch()
             with patch.dict(os.environ, {'AFTERNIGHT_RAWSPEED': '1'}):
                 self.assertEqual(budgets.raw_backend_defines(root, unit), ('AFTERNIGHT_HAS_RAWSPEED',))

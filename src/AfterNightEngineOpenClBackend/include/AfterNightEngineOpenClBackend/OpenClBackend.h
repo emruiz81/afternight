@@ -6,8 +6,8 @@
 ///
 /// This is a proof and nothing more: a real device implementing `Algorithms/Kernel/DeviceBackend.h`,
 /// so that the contract a mock satisfies is shown to be one a GPU satisfies too. It is non-shipping,
-/// opt-in, off by default and built on Windows only. A tree generated without AFTERNIGHT_OPENCL=1
-/// contains no project for it, no installer carries it, and deleting it leaves the engine exactly as
+/// opt-in, off by default and built on Windows only. A tree configured without AFTERNIGHT_OPENCL
+/// makes no target of it, no installer carries it, and deleting it leaves the engine exactly as
 /// it was - the seam it implements is the part that stays.
 ///
 /// Nothing of OpenCL crosses this header. A caller sees the engine's own vocabulary - a `DeviceBackend`

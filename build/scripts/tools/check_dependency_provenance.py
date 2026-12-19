@@ -21,11 +21,19 @@ change with it:
   `check_include_layers.py` enforces the boundaries with. A group that is reached and not registered
   is a dependency nobody recorded; a group registered and reached by nothing is a record nobody
   removed;
-* the **link lines** of the generated projects, for the libraries a build acquires without any
+* the **link lines** of the configured trees, for the libraries a build acquires without any
   source including them - zlib behind libtiff, Little-CMS behind LibRaw, the compressors behind
   OpenXISF. A licence question applies to those exactly as much;
-* the **install and deploy scripts**, so "build owner" and "deploy owner" name something that
-  exists and actually mentions the package and the runtime file they claim;
+* the **build and deploy owners** - a vcpkg manifest, a portfile, a CMake module, a tool - so
+  "build owner" and "deploy owner" name something that exists and actually mentions the package and
+  the runtime file they claim. The runtime deployment (`cmake/AfterNightRuntime.cmake`) copies
+  beside the binaries every library they import and names none of them, so a shared library it is
+  the deploy owner of is held where it is deployed: `check_deployed_runtimes.py` refuses a deployed
+  tree in which an import of a binary does not resolve;
+* the **vcpkg manifests** - `vcpkg.json` at the root and every one beside its own tree in a folder of `build/vcpkg/`,
+  the private RAW stack's among them - so every port a manifest names is either recorded or declared outside the register's scope (an
+  `outside` record), every port a record names is declared by a manifest, and every feature set a manifest asks of a
+  port is the one a record names;
 * the engine's **own dependency report** and the **suite that pins it**, so the register, the
   binary and the test agree about which libraries are inside this engine and which of the two
   versions each of them publishes; and
@@ -39,8 +47,11 @@ Usage:
     python build/scripts/tools/check_dependency_provenance.py --installed [--vcpkg-root <dir>]
 
 The default reads the repository. `--installed` additionally compares every packaged version in the
-register against the package database of the host it is run on, which is the one check that needs a
-provisioned machine and is therefore recorded per host rather than assumed.
+register against the package databases the manifests were installed into on the host it is run on
+(`vcpkg_installed/vcpkg/status` and the one beside each of the other manifests), which is the one check
+that needs a provisioned machine and is therefore recorded per host rather than assumed, and asks the
+host's vcpkg tool for its version: the ports of a checkout are written for the tool release it names,
+and a tool bootstrapped before the submodule moved is the previous release's.
 
 Exits 0 when the register and the tree agree, 1 otherwise, printing one line per finding.
 
@@ -53,16 +64,33 @@ import argparse
 import os
 import pathlib
 import re
+import subprocess
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-import check_build_graph as graph  # noqa: E402
+import build_graph as graph  # noqa: E402
+import check_build_graph as rules  # noqa: E402
 import check_include_layers as layers  # noqa: E402
 
 REPO_ROOT = layers.REPO_ROOT
 
 REGISTER = 'build/scripts/tools/dependencies.txt'
+
+# The vcpkg manifests the build's dependencies are installed from, each into the tree beside it (vcpkg_installed/): the
+# general one at the root, and one in each folder of build/vcpkg that holds one - the private RAW stack's, and an opt-in
+# SDK's.
+ROOT_MANIFEST = 'vcpkg.json'
+MANIFEST_FOLDER = 'build/vcpkg'
+INSTALL_TREE = 'vcpkg_installed'
+
+
+def manifests(repo_root):
+    """The manifests of the tree at `repo_root`, from its root: the root's, then the ones under build/vcpkg by folder."""
+    folder = pathlib.Path(repo_root) / MANIFEST_FOLDER
+    found = sorted(path.relative_to(repo_root).as_posix() for path in folder.glob('*/vcpkg.json')) \
+        if folder.is_dir() else []
+    return [ROOT_MANIFEST] + found
 
 # Where the engine's own report is assembled and where its shape is pinned. Both are read lexically:
 # the point is that three independent statements of one fact agree, so reading two of them out of
@@ -79,12 +107,13 @@ LIBRARY_FIELDS = ('role', 'kind', 'linkage', 'version', 'source', 'upstream', 'l
 LIBRARY_OPTIONAL_FIELDS = ('reported',)
 PORTED_FIELDS = ('role', 'files', 'marker', 'upstream', 'author', 'license', 'relation', 'divergence',
                  'record')
+OUTSIDE_FIELDS = ('reason',)
 
 KINDS = ('packaged', 'fetched', 'vendored', 'distribution', 'embedded', 'transitive')
 
 # What a `fetched` record's source names: the upstream repository and release tag in backticks, and the commit that
-# tag must resolve to. Every build script the record names fetches that repository's tag and pins that commit, so the
-# Windows and the Linux script cannot build two releases.
+# tag must resolve to. Every build owner the record names but a manifest - a portfile, a CMake module - fetches that
+# repository's tag and pins that commit, so no two of them can build two releases.
 FETCHED_RELEASE = re.compile(r'`([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+)@([A-Za-z0-9_.+-]+)`')
 FETCHED_COMMIT = re.compile(r'\b[0-9a-f]{40}\b')
 LINKAGES = ('shared', 'static', 'header-only', 'mixed', 'shared on Windows, static on Linux')
@@ -99,7 +128,7 @@ RELATIONS = ('adapted', 're-derived', 'replaced', 'not-carried')
 # document why it is not a group-per-library.
 NON_LIBRARY_GROUPS = ('platform', 'threads')
 
-# Link entries a generated project carries that name no dependency of this engine: the platform's
+# Link entries a configured target carries that name no dependency of this engine: the platform's
 # own import libraries, and the maths library every GNU-style link line ends with.
 SYSTEM_LINKS = frozenset([
     'kernel32', 'user32', 'gdi32', 'winspool', 'comdlg32', 'advapi32', 'shell32', 'ole32',
@@ -131,6 +160,12 @@ RECORD_DOCUMENT = re.compile(r'\b(docs/[A-Za-z0-9_./-]+\.md)\b')
 VERSION_IN_TEXT = re.compile(r'\b\d+\.\d+(?:\.\d+)?\b')
 PORT_SPEC = re.compile(r'`([A-Za-z0-9][A-Za-z0-9_.+-]*)(\[[^`\]]*\])?`')
 REPORTED = re.compile(r'^compiled=(yes|no) loaded=(yes|no)$')
+
+# The tool release a vcpkg checkout's ports are written for, and the version a bootstrapped tool prints. A tool release
+# is tagged with the date its version begins with.
+TOOL_METADATA = 'scripts/vcpkg-tool-metadata.txt'
+TOOL_RELEASE = re.compile(r'^VCPKG_TOOL_RELEASE_TAG=(\S+)[ \t]*$', re.MULTILINE)
+TOOL_VERSION = re.compile(r'\bversion (\d{4}-\d{2}-\d{2})\b')
 ENGINE_REPORT_NAME = re.compile(r'entry\.name\s*=\s*"([^"]+)"\s*;')
 SUITE_EXPECTATION = re.compile(r'\{"([^"]+)",\s*(true|false),\s*(true|false)\}')
 
@@ -159,7 +194,7 @@ def parse_register(text):
         line = raw.rstrip()
         if not line.strip() or line.lstrip().startswith('#'):
             continue
-        header = re.match(r'^(library|ported) (\S+)\s*$', line)
+        header = re.match(r'^(library|ported|outside) (\S+)\s*$', line)
         if header:
             current = Record(header.group(1), header.group(2), number)
             records.append(current)
@@ -194,7 +229,7 @@ def check_schema(records, problems):
             problems.append('%s: declared twice' % where)
         seen[(record.kind, record.name)] = record
 
-        required = LIBRARY_FIELDS if record.kind == 'library' else PORTED_FIELDS
+        required = {'library': LIBRARY_FIELDS, 'ported': PORTED_FIELDS, 'outside': OUTSIDE_FIELDS}[record.kind]
         allowed = set(required) | (set(LIBRARY_OPTIONAL_FIELDS) if record.kind == 'library' else set())
         for name in required:
             if not record.fields.get(name, '').strip():
@@ -214,7 +249,7 @@ def check_schema(records, problems):
             if reported is not None and not REPORTED.match(reported):
                 problems.append('%s: reported %r is not compiled=<yes|no> loaded=<yes|no>'
                                 % (where, reported))
-        else:
+        elif record.kind == 'ported':
             if record.fields.get('relation') not in RELATIONS:
                 problems.append('%s: relation %r is not one of %s'
                                 % (where, record.fields.get('relation'), ', '.join(RELATIONS)))
@@ -233,6 +268,10 @@ def libraries(records):
 
 def ported(records):
     return [record for record in records if record.kind == 'ported']
+
+
+def outside(records):
+    return [record for record in records if record.kind == 'outside']
 
 
 def comma_list(value):
@@ -292,7 +331,7 @@ def check_groups(repo_root, records, problems):
 def registered_links(records):
     """Every link token a record claims, lowercased, to the records that claim it.
 
-    A token followed by `(SWITCH)` is one only a tree generated with that switch carries, and is
+    A token followed by `(SWITCH)` is one only a tree configured with that option carries, and is
     returned as conditional so that a default tree not carrying it is not read as a stale record.
     """
     claimed = {}
@@ -307,7 +346,7 @@ def registered_links(records):
     return claimed, conditional
 
 
-# How each library this engine links spells its Debug build. A generated Debug configuration names
+# How each library this engine links spells its Debug build. A Debug configuration names
 # `gsld` where the Release one names `gsl`, and treating those as two dependencies would put a second
 # row in the register for every library that has one. The reduction is the library's own convention
 # rather than a guess: a trailing `d` or `_debug` on a token that is otherwise claimed.
@@ -321,23 +360,24 @@ def link_spellings(token):
 
 
 def usable_trees(repo_root):
-    """Every generated tree that is current, and the labels of those that are not.
+    """Every configured tree that is current, and the labels of those that are not.
 
-    The two exclusions are `check_build_graph.py`'s and are excluded for its reasons: a tree that
-    was never generated here says nothing, and a tree older than the definitions that produce it
-    describes a graph that is not the one being built - so reading its link lines would be a false
-    result in either direction.
+    The exclusion is `check_build_graph.py`'s and is made for its reason: a tree configured before an input of its
+    configure changed describes a graph that is not the one being built, so reading its link lines would be a false
+    result in either direction. A preset never configured on this host has no tree and is not one that could be read.
     """
     usable = []
     unusable = []
-    definitions = graph.newest_definition_mtime(str(repo_root))
-    for label, directory, kind in graph.GENERATED_TREES:
-        workspaces = graph.load_tree(str(repo_root), label, directory, kind)
-        if workspaces is None or not any(workspace.targets for workspace in workspaces):
-            unusable.append(directory)
-            continue
-        if definitions > graph.generation_mtime(os.path.join(str(repo_root), directory), workspaces):
-            unusable.append(directory + ' (stale)')
+    for label, directory in graph.cmake_tree_directories(str(repo_root)):
+        relative = os.path.relpath(directory, str(repo_root))
+        try:
+            reply = graph.read_cmake_reply(directory)
+            if graph.cmake_stale_inputs(directory, reply):
+                unusable.append(relative + ' (stale)')
+                continue
+            workspaces = graph.load_cmake_tree(directory, str(repo_root), label=label)
+        except graph.CMakeReplyError:
+            unusable.append(relative + ' (unreadable)')
             continue
         usable.append((label, workspaces))
     return usable, unusable
@@ -346,19 +386,23 @@ def usable_trees(repo_root):
 def engine_link_tokens(repo_root):
     """Every link token an engine target carries, and the targets that carry it.
 
-    Read from the generated projects rather than from the Premake sources, for the reason
-    `check_build_graph.py` gives: the generated graph is what the linker obeys. A current tree that
-    yields no engine target is a finding, because a front end whose assumptions stopped matching its
-    generator would otherwise pass vacuously.
+    Read from the configured trees' File API replies rather than from the CMake sources, for the reason
+    `check_build_graph.py` gives: the configured graph is what the linker obeys. A current tree that
+    yields no engine target is a finding, because a reader whose assumptions stopped matching the
+    reply would otherwise pass vacuously.
     """
     tokens = {}
     problems = []
     usable, unusable = usable_trees(repo_root)
+    # A link line is per platform, so a platform no current tree was configured for is a tree this host could not
+    # read, as much as a stale one.
+    read = {workspace.platform for _label, workspaces in usable for workspace in workspaces}
+    unusable = list(unusable) + ['no configured tree of %s' % platform for platform in PLATFORMS if platform not in read]
     for label, workspaces in usable:
         found = 0
         for workspace in workspaces:
             for name, target in sorted(workspace.targets.items()):
-                if not graph.is_engine_target(name):
+                if not rules.is_engine_target(name):
                     continue
                 found += 1
                 for entry in target.links:
@@ -366,7 +410,7 @@ def engine_link_tokens(repo_root):
                     if base:
                         tokens.setdefault(base, set()).add(name)
         if found == 0:
-            problems.append('%s: the generated tree is current and holds no engine target, so its '
+            problems.append('%s: the configured tree is current and holds no engine target, so its '
                             'link lines prove nothing' % label)
     return tokens, problems, unusable
 
@@ -383,8 +427,8 @@ def check_links(repo_root, records, problems, out=None):
     carried, found, unusable = engine_link_tokens(repo_root)
     problems.extend(found)
     if not carried:
-        problems.append('%s: no current generated tree to read link lines from; generate projects '
-                        'first (01-create_project_files)' % REGISTER)
+        problems.append('%s: no current configured tree to read link lines from; configure one first '
+                        '(cmake --preset <preset>)' % REGISTER)
         return
 
     for token in sorted(carried):
@@ -394,11 +438,10 @@ def check_links(repo_root, records, problems, out=None):
             problems.append('%s: %s is linked by %s and no record claims it'
                             % (REGISTER, token, ', '.join(sorted(carried[token]))))
 
-    # The other direction needs every tree, because a link line is per platform and per
-    # configuration: `-lz` is on the Linux one only and `xisfd` on a Windows Debug one only, so a
-    # host whose other front end is missing or stale cannot tell a record nobody removed from a
-    # record about the tree it did not generate. When one is unusable the rule says so rather than
-    # passing quietly.
+    # The other direction needs a tree of every platform, because a link line is per platform and
+    # per configuration: `-lz` is on the Linux one only and `xisfd` on a Windows Debug one only, so a
+    # host cannot tell a record nobody removed from a record about a tree it did not configure. When
+    # a platform has no current tree the rule says so rather than passing quietly.
     if unusable:
         print('not checking for links no target carries: %s' % ', '.join(unusable),
               file=out or sys.stdout)
@@ -407,13 +450,126 @@ def check_links(repo_root, records, problems, out=None):
         if token in conditional:
             continue
         if not any(spelling in carried for spelling in link_spellings(token)):
-            problems.append('%s: %s claims the link %s, which no generated engine target carries'
+            problems.append('%s: %s claims the link %s, which no engine target of a configured tree carries'
                             % (REGISTER, ', '.join(claimed[token]), token))
 
 
 def named_scripts(value):
-    """Every repository path in a field that looks like a script."""
-    return re.findall(r'\b(build/[A-Za-z0-9_./-]+\.(?:bat|sh|py|lua))\b', value)
+    """Every repository path in a field that names an owner: a tool, a CMake file or a vcpkg manifest."""
+    return re.findall(r'(?<![A-Za-z0-9_./-])((?:build|cmake)/[A-Za-z0-9_./-]+\.(?:py|cmake|json)'
+                      r'|vcpkg\.json|CMakeLists\.txt)\b', value)
+
+
+# The platforms whose link lines the register's records describe between them.
+PLATFORMS = ('windows', 'linux')
+
+# The runtime deployment, which copies beside the binaries every library they import, found where the dependencies'
+# own libraries are, and so names no library itself; and how a shared library a record deploys is spelled, with the
+# globs and formatted names the register writes.
+RUNTIME_DEPLOYMENT = 'cmake/AfterNightRuntime.cmake'
+SHARED_LIBRARY = re.compile(r'\.(?:dll|so)(?:\.[0-9]+)*$', re.IGNORECASE)
+
+
+def is_manifest(relative):
+    return relative.endswith('vcpkg.json')
+
+
+class Dependency:
+    """One entry of a manifest's dependency list: a port, the features it asks for, and the platform it is for."""
+
+    def __init__(self, manifest, name, features, default_features, platform):
+        self.manifest = manifest
+        self.name = name
+        self.features = frozenset(features)
+        self.default_features = default_features
+        self.platform = platform
+
+    def spec(self):
+        """The port spec a record writes for it: `name`, or `name[features]` with `core` when the defaults are off."""
+        features = set(self.features) | ({'core'} if not self.default_features else set())
+        return self.name + ('[%s]' % ','.join(sorted(features)) if features else '')
+
+    def on(self, platform):
+        """Whether the entry applies on `platform` (`windows` or `linux`), by its platform expression."""
+        if not self.platform:
+            return True
+        expression = self.platform.replace(' ', '')
+        return expression == platform or (expression.startswith('!') and expression[1:] != platform)
+
+
+def manifest_dependencies(repo_root, relative):
+    """Every dependency one manifest declares, or None when it does not exist."""
+    path = pathlib.Path(repo_root) / relative
+    if not path.is_file():
+        return None
+    import json  # noqa: PLC0415 - read only here
+    document = json.loads(path.read_bytes().decode('utf-8'))
+    found = []
+    for entry in document.get('dependencies', []):
+        if isinstance(entry, str):
+            entry = {'name': entry}
+        found.append(Dependency(relative, entry['name'], entry.get('features', []),
+                                entry.get('default-features', True), entry.get('platform')))
+    return found
+
+
+def all_manifest_dependencies(repo_root):
+    found = []
+    for relative in manifests(repo_root):
+        found.extend(manifest_dependencies(repo_root, relative) or [])
+    return found
+
+
+def normal_spec(name, features):
+    """A port spec with its features sorted, as `name[a,b]` or `name`."""
+    listed = sorted(feature.strip() for feature in features.strip('[]').split(',') if feature.strip()) if features else []
+    return name + ('[%s]' % ','.join(listed) if listed else '')
+
+
+def record_specs(records, kinds=None):
+    """{port name: {normal spec: [record names]}} of every port spec a record's source names in backticks."""
+    specs = {}
+    for record in records:
+        if record.kind != 'library' or (kinds and record.fields.get('kind') not in kinds):
+            continue
+        for name, features in PORT_SPEC.findall(record.fields.get('source', '')):
+            specs.setdefault(name, {}).setdefault(normal_spec(name, features), []).append(record.name)
+    return specs
+
+
+def check_manifests(repo_root, records, problems):
+    """Every port a manifest names is recorded or declared outside the register; every port a packaged record names is
+    declared by a manifest; and every feature set a manifest asks of a port is one a record names."""
+    dependencies = all_manifest_dependencies(repo_root)
+    if not dependencies:
+        problems.append('%s: no vcpkg manifest declares a dependency; the build installs its ports from %s'
+                        % (REGISTER, ' and '.join(manifests(repo_root))))
+        return
+    named = record_specs(records)
+    excluded = {record.name: record for record in outside(records)}
+    for dependency in dependencies:
+        if dependency.name in excluded:
+            if dependency.name in named:
+                problems.append('%s: `%s` is both recorded and declared outside the register' % (REGISTER,
+                                                                                                 dependency.name))
+            continue
+        if dependency.name not in named:
+            problems.append('%s names the port `%s`, and no record of the register names it nor declares it outside '
+                            'the register\'s scope' % (dependency.manifest, dependency.name))
+            continue
+        if (dependency.features or not dependency.default_features) and dependency.spec() not in named[dependency.name]:
+            problems.append('%s asks for `%s`%s, and no record of the register names that feature set'
+                            % (dependency.manifest, dependency.spec(),
+                               ' on %s' % dependency.platform if dependency.platform else ''))
+    declared = {dependency.name for dependency in dependencies}
+    for name, specs in sorted(record_specs(records, kinds=('packaged',)).items()):
+        if name not in declared:
+            owners = sorted({record for names in specs.values() for record in names})
+            problems.append('%s: %s names the port `%s`, which no manifest declares' % (REGISTER, ', '.join(owners),
+                                                                                        name))
+    for name, record in sorted(excluded.items()):
+        if name not in declared:
+            problems.append('%s:%d outside %s: no manifest declares that port' % (REGISTER, record.line, name))
 
 
 def read_script(repo_root, relative):
@@ -437,7 +593,7 @@ def check_fetched_release(record, where, build_scripts, repo_root, problems):
         text = read_script(repo_root, relative)
         if text is None:
             continue
-        if 'github.com/%s' % repository not in text:
+        if 'github.com/%s' % repository not in text and not re.search(r'\bREPO\s+%s\b' % re.escape(repository), text):
             problems.append('%s: %s does not fetch %s' % (where, relative, repository))
         if not re.search(r'(?<![A-Za-z0-9_.+-])%s(?![A-Za-z0-9_.+-])' % re.escape(tag), text):
             problems.append('%s: %s does not fetch %s' % (where, relative, tag))
@@ -446,7 +602,7 @@ def check_fetched_release(record, where, build_scripts, repo_root, problems):
 
 
 def check_build_and_deploy(repo_root, records, problems):
-    """Every script a record names exists, installs the port it claims, and copies the runtime."""
+    """Every owner a record names exists, installs the port it claims, and copies the runtime."""
     for record in libraries(records):
         where = '%s:%d %s' % (REGISTER, record.line, record.name)
 
@@ -465,10 +621,17 @@ def check_build_and_deploy(repo_root, records, problems):
             ports = [name for name, _ in PORT_SPEC.findall(record.fields.get('source', ''))]
             if not ports:
                 problems.append('%s: a packaged record names the port it comes from in backticks' % where)
+            declared = set()
+            for relative in build_scripts:
+                if is_manifest(relative):
+                    declared.update(dependency.spec() for dependency in manifest_dependencies(repo_root, relative) or [])
             for name, features in PORT_SPEC.findall(record.fields.get('source', '')):
                 spec = name + (features or '')
-                if not any(spec in text for text in texts):
+                if not any(spec in text for text in texts) and normal_spec(name, features) not in declared:
                     problems.append('%s: no script it names installs `%s`' % (where, spec))
+            if FETCHED_RELEASE.search(record.fields.get('source', '')):
+                check_fetched_release(record, where, [relative for relative in build_scripts
+                                                      if not is_manifest(relative)], repo_root, problems)
 
         if record.fields.get('kind') == 'fetched':
             check_fetched_release(record, where, build_scripts, repo_root, problems)
@@ -487,8 +650,11 @@ def check_build_and_deploy(repo_root, records, problems):
                 deployed.append(text)
         for artifact in wanted:
             token = artifact.replace('\\', '/')
-            if not any(token in text for text in deployed):
-                problems.append('%s: no script it names deploys %s' % (where, artifact))
+            if any(token in text for text in deployed):
+                continue
+            if RUNTIME_DEPLOYMENT in deploy_scripts and SHARED_LIBRARY.search(token):
+                continue
+            problems.append('%s: no script it names deploys %s' % (where, artifact))
 
 
 def engine_reported_names(repo_root):
@@ -602,13 +768,17 @@ def check_ported(repo_root, records, problems):
                                 % relative)
 
 
-def installed_versions(vcpkg_root):
-    """What the host's package database says is installed, as {(port, triplet): version}."""
-    status = pathlib.Path(vcpkg_root) / 'installed' / 'vcpkg' / 'status'
-    if not status.is_file():
+def installed_versions(install_roots):
+    """What the host's package databases say is installed, as {(port, triplet): version}: one install tree's, or
+    several merged; None when none holds a database."""
+    if isinstance(install_roots, (str, os.PathLike)):
+        install_roots = [install_roots]
+    statuses = [pathlib.Path(root) / 'vcpkg' / 'status' for root in install_roots]
+    statuses = [status for status in statuses if status.is_file()]
+    if not statuses:
         return None
     versions = {}
-    for block in status.read_bytes().decode('utf-8', 'replace').split('\n\n'):
+    for block in '\n\n'.join(status.read_bytes().decode('utf-8', 'replace') for status in statuses).split('\n\n'):
         fields = {}
         for line in block.splitlines():
             if ': ' in line:
@@ -642,28 +812,33 @@ def script_installs_port(text, spec):
 
 
 def platform_ports(repo_root, records, platform):
-    """Ports the named install scripts actually acquire for this host platform."""
+    """Ports the manifests declare for this host platform (`msvc` or `linux`, as the databases are told apart), of the
+    ones a packaged record names."""
+    host = 'windows' if platform == 'msvc' else platform
+    declared = {dependency.name for dependency in all_manifest_dependencies(repo_root) if dependency.on(host)}
     expected = set()
-    marker = '/%s/' % platform
     for record in libraries(records):
         if record.fields.get('kind') != 'packaged':
             continue
-        scripts = [relative for relative in named_scripts(record.fields.get('build', ''))
-                   if marker in relative.replace('\\', '/')]
-        texts = [read_script(repo_root, relative) for relative in scripts]
-        texts = [text for text in texts if text is not None]
-        for name, features in PORT_SPEC.findall(record.fields.get('source', '')):
-            spec = name + (features or '')
-            if any(script_installs_port(text, spec) for text in texts):
+        for name, _features in PORT_SPEC.findall(record.fields.get('source', '')):
+            if name in declared:
                 expected.add(name)
     return expected
 
 
-def check_installed(records, vcpkg_root, problems, repo_root=None):
+def install_roots(repo_root):
+    """The trees the manifests are installed into: vcpkg_installed beside each."""
+    return [str(pathlib.Path(repo_root) / pathlib.PurePosixPath(relative).parent / INSTALL_TREE)
+            for relative in manifests(repo_root)]
+
+
+def check_installed(records, install_trees, problems, repo_root=None):
     """Every packaged version acquired on this platform is installed at its recorded version."""
-    versions = installed_versions(vcpkg_root)
+    versions = installed_versions(install_trees)
     if versions is None:
-        problems.append('%s: no package database to compare against' % vcpkg_root)
+        problems.append('%s: no package database to compare against; install the manifests first (bootstrap.py)'
+                        % ', '.join(str(tree) for tree in ([install_trees] if isinstance(install_trees, str)
+                                                            else install_trees)))
         return
     by_port = {}
     for (port, _), version in versions.items():
@@ -689,6 +864,47 @@ def check_installed(records, vcpkg_root, problems, repo_root=None):
                                    record.fields.get('version')))
 
 
+def tool_version_text(vcpkg_root):
+    """What the checkout's bootstrapped tool says its version is, or None where there is no tool to ask."""
+    tool = pathlib.Path(vcpkg_root) / ('vcpkg.exe' if os.name == 'nt' else 'vcpkg')
+    if not tool.is_file():
+        return None
+    try:
+        completed = subprocess.run([str(tool), 'version'], capture_output=True, text=True, timeout=120,
+                                   check=False)
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    return completed.stdout
+
+
+def check_tool(vcpkg_root, problems, version_text=None):
+    """The tool that installs the ports is the release the checkout names.
+
+    `version_text` is the tool's `version` output; it is asked for when not given."""
+    metadata = pathlib.Path(vcpkg_root) / TOOL_METADATA
+    if not metadata.is_file():
+        problems.append('%s: no %s to name the tool release its ports are written for' % (vcpkg_root, TOOL_METADATA))
+        return
+    release = TOOL_RELEASE.search(metadata.read_bytes().decode('utf-8', 'replace').replace('\r\n', '\n'))
+    if not release:
+        problems.append('%s: %s names no VCPKG_TOOL_RELEASE_TAG' % (vcpkg_root, TOOL_METADATA))
+        return
+    if version_text is None:
+        version_text = tool_version_text(vcpkg_root)
+    if version_text is None:
+        problems.append('%s: no bootstrapped vcpkg tool to ask for its version; run its bootstrap script'
+                        % vcpkg_root)
+        return
+    version = TOOL_VERSION.search(version_text)
+    if not version:
+        problems.append('%s: the vcpkg tool printed no version (%s)'
+                        % (vcpkg_root, version_text.strip().splitlines()[:1]))
+        return
+    if version.group(1) != release.group(1):
+        problems.append('%s: the vcpkg tool is release %s and the checkout names %s; run its bootstrap script'
+                        % (vcpkg_root, version.group(1), release.group(1)))
+
+
 def check(repo_root, installed=False, vcpkg_root=None, out=None):
     """Return every finding, in the order the rules are stated."""
     path = pathlib.Path(repo_root) / REGISTER
@@ -703,9 +919,10 @@ def check(repo_root, installed=False, vcpkg_root=None, out=None):
     check_build_and_deploy(repo_root, records, problems)
     check_engine_report(repo_root, records, problems)
     check_ported(repo_root, records, problems)
+    check_manifests(repo_root, records, problems)
     if installed:
-        check_installed(records, vcpkg_root or os.path.join(repo_root, 'vcpkg'), problems,
-                        repo_root=repo_root)
+        check_tool(vcpkg_root or os.path.join(repo_root, 'vcpkg'), problems)
+        check_installed(records, install_roots(repo_root), problems, repo_root=repo_root)
     return problems
 
 
@@ -713,7 +930,8 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--repo-root', default=REPO_ROOT)
     parser.add_argument('--installed', action='store_true',
-                        help="also compare every packaged version against this host's package database")
+                        help="also compare every packaged version against the package databases the manifests were "
+                             "installed into on this host")
     parser.add_argument('--vcpkg-root', default=None)
     arguments = parser.parse_args(argv)
 

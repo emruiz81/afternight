@@ -11,7 +11,7 @@
 /// started it, or refused when this adapter tried. Collapsing those into a boolean is what makes an
 /// absent optional subsystem look like a broken one.
 ///
-/// `Absent` is not a hypothetical. A build regenerated with AFTERNIGHT_PYTHON=0 contains this library
+/// `Absent` is not a hypothetical. A build configured with AFTERNIGHT_PYTHON=OFF contains this library
 /// with no Python runtime in it: this report answers, and starting an interpreter refuses by name
 /// rather than failing to load or crashing at the call site. That configuration exists so the
 /// refusal path is built and tested rather than reasoned about, which is the whole of what "an

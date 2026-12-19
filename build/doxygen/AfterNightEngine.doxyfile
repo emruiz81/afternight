@@ -68,7 +68,7 @@ EXTRACT_ANON_NSPACES   = NO
 # HIDE_UNDOC_NAMESPACES is understood from doxygen 1.10. An older one - 1.9.8 is what Ubuntu 24.04
 # ships - ignores it with a warning and carries on with the namespace rule switched off, which is
 # why the checker treats that warning as a run it cannot draw a conclusion from rather than as a
-# finding about the engine. build/scripts/linux/install_doxygen.sh holds the floor.
+# finding about the engine. build/scripts/tools/bootstrap.py --tools installs one at the floor.
 HIDE_UNDOC_MEMBERS     = NO
 HIDE_UNDOC_CLASSES     = NO
 HIDE_UNDOC_NAMESPACES  = NO

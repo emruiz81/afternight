@@ -447,11 +447,12 @@ def binary_toolchain(paths: list[pathlib.Path]) -> dict:
     return {'linker': sorted(linkers), 'compilers': sorted(compilers)}
 
 
-def qt_version(common_lua: str) -> str:
-    """The Qt version `afternight-common.lua` assigns, the one place the build states it."""
-    import re
-    match = re.search(r'^\s*(?:local\s+)?(?:\w+\.)?QT_VERSION\s*=\s*"([^"]+)"', common_lua, re.MULTILINE)
-    return match.group(1) if match else ''
+def qt_version(versions: str) -> str:
+    """The Qt version `build/versions.json` names, the one place every version outside vcpkg is written."""
+    try:
+        return str(json.loads(versions).get('qt', {}).get('version', ''))
+    except (ValueError, AttributeError):
+        return ''
 
 
 def payload_rule(repo_root: pathlib.Path, platform_name: str):
@@ -581,7 +582,7 @@ def create_archive(repo_root: pathlib.Path, destination: pathlib.Path, host_id: 
     shutil.copy2(repo_root / CONFIGURATION, destination / pathlib.Path(CONFIGURATION).name)
     commit = _git(repo_root, 'rev-parse', 'HEAD').stdout.strip()
     built_by = binary_toolchain(selected)
-    qt = qt_version((repo_root / 'build/premake/afternight-common.lua').read_text(encoding='utf-8'))
+    qt = qt_version((repo_root / 'build/versions.json').read_text(encoding='utf-8'))
     manifest = {
         'schema': 1,
         'kind': 'workflow driver deployment',
@@ -601,8 +602,8 @@ def create_archive(repo_root: pathlib.Path, destination: pathlib.Path, host_id: 
                                                     else 'installer/linux_packager.sh') +
                       ', the measurement driver and every library it loads from the deployment, and the symbols of '
                       'the first-party binaries'),
-        'reproduce': ['git checkout --detach ' + commit, 'the numbered 01 to 05 scripts in Release',
-                      'msbuild tests/AfterNightTest.slnx /t:AfterNightWorkflowDriver (make on Linux)',
+        'reproduce': ['git checkout --detach ' + commit, 'python build/scripts/tools/bootstrap.py',
+                      'cmake --workflow --preset clang-cl-release (linux-release on Linux)',
                       'python build/scripts/tools/product_measurement.py archive --destination <dir> --host-id <host>'],
         'files': files,
         'totalBytes': sum(entry['bytes'] for entry in files),

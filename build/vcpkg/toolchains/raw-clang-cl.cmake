@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# SPDX-FileCopyrightText: 2026 Ezequiel Ruiz
+
 include("${CMAKE_CURRENT_LIST_DIR}/../../../vcpkg/scripts/toolchains/windows.cmake")
 if(NOT EXISTS "$ENV{AN_RAW_CLANG_CL}")
     message(FATAL_ERROR "The nominated RawSpeed clang-cl compiler is unavailable")

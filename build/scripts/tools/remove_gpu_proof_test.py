@@ -30,12 +30,12 @@ import remove_gpu_proof as removal  # noqa: E402
 BACKEND_SOURCE = 'const char* kName = "OpenCL proof backend";\n'
 
 WORKSPACE = (
-    'local common = require "common"\n'
-    '-- The OpenCL proof backend is generated only when asked for.\n'
-    'local openClBackendEnabled = os.getenv("AFTERNIGHT_OPENCL") == "1"\n'
+    'include(Common)\n'
+    '# The OpenCL proof backend is made only when asked for.\n'
+    'option(AFTERNIGHT_OPENCL "Build the proof backend" OFF)\n'
     '\n'
-    'workspace "AfterNight"\n'
-    '    project "Engine"\n'
+    'project(AfterNight)\n'
+    'add_subdirectory(src/Engine)\n'
 )
 
 CHECKER = (
@@ -61,7 +61,7 @@ class RemovalCase(unittest.TestCase):
         self.addCleanup(shutil.rmtree, self.root, True)
         self.write('src/Backend/Backend.cpp', BACKEND_SOURCE)
         self.write('src/Backend/Backend.h', BACKEND_SOURCE)
-        self.write('build/premake/workspace.lua', WORKSPACE)
+        self.write('cmake/Workspace.cmake', WORKSPACE)
         self.write('build/scripts/check_graph.py', CHECKER)
         self.write('build/scripts/guard.py', GUARD)
         self.write('AGENTS.md', 'The OpenCL proof backend is opt-in.\n')
@@ -69,9 +69,9 @@ class RemovalCase(unittest.TestCase):
 
         self.removed_paths = ('src/Backend',)
         self.edits = (
-            removal.Edit('build/premake/workspace.lua',
-                         start='-- The OpenCL proof backend is generated only when asked for.',
-                         before='workspace "AfterNight"',
+            removal.Edit('cmake/Workspace.cmake',
+                         start='# The OpenCL proof backend is made only when asked for.',
+                         before='project(AfterNight)',
                          removes=3,
                          replacement=('',)),
             removal.Edit('build/scripts/check_graph.py',
@@ -116,11 +116,11 @@ class PlanTests(RemovalCase):
 
     def test_the_plan_rewrites_the_anchored_region_and_nothing_else(self):
         result = self.plan()
-        self.assertEqual(result.rewritten['build/premake/workspace.lua'],
-                         'local common = require "common"\n'
+        self.assertEqual(result.rewritten['cmake/Workspace.cmake'],
+                         'include(Common)\n'
                          '\n'
-                         'workspace "AfterNight"\n'
-                         '    project "Engine"\n')
+                         'project(AfterNight)\n'
+                         'add_subdirectory(src/Engine)\n')
         self.assertEqual(result.rewritten['build/scripts/check_graph.py'],
                          'ADAPTERS = {\n'
                          "    'AfterNightEnginePythonAdapter': 'Test_EnginePythonAdapter',\n"
@@ -159,26 +159,26 @@ class AnchorTests(RemovalCase):
         self.assertIn('src/Backend', problems[0])
 
     def test_a_declared_file_that_is_not_there_is_a_problem(self):
-        (self.root / 'build/premake/workspace.lua').unlink()
+        (self.root / 'cmake/Workspace.cmake').unlink()
         problems = self.check()
-        self.assertTrue(any('build/premake/workspace.lua' in problem for problem in problems), problems)
+        self.assertTrue(any('cmake/Workspace.cmake' in problem for problem in problems), problems)
 
     def test_a_start_anchor_that_is_not_in_the_file_is_a_problem(self):
-        self.write('build/premake/workspace.lua', WORKSPACE.replace('-- The OpenCL proof backend is '
-                                                                    'generated only when asked for.\n', ''))
+        self.write('cmake/Workspace.cmake', WORKSPACE.replace('# The OpenCL proof backend is made only when asked for.\n',
+                                                       ''))
         problems = self.check()
         self.assertTrue(any('start anchor' in problem for problem in problems), problems)
 
     def test_a_start_anchor_that_appears_twice_is_a_problem(self):
-        doubled = WORKSPACE.replace('local openClBackendEnabled',
-                                    '-- The OpenCL proof backend is generated only when asked for.\n'
-                                    'local openClBackendEnabled')
-        self.write('build/premake/workspace.lua', doubled)
+        doubled = WORKSPACE.replace('option(AFTERNIGHT_OPENCL',
+                                    '# The OpenCL proof backend is made only when asked for.\n'
+                                    'option(AFTERNIGHT_OPENCL')
+        self.write('cmake/Workspace.cmake', doubled)
         problems = self.check()
         self.assertTrue(any('appears 2 times' in problem for problem in problems), problems)
 
     def test_an_end_anchor_that_never_follows_the_start_is_a_problem(self):
-        self.write('build/premake/workspace.lua', WORKSPACE.replace('workspace "AfterNight"\n', ''))
+        self.write('cmake/Workspace.cmake', WORKSPACE.replace('project(AfterNight)\n', ''))
         problems = self.check()
         self.assertTrue(any('end anchor' in problem for problem in problems), problems)
 
@@ -196,6 +196,15 @@ class SurvivingMentionTests(RemovalCase):
         problems = self.check()
         self.assertEqual(len(problems), 1, problems)
         self.assertIn('build/scripts/extra.py:1', problems[0])
+
+    def test_a_mention_in_a_build_definition_outside_build_and_src_is_a_problem(self):
+        """The CMake build's definitions are at the root and under cmake/, and a build is made of them as much."""
+        self.write('CMakeLists.txt', 'option(AFTERNIGHT_OPENCL "x" OFF)\n')
+        self.write('CMakePresets.json', '{"cacheVariables": {"AFTERNIGHT_OPENCL": "ON"}}\n')
+        self.write('cmake/Dependencies.cmake', 'set(root x64-windows-opencl)\n')
+        problems = self.check()
+        self.assertEqual(sorted(problem.split(' ', 1)[0] for problem in problems),
+                         ['CMakeLists.txt:1', 'CMakePresets.json:1', 'cmake/Dependencies.cmake:1'])
 
     def test_a_mention_spelled_inside_a_name_is_found(self):
         self.write('build/scripts/extra.py', 'TARGET = "AfterNightEngineOpenClBackend"\n')
@@ -245,34 +254,33 @@ class SurvivingMentionTests(RemovalCase):
 
 
 class GeneratedArtifactTests(RemovalCase):
-    """Build output the proof leaves behind. None of it is tracked, and a stale project file
-    describing a target the workspace no longer generates is read by the build-graph check."""
+    """Build output the proof leaves behind. None of it is tracked: a built backend in a runnable tree a
+    packager copies from, and a configured tree's files for a target nothing makes any more."""
 
     def setUp(self):
         super().setUp()
-        self.write('build/vs2026-msvc/GpuBackend.vcxproj', '<Project />\n')
-        self.write('build/vs2026-msvc/GpuBackend.vcxproj.filters', '<Project />\n')
-        self.write('bin/msvc/release/GpuBackend.dll', 'binary')
-        self.manifest['generated_globs'] = ('build/vs2026-msvc/GpuBackend.vcxproj*',
-                                            'bin/msvc/*/GpuBackend.*',
-                                            'obj/GpuBackend')
+        self.write('build/cmake/preset/src/GpuBackend/CMakeFiles/GpuBackend.dir/Backend.cpp.obj', 'object')
+        self.write('build/cmake/preset/src/GpuBackend/cmake_install.cmake', '# install\n')
+        self.write('bin/clang-cl/release/GpuBackend.dll', 'binary')
+        self.manifest['generated_globs'] = ('build/cmake/*/src/GpuBackend',
+                                            'bin/*/*/GpuBackend.*',
+                                            'bin/*/*/GpuBackendSuite*')
 
     def test_the_plan_names_the_generated_artifacts_it_would_sweep(self):
         self.assertEqual(sorted(self.plan().generated),
-                         ['bin/msvc/release/GpuBackend.dll',
-                          'build/vs2026-msvc/GpuBackend.vcxproj',
-                          'build/vs2026-msvc/GpuBackend.vcxproj.filters'])
+                         ['bin/clang-cl/release/GpuBackend.dll',
+                          'build/cmake/preset/src/GpuBackend'])
 
     def test_a_generated_artifact_that_is_not_there_is_not_a_problem(self):
         self.assertEqual(self.check(), [])
 
     def test_apply_sweeps_them(self):
         removal.apply(self.root, **self.manifest)
-        self.assertFalse((self.root / 'build/vs2026-msvc/GpuBackend.vcxproj').exists())
-        self.assertFalse((self.root / 'bin/msvc/release/GpuBackend.dll').exists())
+        self.assertFalse((self.root / 'build/cmake/preset/src/GpuBackend').exists())
+        self.assertFalse((self.root / 'bin/clang-cl/release/GpuBackend.dll').exists())
 
     def test_a_generated_artifact_is_not_scanned_for_a_surviving_mention(self):
-        self.write('build/vs2026-msvc/GpuBackend.vcxproj', '<ClCompile Include="OpenCl.cpp" />\n')
+        self.write('build/cmake/preset/src/GpuBackend/cmake_install.cmake', '# install OpenCl.dll\n')
         self.assertEqual(self.check(), [])
 
 
@@ -280,10 +288,10 @@ class RegionSizeTests(RemovalCase):
     """Each region records the number of lines it holds, so what grows inside it is refused."""
 
     def grow(self):
-        self.write('build/premake/workspace.lua',
-                   WORKSPACE.replace('local openClBackendEnabled = os.getenv("AFTERNIGHT_OPENCL") == "1"\n',
-                                     'local openClBackendEnabled = os.getenv("AFTERNIGHT_OPENCL") == "1"\n'
-                                     'local benchmarkLibrary = "EngineBenchCommon.lib"\n'))
+        self.write('cmake/Workspace.cmake',
+                   WORKSPACE.replace('option(AFTERNIGHT_OPENCL "Build the proof backend" OFF)\n',
+                                     'option(AFTERNIGHT_OPENCL "Build the proof backend" OFF)\n'
+                                     'set(BENCHMARK_LIBRARY EngineBenchCommon)\n'))
 
     def test_a_line_written_inside_a_region_is_refused(self):
         self.grow()
@@ -295,11 +303,11 @@ class RegionSizeTests(RemovalCase):
         self.grow()
         problems = removal.apply(self.root, **self.manifest)
         self.assertNotEqual(problems, [])
-        self.assertIn('local benchmarkLibrary', self.read('build/premake/workspace.lua'))
+        self.assertIn('set(BENCHMARK_LIBRARY', self.read('cmake/Workspace.cmake'))
 
     def test_a_region_that_has_lost_a_line_is_refused_too(self):
-        self.write('build/premake/workspace.lua',
-                   WORKSPACE.replace('local openClBackendEnabled = os.getenv("AFTERNIGHT_OPENCL") == "1"\n', ''))
+        self.write('cmake/Workspace.cmake',
+                   WORKSPACE.replace('option(AFTERNIGHT_OPENCL "Build the proof backend" OFF)\n', ''))
         problems = self.check()
         self.assertTrue(any('holds 2 line(s) rather than the 3 it records' in problem
                             for problem in problems), problems)
@@ -319,17 +327,17 @@ class ApplyTests(RemovalCase):
 
     def test_apply_preserves_each_files_line_endings(self):
         crlf = WORKSPACE.replace('\n', '\r\n')
-        self.write('build/premake/workspace.lua', crlf)
+        self.write('cmake/Workspace.cmake', crlf)
         removal.apply(self.root, **self.manifest)
-        written = (self.root / 'build/premake/workspace.lua').read_bytes()
+        written = (self.root / 'cmake/Workspace.cmake').read_bytes()
         self.assertNotIn(b'\n', written.replace(b'\r\n', b''))
 
     def test_apply_refuses_a_plan_with_a_problem_and_changes_nothing(self):
         self.write('build/scripts/extra.py', 'SDK = "opencl"\n')
-        before = self.read('build/premake/workspace.lua')
+        before = self.read('cmake/Workspace.cmake')
         problems = removal.apply(self.root, **self.manifest)
         self.assertNotEqual(problems, [])
-        self.assertEqual(self.read('build/premake/workspace.lua'), before)
+        self.assertEqual(self.read('cmake/Workspace.cmake'), before)
         self.assertTrue((self.root / 'src/Backend').exists())
 
 
@@ -348,11 +356,11 @@ class RepositoryTests(unittest.TestCase):
         self.assertIn('src/AfterNightEngineOpenClBackend', removal.REMOVED_PATHS)
         self.assertIn('src/AfterNightTests/Test_EngineOpenClBackend', removal.REMOVED_PATHS)
 
-    def test_the_manifest_sweeps_the_generated_projects_of_both_visual_studio_trees(self):
-        swept = ' '.join(removal.GENERATED_GLOBS)
-        for tree in ('build/vs2026-msvc', 'build/vs2026-clang'):
-            self.assertIn('%s/AfterNightEngineOpenClBackend.vcxproj*' % tree, swept)
-            self.assertIn('%s/tests/Test_EngineOpenClBackend.vcxproj*' % tree, swept)
+    def test_the_manifest_sweeps_the_backend_from_every_runnable_and_configured_tree(self):
+        for pattern in ('bin/*/*/AfterNightEngineOpenClBackend*', 'bin/*/*/Test_EngineOpenClBackend*',
+                        'build/cmake/*/src/AfterNightEngineOpenClBackend',
+                        'build/cmake/*/src/AfterNightTests/CMakeFiles/Test_EngineOpenClBackend.dir'):
+            self.assertIn(pattern, removal.GENERATED_GLOBS)
 
     def test_the_manifest_removes_itself(self):
         here = pathlib.Path(__file__).resolve()
@@ -393,22 +401,17 @@ class RepositoryTests(unittest.TestCase):
         for kept in removal.DOCUMENTATION_RECORDS:
             self.assertTrue((removal.REPO_ROOT / kept).exists(), kept)
 
-    def test_the_removal_leaves_the_build_record_the_target_select_script_keeps(self):
-        # The region that deletes the two opt-in lines sits directly above the block that records what
-        # the tree was generated for, which arrived later; a region reaching past it would take it too.
-        script = removal.plan(removal.REPO_ROOT).rewritten['build/scripts/msvc/build_afternightengine.bat']
-        self.assertIn('SANITIZER_MARKER=', script)
-        self.assertIn('call :append_rebuild', script)
-        self.assertNotIn('OpenClBackend', script)
-
-    def test_the_removal_leaves_the_benchmark_library_names_the_test_workspace_links(self):
-        # Same shape in the test workspace: the opt-in switch is followed by the names every suite that
-        # links the benchmark layer resolves, and by the sweep of the suite's stale project file.
-        workspace = removal.plan(removal.REPO_ROOT).rewritten['build/premake/afternight-test-pm5.lua']
-        self.assertIn('local sanitizerLibrarySuffix', workspace)
-        self.assertIn('local benchCommonReleaseLib', workspace)
-        self.assertIn('local benchCommonDebugLib', workspace)
-        self.assertNotIn('OpenClBackend', workspace)
+    def test_the_removal_leaves_what_follows_the_backend_in_the_cmake_definitions(self):
+        # Each region ends where what arrived after it begins - the benchmark layer's directory, the RAW stack's
+        # option, the fuzz targets - and a region reaching past its end would take that too.
+        planned = removal.plan(removal.REPO_ROOT).rewritten
+        root = planned['CMakeLists.txt']
+        self.assertIn('add_subdirectory(src/AfterNightBench)', root)
+        self.assertIn('option(AFTERNIGHT_RAWSPEED', root)
+        self.assertNotIn('OPENCL', root)
+        suites = planned['src/AfterNightTests/CMakeLists.txt']
+        self.assertIn('# The fuzz targets:', suites)
+        self.assertNotIn('OpenClBackend', suites)
 
     def test_the_removal_keeps_the_packagers_qt_test_exclusion_at_the_deployments_lib(self):
         # The packager keeps out the build's Qt Test where the deployer places it for the suites, anchored there,

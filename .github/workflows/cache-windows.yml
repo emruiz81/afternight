@@ -10,14 +10,14 @@ on:
         type: string
     outputs:
       vcpkg_key:
-        description: 'The key the installed vcpkg ports are cached under'
+        description: 'The key the installed vcpkg manifests are cached under'
         value: ${{ jobs.cache.outputs.vcpkg_key }}
-      openxisf_key:
-        description: 'The key the OpenXISF build is cached under'
-        value: ${{ jobs.cache.outputs.openxisf_key }}
-      openfits_key:
-        description: 'The key the OpenFITS build is cached under'
-        value: ${{ jobs.cache.outputs.openfits_key }}
+      qt_key:
+        description: 'The key Qt is cached under'
+        value: ${{ jobs.cache.outputs.qt_key }}
+      python_key:
+        description: 'The key the bundled Python runtime is cached under'
+        value: ${{ jobs.cache.outputs.python_key }}
   workflow_dispatch:
     inputs:
       variant:
@@ -35,75 +35,69 @@ permissions:
   contents: read
 
 env:
-  # Keep in sync with .github/workflows/build-windows.yml
-  QT_VERSION: "6.10.3"
-  PYTHON_VERSION: "3.14.7"
-  PYTHON_BUILD_DATE: "20260814"
-  # The release-only triplet halves the dependency build. 02-install_msvc_deps.bat installs into it and the 04a and
-  # 09a deploy steps copy from it.
-  AFTERNIGHT_VCPKG_TRIPLET: x64-windows-release
+  # The release-only triplet the continuous-integration presets read (ci-windows, ci-msvc): half the dependency build.
+  AN_TRIPLET: x64-windows-release
 
 # Keyed by the caller, the caller's variant and the ref, for the reasons recorded in cache-linux.yml.
 concurrency:
   group: cache-windows-deps-${{ github.workflow }}-${{ inputs.variant }}-${{ github.ref }}
   cancel-in-progress: true
 
+# Every dependency is installed by build/scripts/tools/bootstrap.py, as on a development machine: the vcpkg manifests
+# into their trees, Qt and the bundled Python runtime at the versions build/versions.json names. KDDockWidgets is built
+# with the product from its submodule, and OpenFITS and OpenXISF are vcpkg ports, so neither has a cache of its own.
+#
 # A pull request restores what main saved, and saves a tree only when its key missed - when the pull request moved
-# it, by changing a script, a pin or a version the key is made of. Its build job is on another runner and receives the
-# tree through the cache alone, restoring it with fail-on-cache-miss, so without the save that pull request could never
-# pass. A cache a pull request saves is scoped to it, its own later jobs and re-runs; an ordinary pull request saves
-# nothing, so main's caches keep the repository's quota. The vcpkg port archives, which only a later install reads, are
-# never saved from a pull request.
+# it, by changing a manifest, a port, a triplet, a version or the bootstrap the key is made of. Its build job is on
+# another runner and receives the tree through the cache alone, restoring it with fail-on-cache-miss, so without the
+# save that pull request could never pass. A cache a pull request saves is scoped to it, its own later jobs and re-runs;
+# an ordinary pull request saves nothing, so main's caches keep the repository's quota. The vcpkg port archives, which
+# only a later install reads, are never saved from a pull request.
 jobs:
   cache:
     runs-on: windows-2025-vs2026
     permissions:
       contents: read
     outputs:
-      vcpkg_key: ${{ steps.vcpkg-key.outputs.key }}
-      openxisf_key: ${{ steps.vcpkg-key.outputs.openxisf }}
-      openfits_key: ${{ steps.vcpkg-key.outputs.openfits }}
+      vcpkg_key: ${{ steps.keys.outputs.vcpkg }}
+      qt_key: ${{ steps.keys.outputs.qt }}
+      python_key: ${{ steps.keys.outputs.python }}
 
     steps:
       - name: Checkout repository
         uses: actions/checkout@v6
         with:
-          submodules: recursive
+          submodules: true
 
-      - name: Set repository vcpkg root
-        run: |
-          "VCPKG_ROOT=${{ github.workspace }}\\vcpkg" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+      # The bootstrap is written for the Python the repository is developed on.
+      - name: Set up Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: '3.14'
 
       # What is installed is decided by the runner image, the triplet, the vcpkg checkout the repository pins, the
-      # install scripts and the overlay ports and triplets, so the key is made of exactly those: a change to any of
-      # them installs afresh instead of restoring a tree that no longer matches the scripts. OpenXISF and OpenFITS are
-      # each built by a script, which pins the release, against the ports the vcpkg key names, so each key is its
-      # script's and that one.
-      - name: Compute the vcpkg cache key
-        id: vcpkg-key
+      # manifests with their overlay ports, triplets and toolchains, and the bootstrap that installs them, so the vcpkg
+      # key is made of exactly those; Qt's and the runtime's of the versions file and of what installs them.
+      - name: Compute the cache keys
+        id: keys
         shell: bash
         run: |
-          key="vcpkg-${ImageOS}-${AFTERNIGHT_VCPKG_TRIPLET}-$(git rev-parse HEAD:vcpkg)-${{ hashFiles('build/scripts/msvc/02-install_msvc_deps.bat', 'build/scripts/msvc/install_raw_deps.bat', 'build/vcpkg/**') }}"
           {
-            echo "key=$key"
-            echo "openxisf=openxisf-release-${{ hashFiles('build/scripts/msvc/_build_openxisf.bat') }}-$key"
-            echo "openfits=openfits-release-${{ hashFiles('build/scripts/msvc/_build_openfits.bat') }}-$key"
+            echo "vcpkg=vcpkg-${ImageOS}-${AN_TRIPLET}-$(git rev-parse HEAD:vcpkg)-${{ hashFiles('vcpkg.json', 'vcpkg-configuration.json', 'build/vcpkg/**', 'build/scripts/tools/bootstrap.py') }}"
+            echo "qt=qt-${ImageOS}-${{ hashFiles('build/versions.json') }}"
+            echo "python=python-${ImageOS}-${{ hashFiles('build/versions.json', 'build/scripts/tools/bootstrap.py', 'build/scripts/tools/package_python_lib.py') }}"
           } >> "$GITHUB_OUTPUT"
 
-      - name: Restore vcpkg installed packages cache
+      - name: Restore the installed vcpkg manifests
         id: cache-vcpkg
         uses: actions/cache/restore@v5
         with:
-          path: vcpkg/installed
-          key: ${{ steps.vcpkg-key.outputs.key }}
+          path: |
+            vcpkg_installed
+            build/vcpkg/raw/vcpkg_installed
+          key: ${{ steps.keys.outputs.vcpkg }}
 
-      - name: Bootstrap vcpkg
-        if: steps.cache-vcpkg.outputs.cache-hit != 'true'
-        run: |
-          cd vcpkg
-          .\bootstrap-vcpkg.bat -disableMetrics
-
-      # A cold build of the port list may not fit in one job, which a hosted runner ends at six hours. vcpkg writes an
+      # A cold build of the ports may not fit in one job, which a hosted runner ends at six hours. vcpkg writes an
       # archive of every port it finishes into vcpkg-archives, and that directory goes to the Actions cache even when
       # the install fails or times out, so the next run restores the ports already built instead of rebuilding from
       # zero. An archive is named by the port's ABI hash - its sources, features, triplet, compiler and dependencies -
@@ -117,20 +111,34 @@ jobs:
           restore-keys: |
             vcpkg-archives-${{ runner.os }}-
 
-      - name: Configure vcpkg binary cache
+      # The sources the ports are built from, as vcpkg downloaded them, each named by its SHA-512. A port that has to be
+      # built again takes its source from here, so a server that is down, or serves something else for an hour, fails no
+      # run that has the file. The weekly run restores them even when it builds nothing, which keeps them from eviction.
+      - name: Restore the ports' downloaded sources
+        id: cache-assets
+        if: github.event_name == 'schedule' || steps.cache-vcpkg.outputs.cache-hit != 'true'
+        uses: actions/cache/restore@v5
+        with:
+          path: vcpkg-assets
+          key: vcpkg-assets-${{ runner.os }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: |
+            vcpkg-assets-${{ runner.os }}-
+
+      - name: Configure vcpkg's caches
         if: steps.cache-vcpkg.outputs.cache-hit != 'true'
         run: |
           $archives = "${{ github.workspace }}\vcpkg-archives"
-          New-Item -ItemType Directory -Force $archives | Out-Null
+          $assets = "${{ github.workspace }}\vcpkg-assets"
+          New-Item -ItemType Directory -Force $archives, $assets | Out-Null
           "VCPKG_BINARY_SOURCES=clear;files,$archives,readwrite" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+          "X_VCPKG_ASSET_SOURCES=clear;x-azurl,file:///$($assets.Replace('\', '/'))/,,readwrite" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
 
-      # The ports and the private RAW packages, exactly as a development machine installs them. The step stops early
-      # enough to leave the job time to save the archives below.
-      - name: Install vcpkg packages
+      # The root manifest for the release-only triplet and the private RAW stack's for its own, exactly as a
+      # development machine installs them. The step stops early enough to leave the job time to save the archives.
+      - name: Install the vcpkg manifests
         id: install-vcpkg
         if: steps.cache-vcpkg.outputs.cache-hit != 'true'
-        shell: cmd
-        run: build\scripts\msvc\02-install_msvc_deps.bat vcpkg
+        run: python build/scripts/tools/bootstrap.py --vcpkg --raw --triplet $env:AN_TRIPLET
         timeout-minutes: 310
 
       # After a complete install the archives of ports nothing installs any more are dropped, so the cache holds the
@@ -141,7 +149,8 @@ jobs:
         if: steps.install-vcpkg.outcome == 'success'
         run: |
           $archives = "${{ github.workspace }}\vcpkg-archives"
-          $installed = @(Get-ChildItem "${{ github.workspace }}\vcpkg\installed\*\share\*\vcpkg_abi_info.txt" |
+          $installed = @(Get-ChildItem "${{ github.workspace }}\vcpkg_installed\*\share\*\vcpkg_abi_info.txt",
+                                      "${{ github.workspace }}\build\vcpkg\raw\vcpkg_installed\*\share\*\vcpkg_abi_info.txt" |
             ForEach-Object { (Get-FileHash -Algorithm SHA256 $_.FullName).Hash.ToLowerInvariant() })
           $present = @(Get-ChildItem -Recurse -File "$archives\*.zip")
           $missing = @($installed | Where-Object { -not (Test-Path "$archives\$($_.Substring(0, 2))\$_.zip") })
@@ -160,132 +169,58 @@ jobs:
           path: vcpkg-archives
           key: vcpkg-archives-${{ runner.os }}-${{ github.run_id }}-${{ github.run_attempt }}
 
-      - name: Save vcpkg installed packages cache
-        if: steps.cache-vcpkg.outputs.cache-hit != 'true'
+      - name: Save the ports' downloaded sources
+        if: always() && github.event_name != 'pull_request' && steps.cache-vcpkg.outputs.cache-hit != 'true' && steps.install-vcpkg.outcome != 'skipped'
         uses: actions/cache/save@v5
         with:
-          path: vcpkg/installed
-          key: ${{ steps.vcpkg-key.outputs.key }}
+          path: vcpkg-assets
+          key: vcpkg-assets-${{ runner.os }}-${{ github.run_id }}-${{ github.run_attempt }}
 
-      # OpenXISF from its published release, against the vcpkg ports restored or installed above.
-      - name: Restore OpenXISF cache
-        id: cache-openxisf
-        uses: actions/cache/restore@v5
-        with:
-          path: openxisf/build-msvc-install
-          key: ${{ steps.vcpkg-key.outputs.openxisf }}
-
-      - name: Build OpenXISF (release-only)
-        if: steps.cache-openxisf.outputs.cache-hit != 'true'
-        shell: cmd
-        run: build\scripts\msvc\_build_openxisf.bat release
-
-      - name: Save OpenXISF cache
-        if: steps.cache-openxisf.outputs.cache-hit != 'true'
+      - name: Save the installed vcpkg manifests
+        if: steps.install-vcpkg.outcome == 'success'
         uses: actions/cache/save@v5
         with:
-          path: openxisf/build-msvc-install
-          key: ${{ steps.vcpkg-key.outputs.openxisf }}
+          path: |
+            vcpkg_installed
+            build/vcpkg/raw/vcpkg_installed
+          key: ${{ steps.keys.outputs.vcpkg }}
 
-      # OpenFITS from its published release, against the vcpkg ports restored or installed above.
-      - name: Restore OpenFITS cache
-        id: cache-openfits
-        uses: actions/cache/restore@v5
-        with:
-          path: openfits/build-msvc-install
-          key: ${{ steps.vcpkg-key.outputs.openfits }}
-
-      - name: Build OpenFITS (release-only)
-        if: steps.cache-openfits.outputs.cache-hit != 'true'
-        shell: cmd
-        run: build\scripts\msvc\_build_openfits.bat release
-
-      - name: Save OpenFITS cache
-        if: steps.cache-openfits.outputs.cache-hit != 'true'
-        uses: actions/cache/save@v5
-        with:
-          path: openfits/build-msvc-install
-          key: ${{ steps.vcpkg-key.outputs.openfits }}
-
-      - name: Restore Qt cache
+      - name: Restore Qt
         id: cache-qt
         uses: actions/cache/restore@v5
         with:
           path: Qt6
-          key: qt-windows-${{ env.QT_VERSION }}-msvc2022_64-vs2026-v1
+          key: ${{ steps.keys.outputs.qt }}
 
       - name: Install Qt
         if: steps.cache-qt.outputs.cache-hit != 'true'
-        run: |
-          pip install aqtinstall
-          python -m aqt install-qt windows desktop ${{ env.QT_VERSION }} win64_msvc2022_64 -O Qt6
+        run: python build/scripts/tools/bootstrap.py --qt
 
-      - name: Save Qt cache
+      - name: Save Qt
         if: steps.cache-qt.outputs.cache-hit != 'true'
         uses: actions/cache/save@v5
         with:
           path: Qt6
-          key: qt-windows-${{ env.QT_VERSION }}-msvc2022_64-vs2026-v1
+          key: ${{ steps.keys.outputs.qt }}
 
-      - name: Restore Embedded Python cache
+      - name: Restore the bundled Python runtime
         id: cache-python
         uses: actions/cache/restore@v5
         with:
           path: |
             python/python/tools_msvc
             python/python314.zip
-          key: python-windows-${{ env.PYTHON_VERSION }}-${{ env.PYTHON_BUILD_DATE }}-${{ hashFiles('build/scripts/python/**') }}
+          key: ${{ steps.keys.outputs.python }}
 
-      - name: Install Embedded Python
+      - name: Install the bundled Python runtime
         if: steps.cache-python.outputs.cache-hit != 'true'
-        run: |
-          cd build/scripts/python
-          .\setup_python_msvc.bat
+        run: python build/scripts/tools/bootstrap.py --python
 
-      - name: Save Embedded Python cache
+      - name: Save the bundled Python runtime
         if: steps.cache-python.outputs.cache-hit != 'true'
         uses: actions/cache/save@v5
         with:
           path: |
             python/python/tools_msvc
             python/python314.zip
-          key: python-windows-${{ env.PYTHON_VERSION }}-${{ env.PYTHON_BUILD_DATE }}-${{ hashFiles('build/scripts/python/**') }}
-
-      - name: Restore KDDockWidgets cache
-        id: cache-kddockwidgets
-        uses: actions/cache/restore@v5
-        with:
-          path: kddockwidgets/build-msvc-install
-          key: kddockwidgets-windows-release-${{ env.QT_VERSION }}-${{ hashFiles('kddockwidgets/CMakeLists.txt') }}-v4
-
-      - name: Build KDDockWidgets (release-only)
-        if: steps.cache-kddockwidgets.outputs.cache-hit != 'true'
-        run: |
-          $qtDir = "${{ github.workspace }}/Qt6/${{ env.QT_VERSION }}/msvc2022_64"
-          $qtDirCmake = "$qtDir/lib/cmake/Qt6"
-          $installDir = "${{ github.workspace }}/kddockwidgets/build-msvc-install"
-          $buildDir = "${{ github.workspace }}/kddockwidgets/build-msvc"
-          $srcDir = "${{ github.workspace }}/kddockwidgets"
-
-          if (Test-Path $buildDir) { Remove-Item -Recurse -Force $buildDir }
-          if (Test-Path $installDir) { Remove-Item -Recurse -Force $installDir }
-
-          cmake -B $buildDir -S $srcDir `
-            -G "Visual Studio 18 2026" -A x64 `
-            -DCMAKE_PREFIX_PATH="$qtDir" `
-            -DQt6_DIR="$qtDirCmake" `
-            -DKDDockWidgets_QT6=ON `
-            -DKDDockWidgets_QTQUICK=OFF `
-            -DKDDockWidgets_FLUTTER=OFF `
-            -DCMAKE_INSTALL_PREFIX="$installDir" `
-            -DKDDockWidgets_FRONTENDS="qtwidgets"
-
-          cmake --build $buildDir --config Release -- /maxcpucount
-          cmake --install $buildDir --config Release
-
-      - name: Save KDDockWidgets cache
-        if: steps.cache-kddockwidgets.outputs.cache-hit != 'true'
-        uses: actions/cache/save@v5
-        with:
-          path: kddockwidgets/build-msvc-install
-          key: kddockwidgets-windows-release-${{ env.QT_VERSION }}-${{ hashFiles('kddockwidgets/CMakeLists.txt') }}-v4
+          key: ${{ steps.keys.outputs.python }}

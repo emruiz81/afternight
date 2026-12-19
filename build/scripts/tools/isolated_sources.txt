@@ -2,20 +2,18 @@
 # executable compiles, every first-party header those units reach, every stub standing in for a production
 # unit and why, every include directory, and every macro it is compiled with.
 #
-# The plan's section 8.1 names this file for the migration test executables: a migrated source closure is proved
-# in a test executable of its own before its library is whole, and that proof is worth only what the executable
-# actually compiles. The consumer suites' old factory compiled a suite's whole directory glob and added
-# controls/IAppContext.cpp and app/AfterNightEvent.cpp to every suite whether it used them or not, so a suite
-# could pass while its closure silently held files nobody listed. An isolated target compiles this list and
-# nothing else: build/premake/afternight-test-pm5.lua's addIsolatedTestProject reads it, and
-# build/scripts/tools/consumer_targets.py holds both the list and the generated project to it - every named file
-# exists, no entry is a pattern, every stub has a reason, every first-party file the units reach is named, the
-# units reach no header of an engine the target's class excludes, and the generated project compiles exactly the
-# units and includes exactly the directories named here.
+# A source closure is proved in a test executable of its own, and that proof is worth only what the executable actually
+# compiles: a suite that compiled its whole directory glob, with units every suite was given whether it used them or
+# not, could pass while its closure silently held files nobody listed. An isolated target compiles this list and
+# nothing else: cmake/AfterNightRegistry.cmake's an_isolated_suite makes it from the list, and
+# build/scripts/tools/consumer_targets.py holds the list and the configured target to it - every named file exists, no
+# entry is a pattern, each translation unit is named once, every stub has a reason, every first-party file the units
+# reach is named, the units reach no header of an engine the target's class excludes, and the target compiles exactly
+# the units and includes exactly the directories named here.
 #
-# A target compiles a list when its `sources` field in consumer_targets.txt is `@<name>`. The factory adds the engine's
-# own include directories for the target's class - none for class none, the engine's published headers for class engine
-# - and defines AFTERNIGHT_TESTS, as every suite of the test workspace is compiled; neither is repeated here.
+# A target compiles a list when its `sources` field in consumer_targets.txt is `@<name>`. an_isolated_suite adds the
+# engine's own include directories for the target's class - none for class none, the engine's published headers for
+# class engine - and defines AFTERNIGHT_TESTS, as every suite is compiled; neither is repeated here.
 #
 # Record format - one per executable, entries indented four spaces:
 #
@@ -27,7 +25,7 @@
 #       define   <a macro the executable is compiled with>
 #       link     <a registry library the executable links beyond its class's engine - AfterNightPlatform,
 #                AfterNightConsumerRuntime, or an optional adapter check_build_graph.py names it a consumer of>
-#       external <a third-party library that is no registry target, by the name the isolated factory knows its
+#       external <a third-party library that is no registry target, by the name an_isolated_suite knows its
 #                include directory, macros and link line by - kddockwidgets, python for a suite that starts the bundled
 #                interpreter, or tbb for a suite that calls oneTBB directly>
 #       qt       <the Qt modules it uses, space-separated - core gui widgets>
@@ -72,7 +70,6 @@ sources Test_FixtureNeutral
     unit     src/AfterNightTests/fixtures/common/FixtureCatalogue.cpp
     unit     src/AfterNightTests/fixtures/common/FixtureDigest.cpp
     unit     src/AfterNightTests/fixtures/common/FixtureExpectation.cpp
-    unit     src/AfterNightTests/fixtures/common/FixtureDigest.cpp
     unit     src/AfterNightTests/fixtures/common/FixtureFits.cpp
     unit     src/AfterNightTests/fixtures/common/FixtureImage.cpp
     unit     src/AfterNightTests/fixtures/common/FixtureStatistics.cpp
@@ -134,7 +131,6 @@ sources Test_FixtureEngine
     unit     src/AfterNightTests/fixtures/common/FixtureCatalogue.cpp
     unit     src/AfterNightTests/fixtures/common/FixtureDigest.cpp
     unit     src/AfterNightTests/fixtures/common/FixtureExpectation.cpp
-    unit     src/AfterNightTests/fixtures/common/FixtureDigest.cpp
     unit     src/AfterNightTests/fixtures/common/FixtureFits.cpp
     unit     src/AfterNightTests/fixtures/common/FixtureImage.cpp
     unit     src/AfterNightTests/fixtures/common/FixtureStatistics.cpp
@@ -1208,7 +1204,6 @@ sources Test_ControlsStatistics
     unit     src/AfterNightTests/fixtures/common/FixtureCatalogue.cpp
     unit     src/AfterNightTests/fixtures/common/FixtureDigest.cpp
     unit     src/AfterNightTests/fixtures/common/FixtureExpectation.cpp
-    unit     src/AfterNightTests/fixtures/common/FixtureDigest.cpp
     unit     src/AfterNightTests/fixtures/common/FixtureFits.cpp
     unit     src/AfterNightTests/fixtures/common/FixtureImage.cpp
     unit     src/AfterNightTests/fixtures/common/FixtureStatistics.cpp
@@ -1428,7 +1423,6 @@ sources Test_ControlsSequences
     unit     src/AfterNightTests/fixtures/common/FixtureCatalogue.cpp
     unit     src/AfterNightTests/fixtures/common/FixtureDigest.cpp
     unit     src/AfterNightTests/fixtures/common/FixtureExpectation.cpp
-    unit     src/AfterNightTests/fixtures/common/FixtureDigest.cpp
     unit     src/AfterNightTests/fixtures/common/FixtureFits.cpp
     unit     src/AfterNightTests/fixtures/common/FixtureImage.cpp
     unit     src/AfterNightTests/fixtures/common/FixtureStatistics.cpp
@@ -2070,7 +2064,6 @@ sources Test_ControlsSeams
     unit     src/AfterNightTests/fixtures/common/FixtureCatalogue.cpp
     unit     src/AfterNightTests/fixtures/common/FixtureDigest.cpp
     unit     src/AfterNightTests/fixtures/common/FixtureExpectation.cpp
-    unit     src/AfterNightTests/fixtures/common/FixtureDigest.cpp
     unit     src/AfterNightTests/fixtures/common/FixtureFits.cpp
     unit     src/AfterNightTests/fixtures/common/FixtureImage.cpp
     unit     src/AfterNightTests/fixtures/common/FixtureStatistics.cpp
@@ -3292,7 +3285,6 @@ sources Test_ExtensionHostNative
     unit     src/AfterNightTests/Test_ExtensionRuntimeBackend/RuntimeBackendTestSupport.cpp
     unit     src/AfterNightTests/fixtures/common/FixtureDigest.cpp
     unit     src/AfterNightTests/fixtures/common/FixtureExpectation.cpp
-    unit     src/AfterNightTests/fixtures/common/FixtureDigest.cpp
     unit     src/AfterNightTests/fixtures/common/FixtureFits.cpp
     unit     src/AfterNightTests/fixtures/common/FixtureImage.cpp
     unit     src/AfterNightTests/fixtures/engine/EngineFixtureAdapter.cpp
@@ -3529,7 +3521,6 @@ sources Test_Widgets
     unit     src/AfterNightTests/Test_Widgets/test_widget_tokens.cpp
     unit     src/AfterNightTests/fixtures/common/FixtureDigest.cpp
     unit     src/AfterNightTests/fixtures/common/FixtureExpectation.cpp
-    unit     src/AfterNightTests/fixtures/common/FixtureDigest.cpp
     unit     src/AfterNightTests/fixtures/common/FixtureFits.cpp
     unit     src/AfterNightTests/fixtures/common/FixtureImage.cpp
     unit     src/AfterNightTests/fixtures/engine/EngineFixtureAdapter.cpp
@@ -3973,7 +3964,6 @@ sources Test_ProcessesPointwise
     unit     src/AfterNightTests/fixtures/common/FixtureCatalogue.cpp
     unit     src/AfterNightTests/fixtures/common/FixtureDigest.cpp
     unit     src/AfterNightTests/fixtures/common/FixtureExpectation.cpp
-    unit     src/AfterNightTests/fixtures/common/FixtureDigest.cpp
     unit     src/AfterNightTests/fixtures/common/FixtureFits.cpp
     unit     src/AfterNightTests/fixtures/common/FixtureImage.cpp
     unit     src/AfterNightTests/fixtures/common/FixtureStatistics.cpp
@@ -4106,7 +4096,6 @@ sources Test_ProcessesStretching
     unit     src/AfterNightTests/fixtures/common/FixtureCatalogue.cpp
     unit     src/AfterNightTests/fixtures/common/FixtureDigest.cpp
     unit     src/AfterNightTests/fixtures/common/FixtureExpectation.cpp
-    unit     src/AfterNightTests/fixtures/common/FixtureDigest.cpp
     unit     src/AfterNightTests/fixtures/common/FixtureFits.cpp
     unit     src/AfterNightTests/fixtures/common/FixtureImage.cpp
     unit     src/AfterNightTests/fixtures/common/FixtureStatistics.cpp
@@ -4238,7 +4227,6 @@ sources Test_ProcessesSpatial
     unit     src/AfterNightTests/fixtures/common/FixtureCatalogue.cpp
     unit     src/AfterNightTests/fixtures/common/FixtureDigest.cpp
     unit     src/AfterNightTests/fixtures/common/FixtureExpectation.cpp
-    unit     src/AfterNightTests/fixtures/common/FixtureDigest.cpp
     unit     src/AfterNightTests/fixtures/common/FixtureFits.cpp
     unit     src/AfterNightTests/fixtures/common/FixtureImage.cpp
     unit     src/AfterNightTests/fixtures/common/FixtureStatistics.cpp
@@ -4376,7 +4364,6 @@ sources Test_ProcessesMasks
     unit     src/AfterNightTests/fixtures/common/FixtureCatalogue.cpp
     unit     src/AfterNightTests/fixtures/common/FixtureDigest.cpp
     unit     src/AfterNightTests/fixtures/common/FixtureExpectation.cpp
-    unit     src/AfterNightTests/fixtures/common/FixtureDigest.cpp
     unit     src/AfterNightTests/fixtures/common/FixtureFits.cpp
     unit     src/AfterNightTests/fixtures/common/FixtureImage.cpp
     unit     src/AfterNightTests/fixtures/common/FixtureStatistics.cpp
@@ -4522,7 +4509,6 @@ sources Test_ProcessesChannels
     unit     src/AfterNightTests/fixtures/common/FixtureCatalogue.cpp
     unit     src/AfterNightTests/fixtures/common/FixtureDigest.cpp
     unit     src/AfterNightTests/fixtures/common/FixtureExpectation.cpp
-    unit     src/AfterNightTests/fixtures/common/FixtureDigest.cpp
     unit     src/AfterNightTests/fixtures/common/FixtureFits.cpp
     unit     src/AfterNightTests/fixtures/common/FixtureImage.cpp
     unit     src/AfterNightTests/fixtures/common/FixtureStatistics.cpp
@@ -4631,7 +4617,6 @@ sources Test_ProcessesGeometry
     unit     src/AfterNightTests/fixtures/common/FixtureCatalogue.cpp
     unit     src/AfterNightTests/fixtures/common/FixtureDigest.cpp
     unit     src/AfterNightTests/fixtures/common/FixtureExpectation.cpp
-    unit     src/AfterNightTests/fixtures/common/FixtureDigest.cpp
     unit     src/AfterNightTests/fixtures/common/FixtureFits.cpp
     unit     src/AfterNightTests/fixtures/common/FixtureImage.cpp
     unit     src/AfterNightTests/fixtures/common/FixtureStatistics.cpp
@@ -4773,7 +4758,6 @@ sources Test_ProcessesColorTools
     unit     src/AfterNightTests/fixtures/common/FixtureCatalogue.cpp
     unit     src/AfterNightTests/fixtures/common/FixtureDigest.cpp
     unit     src/AfterNightTests/fixtures/common/FixtureExpectation.cpp
-    unit     src/AfterNightTests/fixtures/common/FixtureDigest.cpp
     unit     src/AfterNightTests/fixtures/common/FixtureFits.cpp
     unit     src/AfterNightTests/fixtures/common/FixtureImage.cpp
     unit     src/AfterNightTests/fixtures/common/FixtureStatistics.cpp
@@ -4905,7 +4889,6 @@ sources Test_ProcessesPixelMath
     unit     src/AfterNightTests/fixtures/common/FixtureCatalogue.cpp
     unit     src/AfterNightTests/fixtures/common/FixtureDigest.cpp
     unit     src/AfterNightTests/fixtures/common/FixtureExpectation.cpp
-    unit     src/AfterNightTests/fixtures/common/FixtureDigest.cpp
     unit     src/AfterNightTests/fixtures/common/FixtureFits.cpp
     unit     src/AfterNightTests/fixtures/common/FixtureImage.cpp
     unit     src/AfterNightTests/fixtures/common/FixtureStatistics.cpp
@@ -5035,7 +5018,6 @@ sources Test_ProcessesExternalTools
     unit     src/AfterNightTests/fixtures/common/FixtureCatalogue.cpp
     unit     src/AfterNightTests/fixtures/common/FixtureDigest.cpp
     unit     src/AfterNightTests/fixtures/common/FixtureExpectation.cpp
-    unit     src/AfterNightTests/fixtures/common/FixtureDigest.cpp
     unit     src/AfterNightTests/fixtures/common/FixtureFits.cpp
     unit     src/AfterNightTests/fixtures/common/FixtureImage.cpp
     unit     src/AfterNightTests/fixtures/common/FixtureStatistics.cpp
@@ -5312,7 +5294,6 @@ sources Test_ProcessesCombinations
     unit     src/AfterNightTests/fixtures/common/FixtureCatalogue.cpp
     unit     src/AfterNightTests/fixtures/common/FixtureDigest.cpp
     unit     src/AfterNightTests/fixtures/common/FixtureExpectation.cpp
-    unit     src/AfterNightTests/fixtures/common/FixtureDigest.cpp
     unit     src/AfterNightTests/fixtures/common/FixtureFits.cpp
     unit     src/AfterNightTests/fixtures/common/FixtureImage.cpp
     unit     src/AfterNightTests/fixtures/common/FixtureStatistics.cpp
@@ -5887,7 +5868,6 @@ sources Test_ImageIntegration
     unit     src/AfterNightTests/Test_ImageIntegration/workflow/test_workflow_progress_controller.cpp
     unit     src/AfterNightTests/Test_ImageIntegration/workflow/test_workflow_run_state_store.cpp
     unit     src/AfterNightTests/fixtures/common/FixtureDigest.cpp
-    unit     src/AfterNightTests/fixtures/common/FixtureDigest.cpp
     unit     src/AfterNightTests/fixtures/common/FixtureFits.cpp
     unit     src/AfterNightTests/fixtures/common/FixtureImage.cpp
     unit     src/AfterNightTests/fixtures/common/IntegrationFrameFiles.cpp
@@ -6379,10 +6359,8 @@ sources Test_ProcessFramework
     unit     src/AfterNightTests/Test_ProcessFramework/test_image_list_analyzer_programmatic_ui.cpp
     unit     src/AfterNightTests/Test_ProcessFramework/test_image_registration_programmatic_ui.cpp
     unit     src/AfterNightTests/Test_ProcessFramework/test_image_stacking_programmatic_ui.cpp
-    unit     src/AfterNightTests/Test_ProcessFramework/test_linux_deploy_guard_script.cpp
     unit     src/AfterNightTests/Test_ProcessFramework/test_lrgb_combination_programmatic_ui.cpp
     unit     src/AfterNightTests/Test_ProcessFramework/test_median_filter_programmatic_ui.cpp
-    unit     src/AfterNightTests/Test_ProcessFramework/test_msvc_deploy_extensions_script.cpp
     unit     src/AfterNightTests/Test_ProcessFramework/test_narrowbandpalettecomposer_process_contracts.cpp
     unit     src/AfterNightTests/Test_ProcessFramework/test_narrowbandpalettecomposer_programmatic_ui.cpp
     unit     src/AfterNightTests/Test_ProcessFramework/test_nbcolormapper_process_contracts.cpp
@@ -6413,7 +6391,6 @@ sources Test_ProcessFramework
     unit     src/AfterNightTests/fixtures/common/FixtureCatalogue.cpp
     unit     src/AfterNightTests/fixtures/common/FixtureDigest.cpp
     unit     src/AfterNightTests/fixtures/common/FixtureExpectation.cpp
-    unit     src/AfterNightTests/fixtures/common/FixtureDigest.cpp
     unit     src/AfterNightTests/fixtures/common/FixtureFits.cpp
     unit     src/AfterNightTests/fixtures/common/FixtureImage.cpp
     unit     src/AfterNightTests/fixtures/common/FixtureStatistics.cpp

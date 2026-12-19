@@ -520,7 +520,22 @@ Result<UtcInstant> parseDateCard(std::string_view text)
     const std::int64_t seconds = days * 86400 + static_cast<std::int64_t>(hour) * 3600 +
                                  static_cast<std::int64_t>(minute) * 60 + static_cast<std::int64_t>(second) -
                                  offsetSeconds;
-    return UtcInstant{seconds * 1000000000 + fraction};
+    // An instant counts nanoseconds since 1970 in 64 bits: the seconds between its ends whole, and at either end only
+    // part of a second. A well-formed date outside them is refused, never counted past the end of the type.
+    constexpr std::int64_t kNanosecondsPerSecond = 1000000000;
+    constexpr std::int64_t kFirst = (std::numeric_limits<std::int64_t>::min)();
+    constexpr std::int64_t kLast = (std::numeric_limits<std::int64_t>::max)();
+    constexpr std::int64_t kFirstSecond = kFirst / kNanosecondsPerSecond - 1;
+    constexpr std::int64_t kFirstFraction = kNanosecondsPerSecond + kFirst % kNanosecondsPerSecond;
+    constexpr std::int64_t kLastSecond = kLast / kNanosecondsPerSecond;
+    constexpr std::int64_t kLastFraction = kLast % kNanosecondsPerSecond;
+    if (seconds < kFirstSecond || (seconds == kFirstSecond && fraction < kFirstFraction) || seconds > kLastSecond ||
+        (seconds == kLastSecond && fraction > kLastFraction))
+        return dataFailure(kOperation, "the date is outside what an instant holds, 1677-09-21 to 2262-04-11");
+    // A second before 1970 is counted from the next one, so the first second of the range stays inside the type.
+    if (seconds < 0)
+        return UtcInstant{(seconds + 1) * kNanosecondsPerSecond - (kNanosecondsPerSecond - fraction)};
+    return UtcInstant{seconds * kNanosecondsPerSecond + fraction};
 }
 
 std::string formatDateCard(UtcInstant instant, CodecNamespace target)

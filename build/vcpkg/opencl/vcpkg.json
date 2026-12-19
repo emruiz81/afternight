@@ -1,0 +1,12 @@
+{
+  "$schema": "https://raw.githubusercontent.com/microsoft/vcpkg-tool/main/docs/vcpkg.schema.json",
+  "description": "What the opt-in OpenCL proof backend compiles against - the Khronos headers and the loader's import library - installed for x64-windows-opencl into a tree of its own beside this manifest, where no default target's include or library directory reaches it. Never installed by default.",
+  "dependencies": [ "opencl" ],
+  "vcpkg-configuration": {
+    "default-registry": {
+      "kind": "builtin",
+      "baseline": "9eec002df1cd109f8f104cd966a763daf9751489"
+    },
+    "overlay-triplets": [ "../triplets" ]
+  }
+}

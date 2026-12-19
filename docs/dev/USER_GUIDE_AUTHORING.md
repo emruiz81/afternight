@@ -52,15 +52,12 @@ are read from, what a complete page contains and how its media is handled.
 
 ## Building
 
-The platform helper creates a virtual environment in `docs/user-guide/.venv`, installs the lock into it with
-`--require-hashes` and runs the strict build:
+The build tool creates a virtual environment in `docs/user-guide/.venv`, installs the lock into it with
+`--require-hashes` and runs the strict build, on either platform (the `user-guide` target of a configured tree runs the
+same):
 
-```cmd
-build\scripts\msvc\build_user_guide_docs.bat
-```
-
-```bash
-build/scripts/linux/build_user_guide_docs.sh
+```text
+python build/scripts/tools/build_user_guide.py
 ```
 
 The direct commands work in any environment that has the lock installed:
@@ -847,7 +844,7 @@ Run from the repository root:
 
 | Command | Checks |
 | --- | --- |
-| `build\scripts\msvc\build_user_guide_docs.bat`, `build/scripts/linux/build_user_guide_docs.sh` | The strict build from the lock. |
+| `python build/scripts/tools/build_user_guide.py` | The strict build from the lock. |
 | `python build/scripts/tools/check_user_guide.py --site docs/user-guide/site`, with its test `python build/scripts/tools/check_user_guide_test.py` and the hooks' `python -m unittest discover -s docs/user-guide/hooks -p "*_test.py"`, all run with the toolchain's Python | Each page's front matter, nav entry, H1, menu paths, images and credits; its sections, budgets, vocabulary, figures, glossary links and controls; the application's help table; and what the built site references. `docs.yml` runs all three after the strict build. |
 | `python build/scripts/tools/check_user_guide.py --page <page>` | One page, with its count of words against its budget: the command to run while writing it. |
 | `bin\clang-cl\release\Test_ProcessesShared.exe --gtest_filter=ProcessUiInventoryTest.*`, with `AFTERNIGHT_TEST_STORAGE_ROOT` set | That every process window still opens with the controls `data/ui/` records ([The windows' controls](#the-windows-controls)). It runs with the application's suites, on both platforms. |

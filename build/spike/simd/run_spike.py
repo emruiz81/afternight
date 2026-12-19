@@ -2,7 +2,7 @@
 # SPDX-FileCopyrightText: 2026 Ezequiel Ruiz
 """Build and run the SIMD candidate comparison.
 
-Standalone on purpose: no Premake project, no place in either workspace, nothing that a product
+Standalone on purpose: no CMake target, no record in the target registry, nothing that a product
 build can reach. Each candidate is compiled to its own object so object size is comparable, and the
 sizes are recorded alongside the timings because code size is one of the things being decided.
 

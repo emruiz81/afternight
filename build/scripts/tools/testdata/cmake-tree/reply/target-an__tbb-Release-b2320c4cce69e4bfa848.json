@@ -1,0 +1,52 @@
+{
+	"abstract" : true,
+	"artifacts" : 
+	[
+		{
+			"path" : "@SOURCE@/deps/bin/tbb12.dll"
+		},
+		{
+			"path" : "@SOURCE@/deps/lib/tbb12.lib"
+		}
+	],
+	"backtrace" : 1,
+	"backtraceGraph" : 
+	{
+		"commands" : 
+		[
+			"add_library"
+		],
+		"files" : 
+		[
+			"CMakeLists.txt"
+		],
+		"nodes" : 
+		[
+			{
+				"file" : 0
+			},
+			{
+				"command" : 0,
+				"file" : 0,
+				"line" : 29,
+				"parent" : 0
+			}
+		]
+	},
+	"codemodelVersion" : 
+	{
+		"major" : 2,
+		"minor" : 10
+	},
+	"id" : "an::tbb::@6890427a1f51a3e7e1df",
+	"imported" : true,
+	"name" : "an::tbb",
+	"nameOnDisk" : "tbb12.dll",
+	"paths" : 
+	{
+		"build" : ".",
+		"source" : "."
+	},
+	"sources" : [],
+	"type" : "SHARED_LIBRARY"
+}

@@ -71,17 +71,14 @@ PRIVATE_INCLUDE_ROOT = 'src/AfterNightEngine/src'
 # without any of them, deliberately: a public header that needed an external include root would be a
 # public header with a library in it, and the layering checker already refuses that.
 EXTERNAL_INCLUDE_ROOTS = (
-    'vcpkg/installed/x64-windows-raw/include',
-    'vcpkg/installed/x64-linux-raw/include',
-    'vcpkg/installed/x64-windows/include',
-    'vcpkg/installed/x64-linux/include',
-    'vcpkg/installed/x64-linux-release/include',
-    # The codec libraries the dependency steps fetch and build themselves, OpenFITS and OpenXISF,
-    # each installed where its build script puts it on Windows and on Linux.
-    'openfits/build-msvc-install/include',
-    'openfits/build-clang-install/include',
-    'openxisf/build-msvc-install/include',
-    'openxisf/build-clang-install/include',
+    # The trees the manifests are installed into: the private RAW stack's, and the general one, which holds the codec
+    # libraries the overlay ports build, OpenFITS and OpenXISF, beside every other port.
+    'build/vcpkg/raw/vcpkg_installed/x64-windows-raw/include',
+    'build/vcpkg/raw/vcpkg_installed/x64-linux-raw/include',
+    'vcpkg_installed/x64-windows/include',
+    'vcpkg_installed/x64-windows-release/include',
+    'vcpkg_installed/x64-linux/include',
+    'vcpkg_installed/x64-linux-release/include',
     # The vendored tree, for the one library kept in the repository itself. The build gives the
     # engine the same root for the same reason.
     '3rdparty/src',
@@ -361,11 +358,11 @@ def measure_compile(repo_root, compiler, repetitions, runner=None, isa_flags=Non
 
 
 def raw_backend_defines(repo_root, unit):
-    """Measure the RAW implementation selected by the same optional package binding as Premake."""
+    """Measure the RAW implementation the build selects: the private stack's when its package is installed."""
     if '/src/io/raw/' not in '/' + str(unit).replace('\\', '/') or os.environ.get('AFTERNIGHT_RAWSPEED') == '0':
         return ()
     for triplet in ('x64-windows-raw', 'x64-linux-raw'):
-        header = repo_root / 'vcpkg/installed' / triplet / 'include/afternight-libraw/libraw/libraw.h'
+        header = repo_root / 'build/vcpkg/raw/vcpkg_installed' / triplet / 'include/afternight-libraw/libraw/libraw.h'
         if header.is_file():
             return ('AFTERNIGHT_HAS_RAWSPEED',)
     return ()

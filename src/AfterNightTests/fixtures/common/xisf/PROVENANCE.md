@@ -10,8 +10,8 @@ solutions, which the same suite holds the engine's reading of a solution to.
 
 They are copied byte for byte, and kept so by `.gitattributes`, from `tests/data/pixinsight/` of the OpenXISF
 repository; each is identical to the unit of the same name in the `v1.1.0` release
-(`ceca3adcfc06b66face78dd22a1422cc3ccd85cd`), the release the build scripts fetch and build
-(`build/scripts/msvc/_build_openxisf.bat`, `build/scripts/linux/_build_openxisf.sh`). OpenXISF is the XISF library
+(`ceca3adcfc06b66face78dd22a1422cc3ccd85cd`), the release the build fetches and builds through its overlay port
+(`build/vcpkg/overlay-ports/openxisf`). OpenXISF is the XISF library
 behind the engine's XISF codec; its published repository is https://github.com/astroformats/openxisf.
 
 Ezequiel Ruiz, OpenXISF's author and this repository's maintainer, generated them with PixInsight 1.9.4 (every unit but

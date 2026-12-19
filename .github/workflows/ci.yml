@@ -2,9 +2,11 @@ name: CI
 
 # Linux builds and tests on every pull request and every push to main; Windows on a push to main, on a dispatch that
 # asks for it, and on a pull request that carries the `ci:windows` label or changes what the Windows build alone
-# depends on - the build scripts, the installer, the submodule pins and the Windows workflows. The label is read when
-# a run starts, so a label added to an open pull request takes effect at its next push. A change to documentation
-# alone builds nothing, and `CI Complete` still reports, so it can be the one required check.
+# depends on - the build scripts, the build's own definitions (a CMakeLists.txt anywhere, cmake/, the presets, the vcpkg
+# manifests), the installer, the submodule pins and the Windows workflows. The label is read when a run starts, so a
+# label added to an open pull request takes effect at its next push. A change to documentation alone builds nothing,
+# and `CI Complete` still reports, so it can be the one required check. Wherever Windows builds, the Microsoft
+# compiler's tree builds beside clang-cl's and runs the engine's suites, so the optional toolchain cannot rot.
 
 on:
   pull_request:
@@ -71,7 +73,7 @@ jobs:
         run: |
           set -euo pipefail
           documentation='^(docs/|[^/]+\.md$|LICENSES/|LICENSE$|\.github/copilot-instructions\.md$|\.github/ISSUE_TEMPLATE/|\.github/PULL_REQUEST_TEMPLATE\.md$)'
-          windows_only='^(build/|installer/|vcpkg$|kddockwidgets$|\.github/workflows/(ci|build-windows|cache-windows)\.yml$)'
+          windows_only='^(build/|cmake/|installer/|vcpkg$|kddockwidgets$|CMakePresets\.json$|vcpkg\.json$|vcpkg-configuration\.json$|\.github/workflows/(ci|build-windows|cache-windows)\.yml$)|(^|/)CMakeLists\.txt$'
           changed=''
           case "$EVENT" in
             pull_request) changed=$(git diff --name-only "origin/$BASE_REF...HEAD") ;;
@@ -104,17 +106,16 @@ jobs:
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
 
+  # The repository's one formatter, build/scripts/tools/format_changed.py: every changed C or C++ file under src/, each
+  # whole, with the clang-format of the pinned major the image carries.
   format:
     name: Clang Format
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     steps:
       - name: Checkout repository
         uses: actions/checkout@v6
         with:
           fetch-depth: 0
-
-      - name: Install clang-format
-        run: build/scripts/linux/install_clang_format.sh
 
       # A pull request is checked against its base, a push against the commit it moved main from.
       - name: Check changed C/C++ formatting
@@ -131,7 +132,7 @@ jobs:
           else
             BASE="origin/main"
           fi
-          build/scripts/check_clang_format.sh "$BASE"
+          python3 build/scripts/tools/format_changed.py --check "$BASE"
 
   licence-headers:
     name: Licence Headers
@@ -165,6 +166,7 @@ jobs:
       run_tests: ${{ github.event_name != 'workflow_dispatch' || inputs.run_tests }}
       build_installer: ${{ inputs.build_installers || false }}
       skip_tests: ${{ inputs.skip_tests || '' }}
+      msvc: true
 
   # The one check a ruleset requires. Each job counts when the gate asked for it, and a job the gate skipped counts
   # as skipped - never as a pass it did not earn.

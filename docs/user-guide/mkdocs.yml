@@ -1,8 +1,7 @@
 # The user guide: MkDocs with the guide's own theme (theme/), its hooks (hooks/) and its data (data/). Built from the
 # repository root:
 #
-#   build\scripts\msvc\build_user_guide_docs.bat
-#   build/scripts/linux/build_user_guide_docs.sh
+#   python build/scripts/tools/build_user_guide.py
 #
 # docs/dev/USER_GUIDE_AUTHORING.md describes the parts and gives their reasons.
 site_name: AfterNight Documentation

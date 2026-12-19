@@ -52,7 +52,8 @@ def provenance(directory):
         names = [
             f'libAfterNightEngine{suffix}.so']
     binaries = {name: digest(directory / name) for name in names if (directory / name).is_file()}
-    paths = ['src/AfterNightEngine', 'build/premake', 'build/vcpkg', 'build/scripts/tools/rawspeed']
+    paths = ['src/AfterNightEngine', 'CMakeLists.txt', 'cmake', 'CMakePresets.json', 'build/vcpkg',
+             'build/scripts/tools/rawspeed']
     patch = subprocess.check_output(['git', 'diff', '--binary', 'HEAD', '--', *paths], cwd=REPO)
     return {'baseRevision': subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=REPO, text=True).strip(),
             'sourcePatchSha256': hashlib.sha256(patch).hexdigest(), 'sourcePaths': paths,
@@ -234,7 +235,7 @@ def qualify(args, fixtures):
     goldens = {row['id']: row for row in golden_document['cases']}
     require(set(goldens) == {row['id'] for row in fixtures}, 'Golden coverage must contain the complete corpus')
     triplet = 'x64-windows-raw' if os.name == 'nt' else 'x64-linux-raw'
-    package = REPO / 'vcpkg/installed' / triplet
+    package = REPO / 'build/vcpkg/raw/vcpkg_installed' / triplet
     if args.bin.name.lower() == 'debug':
         package /= 'debug'
     wrapper = package / 'tools/afternight-rawspeed' / ('AnRawSpeedTests.exe' if os.name == 'nt' else 'AnRawSpeedTests')

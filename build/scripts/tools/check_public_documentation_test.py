@@ -302,7 +302,7 @@ class RepositoryTests(unittest.TestCase):
         reported = stream.getvalue()
         if result == documentation.TOOL_UNUSABLE and 'ignoring unsupported tag' in reported:
             # An older doxygen than the configuration needs checked less than this asks for, so it
-            # cannot answer this question either way. Install one with install_doxygen.sh.
+            # cannot answer this question either way. Install one with bootstrap.py --tools.
             self.skipTest(reported.splitlines()[0])
         self.assertEqual(result, documentation.CLEAN, reported)
 

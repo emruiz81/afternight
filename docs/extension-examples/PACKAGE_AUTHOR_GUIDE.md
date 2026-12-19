@@ -304,7 +304,7 @@ manifest id/version does not match the signed index entry.
 For current repository work, build `Test_ProcessFramework` and run the package-focused filters:
 
 ```bash
-make -C build/make-linux/tests -j4 Test_ProcessFramework
+cmake --build --preset linux-release --target Test_ProcessFramework
 LD_LIBRARY_PATH=bin/clang/release ./bin/clang/release/Test_ProcessFramework --gtest_filter='ExtensionManagerTest.PackageValidatorAcceptsBundledReferenceExtensions:ExtensionManagerTest.PackageValidatorAcceptsAuthorDocumentationExamples'
 ```
 

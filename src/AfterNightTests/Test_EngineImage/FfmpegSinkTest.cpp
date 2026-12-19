@@ -1418,16 +1418,21 @@ TEST_F(FfmpegSinkTest, ColourStridesAreCheckedBeforeNarrowing)
         GTEST_SKIP() << "this build has no libx264";
     // The positive wrap goes first: the unfixed implementation accepts it without crashing,
     // so the regression fails before it reaches strides whose narrowing becomes negative.
-    constexpr std::array<std::uint64_t, 4u> kStrides{(std::uint64_t{1} << 32u) + 4096u, std::uint64_t{1} << 31u,
-                                                     (std::uint64_t{1} << 32u) - 1u, (std::uint64_t{1} << 31u) - 1u};
+    // The colour converter takes a stride as an int and, since FFmpeg 9.0.3, refuses a plane whose
+    // rows span more bytes than an int counts: of these, only the last stride's two rows fit.
+    constexpr std::array<std::uint64_t, 5u> kStrides{(std::uint64_t{1} << 32u) + 4096u, std::uint64_t{1} << 31u,
+                                                     (std::uint64_t{1} << 32u) - 1u, (std::uint64_t{1} << 31u) - 1u,
+                                                     (std::uint64_t{1} << 30u) - 1u};
+    constexpr std::uint64_t kRows = 2u;
     for (const auto stride : kStrides)
         for (const bool planar : {false, true})
             for (const auto origin : {an::CoordinateOrigin::TopLeft, an::CoordinateOrigin::BottomLeft})
             {
                 SCOPED_TRACE(testing::Message() << stride << " planar " << planar << " origin " << int(origin));
-                const auto descriptor = describe(32u, 2u, an::ChannelSchema::Rgb, origin);
+                const auto descriptor =
+                    describe(32u, static_cast<std::uint32_t>(kRows), an::ChannelSchema::Rgb, origin);
                 const auto layout = an::ImageLayout::createWithStrides(
-                    {descriptor.extent(), 1u, planar ? 1u : 3u, planar ? 3u : 1u, 1u}, stride, 2u * stride,
+                    {descriptor.extent(), 1u, planar ? 1u : 3u, planar ? 3u : 1u, 1u}, stride, kRows * stride,
                     engine.limits());
                 ASSERT_TRUE(layout.has_value());
                 PaddedVideoMemory memory(*layout);
@@ -1443,7 +1448,7 @@ TEST_F(FfmpegSinkTest, ColourStridesAreCheckedBeforeNarrowing)
                                                  videoDescriptor(descriptor, an::FfmpegVideoContainer::Mp4), {});
                 ASSERT_TRUE(sink.hasValue()) << sink.status().message();
                 const auto appended = sink->append(engine, execution, {std::move(*raw), {}, {}});
-                if (stride > static_cast<std::uint64_t>((std::numeric_limits<int>::max)()))
+                if (kRows * stride > static_cast<std::uint64_t>((std::numeric_limits<int>::max)()))
                 {
                     ASSERT_FALSE(appended.hasValue());
                     EXPECT_EQ(appended.status().code(), an::ErrorCode::Unsupported);

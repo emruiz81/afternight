@@ -1,7 +1,0 @@
-#!/bin/bash
-cd "$(dirname "${BASH_SOURCE[0]}")"
-
-./01-create_project_files.sh
-./02-install_linux_deps.sh
-./04a-build_afternight_release.sh
-./05a-deploy_all_deps_release.sh

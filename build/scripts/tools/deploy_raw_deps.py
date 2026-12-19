@@ -20,6 +20,12 @@ PRIVATE_LIBRARIES = ('afternight_libraw_r{suffix}.dll', 'afternight_rawspeed{suf
 
 def pe_imports(path: Path) -> set[str]:
     """Read both ordinary and delay imports without depending on a compiler at deployment time."""
+    imports, delayed = pe_import_tables(path)
+    return imports | delayed
+
+
+def pe_import_tables(path: Path) -> tuple[set[str], set[str]]:
+    """The libraries an image imports, (ordinary, delay-loaded), each name lower-cased."""
     data = path.read_bytes()
     if data[:2] != b'MZ':
         raise ValueError(f'Not a PE file: {path}')
@@ -47,8 +53,8 @@ def pe_imports(path: Path) -> set[str]:
         start = offset(rva)
         return data[start:data.index(0, start)].decode('ascii').lower()
 
-    imports: set[str] = set()
-    for directory, stride, name_position in ((1, 20, 12), (13, 32, 4)):
+    tables: tuple[set[str], set[str]] = (set(), set())
+    for table, (directory, stride, name_position) in zip(tables, ((1, 20, 12), (13, 32, 4))):
         rva, length = struct.unpack_from('<II', data, optional + 112 + 8 * directory)
         if not rva:
             continue
@@ -57,18 +63,22 @@ def pe_imports(path: Path) -> set[str]:
             entry = data[position:position + stride]
             if not any(entry):
                 break
-            imports.add(name(struct.unpack_from('<I', entry, name_position)[0]))
-    return imports
+            table.add(name(struct.unpack_from('<I', entry, name_position)[0]))
+    return tables
 
 
-def deploy(configuration: str, toolchain: str, destination: Path | None = None) -> list[Path]:
+def deploy(configuration: str, toolchain: str, destination: Path | None = None,
+           general_triplet: str | None = None, private_root: Path | None = None,
+           general_root: Path | None = None) -> list[Path]:
     if os.environ.get('AFTERNIGHT_RAWSPEED') == '0':
         return []
     suffix = 'd' if configuration == 'debug' else ''
     subtree = 'debug/bin' if suffix else 'bin'
-    source = REPO / 'vcpkg/installed/x64-windows-raw' / subtree
-    # The ports' own triplet, as 02-install_msvc_deps.bat installed them.
-    general = REPO / 'vcpkg/installed' / os.environ.get('AFTERNIGHT_VCPKG_TRIPLET', 'x64-windows') / subtree
+    # The trees the manifests were installed into, unless the caller names the ones its build links.
+    source = (Path(private_root) if private_root
+              else REPO / 'build/vcpkg/raw/vcpkg_installed/x64-windows-raw') / subtree
+    general_triplet = general_triplet or os.environ.get('AFTERNIGHT_VCPKG_TRIPLET', 'x64-windows')
+    general = (Path(general_root) if general_root else REPO / 'vcpkg_installed' / general_triplet) / subtree
     destination = destination or REPO / 'bin' / toolchain / configuration
     required = [library.format(suffix=suffix) for library in PRIVATE_LIBRARIES]
     pending = list(required)
@@ -79,7 +89,7 @@ def deploy(configuration: str, toolchain: str, destination: Path | None = None) 
             continue
         library = source / filename
         if not library.is_file():
-            raise FileNotFoundError(f'Package-present build requires {library}; run install_raw_deps.bat')
+            raise FileNotFoundError(f'Package-present build requires {library}; run build/scripts/tools/bootstrap.py --raw')
         checked[filename] = library
         for dependency in pe_imports(library):
             if any(marker in dependency for marker in ('vcomp', 'libomp', 'iomp', 'gomp')):
@@ -107,7 +117,7 @@ def deploy(configuration: str, toolchain: str, destination: Path | None = None) 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--config', choices=('debug', 'release'), required=True)
-    parser.add_argument('--toolchain', choices=tuple(output for _, output in windows_toolchain.TOOLCHAINS.values()),
+    parser.add_argument('--toolchain', choices=tuple(windows_toolchain.TOOLCHAINS.values()),
                         default=windows_toolchain.output_tree(),
                         help='the directory under bin to deploy into: the toolchain AFTERNIGHT_TOOLCHAIN chooses')
     parser.add_argument('--destination', type=Path)

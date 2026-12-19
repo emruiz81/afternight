@@ -1,0 +1,257 @@
+{
+	"artifacts" : 
+	[
+		{
+			"path" : "@SOURCE@/bin/fixture/release/AfterNightControls.dll"
+		},
+		{
+			"path" : "lib/AfterNightControls.lib"
+		},
+		{
+			"path" : "@SOURCE@/bin/fixture/release/AfterNightControls.pdb"
+		}
+	],
+	"backtrace" : 1,
+	"backtraceGraph" : 
+	{
+		"commands" : 
+		[
+			"add_library",
+			"target_link_libraries",
+			"target_precompile_headers"
+		],
+		"files" : 
+		[
+			"CMakeLists.txt"
+		],
+		"nodes" : 
+		[
+			{
+				"file" : 0
+			},
+			{
+				"command" : 0,
+				"file" : 0,
+				"line" : 52,
+				"parent" : 0
+			},
+			{
+				"command" : 1,
+				"file" : 0,
+				"line" : 54,
+				"parent" : 0
+			},
+			{
+				"command" : 2,
+				"file" : 0,
+				"line" : 53,
+				"parent" : 0
+			}
+		]
+	},
+	"codemodelVersion" : 
+	{
+		"major" : 2,
+		"minor" : 10
+	},
+	"compileDependencies" : 
+	[
+		{
+			"backtrace" : 2,
+			"id" : "AfterNightEngine::@6890427a1f51a3e7e1df"
+		},
+		{
+			"backtrace" : 2,
+			"id" : "AfterNightPlatform::@6890427a1f51a3e7e1df"
+		}
+	],
+	"compileGroups" : 
+	[
+		{
+			"compileCommandFragments" : 
+			[
+				{
+					"fragment" : "/DWIN32 /D_WINDOWS /EHsc /O2 /Ob2 /DNDEBUG -MD"
+				},
+				{
+					"fragment" : "/Yc@SOURCE@/build/cmake/fixture/CMakeFiles/AfterNightControls.dir/cmake_pch.hxx /Fp@SOURCE@/build/cmake/fixture/CMakeFiles/AfterNightControls.dir/.//cmake_pch.cxx.pch /FI@SOURCE@/build/cmake/fixture/CMakeFiles/AfterNightControls.dir/cmake_pch.hxx"
+				}
+			],
+			"defines" : 
+			[
+				{
+					"define" : "AfterNightControls_EXPORTS"
+				},
+				{
+					"define" : "_MBCS"
+				},
+				{
+					"define" : "_WINDLL"
+				}
+			],
+			"includes" : 
+			[
+				{
+					"backtrace" : 2,
+					"path" : "@SOURCE@/src/AfterNightEngine/include"
+				},
+				{
+					"backtrace" : 2,
+					"path" : "@SOURCE@/src/AfterNightPlatform/include"
+				}
+			],
+			"language" : "CXX",
+			"precompileHeaders" : 
+			[
+				{
+					"backtrace" : 3,
+					"header" : "@SOURCE@/src/AfterNightControls/stdafx.h"
+				}
+			],
+			"sourceIndexes" : 
+			[
+				0
+			]
+		},
+		{
+			"compileCommandFragments" : 
+			[
+				{
+					"fragment" : "/DWIN32 /D_WINDOWS /EHsc /O2 /Ob2 /DNDEBUG -MD"
+				},
+				{
+					"fragment" : "/Yu@SOURCE@/build/cmake/fixture/CMakeFiles/AfterNightControls.dir/cmake_pch.hxx /Fp@SOURCE@/build/cmake/fixture/CMakeFiles/AfterNightControls.dir/.//cmake_pch.cxx.pch /FI@SOURCE@/build/cmake/fixture/CMakeFiles/AfterNightControls.dir/cmake_pch.hxx"
+				}
+			],
+			"defines" : 
+			[
+				{
+					"define" : "AfterNightControls_EXPORTS"
+				},
+				{
+					"define" : "_MBCS"
+				},
+				{
+					"define" : "_WINDLL"
+				}
+			],
+			"includes" : 
+			[
+				{
+					"backtrace" : 2,
+					"path" : "@SOURCE@/src/AfterNightEngine/include"
+				},
+				{
+					"backtrace" : 2,
+					"path" : "@SOURCE@/src/AfterNightPlatform/include"
+				}
+			],
+			"language" : "CXX",
+			"precompileHeaders" : 
+			[
+				{
+					"backtrace" : 3,
+					"header" : "@SOURCE@/src/AfterNightControls/stdafx.h"
+				}
+			],
+			"sourceIndexes" : 
+			[
+				1
+			]
+		}
+	],
+	"dependencies" : 
+	[
+		{
+			"backtrace" : 2,
+			"id" : "AfterNightEngine::@6890427a1f51a3e7e1df"
+		},
+		{
+			"backtrace" : 2,
+			"id" : "AfterNightPlatform::@6890427a1f51a3e7e1df"
+		}
+	],
+	"id" : "AfterNightControls::@6890427a1f51a3e7e1df",
+	"link" : 
+	{
+		"commandFragments" : 
+		[
+			{
+				"fragment" : "/INCREMENTAL:NO",
+				"role" : "flags"
+			},
+			{
+				"backtrace" : 2,
+				"fragment" : "lib\\AfterNightEngine.lib",
+				"role" : "libraries"
+			},
+			{
+				"backtrace" : 2,
+				"fragment" : "lib\\AfterNightPlatform.lib",
+				"role" : "libraries"
+			},
+			{
+				"fragment" : "kernel32.lib user32.lib gdi32.lib winspool.lib shell32.lib ole32.lib oleaut32.lib uuid.lib comdlg32.lib advapi32.lib",
+				"role" : "libraries"
+			}
+		],
+		"language" : "CXX"
+	},
+	"linkLibraries" : 
+	[
+		{
+			"backtrace" : 2,
+			"id" : "AfterNightEngine::@6890427a1f51a3e7e1df"
+		},
+		{
+			"backtrace" : 2,
+			"id" : "AfterNightPlatform::@6890427a1f51a3e7e1df"
+		}
+	],
+	"name" : "AfterNightControls",
+	"nameOnDisk" : "AfterNightControls.dll",
+	"paths" : 
+	{
+		"build" : ".",
+		"source" : "."
+	},
+	"sourceGroups" : 
+	[
+		{
+			"name" : "Source Files",
+			"sourceIndexes" : 
+			[
+				0,
+				1
+			]
+		},
+		{
+			"name" : "Precompile Header File",
+			"sourceIndexes" : 
+			[
+				2
+			]
+		}
+	],
+	"sources" : 
+	[
+		{
+			"backtrace" : 0,
+			"compileGroupIndex" : 0,
+			"path" : "build/cmake/fixture/CMakeFiles/AfterNightControls.dir/cmake_pch.cxx",
+			"sourceGroupIndex" : 0
+		},
+		{
+			"backtrace" : 1,
+			"compileGroupIndex" : 1,
+			"path" : "src/AfterNightControls/Controls.cpp",
+			"sourceGroupIndex" : 0
+		},
+		{
+			"backtrace" : 0,
+			"path" : "build/cmake/fixture/CMakeFiles/AfterNightControls.dir/cmake_pch.hxx",
+			"sourceGroupIndex" : 1
+		}
+	],
+	"type" : "SHARED_LIBRARY"
+}

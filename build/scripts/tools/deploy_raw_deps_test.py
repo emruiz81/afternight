@@ -29,7 +29,7 @@ class RawDeploymentTest(unittest.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory(); self.addCleanup(self.temp.cleanup)
         self.root = Path(self.temp.name)
-        self.source = self.root / 'vcpkg/installed/x64-windows-raw/bin'; self.source.mkdir(parents=True)
+        self.source = self.root / 'build/vcpkg/raw/vcpkg_installed/x64-windows-raw/bin'; self.source.mkdir(parents=True)
         self.destination = self.root / 'deployed'
         self.addCleanup(patch.stopall)
         patch.object(deploy, 'REPO', self.root).start()
@@ -57,6 +57,21 @@ class RawDeploymentTest(unittest.TestCase):
         self.destination.mkdir(); (self.destination / 'zlib.dll').write_bytes(b'competing version')
         with self.assertRaises(ValueError): deploy.deploy('release', 'msvc', self.destination)
         self.assertEqual(list(self.destination.iterdir()), [self.destination / 'zlib.dll'])
+
+    def test_the_trees_the_caller_names_are_read_in_place_of_the_manifests(self):
+        private = self.root / 'elsewhere/raw/x64-windows-raw'
+        general = self.root / 'elsewhere/general/x64-windows'
+        (private / 'bin').mkdir(parents=True); (general / 'bin').mkdir(parents=True)
+        for name in ('afternight_libraw_r.dll', 'afternight_rawspeed.dll'):
+            (private / 'bin' / name).write_bytes((self.source / name).read_bytes())
+            (self.source / name).unlink()
+        (private / 'bin' / 'afternight_rawspeed.dll').write_bytes(pe('zlib.dll'))
+        (private / 'bin' / 'zlib.dll').write_bytes(pe('kernel32.dll'))
+        self.assertEqual(len(deploy.deploy('release', 'cmake', self.destination, private_root=private,
+                                           general_root=general)), 3)
+        (general / 'bin' / 'zlib.dll').write_bytes(b'competing version')
+        with self.assertRaises(ValueError):
+            deploy.deploy('release', 'cmake', self.root / 'other', private_root=private, general_root=general)
 
     def test_explicit_native_only_skips_packages(self):
         with patch.dict(os.environ, {'AFTERNIGHT_RAWSPEED': '0'}):

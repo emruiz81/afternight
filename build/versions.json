@@ -1,0 +1,78 @@
+{
+  "cmake": { "minimum": "4.3" },
+  "qt": {
+    "version": "6.10.3",
+    "aqt": { "windows": ["windows", "win64_msvc2022_64"], "linux": ["linux", "linux_gcc_64"] },
+    "directory": { "windows": "msvc2022_64", "linux": "gcc_64" }
+  },
+  "aqtinstall": "3.3.0",
+  "python": {
+    "version": "3.14.7",
+    "build": "20260814",
+    "archive": "https://github.com/astral-sh/python-build-standalone/releases/download/{build}/cpython-{version}+{build}-{target}-install_only.tar.gz",
+    "target": { "windows": "x86_64-pc-windows-msvc", "linux": "x86_64-unknown-linux-gnu" },
+    "sha256": {
+      "windows": "870e9199dff4aa993c852c0733f7d36c359d127a67947f08f0755765ecf4232c",
+      "linux": "490953e4a7e97a6ed64d0f0bd04f2d4d9a7bb45368890d3fa32ba05d0ff5c48f"
+    }
+  },
+  "pip": {
+    "pip": "26.3",
+    "setuptools": "84.2.1",
+    "wheel": "0.48.0",
+    "numpy": "2.5.4",
+    "scipy": "1.18.1",
+    "scikit-image": "0.26.0",
+    "imageio": "2.38.1",
+    "lazy-loader": "0.6",
+    "networkx": "3.7",
+    "packaging": "26.3",
+    "pillow": "13.0.0",
+    "tifffile": "2026.10.15",
+    "appdirs": "1.4.4",
+    "virtualenv": "21.15.5",
+    "distlib": "0.4.4",
+    "filelock": "4.2.9",
+    "platformdirs": "4.14.5",
+    "python-discovery": "1.9.4"
+  },
+  "pyside6": "6.10.3",
+  "appimagetool": {
+    "version": "1.9.1",
+    "url": "https://github.com/AppImage/appimagetool/releases/download/{version}/appimagetool-x86_64.AppImage",
+    "sha256": "ed4ce84f0d9caff66f50bcca6ff6f35aae54ce8135408b3fa33abfc3cb384eb0"
+  },
+  "appimage-runtime": {
+    "version": "20251108",
+    "url": "https://github.com/AppImage/type2-runtime/releases/download/{version}/runtime-x86_64",
+    "sha256": "2fca8b443c92510f1483a883f60061ad09b46b978b2631c807cd873a47ec260d"
+  },
+  "innosetup": { "minimum": "6.6" },
+  "sccache": {
+    "version": "0.21.0",
+    "url": "https://github.com/mozilla/sccache/releases/download/v{version}/sccache-v{version}-x86_64-pc-windows-msvc.zip",
+    "sha256": "1a2b19e68170ce500784a9d252c2a63eeca37fe5649bccb6a6bc681072241a34"
+  },
+  "clang-format": { "major": 22 },
+  "clang-tidy": { "major": 22 },
+  "doxygen": {
+    "minimum": "1.10.0",
+    "version": "1.14.0",
+    "url": "https://github.com/doxygen/doxygen/releases/download/Release_1_14_0/doxygen-1.14.0.linux.bin.tar.gz",
+    "sha256": "e5d6ae24d0bf3f0cdc4d8f146726b89ca323922f19441af99b1872d503665ad6",
+    "windows": {
+      "url": "https://github.com/doxygen/doxygen/releases/download/Release_1_14_0/doxygen-1.14.0.windows.x64.bin.zip",
+      "sha256": "3843742c604e145dab26f74ebd386af0656bc2feb6f834c12c1abb7b3c019d8b"
+    }
+  },
+  "onetbb-tsan": {
+    "archive": "https://github.com/uxlfoundation/oneTBB/archive/refs/tags/v{version}.tar.gz",
+    "sha256": {
+      "2021.11.0": "782ce0cab62df9ea125cdea253a50534862b563f1d85d4cda7ad4e77550ac363",
+      "2022.0.0": "e8e89c9c345415b17b30a2db3095ba9d47647611662073f7fbf54ad48b7f3c2a",
+      "2022.1.0": "ed067603ece0dc832d2881ba5c516625ac2522c665d95f767ef6304e34f961b5",
+      "2022.2.0": "f0f78001c8c8edb4bddc3d4c5ee7428d56ae313254158ad1eec49eced57f6a5b",
+      "2022.3.0": "01598a46c1162c27253a0de0236f520fd8ee8166e9ebb84a4243574f88e6e50a"
+    }
+  }
+}

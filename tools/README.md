@@ -190,7 +190,6 @@ python3 tools/generate_gaia_catalog.py GaiaSource_000000.csv.gz catalogs/gaia_dr
 | `merge_spcc_validation_manifest_entries.py` | Merges generated SPCC evidence entries into the validation-data manifest and validates the result |
 | `write_spcc_hf_upload_instructions.py` | Writes final SPCC Hugging Face upload, hosted verification, evidence merge, and release-readiness commands from staged datasets |
 | `check_spcc_release_readiness.py` | Runs the final SPCC production release-readiness gate across validation evidence and descriptor configs |
-| `premake5` / `premake5.exe` | Premake5 build system binary (used by `build/scripts/`) |
 
 ---
 

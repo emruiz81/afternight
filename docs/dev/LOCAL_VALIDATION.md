@@ -54,10 +54,10 @@ python build/scripts/tools/check_shell_capabilities.py --require-shell observato
 ```
 
 Every check in that list but four answers from a checkout alone. `check_build_graph.py` and
-`consumer_targets.py` read the projects `01-create_project_files` generates, and refuse to answer when no
-generated tree is newer than the Premake definitions, the target registry and `isolated_sources.txt`.
-`check_deployed_runtimes.py` answers from a built and deployed tree instead, so it is run once per configuration
-after the deployment step and its counts are recorded; a directory that was never deployed is reported rather than
+`consumer_targets.py` read every configured tree, and refuse to answer when none is current: no tree newer than the
+inputs of its configure - its definitions, the target registry and `isolated_sources.txt` - which the tree's next build
+configures again. `check_deployed_runtimes.py` answers from a built and deployed tree instead, so it is run once per
+configuration after the build and its counts are recorded; a directory that was never deployed is reported rather than
 read as clean. `check_public_api.py --binaries` reads a built tree too: what the engine's libraries export against
 what its headers declare exported, in both directions, through an `llvm-readobj` - `--binary-tool <path>` names
 one that is not on `PATH`, as Ubuntu's versioned `llvm-readobj-<major>` is not. Run it after a change to a
@@ -69,6 +69,14 @@ baselines, so on a machine with none on `PATH` - this Windows host among them - 
 [the benchmarks guide](guides/BENCHMARKS.md) gives. Without a compiler it checks the include budgets alone and exits 1,
 having measured nothing; without a host id it measures every unit and exits 0, but its last line says nothing was
 compared, which is not a pass.
+
+In a configured tree the list but `check_budgets.py` is one command, each check run with the list's arguments
+and the tree's own runnable directory, and a second runs the test of every script under `build/scripts/tools`:
+
+```text
+build\scripts\vsenv.cmd ctest --preset clang-cl-release-checks
+build\scripts\vsenv.cmd ctest --preset clang-cl-release-tools
+```
 
 `check_license_headers.py` holds every source file AfterNight owns - C and C++ (`.h`, `.hpp`, `.cpp`, `.c`, `.inl`)
 and Python - to its licence header: an `SPDX-License-Identifier` line and an `SPDX-FileCopyrightText` line before
@@ -97,50 +105,34 @@ Debug objects: the engine's Release objects are link-time code generation input 
 files, and a symbol tool refuses them:
 
 ```text
-python build/scripts/tools/check_process_state.py --objects obj/AfterNightEngine/msvc/x64/Debug --symbol-tool <llvm-nm>
+python build/scripts/tools/check_process_state.py --objects build/cmake/clang-cl-debug/src/AfterNightEngine/CMakeFiles/AfterNightEngine.dir --symbol-tool <llvm-nm>
 ```
 
 `llvm-nm.exe` ships beside `clang-format.exe` in the Visual Studio LLVM directory; on Linux the
-toolchain's own `nm` reads that tree's `obj/AfterNightEngine/clang` the same way. The two modes are
+toolchain's own `nm` reads `build/cmake/linux-debug/src/AfterNightEngine/CMakeFiles/AfterNightEngine.dir` the same
+way. The two modes are
 meant to agree; record that they did.
 
 ## Windows validation
 
-Generate projects and install dependencies through the numbered Windows scripts before using the
-target-select command. A dependency added since the last run needs `02-install_msvc_deps.bat`
-again: the engine's vector kernels compile against the `highway[contrib]` port, and a tree
-without it fails to compile one translation unit rather than quietly building a slower engine. Then run both
+Install the dependencies with the bootstrap before the first build, and again after a dependency is added:
+`python build\scripts\tools\bootstrap.py`. The engine's vector kernels compile against the `highway[contrib]` port,
+and a tree without it fails to compile one translation unit rather than quietly building a slower engine. The engine
+loop builds the engine, its adapters, the benchmark layer and the engine's suites, and runs those suites; run both
 configurations when an ABI, build or layout change requires them:
 
 ```text
-build\scripts\msvc\build_afternightengine.bat release --with-tests
-build\scripts\msvc\build_afternightengine.bat debug --with-tests
+build\scripts\vsenv.cmd cmake --workflow --preset engine-clang-cl-release
+build\scripts\vsenv.cmd cmake --preset clang-cl-debug
+build\scripts\vsenv.cmd cmake --build --preset clang-cl-debug-engine
+build\scripts\vsenv.cmd ctest --preset clang-cl-debug-engine
 ```
 
-With `AFTERNIGHT_TEST_STORAGE_ROOT` set to a unique temporary directory outside the production
-AfterNight tree, run these from both `bin\clang-cl\release` and `bin\clang-cl\debug` as applicable (`bin\msvc\...` when
-`AFTERNIGHT_TOOLCHAIN=msvc` built the Microsoft compiler's tree):
-
-```text
-Test_EngineCore.exe
-Test_EngineRuntime.exe
-Test_EngineImage.exe
-Test_EngineImageOps.exe
-Test_EngineCalibration.exe
-Test_EngineStars.exe
-Test_EngineRegistration.exe
-Test_EngineAstrometry.exe
-Test_EngineColor.exe
-Test_EngineStacking.exe
-Test_EngineInterop.exe
-Test_EngineKernels.exe
-Test_EngineFaults.exe
-Test_EngineFixtureBridge.exe
-Test_EnginePublicHeaders.exe
-Test_EngineConsumerProbes.exe
-Test_EngineLibraryParity.exe
-Test_EnginePythonAdapter.exe
-```
+The engine test preset runs every direct suite, `Test_EngineCore` to `Test_EnginePythonAdapter`, each with a storage
+directory of its own. To run one by hand from `bin\clang-cl\release` or `bin\clang-cl\debug` (`bin\msvc\...` for the
+Microsoft compiler's trees), set `AFTERNIGHT_TEST_STORAGE_ROOT` to a unique temporary directory outside the production
+AfterNight tree first. A change to the product runs the whole tree's workflow,
+`cmake --workflow --preset clang-cl-release`.
 
 Run affected benchmark suites and the runner's dry-run in Release. Record the compiler version,
 configuration, suite counts, checker results and benchmark bundle with the change.
@@ -151,7 +143,7 @@ whose box font is no font a person sees, and Linux asserts them under `offscreen
 after a change to what a window, a page or the readout holds, and at each gate, and record the counts:
 
 ```text
-build\scripts\msvc\run_tests.bat release --native-look
+build\scripts\vsenv.cmd ctest --preset clang-cl-release-native-look
 ```
 
 ### The functional conformance campaign
@@ -159,13 +151,13 @@ build\scripts\msvc\run_tests.bat release --native-look
 A change to what the registry covers runs the whole campaign rather than the affected part:
 
 ```text
-python build/scripts/tools/run_conformance_campaign.py --output <evidence-directory> --config release
+python build/scripts/tools/run_conformance_campaign.py --output <evidence-directory> --cmake build/cmake/clang-cl-release
 ```
 
 It holds `build/scripts/tools/conformance_matrix.txt` - every direct suite, and the cases that must run and pass
-in them - to the generated tree in both directions, runs every registered suite, and reads each one's own report
-rather than its exit code, because a suite that ran nothing exits zero. A suite registered `optional` runs when the
-tree contains it and is reported as not generated when it does not. `--check` needs nothing built and is in the
+in them - to the target registry in both directions, runs every registered suite from the tree's runnable directory,
+and reads each one's own report rather than its exit code, because a suite that ran nothing exits zero. A suite
+registered `optional` runs when the tree makes it and is reported as not made when it does not. `--check` needs nothing built and is in the
 common list above.
 
 The campaign runs each suite in the environment it was started in, and reports by name every case a
@@ -187,28 +179,22 @@ belongs to the session, and what the campaign owes is to say which cases it cost
 
 The optional adapter has to be validated in both of the configurations it claims to have, because the
 absent one is a code path rather than an absence. The default build links the Python runtime the
-adapter adapts; `AFTERNIGHT_PYTHON=0` regenerates the project tree without it, and the adapter then
-reports itself absent and refuses every call by name. A change that touches the adapter runs its
-suite in both.
+adapter adapts; `-DAFTERNIGHT_PYTHON=OFF` builds it without, and the adapter then reports itself absent and refuses
+every call by name. A change that touches the adapter runs its suite in both. The absent configuration is a tree of
+its own, configured from the ordinary preset with the option turned off and a runnable tree of its own, so nothing is
+configured over the ordinary tree; its engine loop builds and deploys the adapter and its suite. No other run compiles
+the absent configuration, and under clang-cl's `-Wall` a definition only the present one uses fails it, so a change to
+the adapter builds it. Remove both of its trees afterwards: the checks read every tree under `build/cmake`.
 
 ```text
-set AFTERNIGHT_PYTHON=0
-build\scripts\msvc\01-create_project_files.bat
-build\scripts\msvc\build_afternightengine.bat release --with-tests
-Test_EnginePythonAdapter.exe
-set AFTERNIGHT_PYTHON=
-build\scripts\msvc\01-create_project_files.bat
-build\scripts\msvc\build_afternightengine.bat release --with-tests
-Test_EnginePythonAdapter.exe
+build\scripts\vsenv.cmd cmake --preset clang-cl-release -B build/cmake/python-off -DAFTERNIGHT_PYTHON=OFF -DAN_RUNNABLE_TAG=python-off
+build\scripts\vsenv.cmd cmake --build build/cmake/python-off --target runtime-engine
+build\scripts\vsenv.cmd ctest --test-dir build/cmake/python-off -R Test_EnginePythonAdapter
 ```
 
 Both configurations pass with cases skipped rather than absent: the enabled build skips the
 absent-path cases and the disabled build skips the interpreter cases, and in each one the passing
-and skipped counts add up to the whole suite. Only the preprocessor define changes between them, so
-a build system that compares timestamps rebuilds nothing - touch the adapter's sources, or clean its
-object directory, between configurations, or the second run measures the first one's binary. A changed
-link option alone does relink on Linux: every binary depends on its own makefile, which Premake rewrites
-only when its text changes.
+and skipped counts add up to the whole suite.
 
 The interpreter cases need a Python installation and state where it is rather than searching for
 one: `AFTERNIGHT_TEST_PYTHON_HOME` names it, and `PythonLib` beside the test executable is the
@@ -287,41 +273,58 @@ nothing else loading the host: a load is held to a time bound. A report a real r
 ## Linux validation supplied by the maintainer
 
 The agent provides the exact applicable command list. The maintainer runs it on the Linux machine and
-returns the output. The dependency step matters the same way it does on Windows and for
-one more reason: `02-install_linux_deps.sh` installs the `highway[contrib]` port the vector kernels
-compile against, and it is the only measurement host whose build contains an AVX-512 rung, so a run
-here is the only place an optimized kernel above the packaged floor is compared with its oracle.
-After the numbered Linux generator and dependency steps have been completed, the engine's ordinary
+returns the output. The bootstrap matters the same way it does on Windows and for one more reason:
+`python3 build/scripts/tools/bootstrap.py` installs the `highway[contrib]` port the vector kernels compile against,
+and this is the only measurement host whose build contains an AVX-512 rung, so a run here is the only place an
+optimized kernel above the packaged floor is compared with its oracle. After the bootstrap, the engine's ordinary
 commands are:
 
 ```text
-./build/scripts/linux/build_afternightengine.sh release --with-tests
-./build/scripts/linux/build_afternightengine.sh debug --with-tests
+cmake --workflow --preset engine-linux-release
+cmake --preset linux-debug && cmake --build --preset linux-debug-engine && ctest --preset linux-debug-engine
 ```
 
-Set `AFTERNIGHT_TEST_STORAGE_ROOT` to a unique `mktemp -d` directory, put
-`bin/clang/<configuration>` first in `LD_LIBRARY_PATH`, and run the same direct suites from
-each applicable configuration. The adapter configurations are the same two, with
-`AFTERNIGHT_PYTHON=0 ./build/scripts/linux/01-create_project_files.sh` regenerating the disabled one;
-the touch-between-configurations caveat applies to the GNU Make front end for the same reason. Also
-run this first-call case in a process of its own and reject an empty filter:
+A suite run by hand needs `AFTERNIGHT_TEST_STORAGE_ROOT` set to a unique `mktemp -d` directory and
+`bin/clang/<configuration>` first in `LD_LIBRARY_PATH`, as the suites' launcher gives them. The adapter configurations
+are the same two, with the `linux-release` preset in place of `clang-cl-release`. Also run this first-call case in a
+process of its own and reject an empty filter:
 
 ```text
 Test_EngineRuntime --gtest_filter=CpuCapabilitiesTest.DetectionIsSafeToRaceOn
 ```
 
-The Linux sanitizer campaigns are local, and they are generated rather than typed. Regenerate the
-tree with the instrumentation, build it, and run the campaign, which applies the options and decides
-every row:
+## The sanitizer and fuzz campaigns
+
+Each instrumentation is a preset of its own - `msvc-asan`, `linux-asan`, `linux-tsan`, `linux-fuzz` - with its own
+build and runnable trees (`bin/msvc-asan`, `bin/clang-asan`, `bin/clang-tsan`, `bin/clang-fuzz`), so an ordinary tree
+is never configured over and nothing is rebuilt afterwards. The sanitizer runner reads the tree that builds into its
+configuration's instrumented runnable tree, or the one `--cmake` names: its runnable directory, its configuration,
+and on Windows the sanitizer's runtime beside the compiler that built it, so no developer environment is needed to run
+it. A runner refuses a tree configured for another instrumentation, and every binary that carries none:
 
 ```text
-AFTERNIGHT_SANITIZE=address ./01-create_project_files.sh
-./build_afternightengine.sh release --with-tests
+build\scripts\vsenv.cmd cmake --preset msvc-asan
+build\scripts\vsenv.cmd cmake --build --preset msvc-asan
+python build\scripts\tools\run_sanitizer_campaign.py --configuration address
+
+cmake --preset linux-asan && cmake --build --preset linux-asan
 python build/scripts/tools/run_sanitizer_campaign.py --configuration address
 python build/scripts/tools/run_sanitizer_campaign.py --configuration leak
+
+python3 build/scripts/tools/bootstrap.py --tsan-onetbb
+cmake --preset linux-tsan && cmake --build --preset linux-tsan
+python build/scripts/tools/run_sanitizer_campaign.py --configuration thread
+
+python build/scripts/tools/run_fuzz_campaign.py --dump-corpus <scratch>/corpus --cmake build/cmake/linux-release
+cmake --preset linux-fuzz && cmake --build --preset linux-fuzz
+python build/scripts/tools/run_fuzz_campaign.py --libfuzzer --corpus <scratch>/corpus --cmake build/cmake/linux-fuzz
 ```
 
-The generation applies `-fsanitize=address,undefined -fno-omit-frame-pointer -fno-sanitize=vptr` and
+An `-engine` build preset (`msvc-asan-engine`, ...) builds the engine loop's targets alone, and `--ctest-label engine`
+keeps the rows whose suite the tree's CTest labels `engine`. An instrumented tree has a `-checks` test preset and no
+sweep: under CTest its suites would run without the matrix's options, and on Windows without the sanitizer's runtime.
+
+The address tree applies `-fsanitize=address,undefined -fno-omit-frame-pointer -fno-sanitize=vptr` and
 `-Wno-pass-failed`, and the matrix applies
 `ASAN_OPTIONS=halt_on_error=1:print_stacktrace=1:detect_leaks=0:allocator_may_return_null=1` and
 `UBSAN_OPTIONS=print_stacktrace=1:halt_on_error=1`. `allocator_may_return_null=1` is required because
@@ -336,35 +339,14 @@ AfterNight's. It does not print the suppressions it used: an extension host the 
 options, and the cases read the host's output.
 
 On Windows the address configuration is the Microsoft compiler's instrumented build, the one the matrix's Windows
-rows were proved with. The generation instruments `build/vs2026-msvc` alone; while `AFTERNIGHT_SANITIZE` is set the
-scripts build that tree into `bin\msvc\<config>` whatever `AFTERNIGHT_TOOLCHAIN` names, and the runner reads it and
-finds the sanitizer's runtime in the Microsoft toolset:
+rows were proved with, whose runtime the runner finds in the toolset that built the tree. A clang-cl tree refuses the
+sanitizer.
 
-```text
-set AFTERNIGHT_SANITIZE=address
-build\scripts\msvc\01-create_project_files.bat
-build\scripts\msvc\04a-deploy_deps_release.bat
-build\scripts\msvc\build_afternightengine.bat release --with-tests
-python build\scripts\tools\run_sanitizer_campaign.py --configuration address
-```
-
-`05a` and `09a` build the product's libraries and suites into the same tree. clang-cl's tree is never instrumented,
-so its build stays as it was; clearing the switch and running `01` again returns the Microsoft compiler's tree to its
-ordinary generation.
-
-ThreadSanitizer is a second generation of the same tree:
-
-```text
-AFTERNIGHT_SANITIZE=thread ./01-create_project_files.sh
-./build_afternightengine.sh release --with-tests
-LD_LIBRARY_PATH=<instrumented-onetbb>:$LD_LIBRARY_PATH python build/scripts/tools/run_sanitizer_campaign.py --configuration thread
-```
-
-It applies `-fsanitize=thread -fno-omit-frame-pointer` and the matrix applies
-`TSAN_OPTIONS=halt_on_error=1:second_deadlock_stack=1:allocator_may_return_null=1`. Before running it,
-build the matching instrumented oneTBB with `build/scripts/linux/build_tsan_onetbb.sh` and put its
-output directory first in `LD_LIBRARY_PATH`: the runner refuses every thread row without one, because
-a sanitizer proves a happens-before edge by watching the code that establishes it and this engine's
+The thread tree applies `-fsanitize=thread -fno-omit-frame-pointer` and the matrix applies
+`TSAN_OPTIONS=halt_on_error=1:second_deadlock_stack=1:allocator_may_return_null=1`. It refuses to configure until
+`build/tsan-onetbb` holds the oneTBB instrumented with ThreadSanitizer, which `bootstrap.py --tsan-onetbb` builds, and
+the runner puts that directory first on the library path itself, then the runnable tree and its `lib/`, as the suites'
+launcher does: a sanitizer proves a happens-before edge by watching the code that establishes it and this engine's
 edges are established inside that library. `Test_EngineCore` is skipped in that configuration because it
 replaces global allocation functions and must still contain no thread-starting code, and the
 adapter's suite and the library-parity suite are skipped because their concurrency crosses into
@@ -372,38 +354,25 @@ CPython and OpenCV, neither of which is instrumented here. The matrix at
 `build/scripts/tools/sanitizer_matrix.txt` states every row and every reason, and
 `run_sanitizer_campaign.py --check` fails a suite that has left it.
 
-libFuzzer is a third generation. Write each target's seeds from the ordinary
-build first - the instrumented targets have no `--dump-corpus` - then regenerate, build and run the
-instrumented half, fifteen minutes per target:
-
-```text
-python build/scripts/tools/run_fuzz_campaign.py --dump-corpus <scratch>/corpus
-AFTERNIGHT_FUZZ=1 ./01-create_project_files.sh
-./build_afternightengine.sh release --with-tests
-./build_active_targets.sh release --tests
-python build/scripts/tools/run_fuzz_campaign.py --libfuzzer --corpus <scratch>/corpus
-```
-
-The generation builds every library and suite with `-fsanitize=fuzzer-no-link,address,undefined`, the
-fuzz targets with `-fsanitize=fuzzer,address,undefined`, and records `fuzzer+fuzzer` beside the
-binaries; it refuses to be asked for beside `AFTERNIGHT_SANITIZE`. The runner refuses to start while a
-library of this product beside the targets carries no coverage counter or a target is not linked with
+The libFuzzer tree is the third. Write each target's seeds from the ordinary tree first - the instrumented targets
+have no `--dump-corpus` - then build and run the instrumented half, fifteen minutes per target. The tree builds every
+library and suite with `-fsanitize=fuzzer-no-link,address,undefined`, the fuzz targets with
+`-fsanitize=fuzzer,address,undefined`, and records `fuzzer+fuzzer` beside the binaries. The runner refuses to start
+while a library of this product beside the targets carries no coverage counter or a target is not linked with
 libFuzzer, and fails a target that crashed, that registered no module but its own, or that libFuzzer
-reports blind. Each target's output goes to `libfuzzer.log` beside its artifacts rather than into the
-runner, which a later target would otherwise inherit the size of. Record each target's modules,
-executions and new units, and any `crash-` or `timeout-` artifact; a finding is a defect of this
-engine or product unless the stack says otherwise, and is repaired rather than suppressed.
-
-Regenerate the ordinary tree afterwards, and rebuild: an instrumented binary is left in `bin/` by
-any of these configurations, and the campaign's own instrumentation check is what tells the two apart. Both
-generations write the same `bin/`, so make keeps a binary newer than the objects it would link: delete
-the binaries a generation writes before building it over the other's, and look below `bin/` too.
+reports blind. It starts each target with `UBSAN_OPTIONS=print_stacktrace=1:halt_on_error=1` unless the
+environment gives its own, so an undefined-behaviour report is a crash with its input kept: the
+tree's flags would let the sanitizer print it and go on, and the target come back clean. Each
+target's output goes to `libfuzzer.log` beside its artifacts rather than into the runner, which a later
+target would otherwise inherit the size of. Record each target's modules, executions and new units, and
+any `crash-` or `timeout-` artifact; a finding is a defect of this engine or product unless the stack
+says otherwise, and is repaired rather than suppressed.
 
 ## The private RAW dependencies
 
 The private RAW dependencies - the RawSpeed build and the private LibRaw beside it - are a subtree of their
-own. Follow the complete numbered platform order after a change to them; Windows deploys dependencies
-before the main build and Linux deploys after it. The commands, the fixture layout, the native-only
+own. Run the bootstrap's `--raw` step and the tree's workflow after a change to them; the build deploys their runtime
+with the rest. The commands, the fixture layout, the native-only
 rollback, the cache proof, the timing and the sanitizer boundary recipe are maintained together in
 [`build/scripts/tools/rawspeed/README.md`](../../build/scripts/tools/rawspeed/README.md). The budget
 checker measures the RAW units with the private RAW headers and their enabled definition, never the

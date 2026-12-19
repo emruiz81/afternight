@@ -3,10 +3,9 @@
 # SPDX-FileCopyrightText: 2026 Ezequiel Ruiz
 """Tests for active_targets.py.
 
-The build cases plan against the planted repository of consumer_targets_test.py, whose registry and generated tree
-agree, and read the commands rather than running them. The deployment and output cases plant a binary directory of
-empty files and read each file's imports from a table instead of from a symbol reader, so every closure is exactly
-what the case states.
+The cases plant the repository of consumer_targets_test.py - its registry, source lists and profiles - and, for the
+deployment and output cases, a binary directory of empty files, each file's imports read from a table instead of from
+a symbol reader, so every closure is exactly what the case states.
 """
 
 from __future__ import annotations
@@ -68,45 +67,6 @@ class ActiveCase(planted.PlantedCase):
             path = self.root / relative
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_bytes(content)
-
-
-class BuildTest(ActiveCase):
-    def test_the_build_names_the_active_targets_of_each_workspace_in_order(self) -> None:
-        self.plant()
-        commands = active.build_commands(self.root, 'release', with_tests=True, platform='linux', jobs=4)
-        self.assertEqual(commands[0][:5], ['make', '-C', str(self.root / 'build/make-linux'), '-j4',
-                                           'config=release_x64'])
-        self.assertLess(commands[0].index('AfterNightPlatform'), commands[0].index('AfterNightControls'))
-        self.assertLess(commands[0].index('AfterNightEngine'), commands[0].index('AfterNightControls'))
-        self.assertLess(commands[0].index('AfterNightControls'), commands[0].index('AfterNightApp'))
-        self.assertEqual(commands[1][2], str(self.root / 'build/make-linux/tests'))
-        self.assertIn('Test_SystemInformationPanel', commands[1])
-
-    def test_without_tests_only_the_main_workspace_is_built(self) -> None:
-        self.plant()
-        self.assertEqual(len(active.build_commands(self.root, 'release', with_tests=False, platform='linux', jobs=1)), 1)
-
-    def test_the_windows_build_names_projects_to_msbuild(self) -> None:
-        self.plant()
-        with unittest.mock.patch.dict(os.environ, {'AFTERNIGHT_TOOLCHAIN': ''}):
-            commands = active.build_commands(self.root, 'debug', with_tests=True, platform='windows', jobs=1)
-        self.assertEqual(commands[0][0], 'msbuild')
-        self.assertTrue(commands[0][1].endswith(os.path.join('vs2026-clang', 'AfterNight.slnx')))
-        self.assertIn('/p:Configuration=Debug;Platform=x64', commands[0])
-        named = next(argument[3:].split(';') for argument in commands[0] if argument.startswith('/t:'))
-        self.assertLess(named.index('AfterNightPlatform'), named.index('AfterNightControls'))
-
-    def test_the_windows_build_reads_the_microsoft_compiler_s_tree_when_asked(self) -> None:
-        self.plant()
-        with unittest.mock.patch.dict(os.environ, {'AFTERNIGHT_TOOLCHAIN': 'msvc'}):
-            commands = active.build_commands(self.root, 'release', with_tests=False, platform='windows', jobs=1)
-        self.assertTrue(commands[0][1].endswith(os.path.join('vs2026-msvc', 'AfterNight.slnx')))
-
-    def test_a_tree_the_registry_does_not_hold_is_refused_before_anything_builds(self) -> None:
-        self.projects['Test_Stray'] = ['tests', 'Test_Stray', [], [], []]
-        self.plant()
-        with self.assertRaisesRegex(active.RefusedError, 'Test_Stray is generated'):
-            active.build_commands(self.root, 'release', with_tests=True, platform='linux', jobs=1)
 
 
 class DeployTest(ActiveCase):
@@ -244,17 +204,13 @@ class InvalidationTest(ActiveCase):
         kept = ['3rdparty/bin/msvc/release/tiff.dll', '3rdparty/lib/msvc/release/tiff.lib',
                 'bin/msvc/release/openxisf-1.1.dll', 'bin/msvc/debug/openxisf-1.1d.dll',
                 'bin/clang/release/libtiff.so']
-        left = ['build/vs2026-msvc/3rdparty/libxisf.vcxproj', 'build/make-linux/3rdparty/libxisf.make']
         self.plant_files(staged + kept)
-        self.plant_files(left, b'generated')
         registry = planted.targets.read_registry(self.root)
         self.assertIn('libxisf', active.retired_targets(registry))
         removed = active.invalidate(self.root)
         self.assertEqual(sorted(path.relative_to(self.root).as_posix() for path in removed), sorted(staged))
         for relative in kept:
             self.assertTrue((self.root / relative).exists(), relative)
-        projects = active.remove_retired_projects(self.root)
-        self.assertEqual(sorted(path.relative_to(self.root).as_posix() for path in projects), sorted(left))
 
     # CFITSIO, and the threads library only CFITSIO loaded, were deployed from vcpkg beside the binaries until OpenFITS
     # took CFITSIO's place behind the FITS codec. A host that deployed them keeps the copies in every configuration
@@ -279,7 +235,7 @@ class InvalidationTest(ActiveCase):
     # and cgmicd, and reached through an adapter with a suite of its own; the double-precision FFTW was deployed beside
     # the binaries for it alone. A host that built them keeps the library under 3rdparty/ and where it was deployed,
     # the adapter and the suite in every configuration, FFTW's copies - under the soname and the real name beside the
-    # bare one on Linux - and the projects an earlier generation wrote. Every one goes; the single-precision FFTW the
+    # bare one on Linux. Every one goes; the single-precision FFTW the
     # engine imports, the engine and the Python adapter stay.
     def test_invalidation_removes_the_retired_interpreter_its_adapter_its_suite_and_the_fftw_only_it_loaded(
             self) -> None:
@@ -301,13 +257,7 @@ class InvalidationTest(ActiveCase):
                 'bin/msvc/release/AfterNightEngine.dll', 'bin/msvc/release/AfterNightEnginePythonAdapter.dll',
                 'bin/msvc/release/Test_EnginePythonAdapter.exe',
                 'bin/clang/release/libAfterNightEnginePythonAdapter.so']
-        left = ['build/vs2026-msvc/3rdparty/cgmic.vcxproj', 'build/make-linux/3rdparty/cgmic.make',
-                'build/vs2026-msvc/AfterNightEngineGmicAdapter.vcxproj',
-                'build/make-linux/AfterNightEngineGmicAdapter.make',
-                'build/vs2026-msvc/tests/Test_EngineGmicAdapter.vcxproj.filters',
-                'build/make-linux/tests/Test_EngineGmicAdapter.make']
         self.plant_files(staged + kept)
-        self.plant_files(left, b'generated')
         registry = planted.targets.read_registry(self.root)
         for name in ('cgmic', 'AfterNightEngineGmicAdapter', 'Test_EngineGmicAdapter', 'fftw3'):
             self.assertIn(name, active.retired_targets(registry))
@@ -315,8 +265,6 @@ class InvalidationTest(ActiveCase):
         self.assertEqual(sorted(path.relative_to(self.root).as_posix() for path in removed), sorted(staged))
         for relative in kept:
             self.assertTrue((self.root / relative).exists(), relative)
-        projects = active.remove_retired_projects(self.root)
-        self.assertEqual(sorted(path.relative_to(self.root).as_posix() for path in projects), sorted(left))
 
     # On Linux the deployment copied every library of the system's FFTW beside the binaries - each precision, with its
     # threads and OpenMP builds - until it copied the single-precision library the engine imports alone. A host that
@@ -364,8 +312,8 @@ class InvalidationTest(ActiveCase):
         self.assertTrue((self.root / 'bin/msvc/release/scripts/arto_huotari.gmic').is_file())
 
     # When the engine became the only one, the fixture suite named after the development engine took the engine's
-    # name and the runner that compared the two engines went. A clone generated and built before keeps their projects,
-    # which the build refuses, and their binaries, which the runners would execute as current suites.
+    # name and the runner that compared the two engines went. A clone built before keeps their binaries, which a sweep of
+    # the runnable directory would execute as current suites.
     def test_invalidation_removes_what_the_one_engine_renamed_or_retired(self) -> None:
         self.plant()
         staged = ['bin/clang/release/Test_FixtureNext', 'bin/clang/release/Test_FixtureNext.debug',
@@ -375,12 +323,7 @@ class InvalidationTest(ActiveCase):
                   'bin/msvc/debug/AfterNightEngineBenchCompare_d.exe']
         kept = ['bin/clang/release/Test_FixtureEngine', 'bin/clang/release/AfterNightEngineBench',
                 'bin/msvc/release/Test_FixtureEngine.exe']
-        left = ['build/make-linux/tests/Test_FixtureNext.make',
-                'build/make-linux/tests/AfterNightEngineBenchCompare.make',
-                'build/vs2026-msvc/tests/Test_FixtureNext.vcxproj',
-                'build/vs2026-msvc/tests/AfterNightEngineBenchCompare.vcxproj.filters']
         self.plant_files(staged + kept)
-        self.plant_files(left, b'generated')
         registry = planted.targets.read_registry(self.root)
         self.assertIn('Test_FixtureNext', active.retired_targets(registry))
         self.assertIn('AfterNightEngineBenchCompare', active.retired_targets(registry))
@@ -388,12 +331,10 @@ class InvalidationTest(ActiveCase):
         self.assertEqual(sorted(path.relative_to(self.root).as_posix() for path in removed), sorted(staged))
         for relative in kept:
             self.assertTrue((self.root / relative).exists(), relative)
-        projects = active.remove_retired_projects(self.root)
-        self.assertEqual(sorted(path.relative_to(self.root).as_posix() for path in projects), sorted(left))
 
-    # When the classic shell went, its library and its suite went with it. A clone generated and built before keeps
-    # their projects, which the build refuses, and their binaries: the application would find a shell it no longer
-    # links, a packager sweeping the directory would ship it, and the runners would execute the suite as current.
+    # When the classic shell went, its library and its suite went with it. A clone built before keeps their binaries:
+    # the application would find a shell it no longer links, a packager sweeping the directory would ship it, and a
+    # sweep of the runnable directory would execute the suite as current.
     def test_invalidation_removes_what_the_classic_shell_left(self) -> None:
         self.plant()
         staged = ['bin/clang/release/libAfterNightShellClassic.so', 'bin/clang/debug/libAfterNightShellClassic_d.so',
@@ -407,11 +348,7 @@ class InvalidationTest(ActiveCase):
                 'bin/clang/release/libAfterNightShellObservatory.so.debug',
                 'bin/msvc/release/AfterNightShellObservatory.dll',
                 'bin/msvc/release/Test_ShellObservatory.exe']
-        left = ['build/make-linux/AfterNightShellClassic.make', 'build/make-linux/tests/Test_ShellClassic.make',
-                'build/vs2026-msvc/AfterNightShellClassic.vcxproj',
-                'build/vs2026-msvc/tests/Test_ShellClassic.vcxproj.filters']
         self.plant_files(staged + kept)
-        self.plant_files(left, b'generated')
         registry = planted.targets.read_registry(self.root)
         self.assertIn('AfterNightShellClassic', active.retired_targets(registry))
         self.assertIn('Test_ShellClassic', active.retired_targets(registry))
@@ -419,46 +356,6 @@ class InvalidationTest(ActiveCase):
         self.assertEqual(sorted(path.relative_to(self.root).as_posix() for path in removed), sorted(staged))
         for relative in kept:
             self.assertTrue((self.root / relative).exists(), relative)
-        projects = active.remove_retired_projects(self.root)
-        self.assertEqual(sorted(path.relative_to(self.root).as_posix() for path in projects), sorted(left))
-
-    def test_invalidation_removes_the_generated_projects_a_retired_target_left(self) -> None:
-        self.plant()
-        left = ['build/make-linux/tests/Test_Gone.make',
-                'build/codelite-linux/tests/Test_Gone.project',
-                'build/vs2026-msvc/tests/Test_Gone.vcxproj',
-                'build/vs2026-msvc/tests/Test_Gone.vcxproj.filters',
-                'build/vs2026-msvc/tests/Test_Gone.vcxproj.user',
-                'build/vs2026-clang/tests/Test_Gone.vcxproj',
-                'build/vs2026-clang/tests/Test_Gone.vcxproj.filters']
-        kept = ['build/make-linux/tests/Test_GoneNotes.make',
-                'build/codelite-linux/tests/Test_Platform.project', 'build/vs2026-msvc/tests/Test_Platform.vcxproj',
-                'build/vs2026-clang/tests/Test_Platform.vcxproj', 'build/vs2026-msvc/tests/Test_Gone.txt']
-        self.plant_files(left + kept, b'generated')
-        self.assertTrue(any('Test_Gone is generated' in problem for problem in planted.targets.check(self.root)))
-        dry = active.remove_retired_projects(self.root, dry_run=True)
-        self.assertEqual(sorted(path.relative_to(self.root).as_posix() for path in dry), sorted(left))
-        for relative in left:
-            self.assertTrue((self.root / relative).exists(), relative)
-        removed = active.remove_retired_projects(self.root)
-        self.assertEqual(sorted(path.relative_to(self.root).as_posix() for path in removed), sorted(left))
-        for relative in left:
-            self.assertFalse((self.root / relative).exists(), relative)
-        for relative in kept:
-            self.assertTrue((self.root / relative).exists(), relative)
-        self.assertFalse(any('Test_Gone' in problem for problem in planted.targets.check(self.root)))
-
-    def test_the_command_line_says_which_generated_projects_it_removed(self) -> None:
-        self.plant()
-        path = self.root / 'build/make-linux/tests/Test_Gone.make'
-        path.write_bytes(b'generated')
-        stream = io.StringIO()
-        with redirect_stdout(stream):
-            code = active.main(['invalidate', '--repo-root', str(self.root)])
-        self.assertEqual(code, 0, stream.getvalue())
-        self.assertIn('build/make-linux/tests/Test_Gone.make', stream.getvalue())
-        self.assertIn('removed 1 generated project file(s) of retired targets', stream.getvalue())
-        self.assertFalse(path.exists())
 
     def test_a_dry_run_of_the_invalidation_removes_nothing(self) -> None:
         self.plant()

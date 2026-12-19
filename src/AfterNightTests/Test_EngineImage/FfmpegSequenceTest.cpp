@@ -23,6 +23,7 @@
 #include <filesystem>
 #include <fstream>
 #include <iostream>
+#include <iterator>
 #include <optional>
 #include <span>
 #include <stop_token>
@@ -447,6 +448,56 @@ TEST_F(FfmpegSequenceTest, ADecoderOutsideTheAllowListIsRefusedInsideAnAllowedCo
     auto source =
         an::createFfmpegSource(engine, execution, path, {.sampleDelivery = an::FfmpegSampleDelivery::LumaPlane});
     EXPECT_FALSE(source.hasValue());
+}
+
+TEST_F(FfmpegSequenceTest, ALineInterleavedSixteenBitJpegLsScanInAnMjpegStreamDecodesExactly)
+{
+    // A stream tagged as Motion JPEG reaches the JPEG-LS decoder through the Motion JPEG one, which the allow list
+    // admits. A single-component scan may state line interleave, and a decoder that read such a 16-bit scan as 8-bit
+    // samples delivered rows half decoded and half as the heap held them (CVE-2026-125243). JPEG-LS is lossless here,
+    // so the stored pattern is the only right answer.
+    const VideoFixtureSpec spec{.muxer = "avi", .encoder = "jpegls", .pixelFormat = "gray16le", .frames = 2};
+    ASSERT_TRUE(an::test::canWriteVideo(spec));
+    const auto path = video("jpegls.avi", spec);
+    std::string bytes;
+    {
+        std::ifstream in(
+            std::filesystem::path(std::u8string(reinterpret_cast<const char8_t*>(path.data()), path.size())),
+            std::ios::binary);
+        bytes.assign(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
+    }
+    // The AVI states the stream's coding twice, in its stream header and its bitmap header: JPEG-LS's tag becomes
+    // Motion JPEG's.
+    int tags = 0;
+    for (auto at = bytes.find("MJLS"); at != std::string::npos; at = bytes.find("MJLS", at + 4u))
+    {
+        bytes.replace(at, 4u, "MJPG");
+        ++tags;
+    }
+    ASSERT_GT(tags, 0);
+    // Each frame's scan header - marker, length 8, one component, its id and table, NEAR, ILV, point transform - is
+    // made line interleaved.
+    const std::string scan("\xFF\xDA\x00\x08\x01", 5u);
+    int scans = 0;
+    for (auto at = bytes.find(scan); at != std::string::npos; at = bytes.find(scan, at + scan.size()))
+    {
+        ASSERT_LT(at + 9u, bytes.size());
+        ASSERT_EQ(bytes[at + 7u], '\0') << "a lossless scan states NEAR 0";
+        ASSERT_EQ(bytes[at + 8u], '\0') << "FFmpeg writes a single-component scan without interleave";
+        bytes[at + 8u] = '\x01';
+        ++scans;
+    }
+    ASSERT_EQ(scans, spec.frames);
+    {
+        std::ofstream out(
+            std::filesystem::path(std::u8string(reinterpret_cast<const char8_t*>(path.data()), path.size())),
+            std::ios::binary | std::ios::trunc);
+        out.write(bytes.data(), static_cast<std::streamsize>(bytes.size()));
+    }
+    const auto frames = readFile(path);
+    ASSERT_EQ(frames.size(), 2u);
+    for (int index = 0; index < 2; ++index)
+        expectStoredRows(frames[static_cast<std::size_t>(index)].frame, 0u, 0, index, 16u * 2u);
 }
 
 TEST_F(FfmpegSequenceTest, InspectionDescribesTheStreamAndTheSourceReadsItExactly)

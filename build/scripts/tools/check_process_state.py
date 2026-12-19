@@ -84,8 +84,8 @@ import sys
 REPO_ROOT = pathlib.Path(__file__).resolve().parents[3]
 
 # The engine, the optional adapter and the opt-in proof backend: every library on the engine's
-# side of the tree. A directory that is not there is not scanned - the proof backend exists only in a
-# tree generated with its switch, and its removal takes it away entirely.
+# side of the tree. A directory that is not there is not scanned - the proof backend is made only in a
+# tree configured with its option, and its removal takes it away entirely.
 SCANNED_TREES = (
     'src/AfterNightEngine',
     'src/AfterNightEngineOpenClBackend',
@@ -194,7 +194,7 @@ DECLARED = (
         'the scope it reads is thread-local; nothing else can see it, which is what makes it safe where '
         'a cross-thread interrupt would not be.'),
 
-    # ---- The opt-in proof backend, which exists only in a tree generated with its switch.
+    # ---- The opt-in proof backend, which is made only in a tree configured with its option.
     ProcessDatum(
         'src/AfterNightEngineOpenClBackend/src/OpenClRuntime.cpp', 'kModule', 'loaderModule',
         LIBRARY_STATE,

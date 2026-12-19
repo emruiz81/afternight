@@ -195,6 +195,24 @@ class GuideRuleTests(TreeTest):
         self.assertEqual(len(problems), 1, problems)
         self.assertIn('core/Gone.h', problems[0])
 
+    def test_a_contributor_document_naming_a_removed_script_is_found(self):
+        """In either platform's spelling, in prose or in a command, in the root's documents and GitHub's."""
+        write(self.root, 'build/scripts/tools/format_changed.py', '# Formats.\n')
+        write(self.root, 'AGENTS.md', 'Run `python build/scripts/tools/format_changed.py origin/main`.\n')
+        self.assertEqual(self.rules('contributor-path'), [])
+        write(self.root, 'CONTRIBUTING.md', '# Contributing\n\nRun `build\\scripts\\msvc\\gone.bat origin/main`.\n')
+        write(self.root, '.github/copilot-instructions.md', '```bash\nbuild/scripts/gone.sh origin/main\n```\n')
+        problems = self.rules('contributor-path')
+        self.assertEqual(len(problems), 2, problems)
+        self.assertIn('.github/copilot-instructions.md:2', problems[0])
+        self.assertIn('build/scripts/gone.sh', problems[0])
+        self.assertIn('CONTRIBUTING.md:3', problems[1])
+        self.assertIn('build/scripts/msvc/gone.bat', problems[1])
+
+    def test_a_contributor_document_may_name_what_a_build_writes(self):
+        write(self.root, 'BUILD.md', 'The cache is `build/cmake/clang-cl-release/CMakeCache.txt`.\n')
+        self.assertEqual(self.rules('contributor-path'), [])
+
     def test_a_product_unit_named_by_its_path_inside_its_library_is_found(self):
         write(self.root, 'src/AfterNightControls/controls/Viewer.h', '// A view.\n')
         write(self.root, 'src/AfterNightProcesses/processes/ImageIntegration/workflow/Stage.h', '// A stage.\n')
@@ -232,13 +250,36 @@ class GuideRuleTests(TreeTest):
               '# Architecture\n\n```text\n`an::notReal()` [x](gone.md)\n```\n')
         self.assertEqual(self.lexical(), [])
 
-    def test_an_assignment_names_a_switch_the_scripts_must_read(self):
-        write(self.root, 'build/premake/afternight-pm5.lua', 'local on = os.getenv("AFTERNIGHT_THING") == "1"\n')
+    def test_an_assignment_names_a_switch_the_tools_must_read(self):
+        write(self.root, 'build/scripts/tools/thing.py', "on = os.environ.get('AFTERNIGHT_THING') == '1'\n")
         write(self.root, documentation.GUIDES_DIR + '/ARCHITECTURE.md',
               '# Architecture\n\n`AFTERNIGHT_THING=1` and `AFTERNIGHT_GONE=0`.\n')
         problems = self.rules('guide-name')
         self.assertEqual(len(problems), 1, problems)
         self.assertIn('AFTERNIGHT_GONE', problems[0])
+
+    def test_a_name_the_cmake_definitions_define_is_spelled_in_the_tree(self):
+        """The CMake build's functions and options, in cmake/ and in a module's CMakeLists.txt, as a tool's switches in
+        its source."""
+        write(self.root, 'cmake/AfterNightRuntime.cmake', 'function(an_runtime_files target)\nendfunction()\n')
+        write(self.root, 'src/AfterNightThing/CMakeLists.txt', 'an_thing_runtime(AfterNightThing)\n')
+        write(self.root, 'CMakeLists.txt', 'option(AFTERNIGHT_THING_OPTION "A thing" ON)\n')
+        write(self.root, documentation.GUIDES_DIR + '/ARCHITECTURE.md',
+              '# Architecture\n\n`an_runtime_files`, `an_thing_runtime`, `AFTERNIGHT_THING_OPTION=OFF` and '
+              '`an_gone_function`.\n')
+        problems = self.rules('guide-name')
+        self.assertEqual(len(problems), 1, problems)
+        self.assertIn('an_gone_function', problems[0])
+
+    def test_a_docking_framework_header_named_by_its_include_path_is_found(self):
+        """The docking framework's build publishes its headers from its source tree, by the paths a consumer includes
+        them by."""
+        write(self.root, 'kddockwidgets/src/fwd_headers/kddockwidgets/qtwidgets/views/View.h', '// A view.\n')
+        write(self.root, documentation.GUIDES_DIR + '/ARCHITECTURE.md',
+              '# Architecture\n\nInclude `kddockwidgets/qtwidgets/views/View.h`, not `kddockwidgets/qtwidgets/Gone.h`.\n')
+        problems = self.rules('guide-path')
+        self.assertEqual(len(problems), 1, problems)
+        self.assertIn('Gone.h', problems[0])
 
     def test_a_missing_index_is_found(self):
         (self.root / documentation.GUIDES_INDEX).unlink()

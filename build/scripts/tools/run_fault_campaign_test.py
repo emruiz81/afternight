@@ -29,6 +29,7 @@ import unittest
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import windows_toolchain  # noqa: E402
+import cmake_tree_fixture as fixture  # noqa: E402
 import run_fault_campaign as campaign  # noqa: E402
 
 
@@ -353,6 +354,16 @@ class RunTests(unittest.TestCase):
         self.assertEqual(code, 2)
         self.assertIn('is not built', output)
 
+    def test_a_campaign_keeps_its_storage_under_the_build_directory(self):
+        """With no storage root named, the storage is the campaigns' own, beside the trees."""
+        self.stand_in([report('alloc.stream', 'allocation', 14), report('io.write', 'io', 5)])
+        stream = io.StringIO()
+        code = campaign.main(['--repo-root', str(self.root), '--registry', str(self.registry)], stream)
+        self.assertEqual(code, 0, stream.getvalue())
+        self.assertTrue((self.root / 'build' / 'campaigns' / 'fault-storage').is_dir())
+        self.assertEqual(sorted(entry.name for entry in self.root.iterdir()),
+                         ['bin', 'build', self.registry.name])
+
     def test_the_storage_root_is_emptied_before_the_run(self):
         """A scenario that found an earlier run's file would be checking the wrong directory."""
         storage = self.root / 'storage'
@@ -454,6 +465,46 @@ class BinaryPathTests(unittest.TestCase):
         directory = campaign.binary_directory(pathlib.Path('repo'), 'release')
         expected = windows_toolchain.output_tree() if os.name == 'nt' else 'clang'
         self.assertEqual(directory.parts[-2:], (expected, 'release'))
+
+
+class CMakeTreeRunTests(unittest.TestCase):
+    """A campaign over a configured CMake tree, `--cmake <tree>`, runs the suites of the tree's runnable directory."""
+
+    def setUp(self):
+        self.root = pathlib.Path(tempfile.mkdtemp(prefix='an-fault-tree-'))
+        self.addCleanup(shutil.rmtree, self.root, True)
+        self.build = pathlib.Path(fixture.materialize(str(self.root)))
+        self.registry = self.root / 'fault_points.txt'
+        self.registry.write_text(REGISTRY, encoding='utf-8')
+        self.binaries = self.root / 'bin' / 'fixture' / 'release'
+        self.binaries.mkdir(parents=True)
+        original = campaign.binary_path
+        campaign.binary_path = lambda directory, config, suite=campaign.SUITE: directory / (suite + STAND_IN_SUFFIX)
+        self.addCleanup(setattr, campaign, 'binary_path', original)
+
+    def run_campaign(self, *extra):
+        stream = io.StringIO()
+        code = campaign.main(['--repo-root', str(self.root), '--registry', str(self.registry), '--cmake',
+                              str(self.build), '--storage-root', str(self.root / 'storage')] + list(extra), stream)
+        return code, stream.getvalue()
+
+    def test_the_trees_suite_is_run(self):
+        write_stand_in(self.binaries / (campaign.SUITE + STAND_IN_SUFFIX),
+                       [report('alloc.stream', 'allocation', 14), report('io.write', 'io', 5)], 0, 0)
+        code, output = self.run_campaign()
+        self.assertEqual(code, 0, output)
+
+    def test_a_suite_the_tree_has_not_built_is_named_in_its_runnable_directory(self):
+        code, output = self.run_campaign()
+        self.assertEqual(code, 2, output)
+        self.assertIn('is not built: %s' % self.binaries, output)
+
+    def test_a_directory_that_holds_no_configured_tree_is_refused(self):
+        stream = io.StringIO()
+        code = campaign.main(['--repo-root', str(self.root), '--registry', str(self.registry), '--cmake',
+                              str(self.root / 'nothing')], stream)
+        self.assertEqual(code, 2, stream.getvalue())
+        self.assertIn('configure', stream.getvalue())
 
 
 class RepositoryTests(unittest.TestCase):

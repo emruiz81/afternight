@@ -24,6 +24,9 @@ Usage:
     python build/scripts/tools/run_fault_campaign.py [--config release]
     python build/scripts/tools/run_fault_campaign.py --check
     python build/scripts/tools/run_fault_campaign.py --scenario alloc.stream
+    python build/scripts/tools/run_fault_campaign.py --cmake build/cmake/clang-cl-release
+
+`--cmake <tree>` runs the suites of a configured CMake tree's runnable directory, in its configuration.
 
 `--check` reads the registry and the sources and runs nothing, which is what the common check list
 wants. `--scenario` runs one scenario, which is what a person repairing one wants; a run of a subset
@@ -43,6 +46,7 @@ import sys
 import time
 from pathlib import Path
 
+import build_graph
 import windows_toolchain
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
@@ -325,10 +329,14 @@ def main(argv=None, stream=sys.stdout):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--repo-root', default=str(REPO_ROOT))
     parser.add_argument('--registry', default=str(REGISTRY))
-    parser.add_argument('--config', default='release', choices=('release', 'debug'))
+    parser.add_argument('--config', default=None, choices=('release', 'debug'),
+                        help='the configuration of the suites run (default: release, or the tree\'s with --cmake)')
+    parser.add_argument('--cmake', default=None,
+                        help='run a configured CMake tree, build/cmake/<preset>: its runnable directory\'s suites')
     parser.add_argument('--scenario', action='append', default=[],
                         help='run only this scenario; may be given more than once')
-    parser.add_argument('--storage-root', default=None)
+    parser.add_argument('--storage-root', default=None,
+                        help='the test-owned storage the suites write in (default: build/campaigns/fault-storage)')
     parser.add_argument('--timeout', type=int, default=900,
                         help='the wall-clock bound on the whole suite; a campaign that outlasts it has found '
                              'the deadlock it was looking for')
@@ -359,21 +367,33 @@ def main(argv=None, stream=sys.stdout):
     for scenario in scenarios:
         if scenario.suite not in suites:
             suites.append(scenario.suite)
-    directory = binary_directory(Path(args.repo_root), args.config)
-    executables = {suite: binary_path(directory, args.config, suite) for suite in suites}
+    tree = None
+    if args.cmake:
+        try:
+            tree = build_graph.cmake_runnable_tree(args.cmake, args.repo_root)
+        except build_graph.CMakeReplyError as error:
+            print(error, file=stream)
+            return 2
+        if args.config is not None and args.config != tree.config:
+            print('%s is a %s tree, and --config asks for %s' % (tree.label, tree.config, args.config), file=stream)
+            return 2
+    config = tree.config if tree is not None else (args.config or 'release')
+    directory = Path(tree.directory) if tree is not None else binary_directory(Path(args.repo_root), config)
+    executables = {suite: binary_path(directory, config, suite) for suite in suites}
     for suite, executable in executables.items():
         if not executable.is_file():
             print('%s is not built: %s' % (suite, executable), file=stream)
             return 2
 
     storage_root = (Path(args.storage_root) if args.storage_root
-                    else Path(args.repo_root) / 'obj' / 'fault-storage')
+                    else Path(args.repo_root) / 'build' / 'campaigns' / 'fault-storage')
     # A previous campaign's storage is removed rather than reused: a scenario that found a file an
     # earlier run left behind would be checking the wrong directory for residue.
     shutil.rmtree(storage_root, ignore_errors=True)
     storage_root.mkdir(parents=True, exist_ok=True)
 
-    print('campaign: %d scenario(s) in %d suite(s), %s' % (len(scenarios), len(suites), args.config), file=stream)
+    print('campaign: %d scenario(s) in %d suite(s), %s, from %s' % (len(scenarios), len(suites), config, directory),
+          file=stream)
     started = time.monotonic()
     outputs = []
     worst = 0

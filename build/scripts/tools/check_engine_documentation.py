@@ -7,7 +7,7 @@ published declaration - and everything behind it was left to review. Review is s
 whether a comment states the ownership, the numeric behaviour and the reason a less obvious design
 was chosen. But part of the standard every file of this engine is held to is a property a machine
 can read, and a property nobody reads is one nobody has broken yet, which from inside looks exactly
-like one that holds. So this reads five of them, and one more over the guides:
+like one that holds. So this reads five of them, and two more over the guides and the contributor's documents:
 
 1. **Every file says what it is for.** Each header, source and inline file of the engine, the two
    optional adapters and the opt-in device backend opens with a comment before its first line of
@@ -41,6 +41,10 @@ like one that holds. So this reads five of them, and one more over the guides:
    identifier must be spelled somewhere in the code of the tree. The guides index lists every guide.
    This is a floor against the commonest way prose goes stale - a renamed symbol or moved file - and
    says nothing about whether a sentence is still true.
+
+7. **A contributor's document names files that exist.** The root's documents and GitHub's templates and
+   instructions tell a contributor which script to run, in either platform's spelling. Every repository
+   file they name, in prose or in a command, must exist, but for what a build writes.
 
 What this cannot judge is most of the standard: whether a module comment explains the module,
 whether a function's documentation states what a caller needs, whether an algorithm names its
@@ -122,6 +126,11 @@ GUIDES_INDEX = GUIDES_DIR + '/README.md'
 EXTRA_GUIDES = ('docs/dev/PUBLIC_API_CONTRACT.md', 'build/doxygen/AfterNightEngine.mainpage.md',
                 'docs/dev/EXTENSION_PANEL_KINDS.md')
 
+# What a contributor is told to read and run, and the paths in it that a build writes rather than git holds.
+CONTRIBUTOR_DOCUMENTS = ('AGENTS.md', 'BUILD.md', 'CLAUDE.md', 'CONTRIBUTING.md', 'README.md', 'SECURITY.md')
+CONTRIBUTOR_TEMPLATES_DIR = '.github'
+GENERATED_PATHS = ('build/cmake/', 'build/campaigns/', 'build/raw-qualification/')
+
 TOOL_UNUSABLE = 2
 PROBLEMS_FOUND = 1
 CLEAN = 0
@@ -172,14 +181,20 @@ PATH_BASES = ('', 'src/AfterNightEngine/include/AfterNightEngine', 'src/AfterNig
               'src/AfterNightProcesses/processes/ImageIntegration', 'src/AfterNightShellCore',
               'src/AfterNightShellObservatory', 'src/AfterNightApp',
               'src/AfterNightExtensionHost', 'src/AfterNightExtensionRuntimeBackend',
-              'build/scripts/tools', 'build/scripts/msvc', 'build/scripts/linux', 'build/scripts',
-              'build/premake', 'build/doxygen', 'docs/dev', GUIDES_DIR,
+              'build/scripts/tools', 'build/scripts', 'build/doxygen', 'cmake', 'docs/dev', GUIDES_DIR,
+              # The docking framework's headers, by the paths its build publishes them under and a consumer includes.
+              'kddockwidgets/src/fwd_headers',
               )
 # Where the identifier universe is read from: every C++ source in the tree, since a guide names the
-# engine and its consumers alike, and the scripts that define the build switches a guide names.
+# engine and its consumers alike, and the tools whose switches a guide names.
 UNIVERSE_CODE_ROOTS = ('src',)
-UNIVERSE_SCRIPT_ROOTS = ('build/premake', 'build/scripts')
-UNIVERSE_SCRIPT_SUFFIXES = ('.py', '.bat', '.sh', '.lua', '.ps1', '.txt', '.cmake')
+UNIVERSE_SCRIPT_ROOTS = ('build/scripts',)
+UNIVERSE_SCRIPT_SUFFIXES = ('.py', '.ps1', '.cmd', '.txt', '.cmake')
+# The CMake build's definitions, whose functions, options and presets a guide names: its modules, every module's
+# CMakeLists.txt and the presets.
+UNIVERSE_CMAKE_ROOTS = ('cmake',)
+UNIVERSE_CMAKE_FILES = ('CMakeLists.txt', 'CMakePresets.json')
+CMAKE_DEFINITION = 'CMakeLists.txt'
 
 
 class Problem:
@@ -378,7 +393,7 @@ def guide_files(repo_root):
 
 
 def identifier_universe(repo_root):
-    """Every identifier spelled in the code of the tree's C++ sources and build scripts."""
+    """Every identifier spelled in the code of the tree's C++ sources, its build scripts and its CMake definitions."""
     names = set()
     for root in UNIVERSE_CODE_ROOTS:
         base = repo_root / root
@@ -387,6 +402,16 @@ def identifier_universe(repo_root):
         for path in base.rglob('*'):
             if path.suffix in SOURCE_SUFFIXES and path.is_file():
                 names.update(IDENTIFIER.findall(source_scan.strip_comments(read_text(path))))
+            elif path.name == CMAKE_DEFINITION and path.is_file():
+                names.update(IDENTIFIER.findall(read_text(path)))
+    for root in UNIVERSE_CMAKE_ROOTS:
+        base = repo_root / root
+        if base.is_dir():
+            for path in base.rglob('*.cmake'):
+                names.update(IDENTIFIER.findall(read_text(path)))
+    for name in UNIVERSE_CMAKE_FILES:
+        if (repo_root / name).is_file():
+            names.update(IDENTIFIER.findall(read_text(repo_root / name)))
     for root in UNIVERSE_SCRIPT_ROOTS:
         base = repo_root / root
         if not base.is_dir():
@@ -487,14 +512,38 @@ def _check_span(repo_root, relative, number, span, universe):
     return []
 
 
+# ---- Rule 7.
+
+def contributor_documents(repo_root):
+    """The root's documents and every Markdown file of GitHub's folder, as repository paths in order."""
+    found = [name for name in CONTRIBUTOR_DOCUMENTS if (repo_root / name).is_file()]
+    templates = repo_root / CONTRIBUTOR_TEMPLATES_DIR
+    if templates.is_dir():
+        found += [path.relative_to(repo_root).as_posix() for path in templates.rglob('*.md')]
+    return sorted(found)
+
+
+def check_contributor_documents(repo_root):
+    """Every repository file a contributor's document names that is not there, commands included."""
+    problems = []
+    for relative in contributor_documents(repo_root):
+        for number, line in enumerate(read_text(repo_root / relative).split('\n'), start=1):
+            for cited in CITED_PATH.findall(line.replace('\\', '/')):
+                if not cited.startswith(GENERATED_PATHS) and not cited_path_exists(repo_root, cited):
+                    problems.append(Problem(relative, number, 'contributor-path',
+                                            "'%s' names a file that does not exist" % cited))
+    return problems
+
+
 # ---- Everything.
 
 def check_lexical(repo_root):
-    """Rules 1, 3, 4, 5 and 6, which need nothing but a checkout."""
+    """Rules 1, 3, 4, 5, 6 and 7, which need nothing but a checkout."""
     components = component_files(repo_root)
     problems = check_module_comments(repo_root, components)
     problems += check_references_and_markers(repo_root, reference_files(repo_root), components)
     problems += check_guides(repo_root)
+    problems += check_contributor_documents(repo_root)
     return problems, components
 
 

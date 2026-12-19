@@ -32,6 +32,7 @@
 #include <optional>
 #include <stop_token>
 #include <string>
+#include <string_view>
 #include <thread>
 #include <vector>
 
@@ -246,6 +247,308 @@ TEST_F(RawCodecTest, IndependentBayerCodesBlackLevelsAndOrientation)
         std::memcpy(&value, result->frame.bytes().data() + 2u * i, 2u);
         ASSERT_EQ(value, i % 3900u) << i;
     }
+}
+
+// LibRaw takes a DNG's main image from the directory whose NewSubfileType is 0. A file that stores that tag as a
+// floating type had it read as a real number and converted to an integer whatever its range (CVE-2026-88387); the
+// repair reads the tag only as an integer and ignores a floating one. A float of 2 would otherwise mark the only
+// directory a reduced-resolution image, and the file would hold no RAW image at all.
+TEST_F(RawCodecTest, ANewSubfileTypeStoredAsAFloatIsIgnoredAndTheMainImageDecodes)
+{
+    const auto path = fixture();
+    const std::filesystem::path native(std::u8string(reinterpret_cast<const char8_t*>(path.data()), path.size()));
+    std::vector<char> bytes;
+    {
+        std::ifstream input(native, std::ios::binary);
+        bytes.assign(std::istreambuf_iterator<char>(input), std::istreambuf_iterator<char>());
+    }
+    // The directory's first entry, after the eight-byte header and the entry count, is NewSubfileType (254): its LONG 0
+    // becomes FLOAT 2.0, whose four bytes fit in the entry.
+    ASSERT_GT(bytes.size(), 22u);
+    ASSERT_EQ(static_cast<unsigned char>(bytes[10]), 0xFEu);
+    ASSERT_EQ(static_cast<unsigned char>(bytes[11]), 0x00u);
+    ASSERT_EQ(static_cast<unsigned char>(bytes[12]), 4u);
+    bytes[12] = 11;
+    const float two = 2.0f;
+    std::memcpy(bytes.data() + 18, &two, sizeof(two));
+    {
+        std::ofstream output(native, std::ios::binary | std::ios::trunc);
+        output.write(bytes.data(), static_cast<std::streamsize>(bytes.size()));
+    }
+    auto execution = an::ExecutionContext::create(engine, {});
+    auto result = an::decodeImage(engine, *execution, {.path = path});
+    ASSERT_TRUE(result.hasValue()) << an::errorCodeName(result.status().code());
+    EXPECT_EQ(result->frame.descriptor()->cfa().pattern(), an::CfaPattern::Rggb);
+    for (unsigned i = 0u; i < 64u * 48u; ++i)
+    {
+        std::uint16_t value;
+        std::memcpy(&value, result->frame.bytes().data() + 2u * i, 2u);
+        ASSERT_EQ(value, i % 3900u) << i;
+    }
+}
+
+/// A big-endian number of `bytes` bytes, as an ISO base media file stores one.
+std::string bigEndian(std::uint64_t value, unsigned bytes)
+{
+    std::string text(bytes, '\0');
+    for (unsigned i = 0u; i < bytes; ++i)
+        text[bytes - 1u - i] = static_cast<char>((value >> (8u * i)) & 0xFFu);
+    return text;
+}
+
+/// One box of an ISO base media file: its size, its four-character type, then its content.
+std::string isoBox(std::string_view type, std::string_view content)
+{
+    return bigEndian(8u + content.size(), 4u) + std::string(type) + std::string(content);
+}
+
+/// A CRX image header (CMP1) as LibRaw reads it: version 1.0, a frame of `width` by `height` in one tile, 14-bit
+/// samples in `planes` planes of the first CFA layout, no wavelet levels, and a header of `frameHeaderBytes` in front
+/// of each frame's data.
+std::string crxImageHeader(unsigned planes, std::uint32_t width, std::uint32_t height, std::uint32_t frameHeaderBytes)
+{
+    std::string header(64u, '\0');
+    header.replace(4u, 2u, bigEndian(0x100u, 2u));
+    header.replace(8u, 4u, bigEndian(width, 4u));
+    header.replace(12u, 4u, bigEndian(height, 4u));
+    header.replace(16u, 4u, bigEndian(width, 4u));
+    header.replace(20u, 4u, bigEndian(height, 4u));
+    header[24] = 14;
+    header[25] = static_cast<char>((planes & 0xFu) << 4u);
+    header.replace(28u, 4u, bigEndian(frameHeaderBytes, 4u));
+    return header;
+}
+
+/// One CRX frame: the header of its one tile, then of each of `planes` planes with its one subband, then
+/// `bandBytes` of coded data per plane. Every coded byte is set, so a Golomb code ends in every word.
+struct CrxFrame
+{
+    std::string bytes;
+    std::uint32_t headerBytes = 0u;
+};
+
+CrxFrame crxFrame(unsigned planes, std::uint32_t bandBytes)
+{
+    const std::uint64_t codedBytes = static_cast<std::uint64_t>(planes) * bandBytes;
+    std::string header =
+        bigEndian(0xFF01u, 2u) + bigEndian(8u, 2u) + bigEndian(codedBytes, 4u) + bigEndian(0u, 2u) + bigEndian(0u, 2u);
+    for (unsigned plane = 0u; plane < planes; ++plane)
+    {
+        header += bigEndian(0xFF02u, 2u) + bigEndian(8u, 2u) + bigEndian(bandBytes, 4u) +
+                  std::string(1u, static_cast<char>(plane << 4u)) + std::string(3u, '\0');
+        header += bigEndian(0xFF03u, 2u) + bigEndian(8u, 2u) + bigEndian(bandBytes, 4u) + bigEndian(0u, 4u);
+    }
+    const auto headerBytes = static_cast<std::uint32_t>(header.size());
+    return {header + std::string(static_cast<std::size_t>(codedBytes), '\xFF'), headerBytes};
+}
+
+/// What a synthetic CR3 holds: one RAW track of `samples` frames, each `frame`, whose sample entry carries the
+/// `imageHeaders` in order, and a sample-to-chunk table only when asked for.
+struct SyntheticCr3
+{
+    unsigned samples = 1u;
+    bool sampleToChunk = true;
+    std::vector<std::string> imageHeaders;
+    std::string frame;
+};
+
+/// An independent Canon CR3: the container's boxes as ISO/IEC 14496-12 spells them, the CRAW sample entry and its
+/// CMP1 image headers as LibRaw reads them. No codec under test writes it.
+std::string syntheticCr3(const SyntheticCr3& spec)
+{
+    std::string entry(82u, '\0');
+    std::string headers;
+    for (const auto& header : spec.imageHeaders)
+        headers += isoBox("CMP1", header);
+    const std::string craw = isoBox("CRAW", entry + headers);
+    const std::string stsd = isoBox("stsd", bigEndian(0u, 4u) + bigEndian(1u, 4u) + craw);
+    const auto frameBytes = static_cast<std::uint32_t>(spec.frame.size());
+    const std::string stsz =
+        isoBox("stsz", bigEndian(0u, 4u) + bigEndian(frameBytes, 4u) + bigEndian(spec.samples, 4u));
+    const std::string stsc = spec.sampleToChunk
+                                 ? isoBox("stsc", bigEndian(0u, 4u) + bigEndian(1u, 4u) + bigEndian(1u, 4u) +
+                                                      bigEndian(spec.samples, 4u) + bigEndian(1u, 4u))
+                                 : std::string();
+    const std::string ftyp = isoBox("ftyp", std::string("crx ") + bigEndian(1u, 4u) + "crx isom");
+    // The handler: version and flags, a predefined word, then the handler type a video track states.
+    const std::string hdlr = isoBox("hdlr", bigEndian(0u, 8u) + "vide" + std::string(13u, '\0'));
+    const auto moovFor = [&](std::uint64_t dataAt) {
+        const std::string co64 = isoBox("co64", bigEndian(0u, 4u) + bigEndian(1u, 4u) + bigEndian(dataAt, 8u));
+        const std::string stbl = isoBox("stbl", stsd + stsz + stsc + co64);
+        return isoBox("moov", isoBox("trak", isoBox("mdia", hdlr + isoBox("minf", stbl))));
+    };
+    // The chunk offset names the media data's content, which follows the movie box whose size it is part of.
+    const std::uint64_t dataAt = ftyp.size() + moovFor(0u).size() + 8u;
+    std::string data;
+    for (unsigned sample = 0u; sample < spec.samples; ++sample)
+        data += spec.frame;
+    return ftyp + moovFor(dataAt) + isoBox("mdat", data);
+}
+
+// A CR3 that records several frames is read frame by frame through its sample-to-chunk table. A file without that
+// table had its absent table dereferenced as soon as a frame after the first was asked for (CVE-2026-150718); the
+// repair refuses the frame, and so does this engine, with a status rather than a fault.
+TEST_F(RawCodecTest, ALaterFrameOfACr3WithoutASampleToChunkTableIsRefusedWithoutAFault)
+{
+    const auto frame = crxFrame(4u, 256u);
+    SyntheticCr3 spec;
+    spec.samples = 2u;
+    spec.sampleToChunk = false;
+    spec.imageHeaders = {crxImageHeader(4u, 64u, 48u, frame.headerBytes)};
+    spec.frame = frame.bytes;
+    const auto native = directory / "frames.cr3";
+    {
+        const std::string bytes = syntheticCr3(spec);
+        std::ofstream output(native, std::ios::binary);
+        output.write(bytes.data(), static_cast<std::streamsize>(bytes.size()));
+    }
+    const auto utf8 = native.u8string();
+    const std::string path(reinterpret_cast<const char*>(utf8.data()), utf8.size());
+    auto execution = an::ExecutionContext::create(engine, {});
+    auto result = an::decodeImage(engine, *execution, {.path = path, .imageIndex = 1u});
+    EXPECT_FALSE(result.hasValue());
+}
+
+// A CR3's image header was written into the track's record before it was checked. A second, invalid CMP1 in a sample
+// entry therefore replaced the first, valid one, while the track stayed marked RAW, and the frame was decoded with the
+// invalid header's size and plane count past the end of its image (CVE-2026-150694); the repair keeps a header only
+// once it is checked and decodes at most four planes. The invalid header here states twice the width and fifteen
+// planes, and the frame's own header describes fifteen, so only the repair reads the file as the valid header states.
+TEST_F(RawCodecTest, AnInvalidSecondImageHeaderOfACr3NeverReplacesTheValidOne)
+{
+    const auto frame = crxFrame(15u, 256u);
+    SyntheticCr3 spec;
+    spec.imageHeaders = {crxImageHeader(4u, 64u, 48u, frame.headerBytes),
+                         crxImageHeader(15u, 128u, 48u, frame.headerBytes)};
+    spec.frame = frame.bytes;
+    const auto native = directory / "headers.cr3";
+    {
+        const std::string bytes = syntheticCr3(spec);
+        std::ofstream output(native, std::ios::binary);
+        output.write(bytes.data(), static_cast<std::streamsize>(bytes.size()));
+    }
+    const auto utf8 = native.u8string();
+    const std::string path(reinterpret_cast<const char*>(utf8.data()), utf8.size());
+    auto execution = an::ExecutionContext::create(engine, {});
+    auto probe = an::probeImage(engine, *execution, {.path = path});
+    ASSERT_TRUE(probe.hasValue()) << an::errorCodeName(probe.status().code());
+    EXPECT_EQ(probe->descriptor.extent().width(), 64u);
+    EXPECT_EQ(probe->descriptor.extent().height(), 48u);
+    // The frame decodes as four planes or is refused; either way nothing is written past the image.
+    auto result = an::decodeImage(engine, *execution, {.path = path});
+    if (result.hasValue())
+        EXPECT_EQ(result->frame.descriptor()->extent().width(), 64u);
+}
+
+/// A lossless JPEG tile of `width` by `height` YCbCr pixels, luma sampled twice across as a Sony camera stores it:
+/// the markers as ITU-T T.81 spells them, a DC table per component of one one-bit code whose symbol is
+/// `lumaSymbol` for luma and 0 for chroma, and `codedBytes` of zero bits after the scan header.
+std::string losslessJpegTile(unsigned width, unsigned height, std::uint8_t lumaSymbol, unsigned codedBytes)
+{
+    const auto table = [](unsigned index, std::uint8_t symbol) {
+        std::string spec(1u, static_cast<char>(index));
+        spec += '\x01';
+        spec += std::string(15u, '\0');
+        spec += static_cast<char>(symbol);
+        return spec;
+    };
+    const std::string tables = table(0u, lumaSymbol) + table(1u, 0u) + table(2u, 0u);
+    std::string jpeg("\xFF\xD8", 2u);
+    jpeg += std::string("\xFF\xC4", 2u) + bigEndian(2u + tables.size(), 2u) + tables;
+    jpeg += std::string("\xFF\xC3", 2u) + bigEndian(17u, 2u) + '\x0E' + bigEndian(height, 2u) + bigEndian(width, 2u) +
+            '\x03' + std::string("\x01\x21\x00\x02\x11\x00\x03\x11\x00", 9u);
+    jpeg += std::string("\xFF\xDA", 2u) + bigEndian(12u, 2u) + '\x03' + std::string("\x01\x00\x02\x10\x03\x20", 6u) +
+            std::string("\x01\x00\x00", 3u);
+    jpeg += std::string(codedBytes, '\0');
+    jpeg += std::string("\xFF\xD9", 2u);
+    return jpeg;
+}
+
+/// An independent little-endian TIFF as a Sony camera writes its YCbCr RAW: two tiles of lossless JPEG, old-style
+/// JPEG compression, YCbCr photometric interpretation and three 14-bit samples. No codec under test writes it.
+std::string sonyYcbcrRaw(const std::string& tile, unsigned tileWidth, unsigned tileHeight)
+{
+    const auto le = [](std::uint32_t value, unsigned bytes) {
+        std::string text(bytes, '\0');
+        for (unsigned i = 0u; i < bytes; ++i)
+            text[i] = static_cast<char>((value >> (8u * i)) & 0xFFu);
+        return text;
+    };
+    struct Entry
+    {
+        std::uint16_t key;
+        std::uint16_t type;
+        std::uint32_t count;
+        std::string value;
+    };
+    const std::vector<Entry> entries{{254, 4, 1, le(0u, 4u)},
+                                     {256, 4, 1, le(2u * tileWidth, 4u)},
+                                     {257, 4, 1, le(tileHeight, 4u)},
+                                     {258, 3, 3, le(14u, 2u) + le(14u, 2u) + le(14u, 2u)},
+                                     {259, 3, 1, le(6u, 2u)},
+                                     {262, 3, 1, le(6u, 2u)},
+                                     {271, 2, 5, std::string("SONY\0", 5u)},
+                                     {272, 2, 10, std::string("ILCE-7RM5\0", 10u)},
+                                     {277, 3, 1, le(3u, 2u)},
+                                     {322, 4, 1, le(tileWidth, 4u)},
+                                     {323, 4, 1, le(tileHeight, 4u)},
+                                     {324, 4, 2, std::string()},
+                                     {325, 4, 2, std::string()}};
+    const std::uint32_t directoryBytes = 2u + static_cast<std::uint32_t>(entries.size()) * 12u + 4u;
+    const std::uint32_t extraAt = 8u + directoryBytes;
+    // What does not fit an entry follows the directory: the samples' widths, the make, the model, then the two tile
+    // tables, then the tiles.
+    std::string extra;
+    std::string directory = le(static_cast<std::uint32_t>(entries.size()), 2u);
+    std::uint32_t offsetsAt = 0u;
+    std::uint32_t lengthsAt = 0u;
+    for (const auto& entry : entries)
+    {
+        directory += le(entry.key, 2u) + le(entry.type, 2u) + le(entry.count, 4u);
+        if (entry.key == 324u || entry.key == 325u)
+        {
+            (entry.key == 324u ? offsetsAt : lengthsAt) = extraAt + static_cast<std::uint32_t>(extra.size());
+            directory += le(extraAt + static_cast<std::uint32_t>(extra.size()), 4u);
+            extra += std::string(8u, '\0');
+        }
+        else if (entry.value.size() <= 4u)
+            directory += entry.value + std::string(4u - entry.value.size(), '\0');
+        else
+        {
+            directory += le(extraAt + static_cast<std::uint32_t>(extra.size()), 4u);
+            extra += entry.value + std::string(entry.value.size() % 2u, '\0');
+        }
+    }
+    directory += le(0u, 4u);
+    const std::uint32_t tilesAt = extraAt + static_cast<std::uint32_t>(extra.size());
+    const auto tileBytes = static_cast<std::uint32_t>(tile.size());
+    extra.replace(offsetsAt - extraAt, 8u, le(tilesAt, 4u) + le(tilesAt + tileBytes, 4u));
+    extra.replace(lengthsAt - extraAt, 8u, le(tileBytes, 4u) + le(tileBytes, 4u));
+    return std::string("II\x2A\x00\x08\x00\x00\x00", 8u) + directory + extra + tile + tile;
+}
+
+// A Sony YCbCr RAW codes each pixel's difference with a lossless JPEG DC table, whose symbols are difference
+// categories of at most 16 bits. A table whose symbol said 40 had its code used as a count of bits the reader could
+// not hold, and the next code was looked up past the end of the table (CVE-2026-135167); the repair masks every
+// lookup into the table. The file reaches that decoder and is read to its end. The read the repair removes lands in
+// LibRaw's own heap, which no build of this suite instruments, so this case holds the path rather than the read.
+TEST_F(RawCodecTest, ASonyYcbcrTileWhoseDcSymbolsAreNoDifferenceCategoriesIsReadInsideItsTable)
+{
+    const auto native = directory / "ycbcr.arw";
+    {
+        const std::string bytes = sonyYcbcrRaw(losslessJpegTile(24u, 24u, 40u, 512u), 24u, 24u);
+        std::ofstream output(native, std::ios::binary);
+        output.write(bytes.data(), static_cast<std::streamsize>(bytes.size()));
+    }
+    const auto utf8 = native.u8string();
+    const std::string path(reinterpret_cast<const char*>(utf8.data()), utf8.size());
+    auto execution = an::ExecutionContext::create(engine, {});
+    auto probe = an::probeImage(engine, *execution, {.path = path});
+    ASSERT_TRUE(probe.hasValue()) << an::errorCodeName(probe.status().code());
+    EXPECT_EQ(probe->descriptor.extent().width(), 48u);
+    auto result = an::decodeImage(engine, *execution, {.path = path});
+    ASSERT_TRUE(result.hasValue()) << an::errorCodeName(result.status().code());
+    EXPECT_EQ(result->frame.descriptor()->extent().width(), 48u);
 }
 
 // A camera file's Exif reaches the decoded image as cards of the camera RAW namespace, as a raster container's does,

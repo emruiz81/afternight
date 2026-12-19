@@ -1,0 +1,413 @@
+{
+  "version": 9,
+  "cmakeMinimumRequired": { "major": 4, "minor": 3, "patch": 0 },
+  "configurePresets": [
+    {
+      "name": "base",
+      "hidden": true,
+      "generator": "Ninja",
+      "binaryDir": "${sourceDir}/build/cmake/${presetName}",
+      "cacheVariables": {
+        "CMAKE_EXPORT_COMPILE_COMMANDS": "ON",
+        "CMAKE_USER_MAKE_RULES_OVERRIDE": "${sourceDir}/cmake/AfterNightFlagsInit.cmake",
+        "CMAKE_C_COMPILER_LAUNCHER": "$env{AFTERNIGHT_COMPILER_LAUNCHER}",
+        "CMAKE_CXX_COMPILER_LAUNCHER": "$env{AFTERNIGHT_COMPILER_LAUNCHER}"
+      }
+    },
+    {
+      "name": "windows",
+      "hidden": true,
+      "inherits": "base",
+      "condition": { "type": "equals", "lhs": "${hostSystemName}", "rhs": "Windows" },
+      "architecture": { "value": "x64", "strategy": "external" },
+      "toolset": { "value": "host=x64", "strategy": "external" },
+      "cacheVariables": { "AN_VCPKG_TRIPLET": "x64-windows" }
+    },
+    {
+      "name": "linux",
+      "hidden": true,
+      "inherits": "base",
+      "condition": { "type": "equals", "lhs": "${hostSystemName}", "rhs": "Linux" },
+      "cacheVariables": {
+        "AN_VCPKG_TRIPLET": "x64-linux",
+        "CMAKE_C_COMPILER": "clang",
+        "CMAKE_CXX_COMPILER": "clang++",
+        "AN_RUNNABLE_TAG": "clang"
+      }
+    },
+    {
+      "name": "clang-cl",
+      "hidden": true,
+      "description": "The shipping Windows compiler, with Visual Studio's LLVM linker and librarian.",
+      "cacheVariables": {
+        "CMAKE_C_COMPILER": "clang-cl",
+        "CMAKE_CXX_COMPILER": "clang-cl",
+        "CMAKE_LINKER": "lld-link",
+        "CMAKE_AR": "llvm-lib",
+        "AN_RUNNABLE_TAG": "clang-cl"
+      }
+    },
+    {
+      "name": "msvc",
+      "hidden": true,
+      "description": "The Microsoft compiler, kept buildable beside clang-cl.",
+      "cacheVariables": {
+        "CMAKE_C_COMPILER": "cl",
+        "CMAKE_CXX_COMPILER": "cl",
+        "AN_RUNNABLE_TAG": "msvc"
+      }
+    },
+    {
+      "name": "clang-cl-release",
+      "displayName": "clang-cl, Release",
+      "inherits": [ "windows", "clang-cl" ],
+      "cacheVariables": { "CMAKE_BUILD_TYPE": "Release" }
+    },
+    {
+      "name": "clang-cl-debug",
+      "displayName": "clang-cl, Debug",
+      "inherits": [ "windows", "clang-cl" ],
+      "cacheVariables": { "CMAKE_BUILD_TYPE": "Debug" }
+    },
+    {
+      "name": "msvc-release",
+      "displayName": "Microsoft compiler, Release",
+      "inherits": [ "windows", "msvc" ],
+      "cacheVariables": { "CMAKE_BUILD_TYPE": "Release" }
+    },
+    {
+      "name": "msvc-debug",
+      "displayName": "Microsoft compiler, Debug",
+      "inherits": [ "windows", "msvc" ],
+      "cacheVariables": { "CMAKE_BUILD_TYPE": "Debug" }
+    },
+    {
+      "name": "msvc-asan",
+      "displayName": "Microsoft compiler, Release, address sanitizer",
+      "description": "Every first-party target instrumented with the Microsoft compiler's address sanitizer, the Windows rows of the sanitizer matrix; its suites are run by build/scripts/tools/run_sanitizer_campaign.py --cmake build/cmake/msvc-asan.",
+      "inherits": [ "windows", "msvc" ],
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release",
+        "AFTERNIGHT_SANITIZE": "address",
+        "AN_RUNNABLE_TAG": "msvc-asan"
+      }
+    },
+    {
+      "name": "linux-release",
+      "displayName": "Clang on Linux, Release",
+      "inherits": "linux",
+      "cacheVariables": { "CMAKE_BUILD_TYPE": "Release" }
+    },
+    {
+      "name": "linux-debug",
+      "displayName": "Clang on Linux, Debug",
+      "inherits": "linux",
+      "cacheVariables": { "CMAKE_BUILD_TYPE": "Debug" }
+    },
+    {
+      "name": "linux-asan",
+      "displayName": "Clang on Linux, Release, address and undefined-behaviour sanitizers",
+      "description": "Every first-party target instrumented with the address and undefined-behaviour sanitizers; its suites are run by build/scripts/tools/run_sanitizer_campaign.py --cmake build/cmake/linux-asan.",
+      "inherits": "linux",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release",
+        "AFTERNIGHT_SANITIZE": "address",
+        "AN_RUNNABLE_TAG": "clang-asan"
+      }
+    },
+    {
+      "name": "linux-tsan",
+      "displayName": "Clang on Linux, Release, ThreadSanitizer",
+      "description": "Every first-party target instrumented with ThreadSanitizer, beside the oneTBB build/scripts/tools/bootstrap.py --tsan-onetbb instruments into build/tsan-onetbb; its suites are run by build/scripts/tools/run_sanitizer_campaign.py --cmake build/cmake/linux-tsan.",
+      "inherits": "linux",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release",
+        "AFTERNIGHT_SANITIZE": "thread",
+        "AN_TSAN_ONETBB_DIR": "${sourceDir}/build/tsan-onetbb",
+        "AN_RUNNABLE_TAG": "clang-tsan"
+      }
+    },
+    {
+      "name": "ci-windows",
+      "displayName": "Continuous integration, clang-cl, Release",
+      "description": "clang-cl-release on a hosted runner: the release-only triplet, and sccache in front of the compiler.",
+      "inherits": "clang-cl-release",
+      "cacheVariables": {
+        "AN_VCPKG_TRIPLET": "x64-windows-release",
+        "CMAKE_C_COMPILER_LAUNCHER": "sccache",
+        "CMAKE_CXX_COMPILER_LAUNCHER": "sccache"
+      }
+    },
+    {
+      "name": "ci-msvc",
+      "displayName": "Continuous integration, Microsoft compiler, Release",
+      "description": "msvc-release on a hosted runner, which builds the optional toolchain's whole tree and runs the engine's suites: the release-only triplet, and sccache in front of the compiler.",
+      "inherits": "msvc-release",
+      "cacheVariables": {
+        "AN_VCPKG_TRIPLET": "x64-windows-release",
+        "CMAKE_C_COMPILER_LAUNCHER": "sccache",
+        "CMAKE_CXX_COMPILER_LAUNCHER": "sccache"
+      }
+    },
+    {
+      "name": "ci-linux",
+      "displayName": "Continuous integration, Clang on Linux, Release",
+      "description": "linux-release on a hosted runner: the release-only triplet, and ccache in front of the compiler.",
+      "inherits": "linux-release",
+      "cacheVariables": {
+        "AN_VCPKG_TRIPLET": "x64-linux-release",
+        "CMAKE_C_COMPILER_LAUNCHER": "ccache",
+        "CMAKE_CXX_COMPILER_LAUNCHER": "ccache"
+      }
+    },
+    {
+      "name": "linux-fuzz",
+      "displayName": "Clang on Linux, Release, libFuzzer",
+      "description": "Every library and suite counting coverage for libFuzzer under the address and undefined-behaviour sanitizers, and the fuzz targets linked with libFuzzer; they are run by build/scripts/tools/run_fuzz_campaign.py --libfuzzer --cmake build/cmake/linux-fuzz.",
+      "inherits": "linux",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release",
+        "AFTERNIGHT_FUZZ": "ON",
+        "AN_RUNNABLE_TAG": "clang-fuzz"
+      }
+    }
+  ],
+  "buildPresets": [
+    { "name": "clang-cl-release", "configurePreset": "clang-cl-release" },
+    { "name": "clang-cl-release-engine", "configurePreset": "clang-cl-release", "targets": [ "runtime-engine" ] },
+    { "name": "clang-cl-release-installers", "configurePreset": "clang-cl-release", "targets": [ "installers" ] },
+    { "name": "clang-cl-debug", "configurePreset": "clang-cl-debug" },
+    { "name": "clang-cl-debug-engine", "configurePreset": "clang-cl-debug", "targets": [ "runtime-engine" ] },
+    { "name": "msvc-release", "configurePreset": "msvc-release" },
+    { "name": "msvc-release-engine", "configurePreset": "msvc-release", "targets": [ "runtime-engine" ] },
+    { "name": "msvc-debug", "configurePreset": "msvc-debug" },
+    { "name": "msvc-debug-engine", "configurePreset": "msvc-debug", "targets": [ "runtime-engine" ] },
+    { "name": "msvc-asan", "configurePreset": "msvc-asan" },
+    { "name": "msvc-asan-engine", "configurePreset": "msvc-asan", "targets": [ "runtime-engine" ] },
+    { "name": "linux-release", "configurePreset": "linux-release" },
+    { "name": "linux-release-engine", "configurePreset": "linux-release", "targets": [ "runtime-engine" ] },
+    { "name": "linux-release-installers", "configurePreset": "linux-release", "targets": [ "installers" ] },
+    { "name": "linux-debug", "configurePreset": "linux-debug" },
+    { "name": "linux-debug-engine", "configurePreset": "linux-debug", "targets": [ "runtime-engine" ] },
+    { "name": "linux-asan", "configurePreset": "linux-asan" },
+    { "name": "linux-asan-engine", "configurePreset": "linux-asan", "targets": [ "runtime-engine" ] },
+    { "name": "linux-tsan", "configurePreset": "linux-tsan" },
+    { "name": "linux-tsan-engine", "configurePreset": "linux-tsan", "targets": [ "runtime-engine" ] },
+    { "name": "linux-fuzz", "configurePreset": "linux-fuzz" },
+    { "name": "linux-fuzz-engine", "configurePreset": "linux-fuzz", "targets": [ "runtime-engine" ] },
+    { "name": "ci-windows", "configurePreset": "ci-windows" },
+    { "name": "ci-windows-installers", "configurePreset": "ci-windows", "targets": [ "installers" ] },
+    { "name": "ci-msvc", "configurePreset": "ci-msvc" },
+    { "name": "ci-linux", "configurePreset": "ci-linux" },
+    { "name": "ci-linux-installers", "configurePreset": "ci-linux", "targets": [ "installers" ] }
+  ],
+  "testPresets": [
+    {
+      "name": "run",
+      "hidden": true,
+      "output": { "outputOnFailure": true },
+      "execution": { "jobs": 4, "noTestsAction": "error" }
+    },
+    {
+      "name": "base",
+      "hidden": true,
+      "inherits": "run",
+      "filter": { "exclude": { "label": "^(checks|tools|format)$" } }
+    },
+    { "name": "clang-cl-release", "inherits": "base", "configurePreset": "clang-cl-release" },
+    { "name": "clang-cl-release-engine", "inherits": "base", "configurePreset": "clang-cl-release", "filter": { "include": { "label": "^engine$" } } },
+    { "name": "clang-cl-release-product", "inherits": "base", "configurePreset": "clang-cl-release", "filter": { "include": { "label": "^product$" } } },
+    { "name": "clang-cl-release-quick", "inherits": "run", "configurePreset": "clang-cl-release", "filter": { "exclude": { "label": "^(checks|tools|slow|format)$" } } },
+    { "name": "clang-cl-release-checks", "inherits": "run", "configurePreset": "clang-cl-release", "filter": { "include": { "label": "^checks$" } } },
+    { "name": "clang-cl-release-tools", "inherits": "run", "configurePreset": "clang-cl-release", "filter": { "include": { "label": "^tools$" } } },
+    {
+      "name": "clang-cl-release-native-look",
+      "description": "The cases that hold that text fits, which skip under the suites' own platform, whose box font is no font a person sees, run under the native one: every suite filtered to them, one at a time, as their windows are shown on the desktop.",
+      "inherits": "base",
+      "configurePreset": "clang-cl-release",
+      "execution": { "jobs": 1 },
+      "environment": {
+        "QT_QPA_PLATFORM": "windows",
+        "GTEST_FILTER": "WindowLook.*:PageLayout.*:ProcessPageLayout.*:SmallWindow.*:EveryReadoutCardOpen.*:DisplaySizes.*:Scaling.*:FullPages.*:*.NoControlIsClipped"
+      }
+    },
+    { "name": "clang-cl-debug", "inherits": "base", "configurePreset": "clang-cl-debug" },
+    { "name": "clang-cl-debug-engine", "inherits": "base", "configurePreset": "clang-cl-debug", "filter": { "include": { "label": "^engine$" } } },
+    { "name": "clang-cl-debug-product", "inherits": "base", "configurePreset": "clang-cl-debug", "filter": { "include": { "label": "^product$" } } },
+    { "name": "clang-cl-debug-quick", "inherits": "run", "configurePreset": "clang-cl-debug", "filter": { "exclude": { "label": "^(checks|tools|slow|format)$" } } },
+    { "name": "clang-cl-debug-checks", "inherits": "run", "configurePreset": "clang-cl-debug", "filter": { "include": { "label": "^checks$" } } },
+    { "name": "clang-cl-debug-tools", "inherits": "run", "configurePreset": "clang-cl-debug", "filter": { "include": { "label": "^tools$" } } },
+    { "name": "msvc-release", "inherits": "base", "configurePreset": "msvc-release" },
+    { "name": "msvc-release-engine", "inherits": "base", "configurePreset": "msvc-release", "filter": { "include": { "label": "^engine$" } } },
+    { "name": "msvc-release-product", "inherits": "base", "configurePreset": "msvc-release", "filter": { "include": { "label": "^product$" } } },
+    { "name": "msvc-release-quick", "inherits": "run", "configurePreset": "msvc-release", "filter": { "exclude": { "label": "^(checks|tools|slow|format)$" } } },
+    { "name": "msvc-release-checks", "inherits": "run", "configurePreset": "msvc-release", "filter": { "include": { "label": "^checks$" } } },
+    { "name": "msvc-release-tools", "inherits": "run", "configurePreset": "msvc-release", "filter": { "include": { "label": "^tools$" } } },
+    { "name": "msvc-debug", "inherits": "base", "configurePreset": "msvc-debug" },
+    { "name": "msvc-debug-engine", "inherits": "base", "configurePreset": "msvc-debug", "filter": { "include": { "label": "^engine$" } } },
+    { "name": "msvc-debug-product", "inherits": "base", "configurePreset": "msvc-debug", "filter": { "include": { "label": "^product$" } } },
+    { "name": "msvc-debug-quick", "inherits": "run", "configurePreset": "msvc-debug", "filter": { "exclude": { "label": "^(checks|tools|slow|format)$" } } },
+    { "name": "msvc-debug-checks", "inherits": "run", "configurePreset": "msvc-debug", "filter": { "include": { "label": "^checks$" } } },
+    { "name": "msvc-debug-tools", "inherits": "run", "configurePreset": "msvc-debug", "filter": { "include": { "label": "^tools$" } } },
+    { "name": "msvc-asan-checks", "inherits": "run", "configurePreset": "msvc-asan", "filter": { "include": { "label": "^checks$" } } },
+    { "name": "linux-release", "inherits": "base", "configurePreset": "linux-release" },
+    { "name": "linux-release-engine", "inherits": "base", "configurePreset": "linux-release", "filter": { "include": { "label": "^engine$" } } },
+    { "name": "linux-release-product", "inherits": "base", "configurePreset": "linux-release", "filter": { "include": { "label": "^product$" } } },
+    { "name": "linux-release-quick", "inherits": "run", "configurePreset": "linux-release", "filter": { "exclude": { "label": "^(checks|tools|slow|format)$" } } },
+    { "name": "linux-release-checks", "inherits": "run", "configurePreset": "linux-release", "filter": { "include": { "label": "^checks$" } } },
+    { "name": "linux-release-tools", "inherits": "run", "configurePreset": "linux-release", "filter": { "include": { "label": "^tools$" } } },
+    {
+      "name": "linux-release-handshake",
+      "description": "The full extension host's two start-up measurements, spawn to handshake and a bundled extension's cold start to a ready session, each printed with its samples.",
+      "inherits": "run",
+      "configurePreset": "linux-release",
+      "output": { "verbosity": "verbose" },
+      "filter": { "include": { "name": "^Test_ProcessFramework$" } },
+      "environment": {
+        "QT_QPA_PLATFORM": "offscreen",
+        "GTEST_FILTER": "ExtensionHostManagerTest.PreliminarySpawnToHandshakeBaseline:ExtensionHostManagerTest.PreliminaryEndToEndColdStartBaseline"
+      }
+    },
+    { "name": "linux-debug", "inherits": "base", "configurePreset": "linux-debug" },
+    { "name": "linux-debug-engine", "inherits": "base", "configurePreset": "linux-debug", "filter": { "include": { "label": "^engine$" } } },
+    { "name": "linux-debug-product", "inherits": "base", "configurePreset": "linux-debug", "filter": { "include": { "label": "^product$" } } },
+    { "name": "linux-debug-quick", "inherits": "run", "configurePreset": "linux-debug", "filter": { "exclude": { "label": "^(checks|tools|slow|format)$" } } },
+    { "name": "linux-debug-checks", "inherits": "run", "configurePreset": "linux-debug", "filter": { "include": { "label": "^checks$" } } },
+    { "name": "linux-debug-tools", "inherits": "run", "configurePreset": "linux-debug", "filter": { "include": { "label": "^tools$" } } },
+    { "name": "linux-asan-checks", "inherits": "run", "configurePreset": "linux-asan", "filter": { "include": { "label": "^checks$" } } },
+    { "name": "linux-tsan-checks", "inherits": "run", "configurePreset": "linux-tsan", "filter": { "include": { "label": "^checks$" } } },
+    { "name": "linux-fuzz-checks", "inherits": "run", "configurePreset": "linux-fuzz", "filter": { "include": { "label": "^checks$" } } },
+    {
+      "name": "ci",
+      "hidden": true,
+      "description": "A hosted runner's suites: two at once, as its four processors and every suite's own thread pool allow, and a JUnit report beside the tree.",
+      "inherits": "run",
+      "output": { "outputOnFailure": true, "outputJUnitFile": "ctest-junit.xml" },
+      "execution": { "jobs": 2, "noTestsAction": "error" }
+    },
+    { "name": "ci-windows", "inherits": "ci", "configurePreset": "ci-windows", "filter": { "include": { "label": "^(product|engine)$" } } },
+    { "name": "ci-windows-checks", "inherits": "run", "configurePreset": "ci-windows", "filter": { "include": { "label": "^checks$" } } },
+    { "name": "ci-windows-tools", "inherits": "run", "configurePreset": "ci-windows", "filter": { "include": { "label": "^tools$" } } },
+    { "name": "ci-msvc-engine", "inherits": "ci", "configurePreset": "ci-msvc", "filter": { "include": { "label": "^engine$" } } },
+    { "name": "ci-linux", "inherits": "ci", "configurePreset": "ci-linux", "filter": { "include": { "label": "^(product|engine)$" } } },
+    { "name": "ci-linux-checks", "inherits": "run", "configurePreset": "ci-linux", "filter": { "include": { "label": "^checks$" } } },
+    { "name": "ci-linux-tools", "inherits": "run", "configurePreset": "ci-linux", "filter": { "include": { "label": "^tools$" } } }
+  ],
+  "workflowPresets": [
+    {
+      "name": "clang-cl-release",
+      "steps": [
+        { "type": "configure", "name": "clang-cl-release" },
+        { "type": "build", "name": "clang-cl-release" },
+        { "type": "test", "name": "clang-cl-release" }
+      ]
+    },
+    {
+      "name": "clang-cl-debug",
+      "steps": [
+        { "type": "configure", "name": "clang-cl-debug" },
+        { "type": "build", "name": "clang-cl-debug" },
+        { "type": "test", "name": "clang-cl-debug" }
+      ]
+    },
+    {
+      "name": "msvc-release",
+      "steps": [
+        { "type": "configure", "name": "msvc-release" },
+        { "type": "build", "name": "msvc-release" },
+        { "type": "test", "name": "msvc-release" }
+      ]
+    },
+    {
+      "name": "linux-release",
+      "steps": [
+        { "type": "configure", "name": "linux-release" },
+        { "type": "build", "name": "linux-release" },
+        { "type": "test", "name": "linux-release" }
+      ]
+    },
+    {
+      "name": "linux-debug",
+      "steps": [
+        { "type": "configure", "name": "linux-debug" },
+        { "type": "build", "name": "linux-debug" },
+        { "type": "test", "name": "linux-debug" }
+      ]
+    },
+    {
+      "name": "engine-clang-cl-release",
+      "steps": [
+        { "type": "configure", "name": "clang-cl-release" },
+        { "type": "build", "name": "clang-cl-release-engine" },
+        { "type": "test", "name": "clang-cl-release-engine" }
+      ]
+    },
+    {
+      "name": "engine-msvc-release",
+      "steps": [
+        { "type": "configure", "name": "msvc-release" },
+        { "type": "build", "name": "msvc-release-engine" },
+        { "type": "test", "name": "msvc-release-engine" }
+      ]
+    },
+    {
+      "name": "engine-linux-release",
+      "steps": [
+        { "type": "configure", "name": "linux-release" },
+        { "type": "build", "name": "linux-release-engine" },
+        { "type": "test", "name": "linux-release-engine" }
+      ]
+    },
+    {
+      "name": "clang-cl-release-installers",
+      "description": "The Windows installers, for one account and for every account, made from a tree that was built and passed its suites.",
+      "steps": [
+        { "type": "configure", "name": "clang-cl-release" },
+        { "type": "build", "name": "clang-cl-release" },
+        { "type": "test", "name": "clang-cl-release" },
+        { "type": "build", "name": "clang-cl-release-installers" }
+      ]
+    },
+    {
+      "name": "linux-release-installers",
+      "description": "The AppImage, made from a tree that was built and passed its suites.",
+      "steps": [
+        { "type": "configure", "name": "linux-release" },
+        { "type": "build", "name": "linux-release" },
+        { "type": "test", "name": "linux-release" },
+        { "type": "build", "name": "linux-release-installers" }
+      ]
+    },
+    {
+      "name": "ci-windows",
+      "description": "What continuous integration runs on Windows: the tree, every suite, the checks and the tools' tests.",
+      "steps": [
+        { "type": "configure", "name": "ci-windows" },
+        { "type": "build", "name": "ci-windows" },
+        { "type": "test", "name": "ci-windows" },
+        { "type": "test", "name": "ci-windows-checks" },
+        { "type": "test", "name": "ci-windows-tools" }
+      ]
+    },
+    {
+      "name": "ci-msvc",
+      "description": "The Microsoft compiler's whole tree, and the engine's suites, as continuous integration keeps the optional toolchain buildable.",
+      "steps": [
+        { "type": "configure", "name": "ci-msvc" },
+        { "type": "build", "name": "ci-msvc" },
+        { "type": "test", "name": "ci-msvc-engine" }
+      ]
+    },
+    {
+      "name": "ci-linux",
+      "description": "What continuous integration runs on Linux: the tree, every suite, the checks and the tools' tests.",
+      "steps": [
+        { "type": "configure", "name": "ci-linux" },
+        { "type": "build", "name": "ci-linux" },
+        { "type": "test", "name": "ci-linux" },
+        { "type": "test", "name": "ci-linux-checks" },
+        { "type": "test", "name": "ci-linux-tools" }
+      ]
+    }
+  ]
+}

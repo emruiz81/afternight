@@ -910,26 +910,25 @@ TEST(SourceGuards, NoClassicProfileIsLeft)
 }
 
 // The filter interpreter the product no longer runs left whole: its library, the adapter that put it behind the
-// engine's vocabulary, their suite, the third-party workspace that built the library and the switch that left it out.
+// engine's vocabulary, their suite and the switch that left it out.
 // No file under `src`, `build` or `installer` holds a name a build of it needed - the library's target, an identifier
 // of its C or C++ interface, its include folder, a class or the export macro of the adapter, the switch or the macro
 // the adapter was compiled with - and nothing the build, the checkers, the registers or the installers read names the
 // library at all. Its name in prose, with its apostrophe, credits the filter Local Contrast Enhancement derives from,
 // in that process's sources and the About dialog, and is not one of the names. Not read: the table of retired targets
 // and its test, which name the library, the adapter and the suite so that a host that built them removes what they
-// left; a generated project tree, which the definitions write; the folder the Linux packager stages the AppImage in,
-// which holds the product as built and its guide, whose pages give the credit; and this file, which holds the
-// patterns.
+// left; a configured tree, which a configure writes; what the campaigns write; the folder the Linux packager stages the
+// AppImage in, which holds the product as built and its guide, whose pages give the credit; and this file, which holds
+// the patterns.
 TEST(SourceGuards, NoBuildNameOfTheRetiredInterpreterIsLeft)
 {
     const QString root = repositoryRoot();
     ASSERT_FALSE(root.isEmpty());
     const QDir rootFolder(root);
 
-    for (const QString& gone :
-         {QStringLiteral("src/AfterNightEngineGmicAdapter"),
-          QStringLiteral("src/AfterNightTests/Test_EngineGmicAdapter"), QStringLiteral("3rdparty/src/gmic"),
-          QStringLiteral("scripts/arto_huotari.gmic"), QStringLiteral("build/premake/afternight-3rdparty-pm5.lua")})
+    for (const QString& gone : {QStringLiteral("src/AfterNightEngineGmicAdapter"),
+                                QStringLiteral("src/AfterNightTests/Test_EngineGmicAdapter"),
+                                QStringLiteral("3rdparty/src/gmic"), QStringLiteral("scripts/arto_huotari.gmic")})
     {
         EXPECT_FALSE(rootFolder.exists(gone)) << gone.toStdString() << " is still in the repository";
     }
@@ -960,16 +959,8 @@ TEST(SourceGuards, NoBuildNameOfTheRetiredInterpreterIsLeft)
         QStringLiteral("yml"),
     };
 
-    // The project trees a generation wrote, each marked by the stamp the configure scripts leave in it.
-    QStringList generated;
-    for (const QString& folder :
-         QDir(rootFolder.filePath(QStringLiteral("build"))).entryList(QDir::Dirs | QDir::NoDotAndDotDot))
-    {
-        if (QFileInfo::exists(rootFolder.filePath(QStringLiteral("build/%1/.premake-generated").arg(folder))))
-        {
-            generated.append(QStringLiteral("build/%1/").arg(folder));
-        }
-    }
+    // The configured trees, one per preset under build/cmake, and what the campaign runners write.
+    const QStringList generated{QStringLiteral("build/cmake/"), QStringLiteral("build/campaigns/")};
 
     int read = 0;
     QStringList findings;

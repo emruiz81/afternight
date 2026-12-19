@@ -3,7 +3,7 @@
 """Run the AfterNightEngine functional conformance campaign, and hold it to its registry.
 
 Conformance is the claim that every direct suite of this engine passes, and it is easy to appear to
-have made. A suite that stopped being generated prints nothing at all, and a list of suites kept in
+have made. A suite that stopped being made prints nothing at all, and a list of suites kept in
 prose cannot notice; a suite that ran nothing exits zero; and a suite that skipped the case a reader
 relies on passes all the same.
 
@@ -11,18 +11,21 @@ So this campaign:
 
 1. reads `conformance_matrix.txt`, which registers every direct suite and the cases that must run and
    pass in it;
-2. checks that registry against the repository - the generator defines every registered suite and
-   the registry names every suite the generator defines unconditionally, and each nominated case
-   exists; and
+2. checks that registry against the repository - the target registry declares every registered suite,
+   active when it is always present and opt-in when it is optional, the registry names every active
+   engine suite, and each nominated case exists; and
 3. runs every registered suite and reads its own report rather than its exit code, because a suite
    that ran nothing exits zero.
 
 Usage:
     python build/scripts/tools/run_conformance_campaign.py --check
     python build/scripts/tools/run_conformance_campaign.py --output <dir> [--config release|debug]
+    python build/scripts/tools/run_conformance_campaign.py --output <dir> --cmake build/cmake/clang-cl-release
 
 `--check` reads the registry and the repository and runs nothing, which is what the common check
-list wants.
+list wants. `--cmake <tree>` runs the suites a configured CMake tree makes, from its runnable directory and in its
+configuration; otherwise it runs the ordinary tree's runnable directory, bin/<toolchain>/<configuration>, and a suite
+exists when a configured tree makes it.
 
 Tests: build/scripts/tools/run_conformance_campaign_test.py
 """
@@ -40,12 +43,12 @@ import tempfile
 import time
 from pathlib import Path
 
+import build_graph
 import windows_toolchain
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 REGISTRY = Path(__file__).resolve().parent / 'conformance_matrix.txt'
 
-PREMAKE = Path('build') / 'premake' / 'afternight-test-pm5.lua'
 TEST_SOURCES = Path('src') / 'AfterNightTests'
 
 PRESENCES = ('always', 'optional')
@@ -54,23 +57,11 @@ PRESENCES = ('always', 'optional')
 # read, and judging it by a summary it never prints would report that it did not run.
 HARNESSES = ('gtest', 'program')
 
-# Where a generated project for one target would be. An optional suite is evidence only when the
-# tree generates it: a binary a build of an earlier generated tree left in the deployed directory
-# runs, passes and is three days older than the engine beside it.
-GENERATED_PROJECTS = ((Path('build') / 'vs2026-msvc', '%s.vcxproj'),
-                      (Path('build') / 'vs2026-clang', '%s.vcxproj'),
-                      (Path('build') / 'make-linux', '%s.make'))
-
-# `addEngineTestProject { name = "Test_EngineX"` and the one suite declared as a bare project. Read
-# lexically rather than by running the generator: what this has to notice is a suite that stopped
-# being generated, and a generator that no longer emits it would report that everything it emits is
-# registered. The benchmark layer's suite shares the engine suites' prefix and is not an engine suite,
-# so a bare project named for the benchmark is not one.
-FACTORY_PATTERN = re.compile(r'addEngineTestProject\s*{\s*name\s*=\s*"(Test_Engine\w+)"')
-PROJECT_PATTERN = re.compile(r'^\s*project\s+"(Test_Engine(?!Bench)\w+)"')
-BLOCK_OPENERS = re.compile(r'^\s*(?:(?:local\s+)?function\b|if\b.*\bthen\s*$|for\b.*\bdo\s*$|while\b.*\bdo\s*$)')
-BLOCK_CLOSER = re.compile(r'^\s*end\b')
-CONDITION_OPENER = re.compile(r'^\s*if\b.*\bthen\s*$')
+# The target registry, which states for both builds which suites are made in every tree (`active`) and which only
+# when an option asks for them (`opt-in`). An engine suite is a `Test_Engine` record; the benchmark layer's suite
+# carries the prefix and is not one.
+TARGET_REGISTRY = Path('build') / 'scripts' / 'tools' / 'consumer_targets.txt'
+ENGINE_SUITE = re.compile(r'^Test_Engine(?!Bench)\w+$')
 
 GTEST_CASE = re.compile(r'TEST(?:_F|_P)?\(\s*(\w+)\s*,\s*(\w+)\s*\)')
 
@@ -167,27 +158,31 @@ def read_registry(path=None):
     return parse_registry(text.splitlines(), str(registry_path))
 
 
-def generated_suites(premake_text):
-    """Which suites the generator defines, and which of them it defines only behind a condition.
+def declared_suites(repo_root):
+    """Which engine suites the target registry declares, and which of them are made only when an option asks.
 
-    @param premake_text the test generator's source.
-    @return a pair of sets: the unconditional suites and the conditional ones.
+    @param repo_root the repository root.
+    @return a pair of sets: the active suites and the opt-in ones; None when the registry cannot be read.
     """
-    unconditional = set()
-    conditional = set()
-    stack = []
-    for line in premake_text.splitlines():
-        names = FACTORY_PATTERN.findall(line)
-        project = PROJECT_PATTERN.match(line)
-        if project is not None:
-            names = names + [project.group(1)]
-        for name in names:
-            (conditional if 'if' in stack else unconditional).add(name)
-        if BLOCK_OPENERS.match(line):
-            stack.append('if' if CONDITION_OPENER.match(line) else 'block')
-        elif BLOCK_CLOSER.match(line) and stack:
-            stack.pop()
-    return unconditional, conditional
+    path = Path(repo_root) / TARGET_REGISTRY
+    if not path.is_file():
+        return None
+    active = set()
+    optional = set()
+    name = None
+    for line in path.read_text(encoding='utf-8').splitlines():
+        if line.startswith('target '):
+            name = line.split()[1]
+            continue
+        fields = line.split()
+        if name is None or not line.startswith((' ', '\t')) or len(fields) < 2 or fields[0] != 'state':
+            continue
+        if ENGINE_SUITE.match(name):
+            if fields[1] == 'active':
+                active.add(name)
+            elif fields[1] == 'opt-in':
+                optional.add(name)
+    return active, optional
 
 
 def suite_cases(repo_root, suite):
@@ -220,24 +215,23 @@ def check(repo_root, registry, stream=sys.stdout):
     root = Path(repo_root)
     problems = []
 
-    premake = root / PREMAKE
-    if not premake.is_file():
-        problems.append('the test generator is missing: %s' % PREMAKE)
-        unconditional, conditional = set(), set()
+    declared = declared_suites(root)
+    if declared is None:
+        problems.append('the target registry is missing: %s' % TARGET_REGISTRY)
+        active, optional = set(), set()
     else:
-        unconditional, conditional = generated_suites(premake.read_text(encoding='utf-8'))
+        active, optional = declared
 
     registered = {suite.name for suite in registry.suites}
     for suite in registry.suites:
-        if suite.name not in unconditional and suite.name not in conditional:
-            problems.append('%s is registered and the generator does not define it' % suite.name)
-        elif suite.presence == 'always' and suite.name in conditional:
-            problems.append('%s is registered as always present and is generated behind a condition'
-                            % suite.name)
-        elif suite.presence == 'optional' and suite.name in unconditional:
-            problems.append('%s is registered as optional and is generated unconditionally' % suite.name)
-    for name in sorted(unconditional - registered):
-        problems.append('%s is generated unconditionally and the registry does not name it' % name)
+        if suite.name not in active and suite.name not in optional:
+            problems.append('%s is registered and the target registry does not declare it' % suite.name)
+        elif suite.presence == 'always' and suite.name in optional:
+            problems.append('%s is registered as always present and its record is opt-in' % suite.name)
+        elif suite.presence == 'optional' and suite.name in active:
+            problems.append('%s is registered as optional and its record is active' % suite.name)
+    for name in sorted(active - registered):
+        problems.append('%s is active in the target registry and the registry does not name it' % name)
 
     for suite in registry.suites:
         defined = suite_cases(root, suite.name)
@@ -337,32 +331,33 @@ def binary_path(directory, name, config):
     return Path(directory) / (name + suffix + ('.exe' if os.name == 'nt' else ''))
 
 
-def is_generated(repo_root, suite):
-    """Whether some generated tree defines a project for one suite.
+def is_made(repo_root, suite, tree=None):
+    """Whether the configured tree a run reads makes one suite, or with none named whether any configured tree does.
+
+    An optional suite is evidence only when the tree makes it: a binary an earlier build left in the runnable directory
+    runs, passes and is days older than the engine beside it.
 
     @param repo_root the repository root.
     @param suite the suite's name.
-    @return True when a generated project for it exists.
+    @param tree the configured tree the campaign runs, or None.
+    @return True when a tree makes it.
     """
-    for tree, pattern in GENERATED_PROJECTS:
-        directory = Path(repo_root) / tree
-        if not directory.is_dir():
-            continue
-        if any(path.is_file() for path in directory.rglob(pattern % suite)):
-            return True
-    return False
+    if tree is not None:
+        return suite in tree.targets
+    return any(suite in names for _relative, names in build_graph.cmake_tree_targets(str(repo_root)))
 
 
-def run_suites(registry, repo_root, directory, config, output_directory, timeout, stream=sys.stdout):
+def run_suites(registry, repo_root, directory, config, output_directory, timeout, stream=sys.stdout, tree=None):
     """Run every registered suite and judge it.
 
     @param registry the parsed registry.
-    @param repo_root the repository root, whose generated trees say which suites exist.
+    @param repo_root the repository root, whose configured trees say which suites exist.
     @param directory where the built suites are.
     @param config `release` or `debug`.
     @param output_directory where to keep each suite's output.
     @param timeout the per-suite wall-clock bound in seconds.
     @param stream where to report.
+    @param tree the configured tree the campaign runs, or None for the ordinary tree's runnable directory.
     @return a pair: one message per problem, and one summary record per suite.
     """
     problems = []
@@ -371,19 +366,17 @@ def run_suites(registry, repo_root, directory, config, output_directory, timeout
           file=stream)
     for suite in registry.suites:
         executable = binary_path(directory, suite.name, config)
-        generated = is_generated(repo_root, suite.name)
-        if not generated:
+        if not is_made(repo_root, suite.name, tree):
             if suite.presence == 'optional':
-                # A binary is not evidence that the tree contains the suite. This one ran an
-                # earlier generated tree's leftover, three days older than the engine beside it, and
-                # passed.
-                state = 'not generated' if not executable.is_file() else 'not generated (stale binary ignored)'
+                # A binary is not evidence that the tree makes the suite. This one ran an earlier build's
+                # leftover, three days older than the engine beside it, and passed.
+                state = 'not made' if not executable.is_file() else 'not made (stale binary ignored)'
                 summaries.append({'suite': suite.name, 'state': state})
                 print('%-28s %s' % (suite.name, state), file=stream)
                 continue
-            problems.append('%s is registered as always present and no generated tree defines it'
+            problems.append('%s is registered as always present and no configured tree makes it'
                             % suite.name)
-            summaries.append({'suite': suite.name, 'state': 'not generated'})
+            summaries.append({'suite': suite.name, 'state': 'not made'})
             continue
         if not executable.is_file():
             problems.append('%s is registered and is not built: %s' % (suite.name, executable))
@@ -432,7 +425,11 @@ def main(argv=None, stream=sys.stdout):
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument('--repo-root', default=str(REPO_ROOT))
     parser.add_argument('--registry', default=str(REGISTRY))
-    parser.add_argument('--config', default='release', choices=('release', 'debug'))
+    parser.add_argument('--config', default=None, choices=('release', 'debug'),
+                        help='the configuration of the suites run (default: release, or the tree\'s with --cmake)')
+    parser.add_argument('--cmake', default=None,
+                        help='run a configured tree, build/cmake/<preset>: the suites it makes, from its '
+                             'runnable directory')
     parser.add_argument('--check', action='store_true',
                         help='read the registry and the repository and run nothing')
     parser.add_argument('--output', default=None, help='where the evidence is written')
@@ -455,14 +452,28 @@ def main(argv=None, stream=sys.stdout):
     output_directory = Path(args.output)
     output_directory.mkdir(parents=True, exist_ok=True)
 
+    tree = None
+    if args.cmake:
+        try:
+            tree = build_graph.cmake_runnable_tree(args.cmake, args.repo_root)
+        except build_graph.CMakeReplyError as error:
+            print(error, file=stream)
+            return 1
+        if args.config is not None and args.config != tree.config:
+            print('%s is a %s tree, and --config asks for %s' % (tree.label, tree.config, args.config), file=stream)
+            return 1
+    config = tree.config if tree is not None else (args.config or 'release')
+
     problems = []
     if check(Path(args.repo_root), registry, stream=stream) != 0:
         problems.append('the registry and the repository disagree')
-    directory = binary_directory(args.repo_root, args.config)
-    summary = {'config': args.config, 'binaries': str(directory)}
+    directory = Path(tree.directory) if tree is not None else binary_directory(args.repo_root, config)
+    summary = {'config': config, 'binaries': str(directory)}
+    if tree is not None:
+        summary['tree'] = tree.label
 
-    suite_problems, suites = run_suites(registry, Path(args.repo_root), directory, args.config,
-                                        output_directory, args.timeout, stream=stream)
+    suite_problems, suites = run_suites(registry, Path(args.repo_root), directory, config,
+                                        output_directory, args.timeout, stream=stream, tree=tree)
     problems.extend(suite_problems)
     summary['suites'] = suites
 

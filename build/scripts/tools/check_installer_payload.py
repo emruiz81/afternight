@@ -26,11 +26,11 @@ scripts write every registered target into the same deployed directory the packa
 registered tomorrow ships by default unless something excludes it; a list kept in this file would be the
 one place that did not learn about it. A missing registry is reported rather than read as no targets.
 
-Three more things reach that directory from outside either solution, and each is read from the file that
-puts it there, for the same reason. The target-select build scripts record the instrumentation the binaries
-were built with in a file beside them; the RAW qualification project installs its engine drivers and
-reference oracles there; and the RAW deployment copies the private LibRaw and RawSpeed packages, which
-nothing but the engine imports. The product ships their Release builds and keeps their Debug builds out. The
+Three more things reach that directory from outside the target registry, and each is read from the file that
+puts it there, for the same reason. An instrumented tree's configure records the instrumentation the binaries
+were built with in a file beside them (cmake/AfterNightSanitizers.cmake); the RAW qualification project installs its
+engine drivers and reference oracles there; and the RAW deployment copies the private LibRaw and RawSpeed packages,
+which nothing but the engine imports. The product ships their Release builds and keeps their Debug builds out. The
 product's RAW decoder is held on the list that must ship, because Inno Setup matches without case and a `raw*`
 exclusion written for the tools would take it too.
 
@@ -48,17 +48,24 @@ crosses a separator. The profile's lists name a file at the root, or, with a sla
 the Qt Test deployed in `lib/` is kept out of the AppImage without taking the copy the bundled Python's PySide6
 carries under `PythonLib`, which must ship with it.
 
-Both packagers also name the product's version - the Windows installer's one statement of it, from which its name,
-its registration and its file version are taken, the AppImage's name - and each is held to the version the application
-states, `kProductVersion` in
-`src/AfterNightShellCore/core/ApplicationSession.h`, because a package that names another version than the window, the log
-and the crash reports it installs is a release nobody can match to its reports.
+Both packagers also name the product's version - the Windows installer's name, its registration and its file version,
+the AppImage's name - and neither writes it: the build hands each the project's version
+(cmake/AfterNightPackaging.cmake), which the root definition reads from the one place the application states it,
+`kProductVersion` in `src/AfterNightShellCore/core/ApplicationSession.h`, because a package that names another version
+than the window, the log and the crash reports it installs is a release nobody can match to its reports. So each
+packager is held to take the version it is handed and to refuse to make a package without one, the packaging module to
+hand both the project's version, and the project's version to be the application's.
 
 The binary the Linux packager copies by a rule of its own - the application, which the profile leaves out of the sweep
 - is held to land in the directory the sweep fills, and AppRun to start it there: the application looks beside itself
 for the bundled Python, both extension hosts, the bundled extensions and the crash handler, so an application copied
 into `usr/bin` beside a sweep into `usr/lib` runs, and can provision no extension environment, start no host and report
 no crash.
+
+The AppImage starts with a runtime appimagetool writes at its head - the first code that runs on a user's machine - and
+appimagetool handed none downloads the newest of the day and checks nothing. So the Linux packager is held to hand it
+one with --runtime-file: the runtime build/scripts/tools/bootstrap.py --tools keeps beside the tool, at the release
+build/versions.json pins.
 
 The check does not grep for a pattern. It reconstructs the payload rule from each packager and
 runs candidate file names through it, so an exclusion that is present but does not actually match
@@ -93,10 +100,11 @@ LINUX_PACKAGER = os.path.join('installer', 'linux_packager.sh')
 # The desktop entry the Linux packager copies into the AppImage, which appimagetool refuses with a carriage return.
 DESKTOP_ENTRY = os.path.join('installer', 'AfterNight.desktop')
 FUZZ_REGISTRY = os.path.join('build', 'scripts', 'tools', 'fuzz_targets.txt')
-TARGET_SELECT_SCRIPTS = (
-    os.path.join('build', 'scripts', 'msvc', 'build_afternightengine.bat'),
-    os.path.join('build', 'scripts', 'linux', 'build_afternightengine.sh'),
-)
+# The module whose configure writes an instrumented tree's record beside its binaries.
+INSTRUMENTATION_MODULE = os.path.join('cmake', 'AfterNightSanitizers.cmake')
+# The module that hands both packagers the version, and the definition that reads it from the application.
+PACKAGING_MODULE = os.path.join('cmake', 'AfterNightPackaging.cmake')
+ROOT_DEFINITION = 'CMakeLists.txt'
 RAW_QUALIFICATION_PROJECT = os.path.join('build', 'scripts', 'tools', 'rawspeed', 'CMakeLists.txt')
 RAW_DEPLOYMENT = os.path.join('build', 'scripts', 'tools', 'deploy_raw_deps.py')
 
@@ -109,15 +117,21 @@ REGISTRIES = (REGISTRY, SOURCE_LISTS, PROFILES)
 # Where the application states the product's version, which both packagers name.
 PRODUCT_VERSION_SOURCE = os.path.join('src', 'AfterNightShellCore', 'core', 'ApplicationSession.h')
 PRODUCT_VERSION = re.compile(r'kProductVersion\[\]\s*=\s*"([^"]+)"')
-# What each packager states the version as, and the spellings of the product's version each statement may take: the
-# installer's one statement of it, which names the package and registers it, and its file version, which Inno Setup
-# fills with zeros when it is given three parts. The installer's file version may name that one statement rather than
-# repeat it, and is read as what the statement holds.
-WINDOWS_VERSION_DEFINE = re.compile(r'^#define\s+MyAppVersion\s+"([^"]*)"', re.MULTILINE)
+# The installer takes the version the build hands it as a define: it defines none of its own, it stops when none is
+# handed - an #error the line after `#ifndef MyAppVersion` - and its statements of the version name the define. Inno
+# Setup gives the file version 0.0.0.0 when it is not stated, whatever AppVersion says, so both are held.
+WINDOWS_VERSION_DEFINE = re.compile(r'^[ \t]*#define[ \t]+MyAppVersion\b[ \t]*(?P<value>.*?)[ \t]*$', re.MULTILINE)
+WINDOWS_VERSION_GUARD = re.compile(r'^[ \t]*#ifndef[ \t]+MyAppVersion[ \t]*\n[ \t]*#error\b', re.MULTILINE)
 WINDOWS_VERSION_REFERENCE = '{#MyAppVersion}'
-WINDOWS_VERSIONS = ((WINDOWS_VERSION_DEFINE, ('{}',)),
-                    (re.compile(r'^VersionInfoVersion=(\S*)', re.MULTILINE), ('{}.0', '{}')))
-LINUX_VERSIONS = ((re.compile(r'^APP_VERSION="([^"]*)"', re.MULTILINE), ('{}',)),)
+WINDOWS_VERSION_STATEMENTS = ('AppVersion', 'VersionInfoVersion')
+# The AppImage packager takes the version from its environment and refuses without one: a default would be a version
+# of its own.
+LINUX_VERSION = re.compile(r'^[ \t]*APP_VERSION=(?P<value>.*?)[ \t]*$', re.MULTILINE)
+LINUX_VERSION_HANDED = re.compile(r'^"\$\{APP_VERSION:\?[^}]*\}"$')
+# What the packaging module hands each packager, and how the root definition states the project's version.
+HANDED_VERSIONS = ((WINDOWS_PACKAGER, '/DMyAppVersion=${PROJECT_VERSION}'),
+                   (LINUX_PACKAGER, 'APP_VERSION=${PROJECT_VERSION}'))
+PROJECT_VERSION = re.compile(r'project\(\s*AfterNight\b[^)]*\bVERSION\s+\$\{\w+\}')
 
 # The extension SDK package, and where each platform's deployment puts it below the payload root.
 SDK_PACKAGE = os.path.join('python', 'modules', 'afternight')
@@ -173,12 +187,13 @@ _RSYNC_EXCLUDE = re.compile(r'--exclude=(?:"(?P<quoted>[^"]*)"|(?P<bare>\S+))')
 # the unquoted here-document that escapes AppRun's own variables.
 _SHELL_COPY = re.compile(r'^\s*cp\s+(?P<source>"[^"]+"|\S+)\s+(?P<destination>"[^"]+"|\S+)\s*$')
 _APPRUN_EXEC = re.compile(r'^\s*exec\s+"\\?\$HERE/(?P<path>[^"]+)"')
-# A variable whose whole value is one quoted word; a command substitution is left unexpanded.
-_WHOLE_SHELL_ASSIGNMENT = re.compile(r'^\s*(?P<name>[A-Za-z_][A-Za-z0-9_]*)="(?P<value>[^"$]*(?:\$\{?[A-Za-z_]'
-                                     r'[A-Za-z0-9_]*\}?[^"$]*)*)"\s*$')
+# A variable whose whole value is one quoted word; a command substitution is left unexpanded. A dollar is read with the
+# first letter of the name it starts, and the rest of the name as any other character, so a value is read one way alone.
+_WHOLE_SHELL_ASSIGNMENT = re.compile(r'^\s*(?P<name>[A-Za-z_][A-Za-z0-9_]*)='
+                                     r'"(?P<value>(?:[^"$]|\$\{?[A-Za-z_])*)"\s*$')
 
-# Where each script names the file it records the instrumentation in, and what the qualification project installs.
-_RECORD_ASSIGNMENT = re.compile(r'SANITIZER_MARKER="?(?P<path>[^"\r\n]+)')
+# A file the instrumentation module writes at the runnable tree's root, and what the qualification project installs.
+_RECORD_PATH = re.compile(r'"\$\{AN_RUNNABLE_DIRECTORY\}/(?P<name>[^"/]+)"')
 _RUNTIME_INSTALL = re.compile(r'install\s*\(\s*TARGETS\s+(?P<targets>[^)]*?)\s+RUNTIME\s+DESTINATION\s+\.\s*\)',
                               re.IGNORECASE)
 
@@ -378,6 +393,28 @@ def linux_cli_launcher_problems(text):
     return problems
 
 
+# How the Linux packager runs appimagetool: a command that starts the tool the build hands it, after any variables it
+# sets for that command alone (ARCH=x86_64), and the runtime it hands it.
+_APPIMAGETOOL_RUN = re.compile(r'^\s*(?:[A-Za-z_][A-Za-z0-9_]*=\S*\s+)*"\$\{?APPIMAGE_TOOL\}?"(?P<arguments>.*)$')
+_RUNTIME_FILE = re.compile(r'(?:^|\s)--runtime-file(?:=|\s+)\S')
+
+
+def linux_appimage_runtime_problems(text):
+    """appimagetool writes a runtime at the head of the AppImage and, handed none, downloads the newest of the day from
+    the runtime's continuous release and checks nothing, so every run of it hands it one with --runtime-file: the
+    runtime the bootstrap keeps beside the tool at the release build/versions.json pins."""
+    label = os.path.basename(LINUX_PACKAGER)
+    lines = text.splitlines()
+    if not any(line.strip().startswith('rsync') for line in lines):
+        return []
+    runs = [match.group('arguments') for match in map(_APPIMAGETOOL_RUN.match, lines) if match]
+    if not runs:
+        return ['%s: runs no appimagetool ("$APPIMAGE_TOOL"), so no AppImage it makes is held to the pinned runtime'
+                % label]
+    return ['%s: runs appimagetool without --runtime-file, so appimagetool puts the newest runtime of the day in the '
+            'AppImage and checks nothing' % label for arguments in runs if not _RUNTIME_FILE.search(arguments)]
+
+
 def check_rule(label, rule, must_not_ship, must_ship, must_ship_paths=()):
     """Hold one packager rule to the lists. An entry is a file at the payload's root or, with a slash in it, a path below
     the root, judged where it lies."""
@@ -416,24 +453,18 @@ def registered_fuzz_targets(repo_root):
 
 
 def instrumentation_records(repo_root):
-    """The file names the target-select build scripts record instrumentation in, and what could not be read."""
-    names = set()
-    problems = []
-    for relative in TARGET_SELECT_SCRIPTS:
-        path = os.path.join(repo_root, relative)
-        shown = relative.replace(os.sep, '/')
-        if not os.path.isfile(path):
-            problems.append('%s was not found, so the instrumentation record it writes cannot be proved absent '
-                            'from a payload' % shown)
-            continue
-        with open(path, encoding='utf-8', errors='replace') as handle:
-            assignment = _RECORD_ASSIGNMENT.search(handle.read())
-        if assignment is None:
-            problems.append('%s names no instrumentation record, so none can be proved absent from a payload'
-                            % shown)
-            continue
-        names.add(re.split(r'[\\/]', assignment.group('path').strip())[-1])
-    return sorted(names), problems
+    """The file names an instrumented tree's configure records instrumentation in beside the binaries, and what could
+    not be read."""
+    path = os.path.join(repo_root, INSTRUMENTATION_MODULE)
+    shown = INSTRUMENTATION_MODULE.replace(os.sep, '/')
+    if not os.path.isfile(path):
+        return [], ['%s was not found, so the instrumentation record it writes cannot be proved absent from a payload'
+                    % shown]
+    with open(path, encoding='utf-8', errors='replace') as handle:
+        names = sorted({match.group('name') for match in _RECORD_PATH.finditer(handle.read())})
+    if not names:
+        return [], ['%s names no instrumentation record, so none can be proved absent from a payload' % shown]
+    return names, []
 
 
 def qualification_tools(repo_root):
@@ -475,38 +506,68 @@ def private_raw_libraries(repo_root):
                 'absent from a payload' % shown]
 
 
+def _read(repo_root, relative):
+    path = os.path.join(repo_root, relative)
+    if not os.path.isfile(path):
+        return None
+    with open(path, encoding='utf-8', errors='replace') as handle:
+        return handle.read()
+
+
 def packaged_version_problems(repo_root):
-    """Each packager's statement of the version, held to the version the application states."""
-    source = os.path.join(repo_root, PRODUCT_VERSION_SOURCE)
-    if not os.path.isfile(source):
-        return ['%s: not found, so no packaged version can be held to the product\'s'
-                % PRODUCT_VERSION_SOURCE.replace(os.sep, '/')]
-    with open(source, encoding='utf-8', errors='replace') as handle:
-        stated = PRODUCT_VERSION.search(handle.read())
-    if stated is None:
-        return ['%s: states no kProductVersion' % PRODUCT_VERSION_SOURCE.replace(os.sep, '/')]
-    version = stated.group(1)
+    """Each packager takes the version it is handed, the packaging module hands both the project's, and the project's is
+    the application's."""
     problems = []
-    for relative, statements in ((WINDOWS_PACKAGER, WINDOWS_VERSIONS), (LINUX_PACKAGER, LINUX_VERSIONS)):
-        path = os.path.join(repo_root, relative)
-        label = os.path.basename(relative)
-        if not os.path.isfile(path):
-            continue
-        with open(path, encoding='utf-8', errors='replace') as handle:
-            text = handle.read()
-        defined = WINDOWS_VERSION_DEFINE.search(text)
-        for pattern, spellings in statements:
-            found = pattern.search(text)
-            expected = [spelling.format(version) for spelling in spellings]
+    source = _read(repo_root, PRODUCT_VERSION_SOURCE)
+    shown_source = PRODUCT_VERSION_SOURCE.replace(os.sep, '/')
+    if source is None:
+        problems.append('%s: not found, so no packaged version can be held to the product\'s' % shown_source)
+    elif PRODUCT_VERSION.search(source) is None:
+        problems.append('%s: states no kProductVersion' % shown_source)
+
+    windows = _read(repo_root, WINDOWS_PACKAGER)
+    if windows is not None:
+        label = os.path.basename(WINDOWS_PACKAGER)
+        for written in WINDOWS_VERSION_DEFINE.finditer(windows):
+            problems.append('%s: writes the version %s where the build hands it one'
+                            % (label, written.group('value') or 'as defined'))
+        if WINDOWS_VERSION_GUARD.search(windows) is None:
+            problems.append('%s: would be compiled without the version the build hands it: no #error follows '
+                            '#ifndef MyAppVersion' % label)
+        for statement in WINDOWS_VERSION_STATEMENTS:
+            found = re.search(r'^%s=(?P<value>\S*)' % statement, windows, re.MULTILINE)
             if found is None:
-                problems.append('%s: states no version where %s would' % (label, pattern.pattern))
-                continue
-            stated = found.group(1)
-            if defined is not None:
-                stated = stated.replace(WINDOWS_VERSION_REFERENCE, defined.group(1))
-            if stated not in expected:
-                problems.append('%s: states version %s where the application states %s (%s)'
-                                % (label, stated, version, ' or '.join(expected)))
+                problems.append('%s: states no %s, which Inno Setup then leaves to a version of its own'
+                                % (label, statement))
+            elif found.group('value') != WINDOWS_VERSION_REFERENCE:
+                problems.append('%s: states %s=%s where it takes %s' % (label, statement, found.group('value'),
+                                                                        WINDOWS_VERSION_REFERENCE))
+
+    linux = _read(repo_root, LINUX_PACKAGER)
+    if linux is not None:
+        label = os.path.basename(LINUX_PACKAGER)
+        found = LINUX_VERSION.search(linux)
+        if found is None:
+            problems.append('%s: takes no APP_VERSION, the version the build hands it' % label)
+        elif not LINUX_VERSION_HANDED.match(found.group('value')):
+            problems.append('%s: states APP_VERSION=%s where it takes the version the build hands it and refuses '
+                            'without one, APP_VERSION="${APP_VERSION:?...}"' % (label, found.group('value')))
+
+    module = _read(repo_root, PACKAGING_MODULE)
+    shown_module = PACKAGING_MODULE.replace(os.sep, '/')
+    if module is None:
+        problems.append('%s was not found, so neither packager can be proved to be handed the product\'s version'
+                        % shown_module)
+    else:
+        for packager, handed in HANDED_VERSIONS:
+            if handed not in module:
+                problems.append('%s: hands %s no %s' % (shown_module, os.path.basename(packager), handed))
+
+    root = _read(repo_root, ROOT_DEFINITION)
+    if root is None or PROJECT_VERSION.search(root) is None or shown_source not in root \
+            or 'kProductVersion' not in root:
+        problems.append('%s: the project\'s version, which the build hands both packagers, is not read from '
+                        'kProductVersion in %s' % (ROOT_DEFINITION, shown_source))
     return problems
 
 
@@ -596,6 +657,7 @@ def main(argv=None, stream=None):
             text = handle.read()
         problems.extend(linux_application_problems(text, separate))
         problems.extend(linux_cli_launcher_problems(text))
+        problems.extend(linux_appimage_runtime_problems(text))
     problems.extend(desktop_entry_problems(options.repo_root))
 
     out.write('inspected packagers: %s, against the %s profile\n'

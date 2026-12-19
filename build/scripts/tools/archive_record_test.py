@@ -34,6 +34,10 @@ class ArchiveRecordTest(unittest.TestCase):
         self.root = pathlib.Path(tempfile.mkdtemp())
         self.addCleanup(self._remove, self.root)
         git(self.root, 'init', '-q')
+        # A Git that maintains a repository on its own after a commit does it in the background, writing into .git
+        # while the case removes it: this repository is never maintained.
+        git(self.root, 'config', 'maintenance.auto', 'false')
+        git(self.root, 'config', 'gc.auto', '0')
         self.write('docs/run/README.md', '# a run\n')
         git(self.root, 'add', '-A')
         git(self.root, 'commit', '-q', '-m', 'a file')
@@ -41,12 +45,13 @@ class ArchiveRecordTest(unittest.TestCase):
     @staticmethod
     def _remove(root):
         for path in sorted(root.rglob('*'), reverse=True):
+            # A lock Git held while the folder was listed may be gone by now.
             if path.is_dir():
                 path.rmdir()
-            else:
+            elif path.exists():
                 # Git writes its objects read-only, and Windows does not unlink a read-only file.
                 path.chmod(0o600)
-                path.unlink()
+                path.unlink(missing_ok=True)
         root.rmdir()
 
     def write(self, relative, text):

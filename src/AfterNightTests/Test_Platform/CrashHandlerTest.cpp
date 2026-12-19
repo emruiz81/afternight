@@ -97,6 +97,21 @@ TEST_F(CrashHandlerTest, TheDefaultConfigurationStartsTheHandlerBesideTheApplica
     EXPECT_TRUE(config.uploadUrl.empty());
 }
 
+#ifdef __linux__
+TEST_F(CrashHandlerTest, BeforeTheDeployStepTheHandlerIsTheOneTheRepositorysManifestInstalls)
+{
+    const auto handler = m_directory / "vcpkg_installed" / "x64-linux" / "tools" / "crashpad" / kHandlerFileName;
+    std::filesystem::create_directories(handler.parent_path());
+    std::ofstream(handler) << "stand-in";
+    std::filesystem::permissions(handler, std::filesystem::perms::owner_all);
+
+    const auto config =
+        platform::defaultCrashHandlerConfig(m_directory / "bin" / "clang" / "release" / "AfterNight", "9.8.7");
+
+    EXPECT_EQ(config.handlerPath, handler);
+}
+#endif
+
 TEST_F(CrashHandlerTest, TheVersionIsTheCallersAndEmptyWhenNoneIsStated)
 {
     EXPECT_TRUE(platform::defaultCrashHandlerConfig(m_directory / "AfterNight").productVersion.empty());

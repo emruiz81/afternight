@@ -32,7 +32,7 @@ of the product built on it - except `Test_EngineBenchCommon`, which links no eng
 | `Test_EngineBenchCommon` | The benchmark layer's scenarios and oracles |
 | `Test_EnginePythonAdapter` | The optional adapter, in both of its configurations |
 
-`Test_EngineOpenClBackend` exists only in a tree generated with the opt-in device backend, and
+`Test_EngineOpenClBackend` is made only in a tree configured with the opt-in device backend, and
 `AFTERNIGHT_TEST_REQUIRE_OPENCL=1` makes it fail rather than skip on a host without a GPU.
 
 **Tests never touch production storage.** Set `AFTERNIGHT_TEST_STORAGE_ROOT` to a fresh temporary
@@ -40,6 +40,29 @@ directory before running a suite by hand. Run `Test_EngineImage` from a working 
 drive as that temporary directory, because one case builds a relative path between the two, and
 `Test_EnginePythonAdapter` from the deployment directory, where it finds the deployed Python; elsewhere
 it skips half its cases and says why.
+
+**CTest.** The build ([BUILD.md](BUILD.md)) registers every test executable it makes as one CTest test, from its
+registry record, and runs it through `build/scripts/tools/run_suite.py`, which does around one suite what a sweep needs
+around each: it refuses to run while
+`AFTERNIGHT_WRITE_BASELINE_RECORDS` is set; it gives the suite a storage root of its own directly under the temporary
+directory, short enough for the deepest fixture paths, and removes it afterwards - a root that cannot be removed fails
+the test; it runs the suite in its own directory with `AFTERNIGHT_TEST_REQUIRE_EXTENSION_HOST=1`; on Windows it ends
+whatever process the suite leaves running, and on Linux it puts the runnable tree's libraries on the library path and
+gives the suite a UTF-8 character set; and with `AFTERNIGHT_TEST_RESULTS_DIR` set it asks for the Google Test report
+there. A test named `stale-scratch` sweeps what earlier runs left in the temporary directory, once, before the suites.
+The labels are `engine` for the suites above, `product` for the product's suites the registry records, and `slow`
+for the four that run over two minutes. `ctest --preset clang-cl-release` runs every suite, four at a time: each
+passes so with the counts of a run of one at a time, in a third of its time on Windows and a quarter on Linux, and
+the `stale-scratch` sweep is a fixture every suite requires, so it runs first (`-j 1` runs them one at a time). The
+`-engine` and `-product` presets run the suites of one label, `-quick` all but the slow ones;
+`ctest --preset clang-cl-release-native-look` runs the suites under the native platform, one at a time, as its
+cases show their windows on the desktop; and on Linux `ctest --preset linux-release-handshake` runs the full extension
+host's two start-up measurements.
+The build's checks and the tests of its tools are CTest tests of the same tree, labelled `checks` and `tools`
+(`ctest --preset clang-cl-release-checks`, `ctest --preset clang-cl-release-tools`); the preset of every suite runs
+neither, and `consumer_targets.py check` holds what CTest lists to the registry. The formatter's check of the working
+tree's change, `format.changed`, is labelled `format` and run by no preset (`ctest --test-dir build/cmake/<preset> -L
+format`).
 
 **What a case is written against.** A test is written before the code it proves, and a repaired
 defect gains the case that would have caught it. A differential case compares a compiled path with the
@@ -65,18 +88,17 @@ and end, and
 the fixture executables `Test_FixtureNeutral` and `Test_FixtureEngine`. The fuzz targets `Fuzz_Engine*` and `Fuzz_Consumer*` are run by the fuzz campaign below.
 `build/scripts/tools/consumer_targets.txt` is the list that is authoritative.
 
-The test projects are generated with the product's by `01-create_project_files` and built by the `09a`/`09b` scripts
-on Windows and the `08a`/`08b` scripts on Linux; `run_tests.bat` and `run_tests.sh` run every suite, each with a
-throwaway storage root of its own (`BUILD.md` at the repository root has the commands). Sources are globbed, so a new
-file in an existing suite needs only the projects generated again - except in an isolated test executable
-(`addIsolatedTestProject` in `build/premake/afternight-test-pm5.lua`, `Test_ImageIntegration` and the Controls and
-Processes suites among them), which compiles exactly its list in `build/scripts/tools/isolated_sources.txt`, so a new
-file there needs its entry too.
+The suites are built with the product by a tree's build, and `ctest --preset <preset>` runs every one, each with a
+throwaway storage root of its own (`BUILD.md` at the repository root has the commands). Sources are globbed, so the
+next build picks up a new file in an existing suite - except in an isolated suite (`an_isolated_suite`,
+`Test_ImageIntegration` and the Controls and Processes suites among them), which compiles exactly its list in
+`build/scripts/tools/isolated_sources.txt`, so a new file there needs its entry too.
 
-A new suite needs five things in the change that adds it: its directory, with its cases written before the code
-they prove; its project in `build/premake/afternight-test-pm5.lua`, following an existing suite; its record in
-`consumer_targets.txt`, without which generation stops; its entry in both runners' lists; and its row in every
-configuration of `build/scripts/tools/sanitizer_matrix.txt`, run or skipped with its reason. A suite that writes
+A new suite needs four things in the change that adds it: its directory, with its cases written before the code they
+prove; its record in `consumer_targets.txt`, without which the configure stops; its definition in
+`src/AfterNightTests/CMakeLists.txt`, following an existing suite; and its row in every configuration of
+`build/scripts/tools/sanitizer_matrix.txt`, run or skipped with its reason. CTest runs it from its record, with no list
+of its own to edit. A suite that writes
 files owns a temporary root, sets `AFTERNIGHT_TEST_STORAGE_ROOT` before it constructs a `QApplication`, resolves its
 paths through `app/ApplicationStorage.h` and removes the root on success and failure alike, as the isolation policy
 in `AGENTS.md` requires.
@@ -236,7 +258,7 @@ its longest item and a label too small for its text, `unsizedScrollContents` eve
 than its width needs, and `textIsMeasured` tells the box font apart. A case asserts the scroll areas under any
 platform and what is clipped only where text is measured, reporting itself skipped otherwise
 (`ExtensionManagerPage.NoControlIsClipped`, `SettingsDialog.NoControlIsClipped`); on Windows,
-`run_tests.bat release --native-look` runs every such case under the native platform (`LOCAL_VALIDATION.md`). A window's least size is asserted
+`ctest --preset clang-cl-release-native-look` runs every such case under the native platform (`LOCAL_VALIDATION.md`). A window's least size is asserted
 under any platform where the window states it and nothing sizes it again (the Settings dialog), and only where text
 is measured for a window that is sized for the look as it is first shown (the Extensions dialog, an extension's
 settings): under the box font what such a window holds needs more than the window states, and it takes what it
@@ -304,7 +326,7 @@ the viewport, offset, in a window and on a page alike.
 
 A record is made once. With `AFTERNIGHT_WRITE_BASELINE_RECORDS` naming a folder a case writes its section there
 instead of comparing - the only case in which it writes - and fails, saying it compared nothing; a folder holding the
-checked-in record is refused, and `run_tests.bat` and `run_tests.sh` refuse to sweep with the variable set
+checked-in record is refused, and the suites' launcher refuses to run a suite with the variable set
 (`BaselineRecord.*` in `Test_FixtureNeutral`). A person reads what was written before checking it in. From then on a record is edited by hand, entry by entry, by the change that means to
 move it. It is never written again whole: a record written from the product agrees with whatever the product does,
 a defect included, and the diff of a rewritten record hides the one entry that mattered among the ones that did not.
@@ -471,22 +493,32 @@ may hold files under the root while it runs.
 
 Four campaigns run the engine under conditions a single case cannot state. Each has a registry that
 says what must be run and a runner whose `--check` mode is in the common check list, so a registry
-that falls behind the generated tree fails before anything is run.
+that falls behind the configured trees fails before anything is run.
 
 | Campaign | Registry | Runner | What it holds |
 |---|---|---|---|
-| Fuzzing | `fuzz_targets.txt` | `run_fuzz_campaign.py` | Six engine targets - descriptor, conversion, pixel math, metadata, codec, sequence - and three over the product's documents, protocol messages and panel descriptions (`Fuzz_ConsumerDocuments`, `Fuzz_ConsumerProtocol`, `Fuzz_ConsumerPanel`), each run to a stated budget. On Clang, `AFTERNIGHT_FUZZ=1` builds them with libFuzzer over libraries instrumented for coverage, and `--libfuzzer` runs them, refusing a library without counters; elsewhere a seeded driver replays and mutates their corpora reproducibly. Each counts what it reached. |
+| Fuzzing | `fuzz_targets.txt` | `run_fuzz_campaign.py` | Six engine targets - descriptor, conversion, pixel math, metadata, codec, sequence - and three over the product's documents, protocol messages and panel descriptions (`Fuzz_ConsumerDocuments`, `Fuzz_ConsumerProtocol`, `Fuzz_ConsumerPanel`), each run to a stated budget. On Clang, the `linux-fuzz` preset builds them with libFuzzer over libraries instrumented for coverage, and `--libfuzzer` runs them, refusing a library without counters; elsewhere a seeded driver replays and mutates their corpora reproducibly. Each counts what it reached. |
 | Sanitizers | `sanitizer_matrix.txt` | `run_sanitizer_campaign.py` | The address, leak and thread configurations over every suite and each focused pipeline. A row is refused unless both the suite and the engine beside it carry the sanitizer's runtime, and a row that ran no test fails. No suppression names this engine. |
 | Faults | `fault_points.txt` | `run_fault_campaign.py` | Each of `Test_EngineFaults`' nineteen scenarios, and of `Test_ConsumerFaults`' fifteen product scenarios, runs once uninjected to count its failure points, then once per point: allocation refused, cancellation requested, I/O or an external callback failing. Every run must return a typed failure with no partial result, leak nothing, finish inside its bound, and leave a destination whole or absent. |
-| Conformance | `conformance_matrix.txt` | `run_conformance_campaign.py` | Every direct suite and every case the registry names passes, read from the suite's own report rather than its exit code, because a suite that ran nothing exits zero; the registry is held to the generated tree in both directions, an `optional` suite runs when it is generated, and every skipped case is reported by name. |
+| Conformance | `conformance_matrix.txt` | `run_conformance_campaign.py` | Every direct suite and every case the registry names passes, read from the suite's own report rather than its exit code, because a suite that ran nothing exits zero; the registry is held in both directions to the target registry, where a suite made in every tree is `active` and one made only when an option asks for it is `opt-in`, an `optional` suite runs when the tree makes it, and every skipped case is reported by name. |
 
 All four registries and runners are in `build/scripts/tools/`, and each runner's module documentation
 states the rules it holds a run to.
 
+With `--cmake build/cmake/<preset>` a runner runs a configured tree: the binaries of its runnable directory, in its
+configuration, a suite existing when that tree makes it; without it the conformance, fault and fuzz runners read the
+ordinary tree's runnable directory, and the sanitizer runner the tree that builds into its configuration's
+instrumented one. The sanitizer runner refuses a tree that is not instrumented as its configuration says (the
+instrumented trees are presets of their own, `msvc-asan`, `linux-asan` and `linux-tsan`), and still refuses each
+binary that carries no instrumentation; `--ctest-label engine` keeps the rows
+whose suite the tree's CTest labels so. The fuzz runner's standalone half refuses the libFuzzer tree (`linux-fuzz`) and
+its `--libfuzzer` half any other. An instrumented tree has no sweep preset: run under CTest, its suites would have
+neither the matrix's options nor, on Windows, the sanitizer's runtime.
+
 ## The checks
 
 The common check list in `docs/dev/LOCAL_VALIDATION.md` is run from the repository root on
-Windows and Linux. Most need nothing but a checkout; three read the generated projects, and
+Windows and Linux. Most need nothing but a checkout; three read the configured trees, and
 `check_deployed_runtimes.py` reads a deployed directory. Grouped by what they protect:
 
 | Protects | Checks |

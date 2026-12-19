@@ -250,20 +250,23 @@ TEST_F(LayoutBlob, ATaskWindowIsNotInTheBlobAndIsLeftAloneByIt)
     EXPECT_EQ(windowOf(task)->geometry(), movedGeometry);
 }
 
-TEST_F(LayoutBlob, ASaverLimitedToAnAffinityNamePutsBackNoDockWidgetThatCarriesNone)
+TEST_F(LayoutBlob, ASaverLimitedToAnAffinityNamePutsBackADockWidgetThatCarriesNone)
 {
     const auto workspaces = makeWorkspaceStack();
     auto* view = makeView(QStringLiteral("view"));
     workspaces.first->addDockWidget(view, KDDockWidgets::Location_OnLeft);
     settle();
 
-    // The saver's own rule takes a window with no affinity whatever names the saver is limited to; the rule a
-    // group's dock widgets are written by does not. So the workspace is written, and written empty.
+    // A window or a dock widget with no affinity is written whatever names the saver is limited to: since
+    // KDDockWidgets 2.5 the rule a group's dock widgets are written by is the saver's own. So the workspace is
+    // written with the view in it.
     const KDDockWidgets::Vector<QString> names = {QStringLiteral("an.layout")};
     KDDockWidgets::LayoutSaver saver;
     saver.setAffinityNames(names);
     const QByteArray blob = saver.serializeLayout();
     EXPECT_TRUE(blob.contains("\"an.workspace.1\""));
+    EXPECT_EQ(sorted(KDDockWidgets::LayoutSaver::openedDockWidgetsInLayout(blob)),
+              QStringList({QStringLiteral("view")}));
 
     destroy({view});
     view = makeView(QStringLiteral("view"));
@@ -272,9 +275,10 @@ TEST_F(LayoutBlob, ASaverLimitedToAnAffinityNamePutsBackNoDockWidgetThatCarriesN
     ASSERT_TRUE(restorer.restoreLayout(blob));
     settle();
 
-    EXPECT_TRUE(dockedIn(workspaces.first).isEmpty())
-        << "which is why a task is kept out of a layout by its dock widget, not by limiting the saver to a name";
-    EXPECT_FALSE(view->isOpen());
+    EXPECT_EQ(dockedIn(workspaces.first), QStringList({QStringLiteral("view")}))
+        << "a name the saver is limited to keeps nothing without an affinity out, which is why a task is kept out of a "
+           "layout by its dock widget";
+    EXPECT_TRUE(view->isOpen());
 }
 
 TEST_F(LayoutBlob, ApplyingTheBlobDoesNotMoveTheWindowTheWorkspacesAreIn)

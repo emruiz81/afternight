@@ -2,14 +2,10 @@
 * text=auto eol=crlf
 
 # Linux-exclusive files and shell entry points executed on Linux require LF.
-/build/scripts/linux/** text eol=lf
-/build/premake/configure_linux.sh text eol=lf
-/build/scripts/_build_user_guide_docs.sh text eol=lf
-/build/scripts/check_clang_format.sh text eol=lf
-/build/scripts/format_changed.sh text eol=lf
-/build/scripts/python/setup_python_linux.sh text eol=lf
 /installer/linux_packager.sh text eol=lf
 /installer/AfterNight.desktop text eol=lf
+/cmake/templates/*.sh.in text eol=lf
+/cmake/templates/*.desktop.in text eol=lf
 # Read by the Linux sanitizer runtime, which takes a carriage return as part of a pattern.
 /build/scripts/tools/leak_suppressions.txt text eol=lf
 

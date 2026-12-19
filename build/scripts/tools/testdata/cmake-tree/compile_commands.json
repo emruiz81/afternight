@@ -1,0 +1,74 @@
+[
+{
+  "directory": "@SOURCE@/build/cmake/fixture",
+  "command": "C:\\PROGRA~1\\MICROS~1\\18\\COMMUN~1\\VC\\Tools\\Llvm\\x64\\bin\\clang-cl.exe  /nologo -TP -DAfterNightPlatform_EXPORTS -D_MBCS -D_WINDLL -I@SOURCE@\\src\\AfterNightPlatform\\include /DWIN32 /D_WINDOWS /EHsc /O2 /Ob2 /DNDEBUG -MD /FoCMakeFiles\\AfterNightPlatform.dir\\src\\AfterNightPlatform\\src\\Logger.cpp.obj /FdCMakeFiles\\AfterNightPlatform.dir\\ -c -- @SOURCE@\\src\\AfterNightPlatform\\src\\Logger.cpp",
+  "file": "@SOURCE@/src/AfterNightPlatform/src/Logger.cpp",
+  "output": "@SOURCE@/build/cmake/fixture/CMakeFiles/AfterNightPlatform.dir/src/AfterNightPlatform/src/Logger.cpp.obj"
+},
+{
+  "directory": "@SOURCE@/build/cmake/fixture",
+  "command": "C:\\PROGRA~1\\MICROS~1\\18\\COMMUN~1\\VC\\Tools\\Llvm\\x64\\bin\\clang-cl.exe  /nologo -TP -DAfterNightEngine_EXPORTS -D_MBCS -D_WINDLL -I@SOURCE@\\src\\AfterNightEngine\\include -imsvc@SOURCE@\\deps\\include /DWIN32 /D_WINDOWS /EHsc /O2 /Ob2 /DNDEBUG -MD /arch:AVX2 /clang:-ffp-contract=off /FoCMakeFiles\\AfterNightEngine.dir\\src\\AfterNightEngine\\src\\core\\Status.cpp.obj /FdCMakeFiles\\AfterNightEngine.dir\\ -c -- @SOURCE@\\src\\AfterNightEngine\\src\\core\\Status.cpp",
+  "file": "@SOURCE@/src/AfterNightEngine/src/core/Status.cpp",
+  "output": "@SOURCE@/build/cmake/fixture/CMakeFiles/AfterNightEngine.dir/src/AfterNightEngine/src/core/Status.cpp.obj"
+},
+{
+  "directory": "@SOURCE@/build/cmake/fixture",
+  "command": "C:\\PROGRA~1\\MICROS~1\\18\\COMMUN~1\\VC\\Tools\\Llvm\\x64\\bin\\clang-cl.exe  /nologo -TP -DAfterNightEngine_EXPORTS -D_MBCS -D_WINDLL -I@SOURCE@\\src\\AfterNightEngine\\include -imsvc@SOURCE@\\deps\\include /DWIN32 /D_WINDOWS /EHsc /O2 /Ob2 /DNDEBUG -MD /arch:AVX2 /clang:-ffp-contract=off -maes -mpclmul /FoCMakeFiles\\AfterNightEngine.dir\\src\\AfterNightEngine\\src\\backends\\cpu\\StretchCpu.cpp.obj /FdCMakeFiles\\AfterNightEngine.dir\\ -c -- @SOURCE@\\src\\AfterNightEngine\\src\\backends\\cpu\\StretchCpu.cpp",
+  "file": "@SOURCE@/src/AfterNightEngine/src/backends/cpu/StretchCpu.cpp",
+  "output": "@SOURCE@/build/cmake/fixture/CMakeFiles/AfterNightEngine.dir/src/AfterNightEngine/src/backends/cpu/StretchCpu.cpp.obj"
+},
+{
+  "directory": "@SOURCE@/build/cmake/fixture",
+  "command": "C:\\PROGRA~1\\MICROS~1\\18\\COMMUN~1\\VC\\Tools\\Llvm\\x64\\bin\\clang-cl.exe  /nologo -TP -DAfterNightEnginePythonAdapter_EXPORTS -D_MBCS -D_WINDLL -I@SOURCE@\\src\\AfterNightEngine\\include /DWIN32 /D_WINDOWS /EHsc /O2 /Ob2 /DNDEBUG -MD /FoCMakeFiles\\AfterNightEnginePythonAdapter.dir\\src\\AfterNightEnginePythonAdapter\\Adapter.cpp.obj /FdCMakeFiles\\AfterNightEnginePythonAdapter.dir\\ -c -- @SOURCE@\\src\\AfterNightEnginePythonAdapter\\Adapter.cpp",
+  "file": "@SOURCE@/src/AfterNightEnginePythonAdapter/Adapter.cpp",
+  "output": "@SOURCE@/build/cmake/fixture/CMakeFiles/AfterNightEnginePythonAdapter.dir/src/AfterNightEnginePythonAdapter/Adapter.cpp.obj"
+},
+{
+  "directory": "@SOURCE@/build/cmake/fixture",
+  "command": "C:\\PROGRA~1\\MICROS~1\\18\\COMMUN~1\\VC\\Tools\\Llvm\\x64\\bin\\clang-cl.exe  /nologo -TP -DAfterNightExtensionProtocol_EXPORTS -D_MBCS -D_WINDLL /DWIN32 /D_WINDOWS /EHsc /O2 /Ob2 /DNDEBUG -MD /FoCMakeFiles\\AfterNightExtensionProtocol.dir\\src\\AfterNightExtensionProtocol\\Protocol.cpp.obj /FdCMakeFiles\\AfterNightExtensionProtocol.dir\\ -c -- @SOURCE@\\src\\AfterNightExtensionProtocol\\Protocol.cpp",
+  "file": "@SOURCE@/src/AfterNightExtensionProtocol/Protocol.cpp",
+  "output": "@SOURCE@/build/cmake/fixture/CMakeFiles/AfterNightExtensionProtocol.dir/src/AfterNightExtensionProtocol/Protocol.cpp.obj"
+},
+{
+  "directory": "@SOURCE@/build/cmake/fixture",
+  "command": "C:\\PROGRA~1\\MICROS~1\\18\\COMMUN~1\\VC\\Tools\\Llvm\\x64\\bin\\clang-cl.exe  /nologo -TP -D_MBCS /DWIN32 /D_WINDOWS /EHsc /O2 /Ob2 /DNDEBUG -MD /FoCMakeFiles\\AfterNightExtensionHostLite.dir\\src\\AfterNightExtensionHostLite\\main.cpp.obj /FdCMakeFiles\\AfterNightExtensionHostLite.dir\\ -c -- @SOURCE@\\src\\AfterNightExtensionHostLite\\main.cpp",
+  "file": "@SOURCE@/src/AfterNightExtensionHostLite/main.cpp",
+  "output": "@SOURCE@/build/cmake/fixture/CMakeFiles/AfterNightExtensionHostLite.dir/src/AfterNightExtensionHostLite/main.cpp.obj"
+},
+{
+  "directory": "@SOURCE@/build/cmake/fixture",
+  "command": "C:\\PROGRA~1\\MICROS~1\\18\\COMMUN~1\\VC\\Tools\\Llvm\\x64\\bin\\clang-cl.exe  /nologo -TP -DAfterNightControls_EXPORTS -D_MBCS -D_WINDLL -I@SOURCE@\\src\\AfterNightEngine\\include -I@SOURCE@\\src\\AfterNightPlatform\\include /DWIN32 /D_WINDOWS /EHsc /O2 /Ob2 /DNDEBUG -MD /Yc@SOURCE@/build/cmake/fixture/CMakeFiles/AfterNightControls.dir/cmake_pch.hxx /Fp@SOURCE@/build/cmake/fixture/CMakeFiles/AfterNightControls.dir/.//cmake_pch.cxx.pch /FI@SOURCE@/build/cmake/fixture/CMakeFiles/AfterNightControls.dir/cmake_pch.hxx /FoCMakeFiles\\AfterNightControls.dir\\cmake_pch.cxx.obj /FdCMakeFiles\\AfterNightControls.dir\\ -c -- @SOURCE@\\build\\cmake\\fixture\\CMakeFiles\\AfterNightControls.dir\\cmake_pch.cxx",
+  "file": "@SOURCE@/build/cmake/fixture/CMakeFiles/AfterNightControls.dir/cmake_pch.cxx",
+  "output": "@SOURCE@/build/cmake/fixture/CMakeFiles/AfterNightControls.dir/cmake_pch.cxx.obj"
+},
+{
+  "directory": "@SOURCE@/build/cmake/fixture",
+  "command": "C:\\PROGRA~1\\MICROS~1\\18\\COMMUN~1\\VC\\Tools\\Llvm\\x64\\bin\\clang-cl.exe  /nologo -TP -DAfterNightControls_EXPORTS -D_MBCS -D_WINDLL -I@SOURCE@\\src\\AfterNightEngine\\include -I@SOURCE@\\src\\AfterNightPlatform\\include /DWIN32 /D_WINDOWS /EHsc /O2 /Ob2 /DNDEBUG -MD /Yu@SOURCE@/build/cmake/fixture/CMakeFiles/AfterNightControls.dir/cmake_pch.hxx /Fp@SOURCE@/build/cmake/fixture/CMakeFiles/AfterNightControls.dir/.//cmake_pch.cxx.pch /FI@SOURCE@/build/cmake/fixture/CMakeFiles/AfterNightControls.dir/cmake_pch.hxx /FoCMakeFiles\\AfterNightControls.dir\\src\\AfterNightControls\\Controls.cpp.obj /FdCMakeFiles\\AfterNightControls.dir\\ -c -- @SOURCE@\\src\\AfterNightControls\\Controls.cpp",
+  "file": "@SOURCE@/src/AfterNightControls/Controls.cpp",
+  "output": "@SOURCE@/build/cmake/fixture/CMakeFiles/AfterNightControls.dir/src/AfterNightControls/Controls.cpp.obj"
+},
+{
+  "directory": "@SOURCE@/build/cmake/fixture",
+  "command": "C:\\PROGRA~1\\MICROS~1\\18\\COMMUN~1\\VC\\Tools\\Llvm\\x64\\bin\\clang-cl.exe  /nologo -TP -DAfterNightProcesses_EXPORTS -D_MBCS -D_WINDLL -I@SOURCE@\\src\\AfterNightEngine\\include -I@SOURCE@\\src\\AfterNightPlatform\\include /DWIN32 /D_WINDOWS /EHsc /O2 /Ob2 /DNDEBUG -MD /FoCMakeFiles\\AfterNightProcesses.dir\\src\\AfterNightProcesses\\Processes.cpp.obj /FdCMakeFiles\\AfterNightProcesses.dir\\ -c -- @SOURCE@\\src\\AfterNightProcesses\\Processes.cpp",
+  "file": "@SOURCE@/src/AfterNightProcesses/Processes.cpp",
+  "output": "@SOURCE@/build/cmake/fixture/CMakeFiles/AfterNightProcesses.dir/src/AfterNightProcesses/Processes.cpp.obj"
+},
+{
+  "directory": "@SOURCE@/build/cmake/fixture",
+  "command": "C:\\PROGRA~1\\MICROS~1\\18\\COMMUN~1\\VC\\Tools\\Llvm\\x64\\bin\\clang-cl.exe  /nologo -TP -D_MBCS /DWIN32 /D_WINDOWS /EHsc /O2 /Ob2 /DNDEBUG -MD /FoCMakeFiles\\EngineBenchCommon.dir\\src\\AfterNightBench\\common\\Oracle.cpp.obj /FdCMakeFiles\\EngineBenchCommon.dir\\EngineBenchCommon.pdb -c -- @SOURCE@\\src\\AfterNightBench\\common\\Oracle.cpp",
+  "file": "@SOURCE@/src/AfterNightBench/common/Oracle.cpp",
+  "output": "@SOURCE@/build/cmake/fixture/CMakeFiles/EngineBenchCommon.dir/src/AfterNightBench/common/Oracle.cpp.obj"
+},
+{
+  "directory": "@SOURCE@/build/cmake/fixture",
+  "command": "C:\\PROGRA~1\\MICROS~1\\18\\COMMUN~1\\VC\\Tools\\Llvm\\x64\\bin\\clang-cl.exe  /nologo -TP -D_MBCS -I@SOURCE@\\src\\AfterNightEngine\\include /DWIN32 /D_WINDOWS /EHsc /O2 /Ob2 /DNDEBUG -MD /FoCMakeFiles\\Test_EngineCore.dir\\src\\AfterNightTests\\Test_EngineCore\\CoreTest.cpp.obj /FdCMakeFiles\\Test_EngineCore.dir\\ -c -- @SOURCE@\\src\\AfterNightTests\\Test_EngineCore\\CoreTest.cpp",
+  "file": "@SOURCE@/src/AfterNightTests/Test_EngineCore/CoreTest.cpp",
+  "output": "@SOURCE@/build/cmake/fixture/CMakeFiles/Test_EngineCore.dir/src/AfterNightTests/Test_EngineCore/CoreTest.cpp.obj"
+},
+{
+  "directory": "@SOURCE@/build/cmake/fixture",
+  "command": "C:\\PROGRA~1\\MICROS~1\\18\\COMMUN~1\\VC\\Tools\\Llvm\\x64\\bin\\clang-cl.exe  /nologo -TP -D_MBCS -I@SOURCE@\\src\\AfterNightEngine\\include /DWIN32 /D_WINDOWS /EHsc /O2 /Ob2 /DNDEBUG -MD /FoCMakeFiles\\Fuzz_EngineCodec.dir\\src\\AfterNightTests\\FuzzEngine\\FuzzCodec.cpp.obj /FdCMakeFiles\\Fuzz_EngineCodec.dir\\ -c -- @SOURCE@\\src\\AfterNightTests\\FuzzEngine\\FuzzCodec.cpp",
+  "file": "@SOURCE@/src/AfterNightTests/FuzzEngine/FuzzCodec.cpp",
+  "output": "@SOURCE@/build/cmake/fixture/CMakeFiles/Fuzz_EngineCodec.dir/src/AfterNightTests/FuzzEngine/FuzzCodec.cpp.obj"
+}
+]

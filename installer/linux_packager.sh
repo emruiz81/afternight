@@ -1,14 +1,28 @@
 #!/bin/bash
+# The AppImage of AfterNight. The build's installers target runs it (cmake --workflow --preset
+# linux-release-installers), handing it what it states nothing of itself:
+#
+#   APP_VERSION    the product's version, the project's, which the build reads from the one place the application
+#                  states it; build/scripts/tools/check_installer_payload.py holds this script to taking it
+#   BIN_TREE       the runnable tree bin/<tag>/release to package, clang's by default
+#   APPIMAGE_TOOL  the appimagetool build/scripts/tools/bootstrap.py --tools downloads and checks at the version
+#                  build/versions.json pins, which is where it is looked for by default
+#   APPIMAGE_RUNTIME  the runtime appimagetool writes at the head of the AppImage, which the bootstrap downloads and
+#                  checks beside it at the release build/versions.json pins; handed none, appimagetool would download
+#                  the newest of the day and check nothing
+#   REQUIRE_DOCS_SITE=1  a release: a missing user guide stops the package
 set -euo pipefail
 
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)"
 cd "$SCRIPT_DIR"
 
 APP_NAME="AfterNight"
-APP_VERSION="2.0.0"
-DEPLOY_DIR="$SCRIPT_DIR/../bin/clang/release"
+APP_VERSION="${APP_VERSION:?the build hands this packager the version of the product}"
+BIN_TREE="${BIN_TREE:-clang}"
+DEPLOY_DIR="$SCRIPT_DIR/../bin/$BIN_TREE/release"
 APPDIR="$SCRIPT_DIR/AppDir"
-APPIMAGE_TOOL="$SCRIPT_DIR/appimagetool-x86_64.AppImage"
+APPIMAGE_TOOL="${APPIMAGE_TOOL:-$SCRIPT_DIR/appimagetool-x86_64.AppImage}"
+APPIMAGE_RUNTIME="${APPIMAGE_RUNTIME:-$SCRIPT_DIR/appimage-runtime-x86_64}"
 APPIMAGE_OUTPUT="$SCRIPT_DIR/$APP_NAME-$APP_VERSION-x86_64.AppImage"
 
 # Clean old builds
@@ -103,7 +117,7 @@ chmod +x "$APPDIR/usr/bin/AfterNightCLI"
 # The deployment's qt.conf came with the sweep and names the plugins and Qt libraries beside the application.
 echo "[6/8] Checking qt.conf beside the application..."
 if [ ! -f "$APPDIR/usr/lib/qt.conf" ]; then
-    echo "The deployment carries no qt.conf at $DEPLOY_DIR/qt.conf; run 05a-deploy_all_deps_release.sh first."
+    echo "The deployment carries no qt.conf at $DEPLOY_DIR/qt.conf; deploy the tree first (its runtime target)."
     exit 1
 fi
 
@@ -118,12 +132,17 @@ elif [ "${REQUIRE_DOCS_SITE:-0}" = "1" ]; then
 fi
 
 echo "[8/8] Building AppImage..."
-# Download appimagetool if missing
-if [ ! -f "$APPIMAGE_TOOL" ]; then
-    wget -q https://github.com/AppImage/AppImageKit/releases/download/continuous/appimagetool-x86_64.AppImage
-    chmod +x "$APPIMAGE_TOOL"
+# The pinned appimagetool and runtime, never whichever is newest that day.
+if [ ! -x "$APPIMAGE_TOOL" ]; then
+    echo "No appimagetool at $APPIMAGE_TOOL; python3 build/scripts/tools/bootstrap.py --tools downloads the pinned one."
+    exit 1
+fi
+if [ ! -f "$APPIMAGE_RUNTIME" ]; then
+    echo "No AppImage runtime at $APPIMAGE_RUNTIME; python3 build/scripts/tools/bootstrap.py --tools downloads the" \
+         "pinned one."
+    exit 1
 fi
 
-ARCH=x86_64 "$APPIMAGE_TOOL" "$APPDIR" "$APPIMAGE_OUTPUT"
+ARCH=x86_64 "$APPIMAGE_TOOL" --runtime-file "$APPIMAGE_RUNTIME" "$APPDIR" "$APPIMAGE_OUTPUT"
 
 echo "✅ Done! Generated: $APPIMAGE_OUTPUT"

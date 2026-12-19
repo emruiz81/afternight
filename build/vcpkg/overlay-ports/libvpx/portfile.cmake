@@ -17,6 +17,7 @@ vcpkg_from_github(
         "${AFTERNIGHT_LIBVPX_PORT_DIR}/0005-dont-expect-gnu-diff.patch"
         "${AFTERNIGHT_LIBVPX_PORT_DIR}/0006-gen-vcxproj-ignore-unknown-flags.patch"
         "${AFTERNIGHT_LIBVPX_PORT_DIR}/0007-msvc-use-Fo-in-toolchain-probe.patch"
+        "${AFTERNIGHT_LIBVPX_PORT_DIR}/0008-enable-shared-on-mingw.patch"
 )
 
 macro(vcpkg_from_github)

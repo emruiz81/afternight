@@ -5,8 +5,8 @@
 // device-contract cases need.
 //
 // The fixtures are a deliberate copy of the few helpers Test_EngineKernels' mock support provides, rather
-// than a file shared with that suite. This suite exists only in a tree generated with
-// AFTERNIGHT_OPENCL=1 and is deleted with the backend, while the mock's suite has to build identically
+// than a file shared with that suite. This suite is made only in a tree configured with
+// AFTERNIGHT_OPENCL=ON and is deleted with the backend, while the mock's suite has to build identically
 // whether or not this one exists.
 
 #pragma once

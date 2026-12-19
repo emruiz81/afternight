@@ -17,11 +17,11 @@ touched.
 
 Three kinds of step, and one deliberate omission:
 
-1. paths removed whole - the backend's source tree, its suite, the SDK install script and its vcpkg
-   triplet, the checker that guards the opt-in, and this file and its test;
-2. anchored regions removed from or rewritten in the build wiring - both Premake workspaces, the
-   target-select build script, the Doxygen input, and the entries six checkers and their tests keep
-   for the backend. The start anchor of a region must appear exactly once in its file and the end
+1. paths removed whole - the backend's source tree, its suite, the SDK's vcpkg manifest and triplet,
+   the checker that guards the opt-in, and this file and its test;
+2. anchored regions removed from or rewritten in the build wiring - the CMake definitions, the
+   bootstrap's opt-in step, the Doxygen input, and the entries the checkers and their tests keep for
+   the backend. The start anchor of a region must appear exactly once in its file and the end
    anchor is the first line after it, so an edit that no longer matches the tree is refused rather
    than applied to whatever is there now; and
 3. `--check`, which computes all of that without writing anything and then reads the result: no file
@@ -57,7 +57,7 @@ REPO_ROOT = pathlib.Path(__file__).resolve().parents[3]
 # How the proof spells itself. A substring rather than a token, because every name it goes by carries
 # it - the module, the suite, the switch, the triplet, the export macro - and a word boundary would
 # find none of them. `cuda`, `sycl` and the rest are deliberately not here: they belong to
-# check_build_graph.py, which stays and refuses a GPU SDK in any generated target, and one of them is
+# check_build_graph.py, which stays and refuses a GPU SDK in any target of a configured tree, and one of them is
 # also an FFmpeg hardware decoder this engine names for reasons that have nothing to do with a GPU
 # backend.
 PROOF_TOKENS = ('opencl',)
@@ -66,13 +66,14 @@ PROOF_TOKENS = ('opencl',)
 # names, which the product writes as `openCluster` and `OpenCluster`.
 PROOF_TOKEN_EXCEPTIONS = ('opencluster',)
 
-# Where a build can be made of something. Markdown under these roots is prose and is read by a
-# person, like the documentation below.
-SCANNED_ROOTS = ('build', 'src')
+# Where a build can be made of something: the trees the sources and the scripts are in, and the CMake build's
+# definitions at the root and under cmake/. Markdown under these roots is prose and is read by a person, like the
+# documentation below.
+SCANNED_ROOTS = ('build', 'src', 'cmake', 'CMakeLists.txt', 'CMakePresets.json')
 PROSE_SUFFIXES = ('.md',)
 
 # Files that may still name the SDK after the proof is gone. The build-graph checker names it because
-# refusing any generated target that reaches a GPU SDK is its job. The FFmpeg overlay is an upstream
+# refusing any target that reaches a GPU SDK is its job. The FFmpeg overlay is an upstream
 # package recipe with an unselected OpenCL feature; it neither belongs to the proof nor makes the
 # engine reach that SDK. Keep the exemption to the four files that describe that optional feature so
 # a new mention anywhere else still has to join the removal manifest.
@@ -102,7 +103,7 @@ DOCUMENTATION_RECORDS = ()
 REMOVED_PATHS = (
     'src/AfterNightEngineOpenClBackend',
     'src/AfterNightTests/Test_EngineOpenClBackend',
-    'build/scripts/msvc/install_opencl_backend_deps.bat',
+    'build/vcpkg/opencl',
     'build/vcpkg/triplets/x64-windows-opencl.cmake',
     'build/scripts/tools/check_gpu_backend_optionality.py',
     'build/scripts/tools/check_gpu_backend_optionality_test.py',
@@ -111,22 +112,15 @@ REMOVED_PATHS = (
 )
 
 # Build output the proof leaves behind, swept whenever it is there and never missed when it is not.
-# None of it is tracked, so deleting sources alone would leave a generated project describing a target
-# no workspace generates any more - which check_build_graph.py reads and refuses - and a built backend
-# in the directory a packager copies from. Premake deletes no project file, and the generation that
-# used to remove these goes with the rest of the opt-in, so this sweep is what replaces it. The
-# installed SDK is deliberately not here: `vcpkg/installed/x64-windows-opencl` belongs to the vcpkg
-# checkout rather than to this repository, and is removed with vcpkg's own tools.
+# None of it is tracked, so deleting sources alone would leave a built backend in the runnable tree a
+# packager copies from, and a configured tree's objects for a target nothing makes any more. The
+# installed SDK is deliberately not here: build/vcpkg/opencl/vcpkg_installed goes with the manifest it
+# was installed from.
 GENERATED_GLOBS = (
-    'build/vs2026-msvc/AfterNightEngineOpenClBackend.vcxproj*',
-    'build/vs2026-msvc/tests/Test_EngineOpenClBackend.vcxproj*',
-    'build/vs2026-clang/AfterNightEngineOpenClBackend.vcxproj*',
-    'build/vs2026-clang/tests/Test_EngineOpenClBackend.vcxproj*',
     'bin/*/*/AfterNightEngineOpenClBackend*',
     'bin/*/*/Test_EngineOpenClBackend*',
-    'lib/*/AfterNightEngineOpenClBackend*',
-    'obj/AfterNightEngineOpenClBackend',
-    'obj/AfterNightTests/Test_EngineOpenClBackend',
+    'build/cmake/*/src/AfterNightEngineOpenClBackend',
+    'build/cmake/*/src/AfterNightTests/CMakeFiles/Test_EngineOpenClBackend.dir',
 )
 
 
@@ -154,62 +148,36 @@ class Edit:
 
 
 EDITS = (
-    # ---- The main workspace: the opt-in switch, the project-file sweep it shares, and the project.
-    Edit('build/premake/afternight-pm5.lua',
-         start='-- The OpenCL proof backend has the opposite default: it is generated only when AFTERNIGHT_OPENCL=1',
-         before='workspace "AfterNight"',
-         removes=22,
-         replacement=('',)),
-    Edit('build/premake/afternight-pm5.lua',
-         start='    -- The AfterNightEngineOpenClBackend shared library: the opt-in OpenCL proof backend.',
-         before='    -- The CLI interface',
-         removes=97,
+    # ---- The CMake build: the option, the backend's directory, the loader it links and the suite made with it.
+    Edit('CMakeLists.txt',
+         start='# adapter likewise, OFF building it without the runtime, where it reports itself absent. The OpenCL proof '
+               'backend has',
+         before='option(AFTERNIGHT_RAWSPEED "Build the private RAW decoding stack into the engine" ON)',
+         removes=2,
+         replacement=('# adapter likewise, OFF building it without the runtime, where it reports itself absent.',)),
+    Edit('CMakeLists.txt',
+         start='option(AFTERNIGHT_OPENCL "Build the OpenCL proof backend and its suite (Windows, never shipped)" OFF)',
+         before=None,
+         removes=1,
          replacement=()),
-
-    # ---- The test workspace: the same switch, the external reference, and the suite.
-    # The switch and the sweep of the suite's stale project file are two regions rather than one,
-    # because what sits between them - the names every suite that links the benchmark layer resolves -
-    # belongs to the workspace and arrived after this procedure was written.
-    Edit('build/premake/afternight-test-pm5.lua',
-         start="-- The opt-in OpenCL proof backend's suite is generated with the backend or not at all, "
-               'under the switch',
-         before='-- The engine-neutral benchmark layer is the one static library of this workspace that an',
+    Edit('CMakeLists.txt',
+         start='if(AFTERNIGHT_OPENCL AND WIN32)',
+         before='add_subdirectory(src/AfterNightBench)',
          removes=5,
-         replacement=('',)),
-    Edit('build/premake/afternight-test-pm5.lua',
-         start="-- As in afternight-pm5.lua: a generation without the opt-in removes the suite's project "
-               'file an earlier',
-         before='workspace "AfterNightTest"',
+         replacement=()),
+    Edit('cmake/AfterNightDependencies.cmake',
+         start="    # The OpenCL loader's import library, for the opt-in proof backend, which loads the loader on demand; "
+               'the loader is',
+         before='else()',
          removes=13,
          replacement=()),
-    Edit('build/premake/afternight-test-pm5.lua',
-         start='    -- The opt-in OpenCL proof backend, referenced for its one suite and only in a tree '
-               'that asked for it.',
-         before='    filter {} -- Clear all filters',
-         removes=19,
+    Edit('src/AfterNightTests/CMakeLists.txt',
+         start="# The opt-in OpenCL proof backend's suite, made with the backend or not at all. Every device case skips "
+               'by name on a',
+         before='# The fuzz targets: one program per subject, the shape a coverage-guided fuzzer requires, each '
+                'driving one',
+         removes=6,
          replacement=()),
-    Edit('build/premake/afternight-test-pm5.lua',
-         start="    -- The opt-in OpenCL proof backend's suite, generated with the backend or not at all. "
-               'What it covers',
-         before='    ----------------------------------------------------------------------------------',
-         removes=14,
-         replacement=()),
-
-    # ---- The target-select build script, which builds the pair when a solution names them.
-    Edit('build/scripts/msvc/build_afternightengine.bat',
-         start='REM The opt-in OpenCL proof backend and its suite exist only in a tree generated with',
-         before='set "MAIN_TARGETS=AfterNightEngine;AfterNightEnginePythonAdapter"',
-         removes=4,
-         replacement=()),
-    # The two opt-in lines end where the block that records the tree's instrumentation begins, which
-    # this script needs and which arrived after this procedure was written.
-    Edit('build/scripts/msvc/build_afternightengine.bat',
-         start='findstr /C:"AfterNightEngineOpenClBackend.vcxproj" '
-               '"..\\..\\%PROJECT_TREE%\\AfterNight.slnx" >nul 2>&1 && '
-               'set "MAIN_TARGETS=%MAIN_TARGETS%;AfterNightEngineOpenClBackend"',
-         before='REM An instrumented generation and an ordinary one write their binaries to one directory and their',
-         removes=3,
-         replacement=('',)),
 
     # ---- The provenance register loses the SDK it recorded, and the checker that reads it loses the
     #      backend's tree. Both keep everything else: the register still holds every other library,
@@ -258,8 +226,7 @@ EDITS = (
     Edit('build/scripts/tools/check_build_graph.py',
          start='# The opt-in GPU backends, and the one suite each is allowed to be linked by. Unlike an '
                'adapter, a',
-         before='# How a GPU SDK shows up in a generated project. A directory is recognised by a whole '
-                'path component -',
+         before='# How a GPU SDK shows up in a target. A directory is recognised by a whole path component -',
          removes=7,
          replacement=('# The opt-in GPU backends, and the one suite each is allowed to be linked by. '
                       'Unlike an adapter, a',
@@ -267,19 +234,19 @@ EDITS = (
                       'default rather than a',
                       '# regression; the rules below apply to whichever tree does contain one. There is '
                       'none in the tree, and',
-                      '# the rules stay, so the next one is held to them from its first generation.',
+                      '# the rules stay, so the next one is held to them from the first tree that makes it.',
                       'OPTIONAL_BACKEND_SUITES = {}',
                       '')),
     Edit('build/scripts/tools/check_build_graph_test.py',
          start="OPENCL_SDK_INCLUDE = os.path.join('..', '..', 'vcpkg', 'installed', 'x64-windows-opencl', "
                "'include')",
-         before='class MakefileTreeCase(unittest.TestCase):',
+         before='class InstructionSetTests(unittest.TestCase):',
          removes=98,
          replacement=("CUDA_TOOLKIT_INCLUDE = 'C:\\\\Program Files\\\\NVIDIA GPU Computing Toolkit"
                       "\\\\CUDA\\\\v13.0\\\\include'",
                       '',
                       '',
-                      'class GpuSdkGuardTests(VisualStudioTreeCase):',
+                      'class GpuSdkGuardTests(TreeCase):',
                       '    """No target may reach a GPU SDK. No tree has one, and this is the rule that',
                       '    keeps the next accelerator from arriving as a dependency of everything."""',
                       '',
@@ -430,6 +397,46 @@ EDITS = (
                       '"$DEPLOY_DIR/" "$APPDIR/usr/lib/"',)),
 
 
+    # ---- The bootstrap's opt-in step, which installs the backend's SDK from its manifest, and its cases.
+    Edit('build/scripts/tools/bootstrap.py',
+         start="* `--opencl` (Windows, never by default) installs the OpenCL proof backend's SDK from build/vcpkg/opencl the "
+               'same way;',
+         before=None,
+         removes=1,
+         replacement=()),
+    Edit('build/scripts/tools/bootstrap.py',
+         start='`--all`, the default, is every step but `--opencl` and `--tsan-onetbb`. Configure never installs anything: '
+               'it finds what',
+         before=None,
+         removes=1,
+         replacement=('`--all`, the default, is every step but `--tsan-onetbb`. Configure never installs anything: it finds '
+                      'what',)),
+    Edit('build/scripts/tools/bootstrap.py',
+         start="STEPS = ('system', 'vcpkg', 'raw', 'opencl', 'qt', 'python', 'tsan-onetbb', 'tools')",
+         before=None,
+         removes=1,
+         replacement=("STEPS = ('system', 'vcpkg', 'raw', 'qt', 'python', 'tsan-onetbb', 'tools')",)),
+    Edit('build/scripts/tools/bootstrap.py',
+         start="OPENCL_TRIPLET = 'x64-windows-opencl'",
+         before=None,
+         removes=1,
+         replacement=()),
+    Edit('build/scripts/tools/bootstrap.py',
+         start='    def opencl(self):',
+         before='    def qt(self):',
+         removes=6,
+         replacement=()),
+    Edit('build/scripts/tools/bootstrap_test.py',
+         start='    def test_the_opt_in_sdk_s_manifest_is_installed_for_its_own_triplet_into_its_own_tree(self):',
+         before='    def test_a_triplet_named_replaces_the_general_one(self):',
+         removes=7,
+         replacement=()),
+    Edit('build/scripts/tools/bootstrap_test.py',
+         start="        self.assertNotIn('x64-windows-opencl', output)",
+         before=None,
+         removes=1,
+         replacement=()),
+
     # ---- The reference read the backend's surface with its own decoration expanded away, and the
     #      internal reference read its implementation.
     Edit('build/doxygen/AfterNightEngine.doxyfile',
@@ -455,7 +462,7 @@ EDITS = (
     # ---- check_public_documentation.py documented the backend's published surface.
     Edit('build/scripts/tools/check_public_documentation.py',
          start="# surface it had not read. The opt-in GPU backend's surface is read whether or not a tree "
-               'was generated',
+               'was configured',
          before="PUBLIC_INCLUDE_DIRS = (PUBLIC_INCLUDE_DIR,",
          removes=2,
          replacement=('# surface it had not read.',)),
@@ -473,7 +480,7 @@ EDITS = (
          removes=1,
          replacement=()),
     Edit('build/scripts/tools/check_process_state.py',
-         start='    # ---- The opt-in proof backend, which exists only in a tree generated with its switch.',
+         start='    # ---- The opt-in proof backend, which is made only in a tree configured with its option.',
          before=')',
          removes=6,
          replacement=()),
@@ -488,7 +495,7 @@ EDITS = (
 
     # ---- The sanitizer matrix stated why the backend's suite is the one row no configuration runs,
     #      and the runner's own suite used that row as its example of a skip naming a target nothing
-    #      defines. The three rows go with the suite they name; the example is kept and renamed,
+    #      makes. The three rows go with the suite they name; the example is kept and renamed,
     #      because the rule it states - a skip row for an absent target is allowed - outlives the
     #      proof that happened to be the first absent target.
     Edit('build/scripts/tools/sanitizer_matrix.txt',
@@ -513,14 +520,14 @@ EDITS = (
          removes=2,
          replacement=("            MATRIX + 'run address suite.absent Test_EngineAbsentSuite skip=a suite "
                       "that no '",
-                      "                     'generated tree defines is still a row worth stating\\n')",)),
+                      "                     'configured tree makes is still a row worth stating\\n')",)),
 
     # ---- The conformance registry lists the backend's suite as the one suite a default tree does
-    #      not generate. The row goes with the suite; the `optional` presence stays, because the rule
-    #      it states - a registered suite a generated tree may not contain - outlives the proof that
+    #      not make. The row goes with the suite; the `optional` presence stays, because the rule it
+    #      states - a registered suite a configured tree may not make - outlives the proof that
     #      happened to be the first one.
     Edit('build/scripts/tools/conformance_matrix.txt',
-         start="# The device proof's suite, generated with its backend or not at all. `optional` is decided by",
+         start="# The device proof's suite, made with its backend or not at all. `optional` is decided by the",
          before='# ---------------------------------------------------------------------------------------------',
          removes=4,
          replacement=()),
@@ -569,7 +576,8 @@ def _relative(repo_root, path):
 
 
 def tracked_files(repo_root, roots):
-    """Every file under `roots` that the repository tracks, or that is there when git cannot say."""
+    """Every file under `roots`, or that a root names, that the repository tracks, or that is there when git cannot
+    say."""
     result = subprocess.run(['git', 'ls-files', '--', *roots], cwd=repo_root,
                             capture_output=True, text=True, check=False)
     if result.returncode == 0 and result.stdout.strip():
@@ -577,6 +585,9 @@ def tracked_files(repo_root, roots):
     found = []
     for root in roots:
         base = repo_root / root
+        if base.is_file():
+            found.append(_relative(repo_root, base))
+            continue
         if not base.is_dir():
             continue
         for path in base.rglob('*'):
@@ -769,7 +780,7 @@ def main(argv=None, stream=None):
         apply(repo_root)
         print('Removed the GPU proof: %d files deleted, %d rewritten, and %d generated artefact(s) '
               'swept.' % (len(result.removed), len(result.rewritten), len(result.generated)), file=out)
-        print('Regenerate the project files, then build and run the checks; no GPU SDK is needed for '
+        print('Configure the trees again, then build and run the checks; no GPU SDK is needed for '
               'any of it.', file=out)
         print('Still to edit by hand, where each describes the proof: %s' % ', '.join(result.documentation),
               file=out)

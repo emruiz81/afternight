@@ -23,7 +23,8 @@ DEPENDENCY_LOCK = "docs/dev/dependency-lock.json"
 SOURCE_ROOTS = ("src/AfterNightBench",
                 "src/AfterNightEngine",
                 "src/AfterNightTests/Test_EngineImageOps",
-                "src/AfterNightTests/Test_EngineBenchCommon", "build/premake", "build/scripts/msvc", "build/scripts/tools", "build/vcpkg",
+                "src/AfterNightTests/Test_EngineBenchCommon", "CMakeLists.txt", "cmake", "CMakePresets.json",
+                "build/scripts/tools", "build/vcpkg",
                 DEPENDENCY_LOCK)
 # The audit's immutable capture identities, independent of a host's manifest paths.
 CAPTURES = {

@@ -6366,7 +6366,7 @@
         "AfterNightEngine/IO/StarProfileFile.h": {
           "external": 0,
           "sibling": 5,
-          "standard": 12
+          "standard": 11
         },
         "AfterNightEngine/IO/TiffCodec.h": {
           "external": 0,
@@ -6576,7 +6576,7 @@
         "AfterNightEngine/Interop/StarProfileDocument.h": {
           "external": 0,
           "sibling": 4,
-          "standard": 12
+          "standard": 11
         },
         "AfterNightEngine/Runtime/BackendDispatch.h": {
           "external": 0,
@@ -6660,10 +6660,10 @@
         }
       },
       "publicHeaders": 284,
-      "standardAcrossSurface": 17
+      "standardAcrossSurface": 16
     }
   },
-  "includesNote": "Why the include ceilings are where they are. A count is a transitive closure, so a header that composes a lower layer inherits that layer's closure whole, and the composition roots of a subsystem land highest. The 44 sibling headers per public header is what Algorithms/Stacking/StackExecutor.h and StackSourceRules.h reach: the executor composes every operation a stack runs - its source, with calibration and both normalizations behind it, the working set, accumulation, weighting and the quality summaries - and StackSourceRules.h states what the source path derives from the whole stack model; 44 of 284 public headers still refuses a header that reaches most of the surface. The 14 standard headers per public header is the twelve the result and image models bring to nearly every operation header - <bit>, <cstddef>, <cstdint>, <exception>, <limits>, <memory>, <optional>, <span>, <string>, <type_traits>, <utility> and <vector>, which Image/ImageStorage.h reaches exactly - plus <array> and <string_view>, which six headers reach together: Algorithms/Photometry/PhotometricColorCalibration.h, the spectrophotometric calibration, fit, samples and transition headers, and IO/ProcessingStateCards.h. Both ceilings bind: a header that would pass one forward-declares what it only names, or splits what its callers need from a composition they do not, before a ceiling moves. The surface as a whole reaches 17 distinct standard headers against its ceiling of 25, and no public header reaches an external one, because a public header that needed an external include root would carry a library to every caller.",
+  "includesNote": "Why the include ceilings are where they are. A count is a transitive closure, so a header that composes a lower layer inherits that layer's closure whole, and the composition roots of a subsystem land highest. The 44 sibling headers per public header is what Algorithms/Stacking/StackExecutor.h and StackSourceRules.h reach: the executor composes every operation a stack runs - its source, with calibration and both normalizations behind it, the working set, accumulation, weighting and the quality summaries - and StackSourceRules.h states what the source path derives from the whole stack model; 44 of 284 public headers still refuses a header that reaches most of the surface. The 14 standard headers per public header is the twelve the result and image models bring to nearly every operation header - <bit>, <cstddef>, <cstdint>, <exception>, <limits>, <memory>, <optional>, <span>, <string>, <type_traits>, <utility> and <vector>, which Image/ImageStorage.h reaches exactly - plus <array> and <string_view>, which six headers reach together: Algorithms/Photometry/PhotometricColorCalibration.h, the spectrophotometric calibration, fit, samples and transition headers, and IO/ProcessingStateCards.h. Both ceilings bind: a header that would pass one forward-declares what it only names, or splits what its callers need from a composition they do not, before a ceiling moves. The surface as a whole reaches 16 distinct standard headers against its ceiling of 25, and no public header reaches an external one, because a public header that needed an external include root would carry a library to every caller.",
   "isa": {
     "hosts": {
       "bench-linux": {

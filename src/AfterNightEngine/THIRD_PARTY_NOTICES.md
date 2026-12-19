@@ -1,6 +1,6 @@
 # Third-party notices
 
-The optional private RAW backend owns two pinned vcpkg packages. LibRaw 0.22.1 and its
+The optional private RAW backend owns two pinned vcpkg packages. LibRaw 0.22.3 and its
 `eb98e4325aef2ce85d2eb031c2ff18640ca616d3` CMake recipe retain their complete upstream COPYRIGHT,
 LGPL/CDDL and per-source notices. RawSpeed is pinned to
 `de70ef5fbc62cde91009c8cff7a206272abe631e`, including its matching camera database, root LGPL 2.1

@@ -3,8 +3,8 @@
 
 // Entry point for the opt-in OpenCL proof backend's suite.
 //
-// The suite links the engine, the backend and gtest, and exists only in a tree generated with
-// AFTERNIGHT_OPENCL=1. It proves the backend on whatever GPU the host has, through the engine's checked
+// The suite links the engine, the backend and gtest, and is made only in a tree configured with
+// AFTERNIGHT_OPENCL=ON. It proves the backend on whatever GPU the host has, through the engine's checked
 // `Device` facade, and it says so when the host has none: every case that needs a device skips with the
 // runtime's own answer rather than passing. On the nominated host, AFTERNIGHT_TEST_REQUIRE_OPENCL=1 turns
 // that skip into a failure, because there a skipped suite would be a proof that never ran.

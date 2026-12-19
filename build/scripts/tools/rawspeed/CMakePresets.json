@@ -1,0 +1,333 @@
+{
+  "version": 6,
+  "cmakeMinimumRequired": {
+    "major": 3,
+    "minor": 25,
+    "patch": 0
+  },
+  "configurePresets": [
+    {
+      "name": "base",
+      "hidden": true,
+      "generator": "Ninja",
+      "binaryDir": "${sourceDir}/../../../../build/raw-qualification/${presetName}",
+      "cacheVariables": {
+        "CMAKE_TOOLCHAIN_FILE": "${sourceDir}/../../../../vcpkg/scripts/buildsystems/vcpkg.cmake",
+        "VCPKG_OVERLAY_TRIPLETS": "${sourceDir}/../../../../build/vcpkg/triplets",
+        "VCPKG_MANIFEST_MODE": "OFF",
+        "VCPKG_INSTALLED_DIR": "${sourceDir}/../../../../build/vcpkg/raw/vcpkg_installed"
+      }
+    },
+    {
+      "name": "windows",
+      "hidden": true,
+      "inherits": "base",
+      "description": "The Microsoft compiler, against the private RAW manifest's tree and the engine a clang-cl tree of the repository builds.",
+      "condition": {
+        "type": "equals",
+        "lhs": "${hostSystemName}",
+        "rhs": "Windows"
+      },
+      "architecture": {
+        "value": "x64",
+        "strategy": "external"
+      },
+      "toolset": {
+        "value": "host=x64",
+        "strategy": "external"
+      },
+      "cacheVariables": {
+        "CMAKE_C_COMPILER": "cl",
+        "CMAKE_CXX_COMPILER": "cl",
+        "VCPKG_TARGET_TRIPLET": "x64-windows-raw",
+        "AN_GENERAL": "${sourceDir}/../../../../vcpkg_installed/x64-windows",
+        "AN_PRIVATE": "${sourceDir}/../../../../build/vcpkg/raw/vcpkg_installed/x64-windows-raw"
+      }
+    },
+    {
+      "name": "linux",
+      "hidden": true,
+      "inherits": "base",
+      "description": "The compiler the private RAW triplet nominates, against the private RAW manifest's tree and the engine a Linux tree of the repository builds.",
+      "condition": {
+        "type": "equals",
+        "lhs": "${hostSystemName}",
+        "rhs": "Linux"
+      },
+      "cacheVariables": {
+        "CMAKE_C_COMPILER": "/usr/bin/clang-21",
+        "CMAKE_CXX_COMPILER": "/usr/bin/clang++-21",
+        "VCPKG_TARGET_TRIPLET": "x64-linux-raw",
+        "AN_GENERAL": "${sourceDir}/../../../../vcpkg_installed/x64-linux",
+        "AN_PRIVATE": "${sourceDir}/../../../../build/vcpkg/raw/vcpkg_installed/x64-linux-raw"
+      }
+    },
+    {
+      "name": "windows-release",
+      "inherits": "windows",
+      "description": "The qualification tools against the engine the clang-cl-release tree builds, installed into its runnable tree.",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release",
+        "AN_ENGINE_LIBRARY": "${sourceDir}/../../../../build/cmake/clang-cl-release/lib/AfterNightEngine.lib",
+        "CMAKE_INSTALL_PREFIX": "${sourceDir}/../../../../bin/clang-cl/release"
+      }
+    },
+    {
+      "name": "windows-debug",
+      "inherits": "windows",
+      "description": "The qualification tools against the engine the clang-cl-debug tree builds, installed into its runnable tree.",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Debug",
+        "AN_ENGINE_LIBRARY": "${sourceDir}/../../../../build/cmake/clang-cl-debug/lib/AfterNightEngine_d.lib",
+        "CMAKE_INSTALL_PREFIX": "${sourceDir}/../../../../bin/clang-cl/debug"
+      }
+    },
+    {
+      "name": "windows-native-release",
+      "inherits": "windows",
+      "description": "The native-only rollback's tools, without either private package, against the engine the clang-cl-release tree builds with AFTERNIGHT_RAWSPEED=OFF; installed into its runnable tree.",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release",
+        "AN_ENGINE_LIBRARY": "${sourceDir}/../../../../build/cmake/clang-cl-release/lib/AfterNightEngine.lib",
+        "CMAKE_INSTALL_PREFIX": "${sourceDir}/../../../../bin/clang-cl/release",
+        "AN_NATIVE_ONLY": "ON"
+      }
+    },
+    {
+      "name": "windows-native-debug",
+      "inherits": "windows",
+      "description": "The native-only rollback's tools, without either private package, against the engine the clang-cl-debug tree builds with AFTERNIGHT_RAWSPEED=OFF; installed into its runnable tree.",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Debug",
+        "AN_ENGINE_LIBRARY": "${sourceDir}/../../../../build/cmake/clang-cl-debug/lib/AfterNightEngine_d.lib",
+        "CMAKE_INSTALL_PREFIX": "${sourceDir}/../../../../bin/clang-cl/debug",
+        "AN_NATIVE_ONLY": "ON"
+      }
+    },
+    {
+      "name": "linux-release",
+      "inherits": "linux",
+      "description": "The qualification tools against the engine the linux-release tree builds, installed into its runnable tree.",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release",
+        "AN_ENGINE_LIBRARY": "${sourceDir}/../../../../bin/clang/release/libAfterNightEngine.so",
+        "CMAKE_INSTALL_PREFIX": "${sourceDir}/../../../../bin/clang/release"
+      }
+    },
+    {
+      "name": "linux-debug",
+      "inherits": "linux",
+      "description": "The qualification tools against the engine the linux-debug tree builds, installed into its runnable tree.",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Debug",
+        "AN_ENGINE_LIBRARY": "${sourceDir}/../../../../bin/clang/debug/libAfterNightEngine_d.so",
+        "CMAKE_INSTALL_PREFIX": "${sourceDir}/../../../../bin/clang/debug"
+      }
+    },
+    {
+      "name": "linux-native-release",
+      "inherits": "linux",
+      "description": "The native-only rollback's tools, without either private package, against the engine the linux-release tree builds with AFTERNIGHT_RAWSPEED=OFF; installed into its runnable tree.",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release",
+        "AN_ENGINE_LIBRARY": "${sourceDir}/../../../../bin/clang/release/libAfterNightEngine.so",
+        "CMAKE_INSTALL_PREFIX": "${sourceDir}/../../../../bin/clang/release",
+        "AN_NATIVE_ONLY": "ON"
+      }
+    },
+    {
+      "name": "linux-native-debug",
+      "inherits": "linux",
+      "description": "The native-only rollback's tools, without either private package, against the engine the linux-debug tree builds with AFTERNIGHT_RAWSPEED=OFF; installed into its runnable tree.",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Debug",
+        "AN_ENGINE_LIBRARY": "${sourceDir}/../../../../bin/clang/debug/libAfterNightEngine_d.so",
+        "CMAKE_INSTALL_PREFIX": "${sourceDir}/../../../../bin/clang/debug",
+        "AN_NATIVE_ONLY": "ON"
+      }
+    },
+    {
+      "name": "linux-asan",
+      "inherits": "linux",
+      "description": "The boundary's regression and corpus driver under the address and undefined-behaviour sanitizers, Debug assertions at -O1, linked with the instrumented private packages rawspeed/sanitize.py installs into build/raw-sanitizers/installed; sanitize.py builds and runs it.",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Debug",
+        "CMAKE_C_FLAGS": "-O1 -fsanitize=address,undefined -fno-omit-frame-pointer -fno-sanitize=vptr",
+        "CMAKE_CXX_FLAGS": "-O1 -fsanitize=address,undefined -fno-omit-frame-pointer -fno-sanitize=vptr",
+        "CMAKE_EXE_LINKER_FLAGS": "-O1 -fsanitize=address,undefined -fno-omit-frame-pointer -fno-sanitize=vptr",
+        "BUILD_SHARED_LIBS": "OFF",
+        "AN_ENGINE_DRIVERS": "OFF",
+        "AN_PRIVATE_PREFIX": "${sourceDir}/../../../../build/raw-sanitizers/installed",
+        "CMAKE_PREFIX_PATH": "${sourceDir}/../../../../build/raw-sanitizers/installed;${sourceDir}/../../../../build/vcpkg/raw/vcpkg_installed/x64-linux-raw"
+      }
+    }
+  ],
+  "buildPresets": [
+    {
+      "name": "windows-release",
+      "configurePreset": "windows-release",
+      "targets": [
+        "install"
+      ]
+    },
+    {
+      "name": "windows-debug",
+      "configurePreset": "windows-debug",
+      "targets": [
+        "install"
+      ]
+    },
+    {
+      "name": "windows-native-release",
+      "configurePreset": "windows-native-release",
+      "targets": [
+        "install"
+      ]
+    },
+    {
+      "name": "windows-native-debug",
+      "configurePreset": "windows-native-debug",
+      "targets": [
+        "install"
+      ]
+    },
+    {
+      "name": "linux-release",
+      "configurePreset": "linux-release",
+      "targets": [
+        "install"
+      ]
+    },
+    {
+      "name": "linux-debug",
+      "configurePreset": "linux-debug",
+      "targets": [
+        "install"
+      ]
+    },
+    {
+      "name": "linux-native-release",
+      "configurePreset": "linux-native-release",
+      "targets": [
+        "install"
+      ]
+    },
+    {
+      "name": "linux-native-debug",
+      "configurePreset": "linux-native-debug",
+      "targets": [
+        "install"
+      ]
+    },
+    {
+      "name": "linux-asan",
+      "configurePreset": "linux-asan"
+    }
+  ],
+  "workflowPresets": [
+    {
+      "name": "windows-release",
+      "steps": [
+        {
+          "type": "configure",
+          "name": "windows-release"
+        },
+        {
+          "type": "build",
+          "name": "windows-release"
+        }
+      ]
+    },
+    {
+      "name": "windows-debug",
+      "steps": [
+        {
+          "type": "configure",
+          "name": "windows-debug"
+        },
+        {
+          "type": "build",
+          "name": "windows-debug"
+        }
+      ]
+    },
+    {
+      "name": "windows-native-release",
+      "steps": [
+        {
+          "type": "configure",
+          "name": "windows-native-release"
+        },
+        {
+          "type": "build",
+          "name": "windows-native-release"
+        }
+      ]
+    },
+    {
+      "name": "windows-native-debug",
+      "steps": [
+        {
+          "type": "configure",
+          "name": "windows-native-debug"
+        },
+        {
+          "type": "build",
+          "name": "windows-native-debug"
+        }
+      ]
+    },
+    {
+      "name": "linux-release",
+      "steps": [
+        {
+          "type": "configure",
+          "name": "linux-release"
+        },
+        {
+          "type": "build",
+          "name": "linux-release"
+        }
+      ]
+    },
+    {
+      "name": "linux-debug",
+      "steps": [
+        {
+          "type": "configure",
+          "name": "linux-debug"
+        },
+        {
+          "type": "build",
+          "name": "linux-debug"
+        }
+      ]
+    },
+    {
+      "name": "linux-native-release",
+      "steps": [
+        {
+          "type": "configure",
+          "name": "linux-native-release"
+        },
+        {
+          "type": "build",
+          "name": "linux-native-release"
+        }
+      ]
+    },
+    {
+      "name": "linux-native-debug",
+      "steps": [
+        {
+          "type": "configure",
+          "name": "linux-native-debug"
+        },
+        {
+          "type": "build",
+          "name": "linux-native-debug"
+        }
+      ]
+    }
+  ]
+}

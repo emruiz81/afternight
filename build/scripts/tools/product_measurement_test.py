@@ -764,14 +764,11 @@ class ArchiveTest(unittest.TestCase):
         self.assertEqual(toolchain['linker'], [])
         self.assertEqual(measurement.binary_toolchain([self.bin / 'AfterNight.exe'])['compilers'], [])
 
-    def test_the_qt_version_is_the_assignment_not_a_path_that_uses_it(self) -> None:
-        common = ('      qtincludepath("../../Qt6/" .. common.QT_VERSION .. "/include")\n'
-                  'AfterNightCommon.QT_VERSION = "6.10.3"\n'
-                  '        return "../../Qt6/" .. AfterNightCommon.QT_VERSION .. "/"\n')
-        self.assertEqual(measurement.qt_version(common), '6.10.3')
-        self.assertEqual(measurement.qt_version('local QT_VERSION = "6.9.1"\n'), '6.9.1')
-        self.assertEqual(measurement.qt_version('qtpath("../../Qt6/" .. QT_VERSION)\n'), '')
-        repository = pathlib.Path(__file__).resolve().parents[3] / 'build/premake/afternight-common.lua'
+    def test_the_qt_version_is_the_one_the_versions_file_names(self) -> None:
+        self.assertEqual(measurement.qt_version('{"qt": {"version": "6.10.3"}, "pyside6": "6.9.1"}'), '6.10.3')
+        self.assertEqual(measurement.qt_version('{"pyside6": "6.9.1"}'), '')
+        self.assertEqual(measurement.qt_version('QT_VERSION = "6.10.3"'), '')
+        repository = pathlib.Path(__file__).resolve().parents[3] / 'build/versions.json'
         self.assertRegex(measurement.qt_version(repository.read_text(encoding='utf-8')), r'^\d+\.\d+\.\d+$')
 
 

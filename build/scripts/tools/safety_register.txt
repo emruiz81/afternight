@@ -98,14 +98,14 @@ review libtiff
                 mention it concern OpenSlide and libvips and are not advisories about libtiff.
 
 review libpng
-    version     1.6.58
+    version     1.6.59
     binaries    libpng16.dll
-    reviewed    2026-09-23
-    source      NVD, 57 CVEs naming libpng:libpng with their ranges evaluated here, and keyword search since
-                2025-09-23
+    reviewed    2026-12-14
+    source      NVD keyword and CPE search since 2026-09-23, pnggroup/libpng's GitHub advisories and issue 794, and the
+                1.6.59 ANNOUNCE
     advisories  CVE-2026-3713, CVE-2026-40930
-    outcome     No analysed range includes 1.6.58. Two unanalysed CVEs concern the library and are answered
-                below; two more concern cups-filters and a Perl module.
+    outcome     1.6.59 of 2026-09-28 fixes CVE-2026-46675, a use after free of zlib input in png_read_end that every
+                release from 1.6.0 to 1.6.58 had. The two listed advisories are answered below.
 
 review libjpeg-turbo
     version     3.2.0
@@ -117,17 +117,19 @@ review libjpeg-turbo
     outcome     No analysed range includes 3.2.0; one unanalysed CVE concerns 3.2.0 and is answered below.
 
 review libraw
-    version     0.22.1
+    version     0.22.3
     binaries    afternight_libraw_r.dll
-    reviewed    2026-09-23
-    source      NVD, 63 CVEs naming libraw:libraw with their ranges evaluated here; the LibRaw 0.22.1
-                Changelog.txt in the source this repository builds; the oss-security announcement of
-                2026-04-11; libraw.org's release notes
-    advisories  CVE-2026-20884, CVE-2026-20911, CVE-2026-21413, CVE-2026-24450
-    outcome     NVD lists 0.22.1 itself for four Talos heap overflows; the release's own changelog lists the fixes,
-                so none applies. LibRaw 0.22.2 of 2026-07-16 adds further validation and allocation checks with no
-                advisory attached; moving both LibRaw ports to it needs the afternight-libraw port's three patches
-                rebased and the RAW qualification run again.
+    reviewed    2026-12-14
+    source      NVD, every CVE naming libraw:libraw published or modified since 2026-09-23 with its range; LibRaw's
+                GitHub issues 891, 892 and 894 and its commits between the 0.22.1, 0.22.2 and 0.22.3 tags and on master;
+                the 0.22.3 Changelog and libraw.org's note on CVE-2026-111272; Talos's TALOS-2026-2364
+    advisories  CVE-2026-88387, CVE-2026-111272, CVE-2026-135167, CVE-2026-135176, CVE-2026-135177, CVE-2026-150694,
+                CVE-2026-150718
+    outcome     Both ports move to 0.22.3 of 2026-10-24, which carries the bounds and allocation checks 0.22.2 and
+                0.22.3 added in the CR3, DNG, X-Trans, Olympus and X3F code; the private port's three patches apply to
+                it unchanged. Five commits of LibRaw's master branch, which no release carries yet, are applied to both
+                ports for the CR3, Sony YCbCr and TIFF advisories a hostile RAW file reaches. The four Talos overflows
+                NVD listed against 0.22.1 were fixed in 0.22.1 itself and name no later release.
 
 review openxisf
     version     1.1.0
@@ -143,13 +145,14 @@ review openxisf
                 using its data.
 
 review exiv2
-    version     0.28.8
+    version     0.28.9
     binaries    exiv2.dll
-    reviewed    2026-09-23
-    source      NVD, 124 CVEs naming exiv2:exiv2 with their ranges evaluated here, and keyword search since
-                2025-09-23
-    advisories  CVE-2026-27631
-    outcome     One analysed range includes 0.28.8 by NVD's configuration, and is answered below.
+    reviewed    2026-12-14
+    source      NVD keyword and CPE search since 2026-09-23, and Exiv2's GitHub security advisories
+    advisories  none
+    outcome     No range includes 0.28.9. It fixes CVE-2026-49275, an out-of-bounds read in CrwMap::decodeBasic, and the
+                loop and memory-exhaustion reports published with it on 2026-08-30; the RemoteIo and http reports
+                concern a build that reads URLs, which this one never does.
 
 review fftw3
     version     3.3.10
@@ -177,24 +180,39 @@ review nlohmann-json
     outcome     Header-only. No advisory names it.
 
 review ffmpeg
-    version     8.1.3
-    binaries    avcodec-62.dll, avformat-62.dll, avutil-60.dll, swscale-9.dll, swresample-6.dll
-    reviewed    2026-09-23
-    source      NVD, 502 CVEs naming ffmpeg:ffmpeg with their ranges evaluated here, and every CVE since
-                2025-09-23 mentioning FFmpeg that NVD has not analysed; FFmpeg's release notes and the
-                n8.1.3 Changelog; each advisory's fix commit asked of the FFmpeg repository for whether n8.1.3
-                contains it or carries a backport of it; the n8.1.3 source; and the list of components the
-                vcpkg build's configure step enabled
-    advisories  CVE-2025-25468, CVE-2025-25469, CVE-2025-7700, CVE-2026-12706, CVE-2026-18393, CVE-2026-30754,
-                CVE-2026-38343, CVE-2026-38344, CVE-2026-38345, CVE-2026-38346, CVE-2026-38347, CVE-2026-38348,
-                CVE-2026-38349, CVE-2026-38350, CVE-2026-52295, CVE-2026-52296, CVE-2026-52297, CVE-2026-58049,
-                CVE-2026-6385, CVE-2026-66036, CVE-2026-66037, CVE-2026-70628, CVE-2026-70629, CVE-2026-70630,
-                CVE-2026-70631, CVE-2026-70632, CVE-2026-75141, CVE-2026-75142, CVE-2026-75143, CVE-2026-75144,
-                CVE-2026-75145, CVE-2026-75146, CVE-2026-75147, CVE-2026-8461, CVE-2026-90815, CVE-2026-90816
-    outcome     8.1.2 is inside 23 analysed advisories, and 8.1.3, pinned through an overlay port, carries the fix
-                for every one. Seven advisories NVD still attaches to 8.1.3 and 29 unanalysed ones about FFmpeg
-                itself are answered below by what the n8.1.3 tree contains, what this build compiles and what the
-                engine calls. 21 further CVEs mention FFmpeg and concern other software that invokes it.
+    version     9.0.3
+    binaries    avcodec-63.dll, avformat-63.dll, avutil-61.dll, swscale-10.dll, swresample-7.dll
+    reviewed    2026-12-14
+    source      NVD, every CVE naming FFmpeg published or modified since 2026-09-23 (253, by keyword over both windows
+                and by the ffmpeg:ffmpeg CPE) with its stated range; ffmpeg.org's security and download pages; the
+                n9.0.2, n9.0.3 and n9.1 Changelogs; each advisory's fix commit asked of the FFmpeg repository for
+                whether n9.0.3 contains it or a cherry-pick of it; the advisories read against 8.1.3 read again for
+                9.0.3; and the allow lists the engine opens a file with
+    advisories  CVE-2025-7700, CVE-2025-9951, CVE-2025-25468, CVE-2025-25469, CVE-2025-52290, CVE-2026-6385,
+                CVE-2026-8461, CVE-2026-12706, CVE-2026-18393, CVE-2026-38343, CVE-2026-38344, CVE-2026-38345,
+                CVE-2026-38346, CVE-2026-38347, CVE-2026-38348, CVE-2026-38349, CVE-2026-38350, CVE-2026-58049,
+                CVE-2026-75141, CVE-2026-75142, CVE-2026-75143, CVE-2026-75144, CVE-2026-75145, CVE-2026-75146,
+                CVE-2026-75147, CVE-2026-107675, CVE-2026-120210, CVE-2026-120243, CVE-2026-120244, CVE-2026-120245,
+                CVE-2026-120246, CVE-2026-120247, CVE-2026-125198, CVE-2026-125208, CVE-2026-125243, CVE-2026-125270,
+                CVE-2026-133519, CVE-2026-135703, CVE-2026-135704, CVE-2026-135705, CVE-2026-135706, CVE-2026-135707,
+                CVE-2026-135708, CVE-2026-135709, CVE-2026-135710, CVE-2026-135711, CVE-2026-135712, CVE-2026-135713,
+                CVE-2026-135714, CVE-2026-135715, CVE-2026-135716, CVE-2026-135717, CVE-2026-135718, CVE-2026-135719,
+                CVE-2026-135721, CVE-2026-135722, CVE-2026-135723, CVE-2026-135724, CVE-2026-135725, CVE-2026-135726,
+                CVE-2026-135727, CVE-2026-135728, CVE-2026-135729, CVE-2026-135730, CVE-2026-135731, CVE-2026-135732,
+                CVE-2026-135733, CVE-2026-135734, CVE-2026-135735, CVE-2026-135736, CVE-2026-135737, CVE-2026-135738,
+                CVE-2026-135739, CVE-2026-135740, CVE-2026-135741, CVE-2026-135742, CVE-2026-135743, CVE-2026-135744,
+                CVE-2026-135745, CVE-2026-137076, CVE-2026-137908, CVE-2026-137909, CVE-2026-137910, CVE-2026-137911,
+                CVE-2026-150003, CVE-2026-150646, CVE-2026-151018, CVE-2026-151019, CVE-2026-151020, CVE-2026-151021,
+                CVE-2026-151022, CVE-2026-151023, CVE-2026-151024, CVE-2026-151025, CVE-2026-151026, CVE-2026-151027,
+                CVE-2026-151028, CVE-2026-151029, CVE-2026-151030, CVE-2026-151031, CVE-2026-151032, CVE-2026-151033,
+                CVE-2026-151034, CVE-2026-151035, CVE-2026-151036, CVE-2026-151037, CVE-2026-151038, CVE-2026-151039,
+                CVE-2026-151040, CVE-2026-151041, CVE-2026-151042, CVE-2026-151043, CVE-2026-151044, CVE-2026-151045
+    outcome     The checkout's 9.0.2 is inside 205 advisories published since the last reading, so 9.0.3 of 2026-11-28
+                is pinned through an overlay port; it carries the fix for 167 of them, a heap write in the MPEG-1/2
+                decoder the engine admits among them. Master's repair of the JPEG-LS decoder, which the Motion JPEG
+                decoder reaches, is applied as an overlay patch. 66 listed advisories are fixed in the pinned tree,
+                seven are swscale fuzzer reports, and 40 are in components the engine never loads or admits, as the
+                findings below say.
 
 review libvpx
     version     1.17.0
@@ -288,22 +306,21 @@ review afternight-rawspeed
     outcome     One CVE names RawSpeed, from before this revision; no range includes it.
 
 review gtest
-    version     1.17.0
+    version     1.18.0
     binaries    none
-    reviewed    2026-09-23
-    source      NVD, every CVE naming google:googletest, and keyword search since 2025-09-23
+    reviewed    2026-12-14
+    source      NVD, every CVE naming google:googletest, and keyword search since 2026-09-23
     advisories  none
     outcome     In no shipped artifact and no engine binary.
 
 review opencv4
-    version     4.12.0
+    version     4.14.0
     binaries    none
-    reviewed    2026-09-23
-    source      NVD, 35 CVEs naming opencv:opencv with their ranges evaluated here, and keyword search since
-                2025-09-23
-    advisories  none
-    outcome     No range includes 4.12.0; the two unanalysed hits concern OpenCVE. In no engine binary: only
-                the parity suite and the benchmark layer load it.
+    reviewed    2026-12-14
+    source      NVD keyword search since 2026-09-23 with each range, OSV, and the 4.13 and 4.14 change logs
+    advisories  CVE-2026-135290, CVE-2026-137083
+    outcome     In no engine binary: only the parity suite and the benchmark layer load it. Two advisories name 4.14.0
+                and are answered below.
 
 # =============================================================================================
 # Reviews: libraries the loader brings in behind a registered one
@@ -314,13 +331,15 @@ review opencv4
 # =============================================================================================
 
 review aom
-    version     3.13.3
+    version     3.15.2
     binaries    aom.dll
-    reviewed    2026-09-23
-    source      NVD, every CVE naming aomedia:aomedia or aomedia:libaom, and keyword search since 2025-09-23
+    reviewed    2026-12-14
+    source      NVD, every CVE naming aomedia:aomedia or aomedia:libaom, and keyword search since 2026-09-23; the libaom
+                CHANGELOG and the tags of the fix commits
     advisories  CVE-2021-30473, CVE-2021-30474, CVE-2021-30475, CVE-2026-56208, CVE-2026-56209, CVE-2026-56210,
                 CVE-2026-56211
-    outcome     Loaded by avcodec as FFmpeg's AV1 codec. Seven advisories answered below.
+    outcome     Loaded by avcodec as FFmpeg's AV1 codec. No advisory was published since the last reading; the fixes of
+                CVE-2026-56208 to CVE-2026-56211 are in v3.14.0 and later. Seven advisories answered below.
 
 review libvpl
     version     2.17.0
@@ -331,20 +350,23 @@ review libvpl
     outcome     Loaded by avcodec and avutil as the Quick Sync dispatcher. No advisory names it.
 
 review x264
-    version     0.164.3108
-    binaries    libx264-164.dll
-    reviewed    2026-09-23
-    source      NVD, every CVE naming videolan:x264, and keyword search since 2025-09-23
+    version     0.165.3222
+    binaries    libx264-165.dll
+    reviewed    2026-12-14
+    source      NVD, every CVE naming videolan:x264, and keyword search since 2026-09-23; the stable branch's history
+                from r3108 to r3222
     advisories  none
-    outcome     Loaded by avcodec; the video sinks' software H.264 encoder. No advisory names it.
+    outcome     Loaded by avcodec; the video sinks' software H.264 encoder. No advisory names it. Between r3108 and
+                r3222 the AVX-512 macroblock-tree propagation changes only its copyright year, so the overlay's repair
+                of it stays.
 
 review x265
-    version     4.2
+    version     4.3
     binaries    libx265.dll
-    reviewed    2026-09-23
-    source      NVD, every CVE naming multicorewareinc:x265, and keyword search since 2025-09-23
+    reviewed    2026-12-14
+    source      NVD, every CVE naming multicorewareinc:x265, and keyword search since 2026-09-23; the 4.3 release notes
     advisories  none
-    outcome     Loaded by avcodec; an HEVC encoder this engine never selects. No range includes 4.2.
+    outcome     Loaded by avcodec; an HEVC encoder this engine never selects. No range includes 4.3.
 
 review libwebp
     version     1.6.0
@@ -356,17 +378,16 @@ review libwebp
                 that bundles its own copy.
 
 review expat
-    version     2.8.5
+    version     2.11.0
     binaries    libexpat.dll
-    reviewed    2026-09-23
-    source      NVD, 64 CVEs naming libexpat_project:libexpat with their ranges evaluated here, keyword search
-                since 2025-09-23, and Expat's own Changes file for 2.8.3, 2.8.4 and 2.8.5
-    advisories  CVE-2026-72522, CVE-2026-76641, CVE-2026-93990
-    outcome     2.8.5 is pinned through an overlay port, and Linux links the same release statically with Exiv2
-                rather than Ubuntu's 2.7.4 package, because Exiv2 decodes an XMP packet through Expat wherever a
-                TIFF or an Exif block carries one. No analysed range includes 2.8.5; three unanalysed CVEs are fixed
-                by 2.8.3, 2.8.4 and 2.8.5 and are answered below. Expat's own release notes still say it has unfixed
-                security issues (libexpat issue 1160), recorded below.
+    reviewed    2026-12-14
+    source      NVD, every CVE naming libexpat_project:libexpat published or modified since 2026-09-23 with its range;
+                Expat's Changes for 2.9.0, 2.10.0 and 2.11.0, the tag ancestry of each fix commit, its README and issue
+                1160
+    advisories  CVE-2026-137951, CVE-2026-137992, CVE-2026-139881, CVE-2026-141595, CVE-2026-141596
+    outcome     The checkout's 2.9.0 is inside four advisories 2.10.0 fixes, and 2.11.0 of 2026-11-23 is pinned through
+                an overlay port. Five more name 2.11.0 itself and have no release yet. Expat's README still says it has
+                unfixed security issues (issue 1160).
 
 review brotli
     version     1.2.0
@@ -403,10 +424,10 @@ review gettext
                 unanalysed hits concern WordPress and JavaScript packages.
 
 review libdeflate
-    version     1.25
+    version     1.26
     binaries    deflate.dll
-    reviewed    2026-09-23
-    source      NVD keyword search since 2025-09-23; the library has no CPE in NVD's dictionary
+    reviewed    2026-12-14
+    source      NVD keyword search since 2026-09-23; the library has no CPE in NVD's dictionary
     advisories  none
     outcome     Loaded by libtiff. No advisory names it.
 
@@ -419,19 +440,21 @@ review lerc
     outcome     Loaded by libtiff. No advisory names it.
 
 review liblzma
-    version     5.8.3
+    version     5.8.4
     binaries    liblzma.dll
-    reviewed    2026-09-23
-    source      NVD, every CVE naming tukaani:xz, and keyword search since 2025-09-23
-    advisories  none
-    outcome     Loaded by libtiff. Five CVEs name the product and none includes 5.8.3.
+    reviewed    2026-12-14
+    source      NVD, every CVE naming tukaani:xz, keyword search since 2026-09-23, and the XZ Utils GitHub advisories
+                with the 5.8.4 and 5.8.5 release notes
+    advisories  GHSA-6237-3fq8-r2hg, GHSA-jvh7-x64f-69mg, GHSA-vhhh-g38j-pr8q
+    outcome     Loaded by libtiff. 5.8.4 fixes GHSA-5qpq-xqfv-j9pg in decoders libtiff does not call. Three advisories
+                without a CVE name 5.8.4 and are answered below.
 
 # =============================================================================================
 # Reviews: the Visual C++ runtime the Windows deployment carries
 #
 # Every binary built with the toolset imports its C and C++ runtime, which Windows does not provide. The deployment
-# copies it beside the binaries from the toolset's own redistributable (build/scripts/msvc/04a-deploy_deps_release.bat,
-# held by check_deployed_runtimes.py) and the product ships it, so the engine loads that copy and not one a machine
+# copies it beside the binaries from the toolset's own redistributable (build/scripts/tools/deploy_runtime.py, held by
+# check_deployed_runtimes.py) and the product ships it, so the engine loads that copy and not one a machine
 # installed. Its version is the toolset's on the host that deployed it: a newer toolset's is read again.
 # =============================================================================================
 
@@ -501,30 +524,77 @@ finding libjpeg-turbo-image-loader
                 the libjpeg API alone, through io/jpeg, and no source of it names TurboJPEG.
     record      docs/dev/guides/DEPENDENCIES.md
 
-finding libraw-fixed-in-pinned-release
-    title       Four LibRaw heap overflows NVD lists against 0.22.1 are fixed in 0.22.1
+finding libraw-master-repairs
+    title       A CR3 image header written before its check, a CR3 frame without a sample-to-chunk table and a floating
+                NewSubfileType, reached from a RAW file the engine opens
     severity    critical
     component   dependency libraw
-    found       the advisory review, 2026-09-23
+    found       the advisory review, 2026-12-14
+    status      repaired
+    advisories  CVE-2026-88387, CVE-2026-150694, CVE-2026-150718
+    evidence    test RawCodecTest.AnInvalidSecondImageHeaderOfACr3NeverReplacesTheValidOne, test
+                RawCodecTest.ALaterFrameOfACr3WithoutASampleToChunkTableIsRefusedWithoutAFault and test
+                RawCodecTest.ANewSubfileTypeStoredAsAFloatIsIgnoredAndTheMainImageDecodes, each of which failed with the
+                0.22.1 private LibRaw in place, the second by an access violation: master's commits 86c4d21b, 42f89c16,
+                491ad238 and b41cbbd6 are applied by build/vcpkg/overlay-ports/libraw to both ports.
+    record      build/vcpkg/overlay-ports/libraw/README.md
+
+finding libraw-sony-ycbcr-huffman
+    title       A Sony YCbCr RAW whose DC table holds a symbol above 16 had its next code looked up past the table
+    severity    high
+    component   dependency libraw
+    found       the advisory review, 2026-12-14
+    status      repaired
+    advisories  CVE-2026-135167
+    evidence    test RawCodecTest.ASonyYcbcrTileWhoseDcSymbolsAreNoDifferenceCategoriesIsReadInsideItsTable reads such a
+                file through sony_ycbcr_load_raw; master's commit d270dbf5, which masks every lookup into the table, is
+                applied by build/vcpkg/overlay-ports/libraw to both ports. The read it removes lands inside LibRaw's own
+                heap and did not fault without it; no build of this repository instruments LibRaw, so the case holds the
+                path and the commit holds the read.
+    record      build/vcpkg/overlay-ports/libraw/README.md
+
+finding libraw-unreached-paths
+    title       Three LibRaw advisories are in a demosaic, an option and an allocation the engine never reaches
+    severity    critical
+    component   dependency libraw
+    found       the advisory review, 2026-12-14
     status      not-applicable
-    advisories  CVE-2026-20884, CVE-2026-20911, CVE-2026-21413, CVE-2026-24450
-    evidence    The Changelog.txt of the 0.22.1 source this repository builds, dated 2026-04-06, lists the
-                fixes for TALOS-2026-2364 (CVE-2026-20884), TALOS-2026-2363 (CVE-2026-24450),
-                TALOS-2026-2331 (CVE-2026-21413) and TALOS-2026-2330 (CVE-2026-20911), and the oss-security
-                announcement of 2026-04-11 says the same. The configuration NVD records names the release that
-                fixed them.
+    advisories  CVE-2026-111272, CVE-2026-135176, CVE-2026-135177
+    evidence    xtrans_interpolate runs inside dcraw_process for an X-Trans pattern alone, and the engine calls
+                dcraw_process only for a full-colour sensor, Foveon or a pattern of 0 or 1
+                (src/AfterNightEngine/src/io/raw/RawCodec.cpp, rawFullColor); an X-Trans mosaic is decoded by the engine
+                (CVE-2026-135176). The Pentax four-shot read needs LIBRAW_RAWOPTIONS_PENTAX_PS_ALLFRAMES, which the
+                engine never sets (CVE-2026-135177). The Nikon ShotInfo reads at fixed offsets stay inside the 1024
+                zeroed bytes LibRaw's allocator adds to every block, and the offsets a file states are checked against
+                ShotInfo_len before use, as LibRaw's 0.22.3 Changelog says (CVE-2026-111272).
+    record      src/AfterNightEngine/src/io/raw/RawCodec.cpp
+
+finding opencv-test-oracle
+    title       Two OpenCV advisories are in FileStorage's YAML parser and the MJPEG writer, which the parity suite
+                never calls
+    severity    high
+    component   dependency opencv4
+    found       the advisory review, 2026-12-14
+    status      not-applicable
+    advisories  CVE-2026-135290, CVE-2026-137083
+    evidence    OpenCV ships in no artifact; the parity suite and the benchmark layer load opencv_core4.dll and
+                opencv_imgproc4.dll to compute a second answer from images they made, and read no YAML file and write no
+                video with it.
     record      docs/dev/guides/DEPENDENCIES.md
 
-finding exiv2-preview-tool
-    title       An Exiv2 advisory NVD attaches to 0.28.8 names the releases before it
-    severity    low
-    component   dependency exiv2
-    found       the advisory review, 2026-09-23
+finding liblzma-encoder-paths
+    title       Three XZ advisories are in encoders and a filter libtiff reaches only to write, which the engine never
+                asks of it
+    severity    medium
+    component   dependency liblzma
+    found       the advisory review, 2026-12-14
     status      not-applicable
-    advisories  CVE-2026-27631
-    evidence    The text of the advisory names releases before 0.28.8 and the preview component the exiv2
-                command line reaches with -pp; the engine calls neither the tool nor the preview API.
-    record      docs/dev/guides/DEPENDENCIES.md
+    advisories  GHSA-6237-3fq8-r2hg, GHSA-jvh7-x64f-69mg, GHSA-vhhh-g38j-pr8q
+    evidence    libtiff reads an LZMA strip with lzma_stream_decoder and writes one with the single-threaded
+                lzma_stream_encoder; the engine writes TIFF uncompressed or with LZW, Deflate or JPEG alone
+                (src/AfterNightEngine/src/io/tiff/TiffWrite.cpp), so neither the LZMA2 encoder, the threaded encoder nor
+                the x86 BCJ filter runs.
+    record      src/AfterNightEngine/src/io/tiff/TiffWrite.cpp
 
 finding gsl-simulated-annealing
     title       A GSL advisory is in the simulated-annealing solver, which the engine never calls
@@ -538,29 +608,28 @@ finding gsl-simulated-annealing
     record      docs/dev/guides/DEPENDENCIES.md
 
 finding ffmpeg-fixed-in-pinned-release
-    title       Twenty-five FFmpeg advisories that name 8.1.3 or no range at all are fixed in the n8.1.3 tree
+    title       FFmpeg advisories whose ranges reach 9.0.3, or that state none, are fixed in the tree it pins
     severity    critical
     component   dependency ffmpeg
-    found       the advisory review, 2026-09-23
-    status      not-applicable
-    advisories  CVE-2025-25468, CVE-2025-25469, CVE-2025-7700, CVE-2026-12706, CVE-2026-18393, CVE-2026-30754,
-                CVE-2026-52297, CVE-2026-58049, CVE-2026-6385, CVE-2026-66037, CVE-2026-70628, CVE-2026-70629,
-                CVE-2026-70630, CVE-2026-70631, CVE-2026-70632, CVE-2026-75141, CVE-2026-75142, CVE-2026-75143,
-                CVE-2026-75144, CVE-2026-75145, CVE-2026-75146, CVE-2026-75147, CVE-2026-8461, CVE-2026-90815,
-                CVE-2026-90816
-    evidence    Each fix commit was asked of the FFmpeg repository. Ancestors of n8.1.3: CVE-2025-25468 and
-                CVE-2025-25469 (d5873be583), CVE-2025-7700 (35a6de137a), CVE-2026-90815 (8970658472) and
-                CVE-2026-90816, whose fix removed the HLS protocol (64fafd63f0). Backports the n8.1.3
-                Changelog names: CVE-2026-70628 (dvbsub_parser), CVE-2026-70629 (rscc), CVE-2026-70630
-                (screenpresso), CVE-2026-70631 (tiff), CVE-2026-70632 (cfhd), CVE-2026-58049 (rasc) and
-                CVE-2026-75141 to CVE-2026-75147 (hvcC, mpegenc, librist, two RTP packetizers and dashdec). Read
-                in the n8.1.3 source: iamf_parse bounds count_label by the bytes available (CVE-2026-66037),
-                tdsc bounds the cursor (CVE-2026-18393), dvdsub_parser refuses a length past INT_MAX less the
-                padding (CVE-2026-6385), decode_move in rasc starts its reader after decompression
-                (CVE-2026-12706), and mov_read_iacb allocates through ff_alloc_extradata, which pads
-                (CVE-2026-52297). CVE-2026-8461 was fixed in 8.1.2 by the FFmpeg security page, and
-                CVE-2026-30754 names releases before 8.1. The rasc, rscc, screenpresso and tdsc decoders are
-                not even compiled into this build, whose configure step disables zlib.
+    found       the advisory review, 2026-12-14
+    status      repaired
+    advisories  CVE-2025-7700, CVE-2025-25468, CVE-2025-25469, CVE-2026-6385, CVE-2026-8461, CVE-2026-12706,
+                CVE-2026-18393, CVE-2026-58049, CVE-2026-75141, CVE-2026-75142, CVE-2026-75143, CVE-2026-75144,
+                CVE-2026-75145, CVE-2026-75146, CVE-2026-75147, CVE-2026-120243, CVE-2026-120244, CVE-2026-120245,
+                CVE-2026-120246, CVE-2026-120247, CVE-2026-133519, CVE-2026-135703, CVE-2026-135704, CVE-2026-135705,
+                CVE-2026-135706, CVE-2026-135707, CVE-2026-135708, CVE-2026-135709, CVE-2026-135710, CVE-2026-135711,
+                CVE-2026-135712, CVE-2026-135713, CVE-2026-135714, CVE-2026-135715, CVE-2026-135716, CVE-2026-135717,
+                CVE-2026-135718, CVE-2026-135719, CVE-2026-135721, CVE-2026-135722, CVE-2026-135723, CVE-2026-135724,
+                CVE-2026-135725, CVE-2026-135726, CVE-2026-135727, CVE-2026-135728, CVE-2026-135729, CVE-2026-135730,
+                CVE-2026-135731, CVE-2026-135732, CVE-2026-135734, CVE-2026-135735, CVE-2026-135736, CVE-2026-135737,
+                CVE-2026-135738, CVE-2026-135739, CVE-2026-135740, CVE-2026-135741, CVE-2026-135742, CVE-2026-135743,
+                CVE-2026-135744, CVE-2026-135745, CVE-2026-137908, CVE-2026-137909, CVE-2026-137910, CVE-2026-137911
+    evidence    release ffmpeg 9.0.3, pinned through build/vcpkg/overlay-ports/ffmpeg. For each advisory NVD ranges
+                "before 9.1" or "through 9.1", its fix commit or a cherry-pick of it is an ancestor of the n9.0.3 tag.
+                The older advisories that state no release range name commits the n9.0.2 tag already holds: d5873be583
+                (CVE-2025-25468, CVE-2025-25469), 35a6de137a (CVE-2025-7700) and 242ff799 (CVE-2026-18393), the
+                dvdsub_parser and rasc repairs (CVE-2026-6385, CVE-2026-12706, CVE-2026-58049), the seven commits
+                CVE-2026-75141 to CVE-2026-75147 name, and CVE-2026-8461, which the security page lists fixed in 9.0.
     record      build/vcpkg/overlay-ports/ffmpeg/README.md
 
 finding libvpx-fixed-in-pinned-release
@@ -575,17 +644,32 @@ finding libvpx-fixed-in-pinned-release
     record      build/vcpkg/overlay-ports/libvpx/README.md
 
 finding ffmpeg-unreached-components
-    title       Four FFmpeg advisories are in a muxer, an encoder and filters the engine never loads or selects
-    severity    high
+    title       FFmpeg advisories in filters, protocols, devices, hardware paths and codecs the engine never loads or
+                admits
+    severity    critical
     component   dependency ffmpeg
-    found       the advisory review, 2026-09-23
+    found       the advisory review, 2026-12-14
     status      not-applicable
-    advisories  CVE-2026-38343, CVE-2026-52295, CVE-2026-52296, CVE-2026-66036
-    evidence    CVE-2026-38343 (vf_scale) and CVE-2026-66036 (vf_hqdn3d) are libavfilter filters, and
-                libavfilter is not in the import closure of the engine. CVE-2026-52295 is the IAMF muxer and
-                CVE-2026-52296 the WMA encoder; the video sinks write H.264 alone, with libx264 or a hardware
-                H.264 encoder.
-    record      docs/dev/guides/DEPENDENCIES.md
+    advisories  CVE-2025-9951, CVE-2025-52290, CVE-2026-38343, CVE-2026-107675, CVE-2026-120210, CVE-2026-125198,
+                CVE-2026-125208, CVE-2026-125270, CVE-2026-135733, CVE-2026-137076, CVE-2026-150003, CVE-2026-150646,
+                CVE-2026-151018, CVE-2026-151019, CVE-2026-151020, CVE-2026-151021, CVE-2026-151022, CVE-2026-151023,
+                CVE-2026-151024, CVE-2026-151025, CVE-2026-151026, CVE-2026-151027, CVE-2026-151028, CVE-2026-151029,
+                CVE-2026-151030, CVE-2026-151031, CVE-2026-151032, CVE-2026-151033, CVE-2026-151034, CVE-2026-151035,
+                CVE-2026-151036, CVE-2026-151037, CVE-2026-151038, CVE-2026-151039, CVE-2026-151040, CVE-2026-151041,
+                CVE-2026-151042, CVE-2026-151043, CVE-2026-151044, CVE-2026-151045
+    evidence    libavfilter is not in the engine's import closure, which holds avcodec, avformat, avutil, swscale and
+                swresample: CVE-2026-38343, CVE-2026-135733 and CVE-2026-151018 to CVE-2026-151045 are filters. A file
+                is opened with an empty protocol whitelist, the demuxers avi, mov, matroska, webm, mpeg, mpegts and nut,
+                and the decoders kVideoDecoders lists (src/AfterNightEngine/src/io/sequences/ffmpeg/FfmpegInput.h): the
+                sftp protocol (CVE-2026-107675), the IMF demuxer (CVE-2026-120210), MediaCodec (CVE-2026-125198), V4L2
+                (CVE-2026-125208, CVE-2026-125270) and the JPEG 2000 decoder (CVE-2025-9951) are never reached.
+                avpriv_h264_has_num_reorder_frames tests both pointers it reads in this tree, and the only H.264 decoder
+                admitted is the native one whose context they are (CVE-2025-52290). The engine makes its scalers with
+                sws_getContext, which marks them legacy, so the colour-managed graph of cms.c never runs
+                (CVE-2026-150003), and it asks for bilinear scaling with no parameters (CVE-2026-150646).
+                avcodec_flush_buffers leaves a decoder's earlier pictures in its pool, which the engine never shares
+                between files or callers (CVE-2026-137076).
+    record      src/AfterNightEngine/src/io/sequences/ffmpeg/FfmpegInput.h
 
 finding ffmpeg-swscale-fuzzer-reports
     title       Seven swscale reports from a development snapshot describe parameters the engine never passes
@@ -611,7 +695,7 @@ finding aom-dated-snapshots
     found       the advisory review, 2026-09-23
     status      not-applicable
     advisories  CVE-2021-30473, CVE-2021-30474, CVE-2021-30475
-    evidence    NVD states the ranges as libaom snapshots before 2021-03-24 to 2021-04-07; 3.13.3 is a 2025
+    evidence    NVD states the ranges as libaom snapshots before 2021-03-24 to 2021-04-07; 3.15.2 is a 2026
                 release descended from all three fixes. Comparing a dated snapshot with a release number is what
                 put them in range.
     record      docs/dev/guides/DEPENDENCIES.md
@@ -661,17 +745,6 @@ finding python-sourceless-bytecode-and-tarfile
                 installs no audit hook, so the bypass takes away nothing it depends on.
     record      docs/dev/guides/DEPENDENCIES.md
 
-finding expat-fixed-in-pinned-release
-    title       Three unanalysed Expat advisories are fixed in the pinned 2.8.5
-    severity    critical
-    component   dependency expat
-    found       the advisory review, 2026-09-23
-    status      not-applicable
-    advisories  CVE-2026-72522, CVE-2026-76641, CVE-2026-93990
-    evidence    The Changes file of Expat names CVE-2026-72522 fixed in 2.8.3, CVE-2026-76641 in 2.8.4 and
-                CVE-2026-93990 in 2.8.5.
-    record      build/vcpkg/overlay-ports/expat/README.md
-
 # =============================================================================================
 # Findings: releases pinned because the ones before them are inside advisories
 # =============================================================================================
@@ -680,28 +753,55 @@ finding ffmpeg-812-advisories
     title       FFmpeg 8.1.2 is inside 23 advisories for demuxers and decoders the engine reaches from a video file
     severity    critical
     component   dependency ffmpeg
-    found       the advisory review, 2026-09-23: CVE-2026-64830 to CVE-2026-64835, CVE-2026-65703 to
-                CVE-2026-65706, CVE-2026-66036 to CVE-2026-66041, CVE-2026-70628 to CVE-2026-70632 and two
-                earlier leak reports, among them heap overflows in the VobSub, TY and CFHD code a probed
-                container reaches
+    found       the advisory review, 2026-09-23: CVE-2026-64830 to CVE-2026-64835, CVE-2026-65703 to CVE-2026-65706,
+                CVE-2026-66036 to CVE-2026-66041, CVE-2026-70628 to CVE-2026-70632 and two earlier leak reports, among
+                them heap overflows in the VobSub, TY and CFHD code a probed container reaches
     status      repaired
     advisories  none
-    evidence    release ffmpeg 8.1.3, pinned through build/vcpkg/overlay-ports/ffmpeg, whose Changelog carries a
-                backported fix for every one.
-                test DependencyReportTest.EveryLoadedLibraryIsTheReleaseItsHeadersDescribe refuses an older copy
-                loaded in its place.
+    evidence    release ffmpeg 9.0.3, pinned through build/vcpkg/overlay-ports/ffmpeg, whose tree descends from every
+                one of those repairs, as 8.1.3 did. test
+                DependencyReportTest.EveryLoadedLibraryIsTheReleaseItsHeadersDescribe refuses an older copy loaded in
+                its place.
+    record      build/vcpkg/overlay-ports/ffmpeg/README.md
+
+finding ffmpeg-902-advisories
+    title       FFmpeg 9.0.2, the vcpkg checkout's, is inside 205 advisories, a heap write in the MPEG-2 decoder the
+                engine admits among them
+    severity    critical
+    component   dependency ffmpeg
+    found       the advisory review, 2026-12-14: CVE-2026-145314, a heap write under slice threading in the MPEG-1/2
+                decoder, CVE-2026-125204, a frame larger than its encoder reaching the libwebp wrapper, and the decoder
+                and demuxer reports of the same reading
+    status      repaired
+    advisories  none
+    evidence    release ffmpeg 9.0.3, pinned through build/vcpkg/overlay-ports/ffmpeg: 167 of the 205 have their fix
+                commit or a cherry-pick of it in the n9.0.3 tag, CVE-2026-145314 as af9a19ada6, and the rest are listed
+                in the review and answered by the findings above.
+    record      build/vcpkg/overlay-ports/ffmpeg/README.md
+
+finding ffmpeg-jpegls-line-interleave
+    title       FFmpeg's JPEG-LS decoder read a 16-bit line-interleaved scan as 8-bit samples, reached through the
+                Motion JPEG decoder the engine admits
+    severity    high
+    component   dependency ffmpeg
+    found       the advisory review, 2026-12-14
+    status      repaired
+    advisories  CVE-2026-125243
+    evidence    test FfmpegSequenceTest.ALineInterleavedSixteenBitJpegLsScanInAnMjpegStreamDecodesExactly, which failed
+                against the unpatched 9.0.2 libraries: master's commit 60bc31fcf, which no release carries yet, is
+                applied by build/vcpkg/overlay-ports/ffmpeg to the 9.0.3 tree.
     record      build/vcpkg/overlay-ports/ffmpeg/README.md
 
 finding expat-282-advisories
     title       Expat 2.8.2 is inside six advisories, reached through the XMP decode of Exiv2 from a TIFF or JPEG
     severity    critical
     component   dependency expat
-    found       the advisory review, 2026-09-23: CVE-2026-72522, CVE-2026-66046, CVE-2026-76641,
-                CVE-2026-76956, CVE-2026-76957 and CVE-2026-93990
+    found       the advisory review, 2026-09-23: CVE-2026-72522, CVE-2026-66046, CVE-2026-76641, CVE-2026-76956,
+                CVE-2026-76957 and CVE-2026-93990
     status      repaired
     advisories  none
-    evidence    release expat 2.8.5, pinned through build/vcpkg/overlay-ports/expat; the deployed libexpat.dll
-                reports file version 2.8.5.0.
+    evidence    release expat 2.11.0, pinned through build/vcpkg/overlay-ports/expat, which descends from every one of
+                those repairs, as 2.8.5 did.
     record      build/vcpkg/overlay-ports/expat/README.md
 
 finding expat-linux-distribution-advisories
@@ -713,9 +813,36 @@ finding expat-linux-distribution-advisories
                 CVE-2026-76956 as not affecting the package
     status      repaired
     advisories  none
-    evidence    release expat 2.8.5, pinned through build/vcpkg/overlay-ports/expat and linked privately with static
+    evidence    release expat 2.11.0, pinned through build/vcpkg/overlay-ports/expat and linked privately with static
                 Exiv2 on Linux; the ELF closure contains neither libexiv2.so nor libexpat.so
-    record      build/scripts/linux/02-install_linux_deps.sh
+    record      vcpkg.json
+
+finding expat-29-advisories
+    title       Expat 2.9.0, the vcpkg checkout's, is inside four advisories 2.10.0 fixes
+    severity    critical
+    component   dependency expat
+    found       the advisory review, 2026-12-14: CVE-2026-113351, CVE-2026-115506, CVE-2026-117610 and CVE-2026-118370
+    status      repaired
+    advisories  none
+    evidence    release expat 2.11.0, pinned through build/vcpkg/overlay-ports/expat; Expat's Changes lists all four
+                fixed in 2.10.0.
+    record      build/vcpkg/overlay-ports/expat/README.md
+
+finding expat-unreleased-repairs
+    title       Five Expat advisories name 2.11.0, in DTD processing, a suspended parse, a UTF-16 build and the hash
+                salt
+    severity    high
+    component   dependency expat
+    found       the advisory review, 2026-12-14
+    status      not-applicable
+    advisories  CVE-2026-137951, CVE-2026-137992, CVE-2026-139881, CVE-2026-141595, CVE-2026-141596
+    evidence    No file's XML reaches Expat: root XMLPacket entries are removed before Exiv2's TIFF and Exif decoder
+                sees them (finding expat-embargoed-issues). Exiv2's XMP toolkit, the one caller, stops the parser for
+                good at a DOCTYPE, so no ATTLIST or default attribute is ever processed (CVE-2026-137992,
+                CVE-2026-141595), and never suspends it (CVE-2026-141596). CVE-2026-137951 needs a build with XML_GE=0
+                and XML_UNICODE, which this one is not, and CVE-2026-139881 a short read of /dev/urandom, which Windows
+                does not use and Linux does not return for its few bytes.
+    record      src/AfterNightEngine/src/interop/exiv2/ExifCards.cpp
 
 # =============================================================================================
 # Findings: tooling

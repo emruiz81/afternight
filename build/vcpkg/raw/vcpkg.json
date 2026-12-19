@@ -1,0 +1,13 @@
+{
+  "$schema": "https://raw.githubusercontent.com/microsoft/vcpkg-tool/main/docs/vcpkg.schema.json",
+  "description": "The private RAW decoding stack - AfterNight's LibRaw and RawSpeed, and the decoder libraries they carry - installed for the RAW triplet, x64-windows-raw or x64-linux-raw, into a tree of its own beside this manifest: its codecs are static, so they share no library with the general tree's.",
+  "dependencies": [ "afternight-libraw" ],
+  "vcpkg-configuration": {
+    "default-registry": {
+      "kind": "builtin",
+      "baseline": "9eec002df1cd109f8f104cd966a763daf9751489"
+    },
+    "overlay-ports": [ "../overlay-ports" ],
+    "overlay-triplets": [ "../triplets" ]
+  }
+}

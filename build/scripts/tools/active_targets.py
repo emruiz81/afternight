@@ -1,16 +1,11 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-or-later
 # SPDX-FileCopyrightText: 2026 Ezequiel Ruiz
-"""Build, deploy and inspect the active target set the target registry names.
+"""Deploy and inspect the active target set the target registry names, and remove what retired targets left.
 
-The numbered build scripts build whatever a generated tree holds; these entry points build, deploy and read exactly
-what `build/scripts/tools/consumer_targets.txt` says is active, and refuse a tree or a directory that disagrees with
-it - so a stale project, a leftover binary of a retired target or a binary that reaches the engine its class
-excludes cannot pass for the active set.
-
-`build` checks the generated tree against the registry first and stops on any finding, then builds the active
-targets of the main workspace, and with `--tests` of the test workspace, in dependency order: one `make` per
-workspace on Linux, one `msbuild` per solution on Windows.
+These entry points deploy and read exactly what `build/scripts/tools/consumer_targets.txt` says is active, and refuse a
+directory that disagrees with it - so a leftover binary of a retired target or a binary that reaches the engine its
+class excludes cannot pass for the active set.
 
 `deploy` copies a package profile's targets, or the named ones, from the configuration's output directory into a
 clean deployment directory - `deploy/<profile or targets>/<toolchain>/<configuration>` unless one is named - with
@@ -22,19 +17,17 @@ satisfy a deployed binary.
 
 `outputs` reads a directory of binaries and reports what is stale: an active target's binary whose import closure
 holds the engine its class excludes and, for a deployment directory, a file that differs from its record or that the
-record does not name. What a generated tree no longer produces at all is `check_deployed_runtimes.py`'s finding.
+record does not name. What no configured tree produces at all is `check_deployed_runtimes.py`'s finding.
 
 `invalidate` removes every staged output of a retired target - its binary in both configurations' spellings, a
 shared library's versioned Linux spellings, its symbols, its import library and export file - from each
-configuration's output directory and each toolchain's library directory, so what it built before cannot pass for
-current, and the project files an earlier generation wrote for it, which the generator does not know by name and
-Premake never deletes. It removes as well a file a deployment once copied beside the binaries and no deployment copies
-any more. Generating the projects runs it, and `build` runs it before it builds.
+configuration's runnable directory and each toolchain's library directory, so what it built before cannot pass for
+current. It removes as well a file a deployment once copied beside the binaries and no deployment copies any more.
+Every configure runs it (the root CMakeLists.txt).
 
 Imports are read with llvm-readobj, through `binary_imports.py`, as the isolation and payload checks read them.
 
 Usage:
-    python build/scripts/tools/active_targets.py build (release|debug) [--tests] [--jobs N] [--dry-run]
     python build/scripts/tools/active_targets.py deploy (release|debug) (--profile P | --targets A,B)
                                                   [--destination DIR] [--replace] [--binary-tool TOOL]
     python build/scripts/tools/active_targets.py outputs --binaries DIR [--binary-tool TOOL]
@@ -68,7 +61,7 @@ LIBRARY_SUBDIRECTORIES = ('', 'lib')
 
 
 class RefusedError(Exception):
-    """The registry, the generated tree or a directory disagrees with what the command was asked to do."""
+    """The registry or a directory disagrees with what the command was asked to do."""
 
 
 def host_platform() -> str:
@@ -79,32 +72,6 @@ def _toolchain(platform: str) -> str:
     """The directory under `bin` the platform's toolchain writes: clang-cl's on Windows unless
     AFTERNIGHT_TOOLCHAIN names the Microsoft compiler."""
     return windows_toolchain.output_tree() if platform == 'windows' else 'clang'
-
-
-# ---- Build.
-
-def build_commands(repo_root, config: str, with_tests: bool, platform: str, jobs: int) -> list[list[str]]:
-    """The commands that build the active set, after the generated tree has been held to the registry."""
-    repo_root = pathlib.Path(repo_root)
-    problems = consumer_targets.check(repo_root)
-    if problems:
-        raise RefusedError('the generated tree and the registry disagree, so nothing is built:\n  '
-                           + '\n  '.join(problems))
-    registry = consumer_targets.read_registry(repo_root)
-    commands = []
-    for workspace in ('main', 'tests') if with_tests else ('main',):
-        names = consumer_targets.build_order(registry, workspace)
-        if not names:
-            continue
-        if platform == 'windows':
-            solution = (repo_root / windows_toolchain.project_tree() / ('AfterNight.slnx' if workspace == 'main'
-                                                                       else 'tests/AfterNightTest.slnx'))
-            commands.append(['msbuild', str(solution), '/m', '/t:' + ';'.join(names),
-                             '/p:Configuration=' + config.capitalize() + ';Platform=x64'])
-        else:
-            directory = repo_root / 'build/make-linux' / ('' if workspace == 'main' else 'tests')
-            commands.append(['make', '-C', str(directory).rstrip('/'), f'-j{jobs}', f'config={config}_x64'] + names)
-    return commands
 
 
 # ---- Imports.
@@ -283,8 +250,8 @@ WINDOWS_STAGED_SUFFIXES = ('.exe', '.dll', '.pdb', '.lib', '.exp', '.ilk')
 # from vcpkg beside the binaries until OpenFITS took CFITSIO's place behind the FITS codec; their copies are removed
 # where they were deployed, so that a packager sweeping the directory ships neither. When the engine became the only
 # one, the fixture suite named after the development engine was renamed Test_FixtureEngine and the runner comparing the
-# two engines went; a clone generated before keeps their projects, which the build refuses, and their binaries, which
-# the runners would execute. The classic shell's library and its suite went with the classic shell: the library left
+# two engines went; a clone built before keeps their binaries, which a sweep of the runnable directory would
+# execute. The classic shell's library and its suite went with the classic shell: the library left
 # in place would be shipped by a packager sweeping the directory, and the suite run as a current one. G'MIC - the
 # library `cgmic`, the last target of the 3rdparty workspace, which went with it - its adapter and the adapter's suite
 # went when no process ran a G'MIC command, and with them the double-precision FFTW, deployed from vcpkg for the
@@ -349,7 +316,7 @@ def _staged_directories(repo_root: pathlib.Path) -> list[pathlib.Path]:
 def invalidate(repo_root, dry_run: bool = False) -> list[pathlib.Path]:
     """Remove every staged output of a retired target, and return what was (or, dry, would be) removed.
 
-    A retired target is in no generated tree, so nothing rebuilds or deletes what it built before; left in place,
+    A retired target is in no configured tree, so nothing rebuilds or deletes what it built before; left in place,
     its binary passes for current, satisfies a loader looking beside it and reaches a packager sweeping the directory.
     Outputs live in each configuration's directory - nested ones, such as the style plugin's, included - and import
     libraries in the toolchain's library directory. The bundled Python tree is not an output of any target.
@@ -377,37 +344,6 @@ def invalidate(repo_root, dry_run: bool = False) -> list[pathlib.Path]:
                     path.unlink()
                     if not any(path.parent.iterdir()):
                         path.parent.rmdir()
-    return removed
-
-
-# The trees a generator writes projects into - every one `01-create_project_files` writes, the Clang-on-Windows tree
-# included although no script builds it. Premake never deletes a file it no longer writes, so a project written before
-# its target was retired stays behind, and a tree that still holds it is refused for naming a target the registry does
-# not declare.
-GENERATED_TREES = ('build/make-linux', 'build/codelite-linux', 'build/vs2026-msvc', 'build/vs2026-clang')
-GENERATED_PROJECT_SUFFIXES = ('.make', '.project', '.vcxproj', '.vcxproj.filters', '.vcxproj.user')
-
-
-def remove_retired_projects(repo_root, dry_run: bool = False) -> list[pathlib.Path]:
-    """Remove the generated project files of every retired target, and return what was (or, dry, would be) removed.
-
-    A retired target is no longer in the registry, so the generator does not know its name and an earlier
-    generation's project would stay: on the next build the generated tree names a target the registry does not declare
-    and nothing is built.
-    """
-    repo_root = pathlib.Path(repo_root)
-    registry = consumer_targets.read_registry(repo_root)
-    names = {name + suffix for name in retired_targets(registry) for suffix in GENERATED_PROJECT_SUFFIXES}
-    removed = []
-    for tree in GENERATED_TREES:
-        root = repo_root / tree
-        if not root.is_dir():
-            continue
-        for path in sorted(root.rglob('*')):
-            if path.name in names and path.is_file():
-                removed.append(path)
-                if not dry_run:
-                    path.unlink()
     return removed
 
 
@@ -459,12 +395,9 @@ def _commit(repo_root: pathlib.Path) -> str | None:
 
 def main(argv=None, read_imports=None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument('command', choices=('build', 'deploy', 'outputs', 'invalidate'))
+    parser.add_argument('command', choices=('deploy', 'outputs', 'invalidate'))
     parser.add_argument('config', nargs='?', choices=('release', 'debug'), default='release')
-    parser.add_argument('--tests', action='store_true', help='build: the test workspace too')
-    parser.add_argument('--jobs', type=int, default=os.cpu_count() or 1, help='build: parallel jobs on Linux')
-    parser.add_argument('--dry-run', action='store_true',
-                        help='build: print the commands instead of running them; invalidate: remove nothing')
+    parser.add_argument('--dry-run', action='store_true', help='invalidate: remove nothing')
     parser.add_argument('--profile', help='deploy: the package profile whose targets are deployed')
     parser.add_argument('--targets', help='deploy: comma-separated targets to deploy instead of a profile')
     parser.add_argument('--destination', help='deploy: the directory to create (default deploy/<name>/<toolchain>/<config>)')
@@ -489,24 +422,9 @@ def main(argv=None, read_imports=None) -> int:
             print(path.relative_to(repo_root).as_posix())
         verb = 'would remove' if arguments.dry_run else 'removed'
         print(f'{verb} {len(removed)} staged output(s) of targets the registry does not build')
-        projects = remove_retired_projects(repo_root, dry_run=arguments.dry_run)
-        for path in projects:
-            print(path.relative_to(repo_root).as_posix())
-        print(f'{verb} {len(projects)} generated project file(s) of retired targets')
         return 0
 
     try:
-        if arguments.command == 'build':
-            commands = build_commands(repo_root, arguments.config, arguments.tests, platform, arguments.jobs)
-            if not arguments.dry_run:
-                for path in invalidate(repo_root):
-                    print(f'removed {path.relative_to(repo_root).as_posix()}, the output of a target the registry '
-                          'does not build')
-            for command in commands:
-                print(' '.join(command), flush=True)
-                if not arguments.dry_run:
-                    subprocess.run(command, check=True)
-            return 0
         if arguments.command == 'deploy':
             if bool(arguments.profile) == bool(arguments.targets):
                 parser.error('deploy takes a --profile or --targets, not both and not neither')
@@ -522,9 +440,6 @@ def main(argv=None, read_imports=None) -> int:
             return 0
     except RefusedError as error:
         print(error)
-        return 1
-    except subprocess.CalledProcessError as error:
-        print(f'the build stopped: {" ".join(error.cmd)} exited {error.returncode}')
         return 1
 
     if not arguments.binaries:

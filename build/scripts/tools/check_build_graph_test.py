@@ -5,8 +5,10 @@
 Run with:
     python build/scripts/tools/check_build_graph_test.py
 
-Every case builds a throwaway generated-project tree, so the suite needs nothing from the real
-repository, never generates projects, and writes nothing outside its own temporary directory.
+Most cases build a tree in memory - the targets of both workspaces, as the reader of a configured tree gives them - and
+ask the rules about it, so the suite needs nothing from the real repository and configures nothing. The last cases run
+over the fixture project's configured CMake tree, put back by cmake_tree_fixture.py under a temporary checkout, through
+the command itself.
 """
 
 from __future__ import annotations
@@ -16,37 +18,14 @@ import os
 import shutil
 import sys
 import tempfile
+import time
 import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import check_build_graph as graph  # noqa: E402
+import cmake_tree_fixture as fixture  # noqa: E402
 
-
-VCXPROJ = """\
-<?xml version="1.0" encoding="utf-8"?>
-<Project DefaultTargets="Build" ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
-  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Release|x64'">
-    <OutDir>{outdir}</OutDir>
-    <IntDir>{intdir}</IntDir>
-    <TargetName>{target}</TargetName>
-    <TargetExt>{targetext}</TargetExt>
-  </PropertyGroup>
-  <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Release|x64'">
-    <ClCompile>
-      <AdditionalIncludeDirectories>{includes};%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
-    </ClCompile>
-    <Link>
-      <AdditionalDependencies>{links};%(AdditionalDependencies)</AdditionalDependencies>
-      <ImportLibrary>{importlib}</ImportLibrary>
-      <ProgramDatabaseFile>{pdb}</ProgramDatabaseFile>
-    </Link>
-  </ItemDefinitionGroup>
-  <ItemGroup>
-{sources}
-  </ItemGroup>
-</Project>
-"""
 
 ENGINE_INCLUDE = os.path.join('..', '..', 'src', 'AfterNightEngine', 'include')
 ENGINE_SOURCE = os.path.join('..', '..', 'src', 'AfterNightEngine', 'src', 'core', 'LibraryInfo.cpp')
@@ -54,54 +33,65 @@ ENGINE_SOURCE = os.path.join('..', '..', 'src', 'AfterNightEngine', 'src', 'core
 # The engine the product's targets link.
 PRODUCT_ENGINE = graph.ENGINE_PROJECT
 
-
-def write_vcxproj(directory, name, target=None, includes='', links='', sources=(), outdir='',
-                  intdir='', targetext='.dll', importlib='', pdb=''):
-    body = '\n'.join('    <ClCompile Include="%s" />' % source for source in sources)
-    text = VCXPROJ.format(
-        target=target or name,
-        includes=includes,
-        links=links,
-        sources=body,
-        outdir=outdir,
-        intdir=intdir,
-        targetext=targetext,
-        importlib=importlib,
-        pdb=pdb)
-    with open(os.path.join(directory, name + '.vcxproj'), 'w', encoding='utf-8') as handle:
-        handle.write(text)
+# The tree an in-memory case builds, as a configured tree's label reads.
+LABEL = 'cmake/fixture'
 
 
-def write_slnx(directory, name, projects):
-    """`projects` maps a project file path to the list of project paths it builds after."""
-    lines = ['<Solution Version="1.4">']
-    for path, dependencies in projects.items():
-        lines.append('  <Project Path="%s" Id="{00000000-0000-0000-0000-000000000000}">' % path)
-        for dependency in dependencies:
-            lines.append('    <BuildDependency Project="%s" />' % dependency)
-        lines.append('  </Project>')
-    lines.append('</Solution>')
-    with open(os.path.join(directory, name), 'w', encoding='utf-8') as handle:
-        handle.write('\n'.join(lines))
+def make_target(directory, name, target=None, includes='', links='', sources=(), outdir='', intdir='',
+                targetext='.dll', importlib='', pdb=''):
+    """A target as the reader of a configured tree gives it: what it links, includes and compiles, each list `;`
+    separated, and what it writes - its binary in its output directory with its symbols beside it unless they are named,
+    or its binary's name alone when it names no directory; its import library, its object directory."""
+    model = graph.Target(name, os.path.join(directory, name))
+    model.links.extend(entry for entry in links.split(';') if entry)
+    model.include_dirs.extend(entry for entry in includes.split(';') if entry)
+    model.sources.extend(sources)
+    if importlib:
+        model.add_artifact('import library', importlib)
+    if pdb:
+        model.add_artifact('symbol file', pdb)
+    if intdir:
+        model.add_artifact('intermediate directory', intdir)
+    binary = target or name
+    model.outputs.append(binary)
+    if outdir:
+        model.add_artifact('target binary', outdir.rstrip('/\\') + os.sep + binary + targetext)
+        if targetext.lower() in ('.dll', '.exe') and not pdb:
+            model.add_artifact('symbol file', outdir.rstrip('/\\') + os.sep + binary + '.pdb')
+    else:
+        model.add_artifact('target binary name', binary + targetext)
+    return model
 
 
-class VisualStudioTreeCase(unittest.TestCase):
-    """Builds a minimal but structurally faithful generated MSVC tree under a temporary root."""
+class TreeCase(unittest.TestCase):
+    """Builds a minimal but structurally faithful tree in memory: the product's targets and the test side's, each
+    linking and built after what the build of record has it link."""
 
     def setUp(self):
         self.root = tempfile.mkdtemp(prefix='an-graph-test-')
-        self.main = os.path.join(self.root, 'build', 'vs2026-msvc')
-        self.tests = os.path.join(self.main, 'tests')
-        os.makedirs(self.tests)
+        self.main = os.path.join(self.root, 'build', 'cmake', 'fixture')
+        self.tests = self.main
         self.addCleanup(shutil.rmtree, self.root, True)
+        self.workspaces = None
 
     def build_tree(self, extra_main=(), extra_tests=(), engine_links='', engine_includes=None,
                    engine_sources=None, consumer_links=PRODUCT_ENGINE + '.lib',
-                   main_dependencies=None, drop_main=(), adapter_links=None, test_references=None,
+                   main_dependencies=None, drop_main=(), drop_tests=(), adapter_links=None,
                    main_overrides=None, test_overrides=None):
         main_overrides = main_overrides or {}
         test_overrides = test_overrides or {}
-        main_projects = {}
+        main = graph.Workspace(LABEL + '/main', graph.EXPECTED_MAIN_PROJECTS)
+        tests = graph.Workspace(LABEL + '/tests', graph.EXPECTED_TEST_PROJECTS)
+        for workspace in (main, tests):
+            workspace.compiler, workspace.platform = 'msvc', 'windows'
+
+        def add(workspace, name, kwargs, after):
+            target = make_target(self.main, name, **kwargs)
+            target.build_dependencies.extend(after)
+            workspace.targets[name] = target
+
+        main_after = {}
+        main_kwargs = {}
         for name in graph.EXPECTED_MAIN_PROJECTS:
             if name in drop_main:
                 continue
@@ -117,81 +107,61 @@ class VisualStudioTreeCase(unittest.TestCase):
                     links = ';'.join(project + '.lib' for project in allowed)
                     built_after = allowed[0] if allowed else built_after
             kwargs = dict({'links': links}, **main_overrides.get(name, {}))
-            links = kwargs['links']
-            write_vcxproj(self.main, name, **kwargs)
-            # A project that links another one of this workspace also builds after it, which is
-            # what the generator emits and what the build-order check reads.
-            main_projects[name + '.vcxproj'] = [built_after + '.vcxproj'] if links else []
+            # A target that links another one of this workspace also builds after it.
+            main_kwargs[name] = kwargs
+            main_after[name] = [built_after] if kwargs['links'] else []
         if graph.ENGINE_PROJECT not in drop_main:
-            write_vcxproj(self.main, graph.ENGINE_PROJECT, links=engine_links,
-                          includes=ENGINE_INCLUDE if engine_includes is None else engine_includes,
-                          sources=(ENGINE_SOURCE,) if engine_sources is None else engine_sources)
-            main_projects[graph.ENGINE_PROJECT + '.vcxproj'] = []
-        # The optional adapters, which the generator emits in every tree and which link the
-        # engine's published surface. Overridable per case, because what these rules are about is
-        # a link line that is wrong in one direction or the other.
+            main_kwargs[graph.ENGINE_PROJECT] = {
+                'links': engine_links, 'includes': ENGINE_INCLUDE if engine_includes is None else engine_includes,
+                'sources': (ENGINE_SOURCE,) if engine_sources is None else engine_sources}
+            main_after[graph.ENGINE_PROJECT] = []
+        # The optional adapters, which every tree makes and which link the engine's published surface. Overridable per
+        # case, because what these rules are about is a link line that is wrong in one direction or the other.
         for adapter in sorted(graph.OPTIONAL_ADAPTER_SUITES):
             if adapter in drop_main:
                 continue
-            links = adapter_links.get(adapter, 'AfterNightEngine.lib') if adapter_links else \
-                'AfterNightEngine.lib'
-            write_vcxproj(self.main, adapter, links=links, includes=ENGINE_INCLUDE)
-            main_projects[adapter + '.vcxproj'] = [graph.ENGINE_PROJECT + '.vcxproj']
+            links = adapter_links.get(adapter, 'AfterNightEngine.lib') if adapter_links else 'AfterNightEngine.lib'
+            main_kwargs[adapter] = {'links': links, 'includes': ENGINE_INCLUDE}
+            main_after[adapter] = [graph.ENGINE_PROJECT]
         for name, kwargs in extra_main:
-            write_vcxproj(self.main, name, **kwargs)
-            main_projects[name + '.vcxproj'] = []
-        if main_dependencies:
-            for project, dependencies in main_dependencies.items():
-                main_projects[project] = dependencies
-        write_slnx(self.main, 'AfterNight.slnx', main_projects)
+            main_kwargs[name] = kwargs
+            main_after[name] = []
+        main_after.update(main_dependencies or {})
+        for name, kwargs in main_kwargs.items():
+            add(main, name, kwargs, main_after.get(name, []))
 
-        engine_project = os.path.join('..', PRODUCT_ENGINE + '.vcxproj')
-        platform_project = os.path.join('..', 'AfterNightPlatform.vcxproj')
-        test_projects = {engine_project: [], platform_project: []}
-        # The test solution also lists each optional adapter from the main workspace, so that its suite can
-        # build after it, and orders the adapter behind the engine it links - which is what the generator
-        # emits once the external project states its own dependency.
-        referenced = {}
-        for adapter in sorted(graph.OPTIONAL_ADAPTER_SUITES):
-            if adapter not in drop_main:
-                referenced[adapter] = os.path.join('..', adapter + '.vcxproj')
-                test_projects[referenced[adapter]] = [engine_project]
-        referenced[PRODUCT_ENGINE] = engine_project
-        referenced[graph.PLATFORM_PROJECT] = platform_project
         for name in graph.EXPECTED_TEST_PROJECTS:
+            if name in drop_tests:
+                continue
             if graph.is_engine_target(name):
                 links = 'AfterNightEngine.lib;gtest.lib'
-                dependencies = [engine_project]
             elif name == graph.PLATFORM_SUITE:
                 links = 'AfterNightPlatform.lib;gtest.lib'
-                dependencies = [platform_project]
             else:
                 links = PRODUCT_ENGINE + '.lib;gtest.lib'
-                dependencies = [engine_project]
             kwargs = dict({'links': links}, **test_overrides.get(name, {}))
-            linked = [graph.link_base_name(entry) for entry in kwargs['links'].split(';')]
-            dependencies = sorted(set(dependencies) | {referenced[entry] for entry in linked if entry in referenced})
-            write_vcxproj(self.tests, name, **kwargs)
-            test_projects[name + '.vcxproj'] = dependencies
+            add(tests, name, kwargs, self.built_after(kwargs['links'], main))
         for name, kwargs in extra_tests:
-            write_vcxproj(self.tests, name, **kwargs)
-            # Whatever it links from this solution, it also builds after - a project of this workspace
-            # or one the solution lists from the main workspace alike. The generator emits both
-            # together, so a harness that emitted only the link would not be faithful.
-            linked = [graph.link_base_name(entry) for entry in kwargs.get('links', '').split(';')]
-            test_projects[name + '.vcxproj'] = (
-                [entry + '.vcxproj' for entry in linked if entry in graph.EXPECTED_TEST_PROJECTS]
-                + [referenced[entry] for entry in linked if entry in referenced])
-        test_projects.update(test_references or {})
-        write_slnx(self.tests, 'AfterNightTest.slnx', test_projects)
+            add(tests, name, kwargs, self.built_after(kwargs.get('links', ''), main, tests))
+        self.workspaces = [main, tests]
+
+    @staticmethod
+    def built_after(links, *workspaces):
+        """What a target that links `links` builds after: every library of the tree it links."""
+        linked = [graph.link_base_name(entry) for entry in links.split(';') if entry]
+        return sorted({name for name in linked for workspace in workspaces if name in workspace.targets})
 
     def run_check(self):
-        stream = io.StringIO()
-        code = graph.main(['--repo-root', self.root], stream=stream)
-        return code, stream.getvalue()
+        """The command's verdict over this tree: its problems, as the command writes them, and its exit status."""
+        workspaces = self.workspaces or [graph.Workspace(LABEL + '/main', graph.EXPECTED_MAIN_PROJECTS),
+                                         graph.Workspace(LABEL + '/tests', graph.EXPECTED_TEST_PROJECTS)]
+        problems = graph.findings(self.root, [(LABEL, workspaces)])
+        lines = ['inspected trees: %s' % LABEL] + problems
+        lines.append('%d build-graph problem(s)' % len(problems) if problems else 'build graph ok')
+        return (1 if problems else 0), '\n'.join(lines) + '\n'
 
 
-class CleanTreeTests(VisualStudioTreeCase):
+class CleanTreeTests(TreeCase):
     def test_clean_tree_passes(self):
         self.build_tree()
         code, output = self.run_check()
@@ -200,11 +170,11 @@ class CleanTreeTests(VisualStudioTreeCase):
     def test_reports_which_trees_were_inspected(self):
         self.build_tree()
         _, output = self.run_check()
-        self.assertIn('vs2026-msvc', output)
+        self.assertIn(LABEL, output)
 
 
 
-class MissingProjectTests(VisualStudioTreeCase):
+class MissingProjectTests(TreeCase):
     def test_missing_pre_existing_project_fails(self):
         self.build_tree(drop_main=('AfterNightProcesses',))
         code, output = self.run_check()
@@ -212,11 +182,7 @@ class MissingProjectTests(VisualStudioTreeCase):
         self.assertIn('AfterNightProcesses', output)
 
     def test_missing_pre_existing_test_project_fails(self):
-        self.build_tree()
-        os.remove(os.path.join(self.tests, 'Test_Persistence.vcxproj'))
-        write_slnx(self.tests, 'AfterNightTest.slnx',
-                   {name + '.vcxproj': [] for name in graph.EXPECTED_TEST_PROJECTS
-                    if name != 'Test_Persistence'})
+        self.build_tree(drop_tests=('Test_Persistence',))
         code, output = self.run_check()
         self.assertEqual(code, 1)
         self.assertIn('Test_Persistence', output)
@@ -229,7 +195,7 @@ class MissingProjectTests(VisualStudioTreeCase):
 
 
 
-class EngineTestProjectTests(VisualStudioTreeCase):
+class EngineTestProjectTests(TreeCase):
 
     def test_engine_test_project_linking_the_engine_passes(self):
         self.build_tree(extra_tests=[('Test_EngineCore', {'links': 'AfterNightEngine.lib;gtest.lib',
@@ -298,7 +264,7 @@ class EngineTestProjectTests(VisualStudioTreeCase):
         self.assertIn('private', output)
 
 
-class LinkedStaticLibraryTests(VisualStudioTreeCase):
+class LinkedStaticLibraryTests(TreeCase):
     """An engine target's isolation has to hold through the code it links, not only its own.
 
     The benchmark runner links a static library of engine-neutral fixtures, and a static library
@@ -338,7 +304,7 @@ class LinkedStaticLibraryTests(VisualStudioTreeCase):
         self.assertEqual(code, 0, output)
 
 
-class RunnerEngineTests(VisualStudioTreeCase):
+class RunnerEngineTests(TreeCase):
     """A runner that links no engine still writes a result file; nothing else would notice."""
 
 
@@ -349,7 +315,7 @@ class RunnerEngineTests(VisualStudioTreeCase):
         self.assertIn('AfterNightEngineBench', output)
 
 
-class OutputCollisionTests(VisualStudioTreeCase):
+class OutputCollisionTests(TreeCase):
     def test_two_projects_producing_one_binary_fail(self):
         self.build_tree(extra_main=[('AfterNightClone', {'target': graph.ENGINE_PROJECT})])
         code, output = self.run_check()
@@ -388,18 +354,22 @@ class OutputCollisionTests(VisualStudioTreeCase):
 
 
 class CrossTreeCollisionTests(unittest.TestCase):
-    """Two generated trees may not write to one object directory, binary or symbol file.
+    """Two configured trees may not write to one object directory, binary or symbol file.
 
-    Stated against the function rather than against a pair of built trees, because what is being
-    checked is the comparison itself: the same project exists in both trees and only the toolchain
-    each was generated for distinguishes their output.
+    Stated against the function rather than against a pair of configured trees, because what is being checked is the
+    comparison itself: the same target exists in both trees and only the preset each was configured by distinguishes
+    their output.
     """
 
-    @staticmethod
-    def tree(label, directory, name, intermediate, binary):
-        target = graph.Target(name, os.path.join(directory, name + '.vcxproj'))
-        target.add_artifact('intermediate directory', intermediate)
-        target.add_artifact('target binary', binary)
+    # A configured tree names every artifact by its absolute path.
+    CHECKOUT = os.path.abspath(os.path.join(os.sep, 'checkout'))
+
+    @classmethod
+    def tree(cls, preset, name, intermediate, binary):
+        label = 'cmake/' + preset
+        target = graph.Target(name, os.path.join(cls.CHECKOUT, 'build', 'cmake', preset, name))
+        target.add_artifact('intermediate directory', os.path.join(cls.CHECKOUT, intermediate))
+        target.add_artifact('target binary', os.path.join(cls.CHECKOUT, binary))
         target.add_artifact('target binary name', os.path.basename(binary))
         workspace = graph.Workspace(label, ())
         workspace.targets[name] = target
@@ -410,57 +380,60 @@ class CrossTreeCollisionTests(unittest.TestCase):
 
     def test_separate_object_trees_pass(self):
         problems = self.check(
-            self.tree('vs2026-msvc', 'build/vs2026-msvc', 'Test_EngineImage',
-                      '../../obj/Test_EngineImage/msvc/', '../../bin/msvc/release/Test_EngineImage.exe'),
-            self.tree('vs2026-clang', 'build/vs2026-clang', 'Test_EngineImage',
-                      '../../obj/Test_EngineImage/clang-cl/', '../../bin/clang-cl/release/Test_EngineImage.exe'))
+            self.tree('msvc-release', 'Test_EngineImage', 'build/cmake/msvc-release/CMakeFiles/Test_EngineImage.dir',
+                      'bin/msvc/release/Test_EngineImage.exe'),
+            self.tree('clang-cl-release', 'Test_EngineImage',
+                      'build/cmake/clang-cl-release/CMakeFiles/Test_EngineImage.dir',
+                      'bin/clang-cl/release/Test_EngineImage.exe'))
         self.assertEqual(problems, [])
 
     def test_one_object_tree_shared_by_two_toolchains_fails(self):
         problems = self.check(
-            self.tree('vs2026-msvc', 'build/vs2026-msvc', 'Test_EngineImage',
-                      '../../obj/Test_EngineImage/msvc/', '../../bin/msvc/release/Test_EngineImage.exe'),
-            self.tree('vs2026-clang', 'build/vs2026-clang', 'Test_EngineImage',
-                      '../../obj/Test_EngineImage/msvc/', '../../bin/clang-cl/release/Test_EngineImage.exe'))
+            self.tree('msvc-release', 'Test_EngineImage', 'build/cmake/msvc-release/CMakeFiles/Test_EngineImage.dir',
+                      'bin/msvc/release/Test_EngineImage.exe'),
+            self.tree('clang-cl-release', 'Test_EngineImage',
+                      'build/cmake/msvc-release/CMakeFiles/Test_EngineImage.dir',
+                      'bin/clang-cl/release/Test_EngineImage.exe'))
         self.assertEqual(len(problems), 1)
         self.assertIn('intermediate directory', problems[0])
-        self.assertIn('vs2026-msvc', problems[0])
-        self.assertIn('vs2026-clang', problems[0])
+        self.assertIn('cmake/msvc-release', problems[0])
+        self.assertIn('cmake/clang-cl-release', problems[0])
 
     def test_one_binary_written_by_two_toolchains_fails(self):
         problems = self.check(
-            self.tree('vs2026-msvc', 'build/vs2026-msvc', 'Test_EngineImage',
-                      '../../obj/Test_EngineImage/msvc/', '../../bin/msvc/release/Test_EngineImage.exe'),
-            self.tree('vs2026-clang', 'build/vs2026-clang', 'Test_EngineImage',
-                      '../../obj/Test_EngineImage/clang-cl/', '../../bin/msvc/release/Test_EngineImage.exe'))
+            self.tree('msvc-release', 'Test_EngineImage', 'build/cmake/msvc-release/CMakeFiles/Test_EngineImage.dir',
+                      'bin/msvc/release/Test_EngineImage.exe'),
+            self.tree('clang-cl-release', 'Test_EngineImage',
+                      'build/cmake/clang-cl-release/CMakeFiles/Test_EngineImage.dir',
+                      'bin/msvc/release/Test_EngineImage.exe'))
         self.assertEqual(len(problems), 1)
         self.assertIn('target binary', problems[0])
 
     def test_the_shared_binary_name_is_not_a_collision(self):
         """Every tree writes a file of the same name; only a shared path is the fault."""
         problems = self.check(
-            self.tree('vs2026-msvc', 'build/vs2026-msvc', 'Test_EngineImage',
-                      '../../obj/Test_EngineImage/msvc/', '../../bin/msvc/release/Test_EngineImage.exe'),
-            self.tree('make-linux', 'build/make-linux', 'Test_EngineImage',
-                      '../../obj/Test_EngineImage/clang/', '../../bin/clang/release/Test_EngineImage'))
+            self.tree('msvc-release', 'Test_EngineImage', 'build/cmake/msvc-release/CMakeFiles/Test_EngineImage.dir',
+                      'bin/msvc/release/Test_EngineImage.exe'),
+            self.tree('linux-release', 'Test_EngineImage', 'build/cmake/linux-release/CMakeFiles/Test_EngineImage.dir',
+                      'bin/clang/release/Test_EngineImage'))
         self.assertEqual(problems, [])
 
     def test_one_tree_alone_cannot_collide_with_itself(self):
         problems = self.check(
-            self.tree('vs2026-msvc', 'build/vs2026-msvc', 'Test_EngineImage',
-                      '../../obj/Test_EngineImage/msvc/', '../../bin/msvc/release/Test_EngineImage.exe'))
+            self.tree('msvc-release', 'Test_EngineImage', 'build/cmake/msvc-release/CMakeFiles/Test_EngineImage.dir',
+                      'bin/msvc/release/Test_EngineImage.exe'))
         self.assertEqual(problems, [])
 
 
-class EmptyTreeTests(VisualStudioTreeCase):
-    def test_generated_tree_without_projects_fails_loudly(self):
-        """A front end that silently parses nothing must never read as a pass."""
+class EmptyTreeTests(TreeCase):
+    def test_a_tree_without_targets_fails_loudly(self):
+        """A reader that silently reads nothing must never read as a pass."""
         code, output = self.run_check()
         self.assertEqual(code, 1)
-        self.assertIn('no project', output.lower())
+        self.assertIn('no target of the build', output)
 
 
-class OptionalAdapterTests(VisualStudioTreeCase):
+class OptionalAdapterTests(TreeCase):
     """The optional adapter's two link rules, read from both ends."""
 
     def test_clean_tree_with_the_adapter_passes(self):
@@ -498,13 +471,13 @@ class OptionalAdapterTests(VisualStudioTreeCase):
     def adapter_problems(self):
         """The optional adapters' link rules alone, over the test workspace: whether a consumer may reach the engine
         at all is the target registry's, which a synthetic tree does not carry."""
-        tests = graph.load_vs_workspace(self.tests, 'vs2026-msvc/tests', graph.EXPECTED_TEST_PROJECTS)
+        tests = self.workspaces[1]
         return graph.check_optional_adapters(tests)
 
     def test_no_product_library_may_link_the_adapter(self):
         self.build_tree(main_overrides={'AfterNightProcesses': {
             'links': 'AfterNightControls.lib;AfterNightEngine.lib;AfterNightEnginePythonAdapter.lib'}})
-        main = graph.load_vs_workspace(self.main, 'vs2026-msvc', graph.EXPECTED_MAIN_PROJECTS)
+        main = self.workspaces[0]
         problems = graph.check_optional_adapters(main)
         expected = ('AfterNightProcesses links AfterNightEnginePythonAdapter; only Test_EnginePythonAdapter '
                     'may link an optional adapter')
@@ -521,8 +494,8 @@ class OptionalAdapterTests(VisualStudioTreeCase):
 
     def test_a_product_target_building_after_an_adapter_fails(self):
         self.build_tree(main_dependencies={
-            'AfterNightApp.vcxproj': [PRODUCT_ENGINE + '.vcxproj',
-                                      'AfterNightEnginePythonAdapter.vcxproj']})
+            'AfterNightApp': [PRODUCT_ENGINE,
+                                      'AfterNightEnginePythonAdapter']})
         code, output = self.run_check()
         self.assertEqual(code, 1)
         self.assertIn('has taken a dependency on an optional adapter', output)
@@ -531,46 +504,10 @@ class OptionalAdapterTests(VisualStudioTreeCase):
         self.build_tree(drop_main=('AfterNightEnginePythonAdapter',))
         code, output = self.run_check()
         self.assertEqual(code, 1)
-        self.assertIn('project AfterNightEnginePythonAdapter is not generated', output)
+        self.assertIn('target AfterNightEnginePythonAdapter is not made', output)
 
 
-class ReferencedProjectBuildOrderTests(VisualStudioTreeCase):
-    """A solution that lists a project from another workspace has to order it behind what it links.
-
-    The other workspace's solution stating the edge does not order a build of this one: a clean rebuild of
-    the test solution under /m linked both optional adapters before the engine's import library existed.
-    """
-
-    def test_a_referenced_adapter_ordered_behind_the_engine_passes(self):
-        self.build_tree()
-        code, output = self.run_check()
-        self.assertEqual(code, 0, output)
-
-    def test_a_referenced_adapter_the_solution_does_not_order_fails(self):
-        self.build_tree(test_references={os.path.join('..', 'AfterNightEnginePythonAdapter.vcxproj'): []})
-        code, output = self.run_check()
-        self.assertEqual(code, 1)
-        self.assertIn('vs2026-msvc/tests: AfterNightTest.slnx lists AfterNightEnginePythonAdapter from another '
-                      'workspace and does not build it after AfterNightEngine, which it links', output)
-
-    def test_a_suite_linking_a_referenced_adapter_it_does_not_build_after_fails(self):
-        self.build_tree(
-            extra_tests=[(
-                'Test_EnginePythonAdapter',
-                {'links': 'AfterNightEngine.lib;AfterNightEnginePythonAdapter.lib;gtest.lib'})],
-            test_references={'Test_EnginePythonAdapter.vcxproj': [os.path.join('..', 'AfterNightEngine.vcxproj')]})
-        code, output = self.run_check()
-        self.assertEqual(code, 1)
-        self.assertIn('AfterNightTest.slnx lists Test_EnginePythonAdapter and does not build it after '
-                      'AfterNightEnginePythonAdapter, which it links', output)
-
-    def test_a_referenced_project_whose_file_is_missing_is_left_to_the_missing_project_rule(self):
-        self.build_tree(test_references={os.path.join('..', 'AfterNightEngineVanished.vcxproj'): []})
-        code, output = self.run_check()
-        self.assertEqual(code, 0, output)
-
-
-class PlatformIsolationTests(VisualStudioTreeCase):
+class PlatformIsolationTests(TreeCase):
     """The platform library reaches no engine, no Qt and no other product library; its suite reaches it alone."""
 
     def test_platform_library_linking_the_engine_fails(self):
@@ -637,7 +574,7 @@ class PlatformIsolationTests(VisualStudioTreeCase):
 
     def test_lite_host_linking_the_platform_library_fails(self):
         self.build_tree(main_overrides={'AfterNightExtensionHostLite': {'links': 'AfterNightPlatform.lib'}},
-                        main_dependencies={'AfterNightExtensionHostLite.vcxproj': ['AfterNightPlatform.vcxproj']})
+                        main_dependencies={'AfterNightExtensionHostLite': ['AfterNightPlatform']})
         code, output = self.run_check()
         self.assertEqual(code, 1)
         self.assertIn('AfterNightExtensionHostLite links AfterNightPlatform', output)
@@ -651,7 +588,7 @@ class PlatformIsolationTests(VisualStudioTreeCase):
         self.assertIn('AfterNightExtensionProtocol includes', output)
 
 
-class ExtensionBoundaryTests(VisualStudioTreeCase):
+class ExtensionBoundaryTests(TreeCase):
     """The licensing boundary: the Lite host reaches the protocol library alone, and the protocol library nothing."""
 
     def test_the_boundary_linking_what_it_always_linked_passes(self):
@@ -662,8 +599,8 @@ class ExtensionBoundaryTests(VisualStudioTreeCase):
     def test_the_lite_host_linking_controls_fails(self):
         self.build_tree(main_overrides={'AfterNightExtensionHostLite': {
                             'links': 'AfterNightExtensionProtocol.lib;AfterNightControls.lib'}},
-                        main_dependencies={'AfterNightExtensionHostLite.vcxproj': [
-                            'AfterNightExtensionProtocol.vcxproj', 'AfterNightControls.vcxproj']})
+                        main_dependencies={'AfterNightExtensionHostLite': [
+                            'AfterNightExtensionProtocol', 'AfterNightControls']})
         code, output = self.run_check()
         self.assertEqual(code, 1)
         self.assertIn('AfterNightExtensionHostLite links AfterNightControls; the engine-free extension boundary '
@@ -694,12 +631,12 @@ class ExtensionBoundaryTests(VisualStudioTreeCase):
                       "reaches nothing of AfterNight's", output)
 
 
-class StylePluginIsolationTests(VisualStudioTreeCase):
+class StylePluginIsolationTests(TreeCase):
     """The style plugin reaches the engine only through the Controls library whose theme it draws."""
 
     def test_style_plugin_linking_controls_alone_passes(self):
         self.build_tree(main_overrides={graph.STYLE_PLUGIN_PROJECT: {'links': 'AfterNightControls.lib'}},
-                        main_dependencies={'AfterNightStylePlugin.vcxproj': ['AfterNightControls.vcxproj']})
+                        main_dependencies={'AfterNightStylePlugin': ['AfterNightControls']})
         code, output = self.run_check()
         self.assertEqual(code, 0, output)
 
@@ -731,7 +668,7 @@ RUNTIME_SOURCE = os.path.join('..', '..', 'src', 'AfterNightConsumerRuntime', 's
 PLATFORM_INCLUDE = os.path.join('..', '..', 'src', 'AfterNightPlatform', 'include')
 
 
-class ConsumerRuntimeIsolationTests(VisualStudioTreeCase):
+class ConsumerRuntimeIsolationTests(TreeCase):
     """The consumer runtime reaches the engine and the platform library and nothing else; nothing below it reaches
     it."""
 
@@ -743,8 +680,8 @@ class ConsumerRuntimeIsolationTests(VisualStudioTreeCase):
                       'includes': ';'.join((RUNTIME_INCLUDE, ENGINE_INCLUDE, PLATFORM_INCLUDE))}, **(suite or {}))
         self.build_tree(extra_main=[(graph.CONSUMER_RUNTIME_PROJECT, runtime)],
                         extra_tests=[(graph.CONSUMER_RUNTIME_SUITE, suite)], main_overrides=main_overrides)
-        main = graph.load_vs_workspace(self.main, 'vs2026-msvc', graph.EXPECTED_MAIN_PROJECTS)
-        tests = graph.load_vs_workspace(self.tests, 'vs2026-msvc/tests', graph.EXPECTED_TEST_PROJECTS)
+        main = self.workspaces[0]
+        tests = self.workspaces[1]
         return graph.check_consumer_runtime_isolation(main) + graph.check_consumer_runtime_isolation(tests)
 
     def test_the_runtime_on_the_new_engine_and_the_platform_library_passes(self):
@@ -792,7 +729,7 @@ CLI_SUITE_SOURCES = (os.path.join('..', '..', 'src', 'AfterNightTests', 'Test_Af
                      CLI_SOURCE)
 
 
-class CommandLineToolIsolationTests(VisualStudioTreeCase):
+class CommandLineToolIsolationTests(TreeCase):
     """The command-line tool and its suite reach no Qt, no Python and no product library, and compile only what is
     theirs."""
 
@@ -804,8 +741,8 @@ class CommandLineToolIsolationTests(VisualStudioTreeCase):
                       'includes': ';'.join((RUNTIME_INCLUDE, ENGINE_INCLUDE, PLATFORM_INCLUDE)),
                       'sources': CLI_SUITE_SOURCES}, **(suite or {}))
         self.build_tree(extra_tests=[(graph.CLI_SUITE, suite)], main_overrides={graph.CLI_PROJECT: tool})
-        main = graph.load_vs_workspace(self.main, 'vs2026-msvc', graph.EXPECTED_MAIN_PROJECTS)
-        tests = graph.load_vs_workspace(self.tests, 'vs2026-msvc/tests', graph.EXPECTED_TEST_PROJECTS)
+        main = self.workspaces[0]
+        tests = self.workspaces[1]
         return graph.check_command_line_tool_isolation(main) + graph.check_command_line_tool_isolation(tests)
 
     def test_the_tool_and_its_suite_on_the_runtime_pass(self):
@@ -859,7 +796,7 @@ BACKEND_SUITE_SOURCE = os.path.join('..', '..', 'src', 'AfterNightTests', 'Test_
 PYTHON_INCLUDE = os.path.join('..', '..', 'python', 'python', 'tools_msvc', 'include')
 
 
-class RuntimeBackendIsolationTests(VisualStudioTreeCase):
+class RuntimeBackendIsolationTests(TreeCase):
     """The runtime backend and its driver reach the interpreter but no Qt and no product library, and compile only what
     is theirs."""
 
@@ -876,8 +813,8 @@ class RuntimeBackendIsolationTests(VisualStudioTreeCase):
                       'sources': (BACKEND_SUITE_SOURCE,)}, **(suite or {}))
         self.build_tree(extra_tests=[(graph.RUNTIME_BACKEND_SUITE, suite)],
                         main_overrides={graph.RUNTIME_BACKEND_PROJECT: backend})
-        main = graph.load_vs_workspace(self.main, 'vs2026-msvc', graph.EXPECTED_MAIN_PROJECTS)
-        tests = graph.load_vs_workspace(self.tests, 'vs2026-msvc/tests', graph.EXPECTED_TEST_PROJECTS)
+        main = self.workspaces[0]
+        tests = self.workspaces[1]
         return graph.check_runtime_backend_isolation(main) + graph.check_runtime_backend_isolation(tests)
 
     def test_the_backend_and_its_driver_on_the_runtime_and_the_interpreter_pass(self):
@@ -937,7 +874,7 @@ PROCESSES_INCLUDE = os.path.join('..', '..', 'src', 'AfterNightProcesses')
 CONTROLS_INCLUDE = os.path.join('..', '..', 'src', 'AfterNightControls')
 
 
-class ProductLayerTests(VisualStudioTreeCase):
+class ProductLayerTests(TreeCase):
     """Controls sits below Processes, and both below the application and the full host."""
 
     def test_controls_including_the_processes_tree_fails(self):
@@ -949,7 +886,7 @@ class ProductLayerTests(VisualStudioTreeCase):
     def test_controls_linking_processes_fails(self):
         self.build_tree(main_overrides={'AfterNightControls': {
                             'links': PRODUCT_ENGINE + '.lib;AfterNightProcesses.lib'}},
-                        main_dependencies={'AfterNightControls.vcxproj': ['AfterNightProcesses.vcxproj']})
+                        main_dependencies={'AfterNightControls': ['AfterNightProcesses']})
         code, output = self.run_check()
         self.assertEqual(code, 1)
         self.assertIn('AfterNightControls links AfterNightProcesses', output)
@@ -984,10 +921,10 @@ class ProductLayerTests(VisualStudioTreeCase):
 SHELL_CORE_INCLUDE = os.path.join('..', '..', 'src', 'AfterNightShellCore')
 
 
-class ShellCoreLayerTests(VisualStudioTreeCase):
+class ShellCoreLayerTests(TreeCase):
     """The shell core sits above Controls and Processes and below the application; no extension host reaches it."""
 
-    def test_the_shell_core_is_generated(self):
+    def test_the_shell_core_is_made(self):
         self.assertIn('AfterNightShellCore', graph.EXPECTED_MAIN_PROJECTS)
         self.assertIn('Test_ShellCore', graph.EXPECTED_TEST_PROJECTS)
 
@@ -1000,7 +937,7 @@ class ShellCoreLayerTests(VisualStudioTreeCase):
     def test_processes_linking_the_shell_core_fails(self):
         self.build_tree(main_overrides={'AfterNightProcesses': {
                             'links': PRODUCT_ENGINE + '.lib;AfterNightShellCore.lib'}},
-                        main_dependencies={'AfterNightProcesses.vcxproj': ['AfterNightShellCore.vcxproj']})
+                        main_dependencies={'AfterNightProcesses': ['AfterNightShellCore']})
         code, output = self.run_check()
         self.assertEqual(code, 1)
         self.assertIn('AfterNightProcesses links AfterNightShellCore', output)
@@ -1024,8 +961,8 @@ class ShellCoreLayerTests(VisualStudioTreeCase):
         self.build_tree(main_overrides={'AfterNightShellCore': {
                             'includes': SHELL_CORE_INCLUDE + ';' + PROCESSES_INCLUDE + ';' + CONTROLS_INCLUDE,
                             'links': PRODUCT_ENGINE + '.lib;AfterNightProcesses.lib;AfterNightControls.lib'}},
-                        main_dependencies={'AfterNightShellCore.vcxproj': [
-                            PRODUCT_ENGINE + '.vcxproj', 'AfterNightProcesses.vcxproj', 'AfterNightControls.vcxproj']})
+                        main_dependencies={'AfterNightShellCore': [
+                            PRODUCT_ENGINE, 'AfterNightProcesses', 'AfterNightControls']})
         code, output = self.run_check()
         self.assertEqual(code, 0, output)
 
@@ -1047,17 +984,17 @@ class ShellCoreLayerTests(VisualStudioTreeCase):
     def test_the_application_linking_the_shell_core_passes(self):
         self.build_tree(main_overrides={'AfterNightApp': {
                             'links': PRODUCT_ENGINE + '.lib;AfterNightShellCore.lib;AfterNightProcesses.lib'}},
-                        main_dependencies={'AfterNightApp.vcxproj': [
-                            PRODUCT_ENGINE + '.vcxproj', 'AfterNightShellCore.vcxproj', 'AfterNightProcesses.vcxproj']})
+                        main_dependencies={'AfterNightApp': [
+                            PRODUCT_ENGINE, 'AfterNightShellCore', 'AfterNightProcesses']})
         code, output = self.run_check()
         self.assertEqual(code, 0, output)
 
 
 class ClassicShellRetiredTests(unittest.TestCase):
-    """The classic shell went: neither its library nor its suite is a project of a tree, and the shell libraries the
+    """The classic shell went: neither its library nor its suite is a target of a tree, and the shell libraries the
     layers hold are the shell core and the Observatory shell."""
 
-    def test_the_classic_shell_is_not_generated(self):
+    def test_the_classic_shell_is_not_made(self):
         self.assertNotIn('AfterNightShellClassic', graph.EXPECTED_MAIN_PROJECTS)
         self.assertNotIn('Test_ShellClassic', graph.EXPECTED_TEST_PROJECTS)
         self.assertIn('Test_ShellParity', graph.EXPECTED_TEST_PROJECTS)
@@ -1072,10 +1009,10 @@ class ClassicShellRetiredTests(unittest.TestCase):
 SHELL_OBSERVATORY_INCLUDE = os.path.join('..', '..', 'src', 'AfterNightShellObservatory')
 
 
-class ObservatoryShellLayerTests(VisualStudioTreeCase):
+class ObservatoryShellLayerTests(TreeCase):
     """The Observatory shell sits above the shell core and below the application; no extension host reaches it."""
 
-    def test_the_observatory_shell_is_generated(self):
+    def test_the_observatory_shell_is_made(self):
         self.assertIn('AfterNightShellObservatory', graph.EXPECTED_MAIN_PROJECTS)
         self.assertIn('Test_ShellObservatory', graph.EXPECTED_TEST_PROJECTS)
 
@@ -1100,7 +1037,7 @@ class ObservatoryShellLayerTests(VisualStudioTreeCase):
     def test_processes_linking_the_observatory_shell_fails(self):
         self.build_tree(main_overrides={'AfterNightProcesses': {
                             'links': PRODUCT_ENGINE + '.lib;AfterNightShellObservatory.lib'}},
-                        main_dependencies={'AfterNightProcesses.vcxproj': ['AfterNightShellObservatory.vcxproj']})
+                        main_dependencies={'AfterNightProcesses': ['AfterNightShellObservatory']})
         code, output = self.run_check()
         self.assertEqual(code, 1)
         self.assertIn('AfterNightProcesses links AfterNightShellObservatory', output)
@@ -1157,9 +1094,9 @@ class ObservatoryShellLayerTests(VisualStudioTreeCase):
                                         + ';' + CONTROLS_INCLUDE,
                             'links': PRODUCT_ENGINE + '.lib;AfterNightShellCore.lib;AfterNightProcesses.lib;'
                                      'AfterNightControls.lib'}},
-                        main_dependencies={'AfterNightShellObservatory.vcxproj': [
-                            PRODUCT_ENGINE + '.vcxproj', 'AfterNightShellCore.vcxproj', 'AfterNightProcesses.vcxproj',
-                            'AfterNightControls.vcxproj']})
+                        main_dependencies={'AfterNightShellObservatory': [
+                            PRODUCT_ENGINE, 'AfterNightShellCore', 'AfterNightProcesses',
+                            'AfterNightControls']})
         code, output = self.run_check()
         self.assertEqual(code, 0, output)
 
@@ -1167,9 +1104,9 @@ class ObservatoryShellLayerTests(VisualStudioTreeCase):
         self.build_tree(main_overrides={'AfterNightApp': {
                             'includes': SHELL_OBSERVATORY_INCLUDE,
                             'links': PRODUCT_ENGINE + '.lib;AfterNightShellCore.lib;AfterNightShellObservatory.lib'}},
-                        main_dependencies={'AfterNightApp.vcxproj': [
-                            PRODUCT_ENGINE + '.vcxproj', 'AfterNightShellCore.vcxproj',
-                            'AfterNightShellObservatory.vcxproj']})
+                        main_dependencies={'AfterNightApp': [
+                            PRODUCT_ENGINE, 'AfterNightShellCore',
+                            'AfterNightShellObservatory']})
         code, output = self.run_check()
         self.assertEqual(code, 0, output)
 
@@ -1179,9 +1116,9 @@ GPU_BACKEND = 'AfterNightEngineOpenClBackend'
 GPU_BACKEND_SUITE = 'Test_EngineOpenClBackend'
 
 
-class OptionalGpuBackendTests(VisualStudioTreeCase):
-    """The opt-in GPU backend: absent from a default tree, generated together with its suite when it
-    is asked for, and the only target that reaches a GPU SDK."""
+class OptionalGpuBackendTests(TreeCase):
+    """The opt-in GPU backend: absent from a default tree, made together with its suite when it is
+    asked for, and the only target that reaches a GPU SDK."""
 
     def build_opted_in_tree(self, backend=True, suite=True, backend_links=None, suite_links=None,
                             extra_main=(), extra_tests=(), main_dependencies=None, **kwargs):
@@ -1192,7 +1129,7 @@ class OptionalGpuBackendTests(VisualStudioTreeCase):
                 'links': ('AfterNightEngine.lib;OpenCL.lib;delayimp.lib' if backend_links is None
                           else backend_links),
                 'includes': ENGINE_INCLUDE + ';' + OPENCL_SDK_INCLUDE}))
-            dependencies[GPU_BACKEND + '.vcxproj'] = [graph.ENGINE_PROJECT + '.vcxproj']
+            dependencies[GPU_BACKEND] = [graph.ENGINE_PROJECT]
         dependencies.update(main_dependencies or {})
         tests = list(extra_tests)
         if suite:
@@ -1202,7 +1139,7 @@ class OptionalGpuBackendTests(VisualStudioTreeCase):
                 'includes': ENGINE_INCLUDE}))
         self.build_tree(extra_main=main, extra_tests=tests, main_dependencies=dependencies, **kwargs)
 
-    def test_a_default_tree_generates_no_gpu_backend_and_passes(self):
+    def test_a_default_tree_makes_no_gpu_backend_and_passes(self):
         self.build_tree()
         code, output = self.run_check()
         self.assertEqual(code, 0, output)
@@ -1213,17 +1150,17 @@ class OptionalGpuBackendTests(VisualStudioTreeCase):
         code, output = self.run_check()
         self.assertEqual(code, 0, output)
 
-    def test_a_backend_generated_without_its_suite_fails(self):
+    def test_a_backend_made_without_its_suite_fails(self):
         self.build_opted_in_tree(suite=False)
         code, output = self.run_check()
         self.assertEqual(code, 1)
-        self.assertIn('%s is generated without %s' % (GPU_BACKEND, GPU_BACKEND_SUITE), output)
+        self.assertIn('%s is made without %s' % (GPU_BACKEND, GPU_BACKEND_SUITE), output)
 
-    def test_a_suite_generated_without_its_backend_fails(self):
+    def test_a_suite_made_without_its_backend_fails(self):
         self.build_opted_in_tree(backend=False, suite_links='AfterNightEngine.lib;gtest.lib')
         code, output = self.run_check()
         self.assertEqual(code, 1)
-        self.assertIn('%s is generated without %s' % (GPU_BACKEND_SUITE, GPU_BACKEND), output)
+        self.assertIn('%s is made without %s' % (GPU_BACKEND_SUITE, GPU_BACKEND), output)
 
     def test_a_backend_that_does_not_link_the_engine_fails(self):
         self.build_opted_in_tree(backend_links='OpenCL.lib;delayimp.lib')
@@ -1246,7 +1183,7 @@ class OptionalGpuBackendTests(VisualStudioTreeCase):
 
     def test_a_product_target_building_after_the_backend_fails(self):
         self.build_opted_in_tree(main_dependencies={
-            'AfterNightCLI.vcxproj': [PRODUCT_ENGINE + '.vcxproj', GPU_BACKEND + '.vcxproj']})
+            'AfterNightCLI': [PRODUCT_ENGINE, GPU_BACKEND]})
         code, output = self.run_check()
         self.assertEqual(code, 1)
         self.assertIn('has taken a dependency on an optional GPU backend', output)
@@ -1272,215 +1209,6 @@ class OptionalGpuBackendTests(VisualStudioTreeCase):
         self.assertIn('AfterNightGpuTool reaches a GPU SDK through', output)
 
 
-class MakefileTreeCase(unittest.TestCase):
-    """The Linux generator emits makefiles rather than MSBuild projects."""
-
-    def setUp(self):
-        self.root = tempfile.mkdtemp(prefix='an-graph-make-test-')
-        self.make = os.path.join(self.root, 'build', 'make-linux')
-        self.tests = os.path.join(self.make, 'tests')
-        os.makedirs(self.tests)
-        self.addCleanup(shutil.rmtree, self.root, True)
-
-    def write_project(self, directory, name, includes='', libs='', sources=(), target=None,
-                      lddeps='', cxxflags='-m64 -O3 -mavx2 -std=c++20'):
-        lines = [
-            'PROJECT = %s' % name,
-            'TARGETDIR = ../../bin/clang/release',
-            'TARGET = $(TARGETDIR)/%s' % (target or name),
-            'ALL_CXXFLAGS += %s' % cxxflags,
-            'INCLUDES += %s' % includes,
-            'LIBS += %s' % libs,
-            'LDDEPS += %s' % lddeps,
-            '',
-        ]
-        for source in sources:
-            stem = os.path.basename(source).rsplit('.', 1)[0]
-            lines.append('$(OBJDIR)/%s.o: %s' % (stem, source))
-        with open(os.path.join(directory, name + '.make'), 'w', encoding='utf-8') as handle:
-            handle.write('\n'.join(lines))
-
-    def write_workspace(self, directory, names, prerequisites=None):
-        """`prerequisites` maps a project name to the projects it must build after."""
-        prerequisites = prerequisites or {}
-        lines = ['PROJECTS := %s' % ' '.join(names), '', 'all: $(PROJECTS)', '']
-        for name in names:
-            lines.append('%s:%s' % (name, ''.join(' ' + entry for entry in prerequisites.get(name, []))))
-            lines.append('\t@${MAKE} --no-print-directory -C . -f %s.make' % name)
-            lines.append('')
-        lines.append('clean:')
-        lines.append('')
-        with open(os.path.join(directory, 'Makefile'), 'w', encoding='utf-8') as handle:
-            handle.write('\n'.join(lines))
-
-    def build_tree(self, engine_libs='',
-                   engine_includes='-I../../src/AfterNightEngine/include',
-                   test_libs=None, test_prerequisites=None, test_lddeps=None, adapter_libs=None,
-                   main_overrides=None):
-        main_overrides = main_overrides or {}
-        for name in graph.EXPECTED_MAIN_PROJECTS:
-            libs = '' if name == graph.PLATFORM_PROJECT else '-l' + PRODUCT_ENGINE
-            if name == graph.STYLE_PLUGIN_PROJECT:
-                # The style plugin links the Controls library whose theme it draws, as the generator emits it.
-                libs = '-l' + graph.STYLE_PLUGIN_THROUGH
-            # The engine-free extension boundary: the Lite host links the protocol library alone, which links nothing.
-            for boundary, allowed in graph.EXTENSION_BOUNDARY:
-                if name == boundary:
-                    libs = ' '.join('-l' + project for project in allowed)
-            kwargs = dict({'target': 'lib%s.so' % name, 'libs': libs}, **main_overrides.get(name, {}))
-            self.write_project(self.make, name, **kwargs)
-        self.write_project(self.make, graph.ENGINE_PROJECT, includes=engine_includes,
-                           libs=engine_libs, target='libAfterNightEngine.so',
-                           cxxflags='-m64 -O3 -mavx2 -ffp-contract=off -std=c++20',
-                           sources=('../../src/AfterNightEngine/src/core/LibraryInfo.cpp',))
-        for adapter in sorted(graph.OPTIONAL_ADAPTER_SUITES):
-            self.write_project(self.make, adapter, includes=engine_includes,
-                               libs=adapter_libs.get(adapter, '-lAfterNightEngine')
-                               if adapter_libs else '-lAfterNightEngine',
-                               target='lib%s.so' % adapter)
-        adapters = sorted(graph.OPTIONAL_ADAPTER_SUITES)
-        main_names = list(graph.EXPECTED_MAIN_PROJECTS) + [graph.ENGINE_PROJECT] + adapters
-        prerequisites = {name: [PRODUCT_ENGINE] for name in main_names
-                         if name not in graph.ENGINE_PROJECTS + (graph.PLATFORM_PROJECT,)
-                         and name not in adapters}
-        for adapter in adapters:
-            prerequisites[adapter] = [graph.ENGINE_PROJECT]
-        prerequisites[graph.STYLE_PLUGIN_PROJECT] = [graph.STYLE_PLUGIN_THROUGH]
-        for boundary, allowed in graph.EXTENSION_BOUNDARY:
-            prerequisites[boundary] = list(allowed)
-        self.write_workspace(self.make, main_names, prerequisites)
-        test_libs = test_libs or {}
-        test_lddeps = test_lddeps or {}
-        for name in graph.EXPECTED_TEST_PROJECTS:
-            # EngineBenchCommon is a static archive, which is what makes a missing link
-            # prerequisite on it a stale-binary trap rather than a cosmetic omission.
-            default_libs = ('-lAfterNightEngine -lgtest' if graph.is_engine_target(name)
-                            else '-lAfterNightPlatform -lgtest' if name == graph.PLATFORM_SUITE
-                            else '-l%s -lgtest' % PRODUCT_ENGINE)
-            self.write_project(self.tests, name, libs=test_libs.get(name, default_libs),
-                               lddeps=test_lddeps.get(name, ''),
-                               target='libEngineBenchCommon.a' if name == 'EngineBenchCommon' else None)
-        self.write_workspace(self.tests, list(graph.EXPECTED_TEST_PROJECTS), test_prerequisites)
-
-    def run_check(self):
-        stream = io.StringIO()
-        code = graph.main(['--repo-root', self.root], stream=stream)
-        return code, stream.getvalue()
-
-    def test_clean_make_tree_passes(self):
-        self.build_tree()
-        code, output = self.run_check()
-        self.assertEqual(code, 0, output)
-
-    def test_platform_library_reaching_qt_in_a_make_tree_fails(self):
-        self.build_tree(main_overrides={graph.PLATFORM_PROJECT: {
-            'includes': '-I../../Qt6/6.10.3/gcc_64/include', 'libs': '-lQt6Core'}})
-        code, output = self.run_check()
-        self.assertEqual(code, 1)
-        self.assertIn('AfterNightPlatform reaches Qt', output)
-
-    def test_controls_including_the_processes_tree_in_a_make_tree_fails(self):
-        self.build_tree(main_overrides={'AfterNightControls': {
-            'includes': '-I../../src/AfterNightControls -I../../src/AfterNightProcesses',
-            'libs': '-l' + PRODUCT_ENGINE}})
-        code, output = self.run_check()
-        self.assertEqual(code, 1)
-        self.assertIn('AfterNightControls includes ../../src/AfterNightProcesses from the AfterNightProcesses tree',
-                      output)
-
-
-    def test_an_engine_consumer_may_name_a_library_by_its_bare_name(self):
-        self.build_tree(test_libs={'AfterNightEngineBench': '-lAfterNightEngine -lavformat -lavcodec'})
-        code, output = self.run_check()
-        self.assertEqual(code, 0, output)
-
-
-    def test_linking_a_workspace_library_without_declaring_it_fails(self):
-        """A parallel build may reach the consumer before the library it links is current."""
-        self.build_tree(test_libs={'AfterNightEngineBench': '-lAfterNightEngine -lEngineBenchCommon'})
-        code, output = self.run_check()
-        self.assertEqual(code, 1)
-        self.assertIn('AfterNightEngineBench links EngineBenchCommon', output)
-
-    def test_linking_a_workspace_library_and_declaring_it_passes(self):
-        self.build_tree(test_libs={'AfterNightEngineBench': '-lAfterNightEngine -lEngineBenchCommon'},
-                        test_prerequisites={'AfterNightEngineBench': ['EngineBenchCommon']},
-                        test_lddeps={'AfterNightEngineBench': '../../lib/clang/libEngineBenchCommon.a'})
-        code, output = self.run_check()
-        self.assertEqual(code, 0, output)
-
-    def test_build_order_without_a_link_prerequisite_fails(self):
-        """Ordering alone leaves the consumer linked against the previous library.
-
-        The consumer's binary is newer than its own objects, so make relinks nothing when only the
-        library changed - and the result is one process holding two layouts of one class.
-        """
-        self.build_tree(test_libs={'AfterNightEngineBench': '-lAfterNightEngine -lEngineBenchCommon'},
-                        test_prerequisites={'AfterNightEngineBench': ['EngineBenchCommon']})
-        code, output = self.run_check()
-        self.assertEqual(code, 1)
-        self.assertIn('AfterNightEngineBench links the static library EngineBenchCommon', output)
-        self.assertIn('relink', output)
-
-    def test_the_debug_spelling_of_a_workspace_library_names_the_same_project(self):
-        self.build_tree(test_libs={'AfterNightEngineBench': '-lAfterNightEngine -lEngineBenchCommon_d'})
-        code, output = self.run_check()
-        self.assertEqual(code, 1)
-        self.assertIn('AfterNightEngineBench links EngineBenchCommon', output)
-
-    def test_a_library_outside_this_workspace_needs_no_prerequisite(self):
-        """The engine builds in the other workspace, which a makefile here cannot name."""
-        self.build_tree()
-        code, output = self.run_check()
-        self.assertEqual(code, 0, output)
-
-
-class StaleTreeTests(VisualStudioTreeCase):
-    """A tree older than the definitions that produce it describes a graph nobody builds."""
-
-    def age_definitions(self, newer_than_tree):
-        premake = os.path.join(self.root, 'build', 'premake')
-        os.makedirs(premake, exist_ok=True)
-        definition = os.path.join(premake, 'afternight-pm5.lua')
-        with open(definition, 'w', encoding='utf-8') as handle:
-            handle.write('-- definitions\n')
-        newest = 0.0
-        for base, _directories, files in os.walk(self.main):
-            for name in files:
-                newest = max(newest, os.path.getmtime(os.path.join(base, name)))
-        offset = 60 if newer_than_tree else -60
-        os.utime(definition, (newest + offset, newest + offset))
-
-    def test_stale_tree_is_skipped_and_reported(self):
-        self.build_tree(engine_links='AfterNightControls.lib')
-        self.age_definitions(newer_than_tree=True)
-        code, output = self.run_check()
-        self.assertEqual(code, 1)
-        self.assertIn('stale', output.lower())
-        self.assertIn('no current generated project tree', output.lower())
-
-    def test_current_tree_is_checked(self):
-        self.build_tree()
-        self.age_definitions(newer_than_tree=False)
-        code, output = self.run_check()
-        self.assertEqual(code, 0, output)
-        self.assertNotIn('stale', output.lower())
-
-    def test_generation_stamp_proves_an_unchanged_tree_was_regenerated(self):
-        self.build_tree()
-        self.age_definitions(newer_than_tree=True)
-        definition = os.path.join(self.root, 'build', 'premake', 'afternight-pm5.lua')
-        stamp = os.path.join(self.main, '.premake-generated')
-        with open(stamp, 'w', encoding='utf-8') as handle:
-            handle.write('generated\n')
-        definition_mtime = os.path.getmtime(definition)
-        os.utime(stamp, (definition_mtime + 60, definition_mtime + 60))
-
-        code, output = self.run_check()
-        self.assertEqual(code, 0, output)
-        self.assertNotIn('stale', output.lower())
-
-
 class InstructionSetTests(unittest.TestCase):
     """No project is compiled at a raised instruction set, and only the vector units name one.
 
@@ -1488,13 +1216,13 @@ class InstructionSetTests(unittest.TestCase):
     one where the sets exist as per-target functions inside an ordinary object. The dangerous one -
     a whole translation unit built with a raised switch - produces the same test results and the
     same benchmark numbers, right up to the first host without those instructions. Nothing but the
-    generated project says which arrangement a build has.
+    compile command says which arrangement a build has.
     """
 
     def workspace(self, targets):
         space = graph.Workspace('tree/main', graph.EXPECTED_MAIN_PROJECTS)
         for name, flags in targets.items():
-            target = graph.Target(name, name + '.vcxproj')
+            target = graph.Target(name, name)
             target.compile_flags = list(flags)
             space.targets[name] = target
         return space
@@ -1567,52 +1295,6 @@ class InstructionSetTests(unittest.TestCase):
                                     ('the whole project', '-fPIC')]})
         self.assertEqual(graph.check_instruction_sets(space), [])
 
-    def test_a_generated_visual_studio_project_reports_both_scopes(self):
-        root = tempfile.mkdtemp(prefix='an-graph-isa-')
-        self.addCleanup(shutil.rmtree, root, True)
-        path = os.path.join(root, 'P.vcxproj')
-        with open(path, 'w', encoding='utf-8') as handle:
-            handle.write(
-                '<?xml version="1.0" encoding="utf-8"?>\n'
-                '<Project xmlns="http://schemas.microsoft.com/developer/msbuild/2003">\n'
-                '  <ItemDefinitionGroup>\n'
-                '    <ClCompile>\n'
-                '      <AdditionalOptions>/arch:AVX2 %(AdditionalOptions)</AdditionalOptions>\n'
-                '      <EnableEnhancedInstructionSet>AdvancedVectorExtensions2'
-                '</EnableEnhancedInstructionSet>\n'
-                '    </ClCompile>\n'
-                '  </ItemDefinitionGroup>\n'
-                '  <ItemGroup>\n'
-                '    <ClCompile Include="a\\b\\Simd.cpp">\n'
-                '      <AdditionalOptions>-maes %(AdditionalOptions)</AdditionalOptions>\n'
-                '    </ClCompile>\n'
-                '  </ItemGroup>\n'
-                '</Project>\n')
-        target = graph.parse_vcxproj(path)
-        self.assertIn(('the whole project', '/arch:AVX2'), target.compile_flags)
-        self.assertIn(('the whole project', 'AdvancedVectorExtensions2'), target.compile_flags)
-        self.assertIn(('a\\b\\Simd.cpp', '-maes'), target.compile_flags)
-
-    def test_a_generated_makefile_pairs_a_per_file_flag_set_with_its_source(self):
-        root = tempfile.mkdtemp(prefix='an-graph-isa-make-')
-        self.addCleanup(shutil.rmtree, root, True)
-        path = os.path.join(root, 'P.make')
-        with open(path, 'w', encoding='utf-8') as handle:
-            handle.write(
-                'ALL_CXXFLAGS += $(CXXFLAGS) -m64 -mavx2\n'
-                'PERFILE_FLAGS_0 = $(ALL_CXXFLAGS) -maes -mpclmul\n'
-                'TARGET = $(TARGETDIR)/libP.so\n'
-                '$(OBJDIR)/Other.o: ../src/Other.cpp\n'
-                '\t@echo "$(notdir $<)"\n'
-                '\t$(SILENT) $(CXX) $(ALL_CXXFLAGS) -c "$<"\n'
-                '$(OBJDIR)/Simd.o: ../src/Simd.cpp\n'
-                '\t@echo "$(notdir $<)"\n'
-                '\t$(SILENT) $(CXX) $(PERFILE_FLAGS_0) -c "$<"\n')
-        target = graph.parse_make_project(path)
-        self.assertIn(('the whole project', '-mavx2'), target.compile_flags)
-        self.assertIn(('../src/Simd.cpp', '-maes'), target.compile_flags)
-        self.assertNotIn(('../src/Other.cpp', '-maes'), target.compile_flags)
-
     def test_stack_vector_sources_can_complete_but_not_raise_the_packaged_floor(self):
         for name in ('StackAccumulatorCpu.cpp', 'StackMethodCpu.cpp', 'StackRejectionCpu.cpp', 'StackSourceCpu.cpp'):
             with self.subTest(name=name):
@@ -1632,24 +1314,8 @@ class InstructionSetTests(unittest.TestCase):
             self.assertIn(name, present)
 
 
-class TargetRegistryTests(VisualStudioTreeCase):
-    """The target registry is an input of the generator, and every inspected tree is held to it."""
-
-    def test_the_registry_is_a_definition_a_tree_can_be_older_than(self):
-        definitions = os.path.join(self.root, 'build', 'premake', 'premake5.lua')
-        os.makedirs(os.path.dirname(definitions), exist_ok=True)
-        with open(definitions, 'w') as handle:
-            handle.write('-- definitions\n')
-        os.utime(definitions, (1000, 1000))
-        for relative in ('consumer_targets.txt', 'isolated_sources.txt'):
-            registry = os.path.join(self.root, 'build', 'scripts', 'tools', relative)
-            os.makedirs(os.path.dirname(registry), exist_ok=True)
-            with open(registry, 'w') as handle:
-                handle.write('# registry\n')
-            os.utime(registry, (2000, 2000))
-            self.assertEqual(graph.newest_definition_mtime(self.root), 2000)
-            os.utime(registry, (500, 500))
-        self.assertEqual(graph.newest_definition_mtime(self.root), 1000)
+class TargetRegistryTests(TreeCase):
+    """The target registry is an input of every configure, and every inspected tree is held to it."""
 
     def test_a_tree_the_registry_does_not_declare_fails(self):
         self.build_tree()
@@ -1657,10 +1323,9 @@ class TargetRegistryTests(VisualStudioTreeCase):
         os.makedirs(os.path.dirname(registry), exist_ok=True)
         with open(registry, 'w') as handle:
             handle.write('# an empty registry declares nothing\n')
-        os.utime(registry, (1000, 1000))
         code, output = self.run_check()
         self.assertEqual(code, 1, output)
-        self.assertIn('vs2026-msvc: AfterNightApp is generated and consumer_targets.txt does not declare it', output)
+        self.assertIn('cmake/fixture: AfterNightApp is made and consumer_targets.txt does not declare it', output)
 
     def test_the_shell_core_without_its_record_fails(self):
         self.build_tree()
@@ -1668,12 +1333,11 @@ class TargetRegistryTests(VisualStudioTreeCase):
         os.makedirs(os.path.dirname(registry), exist_ok=True)
         with open(registry, 'w') as handle:
             handle.write('# a registry that declares no shell core\n')
-        os.utime(registry, (1000, 1000))
         code, output = self.run_check()
         self.assertEqual(code, 1, output)
-        self.assertIn('vs2026-msvc: AfterNightShellCore is generated and consumer_targets.txt does not declare it',
+        self.assertIn('cmake/fixture: AfterNightShellCore is made and consumer_targets.txt does not declare it',
                       output)
-        self.assertIn('vs2026-msvc: Test_ShellCore is generated and consumer_targets.txt does not declare it', output)
+        self.assertIn('cmake/fixture: Test_ShellCore is made and consumer_targets.txt does not declare it', output)
 
     def test_the_observatory_shell_without_its_record_fails(self):
         self.build_tree()
@@ -1681,23 +1345,22 @@ class TargetRegistryTests(VisualStudioTreeCase):
         os.makedirs(os.path.dirname(registry), exist_ok=True)
         with open(registry, 'w') as handle:
             handle.write('# a registry that declares no Observatory shell\n')
-        os.utime(registry, (1000, 1000))
         code, output = self.run_check()
         self.assertEqual(code, 1, output)
-        self.assertIn('vs2026-msvc: AfterNightShellObservatory is generated and consumer_targets.txt does not '
+        self.assertIn('cmake/fixture: AfterNightShellObservatory is made and consumer_targets.txt does not '
                       'declare it', output)
-        self.assertIn('vs2026-msvc: Test_ShellObservatory is generated and consumer_targets.txt does not declare it',
+        self.assertIn('cmake/fixture: Test_ShellObservatory is made and consumer_targets.txt does not declare it',
                       output)
 
 
-class NoGeneratedTreeTests(unittest.TestCase):
-    def test_missing_generated_tree_fails(self):
+class NoConfiguredTreeTests(unittest.TestCase):
+    def test_a_checkout_with_no_configured_tree_fails(self):
         root = tempfile.mkdtemp(prefix='an-graph-empty-')
         self.addCleanup(shutil.rmtree, root, True)
         stream = io.StringIO()
         code = graph.main(['--repo-root', root], stream=stream)
         self.assertEqual(code, 1)
-        self.assertIn('generate', stream.getvalue().lower())
+        self.assertIn('no current configured tree found; configure one first', stream.getvalue())
 
 
 class ContractionTests(unittest.TestCase):
@@ -1708,10 +1371,11 @@ class ContractionTests(unittest.TestCase):
     "matches the reference" has changed. A command line is the only place it shows.
     """
 
-    def workspace(self, targets, label='tree/main'):
+    def workspace(self, targets, label='tree/main', compiler='clang'):
         space = graph.Workspace(label, graph.EXPECTED_MAIN_PROJECTS)
+        space.compiler = compiler
         for name, flags in targets.items():
-            target = graph.Target(name, name + '.vcxproj')
+            target = graph.Target(name, name)
             target.compile_flags = list(flags)
             space.targets[name] = target
         return space
@@ -1721,39 +1385,39 @@ class ContractionTests(unittest.TestCase):
             graph.ENGINE_PROJECT: [('the whole project', '-mavx2'),
                                     ('the whole project', '-ffp-contract=off'),
                                     ('src/backends/cpu/SimdKernelTables.cpp', '-mfma')]})
-        self.assertEqual(graph.check_contraction('make-linux', space), [])
+        self.assertEqual(graph.check_contraction('cmake/linux-release', space), [])
 
     def test_the_clang_cl_spelling_counts_as_stating_it(self):
         space = self.workspace({
             graph.ENGINE_PROJECT: [('the whole project', '/arch:AVX2'),
-                                    ('the whole project', '/clang:-ffp-contract=off')]})
-        self.assertEqual(graph.check_contraction('vs2026-clang', space), [])
+                                    ('the whole project', '/clang:-ffp-contract=off')]}, compiler='clang-cl')
+        self.assertEqual(graph.check_contraction('cmake/clang-cl-release', space), [])
 
     def test_an_engine_that_states_nothing_is_refused_where_a_switch_exists(self):
         space = self.workspace({
             graph.ENGINE_PROJECT: [('the whole project', '-mavx2'),
                                     ('src/backends/cpu/SimdKernelTables.cpp', '-mfma')]})
-        problems = graph.check_contraction('make-linux', space)
+        problems = graph.check_contraction('cmake/linux-release', space)
         self.assertTrue(any('states no contraction setting' in problem for problem in problems),
                         problems)
 
     def test_the_microsoft_tree_needs_no_switch_because_it_has_none(self):
         """`/fp:contract-` is rejected as an unknown option, so the rule there is the prohibition."""
-        space = self.workspace({graph.ENGINE_PROJECT: [('the whole project', '/arch:AVX2')]})
-        self.assertEqual(graph.check_contraction('vs2026-msvc', space), [])
+        space = self.workspace({graph.ENGINE_PROJECT: [('the whole project', '/arch:AVX2')]}, compiler='msvc')
+        self.assertEqual(graph.check_contraction('cmake/msvc-release', space), [])
 
     def test_turning_contraction_on_is_refused_even_on_the_flagless_tree(self):
         space = self.workspace({
             graph.ENGINE_PROJECT: [('the whole project', '/arch:AVX2'),
-                                    ('the whole project', '/fp:contract')]})
-        problems = graph.check_contraction('vs2026-msvc', space)
+                                    ('the whole project', '/fp:contract')]}, compiler='msvc')
+        problems = graph.check_contraction('cmake/msvc-release', space)
         self.assertTrue(any('implicit fused multiply-add' in problem for problem in problems),
                         problems)
 
     def test_fast_math_is_refused_in_the_shipping_engine_too(self):
         space = self.workspace({
             graph.ENGINE_PROJECT: [('the whole project', '-ffp-contract=off'), ('the whole project', '-ffast-math')]})
-        problems = graph.check_contraction('make-linux', space)
+        problems = graph.check_contraction('cmake/linux-release', space)
         self.assertTrue(any('-ffast-math' in problem and graph.ENGINE_PROJECT in problem for problem in problems),
                         problems)
 
@@ -1763,14 +1427,14 @@ class ContractionTests(unittest.TestCase):
             graph.ENGINE_PROJECT: [
                 ('the whole project', '-mavx2'),
                 ('src/backends/cpu/SimdKernelTables.cpp', '-ffp-contract=off')]})
-        problems = graph.check_contraction('make-linux', space)
+        problems = graph.check_contraction('cmake/linux-release', space)
         self.assertTrue(any('states no contraction setting' in problem for problem in problems),
                         problems)
 
     def test_a_workspace_without_the_engine_asks_nothing_of_it(self):
         space = self.workspace({'AfterNightControls': [('the whole project', '-mavx2')]},
                                label='tree/tests')
-        self.assertEqual(graph.check_contraction('make-linux', space), [])
+        self.assertEqual(graph.check_contraction('cmake/linux-release', space), [])
 
 
 class PrecompiledHeaderTests(unittest.TestCase):
@@ -1784,7 +1448,7 @@ class PrecompiledHeaderTests(unittest.TestCase):
     def workspace(self, targets, label='tree/main', expected=graph.EXPECTED_MAIN_PROJECTS):
         space = graph.Workspace(label, expected)
         for name, (precompiled, forced) in targets.items():
-            target = graph.Target(name, name + '.vcxproj')
+            target = graph.Target(name, name)
             target.precompiled_headers = list(precompiled)
             target.forced_includes = list(forced)
             space.targets[name] = target
@@ -1826,107 +1490,164 @@ class PrecompiledHeaderTests(unittest.TestCase):
         problems = graph.check_precompiled_headers(space)
         self.assertTrue(any('src/core/Version.cpp' in problem for problem in problems), problems)
 
-    def test_the_visual_studio_setting_that_means_none_is_not_a_finding(self):
-        """Premake emits `NotUsing` for every file of a project without one; that is the clean tree."""
-        root = tempfile.mkdtemp(prefix='an-graph-pch-vs-')
-        self.addCleanup(shutil.rmtree, root, True)
-        path = os.path.join(root, 'AfterNightEngine.vcxproj')
-        with open(path, 'w', encoding='utf-8') as handle:
-            handle.write(
-                '<?xml version="1.0" encoding="utf-8"?>\n'
-                '<Project xmlns="http://schemas.microsoft.com/developer/msbuild/2003">\n'
-                '  <ItemDefinitionGroup>\n'
-                '    <ClCompile>\n'
-                '      <PrecompiledHeader>NotUsing</PrecompiledHeader>\n'
-                '    </ClCompile>\n'
-                '  </ItemDefinitionGroup>\n'
-                '</Project>\n')
-        target = graph.parse_vcxproj(path)
-        self.assertEqual(target.precompiled_headers, [])
-        self.assertEqual(target.forced_includes, [])
 
-    def test_a_generated_visual_studio_project_reports_both_scopes(self):
-        root = tempfile.mkdtemp(prefix='an-graph-pch-vs-used-')
-        self.addCleanup(shutil.rmtree, root, True)
-        path = os.path.join(root, 'AfterNightEngine.vcxproj')
-        with open(path, 'w', encoding='utf-8') as handle:
-            handle.write(
-                '<?xml version="1.0" encoding="utf-8"?>\n'
-                '<Project xmlns="http://schemas.microsoft.com/developer/msbuild/2003">\n'
-                '  <ItemDefinitionGroup>\n'
-                '    <ClCompile>\n'
-                '      <PrecompiledHeader>Use</PrecompiledHeader>\n'
-                '      <PrecompiledHeaderFile>pch.hpp</PrecompiledHeaderFile>\n'
-                '      <ForcedIncludeFiles>framework.h;%(ForcedIncludeFiles)</ForcedIncludeFiles>\n'
-                '    </ClCompile>\n'
-                '  </ItemDefinitionGroup>\n'
-                '  <ItemGroup>\n'
-                '    <ClCompile Include="a\\b\\pch.cpp">\n'
-                '      <PrecompiledHeader>Create</PrecompiledHeader>\n'
-                '    </ClCompile>\n'
-                '  </ItemGroup>\n'
-                '</Project>\n')
-        target = graph.parse_vcxproj(path)
-        self.assertIn(('the whole project', 'Use pch.hpp'), target.precompiled_headers)
-        self.assertIn(('a\\b\\pch.cpp', 'Create pch.hpp'), target.precompiled_headers)
-        self.assertIn(('the whole project', 'framework.h'), target.forced_includes)
+class CMakeTreeCase(unittest.TestCase):
+    """The fixture project's configured CMake tree under a temporary checkout, with the registry of its targets.
 
-    def test_a_generated_makefile_reports_its_precompiled_header_and_forced_include(self):
-        root = tempfile.mkdtemp(prefix='an-graph-pch-make-')
-        self.addCleanup(shutil.rmtree, root, True)
-        path = os.path.join(root, 'AfterNightEngine.make')
-        with open(path, 'w', encoding='utf-8') as handle:
-            handle.write(
-                'PCH = ../../src/AfterNightEngine/pch.hpp\n'
-                'PCH_PLACEHOLDER = $(OBJDIR)/$(notdir $(PCH))\n'
-                'GCH = $(PCH_PLACEHOLDER).gch\n'
-                'FORCE_INCLUDE += -include framework.h\n'
-                'ALL_CXXFLAGS += $(CXXFLAGS) -m64\n'
-                '$(OBJDIR)/Thing.o: ../../src/AfterNightEngine/src/Thing.cpp\n'
-                '\t$(SILENT) $(CXX) -include $(PCH_PLACEHOLDER) $(ALL_CXXFLAGS) -c "$<"\n'
-                '-include $(OBJECTS:%.o=%.d)\n')
-        target = graph.parse_make_project(path)
-        self.assertIn(('the whole project', '../../src/AfterNightEngine/pch.hpp'),
-                      target.precompiled_headers)
-        self.assertIn(('the whole project', '-include framework.h'), target.forced_includes)
+    Every rule runs over it, and each case below plants one violation in a copy of it the way a definition would have
+    written it, and asks for the finding.
+    """
 
-    def test_a_generated_makefile_without_one_reports_neither(self):
-        """An empty `FORCE_INCLUDE +=` and the unused `.gch` rule template are what premake always
-        emits; only a value means the target has one."""
-        root = tempfile.mkdtemp(prefix='an-graph-pch-make-clean-')
-        self.addCleanup(shutil.rmtree, root, True)
-        path = os.path.join(root, 'AfterNightEngine.make')
-        with open(path, 'w', encoding='utf-8') as handle:
-            handle.write(
-                'FORCE_INCLUDE +=\n'
-                'ALL_CXXFLAGS += $(CXXFLAGS) -m64\n'
-                '$(PCH_PLACEHOLDER).gch: $(PCH)\n'
-                '\t$(SILENT) $(CXX) -x c++-header $(ALL_CXXFLAGS) -o "$@" -c "$<"\n'
-                '$(OBJDIR)/Thing.o: ../../src/AfterNightEngine/src/Thing.cpp\n'
-                '\t$(SILENT) $(CXX) $(ALL_CXXFLAGS) $(FORCE_INCLUDE) -c "$<"\n'
-                '-include $(OBJECTS:%.o=%.d)\n'
-                'ifneq (,$(PCH))\n'
-                '  -include $(PCH_PLACEHOLDER).d\n'
-                'endif\n')
-        target = graph.parse_make_project(path)
-        self.assertEqual(target.precompiled_headers, [])
-        self.assertEqual(target.forced_includes, [])
+    def setUp(self):
+        self.root = tempfile.mkdtemp(prefix='an-graph-cmake-test-')
+        self.addCleanup(shutil.rmtree, self.root, True)
+        self.build = fixture.materialize(self.root)
 
-    def test_a_generated_makefiles_own_name_among_its_link_prerequisites_is_not_a_link(self):
-        """Every binary depends on its own makefile, so that a changed link line relinks it; the makefile is a
-        prerequisite of the link and nothing the link reads."""
-        root = tempfile.mkdtemp(prefix='an-graph-own-make-')
-        self.addCleanup(shutil.rmtree, root, True)
-        path = os.path.join(root, 'Fuzz_EngineCodec.make')
+    def run_check(self):
+        stream = io.StringIO()
+        code = graph.main(['--repo-root', self.root], stream=stream)
+        return code, stream.getvalue()
+
+    def assertFinding(self, fragment):
+        code, output = self.run_check()
+        self.assertEqual(code, 1, output)
+        self.assertIn(fragment, output)
+        return output
+
+
+class CMakeTreeTests(CMakeTreeCase):
+    def test_the_fixture_tree_holds_every_rule(self):
+        code, output = self.run_check()
+        self.assertEqual(code, 0, output)
+        self.assertIn('inspected trees: cmake/fixture', output)
+
+    def test_the_lite_host_linking_controls_fails(self):
+        fixture.add_link(self.build, 'AfterNightExtensionHostLite', 'AfterNightControls')
+        self.assertFinding('cmake/fixture/main: AfterNightExtensionHostLite links AfterNightControls; the engine-free '
+                           'extension boundary')
+
+    def test_an_engine_suite_linking_processes_fails(self):
+        fixture.add_link(self.build, 'Test_EngineCore', 'AfterNightProcesses')
+        output = self.assertFinding('cmake/fixture/tests: Test_EngineCore links ')
+        self.assertIn('AfterNightProcesses.lib', output)
+
+    def test_a_public_link_widening_a_closure_fails(self):
+        """`target_link_libraries(AfterNightControls PUBLIC AfterNightPlatform)` gives every target that links the
+        library the platform library's include root and link, though none of them wrote it."""
+        platform = fixture.target_id(self.build, 'AfterNightPlatform')
+
+        def public(target):
+            target['interfaceLinkLibraries'] = [{'id': platform}]
+            target['interfaceCompileDependencies'] = [{'id': platform}]
+        fixture.edit_target(self.build, 'AfterNightControls', public)
+        self.assertFinding('cmake/fixture/main: AfterNightControls passes AfterNightPlatform on to every target that '
+                           'links it')
+
+    def test_a_library_whose_published_header_exposes_another_may_pass_it_on(self):
+        platform = fixture.target_id(self.build, 'AfterNightPlatform')
+
+        def public(target):
+            target['interfaceCompileDependencies'] = [{'id': platform}]
+        fixture.edit_target(self.build, 'AfterNightControls', public)
+        main, _tests = graph.load_cmake_tree(self.build, self.root)
+        self.assertTrue(graph.check_private_links(main))
+        self.assertEqual(graph.check_private_links(main, {('AfterNightControls', 'AfterNightPlatform'):
+                                                          'AfterNightControls/LoggedWidget.h'}), [])
+
+    def test_an_instruction_set_above_the_floor_on_an_engine_unit_fails(self):
+        fixture.add_flag(self.build, 'src/AfterNightEngine/src/core/Status.cpp', '/arch:AVX512F')
+        self.assertFinding('AfterNightEngine compiles src/AfterNightEngine/src/core/Status.cpp with /arch:AVX512F')
+
+    def test_implicit_contraction_fails(self):
+        fixture.add_flag(self.build, 'src/AfterNightProcesses/Processes.cpp', '-ffp-contract=fast')
+        self.assertFinding('AfterNightProcesses compiles the whole project with -ffp-contract=fast; implicit fused '
+                           'multiply-add')
+
+    def test_implicit_contraction_asked_of_clang_cl_through_its_driver_option_fails(self):
+        fixture.add_flag(self.build, 'src/AfterNightProcesses/Processes.cpp', '/clang:-ffp-contract=fast')
+        self.assertFinding('AfterNightProcesses compiles the whole project with /clang:-ffp-contract=fast')
+
+    def test_a_precompiled_header_on_the_engine_side_fails(self):
+        def precompiled(target):
+            for group in target['compileGroups']:
+                group['precompileHeaders'] = [{'header': self.root + '/src/AfterNightEngine/src/pch.h'}]
+        fixture.edit_target(self.build, 'Test_EngineCore', precompiled)
+        self.assertFinding('cmake/fixture/tests: Test_EngineCore compiles through a precompiled header')
+
+    def test_a_forced_include_on_the_engine_side_fails(self):
+        fixture.add_flag(self.build, 'src/AfterNightEngine/src/core/Status.cpp', '/FIsrc/AfterNightEngine/Forced.h')
+        self.assertFinding('AfterNightEngine forces an include')
+
+    def test_the_product_librarys_precompiled_header_is_no_finding(self):
+        workspaces = graph.load_cmake_tree(self.build, self.root)
+        self.assertTrue(workspaces[0].targets['AfterNightControls'].precompiled_headers)
+        self.assertEqual(graph.check_precompiled_headers(workspaces[0]), [])
+
+    def test_two_targets_writing_one_symbol_file_fail(self):
+        engine_pdb = self.root + '/bin/fixture/release/AfterNightEngine.pdb'
+
+        def shared(target):
+            for artifact in target['artifacts']:
+                if artifact['path'].endswith('.pdb'):
+                    artifact['path'] = engine_pdb
+        fixture.edit_target(self.build, 'AfterNightPlatform', shared)
+        self.assertFinding('cmake/fixture: AfterNightEngine and AfterNightPlatform share symbol file')
+
+    def test_the_microsoft_compiler_needs_no_contraction_setting_and_clang_cl_does(self):
+        def unstated(units):
+            for unit in units:
+                unit['command'] = unit['command'].replace(' /clang:-ffp-contract=off', '')
+        fixture.edit_units(self.build, unstated)
+        self.assertFinding('AfterNightEngine states no contraction setting')
+
+        def microsoft(document):
+            for toolchain in document['toolchains']:
+                toolchain['compiler']['id'] = 'MSVC'
+                toolchain['compiler']['path'] = 'C:/VC/bin/Hostx64/x64/cl.exe'
+        fixture.edit_reply(self.build, 'toolchains-v1', microsoft)
+        code, output = self.run_check()
+        self.assertEqual(code, 0, output)
+
+    def test_a_pending_record_is_not_expected_and_any_other_active_one_is(self):
+        def none_pending(document):
+            for entry in document['entries']:
+                if entry['name'] == 'AN_REGISTRY_PENDING':
+                    entry['value'] = ''
+        fixture.edit_reply(self.build, 'cache-v2', none_pending)
+        output = self.assertFinding('cmake/fixture/main: target AfterNightCLI is no longer made')
+        self.assertIn('cmake/fixture: AfterNightCLI is active and not made', output)
+
+    def test_a_target_the_registry_does_not_declare_fails(self):
+        path = os.path.join(self.root, 'build', 'scripts', 'tools', 'consumer_targets.txt')
+        with open(path, encoding='utf-8') as handle:
+            text = handle.read()
+        start = text.index('target EngineBenchCommon\n')
+        end = text.index('\ntarget ', start)
         with open(path, 'w', encoding='utf-8') as handle:
-            handle.write(
-                'LDDEPS += ../../bin/clang/release/libEngineBenchCommon.a\n'
-                'LDDEPS += Fuzz_EngineCodec.make\n'
-                'TARGET = $(TARGETDIR)/Fuzz_EngineCodec\n')
-        target = graph.parse_make_project(path)
-        self.assertIn('../../bin/clang/release/libEngineBenchCommon.a', target.links)
-        self.assertIn('../../bin/clang/release/libEngineBenchCommon.a', target.link_dependencies)
-        self.assertNotIn('Fuzz_EngineCodec.make', target.links)
+            handle.write(text[:start] + text[end + 1:])
+        later = os.path.getmtime(fixture.cmake_tree_index(self.build)) - 1
+        os.utime(path, (later, later))
+        self.assertFinding('cmake/fixture: EngineBenchCommon is made and consumer_targets.txt does not declare it')
+
+    def test_a_tree_older_than_an_input_of_its_configure_is_skipped_with_its_preset(self):
+        later = time.time() + 60
+        os.utime(os.path.join(self.root, 'CMakeLists.txt'), (later, later))
+        stream = io.StringIO()
+        code = graph.main(['--repo-root', self.root], stream=stream)
+        self.assertEqual(code, 1)
+        self.assertIn('skipped stale CMake trees, configured before an input changed: cmake/fixture '
+                      '(cmake --preset fixture)', stream.getvalue())
+        self.assertIn('no current configured tree found', stream.getvalue())
+
+    def test_two_configured_trees_writing_one_binary_collide(self):
+        fixture.materialize(self.root, preset='second')
+        output = self.assertFinding('cmake/fixture and cmake/second share the target binary')
+        self.assertIn('afternightengine.dll', output.lower())
+
+    def test_a_reply_that_cannot_be_read_is_a_finding(self):
+        index = fixture.cmake_tree_index(self.build)
+        fixture.edit_json(index, lambda document: document['reply'].pop('codemodel-v2') and None)
+        self.assertFinding('its File API reply holds no codemodel object; configure the tree again')
 
 
 if __name__ == '__main__':

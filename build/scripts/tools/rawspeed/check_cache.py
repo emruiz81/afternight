@@ -7,9 +7,13 @@ import os
 from pathlib import Path
 import shutil
 import subprocess
+import sys
 
 REPO = Path(__file__).resolve().parents[4]
-WORK = REPO / 'obj/raw-cache-proof'
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+import bootstrap  # noqa: E402 - where Visual Studio's clang-cl is found
+WORK = REPO / 'build/campaigns/raw-cache-proof'
 
 
 def run(name, args, env, expected=0):
@@ -24,15 +28,23 @@ def run(name, args, env, expected=0):
 
 def main():
     if os.name != 'nt':
-        raise SystemExit('This is the mixed MSVC/clang-cl cache proof; run check_raw_cache.bat on Windows')
-    original = Path(os.environ['AN_RAW_CLANG_CL']).resolve()
+        raise SystemExit('This is the mixed MSVC/clang-cl cache proof; run it on Windows')
+    # The compiler the RAW triplet nominates: the one AN_RAW_CLANG_CL names, else Visual Studio's own.
+    nominated = os.environ.get('AN_RAW_CLANG_CL')
+    if not nominated:
+        studio = bootstrap.Host('windows').visual_studio()
+        if not studio:
+            raise RuntimeError('No Visual Studio installation provides the clang-cl the RAW triplet nominates')
+        nominated = os.path.join(studio, 'VC', 'Tools', 'Llvm', 'x64', 'bin', 'clang-cl.exe')
+        os.environ['AN_RAW_CLANG_CL'] = nominated
+    original = Path(nominated).resolve()
     if not original.is_file(): raise RuntimeError('The pinned compiler is missing')
     WORK.mkdir(parents=True, exist_ok=True)
     env = os.environ.copy()
     executable = str(REPO / 'vcpkg/vcpkg.exe')
-    install = [executable, 'install', 'afternight-libraw', '--vcpkg-root=.', '--triplet=x64-windows-raw',
+    install = [executable, 'install', '--classic', 'afternight-libraw', '--vcpkg-root=.', '--triplet=x64-windows-raw',
                '--overlay-ports=../build/vcpkg/overlay-ports', '--overlay-triplets=../build/vcpkg/triplets', '--recurse']
-    remove = [executable, 'remove', 'afternight-rawspeed:x64-windows-raw', '--recurse', '--vcpkg-root=.']
+    remove = [executable, 'remove', '--classic', 'afternight-rawspeed:x64-windows-raw', '--recurse', '--vcpkg-root=.']
     wrapper = REPO / 'build/vcpkg/overlay-ports/afternight-rawspeed/AnRawSpeed.cpp'
     saved_wrapper = wrapper.read_bytes()
     copied = WORK / 'llvm/bin/clang-cl.exe'; copied.parent.mkdir(parents=True, exist_ok=True)

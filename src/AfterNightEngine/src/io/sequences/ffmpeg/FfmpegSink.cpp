@@ -177,9 +177,13 @@ public:
             return ffmpeg_detail::videoFailure(ErrorCode::Unsupported, SequenceFailure::UnsupportedEncoding,
                                                "a video frame is one plane of samples or three planes of RGB", "layout",
                                                m_pendingPath);
-        if (!m_plan.grey && layout.rowStrideBytes() > static_cast<std::uint64_t>((std::numeric_limits<int>::max)()))
+        // The colour converter takes a plane's stride as an int and refuses a plane whose rows span more bytes than
+        // an int counts, so the stride times the rows is held to that before it is narrowed.
+        if (!m_plan.grey && layout.rowStrideBytes() > static_cast<std::uint64_t>((std::numeric_limits<int>::max)()) /
+                                                          layout.extent().height())
             return ffmpeg_detail::videoFailure(ErrorCode::Unsupported, SequenceFailure::UnsupportedEncoding,
-                                               "the colour converter requires a row stride representable as int",
+                                               "the colour converter requires each plane's rows to span no more bytes "
+                                               "than an int counts",
                                                "rowStrideBytes", m_pendingPath);
         const ffmpeg_detail::BoundOutput bound(*m_output, execution);
         if (const Status stopped = execution.checkCancellation(); stopped.failed())

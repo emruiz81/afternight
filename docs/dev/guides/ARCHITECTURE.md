@@ -18,7 +18,7 @@ Three libraries make up the engine's side of the workspace:
 | The opt-in device backend | Non-shipping proof that the device seam can be implemented on a real GPU | the engine and a GPU SDK, only in a tree generated with it |
 
 The optional adapter is a separate binary so that a consumer that never uses Python never acquires
-it. Built without the runtime (`AFTERNIGHT_PYTHON=0`), the adapter still builds, reports itself absent
+it. Built without the runtime (`-DAFTERNIGHT_PYTHON=OFF`), the adapter still builds, reports itself absent
 and refuses every call by name. The engine links no adapter.
 See [DEPENDENCIES.md](DEPENDENCIES.md) and [BACKENDS.md](BACKENDS.md).
 

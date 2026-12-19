@@ -36,8 +36,8 @@
 *.vsidx
 *.idx
 *.txt
-!/build/vcpkg/overlay-ports/afternight-*/CMakeLists.txt
-!/build/scripts/tools/rawspeed/CMakeLists.txt
+# Every CMakeLists.txt is a build definition, never an ignored text file.
+!CMakeLists.txt
 !LICENSES/*.txt
 !docs/user-guide/requirements.txt
 !docs/user-guide/requirements-capture.txt
@@ -81,6 +81,8 @@ temp_images/
 *.bin
 *.log
 *.AppImage
+# The runtime appimagetool writes at the head of the AppImage, which the bootstrap keeps beside it.
+/installer/appimage-runtime-x86_64
 *.layout
 *.depend
 **/Debug
@@ -89,27 +91,29 @@ temp_images/
 **/bin/Scripts
 **/lib
 **/.vscode/**
-build/codelite-linux/**
-build/make-linux/**
-build/make-tests-linux/**
-build/vs2026-clang/**
-build/vs2026-msvc/**
-obj/**
+# Visual Studio's own state of a folder it opens.
+.vs/
+# The CMake trees, one per preset.
+build/cmake/
+# The oneTBB instrumented with ThreadSanitizer, which the linux-tsan tree's rows load.
+build/tsan-onetbb/
+# The RAW qualification's build trees, one per preset of its project, and its sanitizer run's.
+build/raw-qualification/
+build/raw-sanitizers/
+# What the fuzz, fault and package-cache campaigns write.
+build/campaigns/
 bin/**
 deploy/**
 installer/AppDir/**
 installer/AfterNight.AppDir/**
-3rdparty/build/**
-3rdparty/obj/**
 *.aps
 python/python/**
 python/python*.zip
 *.autosave
 Qt6/**
-# OpenXISF and OpenFITS, fetched from their published releases and built by build/scripts/*/_build_openxisf.* and
-# build/scripts/*/_build_openfits.*
-/openxisf/
-/openfits/
+# The trees the vcpkg manifests are installed into: vcpkg.json's at the root, and one beside each manifest under
+# build/vcpkg.
+vcpkg_installed/
 AfterNight.code-workspace
 *.pyc
 __pycache__/

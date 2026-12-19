@@ -1,7 +1,6 @@
 {
   "name": "afternight-libraw",
-  "version": "0.22.1",
-  "port-version": 5,
+  "version": "0.22.3",
   "description": "AfterNight private reentrant LibRaw with typed RawSpeed selection and cancellation",
   "homepage": "https://www.libraw.org",
   "license": "LGPL-2.1-only OR CDDL-1.0",

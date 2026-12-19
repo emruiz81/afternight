@@ -1,0 +1,168 @@
+{
+	"configurations" : 
+	[
+		{
+			"abstractTargets" : 
+			[
+				{
+					"directoryIndex" : 0,
+					"id" : "an::tbb::@6890427a1f51a3e7e1df",
+					"jsonFile" : "target-an__tbb-Release-b2320c4cce69e4bfa848.json",
+					"name" : "an::tbb",
+					"projectIndex" : 0
+				}
+			],
+			"directories" : 
+			[
+				{
+					"abstractTargetIndexes" : 
+					[
+						0
+					],
+					"build" : ".",
+					"jsonFile" : "directory-.-Release-f040eec181a89de70dbe.json",
+					"minimumCMakeVersion" : 
+					{
+						"string" : "4.3"
+					},
+					"projectIndex" : 0,
+					"source" : ".",
+					"targetIndexes" : 
+					[
+						0,
+						1,
+						2,
+						3,
+						4,
+						5,
+						6,
+						7,
+						8,
+						9,
+						10
+					]
+				}
+			],
+			"name" : "Release",
+			"projects" : 
+			[
+				{
+					"abstractTargetIndexes" : 
+					[
+						0
+					],
+					"directoryIndexes" : 
+					[
+						0
+					],
+					"name" : "Fixture",
+					"targetIndexes" : 
+					[
+						0,
+						1,
+						2,
+						3,
+						4,
+						5,
+						6,
+						7,
+						8,
+						9,
+						10
+					]
+				}
+			],
+			"targets" : 
+			[
+				{
+					"directoryIndex" : 0,
+					"id" : "AfterNightControls::@6890427a1f51a3e7e1df",
+					"jsonFile" : "target-AfterNightControls-Release-d7b36790eac77aab930c.json",
+					"name" : "AfterNightControls",
+					"projectIndex" : 0
+				},
+				{
+					"directoryIndex" : 0,
+					"id" : "AfterNightEngine::@6890427a1f51a3e7e1df",
+					"jsonFile" : "target-AfterNightEngine-Release-111b0ad2e413d0a3bad0.json",
+					"name" : "AfterNightEngine",
+					"projectIndex" : 0
+				},
+				{
+					"directoryIndex" : 0,
+					"id" : "AfterNightEnginePythonAdapter::@6890427a1f51a3e7e1df",
+					"jsonFile" : "target-AfterNightEnginePythonAdapter-Release-127a4b0e1768782ca50e.json",
+					"name" : "AfterNightEnginePythonAdapter",
+					"projectIndex" : 0
+				},
+				{
+					"directoryIndex" : 0,
+					"id" : "AfterNightExtensionHostLite::@6890427a1f51a3e7e1df",
+					"jsonFile" : "target-AfterNightExtensionHostLite-Release-f6bbe2ca56f81a113bbd.json",
+					"name" : "AfterNightExtensionHostLite",
+					"projectIndex" : 0
+				},
+				{
+					"directoryIndex" : 0,
+					"id" : "AfterNightExtensionProtocol::@6890427a1f51a3e7e1df",
+					"jsonFile" : "target-AfterNightExtensionProtocol-Release-8341b0119d4e81e61208.json",
+					"name" : "AfterNightExtensionProtocol",
+					"projectIndex" : 0
+				},
+				{
+					"directoryIndex" : 0,
+					"id" : "AfterNightPlatform::@6890427a1f51a3e7e1df",
+					"jsonFile" : "target-AfterNightPlatform-Release-6dcc6ff55701c372865c.json",
+					"name" : "AfterNightPlatform",
+					"projectIndex" : 0
+				},
+				{
+					"directoryIndex" : 0,
+					"id" : "AfterNightProcesses::@6890427a1f51a3e7e1df",
+					"jsonFile" : "target-AfterNightProcesses-Release-3bef57f0c4d58f79e626.json",
+					"name" : "AfterNightProcesses",
+					"projectIndex" : 0
+				},
+				{
+					"directoryIndex" : 0,
+					"id" : "EngineBenchCommon::@6890427a1f51a3e7e1df",
+					"jsonFile" : "target-EngineBenchCommon-Release-2507f33337f2cac4716a.json",
+					"name" : "EngineBenchCommon",
+					"projectIndex" : 0
+				},
+				{
+					"directoryIndex" : 0,
+					"id" : "Fuzz_EngineCodec::@6890427a1f51a3e7e1df",
+					"jsonFile" : "target-Fuzz_EngineCodec-Release-8d06a519f28218d94b22.json",
+					"name" : "Fuzz_EngineCodec",
+					"projectIndex" : 0
+				},
+				{
+					"directoryIndex" : 0,
+					"id" : "Test_EngineCore::@6890427a1f51a3e7e1df",
+					"jsonFile" : "target-Test_EngineCore-Release-84c7cd3149b67bdf43d1.json",
+					"name" : "Test_EngineCore",
+					"projectIndex" : 0
+				},
+				{
+					"directoryIndex" : 0,
+					"id" : "runtime::@6890427a1f51a3e7e1df",
+					"jsonFile" : "target-runtime-Release-4c154609b561ada5af06.json",
+					"name" : "runtime",
+					"projectIndex" : 0
+				}
+			]
+		}
+	],
+	"kind" : "codemodel",
+	"paths" : 
+	{
+		"build" : "@SOURCE@/build/cmake/fixture",
+		"source" : "@SOURCE@"
+	},
+	"version" : 
+	{
+		"major" : 2,
+		"minor" : 10
+	}
+}

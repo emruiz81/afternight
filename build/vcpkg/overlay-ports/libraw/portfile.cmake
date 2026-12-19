@@ -2,8 +2,15 @@ vcpkg_from_github(
     OUT_SOURCE_PATH SOURCE_PATH
     REPO LibRaw/LibRaw
     REF "${VERSION}"
-    SHA512 123050ea30366ada37b40e0aee84453f71f10a5e5e39261a1d16b96dc395f85a9ecdfd043d51b4c347a67546affdfa7ca84c10fa84d73b9b4070c074f1d301e8
+    SHA512 a9453f8cff55302926c11c47ba7c8d04d81023bbbcad145551d2c0cc601de7eea8218d00a073e6b9ece845d3420897a2272a34fabf55f5b821183eaa7f66b3ef
     HEAD_REF master
+    PATCHES
+        # Upstream master's repairs of advisories no LibRaw release carries yet (README.md).
+        upstream-86c4d21b-cr3-plane-output-bound.patch
+        upstream-42f89c16-cr3-plane-buffer-items.patch
+        upstream-491ad238-cr3-sample-table-check.patch
+        upstream-d270dbf5-sony-ycc-huffman-index.patch
+        upstream-b41cbbd6-tiff-newsubfiletype-type.patch
 )
 
 vcpkg_from_github(
@@ -25,10 +32,10 @@ file(COPY "${LIBRAW_CMAKE_SOURCE_PATH}/cmake" DESTINATION "${SOURCE_PATH}")
 
 vcpkg_check_features(OUT_FEATURE_OPTIONS FEATURE_OPTIONS
     FEATURES
-        x3f         ENABLE_X3FTOOLS
         openmp      ENABLE_OPENMP
         openmp      CMAKE_REQUIRE_FIND_PACKAGE_OpenMP
         dng-lossy   CMAKE_REQUIRE_FIND_PACKAGE_JPEG
+        x3f         ENABLE_X3FTOOLS
 )
 
 vcpkg_cmake_configure(
@@ -46,6 +53,11 @@ vcpkg_cmake_install()
 vcpkg_copy_pdbs()
 vcpkg_cmake_config_fixup(CONFIG_PATH "lib/cmake")
 vcpkg_fixup_pkgconfig()
+
+if(EXISTS "${CURRENT_PACKAGES_DIR}/debug/lib/pkgconfig/libraw.pc")
+    vcpkg_replace_string("${CURRENT_PACKAGES_DIR}/debug/lib/pkgconfig/libraw.pc" "-lraw" "-lrawd")
+    vcpkg_replace_string("${CURRENT_PACKAGES_DIR}/debug/lib/pkgconfig/libraw_r.pc" "-lraw_r" "-lraw_rd")
+endif()
 
 if(VCPKG_LIBRARY_LINKAGE STREQUAL "static")
     vcpkg_replace_string("${CURRENT_PACKAGES_DIR}/include/libraw/libraw_types.h"

@@ -10,9 +10,9 @@ truth about the four.
 What this does:
 
 1. reads `fuzz_targets.txt`, which is the registry of targets and their budgets;
-2. refuses a registry that names a target the generated projects do not define, or a target the
-   projects define and the registry does not name - a target nobody runs is worse than one that does
-   not exist, because it looks like coverage;
+2. refuses a registry that names a target no configured tree makes, or a target a tree makes and the
+   registry does not name - a target nobody runs is worse than one that does not exist, because it
+   looks like coverage;
 3. runs each target's binary with its budget, its own storage root and its own artifact directory;
    and
 4. reports one line per target and fails when any of them did not come back.
@@ -26,18 +26,26 @@ Usage:
     python build/scripts/tools/run_fuzz_campaign.py [--config release] [--seed 1] [--scale 1.0]
     python build/scripts/tools/run_fuzz_campaign.py --check
     python build/scripts/tools/run_fuzz_campaign.py --dump-corpus <dir>
-    python build/scripts/tools/run_fuzz_campaign.py --libfuzzer --corpus <dir> [--libfuzzer-seconds 900]
+    python build/scripts/tools/run_fuzz_campaign.py --libfuzzer --corpus <dir> --cmake build/cmake/linux-fuzz \
+        [--libfuzzer-seconds 900]
 
-`--check` reads the registry and the generated projects and runs nothing, which is what a build-graph
-check wants. `--scale` multiplies every budget, so a smoke run before a real campaign costs seconds
-rather than minutes; a scaled run says so in its report and is not the campaign.
+`--check` reads the registry and the configured trees and runs nothing, which is what a build-graph check wants.
+`--scale` multiplies every budget, so a smoke run before a real campaign costs seconds rather than minutes; a scaled
+run says so in its report and is not the campaign.
 
-`--libfuzzer` runs the instrumented half, a tree generated with `AFTERNIGHT_FUZZ=1` on Clang: each target
-under libFuzzer over the seeds `--dump-corpus` wrote from an ordinary build, for fifteen minutes unless
+The standalone half runs the targets of the ordinary tree's runnable directory, bin/<toolchain>/<configuration>, unless
+`--cmake <tree>` names a configured tree, whose runnable directory and configuration it then runs: the standalone half
+an ordinary tree's, the instrumented half the libFuzzer generation's (the linux-fuzz preset), and each refuses the
+other's tree.
+
+`--libfuzzer` runs the instrumented half, the tree of the linux-fuzz preset, configured with `AFTERNIGHT_FUZZ` on
+Clang and named with `--cmake`: each target under libFuzzer over the seeds `--dump-corpus` wrote from an ordinary build, for fifteen minutes unless
 `--libfuzzer-seconds` says otherwise. Before it runs anything it refuses a target that is not linked with
 libFuzzer and a library of this product beside the targets that carries no coverage counter - a target in
 front of an uninstrumented library mutates blind, keeps a corpus of one byte and reads as clean - and it
-fails a run that loaded no counter but its own or that libFuzzer itself reports blind. Each target's output
+fails a run that loaded no counter but its own or that libFuzzer itself reports blind. An undefined-behaviour
+report stops a target as a crash does: each is started with `UBSAN_OPTIONS=print_stacktrace=1:halt_on_error=1`
+unless the caller gave its own, since the generation's flags let that sanitizer print and go on. Each target's output
 goes to `libfuzzer.log` beside its artifacts and is read as it arrives, never held: a library that warns on
 every input writes gigabytes in a target's fifteen minutes, and a target started by a runner that held them
 would inherit its peak resident size, which libFuzzer reads as its own and stops on before its first input.
@@ -57,6 +65,7 @@ import sys
 import time
 from pathlib import Path
 
+import build_graph
 import windows_toolchain
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
@@ -71,6 +80,12 @@ COVERAGE_MARKERS = (b'__sanitizer_cov_8bit_counters_init', b'__asan_')
 # One target's wall-clock budget under libFuzzer unless --libfuzzer-seconds gives another, in seconds.
 LIBFUZZER_SECONDS = 900
 
+# What the undefined-behaviour sanitizer is started with under libFuzzer unless the caller gave its own: the
+# generation's flags let it print a report and go on, so without these a target that overflowed came back clean and
+# its input was not kept. Halted, a report is a crash, with its input under the target's artifacts - the options the
+# sanitizer campaign's matrix gives every row.
+LIBFUZZER_UBSAN_OPTIONS = 'print_stacktrace=1:halt_on_error=1'
+
 # What a libFuzzer run prints that the runner decides it by: the modules whose counters registered, libFuzzer's own
 # warning that it found nothing it could tell apart, and the final statistics `-print_final_stats=1` asks for.
 LOADED_MODULES = re.compile(r'INFO: Loaded (\d+) modules?\s+\((\d+) inline 8-bit counters\)')
@@ -83,15 +98,6 @@ FAILURE_TAIL_LINES = 60
 # How a fuzz target is named: the engine's subjects, and the consumer's - the integration's durable documents and the
 # extension protocol - which the same harness and driver run.
 TARGET_PREFIXES = ('Fuzz_Engine', 'Fuzz_Consumer')
-
-# Where a generator writes the test workspace, and how a project file is named in each. Both front
-# ends are read, because the registry has to agree with whichever tree this host generated.
-GENERATED_TEST_TREES = (
-    (Path('build') / 'vs2026-msvc' / 'tests', '.vcxproj'),
-    (Path('build') / 'vs2026-clang' / 'tests', '.vcxproj'),
-    (Path('build') / 'make-linux' / 'tests', '.make'),
-)
-
 
 class RegistryError(Exception):
     """The registry does not describe a campaign that can be run."""
@@ -155,31 +161,28 @@ def read_registry(path=REGISTRY):
     return targets
 
 
-def generated_targets(repo_root=REPO_ROOT):
-    """Every `Fuzz_Engine*` and `Fuzz_Consumer*` project the generated trees define.
+def configured_targets(repo_root=REPO_ROOT):
+    """Every `Fuzz_Engine*` and `Fuzz_Consumer*` target the configured trees make.
 
-    Whether a tree exists is reported apart from what is in it, because the two mean opposite things:
-    a repository nobody has generated yet has nothing to compare the registry against, and a generated
-    tree with no fuzz project in it is the registry being wrong.
+    Whether a tree exists is reported apart from what is in it, because the two mean opposite things: a checkout nobody
+    has configured has nothing to compare the registry against, and a configured tree with no fuzz target in it is the
+    registry being wrong.
 
     @param repo_root the repository root.
-    @return the names mapped to the trees they were found in, and whether any tree was read at all.
+    @return the names mapped to the trees they were found in, and the trees read.
     """
     found = {}
     trees = []
-    for relative, suffix in GENERATED_TEST_TREES:
-        directory = Path(repo_root) / relative
-        if not directory.is_dir():
-            continue
-        trees.append(str(relative))
-        for entry in sorted(directory.iterdir()):
-            if entry.is_file() and entry.name.endswith(suffix) and entry.name.startswith(TARGET_PREFIXES):
-                found.setdefault(entry.name[: -len(suffix)], []).append(str(relative))
+    for relative, names in build_graph.cmake_tree_targets(str(repo_root)):
+        trees.append(relative)
+        for name in sorted(names):
+            if name.startswith(TARGET_PREFIXES):
+                found.setdefault(name, []).append(relative)
     return found, trees
 
 
 def check(repo_root=REPO_ROOT, path=REGISTRY, stream=sys.stdout):
-    """Whether the registry and the generated projects describe the same set of targets.
+    """Whether the registry and the configured trees describe the same set of targets.
 
     @param repo_root the repository root.
     @param path the registry file.
@@ -193,16 +196,16 @@ def check(repo_root=REPO_ROOT, path=REGISTRY, stream=sys.stdout):
         return 1
 
     registered = {target.name for target in targets}
-    generated, trees = generated_targets(repo_root)
+    made, trees = configured_targets(repo_root)
     problems = []
     if not trees:
-        print('no generated test workspace was found; the registry alone was checked', file=stream)
+        print('no configured tree was found; the registry alone was checked', file=stream)
     else:
-        print('generated trees read: %s' % ', '.join(trees), file=stream)
-        for name in sorted(registered - set(generated)):
-            problems.append('%s is registered but no generated project defines it' % name)
-        for name in sorted(set(generated) - registered):
-            problems.append('%s is generated but the registry does not run it' % name)
+        print('trees read: %s' % ', '.join(trees), file=stream)
+        for name in sorted(registered - set(made)):
+            problems.append('%s is registered but no configured tree makes it' % name)
+        for name in sorted(set(made) - registered):
+            problems.append('%s is made but the registry does not run it' % name)
 
     for problem in problems:
         print(problem, file=stream)
@@ -212,7 +215,7 @@ def check(repo_root=REPO_ROOT, path=REGISTRY, stream=sys.stdout):
 
 
 def binary_directory(repo_root, config):
-    """Where the built targets are.
+    """Where the ordinary tree's targets are: its runnable directory, bin/<toolchain>/<configuration>.
 
     @param repo_root the repository root.
     @param config `release` or `debug`.
@@ -220,6 +223,17 @@ def binary_directory(repo_root, config):
     """
     toolchain = windows_toolchain.output_tree() if os.name == 'nt' else 'clang'
     return Path(repo_root) / 'bin' / toolchain / config
+
+
+def own_directories(args):
+    """Where a campaign writes: the directories its options name, or its own under `build/campaigns`.
+
+    @param args the campaign's options.
+    @return the storage the targets run in, emptied before each run, and where the inputs they stopped on are kept.
+    """
+    campaigns = Path(args.repo_root) / 'build' / 'campaigns'
+    return (Path(args.storage_root) if args.storage_root else campaigns / 'fuzz-storage',
+            Path(args.artifacts) if args.artifacts else campaigns / 'fuzz-artifacts')
 
 
 def binary_path(directory, name, config):
@@ -328,15 +342,15 @@ def libfuzzer_build_problems(targets, directory, config, corpus):
         data = library.read_bytes()
         missing = [marker.decode('ascii') for marker in COVERAGE_MARKERS if marker not in data]
         if missing:
-            problems.append('%s carries no coverage instrumentation (no %s in it); regenerate with AFTERNIGHT_FUZZ=1 '
-                            'and rebuild it' % (library.name, ', '.join(missing)))
+            problems.append('%s carries no coverage instrumentation (no %s in it); build it with the linux-fuzz '
+                            'preset' % (library.name, ', '.join(missing)))
     for target in targets:
         executable = binary_path(directory, target.name, config)
         if not executable.is_file():
             problems.append('%s is missing: %s' % (target.name, executable))
         elif LIBFUZZER_ENTRY not in executable.read_bytes():
-            problems.append('%s is not linked with libFuzzer (no %s in it); regenerate with AFTERNIGHT_FUZZ=1 and '
-                            'rebuild it' % (target.name, LIBFUZZER_ENTRY.decode('ascii')))
+            problems.append('%s is not linked with libFuzzer (no %s in it); build it with the linux-fuzz preset'
+                            % (target.name, LIBFUZZER_ENTRY.decode('ascii')))
         seeds = Path(corpus) / target.name
         if not seeds.is_dir() or not any(seeds.iterdir()):
             problems.append('no seeds for %s under %s; write them from an ordinary build with --dump-corpus'
@@ -368,6 +382,7 @@ def run_libfuzzer_target(target, seconds, directory, config, seed, corpus, stora
     command = [str(executable), str(Path(corpus) / target.name), '-max_total_time=%d' % seconds,
                '-seed=%d' % seed, '-print_final_stats=1', '-artifact_prefix=%s%s' % (own_artifacts, os.sep)]
     environment = target_environment(executable, own_storage)
+    environment.setdefault('UBSAN_OPTIONS', LIBFUZZER_UBSAN_OPTIONS)
     log_path = own_artifacts / 'libfuzzer.log'
     print('%-22s %s' % (target.name, ' '.join(command)), file=stream)
 
@@ -410,16 +425,17 @@ def run_libfuzzer_target(target, seconds, directory, config, seed, corpus, stora
     return reason
 
 
-def run_libfuzzer(targets, args, stream):
+def run_libfuzzer(targets, args, directory, config, stream):
     """The instrumented half, start to finish.
 
     @param targets the targets to run.
     @param args the parsed command line.
+    @param directory where the built targets are.
+    @param config `release` or `debug`.
     @param stream where to report.
     @return the exit code: 0 when every target ran and saw its libraries, 1 when one did not, 2 when none could start.
     """
-    directory = binary_directory(Path(args.repo_root), args.config)
-    problems = libfuzzer_build_problems(targets, directory, args.config, args.corpus)
+    problems = libfuzzer_build_problems(targets, directory, config, args.corpus)
     if problems:
         for problem in problems:
             print(problem, file=stream)
@@ -427,19 +443,19 @@ def run_libfuzzer(targets, args, stream):
         return 2
 
     seconds = max(1, int(args.libfuzzer_seconds * args.scale))
-    storage_root = Path(args.storage_root) if args.storage_root else Path(args.repo_root) / 'obj' / 'fuzz-storage'
-    artifacts = Path(args.artifacts) if args.artifacts else Path(args.repo_root) / 'obj' / 'fuzz-artifacts'
+    storage_root, artifacts = own_directories(args)
     shutil.rmtree(storage_root, ignore_errors=True)
     storage_root.mkdir(parents=True, exist_ok=True)
     artifacts.mkdir(parents=True, exist_ok=True)
 
-    print('libFuzzer campaign: %d target(s), %d s each, seed %d, %s' % (len(targets), seconds, args.seed, args.config),
+    print('libFuzzer campaign: %d target(s), %d s each, seed %d, %s' % (len(targets), seconds, args.seed, config),
           file=stream)
+    print('binaries: %s' % directory, file=stream)
     if seconds != args.libfuzzer_seconds:
         print('this is a scaled run and is not the campaign', file=stream)
     failures = []
     for target in targets:
-        reason = run_libfuzzer_target(target, seconds, directory, args.config, args.seed, args.corpus, storage_root,
+        reason = run_libfuzzer_target(target, seconds, directory, config, args.seed, args.corpus, storage_root,
                                       artifacts, stream)
         if reason is not None:
             failures.append((target.name, reason))
@@ -455,25 +471,30 @@ def main(argv=None, stream=sys.stdout):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--repo-root', default=str(REPO_ROOT))
     parser.add_argument('--registry', default=str(REGISTRY))
-    parser.add_argument('--config', default='release', choices=('release', 'debug'))
+    parser.add_argument('--config', default=None, choices=('release', 'debug'),
+                        help='the configuration of the targets run (default: release, or the tree\'s with --cmake)')
     parser.add_argument('--seed', type=int, default=1)
     parser.add_argument('--scale', type=float, default=1.0,
                         help='multiply every budget; a scaled run is a smoke test, not the campaign')
     parser.add_argument('--target', action='append', default=[],
                         help='run only this target; may be given more than once')
-    parser.add_argument('--storage-root', default=None)
-    parser.add_argument('--artifacts', default=None)
+    parser.add_argument('--storage-root', default=None,
+                        help='the test-owned storage the targets write in (default: build/campaigns/fuzz-storage)')
+    parser.add_argument('--artifacts', default=None,
+                        help='where an input a target stopped on is kept (default: build/campaigns/fuzz-artifacts)')
     parser.add_argument('--dump-corpus', default=None,
                         help='write every target\'s seeds under this directory and run nothing')
     parser.add_argument('--check', action='store_true',
-                        help='read the registry and the generated projects, and run nothing')
+                        help='read the registry and the configured trees, and run nothing')
     parser.add_argument('--libfuzzer', action='store_true',
-                        help='run the instrumented half: every target under libFuzzer, in a tree generated with '
-                             'AFTERNIGHT_FUZZ=1')
+                        help='run the instrumented half: every target under libFuzzer, in the libFuzzer '
+                             'generation\'s tree, which --cmake names')
     parser.add_argument('--corpus', default=None,
                         help='with --libfuzzer, the directory --dump-corpus wrote the seeds into')
     parser.add_argument('--libfuzzer-seconds', type=int, default=LIBFUZZER_SECONDS,
                         help='with --libfuzzer, each target\'s wall-clock budget (default: fifteen minutes)')
+    parser.add_argument('--cmake', default=None,
+                        help='run a configured tree, build/cmake/<preset>: its runnable directory\'s targets')
     args = parser.parse_args(argv)
 
     if args.check:
@@ -493,23 +514,49 @@ def main(argv=None, stream=sys.stdout):
             return 2
         targets = [target for target in targets if target.name in wanted]
 
+    tree = None
+    if args.libfuzzer and not args.cmake:
+        print('--libfuzzer runs the libFuzzer generation\'s tree; name it with --cmake build/cmake/linux-fuzz',
+              file=stream)
+        return 2
+    if args.cmake:
+        try:
+            tree = build_graph.cmake_runnable_tree(args.cmake, args.repo_root)
+        except build_graph.CMakeReplyError as error:
+            print(error, file=stream)
+            return 2
+        if args.config is not None and args.config != tree.config:
+            print('%s is a %s tree, and --config asks for %s' % (tree.label, tree.config, args.config), file=stream)
+            return 2
+        # The libFuzzer generation's targets take libFuzzer's main, which reads the standalone driver's options as a
+        # corpus, and an ordinary tree's carry the driver and no coverage: each half runs its own tree.
+        if args.libfuzzer and tree.instrumentation != 'fuzzer':
+            print('%s is instrumented with %s; the instrumented half runs the libFuzzer generation\'s tree, configured '
+                  'with AFTERNIGHT_FUZZ (the linux-fuzz preset)' % (tree.label, tree.instrumentation), file=stream)
+            return 2
+        if not args.libfuzzer and tree.instrumentation == 'fuzzer':
+            print('%s is the libFuzzer generation\'s, whose targets have no standalone driver; run it with '
+                  '--libfuzzer, and the standalone half over another tree' % tree.label, file=stream)
+            return 2
+    config = tree.config if tree is not None else (args.config or 'release')
+    directory = Path(tree.directory) if tree is not None else binary_directory(Path(args.repo_root), config)
+
     if args.libfuzzer:
         if not args.corpus:
             print('--libfuzzer needs --corpus: the seeds --dump-corpus wrote from an ordinary build', file=stream)
             return 2
-        return run_libfuzzer(targets, args, stream)
+        return run_libfuzzer(targets, args, directory, config, stream)
 
-    directory = binary_directory(Path(args.repo_root), args.config)
-    storage_root = Path(args.storage_root) if args.storage_root else Path(args.repo_root) / 'obj' / 'fuzz-storage'
-    artifacts = Path(args.artifacts) if args.artifacts else Path(args.repo_root) / 'obj' / 'fuzz-artifacts'
+    storage_root, artifacts = own_directories(args)
     # A previous campaign's storage is removed rather than reused: a target that read a file an
     # earlier run left behind would not be reading the input it was given.
     shutil.rmtree(storage_root, ignore_errors=True)
     storage_root.mkdir(parents=True, exist_ok=True)
     artifacts.mkdir(parents=True, exist_ok=True)
 
-    print('campaign: %d target(s), seed %d, %s, scale %g' % (len(targets), args.seed, args.config, args.scale),
+    print('campaign: %d target(s), seed %d, %s, scale %g' % (len(targets), args.seed, config, args.scale),
           file=stream)
+    print('binaries: %s' % directory, file=stream)
     if args.scale != 1.0:
         print('this is a scaled run and is not the campaign', file=stream)
 
@@ -522,7 +569,7 @@ def main(argv=None, stream=sys.stdout):
             # would leave whichever ran last.
             extra = ['--dump-corpus', str(Path(args.dump_corpus) / target.name)]
             scaled = Target(target.name, 1, 1)
-        code = run_target(scaled, directory, args.config, args.seed, storage_root, artifacts, extra, stream)
+        code = run_target(scaled, directory, config, args.seed, storage_root, artifacts, extra, stream)
         if code != 0:
             failures.append((target.name, code))
 

@@ -16,10 +16,11 @@
 #     the difference is invisible until somebody has to answer whether an advisory applies.
 #
 # `build/scripts/tools/check_dependency_provenance.py` reads this file; nothing else does. It reads
-# the generated projects, the install and deploy scripts, the include lines of every engine source,
-# the engine's own dependency report and the suite that pins it, and fails when any of them names
-# something this file does not - or when this file names something they do not. `--installed`
-# additionally compares every packaged version below against the package database of the host it is
+# the configured trees, the build and deploy owners, the vcpkg manifests (`vcpkg.json` and the
+# ones under `build/vcpkg/`), the include lines of every engine source, the engine's own dependency
+# report and the suite that pins it, and fails when any of them names something this file does not -
+# or when this file names something they do not. `--installed` additionally compares every packaged
+# version below against the package databases the manifests were installed into on the host it is
 # run on, which is the one check that needs a provisioned machine and is recorded per host.
 #
 # The engine reports the second half of this for itself. `Core/DependencyReport.h` answers, for the
@@ -39,15 +40,17 @@
 #       upstream    <the project's own home>
 #       license     <the licence as shipped, and whose copyright where that matters>
 #       security    <where an advisory about this library is read, and what this build pins>
-#       build       <the script that installs or builds it>
-#       deploy      <the script that puts its runtime beside the binaries, or why nothing does>
-#       artifacts   <the tokens that script names, comma-separated, or `none` when nothing is
-#                    deployed; they are checked against the script's own text, so a glob or a
-#                    formatted name is written the way the script writes it>
+#       build       <what installs or builds it: a vcpkg manifest, a portfile, a CMake module, a tool>
+#       deploy      <what puts its runtime beside the binaries, or why nothing does>
+#       artifacts   <the files deployed, comma-separated, or `none` when nothing is; each is checked
+#                    against the text of what the deploy field names, so a glob or a formatted name
+#                    is written the way that file writes it - except a shared library the runtime
+#                    deployment (cmake/AfterNightRuntime.cmake) copies, which copies every library
+#                    the binaries import and names none, and is held where it deploys them>
 #       boundary    <the only place in this tree that may reach it>
 #       targets     <the engine-side targets that acquire it>
 #       links       <the link tokens that name it, comma-separated, or none; a token followed by
-#                    `(SWITCH)` is one only a tree generated with that switch carries>
+#                    `(OPTION)` is one only a tree configured with that option carries>
 #       reported    compiled=<yes|no> loaded=<yes|no>   (only for a library the engine reports)
 #
 #   ported <name>
@@ -62,6 +65,10 @@
 #       divergence  <who owns the difference between this and upstream, and what it is>
 #       record      <where the audit's conclusions are written: a guide or a provenance note, beside
 #                    the module comment of every file the record names>
+#
+#   outside <port>
+#       reason      <why a port a manifest installs is outside this register: what only the product
+#                    reaches it, and that no target of the engine links or includes it>
 #
 # `kind` says where the artifact comes from and is what decides how a version is pinned. `packaged`
 # is a vcpkg port at a version this repository's vcpkg checkout fixes; `fetched` is an upstream's
@@ -93,9 +100,9 @@ library onetbb
     license     Apache-2.0
     security    Upstream releases and the distribution's own advisories; this build pins the vcpkg port on
                 Windows and follows the Linux host's package elsewhere
-    build       build/scripts/msvc/02-install_msvc_deps.bat, build/scripts/linux/02-install_linux_deps.sh
-    deploy      build/scripts/msvc/04a-deploy_deps_release.bat copies tbb12.dll; the Linux runtime is the
-                distribution's
+    build       vcpkg.json; on Linux build/scripts/tools/bootstrap.py --system installs the distribution's package
+    deploy      cmake/AfterNightRuntime.cmake copies tbb12.dll beside the binaries that import it; the Linux runtime is
+                the distribution's
     artifacts   tbb12.dll
     boundary    include group `onetbb`, allowed to the runtime and memory layers only; nothing above them
                 sees a oneTBB type, and Runtime/TaskScheduler.h is the whole of the engine's use of it
@@ -115,7 +122,7 @@ library highway
     license     Apache-2.0 OR BSD-3-Clause
     security    Upstream releases; the port version is the whole of what this build contains, because the
                 library is compiled into this engine and there is nothing to load
-    build       build/scripts/msvc/02-install_msvc_deps.bat, build/scripts/linux/02-install_linux_deps.sh
+    build       vcpkg.json
     deploy      nothing to deploy: header-only for the way this engine uses it - per-target compilation and
                 this engine's own dispatch table, never the library's own runtime dispatch
     artifacts   none
@@ -126,28 +133,25 @@ library highway
 
 library openfits
     role        Reads and writes the FITS container behind the FITS codec.
-    kind        fetched
+    kind        packaged
     linkage     shared
     version     1.0.0 on both platforms
-    source      release `astroformats/openfits@v1.0.0`, commit 8f22a0befbd4ccac5369cc1f2ed875ff8670b90a, which
-                the build scripts clone and verify and build with the library's own CMake project as a shared
-                library, against the vcpkg port of zlib, into openfits/build-msvc-install and
-                openfits/build-clang-install. Built without its optional oneTBB, so it decompresses and
-                compresses tiles on the thread that calls it, and the engine's scheduler stays the only one
-                running its work. When the vcpkg registry carries the library it becomes a packaged port
+    source      overlay port `openfits` (build/vcpkg/overlay-ports/openfits), which fetches the release
+                `astroformats/openfits@v1.0.0`, commit 8f22a0befbd4ccac5369cc1f2ed875ff8670b90a, and builds it with
+                the library's own CMake project as a shared library on both platforms, against the triplet's zlib.
+                Built without its optional oneTBB, so it decompresses and compresses tiles on the thread that calls
+                it, and the engine's scheduler stays the only one running its work.
     upstream    https://github.com/astroformats/openfits
     license     Apache-2.0; copyright 2026 Ezequiel Ruiz, stated in every file header and in its NOTICE
     security    Upstream releases. The maintainer's own library, so a defect is reported and repaired at the
                 source and consumed by moving the release and the commit the build scripts pin, which no
                 build resolves for itself
-    build       build/scripts/msvc/_build_openfits.bat and build/scripts/linux/_build_openfits.sh, which each
-                platform's dependency step runs
-    deploy      build/scripts/msvc/04a-deploy_deps_release.bat copies openfits-1.0.dll and
-                build/scripts/msvc/04b-deploy_deps_debug.bat copies openfits-1.0d.dll; on Linux the engine's
-                own build copies libopenfits.so.1.0 and libopenfitsd.so.1.0 beside the engine
-                (build/premake/afternight-pm5.lua), so the library is there when a target linking the engine
-                is linked and when a suite runs. The Linux library carries the zlib archive it was built
-                against and exports none of its symbols
+    build       vcpkg.json, through build/vcpkg/overlay-ports/openfits/portfile.cmake
+    deploy      cmake/AfterNightRuntime.cmake copies openfits-1.0.dll and openfits-1.0d.dll beside the binaries that
+                import them; on Linux the engine copies libopenfits.so.1.0 and libopenfitsd.so.1.0 beside itself
+                (cmake/AfterNightDependencies.cmake names them), so the library is there when a target linking the
+                engine is linked and when a suite runs. The Linux library carries the zlib archive it was built against
+                and exports none of its symbols
     artifacts   openfits-1.0.dll, openfits-1.0d.dll, libopenfits.so.1.0, libopenfitsd.so.1.0
     boundary    include group `codecs`, and within it the io/fits directory alone; the spelling is
                 <openfits/...> and nothing else
@@ -166,9 +170,9 @@ library libtiff
     license     libtiff licence (BSD-like); copyright 1988-1997 Sam Leffler and Silicon Graphics, Inc.
     security    Upstream releases and the distribution's advisories; libtiff carries CVEs regularly, and the
                 engine's report is what says which copy a given process actually loaded
-    build       build/scripts/msvc/02-install_msvc_deps.bat, build/scripts/linux/02-install_linux_deps.sh
-    deploy      build/scripts/msvc/04a-deploy_deps_release.bat copies tiff.dll; the Linux runtime is the
-                distribution's
+    build       vcpkg.json; on Linux build/scripts/tools/bootstrap.py --system installs the distribution's package
+    deploy      cmake/AfterNightRuntime.cmake copies tiff.dll beside the binaries that import it; the Linux runtime is
+                the distribution's
     artifacts   tiff.dll
     boundary    include group `codecs`, and within it the io/tiff directory alone
     targets     AfterNightEngine
@@ -179,14 +183,14 @@ library libpng
     role        Reads and writes the PNG container behind the PNG codec.
     kind        packaged
     linkage     shared
-    version     1.6.58 on Windows; the nominated Linux host's libpng-dev
+    version     1.6.59 on Windows; the nominated Linux host's libpng-dev
     source      vcpkg port `libpng` on Windows; the distribution's libpng-dev on Linux
     upstream    http://www.libpng.org/pub/png/libpng.html
     license     libpng-2.0 (PNG Reference Library License version 2)
     security    Upstream releases and the distribution's advisories
-    build       build/scripts/msvc/02-install_msvc_deps.bat, build/scripts/linux/02-install_linux_deps.sh
-    deploy      build/scripts/msvc/04a-deploy_deps_release.bat copies libpng16.dll; the Linux runtime is
-                the distribution's
+    build       vcpkg.json; on Linux build/scripts/tools/bootstrap.py --system installs the distribution's package
+    deploy      cmake/AfterNightRuntime.cmake copies libpng16.dll beside the binaries that import it; the Linux runtime
+                is the distribution's
     artifacts   libpng16.dll
     boundary    include group `codecs`, and within it the io/png directory alone
     targets     AfterNightEngine
@@ -203,9 +207,9 @@ library libjpeg-turbo
     upstream    https://libjpeg-turbo.org/
     license     IJG AND BSD-3-Clause AND Zlib
     security    Upstream releases and the distribution's advisories
-    build       build/scripts/msvc/02-install_msvc_deps.bat, build/scripts/linux/02-install_linux_deps.sh
-    deploy      build/scripts/msvc/04a-deploy_deps_release.bat copies jpeg8.dll; the Linux runtime is the
-                distribution's
+    build       vcpkg.json; on Linux build/scripts/tools/bootstrap.py --system installs the distribution's package
+    deploy      cmake/AfterNightRuntime.cmake copies jpeg8.dll beside the binaries that import it; the Linux runtime is
+                the distribution's
     artifacts   jpeg8.dll
     boundary    include group `codecs`, and within it the io/jpeg directory alone
     targets     AfterNightEngine
@@ -216,20 +220,22 @@ library libraw
     role        Decodes camera RAW containers behind the RAW codec.
     kind        packaged
     linkage     shared on Windows, static on Linux
-    version     0.22.1 in both ports: the stock `libraw` port, and the private `afternight-libraw` port a
-                tree generated with AFTERNIGHT_RAWSPEED uses instead
+    version     0.22.3 in both ports, each with five commits of LibRaw's master branch: the stock `libraw` port,
+                and the private `afternight-libraw` port a tree configured with AFTERNIGHT_RAWSPEED uses instead
     source      vcpkg port `libraw[dng-lossy,x3f]` through build/vcpkg/overlay-ports/libraw by default; the
-                private `afternight-libraw` port, which is that release with three recorded patches and a
-                reentrant boundary, in the RawSpeed configuration
+                private `afternight-libraw` port, which is that release and those commits with three recorded
+                patches and a reentrant boundary, in the RawSpeed configuration
     upstream    https://www.libraw.org
-    license     LGPL-2.1-only OR CDDL-1.0; copyright 2008-2025 LibRaw LLC
-    security    Upstream releases at libraw.org; both ports pin the same upstream release, and
-                build/vcpkg/overlay-ports/afternight-libraw carries the patches this repository applies to it
-    build       build/scripts/msvc/02-install_msvc_deps.bat and build/scripts/msvc/install_raw_deps.bat;
-                build/scripts/linux/02-install_linux_deps.sh and build/scripts/linux/install_raw_deps.sh
-    deploy      build/scripts/msvc/04a-deploy_deps_release.bat copies raw_r.dll, and
-                build/scripts/tools/deploy_raw_deps.py places the private port's runtime; the Linux archive
-                is inside the engine
+    license     LGPL-2.1-only OR CDDL-1.0; copyright 2008-2025 LibRaw LLC. The X3F decoder the `x3f` feature
+                builds carries Roland Karlsson's BSD-3-Clause licence
+    security    Upstream releases at libraw.org and LibRaw's master branch, whose repairs reach a release
+                months later: build/vcpkg/overlay-ports/libraw carries the master commits both ports apply,
+                and build/vcpkg/overlay-ports/afternight-libraw the patches this repository adds to the private
+                one
+    build       vcpkg.json and build/vcpkg/raw/vcpkg.json
+    deploy      cmake/AfterNightRuntime.cmake copies raw_r.dll beside the binaries that import it, and
+                build/scripts/tools/deploy_raw_deps.py places the private port's runtime; the Linux archive is inside
+                the engine
     artifacts   raw_r.dll, afternight_libraw_r{suffix}.dll
     boundary    include group `codecs`, and within it the io/raw directory alone
     targets     AfterNightEngine, Test_EngineLibraryParity
@@ -238,27 +244,24 @@ library libraw
 
 library openxisf
     role        Reads and writes the XISF container behind the XISF codec.
-    kind        fetched
+    kind        packaged
     linkage     shared
     version     1.1.0 on both platforms
-    source      release `astroformats/openxisf@v1.1.0`, commit ceca3adcfc06b66face78dd22a1422cc3ccd85cd, which
-                the build scripts clone and verify and build with the library's own CMake project as a shared
-                library, against the vcpkg ports of pugixml, LZ4, Zstandard and zlib, into
-                openxisf/build-msvc-install and openxisf/build-clang-install. Built without its optional oneTBB
-                and OpenSSL features. When the vcpkg registry carries the library it becomes a packaged port
+    source      overlay port `openxisf` (build/vcpkg/overlay-ports/openxisf), which fetches the release
+                `astroformats/openxisf@v1.1.0`, commit ceca3adcfc06b66face78dd22a1422cc3ccd85cd, and builds it with
+                the library's own CMake project as a shared library on both platforms, against the triplet's pugixml,
+                LZ4, Zstandard and zlib. Built without its optional oneTBB and OpenSSL features.
     upstream    https://github.com/astroformats/openxisf
     license     Apache-2.0; copyright 2026 Ezequiel Ruiz, stated in every file header and in its NOTICE
     security    Upstream releases. The maintainer's own library, so a defect is reported and repaired at the
                 source and consumed by moving the release and the commit the build scripts pin, which no
                 build resolves for itself
-    build       build/scripts/msvc/_build_openxisf.bat and build/scripts/linux/_build_openxisf.sh, which each
-                platform's dependency step runs
-    deploy      build/scripts/msvc/04a-deploy_deps_release.bat copies openxisf-1.1.dll and
-                build/scripts/msvc/04b-deploy_deps_debug.bat copies openxisf-1.1d.dll; on Linux the engine's
-                own build copies libopenxisf.so.1.1 and libopenxisfd.so.1.1 beside the engine
-                (build/premake/afternight-pm5.lua), so the library is there when a target linking the engine
-                is linked and when a suite runs. The Linux library carries the pugixml, LZ4, Zstandard and
-                zlib archives it was built against and exports none of their symbols
+    build       vcpkg.json, through build/vcpkg/overlay-ports/openxisf/portfile.cmake
+    deploy      cmake/AfterNightRuntime.cmake copies openxisf-1.1.dll and openxisf-1.1d.dll beside the binaries that
+                import them; on Linux the engine copies libopenxisf.so.1.1 and libopenxisfd.so.1.1 beside itself
+                (cmake/AfterNightDependencies.cmake names them), so the library is there when a target linking the
+                engine is linked and when a suite runs. The Linux library carries the pugixml, LZ4, Zstandard and zlib
+                archives it was built against and exports none of their symbols
     artifacts   openxisf-1.1.dll, openxisf-1.1d.dll, libopenxisf.so.1.1, libopenxisfd.so.1.1
     boundary    include group `codecs`, and within it the io/xisf directory alone; the spelling is
                 <openxisf/...> and nothing else. The XISF suites of Test_EngineImage link it too, to write
@@ -271,7 +274,7 @@ library exiv2
     role        Reads and writes the Exif and XMP blocks the raster codecs carry.
     kind        packaged
     linkage     shared on Windows, static on Linux
-    version     0.28.8 on both platforms
+    version     0.28.9 on both platforms
     source      vcpkg port `exiv2[bmff,nls,png,xmp]` on Windows and `exiv2[bmff,png,xmp]` on Linux; Linux
                 omits only the command-line tools' translated messages and links the library plus its XML
                 closure as position-independent static archives
@@ -280,9 +283,9 @@ library exiv2
     security    Upstream releases and the distribution's advisories; Exiv2 carries CVEs regularly, which is
                 why the metadata adapter translates its exceptions at the boundary rather than letting one
                 cross into the engine
-    build       build/scripts/msvc/02-install_msvc_deps.bat, build/scripts/linux/02-install_linux_deps.sh
-    deploy      build/scripts/msvc/04a-deploy_deps_release.bat copies exiv2.dll; the Linux archive is inside
-                the engine and excluded from its dynamic symbol table
+    build       vcpkg.json
+    deploy      cmake/AfterNightRuntime.cmake copies exiv2.dll beside the binaries that import it; the Linux archive is
+                inside the engine and excluded from its dynamic symbol table
     artifacts   exiv2.dll
     boundary    include group `exiv2`, and within it the interop/exiv2 directory alone; a codec domain sees
                 cards and bytes and never an Exiv2 type
@@ -302,9 +305,9 @@ library fftw3
     upstream    https://www.fftw.org
     license     GPL-2.0-or-later
     security    Upstream releases at fftw.org and the distribution's advisories
-    build       build/scripts/msvc/02-install_msvc_deps.bat, build/scripts/linux/02-install_linux_deps.sh
-    deploy      build/scripts/msvc/04a-deploy_deps_release.bat copies fftw3f.dll; the Linux runtime is the
-                distribution's
+    build       vcpkg.json; on Linux build/scripts/tools/bootstrap.py --system installs the distribution's package
+    deploy      cmake/AfterNightRuntime.cmake copies fftw3f.dll beside the binaries that import it; the Linux runtime is
+                the distribution's
     artifacts   fftw3f.dll
     boundary    include group `fftw`, and within it the interop/fftw directory alone
     targets     AfterNightEngine
@@ -321,9 +324,9 @@ library gsl
     upstream    https://www.gnu.org/software/gsl/
     license     GPL-3.0-or-later
     security    Upstream releases and the distribution's advisories
-    build       build/scripts/msvc/02-install_msvc_deps.bat, build/scripts/linux/02-install_linux_deps.sh
-    deploy      build/scripts/msvc/04a-deploy_deps_release.bat copies gsl.dll and gslcblas.dll; the Linux
-                runtime is the distribution's
+    build       vcpkg.json; on Linux build/scripts/tools/bootstrap.py --system installs the distribution's package
+    deploy      cmake/AfterNightRuntime.cmake copies gsl.dll and gslcblas.dll beside the binaries that import them; the
+                Linux runtime is the distribution's
     artifacts   gsl.dll, gslcblas.dll
     boundary    include group `gsl`, and within it the interop/gsl directory alone
     targets     AfterNightEngine, Test_EngineLibraryParity
@@ -341,7 +344,7 @@ library nlohmann-json
     license     MIT; copyright (c) 2013-2025 Niels Lohmann
     security    Upstream releases; the port version is the whole of what this build contains, because the
                 library is compiled into this engine and there is nothing to load
-    build       build/scripts/msvc/02-install_msvc_deps.bat, build/scripts/linux/02-install_linux_deps.sh
+    build       vcpkg.json
     deploy      nothing to deploy: header-only
     artifacts   none
     boundary    include group `json`, and within it the interop/json directory alone; its value type stays
@@ -354,10 +357,10 @@ library ffmpeg
     role        Decodes and encodes the video containers behind the video sequence source and sinks.
     kind        packaged
     linkage     shared on Windows, static on Linux
-    version     8.1.3 on both platforms
+    version     9.0.3 on both platforms
     source      vcpkg port `ffmpeg[aom,avcodec,avdevice,avfilter,avformat,swresample,swscale,webp,x264,x265,vpx,nvcodec,qsv,amf]`
                 on Windows, taken from build/vcpkg/overlay-ports/ffmpeg because the pinned vcpkg checkout
-                carries 8.1.2, which is inside advisories for code this engine reaches from a file; Linux uses
+                carries 9.0.2, which is inside advisories for code this engine reaches from a file; Linux uses
                 that overlay's `ffmpeg[core,avcodec,avformat,swresample,swscale,vpx,x264,x265]` port as
                 position-independent static archives
     upstream    https://ffmpeg.org
@@ -367,11 +370,11 @@ library ffmpeg
                 Apache-2.0 extension-protocol boundary - which nothing here reaches, because the layer
                 checker refuses an engine include from the protocol library
     security    Upstream releases and security advisories at ffmpeg.org, and the distribution's advisories
-    build       build/scripts/msvc/02-install_msvc_deps.bat, build/scripts/linux/02-install_linux_deps.sh
-    deploy      build/scripts/msvc/04a-deploy_deps_release.bat copies avcodec-62.dll, avformat-62.dll,
-                avutil-60.dll and swscale-9.dll; the Linux archives are inside the engine and its dynamic
-                symbol table excludes them
-    artifacts   avcodec-62.dll, avformat-62.dll, avutil-60.dll, swscale-9.dll
+    build       vcpkg.json
+    deploy      cmake/AfterNightRuntime.cmake copies avcodec-63.dll, avformat-63.dll, avutil-61.dll and swscale-10.dll
+                beside the binaries that import them; the Linux archives are inside the engine and its dynamic symbol
+                table excludes them
+    artifacts   avcodec-63.dll, avformat-63.dll, avutil-61.dll, swscale-10.dll
     boundary    include group `ffmpeg`, allowed below the io/sequences/ffmpeg directory alone, so an FFmpeg
                 type cannot reach another format adapter, the sequence handles or any published header
     targets     AfterNightEngine, Test_EngineImage, AfterNightEngineBench
@@ -395,10 +398,10 @@ library libvpx
                 port's `vpx` feature on both platforms; 1.16.0 was rejected at the Linux safety gate because
                 it predates the upstream repair for CVE-2026-2447
     upstream    https://chromium.googlesource.com/webm/libvpx/
-    license     BSD-3-Clause; copyright 2010 The WebM project authors
+    license     BSD-3-Clause; copyright 2010 The WebM project authors. The x86inc assembly macros it assembles
+                on x86 and x64 (third_party/x86inc) are ISC
     security    NVD and upstream releases; the static archive is part of the engine rather than a loaded module
-    build       pulled in by FFmpeg from build/scripts/msvc/02-install_msvc_deps.bat and
-                build/scripts/linux/02-install_linux_deps.sh
+    build       vcpkg.json, pulled in by FFmpeg
     deploy      nothing to deploy: the archive is inside the engine and excluded from its dynamic symbol table
     artifacts   none
     boundary    none: no source of this engine includes it; FFmpeg owns the encoder boundary
@@ -409,17 +412,16 @@ library x264
     role        The H.264 software encoder selected by the video sink through FFmpeg.
     kind        transitive
     linkage     shared on Windows, static on Linux
-    version     0.164.3108
+    version     0.165.3222
     source      vcpkg port `x264[asm,gpl]`, patched by build/vcpkg/overlay-ports/x264 - its AVX-512 macroblock-tree
                 pass read past a row - and pulled in by the FFmpeg port's `x264` feature
     upstream    https://code.videolan.org/videolan/x264
     license     GPL-2.0-or-later; copyright the x264 project authors
     security    NVD and upstream commits
-    build       pulled in by FFmpeg from build/scripts/msvc/02-install_msvc_deps.bat and
-                build/scripts/linux/02-install_linux_deps.sh
-    deploy      build/scripts/msvc/04a-deploy_deps_release.bat copies libx264-164.dll; the Linux archive is
-                inside the engine and excluded from its dynamic symbol table
-    artifacts   libx264-164.dll
+    build       vcpkg.json, pulled in by FFmpeg
+    deploy      cmake/AfterNightRuntime.cmake copies libx264-165.dll beside the binaries that import it; the Linux
+                archive is inside the engine and excluded from its dynamic symbol table
+    artifacts   libx264-165.dll
     boundary    none: no source of this engine includes it; FFmpeg owns the encoder boundary
     targets     AfterNightEngine, Test_EngineImage
     links       x264
@@ -428,15 +430,14 @@ library x265
     role        The H.265 software encoder selected by the video sink through FFmpeg.
     kind        transitive
     linkage     shared on Windows, static on Linux
-    version     4.2
+    version     4.3
     source      vcpkg port `x265`, pulled in by the FFmpeg port's `x265` feature
     upstream    https://bitbucket.org/multicoreware/x265_git/
     license     GPL-2.0-or-later; copyright the x265 project authors
     security    NVD and upstream releases
-    build       pulled in by FFmpeg from build/scripts/msvc/02-install_msvc_deps.bat and
-                build/scripts/linux/02-install_linux_deps.sh
-    deploy      build/scripts/msvc/04a-deploy_deps_release.bat copies libx265.dll; the Linux archive is inside
-                the engine and excluded from its dynamic symbol table
+    build       vcpkg.json, pulled in by FFmpeg
+    deploy      cmake/AfterNightRuntime.cmake copies libx265.dll beside the binaries that import it; the Linux archive
+                is inside the engine and excluded from its dynamic symbol table
     artifacts   libx265.dll
     boundary    none: no source of this engine includes it; FFmpeg owns the encoder boundary
     targets     AfterNightEngine, Test_EngineImage
@@ -452,9 +453,8 @@ library zlib
     upstream    https://zlib.net
     license     Zlib; copyright (C) 1995-2026 Jean-loup Gailly and Mark Adler
     security    Upstream releases and the distribution's advisories
-    build       installed with the ports that depend on it by build/scripts/msvc/02-install_msvc_deps.bat
-                and build/scripts/linux/02-install_linux_deps.sh
-    deploy      build/scripts/msvc/04a-deploy_deps_release.bat copies z.dll
+    build       vcpkg.json, installed with the ports that depend on it
+    deploy      cmake/AfterNightRuntime.cmake copies z.dll beside the binaries that import it
     artifacts   z.dll
     boundary    none: no source of this engine includes it, and its include spelling stays in the `codecs`
                 group so that a file which started to would have to be granted it
@@ -465,16 +465,15 @@ library expat
     role        Parses the XMP XML that Exiv2 extracts from raster metadata.
     kind        transitive
     linkage     shared on Windows, static on Linux
-    version     2.8.5
+    version     2.11.0
     source      vcpkg port `expat`, pinned by build/vcpkg/overlay-ports/expat and pulled in by Exiv2
     upstream    https://libexpat.github.io
     license     MIT
     security    Upstream releases and security advisories; the Linux distribution's 2.7.4 package was rejected
                 because Ubuntu still marks reachable parser defects vulnerable
-    build       installed with Exiv2 by build/scripts/msvc/02-install_msvc_deps.bat and
-                build/scripts/linux/02-install_linux_deps.sh
-    deploy      build/scripts/msvc/04a-deploy_deps_release.bat copies libexpat.dll; the Linux archive is inside
-                the engine and excluded from its dynamic symbol table
+    build       vcpkg.json, installed with Exiv2
+    deploy      cmake/AfterNightRuntime.cmake copies libexpat.dll beside the binaries that import it; the Linux archive
+                is inside the engine and excluded from its dynamic symbol table
     artifacts   libexpat.dll
     boundary    none: Exiv2 owns the XML boundary and no engine source includes an Expat header
     targets     AfterNightEngine
@@ -489,10 +488,9 @@ library brotli
     upstream    https://github.com/google/brotli
     license     MIT
     security    Upstream releases and security advisories
-    build       installed with Exiv2 by build/scripts/msvc/02-install_msvc_deps.bat and
-                build/scripts/linux/02-install_linux_deps.sh
-    deploy      build/scripts/msvc/04a-deploy_deps_release.bat copies brotlidec.dll and brotlicommon.dll; the
-                Linux archives are inside the engine and excluded from its dynamic symbol table
+    build       vcpkg.json, installed with Exiv2
+    deploy      cmake/AfterNightRuntime.cmake copies brotlidec.dll and brotlicommon.dll beside the binaries that import
+                them; the Linux archives are inside the engine and excluded from its dynamic symbol table
     artifacts   brotlidec.dll, brotlicommon.dll
     boundary    none: Exiv2 owns the compressed metadata boundary and no engine source includes a Brotli header
     targets     AfterNightEngine
@@ -507,7 +505,7 @@ library inih
     upstream    https://github.com/benhoyt/inih
     license     BSD-3-Clause
     security    Upstream releases and security advisories
-    build       installed with Exiv2 by build/scripts/linux/02-install_linux_deps.sh
+    build       vcpkg.json, installed with Exiv2
     deploy      nothing to deploy: the archives are inside the engine and excluded from its dynamic symbol table
     artifacts   none
     boundary    none: Exiv2 owns the configuration boundary and no engine source includes an inih header
@@ -523,9 +521,8 @@ library lcms
     upstream    https://littlecms.com
     license     MIT; copyright (c) 2023 Marti Maria Saguer
     security    Upstream releases and the distribution's advisories
-    build       installed with LibRaw by build/scripts/msvc/install_raw_deps.bat and
-                build/scripts/linux/install_raw_deps.sh
-    deploy      build/scripts/msvc/04a-deploy_deps_release.bat copies lcms2-2.dll
+    build       build/vcpkg/raw/vcpkg.json, with LibRaw
+    deploy      cmake/AfterNightRuntime.cmake copies lcms2-2.dll beside the binaries that import it
     artifacts   lcms2-2.dll
     boundary    none: no source of this engine includes it
     targets     AfterNightEngine, Test_EngineLibraryParity
@@ -543,8 +540,7 @@ library jasper
     license     JasPer License Version 2.0; copyright (c) 2001-2016 Michael David Adams and others
     security    Upstream releases; JasPer has a long CVE history, which is one reason the RAW codec bounds
                 what it hands the decoder and translates its failures at the boundary
-    build       installed with LibRaw by build/scripts/msvc/02-install_msvc_deps.bat and
-                build/scripts/linux/02-install_linux_deps.sh
+    build       vcpkg.json, installed with LibRaw
     deploy      nothing to deploy: it is inside the LibRaw artifact on both platforms
     artifacts   none
     boundary    none: no source of this engine includes it
@@ -561,12 +557,13 @@ library pugixml
     upstream    https://pugixml.org
     license     MIT; copyright (c) 2006-2026 Arseny Kapoulkine
     security    Upstream releases
-    build       build/scripts/msvc/02-install_msvc_deps.bat, build/scripts/linux/02-install_linux_deps.sh
-    deploy      build/scripts/msvc/04a-deploy_deps_release.bat copies pugixml.dll
+    build       vcpkg.json
+    deploy      cmake/AfterNightRuntime.cmake copies pugixml.dll beside the binaries that import it; on Linux the
+                private RAW stack's static archive is linked into the engine, beside the stack's own
     artifacts   pugixml.dll
     boundary    none: no source of this engine includes it
     targets     AfterNightEngine
-    links       none
+    links       pugixml (AFTERNIGHT_RAWSPEED)
 
 library lz4
     role        One of the two block compressors the XISF container offers.
@@ -578,8 +575,8 @@ library lz4
     upstream    https://lz4.org
     license     BSD-2-Clause; copyright (c) 2011-2020 Yann Collet
     security    Upstream releases
-    build       build/scripts/msvc/02-install_msvc_deps.bat, build/scripts/linux/02-install_linux_deps.sh
-    deploy      build/scripts/msvc/04a-deploy_deps_release.bat copies lz4.dll
+    build       vcpkg.json
+    deploy      cmake/AfterNightRuntime.cmake copies lz4.dll beside the binaries that import it
     artifacts   lz4.dll
     boundary    none: no source of this engine includes it
     targets     AfterNightEngine
@@ -595,10 +592,43 @@ library zstd
     upstream    https://facebook.github.io/zstd/
     license     BSD-3-Clause OR GPL-2.0-only; copyright (c) Meta Platforms, Inc. and affiliates
     security    Upstream releases and the distribution's advisories
-    build       build/scripts/msvc/02-install_msvc_deps.bat, build/scripts/linux/02-install_linux_deps.sh
-    deploy      build/scripts/msvc/04a-deploy_deps_release.bat copies zstd.dll
+    build       vcpkg.json
+    deploy      cmake/AfterNightRuntime.cmake copies zstd.dll beside the binaries that import it
     artifacts   zstd.dll
     boundary    none: no source of this engine includes it
+    targets     AfterNightEngine
+    links       none
+
+library liblzma
+    role        The LZMA decoder libtiff's lzma feature reads a TIFF's LZMA strips with.
+    kind        transitive
+    linkage     shared
+    version     5.8.4 on Windows; on Linux the distribution's libtiff brings its own
+    source      vcpkg port `liblzma`, which libtiff's lzma feature pulls in on Windows
+    upstream    https://tukaani.org/xz/
+    license     0BSD; copyright the XZ Utils authors
+    security    Upstream releases and the XZ Utils GitHub advisories
+    build       vcpkg.json
+    deploy      cmake/AfterNightRuntime.cmake copies liblzma.dll beside the binaries that import it
+    artifacts   liblzma.dll
+    boundary    none: libtiff owns the codec boundary and no source of this engine includes it
+    targets     AfterNightEngine
+    links       none
+
+library libdeflate
+    role        The DEFLATE codec libtiff's libdeflate feature reads and writes a TIFF's deflate strips with.
+    kind        transitive
+    linkage     shared
+    version     1.26 on Windows; on Linux the distribution's libtiff brings its own
+    source      vcpkg port `libdeflate[compression,decompression,gzip,zlib]`, which libtiff's libdeflate feature
+                pulls in on Windows
+    upstream    https://github.com/ebiggers/libdeflate
+    license     MIT; copyright 2016 Eric Biggers
+    security    Upstream releases
+    build       vcpkg.json
+    deploy      cmake/AfterNightRuntime.cmake copies deflate.dll beside the binaries that import it
+    artifacts   deflate.dll
+    boundary    none: libtiff owns the codec boundary and no source of this engine includes it
     targets     AfterNightEngine
     links       none
 
@@ -616,16 +646,16 @@ library python
     kind        embedded
     linkage     shared
     version     3.14.7, from the python-build-standalone release dated 20260814
-    source      downloaded into python/python/tools_msvc and python/python/tools_linux by the setup scripts,
-                which state the artifact's name and its SHA-256
+    source      downloaded into python/python/tools_msvc and python/python/tools_linux by
+                build/scripts/tools/bootstrap.py, from the artifact whose name and SHA-256 build/versions.json states
     upstream    https://www.python.org, packaged by https://github.com/astral-sh/python-build-standalone
     license     PSF-2.0 (Python Software Foundation License)
-    security    Upstream CPython security releases; the setup scripts pin the artifact and check its digest,
+    security    Upstream CPython security releases; build/versions.json pins the artifact and the bootstrap checks its
+                digest,
                 so a moved or re-exported download is detected rather than silently substituted
-    build       build/scripts/python/setup_python_msvc.bat and build/scripts/python/setup_python_linux.sh,
-                run from build/scripts/msvc/02-install_msvc_deps.bat and its Linux counterpart
-    deploy      build/scripts/msvc/04a-deploy_deps_release.bat copies python3*.dll and the interpreter's
-                library tree; the adapter itself never reaches an installer payload, which
+    build       build/scripts/tools/bootstrap.py --python, from the artifact and the SHA-256 build/versions.json states
+    deploy      cmake/AfterNightRuntime.cmake copies python3*.dll and the interpreter's library tree beside the binaries
+                that embed or start it; the adapter itself never reaches an installer payload, which
                 build/scripts/tools/check_installer_payload.py enforces
     artifacts   python3*.dll
     boundary    include group `python`, allowed inside src/AfterNightEnginePythonAdapter alone; the
@@ -640,15 +670,15 @@ library opencl
     linkage     shared
     version     2024.10.24
     source      vcpkg port `opencl` installed into the x64-windows-opencl triplet, which no default project
-                names; build/scripts/msvc/install_opencl_backend_deps.bat is the only thing that installs it
-                and build/scripts/msvc/02-install_msvc_deps.bat never does
+                names; `bootstrap.py --opencl` is the only thing that installs it, and no other step of the
+                bootstrap does
     upstream    https://github.com/KhronosGroup/OpenCL-SDK
     license     Apache-2.0
     security    Khronos releases. The loader built here is used for its import library only; at run time the
                 backend loads the OpenCL.dll the graphics driver installed, which is the operating system's
                 to update
-    build       build/scripts/msvc/install_opencl_backend_deps.bat, run by hand before a tree is generated
-                with AFTERNIGHT_OPENCL=1
+    build       build/vcpkg/opencl/vcpkg.json, which build/scripts/tools/bootstrap.py --opencl installs before a tree is
+                configured with -DAFTERNIGHT_OPENCL=ON
     deploy      nothing to deploy: the loader built here is never copied beside the binaries, and
                 build/scripts/tools/check_installer_payload.py refuses the backend in either packager
     artifacts   none
@@ -659,7 +689,7 @@ library opencl
 
 library afternight-rawspeed
     role        The alternative RAW decompressor the private LibRaw port selects between, in a tree
-                generated with AFTERNIGHT_RAWSPEED.
+                configured with AFTERNIGHT_RAWSPEED.
     kind        transitive
     linkage     shared on Windows, static on Linux
     version     private port dated 2026-09-11, tracking upstream RawSpeed
@@ -670,7 +700,7 @@ library afternight-rawspeed
     license     LGPL-2.1-or-later
     security    Upstream releases; the port fixes the revision and this repository owns the patches, which
                 are in the port directory
-    build       build/scripts/msvc/install_raw_deps.bat, build/scripts/linux/install_raw_deps.sh
+    build       build/vcpkg/raw/vcpkg.json
     deploy      build/scripts/tools/deploy_raw_deps.py places afternight_rawspeed.dll beside the binaries on
                 Windows; the Linux archive is inside the LibRaw artifact
     artifacts   afternight_rawspeed{suffix}.dll
@@ -683,12 +713,12 @@ library gtest
     role        The test framework every direct engine suite links; no engine, adapter or backend does.
     kind        packaged
     linkage     static
-    version     1.17.0 on Windows; the nominated Linux host's libgtest-dev
+    version     1.18.0 on Windows; the nominated Linux host's libgtest-dev
     source      vcpkg port `gtest` on Windows; the distribution's libgtest-dev on Linux
     upstream    https://github.com/google/googletest
     license     BSD-3-Clause; copyright 2008 Google Inc.
     security    Upstream releases. It is in no shipped artifact and in no engine binary
-    build       build/scripts/msvc/02-install_msvc_deps.bat, build/scripts/linux/02-install_linux_deps.sh
+    build       vcpkg.json; on Linux build/scripts/tools/bootstrap.py --system installs the distribution's package
     deploy      nothing to deploy: it is linked into each suite executable
     artifacts   none
     boundary    none in this engine's sources: a suite includes it and nothing else does
@@ -700,7 +730,7 @@ library opencv4
                 computes itself that OpenCV also provides.
     kind        packaged
     linkage     shared
-    version     4.12.0 on Windows; the nominated Linux host's libopencv-dev
+    version     4.14.0 on Windows; the nominated Linux host's libopencv-dev
     source      vcpkg port `opencv4[dnn,eigen,ipp,jpeg,nonfree,openexr,png,tbb,tiff,webp]` on Windows; the
                 distribution's libopencv-dev on Linux
     upstream    https://opencv.org
@@ -708,17 +738,50 @@ library opencv4
     security    Upstream releases and the distribution's advisories. It is in no engine binary: the engine
                 describes OpenCV's structure through Interop/OpenCvAdapter.h without including it, so a
                 consumer that never uses OpenCV never acquires its headers
-    build       build/scripts/msvc/02-install_msvc_deps.bat, build/scripts/linux/02-install_linux_deps.sh
-    deploy      build/scripts/msvc/09a-build_afternight_tests_release.bat and
-                build/scripts/msvc/09b-build_afternight_tests_debug.bat copy opencv_core4.dll and
-                opencv_imgproc4.dll with the tests, because the library parity suite is the only target that
-                links them and nothing that ships imports them
+    build       vcpkg.json; on Linux build/scripts/tools/bootstrap.py --system installs the distribution's package
+    deploy      cmake/AfterNightRuntime.cmake copies opencv_core4.dll and opencv_imgproc4.dll beside the library parity
+                suite, the only target that links them; nothing that ships imports them
     artifacts   opencv_core4.dll, opencv_imgproc4.dll
     boundary    none in the engine's own sources: the engine describes OpenCV's structure through
                 Interop/OpenCvAdapter.h without including it, and Test_EngineLibraryParity is the only
                 engine-side target that includes the library
     targets     Test_EngineLibraryParity
     links       opencv_core4, opencv_imgproc4, opencv_core, opencv_imgproc
+
+# =============================================================================================
+# Ports the manifests install for the product alone
+#
+# The root vcpkg.json installs every port the whole build links, and these are the ones no target of
+# the engine links or includes: the product's crash handler, logger, formatting, signing, thread
+# queues and extension hosts reach them, and two no source includes at all. They are recorded here only to say so, so that a
+# port added to a manifest is a decision - a record above, or one of these - rather than an absence.
+# =============================================================================================
+
+outside crashpad
+    reason      The platform library's crash handler and its handler program; no engine target links it.
+
+outside libsodium
+    reason      Controls signs and verifies with it; no engine target links it.
+
+outside sqlite3
+    reason      No target links it and no source of this repository includes it: the product's stores use Qt's SQL
+                driver, which carries its own.
+
+outside fmt
+    reason      The product's libraries format with it, directly and through spdlog; no engine source includes it.
+
+outside spdlog
+    reason      The platform library's logger, which Controls configures; no engine source includes it.
+
+outside eigen3
+    reason      Header-only, built against by OpenCV's eigen feature; no source of this repository includes it.
+
+outside pybind11
+    reason      The full extension host and the runtime backend bind the interpreter with it; no engine source
+                includes it.
+
+outside readerwriterqueue
+    reason      The product's processes hand work between threads with it; no engine source includes it.
 
 # =============================================================================================
 # Ported subsystems

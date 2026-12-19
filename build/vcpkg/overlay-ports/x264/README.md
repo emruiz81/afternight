@@ -1,6 +1,6 @@
 # x264 overlay
 
-This wrapper keeps the repository's pinned `vcpkg/ports/x264` source, version (0.164.3108) and patches, and adds
+This wrapper keeps the repository's pinned `vcpkg/ports/x264` source, version (0.165.3222) and patches, and adds
 `avx512-propagate-list-tail.patch`, a repair of the source it fetches.
 
 x264's AVX-512 `mbtree_propagate_list` handles eight macroblocks per iteration and masks no lane past the row it is

@@ -36,7 +36,7 @@ refuse a tag it does not recognise: it prints one warning and carries on with th
 off. `HIDE_UNDOC_NAMESPACES` is such a tag, understood from 1.10 and ignored by the 1.9.8 that
 Ubuntu 24.04 ships, and it is the tag that makes an undocumented namespace a failure. So an ignored tag is not a finding about the engine and
 is not a pass either - it means the run applied fewer rules than this file states, and the answer is
-a newer Doxygen (`build/scripts/linux/install_doxygen.sh`), not an edit to the engine.
+a newer Doxygen (`python build/scripts/tools/bootstrap.py --tools`), not an edit to the engine.
 
 Usage:
     python build/scripts/tools/check_public_documentation.py [--repo-root <dir>]
@@ -68,7 +68,7 @@ PUBLIC_INCLUDE_DIR = 'src/AfterNightEngine/include'
 # Every published surface in the tree, not only the engine's. An optional adapter is a second library
 # with a second include root, and a declaration a consumer compiles against is documented wherever it
 # lives - so the configured input is the set of them, and a run that lost one would report a clean
-# surface it had not read. The opt-in GPU backend's surface is read whether or not a tree was generated
+# surface it had not read. The opt-in GPU backend's surface is read whether or not a tree was configured
 # with it, because it needs no SDK to be documented.
 PUBLIC_INCLUDE_DIRS = (PUBLIC_INCLUDE_DIR,
                        'src/AfterNightEngineOpenClBackend/include',
@@ -306,7 +306,7 @@ def main(argv=None, stream=None, runner=None, environment=None):
               'about the run rather than about a declaration. A tag it ignores is a rule it is not '
               'applying, so this is neither a documented public surface nor a finding about one. '
               'Install a doxygen that understands the configuration with '
-              'build/scripts/linux/install_doxygen.sh.' % (DOXYFILE, len(about_the_run)), file=out)
+              'python build/scripts/tools/bootstrap.py --tools.' % (DOXYFILE, len(about_the_run)), file=out)
         return TOOL_UNUSABLE
 
     if diagnostics or unreachable:
