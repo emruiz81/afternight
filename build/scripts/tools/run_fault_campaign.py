@@ -335,7 +335,8 @@ def main(argv=None, stream=sys.stdout):
                         help='run a configured CMake tree, build/cmake/<preset>: its runnable directory\'s suites')
     parser.add_argument('--scenario', action='append', default=[],
                         help='run only this scenario; may be given more than once')
-    parser.add_argument('--storage-root', default=None)
+    parser.add_argument('--storage-root', default=None,
+                        help='the test-owned storage the suites write in (default: build/campaigns/fault-storage)')
     parser.add_argument('--timeout', type=int, default=900,
                         help='the wall-clock bound on the whole suite; a campaign that outlasts it has found '
                              'the deadlock it was looking for')
@@ -385,7 +386,7 @@ def main(argv=None, stream=sys.stdout):
             return 2
 
     storage_root = (Path(args.storage_root) if args.storage_root
-                    else Path(args.repo_root) / 'obj' / 'fault-storage')
+                    else Path(args.repo_root) / 'build' / 'campaigns' / 'fault-storage')
     # A previous campaign's storage is removed rather than reused: a scenario that found a file an
     # earlier run left behind would be checking the wrong directory for residue.
     shutil.rmtree(storage_root, ignore_errors=True)

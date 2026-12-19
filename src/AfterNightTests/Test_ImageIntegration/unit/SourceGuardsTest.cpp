@@ -917,9 +917,9 @@ TEST(SourceGuards, NoClassicProfileIsLeft)
 // library at all. Its name in prose, with its apostrophe, credits the filter Local Contrast Enhancement derives from,
 // in that process's sources and the About dialog, and is not one of the names. Not read: the table of retired targets
 // and its test, which name the library, the adapter and the suite so that a host that built them removes what they
-// left; a configured tree, which a configure writes; the folder the Linux packager stages the AppImage in,
-// which holds the product as built and its guide, whose pages give the credit; and this file, which holds the
-// patterns.
+// left; a configured tree, which a configure writes; what the campaigns write; the folder the Linux packager stages the
+// AppImage in, which holds the product as built and its guide, whose pages give the credit; and this file, which holds
+// the patterns.
 TEST(SourceGuards, NoBuildNameOfTheRetiredInterpreterIsLeft)
 {
     const QString root = repositoryRoot();
@@ -959,8 +959,8 @@ TEST(SourceGuards, NoBuildNameOfTheRetiredInterpreterIsLeft)
         QStringLiteral("yml"),
     };
 
-    // The configured trees, one per preset under build/cmake.
-    const QStringList generated{QStringLiteral("build/cmake/")};
+    // The configured trees, one per preset under build/cmake, and what the campaign runners write.
+    const QStringList generated{QStringLiteral("build/cmake/"), QStringLiteral("build/campaigns/")};
 
     int read = 0;
     QStringList findings;

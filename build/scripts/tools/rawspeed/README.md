@@ -69,11 +69,12 @@ python build/scripts/tools/rawspeed/check_cache.py
 builds, cache-only restore and cache misses after changing wrapper content or actual compiler bytes
 at a fixed path. The compiler probe uses an isolated copy with an inert PE overlay; it never modifies
 the installed VS compiler. It restores the checked-in wrapper and production package at completion.
-Build the repository tree's `runtime` target again if package bytes changed. Its logs and hashes are `obj/raw-cache-proof/`.
+Build the repository tree's `runtime` target again if package bytes changed. Its logs and hashes are
+`build/campaigns/raw-cache-proof/`.
 
 `check_runtime.py` copies the deployed dependency closure into an isolated temporary directory,
 loads the engine with a native loader probe and checks independent stock/private symbols.
-Its fault DLL exists only under `obj/.../fault`, is never installed/deployed, and replaces a DLL
+Its fault DLL exists only under `build/raw-qualification/.../fault`, is never installed/deployed, and replaces a DLL
 only in the disposable directory. Seven typed faults exercise Automatic and Required: recoverable
 failures reopen native once, whereas allocation/invalid/internal failures publish nothing and stop.
 
@@ -112,15 +113,15 @@ executables.
 
 ```bash
 set -euo pipefail
-mkdir -p obj/raw-cache-linux
+mkdir -p build/campaigns/raw-cache-linux
 install=(./vcpkg/vcpkg install --classic afternight-libraw --triplet=x64-linux-raw
          --overlay-ports=build/vcpkg/overlay-ports --overlay-triplets=build/vcpkg/triplets --recurse)
 ./vcpkg/vcpkg remove --classic afternight-rawspeed:x64-linux-raw --recurse
-"${install[@]}" --binarysource=clear > obj/raw-cache-linux/source.log 2>&1
+"${install[@]}" --binarysource=clear > build/campaigns/raw-cache-linux/source.log 2>&1
 ./vcpkg/vcpkg remove --classic afternight-rawspeed:x64-linux-raw --recurse
-"${install[@]}" > obj/raw-cache-linux/populate.log 2>&1
+"${install[@]}" > build/campaigns/raw-cache-linux/populate.log 2>&1
 ./vcpkg/vcpkg remove --classic afternight-rawspeed:x64-linux-raw --recurse
-"${install[@]}" --only-binarycaching > obj/raw-cache-linux/restore.log 2>&1
+"${install[@]}" --only-binarycaching > build/campaigns/raw-cache-linux/restore.log 2>&1
 ```
 
 ## Actual-engine performance

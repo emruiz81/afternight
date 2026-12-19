@@ -209,6 +209,18 @@ class RunTests(unittest.TestCase):
                               '--artifacts', str(self.root / 'artifacts')] + list(extra), stream)
         return code, stream.getvalue()
 
+    def test_a_campaign_keeps_its_own_files_under_the_build_directory(self):
+        """With neither directory named, the storage and the artifacts are the campaigns' own, beside the trees."""
+        self.stand_in('Fuzz_EngineDescriptor')
+        self.stand_in('Fuzz_EngineCodec')
+        stream = io.StringIO()
+        code = campaign.main(['--repo-root', str(self.root), '--registry', str(self.registry)], stream)
+        self.assertEqual(code, 0, stream.getvalue())
+        self.assertTrue((self.root / 'build' / 'campaigns' / 'fuzz-storage').is_dir())
+        self.assertTrue((self.root / 'build' / 'campaigns' / 'fuzz-artifacts').is_dir())
+        self.assertEqual(sorted(entry.name for entry in self.root.iterdir()),
+                         ['bin', 'build', self.registry.name])
+
     def test_every_target_running_passes(self):
         self.stand_in('Fuzz_EngineDescriptor')
         self.stand_in('Fuzz_EngineCodec')

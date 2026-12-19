@@ -354,6 +354,16 @@ class RunTests(unittest.TestCase):
         self.assertEqual(code, 2)
         self.assertIn('is not built', output)
 
+    def test_a_campaign_keeps_its_storage_under_the_build_directory(self):
+        """With no storage root named, the storage is the campaigns' own, beside the trees."""
+        self.stand_in([report('alloc.stream', 'allocation', 14), report('io.write', 'io', 5)])
+        stream = io.StringIO()
+        code = campaign.main(['--repo-root', str(self.root), '--registry', str(self.registry)], stream)
+        self.assertEqual(code, 0, stream.getvalue())
+        self.assertTrue((self.root / 'build' / 'campaigns' / 'fault-storage').is_dir())
+        self.assertEqual(sorted(entry.name for entry in self.root.iterdir()),
+                         ['bin', 'build', self.registry.name])
+
     def test_the_storage_root_is_emptied_before_the_run(self):
         """A scenario that found an earlier run's file would be checking the wrong directory."""
         storage = self.root / 'storage'

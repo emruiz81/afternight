@@ -13,7 +13,7 @@ REPO = Path(__file__).resolve().parents[4]
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 import bootstrap  # noqa: E402 - where Visual Studio's clang-cl is found
-WORK = REPO / 'obj/raw-cache-proof'
+WORK = REPO / 'build/campaigns/raw-cache-proof'
 
 
 def run(name, args, env, expected=0):

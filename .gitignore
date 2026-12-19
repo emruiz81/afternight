@@ -100,7 +100,8 @@ build/tsan-onetbb/
 # The RAW qualification's build trees, one per preset of its project, and its sanitizer run's.
 build/raw-qualification/
 build/raw-sanitizers/
-obj/**
+# What the fuzz, fault and package-cache campaigns write.
+build/campaigns/
 bin/**
 deploy/**
 installer/AppDir/**

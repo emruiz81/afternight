@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 Ezequiel Ruiz
 
-// Test-only C ABI replacement. Built into obj/.../fault; never installed or shipped.
+// Test-only C ABI replacement. Built into build/raw-qualification/.../fault; never installed or shipped.
 // The qualification runner copies it into an isolated runtime closure to exercise engine retries.
 #include <AnRawSpeed.h>
 #include <cstdlib>

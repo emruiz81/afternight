@@ -225,6 +225,17 @@ def binary_directory(repo_root, config):
     return Path(repo_root) / 'bin' / toolchain / config
 
 
+def own_directories(args):
+    """Where a campaign writes: the directories its options name, or its own under `build/campaigns`.
+
+    @param args the campaign's options.
+    @return the storage the targets run in, emptied before each run, and where the inputs they stopped on are kept.
+    """
+    campaigns = Path(args.repo_root) / 'build' / 'campaigns'
+    return (Path(args.storage_root) if args.storage_root else campaigns / 'fuzz-storage',
+            Path(args.artifacts) if args.artifacts else campaigns / 'fuzz-artifacts')
+
+
 def binary_path(directory, name, config):
     """One target's executable.
 
@@ -432,8 +443,7 @@ def run_libfuzzer(targets, args, directory, config, stream):
         return 2
 
     seconds = max(1, int(args.libfuzzer_seconds * args.scale))
-    storage_root = Path(args.storage_root) if args.storage_root else Path(args.repo_root) / 'obj' / 'fuzz-storage'
-    artifacts = Path(args.artifacts) if args.artifacts else Path(args.repo_root) / 'obj' / 'fuzz-artifacts'
+    storage_root, artifacts = own_directories(args)
     shutil.rmtree(storage_root, ignore_errors=True)
     storage_root.mkdir(parents=True, exist_ok=True)
     artifacts.mkdir(parents=True, exist_ok=True)
@@ -468,8 +478,10 @@ def main(argv=None, stream=sys.stdout):
                         help='multiply every budget; a scaled run is a smoke test, not the campaign')
     parser.add_argument('--target', action='append', default=[],
                         help='run only this target; may be given more than once')
-    parser.add_argument('--storage-root', default=None)
-    parser.add_argument('--artifacts', default=None)
+    parser.add_argument('--storage-root', default=None,
+                        help='the test-owned storage the targets write in (default: build/campaigns/fuzz-storage)')
+    parser.add_argument('--artifacts', default=None,
+                        help='where an input a target stopped on is kept (default: build/campaigns/fuzz-artifacts)')
     parser.add_argument('--dump-corpus', default=None,
                         help='write every target\'s seeds under this directory and run nothing')
     parser.add_argument('--check', action='store_true',
@@ -535,8 +547,7 @@ def main(argv=None, stream=sys.stdout):
             return 2
         return run_libfuzzer(targets, args, directory, config, stream)
 
-    storage_root = Path(args.storage_root) if args.storage_root else Path(args.repo_root) / 'obj' / 'fuzz-storage'
-    artifacts = Path(args.artifacts) if args.artifacts else Path(args.repo_root) / 'obj' / 'fuzz-artifacts'
+    storage_root, artifacts = own_directories(args)
     # A previous campaign's storage is removed rather than reused: a target that read a file an
     # earlier run left behind would not be reading the input it was given.
     shutil.rmtree(storage_root, ignore_errors=True)
