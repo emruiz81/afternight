@@ -703,14 +703,19 @@ void HistogramWidget::drawPreparedHistogram(QPainter& painter, size_t channelIdx
     else
         maxValue = globalMaxValue;
 
+    // The scale leaves the first column out, so it is zero when every count is there, and that column can stand any
+    // height above it. A widget lower than its gradient area has no plot.
     const double plotHeight = static_cast<double>(getPlotHeight());
+    if (maxValue <= 0.0 || plotHeight <= 0.0)
+        return;
+
+    const auto yOf = [plotHeight, maxValue](const double value) {
+        return static_cast<int>(std::clamp(plotHeight - plotHeight * value / maxValue, 0.0, plotHeight));
+    };
     auto data = m_HistogramsToRender[channelIdx].histogram_data;
     for (int x = 1; x < static_cast<int>(data->size()); ++x)
     {
-        const double y1 = plotHeight - plotHeight * data->at(x - 1) / maxValue;
-        const double y2 = plotHeight - plotHeight * data->at(x) / maxValue;
-
-        painter.drawLine(x - 1, y1, x, y2);
+        painter.drawLine(x - 1, yOf(data->at(x - 1)), x, yOf(data->at(x)));
     }
 }
 

@@ -4,8 +4,9 @@
 /// @file
 /// The histogram widget draws the counts its owner hands it and counts nothing itself: the counts it draws, the
 /// resolution it names, counts handed over from a worker shown only on the GUI thread, the clipping readout as a share
-/// of the samples the image's validity admitted, the shared scale over the displayed channels only, and a dense
-/// histogram prepared for the width the widget - or a widget derived from it - was last resized to.
+/// of the samples the image's validity admitted, the shared scale over the displayed channels only, a dense
+/// histogram prepared for the width the widget - or a widget derived from it - was last resized to, and one whose
+/// counts are all in the first column, or far above the scale there, drawn inside the plot.
 
 #include "Test_ControlsStatistics/StatisticsTestSupport.h"
 
@@ -17,6 +18,8 @@
 
 #include <QCoreApplication>
 #include <QImage>
+#include <QPainter>
+#include <QPicture>
 #include <QResizeEvent>
 #include <QScrollArea>
 
@@ -59,6 +62,16 @@ public:
     [[nodiscard]] std::size_t preparedColumns() const
     {
         return this->m_HistogramsToRender.empty() ? 0u : this->m_HistogramsToRender.front().histogram_data->size();
+    }
+
+    /// What the curves alone cover, recorded as they are drawn, where a picture of the widget would cut them to it.
+    [[nodiscard]] QRect curveBounds()
+    {
+        QPicture recorded;
+        QPainter painter(&recorded);
+        this->drawHistogram(painter);
+        painter.end();
+        return recorded.boundingRect();
     }
 };
 
@@ -238,4 +251,42 @@ TEST(HistogramWidgetTest, ADenseHistogramIsPreparedForTheWidthAfterAResize)
     EXPECT_EQ(prepared(plain), 300u);
     EXPECT_EQ(prepared(midtones), 300u);
     EXPECT_EQ(prepared(generalized), 300u);
+}
+
+// The first column is left out of the scale, so a black image, whose counts are all there, has a scale of zero: there
+// is no height to draw at, and a division by it is a position no pixel has.
+TEST(HistogramWidgetTest, CountsInTheFirstColumnAloneAreDrawnNowhere)
+{
+    for (const bool areas : {false, true})
+    {
+        Peeking<HistogramWidget> widget(nullptr);
+        widget.setAreaModeEnabled(areas);
+        resizeTo(widget, QSize(256, 100));
+        widget.setHistogram(countsOf({1000u}, 65536u, 0u));
+        ASSERT_EQ(widget.preparedColumns(), 256u);
+
+        EXPECT_TRUE(widget.curveBounds().isEmpty()) << "areas " << areas;
+    }
+}
+
+// A nearly black image has a first column far above the scale the rest sets. Its curve stops at the top of the plot
+// rather than at a position an integer cannot hold.
+TEST(HistogramWidgetTest, AFirstColumnFarAboveTheScaleIsDrawnInsideThePlot)
+{
+    for (const bool areas : {false, true})
+    {
+        Peeking<HistogramWidget> widget(nullptr);
+        widget.setAreaModeEnabled(areas);
+        resizeTo(widget, QSize(256, 100));
+        auto data = std::make_shared<an::ui::HistogramDisplayData>(*countsOf({60'000'000u}, 65536u, 0u));
+        data->channels.front().bins[30000u] = 1u;
+        widget.setHistogram(data);
+        ASSERT_EQ(widget.preparedColumns(), 256u);
+
+        const QRect bounds = widget.curveBounds();
+        EXPECT_FALSE(bounds.isEmpty()) << "areas " << areas;
+        // A pen's width beyond the plot, which the recorded bounds include.
+        EXPECT_TRUE(QRect(-2, -2, 260, 104).contains(bounds))
+            << "areas " << areas << ": " << bounds.top() << " to " << bounds.bottom();
+    }
 }
