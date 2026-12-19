@@ -129,12 +129,26 @@ jobs:
           restore-keys: |
             vcpkg-archives-${{ runner.os }}-
 
+      # The sources the ports are built from, as vcpkg downloaded them, each named by its SHA-512. A port that has to be
+      # built again takes its source from here, so a server that is down, or serves something else for an hour, fails no
+      # run that has the file. The weekly run restores them even when it builds nothing, which keeps them from eviction.
+      - name: Restore the ports' downloaded sources
+        id: cache-assets
+        if: github.event_name == 'schedule' || steps.cache-vcpkg.outputs.cache-hit != 'true'
+        uses: actions/cache/restore@v5
+        with:
+          path: vcpkg-assets
+          key: vcpkg-assets-${{ runner.os }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: |
+            vcpkg-assets-${{ runner.os }}-
+
       - name: Install the vcpkg manifests
         id: install-vcpkg
         if: steps.cache-vcpkg.outputs.cache-hit != 'true'
         run: |
-          mkdir -p "$GITHUB_WORKSPACE/vcpkg-archives"
+          mkdir -p "$GITHUB_WORKSPACE/vcpkg-archives" "$GITHUB_WORKSPACE/vcpkg-assets"
           export VCPKG_BINARY_SOURCES="clear;files,$GITHUB_WORKSPACE/vcpkg-archives,readwrite"
+          export X_VCPKG_ASSET_SOURCES="clear;x-azurl,file://$GITHUB_WORKSPACE/vcpkg-assets/,,readwrite"
           python3 build/scripts/tools/bootstrap.py --vcpkg --raw --triplet "$AN_TRIPLET"
         timeout-minutes: 310
 
@@ -167,6 +181,13 @@ jobs:
         with:
           path: vcpkg-archives
           key: vcpkg-archives-${{ runner.os }}-${{ github.run_id }}-${{ github.run_attempt }}
+
+      - name: Save the ports' downloaded sources
+        if: always() && github.event_name != 'pull_request' && steps.cache-vcpkg.outputs.cache-hit != 'true' && steps.install-vcpkg.outcome != 'skipped'
+        uses: actions/cache/save@v5
+        with:
+          path: vcpkg-assets
+          key: vcpkg-assets-${{ runner.os }}-${{ github.run_id }}-${{ github.run_attempt }}
 
       - name: Save the installed vcpkg manifests
         if: steps.install-vcpkg.outcome == 'success'
