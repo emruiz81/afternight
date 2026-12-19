@@ -329,8 +329,9 @@ struct CrxFrame
 
 CrxFrame crxFrame(unsigned planes, std::uint32_t bandBytes)
 {
-    std::string header = bigEndian(0xFF01u, 2u) + bigEndian(8u, 2u) + bigEndian(planes * bandBytes, 4u) +
-                         bigEndian(0u, 2u) + bigEndian(0u, 2u);
+    const std::uint64_t codedBytes = static_cast<std::uint64_t>(planes) * bandBytes;
+    std::string header =
+        bigEndian(0xFF01u, 2u) + bigEndian(8u, 2u) + bigEndian(codedBytes, 4u) + bigEndian(0u, 2u) + bigEndian(0u, 2u);
     for (unsigned plane = 0u; plane < planes; ++plane)
     {
         header += bigEndian(0xFF02u, 2u) + bigEndian(8u, 2u) + bigEndian(bandBytes, 4u) +
@@ -338,7 +339,7 @@ CrxFrame crxFrame(unsigned planes, std::uint32_t bandBytes)
         header += bigEndian(0xFF03u, 2u) + bigEndian(8u, 2u) + bigEndian(bandBytes, 4u) + bigEndian(0u, 4u);
     }
     const auto headerBytes = static_cast<std::uint32_t>(header.size());
-    return {header + std::string(static_cast<std::size_t>(planes) * bandBytes, '\xFF'), headerBytes};
+    return {header + std::string(static_cast<std::size_t>(codedBytes), '\xFF'), headerBytes};
 }
 
 /// What a synthetic CR3 holds: one RAW track of `samples` frames, each `frame`, whose sample entry carries the
