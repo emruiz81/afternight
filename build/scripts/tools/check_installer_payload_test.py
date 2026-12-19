@@ -19,6 +19,7 @@ import os
 import shutil
 import sys
 import tempfile
+import time
 import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -690,6 +691,20 @@ class MalformedPackagerTests(PackagerCase):
 
 
 class VariableExpansionTests(PackagerCase):
+    def test_an_assignment_that_is_never_closed_is_read_in_one_pass(self):
+        """Each `$A0` can be read one way alone: with two, every one more doubled the time a line took."""
+        started = time.perf_counter()
+        self.assertIsNone(payload._WHOLE_SHELL_ASSIGNMENT.match('A="' + '$A0' * 24))
+        self.assertLess(time.perf_counter() - started, 0.5)
+
+    def test_an_assignment_of_one_quoted_word_is_read_whole(self):
+        for value in ('', 'clang', '$SCRIPT_DIR/AppDir', '${APPDIR}/usr/$NAME-1.0', 'a}b', '$A$B_2}'):
+            match = payload._WHOLE_SHELL_ASSIGNMENT.match('  NAME="%s"  ' % value)
+            self.assertIsNotNone(match, value)
+            self.assertEqual(match.group('value'), value)
+        for value in ('$(cd here && pwd)', 'costs $', '$1', '${1}', 'a"b'):
+            self.assertIsNone(payload._WHOLE_SHELL_ASSIGNMENT.match('NAME="%s"' % value), value)
+
     def test_shell_variable_in_an_exclusion_is_resolved(self):
         """`--exclude="$APP_NAME"` must exclude the app binary, not a file literally named so."""
         self.write(linux_excludes=GOOD_LINUX_EXCLUDES.replace('"$APP_NAME"', '"${APP_NAME}"'))

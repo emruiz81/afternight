@@ -187,9 +187,10 @@ _RSYNC_EXCLUDE = re.compile(r'--exclude=(?:"(?P<quoted>[^"]*)"|(?P<bare>\S+))')
 # the unquoted here-document that escapes AppRun's own variables.
 _SHELL_COPY = re.compile(r'^\s*cp\s+(?P<source>"[^"]+"|\S+)\s+(?P<destination>"[^"]+"|\S+)\s*$')
 _APPRUN_EXEC = re.compile(r'^\s*exec\s+"\\?\$HERE/(?P<path>[^"]+)"')
-# A variable whose whole value is one quoted word; a command substitution is left unexpanded.
-_WHOLE_SHELL_ASSIGNMENT = re.compile(r'^\s*(?P<name>[A-Za-z_][A-Za-z0-9_]*)="(?P<value>[^"$]*(?:\$\{?[A-Za-z_]'
-                                     r'[A-Za-z0-9_]*\}?[^"$]*)*)"\s*$')
+# A variable whose whole value is one quoted word; a command substitution is left unexpanded. A dollar is read with the
+# first letter of the name it starts, and the rest of the name as any other character, so a value is read one way alone.
+_WHOLE_SHELL_ASSIGNMENT = re.compile(r'^\s*(?P<name>[A-Za-z_][A-Za-z0-9_]*)='
+                                     r'"(?P<value>(?:[^"$]|\$\{?[A-Za-z_])*)"\s*$')
 
 # A file the instrumentation module writes at the runnable tree's root, and what the qualification project installs.
 _RECORD_PATH = re.compile(r'"\$\{AN_RUNNABLE_DIRECTORY\}/(?P<name>[^"/]+)"')
