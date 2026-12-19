@@ -185,7 +185,7 @@ constexpr const char* kHandlerFileName = "crashpad_handler";
     return ::access(path.c_str(), X_OK) == 0;
 }
 
-/// The handler beside the application, or the one vcpkg installs in the repository three directories above
+/// The handler beside the application, or the one the vcpkg manifest installs in the repository three directories above
 /// it, which is where a development build finds one before the deploy step copies it - when it can be executed.
 [[nodiscard]] std::filesystem::path resolveHandlerPath(const std::filesystem::path& applicationDirectory)
 {
@@ -202,7 +202,7 @@ constexpr const char* kHandlerFileName = "crashpad_handler";
     }
 
     const auto vcpkgHandler =
-        repositoryRoot / "vcpkg" / "installed" / "x64-linux" / "tools" / "crashpad" / kHandlerFileName;
+        repositoryRoot / "vcpkg_installed" / "x64-linux" / "tools" / "crashpad" / kHandlerFileName;
     if (std::filesystem::exists(vcpkgHandler) && isExecutable(vcpkgHandler))
     {
         return vcpkgHandler;
