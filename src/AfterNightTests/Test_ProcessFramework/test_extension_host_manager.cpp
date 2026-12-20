@@ -5314,6 +5314,11 @@ TEST(ExtensionHostManagerTest, StandalonePreviewDemoCooperativelyCancelsSlowPrev
     if (!provisionBundledRuntimePackageIntoEnvironment(runtime_root, env_root, "numpy"))
         GTEST_SKIP() << "numpy not available in bundled runtime";
 
+    // The preview runs ten times as long as the test waits before it cancels, so only the cancel ends it in time.
+    // That wait is stretched for an instrumented host, and the preview with it: of a fixed length, it ended before the
+    // stretched wait did on a fast runner, leaving nothing to cancel.
+    constexpr int kWaitBeforeCancelMs = 400 * kIpcTimingMultiplier;
+    const std::string preview_steps = std::to_string(kWaitBeforeCancelMs);
     std::filesystem::create_directories(package_root);
     writeTextFile(
         package_root / "standalone_cancel_preview_ext.py",
@@ -5329,14 +5334,16 @@ TEST(ExtensionHostManagerTest, StandalonePreviewDemoCooperativelyCancelsSlowPrev
         "        return self._cached\n\n"
         "    def execute_preview(self, target, src_image, preview_image, params, progress, masks=None, weights=None):\n"
         "        cached = self._cached_source(src_image)\n"
-        "        for _ in range(200):\n"
-        "            if progress.is_cancelled():\n"
-        "                return\n"
-        "            time.sleep(0.01)\n"
-        "        preview_image.copy_from(cached)\n\n"
-        "    def execute(self, target, src_image, dst_image, params, progress, masks=None, weights=None, "
-        "output_masks=None):\n"
-        "        dst_image.copy_from(self._cached_source(src_image))\n");
+        "        for _ in range(" +
+            preview_steps +
+            "):\n"
+            "            if progress.is_cancelled():\n"
+            "                return\n"
+            "            time.sleep(0.01)\n"
+            "        preview_image.copy_from(cached)\n\n"
+            "    def execute(self, target, src_image, dst_image, params, progress, masks=None, weights=None, "
+            "output_masks=None):\n"
+            "        dst_image.copy_from(self._cached_source(src_image))\n");
 
     an::ui::extensions::ExtensionHostManager manager;
     an::ui::extensions::ExtensionHostLaunchRequest request;
@@ -5397,7 +5404,7 @@ TEST(ExtensionHostManagerTest, StandalonePreviewDemoCooperativelyCancelsSlowPrev
         << error;
     ASSERT_FALSE(preview_request_id.empty());
 
-    ASSERT_TRUE(pumpUntilStateChanges(manager, &running_session, 400 * kIpcTimingMultiplier, &error)) << error;
+    ASSERT_TRUE(pumpUntilStateChanges(manager, &running_session, kWaitBeforeCancelMs, &error)) << error;
     ASSERT_TRUE(manager.sendCancelRequest(&running_session, nullptr, &error)) << error;
 
     ASSERT_TRUE(pumpUntilRequestCompletes(manager, &running_session, 4000 * kIpcTimingMultiplier, &error)) << error;
