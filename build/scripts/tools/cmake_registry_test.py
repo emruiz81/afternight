@@ -1273,10 +1273,12 @@ class PackagingTests(RegistryCase):
 
 class CiPresetsTests(unittest.TestCase):
     """What continuous integration runs: a tree of each toolchain as its Release preset, with the release-only triplet
-    and a compiler cache in front of the compiler; its suites, checks and tools' tests; and a workflow of them."""
+    and, in front of the shipping trees' compilers, a compiler cache; its suites, checks and tools' tests; and a
+    workflow of them."""
 
     TREES = {'ci-windows': ('clang-cl-release', 'x64-windows-release', 'sccache'),
-             'ci-msvc': ('msvc-release', 'x64-windows-release', 'sccache'),
+             # Built once a week, when a cache would be older than most of what changed since: it keeps none.
+             'ci-msvc': ('msvc-release', 'x64-windows-release', None),
              'ci-linux': ('linux-release', 'x64-linux-release', 'ccache')}
     # The suites each tree's preset runs: every one of the shipping trees', and the engine's alone of the Microsoft
     # compiler's, the optional toolchain CI keeps buildable.
@@ -1289,14 +1291,14 @@ class CiPresetsTests(unittest.TestCase):
         self.test = {preset['name']: preset for preset in document['testPresets']}
         self.workflow = {preset['name']: preset for preset in document['workflowPresets']}
 
-    def test_each_tree_is_its_release_preset_with_the_release_only_triplet_and_a_compiler_cache(self):
+    def test_each_tree_is_its_release_preset_with_the_release_only_triplet_and_its_compiler_cache(self):
         for name, (base, triplet, launcher) in self.TREES.items():
             preset = self.configure[name]
             self.assertEqual(preset['inherits'], base, name)
             variables = preset['cacheVariables']
             self.assertEqual(variables['AN_VCPKG_TRIPLET'], triplet, name)
-            self.assertEqual(variables['CMAKE_C_COMPILER_LAUNCHER'], launcher, name)
-            self.assertEqual(variables['CMAKE_CXX_COMPILER_LAUNCHER'], launcher, name)
+            self.assertEqual(variables.get('CMAKE_C_COMPILER_LAUNCHER'), launcher, name)
+            self.assertEqual(variables.get('CMAKE_CXX_COMPILER_LAUNCHER'), launcher, name)
 
     def test_a_tree_s_compiler_cache_is_optional_elsewhere_through_the_environment(self):
         variables = self.configure['base']['cacheVariables']

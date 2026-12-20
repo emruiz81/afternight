@@ -6,7 +6,8 @@ Windows and Linux commands, and the campaigns.
 ## Where work lands
 
 - `main` is the development line, and work is tracked as GitHub issues. A pull request to `main` runs
-  `.github/workflows/ci.yml`; the build, test and sanitizer workflows there run on demand.
+  `.github/workflows/ci.yml`; the build, test and sanitizer workflows there run on demand, and the Microsoft
+  compiler's build once a week besides.
 - Validation runs locally. An agent runs the checks and suites the Windows host can run; when Linux
   evidence is required, the maintainer runs the Linux commands below on the Linux machine and supplies the
   result.

@@ -231,18 +231,20 @@ A sweep leaves suites out with CTest's own `-E <regex>`.
   `format.changed`, labelled `format` and in no preset, since it reads the change rather than the tree:
   `ctest --test-dir build/cmake/<preset> -L format`.
 - **Continuous integration runs the presets.** The hosted workflows build, test, check and package through presets of
-  their own: `ci-windows`, `ci-linux` and `ci-msvc` are `clang-cl-release`, `linux-release` and `msvc-release` with the
-  release-only vcpkg triplet (`x64-windows-release`, `x64-linux-release`) and a compiler cache in front of the compiler -
-  sccache on Windows, ccache on Linux, each in a directory the workflow keeps in the Actions cache per preset, which
-  the objects' embedded debug information (`/Z7`) lets it serve. Their test presets run the suites two at a time, as
-  a runner's four processors and the suites' own thread pools allow, with a JUnit report beside the tree, and the
-  checks and the tools' tests; the workflow presets of the same names chain them, and the workflows run their steps
-  one at a time, so a dispatch can leave suites out (`ctest -E`). `ci-msvc` builds the Microsoft compiler's whole tree
-  and runs the engine's suites beside every Windows build, so the optional toolchain cannot rot. The dependencies come
-  from `bootstrap.py` alone - its `--vcpkg --raw` with the release-only triplet, `--qt`, `--python` and, on Linux,
-  `--system` - each tree cached under a key of what installs it, and `bootstrap.py --tools` checks the toolchain before
-  a build. Locally a compiler cache is optional: `AFTERNIGHT_COMPILER_LAUNCHER` in the environment names one for every
-  preset.
+  their own: `ci-windows`, `ci-linux` and `ci-msvc` are `clang-cl-release`, `linux-release` and `msvc-release` with
+  the release-only vcpkg triplet (`x64-windows-release`, `x64-linux-release`) and, for the two that ship, a compiler
+  cache in front of the compiler - sccache on Windows, ccache on Linux, each in a directory the workflow keeps in the
+  Actions cache, which the objects' embedded debug information (`/Z7`) lets it serve. Their test presets run the
+  suites two at a time, as a runner's four processors and the suites' own thread pools allow, with a JUnit report
+  beside the tree, and the checks and the tools' tests; the workflow presets of the same names chain them, and the
+  workflows run their steps one at a time, so a dispatch can leave suites out (`ctest -E`). `ci-msvc` builds the
+  Microsoft compiler's whole tree and runs the engine's suites in a workflow of its own, `build-windows-msvc.yml`,
+  once a week on `main` and on request: nothing that ships comes from it, so a change only that compiler refuses may
+  wait a week to be found, and it keeps no compiler cache, whose 1.4 GB a run the repository's 10 GB of caches have no
+  room for. The dependencies come from `bootstrap.py` alone - its `--vcpkg --raw` with the release-only triplet,
+  `--qt`, `--python` and, on Linux, `--system` - each tree cached under a key of what installs it, and
+  `bootstrap.py --tools` checks the toolchain before a build. Locally a compiler cache is optional:
+  `AFTERNIGHT_COMPILER_LAUNCHER` in the environment names one for every preset.
 
 ## What the build graph is held to
 

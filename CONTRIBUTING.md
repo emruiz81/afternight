@@ -79,8 +79,8 @@ ran, with the counts - the suites and how many cases passed - and what you could
 A pull request to `main` runs the continuous integration workflow: the format and licence-header checks, and the Linux
 build and tests. The Windows build runs on pushes to `main`, on releases, and on pull requests that change the build
 or carry the `ci:windows` label; the label is read when a run starts, so a label added to an open pull request takes
-effect at its next push. A pull request that changes only documentation builds nothing, and `CI Complete` reports
-on every pull request.
+effect at its next push. Windows builds with clang-cl there; the Microsoft compiler's build runs once a week on `main`.
+A pull request that changes only documentation builds nothing, and `CI Complete` reports on every pull request.
 
 ## Pull requests
 

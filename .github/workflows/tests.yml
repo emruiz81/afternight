@@ -9,7 +9,7 @@ on:
         default: true
         type: boolean
       run_windows:
-        description: 'Run Windows tests (MSVC)'
+        description: 'Run Windows tests (clang-cl)'
         required: false
         default: true
         type: boolean
