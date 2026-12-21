@@ -13,6 +13,7 @@
 #include "processes/ImageIntegration/model/CalibrationMatcher.h"
 #include "processes/ImageIntegration/model/FrameId.h"
 
+#include <algorithm>
 #include <iostream>
 #include <limits>
 #include <vector>
@@ -71,23 +72,6 @@ void expectWithinBudget(qint64 elapsedMs, qint64 releaseBudgetMs)
     return timer.nsecsElapsed();
 }
 
-[[nodiscard]] qint64 measureBestGroupingBatchNsecs(const GroupingEngine& engine, const std::vector<FrameInfo>& frames,
-                                                   FrameType type, const GroupingOptions& options, int sampleCount,
-                                                   int repeatCount, size_t& sink)
-{
-    qint64 best = std::numeric_limits<qint64>::max();
-
-    for (int i = 0; i < sampleCount; ++i)
-    {
-        const qint64 elapsed = measureGroupingBatchNsecs(engine, frames, type, options, repeatCount, sink);
-        if (elapsed < best)
-        {
-            best = elapsed;
-        }
-    }
-
-    return best;
-}
 } // namespace
 
 // Helper to create dummy frames
@@ -543,10 +527,11 @@ TEST_F(BenchmarkTest, GroupingEngine_LinearScaling)
     constexpr int kScaleFactor = 10;
     constexpr int kScaledFrameCount = kBaselineFrameCount * kScaleFactor;
     constexpr int kBaselineRepeats = 5;
-    constexpr int kScaledSamples = 3;
+    constexpr int kRounds = 5;
 
-    // Measure a batched baseline so one tiny timing sample does not dominate
-    // the ratio when the full test suite is under variable machine load.
+    // A round times a batch of the baseline and then the scaled set, and each keeps its best round, so other work on
+    // the host reaches both alike. Timed apart, a quiet moment could hold every baseline and a busy one every scaled
+    // sample: four suites at once read a ratio of 52 where the grouping scales by 12.7.
     auto baselineFrames = createBenchmarkFrames(kBaselineFrameCount, FrameType::Light);
     auto scaledFrames = createBenchmarkFrames(kScaledFrameCount, FrameType::Light);
     GroupingOptions options;
@@ -558,10 +543,16 @@ TEST_F(BenchmarkTest, GroupingEngine_LinearScaling)
     sink += static_cast<size_t>(engine.groupFrames(baselineFrames, FrameType::Light, options).size());
     sink += static_cast<size_t>(engine.groupFrames(scaledFrames, FrameType::Light, options).size());
 
-    const qint64 baselineBatchNs =
-        measureGroupingBatchNsecs(engine, baselineFrames, FrameType::Light, options, kBaselineRepeats, sink);
-    const qint64 scaledBestNs =
-        measureBestGroupingBatchNsecs(engine, scaledFrames, FrameType::Light, options, kScaledSamples, 1, sink);
+    qint64 baselineBatchNs = std::numeric_limits<qint64>::max();
+    qint64 scaledBestNs = std::numeric_limits<qint64>::max();
+    for (int round = 0; round < kRounds; ++round)
+    {
+        baselineBatchNs =
+            (std::min)(baselineBatchNs, measureGroupingBatchNsecs(engine, baselineFrames, FrameType::Light, options,
+                                                                  kBaselineRepeats, sink));
+        scaledBestNs = (std::min)(scaledBestNs,
+                                  measureGroupingBatchNsecs(engine, scaledFrames, FrameType::Light, options, 1, sink));
+    }
 
     EXPECT_GT(sink, 0u);
     EXPECT_GT(baselineBatchNs, 0);
@@ -573,9 +564,9 @@ TEST_F(BenchmarkTest, GroupingEngine_LinearScaling)
     const double ratio = baselineAverageNs > 0.0 ? static_cast<double>(scaledBestNs) / baselineAverageNs : 0.0;
     const double maxAllowedRatio = static_cast<double>(kScaleFactor) * 2.0;
 
-    std::cout << "[ PERF     ] " << kBaselineFrameCount << " frames average: " << baselineAverageMs << " ms, "
-              << kScaledFrameCount << " frames best of " << kScaledSamples << ": " << scaledBestMs << " ms"
-              << std::endl;
+    std::cout << "[ PERF     ] " << kBaselineFrameCount << " frames, best of " << kRounds
+              << " rounds: " << baselineAverageMs << " ms each; " << kScaledFrameCount << " frames, best of " << kRounds
+              << ": " << scaledBestMs << " ms" << std::endl;
     std::cout << "[ PERF     ] Scaling ratio: " << ratio << "x" << std::endl;
 
     EXPECT_LE(ratio, maxAllowedRatio) << "Grouping should scale roughly linearly";

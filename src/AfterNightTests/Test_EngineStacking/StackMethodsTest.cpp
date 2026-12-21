@@ -453,13 +453,9 @@ struct OwnedTargets
         std::vector<double> read;
         if (outputType == an::SampleType::Float32)
         {
-            read.resize(image.size() / sizeof(float));
-            for (std::size_t index = 0u; index < read.size(); ++index)
-            {
-                float value = 0.0f;
-                std::memcpy(&value, image.data() + index * sizeof(float), sizeof(float));
-                read[index] = static_cast<double>(value);
-            }
+            std::vector<float> samples(image.size() / sizeof(float));
+            std::memcpy(samples.data(), image.data(), samples.size() * sizeof(float));
+            read.assign(samples.begin(), samples.end());
         }
         else
         {

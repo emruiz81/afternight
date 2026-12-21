@@ -9,6 +9,7 @@
 #include <algorithm>
 #include <cctype>
 #include <cstddef>
+#include <cstring>
 #include <stdexcept>
 #include <string>
 #include <vector>
@@ -147,7 +148,11 @@ std::wstring utf8ToWide(const std::string_view text)
     return result;
 #else
     const std::string converted = convertEncoding("UTF-8", "WCHAR_T", text.data(), text.size());
-    return std::wstring(reinterpret_cast<const wchar_t*>(converted.data()), converted.size() / sizeof(wchar_t));
+    // The converter hands back bytes, stored as characters: they are copied into wide characters, never read through a
+    // wide pointer into storage that holds none.
+    std::wstring result(converted.size() / sizeof(wchar_t), L'\0');
+    std::memcpy(result.data(), converted.data(), result.size() * sizeof(wchar_t));
+    return result;
 #endif
 }
 
