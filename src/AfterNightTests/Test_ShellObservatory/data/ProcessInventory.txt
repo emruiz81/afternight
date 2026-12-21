@@ -67,7 +67,6 @@ transforms.actionGeneralized_Hyperbolic_Transformation | Generalized Hyperbolic 
 transforms.actionCurves_Transformation | Curves Transformation | Curves Transformation | transforms | single image | actionCurves_Transformation | 100 | - | - | processes/stretching/curves-transformation.html
 star_object.actionStarnet | Starnet++ | Starnet++ | star_object | single image | actionStarnet | 100 | - | starless, star mask | processes/star-operations/starnet.html
 multi_image_stacking.actionStarmask_Recombination | Starmask Recombination | Starmask Recombination | multi_image_stacking | top level | actionStarmask_Recombination | 100 | - | - | processes/star-operations/starmask-recombination.html
-multi_image_stacking.actionProfiled_Starmask_Recombination | Profiled Starmask Recombination | Profiled Starmask Recombination | multi_image_stacking | top level | actionProfiled_Starmask_Recombination | 100 | - | - | processes/star-operations/profiled-starmask-recomb.html
 star_object.actionStar_Reduction | Star Reduction | Star Reduction | star_object | single image | actionStar_Reduction | 100 | - | - | processes/star-operations/star-reduction.html
 color.actionSCNR | SCNR Filter | SCNR | color | single image | actionSCNR | 100 | - | - | processes/color-calibration/scnr.html
 filters.actionMedian_Filter | Median Filter | Median Filter | filters | single image | actionMedian_Filter | 100 | - | - | processes/noise-reduction/median-filter.html
@@ -102,7 +101,6 @@ background_extraction.actionBackground_Extraction | Background Extraction | Back
 background_extraction.actionAuto_Gradient_Removal | Auto Gradient Removal | Auto Gradient Removal | background_extraction | single image | actionAuto_Gradient_Removal | 100 | exclusive access, still image | - | processes/background-extraction/auto-gradient-removal.html
 transforms.actionMultiscale_Linear_Transform | Multiscale Linear Transform | Multiscale Linear Transform | transforms | single image | actionMultiscale_Linear_Transform | 100 | - | - | processes/multiscale/multiscale-linear.html
 filters.actionMorphological_Transformation | Morphological Transformation | Morphological Transformation | filters | single image | actionMorphological_Transformation | 100 | - | - | processes/masking/morphological-transformation.html
-sharpening_enhancement.actionTighten_Edges | Tighten Edges | Tighten Edges | sharpening_enhancement | single image | actionTighten_Edges | 100 | - | - | processes/color-adjustment/tighten-edges.html
 filters.actionCosmetic_Correction_Filter | Cosmetic Correction Filter | Cosmetic Correction | filters | single image | actionCosmetic_Correction_Filter | 100 | - | - | processes/calibration/cosmetic-correction.html
 filters.actionBanding_Reduction_Filter | Banding Reduction Filter | Banding Reduction | filters | single image | actionBanding_Reduction_Filter | 100 | - | - | processes/noise-reduction/banding-reduction.html
 filters.actionBilateral_Filter | Bilateral Filter | Bilateral Filter | filters | single image | actionBilateral_Filter | 100 | - | - | processes/noise-reduction/bilateral-filter.html

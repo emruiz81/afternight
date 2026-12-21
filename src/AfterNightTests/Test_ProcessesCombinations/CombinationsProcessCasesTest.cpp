@@ -3,13 +3,13 @@
 
 /// @file
 /// What only one of the combination processes does: the image comparison's modes, split overlay, histograms and lens;
-/// the palette composer's grid built off the GUI thread; the profiled recombination's profile, shapes and mask; the
-/// NBRGB preview's display modes; the colour mapper's layers and colourized outputs; the channel composition's
-/// representations, missing components, sequences and linear match; the blend's filters, transfers, 32-bit addition,
-/// stop and its stretch of the target with no blend image; the LRGB combination's refusal of a grey target and a
-/// luminance of another representation; and a recombination's samples above one. Work a window does on a worker is told
-/// from work on the GUI thread by holding the writer of an image that work reads: the window goes on answering only
-/// when the work waits elsewhere.
+/// the palette composer's grid built off the GUI thread; the starmask recombination's blend, strength, profile, shapes
+/// and mask; the NBRGB preview's display modes; the colour mapper's layers and colourized outputs; the channel
+/// composition's representations, missing components, sequences and linear match; the blend's filters, transfers,
+/// 32-bit addition, stop and its stretch of the target with no blend image; the LRGB combination's refusal of a grey
+/// target and a luminance of another representation; and a recombination's samples above one. Work a window does on a
+/// worker is told from work on the GUI thread by holding the writer of an image that work reads: the window goes on
+/// answering only when the work waits elsewhere.
 
 #include "Test_ProcessesCombinations/CombinationsTestSupport.h"
 #include "Test_ControlsViewer/EditHoldingTheWriter.h"
@@ -25,7 +25,7 @@
 #include "processes/NarrowbandPaletteComposerPreviewGridWidget.h"
 #include "processes/NarrowbandPaletteComposerProcess.h"
 #include "processes/PointwiseProcessUtils.h"
-#include "processes/ProfiledStarmaskRecombinationProcess.h"
+#include "processes/StarmaskRecombinationProcess.h"
 #include "widgets/HistogramWidget.h"
 #include "widgets/ImageViewWidget.h"
 #include "widgets/SplitComparisonDisplayModule.h"
@@ -363,11 +363,12 @@ assetWithObjectCard(const an::consumer::EngineSession& session, std::uint32_t wi
     return false;
 }
 
-/// Applies a profiled recombination over a starless image and stars, with a profile loaded from a path, or none.
+/// Applies a recombination over a starless image and stars through a mask painted from a profile loaded from a path,
+/// or with none.
 [[nodiscard]] std::optional<fixtures::FixtureSamples>
 recombineWithProfile(ProcessTestContext& context, const QString& profilePath, std::size_t expectedStars)
 {
-    const CombinationsProcess& under = processNamed("ProfiledStarmaskRecombination");
+    const CombinationsProcess& under = processNamed("StarmaskRecombination");
     Targets targets = openScene(context, under);
     EXPECT_NE(targets.target, nullptr);
     if (targets.target == nullptr)
@@ -375,15 +376,15 @@ recombineWithProfile(ProcessTestContext& context, const QString& profilePath, st
         return std::nullopt;
     }
     WindowHandle window = under.open(nullptr);
-    auto* profiled = dynamic_cast<ProfiledStarmaskRecombinationProcess*>(window.get());
-    EXPECT_NE(profiled, nullptr);
+    auto* recombination = dynamic_cast<StarmaskRecombinationProcess*>(window.get());
+    EXPECT_NE(recombination, nullptr);
     under.configure(*window, targets, "-");
     setDouble(*window, "softenEdgesValue", 0.0);
     if (!profilePath.isEmpty())
     {
-        profiled->loadProfile(profilePath);
-        EXPECT_TRUE(pumpUntil([profiled]() { return !profiled->isProfileLoading(); }));
-        EXPECT_EQ(profiled->profileStarCount(), expectedStars);
+        recombination->loadProfile(profilePath);
+        EXPECT_TRUE(pumpUntil([recombination]() { return !recombination->isProfileLoading(); }));
+        EXPECT_EQ(recombination->profileStarCount(), expectedStars);
     }
     std::optional<fixtures::FixtureSamples> result = applyAndRead(context, under, *window, targets);
     EXPECT_EQ(context.errorCount(), 0) << context.errorTexts.join(QStringLiteral("; ")).toStdString();
@@ -1279,13 +1280,13 @@ TEST_F(CombinationsProcessCase, NarrowbandPaletteSpinnerStopsWhenTheGridOnItsWay
     dropTargets(context(), targets);
 }
 
-// ---- The profiled starmask recombination.
+// ---- The starmask recombination's profile mask.
 
 // A profile is read on the thread pool and its stars counted once it lands; a file that is no profile is refused
 // with a message and leaves no stars; without a profile the stars are put back unmasked.
-TEST_F(CombinationsProcessCase, ProfiledRecombinationLoadsAProfileOffTheGuiThread)
+TEST_F(CombinationsProcessCase, RecombinationLoadsAProfileOffTheGuiThread)
 {
-    const CombinationsProcess& under = processNamed("ProfiledStarmaskRecombination");
+    const CombinationsProcess& under = processNamed("StarmaskRecombination");
     QTemporaryDir directory;
     ASSERT_TRUE(directory.isValid());
     const QString path = writeProfile(session(), directory, {{10.0, 12.0}, {30.0, 20.0}}, 1.5);
@@ -1293,20 +1294,20 @@ TEST_F(CombinationsProcessCase, ProfiledRecombinationLoadsAProfileOffTheGuiThrea
     Targets targets = openScene(context(), under);
     ASSERT_NE(targets.target, nullptr);
     WindowHandle window = under.open(nullptr);
-    auto* profiled = dynamic_cast<ProfiledStarmaskRecombinationProcess*>(window.get());
-    ASSERT_NE(profiled, nullptr);
+    auto* recombination = dynamic_cast<StarmaskRecombinationProcess*>(window.get());
+    ASSERT_NE(recombination, nullptr);
     under.configure(*window, targets, "-");
-    EXPECT_EQ(profiled->profileStarCount(), 0u);
+    EXPECT_EQ(recombination->profileStarCount(), 0u);
 
-    profiled->loadProfile(path);
-    EXPECT_TRUE(profiled->isProfileLoading());
-    ASSERT_TRUE(pumpUntil([profiled]() { return !profiled->isProfileLoading(); }));
-    EXPECT_EQ(profiled->profileStarCount(), 2u);
+    recombination->loadProfile(path);
+    EXPECT_TRUE(recombination->isProfileLoading());
+    ASSERT_TRUE(pumpUntil([recombination]() { return !recombination->isProfileLoading(); }));
+    EXPECT_EQ(recombination->profileStarCount(), 2u);
     EXPECT_EQ(widgetOf<QLineEdit>(*window, "filteredStarsTxt")->text(), QStringLiteral("2"));
 
-    profiled->loadProfile(directory.filePath(QStringLiteral("missing.anstars")));
-    ASSERT_TRUE(pumpUntil([profiled]() { return !profiled->isProfileLoading(); }));
-    EXPECT_EQ(profiled->profileStarCount(), 0u);
+    recombination->loadProfile(directory.filePath(QStringLiteral("missing.anstars")));
+    ASSERT_TRUE(pumpUntil([recombination]() { return !recombination->isProfileLoading(); }));
+    EXPECT_EQ(recombination->profileStarCount(), 0u);
     EXPECT_EQ(context().errorCount(), 1) << "the window says the file could not be read";
     window.reset();
     dropTargets(context(), targets);
@@ -1314,9 +1315,9 @@ TEST_F(CombinationsProcessCase, ProfiledRecombinationLoadsAProfileOffTheGuiThrea
 
 // A profile load on its way when the window closes reads nothing the window freed: the worker holds what it shares
 // with the window until it is done.
-TEST_F(CombinationsProcessCase, ProfiledRecombinationClosedWhileItsProfileLoadsLeavesItsWorkerNothingFreed)
+TEST_F(CombinationsProcessCase, RecombinationClosedWhileItsProfileLoadsLeavesItsWorkerNothingFreed)
 {
-    const CombinationsProcess& under = processNamed("ProfiledStarmaskRecombination");
+    const CombinationsProcess& under = processNamed("StarmaskRecombination");
     QTemporaryDir directory;
     ASSERT_TRUE(directory.isValid());
     const QString path = writeProfile(session(), directory, {{10.0, 12.0}}, 1.5);
@@ -1324,20 +1325,20 @@ TEST_F(CombinationsProcessCase, ProfiledRecombinationClosedWhileItsProfileLoadsL
     Targets targets = openScene(context(), under);
     ASSERT_NE(targets.target, nullptr);
     WindowHandle window = under.open(nullptr);
-    auto* profiled = dynamic_cast<ProfiledStarmaskRecombinationProcess*>(window.get());
-    ASSERT_NE(profiled, nullptr);
+    auto* recombination = dynamic_cast<StarmaskRecombinationProcess*>(window.get());
+    ASSERT_NE(recombination, nullptr);
     under.configure(*window, targets, "-");
     ASSERT_TRUE(settleWindow(under, *window));
     std::weak_ptr<const void> load;
     {
         // The pool is full, so the load's worker starts only once the window has gone - as a close does.
         PoolHeld pool;
-        profiled->loadProfile(path);
-        ASSERT_TRUE(profiled->isProfileLoading());
-        load = profiled->profileLoadHandle();
+        recombination->loadProfile(path);
+        ASSERT_TRUE(recombination->isProfileLoading());
+        load = recombination->profileLoadHandle();
         ASSERT_FALSE(load.expired());
         delete window.release();
-        profiled = nullptr;
+        recombination = nullptr;
         EXPECT_FALSE(load.expired()) << "the window freed what its worker on its way reads";
         pool.letGo();
     }
@@ -1350,9 +1351,9 @@ TEST_F(CombinationsProcessCase, ProfiledRecombinationClosedWhileItsProfileLoadsL
 // The mask is painted from the profile's stars: where a star is the stars are put back, far from every star the
 // starless image stays as it is; without a profile the sum is unmasked everywhere; inverted, the mask is the other way
 // round.
-TEST_F(CombinationsProcessCase, ProfiledRecombinationPutsBackTheStarsOfTheProfile)
+TEST_F(CombinationsProcessCase, RecombinationPutsBackTheStarsOfTheProfile)
 {
-    const CombinationsProcess& under = processNamed("ProfiledStarmaskRecombination");
+    const CombinationsProcess& under = processNamed("StarmaskRecombination");
     const std::optional<fixtures::FixtureSamples> scene = sceneSamples(under.scene);
     ASSERT_TRUE(scene.has_value());
     QTemporaryDir directory;
@@ -1381,9 +1382,9 @@ TEST_F(CombinationsProcessCase, ProfiledRecombinationPutsBackTheStarsOfTheProfil
 }
 
 // The shape selector decides the mask's controls: binary areas soften, shaped areas grow by a percentage and pixels.
-TEST_F(CombinationsProcessCase, ProfiledRecombinationShapesFollowTheSelector)
+TEST_F(CombinationsProcessCase, RecombinationProfileShapesFollowTheSelector)
 {
-    const CombinationsProcess& under = processNamed("ProfiledStarmaskRecombination");
+    const CombinationsProcess& under = processNamed("StarmaskRecombination");
     QTemporaryDir directory;
     ASSERT_TRUE(directory.isValid());
     const QString path = writeProfile(session(), directory, {{5.0, 5.0}}, 1.5);
@@ -1391,15 +1392,15 @@ TEST_F(CombinationsProcessCase, ProfiledRecombinationShapesFollowTheSelector)
     Targets targets = openScene(context(), under);
     ASSERT_NE(targets.target, nullptr);
     WindowHandle window = under.open(nullptr);
-    auto* profiled = dynamic_cast<ProfiledStarmaskRecombinationProcess*>(window.get());
-    ASSERT_NE(profiled, nullptr);
+    auto* recombination = dynamic_cast<StarmaskRecombinationProcess*>(window.get());
+    ASSERT_NE(recombination, nullptr);
     under.configure(*window, targets, "-");
     auto* soften = widgetOf<QDoubleSpinBox>(*window, "softenEdgesValue");
     ASSERT_NE(soften, nullptr);
     EXPECT_FALSE(soften->isEnabled()) << "the mask's controls wait for a profile";
-    profiled->loadProfile(path);
-    ASSERT_TRUE(pumpUntil([profiled]() { return !profiled->isProfileLoading(); }));
-    ASSERT_EQ(profiled->profileStarCount(), 1u);
+    recombination->loadProfile(path);
+    ASSERT_TRUE(pumpUntil([recombination]() { return !recombination->isProfileLoading(); }));
+    ASSERT_EQ(recombination->profileStarCount(), 1u);
     auto* percent = widgetOf<QDoubleSpinBox>(*window, "percentPixelIncreaseValue");
     auto* pixels = widgetOf<QSpinBox>(*window, "pixelIncreaseValue");
     ASSERT_TRUE(soften != nullptr && percent != nullptr && pixels != nullptr);
@@ -1412,12 +1413,139 @@ TEST_F(CombinationsProcessCase, ProfiledRecombinationShapesFollowTheSelector)
         EXPECT_FALSE(soften->isEnabled()) << shape;
         EXPECT_TRUE(percent->isEnabled()) << shape;
         EXPECT_TRUE(pixels->isEnabled()) << shape;
-        EXPECT_TRUE(an::ui::processes::profiled_recombination_detail::starMaskShapeFromLabel(QString::fromLatin1(shape))
+        EXPECT_TRUE(an::ui::processes::starmask_recombination_detail::starMaskShapeFromLabel(QString::fromLatin1(shape))
                         .has_value());
     }
     EXPECT_FALSE(
-        an::ui::processes::profiled_recombination_detail::starMaskShapeFromLabel(QStringLiteral("Binary Areas"))
+        an::ui::processes::starmask_recombination_detail::starMaskShapeFromLabel(QStringLiteral("Binary Areas"))
             .has_value());
+    window.reset();
+    dropTargets(context(), targets);
+}
+
+// ---- The starmask recombination's blend, strength and profile.
+
+// A screen puts back the star layer an unscreen took out of an image - `(image - starless) / (1 - starless)`, the
+// layer StarNet writes - so the recombination is the image again; an addition of the same layer is not.
+TEST_F(CombinationsProcessCase, RecombinationScreensBackTheStarLayerAnUnscreenTookOut)
+{
+    static constexpr std::uint32_t kWidth = 16u;
+    static constexpr std::uint32_t kHeight = 12u;
+    const auto background = [](std::uint32_t x, std::uint32_t y, std::uint32_t c) {
+        return static_cast<float>(0.15 + 0.02 * x + 0.01 * y + 0.05 * c);
+    };
+    // The image: the background with a star over it, never darker than the background.
+    const auto image = [background](std::uint32_t x, std::uint32_t y, std::uint32_t c) {
+        const double dx = static_cast<double>(x) - 8.0;
+        const double dy = static_cast<double>(y) - 6.0;
+        const double star = 0.6 * std::exp(-(dx * dx + dy * dy) / 6.0);
+        const double base = static_cast<double>(background(x, y, c));
+        return static_cast<float>(base + (1.0 - base) * star);
+    };
+    const auto layer = [background, image](std::uint32_t x, std::uint32_t y, std::uint32_t c) {
+        const double base = static_cast<double>(background(x, y, c));
+        return static_cast<float>((static_cast<double>(image(x, y, c)) - base) / (1.0 - base));
+    };
+    const CombinationsProcess& under = processNamed("StarmaskRecombination");
+    for (const char* mode : {"screen", "-"})
+    {
+        SCOPED_TRACE(mode);
+        std::optional<an::consumer::ImageAsset> starless =
+            an::tests::viewer::makeAsset<float>(session(), kWidth, kHeight, Channels::Rgb, background);
+        std::optional<an::consumer::ImageAsset> stars =
+            an::tests::viewer::makeAsset<float>(session(), kWidth, kHeight, Channels::Rgb, layer);
+        ASSERT_TRUE(starless.has_value() && stars.has_value());
+        Targets targets;
+        targets.target = assetView(std::move(*stars), "stars");
+        context().addViewControl(targets.target.get());
+        SideView side{.name = "starless", .view = assetView(std::move(*starless), "starless")};
+        context().addViewControl(side.view.get());
+        targets.sides.push_back(std::move(side));
+        WindowHandle window = under.open(nullptr);
+        under.configure(*window, targets, mode);
+        const std::optional<fixtures::FixtureSamples> result = applyAndRead(context(), under, *window, targets);
+        ASSERT_TRUE(result.has_value());
+        double worst = 0.0;
+        for (std::uint32_t c = 0u; c < 3u; ++c)
+        {
+            for (std::uint32_t y = 0u; y < kHeight; ++y)
+            {
+                for (std::uint32_t x = 0u; x < kWidth; ++x)
+                {
+                    worst = (std::max)(worst, std::abs(result->value(x, y, c) - static_cast<double>(image(x, y, c))));
+                }
+            }
+        }
+        if (std::string_view(mode) == "screen")
+        {
+            EXPECT_LE(worst, 1.0e-6) << "the screen gives the image back";
+        }
+        else
+        {
+            EXPECT_GT(worst, 0.05) << "an addition of an unscreened layer does not";
+        }
+        window.reset();
+        dropTargets(context(), targets);
+    }
+}
+
+// At a strength of zero no star is put back: the result is the starless image.
+TEST_F(CombinationsProcessCase, RecombinationAtStrengthZeroIsTheStarlessImage)
+{
+    const CombinationsProcess& under = processNamed("StarmaskRecombination");
+    const std::optional<fixtures::FixtureSamples> starless = sceneSamples(std::string(under.scene) + "-starless");
+    ASSERT_TRUE(starless.has_value());
+    Targets targets = openScene(context(), under);
+    ASSERT_NE(targets.target, nullptr);
+    WindowHandle window = under.open(nullptr);
+    under.configure(*window, targets, "strength-0");
+    const std::optional<fixtures::FixtureSamples> result = applyAndRead(context(), under, *window, targets);
+    ASSERT_TRUE(result.has_value());
+    ASSERT_EQ(result->width(), starless->width());
+    double worst = 0.0;
+    for (std::uint32_t c = 0u; c < starless->channelCount(); ++c)
+    {
+        for (std::uint32_t y = 0u; y < starless->height(); ++y)
+        {
+            for (std::uint32_t x = 0u; x < starless->width(); ++x)
+            {
+                worst = (std::max)(worst, std::abs(result->value(x, y, c) - starless->value(x, y, c)));
+            }
+        }
+    }
+    EXPECT_EQ(worst, 0.0);
+    window.reset();
+    dropTargets(context(), targets);
+}
+
+// A path typed into the profile's field is read when the field is left, not at every keystroke: no partial path is
+// read and refused on the way.
+TEST_F(CombinationsProcessCase, RecombinationReadsATypedProfileWhenTheFieldIsLeft)
+{
+    const CombinationsProcess& under = processNamed("StarmaskRecombination");
+    QTemporaryDir directory;
+    ASSERT_TRUE(directory.isValid());
+    const QString path = writeProfile(session(), directory, {{10.0, 12.0}, {30.0, 20.0}}, 1.5);
+    ASSERT_FALSE(path.isEmpty());
+    Targets targets = openScene(context(), under);
+    ASSERT_NE(targets.target, nullptr);
+    WindowHandle window = under.open(nullptr);
+    under.configure(*window, targets, "-");
+    setCurrentText(*window, "maskSource", QStringLiteral("Star Profile"));
+    auto* field = widgetOf<QLineEdit>(*window, "starsProfile");
+    auto* count = widgetOf<QLineEdit>(*window, "filteredStarsTxt");
+    ASSERT_TRUE(field != nullptr && count != nullptr);
+    for (qsizetype length = 1; length <= path.size(); ++length)
+    {
+        field->setText(path.left(length));
+    }
+    QThreadPool::globalInstance()->waitForDone();
+    pumpQuietly();
+    EXPECT_EQ(count->text(), QStringLiteral("0")) << "typing reads nothing";
+    EXPECT_EQ(context().errorCount(), 0) << "no partial path was read";
+    Q_EMIT field->editingFinished();
+    ASSERT_TRUE(pumpUntil([count]() { return count->text() == QStringLiteral("2"); }));
+    EXPECT_EQ(context().errorCount(), 0);
     window.reset();
     dropTargets(context(), targets);
 }

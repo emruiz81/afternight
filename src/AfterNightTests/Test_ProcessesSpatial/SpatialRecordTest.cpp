@@ -19,7 +19,6 @@
 #include "processes/MedianFilterProcess.h"
 #include "processes/MorphologicalTransformationProcess.h"
 #include "processes/NLBayesProcess.h"
-#include "processes/TightenEdgesProcess.h"
 
 #include <QGroupBox>
 
@@ -135,29 +134,6 @@ using Judge = std::function<void(const fixtures::Expectation&, const fixtures::F
     };
 }
 
-/// The record reproduced everywhere but the first and last sample of each row, which the record's edge filter reads
-/// across into the neighbouring row.
-[[nodiscard]] Judge reproducesAwayFromRowEnds()
-{
-    return [](const fixtures::Expectation& record, const fixtures::FixtureSamples& shown) {
-        ASSERT_EQ(shown.width(), record.result.width());
-        ASSERT_EQ(shown.height(), record.result.height());
-        ASSERT_EQ(shown.channelCount(), record.result.channelCount());
-        for (std::uint32_t c = 0u; c < shown.channelCount(); ++c)
-        {
-            for (std::uint32_t y = 0u; y < shown.height(); ++y)
-            {
-                for (std::uint32_t x = 1u; x + 1u < shown.width(); ++x)
-                {
-                    ASSERT_TRUE(withinRecord(record, shown.value(x, y, c), record.result.value(x, y, c)))
-                        << x << "," << y << "," << c << ": " << shown.value(x, y, c) << " against "
-                        << record.result.value(x, y, c);
-                }
-            }
-        }
-    };
-}
-
 /// A grey record reproduced; a colour one reproduced in its first channel, every other channel corrected by its own
 /// figures where the record applies the first channel's to every one, and differing by no more than a bound in
 /// fractions of full scale.
@@ -241,8 +217,6 @@ struct RecordedMode
         {"clahe", "default", opener<CLAHEProcess>(), nothing, bounded(0.75, 0.25)},
         {"clahe", "amount-0.5", opener<CLAHEProcess>(), [](QWidget& window) { setReal(window, "amountValue", 0.5); },
          bounded(0.375, 0.125)},
-        {"tighten-edges", "value-0.8", opener<TightenEdgesProcess>(),
-         [](QWidget& window) { setReal(window, "valueValue", 0.8); }, reproducesAwayFromRowEnds()},
         {"morphological-transformation", "default", opener<MorphologicalTransformationProcess>(), nothing},
         {"morphological-transformation", "dilation", opener<MorphologicalTransformationProcess>(),
          [](QWidget& window) { choose(window, "operatorSelector", QStringLiteral("Dilation (Maximum)")); }},

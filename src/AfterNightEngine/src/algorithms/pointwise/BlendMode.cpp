@@ -29,6 +29,7 @@
 #include <AfterNightEngine/Runtime/ExecutionContext.h>
 #include <AfterNightEngine/Runtime/TaskScheduler.h>
 
+#include "kernels/reference/BlendFormulas.h"
 #include "kernels/reference/ColorStages.h"
 #include "runtime/TaskPartition.h"
 
@@ -114,7 +115,7 @@ template <BlendMode Mode> [[nodiscard]] double evaluateFixed(double base, double
     }
     else if constexpr (Mode == BlendMode::Screen)
     {
-        value = 1.0 - (1.0 - base) * (1.0 - blend);
+        value = blend_detail::screenSample(base, blend);
     }
     else if constexpr (Mode == BlendMode::UnscreenStars)
     {

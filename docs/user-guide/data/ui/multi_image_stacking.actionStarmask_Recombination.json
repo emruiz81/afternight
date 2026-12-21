@@ -2,12 +2,28 @@
   "id": "multi_image_stacking.actionStarmask_Recombination",
   "window": "Starmask Recombination",
   "controls": [
-    {"label": "Starless Image", "kind": "combo", "object": "starlessImage", "group": "", "visible": true, "default": "<--NO IMAGE-->", "varies": ["options"]},
-    {"label": "Stars Image", "kind": "combo", "object": "starmaskImage", "group": "", "visible": true, "default": "<--NO IMAGE-->", "varies": ["options"]},
-    {"label": "Mask (optional)", "kind": "combo", "object": "maskImage", "group": "", "visible": true, "default": "<--NO IMAGE-->", "varies": ["options"]},
-    {"label": "Invert", "kind": "check", "object": "invertMask", "group": "", "visible": true, "default": "Off"},
+    {"label": "Starless Image", "kind": "combo", "object": "starlessImage", "group": "Images", "visible": true, "default": "<--NO IMAGE-->", "varies": ["options"]},
+    {"label": "Stars Image", "kind": "combo", "object": "starmaskImage", "group": "Images", "visible": true, "default": "<--NO IMAGE-->", "varies": ["options"]},
+    {"label": "Blend", "kind": "combo", "object": "blendSelector", "group": "Recombination", "visible": true, "default": "Add", "options": ["Add", "Screen"]},
+    {"label": "Stars Strength", "kind": "spinbox", "object": "starsStrengthValue", "group": "Recombination", "visible": true, "default": "1.00", "min": 0, "max": 2, "step": 0.05, "decimals": 2, "slider": true},
+    {"label": "Tighten Edges", "kind": "spinbox", "object": "tightenEdgesValue", "group": "Recombination", "visible": true, "default": "0.00", "min": 0, "max": 2, "step": 0.03, "decimals": 2, "slider": true},
+    {"label": "Mask", "kind": "combo", "object": "maskSource", "group": "Mask", "visible": true, "default": "None", "options": ["None", "Image", "Star Profile"]},
+    {"label": "Invert", "kind": "check", "object": "invertMask", "group": "Mask", "visible": true, "default": "Off"},
+    {"label": "Mask Image", "kind": "combo", "object": "maskImage", "group": "Mask", "visible": true, "default": "<--NO IMAGE-->", "varies": ["options"]},
+    {"label": "Path", "kind": "field", "object": "starsProfile", "group": "Mask > Stars Profile", "visible": true, "default": ""},
+    {"label": "...", "kind": "button", "object": "openStarsProfileButton", "group": "Mask > Stars Profile", "visible": true, "default": ""},
+    {"label": "Reload stars profile file", "kind": "button", "object": "reloadStarsProfileButton", "group": "Mask > Stars Profile", "visible": true, "default": ""},
+    {"label": "Unload stars profile", "kind": "button", "object": "clearProfileButton", "group": "Mask > Stars Profile", "visible": true, "default": ""},
+    {"label": "Stars Filter", "kind": "button", "object": "starsFilterButton", "group": "Mask > Stars Profile", "visible": true, "default": ""},
+    {"label": "Show Star Profiles", "kind": "check", "object": "showStarProfiles", "group": "Mask > Stars Profile", "visible": true, "default": "On"},
+    {"label": "Shape", "kind": "combo", "object": "shapeSelector", "group": "Mask > Stars Profile", "visible": true, "default": "Binary Areas", "options": ["Binary Areas", "Bell", "Truncated Bell", "Linear", "Truncated Linear", "Cubic", "Quadratic"]},
+    {"label": "Scale Factor", "kind": "spinbox", "object": "scaleFactorValue", "group": "Mask > Stars Profile", "visible": true, "default": "1.00", "min": 0, "max": 2, "step": 0.05, "decimals": 2, "slider": true},
+    {"label": "Soften Edges", "kind": "spinbox", "object": "softenEdgesValue", "group": "Mask > Stars Profile", "visible": true, "default": "2.00", "min": 0, "max": 10, "step": 0.03, "decimals": 2, "slider": true},
+    {"label": "% Pixel Increase", "kind": "spinbox", "object": "percentPixelIncreaseValue", "group": "Mask > Stars Profile", "visible": true, "default": "0.50", "min": 0, "max": 1, "step": 0.03, "decimals": 2, "slider": true},
+    {"label": "Pixel Increase", "kind": "spinbox", "object": "pixelIncreaseValue", "group": "Mask > Stars Profile", "visible": true, "default": "0", "min": 0, "max": 20, "step": 1, "slider": true},
     {"label": "Preview", "kind": "check", "object": "preview", "group": "", "visible": true, "default": "On"},
     {"label": "OK", "kind": "button", "object": "", "group": "", "visible": true, "default": "", "shared": "process-window"},
-    {"label": "Close", "kind": "button", "object": "", "group": "", "visible": true, "default": "", "shared": "process-window"}
+    {"label": "Close", "kind": "button", "object": "", "group": "", "visible": true, "default": "", "shared": "process-window"},
+    {"label": "Reset", "kind": "button", "object": "", "group": "", "visible": true, "default": "", "shared": "process-window"}
   ]
 }

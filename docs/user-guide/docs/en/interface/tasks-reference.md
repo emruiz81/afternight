@@ -109,23 +109,22 @@ The [Session Console](log-viewer.md) keeps these lines of a task's work.
 | What differs | Tasks |
 | --- | --- |
 | Need the image to themselves: they do not open beside another task on the image, and no other task opens on the image while they are open | Crop, Rotate, Background Extraction, Auto Gradient Removal, Background Neutralization, Color Calibration, Photometric Color Calibration, Spectrophotometric Color Calibration and Star Profiler |
-| Choose their images themselves and open without a target: the task header names the process alone, and the canvas names the images still to choose | Channel Composition, Merge [CFA](../reference/glossary.md#cfa), Narrowband Palette Composer, Starmask Recombination and Profiled Starmask Recombination |
+| Choose their images themselves and open without a target: the task header names the process alone, and the canvas names the images still to choose | Channel Composition, Merge [CFA](../reference/glossary.md#cfa), Narrowband Palette Composer and Starmask Recombination |
 | Fill their page whole, with no canvas and no column: their own menus are under the task header's menu button, and a run shows at the page's head with **Cancel** | Image Calibration, Image Registration, Image Stacking, Image Integration, Image Integration Lite and Image List Analyzer |
 | Show their run in their own page, with its own **Cancel** | Image Integration and Image Integration Lite |
 | Name the job they hold in the task header in place of the process and its image | Image Integration |
 | Keep their values for the next task | Image Calibration, Image Registration, Image Stacking, Image Integration, Image Integration Lite and Image List Analyzer |
 | Show a view of their target in the canvas, with no preview: they have no toggles and no compact [readout](../reference/glossary.md#readout), and those that mark a rectangle or stars mark them on that view | Background Neutralization, CFA Integer Resample, Color Calibration, Crop, [Debayer](../processes/calibration/debayer.md), DeepSNR, Extract Sequence, Integer Resample, Linear Match, Photometric Color Calibration, Pixel Math, Resize, Rotate, SCNR, Spectrophotometric Color Calibration, Split CFA, Starnet++, Starnet++ Star Mask and Star Profiler |
 | Run their own way, without a real-time preview, and write their run to the Session Console without its time | Background Neutralization, CFA Integer Resample, Color Calibration, Crop, [Debayer](../processes/calibration/debayer.md), DeepSNR, Extract Sequence, Integer Resample, Linear Match, Pixel Math, Resize, Rotate, SCNR, Split CFA, Starnet++ and Starnet++ Star Mask |
-| Offer **Display Mode** and [**Autostretch Settings**](../reference/glossary.md#autostretch) in the canvas's toolbar | Auto Gradient Removal, Background Extraction, Banding Reduction, Bilateral Filter, Binarize, Channel Composition, Cosmetic Correction, Dark Structure Enhance, Exposure Correction, Gaussian Blur, Image Blend, Image Compare, LRGB Combination, Mask Drawing, Median Filter, Merge CFA, Morphological Transformation, Multiscale Linear Transform, Narrowband Palette Composer, NB Color Mapper, NBRGB Combination, NL-Bayes, Noise Generator, Profiled Starmask Recombination, Range Selection, Star Mask, Starmask Recombination, Star Reduction, Tighten Edges, Total Variation Denoise and Unsharp Mask |
+| Offer **Display Mode** and [**Autostretch Settings**](../reference/glossary.md#autostretch) in the canvas's toolbar | Auto Gradient Removal, Background Extraction, Banding Reduction, Bilateral Filter, Binarize, Channel Composition, Cosmetic Correction, Dark Structure Enhance, Exposure Correction, Gaussian Blur, Image Blend, Image Compare, LRGB Combination, Mask Drawing, Median Filter, Merge CFA, Morphological Transformation, Multiscale Linear Transform, Narrowband Palette Composer, NB Color Mapper, NBRGB Combination, NL-Bayes, Noise Generator, Range Selection, Star Mask, Starmask Recombination, Star Reduction, Total Variation Denoise and Unsharp Mask |
 | Have no [**Preview area**](../reference/glossary.md#preview-area) | Auto Gradient Removal, Background Extraction and Narrowband Palette Composer |
 | Show the selected file in a still preview, never processed, with **Display Mode**, **Autostretch Settings** and **Show statistics** in its toolbar | Image Calibration, Image Registration, Image Stacking, Image List Analyzer and the source tabs of Image Integration |
 | Show a grid of palettes in the canvas, and have no **Preview** | Narrowband Palette Composer |
 | Have no **Preview** toggle: the preview is always on | Image Compare, LRGB Combination, NB Color Mapper and NBRGB Combination |
 | Keep **Preview** among their own controls, not in the toggles row | Histogram Transformation |
-| Open with **Preview** off | Profiled Starmask Recombination |
-| Write a new image or sequence in place of the target | Channel Composition, [Debayer](../processes/calibration/debayer.md), Mask Drawing, Merge CFA, Narrowband Palette Composer, NB Color Mapper, NBRGB Combination, Profiled Starmask Recombination, Range Selection, Star Mask, Split CFA, Starmask Recombination, Starnet++, Starnet++ Star Mask, and Pixel Math and Star Reduction when their settings ask for one |
-| Close their task when the new image is made | Channel Composition, [Debayer](../processes/calibration/debayer.md), Mask Drawing, Merge CFA, Profiled Starmask Recombination, Range Selection, Split CFA, Star Mask and Starmask Recombination |
-| Do not blend through the target's mask | Mask Drawing, Narrowband Palette Composer, Profiled Starmask Recombination, Range Selection, Star Mask and Starmask Recombination |
+| Write a new image or sequence in place of the target | Channel Composition, [Debayer](../processes/calibration/debayer.md), Mask Drawing, Merge CFA, Narrowband Palette Composer, NB Color Mapper, NBRGB Combination, Range Selection, Star Mask, Split CFA, Starmask Recombination, Starnet++, Starnet++ Star Mask, and Pixel Math and Star Reduction when their settings ask for one |
+| Close their task when the new image is made | Channel Composition, [Debayer](../processes/calibration/debayer.md), Mask Drawing, Merge CFA, Range Selection, Split CFA, Star Mask and Starmask Recombination |
+| Do not blend through the target's mask | Mask Drawing, Narrowband Palette Composer, Range Selection, Star Mask and Starmask Recombination |
 | Name the two images of the preview in their own words | Image Blend (PREVIEW and BASE IMAGE), Image Compare (IMAGE 1 and IMAGE 2, and **Image 1** and **Image 2** on its **Processed** toggle) and Star Reduction (PREVIEW and TARGET IMAGE) |
 | Show "extension" after the process's name in the column: the process's code runs in a program of its own | The processes an extension adds |
 
@@ -274,8 +273,8 @@ you close it. See [Using Extensions](../extensions/using-extensions.md).
   moment later. The histogram behind the curve in Curves Transformation keeps the last full preview's counts until
   you let the point go.
 - **Tasks that drag on the part shown, at full scale.** Median Filter, Bilateral Filter, Cosmetic Correction,
-  Morphological Transformation, Tighten Edges, Star Reduction, Starmask Recombination and Profiled Starmask
-  Recombination depend on the image's own pixel spacing. While you drag, and while no preview area is drawn, they
+  Morphological Transformation, Star Reduction and Starmask Recombination depend on the image's own pixel
+  spacing. While you drag, and while no preview area is drawn, they
   work on the part of the image the canvas shows, at the image's own scale and at any zoom: exactly the pixels
   **Apply** writes there. While the canvas shows the whole image they work on all of it. Their histogram keeps the
   last full preview's counts until you let go.

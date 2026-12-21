@@ -17,7 +17,6 @@
 #include "processes/MorphologicalTransformationProcess.h"
 #include "processes/NLBayesProcess.h"
 #include "processes/NoiseGeneratorProcess.h"
-#include "processes/TightenEdgesProcess.h"
 #include "processes/TotalVariationDenoiseProcess.h"
 #include "processes/UnsharpMaskProcess.h"
 
@@ -81,8 +80,6 @@ const std::vector<SpatialProcessSpec>& spatialProcesses()
             [](QWidget& window) { choose(window, "noiseTypeSelector", QStringLiteral("Salt")); }),
         spec<HighPassFilterProcess>("actionHigh_Pass", "HighPassFilterProcess",
                                     [](QWidget& window) { setReal(window, "radiusValue", 3.0); }),
-        spec<TightenEdgesProcess>("actionTighten_Edges", "TightenEdgesProcess",
-                                  [](QWidget& window) { setReal(window, "valueValue", 1.0); }),
         // A radius one exact kernel reaches, so a frame over a part of the image is the Apply's answer there.
         spec<LocalContrastEnhancementProcess>("actionLocal_Contrast_Enhancement", "LocalContrastEnhancementProcess",
                                               [](QWidget& window) {

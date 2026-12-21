@@ -5,15 +5,18 @@
 /// A starless image and its stars put back together, optionally through a mask.
 ///
 /// Star removal leaves two images: the background without its stars, and the stars alone. After each has been
-/// processed on its own, this operation recombines them: the star image, its edges optionally tightened, is
-/// added to the starless one, and where a mask is given the sum is blended over the starless image by it, so a
-/// mask of one shows the recombined pixel and a mask of zero the starless one.
+/// processed on its own, this operation recombines them: the star image, its edges optionally tightened and
+/// multiplied by a strength, is added to the starless one or screened over it, and where a mask is given the
+/// result is blended over the starless image by it, so a mask of one shows the recombined pixel and a mask of zero
+/// the starless one.
 ///
-/// **What is added.** Both images are read in their stated numeric domain, an integer as its fraction of full
-/// scale and a floating sample as it is, and they must state the same one. In a normalized domain the sum is held
-/// at full scale, one; in a physical domain it is not held at all, so recombining an image whose samples exceed
-/// one loses nothing. A sensor-code image is refused, since adding two raw readings is not what a recombination
-/// means.
+/// **What is put back.** Both images are read in their stated numeric domain, an integer as its fraction of full
+/// scale and a floating sample as it is, and they must state the same one. An addition suits stars a tool took out
+/// by a subtraction; a screen - `BlendMode::Screen`'s formula, one less the product of the complements - suits a
+/// star layer a tool took out by an unscreen, which it puts back exactly. In a normalized domain the result is held
+/// at full scale, one; in a physical domain a sum is not held at all, so recombining an image whose samples exceed
+/// one loses nothing, and a screen, which reads fractions of full scale, is refused. A sensor-code image is
+/// refused, since adding two raw readings is not what a recombination means.
 ///
 /// **The result's representation.** The caller states it, or leaves it to the higher of the two images'
 /// representations in a fixed order - a narrower before a wider, a signed before an unsigned of the same width, an
@@ -48,12 +51,43 @@ class ExecutionContext;
 /// What an image is. Defined in `Image/ImageDescriptor.h`.
 class ImageDescriptor;
 
+/// How the stars are put back onto the starless image.
+enum class StarRecombinationBlend : std::uint8_t
+{
+    /// The stars added to the starless image.
+    Add = 0u,
+
+    /// The stars screened over the starless image by `BlendMode::Screen`'s formula: one less the product of the two
+    /// complements. Read only in a normalized domain.
+    ///
+    /// Deliberately the last enumerator, so a membership test needs no table.
+    Screen = 1u
+};
+
+/// Whether a value is one of the blends this build knows.
+///
+/// Thread-safe, allocation-free, and usable in a constant expression.
+///
+/// @param blend the value to test.
+/// @return true when the value is one of the enumerators.
+[[nodiscard]] constexpr bool isStarRecombinationBlend(StarRecombinationBlend blend) noexcept
+{
+    return static_cast<std::uint8_t>(blend) <= static_cast<std::uint8_t>(StarRecombinationBlend::Screen);
+}
+
 /// Everything a recombination does, stated once.
 ///
 /// A plain aggregate whose defaults add the stars as they are, unmasked, in the higher of the two representations.
 struct StarMaskRecombinationRequest
 {
-    /// How strongly the star image's edges are tightened before it is added: a weighted four-direction Sobel
+    /// How the stars are put back: added, or screened.
+    StarRecombinationBlend blend = StarRecombinationBlend::Add;
+
+    /// What every star sample - its edges tightened first, when asked - is multiplied by before it is put back. One
+    /// puts the stars back as they are and zero puts back none; finite and not negative.
+    double starStrength = 1.0;
+
+    /// How strongly the star image's edges are tightened before it is put back: a weighted four-direction Sobel
     /// magnitude subtracted from each sample. Zero leaves the stars as they are; finite and not negative.
     double edgeTightening = 0.0;
 
@@ -125,9 +159,10 @@ private:
 ///
 /// Thread-safe and allocation-free apart from a failure it describes.
 ///
-/// @param request the edge tightening, the mask's inversion and the result's representation.
-/// @return the plan; or `ErrorCode::InvalidArgument` for an edge tightening that is negative or not finite, or a
-///         representation outside its enumeration.
+/// @param request the blend, the strength, the edge tightening, the mask's inversion and the result's
+///        representation.
+/// @return the plan; or `ErrorCode::InvalidArgument` for a blend outside its enumeration, a strength or an edge
+///         tightening that is negative or not finite, or a representation outside its enumeration.
 [[nodiscard]] AFTERNIGHTENGINE_API Result<StarMaskRecombinationPlan>
 planStarMaskRecombination(const StarMaskRecombinationRequest& request);
 
@@ -164,8 +199,9 @@ starMaskRecombinationLayout(const StarMaskRecombinationPlan& plan, const ImageDe
 
 /// Recombines a starless image and its stars.
 ///
-/// The stars are read, their edges tightened when the request asks, added to the starless image and blended over
-/// it by the mask when one is given; every sample is computed in double and written once.
+/// The stars are read, their edges tightened when the request asks, multiplied by the strength, added to the
+/// starless image or screened over it, and blended over it by the mask when one is given; every sample is computed
+/// in double and written once.
 ///
 /// Thread-safe with respect to every source, which is only read. Runs on the operation's admitted threads, and the
 /// answer does not depend on how many. Takes working memory from the execution's engine context. A stop may leave
@@ -184,9 +220,10 @@ starMaskRecombinationLayout(const StarMaskRecombinationPlan& plan, const ImageDe
 ///         null member of a source, a layout or pointer that does not describe its descriptor, a null destination,
 ///         a destination layout that does not describe the result's representation, or a validity mask missing,
 ///         unwanted or overlapping the destination; `ErrorCode::IncompatibleArguments` for images that are not one
-///         or three channels, of different extents, channels or numeric domains or in a sensor-code domain, a mask
-///         of another width, height or channel count or not in a normalized domain, a destination of another
-///         extent or overlapping a source, or a validity mask that does not cover its source;
+///         or three channels, of different extents, channels or numeric domains or in a sensor-code domain, a
+///         screen of images in a physical domain, a mask of another width, height or channel count or not in a
+///         normalized domain, a destination of another extent or overlapping a source, or a validity mask that does
+///         not cover its source;
 ///         `ErrorCode::InvalidData` for a sample that is not finite in a pixel the validity admits; the working
 ///         memory's refusal; the edge tightening's failure; or the execution's cancellation or backend-selection
 ///         failure.

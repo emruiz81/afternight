@@ -1,4 +1,4 @@
-version 4.1.1 8
+version 4.2.0 9
 joining 2
 api engine Algorithms/Astrometry/AstrometryHints.h an [[nodiscard]] AFTERNIGHTENGINE_API OpticalHints readOpticalHints(std::span<const CodecCard> cards) noexcept
 api engine Algorithms/Astrometry/AstrometryHints.h an [[nodiscard]] AFTERNIGHTENGINE_API PointingKeywords pointingCardKeywords(PointingCards cards) noexcept
@@ -1892,6 +1892,7 @@ enum engine Algorithms/Stars/StarAlignment.h an::StarTrianglePolicy Automatic=0u
 enum engine Algorithms/Stars/StarDetection.h an::StarDetectionSmoothing Gaussian=0u RepeatedBox=1u
 enum engine Algorithms/Stars/StarDetection.h an::StarRejectionReason NonFiniteWidth=0u NonFinitePosition NoMagnitude WidthBelowColourFloor NonPositiveWidth RoundnessOutsideWindow WidthAboveEstimate ResidualTooLarge AmplitudeOutsideWindow BetaBelowMinimum
 enum engine Algorithms/Stars/StarMask.h an::StarMaskShape Bell=0u TruncatedBell=1u Linear=2u TruncatedLinear=3u Cubic=4u Quadratic=5u
+enum engine Algorithms/Stars/StarMaskRecombination.h an::StarRecombinationBlend Add=0u Screen=1u
 enum engine Algorithms/Stars/StarProfile.h an::PsfModel Gaussian=0u MoffatFixedBeta=1u MoffatFreeBeta=2u
 enum engine Algorithms/Stars/StarProfile.h an::StarSortDirection Ascending=0u Descending=1u
 enum engine Algorithms/Stars/StarProfile.h an::StarSortKey PositionX=0u PositionY Background Amplitude CentreX CentreY ScaleX ScaleY FullWidthX FullWidthY Angle ResidualRootMeanSquare SaturationLevel BoxRadius Saturated Beta Model InstrumentalMagnitude SignalToNoise Channel Roundness Circularity MeanFullWidth
@@ -2188,7 +2189,7 @@ header engine Algorithms/Stars/StarAlignment.h c5790e93bb54f915
 header engine Algorithms/Stars/StarDetection.h f75cef333e16e3fc
 header engine Algorithms/Stars/StarDetectionChannels.h b90b37a7bd016134
 header engine Algorithms/Stars/StarMask.h 890157c1916e089e
-header engine Algorithms/Stars/StarMaskRecombination.h 4620d981b64d6977
+header engine Algorithms/Stars/StarMaskRecombination.h bf4d58c246b33b0a
 header engine Algorithms/Stars/StarProfile.h 0096d065ce08f306
 header engine Algorithms/Stars/StarReduction.h 5751ff4898e67e60
 header engine Algorithms/Statistics/AdvancedStatistics.h b94914c5d8afe6fb
@@ -2210,7 +2211,7 @@ header engine Core/ImageLayout.h 19a9142333de7498
 header engine Core/LibraryInfo.h 1bfecceb973c07f1
 header engine Core/Result.h e0327ad962e10e4b
 header engine Core/Status.h a843439f21221219
-header engine Core/Version.h ff38302f2cd72e42
+header engine Core/Version.h 6bc4a10314bfdc9d
 header engine IO/ArtifactIdentity.h 66c96b929d36b24e
 header engine IO/AviSequence.h 595917f483188e5e
 header engine IO/CodecCapabilities.h daadf4c45a2db525
@@ -5793,9 +5794,11 @@ member engine Algorithms/Stars/StarMask.h an::StarMaskShapeRequest#002 double ma
 member engine Algorithms/Stars/StarMask.h an::StarMaskShapeRequest#003 double sizeScale = 1.0
 member engine Algorithms/Stars/StarMask.h an::StarMaskShapeRequest#004 double sizeIncrease = 0.0
 member engine Algorithms/Stars/StarMaskRecombination.h an::StarMaskRecombinationPlan#000 StarMaskRecombinationRequest m_request
-member engine Algorithms/Stars/StarMaskRecombination.h an::StarMaskRecombinationRequest#000 double edgeTightening = 0.0
-member engine Algorithms/Stars/StarMaskRecombination.h an::StarMaskRecombinationRequest#001 bool invertMask = false
-member engine Algorithms/Stars/StarMaskRecombination.h an::StarMaskRecombinationRequest#002 std::optional<SampleType> outputSampleType {}
+member engine Algorithms/Stars/StarMaskRecombination.h an::StarMaskRecombinationRequest#000 StarRecombinationBlend blend = StarRecombinationBlend::Add
+member engine Algorithms/Stars/StarMaskRecombination.h an::StarMaskRecombinationRequest#001 double starStrength = 1.0
+member engine Algorithms/Stars/StarMaskRecombination.h an::StarMaskRecombinationRequest#002 double edgeTightening = 0.0
+member engine Algorithms/Stars/StarMaskRecombination.h an::StarMaskRecombinationRequest#003 bool invertMask = false
+member engine Algorithms/Stars/StarMaskRecombination.h an::StarMaskRecombinationRequest#004 std::optional<SampleType> outputSampleType {}
 member engine Algorithms/Stars/StarMaskRecombination.h an::StarMaskRecombinationResult#000 KernelRunResult run {}
 member engine Algorithms/Stars/StarMaskRecombination.h an::StarMaskRecombinationSource#000 const ImageDescriptor* descriptor = nullptr
 member engine Algorithms/Stars/StarMaskRecombination.h an::StarMaskRecombinationSource#001 const void* samples = nullptr

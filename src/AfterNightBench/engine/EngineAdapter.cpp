@@ -12936,8 +12936,8 @@ bool AfterNightEngineAdapter::runEdgeTighten(const ScenarioSpec& scenario, const
         skipReason = "the edge tightening frame cannot be described to the engine";
         return false;
     }
-    // The product's Tighten Edges request at the row's amount: nothing added, held to the unit interval, a neighbour
-    // past the frame's edge read as zero.
+    // The recombination's edge tightening request at the row's amount: nothing added, held to the unit interval, a
+    // neighbour past the frame's edge read as zero.
     const auto plan = an::planEdgeTighten(
         an::EdgeTightenRequest{.amount = kEdgeTightenAmount, .offset = 0.0, .lowest = 0.0, .highest = 1.0});
     if (!plan.hasValue())

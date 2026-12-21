@@ -217,8 +217,8 @@ the target reduced by the
 preview view's factor, each pixel the mean of its block
 (`reduceForPreview` in `session/PreviewProxies.h`), or at full scale over the part of the target the view shows
 (`ProcessRun::proxyFactor`, `ProcessRun::partOfTarget`, `ProcessRun::part`), the reductions kept by the revision they
-were made from (`PreviewProxyCache`); and `PreviewScaling::NativeRegion` - the median, bilateral, tighten-edges,
-cosmetic-correction and morphological dialogs, the star reduction and the two star mask recombinations - runs it at full scale over the part the view shows at every zoom, presented at the view's reduction,
+were made from (`PreviewProxyCache`); and `PreviewScaling::NativeRegion` - the median, bilateral,
+cosmetic-correction and morphological dialogs, the star reduction and the star mask recombination - runs it at full scale over the part the view shows at every zoom, presented at the view's reduction,
 and every frame over the whole target, settled, where the view shows all of it. Either answers a change made without a
 held slider with an interactive frame at once. A body that reads a pixel's neighbours states how far, from the plan it
 builds (`previewRegionMargin`, `typedPreviewRegionMargin`; `gaussianReach` and `detailReach` in
@@ -289,8 +289,8 @@ shows a process another way - inside another window, beside a view - is built on
   the preview's. Whatever rearranges a process therefore moves widgets in the one case and layout items in the other,
   and deletes neither the main layout nor the preview layout, which the framework goes on reading
   (`findMainProcessSplitter`, `findPreviewPanelWidget`). Three processes are handed no checkbox and always show their
-  preview (Image Compare and the LRGB and NBRGB combinations); two show no preview until their inputs are chosen (the
-  two star mask recombinations); the Narrowband Palette Composer fills the preview's pane with a grid of its own; and
+  preview (Image Compare and the LRGB and NBRGB combinations); one shows no preview until its inputs are chosen (the
+  star mask recombination); the Narrowband Palette Composer fills the preview's pane with a grid of its own; and
   Multiscale Linear Transform keeps controls in the preview's pane.
 - **The window dresses itself at its first show.** `initializeModernProcessShell` moves the process's own layout into
   a content widget under a header, a banner and a card, and hoists the button box of a preview process to the
@@ -305,7 +305,8 @@ shows a process another way - inside another window, beside a view - is built on
 - **The panes carry their own margins.** A splitter's two panes are laid out with 12 px at the sides and 8 px above
   and below, so a preview view is 24 px narrower than the pane it is in.
 - **How wide the controls are.** Measured on Windows under the product's style (Segoe UI 9 pt, 2026-11-13), the least
-  width the controls of a preview process take runs up to 604 px (Profiled Starmask Recombination). Fifteen
+  width the controls of a preview process take runs up to 604 px (the star profile's controls, which Starmask
+  Recombination holds). Fifteen
   processes that show a histogram under their controls take 524 to 534 px, set by the one row of the histogram's
   toolbar; twenty take 360 px or less; Curves Transformation takes 374 px, set by its curve editor's 350 px.
 - **A process brings key sequences of its own.** Image Integration's menus carry seventeen as window shortcuts
@@ -372,7 +373,7 @@ filter-array processes (Crop, Rotate, Resize, Integer Resample and CFA Integer R
 Sequence), the colour tools (Color Calibration, Background Neutralization, Linear Match, SCNR), the photometric and
 spectrophotometric calibrations, Pixel Math, the external tools (StarNet, its star mask, DeepSNR) and the two star
 profilers. The processes launched on no image, which choose every image they read in their controls, are preview pages
-with no single target: Channel Composition, Merge CFA, the two Starmask recombinations and the Narrowband Palette
+with no single target: Channel Composition, Merge CFA, Starmask Recombination and the Narrowband Palette
 Composer. Image Integration is a full page (`ProcessSurface::FullPage`): the process whole, under a header that says its
 job ("Image Integration as a page", below). Image Integration Lite, Image Calibration, Image Registration, Image
 Stacking and Image List Analyzer are full pages too, each what its window lays out, whole ("Image Integration Lite as a
@@ -458,8 +459,8 @@ process already is:
   other two layer buttons (each of the four is a few pixels wider than the column in a font wider than Segoe UI, which
   `PageLayout.*FitsItsColumn` measures wherever the platform measures text), the photometric calibration lays its
   background check box across its form (`wrapRowUnder`, `spanFormRow` in `processes/ProcessCommonUtils.h`), the star
-  profilers put the last three of the six buttons under their table on a row of their own, Profiled Starmask
-  Recombination lays the two check boxes of its stars' filter under that row, and Pixel Math arranges itself whole - its expression tabs take every height the body leaves
+  profilers put the last three of the six buttons under their table on a row of their own, Starmask
+  Recombination lays the check box of its profile's stars under that row, and Pixel Math arranges itself whole - its expression tabs take every height the body leaves
   (`ProcessPageLayout::Description::controlsFillTheBody`) and keep at least a third of it, the first tab's function,
   operator and symbol tables become one group under the expressions, which the page makes a section and which serves
   the expression of whichever tab is shown, and the Settings group's row of sizes and formats wraps in two.
@@ -479,7 +480,7 @@ process already is:
   dynamic property `anCanvasContent` - or, while images are still to choose, names them
   (`ImageProcessControl::setMissingInputs`, `ProcessPageLayout::setMissingInputs`), what it holds hidden meanwhile.
   Channel Composition and Merge CFA show their result in a preview of their own: they are processes of the typed
-  framework whose target is their first input, the others read beside it as the Starmask recombinations read theirs, in
+  framework whose target is their first input, the others read beside it as the Starmask recombination reads its own, in
   every frame over the whole of every input (`PreviewScaling::FullOnly`: Merge CFA's mosaic is twice a plane's size, so
   it has no preview area; Channel Composition's match measures the whole of each component); their result opens beside
   the first input. Three or four sequences are still composed frame by frame by a run of the window's own, which the
@@ -1246,7 +1247,7 @@ the unsharp mask and the local contrast enhancement declare `PreviewScaling::Dec
 reduction by the radius reduced with it, which the clamp to full scale makes an approximation of the whole result's
 reduction, and a part at full scale by the dialog's radius; beyond thirty-two it blurs by the boxes, as the Gaussian's
 does, and states their reach (`detailReach`). The settled frame is the Apply's answer.
-The median, bilateral, tighten-edges, cosmetic-correction and morphological windows declare
+The median, bilateral, cosmetic-correction and morphological windows declare
 `PreviewScaling::NativeRegion` with the reach their plans state; the other five run every frame over the whole
 image, each for a measurement of the whole image or a size-made grid or tiling. The ranking filters leave a non-finite
 sample where it is and rank its finite neighbours, because registered and stacked frames carry NaN borders; every other
@@ -1257,7 +1258,8 @@ recorded capture.
 
 Five processes - Multiscale Alpha Sharpen, Wavelet Denoise, Patch PCA Denoise, GRAYCstoration and Local Histogram
 Equalization - are retired: a process the engine computes does each one's job (the multiscale linear transform's
-layers, NL-Bayes, CLAHE), so the library they ran is not carried for them. The user guide's page of retired processes
+layers, NL-Bayes, CLAHE), so the library they ran is not carried for them. Profiled Starmask Recombination and Tighten
+Edges are retired into Starmask Recombination, whose profile mask and edge tightening do their jobs. The user guide's page of retired processes
 names each one's cover and where to start with it, and the registry gives the cover the retired names
 (`ProcessDescriptor::retiredNames`, `kRetiredProcesses` in `app/ProcessRegistryBuiltins.cpp`), by which the command
 palette finds it.
@@ -1296,8 +1298,9 @@ Float32 image, one colourized image per layer beside it when asked; the narrowba
 `composeNarrowbandPaletteGrid` on the thread pool under a Preview operation, the latest request winning; the channel
 composition `composeImageChannels` and `convertImageColor` from the dialog's space into the highest of the components'
 representations, a top-level window whose Ok runs on the thread pool and composes three sequences frame by frame; the
-two recombinations `recombineStarMask`, the profiled one over a mask the engine paints from the profile's stars
-(`paintEllipticalStarMask` softened by the exact Gaussian, or `paintShapedStarMask`); and the comparison changes
+recombination `recombineStarMask` - the stars at a strength, added or screened by `BlendMode::Screen`'s formula -
+through a mask image or a mask the engine paints from a profile's stars (`paintEllipticalStarMask` softened by the
+exact Gaussian, or `paintShapedStarMask`); and the comparison changes
 nothing, its split overlay the second image presented by `presentForView` on a worker as the preview presents the
 first. A second image is snapshotted on the GUI thread and read under a lease of the run's own, cropped to a preview
 area as the framework crops the target (`LeasedImage`); `BoundImage` reads a frame decoded in its sensor's codes as
@@ -1316,6 +1319,16 @@ which a copy may have lost the cards to state; and a recombination keeps the sta
 image and its stars are one frame in two parts. `Test_ProcessesCombinations`
 holds the behavior records through the windows, every process's behavior dimensions, and what only one does - the
 comparison's modes, lens and histograms among them.
+
+There is one star recombination, because putting stars back is one operation whatever took them out and whatever
+says where they return. A star layer a tool took out by subtracting is added back, and one it took out by an unscreen
+is screened back, which returns the image exactly (`StarRecombinationBlend`); the strength scales the stars either
+way. The mask is an image a person made or one painted from a star profile, so the profile's mask is a choice of the
+one window, not a second window that did the same addition without a profile. Tightening the stars' edges is an option
+of the recombination, where it serves - the stars' halos before they return - and not a process over any image: its
+one fixed three by three response darkened the border of whatever it ran on. A typed profile path is read when the
+field is left, not at every keystroke, because each read of a partial path failed and said so. The engine's
+`filterImageEdgeTighten` stays the published operation the recombination runs.
 
 ### Channel and conversion actions (`processes/ChannelActions.h`, `processes/NonInteractiveProcesses.h`, `app/ChannelExtractor.h`)
 
@@ -2089,7 +2102,7 @@ thread asks first whether the service still serves (`serving`): once the backgro
 accepted, and again as the window goes - a discovery's result registers nothing, a contributed list is not registered
 again and a workflow's sequence is not opened.
 
-The actions belong to the core too (`actions/`). `ActionCatalogue` makes the application's 180 actions once, from one
+The actions belong to the core too (`actions/`). `ActionCatalogue` makes the application's 178 actions once, from one
 table (`ActionSpec`: the text, the icon's key, the shortcut and its context, whether it can be checked, its group - the
 menu of the menu bar it belongs to), each under the object name AfterNight 1.1's window gave it, which
 `actions/ActionIds.h` spells as a constant; a unit of Controls is handed them as an `an::ui::ActionLookup`

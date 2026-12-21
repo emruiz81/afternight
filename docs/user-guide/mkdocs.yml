@@ -200,7 +200,6 @@ nav:
           - Starnet++ Star Mask: processes/star-operations/starnet-star-mask.md
           - Star Reduction: processes/star-operations/star-reduction.md
           - Starmask Recombination: processes/star-operations/starmask-recombination.md
-          - Profiled Starmask Recombination: processes/star-operations/profiled-starmask-recomb.md
           - Dark Structure Enhance: processes/star-operations/dark-structure-enhance.md
       - Color Composition:
           - Channel Composition: processes/color-composition/channel-composition.md
@@ -233,7 +232,6 @@ nav:
           - Adjust LCh: processes/color-adjustment/adjust-lch.md
           - Adjust Brightness/Contrast: processes/color-adjustment/adjust-brightness-contrast.md
           - Color Saturation: processes/color-adjustment/color-saturation.md
-          - Tighten Edges: processes/color-adjustment/tighten-edges.md
       - Utility:
           - Noise Generator: processes/utility/noise-generator.md
           - Extract Sequence: processes/utility/extract-sequence.md

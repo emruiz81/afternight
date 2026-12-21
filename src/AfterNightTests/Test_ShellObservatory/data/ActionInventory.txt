@@ -160,8 +160,6 @@ actionExposure | Exposure | Exposure | - | window | exposure | plain | Process >
 actionCosmetic_Correction_Filter | Cosmetic Correction Filter | Cosmetic Correction Filter | - | window | - | plain | Process > Filters
 actionBanding_Reduction_Filter | Banding Reduction Filter | Banding Reduction Filter | - | window | - | plain | Process > Filters
 actionStar_Profiler | Star Profiler | Star Profiler | - | window | - | plain | Process > Star Processing
-actionTighten_Edges | Tighten Edges | Tighten Edges | - | window | - | plain | Process > Morphology
-actionProfiled_Starmask_Recombination | Profiled Starmask Recombination | Profiled Starmask Recombination | - | window | - | plain | Process > Star Processing
 actionLock_Layout | Lock Layout | Lock Layout | - | window | lock | plain | Window
 actionUnlock_Layout | Unlock Layout | Unlock Layout | - | window | unlock | plain | Window
 actionFit_Images_To_Window | Fit Images To Window | Fit Images To Window | - | window | zoom_fit | plain | Window
@@ -401,7 +399,6 @@ menu | menuProcess | Process
         action | actionStarnet_Star_Mask
     menu | menuMorphology | Morphology
         action | actionMorphological_Transformation
-        action | actionTighten_Edges
     menu | menuMultiscale | Multiscale
         action | actionMultiscale_Linear_Transform
     menu | menuNoise_Reduction | Noise Reduction
@@ -417,7 +414,6 @@ menu | menuProcess | Process
         action | actionImage_Integration
         action | actionImage_Integration_Lite
     menu | menuStar_Processing | Star Processing
-        action | actionProfiled_Starmask_Recombination
         action | actionStarmask_Recombination
         action | actionStar_Reduction
         action | actionStarnet

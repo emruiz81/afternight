@@ -2,17 +2,15 @@
 // SPDX-FileCopyrightText: 2026 Ezequiel Ruiz
 
 /// @file
-/// The star mask recombinations' frames over the part of the target the preview view shows. Their bodies put the stars
-/// back pixel by pixel, weighed by a mask at the same place - the profiled one painting its mask over the whole image
-/// and cutting it with the rest - so they declare that an interactive frame may run at full scale over the part shown:
-/// the stars image and the mask are cut to the same part, and over that part the frame is the Apply's answer, sample
-/// for sample.
+/// The star mask recombination's frames over the part of the target the preview view shows. Its body puts the stars
+/// back pixel by pixel, weighed by a mask at the same place - a profile's mask painted over the whole image and cut
+/// with the rest - so it declares that an interactive frame may run at full scale over the part shown: the stars image
+/// and the mask are cut to the same part, and over that part the frame is the Apply's answer, sample for sample.
 
 #include "Test_ProcessesCombinations/CombinationsTestSupport.h"
 
 #include "controls/ImageRTPreviewControl.h"
 #include "controls/ImageViewControl.h"
-#include "processes/ProfiledStarmaskRecombinationProcess.h"
 #include "processes/StarmaskRecombinationProcess.h"
 #include "widgets/ImageViewWidget.h"
 
@@ -118,9 +116,8 @@ private:
 
 } // namespace
 
-// Both recombinations declare that a frame may run over the part the view shows; the profiled one reads one pixel
-// beyond it when it tightens the edges.
-TEST(CombinationsRegionFrame, TheRecombinationsDeclareWhatTheirFramesRunOver)
+// The recombination declares that a frame may run over the part the view shows.
+TEST(CombinationsRegionFrame, TheRecombinationDeclaresWhatItsFramesRunOver)
 {
     std::unique_ptr<ProcessTestContext> context = openProcessContext(4u);
     ASSERT_NE(context, nullptr);
@@ -130,11 +127,6 @@ TEST(CombinationsRegionFrame, TheRecombinationsDeclareWhatTheirFramesRunOver)
     ASSERT_NE(recombination, nullptr);
     EXPECT_EQ(recombination->previewScaling(), an::ui::PreviewScaling::NativeRegion);
     plain.reset();
-    WindowHandle profiled = processNamed("ProfiledStarmaskRecombination").open(nullptr);
-    auto* profiledWindow = dynamic_cast<ImageRTPreviewControl*>(profiled.get());
-    ASSERT_NE(profiledWindow, nullptr);
-    EXPECT_EQ(profiledWindow->previewScaling(), an::ui::PreviewScaling::NativeRegion);
-    profiled.reset();
 }
 
 // With the view showing a part of the starless image at full scale, the frame a change asks for at once runs over the

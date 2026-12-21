@@ -17,7 +17,6 @@
 #include "processes/NBRGBCombinationProcess.h"
 #include "processes/NarrowbandPaletteComposerPreviewGridWidget.h"
 #include "processes/NarrowbandPaletteComposerProcess.h"
-#include "processes/ProfiledStarmaskRecombinationProcess.h"
 #include "processes/StarmaskRecombinationProcess.h"
 
 #include "controls/ImageViewControl.h"
@@ -575,32 +574,20 @@ void configureComposition(QWidget& window, const Targets& targets, std::string_v
 
 void configureRecombination(QWidget& window, const Targets& targets, std::string_view mode)
 {
-    // The starless image becomes the window's target; the stars are the case's target.
+    // The starless image becomes the window's target; the stars are the case's target. The defaults add the stars
+    // as they are, with no mask; "screen" screens them back, "strength-0" puts back none.
     selectView(window, "starlessImage", targets.side("starless") ? "starless" : "");
     selectView(window, "starmaskImage", targets.target ? targets.target->getUniqueName() : "");
+    setCurrentText(window, "maskSource", QStringLiteral("None"));
     selectView(window, "maskImage", "");
     setChecked(window, "invertMask", false);
-    if (mode != "-")
+    setCurrentText(window, "blendSelector", mode == "screen" ? QStringLiteral("Screen") : QStringLiteral("Add"));
+    setDouble(window, "starsStrengthValue", mode == "strength-0" ? 0.0 : 1.0);
+    setDouble(window, "tightenEdgesValue", 0.0);
+    setCurrentText(window, "shapeSelector", QStringLiteral("Binary Areas"));
+    if (mode != "-" && mode != "screen" && mode != "strength-0")
     {
         failUnknownMode("the starmask recombination", mode);
-    }
-}
-
-void configureProfiledRecombination(QWidget& window, const Targets& targets, std::string_view mode)
-{
-    selectView(window, "starlessImage", targets.side("starless") ? "starless" : "");
-    selectView(window, "starmaskImage", targets.target ? targets.target->getUniqueName() : "");
-    if (auto* profile = widgetOf<QLineEdit>(window, "starsProfile"))
-    {
-        profile->setText(QString());
-    }
-    setDouble(window, "scaleFactorValue", 1.0);
-    setDouble(window, "tightenEdgesValue", 0.0);
-    setChecked(window, "invertSelection", false);
-    setCurrentText(window, "shapeSelector", QStringLiteral("Binary Areas"));
-    if (mode != "-")
-    {
-        failUnknownMode("the profiled starmask recombination", mode);
     }
 }
 
@@ -715,17 +702,6 @@ std::vector<CombinationsProcess> makeProcesses()
         "StarmaskRecombination", "actionStarmask_Recombination", "multi_image_stacking.actionStarmask_Recombination",
         "StarmaskRecombinationProcess", "Starmask Recombination", "starmask-recombination", "starmask-recombination",
         true, configureRecombination));
-    processes.back().scene = "stars-rgb-float32";
-    processes.back().landing = ResultLanding::NewView;
-    processes.back().smooth = true;
-    processes.back().openSides = sidesStarless;
-    processes.back().changingMode = "-";
-
-    processes.push_back(typedProcess<ProfiledStarmaskRecombinationProcess, ProfiledStarmaskRecombinationParams>(
-        "ProfiledStarmaskRecombination", "actionProfiled_Starmask_Recombination",
-        "multi_image_stacking.actionProfiled_Starmask_Recombination", "ProfiledStarmaskRecombinationProcess",
-        "Profiled Starmask Recombination", "", "profiled-starmask-recombination", true,
-        configureProfiledRecombination));
     processes.back().scene = "stars-rgb-float32";
     processes.back().landing = ResultLanding::NewView;
     processes.back().smooth = true;

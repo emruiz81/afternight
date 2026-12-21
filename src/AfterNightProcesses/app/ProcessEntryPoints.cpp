@@ -73,7 +73,6 @@
 #include "processes/NonInteractiveProcesses.h"
 #include "processes/NarrowbandPaletteComposerProcess.h"
 #include "processes/PixelMathProcess.h"
-#include "processes/ProfiledStarmaskRecombinationProcess.h"
 #include "processes/PhotometricColorCalibration/PhotometricColorCalibrationProcess.h"
 #include "processes/RangeSelectionProcess.h"
 #include "processes/ResizeProcess.h"
@@ -88,7 +87,6 @@
 #include "processes/StarnetStarMaskProcess.h"
 #include "processes/StarmaskRecombinationProcess.h"
 #include "processes/StatisticalStretch.h"
-#include "processes/TightenEdgesProcess.h"
 #include "processes/TotalVariationDenoiseProcess.h"
 #include "processes/UnsharpMaskProcess.h"
 
@@ -244,11 +242,6 @@ bool ProcessLauncher::openImageIntegrationWith(const QJsonObject& setup, const Q
 void ProcessLauncher::starmaskRecombination() const
 {
     LAUNCH_TOP_LEVEL_WITH_APP(StarmaskRecombinationProcess);
-}
-
-void ProcessLauncher::profiledStarmaskRecombination() const
-{
-    LAUNCH_TOP_LEVEL_WITH_APP(ProfiledStarmaskRecombinationProcess);
 }
 
 void ProcessLauncher::executeStarReduction() const
@@ -429,11 +422,6 @@ void ProcessLauncher::executeMultiscaleTransform() const
 void ProcessLauncher::executeMorphologicalTransformation() const
 {
     LAUNCH_SINGLE_IMAGE_PROCESS(MorphologicalTransformationProcess);
-}
-
-void ProcessLauncher::executeTightenEdges() const
-{
-    LAUNCH_SINGLE_IMAGE_PROCESS(TightenEdgesProcess);
 }
 
 void ProcessLauncher::executeCosmeticCorrection() const

@@ -36,9 +36,9 @@ using namespace an::tests::processes;
 using namespace an::tests::processes::spatial;
 
 /// The actions whose bodies read the pixel grid and nothing farther than the reach they state.
-constexpr std::array<std::string_view, 5u> kNativeRegionActions{
-    "actionMedian_Filter", "actionBilateral_Filter", "actionCosmetic_Correction_Filter",
-    "actionMorphological_Transformation", "actionTighten_Edges"};
+constexpr std::array<std::string_view, 4u> kNativeRegionActions{"actionMedian_Filter", "actionBilateral_Filter",
+                                                                "actionCosmetic_Correction_Filter",
+                                                                "actionMorphological_Transformation"};
 
 /// The actions whose bodies blur by a sigma that scales with a reduction: the Gaussian blur and the three detail
 /// filters.

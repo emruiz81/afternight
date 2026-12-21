@@ -1770,7 +1770,7 @@ TEST(ProcessWindowTexts, EveryHistoryStepNamesItsProcessAsAPersonReadsIt)
                     << word.toStdString() << "\" together";
             }
         });
-    EXPECT_GE(opened, 70) << "every process window";
+    EXPECT_GE(opened, 68) << "every process window";
     EXPECT_GE(named, 60) << "every process that works on an image";
 }
 
@@ -1833,7 +1833,7 @@ TEST(ProcessWindowTexts, AnAmpersandMarksALetterOrIsShown)
                                              << "\" marks no letter with its ampersand; double it to show it";
             }
         });
-    EXPECT_GE(opened, 70) << "every process window";
+    EXPECT_GE(opened, 68) << "every process window";
 }
 
 // No text of a process window names a part the window no longer has: its preview is the canvas, not an "RT preview
@@ -1859,5 +1859,5 @@ TEST(ProcessWindowTexts, NoTextNamesAPartTheWindowHasNot)
                 }
             }
         });
-    EXPECT_GE(opened, 70) << "every process window";
+    EXPECT_GE(opened, 68) << "every process window";
 }

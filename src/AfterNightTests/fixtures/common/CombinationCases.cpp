@@ -14,9 +14,7 @@ namespace
 
 constexpr const char* kBlendSource = "src/AfterNightProcesses/processes/ImageBlendProcess.cpp:463";
 constexpr const char* kLrgbSource = "src/AfterNightProcesses/processes/LRGBCombinationProcess.cpp:285";
-constexpr const char* kRecombinationSource = "src/AfterNightProcesses/processes/StarmaskRecombinationProcess.cpp:373";
-constexpr const char* kProfiledSource =
-    "src/AfterNightProcesses/processes/ProfiledStarmaskRecombinationProcess.cpp:753";
+constexpr const char* kRecombinationSource = "src/AfterNightProcesses/processes/StarmaskRecombinationProcess.cpp:834";
 constexpr const char* kStarnetSource = "src/AfterNightProcesses/processes/StarnetProcess.cpp:373";
 constexpr const char* kStarMaskSource = "src/AfterNightProcesses/processes/StarnetStarMaskProcess.cpp:386";
 
@@ -184,7 +182,7 @@ std::vector<CombinationCase> build()
         cases.push_back(std::move(item));
     }
 
-    // ---- The recombinations: a mask, an inverted mask, and the profiled process's edge tightening.
+    // ---- The recombinations: a mask, an inverted mask, and the edge tightening.
     for (const auto& [operation, text, settings, source] :
          {std::tuple{"recombination.masked", "the starless background plus the star image through a grey mask",
                      RecombinationCaseSettings{.mask = "stars-mono-float32"}, kRecombinationSource},
@@ -193,10 +191,11 @@ std::vector<CombinationCase> build()
                      RecombinationCaseSettings{.mask = "stars-mono-float32", .invertMask = true}, kRecombinationSource},
           std::tuple{"recombination.tightened",
                      "the starless background plus the star image with its edges tightened by 0.5",
-                     RecombinationCaseSettings{.tightenEdges = 0.5}, kProfiledSource},
+                     RecombinationCaseSettings{.tightenEdges = 0.5}, kRecombinationSource},
           std::tuple{"recombination.tightened-masked",
                      "the starless background plus the star image with its edges tightened by 0.8, through a grey mask",
-                     RecombinationCaseSettings{.mask = "stars-mono-float32", .tightenEdges = 0.8}, kProfiledSource}})
+                     RecombinationCaseSettings{.mask = "stars-mono-float32", .tightenEdges = 0.8},
+                     kRecombinationSource}})
     {
         CombinationCase item;
         item.operation = operation;

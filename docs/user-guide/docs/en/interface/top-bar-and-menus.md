@@ -434,7 +434,7 @@ controls:
   - name: Morphology
     kind: action
     default: ""
-    effect: "**Morphological Transformation** and **Tighten Edges**."
+    effect: "**Morphological Transformation**."
     enabled: With an image.
   - name: Multiscale
     kind: action
@@ -459,7 +459,7 @@ controls:
   - name: Star Processing
     kind: action
     default: ""
-    effect: "**Profiled Starmask Recombination**, **Starmask Recombination**, **Star Reduction**, **Starnet++** and **Star Profiler**."
+    effect: "**Starmask Recombination**, **Star Reduction**, **Starnet++** and **Star Profiler**."
     enabled: With an image.
   - name: Utilities
     kind: action

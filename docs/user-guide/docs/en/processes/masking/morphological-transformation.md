@@ -372,7 +372,8 @@ Samples that held no number are still there
 - [Binarize](binarize.md), to cut a soft mask to black and white before or after reshaping it.
 - [Mask Drawing](mask-drawing.md) and [Star Mask](../star-operations/star-mask.md), to draw a mask by hand or make
   one from the stars.
-- [Tighten Edges](../color-adjustment/tighten-edges.md), which darkens edges with a fixed filter of 3 by 3 pixels.
+- [Starmask Recombination](../star-operations/starmask-recombination.md), whose **Tighten Edges** darkens the
+  stars' edges with a fixed filter of 3 by 3 pixels.
 - [Median Filter](../noise-reduction/median-filter.md), for the median of a whole square.
 - [Masks](../../interface/masks.md) and [Image History](../../interface/image-history.md), to attach the result to
   another image as its mask, and to undo the step.

@@ -146,7 +146,6 @@ constexpr HelpPage kHelpPages[] = {
     {"actionNon_Local_Bayes_Filter", "processes/noise-reduction/nl-bayes.html"},
     {"actionPhotometric_Color_Calibration", "processes/color-calibration/photometric-cc.html"},
     {"actionPixel_Math_2", "processes/pixel-math/pixel-math.html"},
-    {"actionProfiled_Starmask_Recombination", "processes/star-operations/profiled-starmask-recomb.html"},
     {"actionRange_Selection", "processes/analysis/range-selection.html"},
     {"actionRemove_Mask", "interface/masks.html"},
     {"actionResize", "processes/geometry/resize.html"},
@@ -162,7 +161,6 @@ constexpr HelpPage kHelpPages[] = {
     {"actionStarnet", "processes/star-operations/starnet.html"},
     {"actionStarnet_Star_Mask", "processes/star-operations/starnet-star-mask.html"},
     {"actionStatistical_Stretch", "processes/stretching/statistical-stretch.html"},
-    {"actionTighten_Edges", "processes/color-adjustment/tighten-edges.html"},
     {"actionTotal_Variation_Denoise_Filter", "processes/noise-reduction/total-variation-denoise.html"},
     {"actionUnsharp_Mask", "processes/sharpening/unsharp-mask.html"},
 };
@@ -222,7 +220,6 @@ constexpr PageSurface kPageSurfaces[] = {
     {"actionMorphological_Transformation", ProcessSurface::PreviewPage, ProcessColumnWidth::Wide},
     {"actionNoise_Generator", ProcessSurface::PreviewPage, ProcessColumnWidth::Wide},
     {"actionNon_Local_Bayes_Filter", ProcessSurface::PreviewPage, ProcessColumnWidth::Standard},
-    {"actionTighten_Edges", ProcessSurface::PreviewPage, ProcessColumnWidth::Standard},
     {"actionTotal_Variation_Denoise_Filter", ProcessSurface::PreviewPage, ProcessColumnWidth::Standard},
     {"actionUnsharp_Mask", ProcessSurface::PreviewPage, ProcessColumnWidth::Standard},
     // The mask, star and background processes. Multiscale Linear Transform arranges its page itself: the controls it
@@ -273,9 +270,8 @@ constexpr PageSurface kPageSurfaces[] = {
     // preview - the Palette Composer's grid of previews - and names the inputs still to choose until every one is.
     {"actionChannelComposition", ProcessSurface::PreviewPage, ProcessColumnWidth::Standard},
     {"actionMerge_CFA", ProcessSurface::PreviewPage, ProcessColumnWidth::Standard},
-    {"actionStarmask_Recombination", ProcessSurface::PreviewPage, ProcessColumnWidth::Standard},
+    {"actionStarmask_Recombination", ProcessSurface::PreviewPage, ProcessColumnWidth::Wide},
     {"actionNarrowbandPaletteComposer", ProcessSurface::PreviewPage, ProcessColumnWidth::Wide},
-    {"actionProfiled_Starmask_Recombination", ProcessSurface::PreviewPage, ProcessColumnWidth::Wide},
     // Image Integration fills its page whole: its frame sources, its workflow and its foot under a header that says
     // its job, its menus under the header's button.
     {"actionImage_Integration", ProcessSurface::FullPage, ProcessColumnWidth::Standard},
@@ -336,6 +332,8 @@ constexpr RetiredProcess kRetiredProcesses[] = {
     {"GRAYCstoration Filter", "actionNon_Local_Bayes_Filter"},
     {"Local Histogram Equalization", "actionCLA_Histogram_Equalization"},
     {"Star Profiler v1", "actionStar_Profiler"},
+    {"Profiled Starmask Recombination", "actionStarmask_Recombination"},
+    {"Tighten Edges", "actionStarmask_Recombination"},
 };
 
 /// The names of the retired processes an action's process covers, in the table's order.
@@ -628,8 +626,6 @@ void registerBuiltinProcessDescriptors()
     AN_REGISTER_PROCESS_SINGLE(kCategoryStarObject, actionStarnet, starnet, shared("Starnet++"));
     AN_REGISTER_PROCESS_TOPLEVEL(kCategoryMultiImageStacking, actionStarmask_Recombination, starmaskRecombination,
                                  shared("Starmask Recombination"));
-    AN_REGISTER_PROCESS_TOPLEVEL(kCategoryMultiImageStacking, actionProfiled_Starmask_Recombination,
-                                 profiledStarmaskRecombination, shared("Profiled Starmask Recombination"));
     AN_REGISTER_PROCESS_SINGLE(kCategoryStarObject, actionStar_Reduction, executeStarReduction,
                                shared("Star Reduction"));
     AN_REGISTER_PROCESS_SINGLE(kCategoryColor, actionSCNR, executeSCNR, shared("SCNR"));
@@ -684,7 +680,6 @@ void registerBuiltinProcessDescriptors()
                                shared("Multiscale Linear Transform"));
     AN_REGISTER_PROCESS_SINGLE(kCategoryFilters, actionMorphological_Transformation, executeMorphologicalTransformation,
                                shared("Morphological Transformation"));
-    AN_REGISTER_PROCESS_SINGLE(kCategorySharpening, actionTighten_Edges, executeTightenEdges, shared("Tighten Edges"));
     AN_REGISTER_PROCESS_SINGLE(kCategoryFilters, actionCosmetic_Correction_Filter, executeCosmeticCorrection,
                                shared("Cosmetic Correction"));
     AN_REGISTER_PROCESS_SINGLE(kCategoryFilters, actionBanding_Reduction_Filter, executeBandingReduction,

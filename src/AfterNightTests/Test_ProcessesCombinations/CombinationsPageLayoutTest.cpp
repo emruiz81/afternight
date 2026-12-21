@@ -152,8 +152,6 @@ AN_COMBINATIONS_PAGE_FITS(ImageCompare, "actionImage_Compare")
 // The processes launched on no image, which choose every image they read in their controls.
 AN_COMBINATIONS_PAGE_FITS(StarmaskRecombination, "actionStarmask_Recombination")
 AN_COMBINATIONS_PAGE_APPLIES(StarmaskRecombination, "actionStarmask_Recombination")
-AN_COMBINATIONS_PAGE_FITS(ProfiledStarmaskRecombination, "actionProfiled_Starmask_Recombination")
-AN_COMBINATIONS_PAGE_APPLIES(ProfiledStarmaskRecombination, "actionProfiled_Starmask_Recombination")
 AN_COMBINATIONS_PAGE_FITS(NarrowbandPaletteComposer, "actionNarrowbandPaletteComposer")
 AN_COMBINATIONS_PAGE_APPLIES(NarrowbandPaletteComposer, "actionNarrowbandPaletteComposer")
 AN_COMBINATIONS_PAGE_FITS(ChannelComposition, "actionChannelComposition")

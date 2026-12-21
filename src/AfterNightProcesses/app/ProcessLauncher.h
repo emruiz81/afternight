@@ -113,7 +113,6 @@ public:
 
     void starnet() const;
     void starmaskRecombination() const;
-    void profiledStarmaskRecombination() const;
     void executeStarReduction() const;
     void executeStarMask() const;
     void executeStarnetStarMask() const;
@@ -160,7 +159,6 @@ public:
     void executeMultiscaleTransform() const;
 
     void executeMorphologicalTransformation() const;
-    void executeTightenEdges() const;
     void executeCosmeticCorrection() const;
     void executeBandingReduction() const;
     void executeBilateralFilter() const;

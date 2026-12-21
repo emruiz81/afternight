@@ -3,12 +3,12 @@
 
 /// @file
 /// Reset puts a process dialog back to the values it opens with: the multiscale sharpen's scales, the range selection's
-/// lightness, the total variation denoise's epsilon and the profiled recombination's edge softening.
+/// lightness, the total variation denoise's epsilon and the starmask recombination's edge softening.
 
 #include "Test_ProcessFramework/ProcessWindowCaseSupport.h"
 
-#include "processes/ProfiledStarmaskRecombinationProcess.h"
 #include "processes/RangeSelectionProcess.h"
+#include "processes/StarmaskRecombinationProcess.h"
 #include "processes/TotalVariationDenoiseProcess.h"
 
 #include <QCheckBox>
@@ -78,9 +78,9 @@ template <typename WindowT> WindowHandle<QWidget> openTyped(ImageViewControl& ta
         ResetValue{"Total Variation Denoise", openTyped<TotalVariationDenoiseProcess>,
                    [](const QWidget& window) { return spinText<QDoubleSpinBox>(window, "epsValue"); },
                    [](const QWidget& window) { moveSpin<QDoubleSpinBox>(window, "epsValue"); }},
-        ResetValue{"Profiled Starmask Recombination",
+        ResetValue{"Starmask Recombination",
                    [](ImageViewControl&) {
-                       WindowHandle<QWidget> window(new ProfiledStarmaskRecombinationProcess());
+                       WindowHandle<QWidget> window(new StarmaskRecombinationProcess());
                        window->setAttribute(Qt::WA_DeleteOnClose, false);
                        return window;
                    },

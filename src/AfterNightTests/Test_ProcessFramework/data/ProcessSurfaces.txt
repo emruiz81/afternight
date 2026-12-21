@@ -68,8 +68,7 @@ tone_brightness.actionHistogram_Transformation | preview page | wide
 transforms.actionGeneralized_Hyperbolic_Transformation | preview page | wide
 transforms.actionCurves_Transformation | preview page | wide
 star_object.actionStarnet | mirror page | standard
-multi_image_stacking.actionStarmask_Recombination | preview page | standard
-multi_image_stacking.actionProfiled_Starmask_Recombination | preview page | wide
+multi_image_stacking.actionStarmask_Recombination | preview page | wide
 star_object.actionStar_Reduction | preview page | standard
 color.actionSCNR | mirror page | standard
 filters.actionMedian_Filter | preview page | standard
@@ -104,7 +103,6 @@ background_extraction.actionBackground_Extraction | preview page | wide
 background_extraction.actionAuto_Gradient_Removal | preview page | standard
 transforms.actionMultiscale_Linear_Transform | preview page | standard
 filters.actionMorphological_Transformation | preview page | wide
-sharpening_enhancement.actionTighten_Edges | preview page | standard
 filters.actionCosmetic_Correction_Filter | preview page | wide
 filters.actionBanding_Reduction_Filter | preview page | standard
 filters.actionBilateral_Filter | preview page | standard

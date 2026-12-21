@@ -95,8 +95,7 @@ tone_brightness.actionHistogram_Transformation | HistogramTransformationProcess 
 transforms.actionGeneralized_Hyperbolic_Transformation | GHTransformationProcess | ImageRTPreviewControl | splitter: controls, preview | checkbox, preview pane, opens on | Apply, Close, Reset | 1 | - | - | resizable | points | -
 transforms.actionCurves_Transformation | CurvesTransformationProcess | ImageRTPreviewControl | splitter: controls, preview | checkbox, preview pane, opens on | Apply, Close, Reset | 1 | - | - | resizable | - | -
 star_object.actionStarnet | StarnetProcess | ImageProcessControl | - | - | Close, Ok | 1 | - | - | fixed size | - | -
-multi_image_stacking.actionStarmask_Recombination | StarmaskRecombinationProcess | ImageRTPreviewControl | splitter: controls, preview | checkbox, no view, opens on | Close, Ok | 3 | - | - | resizable | - | -
-multi_image_stacking.actionProfiled_Starmask_Recombination | ProfiledStarmaskRecombinationProcess | ImageRTPreviewControl | splitter: controls, preview | checkbox, no view | Close, Ok, Reset | 2 | - | - | resizable | stars | -
+multi_image_stacking.actionStarmask_Recombination | StarmaskRecombinationProcess | ImageRTPreviewControl | splitter: controls, preview | checkbox, no view, opens on | Close, Ok, Reset | 3 | - | - | resizable | stars | -
 star_object.actionStar_Reduction | StarReductionProcess | ImageRTPreviewControl | splitter: controls, preview | checkbox, preview pane, opens on | Close, Ok, Reset | 1 | - | - | resizable | - | -
 color.actionSCNR | SCNRProcess | ImageProcessControl | - | - | Apply, Close | 1 | - | - | fixed size, without maximize button | - | -
 filters.actionMedian_Filter | MedianFilterProcess | ImageRTPreviewControl | row: controls, preview | checkbox, preview pane, opens on | Apply, Close, Reset | 1 | yes | - | resizable | - | -
@@ -131,7 +130,6 @@ background_extraction.actionBackground_Extraction | BackgroundExtractionProcess 
 background_extraction.actionAuto_Gradient_Removal | AutoGradientRemovalProcess | ImageRTPreviewControl | splitter: controls, preview | checkbox, preview pane, opens on | Apply, Close, Reset | 1 | - | - | resizable | - | -
 transforms.actionMultiscale_Linear_Transform | MultiscaleLinearProcess | ImageRTPreviewControl | splitter: inputs on both sides | checkbox, preview pane, opens on | Apply, Close, Reset | 1 | yes | - | resizable | - | -
 filters.actionMorphological_Transformation | MorphologicalTransformationProcess | ImageRTPreviewControl | row: controls, preview | checkbox, preview pane, opens on | Apply, Close, Reset | 1 | yes | - | resizable | - | -
-sharpening_enhancement.actionTighten_Edges | TightenEdgesProcess | ImageRTPreviewControl | splitter: controls, preview | checkbox, preview pane, opens on | Apply, Close, Reset | 1 | yes | - | resizable | - | -
 filters.actionCosmetic_Correction_Filter | CosmeticCorrectionProcess | ImageRTPreviewControl | row: controls, preview | checkbox, preview pane, opens on | Apply, Close, Reset | 1 | yes | - | resizable | - | -
 filters.actionBanding_Reduction_Filter | BandingReductionProcess | ImageRTPreviewControl | row: controls, preview | checkbox, preview pane, opens on | Apply, Close, Reset | 1 | yes | - | resizable | - | -
 filters.actionBilateral_Filter | BilateralFilterProcess | ImageRTPreviewControl | row: controls, preview | checkbox, preview pane, opens on | Apply, Close, Reset | 1 | yes | - | resizable | - | -

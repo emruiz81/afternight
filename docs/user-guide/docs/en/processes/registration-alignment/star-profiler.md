@@ -69,7 +69,7 @@ caption: >-
   saturated. Strong gradients, [hot pixels](../../reference/glossary.md#hot-pixel) and clipping change what is found.
 - For a profile you will use on stretched images, detect on the stretched image they come from. A stretch does not
   move the stars. The view's display mode changes nothing the detector reads.
-- The task reads and writes `.anstars` profiles, which Profiled Starmask Recombination reads too. A `.anspv1` profile
+- The task reads and writes `.anstars` profiles, which Starmask Recombination reads too. A `.anspv1` profile
   of the retired Star Profiler v1 is refused, whatever the file is called: detect again and save.
 - For sky positions, plate solve the image before you open the task. For catalog matches, install a
   [Gaia](../../reference/glossary.md#gaia) catalog on the **Catalogs & Data** page of **Edit > Settings...**.
@@ -423,7 +423,7 @@ controls:
     kind: combo
     default: Truncated Bell
     options: [Bell, Truncated Bell, Linear, Truncated Linear, Cubic, Quadratic]
-    effect: Chooses the falloff, as Profiled Starmask Recombination paints it.
+    effect: Chooses the falloff, as Starmask Recombination paints a profile's mask.
     enabled: With **Shaped Areas** ticked.
   - name: "% Pixel Increase"
     kind: spinbox
@@ -510,7 +510,7 @@ drawn magenta, and its residual is not held against it.
 ### Worked example
 
 The image is the Carina [master](../../reference/glossary.md#master) after Histogram Transformation with **Shadows**
-and **Midtones** at 0.02, whose stars [Profiled Starmask Recombination](../star-operations/profiled-starmask-recomb.md)
+and **Midtones** at 0.02, whose stars [Starmask Recombination](../star-operations/starmask-recombination.md)
 adds back. The master is plate solved, so every star is placed on the sky, and that page loads the `.anstars` file
 saved here. Set **Threshold** to 3.00 and choose **Detect Stars**.
 
@@ -599,8 +599,8 @@ The mask covers only the cores
 
 ## Related
 
-- [Profiled Starmask Recombination](../star-operations/profiled-starmask-recomb.md), which puts back the stars of a
-  saved profile.
+- [Starmask Recombination](../star-operations/starmask-recombination.md), which puts back the stars of a saved
+  profile.
 - [Star Mask](../star-operations/star-mask.md), for a star mask made by the same detector without a list.
 - [Plate Solving](plate-solving.md), to give the image the plate solution the task places its stars with.
 - [Image Registration](image-registration.md), to align images rather than measure their stars.

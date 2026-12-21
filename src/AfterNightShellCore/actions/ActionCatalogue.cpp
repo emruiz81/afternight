@@ -167,8 +167,6 @@ constexpr ActionSpec kSpecs[] = {
     {.id = ids::kCosmeticCorrectionFilter, .text = "Cosmetic Correction Filter", .group = ActionGroup::Process},
     {.id = ids::kBandingReductionFilter, .text = "Banding Reduction Filter", .group = ActionGroup::Process},
     {.id = ids::kStarProfiler, .text = "Star Profiler", .group = ActionGroup::Process},
-    {.id = ids::kTightenEdges, .text = "Tighten Edges", .group = ActionGroup::Process},
-    {.id = ids::kProfiledStarmaskRecombination, .text = "Profiled Starmask Recombination", .group = ActionGroup::Process},
     {.id = ids::kLockLayout, .text = "Lock Layout", .group = ActionGroup::Window, .iconKey = "lock"},
     {.id = ids::kUnlockLayout, .text = "Unlock Layout", .group = ActionGroup::Window, .iconKey = "unlock"},
     {.id = ids::kFitImagesToWindow, .text = "Fit Images To Window", .group = ActionGroup::Window, .iconKey = "zoom_fit"},

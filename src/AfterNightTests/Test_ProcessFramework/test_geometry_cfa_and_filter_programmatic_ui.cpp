@@ -3,8 +3,8 @@
 
 /// @file
 /// The geometry, filter-array and filter dialogs as their builders make them - Bilateral Filter, Binarize, CFA Integer
-/// Resample, Colorize, Crop, Integer Resample, Merge CFA, Noise Generator, Resize, Rotate, Split CFA and Tighten Edges:
-/// the widgets each window reads with their defaults, their sizes and their buttons.
+/// Resample, Colorize, Crop, Integer Resample, Merge CFA, Noise Generator, Resize, Rotate and Split CFA: the widgets
+/// each window reads with their defaults, their sizes and their buttons.
 
 #include <gtest/gtest.h>
 
@@ -23,7 +23,6 @@
 #include "processes/ResizeProcessUiBuilder.h"
 #include "processes/RotateProcessUiBuilder.h"
 #include "processes/SplitCFAProcessUiBuilder.h"
-#include "processes/TightenEdgesProcessUiBuilder.h"
 
 namespace
 {
@@ -291,29 +290,6 @@ TEST(SplitCFAProgrammaticUiTest, ConstructorDefaultsMatchContract)
     EXPECT_EQ(host.minimumSize(), host.maximumSize());
     EXPECT_TRUE(host.windowTitle().isEmpty()) << "the window titles itself after the target it splits";
     expectButtonSet(ui.buttonBox, {QDialogButtonBox::Ok, QDialogButtonBox::Close});
-}
-
-// The Tighten Edges dialog opens with no tightening at full amount, the preview on, and Apply, Close and Reset.
-TEST(TightenEdgesProgrammaticUiTest, ConstructorDefaultsMatchContract)
-{
-    QWidget host;
-    auto ui = an::ui::processes::buildTightenEdgesProcessUi(&host);
-
-    ASSERT_NE(ui.horizontalLayoutMain, nullptr);
-    ASSERT_NE(ui.verticalLayout_2, nullptr);
-    ASSERT_NE(ui.valueValue, nullptr);
-    ASSERT_NE(ui.valueSlider, nullptr);
-    ASSERT_NE(ui.amountValue, nullptr);
-    ASSERT_NE(ui.amountSlider, nullptr);
-    ASSERT_NE(ui.targetImageSelector, nullptr);
-    ASSERT_NE(ui.channelSelector, nullptr);
-
-    EXPECT_EQ(host.minimumSize(), QSize(300, 200));
-    EXPECT_EQ(host.windowTitle(), QStringLiteral("Tighten Edges"));
-    EXPECT_TRUE(ui.preview->isChecked());
-    EXPECT_DOUBLE_EQ(ui.valueValue->value(), 0.0);
-    EXPECT_DOUBLE_EQ(ui.amountValue->value(), 1.0);
-    expectButtonSet(ui.buttonBox, {QDialogButtonBox::Apply, QDialogButtonBox::Close, QDialogButtonBox::Reset});
 }
 
 } // anonymous namespace

@@ -20,7 +20,6 @@
 #include "processes/NLBayesProcess.h"
 #include "processes/NoiseGeneratorProcess.h"
 #include "processes/SpatialProcessSupport.h"
-#include "processes/TightenEdgesProcess.h"
 
 #include "controls/ProgressDialogControl.h"
 
@@ -216,7 +215,6 @@ TEST(ModulationTest, AModulatedProcesssParametersStartAtTheAmountItsDialogOpensA
     EXPECT_DOUBLE_EQ(LocalContrastEnhancementParams{}.amount, 1.0);
     EXPECT_DOUBLE_EQ(MorphologicalTransformationParams{}.amount, 1.0);
     EXPECT_DOUBLE_EQ(NLBayesParams{}.amount, 1.0);
-    EXPECT_DOUBLE_EQ(TightenEdgesParams{}.amount, 1.0);
 }
 
 TEST(NoiseGeneratorTest, ASeedIsHeldUntilAnApplyCompletesAndDrawnAgainAfter)

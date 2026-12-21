@@ -292,7 +292,6 @@ constexpr MenuItem kMaskGenerationItems[] = {
 
 constexpr MenuItem kMorphologyItems[] = {
     {MenuItemKind::Action, ids::kMorphologicalTransformation},
-    {MenuItemKind::Action, ids::kTightenEdges},
 };
 
 constexpr MenuItem kMultiscaleItems[] = {
@@ -318,7 +317,6 @@ constexpr MenuItem kPreprocessItems[] = {
 };
 
 constexpr MenuItem kStarProcessingItems[] = {
-    {MenuItemKind::Action, ids::kProfiledStarmaskRecombination},
     {MenuItemKind::Action, ids::kStarmaskRecombination},
     {MenuItemKind::Action, ids::kStarReduction},
     {MenuItemKind::Action, ids::kStarnet},

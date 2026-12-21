@@ -4312,8 +4312,6 @@ sources Test_ProcessesSpatial
     header   src/AfterNightProcesses/processes/NoiseGeneratorProcessUiBuilder.h
     header   src/AfterNightControls/controls/RTPreviewUiCommon.h
     header   src/AfterNightProcesses/processes/SpatialProcessSupport.h
-    header   src/AfterNightProcesses/processes/TightenEdgesProcess.h
-    header   src/AfterNightProcesses/processes/TightenEdgesProcessUiBuilder.h
     header   src/AfterNightProcesses/processes/TotalVariationDenoiseProcess.h
     header   src/AfterNightProcesses/processes/TotalVariationDenoiseProcessUiBuilder.h
     header   src/AfterNightProcesses/processes/UnsharpMaskProcess.h
@@ -5377,8 +5375,6 @@ sources Test_ProcessesCombinations
     header   src/AfterNightProcesses/processes/NBRGBCombinationProcess.h
     header   src/AfterNightProcesses/processes/NBRGBCombinationProcessUiBuilder.h
     header   src/AfterNightProcesses/processes/PointwiseProcessUtils.h
-    header   src/AfterNightProcesses/processes/ProfiledStarmaskRecombinationProcess.h
-    header   src/AfterNightProcesses/processes/ProfiledStarmaskRecombinationProcessUiBuilder.h
     header   src/AfterNightControls/controls/RTPreviewUiCommon.h
     header   src/AfterNightProcesses/processes/StarmaskRecombinationProcess.h
     header   src/AfterNightProcesses/processes/StarmaskRecombinationProcessUiBuilder.h
@@ -6633,8 +6629,6 @@ sources Test_ProcessFramework
     header   src/AfterNightProcesses/processes/PointwiseProcessUtils.h
     header   src/AfterNightProcesses/processes/ProcessCommonUtils.h
     header   src/AfterNightProcesses/processes/ProcessMetadataUtils.h
-    header   src/AfterNightProcesses/processes/ProfiledStarmaskRecombinationProcess.h
-    header   src/AfterNightProcesses/processes/ProfiledStarmaskRecombinationProcessUiBuilder.h
     header   src/AfterNightControls/controls/RTPreviewUiCommon.h
     header   src/AfterNightProcesses/processes/RangeSelectionProcess.h
     header   src/AfterNightProcesses/processes/RangeSelectionProcessUiBuilder.h
@@ -6653,7 +6647,6 @@ sources Test_ProcessFramework
     header   src/AfterNightProcesses/processes/StarnetStarMaskProcessUiBuilder.h
     header   src/AfterNightProcesses/processes/StatisticalStretchUiBuilder.h
     header   src/AfterNightProcesses/processes/StretchProcessSupport.h
-    header   src/AfterNightProcesses/processes/TightenEdgesProcessUiBuilder.h
     header   src/AfterNightProcesses/processes/TotalVariationDenoiseProcess.h
     header   src/AfterNightProcesses/processes/TotalVariationDenoiseProcessUiBuilder.h
     header   src/AfterNightProcesses/processes/UnsharpMaskProcessUiBuilder.h

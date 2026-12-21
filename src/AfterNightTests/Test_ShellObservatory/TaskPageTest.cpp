@@ -747,7 +747,7 @@ TEST_F(TaskPage, EveryTaskHeaderShowsTheTasksIcon)
         EXPECT_GT(drawn, 4) << "the process's glyph is drawn on the tile";
         EXPECT_LT(drawn, static_cast<int>(glyph * glyph) / 2) << "the glyph's shape, not a square of its colour";
     });
-    EXPECT_GE(opened, 70) << "every task the registry offers as a page";
+    EXPECT_GE(opened, 68) << "every task the registry offers as a page";
     EXPECT_GE(glyphs, 6) << "the full pages and the combinations that choose their images show the glyph";
 }
 
@@ -777,7 +777,7 @@ TEST_F(TaskPage, EveryColumnsEyebrowIsAMenuThatReachesTheTask)
             EXPECT_TRUE(reaches) << "the eyebrow says \"" << eyebrow << "\"; the task is reached from \""
                                  << paths.front() << "\"";
         });
-    EXPECT_GE(opened, 70) << "every task the registry offers as a page";
+    EXPECT_GE(opened, 68) << "every task the registry offers as a page";
     EXPECT_GE(columns, 60) << "every task with a column";
 }
 
