@@ -141,13 +141,9 @@
     {
       "name": "ci-msvc",
       "displayName": "Continuous integration, Microsoft compiler, Release",
-      "description": "msvc-release on a hosted runner, which builds the optional toolchain's whole tree and runs the engine's suites: the release-only triplet, and sccache in front of the compiler.",
+      "description": "msvc-release on a hosted runner, which builds the optional toolchain's whole tree and runs the engine's suites: the release-only triplet, and no compiler cache, since it runs once a week.",
       "inherits": "msvc-release",
-      "cacheVariables": {
-        "AN_VCPKG_TRIPLET": "x64-windows-release",
-        "CMAKE_C_COMPILER_LAUNCHER": "sccache",
-        "CMAKE_CXX_COMPILER_LAUNCHER": "sccache"
-      }
+      "cacheVariables": { "AN_VCPKG_TRIPLET": "x64-windows-release" }
     },
     {
       "name": "ci-linux",

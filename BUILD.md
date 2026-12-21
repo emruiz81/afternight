@@ -213,7 +213,8 @@ the libraries are vcpkg packages built from source, some through the overlay por
 ## Continuous integration
 
 The workflows under `.github/workflows/` run the bootstrap and the presets of their own - `ci-windows`, `ci-msvc` and
-`ci-linux`, the release configurations with the release-only triplets (`x64-windows-release`, `x64-linux-release`) and
-a compiler cache - so a change to the build reaches CI without a workflow edit. Linux builds and tests on
-`ubuntu-26.04`, Windows on the Visual Studio 2026 runner. `release.yml` builds both installers and the user guide from
-a version tag.
+`ci-linux`, the release configurations with the release-only triplets (`x64-windows-release`, `x64-linux-release`) and,
+for the two that ship, a compiler cache - so a change to the build reaches CI without a workflow edit. Linux builds and
+tests on `ubuntu-26.04`, Windows on the Visual Studio 2026 runner. The Microsoft compiler's tree builds once a week and
+on request (`build-windows-msvc.yml`), not with every change. `release.yml` builds both installers and the user guide
+from a version tag.

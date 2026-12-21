@@ -1,0 +1,97 @@
+name: Build Windows Microsoft compiler
+
+# The optional Windows toolchain, kept buildable. clang-cl builds what ships, and every Windows build of ci.yml builds
+# that; the Microsoft compiler's whole tree builds here through the ci-msvc preset and runs the engine's suites, as the
+# ci-msvc workflow preset does, so a change only that compiler refuses is found within a week. The Windows address
+# sanitizer's tree is that compiler's too. It packages nothing.
+on:
+  workflow_dispatch:
+  # Weekly, on main, some hours after cache-windows.yml has refreshed the dependencies it restores.
+  schedule:
+    - cron: '17 9 * * 1'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-windows-msvc-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  prepare-cache:
+    uses: ./.github/workflows/cache-windows.yml
+    permissions:
+      contents: read
+
+  # No compiler cache: most of what one held would be a week old, and the room it takes in the repository's quota is
+  # what the caches every pull request restores need.
+  build:
+    needs: prepare-cache
+    runs-on: windows-2025-vs2026
+    timeout-minutes: 350
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+        with:
+          submodules: true
+
+      - name: Set up Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: '3.14'
+
+      - name: Restore the installed vcpkg manifests
+        uses: actions/cache/restore@v5
+        with:
+          path: |
+            vcpkg_installed
+            build/vcpkg/raw/vcpkg_installed
+          key: ${{ needs.prepare-cache.outputs.vcpkg_key }}
+          fail-on-cache-miss: true
+
+      - name: Restore Qt
+        uses: actions/cache/restore@v5
+        with:
+          path: Qt6
+          key: ${{ needs.prepare-cache.outputs.qt_key }}
+          fail-on-cache-miss: true
+
+      - name: Restore the bundled Python runtime
+        uses: actions/cache/restore@v5
+        with:
+          path: |
+            python/python/tools_msvc
+            python/python314.zip
+          key: ${{ needs.prepare-cache.outputs.python_key }}
+          fail-on-cache-miss: true
+
+      - name: Check the toolchain
+        run: python build/scripts/tools/bootstrap.py --tools
+
+      - name: Configure
+        shell: cmd
+        run: build\scripts\vsenv.cmd cmake --preset ci-msvc
+
+      - name: Build
+        shell: cmd
+        run: build\scripts\vsenv.cmd cmake --build --preset ci-msvc
+
+      - name: Run the engine's suites
+        shell: cmd
+        env:
+          AFTERNIGHT_TEST_RESULTS_DIR: ${{ github.workspace }}\test-results
+        run: |
+          mkdir test-results
+          build\scripts\vsenv.cmd ctest --preset ci-msvc-engine
+
+      - name: Upload test results
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v6
+        with:
+          name: afternight-windows-msvc-test-results-${{ github.sha }}
+          path: |
+            test-results/
+            build/cmake/ci-msvc/ctest-junit.xml
+          retention-days: 7
+          if-no-files-found: ignore

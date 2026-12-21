@@ -5,8 +5,8 @@ name: CI
 # depends on - the build scripts, the build's own definitions (a CMakeLists.txt anywhere, cmake/, the presets, the vcpkg
 # manifests), the installer, the submodule pins and the Windows workflows. The label is read when a run starts, so a
 # label added to an open pull request takes effect at its next push. A change to documentation alone builds nothing,
-# and `CI Complete` still reports, so it can be the one required check. Wherever Windows builds, the Microsoft
-# compiler's tree builds beside clang-cl's and runs the engine's suites, so the optional toolchain cannot rot.
+# and `CI Complete` still reports, so it can be the one required check. Windows builds clang-cl's tree, the one that
+# ships; build-windows-msvc.yml keeps the Microsoft compiler's buildable, once a week.
 
 on:
   pull_request:
@@ -166,7 +166,6 @@ jobs:
       run_tests: ${{ github.event_name != 'workflow_dispatch' || inputs.run_tests }}
       build_installer: ${{ inputs.build_installers || false }}
       skip_tests: ${{ inputs.skip_tests || '' }}
-      msvc: true
 
   # The one check a ruleset requires. Each job counts when the gate asked for it, and a job the gate skipped counts
   # as skipped - never as a pass it did not earn.

@@ -518,8 +518,9 @@ TEST(WorkflowDriver, TheSamplerPlacesAResidentPeakInItsPhase)
         void* (*volatile touch)(void*, int, std::size_t) = std::memset;
         touch(block.data(), 1, kBytes);
         std::this_thread::sleep_for(std::chrono::milliseconds(60));
-        sampler.setPhase("released");
     }
+    // Named once the block is gone: a sample taken between the name and the release would read the block in this phase.
+    sampler.setPhase("released");
     std::this_thread::sleep_for(std::chrono::milliseconds(30));
     const ResidentMemorySampler::Summary summary = sampler.stop();
 
