@@ -89,8 +89,9 @@ namespace
         EXPECT_TRUE(layout.has_value());
         return *layout;
     }
-    const std::uint64_t row = request->extent.width() * request->samplesPerPixel * request->elementSizeBytes +
-                              static_cast<std::uint64_t>(rowPaddingSamples) * request->elementSizeBytes;
+    const std::uint64_t row =
+        static_cast<std::uint64_t>(request->extent.width()) * request->samplesPerPixel * request->elementSizeBytes +
+        static_cast<std::uint64_t>(rowPaddingSamples) * request->elementSizeBytes;
     const std::optional<an::ImageLayout> layout =
         an::ImageLayout::createWithStrides(*request, row, row * request->extent.height(), an::defaultEngineLimits());
     EXPECT_TRUE(layout.has_value());
