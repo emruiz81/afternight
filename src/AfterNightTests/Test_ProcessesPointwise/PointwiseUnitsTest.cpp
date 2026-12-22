@@ -1179,14 +1179,31 @@ TEST_F(PointwiseUnitsTest, AStepNamesTheChannelOfAColourTargetAlone)
     dropView(*m_context, greyView);
 }
 
-// The exposure factor, in single precision: one plus a fifth of a positive setting, one plus 0.02 plus a fifth of a
-// negative one.
-TEST(PointwiseUnits, TheExposureFactorIsOnePlusAFifthOfTheSetting)
+// The exposure factor is two raised to the setting in stops: zero is the identity, a stop doubles and minus one halves,
+// and the factor rises through zero without a step, so that no setting below zero brightens - the old scale's factor
+// was 1.02 just below zero.
+TEST(PointwiseUnits, TheExposureFactorIsTwoRaisedToTheStops)
 {
-    EXPECT_EQ(ExposureCorrectionProcess::exposureFactor(0.0), 1.0f);
-    EXPECT_EQ(ExposureCorrectionProcess::exposureFactor(1.5), 1.0f + 1.5f / 5.0f);
-    EXPECT_EQ(ExposureCorrectionProcess::exposureFactor(-1.0), 1.0f + (0.02f + -1.0f / 5.0f));
-    EXPECT_EQ(ExposureCorrectionProcess::exposureFactor(5.0), 2.0f);
+    EXPECT_EQ(ExposureCorrectionProcess::exposureFactor(0.0), 1.0);
+    EXPECT_EQ(ExposureCorrectionProcess::exposureFactor(1.0), 2.0);
+    EXPECT_EQ(ExposureCorrectionProcess::exposureFactor(-1.0), 0.5);
+    EXPECT_EQ(ExposureCorrectionProcess::exposureFactor(5.0), 32.0);
+    EXPECT_EQ(ExposureCorrectionProcess::exposureFactor(-5.0), 1.0 / 32.0);
+    EXPECT_NEAR(ExposureCorrectionProcess::exposureFactor(1.5), 2.8284271247461903, 1.0e-12);
+
+    double previous = ExposureCorrectionProcess::exposureFactor(-0.2);
+    for (int hundredths = -19; hundredths <= 20; ++hundredths)
+    {
+        const double stops = static_cast<double>(hundredths) / 100.0;
+        const double factor = ExposureCorrectionProcess::exposureFactor(stops);
+        EXPECT_GT(factor, previous) << "the factor rises at " << stops;
+        EXPECT_LT(factor - previous, 0.01) << "the factor steps at " << stops;
+        if (hundredths < 0)
+        {
+            EXPECT_LT(factor, 1.0) << stops << " stops brighten";
+        }
+        previous = factor;
+    }
 }
 
 // The saturation's selector names seven hue ranges, the second crossing zero.

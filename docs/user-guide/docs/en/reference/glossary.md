@@ -199,7 +199,7 @@ many other fields. AfterNight shows it in the EXIF Viewer, and a TIFF, PNG or JP
 ### Exposure stop
 
 A doubling or a halving of the light: a change of \(s\) stops multiplies a linear signal by \(2^s\), so +1 doubles it
-and -1 halves it. The value of Exposure Correction is not a number of stops.
+and -1 halves it. Exposure Correction's **Exposure** is a number of stops.
 
 ### Extension host
 

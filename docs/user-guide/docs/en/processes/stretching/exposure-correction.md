@@ -3,8 +3,8 @@ kind: process
 stage: finish
 menu: Process > Adjustments > Exposure
 summary: >-
-  Multiplies the image, or one of its color components, by one factor and holds the result between black and white,
-  for a small overall brightening or darkening.
+  Changes the exposure of the image, or of one of its color components, by a number of stops - each doubling or
+  halving every sample - and holds the result between black and white.
 data_in: either
 data_out: nonlinear
 destructive: true
@@ -23,7 +23,7 @@ glance:
     The same view, replaced, with one history step. Its size and pixel type are kept. No file, preset or report is
     written.
   state: >-
-    A stretched image that needs a small overall brightening or darkening. On linear data the factor is a change of
+    A stretched image that needs an overall brightening or darkening. On linear data the stops are a change of
     exposure, but the result is recorded as nonlinear, so every step that needs linear data comes first.
 derived: false
 ---
@@ -33,10 +33,9 @@ Exposure Correction multiplies every sample of the image by one factor and holds
 white. A factor above 1 brightens the image as a longer exposure would, and one below 1 darkens it. On an RGB image
 the factor can scale one channel or one color component instead.
 
-**Exposure** sets the factor, between 0.02 and 2. It is not a number of
-[exposure stops](../../reference/glossary.md#exposure-stop): a value of 1 multiplies by 1.2. No value makes a black
-[linear image](../../reference/glossary.md#linear-image) visible, which is the work of a
-[stretch](../../reference/glossary.md#stretch).
+**Exposure** is a number of [exposure stops](../../reference/glossary.md#exposure-stop), from -5 to +5: +1 doubles
+every sample, -1 halves it, and 0 changes nothing. A [stretch](../../reference/glossary.md#stretch), not a factor,
+makes a black [linear image](../../reference/glossary.md#linear-image) visible.
 
 **Apply** replaces the image or [sequence](../../reference/glossary.md#sequence) with the scaled one, keeps its size
 and [pixel type](../../reference/glossary.md#pixel-type), and adds one step to its
@@ -51,14 +50,15 @@ alt: >-
   histogram with one broad peak near its left third and the lines Clipping Low and Clipping High in its corner, its
   toolbar, and Exposure at 1.50 with its slider right of the middle. Reset, Close and Apply stand in its footer.
 caption: >-
-  Exposure Correction on a stretched master with Exposure at 1.50, a factor of 1.3. The histogram and the readout at
-  the top are counted from the brightened preview.
+  Exposure Correction on a stretched master, brightened by a factor of 1.3. The histogram and the readout at the top
+  are counted from the brightened preview.
 ```
 
 ## Before you start
 
-- Exposure Correction does not stretch. Its largest factor is 2, which leaves a linear
-  [master](../../reference/glossary.md#master) black in the view's **Linear** display mode.
+- Exposure Correction does not stretch. It multiplies every sample alike, so on a linear
+  [master](../../reference/glossary.md#master) the stars and the brightest structure reach white long before the
+  background shows in the view's **Linear** display mode.
 - On linear data the factor is a true change of exposure until a sample clips, and on stretched data it only
   scales the displayed values. Either way **Apply** records the result as nonlinear: run every step that needs
   linear data first.
@@ -79,8 +79,8 @@ caption: >-
    holds its controls, and **Apply** is disabled.
 2. **Choose the channel.** Leave **Channel** at **RGB** to scale the three channels by one factor. Choose a single
    channel or component only to change color on purpose.
-3. **Set the exposure.** Raise **Exposure** above 0 to brighten, or lower it below -0.10 to darken. The preview
-   follows, and the peak of the histogram moves right or left.
+3. **Set the exposure.** Raise **Exposure** above 0 to brighten, or lower it below 0 to darken: each whole stop
+   doubles or halves the samples. The preview follows, and the peak of the histogram moves right or left.
 4. **Watch the highlights.** Read **Clipping High** in the corner of the histogram while you brighten. Lower the
    value again when it starts to rise: what it counts has become white.
 5. **Check the preview at 100 %.** Zoom the canvas into the brightest stars and the brightest structure, and hold
@@ -131,14 +131,14 @@ controls:
   - name: Exposure
     kind: spinbox
     default: "0.00"
-    widget: {min: -5, max: 5, step: 0.03, decimals: 2}
-    effect: Sets the factor every sample is multiplied by. Above 0 it brightens, up to twice at the top of the range. Below -0.10 it darkens, down to a fiftieth at the bottom.
-    range: The slider beside the box moves the same value in steps of 0.01. At 0 the factor is 1 and nothing changes. At -0.10 the factor is 1 again, and between -0.10 and 0 the image is slightly brightened.
+    widget: {min: -5, max: 5, step: 0.05, decimals: 2}
+    effect: Sets the change in stops, shown with EV after it. Every sample is multiplied by 2 raised to the value. +1 doubles the samples and -1 halves them. Above 0 it brightens, up to 32 times at the top of the range; below 0 it darkens, down to a 32nd at the bottom.
+    range: The arrows step by 0.05 and the slider beside the box by 0.01. At 0 the factor is 1 and nothing changes. The factor rises smoothly through 0, so every value below 0 darkens.
     enabled: Disabled while Apply runs. Any value but 0 enables **Apply**.
-    tradeoff: A factor above 1 sends every sample above 1 divided by the factor to white, which no later step brings back. The value is not a number of stops, and the label does not say which factor it stands for.
+    tradeoff: A factor above 1 sends every sample above 1 divided by the factor to white, which no later step brings back. One stop up whitens everything above 0.5.
     scope: The preview and Apply, on the channel or component **Channel** selects, on images and sequences. A mask is blended afterwards.
     persistence: Until the task closes. Each preview and each Apply takes the value as it is when it starts. **Reset** and a finished Apply return it to its default.
-    note: The tooltip of the box and of the slider states the two factors.
+    note: The tooltip of the box and of the slider says what a stop does.
   - name: Target Image
     kind: combo
     default: The active image
@@ -178,14 +178,14 @@ controls:
     kind: button
     default: ""
     effect: Scales the image, or every frame of the sequence, with the value and the channel as they are when you press it, and then returns the controls to their defaults.
-    enabled: When **Exposure** is not 0. That includes -0.10, where the factor is 1. It is disabled when the task opens, and **Cancel** takes its place while a run works. While something else is working on the image, it only shows a warning.
+    enabled: When **Exposure** is not 0. It is disabled when the task opens, and **Cancel** takes its place while a run works. While something else is working on the image, it only shows a warning.
     tradeoff: The run writes the result beside the image, which needs the memory of a second image, in one pass over the processor threads it is given. A mask and a component choice add passes. When the memory limit cannot hold the result, nothing is written and a message says so.
     scope: The whole image or sequence, with the mask and its inversion as they are when you press it, blended afterwards.
     persistence: >-
       The image and its history keep the result, and Undo brings the image back. The history step is
-      **Exposure Correction** and reads, for example, `Adjust exposure to 1.5 in channel: RGB`, without the channel
-      for a grayscale image. It records the value, not the factor or its stops, and not the toolbar's choices or
-      the mask.
+      **Exposure Correction** and reads, for example, `Exposure +1.50 EV (x2.83) in channel: RGB`, without the
+      channel for a grayscale image: the stops and the factor they give. It records neither the toolbar's choices
+      nor the mask.
     note: Closing the task instead discards the value and a preview on its way. The task has no presets, and nothing of it is saved between sessions.
 ```
 
@@ -227,43 +227,28 @@ controls:
 
 ### Model
 
-With \(e\) the value of **Exposure**, the factor \(m\) is
+With \(e\) the value of **Exposure** in stops, the factor \(m\) is
 
-\[
-m =
-\begin{cases}
-1 + e/5, & e > 0 \\
-1, & e = 0 \\
-1.02 + e/5, & e < 0
-\end{cases}
-\tag{1}
-\]
+\[ m = 2^{e} \tag{1} \]
 
 A sample \(x\) of the chosen channel or component then becomes
 
 \[ y = \min\bigl(1,\ \max(0,\ m\,x)\bigr) \tag{2} \]
 
-Equation (2) turns every sample at or above \(1/m\) into white. Below zero, equation (1) starts at 1.02 and not at
-1, so the factor jumps as the value crosses zero.
-
-A change of \(s\) stops multiplies linear samples by \(2^s\). The value that gives that factor follows from
-equation (1):
-
-\[ e = 5\,(2^s - 1) \ \text{ for } s > 0, \qquad e = 5\,(2^s - 1.02) \ \text{ for } s < 0 \tag{3} \]
-
-One stop up is the top of the range, 5. One stop down is -2.60, and the bottom of the range is about 5.6 stops
-down. Read the other way, a value of 1 is about a quarter of a stop.
+Equation (2) turns every sample at or above \(1/m\) into white. Equation (1) is 1 at zero and rises without a
+step, so a value just below zero darkens a little and one just above brightens a little. On linear samples
+\(e\) stops is the change a longer or shorter exposure by \(2^{e}\) would make, until a sample clips.
 
 Under a mask whose value at a pixel is \(k\), from 0 for black to 1 for white, the pixel becomes
 \((1 - k)\,x + k\,y\). The factor and the cut to white come before this blend.
 
 ### Boundaries
 
-- A floating-point sample below 0 becomes 0 and one above 1 becomes 1, at every value but 0, also at -0.10. Between
-  0 and 1 only an exact zero is black afterwards, because the factor is never below 0.02. An integer image also
-  loses the values that round to 0.
+- A floating-point sample below 0 becomes 0 and one above 1 becomes 1, at every value but 0. Between 0 and 1 only
+  an exact zero is black afterwards, because the factor is never below 1/32. An integer image also loses the values
+  that round to 0.
 - A sample that is not a number stays as it is, and a pixel the image marks as invalid is left unchanged.
-- The factor is computed in single precision. Floating-point samples are worked in their own precision, 8-bit and
+- The factor is computed in double precision. Floating-point samples are worked in their own precision, 8-bit and
   16-bit integers in single precision and 32-bit integers in double precision.
 - A stopped run writes nothing: the image and its history stay as they were. A run stops on **Cancel** in the
   column's footer, or when the image closes while Apply works.
@@ -271,8 +256,8 @@ Under a mask whose value at a pixel is \(k\), from 0 for black to 1 for white, t
 ### Worked example
 
 The picture above shows the task on the Carina Nebula master after Histogram Transformation with **Shadows** and
-[**Midtones**](../../reference/glossary.md#midtones) at 0.02, which leaves its background near 0.28. With **Channel** at **RGB** and **Exposure** at 1.50, equation (1)
-gives a factor of 1.3. Equation (2) moves the background to 0.36 and turns every sample at or above 0.77 into
+[**Midtones**](../../reference/glossary.md#midtones) at 0.02, which leaves its background near 0.28. With **Channel** at **RGB** and **Exposure** at 0.38, equation (1)
+gives a factor of 1.30. Equation (2) moves the background to 0.36 and turns every sample at or above 0.77 into
 white: the whole picture is brighter, and the brightest clouds and the star cores go flat.
 
 ```figure
@@ -284,36 +269,32 @@ images:
     alt: The whole frame after the change, the same nebula on a lighter gray background, with its brightest clouds and its star cores a flat white.
     label: After
 caption: >-
-  The stretched Carina Nebula master before and after Apply with Exposure at 1.50. Both are the whole frame as the
+  The stretched Carina Nebula master before and after Apply with a factor of 1.3. Both are the whole frame as the
   view shows it in the Linear display mode, without a display stretch.
 ```
 
-A value of 1.00 gives a factor of 1.2: samples of 0.25, 0.50 and 0.90 become 0.30, 0.60 and 1, the last one cut
-from 1.08. A negative value lowers white with everything else. At -1.00 the factor is 0.82: a sample of 0.50
-becomes 0.41, the background moves from 0.28 to 0.23, and nothing in the result is brighter than 0.82. At -0.05
-the factor is 1.01 and 0.50 becomes 0.505, which is brighter, not darker.
+A value of 1.00 gives a factor of 2: samples of 0.25, 0.40 and 0.90 become 0.50, 0.80 and 1, the last one cut from
+1.80. A negative value lowers white with everything else. At -1.00 the factor is 0.5: a sample of 0.50 becomes 0.25,
+the background moves from 0.28 to 0.14, and nothing in the result is brighter than 0.5. At -0.05 the factor is 0.966
+and 0.50 becomes 0.483.
 
-On the linear master itself the median is near 0.028. The largest value, 5, doubles it to 0.055, which is still
-black in the **Linear** display mode.
+On the linear master itself the median is near 0.028. The largest value, 5, multiplies it by 32 to about 0.9, and
+every sample above 1/32, about 0.031, turns white.
 
 ## Starting points
 
 | Situation | Start | Then adjust |
 | --- | --- | --- |
-| A stretched image a little too dark | **RGB**, and **Exposure** between 0.10 and 0.30 | Raise it in small steps. Stop when **Clipping High** rises or the star cores go flat. |
-| An image too bright | **RGB**, and **Exposure** at -1.00 | Lower it further, and check that the whites have not turned gray. |
-| A change counted in stops, on linear data | The value from equation (3) | Check each channel's white end, then stretch. The image is recorded as nonlinear from here on. |
+| A stretched image a little too dark | **RGB**, and **Exposure** between 0.10 and 0.40 | Raise it in small steps. Stop when **Clipping High** rises or the star cores go flat. |
+| An image too bright | **RGB**, and **Exposure** at -0.50 | Lower it further, and check that the whites have not turned gray. |
+| A change counted in stops, on linear data | **Exposure** at the number of stops | Check each channel's white end, then stretch. The image is recorded as nonlinear from here on. |
 | A change through a mask | The value first, with the mask off | Enable a mask with soft edges, then check its edges and the clipping inside it at 100 %. |
 
 ## When it goes wrong
 
-!!! danger "Exposure is not a number of stops"
-    The value is not an exponent of 2. A value of 1 multiplies by 1.2 and -1 by 0.82, and only 5 doubles the
-    samples. Use equation (3) when you need a number of stops, and equation (1) to repeat the change elsewhere.
-
-!!! danger "A value between -0.10 and 0 brightens"
-    Below zero the factor starts at 1.02. At -0.10 it is 1, and between -0.10 and 0 the image gets brighter. Type a
-    value below -0.10 to darken.
+!!! danger "A stop is a doubling"
+    +1 doubles every sample and whitens everything above 0.5; +2 whitens everything above 0.25. Brighten a
+    stretched image by a few tenths of a stop at a time, and watch **Clipping High**.
 
 !!! warning "Apply records the image as nonlinear"
     A scaling of linear data that clips nothing is recorded as nonlinear too, and a later process treats it so.
@@ -322,11 +303,6 @@ black in the **Linear** display mode.
 Apply is disabled
 :   **Cause.** **Exposure** is 0, which changes nothing.
 :   **Fix.** Move it to any other value.
-
-Apply at -0.10 changed nothing you can see
-:   **Cause.** The factor at -0.10 is 1, yet the run still cuts floating-point samples outside 0 to 1, adds a
-    history step and records the image as nonlinear.
-:   **Fix.** Undo the step. To leave an image as it is, close the task without Apply.
 
 Highlights turn flat white, or bright stars change color
 :   **Cause.** Samples above 1 divided by the factor were cut to white, and the three channels reach white at

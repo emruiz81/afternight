@@ -302,6 +302,10 @@ void configureExposure(ImageRTPreviewControl& window, std::string_view mode)
     {
         setDouble(window, "exposureValue", 0.0);
     }
+    else if (mode == "exposure-1")
+    {
+        setDouble(window, "exposureValue", 1.0);
+    }
     else if (mode == "exposure-1.5")
     {
         setDouble(window, "exposureValue", 1.5);
@@ -509,7 +513,7 @@ std::vector<PointwiseProcess> makeProcesses()
     processes.push_back(describe<ExposureCorrectionProcess, ExposureCorrectionParams>(
         "Exposure", "actionExposure", "tone_brightness.actionExposure", "ExposureCorrectionProcess",
         "exposure-correction", "exposure-correction", false, true, "exposure-1.5",
-        "Adjust exposure to 1.5 in channel: RGB", configureExposure));
+        "Exposure +1.50 EV (x2.83) in channel: RGB", configureExposure));
     processes.back().processName = "Exposure Correction";
     processes.push_back(describe<ArcSinhStretchProcess, ArcSinhStretchParams>(
         "ArcSinh", "actionArcSinh_Stretch", "tone_brightness.actionArcSinh_Stretch", "ArcSinhStretchProcess",
