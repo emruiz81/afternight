@@ -12,8 +12,8 @@
       "picture": "assets/images/processes/analysis/image-compare.webp",
       "page": "processes/analysis/image-compare.md",
       "data": ["linear2", "linear"],
-      "shows": "The Image Compare task's column with the linear master stretched by Histogram Transformation at Shadows and Midtones 0.02 as Image 1 and a copy of the linear master opened beside it as Image 2, split side by side in the Linear display mode",
-      "options": ["-Prepare", "Process > Intensity Transformations > Histogram Transformation|shadowsValue=0.02;midtonesValue=0.02", "-Page", "processes\\analysis\\image-compare.md", "-Set", "secondImageSelector@50,50;%keys=Home,Down,Return;horizontalSplitButton=On", "-Crop", "column", "-Height", "980", "-HoldSeconds", "60"]
+      "shows": "The Image Compare task's column with the linear master stretched by Histogram Transformation at Shadows and Midtones 0.02 as Image 1 and a copy of the linear master opened beside it as Image 2, split side by side in the Linear display mode, the Difference box giving each channel's figures",
+      "options": ["-Prepare", "Process > Intensity Transformations > Histogram Transformation|shadowsValue=0.02;midtonesValue=0.02", "-Page", "processes\\analysis\\image-compare.md", "-Set", "secondImageSelector@50,50;%keys=Home,Down,Return;horizontalSplitButton=On;%show=differenceReadout", "-Crop", "column", "-Height", "980", "-HoldSeconds", "60"]
     },
     {
       "picture": "assets/images/processes/analysis/range-selection.webp",

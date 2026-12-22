@@ -45,14 +45,15 @@ stars, the mask and the profile file stay as they were. The result is recorded a
 image: ../../assets/images/processes/star-operations/starmask-recombination.webp
 alt: >-
   The Starmask Recombination task's column. At its top the compact readout of the preview: a small histogram, the
-  clipped fractions, and Min, Max, Mean, Median and StdDev, the median at 0.2763. Below it the column's header, the
-  Preview box ticked, Preview area unticked and the Processed button, then Starless Image at RGB - starless, Stars
-  Image at RGB - star mask, and Mask (optional) reading NO IMAGE between arrows beside a dimmed Invert check box. Close
-  and OK stand in its footer.
+  clipped fractions, and Min, Max, Mean, Median and StdDev with their change from the starless image, the median at
+  0.2763. Below it the column's header, the Preview box ticked, Preview area unticked and the Processed button, then
+  three sections. Images: Starless Image at RGB - starless and Stars Image at RGB - star mask. Recombination: Blend at
+  Add, Stars Strength at 1.00 and Tighten Edges at 0.00, each with its slider. Mask: Mask at None beside a dimmed
+  Invert check box, a dimmed Mask Image reading NO IMAGE between arrows, and the dimmed heading Stars Profile, cut off
+  by the footer. Reset, Close and OK stand in the footer.
 caption: >-
-  Starmask Recombination with the starless Carina image and the star image Starnet++ made from it, without a mask, in
-  the column it had before it gained its blend, its strength and its profile mask. The readout at the top is counted
-  from the sum OK writes.
+  Starmask Recombination with the starless Carina image and the star image Starnet++ made from it, added back at full
+  strength without a mask. The readout at the top is counted from the sum OK writes.
 ```
 
 ## Before you start

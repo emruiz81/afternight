@@ -44,15 +44,17 @@ the files to another task, or write them as one [SER](../../reference/glossary.m
 image: ../../assets/images/processes/stacking-integration/image-list-analyzer.webp
 alt: >-
   The Image List Analyzer task, a page under a header naming Image List Analyzer. On the left, a table of the files
-  with the columns File, Date, Size and Filter, the others scrolled out of sight, its first row selected, over Add
-  Files, Add Folder, Remove Selected, Current Image 1, Total Images 35 and Clear All. In the middle, the preview of a
+  with the columns File, Date, Size, Filter, ISO/Gain, Offset, Exposure, CFA, Depth and Stars, the others scrolled out
+  of sight, its first row selected; every frame is 5544x3684, gain 11, offset 30, 180 s, 16-bit, and Stars counts
+  between 486 and 568 in the rows shown. Under it Add Files, Add Folder, Remove Selected, Current Image 1, Total
+  Images 35 and Clear All, then a grayed Measure Frames, Export List and Send To. In the middle, the preview of a
   color frame of a galaxy among stars under the label AUTOSTRETCH and a card of statistics, with a player under it. On
   the right, the summary of the file with its name and path, a histogram with narrow peaks near its left edge, the
-  greyed Optimize For Fast Play button, the status Images Already Optimized and the Export Sequence button. Reset and
-  Close stand at the page's foot.
+  greyed Optimize For Fast Play button, the status Images Already Optimized, Playback rate at 1 FPS and the Export
+  Sequence button. Reset and Close stand at the page's foot.
 caption: >-
-  Image List Analyzer with 35 raw color-filter lights of NGC 253, in Date order and optimized for playback, showing the
-  first of them.
+  Image List Analyzer with 35 raw color-filter lights of NGC 253, in Date order, optimized for playback and measured,
+  showing the first of them: about 550 stars in each frame.
 ```
 
 ## Before you start

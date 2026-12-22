@@ -47,12 +47,13 @@ alt: >-
   The Starnet++ task's column, with no readout at its top. Under the column's header it holds Target Image reading
   RGB, then the check boxes Upsample x2 and Pre-Stretch linear image, clear, and Highlight protection and Generate
   Stars Output, ticked; Output reading Subtractive Mask; Stride reading Standard (256), with a grayed box reading 256
-  beside it; Weights, an empty field whose gray text begins Default StarNet2_weights, with a Browse button; and the
-  green line StarNet2 is configured and ready to use, with a Configure button under it. The rest of the column is
-  empty down to Close and OK in its footer.
+  beside it; Weights, an empty field whose gray text begins Default StarNet2_weights, with a Browse button; then the
+  Star Mask group: Shape Star Mask, clear, a grayed Binary Mask, and Lower limit at 0.100000, Upper limit at 1.000000
+  and Smoothness at 0.00, each with its slider. Under the group the green line StarNet2 is configured and ready to use,
+  with a Configure button under it. The rest of the column is empty down to Close and OK in its footer.
 caption: >-
   Starnet++ at its defaults on the stretched Carina master, once AfterNight knows where StarNet2 is: the line above
-  Configure says the program is ready.
+  Configure says the program is ready, and the Star Mask group leaves the mask as StarNet2 gives it.
 ```
 
 ## Before you start

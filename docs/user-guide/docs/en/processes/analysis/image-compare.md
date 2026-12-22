@@ -41,16 +41,17 @@ The task has no **Apply**. It changes neither image, adds no step to a
 ```figure
 image: ../../assets/images/processes/analysis/image-compare.webp
 alt: >-
-  The Image Compare task's column. At its top the compact readout: a small histogram, the clipped fractions, the
-  astrometry line Solved 1.095″/px · SIP 4/4, and Min, Max, Mean, Median and StdDev, each with a change of ±0. Below
-  it the column's header, Preview area unticked and the Image 1 toggle, the Image 1 box at RGB, and two histograms one
-  above the other, captioned Image 1: RGB and Image 2: RGB-linear: the upper one a peak a little way in from its left
-  edge, the lower one a spike at the edge, each with its clipping in its corner. Under them the histogram toolbar and
-  the Mode row of three buttons with the second one pressed, and the Image 2 box at RGB-linear under it. The rest of
-  the column is empty down to Close, alone in the footer.
+  The Image Compare task's column, scrolled down. At its top the compact readout: a small histogram, the clipped
+  fractions, the astrometry line Solved 1.095″/px · SIP 4/4, and Min, Max, Mean, Median and StdDev, each with a change
+  of ±0. Below it the column's header, Preview area unticked and the Image 1 toggle, then the histogram captioned Image
+  2: RGB-linear, a spike at its left edge with its clipping in its corner, the histogram toolbar, and the Mode row of
+  five buttons with the second one, the horizontal split, pressed. Gain at 1.0 and Blink Interval at 500 ms are
+  grayed. The Difference box reads "The images differ: the largest difference is 0.8526." over rows R, G and B of
+  Mean, RMS and Max: means of 0.2765, 0.2657 and 0.2769, RMS of 0.2915, 0.2814 and 0.2957, and maxima of 0.7325,
+  0.8526 and 0.7325. Image 2 at RGB-linear stands under it, and Close alone in the footer.
 caption: >-
   Image Compare with the Carina master after Histogram Transformation as Image 1 and the linear master as Image 2,
-  split side by side: each image's histogram under its name.
+  split side by side, the column scrolled to the Difference box: what the stretch added, channel by channel.
 ```
 
 ## Before you start

@@ -47,8 +47,8 @@
       "picture": "assets/images/processes/stretching/exposure-correction.webp",
       "page": "processes/stretching/exposure-correction.md",
       "data": ["linear"],
-      "shows": "The Exposure task's column on the linear master stretched by Histogram Transformation at Shadows and Midtones 0.02, with Exposure at 1.50, the preview on",
-      "options": ["-Prepare", "Process > Intensity Transformations > Histogram Transformation|shadowsValue=0.02;midtonesValue=0.02", "-Page", "processes\\stretching\\exposure-correction.md", "-Set", "exposureValue=1.5", "-Crop", "column", "-Height", "980"]
+      "shows": "The Exposure task's column on the linear master stretched by Histogram Transformation at Shadows and Midtones 0.02, with Exposure at 0.38 EV, a factor of 1.30, the preview on",
+      "options": ["-Prepare", "Process > Intensity Transformations > Histogram Transformation|shadowsValue=0.02;midtonesValue=0.02", "-Page", "processes\\stretching\\exposure-correction.md", "-Set", "exposureValue=0.38", "-Crop", "column", "-Height", "980"]
     }
   ]
 }

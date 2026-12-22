@@ -33,8 +33,8 @@
       "picture": "assets/images/processes/stacking-integration/image-list-analyzer.webp",
       "page": "processes/stacking-integration/image-list-analyzer.md",
       "data": ["ngc253"],
-      "shows": "The Image List Analyzer task with the 35 raw lights of NGC 253, in Date order, optimized for playback, showing the first",
-      "options": ["-Page", "processes\\stacking-integration\\image-list-analyzer.md", "-Set", "addFiles?{ngc253:lights};optimizeButton!", "-Crop", "task", "-Width", "1536", "-Height", "980"]
+      "shows": "The Image List Analyzer task with the 35 raw lights of NGC 253, in Date order, optimized for playback and measured, showing the first",
+      "options": ["-Page", "processes\\stacking-integration\\image-list-analyzer.md", "-Set", "addFiles?{ngc253:lights};optimizeButton!;%until=measureButton;measureButton;%until=exportListButton", "-Crop", "task", "-Width", "1536", "-Height", "980"]
     },
     {
       "picture": "assets/images/processes/stacking-integration/image-stacking.webp",

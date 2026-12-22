@@ -44,14 +44,15 @@ and [pixel type](../../reference/glossary.md#pixel-type), and adds one step to i
 ```figure
 image: ../../assets/images/processes/stretching/exposure-correction.webp
 alt: >-
-  The Exposure task's column. At its top the compact readout of the preview: a small histogram, the clipped
-  fractions, and Min, Max, Mean, Median and StdDev with their change from the image. Below it the column's header,
-  Exposure, the Preview box ticked, Preview area unticked and the Processed button, Target Image and Channel at RGB, a
-  histogram with one broad peak near its left third and the lines Clipping Low and Clipping High in its corner, its
-  toolbar, and Exposure at 1.50 with its slider right of the middle. Reset, Close and Apply stand in its footer.
+  The Exposure task's column. At its top the compact readout of the preview: a small histogram, Clip Low at 0.000 %
+  and Clip High at 0.740 %, and Min, Max, Mean, Median and StdDev with their change from the image, the median at
+  0.3615, up 0.0831. Below it the column's header, Exposure, the Preview box ticked, Preview area unticked and the
+  Processed button, Target Image and Channel at RGB, a histogram of three peaks near its left third with a spike at its
+  right edge and the lines Clipping Low and Clipping High in its corner, its toolbar, and Exposure at 0.38 EV with its
+  slider a little right of the middle. Reset, Close and Apply stand in its footer.
 caption: >-
-  Exposure Correction on a stretched master, brightened by a factor of 1.3. The histogram and the readout at the top
-  are counted from the brightened preview.
+  Exposure Correction on a stretched master with Exposure at 0.38 EV, a factor of 1.30. The histogram and the readout
+  at the top are counted from the brightened preview.
 ```
 
 ## Before you start
