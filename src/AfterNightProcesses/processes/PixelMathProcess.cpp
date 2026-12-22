@@ -181,18 +181,12 @@ an::ui::processes::PixelMathSettings PixelMathProcess::settings() const
     asked.height = static_cast<std::uint32_t>((std::max)(0, m_ui.heightValue->value()));
     asked.colorSpace = static_cast<PixelMathColorSpace>(std::clamp(m_ui.colorSpaceSelector->currentIndex(), 0, 3));
     asked.colorFormat = static_cast<PixelMathColorFormat>(std::clamp(m_ui.colorFormatSelector->currentIndex(), 0, 5));
-    asked.singleThreaded = m_ui.singleThreaded->isChecked();
-    asked.processIn64Bits = m_ui.processIn64Bits->isChecked();
-    asked.codeOptimization = m_ui.codeOptimization->isChecked();
     return asked;
 }
 
 void PixelMathProcess::applySettings(const an::ui::processes::PixelMathSettings& settings)
 {
     m_ui.useSingleRGBKExpression->setChecked(settings.singleExpression);
-    m_ui.singleThreaded->setChecked(settings.singleThreaded);
-    m_ui.processIn64Bits->setChecked(true);
-    m_ui.codeOptimization->setChecked(settings.codeOptimization);
     m_ui.rescaleResult->setChecked(settings.rescale);
     m_ui.lowerBoundValue->setValue(settings.rescaleLow);
     m_ui.upperBoundValue->setValue(settings.rescaleHigh);
@@ -406,9 +400,6 @@ void PixelMathProcess::arrangeForPage()
         }
         formats->addStretch(1);
     }
-    // The three options of the run side by side where the column holds them, one under another where a font draws them
-    // wider.
-    an::ui::standSideBySideWhereItFits(*m_ui.horizontalLayout_6);
 }
 
 void PixelMathProcess::on_useSingleRGBKExpression_clicked(Qt::CheckState state)

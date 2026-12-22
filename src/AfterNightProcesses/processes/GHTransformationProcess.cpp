@@ -271,6 +271,10 @@ std::array<double, 3u> ghtLuminanceWeightsOf(const GHTransformationParams& param
     {
         weights = params.luminanceCoefficients;
     }
+    else if (params.luminanceSource == GhtLuminanceSource::Rec709)
+    {
+        weights = kGhtRec709Weights;
+    }
     for (double& weight : weights)
     {
         weight = (std::max)(0.0, weight);
@@ -364,8 +368,6 @@ GHTransformationProcess::GHTransformationProcess(ImageViewControl* control)
     QObject::connect(m_ui.transformationTypeSelector, &QComboBox::currentTextChanged, this,
                      &GHTransformationProcess::on_transformationTypeSelector_currentTextChanged);
 
-    QObject::connect(m_ui.humanWeightedLuminance, &QCheckBox::checkStateChanged, this,
-                     &GHTransformationProcess::on_HumanWeightedLuminanceClicked);
     QObject::connect(m_ui.colourClipSelector, &QComboBox::currentTextChanged, this,
                      &GHTransformationProcess::on_colourClipSelector_currentTextChanged);
     QObject::connect(m_ui.lumCoeffSourceSelector, &QComboBox::currentTextChanged, this,
@@ -441,9 +443,6 @@ GHTransformationProcess::GHTransformationProcess(ImageViewControl* control)
     m_preview_histogram_widget->setClippingInfoEnabled(true);
     m_ui.previewChartScrollArea->setWidget(m_preview_histogram_widget.get());
 
-    m_ui.humanWeightedLuminance->setChecked(true);
-    m_ui.humanWeightedLuminance->setEnabled(false);
-
     updateSupportedPlotResolutions();
     {
         const QSignalBlocker blocker(m_ui.plotResolution);
@@ -475,7 +474,7 @@ GHTransformationProcess::GHTransformationProcess(ImageViewControl* control)
 
     m_ui.transformationTypeSelector->setCurrentText("Generalized Hyperbolic");
     m_ui.colourClipSelector->setCurrentText("Clip");
-    m_ui.lumCoeffSourceSelector->setCurrentText("Default");
+    m_ui.lumCoeffSourceSelector->setCurrentText(QString::fromLatin1(kGhtEqualWeightsText));
     m_ui.linkedStf->setChecked(false);
 
     m_ui.localChannelNormalization->setChecked(true);
@@ -803,7 +802,6 @@ void GHTransformationProcess::updateControlVisibility()
     m_ui.linkedStf->setVisible(isStf);
     m_ui.linkedStf->setEnabled(isStf && isEnabled());
 
-    m_ui.humanWeightedLuminance->setVisible(false);
     m_ui.colourClipLabel->setVisible(isColour);
     m_ui.colourClipSelector->setVisible(isColour);
     m_ui.lumCoeffSourceLabel->setVisible(isColour);
@@ -1133,12 +1131,6 @@ void GHTransformationProcess::on_transformationTypeSelector_currentTextChanged(c
 {
     disarmSymmetryPointPickers();
     updateControlVisibility();
-    recalculateHistogramPreview();
-    settingsUpdated();
-}
-
-void GHTransformationProcess::on_HumanWeightedLuminanceClicked(Qt::CheckState state)
-{
     recalculateHistogramPreview();
     settingsUpdated();
 }
@@ -1574,7 +1566,6 @@ void GHTransformationProcess::updateSupportedImageChannels()
         m_ui.channelSelector2->addItem(QString::fromLatin1(an::ui::kProcessGreyscaleChannelLabel),
                                        static_cast<int>(GhtChannel::Rgb));
         m_ui.channelSelector2->setEnabled(false);
-        m_ui.humanWeightedLuminance->setEnabled(false);
     }
     else
     {
@@ -1598,8 +1589,6 @@ void GHTransformationProcess::updateSupportedImageChannels()
         {
             m_ui.channelSelector2->setCurrentIndex(previousIndex);
         }
-
-        m_ui.humanWeightedLuminance->setEnabled(currentChannel() == GhtChannel::Lightness);
     }
 
     updateControlVisibility();
@@ -1705,9 +1694,8 @@ void GHTransformationProcess::resetSettings()
     updateSpPickerButtonsStyle();
     m_ui.spText->setText("");
 
-    m_ui.humanWeightedLuminance->setChecked(true);
     m_ui.colourClipSelector->setCurrentText("Clip");
-    m_ui.lumCoeffSourceSelector->setCurrentText("Default");
+    m_ui.lumCoeffSourceSelector->setCurrentText(QString::fromLatin1(kGhtEqualWeightsText));
     m_ui.lumCoeffRValue->setValue(1.0);
     m_ui.lumCoeffGValue->setValue(1.0);
     m_ui.lumCoeffBValue->setValue(1.0);
@@ -1768,7 +1756,6 @@ void GHTransformationProcess::enableProcessControlsImpl(bool enabled)
     m_ui.spFromHistogram->setEnabled(enabled);
     m_ui.spText->setEnabled(enabled);
 
-    m_ui.humanWeightedLuminance->setEnabled(enabled);
     m_ui.colourClipSelector->setEnabled(enabled);
     m_ui.lumCoeffSourceSelector->setEnabled(enabled);
     m_ui.lumCoeffRValue->setEnabled(enabled);
@@ -1802,18 +1789,10 @@ GHTransformationParams GHTransformationProcess::getParams() const
     params.linkedStf = m_ui.linkedStf->isChecked();
     params.colourClip = m_ui.colourClipSelector->currentText() == "Rescale" ? an::StretchOverflowPolicy::Rescale
                                                                             : an::StretchOverflowPolicy::Clip;
-    if (m_ui.lumCoeffSourceSelector->currentText() == "Manual")
-    {
-        params.luminanceSource = GhtLuminanceSource::Manual;
-    }
-    else if (m_ui.lumCoeffSourceSelector->currentText() == "Image")
-    {
-        params.luminanceSource = GhtLuminanceSource::Image;
-    }
-    else
-    {
-        params.luminanceSource = GhtLuminanceSource::Default;
-    }
+    const QString source = m_ui.lumCoeffSourceSelector->currentText();
+    params.luminanceSource = source == QLatin1String(kGhtManualWeightsText)   ? GhtLuminanceSource::Manual
+                             : source == QLatin1String(kGhtRec709WeightsText) ? GhtLuminanceSource::Rec709
+                                                                              : GhtLuminanceSource::EqualWeights;
     params.luminanceCoefficients = {m_ui.lumCoeffRValue->value(), m_ui.lumCoeffGValue->value(),
                                     m_ui.lumCoeffBValue->value()};
 

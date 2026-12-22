@@ -89,13 +89,15 @@ TEST(GHTransformationProgrammaticUiTest, ConstructorDefaultsExposePixInsightPari
 
     EXPECT_EQ(ui.colourClipSelector->currentText(), QStringLiteral("Clip"));
     EXPECT_TRUE(comboContains(ui.colourClipSelector, QStringLiteral("Rescale")));
-    EXPECT_EQ(ui.lumCoeffSourceSelector->currentText(), QStringLiteral("Default"));
-    EXPECT_TRUE(comboContains(ui.lumCoeffSourceSelector, QStringLiteral("Image")));
+    EXPECT_EQ(ui.lumCoeffSourceSelector->count(), 3);
+    EXPECT_EQ(ui.lumCoeffSourceSelector->currentText(), QStringLiteral("Equal weights"));
+    EXPECT_TRUE(comboContains(ui.lumCoeffSourceSelector, QStringLiteral("Rec. 709")));
     EXPECT_TRUE(comboContains(ui.lumCoeffSourceSelector, QStringLiteral("Manual")));
+    EXPECT_EQ(host.findChild<QCheckBox*>(QStringLiteral("humanWeightedLuminance")), nullptr);
     EXPECT_DOUBLE_EQ(ui.blackPointValue->value(), 0.0);
     EXPECT_DOUBLE_EQ(ui.whitePointValue->value(), 1.0);
-    EXPECT_EQ(ui.channelSelectorLayout_2->count(), 12);
-    EXPECT_EQ(ui.channelSelectorLayout_2->stretch(11), 8);
+    EXPECT_EQ(ui.channelSelectorLayout_2->count(), 11);
+    EXPECT_EQ(ui.channelSelectorLayout_2->stretch(10), 8);
     EXPECT_FALSE(ui.linkedStf->isChecked());
     EXPECT_NE(ui.buttonBox->button(QDialogButtonBox::Apply), nullptr);
     EXPECT_NE(ui.buttonBox->button(QDialogButtonBox::Close), nullptr);
@@ -155,7 +157,7 @@ TEST(GHTransformationProgrammaticUiTest, TheColourControlsFollowTheChannelChosen
 
     chooseText(*window, "lumCoeffSourceSelector", QStringLiteral("Manual"));
     EXPECT_TRUE(shownIn(*window, "lumCoeffRValue"));
-    chooseText(*window, "lumCoeffSourceSelector", QStringLiteral("Default"));
+    chooseText(*window, "lumCoeffSourceSelector", QStringLiteral("Equal weights"));
     EXPECT_FALSE(shownIn(*window, "lumCoeffRValue"));
 
     chooseText(*window, "channelSelector2", QStringLiteral("RGB"));

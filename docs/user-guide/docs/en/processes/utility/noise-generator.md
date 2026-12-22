@@ -95,9 +95,9 @@ controls:
   - name: Noise Type
     kind: combo
     default: Gaussian
-    options: [Gaussian, LocalVar, Poisson, Salt, Pepper, "Salt & Pepper", Speckle]
-    effect: Chooses the distribution the noise is drawn from, and the boxes below that it reads. **Gaussian** adds noise of **Mean** and **Var**. **LocalVar** adds Gaussian noise of a variance of 0.01 everywhere. **Poisson** redraws each sample about its own value. **Salt**, **Pepper** and **Salt & Pepper** replace a share of the samples by the top or the bottom of the range. **Speckle** adds noise in proportion to the sample.
-    range: Gaussian and Speckle read **Mean** and **Var**. Salt, Pepper and Salt & Pepper read **Amount**, and Salt & Pepper also **Salt vs Pepper**. LocalVar and Poisson read no box.
+    options: [Gaussian, Poisson, Salt, Pepper, "Salt & Pepper", Speckle]
+    effect: Chooses the distribution the noise is drawn from, and the boxes below that it reads. **Gaussian** adds noise of **Mean** and **Var**. **Poisson** redraws each sample about its own value. **Salt**, **Pepper** and **Salt & Pepper** replace a share of the samples by the top or the bottom of the range. **Speckle** adds noise in proportion to the sample.
+    range: Gaussian and Speckle read **Mean** and **Var**. Salt, Pepper and Salt & Pepper read **Amount**, and Salt & Pepper also **Salt vs Pepper**. Poisson reads no box.
     enabled: Disabled while Apply runs. A type enables the boxes it reads, but does not always disable the others. Salt, Pepper and Salt & Pepper leave **Mean** and **Var** as the type before left them, and Speckle leaves **Salt vs Pepper** so. A box left enabled that way is ignored.
     tradeoff: Each change computes the preview again, from the same seed.
     scope: The preview and Apply, on what **Channel** selects, before the mask is blended, for images and sequences.
@@ -118,7 +118,7 @@ controls:
     widget: {min: 0, max: 0.5, step: 0.001, decimals: 4}
     effect: Sets the variance of the normal draw. Higher spreads the samples further from where they were. The standard deviation is its square root, about 0.045 at the default.
     range: A variance, not a deviation. In squared fractions of full scale for Gaussian, and in squared shares of the sample for Speckle. The arrows and the slider move it as they move **Mean**.
-    enabled: For Gaussian and Speckle. LocalVar and the other types ignore it, also when it stays enabled.
+    enabled: For Gaussian and Speckle. The other types ignore it, also when it stays enabled.
     tradeoff: A large variance holds more samples at the ends of the range and hides the structure of the image. At 0 nothing random is added, and **Mean** still shifts the samples.
     scope: The preview and Apply, on what **Channel** selects, before the mask is blended.
     persistence: Until the task closes. **Reset** and a finished Apply return it to its default.
@@ -209,7 +209,7 @@ draw from the standard normal distribution, Gaussian gives
 
 \[ O = I + m + \sqrt{v}\,z \tag{1} \]
 
-LocalVar is equation (1) with \(m = 0\) and \(v = 0.01\). Speckle gives
+Speckle gives
 
 \[ O = I + I\,\bigl(m + \sqrt{v}\,z\bigr) \tag{2} \]
 
@@ -285,10 +285,6 @@ The noise Apply added is not the noise of the preview area
 A second Apply adds different noise
 :   **Cause.** The task draws a new seed after each finished Apply.
 :   **Fix.** Duplicate the noisy result when you need the same noise on another copy.
-
-LocalVar looks like plain Gaussian noise
-:   **Cause.** It is Gaussian noise of one variance, 0.01, over the whole image.
-:   **Fix.** Use Gaussian for a variance you choose. Noise that varies over the image needs another tool.
 
 Salt and pepper make colored pixels
 :   **Cause.** Each sample of each channel is drawn on its own.

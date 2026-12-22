@@ -58,7 +58,6 @@ public:
     QHBoxLayout* channelSelectorLayout_2;
     QLabel* label_4;
     QComboBox* channelSelector2;
-    QCheckBox* humanWeightedLuminance;
     QLabel* colourClipLabel;
     QComboBox* colourClipSelector;
     QLabel* lumCoeffSourceLabel;
@@ -291,11 +290,6 @@ public:
 
         channelSelectorLayout_2->addWidget(channelSelector2);
 
-        humanWeightedLuminance = new QCheckBox(horizontalLayoutWidget_4);
-        humanWeightedLuminance->setObjectName("humanWeightedLuminance");
-
-        channelSelectorLayout_2->addWidget(humanWeightedLuminance);
-
         colourClipLabel = new QLabel(horizontalLayoutWidget_4);
         colourClipLabel->setObjectName("colourClipLabel");
 
@@ -315,8 +309,8 @@ public:
 
         lumCoeffSourceSelector = new QComboBox(horizontalLayoutWidget_4);
         lumCoeffSourceSelector->setObjectName("lumCoeffSourceSelector");
-        lumCoeffSourceSelector->addItem(QStringLiteral("Default"));
-        lumCoeffSourceSelector->addItem(QStringLiteral("Image"));
+        lumCoeffSourceSelector->addItem(QStringLiteral("Equal weights"));
+        lumCoeffSourceSelector->addItem(QStringLiteral("Rec. 709"));
         lumCoeffSourceSelector->addItem(QStringLiteral("Manual"));
 
         channelSelectorLayout_2->addWidget(lumCoeffSourceSelector);
@@ -361,7 +355,7 @@ public:
         channelSelectorLayout_2->addItem(horizontalSpacer_6);
 
         channelSelectorLayout_2->setStretch(1, 2);
-        channelSelectorLayout_2->setStretch(11, 8);
+        channelSelectorLayout_2->setStretch(channelSelectorLayout_2->indexOf(horizontalSpacer_6), 8);
 
         verticalLayout->addLayout(channelSelectorLayout_2);
 
@@ -741,8 +735,6 @@ public:
         transformationTypeSelector->setToolTip(QCoreApplication::translate(
             "GHTransformationProcess", "Select the stretch model to apply to the selected channel.", nullptr));
 #endif // QT_CONFIG(tooltip)
-        humanWeightedLuminance->setText(
-            QCoreApplication::translate("GHTransformationProcess", "Human weighted luminance", nullptr));
         colourClipLabel->setText(QCoreApplication::translate("GHTransformationProcess", "Colour clip", nullptr));
 #if QT_CONFIG(tooltip)
         colourClipSelector->setToolTip(QCoreApplication::translate(
@@ -753,7 +745,10 @@ public:
             QCoreApplication::translate("GHTransformationProcess", "Luminance coeffs", nullptr));
 #if QT_CONFIG(tooltip)
         lumCoeffSourceSelector->setToolTip(QCoreApplication::translate(
-            "GHTransformationProcess", "Choose the coefficient source for Colour channel luminance.", nullptr));
+            "GHTransformationProcess",
+            "The weights the Colour channel's luminance takes of red, green and blue: the three alike, the Rec. 709 "
+            "weights 0.2126, 0.7152 and 0.0722, or the ones you state.",
+            nullptr));
 #endif // QT_CONFIG(tooltip)
         lumCoeffLabel->setText(QCoreApplication::translate("GHTransformationProcess", "R/G/B", nullptr));
         label->setText(QCoreApplication::translate("GHTransformationProcess", "Transformation type", nullptr));

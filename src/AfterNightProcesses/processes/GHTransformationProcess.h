@@ -53,13 +53,22 @@ enum class GhtChannel : std::uint8_t
     Colour
 };
 
-/// Where the colour mode's luminance weights come from.
+/// Where the colour mode's luminance weights come from: the three channels alike, the Rec. 709 weights - the ArcSinh
+/// process's human-weighted luminance - or the dialog's own.
 enum class GhtLuminanceSource : std::uint8_t
 {
-    Default,
-    Image,
+    EqualWeights,
+    Rec709,
     Manual
 };
+
+/// The Rec. 709 luminance weights of red, green and blue.
+inline constexpr std::array<double, 3u> kGhtRec709Weights{0.2126, 0.7152, 0.0722};
+
+/// The luminance sources as the dialog names them.
+inline constexpr const char* kGhtEqualWeightsText = "Equal weights";
+inline constexpr const char* kGhtRec709WeightsText = "Rec. 709";
+inline constexpr const char* kGhtManualWeightsText = "Manual";
 
 /// The shadows clipping, in sigmas, and the target background the screen transfer is derived from.
 inline constexpr double kGhtScreenTransferShadowsClipping = -2.8;
@@ -82,7 +91,7 @@ struct GHTransformationParams
 
     bool linkedStf = false;
     an::StretchOverflowPolicy colourClip = an::StretchOverflowPolicy::Clip;
-    GhtLuminanceSource luminanceSource = GhtLuminanceSource::Default;
+    GhtLuminanceSource luminanceSource = GhtLuminanceSource::EqualWeights;
     std::array<double, 3u> luminanceCoefficients{1.0, 1.0, 1.0};
 
     /// The image the dialog targeted when the run was issued, whose statistics derive a preview area's screen transfer.
@@ -171,7 +180,6 @@ private:
     void on_plotResolution_currentTextChanged(const QString& str);
 
     void on_transformationTypeSelector_currentTextChanged(const QString& str);
-    void on_HumanWeightedLuminanceClicked(Qt::CheckState state);
     void on_colourClipSelector_currentTextChanged(const QString& str);
     void on_lumCoeffSourceSelector_currentTextChanged(const QString& str);
     void on_lumCoeffChanged(double value);

@@ -24,8 +24,6 @@ glance:
     A calibrated linear master, mono or RGB, after gradient removal, color calibration and every measurement,
     deconvolution or noise reduction that needs linear data.
 derived: false
-controls_ignore:
-  - {label: Human weighted luminance, reason: The task never shows it and no result reads it.}
 ---
 # Generalized Hyperbolic Transformation
 
@@ -168,13 +166,13 @@ controls:
     persistence: Until the task closes. **Reset** and Apply return it to **Clip**. The history does not record it.
   - name: Luminance coeffs
     kind: combo
-    default: Default
-    options: [Default, Image, Manual]
-    effect: Chooses the weights of red, green and blue in the luminance that **Colour** stretches. **Default** and **Image** both weigh the three equally. **Manual** takes the weights from the three **R/G/B** boxes.
+    default: Equal weights
+    options: [Equal weights, Rec. 709, Manual]
+    effect: Chooses the weights of red, green and blue in the luminance that **Colour** stretches. **Equal weights** weighs the three alike. **Rec. 709** weighs them 0.2126, 0.7152 and 0.0722, the human-weighted luminance of ArcSinh Stretch, so an **Arcsinh** stretch of **Colour** gives what ArcSinh Stretch gives at the same stretch. **Manual** takes the weights from the three **R/G/B** boxes.
     enabled: Shown only with **Channel** at **Colour**.
-    tradeoff: With **Image** no weights are read from the image or from a color profile, so it gives what **Default** gives.
+    tradeoff: "**Rec. 709** follows the eye's sensitivity, so green weighs most and a blue star brightens least. No weights are read from the image or from a color profile."
     scope: The preview, Apply and the luminance both histograms show.
-    persistence: Until the task closes. **Reset** and Apply return it to **Default**. The history does not record it.
+    persistence: Until the task closes. **Reset** and Apply return it to **Equal weights**. The history does not record it.
   - name: R/G/B
     object: lumCoeffRValue
     kind: spinbox

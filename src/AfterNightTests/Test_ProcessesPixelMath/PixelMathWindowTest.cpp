@@ -13,6 +13,7 @@
 #include "controls/ImageViewCompanions.h"
 #include "controls/PixelMathVocabulary.h"
 
+#include <QAbstractButton>
 #include <QCheckBox>
 #include <QComboBox>
 #include <QTabWidget>
@@ -496,8 +497,6 @@ TEST_F(PixelMathWindowTest, AWindowKeepsNothingBetweenOpeningsAndShowsImportedSe
     imported.width = 10u;
     imported.colorSpace = an::ui::processes::PixelMathColorSpace::Rgb;
     imported.colorFormat = an::ui::processes::PixelMathColorFormat::UInt16;
-    imported.codeOptimization = false;
-    imported.singleThreaded = true;
     window->applySettings(imported);
     const an::ui::processes::PixelMathSettings shown = window->settings();
     EXPECT_EQ(shown.expressions, imported.expressions);
@@ -511,8 +510,6 @@ TEST_F(PixelMathWindowTest, AWindowKeepsNothingBetweenOpeningsAndShowsImportedSe
     EXPECT_EQ(shown.width, imported.width);
     EXPECT_EQ(shown.colorSpace, imported.colorSpace);
     EXPECT_EQ(shown.colorFormat, imported.colorFormat);
-    EXPECT_FALSE(shown.codeOptimization);
-    EXPECT_TRUE(shown.singleThreaded);
     window.reset();
 
     WindowHandle again = openWindow(target.get());
@@ -641,21 +638,24 @@ TEST_F(PixelMathWindowTest, ReplacingTheTargetKeepsItsOwnDescription)
     dropView(context(), target);
 }
 
-// Every expression is evaluated in double precision: the dialog says so and offers no choice, and imported settings
-// cannot clear it.
-TEST_F(PixelMathWindowTest, EveryExpressionIsEvaluatedInDoublePrecisionAndTheDialogSaysSo)
+// The window offers nothing a run does not read: a run computes the same image on any number of threads, every
+// expression is evaluated in double precision and compiled once, so no box offers to change any of the three.
+TEST_F(PixelMathWindowTest, TheWindowOffersNoOptionARunDoesNotRead)
 {
     ViewHandle target = activeScene("scene-rgb-float32");
     WindowHandle window = openWindow(target.get());
-    auto* box = widgetOf<QCheckBox>(*window, "processIn64Bits");
-    ASSERT_NE(box, nullptr);
-    EXPECT_TRUE(box->isChecked());
-    EXPECT_FALSE(box->isEnabled());
-    an::ui::processes::PixelMathSettings imported = window->settings();
-    imported.processIn64Bits = false;
-    window->applySettings(imported);
-    EXPECT_TRUE(box->isChecked());
-    EXPECT_TRUE(window->settings().processIn64Bits);
+    for (const QAbstractButton* button : window->findChildren<QAbstractButton*>())
+    {
+        for (const QString& text : {QStringLiteral("Single threaded"), QStringLiteral("Process in 64 bits"),
+                                    QStringLiteral("Code optimization")})
+        {
+            EXPECT_NE(button->text(), text);
+        }
+    }
+    for (const char* name : {"singleThreaded", "processIn64Bits", "codeOptimization"})
+    {
+        EXPECT_EQ(window->findChild<QWidget*>(QString::fromLatin1(name)), nullptr) << name;
+    }
     window.reset();
     dropView(context(), target);
 }

@@ -4168,6 +4168,8 @@ sources Test_ProcessesStretching
     header   src/AfterNightPlatform/include/AfterNightPlatform/LoggingConfig.h
     header   src/AfterNightPlatform/include/AfterNightPlatform/PlatformExport.h
     header   src/AfterNightProcesses/AfterNightProcessesExport.h
+    header   src/AfterNightProcesses/processes/ArcSinhStretchProcess.h
+    header   src/AfterNightProcesses/processes/ArcSinhStretchProcessUiBuilder.h
     header   src/AfterNightProcesses/processes/CurvesTransformationProcess.h
     header   src/AfterNightProcesses/processes/CurvesTransformationProcessUiBuilder.h
     header   src/AfterNightProcesses/processes/GHTransformationProcess.h

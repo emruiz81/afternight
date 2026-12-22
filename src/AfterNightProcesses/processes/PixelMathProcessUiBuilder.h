@@ -84,11 +84,6 @@ public:
     QGroupBox* groupBox;
     QCheckBox* rescaleResult;
     QComboBox* outputModeSelector;
-    QHBoxLayout* horizontalLayout_6;
-    QCheckBox* singleThreaded;
-    QCheckBox* processIn64Bits;
-    QCheckBox* codeOptimization;
-    QSpacerItem* horizontalSpacer_3;
     QHBoxLayout* horizontalLayout_7;
     QLabel* label;
     QDoubleSpinBox* lowerBoundValue;
@@ -377,25 +372,6 @@ public:
         groupBoxLayout->setContentsMargins(t.spacing.md, t.spacing.md, t.spacing.md, t.spacing.md);
         groupBoxLayout->setSpacing(t.spacing.sm);
 
-        horizontalLayout_6 = new QHBoxLayout();
-        horizontalLayout_6->setObjectName("horizontalLayout_6");
-        singleThreaded = new QCheckBox(groupBox);
-        singleThreaded->setObjectName("singleThreaded");
-        horizontalLayout_6->addWidget(singleThreaded);
-        processIn64Bits = new QCheckBox(groupBox);
-        processIn64Bits->setObjectName("processIn64Bits");
-        // Every expression is evaluated in 64-bit floating point; the box states it rather than offering a choice.
-        processIn64Bits->setChecked(true);
-        processIn64Bits->setEnabled(false);
-        horizontalLayout_6->addWidget(processIn64Bits);
-        codeOptimization = new QCheckBox(groupBox);
-        codeOptimization->setObjectName("codeOptimization");
-        codeOptimization->setChecked(true);
-        horizontalLayout_6->addWidget(codeOptimization);
-        horizontalSpacer_3 = new QSpacerItem(40, 20, QSizePolicy::Policy::Expanding, QSizePolicy::Policy::Minimum);
-        horizontalLayout_6->addItem(horizontalSpacer_3);
-        groupBoxLayout->addLayout(horizontalLayout_6);
-
         rescaleResult = new QCheckBox(groupBox);
         rescaleResult->setObjectName("rescaleResult");
         groupBoxLayout->addWidget(rescaleResult);
@@ -581,9 +557,6 @@ public:
         outputModeSelector->setItemText(1,
                                         QCoreApplication::translate("PixelMathProcess", "Create new image", nullptr));
 
-        singleThreaded->setText(QCoreApplication::translate("PixelMathProcess", "Single threaded", nullptr));
-        processIn64Bits->setText(QCoreApplication::translate("PixelMathProcess", "Process in 64 bits", nullptr));
-        codeOptimization->setText(QCoreApplication::translate("PixelMathProcess", "Code optimization", nullptr));
         label->setText(QCoreApplication::translate("PixelMathProcess", "Lower bound", nullptr));
         label_2->setText(QCoreApplication::translate("PixelMathProcess", "Upper bound", nullptr));
         label_3->setText(QCoreApplication::translate("PixelMathProcess", "New Image Id", nullptr));

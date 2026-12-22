@@ -1205,7 +1205,9 @@ from its smallest value (`readAsFractions`, `writeFromFractions`) - and `publish
 image's representation, with its validity and cards, no transfer function, a lineage entry and the nonlinear
 processing state; never copy the source's metadata over the result afterwards. A body that wrote its stretch where
 the run writes - the curves transformation's - hands `publishStretchResult` the destination's own image, and the
-metadata is stated on those samples where they are. The engine's generalized hyperbolic bias
+metadata is stated on those samples where they are. The generalized hyperbolic transformation's colour mode weighs its
+luminance alike, by the Rec. 709 weights (`kGhtRec709Weights`, the ArcSinh stretch's human-weighted luminance, so an
+arcsinh curve of the colour mode is that process's answer) or by the dialog's own. The engine's generalized hyperbolic bias
 runs from `kMinimumGeneralizedHyperbolicBias` to `kMaximumGeneralizedHyperbolicBias` (-5 to 15). A dialog's histograms,
 clipping figures and symmetry-point picks run on workers that take their read lease before their admission
 (`admitDialogWork`), because an Apply in place holds the writer while it waits to be admitted; the histogram counts,
@@ -1259,7 +1261,9 @@ constant fits every image, since a colour sigma far above an image's differences
 blurs every star and one far below them filters nothing. A distance in pixels and a fraction of full scale are not
 one number, so the two sigmas are set apart. A morphological opening and closing name their two steps in the order
 `chainOf` runs them, and the banding reduction's box says that the highlights are left out of each line's measurement,
-which is all it does: they are corrected with the rest of the line.
+which is all it does: they are corrected with the rest of the line. Each kind the noise generator offers draws from a
+distribution of its own; a Gaussian of a fixed variance is the Gaussian kind at that variance, so the list does not
+offer it twice.
 The median, bilateral, cosmetic-correction and morphological windows declare
 `PreviewScaling::NativeRegion` with the reach their plans state; the other five run every frame over the whole
 image, each for a measurement of the whole image or a size-made grid or tiling. The ranking filters leave a non-finite
@@ -1445,8 +1449,8 @@ a view showed, read under a lease of the run's own (`ReferenceRead`), or the ima
 the frame its view shows - and is measured once per run (`MeasuredOnce`). The measurements are the engine's
 compositions over the dialog's limits as a closed interval, judged with the image's own validity: the neutralization
 each channel's exact median and the shared pedestal (`measureNeutralization`), the colour calibration each channel's
-white mean above its background's median of every sample, normalized to the strongest channel, or a manual white about
-the background (`measureColorCalibration` - the background limits decide only the background mask), the linear match
+white mean above its background's median, each within its own limits as the dialog states them, normalized to the
+strongest channel, or a manual white about the background (`measureColorCalibration`), the linear match
 the normalization domain's scaling match, paired over the shared positions when the images are one size and each on
 its own when not (`measureLinearMatch`); a measurement that keeps nothing is refused by name. The applies are
 `applyColorCalibration` held to the unit interval (`applyChannelGains`), `reduceImageChromaticNoise` (`suppressGreen`)
@@ -1481,8 +1485,11 @@ clamp would destroy every image whose samples are not fractions of full scale. A
 description and record and is stated nonlinear under `pixelmath`; a new image keeps the acquisition record, its
 solution only at the target's size. Each frame of a sequence draws from `pixelMathFrameSeed`; the lineage names the
 engine operation, each expression's path and the seed: each Apply draws a new seed so that pressing it again draws
-other numbers, and the recorded seed reproduces a run at any number of threads. The version-1 `.anpm` file is read and
-written through Qt's XML streams. `Test_ProcessesPixelMath` holds the window to its behavior records, the fused path of
+other numbers, and the recorded seed reproduces a run at any number of threads. The window offers no option a run does
+not read: a run gives the same image on any number of threads, the evaluator computes in double precision and every
+expression is compiled once, so the version-1 `.anpm` file is written without the `single_threaded`,
+`process_64_bits` and `optimize` an earlier window stored, and a file that carries them opens and leaves them unread.
+The file is read and written through Qt's XML streams. `Test_ProcessesPixelMath` holds the window to its behavior records, the fused path of
 a chain and every behavior dimension.
 
 ### The star profiler (`processes/StarProfilerWindow.h`, `processes/StarProfilerSupport.h`)

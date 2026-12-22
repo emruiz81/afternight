@@ -165,16 +165,6 @@ struct PixelMathSettings
 
     /// A new image's representation. A replaced target keeps its own.
     PixelMathColorFormat colorFormat = PixelMathColorFormat::AsTarget;
-
-    /// The dialog's "Single threaded", stored and restored. A run computes the same image at any number of threads, so
-    /// it changes nothing a run writes.
-    bool singleThreaded = false;
-
-    /// The dialog's "Process in 64 bits", stored and restored. Every expression is evaluated in double precision.
-    bool processIn64Bits = true;
-
-    /// The dialog's "Code optimization", stored and restored; the engine compiles every expression once regardless.
-    bool codeOptimization = true;
 };
 
 /// The name the history records an in-place run under, as a person reads the process: "Pixel Math".

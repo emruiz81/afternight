@@ -32,6 +32,7 @@
 #include <AfterNightEngine/IO/ProcessingStateCards.h>
 
 #include <QCheckBox>
+#include <QComboBox>
 #include <QDialogButtonBox>
 #include <QDoubleSpinBox>
 #include <QPushButton>
@@ -50,6 +51,7 @@
 #include <random>
 #include <string>
 #include <tuple>
+#include <utility>
 #include <variant>
 #include <vector>
 
@@ -393,6 +395,54 @@ TEST(NoiseGeneratorTest, GaussianNoiseHasTheMomentsTheDialogStates)
     const double variance = squares / count - mean * mean;
     EXPECT_NEAR(mean, 0.5, 0.003);
     EXPECT_NEAR(variance, 0.01, 0.0006);
+}
+
+// Each kind the list offers draws from a distribution of its own: over a flat grey frame, with one seed and the
+// Gaussian's and the speckle's mean 0 and variance 0.01, no two kinds add the same noise.
+TEST(NoiseGeneratorTest, EachKindTheListOffersDrawsFromItsOwnDistribution)
+{
+    std::unique_ptr<ProcessTestContext> context = openProcessContext();
+    ASSERT_NE(context, nullptr);
+    const InstalledContext installed(*context);
+    std::optional<an::ui::ImageDocument> flat =
+        greyDocument(context->engineSession(), 64u, 48u, [](std::uint32_t, std::uint32_t) { return 0.5f; });
+    ASSERT_TRUE(flat.has_value());
+    const TargetView target(*context, "flat", std::move(*flat));
+    const ProbedWindow window = openProbed<NoiseGeneratorProcess>(target.view());
+    setChecked(*window, "preview", false);
+    setReal(*window, "meanValue", 0.0);
+    setReal(*window, "varValue", 0.01);
+    auto* kinds = widgetNamed<QComboBox>(*window, "noiseTypeSelector");
+    ASSERT_NE(kinds, nullptr);
+    QStringList offered;
+    for (int index = 0; index < kinds->count(); ++index)
+    {
+        offered << kinds->itemText(index);
+    }
+    EXPECT_EQ(offered,
+              (QStringList{QStringLiteral("Gaussian"), QStringLiteral("Poisson"), QStringLiteral("Salt"),
+                           QStringLiteral("Pepper"), QStringLiteral("Salt & Pepper"), QStringLiteral("Speckle")}));
+    const an::ui::ProcessRun apply{.kind = an::ui::ProcessRunKind::Apply};
+    std::vector<std::pair<QString, fixtures::FixtureSamples>> drawn;
+    for (int index = 0; index < kinds->count(); ++index)
+    {
+        kinds->setCurrentIndex(index);
+        const an::Result<an::consumer::ImageAsset> run =
+            runProbeBody(*window.probe, context->engineSession(), target.view().document(), apply);
+        ASSERT_TRUE(run.hasValue()) << kinds->itemText(index).toStdString() << ": " << run.status().message();
+        std::string error;
+        std::optional<fixtures::FixtureSamples> samples = fixtures::engine::readAssetSamples(*run, error);
+        ASSERT_TRUE(samples.has_value()) << error;
+        drawn.emplace_back(kinds->itemText(index), std::move(*samples));
+    }
+    for (std::size_t first = 0u; first < drawn.size(); ++first)
+    {
+        for (std::size_t second = first + 1u; second < drawn.size(); ++second)
+        {
+            EXPECT_FALSE(identicalSamples(drawn[first].second, drawn[second].second))
+                << drawn[first].first.toStdString() << " and " << drawn[second].first.toStdString();
+        }
+    }
 }
 
 // The circular element of every side the dialog offers switches on the stated runs, cell for cell.

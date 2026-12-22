@@ -767,10 +767,18 @@ TEST(PixelMathSettingsFileTest, TheSettingsFileIsVersionOneOfTheFormat)
     written.height = 480u;
     written.colorSpace = PixelMathColorSpace::Rgba;
     written.colorFormat = PixelMathColorFormat::UInt16;
-    written.singleThreaded = true;
-    written.codeOptimization = false;
     const QString path = directory.filePath(QStringLiteral("expression.anpm"));
     ASSERT_TRUE(an::ui::processes::writePixelMathSettingsFile(path, written).ok());
+    // A file written now carries none of the three options an earlier dialog stored and no run read.
+    {
+        QFile file(path);
+        ASSERT_TRUE(file.open(QIODevice::ReadOnly));
+        const QByteArray text = file.readAll();
+        for (const char* attribute : {"single_threaded", "process_64_bits", "optimize"})
+        {
+            EXPECT_FALSE(text.contains(attribute)) << attribute;
+        }
+    }
     const an::Result<PixelMathSettings> read = an::ui::processes::readPixelMathSettingsFile(path);
     ASSERT_TRUE(read.hasValue()) << read.status().message();
     EXPECT_EQ(read->expressions, written.expressions);
@@ -786,10 +794,9 @@ TEST(PixelMathSettingsFileTest, TheSettingsFileIsVersionOneOfTheFormat)
     EXPECT_EQ(read->height, written.height);
     EXPECT_EQ(read->colorSpace, written.colorSpace);
     EXPECT_EQ(read->colorFormat, written.colorFormat);
-    EXPECT_EQ(read->singleThreaded, written.singleThreaded);
-    EXPECT_EQ(read->codeOptimization, written.codeOptimization);
 
-    // As an XML library lays one out: a declaration, tab indents and escaped operators.
+    // As an XML library lays one out: a declaration, tab indents and escaped operators - a file an earlier version
+    // wrote, which carries single_threaded, process_64_bits and optimize, and opens.
     const QString indented = directory.filePath(QStringLiteral("indented.anpm"));
     {
         QFile file(indented);
@@ -807,7 +814,6 @@ TEST(PixelMathSettingsFileTest, TheSettingsFileIsVersionOneOfTheFormat)
     ASSERT_TRUE(laidOut.hasValue()) << laidOut.status().message();
     EXPECT_EQ(laidOut->expressions[0], "iif($T > 0.4, $T - 0.1, 0)");
     EXPECT_TRUE(laidOut->singleExpression);
-    EXPECT_FALSE(laidOut->singleThreaded);
     EXPECT_FALSE(laidOut->rescale);
     EXPECT_EQ(laidOut->localSymbols, "x = 2");
     EXPECT_EQ(laidOut->colorFormat, PixelMathColorFormat::Float32);
@@ -837,7 +843,6 @@ TEST(PixelMathSettingsFileTest, TheSettingsFileIsVersionOneOfTheFormat)
 }
 
 // A settings file that leaves an attribute out reads it as the window's default, as a window just opened shows it.
-// Rescale and Single threaded read as on, which a window never starts with.
 TEST(PixelMathSettingsFileTest, AnAttributeLeftOutReadsAsTheWindowsDefault)
 {
     QTemporaryDir directory;
@@ -862,8 +867,6 @@ TEST(PixelMathSettingsFileTest, AnAttributeLeftOutReadsAsTheWindowsDefault)
     EXPECT_EQ(read->height, defaults.height);
     EXPECT_EQ(read->colorSpace, defaults.colorSpace);
     EXPECT_EQ(read->colorFormat, defaults.colorFormat);
-    EXPECT_EQ(read->singleThreaded, defaults.singleThreaded);
-    EXPECT_EQ(read->codeOptimization, defaults.codeOptimization);
 }
 
 } // namespace

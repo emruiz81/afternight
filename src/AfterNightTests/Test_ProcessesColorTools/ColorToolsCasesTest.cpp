@@ -247,6 +247,66 @@ TEST_F(ColorToolsCase, ASignedReferencesMaskRunsFromTheBottomOfItsRange)
     dropView(context(), target);
 }
 
+// The background limits bound the samples the background's median is taken from, as the white limits bound the
+// white's mean: over a scene whose samples run from about 0.1 to 0.9, the median of those at or below 0.5 is another
+// level, and gives other gains, than the median of them all.
+TEST_F(ColorToolsCase, TheBackgroundLimitsBoundTheSamplesTheBackgroundIsTakenFrom)
+{
+    const ColorTool& calibration = tool("ColorCalibration");
+    const std::optional<fixtures::FixtureSamples> scene = sceneSamples("scene-rgb-float32");
+    ASSERT_TRUE(scene.has_value());
+    std::vector<std::string> digests;
+    for (const double upper : {1.0, 0.5})
+    {
+        SCOPED_TRACE(upper);
+        ViewHandle target = view("scene-rgb-float32", "target");
+        WindowHandle window = calibration.open(target.get());
+        setDouble(*window, "backgroundUpperLimitValue", upper);
+        ASSERT_TRUE(applyAndSettle(context(), *window, calibration));
+        const std::optional<fixtures::FixtureSamples> made = documentSamples(target->document());
+        ASSERT_TRUE(made.has_value()) << context().errorTexts.join(QStringLiteral("; ")).toStdString();
+        digests.push_back(made->digest());
+        // The stated composition: each channel's background the median of its samples within 0 and the upper limit,
+        // its white the mean of those within 0 and 0.9.
+        std::array<double, 3u> background{};
+        std::array<double, 3u> above{};
+        for (std::uint32_t c = 0u; c < 3u; ++c)
+        {
+            background[c] = medianOf(channelFractions(
+                *scene, c, [upper](std::uint32_t, std::uint32_t, double v) { return v >= 0.0 && v <= upper; }));
+            const std::vector<double> white = channelFractions(
+                *scene, c, [](std::uint32_t, std::uint32_t, double v) { return v >= 0.0 && v <= 0.9; });
+            double sum = 0.0;
+            for (const double v : white)
+            {
+                sum += v;
+            }
+            above[c] = std::fabs(sum / static_cast<double>(white.size()) - background[c]);
+        }
+        const std::size_t strongest =
+            above[0] > above[1] ? (above[0] > above[2] ? 0u : 2u) : (above[1] > above[2] ? 1u : 2u);
+        double largest = 0.0;
+        for (std::uint32_t c = 0u; c < 3u; ++c)
+        {
+            const double gain = above[strongest] / above[c];
+            for (std::uint32_t y = 0u; y < scene->height(); ++y)
+            {
+                for (std::uint32_t x = 0u; x < scene->width(); ++x)
+                {
+                    const double expected =
+                        std::clamp(fractionOf(*scene, x, y, c) * gain + background[c] * (1.0 - gain), 0.0, 1.0);
+                    largest = (std::max)(largest, std::fabs(fractionOf(*made, x, y, c) - expected));
+                }
+            }
+        }
+        EXPECT_LE(largest, 2.0e-6);
+        window.reset();
+        dropView(context(), target);
+    }
+    ASSERT_EQ(digests.size(), 2u);
+    EXPECT_NE(digests[0], digests[1]) << "the background limit changed nothing";
+}
+
 // error: a white reference whose channels sit on their background - a flat image - has no gain to balance, so the run
 // is refused by name, changes nothing and opens none of the masks it was asked for.
 TEST_F(ColorToolsCase, AWhiteThatSitsOnItsBackgroundIsRefused)
@@ -258,6 +318,8 @@ TEST_F(ColorToolsCase, AWhiteThatSitsOnItsBackgroundIsRefused)
                    [](std::uint32_t, std::uint32_t, std::uint32_t c) { return 0.2f + 0.1f * static_cast<float>(c); }),
                "flat");
     WindowHandle window = calibration.open(target.get());
+    // The background of every sample, which the limits 0 to 1 keep, so the run reaches the white.
+    setDouble(*window, "backgroundUpperLimitValue", 1.0);
     setChecked(*window, "outputBackgroundReferenceMask", true);
     const std::size_t before = context().madeViews.size();
     const an::ui::DocumentRevision revision = target->document().revision();
@@ -309,6 +371,7 @@ TEST_F(ColorToolsCase, ACalibrationMeasuresTheReferencesTheDialogNames)
     {
         WindowHandle window = calibration.open(target.get());
         EXPECT_GT(widgetOf<QDoubleSpinBox>(*window, "mwbRedValue")->minimum(), 0.0);
+        setDouble(*window, "backgroundUpperLimitValue", 1.0);
         ASSERT_TRUE(applyAndSettle(context(), *window, calibration));
         ownResult = documentSamples(target->document());
         ASSERT_TRUE(target->viewHistory()->undo());
@@ -316,6 +379,8 @@ TEST_F(ColorToolsCase, ACalibrationMeasuresTheReferencesTheDialogNames)
     }
     WindowHandle window = calibration.open(target.get());
     calibration.chooseReference(*window, QStringLiteral("other"));
+    // The background is the median of every sample of the rectangle, which the limits 0 to 1 keep.
+    setDouble(*window, "backgroundUpperLimitValue", 1.0);
     clickGroup(*window, "backgroundRoiGroupBox", true);
     setInt(*window, "backgroundRoiLeftValue", 1);
     setInt(*window, "backgroundRoiTopValue", 1);

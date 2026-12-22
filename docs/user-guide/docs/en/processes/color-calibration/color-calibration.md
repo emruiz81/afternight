@@ -77,6 +77,7 @@ caption: >-
    color. Leave **Lower Limit** at 0, so that the stars' faint light counts too.
 4. **Choose the sky under it.** Under **Background Reference**, tick **Region of interest** and type the same
    rectangle, or a patch of star-poor sky of the same brightness beside it. The white is measured above this sky.
+   Keep its **Upper Limit** above the sky and below the stars.
 5. **Or type the balance.** Tick **Manual White Balance** and lower **Red**, **Green** or **Blue** for a channel that
    is too strong. The background reference is still measured.
 6. **Ask for the masks.** Tick **Output White Reference Mask** and **Output Background Reference Mask** to see which
@@ -279,30 +280,31 @@ controls:
     persistence: As the white **Reference image**.
     note: >-
       A view that holds no image when you press **Apply** is refused with "The selected background reference image is
-      no longer available." A channel without a finite, valid sample stops the run with "No green sample of the
-      background reference means something; choose another reference", naming the channel.
+      no longer available." A channel without a sample between the limits stops the run with "No green sample of the
+      background reference lies between the limits 0 and 0.1; widen the limits or choose another reference", naming
+      the channel.
   - name: Lower Limit
     kind: spinbox
     default: "0.000000"
     widget: {min: 0, max: 1, step: 0.05, decimals: 6}
-    effect: Leaves the darker pixels out of the background mask.
-    range: A sample equal to a limit is selected. It is not held below **Upper Limit**.
-    tradeoff: It changes nothing of the result, because the levels are the medians of every sample of the rectangle.
-    scope: The background mask only.
+    effect: Leaves the darker samples out of the background levels and of the background mask.
+    range: A sample equal to a limit is kept. It is not held below **Upper Limit**.
+    tradeoff: Raising it leaves dead pixels out of the levels.
+    scope: The background levels and the background mask.
     persistence: Until the task closes. **Reset** and another target return it to 0.
   - name: Upper Limit
     kind: spinbox
     default: "0.100000"
     widget: {min: 0, max: 1, step: 0.05, decimals: 6}
-    effect: Leaves the brighter pixels out of the background mask.
-    range: A sample equal to a limit is selected. It is not held above **Lower Limit**.
-    tradeoff: It changes nothing of the result, as **Lower Limit**.
-    scope: The background mask only.
+    effect: Leaves the brighter samples, stars and nebula, out of the background levels and of the background mask.
+    range: A sample equal to a limit is kept. It is not held above **Lower Limit**. At 1, every sample counts.
+    tradeoff: The default 0.1 suits a linear image. A stretched image's sky lies above it, and the run is refused.
+    scope: The background levels and the background mask.
     persistence: Until the task closes. **Reset** and another target return it to 0.1.
   - name: Region of interest
     kind: check
     default: "Off"
-    effect: On, the medians are taken, and the mask made, over the rectangle of **Left**, **Top**, **Width** and **Height** only. Off, over the whole reference.
+    effect: On, the medians are taken, and the mask made, over the rectangle of **Left**, **Top**, **Width** and **Height** only, between the limits. Off, over the whole reference.
     range: As the white **Region of interest**, with **Manual White Balance** on or off.
     tradeoff: A clean rectangle of sky keeps stars and nebula out of the levels.
     scope: The background levels and the background mask.
@@ -456,8 +458,8 @@ controls:
 1. **Apply** reads the task, both references as their views show them and the mask on the target's view.
 2. Every sample is read as a [fraction of full scale](../../reference/glossary.md#fraction-of-full-scale), in a 32-bit
    floating-point copy, or a 64-bit one for a 64-bit floating-point or 32-bit integer image.
-3. Each channel's background level is the median of every valid, finite sample of the background rectangle. Its white
-   level is the mean of the valid, finite samples of the white rectangle between the white limits.
+3. Each channel's background level is the median of the valid, finite samples of the background rectangle between
+   its limits, and its white level the mean of those of the white rectangle between theirs.
 4. Every valid sample of the target is scaled about its channel's background by the channel's gain, held between 0
    and 1, and written back in the image's pixel type, rounded to the nearest value. The mask on the view then blends
    the result with the image, as in every task.
@@ -468,8 +470,9 @@ controls:
 
 ### Model
 
-For each channel \(c\), let \(B_c\) be the median of the background rectangle, and \(W_c\) the mean of the samples of
-the white rectangle that lie between the white **Lower Limit** and **Upper Limit**. The channel's gap is how far its
+For each channel \(c\), let \(B_c\) be the median of the samples of the background rectangle that lie between the
+background **Lower Limit** and **Upper Limit**, and \(W_c\) the mean of the samples of the white rectangle that lie
+between the white **Lower Limit** and **Upper Limit**. The channel's gap is how far its
 white stands above its background:
 
 \[ D_c = \lvert W_c - B_c \rvert \tag{1} \]
@@ -504,13 +507,12 @@ brought together. The lineage records the offset \(B_c\,(1 - K_c)\) that equatio
 The linear Carina master is an RGB image of 7246 by 5429 pixels whose three channels have a median of 0.02766. Its top
 right corner is a field of stars without nebula. Under **White Reference** and under **Background Reference**, tick
 **Region of interest** and type **Left** 6000, **Top** 200, **Width** 1000 and **Height** 1000, and leave the limits as
-they open. In that rectangle the channels' medians are 0.02629, 0.02826 and 0.02791, and their means between 0 and 0.9
-are 0.02792, 0.03024 and 0.03102. Equation (1) gives gaps of 0.00163, 0.00198 and 0.00312: the stars' light is
-strongest in blue. Equation (2) gives gains of 1.909, 1.575 and 1.
+they open. In that rectangle the channels' medians between 0 and 0.1 are 0.02628, 0.02825 and 0.02789, and their means between 0 and 0.9 are 0.02792, 0.03024 and 0.03102. Equation (1) gives gaps of 0.00164,
+0.00199 and 0.00313: the stars' light is strongest in blue. Equation (2) gives gains of 1.913, 1.575 and 1.
 
 On average, the stars of the rectangle now stand as high above their sky in red and green as in blue. By equation
-(3), the whole frame's median moves to 0.02890, 0.02731 and 0.02766, and a sample of 0.25 becomes 0.453 in red and
-0.377 in green. Red samples above 0.536 now reach 1, about 17,000 of them against 2,600 before.
+(3), the whole frame's median moves to 0.02891, 0.02731 and 0.02766, and a sample of 0.25 becomes 0.454 in red and
+0.377 in green. Red samples above 0.535 now reach 1, about 17,000 of them against 2,600 before.
 
 ```figure
 images:
@@ -573,9 +575,9 @@ Nothing seems to change after **Apply**
 :   **Cause.** The view's Autostretch treats each channel on its own, which undoes most of a calibration.
 :   **Fix.** Turn on **Linked channels** in the view's Autostretch Settings, or compare the channels' statistics.
 
-Changing the background limits does not change the result
-:   **Cause.** The levels are the medians of every sample of the rectangle, and the limits shape only the mask.
-:   **Fix.** Move or resize the background rectangle, or use Background Neutralization to align a range of levels.
+"No red sample of the background reference lies between the limits"
+:   **Cause.** The background's sky lies above its **Upper Limit**, as a stretched image's does at 0.1.
+:   **Fix.** Raise that **Upper Limit** above the sky, or calibrate the linear image.
 
 A reference mask is empty or sparse, or the white mask does not open
 :   **Cause.** A pixel is white only when all three channels lie between the limits. **Manual White Balance** makes

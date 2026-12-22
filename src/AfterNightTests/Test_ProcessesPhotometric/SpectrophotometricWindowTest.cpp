@@ -11,6 +11,7 @@
 #include "Test_ProcessesPhotometric/PhotometricTestSupport.h"
 
 #include "app/PlateSolveUtils.h"
+#include "components/AnCollapsibleSection.h"
 #include "app/ProcessRegistry.h"
 #include "controls/ImageViewControl.h"
 #include "controls/settings/SettingsKeys.h"
@@ -25,8 +26,12 @@
 #include <AfterNightEngine/Image/ImageSemantics.h>
 
 #include <QCheckBox>
+#include <QAbstractButton>
+#include <QAbstractSpinBox>
 #include <QComboBox>
 #include <QCoreApplication>
+#include <QFormLayout>
+#include <QLineEdit>
 #include <QDialogButtonBox>
 #include <QDir>
 #include <QDoubleSpinBox>
@@ -1184,6 +1189,63 @@ TEST_F(SpectrophotometricWindowTest, ASequenceWhoseFramesCarryNoSolutionIsRefuse
     ASSERT_TRUE(sequence.has_value());
     EXPECT_EQ(sequence->sourcePath, path);
     EXPECT_TRUE(context().madeViews.empty());
+    window.reset();
+    dropView(context(), target);
+}
+
+// The atmosphere and the narrowband passbands are not offered: the window, as it opens and with every one of its
+// sections opened, holds no control that would set them - no observer height, pressure or airmass, no passband - so
+// nothing a person sets reaches a model the engine is not asked to run.
+TEST_F(SpectrophotometricWindowTest, NoAtmosphereOrNarrowbandControlIsReachable)
+{
+    ViewHandle target = fieldView<float>(session(), field(), fieldMetadata(field()));
+    ASSERT_NE(target, nullptr);
+    WindowHandle<SpectrophotometricColorCalibrationProcess> window = openSpectrophotometric(*target);
+    // A Verdigris class is not one findChildren knows: every widget is asked.
+    for (QWidget* widget : window->findChildren<QWidget*>())
+    {
+        if (auto* section = dynamic_cast<an::ui::AnCollapsibleSection*>(widget))
+        {
+            section->setExpanded(true);
+        }
+    }
+    const auto rowLabel = [](const QWidget& field) {
+        for (QWidget* parent = field.parentWidget(); parent != nullptr; parent = parent->parentWidget())
+        {
+            if (auto* form = qobject_cast<QFormLayout*>(parent->layout()))
+            {
+                if (auto* label = qobject_cast<QLabel*>(form->labelForField(const_cast<QWidget*>(&field))))
+                {
+                    return label->text();
+                }
+            }
+        }
+        return QString();
+    };
+    std::size_t controls = 0u;
+    for (const QWidget* widget : window->findChildren<QWidget*>())
+    {
+        QString words;
+        if (const auto* button = qobject_cast<const QAbstractButton*>(widget))
+        {
+            words = button->text();
+        }
+        else if (qobject_cast<const QAbstractSpinBox*>(widget) == nullptr &&
+                 qobject_cast<const QComboBox*>(widget) == nullptr && qobject_cast<const QLineEdit*>(widget) == nullptr)
+        {
+            continue;
+        }
+        ++controls;
+        words = (words + QLatin1Char(' ') + widget->objectName() + QLatin1Char(' ') + widget->toolTip() +
+                 QLatin1Char(' ') + rowLabel(*widget))
+                    .toLower();
+        for (const char* word : {"atmosph", "airmass", "pressure", "observer", "narrowband", "passband"})
+        {
+            EXPECT_FALSE(words.contains(QLatin1String(word)))
+                << word << " in " << widget->metaObject()->className() << " '" << words.toStdString() << "'";
+        }
+    }
+    EXPECT_GT(controls, 10u) << "the window's controls were not walked";
     window.reset();
     dropView(context(), target);
 }

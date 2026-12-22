@@ -260,6 +260,9 @@ struct ColorCalibrationRequest
 
     /// The background reference's rectangle, or nothing for the whole image.
     std::optional<an::StatisticsRegion> backgroundRegion;
+
+    /// The background reference's limits: its median is taken of the samples within them.
+    FractionRange backgroundRange{.lowest = 0.0, .highest = 0.1};
 };
 
 /// What a colour calibration measured and the gains and offsets it applies.
@@ -268,7 +271,7 @@ struct ColorCalibrationMeasurement
     /// Each channel's white level - the white reference's mean within its limits - or the manual white balance.
     an::ColorChannelValues white{};
 
-    /// Each channel's background level: the background reference's median.
+    /// Each channel's background level: the background reference's median within its limits.
     an::ColorChannelValues background{};
 
     /// The gains: each channel's white above its background, normalized to the strongest channel's; or the manual
@@ -286,7 +289,7 @@ struct ColorCalibrationMeasurement
 /// @param white the white reference; ignored, and may be null, under a manual white balance.
 /// @param background the background reference.
 /// @param request the dialog's rectangles, limits and manual white balance.
-/// @return the measurement; `ErrorCode::EmptySelection` when a white channel keeps no sample;
+/// @return the measurement; `ErrorCode::EmptySelection` when a white or a background channel keeps no sample;
 ///         `ErrorCode::InvalidData` naming the channel when a channel's white sits on its background, which no gain
 ///         balances; `ErrorCode::InvalidArgument` for a manual white that is not finite and positive; or what the
 ///         measurements refused.

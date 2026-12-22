@@ -489,7 +489,7 @@ reason about a call's image, the name is the function's: `the image 'med' at byt
 ```xml
 <?xml version="1.0" encoding="UTF-8"?>
 <pixel_math version="1">
-	<global_settings single_expr="true" single_threaded="false" process_64_bits="true" optimize="true" rescale="false" rescale_low="0" rescale_high="1"/>
+	<global_settings single_expr="true" rescale="false" rescale_low="0" rescale_high="1"/>
 	<output_settings output_mode="1" new_image_id="STRETCHED" width="0" height="0" color_space="0" color_format="0"/>
 	<expression0>mtf(0.02, clamp(($T - 0.02) / 0.98, 0, 1))</expression0>
 	<expression1></expression1>
@@ -503,9 +503,6 @@ reason about a call's image, the name is the function's: `the image 'med' at byt
 | Attribute | Of | Holds | When left out |
 | --- | --- | --- | --- |
 | `single_expr` | `global_settings` | **Use a single RGB/K expression** | On |
-| `single_threaded` | `global_settings` | **Single threaded** | Off |
-| `process_64_bits` | `global_settings` | **Process in 64 bits**, written and never read | On |
-| `optimize` | `global_settings` | **Code optimization** | On |
 | `rescale` | `global_settings` | **Rescale result** | Off |
 | `rescale_low`, `rescale_high` | `global_settings` | **Lower bound** and **Upper bound** | 0 and 1 |
 | `output_mode` | `output_settings` | 0 for **Replace target image**, 1 for **Create new image** | 0 |
@@ -517,6 +514,8 @@ reason about a call's image, the name is the function's: `the image 'med' at byt
 - `expression0` holds **RGB/K**, or **R**, `expression1` **G**, `expression2` **B** and `expression3` **A**. An
   element left out reads as empty, and so do `local_symbols` and `global_symbols`.
 - A file without `pixel_math` of version 1, `global_settings` and `output_settings` is refused.
+- A file an earlier version wrote also holds `single_threaded`, `process_64_bits` and `optimize` in
+  `global_settings`. It opens, and the three are not read: they named options no run read.
 - A switch reads On when its value starts with `1`, `t`, `T`, `y` or `Y`, and Off otherwise, an empty value
   included. A number that cannot be read reads 0, and a choice outside its list reads the first choice.
 - **Export** writes the numbers to 17 significant digits, the switches as `true` or `false`, and every element even

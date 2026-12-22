@@ -62,6 +62,9 @@ void unknownMode(std::string_view process, std::string_view mode)
 
 void configureColorCalibration(QWidget& window, std::string_view mode)
 {
+    // The records were captured when the background's limits shaped its mask alone and the background was the median
+    // of the whole rectangle, which the limits 0 to 1 select: the dialog is set to that.
+    setDouble(window, "backgroundUpperLimitValue", 1.0);
     if (mode == "-")
     {
         return;

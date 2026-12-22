@@ -796,10 +796,10 @@ an::Result<ColorCalibrationMeasurement> measureColorCalibration(const an::ui::Ex
                                                                 const ColorCalibrationRequest& request)
 {
     ColorCalibrationMeasurement measurement;
-    // The background level is the median of every sample of the background reference's rectangle; the limits decide
-    // only the samples its mask selects.
-    an::Result<an::ColorChannelValues> levels =
-        measureChannelMedians(scope, background, request.backgroundRegion, std::nullopt, "background reference");
+    // The background level is the median of the background reference's samples within its limits, as the white level
+    // is the mean of the white reference's within its own.
+    an::Result<an::ColorChannelValues> levels = measureChannelMedians(scope, background, request.backgroundRegion,
+                                                                      request.backgroundRange, "background reference");
     if (!levels.hasValue())
     {
         return levels.status();

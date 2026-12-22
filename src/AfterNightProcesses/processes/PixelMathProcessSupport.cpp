@@ -1369,17 +1369,13 @@ an::Result<PixelMathSettings> readPixelMathSettingsFile(const QString& path)
         {
             sawGlobal = true;
             // An attribute left out reads as the window's default, which the settings start as.
+            // A file an earlier version wrote also carries single_threaded, process_64_bits and optimize, which no run
+            // read: it opens, and they are not read.
             settings.singleExpression =
                 attributeBool(attributes, QStringLiteral("single_expr"), settings.singleExpression);
-            settings.singleThreaded =
-                attributeBool(attributes, QStringLiteral("single_threaded"), settings.singleThreaded);
-            settings.codeOptimization =
-                attributeBool(attributes, QStringLiteral("optimize"), settings.codeOptimization);
             settings.rescale = attributeBool(attributes, QStringLiteral("rescale"), settings.rescale);
             settings.rescaleLow = attributeDouble(attributes, QStringLiteral("rescale_low"), settings.rescaleLow);
             settings.rescaleHigh = attributeDouble(attributes, QStringLiteral("rescale_high"), settings.rescaleHigh);
-            // The file's process_64_bits is not read: every expression is evaluated in 64 bits.
-            settings.processIn64Bits = true;
         }
         else if (element == u"output_settings")
         {
@@ -1466,9 +1462,6 @@ an::Status writePixelMathSettingsFile(const QString& path, const PixelMathSettin
     writer.writeAttribute(QStringLiteral("version"), QStringLiteral("1"));
     writer.writeStartElement(QStringLiteral("global_settings"));
     writer.writeAttribute(QStringLiteral("single_expr"), flag(settings.singleExpression));
-    writer.writeAttribute(QStringLiteral("single_threaded"), flag(settings.singleThreaded));
-    writer.writeAttribute(QStringLiteral("process_64_bits"), flag(settings.processIn64Bits));
-    writer.writeAttribute(QStringLiteral("optimize"), flag(settings.codeOptimization));
     writer.writeAttribute(QStringLiteral("rescale"), flag(settings.rescale));
     writer.writeAttribute(QStringLiteral("rescale_low"), number(settings.rescaleLow));
     writer.writeAttribute(QStringLiteral("rescale_high"), number(settings.rescaleHigh));

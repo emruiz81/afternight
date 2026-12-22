@@ -231,7 +231,8 @@ controls:
       continue?" under "Import pixel math script", and **No** changes nothing.
     note: >-
       A file that cannot be read, of another version or without its settings is reported under "Error importing
-      pixel math script", and the task stays as it was. **Process in 64 bits** stays ticked whatever the file says.
+      pixel math script", and the task stays as it was. A file an earlier version wrote opens; the three options it
+      also holds are not read.
   - name: Export
     kind: button
     default: ""
@@ -247,26 +248,6 @@ controls:
 ```controls
 window: Settings
 controls:
-  - name: Single threaded
-    kind: check
-    default: "Off"
-    effect: Changes nothing a run does. Every run computes the same image at any number of threads.
-    persistence: Until the task closes. Export saves it as `single_threaded`, and a file without it reads Off.
-  - name: Process in 64 bits
-    kind: check
-    default: "On"
-    effect: States that the expressions are evaluated in double precision. It cannot be changed.
-    enabled: Always disabled.
-    persistence: Export saves it as `process_64_bits`. Import leaves it ticked.
-    note: >-
-      An expression that goes through the evaluator computes in double precision. A fused chain computes in the
-      precision of the working copy: double when the target, the result or an image the expressions read is 64-bit
-      floating point or a 32-bit integer, and single otherwise.
-  - name: Code optimization
-    kind: check
-    default: "On"
-    effect: Changes nothing. Every expression is compiled once, and a chain always runs as a fused pass.
-    persistence: Until the task closes. Export saves it as `optimize`, and a file without it reads On.
   - name: Rescale result
     kind: check
     default: "Off"
@@ -511,7 +492,10 @@ controls:
    differs, and read as fractions of full scale in one working copy. `$T` is converted to the result's channels.
 3. Each expression is bound to its images and symbols and compiled once. It is then evaluated for every sample of the
    channels it writes: as one fused pass when it is a chain, through the evaluator otherwise. A whole-image statistic
-   is computed once, before the first sample.
+   is computed once, before the first sample. The evaluator computes in double precision. A fused chain computes in
+   the precision of the working copy: double when the target, the result or an image the expressions read is 64-bit
+   floating point or a 32-bit integer, and single otherwise. The run uses the threads it is granted and gives the same
+   image on any number of them.
 4. **Rescale result** maps the range of the result, and the values are written once in the result's pixel type, to
    the nearest value.
 5. The result replaces the target as one history step, or opens in a new view. Its

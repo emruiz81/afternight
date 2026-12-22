@@ -637,6 +637,7 @@ void ColorCalibrationProcess::executeColorCalibration()
         calibration.whiteRange = asked.whiteRange;
     }
     calibration.backgroundRegion = background->reference.region;
+    calibration.backgroundRange = asked.backgroundRange;
 
     m_ExecutionInProgress = true;
     enableButtons(false);
