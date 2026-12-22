@@ -536,6 +536,14 @@ protected:
         return 1.0;
     }
 
+    /// Runs an Apply the process makes its own way rather than through the framework - a result of another shape than
+    /// its target, which no mask weighs and no preview shows, as Pixel Math's new image - and answers true; false, the
+    /// default, lets the framework run it.
+    [[nodiscard]] virtual bool runOwnApply()
+    {
+        return false;
+    }
+
     /// How an Apply runs: whether it makes a new image and under what name, and whether the window closes after it.
     /// Every run goes to a worker, so `executeInBackground` is not read.
     virtual void getBatchExecutionParameters(bool& createNewImage, bool& closeAtEnd, bool& executeInBackground,

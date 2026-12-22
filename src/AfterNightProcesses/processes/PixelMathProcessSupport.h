@@ -51,6 +51,7 @@
 #include <array>
 #include <cstdint>
 #include <memory>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -330,6 +331,17 @@ struct PixelMathRunReport
 runPixelMath(const an::ui::ExecutionScope& scope, const an::ui::ProcessSource& target,
              const PixelMathSettings& settings, const PixelMathImageSet& images, std::uint64_t randomSeed,
              PixelMathRunReport* report = nullptr);
+
+/// Why the dialog's expressions cannot be evaluated, as far as reading them tells without the images: no expression, an
+/// expression that does not parse - in the words and with the diagnostics a run refuses it with - or `$M` named over a
+/// target with no mask. What only the images tell, a run says. Parses and reads names; evaluates nothing.
+///
+/// @param settings the dialog.
+/// @param images the images the expressions may name.
+/// @param channels the output's channel count, one to four.
+/// @return the refusal, or nothing when the expressions read.
+[[nodiscard]] AFTERNIGHTPROCESSES_API std::optional<std::string>
+pixelMathRefusal(const PixelMathSettings& settings, const PixelMathImageSet& images, std::uint32_t channels);
 
 /// The images a run of these settings reads beside its target, out of the set the window snapshotted: the views its
 /// expressions name, and what `$A` and `$M` read when an expression reads them. The run leases them before it is

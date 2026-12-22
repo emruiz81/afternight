@@ -571,7 +571,7 @@ TEST(ProcessRegistryTest, EveryPreviewPageHoldsItsPreviewCheckBoxInItsTogglesRow
         closeOpenedProcessWindows();
     }
     context->presenter = nullptr;
-    EXPECT_EQ(checked, 40) << "the preview pages with a preview check box";
+    EXPECT_EQ(checked, 41) << "the preview pages with a preview check box";
     EXPECT_TRUE(context->messages.isEmpty()) << context->messages.join(QStringLiteral(", ")).toStdString();
 }
 

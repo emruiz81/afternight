@@ -460,8 +460,9 @@ TEST(ProcessWindowLayoutTest, ImageRegistrationAndStackingUseTokenSpacing)
     }
 }
 
-// The PixelMath window lays its content in its root layout, both in the tokens' margins, and grows with the window.
-TEST(ProcessWindowLayoutTest, PixelMathLaysItsContentInItsRootLayout)
+// The PixelMath window lays its content in the controls pane of the split its root layout holds beside the preview,
+// both in the tokens' margins, and grows with the window.
+TEST(ProcessWindowLayoutTest, PixelMathLaysItsContentInTheControlsPaneOfItsSplit)
 {
     const auto& t = an::ui::tokens();
 
@@ -472,7 +473,15 @@ TEST(ProcessWindowLayoutTest, PixelMathLaysItsContentInItsRootLayout)
     ASSERT_NE(pixelMathUi.verticalLayout, nullptr);
     EXPECT_EQ(pixelMathHost.layout()->contentsMargins().left(), t.spacing.md);
     EXPECT_EQ(pixelMathHost.layout()->contentsMargins().top(), t.spacing.md);
-    EXPECT_EQ(pixelMathHost.layout()->indexOf(pixelMathUi.verticalLayoutWidget), 0);
+    auto* const split = pixelMathHost.findChild<QSplitter*>(QStringLiteral("mainSplitter"));
+    ASSERT_NE(split, nullptr);
+    EXPECT_EQ(pixelMathHost.layout()->indexOf(split), 0);
+    QWidget* const controls = pixelMathUi.verticalLayoutWidget->parentWidget();
+    ASSERT_NE(controls, nullptr);
+    EXPECT_TRUE(split->isAncestorOf(controls));
+    ASSERT_NE(controls->layout(), nullptr);
+    EXPECT_EQ(controls->layout()->indexOf(pixelMathUi.verticalLayoutWidget), 0);
+    ASSERT_NE(pixelMathUi.previewLayout, nullptr);
     EXPECT_EQ(pixelMathUi.verticalLayout->contentsMargins().left(), t.spacing.md);
     EXPECT_EQ(pixelMathUi.verticalLayout->contentsMargins().top(), t.spacing.md);
     pixelMathHost.resize(1200, 900);

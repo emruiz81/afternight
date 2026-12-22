@@ -243,10 +243,12 @@ constexpr PageSurface kPageSurfaces[] = {
     {"actionLRGB_Combination", ProcessSurface::PreviewPage, ProcessColumnWidth::Wide},
     {"actionNBRGB_Combination", ProcessSurface::PreviewPage, ProcessColumnWidth::Wide},
     {"actionNBColorMapper", ProcessSurface::PreviewPage, ProcessColumnWidth::Wide},
+    // Pixel Math previews a result that replaces its target and arranges its page itself: its expressions take the
+    // body's height and its reference tables a section.
+    {"actionPixel_Math_2", ProcessSurface::PreviewPage, ProcessColumnWidth::Wide},
     // The processes with no preview, launched on an image: a view of their target is the canvas, where those that mark
     // a rectangle mark it. The standard column holds most; Color Calibration's two references and the resamplers' rows
-    // of choices take the wide one. Pixel Math arranges its page itself: its expressions take the body's height and its
-    // reference tables a section.
+    // of choices take the wide one.
     {"actionBackground_Neutralization", ProcessSurface::MirrorPage, ProcessColumnWidth::Standard},
     {"actionCrop", ProcessSurface::MirrorPage, ProcessColumnWidth::Standard},
     {"actionDebayer", ProcessSurface::MirrorPage, ProcessColumnWidth::Standard},
@@ -259,7 +261,6 @@ constexpr PageSurface kPageSurfaces[] = {
     {"actionCFA_Integer_Resample", ProcessSurface::MirrorPage, ProcessColumnWidth::Wide},
     {"actionColor_Calibration_2", ProcessSurface::MirrorPage, ProcessColumnWidth::Wide},
     {"actionIntegerResample", ProcessSurface::MirrorPage, ProcessColumnWidth::Wide},
-    {"actionPixel_Math_2", ProcessSurface::MirrorPage, ProcessColumnWidth::Wide},
     // The external tools, over a view of their target, the run telling how far the program has come. The star
     // profilers mark their stars on the page's view; the row of buttons under their table wraps in the wide column.
     {"actionDeepSNR", ProcessSurface::MirrorPage, ProcessColumnWidth::Standard},

@@ -3,14 +3,19 @@
 
 /// @file
 /// The PixelMath window as a person runs it: launched through the registry, applied in place as one history step that
-/// undoes, opening a new image or a new sequence beside its target, stopped, read when Apply was pressed, refusing an
-/// expression with its reason, keeping every representation, running over every frame of a sequence, reading the
-/// target's mask without applying it, and keeping nothing between openings.
+/// undoes and names its expressions, opening a new image or a new sequence beside its target, stopped, read when Apply
+/// was pressed, refusing an expression with its reason, keeping every representation, running over every frame of a
+/// sequence, reading the target's mask as `$M` and weighing the result by it, previewing an area as the Apply writes
+/// it, saying an expression that does not parse while the preview shows the image, and keeping nothing between
+/// openings.
 
 #include "Test_ProcessesPixelMath/PixelMathTestSupport.h"
 #include "Test_ControlsViewer/EditHoldingTheWriter.h"
 
+#include "controls/ImageRTPreviewControl.h"
 #include "controls/ImageViewCompanions.h"
+#include "controls/ProcessPreviewLayout.h"
+#include "widgets/ImageViewWidget.h"
 #include "controls/PixelMathVocabulary.h"
 
 #include <QAbstractButton>
@@ -143,7 +148,8 @@ TEST_F(PixelMathWindowTest, TheRegisteredActionOpensTheWindow)
     dropView(context(), target);
 }
 
-// apply and history: an Apply replaces the image as one history step named Pixel Math, which undoes.
+// apply and history: an Apply replaces the image as one history step named Pixel Math, which names the expressions it
+// ran and the rescale, and undoes.
 TEST_F(PixelMathWindowTest, AnApplyIsOneHistoryStepThatUndoes)
 {
     ViewHandle target = activeScene("scene-rgb-float32");
@@ -159,6 +165,9 @@ TEST_F(PixelMathWindowTest, AnApplyIsOneHistoryStepThatUndoes)
     ASSERT_NE(history, nullptr);
     ASSERT_TRUE(history->hasUndo());
     EXPECT_EQ(history->previousStepName(), "Pixel Math");
+    const an::ui::ViewHistorySteps steps = history->steps();
+    ASSERT_LT(steps.current, steps.steps.size());
+    EXPECT_EQ(steps.steps[steps.current].description, "RGB/K: $T * 0.5; Rescale: off");
     window.reset();
     ASSERT_TRUE(history->undo());
     ASSERT_TRUE(pumpUntil([history]() { return !history->hasUndo(); }));
@@ -259,8 +268,8 @@ TEST_F(PixelMathWindowTest, EveryApplyDrawsANewRandomSeed)
     dropView(context(), target);
 }
 
-// error: an expression the engine refuses is said under "Error running PixelMath", naming its tab and its reason, and
-// changes nothing; the window can run again.
+// error: an expression the engine refuses is said in the words of every previewed process, naming its tab and its
+// reason, and changes nothing; the window can run again.
 TEST_F(PixelMathWindowTest, ARefusedExpressionSaysWhyAndChangesNothing)
 {
     ViewHandle target = activeScene("scene-rgb-float32");
@@ -270,11 +279,10 @@ TEST_F(PixelMathWindowTest, ARefusedExpressionSaysWhyAndChangesNothing)
     const int errors = context().errorCount();
     ASSERT_TRUE(applyAndSettle(context(), *window));
     ASSERT_EQ(context().errorCount(), errors + 1);
-    EXPECT_TRUE(context().messages.contains(QStringLiteral("error:Error running PixelMath")))
+    EXPECT_TRUE(context().messages.contains(QStringLiteral("error:Error executing the process")))
         << context().messages.join(QStringLiteral("; ")).toStdString();
     const QString text = context().errorTexts.back();
-    EXPECT_TRUE(text.startsWith(QStringLiteral("An error occurred when executing the PixelMath process:")))
-        << text.toStdString();
+    EXPECT_TRUE(text.startsWith(QStringLiteral("An error occurred when running the process:"))) << text.toStdString();
     EXPECT_TRUE(text.contains(QStringLiteral("RGB/K expression"))) << text.toStdString();
     const std::optional<fixtures::FixtureSamples> kept = documentSamples(target->document());
     EXPECT_EQ(kept->digest(), source->digest());
@@ -383,8 +391,9 @@ TEST_F(PixelMathWindowTest, EveryFrameOfASequenceDrawsItsOwnRandomNumbers)
     window.reset();
 }
 
-// apply-mask: the target's mask is what `$M` reads, and is not applied to the result.
-TEST_F(PixelMathWindowTest, TheMaskIsReadAsMAndNotApplied)
+// apply-mask: the target's mask is what `$M` reads, and weighs the result as every previewed process's: the image where
+// it is empty, the result where it is full.
+TEST_F(PixelMathWindowTest, TheMaskIsReadAsMAndWeighsTheResult)
 {
     ViewHandle target = activeScene("scene-mono-float32");
     const std::optional<fixtures::FixtureSamples> source = documentSamples(target->document());
@@ -403,18 +412,125 @@ TEST_F(PixelMathWindowTest, TheMaskIsReadAsMAndNotApplied)
     ASSERT_TRUE(applyAndSettle(context(), *window));
     const std::optional<fixtures::FixtureSamples> doubled = documentSamples(target->document());
     ASSERT_TRUE(doubled.has_value());
-    expectScaled(*doubled, *source, 2.0);
+    for (std::uint32_t y = 0u; y < source->height(); ++y)
+    {
+        for (std::uint32_t x = 0u; x < source->width(); ++x)
+        {
+            const double expected = source->value(x, y, 0u) * (x % 2u == 0u ? 1.0 : 2.0);
+            EXPECT_NEAR(doubled->value(x, y, 0u), expected, 1e-6 * (1.0 + std::fabs(expected)))
+                << "at " << x << ", " << y << ": the image where the mask is empty, the result where it is full";
+        }
+    }
 
     setExpression(*window, PixelMathExpressionTab::RedOrAll, QStringLiteral("$M"));
     ASSERT_TRUE(applyAndSettle(context(), *window));
     const std::optional<fixtures::FixtureSamples> read = documentSamples(target->document());
     ASSERT_TRUE(read.has_value());
-    EXPECT_EQ(read->value(0u, 0u, 0u), 0.0);
-    EXPECT_EQ(read->value(1u, 0u, 0u), 1.0);
+    EXPECT_EQ(read->value(0u, 0u, 0u), doubled->value(0u, 0u, 0u)) << "the mask is empty there";
+    EXPECT_EQ(read->value(1u, 0u, 0u), 1.0) << "$M reads one where the mask is full";
     window.reset();
     target->removeCurrentMask();
     dropView(context(), target);
     dropView(context(), mask);
+}
+
+// preview-region: the window previews an expression, and a preview area shows over the area what the Apply writes
+// there - an expression that reads a statistic of the whole image takes the whole image's, never the area's - and the
+// image as it was around it.
+TEST_F(PixelMathWindowTest, APreviewAreaShowsTheApplyOfThatAreaOverTheImage)
+{
+    // Larger than the area a preview starts with on both axes, so the area is part of the image.
+    constexpr std::uint32_t kWidth = an::ui::kProcessDefaultPreviewAreaEdge + 120;
+    constexpr std::uint32_t kHeight = an::ui::kProcessDefaultPreviewAreaEdge + 40;
+    const auto scene = [](std::uint32_t x, std::uint32_t y, std::uint32_t) {
+        return 0.05 + 0.4 * static_cast<double>(x) / kWidth + 0.3 * static_cast<double>(y) / kHeight;
+    };
+    const QString expression = QStringLiteral("$T - med($T) + 0.3");
+    std::optional<an::consumer::ImageAsset> asset = filledAsset(session(), kWidth, kHeight, 1u, an::SampleType::Float32,
+                                                                an::NumericDomain::NormalizedLinear, scene);
+    ASSERT_TRUE(asset.has_value());
+    ViewHandle target = assetView(std::move(*asset), "target");
+    activate(context(), *target);
+    WindowHandle window = openWindow(target.get());
+    auto* previewing = dynamic_cast<ImageRTPreviewControl*>(static_cast<QWidget*>(window.get()));
+    ASSERT_NE(previewing, nullptr) << "the window previews its result";
+    setExpression(*window, PixelMathExpressionTab::RedOrAll, expression);
+    auto* preview = window->findChild<QCheckBox*>(QStringLiteral("preview"));
+    ASSERT_NE(preview, nullptr);
+    preview->setChecked(true);
+    ASSERT_TRUE(pumpUntil([previewing]() { return previewing->runTelemetry().previewsCommitted >= 1u; }));
+    ASSERT_NE(previewing->previewView(), nullptr);
+    QCheckBox* areaBox = previewing->previewView()->getRTPreviewAreaCheckBox();
+    ASSERT_NE(areaBox, nullptr) << "the preview offers an area";
+    const std::uint64_t committed = previewing->runTelemetry().previewsCommitted;
+    areaBox->setChecked(true);
+    ASSERT_TRUE(
+        pumpUntil([previewing, committed]() { return previewing->runTelemetry().previewsCommitted > committed; }));
+    ASSERT_TRUE(settleWindow(context(), *window));
+    const QRect area = previewing->previewArea();
+    ASSERT_FALSE(area.isEmpty());
+    ASSERT_LT(area.width(), static_cast<int>(kWidth));
+    const std::optional<fixtures::FixtureSamples> shown = documentSamples(previewing->previewView()->document());
+    const std::optional<fixtures::FixtureSamples> source = documentSamples(target->document());
+    ASSERT_TRUE(shown.has_value() && source.has_value());
+    window.reset();
+
+    std::optional<an::consumer::ImageAsset> again = filledAsset(session(), kWidth, kHeight, 1u, an::SampleType::Float32,
+                                                                an::NumericDomain::NormalizedLinear, scene);
+    ASSERT_TRUE(again.has_value());
+    ViewHandle copy = assetView(std::move(*again), "copy");
+    activate(context(), *copy);
+    WindowHandle applying = openWindow(copy.get());
+    setExpression(*applying, PixelMathExpressionTab::RedOrAll, expression);
+    ASSERT_TRUE(applyAndSettle(context(), *applying));
+    const std::optional<fixtures::FixtureSamples> applied = documentSamples(copy->document());
+    ASSERT_TRUE(applied.has_value());
+    double insideLargest = 0.0;
+    double outsideLargest = 0.0;
+    for (std::uint32_t y = 0u; y < kHeight; ++y)
+    {
+        for (std::uint32_t x = 0u; x < kWidth; ++x)
+        {
+            const bool inside = area.contains(static_cast<int>(x), static_cast<int>(y));
+            const double expected = inside ? applied->value(x, y, 0u) : source->value(x, y, 0u);
+            double& largest = inside ? insideLargest : outsideLargest;
+            largest = (std::max)(largest, std::fabs(shown->value(x, y, 0u) - expected));
+        }
+    }
+    EXPECT_EQ(insideLargest, 0.0) << "inside the area the preview is what the Apply makes of it";
+    EXPECT_EQ(outsideLargest, 0.0) << "around the area the preview is the image";
+    applying.reset();
+    dropView(context(), copy);
+    dropView(context(), target);
+}
+
+// preview-refusal: an expression that does not parse is said on the page, and the preview shows the image as it is.
+TEST_F(PixelMathWindowTest, AnExpressionThatDoesNotParseLeavesThePreviewAsTheImage)
+{
+    ViewHandle target = activeScene("scene-mono-float32");
+    const std::optional<fixtures::FixtureSamples> source = documentSamples(target->document());
+    ASSERT_TRUE(source.has_value());
+    WindowHandle window = openWindow(target.get());
+    auto* previewing = dynamic_cast<ImageRTPreviewControl*>(static_cast<QWidget*>(window.get()));
+    ASSERT_NE(previewing, nullptr) << "the window previews its result";
+    window->show();
+    auto* preview = window->findChild<QCheckBox*>(QStringLiteral("preview"));
+    ASSERT_NE(preview, nullptr);
+    preview->setChecked(true);
+    setExpression(*window, PixelMathExpressionTab::RedOrAll, QStringLiteral("$T * 0.5"));
+    ASSERT_TRUE(pumpUntil([previewing]() { return previewing->runTelemetry().previewsCommitted >= 1u; }));
+    setExpression(*window, PixelMathExpressionTab::RedOrAll, QStringLiteral("$T +* 2"));
+    ASSERT_TRUE(settleWindow(context(), *window));
+    ASSERT_TRUE(pumpUntil([previewing]() { return !previewing->processMessage().isEmpty(); }));
+    EXPECT_TRUE(previewing->processMessage().contains(QStringLiteral("RGB/K")))
+        << "the page names the expression's tab: " << previewing->processMessage().toStdString();
+    ASSERT_NE(previewing->previewView(), nullptr);
+    ASSERT_TRUE(pumpUntil([previewing, &source]() {
+        const std::optional<fixtures::FixtureSamples> shown = documentSamples(previewing->previewView()->document());
+        return shown.has_value() && shown->digest() == source->digest();
+    })) << "the preview shows the image as it is";
+    window.reset();
+    dropView(context(), target);
 }
 
 // Another view is read by its name, resampled to the target's size when it has another.

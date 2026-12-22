@@ -8,6 +8,7 @@
 #include "controls/PixelMathVocabulary.h"
 #include "controls/ProcessPageLayout.h"
 #include "processes/ProcessCommonUtils.h"
+#include "processes/StretchProcessSupport.h"
 #include "theme/AnDesignTokens.h"
 
 #include <QEvent>
@@ -22,6 +23,7 @@
 #include <atomic>
 #include <initializer_list>
 #include <memory>
+#include <mutex>
 #include <random>
 #include <utility>
 
@@ -80,6 +82,32 @@ private:
     QTabWidget* m_tabs;
 };
 
+/// What a kept whole result was made of: the expressions and settings the preview reads, the seed, and the revision of
+/// the target and of every image the expressions read.
+[[nodiscard]] std::string keptKey(const PixelMathParams& params,
+                                  const std::vector<std::shared_ptr<const an::consumer::ImageAsset>>& reads)
+{
+    const an::ui::processes::PixelMathSettings& asked = params.settings;
+    std::string key = fmt::format("{}\x1f{}\x1f{}\x1f{}\x1f{}\x1f{}\x1f{}\x1f{}\x1f{}\x1f{}\x1f{}",
+                                  asked.expressions[0], asked.expressions[1], asked.expressions[2],
+                                  asked.expressions[3], asked.singleExpression, asked.localSymbols, asked.globalSymbols,
+                                  asked.rescale, asked.rescaleLow, asked.rescaleHigh, params.seed);
+    std::vector<std::shared_ptr<const an::consumer::ImageAsset>> named = reads;
+    named.insert(named.begin(), params.target);
+    for (const std::shared_ptr<const an::consumer::ImageAsset>& asset : named)
+    {
+        if (asset == nullptr)
+        {
+            key += "|-";
+            continue;
+        }
+        const an::consumer::AssetRevision revision = asset->revision();
+        key += fmt::format("|{}:{}:{}:{}", revision.assetIdentity, revision.pixelGeneration,
+                           revision.semanticGeneration, revision.validityGeneration);
+    }
+    return key;
+}
+
 /// The words a run says itself in.
 [[nodiscard]] an::ui::processes::GeometryRunWords runWords(const ImageViewControl& view)
 {
@@ -92,7 +120,17 @@ private:
 
 } // namespace
 
-PixelMathProcess::PixelMathProcess(ImageViewControl* control) : ImageProcessControl(control, getProcessNameStatic())
+/// The whole result a preview area is cut from, and what it was made of.
+struct PixelMathKeptResult
+{
+    std::mutex mutex;
+    std::string key;
+    std::shared_ptr<const an::consumer::ImageAsset> whole;
+};
+
+PixelMathProcess::PixelMathProcess(ImageViewControl* control)
+    : an::ui::TypedProcessControl<PixelMathParams>(control, getProcessNameStatic()),
+      m_kept(std::make_shared<PixelMathKeptResult>())
 {
     setHistoryStepName(an::ui::processes::kPixelMathStepName);
     setWindowSizeFitMultipliers(1.25, 1.0);
@@ -100,7 +138,11 @@ PixelMathProcess::PixelMathProcess(ImageViewControl* control) : ImageProcessCont
 
     this->setAttribute(Qt::WA_DeleteOnClose);
 
-    QObject::connect(m_ui.buttonBox, &QDialogButtonBox::clicked, this, &PixelMathProcess::on_dialog_box_button_clicked);
+    initializeStandardProcess(m_ui.horizontalLayoutMain, m_ui.previewLayout, m_ui.preview, m_ui.buttonBox,
+                              m_ui.targetImageSelector, nullptr,
+                              /*supportPerChannel=*/false,
+                              /*showWaitingSpinner=*/false);
+    m_ui.buttonBox->button(QDialogButtonBox::Apply)->setEnabled(true);
 
     QObject::connect(m_ui.useSingleRGBKExpression, &QCheckBox::checkStateChanged, this,
                      &PixelMathProcess::on_useSingleRGBKExpression_clicked);
@@ -125,9 +167,6 @@ PixelMathProcess::PixelMathProcess(ImageViewControl* control) : ImageProcessCont
     setProcessDescription(QStringLiteral(
         "Evaluate pixel-wise expressions to transform target images or create new outputs from scripted formulas."));
 
-    m_SupportTargetViewControlSelection = true;
-    initializeTargetViewControlComboBox(m_ui.targetImageSelector);
-
     m_ui.functionsTableWidget1->setListener(this);
     m_ui.operatorsTableWidget1->setListener(this);
     m_ui.symbolsTableWidget1->setListener(this);
@@ -149,6 +188,25 @@ PixelMathProcess::PixelMathProcess(ImageViewControl* control) : ImageProcessCont
     updateTargetImageInEditors();
     updateImageListInEditors(false);
     updateImageSymbolsInEditors(true);
+
+    // Every text and value the result depends on asks for a preview of it.
+    for (QPlainTextEdit* edit :
+         {static_cast<QPlainTextEdit*>(m_ui.rgbkTextEdit), static_cast<QPlainTextEdit*>(m_ui.greenTextEdit),
+          static_cast<QPlainTextEdit*>(m_ui.blueTextEdit), static_cast<QPlainTextEdit*>(m_ui.alphaTextEdit),
+          m_ui.localSymbolsTextEdit, m_ui.globalSymbolsTextEdit})
+    {
+        QObject::connect(edit, &QPlainTextEdit::textChanged, this, [this]() { settingsUpdated(); });
+    }
+    for (QDoubleSpinBox* bound : {m_ui.lowerBoundValue, m_ui.upperBoundValue})
+    {
+        QObject::connect(bound, &QDoubleSpinBox::valueChanged, this, [this](double) { settingsUpdated(); });
+    }
+
+    m_FixedLayout = false;
+    // An expression is often written over a linear image: its preview offers the display modes, Autostretch among them.
+    setExecutionAutostretchSupported(true);
+    setupPreviewControl(false);
+    updatePreviewAvailability();
 }
 
 std::string PixelMathProcess::getProcessNameStatic()
@@ -246,21 +304,21 @@ std::uint64_t PixelMathProcess::drawRandomSeed() const
 
 void PixelMathProcess::onImageUpdated(ImageViewControl* ctrl)
 {
-    ImageProcessControl::onImageUpdated(ctrl);
+    ImageRTPreviewControl::onImageUpdated(ctrl);
 
     updateUseSeparateRGBScriptsCheckbox();
 }
 
 void PixelMathProcess::onViewControlCreated(const ImageViewControl* ctrl)
 {
-    ImageProcessControl::onViewControlCreated(ctrl);
+    ImageRTPreviewControl::onViewControlCreated(ctrl);
 
     updateImageListInEditors(true);
 }
 
 void PixelMathProcess::onViewControlDestroyed(const ImageViewControl* ctrl)
 {
-    ImageProcessControl::onViewControlDestroyed(ctrl);
+    ImageRTPreviewControl::onViewControlDestroyed(ctrl);
 
     updateImageListInEditors(true);
 }
@@ -268,14 +326,14 @@ void PixelMathProcess::onViewControlDestroyed(const ImageViewControl* ctrl)
 void PixelMathProcess::onViewControlRenamed(const std::string& newName, const std::string& oldName,
                                             const ImageViewControl* ctrl)
 {
-    ImageProcessControl::onViewControlRenamed(newName, oldName, ctrl);
+    ImageRTPreviewControl::onViewControlRenamed(newName, oldName, ctrl);
 
     updateImageListInEditors(true);
 }
 
 void PixelMathProcess::onViewControlChanged(ImageViewControl* oldCtrl, ImageViewControl* newCtrl)
 {
-    ImageProcessControl::onViewControlChanged(oldCtrl, newCtrl);
+    ImageRTPreviewControl::onViewControlChanged(oldCtrl, newCtrl);
 
     updateUseSeparateRGBScriptsCheckbox();
     updateTargetImageInEditors();
@@ -327,17 +385,16 @@ PixelMathProcess::~PixelMathProcess() {}
 
 std::unique_ptr<an::ui::ProcessPageLayout> PixelMathProcess::makePageLayout()
 {
-    if (processSurface() != an::ui::ProcessSurface::MirrorPage)
+    if (processSurface() == an::ui::ProcessSurface::PreviewPage)
     {
-        return ImageProcessControl::makePageLayout();
+        arrangeForPage();
     }
-    arrangeForPage();
-    return makeMirrorPageLayout(true);
+    return ImageRTPreviewControl::makePageLayout();
 }
 
 void PixelMathProcess::pageLayoutMade()
 {
-    ImageProcessControl::pageLayoutMade();
+    ImageRTPreviewControl::pageLayoutMade();
     if (an::ui::ProcessPageLayout* page = pageLayout())
     {
         new EditorHeight(*page->body()->viewport(), *m_ui.tabWidget);
@@ -419,6 +476,7 @@ void PixelMathProcess::on_useSingleRGBKExpression_clicked(Qt::CheckState state)
 
     updateImageListInEditors();
     updateImageSymbolsInEditors();
+    settingsUpdated();
 }
 
 void PixelMathProcess::on_rescaleResult_clicked(Qt::CheckState state)
@@ -433,6 +491,7 @@ void PixelMathProcess::on_rescaleResult_clicked(Qt::CheckState state)
         m_ui.lowerBoundValue->setEnabled(false);
         m_ui.upperBoundValue->setEnabled(false);
     }
+    settingsUpdated();
 }
 
 void PixelMathProcess::on_outputModeSelector_currentTextChanged(const QString& str)
@@ -455,6 +514,8 @@ void PixelMathProcess::on_outputModeSelector_currentTextChanged(const QString& s
     }
 
     updateUseSeparateRGBScriptsCheckbox();
+    updatePreviewAvailability();
+    settingsUpdated();
 }
 
 void PixelMathProcess::on_targetColorSpace_currentTextChanged(const QString&)
@@ -899,11 +960,19 @@ void PixelMathProcess::updateSummaryTab()
 
 bool PixelMathProcess::useSeparateRGBScripts() const
 {
-    // If this option isn't even enabled, then we can assume the use single script option is not active at all
-    if (!m_ui.useSingleRGBKExpression->isEnabled())
-        return false;
-
-    return !m_ui.useSingleRGBKExpression->isChecked();
+    // One expression per colour channel is offered for an output of three channels or more, and read from what offers
+    // it rather than from the box's enabled state, which a run in progress takes away with every other control's.
+    bool offered = false;
+    if (m_ui.outputModeSelector->currentText() == "Create new image" &&
+        m_ui.colorSpaceSelector->currentText() != "As target")
+    {
+        offered = m_ui.colorSpaceSelector->currentText() != "Grayscale";
+    }
+    else
+    {
+        offered = targetChannelCount() >= 3u;
+    }
+    return offered && !m_ui.useSingleRGBKExpression->isChecked();
 }
 
 std::uint32_t PixelMathProcess::targetChannelCount() const
@@ -994,7 +1063,7 @@ void PixelMathProcess::updateUseSeparateRGBScriptsCheckbox()
     }
 }
 
-void PixelMathProcess::executePixelMath()
+void PixelMathProcess::executeNewImage()
 {
     using namespace an::ui::processes;
     if (m_ExecutionInProgress || !m_image_view_control->hasImage())
@@ -1005,7 +1074,7 @@ void PixelMathProcess::executePixelMath()
     // the ones its expressions name before it is admitted.
     const PixelMathSettings asked = settings();
     const PixelMathImageSet images = imageSet();
-    const std::uint64_t seed = drawRandomSeed();
+    const std::uint64_t seed = currentSeed();
 
     m_ExecutionInProgress = true;
     m_ui.buttonBox->button(QDialogButtonBox::Apply)->setEnabled(false);
@@ -1029,22 +1098,6 @@ void PixelMathProcess::executePixelMath()
             guard->finishRun(outcome);
         }
     };
-    if (asked.outputMode == PixelMathOutputMode::ReplaceTarget)
-    {
-        InPlaceRunRequest request;
-        request.words = runWords(*m_image_view_control);
-        request.stepName = historyStepName();
-        request.stepDescription = std::string();
-        request.operation = runOnce;
-        request.reads = pixelMathImagesRead(asked, images);
-        request.stop = beginRunStop();
-        request.inFlight = beginRunInFlight();
-        request.process = this;
-        request.admissionHook = admissionHook();
-        runInPlace(*m_image_view_control, std::move(request), done);
-        return;
-    }
-
     const std::string named = QString::fromStdString(asked.newImageId).trimmed().toStdString();
     NewViewsRunRequest request;
     request.words = runWords(*m_image_view_control);
@@ -1081,6 +1134,8 @@ void PixelMathProcess::finishRun(const an::ui::processes::GeometryRunOutcome& ou
     {
         LOG_INFO("Process '{}' executed successfully on '{}'", getProcessName(),
                  m_image_view_control != nullptr ? m_image_view_control->getUniqueName() : std::string());
+        // An Apply draws new numbers: the next one draws from a seed of its own.
+        m_seed.reset();
     }
     if (m_ProcessCloseRequested)
     {
@@ -1091,20 +1146,218 @@ void PixelMathProcess::finishRun(const an::ui::processes::GeometryRunOutcome& ou
     m_ui.buttonBox->button(QDialogButtonBox::Close)->setEnabled(true);
 }
 
-void PixelMathProcess::on_dialog_box_button_clicked(QAbstractButton* button)
+std::uint64_t PixelMathProcess::currentSeed() const
 {
-    QDialogButtonBox* buttonBox = qobject_cast<QDialogButtonBox*>(sender());
-    if (!buttonBox)
-        return;
-
-    QDialogButtonBox::StandardButton sb = buttonBox->standardButton(button);
-
-    if (sb == QDialogButtonBox::Apply)
+    if (!m_seed.has_value())
     {
-        executePixelMath();
+        m_seed = drawRandomSeed();
     }
-    else if (sb == QDialogButtonBox::Close)
+    return *m_seed;
+}
+
+bool PixelMathProcess::isPreviewEnabled() const
+{
+    return m_ui.preview->isChecked();
+}
+
+void PixelMathProcess::enablePreview(bool enabled)
+{
+    m_ui.preview->setChecked(enabled);
+}
+
+void PixelMathProcess::updatePreviewAvailability()
+{
+    // A new image has its own size and channels, which no view of the target shows: it has no preview.
+    const bool replaces = m_ui.outputModeSelector->currentIndex() != 1;
+    if (!replaces && m_ui.preview->isChecked())
     {
-        this->close();
+        m_ui.preview->setChecked(false);
     }
+    m_ui.preview->setEnabled(replaces);
+}
+
+PixelMathParams PixelMathProcess::getParams() const
+{
+    PixelMathParams params;
+    params.settings = settings();
+    params.images = imageSet();
+    params.seed = currentSeed();
+    params.target = m_image_view_control != nullptr ? m_image_view_control->document().asset() : nullptr;
+    params.area = previewArea();
+    params.kept = m_kept;
+    if (params.settings.outputMode == an::ui::processes::PixelMathOutputMode::ReplaceTarget)
+    {
+        // Reading the expressions parses them and evaluates nothing, so it is done here, on the GUI thread.
+        params.refusal =
+            an::ui::processes::pixelMathRefusal(params.settings, params.images, (std::max)(1u, targetChannelCount()))
+                .value_or(std::string());
+    }
+    return params;
+}
+
+void PixelMathProcess::settingsUpdatedImpl()
+{
+    // An expression that cannot be read is said on the page, and the preview shows the image as it is.
+    const PixelMathParams params = getParams();
+    const QString refusal = QString::fromStdString(params.refusal);
+    if (!refusal.isEmpty() && m_ui.preview->isChecked())
+    {
+        if (refusal != m_refusalShown)
+        {
+            showProcessMessage(QStringLiteral("The expression cannot be previewed"), refusal,
+                               ProcessMessageTone::Error);
+            m_refusalShown = refusal;
+        }
+    }
+    else if (!m_refusalShown.isEmpty())
+    {
+        if (processMessage().contains(m_refusalShown))
+        {
+            clearProcessMessage();
+        }
+        m_refusalShown.clear();
+    }
+}
+
+void PixelMathProcess::enableProcessControlsImpl(bool enabled)
+{
+    m_ui.buttonBox->button(QDialogButtonBox::Apply)->setEnabled(enabled);
+    m_ui.buttonBox->button(QDialogButtonBox::Close)->setEnabled(enabled);
+}
+
+an::ui::ProcessStep PixelMathProcess::describeTypedProcessStep(const PixelMathParams& params) const
+{
+    // The expression of every tab the run reads, as the tab is titled, the symbols it declares and the rescale.
+    const an::ui::processes::PixelMathSettings& asked = params.settings;
+    std::vector<std::string> parts;
+    std::vector<an::ui::processes::PixelMathExpressionTab> named;
+    for (const auto& [tab, text] :
+         an::ui::processes::pixelMathChannelExpressions(asked, (std::max)(1u, targetChannelCount())))
+    {
+        if (std::find(named.begin(), named.end(), tab) != named.end())
+        {
+            continue;
+        }
+        named.push_back(tab);
+        parts.push_back(fmt::format("{}: {}", an::ui::processes::pixelMathTabText(tab, asked.singleExpression), text));
+    }
+    if (!asked.localSymbols.empty())
+    {
+        parts.push_back(fmt::format("Local symbols: {}", asked.localSymbols));
+    }
+    if (!asked.globalSymbols.empty())
+    {
+        parts.push_back(fmt::format("Global symbols: {}", asked.globalSymbols));
+    }
+    parts.push_back(asked.rescale ? fmt::format("Rescale: {} to {}", asked.rescaleLow, asked.rescaleHigh)
+                                  : std::string("Rescale: off"));
+    std::string description;
+    for (const std::string& part : parts)
+    {
+        description += (description.empty() ? "" : "; ") + part;
+    }
+    return an::ui::ProcessStep{.name = historyStepName(), .description = std::move(description)};
+}
+
+std::vector<std::shared_ptr<const an::consumer::ImageAsset>>
+PixelMathProcess::typedImagesRead(const PixelMathParams& params) const
+{
+    return an::ui::processes::pixelMathImagesRead(params.settings, params.images);
+}
+
+bool PixelMathProcess::isTypedIdentity(const PixelMathParams& params) const
+{
+    // Expressions that cannot be read, and a new image, which no view of the target shows, preview the image as it is.
+    return !params.refusal.empty() ||
+           params.settings.outputMode != an::ui::processes::PixelMathOutputMode::ReplaceTarget;
+}
+
+bool PixelMathProcess::runOwnApply()
+{
+    if (m_ui.outputModeSelector->currentIndex() != 1)
+    {
+        return false;
+    }
+    executeNewImage();
+    return true;
+}
+
+void PixelMathProcess::executeProcessCompletedImpl(const RTPreviewMode previewMode, const bool)
+{
+    // An Apply draws new numbers: the next preview and Apply draw from a seed of their own.
+    if (previewMode == RTPreviewMode::NoPreview)
+    {
+        m_seed.reset();
+        if (m_ui.preview->isChecked())
+        {
+            schedulePreviewProcessExecution();
+        }
+    }
+}
+
+an::Status PixelMathProcess::executeTypedProcessImpl(const an::ui::ProcessSource& source,
+                                                     an::ui::ProcessDestination& destination,
+                                                     const an::ui::ProcessRun& run, const PixelMathParams& params,
+                                                     an::ui::ExecutionScope& scope)
+{
+    using namespace an::ui::processes;
+    const std::uint64_t seed = pixelMathFrameSeed(params.seed, run.frame);
+    if (!readsViewOfTarget(run, params.area))
+    {
+        an::Result<an::consumer::ImageAsset> made = runPixelMath(scope, source, params.settings, params.images, seed);
+        if (!made.hasValue())
+        {
+            return made.status();
+        }
+        return destination.replace(std::move(*made));
+    }
+
+    // A preview area is the area of the whole image's result - every statistic, position, stated sample and random
+    // number the whole image's - kept while what it was made of stays.
+    if (params.target == nullptr || params.kept == nullptr)
+    {
+        return an::Status::failure(an::ErrorCode::NotInitialized, "the preview's image is not known");
+    }
+    const std::string key = keptKey(params, pixelMathImagesRead(params.settings, params.images));
+    std::shared_ptr<const an::consumer::ImageAsset> whole;
+    {
+        const std::lock_guard<std::mutex> held(params.kept->mutex);
+        if (params.kept->key == key)
+        {
+            whole = params.kept->whole;
+        }
+    }
+    if (whole == nullptr)
+    {
+        // The framework holds the target still while a view of it is processed; a writer waiting for it means the
+        // image is changing, and the preview is asked for again.
+        an::Result<an::consumer::AssetReadLease> target = params.target->tryRead();
+        if (!target.hasValue())
+        {
+            return an::Status::failure(an::ErrorCode::Cancelled, "the image changes; the preview is asked for again");
+        }
+        an::Result<an::consumer::ImageAsset> made =
+            runPixelMath(scope, an::ui::ProcessSource::of(*target), params.settings, params.images, seed);
+        if (!made.hasValue())
+        {
+            return made.status();
+        }
+        whole = std::make_shared<const an::consumer::ImageAsset>(std::move(*made));
+        const std::lock_guard<std::mutex> held(params.kept->mutex);
+        params.kept->key = key;
+        params.kept->whole = whole;
+    }
+    an::Result<an::consumer::AssetReadLease> result = whole->read();
+    if (!result.hasValue())
+    {
+        return result.status();
+    }
+    const an::ui::ProcessSource made = an::ui::ProcessSource::of(*result);
+    an::Result<an::consumer::ImageAsset> area = an::ui::cropProcessRegion(
+        scope.session(), scope.engine(), scope.execution(), made.image(), made.validity(), params.area);
+    if (!area.hasValue())
+    {
+        return area.status();
+    }
+    return destination.replace(std::move(*area));
 }

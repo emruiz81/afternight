@@ -1761,6 +1761,10 @@ void ImageRTPreviewControl::applyProcess()
     {
         return;
     }
+    if (runOwnApply())
+    {
+        return;
+    }
 
     if (!m_image_view_control->tryRequestLockForProcessing())
     {

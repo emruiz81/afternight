@@ -23,6 +23,7 @@
 #include <QtWidgets/QVBoxLayout>
 #include <QtWidgets/QWidget>
 #include "controls/PixelMathEditControl.h"
+#include "controls/RTPreviewUiCommon.h"
 #include "controls/ProcessTabStyling.h"
 #include "theme/AnDesignTokens.h"
 #include "widgets/TableWidget.h"
@@ -33,7 +34,9 @@ namespace an::ui::processes
 class PixelMathProcessUiElements
 {
 public:
-    QVBoxLayout* mainLayout;
+    QHBoxLayout* horizontalLayoutMain;
+    QVBoxLayout* previewLayout;
+    QCheckBox* preview;
     QWidget* verticalLayoutWidget;
     QVBoxLayout* verticalLayout;
     QHBoxLayout* horizontalLayout;
@@ -117,13 +120,18 @@ public:
             PixelMathProcess->setObjectName("PixelMathProcess");
         PixelMathProcess->resize(829, 801);
         PixelMathProcess->setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Preferred);
-        mainLayout = new QVBoxLayout(PixelMathProcess);
-        mainLayout->setObjectName("mainLayout");
-        mainLayout->setContentsMargins(t.spacing.md, t.spacing.md, t.spacing.md, t.spacing.md);
-        mainLayout->setSpacing(0);
-        verticalLayoutWidget = new QWidget(PixelMathProcess);
+        // The controls beside the preview of a result that replaces the target.
+        horizontalLayoutMain = new QHBoxLayout(PixelMathProcess);
+        horizontalLayoutMain->setObjectName("horizontalLayoutMain");
+        horizontalLayoutMain->setSpacing(t.spacing.md);
+        horizontalLayoutMain->setSizeConstraint(QLayout::SetMinimumSize);
+        horizontalLayoutMain->setContentsMargins(t.spacing.md, t.spacing.md, t.spacing.md, t.spacing.md);
+        const auto split = rt_preview_ui::buildMainProcessSplitter(
+            horizontalLayoutMain, PixelMathProcess, QMargins(t.spacing.lg, t.spacing.sm, t.spacing.lg, t.spacing.sm));
+        previewLayout = split.previewLayout;
+        verticalLayoutWidget = new QWidget(split.controlsPanel);
         verticalLayoutWidget->setObjectName("verticalLayoutWidget");
-        mainLayout->addWidget(verticalLayoutWidget);
+        split.controlsLayout->addWidget(verticalLayoutWidget);
         verticalLayout = new QVBoxLayout(verticalLayoutWidget);
         verticalLayout->setObjectName("verticalLayout");
         verticalLayout->setContentsMargins(t.spacing.md, t.spacing.md, t.spacing.md, t.spacing.md);
@@ -511,6 +519,18 @@ public:
         horizontalLayout_5->setStretch(2, 2);
 
         verticalLayout->addLayout(horizontalLayout_5);
+
+        auto* previewRow = new QHBoxLayout();
+        previewRow->setObjectName("previewRow");
+        preview =
+            new QCheckBox(QCoreApplication::translate("PixelMathProcess", "Preview", nullptr), verticalLayoutWidget);
+        preview->setObjectName("preview");
+        preview->setChecked(true);
+        preview->setToolTip(QCoreApplication::translate(
+            "PixelMathProcess", "Show the result of the expressions before it replaces the image.", nullptr));
+        previewRow->addWidget(preview);
+        previewRow->addItem(new QSpacerItem(40, 20, QSizePolicy::Policy::Expanding, QSizePolicy::Policy::Minimum));
+        verticalLayout->addLayout(previewRow);
 
         horizontalLayout_4 = new QHBoxLayout();
         horizontalLayout_4->setObjectName("horizontalLayout_4");

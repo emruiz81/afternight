@@ -8,9 +8,9 @@ summary: >-
 data_in: either
 data_out: nonlinear
 destructive: true
-preview: none
+preview: real-time
 sequences: true
-masks: none
+masks: post-blend
 external: none
 glance:
   enabled: >-
@@ -19,7 +19,8 @@ glance:
     else is working on the target.
   inputs: >-
     The target image or sequence, of any pixel type, every open image by its view's name, the active image, the mask
-    on the target's view, numbers and the symbols you declare.
+    on the target's view, which `$M` reads and which blends a result that replaces the target, numbers and the symbols
+    you declare.
   outputs: >-
     The target replaced with one history step, or a new image or sequence beside it. No file is written but the
     .anpm settings file that Export saves.
@@ -35,10 +36,11 @@ reads the target, any open image by its view's name, the [mask](../../reference/
 view, the sample's position, statistics of whole images, numbers and your symbols. Use it for arithmetic between
 images, a mask written as a formula, a curve no process offers, or one formula per color channel.
 
-**Apply** replaces the target, or every frame of its [sequence](../../reference/glossary.md#sequence), with one
-[history](../../reference/glossary.md#history) step, or opens the result as a new image or sequence. Samples are read
-as [fractions of full scale](../../reference/glossary.md#fraction-of-full-scale), and the result is what the
-expression computes, never clamped to 0 to 1. It is recorded as nonlinear.
+The canvas previews the result through the view's mask. **Apply** replaces the target, or every frame of its
+[sequence](../../reference/glossary.md#sequence), with one [history](../../reference/glossary.md#history) step, or
+opens a new image or sequence. Samples are read as
+[fractions of full scale](../../reference/glossary.md#fraction-of-full-scale), and the result, never clamped, is
+recorded as nonlinear.
 
 ```figure
 image: ../../assets/images/processes/pixel-math/pixel-math.webp
@@ -50,14 +52,14 @@ alt: >-
   at the right, then the Functions, Operators and Symbols section: the Functions and Operators lists side by side,
   the first from abs, and the top of the Symbol and Type table under them. Close and Apply stand in its footer.
 caption: >-
-  Pixel Math on the linear Carina master with the curve of the worked example in RGB/K, before Apply. The column has
-  no readout, since the task has no preview.
+  Pixel Math on the linear Carina master with the curve of the worked example in RGB/K, before Apply.
 ```
 
 ## Before you start
 
-- The [task](../../reference/glossary.md#task) has no preview, and its canvas shows the target: **Apply** works on the whole image, or every frame of a
-  sequence. Try an expression with **Create new image**, and replace the target once the new image is right.
+- The [task](../../reference/glossary.md#task)'s canvas previews a result that replaces the target. Every change
+  evaluates the whole image once, so a statistic, a position or a random number in the preview is the one Apply
+  writes. **Create new image** has no preview: the canvas shows the target.
 - Open every image the expression reads. An image of another width or height is resampled to the result's size, not
   registered, aligned or matched: register it to the target first.
 - The expression reads an image by the name of its view. A name it can read starts with an ASCII letter or `_`, goes
@@ -68,7 +70,8 @@ caption: >-
   [FITS](../../reference/glossary.md#fits) file opens as a
   [physical quantity](../../reference/glossary.md#physical-quantity), and a TIFF file or a 0 to 1
   [XISF](../../reference/glossary.md#xisf) image as fractions.
-- The mask on the target's view is not blended. Read it as `$M` and write the blend in the expression.
+- The mask on the target's view blends a result that replaces the target, in the preview and on Apply, as every
+  task's does. `$M` reads the same mask, so an expression that blends by `$M` as well is blended twice.
 - Every result is recorded as nonlinear, and the color calibrations refuse such an image: calibrate color first. A
   raw [CFA](../../reference/glossary.md#cfa) mosaic is worked as one gray channel, so
   [debayer](../../reference/glossary.md#debayer) it when the expression needs colors.
@@ -77,11 +80,13 @@ caption: >-
 
 1. **Open the task.** Make the target the [active image](../../reference/glossary.md#active-image) and choose
    **Process > Pixel Math > Pixel Math**, or find it in the [command palette](../../interface/command-palette.md) with
-   ++ctrl+k++. The task opens as a page: the canvas at the left shows the target, and the column at the right holds
-   the expressions. The task header reads `Pixel Math on <name>`, **RGB/K** is empty, and the **Symbols** list under
+   ++ctrl+k++. The task opens as a page: the canvas at the left previews the result, and the column at the right
+   holds the expressions. The task header reads `Pixel Math on <name>`, **RGB/K** is empty, and the **Symbols** list under
    the expressions names `$T`, `$A`, `$M` and every open image.
 2. **Write the expression.** Type it in **RGB/K**, or double-click a row of the **Functions**, **Operators** or
-   **Symbols** list to insert it at the cursor. The editor colors every name it knows.
+   **Symbols** list to insert it at the cursor. The editor colors every name it knows, and the canvas shows the
+   result once the expression reads. One that does not is named in the column's message strip, and the canvas shows
+   the target.
 3. **Read other images.** Write an open image's name as the **Symbols** list spells it, `$A` for the active image or
    `$M` for the target's mask. Rest the pointer on a name to see its size, channels and
    [pixel type](../../reference/glossary.md#pixel-type).
@@ -90,13 +95,13 @@ caption: >-
 5. **Declare symbols.** In the **Symbols** tab, list variables under **Local Symbols** and constants under **Global
    Symbols**, as `name = value` separated by commas.
 6. **Read the script.** Open **Summary** to see every expression and both lists as one script.
-7. **Choose where the result goes.** Choose **Create new image** while you try an expression, and type its **New
-   Image Id**. **Width**, **Height**, **Color space** and **Color format** give it another shape, and 0 or As target
-   keep the target's.
+7. **Choose where the result goes.** **Replace target image** keeps the preview. **Create new image** opens the
+   result beside the target instead, with no preview, under its **New Image Id**. **Width**, **Height**, **Color
+   space** and **Color format** give it another shape, and 0 or As target keep the target's.
 8. **Rescale only on purpose.** Tick **Rescale result** to map the smallest and the largest result onto **Lower
    bound** and **Upper bound**. Leave it off to keep the values the expression computes.
 9. **Keep the expression.** Choose **Export** to save the expressions, the symbols and the settings in an `.anpm`
-   file, which **Import** reads back. The history keeps no expression.
+   file, which **Import** reads back. The history step names the expressions and the rescale too.
 10. **Apply.** Choose **Apply** in the column's footer, or press ++ctrl+enter++. A new view opens beside the target,
     or the view shows the result and its history lists **Pixel Math**. The task keeps your values for another run.
 11. **Check the values.** Open Image Statistics on the result. Its minimum and maximum show whether the expression
@@ -104,8 +109,8 @@ caption: >-
 
 ## Controls
 
-Pixel Math has no preview, no toggles, no histogram, no **Channel** box and no **Reset**, and nothing checks an
-expression before **Apply** runs it. What it shares with the other tasks, such as **Target Image** and the run in the
+Pixel Math has no histogram, no **Channel** box and no **Reset**. Its one toggle is **Preview**, and an expression is
+read as you type it, before a preview or **Apply** runs it. What it shares with the other tasks, such as **Target Image** and the run in the
 column, is on [Tasks](../../interface/tasks.md).
 
 ### The expression tabs
@@ -290,8 +295,8 @@ controls:
     enabled: >-
       **Create new image** enables **New Image Id**, **Width**, **Height**, **Color space** and **Color format**.
     tradeoff: >-
-      Replacing changes the target, and its history keeps the step before. A new image is safer while you try an
-      expression.
+      Replacing changes the target, and its history keeps the step before. A new image has no preview, and no mask
+      blends it.
     persistence: Until the task closes. Export saves it as `output_mode`.
   - name: New Image Id
     kind: field
@@ -379,6 +384,20 @@ controls:
     persistence: >-
       Until the task closes. Choosing another target keeps the expressions, and offers the tabs its channels
       allow.
+  - name: Preview
+    kind: check
+    default: "On"
+    effect: >-
+      Shows the result in the canvas, blended through the mask on the target's view, as it would replace the target.
+      Every change of an expression, a symbol, **Rescale result**, a bound or an image the expressions read shows
+      again.
+    enabled: With **Replace target image**. **Create new image** unticks and disables it.
+    tradeoff: >-
+      Each change evaluates the whole image once, on a worker, so a statistic, a position or a random number in a
+      preview area is the whole image's. The result is kept while nothing it reads changes, so moving the preview
+      area does not evaluate again. Apply evaluates once more, with the same random seed.
+    scope: The canvas only. An expression that cannot be read is named in the message strip, and the canvas shows the target.
+    persistence: Until the task closes.
   - name: Close
     kind: button
     default: ""
@@ -388,8 +407,9 @@ controls:
     kind: button
     default: ""
     effect: >-
-      Reads the task, the image of every open view, the active image and the target's mask, draws a new random
-      seed, and runs the expressions over the whole target or every frame of its sequence.
+      Reads the task, the image of every open view, the active image and the target's mask, and runs the expressions
+      over the whole target or every frame of its sequence, with the random seed the preview drew. The next preview
+      and Apply draw a new one.
     enabled: >-
       When the task opens, and again when a run ends. While a run works **Cancel** takes its place, and **Close** and
       the other controls are disabled.
@@ -397,16 +417,18 @@ controls:
       The run holds working copies of the target, the result and every image the expressions read. The column shows
       the run, of a single image as of a sequence, and the **Cancel** in Apply's place stops it.
     scope: >-
-      The whole target, never through the mask on its view. On a sequence, every frame, whatever frames its player
-      selects, debayered first when its view debayers them. Other images are read as their views showed them when
-      you pressed Apply.
+      The whole target, blended through the mask on its view with **Replace target image**, and never with **Create
+      new image**. On a sequence, every frame, whatever frames its player selects, debayered first when its view
+      debayers them. Other images are read as their views showed them when you pressed Apply.
     persistence: >-
-      With **Replace target image**, the target's history gets one step named **Pixel Math**, which records no
-      expression and undoes the run. With **Create new image**, a new view opens beside the target. The task keeps
+      With **Replace target image**, the target's history gets one step named **Pixel Math**, which undoes the run
+      and reads, for instance, `RGB/K: $T * 0.5; Rescale: off`: the expression of every tab the result uses, the
+      declared symbols and the rescale. With **Create new image**, a new view opens beside the target. The task keeps
       its values for the next run.
     note: >-
-      A refusal is shown in the column's message strip, as "Error running PixelMath: An error occurred when executing
-      the PixelMath process:" and the reason, and in the log. A refused or stopped run writes nothing and leaves no sequence behind.
+      A refusal is shown in the column's message strip, as "Error executing the process: An error occurred when
+      running the process:" and the reason, or with **Create new image** as "Error running PixelMath: An error
+      occurred when executing the PixelMath process:" and the reason, and in the log. A refused or stopped run writes nothing and leaves no sequence behind.
 ```
 
 ### The lists and the editor
@@ -442,8 +464,8 @@ controls:
       The list follows views as they open, close and are renamed. It reads the symbol lists again when you open the
       **RGB/K**, **G**, **B** or **Summary** tab.
     tradeoff: >-
-      It lists `$M` and every image whether they can be read or not. A missing mask, or an image of another kind of
-      number, is refused when Apply runs.
+      It lists `$M` and every image whether they can be read or not. A missing mask is named as you type, and an
+      image of another kind of number when the preview or Apply runs.
   - name: Colors of the editor
     kind: readout
     default: ""
@@ -486,8 +508,10 @@ controls:
 
 ## How it works
 
-1. **Apply** reads the task and takes the image of every view as it is. Every expression is parsed first, so a
-   mistake in any tab, or a `$M` without a mask, stops the run before an image is read.
+1. A preview or **Apply** reads the task and takes the image of every view as it is. Every expression is parsed
+   first, as you type it too, so a mistake in any tab, or a `$M` without a mask, stops the run before an image is
+   read. A preview evaluates the whole image and keeps the result, and a
+   [preview area](../../reference/glossary.md#preview-area) is cut from it.
 2. Only the images the expressions name are read. Each is resampled to the result's size with Lanczos-4 when its size
    differs, and read as fractions of full scale in one working copy. `$T` is converted to the result's channels.
 3. Each expression is bound to its images and symbols and compiled once. It is then evaluated for every sample of the
@@ -498,7 +522,8 @@ controls:
    image on any number of them.
 4. **Rescale result** maps the range of the result, and the values are written once in the result's pixel type, to
    the nearest value.
-5. The result replaces the target as one history step, or opens in a new view. Its
+5. A result that replaces the target is blended through the mask on its view, and replaces it as one history step.
+   A new image opens in a new view. Its
    [processing state](../../reference/glossary.md#processing-state) is recorded as nonlinear with the operation
    `pixelmath`, and its [lineage](../../reference/glossary.md#lineage) gains an entry with every expression, the way
    it ran and the random seed.
@@ -593,8 +618,8 @@ Other expressions to type:
 
 - `($T + SRC) / 2` averages the target with an open image `SRC`. Where the target reads 0.2, 0.4 and 0.6 and a
   grayscale `SRC` reads 0.8, the result is 0.5, 0.6 and 0.7: the gray image is read for every channel.
-- `$T * (1 - $M) + SRC * $M` blends `SRC` into the target where the mask is white, as a task does with its
-  own result.
+- `$T * (1 - $M) + SRC * $M` blends `SRC` into the target where the mask is white. With **Replace target image**
+  the mask on the view blends the result again, so turn **Enable Mask** off first, or choose **Create new image**.
 - With `a = 0.25` under **Local Symbols**, `k = 2` under **Global Symbols** and `a = a + $T; a * k` in **RGB/K**, a
   target sample of 0.6 becomes 1.7: every sample starts with `a` at 0.25.
 - `$T` alone, with **Rescale result** ticked and the bounds at 0 and 1, maps the master's range of about -0.02 to
@@ -605,21 +630,21 @@ Other expressions to type:
 
 | Situation | Start | Then adjust |
 | --- | --- | --- |
-| A new expression | **Create new image**, with the other settings As target | Compare the new view with the target, then apply with **Replace target image**. |
+| A new expression | **Replace target image**, with **Preview** on | Draw a preview area over the part to check, and Apply once the canvas is right. |
 | Images of another size or framing | Register them to the target first, and leave **Width** and **Height** at 0 | Look at the stars at 100 % for doubled or soft edges. |
 | A result that leaves 0 to 1 | **Rescale result** off, and the extremes read in Image Statistics | `clamp()` where the values must stay in range, or **Rescale result** to fit the whole range. |
 | One formula per color channel | One expression in **RGB/K** | Untick **Use a single RGB/K expression**, and change one channel at a time. |
 
 ## When it goes wrong
 
-!!! danger "The mask on the view is not used"
-    Pixel Math writes the whole target, whatever mask is attached, enabled or inverted. Read the mask as `$M` and
-    write the blend, such as `$T * (1 - $M) + RESULT * $M`: `$M` weighs the new value and `1 - $M` the target.
-    Swapped, the blend changes what the mask protects.
+!!! danger "An expression that blends by `$M` is blended twice"
+    With **Replace target image** and **Enable Mask** on, the result is blended through the mask after the
+    expression, as every task's is. An expression such as `$T * (1 - $M) + RESULT * $M` that blends by `$M` itself
+    is then blended again. Write one blend: turn **Enable Mask** off, or leave `$M` out of the expression.
 
-!!! warning "The history keeps no expression"
-    The step reads **Pixel Math** and nothing else. Export the task's settings before you close it, to run the same
-    expression again.
+!!! warning "The history names the expressions, not the images"
+    The step names the expressions, the symbols and the rescale, not which images `SRC` and the other names were
+    when it ran. Export the task's settings before you close it, to run the same expression again.
 
 !!! warning "Images are resampled, never aligned"
     An image of another size is resized to the result's size with Lanczos-4. Its stars do not land on the target's

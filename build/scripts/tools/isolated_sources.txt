@@ -4930,6 +4930,7 @@ sources Test_ProcessesPixelMath
     header   src/AfterNightControls/controls/PixelMathVocabulary.h
     header   src/AfterNightControls/controls/ProcessCompanions.h
     header   src/AfterNightControls/controls/ProcessExecution.h
+    header   src/AfterNightControls/controls/ProcessPreviewLayout.h
     header   src/AfterNightControls/controls/ProcessTabStyling.h
     header   src/AfterNightControls/controls/ProgressDialogControl.h
     header   src/AfterNightControls/controls/ProgressDialogControlUiBuilder.h

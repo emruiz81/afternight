@@ -85,6 +85,7 @@
 #include <QCheckBox>
 #include <QComboBox>
 #include <QDir>
+#include <QDoubleSpinBox>
 #include <QFile>
 #include <QFileInfo>
 #include <QFontMetrics>
@@ -93,7 +94,6 @@
 #include <QMenu>
 #include <QMenuBar>
 #include <QPixmap>
-#include <QPlainTextEdit>
 #include <QPointer>
 #include <QRegularExpression>
 #include <QScrollArea>
@@ -136,6 +136,7 @@ constexpr std::string_view kLrgbCombination = "color.actionLRGB_Combination";
 constexpr std::string_view kNbrgbCombination = "color.actionNBRGB_Combination";
 constexpr std::string_view kNbColorMapper = "color.actionNBColorMapper";
 constexpr std::string_view kPixelMath = "transforms.actionPixel_Math_2";
+constexpr std::string_view kRotate = "geometry.actionRotate";
 constexpr std::string_view kBrightnessContrast = "tone_brightness.actionAdjustBrightness_Contrast";
 
 /// Whether the platform measures text as the interface does: the box font of the suites' platform gives every
@@ -1881,17 +1882,17 @@ TEST_F(TaskSubject, LeavingThePageGivesTheActionsBack)
 
 // A process with no preview opens as a mirror page: its canvas is a view of its target, which the looking actions act
 // on and the floating toolbar serves, with no compact readout. Its Apply blocks the target - the target's view is
-// locked and says a task writes it - and the page's view shows the result once the run has landed.
+// locked and says a task writes it - and the page closes once the target shows the result, as a rotation's does.
 TEST_F(MirrorPage, ApplyBlocksTheTargetAndShowsTheResult)
 {
     ImageViewControl* const view = openColourView(QStringLiteral("mirror-apply"));
     ASSERT_NE(view, nullptr);
-    auto* const process = dynamic_cast<PixelMathProcess*>(launch(kPixelMath));
+    const QPointer<ImageProcessControl> process = dynamic_cast<ImageProcessControl*>(launch(kRotate));
     ASSERT_NE(process, nullptr);
-    // Pixel Math opens with no expression; one that halves the target makes a result to show.
-    auto* const expression = process->findChild<QPlainTextEdit*>(QStringLiteral("rgbkTextEdit"));
-    ASSERT_NE(expression, nullptr);
-    expression->setPlainText(QStringLiteral("$T * 0.5"));
+    // A rotation of no angle and no crop has nothing to apply.
+    auto* const angle = process->findChild<QDoubleSpinBox*>(QStringLiteral("rotationAngle"));
+    ASSERT_NE(angle, nullptr);
+    angle->setValue(10.0);
     ASSERT_TRUE(process->isPresentedAsPage());
     an::ui::observatory::TaskPage* const page = pageOf(process);
     ASSERT_NE(page, nullptr);
@@ -1915,15 +1916,14 @@ TEST_F(MirrorPage, ApplyBlocksTheTargetAndShowsTheResult)
     ASSERT_NE(notice, nullptr) << "the run blocks its target: the target's view says a task writes it";
     EXPECT_EQ(notice->notice().actionLabel, QStringLiteral("Show"));
 
-    ASSERT_TRUE(
-        an::tests::app::processEventsUntil([&]() { return !process->runState().running() && view->isWorkIdle(); }));
+    ASSERT_TRUE(an::tests::app::processEventsUntil(
+        [&]() { return (process.isNull() || !process->runState().running()) && view->isWorkIdle(); }));
     settle();
     EXPECT_EQ(currentStep(*view), steps + 1u) << "one step in the target's history";
     EXPECT_NE(view->document().asset(), before);
-    ASSERT_TRUE(an::tests::app::processEventsUntil([&]() { return mirror->isWorkIdle(); }));
-    EXPECT_EQ(mirror->document().asset(), view->document().asset()) << "the page shows the result";
     EXPECT_EQ(noticeOf(*view), nullptr) << "the notice went with the lock";
-    EXPECT_TRUE(process->isPresentedAsPage()) << "Pixel Math stays open on its page";
+    ASSERT_TRUE(an::tests::app::processEventsUntil([&]() { return process.isNull() || !process->isPresentedAsPage(); }))
+        << "the page closes once the target shows the result";
 }
 
 namespace

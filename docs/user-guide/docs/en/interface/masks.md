@@ -112,8 +112,8 @@ gives 0.2, 0.5 and 0.8, and inverted 0.8, 0.5 and 0.2.
 
 Not every process uses a mask. The **Masks** row of a process page's **At a glance** card reads **Blended after the
 process** or **Not used**. Among those that do not are the tasks that make a mask, the geometry and stacking tasks,
-[Debayer](../processes/calibration/debayer.md) and the [CFA](../reference/glossary.md#cfa) tools, Linear Match,
-Starnet++, the recombination tasks and Pixel Math. [Tasks Reference](tasks-reference.md) lists the tasks with a preview
+[Debayer](../processes/calibration/debayer.md) and the [CFA](../reference/glossary.md#cfa) tools, Starnet++ and the
+recombination tasks. Pixel Math blends a result that replaces its target, and reads the mask as `$M` too. [Tasks Reference](tasks-reference.md) lists the tasks with a preview
 that leave it out.
 
 ### Show it, use it, or neither

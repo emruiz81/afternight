@@ -21,6 +21,7 @@
     {"label": "Color space", "kind": "combo", "object": "colorSpaceSelector", "group": "Settings", "visible": true, "default": "As target", "options": ["As target", "Grayscale", "RGB", "RGBA"]},
     {"label": "Color format", "kind": "combo", "object": "colorFormatSelector", "group": "Settings", "visible": true, "default": "As target", "options": ["As target", "8 bits", "16 bits", "32 bits int", "32 bits float", "64 bits float"]},
     {"label": "Target Image", "kind": "combo", "object": "targetImageSelector", "group": "", "visible": true, "varies": ["default", "options"]},
+    {"label": "Preview", "kind": "check", "object": "preview", "group": "", "visible": true, "default": "On"},
     {"label": "Close", "kind": "button", "object": "", "group": "", "visible": true, "default": "", "shared": "process-window"},
     {"label": "Apply", "kind": "button", "object": "", "group": "", "visible": true, "default": "", "shared": "process-window"}
   ]

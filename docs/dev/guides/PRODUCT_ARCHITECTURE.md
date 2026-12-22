@@ -385,7 +385,7 @@ on an image is a page (`ProcessSurfaces.EveryPreviewProcessWithATargetIsAPage` r
 processes with no preview launched on an image are mirror pages (`ProcessSurface::MirrorPage`): the geometry and
 filter-array processes (Crop, Rotate, Resize, Integer Resample and CFA Integer Resample, Debayer, Split CFA, Extract
 Sequence), the colour tools (Color Calibration, Background Neutralization), the photometric and
-spectrophotometric calibrations, Pixel Math, the external tools (StarNet, its star mask, DeepSNR) and the two star
+spectrophotometric calibrations, the external tools (StarNet, its star mask, DeepSNR) and the two star
 profilers. The processes launched on no image, which choose every image they read in their controls, are preview pages
 with no single target: Channel Composition, Merge CFA, Starmask Recombination and the Narrowband Palette
 Composer. Image Integration is a full page (`ProcessSurface::FullPage`): the process whole, under a header that says its
@@ -1512,10 +1512,22 @@ samples - and every behavior dimension of each.
 
 ### PixelMath (`processes/PixelMathProcessSupport.h`, `processes/PixelMathProcess.h`)
 
-The window reads its dialog as a `PixelMathSettings`, the images every view holds, the active view's and the target's
-mask as a `PixelMathImageSet` and draws the run's random seed, all on the GUI thread when Apply is pressed, and runs
-`runPixelMath` through `runInPlace` (one history step named `Pixel Math`, as `historyStepName` reads) or
-`runToNewViews` (a new image or sequence under the dialog's name). `runPixelMath` parses every distinct expression
+The window is a `TypedProcessControl<PixelMathParams>` on a preview page. It reads its dialog as a
+`PixelMathSettings` and the images every view holds, the active view's and the target's mask as a `PixelMathImageSet`
+on the GUI thread when a preview or an Apply is issued, with the seed the window holds: drawn when first asked for and
+again once an Apply ends, so a preview and the Apply after it draw the same numbers. A result that replaces the target
+runs through the framework - previewed, blended through the view's mask, one history step named `Pixel Math` that
+names each expression the result uses, the symbols and the rescale - and a new image through `runToNewViews` under the
+dialog's name (`runOwnApply`), with no preview: its size and channels are the dialog's, which no view of the target
+shows and no mask weighs. A preview area is cut (`cropProcessRegion`) from the whole image's result, evaluated once on
+a worker and kept (`PixelMathKeptResult`) under a key of the expressions, the symbols, the rescale, the seed and the
+revision of the target and of every image read. The language reads whole-image statistics, the image's size, absolute
+positions, region tests, `pixel()` at any position, a random stream per sample and a rescale over the whole result, so
+an expression evaluated over an area alone would differ from the Apply; the whole image costs a fused chain 0.11 s and
+the evaluator 0.3 s at 7246 x 5429 x 3 on 16 threads, and moving the area costs a crop. The GUI thread parses the
+expressions as they change (`pixelMathRefusal`) and says one that does not read, or a `$M` with no mask, in the page;
+the preview is then the target (`isTypedIdentity`). The mask is blended after the expression as every previewed
+process's is, so an expression that blends by `$M` itself is blended twice. `runPixelMath` parses every distinct expression
 before reading an image, binds only the images an expression names - each resampled to the output's size with
 Lanczos-4 and read as fractions of full scale
 (`readAsFractions`) in one working representation, Float64 when anything read holds Float64 or a 32-bit integer; `$T`

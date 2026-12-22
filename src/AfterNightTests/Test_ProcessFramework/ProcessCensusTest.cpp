@@ -1084,6 +1084,8 @@ constexpr UnnamedControl kUnnamedControls[] = {
      "stretches the preview, and the result once it is stretched, when the step names it"},
     {"star_object.actionStar_Mask", "roundnessRange",
      "turning the window on keeps its top at the 1 it opens at, as off; the step names the top once it moves"},
+    {"transforms.actionPixel_Math_2", "outputModeSelector",
+     "chooses a new image, which no preview shows and whose history begins with a step of its own"},
     {"mask_generation.actionMask_Drawing", "*",
      "its tools shape the strokes a person paints; the mask the step records is the drawing they make"},
     {"multi_image_stacking.actionImage_Compare", "*", "compares two images and applies nothing, so records no step"},

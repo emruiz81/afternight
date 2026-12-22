@@ -2,7 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Ezequiel Ruiz
 
 /// @file
-/// Pixel Math as a mirror page, arranged its own way: in its column at 600 px of height, in both densities, with every
+/// Pixel Math as a preview page, arranged its own way: in its column at 600 px of height, in both densities, with every
 /// control in the column and reached by Tab and nothing clipped sideways where text is measured; its expression editor
 /// growing with the body and keeping at least a third of its height; its function, operator and symbol tables in one
 /// section of the column that collapses, serving the expression of whichever tab is shown; and an expression - one, or
@@ -119,7 +119,7 @@ TEST(PageLayout, PixelMathFitsItsColumn)
     ASSERT_NE(target, nullptr);
     activate(*context, *target);
     const bool measured =
-        shared::expectPageFitsItsColumn(kDescriptorId, *target, *context, an::ui::ProcessSurface::MirrorPage);
+        shared::expectPageFitsItsColumn(kDescriptorId, *target, *context, an::ui::ProcessSurface::PreviewPage);
     dropView(*context, target);
     if (!measured && !::testing::Test::HasFailure())
     {

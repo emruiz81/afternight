@@ -1724,6 +1724,52 @@ an::Result<an::consumer::ImageAsset> runPixelMath(const an::ui::ExecutionScope& 
                                randomSeed, filled);
 }
 
+std::optional<std::string> pixelMathRefusal(const PixelMathSettings& settings, const PixelMathImageSet& images,
+                                            const std::uint32_t channels)
+{
+    // The words and the diagnostics are those `runPixelMath` refuses with, so the page and a run say the same.
+    bool anyExpression = false;
+    std::set<PixelMathExpressionTab> read;
+    std::string refused;
+    ReadNames names;
+    for (const auto& [tab, text] : pixelMathChannelExpressions(settings, channels))
+    {
+        if (text.empty())
+        {
+            continue;
+        }
+        anyExpression = true;
+        if (!read.insert(tab).second)
+        {
+            continue;
+        }
+        const an::PixelMathParse parse = an::parsePixelMath(text);
+        if (!parse.succeeded())
+        {
+            const std::string tabText = pixelMathTabText(tab, settings.singleExpression);
+            refused +=
+                (refused.empty() ? "" : "\n") +
+                (parse.diagnostics().empty() ? fmt::format("{} expression: {}", tabText, parse.status().message())
+                                             : describedDiagnostics(parse.diagnostics(), tabText, text));
+            continue;
+        }
+        collectNames(parse.tree(), names);
+    }
+    if (!anyExpression)
+    {
+        return std::string("The pixel math expression is empty");
+    }
+    if (!refused.empty())
+    {
+        return refused;
+    }
+    if (names.mask && images.mask == nullptr)
+    {
+        return std::string("$M reads the target's mask, and the target has none");
+    }
+    return std::nullopt;
+}
+
 std::vector<std::shared_ptr<const an::consumer::ImageAsset>> pixelMathImagesRead(const PixelMathSettings& settings,
                                                                                  const PixelMathImageSet& images)
 {
