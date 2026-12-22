@@ -58,6 +58,7 @@
 #include <memory>
 #include <numbers>
 #include <string>
+#include <tuple>
 #include <utility>
 #include <vector>
 
@@ -528,6 +529,38 @@ TEST_F(GeometryProcessCase, TheAutoChoiceSaysWhatItChoosesAndTheRunNamesIt)
         EXPECT_EQ(asked.interpolation.interpolation, an::KernelInterpolation::Lanczos4);
         EXPECT_EQ(RotateProcess::stepDescription(asked), "Rotated 10 degrees - Interpolation: Lanczos4");
     }
+    dropView(context(), target);
+}
+
+// Rotate offers the interpolations a rotation has. A rotation samples each pixel at a point, with no pixel area to
+// integrate and no fixed-point rule, so Pixel Area Relation and the two bit-exact choices would run as Bilinear and
+// Nearest Neighbor: they are not offered, and a name of one of them runs and is named as what it stands for.
+TEST_F(GeometryProcessCase, RotateOffersTheInterpolationsARotationHas)
+{
+    ViewHandle target = sceneView(session(), "scene-rgb-float32");
+    ASSERT_NE(target, nullptr);
+    activate(context(), *target);
+    WindowHandle window = openKept<RotateProcess>(*target);
+    auto* interpolation = widgetOf<QComboBox>(*window, "interpolation");
+    ASSERT_NE(interpolation, nullptr);
+    QStringList offered;
+    for (int index = 0; index < interpolation->count(); ++index)
+    {
+        offered << interpolation->itemData(index).toString();
+    }
+    EXPECT_EQ(offered, (QStringList{"Auto", "Nearest Neighbor", "Bilinear", "Bicubic", "Lanczos4"}));
+    EXPECT_EQ(interpolation->itemText(0), an::ui::processes::rotationAutoInterpolationText());
+    for (const auto& [name, interpolationRun, label] :
+         {std::tuple{"Pixel Area Relation", an::KernelInterpolation::Linear, "Bilinear"},
+          std::tuple{"Bit Exact Bilinear", an::KernelInterpolation::Linear, "Bilinear"},
+          std::tuple{"Bit Exact Nearest Neighbor", an::KernelInterpolation::Nearest, "Nearest Neighbor"}})
+    {
+        const an::ui::processes::ResolvedInterpolation resolved =
+            an::ui::processes::resolveRotationInterpolation(QString::fromLatin1(name));
+        EXPECT_EQ(resolved.interpolation, interpolationRun) << name;
+        EXPECT_EQ(resolved.label, QString::fromLatin1(label)) << name;
+    }
+    window.reset();
     dropView(context(), target);
 }
 
@@ -1783,10 +1816,12 @@ TEST_F(GeometryProcessCase, DebayerAsksNothingOfAMosaicSequenceItsViewDemosaics)
     window.reset();
 }
 
-// A crop, a resize and an integer resample carry a still image's solution moved with its pixels and the solver's card
-// - its reference pixel moved and its matrix scaled: every pixel of the result points where the source's pixel it came
-// from pointed. A rotation drops the solution. The frame's observing context stays with them.
-TEST_F(GeometryProcessCase, AStillImagesSolutionFollowsACropAResizeAndAResampleAndNotARotation)
+// A crop, a resize, an integer resample and a rotation carry a still image's solution moved with its pixels and the
+// solver's card - its reference pixel moved, its matrix scaled or turned: every pixel of the result points where the
+// source's pixel it came from pointed. A rotation turns about the frame's centre, clockwise as the image is shown, on
+// the frame's canvas or one grown to hold it, and a crop of the rotated frame moves the turned solution on. The frame's
+// observing context stays with them.
+TEST_F(GeometryProcessCase, AStillImagesSolutionFollowsACropAResizeAResampleAndARotation)
 {
     const std::optional<an::consumer::ImageAsset> plain = sceneAsset(session(), "scene-rgb-float32");
     ASSERT_TRUE(plain.has_value());
@@ -1825,6 +1860,16 @@ TEST_F(GeometryProcessCase, AStillImagesSolutionFollowsACropAResizeAndAResampleA
         std::function<an::PixelCoordinate(an::PixelCoordinate, double, double)> source;
         bool keepsSolution;
     };
+    // Where a point of a frame turned clockwise by an angle about its centre, onto a canvas of a size, sat in the
+    // frame.
+    static constexpr auto turnedBack = [](an::PixelCoordinate at, double degrees, double canvasWidth,
+                                          double canvasHeight, double frameWidth, double frameHeight) {
+        const double angle = degrees * std::numbers::pi / 180.0;
+        const double dx = at.x - 0.5 * canvasWidth;
+        const double dy = at.y - 0.5 * canvasHeight;
+        return an::PixelCoordinate{.x = std::cos(angle) * dx + std::sin(angle) * dy + 0.5 * frameWidth,
+                                   .y = -std::sin(angle) * dx + std::cos(angle) * dy + 0.5 * frameHeight};
+    };
     const std::vector<Followed> steps{
         {"Crop", "x-2-y-1-width-8-height-5",
          [](an::PixelCoordinate at, double, double) { return an::PixelCoordinate{.x = at.x + 2.0, .y = at.y + 1.0}; },
@@ -1837,7 +1882,21 @@ TEST_F(GeometryProcessCase, AStillImagesSolutionFollowsACropAResizeAndAResampleA
         {"IntegerResample", "-",
          [](an::PixelCoordinate at, double, double) { return an::PixelCoordinate{.x = at.x * 2.0, .y = at.y * 2.0}; },
          true},
-        {"Rotate", "angle-30-auto", nullptr, false},
+        {"Rotate", "angle-30-auto",
+         [width, height](an::PixelCoordinate at, double resultWidth, double resultHeight) {
+             return turnedBack(at, 30.0, resultWidth, resultHeight, width, height);
+         },
+         true},
+        {"Rotate", "angle-minus-17.5-resized-bilinear",
+         [width, height](an::PixelCoordinate at, double resultWidth, double resultHeight) {
+             return turnedBack(at, -17.5, resultWidth, resultHeight, width, height);
+         },
+         true},
+        {"Rotate", "angle-30-cropped",
+         [width, height](an::PixelCoordinate at, double, double) {
+             return turnedBack({.x = at.x + 1.0, .y = at.y + 1.0}, 30.0, width, height, width, height);
+         },
+         true},
     };
     for (const Followed& step : steps)
     {
@@ -1892,6 +1951,67 @@ TEST_F(GeometryProcessCase, AStillImagesSolutionFollowsACropAResizeAndAResampleA
         window.reset();
         dropView(context(), target);
     }
+}
+
+// A filter-array integer resample carries a mosaic's solution as an integer resample does, scaled by its factor with
+// the frame's first edge kept, and the solver's card with it: each filter's sites are reduced within their own lattice,
+// so they sit within half a result pixel of where the solution places them, the filters' offsets cancelling over a
+// block.
+TEST_F(GeometryProcessCase, AMosaicsSolutionFollowsAFilterArrayResampleByItsFactor)
+{
+    const std::optional<an::consumer::ImageAsset> mosaic = sceneAsset(session(), "mosaic-rggb-uint16");
+    ASSERT_TRUE(mosaic.has_value());
+    const an::ImageExtent extent = mosaic->descriptor()->extent();
+    constexpr double kScale = 2.4 / 3600.0;
+    an::WcsSolutionRequest request;
+    request.referencePixel = {.x = 0.3 * extent.width(), .y = 0.6 * extent.height()};
+    request.referencePoint = {.rightAscensionDegrees = 83.82, .declinationDegrees = -5.39};
+    request.linear = {.cd11 = -kScale, .cd12 = 0.0, .cd21 = 0.0, .cd22 = kScale};
+    request.imageWidth = extent.width();
+    request.imageHeight = extent.height();
+    const an::Result<an::WcsSolution> truth = an::WcsSolution::create(request);
+    ASSERT_TRUE(truth.hasValue()) << truth.status().message();
+    an::Result<an::CodecCard> object = an::CodecCard::create(an::CodecNamespace::Fits, "OBJECT", "'M 42'", "");
+    an::Result<an::CodecCard> solver = an::CodecCard::create(an::CodecNamespace::Fits, "PLTSOLVR", "'ASTAP'", "");
+    ASSERT_TRUE(object.hasValue() && solver.hasValue());
+    an::Result<an::CodecMetadata> cards = an::CodecMetadata::create(an::SourceEncoding{}, {*object, *solver});
+    ASSERT_TRUE(cards.hasValue());
+    an::Result<an::CodecMetadata> solved = an::withWcsCards(*cards, *truth);
+    an::Result<an::AstrometricSolution> summary = truth->toAstrometricSolution();
+    ASSERT_TRUE(solved.hasValue() && summary.hasValue());
+    const an::ImageMetadata metadata = an::ImageMetadata::create(an::AcquisitionMetadata{}, an::ImageSemantics{},
+                                                                 *summary, an::Provenance{}, *solved, std::nullopt);
+    std::optional<an::consumer::ImageAsset> described = withMetadata(session(), *mosaic, metadata);
+    ASSERT_TRUE(described.has_value());
+    ViewHandle target = assetView(std::move(*described), "target");
+    activate(context(), *target);
+    WindowHandle window = openKept<CFAIntegerResampleProcess>(*target);
+    ASSERT_TRUE(applyAndSettle(context(), *window));
+    const std::optional<an::ImageMetadata> made = documentMetadata(target->document());
+    const std::optional<an::ImageDescriptor> result = target->imageDescriptor();
+    ASSERT_TRUE(made.has_value() && result.has_value());
+    ASSERT_TRUE(result->isMosaiced());
+    ASSERT_LT(result->extent().width(), extent.width()) << "the window reduces by two when it opens";
+    const an::Result<an::WcsSolution> carried =
+        an::ui::readImageWcsSolution(made->codec().cards(), result->extent().width(), result->extent().height());
+    ASSERT_TRUE(carried.hasValue()) << carried.status().message();
+    EXPECT_TRUE(made->astrometry().present());
+    EXPECT_TRUE(hasCard(*made, "PLTSOLVR"));
+    EXPECT_TRUE(hasCard(*made, "OBJECT"));
+    const double resultWidth = result->extent().width();
+    const double resultHeight = result->extent().height();
+    for (const an::PixelCoordinate at :
+         {an::PixelCoordinate{.x = 0.5, .y = 0.5}, an::PixelCoordinate{.x = resultWidth - 0.5, .y = 0.5},
+          an::PixelCoordinate{.x = 0.5 * resultWidth, .y = resultHeight - 1.5}})
+    {
+        const an::Result<an::SkyCoordinate> moved = carried->pixelToWorld(at);
+        const an::Result<an::SkyCoordinate> original = truth->pixelToWorld({.x = at.x * 2.0, .y = at.y * 2.0});
+        ASSERT_TRUE(moved.hasValue() && original.hasValue());
+        EXPECT_NEAR(moved->rightAscensionDegrees, original->rightAscensionDegrees, 1e-9);
+        EXPECT_NEAR(moved->declinationDegrees, original->declinationDegrees, 1e-9);
+    }
+    window.reset();
+    dropView(context(), target);
 }
 
 // A crop, a turn and a resize of a frame are still that frame: its optics, its site, where the mount pointed and when
@@ -2196,6 +2316,79 @@ TEST_F(GeometryProcessCase, AnAspectLockedResizeKeepsTheDistortionModelItsRoundi
         }
         dropView(context(), target);
     }
+}
+
+// A rotation carries no polynomial distortion - the engine turns only the linear solution - so a distorted frame's
+// rotation keeps its linear solution turned, as a resize that scales its axes apart keeps its linear one, and drops the
+// cards that stated the model.
+TEST_F(GeometryProcessCase, ARotationKeepsTheLinearSolutionOfADistortedFrame)
+{
+    const std::optional<an::consumer::ImageAsset> plain = sceneAsset(session(), "scene-rgb-float32");
+    ASSERT_TRUE(plain.has_value());
+    const an::ImageExtent extent = plain->descriptor()->extent();
+    an::SipDistortionRequest bend;
+    bend.referencePixel = {.x = 0.5 * extent.width(), .y = 0.5 * extent.height()};
+    bend.forwardX.order = 2u;
+    bend.forwardX.coefficients[2][0] = 4.0e-4;
+    bend.forwardY.order = 2u;
+    bend.forwardY.coefficients[1][1] = 2.5e-4;
+    bend.inverseX.order = 2u;
+    bend.inverseX.coefficients[2][0] = -4.0e-4;
+    bend.inverseY.order = 2u;
+    bend.inverseY.coefficients[1][1] = -2.5e-4;
+    const an::Result<an::SipDistortion> distortion = an::SipDistortion::create(bend);
+    ASSERT_TRUE(distortion.hasValue()) << distortion.status().message();
+    constexpr double kScale = 2.4 / 3600.0;
+    an::WcsSolutionRequest request;
+    request.referencePixel = bend.referencePixel;
+    request.referencePoint = {.rightAscensionDegrees = 83.82, .declinationDegrees = -5.39};
+    request.linear = {.cd11 = -kScale, .cd12 = 0.0, .cd21 = 0.0, .cd22 = kScale};
+    request.imageWidth = extent.width();
+    request.imageHeight = extent.height();
+    request.distortion = *distortion;
+    const an::Result<an::WcsSolution> truth = an::WcsSolution::create(request);
+    ASSERT_TRUE(truth.hasValue()) << truth.status().message();
+    an::Result<an::CodecCard> solver = an::CodecCard::create(an::CodecNamespace::Fits, "PLTSOLVR", "'ASTAP'", "");
+    ASSERT_TRUE(solver.hasValue());
+    an::Result<an::CodecMetadata> cards = an::CodecMetadata::create(an::SourceEncoding{}, {*solver});
+    ASSERT_TRUE(cards.hasValue());
+    an::Result<an::CodecMetadata> solved = an::withWcsCards(*cards, *truth);
+    an::Result<an::AstrometricSolution> summary = truth->toAstrometricSolution();
+    ASSERT_TRUE(solved.hasValue() && summary.hasValue());
+    const an::ImageMetadata metadata = an::ImageMetadata::create(an::AcquisitionMetadata{}, an::ImageSemantics{},
+                                                                 *summary, an::Provenance{}, *solved, std::nullopt);
+    ASSERT_TRUE(hasCard(metadata, "A_ORDER")) << "the source's cards state its distortion model";
+    std::optional<an::consumer::ImageAsset> described = withMetadata(session(), *plain, metadata);
+    ASSERT_TRUE(described.has_value());
+    ViewHandle target = assetView(std::move(*described), "target");
+    activate(context(), *target);
+    {
+        WindowHandle window = openKept<RotateProcess>(*target);
+        setDouble(*window, "rotationAngle", 30.0);
+        ASSERT_TRUE(applyAndSettle(context(), *window));
+    }
+    const std::optional<an::ImageMetadata> made = documentMetadata(target->document());
+    const std::optional<an::ImageDescriptor> result = target->imageDescriptor();
+    ASSERT_TRUE(made.has_value() && result.has_value());
+    const an::Result<an::WcsSolution> carried =
+        an::ui::readImageWcsSolution(made->codec().cards(), result->extent().width(), result->extent().height());
+    ASSERT_TRUE(carried.hasValue()) << carried.status().message();
+    EXPECT_TRUE(hasCard(*made, "PLTSOLVR"));
+    for (const char* keyword : {"A_ORDER", "B_ORDER", "AP_ORDER", "BP_ORDER"})
+    {
+        EXPECT_FALSE(hasCard(*made, keyword)) << keyword;
+    }
+    EXPECT_FALSE(carried->distortion().hasForwardModel() || carried->distortion().hasInverseModel());
+    const an::Result<an::WcsSolution> expected =
+        an::rotateWcsSolution(truth->withoutDistortion(), 30.0, result->extent().width(), result->extent().height());
+    ASSERT_TRUE(expected.hasValue()) << expected.status().message();
+    EXPECT_NEAR(carried->referencePixel().x, expected->referencePixel().x, 1e-9);
+    EXPECT_NEAR(carried->referencePixel().y, expected->referencePixel().y, 1e-9);
+    EXPECT_NEAR(carried->linear().cd11, expected->linear().cd11, 1e-15);
+    EXPECT_NEAR(carried->linear().cd12, expected->linear().cd12, 1e-15);
+    EXPECT_NEAR(carried->linear().cd21, expected->linear().cd21, 1e-15);
+    EXPECT_NEAR(carried->linear().cd22, expected->linear().cd22, 1e-15);
+    dropView(context(), target);
 }
 
 // A filter-array change drops the solution together with every card that states it: Split CFA's positional planes and

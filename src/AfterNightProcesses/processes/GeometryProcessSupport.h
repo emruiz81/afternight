@@ -8,11 +8,13 @@
 ///
 /// **One policy for the metadata.** Every geometry step is the engine's plan and its operation's effect: the
 /// acquisition record and the meaning stay, the codec's cards are dropped and an output decision withdrawn, as the
-/// viewer's turns and mirrors already do. A crop, a resize and an integer resample carry the image's solution moved
-/// with its pixels - its reference pixel moved and its matrix scaled - with the solver's card. A rotation drops it,
-/// and so does a filter-array resample, whose planes' samples sit at different places within each block, which one
-/// solution cannot describe; the plate solve restates it. A sample the step wrote from the source's samples keeps the
-/// source's validity rule; a step that could not write some sample marks it invalid in a mask.
+/// viewer's turns and mirrors already do. A crop, a resize, an integer resample, a rotation and a filter-array
+/// resample carry the image's solution moved with its pixels - its reference pixel moved, its matrix scaled or turned -
+/// with the solver's card. A rotation turns the solution about the frame's centre; a filter-array resample scales it by
+/// its factor as an integer resample does, each filter's sites reduced or copied within their own lattice, so that a
+/// reduction's sites sit within half a result pixel, and an enlargement's within a source pixel, of where the solution
+/// places them, the filters' offsets cancelling over a block. A sample the step wrote from the source's samples keeps
+/// the source's validity rule; a step that could not write some sample marks it invalid in a mask.
 ///
 /// **Parameters are read on the GUI thread.** A window turns its dialog into a value - the steps, the history's words,
 /// the names its outputs take - before the run starts, and a worker reads none of the window.
@@ -74,11 +76,11 @@ using GeometryStep = std::variant<an::CropRequest, an::ResizeRequest, an::Rotati
 [[nodiscard]] AFTERNIGHTPROCESSES_API an::Result<an::GeometryPlan> planGeometryStep(const an::ImageDescriptor& source,
                                                                                     const GeometryStep& step);
 
-/// The solution a step's result carries: the source's moved with its pixels by a crop, a resize or an integer
-/// resample, and nothing after a rotation or a filter-array resample. A resize keeps a polynomial distortion, rescaled,
-/// while its two axis scales agree within a thousandth - as an aspect-locked resize's rounded sides leave them - and
-/// one that scales the axes further apart keeps the linear solution and drops the distortion it can no longer
-/// describe.
+/// The solution a step's result carries: the source's moved with its pixels by a crop, a resize, an integer resample, a
+/// rotation or a filter-array resample. A resize keeps a polynomial distortion, rescaled, while its two axis scales
+/// agree within a thousandth - as an aspect-locked resize's rounded sides leave them - and one that scales the axes
+/// further apart keeps the linear solution and drops the distortion it can no longer describe; a rotation, which the
+/// engine turns a distortion through only as a refusal, keeps the linear solution turned.
 ///
 /// @param solution the source's solution.
 /// @param plan the step's plan.
@@ -134,13 +136,20 @@ struct ResolvedInterpolation
 /// The text the rotate dialog shows for Auto: Lanczos-4, always.
 [[nodiscard]] AFTERNIGHTPROCESSES_API QString rotationAutoInterpolationText();
 
-/// Fills an interpolation combo box with the choices the resize and rotate dialogs offer, in their order, Auto first
-/// under the text the dialog shows for it. Each item's data is the choice's own name, which
-/// `selectedInterpolationName` reads back.
+/// Fills an interpolation combo box with the choices the resize dialog offers, in their order, Auto first under the
+/// text the dialog shows for it. Each item's data is the choice's own name, which `selectedInterpolationName` reads
+/// back.
 ///
 /// @param combo the combo box, emptied first.
 /// @param autoText the text Auto shows.
 AFTERNIGHTPROCESSES_API void fillInterpolationChoices(QComboBox* combo, const QString& autoText);
+
+/// Fills an interpolation combo box with the choices a rotation has, as `fillInterpolationChoices` does: Auto, Nearest
+/// Neighbor, Bilinear, Bicubic and Lanczos4. A rotation samples each pixel at a point, so the pixel area relation and
+/// the two bit-exact rules, which it would run as Bilinear and Nearest Neighbor, are not offered.
+///
+/// @param combo the combo box, emptied first.
+AFTERNIGHTPROCESSES_API void fillRotationInterpolationChoices(QComboBox* combo);
 
 /// The name of the choice a combo box filled by `fillInterpolationChoices` holds: "Auto", "Bilinear", ...
 [[nodiscard]] AFTERNIGHTPROCESSES_API QString selectedInterpolationName(const QComboBox* combo);
@@ -157,7 +166,9 @@ AFTERNIGHTPROCESSES_API void selectInterpolationName(QComboBox* combo, const QSt
 [[nodiscard]] AFTERNIGHTPROCESSES_API ResolvedInterpolation resolveResizeInterpolation(const QString& name,
                                                                                        bool enlarges);
 
-/// What a rotation's choice stands for: Auto is Lanczos-4.
+/// What a rotation's choice stands for: Auto is Lanczos-4, and a resize's own rule the interpolation a rotation runs in
+/// its place - the pixel area relation and the bit-exact bilinear as Bilinear, the bit-exact nearest as Nearest
+/// Neighbor.
 ///
 /// @param name the choice's name.
 /// @return the interpolation and its name.

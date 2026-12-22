@@ -122,6 +122,16 @@ void configureRotate(QWidget& window, std::string_view mode)
         setDouble(window, "rotationAngle", 30.0);
         return;
     }
+    if (mode == "angle-30-cropped")
+    {
+        setDouble(window, "rotationAngle", 30.0);
+        setGroupChecked(window, "groupBox", true);
+        setInt(window, "targetPosX", 1);
+        setInt(window, "targetPosY", 1);
+        setInt(window, "targetWidth", 6);
+        setInt(window, "targetHeight", 4);
+        return;
+    }
     if (mode == "angle-minus-17.5-resized-bilinear")
     {
         setChecked(window, "resizeImage", true);

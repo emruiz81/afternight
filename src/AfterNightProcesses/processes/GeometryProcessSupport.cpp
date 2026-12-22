@@ -45,6 +45,7 @@
 
 #include <array>
 #include <cmath>
+#include <initializer_list>
 #include <limits>
 #include <numbers>
 #include <optional>
@@ -817,15 +818,34 @@ an::Result<std::optional<an::WcsSolution>> movedSolution(const an::WcsSolution& 
                 }
                 return carried(std::move(resized));
             }
-            else if constexpr (std::is_same_v<Request, an::IntegerResampleRequest>)
+            else if constexpr (std::is_same_v<Request, an::RotationRequest>)
             {
-                const double factor = static_cast<double>(request.factor);
-                const double scale = request.direction == an::IntegerResampleDirection::Enlarge ? factor : 1.0 / factor;
-                return carried(an::resizeWcsSolution(solution, scale, scale, to.width(), to.height()));
+                const double degrees = request.angleRadians * 180.0 / std::numbers::pi;
+                an::Result<an::WcsSolution> turned = an::rotateWcsSolution(solution, degrees, to.width(), to.height());
+                if (!turned.hasValue() && turned.status().code() == an::ErrorCode::Unsupported)
+                {
+                    // The engine turns no polynomial distortion, and the linear solution still describes the frame.
+                    turned = an::rotateWcsSolution(solution.withoutDistortion(), degrees, to.width(), to.height());
+                }
+                return carried(std::move(turned));
             }
             else
             {
-                return std::optional<an::WcsSolution>();
+                // An integer resample, of an image or of a mosaic plane by plane, scales the frame by its factor with
+                // its first edge kept.
+                const an::IntegerResampleRequest& integer = [&request]() -> const an::IntegerResampleRequest& {
+                    if constexpr (std::is_same_v<Request, an::IntegerResampleRequest>)
+                    {
+                        return request;
+                    }
+                    else
+                    {
+                        return request.request;
+                    }
+                }();
+                const double factor = static_cast<double>(integer.factor);
+                const double scale = integer.direction == an::IntegerResampleDirection::Enlarge ? factor : 1.0 / factor;
+                return carried(an::resizeWcsSolution(solution, scale, scale, to.width(), to.height()));
             }
         },
         step);
@@ -940,6 +960,17 @@ void fillInterpolationChoices(QComboBox* combo, const QString& autoText)
     }
 }
 
+void fillRotationInterpolationChoices(QComboBox* combo)
+{
+    combo->clear();
+    combo->addItem(rotationAutoInterpolationText(), process_utils::INTERP_AUTO);
+    for (const QString* name : {&process_utils::INTERP_NEAREST_NEIGHBOR, &process_utils::INTERP_BILINEAR,
+                                &process_utils::INTERP_BICUBIC, &process_utils::INTERP_LANCZOS4})
+    {
+        combo->addItem(*name, *name);
+    }
+}
+
 QString selectedInterpolationName(const QComboBox* combo)
 {
     const QVariant data = combo->currentData();
@@ -971,6 +1002,14 @@ ResolvedInterpolation resolveRotationInterpolation(const QString& name)
     if (name == process_utils::INTERP_AUTO)
     {
         return {an::KernelInterpolation::Lanczos4, process_utils::INTERP_LANCZOS4, true};
+    }
+    if (name == process_utils::INTERP_AREA || name == process_utils::INTERP_BIT_EXACT_BILINEAR)
+    {
+        return {an::KernelInterpolation::Linear, process_utils::INTERP_BILINEAR, false};
+    }
+    if (name == process_utils::INTERP_BIT_EXACT_NEAREST_NEIGHBOR)
+    {
+        return {an::KernelInterpolation::Nearest, process_utils::INTERP_NEAREST_NEIGHBOR, false};
     }
     const process_utils::InterpolationChoice chosen = process_utils::interpolationFromLabel(name);
     return {chosen.interpolation, chosen.known ? name : process_utils::INTERP_LANCZOS4, false};

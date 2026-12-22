@@ -13,16 +13,20 @@
 #include "CatalogTestSupport.h"
 
 #include <AfterNightEngine/Algorithms/Astrometry/WcsSolution.h>
+#include <AfterNightEngine/Algorithms/Geometry/Geometry.h>
 #include <AfterNightEngine/Core/ErrorCode.h>
+#include <AfterNightEngine/Image/ImageDescriptor.h>
 
 #include <gtest/gtest.h>
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <limits>
 #include <numbers>
+#include <optional>
 #include <string>
 #include <utility>
 
@@ -443,6 +447,73 @@ TEST(WcsSolutionTest, AResizeWhoseScalesAgreeWithinAThousandthCarriesTheDistorti
         an::resizeWcsSolution(original.withoutDistortion(), smallX, smallY, 614u, 460u);
     ASSERT_TRUE(linear.hasValue()) << linear.status().message();
     EXPECT_FALSE(linear->distortion().hasForwardModel() || linear->distortion().hasInverseModel());
+}
+
+// A frame rotated by the engine's rotation plan is still solved by the solution rotated with it: every pixel of the
+// rotated frame points where the source pixel the plan sampled it from pointed, within a hundredth of a pixel, for any
+// angle, on the source's canvas and on one grown to hold every rotated pixel. The plan states a pixel by its centre at
+// a whole number and a solution by its edges at whole numbers, half a pixel apart.
+TEST(WcsSolutionTest, ARotatedFramesPixelsPointWhereTheRotationPlanTookThem)
+{
+    constexpr double kTilt = 23.0 * std::numbers::pi / 180.0;
+    an::WcsSolutionRequest request;
+    request.referencePixel = {.x = 700.25, .y = 911.5};
+    request.referencePoint = {.rightAscensionDegrees = 210.8, .declinationDegrees = 54.35};
+    request.linear = {.cd11 = -kScaleDegrees * std::cos(kTilt),
+                      .cd12 = kScaleDegrees * std::sin(kTilt),
+                      .cd21 = kScaleDegrees * std::sin(kTilt),
+                      .cd22 = kScaleDegrees * std::cos(kTilt)};
+    request.imageWidth = 2047u;
+    request.imageHeight = 1366u;
+    const an::Result<an::WcsSolution> original = an::WcsSolution::create(request);
+    ASSERT_TRUE(original.hasValue()) << original.status().message();
+    const std::optional<an::ImageExtent> extent =
+        an::ImageExtent::create(request.imageWidth, request.imageHeight, 1u, an::defaultEngineLimits());
+    ASSERT_TRUE(extent.has_value());
+    const std::optional<an::ImageDescriptor> source =
+        an::ImageDescriptor::create(an::ImageDescriptorRequest{.extent = *extent,
+                                                               .sampleType = an::SampleType::Float32,
+                                                               .channelSchema = an::ChannelSchema::Mono,
+                                                               .colorSpace = an::ColorSpace::Unspecified,
+                                                               .numericDomain = an::NumericDomain::NormalizedLinear,
+                                                               .cfa = an::CfaDescriptor{},
+                                                               .coordinateOrigin = an::CoordinateOrigin::TopLeft,
+                                                               .pixelAspectRatio = 1.0});
+    ASSERT_TRUE(source.has_value());
+
+    for (const double degrees : {-17.5, 0.75, 30.0, 90.0, 135.0, 241.3})
+    {
+        for (const an::RotationCanvas canvas : {an::RotationCanvas::Preserve, an::RotationCanvas::ExpandToFit})
+        {
+            SCOPED_TRACE(std::to_string(degrees) + (canvas == an::RotationCanvas::Preserve ? " kept" : " grown"));
+            const an::Result<an::GeometryPlan> plan = an::planRotation(
+                *source, an::RotationRequest{.angleRadians = degrees * std::numbers::pi / 180.0, .canvas = canvas});
+            ASSERT_TRUE(plan.hasValue()) << plan.status().message();
+            const an::ImageExtent& to = plan->destinationDescriptor().extent();
+            const an::Result<an::WcsSolution> turned =
+                an::rotateWcsSolution(*original, degrees, to.width(), to.height());
+            ASSERT_TRUE(turned.hasValue()) << turned.status().message();
+            EXPECT_EQ(turned->imageWidth(), to.width());
+            EXPECT_EQ(turned->imageHeight(), to.height());
+
+            const std::array<double, 9>& m = plan->destinationToSource();
+            const double right = static_cast<double>(to.width() - 1u);
+            const double bottom = static_cast<double>(to.height() - 1u);
+            for (const auto& [x, y] : {std::pair{0.0, 0.0}, std::pair{right, 0.0}, std::pair{0.0, bottom},
+                                       std::pair{right, bottom}, std::pair{0.5 * right, 0.5 * bottom},
+                                       std::pair{0.3 * right, 0.8 * bottom}, std::pair{0.9 * right, 0.15 * bottom}})
+            {
+                const double sourceX = m[0] * x + m[1] * y + m[2];
+                const double sourceY = m[3] * x + m[4] * y + m[5];
+                const an::Result<an::SkyCoordinate> sky = turned->pixelToWorld({.x = x + 0.5, .y = y + 0.5});
+                ASSERT_TRUE(sky.hasValue()) << sky.status().message();
+                const an::Result<an::PixelCoordinate> back = original->worldToPixel(*sky);
+                ASSERT_TRUE(back.hasValue()) << back.status().message();
+                EXPECT_LT(std::hypot(back->x - (sourceX + 0.5), back->y - (sourceY + 0.5)), 0.01)
+                    << "destination pixel " << x << ", " << y;
+            }
+        }
+    }
 }
 
 TEST(WcsSolutionTest, ARotationTurnsTheMatrixAndRefusesToCarryAPolynomial)

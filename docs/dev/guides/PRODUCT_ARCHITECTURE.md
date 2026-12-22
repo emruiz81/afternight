@@ -1425,19 +1425,28 @@ under one policy for a geometry change - the acquisition record and the meaning 
 and integration cards kept (`derivedFrameCards`: the engine's `withObservationCards` and the frame's own `EXPTIME`,
 `TOTEXP`, `LIVETIME`, `STACKCNT` and `NCOMBINE`) and the codec's other cards dropped, an output decision withdrawn, the
 validity rule kept where every sample was written and stated as the mask written where one was not, as the view's own
-turns follow - and the solution the cards state moved with the pixels of a crop, a resize or an integer resample
-(`movedSolution`, the engine's `cropWcsSolution` and `resizeWcsSolution`) with the solver's card, and dropped by a
-rotation or a filter-array resample; a step that rescales the frame divides the context's `XPIXSZ` and `YPIXSZ` by
+turns follow - and the solution the cards state moved with the pixels of a crop, a resize, an integer resample, a
+rotation or a filter-array resample (`movedSolution`, the engine's `cropWcsSolution`, `resizeWcsSolution` and
+`rotateWcsSolution`) with the solver's card; a step that rescales the frame divides the context's `XPIXSZ` and `YPIXSZ` by
 its scale along each axis (`withPixelScale`), a resize by its own and either integer resample by its exact factor;
-the dialogs' eight interpolations, Auto saying
-what it chooses and the step naming what ran; a resize that repeats the edge sample under the dark-ringing guard and
+the resize dialog's eight interpolations and the rotate dialog's five (`fillRotationInterpolationChoices`: a rotation
+samples at a point, so the pixel area relation and the bit-exact rules, which it would run as Bilinear and Nearest
+Neighbor, are not offered, and a name of one resolves to what runs), Auto saying what it chooses and the step naming
+what ran; a resize that repeats the edge sample under the dark-ringing guard and
 keeps the source's pixel aspect, a rotation clockwise about the image's centre on a black border, a normalized
 floating result held to the unit interval; and the runs, `runInPlace` (an `editImage` edit, or every frame of a
 sequence - demosaiced by the method the sequence states, whatever is selected - written into a new sequence the view
 shows as one history step) and `runToNewViews` (views of what a still image or every frame becomes, one sequence per
 output, each published whole), every failure said under the process's title, an edit the history refuses said once by
-the history, and a stop the person asked for quiet. A filter-array resample drops the solution because its planes'
-samples sit at different places within each block, which one solution cannot describe, and a resize keeps the
+the history, and a stop the person asked for quiet. A rotation turns the solution about the frame's centre, the
+engine's rotation plan and its solution turn agreeing on the centre - the plan's `(w - 1) / 2` between whole-number
+pixel centres is the solution's `w / 2` between whole-number edges - and on the sense, +x toward +y; the engine turns
+no polynomial distortion, so a distorted solution keeps its linear part, as a resize that scales its axes apart does.
+A filter-array resample scales the solution by its factor as an integer resample does: its filters' sites, reduced or
+copied within their own lattice, sit within half a result pixel of where it places them after a reduction and within
+a source pixel after an enlargement, their offsets cancelling over a block - close enough for the coordinates and
+the overlays, where a solution dropped left neither, and a plate solve of the debayered image places a star to a
+fraction of a pixel when that is needed. A resize keeps the
 source's pixel aspect because the engine states unequal axis scales as stretched pixels, which a rotation refuses. The
 observing context stays because a cropped, turned or resized frame is still that frame, whose plate solve and header
 still need its optics, its site and where it pointed, the integration cards because it holds the same light - for a

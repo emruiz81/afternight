@@ -35,7 +35,7 @@ angle, the [task](../../reference/glossary.md#task)'s canvas shows the image tur
 **OK** replaces the image, or every frame of a [sequence](../../reference/glossary.md#sequence), with the turned one,
 adds one step to its [history](../../reference/glossary.md#history) and closes the task. The
 [pixel type](../../reference/glossary.md#pixel-type) and the channels are kept. Every sample is interpolated, and the
-[plate solution](../../reference/glossary.md#plate-solution) is dropped.
+[plate solution](../../reference/glossary.md#plate-solution) turns with the image.
 
 ```figure
 image: ../../assets/images/processes/geometry/rotate.webp
@@ -53,10 +53,11 @@ caption: >-
 
 - For a quarter or a half turn, choose **Rotate 90º Left**, **Rotate 90º Right** or **Rotate 180º** under
   **Image > Fast Geometry**. They move every sample without interpolating it and keep a mosaic's filters under their
-  samples, while Rotate interpolates at every angle.
+  samples, while Rotate interpolates at every angle. They drop the plate solution, which Rotate keeps.
 - **OK** replaces the image, and turning back does not restore it. Its history keeps the step before.
-- Rotate drops the plate solution, even at 0 degrees with only a crop. Do a crop, a resize or an integer resample
-  before or after it as the framing needs, since those keep the solution, and plate-solve once at the end.
+- Rotate keeps the plate solution, turned with the image and moved by the crop. A distortion model the solution
+  carries is dropped and its linear part kept, so plate-solve the result again when coordinates near the corners must
+  be exact.
 - [Debayer](../../reference/glossary.md#debayer) a raw [CFA](../../reference/glossary.md#cfa) mosaic first. Rotate
   turns it as one gray plane, and the result states no filters.
 - Rotate needs square pixels and refuses an image that states another shape.
@@ -106,9 +107,9 @@ controls:
   - name: Interpolation
     kind: combo
     default: Auto (Lanczos4)
-    options: [Auto (Lanczos4), Nearest Neighbor, Bilinear, Bicubic, Pixel Area Relation, Lanczos4, Bit Exact Bilinear, Bit Exact Nearest Neighbor]
+    options: [Auto (Lanczos4), Nearest Neighbor, Bilinear, Bicubic, Lanczos4]
     effect: Chooses how each sample of the turned image is computed from the samples around its place. Auto is always **Lanczos4**.
-    range: "**Nearest Neighbor** and **Bit Exact Nearest Neighbor** take the nearest sample. **Bilinear**, **Pixel Area Relation** and **Bit Exact Bilinear** weigh the four around, **Bicubic** sixteen and **Lanczos4** sixty-four."
+    range: "**Nearest Neighbor** takes the nearest sample. **Bilinear** weighs the four around, **Bicubic** sixteen and **Lanczos4** sixty-four. A turn reads each sample at a point, so Resize's **Pixel Area Relation** and its two bit-exact rules, which would run here as **Bilinear** and **Nearest Neighbor**, are not offered."
     tradeoff: "**Nearest Neighbor** is blocky. **Bilinear** smooths. **Bicubic** and **Lanczos4** keep edges sharper, read more samples and take longer, and can ring around stars. Every choice but the nearest ones correlates the noise of neighboring pixels."
     scope: OK, on each channel.
     persistence: Until the task closes. **Reset** returns it to Auto.
@@ -251,8 +252,10 @@ controls:
    [physical quantity](../../reference/glossary.md#physical-quantity) keeps what was computed. With **Crop** on, the
    part of the rectangle the canvas holds is then copied exactly.
 5. The header follows the rule of every geometry change, which [Crop](crop.md#how-it-works) describes with the
-   [header cards](../../reference/glossary.md#header-card) it keeps, and the plate solution and the card that names
-   its solver are dropped. The [processing state](../../reference/glossary.md#processing-state) cards go with the
+   [header cards](../../reference/glossary.md#header-card) it keeps. The plate solution turns with the pixels: its
+   reference pixel moves as a canvas pixel does in equation (2), and its matrix takes the opposite turn, so each pixel
+   points where the image's pixel it was read from pointed. A crop then moves it, and the card that names its solver
+   stays. A distortion model is not turned: it is dropped, and the linear solution kept. The [processing state](../../reference/glossary.md#processing-state) cards go with the
    other cards. The image replaces the target with one history step, or a sequence is written whole into a new
    [temporary sequence](../../reference/glossary.md#temporary-sequence).
 
@@ -326,9 +329,9 @@ caption: >-
 
 ## When it goes wrong
 
-!!! warning "The plate solution is gone after a turn"
-    Coordinates, the astrometry overlay and the photometric color calibrations need a solution, and Rotate drops it.
-    Plate-solve the turned image before you use them.
+!!! warning "A distortion model is gone after a turn"
+    Rotate keeps the linear plate solution and drops a distortion model, so coordinates near the corners can be off
+    by the bend the model described. Plate-solve the turned image when they must be exact.
 
 **OK** stays disabled
 :   **Cause.** The angle is 0, and **Crop** is off or its rectangle is the whole image.

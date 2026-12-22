@@ -235,8 +235,8 @@ private:
 
 } // namespace
 
-// The resize and rotate dialogs offer their interpolations in one order, Auto first under the text that says what it
-// chooses, each item carrying its own name.
+// The resize dialog offers its interpolations in one order, Auto first under the text that says what it chooses, each
+// item carrying its own name.
 TEST_F(GeometryUnits, TheInterpolationChoicesAreOfferedAutoFirstEachUnderItsName)
 {
     QComboBox combo;
