@@ -70,7 +70,14 @@ constexpr std::array<InterpolationChoice, 5u> kInterpolations{{
 /// The history's and the lineage's account of a run's parameters.
 [[nodiscard]] std::string describeParameters(const CurvesTransformationParams& params)
 {
-    return fmt::format("Channel: {}, Interpolation: {}", params.channelLabel, params.interpolationLabel);
+    // The curve is its points: the step and the lineage name each, input then output.
+    std::string points;
+    for (const an::CurveControlPoint& point : params.curve.points())
+    {
+        points += fmt::format("{}({:.4f}, {:.4f})", points.empty() ? "" : ", ", point.input, point.output);
+    }
+    return fmt::format("Channel: {}, Interpolation: {}, Points: {}", params.channelLabel, params.interpolationLabel,
+                       points);
 }
 
 /// Whether the engine's tone curves run over a representation directly.

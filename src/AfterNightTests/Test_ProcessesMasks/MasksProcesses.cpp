@@ -422,7 +422,8 @@ std::vector<MasksProcess> makeProcesses()
     processes.back().landing = ResultLanding::NewView;
     processes.back().newViewSuffix = " - MASK";
     processes.back().changingMode = "lower-0.2-upper-0.7-fuzziness-0.1-smoothness-2";
-    processes.back().changingStep = "";
+    processes.back().changingStep =
+        "Range 0.200000 to 0.700000, Fuzziness: 0.10, Smoothness: 2.00, Screening: no, Lightness: yes, Invert: no";
 
     processes.push_back(describe<BinarizeProcess, BinarizeParams>(
         "Binarize", "actionBinarize", "sensor_calibration.actionBinarize", "BinarizeProcess", "Binarize", "binarize",
@@ -439,9 +440,10 @@ std::vector<MasksProcess> makeProcesses()
     processes.back().landing = ResultLanding::NewView;
     processes.back().newViewSuffix = " - STARMASK";
     processes.back().changingMode = "-";
-    processes.back().changingStep = "Created in shaped areas mode. Radius: 3, Threshold: 1.00, Profile: Gaussian. Size "
-                                    "Factor: 0.50, Pixel Increase: 0, Min Size: 2, Max Size: 25, Star Shape: "
-                                    "Truncated Bell";
+    processes.back().changingStep =
+        "Created in shaped areas mode. Radius: 3, Threshold: 1.00, Profile: Gaussian, Roundness: 0.50 to 1.00, "
+        "Amplitude: any, Convergence: 1, Relax PSF Checks: no. Size Factor: 0.50, Pixel Increase: 0, Min Size: 2, "
+        "Max Size: 25, Star Shape: Truncated Bell";
 
     processes.push_back(describe<StarReductionProcess, StarReductionProcessParams>(
         "StarReduction", "actionStar_Reduction", "star_object.actionStar_Reduction", "StarReductionProcess",
@@ -450,7 +452,8 @@ std::vector<MasksProcess> makeProcesses()
     processes.back().smooth = true;
     processes.back().needsStarless = true;
     processes.back().changingMode = "-";
-    processes.back().changingStep = "Star reduction using starless";
+    processes.back().changingStep =
+        "Star reduction using starless: method Star, mode Strong, 1 iterations, stretch factor 0.2";
 
     processes.push_back(describe<MultiscaleLinearProcess, MultiscaleParams>(
         "MultiscaleLinear", "actionMultiscale_Linear_Transform", "transforms.actionMultiscale_Linear_Transform",
@@ -460,8 +463,8 @@ std::vector<MasksProcess> makeProcesses()
     processes.back().smooth = true;
     processes.back().perChannel = true;
     processes.back().changingMode = "linear-three-layers-finest-removed";
-    processes.back().changingStep =
-        "Algorithm: Multiscale Linear Transform, Layers: 3, Spacing: Dyadic in channel: RGB";
+    processes.back().changingStep = "Algorithm: Multiscale Linear Transform, Layers: 3, Spacing: Dyadic, Amount: 1.00, "
+                                    "Layer 1: off in channel: RGB";
 
     processes.push_back(describe<AutoGradientRemovalProcess, AutoGradientRemovalProcessParams>(
         "AutoGradientRemoval", "actionAuto_Gradient_Removal", "background_extraction.actionAuto_Gradient_Removal",
@@ -484,7 +487,8 @@ std::vector<MasksProcess> makeProcesses()
     processes.back().smooth = true;
     processes.back().changingMode = "grid-4-rbf-subtract";
     processes.back().changingStep =
-        "Samples per Line: 5, Grid Tolerance: 2, Correction: Subtraction, Interpolation: RBF, Smoothing: 0.5";
+        "Samples: 8, Samples per Line: 5, Grid Tolerance: 2, Correction: Subtraction, Interpolation: RBF, Smoothing: "
+        "0.5, Dither: false";
 
     processes.push_back(describe<MaskDrawingProcess, MaskDrawingProcessParams>(
         "MaskDrawing", "actionMask_Drawing", "mask_generation.actionMask_Drawing", "MaskDrawingProcess", "Mask Drawing",

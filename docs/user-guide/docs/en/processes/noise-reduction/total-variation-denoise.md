@@ -187,7 +187,7 @@ controls:
     effect: Denoises the whole image, or every frame of the sequence, with the values as they are when you press it, and then returns them to their defaults.
     enabled: From the moment the task opens, at any values.
     tradeoff: The column shows the run of a single image too, counting the iterations, and **Cancel**, in Apply's place meanwhile, is noticed at the solver's next iteration. The solver keeps six single-precision planes the size of one channel, about 0.94 GB for a 7246 x 5429 frame, beside the second copy every run needs. It works on the threads the run is granted, beside other processes, and gives the same answer at any thread count.
-    persistence: "The history step is **Total Variation Denoise** and reads, for example, `Algorithm: Chambolle, weight: 0.02, eps: 0.0002, max iterations: 200 -  in channel: RGB`. For a grayscale image it ends after the dash. **Isotropic**, the strength the solver read and the mask are not recorded. The header cards, the plate solution and the recorded processing state are kept."
+    persistence: "The history step is **Total Variation Denoise** and reads, for example, `Algorithm: Chambolle, weight: 0.02, eps: 0.0002, max iterations: 200, Isotropic: true in channel: RGB`. For a grayscale image it ends after **Isotropic**. The strength the solver read and the mask are not recorded. The header cards, the plate solution and the recorded processing state are kept."
 ```
 
 ## How it works

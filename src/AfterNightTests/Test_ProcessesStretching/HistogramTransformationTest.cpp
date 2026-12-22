@@ -10,6 +10,7 @@
 
 #include "Test_ProcessesStretching/StretchingTestSupport.h"
 
+#include "controls/ViewChrome.h"
 #include "processes/HistogramTransformationProcess.h"
 #include "session/PreviewProxies.h"
 
@@ -17,7 +18,9 @@
 
 #include <gtest/gtest.h>
 
+#include <format>
 #include <string>
+#include <variant>
 #include <vector>
 
 namespace
@@ -167,6 +170,81 @@ TEST(HistogramTransformationTest, ApplyTransformsEveryRecordedInputAsItsRecordHo
 // from a histogram with as many bins as samples. The records are the engine's transfer from those estimates, within
 // their tolerance, and the dialog's result is the engine's transfer from the exact statistics, exactly; the two results
 // are as far apart as the estimates make them.
+// An automatic stretch's history step, and the lineage the image carries, say which stretch ran and the shadows,
+// midtones and highlights it derived from the image's statistics - linked, one transfer for every channel; unlinked,
+// one for each. The buttons leave the sliders at 0, 0.5 and 1, which a step of the sliders alone recorded.
+TEST(HistogramTransformationTest, AnAutomaticStretchsStepSaysWhatItDerived)
+{
+    for (const char* mode : {"autostretch-linked", "autostretch-unlinked"})
+    {
+        SCOPED_TRACE(mode);
+        const RecordedSetting* setting = settingNamed(mode);
+        ASSERT_NE(setting, nullptr);
+        std::unique_ptr<ProcessTestContext> context = openProcessContext();
+        ASSERT_NE(context, nullptr);
+        const InstalledContext installed(*context);
+        const fixtures::FixtureImage* input = fixtures::fixtureNamed("scene-rgb-float32");
+        ASSERT_NE(input, nullptr);
+        std::string error;
+        const std::optional<fixtures::FixtureSamples> inputSamples = fixtures::materializeFixture(*input, error);
+        ASSERT_TRUE(inputSamples.has_value()) << error;
+        an::ui::processes::ScreenTransferStatistics measured;
+        {
+            std::optional<an::consumer::OperationScope> scope = an::tests::viewer::admitted(context->engineSession());
+            ASSERT_TRUE(scope.has_value());
+            an::Result<an::consumer::ImageAsset> asset =
+                fixtures::engine::makeImageAsset(context->engineSession(), *input, *inputSamples);
+            ASSERT_TRUE(asset.hasValue());
+            an::Result<an::consumer::AssetReadLease> lease = asset->read();
+            ASSERT_TRUE(lease.hasValue());
+            an::Result<an::ui::processes::ScreenTransferStatistics> exact =
+                an::ui::processes::measureScreenTransferStatistics(scope->engine(), scope->execution(), lease->image(),
+                                                                   lease->validity());
+            ASSERT_TRUE(exact.hasValue()) << exact.status().message();
+            measured = std::move(*exact);
+        }
+        HistogramTransformationParams params;
+        params.autoStretch = setting->autoStretch;
+        const an::Result<HistogramTransfer> transfer = histogramTransferOf(params, &measured);
+        ASSERT_TRUE(transfer.hasValue()) << transfer.status().message();
+
+        ViewHandle view = fixtureView(context->engineSession(), "scene-rgb-float32");
+        ASSERT_NE(view, nullptr);
+        WindowHandle<HistogramTransformationProcess> process = openWindow<HistogramTransformationProcess>(*view);
+        setSetting(*process, *setting);
+        ASSERT_TRUE(settleWindow(*process));
+        process->applyProcess();
+        ASSERT_TRUE(settleWindow(*process));
+        ASSERT_TRUE(settleView(*view));
+        ASSERT_EQ(process->runTelemetry().runsCommitted, 1u);
+
+        ASSERT_NE(view->viewHistory(), nullptr);
+        const an::ui::ViewHistorySteps steps = view->viewHistory()->steps();
+        ASSERT_LT(steps.current, steps.steps.size());
+        const std::string step = steps.steps[steps.current].description;
+        an::Result<an::consumer::AssetReadLease> lease = view->document().read();
+        ASSERT_TRUE(lease.hasValue());
+        const std::string lineage = std::visit(
+            [](const auto& typed) {
+                const auto& entries = typed.metadata().provenance().entries();
+                return entries.empty() ? std::string() : entries.back().detail();
+            },
+            lease->image());
+        const bool linked = setting->autoStretch == HistogramAutoStretch::Linked;
+        for (const std::string& text : {step, lineage})
+        {
+            EXPECT_EQ(text.rfind(linked ? "Auto stretch (linked)" : "Auto stretch (unlinked)", 0u), 0u) << text;
+            for (std::size_t channel = 0u; channel < (linked ? 1u : 3u); ++channel)
+            {
+                const an::MidtonesTransferParameters& derived = transfer->channels[channel];
+                const std::string triple = std::format("Shadows: {:.6f}, Midtones: {:.6f}, Highlights: {:.6f}",
+                                                       derived.shadows, derived.midtones, derived.highlights);
+                EXPECT_NE(text.find(triple), std::string::npos) << "channel " << channel << ": " << text;
+            }
+        }
+    }
+}
+
 TEST(HistogramTransformationTest, TheAutomaticStretchDiffersFromItsRecordsOnlyByItsStatistics)
 {
     const std::vector<fixtures::Expectation> records = behaviorRecords("histogram-transformation");

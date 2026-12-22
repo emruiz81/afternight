@@ -40,10 +40,11 @@ constexpr const char* kProcessingOperation = "statistical-stretch";
 /// The history's and the lineage's account of a run's parameters.
 [[nodiscard]] std::string describeParameters(const StatisticalStretchParams& params)
 {
-    return fmt::format("Target median: {}, black point sigma: {}, no black clipping: {}, Normalize: {}, apply "
-                       "curves: {}",
-                       params.targetMedian, params.blackPointSigma, params.noBlackClip, params.normalize,
-                       params.applyCurves);
+    return fmt::format("Target median: {}, black point sigma: {}, no black clipping: {}, linked: {}, Normalize: {}, "
+                       "apply curves: {}{}",
+                       params.targetMedian, params.blackPointSigma, params.noBlackClip, params.linked, params.normalize,
+                       params.applyCurves,
+                       params.applyCurves ? fmt::format(", curves boost: {}", params.curvesBoost) : std::string());
 }
 
 /// The channel count of an image, or zero for one that holds nothing.

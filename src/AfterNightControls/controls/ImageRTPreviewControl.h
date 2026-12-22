@@ -217,6 +217,10 @@ public:
 
     bool isRTPreviewProcess() const override;
 
+    /// The history step an Apply issued now would record: the parameters read from the window as an Apply reads them,
+    /// described as `describeProcessStep` describes them. A run may restate its step with what it found as it ran.
+    [[nodiscard]] an::ui::ProcessStep stepOfCurrentSettings();
+
     void onImageLoaded(ImageViewControl* ctrl) override;
 
     void onImageUpdated(ImageViewControl* ctrl) override;

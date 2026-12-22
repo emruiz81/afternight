@@ -57,8 +57,7 @@ caption: >-
   gradients and color casts harder to correct afterwards.
 - Make the main stretch first. Curves derives no [black point](../../reference/glossary.md#black-point), median or
   highlight protection from the image.
-- **Apply** replaces the image. Its history keeps the step before, but not the points of the curve: duplicate the
-  image when you must be able to return.
+- **Apply** replaces the image. Its history keeps the step before, and the step names the points of the curve.
 - The image is grayscale or RGB, with samples between 0 and 1. A floating-point sample outside that range takes
   the curve's value at the nearer end.
 - A raw color-filter mosaic is curved as a grayscale image: [debayer](../../reference/glossary.md#debayer) it first. On a sequence, the view's automatic
@@ -215,7 +214,7 @@ controls:
     range: An unsigned 8- or 16-bit image gets one table entry for each of its codes, held in single precision.
     tradeoff: The work grows with the number of samples and runs on several threads. A component choice adds two conversions, and a sequence is written again in a temporary place.
     scope: The whole image or sequence, on the choice in **Channel**, with the mask blended afterwards.
-    persistence: The image and its history keep the result. The history and the image's lineage record the texts of **Channel** and **Interpolation**, and not the points, the toolbar's buttons or the mask.
+    persistence: "The image and its history keep the result. The history and the image's lineage record **Channel**, **Interpolation** and the points, input then output, as `Channel: RGB, Interpolation: Cubic, Points: (0.0000, 0.0000), (0.3000, 0.5000), (1.0000, 1.0000)`, and not the toolbar's buttons or the mask."
     note: While it runs, **Cancel** takes its place, and the editor, **Interpolation**, **Channel**, **Reset** and **Close** are disabled. Closing the task instead discards the curve. Nothing of the task is saved between sessions.
 ```
 

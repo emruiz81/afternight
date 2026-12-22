@@ -101,7 +101,11 @@ SCNRProcess::Settings SCNRProcess::settings() const
 
 std::string SCNRProcess::stepDescription(const Settings& settings)
 {
-    return fmt::format("Protection Method {} preserve lightness {}", settings.protection.toStdString(),
+    // The amount takes part in the two mask methods alone, and is named with them.
+    const bool masked = settings.suppression.method == an::ChromaticNoiseMethod::MaximumMask ||
+                        settings.suppression.method == an::ChromaticNoiseMethod::AdditiveMask;
+    return fmt::format("Protection Method {}{}, preserve lightness {}", settings.protection.toStdString(),
+                       masked ? fmt::format(", amount {}", settings.suppression.amount) : std::string(),
                        settings.suppression.preserveLightness);
 }
 

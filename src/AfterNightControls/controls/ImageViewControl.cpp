@@ -878,6 +878,8 @@ struct ImageViewControl::EditJob
 {
     std::string stepName;
     std::string stepDescription;
+    // What the computation restated the description as, written on its worker before it returned; empty to keep it.
+    std::shared_ptr<const std::string> restated;
     const char* removedSolutionNote = nullptr;
     ImageViewControl::EditCompute compute;
     std::function<void(bool)> done;
@@ -4049,7 +4051,8 @@ void ImageViewControl::orientImage(const int orientation, const std::string& ste
 }
 
 void ImageViewControl::editImage(std::string stepName, std::string stepDescription, EditCompute compute,
-                                 std::function<void(bool shown)> done, std::shared_ptr<an::ui::ImageReads> reads)
+                                 std::function<void(bool shown)> done, std::shared_ptr<an::ui::ImageReads> reads,
+                                 std::shared_ptr<const std::string> restated)
 {
     if (m_impl->m_ControlIsClosing.load() || !m_impl->hasImage() || !compute)
     {
@@ -4065,6 +4068,7 @@ void ImageViewControl::editImage(std::string stepName, std::string stepDescripti
     edit.compute = std::move(compute);
     edit.done = std::move(done);
     edit.reads = std::move(reads);
+    edit.restated = std::move(restated);
     queueEdit(std::move(edit));
 }
 
@@ -4219,9 +4223,12 @@ void ImageViewControl::startNextEdit()
                 view.startNextEdit();
                 return;
             }
-            // The step is recorded before the view shows it; a step the history refuses is not shown.
-            if (view.m_impl->m_History && !view.m_impl->m_History->registerEditBeforePublishing(
-                                              edit->stepName, edit->stepDescription, *computed->result))
+            // The step is recorded before the view shows it, as the computation restated it if it did; a step the
+            // history refuses is not shown.
+            const std::string& description =
+                edit->restated && !edit->restated->empty() ? *edit->restated : edit->stepDescription;
+            if (view.m_impl->m_History &&
+                !view.m_impl->m_History->registerEditBeforePublishing(edit->stepName, description, *computed->result))
             {
                 ++view.m_impl->m_Telemetry.editsDiscarded;
                 computed.reset();

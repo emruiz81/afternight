@@ -158,7 +158,7 @@ controls:
     enabled: From the moment the task opens. While the run works **Cancel** takes its place in the footer, and the column's controls, the toggles, **Reset**, **Close** and **Take snapshot** are disabled.
     tradeoff: The result is three channels in the image's pixel type, and an integer image also needs a three-channel floating-point working copy. A sequence of grayscale frames is written again as RGB, which can take up to three times its disk space.
     scope: The whole image, never limited by a preview area, with the mask on the view blended afterwards.
-    persistence: "The history step is **Colorize** and reads, for example, `Colorize hue to 200 and saturation to 0.6`. It does not record **Method** or **Use lightness**."
+    persistence: "The history step is **Colorize** and reads, for example, `Colorize hue to 200 and saturation to 0.6 in HSV`, with **Method** at the end and `, from the CIE lightness` after it while **Use lightness** is on."
 ```
 
 ## How it works

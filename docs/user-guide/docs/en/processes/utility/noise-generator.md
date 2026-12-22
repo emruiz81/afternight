@@ -55,8 +55,8 @@ caption: >-
 
 ## Before you start
 
-- Work on a duplicate. The seed is not recorded, so the noise can be neither taken out nor drawn again later. The
-  image's history keeps the step before.
+- Work on a duplicate. The history step names the seed, but the task draws a new one each time it opens, so the
+  noise can be neither taken out nor drawn again later. The image's history keeps the step before.
 - Use finite samples between 0 and 1. For Gaussian, **Mean** is a
   [fraction of full scale](../../reference/glossary.md#fraction-of-full-scale) and **Var** its square, and every result
   is held to full scale: 0 to 1 for a floating-point image, the range of its type for an integer one.
@@ -183,7 +183,7 @@ controls:
     enabled: Always, also at the defaults, which add Gaussian noise. While a run works, **Cancel** takes its place, and **Noise Type**, the four boxes, **Reset** and **Close** are disabled.
     tradeoff: The column shows the run of a single image too, and **Cancel** stops it; the generator notices it between two rows. No progress window opens. The work grows with the number of samples, so an RGB image costs three times a grayscale one. Poisson costs more than the other types, and a color component, a mask and a sequence add work and memory.
     scope: The whole image or sequence, with the mask and its inversion as they are when you press it, blended afterwards. On a single image, Apply adds exactly the noise of a preview without an area. Each frame of a sequence draws its own noise, from the seed shifted by the frame's index.
-    persistence: "The history step is **Noise Generator** and reads, for example, `Noise Type Gaussian -  in channel: RGB`. For a grayscale image it ends after the type. It records neither the four values nor the seed. The header cards, the other metadata and the recorded processing state are kept."
+    persistence: "The history step is **Noise Generator** and reads, for example, `Noise Type Gaussian, Mean: 0, Var: 0.002 (seed 14003023837576994326) in channel: RGB`. It names the values the type reads: **Amount** for Salt and for Pepper, **Amount** and **Salt vs Pepper** for Salt & Pepper, none for Poisson. For a grayscale image it ends after the seed. The header cards, the other metadata and the recorded processing state are kept."
     note: Closing the task instead discards the values and the seed. Nothing of the task is saved between sessions, and nothing brings back the seed of an earlier Apply. For another draw with the same values, apply to a fresh duplicate after an Apply, or open the task again.
 ```
 

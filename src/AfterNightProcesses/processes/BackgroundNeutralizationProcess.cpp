@@ -361,10 +361,11 @@ BackgroundNeutralizationProcess::Settings BackgroundNeutralizationProcess::setti
     return asked;
 }
 
-std::string BackgroundNeutralizationProcess::stepDescription(const std::string& referenceName, const QRect& region)
+std::string BackgroundNeutralizationProcess::stepDescription(const std::string& referenceName, const QRect& region,
+                                                             const an::ui::processes::FractionRange& range)
 {
-    return fmt::format("Reference image '{}' (ROI X:{}, Y:{}, W:{}, H:{})", referenceName, region.x(), region.y(),
-                       region.width(), region.height());
+    return fmt::format("Reference image '{}' (ROI X:{}, Y:{}, W:{}, H:{}) (MIN:{:.6f}, MAX:{:.6f})", referenceName,
+                       region.x(), region.y(), region.width(), region.height(), range.lowest, range.highest);
 }
 
 void BackgroundNeutralizationProcess::executeBackgroundNeutralization()
@@ -420,7 +421,7 @@ void BackgroundNeutralizationProcess::executeBackgroundNeutralization()
         .errorLead = "An error occurred when executing the background neutralization process"};
     request.stepName = historyStepName();
     request.stepDescription =
-        stepDescription(referenceIsTarget ? targetName : asked.referenceName.toStdString(), region);
+        stepDescription(referenceIsTarget ? targetName : asked.referenceName.toStdString(), region, asked.range);
     auto measured = std::make_shared<an::ui::processes::MeasuredOnce<an::ui::processes::NeutralizationMeasurement>>();
     request.operation = [reference, range = asked.range, mask,
                          measured](const an::ui::ExecutionScope& scope,

@@ -247,7 +247,7 @@ controls:
     effect: Reduces the whole image, or every frame of the sequence, with the values, the starless image and the mask as they are when you press it, makes the outputs you chose, and returns the controls to their defaults. The task stays open.
     enabled: While a starless image is chosen. While a run works **Cancel** stands in its place.
     tradeoff: Each run makes floating-point working copies of the target and of the starless image, and its time grows with the pixels, the channels and **Iterations**.
-    persistence: In place, the history gets one step, **Star Reduction**, described as `Star reduction using <starless image>`. A new image or sequence starts its history with that step, and the target and its history stay as they were.
+    persistence: "In place, the history gets one step, **Star Reduction**, described as `Star reduction using <starless image>: method Star, mode Strong, 1 iterations, stretch factor 0.2`, with the values of **Method**, **Mode**, **Iterations** and **Stretch factor**. A new image or sequence starts its history with that step, and the target and its history stay as they were."
     note: The starless image, the generator and the masks stay as they are.
   - name: Close
     kind: button

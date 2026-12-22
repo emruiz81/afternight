@@ -543,7 +543,10 @@ controls:
     scope: The whole image, all three channels, with the mask blended afterwards. On a sequence, every frame.
     persistence: >-
       The history records **Spectrophotometric Color Calibration** as `Response profile: <id>, White reference: <id>,
-      Background neutralization: on`, without the gains. The header cards record `ANCCAL` as `spcc`, the gains in
+      Background neutralization: on`, followed by the catalog match, the photometry and the fit, as `Magnitude limit:
+      auto, Match radius: 5.00", Sources: 4096, Source SNR: 5.00, Residual: 3.00 px, 3.00", Minimum samples: 35,
+      Aperture: 2.00 FWHM, Annulus clip: 3.00 sigma, Outliers: sigma-clipped refit at 3.00 sigma, 4 iterations`, without
+      the gains. The header cards record `ANCCAL` as `spcc`, the gains in
       `ANCCGN`, the offsets as fractions of full scale in `ANCCOF`, the profile and the white reference with their
       versions in `ANRSPID`, `ANRSPVR`, `ANWREF` and `ANWREFV`, the catalog in `ANCATF`, `ANCATM` and `ANCATP`, the
       recipe `spcc-sampled-xp-color-calibration-v3` in `ANALGOV`, the linearity and channel basis the image had in

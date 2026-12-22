@@ -691,10 +691,11 @@ controls:
       is refused with a reason that names the memory budget: fewer layers, or one channel or component, need less.
     persistence: >-
       The history step is **Multiscale Linear Transform** and reads, for example, `Algorithm: Multiscale Linear
-      Transform, Layers: 6, Spacing: Dyadic, k-sigma: k=3.00, amt=0.70, soft in channel: RGB`. It names the algorithm,
-      the layers, the spacing, as `Linear (scale 2)` for linear spacing, the starlet's scaling function, the values of
-      each group that is on and the channel of a color image. It leaves out the rows' ticks, biases and noise reduction
-      and **Amount**: note those yourself. The header cards, the acquisition data, the plate solution and the recorded
+      Transform, Layers: 6, Spacing: Dyadic, Amount: 1.00, Layer 1: off, Layer 2: bias 0.20, noise reduction 0.150
+      sigma, amount 1.00, 1 iterations, k-sigma: k=3.00, amt=0.70, soft in channel: RGB`. It names the algorithm, the
+      layers, the spacing, as `Linear (scale 2)` for linear spacing, the starlet's scaling function, **Amount**, each
+      row that is off, biased or has its noise reduced, the values of each group that is on and the channel of a color
+      image. The header cards, the acquisition data, the plate solution and the recorded
       processing state are kept, and the image's lineage gains an entry with the step's description.
 ```
 

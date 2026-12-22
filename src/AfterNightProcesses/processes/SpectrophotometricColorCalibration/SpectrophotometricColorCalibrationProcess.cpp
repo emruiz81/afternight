@@ -518,11 +518,23 @@ SpectrophotometricColorCalibrationParams SpectrophotometricColorCalibrationProce
 an::ui::ProcessStep SpectrophotometricColorCalibrationProcess::describeTypedProcessStep(
     const SpectrophotometricColorCalibrationParams& params) const
 {
+    // The catalog match and the photometry decide the stars the fit is made over, and the fit its outliers.
+    const char* outliers = params.fitOutlierPolicy == an::SpectrophotometricOutlierPolicy::IterativeSigmaClipRefit
+                               ? "sigma-clipped refit"
+                               : "repeated median";
     return an::ui::ProcessStep{
         .name = historyStepName(),
-        .description = fmt::format("Response profile: {}, White reference: {}, Background neutralization: {}",
-                                   params.responseProfileId.toStdString(), params.whiteReferenceId.toStdString(),
-                                   params.applyBackgroundNeutralization ? "on" : "off")};
+        .description = fmt::format(
+            "Response profile: {}, White reference: {}, Background neutralization: {}, Magnitude limit: {}, "
+            "Match radius: {:.2f}\", Sources: {}, Source SNR: {:.2f}, Residual: {:.2f} px, {:.2f}\", Minimum "
+            "samples: {}, Aperture: {:.2f} FWHM, Annulus clip: {:.2f} sigma, Outliers: {} at {:.2f} sigma, {} "
+            "iterations",
+            params.responseProfileId.toStdString(), params.whiteReferenceId.toStdString(),
+            params.applyBackgroundNeutralization ? "on" : "off",
+            params.autoMagnitudeLimit ? std::string("auto") : fmt::format("{:.1f}", params.magnitudeLimit),
+            params.matchRadiusArcsec, params.maxDetectedSources, params.sourceSnr, params.residualThresholdPx,
+            params.residualThresholdArcsec, params.minimumSampleCount, params.apertureFwhmScale,
+            params.annulusSigmaClip, outliers, params.outlierSigma, params.fitIterations)};
 }
 
 an::Status SpectrophotometricColorCalibrationProcess::executeTypedProcessImpl(

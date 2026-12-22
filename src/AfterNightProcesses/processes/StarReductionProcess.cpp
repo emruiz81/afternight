@@ -803,8 +803,13 @@ an::ui::PreviewScaling StarReductionProcess::previewScaling() const
 
 an::ui::ProcessStep StarReductionProcess::describeTypedProcessStep(const StarReductionProcessParams& params) const
 {
-    return an::ui::ProcessStep{.name = "Star Reduction",
-                               .description = "Star reduction using " + params.starlessImageName.toStdString()};
+    return an::ui::ProcessStep{
+        .name = "Star Reduction",
+        .description =
+            fmt::format("Star reduction using {}: method {}, mode {}, {} iterations, stretch factor {}",
+                        params.starlessImageName.toStdString(), an::starReductionMethodName(params.engine.method),
+                        an::starReductionStrengthName(params.engine.strength), params.engine.iterations,
+                        params.engine.stretchFactor)};
 }
 
 // The starless image and the mask: other views' images the body reads, leased before the run is admitted.

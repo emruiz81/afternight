@@ -546,6 +546,17 @@ public:
     /// Takes the images the body handed over, in the order it handed them, leaving none.
     [[nodiscard]] std::vector<ProcessAlternative> takeAlternatives() noexcept;
 
+    /// Restates the description of the step an Apply of one image is recorded as, with what the run found that its
+    /// parameters could not say before it ran - the values an automatic stretch derived from the image. The history
+    /// records this description in place of the one the step was issued with; a preview and a sequence's frames keep
+    /// theirs.
+    ///
+    /// @param description the step's description.
+    void restateStep(std::string description);
+
+    /// The description the run restated its step as, if it did.
+    [[nodiscard]] const std::optional<std::string>& restatedStep() const noexcept;
+
 private:
     ProcessDestination(an::consumer::ImageAsset&& asset, an::consumer::AssetWriteLease&& lease,
                        bool holdsSource) noexcept;
@@ -554,6 +565,7 @@ private:
     an::consumer::AssetWriteLease m_lease;
     bool m_holdsSource = false;
     std::vector<ProcessAlternative> m_alternatives;
+    std::optional<std::string> m_restatedStep;
 };
 
 /// One entry of a process dialog's channel selector for a colour image.

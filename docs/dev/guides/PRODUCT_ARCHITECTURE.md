@@ -256,6 +256,19 @@ the target, and the settled frame counts its composite exactly. The copy keeps t
 validity rule, so a target that states its samples by a mask - an integrated master - gives the composite a copy of
 that mask with every sample the paste wrote valid (`composeProcessRegion`): adopted without one, its rule named a mask
 it did not carry and every measurement of it - the readout's of a preview area among them - was refused.
+A run's history step is the one its snapshot took (`describeTypedProcessStep`), named before the run so the GUI thread
+never waits on it, unless the body states what the run decided (`ProcessDestination::restateStep`): an auto stretch of
+the histogram transformation derives its curve from the image as the body runs, so its step and the image's lineage
+name the curve the run derived and not the defaults the boxes keep. The restated text replaces the snapshot's for the
+history step in place (`ImageViewControl::editImage`'s restated text, read when the GUI thread registers the edit) and
+for a new view's first step; a sequence names the snapshot's step, its frames each deriving their own. A history step
+names every setting that changed what the run wrote: a person reading Image History, or a lineage, can repeat the run
+from it. `ProcessCensus.EveryControlOfARunChangesItsHistoryStep` (`Test_ProcessFramework`) opens every single-image
+process with its preview off, opens every collapsed section and every tab, moves every enabled control to another value
+and asks the window for the step its current settings name (`ImageRTPreviewControl::stepOfCurrentSettings`); a control
+whose move leaves the step as it was fails, unless the case's list names it with the reason - a control of the preview
+or the histogram's display, a choice of the image a run reads or makes beside its result, which that image's own
+history records, or a control that takes part only once another is set, when the step names it.
 `TypedProcessControl<ParamsT>` is the base every process with execution parameters derives from. A window's
 `runTelemetry()` counts its previews and runs by outcome and its shown previews by kind of frame, keeps how long the
 shown previews took, and counts what its frames ran over, how they made their histograms, the presentations the view

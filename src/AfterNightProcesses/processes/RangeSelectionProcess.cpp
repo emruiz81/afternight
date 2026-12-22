@@ -157,6 +157,18 @@ RangeSelectionProcess::RangeSelectionProcess(ImageViewControl* control)
     refreshTheme();
 }
 
+an::ui::ProcessStep RangeSelectionProcess::describeTypedProcessStep(const RangeSelectionProcessParams& params) const
+{
+    // The new mask's history begins with the step: the range it selects and how its edges are softened.
+    return an::ui::ProcessStep{
+        .name = historyStepName(),
+        .description = fmt::format("Range {:.6f} to {:.6f}, Fuzziness: {:.2f}, Smoothness: {:.2f}, Screening: {}, "
+                                   "Lightness: {}, Invert: {}",
+                                   params.lowerLimit, params.upperLimit, params.fuzziness, params.smoothness,
+                                   params.screening ? "yes" : "no", params.lightness ? "yes" : "no",
+                                   params.invert ? "yes" : "no")};
+}
+
 std::string RangeSelectionProcess::getProcessNameStatic()
 {
     return "Range Selection";

@@ -159,9 +159,9 @@ TotalVariationDenoiseProcess::describeTypedProcessStep(const TotalVariationDenoi
 {
     return an::ui::ProcessStep{.name = historyStepName(),
                                .description =
-                                   fmt::format("Algorithm: {}, weight: {}, eps: {}, max iterations: {} - ",
+                                   fmt::format("Algorithm: {}, weight: {}, eps: {}, max iterations: {}, Isotropic: {}",
                                                m_ui.algorithmSelector->currentText().toUtf8().toStdString(),
-                                               params.weight, params.eps, params.maxIterations) +
+                                               params.weight, params.eps, params.maxIterations, params.isotropic) +
                                    process_utils::channelStepSuffix(m_image_view_control, m_ui.channelSelector)};
 }
 

@@ -54,7 +54,8 @@ public:
     [[nodiscard]] Settings settings() const;
 
     /// The history step a run of these settings over a reference of this name records.
-    [[nodiscard]] static std::string stepDescription(const std::string& referenceName, const QRect& region);
+    [[nodiscard]] static std::string stepDescription(const std::string& referenceName, const QRect& region,
+                                                     const an::ui::processes::FractionRange& range);
 
     void onImageUpdated(ImageViewControl* ctrl) override;
 

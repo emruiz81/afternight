@@ -797,9 +797,12 @@ TEST_F(SpectrophotometricWindowTest, AnApplyIsOneHistoryStepThatUndoes)
     WindowHandle<SpectrophotometricColorCalibrationProcess> window = openWindow<DescribedSpectrophotometric>(*target);
     const an::ui::ProcessStep step = static_cast<DescribedSpectrophotometric&>(*window).describeStep();
     EXPECT_EQ(step.name, "Spectrophotometric Color Calibration");
-    EXPECT_EQ(step.description, std::string("Response profile: ") + kSpccProfileId +
-                                    ", White reference: " + kSpccWhiteReferenceId + ", Background neutralization: on")
-        << "the step names the recipe the readiness resolved";
+    EXPECT_EQ(step.description,
+              std::string("Response profile: ") + kSpccProfileId + ", White reference: " + kSpccWhiteReferenceId +
+                  ", Background neutralization: on, Magnitude limit: auto, Match radius: 5.00\", Sources: 4096, "
+                  "Source SNR: 5.00, Residual: 3.00 px, 3.00\", Minimum samples: 35, Aperture: 2.00 FWHM, Annulus "
+                  "clip: 3.00 sigma, Outliers: sigma-clipped refit at 3.00 sigma, 4 iterations")
+        << "the step names the recipe the readiness resolved and the window's catalog and photometry";
     ASSERT_TRUE(applySpectrophotometric(*window, *target));
     an::ui::IViewHistory* history = target->viewHistory();
     ASSERT_NE(history, nullptr);

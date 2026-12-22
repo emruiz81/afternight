@@ -509,9 +509,10 @@ an::Status ColorizeProcess::executeTypedProcessImpl(const an::ui::ProcessSource&
 
 an::ui::ProcessStep ColorizeProcess::describeTypedProcessStep(const ColorizeParams& params) const
 {
-    return an::ui::ProcessStep{
-        .name = historyStepName(),
-        .description = fmt::format("Colorize hue to {} and saturation to {}", params.hue, params.saturation)};
+    return an::ui::ProcessStep{.name = historyStepName(),
+                               .description = fmt::format("Colorize hue to {} and saturation to {} in {}{}", params.hue,
+                                                          params.saturation, params.method == 1 ? "HSI" : "HSV",
+                                                          params.useLightness ? ", from the CIE lightness" : "")};
 }
 
 void ColorizeProcess::resetSettings()

@@ -445,11 +445,42 @@ MorphologicalTransformationProcess::typedPreviewRegionMargin(const Morphological
     return static_cast<std::uint32_t>(std::uint64_t{(params.elementSize - 1u) / 2u} * passes);
 }
 
+namespace
+{
+
+/// The shape the element's cells form, by the name of the button that draws it, or "drawn" for any other.
+[[nodiscard]] std::string elementShapeOf(const MorphologicalTransformationParams& params)
+{
+    const std::size_t size = params.elementSize;
+    const std::size_t on = static_cast<std::size_t>(
+        std::count_if(params.elementCells.begin(), params.elementCells.end(), [](std::uint8_t cell) { return cell; }));
+    if (on == size * size)
+    {
+        return "square";
+    }
+    const std::pair<const char*, an::ui::StructuringElementGrid> shapes[] = {
+        {"circular", MorphologicalTransformationProcess::circleElement(size)},
+        {"diamond", MorphologicalTransformationProcess::diamondElement(size)},
+        {"cross", MorphologicalTransformationProcess::crossElement(size)},
+        {"diagonal", MorphologicalTransformationProcess::diagonalElement(size)}};
+    for (const auto& [name, element] : shapes)
+    {
+        if (element.cells() == params.elementCells)
+        {
+            return name;
+        }
+    }
+    return fmt::format("drawn, {} of {} cells", on, size * size);
+}
+
+} // namespace
+
 an::ui::ProcessStep
 MorphologicalTransformationProcess::describeTypedProcessStep(const MorphologicalTransformationParams& params) const
 {
-    std::string description = fmt::format("Operator: {}, Iterations: {}, Amount: {:.2f}", params.operatorText,
-                                          params.iterations, params.amount);
+    std::string description =
+        fmt::format("Operator: {}, Element: {} x {}, {}, Iterations: {}, Amount: {:.2f}", params.operatorText,
+                    params.elementSize, params.elementSize, elementShapeOf(params), params.iterations, params.amount);
     if (params._operator == static_cast<int>(MorphologyOperator::Selection))
     {
         description += fmt::format(", Selection: {:.2f}", params.selection);

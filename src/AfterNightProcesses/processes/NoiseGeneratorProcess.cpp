@@ -190,9 +190,28 @@ an::Status NoiseGeneratorProcess::executeTypedProcessImpl(const an::ui::ProcessS
 
 an::ui::ProcessStep NoiseGeneratorProcess::describeTypedProcessStep(const NoiseGeneratorParams& params) const
 {
+    // The values the kind reads, and the seed it draws from, which reproduces the noise.
+    std::string values;
+    switch (params.noiseTypeSelector)
+    {
+    case 0: // Gaussian
+    case 5: // Speckle
+        values = fmt::format(", Mean: {}, Var: {}", params.mean, params.var);
+        break;
+    case 2: // Salt
+    case 3: // Pepper
+        values = fmt::format(", Amount: {}", params.amount);
+        break;
+    case 4: // Salt & Pepper
+        values = fmt::format(", Amount: {}, Salt vs Pepper: {}", params.amount, params.saltVsPepper);
+        break;
+    default: // Poisson reads no value.
+        break;
+    }
     return an::ui::ProcessStep{
         .name = historyStepName(),
-        .description = fmt::format("Noise Type {} - ", m_ui.noiseTypeSelector->currentText().toUtf8().toStdString()) +
+        .description = fmt::format("Noise Type {}{} (seed {})",
+                                   m_ui.noiseTypeSelector->currentText().toUtf8().toStdString(), values, params.seed) +
                        process_utils::channelStepSuffix(m_image_view_control, m_ui.channelSelector)};
 }
 

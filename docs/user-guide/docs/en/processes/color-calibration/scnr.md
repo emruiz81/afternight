@@ -131,7 +131,7 @@ controls:
     enabled: At once. While the run works, the controls and **Close** are disabled, the run's row in the column says how far it has come, and **Cancel** stands in the place of Apply.
     tradeoff: The run holds two floating-point working copies of the image beside the result. A sequence needs the disk space of a second copy.
     scope: Every pixel, through the mask on the view. Every frame of a sequence, whatever frames its player has selected, debayered first, by the method the sequence states, when the view debayers them.
-    persistence: "The image and its history keep the result, as the step **SCNR** with the text `Protection Method Average Neutral preserve lightness true`, or `false` with **Preserve Lightness** off. Amount and the mask are not recorded."
+    persistence: "The image and its history keep the result, as the step **SCNR** with the text `Protection Method Average Neutral, preserve lightness true`, or `false` with **Preserve Lightness** off. With **Maximum Mask** or **Additive Mask** it names the amount too, as `Protection Method Maximum Mask, amount 0.8, preserve lightness true`. The mask is not recorded."
     note: "A failed run leaves the image and its history as they were, shows \"Error running SCNR: An error occurred when executing the SCNR process:\" and the reason in the column's message strip, and writes them to the log. While another run holds a sequence, the busy message comes under the title SCNR and nothing starts. When the history cannot keep the image, it says so once in a message titled \"Image History\"."
 ```
 

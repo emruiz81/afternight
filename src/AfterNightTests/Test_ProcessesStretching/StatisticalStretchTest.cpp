@@ -208,6 +208,23 @@ void setMode(StatisticalStretch& process, const RecordedMode& mode)
 // bins as samples between the extremes. Each record is the engine's stretch from that estimate, within the record's
 // tolerance; the dialog's Apply is the engine's stretch from the exact median, exactly; and the two are as far apart as
 // the estimate makes them.
+// The history step names whether the channels were stretched linked and, with the curves applied, their boost.
+TEST(StatisticalStretchTest, TheStepNamesTheLinkAndTheCurvesBoost)
+{
+    std::unique_ptr<ProcessTestContext> context = openProcessContext();
+    ASSERT_NE(context, nullptr);
+    const InstalledContext installed(*context);
+    ViewHandle view = fixtureView(context->engineSession(), "scene-rgb-float32");
+    ASSERT_NE(view, nullptr);
+    WindowHandle<StatisticalStretch> process = openWindow<StatisticalStretch>(*view);
+    setChecked(*process, "linkedStretchCheck", true);
+    setChecked(*process, "applyCurvesCheck", true);
+    setValue(*process, "curvesBoostValue", 0.35);
+    const std::string step = process->stepOfCurrentSettings().description;
+    EXPECT_NE(step.find("linked: true"), std::string::npos) << step;
+    EXPECT_NE(step.find("curves boost: 0.35"), std::string::npos) << step;
+}
+
 TEST(StatisticalStretchTest, ApplyDiffersFromItsRecordsOnlyByTheMedianItIsDecidedFrom)
 {
     const std::vector<fixtures::Expectation> records = behaviorRecords("statistical-stretch");

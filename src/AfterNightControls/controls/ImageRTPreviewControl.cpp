@@ -434,6 +434,10 @@ struct ImageRTPreviewControl::RunSnapshot
     /// The history step an Apply records.
     an::ui::ProcessStep step;
 
+    /// What the body of an Apply of one image restated the step's description as, written on its worker before the run
+    /// returns (`ProcessDestination::restateStep`); empty when it did not.
+    std::shared_ptr<std::string> restatedStep = std::make_shared<std::string>();
+
     /// The image whose statistics stretch the preview, or null for none.
     std::shared_ptr<const an::consumer::ImageAsset> statsSource;
 
@@ -3985,7 +3989,12 @@ void ImageRTPreviewControl::runApplyInPlace(std::shared_ptr<RunSnapshot> snapsho
     };
     const RunBody body = [this, snapshot](const an::ui::ProcessSource& source, an::ui::ProcessDestination& destination,
                                           const an::ui::ProcessRun& run, an::ui::ExecutionScope& scope) {
-        return executeProcessImpl(source, destination, run, snapshot->params.get(), scope);
+        an::Status ran = executeProcessImpl(source, destination, run, snapshot->params.get(), scope);
+        if (destination.restatedStep().has_value())
+        {
+            *snapshot->restatedStep = *destination.restatedStep();
+        }
+        return ran;
     };
 
     QPointer<ImageRTPreviewControl> guard(this);
@@ -4052,7 +4061,7 @@ void ImageRTPreviewControl::runApplyInPlace(std::shared_ptr<RunSnapshot> snapsho
             }
             guard->finishRun(RTPreviewMode::NoPreview, false, outcome->status, shown, closeAtEnd);
         },
-        snapshot->reads);
+        snapshot->reads, snapshot->restatedStep);
 }
 
 void ImageRTPreviewControl::runToNewImage(std::shared_ptr<RunSnapshot> snapshot, ProgressDialogControl* progress,
@@ -4089,7 +4098,12 @@ void ImageRTPreviewControl::runToNewImage(std::shared_ptr<RunSnapshot> snapshot,
             const RunBody body = [this, shared](const an::ui::ProcessSource& source,
                                                 an::ui::ProcessDestination& destination, const an::ui::ProcessRun& run,
                                                 an::ui::ExecutionScope& scope) {
-                return executeProcessImpl(source, destination, run, shared->params.get(), scope);
+                an::Status ran = executeProcessImpl(source, destination, run, shared->params.get(), scope);
+                if (destination.restatedStep().has_value())
+                {
+                    *shared->restatedStep = *destination.restatedStep();
+                }
+                return ran;
             };
             const LinkedStop runStop(shared->ticket.stopToken(), shared->cancel);
             // Every image the run reads is leased before it asks to be admitted, one lease each and in one order: an
@@ -4150,9 +4164,10 @@ void ImageRTPreviewControl::runToNewImage(std::shared_ptr<RunSnapshot> snapshot,
                 {
                     if (auto* factory = process_utils::currentViewFactory())
                     {
+                        const std::string& description =
+                            shared->restatedStep->empty() ? shared->step.description : *shared->restatedStep;
                         published = factory->createNewImageViewControlFromImage(
-                                        nullptr, std::move(*document), nullptr, shared->step.description,
-                                        ViewControlMode::standard,
+                                        nullptr, std::move(*document), nullptr, description, ViewControlMode::standard,
                                         m_CreatedViewControlsAreNeighbour ? m_image_view_control : nullptr) != nullptr;
                     }
                 }
@@ -4199,7 +4214,12 @@ void ImageRTPreviewControl::takeSnapshot(const std::string& newImageName)
             const RunBody body = [this, shared](const an::ui::ProcessSource& source,
                                                 an::ui::ProcessDestination& destination, const an::ui::ProcessRun& run,
                                                 an::ui::ExecutionScope& scope) {
-                return executeProcessImpl(source, destination, run, shared->params.get(), scope);
+                an::Status ran = executeProcessImpl(source, destination, run, shared->params.get(), scope);
+                if (destination.restatedStep().has_value())
+                {
+                    *shared->restatedStep = *destination.restatedStep();
+                }
+                return ran;
             };
             const std::stop_token stop = shared->ticket.stopToken();
             // Every image the snapshot reads is leased before it asks to be admitted, one lease each and in one order:
@@ -4345,9 +4365,11 @@ void ImageRTPreviewControl::takeSnapshot(const std::string& newImageName)
                 auto* factory = process_utils::currentViewFactory();
                 if (document.hasValue() && factory)
                 {
-                    published = factory->createNewImageViewControlFromImage(
-                                    nullptr, std::move(*document), nullptr, shared->step.description,
-                                    ViewControlMode::standard, m_image_view_control) != nullptr;
+                    const std::string& description =
+                        shared->restatedStep->empty() ? shared->step.description : *shared->restatedStep;
+                    published = factory->createNewImageViewControlFromImage(nullptr, std::move(*document), nullptr,
+                                                                            description, ViewControlMode::standard,
+                                                                            m_image_view_control) != nullptr;
                 }
                 if (published)
                 {
@@ -4705,6 +4727,12 @@ void ImageRTPreviewControl::executeProcessEnded(const RTPreviewMode previewMode,
 an::ui::ProcessStep ImageRTPreviewControl::describeProcessStep(const ProcessExecutionParams*) const
 {
     return an::ui::ProcessStep{.name = historyStepName(), .description = std::string()};
+}
+
+an::ui::ProcessStep ImageRTPreviewControl::stepOfCurrentSettings()
+{
+    const ProcessExecutionParamsPtr params = getProcessParamsForExecution();
+    return describeProcessStep(params.get());
 }
 
 std::vector<std::shared_ptr<const an::consumer::ImageAsset>>

@@ -183,7 +183,7 @@ controls:
     enabled: At once, whatever the values. While the run works, the controls and **Reset** are disabled, the run's row in the column says how far it has come, and the **Cancel** that stops the run stands in the place of OK and of the task's own **Cancel**.
     tradeoff: The run holds floating-point working copies of the reference and of the image. A sequence needs the disk space of a second copy.
     scope: Every channel, through the mask on the view. Every frame of a sequence, whatever frames its player has selected, debayered first, by the method the sequence states, when the view debayers them.
-    persistence: "The image and its history keep the result, as the step **Background Neutralization** with the text `Reference image '<name>' (ROI X:<x>, Y:<y>, W:<width>, H:<height>)`. The name is the target's own when it is its own reference, and the rectangle is the whole reference while **Region of interest** is off. The limits are not recorded."
+    persistence: "The image and its history keep the result, as the step **Background Neutralization** with the text `Reference image '<name>' (ROI X:<x>, Y:<y>, W:<width>, H:<height>) (MIN:<lower>, MAX:<upper>)`. The name is the target's own when it is its own reference, the rectangle is the whole reference while **Region of interest** is off, and the limits have six decimals."
     note: "A refused or failed run leaves the task open, and the image and its history as they were. A refusal or a failure is said in the column's message strip: a failure as \"Error running background neutralization: An error occurred when executing the background neutralization process:\" and the reason, which the log gets too. While another run holds a sequence, the busy message comes under the title Background Neutralization and nothing starts. When the history cannot keep the image, it says so once in a message titled \"Image History\"."
   - name: Cancel
     kind: button
@@ -268,7 +268,8 @@ limits, blue is measured on the 3 % of its samples below 0.1: its level reads 0.
 
 Set **Upper Limit** to 0.2 and leave the rest. The levels are then 0.0277, 0.0800 and 0.1031, equation (1) gives a
 shared level of 0.0702, and equation (2) adds 0.0426 to red, -0.0097 to green and -0.0328 to blue. After **OK** every
-channel's median is 0.0702, and the history step reads `Reference image '<name>' (ROI X:0, Y:0, W:7246, H:5429)`. On
+channel's median is 0.0702, and the history step reads `Reference image '<name>' (ROI X:0, Y:0, W:7246, H:5429)
+(MIN:0.000000, MAX:0.200000)`. On
 the master the other pages use, whose channels were already matched, the offsets are below 0.00001 and nothing
 visible changes.
 

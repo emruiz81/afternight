@@ -154,7 +154,7 @@ controls:
     enabled: From the moment the task opens, at an **Amount** of 0 too. While a run works **Cancel** takes its place, and **Hue**, **Amount**, **Background factor**, **Target Image**, the toggles, **Reset** and **Close** are disabled, with **Preview** on or off.
     tradeoff: Every pixel above the cutoff is converted to HSL and back. An integer image is worked in a floating-point copy, and a positive factor measures the green channel first.
     scope: The whole image or sequence, never limited by a preview area, with the mask blended afterwards.
-    persistence: "The history step is **Color Saturation** and reads, for example, `Double coeff 0.5, background factor 1, hue min 0, hue max 360`. It records the hue range in degrees and not its name, the mask or the cutoff it computed. Undoing the step restores the image before."
+    persistence: "The history step is **Color Saturation** and reads, for example, `Amount 0.5, background factor 1, hue min 0, hue max 360`. It records the hue range in degrees and not its name, the mask or the cutoff it computed. Undoing the step restores the image before."
 ```
 
 ## How it works

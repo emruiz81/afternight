@@ -20,6 +20,7 @@
 #include "fixtures/BaselineRecord.h"
 
 #include "app/ProcessRegistry.h"
+#include "components/AnCollapsibleSection.h"
 #include "controls/ImageCropController.h"
 #include "controls/ImagePointSelectionController.h"
 #include "controls/ImageProcessControl.h"
@@ -35,10 +36,13 @@
 #include <QAbstractSpinBox>
 #include <QAction>
 #include <QBoxLayout>
+#include <QButtonGroup>
 #include <QApplication>
 #include <QCheckBox>
 #include <QComboBox>
 #include <QDialogButtonBox>
+#include <QDoubleSpinBox>
+#include <QGroupBox>
 #include <QKeySequence>
 #include <QLayout>
 #include <QLayoutItem>
@@ -48,12 +52,15 @@
 #include <QMenuBar>
 #include <QObject>
 #include <QPointer>
+#include <QRadioButton>
 #include <QScrollBar>
 #include <QSet>
 #include <QShortcut>
+#include <QSpinBox>
 #include <QSplitter>
 #include <QString>
 #include <QStringList>
+#include <QTabWidget>
 #include <QWidget>
 
 #include <gtest/gtest.h>
@@ -61,7 +68,9 @@
 #include <algorithm>
 #include <array>
 #include <cstdint>
+#include <functional>
 #include <memory>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -990,4 +999,327 @@ TEST(ProcessSurfaces, MatchTheRecord)
     EXPECT_TRUE(record.matches(QString::fromLatin1(kSurfacesSection), entries));
     EXPECT_TRUE(windows.isEmpty()) << "processes that open a window of their own: "
                                    << windows.join(QStringLiteral(", ")).toStdString();
+}
+
+namespace
+{
+
+/// A control a person sets that the history step of its window need not name, and why.
+struct UnnamedControl
+{
+    /// The descriptor the control belongs to, or "*" for every window.
+    const char* descriptor;
+
+    /// The control's object name, or "*" for every control of the window.
+    const char* object;
+
+    /// Why the step need not name it.
+    const char* reason;
+};
+
+/// The controls a step leaves out, each for a reason: what they change is not the run's result.
+constexpr UnnamedControl kUnnamedControls[] = {
+    {"*", "preview", "turns the preview on and off, which no Apply reads"},
+    {"*", "previewCheckbox", "turns the preview on and off, which no Apply reads"},
+    {"*", "previewDisplaySelector", "chooses what the preview shows"},
+    {"*", "previewDisplayMode", "chooses what the preview shows"},
+    {"*", "applyPreviewStf", "stretches the preview alone"},
+    {"*", "targetImageSelector", "chooses the image the step is recorded in, not what the run does to it"},
+    {"*", "showHistogram", "shows or hides the window's histogram"},
+    {"*", "showHistogramAreas", "draws the histogram as areas"},
+    {"*", "showClippingInfo", "shows the fractions the stretch clips"},
+    {"*", "localChannelNormalization", "scales each channel's histogram on its own"},
+    {"*", "plotResolution", "sets how finely the histogram is drawn"},
+    {"*", "gridButton", "draws a grid over the histogram"},
+    {"*", "transferCurve", "draws the transfer curve over the histogram"},
+    {"*", "guideLine", "draws a guide over the curve"},
+    {"*", "histogramButton", "draws the histogram behind the curve"},
+    {"*", "anCollapsibleSectionToggle", "opens or closes a section of the window"},
+    {"*", "outputGradientModel", "opens the model beside the result, recorded in that image's own history"},
+    {"*", "outputProtectionMask", "opens the mask beside the result, recorded in that image's own history"},
+    {"*", "outputBackgroundModel", "opens the model beside the result, recorded in that image's own history"},
+    {"*", "createMaskImage", "opens the mask beside the result, recorded in that image's own history"},
+    {"*", "createStarsImage", "opens the stars beside the result, recorded in that image's own history"},
+    {"*", "returnColorizedLayers", "opens each layer beside the result, recorded in its own history"},
+    {"star_object.actionStar_Reduction", "reduceTargetImage",
+     "chooses where the result lands - in place, or a new image whose history begins with the step"},
+    {"star_object.actionStar_Reduction", "createNewImage",
+     "chooses where the result lands - in place, or a new image whose history begins with the step"},
+    {"transforms.actionGeneralized_Hyperbolic_Transformation", "spFromImage",
+     "arms a picker of the symmetry point, which the step names once picked"},
+    {"transforms.actionGeneralized_Hyperbolic_Transformation", "spFromImageArea",
+     "arms a picker of the symmetry point, which the step names once picked"},
+    {"transforms.actionGeneralized_Hyperbolic_Transformation", "spFromHistogram",
+     "arms a picker of the symmetry point, which the step names once picked"},
+    {"sensor_calibration.actionBinarize", "selectionMode",
+     "chooses one threshold or three; the step names each channel's threshold, which is what either runs"},
+    {"star_object.actionStar_Reduction", "enableSmallStarProtection",
+     "turns the view's protection mask on or off; a mask on the view weighs every process's result alike"},
+    {"star_object.actionStar_Reduction", "enableReverseStretch",
+     "reverses the stretch of the stars opened beside the result, which that image's own history records"},
+    {"transforms.actionGeneralized_Hyperbolic_Transformation", "protectShadowsValue",
+     "held at or below the symmetry point, which the window opens at 0; the step names it once it moves"},
+    {"color.actionNBRGB_Combination", "redBandwidth",
+     "takes part once the channel's narrowband image is chosen, when the step names it"},
+    {"color.actionNBRGB_Combination", "redScale",
+     "takes part once the channel's narrowband image is chosen, when the step names it"},
+    {"color.actionNBRGB_Combination", "greenBandwidth",
+     "takes part once the channel's narrowband image is chosen, when the step names it"},
+    {"color.actionNBRGB_Combination", "greenScale",
+     "takes part once the channel's narrowband image is chosen, when the step names it"},
+    {"color.actionNBRGB_Combination", "blueBandwidth",
+     "takes part once the channel's narrowband image is chosen, when the step names it"},
+    {"color.actionNBRGB_Combination", "blueScale",
+     "takes part once the channel's narrowband image is chosen, when the step names it"},
+    {"color.actionNBColorMapper", "layerImageSelector", "edits the layer the table selects, which the step names"},
+    {"color.actionNBColorMapper", "layerBlackpoint", "edits the layer the table selects, which the step names"},
+    {"color.actionNBColorMapper", "layerMidtones", "edits the layer the table selects, which the step names"},
+    {"color.actionNBColorMapper", "backgroundLowerSigma",
+     "takes part once the background is neutralized, when the step names it"},
+    {"color.actionNBColorMapper", "backgroundUpperSigma",
+     "takes part once the background is neutralized, when the step names it"},
+    {"color.actionNBColorMapper", "backgroundRescaleHigh",
+     "takes part once the background is neutralized, when the step names it"},
+    {"color.actionNBColorMapper", "stfTargetBackground",
+     "stretches the preview, and the result once it is stretched, when the step names it"},
+    {"star_object.actionStar_Mask", "roundnessRange",
+     "turning the window on keeps its top at the 1 it opens at, as off; the step names the top once it moves"},
+    {"mask_generation.actionMask_Drawing", "*",
+     "its tools shape the strokes a person paints; the mask the step records is the drawing they make"},
+    {"multi_image_stacking.actionImage_Compare", "*", "compares two images and applies nothing, so records no step"},
+};
+
+[[nodiscard]] bool unnamedByReason(const std::string& descriptor, const QString& object)
+{
+    for (const UnnamedControl& unnamed : kUnnamedControls)
+    {
+        if ((std::string_view(unnamed.descriptor) == "*" || descriptor == unnamed.descriptor) &&
+            (std::string_view(unnamed.object) == "*" || object == QLatin1String(unnamed.object)))
+        {
+            return true;
+        }
+    }
+    return false;
+}
+
+/// One change a person makes to a control, and its undoing.
+struct ControlChange
+{
+    std::function<void()> make;
+    std::function<void()> undo;
+};
+
+/// The change a person would make to a control - the far end of a spin box, the next choice of a list, the other state
+/// of a box - or nothing for a control no person sets.
+[[nodiscard]] std::optional<ControlChange> changeOf(QWidget* widget)
+{
+    if (auto* spin = qobject_cast<QDoubleSpinBox*>(widget))
+    {
+        if (spin->isReadOnly() || !(spin->maximum() > spin->minimum()))
+        {
+            return std::nullopt;
+        }
+        const double before = spin->value();
+        const double other = before - spin->minimum() > spin->maximum() - before ? spin->minimum() : spin->maximum();
+        return ControlChange{[spin, other]() { spin->setValue(other); }, [spin, before]() { spin->setValue(before); }};
+    }
+    if (auto* spin = qobject_cast<QSpinBox*>(widget))
+    {
+        if (spin->isReadOnly() || !(spin->maximum() > spin->minimum()))
+        {
+            return std::nullopt;
+        }
+        const int before = spin->value();
+        const int other = before - spin->minimum() > spin->maximum() - before ? spin->minimum() : spin->maximum();
+        return ControlChange{[spin, other]() { spin->setValue(other); }, [spin, before]() { spin->setValue(before); }};
+    }
+    if (auto* combo = qobject_cast<QComboBox*>(widget))
+    {
+        if (combo->count() < 2)
+        {
+            return std::nullopt;
+        }
+        const int before = combo->currentIndex();
+        const int other = (before + 1) % combo->count();
+        return ControlChange{[combo, other]() { combo->setCurrentIndex(other); },
+                             [combo, before]() { combo->setCurrentIndex(before); }};
+    }
+    if (auto* group = qobject_cast<QGroupBox*>(widget))
+    {
+        if (!group->isCheckable())
+        {
+            return std::nullopt;
+        }
+        const bool before = group->isChecked();
+        return ControlChange{[group, before]() { group->setChecked(!before); },
+                             [group, before]() { group->setChecked(before); }};
+    }
+    if (auto* radio = qobject_cast<QRadioButton*>(widget))
+    {
+        if (radio->isChecked())
+        {
+            return std::nullopt;
+        }
+        QAbstractButton* checked = nullptr;
+        if (radio->group() != nullptr)
+        {
+            checked = radio->group()->checkedButton();
+        }
+        else if (radio->parentWidget() != nullptr)
+        {
+            for (QRadioButton* sibling : radio->parentWidget()->findChildren<QRadioButton*>(Qt::FindDirectChildrenOnly))
+            {
+                if (sibling->isChecked())
+                {
+                    checked = sibling;
+                }
+            }
+        }
+        QPointer<QAbstractButton> previous(checked);
+        return ControlChange{[radio]() { radio->click(); },
+                             [previous]() {
+                                 if (previous)
+                                 {
+                                     previous->click();
+                                 }
+                             }};
+    }
+    if (auto* button = qobject_cast<QAbstractButton*>(widget))
+    {
+        if (!button->isCheckable())
+        {
+            return std::nullopt;
+        }
+        return ControlChange{[button]() { button->click(); }, [button]() { button->click(); }};
+    }
+    return std::nullopt;
+}
+
+/// The step's text as one string: its name and its description.
+[[nodiscard]] std::string stepText(const an::ui::ProcessStep& step)
+{
+    return step.name + " | " + step.description;
+}
+
+} // namespace
+
+// What an Apply records says what it applied: in every process window whose run is described by its parameters,
+// changing any one control a person sets changes the step's text - or the control is named, with its reason, as one
+// whose change is not the run's.
+TEST(ProcessCensus, EveryControlOfARunChangesItsHistoryStep)
+{
+    WindowSettingsContext settings(suiteContext());
+    const ScopedAppContext installed(settings);
+    const an::tests::processes::shared::ClosesOpenedWindows closesWindows;
+    const std::unique_ptr<ContextView> target =
+        floatView(kTargetName, 96u, 64u, Channels::Rgb, [](std::uint32_t x, std::uint32_t y, std::uint32_t channel) {
+            return static_cast<float>(x + y + channel) / 256.0f;
+        });
+    ASSERT_NE(target, nullptr);
+    ASSERT_TRUE(static_cast<bool>(*target));
+
+    QStringList silent;
+    std::size_t windows = 0u;
+    std::size_t controls = 0u;
+    const std::vector<ProcessDescriptor> descriptors = an::ui::process_registry::ProcessRegistry::instance().all();
+    for (const ProcessDescriptor& descriptor : descriptors)
+    {
+        if (descriptor.is_extension_process || descriptor.launch_mode != ProcessLaunchMode::SingleImage)
+        {
+            continue;
+        }
+        suiteContext().setActiveImageViewControl(target->get());
+        const std::vector<QPointer<QWidget>> shownBefore = otherShownWindows();
+        descriptor.launch_single_image(target->get());
+        pumpQuietly();
+        const std::vector<OpenedProcessWindow> opened = openedProcessWindows();
+        auto* window = opened.empty() ? nullptr : dynamic_cast<ImageRTPreviewControl*>(opened.front().window);
+        if (window != nullptr)
+        {
+            ++windows;
+            if (auto* preview = window->findChild<QCheckBox*>(QStringLiteral("preview")); preview != nullptr)
+            {
+                preview->setChecked(false);
+            }
+            // Every section open, so the controls a person reaches by opening one are walked too. A Verdigris class is
+            // not one findChildren knows: every widget is asked.
+            for (QWidget* widget : window->findChildren<QWidget*>())
+            {
+                if (auto* section = dynamic_cast<an::ui::AnCollapsibleSection*>(widget))
+                {
+                    section->setExpanded(true);
+                }
+            }
+            pumpQuietly();
+            // Each page of each tab widget in turn, so the controls of every page are walked once.
+            std::vector<std::function<void()>> pages{[]() {}};
+            for (QTabWidget* tabs : window->findChildren<QTabWidget*>())
+            {
+                for (int index = 0; index < tabs->count(); ++index)
+                {
+                    pages.emplace_back([tabs = QPointer<QTabWidget>(tabs), index]() {
+                        if (tabs)
+                        {
+                            tabs->setCurrentIndex(index);
+                        }
+                    });
+                }
+            }
+            QSet<QWidget*> tested;
+            std::vector<QPointer<QWidget>> walked;
+            for (const std::function<void()>& page : pages)
+            {
+                page();
+                pumpQuietly();
+                for (QWidget* widget : window->findChildren<QWidget*>())
+                {
+                    if (!tested.contains(widget) && widget->isEnabled() && widget->isVisibleTo(window))
+                    {
+                        tested.insert(widget);
+                        walked.emplace_back(widget);
+                    }
+                }
+            }
+            for (const QPointer<QWidget>& widget : walked)
+            {
+                if (!widget || !widget->isEnabled() ||
+                    qobject_cast<QAbstractSpinBox*>(widget->parentWidget()) != nullptr)
+                {
+                    continue;
+                }
+                const QString object = widget->objectName();
+                if (unnamedByReason(descriptor.id, object))
+                {
+                    continue;
+                }
+                const std::optional<ControlChange> change = changeOf(widget.data());
+                if (!change.has_value())
+                {
+                    continue;
+                }
+                ++controls;
+                const std::string before = stepText(window->stepOfCurrentSettings());
+                change->make();
+                pumpQuietly();
+                const std::string after = stepText(window->stepOfCurrentSettings());
+                change->undo();
+                pumpQuietly();
+                if (after == before)
+                {
+                    silent << QStringLiteral("%1: %2 (%3)")
+                                  .arg(QString::fromStdString(descriptor.id),
+                                       object.isEmpty() ? QStringLiteral("<unnamed>") : object,
+                                       QString::fromLatin1(widget->metaObject()->className()));
+                }
+            }
+        }
+        closeOpenedProcessWindows();
+        closeWindowsShownSince(shownBefore);
+        ASSERT_TRUE(pumpUntil([]() { return QThreadPool::globalInstance()->activeThreadCount() == 0; }))
+            << descriptor.id;
+    }
+    EXPECT_GT(windows, 20u);
+    EXPECT_GT(controls, 100u);
+    EXPECT_TRUE(silent.isEmpty()) << silent.size() << " controls change nothing the step says:\n"
+                                  << silent.join(QLatin1Char('\n')).toStdString();
 }

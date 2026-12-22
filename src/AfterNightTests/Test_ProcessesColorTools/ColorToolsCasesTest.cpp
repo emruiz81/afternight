@@ -445,8 +445,8 @@ TEST_F(ColorToolsCase, TheHistoryStepsDescribeWhatRan)
     EXPECT_EQ(ColorCalibrationProcess::stepDescription(calibration, "", QRect(), "target", QRect(1, 2, 3, 4)),
               "Using manual white balance values R:0.900000, G:1.000000, B:0.800000 - Background reference image "
               "'target' (ROI X:1, Y:2, W:3, H:4) (MIN:0.000000, MAX:0.100000)");
-    EXPECT_EQ(BackgroundNeutralizationProcess::stepDescription("target", QRect(0, 0, 12, 8)),
-              "Reference image 'target' (ROI X:0, Y:0, W:12, H:8)");
+    EXPECT_EQ(BackgroundNeutralizationProcess::stepDescription("target", QRect(0, 0, 12, 8), {0.0, 0.1}),
+              "Reference image 'target' (ROI X:0, Y:0, W:12, H:8) (MIN:0.000000, MAX:0.100000)");
     EXPECT_EQ(
         LinearMatchProcess::stepDescription(LinearMatchProcess::Settings{.referenceName = QStringLiteral("reference"),
                                                                          .range = {.lowest = 0.0, .highest = 0.92}},
@@ -454,7 +454,13 @@ TEST_F(ColorToolsCase, TheHistoryStepsDescribeWhatRan)
         "Target image 'target', Reference image 'reference', Reject Low: 0, Reject High: 0.92");
     SCNRProcess::Settings scnr;
     scnr.protection = QStringLiteral("Average Neutral");
-    EXPECT_EQ(SCNRProcess::stepDescription(scnr), "Protection Method Average Neutral preserve lightness true");
+    EXPECT_EQ(SCNRProcess::stepDescription(scnr), "Protection Method Average Neutral, preserve lightness true");
+    // A mask method mixes green back in by the amount, which its step names.
+    scnr.protection = QStringLiteral("Maximum Mask");
+    scnr.suppression.method = an::ChromaticNoiseMethod::MaximumMask;
+    scnr.suppression.amount = 0.8;
+    EXPECT_EQ(SCNRProcess::stepDescription(scnr),
+              "Protection Method Maximum Mask, amount 0.8, preserve lightness true");
 }
 
 // error: a neutralization whose limits keep no sample of a channel is refused, naming the channel, before anything is

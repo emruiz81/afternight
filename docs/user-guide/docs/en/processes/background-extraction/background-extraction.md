@@ -253,9 +253,9 @@ controls:
     tradeoff: The run shows in the column, and **Cancel** takes the place of **Apply** in the footer, on a single image too; no progress window opens. The run works on a copy of the image, and an integer image on a floating-point copy as well.
     scope: The whole image or sequence, every channel, with the mask blended afterwards.
     persistence: >-
-      The history records the grid, the surface and the correction, as `Samples per Line: 20, Grid Tolerance: 2,
-      Correction: Subtraction, Interpolation: RBF, Smoothing: 0.5`, with `Degree Order: 1` in place of the smoothing
-      for a polynomial. No preset and no sample list is saved.
+      The history records the samples, the grid, the surface and the correction, as `Samples: 380, Samples per Line:
+      20, Grid Tolerance: 2, Correction: Subtraction, Interpolation: RBF, Smoothing: 0.5, Dither: false`, with `Degree
+      Order: 1` in place of the smoothing for a polynomial. No preset and no sample list is saved.
 ```
 
 ```controls

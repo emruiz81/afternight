@@ -22,6 +22,7 @@
 #include "processes/MorphologicalTransformationProcess.h"
 #include "processes/NLBayesProcess.h"
 #include "processes/NoiseGeneratorProcess.h"
+#include "processes/TotalVariationDenoiseProcess.h"
 #include "processes/SpatialProcessSupport.h"
 
 #include "controls/ProgressDialogControl.h"
@@ -442,6 +443,44 @@ TEST(NoiseGeneratorTest, EachKindTheListOffersDrawsFromItsOwnDistribution)
             EXPECT_FALSE(identicalSamples(drawn[first].second, drawn[second].second))
                 << drawn[first].first.toStdString() << " and " << drawn[second].first.toStdString();
         }
+    }
+}
+
+// The steps of the spatial processes say what ran: total variation its isotropy, with nothing trailing; the noise
+// generator the values its kind reads and its seed; morphology its element's size and shape.
+TEST(StepTextTest, TheSpatialStepsNameWhatRan)
+{
+    std::unique_ptr<ProcessTestContext> context = openProcessContext();
+    ASSERT_NE(context, nullptr);
+    const InstalledContext installed(*context);
+    std::optional<an::ui::ImageDocument> document = fixtureDocument(context->engineSession(), "stars-mono-float32");
+    ASSERT_TRUE(document.has_value());
+    const TargetView target(*context, "stars", std::move(*document));
+    {
+        SpatialHandle<TotalVariationDenoiseProcess> process = openSpatial<TotalVariationDenoiseProcess>(target.view());
+        const std::string step = process->stepOfCurrentSettings().description;
+        EXPECT_NE(step.find("Isotropic: true"), std::string::npos) << step;
+        EXPECT_EQ(step.find(" - "), std::string::npos) << step;
+    }
+    {
+        SpatialHandle<NoiseGeneratorProcess> process = openSpatial<NoiseGeneratorProcess>(target.view());
+        setChecked(*process, "preview", false);
+        choose(*process, "noiseTypeSelector", QStringLiteral("Gaussian"));
+        setReal(*process, "meanValue", 0.125);
+        setReal(*process, "varValue", 0.0035);
+        const std::string step = process->stepOfCurrentSettings().description;
+        EXPECT_NE(step.find("Mean: 0.125"), std::string::npos) << step;
+        EXPECT_NE(step.find("Var: 0.0035"), std::string::npos) << step;
+        EXPECT_NE(step.find(" (seed "), std::string::npos) << step;
+        EXPECT_EQ(step.find(" - "), std::string::npos) << step;
+    }
+    {
+        SpatialHandle<MorphologicalTransformationProcess> process =
+            openSpatial<MorphologicalTransformationProcess>(target.view());
+        setChecked(*process, "preview", false);
+        morphology(QStringLiteral("Erosion (Minimum)"), 5)(*process);
+        const std::string step = process->stepOfCurrentSettings().description;
+        EXPECT_NE(step.find("Element: 5 x 5, circular"), std::string::npos) << step;
     }
 }
 
