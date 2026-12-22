@@ -1068,15 +1068,16 @@ an::Result<an::FrameNormalization> measureLinearMatch(const an::ui::ExecutionSco
     return work->normalization;
 }
 
-an::Result<an::consumer::ImageAsset> matchLinearly(const an::ui::ExecutionScope& scope,
-                                                   const an::ui::ProcessSource& source,
-                                                   const an::ui::ProcessSource& reference, const FractionRange& range)
+namespace
 {
-    an::Result<LinearMatchWork> work = linearMatchOf(scope, source, reference, range);
-    if (!work.hasValue())
-    {
-        return work.status();
-    }
+
+/// Applies a measured match to a working copy of a source, every sample the source's own validity admits, and adopts
+/// it under the source's metadata with the match in its lineage.
+[[nodiscard]] an::Result<an::consumer::ImageAsset> applyMatchOver(const an::ui::ExecutionScope& scope,
+                                                                  const an::ui::ProcessSource& source,
+                                                                  const an::FrameNormalization& normalization,
+                                                                  an::consumer::AnyImage& working)
+{
     an::Result<std::unique_ptr<WorkingValidity>> validity = WorkingValidity::of(scope.engine(), source);
     if (!validity.hasValue())
     {
@@ -1102,20 +1103,19 @@ an::Result<an::consumer::ImageAsset> matchLinearly(const an::ui::ExecutionScope&
                 return frame.status();
             }
             const an::Result<an::NormalizationApplyResult> ran = an::applyGlobalNormalization(
-                scope.execution(), work->normalization, *frame, samples, layout.totalBytes(), layout);
+                scope.execution(), normalization, *frame, samples, layout.totalBytes(), layout);
             return ran.hasValue() ? an::Status::success() : ran.status();
         },
-        work->working);
+        working);
     if (applied.failed())
     {
         return applied;
     }
     std::string detail = "linear match:";
-    for (std::uint32_t channel = 0u; channel < work->normalization.channelCount; ++channel)
+    for (std::uint32_t channel = 0u; channel < normalization.channelCount; ++channel)
     {
-        detail +=
-            fmt::format(" {} scale {:.6f} offset {:.6f};", channelName(channel, work->normalization.channelCount),
-                        work->normalization.channels[channel].scale, work->normalization.channels[channel].offset);
+        detail += fmt::format(" {} scale {:.6f} offset {:.6f};", channelName(channel, normalization.channelCount),
+                              normalization.channels[channel].scale, normalization.channels[channel].offset);
     }
     an::Result<an::ImageMetadata> metadata =
         withLineage(source.metadata(), "an::applyGlobalNormalization", std::move(detail));
@@ -1123,8 +1123,34 @@ an::Result<an::consumer::ImageAsset> matchLinearly(const an::ui::ExecutionScope&
     {
         return metadata.status();
     }
-    return calibratedAsset(scope.session(), scope.engine(), scope.execution(), source, work->working,
-                           std::move(*metadata));
+    return calibratedAsset(scope.session(), scope.engine(), scope.execution(), source, working, std::move(*metadata));
+}
+
+} // namespace
+
+an::Result<an::consumer::ImageAsset> matchLinearly(const an::ui::ExecutionScope& scope,
+                                                   const an::ui::ProcessSource& source,
+                                                   const an::ui::ProcessSource& reference, const FractionRange& range)
+{
+    an::Result<LinearMatchWork> work = linearMatchOf(scope, source, reference, range);
+    if (!work.hasValue())
+    {
+        return work.status();
+    }
+    return applyMatchOver(scope, source, work->normalization, work->working);
+}
+
+an::Result<an::consumer::ImageAsset> applyLinearMatch(const an::ui::ExecutionScope& scope,
+                                                      const an::ui::ProcessSource& source,
+                                                      const an::FrameNormalization& normalization)
+{
+    an::Result<an::consumer::AnyImage> working =
+        makeStretchWorkingCopy(scope.engine(), scope.execution(), source.image());
+    if (!working.hasValue())
+    {
+        return working.status();
+    }
+    return applyMatchOver(scope, source, normalization, *working);
 }
 
 an::Result<an::consumer::ImageAsset> weighByViewMask(const an::ui::ExecutionScope& scope,

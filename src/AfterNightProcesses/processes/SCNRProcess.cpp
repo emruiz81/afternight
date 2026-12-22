@@ -6,31 +6,39 @@
 #include "ProcessCommonUtils.h"
 #include "controls/ProcessButtonIcons.h"
 #include "controls/ImageViewControl.h"
-#include "controls/ProcessPageLayout.h"
 
 #include <fmt/format.h>
 
-SCNRProcess::SCNRProcess(ImageViewControl* control) : ImageProcessControl(control, getProcessNameStatic())
+SCNRProcess::SCNRProcess(ImageViewControl* control)
+    : an::ui::TypedProcessControl<SCNRSettings>(control, getProcessNameStatic())
 {
-    setFixedSizeWindow(true);
-
     m_ui = an::ui::processes::buildSCNRProcessUi(this);
     setProcessDescription(QStringLiteral("Suppress green color casts using selectable SCNR protection models."));
 
-    this->setAttribute(Qt::WA_DeleteOnClose);
+    initializeStandardProcess(m_ui.horizontalLayoutMain, m_ui.previewLayout, m_ui.preview, m_ui.buttonBox,
+                              m_ui.targetImageSelector, nullptr,
+                              /*supportPerChannel=*/false,
+                              /*showWaitingSpinner=*/false);
+    m_ui.buttonBox->button(QDialogButtonBox::Apply)->setEnabled(true);
 
-    QObject::connect(m_ui.buttonBox, &QDialogButtonBox::clicked, this, &SCNRProcess::on_dialog_box_button_clicked);
+    for (const QString& label : an::ui::processes::scnrProtectionLabels())
+    {
+        m_ui.protectionType->addItem(label);
+    }
+    m_ui.protectionType->setCurrentText(QStringLiteral("Average Neutral"));
+
     QObject::connect(m_ui.protectionType, &QComboBox::currentTextChanged, this,
                      &SCNRProcess::on_protectionType_currentTextChanged);
-
+    QObject::connect(m_ui.preserveLightness, &QCheckBox::checkStateChanged, this,
+                     &SCNRProcess::on_preserveLightnessChanged);
     INIT_D_SPINBOX_CTRL(amountControl, m_ui.amountValue, m_ui.amountSlider, &SCNRProcess::on_amountChanged);
+    amountControl->setValue(1.0);
+    updateAmountState();
 
     updateWindowTitle();
 
-    m_SupportTargetViewControlSelection = true;
-    initializeTargetViewControlComboBox(m_ui.targetImageSelector);
-
-    initialize();
+    m_FixedLayout = false;
+    setupPreviewControl(false);
 
     refreshTheme();
 }
@@ -45,15 +53,6 @@ bool SCNRProcess::requiresExclusiveAccessStatic()
     return false;
 }
 
-std::unique_ptr<an::ui::ProcessPageLayout> SCNRProcess::makePageLayout()
-{
-    if (processSurface() == an::ui::ProcessSurface::MirrorPage)
-    {
-        m_ui.amountSlider->setMinimumWidth(m_ui.amountSlider->sizeHint().width());
-    }
-    return ImageProcessControl::makePageLayout();
-}
-
 void SCNRProcess::refreshTheme()
 {
     ImageProcessControl::refreshTheme();
@@ -65,27 +64,71 @@ void SCNRProcess::refreshTheme()
 
 SCNRProcess::~SCNRProcess() {}
 
-void SCNRProcess::on_protectionType_currentTextChanged(const QString& text)
+void SCNRProcess::updateAmountState()
 {
     // Only the two mask methods mix green back in proportion to the amount.
-    const std::optional<an::ChromaticNoiseMethod> method = an::ui::processes::scnrMethodFromLabel(text);
+    const std::optional<an::ChromaticNoiseMethod> method =
+        an::ui::processes::scnrMethodFromLabel(m_ui.protectionType->currentText());
     amountControl->setEnabled(method == an::ChromaticNoiseMethod::MaximumMask ||
                               method == an::ChromaticNoiseMethod::AdditiveMask);
 }
 
-void SCNRProcess::on_amountChanged(double) {}
-
-void SCNRProcess::initialize()
+void SCNRProcess::on_protectionType_currentTextChanged(const QString&)
 {
-    for (const QString& label : an::ui::processes::scnrProtectionLabels())
-    {
-        m_ui.protectionType->addItem(label);
-    }
+    updateAmountState();
+    settingsUpdated();
+}
 
+void SCNRProcess::on_amountChanged(double)
+{
+    settingsUpdated();
+}
+
+void SCNRProcess::on_preserveLightnessChanged(Qt::CheckState)
+{
+    settingsUpdated();
+}
+
+bool SCNRProcess::isPreviewEnabled() const
+{
+    return m_ui.preview->isChecked();
+}
+
+void SCNRProcess::enablePreview(bool enabled)
+{
+    m_ui.preview->setChecked(enabled);
+}
+
+void SCNRProcess::resetSettings()
+{
+    ImageRTPreviewControl::resetSettings();
     m_ui.protectionType->setCurrentText(QStringLiteral("Average Neutral"));
-
     amountControl->setValue(1.0);
-    amountControl->setEnabled(false);
+    m_ui.preserveLightness->setChecked(true);
+    updateAmountState();
+    if (m_ui.preview->isChecked())
+    {
+        schedulePreviewProcessExecution();
+    }
+}
+
+void SCNRProcess::settingsUpdatedImpl() {}
+
+void SCNRProcess::enableProcessControlsImpl(bool enabled)
+{
+    m_ui.buttonBox->button(QDialogButtonBox::Apply)->setEnabled(enabled);
+    m_ui.buttonBox->button(QDialogButtonBox::Close)->setEnabled(enabled);
+    m_ui.buttonBox->button(QDialogButtonBox::Reset)->setEnabled(enabled);
+    m_ui.protectionType->setEnabled(enabled);
+    m_ui.preserveLightness->setEnabled(enabled);
+    if (enabled)
+    {
+        updateAmountState();
+    }
+    else
+    {
+        amountControl->setEnabled(false);
+    }
 }
 
 SCNRProcess::Settings SCNRProcess::settings() const
@@ -99,6 +142,11 @@ SCNRProcess::Settings SCNRProcess::settings() const
     return asked;
 }
 
+SCNRSettings SCNRProcess::getParams() const
+{
+    return settings();
+}
+
 std::string SCNRProcess::stepDescription(const Settings& settings)
 {
     // The amount takes part in the two mask methods alone, and is named with them.
@@ -109,89 +157,32 @@ std::string SCNRProcess::stepDescription(const Settings& settings)
                        settings.suppression.preserveLightness);
 }
 
-void SCNRProcess::executeSCNR()
+an::ui::ProcessStep SCNRProcess::describeTypedProcessStep(const SCNRSettings& params) const
 {
-    if (m_ExecutionInProgress || m_image_view_control == nullptr || !m_image_view_control->hasImage())
-    {
-        return;
-    }
-    // The dialog and the view's mask are read here, on the GUI thread; the run reads only these.
-    const Settings asked = settings();
-    const an::ui::processes::ViewMaskSnapshot mask = an::ui::processes::viewMaskOf(*m_image_view_control);
-
-    m_ExecutionInProgress = true;
-    m_ui.buttonBox->button(QDialogButtonBox::Apply)->setEnabled(false);
-    m_ui.buttonBox->button(QDialogButtonBox::Close)->setEnabled(false);
-
-    LOG_INFO("Executing process '{}' on {} '{}'... ", getProcessName(),
-             m_image_view_control->isSequence() ? "sequence" : "image", m_image_view_control->getUniqueName());
-
-    an::ui::processes::InPlaceRunRequest request;
-    request.words = an::ui::processes::GeometryRunWords{
-        .title = QStringLiteral("SCNR"),
-        .progressText =
-            QString::fromStdString(fmt::format("Executing SCNR to sequence {}", m_image_view_control->getUniqueName())),
-        .errorTitle = QStringLiteral("Error running SCNR"),
-        .errorLead = "An error occurred when executing the SCNR process"};
-    request.stepName = historyStepName();
-    request.stepDescription = stepDescription(asked);
-    request.operation = [suppression = asked.suppression, mask](const an::ui::ExecutionScope& scope,
-                                                                const an::ui::ProcessSource& source) {
-        return an::ui::processes::suppressGreen(scope, source, suppression, mask);
-    };
-    // The mask is another view's image, leased before the run is admitted.
-    request.reads = {mask.asset};
-    request.stop = beginRunStop();
-    request.inFlight = beginRunInFlight();
-    request.process = this;
-    request.admissionHook = admissionHook();
-    QPointer<SCNRProcess> guard(this);
-    an::ui::processes::runInPlace(*m_image_view_control, std::move(request),
-                                  [guard](const an::ui::processes::GeometryRunOutcome& outcome) {
-                                      if (guard)
-                                      {
-                                          guard->finishRun(outcome);
-                                      }
-                                  });
+    return an::ui::ProcessStep{.name = historyStepName(), .description = stepDescription(params)};
 }
 
-void SCNRProcess::finishRun(const an::ui::processes::GeometryRunOutcome& outcome)
+an::ui::PreviewScaling SCNRProcess::previewScaling() const
 {
-    m_ExecutionInProgress = false;
-    if (outcome.published)
+    // Each pixel's colour is suppressed alone, so an interactive frame may run over a reduction of the target.
+    return an::ui::PreviewScaling::Decimated;
+}
+
+an::Status SCNRProcess::executeTypedProcessImpl(const an::ui::ProcessSource& source,
+                                                an::ui::ProcessDestination& destination, const an::ui::ProcessRun&,
+                                                const SCNRSettings& params, an::ui::ExecutionScope& scope)
+{
+    // The framework weighs the result by the view's mask, so the suppression is handed none.
+    an::Result<an::consumer::ImageAsset> suppressed =
+        an::ui::processes::suppressGreen(scope, source, params.suppression, an::ui::processes::ViewMaskSnapshot{});
+    if (!suppressed.hasValue())
     {
-        LOG_INFO("Process '{}' executed successfully on '{}'", getProcessName(),
-                 m_image_view_control != nullptr ? m_image_view_control->getUniqueName() : std::string());
+        return suppressed.status();
     }
-    // The window stays open for another run unless it was asked to close.
-    if (m_ProcessCloseRequested)
-    {
-        close();
-        return;
-    }
-    m_ui.buttonBox->button(QDialogButtonBox::Apply)->setEnabled(true);
-    m_ui.buttonBox->button(QDialogButtonBox::Close)->setEnabled(true);
+    return destination.replace(std::move(*suppressed));
 }
 
 bool SCNRProcess::isViewControlSupported(const ImageViewControl* ctrl)
 {
     return an::ui::processes::showsRgbImage(ctrl);
-}
-
-void SCNRProcess::on_dialog_box_button_clicked(QAbstractButton* button)
-{
-    QDialogButtonBox* buttonBox = qobject_cast<QDialogButtonBox*>(sender());
-    if (!buttonBox)
-        return;
-
-    QDialogButtonBox::StandardButton sb = buttonBox->standardButton(button);
-
-    if (sb == QDialogButtonBox::Apply)
-    {
-        executeSCNR();
-    }
-    else if (sb == QDialogButtonBox::Close)
-    {
-        this->close();
-    }
 }

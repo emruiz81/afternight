@@ -46,6 +46,22 @@ protected:
     }
 };
 
+/// A previewed window whose body asks for its run's stop before the process's own body runs.
+template <typename WindowT, typename ParamsT> class StoppingBody final : public WindowT
+{
+public:
+    using WindowT::WindowT;
+
+protected:
+    an::Status executeTypedProcessImpl(const an::ui::ProcessSource& source, an::ui::ProcessDestination& destination,
+                                       const an::ui::ProcessRun& run, const ParamsT& params,
+                                       an::ui::ExecutionScope& scope) override
+    {
+        scope.requestStop();
+        return WindowT::executeTypedProcessImpl(source, destination, run, params, scope);
+    }
+};
+
 /// A window opened over a target as the entry point opens it, kept by the case.
 template <typename WindowT> [[nodiscard]] WindowHandle openOver(ImageViewControl* target)
 {
@@ -178,12 +194,13 @@ void configureScnr(QWidget& window, std::string_view mode)
                               .scene = "scene-rgb-float32",
                               .exclusive = false,
                               .needsReference = true,
-                              .apply = QDialogButtonBox::Ok,
-                              .closesWhenShown = true,
-                              .errorTitle = "Error running linear match",
-                              .errorLead = "An error occurred when executing the linear match process",
+                              .apply = QDialogButtonBox::Apply,
+                              .closesWhenShown = false,
+                              .surface = an::ui::ProcessSurface::PreviewPage,
+                              .errorTitle = "Error executing the process",
+                              .errorLead = "An error occurred when running the process",
                               .open = openOver<LinearMatchProcess>,
-                              .openStopping = openOver<Stopping<LinearMatchProcess>>,
+                              .openStopping = openOver<StoppingBody<LinearMatchProcess, LinearMatchSettings>>,
                               .configure = configureLinearMatch,
                               .chooseReference = [](QWidget& window, const QString& view) {
                                   setComboText(window, "referenceImageSelector", view);
@@ -198,10 +215,11 @@ void configureScnr(QWidget& window, std::string_view mode)
                               .exclusive = false,
                               .apply = QDialogButtonBox::Apply,
                               .closesWhenShown = false,
-                              .errorTitle = "Error running SCNR",
-                              .errorLead = "An error occurred when executing the SCNR process",
+                              .surface = an::ui::ProcessSurface::PreviewPage,
+                              .errorTitle = "Error executing the process",
+                              .errorLead = "An error occurred when running the process",
                               .open = openOver<SCNRProcess>,
-                              .openStopping = openOver<Stopping<SCNRProcess>>,
+                              .openStopping = openOver<StoppingBody<SCNRProcess, SCNRSettings>>,
                               .configure = configureScnr,
                               .chooseReference = {}});
     return table;

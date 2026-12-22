@@ -170,7 +170,7 @@ TEST(RangeSelectionProgrammaticUiTest, ConstructorDefaultsMatchContract)
     expectButtonSet(ui.buttonBox, {QDialogButtonBox::Ok, QDialogButtonBox::Cancel, QDialogButtonBox::Reset});
 }
 
-// The Linear Match dialog opens at a fixed size rejecting above 0.92, with Ok and Close.
+// The Linear Match window opens rejecting above 0.92, the preview on, with Apply, Close and Reset.
 TEST(LinearMatchProgrammaticUiTest, ConstructorDefaultsMatchContract)
 {
     QWidget host;
@@ -180,13 +180,15 @@ TEST(LinearMatchProgrammaticUiTest, ConstructorDefaultsMatchContract)
     ASSERT_NE(ui.rejectLowValue, nullptr);
     ASSERT_NE(ui.rejectHighValue, nullptr);
     ASSERT_NE(ui.targetImageSelector, nullptr);
+    ASSERT_NE(ui.preview, nullptr);
+    ASSERT_NE(ui.previewLayout, nullptr);
 
-    EXPECT_EQ(host.minimumSize(), QSize(460, 280));
-    EXPECT_EQ(host.maximumSize(), QSize(460, 280));
     EXPECT_EQ(host.windowTitle(), QStringLiteral("Linear Match"));
+    EXPECT_DOUBLE_EQ(ui.rejectLowValue->value(), 0.0);
     EXPECT_DOUBLE_EQ(ui.rejectHighValue->value(), 0.92);
     EXPECT_EQ(ui.rejectHighSlider->value(), 920);
-    expectButtonSet(ui.buttonBox, {QDialogButtonBox::Ok, QDialogButtonBox::Close});
+    EXPECT_TRUE(ui.preview->isChecked());
+    expectButtonSet(ui.buttonBox, {QDialogButtonBox::Apply, QDialogButtonBox::Close, QDialogButtonBox::Reset});
 }
 
 // The Cosmetic Correction dialog opens with hot and cold pixels thresholded at 0.5 at full amount, the preview on, and

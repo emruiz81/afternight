@@ -379,11 +379,12 @@ processes and the stretching processes, every one in the wide column, since the 
 under their controls - and Curves Transformation's 350 px curve editor - is wider than the standard one; the
 spatial and noise processes and the mask, star and background processes, each in the column its widest row needs; and
 the combinations launched on an image (Image Blend, Image Compare, LRGB and NBRGB Combination, NB Color Mapper), every
-one in the wide column for its histogram's 380 px chart and toolbar row. Every process with a preview that is launched
+one in the wide column for its histogram's 380 px chart and toolbar row; SCNR and Linear Match, which preview their
+result, in the wide column for their amount's and limits' rows. Every process with a preview that is launched
 on an image is a page (`ProcessSurfaces.EveryPreviewProcessWithATargetIsAPage` reads the census record for it). The
 processes with no preview launched on an image are mirror pages (`ProcessSurface::MirrorPage`): the geometry and
 filter-array processes (Crop, Rotate, Resize, Integer Resample and CFA Integer Resample, Debayer, Split CFA, Extract
-Sequence), the colour tools (Color Calibration, Background Neutralization, Linear Match, SCNR), the photometric and
+Sequence), the colour tools (Color Calibration, Background Neutralization), the photometric and
 spectrophotometric calibrations, Pixel Math, the external tools (StarNet, its star mask, DeepSNR) and the two star
 profilers. The processes launched on no image, which choose every image they read in their controls, are preview pages
 with no single target: Channel Composition, Merge CFA, Starmask Recombination and the Narrowband Palette
@@ -444,9 +445,7 @@ process already is:
   its name on a row of its own, the preview's mode a labelled row of the target's form - and takes its global settings
   out of the scroll area of their own the window gives them, with the 480 px least width that area's content was given
   for the window's wider pane, and gives its controls the side margins a controls pane has, which its window's panes do
-  without, before the generic arrangement runs. Linear Match lets its reject sliders take what their rows leave them:
-  the 150 px its window states for them, beside its 110 px labels and 80 px fields, left its rows 2 px from the
-  column's sides. NB Color Mapper scrolls all its controls in a scroll
+  without, before the generic arrangement runs. NB Color Mapper scrolls all its controls in a scroll
   area of their own beside its preview; its override takes them out of it, so the body scrolls them and its seven
   groups are the page's sections, and disables them during a run where they now are. A scroll area hides how wide its
   content is, which is why the census measured the mapper narrower than it is: as arranged its controls take 508 px.
@@ -467,8 +466,8 @@ process already is:
   so a rectangle drawn on the page is the rectangle of the image a window would read. A closed task's view lets the
   image go. A process whose controls do not fit its column as the window lays them out arranges them before the page is
   made, on the page only: the resamplers put the downsample mode under the factor, Resize puts its new size under its
-  current size, Crop lays its New Selection button across the readouts' whole width, SCNR's amount slider keeps the width
-  it prefers and not the 160 px its window gives it as a least, Multiscale Linear Transform puts Reset Biases under the
+  current size, Crop lays its New Selection button across the readouts' whole width, Multiscale Linear Transform puts
+  Reset Biases under the
   other two layer buttons (each of the four is a few pixels wider than the column in a font wider than Segoe UI, which
   `PageLayout.*FitsItsColumn` measures wherever the platform measures text), the photometric calibration lays its
   background check box across its form (`wrapRowUnder`, `spanFormRow` in `processes/ProcessCommonUtils.h`), the star
@@ -1479,9 +1478,16 @@ every behavior dimension of each.
 
 ### Colour calibration tools (`processes/ColorToolsSupport.h`)
 
-Background neutralization, colour calibration, linear match and SCNR are own-thread windows that turn their dialog,
-the references it names and the view's mask into values on the GUI thread when Apply is pressed (`settings()`,
-`ToolReference`, `viewMaskOf`) and run through `runInPlace`. `ColorToolsSupport.h` holds the rest, every sample a
+Background neutralization and colour calibration are own-thread windows that turn their dialog, the references it
+names and the view's mask into values on the GUI thread when Apply is pressed (`settings()`, `ToolReference`,
+`viewMaskOf`) and run through `runInPlace`. SCNR and linear match are `TypedProcessControl`s that preview their result:
+their parameters are those settings, a body suppresses or matches the run's source, and the framework weighs the result
+by the view's mask and records the step, so the two stay open after an Apply as every previewed process does. The
+linear match names its reference among the images a run reads (`typedImagesRead`), leased before the run is admitted,
+and a run over a view of the target - a preview area, or what an interactive frame runs over - is matched by the
+match of the whole target (`measureLinearMatch` over the target's own lease, `applyLinearMatch` over the view), so the
+preview shows what the Apply writes there; with no reference chosen its parameters are the process's identity and the
+preview shows the target. A failure is said in the framework's words, as for every previewed process. `ColorToolsSupport.h` holds the rest, every sample a
 fraction of full scale in a Float32 working copy, Float64 for Float64 and the 32-bit integers. A reference is the asset
 a view showed, read under a lease of the run's own (`ReferenceRead`), or the image the run changes - for a sequence,
 the frame its view shows - and is measured once per run (`MeasuredOnce`). The measurements are the engine's
@@ -1492,8 +1498,9 @@ strongest channel, or a manual white about the background (`measureColorCalibrat
 the normalization domain's scaling match, paired over the shared positions when the images are one size and each on
 its own when not (`measureLinearMatch`); a measurement that keeps nothing is refused by name. The applies are
 `applyColorCalibration` held to the unit interval (`applyChannelGains`), `reduceImageChromaticNoise` (`suppressGreen`)
-and `applyGlobalNormalization` unclamped (`matchLinearly`), brought back to the image's representation and weighed by
-the view's mask (`weighByViewMask`) for every tool but the linear match; a result keeps its source's metadata with a
+and `applyGlobalNormalization` unclamped (`matchLinearly`, `applyLinearMatch`), brought back to the image's
+representation and weighed by the view's mask - by `weighByViewMask` for the two windows, by the framework's blend for
+the two previewed tools; a result keeps its source's metadata with a
 lineage entry, and SCNR's is recorded nonlinear under `scnr`. The neutralization, the colour calibration and the linear
 match keep the image's meaning and state no colour calibration, because the spectrophotometric readiness refuses an
 image that states one; the colour calibration's background is the median of the reference the person chose as sky,

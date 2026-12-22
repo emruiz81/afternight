@@ -93,6 +93,7 @@
 #include <QMenu>
 #include <QMenuBar>
 #include <QPixmap>
+#include <QPlainTextEdit>
 #include <QPointer>
 #include <QRegularExpression>
 #include <QScrollArea>
@@ -134,7 +135,6 @@ constexpr std::string_view kImageCompare = "multi_image_stacking.actionImage_Com
 constexpr std::string_view kLrgbCombination = "color.actionLRGB_Combination";
 constexpr std::string_view kNbrgbCombination = "color.actionNBRGB_Combination";
 constexpr std::string_view kNbColorMapper = "color.actionNBColorMapper";
-constexpr std::string_view kScnr = "color.actionSCNR";
 constexpr std::string_view kPixelMath = "transforms.actionPixel_Math_2";
 constexpr std::string_view kBrightnessContrast = "tone_brightness.actionAdjustBrightness_Contrast";
 
@@ -1886,8 +1886,12 @@ TEST_F(MirrorPage, ApplyBlocksTheTargetAndShowsTheResult)
 {
     ImageViewControl* const view = openColourView(QStringLiteral("mirror-apply"));
     ASSERT_NE(view, nullptr);
-    auto* const process = dynamic_cast<ImageProcessControl*>(launch(kScnr));
+    auto* const process = dynamic_cast<PixelMathProcess*>(launch(kPixelMath));
     ASSERT_NE(process, nullptr);
+    // Pixel Math opens with no expression; one that halves the target makes a result to show.
+    auto* const expression = process->findChild<QPlainTextEdit*>(QStringLiteral("rgbkTextEdit"));
+    ASSERT_NE(expression, nullptr);
+    expression->setPlainText(QStringLiteral("$T * 0.5"));
     ASSERT_TRUE(process->isPresentedAsPage());
     an::ui::observatory::TaskPage* const page = pageOf(process);
     ASSERT_NE(page, nullptr);
@@ -1919,7 +1923,7 @@ TEST_F(MirrorPage, ApplyBlocksTheTargetAndShowsTheResult)
     ASSERT_TRUE(an::tests::app::processEventsUntil([&]() { return mirror->isWorkIdle(); }));
     EXPECT_EQ(mirror->document().asset(), view->document().asset()) << "the page shows the result";
     EXPECT_EQ(noticeOf(*view), nullptr) << "the notice went with the lock";
-    EXPECT_TRUE(process->isPresentedAsPage()) << "SCNR stays open on its page";
+    EXPECT_TRUE(process->isPresentedAsPage()) << "Pixel Math stays open on its page";
 }
 
 namespace

@@ -388,6 +388,18 @@ measureLinearMatch(const an::ui::ExecutionScope& scope, const an::ui::ProcessSou
 matchLinearly(const an::ui::ExecutionScope& scope, const an::ui::ProcessSource& source,
               const an::ui::ProcessSource& reference, const FractionRange& range);
 
+/// Applies a match measured elsewhere - over the whole image a run reads a view of - to an image, as `matchLinearly`
+/// applies its own: over every valid sample as a fraction of full scale, unclamped, brought back to the image's
+/// representation.
+///
+/// @param scope the run's admitted execution.
+/// @param source what the run changes.
+/// @param normalization the match, measured by `measureLinearMatch`.
+/// @return the result, a new asset of the run's session; or what the working copy, the apply or the adoption refused.
+[[nodiscard]] AFTERNIGHTPROCESSES_API an::Result<an::consumer::ImageAsset>
+applyLinearMatch(const an::ui::ExecutionScope& scope, const an::ui::ProcessSource& source,
+                 const an::FrameNormalization& normalization);
+
 /// Weighs a run's result by a view's mask: the framework's blend, the result where the mask is full and the source
 /// where it is empty, inverted when the snapshot says so.
 ///

@@ -407,7 +407,7 @@ TEST_P(ColorToolsWindowTest, ARunReadsTheDialogAsItWasWhenApplyWasPressed)
 }
 
 // apply-mask: the view's mask weighs the result - the source where the mask is empty, the result where it is full -
-// and an inverted mask the other way round; the linear match applies no mask.
+// and an inverted mask the other way round.
 TEST_P(ColorToolsWindowTest, TheViewsMaskWeighsTheResult)
 {
     const ColorTool& under = tool();
@@ -434,30 +434,21 @@ TEST_P(ColorToolsWindowTest, TheViewsMaskWeighsTheResult)
         ASSERT_TRUE(applyAndSettle(context(), *window, under));
         const std::optional<fixtures::FixtureSamples> made = documentSamples(targets.view()->document());
         ASSERT_TRUE(made.has_value());
-        if (std::string_view(under.name) == "LinearMatch")
+        double largest = 0.0;
+        for (std::uint32_t c = 0u; c < made->channelCount(); ++c)
         {
-            EXPECT_EQ(made->digest(), plain->digest()) << "the mask changed what the linear match made";
-        }
-        else
-        {
-            double largest = 0.0;
-            for (std::uint32_t c = 0u; c < made->channelCount(); ++c)
+            for (std::uint32_t y = 0u; y < made->height(); ++y)
             {
-                for (std::uint32_t y = 0u; y < made->height(); ++y)
+                for (std::uint32_t x = 0u; x < made->width(); ++x)
                 {
-                    for (std::uint32_t x = 0u; x < made->width(); ++x)
-                    {
-                        const double weight =
-                            static_cast<double>(static_cast<float>(x) / static_cast<float>(width - 1u));
-                        const double w = inverted ? 1.0 - weight : weight;
-                        const double expected =
-                            fractionOf(*source, x, y, c) * (1.0 - w) + fractionOf(*plain, x, y, c) * w;
-                        largest = (std::max)(largest, std::fabs(fractionOf(*made, x, y, c) - expected));
-                    }
+                    const double weight = static_cast<double>(static_cast<float>(x) / static_cast<float>(width - 1u));
+                    const double w = inverted ? 1.0 - weight : weight;
+                    const double expected = fractionOf(*source, x, y, c) * (1.0 - w) + fractionOf(*plain, x, y, c) * w;
+                    largest = (std::max)(largest, std::fabs(fractionOf(*made, x, y, c) - expected));
                 }
             }
-            EXPECT_LE(largest, 1.0e-6) << "the result is not the source and the plain result weighed by the mask";
         }
+        EXPECT_LE(largest, 1.0e-6) << "the result is not the source and the plain result weighed by the mask";
         window.reset();
         targets.view()->removeCurrentMask();
         dropTargets(context(), targets);
@@ -657,7 +648,7 @@ TEST_P(ColorToolsWindowTest, EveryFrameOfASequenceIsWhatTheStillImageOfItBecomes
 }
 
 // history: an Apply is one history step under the process's name, which undo takes back to the image as it was; the
-// window closes once its result is shown, but for SCNR, which stays open for another run.
+// window closes once its result is shown, but for SCNR and Linear Match, which stay open for another run.
 TEST_P(ColorToolsWindowTest, AnApplyIsOneHistoryStepAndTheWindowClosesOrStays)
 {
     const ColorTool& under = tool();

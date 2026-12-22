@@ -81,8 +81,7 @@ void fitsItsColumn(std::string_view name)
     ASSERT_NE(target, nullptr);
     context->addViewControl(target.get());
     context->setActiveImageViewControl(target.get());
-    const bool measured =
-        shared::expectPageFitsItsColumn(tool->descriptorId, *target, *context, an::ui::ProcessSurface::MirrorPage);
+    const bool measured = shared::expectPageFitsItsColumn(tool->descriptorId, *target, *context, tool->surface);
     context->removeViewControl(target.get(), false);
     if (reference != nullptr)
     {

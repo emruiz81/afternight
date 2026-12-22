@@ -16,6 +16,11 @@
 #include "processes/LinearMatchProcess.h"
 #include "processes/SCNRProcess.h"
 
+#include "controls/ImageRTPreviewControl.h"
+#include "controls/ProcessPreviewLayout.h"
+#include "widgets/ImageViewWidget.h"
+
+#include <QCheckBox>
 #include <QPushButton>
 #include <QSlider>
 
@@ -679,6 +684,100 @@ TEST_F(ColorToolsCase, ALinearMatchWhoseLimitsKeepNothingIsRefused)
 
 // SCNR offers the amount only to the two mask methods, which mix green back by it, and its window stays open for
 // another run, each a history step.
+// preview-region: SCNR and Linear Match preview their result, and a preview area shows over the area what the Apply
+// writes there - the linear match measured over the whole image and its reference, never over the area - and the image
+// as it was around it.
+TEST_F(ColorToolsCase, APreviewAreaShowsTheApplyOfThatAreaOverTheImage)
+{
+    // Larger than the area a preview starts with on both axes, so the area is part of the image.
+    constexpr std::uint32_t kWidth = an::ui::kProcessDefaultPreviewAreaEdge + 120;
+    constexpr std::uint32_t kHeight = an::ui::kProcessDefaultPreviewAreaEdge + 40;
+    const auto scene = [](std::uint32_t x, std::uint32_t y, std::uint32_t c) {
+        return 0.05f + 0.3f * static_cast<float>(x) / kWidth + 0.2f * static_cast<float>(y) / kHeight +
+               (c == 1u ? 0.15f : 0.02f * static_cast<float>(c)) + 0.01f * static_cast<float>((x * 7u + y * 3u) % 11u);
+    };
+    const auto brighter = [&scene](std::uint32_t x, std::uint32_t y, std::uint32_t c) {
+        return 0.04f + 1.3f * scene(x, y, c);
+    };
+    for (const std::string_view name : {std::string_view("Scnr"), std::string_view("LinearMatch")})
+    {
+        SCOPED_TRACE(std::string(name));
+        const ColorTool& under = tool(name);
+        ViewHandle reference = under.needsReference
+                                   ? viewOf(an::tests::viewer::makeAsset<float>(
+                                                session(), kWidth, kHeight, an::tests::viewer::Channels::Rgb, brighter),
+                                            kReferenceView)
+                                   : ViewHandle();
+        ViewHandle target = viewOf(
+            an::tests::viewer::makeAsset<float>(session(), kWidth, kHeight, an::tests::viewer::Channels::Rgb, scene),
+            "target");
+        WindowHandle window = under.open(target.get());
+        if (under.needsReference)
+        {
+            under.chooseReference(*window, QString::fromLatin1(kReferenceView));
+        }
+        auto* previewing = dynamic_cast<ImageRTPreviewControl*>(window.get());
+        ASSERT_NE(previewing, nullptr) << "the window previews its result";
+        auto* preview = window->findChild<QCheckBox*>(QStringLiteral("preview"));
+        ASSERT_NE(preview, nullptr);
+        preview->setChecked(true);
+        ASSERT_TRUE(pumpUntil([previewing]() { return previewing->runTelemetry().previewsCommitted >= 1u; }));
+        ASSERT_NE(previewing->previewView(), nullptr);
+        QCheckBox* areaBox = previewing->previewView()->getRTPreviewAreaCheckBox();
+        ASSERT_NE(areaBox, nullptr) << "the preview offers an area";
+        const std::uint64_t committed = previewing->runTelemetry().previewsCommitted;
+        areaBox->setChecked(true);
+        ASSERT_TRUE(
+            pumpUntil([previewing, committed]() { return previewing->runTelemetry().previewsCommitted > committed; }));
+        ASSERT_TRUE(settleWindow(context(), *window));
+        const QRect area = previewing->previewArea();
+        ASSERT_FALSE(area.isEmpty());
+        ASSERT_LT(area.width(), static_cast<int>(kWidth));
+        ASSERT_LT(area.height(), static_cast<int>(kHeight));
+        const std::optional<fixtures::FixtureSamples> shown = documentSamples(previewing->previewView()->document());
+        const std::optional<fixtures::FixtureSamples> source = documentSamples(target->document());
+        ASSERT_TRUE(shown.has_value() && source.has_value());
+        window.reset();
+
+        ViewHandle copy = viewOf(
+            an::tests::viewer::makeAsset<float>(session(), kWidth, kHeight, an::tests::viewer::Channels::Rgb, scene),
+            "copy");
+        WindowHandle applying = under.open(copy.get());
+        if (under.needsReference)
+        {
+            under.chooseReference(*applying, QString::fromLatin1(kReferenceView));
+        }
+        ASSERT_TRUE(applyAndSettle(context(), *applying, under));
+        const std::optional<fixtures::FixtureSamples> applied = documentSamples(copy->document());
+        ASSERT_TRUE(applied.has_value());
+        ASSERT_EQ(shown->channelCount(), applied->channelCount());
+        double insideLargest = 0.0;
+        double outsideLargest = 0.0;
+        for (std::uint32_t c = 0u; c < shown->channelCount(); ++c)
+        {
+            for (std::uint32_t y = 0u; y < kHeight; ++y)
+            {
+                for (std::uint32_t x = 0u; x < kWidth; ++x)
+                {
+                    const bool inside = area.contains(static_cast<int>(x), static_cast<int>(y));
+                    const double expected = inside ? applied->value(x, y, c) : source->value(x, y, c);
+                    double& largest = inside ? insideLargest : outsideLargest;
+                    largest = (std::max)(largest, std::abs(shown->value(x, y, c) - expected));
+                }
+            }
+        }
+        EXPECT_LE(insideLargest, 1.0e-6) << "inside the area the preview is what the Apply makes of it";
+        EXPECT_EQ(outsideLargest, 0.0) << "around the area the preview is the image";
+        applying.reset();
+        dropView(context(), copy);
+        dropView(context(), target);
+        if (reference != nullptr)
+        {
+            dropView(context(), reference);
+        }
+    }
+}
+
 TEST_F(ColorToolsCase, ScnrOffersTheAmountToTheMaskMethodsAndStaysOpen)
 {
     const ColorTool& scnr = tool("Scnr");

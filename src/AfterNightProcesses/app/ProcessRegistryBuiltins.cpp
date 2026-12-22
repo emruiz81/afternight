@@ -201,6 +201,9 @@ constexpr PageSurface kPageSurfaces[] = {
     {"actionColorize", ProcessSurface::PreviewPage, ProcessColumnWidth::Wide},
     {"actionExposure", ProcessSurface::PreviewPage, ProcessColumnWidth::Wide},
     {"actionGamma_Correction", ProcessSurface::PreviewPage, ProcessColumnWidth::Wide},
+    // SCNR and Linear Match, which preview their result: the rows of the amount and of the limits set their width.
+    {"actionLinear_Match", ProcessSurface::PreviewPage, ProcessColumnWidth::Wide},
+    {"actionSCNR", ProcessSurface::PreviewPage, ProcessColumnWidth::Wide},
     // The stretching processes: Curves Transformation's curve editor is 350 px, the others' toolbar row sets theirs.
     {"actionCurves_Transformation", ProcessSurface::PreviewPage, ProcessColumnWidth::Wide},
     {"actionGeneralized_Hyperbolic_Transformation", ProcessSurface::PreviewPage, ProcessColumnWidth::Wide},
@@ -248,11 +251,9 @@ constexpr PageSurface kPageSurfaces[] = {
     {"actionCrop", ProcessSurface::MirrorPage, ProcessColumnWidth::Standard},
     {"actionDebayer", ProcessSurface::MirrorPage, ProcessColumnWidth::Standard},
     {"actionExtract_Sequence", ProcessSurface::MirrorPage, ProcessColumnWidth::Standard},
-    {"actionLinear_Match", ProcessSurface::MirrorPage, ProcessColumnWidth::Standard},
     {"actionPhotometric_Color_Calibration", ProcessSurface::MirrorPage, ProcessColumnWidth::Standard},
     {"actionResize", ProcessSurface::MirrorPage, ProcessColumnWidth::Standard},
     {"actionRotate", ProcessSurface::MirrorPage, ProcessColumnWidth::Standard},
-    {"actionSCNR", ProcessSurface::MirrorPage, ProcessColumnWidth::Standard},
     {"actionSpectrophotometric_Color_Calibration", ProcessSurface::MirrorPage, ProcessColumnWidth::Standard},
     {"actionSplit_CFA", ProcessSurface::MirrorPage, ProcessColumnWidth::Standard},
     {"actionCFA_Integer_Resample", ProcessSurface::MirrorPage, ProcessColumnWidth::Wide},

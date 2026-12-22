@@ -8,7 +8,7 @@ summary: >-
 data_in: either
 data_out: nonlinear
 destructive: true
-preview: none
+preview: real-time
 sequences: true
 masks: post-blend
 external: none
@@ -33,8 +33,7 @@ under a ceiling taken from its red and blue. Two others scale green by a factor 
 **Apply** replaces the image, or every frame of a [sequence](../../reference/glossary.md#sequence), adds one step to
 its [history](../../reference/glossary.md#history) and leaves the [task](../../reference/glossary.md#task) open. The size, the
 [pixel type](../../reference/glossary.md#pixel-type) and the header are kept, and the result is recorded as a
-[nonlinear image](../../reference/glossary.md#nonlinear-image). The task has no preview: its canvas shows the image
-itself.
+[nonlinear image](../../reference/glossary.md#nonlinear-image). The canvas previews the result before you apply it.
 
 ```figure
 image: ../../assets/images/processes/color-calibration/scnr.webp
@@ -52,13 +51,13 @@ caption: >-
   Spectrophotometric Color Calibration. SCNR records its result nonlinear, and the last two refuse such an image.
 - Decide whether the green is unwanted. Oxygen emission, reflection nebulae and some stars are green, and
   **Maximum Mask** and **Additive Mask** reduce green even where it is not the strongest channel.
-- **Apply** replaces the image, with no preview and no **Reset**. A second Apply suppresses again on top of the first,
-  so undo in the history before you try other settings.
+- **Apply** replaces the image. A second Apply suppresses again on top of the first, so try settings on the preview,
+  and undo in the history to return.
 - **Preserve Lightness** reads the image as linear only when the image is described as linear RGB. A
   [FITS](../../reference/glossary.md#fits) file states no color space and is read as sRGB-encoded, which suits an
   image after its [stretch](../../reference/glossary.md#stretch).
-- A [mask](../../reference/glossary.md#mask) on the view blends the result with the original, and is read when you
-  press **Apply**.
+- A [mask](../../reference/glossary.md#mask) on the view blends the result with the original, in the preview and in
+  Apply.
 - On a sequence, every frame is processed with the same settings.
 
 ## Steps
@@ -66,7 +65,7 @@ caption: >-
 1. **Open the task.** Make the RGB image the [active image](../../reference/glossary.md#active-image) and choose
    **Process > Color Calibration > SCNR Filter**, or find it in the
    [command palette](../../interface/command-palette.md) with ++ctrl+k++. The task opens as a page: the canvas at
-   the left shows the image itself, the column at the right holds its controls.
+   the left shows the preview, the column at the right holds its controls.
 2. **Choose how much green goes.** Leave **Protection Type** at **Average Neutral** to hold green at the mean of red
    and blue. Choose **Maximum Neutral** to touch only green that rises above both.
 3. **Or grade it.** Choose **Maximum Mask** or **Additive Mask**, and set **Amount** below 1 to remove part of the
@@ -92,8 +91,8 @@ controls:
     effect: Chooses how green is held down. **Average Neutral** holds it at the mean of red and blue, and removes the most. **Maximum Neutral** holds it at the larger of red and blue, and touches only green that rises above both. **Maximum Mask** and **Additive Mask** scale green by a mask taken from red and blue, as much as **Amount** asks.
     enabled: A mask method enables **Amount**, and a neutral method disables it.
     tradeoff: The neutral methods are full-strength ceilings. The mask methods reduce green everywhere, also where it is not the strongest channel. **Additive Mask** keeps at least as much green as **Maximum Mask** at the same pixel and Amount.
-    scope: Apply, on green, and on all three channels with **Preserve Lightness**.
-    persistence: Until the task closes. A finished Apply keeps it. The history records it.
+    scope: The preview and Apply, on green, and on all three channels with **Preserve Lightness**.
+    persistence: Until the task closes. **Reset** and a finished Apply return it to **Average Neutral**. The history records it.
   - name: Amount
     kind: spinbox
     default: "1.00"
@@ -102,8 +101,8 @@ controls:
     range: The slider spans the range in a thousand steps.
     enabled: With **Maximum Mask** or **Additive Mask**. The neutral methods do not read it, and it keeps its value while they are chosen.
     tradeoff: High values can take the color out of real green structure, most in the dark areas.
-    scope: Apply, on green.
-    persistence: Until the task closes. The history does not record it.
+    scope: The preview and Apply, on green.
+    persistence: Until the task closes. **Reset** and a finished Apply return it to 1.00. The history records it with the mask methods.
   - name: Target Image
     kind: combo
     default: The active image
@@ -117,22 +116,32 @@ controls:
     effect: On, each pixel keeps the lightness it had and takes its color from the suppressed pixel, so red and blue move too. Off, only green changes.
     range: The lightness is CIE L*, with sRGB primaries and a D65 white. The image is read as linear RGB when it is described so, and as sRGB-encoded otherwise.
     tradeoff: It costs three color conversions a pixel. A rebuilt color outside 0 to 1 is held there, and then its lightness is not kept exactly.
-    scope: Apply, on all three channels while it is on.
-    persistence: Until the task closes. The history records it.
+    scope: The preview and Apply, on all three channels while it is on.
+    persistence: Until the task closes. **Reset** and a finished Apply tick it again. The history records it.
+  - name: Preview
+    kind: check
+    default: "On"
+    effect: Shows the image with its green held down in the canvas, with the mask blended in.
+    scope: The canvas only. While you drag the slider it is computed on the image reduced to the canvas's size, and on the whole image when you stop.
+    persistence: Until the task closes. **Reset** leaves it.
   - name: Close
     kind: button
     default: ""
     effect: Closes the task without applying, as ++esc++ does.
     enabled: Disabled while a run works. The task cannot be closed until the run has ended.
+  - name: Reset
+    kind: button
+    default: ""
+    effect: Returns **Protection Type** to **Average Neutral**, **Amount** to 1.00 and ticks **Preserve Lightness**.
   - name: Apply
     kind: button
     default: ""
-    effect: Suppresses green over the whole image, or every frame of the sequence, with the values as they are when you press it. The task stays open for another run.
+    effect: Suppresses green over the whole image, or every frame of the sequence, with the values as they are when you press it, and then returns them to their defaults. The task stays open for another run.
     enabled: At once. While the run works, the controls and **Close** are disabled, the run's row in the column says how far it has come, and **Cancel** stands in the place of Apply.
     tradeoff: The run holds two floating-point working copies of the image beside the result. A sequence needs the disk space of a second copy.
     scope: Every pixel, through the mask on the view. Every frame of a sequence, whatever frames its player has selected, debayered first, by the method the sequence states, when the view debayers them.
     persistence: "The image and its history keep the result, as the step **SCNR** with the text `Protection Method Average Neutral, preserve lightness true`, or `false` with **Preserve Lightness** off. With **Maximum Mask** or **Additive Mask** it names the amount too, as `Protection Method Maximum Mask, amount 0.8, preserve lightness true`. The mask is not recorded."
-    note: "A failed run leaves the image and its history as they were, shows \"Error running SCNR: An error occurred when executing the SCNR process:\" and the reason in the column's message strip, and writes them to the log. While another run holds a sequence, the busy message comes under the title SCNR and nothing starts. When the history cannot keep the image, it says so once in a message titled \"Image History\"."
+    note: "A failed run leaves the image and its history as they were, shows \"Error executing the process: An error occurred when running the process:\" and the reason in the column's message strip, and writes them to the log. When the history cannot keep the image, it says so once in a message titled \"Image History\"."
 ```
 
 ```controls
@@ -153,8 +162,8 @@ controls:
 
 ## How it works
 
-1. **Apply** reads the method, **Amount**, **Preserve Lightness** and the view's mask. A change made afterwards does
-   not reach the run.
+1. A preview or **Apply** reads the method, **Amount**, **Preserve Lightness** and the view's mask. A change made
+   afterwards does not reach the run.
 2. Each sample is read as a [fraction of full scale](../../reference/glossary.md#fraction-of-full-scale), in single
    precision, or double for a 64-bit floating-point or 32-bit integer image.
 3. For each pixel, green is held down by the method. With **Preserve Lightness**, the pixel is rebuilt from its
@@ -273,14 +282,15 @@ Red and blue changed too, or Amount at 0 still changes something
 :   **Cause.** **Preserve Lightness** rebuilds the pixel from its lightness, and every channel is held between 0 and 1.
 :   **Fix.** Undo the step and untick **Preserve Lightness** to change green alone.
 
-"Error running SCNR"
+"Error executing the process"
 :   **Cause.** The run was refused for the reason the message gives: memory, a mask of another size, or a frame that
     is not RGB.
 :   **Fix.** Free memory, give the mask the image's size, or check the sequence's frames, and apply again.
 
-The history does not tell how strong the step was
-:   **Cause.** The history records the method and **Preserve Lightness**, not **Amount** or the mask.
-:   **Fix.** Note **Amount** and the mask before you apply.
+The history does not tell what the mask was
+:   **Cause.** The history records the method, **Amount** with the mask methods and **Preserve Lightness**, not the
+    mask.
+:   **Fix.** Note the mask before you apply.
 
 ## Related
 

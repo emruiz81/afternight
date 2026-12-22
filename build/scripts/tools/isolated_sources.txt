@@ -4795,6 +4795,7 @@ sources Test_ProcessesColorTools
     header   src/AfterNightControls/controls/ImageViewThemeColors.h
     header   src/AfterNightControls/controls/ProcessCompanions.h
     header   src/AfterNightControls/controls/ProcessExecution.h
+    header   src/AfterNightControls/controls/ProcessPreviewLayout.h
     header   src/AfterNightControls/controls/ProgressDialogControl.h
     header   src/AfterNightControls/controls/ProgressDialogControlUiBuilder.h
     header   src/AfterNightControls/controls/QSliderSpinBox.h

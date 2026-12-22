@@ -537,21 +537,28 @@ TEST(ProcessWindowLayoutTest, NeutralizationLinearMatchAndScnrUseTokenSpacing)
     EXPECT_EQ(backgroundHost.layout()->contentsMargins().left(), t.spacing.lg);
     EXPECT_EQ(backgroundUi.horizontalLayout_4->spacing(), t.spacing.md);
 
+    // The linear match and SCNR are preview windows: the row of their controls and preview, and the form of their
+    // controls, in the tokens' steps.
     QWidget linearHost;
     const auto linearUi = an::ui::processes::buildLinearMatchProcessUi(&linearHost);
-    ASSERT_NE(linearUi.verticalLayout, nullptr);
-    ASSERT_NE(linearUi.horizontalLayout, nullptr);
-    ASSERT_NE(linearUi.horizontalLayout_2, nullptr);
-    EXPECT_EQ(linearUi.verticalLayout->spacing(), t.spacing.md);
-    EXPECT_EQ(linearUi.horizontalLayout->spacing(), t.spacing.sm);
-    EXPECT_EQ(linearUi.horizontalLayout_2->contentsMargins().top(), t.spacing.lg);
+    ASSERT_NE(linearUi.horizontalLayoutMain, nullptr);
+    EXPECT_EQ(linearUi.horizontalLayoutMain->spacing(), t.spacing.md);
+    EXPECT_EQ(linearUi.horizontalLayoutMain->contentsMargins().left(), t.spacing.md);
+    const auto* linearForm = linearHost.findChild<QFormLayout*>(QStringLiteral("formLayout"));
+    ASSERT_NE(linearForm, nullptr);
+    EXPECT_EQ(linearForm->verticalSpacing(), t.spacing.sm);
+    EXPECT_EQ(linearForm->horizontalSpacing(), t.spacing.md);
 
     QWidget scnrHost;
     const auto scnrUi = an::ui::processes::buildSCNRProcessUi(&scnrHost);
-    ASSERT_NE(scnrHost.layout(), nullptr);
+    ASSERT_NE(scnrUi.horizontalLayoutMain, nullptr);
     ASSERT_NE(scnrUi.amountValue, nullptr);
-    EXPECT_EQ(scnrHost.layout()->spacing(), t.spacing.md);
-    EXPECT_EQ(scnrHost.layout()->contentsMargins().left(), t.spacing.md);
+    EXPECT_EQ(scnrUi.horizontalLayoutMain->spacing(), t.spacing.md);
+    EXPECT_EQ(scnrUi.horizontalLayoutMain->contentsMargins().left(), t.spacing.md);
+    const auto* scnrForm = scnrHost.findChild<QFormLayout*>(QStringLiteral("formLayout"));
+    ASSERT_NE(scnrForm, nullptr);
+    EXPECT_EQ(scnrForm->verticalSpacing(), t.spacing.sm);
+    EXPECT_EQ(scnrForm->horizontalSpacing(), t.spacing.md);
 }
 
 // The channel composition, colour saturation and LRGB windows space their content in the tokens' steps, and the LRGB
