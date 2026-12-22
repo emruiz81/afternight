@@ -115,7 +115,6 @@ public:
     void starmaskRecombination() const;
     void executeStarReduction() const;
     void executeStarMask() const;
-    void executeStarnetStarMask() const;
 
     void executeSCNR() const;
     void executeMedianFilter() const;

@@ -127,7 +127,6 @@ constexpr ProcessBinding kProcessBindings[] = {
     {ids::kSelectMask, kCategoryNonInteractive},
     {ids::kRemoveMask, kCategoryNonInteractive},
     {ids::kStarMask, kCategoryStarObject},
-    {ids::kStarnetStarMask, kCategoryStarObject},
     {ids::kCLAHistogramEqualization, kCategorySharpening},
     {ids::kColorSaturation, kCategoryColor},
     {ids::kColorCalibration2, kCategoryColor},

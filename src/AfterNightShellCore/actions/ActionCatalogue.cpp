@@ -157,7 +157,6 @@ constexpr ActionSpec kSpecs[] = {
     {.id = ids::kExtractYCbCr, .text = "Extract YCbCr", .group = ActionGroup::Image, .iconKey = "cielab"},
     {.id = ids::kMultiscaleLinearTransform, .text = "Multiscale Linear Transform", .group = ActionGroup::Process},
     {.id = ids::kStarMask, .text = "Star Mask", .group = ActionGroup::Process},
-    {.id = ids::kStarnetStarMask, .text = "Starnet++ Star Mask", .group = ActionGroup::Process},
     {.id = ids::kGaussianBlur, .text = "Gaussian Blur", .group = ActionGroup::Process},
     {.id = ids::kHighPass, .text = "High Pass", .group = ActionGroup::Process},
     {.id = ids::kFilters, .text = "Filters", .group = ActionGroup::None},

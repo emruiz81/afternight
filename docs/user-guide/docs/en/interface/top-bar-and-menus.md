@@ -429,7 +429,7 @@ controls:
   - name: Mask Generation
     kind: action
     default: ""
-    effect: "**Mask Drawing**, **Range Selection**, **Star Mask** and **Starnet++ Star Mask**."
+    effect: "**Mask Drawing**, **Range Selection** and **Star Mask**."
     enabled: With an image.
   - name: Morphology
     kind: action

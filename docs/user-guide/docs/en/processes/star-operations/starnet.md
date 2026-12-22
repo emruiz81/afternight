@@ -4,7 +4,7 @@ stage: noise
 menu: Process > Star Processing > Starnet++
 summary: >-
   Removes the stars from an image or a sequence with StarNet2, a separately installed program, and opens the starless
-  image, and the star mask or the star layer you ask for, as new views beside it.
+  image, the star mask, shaped if you ask, and the star layer you ask for, as new views beside it.
 data_in: either
 data_out: nonlinear
 destructive: false
@@ -21,8 +21,9 @@ glance:
     One grayscale or RGB image or sequence of any pixel type, not a raw color-filter mosaic. StarNet2 asks for at
     least 512 by 512 pixels.
   outputs: >-
-    New views beside the target: the starless image, and the star mask, the star layer or both when you ask, in the
-    target's pixel type and recorded as nonlinear. The target and its history are not changed, and no file is kept.
+    New views beside the target: the starless image, and the star mask, the star layer or both when you ask, or the
+    star mask alone, in the target's pixel type and recorded as nonlinear; a shaped mask has one channel. The target
+    and its history are not changed, and no file is kept.
   state: >-
     A stacked master, linear with Pre-Stretch linear image ticked, or stretched with it off. Star Reduction and
     Starmask Recombination need a starless image of the stretched image.
@@ -87,8 +88,9 @@ caption: >-
 4. **Choose the pre-stretch.** Tick **Pre-Stretch linear image** for a linear image, so the program sees a visible
    picture. Leave it off for a stretched image.
 5. **Choose the star output.** Leave **Generate Stars Output** ticked and choose in **Output**: **Subtractive Mask**
-   for stars you will add back, **Unscreen Star Layer** for stars you will screen back. Untick it for the starless
-   image alone.
+   for stars you will add back, **Unscreen Star Layer** for stars you will screen back, **Star Mask Only** for a mask
+   without the starless image. Untick it for the starless image alone. Tick **Shape Star Mask** for a gray mask, and
+   **Binary Mask** to make it black and white between **Lower limit** and **Upper limit**.
 6. **Leave the rest for a first run.** Keep **Highlight protection** ticked, **Upsample x2** off, **Stride** at
    **Standard (256)** and **Weights** empty.
 7. **Run.** Click **OK** in the column's footer. The column's run row follows the program, and **Cancel** in the
@@ -144,11 +146,12 @@ controls:
   - name: Output
     kind: combo
     default: Subtractive Mask
-    options: [Subtractive Mask, Unscreen Star Layer, Both]
+    options: [Subtractive Mask, Unscreen Star Layer, Both, Star Mask Only]
     effect: >-
       **Subtractive Mask** opens `<target> - star mask`, what the program took away: the image less the starless
       image, held between 0 and 1, by equation (5). **Unscreen Star Layer** opens `<target> - stars`, the stars as a
-      layer to screen onto the starless image, by equation (4). **Both** opens the two, the mask first.
+      layer to screen onto the starless image, by equation (4). **Both** opens the two, the mask first. **Star Mask
+      Only** opens the star mask and no starless image.
     range: The program receives `--mask`, `--unscreen` or both.
     enabled: With **Generate Stars Output** ticked, once the line above **Configure** says StarNet2 is ready.
     tradeoff: >-
@@ -204,6 +207,45 @@ controls:
     enabled: Once the line above **Configure** says StarNet2 is ready.
     tradeoff: Choosing a file does not check it.
     persistence: The path stays in **Weights** until the task closes.
+  - name: Shape Star Mask
+    kind: check
+    default: "Off"
+    effect: For an RGB image, reduces the star mask to one gray channel, its CIE L* lightness divided by 100, by equation (6). Off keeps the mask as the program wrote it.
+    enabled: While **Output** asks for the star mask, once the line above **Configure** says StarNet2 is ready. Its tick enables **Binary Mask**.
+    tradeoff: The differences between the mask's colors are lost. The mask of a grayscale image has one channel already, and is left as it is.
+    scope: The star mask only, after the program's run. The starless image and the star layer are not shaped.
+    persistence: Until the task closes. The mask's lineage records the extraction of the lightness.
+  - name: Binary Mask
+    kind: check
+    default: "Off"
+    effect: Makes the lightness black and white by equation (6), 1 between **Lower limit** and **Upper limit** and 0 outside, then smooths it by **Smoothness**.
+    enabled: With **Shape Star Mask** ticked.
+    tradeoff: The edges are hard until **Smoothness** softens them. A mask of one channel, from a grayscale image, is not selected.
+    persistence: Until the task closes. The mask's lineage records the limits and the smoothness.
+  - name: Lower limit
+    kind: spinbox
+    default: "0.100000"
+    widget: {min: 0, max: 1, step: 0.01, decimals: 6}
+    effect: Sets the faintest lightness the mask keeps. Higher leaves faint stars and the wings of stars out.
+    range: The limit itself is kept. Raising it above **Upper limit** raises **Upper limit** with it.
+    enabled: With **Shape Star Mask** and **Binary Mask** ticked.
+    persistence: Until the task closes.
+  - name: Upper limit
+    kind: spinbox
+    default: "1.000000"
+    widget: {min: 0, max: 1, step: 0.05, decimals: 6}
+    effect: Sets the brightest lightness the mask keeps. Lower leaves the brightest parts of the mask out.
+    range: The limit itself is kept. Lowering it below **Lower limit** lowers **Lower limit** with it.
+    enabled: With **Shape Star Mask** and **Binary Mask** ticked.
+    persistence: Until the task closes.
+  - name: Smoothness
+    kind: spinbox
+    default: "0.00"
+    widget: {min: 0, max: 100, step: 1, decimals: 2}
+    effect: Blurs the black and white mask with an exact Gaussian of this sigma, in pixels. 0 keeps the edges hard.
+    enabled: With **Shape Star Mask** and **Binary Mask** ticked.
+    tradeoff: A larger sigma spreads the mask beyond the stars, can join neighbouring stars and takes longer.
+    persistence: Until the task closes.
   - name: Target Image
     kind: combo
     default: The active image
@@ -266,8 +308,9 @@ controls:
       every frame, published whole.
     persistence: >-
       The target and its history are not changed. The new views' histories begin with `StarNet2: Starless image
-      created from '<target>'`, `StarNet2: Star mask created from '<target>'` and `StarNet2: Unscreen stars image
-      created from '<target>'`. A name already in use is made unique. Nothing is saved to a file.
+      created from '<target>'`, `StarNet2: Star mask created from '<target>'`, followed by the shaping when there is
+      one, and `StarNet2: Unscreen stars image created from '<target>'`. A name already in use is made unique. Nothing
+      is saved to a file.
     note: >-
       A failed run says why in the column's message strip, as "Error running StarNet2: An error occurred when
       running StarNet2 process:" and the reason, and in the log, and opens nothing.
@@ -319,8 +362,8 @@ controls:
    apply, and never passes `--eight` or `--quiet`. The program writes its answers as 16-bit TIFF files.
 4. Each answer is read, held to the image's width, height and channels, and computed in double precision: the
    starless image by equation (3), the star layer by equation (4), and the star mask as the program wrote it, as a
-   [fraction of full scale](../../reference/glossary.md#fraction-of-full-scale). Each is written once in the target's
-   pixel type, rounded and held to its range.
+   [fraction of full scale](../../reference/glossary.md#fraction-of-full-scale), then shaped by equation (6) when
+   **Shape Star Mask** is ticked. Each is written once in the target's pixel type, rounded and held to its range.
 5. Once every answer is back, the views open. Each keeps the target's acquisition data,
    [plate solution](../../reference/glossary.md#plate-solution) and [lineage](../../reference/glossary.md#lineage),
    and has no other [header card](../../reference/glossary.md#header-card) of the target. Its
@@ -369,6 +412,12 @@ the positive difference between \(r\) and its starless answer, each between 0 an
 The mask is read as it is, without equations (1) and (3) the other way. So for an image between 0 and 1 without the
 pre-stretch, the starless image plus the star mask gives the image back, to within rounding. With the pre-stretch, or
 with samples beyond 0 to 1, they do not add up to it.
+
+With **Shape Star Mask**, a color mask becomes one channel \(\ell\), the CIE L* of each pixel divided by 100. With
+**Binary Mask** too, the limits \(a\) and \(b\) select it, and the result is blurred by a Gaussian of
+**Smoothness** \(\sigma\) pixels:
+
+\[ B = \begin{cases} 1 & \text{if } a \le \ell \le b \\ 0 & \text{otherwise} \end{cases} \tag{6} \]
 
 ### Boundaries
 
@@ -495,8 +544,6 @@ The starless image looks stretched, or its tones are wrong
 
 ## Related
 
-- [Starnet++ Star Mask](starnet-star-mask.md), for a star mask from StarNet2 shaped to one channel or to black and
-  white.
 - [Star Mask](star-mask.md), for a star mask found by measuring the stars, without an external program.
 - [Star Reduction](star-reduction.md), whose **Generate starless view** opens this task to make its starless
   image, with no star output, and closes it when the image opens.

@@ -23,13 +23,6 @@
       "options": ["-Storage", "{starnet}", "-ReuseStorage", "-Prepare", "Process > Intensity Transformations > Histogram Transformation|shadowsValue=0.02;midtonesValue=0.02||Process > Star Processing > Starnet++|generateStarMask=On", "-Page", "processes\\star-operations\\starmask-recombination.md", "-Set", "starlessImage=RGB - starless;starmaskImage=RGB - star mask", "-Crop", "column", "-Height", "980"]
     },
     {
-      "picture": "assets/images/processes/star-operations/starnet-star-mask.webp",
-      "page": "processes/star-operations/starnet-star-mask.md",
-      "data": ["linear"],
-      "shows": "The Starnet++ Star Mask task's column on the linear master stretched by Histogram Transformation at Shadows and Midtones 0.02, with Lightness, Binary Mask and Smoothness at 2, StarNet2 ready to use; the canvas shows the target as its view does",
-      "options": ["-Storage", "{starnet}", "-ReuseStorage", "-Prepare", "Process > Intensity Transformations > Histogram Transformation|shadowsValue=0.02;midtonesValue=0.02", "-Page", "processes\\star-operations\\starnet-star-mask.md", "-Set", "lightness=On;binaryMask=On;smoothnessValue=2", "-Crop", "column", "-Height", "980"]
-    },
-    {
       "picture": "assets/images/processes/star-operations/star-mask.webp",
       "page": "processes/star-operations/star-mask.md",
       "data": ["linear"],

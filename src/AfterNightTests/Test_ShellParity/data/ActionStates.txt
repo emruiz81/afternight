@@ -131,7 +131,6 @@ actionExtract_YCbCr_Red_Chrominance | on | on | on
 actionExtract_YCbCr | on | on | on
 actionMultiscale_Linear_Transform | on | on | on
 actionStar_Mask | on | on | on
-actionStarnet_Star_Mask | on | on | on
 actionGaussian_Blur | on | on | on
 actionHigh_Pass | on | on | on
 actionMorphological_Transformation | on | on | on

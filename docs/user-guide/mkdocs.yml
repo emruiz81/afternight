@@ -197,7 +197,6 @@ nav:
       - Star Operations:
           - Star Mask: processes/star-operations/star-mask.md
           - Starnet++: processes/star-operations/starnet.md
-          - Starnet++ Star Mask: processes/star-operations/starnet-star-mask.md
           - Star Reduction: processes/star-operations/star-reduction.md
           - Starmask Recombination: processes/star-operations/starmask-recombination.md
           - Dark Structure Enhance: processes/star-operations/dark-structure-enhance.md

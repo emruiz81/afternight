@@ -16,7 +16,7 @@ constexpr const char* kBlendSource = "src/AfterNightProcesses/processes/ImageBle
 constexpr const char* kLrgbSource = "src/AfterNightProcesses/processes/LRGBCombinationProcess.cpp:285";
 constexpr const char* kRecombinationSource = "src/AfterNightProcesses/processes/StarmaskRecombinationProcess.cpp:834";
 constexpr const char* kStarnetSource = "src/AfterNightProcesses/processes/StarnetProcess.cpp:373";
-constexpr const char* kStarMaskSource = "src/AfterNightProcesses/processes/StarnetStarMaskProcess.cpp:386";
+constexpr const char* kLinkedSource = "src/AfterNightEngine/src/algorithms/pointwise/ExternalToolHandoff.cpp:309";
 
 CombinationCase blendCase(std::string operation, std::string input, std::string second, BlendCaseSettings settings,
                           std::string text, ExpectationClass classification, double absolute, std::string note,
@@ -250,7 +250,7 @@ std::vector<CombinationCase> build()
                   "the handed image brought back as StarNet's starless answer through the inverse stretch",
                   kStarnetSource},
           Handoff{"handoff.handed-linked", "stars-rgb-float32", "linked", HandoffCaseOutput::Handed,
-                  "the sixteen-bit image the StarNet star mask is handed, stretched linked", kStarMaskSource},
+                  "the sixteen-bit image the StarNet star mask is handed, stretched linked", kLinkedSource},
           Handoff{"handoff.handed-unlinked", "scene-rgb-uint16", "unlinked", HandoffCaseOutput::Handed,
                   "the sixteen-bit image StarNet is handed from sixteen-bit codes, stretched channel by channel",
                   kStarnetSource},

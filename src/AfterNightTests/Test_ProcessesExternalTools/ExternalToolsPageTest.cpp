@@ -348,11 +348,6 @@ TEST_F(PageLayout, StarnetFitsItsColumn)
     fitsItsColumn("Starnet");
 }
 
-TEST_F(PageLayout, StarnetStarMaskFitsItsColumn)
-{
-    fitsItsColumn("StarnetStarMask");
-}
-
 TEST_F(PageLayout, DeepSnrFitsItsColumn)
 {
     fitsItsColumn("DeepSnr");
@@ -361,11 +356,6 @@ TEST_F(PageLayout, DeepSnrFitsItsColumn)
 TEST_F(PageLayout, StarnetAppliesAsInAWindow)
 {
     appliesAsInAWindow("Starnet");
-}
-
-TEST_F(PageLayout, StarnetStarMaskAppliesAsInAWindow)
-{
-    appliesAsInAWindow("StarnetStarMask");
 }
 
 TEST_F(PageLayout, DeepSnrAppliesAsInAWindow)

@@ -287,7 +287,6 @@ constexpr MenuItem kMaskGenerationItems[] = {
     {MenuItemKind::Action, ids::kMaskDrawing},
     {MenuItemKind::Action, ids::kRangeSelection},
     {MenuItemKind::Action, ids::kStarMask},
-    {MenuItemKind::Action, ids::kStarnetStarMask},
 };
 
 constexpr MenuItem kMorphologyItems[] = {

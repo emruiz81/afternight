@@ -140,7 +140,6 @@ inline constexpr std::string_view kExtractYCbCrRedChrominance = "actionExtract_Y
 inline constexpr std::string_view kExtractYCbCr = "actionExtract_YCbCr";
 inline constexpr std::string_view kMultiscaleLinearTransform = "actionMultiscale_Linear_Transform";
 inline constexpr std::string_view kStarMask = "actionStar_Mask";
-inline constexpr std::string_view kStarnetStarMask = "actionStarnet_Star_Mask";
 inline constexpr std::string_view kGaussianBlur = "actionGaussian_Blur";
 inline constexpr std::string_view kHighPass = "actionHigh_Pass";
 inline constexpr std::string_view kFilters = "actionFilters";

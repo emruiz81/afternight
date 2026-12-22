@@ -61,7 +61,7 @@ Any image of the target's width and height can be its mask, with one channel or 
 [tasks](../reference/glossary.md#task) of **Process > Mask Generation** make one:
 [Range Selection](../processes/analysis/range-selection.md) from a band of brightness,
 [Star Mask](../processes/star-operations/star-mask.md) and
-[Starnet++ Star Mask](../processes/star-operations/starnet-star-mask.md) from the stars, and
+[Starnet++](../processes/star-operations/starnet.md) from the stars, and
 [Mask Drawing](../processes/masking/mask-drawing.md) by hand. [Binarize](../processes/masking/binarize.md) and
 [Morphological Transformation](../processes/masking/morphological-transformation.md) reshape a mask. Each new mask
 opens as an image of its own and is not linked yet.

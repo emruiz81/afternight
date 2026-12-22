@@ -115,9 +115,9 @@ TEST(ActionCatalogue, OneObjectPerId)
         EXPECT_TRUE(objects.insert(action).second) << "two ids share the action of " << spec.id;
         EXPECT_TRUE(names.insert(std::string(spec.id)).second) << spec.id << " is listed twice";
     }
-    EXPECT_EQ(objects.size(), 178u);
-    EXPECT_EQ(catalogue.all().size(), 178u);
-    EXPECT_EQ(owner.findChildren<QAction*>(QString(), Qt::FindDirectChildrenOnly).size(), 178);
+    EXPECT_EQ(objects.size(), 177u);
+    EXPECT_EQ(catalogue.all().size(), 177u);
+    EXPECT_EQ(owner.findChildren<QAction*>(QString(), Qt::FindDirectChildrenOnly).size(), 177);
     EXPECT_EQ(catalogue.action("actionThatIsNoAction"), nullptr);
     EXPECT_EQ(catalogue.lookup()(ids::kOpen), catalogue.action(ids::kOpen));
     EXPECT_EQ(catalogue.lookup()("actionThatIsNoAction"), nullptr);

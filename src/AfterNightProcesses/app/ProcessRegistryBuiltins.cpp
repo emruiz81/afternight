@@ -159,7 +159,6 @@ constexpr HelpPage kHelpPages[] = {
     {"actionStar_Reduction", "processes/star-operations/star-reduction.html"},
     {"actionStarmask_Recombination", "processes/star-operations/starmask-recombination.html"},
     {"actionStarnet", "processes/star-operations/starnet.html"},
-    {"actionStarnet_Star_Mask", "processes/star-operations/starnet-star-mask.html"},
     {"actionStatistical_Stretch", "processes/stretching/statistical-stretch.html"},
     {"actionTotal_Variation_Denoise_Filter", "processes/noise-reduction/total-variation-denoise.html"},
     {"actionUnsharp_Mask", "processes/sharpening/unsharp-mask.html"},
@@ -264,7 +263,6 @@ constexpr PageSurface kPageSurfaces[] = {
     // profilers mark their stars on the page's view; the row of buttons under their table wraps in the wide column.
     {"actionDeepSNR", ProcessSurface::MirrorPage, ProcessColumnWidth::Standard},
     {"actionStarnet", ProcessSurface::MirrorPage, ProcessColumnWidth::Standard},
-    {"actionStarnet_Star_Mask", ProcessSurface::MirrorPage, ProcessColumnWidth::Standard},
     {"actionStar_Profiler", ProcessSurface::MirrorPage, ProcessColumnWidth::Wide},
     // The processes launched on no image, which choose every image they read in their controls: the canvas is their
     // preview - the Palette Composer's grid of previews - and names the inputs still to choose until every one is.
@@ -334,6 +332,7 @@ constexpr RetiredProcess kRetiredProcesses[] = {
     {"Star Profiler v1", "actionStar_Profiler"},
     {"Profiled Starmask Recombination", "actionStarmask_Recombination"},
     {"Tighten Edges", "actionStarmask_Recombination"},
+    {"Starnet++ Star Mask", "actionStarnet"},
 };
 
 /// The names of the retired processes an action's process covers, in the table's order.
@@ -386,10 +385,6 @@ void applyBuiltinProcessRoles(ProcessDescriptor& descriptor)
     if (descriptor.category == "star_object" && descriptor.action_object_name == "actionStarnet")
     {
         descriptor.provides_starless_output = true;
-        descriptor.provides_star_mask_output = true;
-    }
-    else if (descriptor.category == "star_object" && descriptor.action_object_name == "actionStarnet_Star_Mask")
-    {
         descriptor.provides_star_mask_output = true;
     }
     else if (descriptor.category == "color" && descriptor.action_object_name == "actionNBRGB_Combination")
@@ -658,8 +653,6 @@ void registerBuiltinProcessDescriptors()
     AN_REGISTER_PROCESS_SINGLE(kCategoryNonInteractive, actionSelect_Mask, executeSelectMask, noProcess());
     AN_REGISTER_PROCESS_SINGLE(kCategoryNonInteractive, actionRemove_Mask, executeRemoveMask, noProcess());
     AN_REGISTER_PROCESS_SINGLE(kCategoryStarObject, actionStar_Mask, executeStarMask, shared("Star Mask"));
-    AN_REGISTER_PROCESS_SINGLE(kCategoryStarObject, actionStarnet_Star_Mask, executeStarnetStarMask,
-                               shared("Starnet++ Star Mask"));
     AN_REGISTER_PROCESS_SINGLE(kCategorySharpening, actionCLA_Histogram_Equalization, executeCLAHE, shared("CLAHE"));
     AN_REGISTER_PROCESS_SINGLE(kCategoryColor, actionColor_Saturation, executeColorSaturation,
                                shared("Color Saturation"));

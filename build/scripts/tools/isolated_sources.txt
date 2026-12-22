@@ -5092,8 +5092,6 @@ sources Test_ProcessesExternalTools
     header   src/AfterNightProcesses/processes/NonInteractiveProcesses.h
     header   src/AfterNightProcesses/processes/StarnetProcess.h
     header   src/AfterNightProcesses/processes/StarnetProcessUiBuilder.h
-    header   src/AfterNightProcesses/processes/StarnetStarMaskProcess.h
-    header   src/AfterNightProcesses/processes/StarnetStarMaskProcessUiBuilder.h
     header   src/AfterNightTests/fixtures/common/CombinationCases.h
     header   src/AfterNightTests/fixtures/common/FixtureCatalogue.h
     header   src/AfterNightTests/fixtures/common/FixtureDigest.h
@@ -6644,7 +6642,6 @@ sources Test_ProcessFramework
     header   src/AfterNightProcesses/processes/StarlessGeneratorRegistry.h
     header   src/AfterNightProcesses/processes/StarmaskRecombinationProcessUiBuilder.h
     header   src/AfterNightProcesses/processes/StarnetProcessUiBuilder.h
-    header   src/AfterNightProcesses/processes/StarnetStarMaskProcessUiBuilder.h
     header   src/AfterNightProcesses/processes/StatisticalStretchUiBuilder.h
     header   src/AfterNightProcesses/processes/StretchProcessSupport.h
     header   src/AfterNightProcesses/processes/TotalVariationDenoiseProcess.h

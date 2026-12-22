@@ -452,11 +452,8 @@ TEST_P(ExternalToolsWindowTest, EveryRepresentationIsHandedAndComesBackInItsOwn)
         const std::optional<fixtures::FixtureSamples> made = documentSamples(result->document());
         ASSERT_TRUE(made.has_value());
         EXPECT_EQ(made->sampleType(), before->sampleType());
-        if (std::string_view(under.name) != "StarnetStarMask")
-        {
-            const double codes = type == an::SampleType::UInt8 || type == an::SampleType::Int8 ? 255.0 : 65535.0;
-            EXPECT_LE(largestFractionDifference(*before, *made), 1.0 / codes + 1.0e-6);
-        }
+        const double codes = type == an::SampleType::UInt8 || type == an::SampleType::Int8 ? 255.0 : 65535.0;
+        EXPECT_LE(largestFractionDifference(*before, *made), 1.0 / codes + 1.0e-6);
         window.reset();
         dropView(context(), target);
     }
@@ -499,15 +496,7 @@ TEST_P(ExternalToolsWindowTest, ASequenceIsRunFrameByFrame)
     for (std::size_t frame = 0u; frame < frames.size(); ++frame)
     {
         SCOPED_TRACE(frame);
-        if (std::string_view(under.name) == "StarnetStarMask")
-        {
-            EXPECT_EQ(frames[frame].width(), stills[frame].width());
-            EXPECT_EQ(frames[frame].channelCount(), stills[frame].channelCount());
-        }
-        else
-        {
-            EXPECT_LE(largestFractionDifference(stills[frame], frames[frame]), 1.0 / 65535.0 + 1.0e-6);
-        }
+        EXPECT_LE(largestFractionDifference(stills[frame], frames[frame]), 1.0 / 65535.0 + 1.0e-6);
     }
     if (under.inPlace)
     {
@@ -589,8 +578,7 @@ TEST_P(ExternalToolsWindowTest, TheResultCarriesItsMetadata)
     {
         EXPECT_FALSE(hasCard(*metadata, "OBJECT"));
         EXPECT_EQ(state.linearity, an::RecordedLinearity::Nonlinear);
-        EXPECT_EQ(state.operation,
-                  std::string_view(under.name) == "Starnet" ? "starnet-starless" : "starnet-star-mask");
+        EXPECT_EQ(state.operation, "starnet-starless");
     }
     window.reset();
     dropView(context(), target);
@@ -633,19 +621,16 @@ TEST_P(ExternalToolsWindowTest, ThePreStretchIsInvertedOnTheWayBack)
     ASSERT_TRUE(runAndSettle(context(), *window, under));
     EXPECT_TRUE(context().errorTexts.isEmpty()) << shownError(context()).toStdString();
     EXPECT_GT(handedMean(), unstretched * 1.05) << "the handed image is stretched";
-    if (std::string_view(under.name) != "StarnetStarMask")
-    {
-        const ImageViewControl* result = under.inPlace ? target.get() : outputsOf(viewsBefore).front();
-        ASSERT_NE(result, nullptr);
-        const std::optional<fixtures::FixtureSamples> made = documentSamples(result->document());
-        ASSERT_TRUE(made.has_value());
-        EXPECT_LE(largestFractionDifference(*before, *made), 2.0e-4);
-    }
+    const ImageViewControl* result = under.inPlace ? target.get() : outputsOf(viewsBefore).front();
+    ASSERT_NE(result, nullptr);
+    const std::optional<fixtures::FixtureSamples> made = documentSamples(result->document());
+    ASSERT_TRUE(made.has_value());
+    EXPECT_LE(largestFractionDifference(*before, *made), 2.0e-4);
     window.reset();
     dropView(context(), target);
 }
 
-INSTANTIATE_TEST_SUITE_P(EveryTool, ExternalToolsWindowTest, ::testing::Range<std::size_t>(0u, 3u), toolName);
+INSTANTIATE_TEST_SUITE_P(EveryTool, ExternalToolsWindowTest, ::testing::Range<std::size_t>(0u, 2u), toolName);
 
 // What only StarNet does.
 class StarnetWindowTest : public ExternalToolsWindowTest
@@ -723,32 +708,56 @@ TEST_P(StarnetWindowTest, TheIntegratedGenerationHandsTheStarlessViewOnAndCloses
 
 INSTANTIATE_TEST_SUITE_P(Starnet, StarnetWindowTest, ::testing::Values<std::size_t>(0u), toolName);
 
-// What only the star mask does.
-class StarMaskWindowTest : public ExternalToolsWindowTest
+// StarNet's star mask alone and shaped.
+class StarnetMaskWindowTest : public ExternalToolsWindowTest
 {
 };
 
-// The shaping: the lightness of a colour mask is one grey view, the binary selection is one or zero, and the mask as
-// the tool wrote it keeps its three channels.
-TEST_P(StarMaskWindowTest, TheMaskIsShapedAsTheDialogAsks)
+// The star mask asked for alone opens one view, the mask, and no starless image; shaped, the lightness of a colour
+// mask is one grey view and the binary selection is one or zero, and the mask as the tool wrote it keeps its three
+// channels. The shaped mask is the tool's mask shaped as the dialog asks, sample for sample.
+TEST_P(StarnetMaskWindowTest, TheMaskAloneIsShapedAsTheDialogAsks)
 {
     const ExternalTool& under = tool();
     ViewHandle target = openTarget();
     ASSERT_NE(target, nullptr);
-    for (const char* mode : {"-", "lightness", "binary"})
+    for (const char* mode : {"mask-only", "mask-lightness", "mask-binary"})
     {
         SCOPED_TRACE(mode);
         const std::size_t viewsBefore = context().madeViews.size();
         WindowHandle window = openWindow(target.get(), mode);
+        auto* starnet = dynamic_cast<StarnetProcess*>(window.get());
+        ASSERT_NE(starnet, nullptr);
+        const StarnetProcess::Settings asked = starnet->settings();
         ASSERT_TRUE(runAndSettle(context(), *window, under));
         EXPECT_TRUE(context().errorTexts.isEmpty()) << shownError(context()).toStdString();
         const std::vector<ImageViewControl*> outputs = outputsOf(viewsBefore);
-        ASSERT_EQ(outputs.size(), 1u);
+        ASSERT_EQ(outputs.size(), 1u) << "the mask alone, no starless image";
+        EXPECT_EQ(outputs.front()->getUniqueName(), target->getUniqueName() + " - star mask");
         const std::optional<fixtures::FixtureSamples> made = documentSamples(outputs.front()->document());
         ASSERT_TRUE(made.has_value());
-        EXPECT_EQ(made->channelCount(), std::string_view(mode) == "-" ? 3u : 1u);
+        EXPECT_EQ(made->channelCount(), std::string_view(mode) == "mask-only" ? 3u : 1u);
+        // The tool's own mask of the same image, shaped by the same settings.
+        std::shared_ptr<const an::consumer::ImageAsset> source = target->document().asset();
+        ASSERT_NE(source, nullptr);
+        an::Result<an::ui::processes::ExternalToolAnswers> answers =
+            runSupport(session(), *source, StarnetProcess::toolRequest(asked, StandInTools::executablePath()));
+        ASSERT_TRUE(answers.hasValue()) << answers.status().message();
+        ASSERT_TRUE(answers->mask.has_value());
+        an::Result<an::ui::ExecutionScope> scope = an::ui::ExecutionScope::admit(
+            session(), an::ui::ExecutionRequest{.purpose = an::consumer::OperationPurpose::Apply}, {});
+        ASSERT_TRUE(scope.hasValue());
+        an::Result<an::consumer::ImageAsset> expected =
+            an::ui::processes::shapeStarMask(*scope, std::move(*answers->mask), asked.shaping);
+        scope->finish(an::Status::success());
+        ASSERT_TRUE(expected.hasValue()) << expected.status().message();
+        std::string error;
+        const std::optional<fixtures::FixtureSamples> expectedSamples =
+            an::tests::fixtures::engine::readAssetSamples(*expected, error);
+        ASSERT_TRUE(expectedSamples.has_value()) << error;
+        EXPECT_EQ(made->digest(), expectedSamples->digest());
         EXPECT_EQ(made->sampleType(), fixtures::FixtureSampleType::Float32);
-        if (std::string_view(mode) == "binary")
+        if (std::string_view(mode) == "mask-binary")
         {
             for (std::uint32_t y = 0u; y < made->height(); ++y)
             {
@@ -764,7 +773,7 @@ TEST_P(StarMaskWindowTest, TheMaskIsShapedAsTheDialogAsks)
     dropView(context(), target);
 }
 
-INSTANTIATE_TEST_SUITE_P(StarMask, StarMaskWindowTest, ::testing::Values<std::size_t>(1u), toolName);
+INSTANTIATE_TEST_SUITE_P(StarnetMask, StarnetMaskWindowTest, ::testing::Values<std::size_t>(0u), toolName);
 
 // What only DeepSNR does.
 class DeepSnrWindowTest : public ExternalToolsWindowTest
@@ -808,4 +817,4 @@ TEST_P(DeepSnrWindowTest, AnImageBelowTheFloorIsRefusedByName)
     dropView(context(), big);
 }
 
-INSTANTIATE_TEST_SUITE_P(DeepSnr, DeepSnrWindowTest, ::testing::Values<std::size_t>(2u), toolName);
+INSTANTIATE_TEST_SUITE_P(DeepSnr, DeepSnrWindowTest, ::testing::Values<std::size_t>(1u), toolName);

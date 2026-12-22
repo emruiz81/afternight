@@ -1259,7 +1259,8 @@ recorded capture.
 Five processes - Multiscale Alpha Sharpen, Wavelet Denoise, Patch PCA Denoise, GRAYCstoration and Local Histogram
 Equalization - are retired: a process the engine computes does each one's job (the multiscale linear transform's
 layers, NL-Bayes, CLAHE), so the library they ran is not carried for them. Profiled Starmask Recombination and Tighten
-Edges are retired into Starmask Recombination, whose profile mask and edge tightening do their jobs. The user guide's page of retired processes
+Edges are retired into Starmask Recombination, whose profile mask and edge tightening do their jobs, and Starnet++ Star
+Mask into Starnet++, which shapes the star mask it makes. The user guide's page of retired processes
 names each one's cover and where to start with it, and the registry gives the cover the retired names
 (`ProcessDescriptor::retiredNames`, `kRetiredProcesses` in `app/ProcessRegistryBuiltins.cpp`), by which the command
 palette finds it.
@@ -1495,9 +1496,9 @@ their positions, so an ordering moves no figure. A save summarizes on its own wo
 stars (`summarizedDocument`), whether or not the summary shown has landed. A solved image's detection states the
 solution's mean plate scale, so the widths are measured on the sky too.
 
-### External tools (`processes/ExternalToolSupport.h`, `processes/StarnetProcess.h`, `processes/StarnetStarMaskProcess.h`, `processes/DeepSNRProcess.h`)
+### External tools (`processes/ExternalToolSupport.h`, `processes/StarnetProcess.h`, `processes/DeepSNRProcess.h`)
 
-StarNet, StarNet's star mask and DeepSNR are own-thread windows that turn their dialog into a `Settings` value and an
+StarNet and DeepSNR are own-thread windows that turn their dialog into a `Settings` value and an
 `ExternalToolRequest` on the GUI thread when OK is pressed (`settings()`, `toolRequest()`) and run through
 `runToNewViews` - one view per answer beside the target - or `runInPlace`, an edit the history records; a still image's
 run shows a progress window whose Cancel stops the run, and `GeometryRunOutcome::views` names the views a run opened.
@@ -1509,7 +1510,10 @@ its own directory with the arguments the request spells (`an::ui::starnet::build
 from ten to ninety percent through `ExecutionContext::reportProgress`, kills it when the operation is stopped, reads
 each answer through `decodeImage` and `importViewFrame`, holds it to the source's shape, and brings it back: the image
 and the star layer through `restoreExternalToolAnswer` in the source's representation, the mask narrowed as the
-program's own answer. A StarNet output is `derivedImageMetadata` under `starnet-starless`, `starnet-star-mask` or
+program's own answer, shaped when asked (`shapeStarMask`: its lightness, selected between two limits). StarNet makes
+the star mask itself, asked for beside the starless image or alone, so the one run of the network gives every output
+a person wants; the mask is not brought back through the pre-stretch's inverse, which would raise its black to the
+shadow point. A StarNet output is `derivedImageMetadata` under `starnet-starless`, `starnet-star-mask` or
 `starnet-stars`; DeepSNR's result keeps the image's metadata with every sample valid; every answer's lineage names the
 program, its version and its arguments. A sequence is run frame by frame; a mosaic, an image of two or four channels
 and one below DeepSNR's `minimumImageSize()` are refused by name - a mosaic because a tool's network would read its
@@ -2102,7 +2106,7 @@ thread asks first whether the service still serves (`serving`): once the backgro
 accepted, and again as the window goes - a discovery's result registers nothing, a contributed list is not registered
 again and a workflow's sequence is not opened.
 
-The actions belong to the core too (`actions/`). `ActionCatalogue` makes the application's 178 actions once, from one
+The actions belong to the core too (`actions/`). `ActionCatalogue` makes the application's 177 actions once, from one
 table (`ActionSpec`: the text, the icon's key, the shortcut and its context, whether it can be checked, its group - the
 menu of the menu bar it belongs to), each under the object name AfterNight 1.1's window gave it, which
 `actions/ActionIds.h` spells as a constant; a unit of Controls is handed them as an `an::ui::ActionLookup`

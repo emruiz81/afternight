@@ -26,6 +26,7 @@ namespace
 inline constexpr auto kStarOutputMask = "mask";
 inline constexpr auto kStarOutputUnscreen = "unscreen";
 inline constexpr auto kStarOutputBoth = "both";
+inline constexpr auto kStarOutputMaskOnly = "mask-only";
 inline constexpr auto kStridePresetStandard = "standard";
 inline constexpr auto kStridePresetWideField = "wide-field";
 inline constexpr auto kStridePresetCustom = "custom";
@@ -45,6 +46,7 @@ StarnetProcess::StarnetProcess(ImageViewControl* control) : ImageProcessControl(
     m_ui.starOutputMode->addItem(tr("Subtractive Mask"), QString::fromLatin1(kStarOutputMask));
     m_ui.starOutputMode->addItem(tr("Unscreen Star Layer"), QString::fromLatin1(kStarOutputUnscreen));
     m_ui.starOutputMode->addItem(tr("Both"), QString::fromLatin1(kStarOutputBoth));
+    m_ui.starOutputMode->addItem(tr("Star Mask Only"), QString::fromLatin1(kStarOutputMaskOnly));
     m_ui.starOutputMode->setCurrentIndex(0);
 
     m_ui.stridePreset->addItem(tr("Standard (256)"), QString::fromLatin1(kStridePresetStandard));
@@ -61,6 +63,26 @@ StarnetProcess::StarnetProcess(ImageViewControl* control) : ImageProcessControl(
                      &StarnetProcess::on_generateStarMaskClicked);
     QObject::connect(m_ui.browseWeights, &QPushButton::released, this, &StarnetProcess::on_browseWeightsButtonPushed);
     QObject::connect(m_ui.configureStarnet, &QPushButton::released, this, &StarnetProcess::on_configureButtonPushed);
+    QObject::connect(m_ui.starOutputMode, QOverload<int>::of(&QComboBox::currentIndexChanged), this,
+                     [this](int) { updateStarMaskControls(); });
+    QObject::connect(m_ui.shapeStarMask, &QCheckBox::checkStateChanged, this,
+                     [this](Qt::CheckState) { updateStarMaskControls(); });
+    QObject::connect(m_ui.binaryMask, &QCheckBox::checkStateChanged, this,
+                     [this](Qt::CheckState) { updateStarMaskControls(); });
+
+    INIT_D_SPINBOX_CTRL(lowerLimitControl, m_ui.lowerLimitValue, m_ui.lowerLimitSlider, [this](double value) {
+        if (value >= upperLimitControl->getValue())
+        {
+            upperLimitControl->setValue(value);
+        }
+    });
+    INIT_D_SPINBOX_CTRL(upperLimitControl, m_ui.upperLimitValue, m_ui.upperLimitSlider, [this](double value) {
+        if (value <= lowerLimitControl->getValue())
+        {
+            lowerLimitControl->setValue(value);
+        }
+    });
+    INIT_D_SPINBOX_CTRL(smoothnessControl, m_ui.smoothnessValue, m_ui.smoothnessSlider, [](double) {});
 
     updateWindowTitle();
 
@@ -90,12 +112,18 @@ bool StarnetProcess::isConfigured()
 
 bool StarnetProcess::requestsMaskOutput(const QString& mode)
 {
-    return mode == QString::fromLatin1(kStarOutputMask) || mode == QString::fromLatin1(kStarOutputBoth);
+    return mode == QString::fromLatin1(kStarOutputMask) || mode == QString::fromLatin1(kStarOutputBoth) ||
+           mode == QString::fromLatin1(kStarOutputMaskOnly);
 }
 
 bool StarnetProcess::requestsUnscreenOutput(const QString& mode)
 {
     return mode == QString::fromLatin1(kStarOutputUnscreen) || mode == QString::fromLatin1(kStarOutputBoth);
+}
+
+bool StarnetProcess::requestsStarlessOutput(const Settings& settings)
+{
+    return !settings.generateStarOutput || settings.starOutputMode != QString::fromLatin1(kStarOutputMaskOnly);
 }
 
 StarnetProcess::Settings StarnetProcess::settings() const
@@ -108,6 +136,11 @@ StarnetProcess::Settings StarnetProcess::settings() const
     asked.preStretch = m_ui.preStretchLinearImage->isChecked();
     asked.generateStarOutput = m_ui.generateStarMask->isChecked();
     asked.starOutputMode = m_ui.starOutputMode->currentData().toString();
+    asked.shaping.lightness = m_ui.shapeStarMask->isChecked();
+    asked.shaping.binary = asked.shaping.lightness && m_ui.binaryMask->isChecked();
+    asked.shaping.lowerLimit = lowerLimitControl->getValue();
+    asked.shaping.upperLimit = upperLimitControl->getValue();
+    asked.shaping.smoothness = smoothnessControl->getValue();
     return asked;
 }
 
@@ -122,7 +155,7 @@ an::ui::processes::ExternalToolRequest StarnetProcess::toolRequest(const Setting
     request.tool.executablePath = executablePath;
     request.tool.format = an::ExternalToolFormat::UInt16;
     request.preStretch = settings.preStretch ? an::ExternalToolPreStretch::Unlinked : an::ExternalToolPreStretch::None;
-    request.wantsImage = true;
+    request.wantsImage = requestsStarlessOutput(settings);
     request.wantsMask = settings.generateStarOutput && requestsMaskOutput(settings.starOutputMode);
     request.wantsStars = settings.generateStarOutput && requestsUnscreenOutput(settings.starOutputMode);
     request.imageState = std::string(an::ui::processes::kStarnetStarlessState);
@@ -184,12 +217,27 @@ void StarnetProcess::startExecution()
         .progressText = QString::fromStdString(fmt::format("Executing StarNet2 on {}", target)),
         .errorTitle = QStringLiteral("Error running StarNet2"),
         .errorLead = "An error occurred when running StarNet2 process"};
-    request.imageOutputs.push_back(an::ui::processes::NewViewOutput{
-        .name = target + " - starless", .history = fmt::format("StarNet2: Starless image created from '{}'", target)});
-    if (tool.wantsMask)
+    if (tool.wantsImage)
     {
         request.imageOutputs.push_back(an::ui::processes::NewViewOutput{
-            .name = target + " - star mask", .history = fmt::format("StarNet2: Star mask created from '{}'", target)});
+            .name = target + " - starless",
+            .history = fmt::format("StarNet2: Starless image created from '{}'", target)});
+    }
+    // The mask is shaped only when it is asked for and its shaping is.
+    const an::ui::processes::StarMaskShaping shaping =
+        tool.wantsMask ? asked.shaping : an::ui::processes::StarMaskShaping{};
+    if (tool.wantsMask)
+    {
+        std::string shaped;
+        if (shaping.lightness)
+        {
+            shaped = shaping.binary ? fmt::format(", its lightness selected between {:.2f} and {:.2f}, smoothed {:.2f}",
+                                                  shaping.lowerLimit, shaping.upperLimit, shaping.smoothness)
+                                    : std::string(", reduced to its lightness");
+        }
+        request.imageOutputs.push_back(an::ui::processes::NewViewOutput{
+            .name = target + " - star mask",
+            .history = fmt::format("StarNet2: Star mask created from '{}'{}", target, shaped)});
     }
     if (tool.wantsStars)
     {
@@ -199,8 +247,8 @@ void StarnetProcess::startExecution()
     }
     request.sequenceOutputs = request.imageOutputs;
     request.operation =
-        [tool](const an::ui::ExecutionScope& scope,
-               const an::ui::ProcessSource& source) -> an::Result<std::vector<an::consumer::ImageAsset>> {
+        [tool, shaping](const an::ui::ExecutionScope& scope,
+                        const an::ui::ProcessSource& source) -> an::Result<std::vector<an::consumer::ImageAsset>> {
         an::Result<an::ui::processes::ExternalToolAnswers> answers =
             an::ui::processes::runExternalTool(scope, source, tool);
         if (!answers.hasValue())
@@ -208,10 +256,19 @@ void StarnetProcess::startExecution()
             return answers.status();
         }
         std::vector<an::consumer::ImageAsset> made;
-        made.push_back(std::move(*answers->image));
+        if (answers->image.has_value())
+        {
+            made.push_back(std::move(*answers->image));
+        }
         if (answers->mask.has_value())
         {
-            made.push_back(std::move(*answers->mask));
+            an::Result<an::consumer::ImageAsset> mask =
+                an::ui::processes::shapeStarMask(scope, std::move(*answers->mask), shaping);
+            if (!mask.hasValue())
+            {
+                return mask.status();
+            }
+            made.push_back(std::move(*mask));
         }
         if (answers->stars.has_value())
         {
@@ -291,6 +348,25 @@ void StarnetProcess::on_generateStarMaskClicked(Qt::CheckState state)
     const bool enabled = (state == Qt::Checked);
     m_ui.starOutputModeLabel->setEnabled(enabled);
     m_ui.starOutputMode->setEnabled(enabled);
+    updateStarMaskControls();
+}
+
+void StarnetProcess::updateStarMaskControls()
+{
+    const bool mask = m_ui.generateStarMask->isEnabled() && m_ui.generateStarMask->isChecked() &&
+                      requestsMaskOutput(m_ui.starOutputMode->currentData().toString());
+    const bool shape = mask && m_ui.shapeStarMask->isChecked();
+    const bool binary = shape && m_ui.binaryMask->isChecked();
+    m_ui.starMaskGroupBox->setEnabled(mask);
+    m_ui.shapeStarMask->setEnabled(mask);
+    m_ui.binaryMask->setEnabled(shape);
+    for (QLabel* label : {m_ui.lowerLimitLabel, m_ui.upperLimitLabel, m_ui.smoothnessLabel})
+    {
+        label->setEnabled(binary);
+    }
+    lowerLimitControl->setEnabled(binary);
+    upperLimitControl->setEnabled(binary);
+    smoothnessControl->setEnabled(binary);
 }
 
 void StarnetProcess::on_browseWeightsButtonPushed()
@@ -344,6 +420,7 @@ void StarnetProcess::enableActions()
     m_ui.generateStarMask->setEnabled(true);
     m_ui.starOutputModeLabel->setEnabled(m_ui.generateStarMask->isChecked());
     m_ui.starOutputMode->setEnabled(m_ui.generateStarMask->isChecked());
+    updateStarMaskControls();
     m_ui.highlightProtection->setEnabled(true);
     m_ui.weightsPath->setEnabled(true);
     m_ui.browseWeights->setEnabled(true);
@@ -368,6 +445,7 @@ void StarnetProcess::disableActions(const QString& reason)
     m_ui.generateStarMask->setEnabled(false);
     m_ui.starOutputModeLabel->setEnabled(false);
     m_ui.starOutputMode->setEnabled(false);
+    updateStarMaskControls();
     m_ui.highlightProtection->setEnabled(false);
     m_ui.weightsPath->setEnabled(false);
     m_ui.browseWeights->setEnabled(false);

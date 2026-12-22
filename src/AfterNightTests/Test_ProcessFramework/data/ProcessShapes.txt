@@ -119,7 +119,6 @@ sensor_calibration.actionRange_Selection | RangeSelectionProcess | ImageRTPrevie
 non_interactive.actionSelect_Mask | opens no process window
 non_interactive.actionRemove_Mask | opens no process window
 star_object.actionStar_Mask | StarMaskProcess | ImageRTPreviewControl | splitter: controls, preview | checkbox, preview pane, opens on | Apply, Close, Reset | 1 | - | - | resizable | - | -
-star_object.actionStarnet_Star_Mask | StarnetStarMaskProcess | ImageProcessControl | - | - | Close, Ok | 1 | - | - | fixed size, without maximize button | - | -
 sharpening_enhancement.actionCLA_Histogram_Equalization | CLAHEProcess | ImageRTPreviewControl | splitter: controls, preview | checkbox, preview pane, opens on | Apply, Close, Reset | 1 | yes | - | resizable | - | -
 color.actionColor_Saturation | ColorSaturationProcess | ImageRTPreviewControl | splitter: controls, preview | checkbox, preview pane, opens on | Apply, Close, Reset | 1 | - | - | resizable | - | -
 color.actionColor_Calibration_2 | ColorCalibrationProcess | ImageProcessControl | - | - | Apply, Close, Reset | 1 | - | - | fixed size, without maximize button | an area | -

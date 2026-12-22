@@ -79,9 +79,8 @@ Install each tool first, with all the files its installer provides.
    yourself. The line under the path reads "Checking StarNet2 version...", then "✓ StarNet2 2.5.3 detected" or what is
    wrong.
 2. Do the same beside **DeepSNR:**.
-3. Choose **OK**. The tasks of [Starnet++](../processes/star-operations/starnet.md),
-   [Starnet++ Star Mask](../processes/star-operations/starnet-star-mask.md) and DeepSNR check the saved program again
-   before they run.
+3. Choose **OK**. The tasks of [Starnet++](../processes/star-operations/starnet.md) and DeepSNR check the saved
+   program again before they run.
 
 A path whose check fails is saved all the same, and the process stays unavailable until the line names a supported
 version.
@@ -549,7 +548,7 @@ controls:
     kind: field
     default: ""
     effect: >-
-      The StarNet2 command-line program that Starnet++, Starnet++ Star Mask and the starless step of Star Reduction run,
+      The StarNet2 command-line program that Starnet++ and the starless step of Star Reduction run,
       under **AI Star Removal and Noise Reduction**. It reads "Path to StarNet2 CLI executable..." while empty.
     range: >-
       StarNet2 2.5.3 or newer, `starnet2.exe` on Windows and `starnet2` elsewhere. The note under it reads "StarNet2 CLI

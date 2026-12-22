@@ -150,7 +150,6 @@ actionExtract_YCbCr_Red_Chrominance | Extract YCbCr Red Chroma | Extract YCbCr R
 actionExtract_YCbCr | Extract YCbCr | Extract YCbCr | - | window | cielab | plain | Image > Extract Channel
 actionMultiscale_Linear_Transform | Multiscale Linear Transform | Multiscale Linear Transform | - | window | - | plain | Process > Multiscale
 actionStar_Mask | Star Mask | Star Mask | - | window | - | plain | Process > Mask Generation
-actionStarnet_Star_Mask | Starnet++ Star Mask | Starnet++ Star Mask | - | window | - | plain | Process > Mask Generation
 actionGaussian_Blur | Gaussian Blur | Gaussian Blur | - | window | - | plain | Process > Details; Process > Filters
 actionHigh_Pass | High Pass | High Pass | - | window | - | plain | Process > Details
 actionFilters | Filters | Filters | - | window | - | plain | -
@@ -396,7 +395,6 @@ menu | menuProcess | Process
         action | actionMask_Drawing
         action | actionRange_Selection
         action | actionStar_Mask
-        action | actionStarnet_Star_Mask
     menu | menuMorphology | Morphology
         action | actionMorphological_Transformation
     menu | menuMultiscale | Multiscale

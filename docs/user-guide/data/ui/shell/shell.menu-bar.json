@@ -28,7 +28,7 @@
     {"menu": "Process > Filters", "entries": ["Gaussian Blur", "Median Filter", "Bilateral Filter", "Banding Reduction Filter", "Cosmetic Correction Filter"]},
     {"menu": "Process > Geometry", "entries": ["Resize", "Crop", "Rotate", "Integer Resample", "CFA Integer Resample"]},
     {"menu": "Process > Intensity Transformations", "entries": ["ArcSinh Stretch", "Binarize", "CLA Histogram Equalization", "Color Saturation", "Curves Transformation", "Generalized Hyperbolic Transformation", "Histogram Transformation", "Statistical Stretch"]},
-    {"menu": "Process > Mask Generation", "entries": ["Mask Drawing", "Range Selection", "Star Mask", "Starnet++ Star Mask"]},
+    {"menu": "Process > Mask Generation", "entries": ["Mask Drawing", "Range Selection", "Star Mask"]},
     {"menu": "Process > Morphology", "entries": ["Morphological Transformation"]},
     {"menu": "Process > Multiscale", "entries": ["Multiscale Linear Transform"]},
     {"menu": "Process > Noise Reduction", "entries": ["DeepSNR", "Non-Local Bayes Filter", "Total Variation Denoise Filter"]},

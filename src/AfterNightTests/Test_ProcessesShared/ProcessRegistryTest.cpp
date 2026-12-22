@@ -75,7 +75,7 @@ struct Registration
 
 /// Every registration the registry holds, in its order, and each process's name and exclusive access as the class's
 /// own static members state them.
-constexpr std::array<Registration, 114u> kRegistrations{{
+constexpr std::array<Registration, 113u> kRegistrations{{
     {"non_interactive", "actionExtract_Frame", Mode::NonInteractive, Kind::Launcher, "executeExtractFrame",
      "NonInteractiveProcesses::extractFrame", "", false, false},
     {"multi_image_stacking", "actionExtract_Sequence", Mode::SingleImage, Kind::Launcher, "extractSequence",
@@ -231,8 +231,6 @@ constexpr std::array<Registration, 114u> kRegistrations{{
      false},
     {"star_object", "actionStar_Mask", Mode::SingleImage, Kind::Launcher, "executeStarMask", "StarMaskProcess",
      "Star Mask", false, false},
-    {"star_object", "actionStarnet_Star_Mask", Mode::SingleImage, Kind::Launcher, "executeStarnetStarMask",
-     "StarnetStarMaskProcess", "Starnet++ Star Mask", false, false},
     {"sharpening_enhancement", "actionCLA_Histogram_Equalization", Mode::SingleImage, Kind::Launcher, "executeCLAHE",
      "CLAHEProcess", "CLAHE", false, false},
     {"color", "actionColor_Saturation", Mode::SingleImage, Kind::Launcher, "executeColorSaturation",
@@ -391,7 +389,7 @@ TEST(ProcessRegistryTest, EachRetiredProcessIsNamedByTheProcessThatDoesItsWork)
         const char* name;
         const char* cover;
     };
-    constexpr std::array<Retired, 8u> kRetired{{
+    constexpr std::array<Retired, 9u> kRetired{{
         {"actionMultiscale_Alpha_Sharpen", "Multiscale Alpha Sharpen", "actionMultiscale_Linear_Transform"},
         {"actionWavelet_Denoise_Filter", "Wavelet Denoise Filter", "actionMultiscale_Linear_Transform"},
         {"actionPatch_PCA_Filter", "Patch PCA Denoise Filter", "actionNon_Local_Bayes_Filter"},
@@ -400,6 +398,7 @@ TEST(ProcessRegistryTest, EachRetiredProcessIsNamedByTheProcessThatDoesItsWork)
         {"actionStar_Profiler_v1", "Star Profiler v1", "actionStar_Profiler"},
         {"actionProfiled_Starmask_Recombination", "Profiled Starmask Recombination", "actionStarmask_Recombination"},
         {"actionTighten_Edges", "Tighten Edges", "actionStarmask_Recombination"},
+        {"actionStarnet_Star_Mask", "Starnet++ Star Mask", "actionStarnet"},
     }};
     std::size_t carried = 0u;
     for (const an::ui::process_registry::ProcessDescriptor& descriptor :
@@ -450,10 +449,6 @@ TEST(ProcessRegistryTest, TheRegistryStatesTheRolesBesideTheFacts)
     ASSERT_NE(starnet, nullptr);
     EXPECT_TRUE(starnet->provides_starless_output);
     EXPECT_TRUE(starnet->provides_star_mask_output);
-    const auto* starMask = registered("star_object.actionStarnet_Star_Mask");
-    ASSERT_NE(starMask, nullptr);
-    EXPECT_FALSE(starMask->provides_starless_output);
-    EXPECT_TRUE(starMask->provides_star_mask_output);
     const auto* nbrgb = registered("color.actionNBRGB_Combination");
     ASSERT_NE(nbrgb, nullptr);
     EXPECT_EQ(nbrgb->source_channel_filter, std::vector<int>{3});
@@ -467,7 +462,7 @@ TEST(ProcessRegistryTest, TheRegistryStatesTheRolesBesideTheFacts)
         {
             EXPECT_TRUE(descriptor.source_channel_filter.empty()) << descriptor.id;
         }
-        if (descriptor.id != "star_object.actionStarnet" && descriptor.id != "star_object.actionStarnet_Star_Mask")
+        if (descriptor.id != "star_object.actionStarnet")
         {
             EXPECT_FALSE(descriptor.provides_star_mask_output) << descriptor.id;
         }
@@ -509,7 +504,7 @@ TEST(ProcessRegistryTest, EveryProcessActionOpensItsProcessWindow)
         ++windows;
         closeOpenedProcessWindows();
     }
-    EXPECT_EQ(windows, 68);
+    EXPECT_EQ(windows, 67);
     EXPECT_TRUE(context->messages.isEmpty()) << context->messages.join(QStringLiteral(", ")).toStdString();
 }
 
@@ -636,7 +631,7 @@ TEST(ProcessRegistryTest, EveryProcessWindowClosedLeavesNothingItMadeBehind)
         EXPECT_TRUE(survivors.empty()) << descriptor->id << " left behind:" << an::tests::harness::listed(survivors);
         ++windows;
     }
-    EXPECT_EQ(windows, 68);
+    EXPECT_EQ(windows, 67);
 }
 
 // Extract Frame runs the non-interactive frame extraction on the active view, which refuses a still image by saying

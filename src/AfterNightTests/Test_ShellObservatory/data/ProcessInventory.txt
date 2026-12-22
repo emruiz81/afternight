@@ -90,7 +90,6 @@ sensor_calibration.actionRange_Selection | Range Selection | Range Selection | s
 non_interactive.actionSelect_Mask | Select Mask | Select Mask | non_interactive | single image | actionSelect_Mask | 100 | - | - | interface/masks.html
 non_interactive.actionRemove_Mask | Remove Mask | Remove Mask | non_interactive | single image | actionRemove_Mask | 100 | - | - | interface/masks.html
 star_object.actionStar_Mask | Star Mask | Star Mask | star_object | single image | actionStar_Mask | 100 | - | - | processes/star-operations/star-mask.html
-star_object.actionStarnet_Star_Mask | Starnet++ Star Mask | Starnet++ Star Mask | star_object | single image | actionStarnet_Star_Mask | 100 | - | star mask | processes/star-operations/starnet-star-mask.html
 sharpening_enhancement.actionCLA_Histogram_Equalization | CLA Histogram Equalization | CLAHE | sharpening_enhancement | single image | actionCLA_Histogram_Equalization | 100 | - | - | processes/sharpening/clahe.html
 color.actionColor_Saturation | Color Saturation | Color Saturation | color | single image | actionColor_Saturation | 100 | - | - | processes/color-adjustment/color-saturation.html
 color.actionColor_Calibration_2 | Color Calibration | ColorCalibration | color | single image | actionColor_Calibration_2 | 100 | exclusive access | - | processes/color-calibration/color-calibration.html

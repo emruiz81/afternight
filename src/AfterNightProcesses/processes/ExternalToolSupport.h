@@ -2,7 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Ezequiel Ruiz
 
 /// @file
-/// What StarNet, StarNet's star mask and DeepSNR share: a program that runs as a separate process over an image file
+/// What StarNet and DeepSNR share: a program that runs as a separate process over an image file
 /// and writes one or more back, the arithmetic the engine does around those files, the program's progress read from
 /// what it prints, and the images its answers become.
 ///
@@ -200,7 +200,7 @@ struct ExternalToolCheck
 runExternalTool(const an::ui::ExecutionScope& scope, const an::ui::ProcessSource& source,
                 const ExternalToolRequest& request);
 
-/// The shaping StarNet's star mask window offers over the mask the tool wrote.
+/// The shaping StarNet's window offers over the star mask the tool wrote.
 struct StarMaskShaping
 {
     /// Whether a colour mask is reduced to its lightness, CIE L* in the unit interval.
@@ -218,7 +218,7 @@ struct StarMaskShaping
     double smoothness = 0.0;
 };
 
-/// Shapes a star mask as the star mask window asks: a colour mask reduced to its lightness and, when asked, selected
+/// Shapes a star mask as StarNet's window asks: a colour mask reduced to its lightness and, when asked, selected
 /// between the limits and smoothed, the result narrowed to the mask's own representation under its metadata, whose
 /// lineage names the extraction and any selection whatever that representation is. A mask
 /// the shaping does not touch - a grey one, or no lightness asked - is returned as it is.

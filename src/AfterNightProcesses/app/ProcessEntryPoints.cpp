@@ -84,7 +84,6 @@
 #include "processes/StarProfilerProcess.h"
 #include "processes/SpectrophotometricColorCalibration/SpectrophotometricColorCalibrationProcess.h"
 #include "processes/StarnetProcess.h"
-#include "processes/StarnetStarMaskProcess.h"
 #include "processes/StarmaskRecombinationProcess.h"
 #include "processes/StatisticalStretch.h"
 #include "processes/TotalVariationDenoiseProcess.h"
@@ -252,11 +251,6 @@ void ProcessLauncher::executeStarReduction() const
 void ProcessLauncher::executeStarMask() const
 {
     LAUNCH_SINGLE_IMAGE_PROCESS(StarMaskProcess);
-}
-
-void ProcessLauncher::executeStarnetStarMask() const
-{
-    LAUNCH_SINGLE_IMAGE_PROCESS(StarnetStarMaskProcess);
 }
 
 void ProcessLauncher::executeSCNR() const

@@ -68,7 +68,6 @@
 #include "processes/StarProfilerProcessUiBuilder.h"
 #include "processes/StarmaskRecombinationProcessUiBuilder.h"
 #include "processes/StarnetProcessUiBuilder.h"
-#include "processes/StarnetStarMaskProcessUiBuilder.h"
 #include "processes/StatisticalStretchUiBuilder.h"
 #include "processes/TotalVariationDenoiseProcessUiBuilder.h"
 #include "processes/UnsharpMaskProcessUiBuilder.h"
@@ -181,7 +180,6 @@ namespace integration = an::ui::imageintegration;
         {"LocalContrastEnhancement", overAWindow(processes::buildLocalContrastEnhancementProcessUi)},
         {"HighPassFilter", overAWindow(processes::buildHighPassFilterProcessUi)},
         {"Starnet", overAWindow(processes::buildStarnetProcessUi)},
-        {"StarnetStarMask", overAWindow(processes::buildStarnetStarMaskProcessUi)},
         {"StarProfiler",
          withItsRootLayout(processes::buildStarProfilerProcessUi, [](auto& ui) { return ui.verticalLayout; })},
         {"StarmaskRecombination", withItsRootLayout(processes::buildStarmaskRecombinationProcessUi,
@@ -232,7 +230,6 @@ namespace integration = an::ui::imageintegration;
                                        QStringLiteral("UnsharpMask"),
                                        QStringLiteral("LocalContrastEnhancement"),
                                        QStringLiteral("HighPassFilter"),
-                                       QStringLiteral("StarnetStarMask"),
                                        QStringLiteral("StarmaskRecombination"),
                                        QStringLiteral("StarMask"),
                                        QStringLiteral("Binarize"),
@@ -300,7 +297,7 @@ TEST(ProcessWindowLayoutTest, EveryResizableProcessWindowLaysOutWhatItShows)
             EXPECT_NE(window->sizePolicy().verticalPolicy(), QSizePolicy::Fixed) << built.name;
         }
     }
-    EXPECT_EQ(resizable, 19);
+    EXPECT_EQ(resizable, 18);
 }
 
 // The integration tabs set their margins and spacing in the tokens' steps.
@@ -724,8 +721,7 @@ TEST(ProcessWindowLayoutTest, StarMaskAndRecombinationUseTokenSpacing)
     EXPECT_NE(starMaskHost.findChild<QSplitter*>(QStringLiteral("mainSplitter")), nullptr);
 }
 
-// The StarNet and StarNet star mask windows space their content in the tokens' steps and head it in the third heading
-// face.
+// The StarNet window spaces its content in the tokens' steps and heads it in the third heading face.
 TEST(ProcessWindowLayoutTest, StarnetWindowsUseTokenSpacingAndHeadings)
 {
     const auto& t = an::ui::tokens();
@@ -737,16 +733,10 @@ TEST(ProcessWindowLayoutTest, StarnetWindowsUseTokenSpacingAndHeadings)
     EXPECT_EQ(starnetHost.layout()->spacing(), t.spacing.md);
     EXPECT_EQ(starnetHost.layout()->contentsMargins().left(), t.spacing.md);
     EXPECT_EQ(starnetUi.label->font(), t.typography.heading3);
-
-    QWidget starnetMaskHost;
-    const auto starnetMaskUi = an::ui::processes::buildStarnetStarMaskProcessUi(&starnetMaskHost);
-    ASSERT_NE(starnetMaskHost.layout(), nullptr);
-    ASSERT_NE(starnetMaskUi.label, nullptr);
-    ASSERT_NE(starnetMaskUi.groupBox, nullptr);
-    ASSERT_NE(starnetMaskUi.groupBox_2, nullptr);
-    EXPECT_EQ(starnetMaskHost.layout()->spacing(), t.spacing.md);
-    EXPECT_EQ(starnetMaskHost.layout()->contentsMargins().left(), t.spacing.md);
-    EXPECT_EQ(starnetMaskUi.label->font(), t.typography.heading3);
+    ASSERT_NE(starnetUi.starMaskGroupBox, nullptr);
+    ASSERT_NE(starnetUi.starMaskGroupBox->layout(), nullptr);
+    EXPECT_EQ(starnetUi.starMaskGroupBox->layout()->contentsMargins().left(), t.spacing.md);
+    EXPECT_EQ(starnetUi.starMaskGrid->horizontalSpacing(), t.spacing.sm);
 }
 
 // The crop, rotate and resize windows space their forms in the tokens' steps.

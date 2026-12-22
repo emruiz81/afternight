@@ -92,7 +92,6 @@ sensor_calibration.actionRange_Selection | preview page | wide
 non_interactive.actionSelect_Mask | opens no process window
 non_interactive.actionRemove_Mask | opens no process window
 star_object.actionStar_Mask | preview page | wide
-star_object.actionStarnet_Star_Mask | mirror page | standard
 sharpening_enhancement.actionCLA_Histogram_Equalization | preview page | wide
 color.actionColor_Saturation | preview page | wide
 color.actionColor_Calibration_2 | mirror page | wide
