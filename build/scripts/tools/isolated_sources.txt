@@ -3077,6 +3077,7 @@ sources Test_ShellObservatory
     header   src/AfterNightProcesses/processes/ImageRegistrationProcessUiBuilder.h
     header   src/AfterNightControls/components/AnVerticalScrollArea.h
     header   src/AfterNightProcesses/processes/core/RegistrationMetricsPersistenceTypes.h
+    header   src/AfterNightProcesses/processes/core/StarFieldFigures.h
     unit     src/AfterNightTests/Test_ShellObservatory/RecordsTest.cpp
     unit     src/AfterNightTests/Test_ShellObservatory/test_about_dialog.cpp
     unit     src/AfterNightTests/Test_ShellObservatory/test_extension_manager_page.cpp
@@ -5306,6 +5307,7 @@ sources Test_ProcessesCombinations
     header   src/AfterNightControls/components/AnProgressCard.h
     header   src/AfterNightControls/components/AnReadoutGrid.h
     header   src/AfterNightControls/controls/CalibrationPreviewConfig.h
+    header   src/AfterNightControls/controls/ComparisonImageGenerator.h
     header   src/AfterNightControls/controls/DockableControl.h
     header   src/AfterNightControls/controls/GlobalViewControlActions.h
     header   src/AfterNightControls/controls/IAppContext.h
@@ -5699,6 +5701,7 @@ sources Test_ProcessesWorkflowTools
     header   src/AfterNightTests/fixtures/engine/EngineFixtureAdapter.h
     header   src/AfterNightControls/app/WindowPlacement.h
     header   src/AfterNightControls/components/AnWindowHeading.h
+    header   src/AfterNightProcesses/app/ProcessLauncher.h
     include  src/AfterNightTests
     include  src/AfterNightProcesses
     include  src/AfterNightControls
@@ -6258,6 +6261,7 @@ sources Test_ImageIntegration
     header   src/AfterNightProcesses/processes/core/StandaloneRegistrationUtils.h
     header   src/AfterNightProcesses/processes/core/StandaloneStackingSettingsPersistence.h
     header   src/AfterNightProcesses/processes/core/StandaloneStackingUtils.h
+    header   src/AfterNightProcesses/processes/core/StarFieldFigures.h
     header   src/AfterNightProcesses/processes/core/WorkflowToolCompanions.h
     header   src/AfterNightTests/Test_ControlsViewer/ViewerTestContext.h
     header   src/AfterNightTests/Test_ImageIntegration/TempDirFixture.h
@@ -6640,6 +6644,7 @@ sources Test_ProcessFramework
     header   src/AfterNightProcesses/processes/StarProfilerProcessUiBuilder.h
     header   src/AfterNightProcesses/processes/StarReductionProcessUiBuilder.h
     header   src/AfterNightProcesses/processes/StarlessGeneratorRegistry.h
+    header   src/AfterNightProcesses/processes/StarmaskRecombinationProcess.h
     header   src/AfterNightProcesses/processes/StarmaskRecombinationProcessUiBuilder.h
     header   src/AfterNightProcesses/processes/StarnetProcessUiBuilder.h
     header   src/AfterNightProcesses/processes/StatisticalStretchUiBuilder.h
@@ -6649,6 +6654,7 @@ sources Test_ProcessFramework
     header   src/AfterNightProcesses/processes/UnsharpMaskProcessUiBuilder.h
     header   src/AfterNightProcesses/processes/WorkflowToolFiles.h
     header   src/AfterNightProcesses/processes/core/StandaloneStackingUtils.h
+    header   src/AfterNightProcesses/processes/core/StarFieldFigures.h
     header   src/AfterNightProcesses/processes/core/WorkflowSettingsRecords.h
     header   src/AfterNightTests/Test_ControlsExtensionSeam/ExtensionSeamTestSupport.h
     header   src/AfterNightTests/Test_ControlsProcessFramework/ProcessFrameworkTestSupport.h
