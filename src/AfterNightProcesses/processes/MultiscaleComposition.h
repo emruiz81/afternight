@@ -52,8 +52,9 @@ struct LayerSettings
     /// Whether the layer's coefficients are shrunk as noise. Never for the residual.
     bool noiseReduction = false;
 
-    /// The noise threshold, in the dialog's units: twenty of them make one deviation of the layer's noise.
-    double noiseThreshold = 3.0;
+    /// The noise threshold, in deviations of the noise - the larger of the layer's own and the finest layer's: a
+    /// coefficient within it of zero is taken as noise.
+    double noiseThreshold = 0.15;
 
     /// How much of the shrinkage is applied, within [0, 1].
     double noiseAmount = 0.5;

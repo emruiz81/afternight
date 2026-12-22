@@ -1749,7 +1749,7 @@ TEST_F(CombinationsProcessCase, RecombinationProfileShapesFollowTheSelector)
     EXPECT_TRUE(soften->isEnabled());
     EXPECT_FALSE(percent->isEnabled());
     EXPECT_FALSE(pixels->isEnabled());
-    for (const char* shape : {"Bell", "Truncated Bell", "Linear", "Truncated Linear", "Cubic", "Quadratic"})
+    for (const char* shape : {"Bell", "Truncated Bell", "Linear", "Truncated Linear", "Cubic", "Quartic"})
     {
         setCurrentText(*window, "shapeSelector", QString::fromLatin1(shape));
         EXPECT_FALSE(soften->isEnabled()) << shape;

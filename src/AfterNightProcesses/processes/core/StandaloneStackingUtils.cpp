@@ -538,20 +538,20 @@ QString standaloneStackingWeightingLabel(const StandaloneStackingWeightingMode m
     switch (mode)
     {
     case StandaloneStackingWeightingMode::Equal:
-        return QStringLiteral("None (Equal)");
+        return QStringLiteral("None");
     case StandaloneStackingWeightingMode::Fwhm:
-        return QStringLiteral("FWHM");
+        return QStringLiteral("Weighted FWHM");
     case StandaloneStackingWeightingMode::Noise:
         return QStringLiteral("Noise");
     case StandaloneStackingWeightingMode::Snr:
         return QStringLiteral("SNR");
     case StandaloneStackingWeightingMode::Stars:
-        return QStringLiteral("Stars");
+        return QStringLiteral("Number of stars");
     case StandaloneStackingWeightingMode::Exposure:
         return QStringLiteral("Exposure");
     }
 
-    return QStringLiteral("None (Equal)");
+    return QStringLiteral("None");
 }
 
 StandaloneStackingTransformRoleResult

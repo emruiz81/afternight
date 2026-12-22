@@ -439,10 +439,9 @@ std::vector<MasksProcess> makeProcesses()
     processes.back().landing = ResultLanding::NewView;
     processes.back().newViewSuffix = " - STARMASK";
     processes.back().changingMode = "-";
-    processes.back().changingStep =
-        "Created in shaped areas mode. Radius: 3, Threshold: 1.00, Profile: Gaussian. Percent "
-        "Increase: 0.50, Pixel Increase: 0, Min Size: 2, Max Size: 25, Star Shape: "
-        "Truncated Bell";
+    processes.back().changingStep = "Created in shaped areas mode. Radius: 3, Threshold: 1.00, Profile: Gaussian. Size "
+                                    "Factor: 0.50, Pixel Increase: 0, Min Size: 2, Max Size: 25, Star Shape: "
+                                    "Truncated Bell";
 
     processes.push_back(describe<StarReductionProcess, StarReductionProcessParams>(
         "StarReduction", "actionStar_Reduction", "star_object.actionStar_Reduction", "StarReductionProcess",

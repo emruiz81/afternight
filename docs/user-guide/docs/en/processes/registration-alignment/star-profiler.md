@@ -422,20 +422,20 @@ controls:
   - name: Shape
     kind: combo
     default: Truncated Bell
-    options: [Bell, Truncated Bell, Linear, Truncated Linear, Cubic, Quadratic]
+    options: [Bell, Truncated Bell, Linear, Truncated Linear, Cubic, Quartic]
     effect: Chooses the falloff, as Starmask Recombination paints a profile's mask.
     enabled: With **Shaped Areas** ticked.
-  - name: "% Pixel Increase"
+  - name: Size Factor
     kind: spinbox
     default: "0.50"
     widget: {min: 0, max: 1, step: 0.01, decimals: 2}
-    effect: Multiplies the star's long width to give the falloff's radius. 0.50 halves it, it does not add half.
+    effect: Multiplies the star's long width to give the falloff's radius. 0.50 halves it.
     enabled: With **Shaped Areas** ticked.
   - name: Pixel Increase
     kind: spinbox
     default: "0"
     widget: {min: 0, max: 20, step: 1}
-    effect: Adds this many pixels to the radius, after **% Pixel Increase**.
+    effect: Adds this many pixels to the radius, after **Size Factor**.
     enabled: With **Shaped Areas** ticked.
   - name: OK
     kind: button
@@ -594,7 +594,7 @@ The saved profile holds no catalog matches
 :   **Fix.** Detect the stars again and save the profile, or use a profile as the task saved it.
 
 The mask covers only the cores
-:   **Cause.** **% Pixel Increase** multiplies the star's width, and 0.50 halves it.
+:   **Cause.** **Size Factor** multiplies the star's width, and 0.50 halves it.
 :   **Fix.** Raise it toward 1.00, and add **Pixel Increase**.
 
 ## Related

@@ -36,8 +36,12 @@
 #include <QCheckBox>
 #include <QComboBox>
 #include <QDialogButtonBox>
+#include <QDoubleSpinBox>
 #include <QFileInfo>
+#include <QLabel>
 #include <QPushButton>
+#include <QSpinBox>
+#include <QStringList>
 #include <QTemporaryDir>
 
 #include <gtest/gtest.h>
@@ -48,6 +52,7 @@
 #include <cstdint>
 #include <limits>
 #include <optional>
+#include <random>
 #include <string>
 #include <string_view>
 #include <type_traits>
@@ -1599,6 +1604,149 @@ TEST_F(MasksProcessCase, MultiscaleLayerWeightsFollowTheBias)
         EXPECT_EQ(process_utils::multiscale::layerWeight(request, *plan, 2u), 0.0);
         EXPECT_EQ(process_utils::multiscale::layerWeight(request, *plan, 3u), 0.75);
     }
+}
+
+// A layer's noise threshold is in deviations of the layer's noise. One sigma soft-thresholds the finest starlet layer
+// of white noise at its own deviation: the change it makes is every coefficient held to that deviation, about 0.72 of
+// the layer's deviation, where a threshold of a twentieth of one would change a twentieth.
+TEST_F(MasksProcessCase, AMultiscaleNoiseThresholdOfOneSigmaShrinksTheFinestLayerAtItsOwnDeviation)
+{
+    using process_utils::multiscale::LayerSettings;
+    using process_utils::multiscale::TransformRequest;
+    constexpr std::uint32_t side = 256u;
+    std::mt19937 random(20261222u);
+    std::normal_distribution<double> noise(0.0, 0.01);
+    std::vector<float> samples(static_cast<std::size_t>(side) * side);
+    for (float& sample : samples)
+    {
+        sample = static_cast<float>(0.5 + noise(random));
+    }
+    const std::vector<float> source = samples;
+
+    TransformRequest request;
+    request.algorithm = an::MultiscaleAlgorithm::Starlet;
+    request.scaling = an::MultiscaleScalingFunction::BSpline5;
+    request.detailLayers = 2u;
+    request.layers = {
+        LayerSettings{.noiseReduction = true, .noiseThreshold = 1.0, .noiseAmount = 1.0, .noiseIterations = 1},
+        LayerSettings{}, LayerSettings{}};
+    const std::optional<an::ImageExtent> extent = an::ImageExtent::create(side, side, 1u, an::defaultEngineLimits());
+    ASSERT_TRUE(extent.has_value());
+    const std::uint64_t row = static_cast<std::uint64_t>(side) * sizeof(float);
+    const std::optional<an::ImageLayout> layout =
+        an::ImageLayout::createWithStrides(an::ImageLayoutRequest{.extent = *extent,
+                                                                  .elementSizeBytes = sizeof(float),
+                                                                  .samplesPerPixel = 1u,
+                                                                  .planeCount = 1u,
+                                                                  .rowAlignmentBytes = 1u},
+                                           row, row * side, an::defaultEngineLimits());
+    ASSERT_TRUE(layout.has_value());
+    {
+        an::Result<an::ui::ExecutionScope> scope =
+            an::ui::ExecutionScope::admit(session(), an::ui::ExecutionRequest{}, an::ui::ExecutionObserver{});
+        ASSERT_TRUE(scope.hasValue()) << scope.status().message();
+        const an::Status ran = process_utils::multiscale::transformInPlace(
+            *scope, an::SampleType::Float32, samples.data(), *layout, an::KernelValidityView{}, request, nullptr);
+        ASSERT_TRUE(ran.ok()) << ran.message();
+    }
+
+    // The finest layer is the image less its smoothing by the separable B3 spline; away from the edges it is read here
+    // as the transform reads it.
+    constexpr std::array<double, 5u> kernel{1.0 / 16.0, 4.0 / 16.0, 6.0 / 16.0, 4.0 / 16.0, 1.0 / 16.0};
+    const auto at = [&source](std::uint32_t x, std::uint32_t y) {
+        return static_cast<double>(source[static_cast<std::size_t>(y) * side + x]);
+    };
+    std::vector<double> layer;
+    std::vector<double> change;
+    for (std::uint32_t y = 8u; y + 8u < side; ++y)
+    {
+        for (std::uint32_t x = 8u; x + 8u < side; ++x)
+        {
+            double smooth = 0.0;
+            for (std::uint32_t v = 0u; v < 5u; ++v)
+            {
+                for (std::uint32_t u = 0u; u < 5u; ++u)
+                {
+                    smooth += kernel[v] * kernel[u] * at(x + u - 2u, y + v - 2u);
+                }
+            }
+            layer.push_back(at(x, y) - smooth);
+            change.push_back(static_cast<double>(samples[static_cast<std::size_t>(y) * side + x]) - at(x, y));
+        }
+    }
+    double squares = 0.0;
+    for (const double coefficient : layer)
+    {
+        squares += coefficient * coefficient;
+    }
+    const double deviation = std::sqrt(squares / static_cast<double>(layer.size()));
+    double held = 0.0;
+    double changed = 0.0;
+    for (std::size_t index = 0u; index < layer.size(); ++index)
+    {
+        const double kept = (std::min)(std::abs(layer[index]), deviation);
+        held += kept * kept;
+        changed += change[index] * change[index];
+    }
+    const double expected = std::sqrt(held / static_cast<double>(layer.size()));
+    const double measured = std::sqrt(changed / static_cast<double>(change.size()));
+    EXPECT_NEAR(measured / expected, 1.0, 0.1)
+        << "changed " << measured << ", a threshold at one deviation " << expected;
+}
+
+// The multiscale window states a layer's noise threshold in sigmas: it opens at 0.15 of one and takes up to two.
+TEST_F(MasksProcessCase, TheMultiscaleNoiseThresholdIsShownInSigmas)
+{
+    ViewHandle target = sceneView(session(), "stars-rgb-float32", "target");
+    ASSERT_NE(target, nullptr);
+    WindowHandle window = named("MultiscaleLinear").open(*target);
+    auto* threshold = window->findChild<QDoubleSpinBox*>(QStringLiteral("nrThresholdSpinBox"));
+    ASSERT_NE(threshold, nullptr);
+    EXPECT_DOUBLE_EQ(threshold->value(), 0.15);
+    EXPECT_DOUBLE_EQ(threshold->maximum(), 2.0);
+    EXPECT_EQ(threshold->decimals(), 3);
+    auto* bias = window->findChild<QDoubleSpinBox*>(QStringLiteral("biasSpinBox"));
+    ASSERT_NE(bias, nullptr);
+    EXPECT_TRUE(bias->toolTip().contains(QStringLiteral("6")) && bias->toolTip().contains(QStringLiteral("8")))
+        << bias->toolTip().toStdString();
+    window.reset();
+    dropView(context(), target);
+}
+
+// The star mask's controls say what they do: the size factor multiplies each star's radius, the size limits test twice
+// a star's full width at half maximum, and the fourth-power falloff is named Quartic.
+TEST_F(MasksProcessCase, StarMaskNamesWhatItsControlsDo)
+{
+    ViewHandle target = sceneView(session(), "stars-mono-float32-wide", "target");
+    ASSERT_NE(target, nullptr);
+    WindowHandle window = named("StarMask").open(*target);
+    QStringList labels;
+    for (const QLabel* label : window->findChildren<QLabel*>())
+    {
+        labels << label->text();
+    }
+    EXPECT_TRUE(labels.contains(QStringLiteral("Size Factor"))) << labels.join(QStringLiteral(", ")).toStdString();
+    EXPECT_FALSE(labels.contains(QStringLiteral("Percent Increase")));
+    for (const char* name : {"minSizeValue", "maxSizeValue"})
+    {
+        auto* limit = window->findChild<QSpinBox*>(QString::fromLatin1(name));
+        ASSERT_NE(limit, nullptr) << name;
+        EXPECT_TRUE(limit->toolTip().contains(QStringLiteral("twice")) &&
+                    limit->toolTip().contains(QStringLiteral("full width at half maximum")))
+            << name << ": " << limit->toolTip().toStdString();
+    }
+    auto* shapes = window->findChild<QComboBox*>(QStringLiteral("starShapeSelector"));
+    ASSERT_NE(shapes, nullptr);
+    QStringList offered;
+    for (int index = 0; index < shapes->count(); ++index)
+    {
+        offered << shapes->itemText(index);
+    }
+    EXPECT_EQ(offered,
+              (QStringList{QStringLiteral("Bell"), QStringLiteral("Truncated Bell"), QStringLiteral("Linear"),
+                           QStringLiteral("Truncated Linear"), QStringLiteral("Cubic"), QStringLiteral("Quartic")}));
+    window.reset();
+    dropView(context(), target);
 }
 
 // apply: the range selection's smoothing reaches the engine's widest exact Gaussian, and the selection, a mask of its

@@ -4,7 +4,7 @@
   "controls": [
     {"label": "Method", "kind": "combo", "object": "", "group": "Stacking Settings", "visible": true, "default": "Average", "options": ["Average", "Sum", "Maximum", "Minimum", "Median", "Auto-Adaptive Weighted Average"]},
     {"label": "Normalization", "kind": "combo", "object": "", "group": "Stacking Settings", "visible": true, "default": "None", "options": ["None", "Additive", "Multiplicative", "Additive With Scaling", "Multiplicative With Scaling", "Local"]},
-    {"label": "Weighting", "kind": "combo", "object": "", "group": "Stacking Settings", "visible": true, "default": "None (Equal)", "options": ["None (Equal)", "FWHM", "Noise", "SNR", "Stars", "Exposure"]},
+    {"label": "Weighting", "kind": "combo", "object": "", "group": "Stacking Settings", "visible": true, "default": "None", "options": ["None", "Weighted FWHM", "Noise", "SNR", "Number of stars", "Exposure"]},
     {"label": "Scale Estimator", "kind": "combo", "object": "", "group": "Stacking Settings", "visible": true, "default": "IKSS", "options": ["IKSS", "MAD"]},
     {"label": "Comet Mode", "kind": "combo", "object": "", "group": "Stacking Settings", "visible": true, "default": "Stars", "options": ["Stars", "Comet"]},
     {"label": "Configure Local Normalization...", "kind": "button", "object": "", "group": "Stacking Settings", "visible": false, "default": ""},

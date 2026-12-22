@@ -56,7 +56,7 @@ constexpr std::array<ShapeEntry, 6u> kShapes{{
     {"Linear", an::StarMaskShape::Linear},
     {"Truncated Linear", an::StarMaskShape::TruncatedLinear},
     {"Cubic", an::StarMaskShape::Cubic},
-    {"Quadratic", an::StarMaskShape::Quadratic},
+    {"Quartic", an::StarMaskShape::Quadratic},
 }};
 
 [[nodiscard]] an::Status refusal(an::ErrorCode code, std::string message)
@@ -951,8 +951,8 @@ StarmaskRecombinationProcess::describeTypedProcessStep(const StarmaskRecombinati
             "; {} profiled stars as {}{}{}", count,
             params.binaryAreas
                 ? fmt::format("binary areas scaled {:.2f}, softened {:.2f}", params.scaleFactor, params.softenEdges)
-                : fmt::format("{} areas, percent increase {:.2f}, pixel increase {:.0f}",
-                              params.shapeName.toStdString(), params.shape.sizeScale, params.shape.sizeIncrease),
+                : fmt::format("{} areas, size factor {:.2f}, pixel increase {:.0f}", params.shapeName.toStdString(),
+                              params.shape.sizeScale, params.shape.sizeIncrease),
             params.invertMask ? ", mask inverted" : "", count == 0u ? ", unmasked" : "");
     }
     return an::ui::ProcessStep{

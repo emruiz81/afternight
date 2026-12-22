@@ -2,7 +2,7 @@
   "id": "filters.actionMorphological_Transformation",
   "window": "Morphological Transformation <{image}>",
   "controls": [
-    {"label": "Operator", "kind": "combo", "object": "operatorSelector", "group": "Morphological Filter", "visible": true, "default": "Erosion (Minimum)", "options": ["Erosion (Minimum)", "Dilation (Maximum)", "Opening (Dilation + Erosion)", "Closing (Erosion + Dilation)", "Morphological Selection"]},
+    {"label": "Operator", "kind": "combo", "object": "operatorSelector", "group": "Morphological Filter", "visible": true, "default": "Erosion (Minimum)", "options": ["Erosion (Minimum)", "Dilation (Maximum)", "Opening (Erosion, then Dilation)", "Closing (Dilation, then Erosion)", "Morphological Selection"]},
     {"label": "Iterations", "kind": "spinbox", "object": "iterationsValue", "group": "Morphological Filter", "visible": true, "default": "1", "min": 1, "max": 20, "step": 1},
     {"label": "Amount", "kind": "spinbox", "object": "amountValue", "group": "Morphological Filter", "visible": true, "default": "1.00", "min": 0, "max": 1, "step": 0.05, "decimals": 2, "slider": true},
     {"label": "Selection", "kind": "spinbox", "object": "selectionValue", "group": "Morphological Filter", "visible": true, "default": "0.50", "min": 0, "max": 1, "step": 0.05, "decimals": 2, "slider": true},

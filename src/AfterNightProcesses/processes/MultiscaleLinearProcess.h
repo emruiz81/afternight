@@ -38,7 +38,7 @@ struct MultiscaleLayerParams
     bool enabled = true;
     float bias = 0.0f; // Bias where 0 = no change
     bool nrEnabled = false;
-    float nrThreshold = 3.0f; // Sigma units
+    float nrThreshold = 0.15f; // In deviations of the layer's noise
     float nrAmount = 0.5f; // 0..1
     int nrIterations = 1;
 };

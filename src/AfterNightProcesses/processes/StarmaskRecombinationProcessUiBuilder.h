@@ -417,7 +417,7 @@ public:
         label_6->setText(text("Shape"));
         scaleFactorLabel->setText(text("Scale Factor"));
         label_7->setText(text("Soften Edges"));
-        label_8->setText(text("% Pixel Increase"));
+        label_8->setText(text("Size Factor"));
         label_9->setText(text("Pixel Increase"));
         preview->setText(text("Preview"));
 

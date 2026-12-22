@@ -207,8 +207,8 @@ inline ImageStackingProcessUiElements buildImageStackingProcessUi(QWidget* paren
     settingsGrid->addWidget(new QLabel(QStringLiteral("Weighting"), ui.stackingSettingsCard), 1, 0);
     ui.weightingSelector = new QComboBox(ui.stackingSettingsCard);
     ui.weightingSelector->setToolTip(QStringLiteral("Per-frame quality weighting for the stacking combination.\n"
-                                                    "None (Equal): all frames contribute equally.\n"
-                                                    "FWHM / Stars / SNR: weight by quality metric\n"
+                                                    "None: all frames contribute equally.\n"
+                                                    "Weighted FWHM / Number of stars / SNR: weight by quality metric\n"
                                                     "(requires registration metrics database).\n"
                                                     "Noise: weight by each frame's measured background noise.\n"
                                                     "Exposure: weight proportional to exposure time."));

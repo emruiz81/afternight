@@ -528,7 +528,7 @@ controls:
     kind: button
     default: ""
     effect: >-
-      Returns the chosen layer to ticked, a bias of 0, noise reduction off, **Threshold (σ)** at 3.00, **Amount** at
+      Returns the chosen layer to ticked, a bias of 0, noise reduction off, **Threshold (σ)** at 0.150, **Amount** at
       0.50 and **Iterations** at 1.
     tradeoff: Its **Amount** of 0.50 is not the 1.00 the task opens with and **Reset** gives.
   - name: Bias
@@ -544,8 +544,7 @@ controls:
       takes 1 + 8b when it follows a single detail layer, and 1 + 6b otherwise.
     tradeoff: >-
       A bias of 0.5 already makes a layer four times as strong, five times on Layer 1 of the multiscale linear
-      transform, and ringing and clipping grow fast. Its tooltip says the layer is multiplied by 1 plus the bias, which
-      holds only at 0 and below.
+      transform, and ringing and clipping grow fast. Its tooltip states both multipliers.
     scope: >-
       The preview and Apply, after the noise reduction and the deringing of the layer. The layer views of the preview
       scale the layer by five times the bias instead.
@@ -564,13 +563,14 @@ controls:
     persistence: For each layer until the task closes. **Reset** and a finished Apply untick it on every layer.
   - name: Threshold (σ)
     kind: spinbox
-    default: "3.00"
-    widget: {min: 0, max: 40, step: 0.1, decimals: 2}
+    default: "0.150"
+    widget: {min: 0, max: 2, step: 0.005, decimals: 3}
     effect: >-
-      Sets the threshold in twentieths of a noise deviation: 20 is one deviation, and 3 is 0.15 of one. Higher removes
-      more.
+      Sets the threshold in deviations of the noise: 1 is one deviation, and the default 0.150 is 0.15 of one. Higher
+      removes more.
     range: >-
-      The deviation is the larger of the layer's own noise and the noise of Layer 1. With the multiscale linear
+      The slider moves the value in 1,000 equal steps of 0.002. The deviation is the larger of the layer's own noise
+      and the noise of Layer 1. With the multiscale linear
       transform that is mostly the layer's own noise. With the starlet and **B3 Spline (5)** it is the noise of Layer 1
       on every layer, from 4 to nearly 90 times the noise of Layers 2 to 6.
     tradeoff: The same value is therefore much stronger on the deep layers of the starlet than on its Layer 1.
@@ -745,7 +745,7 @@ becomes
 
 \[ w + a\,m\,\bigl(\operatorname{sign}(w)\max(|w| - T,\ 0) - w\bigr) \tag{4} \]
 
-**Noise Reduction** uses \(T = 0.05\,t\,\max(\sigma_1, \sigma_l)\), with \(t\) its **Threshold (σ)**, once per
+**Noise Reduction** uses \(T = t\,\max(\sigma_1, \sigma_l)\), with \(t\) its **Threshold (σ)**, once per
 iteration. **k-Sigma Thresholding** uses \(T = k\,\sigma_l\), with \(k\) its **Threshold (k)**. With \(y\) the deringed
 sum of the weighted layers, and \(L\) and \(H\) the values of **Low Range** and **High Range**, the result is
 
@@ -798,7 +798,7 @@ caption: >-
 | Situation | Start | Then adjust |
 | --- | --- | --- |
 | A grainy linear master | **k-Sigma Thresholding** at 3, its **Amount** from 0.5 to 0.7 | **Amount** up while the faint nebula keeps its texture. |
-| Grain of one size | **Noise Reduction** on Layer 2, or on Layer 1 of the starlet, **Threshold (σ)** from 20 to 40 | The next layer at a lower value, and **Iterations** last. |
+| Grain of one size | **Noise Reduction** on Layer 2, or on Layer 1 of the starlet, **Threshold (σ)** from 1 to 2 | The next layer at a lower value, and **Iterations** last. |
 | Noise in the faint areas only | **Linear Mask**, **Inverted**, **Amplification** about 10 on a linear master | Check **Preview Mask** at an **Amount** of 1 in the Linear display mode. |
 | Small detail on a stretched image | **Bias** from 0.05 to 0.2 on Layers 2 to 4 | **Deringing** with **Dark** at 0.10 if dark rings show around stars. |
 

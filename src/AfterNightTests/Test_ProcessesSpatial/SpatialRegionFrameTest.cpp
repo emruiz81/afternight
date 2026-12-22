@@ -100,7 +100,7 @@ void setManyPasses(std::string_view action, QWidget& window)
     }
     else if (action == "actionMorphological_Transformation")
     {
-        choose(window, "operatorSelector", QStringLiteral("Opening (Dilation + Erosion)"));
+        choose(window, "operatorSelector", QStringLiteral("Opening (Erosion, then Dilation)"));
         setWhole(window, "iterationsValue", 2);
     }
 }

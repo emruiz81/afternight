@@ -743,7 +743,7 @@ public:
         nrThresholdLayout->setObjectName("nrThresholdLayout");
         nrThresholdSlider = new QSlider(layerNrGroup);
         nrThresholdSlider->setObjectName("nrThresholdSlider");
-        nrThresholdSlider->setMaximum(100);
+        nrThresholdSlider->setMaximum(400);
         nrThresholdSlider->setValue(30);
         nrThresholdSlider->setOrientation(Qt::Orientation::Horizontal);
 
@@ -751,10 +751,12 @@ public:
 
         nrThresholdSpinBox = new QDoubleSpinBox(layerNrGroup);
         nrThresholdSpinBox->setObjectName("nrThresholdSpinBox");
+        // In deviations of the layer's noise.
+        nrThresholdSpinBox->setDecimals(3);
         nrThresholdSpinBox->setMinimum(0.000000000000000);
-        nrThresholdSpinBox->setMaximum(40.000000000000000);
-        nrThresholdSpinBox->setSingleStep(0.100000000000000);
-        nrThresholdSpinBox->setValue(3.000000000000000);
+        nrThresholdSpinBox->setMaximum(2.000000000000000);
+        nrThresholdSpinBox->setSingleStep(0.005000000000000);
+        nrThresholdSpinBox->setValue(0.150000000000000);
 
         nrThresholdLayout->addWidget(nrThresholdSpinBox);
 
@@ -964,13 +966,24 @@ public:
 #if QT_CONFIG(tooltip)
         biasSpinBox->setToolTip(QCoreApplication::translate(
             "MultiscaleLinearProcess",
-            "PixInsight-style layer bias: the layer is multiplied by (1 + bias). Positive values enhance structures "
-            "(and noise); negative values reduce the layer contribution.",
+            "The layer is multiplied by 1 + bias. A negative bias is taken as it is, down to -1, which removes the "
+            "layer. A positive bias is multiplied first: by 6 for the starlet transform, and for the multiscale "
+            "linear transform by 8 on its finest layer and 6 on the others, so 0.10 multiplies a starlet layer by 1.6.",
             nullptr));
+        biasSlider->setToolTip(biasSpinBox->toolTip());
 #endif // QT_CONFIG(tooltip)
         layerNrGroup->setTitle(QCoreApplication::translate("MultiscaleLinearProcess", "Noise Reduction", nullptr));
         labelNrThreshold->setText(
             QCoreApplication::translate("MultiscaleLinearProcess", "Threshold (\317\203)", nullptr));
+#if QT_CONFIG(tooltip)
+        nrThresholdSpinBox->setToolTip(QCoreApplication::translate(
+            "MultiscaleLinearProcess",
+            "How far from zero a coefficient of the layer may lie and still be taken as noise, in deviations of the "
+            "noise - the larger of the layer's own and the finest layer's: a coefficient within it is shrunk to zero, "
+            "one beyond it moved toward zero by it.",
+            nullptr));
+        nrThresholdSlider->setToolTip(nrThresholdSpinBox->toolTip());
+#endif // QT_CONFIG(tooltip)
         labelNrAmount->setText(QCoreApplication::translate("MultiscaleLinearProcess", "Amount", nullptr));
         labelNrIterations->setText(QCoreApplication::translate("MultiscaleLinearProcess", "Iterations", nullptr));
         labelTarget->setText(QCoreApplication::translate("MultiscaleLinearProcess", "Target Image", nullptr));

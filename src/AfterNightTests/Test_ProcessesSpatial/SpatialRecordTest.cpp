@@ -219,10 +219,12 @@ struct RecordedMode
         {"morphological-transformation", "dilation", opener<MorphologicalTransformationProcess>(),
          [](QWidget& window) { choose(window, "operatorSelector", QStringLiteral("Dilation (Maximum)")); }},
         {"morphological-transformation", "opening", opener<MorphologicalTransformationProcess>(),
-         [](QWidget& window) { choose(window, "operatorSelector", QStringLiteral("Opening (Dilation + Erosion)")); }},
+         [](QWidget& window) {
+             choose(window, "operatorSelector", QStringLiteral("Opening (Erosion, then Dilation)"));
+         }},
         {"morphological-transformation", "closing-two-iterations", opener<MorphologicalTransformationProcess>(),
          [](QWidget& window) {
-             choose(window, "operatorSelector", QStringLiteral("Closing (Erosion + Dilation)"));
+             choose(window, "operatorSelector", QStringLiteral("Closing (Dilation, then Erosion)"));
              setWhole(window, "iterationsValue", 2);
          }},
     };

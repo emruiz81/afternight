@@ -136,7 +136,7 @@ StarMaskProcess::StarMaskProcess(ImageViewControl* control)
     m_ui.starShapeSelector->addItem("Linear");
     m_ui.starShapeSelector->addItem("Truncated Linear");
     m_ui.starShapeSelector->addItem("Cubic");
-    m_ui.starShapeSelector->addItem("Quadratic");
+    m_ui.starShapeSelector->addItem("Quartic");
 
     m_profileTypeSelector->addItem("Gaussian");
     m_profileTypeSelector->addItem("Moffat");
@@ -585,7 +585,7 @@ an::ui::ProcessStep StarMaskProcess::describeTypedProcessStep(const StarMaskPara
     return an::ui::ProcessStep{
         .name = historyStepName(),
         .description = fmt::format(
-            "Created in {} mode. Radius: {}, Threshold: {:.2f}, Profile: {}{}. Percent Increase: {:.2f}, Pixel "
+            "Created in {} mode. Radius: {}, Threshold: {:.2f}, Profile: {}{}. Size Factor: {:.2f}, Pixel "
             "Increase: {}, Min Size: {}, Max Size: {}, Star Shape: {}",
             params.shapedAreas ? "shaped areas" : "binary areas", detection.searchRadius, detection.noiseSigma,
             detection.model == an::PsfModel::MoffatFreeBeta ? "Moffat" : "Gaussian",

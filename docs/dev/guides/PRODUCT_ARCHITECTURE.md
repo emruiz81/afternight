@@ -1257,7 +1257,9 @@ engine measures in the target (`estimateImageNoise`, the estimate NL-Bayes's aut
 thread pool when the page opens and when the target changes, with From the image ticked until a value is typed: no
 constant fits every image, since a colour sigma far above an image's differences makes the filter a plain mean that
 blurs every star and one far below them filters nothing. A distance in pixels and a fraction of full scale are not
-one number, so the two sigmas are set apart.
+one number, so the two sigmas are set apart. A morphological opening and closing name their two steps in the order
+`chainOf` runs them, and the banding reduction's box says that the highlights are left out of each line's measurement,
+which is all it does: they are corrected with the rest of the line.
 The median, bilateral, cosmetic-correction and morphological windows declare
 `PreviewScaling::NativeRegion` with the reach their plans state; the other five run every frame over the whole
 image, each for a measurement of the whole image or a size-made grid or tiling. The ranking filters leave a non-finite
@@ -1297,8 +1299,12 @@ pool under its own operation and lands through a guard. The star mask has one de
 `paintShapedStarMask` or `paintEllipticalStarMask`); the multiscale transform's layer arithmetic is PixelMath over the
 engine's layer planes (`process_utils::multiscale::transformInPlace`); background extraction keeps its samples as
 positions and refuses a polynomial its samples do not determine; the background previews compute when their button
-asks. Dark structure enhancement removes from seven to ten large scales, the deepest the starlet's stencil reaches
-(`kMaxDarkStructureRemovedLayers`). `Test_ProcessesMasks` holds the behavior records through the windows - star masks by what they paint,
+asks. Each window says what it runs: the star mask's Size Factor multiplies a star's radius and its size limits test
+twice its full width at half maximum; the fourth-power falloff is Quartic wherever a star shape is offered; the
+multiscale transform's noise threshold is in deviations of the noise - the larger of the layer's own and the finest
+layer's - and a positive bias is multiplied by six, or by eight on the multiscale linear transform's finest layer, as
+its tooltip states; dark structure enhancement removes from seven to ten large scales, the deepest the starlet's
+stencil reaches (`kMaxDarkStructureRemovedLayers`). `Test_ProcessesMasks` holds the behavior records through the windows - star masks by what they paint,
 background fits by the smooth surface they differ by - and the behavior dimensions of every process.
 
 ### Combinations (`processes/CombinationProcessSupport.h`, `processes/StarProfileStars.h`)
@@ -1560,7 +1566,8 @@ checks them by name and calibrates each light with `calibrateImage` in its own a
 sixteen-bit codes and dark optimization for a grey light only; `stackStandaloneGroup` states the engine's
 `StackRequest` through the integration's choice maps (`standaloneStackRequest`) and runs `executeStack` over files
 decoded as it asks, carrying the stack's validity mask into the asset it writes, its weightings the engine's sources of
-each name; `core/RegistrationRun.h` is the engine's detector, matcher (`alignStarFields`, `fitRegistrationTransform`, phase
+each name and, where they mean the same thing, Image Integration's names - None, Weighted FWHM, Noise and Number of
+stars; `core/RegistrationRun.h` is the engine's detector, matcher (`alignStarFields`, `fitRegistrationTransform`, phase
 correlation), chromatic-aberration correction in memory and warp onto `planAlignmentCanvas`. Stacking reads every
 frame under `ValidityRule::ZeroIsNoData`, so the zero border an alignment leaves where a frame does not reach is
 neither combined nor judged by a rejection. The tools call the engine rather than run the integration's stages, which

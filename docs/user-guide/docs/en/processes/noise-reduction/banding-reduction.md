@@ -31,8 +31,9 @@ derived: false
 
 Banding Reduction evens out bands that run along the rows or down the columns of an image. It measures the median of
 every row, or of every column with **Vertical Banding**, and adds to every sample of that line the one constant that
-brings its median up to the brightest line's. Each channel is measured and corrected on its own. **Protect From
-Highlights** leaves bright samples out of the measurement, so that a nebula or a galaxy does not count as a band.
+brings its median up to the brightest line's. Each channel is measured and corrected on its own. **Exclude
+highlights from the measurement** leaves bright samples out of the measurement, so that a nebula or a galaxy does not
+count as a band.
 
 **Apply** replaces the image or [sequence](../../reference/glossary.md#sequence) with the corrected one, keeps its
 size and [pixel type](../../reference/glossary.md#pixel-type), and adds one step to its
@@ -47,8 +48,8 @@ alt: >-
   From Highlights box ticked, Sigma at 1.00 with its slider and the Vertical Banding box unticked. Reset, Close and
   Apply stand in its footer.
 caption: >-
-  Banding Reduction on a corner of the linear master with bands added, Protect From Highlights ticked and Sigma at
-  1.00, the preview area on. The readout at the top is counted from the preview.
+  Banding Reduction on a corner of the linear master with bands added, Exclude highlights from the measurement
+  ticked and Sigma at 1.00, the preview area on. The readout at the top is counted from the preview.
 ```
 
 ## Before you start
@@ -76,8 +77,8 @@ caption: >-
    holds its controls.
 2. **Choose the direction.** Leave **Vertical Banding** unticked for bands that run across the image, along its rows.
    Tick it for bands that run down its columns.
-3. **Protect the measurement.** Tick **Protect From Highlights** whenever a nebula, a galaxy or bright stars cross
-   the lines. **Sigma** becomes available.
+3. **Protect the measurement.** Tick **Exclude highlights from the measurement** whenever a nebula, a galaxy or
+   bright stars cross the lines. **Sigma** becomes available.
 4. **Set Sigma.** Raise **Sigma** when the lines through bright objects still come out darker than the rest. Lower it
    when a band through a bright area is left as it was.
 5. **Set the amount.** Leave **Amount** at 1 to bring every line to the brightest. Lower it to correct part of the way.
@@ -106,25 +107,25 @@ controls:
     tradeoff: At 0 nothing is added, but every line is still measured. In an integer image a high value can push bright samples to the top of the type, where they are cut.
     scope: The preview and Apply, on each channel **Channel** selects, before the mask.
     persistence: Until the task closes. **Reset** and a finished Apply return it to its default.
-  - name: Protect From Highlights
+  - name: Exclude highlights from the measurement
     kind: check
     default: "Off"
     effect: Leaves the samples at or above a point that **Sigma** sets out of each line's median, so that a nebula, a galaxy or bright stars do not raise the level the line is measured at.
     range: The point lies above the channel's median by 1.4826 times its median absolute deviation, divided by **Sigma**, as equation (1) gives.
     enabled: Disabled while Apply runs. Ticking it enables **Sigma**.
-    tradeoff: It changes only the measurement. Every sample of a line, a bright one included, gets the line's correction, whatever its tooltip says about keeping the filter from bright areas. A line whose every sample lies above the point is left as it was.
+    tradeoff: It changes only the measurement, as its name says. Every sample of a line, a bright one included, gets the line's correction. A line whose every sample lies above the point is left as it was.
     scope: The preview and Apply, on each channel **Channel** selects.
-    persistence: Until the task closes. **Reset** and a finished Apply untick it. The history shows it only through the `Inv Sigma` value it adds.
+    persistence: Until the task closes. **Reset** and a finished Apply untick it. The history shows it only through the `Sigma` value it adds.
   - name: Sigma
     kind: spinbox
     default: "1.00"
     widget: {min: 0, max: 5, step: 0.05, decimals: 2}
     effect: Sets the point above which samples are left out, as a divisor. Higher brings the point down toward the median and leaves more samples out. Lower raises it.
-    range: The slider moves it in 1,000 equal steps of 0.005. At 0 no sample is left out, as with **Protect From Highlights** unticked.
-    enabled: While **Protect From Highlights** is ticked, and not while Apply runs.
-    tradeoff: Its tooltip calls it a standard deviation for the detection, but it divides, so a higher value leaves out more samples, not fewer. Set high, the lines are measured on the darker half of the noise alone, and more lines through bright areas lose every sample and are left uncorrected.
+    range: The slider moves it in 1,000 equal steps of 0.005. At 0 no sample is left out, as with **Exclude highlights from the measurement** unticked.
+    enabled: While **Exclude highlights from the measurement** is ticked, and not while Apply runs.
+    tradeoff: It divides, so a higher value leaves out more samples, not fewer. Set high, the lines are measured on the darker half of the noise alone, and more lines through bright areas lose every sample and are left uncorrected.
     scope: The preview and Apply, on each channel **Channel** selects.
-    persistence: Until the task closes. **Reset** and a finished Apply return it to its default and disable it. While **Protect From Highlights** is ticked, the history records it as `Inv Sigma`, also at 0.
+    persistence: Until the task closes. **Reset** and a finished Apply return it to its default and disable it. While **Exclude highlights from the measurement** is ticked, the history records it as `Sigma`, also at 0.
   - name: Vertical Banding
     kind: check
     default: "Off"
@@ -170,15 +171,15 @@ controls:
     effect: Corrects the whole image, or every frame of the sequence, with the values and **Channel** as they are when you press it, and then returns the four values to their defaults.
     enabled: From the moment the task opens, at any values.
     tradeoff: The column shows the run of a single image too. Its bar stays at the start, because the filter reports no share done within a frame, and **Cancel**, in Apply's place meanwhile, stops the run at the next group of lines. The lines are measured in groups, in parallel on the threads the run is granted, with a working plane of one channel, one buffer for each line of a group and one value for each line, beside the second copy every run needs.
-    persistence: "The history step is **Banding Reduction** and reads, for example, `Amount 1, Inv Sigma 1, Vertical Banding: false in channel: RGB`. Without **Protect From Highlights** the `Inv Sigma` part is missing, and for a grayscale image it ends after the `Vertical Banding` value. The mask is not recorded. The header cards, the plate solution and the recorded processing state are kept."
+    persistence: "The history step is **Banding Reduction** and reads, for example, `Amount 1, Sigma 1, Vertical Banding: false in channel: RGB`. Without **Exclude highlights from the measurement** the `Sigma` part is missing, and for a grayscale image it ends after the `Vertical Banding` value. The mask is not recorded. The header cards, the plate solution and the recorded processing state are kept."
 ```
 
 ## How it works
 
 1. Each channel that **Channel** selects is measured and corrected on its own, in its own units, in single
    precision. Its background is the median of its valid samples.
-2. With **Protect From Highlights**, the samples at or above the point of equation (1) are left out of the lines'
-   measurement.
+2. With **Exclude highlights from the measurement**, the samples at or above the point of equation (1) are left out
+   of the lines' measurement. They are corrected with the rest of their line.
 3. Each row, or each column with **Vertical Banding**, is measured by the median of its remaining samples. Its
    correction is the distance from its median up to the median of the brightest line of the channel, so no
    correction is below zero.
@@ -196,7 +197,7 @@ the samples at or above
 
 \[ t = b + \frac{1.4826\,d}{s} \tag{1} \]
 
-are left out of the measurement while **Protect From Highlights** is ticked. With \(m_j\) the median of what remains
+are left out of the measurement while **Exclude highlights from the measurement** is ticked. With \(m_j\) the median of what remains
 of line \(j\) and \(a\) the value of **Amount**, every sample of that line gets
 
 \[ c_j = a\,\bigl(\max_k m_k - m_j\bigr) \tag{2} \]
@@ -221,8 +222,8 @@ The linear [master](../../reference/glossary.md#master) has no bands of its own:
 differ by about 0.00003, no more than the noise of a median. The pair is therefore made on a crop of 1,100 by 820
 pixels from the top right corner of the master, a star field with little nebula, starting at x 5800 and y 200.
 [Pixel Math](../pixel-math/pixel-math.md) then adds bands to the crop: `$T + 0.001*sin(y()*y())` moves every row by
-its own amount between -0.001 and 0.001, `y()` counting the crop's own rows from 0. The task has **Protect From
-Highlights** ticked and **Sigma** at 1.00.
+its own amount between -0.001 and 0.001, `y()` counting the crop's own rows from 0. The task has **Exclude
+highlights from the measurement** ticked and **Sigma** at 1.00.
 
 The banded crop's green channel has its median at 0.0283 and \(1.4826\,d\) at 0.0017, so by equation (1) the point is
 0.0299, and at a **Sigma** of 2.00 it would be 0.0291. The stars and the upper part of the noise are left out of the
@@ -249,7 +250,8 @@ images:
     label: After
 caption: >-
   A star field from the top right corner of the linear Carina Nebula master at 100 %, with bands added by Pixel Math,
-  without and with Banding Reduction at Protect From Highlights ticked and Sigma 1.00, both then stretched by Histogram
+  without and with Banding Reduction at Exclude highlights from the measurement ticked and Sigma 1.00, both then
+  stretched by Histogram
   Transformation with Shadows and Midtones at 0.02.
 ```
 
@@ -257,16 +259,16 @@ caption: >-
 
 | Situation | Start | Then adjust |
 | --- | --- | --- |
-| Bands along the rows of a frame or master | **Protect From Highlights** ticked, **Sigma** at 1.00, **Amount** at 1.00 | **Sigma** up if lines through bright objects come out darker, down if a band through them stays. |
+| Bands along the rows of a frame or master | **Exclude highlights from the measurement** ticked, **Sigma** at 1.00, **Amount** at 1.00 | **Sigma** up if lines through bright objects come out darker, down if a band through them stays. |
 | Bands down the columns | **Vertical Banding** ticked, with the same values | The same. |
 | Bands without color | **CIE L* (Lightness)** in **Channel** | Compare with **RGB** on a duplicate. |
 | Quick tries on a large image | The preview area | **Preview area** unticked for the last check. |
 
 ## When it goes wrong
 
-!!! warning "Protect From Highlights does not protect the highlights"
-    It only leaves bright samples out of the measurement. Every sample of a line, a star's included, gets the line's
-    correction. Protect bright areas from the correction with a mask.
+!!! warning "Excluded highlights are still corrected"
+    **Exclude highlights from the measurement** only leaves bright samples out of the measurement. Every sample of a
+    line, a star's included, gets the line's correction. Protect bright areas from the correction with a mask.
 
 !!! warning "A real change of level is flattened too"
     Every line is brought to the brightest line's level, so a gradient, vignetting or a nebula that changes the level
@@ -279,11 +281,11 @@ Bands remain
 
 A dark band runs through a bright object, and the rest of the frame brightens
 :   **Cause.** The lines through the object are measured high, so every other line is raised to their level.
-:   **Fix.** Tick **Protect From Highlights**, and raise **Sigma** until those lines match the rest.
+:   **Fix.** Tick **Exclude highlights from the measurement**, and raise **Sigma** until those lines match the rest.
 
 A band through a bright area is left as it was
 :   **Cause.** Every sample of that line lies above the point **Sigma** sets, so the line is not measured.
-:   **Fix.** Lower **Sigma**, or untick **Protect From Highlights** for that frame.
+:   **Fix.** Lower **Sigma**, or untick **Exclude highlights from the measurement** for that frame.
 
 Raising Sigma leaves out more samples, not fewer
 :   **Cause.** **Sigma** divides the distance of the point from the median.

@@ -83,7 +83,7 @@ caption: >-
    Range** to keep only stars of some brightness.
 5. **Choose the footprint.** Leave **Shaped Areas** ticked for a soft disc on each star, or untick it for solid
    ellipses.
-6. **Size the discs.** Raise **Percent Increase** to cover each star, add **Pixel Increase** for its halo, and choose
+6. **Size the discs.** Raise **Size Factor** to cover each star, add **Pixel Increase** for its halo, and choose
    a **Star Shape**.
 7. **Check the whole image.** Untick **Preview area** in the column's toggles row, and hold ++space++ over the canvas
    to compare with the original.
@@ -219,12 +219,12 @@ controls:
     tradeoff: A disc is round even for an elongated star, since its radius comes from the wider width. An ellipse keeps the star's shape and angle, but its edges are hard and no control here grows or softens it.
     scope: The painting only. The same stars are found either way.
     persistence: Until the task closes. **Reset** ticks it.
-  - name: Percent Increase
+  - name: Size Factor
     kind: spinbox
     default: "0.50"
     widget: {min: 0.01, max: 1, step: 0.05, decimals: 2}
     effect: Multiplies the star's wider fitted width to give the disc's radius, by equation (3). At 1.00 the radius is the full width at half maximum, and the default halves it. Higher makes every disc larger in proportion to its star.
-    range: It is a factor, not a percentage added, whatever its label and its tooltip suggest. The box's step grows and shrinks with the value.
+    range: The box's step grows and shrinks with the value.
     enabled: With **Shaped Areas** ticked.
     tradeoff: Low values cover only the cores. High values on a dense field merge the discs.
     persistence: Until the task closes. **Reset** returns it to its default.
@@ -232,7 +232,7 @@ controls:
     kind: spinbox
     default: "0"
     widget: {min: 0, max: 99, step: 1}
-    effect: Adds this many pixels to every disc's radius, after **Percent Increase**.
+    effect: Adds this many pixels to every disc's radius, after **Size Factor**.
     enabled: With **Shaped Areas** ticked.
     tradeoff: It is the same for every star, so it matters most for the small ones, and it merges neighbouring discs sooner.
     persistence: Until the task closes. **Reset** returns it to its default.
@@ -241,7 +241,7 @@ controls:
     default: "2"
     widget: {min: 0, max: 99, step: 1}
     effect: Leaves out every star whose wider fitted width, doubled, is below this number of pixels. Higher leaves out small stars and hot pixels.
-    range: It tests twice the width, not the radius its tooltip names. Above **Max Size**, the run is refused with the reason.
+    range: It tests twice the full width at half maximum, as its tooltip says. Above **Max Size**, the run is refused with the reason.
     enabled: With **Shaped Areas** ticked. Solid ellipses are painted whatever their size.
     persistence: Until the task closes. **Reset** returns it to its default.
   - name: Max Size
@@ -249,16 +249,15 @@ controls:
     default: "25"
     widget: {min: 0, max: 99, step: 1}
     effect: Leaves out every star whose wider fitted width, doubled, is above this number of pixels. At the default, a star fitted more than 12.5 pixels wide is left out. Lower leaves out more of the large stars.
-    range: It tests twice the width, not the radius its tooltip names.
+    range: It tests twice the full width at half maximum, as its tooltip says.
     enabled: With **Shaped Areas** ticked.
     tradeoff: High values keep large, saturated stars, and any broad structure the detector took for a star.
     persistence: Until the task closes. **Reset** returns it to its default.
   - name: Star Shape
     kind: combo
     default: Truncated Bell
-    options: [Bell, Truncated Bell, Linear, Truncated Linear, Cubic, Quadratic]
-    effect: "Chooses how a disc's value falls from its center to its edge at three radii, by equation (4). **Bell** falls smoothly from the center. **Truncated Bell** is white out to one radius, then falls as the bell. **Linear** is a cone, and **Truncated Linear** a cone that is white over its inner third. **Cubic** and **Quadratic** stay near white longer and fall more steeply at the edge."
-    range: "**Quadratic** uses a fourth power, despite its name."
+    options: [Bell, Truncated Bell, Linear, Truncated Linear, Cubic, Quartic]
+    effect: "Chooses how a disc's value falls from its center to its edge at three radii, by equation (4). **Bell** falls smoothly from the center. **Truncated Bell** is white out to one radius, then falls as the bell. **Linear** is a cone, and **Truncated Linear** a cone that is white over its inner third. **Cubic** and **Quartic**, the third and the fourth power, stay near white longer and fall more steeply at the edge."
     enabled: With **Shaped Areas** ticked.
     tradeoff: The two bells still hold a little value where the disc ends, which leaves a faint square step around a large star. The truncated shapes cover the star's core fully and leave a narrower soft edge.
     persistence: Until the task closes. **Reset** returns it to **Truncated Bell**.
@@ -294,7 +293,7 @@ controls:
     enabled: From the moment the task opens, at any values. While the run works, **Cancel** takes its place, and **Reset**, **Close** and every control of the two groups are disabled.
     tradeoff: The run holds a copy of the image, a floating-point copy of an integer image, the lightness when asked for, and the mask with a floating-point copy for an integer target. Painting checks every star on every row, so many stars with large discs take longer. A sequence adds the disk space of a new temporary sequence.
     scope: The whole image. A preview area does not limit it, and the target's mask is not used. Each frame of a sequence gets the mask of its own stars.
-    persistence: "The new image's history starts with **Star Mask** and the values, as `Created in shaped areas mode. Radius: 5, Threshold: 1.00, Profile: Gaussian. Percent Increase: 0.50, Pixel Increase: 0, Min Size: 2, Max Size: 25, Star Shape: Truncated Bell`. Without **Shaped Areas** it reads `binary areas mode`, and with **Use Lightness** `, on the lightness` follows the profile. The amplitude and roundness windows, **Convergence**, **Relax PSF Checks** and **Minimum Beta** are not recorded. The history does not list the target's steps as inherited lineage. The target and its history are not changed."
+    persistence: "The new image's history starts with **Star Mask** and the values, as `Created in shaped areas mode. Radius: 5, Threshold: 1.00, Profile: Gaussian. Size Factor: 0.50, Pixel Increase: 0, Min Size: 2, Max Size: 25, Star Shape: Truncated Bell`. Without **Shaped Areas** it reads `binary areas mode`, and with **Use Lightness** `, on the lightness` follows the profile. The amplitude and roundness windows, **Convergence**, **Relax PSF Checks** and **Minimum Beta** are not recorded. The history does not list the target's steps as inherited lineage. The target and its history are not changed."
     note: A floating-point target gets the mask's values as they are. An integer target gets them as shares of its range, rounded to the nearest code, ties to the even one, from the smallest code of a signed type to its largest. Nothing is written to a file, so save the mask if you need it after the session.
 ```
 
@@ -351,7 +350,7 @@ With \(w_1 \ge w_2\) a star's fitted full widths at half maximum, its roundness 
 
 \[ m_1 \le 2\,w_1 \le m_2 \tag{2} \]
 
-With \(p\) the value of **Percent Increase** and \(q\) that of **Pixel Increase**, its radius is
+With \(p\) the value of **Size Factor** and \(q\) that of **Pixel Increase**, its radius is
 
 \[ R = p\,w_1 + q \tag{3} \]
 
@@ -364,7 +363,7 @@ With \(d\) the distance from the star's center to a pixel's center, the six shap
 \text{Linear} &= \max\bigl(0,\ 1 - \tfrac{d}{3R}\bigr) &
 \text{Truncated Linear} &= \min\bigl(1,\ 1.5 \max\bigl(0,\ 1 - \tfrac{d}{3R}\bigr)\bigr) \\
 \text{Cubic} &= \max\bigl(0,\ 1 - (\tfrac{d}{3R})^3\bigr) &
-\text{Quadratic} &= \max\bigl(0,\ 1 - (\tfrac{d}{3R})^4\bigr)
+\text{Quartic} &= \max\bigl(0,\ 1 - (\tfrac{d}{3R})^4\bigr)
 \end{aligned}
 \tag{4}
 \]
@@ -410,14 +409,14 @@ images:
     label: Mask
 caption: >-
   The middle of the linear Carina Nebula master at 100 % in the Autostretch display, and the same place in the mask
-  Apply made with Percent Increase at 1.00, shown in the Linear display.
+  Apply made with Size Factor at 1.00, shown in the Linear display.
 ```
 
 ## Starting points
 
 | Situation | Start | Then adjust |
 | --- | --- | --- |
-| A mask that covers whole stars, to protect them | **Percent Increase** at 1.00, the rest at its defaults | **Pixel Increase** by 1 or 2 until the halos are white at 100 %. |
+| A mask that covers whole stars, to protect them | **Size Factor** at 1.00, the rest at its defaults | **Pixel Increase** by 1 or 2 until the halos are white at 100 %. |
 | A dense field over bright nebula | **Threshold** at 2, **Min Size** at 4 | **Roundness Threshold** up in steps of 0.1, until the nebula stays black. |
 | Elongated or trailed stars | **Roundness Threshold** at 0.2 | Untick **Shaped Areas** to keep their shape and angle. |
 | A hard selection of the stars | **Shaped Areas** unticked | Grow or soften it afterwards with Morphological Transformation. |
@@ -445,7 +444,7 @@ Noise, hot pixels or knots of nebula are in the mask
 :   **Fix.** Raise **Threshold**, untick **Relax PSF Checks** and raise **Min Size**, checking at 100 %.
 
 The discs cover only the cores of the stars
-:   **Cause.** **Percent Increase** multiplies the star's width, and the default halves it.
+:   **Cause.** **Size Factor** multiplies the star's width, and the default halves it.
 :   **Fix.** Raise it toward 1.00, then add **Pixel Increase**.
 
 The brightest stars are missing from the mask
@@ -453,7 +452,7 @@ The brightest stars are missing from the mask
     Range**.
 :   **Fix.** Raise **Max Size**, and untick **Amplitude Range**.
 
-Min Size, Max Size, Percent Increase or Star Shape change nothing
+Min Size, Max Size, Size Factor or Star Shape change nothing
 :   **Cause.** **Shaped Areas** is unticked, and solid ellipses ignore them.
 :   **Fix.** Tick **Shaped Areas**.
 

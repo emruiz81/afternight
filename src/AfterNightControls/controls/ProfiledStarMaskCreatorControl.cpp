@@ -170,7 +170,7 @@ an::StarMaskShape starMaskShapeFromText(const QString& text)
     {
         return an::StarMaskShape::Cubic;
     }
-    else if (text == "Quadratic")
+    else if (text == "Quartic")
     {
         return an::StarMaskShape::Quadratic;
     }
@@ -322,7 +322,7 @@ void ProfiledStarMaskCreatorControl::initialize()
     m_ui.shapeSelector->addItem("Linear");
     m_ui.shapeSelector->addItem("Truncated Linear");
     m_ui.shapeSelector->addItem("Cubic");
-    m_ui.shapeSelector->addItem("Quadratic");
+    m_ui.shapeSelector->addItem("Quartic");
 
     m_ui.shapeSelector->setCurrentText("Truncated Bell");
 

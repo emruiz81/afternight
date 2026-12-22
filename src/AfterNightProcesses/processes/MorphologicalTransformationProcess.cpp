@@ -473,8 +473,9 @@ void MorphologicalTransformationProcess::initialize()
     m_ui.operatorSelector->clear();
     m_ui.operatorSelector->addItem("Erosion (Minimum)");
     m_ui.operatorSelector->addItem("Dilation (Maximum)");
-    m_ui.operatorSelector->addItem("Opening (Dilation + Erosion)");
-    m_ui.operatorSelector->addItem("Closing (Erosion + Dilation)");
+    // Each composite names its steps in the order `chainOf` runs them.
+    m_ui.operatorSelector->addItem("Opening (Erosion, then Dilation)");
+    m_ui.operatorSelector->addItem("Closing (Dilation, then Erosion)");
     m_ui.operatorSelector->addItem("Morphological Selection");
 
     m_ui.operatorSelector->setCurrentText("Erosion (Minimum)");

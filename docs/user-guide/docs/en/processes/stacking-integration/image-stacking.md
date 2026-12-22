@@ -67,8 +67,8 @@ caption: >-
 - Keep the masters of a color camera as mosaics: Image Calibration needs a bias, dark or flat master with the lights'
   [Bayer pattern](../../reference/glossary.md#bayer-pattern). Leave **Debayer CFA** off for them.
 - Choose a folder with room for every master and map. A file of the same name there is replaced without a question.
-- **FWHM**, **SNR** and **Stars** weighting, and **Comet** mode, read the `registration_metrics.db` that Image
-  Registration writes in its output folder. Choose that folder as the output.
+- **Weighted FWHM**, **SNR** and **Number of stars** weighting, and **Comet** mode, read the
+  `registration_metrics.db` that Image Registration writes in its output folder. Choose that folder as the output.
 
 ## Steps
 
@@ -132,14 +132,14 @@ controls:
     persistence: Kept for the next task. **Reset** returns it to **None**.
   - name: Weighting
     kind: combo
-    default: None (Equal)
-    options: [None (Equal), FWHM, Noise, SNR, Stars, Exposure]
-    effect: Gives each frame a weight in the average. **None (Equal)** weighs every frame alike. **FWHM**, **SNR** and **Stars** read the figures Image Registration recorded for each frame. **Noise** measures each frame's background noise when the stack starts and weighs it by one over its square. **Exposure** weighs each frame by the exposure its header states.
+    default: None
+    options: [None, Weighted FWHM, Noise, SNR, Number of stars, Exposure]
+    effect: Gives each frame a weight in the average. **None** weighs every frame alike. **Weighted FWHM**, **SNR** and **Number of stars** read the figures Image Registration recorded for each frame. **Noise** measures each frame's background noise when the stack starts and weighs it by one over its square. **Exposure** weighs each frame by the exposure its header states.
     range: Only **Average** reads it, with or without a rejection, and **Comet** mode stacks with equal weights. When no frame has the figure, the stack uses equal weights and says why. When only some frames have it, the stack is refused.
-    tradeoff: "**Noise** reads every frame once more before the stack. **FWHM**, **SNR** and **Stars** find their figures only in the `registration_metrics.db` of **Directory**."
+    tradeoff: "**Noise** reads every frame once more before the stack. **Weighted FWHM**, **SNR** and **Number of stars** find their figures only in the `registration_metrics.db` of **Directory**."
     scope: One weight for each frame, the same in every channel.
-    persistence: Kept for the next task. **Reset** returns it to **None (Equal)**.
-    note: "**FWHM**, **Noise** and **Stars** are the weights Image Integration offers as Weighted FWHM, Noise and Number of stars. **SNR** and **Exposure** are this task's own. The tooltip says of **Noise** \"weight by each frame's measured background noise.\""
+    persistence: Kept for the next task, a choice kept under an earlier name, None (Equal), FWHM or Stars, read as the one it was. **Reset** returns it to **None**.
+    note: "**None**, **Weighted FWHM**, **Noise** and **Number of stars** are the weights Image Integration offers under the same names. **SNR** and **Exposure** are this task's own. The tooltip says of **Noise** \"weight by each frame's measured background noise.\""
   - name: Scale Estimator
     kind: combo
     default: IKSS
@@ -159,8 +159,8 @@ controls:
   - name: Weighting warning
     kind: readout
     default: ""
-    effect: Says before you stack that the weighting chosen cannot weigh the frames, such as "Registration metrics were not found in this output directory, so FWHM weighting is falling back to equal weights.", or which frame lacks its figure.
-    enabled: Shown for **FWHM**, **SNR** and **Stars** once a folder is chosen, and for **Exposure** at once, when a frame lacks the figure. **Noise** says so only when the run ends.
+    effect: Says before you stack that the weighting chosen cannot weigh the frames, such as "Registration metrics were not found in this output directory, so Weighted FWHM weighting is falling back to equal weights.", or which frame lacks its figure.
+    enabled: Shown for **Weighted FWHM**, **SNR** and **Number of stars** once a folder is chosen, and for **Exposure** at once, when a frame lacks the figure. **Noise** says so only when the run ends.
   - name: Configure Local Normalization...
     kind: button
     default: ""
@@ -234,7 +234,7 @@ controls:
   - name: Directory
     kind: readout
     default: ""
-    effect: Shows the folder the masters and maps are written to, which is also where **FWHM**, **SNR**, **Stars** and **Comet** read `registration_metrics.db`. It cannot be typed in.
+    effect: Shows the folder the masters and maps are written to, which is also where **Weighted FWHM**, **SNR**, **Number of stars** and **Comet** read `registration_metrics.db`. It cannot be typed in.
     range: A missing folder is created when the run writes.
     persistence: Kept for the next task. **Reset** leaves it as it is.
   - name: Browse
@@ -722,7 +722,7 @@ The test is repeated on what is left until it leaves out nothing more. **Winsori
 \(\sigma\) from a copy of the samples held within \(m \pm 1.5\,\sigma\) and multiplied by 1.134, again and again
 until it moves by less than 0.0005 of itself.
 
-With \(S\) the samples kept and \(w_i\) the weight of frame \(i\), which is 1 under **None (Equal)**, **Average**
+With \(S\) the samples kept and \(w_i\) the weight of frame \(i\), which is 1 under **None**, **Average**
 writes
 
 \[ \bar{x} = \frac{\sum_{i \in S} w_i\,x_i}{\sum_{i \in S} w_i} \tag{3} \]
@@ -835,14 +835,14 @@ caption: >-
 :   **Cause.** No pixel's sum was positive, so **Sum** wrote the sums as they are.
 :   **Fix.** Check that the frames hold signal above zero, or choose **Average**.
 
-"Registration metrics were not found in this output directory, so FWHM weighting is falling back to equal weights."
+"Registration metrics were not found in this output directory, so Weighted FWHM weighting is falling back to equal weights."
 :   **Cause.** **Directory** holds no `registration_metrics.db`, or the frames have no figures in it.
-:   **Fix.** Choose Image Registration's output folder as **Directory**, or choose **None (Equal)** or **Exposure**.
+:   **Fix.** Choose Image Registration's output folder as **Directory**, or choose **None** or **Exposure**.
 
 "Error stacking images" with "on some frames and not on frame"
 :   **Cause.** Only some frames have the figure the weighting reads: an exposure, a registration's figures or a
     measurable noise.
-:   **Fix.** Remove the frames the weighting warning names, add their figures, or choose **None (Equal)**.
+:   **Fix.** Remove the frames the weighting warning names, add their figures, or choose **None**.
 
 "Error stacking images" with "RejectionNeedsMoreFrames"
 :   **Cause.** A group with a rejection holds fewer than three frames.
@@ -873,7 +873,7 @@ More groups, or other file names, than you expected
 - [Image Calibration](../calibration/image-calibration.md), which takes the bias, dark and flat masters this task
   makes.
 - [Image Registration](../registration-alignment/image-registration.md), to align lights before the stack and to
-  record the figures that **FWHM**, **SNR** and **Stars** read.
+  record the figures that **Weighted FWHM**, **SNR** and **Number of stars** read.
 - [Image Integration](image-integration.md) and [Image Integration Lite](image-integration-lite.md), which calibrate,
   register and stack in one run, with [drizzle](../../reference/glossary.md#drizzle) and reports.
 - [Image Stacking Reference](image-stacking-reference.md), for every rejection, normalization and weighting rule, the

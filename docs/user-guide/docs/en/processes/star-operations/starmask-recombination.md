@@ -86,7 +86,7 @@ caption: >-
 6. **Load a profile for a profile mask.** Choose **...** and pick the `.anstars` file, or type its path in **Path**
    and leave the field. **Current Stars** shows how many stars it holds. **Stars Filter** keeps a part of them.
 7. **Shape the profile's mask.** Leave **Shape** at **Binary Areas** and adjust **Scale Factor** and **Soften
-   Edges**, or choose a falloff and adjust **% Pixel Increase** and **Pixel Increase**. **Invert** swaps where the
+   Edges**, or choose a falloff and adjust **Size Factor** and **Pixel Increase**. **Invert** swaps where the
    stars return.
 8. **Check at 100 %.** Zoom the canvas into bright cores, halos and the mask's edges, and hold ++space++ over it to
    see the starless image. **Show Star Profiles** draws a profile's areas over the canvas.
@@ -212,9 +212,9 @@ controls:
   - name: Shape
     kind: combo
     default: Binary Areas
-    options: [Binary Areas, Bell, Truncated Bell, Linear, Truncated Linear, Cubic, Quadratic]
+    options: [Binary Areas, Bell, Truncated Bell, Linear, Truncated Linear, Cubic, Quartic]
     effect: Chooses the area of each star. **Binary Areas** paints a filled ellipse of the star's fit, then softens it. Every other choice paints a round falloff from the center, by the formula of table (6).
-    enabled: While the list holds stars. **Binary Areas** enables **Soften Edges**, the falloffs **% Pixel Increase** and **Pixel Increase**.
+    enabled: While the list holds stars. **Binary Areas** enables **Soften Edges**, the falloffs **Size Factor** and **Pixel Increase**.
     tradeoff: The falloffs are round, so they drop the shape and angle of a star. Where areas overlap, the larger value counts.
     persistence: Until the task closes. **Reset** returns it to **Binary Areas**.
   - name: Scale Factor
@@ -234,11 +234,11 @@ controls:
     enabled: With **Binary Areas** and a list with stars.
     tradeoff: Wide softening also brings back the stars image's background around each star.
     persistence: Until the task closes. **Reset** returns it to 2.
-  - name: "% Pixel Increase"
+  - name: Size Factor
     kind: spinbox
     default: "0.50"
     widget: {min: 0, max: 1, step: 0.03, decimals: 2}
-    effect: Multiplies the star's larger full width to give the falloff's radius, equation (5). 0.50 is half the width, not an increase of half.
+    effect: Multiplies the star's larger full width to give the falloff's radius, equation (5). At 0.50 it is half the width.
     range: A value below 0.01 counts as 0.01.
     enabled: With a falloff in **Shape** and a list with stars.
     persistence: Until the task closes. **Reset** returns it to 0.5.
@@ -246,7 +246,7 @@ controls:
     kind: spinbox
     default: "0"
     widget: {min: 0, max: 20, step: 1}
-    effect: Adds this many pixels to the falloff's radius, after **% Pixel Increase**.
+    effect: Adds this many pixels to the falloff's radius, after **Size Factor**.
     enabled: With a falloff in **Shape** and a list with stars.
     persistence: Until the task closes. **Reset** returns it to 0.
   - name: Preview
@@ -319,7 +319,7 @@ A star of full widths \(W_x\) and \(W_y\), its [FWHM](../../reference/glossary.m
 
 \[ 4\,k\,W_x \quad\text{and}\quad 4\,k\,W_y \tag{4} \]
 
-turned by its fitted angle and blurred by **Soften Edges**. A falloff takes \(p\) of **% Pixel Increase** and \(q\)
+turned by its fitted angle and blurred by **Soften Edges**. A falloff takes \(p\) of **Size Factor** and \(q\)
 pixels of **Pixel Increase** for the radius
 
 \[ \rho = p \max(W_x, W_y) + q \tag{5} \]
@@ -334,7 +334,7 @@ star whose larger width is over 50 pixels is not painted by a falloff.
 | Linear | \( \max\bigl(0,\ 1 - d / 3\rho\bigr) \) |
 | Truncated Linear | \( \min\bigl(1,\ \max(0,\ 1.5 - 1.5\,d / 3\rho)\bigr) \) |
 | Cubic | \( \max\bigl(0,\ 1 - (d / 3\rho)^3\bigr) \) |
-| Quadratic | \( \max\bigl(0,\ 1 - (d / 3\rho)^4\bigr) \) |
+| Quartic | \( \max\bigl(0,\ 1 - (d / 3\rho)^4\bigr) \) |
 
 The pixel types rank from 8-bit signed up to 64-bit floating point, signed before unsigned and integer before
 floating point. The mask does not change the result's type.

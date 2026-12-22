@@ -842,7 +842,7 @@ void MultiscaleLinearProcess::onResetCurrentLayer()
     m_LayerParams[m_SelectedLayerIndex].enabled = true;
     m_LayerParams[m_SelectedLayerIndex].bias = 0.0f;
     m_LayerParams[m_SelectedLayerIndex].nrEnabled = false;
-    m_LayerParams[m_SelectedLayerIndex].nrThreshold = 3.0f;
+    m_LayerParams[m_SelectedLayerIndex].nrThreshold = 0.15f;
     m_LayerParams[m_SelectedLayerIndex].nrAmount = 0.5f;
     m_LayerParams[m_SelectedLayerIndex].nrIterations = 1;
 
@@ -1173,7 +1173,7 @@ void MultiscaleLinearProcess::initialize()
         layer.enabled = true;
         layer.bias = 0.0f;
         layer.nrEnabled = false;
-        layer.nrThreshold = 3.0f;
+        layer.nrThreshold = 0.15f;
         layer.nrAmount = 1.0f;
         layer.nrIterations = 1;
         m_LayerParams.push_back(layer);

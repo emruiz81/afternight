@@ -7,11 +7,13 @@
 /// elements and the selection mode the engine's footprint rank makes possible; the patch denoiser's cap and its
 /// refusal of a frame too small for its search; the bilateral filter's
 /// derived radius, its colour sigma opening at three times the noise measured in the target and what the filter does at
-/// its opening values; a colour CLAHE that equalizes the lightness alone, and an equalized result recorded nonlinear
-/// where its body wrote it; and the amount a modulated process's parameters start at.
+/// its opening values; opening and closing named in the order they run; the banding reduction's highlight box; a colour
+/// CLAHE that equalizes the lightness alone, and an equalized result recorded nonlinear where
+/// its body wrote it; and the amount a modulated process's parameters start at.
 
 #include "Test_ProcessesSpatial/SpatialProcessesTestSupport.h"
 
+#include "processes/BandingReductionProcess.h"
 #include "processes/BilateralFilterProcess.h"
 #include "processes/CLAHEProcess.h"
 #include "processes/CosmeticCorrectionProcess.h"
@@ -47,6 +49,7 @@
 #include <limits>
 #include <random>
 #include <string>
+#include <tuple>
 #include <variant>
 #include <vector>
 
@@ -486,6 +489,38 @@ TEST(MorphologyTest, IterationsPastOneCallsRepeatsAreAllApplied)
     }
 }
 
+// Opening is an erosion and then a dilation, and its label says so; closing is a dilation and then an erosion. Each is
+// the two applied one after the other, sample for sample.
+TEST(MorphologyTest, OpeningAndClosingNameTheOrderTheyRunIn)
+{
+    std::unique_ptr<ProcessTestContext> context = openProcessContext();
+    ASSERT_NE(context, nullptr);
+    const InstalledContext installed(*context);
+    const std::vector<std::tuple<QString, QString, QString>> composites{
+        {QStringLiteral("Opening (Erosion, then Dilation)"), QStringLiteral("Erosion (Minimum)"),
+         QStringLiteral("Dilation (Maximum)")},
+        {QStringLiteral("Closing (Dilation, then Erosion)"), QStringLiteral("Dilation (Maximum)"),
+         QStringLiteral("Erosion (Minimum)")},
+    };
+    for (const auto& [composite, first, second] : composites)
+    {
+        SCOPED_TRACE(composite.toStdString());
+        const auto whole =
+            appliedOver<MorphologicalTransformationProcess>(*context, "stars-mono-float32", morphology(composite, 5));
+        const auto once =
+            appliedOver<MorphologicalTransformationProcess>(*context, "stars-mono-float32", morphology(first, 5));
+        ASSERT_TRUE(whole.has_value() && once.has_value());
+        std::optional<an::ui::ImageDocument> between = greyDocument(
+            context->engineSession(), once->width(), once->height(),
+            [&once](std::uint32_t x, std::uint32_t y) { return static_cast<float>(once->value(x, y, 0u)); });
+        ASSERT_TRUE(between.has_value());
+        const auto twice =
+            appliedOver<MorphologicalTransformationProcess>(*context, std::move(*between), morphology(second, 5));
+        ASSERT_TRUE(twice.has_value());
+        EXPECT_TRUE(identicalSamples(*whole, *twice));
+    }
+}
+
 // An element with no cell switched on has nothing to apply: Apply is unavailable until a cell is.
 TEST(MorphologyTest, AnEmptyElementCannotBeApplied)
 {
@@ -644,6 +679,27 @@ TEST(BilateralFilterTest, AtItsOpeningValuesTheFilterSmoothsTheGrainAndKeepsASta
     const std::uint32_t centre = kFieldSide / 2u;
     const double core = static_cast<double>(field[static_cast<std::size_t>(centre) * kFieldSide + centre]) - kFieldSky;
     EXPECT_GT(filtered->value(centre, centre, 0u) - kFieldSky, 0.9 * core) << "the star's core";
+}
+
+// The highlight box says what it does: the samples above its point are left out of the measurement of each row, and
+// still corrected with the rest. The step names the point as the dialog does, Sigma.
+TEST(BandingReductionTest, TheHighlightBoxSaysItLeavesThemOutOfTheMeasurementAndTheStepSaysSigma)
+{
+    std::unique_ptr<ProcessTestContext> context = openProcessContext();
+    ASSERT_NE(context, nullptr);
+    const InstalledContext installed(*context);
+    std::optional<an::ui::ImageDocument> document = fixtureDocument(context->engineSession(), "stars-mono-float32");
+    ASSERT_TRUE(document.has_value());
+    const TargetView target(*context, "stars", std::move(*document));
+    const ProbedWindow window = openProbed<BandingReductionProcess>(target.view());
+    auto* box = widgetNamed<QCheckBox>(*window, "protectFromHighlights");
+    ASSERT_NE(box, nullptr);
+    EXPECT_EQ(box->text(), QStringLiteral("Exclude highlights from the measurement"));
+    box->setChecked(true);
+    setReal(*window, "sigmaValue", 2.0);
+    const std::string step = window.probe->step().description;
+    EXPECT_NE(step.find(", Sigma 2,"), std::string::npos) << step;
+    EXPECT_EQ(step.find("Inv Sigma"), std::string::npos) << step;
 }
 
 // The ranking filters read a floating plane's non-finite samples as meaning nothing, and an integer plane under its own
