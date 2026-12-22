@@ -2,9 +2,10 @@
 // SPDX-FileCopyrightText: 2026 Ezequiel Ruiz
 
 /// @file
-/// The Image Compare window: the selectors, the compare modes and the splitter's interaction on the GUI thread; the
-/// second image's presentation for the split on the thread pool under an operation of its own, landed only while it is
-/// the latest asked for; the two histograms counted by their schedulers; and a run that copies the target.
+/// The Image Compare window: the selectors, the compare modes, the blink's timer and the splitter's interaction on the
+/// GUI thread; the second image's presentation for the split, the difference image and the difference's measurement on
+/// the thread pool, each under an operation of its own and landed only while it is the latest asked for; the two
+/// histograms counted by their schedulers; and a run that copies the target.
 
 #include "stdafx.hpp"
 #include "ImageCompareProcess.h"
@@ -17,6 +18,7 @@
 #include "processes/ProcessCommonUtils.h"
 #include "session/ExecutionScope.h"
 #include "session/IEngineSessionProvider.h"
+#include "components/AnReadoutGrid.h"
 #include "theme/AnDesignTokens.h"
 #include "widgets/ChannelDisplayStrategy.h"
 #include "widgets/HistogramCompanions.h"
@@ -40,11 +42,13 @@
 #include <QPointer>
 #include <QSignalBlocker>
 #include <QThreadPool>
+#include <QTimer>
 #include <QVBoxLayout>
 
 #include <array>
 #include <atomic>
 #include <utility>
+#include <vector>
 
 namespace
 {
@@ -79,10 +83,64 @@ void postToGui(std::function<void()> function)
     }
 }
 
+/// Whether a mode shows the second image past a splitter.
+[[nodiscard]] bool isSplit(an::ui::processes::ImageCompareMode mode) noexcept
+{
+    return mode == an::ui::processes::ImageCompareMode::HorizontalSplit ||
+           mode == an::ui::processes::ImageCompareMode::VerticalSplit;
+}
+
+/// The name of a channel in the readout: R, G, B and A of a colour image, K of a grey one.
+[[nodiscard]] QString channelName(std::size_t channel, std::size_t channels)
+{
+    if (channels == 1u)
+    {
+        return QStringLiteral("K");
+    }
+    static constexpr std::array<const char*, 4u> kNames{"R", "G", "B", "A"};
+    return channel < kNames.size() && channels <= kNames.size() ? QString::fromLatin1(kNames[channel])
+                                                                : QStringLiteral("C%1").arg(channel + 1u);
+}
+
+/// A figure of the readout, in four significant digits.
+[[nodiscard]] QString figureText(double value)
+{
+    return QString::number(value, 'g', 4);
+}
+
+/// Names on a page's Compare the first image and what the mode's alternate is: the second image, or the difference.
+void nameCompare(an::ui::ProcessPageLayout& page, an::ui::processes::ImageCompareMode mode)
+{
+    const bool difference = mode == an::ui::processes::ImageCompareMode::Difference;
+    page.setCompareNames(
+        QCoreApplication::translate("ImageCompareProcess", "Image 1"),
+        difference ? QCoreApplication::translate("ImageCompareProcess", "Difference")
+                   : QCoreApplication::translate("ImageCompareProcess", "Image 2"),
+        difference
+            ? QCoreApplication::translate("ImageCompareProcess", "Show the first image or the difference (Space)")
+            : QCoreApplication::translate("ImageCompareProcess", "Show the other image (Space)"));
+}
+
+/// What a difference's numbers are, said after the largest.
+[[nodiscard]] QString unitOf(an::NumericDomain domain)
+{
+    switch (domain)
+    {
+    case an::NumericDomain::NormalizedLinear:
+    case an::NumericDomain::EncodedNonlinear:
+        return QStringLiteral(" of full scale");
+    case an::NumericDomain::RawSensorCode:
+        return QStringLiteral(" in the sensor's codes");
+    case an::NumericDomain::PhysicalScaled:
+        break;
+    }
+    return QStringLiteral(" in the images' units");
+}
+
 } // namespace
 
-/// A presentation of the second image on its way: the generation a landing is checked against, whether one is pending
-/// and how many have been shown.
+/// A piece of the window's work on the thread pool - the split's presentation, a measurement or a difference: the
+/// generation a landing is checked against, whether one is pending and how many have landed.
 struct ImageCompareProcess::OverlayWork
 {
     std::atomic<std::uint64_t> generation{0u};
@@ -92,9 +150,17 @@ struct ImageCompareProcess::OverlayWork
 
 ImageCompareProcess::ImageCompareProcess(ImageViewControl* control)
     : an::ui::TypedProcessControl<std::monostate>(control, getProcessNameStatic()),
-      m_overlay(std::make_shared<OverlayWork>())
+      m_overlay(std::make_shared<OverlayWork>()), m_measure(std::make_shared<OverlayWork>()),
+      m_difference(std::make_shared<OverlayWork>())
 {
     m_ui = an::ui::processes::buildImageCompareProcessUi(this);
+    m_blinkTimer = new QTimer(this);
+    m_blinkTimer->setInterval(m_ui.blinkInterval->value());
+    QObject::connect(m_blinkTimer, &QTimer::timeout, this, &ImageCompareProcess::blinkOnce);
+    QObject::connect(m_ui.blinkInterval, &QSpinBox::valueChanged, this,
+                     [this](const int interval) { m_blinkTimer->setInterval(interval); });
+    QObject::connect(m_ui.differenceGain, &QDoubleSpinBox::valueChanged, this,
+                     [this](double) { refreshDifferenceImage(); });
     setProcessDescription(
         QStringLiteral("Compare two images with synchronized histogram preview and alternate-image inspection."));
 
@@ -133,6 +199,7 @@ ImageCompareProcess::ImageCompareProcess(ImageViewControl* control)
     setExecutionAutostretchSupported(true);
     setupPreviewControl(false);
     updateCompareHistogramPreview();
+    showMeasurement();
 
     refreshTheme();
 }
@@ -140,6 +207,8 @@ ImageCompareProcess::ImageCompareProcess(ImageViewControl* control)
 ImageCompareProcess::~ImageCompareProcess()
 {
     m_overlay->generation.fetch_add(1u);
+    m_measure->generation.fetch_add(1u);
+    m_difference->generation.fetch_add(1u);
     cleanupPreviewBindings();
 }
 
@@ -207,6 +276,31 @@ bool ImageCompareProcess::histogramsIdle() const
 {
     return (!m_primaryHistogramCounts || m_primaryHistogramCounts->isIdle()) &&
            (!m_secondaryHistogramCounts || m_secondaryHistogramCounts->isIdle());
+}
+
+bool ImageCompareProcess::isMeasurementPending() const noexcept
+{
+    return m_measure->pending.load();
+}
+
+const std::optional<an::ui::DifferenceMeasurement>& ImageCompareProcess::differenceMeasurement() const noexcept
+{
+    return m_measurement;
+}
+
+bool ImageCompareProcess::isDifferencePending() const noexcept
+{
+    return m_difference->pending.load();
+}
+
+std::uint64_t ImageCompareProcess::differencesShown() const noexcept
+{
+    return m_difference->shown;
+}
+
+std::uint64_t ImageCompareProcess::blinksShown() const noexcept
+{
+    return m_blinks;
 }
 
 void ImageCompareProcess::refreshTheme()
@@ -371,6 +465,9 @@ void ImageCompareProcess::updateCompareHistogramPreview()
     m_primaryHistogramCounts->count(primaryHistogramAsset());
     m_secondaryHistogramCounts->count(secondaryHistogramAsset());
     updateCompareHistogramVisibility();
+    // Whatever changed the histograms' images may have changed the pair: each is made again only when it has.
+    refreshMeasurement();
+    refreshDifferenceImage();
 }
 
 void ImageCompareProcess::updateCompareHistogramLabels()
@@ -389,6 +486,7 @@ void ImageCompareProcess::updateCompareHistogramLabels()
 
 void ImageCompareProcess::updateCompareHistogramVisibility()
 {
+    // Every mode but the toggle shows both images' histograms at once.
     const bool splitModeEnabled = m_compareMode != an::ui::processes::ImageCompareMode::Toggle;
     const bool hasSecondaryImage = secondaryHistogramAsset() != nullptr;
     const bool showCompareHeaders = splitModeEnabled && hasSecondaryImage;
@@ -618,7 +716,7 @@ void ImageCompareProcess::onAlternateImageEnabled(ImageViewControl* ctrl)
     {
         return;
     }
-    if (m_compareMode != an::ui::processes::ImageCompareMode::Toggle && m_splitModule && m_rt_preview_view_control)
+    if (isSplit(m_compareMode) && m_splitModule && m_rt_preview_view_control)
     {
         // The toolbar's switch, in a split: swap the sides and keep the split module in charge of the display.
         swapSplitImages();
@@ -644,11 +742,17 @@ std::unique_ptr<an::ui::ProcessPageLayout> ImageCompareProcess::makePageLayout()
     std::unique_ptr<an::ui::ProcessPageLayout> page = TypedProcessControl<std::monostate>::makePageLayout();
     if (page != nullptr)
     {
-        page->setCompareNames(QCoreApplication::translate("ImageCompareProcess", "Image 1"),
-                              QCoreApplication::translate("ImageCompareProcess", "Image 2"),
-                              QCoreApplication::translate("ImageCompareProcess", "Show the other image (Space)"));
+        nameCompare(*page, m_compareMode);
     }
     return page;
+}
+
+void ImageCompareProcess::updateCompareNames()
+{
+    if (an::ui::ProcessPageLayout* page = pageLayout(); page != nullptr)
+    {
+        nameCompare(*page, m_compareMode);
+    }
 }
 
 void ImageCompareProcess::on_secondImageSelector_currentTextChanged(const QString& str)
@@ -659,14 +763,16 @@ void ImageCompareProcess::on_secondImageSelector_currentTextChanged(const QStrin
         return;
     }
     const std::shared_ptr<const an::consumer::ImageAsset> second = secondAsset();
-    if (m_compareMode == an::ui::processes::ImageCompareMode::Toggle)
+    if (m_compareMode == an::ui::processes::ImageCompareMode::Toggle ||
+        m_compareMode == an::ui::processes::ImageCompareMode::Blink)
     {
-        m_rt_preview_view_control->setAlternateAsset(
-            second ? second
-                   : (m_rt_preview_view_control->hasImage() ? m_rt_preview_view_control->document().asset() : nullptr),
-            true);
+        if (!second)
+        {
+            renderAlternate(false);
+        }
+        showSecondAsAlternate();
     }
-    else
+    else if (isSplit(m_compareMode))
     {
         // The alternate stays set so the toolbar's switch works; the split module shows the second image.
         if (second)
@@ -675,6 +781,7 @@ void ImageCompareProcess::on_secondImageSelector_currentTextChanged(const QStrin
         }
         updateSplitOverlayImage();
     }
+    // The difference is made again, for the new pair, as the histograms are counted again.
     updateCompareHistogramLabels();
     updateCompareHistogramPreview();
 }
@@ -730,6 +837,8 @@ std::shared_ptr<const an::consumer::ImageAsset> ImageCompareProcess::getAlternat
 void ImageCompareProcess::resetSettings()
 {
     ImageRTPreviewControl::resetSettings();
+    m_ui.differenceGain->setValue(an::ui::processes::kImageCompareGainDefault);
+    m_ui.blinkInterval->setValue(an::ui::processes::kImageCompareBlinkDefaultMs);
 }
 
 void ImageCompareProcess::settingsUpdatedImpl() {}
@@ -764,7 +873,7 @@ void ImageCompareProcess::previewControlStarted()
                 m_splitModule->installViewportOverlay(scrollArea->viewport());
                 scrollArea->viewport()->installEventFilter(this);
             }
-            setSplitHoverTrackingEnabled(m_compareMode != an::ui::processes::ImageCompareMode::Toggle);
+            setSplitHoverTrackingEnabled(isSplit(m_compareMode));
         }
         applyCompareMode();
     }
@@ -798,6 +907,8 @@ bool ImageCompareProcess::isViewControlSupportedCustom(const ImageViewControl* c
 
 void ImageCompareProcess::cleanupPreviewBindings()
 {
+    stopBlink();
+    dropDifference();
     setSplitHoverTrackingEnabled(false);
     if (m_rt_preview_view_control)
     {
@@ -857,11 +968,21 @@ void ImageCompareProcess::on_compareModeChanged(int modeId)
 void ImageCompareProcess::applyCompareMode()
 {
     using Mode = an::ui::processes::ImageCompareMode;
+    updateModeSettings();
+    updateCompareNames();
     if (!m_rt_preview_view_control || !m_splitModule)
     {
         return;
     }
-    if (m_compareMode == Mode::Toggle)
+    if (m_compareMode != Mode::Blink)
+    {
+        stopBlink();
+    }
+    if (m_compareMode != Mode::Difference)
+    {
+        dropDifference();
+    }
+    if (!isSplit(m_compareMode))
     {
         m_splitModule->enableDisplayModule(false);
         m_splitModule->clearOverlayImage();
@@ -880,11 +1001,23 @@ void ImageCompareProcess::applyCompareMode()
         {
             restoreSplitCursor();
         }
-        const std::shared_ptr<const an::consumer::ImageAsset> second = secondAsset();
-        m_rt_preview_view_control->setAlternateAsset(
-            second ? second
-                   : (m_rt_preview_view_control->hasImage() ? m_rt_preview_view_control->document().asset() : nullptr),
-            true);
+        // Every one of these modes starts on the first image.
+        renderAlternate(false);
+        if (m_compareMode == Mode::Difference)
+        {
+            // The difference is the alternate once it lands, and the preview's display presents it.
+            m_rt_preview_view_control->setRTAlternatePreviewLabels("IMAGE 1", "DIFFERENCE");
+            refreshDifferenceImage();
+        }
+        else
+        {
+            m_rt_preview_view_control->setRTAlternatePreviewLabels("IMAGE 1", "IMAGE 2");
+            showSecondAsAlternate();
+            if (m_compareMode == Mode::Blink)
+            {
+                startBlink();
+            }
+        }
     }
     else
     {
@@ -896,6 +1029,11 @@ void ImageCompareProcess::applyCompareMode()
             m_suppressAlternateCallbacks = true;
             m_rt_preview_view_control->getViewWidget()->enableAlternateImageRendering(false);
             m_suppressAlternateCallbacks = false;
+        }
+        m_rt_preview_view_control->setRTAlternatePreviewLabels("IMAGE 1", "IMAGE 2");
+        if (const std::shared_ptr<const an::consumer::ImageAsset> second = secondAsset())
+        {
+            m_rt_preview_view_control->setAlternateAsset(second, true);
         }
         m_rt_preview_view_control->setRTPreviewLabelEnabled(false);
         setSplitHoverTrackingEnabled(true);
@@ -914,7 +1052,7 @@ void ImageCompareProcess::updateSplitOverlayImage()
         return;
     }
     const std::shared_ptr<const an::consumer::ImageAsset> second = secondAsset();
-    if (!second || m_compareMode == an::ui::processes::ImageCompareMode::Toggle)
+    if (!second || !isSplit(m_compareMode))
     {
         // A split on its way no longer applies: its landing shows nothing, and nothing is pending.
         m_overlay->generation.fetch_add(1u);
@@ -1010,6 +1148,301 @@ void ImageCompareProcess::landOverlay(std::uint64_t generation, std::shared_ptr<
     m_overlayPresented = std::move(presented);
     m_splitModule->setOverlayImage(an::ui::presentedQImage(m_overlayPresented));
     ++m_overlay->shown;
+}
+
+std::shared_ptr<const an::consumer::ImageAsset> ImageCompareProcess::firstAsset() const
+{
+    return m_image_view_control != nullptr && m_image_view_control->hasImage()
+               ? m_image_view_control->document().asset()
+               : nullptr;
+}
+
+std::optional<ImageCompareProcess::ComparedPair> ImageCompareProcess::currentPair() const
+{
+    const std::shared_ptr<const an::consumer::ImageAsset> first = firstAsset();
+    const std::shared_ptr<const an::consumer::ImageAsset> second = secondAsset();
+    if (!first || !second)
+    {
+        return std::nullopt;
+    }
+    return ComparedPair{.first = first->revision(), .second = second->revision()};
+}
+
+void ImageCompareProcess::refreshMeasurement()
+{
+    const std::optional<ComparedPair> pair = currentPair();
+    if (pair == m_measuredPair)
+    {
+        return;
+    }
+    // A measurement on its way of another pair no longer applies.
+    m_measuredPair = pair;
+    const std::uint64_t generation = m_measure->generation.fetch_add(1u) + 1u;
+    m_measurement.reset();
+    m_measurementRefusal.clear();
+    auto* context = an::ui::appContext();
+    an::ui::IEngineSessionProvider* provider = context ? context->getEngineSessionProvider() : nullptr;
+    if (!pair || provider == nullptr)
+    {
+        m_measure->pending.store(false);
+        showMeasurement();
+        return;
+    }
+    m_measure->pending.store(true);
+    showMeasurement();
+    const an::consumer::EngineSession* session = &provider->engineSession();
+    QPointer<ImageCompareProcess> guard(this);
+    const std::shared_ptr<OverlayWork> work = m_measure;
+    const std::stop_token stop = windowStopToken();
+    const std::shared_ptr<const an::consumer::ImageAsset> first = firstAsset();
+    const std::shared_ptr<const an::consumer::ImageAsset> second = secondAsset();
+    // The difference leases both images before it asks to be admitted, so an edit holding either's writer waits for
+    // nothing this holds.
+    QThreadPool::globalInstance()->start([session, guard, work, generation, stop, first, second]() {
+        auto measured =
+            std::make_shared<an::Result<an::ui::DifferenceMeasurement>>(an::Status::failure(an::ErrorCode::Cancelled));
+        if (work->generation.load() == generation)
+        {
+            *measured = an::ui::measureImageDifference(*session, *first, *second, stop);
+        }
+        postToGui([guard, generation, measured]() {
+            if (guard)
+            {
+                guard->landMeasurement(generation, std::move(*measured));
+            }
+        });
+    });
+}
+
+void ImageCompareProcess::landMeasurement(std::uint64_t generation, an::Result<an::ui::DifferenceMeasurement> measured)
+{
+    if (m_measure->generation.load() != generation)
+    {
+        return;
+    }
+    m_measure->pending.store(false);
+    if (measured.hasValue())
+    {
+        m_measurement = std::move(*measured);
+        ++m_measure->shown;
+    }
+    else if (measured.status().code() != an::ErrorCode::Cancelled)
+    {
+        m_measurementRefusal = QString::fromUtf8(std::string(measured.status().message()));
+    }
+    showMeasurement();
+}
+
+void ImageCompareProcess::showMeasurement()
+{
+    QLabel* summary = m_ui.differenceSummary;
+    an::ui::AnReadoutGrid* readout = m_ui.differenceReadout;
+    if (summary == nullptr || readout == nullptr)
+    {
+        return;
+    }
+    if (!m_measuredPair.has_value())
+    {
+        summary->setText(QCoreApplication::translate("ImageCompareProcess",
+                                                     "Choose Image 2 to measure how far apart the two images are."));
+        readout->setCells({});
+        readout->setStale(false);
+        return;
+    }
+    if (m_measure->pending.load())
+    {
+        // The figures of the pair before stay, dimmed, until the new ones land.
+        summary->setText(QCoreApplication::translate("ImageCompareProcess", "Measuring the difference..."));
+        readout->setStale(true);
+        return;
+    }
+    if (!m_measurement.has_value())
+    {
+        summary->setText(
+            QCoreApplication::translate("ImageCompareProcess", "The two images cannot be compared sample by sample: %1")
+                .arg(m_measurementRefusal));
+        readout->setCells({});
+        readout->setStale(false);
+        return;
+    }
+    std::vector<an::ui::ReadoutCell> cells;
+    double largest = 0.0;
+    const std::size_t channels = m_measurement->channels.size();
+    for (std::size_t index = 0u; index < channels; ++index)
+    {
+        const an::ui::ChannelDifference& channel = m_measurement->channels[index];
+        const QString name = channelName(index, channels);
+        largest = (std::max)(largest, channel.largest);
+        cells.push_back(an::ui::ReadoutCell{
+            .label = QStringLiteral("%1 Mean").arg(name),
+            .value = figureText(channel.meanAbsolute),
+            .detail = QStringLiteral("The mean of the absolute differences of the channel's samples.")});
+        cells.push_back(an::ui::ReadoutCell{
+            .label = QStringLiteral("%1 RMS").arg(name),
+            .value = figureText(channel.rootMeanSquare),
+            .detail = QStringLiteral("The square root of the mean of the squared differences of the channel's "
+                                     "samples: a few large differences weigh more here than in the mean.")});
+        cells.push_back(
+            an::ui::ReadoutCell{.label = QStringLiteral("%1 Max").arg(name),
+                                .value = figureText(channel.largest),
+                                .detail = QStringLiteral("The largest absolute difference of the channel's samples.")});
+    }
+    readout->setCells(std::move(cells));
+    readout->setStale(false);
+    if (m_measurement->identical())
+    {
+        summary->setText(
+            QCoreApplication::translate("ImageCompareProcess", "The two images are identical: no sample differs."));
+        return;
+    }
+    summary->setText(QCoreApplication::translate("ImageCompareProcess", "The images differ: the largest difference is "
+                                                                        "%1%2.")
+                         .arg(figureText(largest), unitOf(m_measurement->domain)));
+}
+
+void ImageCompareProcess::refreshDifferenceImage()
+{
+    if (m_compareMode != an::ui::processes::ImageCompareMode::Difference || !m_rt_preview_view_control)
+    {
+        return;
+    }
+    const std::optional<ComparedPair> pair = currentPair();
+    const double gain = m_ui.differenceGain->value();
+    if (pair == m_differencePair && gain == m_differenceGain)
+    {
+        return;
+    }
+    // A difference on its way of another pair or gain no longer applies.
+    m_differencePair = pair;
+    m_differenceGain = gain;
+    const std::uint64_t generation = m_difference->generation.fetch_add(1u) + 1u;
+    auto* context = an::ui::appContext();
+    an::ui::IEngineSessionProvider* provider = context ? context->getEngineSessionProvider() : nullptr;
+    if (!pair || provider == nullptr)
+    {
+        m_difference->pending.store(false);
+        m_differenceImage.reset();
+        renderAlternate(false);
+        return;
+    }
+    m_difference->pending.store(true);
+    const an::consumer::EngineSession* session = &provider->engineSession();
+    QPointer<ImageCompareProcess> guard(this);
+    const std::shared_ptr<OverlayWork> work = m_difference;
+    const std::stop_token stop = windowStopToken();
+    const std::shared_ptr<const an::consumer::ImageAsset> first = firstAsset();
+    const std::shared_ptr<const an::consumer::ImageAsset> second = secondAsset();
+    QThreadPool::globalInstance()->start([session, guard, work, generation, stop, first, second, gain]() {
+        auto difference =
+            std::make_shared<an::Result<an::consumer::ImageAsset>>(an::Status::failure(an::ErrorCode::Cancelled));
+        if (work->generation.load() == generation)
+        {
+            *difference = an::ui::buildDifferenceImage(*session, *first, *second,
+                                                       an::ui::ComparisonDifferenceOptions{.gain = gain}, stop);
+        }
+        postToGui([guard, generation, difference]() {
+            if (guard)
+            {
+                guard->landDifference(generation, std::move(*difference));
+            }
+        });
+    });
+}
+
+void ImageCompareProcess::landDifference(std::uint64_t generation, an::Result<an::consumer::ImageAsset> difference)
+{
+    if (m_difference->generation.load() != generation)
+    {
+        return;
+    }
+    m_difference->pending.store(false);
+    if (m_compareMode != an::ui::processes::ImageCompareMode::Difference || !m_rt_preview_view_control)
+    {
+        return;
+    }
+    if (!difference.hasValue())
+    {
+        // Two images that cannot be compared show the first alone; the readout says why.
+        m_differenceImage.reset();
+        renderAlternate(false);
+        return;
+    }
+    m_differenceImage = std::make_shared<const an::consumer::ImageAsset>(std::move(*difference));
+    m_rt_preview_view_control->setAlternateAsset(m_differenceImage, true);
+    renderAlternate(true);
+    ++m_difference->shown;
+}
+
+void ImageCompareProcess::dropDifference()
+{
+    m_difference->generation.fetch_add(1u);
+    m_difference->pending.store(false);
+    m_differencePair.reset();
+    m_differenceGain = 0.0;
+    m_differenceImage.reset();
+}
+
+void ImageCompareProcess::startBlink()
+{
+    if (m_blinkTimer != nullptr)
+    {
+        m_blinkTimer->start(m_ui.blinkInterval->value());
+    }
+}
+
+void ImageCompareProcess::stopBlink()
+{
+    if (m_blinkTimer == nullptr || !m_blinkTimer->isActive())
+    {
+        return;
+    }
+    // The blink ends on the first image.
+    m_blinkTimer->stop();
+    renderAlternate(false);
+}
+
+void ImageCompareProcess::blinkOnce()
+{
+    ImageViewWidget* widget = m_rt_preview_view_control ? m_rt_preview_view_control->getViewWidget() : nullptr;
+    if (m_compareMode != an::ui::processes::ImageCompareMode::Blink || widget == nullptr || !secondAsset())
+    {
+        return;
+    }
+    // The preview's own two documents take turns: the alternate is the second view's asset, nothing is copied.
+    renderAlternate(!widget->isAlternateImageRenderEnabled());
+    ++m_blinks;
+}
+
+void ImageCompareProcess::renderAlternate(bool enabled)
+{
+    ImageViewWidget* widget = m_rt_preview_view_control ? m_rt_preview_view_control->getViewWidget() : nullptr;
+    if (widget == nullptr || widget->isAlternateImageRenderEnabled() == enabled)
+    {
+        return;
+    }
+    m_suppressAlternateCallbacks = true;
+    widget->enableAlternateImageRendering(enabled);
+    m_suppressAlternateCallbacks = false;
+    updateCompareNames();
+}
+
+void ImageCompareProcess::showSecondAsAlternate()
+{
+    if (!m_rt_preview_view_control)
+    {
+        return;
+    }
+    const std::shared_ptr<const an::consumer::ImageAsset> second = secondAsset();
+    m_rt_preview_view_control->setAlternateAsset(
+        second ? second
+               : (m_rt_preview_view_control->hasImage() ? m_rt_preview_view_control->document().asset() : nullptr),
+        true);
+}
+
+void ImageCompareProcess::updateModeSettings()
+{
+    m_ui.differenceGain->setEnabled(m_compareMode == an::ui::processes::ImageCompareMode::Difference);
+    m_ui.blinkInterval->setEnabled(m_compareMode == an::ui::processes::ImageCompareMode::Blink);
 }
 
 void ImageCompareProcess::swapSplitImages()

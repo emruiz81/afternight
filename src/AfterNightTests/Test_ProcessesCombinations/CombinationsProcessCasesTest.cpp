@@ -2,7 +2,8 @@
 // SPDX-FileCopyrightText: 2026 Ezequiel Ruiz
 
 /// @file
-/// What only one of the combination processes does: the image comparison's modes, split overlay, histograms and lens;
+/// What only one of the combination processes does: the image comparison's modes, split overlay, histograms and lens,
+/// its difference shown with a gain, its blink and its measurement of the difference;
 /// the palette composer's grid built off the GUI thread; the starmask recombination's blend, strength, profile, shapes
 /// and mask; the NBRGB preview's display modes; the colour mapper's layers and colourized outputs; the channel
 /// composition's representations, missing components, sequences and linear match; the blend's filters, transfers,
@@ -26,6 +27,8 @@
 #include "processes/NarrowbandPaletteComposerProcess.h"
 #include "processes/PointwiseProcessUtils.h"
 #include "processes/StarmaskRecombinationProcess.h"
+#include "components/AnReadoutGrid.h"
+#include "controls/ComparisonImageGenerator.h"
 #include "widgets/HistogramWidget.h"
 #include "widgets/ImageViewWidget.h"
 #include "widgets/SplitComparisonDisplayModule.h"
@@ -186,10 +189,80 @@ struct OpenedComparison
     return opened;
 }
 
-/// Waits for the comparison's split overlay and histograms to land.
+/// Waits for the comparison's split overlay, measurement, difference and histograms to land.
 [[nodiscard]] bool settleComparison(const ImageCompareProcess& compare)
 {
-    return pumpUntil([&compare]() { return !compare.isOverlayPending() && compare.histogramsIdle(); });
+    return pumpUntil([&compare]() {
+        return !compare.isOverlayPending() && !compare.isMeasurementPending() && !compare.isDifferencePending() &&
+               compare.histogramsIdle();
+    });
+}
+
+/// The samples of the comparisons' own pairs: a pattern no channel repeats.
+[[nodiscard]] float patternAt(std::uint32_t x, std::uint32_t y, std::uint32_t c)
+{
+    return static_cast<float>(0.5 + 0.4 * std::sin(0.7 * x + 1.3 * y + 2.1 * c));
+}
+
+/// The pattern moved one pixel to the right, its first column repeated.
+[[nodiscard]] float shiftedPatternAt(std::uint32_t x, std::uint32_t y, std::uint32_t c)
+{
+    return patternAt(x == 0u ? 0u : x - 1u, y, c);
+}
+
+/// A comparison's own pair's extent.
+constexpr std::uint32_t kPairWidth = 16u;
+constexpr std::uint32_t kPairHeight = 12u;
+
+/// The comparison window over two views of a case's own, the second chosen, shown with its preview settled.
+struct OwnComparison
+{
+    WindowHandle window;
+    ImageCompareProcess* compare = nullptr;
+    ImageViewControl* preview = nullptr;
+    ImageViewWidget* widget = nullptr;
+};
+
+[[nodiscard]] OwnComparison openOwnComparison(ImageViewControl& first, const std::string& second)
+{
+    const CombinationsProcess& under = processNamed("ImageCompare");
+    OwnComparison opened;
+    opened.window = under.open(&first);
+    opened.compare = dynamic_cast<ImageCompareProcess*>(opened.window.get());
+    EXPECT_NE(opened.compare, nullptr);
+    if (opened.compare == nullptr)
+    {
+        return opened;
+    }
+    opened.window->show();
+    if (!second.empty())
+    {
+        selectView(*opened.window, "secondImageSelector", second);
+    }
+    EXPECT_TRUE(settleWindow(under, *opened.window));
+    opened.preview = opened.compare->previewView();
+    EXPECT_NE(opened.preview, nullptr);
+    opened.widget = opened.preview != nullptr ? opened.preview->getViewWidget() : nullptr;
+    if (opened.preview != nullptr)
+    {
+        EXPECT_TRUE(settleView(*opened.preview));
+    }
+    EXPECT_TRUE(settleComparison(*opened.compare));
+    return opened;
+}
+
+/// The text of a label of a window, by name.
+[[nodiscard]] QString labelText(QWidget& window, const char* name)
+{
+    auto* label = window.findChild<QLabel*>(QString::fromLatin1(name));
+    EXPECT_NE(label, nullptr) << name;
+    return label != nullptr ? label->text() : QString();
+}
+
+/// The readout grid of a window, by name: the grid has no meta-object, so it is found as a widget.
+[[nodiscard]] an::ui::AnReadoutGrid* readoutOf(QWidget& window, const char* name)
+{
+    return dynamic_cast<an::ui::AnReadoutGrid*>(window.findChild<QWidget*>(QString::fromLatin1(name)));
 }
 
 /// Holds every thread of the global pool until let go, so work queued meanwhile starts only then.
@@ -521,7 +594,7 @@ private:
 // ---- The image comparison.
 
 // The comparison compares and changes nothing: Apply copies the target, the window needs no exclusive preview, and
-// its mode is one of three.
+// it opens in the toggle mode.
 TEST_F(CombinationsProcessCase, ImageCompareLeavesTheTargetAndSharesThePreview)
 {
     const CombinationsProcess& under = processNamed("ImageCompare");
@@ -1013,6 +1086,238 @@ TEST_F(CombinationsProcessCase, ImageCompareClosedWhileItsSplitIsOnItsWayLeavesI
     pumpQuietly();
     EXPECT_TRUE(work.expired()) << "the worker kept what it shared with the window after it was done";
     dropTargets(context(), opened.targets);
+}
+
+// An image compared with a copy of itself differs by nothing: every channel's figures are zero, the readout says the
+// two are identical, and the difference mode shows an image of zeros.
+TEST_F(CombinationsProcessCase, ImageCompareReadsNoDifferenceBetweenAnImageAndACopyOfIt)
+{
+    ViewHandle first = addedView<float>("first", kPairWidth, kPairHeight, Channels::Rgb, patternAt);
+    ViewHandle copy = addedView<float>("copy", kPairWidth, kPairHeight, Channels::Rgb, patternAt);
+    ASSERT_TRUE(first != nullptr && copy != nullptr);
+    OwnComparison opened = openOwnComparison(*first, "copy");
+    ASSERT_NE(opened.widget, nullptr);
+
+    const std::optional<an::ui::DifferenceMeasurement>& measured = opened.compare->differenceMeasurement();
+    ASSERT_TRUE(measured.has_value()) << "the two images were measured when the second was chosen";
+    ASSERT_EQ(measured->channels.size(), 3u);
+    EXPECT_TRUE(measured->identical());
+    for (const an::ui::ChannelDifference& channel : measured->channels)
+    {
+        EXPECT_EQ(channel.samples, static_cast<std::uint64_t>(kPairWidth) * kPairHeight);
+        EXPECT_EQ(channel.meanAbsolute, 0.0);
+        EXPECT_EQ(channel.rootMeanSquare, 0.0);
+        EXPECT_EQ(channel.largest, 0.0);
+    }
+    EXPECT_TRUE(labelText(*opened.window, "differenceSummary").contains(QStringLiteral("identical")))
+        << labelText(*opened.window, "differenceSummary").toStdString();
+
+    opened.compare->setCompareMode(an::ui::processes::ImageCompareMode::Difference);
+    ASSERT_TRUE(settleComparison(*opened.compare));
+    EXPECT_EQ(opened.compare->differencesShown(), 1u);
+    EXPECT_TRUE(opened.widget->isAlternateImageRenderEnabled()) << "the canvas shows the difference";
+    const std::shared_ptr<const an::consumer::ImageAsset> shown = opened.preview->alternateAsset();
+    ASSERT_NE(shown, nullptr);
+    for (std::uint32_t c = 0u; c < 3u; ++c)
+    {
+        EXPECT_EQ(assetSample(*shown, 5u, 4u, c), 0.0) << c;
+    }
+    opened.window.reset();
+    dropView(context(), copy);
+    dropView(context(), first);
+}
+
+// An image compared with a copy of it moved one pixel reads, channel by channel, the mean, the root mean square and the
+// largest of the differences the two hold, and the readout shows each.
+TEST_F(CombinationsProcessCase, ImageCompareMeasuresTheDifferenceFromAShiftedCopy)
+{
+    ViewHandle first = addedView<float>("first", kPairWidth, kPairHeight, Channels::Rgb, patternAt);
+    ViewHandle shifted = addedView<float>("shifted", kPairWidth, kPairHeight, Channels::Rgb, shiftedPatternAt);
+    ASSERT_TRUE(first != nullptr && shifted != nullptr);
+    OwnComparison opened = openOwnComparison(*first, "shifted");
+    ASSERT_NE(opened.compare, nullptr);
+
+    const std::optional<an::ui::DifferenceMeasurement>& measured = opened.compare->differenceMeasurement();
+    ASSERT_TRUE(measured.has_value());
+    ASSERT_EQ(measured->channels.size(), 3u);
+    EXPECT_FALSE(measured->identical());
+    for (std::uint32_t c = 0u; c < 3u; ++c)
+    {
+        double sum = 0.0;
+        double squares = 0.0;
+        double largest = 0.0;
+        for (std::uint32_t y = 0u; y < kPairHeight; ++y)
+        {
+            for (std::uint32_t x = 0u; x < kPairWidth; ++x)
+            {
+                const double difference =
+                    std::abs(static_cast<double>(patternAt(x, y, c)) - static_cast<double>(shiftedPatternAt(x, y, c)));
+                sum += difference;
+                squares += difference * difference;
+                largest = (std::max)(largest, difference);
+            }
+        }
+        const double count = static_cast<double>(kPairWidth) * kPairHeight;
+        const an::ui::ChannelDifference& channel = measured->channels[c];
+        EXPECT_NEAR(channel.meanAbsolute, sum / count, 1.0e-6) << c;
+        EXPECT_NEAR(channel.rootMeanSquare, std::sqrt(squares / count), 1.0e-6) << c;
+        EXPECT_NEAR(channel.largest, largest, 1.0e-6) << c;
+    }
+
+    an::ui::AnReadoutGrid* readout = readoutOf(*opened.window, "differenceReadout");
+    ASSERT_NE(readout, nullptr);
+    ASSERT_EQ(readout->cells().size(), 9u) << "three figures for each of three channels";
+    EXPECT_FALSE(readout->isStale());
+    EXPECT_EQ(readout->cells()[2].value, QString::number(measured->channels[0].largest, 'g', 4));
+    EXPECT_FALSE(labelText(*opened.window, "differenceSummary").contains(QStringLiteral("identical")));
+    opened.window.reset();
+    dropView(context(), shifted);
+    dropView(context(), first);
+}
+
+// The difference mode shows the absolute difference of the two images times the gain, as the canvas's alternate image,
+// made again when the gain changes; the toggle mode puts the second image back.
+TEST_F(CombinationsProcessCase, ImageCompareDifferenceShowsTheAbsoluteDifferenceTimesTheGain)
+{
+    ViewHandle first = addedView<float>("first", kPairWidth, kPairHeight, Channels::Rgb, patternAt);
+    ViewHandle shifted = addedView<float>("shifted", kPairWidth, kPairHeight, Channels::Rgb, shiftedPatternAt);
+    ASSERT_TRUE(first != nullptr && shifted != nullptr);
+    OwnComparison opened = openOwnComparison(*first, "shifted");
+    ASSERT_NE(opened.widget, nullptr);
+    auto* gain = widgetOf<QDoubleSpinBox>(*opened.window, "differenceGain");
+    ASSERT_NE(gain, nullptr);
+    EXPECT_DOUBLE_EQ(gain->value(), 1.0);
+    gain->setValue(4.0);
+
+    opened.compare->setCompareMode(an::ui::processes::ImageCompareMode::Difference);
+    ASSERT_TRUE(settleComparison(*opened.compare));
+    EXPECT_TRUE(opened.widget->isAlternateImageRenderEnabled());
+    const auto expected = [](std::uint32_t x, std::uint32_t y, std::uint32_t c, double times) {
+        return static_cast<float>(
+            times * std::abs(static_cast<double>(patternAt(x, y, c)) - static_cast<double>(shiftedPatternAt(x, y, c))));
+    };
+    std::shared_ptr<const an::consumer::ImageAsset> shown = opened.preview->alternateAsset();
+    ASSERT_NE(shown, nullptr);
+    EXPECT_NE(shown, shifted->document().asset());
+    for (std::uint32_t c = 0u; c < 3u; ++c)
+    {
+        EXPECT_NEAR(assetSample(*shown, 7u, 5u, c), expected(7u, 5u, c, 4.0), 1.0e-5) << c;
+    }
+    const std::uint64_t before = opened.compare->differencesShown();
+
+    gain->setValue(1.0);
+    ASSERT_TRUE(settleComparison(*opened.compare));
+    EXPECT_GT(opened.compare->differencesShown(), before);
+    shown = opened.preview->alternateAsset();
+    ASSERT_NE(shown, nullptr);
+    EXPECT_NEAR(assetSample(*shown, 7u, 5u, 1u), expected(7u, 5u, 1u, 1.0), 1.0e-5);
+
+    opened.compare->setCompareMode(an::ui::processes::ImageCompareMode::Toggle);
+    EXPECT_FALSE(opened.widget->isAlternateImageRenderEnabled());
+    EXPECT_EQ(opened.preview->alternateAsset(), shifted->document().asset());
+    opened.window.reset();
+    dropView(context(), shifted);
+    dropView(context(), first);
+}
+
+// The blink turns the canvas from one image to the other at its interval, showing the two documents as they are: the
+// second image is the second view's own, and the first stays the preview's own.
+TEST_F(CombinationsProcessCase, ImageCompareBlinkAlternatesTheTwoImagesWithoutCopyingEither)
+{
+    ViewHandle first = addedView<float>("first", kPairWidth, kPairHeight, Channels::Rgb, patternAt);
+    ViewHandle shifted = addedView<float>("shifted", kPairWidth, kPairHeight, Channels::Rgb, shiftedPatternAt);
+    ASSERT_TRUE(first != nullptr && shifted != nullptr);
+    OwnComparison opened = openOwnComparison(*first, "shifted");
+    ASSERT_NE(opened.widget, nullptr);
+    auto* interval = widgetOf<QSpinBox>(*opened.window, "blinkInterval");
+    ASSERT_NE(interval, nullptr);
+    EXPECT_EQ(interval->value(), 500);
+    interval->setValue(interval->minimum());
+    const std::shared_ptr<const an::consumer::ImageAsset> own = opened.preview->document().asset();
+    ASSERT_NE(own, nullptr);
+    EXPECT_EQ(opened.compare->blinksShown(), 0u);
+
+    opened.compare->setCompareMode(an::ui::processes::ImageCompareMode::Blink);
+    bool sawSecond = false;
+    bool sawFirst = false;
+    EXPECT_TRUE(pumpUntil([&]() {
+        const bool second = opened.widget->isAlternateImageRenderEnabled();
+        sawSecond = sawSecond || second;
+        sawFirst = sawFirst || !second;
+        if (second)
+        {
+            EXPECT_EQ(opened.preview->alternateAsset(), shifted->document().asset()) << "the second image is copied";
+        }
+        return opened.compare->blinksShown() >= 4u;
+    })) << "the canvas blinked "
+        << opened.compare->blinksShown() << " times";
+    EXPECT_TRUE(sawSecond && sawFirst);
+    EXPECT_EQ(opened.preview->document().asset(), own) << "the first image is copied";
+
+    opened.compare->setCompareMode(an::ui::processes::ImageCompareMode::Toggle);
+    EXPECT_FALSE(opened.widget->isAlternateImageRenderEnabled()) << "the blink ends on the first image";
+    const std::uint64_t ended = opened.compare->blinksShown();
+    pumpQuietly();
+    EXPECT_EQ(opened.compare->blinksShown(), ended) << "the blink stops with its mode";
+    opened.window.reset();
+    dropView(context(), shifted);
+    dropView(context(), first);
+}
+
+// The difference is measured on a worker: while the second image's writer is held the window goes on answering with
+// the measurement pending and the readout stale, and the figures land once the writer lets it go.
+TEST_F(CombinationsProcessCase, ImageCompareMeasuresTheDifferenceOffTheGuiThread)
+{
+    ViewHandle first = addedView<float>("first", kPairWidth, kPairHeight, Channels::Rgb, patternAt);
+    ViewHandle shifted = addedView<float>("shifted", kPairWidth, kPairHeight, Channels::Rgb, shiftedPatternAt);
+    ASSERT_TRUE(first != nullptr && shifted != nullptr);
+    OwnComparison opened = openOwnComparison(*first, "");
+    ASSERT_NE(opened.compare, nullptr);
+    EXPECT_FALSE(opened.compare->differenceMeasurement().has_value()) << "no second image, no measurement";
+    std::optional<an::ui::ImageDocumentWriter> writer = writerOf(*shifted);
+    ASSERT_TRUE(writer.has_value());
+    HeldWriter gate(std::move(*writer));
+
+    selectView(*opened.window, "secondImageSelector", "shifted");
+    EXPECT_TRUE(gate.held()) << "the window answered while the measurement waited for the second image";
+    EXPECT_TRUE(opened.compare->isMeasurementPending());
+    pumpQuietly();
+    EXPECT_TRUE(opened.compare->isMeasurementPending()) << "nothing lands while the second image is held";
+    EXPECT_FALSE(opened.compare->differenceMeasurement().has_value());
+
+    gate.letGo();
+    EXPECT_FALSE(gate.releasedAtDeadline());
+    ASSERT_TRUE(settleComparison(*opened.compare));
+    ASSERT_TRUE(opened.compare->differenceMeasurement().has_value());
+    EXPECT_FALSE(opened.compare->differenceMeasurement()->identical());
+    opened.window.reset();
+    dropView(context(), shifted);
+    dropView(context(), first);
+}
+
+// Two images of one size but other channels cannot be told apart sample by sample: the readout says why, holds no
+// figure, and the difference mode shows the first image alone.
+TEST_F(CombinationsProcessCase, ImageCompareSaysWhyItCannotMeasureImagesOfOtherChannels)
+{
+    ViewHandle first = addedView<float>("first", kPairWidth, kPairHeight, Channels::Rgb, patternAt);
+    ViewHandle grey = addedView<float>("grey", kPairWidth, kPairHeight, Channels::Grey, patternAt);
+    ASSERT_TRUE(first != nullptr && grey != nullptr);
+    OwnComparison opened = openOwnComparison(*first, "grey");
+    ASSERT_NE(opened.widget, nullptr);
+    EXPECT_FALSE(opened.compare->differenceMeasurement().has_value());
+    const QString summary = labelText(*opened.window, "differenceSummary");
+    EXPECT_TRUE(summary.contains(QStringLiteral("cannot be compared"))) << summary.toStdString();
+    an::ui::AnReadoutGrid* readout = readoutOf(*opened.window, "differenceReadout");
+    ASSERT_NE(readout, nullptr);
+    EXPECT_TRUE(readout->cells().empty());
+
+    opened.compare->setCompareMode(an::ui::processes::ImageCompareMode::Difference);
+    ASSERT_TRUE(settleComparison(*opened.compare));
+    EXPECT_EQ(opened.compare->differencesShown(), 0u);
+    EXPECT_FALSE(opened.widget->isAlternateImageRenderEnabled()) << "the canvas shows the first image";
+    opened.window.reset();
+    dropView(context(), grey);
+    dropView(context(), first);
 }
 
 // ---- The narrowband palette composer.

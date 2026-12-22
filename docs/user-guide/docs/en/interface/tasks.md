@@ -344,7 +344,7 @@ controls:
     default: "Off"
     effect: Switches the canvas between the result and the original, and stays there until you switch back; it reads **Original** while the canvas shows the original. Nothing is computed again.
     range: Holding ++space++, or the right mouse button, over the canvas shows the other image while you hold it. ++ctrl+shift+o++ switches as the button does.
-    enabled: Disabled while a run works. Image Compare names its two images **Image 1** and **Image 2** here.
+    enabled: Disabled while a run works. Image Compare names its two images **Image 1** and **Image 2** here, and the difference **Difference** in its Difference mode.
     scope: The canvas, and the histogram, which counts the original while the canvas shows it.
 ```
 

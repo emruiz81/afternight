@@ -125,7 +125,7 @@ The [Session Console](log-viewer.md) keeps these lines of a task's work.
 | Write a new image or sequence in place of the target | Channel Composition, [Debayer](../processes/calibration/debayer.md), Mask Drawing, Merge CFA, Narrowband Palette Composer, NB Color Mapper, NBRGB Combination, Range Selection, Star Mask, Split CFA, Starmask Recombination, Starnet++, and Pixel Math and Star Reduction when their settings ask for one |
 | Close their task when the new image is made | Channel Composition, [Debayer](../processes/calibration/debayer.md), Mask Drawing, Merge CFA, Range Selection, Split CFA, Star Mask and Starmask Recombination |
 | Do not blend through the target's mask | Mask Drawing, Narrowband Palette Composer, Range Selection, Star Mask and Starmask Recombination |
-| Name the two images of the preview in their own words | Image Blend (PREVIEW and BASE IMAGE), Image Compare (IMAGE 1 and IMAGE 2, and **Image 1** and **Image 2** on its **Processed** toggle) and Star Reduction (PREVIEW and TARGET IMAGE) |
+| Name the two images of the preview in their own words | Image Blend (PREVIEW and BASE IMAGE), Image Compare (IMAGE 1 and IMAGE 2, and **Image 1** and **Image 2** on its **Processed** toggle, DIFFERENCE and **Difference** in its Difference mode) and Star Reduction (PREVIEW and TARGET IMAGE) |
 | Show "extension" after the process's name in the column: the process's code runs in a program of its own | The processes an extension adds |
 
 The tasks without a real-time preview, such as Pixel Math, Crop, Resize,

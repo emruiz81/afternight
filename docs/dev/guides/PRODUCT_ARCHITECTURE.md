@@ -528,8 +528,10 @@ process already is:
   process it serves.
 - **Compare names what it shows.** The toggles row's Compare shows the preview's alternate in place of what the canvas
   shows: "Processed" and "Original" for a process, whose alternate is the image before it. Image Compare's alternate is
-  its second image, so it names the two "Image 1" and "Image 2" (`ProcessPageLayout::setCompareNames`); its one
-  button, Close, is the framework's like every other process's, so the page's footer holds it.
+  its second image, so it names the two "Image 1" and "Image 2" (`ProcessPageLayout::setCompareNames`), and in its
+  Difference mode the difference, "Difference"; the page hears of the preview's switch alone, so the window names them
+  again whenever it turns the alternate itself. Its one button, Close, is the framework's like every other process's,
+  so the page's footer holds it.
 - **The footer shows what the button box holds** - Reset and Help at the left, a stretch, the others, Close, the
   primary (Apply, Ok) - as buttons of its own that press the box's, follow its enabled state and leave its connections
   as they were; the box is kept, out of sight. During a run Cancel takes the primary's place and stops the run as a
@@ -1303,7 +1305,13 @@ recombination `recombineStarMask` - the stars at a strength, added or screened b
 through a mask image or a mask the engine paints from a profile's stars (`paintEllipticalStarMask` softened by the
 exact Gaussian, or `paintShapedStarMask`); and the comparison changes
 nothing, its split overlay the second image presented by `presentForView` on a worker as the preview presents the
-first. A second image is snapshotted on the GUI thread and read under a lease of the run's own, cropped to a preview
+first, its Difference mode the comparison unit's `buildDifferenceImage` - the engine's image difference, scaled by the
+gain with its scale program - shown as the preview's alternate so that the preview's display presents it, its readout
+that unit's `measureImageDifference` - the engine's basic statistics of each channel of the difference over its finite
+samples - and its Blink the preview's own two documents turned on a timer, neither copied. The difference and the
+readout run on the thread pool under Preview operations, each made again only when the two images' revisions or the
+gain have changed, the latest landing; the comparison unit is the one the integration's Blink Comparator uses, so a
+difference reads the same in both. A second image is snapshotted on the GUI thread and read under a lease of the run's own, cropped to a preview
 area as the framework crops the target (`LeasedImage`); `BoundImage` reads a frame decoded in its sensor's codes as
 fractions of full scale; a combination's record is built whole over its sources (`combinedResultMetadata`: the cards
 every source states identically and none of a source's exposure cards, the first source's pointing cards, the
@@ -1319,7 +1327,7 @@ and the copies made of it - its starless image, its stars, a channel taken out o
 which a copy may have lost the cards to state; and a recombination keeps the starless image's because a starless
 image and its stars are one frame in two parts. `Test_ProcessesCombinations`
 holds the behavior records through the windows, every process's behavior dimensions, and what only one does - the
-comparison's modes, lens and histograms among them.
+comparison's modes, lens, histograms, difference, blink and readout among them.
 
 There is one star recombination, because putting stars back is one operation whatever took them out and whatever
 says where they return. A star layer a tool took out by subtracting is added back, and one it took out by an unscreen

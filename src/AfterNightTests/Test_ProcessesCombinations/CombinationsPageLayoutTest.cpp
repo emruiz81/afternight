@@ -119,10 +119,13 @@ void appliesAsInAWindow(std::string_view action)
     dropTargets(*context, sides);
 }
 
-/// Whether a comparison's split overlay and histograms have landed.
+/// Whether a comparison's split overlay, measurement, difference and histograms have landed.
 [[nodiscard]] bool settleComparison(const ImageCompareProcess& compare)
 {
-    return pumpUntil([&compare]() { return !compare.isOverlayPending() && compare.histogramsIdle(); });
+    return pumpUntil([&compare]() {
+        return !compare.isOverlayPending() && !compare.isMeasurementPending() && !compare.isDifferencePending() &&
+               compare.histogramsIdle();
+    });
 }
 
 } // namespace
@@ -326,9 +329,9 @@ TEST(ChannelComposition, AnImagePageRunStopsAtItsCancel)
 }
 
 // Image Compare applies nothing: it compares. On its page as in its window the second image chosen in its column is the
-// canvas's alternate, and a split chosen in the column lays the second image over the canvas; on the page the toggles
-// row's Compare shows the second image in the first's place and names the image it shows. Its window's only button,
-// Close, is the page's footer.
+// canvas's alternate, a split chosen in the column lays the second image over the canvas, and the Difference mode shows
+// the difference in the first image's place; on the page the toggles row's Compare shows the second image in the
+// first's place and names what it shows. Its window's only button, Close, is the page's footer.
 TEST(PageLayout, ImageCompareComparesAsInAWindow)
 {
     const CombinationsProcess* process = familyProcess("actionImage_Compare");
@@ -392,6 +395,19 @@ TEST(PageLayout, ImageCompareComparesAsInAWindow)
         ASSERT_NE(compare->splitModule(), nullptr);
         EXPECT_TRUE(compare->splitModule()->isDisplayModuleEnabled());
         EXPECT_TRUE(compare->splitModule()->hasOverlayImage()) << "the second image lies over the canvas";
+
+        // The difference is the canvas's alternate in the Difference mode, and the page's Compare names it.
+        auto* const difference = widgetOf<QToolButton>(*compare, "differenceModeButton");
+        ASSERT_NE(difference, nullptr);
+        difference->click();
+        ASSERT_TRUE(settleComparison(*compare));
+        EXPECT_TRUE(preview->getViewWidget()->isAlternateImageRenderEnabled()) << "the canvas shows the difference";
+        if (asPage)
+        {
+            QAbstractButton* const shown = compare->pageLayout()->compareToggle();
+            ASSERT_NE(shown, nullptr);
+            EXPECT_EQ(shown->text(), QStringLiteral("Difference"));
+        }
         shared::closeOpenedProcessWindows();
         context->presenter = nullptr;
     }

@@ -2,19 +2,24 @@
 // SPDX-FileCopyrightText: 2026 Ezequiel Ruiz
 
 /// @file
-/// Image Compare: two open views of one size shown through the preview, toggled with the preview's switch or split
-/// across it, each with its own histogram. The second image is shown as the preview shows the first - presented by the
-/// engine under the preview's own stretch, on a worker - and nothing of the images is computed by the window itself.
+/// Image Compare: two open views of one size shown through the preview - toggled with the preview's switch, split
+/// across it, as their absolute difference times a gain, or blinked at an interval - each with its own histogram, and
+/// the difference of the two measured channel by channel. What the window shows of the second image and of the
+/// difference is made by the engine on a worker: the second presented under the preview's own stretch, the difference
+/// and its measurement by the comparison's difference unit, which the Blink Comparator shares.
 #pragma once
 
 #include "AfterNightProcessesExport.h"
 
+#include "controls/ComparisonImageGenerator.h"
 #include "controls/TypedProcessControl.h"
 #include "processes/ImageCompareProcessUiBuilder.h"
 
 #include <AfterNightConsumerRuntime/ImageAsset.h>
 
+#include <cstdint>
 #include <memory>
+#include <optional>
 #include <string>
 #include <variant>
 
@@ -22,6 +27,7 @@ class HistogramWidget;
 class ImageViewControl;
 class QAbstractButton;
 class QLabel;
+class QTimer;
 class QWidget;
 
 namespace an::ui
@@ -35,8 +41,11 @@ class SplitComparisonDisplayModule;
 /// with the preview's switch; a horizontal or vertical split shows the second past a splitter dragged across the
 /// preview, swapped with a right click and centred again with a double click. The second image is presented for the
 /// split on a worker, through the engine, as the preview's own stretch presents the first; the lens over the second's
-/// side magnifies that presentation. Each image has a histogram of its own under the preview's histogram buttons. The
-/// window changes nothing: its run copies the target.
+/// side magnifies that presentation. Difference shows the absolute difference of the two times the gain, made on a
+/// worker, as the preview's alternate image, so the preview's display presents it; Blink turns the preview from one
+/// image to the other at its interval, showing the two documents themselves. Whenever both images are chosen their
+/// difference is measured on a worker, channel by channel, for the readout. Each image has a histogram of its own under
+/// the preview's histogram buttons. The window changes nothing: its run copies the target.
 class AFTERNIGHTPROCESSES_API ImageCompareProcess : public an::ui::TypedProcessControl<std::monostate>
 {
 public:
@@ -87,6 +96,22 @@ public:
     /// Whether both histograms' counts have landed.
     [[nodiscard]] bool histogramsIdle() const;
 
+    /// Whether a measurement of the two images' difference is on its way.
+    [[nodiscard]] bool isMeasurementPending() const noexcept;
+
+    /// The difference of the two images as last measured: nothing while no second image is chosen, or when the two
+    /// cannot be compared sample by sample.
+    [[nodiscard]] const std::optional<an::ui::DifferenceMeasurement>& differenceMeasurement() const noexcept;
+
+    /// Whether a difference image for the Difference mode is on its way.
+    [[nodiscard]] bool isDifferencePending() const noexcept;
+
+    /// How many difference images the Difference mode has shown.
+    [[nodiscard]] std::uint64_t differencesShown() const noexcept;
+
+    /// How many times the Blink mode has turned the preview from one image to the other.
+    [[nodiscard]] std::uint64_t blinksShown() const noexcept;
+
     ~ImageCompareProcess() override;
 
 protected:
@@ -109,6 +134,15 @@ protected:
     [[nodiscard]] std::unique_ptr<an::ui::ProcessPageLayout> makePageLayout() override;
 
 private:
+    /// The two images a measurement or a difference was made of, as each was then: the latest asked for lands.
+    struct ComparedPair
+    {
+        an::consumer::AssetRevision first;
+        an::consumer::AssetRevision second;
+
+        [[nodiscard]] bool operator==(const ComparedPair&) const = default;
+    };
+
     void on_secondImageSelector_currentTextChanged(const QString& str);
     void on_compareModeChanged(int modeId);
 
@@ -142,6 +176,35 @@ private:
     void applyCompareMode();
     void updateSplitOverlayImage();
     void landOverlay(std::uint64_t generation, std::shared_ptr<const an::ui::PresentedImage> presented);
+
+    /// The first image the comparison measures: the target's own.
+    [[nodiscard]] std::shared_ptr<const an::consumer::ImageAsset> firstAsset() const;
+    /// The pair as the two images are now, or nothing while either is missing.
+    [[nodiscard]] std::optional<ComparedPair> currentPair() const;
+
+    /// Measures the two images' difference again when either has changed since it was last asked for.
+    void refreshMeasurement();
+    void landMeasurement(std::uint64_t generation, an::Result<an::ui::DifferenceMeasurement> measured);
+    void showMeasurement();
+
+    /// Makes the Difference mode's image again when the pair or the gain has changed since it was last asked for.
+    void refreshDifferenceImage();
+    void landDifference(std::uint64_t generation, an::Result<an::consumer::ImageAsset> difference);
+    /// Stops whatever difference is on its way and forgets the one shown.
+    void dropDifference();
+
+    void startBlink();
+    void stopBlink();
+    void blinkOnce();
+
+    /// Turns the preview's alternate rendering on or off without the window hearing of it as the preview's switch.
+    void renderAlternate(bool enabled);
+    /// The alternate the toggle and blink modes show: the second image, or the first again when none is chosen.
+    void showSecondAsAlternate();
+    void updateModeSettings();
+    /// Names on the page's Compare what the alternate is in the mode: the second image, or the difference. The page
+    /// hears of the preview's switch alone, so the names are given again whenever the window turns the alternate.
+    void updateCompareNames();
     void swapSplitImages();
     void updateQuickZoomOverrideForPos(const QPoint& widgetPos);
     void setSplitHoverTrackingEnabled(bool enabled);
@@ -171,6 +234,22 @@ private:
 
     struct OverlayWork;
     std::shared_ptr<OverlayWork> m_overlay;
+
+    /// The measurement on its way, the pair it was asked for and the last it landed.
+    std::shared_ptr<OverlayWork> m_measure;
+    std::optional<ComparedPair> m_measuredPair;
+    std::optional<an::ui::DifferenceMeasurement> m_measurement;
+    /// Why the pair could not be measured, when it could not.
+    QString m_measurementRefusal;
+
+    /// The difference on its way, the pair and gain it was asked for, and the image the Difference mode shows.
+    std::shared_ptr<OverlayWork> m_difference;
+    std::optional<ComparedPair> m_differencePair;
+    double m_differenceGain = 0.0;
+    std::shared_ptr<const an::consumer::ImageAsset> m_differenceImage;
+
+    QTimer* m_blinkTimer = nullptr;
+    std::uint64_t m_blinks = 0u;
 
     bool m_IgnoreLastImage2SelectorTextChangedEvent = false;
     bool m_suppressAlternateCallbacks = false;
