@@ -1053,6 +1053,7 @@ FrameDetection registrationDetectionOf(an::StarDetectionResult&& detected)
     record.noise.global_mad = figures.medianAbsoluteDeviation.value_or(0.0);
     record.noise.global_scale = figures.robustScale.value_or(0.0);
     detection.stars = std::move(detected.stars);
+    detection.figures = figures;
     return detection;
 }
 

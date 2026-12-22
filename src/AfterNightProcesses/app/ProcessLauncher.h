@@ -18,10 +18,12 @@
 
 #include "app/ProcessRegistry.h"
 
+#include <cstdint>
 #include <functional>
 #include <string>
 
 #include <QString>
+#include <QStringList>
 
 class QJsonObject;
 
@@ -203,6 +205,22 @@ public:
     /// @param projectName the name the opened process's project is given.
     /// @return whether the setup was handed over: false when an Image Integration was open.
     static bool openImageIntegrationWith(const QJsonObject& setup, const QString& projectName);
+
+    /// The standalone tools a list of files is handed to.
+    enum class WorkflowTool : std::uint8_t
+    {
+        Registration,
+        Stacking,
+        Calibration
+    };
+
+    /// Hands files to a standalone tool, as Image List Analyzer's Send To does: the tool's window open is shown as a
+    /// launch shows it and lists the files it does not list yet; with none open, one is opened as its launch opens it -
+    /// a task of its descriptor's - and lists them.
+    ///
+    /// @param tool the tool.
+    /// @param files the files.
+    static void sendFilesTo(WorkflowTool tool, const QStringList& files);
 
 private:
     /// Opens a single-image process on the active view when the guards of the descriptor the launcher acts for admit

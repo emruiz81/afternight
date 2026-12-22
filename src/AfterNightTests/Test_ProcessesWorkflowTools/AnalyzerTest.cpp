@@ -16,7 +16,9 @@
 #include "controls/ImageViewControl.h"
 #include "controls/ImageViewFiles.h"
 #include "controls/SequencePlayerControl.h"
+#include "app/ProcessLauncher.h"
 #include "processes/ImageListAnalyzerProcess.h"
+#include "processes/ImageRegistrationProcess.h"
 #include "processes/WorkflowToolFiles.h"
 #include "widgets/HistogramCompanions.h"
 #include "widgets/ImageViewWidget.h"
@@ -33,8 +35,11 @@
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
+#include <QHeaderView>
+#include <QItemSelectionModel>
 #include <QMimeData>
 #include <QPushButton>
+#include <QTableWidget>
 #include <QTextEdit>
 #include <QThread>
 #include <QThreadPool>
@@ -783,6 +788,295 @@ TEST_F(AnalyzerTest, ThePlayersRateSurvivesTheListChanging)
     EXPECT_DOUBLE_EQ(player()->framesPerSecond(), 7.0);
     const nlohmann::json stored = nlohmann::json::parse(window.window->serialize_json_settings());
     EXPECT_DOUBLE_EQ(stored["params"].value("fps", 0.0), 7.0);
+}
+
+// ---- What the analyzer measures of each frame, and what it does with the list.
+
+/// The columns the measurement fills, by their header.
+[[nodiscard]] int columnTitled(const AnalyzerWindow& window, const QString& title)
+{
+    QTableWidget* const table = window.window->ui().tableWidget;
+    for (int column = 0; column < table->columnCount(); ++column)
+    {
+        const QTableWidgetItem* const header = table->horizontalHeaderItem(column);
+        if (header != nullptr && header->text().startsWith(title))
+        {
+            return column;
+        }
+    }
+    return -1;
+}
+
+/// The text of a file's cell in a column, or nothing when the file or the column is not there.
+[[nodiscard]] std::optional<QString> cellOf(const AnalyzerWindow& window, const QString& path, const QString& title)
+{
+    const int row = window.window->fileList().rowOf(path);
+    const int column = columnTitled(window, title);
+    QTableWidget* const table = window.window->ui().tableWidget;
+    if (row < 0 || column < 0 || table->item(row, column) == nullptr)
+    {
+        return std::nullopt;
+    }
+    return table->item(row, column)->text();
+}
+
+/// Measures the listed frames and waits until the window is idle again.
+void measured(AnalyzerWindow& window)
+{
+    window.window->measureFrames();
+    ASSERT_TRUE(pumpUntil([&window]() { return settled(window); }));
+}
+
+// Each frame is measured on the thread pool: its stars, their median full width, eccentricity and signal to noise,
+// and its sky's level and noise; a column of figures orders the frames by them, either way round.
+TEST_F(AnalyzerTest, MeasuringFillsEachFramesFiguresAndAColumnOrdersThem)
+{
+    QStringList paths;
+    for (const double sigma : {1.0, 2.2, 1.6})
+    {
+        const StarField field = an::tests::processes::stars::makeShapedStarField(sigma, sigma, 200u, 160u);
+        const QString path = temporaryPath(QStringLiteral("width_%1.fits").arg(sigma));
+        ASSERT_TRUE(writeShiftedField(session(), path, field, 0.0, 0.0, false));
+        paths << path;
+    }
+    AnalyzerWindow window;
+    listed(window, paths);
+    measured(window);
+    for (const QString& path : paths)
+    {
+        const an::ui::processes::ImageListFrameMeasurement* measurement = window.window->measurementOf(path);
+        ASSERT_NE(measurement, nullptr) << path.toStdString();
+        ASSERT_TRUE(measurement->figures.has_value()) << measurement->failure.toStdString();
+        EXPECT_GT(measurement->figures->stars, 5u);
+        ASSERT_TRUE(measurement->figures->fullWidth.has_value());
+        EXPECT_TRUE(measurement->figures->eccentricity.has_value());
+        EXPECT_TRUE(measurement->figures->signalToNoise.has_value());
+        for (const char* title : {"Stars", "FWHM", "Eccentricity", "Background", "Noise", "SNR"})
+        {
+            const std::optional<QString> cell = cellOf(window, path, QString::fromLatin1(title));
+            ASSERT_TRUE(cell.has_value()) << title;
+            EXPECT_FALSE(cell->isEmpty()) << title;
+            EXPECT_NE(*cell, QStringLiteral("-")) << title;
+        }
+    }
+    // The narrowest stars first, then the widest first.
+    QHeaderView* const header = window.window->ui().tableWidget->horizontalHeader();
+    const int fwhm = columnTitled(window, QStringLiteral("FWHM"));
+    ASSERT_GE(fwhm, 0);
+    const QStringList narrowestFirst{paths[0], paths[2], paths[1]};
+    Q_EMIT header->sectionClicked(fwhm);
+    const QStringList first = window.window->fileList().paths();
+    Q_EMIT header->sectionClicked(fwhm);
+    const QStringList second = window.window->fileList().paths();
+    const QStringList widestFirst{paths[1], paths[2], paths[0]};
+    EXPECT_TRUE((first == widestFirst && second == narrowestFirst) ||
+                (first == narrowestFirst && second == widestFirst))
+        << first.join(QStringLiteral(", ")).toStdString();
+}
+
+// Measuring returns at once and measures nothing on the GUI thread; a stop keeps every frame measured before it, and a
+// frame not measured shows nothing.
+TEST_F(AnalyzerTest, MeasuringRunsOnTheThreadPoolAndAStopKeepsWhatWasMeasured)
+{
+    const StarField field = makeStarField(480u, 360u);
+    QStringList paths;
+    for (int index = 0; index < 8; ++index)
+    {
+        const QString path = temporaryPath(QStringLiteral("stop_%1.fits").arg(index));
+        ASSERT_TRUE(writeShiftedField(session(), path, field, index * 1.0, 0.0, false));
+        paths << path;
+    }
+    AnalyzerWindow window;
+    listed(window, paths);
+    const auto measuredCount = [&window, &paths]() {
+        return std::count_if(paths.cbegin(), paths.cend(),
+                             [&window](const QString& path) { return window.window->measurementOf(path) != nullptr; });
+    };
+    window.window->measureFrames();
+    EXPECT_EQ(measuredCount(), 0) << "measuring returns before a frame is measured";
+    EXPECT_FALSE(window.window->isIdle());
+    ASSERT_TRUE(pumpUntil([&measuredCount]() { return measuredCount() >= 1; }));
+    EXPECT_TRUE(window.window->cancelRun());
+    ASSERT_TRUE(pumpUntil([&window]() { return settled(window); }));
+    const auto kept = measuredCount();
+    EXPECT_GE(kept, 1);
+    EXPECT_LT(kept, paths.size()) << "the stop left frames unmeasured";
+    for (const QString& path : paths)
+    {
+        const std::optional<QString> stars = cellOf(window, path, QStringLiteral("Stars"));
+        ASSERT_TRUE(stars.has_value());
+        EXPECT_EQ(stars->isEmpty(), window.window->measurementOf(path) == nullptr) << path.toStdString();
+    }
+}
+
+// Frames without stars - a planet's disk, a daytime picture of eight-bit colour, a smooth gradient - are measured
+// like any other: no error, no star figure, the sky's level and noise; the summary says that no star was found.
+TEST_F(AnalyzerTest, AFrameWithoutStarsIsMeasuredWithoutStarFigures)
+{
+    const QString disk = temporaryPath(QStringLiteral("planet.fits"));
+    ASSERT_TRUE(writeFrame(session(), disk, 240u, 180u, 1u, an::SampleType::Float32,
+                           [](std::uint32_t x, std::uint32_t y, std::uint32_t) {
+                               const double dx = static_cast<double>(x) - 120.0;
+                               const double dy = static_cast<double>(y) - 90.0;
+                               const double r = std::sqrt(dx * dx + dy * dy) / 60.0;
+                               const double bands = 0.05 * std::sin(static_cast<double>(y) / 6.0);
+                               return 0.01 + (r < 1.0 ? 0.55 * (1.0 - 0.4 * r * r) + bands : 0.0);
+                           }));
+    const QString daytime = temporaryPath(QStringLiteral("daytime.tiff"));
+    ASSERT_TRUE(writeFrame(session(), daytime, 200u, 150u, 3u, an::SampleType::UInt8,
+                           [](std::uint32_t x, std::uint32_t y, std::uint32_t c) {
+                               return 0.2 + 0.5 * static_cast<double>(x) / 200.0 + 0.1 * static_cast<double>(c) +
+                                      0.1 * static_cast<double>(y) / 150.0;
+                           }));
+    const QString gradient = temporaryPath(QStringLiteral("gradient.fits"));
+    ASSERT_TRUE(writeFrame(session(), gradient, 160u, 120u, 1u, an::SampleType::UInt16,
+                           [](std::uint32_t x, std::uint32_t y, std::uint32_t) {
+                               return 0.1 + 0.3 * static_cast<double>(x + y) / 280.0;
+                           }));
+    const QStringList paths{disk, daytime, gradient};
+    AnalyzerWindow window;
+    listed(window, paths);
+    measured(window);
+    EXPECT_TRUE(context().errorTexts.isEmpty()) << context().errorTexts.join(QStringLiteral("; ")).toStdString();
+    for (const QString& path : {daytime, gradient})
+    {
+        SCOPED_TRACE(path.toStdString());
+        const an::ui::processes::ImageListFrameMeasurement* measurement = window.window->measurementOf(path);
+        ASSERT_NE(measurement, nullptr);
+        ASSERT_TRUE(measurement->figures.has_value()) << measurement->failure.toStdString();
+        EXPECT_EQ(measurement->figures->stars, 0u);
+        EXPECT_EQ(cellOf(window, path, QStringLiteral("Stars")), QStringLiteral("0"));
+        for (const char* title : {"FWHM", "Eccentricity", "SNR"})
+        {
+            EXPECT_EQ(cellOf(window, path, QString::fromLatin1(title)), QStringLiteral("-")) << title;
+        }
+        for (const char* title : {"Background", "Noise"})
+        {
+            const std::optional<QString> cell = cellOf(window, path, QString::fromLatin1(title));
+            ASSERT_TRUE(cell.has_value()) << title;
+            EXPECT_FALSE(cell->isEmpty() || *cell == QStringLiteral("-")) << title;
+        }
+    }
+    const an::ui::processes::ImageListFrameMeasurement* planet = window.window->measurementOf(disk);
+    ASSERT_NE(planet, nullptr);
+    ASSERT_TRUE(planet->figures.has_value()) << planet->failure.toStdString();
+    // The summary of a frame without stars says so.
+    const int row = window.window->fileList().rowOf(gradient);
+    ASSERT_GE(row, 0);
+    window.window->ui().tableWidget->selectRow(row);
+    ASSERT_TRUE(pumpUntil([&window]() { return settled(window); }));
+    EXPECT_TRUE(window.window->ui().imageSummary->toPlainText().contains(QStringLiteral("No star was found"),
+                                                                         Qt::CaseInsensitive))
+        << window.window->ui().imageSummary->toPlainText().toStdString();
+}
+
+// A frame that cannot be measured says why in its row, and the others are measured all the same.
+TEST_F(AnalyzerTest, AFrameThatCannotBeMeasuredSaysWhyInItsRow)
+{
+    const QStringList paths = writeFields();
+    AnalyzerWindow window;
+    listed(window, paths);
+    ASSERT_TRUE(QFile::remove(paths[1]));
+    measured(window);
+    const an::ui::processes::ImageListFrameMeasurement* gone = window.window->measurementOf(paths[1]);
+    ASSERT_NE(gone, nullptr);
+    EXPECT_FALSE(gone->figures.has_value());
+    EXPECT_FALSE(gone->failure.isEmpty());
+    EXPECT_EQ(cellOf(window, paths[1], QStringLiteral("Stars")), QStringLiteral("Failed"));
+    const int row = window.window->fileList().rowOf(paths[1]);
+    const int column = columnTitled(window, QStringLiteral("Stars"));
+    ASSERT_GE(row, 0);
+    ASSERT_GE(column, 0);
+    EXPECT_EQ(window.window->ui().tableWidget->item(row, column)->toolTip(), gone->failure);
+    for (const QString& path : {paths[0], paths[2]})
+    {
+        const an::ui::processes::ImageListFrameMeasurement* measurement = window.window->measurementOf(path);
+        ASSERT_NE(measurement, nullptr);
+        EXPECT_TRUE(measurement->figures.has_value()) << measurement->failure.toStdString();
+    }
+}
+
+// Several rows can be selected; Remove Selected removes them all and Export List writes the paths kept, one per line,
+// in the list's order.
+TEST_F(AnalyzerTest, SeveralRowsAreRemovedAndTheListKeptIsExported)
+{
+    QStringList paths = writeFields();
+    const QString fourth = temporaryPath(QStringLiteral("field_3.fits"));
+    ASSERT_TRUE(writeShiftedField(session(), fourth, makeStarField(160u, 120u), 6.0, 3.0, false));
+    paths << fourth;
+    AnalyzerWindow window;
+    listed(window, paths);
+    QTableWidget* const table = window.window->ui().tableWidget;
+    table->clearSelection();
+    const QStringList listedOrder = window.window->fileList().paths();
+    for (const int row : {0, 2})
+    {
+        table->selectionModel()->select(table->model()->index(row, 0),
+                                        QItemSelectionModel::Select | QItemSelectionModel::Rows);
+    }
+    const QStringList chosen = window.window->selectedPaths();
+    ASSERT_EQ(chosen, (QStringList{listedOrder[0], listedOrder[2]}));
+    QPushButton* const remove = window.window->findChild<QPushButton*>(QStringLiteral("removeSelected"));
+    ASSERT_NE(remove, nullptr);
+    remove->click();
+    ASSERT_TRUE(pumpUntil([&window]() { return settled(window); }));
+    const QStringList kept{listedOrder[1], listedOrder[3]};
+    EXPECT_EQ(window.window->fileList().paths(), kept);
+
+    const QString exported = temporaryPath(QStringLiteral("kept.txt"));
+    const an::Status written = window.window->exportList(exported);
+    ASSERT_TRUE(written.ok()) << written.message();
+    QFile file(exported);
+    ASSERT_TRUE(file.open(QIODevice::ReadOnly | QIODevice::Text));
+    const QStringList lines = QString::fromUtf8(file.readAll()).split(QLatin1Char('\n'), Qt::SkipEmptyParts);
+    EXPECT_EQ(lines, kept);
+}
+
+// Send To hands the selection to a standalone tool: its window opens, or the one open is shown, and lists each file
+// once, however often it is sent.
+TEST_F(AnalyzerTest, SendToAddsTheSelectionToTheToolsListOnce)
+{
+    const QStringList paths = writeFields();
+    AnalyzerWindow window;
+    listed(window, paths);
+    QTableWidget* const table = window.window->ui().tableWidget;
+    table->clearSelection();
+    for (const int row : {0, 2})
+    {
+        table->selectionModel()->select(table->model()->index(row, 0),
+                                        QItemSelectionModel::Select | QItemSelectionModel::Rows);
+    }
+    const QStringList chosen = window.window->selectedPaths();
+    ASSERT_EQ(chosen.size(), 2);
+    const auto registrations = [this]() {
+        std::vector<ImageRegistrationProcess*> open;
+        for (TopLevelProcessBaseControl* process : context().openProcesses)
+        {
+            if (auto* registration = dynamic_cast<ImageRegistrationProcess*>(process))
+            {
+                open.push_back(registration);
+            }
+        }
+        return open;
+    };
+    for (int send = 0; send < 2; ++send)
+    {
+        SCOPED_TRACE(send);
+        window.window->sendSelectionTo(an::ui::ProcessLauncher::WorkflowTool::Registration);
+        ASSERT_EQ(registrations().size(), 1u) << "one window, opened once and shown after";
+        ImageRegistrationProcess* const registration = registrations().front();
+        ASSERT_TRUE(pumpUntil(
+            [registration]() { return registration->isIdle() && registration->fileList().paths().size() == 2; }));
+        QStringList listedThere = registration->fileList().paths();
+        QStringList sent = chosen;
+        listedThere.sort();
+        sent.sort();
+        EXPECT_EQ(listedThere, sent);
+    }
+    ImageRegistrationProcess* const registration = registrations().front();
+    registration->setAttribute(Qt::WA_DeleteOnClose, true);
+    registration->close();
+    ASSERT_TRUE(pumpUntil([&registrations]() { return registrations().empty(); }));
 }
 
 TEST_F(AnalyzerTest, ClosingTheWindowWhileItOptimizesWaitsForNothing)

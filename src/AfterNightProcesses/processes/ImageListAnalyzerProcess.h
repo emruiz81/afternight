@@ -27,13 +27,26 @@
 /// **A file is measured once.** The statistics the preview's overlay shows and the histogram's counts are each file's,
 /// measured from the file - never from its proxy - and kept while it is listed: by the optimization, which reads every
 /// file anyway, or one file at a time as frames are shown, so a frame shown again, or played, is measured by nothing.
+///
+/// **Measure Frames says which frames to keep.** Each frame is read as a registration reads it and its stars found by
+/// the registration's own detector at its default settings, on the thread pool, one admitted operation per frame: the
+/// stars, their median full width, eccentricity and signal to noise, and the sky's level and noise of the channel they
+/// were found in - the figures a registration records of the frame. A frame with no stars - a planet, the Moon, a
+/// daytime picture - is measured all the same, its star figures absent and its sky's figures given; a frame that cannot
+/// be read says why in its row. A stop keeps every frame measured before it. The figures fill columns of the list,
+/// which order the frames by them; the selection, several rows at once, can be removed, and the list kept is exported
+/// as its paths or handed to Image Registration, Image Stacking or Image Calibration.
 #pragma once
 
 #include "AfterNightProcessesExport.h"
 
+#include "app/ProcessLauncher.h"
 #include "controls/TopLevelProcessBaseControl.h"
 #include "processes/ImageListAnalyzerProcessUiBuilder.h"
+#include "processes/core/StarFieldFigures.h"
 #include "widgets/HistogramDisplayData.h"
+
+#include <AfterNightEngine/Core/Status.h>
 
 #include <QString>
 #include <QStringList>
@@ -50,6 +63,16 @@ class QAbstractButton;
 namespace an::ui::processes
 {
 class WorkflowFileList;
+
+/// What measuring a frame found: its figures, or why it could not be measured.
+struct ImageListFrameMeasurement
+{
+    /// The frame's figures: its stars' - absent for a frame without stars - and its sky's.
+    std::optional<StarFieldFigures> figures;
+
+    /// Why the frame could not be measured; empty when it was.
+    QString failure;
+};
 } // namespace an::ui::processes
 
 /// The Image List Analyzer window.
@@ -81,11 +104,32 @@ public:
     /// Opens Export Sequence over the original files, as the button does.
     void exportSequence();
 
+    /// Measures every listed frame not measured yet, as Measure Frames does: on the thread pool, one frame after
+    /// another, each landing in its row as it is measured; nothing is measured before this returns.
+    void measureFrames();
+
+    /// What measuring a file found, or null for a file not measured.
+    [[nodiscard]] const an::ui::processes::ImageListFrameMeasurement* measurementOf(const QString& path) const;
+
+    /// Writes the listed files' paths, one per line, in the list's order, as Export List does.
+    ///
+    /// @param path the text file.
+    /// @return success; or why the file could not be written.
+    an::Status exportList(const QString& path) const;
+
+    /// The files selected in the list, in its order.
+    [[nodiscard]] QStringList selectedPaths() const;
+
+    /// Hands the selected files to a standalone tool, as Send To does: its window opens, or the one open is shown, and
+    /// lists the files it does not list yet.
+    void sendSelectionTo(an::ui::ProcessLauncher::WorkflowTool tool);
+
     /// A page's primary action: the Optimize For Fast Play button, pressed when it is offered and no run is on its
     /// way.
     bool triggerPrimaryAction() override;
 
-    /// Stops the optimization on its way, as its progress window's Cancel does: what a page's Cancel asks.
+    /// Stops the optimization or the measurement on its way, as its progress window's Cancel does: what a page's
+    /// Cancel asks.
     bool cancelRun() override;
 
     /// The file list.
@@ -130,6 +174,14 @@ private:
     void on_dialog_box_button_clicked(QAbstractButton* button);
     void on_addFilesButtonPushed();
     void on_addFolderButtonPushed();
+    void on_exportListButtonPushed();
+
+    /// The text, tool tip and figure of a measured column's cell for a file.
+    [[nodiscard]] QString measuredText(const QString& path, std::size_t column) const;
+    [[nodiscard]] QString measuredToolTip(const QString& path) const;
+    [[nodiscard]] std::optional<double> measuredFigure(const QString& path, std::size_t column) const;
+    /// Enables what reads the list or its selection.
+    void updateListActions();
 
     void listChanged();
     void rowSelected(int row);

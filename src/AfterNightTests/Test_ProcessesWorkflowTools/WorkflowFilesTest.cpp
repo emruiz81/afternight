@@ -26,6 +26,7 @@
 #include <QDateTime>
 #include <QDir>
 #include <QFile>
+#include <QFileInfo>
 #include <QItemSelectionModel>
 #include <QTimeZone>
 #include <QThreadPool>
@@ -146,7 +147,53 @@ TEST_F(WorkflowFilesTest, FilesAreOrderedByTheColumnAsked)
     EXPECT_DOUBLE_EQ(files[2].figures.exposureSeconds(), 120.0);
     ASSERT_TRUE(an::ui::processes::sortWorkflowFiles(files, WorkflowFileColumn::File, true));
     EXPECT_EQ(workflowFileColumnText(files[0], WorkflowFileColumn::File), QStringLiteral("c.fits"));
-    EXPECT_FALSE(an::ui::processes::sortWorkflowFiles(files, WorkflowFileColumn::Size, false));
+    // Every column orders but a custom one, which the list orders by the window's figures.
+    EXPECT_TRUE(an::ui::processes::sortWorkflowFiles(files, WorkflowFileColumn::Size, false));
+    EXPECT_FALSE(an::ui::processes::sortWorkflowFiles(files, WorkflowFileColumn::Custom, false));
+}
+
+// Files ordered by figures a window keeps: those with one by it, either way round, and those without one after them.
+TEST_F(WorkflowFilesTest, FilesAreOrderedByAWindowsFiguresThoseWithoutOneLast)
+{
+    std::vector<WorkflowFile> files;
+    for (const QString& name :
+         {QStringLiteral("a.fits"), QStringLiteral("b.fits"), QStringLiteral("c.fits"), QStringLiteral("d.fits")})
+    {
+        an::Result<WorkflowFile> file =
+            an::ui::processes::probeWorkflowFile(session(), frame(name, 10.0, QStringLiteral("L")), {});
+        ASSERT_TRUE(file.hasValue());
+        files.push_back(std::move(*file));
+    }
+    const auto figure = [](const WorkflowFile& file) -> std::optional<double> {
+        const QString name = QFileInfo(file.path()).fileName();
+        if (name == QStringLiteral("a.fits"))
+        {
+            return 3.0;
+        }
+        if (name == QStringLiteral("c.fits"))
+        {
+            return 1.0;
+        }
+        if (name == QStringLiteral("d.fits"))
+        {
+            return 2.0;
+        }
+        return std::nullopt;
+    };
+    const auto names = [&files]() {
+        QStringList ordered;
+        for (const WorkflowFile& file : files)
+        {
+            ordered << QFileInfo(file.path()).fileName();
+        }
+        return ordered;
+    };
+    an::ui::processes::sortWorkflowFilesBy(files, figure, false);
+    EXPECT_EQ(names(), (QStringList{QStringLiteral("c.fits"), QStringLiteral("d.fits"), QStringLiteral("a.fits"),
+                                    QStringLiteral("b.fits")}));
+    an::ui::processes::sortWorkflowFilesBy(files, figure, true);
+    EXPECT_EQ(names(), (QStringList{QStringLiteral("a.fits"), QStringLiteral("d.fits"), QStringLiteral("c.fits"),
+                                    QStringLiteral("b.fits")}));
 }
 
 TEST_F(WorkflowFilesTest, TheListProbesOnThePoolAndPassesOverWhatItHolds)

@@ -333,7 +333,7 @@ QString workflowFileColumnText(const WorkflowFile& file, const WorkflowFileColum
 
 bool sortWorkflowFiles(std::vector<WorkflowFile>& files, const WorkflowFileColumn column, const bool descending)
 {
-    if (column == WorkflowFileColumn::Size || column == WorkflowFileColumn::Custom)
+    if (column == WorkflowFileColumn::Custom)
     {
         return false;
     }
@@ -343,6 +343,20 @@ bool sortWorkflowFiles(std::vector<WorkflowFile>& files, const WorkflowFileColum
     std::stable_sort(files.begin(), files.end(), [&](const WorkflowFile& left, const WorkflowFile& right) {
         if (column == WorkflowFileColumn::Date)
         {
+            return ordered(left.displayDate, right.displayDate);
+        }
+        if (column == WorkflowFileColumn::Size)
+        {
+            const an::ImageExtent& leftExtent = left.entry.descriptor.extent();
+            const an::ImageExtent& rightExtent = right.entry.descriptor.extent();
+            const auto leftSize =
+                std::pair(static_cast<std::uint64_t>(leftExtent.width()) * leftExtent.height(), leftExtent.width());
+            const auto rightSize =
+                std::pair(static_cast<std::uint64_t>(rightExtent.width()) * rightExtent.height(), rightExtent.width());
+            if (leftSize != rightSize)
+            {
+                return ordered(leftSize, rightSize);
+            }
             return ordered(left.displayDate, right.displayDate);
         }
         if (const std::optional<double> leftKey = numericKey(left, column); leftKey.has_value())
@@ -365,6 +379,34 @@ bool sortWorkflowFiles(std::vector<WorkflowFile>& files, const WorkflowFileColum
         return ordered(left.displayDate, right.displayDate);
     });
     return true;
+}
+
+void sortWorkflowFilesBy(std::vector<WorkflowFile>& files,
+                         const std::function<std::optional<double>(const WorkflowFile&)>& figure, const bool descending)
+{
+    std::vector<std::pair<std::optional<double>, WorkflowFile>> keyed;
+    keyed.reserve(files.size());
+    for (WorkflowFile& file : files)
+    {
+        std::optional<double> key = figure(file);
+        keyed.emplace_back(key, std::move(file));
+    }
+    std::stable_sort(keyed.begin(), keyed.end(), [descending](const auto& left, const auto& right) {
+        if (left.first.has_value() != right.first.has_value())
+        {
+            return left.first.has_value();
+        }
+        if (left.first.has_value() && *left.first != *right.first)
+        {
+            return descending ? *right.first < *left.first : *left.first < *right.first;
+        }
+        return left.second.displayDate < right.second.displayDate;
+    });
+    files.clear();
+    for (auto& [key, file] : keyed)
+    {
+        files.push_back(std::move(file));
+    }
 }
 
 /// What the list's imports share with the workers that run them.
@@ -598,7 +640,7 @@ std::uint64_t WorkflowFileList::addProbed(std::vector<WorkflowFile>&& files)
     }
     if (m_sortColumn.has_value() && *m_sortColumn < m_options.columns.size())
     {
-        (void)sortWorkflowFiles(m_files, m_options.columns[*m_sortColumn].column, m_sortDescending);
+        (void)orderBy(*m_sortColumn, m_sortDescending);
     }
     rebuildTable();
     const int keep = selected.isEmpty() ? 0 : rowOf(selected);
@@ -796,7 +838,7 @@ void WorkflowFileList::onColumnClicked(TableWidget* sender, const int column)
     const auto index = static_cast<std::size_t>(column);
     const bool descending = m_sortColumn == index ? !m_sortDescending : true;
     const QString selected = selectedFile() != nullptr ? selectedFile()->path() : QString();
-    if (!sortWorkflowFiles(m_files, m_options.columns[index].column, descending))
+    if (!orderBy(index, descending))
     {
         return;
     }
@@ -805,6 +847,41 @@ void WorkflowFileList::onColumnClicked(TableWidget* sender, const int column)
     updateHeaders();
     rebuildTable();
     // The selection follows its file, not its row.
+    const int keep = rowOf(selected);
+    m_selectedRow = -1;
+    selectRow(keep >= 0 ? keep : (m_files.empty() ? -1 : 0));
+    changed();
+}
+
+bool WorkflowFileList::orderBy(const std::size_t column, const bool descending)
+{
+    const WorkflowFileColumn kind = m_options.columns[column].column;
+    if (kind != WorkflowFileColumn::Custom)
+    {
+        return sortWorkflowFiles(m_files, kind, descending);
+    }
+    if (!m_options.customSortValue)
+    {
+        return false;
+    }
+    sortWorkflowFilesBy(
+        m_files, [this, column](const WorkflowFile& file) { return m_options.customSortValue(file, column); },
+        descending);
+    return true;
+}
+
+void WorkflowFileList::reorder()
+{
+    if (!m_sortColumn.has_value() || *m_sortColumn >= m_options.columns.size() || isBusy())
+    {
+        return;
+    }
+    const QString selected = selectedFile() != nullptr ? selectedFile()->path() : QString();
+    if (!orderBy(*m_sortColumn, m_sortDescending))
+    {
+        return;
+    }
+    rebuildTable();
     const int keep = rowOf(selected);
     m_selectedRow = -1;
     selectRow(keep >= 0 ? keep : (m_files.empty() ? -1 : 0));
@@ -926,6 +1003,13 @@ void WorkflowFileList::writeRow(const int row)
                                  ? (m_options.customText ? m_options.customText(row, file, column) : QString())
                                  : workflowFileColumnText(file, kind);
         ImageListProcessHelpers::setTableItemText(m_widgets.table, row, static_cast<int>(column), text);
+        if (kind == WorkflowFileColumn::Custom && m_options.customToolTip)
+        {
+            if (QTableWidgetItem* item = m_widgets.table->item(row, static_cast<int>(column)))
+            {
+                item->setToolTip(m_options.customToolTip(file, column));
+            }
+        }
         if (kind == WorkflowFileColumn::File)
         {
             if (QTableWidgetItem* item = m_widgets.table->item(row, static_cast<int>(column)))

@@ -28,6 +28,8 @@
 #include "processes/ProcessCommonUtils.h"
 #include "processes/WorkflowToolFiles.h"
 #include "processes/WorkflowToolRun.h"
+#include "processes/core/RegistrationRun.h"
+#include "processes/core/WorkflowSettingsRecords.h"
 #include "session/IEngineSessionProvider.h"
 #include "theme/AnDesignTokens.h"
 #include "widgets/HistogramCompanions.h"
@@ -50,9 +52,12 @@
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
+#include <QItemSelectionModel>
+#include <QMenu>
 #include <QMetaObject>
 #include <QPointer>
 #include <QPushButton>
+#include <QSaveFile>
 #include <QSpinBox>
 #include <QSignalBlocker>
 #include <QTemporaryDir>
@@ -82,7 +87,100 @@ namespace
 {
 
 constexpr const char* kFolderContext = "__IMAGE_ANALYZER_ADD_FOLDER__";
+constexpr const char* kExportListContext = "__IMAGE_ANALYZER_EXPORT_LIST__";
 constexpr double kDefaultFramesPerSecond = 1.0;
+
+/// The columns a measurement fills, after the file's facts, in their order.
+enum class MeasuredColumn : std::uint8_t
+{
+    Stars,
+    FullWidth,
+    Eccentricity,
+    Background,
+    Noise,
+    SignalToNoise
+};
+
+/// The table's first measured column: the file's nine facts come before it.
+constexpr std::size_t kFirstMeasuredColumn = 9u;
+
+/// The measured column a table's column is, or nothing for a file's fact.
+[[nodiscard]] std::optional<MeasuredColumn> measuredColumnOf(const std::size_t column) noexcept
+{
+    if (column < kFirstMeasuredColumn ||
+        column > kFirstMeasuredColumn + static_cast<std::size_t>(MeasuredColumn::SignalToNoise))
+    {
+        return std::nullopt;
+    }
+    return static_cast<MeasuredColumn>(column - kFirstMeasuredColumn);
+}
+
+/// Measures one frame as a registration measures it - read and widened as a registration reads it, its stars found by
+/// the registration's detector under an operation of its own - into its field's figures. A frame without stars is a
+/// frame measured; a frame that cannot be read, or its stars sought, says why. Nothing for a measurement stopped.
+[[nodiscard]] std::optional<an::ui::processes::ImageListFrameMeasurement>
+measureFrame(const an::consumer::EngineSession& session, const QString& path,
+             const an::ui::processes::RegistrationDemosaic& demosaic, const an::StarDetectionRequest& detection,
+             const std::stop_token& stop)
+{
+    using an::ui::processes::ImageListFrameMeasurement;
+    const auto failed = [&stop](const an::Status& status) -> std::optional<ImageListFrameMeasurement> {
+        if (status.code() == an::ErrorCode::Cancelled || stop.stop_requested())
+        {
+            return std::nullopt;
+        }
+        return ImageListFrameMeasurement{.figures = std::nullopt, .failure = QString::fromStdString(status.message())};
+    };
+    an::Result<an::Image<float>> frame = an::ui::processes::readRegistrationFrame(session, path, demosaic, stop);
+    if (!frame.hasValue())
+    {
+        return failed(frame.status());
+    }
+    an::Result<an::consumer::OperationScope> scope = session.admit(
+        an::consumer::OperationRequest{.purpose = an::consumer::OperationPurpose::Batch, .stopToken = stop});
+    if (!scope.hasValue())
+    {
+        return failed(scope.status());
+    }
+    const an::Result<an::ui::processes::FrameDetection> detected =
+        an::ui::processes::detectRegistrationStars(scope->execution(), *frame, detection);
+    if (!detected.hasValue())
+    {
+        return failed(detected.status());
+    }
+    return ImageListFrameMeasurement{.figures = detected->figures, .failure = {}};
+}
+
+/// What the summary says of a frame's measurement: its figures, that no star was found, or why it was not measured.
+[[nodiscard]] QString measurementSummary(const an::ui::processes::ImageListFrameMeasurement& measured)
+{
+    if (!measured.figures.has_value())
+    {
+        return QStringLiteral("<h3>Measurement</h3><p>Not measured: %1</p>").arg(measured.failure.toHtmlEscaped());
+    }
+    const an::ui::processes::StarFieldFigures& figures = *measured.figures;
+    const QString sky = QStringLiteral("background %1, noise %2")
+                            .arg(QString::number(figures.background, 'g', 4))
+                            .arg(QString::number(figures.backgroundNoise, 'g', 4));
+    if (figures.stars == 0u)
+    {
+        return QStringLiteral("<h3>Measurement</h3><p>No star was found; %1.</p>").arg(sky);
+    }
+    const auto said = [](const std::optional<double>& figure, const int decimals) {
+        return figure.has_value() ? QString::number(*figure, 'f', decimals) : QStringLiteral("-");
+    };
+    QString width = said(figures.fullWidth, 2) + QStringLiteral(" px");
+    if (figures.fullWidthArcseconds.has_value())
+    {
+        width += QStringLiteral(" (%1\u2033)").arg(said(figures.fullWidthArcseconds, 2));
+    }
+    return QStringLiteral("<h3>Measurement</h3><p>%1 stars, FWHM %2, eccentricity %3, SNR %4; %5.</p>")
+        .arg(figures.stars)
+        .arg(width)
+        .arg(said(figures.eccentricity, 2))
+        .arg(said(figures.signalToNoise, 1))
+        .arg(sky);
+}
 
 /// Runs a function on the GUI thread through the event loop, never waited on.
 void postToGui(std::function<void()> function)
@@ -401,6 +499,11 @@ struct ImageListAnalyzerProcess::Impl
     /// The proxies being written, or none.
     bool optimizing = false;
 
+    /// Each listed file's measurement, by the file's path: kept while it is listed.
+    std::unordered_map<QString, an::ui::processes::ImageListFrameMeasurement> measurements;
+    /// Whether the frames are being measured.
+    bool measuringFrames = false;
+
     /// The front of the optimization on its way: its progress window in a window, the page's Cancel on a page.
     an::ui::processes::WorkflowToolRun run;
 
@@ -471,7 +574,20 @@ ImageListAnalyzerProcess::ImageListAnalyzerProcess(QWidget* parent)
                        {QStringLiteral("Offset"), WorkflowFileColumn::Offset},
                        {QStringLiteral("Exposure"), WorkflowFileColumn::Exposure},
                        {QStringLiteral("CFA"), WorkflowFileColumn::Cfa},
-                       {QStringLiteral("Depth"), WorkflowFileColumn::Depth}};
+                       {QStringLiteral("Depth"), WorkflowFileColumn::Depth},
+                       {QStringLiteral("Stars"), WorkflowFileColumn::Custom},
+                       {QStringLiteral("FWHM"), WorkflowFileColumn::Custom},
+                       {QStringLiteral("Eccentricity"), WorkflowFileColumn::Custom},
+                       {QStringLiteral("Background"), WorkflowFileColumn::Custom},
+                       {QStringLiteral("Noise"), WorkflowFileColumn::Custom},
+                       {QStringLiteral("SNR"), WorkflowFileColumn::Custom}};
+    options.customText = [this](int, const WorkflowFile& file, const std::size_t column) {
+        return measuredText(file.path(), column);
+    };
+    options.customSortValue = [this](const WorkflowFile& file, const std::size_t column) {
+        return measuredFigure(file.path(), column);
+    };
+    options.customToolTip = [this](const WorkflowFile& file, std::size_t) { return measuredToolTip(file.path()); };
     options.offerMoves = false;
     options.offerOpenInEditor = true;
     // Its page sets the list in a column beside the preview, too narrow for the standard widths: the columns share it.
@@ -487,7 +603,25 @@ ImageListAnalyzerProcess::ImageListAnalyzerProcess(QWidget* parent)
                                                    .totalLabel = ui.totalImagesLabel},
         std::move(options));
     m_impl->files->onChanged = [this]() { listChanged(); };
-    m_impl->files->onSelected = [this](int row) { rowSelected(row); };
+    m_impl->files->onSelected = [this](int row) {
+        rowSelected(row);
+        updateListActions();
+    };
+    m_impl->files->onSelectionChanged = [this]() { updateListActions(); };
+    QObject::connect(ui.measureButton, &QPushButton::released, this, &ImageListAnalyzerProcess::measureFrames);
+    QObject::connect(ui.exportListButton, &QPushButton::released, this,
+                     &ImageListAnalyzerProcess::on_exportListButtonPushed);
+    // Send To hands the selection to a standalone tool that keeps a list of files of its own.
+    auto* const sendTo = new QMenu(ui.sendToButton);
+    sendTo->setObjectName(QStringLiteral("sendToMenu"));
+    for (const auto& [text, tool] :
+         {std::pair{QStringLiteral("Image Registration"), an::ui::ProcessLauncher::WorkflowTool::Registration},
+          std::pair{QStringLiteral("Image Stacking"), an::ui::ProcessLauncher::WorkflowTool::Stacking},
+          std::pair{QStringLiteral("Image Calibration"), an::ui::ProcessLauncher::WorkflowTool::Calibration}})
+    {
+        QObject::connect(sendTo->addAction(text), &QAction::triggered, this, [this, tool]() { sendSelectionTo(tool); });
+    }
+    ui.sendToButton->setMenu(sendTo);
     m_impl->files->onImportFinished = [this](const an::ui::processes::WorkflowImportReport& report) {
         an::ui::processes::sayWorkflowImport(this, report);
     };
@@ -498,6 +632,7 @@ ImageListAnalyzerProcess::ImageListAnalyzerProcess(QWidget* parent)
 
     updateOptimizationControls();
     updateSummaryAndHistogram();
+    updateListActions();
     initializeTopLevelProcess();
 }
 
@@ -553,7 +688,7 @@ ImageViewControl* ImageListAnalyzerProcess::previewView() const
 
 bool ImageListAnalyzerProcess::isIdle() const
 {
-    return m_impl->files->idle() && !m_impl->optimizing && m_impl->previewsInFlight == 0u &&
+    return m_impl->files->idle() && !m_impl->optimizing && !m_impl->measuringFrames && m_impl->previewsInFlight == 0u &&
            !m_impl->displayChangeQueued && !m_impl->measuring && !m_impl->statisticsQueued &&
            (m_impl->histogram == nullptr || m_impl->histogram->isIdle());
 }
@@ -802,7 +937,7 @@ bool ImageListAnalyzerProcess::triggerPrimaryAction()
 
 bool ImageListAnalyzerProcess::cancelRun()
 {
-    if (!m_impl->optimizing)
+    if (!m_impl->optimizing && !m_impl->measuringFrames)
     {
         return false;
     }
@@ -1017,6 +1152,8 @@ void ImageListAnalyzerProcess::listChanged()
         }
     }
     std::erase_if(m_impl->statistics, [this](const auto& entry) { return m_impl->files->rowOf(entry.first) < 0; });
+    std::erase_if(m_impl->measurements, [this](const auto& entry) { return m_impl->files->rowOf(entry.first) < 0; });
+    updateListActions();
     const bool any = !m_impl->files->files().empty();
     m_impl->ui.exportSequenceButton->setEnabled(any && !busy());
     m_impl->ui.histogramWidget->setClippingInfoEnabled(any);
@@ -1336,8 +1473,12 @@ void ImageListAnalyzerProcess::updateSummaryAndHistogram()
     ReportFileFacts facts = reportFileFacts(file->path().toUtf8().toStdString());
     facts.path = breakableBetweenParts(file->path()).toUtf8().toStdString();
     const std::string name = breakableBetweenParts(QFileInfo(file->path()).fileName()).toUtf8().toStdString();
-    m_impl->ui.imageSummary->setHtml(
-        QString::fromUtf8(getImageFullReport(file->entry.descriptor, file->entry.metadata, facts, name)));
+    QString summary = QString::fromUtf8(getImageFullReport(file->entry.descriptor, file->entry.metadata, facts, name));
+    if (const an::ui::processes::ImageListFrameMeasurement* measured = measurementOf(file->path()))
+    {
+        summary += measurementSummary(*measured);
+    }
+    m_impl->ui.imageSummary->setHtml(summary);
     queueFrameStatistics();
 }
 
@@ -1452,9 +1593,281 @@ void ImageListAnalyzerProcess::setBusy(const bool busy)
     {
         player->setEnabled(!busy);
     }
+    updateListActions();
 }
 
 bool ImageListAnalyzerProcess::busy() const
 {
-    return m_impl->optimizing;
+    return m_impl->optimizing || m_impl->measuringFrames;
+}
+
+void ImageListAnalyzerProcess::measureFrames()
+{
+    const an::consumer::EngineSession* session = currentSession();
+    if (busy() || session == nullptr)
+    {
+        return;
+    }
+    std::vector<QString> pending;
+    for (const WorkflowFile& file : m_impl->files->files())
+    {
+        if (!m_impl->measurements.contains(file.path()))
+        {
+            pending.push_back(file.path());
+        }
+    }
+    if (pending.empty())
+    {
+        updateListActions();
+        return;
+    }
+    // A registration's own reading and detector at its default settings, taken here on the GUI thread, so a frame's
+    // figures are the ones a registration records of it.
+    const RegistrationSettings settings;
+    const an::ui::processes::RegistrationDemosaic demosaic = an::ui::processes::registrationDemosaicOf(settings);
+    const an::StarDetectionRequest detection = an::ui::processes::registrationStarDetection(settings);
+
+    // A window shows the run in a progress window; a page shows it at its own head and opens none.
+    m_impl->run = an::ui::processes::WorkflowToolRun::open(*this, QStringLiteral("Measuring frames"),
+                                                           QStringLiteral("Measuring %1 frames").arg(pending.size()));
+    m_impl->measuringFrames = true;
+    setBusy(true);
+    setRunState(an::ui::runningState(QStringLiteral("measuring"), 0.0));
+
+    QPointer<ImageListAnalyzerProcess> guard(this);
+    QPointer<ProgressDialogControl> dialog(m_impl->run.window());
+    const std::stop_token windowStop = windowStopToken();
+    const std::stop_token cancel = m_impl->run.cancelToken();
+    QThreadPool::globalInstance()->start([session, pending, demosaic, detection, guard, dialog, windowStop, cancel]() {
+        std::stop_source stop;
+        const std::stop_callback onClose(windowStop, [&stop]() { stop.request_stop(); });
+        const std::stop_callback onCancel(cancel, [&stop]() { stop.request_stop(); });
+        bool stopped = false;
+        for (std::size_t index = 0; index < pending.size(); ++index)
+        {
+            if (stop.stop_requested())
+            {
+                stopped = true;
+                break;
+            }
+            std::optional<an::ui::processes::ImageListFrameMeasurement> measured =
+                measureFrame(*session, pending[index], demosaic, detection, stop.get_token());
+            if (!measured.has_value())
+            {
+                stopped = true;
+                break;
+            }
+            if (!measured->failure.isEmpty())
+            {
+                LOG_WARNING("Image List Analyzer: '{}' could not be measured: {}", pending[index].toStdString(),
+                            measured->failure.toStdString());
+            }
+            const int percent = static_cast<int>(((index + 1u) * 100u) / pending.size());
+            // Each frame lands as it is measured, so a stop keeps every frame measured before it.
+            postToGui([guard, dialog, path = pending[index], landed = std::move(*measured), percent]() {
+                if (dialog)
+                {
+                    dialog->setValue(percent);
+                }
+                if (!guard)
+                {
+                    return;
+                }
+                guard->reportRunProgress(static_cast<double>(percent) / 100.0);
+                Impl& impl = *guard->m_impl;
+                const int row = impl.files->rowOf(path);
+                if (row < 0)
+                {
+                    return;
+                }
+                impl.measurements.insert_or_assign(path, landed);
+                impl.files->refreshRow(row);
+                if (row == impl.files->selectedRow())
+                {
+                    guard->updateSummaryAndHistogram();
+                }
+            });
+        }
+        postToGui([guard, dialog, stopped]() {
+            if (dialog)
+            {
+                dialog->closeAsync();
+            }
+            if (!guard)
+            {
+                return;
+            }
+            Impl& impl = *guard->m_impl;
+            impl.measuringFrames = false;
+            impl.run = {};
+            guard->setRunState(an::ui::ProcessRunState{.phase = stopped ? an::ui::ProcessRunState::Phase::Cancelled
+                                                                        : an::ui::ProcessRunState::Phase::Succeeded});
+            guard->setBusy(false);
+            // A list ordered by a column the measurement filled is ordered again by what it now holds.
+            impl.files->reorder();
+            guard->updateOptimizationControls();
+            guard->updateListActions();
+        });
+    });
+}
+
+const an::ui::processes::ImageListFrameMeasurement* ImageListAnalyzerProcess::measurementOf(const QString& path) const
+{
+    const auto found = m_impl->measurements.find(path);
+    return found == m_impl->measurements.end() ? nullptr : &found->second;
+}
+
+an::Status ImageListAnalyzerProcess::exportList(const QString& path) const
+{
+    QSaveFile file(path);
+    if (!file.open(QIODevice::WriteOnly | QIODevice::Text))
+    {
+        return an::Status::failure(an::ErrorCode::ExternalFailure,
+                                   "the list could not be written: " + file.errorString().toStdString());
+    }
+    for (const WorkflowFile& listed : m_impl->files->files())
+    {
+        file.write(listed.path().toUtf8());
+        file.write("\n");
+    }
+    if (!file.commit())
+    {
+        return an::Status::failure(an::ErrorCode::ExternalFailure,
+                                   "the list could not be written: " + file.errorString().toStdString());
+    }
+    return an::Status::success();
+}
+
+QStringList ImageListAnalyzerProcess::selectedPaths() const
+{
+    QStringList paths;
+    const QItemSelectionModel* const selection = m_impl->ui.tableWidget->selectionModel();
+    if (selection == nullptr)
+    {
+        return paths;
+    }
+    std::vector<int> rows;
+    for (const QModelIndex& index : selection->selectedRows())
+    {
+        rows.push_back(index.row());
+    }
+    std::sort(rows.begin(), rows.end());
+    rows.erase(std::unique(rows.begin(), rows.end()), rows.end());
+    const std::vector<WorkflowFile>& files = m_impl->files->files();
+    for (const int row : rows)
+    {
+        if (row >= 0 && row < static_cast<int>(files.size()))
+        {
+            paths << files[static_cast<std::size_t>(row)].path();
+        }
+    }
+    return paths;
+}
+
+void ImageListAnalyzerProcess::sendSelectionTo(const an::ui::ProcessLauncher::WorkflowTool tool)
+{
+    const QStringList paths = selectedPaths();
+    if (busy() || paths.isEmpty())
+    {
+        return;
+    }
+    an::ui::ProcessLauncher::sendFilesTo(tool, paths);
+}
+
+void ImageListAnalyzerProcess::on_exportListButtonPushed()
+{
+    const QStringList chosen =
+        process_utils::saveFiles(this, QStringLiteral("Export List"), QString(),
+                                 QString::fromLatin1(kExportListContext), {QStringLiteral("Text files (*.txt)")});
+    if (chosen.isEmpty())
+    {
+        return;
+    }
+    const an::Status written = exportList(chosen.front());
+    if (written.failed())
+    {
+        process_utils::notifyErrorMessage(this, QStringLiteral("Export List"),
+                                          QString::fromStdString(written.message()));
+    }
+}
+
+QString ImageListAnalyzerProcess::measuredText(const QString& path, const std::size_t column) const
+{
+    const std::optional<MeasuredColumn> which = measuredColumnOf(column);
+    const auto found = m_impl->measurements.find(path);
+    if (!which.has_value() || found == m_impl->measurements.end())
+    {
+        return {};
+    }
+    if (!found->second.figures.has_value())
+    {
+        // The reason is the cell's tool tip.
+        return *which == MeasuredColumn::Stars ? QStringLiteral("Failed") : QStringLiteral("-");
+    }
+    const an::ui::processes::StarFieldFigures& figures = *found->second.figures;
+    const auto said = [](const std::optional<double>& figure, const int decimals) {
+        return figure.has_value() ? QString::number(*figure, 'f', decimals) : QStringLiteral("-");
+    };
+    switch (*which)
+    {
+    case MeasuredColumn::Stars:
+        return QString::number(figures.stars);
+    case MeasuredColumn::FullWidth:
+        return said(figures.fullWidth, 2);
+    case MeasuredColumn::Eccentricity:
+        return said(figures.eccentricity, 2);
+    case MeasuredColumn::Background:
+        return QString::number(figures.background, 'g', 4);
+    case MeasuredColumn::Noise:
+        return QString::number(figures.backgroundNoise, 'g', 4);
+    case MeasuredColumn::SignalToNoise:
+        return said(figures.signalToNoise, 1);
+    }
+    return {};
+}
+
+QString ImageListAnalyzerProcess::measuredToolTip(const QString& path) const
+{
+    const auto found = m_impl->measurements.find(path);
+    return found == m_impl->measurements.end() ? QString() : found->second.failure;
+}
+
+std::optional<double> ImageListAnalyzerProcess::measuredFigure(const QString& path, const std::size_t column) const
+{
+    const std::optional<MeasuredColumn> which = measuredColumnOf(column);
+    const auto found = m_impl->measurements.find(path);
+    if (!which.has_value() || found == m_impl->measurements.end() || !found->second.figures.has_value())
+    {
+        return std::nullopt;
+    }
+    const an::ui::processes::StarFieldFigures& figures = *found->second.figures;
+    switch (*which)
+    {
+    case MeasuredColumn::Stars:
+        return static_cast<double>(figures.stars);
+    case MeasuredColumn::FullWidth:
+        return figures.fullWidth;
+    case MeasuredColumn::Eccentricity:
+        return figures.eccentricity;
+    case MeasuredColumn::Background:
+        return figures.background;
+    case MeasuredColumn::Noise:
+        return figures.backgroundNoise;
+    case MeasuredColumn::SignalToNoise:
+        return figures.signalToNoise;
+    }
+    return std::nullopt;
+}
+
+void ImageListAnalyzerProcess::updateListActions()
+{
+    auto& ui = m_impl->ui;
+    const std::vector<WorkflowFile>& files = m_impl->files->files();
+    const bool idle = !busy();
+    const bool unmeasured = std::any_of(files.cbegin(), files.cend(), [this](const WorkflowFile& file) {
+        return !m_impl->measurements.contains(file.path());
+    });
+    ui.measureButton->setEnabled(idle && unmeasured);
+    ui.exportListButton->setEnabled(idle && !files.empty());
+    ui.sendToButton->setEnabled(idle && !selectedPaths().isEmpty());
 }

@@ -3,8 +3,8 @@ kind: process
 stage: stack
 menu: Process > Utilities > Image List Analyzer
 summary: >-
-  Lists image files with the facts their headers give, shows and plays them one after another with each file's
-  histogram and statistics, and exports the list as one SER, AVI, MP4 or WebM file.
+  Lists image files with their header facts and measured stars, sky and noise, sorts and thins them, plays them one
+  after another, and exports the list, hands it to another task or writes it as a video.
 data_in: either
 data_out: either
 destructive: false
@@ -22,21 +22,23 @@ glance:
     no sequence file.
   outputs: >-
     Nothing for looking: the files are never changed. Export Sequence writes one SER, AVI, MP4 or WebM file of every
-    listed file, in the table's order, and Delete From Disk deletes one file. The proxies for playback are temporary.
+    listed file, in the table's order, Export List a text file of their paths, Send To adds the selected files to
+    another task's list, and Delete From Disk deletes one file. The proxies for playback are temporary.
   state: >-
-    The lights of a session, raw or calibrated, before registration and stacking, to look through, put in order and
-    thin out by hand.
+    The lights of a session, raw or calibrated, before registration and stacking, to look through, measure, put in
+    order and thin out; or any still images, such as a planet's or a daytime set, which are measured without stars.
 derived: true
 ---
 # Image List Analyzer
 
-Image List Analyzer lists a set of image files and shows them one after another, so that you can look through a
-session before you stack it. The table gives each file's header facts and sorts by them. The preview shows the selected
-file, or plays the list as a [sequence](../../reference/glossary.md#sequence) at the rate you set, with the file's
-histogram and statistics beside it.
+Image List Analyzer lists image files so that you can look through a session before you stack it. The table gives
+each file's header facts, and **Measure Frames** adds its stars' count, [FWHM](../../reference/glossary.md#fwhm),
+eccentricity and [SNR](../../reference/glossary.md#snr) and the sky's background and noise; a file without stars,
+such as a planet, is measured too. The preview shows the selected file, or plays the list as a
+[sequence](../../reference/glossary.md#sequence).
 
-The [task](../../reference/glossary.md#task) changes no file and measures no stars. You thin the list out by hand. **Export Sequence** writes the files
-that are left, in the table's order, as one [SER](../../reference/glossary.md#ser), AVI, MP4 or WebM file.
+The [task](../../reference/glossary.md#task) changes no file. You keep what you choose, then export the paths, send
+the files to another task, or write them as one [SER](../../reference/glossary.md#ser), AVI, MP4 or WebM file.
 
 ```figure
 image: ../../assets/images/processes/stacking-integration/image-list-analyzer.webp
@@ -55,14 +57,13 @@ caption: >-
 
 ## Before you start
 
-- To choose frames by their stars, [FWHM](../../reference/glossary.md#fwhm),
-  [SNR](../../reference/glossary.md#snr) and eccentricity, register them in
-  [Image Registration](../registration-alignment/image-registration.md), whose table lists those figures.
+- **Measure Frames** finds stars as Image Registration does at its default settings, at most the 2,000 brightest of
+  a frame. A file of a planet, the Moon or a daytime scene gives no star figures, but its background and noise.
 - Leave the files where they are while the task is open. The preview, **Open In Editor**, **Export Sequence** and
   **Delete From Disk** all work on the files at their paths.
 - A list you play or export should hold files of one size, channel count and
-  [pixel type](../../reference/glossary.md#pixel-type). Nothing compares them: the list is described by its first
-  file, and a file that differs fails when it is played or exported.
+  [pixel type](../../reference/glossary.md#pixel-type): the list is described by its first file, and a file that
+  differs fails.
 - Choose the **Demosaic Algorithm** on the **Raw Images** page of the settings first. The preview, the proxies and the
   export [debayer](../../reference/glossary.md#debayer) color-filter frames with it.
 - **Optimize For Fast Play** writes a full-size, 8-bit color copy of every file to the session's temporary folder.
@@ -81,14 +82,14 @@ caption: >-
    preview plays the files, and an export writes them, in the order the table shows.
 4. **Look at a file.** Select a row, or step with the player under the preview. The summary shows the file's header at
    once, and the histogram and the statistics card follow when the file has been measured.
-5. **Leave files out.** Select a row and choose **Remove Selected**, or right-click it for **Remove** or
-   **Delete From Disk**. **Total Images** counts the files that are left.
-6. **Prepare fast playback.** With **Display Mode** at **Autostretch**, choose **Optimize For Fast Play**, or press
-   ++ctrl+enter++. The head of the page follows the files, then the status reads "Images Already Optimized".
-7. **Play the list.** Type a rate in **Playback rate** beside the preview and press the player's play button. The
-   table's selection follows the frame shown.
-8. **Export the list.** Choose **Export Sequence**, choose the format and the file in its dialog, then **OK**. A
-   progress window follows the frames, and "Sequence exported successfully!" says when the file is written.
+5. **Measure the frames.** Choose **Measure Frames**. Each row fills as its file is measured, and **Cancel** keeps
+   the rows measured so far. Sort by **FWHM**, **SNR** or **Stars** to bring the weakest frames together.
+6. **Leave files out.** Select rows, several with ++ctrl++ or ++shift++, and choose **Remove Selected**, or
+   right-click a row for **Remove** or **Delete From Disk**. **Total Images** counts the files that are left.
+7. **Hand on what you keep.** Select the rows and choose **Send To** and a task, which opens with them listed, or
+   choose **Export List** to save their paths.
+8. **Play or export the list.** With **Display Mode** at **Autostretch**, choose **Optimize For Fast Play**, then
+   play at a **Playback rate**, or choose **Export Sequence** to write a video.
 
 ## Controls
 
@@ -293,8 +294,8 @@ controls:
   - name: Remove Selected
     kind: button
     default: ""
-    effect: Takes the selected row out of the list, with its proxy. The file stays on disk.
-    enabled: With a file in the list, while no optimization works.
+    effect: Takes the selected rows out of the list, with their proxies and measurements. The files stay on disk.
+    enabled: With a file in the list, while no optimization or measurement works.
     tradeoff: There is no undo. Add the file again to bring it back.
   - name: Current Image
     kind: readout
@@ -313,6 +314,49 @@ controls:
     range: The files stay on disk. The table's order returns to **Date**, from the earliest.
     enabled: With a file in the list, while no optimization works.
     tradeoff: There is no undo.
+  - name: Measure Frames
+    kind: button
+    default: ""
+    effect: >-
+      Measures every file not measured yet, one after another in the background: each is read as Image Registration
+      reads it and its stars found as Image Registration finds them at its default settings. Each row fills as its file
+      is measured. The head of the page follows the files, and its **Cancel** stops after the file being measured,
+      keeping every row filled.
+    range: >-
+      A file without stars is measured: **Stars** reads 0, **FWHM**, **Eccentricity** and **SNR** read `-`, and
+      **Background** and **Noise** are given. A file that cannot be read shows `Failed` under **Stars**, the reason in
+      its tooltip and in the summary.
+    enabled: With a file not measured yet, while no optimization or measurement works.
+    tradeoff: Each file is read whole and searched for stars, which takes longer with large or many files.
+    persistence: The figures last while the file is listed.
+  - name: Export List
+    kind: button
+    default: ""
+    effect: Saves the paths of the listed files, one per line, in the table's order, to a text file you name.
+    enabled: With a file in the list, while no optimization or measurement works.
+  - name: Send To
+    kind: button
+    default: ""
+    effect: >-
+      Opens a menu of **Image Registration**, **Image Stacking** and **Image Calibration**. The task chosen opens, or
+      the one open is shown, and adds the selected files that it does not list yet.
+    enabled: With a row selected, while no optimization or measurement works.
+    scope: Image Calibration adds them as lights.
+  - name: Image Registration
+    kind: action
+    default: ""
+    effect: Opens Image Registration, or shows the one open, and adds the selected files to its list.
+    range: A file it lists already is passed over.
+  - name: Image Stacking
+    kind: action
+    default: ""
+    effect: Opens Image Stacking, or shows the one open, and adds the selected files to its list.
+    range: A file it lists already is passed over.
+  - name: Image Calibration
+    kind: action
+    default: ""
+    effect: Opens Image Calibration, or shows the one open, and adds the selected files to its lights.
+    range: A file it lists already is passed over.
   - name: Close
     kind: button
     default: ""
@@ -356,7 +400,7 @@ controls:
     kind: readout
     default: ""
     effect: Shows the width and the height, as `5544x3684`.
-    range: A click on its header orders nothing.
+    range: Sorted by the number of pixels, then the width.
   - name: Filter
     kind: readout
     default: ""
@@ -387,6 +431,36 @@ controls:
     default: ""
     effect: Shows `8 bit`, `16 bit`, `32 bit int`, `32 bit float` or `64 bit float`. Signed and unsigned integers share a label.
     range: Sorted by pixel type.
+  - name: Stars
+    kind: readout
+    default: ""
+    effect: Shows how many stars **Measure Frames** found, at most 2,000, the brightest; `Failed` for a file it could not measure.
+    range: Sorted by number. A file not measured, or not measurable, comes last either way.
+  - name: FWHM
+    kind: readout
+    default: ""
+    effect: Shows the stars' median full width at half maximum, in pixels, or `-` without stars.
+    range: Sorted by number. Smaller is sharper.
+  - name: Eccentricity
+    kind: readout
+    default: ""
+    effect: Shows one less the stars' median roundness, 0 for round stars, or `-` without stars.
+    range: Sorted by number. Larger means more elongated stars, from tracking or optics.
+  - name: Background
+    kind: readout
+    default: ""
+    effect: Shows the sky's level in the channel the stars are sought in, the green of a color file, as a fraction of full scale.
+    range: Sorted by number. A higher sky comes from the Moon, twilight or light pollution.
+  - name: Noise
+    kind: readout
+    default: ""
+    effect: Shows the noise of that sky, as a fraction of full scale.
+    range: Sorted by number.
+  - name: SNR
+    kind: readout
+    default: ""
+    effect: Shows the stars' median signal-to-noise ratio, or `-` without stars.
+    range: Sorted by number. Larger is better.
   - name: Column headers
     kind: action
     default: ""
@@ -406,8 +480,8 @@ controls:
       A click selects one row, and the preview, the summary and the histogram show its file. The arrow keys move the
       selection.
     range: >-
-      One row at a time. There is no check box, rating or mark that keeps or rejects a frame, and no selection is
-      saved.
+      ++ctrl++ and ++shift++ select several rows, which **Remove Selected** and **Send To** take. There is no check box,
+      rating or mark that keeps or rejects a frame, and no selection is saved.
     persistence: The first row is selected when a list is first filled.
 ```
 
@@ -435,6 +509,7 @@ controls:
       disk." says so, and the row stays out of the list.
     enabled: The menu does not open while the optimization works.
 ```
+
 
 ```controls
 window: Add Folder Options
@@ -629,7 +704,9 @@ controls:
    proxies, which the preview plays as a sequence described by its first file. Every sort, addition or removal writes
    it again.
 3. The first time a file's frame is shown, the file is read and measured in the background, one file at a time, for the
-   histogram and the statistics card. The result is kept while the file is listed.
+   histogram and the statistics card. **Measure Frames** reads each file as Image Registration does, as fractions of
+   full scale with a color-filter mosaic debayered, and finds its stars in the green of a color file. Both results are
+   kept while the file is listed.
 4. **Optimize For Fast Play** writes, for each file, a proxy that is the file as the
    [Autostretch](../../reference/glossary.md#autostretch) display shows it, so that playback neither debayers nor
    [stretches](../../reference/glossary.md#stretch). A proxy serves only the settings it was written with.
@@ -638,20 +715,19 @@ controls:
 
 ### Boundaries
 
-- No measure of quality: no stars, FWHM, noise figure or rank, no threshold, no rating or flag, no group. Sorting by
-  header facts and removing rows by hand are the only ways to choose files.
+- No threshold, rating or flag: you choose files by sorting and removing rows. A planet's or a daytime file has no
+  star figures, only its background and noise.
 - Still files only. A SER, AVI or video file is no input, and the export writes no image list.
-- No handoff: the list, its order and its removals do not reach Image Integration, which does not read the export
-  either. Add the files you keep there yourself.
+- **Send To** reaches Image Registration, Image Stacking and Image Calibration, not Image Integration, which
+  classifies its frames itself. Add the files you keep there yourself, or from an exported list.
 - No header is written, and no list, order or rating is saved beside the files.
 
 ### Worked example
 
 The 35 lights of NGC 253 used here are raw color-filter frames of 180 s from a QHY183C, recorded in two runs of one
 night. Choose **Add Files** and select all 35. The table puts them in **Date** order, from `2023-10-10 00:19:34.462`
-to `2023-10-10 02:29:26.716`: the local times of the headers' `DATE-LOC` cards, as in the file names. Every row
-reads `5544x3684`, `-`, `11`, `30`, `180`, `Yes` and `16 bit`. Only **File** and **Date** tell these files apart, and
-a sort by any other column falls back on the date.
+to `2023-10-10 02:29:26.716`: the local times of the headers' `DATE-LOC` cards. Every row reads `5544x3684`, `-`,
+`11`, `30`, `180`, `Yes` and `16 bit`, so only **File** and **Date** tell the files apart until they are measured.
 
 The first row is selected. The summary names the camera and the capture software, and the preview shows the frame
 debayered and stretched. The histogram shows three narrow peaks near 0.05, the green one a little to the right, near
@@ -671,7 +747,7 @@ stretched and scaled to 1625 x 1080 pixels between black bars of 147 and 148 pix
 | --- | --- | --- |
 | A folder of mixed frames | **Add Folder** with **Frame Type** at **All** and **Filter Name** empty | Sort by **Filter** or **Exposure**, and remove what does not belong. A strict option keeps out files whose header is wrong. |
 | Finding the capture order | **Date**, from the earliest | Compare a doubtful row's times in the summary, and sort by **File** where the names hold the time. |
-| Looking through a night quickly | **Optimize For Fast Play**, then play at 5 to 10 FPS | Step frame by frame where something changes. Without proxies, look at single frames. |
+| Choosing the best frames | **Measure Frames**, then sort by **FWHM** | Remove the widest and the most eccentric, check **SNR**, then **Send To** Image Registration. |
 | A first export | **SER**, with **Autostretch**, **Debayer CFA** and **Resize** off | Turn on one change at a time, and keep the original files. |
 
 ## When it goes wrong
@@ -725,8 +801,8 @@ The preview or the export fails on one file
 
 ## Related
 
-- [Image Registration](../registration-alignment/image-registration.md), for each frame's stars, FWHM, SNR and
-  eccentricity, and to leave weak frames out.
+- [Image Registration](../registration-alignment/image-registration.md), which measures stars as **Measure Frames**
+  does, and to which **Send To** hands the files you keep.
 - [Image Integration](image-integration.md) and [Image Integration Lite](image-integration-lite.md), to stack the
   files you keep, added there from their folder.
 - [Sequences](../../interface/sequences.md), for the player and image lists.

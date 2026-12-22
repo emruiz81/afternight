@@ -1551,7 +1551,14 @@ are the file stretched through `autostretchFrame` and written in eight bits, eac
 it was written through: the preview plays them only in the autostretch display with those settings, presented as
 they are, and the original files in any other display, so its mode selector names what it shows; without
 proxies, every display plays the files themselves. Each file's statistics and histogram are measured once, from the file, by the
-optimization or one file at a time as frames are shown, and kept while it is listed. Every window
+optimization or one file at a time as frames are shown, and kept while it is listed. The analyzer measures frames as
+a registration does - `readRegistrationFrame` and `detectRegistrationStars` at a registration's default settings,
+one admitted operation per frame, the detection's `StarFieldFigures` - so its figures are the ones a registration
+records of the frame; a frame without stars, a planet's or a daytime picture, is a frame measured, its star figures
+absent and its sky's given, because the analyzer serves any list of still images. Its custom columns order the list
+by the window's figures (`WorkflowFileListOptions::customSortValue`), a file without one last; Send To hands the
+selection to the three tools that keep a file list (`ProcessLauncher::sendFilesTo`), not to Image Integration,
+whose import classifies frames in a dialog of its own. Every window
 reads its settings on the GUI thread, runs on the thread pool and closes without waiting. `Test_ProcessesWorkflowTools`
 holds the four windows and the shared records over frames it writes, the companions stood in.
 

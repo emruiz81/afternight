@@ -145,8 +145,9 @@ enum class WorkflowFileColumn : std::uint8_t
                                                                      WorkflowFileColumn column);
 
 /// Orders files by a column, stably, the date breaking ties for every column but the date's own: the file name, the
-/// date, the filter, the ISO or gain, the offset, the exposure, whether it is a mosaic, its representation. Size and a
-/// custom column order nothing.
+/// date, the size - its pixels, then its width - the filter, the ISO or gain, the offset, the exposure, whether it is a
+/// mosaic, its representation. A custom column orders nothing here: the list orders it by the window's figures
+/// (`WorkflowFileListOptions::customSortValue`).
 ///
 /// @param files the files.
 /// @param column the column.
@@ -154,6 +155,16 @@ enum class WorkflowFileColumn : std::uint8_t
 /// @return whether the column orders the files.
 AFTERNIGHTPROCESSES_API bool sortWorkflowFiles(std::vector<WorkflowFile>& files, WorkflowFileColumn column,
                                                bool descending);
+
+/// Orders files by figures a window keeps of them, stably: the files that have one by it, the date breaking ties, and
+/// after them, in either direction, the files that have none, in their date's order.
+///
+/// @param files the files.
+/// @param figure a file's figure, or nothing.
+/// @param descending whether the largest comes first.
+AFTERNIGHTPROCESSES_API void
+sortWorkflowFilesBy(std::vector<WorkflowFile>& files,
+                    const std::function<std::optional<double>(const WorkflowFile&)>& figure, bool descending);
 
 /// One column of a window's table.
 struct WorkflowFileColumnSpec
@@ -200,6 +211,13 @@ struct WorkflowFileListOptions
 
     /// The text of a custom column for a row.
     std::function<QString(int row, const WorkflowFile& file, std::size_t column)> customText;
+
+    /// The figure a custom column orders a file by, or nothing for a file that has none; without it, a custom column
+    /// orders nothing.
+    std::function<std::optional<double>(const WorkflowFile& file, std::size_t column)> customSortValue;
+
+    /// The tool tip of a custom column's cell, or empty for none.
+    std::function<QString(const WorkflowFile& file, std::size_t column)> customToolTip;
 
     /// Adds a window's own actions to the context menu, above the list's; given the row clicked.
     std::function<void(QMenu& menu, int row)> extendMenu;
@@ -329,6 +347,10 @@ public:
     /// Writes every row's text again, after a custom column's facts changed.
     void refreshRows();
 
+    /// Orders the list again by the column it is ordered by, after that column's figures changed; the selection keeps
+    /// its file. Nothing when the list is in no column's order.
+    void reorder();
+
     /// Writes one row's text again.
     ///
     /// @param row the row.
@@ -358,6 +380,10 @@ public:
 
 private:
     struct State;
+    /// Orders the files by a column: a standard column by its facts, a custom one by the window's figures.
+    ///
+    /// @return whether the column orders the files.
+    bool orderBy(std::size_t column, bool descending);
     /// Makes a row the current one, as the table already shows it, and tells the window.
     void currentRowMoved(int bounded);
     void rebuildTable();

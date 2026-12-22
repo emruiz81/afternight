@@ -93,9 +93,14 @@ namespace an::ui
 {
 
 /// The descriptors of the processes another process opens: Star Reduction opens StarNet, Image Integration Lite opens
-/// Image Integration.
+/// Image Integration, Image List Analyzer hands files to the three standalone tools.
 constexpr char kStarnetDescriptor[] = "star_object.actionStarnet";
 constexpr char kImageIntegrationDescriptor[] = "multi_image_stacking.actionImage_Integration";
+
+/// The descriptors of the standalone tools Image List Analyzer hands files to.
+constexpr char kImageRegistrationDescriptor[] = "multi_image_stacking.actionImage_Registration";
+constexpr char kImageStackingDescriptor[] = "multi_image_stacking.actionImage_Stacking";
+constexpr char kImageCalibrationDescriptor[] = "sensor_calibration.actionImage_Calibration";
 
 #define LAUNCH_SINGLE_IMAGE_PROCESS(PROCESS_TYPE)            \
     launchSingleImageProcess([](ImageViewControl* control) { \
@@ -506,6 +511,62 @@ void ProcessLauncher::executeImageStacking() const
 void ProcessLauncher::executeImageRegistration() const
 {
     LAUNCH_TOP_LEVEL_WITH_APP(ImageRegistrationProcess);
+}
+
+namespace
+{
+
+/// Shows a tool's window open, or opens one as its launch does, and lists the files in it.
+template <typename ToolT> void handFilesTo(const char* descriptorId, const QStringList& files)
+{
+    IAppContext* const context = appContext();
+    if (context != nullptr && context->getProcessRegistry() != nullptr)
+    {
+        if (auto* const open = dynamic_cast<ToolT*>(context->getProcessRegistry()->openInstanceOf(descriptorId)))
+        {
+            IProcessPresenter* const presenter = context->getProcessPresenter();
+            if (presenter == nullptr || !presenter->present(*open))
+            {
+                open->show();
+                open->raise();
+                open->activateWindow();
+            }
+            open->addItemsNonBlocking(files);
+            return;
+        }
+    }
+    // Made inside the tool's launch, so it is its task as its menu entry opens it.
+    std::optional<ProcessLaunchScope> scope;
+    if (const process_registry::ProcessDescriptor* const descriptor =
+            process_registry::ProcessRegistry::instance().find(descriptorId))
+    {
+        scope.emplace(*descriptor);
+    }
+    auto* const process = new ToolT(process_utils::currentMainWindow());
+    process->show();
+    process->addItemsNonBlocking(files);
+}
+
+} // namespace
+
+void ProcessLauncher::sendFilesTo(const WorkflowTool tool, const QStringList& files)
+{
+    if (files.isEmpty())
+    {
+        return;
+    }
+    switch (tool)
+    {
+    case WorkflowTool::Registration:
+        handFilesTo<ImageRegistrationProcess>(kImageRegistrationDescriptor, files);
+        return;
+    case WorkflowTool::Stacking:
+        handFilesTo<ImageStackingProcess>(kImageStackingDescriptor, files);
+        return;
+    case WorkflowTool::Calibration:
+        handFilesTo<ImageCalibrationProcess>(kImageCalibrationDescriptor, files);
+        return;
+    }
 }
 
 void ProcessLauncher::executeImageIntegration() const
