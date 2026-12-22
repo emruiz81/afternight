@@ -11,12 +11,29 @@
 
 class ImageViewControl;
 
+/// How a defect is told from its neighbours.
+enum class CosmeticCorrectionMethod
+{
+    /// A pixel standing alone past a number of the image's noise deviations from the median of its own neighbours - of
+    /// its own filter on a two-by-two mosaic - repaired from them (`an::mapImageLocalDeviantPixels`).
+    Sigma,
+
+    /// A pixel departing from the median of every pixel of its window by a fraction of itself (hot) or of the median
+    /// (cold), replaced by that median (`an::rejectImageImpulseNoise`).
+    Fraction
+};
+
 struct CosmeticCorrectionParams
 {
+    CosmeticCorrectionMethod method = CosmeticCorrectionMethod::Sigma;
+
     int kernelSize = 0;
 
     bool hotPixelsGroupBox = false;
     bool coldPixelsGroupBox = false;
+
+    double hotPixelsSigma = 5.0;
+    double coldPixelsSigma = 5.0;
 
     double hotPixelsThreshold = 0.0;
     double coldPixelsThreshold = 0.0;
@@ -37,6 +54,10 @@ public:
 
 private:
     void on_kernelSize_currentTextChanged(const QString& text);
+    void on_methodChanged(int index);
+
+    /// Shows the threshold of the method chosen and hides the other.
+    void showMethodThresholds();
 
     void on_hotPixelsThresholdChanged(double value);
     void on_coldPixelsThresholdChanged(double value);
@@ -71,6 +92,8 @@ private:
 
     an::ui::processes::CosmeticCorrectionProcessUiElements m_ui;
 
+    QSliderDoubleSpinBoxUPtr hotPixelsSigmaControl;
+    QSliderDoubleSpinBoxUPtr coldPixelsSigmaControl;
     QSliderDoubleSpinBoxUPtr hotPixelsThresholdControl;
     QSliderDoubleSpinBoxUPtr coldPixelsThresholdControl;
     QSliderDoubleSpinBoxUPtr amountControl;

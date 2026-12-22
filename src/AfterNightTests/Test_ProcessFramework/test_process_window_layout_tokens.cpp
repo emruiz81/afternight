@@ -893,9 +893,11 @@ TEST(ProcessWindowLayoutTest, MorphologyAndCosmeticCorrectionUseTokenSpacing)
     for (const QWidget* group : {static_cast<const QWidget*>(cosmeticUi.hotPixelsGroupBox),
                                  static_cast<const QWidget*>(cosmeticUi.coldPixelsGroupBox)})
     {
-        const auto* pixelsLayout = qobject_cast<QHBoxLayout*>(group->layout());
+        // A row for each method's threshold, the one the method does not read hidden.
+        const auto* pixelsLayout = qobject_cast<QGridLayout*>(group->layout());
         ASSERT_NE(pixelsLayout, nullptr) << group->objectName().toStdString();
-        EXPECT_EQ(pixelsLayout->spacing(), t.spacing.md);
+        EXPECT_EQ(pixelsLayout->verticalSpacing(), t.spacing.sm);
+        EXPECT_EQ(pixelsLayout->horizontalSpacing(), t.spacing.md);
         EXPECT_EQ(pixelsLayout->contentsMargins().left(), t.spacing.md);
     }
     const auto* generalLayout = qobject_cast<QGridLayout*>(cosmeticUi.groupBox->layout());

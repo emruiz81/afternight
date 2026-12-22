@@ -24,6 +24,7 @@
 #include <limits>
 #include <optional>
 #include <span>
+#include <utility>
 #include <vector>
 
 namespace
@@ -827,6 +828,256 @@ TEST(CosmeticCorrectionTest, TheTypedSpellingsForwardToTheUntypedEntryPoints)
     ASSERT_TRUE(corrected.hasValue()) << corrected.status().message();
     EXPECT_EQ(corrected->hotReplaced, 1u);
     EXPECT_NE(destination[30], 40.0f);
+
+    std::vector<std::uint8_t> localBytes = mapBytes(kWidth, kHeight, 1u, 0u);
+    an::ValidityMaskView<std::uint8_t> localView = mapView(localBytes, kWidth, kHeight);
+    const an::Result<an::CosmeticScanResult> local = an::mapLocalDeviantPixels<float>(
+        execution, *sourceView, an::CosmeticLocalDetectionOptions{.hotSigma = 5.0}, nullptr, &localView);
+    ASSERT_TRUE(local.hasValue()) << local.status().message();
+    EXPECT_TRUE(mapBit(localView, 0u, 30u % kWidth, 30u / kWidth));
+}
+
+/// A Bayer-shaped plane whose sites hold their own filter's level - red at even rows and columns 0.2, the two greens
+/// 0.5, blue at odd rows and columns 0.1 - each with noise of a hundredth either way from a fixed sequence.
+///
+/// @param width how many pixels one row holds.
+/// @param height how many rows.
+/// @return the samples.
+[[nodiscard]] std::vector<float> bayerPlane(std::uint32_t width, std::uint32_t height)
+{
+    std::vector<float> samples = randomPlane(width, height, 17u);
+    for (std::uint32_t y = 0u; y < height; ++y)
+    {
+        for (std::uint32_t x = 0u; x < width; ++x)
+        {
+            const float level = (x % 2u == 0u && y % 2u == 0u) ? 0.2f : (x % 2u == 1u && y % 2u == 1u) ? 0.1f : 0.5f;
+            float& sample = samples[static_cast<std::size_t>(y) * width + x];
+            sample = level + (sample - 0.5f) * 0.02f;
+        }
+    }
+    return samples;
+}
+
+/// The positions one bit-plane of a map marks, in reading order.
+///
+/// @param view the map.
+/// @param width how many pixels one row holds.
+/// @param height how many rows.
+/// @return each marked position as column and row.
+[[nodiscard]] std::vector<std::pair<std::uint32_t, std::uint32_t>>
+markedPositions(const an::ValidityMaskView<std::uint8_t>& view, std::uint32_t width, std::uint32_t height)
+{
+    std::vector<std::pair<std::uint32_t, std::uint32_t>> marked;
+    for (std::uint32_t y = 0u; y < height; ++y)
+    {
+        for (std::uint32_t x = 0u; x < width; ++x)
+        {
+            if (mapBit(view, 0u, x, y))
+            {
+                marked.emplace_back(x, y);
+            }
+        }
+    }
+    return marked;
+}
+
+// A light frame with no master dark is searched locally. On a mosaic each site is measured against the sites of its own
+// filter and in its own filter's noise, so a hot red site and a cold green one are the two samples marked, and the
+// repair from their own filters gives them their filter's level back. Measured against every pixel, the four filters'
+// pattern sets the noise scale and the planted defects stand at about one noise deviation, and are missed.
+TEST(CosmeticCorrectionTest, ALocalDetectionMeasuresAMosaicsSitesAgainstTheirOwnFilter)
+{
+    const an::EngineContext engine = makeEngine();
+    const an::ExecutionContext execution = makeExecution(engine);
+    constexpr std::uint32_t kWidth = 48u;
+    constexpr std::uint32_t kHeight = 40u;
+    std::vector<float> source = bayerPlane(kWidth, kHeight);
+    source[static_cast<std::size_t>(20u) * kWidth + 20u] += 0.3f; // A red site.
+    source[static_cast<std::size_t>(26u) * kWidth + 25u] -= 0.3f; // A green site.
+    const an::ImageLayout layout = planarLayout(an::SampleType::Float32, kWidth, kHeight);
+
+    std::vector<std::uint8_t> coldBytes = mapBytes(kWidth, kHeight, 1u, 0xFFu);
+    std::vector<std::uint8_t> hotBytes = mapBytes(kWidth, kHeight, 1u, 0xFFu);
+    an::ValidityMaskView<std::uint8_t> coldView = mapView(coldBytes, kWidth, kHeight);
+    an::ValidityMaskView<std::uint8_t> hotView = mapView(hotBytes, kWidth, kHeight);
+    const an::CosmeticLocalDetectionOptions ownFilter{
+        .coldSigma = 5.0, .hotSigma = 5.0, .radius = 1u, .spacing = an::CosmeticSiteSpacing::SameCfaFilter};
+    const an::Result<an::CosmeticScanResult> found = an::mapImageLocalDeviantPixels(
+        execution, an::SampleType::Float32, source.data(), layout, ownFilter, &coldView, &hotView);
+    ASSERT_TRUE(found.hasValue()) << found.status().message();
+    using Positions = std::vector<std::pair<std::uint32_t, std::uint32_t>>;
+    EXPECT_EQ(markedPositions(hotView, kWidth, kHeight), (Positions{{20u, 20u}}));
+    EXPECT_EQ(markedPositions(coldView, kWidth, kHeight), (Positions{{25u, 26u}}));
+    EXPECT_EQ(found->hotCount, 1u);
+    EXPECT_EQ(found->coldCount, 1u);
+    EXPECT_EQ(found->run.outputsWritten, 2u);
+    EXPECT_EQ(found->channelCount, 1u);
+
+    std::vector<float> destination(source.size(), -1.0f);
+    const an::ValidityMaskView<const std::uint8_t> coldRead{coldView};
+    const an::ValidityMaskView<const std::uint8_t> hotRead{hotView};
+    const an::Result<an::CosmeticCorrectionResult> corrected = an::correctImageDeviantPixels(
+        execution, an::SampleType::Float32, source.data(), layout, destination.data(), layout, &coldRead, &hotRead,
+        an::CosmeticCorrectionRequest{
+            .hotRadius = 1u, .coldRadius = 1u, .spacing = an::CosmeticSiteSpacing::SameCfaFilter});
+    ASSERT_TRUE(corrected.hasValue()) << corrected.status().message();
+    EXPECT_NEAR(destination[static_cast<std::size_t>(20u) * kWidth + 20u], 0.2f, 0.01f);
+    EXPECT_NEAR(destination[static_cast<std::size_t>(26u) * kWidth + 25u], 0.5f, 0.01f);
+
+    an::CosmeticLocalDetectionOptions everyPixel = ownFilter;
+    everyPixel.spacing = an::CosmeticSiteSpacing::EveryPixel;
+    const an::Result<an::CosmeticScanResult> mixed = an::mapImageLocalDeviantPixels(
+        execution, an::SampleType::Float32, source.data(), layout, everyPixel, &coldView, &hotView);
+    ASSERT_TRUE(mixed.hasValue()) << mixed.status().message();
+    EXPECT_FALSE(mapBit(hotView, 0u, 20u, 20u)) << "the filters' pattern sets the noise scale over every pixel";
+}
+
+// A star's core stands out from its neighbours as a defect does, but the pixels beside it stand out by much of what it
+// does, and a defect's stand at the noise: with the isolation share the defect is the one sample marked, and without
+// it the star's core is marked too.
+TEST(CosmeticCorrectionTest, ALocalDetectionLeavesAStarsCoreAndFindsTheDefectBesideIt)
+{
+    const an::EngineContext engine = makeEngine();
+    const an::ExecutionContext execution = makeExecution(engine);
+    constexpr std::uint32_t kWidth = 48u;
+    constexpr std::uint32_t kHeight = 48u;
+    std::vector<float> source = randomPlane(kWidth, kHeight, 29u);
+    for (std::uint32_t y = 0u; y < kHeight; ++y)
+    {
+        for (std::uint32_t x = 0u; x < kWidth; ++x)
+        {
+            const double dx = static_cast<double>(x) - 14.0;
+            const double dy = static_cast<double>(y) - 14.0;
+            float& sample = source[static_cast<std::size_t>(y) * kWidth + x];
+            sample = static_cast<float>(0.1 + (sample - 0.5f) * 0.01 + 0.6 * std::exp(-(dx * dx + dy * dy) / 3.38));
+        }
+    }
+    source[static_cast<std::size_t>(30u) * kWidth + 34u] += 0.3f;
+    const an::ImageLayout layout = planarLayout(an::SampleType::Float32, kWidth, kHeight);
+    std::vector<std::uint8_t> hotBytes = mapBytes(kWidth, kHeight, 1u, 0u);
+    an::ValidityMaskView<std::uint8_t> hotView = mapView(hotBytes, kWidth, kHeight);
+    using Positions = std::vector<std::pair<std::uint32_t, std::uint32_t>>;
+
+    const an::Result<an::CosmeticScanResult> isolated =
+        an::mapImageLocalDeviantPixels(execution, an::SampleType::Float32, source.data(), layout,
+                                       an::CosmeticLocalDetectionOptions{.hotSigma = 5.0}, nullptr, &hotView);
+    ASSERT_TRUE(isolated.hasValue()) << isolated.status().message();
+    EXPECT_EQ(markedPositions(hotView, kWidth, kHeight), (Positions{{34u, 30u}}));
+
+    const an::Result<an::CosmeticScanResult> every = an::mapImageLocalDeviantPixels(
+        execution, an::SampleType::Float32, source.data(), layout,
+        an::CosmeticLocalDetectionOptions{.hotSigma = 5.0, .isolationShare = std::nullopt}, nullptr, &hotView);
+    ASSERT_TRUE(every.hasValue()) << every.status().message();
+    EXPECT_TRUE(mapBit(hotView, 0u, 14u, 14u)) << "the star's core stands out without the isolation share";
+    EXPECT_TRUE(mapBit(hotView, 0u, 34u, 30u));
+}
+
+// A saturated star's core is a plateau at full scale whose edge stands far above the sky beyond it, with neighbours
+// level with it: none of its pixels lies above every sample of its window, so the plateau is left whole, and a
+// saturated single pixel elsewhere is the one sample marked.
+TEST(CosmeticCorrectionTest, ALocalDetectionLeavesASaturatedStarsPlateau)
+{
+    const an::EngineContext engine = makeEngine();
+    const an::ExecutionContext execution = makeExecution(engine);
+    constexpr std::uint32_t kWidth = 48u;
+    constexpr std::uint32_t kHeight = 48u;
+    std::vector<float> source = randomPlane(kWidth, kHeight, 31u);
+    for (std::uint32_t y = 0u; y < kHeight; ++y)
+    {
+        for (std::uint32_t x = 0u; x < kWidth; ++x)
+        {
+            const double dx = static_cast<double>(x) - 14.0;
+            const double dy = static_cast<double>(y) - 14.0;
+            float& sample = source[static_cast<std::size_t>(y) * kWidth + x];
+            const double value = 0.1 + (sample - 0.5f) * 0.01 + 6.0 * std::exp(-(dx * dx + dy * dy) / 2.88);
+            sample = static_cast<float>((std::min)(value, 1.0));
+        }
+    }
+    source[static_cast<std::size_t>(30u) * kWidth + 34u] = 1.0f;
+    const an::ImageLayout layout = planarLayout(an::SampleType::Float32, kWidth, kHeight);
+    std::vector<std::uint8_t> hotBytes = mapBytes(kWidth, kHeight, 1u, 0u);
+    an::ValidityMaskView<std::uint8_t> hotView = mapView(hotBytes, kWidth, kHeight);
+    const an::Result<an::CosmeticScanResult> found =
+        an::mapImageLocalDeviantPixels(execution, an::SampleType::Float32, source.data(), layout,
+                                       an::CosmeticLocalDetectionOptions{.hotSigma = 5.0}, nullptr, &hotView);
+    ASSERT_TRUE(found.hasValue()) << found.status().message();
+    using Positions = std::vector<std::pair<std::uint32_t, std::uint32_t>>;
+    EXPECT_EQ(markedPositions(hotView, kWidth, kHeight), (Positions{{34u, 30u}}));
+}
+
+// The standings are ratios of departures to noise, so an image stored in sixteen-bit codes marks the samples its
+// floating-point fractions do.
+TEST(CosmeticCorrectionTest, ALocalDetectionMarksTheSameSamplesInCodeValuesAsInFloat)
+{
+    const an::EngineContext engine = makeEngine();
+    const an::ExecutionContext execution = makeExecution(engine);
+    constexpr std::uint32_t kWidth = 40u;
+    constexpr std::uint32_t kHeight = 32u;
+    std::vector<float> wide = bayerPlane(kWidth, kHeight);
+    wide[static_cast<std::size_t>(10u) * kWidth + 12u] += 0.3f;
+    wide[static_cast<std::size_t>(21u) * kWidth + 30u] -= 0.25f;
+    std::vector<std::uint16_t> narrow(wide.size(), 0u);
+    std::transform(wide.begin(), wide.end(), narrow.begin(),
+                   [](float value) { return static_cast<std::uint16_t>(std::lround(value * 65535.0f)); });
+    const an::CosmeticLocalDetectionOptions options{
+        .coldSigma = 5.0, .hotSigma = 5.0, .spacing = an::CosmeticSiteSpacing::SameCfaFilter};
+    std::array<std::vector<std::uint8_t>, 4u> bytes{
+        mapBytes(kWidth, kHeight, 1u, 0u), mapBytes(kWidth, kHeight, 1u, 0u), mapBytes(kWidth, kHeight, 1u, 0u),
+        mapBytes(kWidth, kHeight, 1u, 0u)};
+    an::ValidityMaskView<std::uint8_t> wideCold = mapView(bytes[0], kWidth, kHeight);
+    an::ValidityMaskView<std::uint8_t> wideHot = mapView(bytes[1], kWidth, kHeight);
+    an::ValidityMaskView<std::uint8_t> narrowCold = mapView(bytes[2], kWidth, kHeight);
+    an::ValidityMaskView<std::uint8_t> narrowHot = mapView(bytes[3], kWidth, kHeight);
+    ASSERT_TRUE(an::mapImageLocalDeviantPixels(execution, an::SampleType::Float32, wide.data(),
+                                               planarLayout(an::SampleType::Float32, kWidth, kHeight), options,
+                                               &wideCold, &wideHot)
+                    .hasValue());
+    ASSERT_TRUE(an::mapImageLocalDeviantPixels(execution, an::SampleType::UInt16, narrow.data(),
+                                               planarLayout(an::SampleType::UInt16, kWidth, kHeight), options,
+                                               &narrowCold, &narrowHot)
+                    .hasValue());
+    EXPECT_EQ(markedPositions(narrowHot, kWidth, kHeight), markedPositions(wideHot, kWidth, kHeight));
+    EXPECT_EQ(markedPositions(narrowCold, kWidth, kHeight), markedPositions(wideCold, kWidth, kHeight));
+    EXPECT_FALSE(markedPositions(wideHot, kWidth, kHeight).empty());
+    EXPECT_FALSE(markedPositions(wideCold, kWidth, kHeight).empty());
+}
+
+// A local detection states a polarity, finite non-negative sigmas, a window inside the family's limits, a known spacing
+// and an isolation share above zero and at most one, and is handed a map exactly for each polarity it looks for.
+TEST(CosmeticCorrectionTest, ALocalDetectionStatesItsThresholdsItsWindowAndItsShare)
+{
+    const an::EngineContext engine = makeEngine();
+    const an::ExecutionContext execution = makeExecution(engine);
+    const std::vector<float> source = randomPlane(8u, 8u, 9u);
+    const an::ImageLayout layout = planarLayout(an::SampleType::Float32, 8u, 8u);
+    std::vector<std::uint8_t> bytes = mapBytes(8u, 8u, 1u, 0u);
+    an::ValidityMaskView<std::uint8_t> map = mapView(bytes, 8u, 8u);
+    const auto codeOf = [&](const an::CosmeticLocalDetectionOptions& options, an::ValidityMaskView<std::uint8_t>* cold,
+                            an::ValidityMaskView<std::uint8_t>* hot) {
+        return an::mapImageLocalDeviantPixels(execution, an::SampleType::Float32, source.data(), layout, options, cold,
+                                              hot)
+            .status()
+            .code();
+    };
+    const double nan = std::numeric_limits<double>::quiet_NaN();
+    EXPECT_EQ(codeOf({}, nullptr, nullptr), an::ErrorCode::InvalidArgument) << "no polarity";
+    EXPECT_EQ(codeOf({.hotSigma = -1.0}, nullptr, &map), an::ErrorCode::InvalidArgument);
+    EXPECT_EQ(codeOf({.hotSigma = nan}, nullptr, &map), an::ErrorCode::InvalidArgument);
+    EXPECT_EQ(codeOf({.hotSigma = 5.0, .radius = 0u}, nullptr, &map), an::ErrorCode::InvalidArgument);
+    EXPECT_EQ(codeOf({.hotSigma = 5.0, .spacing = static_cast<an::CosmeticSiteSpacing>(9)}, nullptr, &map),
+              an::ErrorCode::InvalidArgument);
+    EXPECT_EQ(codeOf({.hotSigma = 5.0, .isolationShare = 0.0}, nullptr, &map), an::ErrorCode::InvalidArgument);
+    EXPECT_EQ(codeOf({.hotSigma = 5.0, .isolationShare = 1.5}, nullptr, &map), an::ErrorCode::InvalidArgument);
+    EXPECT_EQ(codeOf({.hotSigma = 5.0, .isolationShare = nan}, nullptr, &map), an::ErrorCode::InvalidArgument);
+    EXPECT_EQ(codeOf({.hotSigma = 5.0}, nullptr, nullptr), an::ErrorCode::IncompatibleArguments) << "no hot map";
+    EXPECT_EQ(codeOf({.hotSigma = 5.0}, &map, &map), an::ErrorCode::IncompatibleArguments) << "a cold map unasked";
+    EXPECT_EQ(codeOf({.hotSigma = 5.0, .radius = 16u}, nullptr, &map), an::ErrorCode::OutOfRange)
+        << "radius sixteen holds 1,088 neighbours";
+    EXPECT_EQ(
+        codeOf({.hotSigma = 5.0, .radius = 65u, .spacing = an::CosmeticSiteSpacing::SameCfaFilter}, nullptr, &map),
+        an::ErrorCode::OutOfRange)
+        << "sixty-five sites at a two-site step reach 130 pixels";
+    EXPECT_EQ(codeOf({.hotSigma = 5.0}, nullptr, &map), an::ErrorCode::Ok);
 }
 
 } // namespace

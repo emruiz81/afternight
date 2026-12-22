@@ -92,9 +92,8 @@ const std::vector<SpatialProcessSpec>& spatialProcesses()
         ranking(spec<MorphologicalTransformationProcess>(
             "actionMorphological_Transformation", "MorphologicalTransformationProcess",
             [](QWidget& window) { choose(window, "operatorSelector", QStringLiteral("Dilation (Maximum)")); })),
-        ranking(
-            spec<CosmeticCorrectionProcess>("actionCosmetic_Correction_Filter", "CosmeticCorrectionProcess",
-                                            [](QWidget& window) { setReal(window, "hotPixelsThresholdValue", 0.05); })),
+        ranking(spec<CosmeticCorrectionProcess>("actionCosmetic_Correction_Filter", "CosmeticCorrectionProcess",
+                                                [](QWidget& window) { setReal(window, "hotPixelsSigmaValue", 7.5); })),
     };
     return specs;
 }

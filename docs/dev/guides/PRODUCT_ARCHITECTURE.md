@@ -1277,6 +1277,22 @@ one number, so the two sigmas are set apart. A morphological opening and closing
 which is all it does: they are corrected with the rest of the line. Each kind the noise generator offers draws from a
 distribution of its own; a Gaussian of a fixed variance is the Gaussian kind at that variance, so the list does not
 offer it twice.
+Cosmetic correction finds a defect of a single frame by Sigma, the engine's local detection
+(`mapImageLocalDeviantPixels`), and repairs it with the engine's correction calibration uses
+(`correctImageDeviantPixels`), both under `CosmeticSiteSpacing::SameCfaFilter` on a two-by-two mosaic, so a raw
+colour frame's sample is measured against, and repaired from, the sites of its own filter; Fraction is the window's
+median by a fraction as earlier versions ran it, and the records replay under it. Calibration's detection - one median
+and one deviation per channel, made for a master dark - fails on a light: on a calibrated NGC 253 frame the frame's
+own defects set the deviation at 219 against a median of 0.028 and it found one hot pixel, and it pools a mosaic's four
+filters. The local standing is a sample's distance from its window's median over the median absolute deviation of
+those distances in its site class. On a mosaic a star is as sharp as a defect to its own filter two pixels away, so a
+standing alone took about ten thousand star pixels a frame at ten sigma: a sample is a defect only when it also lies
+beyond every sample of its window - which a star's flank, below the core beside it, does not - and its eight adjacent
+pixels, of any filter, stand at under a quarter of its standing, as a star's pixels beside its core do not. Beyond is
+strict: a saturated star's plateau is level with its neighbours, and an equal neighbour counted as passed took 63 of a
+raw frame's saturated star pixels for 71 more full-scale defects. Clusters of touching defects stand together and are
+left; Fraction's wide window serves them. Five sigma, the default, marks a raw 21 °C frame's warm pixels - 160,732 of
+its 20.4 million samples, six of them on bright sky - in 0.4 s on sixteen workers.
 The median, bilateral, cosmetic-correction and morphological windows declare
 `PreviewScaling::NativeRegion` with the reach their plans state; the other five run every frame over the whole
 image, each for a measurement of the whole image or a size-made grid or tiling. The ranking filters leave a non-finite

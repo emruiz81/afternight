@@ -36,6 +36,7 @@
 #include <QComboBox>
 #include <QDialogButtonBox>
 #include <QDoubleSpinBox>
+#include <QGroupBox>
 #include <QPushButton>
 #include <QSpinBox>
 #include <QThreadPool>
@@ -322,6 +323,98 @@ TEST(ModulationTest, AModulatedProcesssParametersStartAtTheAmountItsDialogOpensA
     EXPECT_DOUBLE_EQ(LocalContrastEnhancementParams{}.amount, 1.0);
     EXPECT_DOUBLE_EQ(MorphologicalTransformationParams{}.amount, 1.0);
     EXPECT_DOUBLE_EQ(NLBayesParams{}.amount, 1.0);
+}
+
+namespace
+{
+
+// A Bayer mosaic of red sites at 0.2, green at 0.5 and blue at 0.1, each with noise of a hundredth either way, and one
+// red site planted at 0.5: what a hot pixel of a one-shot-colour camera looks like.
+[[nodiscard]] std::optional<an::ui::ImageDocument> plantedMosaic(const an::consumer::EngineSession& session)
+{
+    fixtures::FixtureImage image;
+    image.name = "planted-mosaic";
+    image.width = 40u;
+    image.height = 32u;
+    image.channels = fixtures::FixtureChannels::Mono;
+    image.sampleType = fixtures::FixtureSampleType::Float32;
+    image.domain = fixtures::FixtureDomain::NormalizedLinear;
+    image.cfa = fixtures::FixtureCfa::Rggb;
+    fixtures::FixtureSamples samples(image.width, image.height, 1u, image.sampleType);
+    std::mt19937 draw(23u);
+    std::uniform_real_distribution<double> noise(-0.01, 0.01);
+    for (std::uint32_t y = 0u; y < image.height; ++y)
+    {
+        for (std::uint32_t x = 0u; x < image.width; ++x)
+        {
+            const double level = (x % 2u == 0u && y % 2u == 0u) ? 0.2 : (x % 2u == 1u && y % 2u == 1u) ? 0.1 : 0.5;
+            samples.setValue(x, y, 0u, level + noise(draw));
+        }
+    }
+    samples.setValue(20u, 20u, 0u, 0.5);
+    an::Result<an::consumer::ImageAsset> asset = fixtures::engine::makeImageAsset(session, image, samples);
+    EXPECT_TRUE(asset.hasValue()) << asset.status().message();
+    if (!asset.hasValue())
+    {
+        return std::nullopt;
+    }
+    an::Result<an::ui::ImageDocument> document = an::ui::ImageDocument::create(
+        std::move(*asset), an::ui::DocumentNames{.displayName = QStringLiteral("planted-mosaic")});
+    EXPECT_TRUE(document.hasValue()) << document.status().message();
+    return document.hasValue() ? std::optional<an::ui::ImageDocument>(std::move(*document)) : std::nullopt;
+}
+
+} // namespace
+
+// Sigma, the method the dialog opens at, measures a mosaic's red site against the red sites around it and repairs it
+// from them, and changes nothing else. Fraction compares it with a window of every filter, whose median lies between
+// the filters' levels: it repairs the hot site with a colour it never recorded, and takes green sites standing above
+// their mixed windows for defects too.
+TEST(CosmeticCorrectionTest, AMosaicsHotSiteIsRepairedFromItsOwnFilterUnderSigma)
+{
+    std::unique_ptr<ProcessTestContext> context = openProcessContext();
+    ASSERT_NE(context, nullptr);
+    const InstalledContext installed(*context);
+    std::optional<an::ui::ImageDocument> planted = plantedMosaic(context->engineSession());
+    ASSERT_TRUE(planted.has_value());
+    const std::optional<fixtures::FixtureSamples> source = documentSamples(*planted);
+    ASSERT_TRUE(source.has_value());
+    const auto changedSamples = [&source](const fixtures::FixtureSamples& result) {
+        std::size_t changed = 0u;
+        for (std::uint32_t y = 0u; y < result.height(); ++y)
+        {
+            for (std::uint32_t x = 0u; x < result.width(); ++x)
+            {
+                changed += result.value(x, y, 0u) != source->value(x, y, 0u) ? 1u : 0u;
+            }
+        }
+        return changed;
+    };
+
+    const std::optional<fixtures::FixtureSamples> sigma =
+        appliedOver<CosmeticCorrectionProcess>(*context, std::move(*planted), [](QWidget& window) {
+            auto* method = widgetNamed<QComboBox>(window, "method");
+            ASSERT_NE(method, nullptr);
+            EXPECT_EQ(method->currentText(), QStringLiteral("Sigma")) << "the method the dialog opens at";
+        });
+    ASSERT_TRUE(sigma.has_value());
+    EXPECT_NEAR(sigma->value(20u, 20u, 0u), 0.2, 0.012) << "repaired from the red sites around it";
+    EXPECT_EQ(changedSamples(*sigma), 1u) << "the planted site is the one sample changed";
+
+    std::optional<an::ui::ImageDocument> again = plantedMosaic(context->engineSession());
+    ASSERT_TRUE(again.has_value());
+    const std::optional<fixtures::FixtureSamples> fraction =
+        appliedOver<CosmeticCorrectionProcess>(*context, std::move(*again), [](QWidget& window) {
+            choose(window, "method", QStringLiteral("Fraction"));
+            setReal(window, "hotPixelsThresholdValue", 0.3);
+            if (auto* cold = widgetNamed<QGroupBox>(window, "coldPixelsGroupBox"))
+            {
+                cold->setChecked(false);
+            }
+        });
+    ASSERT_TRUE(fraction.has_value());
+    EXPECT_GT(fraction->value(20u, 20u, 0u), 0.25) << "repaired from a window of every filter";
+    EXPECT_GT(changedSamples(*fraction), 10u) << "green sites above their mixed windows taken for defects";
 }
 
 TEST(NoiseGeneratorTest, ASeedIsHeldUntilAnApplyCompletesAndDrawnAgainAfter)

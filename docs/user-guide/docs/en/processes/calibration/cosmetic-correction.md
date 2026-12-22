@@ -3,8 +3,8 @@ kind: process
 stage: calibrate
 menu: Process > Filters > Cosmetic Correction Filter
 summary: >-
-  Replaces the hot and cold pixels of an image with the median of the pixels around them and leaves every other sample
-  as it was, to repair the defects calibration leaves, or those of a frame without darks.
+  Replaces the hot and cold pixels of an image with the median of their neighbors - of a raw mosaic's own filter - and
+  leaves every other sample as it was, for the defects calibration leaves or a frame without darks.
 data_in: linear
 data_out: linear
 destructive: true
@@ -31,13 +31,14 @@ derived: true
 # Cosmetic Correction
 
 Cosmetic Correction repairs the [hot pixels](../../reference/glossary.md#hot-pixel) and
-[cold pixels](../../reference/glossary.md#cold-pixel) of an image from the image itself. It compares each sample with
-the median of the square window around it. A sample that stands too far above or below that median is replaced by it,
-and every other sample stays exactly as it was. **Amount** mixes the result with the original. It is made for defects
-of one or a few pixels, not for dust shadows, amplifier glow or trails.
+[cold pixels](../../reference/glossary.md#cold-pixel) of an image from the image itself. A sample that stands too far
+above or below the median of the window around it is replaced by it, and every other sample stays as it was.
+**Method** sets how far is too far: **Sigma**, the default, counts the image's noise, compares a raw mosaic's own
+filter and spares stars; **Fraction** counts a share of the sample or median, as earlier versions did. It is made for defects of one or two pixels, not for dust
+shadows, amplifier glow or trails.
 
-**Apply** replaces the image or [sequence](../../reference/glossary.md#sequence) with the corrected one, keeps its size
-and [pixel type](../../reference/glossary.md#pixel-type), and adds one step to its
+**Apply** replaces the image or [sequence](../../reference/glossary.md#sequence), keeps its
+[pixel type](../../reference/glossary.md#pixel-type), and adds one step to its
 [history](../../reference/glossary.md#history).
 
 ```figure
@@ -59,8 +60,8 @@ caption: >-
   the master dark, and repairs a mosaic from pixels of the same color. Use this [task](../../reference/glossary.md#task) for what calibration leaves, or
   on lights without darks.
 - Correct a raw [CFA](../../reference/glossary.md#cfa) mosaic before you [debayer](../../reference/glossary.md#debayer)
-  it: a defect is one sample there, and the debayer spreads it into its neighbors. The window's median mixes the
-  colors of the filter.
+  it: a defect is one sample there, and the debayer spreads it into its neighbors. **Fraction**'s window mixes the
+  filters; **Sigma**'s keeps to the sample's own.
 - Open a raw frame as a mosaic: answer **No** when AfterNight asks "Do you want to automatically debayer it before
   opening?". The frames of a sequence are read with the automatic debayer setting of its view.
 - Look at the image at 100 % first. Small stars, cosmic rays and fine detail of high contrast can look like hot
@@ -80,10 +81,11 @@ caption: >-
    need. With both unticked, **Apply** is disabled.
 3. **Place the area.** Move the frame over hot pixels and a few stars, zoom the canvas to 100 %, and hold ++space++
    over it to compare with the original.
-4. **Set the thresholds.** When defects stay, lower the **Threshold** of **Hot Pixels** in steps of 0.05 until they
-   are gone. When the cores of stars change, raise it. Set the **Threshold** of **Cold Pixels** the same way.
-5. **Widen the window only for clusters.** Keep **Kernel Size** at **3x3**. Choose **5x5** when defects of several
-   touching pixels stay, and check the stars again.
+4. **Set the thresholds.** Keep **Method** at **Sigma**. When defects stay, lower the **Sigma** of **Hot Pixels** in
+   steps of 0.5 until they are gone. When single pixels of the grain change, raise it. Set the **Sigma** of **Cold
+   Pixels** the same way.
+5. **Leave the window at 3x3.** For many clusters of touching defects, which **Sigma** leaves, choose **Fraction**
+   with **5x5** and check the stars at 100 %.
 6. **Soften the result if needed.** Lower **Amount** when a full replacement looks abrupt.
 7. **Check the whole image.** Turn off **Preview area** in the column's toggles row and look at the whole frame and its
    edges.
@@ -101,46 +103,75 @@ controls:
   - name: Hot Pixels
     kind: check
     default: "On"
-    effect: Ticked, replaces every sample that stands above the median of its window by more than its **Threshold**. Unticked, no sample is replaced for standing high.
+    effect: Ticked, replaces every sample that stands above the median of its window by more than its **Sigma**, or its **Fraction** under that method. Unticked, no sample is replaced for standing high.
     enabled: It stays enabled while Apply runs, and a change then does not reach that run.
-    tradeoff: Bright defects go, and so does any single pixel that stands out as far, such as the peak of a small star or one color's site in a star of a raw mosaic.
+    tradeoff: Bright defects go. Under **Fraction**, so does any single pixel that stands out as far, such as the peak of a small star or one color's site in a star of a raw mosaic.
     scope: The preview and Apply, on what **Channel** selects, before **Amount** and the mask.
     persistence: Until the task closes. **Reset** and a finished Apply leave it as it is. A new task opens with it ticked.
-  - name: Threshold
+  - name: Sigma
+    object: hotPixelsSigmaValue
+    kind: spinbox
+    default: "5.0"
+    widget: {min: 1, max: 30, step: 0.5, decimals: 1}
+    effect: Under **Sigma**, sets how many deviations of the image's noise a sample must stand above the median of its window to be replaced. Lower replaces more samples, higher fewer. A sample is replaced only when it also stands alone, as **Method** says.
+    range: The noise is measured over the image, for each of a mosaic's four sites on its own, so the value means the same on a dark frame and a bright one.
+    enabled: Shown while **Method** is **Sigma**. Unticking **Hot Pixels** disables it. Disabled while Apply runs.
+    tradeoff: Low values replace the brightest grain as well, at 3 about 400,000 samples of the worked example's frame. High values leave warm pixels.
+    scope: The hot-pixel test only.
+    persistence: Until the task closes. **Reset** and a finished Apply return it to its default.
+  - name: Fraction
     object: hotPixelsThresholdValue
     kind: spinbox
     default: "0.50"
     widget: {min: 0, max: 1, step: 0.05, decimals: 2}
-    effect: Sets how far above the median of its window a sample must stand, as a share of the sample itself, to be replaced. Lower replaces more samples, higher fewer. At 0.50 a sample is replaced when it is more than twice its median.
+    effect: Under **Fraction**, sets how far above the median of its window a sample must stand, as a share of the sample itself, to be replaced. Lower replaces more samples, higher fewer. At 0.50 a sample is replaced when it is more than twice its median.
     range: At 1.00 nothing is replaced for standing high, as with **Hot Pixels** unticked. A sample of exactly 0 is never replaced as a hot pixel.
-    enabled: Unticking **Hot Pixels** disables it, although **Reset** and the end of a run enable it again. Its value is used only while **Hot Pixels** is ticked. Disabled while Apply runs.
+    enabled: Shown while **Method** is **Fraction**. Unticking **Hot Pixels** disables it, although **Reset** and the end of a run enable it again. Disabled while Apply runs.
     tradeoff: Low values remove fainter defects, and then the grain and the cores of stars. High values leave faint defects.
     scope: The hot-pixel test only.
     persistence: Until the task closes. **Reset** and a finished Apply return it to its default.
   - name: Cold Pixels
     kind: check
     default: "On"
-    effect: Ticked, replaces every sample that stands below the median of its window by more than its **Threshold**. Unticked, no sample is replaced for standing low.
+    effect: Ticked, replaces every sample that stands below the median of its window by more than its **Sigma**, or its **Fraction** under that method. Unticked, no sample is replaced for standing low.
     enabled: It stays enabled while Apply runs, and a change then does not reach that run.
-    tradeoff: Dead pixels go, and so does dark fine structure that stands out as far.
+    tradeoff: Dead pixels go. Under **Fraction**, so does dark fine structure that stands out as far.
     scope: The preview and Apply, on what **Channel** selects, before **Amount** and the mask.
     persistence: Until the task closes. **Reset** and a finished Apply leave it as it is. A new task opens with it ticked.
-  - name: Threshold
+  - name: Sigma
+    object: coldPixelsSigmaValue
+    kind: spinbox
+    default: "5.0"
+    widget: {min: 1, max: 30, step: 0.5, decimals: 1}
+    effect: Under **Sigma**, sets how many deviations of the image's noise a sample must stand below the median of its window to be replaced, when it also stands alone.
+    enabled: Shown while **Method** is **Sigma**. Unticking **Cold Pixels** disables it. Disabled while Apply runs.
+    tradeoff: Low values replace the darkest grain as well. High values leave faint dead pixels.
+    scope: The cold-pixel test only.
+    persistence: Until the task closes. **Reset** and a finished Apply return it to its default.
+  - name: Fraction
     object: coldPixelsThresholdValue
     kind: spinbox
     default: "0.50"
     widget: {min: 0, max: 1, step: 0.05, decimals: 2}
-    effect: Sets how far below the median of its window a sample must stand, as a share of the median, to be replaced. Lower replaces more samples, higher fewer. At 0.50 a sample is replaced when it is less than half its median.
+    effect: Under **Fraction**, sets how far below the median of its window a sample must stand, as a share of the median, to be replaced. At 0.50 a sample is replaced when it is less than half its median.
     range: At 1.00 nothing is replaced for standing low. Where the median of a window is exactly 0, its sample is never replaced as a cold pixel.
-    enabled: Unticking **Cold Pixels** disables it, although **Reset** and the end of a run enable it again. Its value is used only while **Cold Pixels** is ticked. Disabled while Apply runs.
+    enabled: Shown while **Method** is **Fraction**. Unticking **Cold Pixels** disables it, although **Reset** and the end of a run enable it again. Disabled while Apply runs.
     tradeoff: Low values replace dark grain and the dark detail of structure. High values leave faint dead pixels.
     scope: The cold-pixel test only.
     persistence: Until the task closes. **Reset** and a finished Apply return it to its default.
+  - name: Method
+    kind: combo
+    default: Sigma
+    options: [Sigma, Fraction]
+    effect: "Chooses how a defect is told from its neighbors. **Sigma** replaces a sample that stands past its **Sigma** from the median of its window, counted in the noise of the samples of its filter, and that stands alone: above every sample of its window, or below every one, while the pixels beside it stand at the noise. **Fraction** replaces a sample past its **Fraction** of the median of every filter's window."
+    tradeoff: "**Sigma** leaves stars, the plateau of a saturated star and clusters of touching defects as they are. **Fraction** repairs a cluster a window outnumbers, and replaces the peaks of small stars and one color's sites in the stars of a raw mosaic."
+    scope: Both tests, the window the median is taken over and the window a replacement comes from.
+    persistence: Until the task closes. **Reset** and a finished Apply return it to **Sigma**.
   - name: Kernel Size
     kind: combo
     default: 3x3
     options: [3x3, 5x5, 7x7, 9x9, 11x11, 13x13, 15x15]
-    effect: Chooses the square window whose median each sample is compared with, and which replaces it. A larger window finds a cluster of touching defects, which the median of a 3x3 window follows.
+    effect: Chooses the square window whose median each sample is compared with, and which replaces it. Under **Fraction**, a larger window finds a cluster of touching defects, which the median of a 3x3 window follows. Under **Sigma** on a two-by-two mosaic, the window counts samples of the centre's filter, two pixels apart, so **3x3** reaches two pixels each way.
     range: The sizes are odd, so every window has a middle sample. At the edges of the image the window is cut to the samples inside it, not wrapped or mirrored, and a cut window of an even count takes the mean of its two middle samples. On an image smaller than the window, every window is cut, and the tests find little.
     enabled: Disabled while Apply runs.
     tradeoff: A larger window costs more, takes its replacement from farther away, from structure unrelated to the pixel, and compares star cores with the darker sky around them, so it replaces more of them.
@@ -185,79 +216,89 @@ controls:
   - name: Reset
     kind: button
     default: ""
-    effect: Returns both thresholds, **Kernel Size** and **Amount** to their defaults, and one preview of them follows. It leaves **Hot Pixels**, **Cold Pixels** and **Channel** as they are, although its tooltip says that it resets all parameters.
+    effect: Returns **Method**, the four thresholds, **Kernel Size** and **Amount** to their defaults, and one preview of them follows. It leaves **Hot Pixels**, **Cold Pixels** and **Channel** as they are, although its tooltip says that it resets all parameters.
     enabled: Disabled while Apply runs.
   - name: Apply
     kind: button
     default: ""
-    effect: Corrects the whole image, or every frame of the sequence, with the values and **Channel** as they are when you press it, and then returns both thresholds, **Kernel Size** and **Amount** to their defaults. **Hot Pixels** and **Cold Pixels** stay as they are.
+    effect: Corrects the whole image, or every frame of the sequence, with the values and **Channel** as they are when you press it, and then returns **Method**, the four thresholds, **Kernel Size** and **Amount** to their defaults. **Hot Pixels** and **Cold Pixels** stay as they are.
     enabled: While **Hot Pixels** or **Cold Pixels** is ticked, from the moment the task opens.
-    tradeoff: The column shows the run of a single image too, and **Cancel**, in Apply's place meanwhile, is noticed between groups of rows. Its bar does not move inside one image. The run holds the medians of the whole image, in its pixel type, beside the second copy every run needs.
-    persistence: "The history step is **Cosmetic Correction** and reads, for a grayscale image at the defaults, `Hot Pixels Threshold 0.5, Cold Pixels Threshold 0.5, Kernel size 3x3, Amount 1`. An unticked group leaves its part out, and an RGB image adds ` in channel: RGB`. The mask is not recorded. The header cards, the plate solution and the recorded processing state are kept."
+    tradeoff: The column shows the run of a single image too, and **Cancel**, in Apply's place meanwhile, is noticed between groups of rows. Its bar does not move inside one image. Under **Fraction** the run holds the medians of the whole image, in its pixel type, and under **Sigma** two single-precision planes of it and a bit for each pixel and test, beside the second copy every run needs.
+    persistence: "The history step is **Cosmetic Correction** and reads, for a grayscale image at the defaults, `Method: Sigma, Hot Pixels: 5.0 sigma, Cold Pixels: 5.0 sigma, Kernel size 3x3, Amount 1`, and under **Fraction** `Method: Fraction, Hot Pixels Threshold 0.5, Cold Pixels Threshold 0.5, Kernel size 3x3, Amount 1`. An unticked group leaves its part out, and an RGB image adds ` in channel: RGB`. The mask is not recorded. The header cards, the plate solution and the recorded processing state are kept."
     note: No map, count or report of the defects is written.
 ```
 
 ## How it works
 
 1. Each channel that **Channel** selects is read into a single-precision plane, in the image's own units.
-2. The median of the square window around every sample is ranked once, the sample itself included. For an integer
-   image that marks no pixel invalid, the windows from 3x3 to 9x9 away from the edges are ranked by fixed selection
-   networks, and every other window by a general selection. Both take the same sample.
-3. Each original sample is tested against its own median, as a hot pixel and as a cold one. A sample that either test
-   names takes the median, and every other sample is copied exactly.
-4. **Amount** mixes the result with the original, and a mask on the view then blends the two.
-5. The result is written back in the image's own pixel type and replaces the target, with one history step. Its
-   header, its [plate solution](../../reference/glossary.md#plate-solution) and its recorded
-   [processing state](../../reference/glossary.md#processing-state) are kept.
+2. **Sigma** ranks the median of each sample's window without it - over the samples of its filter on a two-by-two
+   mosaic - and divides the sample's distance from it by the noise of its site, equation (1). A sample past a threshold
+   that lies beyond every sample of its window and stands alone takes that median.
+3. **Fraction** ranks the median of each window with the sample in it, by fixed selection networks for the windows
+   from 3x3 to 9x9 of an integer image that marks no pixel invalid, and a sample that either test names takes it.
+4. Every other sample is copied exactly. **Amount** mixes the result with the original, and a mask on the view then
+   blends the two.
+5. The result keeps the image's pixel type, header, [plate solution](../../reference/glossary.md#plate-solution) and
+   [processing state](../../reference/glossary.md#processing-state), and replaces the target with one history step.
 
 ### Model
 
-With \(v\) a sample, \(m\) the median of the window around it, and \(t_h\) and \(t_c\) the values of the two
-**Threshold** boxes, a sample is replaced as a hot pixel when
+Under **Sigma**, with \(v\) a sample, \(m\) the median of its window without it, and \(d = v - m\) over every
+sample of its site, its standing is
 
-\[ v > m \quad\text{and}\quad \frac{v - m}{|v|} > t_h \tag{1} \]
+\[ s = \frac{v - m}{\sigma}, \qquad \sigma = 1.4826\,\operatorname{median}\left|d - \operatorname{median}(d)\right| \tag{1} \]
+
+the [median absolute deviation](../../reference/glossary.md#median-absolute-deviation) scaled to a deviation. With
+\(k_h\) the hot **Sigma**, a hot pixel has \(s > k_h\), lies above every sample of its window, and its eight
+neighbors' median standing is below \(s/4\); a cold one mirrors it. A star's neighbors stand out by half or more.
+
+Under **Fraction**, with \(t_h\) and \(t_c\) the two **Fraction** boxes and \(m\) the median of the window with
+the sample in it, a sample is replaced as a hot pixel when
+
+\[ v > m \quad\text{and}\quad \frac{v - m}{|v|} > t_h \tag{2} \]
 
 and as a cold pixel when
 
-\[ v < m \quad\text{and}\quad \frac{m - v}{|m|} > t_c \tag{2} \]
+\[ v < m \quad\text{and}\quad \frac{m - v}{|m|} > t_c \tag{3} \]
 
 For a positive sample and median, the two tests are limits on the sample:
 
-\[ v > \frac{m}{1 - t_h}, \qquad v < (1 - t_c)\,m \tag{3} \]
+\[ v > \frac{m}{1 - t_h}, \qquad v < (1 - t_c)\,m \tag{4} \]
 
-At 0.50 a sample is hot above twice its median and cold below half of it. At 0.30 it is hot above 1.43 times its
-median. With \(a\) the value of **Amount**, and \(F\) the median for a replaced sample and \(v\) for any other, the
-result is
+With \(a\) the value of **Amount**, and
+\(F\) the median for a replaced sample and \(v\) for any other, the result is
 
-\[ O = (1 - a)\,v + a\,F \tag{4} \]
+\[ O = (1 - a)\,v + a\,F \tag{5} \]
 
 ### Boundaries
 
 - The window is cut at the edges of the image, so the border is tested against smaller, lopsided windows. A cut
-  window of an even count takes the mean of its two middle samples, which then replaces a defect there.
-- In a floating-point image, a sample that is not a finite number is left out of every window and left where it is,
-  so it stays in the result. An image that marks its own invalid pixels is read under its own
+  window of an even count takes the mean of its two middle samples.
+- A floating-point sample that is not a finite number is left out of every window and stays in the result. An image
+  that marks its own invalid pixels is read under its own
   [validity rule](../../reference/glossary.md#validity-rule), and those pixels are left as they are.
-- Every pixel type keeps its type. The medians are ranked in single precision from the stored values, so the median of
-  a 32-bit integer or a 64-bit floating-point image is rounded to it.
-- With both thresholds at 1.00 nothing is replaced, and **Apply** still adds a history step.
-- **Cancel** stops the run between groups of rows, and nothing is written.
+- Every pixel type keeps its type. The medians are ranked in single precision from the stored values.
+- Under **Sigma**, a preview area's noise is measured over the area, and an X-Trans mosaic is compared over every
+  pixel, as an unmosaiced image is.
+- With both **Fraction** thresholds at 1.00 nothing is replaced, and **Apply** still adds a history step. **Cancel**
+  stops the run between groups of rows, and nothing is written.
 
 ### Worked example
 
 The frame is one raw light of NGC 253 from a QHY183C color camera: 5544 by 3684 pixels, 16-bit, RGGB, 180 seconds
-with the sensor at 21 °C, so it holds many hot pixels. It is opened as a mosaic, with **No** to the question, and no
-dark frame is used. Its median is 3712 codes, 0.057 of full scale, the red and blue sites near 0.050 and the green
-near 0.062. The task keeps its defaults: both thresholds at 0.50, **Kernel Size** at **3x3** and **Amount** at 1.00.
+with the sensor at 21 °C, opened as a mosaic with **No** to the question and no dark frame. Its median is 3712 codes.
+The task keeps its defaults.
 
-By equation (3), a background sample is hot above about 0.11 and cold below about 0.028. The pixel at x 2712, y 1649
-reads 65504 codes, nearly full scale, and the median of its window is 4000. Equation (1) gives 0.94, above 0.50, so it
-becomes 4000. Over the whole frame, **Apply** replaces about 24,400 samples as hot pixels, 0.12 % of the frame, and
-about 60 as cold ones. A fifth of the hot ones read 65504, the frame's largest value. A cluster of five touching bright
-pixels at x 2796, y 1827 loses its four outer pixels and keeps the middle one: five of the nine samples of its window
-are bright, so its median is too. **5x5** removes it. Where one color's site in a bright star stands more than twice above its neighbors,
-it is replaced as well. At the defaults about one bright star in six loses a pixel near its peak, with **5x5** about
-half of them, and with the hot **Threshold** at 0.30 most of them.
+By equation (1) the noise is 178 codes at the red and blue sites and 214 at the green ones. The pixel at x 2712,
+y 1649 reads 65504 codes and the eight red sites around it 4168 at their median: its standing is 345, its neighbors
+stand at the noise, and it becomes 4168. **Apply** replaces 160,732 samples as hot pixels, 0.79 % of the frame, mostly
+warm pixels, and 9 as cold ones. Of the 5,878 samples at 65504, 4,779 are replaced; the rest lie in saturated stars
+and in clusters. Six replaced samples lie on bright sky: single pixels on the galaxy and on star halos. The cluster of
+five touching bright pixels at x 2796, y 1827 keeps four of them.
+
+Under **Fraction** at 0.50, about 24,400 samples are replaced as hot pixels, 24,101 of them also under **Sigma**, and
+about 60 as cold ones. The pixel at x 2712, y 1649 becomes 4000, the median of every filter around it. The cluster
+keeps only its middle pixel, which **5x5** removes, and about one bright star in six loses a pixel near its peak.
 
 The pair shows the core of the galaxy, from x 2572 to 2971 and from y 1692 to 1991 of the frame, at 100 % in the
 view's [Autostretch](../../reference/glossary.md#autostretch) display mode.
@@ -276,41 +317,41 @@ images:
       small bright cluster near the core of the galaxy reduced to one faint pixel.
     label: After
 caption: >-
-  The core of NGC 253 on a raw light at 100 %, before and after Apply at the defaults, both in the Autostretch display
-  mode.
+  The core of NGC 253 on a raw light at 100 %, before and after Apply with **Method** at **Fraction** and its defaults,
+  both in the Autostretch display mode.
 ```
 
 ## Starting points
 
 | Situation | Start | Then adjust |
 | --- | --- | --- |
-| A raw light without darks | The defaults, on the mosaic | Raise the hot **Threshold** when star cores change at 100 %. |
-| Defects left after calibration | The defaults | Lower one **Threshold** in steps of 0.05 until the defects you see are gone. |
-| Clusters of touching hot pixels | **5x5** | Check the star cores, and return to **3x3** when they change. |
+| A raw light without darks | The defaults, on the mosaic | Raise a **Sigma** in steps of 0.5 when single pixels of the grain change at 100 %. |
+| Defects left after calibration | The defaults | Lower one **Sigma** in steps of 0.5 until the defects you see are gone. |
+| Clusters of touching hot pixels | **Fraction** with **5x5** | Check the star cores, and return to **3x3** when they change. |
 | A correction that looks abrupt | **Amount** at 1.00 while you set the thresholds | Lower **Amount** once the right samples are found. |
 
 ## When it goes wrong
 
-!!! warning "Star cores can be replaced"
-    The window compares each sample with its neighbors, whatever they are. In a raw mosaic one color's site in a bright
-    star can stand more than twice above the others, and so can the peak of a small star above the sky. Check the
-    stars at 100 % before you apply, keep **3x3**, and raise the hot **Threshold** when they change. A mask can then
-    protect the stars that still change.
+!!! warning "Under Fraction, star cores can be replaced"
+    **Fraction** compares each sample with every sample of its window, whatever it is. In a raw mosaic one color's site
+    in a bright star can stand more than twice above the others, and so can the peak of a small star above the sky.
+    Keep **Sigma** unless clusters of defects need **Fraction**, check the stars at 100 % before you apply, keep
+    **3x3**, and raise the hot **Fraction** when they change.
 
 **Apply** is disabled
 :   **Cause.** **Hot Pixels** and **Cold Pixels** are both unticked.
 :   **Fix.** Tick at least one of them.
 
 A defect you can see stays
-:   **Cause.** Its **Threshold** is too high, it belongs to a cluster that sets the median of its window, **Amount** is
-    below 1, or **Channel** leaves it out.
-:   **Fix.** Check that its group is ticked, lower its **Threshold**, choose **5x5** for a cluster, return **Amount** to
-    1.00, and check **Channel**.
+:   **Cause.** Its threshold is too high, it belongs to a cluster - which **Sigma** leaves and which sets the median of
+    a **Fraction** window - **Amount** is below 1, or **Channel** leaves it out.
+:   **Fix.** Check that its group is ticked, lower its threshold, choose **Fraction** with **5x5** for a cluster, return
+    **Amount** to 1.00, and check **Channel**.
 
 Thousands of ordinary pixels change
-:   **Cause.** At low thresholds the grain of a raw light and the steps between its colors pass the tests. On the worked
-    example, both thresholds at 0.20 replace about 377,000 samples, and at 0.10 over four million.
-:   **Fix.** Start again from 0.50, and lower a **Threshold** only as far as the defects you see need.
+:   **Cause.** At low thresholds the grain passes the tests, and under **Fraction** a raw light's color steps too. On
+    the worked example, **Sigma** at 3 replaces about 400,000 samples, **Fraction** at 0.20 about 377,000.
+:   **Fix.** Start again from the defaults, and move a threshold only as far as the defects you see need.
 
 Colors shift around corrected pixels
 :   **Cause.** A component of another [color model](../../reference/glossary.md#color-model) was corrected and

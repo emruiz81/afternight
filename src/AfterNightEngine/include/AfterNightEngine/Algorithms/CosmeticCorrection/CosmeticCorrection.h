@@ -42,6 +42,13 @@
 /// ranks only samples that saw the centre's own colour and holds as many of them as the unmosaiced
 /// window holds pixels.
 ///
+/// **A single frame with no master dark is searched locally.** A light frame's own defects, its stars
+/// and its sky make a whole-frame deviation useless as a scale - one wild sample can set it - so
+/// `mapImageLocalDeviantPixels` compares each sample with the median of its own neighbours instead,
+/// in multiples of the noise of the sites it shares a filter with, and keeps a sample only when it
+/// stands alone: a star's peak stands out from its neighbours too, but so do the pixels beside it,
+/// which a defect's do not.
+///
 /// The arrangement, precision, validity, aliasing and write-back rules are the neighbourhood
 /// family's, stated in `Algorithms/Spatial/SpatialFilter.h`: any of the eight resident
 /// representations on either side, Float32 working planes with the promise checked before a sample
@@ -120,6 +127,42 @@ struct CosmeticDetectionOptions
     /// How many deviations above the median a sample must sit to be a hot pixel, or absent to look
     /// for none. Must be finite and not negative when present.
     std::optional<double> hotSigma{};
+};
+
+/// How a local detection compares each sample with its neighbours, and how far out a defect sits.
+///
+/// A sample's standing is how far it lies from the median of its window - the centre excluded, the
+/// window truncated at the image edge, a neighbour the validity rule rejects left out - in multiples
+/// of its site class's noise: 1.4826 times the median absolute deviation of every standing in that
+/// class, a class being every pixel under `CosmeticSiteSpacing::EveryPixel` and each of a two-by-two
+/// mosaic's four sites under `CosmeticSiteSpacing::SameCfaFilter`, so a sample is measured against
+/// its own filter's level and noise. A polarity is enabled by being present, as in
+/// `CosmeticDetectionOptions`.
+struct CosmeticLocalDetectionOptions
+{
+    /// How many noise deviations below its window's median a sample must lie to be a cold pixel, or
+    /// absent to look for none. Must be finite and not negative when present.
+    std::optional<double> coldSigma{};
+
+    /// How many noise deviations above its window's median a sample must lie to be a hot pixel, or
+    /// absent to look for none. Must be finite and not negative when present.
+    std::optional<double> hotSigma{};
+
+    /// Half the comparison window, in sites. Must be at least one; the reach in pixels is doubled
+    /// under `CosmeticSiteSpacing::SameCfaFilter` and must stay within `kMaxStencilRadius`.
+    std::uint32_t radius = 1u;
+
+    /// Which sites the window ranks, and which classes the noise is measured over.
+    CosmeticSiteSpacing spacing = CosmeticSiteSpacing::EveryPixel;
+
+    /// How far the eight adjacent pixels - of any filter - may stand out, as a share of how far the
+    /// centre does, for the centre to be a defect rather than part of a structure: the median of
+    /// their standings must lie below this share of the centre's, and the centre must lie beyond
+    /// every sample of its window. A star's core stands out, but its adjacent pixels stand out by
+    /// half or more of what it does; a defect's stand at the noise. Absent to mark every sample past
+    /// its threshold, a star's core with it. Must be finite, above zero and at most one when
+    /// present.
+    std::optional<double> isolationShare = 0.25;
 };
 
 /// What one channel's detection derived and found.
@@ -325,6 +368,59 @@ mapImageDeviantPixels(const ExecutionContext& execution, SampleType sampleType, 
                       std::span<CosmeticChannelThresholds> channelThresholds = {},
                       const SpatialSelection& selection = {});
 
+/// Finds the samples of one image that stand alone above or below their neighbours, and records them
+/// in caller-owned packed maps.
+///
+/// The detection for a single frame with no master dark. Per channel it ranks each valid sample's
+/// window, as `correctImageDeviantPixels` ranks a marked one, and takes its standing: its departure
+/// from the window's exact median over its site class's noise, `CosmeticLocalDetectionOptions`
+/// states which. A sample lying further than the hot threshold above its window, or the cold one
+/// below, is marked when it stands alone: above every sample of its window - below every one, for a
+/// cold one - and with its eight adjacent pixels' median standing within the isolation share of its
+/// own. A star's core stands out, but the pixels beside it stand out by much of what it does, a pixel
+/// on its flank lies below the core beside it, and a saturated star's plateau is level with its
+/// neighbours. A class whose noise is zero marks any sample
+/// off its window's median. The
+/// comparisons are strict, so a threshold of zero marks every sample that departs at all. A sample
+/// the validity rule rejects is neither marked nor counted, and a window or an adjacency that keeps
+/// nothing leaves its sample unmarked.
+///
+/// The maps are those `mapImageDeviantPixels` writes, under the same contract, and the value to hand
+/// `correctImageDeviantPixels` with the same spacing and the radius as both windows' radius.
+/// Working memory is two Float32 planes - the standings and their class's ordering scratch - plus
+/// the source's working plane when a channel cannot be read where it lies.
+///
+/// Thread-safe with respect to `execution`, the source and the selection. The maps are written by
+/// the operation's workers, whole rows at a time, and must not be read or changed by the caller
+/// until the call returns.
+///
+/// @param execution the operation policy and engine-context lease.
+/// @param sampleType what the samples are.
+/// @param source where the image's samples start. Must not be null.
+/// @param sourceLayout where they sit. Its element size must be that representation's.
+/// @param options the thresholds, the window, the spacing and the isolation share.
+/// @param coldMap where the cold samples are recorded: required exactly when `options.coldSigma` is
+///        present, with the image's width and height and one bit-plane per channel.
+/// @param hotMap where the hot samples are recorded, under the same contract, required exactly when
+///        `options.hotSigma` is present.
+/// @param selection which samples mean something.
+/// @return the counts, with `run.outputsWritten` the bits set across both maps;
+///         `ErrorCode::NotInitialized` when `execution` holds nothing; `ErrorCode::InvalidArgument`
+///         for a null buffer, a representation this build does not know, a layout that does not
+///         describe it, a non-finite or negative sigma, a detection with neither polarity present, a
+///         radius of zero, an unknown spacing or an isolation share outside its range;
+///         `ErrorCode::IncompatibleArguments` for a map absent for an enabled polarity, present for a
+///         disabled one, or not shaped as one bit-plane per channel of this image;
+///         `ErrorCode::OutOfRange` for a window reaching past `kMaxStencilRadius` or holding more than
+///         `kMaxOrderWindowSamples` samples; `ErrorCode::InvalidData` for a window sample that is not
+///         finite under a rule that accepts it; or an execution, mask, memory-budget or cancellation
+///         failure.
+[[nodiscard]] AFTERNIGHTENGINE_API Result<CosmeticScanResult>
+mapImageLocalDeviantPixels(const ExecutionContext& execution, SampleType sampleType, const void* source,
+                           const ImageLayout& sourceLayout, const CosmeticLocalDetectionOptions& options,
+                           const ValidityMaskView<std::uint8_t>* coldMap, const ValidityMaskView<std::uint8_t>* hotMap,
+                           const SpatialSelection& selection = {});
+
 /// Replaces an image's marked samples with a rank of their neighbours, into a separate destination.
 ///
 /// The destination becomes the source with the marked samples repaired: every unmarked sample is
@@ -422,6 +518,30 @@ mapDeviantPixels(const ExecutionContext& execution, const ImageView<const Sample
 {
     return mapImageDeviantPixels(execution, kSampleTypeOf<SampleT>, source.data(), source.layout(), options, coldMap,
                                  hotMap, channelThresholds, selection);
+}
+
+/// Finds the samples of a checked typed image view that stand alone above or below their neighbours.
+///
+/// The typed spelling of `mapImageLocalDeviantPixels`, which owns every check and every computation.
+///
+/// @tparam SampleT one of the eight resident sample representations.
+/// @param execution the operation policy and engine-context lease.
+/// @param source the checked read-only image view.
+/// @param options the thresholds, the window, the spacing and the isolation share.
+/// @param coldMap where the cold samples are recorded, required exactly when cold detection is
+///        enabled.
+/// @param hotMap where the hot samples are recorded, required exactly when hot detection is
+///        enabled.
+/// @param selection which samples mean something.
+/// @return whatever `mapImageLocalDeviantPixels` reports.
+template <ResidentSample SampleT>
+[[nodiscard]] Result<CosmeticScanResult>
+mapLocalDeviantPixels(const ExecutionContext& execution, const ImageView<const SampleT>& source,
+                      const CosmeticLocalDetectionOptions& options, const ValidityMaskView<std::uint8_t>* coldMap,
+                      const ValidityMaskView<std::uint8_t>* hotMap, const SpatialSelection& selection = {})
+{
+    return mapImageLocalDeviantPixels(execution, kSampleTypeOf<SampleT>, source.data(), source.layout(), options,
+                                      coldMap, hotMap, selection);
 }
 
 /// Replaces a checked typed image view's marked samples with a rank of their neighbours.

@@ -187,9 +187,12 @@ struct RecordedMode
          }},
         // The engine's patch denoiser runs the whole frame where the record tiles it.
         {"nl-bayes", "default", opener<NLBayesProcess>(), nothing, bounded(0.2, 0.02)},
-        {"cosmetic-correction", "default", opener<CosmeticCorrectionProcess>(), nothing},
+        // The records were made by the fraction of the window's median, which the dialog offers as Fraction.
+        {"cosmetic-correction", "default", opener<CosmeticCorrectionProcess>(),
+         [](QWidget& window) { choose(window, "method", QStringLiteral("Fraction")); }},
         {"cosmetic-correction", "hot-only-0.1", opener<CosmeticCorrectionProcess>(),
          [](QWidget& window) {
+             choose(window, "method", QStringLiteral("Fraction"));
              setReal(window, "hotPixelsThresholdValue", 0.1);
              setGroupChecked(window, "coldPixelsGroupBox", false);
          }},

@@ -1,4 +1,4 @@
-version 4.2.1 9
+version 4.3.0 9
 joining 2
 api engine Algorithms/Astrometry/AstrometryHints.h an [[nodiscard]] AFTERNIGHTENGINE_API OpticalHints readOpticalHints(std::span<const CodecCard> cards) noexcept
 api engine Algorithms/Astrometry/AstrometryHints.h an [[nodiscard]] AFTERNIGHTENGINE_API PointingKeywords pointingCardKeywords(PointingCards cards) noexcept
@@ -287,6 +287,7 @@ api engine Algorithms/Color/NarrowbandRgbCombination.h an [[nodiscard]] AFTERNIG
 api engine Algorithms/Color/NarrowbandRgbCombination.h an [[nodiscard]] AFTERNIGHTENGINE_API Result<NarrowbandRgbResult> combineNarrowbandRgb(const ExecutionContext& execution, SampleType sampleType, const void* broadband, const ImageLayout& broadbandLayout, void* destination, const ImageLayout& destinationLayout, const NarrowbandRgbRequest& request, const KernelValidityView& validity = {})
 api engine Algorithms/CosmeticCorrection/CosmeticCorrection.h an [[nodiscard]] AFTERNIGHTENGINE_API Result<CosmeticCorrectionResult> correctImageDeviantPixels(const ExecutionContext& execution, SampleType sampleType, const void* source, const ImageLayout& sourceLayout, void* destination, const ImageLayout& destinationLayout, const ValidityMaskView<const std::uint8_t>* coldMap, const ValidityMaskView<const std::uint8_t>* hotMap, const CosmeticCorrectionRequest& request, const SpatialSelection& selection = {})
 api engine Algorithms/CosmeticCorrection/CosmeticCorrection.h an [[nodiscard]] AFTERNIGHTENGINE_API Result<CosmeticScanResult> mapImageDeviantPixels(const ExecutionContext& execution, SampleType sampleType, const void* source, const ImageLayout& sourceLayout, const CosmeticDetectionOptions& options, const ValidityMaskView<std::uint8_t>* coldMap, const ValidityMaskView<std::uint8_t>* hotMap, std::span<CosmeticChannelThresholds> channelThresholds = {}, const SpatialSelection& selection = {})
+api engine Algorithms/CosmeticCorrection/CosmeticCorrection.h an [[nodiscard]] AFTERNIGHTENGINE_API Result<CosmeticScanResult> mapImageLocalDeviantPixels(const ExecutionContext& execution, SampleType sampleType, const void* source, const ImageLayout& sourceLayout, const CosmeticLocalDetectionOptions& options, const ValidityMaskView<std::uint8_t>* coldMap, const ValidityMaskView<std::uint8_t>* hotMap, const SpatialSelection& selection = {})
 api engine Algorithms/CosmeticCorrection/CosmeticCorrection.h an [[nodiscard]] AFTERNIGHTENGINE_API Result<CosmeticScanResult> scanImageDeviantPixels(const ExecutionContext& execution, SampleType sampleType, const void* source, const ImageLayout& sourceLayout, const CosmeticDetectionOptions& options, std::span<CosmeticChannelThresholds> channelThresholds = {}, const SpatialSelection& selection = {})
 api engine Algorithms/CosmeticCorrection/CosmeticCorrection.h an [[nodiscard]] AFTERNIGHTENGINE_API const char* cosmeticSiteSpacingName(CosmeticSiteSpacing spacing) noexcept
 api engine Algorithms/Deconvolution/Deconvolution.h an [[nodiscard]] AFTERNIGHTENGINE_API Result<DeconvolutionResult> deconvolveImageRichardsonLucy(const ExecutionContext& execution, SampleType sampleType, const void* source, const ImageLayout& sourceLayout, void* destination, const ImageLayout& destinationLayout, PlaneView<const float> psf, const RichardsonLucyPlan& plan, const SpatialSelection& selection = {})
@@ -2060,7 +2061,7 @@ header engine Algorithms/Color/NarrowbandColorMap.h bca3e8be2ed49453
 header engine Algorithms/Color/NarrowbandExtraction.h 7a72f3126cdea3cd
 header engine Algorithms/Color/NarrowbandPalette.h de2961f4c434bbef
 header engine Algorithms/Color/NarrowbandRgbCombination.h 46044febe69c68dc
-header engine Algorithms/CosmeticCorrection/CosmeticCorrection.h c159705f7823056b
+header engine Algorithms/CosmeticCorrection/CosmeticCorrection.h 3dc02593f2bab3d4
 header engine Algorithms/Deconvolution/Deconvolution.h 932db0a8b75ae0e8
 header engine Algorithms/Demosaic/CfaChannels.h 6a4a28633a4a26a9
 header engine Algorithms/Demosaic/CfaWhiteBalance.h 6a197dca74f7dd8b
@@ -2211,7 +2212,7 @@ header engine Core/ImageLayout.h 19a9142333de7498
 header engine Core/LibraryInfo.h 1bfecceb973c07f1
 header engine Core/Result.h e0327ad962e10e4b
 header engine Core/Status.h a843439f21221219
-header engine Core/Version.h cf8288afe487c991
+header engine Core/Version.h 70c0600a3c840b75
 header engine IO/ArtifactIdentity.h 66c96b929d36b24e
 header engine IO/AviSequence.h 595917f483188e5e
 header engine IO/CodecCapabilities.h daadf4c45a2db525
@@ -3048,6 +3049,11 @@ member engine Algorithms/CosmeticCorrection/CosmeticCorrection.h an::CosmeticCor
 member engine Algorithms/CosmeticCorrection/CosmeticCorrection.h an::CosmeticCorrectionResult#005 std::uint32_t coldWindowSamples = 0u
 member engine Algorithms/CosmeticCorrection/CosmeticCorrection.h an::CosmeticDetectionOptions#000 std::optional<double> coldSigma {}
 member engine Algorithms/CosmeticCorrection/CosmeticCorrection.h an::CosmeticDetectionOptions#001 std::optional<double> hotSigma {}
+member engine Algorithms/CosmeticCorrection/CosmeticCorrection.h an::CosmeticLocalDetectionOptions#000 std::optional<double> coldSigma {}
+member engine Algorithms/CosmeticCorrection/CosmeticCorrection.h an::CosmeticLocalDetectionOptions#001 std::optional<double> hotSigma {}
+member engine Algorithms/CosmeticCorrection/CosmeticCorrection.h an::CosmeticLocalDetectionOptions#002 std::uint32_t radius = 1u
+member engine Algorithms/CosmeticCorrection/CosmeticCorrection.h an::CosmeticLocalDetectionOptions#003 CosmeticSiteSpacing spacing = CosmeticSiteSpacing::EveryPixel
+member engine Algorithms/CosmeticCorrection/CosmeticCorrection.h an::CosmeticLocalDetectionOptions#004 std::optional<double> isolationShare = 0.25
 member engine Algorithms/CosmeticCorrection/CosmeticCorrection.h an::CosmeticScanResult#000 KernelRunResult run {}
 member engine Algorithms/CosmeticCorrection/CosmeticCorrection.h an::CosmeticScanResult#001 std::uint32_t channelCount = 0u
 member engine Algorithms/CosmeticCorrection/CosmeticCorrection.h an::CosmeticScanResult#002 std::uint64_t coldCount = 0u
@@ -7061,6 +7067,7 @@ type engine Algorithms/CosmeticCorrection/CosmeticCorrection.h an::CosmeticChann
 type engine Algorithms/CosmeticCorrection/CosmeticCorrection.h an::CosmeticCorrectionRequest struct CosmeticCorrectionRequest
 type engine Algorithms/CosmeticCorrection/CosmeticCorrection.h an::CosmeticCorrectionResult struct CosmeticCorrectionResult
 type engine Algorithms/CosmeticCorrection/CosmeticCorrection.h an::CosmeticDetectionOptions struct CosmeticDetectionOptions
+type engine Algorithms/CosmeticCorrection/CosmeticCorrection.h an::CosmeticLocalDetectionOptions struct CosmeticLocalDetectionOptions
 type engine Algorithms/CosmeticCorrection/CosmeticCorrection.h an::CosmeticScanResult struct CosmeticScanResult
 type engine Algorithms/Deconvolution/Deconvolution.h an::DeconvolutionCommon struct DeconvolutionCommon
 type engine Algorithms/Deconvolution/Deconvolution.h an::DeconvolutionResult struct DeconvolutionResult
