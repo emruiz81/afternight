@@ -1220,6 +1220,43 @@ TEST_F(CombinationsProcessCase, ImageCompareDifferenceShowsTheAbsoluteDifference
     dropView(context(), first);
 }
 
+// The summary gives the largest difference as the images hold it: of full scale for a pair stated as fractions of full
+// scale, and as a bare number for a pair of physical numbers - a floating master read from a file is one.
+TEST_F(CombinationsProcessCase, ImageCompareSaysTheLargestDifferenceInTheImagesOwnNumbers)
+{
+    for (const an::NumericDomain domain : {an::NumericDomain::NormalizedLinear, an::NumericDomain::PhysicalScaled})
+    {
+        const bool normalized = domain == an::NumericDomain::NormalizedLinear;
+        SCOPED_TRACE(normalized ? "fractions of full scale" : "physical numbers");
+        std::optional<an::consumer::ImageAsset> pattern =
+            an::tests::viewer::makeAsset<float>(session(), kPairWidth, kPairHeight, Channels::Rgb, patternAt, domain);
+        std::optional<an::consumer::ImageAsset> moved = an::tests::viewer::makeAsset<float>(
+            session(), kPairWidth, kPairHeight, Channels::Rgb, shiftedPatternAt, domain);
+        ASSERT_TRUE(pattern.has_value() && moved.has_value());
+        ViewHandle first = assetView(std::move(*pattern), "first");
+        ViewHandle shifted = assetView(std::move(*moved), "shifted");
+        ASSERT_TRUE(first != nullptr && shifted != nullptr);
+        context().addViewControl(first.get());
+        context().addViewControl(shifted.get());
+        OwnComparison opened = openOwnComparison(*first, "shifted");
+        ASSERT_NE(opened.compare, nullptr);
+        ASSERT_TRUE(opened.compare->differenceMeasurement().has_value());
+        const QString summary = labelText(*opened.window, "differenceSummary");
+        if (normalized)
+        {
+            EXPECT_TRUE(summary.endsWith(QStringLiteral(" of full scale."))) << summary.toStdString();
+        }
+        else
+        {
+            EXPECT_FALSE(summary.contains(QStringLiteral("unit"))) << summary.toStdString();
+            EXPECT_FALSE(summary.contains(QStringLiteral("full scale"))) << summary.toStdString();
+        }
+        opened.window.reset();
+        dropView(context(), shifted);
+        dropView(context(), first);
+    }
+}
+
 // The blink turns the canvas from one image to the other at its interval, showing the two documents as they are: the
 // second image is the second view's own, and the first stays the preview's own.
 TEST_F(CombinationsProcessCase, ImageCompareBlinkAlternatesTheTwoImagesWithoutCopyingEither)

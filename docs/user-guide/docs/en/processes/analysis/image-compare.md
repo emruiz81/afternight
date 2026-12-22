@@ -86,9 +86,8 @@ caption: >-
    shows. ++space++ shows Image 1 again.
 6. **Blink the two.** Press **Blink (the two images in turn, at Blink Interval)**. The canvas shows Image 1 and Image
    2 in turn, each for **Blink Interval**. A star that jumps is a registration error.
-7. **Read the figures.** The **Difference** box gives each channel's **Mean**, **RMS** and **Max**, for a usual image
-   in [fractions of full scale](../../reference/glossary.md#fraction-of-full-scale). "The two images are identical"
-   means that no sample differs.
+7. **Read the figures.** The **Difference** box gives each channel's **Mean**, **RMS** and **Max**, in the numbers the
+   images hold: between 0 and 1 for a stacked [master](../../reference/glossary.md#master). "The two images are identical" means that no sample differs.
 8. **Look at 100 %.** Choose **Zoom 100%** and hold the left button over a side of a split: the lens magnifies the
    image of that side.
 9. **Close.** Choose **Close** in the column's footer, or press ++esc++. Both images, their histories and their files
@@ -234,13 +233,13 @@ controls:
   - name: Summary
     kind: readout
     default: Choose Image 2 to measure how far apart the two images are.
-    effect: Says what the figures under it find. "The two images are identical" when no sample differs. "The images differ" with the largest difference of any channel, otherwise. "The two images cannot be compared sample by sample" with the reason, when their channels or numeric domains differ.
+    effect: Says what the figures under it find. "The two images are identical" when no sample differs. "The images differ" with the largest difference of any channel, otherwise, followed by "of full scale" or "in the sensor's codes" when the images state either. "The two images cannot be compared sample by sample" with the reason, when their channels or numeric domains differ.
     enabled: Reads "Measuring the difference..." while it is measured, and the figures under it are dimmed.
   - name: Mean, RMS and Max
     kind: readout
     default: ""
     effect: Give, for each channel, R, G and B or K for a grayscale image, the mean of the absolute differences, their root mean square and the largest of them.
-    range: In the images' numeric domain, the same for both images. For a usual image a fraction of full scale from 0 to 1. For a raw frame, the sensor's codes. A sample either image holds no number for takes no part.
+    range: In the numbers the two images hold, read in their common numeric domain. An image stated in fractions of full scale gives fractions from 0 to 1, and a raw frame the sensor's codes. A floating-point master read from a file states physical numbers with no unit, most often between 0 and 1, and its figures are those numbers. A sample either image holds no number for takes no part.
     tradeoff: The **RMS** weighs a few large differences more than the **Mean** does. A star that moved gives a large **Max** and a small **Mean**.
     scope: The two whole images, measured in the background whenever **Image 2** is chosen and again when either image changes, whatever the mode, the gain, the display or **Preview area**.
 ```
@@ -301,7 +300,7 @@ controls:
 
 ### Worked example
 
-Image 1 is the Carina [master](../../reference/glossary.md#master) after Histogram Transformation with **Shadows** and
+Image 1 is the Carina master after Histogram Transformation with **Shadows** and
 **Midtones** at 0.02, and Image 2 the same master as it was, linear. With **Horizontal split (side by side with
 draggable divider)** pressed and **Display Mode** at **Linear**, the left half shows the nebula and the right half is
 nearly black. The upper histogram peaks near 0.28, where the [stretch](../../reference/glossary.md#stretch) put the

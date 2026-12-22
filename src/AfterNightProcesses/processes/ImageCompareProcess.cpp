@@ -121,7 +121,8 @@ void nameCompare(an::ui::ProcessPageLayout& page, an::ui::processes::ImageCompar
             : QCoreApplication::translate("ImageCompareProcess", "Show the other image (Space)"));
 }
 
-/// What a difference's numbers are, said after the largest.
+/// What a difference's numbers are, said after the largest: nothing for physical numbers, which state no unit the
+/// window could name - a floating master read from a file is such an image, its numbers most often fractions of one.
 [[nodiscard]] QString unitOf(an::NumericDomain domain)
 {
     switch (domain)
@@ -134,7 +135,7 @@ void nameCompare(an::ui::ProcessPageLayout& page, an::ui::processes::ImageCompar
     case an::NumericDomain::PhysicalScaled:
         break;
     }
-    return QStringLiteral(" in the images' units");
+    return {};
 }
 
 } // namespace
