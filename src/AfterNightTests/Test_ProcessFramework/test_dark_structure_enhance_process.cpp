@@ -18,7 +18,10 @@
 #include <QComboBox>
 #include <QDialogButtonBox>
 #include <QHBoxLayout>
+#include <QSpinBox>
 #include <QWidget>
+
+#include <AfterNightEngine/Algorithms/Detail/DarkStructureEnhance.h>
 
 #include <gtest/gtest.h>
 
@@ -74,9 +77,9 @@ double bandMean(const an::ui::ImageDocument& document)
     return settle(window) && window.runTelemetry().previewsFailed == 0u;
 }
 
-// The dialog opens at the defaults and ranges of the script it follows - eight of the seven to ten layers the engine's
-// starlet can remove, the B3 spline, an amount of 0.4 standing for a midtones balance of 0.7, one iteration - with
-// the processed image previewed and no mask image asked for.
+// The dialog opens at the defaults and ranges of the script it follows - eight of the layers the engine's starlet can
+// remove, from the fewest to the most it states, the B3 spline, an amount of 0.4 standing for a midtones balance of
+// 0.7, one iteration - with the processed image previewed and no mask image asked for.
 TEST(DarkStructureEnhanceProgrammaticUiTest, DefaultsMatchPixInsightScriptContract)
 {
     QWidget host;
@@ -100,11 +103,11 @@ TEST(DarkStructureEnhanceProgrammaticUiTest, DefaultsMatchPixInsightScriptContra
 
     EXPECT_EQ(host.windowTitle(), QStringLiteral("DarkStructureEnhance"));
 
-    EXPECT_EQ(ui.layersValue->minimum(), 7);
-    EXPECT_EQ(ui.layersValue->maximum(), 10);
+    EXPECT_EQ(ui.layersValue->minimum(), static_cast<int>(an::kMinDarkStructureRemovedLayers));
+    EXPECT_EQ(ui.layersValue->maximum(), static_cast<int>(an::kMaxDarkStructureRemovedLayers));
     EXPECT_EQ(ui.layersValue->value(), 8);
-    EXPECT_EQ(ui.layersSlider->minimum(), 7);
-    EXPECT_EQ(ui.layersSlider->maximum(), 10);
+    EXPECT_EQ(ui.layersSlider->minimum(), static_cast<int>(an::kMinDarkStructureRemovedLayers));
+    EXPECT_EQ(ui.layersSlider->maximum(), static_cast<int>(an::kMaxDarkStructureRemovedLayers));
     EXPECT_EQ(ui.layersSlider->value(), 8);
 
     EXPECT_EQ(ui.scalingFunctionComboBox->count(), 2);
@@ -153,6 +156,31 @@ TEST(DarkStructureEnhancePreviewMaskTest, TheMaskPreviewIsTheMaskOfTheSelectedCh
 
     ASSERT_TRUE(std::isfinite(red) && std::isfinite(green));
     EXPECT_GT(red, green + 0.05) << "the red channel's mask does not mark its band above the green channel's";
+}
+
+// The most layers the dialog offers is the most the engine removes, and a preview runs at it: the mask still marks the
+// dark band.
+TEST(DarkStructureEnhancePreviewMaskTest, TheMostLayersTheDialogOffersRun)
+{
+    const std::unique_ptr<ContextView> target = floatView("target", kSide, kSide, Channels::Rgb, redOnlyDarkBand);
+    ASSERT_TRUE(target != nullptr && *target);
+    WindowHandle<DarkStructureEnhanceProcess> window = openOver<DarkStructureEnhanceProcess>(**target);
+    chooseText(*window, "channelSelector", QStringLiteral("Red"));
+    auto* layers = widgetNamed<QSpinBox>(*window, "layersValue");
+    auto* mode = widgetNamed<QComboBox>(*window, "previewModeComboBox");
+    auto* preview = widgetNamed<QCheckBox>(*window, "preview");
+    ASSERT_TRUE(layers != nullptr && mode != nullptr && preview != nullptr);
+    layers->setValue(layers->maximum());
+    ASSERT_EQ(layers->value(), static_cast<int>(an::kMaxDarkStructureRemovedLayers));
+    mode->setCurrentIndex(1);
+    const std::uint64_t before = window->runTelemetry().previewsCommitted;
+    preview->setChecked(true);
+    ASSERT_TRUE(awaitPreview(*window, before));
+    ASSERT_NE(window->previewView(), nullptr);
+    const double band = bandMean(window->previewView()->document());
+    const double sky = documentSample(window->previewView()->document(), 8u, 8u, 0u);
+    ASSERT_TRUE(std::isfinite(band) && std::isfinite(sky));
+    EXPECT_GT(band, sky + 0.05) << "the mask at the most layers does not mark the band";
 }
 
 // A history step names the channel or colour component a run ran on, and says nothing of the whole image or of a grey

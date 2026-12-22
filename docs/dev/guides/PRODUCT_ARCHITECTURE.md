@@ -1244,11 +1244,20 @@ derives from did - with the edge mirrored, a wide blur answers a frame's border 
 blur of several passes - narrow exact kernels composed over a plane too small for one, or the real-time preview's three
 boxes - runs over the plane padded with its own edge samples by the blur's whole reach (`blurOverPaddedEdge`): each
 pass that repeats the edge of what the pass before wrote spreads a bright edge sample again, which over the padding no
-pass reaches. Composition needs no padding under the mirrored border, whose extension every pass keeps. The high pass,
+pass reaches. Under the mirror that keeps the edge sample - the unsharp mask's border, which the compiled rows do not
+run - a sigma beyond thirty-two runs as one kernel of the whole sigma over the plane mirrored the same way by its reach,
+the padding's own border then left out of what is kept, so a radius of 250 is one wide pass rather than sixty narrow
+ones. The high pass,
 the unsharp mask and the local contrast enhancement declare `PreviewScaling::Decimated`: an interactive frame blurs a
 reduction by the radius reduced with it, which the clamp to full scale makes an approximation of the whole result's
 reduction, and a part at full scale by the dialog's radius; beyond thirty-two it blurs by the boxes, as the Gaussian's
 does, and states their reach (`detailReach`). The settled frame is the Apply's answer.
+The bilateral filter's Sigma Color is a fraction of full scale from 0 to 1 that opens at three times the noise the
+engine measures in the target (`estimateImageNoise`, the estimate NL-Bayes's automatic sigma uses), measured on the
+thread pool when the page opens and when the target changes, with From the image ticked until a value is typed: no
+constant fits every image, since a colour sigma far above an image's differences makes the filter a plain mean that
+blurs every star and one far below them filters nothing. A distance in pixels and a fraction of full scale are not
+one number, so the two sigmas are set apart.
 The median, bilateral, cosmetic-correction and morphological windows declare
 `PreviewScaling::NativeRegion` with the reach their plans state; the other five run every frame over the whole
 image, each for a measurement of the whole image or a size-made grid or tiling. The ranking filters leave a non-finite
@@ -1288,7 +1297,8 @@ pool under its own operation and lands through a guard. The star mask has one de
 `paintShapedStarMask` or `paintEllipticalStarMask`); the multiscale transform's layer arithmetic is PixelMath over the
 engine's layer planes (`process_utils::multiscale::transformInPlace`); background extraction keeps its samples as
 positions and refuses a polynomial its samples do not determine; the background previews compute when their button
-asks. `Test_ProcessesMasks` holds the behavior records through the windows - star masks by what they paint,
+asks. Dark structure enhancement removes from seven to ten large scales, the deepest the starlet's stencil reaches
+(`kMaxDarkStructureRemovedLayers`). `Test_ProcessesMasks` holds the behavior records through the windows - star masks by what they paint,
 background fits by the smooth surface they differ by - and the behavior dimensions of every process.
 
 ### Combinations (`processes/CombinationProcessSupport.h`, `processes/StarProfileStars.h`)

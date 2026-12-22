@@ -6,8 +6,9 @@
 /// across previews and drawn again after an Apply, and the moments it draws; every morphology mode, its circular
 /// elements and the selection mode the engine's footprint rank makes possible; the patch denoiser's cap and its
 /// refusal of a frame too small for its search; the bilateral filter's
-/// derived radius; a colour CLAHE that equalizes the lightness alone, and an equalized result recorded nonlinear where
-/// its body wrote it; and the amount a modulated process's parameters start at.
+/// derived radius, its colour sigma opening at three times the noise measured in the target and what the filter does at
+/// its opening values; a colour CLAHE that equalizes the lightness alone, and an equalized result recorded nonlinear
+/// where its body wrote it; and the amount a modulated process's parameters start at.
 
 #include "Test_ProcessesSpatial/SpatialProcessesTestSupport.h"
 
@@ -28,9 +29,12 @@
 #include <AfterNightEngine/Core/ErrorCode.h>
 #include <AfterNightEngine/IO/ProcessingStateCards.h>
 
+#include <QCheckBox>
 #include <QDialogButtonBox>
+#include <QDoubleSpinBox>
 #include <QPushButton>
 #include <QSpinBox>
+#include <QThreadPool>
 
 #include <gtest/gtest.h>
 
@@ -41,6 +45,7 @@
 #include <functional>
 #include <memory>
 #include <limits>
+#include <random>
 #include <string>
 #include <variant>
 #include <vector>
@@ -199,6 +204,102 @@ const std::vector<std::vector<std::size_t>>& circleRuns()
         setWhole(window, "iterationsValue", iterations);
         setReal(window, "selectionValue", selection);
     };
+}
+
+/// The side of the noisy star field.
+constexpr std::uint32_t kFieldSide = 96u;
+
+/// The level of the noisy star field's sky.
+constexpr double kFieldSky = 0.2;
+
+/// A flat sky with white noise of a deviation, and at its centre a star whose core stands 0.6 above it, a Gaussian of a
+/// deviation of one and a half pixels; row by row.
+[[nodiscard]] std::vector<float> noisyStarField(double deviation)
+{
+    std::mt19937 random(20261222u);
+    std::normal_distribution<double> noise(0.0, deviation);
+    std::vector<float> samples(static_cast<std::size_t>(kFieldSide) * kFieldSide);
+    const double centre = static_cast<double>(kFieldSide / 2u);
+    for (std::uint32_t y = 0u; y < kFieldSide; ++y)
+    {
+        for (std::uint32_t x = 0u; x < kFieldSide; ++x)
+        {
+            const double dx = static_cast<double>(x) - centre;
+            const double dy = static_cast<double>(y) - centre;
+            const double star = 0.6 * std::exp(-(dx * dx + dy * dy) / (2.0 * 1.5 * 1.5));
+            samples[static_cast<std::size_t>(y) * kFieldSide + x] =
+                static_cast<float>(kFieldSky + noise(random) + star);
+        }
+    }
+    return samples;
+}
+
+/// The noisy star field as a grey Float32 document.
+[[nodiscard]] std::optional<an::ui::ImageDocument> fieldDocument(const an::consumer::EngineSession& session,
+                                                                 const std::vector<float>& field)
+{
+    return greyDocument(session, kFieldSide, kFieldSide, [&field](std::uint32_t x, std::uint32_t y) {
+        return field[static_cast<std::size_t>(y) * kFieldSide + x];
+    });
+}
+
+/// The background noise the engine measures in a document, in its own units.
+[[nodiscard]] std::optional<double> measuredNoise(const an::consumer::EngineSession& session,
+                                                  const an::ui::ImageDocument& document)
+{
+    an::Result<an::consumer::AssetReadLease> lease = document.read();
+    std::optional<an::consumer::OperationScope> operation = an::tests::viewer::admitted(session);
+    if (!lease.hasValue() || !operation.has_value())
+    {
+        ADD_FAILURE() << "the document cannot be read";
+        return std::nullopt;
+    }
+    std::optional<double> noise;
+    std::visit(
+        [&](const auto& image) {
+            const std::optional<an::ImageDescriptor> described = image.descriptor();
+            const auto view = image.view();
+            ASSERT_TRUE(described.has_value() && view.has_value());
+            const an::Result<double> measured =
+                an::estimateImageNoise(operation->execution(), described->sampleType(), view->data(), view->layout());
+            ASSERT_TRUE(measured.hasValue()) << measured.status().message();
+            noise = *measured;
+        },
+        lease->image());
+    return noise;
+}
+
+/// Turns the event loop until what a window measures as it opens has landed: no worker runs, and what the workers
+/// queued to the GUI thread has been delivered.
+[[nodiscard]] bool settleOpening()
+{
+    if (!pumpUntilSettled([]() { return QThreadPool::globalInstance()->activeThreadCount() == 0; }))
+    {
+        return false;
+    }
+    pumpQuietly();
+    return QThreadPool::globalInstance()->activeThreadCount() == 0;
+}
+
+/// The population deviation of a square of a grey image's samples, given by their reader.
+[[nodiscard]] double squareDeviation(const std::function<double(std::uint32_t, std::uint32_t)>& sample,
+                                     std::uint32_t first, std::uint32_t end)
+{
+    double sum = 0.0;
+    double squares = 0.0;
+    double count = 0.0;
+    for (std::uint32_t y = first; y < end; ++y)
+    {
+        for (std::uint32_t x = first; x < end; ++x)
+        {
+            const double value = sample(x, y);
+            sum += value;
+            squares += value * value;
+            count += 1.0;
+        }
+    }
+    const double mean = sum / count;
+    return std::sqrt((std::max)(0.0, squares / count - mean * mean));
 }
 
 } // namespace
@@ -470,6 +571,79 @@ TEST(BilateralFilterTest, ADerivedRadiusIsHeldToTheWidestTheEngineFilters)
         });
     ASSERT_TRUE(filtered.has_value());
     EXPECT_FALSE(identicalSamples(*source, *filtered));
+}
+
+// Sigma Color opens at three times the noise the engine measures in the target, a fraction of full scale from 0 to 1
+// with four decimals, with From the image ticked. A typed value is the person's and unticks it; ticking it again
+// brings the measured value back.
+TEST(BilateralFilterTest, TheColourSigmaOpensAtThreeTimesTheNoiseMeasuredInTheTarget)
+{
+    std::unique_ptr<ProcessTestContext> context = openProcessContext();
+    ASSERT_NE(context, nullptr);
+    const InstalledContext installed(*context);
+    const std::vector<float> field = noisyStarField(0.004);
+    std::optional<an::ui::ImageDocument> document = fieldDocument(context->engineSession(), field);
+    ASSERT_TRUE(document.has_value());
+    const std::optional<double> noise = measuredNoise(context->engineSession(), *document);
+    ASSERT_TRUE(noise.has_value());
+    ASSERT_GT(*noise, 0.002);
+    ASSERT_LT(*noise, 0.006);
+    const double expected = 3.0 * *noise;
+
+    const TargetView target(*context, "field", std::move(*document));
+    SpatialHandle<BilateralFilterProcess> process = openSpatial<BilateralFilterProcess>(target.view());
+    setChecked(*process, "preview", false);
+    ASSERT_TRUE(settleOpening());
+    auto* sigma = widgetNamed<QDoubleSpinBox>(*process, "sigmaColorValue");
+    ASSERT_NE(sigma, nullptr);
+    EXPECT_EQ(sigma->minimum(), 0.0);
+    EXPECT_EQ(sigma->maximum(), 1.0);
+    EXPECT_EQ(sigma->decimals(), 4);
+    EXPECT_NEAR(sigma->value(), expected, 0.5e-4 + 1e-12);
+    auto* fromImage = widgetNamed<QCheckBox>(*process, "sigmaColorFromImage");
+    ASSERT_NE(fromImage, nullptr);
+    EXPECT_TRUE(fromImage->isChecked());
+
+    sigma->setValue(0.05);
+    EXPECT_FALSE(fromImage->isChecked()) << "a typed value is the person's";
+    EXPECT_DOUBLE_EQ(sigma->value(), 0.05);
+    fromImage->setChecked(true);
+    EXPECT_NEAR(sigma->value(), expected, 0.5e-4 + 1e-12);
+}
+
+// At its opening values the filter smooths the grain of a flat patch and keeps the core of a star. A plain mean over
+// the disc, which a colour sigma far above the image's differences makes of it, flattens the star to two thirds of its
+// height.
+TEST(BilateralFilterTest, AtItsOpeningValuesTheFilterSmoothsTheGrainAndKeepsAStarsCore)
+{
+    std::unique_ptr<ProcessTestContext> context = openProcessContext();
+    ASSERT_NE(context, nullptr);
+    const InstalledContext installed(*context);
+    const std::vector<float> field = noisyStarField(0.004);
+    std::optional<an::ui::ImageDocument> document = fieldDocument(context->engineSession(), field);
+    ASSERT_TRUE(document.has_value());
+    const TargetView target(*context, "field", std::move(*document));
+    SpatialHandle<BilateralFilterProcess> process = openSpatial<BilateralFilterProcess>(target.view());
+    setChecked(*process, "preview", false);
+    ASSERT_TRUE(settleOpening());
+    process->applyProcess();
+    ASSERT_TRUE(settleRun(*process, target.view()));
+    ASSERT_EQ(process->runTelemetry().runsCommitted, 1u)
+        << context->errorTexts.join(QStringLiteral("; ")).toStdString();
+    const std::optional<fixtures::FixtureSamples> filtered = documentSamples(target.view().document());
+    ASSERT_TRUE(filtered.has_value());
+
+    const double before = squareDeviation(
+        [&field](std::uint32_t x, std::uint32_t y) {
+            return static_cast<double>(field[static_cast<std::size_t>(y) * kFieldSide + x]);
+        },
+        4u, 36u);
+    const double after =
+        squareDeviation([&filtered](std::uint32_t x, std::uint32_t y) { return filtered->value(x, y, 0u); }, 4u, 36u);
+    EXPECT_LT(after, 0.6 * before) << "the grain of the flat patch";
+    const std::uint32_t centre = kFieldSide / 2u;
+    const double core = static_cast<double>(field[static_cast<std::size_t>(centre) * kFieldSide + centre]) - kFieldSky;
+    EXPECT_GT(filtered->value(centre, centre, 0u) - kFieldSky, 0.9 * core) << "the star's core";
 }
 
 // The ranking filters read a floating plane's non-finite samples as meaning nothing, and an integer plane under its own

@@ -31,6 +31,7 @@
 #include <AfterNightEngine/Core/ImageLayout.h>
 
 #include <QCheckBox>
+#include <QDoubleSpinBox>
 #include <QString>
 
 #include <gtest/gtest.h>
@@ -610,13 +611,112 @@ TEST(DetailFilterTest, ASettledHighPassFrameIsTheApplysAnswer)
                                        true);
 }
 
-// One kernel reaches every radius the unsharp mask's dialog offers, so its interactive frame over the part shown is the
+// One kernel reaches a radius of four pixels, so the unsharp mask's interactive frame over the part shown is the
 // Apply's answer there too.
 TEST(DetailFilterTest, ASettledUnsharpMaskFrameIsTheApplysAnswer)
 {
     expectTheSettledFramesAreTheApplys([](ImageViewControl& view) { return openProbed<UnsharpMaskProcess>(view); },
                                        [](QWidget& window) { setReal(window, "amountValue", 2.0); },
                                        [](QWidget& window) { setReal(window, "radiusValue", 4.0); }, false);
+}
+
+// A radius wider than one kernel of the stencil family blurs as one Gaussian over the image mirrored with its edge
+// sample, the mirror repeating as often as a frame narrower than the blur needs, which the engine's wide exact kernel
+// runs over a padding: the Apply is the source plus the amount times its difference from that blur, held to full scale.
+TEST(DetailFilterTest, AWideUnsharpMaskBlursAsOneGaussianOverTheMirroredImage)
+{
+    std::unique_ptr<ProcessTestContext> context = openProcessContext();
+    ASSERT_NE(context, nullptr);
+    const InstalledContext installed(*context);
+    const an::consumer::EngineSession& session = context->engineSession();
+    constexpr std::uint32_t width = 64u;
+    constexpr std::uint32_t height = 48u;
+    std::optional<an::ui::ImageDocument> document = an::tests::viewer::makeDocument<float>(
+        session, width, height, an::tests::viewer::Channels::Grey,
+        [](std::uint32_t x, std::uint32_t y, std::uint32_t) { return sceneSample(x * 7u, y * 7u); });
+    ASSERT_TRUE(document.has_value());
+    const TargetView target(*context, "scene", std::move(*document));
+    const std::optional<fixtures::FixtureSamples> source = documentSamples(target.view().document());
+    ASSERT_TRUE(source.has_value());
+
+    constexpr double sigma = 40.0;
+    constexpr double amount = 0.8;
+    const ProbedWindow window = openProbed<UnsharpMaskProcess>(target.view());
+    setReal(*window.window, "radiusValue", sigma);
+    setReal(*window.window, "amountValue", amount);
+    const std::optional<fixtures::FixtureSamples> applied =
+        bodyOver(window, session, target.view().document(), applyRun());
+    ASSERT_TRUE(applied.has_value());
+
+    // The Gaussian of the sigma to four deviations, each axis in turn, over the mirror that keeps the edge sample.
+    const auto radius = static_cast<std::int64_t>(std::ceil(4.0 * sigma));
+    std::vector<double> weights;
+    double total = 0.0;
+    for (std::int64_t offset = -radius; offset <= radius; ++offset)
+    {
+        weights.push_back(std::exp(-static_cast<double>(offset * offset) / (2.0 * sigma * sigma)));
+        total += weights.back();
+    }
+    const auto mirrored = [](std::int64_t position, std::int64_t count) {
+        const std::int64_t period = 2 * count;
+        const std::int64_t folded = ((position % period) + period) % period;
+        return folded < count ? folded : period - 1 - folded;
+    };
+    const auto w = static_cast<std::int64_t>(width);
+    const auto h = static_cast<std::int64_t>(height);
+    std::vector<double> rows(static_cast<std::size_t>(width) * height, 0.0);
+    for (std::int64_t y = 0; y < h; ++y)
+    {
+        for (std::int64_t x = 0; x < w; ++x)
+        {
+            double sum = 0.0;
+            for (std::int64_t offset = -radius; offset <= radius; ++offset)
+            {
+                sum += weights[static_cast<std::size_t>(offset + radius)] *
+                       source->value(static_cast<std::uint32_t>(mirrored(x + offset, w)), static_cast<std::uint32_t>(y),
+                                     0u);
+            }
+            rows[static_cast<std::size_t>(y * w + x)] = sum / total;
+        }
+    }
+    double largest = 0.0;
+    for (std::int64_t y = 0; y < h; ++y)
+    {
+        for (std::int64_t x = 0; x < w; ++x)
+        {
+            double blur = 0.0;
+            for (std::int64_t offset = -radius; offset <= radius; ++offset)
+            {
+                blur += weights[static_cast<std::size_t>(offset + radius)] *
+                        rows[static_cast<std::size_t>(mirrored(y + offset, h) * w + x)];
+            }
+            blur /= total;
+            const double sample = source->value(static_cast<std::uint32_t>(x), static_cast<std::uint32_t>(y), 0u);
+            const double expected = std::clamp(sample + amount * (sample - blur), 0.0, 1.0);
+            largest =
+                (std::max)(largest,
+                           std::abs(applied->value(static_cast<std::uint32_t>(x), static_cast<std::uint32_t>(y), 0u) -
+                                    expected));
+        }
+    }
+    EXPECT_LT(largest, 2.0e-5);
+}
+
+// The unsharp mask's radius reaches 250 pixels, as Gaussian Blur's wide radii do: the dialog holds it, the Apply blurs
+// by the engine's exact Gaussian however wide, and the preview shows a change to it by an interactive frame of the
+// real-time preview's boxes and then by a settled frame that is the Apply's answer.
+TEST(DetailFilterTest, ARadiusOfTwoHundredAndFiftyAppliesAndPreviews)
+{
+    expectTheSettledFramesAreTheApplys([](ImageViewControl& view) { return openProbed<UnsharpMaskProcess>(view); },
+                                       [](QWidget& window) { setReal(window, "amountValue", 0.5); },
+                                       [](QWidget& window) {
+                                           setReal(window, "radiusValue", 250.0);
+                                           auto* radius = widgetNamed<QDoubleSpinBox>(window, "radiusValue");
+                                           ASSERT_NE(radius, nullptr);
+                                           EXPECT_EQ(radius->maximum(), 250.0);
+                                           EXPECT_EQ(radius->value(), 250.0);
+                                       },
+                                       true);
 }
 
 // Local contrast is the engine's asymmetric unsharp mask: the source plus the weight times its difference from a

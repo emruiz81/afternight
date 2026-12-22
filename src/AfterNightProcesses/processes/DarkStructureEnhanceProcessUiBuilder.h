@@ -3,6 +3,8 @@
 
 #pragma once
 
+#include <AfterNightEngine/Algorithms/Detail/DarkStructureEnhance.h>
+
 #include <QtCore/QVariant>
 #include <QtWidgets/QAbstractButton>
 #include <QtWidgets/QApplication>
@@ -104,16 +106,16 @@ public:
 
         layersValue = new QSpinBox(horizontalLayoutWidget);
         layersValue->setObjectName("layersValue");
-        layersValue->setMinimum(7);
-        // Removing more layers needs a starlet deeper than the engine's: eleven asks for taps 1,024 pixels apart.
-        layersValue->setMaximum(10);
+        // As many layers as the engine's starlet removes: an eleventh would ask for taps 1,024 pixels apart.
+        layersValue->setMinimum(static_cast<int>(an::kMinDarkStructureRemovedLayers));
+        layersValue->setMaximum(static_cast<int>(an::kMaxDarkStructureRemovedLayers));
         layersValue->setValue(8);
         parameterGrid->addWidget(layersValue, 0, 1, 1, 1);
 
         layersSlider = new QSlider(horizontalLayoutWidget);
         layersSlider->setObjectName("layersSlider");
-        layersSlider->setMinimum(7);
-        layersSlider->setMaximum(10);
+        layersSlider->setMinimum(static_cast<int>(an::kMinDarkStructureRemovedLayers));
+        layersSlider->setMaximum(static_cast<int>(an::kMaxDarkStructureRemovedLayers));
         layersSlider->setValue(8);
         layersSlider->setOrientation(Qt::Horizontal);
         parameterGrid->addWidget(layersSlider, 0, 2, 1, 1);

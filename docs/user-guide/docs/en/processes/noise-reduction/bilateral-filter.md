@@ -32,8 +32,9 @@ derived: false
 
 Bilateral Filter replaces each pixel with a weighted mean of the pixels in a small disc around it. A neighbour's
 weight falls with its distance, as **Sigma Space** sets, and with how far its value lies from the centre's, as
-**Sigma Color** sets. Grain, which differs little from its neighbours, is averaged away. A star or the edge of a dust
-lane, which differs a lot, keeps its own value. AfterNight's engine computes the filter in one pass.
+**Sigma Color** sets. **Sigma Color** opens at three times the noise measured in the image. Grain, which differs
+little from its neighbours, is averaged away. A star or the edge of a dust lane, which differs a lot, keeps its own
+value. AfterNight's engine computes the filter in one pass.
 
 **Apply** replaces the image or [sequence](../../reference/glossary.md#sequence) with the filtered one, keeps its size
 and [pixel type](../../reference/glossary.md#pixel-type), and adds one step to its
@@ -55,8 +56,8 @@ caption: >-
 ## Before you start
 
 - Filter the linear [master](../../reference/glossary.md#master), after calibration, stacking, gradient removal and
-  color calibration. **Sigma Color** is set from the noise of the image, and a
-  [stretch](../../reference/glossary.md#stretch) changes that noise.
+  color calibration. **Sigma Color** starts from the noise of the image, which a
+  [stretch](../../reference/glossary.md#stretch) changes.
 - Remove [hot pixels](../../reference/glossary.md#hot-pixel) first, in calibration or with Cosmetic Correction. A hot
   pixel differs from all its neighbours, so the filter keeps it as it keeps a star.
 - **Apply** replaces the image. Duplicate it first, or use its history, which keeps the step before.
@@ -77,9 +78,10 @@ caption: >-
    **CIE L* (Lightness)** to smooth the brightness and leave the colors as they are.
 3. **Place the area.** Move the frame over smooth background, faint nebula, a few stars and the edge of a dust lane,
    and zoom the canvas to 100 %.
-4. **Lower Sigma Color.** Type a few times the grain of the background, or 0.01, the smallest value the box takes, on
-   a [linear image](../../reference/glossary.md#linear-image), whose grain is often below it. The grain fades while the
-   stars and the edges keep their values.
+4. **Check Sigma Color.** It opens at three times the noise measured in the target, with **From the image** ticked,
+   on a [linear image](../../reference/glossary.md#linear-image) as on a stretched one. The grain fades while the stars
+   and the edges keep their values. Type a lower value to keep more faint texture, or a higher one to smooth more:
+   typing unticks **From the image**, and ticking it again brings the measured value back.
 5. **Set the reach.** Keep **Diameter** at 5 for grain of a pixel or two, and raise it to 7 or 9 for coarser blotches.
    Leave **Sigma Space** high, so that every pixel of the disc counts alike.
 6. **Set the strength.** Lower **Amount** to bring back part of the original when the result looks flat or waxy.
@@ -112,28 +114,29 @@ controls:
     widget: {min: 0, max: 200, step: 0.5, decimals: 2}
     effect: Sets how fast a neighbour's weight falls with its distance, in pixels. Higher lets the far pixels of the disc count as much as the near ones. Lower favours the nearest. At 0 the image is left as it is.
     range: A value much larger than the disc's radius gives every pixel of the disc almost the same weight. At the default, the farthest pixel of a disc of radius 2 keeps 0.998 of it. With **Diameter** below 1 it also sets the disc, whose radius reaches its limit of 32 at 21, so the default, which would ask for 45, gets 32. The slider moves the value in 1,000 equal steps of 0.2.
-    enabled: Disabled while Apply runs. With **Link Sigma controls** ticked, a change sets **Sigma Color** to the same number.
+    enabled: Disabled while Apply runs.
     tradeoff: With **Diameter** below 1, a large value makes a wide disc and a slow preview. Above 21 it changes only the weights inside that disc.
     scope: The preview and Apply, on what **Channel** selects, before **Amount** and the mask.
     persistence: Until the task closes. **Reset** and a finished Apply return it to its default.
   - name: Sigma Color
     kind: spinbox
-    default: "30.00"
-    widget: {min: 0, max: 200, step: 0.5, decimals: 2}
-    effect: Sets how fast a neighbour's weight falls with its difference in value from the centre, as a fraction of full scale. Lower keeps more edges. A neighbour that differs by three times **Sigma Color** keeps about 1 % of its weight. Higher lets different values mix, and blurs stars and edges. At 0 the image is left as it is.
-    range: The box keeps two decimals, so its smallest value above 0 is 0.01. On an integer image the value is restated in the image's own codes, so 0.01 of a 16-bit image is 655.35 codes. The slider moves the value in 1,000 equal steps of 0.2.
-    enabled: Disabled while Apply runs. With **Link Sigma controls** ticked, a change sets **Sigma Space** to the same number.
-    tradeoff: The default is thirty times full scale. Even a jump from black to white then keeps 0.9994 of its weight, and the disc is averaged as a plain mean that blurs every edge. Too low a value leaves the grain, or smooths some of it and keeps the rest as flat patches with steps between them. The grain of a linear master is often well below 0.01, so even 0.01 also smooths faint texture. Lower **Amount** to keep some of it.
+    default: Three times the noise measured in the target
+    widget: {min: 0, max: 1, step: 0.001, decimals: 4}
+    effect: Sets how fast a neighbour's weight falls with its difference in value from the centre, as a fraction of full scale. A neighbour that differs by **Sigma Color** keeps 0.61 of its weight, and one that differs by three times it about 1 %. Lower keeps more edges and more grain. Higher lets different values mix, and blurs stars and edges. At 0 the image is left as it is.
+    range: From 0 to 1 with four decimals. The slider moves the value in 1,000 equal steps of 0.001. On an integer image the value is restated in the image's own codes, so 0.01 of a 16-bit image is 655.35 codes.
+    enabled: Disabled while Apply runs. A typed value or a move of the slider unticks **From the image**.
+    tradeoff: At three times the noise, two samples of a flat area, which differ by about 1.4 times the noise, keep most of their weight and are averaged, while a star or an edge standing several times the noise above its surroundings keeps its value. Too low a value leaves the grain, or smooths some of it and keeps the rest as flat patches with steps between them. Too high a value spreads stars and edges over the disc. Lower **Amount** to keep some texture.
     scope: The preview and Apply, before **Amount** and the mask. Each channel or component is judged by its own differences.
-    persistence: Until the task closes. **Reset** and a finished Apply return it to its default.
-  - name: Link Sigma controls
+    persistence: Until the task closes. **Reset** and a finished Apply return it to the measured value.
+  - name: From the image
     kind: check
-    default: "Off"
-    effect: Ticking it sets **Sigma Color** to the value of **Sigma Space**. While it is ticked, changing either sigma changes the other to the same number.
+    default: "On"
+    effect: Ticked, **Sigma Color** is three times the noise measured in the target, as a fraction of full scale. Typing a value or moving the slider of **Sigma Color** unticks it, and ticking it again brings the measured value back.
+    range: The noise is the median over rows of the deviation of each row's differences from one sample to the next, divided by the square root of two, with the channels averaged. It is measured while the task opens and when **Target Image** changes, and **Sigma Color** keeps its value until the measurement lands. An image narrower than three pixels is not measured.
     enabled: Disabled while Apply runs.
-    tradeoff: The two sigmas are on different scales, pixels and fractions of full scale. A **Sigma Space** of a few pixels is a **Sigma Color** that blurs every edge. A **Sigma Color** of 0.01 to 0.05, useful on a linear image, leaves the neighbours one pixel away no weight, and the image stays as it was.
-    scope: The two sigmas of the preview and Apply.
-    persistence: Until the task closes. **Reset** and a finished Apply untick it. The history does not record it.
+    tradeoff: The measurement reads the whole image once. It is taken from the image as it is when the task opens or the target changes, not again after an Apply has smoothed it.
+    scope: "**Sigma Color**."
+    persistence: Until the task closes. **Reset** and a finished Apply tick it. The history adds `(from the image)` after **Sigma Color** while it is ticked.
   - name: Amount
     kind: spinbox
     default: "1.00"
@@ -173,7 +176,7 @@ controls:
   - name: Reset
     kind: button
     default: ""
-    effect: Returns **Diameter**, **Sigma Space**, **Sigma Color** and **Amount** to their defaults and unticks **Link Sigma controls**, and one preview of them follows. It leaves **Channel** as it is.
+    effect: Returns **Diameter**, **Sigma Space** and **Amount** to their defaults, ticks **From the image** and sets **Sigma Color** to the measured value, and one preview of them follows. It leaves **Channel** as it is.
     enabled: Disabled while Apply runs.
   - name: Apply
     kind: button
@@ -181,7 +184,7 @@ controls:
     effect: Filters the whole image, or every frame of the sequence, with the values and **Channel** as they are when you press it, and then returns the values to their defaults.
     enabled: From the moment the task opens, at any values, a sigma of 0 included.
     tradeoff: The column shows the run of a single image too, and **Cancel**, in Apply's place meanwhile, is noticed between two rows. The filter takes a single-precision copy of one channel, bordered by the disc's radius and used for each channel in turn, beside the second copy every run needs. It works on the threads the run is granted.
-    persistence: "The history step is **Bilateral Filter** and reads, for example, `Diameter: 5.00, Sigma Space: 30, Sigma Color: 0.01, Amount: 1.00 in channel: RGB`. For a grayscale image it ends after the amount. **Link Sigma controls** and the mask are not recorded. The header cards, the plate solution and the recorded processing state are kept."
+    persistence: "The history step is **Bilateral Filter** and reads, for example, `Diameter: 5.00, Sigma Space: 30, Sigma Color: 0.0026 (from the image), Amount: 1.00 in channel: RGB`. For a grayscale image it ends after the amount. The mask is not recorded. The header cards, the plate solution and the recorded processing state are kept."
 ```
 
 ## How it works
@@ -209,6 +212,8 @@ and the filtered sample is
 
 \[ F(p) = \frac{\sum_{q \in \Omega_p} w(p,q)\,I(q)}{\sum_{q \in \Omega_p} w(p,q)} \tag{2} \]
 
+With \(n\) the noise measured in the target, **From the image** sets \(\sigma_c = \min(1,\ 3n)\).
+
 With \(d\) the value of **Diameter** cut to a whole number, the disc holds every pixel no farther than \(r\) from the
 centre, where
 
@@ -231,9 +236,11 @@ With \(a\) the value of **Amount**, the result before the mask is
 
 ### Worked example
 
-The image is the linear master. Its channels have their median near 0.028, and their grain from one pixel to the next
-is about 0.0003 in red, 0.001 in green and 0.0007 in blue. **Sigma Color** is 0.01, the smallest value the box takes,
-and the other values keep their defaults. By equation (3), **Diameter** at 5 gives a disc of radius 2, which holds 13
+The image is the linear master. Its channels have their median near 0.028. The engine measures their noise at about
+0.0005 in red, 0.0011 in green and 0.0010 in blue, so **Sigma Color** opens at three times their mean, about 0.0026,
+with **From the image** ticked. For the pair below it is typed at 0.01 instead, which unticks the box and smooths more,
+and the other values keep their defaults. The grain from one pixel to the next is about 0.0003 in red, 0.001 in green
+and 0.0007 in blue. By equation (3), **Diameter** at 5 gives a disc of radius 2, which holds 13
 pixels, and at a **Sigma Space** of 30 the farthest of them keeps 0.998 of its weight.
 
 By equation (1), a green neighbour two grain deviations from the centre keeps 0.98 of its weight. The 13 pixels are
@@ -241,8 +248,7 @@ averaged almost equally, so for grain that changes from one pixel to the next th
 0.0003 in green, 0.0002 in blue and 0.0001 in red. The faint texture of the nebula goes with it: a step of 0.01 keeps
 0.61 of its weight and softens. A step of 0.03 across the edge of a dust lane keeps 0.01 and stays sharp. A star whose
 core stands 0.27 above the background keeps its value, since the background around it gets a weight below
-\(10^{-150}\). At the default **Sigma Color** of 30, every weight of equation (1) is above 0.999, and the star would be
-spread over the disc. With **Amount** at 0.50, a sample of 0.0300 that the filter brings to 0.0280 is written as
+\(10^{-150}\). With **Amount** at 0.50, a sample of 0.0300 that the filter brings to 0.0280 is written as
 0.0290 by equation (4). For the pair, a crop of the middle of the master is filtered with these settings, and the crop
 and its result are then both stretched by Histogram Transformation with **Shadows** and **Midtones** at 0.02 and
 shown in the Linear display mode.
@@ -268,34 +274,26 @@ caption: >-
 
 | Situation | Start | Then adjust |
 | --- | --- | --- |
-| A linear master | **Sigma Color** at 0.01, the smallest value the box takes, the rest at their defaults | **Amount** down when faint texture turns flat, **Sigma Color** up by 0.01 while grain remains. |
-| A stretched image | **Sigma Color** at three to four times the grain of the background after the stretch | Check star halos and faint gradients at 100 %. |
+| A linear master | The opening values, **From the image** ticked | **Amount** down when faint texture turns flat, **Sigma Color** up by 0.001 while grain remains. |
+| A stretched image | The opening values, measured on the stretched image | Check star halos and faint gradients at 100 %. |
 | Coarser blotches | **Diameter** at 7 or 9 | Check small stars, and expect each preview to take longer. |
 | Stars or edges that must not change | A mask over them, or a lower **Amount** | Check the mask's edges at 100 %. |
 
 ## When it goes wrong
 
-!!! warning "The default Sigma Color blurs every edge"
-    At 30, **Sigma Color** is thirty times full scale, and every neighbour in the disc counts almost fully. The filter
-    then acts as a plain mean, and stars and edges blur. Type a few times the grain of the image, or 0.01 on a linear
-    one.
-
-!!! warning "Link Sigma controls ties two different scales"
-    Ticking it copies **Sigma Space**, in pixels, into **Sigma Color**, a fraction of full scale. The default 30 then
-    blurs every edge, and a value useful on a linear image leaves the neighbours no weight. Leave it off.
-
 Stars and edges blur almost as with a plain blur
-:   **Cause.** **Sigma Color** is far above the differences in the image, as it is at its default.
-:   **Fix.** Lower **Sigma Color** to 0.01 on a linear image, or to a few times the grain on a stretched one.
+:   **Cause.** **Sigma Color** is far above the differences in the image, a typed value or one measured on another
+    image.
+:   **Fix.** Tick **From the image**, or lower **Sigma Color** to a few times the grain.
 
 The image does not change
-:   **Cause.** A sigma or **Amount** is 0, or **Link Sigma controls** copied a small **Sigma Color** into **Sigma Space**.
-:   **Fix.** Untick **Link Sigma controls**, set **Sigma Space** back to 30, and keep both sigmas and **Amount** above 0.
+:   **Cause.** A sigma or **Amount** is 0, or the measured noise is 0 on an image without grain.
+:   **Fix.** Keep both sigmas and **Amount** above 0, and type a **Sigma Color** for an image without grain.
 
 Faint stars turn flat, or the background shows smooth patches with steps between them
 :   **Cause.** **Sigma Color** is close to the contrast of the grain and of faint stars, so some of them are smoothed
     and some kept.
-:   **Fix.** Change **Sigma Color** by 0.01 and compare at 100 %, or lower **Amount** or **Diameter**.
+:   **Fix.** Change **Sigma Color** by 0.001 and compare at 100 %, or lower **Amount** or **Diameter**.
 
 Changing **Diameter** from 5 to 5.50, or to 4, changes nothing
 :   **Cause.** **Diameter** is cut to a whole number and halved, so all three give a radius of 2.

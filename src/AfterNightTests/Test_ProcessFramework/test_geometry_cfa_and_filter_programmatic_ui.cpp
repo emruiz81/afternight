@@ -36,7 +36,8 @@ void expectButtonSet(QDialogButtonBox* button_box, std::initializer_list<QDialog
     }
 }
 
-// The Bilateral Filter dialog opens with its sigmas unlinked, the preview on, and Apply, Close and Reset.
+// The Bilateral Filter dialog opens with Sigma Color a fraction of full scale from 0 to 1 with four decimals, taken
+// from the image, the preview on, and Apply, Close and Reset.
 TEST(BilateralFilterProgrammaticUiTest, ConstructorDefaultsMatchContract)
 {
     QWidget host;
@@ -46,10 +47,15 @@ TEST(BilateralFilterProgrammaticUiTest, ConstructorDefaultsMatchContract)
     ASSERT_NE(ui.previewLayout, nullptr);
     ASSERT_NE(ui.preview, nullptr);
     ASSERT_NE(ui.buttonBox, nullptr);
-    ASSERT_NE(ui.linkSigmaControls, nullptr);
+    ASSERT_NE(ui.sigmaColorValue, nullptr);
+    ASSERT_NE(ui.sigmaColorFromImage, nullptr);
 
     EXPECT_EQ(host.windowTitle(), QStringLiteral("Bilateral Filter"));
-    EXPECT_FALSE(ui.linkSigmaControls->isChecked());
+    EXPECT_EQ(ui.sigmaColorValue->minimum(), 0.0);
+    EXPECT_EQ(ui.sigmaColorValue->maximum(), 1.0);
+    EXPECT_EQ(ui.sigmaColorValue->decimals(), 4);
+    EXPECT_TRUE(ui.sigmaColorFromImage->isChecked());
+    EXPECT_EQ(host.findChild<QCheckBox*>(QStringLiteral("linkSigmaControls")), nullptr);
     EXPECT_TRUE(ui.preview->isChecked());
     expectButtonSet(ui.buttonBox, {QDialogButtonBox::Apply, QDialogButtonBox::Close, QDialogButtonBox::Reset});
 }

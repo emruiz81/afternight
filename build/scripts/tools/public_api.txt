@@ -1,4 +1,4 @@
-version 4.2.0 9
+version 4.2.1 9
 joining 2
 api engine Algorithms/Astrometry/AstrometryHints.h an [[nodiscard]] AFTERNIGHTENGINE_API OpticalHints readOpticalHints(std::span<const CodecCard> cards) noexcept
 api engine Algorithms/Astrometry/AstrometryHints.h an [[nodiscard]] AFTERNIGHTENGINE_API PointingKeywords pointingCardKeywords(PointingCards cards) noexcept
@@ -2065,7 +2065,7 @@ header engine Algorithms/Deconvolution/Deconvolution.h 932db0a8b75ae0e8
 header engine Algorithms/Demosaic/CfaChannels.h 6a4a28633a4a26a9
 header engine Algorithms/Demosaic/CfaWhiteBalance.h 6a197dca74f7dd8b
 header engine Algorithms/Demosaic/Demosaic.h 06ac3797d84f9a69
-header engine Algorithms/Detail/DarkStructureEnhance.h e9fb3fdbc911afa8
+header engine Algorithms/Detail/DarkStructureEnhance.h d142aab4a06ea599
 header engine Algorithms/Drizzle/DrizzleAccumulation.h a75428f614302156
 header engine Algorithms/Drizzle/DrizzleCanvas.h af74142f4e5ca1bd
 header engine Algorithms/Drizzle/DrizzleExecutor.h a29c2b8dfb38cee7
@@ -2211,7 +2211,7 @@ header engine Core/ImageLayout.h 19a9142333de7498
 header engine Core/LibraryInfo.h 1bfecceb973c07f1
 header engine Core/Result.h e0327ad962e10e4b
 header engine Core/Status.h a843439f21221219
-header engine Core/Version.h 6bc4a10314bfdc9d
+header engine Core/Version.h cf8288afe487c991
 header engine IO/ArtifactIdentity.h 66c96b929d36b24e
 header engine IO/AviSequence.h 595917f483188e5e
 header engine IO/CodecCapabilities.h daadf4c45a2db525

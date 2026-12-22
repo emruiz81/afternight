@@ -18,6 +18,7 @@
 #include <AfterNightEngine/Algorithms/Detail/DarkStructureEnhance.h>
 
 #include <AfterNightEngine/Algorithms/Kernel/HistogramOrderKernel.h>
+#include <AfterNightEngine/Algorithms/Kernel/StencilKernel.h>
 #include <AfterNightEngine/Algorithms/Pointwise/Stretch.h>
 #include <AfterNightEngine/Algorithms/Statistics/RobustStatistics.h>
 #include <AfterNightEngine/Core/ErrorCode.h>
@@ -46,6 +47,12 @@ using spatial_detail::SpatialGeometry;
 using spatial_detail::SpatialPlaneBuffer;
 
 constexpr const char* kPlanOperation = "an::planDarkStructure";
+
+// The coarse transform holds the removed layers and its residual. The deepest removed layer's taps must fit a stencil's
+// spacing, and one layer more must not: the interval the request states is the one the transform plans.
+static_assert((std::uint32_t{1} << (kMaxDarkStructureRemovedLayers - 1u)) <= kMaxStencilDilation);
+static_assert((std::uint32_t{1} << kMaxDarkStructureRemovedLayers) > kMaxStencilDilation);
+static_assert(kMaxDarkStructureRemovedLayers + 1u <= kMaxMultiscaleLayers);
 constexpr const char* kMaskOperation = "an::buildImageDarkStructureMask";
 constexpr const char* kEnhanceOperation = "an::enhanceImageDarkStructures";
 

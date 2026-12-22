@@ -86,6 +86,29 @@ static_assert(
     return planned.hasValue() ? *planned : an::DarkStructurePlan{};
 }
 
+// The most layers the mask may remove is the deepest the starlet reaches: every count from the fewest to the most
+// plans, and the most plus one is refused by the interval it states, with the most as its limit, rather than by the
+// transform beneath it.
+TEST(DarkStructureEnhanceTest, EveryRemovedLayerCountTheIntervalStatesPlans)
+{
+    EXPECT_EQ(an::kMaxDarkStructureRemovedLayers, 10u);
+    for (std::uint32_t layers = an::kMinDarkStructureRemovedLayers; layers <= an::kMaxDarkStructureRemovedLayers;
+         ++layers)
+    {
+        an::DarkStructureRequest request{};
+        request.removedLayers = layers;
+        const an::Result<an::DarkStructurePlan> planned = an::planDarkStructure(request);
+        ASSERT_TRUE(planned.hasValue()) << layers << ": " << planned.status().message();
+        EXPECT_EQ(planned->coarsePlan().layerCount(), layers + 1u);
+    }
+    an::DarkStructureRequest beyond{};
+    beyond.removedLayers = an::kMaxDarkStructureRemovedLayers + 1u;
+    const auto refused = an::planDarkStructure(beyond);
+    EXPECT_EQ(refused.code(), an::ErrorCode::OutOfRange);
+    ASSERT_NE(refused.status().findContext(an::ContextKey::Limit), nullptr);
+    EXPECT_EQ(refused.status().findContext(an::ContextKey::Limit)->count, an::kMaxDarkStructureRemovedLayers);
+}
+
 TEST(DarkStructureEnhanceTest, APlanDerivesThreeTransformsAndRefusesWhatCannotMeanAnything)
 {
     an::DarkStructureRequest request{};

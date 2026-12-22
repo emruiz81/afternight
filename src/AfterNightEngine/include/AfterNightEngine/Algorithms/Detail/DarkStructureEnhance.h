@@ -58,9 +58,10 @@ inline constexpr std::uint32_t kMinDarkStructureRemovedLayers = 7u;
 
 /// The most large scales the mask may remove.
 ///
-/// Twelve, the point at which the deepest starlet layer's tap spacing reaches further than any frame
-/// this engine accepts.
-inline constexpr std::uint32_t kMaxDarkStructureRemovedLayers = 12u;
+/// Ten, the deepest the starlet reaches: removing ten layers puts the taps of the deepest one 512
+/// pixels apart, the widest spacing a stencil takes (`kMaxStencilDilation`), and an eleventh would
+/// put them 1,024 apart.
+inline constexpr std::uint32_t kMaxDarkStructureRemovedLayers = 10u;
 
 /// How many fine scales are removed before the frame is compared with its own smooth version.
 ///

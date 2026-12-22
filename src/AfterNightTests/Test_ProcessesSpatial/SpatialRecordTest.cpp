@@ -10,7 +10,6 @@
 #include "Test_ProcessesSpatial/SpatialProcessesTestSupport.h"
 
 #include "processes/BandingReductionProcess.h"
-#include "processes/BilateralFilterProcess.h"
 #include "processes/CLAHEProcess.h"
 #include "processes/CosmeticCorrectionProcess.h"
 #include "processes/GaussianBlurProcess.h"
@@ -201,7 +200,6 @@ struct RecordedMode
              setChecked(window, "protectFromHighlights", true);
              setReal(window, "sigmaValue", 2.0);
          }},
-        {"bilateral-filter", "default", opener<BilateralFilterProcess>(), nothing},
         // The exact Gaussian over the repeated edge where the record blurs by a recursive approximation of it.
         {"local-contrast-enhancement", "default", opener<LocalContrastEnhancementProcess>(), nothing,
          bounded(5.0e-5, 3.0e-5)},
