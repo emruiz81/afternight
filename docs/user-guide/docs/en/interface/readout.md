@@ -311,8 +311,7 @@ The histogram shows one channel of a color image
 
 The overlay chips are missing
 :   **Cause.** The image is not plate-solved.
-:   **Fix.** Choose **Plate Solve** in the Astrometry card. An image mirrored, or turned under **Image > Fast
-    Geometry**, has lost its solution: solve it again.
+:   **Fix.** Choose **Plate Solve** in the Astrometry card.
 
 ## Related
 

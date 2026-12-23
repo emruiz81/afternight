@@ -428,8 +428,8 @@ The mouse wheel scrolls instead of zooming
 
 **Show Astrometry** is missing from the floating toolbar
 :   **Cause.** The image is not plate-solved, or it is a sequence.
-:   **Fix.** Solve a still image with **Plate Solve** in the [readout](../reference/glossary.md#readout)'s Astrometry card. An image mirrored or turned
-    has lost its solution: solve it again.
+:   **Fix.** Solve a still image with **Plate Solve** in the
+    [readout](../reference/glossary.md#readout)'s Astrometry card.
 
 ++f11++ does nothing, and **Maximize image view** is greyed
 :   **Cause.** The image floats in a window of its own, or a task's page is shown.

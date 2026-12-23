@@ -4269,7 +4269,8 @@ void ImageViewControl::startNextEdit()
                 edit->done(true);
             }
             view.notifyImageUpdated();
-            if (hadSolution && edit->removedSolutionNote != nullptr)
+            if (hadSolution && !view.m_impl->m_CelestialCoordinateSystem.has_value() &&
+                edit->removedSolutionNote != nullptr)
             {
                 LOG_WARNING("Astrometric solution removed after {} of '{}'. Plate solve again to restore coordinates.",
                             edit->removedSolutionNote, view.getUniqueName());

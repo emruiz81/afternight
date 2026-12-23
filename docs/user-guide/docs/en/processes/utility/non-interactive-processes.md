@@ -68,8 +68,8 @@ caption: >-
   **Duplicate** first when you want the two side by side.
 - A greyed command does not fit the active image: its color, its pixel type, a still image for a sequence command, a
   view without a [mask](../../reference/glossary.md#mask). It is never a preview state.
-- **Fast Geometry** drops the [plate solution](../../reference/glossary.md#plate-solution). Plan to plate-solve again
-  after a mirror or a turn.
+- **Fast Geometry** keeps the [plate solution](../../reference/glossary.md#plate-solution), turned with the image, so a
+  solved image stays solved.
 - On a sequence, the result is a [temporary sequence](../../reference/glossary.md#temporary-sequence) on disk, which
   needs the space of a full copy and is lost with the session unless you save or export it.
 - [Debayer](../../reference/glossary.md#debayer) a raw [CFA](../../reference/glossary.md#cfa) still image before
@@ -395,9 +395,9 @@ controls:
       Every channel. The history step is **Image Horizontal Mirror**, or **Sequence Horizontal Mirror** on a sequence.
       A mask on the view is not used.
     persistence: >-
-      The image keeps its acquisition record, its meaning, and the header cards of the frame's observing context and
-      of the light it holds. The plate solution and every other header card are dropped, and a decision on how to
-      write the image is withdrawn.
+      The image keeps its acquisition record, its meaning, the header cards of the frame's observing context and of
+      the light it holds, and its plate solution turned with its pixels, any distortion model included. Every other
+      header card is dropped, and a decision on how to write the image is withdrawn.
   - name: Vertical Mirror
     kind: action
     default: ""
@@ -434,8 +434,8 @@ The cards that stay are the ones every geometry change keeps, which [Crop](../ge
 validity mask moves with its samples, and any other [validity rule](../../reference/glossary.md#validity-rule) is kept
 as the image states it. A mosaic is turned without being demosaiced: its
 [Bayer pattern](../../reference/glossary.md#bayer-pattern) is restated so that each sample stays under the filter it
-was measured through. When the image had a solution, the Session Console says that it was removed and that a plate
-solve restores it.
+was measured through. The plate solution follows exactly, because each pixel lands on a pixel: the coordinates, the
+overlays and the color calibrations that read it work on without a new plate solve.
 
 On a sequence, the command turns every frame as it was recorded and writes the frames into a new sequence of the same
 container. The view shows it, with one history step, once the whole sequence is written, and demosaics its frames
@@ -735,8 +735,9 @@ the master's 450.19 MB, and the master is unchanged.
 
 Now make the master active and choose **Image > Fast Geometry > Rotate 90º Right**. The status line reads
 `[5429x7246 (RGB)]`, and the view shows the image turned so that its top left corner is at the top right. Its
-history ends with **Image Rotation**, described as `90 degrees right`. The Session Console says "Astrometric solution
-removed after 90-degree-right rotation of '<name>'. Plate solve again to restore coordinates."
+history ends with **Image Rotation**, described as `90 degrees right`. The
+[readout](../../reference/glossary.md#readout)'s Astrometry card still gives its scale of 1.095 arcseconds per pixel,
+and the coordinates under the pointer are those of the same star as before.
 
 ## Starting points
 
@@ -744,14 +745,14 @@ removed after 90-degree-right rotation of '<name>'. Plate solve again to restore
 | --- | --- | --- |
 | The color channels must be worked apart | **Extract RGB Channels**, in the image's own type | Convert the pixel type only for the destination that needs it. |
 | Lightness or hue alone | A CIE or HSL component, which is floating point already | Work it in floating point, and convert to an integer type at the end. |
-| The frame is upside down or on its side | **Fast Geometry**, before any plate solve | Check the orientation, then plate-solve. |
+| The frame is upside down or on its side | **Fast Geometry**, before or after a plate solve | Check the orientation. |
 | A sequence for another tool | **Convert to Image List**, which keeps each frame's type and cards | **Convert to SER** only for 8-bit or 16-bit data. Check the first and the last frame. |
 
 ## When it goes wrong
 
-!!! warning "A mirror or a turn drops the plate solution"
-    Coordinates, overlays and the color calibrations need it. Plate-solve the image again after **Fast Geometry**.
-    A save writes only the header cards the turn kept.
+!!! warning "A mirror or a turn drops some header cards"
+    A save writes only the header cards the turn kept: the observing context, the light the frame holds and the plate
+    solution.
 
 !!! warning "A new sequence lives in temporary storage"
     Save or export a sequence you want to keep. Do not close AfterNight or remove the source's disk while a sequence

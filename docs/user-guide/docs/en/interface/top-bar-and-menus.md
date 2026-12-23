@@ -322,7 +322,7 @@ controls:
     default: ""
     effect: "**Horizontal Mirror**, **Vertical Mirror**, **Rotate 180º**, **Rotate 90º Left** and **Rotate 90º Right**, written with the ordinal sign º."
     enabled: With an image.
-    tradeoff: Each replaces the image, with one step in its history, and drops its plate solution.
+    tradeoff: Each replaces the image, with one step in its history. Its plate solution turns with it.
   - name: Information
     kind: action
     default: ""

@@ -53,7 +53,7 @@ caption: >-
 
 - For a quarter or a half turn, choose **Rotate 90º Left**, **Rotate 90º Right** or **Rotate 180º** under
   **Image > Fast Geometry**. They move every sample without interpolating it and keep a mosaic's filters under their
-  samples, while Rotate interpolates at every angle. They drop the plate solution, which Rotate keeps.
+  samples, while Rotate interpolates at every angle. They keep the whole plate solution, a distortion model included.
 - **OK** replaces the image, and turning back does not restore it. Its history keeps the step before.
 - Rotate keeps the plate solution, turned with the image and moved by the crop. A distortion model the solution
   carries is dropped and its linear part kept, so plate-solve the result again when coordinates near the corners must

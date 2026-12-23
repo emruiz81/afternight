@@ -1366,8 +1366,9 @@ template <typename SampleT>
 
 // ---- Turns and mirrors.
 
-/// What the view's turn or mirror does to an image: the samples move, so a solution no longer describes them and the
-/// cards that located them no longer do; an output decision is withdrawn; the validity rule stays.
+/// What a turn or mirror does to a frame: the samples move, so the cards that described their layout go; an output
+/// decision is withdrawn; the validity rule stays. `an::ui::keepTurnedFrameCards` then states what the turned frame
+/// keeps, its solution among it, as the view's own turn does.
 constexpr an::OperationEffect kOrientationEffect{.description = an::DescriptionEffect::Restates,
                                                  .solution = an::SolutionEffect::Invalidates,
                                                  .codecMetadata = an::CodecMetadataEffect::Drops,
@@ -1455,7 +1456,7 @@ orientTyped(const an::ui::ExecutionScope& scope, const an::Image<SampleT>& image
     {
         return change.status();
     }
-    if (an::Status kept = keepObservingContext(*change, image.metadata().codec()); kept.failed())
+    if (an::Status kept = an::ui::keepTurnedFrameCards(*change, image.metadata(), *stored, orientation); kept.failed())
     {
         return kept;
     }

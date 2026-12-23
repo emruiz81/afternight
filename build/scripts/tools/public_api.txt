@@ -1,4 +1,4 @@
-version 4.4.2 9
+version 4.5.0 9
 joining 2
 api engine Algorithms/Astrometry/AstrometryHints.h an [[nodiscard]] AFTERNIGHTENGINE_API OpticalHints readOpticalHints(std::span<const CodecCard> cards) noexcept
 api engine Algorithms/Astrometry/AstrometryHints.h an [[nodiscard]] AFTERNIGHTENGINE_API PointingKeywords pointingCardKeywords(PointingCards cards) noexcept
@@ -47,6 +47,7 @@ api engine Algorithms/Astrometry/WcsCards.h an [[nodiscard]] AFTERNIGHTENGINE_AP
 api engine Algorithms/Astrometry/WcsCards.h an [[nodiscard]] AFTERNIGHTENGINE_API bool isWcsKeyword(std::string_view keyword) noexcept
 api engine Algorithms/Astrometry/WcsCards.h an [[nodiscard]] AFTERNIGHTENGINE_API const char* wcsCardErrorName(WcsCardError error) noexcept
 api engine Algorithms/Astrometry/WcsSolution.h an [[nodiscard]] AFTERNIGHTENGINE_API Result<WcsSolution> cropWcsSolution(const WcsSolution& solution, std::uint32_t originX, std::uint32_t originY, std::uint32_t width, std::uint32_t height)
+api engine Algorithms/Astrometry/WcsSolution.h an [[nodiscard]] AFTERNIGHTENGINE_API Result<WcsSolution> orientWcsSolution(const WcsSolution& solution, ImageOrientation orientation)
 api engine Algorithms/Astrometry/WcsSolution.h an [[nodiscard]] AFTERNIGHTENGINE_API Result<WcsSolution> resizeWcsSolution(const WcsSolution& solution, double scaleX, double scaleY, std::uint32_t width, std::uint32_t height)
 api engine Algorithms/Astrometry/WcsSolution.h an [[nodiscard]] AFTERNIGHTENGINE_API Result<WcsSolution> rotateWcsSolution(const WcsSolution& solution, double angleDegrees, std::uint32_t width, std::uint32_t height)
 api engine Algorithms/Astrometry/WcsSolution.h an [[nodiscard]] AFTERNIGHTENGINE_API Result<WcsSolution> translateWcsSolution(const WcsSolution& solution, double dx, double dy)
@@ -2037,7 +2038,7 @@ header engine Algorithms/Astrometry/PlateSolver.h 7f258a5303acdac0
 header engine Algorithms/Astrometry/Sexagesimal.h c42e8833fb74a50a
 header engine Algorithms/Astrometry/SipDistortion.h 40f53138dfe99f69
 header engine Algorithms/Astrometry/WcsCards.h 6922341d789c9706
-header engine Algorithms/Astrometry/WcsSolution.h abf35b3c798a5faf
+header engine Algorithms/Astrometry/WcsSolution.h 382116b039301662
 header engine Algorithms/Background/AutoBackground.h bd6ec3ae8b4b4af5
 header engine Algorithms/Background/BackgroundModel.h ac15e0bdcaac476a
 header engine Algorithms/Calibration/ImageCalibration.h d12e2f162dc9d56b
@@ -2212,7 +2213,7 @@ header engine Core/ImageLayout.h 19a9142333de7498
 header engine Core/LibraryInfo.h 1bfecceb973c07f1
 header engine Core/Result.h e0327ad962e10e4b
 header engine Core/Status.h a843439f21221219
-header engine Core/Version.h 3c4b9548b3c712a3
+header engine Core/Version.h 4930e5ac5a89a032
 header engine IO/ArtifactIdentity.h 66c96b929d36b24e
 header engine IO/AviSequence.h 595917f483188e5e
 header engine IO/CodecCapabilities.h daadf4c45a2db525

@@ -1462,9 +1462,12 @@ does not write: the menu holds no command that can only refuse, and the frames o
 Convert to Image List is how a sequence becomes FITS files. Grey, colour and the negative are `editImage` edits of a
 still view and frame-by-frame replacements of a sequence (`greyImageOf`, `colourImageOf`, `negativeImageOf`, the
 negative of a signed image the complement of its fractions), and a sequence's mirrors and turns are `orientedImageOf`.
-Every failure reaches the user in a message titled as the action and in the log; only a stop the user asked for is
-quiet. `Test_ProcessesChannels` holds the table to the registry, the behavior records through the action as the menu
-runs it, and each action's dimensions over a still image and a sequence.
+A still view's turn (`orientViewImage`) and a sequence's take their frames through one rule, `keepTurnedFrameCards`: the
+observing context and the solution, turned by the engine's `orientWcsSolution` with its solver's card. A right-angle
+turn or a mirror sends whole pixels to whole pixels, so the solution follows it exactly and its distortion with it,
+which a rotation by a free angle does not carry. Every failure reaches the user in a message titled as the action and in
+the log; only a stop the user asked for is quiet. `Test_ProcessesChannels` holds the table to the registry, the behavior
+records through the action as the menu runs it, and each action's dimensions over a still image and a sequence.
 
 ### Photometric and spectrophotometric colour calibration (`processes/PhotometricCalibrationSupport.h`, `processes/SpectrophotometricColorCalibration/`)
 

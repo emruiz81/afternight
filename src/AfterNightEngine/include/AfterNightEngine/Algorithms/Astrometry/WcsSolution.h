@@ -37,6 +37,9 @@
 namespace an
 {
 
+/// One of the eight right-angle turns and mirrors. Defined in `Algorithms/Geometry/Geometry.h`.
+enum class ImageOrientation : std::uint8_t;
+
 /// Which sky projection a world-coordinate solution uses.
 enum class WcsProjection : std::uint8_t
 {
@@ -499,5 +502,21 @@ resizeWcsSolution(const WcsSolution& solution, double scaleX, double scaleY, std
 ///         polynomial distortion.
 [[nodiscard]] AFTERNIGHTENGINE_API Result<WcsSolution>
 rotateWcsSolution(const WcsSolution& solution, double angleDegrees, std::uint32_t width, std::uint32_t height);
+
+/// The solution of a frame that has been turned by right angles or mirrored, as `planOrientation` does.
+///
+/// Such a turn sends whole pixels to whole pixels: it exchanges the two axes or not, and keeps or reverses the sense
+/// of each. Everything a solution states follows it exactly - the reference pixel, the matrix, whose determinant
+/// changes sign under a mirror, and the polynomial distortion in both its directions, whose terms trade places and
+/// signs and lose nothing. That is what a rotation by a free angle cannot do, and why this is a transform of its own
+/// rather than `rotateWcsSolution` by ninety degrees.
+///
+/// Thread-safe, reentrant and allocation-free.
+///
+/// @param solution the solution of the frame being turned.
+/// @param orientation the turn or mirror. The four that exchange the axes exchange the frame's width and height.
+/// @return the turned frame's solution; `ErrorCode::InvalidArgument` for an orientation outside the enumeration.
+[[nodiscard]] AFTERNIGHTENGINE_API Result<WcsSolution> orientWcsSolution(const WcsSolution& solution,
+                                                                         ImageOrientation orientation);
 
 } // namespace an

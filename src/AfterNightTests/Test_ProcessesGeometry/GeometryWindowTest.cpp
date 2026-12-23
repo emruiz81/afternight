@@ -86,21 +86,6 @@ struct Targets
     return views;
 }
 
-/// The asset of a fixture scene.
-[[nodiscard]] std::optional<an::consumer::ImageAsset> sceneAsset(const an::consumer::EngineSession& session,
-                                                                 std::string_view scene)
-{
-    const fixtures::FixtureImage* image = fixtures::fixtureNamed(scene);
-    const std::optional<fixtures::FixtureSamples> samples = sceneSamples(scene);
-    if (image == nullptr || !samples.has_value())
-    {
-        return std::nullopt;
-    }
-    an::Result<an::consumer::ImageAsset> asset = an::tests::fixtures::engine::makeImageAsset(session, *image, *samples);
-    EXPECT_TRUE(asset.hasValue()) << asset.status().message();
-    return asset.hasValue() ? std::optional<an::consumer::ImageAsset>(std::move(*asset)) : std::nullopt;
-}
-
 /// Every frame of a sequence file as recorded, each a new asset: what a still image of the frame is.
 [[nodiscard]] std::vector<an::consumer::ImageAsset> frameAssets(const an::consumer::EngineSession& session,
                                                                 const QString& path)

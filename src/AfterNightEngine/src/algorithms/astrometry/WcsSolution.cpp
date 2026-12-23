@@ -6,6 +6,7 @@
 #include <AfterNightEngine/Algorithms/Astrometry/WcsSolution.h>
 
 #include <AfterNightEngine/Algorithms/Astrometry/GnomonicProjection.h>
+#include <AfterNightEngine/Algorithms/Geometry/Geometry.h>
 #include <AfterNightEngine/Core/ErrorCode.h>
 #include <AfterNightEngine/Core/Status.h>
 
@@ -29,6 +30,7 @@ constexpr const char* kCropOperation = "an::cropWcsSolution";
 constexpr const char* kTranslateOperation = "an::translateWcsSolution";
 constexpr const char* kResizeOperation = "an::resizeWcsSolution";
 constexpr const char* kRotateOperation = "an::rotateWcsSolution";
+constexpr const char* kOrientOperation = "an::orientWcsSolution";
 
 constexpr double kRadiansPerDegree = std::numbers::pi / 180.0;
 constexpr double kDegreesPerRadian = 180.0 / std::numbers::pi;
@@ -101,6 +103,77 @@ constexpr double kDistortionScaleTolerance = 1.0e-3;
     }
     request.distortion = *moved;
     return std::isfinite(request.referencePixel.x) && std::isfinite(request.referencePixel.y);
+}
+
+/// How a right-angle turn or a mirror maps offsets from a pixel: whether it exchanges the axes, and the sign each of
+/// the result's axes takes. Without an exchange the new offset is `(signX * u, signY * v)`; with one it is
+/// `(signX * v, signY * u)`.
+struct AxisTurn
+{
+    /// Whether the axes are exchanged.
+    bool exchanges = false;
+    /// The sign of the result's horizontal axis against the axis it comes from.
+    double signX = 1.0;
+    /// The sign of the result's vertical axis against the axis it comes from.
+    double signY = 1.0;
+};
+
+/// The axis map of an orientation, as `planOrientation` moves the pixels.
+///
+/// @param orientation one of the eight orientations.
+/// @return the map.
+[[nodiscard]] constexpr AxisTurn axisTurnOf(const ImageOrientation orientation) noexcept
+{
+    switch (orientation)
+    {
+    case ImageOrientation::MirrorHorizontal:
+        return {.exchanges = false, .signX = -1.0, .signY = 1.0};
+    case ImageOrientation::Rotate180:
+        return {.exchanges = false, .signX = -1.0, .signY = -1.0};
+    case ImageOrientation::MirrorVertical:
+        return {.exchanges = false, .signX = 1.0, .signY = -1.0};
+    case ImageOrientation::Transpose:
+        return {.exchanges = true, .signX = 1.0, .signY = 1.0};
+    case ImageOrientation::Rotate90Clockwise:
+        return {.exchanges = true, .signX = -1.0, .signY = 1.0};
+    case ImageOrientation::Transverse:
+        return {.exchanges = true, .signX = -1.0, .signY = -1.0};
+    case ImageOrientation::Rotate270Clockwise:
+        return {.exchanges = true, .signX = 1.0, .signY = -1.0};
+    case ImageOrientation::Identity:
+        break;
+    }
+    return {};
+}
+
+/// One component of a distortion restated in a turned frame's offsets.
+///
+/// A term in `u^i * v^j` becomes one in the new offsets: each power of a reversed axis brings its sign, an exchange
+/// trades the two powers, and the component itself takes the sign of the result's axis it now corrects. Adding zero
+/// leaves no negative zero for a card to print.
+///
+/// @param component the component of the source axis the result's axis comes from.
+/// @param turn the axis map.
+/// @param sign the sign of the result's axis this component corrects.
+/// @return the restated component, of the same order.
+[[nodiscard]] SipPolynomial turnedComponent(const SipPolynomial& component, const AxisTurn& turn,
+                                            const double sign) noexcept
+{
+    SipPolynomial turned;
+    turned.order = component.order;
+    // The sign the source's horizontal and vertical offsets take against the result's axes they became.
+    const double horizontal = turn.exchanges ? turn.signY : turn.signX;
+    const double vertical = turn.exchanges ? turn.signX : turn.signY;
+    for (std::size_t i = 0u; i < kSipCoefficientRowCount; ++i)
+    {
+        for (std::size_t j = 0u; j < kSipCoefficientRowCount; ++j)
+        {
+            const double powers = (i % 2u == 0u ? 1.0 : horizontal) * (j % 2u == 0u ? 1.0 : vertical);
+            const double value = sign * powers * component.coefficients[i][j] + 0.0;
+            (turn.exchanges ? turned.coefficients[j][i] : turned.coefficients[i][j]) = value;
+        }
+    }
+    return turned;
 }
 
 } // namespace
@@ -467,6 +540,58 @@ Result<WcsSolution> rotateWcsSolution(const WcsSolution& solution, const double 
     request.linear.cd12 = solution.linear().cd11 * sine + solution.linear().cd12 * cosine;
     request.linear.cd21 = solution.linear().cd21 * cosine - solution.linear().cd22 * sine;
     request.linear.cd22 = solution.linear().cd21 * sine + solution.linear().cd22 * cosine;
+    return WcsSolution::create(request);
+}
+
+Result<WcsSolution> orientWcsSolution(const WcsSolution& solution, const ImageOrientation orientation)
+{
+    if (!isImageOrientation(orientation))
+    {
+        return solutionFailure(ErrorCode::InvalidArgument, "the orientation is outside its enumeration",
+                               kOrientOperation);
+    }
+    const AxisTurn turn = axisTurnOf(orientation);
+    const double width = static_cast<double>(solution.imageWidth());
+    const double height = static_cast<double>(solution.imageHeight());
+    const PixelCoordinate reference = solution.referencePixel();
+    const double alongX = turn.exchanges ? reference.y : reference.x;
+    const double alongY = turn.exchanges ? reference.x : reference.y;
+    const double sideX = turn.exchanges ? height : width;
+    const double sideY = turn.exchanges ? width : height;
+
+    WcsSolutionRequest request = solution.toRequest();
+    request.imageWidth = turn.exchanges ? solution.imageHeight() : solution.imageWidth();
+    request.imageHeight = turn.exchanges ? solution.imageWidth() : solution.imageHeight();
+    request.referencePixel = {.x = turn.signX > 0.0 ? alongX : sideX - alongX,
+                              .y = turn.signY > 0.0 ? alongY : sideY - alongY};
+    // The matrix now takes offsets along the turned axes: each column is the one of the axis it came from, under its
+    // sign. Adding zero leaves no negative zero for a card to print.
+    const WcsLinearTransform linear = solution.linear();
+    request.linear.cd11 = turn.signX * (turn.exchanges ? linear.cd12 : linear.cd11) + 0.0;
+    request.linear.cd12 = turn.signY * (turn.exchanges ? linear.cd11 : linear.cd12) + 0.0;
+    request.linear.cd21 = turn.signX * (turn.exchanges ? linear.cd22 : linear.cd21) + 0.0;
+    request.linear.cd22 = turn.signY * (turn.exchanges ? linear.cd21 : linear.cd22) + 0.0;
+
+    const SipDistortion& distortion = solution.distortion();
+    if (distortion.hasForwardModel() || distortion.hasInverseModel())
+    {
+        SipDistortionRequest bend;
+        bend.referencePixel = request.referencePixel;
+        bend.forwardX =
+            turnedComponent(turn.exchanges ? distortion.forwardY() : distortion.forwardX(), turn, turn.signX);
+        bend.forwardY =
+            turnedComponent(turn.exchanges ? distortion.forwardX() : distortion.forwardY(), turn, turn.signY);
+        bend.inverseX =
+            turnedComponent(turn.exchanges ? distortion.inverseY() : distortion.inverseX(), turn, turn.signX);
+        bend.inverseY =
+            turnedComponent(turn.exchanges ? distortion.inverseX() : distortion.inverseY(), turn, turn.signY);
+        Result<SipDistortion> turned = SipDistortion::create(bend);
+        if (!turned.hasValue())
+        {
+            return turned.status();
+        }
+        request.distortion = *turned;
+    }
     return WcsSolution::create(request);
 }
 

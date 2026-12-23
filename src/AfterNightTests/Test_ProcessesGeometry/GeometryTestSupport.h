@@ -149,6 +149,16 @@ void pressOk(QWidget& window);
 /// file stated - the object, and a linear processing-state card.
 [[nodiscard]] an::ImageMetadata describedMetadata();
 
+/// The asset of a fixture scene.
+[[nodiscard]] std::optional<an::consumer::ImageAsset> sceneAsset(const an::consumer::EngineSession& session,
+                                                                 std::string_view scene);
+
+/// The metadata a document's image carries.
+[[nodiscard]] std::optional<an::ImageMetadata> documentMetadata(const an::ui::ImageDocument& document);
+
+/// Whether metadata carries a card of a keyword.
+[[nodiscard]] bool hasCard(const an::ImageMetadata& metadata, std::string_view keyword);
+
 /// A copy of an asset's image under other metadata, beside an explicit mask when one is given.
 [[nodiscard]] std::optional<an::consumer::ImageAsset> withMetadata(const an::consumer::EngineSession& session,
                                                                    const an::consumer::ImageAsset& source,

@@ -511,6 +511,42 @@ bool applyAndSettle(ProcessTestContext& context, QWidget& window)
     return settleWindow(context, window);
 }
 
+std::optional<an::consumer::ImageAsset> sceneAsset(const an::consumer::EngineSession& session, std::string_view scene)
+{
+    const fixtures::FixtureImage* image = fixtures::fixtureNamed(scene);
+    const std::optional<fixtures::FixtureSamples> samples = sceneSamples(scene);
+    if (image == nullptr || !samples.has_value())
+    {
+        return std::nullopt;
+    }
+    an::Result<an::consumer::ImageAsset> asset = an::tests::fixtures::engine::makeImageAsset(session, *image, *samples);
+    EXPECT_TRUE(asset.hasValue()) << asset.status().message();
+    return asset.hasValue() ? std::optional<an::consumer::ImageAsset>(std::move(*asset)) : std::nullopt;
+}
+
+std::optional<an::ImageMetadata> documentMetadata(const an::ui::ImageDocument& document)
+{
+    an::Result<an::consumer::AssetReadLease> lease = document.read();
+    EXPECT_TRUE(lease.hasValue()) << lease.status().message();
+    if (!lease.hasValue())
+    {
+        return std::nullopt;
+    }
+    return std::visit([](const auto& typed) { return typed.metadata(); }, lease->image());
+}
+
+bool hasCard(const an::ImageMetadata& metadata, std::string_view keyword)
+{
+    for (const an::CodecCard& card : metadata.codec().cards())
+    {
+        if (card.keyword() == keyword)
+        {
+            return true;
+        }
+    }
+    return false;
+}
+
 an::ImageMetadata describedMetadata()
 {
     an::Result<an::AcquisitionMetadata> acquisition =
