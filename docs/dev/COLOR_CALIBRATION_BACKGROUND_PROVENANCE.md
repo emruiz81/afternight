@@ -6,8 +6,8 @@ The sky level Photometric and Spectrophotometric Color Calibration neutralize, a
 are a derived work of Siril's photometric color calibration. The background reference and the neutralizing offsets
 are Siril's; the engine's one colour-calibration apply computes them for both calibrations, and Background
 Neutralization applies the same offsets to the levels it measures. This note covers that part
-alone: the photometric colour model and its gain fit, and the spectrophotometric response and synthetic photometry,
-are not part of it.
+alone. The photometric colour model and its gain fit are AfterNight's own work, ported from no other project; the
+spectrophotometric response and synthetic photometry are not part of this note either.
 
 ## Upstream Source
 
@@ -47,11 +47,13 @@ Upstream's:
 - The neutralizing apply: each channel's offset is the mean of the three skies less the channel's sky times its gain,
   and a sample becomes `sample * gain + offset`.
 
-AfterNight's, written independently: the sky brought to zero as a second background mode; the statistics taken under
-the frame's validity rule and an optional mask, over a counting order-statistic; a window left unclamped to the unit
-interval; the refusal of integer frames; the clipping policies and their counts; the
-fused, parallel row apply; the metadata effect and transition; and one apply that the photometric and the
-spectrophotometric calibration share.
+AfterNight's, written independently: the photometric colour model - the red and blue a star should have beside its
+green as two exponentials of its Gaia BP minus RP colour, with a star of the Sun's colour as white - and its gain fit,
+the clipped median of the gains the stars propose one by one; the sky brought to zero as a second background mode; the
+statistics taken under the frame's validity rule and an optional mask, over a counting order-statistic; a window left
+unclamped to the unit interval; the refusal of integer frames; the clipping policies and their counts; the fused,
+parallel row apply; the metadata effect and transition; and one apply that the photometric and the spectrophotometric
+calibration share.
 
 ## Where the derived code lives
 

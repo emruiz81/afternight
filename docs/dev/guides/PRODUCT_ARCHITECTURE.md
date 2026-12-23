@@ -1470,7 +1470,10 @@ runs it, and each action's dimensions over a still image and a sequence.
 The photometric window is one edit of the view (`editImage`) whose worker reads the solution from the image's cards,
 the installed Gaia catalog's stars inside the field with their BP-RP colours (`GaiaCatalogSource::regionWithColors`)
 and calls `calibratePhotometricColor` with the product's star finder and request (`photometricStarDetection`,
-`photometricCalibrationRequest`). The spectrophotometric window is a typed process whose body reads the field's
+`photometricCalibrationRequest`). Its white is a star of the Sun's colour (`kPhotometricWhiteColorIndex`): the colour
+model states every star's red and blue against that star, because a BP-RP of zero is Vega's colour rather than white,
+and a calibration that took it for white would leave the stars like the Sun orange. A star the catalog gives no colour
+for takes the same white. The spectrophotometric window is a typed process whose body reads the field's
 catalog chunks (`SpectrophotometricColorCalibration/SpccCatalogSource.h`), the response repository's profile and white reference
 (`SpectrophotometricColorCalibration/SpccResponseRepository.h`) and calls `planSpectrophotometricColorCalibration` and
 `calibrateSpectrophotometricColor`, its readiness decided on a worker before Apply is offered; what a run's frames

@@ -1530,7 +1530,7 @@ std::vector<ScenarioSpec> AfterNightEngineAdapter::scenarios() const
     ScenarioSpec colorFit = smokeScenario("color.photometric.fit.samples", "color", colorFitInput,
                                           "synthetic.uniform_noise", CorrectnessClass::BitExact, 0.0);
     colorFit.parameters["fixtureMapping"] = kColorFitFixtureMapping;
-    colorFit.parameters["model"] = "pcc-gaia-bp-rp-v1";
+    colorFit.parameters["model"] = "pcc-gaia-bp-rp-v2";
     colorFit.parameters["minimumSamples"] = "10";
     colorFit.parameters[kTimedBatchParameter] = "256";
     colorFit.workUnit = "samples";
@@ -7731,7 +7731,7 @@ bool AfterNightEngineAdapter::runColorFit(const ScenarioSpec& scenario, const Ru
     if (scenario.input.sampleType != SampleType::Float32 || scenario.input.layout != Layout::Planar ||
         scenario.input.channels != 1u || scenario.input.width != 4096u || scenario.input.height != 1u ||
         parameterValue(scenario, "fixtureMapping", kColorFitFixtureMapping) != kColorFitFixtureMapping ||
-        parameterValue(scenario, "model", "pcc-gaia-bp-rp-v1") != "pcc-gaia-bp-rp-v1" ||
+        parameterValue(scenario, "model", "pcc-gaia-bp-rp-v2") != "pcc-gaia-bp-rp-v2" ||
         parameterValue(scenario, "minimumSamples", "10") != "10")
     {
         skipReason = "scenario '" + scenario.id + "' declares a colour fit this runner does not implement";

@@ -27,7 +27,7 @@ inline constexpr double kColorFitFixtureRedFactor = 1.6;
 inline constexpr double kColorFitFixtureBlueFactor = 0.7;
 
 /// Stable name of the engine-neutral sample mapping.
-inline constexpr const char* kColorFitFixtureMapping = "gaia-color-samples-v1";
+inline constexpr const char* kColorFitFixtureMapping = "gaia-color-samples-v2";
 
 /// One colour sample, in engine-neutral terms.
 struct ColorFitFixtureSample
@@ -64,11 +64,11 @@ struct ColorFitFixtureSample
         {
             sample.colorIndexBpMinusRp = -0.3 + std::fmod(value * 2.9 + static_cast<double>(index % 53u) * 0.05, 2.8);
         }
-        const double color = sample.colorIndexBpMinusRp.value_or(0.0);
-        const double clamped = color < -0.5 ? -0.5 : (color > 3.5 ? 3.5 : color);
+        const double color = sample.colorIndexBpMinusRp.value_or(0.82);
+        const double fromTheSun = (color < -0.5 ? -0.5 : (color > 3.5 ? 3.5 : color)) - 0.82;
         sample.greenFlux = 20000.0 - 3.0 * static_cast<double>(index % 4001u);
-        sample.redFlux = sample.greenFlux * std::exp(0.32 * clamped) * kColorFitFixtureRedFactor;
-        sample.blueFlux = sample.greenFlux * std::exp(-0.40 * clamped) * kColorFitFixtureBlueFactor;
+        sample.redFlux = sample.greenFlux * std::exp(0.32 * fromTheSun) * kColorFitFixtureRedFactor;
+        sample.blueFlux = sample.greenFlux * std::exp(-0.40 * fromTheSun) * kColorFitFixtureBlueFactor;
         if (index % 17u == 0u)
         {
             sample.redFlux *= 3.0;

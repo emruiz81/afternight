@@ -1276,7 +1276,8 @@ ported siril-color-calibration-background
                 Siril's; the sky brought to zero as the other mode, the statistics under the validity rule and a
                 mask, the window left unclamped, the refusal of integer frames, the clipping policies and their
                 counts and the one fused apply both calibrations share are this engine's. The colour model and
-                the gain fit of the photometric calibration are not part of this record
+                the gain fit of the photometric calibration are AfterNight's own, ported from no other project,
+                and not part of this record
     record      docs/dev/COLOR_CALIBRATION_BACKGROUND_PROVENANCE.md and the module comment of each file
 
 ported setiastro-statistical-stretch

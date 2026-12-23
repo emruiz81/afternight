@@ -80,7 +80,10 @@ inline constexpr double kColorBackgroundUpperSigmas = 2.0;
 ///
 /// Recorded by `photometricCalibrationTransition` alongside the fitted gains and offsets. The
 /// raw-buffer apply does not own metadata; the caller applies that transition to its image.
-inline constexpr const char* kPhotometricColorCalibrationAlgorithmVersion = "pcc-gaia-bp-rp-v1";
+///
+/// An image that records `pcc-gaia-bp-rp-v1` was calibrated with a star of BP minus RP zero as its white, which leaves
+/// a star of the Sun's colour orange.
+inline constexpr const char* kPhotometricColorCalibrationAlgorithmVersion = "pcc-gaia-bp-rp-v2";
 
 /// What the offsets do to the background after the gains have moved it.
 enum class ColorCalibrationBackgroundMode : std::uint8_t

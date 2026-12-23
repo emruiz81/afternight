@@ -738,8 +738,9 @@ above it is lost. Histogram Transformation sets it with **Highlights**. See also
 ### White reference
 
 What a color calibration takes as white. In Spectrophotometric Color Calibration, a reference spectrum chosen by name
-and version, which sets the balance point at which the fit is evaluated. In Color Calibration, an image, or a
-rectangle of one, whose channels' means above the background set the gains.
+and version, which sets the balance point at which the fit is evaluated. In Photometric Color Calibration, always a
+star of the Sun's color. In Color Calibration, an image, or a rectangle of one, whose channels' means above the
+background set the gains.
 
 ### Workspace
 

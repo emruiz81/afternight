@@ -158,11 +158,11 @@ template <typename WidgetT> [[nodiscard]] WidgetT* widgetOf(QWidget& window, con
     return {red / green, blue / green};
 }
 
-/// The colour model's red and blue relative to green for a star's colour.
+/// The colour model's red and blue relative to green for a star's colour: one at the Sun's.
 [[nodiscard]] std::array<double, 2u> modelRatios(const PlantedStar& star)
 {
-    const double clamped = std::clamp(star.colorIndex, -0.5, 3.5);
-    return {std::exp(0.32 * clamped), std::exp(-0.40 * clamped)};
+    const double fromTheSun = std::clamp(star.colorIndex, -0.5, 3.5) - 0.82;
+    return {std::exp(0.32 * fromTheSun), std::exp(-0.40 * fromTheSun)};
 }
 
 } // namespace
@@ -514,14 +514,14 @@ TEST_F(PhotometricWindowTest, TheResultIsColourCalibratedAndRecordsItsCalibratio
     ASSERT_FALSE(metadata->provenance().entries().empty());
     const an::ProvenanceEntry& entry = metadata->provenance().entries().back();
     EXPECT_EQ(entry.operation(), "an::calibratePhotometricColor");
-    EXPECT_NE(entry.detail().find("pcc-gaia-bp-rp-v1"), std::string::npos) << entry.detail();
+    EXPECT_NE(entry.detail().find("pcc-gaia-bp-rp-v2"), std::string::npos) << entry.detail();
 
     const an::ColorCalibrationReading reading = an::readColorCalibrationCards(metadata->codec());
     EXPECT_EQ(reading.record.calibration, an::RecordedColorCalibration::Photometric);
     EXPECT_NEAR(reading.record.gains[0], 1.0 / kRedCast, 0.03 / kRedCast);
     EXPECT_DOUBLE_EQ(reading.record.gains[1], 1.0);
     EXPECT_NEAR(reading.record.gains[2], 1.0 / kBlueCast, 0.03 / kBlueCast);
-    EXPECT_EQ(reading.record.algorithmVersion, "pcc-gaia-bp-rp-v1");
+    EXPECT_EQ(reading.record.algorithmVersion, "pcc-gaia-bp-rp-v2");
     EXPECT_FALSE(reading.record.catalogFamilyId.empty());
     EXPECT_EQ(reading.record.inputLinearity, an::RecordedLinearity::Linear) << "the state of the image it was run on";
     EXPECT_EQ(reading.record.inputChannelBasis, an::RecordedChannelBasis::LinearRgb);
@@ -540,7 +540,7 @@ TEST_F(PhotometricWindowTest, TheResultIsColourCalibratedAndRecordsItsCalibratio
     ASSERT_TRUE(reopened.has_value());
     const an::ColorCalibrationReading fromFile = an::readColorCalibrationCards(reopened->codec());
     EXPECT_EQ(fromFile.record.calibration, an::RecordedColorCalibration::Photometric);
-    EXPECT_EQ(fromFile.record.algorithmVersion, "pcc-gaia-bp-rp-v1");
+    EXPECT_EQ(fromFile.record.algorithmVersion, "pcc-gaia-bp-rp-v2");
     EXPECT_EQ(fromFile.record.catalogFamilyId, reading.record.catalogFamilyId);
     for (std::uint32_t channel = 0u; channel < 3u; ++channel)
     {

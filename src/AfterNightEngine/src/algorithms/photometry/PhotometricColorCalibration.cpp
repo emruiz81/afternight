@@ -10,7 +10,7 @@
 // or any later version: every channel's sky, then each offset as the mean of the three skies less the channel's sky
 // times its gain. That part is a derived work distributed under the same licence, as this file is;
 // `Algorithms/Photometry/ColorCalibrationApply.h` holds it, and `docs/dev/COLOR_CALIBRATION_BACKGROUND_PROVENANCE.md`
-// is the provenance note.
+// is the provenance note. The colour model and the gain fit are AfterNight's own.
 
 // SPDX-License-Identifier: GPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 Ezequiel Ruiz
@@ -294,10 +294,11 @@ PhotometricColorRatios predictPhotometricColorRatios(const std::optional<double>
     const double stated = colorIndexBpMinusRp.has_value() && std::isfinite(*colorIndexBpMinusRp)
                               ? *colorIndexBpMinusRp
                               : kPhotometricDefaultColorIndex;
-    const double color = std::clamp(stated, kPhotometricColorIndexFloor, kPhotometricColorIndexCeiling);
-    return PhotometricColorRatios{.redToGreen = std::exp(kPhotometricRedColorSlope * color),
+    const double fromWhite =
+        std::clamp(stated, kPhotometricColorIndexFloor, kPhotometricColorIndexCeiling) - kPhotometricWhiteColorIndex;
+    return PhotometricColorRatios{.redToGreen = std::exp(kPhotometricRedColorSlope * fromWhite),
                                   .greenToGreen = 1.0,
-                                  .blueToGreen = std::exp(kPhotometricBlueColorSlope * color)};
+                                  .blueToGreen = std::exp(kPhotometricBlueColorSlope * fromWhite)};
 }
 
 Result<PhotometricColorFitResult> fitPhotometricColorGains(const ExecutionContext& execution,

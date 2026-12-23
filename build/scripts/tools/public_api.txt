@@ -1,4 +1,4 @@
-version 4.3.0 9
+version 4.4.0 9
 joining 2
 api engine Algorithms/Astrometry/AstrometryHints.h an [[nodiscard]] AFTERNIGHTENGINE_API OpticalHints readOpticalHints(std::span<const CodecCard> cards) noexcept
 api engine Algorithms/Astrometry/AstrometryHints.h an [[nodiscard]] AFTERNIGHTENGINE_API PointingKeywords pointingCardKeywords(PointingCards cards) noexcept
@@ -2105,9 +2105,9 @@ header engine Algorithms/Normalization/DrizzleLocalNormalization.h 6eaf860b52b7b
 header engine Algorithms/Normalization/GlobalNormalization.h 42ad9b227182d969
 header engine Algorithms/Normalization/LocalNormalization.h b13fea85a8229bf6
 header engine Algorithms/Normalization/NormalizationMethod.h 2e6515e87b80d3d6
-header engine Algorithms/Photometry/ColorCalibrationApply.h df24b10cc1d1da77
+header engine Algorithms/Photometry/ColorCalibrationApply.h 82fb070fb55a1f0c
 header engine Algorithms/Photometry/PhotometricCalibration.h 16d7ab07ae32a185
-header engine Algorithms/Photometry/PhotometricColorCalibration.h da9bef733910331a
+header engine Algorithms/Photometry/PhotometricColorCalibration.h 939d82bb2896c5f2
 header engine Algorithms/PixelMath/PixelMathDiagnostic.h b706bfec88c5b237
 header engine Algorithms/PixelMath/PixelMathEvaluator.h a19a839cf50e3587
 header engine Algorithms/PixelMath/PixelMathExecution.h 2d3986580e7fde40
@@ -2212,7 +2212,7 @@ header engine Core/ImageLayout.h 19a9142333de7498
 header engine Core/LibraryInfo.h 1bfecceb973c07f1
 header engine Core/Result.h e0327ad962e10e4b
 header engine Core/Status.h a843439f21221219
-header engine Core/Version.h 70c0600a3c840b75
+header engine Core/Version.h dad13a4b6608e70f
 header engine IO/ArtifactIdentity.h 66c96b929d36b24e
 header engine IO/AviSequence.h 595917f483188e5e
 header engine IO/CodecCapabilities.h daadf4c45a2db525

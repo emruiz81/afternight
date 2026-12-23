@@ -142,11 +142,11 @@ void render(StarField& field)
     }
 }
 
-/// The colour model the photometric calibration predicts each star's channel ratios from.
+/// The colour model the photometric calibration predicts each star's channel ratios from: one at the Sun's colour.
 [[nodiscard]] std::array<double, 2u> colorModel(double colorIndex)
 {
-    const double clamped = std::clamp(colorIndex, -0.5, 3.5);
-    return {std::exp(0.32 * clamped), std::exp(-0.40 * clamped)};
+    const double fromTheSun = std::clamp(colorIndex, -0.5, 3.5) - 0.82;
+    return {std::exp(0.32 * fromTheSun), std::exp(-0.40 * fromTheSun)};
 }
 
 /// The XP grid's wavelength of a sample.

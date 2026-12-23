@@ -77,16 +77,54 @@ TEST(PhotometricColorCalibrationTest, ColorModelTracksTheColorIndexAndClampsItsR
     EXPECT_LT(blue.redToGreen, red.redToGreen);
     EXPECT_GT(blue.blueToGreen, red.blueToGreen);
     EXPECT_DOUBLE_EQ(blue.greenToGreen, 1.0);
-    EXPECT_NEAR(red.redToGreen, std::exp(0.32 * 2.0), 1.0e-12);
-    EXPECT_NEAR(red.blueToGreen, std::exp(-0.40 * 2.0), 1.0e-12);
-    EXPECT_EQ(an::predictPhotometricColorRatios(std::nullopt), an::predictPhotometricColorRatios(0.0));
+    EXPECT_NEAR(red.redToGreen, std::exp(0.32 * (2.0 - 0.82)), 1.0e-12);
+    EXPECT_NEAR(red.blueToGreen, std::exp(-0.40 * (2.0 - 0.82)), 1.0e-12);
+    EXPECT_EQ(an::predictPhotometricColorRatios(std::nullopt), an::predictPhotometricColorRatios(0.82));
     EXPECT_EQ(an::predictPhotometricColorRatios(std::numeric_limits<double>::quiet_NaN()),
-              an::predictPhotometricColorRatios(0.0));
+              an::predictPhotometricColorRatios(0.82));
     EXPECT_EQ(an::predictPhotometricColorRatios(9.0), an::predictPhotometricColorRatios(3.5));
     EXPECT_EQ(an::predictPhotometricColorRatios(-4.0), an::predictPhotometricColorRatios(-0.5));
     const std::array<double, 3u> array = red.asArray();
     EXPECT_DOUBLE_EQ(array[0], red.redToGreen);
     EXPECT_DOUBLE_EQ(array[2], red.blueToGreen);
+}
+
+// The white of the calibration is a star of the Sun's colour, BP - RP 0.82: hotter stars come out blue of it and
+// cooler ones red. The stars here are measured through a camera's own response rather than predicted by the model, so
+// the case holds what the gains do to a star's measured colour and not only what the model says of it.
+TEST(PhotometricColorCalibrationTest, AStarOfTheSunsColorComesOutWhite)
+{
+    const an::PhotometricColorRatios sun = an::predictPhotometricColorRatios(0.82);
+    EXPECT_DOUBLE_EQ(sun.redToGreen, 1.0);
+    EXPECT_DOUBLE_EQ(sun.blueToGreen, 1.0);
+    const an::PhotometricColorRatios hot = an::predictPhotometricColorRatios(0.0);
+    EXPECT_LT(hot.redToGreen, 1.0);
+    EXPECT_GT(hot.blueToGreen, 1.0);
+    const an::PhotometricColorRatios cool = an::predictPhotometricColorRatios(1.5);
+    EXPECT_GT(cool.redToGreen, 1.0);
+    EXPECT_LT(cool.blueToGreen, 1.0);
+
+    const auto measured = [](double color) -> std::array<double, 2u> {
+        return {0.55 * std::exp(0.32 * color), 0.65 * std::exp(-0.40 * color)};
+    };
+    std::vector<an::PhotometricColorSample> samples;
+    for (int index = 0; index < 25; ++index)
+    {
+        const double color = 0.1 * index;
+        const double green = 9000.0 - 250.0 * index;
+        const std::array<double, 2u> ratios = measured(color);
+        samples.push_back(an::PhotometricColorSample{.colorIndexBpMinusRp = color,
+                                                     .redFlux = green * ratios[0],
+                                                     .greenFlux = green,
+                                                     .blueFlux = green * ratios[1]});
+    }
+    const an::EngineContext engine = makeEngine();
+    const an::ExecutionContext execution = makeExecution(engine);
+    const an::Result<an::PhotometricColorFitResult> fit = an::fitPhotometricColorGains(execution, samples);
+    ASSERT_TRUE(fit.hasValue()) << fit.status().message();
+    const std::array<double, 2u> sunMeasured = measured(0.82);
+    EXPECT_NEAR(sunMeasured[0] * fit->gains[0], fit->gains[1], 1.0e-9) << "the Sun's red against its green";
+    EXPECT_NEAR(sunMeasured[1] * fit->gains[2], fit->gains[1], 1.0e-9) << "the Sun's blue against its green";
 }
 
 TEST(PhotometricColorCalibrationTest, NarrowbandNamesAreRecognisedWithoutFalsePositives)

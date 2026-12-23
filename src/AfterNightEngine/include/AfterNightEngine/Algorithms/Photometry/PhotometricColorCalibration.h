@@ -2,11 +2,17 @@
 /// Photometric colour calibration: three channel gains from catalog colours.
 ///
 /// **The colour model is a stated function of one catalog colour.** `predictPhotometricColorRatios`
-/// is an empirical relation between a Gaia BP minus RP colour index and the red and blue fluxes
-/// relative to green, clamped to the colour range it was fitted over. It is named here
+/// is an approximation of how a star's red and blue fluxes relative to green follow its Gaia BP minus RP
+/// colour index, over a stated range of colours. It is named here
 /// rather than buried in the fit so a test can hold it to its own definition; the spectrophotometric
 /// route in `Algorithms/Spectrophotometry/SpectrophotometricColorCalibration.h` replaces the model
 /// with a measured response and ends in the same apply.
+///
+/// **A star of the Sun's colour is white.** The model's ratios are one at `kPhotometricWhiteColorIndex`, so the gains
+/// bring a star of that colour to equal red, green and blue, as nearly as the camera's own response follows the model;
+/// a hotter star comes out bluer and a cooler one redder.
+/// The model has to name a white because a catalog colour does not carry one: BP minus RP is zero for a star like
+/// Vega, and a calibration that took that zero for white would turn every star like the Sun orange.
 ///
 /// **The fit is a robust ratio, not a regression.** Each sample's expected-over-observed ratio is a
 /// candidate gain; the gain is the median of the candidates inside a robust clipping window around
@@ -19,6 +25,9 @@
 ///
 /// The sky window the apply measures is not clamped to the unit interval, and the whole calibration
 /// inherits that from `Algorithms/Photometry/ColorCalibrationApply.h`.
+///
+/// **The colour model and the gain fit are AfterNight's own.** They are ported from no other work; the sky and its
+/// offsets, below, are the only derived part.
 ///
 /// **The sky and its offsets follow Siril.** `calibratePhotometricColor` takes the sky and the offsets in the order of
 /// Siril's photometric colour calibration, by Francois Meyer and team free-astro, its background reference by Adrian
@@ -76,14 +85,21 @@ inline constexpr double kPhotometricRedColorSlope = 0.32;
 /// The exponent slope of the blue-to-green ratio against BP minus RP, per magnitude of colour.
 inline constexpr double kPhotometricBlueColorSlope = -0.40;
 
-/// The bluest colour index the model was fitted over; a bluer star is evaluated here.
+/// The bluest colour index the model answers for; a bluer star is evaluated here.
 inline constexpr double kPhotometricColorIndexFloor = -0.5;
 
-/// The reddest colour index the model was fitted over; a redder star is evaluated here.
+/// The reddest colour index the model answers for; a redder star is evaluated here.
 inline constexpr double kPhotometricColorIndexCeiling = 3.5;
 
-/// The colour index assumed for a star whose catalog carries none: a solar-like star.
-inline constexpr double kPhotometricDefaultColorIndex = 0.0;
+/// The colour index of the star the calibration makes white: the Sun's.
+///
+/// The Sun's BP minus RP is 0.818 with an uncertainty of 0.029 from the solar analogues of Gaia DR3 (Gaia
+/// Collaboration, Creevey et al. 2023, Astronomy & Astrophysics 674, A39), stated here to the two decimals that
+/// uncertainty supports.
+inline constexpr double kPhotometricWhiteColorIndex = 0.82;
+
+/// The colour index assumed for a star whose catalog carries none: a star of the Sun's colour, which is white.
+inline constexpr double kPhotometricDefaultColorIndex = kPhotometricWhiteColorIndex;
 
 /// The smallest flux a colour sample's channel may carry and still form a ratio.
 inline constexpr double kMinimumPhotometricSampleFlux = 1.0e-9;
@@ -137,8 +153,9 @@ struct PhotometricColorRatios
 
 /// The expected red and blue fluxes relative to green for a star of one Gaia colour.
 ///
-/// `exp(kPhotometricRedColorSlope * colour)` and `exp(kPhotometricBlueColorSlope * colour)` over a
-/// colour clamped into `[kPhotometricColorIndexFloor, kPhotometricColorIndexCeiling]`. An absent
+/// `exp(kPhotometricRedColorSlope * d)` and `exp(kPhotometricBlueColorSlope * d)`, with `d` the colour
+/// clamped into `[kPhotometricColorIndexFloor, kPhotometricColorIndexCeiling]` less
+/// `kPhotometricWhiteColorIndex`, so both are one for a star of the Sun's colour. An absent
 /// colour is evaluated at `kPhotometricDefaultColorIndex`; a non-finite one is treated as absent.
 ///
 /// Thread-safe, reentrant, and allocation-free.

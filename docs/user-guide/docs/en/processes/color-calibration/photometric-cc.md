@@ -297,7 +297,7 @@ controls:
       The history records **Photometric Color Calibration** with `Magnitude limit: 14.0, Match radius: 5.0 arcsec,
       Background neutralization: on` for the defaults, without the gains or the count of stars. The header cards
       record `ANCCAL` as photometric, the gains in `ANCCGN`, the offsets in `ANCCOF`, the catalog's name in `ANCATF`,
-      the method `pcc-gaia-bp-rp-v1` in `ANALGOV`, and the linearity and channel basis the image had in `ANINLIN` and
+      the method `pcc-gaia-bp-rp-v2` in `ANALGOV`, and the linearity and channel basis the image had in `ANINLIN` and
       `ANINBAS`, unknown where it stated none, with the whole record again in the `ANCJ` cards. Neither records the
       rectangle, the header records no limit or radius, and nothing keeps each star's flux, color or separation.
     note: >-
@@ -402,7 +402,8 @@ controls:
    the nearest free red and blue star within 3 pixels, and its [flux](../../reference/glossary.md#flux) is measured in
    all three channels.
 4. Each star's red and blue against its green are compared with what its Gaia color predicts, and one red and one
-   blue gain are drawn from all the stars. With **Apply background neutralization** on, each channel's sky is
+   blue gain are drawn from all the stars. The calibration takes a star of the Sun's color as white: a hotter star
+   comes out bluer and a cooler one redder. With **Apply background neutralization** on, each channel's sky is
    measured and given an offset.
 5. Every valid sample is multiplied by its channel's gain, offset, held between 0 and 1 and written back in the
    image's pixel type, rounded to the nearest value. A mask on the view then blends the result with the original.
@@ -423,14 +424,16 @@ of the field's center. For a star found in one channel, with \(A\) the height of
 \[ F = 2\pi\,\max(A, 0)\,\max(|s_x|, 0.5)\,\max(|s_y|, 0.5) \tag{2} \]
 
 A star counts only when its three fluxes are finite and above \(10^{-9}\). With \(C\) the star's Gaia BP − RP color,
-held between −0.5 and 3.5, or 0 where Gaia gives no BP or RP for it, the red and blue it should have beside a green
-of 1 are
+held between −0.5 and 3.5, or 0.82 where Gaia gives no BP or RP for it, the red and blue it should have beside a
+green of 1 are
 
-\[ E_R = e^{0.32\,C}, \qquad E_B = e^{-0.40\,C} \tag{3} \]
+\[ E_R = e^{0.32\,(C - 0.82)}, \qquad E_B = e^{-0.40\,(C - 0.82)} \tag{3} \]
 
-The relation uses no [response profile](../../reference/glossary.md#response-profile) of a camera or a filter, and
-the G magnitude only chooses which stars are read. A star of BP − RP 1.0 should read 1.38 in red and 0.67 in blue for
-every 1 in green.
+The 0.82 is the Sun's own BP − RP, which makes a star of that color the calibration's
+[white reference](../../reference/glossary.md#white-reference): it should read as much red and blue as green. A star
+of BP − RP 1.5 should read 1.24 in red and 0.76 in blue for every 1 in green. The relation is AfterNight's own. It
+uses no [response profile](../../reference/glossary.md#response-profile) of a camera or a filter, and the G magnitude
+only chooses which stars are read.
 
 With \(F_R\), \(F_G\) and \(F_B\) a star's three fluxes, the star proposes the gains
 
@@ -467,7 +470,7 @@ neutralization off, the result is \(g_c\,x\), held between 0 and 1.
   an image whose zeros mean no data, a valid sample that would become 0 is written as the smallest positive value.
 - The fit needs 10 stars and has no gate on its residual, on the spread of the stars' colors, on their coverage of
   the frame, on saturation and noise, or on Gaia's quality flags. It computes a residual that the task does not
-  show. A star without a Gaia color takes the neutral color, \(C = 0\).
+  show. A star without a Gaia color takes the neutral color, the Sun's \(C = 0.82\).
 - The mask blends pixels only: the stars, the fit and the sky are measured on the whole image. The result is recorded
   as color calibrated even where the mask kept the original pixels.
 - Over a [sequence](../../reference/glossary.md#sequence) view, the task calibrates the frame the view shows, with
@@ -608,8 +611,11 @@ Stars or shadows clip after Apply
 - Gaia Collaboration, A. Vallenari et al.,
   [Gaia Data Release 3: Summary of the content and survey properties](https://doi.org/10.1051/0004-6361/202243940),
   Astronomy & Astrophysics 674, A1 (2023).
+- Gaia Collaboration, O. L. Creevey et al.,
+  [Gaia Data Release 3: A golden sample of astrophysical parameters](https://doi.org/10.1051/0004-6361/202243800),
+  Astronomy & Astrophysics 674, A39 (2023), for the Sun's BP − RP color.
 - ESA/Gaia/DPAC, [Gaia DR3 passbands](https://www.cosmos.esa.int/web/gaia/dr3-passbands), which define the G, BP and
-  RP bands.
+  RP bands. The relation of equation (3) is AfterNight's own, not one of theirs.
 - ESA/Gaia/DPAC, [Gaia DR3 documentation](https://gea.esac.esa.int/archive/documentation/GDR3/), for the catalog's
   reference epoch, J2016.0.
 - K. M. Górski et al.,
