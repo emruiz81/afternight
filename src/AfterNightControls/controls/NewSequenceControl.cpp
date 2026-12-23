@@ -40,7 +40,6 @@
 #include <QDateTime>
 #include <QFileInfo>
 #include <QMetaObject>
-#include <QStandardItemModel>
 #include <QThreadPool>
 #include <QTimeZone>
 
@@ -58,7 +57,6 @@ constexpr std::size_t kAddBatchSize = 50u;
 /// The sequence kinds the window offers, in its selector's order.
 const QString kImageListKind = QStringLiteral("Image List");
 const QString kSerKind = QStringLiteral("SER Sequence");
-const QString kFitsKind = QStringLiteral("FITS Sequence");
 
 /// A failure the window decided, which no engine call produced.
 [[nodiscard]] an::Status refusal(an::ErrorCode code, std::string message)
@@ -811,16 +809,6 @@ void NewSequenceControl::initialize()
 
     m_ui.sequenceTypeSelector->addItem(kImageListKind);
     m_ui.sequenceTypeSelector->addItem(kSerKind);
-    m_ui.sequenceTypeSelector->addItem(kFitsKind);
-
-    // The engine writes no FITS frame container, so the choice is shown and cannot be made.
-    if (auto* model = qobject_cast<QStandardItemModel*>(m_ui.sequenceTypeSelector->model()))
-    {
-        if (QStandardItem* item = model->item(2))
-        {
-            item->setFlags(item->flags() & ~Qt::ItemIsEnabled);
-        }
-    }
     m_ui.sequenceTypeSelector->setCurrentText(kImageListKind);
 
     updateImageSummary();

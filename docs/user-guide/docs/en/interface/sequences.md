@@ -281,9 +281,9 @@ controls:
   - name: Sequence Type
     kind: combo
     default: Image List
-    options: [Image List, SER Sequence, FITS Sequence]
+    options: [Image List, SER Sequence]
     effect: "**Image List** writes a small `.anseq` that names the files where they are, by their full paths. **SER Sequence** decodes every file into one SER file."
-    range: A SER stores gray, mosaic or color frames, 8-bit frames as 8 bits and every other type as 16-bit unsigned integers, with each frame's exposure start, or unknown for a file that states none. **FITS Sequence** is shown and cannot be chosen, and no AVI is offered.
+    range: A SER stores gray, mosaic or color frames, 8-bit frames as 8 bits and every other type as 16-bit unsigned integers, with each frame's exposure start, or unknown for a file that states none. No AVI is offered.
     scope: The sequence is written in the session's temporary folder, as `SEQ_SWAP<token>.anseq` or `.ser`. It sits under **Output Settings**.
     tradeoff: A list takes almost no space and loses a frame when its file moves. A SER stands alone and takes the space of every frame.
     note: A list states the first file's size, channels and mosaic, the rate and the time it was made. Each frame states the rest when it is read.

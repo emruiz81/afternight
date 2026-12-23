@@ -398,8 +398,8 @@ TEST(NewSequenceWindowTest, AWindowClosedWhileFilesAreProbedKeepsNothing)
     EXPECT_EQ(context->errorCount(), 0);
 }
 
-// The FITS frame container is offered and cannot be chosen: the engine writes none.
-TEST(NewSequenceWindowTest, TheFitsChoiceIsShownAndCannotBeMade)
+// The window offers the sequence kinds it writes and no other.
+TEST(NewSequenceWindowTest, OnlyTheKindsItWritesAreOffered)
 {
     std::unique_ptr<SequencesTestContext> context = openSequencesContext();
     ASSERT_NE(context, nullptr);
@@ -407,10 +407,13 @@ TEST(NewSequenceWindowTest, TheFitsChoiceIsShownAndCannotBeMade)
     WindowHandle window = openWindow();
     auto* kinds = window->findChild<QComboBox*>(QStringLiteral("sequenceTypeSelector"));
     ASSERT_NE(kinds, nullptr);
-    ASSERT_EQ(kinds->count(), 3);
-    EXPECT_EQ(kinds->itemText(2), QStringLiteral("FITS Sequence"));
+    ASSERT_EQ(kinds->count(), 2);
+    EXPECT_EQ(kinds->itemText(0), QStringLiteral("Image List"));
+    EXPECT_EQ(kinds->itemText(1), QStringLiteral("SER Sequence"));
     auto* model = qobject_cast<QStandardItemModel*>(kinds->model());
     ASSERT_NE(model, nullptr);
-    EXPECT_FALSE(model->item(2)->flags().testFlag(Qt::ItemIsEnabled));
-    EXPECT_TRUE(model->item(1)->flags().testFlag(Qt::ItemIsEnabled));
+    for (int row = 0; row < kinds->count(); ++row)
+    {
+        EXPECT_TRUE(model->item(row)->flags().testFlag(Qt::ItemIsEnabled)) << "row " << row;
+    }
 }
