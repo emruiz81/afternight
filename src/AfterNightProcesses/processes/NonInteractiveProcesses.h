@@ -39,54 +39,6 @@ public:
     /// @param action the action's row of `process_utils::channelActions()`.
     static void runChannelAction(ImageViewControl* control, const process_utils::ChannelAction& action);
 
-    static void extractRedChannel(ImageViewControl* control);
-    static void extractGreenChannel(ImageViewControl* control);
-    static void extractBlueChannel(ImageViewControl* control);
-    static void extractRGBChannels(ImageViewControl* control);
-
-    static void extractCIEL(ImageViewControl* control);
-    static void extractCIEA(ImageViewControl* control);
-    static void extractCIEB(ImageViewControl* control);
-    static void extractCIEAB(ImageViewControl* control);
-    static void extractCIELAB(ImageViewControl* control);
-
-    static void extractCIEC(ImageViewControl* control);
-    static void extractCIEH(ImageViewControl* control);
-    static void extractCIELCH(ImageViewControl* control);
-
-    static void extractCIEX(ImageViewControl* control);
-    static void extractCIEY(ImageViewControl* control);
-    static void extractCIEZ(ImageViewControl* control);
-    static void extractCIEXYZ(ImageViewControl* control);
-
-    static void extractHSL_H(ImageViewControl* control);
-    static void extractHSL_S(ImageViewControl* control);
-    static void extractHSL_L(ImageViewControl* control);
-    static void extractHSL(ImageViewControl* control);
-
-    static void extractHSV_H(ImageViewControl* control);
-    static void extractHSV_S(ImageViewControl* control);
-    static void extractHSV_V(ImageViewControl* control);
-    static void extractHSV(ImageViewControl* control);
-
-    static void extractHSI_H(ImageViewControl* control);
-    static void extractHSI_S(ImageViewControl* control);
-    static void extractHSI_I(ImageViewControl* control);
-    static void extractHSI(ImageViewControl* control);
-
-    static void extractYCbCr_Y(ImageViewControl* control);
-    static void extractYCbCr_Cb(ImageViewControl* control);
-    static void extractYCbCr_Cr(ImageViewControl* control);
-    static void extractYCbCr(ImageViewControl* control);
-
-    static void convertTo8Bit(ImageViewControl* control);
-    static void convertToSigned16Bit(ImageViewControl* control);
-    static void convertToUnsigned16Bit(ImageViewControl* control);
-    static void convertToSigned32Bit(ImageViewControl* control);
-    static void convertToUnsigned32Bit(ImageViewControl* control);
-    static void convertToFloat32(ImageViewControl* control);
-    static void convertToFloat64(ImageViewControl* control);
-
     /// Writes a sequence view's frames into a SER file, or an image list, and shows that sequence in the view.
     static void convertToSERSequence(ImageViewControl* control);
     static void convertToImageListSequence(ImageViewControl* control);

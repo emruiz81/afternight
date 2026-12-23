@@ -160,7 +160,6 @@ actionExtract_Sequence | on | on | on
 actionNew_Sequence | on | on | on
 actionConvert_to_SER | on | on | on
 actionConvert_to_Image_List | on | on | on
-actionConvert_to_FITS | on | on | on
 actionCFA_Integer_Resample | on | on | on
 actionMaximize_View | off | on | off
 actionPixel_Math_2 | on | on | on

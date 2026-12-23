@@ -1,6 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 Ezequiel Ruiz
 
+/// @file
+/// The image menu's non-interactive launches on the active view: a channel or conversion command's row, and the image
+/// operations' non-interactive half, each of which says there is nothing to run on when no view is active.
+
 #pragma once
 
 #include "AfterNightProcessesExport.h"
@@ -12,6 +16,11 @@
 #include <QString>
 
 class ImageViewControl;
+
+namespace process_utils
+{
+struct ChannelAction;
+}
 
 namespace an::ui
 {
@@ -47,64 +56,12 @@ inline bool executeSingleImageNonInteractiveOperation(
     return true;
 }
 
-class AFTERNIGHTPROCESSES_API ChannelExtractor
-{
-public:
-    ChannelExtractor() = default;
-
-    void extractRedChannel() const;
-    void extractGreenChannel() const;
-    void extractBlueChannel() const;
-    void extractRGBChannels() const;
-
-    void extractCIEL() const;
-    void extractCIEA() const;
-    void extractCIEB() const;
-    void extractCIEAB() const;
-    void extractCIELAB() const;
-
-    void extractCIEC() const;
-    void extractCIEH() const;
-    void extractCIELCH() const;
-
-    void extractCIEX() const;
-    void extractCIEY() const;
-    void extractCIEZ() const;
-    void extractCIEXYZ() const;
-
-    void extractHSL_H() const;
-    void extractHSL_S() const;
-    void extractHSL_L() const;
-    void extractHSL() const;
-
-    void extractHSV_H() const;
-    void extractHSV_S() const;
-    void extractHSV_V() const;
-    void extractHSV() const;
-
-    void extractHSI_H() const;
-    void extractHSI_S() const;
-    void extractHSI_I() const;
-    void extractHSI() const;
-
-    void extractYCbCr_Y() const;
-    void extractYCbCr_Cb() const;
-    void extractYCbCr_Cr() const;
-    void extractYCbCr() const;
-
-    void convertTo8Bit() const;
-    void convertToSigned16Bit() const;
-    void convertToUnsigned16Bit() const;
-    void convertToSigned32Bit() const;
-    void convertToUnsigned32Bit() const;
-    void convertToFloat32() const;
-    void convertToFloat64() const;
-
-private:
-    bool executeOperation(const QString& title, const QString& message,
-                          const std::function<void(ImageViewControl*)>& operation) const;
-
-    ImageViewControl* activeControl() const;
-};
+/// Runs a channel or conversion command - a row of `process_utils::channelActions()`, as the registry launches it -
+/// over the active view's image, or over every frame of its sequence. With no active view it says there is nothing to
+/// run on, titled "Convert format" for a conversion and "Extract channel" for an extraction - "the channels" of a row
+/// that makes more than one image - and runs nothing.
+///
+/// @param action the command's row.
+AFTERNIGHTPROCESSES_API void runChannelActionOnActiveView(const process_utils::ChannelAction& action);
 
 } // namespace an::ui

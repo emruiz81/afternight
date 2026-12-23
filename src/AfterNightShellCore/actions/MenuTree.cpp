@@ -175,7 +175,6 @@ constexpr MenuItem kSequenceItems[] = {
 constexpr MenuItem kConvertItems[] = {
     {MenuItemKind::Action, ids::kConvertToSER},
     {MenuItemKind::Action, ids::kConvertToImageList},
-    {MenuItemKind::Action, ids::kConvertToFITS},
 };
 
 constexpr MenuItem kViewItems[] = {

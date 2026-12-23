@@ -350,7 +350,6 @@ TEST_F(ActionStateTest, EachStateOffersTheActionsTheTableStates)
         append(ser.actions, {{ids::kConvertToSER, false},
                              {ids::kConvertToImageList, true},
                              {ids::kExport, true},
-                             {ids::kConvertToFITS, false},
                              {ids::kConvertToSigned16Bit, false},
                              {ids::kConvertToSigned32Bit, false},
                              {ids::kConvertToUnsigned32Bit, false},
@@ -368,7 +367,6 @@ TEST_F(ActionStateTest, EachStateOffersTheActionsTheTableStates)
         append(list.actions, {{ids::kConvertToSER, true},
                               {ids::kConvertToImageList, false},
                               {ids::kExport, true},
-                              {ids::kConvertToFITS, false},
                               {ids::kConvertToSigned16Bit, true},
                               {ids::kConvertTo32BitFloat, false}});
         list.menus = imageMenus(true, true);
@@ -406,8 +404,8 @@ TEST_F(ActionStateTest, EachStateOffersTheActionsTheTableStates)
 }
 
 // What a sequence withdrew of its conversions is offered again after it: a still image, or no image, that follows a SER
-// sequence or an image list offers Convert to SER, Convert to Image List, Export and Convert to FITS, each of which
-// says why it cannot run without a sequence. A conversion is never left as the sequence shown before had it.
+// sequence or an image list offers Convert to SER, Convert to Image List and Export, each of which says why it cannot
+// run without a sequence. A conversion is never left as the sequence shown before had it.
 TEST_F(ActionStateTest, WhatASequenceWithdrewIsOfferedAgainAfterIt)
 {
     const auto offered = [this](const std::string_view id) {
@@ -419,13 +417,11 @@ TEST_F(ActionStateTest, WhatASequenceWithdrewIsOfferedAgainAfterIt)
         m_coordinator->updateActiveImageActions();
         an::tests::shellcore::settle();
     };
-    const std::vector<std::string_view> conversions{ids::kConvertToSER, ids::kConvertToImageList, ids::kExport,
-                                                    ids::kConvertToFITS};
+    const std::vector<std::string_view> conversions{ids::kConvertToSER, ids::kConvertToImageList, ids::kExport};
 
     ASSERT_NE(activeViewOf<std::uint16_t>("ser-before", false, an::SequenceFormat::Ser), nullptr);
     update();
     ASSERT_FALSE(offered(ids::kConvertToSER));
-    ASSERT_FALSE(offered(ids::kConvertToFITS));
     ASSERT_NE(activeViewOf<float>("still-after"), nullptr);
     update();
     for (const std::string_view id : conversions)

@@ -37,7 +37,7 @@ ImageViewControl* someView()
 } // namespace
 
 // A non-interactive operation with no image to work on says so as an error and runs nothing.
-TEST(ChannelExtractorComponent, ChannelExtractor_RejectsWhenNoActiveImage)
+TEST(NonInteractiveOperation, RefusedWithoutAnActiveImage)
 {
     int errorCount = 0;
     int runs = 0;
@@ -51,7 +51,7 @@ TEST(ChannelExtractorComponent, ChannelExtractor_RejectsWhenNoActiveImage)
 }
 
 // A non-interactive operation with an image runs once on it and says nothing.
-TEST(ChannelExtractorComponent, ChannelExtractor_ExecutesOperationWithActiveImage)
+TEST(NonInteractiveOperation, RunsOnceOnTheActiveImage)
 {
     int errorCount = 0;
     std::vector<ImageViewControl*> ranOn;

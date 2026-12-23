@@ -55,7 +55,6 @@ non_interactive.actionConvert_to_64_bit_float | Convert to 64 bit float | Conver
 non_interactive.actionConvert_to_SER | Convert to SER | Convert to SER | non_interactive | non-interactive | actionConvert_to_SER | 100 | - | - | processes/utility/non-interactive-processes.html
 non_interactive.actionConvert_to_Image_List | Convert to Image List | Convert to Image List | non_interactive | non-interactive | actionConvert_to_Image_List | 100 | - | - | processes/utility/non-interactive-processes.html
 non_interactive.actionExport | Export... | Export... | non_interactive | non-interactive | actionExport | 100 | - | - | interface/saving-and-exporting.html
-non_interactive.actionConvert_to_FITS | Convert to FITS | Convert to FITS | non_interactive | non-interactive | actionConvert_to_FITS | 100 | - | - | processes/utility/non-interactive-processes.html
 tone_brightness.actionAdjustBrightness_Contrast | Brightness/Contrast | Adjust Brightness And Contrast | tone_brightness | single image | actionAdjustBrightness_Contrast | 100 | - | - | processes/color-adjustment/adjust-brightness-contrast.html
 tone_brightness.actionGamma_Correction | Gamma Correction | Gamma Correction | tone_brightness | single image | actionGamma_Correction | 100 | - | - | processes/stretching/gamma-correction.html
 tone_brightness.actionExposure | Exposure | Exposure Correction | tone_brightness | single image | actionExposure | 100 | - | - | processes/stretching/exposure-correction.html

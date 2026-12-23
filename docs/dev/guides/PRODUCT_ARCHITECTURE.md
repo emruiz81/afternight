@@ -1163,16 +1163,17 @@ under, its exclusive access and its still-image requirement; the registry launch
 `ProcessLauncher` acting for the descriptor's id, whose guards read it through `process_registry::launchGuardInputFor`,
 the reading the menu's action state shares, and an attached window answers `requiresExclusiveAccess` from its
 descriptor. The members that open a process are `app/ProcessEntryPoints.cpp`, compiled only with every process; the
-image operations' non-interactive half is `nonInteractiveImageOperations`, beside the channel extractor; the registry
-binds Export to `ExportSequenceControl::openFor`. A descriptor also states the user guide's page of its process
-(`helpPath`, from the help table beside the registrations), and the launcher states it on the window a launch shows -
-the process window shown after the launch that was not shown before it, since an entry point hands its window to
-nobody - so that Help, asked from that window, opens the page; a process shown as a task's page is inside the
-Observatory window, which states the page of the task it shows (its `anHelpPath` property, read by `helpPathFor`), so
-Help asked from the task's header, its canvas or the window opens it too; `docs/dev/USER_GUIDE_AUTHORING.md` says how the table
-is held to the guide. `Test_ProcessesShared`, an isolated suite, holds the helpers, the
-launcher and the registry: every registered action opens its real window, or runs its real channel action, through
-the library's entry points; a process family's suite (`Test_Processes<Family>`) holds its own processes the same way.
+image operations' non-interactive half is `nonInteractiveImageOperations`, beside `runChannelActionOnActiveView`, which
+runs a channel or conversion command's row; the registry binds Export to `ExportSequenceControl::openFor`. A descriptor
+also states the user guide's page of its process (`helpPath`, from the help table beside the registrations), and the
+launcher states it on the window a launch shows - the process window shown after the launch that was not shown before
+it, since an entry point hands its window to nobody - so that Help, asked from that window, opens the page; a process
+shown as a task's page is inside the Observatory window, which states the page of the task it shows (its `anHelpPath`
+property, read by `helpPathFor`), so Help asked from the task's header, its canvas or the window opens it too;
+`docs/dev/USER_GUIDE_AUTHORING.md` says how the table is held to the guide. `Test_ProcessesShared`, an isolated suite,
+holds the helpers, the launcher and the registry: every registered action opens its real window, or runs its real
+channel action, through the library's entry points; a process family's suite (`Test_Processes<Family>`) holds its own
+processes the same way.
 
 ### Pointwise and tone processes (`processes/PointwiseProcessUtils.h`, `Test_ProcessesPointwise`)
 
@@ -1394,25 +1395,36 @@ field is left, not at every keystroke, because each read of a partial path faile
 ### Channel and conversion actions (`processes/ChannelActions.h`, `processes/NonInteractiveProcesses.h`, `app/ChannelExtractor.h`)
 
 The thirty-nine registered extractions and conversions are one table, `process_utils::channelActions()`: each row
-names its planes as channel scopes, its views' names and history labels, the representation a conversion makes and the
-progress text, and `runChannelAction` runs a row over one image under the caller's `ExecutionScope`.
-`NonInteractiveProcesses` runs that call over the image a view shows - read under a lease taken before admission - and
-over every frame of its sequence through `openProcessFrames` and one `createProcessFrameOutput` per output under one
-admission, and opens what it makes on the GUI thread; a worker never waits for it. A stored channel is
-`extractChannelScope`'s copy, keeping the image's cards, meaning and its plane of an explicit mask; a colour component
-is the scope's Float32 plane - Float64 for a Float64 image - in the unit interval, keeping only the acquisition record,
-the solution, the lineage and the frame's observing context and integration cards (`derivedFrameCards`); a conversion
-reads every sample as a fraction of its representation's range and writes it in double to the nearest code, a
-full-scale sample saturating, and a conversion to the image's own representation is an exact copy. A component is a
-floating plane so that no hue, chroma or lightness is rounded to the image's codes before anything reads it, and it
-drops the other cards, which describe the colour image, but keeps the acquisition record, the observing context, the
-integration cards and the solution because its pixels are the image's and hold its light. Duplicate,
-Extract Frame and the container conversions open or show sequences through the file companions; grey, colour and the
-negative are `editImage` edits of a still view and frame-by-frame replacements of a sequence (`greyImageOf`,
-`colourImageOf`, `negativeImageOf`, the negative of a signed image the complement of its fractions), and a sequence's
-mirrors and turns are `orientedImageOf`. Every failure reaches the user in a message titled as the action and in the
-log; only a stop the user asked for is quiet. `Test_ProcessesChannels` holds the table to the registry, the behavior
-records through the action as the menu runs it, and each action's dimensions over a still image and a sequence.
+names its command's action, its planes as channel scopes, its views' names and history labels, the representation a
+conversion makes and the progress text, and `runChannelAction` runs a row over one image under the caller's
+`ExecutionScope`. A row is the only place the processes library declares a command: the registry registers one
+non-interactive command for each row, in the table's order, by walking the table, and its launch hands the row to
+`runChannelActionOnActiveView` (`app/ChannelExtractor.h`, which holds the image menu's non-interactive launches on the
+active view), which runs it on the active view or, with none, says there is nothing to extract from or to convert - the
+title and the words read from the row's kind and the images it makes. Within the library a command is therefore added,
+renamed or removed by its row alone, with no registration, member or forwarder per command to keep in step with it. The
+shell core still names each command - its id in `ActionIds.h`, its text in `ActionCatalogue.cpp`, its item in
+`MenuTree.cpp` and its category in `ActionBindings.cpp` - and so do the records of the actions, the processes, the
+action states and the process windows' shapes and surfaces, which move with a row. `NonInteractiveProcesses` runs
+`runChannelAction` over the image a view shows - read under a lease taken before admission - and over every frame of its
+sequence through `openProcessFrames` and one `createProcessFrameOutput` per output under one admission, and opens what
+it makes on the GUI thread; a worker never waits for it. A stored channel is `extractChannelScope`'s copy, keeping the
+image's cards, meaning and its plane of an explicit mask; a colour component is the scope's Float32 plane - Float64 for
+a Float64 image - in the unit interval, keeping only the acquisition record, the solution, the lineage and the frame's
+observing context and integration cards (`derivedFrameCards`); a conversion reads every sample as a fraction of its
+representation's range and writes it in double to the nearest code, a full-scale sample saturating, and a conversion to
+the image's own representation is an exact copy. A component is a floating plane so that no hue, chroma or lightness is
+rounded to the image's codes before anything reads it, and it drops the other cards, which describe the colour image,
+but keeps the acquisition record, the observing context, the integration cards and the solution because its pixels are
+the image's and hold its light. Duplicate, Extract Frame and the container conversions open or show sequences through
+the file companions. A sequence converts to SER or to an image list and to no FITS sequence container, which the engine
+does not write: the menu holds no command that can only refuse, and the frames of an image list are FITS files, so
+Convert to Image List is how a sequence becomes FITS files. Grey, colour and the negative are `editImage` edits of a
+still view and frame-by-frame replacements of a sequence (`greyImageOf`, `colourImageOf`, `negativeImageOf`, the
+negative of a signed image the complement of its fractions), and a sequence's mirrors and turns are `orientedImageOf`.
+Every failure reaches the user in a message titled as the action and in the log; only a stop the user asked for is
+quiet. `Test_ProcessesChannels` holds the table to the registry, the behavior records through the action as the menu
+runs it, and each action's dimensions over a still image and a sequence.
 
 ### Photometric and spectrophotometric colour calibration (`processes/PhotometricCalibrationSupport.h`, `processes/SpectrophotometricColorCalibration/`)
 
@@ -2211,7 +2223,7 @@ thread asks first whether the service still serves (`serving`): once the backgro
 accepted, and again as the window goes - a discovery's result registers nothing, a contributed list is not registered
 again and a workflow's sequence is not opened.
 
-The actions belong to the core too (`actions/`). `ActionCatalogue` makes the application's 177 actions once, from one
+The actions belong to the core too (`actions/`). `ActionCatalogue` makes the application's 176 actions once, from one
 table (`ActionSpec`: the text, the icon's key, the shortcut and its context, whether it can be checked, its group - the
 menu of the menu bar it belongs to), each under the object name AfterNight 1.1's window gave it, which
 `actions/ActionIds.h` spells as a constant; a unit of Controls is handed them as an `an::ui::ActionLookup`

@@ -13,6 +13,8 @@
 #include "controls/IAppContext.h"
 #include "controls/ImageViewControl.h"
 
+#include "processes/ChannelActions.h"
+
 #include <AfterNightPlatform/Logging.h>
 
 #include <string>
@@ -22,7 +24,6 @@
 namespace
 {
 
-using an::ui::ChannelExtractor;
 using an::ui::ImageOperationsCoordinator;
 using an::ui::ProcessColumnWidth;
 using an::ui::ProcessLauncher;
@@ -32,7 +33,6 @@ using an::ui::process_registry::ProcessLaunchMode;
 using an::ui::process_registry::ProcessRegistry;
 
 using ProcessLauncherHandler = void (ProcessLauncher::*)() const;
-using ChannelExtractorHandler = void (ChannelExtractor::*)() const;
 using ImageOperationsHandler = void (ImageOperationsCoordinator::*)() const;
 
 /// What a registered process states about itself, which its descriptor carries for the guards to read: the name it
@@ -469,12 +469,6 @@ void invokeProcessLauncher(const std::string& descriptorId, const ProcessLaunche
     (launcher.*handler)();
 }
 
-void invokeChannelExtractor(const ChannelExtractorHandler handler)
-{
-    ChannelExtractor extractor;
-    (extractor.*handler)();
-}
-
 void invokeImageOperations(const ImageOperationsHandler handler)
 {
     ImageOperationsCoordinator operations(currentImageOperationsDependencies());
@@ -507,11 +501,12 @@ void registerProcessLauncherDescriptor(const char* category, const char* actionO
     registerDescriptor(std::move(descriptor));
 }
 
-void registerChannelExtractorDescriptor(const char* category, const char* actionObjectName,
-                                        const ChannelExtractorHandler handler)
+/// Registers a channel or conversion command from its row of the table, which is static: the launch runs the row on the
+/// active view.
+void registerChannelActionDescriptor(const char* category, const process_utils::ChannelAction& action)
 {
-    ProcessDescriptor descriptor = makeDescriptor(category, actionObjectName, ProcessLaunchMode::NonInteractive);
-    descriptor.launch_non_interactive = [handler]() { invokeChannelExtractor(handler); };
+    ProcessDescriptor descriptor = makeDescriptor(category, action.action, ProcessLaunchMode::NonInteractive);
+    descriptor.launch_non_interactive = [row = &action]() { an::ui::runChannelActionOnActiveView(*row); };
     registerDescriptor(std::move(descriptor));
 }
 
@@ -548,8 +543,6 @@ void registerBuiltinProcessDescriptors()
 #define AN_REGISTER_PROCESS_NON_INTERACTIVE(category, actionObjectName, handler)                      \
     registerProcessLauncherDescriptor(category, #actionObjectName, ProcessLaunchMode::NonInteractive, \
                                       &ProcessLauncher::handler, noProcess())
-#define AN_REGISTER_CHANNEL(actionObjectName, handler) \
-    registerChannelExtractorDescriptor(kCategoryNonInteractive, #actionObjectName, &ChannelExtractor::handler)
 #define AN_REGISTER_IMAGE_OPERATION(actionObjectName, handler) \
     registerImageOperationDescriptor(kCategoryNonInteractive, #actionObjectName, &ImageOperationsCoordinator::handler)
 
@@ -557,50 +550,15 @@ void registerBuiltinProcessDescriptors()
     AN_REGISTER_PROCESS_SINGLE(kCategoryMultiImageStacking, actionExtract_Sequence, extractSequence,
                                shared("Extract Sequence"));
 
-    AN_REGISTER_CHANNEL(actionExtract_Red_Channel, extractRedChannel);
-    AN_REGISTER_CHANNEL(actionExtract_Green_Channel, extractGreenChannel);
-    AN_REGISTER_CHANNEL(actionExtract_Blue_Channel, extractBlueChannel);
-    AN_REGISTER_CHANNEL(actionExtract_RGB_Channels, extractRGBChannels);
-    AN_REGISTER_CHANNEL(actionExtract_CIE_L, extractCIEL);
-    AN_REGISTER_CHANNEL(actionExtract_CIE_a, extractCIEA);
-    AN_REGISTER_CHANNEL(actionExtract_CIE_b, extractCIEB);
-    AN_REGISTER_CHANNEL(actionExtract_CIE_c, extractCIEC);
-    AN_REGISTER_CHANNEL(actionExtract_CIE_h, extractCIEH);
-    AN_REGISTER_CHANNEL(actionExtract_CIE_L_c_h, extractCIELCH);
-    AN_REGISTER_CHANNEL(actionExtract_CIE_a_b, extractCIEAB);
-    AN_REGISTER_CHANNEL(actionExtract_CIE_L_a_b, extractCIELAB);
-    AN_REGISTER_CHANNEL(actionExtract_CIE_X, extractCIEX);
-    AN_REGISTER_CHANNEL(actionExtract_CIE_Y, extractCIEY);
-    AN_REGISTER_CHANNEL(actionExtract_CIE_Z, extractCIEZ);
-    AN_REGISTER_CHANNEL(actionExtract_CIE_X_Y_Z, extractCIEXYZ);
-    AN_REGISTER_CHANNEL(actionExtract_HSL_Hue, extractHSL_H);
-    AN_REGISTER_CHANNEL(actionExtract_HSL_Saturation, extractHSL_S);
-    AN_REGISTER_CHANNEL(actionExtract_HSL_Lightness, extractHSL_L);
-    AN_REGISTER_CHANNEL(actionExtract_HSL, extractHSL);
-    AN_REGISTER_CHANNEL(actionExtract_HSV_Hue, extractHSV_H);
-    AN_REGISTER_CHANNEL(actionExtract_HSV_Saturation, extractHSV_S);
-    AN_REGISTER_CHANNEL(actionExtract_HSV_Value, extractHSV_V);
-    AN_REGISTER_CHANNEL(actionExtract_HSV, extractHSV);
-    AN_REGISTER_CHANNEL(actionExtract_HSI_Hue, extractHSI_H);
-    AN_REGISTER_CHANNEL(actionExtract_HSI_Saturation, extractHSI_S);
-    AN_REGISTER_CHANNEL(actionExtract_HSI_Intensity, extractHSI_I);
-    AN_REGISTER_CHANNEL(actionExtract_HSI, extractHSI);
-    AN_REGISTER_CHANNEL(actionExtract_YCbCr_Luminance, extractYCbCr_Y);
-    AN_REGISTER_CHANNEL(actionExtract_YCbCr_Blue_Chrominance, extractYCbCr_Cb);
-    AN_REGISTER_CHANNEL(actionExtract_YCbCr_Red_Chrominance, extractYCbCr_Cr);
-    AN_REGISTER_CHANNEL(actionExtract_YCbCr, extractYCbCr);
-    AN_REGISTER_CHANNEL(actionConvert_to_8_bit, convertTo8Bit);
-    AN_REGISTER_CHANNEL(actionConvert_to_signed_16_bit, convertToSigned16Bit);
-    AN_REGISTER_CHANNEL(actionConvert_to_unsigned_16_bit, convertToUnsigned16Bit);
-    AN_REGISTER_CHANNEL(actionConvert_to_signed_32_bit, convertToSigned32Bit);
-    AN_REGISTER_CHANNEL(actionConvert_to_unsigned_32_bit, convertToUnsigned32Bit);
-    AN_REGISTER_CHANNEL(actionConvert_to_32_bit_float, convertToFloat32);
-    AN_REGISTER_CHANNEL(actionConvert_to_64_bit_float, convertToFloat64);
+    // The channel and conversion commands are the table's rows, registered in its order.
+    for (const process_utils::ChannelAction& action : process_utils::channelActions())
+    {
+        registerChannelActionDescriptor(kCategoryNonInteractive, action);
+    }
 
     AN_REGISTER_IMAGE_OPERATION(actionConvert_to_SER, convertToSERSeq);
     AN_REGISTER_IMAGE_OPERATION(actionConvert_to_Image_List, convertToImageListSeq);
     AN_REGISTER_IMAGE_OPERATION(actionExport, exportSeq);
-    AN_REGISTER_IMAGE_OPERATION(actionConvert_to_FITS, convertToFITSSeq);
 
     AN_REGISTER_PROCESS_SINGLE(kCategoryToneBrightness, actionAdjustBrightness_Contrast, adjustBrightnessAndContrast,
                                shared("Adjust Brightness And Contrast"));
@@ -721,7 +679,6 @@ void registerBuiltinProcessDescriptors()
 #undef AN_REGISTER_PROCESS_SINGLE
 #undef AN_REGISTER_PROCESS_TOPLEVEL
 #undef AN_REGISTER_PROCESS_NON_INTERACTIVE
-#undef AN_REGISTER_CHANNEL
 #undef AN_REGISTER_IMAGE_OPERATION
 }
 

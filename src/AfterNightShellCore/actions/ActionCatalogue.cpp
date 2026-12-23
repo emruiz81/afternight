@@ -187,7 +187,6 @@ constexpr ActionSpec kSpecs[] = {
     {.id = ids::kNewSequence, .text = "New Sequence...", .group = ActionGroup::File, .iconKey = "movie"},
     {.id = ids::kConvertToSER, .text = "Convert to SER", .group = ActionGroup::Image},
     {.id = ids::kConvertToImageList, .text = "Convert to Image List", .group = ActionGroup::Image},
-    {.id = ids::kConvertToFITS, .text = "Convert to FITS", .group = ActionGroup::Image},
     {.id = ids::kCFAIntegerResample, .text = "CFA Integer Resample", .group = ActionGroup::Process, .iconKey = "grid_2"},
     {.id = ids::kMaximizeView, .text = "Maximize View", .group = ActionGroup::Image, .iconKey = "fullscreen"},
     {.id = ids::kPixelMath2, .text = "Pixel Math", .group = ActionGroup::Process},

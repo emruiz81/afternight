@@ -71,7 +71,6 @@
 
 #include "app/AfterNightAppListener.h"
 #include "app/AppLifecycleCoordinator.h"
-#include "app/ChannelExtractor.h"
 #include "app/DialogOrchestrationCoordinator.h"
 #include "app/FileManager.h"
 #include "app/FileWorkflowRunner.h"
@@ -392,7 +391,6 @@ struct ObservatoryWindow::Impl
 
     std::shared_ptr<IconManager> icons;
     std::unique_ptr<an::ui::ProcessLauncher> processLauncher;
-    std::unique_ptr<an::ui::ChannelExtractor> channelExtractor;
     std::unique_ptr<an::ui::ThemeManager> themeManager;
     std::unique_ptr<an::ui::FileManager> fileManager;
     std::unique_ptr<an::ui::ImageOperationsCoordinator> imageOperations;
@@ -1277,7 +1275,6 @@ void ObservatoryWindow::makeUnits()
     an::ui::shell::ApplicationCore& core = impl.core;
 
     impl.processLauncher = std::make_unique<an::ui::ProcessLauncher>();
-    impl.channelExtractor = std::make_unique<an::ui::ChannelExtractor>();
 
     // The coordinators are wired over the core by the shell core; the window lends what is its own.
     an::ui::shell::ShellWindowParts parts;

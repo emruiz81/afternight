@@ -127,11 +127,12 @@ data_out: nonlinear
   short description and a hue for each theme, readable at 4.5:1 or better on the backgrounds it is drawn on. A process
   page's stage is its own, not its menu category's: most noise reduction, StarNet and Star Mask work on linear data
   before the stretch, and their pages say so, so a stage per category would teach the wrong order.
-- **Menus.** `check_user_guide.py` reads the application's menus from the shell core's `MenuTree.cpp`, their labels
-  from `ActionCatalogue.cpp` and its registered actions from `ProcessRegistryBuiltins.cpp`, and the menu bar of the
-  main window as it is once built from the record `docs/user-guide/data/ui/shell/shell.menu-bar.json`, which holds
-  the entries the window adds to the menu tree - View > Command Palette..., View > Night, View > Density > Compact,
-  File > New Project..., Window > New Workspace and the rest ([The main window's own
+- **Menus.** `check_user_guide.py` reads the application's menus from the shell core's `MenuTree.cpp`, their labels from
+  `ActionCatalogue.cpp` and its registered actions from `ProcessRegistryBuiltins.cpp` and from the rows of the table of
+  channel and conversion commands in `ChannelActions.cpp`, which the registry registers a command for each of, and the
+  menu bar of the main window as it is once built from the record `docs/user-guide/data/ui/shell/shell.menu-bar.json`,
+  which holds the entries the window adds to the menu tree - View > Command Palette..., View > Night,
+  View > Density > Compact, File > New Project..., Window > New Workspace and the rest ([The main window's own
   controls](#the-main-windows-own-controls)). Every `menu` path a page states must exist in either. A path may name a
   submenu, which covers every action under it, as the Non-Interactive Processes page names the submenus of immediate
   actions. Every registered action, and every other action of the Process menu, must sit on some page's `menu`, so a
@@ -424,11 +425,12 @@ guide otherwise, as the home page opens.
 
 A page states what the product does, and each statement is read from the product, in this order:
 
-1. **Reachability and labels:** `src/AfterNightProcesses/app/ProcessRegistryBuiltins.cpp`,
+1. **Reachability and labels:** `src/AfterNightProcesses/app/ProcessRegistryBuiltins.cpp` with the table of channel and
+   conversion commands it registers (`src/AfterNightProcesses/processes/ChannelActions.cpp`),
    `src/AfterNightShellCore/actions/MenuTree.cpp`, `ActionCatalogue.cpp` and `ProcessMenuModel.cpp` (the favourite,
-   recent and extensions' processes the process menus list), the Observatory shell's own actions (`src/AfterNightShellObservatory/ShellActions.cpp`), the
-   action-state code and the registration of dialogs and pages - for Settings,
-   `DialogOrchestrationCoordinator::openSettingsAt`.
+   recent and extensions' processes the process menus list), the Observatory shell's own actions
+   (`src/AfterNightShellObservatory/ShellActions.cpp`), the action-state code and the registration of dialogs and
+   pages - for Settings, `DialogOrchestrationCoordinator::openSettingsAt`.
 2. **Control behavior:** the process or control implementation, its UI builder, its parameter structs, settings keys
    and defaults, persistence code and UI tests.
 3. **Algorithm behavior:** the engine's headers and implementations under `src/AfterNightEngine/`, the adapters of

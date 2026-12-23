@@ -63,11 +63,10 @@ constexpr ChannelActionOutput out(ChannelScope scope, const char* suffix, const 
     return ChannelActionOutput{.scope = scope, .suffix = suffix, .label = label};
 }
 
-constexpr ChannelAction extract(const char* action, const char* member, std::array<ChannelActionOutput, 3u> outputs,
-                                std::uint32_t count, const char* progress) noexcept
+constexpr ChannelAction extract(const char* action, std::array<ChannelActionOutput, 3u> outputs, std::uint32_t count,
+                                const char* progress) noexcept
 {
     return ChannelAction{.action = action,
-                         .member = member,
                          .kind = ChannelActionKind::Extract,
                          .outputs = outputs,
                          .outputCount = count,
@@ -75,11 +74,10 @@ constexpr ChannelAction extract(const char* action, const char* member, std::arr
                          .progressAfter = ""};
 }
 
-constexpr ChannelAction convert(const char* action, const char* member, an::SampleType target, const char* suffix,
-                                const char* label, const char* progressAfter) noexcept
+constexpr ChannelAction convert(const char* action, an::SampleType target, const char* suffix, const char* label,
+                                const char* progressAfter) noexcept
 {
     return ChannelAction{.action = action,
-                         .member = member,
                          .kind = ChannelActionKind::Convert,
                          .suffix = suffix,
                          .label = label,
@@ -116,21 +114,17 @@ constexpr ChannelActionOutput kRedChroma = out(ChannelScope::YCbCrRedChroma, " -
 /// The actions' names and texts: a view of an extraction is the source's name and the plane's suffix, and its history
 /// says what was extracted from which image or sequence.
 constexpr std::array<ChannelAction, 39u> kActions{
-    extract("actionExtract_Red_Channel", "extractRedChannel", {kRed}, 1u, "Extracting red channel from sequence "),
-    extract("actionExtract_Green_Channel", "extractGreenChannel", {kGreen}, 1u,
-            "Extracting green channel from sequence "),
-    extract("actionExtract_Blue_Channel", "extractBlueChannel", {kBlue}, 1u, "Extracting blue channel from sequence "),
-    extract("actionExtract_RGB_Channels", "extractRGBChannels", {kRed, kGreen, kBlue}, 3u,
-            "Extracting RGB channels from sequence "),
-    extract("actionExtract_CIE_L", "extractCIEL", {kCieL}, 1u, "Extracting CIE L* channel from sequence "),
-    extract("actionExtract_CIE_a", "extractCIEA", {kCieA}, 1u, "Extracting CIE a* channel from sequence "),
-    extract("actionExtract_CIE_b", "extractCIEB", {kCieB}, 1u, "Extracting CIE b* channel from sequence "),
-    extract("actionExtract_CIE_c", "extractCIEC", {kCieC}, 1u, "Extracting CIE c* channel from sequence "),
-    extract("actionExtract_CIE_h", "extractCIEH", {kCieH}, 1u, "Extracting CIE h* channel from sequence "),
-    extract("actionExtract_CIE_L_c_h", "extractCIELCH", {kCieL, kCieC, kCieH}, 3u,
-            "Extracting CIE L*c*h from sequence "),
+    extract("actionExtract_Red_Channel", {kRed}, 1u, "Extracting red channel from sequence "),
+    extract("actionExtract_Green_Channel", {kGreen}, 1u, "Extracting green channel from sequence "),
+    extract("actionExtract_Blue_Channel", {kBlue}, 1u, "Extracting blue channel from sequence "),
+    extract("actionExtract_RGB_Channels", {kRed, kGreen, kBlue}, 3u, "Extracting RGB channels from sequence "),
+    extract("actionExtract_CIE_L", {kCieL}, 1u, "Extracting CIE L* channel from sequence "),
+    extract("actionExtract_CIE_a", {kCieA}, 1u, "Extracting CIE a* channel from sequence "),
+    extract("actionExtract_CIE_b", {kCieB}, 1u, "Extracting CIE b* channel from sequence "),
+    extract("actionExtract_CIE_c", {kCieC}, 1u, "Extracting CIE c* channel from sequence "),
+    extract("actionExtract_CIE_h", {kCieH}, 1u, "Extracting CIE h* channel from sequence "),
+    extract("actionExtract_CIE_L_c_h", {kCieL, kCieC, kCieH}, 3u, "Extracting CIE L*c*h from sequence "),
     ChannelAction{.action = "actionExtract_CIE_a_b",
-                  .member = "extractCIEAB",
                   .kind = ChannelActionKind::ChromaView,
                   .outputs = {kCieA, kCieB},
                   .outputCount = 2u,
@@ -138,49 +132,40 @@ constexpr std::array<ChannelAction, 39u> kActions{
                   .label = "CIE a*=R / b*=G",
                   .progressBefore = "Extracting CIE a*=R / b*=G from sequence ",
                   .progressAfter = ""},
-    extract("actionExtract_CIE_L_a_b", "extractCIELAB", {kCieL, kCieA, kCieB}, 3u,
-            "Extracting CIE L*a*b from sequence "),
-    extract("actionExtract_CIE_X", "extractCIEX", {kCieX}, 1u, "Extracting CIE X channel from sequence "),
-    extract("actionExtract_CIE_Y", "extractCIEY", {kCieY}, 1u, "Extracting CIE Y channel from sequence "),
-    extract("actionExtract_CIE_Z", "extractCIEZ", {kCieZ}, 1u, "Extracting CIE Z channel from sequence "),
-    extract("actionExtract_CIE_X_Y_Z", "extractCIEXYZ", {kCieX, kCieY, kCieZ}, 3u, "Extracting CIE XYZ from sequence "),
-    extract("actionExtract_HSL_Hue", "extractHSL_H", {kHslH}, 1u, "Extracting HSL Hue channel from sequence "),
-    extract("actionExtract_HSL_Saturation", "extractHSL_S", {kHslS}, 1u,
-            "Extracting HSL Saturation channel from sequence "),
-    extract("actionExtract_HSL_Lightness", "extractHSL_L", {kHslL}, 1u,
-            "Extracting HSL Lightness channel from sequence "),
-    extract("actionExtract_HSL", "extractHSL", {kHslH, kHslS, kHslL}, 3u, "Extracting HSL from sequence "),
-    extract("actionExtract_HSV_Hue", "extractHSV_H", {kHsvH}, 1u, "Extracting HSV Hue channel from sequence "),
-    extract("actionExtract_HSV_Saturation", "extractHSV_S", {kHsvS}, 1u,
-            "Extracting HSV Saturation channel from sequence "),
-    extract("actionExtract_HSV_Value", "extractHSV_V", {kHsvV}, 1u, "Extracting HSV Value channel from sequence "),
-    extract("actionExtract_HSV", "extractHSV", {kHsvH, kHsvS, kHsvV}, 3u, "Extracting HSV from sequence "),
-    extract("actionExtract_HSI_Hue", "extractHSI_H", {kHsiH}, 1u, "Extracting HSI Hue channel from sequence "),
-    extract("actionExtract_HSI_Saturation", "extractHSI_S", {kHsiS}, 1u,
-            "Extracting HSI Saturation channel from sequence "),
-    extract("actionExtract_HSI_Intensity", "extractHSI_I", {kHsiI}, 1u,
-            "Extracting HSI Intensity channel from sequence "),
-    extract("actionExtract_HSI", "extractHSI", {kHsiH, kHsiS, kHsiI}, 3u, "Extracting HSI from sequence "),
-    extract("actionExtract_YCbCr_Luminance", "extractYCbCr_Y", {kLuma}, 1u, "Extracting YCbCr Luma from sequence "),
-    extract("actionExtract_YCbCr_Blue_Chrominance", "extractYCbCr_Cb", {kBlueChroma}, 1u,
-            "Extracting YCbCr Blue Chroma from sequence "),
-    extract("actionExtract_YCbCr_Red_Chrominance", "extractYCbCr_Cr", {kRedChroma}, 1u,
-            "Extracting YCbCr Red Chroma from sequence "),
-    extract("actionExtract_YCbCr", "extractYCbCr", {kLuma, kBlueChroma, kRedChroma}, 3u,
-            "Extracting YCbCr from sequence "),
-    convert("actionConvert_to_8_bit", "convertTo8Bit", an::SampleType::UInt8, " - CONV_8_UINT", "8 bits", " to 8 bits"),
-    convert("actionConvert_to_signed_16_bit", "convertToSigned16Bit", an::SampleType::Int16, " - CONV_16_INT",
-            "signed 16 bits", " to signed 16 bits"),
-    convert("actionConvert_to_unsigned_16_bit", "convertToUnsigned16Bit", an::SampleType::UInt16, " - CONV_16_UINT",
-            "unsigned 16 bits", " to unsigned 16 bits"),
-    convert("actionConvert_to_signed_32_bit", "convertToSigned32Bit", an::SampleType::Int32, " - CONV_32_INT",
-            "signed 32 bits", " to signed 32 bits"),
-    convert("actionConvert_to_unsigned_32_bit", "convertToUnsigned32Bit", an::SampleType::UInt32, " - CONV_32_UINT",
-            "unsigned 32 bits", " to unsigned 32 bits"),
-    convert("actionConvert_to_32_bit_float", "convertToFloat32", an::SampleType::Float32, " - CONV_32_FLOAT",
-            "32 bits floating point", " to 32 bits floating point"),
-    convert("actionConvert_to_64_bit_float", "convertToFloat64", an::SampleType::Float64, " - CONV_64_FLOAT",
-            "64 bits floating point", " to 64 bits floating point"),
+    extract("actionExtract_CIE_L_a_b", {kCieL, kCieA, kCieB}, 3u, "Extracting CIE L*a*b from sequence "),
+    extract("actionExtract_CIE_X", {kCieX}, 1u, "Extracting CIE X channel from sequence "),
+    extract("actionExtract_CIE_Y", {kCieY}, 1u, "Extracting CIE Y channel from sequence "),
+    extract("actionExtract_CIE_Z", {kCieZ}, 1u, "Extracting CIE Z channel from sequence "),
+    extract("actionExtract_CIE_X_Y_Z", {kCieX, kCieY, kCieZ}, 3u, "Extracting CIE XYZ from sequence "),
+    extract("actionExtract_HSL_Hue", {kHslH}, 1u, "Extracting HSL Hue channel from sequence "),
+    extract("actionExtract_HSL_Saturation", {kHslS}, 1u, "Extracting HSL Saturation channel from sequence "),
+    extract("actionExtract_HSL_Lightness", {kHslL}, 1u, "Extracting HSL Lightness channel from sequence "),
+    extract("actionExtract_HSL", {kHslH, kHslS, kHslL}, 3u, "Extracting HSL from sequence "),
+    extract("actionExtract_HSV_Hue", {kHsvH}, 1u, "Extracting HSV Hue channel from sequence "),
+    extract("actionExtract_HSV_Saturation", {kHsvS}, 1u, "Extracting HSV Saturation channel from sequence "),
+    extract("actionExtract_HSV_Value", {kHsvV}, 1u, "Extracting HSV Value channel from sequence "),
+    extract("actionExtract_HSV", {kHsvH, kHsvS, kHsvV}, 3u, "Extracting HSV from sequence "),
+    extract("actionExtract_HSI_Hue", {kHsiH}, 1u, "Extracting HSI Hue channel from sequence "),
+    extract("actionExtract_HSI_Saturation", {kHsiS}, 1u, "Extracting HSI Saturation channel from sequence "),
+    extract("actionExtract_HSI_Intensity", {kHsiI}, 1u, "Extracting HSI Intensity channel from sequence "),
+    extract("actionExtract_HSI", {kHsiH, kHsiS, kHsiI}, 3u, "Extracting HSI from sequence "),
+    extract("actionExtract_YCbCr_Luminance", {kLuma}, 1u, "Extracting YCbCr Luma from sequence "),
+    extract("actionExtract_YCbCr_Blue_Chrominance", {kBlueChroma}, 1u, "Extracting YCbCr Blue Chroma from sequence "),
+    extract("actionExtract_YCbCr_Red_Chrominance", {kRedChroma}, 1u, "Extracting YCbCr Red Chroma from sequence "),
+    extract("actionExtract_YCbCr", {kLuma, kBlueChroma, kRedChroma}, 3u, "Extracting YCbCr from sequence "),
+    convert("actionConvert_to_8_bit", an::SampleType::UInt8, " - CONV_8_UINT", "8 bits", " to 8 bits"),
+    convert("actionConvert_to_signed_16_bit", an::SampleType::Int16, " - CONV_16_INT", "signed 16 bits",
+            " to signed 16 bits"),
+    convert("actionConvert_to_unsigned_16_bit", an::SampleType::UInt16, " - CONV_16_UINT", "unsigned 16 bits",
+            " to unsigned 16 bits"),
+    convert("actionConvert_to_signed_32_bit", an::SampleType::Int32, " - CONV_32_INT", "signed 32 bits",
+            " to signed 32 bits"),
+    convert("actionConvert_to_unsigned_32_bit", an::SampleType::UInt32, " - CONV_32_UINT", "unsigned 32 bits",
+            " to unsigned 32 bits"),
+    convert("actionConvert_to_32_bit_float", an::SampleType::Float32, " - CONV_32_FLOAT", "32 bits floating point",
+            " to 32 bits floating point"),
+    convert("actionConvert_to_64_bit_float", an::SampleType::Float64, " - CONV_64_FLOAT", "64 bits floating point",
+            " to 64 bits floating point"),
 };
 
 // ---- What an image is.
@@ -1497,13 +1482,6 @@ const ChannelAction* channelActionNamed(std::string_view action) noexcept
 {
     const auto found = std::find_if(kActions.begin(), kActions.end(),
                                     [action](const ChannelAction& row) { return action == row.action; });
-    return found == kActions.end() ? nullptr : &*found;
-}
-
-const ChannelAction* channelActionOfMember(std::string_view member) noexcept
-{
-    const auto found = std::find_if(kActions.begin(), kActions.end(),
-                                    [member](const ChannelAction& row) { return member == row.member; });
     return found == kActions.end() ? nullptr : &*found;
 }
 

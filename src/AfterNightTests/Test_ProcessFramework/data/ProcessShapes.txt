@@ -84,7 +84,6 @@ non_interactive.actionConvert_to_64_bit_float | runs without a window
 non_interactive.actionConvert_to_SER | runs without a window
 non_interactive.actionConvert_to_Image_List | runs without a window
 non_interactive.actionExport | runs without a window
-non_interactive.actionConvert_to_FITS | runs without a window
 tone_brightness.actionAdjustBrightness_Contrast | AdjustBrightnessAndContrastProcess | ImageRTPreviewControl | splitter: controls, preview | checkbox, preview pane, opens on | Apply, Close, Reset | 1 | yes | - | resizable | - | -
 tone_brightness.actionGamma_Correction | GammaCorrectionProcess | ImageRTPreviewControl | splitter: controls, preview | checkbox, preview pane, opens on | Apply, Close, Reset | 1 | yes | - | resizable | - | -
 tone_brightness.actionExposure | ExposureCorrectionProcess | ImageRTPreviewControl | splitter: controls, preview | checkbox, preview pane, opens on | Apply, Close, Reset | 1 | yes | - | resizable | - | -

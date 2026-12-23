@@ -4497,9 +4497,9 @@ sources Test_ProcessesMasks
     qt       core gui widgets
 
 # The channel and conversion actions and the image menu's other non-interactive actions: the one table every
-# extraction and conversion runs through, the non-interactive processes over a still image and over a sequence, the
-# channel extractor that runs the registered actions and the image operations' non-interactive half, run against the
-# processes library, which the suite links.
+# extraction and conversion runs through, the non-interactive processes over a still image and over a sequence,
+# `runChannelActionOnActiveView`, which runs a registered row on the active view, and the image operations'
+# non-interactive half, run against the processes library, which the suite links.
 sources Test_ProcessesChannels
     unit     src/AfterNightTests/Test_ProcessesChannels/main.cpp
     unit     src/AfterNightTests/Test_ProcessesChannels/ChannelsTestSupport.cpp

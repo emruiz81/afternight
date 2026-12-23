@@ -180,7 +180,6 @@ actionExtract_Sequence | Extract Sequence | Extract Sequence | - | window | movi
 actionNew_Sequence | New Sequence... | New Sequence | - | window | movie | plain | File
 actionConvert_to_SER | Convert to SER | Convert to SER | - | window | - | plain | Image > Sequence > Convert
 actionConvert_to_Image_List | Convert to Image List | Convert to Image List | - | window | - | plain | Image > Sequence > Convert
-actionConvert_to_FITS | Convert to FITS | Convert to FITS | - | window | - | plain | Image > Sequence > Convert
 actionCFA_Integer_Resample | CFA Integer Resample | CFA Integer Resample | - | window | grid_2 | plain | Process > Geometry
 actionMaximize_View | Maximize View | Maximize View | - | window | fullscreen | plain | Image > View
 actionPixel_Math_2 | Pixel Math | Pixel Math | - | window | - | plain | Process > Pixel Math
@@ -316,7 +315,6 @@ menu | menuImage | Image
         menu | menuConvert | Convert
             action | actionConvert_to_SER
             action | actionConvert_to_Image_List
-            action | actionConvert_to_FITS
         action | actionExtract_Frame
         action | actionExtract_Sequence
         action | actionExport

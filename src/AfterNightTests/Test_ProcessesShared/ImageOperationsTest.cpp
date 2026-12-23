@@ -2,9 +2,9 @@
 // SPDX-FileCopyrightText: 2026 Ezequiel Ruiz
 
 /// @file
-/// The image menu's four sequence actions the registry launches: Export opens the export window over the sequence the
-/// active view shows, Convert to FITS refuses by name and changes nothing, and the SER and image-list conversions run
-/// the non-interactive conversion on the view - each saying so when the view shows no sequence, or there is no view.
+/// The image menu's three sequence actions the registry launches: Export opens the export window over the sequence the
+/// active view shows, and the SER and image-list conversions run the non-interactive conversion on the view - each
+/// saying so when the view shows no sequence, or there is no view.
 
 #include "Test_ProcessesShared/ProcessesSharedTestSupport.h"
 
@@ -38,11 +38,6 @@ using an::tests::processes::settleView;
 using an::tests::processes::ViewHandle;
 using an::tests::processes::shared::registered;
 using an::tests::processes::shared::RegistrySnapshot;
-
-/// The refusal Convert to FITS gives a sequence: there is no FITS sequence container to convert to.
-const QString kNoFitsSequence = QStringLiteral("Converting to a FITS sequence is not available. Convert to Image List "
-                                               "writes every frame of the sequence as a FITS "
-                                               "file.");
 
 /// A view of a three-frame grey SER sequence written below a directory, made by the context's view factory as the
 /// application makes one, and made the active view.
@@ -153,57 +148,6 @@ TEST(ImageOperationsTest, ExportOfAStillImageOrOfNoViewSaysThereIsNoSequence)
               (QStringList{QStringLiteral("error:Export sequence"), QStringLiteral("error:Export sequence")}));
     EXPECT_EQ(context->errorTexts, (QStringList{QStringLiteral("No selected sequence to process"),
                                                 QStringLiteral("No selected sequence to process")}));
-}
-
-// Convert to FITS refuses a sequence by name and points at Convert to Image List: the sequence's document, its
-// representation, its metadata and its history are as they were, no view is made and nothing is run.
-TEST(ImageOperationsTest, ConvertToFitsIsRefusedByNameAndChangesNothing)
-{
-    const RegistrySnapshot snapshot;
-    std::unique_ptr<ProcessTestContext> context = openProcessContext();
-    ASSERT_NE(context, nullptr);
-    const InstalledContext installed(*context);
-    const an::tests::processes::shared::ClosesOpenedWindows closesWindows;
-    QTemporaryDir directory;
-    ASSERT_TRUE(directory.isValid());
-    ImageViewControl* view = activeSequenceView(*context, directory);
-    ASSERT_NE(view, nullptr);
-    const std::size_t viewsBefore = context->madeViews.size();
-    const an::ui::DocumentRevision revision = view->document().revision();
-    const std::optional<an::ImageDescriptor> described = view->document().descriptor();
-    ASSERT_NE(view->viewHistory(), nullptr);
-    const bool hadUndo = view->viewHistory()->hasUndo();
-
-    runImageOperation("actionConvert_to_FITS");
-    an::tests::processes::pumpQuietly();
-    EXPECT_EQ(context->messages, QStringList{QStringLiteral("error:Convert to FITS sequence")});
-    EXPECT_EQ(context->errorTexts, QStringList{kNoFitsSequence});
-    EXPECT_EQ(view->document().revision(), revision);
-    EXPECT_EQ(view->document().descriptor(), described);
-    EXPECT_TRUE(view->document().sequence().has_value());
-    EXPECT_EQ(view->viewHistory()->hasUndo(), hadUndo);
-    EXPECT_EQ(context->madeViews.size(), viewsBefore);
-}
-
-// Convert to FITS of a still image, or with no view, says there is no sequence to convert.
-TEST(ImageOperationsTest, ConvertToFitsOfAStillImageOrOfNoViewSaysThereIsNoSequence)
-{
-    const RegistrySnapshot snapshot;
-    std::unique_ptr<ProcessTestContext> context = openProcessContext();
-    ASSERT_NE(context, nullptr);
-    const InstalledContext installed(*context);
-    const an::tests::processes::shared::ClosesOpenedWindows closesWindows;
-    ViewHandle still = activeStillView(*context);
-    const an::ui::DocumentRevision revision = still->document().revision();
-
-    runImageOperation("actionConvert_to_FITS");
-    context->setActiveImageViewControl(nullptr);
-    runImageOperation("actionConvert_to_FITS");
-    EXPECT_EQ(context->messages, (QStringList{QStringLiteral("error:Convert to FITS sequence"),
-                                              QStringLiteral("error:Convert to FITS sequence")}));
-    EXPECT_EQ(context->errorTexts, (QStringList{QStringLiteral("No selected sequence to process"),
-                                                QStringLiteral("No selected sequence to process")}));
-    EXPECT_EQ(still->document().revision(), revision);
 }
 
 // The SER and image-list conversions run the non-interactive conversion on the active sequence's view, which then shows

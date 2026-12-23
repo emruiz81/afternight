@@ -57,7 +57,6 @@ non_interactive.actionConvert_to_64_bit_float | opens no process window
 non_interactive.actionConvert_to_SER | opens no process window
 non_interactive.actionConvert_to_Image_List | opens no process window
 non_interactive.actionExport | opens no process window
-non_interactive.actionConvert_to_FITS | opens no process window
 tone_brightness.actionAdjustBrightness_Contrast | preview page | wide
 tone_brightness.actionGamma_Correction | preview page | wide
 tone_brightness.actionExposure | preview page | wide

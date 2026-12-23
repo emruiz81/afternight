@@ -15,7 +15,7 @@
     {"menu": "Image > Mask", "entries": ["Select Mask", "Remove Mask", "Invert Mask", "Enable Mask", "Show Mask", "Rendering Mode"]},
     {"menu": "Image > Mask > Rendering Mode", "entries": ["Overlay Red", "Overlay Green", "Overlay Blue", "Overlay Yellow", "Overlay Magenta", "Overlay Cyan", "Replace", "Multiply"]},
     {"menu": "Image > Sequence", "entries": ["Convert", "Extract Frame", "Extract Sequence", "Export..."]},
-    {"menu": "Image > Sequence > Convert", "entries": ["Convert to SER", "Convert to Image List", "Convert to FITS"]},
+    {"menu": "Image > Sequence > Convert", "entries": ["Convert to SER", "Convert to Image List"]},
     {"menu": "Image > View", "entries": ["Zoom In", "Zoom Out", "Zoom 100%", "Fit To Window", "Maximize View"]},
     {"menu": "Process", "entries": ["Favorite Processes", "Recent Processes", "Adjustments", "Background Modelization", "Color Calibration", "Color Spaces", "Details", "Filters", "Geometry", "Intensity Transformations", "Mask Generation", "Morphology", "Multiscale", "Noise Reduction", "Pixel Math", "Preprocess", "Star Processing", "Utilities", "Apply"]},
     {"menu": "Process > Favorite Processes", "varies": true},

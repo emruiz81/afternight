@@ -25,6 +25,11 @@ made or painted a star [mask](glossary.md#mask); that is now an option of the pr
 | Profiled Starmask Recombination | [Starmask Recombination](../processes/star-operations/starmask-recombination.md) | **Mask** at **Star Profile**, the profile's settings at their defaults |
 | Starnet++ Star Mask | [Starnet++](../processes/star-operations/starnet.md) | **Output** at **Star Mask Only**, with **Shape Star Mask** for a gray or black and white mask |
 
+A [sequence](glossary.md#sequence) command is gone too: **Convert to FITS**, of **Image > Sequence > Convert**. It
+converted nothing, because AfterNight writes no [FITS](glossary.md#fits) sequence container. To have a sequence's
+frames as FITS files, choose [**Convert to Image List**](../processes/utility/non-interactive-processes.md), which
+writes each frame as a FITS file of its own.
+
 ## What changes for a saved setting
 
 A retired process leaves no setting behind: a favourite or a recent process that names it is dropped from those lists

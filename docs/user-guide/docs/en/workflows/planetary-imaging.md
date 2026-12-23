@@ -87,10 +87,6 @@ added. A mosaic stays a mosaic.
     A **Save File** window follows the write. For a list named `jupiter.anseq`, the folder `jupiter-frames` then holds
     `jupiter-0.fits`, `jupiter-1.fits` and so on, one file of about 0.6 MB for each frame of the guide's video.
 
-??? wrong "If it goes wrong: Convert to FITS is disabled"
-    **Image > Sequence > Convert > Convert to FITS** is never available. Save as an `.anseq` list as above, or use
-    **Convert to Image List**, which writes a temporary list that you then save.
-
 ### Register the frames
 
 Choose [**Process > Preprocess > Image Registration**](../processes/registration-alignment/image-registration.md),

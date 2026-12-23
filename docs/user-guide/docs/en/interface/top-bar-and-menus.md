@@ -338,8 +338,8 @@ controls:
   - name: Sequence
     kind: action
     default: ""
-    effect: "**Convert**, with **Convert to SER**, **Convert to Image List** and **Convert to FITS**, then **Extract Frame**, **Extract Sequence** and **Export...**."
-    enabled: For a sequence. The sequence's own kind is greyed. **Convert to FITS** is always greyed; **Convert to Image List** writes each frame as a FITS file.
+    effect: "**Convert**, with **Convert to SER** and **Convert to Image List**, then **Extract Frame**, **Extract Sequence** and **Export...**."
+    enabled: For a sequence. The sequence's own kind is greyed. **Convert to Image List** writes each frame as a FITS file.
     tradeoff: A conversion or an export writes a copy of every frame to disk.
   - name: View
     kind: action

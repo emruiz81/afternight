@@ -92,7 +92,6 @@ public:
     void convertToSERSeq() const;
     void convertToImageListSeq() const;
     void exportSeq() const;
-    void convertToFITSSeq() const;
 
     void horizontalMirror() const;
     void verticalMirror() const;

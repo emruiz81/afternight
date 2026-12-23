@@ -6,8 +6,8 @@
 /// table, under its id, category and launch mode, reaching its member and through it its window or non-interactive
 /// process - with each process's descriptor stating the name the process attaches to a view under, whether it needs the
 /// view to itself and whether it refuses a sequence, which the launcher's guards and the menu's action state read. The
-/// registry's launches reach the launcher's entry points and the channel extractor, which this suite's stand-ins
-/// record.
+/// registry's launches reach the launcher's entry points, the channel and conversion commands' table and the image
+/// operations coordinator, which this suite's stand-ins record.
 
 #include "Test_ProcessesShared/ProcessesSharedTestSupport.h"
 #include "fixtures/harness/QObjectCensus.h"
@@ -49,7 +49,8 @@ using an::tests::processes::shared::registered;
 using an::tests::processes::shared::RegistrySnapshot;
 using Mode = an::ui::process_registry::ProcessLaunchMode;
 
-/// What reaches an action's work: the launcher, the channel extractor or the image operations coordinator.
+/// What reaches an action's work: the launcher, the channel and conversion commands' table or the image operations
+/// coordinator.
 enum class Kind
 {
     Launcher,
@@ -57,9 +58,9 @@ enum class Kind
     ImageOperation
 };
 
-/// One action as the registry holds it - its category, action, launch mode and the member it reaches - with what that
-/// member opens and, for a process, the name and the exclusive access its class states and whether it refuses a
-/// sequence.
+/// One action as the registry holds it - its category, action, launch mode and the member it reaches, none for a
+/// channel or conversion command, which runs its row of the table - with what that member opens and, for a process,
+/// the name and the exclusive access its class states and whether it refuses a sequence.
 struct Registration
 {
     const char* category;
@@ -75,93 +76,61 @@ struct Registration
 
 /// Every registration the registry holds, in its order, and each process's name and exclusive access as the class's
 /// own static members state them.
-constexpr std::array<Registration, 113u> kRegistrations{{
+constexpr std::array<Registration, 112u> kRegistrations{{
     {"non_interactive", "actionExtract_Frame", Mode::NonInteractive, Kind::Launcher, "executeExtractFrame",
      "NonInteractiveProcesses::extractFrame", "", false, false},
     {"multi_image_stacking", "actionExtract_Sequence", Mode::SingleImage, Kind::Launcher, "extractSequence",
      "ExtractSequenceProcess", "Extract Sequence", false, false},
-    {"non_interactive", "actionExtract_Red_Channel", Mode::NonInteractive, Kind::Channel, "extractRedChannel", "", "",
-     false, false},
-    {"non_interactive", "actionExtract_Green_Channel", Mode::NonInteractive, Kind::Channel, "extractGreenChannel", "",
-     "", false, false},
-    {"non_interactive", "actionExtract_Blue_Channel", Mode::NonInteractive, Kind::Channel, "extractBlueChannel", "", "",
-     false, false},
-    {"non_interactive", "actionExtract_RGB_Channels", Mode::NonInteractive, Kind::Channel, "extractRGBChannels", "", "",
-     false, false},
-    {"non_interactive", "actionExtract_CIE_L", Mode::NonInteractive, Kind::Channel, "extractCIEL", "", "", false,
+    {"non_interactive", "actionExtract_Red_Channel", Mode::NonInteractive, Kind::Channel, "", "", "", false, false},
+    {"non_interactive", "actionExtract_Green_Channel", Mode::NonInteractive, Kind::Channel, "", "", "", false, false},
+    {"non_interactive", "actionExtract_Blue_Channel", Mode::NonInteractive, Kind::Channel, "", "", "", false, false},
+    {"non_interactive", "actionExtract_RGB_Channels", Mode::NonInteractive, Kind::Channel, "", "", "", false, false},
+    {"non_interactive", "actionExtract_CIE_L", Mode::NonInteractive, Kind::Channel, "", "", "", false, false},
+    {"non_interactive", "actionExtract_CIE_a", Mode::NonInteractive, Kind::Channel, "", "", "", false, false},
+    {"non_interactive", "actionExtract_CIE_b", Mode::NonInteractive, Kind::Channel, "", "", "", false, false},
+    {"non_interactive", "actionExtract_CIE_c", Mode::NonInteractive, Kind::Channel, "", "", "", false, false},
+    {"non_interactive", "actionExtract_CIE_h", Mode::NonInteractive, Kind::Channel, "", "", "", false, false},
+    {"non_interactive", "actionExtract_CIE_L_c_h", Mode::NonInteractive, Kind::Channel, "", "", "", false, false},
+    {"non_interactive", "actionExtract_CIE_a_b", Mode::NonInteractive, Kind::Channel, "", "", "", false, false},
+    {"non_interactive", "actionExtract_CIE_L_a_b", Mode::NonInteractive, Kind::Channel, "", "", "", false, false},
+    {"non_interactive", "actionExtract_CIE_X", Mode::NonInteractive, Kind::Channel, "", "", "", false, false},
+    {"non_interactive", "actionExtract_CIE_Y", Mode::NonInteractive, Kind::Channel, "", "", "", false, false},
+    {"non_interactive", "actionExtract_CIE_Z", Mode::NonInteractive, Kind::Channel, "", "", "", false, false},
+    {"non_interactive", "actionExtract_CIE_X_Y_Z", Mode::NonInteractive, Kind::Channel, "", "", "", false, false},
+    {"non_interactive", "actionExtract_HSL_Hue", Mode::NonInteractive, Kind::Channel, "", "", "", false, false},
+    {"non_interactive", "actionExtract_HSL_Saturation", Mode::NonInteractive, Kind::Channel, "", "", "", false, false},
+    {"non_interactive", "actionExtract_HSL_Lightness", Mode::NonInteractive, Kind::Channel, "", "", "", false, false},
+    {"non_interactive", "actionExtract_HSL", Mode::NonInteractive, Kind::Channel, "", "", "", false, false},
+    {"non_interactive", "actionExtract_HSV_Hue", Mode::NonInteractive, Kind::Channel, "", "", "", false, false},
+    {"non_interactive", "actionExtract_HSV_Saturation", Mode::NonInteractive, Kind::Channel, "", "", "", false, false},
+    {"non_interactive", "actionExtract_HSV_Value", Mode::NonInteractive, Kind::Channel, "", "", "", false, false},
+    {"non_interactive", "actionExtract_HSV", Mode::NonInteractive, Kind::Channel, "", "", "", false, false},
+    {"non_interactive", "actionExtract_HSI_Hue", Mode::NonInteractive, Kind::Channel, "", "", "", false, false},
+    {"non_interactive", "actionExtract_HSI_Saturation", Mode::NonInteractive, Kind::Channel, "", "", "", false, false},
+    {"non_interactive", "actionExtract_HSI_Intensity", Mode::NonInteractive, Kind::Channel, "", "", "", false, false},
+    {"non_interactive", "actionExtract_HSI", Mode::NonInteractive, Kind::Channel, "", "", "", false, false},
+    {"non_interactive", "actionExtract_YCbCr_Luminance", Mode::NonInteractive, Kind::Channel, "", "", "", false, false},
+    {"non_interactive", "actionExtract_YCbCr_Blue_Chrominance", Mode::NonInteractive, Kind::Channel, "", "", "", false,
      false},
-    {"non_interactive", "actionExtract_CIE_a", Mode::NonInteractive, Kind::Channel, "extractCIEA", "", "", false,
+    {"non_interactive", "actionExtract_YCbCr_Red_Chrominance", Mode::NonInteractive, Kind::Channel, "", "", "", false,
      false},
-    {"non_interactive", "actionExtract_CIE_b", Mode::NonInteractive, Kind::Channel, "extractCIEB", "", "", false,
+    {"non_interactive", "actionExtract_YCbCr", Mode::NonInteractive, Kind::Channel, "", "", "", false, false},
+    {"non_interactive", "actionConvert_to_8_bit", Mode::NonInteractive, Kind::Channel, "", "", "", false, false},
+    {"non_interactive", "actionConvert_to_signed_16_bit", Mode::NonInteractive, Kind::Channel, "", "", "", false,
      false},
-    {"non_interactive", "actionExtract_CIE_c", Mode::NonInteractive, Kind::Channel, "extractCIEC", "", "", false,
+    {"non_interactive", "actionConvert_to_unsigned_16_bit", Mode::NonInteractive, Kind::Channel, "", "", "", false,
      false},
-    {"non_interactive", "actionExtract_CIE_h", Mode::NonInteractive, Kind::Channel, "extractCIEH", "", "", false,
+    {"non_interactive", "actionConvert_to_signed_32_bit", Mode::NonInteractive, Kind::Channel, "", "", "", false,
      false},
-    {"non_interactive", "actionExtract_CIE_L_c_h", Mode::NonInteractive, Kind::Channel, "extractCIELCH", "", "", false,
+    {"non_interactive", "actionConvert_to_unsigned_32_bit", Mode::NonInteractive, Kind::Channel, "", "", "", false,
      false},
-    {"non_interactive", "actionExtract_CIE_a_b", Mode::NonInteractive, Kind::Channel, "extractCIEAB", "", "", false,
-     false},
-    {"non_interactive", "actionExtract_CIE_L_a_b", Mode::NonInteractive, Kind::Channel, "extractCIELAB", "", "", false,
-     false},
-    {"non_interactive", "actionExtract_CIE_X", Mode::NonInteractive, Kind::Channel, "extractCIEX", "", "", false,
-     false},
-    {"non_interactive", "actionExtract_CIE_Y", Mode::NonInteractive, Kind::Channel, "extractCIEY", "", "", false,
-     false},
-    {"non_interactive", "actionExtract_CIE_Z", Mode::NonInteractive, Kind::Channel, "extractCIEZ", "", "", false,
-     false},
-    {"non_interactive", "actionExtract_CIE_X_Y_Z", Mode::NonInteractive, Kind::Channel, "extractCIEXYZ", "", "", false,
-     false},
-    {"non_interactive", "actionExtract_HSL_Hue", Mode::NonInteractive, Kind::Channel, "extractHSL_H", "", "", false,
-     false},
-    {"non_interactive", "actionExtract_HSL_Saturation", Mode::NonInteractive, Kind::Channel, "extractHSL_S", "", "",
-     false, false},
-    {"non_interactive", "actionExtract_HSL_Lightness", Mode::NonInteractive, Kind::Channel, "extractHSL_L", "", "",
-     false, false},
-    {"non_interactive", "actionExtract_HSL", Mode::NonInteractive, Kind::Channel, "extractHSL", "", "", false, false},
-    {"non_interactive", "actionExtract_HSV_Hue", Mode::NonInteractive, Kind::Channel, "extractHSV_H", "", "", false,
-     false},
-    {"non_interactive", "actionExtract_HSV_Saturation", Mode::NonInteractive, Kind::Channel, "extractHSV_S", "", "",
-     false, false},
-    {"non_interactive", "actionExtract_HSV_Value", Mode::NonInteractive, Kind::Channel, "extractHSV_V", "", "", false,
-     false},
-    {"non_interactive", "actionExtract_HSV", Mode::NonInteractive, Kind::Channel, "extractHSV", "", "", false, false},
-    {"non_interactive", "actionExtract_HSI_Hue", Mode::NonInteractive, Kind::Channel, "extractHSI_H", "", "", false,
-     false},
-    {"non_interactive", "actionExtract_HSI_Saturation", Mode::NonInteractive, Kind::Channel, "extractHSI_S", "", "",
-     false, false},
-    {"non_interactive", "actionExtract_HSI_Intensity", Mode::NonInteractive, Kind::Channel, "extractHSI_I", "", "",
-     false, false},
-    {"non_interactive", "actionExtract_HSI", Mode::NonInteractive, Kind::Channel, "extractHSI", "", "", false, false},
-    {"non_interactive", "actionExtract_YCbCr_Luminance", Mode::NonInteractive, Kind::Channel, "extractYCbCr_Y", "", "",
-     false, false},
-    {"non_interactive", "actionExtract_YCbCr_Blue_Chrominance", Mode::NonInteractive, Kind::Channel, "extractYCbCr_Cb",
-     "", "", false, false},
-    {"non_interactive", "actionExtract_YCbCr_Red_Chrominance", Mode::NonInteractive, Kind::Channel, "extractYCbCr_Cr",
-     "", "", false, false},
-    {"non_interactive", "actionExtract_YCbCr", Mode::NonInteractive, Kind::Channel, "extractYCbCr", "", "", false,
-     false},
-    {"non_interactive", "actionConvert_to_8_bit", Mode::NonInteractive, Kind::Channel, "convertTo8Bit", "", "", false,
-     false},
-    {"non_interactive", "actionConvert_to_signed_16_bit", Mode::NonInteractive, Kind::Channel, "convertToSigned16Bit",
-     "", "", false, false},
-    {"non_interactive", "actionConvert_to_unsigned_16_bit", Mode::NonInteractive, Kind::Channel,
-     "convertToUnsigned16Bit", "", "", false, false},
-    {"non_interactive", "actionConvert_to_signed_32_bit", Mode::NonInteractive, Kind::Channel, "convertToSigned32Bit",
-     "", "", false, false},
-    {"non_interactive", "actionConvert_to_unsigned_32_bit", Mode::NonInteractive, Kind::Channel,
-     "convertToUnsigned32Bit", "", "", false, false},
-    {"non_interactive", "actionConvert_to_32_bit_float", Mode::NonInteractive, Kind::Channel, "convertToFloat32", "",
-     "", false, false},
-    {"non_interactive", "actionConvert_to_64_bit_float", Mode::NonInteractive, Kind::Channel, "convertToFloat64", "",
-     "", false, false},
+    {"non_interactive", "actionConvert_to_32_bit_float", Mode::NonInteractive, Kind::Channel, "", "", "", false, false},
+    {"non_interactive", "actionConvert_to_64_bit_float", Mode::NonInteractive, Kind::Channel, "", "", "", false, false},
     {"non_interactive", "actionConvert_to_SER", Mode::NonInteractive, Kind::ImageOperation, "convertToSERSeq", "", "",
      false, false},
     {"non_interactive", "actionConvert_to_Image_List", Mode::NonInteractive, Kind::ImageOperation,
      "convertToImageListSeq", "", "", false, false},
     {"non_interactive", "actionExport", Mode::NonInteractive, Kind::ImageOperation, "exportSeq", "", "", false, false},
-    {"non_interactive", "actionConvert_to_FITS", Mode::NonInteractive, Kind::ImageOperation, "convertToFITSSeq", "", "",
-     false, false},
     {"tone_brightness", "actionAdjustBrightness_Contrast", Mode::SingleImage, Kind::Launcher,
      "adjustBrightnessAndContrast", "AdjustBrightnessAndContrastProcess", "Adjust Brightness And Contrast", false,
      false},
@@ -655,9 +624,8 @@ TEST(ProcessRegistryTest, ExtractFrameOfAStillImageSaysThereIsNoSequence)
         << context->messages.front().toStdString();
 }
 
-// Every channel extraction and conversion runs, through its extractor member, the non-interactive process of the same
-// name on the active view, which opens what it makes as new views and says nothing; with no view it says so and runs
-// nothing.
+// Every channel extraction and conversion runs its row of the table on the active view, which opens what it makes as
+// new views and says nothing; with no view it says so and runs nothing.
 TEST(ProcessRegistryTest, EveryChannelActionReachesTheExtractionOfItsName)
 {
     const RegistrySnapshot snapshot;

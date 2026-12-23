@@ -471,5 +471,5 @@ bin\clang-cl\release\Test_ProcessesShared.exe --gtest_filter=ProcessApplyBenchma
 
 Times are read between turns of the GUI thread's event loop and carry a few milliseconds of resolution; compare two
 builds by alternating runs of each on one quiet host, as the drags are compared. Actions that open a file dialog or
-need a mask or a sequence (Export, the conversions to FITS, SER and an image list, Extract Frame, Select and Remove
-Mask) change nothing over a bare frame and wait out the patience; name them in `AN_BENCH_SKIP`.
+need a mask or a sequence (Export, the conversions to SER and an image list, Extract Frame, Select and Remove Mask)
+change nothing over a bare frame and wait out the patience; name them in `AN_BENCH_SKIP`.

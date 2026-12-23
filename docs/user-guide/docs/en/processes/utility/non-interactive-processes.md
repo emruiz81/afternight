@@ -556,13 +556,6 @@ controls:
       further. A frame of another type than the first is converted to the first frame's type.
     scope: Every frame as the file holds it. A mosaic stays a mosaic.
     persistence: The source file is not changed, and its frame rate is passed to the list.
-  - name: Convert to FITS
-    kind: action
-    default: ""
-    effect: >-
-      Converts nothing. Chosen another way, it says "Converting to a FITS sequence is not available. Convert to Image
-      List writes every frame of the sequence as a FITS file."
-    enabled: Greyed for every sequence. Choose **Convert to Image List** for frames as FITS files.
   - name: Extract Frame
     kind: action
     default: ""
@@ -776,10 +769,6 @@ A **Convert Format** entry is greyed
 "... sequence cannot hold unsigned 16 bits; convert it to an image list first", or the same of another type
 :   **Cause.** A conversion of a sequence writes the source's container, which cannot store that type.
 :   **Fix.** Choose **Image > Sequence > Convert > Convert to Image List**, then convert the new sequence.
-
-**Convert to FITS** is greyed
-:   **Cause.** AfterNight writes no [FITS](../../reference/glossary.md#fits) sequence container.
-:   **Fix.** Choose **Convert to Image List**, which writes each frame as a FITS file.
 
 A command on a still image did nothing, and a message titled **Image History** says "Could NOT apply ..."
 :   **Cause.** The history could not keep the image the command would replace, often for lack of memory.

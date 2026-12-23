@@ -197,20 +197,6 @@ void ImageOperationsCoordinator::exportSeq() const
     }
 }
 
-void ImageOperationsCoordinator::convertToFITSSeq() const
-{
-    auto* control = sequenceControlOrNotify("Convert to FITS sequence", "No selected sequence to process");
-    if (!control)
-    {
-        return;
-    }
-
-    // The engine reads and writes no FITS sequence container, so there is nothing to convert to. Convert to Image
-    // List writes every frame as a FITS file.
-    notifyError("Convert to FITS sequence", "Converting to a FITS sequence is not available. Convert to Image List "
-                                            "writes every frame of the sequence as a FITS file.");
-}
-
 void ImageOperationsCoordinator::horizontalMirror() const
 {
     auto* control = activeControlOrNotify("Image horizontal mirror", "No selected image to process");

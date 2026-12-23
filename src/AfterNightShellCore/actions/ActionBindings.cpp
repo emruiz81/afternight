@@ -92,7 +92,6 @@ constexpr ProcessBinding kProcessBindings[] = {
     {ids::kConvertToSER, kCategoryNonInteractive},
     {ids::kConvertToImageList, kCategoryNonInteractive},
     {ids::kExport, kCategoryNonInteractive},
-    {ids::kConvertToFITS, kCategoryNonInteractive},
     {ids::kAdjustBrightnessContrast, kCategoryToneBrightness},
     {ids::kGammaCorrection, kCategoryToneBrightness},
     {ids::kExposure, kCategoryToneBrightness},

@@ -170,7 +170,6 @@ inline constexpr std::string_view kExtractSequence = "actionExtract_Sequence";
 inline constexpr std::string_view kNewSequence = "actionNew_Sequence";
 inline constexpr std::string_view kConvertToSER = "actionConvert_to_SER";
 inline constexpr std::string_view kConvertToImageList = "actionConvert_to_Image_List";
-inline constexpr std::string_view kConvertToFITS = "actionConvert_to_FITS";
 inline constexpr std::string_view kCFAIntegerResample = "actionCFA_Integer_Resample";
 inline constexpr std::string_view kMaximizeView = "actionMaximize_View";
 inline constexpr std::string_view kPixelMath2 = "actionPixel_Math_2";
