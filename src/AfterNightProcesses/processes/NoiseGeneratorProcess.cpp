@@ -313,14 +313,7 @@ ProgressDialogControl* NoiseGeneratorProcess::getProgressDialogControl(const boo
 
 void NoiseGeneratorProcess::settingsUpdatedImpl()
 {
-    /*if (sigmaValue->value() == 0.0)
-    {
-        m_ui.buttonBox->button(QDialogButtonBox::Apply)->setEnabled(false);
-    }
-    else*/
-    {
-        m_ui.buttonBox->button(QDialogButtonBox::Apply)->setEnabled(true);
-    }
+    m_ui.buttonBox->button(QDialogButtonBox::Apply)->setEnabled(true);
 }
 
 void NoiseGeneratorProcess::enableProcessControlsImpl(bool enabled)
@@ -328,15 +321,6 @@ void NoiseGeneratorProcess::enableProcessControlsImpl(bool enabled)
     m_ui.buttonBox->button(QDialogButtonBox::Apply)->setEnabled(enabled);
     m_ui.buttonBox->button(QDialogButtonBox::Close)->setEnabled(enabled);
     m_ui.buttonBox->button(QDialogButtonBox::Reset)->setEnabled(enabled);
-    /*if (enabled)
-    {
-        m_ui.buttonBox->button(QDialogButtonBox::Apply)->setEnabled(sigmaValue->value() != 0.0);
-    }
-    else
-    {
-        m_ui.buttonBox->button(QDialogButtonBox::Apply)->setEnabled(false);
-    }
-    */
 
     if (enabled)
     {

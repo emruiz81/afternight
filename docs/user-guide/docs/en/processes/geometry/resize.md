@@ -20,7 +20,7 @@ glance:
     One image or sequence of any pixel type and any number of channels. A raw color-filter mosaic only after you
     answer Yes to the Resize CFA question.
   outputs: >-
-    The same view, replaced, with one history step, at 1 to 100000 pixels a side. Its pixel type, its channels and the
+    The same view, replaced, with one history step, at least 1 pixel a side. Its pixel type, its channels and the
     shape of its pixels are kept. No file, preset or report is written.
   state: >-
     Any image: a calibrated, registered linear image for a resize you will measure, or a duplicate of a finished
@@ -99,7 +99,7 @@ controls:
     object: targetWidth
     kind: spinbox
     default: The image's width
-    widget: {min: 1, max: 100000, step: 1}
+    widget: {min: 1, max: 2147483647, step: 1}
     effect: Sets the result's width in pixels, under **Target Px**. The **% Adjust** box of the row shows it as a percentage of the image's width.
     range: With **Keep aspect ratio** ticked, the height takes the same percentage, cut to a whole pixel.
     tradeoff: More pixels take more memory and time, and an enlargement adds no information.
@@ -118,7 +118,7 @@ controls:
     object: targetHeight
     kind: spinbox
     default: The image's height
-    widget: {min: 1, max: 100000, step: 1}
+    widget: {min: 1, max: 2147483647, step: 1}
     effect: Sets the result's height in pixels, under **Target Px**. The **% Adjust** box of the row shows it as a percentage of the image's height.
     range: With **Keep aspect ratio** ticked, the width takes the same percentage, cut to a whole pixel.
     tradeoff: A height and a width of different percentages stretch every star and object along one axis.

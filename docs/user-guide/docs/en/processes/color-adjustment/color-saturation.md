@@ -100,9 +100,9 @@ controls:
     default: Global
     options: [Global, Pink-Red / Red-Orange, Orange-Brown / Yellow, Yellow-Green / Green-Cyan, Cyan, Cyan-Blue / Blue-Magenta, Magenta / Pink]
     effect: Chooses the hues whose saturation changes. **Global** takes every hue. Each other choice takes one range of hue angles, and a pixel outside it keeps its saturation.
-    range: "In degrees, with red at 0, green at 120 and blue at 240: **Global** 0 to 360, **Pink-Red / Red-Orange** 346 to 360 and 0 to 20, **Orange-Brown / Yellow** 21 to 60, **Yellow-Green / Green-Cyan** 61 to 200, **Cyan** 170 to 200, **Cyan-Blue / Blue-Magenta** 201 to 280 and **Magenta / Pink** 281 to 345. Both ends are included."
+    range: "In degrees, with red at 0, green at 120 and blue at 240: **Global** 0 to 360, **Pink-Red / Red-Orange** 346 to 360 and 0 to 20, **Orange-Brown / Yellow** 21 to 60, **Yellow-Green / Green-Cyan** 61 to 169, **Cyan** 170 to 200, **Cyan-Blue / Blue-Magenta** 201 to 280 and **Magenta / Pink** 281 to 345. Both ends are included."
     enabled: Disabled while Apply runs.
-    tradeoff: The edges are hard, with no feathering, so a smooth change of color can show a step where it crosses one. A hue between two ranges, such as 20.5 degrees, is in neither. **Cyan** lies inside **Yellow-Green / Green-Cyan**. The names label the ranges and are not calibrated bands of the spectrum.
+    tradeoff: The edges are hard, with no feathering, so a smooth change of color can show a step where it crosses one. A hue between two ranges, such as 20.5 degrees, is in neither, and no hue is in two. The names label the ranges and are not calibrated bands of the spectrum.
     scope: The preview and Apply, on the pixels above the cutoff, all three channels together, for images and sequences. A mask is blended afterwards.
     persistence: Until the task closes. **Reset** and a finished Apply return it to **Global**.
   - name: Amount
@@ -242,7 +242,7 @@ red. With a cutoff of 0.5 or more it is not changed at all, whatever **Hue** and
 | --- | --- | --- |
 | One family of colors is too weak | The narrowest range that holds it, and **Amount** at 0.05 | Raise **Amount** slowly. Stop when the borders of the range, colored noise or halos show. |
 | The sky gains color, or faint color does not change | **Background factor** at 1.00, compared with 0.00 | Set **Amount** first, then raise the factor only as far as the sky needs. |
-| A color near the edge of a range | **Global**, then the two neighboring ranges | Compare them. **Cyan** is narrow, and **Yellow-Green / Green-Cyan** covers it too. |
+| A color near the edge of a range | **Global**, then the two neighboring ranges | Compare them. **Cyan** is narrow, from 170 to 200 degrees. |
 | A change through a mask | The mask checked first, with its inversion | Then set **Hue**, **Amount** and **Background factor**, and check where the mask's edge meets a hue border. |
 
 ## When it goes wrong
@@ -269,10 +269,6 @@ Nothing changes
 A faint colored structure does not change
 :   **Cause.** Its lightness is at or below the cutoff.
 :   **Fix.** Lower **Background factor**, and protect the sky with a mask instead.
-
-Yellow-Green / Green-Cyan changes the cyan too
-:   **Cause.** **Cyan**, from 170 to 200 degrees, lies inside **Yellow-Green / Green-Cyan**, from 61 to 200.
-:   **Fix.** Choose **Cyan** for cyan alone, and compare with **Global**.
 
 A color near the border of two ranges does not change
 :   **Cause.** Its hue lies in the one-degree gap between the two ranges, which neither takes.

@@ -10,6 +10,8 @@
 
 #include <AfterNightEngine/Algorithms/NoiseReduction/TotalVariationDenoise.h>
 
+#include <cmath>
+
 TotalVariationDenoiseProcess::TotalVariationDenoiseProcess(ImageViewControl* control)
     : an::ui::TypedProcessControl<TotalVariationDenoiseParams>(control, getProcessNameStatic())
 {
@@ -81,19 +83,37 @@ void TotalVariationDenoiseProcess::on_maxIterationsChanged(int value)
 
 void TotalVariationDenoiseProcess::on_algorithmSelector_currentTextChanged(const QString& str)
 {
-    if (str == "Bregman")
+    // Each algorithm has its own epsilon and iterations to start from. A value still at the other algorithm's default
+    // takes the chosen one's; a value a person set is kept.
+    struct Defaults
     {
-        maxIterationsControl->setValue(100);
-        epsControl->setValue(0.001);
+        double epsilon;
+        int iterations;
+    };
+    static constexpr Defaults kBregman{0.001, 100};
+    static constexpr Defaults kChambolle{0.0002, 200};
+    const bool bregman = str == "Bregman";
+    if (!bregman && str != "Chambolle")
+    {
+        settingsUpdated();
+        return;
+    }
+    const Defaults& chosen = bregman ? kBregman : kChambolle;
+    const Defaults& other = bregman ? kChambolle : kBregman;
+    // The epsilon box shows four decimals: a default is recognised as it is shown.
+    if (std::abs(m_ui.epsValue->value() - other.epsilon) < 0.00005)
+    {
+        epsControl->setValue(chosen.epsilon);
+    }
+    if (m_ui.maxIterationsValue->value() == other.iterations)
+    {
+        maxIterationsControl->setValue(chosen.iterations);
+    }
+    if (bregman)
+    {
         m_ui.isotropic->setChecked(true);
-        m_ui.isotropic->setEnabled(true);
     }
-    else if (str == "Chambolle")
-    {
-        maxIterationsControl->setValue(200);
-        epsControl->setValue(0.0002);
-        m_ui.isotropic->setEnabled(false);
-    }
+    m_ui.isotropic->setEnabled(bregman);
 
     settingsUpdated();
 }
@@ -207,14 +227,7 @@ ProgressDialogControl* TotalVariationDenoiseProcess::getProgressDialogControl(co
 
 void TotalVariationDenoiseProcess::settingsUpdatedImpl()
 {
-    /*if (sigmaValue->value() == 0.0)
-    {
-        m_ui.buttonBox->button(QDialogButtonBox::Apply)->setEnabled(false);
-    }
-    else*/
-    {
-        m_ui.buttonBox->button(QDialogButtonBox::Apply)->setEnabled(true);
-    }
+    m_ui.buttonBox->button(QDialogButtonBox::Apply)->setEnabled(true);
 }
 
 void TotalVariationDenoiseProcess::enableProcessControlsImpl(bool enabled)

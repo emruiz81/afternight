@@ -20,6 +20,7 @@
 #include <QtWidgets/QVBoxLayout>
 #include <QtWidgets/QWidget>
 
+#include "processes/ImageSizeLimits.h"
 #include "theme/AnDesignTokens.h"
 
 namespace an::ui::processes
@@ -82,7 +83,7 @@ public:
 
         targetPosX = new QSpinBox(layoutWidget1);
         targetPosX->setObjectName("targetPosX");
-        targetPosX->setMaximum(100000);
+        targetPosX->setMaximum(kMaximumImageSide);
         targetPosX->setMinimumWidth(80);
 
         formLayout->setWidget(0, QFormLayout::ItemRole::FieldRole, targetPosX);
@@ -94,7 +95,7 @@ public:
 
         targetPosY = new QSpinBox(layoutWidget1);
         targetPosY->setObjectName("targetPosY");
-        targetPosY->setMaximum(100000);
+        targetPosY->setMaximum(kMaximumImageSide);
         targetPosY->setMinimumWidth(80);
 
         formLayout->setWidget(1, QFormLayout::ItemRole::FieldRole, targetPosY);
@@ -106,7 +107,7 @@ public:
 
         targetWidth = new QSpinBox(layoutWidget1);
         targetWidth->setObjectName("targetWidth");
-        targetWidth->setMaximum(100000);
+        targetWidth->setMaximum(kMaximumImageSide);
         targetWidth->setMinimumWidth(80);
 
         formLayout->setWidget(2, QFormLayout::ItemRole::FieldRole, targetWidth);
@@ -118,7 +119,7 @@ public:
 
         targetHeight = new QSpinBox(layoutWidget1);
         targetHeight->setObjectName("targetHeight");
-        targetHeight->setMaximum(100000);
+        targetHeight->setMaximum(kMaximumImageSide);
         targetHeight->setMinimumWidth(80);
 
         formLayout->setWidget(3, QFormLayout::ItemRole::FieldRole, targetHeight);

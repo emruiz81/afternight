@@ -21,6 +21,7 @@
 #include <QtWidgets/QVBoxLayout>
 #include <QtWidgets/QWidget>
 
+#include "processes/ImageSizeLimits.h"
 #include "theme/AnDesignTokens.h"
 
 namespace an::ui::processes
@@ -94,14 +95,14 @@ public:
         originalWidth->setObjectName("originalWidth");
         originalWidth->setReadOnly(true);
         originalWidth->setMinimum(1);
-        originalWidth->setMaximum(100000);
+        originalWidth->setMaximum(kMaximumImageSide);
         originalWidth->setMinimumWidth(80);
         gridLayout->addWidget(originalWidth, 1, 1);
 
         targetWidth = new QSpinBox(ResizeProcess);
         targetWidth->setObjectName("targetWidth");
         targetWidth->setMinimum(1);
-        targetWidth->setMaximum(100000);
+        targetWidth->setMaximum(kMaximumImageSide);
         targetWidth->setMinimumWidth(80);
         gridLayout->addWidget(targetWidth, 1, 2);
 
@@ -122,14 +123,14 @@ public:
         originalHeight->setObjectName("originalHeight");
         originalHeight->setReadOnly(true);
         originalHeight->setMinimum(1);
-        originalHeight->setMaximum(100000);
+        originalHeight->setMaximum(kMaximumImageSide);
         originalHeight->setMinimumWidth(80);
         gridLayout->addWidget(originalHeight, 2, 1);
 
         targetHeight = new QSpinBox(ResizeProcess);
         targetHeight->setObjectName("targetHeight");
         targetHeight->setMinimum(1);
-        targetHeight->setMaximum(100000);
+        targetHeight->setMaximum(kMaximumImageSide);
         targetHeight->setMinimumWidth(80);
         gridLayout->addWidget(targetHeight, 2, 2);
 

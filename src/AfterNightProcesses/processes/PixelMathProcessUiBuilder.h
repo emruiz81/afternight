@@ -25,6 +25,7 @@
 #include "controls/PixelMathEditControl.h"
 #include "controls/RTPreviewUiCommon.h"
 #include "controls/ProcessTabStyling.h"
+#include "processes/ImageSizeLimits.h"
 #include "theme/AnDesignTokens.h"
 #include "widgets/TableWidget.h"
 
@@ -454,7 +455,7 @@ public:
         widthValue->setObjectName("widthValue");
         widthValue->setMinimumSize(QSize(70, 0));
         widthValue->setMinimum(0);
-        widthValue->setMaximum(12000);
+        widthValue->setMaximum(kMaximumImageSide);
         widthValue->setValue(0);
         horizontalLayout_10->addWidget(widthValue);
         label_5 = new QLabel(groupBox);
@@ -464,7 +465,7 @@ public:
         heightValue->setObjectName("heightValue");
         heightValue->setMinimumSize(QSize(70, 0));
         heightValue->setMinimum(0);
-        heightValue->setMaximum(12000);
+        heightValue->setMaximum(kMaximumImageSide);
         heightValue->setValue(0);
         horizontalLayout_10->addWidget(heightValue);
         label_6 = new QLabel(groupBox);

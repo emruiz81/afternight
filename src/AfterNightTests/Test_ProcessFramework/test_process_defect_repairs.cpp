@@ -3,15 +3,19 @@
 
 /// @file
 /// Reset puts a process dialog back to the values it opens with: the multiscale sharpen's scales, the range selection's
-/// lightness, the total variation denoise's epsilon and the starmask recombination's edge softening.
+/// lightness, the total variation denoise's epsilon, the starmask recombination's edge softening, the median filter's
+/// kernel and every check box of the patch denoiser.
 
 #include "Test_ProcessFramework/ProcessWindowCaseSupport.h"
 
+#include "processes/MedianFilterProcess.h"
+#include "processes/NLBayesProcess.h"
 #include "processes/RangeSelectionProcess.h"
 #include "processes/StarmaskRecombinationProcess.h"
 #include "processes/TotalVariationDenoiseProcess.h"
 
 #include <QCheckBox>
+#include <QComboBox>
 #include <QDialogButtonBox>
 #include <QDoubleSpinBox>
 #include <QPushButton>
@@ -55,6 +59,25 @@ template <typename SpinT> void moveSpin(const QWidget& window, const char* name)
     }
 }
 
+/// The check boxes of a window, each 1 or 0, in the order named.
+QString checkStates(const QWidget& window, const std::vector<const char*>& names)
+{
+    QString states;
+    for (const char* name : names)
+    {
+        const auto* box = widgetNamed<QCheckBox>(window, name);
+        states += box == nullptr ? QStringLiteral("?") : (box->isChecked() ? QStringLiteral("1") : QStringLiteral("0"));
+    }
+    return states;
+}
+
+/// The patch denoiser's check boxes.
+const std::vector<const char*>& patchDenoiserBoxes()
+{
+    static const std::vector<const char*> kBoxes{"autoSigma", "useArea1", "useArea2", "da3d", "anscombe"};
+    return kBoxes;
+}
+
 template <typename WindowT> WindowHandle<QWidget> openTyped(ImageViewControl& target)
 {
     return WindowHandle<QWidget>(openOver<WindowT>(target).release());
@@ -86,6 +109,28 @@ template <typename WindowT> WindowHandle<QWidget> openTyped(ImageViewControl& ta
                    },
                    [](const QWidget& window) { return spinText<QDoubleSpinBox>(window, "softenEdgesValue"); },
                    [](const QWidget& window) { moveSpin<QDoubleSpinBox>(window, "softenEdgesValue"); }},
+        ResetValue{"Median Filter", openTyped<MedianFilterProcess>,
+                   [](const QWidget& window) {
+                       const auto* kernel = widgetNamed<QComboBox>(window, "kernelSize");
+                       return kernel == nullptr ? QString() : kernel->currentText();
+                   },
+                   [](const QWidget& window) {
+                       if (auto* kernel = widgetNamed<QComboBox>(window, "kernelSize"))
+                       {
+                           kernel->setCurrentIndex(kernel->count() - 1);
+                       }
+                   }},
+        ResetValue{"NL-Bayes", openTyped<NLBayesProcess>,
+                   [](const QWidget& window) { return checkStates(window, patchDenoiserBoxes()); },
+                   [](const QWidget& window) {
+                       for (const char* name : patchDenoiserBoxes())
+                       {
+                           if (auto* box = widgetNamed<QCheckBox>(window, name))
+                           {
+                               box->setChecked(!box->isChecked());
+                           }
+                       }
+                   }},
     };
 }
 

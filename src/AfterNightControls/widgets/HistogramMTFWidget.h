@@ -16,7 +16,7 @@ class HistogramMTFWidgetListener
 public:
     virtual void onShadowsChanged(double shadows) = 0;
     virtual void onMidtonesChanged(double midtones) = 0;
-    virtual void onHightlightsChanged(double highlights) = 0;
+    virtual void onHighlightsChanged(double highlights) = 0;
 
     virtual void onSettingsUpdated() = 0;
 };

@@ -20,7 +20,7 @@
     {"label": "Transformation type", "kind": "combo", "object": "transformationTypeSelector", "group": "", "visible": true, "default": "Generalized Hyperbolic", "options": ["Generalized Hyperbolic", "Histogram Transformation", "Arcsinh", "Linear Stretch", "Image Inversion", "STF Transformation"]},
     {"label": "Invert", "kind": "check", "object": "invert", "group": "", "visible": true, "default": "Off"},
     {"label": "Linked STF", "kind": "check", "object": "linkedStf", "group": "", "visible": false, "default": "Off"},
-    {"label": "Stretch factor(In(D+1))", "kind": "spinbox", "object": "stretchFactorValue", "group": "", "visible": true, "default": "0.0000", "min": 0, "max": 20, "step": 0.01, "decimals": 4, "slider": true},
+    {"label": "Stretch factor (ln(D+1))", "kind": "spinbox", "object": "stretchFactorValue", "group": "", "visible": true, "default": "0.0000", "min": 0, "max": 20, "step": 0.01, "decimals": 4, "slider": true},
     {"label": "Local intensity (b)", "kind": "spinbox", "object": "localIntensityValue", "group": "", "visible": true, "default": "0.0000", "min": -5, "max": 15, "step": 0.01, "decimals": 4, "slider": true},
     {"label": "Symmetry point (SP)", "kind": "spinbox", "object": "symmetryPointValue", "group": "", "visible": true, "default": "0.0000", "min": 0, "max": 1, "step": 0.01, "decimals": 4, "slider": true},
     {"label": "Protect shadows (LP)", "kind": "spinbox", "object": "protectShadowsValue", "group": "", "visible": true, "default": "0.0000", "min": 0, "max": 1, "step": 0.01, "decimals": 4, "slider": true},

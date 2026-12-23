@@ -20,8 +20,6 @@ public:
 
     void onImageLoaded(ImageViewControl* ctrl) override;
 
-    void onImageUpdated(ImageViewControl* ctrl) override;
-
     void onImageRenamed(ImageViewControl* ctrl) override;
 
     void onViewControlCreated(const ImageViewControl* ctrl) override;

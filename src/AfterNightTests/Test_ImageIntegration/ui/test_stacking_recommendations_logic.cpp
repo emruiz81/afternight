@@ -4,9 +4,12 @@
 #include <gtest/gtest.h>
 #include <QObject>
 #include "processes/ImageIntegration/controls/StackingSettingsDialog.h"
+#include "processes/ImageIntegration/model/RejectionRecommendation.h"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
+#include <utility>
 
 namespace
 {
@@ -227,4 +230,32 @@ TEST_F(StackingRecommendationLogicTest, Drizzle_LargeSensor_Warning)
     auto rec = StackingSettingsDialog::getRecommendedSettings(StackingSettingsDialog::FrameType::LIGHT, 20, drizzle);
     EXPECT_EQ(rec.drizzleVerdict, StackingRecommendation::DrizzleVerdict::Recommended);
     EXPECT_TRUE(rec.drizzleReason.contains("sufficient RAM"));
+}
+
+// The stacking settings dialog recommends the rejection the one recommendation of the model gives, with its
+// thresholds, for every frame type and every count from 1 to 60.
+TEST(RejectionRecommendationTest, TheDialogRecommendsTheModelsRejectionForEveryCount)
+{
+    const std::array<std::pair<FrameType, StackingSettingsDialog::FrameType>, 4u> types{{
+        {FrameType::Bias, StackingSettingsDialog::FrameType::BIAS},
+        {FrameType::Dark, StackingSettingsDialog::FrameType::DARK},
+        {FrameType::Flat, StackingSettingsDialog::FrameType::FLAT},
+        {FrameType::Light, StackingSettingsDialog::FrameType::LIGHT},
+    }};
+    for (const auto& [type, dialogType] : types)
+    {
+        for (int count = 1; count <= 60; ++count)
+        {
+            SCOPED_TRACE(::testing::Message() << toString(type).toStdString() << " x" << count);
+            const RecommendedRejection shared = recommendedRejection(type, count);
+            const StackingRecommendation dialog = StackingSettingsDialog::getRecommendedSettings(dialogType, count);
+            EXPECT_EQ(dialog.rejectionMethod, shared.method);
+            ASSERT_EQ(shared.low.has_value(), shared.high.has_value());
+            if (shared.low.has_value())
+            {
+                EXPECT_DOUBLE_EQ(dialog.sigmaLow, *shared.low);
+                EXPECT_DOUBLE_EQ(dialog.sigmaHigh, *shared.high);
+            }
+        }
+    }
 }

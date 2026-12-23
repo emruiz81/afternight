@@ -370,7 +370,7 @@ void HistogramTransformationProcess::onMidtonesChanged(double midtones)
     recalculateHistogramPreview();
 }
 
-void HistogramTransformationProcess::onHightlightsChanged(double highlights)
+void HistogramTransformationProcess::onHighlightsChanged(double highlights)
 {
     clearAutoStretchState();
     m_IgnoreLastValueChangeForRangeSelectors = true;
@@ -586,17 +586,14 @@ void HistogramTransformationProcess::on_highlightsValueChanged(double value)
 
 void HistogramTransformationProcess::on_PreviewClicked2(int state)
 {
+    // The automatic stretch's buttons set the transfer whether the preview shows it or not.
     if (state == Qt::Checked)
     {
         createPreviewControl();
-        m_ui.autostretchLinked->setEnabled(true);
-        m_ui.autostretchUnlinked->setEnabled(isColourTarget());
     }
     else
     {
         destroyPreviewControl();
-        m_ui.autostretchLinked->setEnabled(false);
-        m_ui.autostretchUnlinked->setEnabled(false);
     }
 
     recalculateHistogramPreview();
@@ -695,7 +692,8 @@ void HistogramTransformationProcess::updateSupportedImageChannels()
         }
     }
 
-    m_ui.autostretchUnlinked->setEnabled(isColourTarget() && m_ui.preview->isChecked());
+    // Unlinked stretches a colour image's channels apart; it is offered while the linked stretch is.
+    m_ui.autostretchUnlinked->setEnabled(isColourTarget() && m_ui.autostretchLinked->isEnabled());
 }
 
 void HistogramTransformationProcess::updateSupportedPlotResolutions()
@@ -866,16 +864,8 @@ void HistogramTransformationProcess::enableProcessControlsImpl(bool enabled)
 
     m_ui.channelSelector2->setEnabled(enabled && isColourTarget());
 
-    if (m_ui.preview->isChecked())
-    {
-        m_ui.autostretchLinked->setEnabled(enabled);
-        m_ui.autostretchUnlinked->setEnabled(enabled && isColourTarget());
-    }
-    else
-    {
-        m_ui.autostretchLinked->setEnabled(false);
-        m_ui.autostretchUnlinked->setEnabled(false);
-    }
+    m_ui.autostretchLinked->setEnabled(enabled);
+    m_ui.autostretchUnlinked->setEnabled(enabled && isColourTarget());
 }
 
 void HistogramTransformationProcess::showClippedInfo(const ClippedSamples& clipped, const std::uint64_t samples)

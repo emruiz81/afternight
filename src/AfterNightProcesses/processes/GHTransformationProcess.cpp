@@ -264,6 +264,24 @@ an::Result<an::GeneralizedStretchParameters> ghtStretchParametersOf(const GHTran
     return stretch;
 }
 
+bool ghtIsIdentity(const GHTransformationParams& params) noexcept
+{
+    switch (params.transformation)
+    {
+    case GhtTransformation::GeneralizedHyperbolic:
+    case GhtTransformation::Arcsinh:
+    case GhtTransformation::Histogram:
+        // The amount is exp(D) - 1: zero makes every nonlinear family the identity.
+        return params.stretchFactor == 0.0;
+    case GhtTransformation::Linear:
+        return params.blackPoint == 0.0 && params.whitePoint == 1.0;
+    case GhtTransformation::Inversion:
+    case GhtTransformation::ScreenTransfer:
+        return false;
+    }
+    return false;
+}
+
 std::array<double, 3u> ghtLuminanceWeightsOf(const GHTransformationParams& params)
 {
     std::array<double, 3u> weights{1.0, 1.0, 1.0};
@@ -641,7 +659,7 @@ void GHTransformationProcess::onSymmetryPointChanged(double midtones)
     settingsUpdated();
 }
 
-void GHTransformationProcess::onProtectHightlightsChanged(double highlights)
+void GHTransformationProcess::onProtectHighlightsChanged(double highlights)
 {
     m_IgnoreLastValueChangeForRangeSelectors = true;
     if (currentTransformation() == GhtTransformation::Linear)
@@ -1727,7 +1745,8 @@ void GHTransformationProcess::enablePreview(bool enabled)
 
 void GHTransformationProcess::settingsUpdatedImpl()
 {
-    m_ui.buttonBox->button(QDialogButtonBox::Apply)->setEnabled(true);
+    // A curve that leaves every sample as it is has nothing to apply.
+    m_ui.buttonBox->button(QDialogButtonBox::Apply)->setEnabled(!ghtIsIdentity(getParams()));
 
     m_original_histogram_widget->update();
     m_preview_histogram_widget->update();
@@ -1735,7 +1754,7 @@ void GHTransformationProcess::settingsUpdatedImpl()
 
 void GHTransformationProcess::enableProcessControlsImpl(bool enabled)
 {
-    m_ui.buttonBox->button(QDialogButtonBox::Apply)->setEnabled(enabled);
+    m_ui.buttonBox->button(QDialogButtonBox::Apply)->setEnabled(enabled && !ghtIsIdentity(getParams()));
 
     m_ui.buttonBox->button(QDialogButtonBox::Close)->setEnabled(enabled);
     m_ui.buttonBox->button(QDialogButtonBox::Reset)->setEnabled(enabled);

@@ -1225,7 +1225,11 @@ clipping figures and symmetry-point picks run on workers that take their read le
 (`admitDialogWork`), because an Apply in place holds the writer while it waits to be admitted; the histogram counts,
 the statistics window, the viewer's presentations and mask layer and the framework's own runs do the same, and a run
 leases the other views' images it reads before it is admitted (`session/ImageReads.h`). `applyProcessChannelScope`
-takes a component of an image described as sensor codes or a physical quantity as fractions of full scale.
+takes a component of an image described as sensor codes or a physical quantity as fractions of full scale. The
+histogram transformation's automatic-stretch buttons set the transfer whether the preview is shown or not - the
+preview shows it once ticked again, and Apply writes it - and the generalized hyperbolic transformation's Apply is off
+while its curve is the identity (`ghtIsIdentity`: a nonlinear curve at a stretch factor of zero, a linear stretch from
+0 to 1), because such an Apply would only record the image as nonlinear.
 `Test_ProcessesStretching` holds the four dialogs, launched through the registry.
 
 ### Spatial and noise processes (`processes/SpatialProcessSupport.h`)
@@ -1468,7 +1472,10 @@ still need its optics, its site and where it pointed, the integration cards beca
 stacked master its whole integration and frame count - and a rescaled frame restates its pixel size so that the
 plate scale its optics imply is still its own. A
 crop keeps a mosaic's filters under its samples through its
-phase; a resize, rotation or integer resample of a mosaic reads it as grey only when the person says so.
+phase; a resize, rotation or integer resample of a mosaic reads it as grey only when the person says so. Every size
+field - the resamplers' sizes, the crop's and the rotation's area, a new Pixel Math image's width and height - stops
+at one limit, `kMaximumImageSide` (`processes/ImageSizeLimits.h`), the largest a spin box holds: a lower one once
+cut a readout of a wider image, and the step it records, at 100,000. The engine refuses a size it cannot make.
 `CfaProcessSupport.h`: `splitMosaicPlanes`, `joinMosaicPlanes`, `extractHydrogenAlpha`, `extractGreen` and
 `extractHydrogenAlphaAndOxygenIII`, each refusing a tabulated arrangement by name, and `debayerImage` over the view's
 demosaic; Debayer offers the methods the engine implements and reads "From metadata" as the filter array the image
@@ -1688,7 +1695,9 @@ LightsStacking, LightsDrizzle), `persistence/` (SQLite project state, autosave, 
 (the report model and the document written from it), and `tabs/`, `widgets/`, `controls/` and `dialogs/` for the
 UI. `lite/` and
 `ImageIntegrationLiteProcess.*` are the simplified front end only: shared behaviour belongs in the full model and
-workflow and is reused by Lite. How artifacts are written and reused is `AGENTS.md` ("Artifact writing and incremental
+workflow and is reused by Lite. The rejection a frame count recommends is one function, `recommendedRejection`
+(`model/RejectionRecommendation.h`), with the engine's percentile and GESDT defaults: the stacking settings dialog
+recommends it, adding its reasons and an alternative, and Lite resolves Auto to it, so the two never disagree. How artifacts are written and reused is `AGENTS.md` ("Artifact writing and incremental
 reuse") and `docs/dev/IMAGE_INTEGRATION_ARTIFACT_VALIDATION.md`.
 
 ### The model and its frame import (`model/`, `core/FileImport.h`, `core/FrameDetection.h`)

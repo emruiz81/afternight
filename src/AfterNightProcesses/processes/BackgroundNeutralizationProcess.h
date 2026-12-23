@@ -89,9 +89,6 @@ private:
 
     void on_backgroundReferenceImageSelector_currentTextChanged(const QString& text);
 
-    void on_backgroundLowerLimitChanged(double value);
-    void on_backgroundUpperLimitChanged(double value);
-
     void on_backgroundRoiGroupBoxClicked(bool on);
 
     void on_backgroundRoiSelectionButtonClicked(bool checked);
@@ -130,7 +127,7 @@ private:
 
     // 0: No crop
     // 2: Crop background reference img
-    int curentCropStatus = 0;
+    int currentCropStatus = 0;
     std::unique_ptr<ImageCropController> m_CropController;
     bool m_IgnoreLastCropMoveEvent = false;
 

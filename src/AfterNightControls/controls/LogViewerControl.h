@@ -115,8 +115,6 @@ private:
 
     void isCurrentTabChanged(bool focused);
     void isFocusedChanged(bool focused);
-    void isFloatingChanged(bool);
-    void guestViewChanged();
 
     void zoomIn();
     void zoomOut();

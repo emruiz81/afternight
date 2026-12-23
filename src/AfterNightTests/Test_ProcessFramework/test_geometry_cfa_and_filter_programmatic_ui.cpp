@@ -4,22 +4,29 @@
 /// @file
 /// The geometry, filter-array and filter dialogs as their builders make them - Bilateral Filter, Binarize, CFA Integer
 /// Resample, Colorize, Crop, Integer Resample, Merge CFA, Noise Generator, Resize, Rotate and Split CFA: the widgets
-/// each window reads with their defaults, their sizes and their buttons.
+/// each window reads with their defaults, their sizes and their buttons; and every size field of a process, Pixel
+/// Math's new image's among them, stopping at the one largest image side.
 
 #include <gtest/gtest.h>
 
 #include <QDialog>
 #include <QDialogButtonBox>
+#include <QSpinBox>
 #include <QWidget>
+
+#include <utility>
+#include <vector>
 
 #include "processes/BilateralFilterProcessUiBuilder.h"
 #include "processes/BinarizeProcessUiBuilder.h"
 #include "processes/CFAIntegerResampleProcessUiBuilder.h"
 #include "processes/ColorizeProcessUiBuilder.h"
 #include "processes/CropProcessUiBuilder.h"
+#include "processes/ImageSizeLimits.h"
 #include "processes/IntegerResampleProcessUiBuilder.h"
 #include "processes/MergeCFAProcessUiBuilder.h"
 #include "processes/NoiseGeneratorProcessUiBuilder.h"
+#include "processes/PixelMathProcessUiBuilder.h"
 #include "processes/ResizeProcessUiBuilder.h"
 #include "processes/RotateProcessUiBuilder.h"
 #include "processes/SplitCFAProcessUiBuilder.h"
@@ -296,6 +303,52 @@ TEST(SplitCFAProgrammaticUiTest, ConstructorDefaultsMatchContract)
     EXPECT_EQ(host.minimumSize(), host.maximumSize());
     EXPECT_TRUE(host.windowTitle().isEmpty()) << "the window titles itself after the target it splits";
     expectButtonSet(ui.buttonBox, {QDialogButtonBox::Ok, QDialogButtonBox::Close});
+}
+
+// Every size field of a process - the resamplers' sizes, the crop's and the rotation's area and a new Pixel Math
+// image's width and height - stops at the one largest image side.
+TEST(ImageSizeLimitTest, EverySizeFieldStopsAtTheOneLargestSide)
+{
+    std::vector<std::pair<const char*, const QSpinBox*>> fields;
+    QWidget resizeHost;
+    const auto resize = an::ui::processes::buildResizeProcessUi(&resizeHost);
+    fields.insert(fields.end(), {{"Resize original width", resize.originalWidth},
+                                 {"Resize original height", resize.originalHeight},
+                                 {"Resize width", resize.targetWidth},
+                                 {"Resize height", resize.targetHeight}});
+    QWidget integerHost;
+    const auto integer = an::ui::processes::buildIntegerResampleProcessUi(&integerHost);
+    fields.insert(fields.end(), {{"Integer Resample original width", integer.originalWidth},
+                                 {"Integer Resample original height", integer.originalHeight},
+                                 {"Integer Resample width", integer.targetWidth},
+                                 {"Integer Resample height", integer.targetHeight}});
+    QWidget cfaHost;
+    const auto cfa = an::ui::processes::buildCFAIntegerResampleProcessUi(&cfaHost);
+    fields.insert(fields.end(), {{"CFA Integer Resample original width", cfa.originalWidth},
+                                 {"CFA Integer Resample original height", cfa.originalHeight},
+                                 {"CFA Integer Resample width", cfa.targetWidth},
+                                 {"CFA Integer Resample height", cfa.targetHeight}});
+    QWidget cropHost;
+    const auto crop = an::ui::processes::buildCropProcessUi(&cropHost);
+    fields.insert(fields.end(), {{"Crop left", crop.targetPosX},
+                                 {"Crop top", crop.targetPosY},
+                                 {"Crop width", crop.targetWidth},
+                                 {"Crop height", crop.targetHeight}});
+    QWidget rotateHost;
+    const auto rotate = an::ui::processes::buildRotateProcessUi(&rotateHost);
+    fields.insert(fields.end(), {{"Rotate left", rotate.targetPosX},
+                                 {"Rotate top", rotate.targetPosY},
+                                 {"Rotate width", rotate.targetWidth},
+                                 {"Rotate height", rotate.targetHeight}});
+    QWidget pixelMathHost;
+    const auto pixelMath = an::ui::processes::buildPixelMathProcessUi(&pixelMathHost);
+    fields.insert(fields.end(),
+                  {{"Pixel Math width", pixelMath.widthValue}, {"Pixel Math height", pixelMath.heightValue}});
+    for (const auto& [name, field] : fields)
+    {
+        ASSERT_NE(field, nullptr) << name;
+        EXPECT_EQ(field->maximum(), an::ui::processes::kMaximumImageSide) << name;
+    }
 }
 
 } // anonymous namespace

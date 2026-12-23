@@ -580,14 +580,10 @@ ImageChannelViewMode ImageViewWidget::getChannelViewMode() const
     return an::ui::channelViewModeFor(m_impl->m_Channel);
 }
 
-void ImageViewWidget::onPreImageLoaded(ImageViewControl* ctrl) {}
-
 void ImageViewWidget::onImageLoaded(ImageViewControl* ctrl)
 {
     imageUpdated(true, false);
 }
-
-void ImageViewWidget::onPreImageUpdated(ImageViewControl* ctrl) {}
 
 void ImageViewWidget::onImageUpdated(ImageViewControl* ctrl)
 {

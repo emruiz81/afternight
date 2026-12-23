@@ -1206,11 +1206,27 @@ TEST(PointwiseUnits, TheExposureFactorIsTwoRaisedToTheStops)
     }
 }
 
-// The saturation's selector names seven hue ranges, the second crossing zero.
+// The saturation's selector names seven hue ranges, the second crossing zero; no hue is in two of the six named ones.
 TEST(PointwiseUnits, TheSaturationsSelectorNamesSevenHueRanges)
 {
     const std::array<std::pair<double, double>, 7u> expected{
-        {{0.0, 360.0}, {346.0, 20.0}, {21.0, 60.0}, {61.0, 200.0}, {170.0, 200.0}, {201.0, 280.0}, {281.0, 345.0}}};
+        {{0.0, 360.0}, {346.0, 20.0}, {21.0, 60.0}, {61.0, 169.0}, {170.0, 200.0}, {201.0, 280.0}, {281.0, 345.0}}};
+    for (int quarter = 0; quarter < 360 * 4; ++quarter)
+    {
+        const double hue = static_cast<double>(quarter) / 4.0;
+        int selecting = 0;
+        for (int selector = 1; selector < 7; ++selector)
+        {
+            // The engine's rule: both ends included, a range whose first hue is above its last crossing zero.
+            const SaturationHueRange range = ColorSaturationProcess::hueRange(selector);
+            const bool wraps = range.minimumDegrees > range.maximumDegrees;
+            selecting += (wraps ? hue >= range.minimumDegrees || hue <= range.maximumDegrees
+                                : hue >= range.minimumDegrees && hue <= range.maximumDegrees)
+                             ? 1
+                             : 0;
+        }
+        EXPECT_LE(selecting, 1) << "the hue " << hue << " is in two ranges";
+    }
     for (int selector = 0; selector < 7; ++selector)
     {
         const SaturationHueRange range = ColorSaturationProcess::hueRange(selector);

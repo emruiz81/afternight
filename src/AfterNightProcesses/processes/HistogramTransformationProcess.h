@@ -104,7 +104,7 @@ public:
 
     void onShadowsChanged(double shadows) override;
     void onMidtonesChanged(double midtones) override;
-    void onHightlightsChanged(double highlights) override;
+    void onHighlightsChanged(double highlights) override;
     void onSettingsUpdated() override;
 
     ~HistogramTransformationProcess() override;

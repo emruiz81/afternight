@@ -2716,6 +2716,7 @@ sources Test_ShellObservatory
     unit     src/AfterNightTests/Test_ShellObservatory/ShellUiInventoryTest.cpp
     unit     src/AfterNightTests/Test_ShellObservatory/TaskHelpTest.cpp
     header   src/AfterNightControls/controls/settings/SettingsSearchTable.h
+    header   src/AfterNightProcesses/processes/ImageSizeLimits.h
     header   src/AfterNightShellCore/commands/CommandProviders.h
     header   src/AfterNightShellCore/services/ExtensionService.h
     header   src/AfterNightShellCore/services/RecentProcessesModel.h
@@ -4692,6 +4693,7 @@ sources Test_ProcessesGeometry
     header   src/AfterNightProcesses/processes/ExtractSequenceProcessUiBuilder.h
     header   src/AfterNightProcesses/processes/FixedDialogUiSizing.h
     header   src/AfterNightProcesses/processes/GeometryProcessSupport.h
+    header   src/AfterNightProcesses/processes/ImageSizeLimits.h
     header   src/AfterNightProcesses/processes/IntegerResampleProcess.h
     header   src/AfterNightProcesses/processes/IntegerResampleProcessUiBuilder.h
     header   src/AfterNightProcesses/processes/MergeCFAProcess.h
@@ -4962,6 +4964,7 @@ sources Test_ProcessesPixelMath
     header   src/AfterNightProcesses/app/ChannelExtractor.h
     header   src/AfterNightProcesses/processes/ChannelActions.h
     header   src/AfterNightProcesses/processes/GeometryProcessSupport.h
+    header   src/AfterNightProcesses/processes/ImageSizeLimits.h
     header   src/AfterNightProcesses/processes/NonInteractiveProcesses.h
     header   src/AfterNightProcesses/processes/PixelMathProcess.h
     header   src/AfterNightProcesses/processes/PixelMathProcessSupport.h
@@ -6065,6 +6068,7 @@ sources Test_ImageIntegration
     header   src/AfterNightProcesses/processes/ImageIntegration/model/IntegrationEngineError.h
     header   src/AfterNightProcesses/processes/ImageIntegration/model/IntegrationError.h
     header   src/AfterNightProcesses/processes/ImageIntegration/model/RegistrationGroupEngine.h
+    header   src/AfterNightProcesses/processes/ImageIntegration/model/RejectionRecommendation.h
     header   src/AfterNightProcesses/processes/ImageIntegration/model/UndoCommands.h
     header   src/AfterNightProcesses/processes/ImageIntegration/model/ValidationResult.h
     header   src/AfterNightProcesses/processes/ImageIntegration/workflow/ArchiveFileTransport.h
@@ -6609,6 +6613,7 @@ sources Test_ProcessFramework
     header   src/AfterNightProcesses/processes/ImageListProcessHelpers.h
     header   src/AfterNightProcesses/processes/ImageRegistrationProcessUiBuilder.h
     header   src/AfterNightControls/components/AnVerticalScrollArea.h
+    header   src/AfterNightProcesses/processes/ImageSizeLimits.h
     header   src/AfterNightProcesses/processes/ImageStackingProcess.h
     header   src/AfterNightProcesses/processes/ImageStackingProcessUiBuilder.h
     header   src/AfterNightProcesses/processes/IntegerResampleProcessUiBuilder.h
@@ -6616,6 +6621,7 @@ sources Test_ProcessFramework
     header   src/AfterNightProcesses/processes/LinearMatchProcessUiBuilder.h
     header   src/AfterNightProcesses/processes/LocalContrastEnhancementProcessUiBuilder.h
     header   src/AfterNightProcesses/processes/MaskProcessUtils.h
+    header   src/AfterNightProcesses/processes/MedianFilterProcess.h
     header   src/AfterNightProcesses/processes/MedianFilterProcessUiBuilder.h
     header   src/AfterNightProcesses/processes/MergeCFAProcessUiBuilder.h
     header   src/AfterNightProcesses/processes/MorphologicalTransformationProcessUiBuilder.h

@@ -200,6 +200,7 @@ an::ui::ProcessStep MedianFilterProcess::describeTypedProcessStep(const MedianFi
 
 void MedianFilterProcess::resetSettings()
 {
+    m_ui.kernelSize->setCurrentText("3x3");
     iterationsControl->setValue(1);
     modulationControl->setValue(1.0);
 

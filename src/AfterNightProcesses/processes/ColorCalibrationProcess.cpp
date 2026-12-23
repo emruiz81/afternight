@@ -84,19 +84,15 @@ ColorCalibrationProcess::ColorCalibrationProcess(ImageViewControl* control)
     QObject::connect(m_ui.backgroundRoiHeightValue, &QSpinBox::valueChanged, this,
                      &ColorCalibrationProcess::on_roiSizeChanged);
 
-    INIT_D_SPINBOX_CTRL(whiteLowerLimitControl, m_ui.whiteLowerLimitValue, m_ui.whiteLowerLimitSlider,
-                        &ColorCalibrationProcess::on_limitChanged);
-    INIT_D_SPINBOX_CTRL(whiteUpperLimitControl, m_ui.whiteUpperLimitValue, m_ui.whiteUpperLimitSlider,
-                        &ColorCalibrationProcess::on_limitChanged);
-    INIT_D_SPINBOX_CTRL(backgroundLowerLimitControl, m_ui.backgroundLowerLimitValue, m_ui.backgroundLowerLimitSlider,
-                        &ColorCalibrationProcess::on_limitChanged);
-    INIT_D_SPINBOX_CTRL(backgroundUpperLimitControl, m_ui.backgroundUpperLimitValue, m_ui.backgroundUpperLimitSlider,
-                        &ColorCalibrationProcess::on_limitChanged);
-    INIT_D_SPINBOX_CTRL(mwbRedControl, m_ui.mwbRedValue, m_ui.mwbRedSlider, &ColorCalibrationProcess::on_limitChanged);
-    INIT_D_SPINBOX_CTRL(mwbGreenControl, m_ui.mwbGreenValue, m_ui.mwbGreenSlider,
-                        &ColorCalibrationProcess::on_limitChanged);
-    INIT_D_SPINBOX_CTRL(mwbBlueControl, m_ui.mwbBlueValue, m_ui.mwbBlueSlider,
-                        &ColorCalibrationProcess::on_limitChanged);
+    INIT_D_SPINBOX_CTRL_NO_SLOT(whiteLowerLimitControl, m_ui.whiteLowerLimitValue, m_ui.whiteLowerLimitSlider);
+    INIT_D_SPINBOX_CTRL_NO_SLOT(whiteUpperLimitControl, m_ui.whiteUpperLimitValue, m_ui.whiteUpperLimitSlider);
+    INIT_D_SPINBOX_CTRL_NO_SLOT(backgroundLowerLimitControl, m_ui.backgroundLowerLimitValue,
+                                m_ui.backgroundLowerLimitSlider);
+    INIT_D_SPINBOX_CTRL_NO_SLOT(backgroundUpperLimitControl, m_ui.backgroundUpperLimitValue,
+                                m_ui.backgroundUpperLimitSlider);
+    INIT_D_SPINBOX_CTRL_NO_SLOT(mwbRedControl, m_ui.mwbRedValue, m_ui.mwbRedSlider);
+    INIT_D_SPINBOX_CTRL_NO_SLOT(mwbGreenControl, m_ui.mwbGreenValue, m_ui.mwbGreenSlider);
+    INIT_D_SPINBOX_CTRL_NO_SLOT(mwbBlueControl, m_ui.mwbBlueValue, m_ui.mwbBlueSlider);
 
     updateWindowTitle();
 
@@ -201,7 +197,7 @@ void ColorCalibrationProcess::onViewControlRenamed(const std::string& newName, c
 void ColorCalibrationProcess::selectionAreaUpdated()
 {
     m_IgnoreLastCropMoveEvent = true;
-    if (curentCropStatus == 1)
+    if (currentCropStatus == 1)
     {
         if (auto* targetControl = selectionViewOf(m_ui.whiteReferenceImageSelector->currentText()))
         {
@@ -212,7 +208,7 @@ void ColorCalibrationProcess::selectionAreaUpdated()
             m_ui.whiteRoiHeightValue->setValue(selArea.height());
         }
     }
-    else if (curentCropStatus == 2)
+    else if (currentCropStatus == 2)
     {
         if (auto* targetControl = selectionViewOf(m_ui.backgroundReferenceImageSelector->currentText()))
         {
@@ -265,7 +261,7 @@ void ColorCalibrationProcess::on_whiteReferenceImageSelector_currentTextChanged(
         if (m_ui.whiteRoiSelectionButton->isChecked())
         {
             destroyCropController();
-            curentCropStatus = 0;
+            currentCropStatus = 0;
             m_ui.whiteRoiSelectionButton->setChecked(false);
         }
     }
@@ -279,20 +275,18 @@ void ColorCalibrationProcess::on_backgroundReferenceImageSelector_currentTextCha
         if (m_ui.backgroundRoiSelectionButton->isChecked())
         {
             destroyCropController();
-            curentCropStatus = 0;
+            currentCropStatus = 0;
             m_ui.backgroundRoiSelectionButton->setChecked(false);
         }
     }
 }
 
-void ColorCalibrationProcess::on_limitChanged(double) {}
-
 void ColorCalibrationProcess::on_mwbGroupBoxClicked(bool on)
 {
-    if (on && curentCropStatus == 1)
+    if (on && currentCropStatus == 1)
     {
         destroyCropController();
-        curentCropStatus = 0;
+        currentCropStatus = 0;
         m_ui.whiteRoiSelectionButton->setChecked(false);
     }
 
@@ -307,14 +301,14 @@ void ColorCalibrationProcess::on_whiteRoiGroupBoxClicked(bool on)
         if (m_ui.whiteRoiSelectionButton->isChecked())
         {
             destroyCropController();
-            curentCropStatus = 0;
+            currentCropStatus = 0;
             m_ui.whiteRoiSelectionButton->setChecked(false);
         }
     }
     else
     {
         destroyCropController();
-        curentCropStatus = 0;
+        currentCropStatus = 0;
         m_ui.whiteRoiSelectionButton->setChecked(false);
         resetWhiteRoiValues();
     }
@@ -330,14 +324,14 @@ void ColorCalibrationProcess::on_backgroundRoiGroupBoxClicked(bool on)
         if (m_ui.backgroundRoiSelectionButton->isChecked())
         {
             destroyCropController();
-            curentCropStatus = 0;
+            currentCropStatus = 0;
             m_ui.backgroundRoiSelectionButton->setChecked(false);
         }
     }
     else
     {
         destroyCropController();
-        curentCropStatus = 0;
+        currentCropStatus = 0;
         m_ui.backgroundRoiSelectionButton->setChecked(false);
         resetBackgroundRoiValues();
     }
@@ -347,13 +341,13 @@ void ColorCalibrationProcess::on_whiteRoiSelectionButtonClicked(bool checked)
 {
     if (checked)
     {
-        curentCropStatus = 1;
+        currentCropStatus = 1;
         m_ui.backgroundRoiSelectionButton->setChecked(false);
 
         auto targetControl = selectionViewOf(m_ui.whiteReferenceImageSelector->currentText());
         if (!targetControl)
         {
-            curentCropStatus = 0;
+            currentCropStatus = 0;
             m_ui.whiteRoiSelectionButton->setChecked(false);
             return;
         }
@@ -381,7 +375,7 @@ void ColorCalibrationProcess::on_whiteRoiSelectionButtonClicked(bool checked)
             updateWhiteReferenceImageData();
         }
 
-        curentCropStatus = 0;
+        currentCropStatus = 0;
     }
 }
 
@@ -389,13 +383,13 @@ void ColorCalibrationProcess::on_backgroundRoiSelectionButtonClicked(bool checke
 {
     if (checked)
     {
-        curentCropStatus = 2;
+        currentCropStatus = 2;
         m_ui.whiteRoiSelectionButton->setChecked(false);
 
         auto targetControl = selectionViewOf(m_ui.backgroundReferenceImageSelector->currentText());
         if (!targetControl)
         {
-            curentCropStatus = 0;
+            currentCropStatus = 0;
             m_ui.backgroundRoiSelectionButton->setChecked(false);
             return;
         }
@@ -418,7 +412,7 @@ void ColorCalibrationProcess::on_backgroundRoiSelectionButtonClicked(bool checke
     {
         destroyCropController();
 
-        curentCropStatus = 0;
+        currentCropStatus = 0;
 
         if (m_ui.backgroundRoiWidthValue->value() == 0 || m_ui.backgroundRoiHeightValue->value() == 0)
         {
@@ -471,7 +465,7 @@ void ColorCalibrationProcess::on_roiSizeChanged(int)
 void ColorCalibrationProcess::initialize()
 {
     destroyCropController();
-    curentCropStatus = 0;
+    currentCropStatus = 0;
 
     const QString target = QString::fromUtf8(an::ui::processes::kTargetImageReference);
     m_ui.whiteReferenceImageSelector->clear();
@@ -845,13 +839,13 @@ void ColorCalibrationProcess::updateSelectionArea()
 {
     if (!m_IgnoreLastCropMoveEvent && m_CropController)
     {
-        if (curentCropStatus == 1)
+        if (currentCropStatus == 1)
         {
             m_CropController->updateSelectionArea(QRect(m_ui.whiteRoiLeftValue->value(), m_ui.whiteRoiTopValue->value(),
                                                         m_ui.whiteRoiWidthValue->value(),
                                                         m_ui.whiteRoiHeightValue->value()));
         }
-        else if (curentCropStatus == 2)
+        else if (currentCropStatus == 2)
         {
             m_CropController->updateSelectionArea(
                 QRect(m_ui.backgroundRoiLeftValue->value(), m_ui.backgroundRoiTopValue->value(),
@@ -887,12 +881,12 @@ ImageViewControl* ColorCalibrationProcess::selectionViewOf(const QString& refere
 void ColorCalibrationProcess::interactionViewChanged(ImageViewControl* /*previous*/, ImageViewControl* now)
 {
     // An area being marked on the target is marked on the view the person works on now.
-    if (!m_CropController || curentCropStatus == 0 || now == nullptr)
+    if (!m_CropController || currentCropStatus == 0 || now == nullptr)
     {
         return;
     }
     const QComboBox* selector =
-        curentCropStatus == 1 ? m_ui.whiteReferenceImageSelector : m_ui.backgroundReferenceImageSelector;
+        currentCropStatus == 1 ? m_ui.whiteReferenceImageSelector : m_ui.backgroundReferenceImageSelector;
     if (getViewControlFromSelectedImage(selector->currentText()) != m_image_view_control)
     {
         return;

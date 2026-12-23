@@ -142,7 +142,7 @@ controls:
     default: ""
     effect: Returns the three values to their defaults and stretches every channel with one curve derived from the image's statistics.
     range: The curve puts the black point 2.8 deviations below the median and the background at 0.25. Neither number can be changed.
-    enabled: With **Preview** on, for a grayscale or an RGB image.
+    enabled: "For a grayscale or an RGB image, with **Preview** on or off: off, it sets the curve Apply writes, and the preview shows it once ticked again."
     tradeoff: "The three boxes keep their defaults, and the curve it derives is shown in no box. The history step and the image's lineage record it after Apply, as `Auto stretch (linked), every channel: Shadows: <s>, Midtones: <m>, Highlights: <h>`."
     scope: The preview and Apply. A **Preview area** shows the curve of the whole image, so it shows what Apply writes there. On a sequence, each frame gets the curve of its own statistics.
     persistence: Until you change a value or **Channel**, press **Reset**, or Apply succeeds.
@@ -151,7 +151,7 @@ controls:
     default: ""
     effect: Returns the three values to their defaults and stretches each channel with a curve derived from its own statistics.
     range: The same two numbers as the linked button.
-    enabled: With **Preview** on, for an RGB image.
+    enabled: For an RGB image, with **Preview** on or off.
     tradeoff: "It brings the channels' backgrounds together, which changes the ratios between the colors. The history step and the image's lineage record each channel's curve after Apply, as `Auto stretch (unlinked), Red: Shadows: <s>, Midtones: <m>, Highlights: <h>; Green: ...; Blue: ...`."
     scope: The preview and Apply, with the mask blended afterwards. On a sequence, each frame gets the curves of its own statistics.
     persistence: Until you change a value or **Channel**, press **Reset**, or Apply succeeds.
@@ -208,7 +208,7 @@ controls:
   - name: Preview
     kind: check
     default: "On"
-    effect: Shows the stretched image in the canvas, with the mask blended in. Off removes it and disables both Auto-stretch buttons. The histograms keep working.
+    effect: Shows the stretched image in the canvas, with the mask blended in. Off removes it. The histograms and both Auto-stretch buttons keep working.
     enabled: It stands in the column's toggles row.
     tradeoff: Each change stretches the whole image again. On a large image, turn it off while you adjust and on again for the last check.
     scope: The task only.

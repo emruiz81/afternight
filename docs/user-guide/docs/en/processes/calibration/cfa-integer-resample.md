@@ -120,13 +120,13 @@ controls:
     kind: readout
     default: The mosaic's width and height
     effect: Shows the width and the height of the mosaic now, in pixels.
-    range: From 1 to 100,000. A wider or taller mosaic shows 100,000.
+    range: Any width and height the mosaic has.
     scope: Read again when the image changes or another target is chosen.
   - name: Target Px
     kind: readout
     default: Half the mosaic's width and height, rounded down
     effect: Shows the width and the height the task expects, which the history records too. It is the mosaic's divided by the factor, rounded down, for **Downsample**, or multiplied by it for **Upsample**.
-    range: From 1 to 100,000. The result can be smaller, as the Model says, and a factor the run refuses still shows a size.
+    range: From 1 up. The result can be smaller, as the Model says, and a factor the run refuses still shows a size.
     scope: Counted again with the factor, the direction and any change of the mosaic's size.
   - name: Current Size
     kind: readout
@@ -139,7 +139,7 @@ controls:
     default: A quarter of Current Size
     effect: Gives the memory the result's samples will hold, from **Target Px** and the bytes of one sample, for every frame of a sequence.
     range: In MB with two decimals, and in GB above 1024 MB.
-    tradeoff: It reads too little when **Target Px** is cut at 100,000. It leaves out the working memory, the image the history keeps and the temporary sequence.
+    tradeoff: It leaves out the working memory, the image the history keeps and the temporary sequence.
   - name: Target Image
     kind: combo
     default: The active mosaic
@@ -294,10 +294,6 @@ independent noise would give. `XPIXSZ` reads 4.8, and the history reads
 The result is smaller than **Target Px** showed
 :   **Cause.** A side is not a multiple of twice the factor, and the sites of incomplete blocks are dropped.
 :   **Fix.** Undo the step, crop the mosaic at an even corner to multiples of twice the factor, and resample again.
-
-**Target Px** or **New Size** stops growing
-:   **Cause.** The [readouts](../../reference/glossary.md#readout) stop at 100,000 pixels a side, and **New Size** follows them.
-:   **Fix.** Work the size out with equation (1), and lower the factor when it is more than you can hold.
 
 An "Image History" error, and the mosaic is not resampled
 :   **Cause.** The history could not keep the mosaic as it was before the change.

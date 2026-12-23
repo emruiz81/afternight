@@ -7,10 +7,13 @@
 #include "processes/ImageIntegration/model/IntegrationGroupEngine.h"
 #include "processes/ImageIntegration/core/ParallelExecutionUtils.h"
 #include "processes/ImageIntegration/model/RegistrationGroupEngine.h"
+#include "processes/ImageIntegration/model/RejectionRecommendation.h"
 #include "processes/ImageIntegration/core/CalibrationMasterDefaults.h"
 #include "processes/ImageIntegration/core/RegistrationSettingsUtils.h"
 #include "processes/ImageIntegration/workflow/ManifestBuilder.h"
 #include "processes/ImageIntegration/workflow/WorkflowManifest.h"
+
+#include <AfterNightEngine/Algorithms/Stacking/StackRejectionParameters.h>
 
 #include <QDir>
 #include <QFileInfo>
@@ -23,16 +26,6 @@
 
 namespace
 {
-constexpr int kMinFramesForRejection = 8;
-constexpr int kMinFramesForAdvancedRejection = 20;
-constexpr int kLightMinFramesForWinsorized = 15;
-constexpr int kLightMinFramesForLinearFit = 25;
-constexpr int kLightMinFramesForGesdt = 40;
-constexpr double kPercentileLow = 0.2;
-constexpr double kPercentileHigh = 0.1;
-constexpr double kGesdtMaxOutlierFraction = 0.3;
-constexpr double kGesdtSignificanceLevel = 0.05;
-
 [[nodiscard]] QString normalizedDisplayValue(QString value)
 {
     value = value.trimmed();
@@ -58,17 +51,6 @@ void appendSortedUnique(QStringList& destination, const QSet<QString>& values)
            normalized == QStringLiteral("auto (recommended)");
 }
 
-[[nodiscard]] double dynamicSigmaForFrameCount(const int frameCount, const double base = 3.5)
-{
-    if (frameCount < 10)
-    {
-        return 3.0;
-    }
-
-    const double sigma = base - 0.5 * std::log10(static_cast<double>(frameCount));
-    return std::clamp(std::round(sigma * 10.0) / 10.0, 2.0, 3.5);
-}
-
 void resolveAutoRejection(StackingSettings& settings, const FrameType type, const int frameCount)
 {
     if (!isAutoChoice(settings.rejectionMethod))
@@ -86,64 +68,13 @@ void resolveAutoRejection(StackingSettings& settings, const FrameType type, cons
         return;
     }
 
-    switch (type)
+    // The rejection a frame count recommends is the model's, which the stacking settings dialog recommends too.
+    const RecommendedRejection recommended = recommendedRejection(type, frameCount);
+    settings.rejectionMethod = recommended.method;
+    if (recommended.low.has_value() && recommended.high.has_value())
     {
-    case FrameType::Bias:
-    case FrameType::Dark:
-        if (frameCount < kMinFramesForRejection)
-        {
-            settings.rejectionMethod = QStringLiteral("None");
-            return;
-        }
-        settings.rejectionMethod = (frameCount < kMinFramesForAdvancedRejection)
-                                       ? QStringLiteral("Sigma Clipping")
-                                       : QStringLiteral("Winsorized Sigma Clipping");
-        settings.sigmaLow = dynamicSigmaForFrameCount(frameCount);
-        settings.sigmaHigh = settings.sigmaLow;
-        return;
-    case FrameType::Flat:
-        if (frameCount < kMinFramesForRejection)
-        {
-            settings.rejectionMethod = QStringLiteral("None");
-            return;
-        }
-        settings.rejectionMethod = QStringLiteral("Sigma Clipping");
-        settings.sigmaLow = dynamicSigmaForFrameCount(frameCount, 3.8);
-        settings.sigmaHigh = settings.sigmaLow;
-        return;
-    case FrameType::Light:
-        if (frameCount < kMinFramesForRejection)
-        {
-            settings.rejectionMethod = QStringLiteral("Percentile");
-            settings.sigmaLow = kPercentileLow;
-            settings.sigmaHigh = kPercentileHigh;
-            return;
-        }
-        if (frameCount < kLightMinFramesForWinsorized)
-        {
-            settings.rejectionMethod = QStringLiteral("Sigma Clipping");
-            settings.sigmaLow = dynamicSigmaForFrameCount(frameCount);
-            settings.sigmaHigh = settings.sigmaLow;
-            return;
-        }
-        if (frameCount < kLightMinFramesForLinearFit)
-        {
-            settings.rejectionMethod = QStringLiteral("Winsorized Sigma Clipping");
-            settings.sigmaLow = dynamicSigmaForFrameCount(frameCount);
-            settings.sigmaHigh = settings.sigmaLow;
-            return;
-        }
-        if (frameCount < kLightMinFramesForGesdt)
-        {
-            settings.rejectionMethod = QStringLiteral("Linear Fit");
-            settings.sigmaLow = 5.0;
-            settings.sigmaHigh = 4.0;
-            return;
-        }
-        settings.rejectionMethod = QStringLiteral("GESDT");
-        settings.sigmaLow = kGesdtMaxOutlierFraction;
-        settings.sigmaHigh = kGesdtSignificanceLevel;
-        return;
+        settings.sigmaLow = *recommended.low;
+        settings.sigmaHigh = *recommended.high;
     }
 }
 
@@ -320,15 +251,15 @@ RejectionParameterDefaults rejectionParameterDefaults(const QString& rejectionMe
     const QString normalized = rejectionMethod.trimmed().toLower();
     if (normalized == QStringLiteral("linear fit") || normalized == QStringLiteral("linear_fit"))
     {
-        return RejectionParameterDefaults{5.0, 4.0};
+        return RejectionParameterDefaults{kRecommendedLinearFitLow, kRecommendedLinearFitHigh};
     }
     if (normalized == QStringLiteral("percentile"))
     {
-        return RejectionParameterDefaults{kPercentileLow, kPercentileHigh};
+        return RejectionParameterDefaults{an::kDefaultLowMedianClipFraction, an::kDefaultHighMedianClipFraction};
     }
     if (normalized == QStringLiteral("gesdt"))
     {
-        return RejectionParameterDefaults{kGesdtMaxOutlierFraction, kGesdtSignificanceLevel};
+        return RejectionParameterDefaults{an::kDefaultGesdtOutlierFraction, an::kDefaultGesdtSignificance};
     }
     return {};
 }

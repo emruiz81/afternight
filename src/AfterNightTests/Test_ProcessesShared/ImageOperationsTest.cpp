@@ -149,8 +149,8 @@ TEST(ImageOperationsTest, ExportOfAStillImageOrOfNoViewSaysThereIsNoSequence)
     EXPECT_EQ(openExportWindows(*still), 0);
     context->setActiveImageViewControl(nullptr);
     runImageOperation("actionExport");
-    EXPECT_EQ(context->messages, (QStringList{QStringLiteral("error:Convert to AVI sequence"),
-                                              QStringLiteral("error:Convert to AVI sequence")}));
+    EXPECT_EQ(context->messages,
+              (QStringList{QStringLiteral("error:Export sequence"), QStringLiteral("error:Export sequence")}));
     EXPECT_EQ(context->errorTexts, (QStringList{QStringLiteral("No selected sequence to process"),
                                                 QStringLiteral("No selected sequence to process")}));
 }

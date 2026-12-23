@@ -14,7 +14,10 @@
 #include "processes/HistogramTransformationProcess.h"
 #include "session/PreviewProxies.h"
 
+#include <QCheckBox>
+#include <QDialogButtonBox>
 #include <QLineEdit>
+#include <QToolButton>
 
 #include <gtest/gtest.h>
 
@@ -562,4 +565,46 @@ TEST(HistogramTransformationTest, AnAutomaticStretchOfAThirtyTwoBitImageRuns)
         ASSERT_TRUE(result.has_value());
         EXPECT_GT(largestDifference(*source, *result), 0.0) << "the image is stretched";
     }
+}
+
+// The automatic stretch's buttons work with Preview off: a button sets the transfer, which Apply writes, and the
+// preview shows it once ticked again.
+TEST(HistogramTransformationTest, TheAutomaticStretchsButtonsWorkWithPreviewOff)
+{
+    std::unique_ptr<ProcessTestContext> context = openProcessContext();
+    ASSERT_NE(context, nullptr);
+    const InstalledContext installed(*context);
+    ViewHandle view = fixtureView(context->engineSession(), "scene-rgb-float32");
+    ASSERT_NE(view, nullptr);
+    WindowHandle<HistogramTransformationProcess> process = openWindow<HistogramTransformationProcess>(*view);
+    ASSERT_TRUE(settleWindow(*process));
+    auto* preview = child<QCheckBox>(*process, "preview");
+    auto* linked = child<QToolButton>(*process, "autostretchLinked");
+    auto* unlinked = child<QToolButton>(*process, "autostretchUnlinked");
+    auto* box = child<QDialogButtonBox>(*process, "buttonBox");
+    ASSERT_TRUE(preview != nullptr && linked != nullptr && unlinked != nullptr && box != nullptr);
+    preview->setChecked(false);
+    ASSERT_TRUE(settleWindow(*process));
+    EXPECT_TRUE(linked->isEnabled());
+    EXPECT_TRUE(unlinked->isEnabled()) << "a colour image is stretched unlinked too";
+    EXPECT_FALSE(box->button(QDialogButtonBox::Apply)->isEnabled()) << "the sliders' identity applies nothing";
+
+    linked->click();
+    ASSERT_TRUE(settleWindow(*process));
+    EXPECT_TRUE(box->button(QDialogButtonBox::Apply)->isEnabled()) << "the button set the transfer";
+    preview->setChecked(true);
+    ASSERT_TRUE(settleWindow(*process));
+    EXPECT_TRUE(box->button(QDialogButtonBox::Apply)->isEnabled()) << "the preview keeps the transfer it shows";
+    preview->setChecked(false);
+    ASSERT_TRUE(settleWindow(*process));
+
+    process->applyProcess();
+    ASSERT_TRUE(settleWindow(*process));
+    ASSERT_TRUE(settleView(*view));
+    ASSERT_EQ(process->runTelemetry().runsCommitted, 1u);
+    ASSERT_NE(view->viewHistory(), nullptr);
+    const an::ui::ViewHistorySteps steps = view->viewHistory()->steps();
+    ASSERT_LT(steps.current, steps.steps.size());
+    EXPECT_EQ(steps.steps[steps.current].description.rfind("Auto stretch (linked)", 0u), 0u)
+        << steps.steps[steps.current].description;
 }

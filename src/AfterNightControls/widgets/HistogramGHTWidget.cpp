@@ -326,7 +326,7 @@ void HistogramGHTWidget::mouseMoveEvent(QMouseEvent* ev)
                     m_ProtectHighlightsValue = m_SymmetryPointValue;
 
                 if (m_Listener)
-                    m_Listener->onProtectHightlightsChanged(m_ProtectHighlightsValue);
+                    m_Listener->onProtectHighlightsChanged(m_ProtectHighlightsValue);
             }
 
             setCursor(Qt::CursorShape::ClosedHandCursor);

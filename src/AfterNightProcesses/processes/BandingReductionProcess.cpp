@@ -62,11 +62,6 @@ bool BandingReductionProcess::requiresExclusiveAccessStatic()
 
 BandingReductionProcess::~BandingReductionProcess() {}
 
-void BandingReductionProcess::on_kernelSize_currentTextChanged(const QString& text)
-{
-    settingsUpdated();
-}
-
 void BandingReductionProcess::on_amountChanged(double value)
 {
     settingsUpdated();

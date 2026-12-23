@@ -120,7 +120,7 @@ TEST(MaskActionsTest, SelectMaskWithNoViewSaysThereIsNoImage)
     const int before = openMaskSelectors();
     runMaskAction("actionSelect_Mask", nullptr);
     EXPECT_EQ(openMaskSelectors(), before);
-    EXPECT_EQ(context->messages, QStringList{QStringLiteral("error:ImageMaskSelector")});
+    EXPECT_EQ(context->messages, QStringList{QStringLiteral("error:Select Mask")});
     EXPECT_EQ(context->errorTexts, QStringList{QStringLiteral("No selected image to process")});
 }
 

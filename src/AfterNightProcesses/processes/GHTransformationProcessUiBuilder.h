@@ -754,7 +754,7 @@ public:
         label->setText(QCoreApplication::translate("GHTransformationProcess", "Transformation type", nullptr));
         invert->setText(QCoreApplication::translate("GHTransformationProcess", "Invert", nullptr));
         linkedStf->setText(QCoreApplication::translate("GHTransformationProcess", "Linked STF", nullptr));
-        label_9->setText(QCoreApplication::translate("GHTransformationProcess", "Stretch factor(In(D+1))", nullptr));
+        label_9->setText(QCoreApplication::translate("GHTransformationProcess", "Stretch factor (ln(D+1))", nullptr));
         label_11->setText(QCoreApplication::translate("GHTransformationProcess", "Local intensity (b)", nullptr));
         label_13->setText(QCoreApplication::translate("GHTransformationProcess", "Symmetry point (SP)", nullptr));
         label_2->setText(QCoreApplication::translate("GHTransformationProcess", "Protect shadows (LP)", nullptr));

@@ -127,6 +127,13 @@ ghtStretchParametersOf(const GHTransformationParams& params,
 ghtStretchRequestOf(const GHTransformationParams& params, const an::ImageDescriptor& image,
                     const an::ui::processes::ScreenTransferStatistics* statistics);
 
+/// Whether the dialog's curve leaves every sample as it is: a nonlinear curve at a stretch factor of zero, or a linear
+/// stretch from 0 to 1. An inversion and a screen transfer never do.
+///
+/// @param params the dialog's parameters.
+/// @return true for the identity.
+[[nodiscard]] AFTERNIGHTPROCESSES_API bool ghtIsIdentity(const GHTransformationParams& params) noexcept;
+
 /// The colour mode's luminance weights, normalized: equal thirds by default and from the image, the stated
 /// coefficients held at zero and divided by their sum otherwise, equal thirds when they sum to nothing.
 ///
@@ -155,7 +162,7 @@ public:
 
     void onProtectShadowsChanged(double shadows) override;
     void onSymmetryPointChanged(double midtones) override;
-    void onProtectHightlightsChanged(double highlights) override;
+    void onProtectHighlightsChanged(double highlights) override;
     void onSettingsUpdated() override;
     void onSPPickerUpdated(double value) override;
 

@@ -82,7 +82,7 @@ caption: >-
 3. **Place the symmetry point.** Set **Symmetry point (SP)** at the peak of the lower histogram, or just below it.
    Type it, drag the middle handle, or press an **SP picker** button, click the background in the canvas and press
    the button again. The middle handle now sits under the peak.
-4. **Raise the stretch.** Raise **Stretch factor(In(D+1))** until the faint signal shows in the preview. The peak of
+4. **Raise the stretch.** Raise **Stretch factor (ln(D+1))** until the faint signal shows in the preview. The peak of
    the upper histogram moves to the right.
 5. **Shape the curve.** Raise **Local intensity (b)** to lift the tones next to the symmetry point more and to keep
    the bright ones away from white. Then set the stretch factor again.
@@ -226,7 +226,7 @@ controls:
     scope: The preview and Apply. A **Preview area** is stretched with the statistics of the whole image, so it shows what Apply writes there. On a sequence, each frame gets the curve of its own statistics.
     persistence: Until the task closes. **Reset** and Apply clear it. The history does not record it.
     note: The derived values are shown nowhere. Both histograms draw the curve, for the channel in **Channel** when that is **Green** or **Blue** and for red otherwise.
-  - name: Stretch factor(In(D+1))
+  - name: Stretch factor (ln(D+1))
     kind: spinbox
     default: "0.0000"
     widget: {min: 0, max: 20, step: 0.01, decimals: 4}
@@ -348,12 +348,12 @@ controls:
     default: ""
     effect: Returns every value, **Channel**, **Transformation type**, **Invert**, **Linked STF**, **Colour clip**, **Luminance coeffs** and the three weights to their defaults, turns off an SP picker and restores the zoom of both histograms.
     range: It leaves the toolbar's choices, the target and **Preview** as they are.
-    scope: The task only. The image is not changed, and Apply stays enabled.
+    scope: The task only. The image is not changed, and Apply is disabled again at the defaults.
   - name: Apply
     kind: button
     default: ""
     effect: Stretches the image, or every frame of the sequence, with the type and the values shown, and then returns the controls to their defaults.
-    enabled: From the moment the task opens, with every value at its default too. An Apply at the defaults only cuts samples outside 0 to 1, and still records the image as nonlinear.
+    enabled: "While the curve changes the image. It is disabled while the curve is the identity: **Generalized Hyperbolic**, **Histogram Transformation** or **Arcsinh** with the stretch factor at 0, as the task opens, or **Linear Stretch** from 0 to 1. **Image Inversion** and **STF Transformation** always enable it."
     range: While another process is working on the target, it only shows "Another process is executing for this image, please cancel that job first before running this process".
     scope: The whole image or sequence, on what **Channel** selects, with the mask blended afterwards.
     persistence: The image and its history keep the result. The history records the type, **Channel**, the stretch factor, the local intensity, the symmetry point, both protection points, and the black and the white point. It does not record the mask, **Colour clip**, the luminance weights, **Linked STF**, the curve an STF derived or the toolbar's choices. The image no longer states a transfer function.
@@ -396,7 +396,7 @@ controls:
 
 ### Model
 
-The value \(s\) of **Stretch factor(In(D+1))** gives the strength \(D\):
+The value \(s\) of **Stretch factor (ln(D+1))** gives the strength \(D\):
 
 \[ D = e^{s} - 1 \tag{1} \]
 
@@ -477,7 +477,7 @@ channels by one factor \(k\). **Rescale** uses the second factor:
 ### Worked example
 
 The master in the picture above is an RGB image whose three channels have their median near 0.0277. Set **Symmetry
-point (SP)** to 0.025, just below it, **Stretch factor(In(D+1))** to 2.5 and **Local intensity (b)** to 5, and leave
+point (SP)** to 0.025, just below it, **Stretch factor (ln(D+1))** to 2.5 and **Local intensity (b)** to 5, and leave
 the rest. Equation (1) gives \(D = 11.18\), and equations (2), (4) and (5) send the symmetry point to 0.23 and the
 median to 0.26: the background becomes a dark gray. A sample of 0.10 lands at 0.62 and one of 0.50 at 0.91, so the
 nebula spreads over the range above the background and stays below white.
@@ -508,15 +508,15 @@ caption: >-
 ## When it goes wrong
 
 !!! warning "Apply cannot be taken back from this task"
-    Every type replaces the image and records it as nonlinear, **Linear Stretch**, **Image Inversion** and a stretch
-    factor of 0 included. **Invert** does not give the linear master back. Use the image's history to return.
+    Every type replaces the image and records it as nonlinear, **Linear Stretch** and **Image Inversion** included.
+    **Invert** does not give the linear master back. Use the image's history to return.
 
 !!! warning "STF Transformation leaves no numbers"
     The curve it derives is drawn, but its values are written nowhere, and the history does not record **Linked
     STF**. Use your own values when you must be able to repeat the stretch.
 
 The preview does not change when you move a value
-:   **Cause.** **Stretch factor(In(D+1))** is at 0, where the three curves it drives change nothing.
+:   **Cause.** **Stretch factor (ln(D+1))** is at 0, where the three curves it drives change nothing.
 :   **Fix.** Raise the stretch factor first.
 
 The symmetry point changes when you click in the canvas or in the upper histogram

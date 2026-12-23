@@ -17,7 +17,7 @@ numbered through the page.
 
 | Symbol | Meaning | Where it comes from |
 | --- | --- | --- |
-| \(s\) | The [stretch](../../reference/glossary.md#stretch) factor | **Stretch factor(In(D+1))** |
+| \(s\) | The [stretch](../../reference/glossary.md#stretch) factor | **Stretch factor (ln(D+1))** |
 | \(D\) | The strength of the curve | Equation (1) |
 | \(b\) | The local intensity | **Local intensity (b)** |
 | \(S\) | The [symmetry point (SP)](../../reference/glossary.md#symmetry-point) | **Symmetry point (SP)** |

@@ -77,12 +77,6 @@ void ImageMaskSelectorControl::onImageLoaded(ImageViewControl* ctrl)
     recalculateMasksList();
 }
 
-void ImageMaskSelectorControl::onImageUpdated(ImageViewControl* ctrl)
-{
-    // Already done in onViewControlUpdated()
-    // recalculateMasksList();
-}
-
 void ImageMaskSelectorControl::onImageRenamed(ImageViewControl* ctrl)
 {
     std::string title = fmt::format("Mask Selector <{}>", m_image_view_control->getUniqueName());

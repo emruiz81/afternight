@@ -58,10 +58,10 @@ BackgroundNeutralizationProcess::BackgroundNeutralizationProcess(ImageViewContro
     QObject::connect(m_ui.backgroundRoiHeightValue, &QSpinBox::valueChanged, this,
                      &BackgroundNeutralizationProcess::on_backgroundRoiHeightValueChanged);
 
-    INIT_D_SPINBOX_CTRL(backgroundLowerLimitControl, m_ui.backgroundLowerLimitValue, m_ui.backgroundLowerLimitSlider,
-                        &BackgroundNeutralizationProcess::on_backgroundLowerLimitChanged);
-    INIT_D_SPINBOX_CTRL(backgroundUpperLimitControl, m_ui.backgroundUpperLimitValue, m_ui.backgroundUpperLimitSlider,
-                        &BackgroundNeutralizationProcess::on_backgroundUpperLimitChanged);
+    INIT_D_SPINBOX_CTRL_NO_SLOT(backgroundLowerLimitControl, m_ui.backgroundLowerLimitValue,
+                                m_ui.backgroundLowerLimitSlider);
+    INIT_D_SPINBOX_CTRL_NO_SLOT(backgroundUpperLimitControl, m_ui.backgroundUpperLimitValue,
+                                m_ui.backgroundUpperLimitSlider);
 
     updateWindowTitle();
 
@@ -153,7 +153,7 @@ void BackgroundNeutralizationProcess::onViewControlRenamed(const std::string& ne
 void BackgroundNeutralizationProcess::selectionAreaUpdated()
 {
     m_IgnoreLastCropMoveEvent = true;
-    if (curentCropStatus == 2)
+    if (currentCropStatus == 2)
     {
         auto targetControl = selectionViewOf(m_ui.backgroundReferenceImageSelector->currentText());
         if (!targetControl)
@@ -209,15 +209,11 @@ void BackgroundNeutralizationProcess::on_backgroundReferenceImageSelector_curren
         if (m_ui.backgroundRoiSelectionButton->isChecked())
         {
             destroyCropController();
-            curentCropStatus = 0;
+            currentCropStatus = 0;
             m_ui.backgroundRoiSelectionButton->setChecked(false);
         }
     }
 }
-
-void BackgroundNeutralizationProcess::on_backgroundLowerLimitChanged(double) {}
-
-void BackgroundNeutralizationProcess::on_backgroundUpperLimitChanged(double) {}
 
 void BackgroundNeutralizationProcess::on_backgroundRoiGroupBoxClicked(bool on)
 {
@@ -227,14 +223,14 @@ void BackgroundNeutralizationProcess::on_backgroundRoiGroupBoxClicked(bool on)
         if (m_ui.backgroundRoiSelectionButton->isChecked())
         {
             destroyCropController();
-            curentCropStatus = 0;
+            currentCropStatus = 0;
             m_ui.backgroundRoiSelectionButton->setChecked(false);
         }
     }
     else
     {
         destroyCropController();
-        curentCropStatus = 0;
+        currentCropStatus = 0;
         m_ui.backgroundRoiSelectionButton->setChecked(false);
         resetBackgroundRoiValues();
     }
@@ -244,12 +240,12 @@ void BackgroundNeutralizationProcess::on_backgroundRoiSelectionButtonClicked(boo
 {
     if (checked)
     {
-        curentCropStatus = 2;
+        currentCropStatus = 2;
 
         auto targetControl = selectionViewOf(m_ui.backgroundReferenceImageSelector->currentText());
         if (!targetControl)
         {
-            curentCropStatus = 0;
+            currentCropStatus = 0;
             m_ui.backgroundRoiSelectionButton->setChecked(false);
             return;
         }
@@ -272,7 +268,7 @@ void BackgroundNeutralizationProcess::on_backgroundRoiSelectionButtonClicked(boo
     {
         destroyCropController();
 
-        curentCropStatus = 0;
+        currentCropStatus = 0;
 
         if (m_ui.backgroundRoiWidthValue->value() == 0 || m_ui.backgroundRoiHeightValue->value() == 0)
         {
@@ -318,7 +314,7 @@ void BackgroundNeutralizationProcess::on_backgroundRoiHeightValueChanged(int)
 void BackgroundNeutralizationProcess::initialize()
 {
     destroyCropController();
-    curentCropStatus = 0;
+    currentCropStatus = 0;
 
     const QString target = QString::fromUtf8(an::ui::processes::kTargetImageReference);
     m_ui.backgroundReferenceImageSelector->clear();
@@ -518,7 +514,7 @@ void BackgroundNeutralizationProcess::updateBackgroundReferenceImageData()
 
 void BackgroundNeutralizationProcess::updateSelectionArea()
 {
-    if (!m_IgnoreLastCropMoveEvent && m_CropController && curentCropStatus == 2)
+    if (!m_IgnoreLastCropMoveEvent && m_CropController && currentCropStatus == 2)
     {
         m_CropController->updateSelectionArea(
             QRect(m_ui.backgroundRoiLeftValue->value(), m_ui.backgroundRoiTopValue->value(),
@@ -535,7 +531,7 @@ ImageViewControl* BackgroundNeutralizationProcess::selectionViewOf(const QString
 void BackgroundNeutralizationProcess::interactionViewChanged(ImageViewControl* /*previous*/, ImageViewControl* now)
 {
     // An area being marked on the target is marked on the view the person works on now.
-    if (!m_CropController || curentCropStatus != 2 || now == nullptr ||
+    if (!m_CropController || currentCropStatus != 2 || now == nullptr ||
         getViewControlFromSelectedImage(m_ui.backgroundReferenceImageSelector->currentText()) != m_image_view_control)
     {
         return;

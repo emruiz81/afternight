@@ -185,7 +185,7 @@ void ImageOperationsCoordinator::convertToImageListSeq() const
 
 void ImageOperationsCoordinator::exportSeq() const
 {
-    auto* control = sequenceControlOrNotify("Convert to AVI sequence", "No selected sequence to process");
+    auto* control = sequenceControlOrNotify("Export sequence", "No selected sequence to process");
     if (!control)
     {
         return;

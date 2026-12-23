@@ -24,6 +24,7 @@
 #include <QtWidgets/QGridLayout>
 #include <QtWidgets/QWidget>
 
+#include "processes/ImageSizeLimits.h"
 #include "theme/AnDesignTokens.h"
 
 namespace an::ui::processes
@@ -133,7 +134,7 @@ public:
 
         targetPosX = new QSpinBox(groupBox);
         targetPosX->setObjectName("targetPosX");
-        targetPosX->setMaximum(100000);
+        targetPosX->setMaximum(kMaximumImageSide);
         cropLayout->addWidget(targetPosX, 0, 1);
 
         label_5 = new QLabel(groupBox);
@@ -142,7 +143,7 @@ public:
 
         targetWidth = new QSpinBox(groupBox);
         targetWidth->setObjectName("targetWidth");
-        targetWidth->setMaximum(100000);
+        targetWidth->setMaximum(kMaximumImageSide);
         cropLayout->addWidget(targetWidth, 0, 3);
 
         label_4 = new QLabel(groupBox);
@@ -151,7 +152,7 @@ public:
 
         targetPosY = new QSpinBox(groupBox);
         targetPosY->setObjectName("targetPosY");
-        targetPosY->setMaximum(100000);
+        targetPosY->setMaximum(kMaximumImageSide);
         cropLayout->addWidget(targetPosY, 1, 1);
 
         label_2 = new QLabel(groupBox);
@@ -160,7 +161,7 @@ public:
 
         targetHeight = new QSpinBox(groupBox);
         targetHeight->setObjectName("targetHeight");
-        targetHeight->setMaximum(100000);
+        targetHeight->setMaximum(kMaximumImageSide);
         cropLayout->addWidget(targetHeight, 1, 3);
 
         rootLayout->addWidget(groupBox);

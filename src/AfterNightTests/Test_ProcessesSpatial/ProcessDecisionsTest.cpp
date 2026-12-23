@@ -9,7 +9,8 @@
 /// derived radius, its colour sigma opening at three times the noise measured in the target and what the filter does at
 /// its opening values; opening and closing named in the order they run; the banding reduction's highlight box; a colour
 /// CLAHE that equalizes the lightness alone, and an equalized result recorded nonlinear where
-/// its body wrote it; and the amount a modulated process's parameters start at.
+/// its body wrote it; the amount a modulated process's parameters start at; and the total variation keeping a value a
+/// person set when its algorithm changes.
 
 #include "Test_ProcessesSpatial/SpatialProcessesTestSupport.h"
 
@@ -724,6 +725,57 @@ TEST(MorphologyTest, AnEmptyElementCannotBeApplied)
 }
 
 // The dialog offers no more second-step iterations than the engine runs.
+namespace
+{
+
+/// Presses a window's Reset.
+void pressReset(const QWidget& window)
+{
+    auto* box = window.findChild<QDialogButtonBox*>();
+    ASSERT_NE(box, nullptr);
+    ASSERT_NE(box->button(QDialogButtonBox::Reset), nullptr);
+    box->button(QDialogButtonBox::Reset)->click();
+}
+
+} // namespace
+
+// The total variation keeps the epsilon and the iterations a person set when its algorithm changes; values still at the
+// algorithm's own defaults follow the algorithm chosen.
+TEST(TotalVariationTest, AnAlgorithmChangeKeepsTheValuesAPersonSet)
+{
+    std::unique_ptr<ProcessTestContext> context = openProcessContext();
+    ASSERT_NE(context, nullptr);
+    const InstalledContext installed(*context);
+    std::optional<an::ui::ImageDocument> document = fixtureDocument(context->engineSession(), "stars-mono-float32");
+    ASSERT_TRUE(document.has_value());
+    const TargetView target(*context, "stars", std::move(*document));
+    SpatialHandle<TotalVariationDenoiseProcess> process = openSpatial<TotalVariationDenoiseProcess>(target.view());
+    auto* epsilon = widgetNamed<QDoubleSpinBox>(*process, "epsValue");
+    auto* iterations = widgetNamed<QSpinBox>(*process, "maxIterationsValue");
+    ASSERT_TRUE(epsilon != nullptr && iterations != nullptr);
+
+    choose(*process, "algorithmSelector", QStringLiteral("Chambolle"));
+    EXPECT_DOUBLE_EQ(epsilon->value(), 0.0002) << "a value at Bregman's default follows the algorithm";
+    EXPECT_EQ(iterations->value(), 200);
+    choose(*process, "algorithmSelector", QStringLiteral("Bregman"));
+    EXPECT_DOUBLE_EQ(epsilon->value(), 0.001);
+    EXPECT_EQ(iterations->value(), 100);
+
+    setReal(*process, "epsValue", 0.005);
+    choose(*process, "algorithmSelector", QStringLiteral("Chambolle"));
+    EXPECT_DOUBLE_EQ(epsilon->value(), 0.005) << "a person's epsilon is kept";
+    EXPECT_EQ(iterations->value(), 200) << "the iterations were still Bregman's default";
+    setWhole(*process, "maxIterationsValue", 300);
+    choose(*process, "algorithmSelector", QStringLiteral("Bregman"));
+    EXPECT_DOUBLE_EQ(epsilon->value(), 0.005);
+    EXPECT_EQ(iterations->value(), 300) << "a person's iterations are kept";
+
+    pressReset(*process);
+    EXPECT_EQ(widgetNamed<QComboBox>(*process, "algorithmSelector")->currentText(), QStringLiteral("Bregman"));
+    EXPECT_DOUBLE_EQ(epsilon->value(), 0.001);
+    EXPECT_EQ(iterations->value(), 100);
+}
+
 TEST(NLBayesTest, TheSecondStepIterationsStopWhereTheEnginesDo)
 {
     std::unique_ptr<ProcessTestContext> context = openProcessContext();

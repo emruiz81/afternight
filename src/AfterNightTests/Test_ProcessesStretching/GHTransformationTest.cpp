@@ -13,6 +13,7 @@
 #include "processes/ArcSinhStretchProcess.h"
 #include "processes/GHTransformationProcess.h"
 
+#include <QDialogButtonBox>
 #include <QLabel>
 #include <QPoint>
 #include <QPushButton>
@@ -617,4 +618,44 @@ TEST(GHTransformationTest, TheOriginalHistogramsComponentOfAFilesImageIsCountedA
         EXPECT_EQ(codes->bins, sixteen->bins) << "sensor codes";
         EXPECT_EQ(physical->samples, floating->samples);
     }
+}
+
+// Apply is off while the transfer is the identity - a nonlinear curve at a stretch factor of 0, a linear stretch from 0
+// to 1 - and on for any other, an inversion and a screen transfer among them.
+TEST(GHTransformationTest, ApplyIsOffWhileTheTransferIsTheIdentity)
+{
+    std::unique_ptr<ProcessTestContext> context = openProcessContext();
+    ASSERT_NE(context, nullptr);
+    const InstalledContext installed(*context);
+    ViewHandle view = fixtureView(context->engineSession(), "scene-rgb-float32");
+    ASSERT_NE(view, nullptr);
+    WindowHandle<GHTransformationProcess> process = openWindow<GHTransformationProcess>(*view);
+    ASSERT_TRUE(settleWindow(*process));
+    auto* box = child<QDialogButtonBox>(*process, "buttonBox");
+    ASSERT_NE(box, nullptr);
+    QPushButton* apply = box->button(QDialogButtonBox::Apply);
+    ASSERT_NE(apply, nullptr);
+
+    for (const char* curve : {"Generalized Hyperbolic", "Histogram Transformation", "Arcsinh"})
+    {
+        SCOPED_TRACE(curve);
+        choose(*process, "transformationTypeSelector", QString::fromLatin1(curve));
+        setValue(*process, "stretchFactorValue", 0.0);
+        EXPECT_FALSE(apply->isEnabled()) << "a stretch factor of 0 changes nothing";
+        setValue(*process, "stretchFactorValue", 1.0);
+        EXPECT_TRUE(apply->isEnabled());
+        setValue(*process, "stretchFactorValue", 0.0);
+        EXPECT_FALSE(apply->isEnabled());
+    }
+    choose(*process, "transformationTypeSelector", QStringLiteral("Linear Stretch"));
+    setValue(*process, "blackPointValue", 0.0);
+    setValue(*process, "whitePointValue", 1.0);
+    EXPECT_FALSE(apply->isEnabled()) << "a linear stretch from 0 to 1 changes nothing";
+    setValue(*process, "blackPointValue", 0.1);
+    EXPECT_TRUE(apply->isEnabled());
+    choose(*process, "transformationTypeSelector", QStringLiteral("Image Inversion"));
+    EXPECT_TRUE(apply->isEnabled());
+    choose(*process, "transformationTypeSelector", QStringLiteral("STF Transformation"));
+    EXPECT_TRUE(apply->isEnabled());
+    ASSERT_TRUE(settleWindow(*process));
 }

@@ -313,8 +313,8 @@ controls:
   - name: Width
     kind: spinbox
     default: "0"
-    widget: {min: 0, max: 12000, step: 1}
-    effect: Sets the new image's width in pixels. 0 takes the target's width, even above 12000.
+    widget: {min: 0, max: 2147483647, step: 1}
+    effect: Sets the new image's width in pixels. 0 takes the target's width.
     range: Every image the expressions read is resampled to this width with Lanczos-4.
     enabled: With **Create new image**.
     tradeoff: >-
@@ -325,8 +325,8 @@ controls:
   - name: Height
     kind: spinbox
     default: "0"
-    widget: {min: 0, max: 12000, step: 1}
-    effect: Sets the new image's height in pixels. 0 takes the target's height, even above 12000.
+    widget: {min: 0, max: 2147483647, step: 1}
+    effect: Sets the new image's height in pixels. 0 takes the target's height.
     range: Every image the expressions read is resampled to this height with Lanczos-4.
     enabled: With **Create new image**.
     tradeoff: As **Width**.

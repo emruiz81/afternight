@@ -197,14 +197,11 @@ ProfiledStarMaskCreatorControl::ProfiledStarMaskCreatorControl(StarsFilterContro
     QObject::connect(m_ui.shapedAreasGroup, &QGroupBox::clicked, this,
                      &ProfiledStarMaskCreatorControl::on_ShapedAreasGroupBoxClicked);
 
-    INIT_D_SPINBOX_CTRL(scaleFactorControl, m_ui.scaleFactorValue, m_ui.scaleFactorSlider,
-                        &ProfiledStarMaskCreatorControl::on_scaleFactorChanged);
-    INIT_D_SPINBOX_CTRL(softenEdgesControl, m_ui.softenEdgesValue, m_ui.softenEdgesSlider,
-                        &ProfiledStarMaskCreatorControl::on_softenEdgesChanged);
-    INIT_D_SPINBOX_CTRL(percentPixelIncreaseControl, m_ui.percentPixelIncreaseValue, m_ui.percentPixelIncreaseSlider,
-                        &ProfiledStarMaskCreatorControl::on_percentPixelIncreaseChanged);
-    INIT_SPINBOX_CTRL(pixelIncreaseControl, m_ui.pixelIncreaseValue, m_ui.pixelIncreaseSlider,
-                      &ProfiledStarMaskCreatorControl::on_pixelIncreaseChanged);
+    INIT_D_SPINBOX_CTRL_NO_SLOT(scaleFactorControl, m_ui.scaleFactorValue, m_ui.scaleFactorSlider);
+    INIT_D_SPINBOX_CTRL_NO_SLOT(softenEdgesControl, m_ui.softenEdgesValue, m_ui.softenEdgesSlider);
+    INIT_D_SPINBOX_CTRL_NO_SLOT(percentPixelIncreaseControl, m_ui.percentPixelIncreaseValue,
+                                m_ui.percentPixelIncreaseSlider);
+    INIT_SPINBOX_CTRL_NO_SLOT(pixelIncreaseControl, m_ui.pixelIncreaseValue, m_ui.pixelIncreaseSlider);
 
     std::string title = fmt::format("Profiled Mask Generation <{}>", m_Process->getViewControl()->getUniqueName());
     setWindowTitle(QString::fromUtf8(title));
@@ -263,14 +260,6 @@ void ProfiledStarMaskCreatorControl::on_dialog_box_button_clicked(QAbstractButto
         this->close();
     }
 }
-
-void ProfiledStarMaskCreatorControl::on_scaleFactorChanged(double value) {}
-
-void ProfiledStarMaskCreatorControl::on_softenEdgesChanged(double value) {}
-
-void ProfiledStarMaskCreatorControl::on_percentPixelIncreaseChanged(double value) {}
-
-void ProfiledStarMaskCreatorControl::on_pixelIncreaseChanged(int value) {}
 
 void ProfiledStarMaskCreatorControl::on_BinaryAreasGroupBoxClicked(bool on)
 {
