@@ -1,6 +1,3 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
-// SPDX-FileCopyrightText: 2026 Ezequiel Ruiz
-
 // AfterNightEngine - spectrophotometric colour calibration: the plan, the matched-colour
 // prediction, the apply tail, calibration from samples and the whole calibration.
 //
@@ -11,6 +8,19 @@
 // selection, the catalog re-match and its quality gate, the matched stars' predicted colours,
 // aperture photometry, the gain fit, the sky measurement and write, and the report's assembly. Its
 // progress is one unit per stage; detection and measurement report inside their own stage's unit.
+//
+// The sky measurement and write are taken in the order of Siril's photometric colour calibration, by Francois Meyer
+// and team free-astro, its background reference by Adrian Knagg-Baugh (https://gitlab.com/free-astro/siril,
+// `siril/src/algos/photometric_cc.c` at commit 07d942814b1fc1052765cf18fa9c524b4e8a269c), whose file states
+// `Copyright (C) 2005-2011 Francois Meyer (dulle at free.fr)` and
+// `Copyright (C) 2012-2026 team free-astro (see more in AUTHORS file)` under the GNU General Public License, version 3
+// or any later version: every channel's sky, then each offset as the mean of the three skies less the channel's sky
+// times its gain. That part is a derived work distributed under the same licence, as this file is;
+// `Algorithms/Photometry/ColorCalibrationApply.h` holds it, and `docs/dev/COLOR_CALIBRATION_BACKGROUND_PROVENANCE.md`
+// is the provenance note.
+
+// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-FileCopyrightText: 2026 Ezequiel Ruiz
 
 #include <AfterNightEngine/Algorithms/Spectrophotometry/SpectrophotometricColorCalibration.h>
 

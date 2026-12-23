@@ -24,7 +24,7 @@ glance:
     report is written.
   state: >-
     A linear RGB master after gradient removal, before the color calibration that sets the channels' gains.
-derived: false
+derived: true
 ---
 # Background Neutralization
 
@@ -345,3 +345,12 @@ A signed integer image is refused with the default limits
 - [Channel Composition](../color-composition/channel-composition.md), which composes an RGB image from mono masters.
 - [Image Statistics](../../interface/image-statistics.md), to read each channel's median before and after.
 - [Tasks](../../interface/tasks.md), for what every task shares.
+
+## Credits
+
+- The offsets of equation (2), which bring every channel's level to the mean of the three, are derived from the
+  [photometric color calibration of Siril](https://gitlab.com/free-astro/siril/-/blob/07d942814b1fc1052765cf18fa9c524b4e8a269c/src/algos/photometric_cc.c),
+  by Francois Meyer and team free-astro, its background reference by Adrian Knagg-Baugh, Copyright (C) 2005-2011
+  Francois Meyer and Copyright (C) 2012-2026 team free-astro, under the GNU General Public License, version 3 or
+  later, and are distributed under that licence. The levels measured between **Lower Limit** and **Upper Limit**, the
+  rectangle and the handling of invalid pixels are AfterNight's. **About > About AfterNight** credits it.

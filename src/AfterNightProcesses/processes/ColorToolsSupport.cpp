@@ -1,8 +1,21 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
-// SPDX-FileCopyrightText: 2026 Ezequiel Ruiz
-
 /// @file
 /// The colour calibration tools' snapshots, reference reads, measurements and applies.
+///
+/// SCNR's four protection methods, listed in Siril's order, and the green suppression they choose are a derived work of
+/// the SCNR of Siril, by Cyril Richard and Vincent Hourdin for team free-astro (https://gitlab.com/free-astro/siril,
+/// `siril/src/filters/scnr.c` at commit 0f6fe646298d29651a2c11eaed2cb6a11d957006), whose file states
+/// `Copyright (C) 2005-2011 Francois Meyer (dulle at free.fr)` and
+/// `Copyright (C) 2012-2023 team free-astro (see more in AUTHORS file)`. `measureNeutralization`'s offsets, the mean of
+/// the three levels less each channel's, are `colorCalibrationOffsets` under `SharedPedestal`, a derived work of
+/// Siril's photometric colour calibration (`siril/src/algos/photometric_cc.c` at commit
+/// 07d942814b1fc1052765cf18fa9c524b4e8a269c), whose file states the same first line and
+/// `Copyright (C) 2012-2026 team free-astro (see more in AUTHORS file)`, which
+/// `Algorithms/Photometry/ColorCalibrationApply.h` credits. Both are under the GNU General Public License, version 3 or
+/// any later version, under which this file is distributed; the rest of the file is AfterNight's own.
+/// `docs/dev/SCNR_PROVENANCE.md` and `docs/dev/COLOR_CALIBRATION_BACKGROUND_PROVENANCE.md` are the provenance notes.
+
+// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-FileCopyrightText: 2026 Ezequiel Ruiz
 
 #include "stdafx.hpp"
 

@@ -1,6 +1,3 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
-// SPDX-FileCopyrightText: 2026 Ezequiel Ruiz
-
 /// @file
 /// Turning fitted channel gains into an image, and saying what that did.
 ///
@@ -27,6 +24,23 @@
 /// scaled frame has no unit interval to clamp to. An integer frame is refused rather than applied,
 /// because it carries a quantization of its own and the engine converts representations through its
 /// explicit conversion surface, never inside a calibration.
+///
+/// **The background reference is derived from Siril.** `estimateColorBackground`'s window and `colorCalibrationOffsets`
+/// under `SharedPedestal` are a derived work of Siril's photometric colour calibration, by Francois Meyer and team
+/// free-astro, its background reference by Adrian Knagg-Baugh (https://gitlab.com/free-astro/siril,
+/// `get_stats_coefficients` and `apply_photometric_color_correction` of `siril/src/algos/photometric_cc.c` at commit
+/// 07d942814b1fc1052765cf18fa9c524b4e8a269c), whose file states
+/// `Copyright (C) 2005-2011 Francois Meyer (dulle at free.fr)` and
+/// `Copyright (C) 2012-2026 team free-astro (see more in AUTHORS file)` under the GNU General Public License, version 3
+/// or any later version; this header and its implementation are distributed under the same licence. Siril's are the
+/// window of `kColorBackgroundLowerSigmas` robust sigmas below each channel's median and `kColorBackgroundUpperSigmas`
+/// above, its median as the sky, and the offset that brings every channel's gained sky to the mean of the three. This
+/// engine's are `SkyToZero`, the statistics under the validity rule and a mask, the window left unclamped, the refusal
+/// of integer frames, the clipping policies and their counts, and the one fused apply.
+/// `docs/dev/COLOR_CALIBRATION_BACKGROUND_PROVENANCE.md` is the provenance note.
+
+// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-FileCopyrightText: 2026 Ezequiel Ruiz
 
 #pragma once
 

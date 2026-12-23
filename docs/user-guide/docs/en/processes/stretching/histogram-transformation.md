@@ -23,7 +23,7 @@ glance:
   state: >-
     A calibrated linear master, mono or RGB, after gradient removal, color calibration and every measurement,
     deconvolution or noise reduction that needs linear data.
-derived: false
+derived: true
 ---
 # Histogram Transformation
 
@@ -391,3 +391,9 @@ The preview is slow
   [1.0 specification](https://pixinsight.com/doc/docs/XISF-1.0-spec/XISF-1.0-spec.html) describes display functions and the midtones transfer function this explanation uses.
 - A [PixInsight forum explanation of the midtones transfer function](https://pixinsight.com/forum/index.php?threads/after-doing-luminance-levels-transform-the-image-is-monochrome.741/)
   describes the two end points, the control point at 0.5 and the straight line at a midtones balance of 0.5.
+- The automatic stretch of **Auto-stretch linked channels** and **Auto-stretch channels independently** - each
+  channel's median and median absolute deviation, a deviation of zero taken as 0.001, and the shadows and midtones
+  they give - is derived from the automatic stretch of [Siril](https://gitlab.com/free-astro/siril/-/blob/72503e4be1b1cc355272fc61da2f1cb603d0c47d/src/filters/mtf.c),
+  by Francois Meyer and team free-astro, Copyright (C) 2005-2011 Francois Meyer and Copyright (C) 2012-2024 team
+  free-astro, under the GNU General Public License, version 3 or later, and is distributed under that licence.
+  **About > About AfterNight** credits it.

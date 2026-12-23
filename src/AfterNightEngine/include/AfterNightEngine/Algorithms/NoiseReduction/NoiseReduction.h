@@ -1,6 +1,3 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
-// SPDX-FileCopyrightText: 2026 Ezequiel Ruiz
-
 /// @file
 /// The noise this engine removes itself, as opposed to the noise it removes
 /// through somebody else's algorithm.
@@ -25,6 +22,23 @@
 /// impulse rejector read neighbours, so they take the same `SpatialSelection`, resolve borders through
 /// the same `StencilBorderPolicy`, and leave a rejected centre untouched. There is no second border
 /// rule and no second validity rule in this file.
+///
+/// **The chromatic noise reduction is derived from Siril's SCNR.** `ChromaticNoiseMethod`, its four ceilings and the
+/// way `ChromaticNoiseRequest::preserveLightness` keeps lightness are a derived work of the SCNR of Siril, by Cyril
+/// Richard and Vincent Hourdin for team free-astro (https://gitlab.com/free-astro/siril, `siril/src/filters/scnr.c` at
+/// commit 0f6fe646298d29651a2c11eaed2cb6a11d957006), whose file states
+/// `Copyright (C) 2005-2011 Francois Meyer (dulle at free.fr)` and
+/// `Copyright (C) 2012-2023 team free-astro (see more in AUTHORS file)` under the GNU General Public License, version 3
+/// or any later version; this header and its implementation are distributed under the same licence. Siril's are the
+/// four ceilings - the mean and the larger of red and blue, and the larger and the clipped sum of red and blue as a
+/// mask the amount mixes by - their order, and the lightness kept by saving L*, suppressing and restoring it. The
+/// method is the one PixInsight's SCNR documentation describes. This engine's are the code: Lab planned once under the
+/// image's white point, the white level, the compiled rows of the two neutral ceilings, the validity rule and the count
+/// of what changed. The bilateral filter, the banding suppression and the impulse rejector are this engine's own;
+/// `docs/dev/SCNR_PROVENANCE.md` is the provenance note.
+
+// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-FileCopyrightText: 2026 Ezequiel Ruiz
 
 #pragma once
 

@@ -115,7 +115,7 @@ ports, LibRaw's X3F feature and a repair to x264's AVX-512 path, each explained 
 
 ## Ported code
 
-Twelve subsystems have a `ported` record, and eleven of them carry code or a method from elsewhere:
+Twenty-three subsystems have a `ported` record, and twenty-two of them carry code or a method from elsewhere:
 
 | Record | What is carried |
 |---|---|
@@ -130,8 +130,19 @@ Twelve subsystems have a `ported` record, and eleven of them carry code or a met
 | siril-auto-gradient-removal | The automatic background, adapted from Siril's AutoGradientRemoval script ([AUTO_GRADIENT_REMOVAL_PROVENANCE.md](../AUTO_GRADIENT_REMOVAL_PROVENANCE.md)) |
 | cosmic-photons-nbcolormapper | The layered colour mapper, adapted from Cosmic Photons' NBColorMapper ([NBCOLORMAPPER_PROVENANCE.md](../NBCOLORMAPPER_PROVENANCE.md)) |
 | setiastro-narrowband-palettes | The twelve narrowband palettes, adapted from Seti Astro Suite Pro ([NARROWBAND_PALETTE_COMPOSER_PROVENANCE.md](../NARROWBAND_PALETTE_COMPOSER_PROVENANCE.md)) |
+| deepskystacker-weighted-mean | The auto-adaptive weighted mean, adapted from DeepSkyStacker ([DEEPSKYSTACKER_PROVENANCE.md](../DEEPSKYSTACKER_PROVENANCE.md)) |
+| deepskystacker-star-mask | The star mask's six falloff shapes, adapted from DeepSkyStacker ([DEEPSKYSTACKER_PROVENANCE.md](../DEEPSKYSTACKER_PROVENANCE.md)) |
+| siril-star-detection | The star detector's scan and rejections and the star fit's models, adapted from Siril ([STAR_DETECTION_PROVENANCE.md](../STAR_DETECTION_PROVENANCE.md)) |
+| siril-background-sampling | The background grid's acceptance and the thin-plate spline, adapted from Siril ([BACKGROUND_SAMPLING_PROVENANCE.md](../BACKGROUND_SAMPLING_PROVENANCE.md)) |
+| pjsr-dark-structure-enhance | Dark structure enhancement, adapted from the DarkStructureEnhance script ([DARK_STRUCTURE_ENHANCE_PROVENANCE.md](../DARK_STRUCTURE_ENHANCE_PROVENANCE.md)) |
+| siril-generalized-hyperbolic-stretch | The stretch family's curves, numbering, luminance stretch and automatic stretch, adapted from Siril ([GENERALIZED_HYPERBOLIC_STRETCH_PROVENANCE.md](../GENERALIZED_HYPERBOLIC_STRETCH_PROVENANCE.md)) |
+| cosmic-photons-generalised-hyperbolic-stretch | The histogram curve's coefficients, the linear stretch and the lightness, saturation and colour modes, adapted from the GeneralisedHyperbolicStretch script ([GENERALIZED_HYPERBOLIC_STRETCH_PROVENANCE.md](../GENERALIZED_HYPERBOLIC_STRETCH_PROVENANCE.md)) |
+| siril-scnr | The chromatic noise reduction's green ceilings, adapted from Siril's SCNR ([SCNR_PROVENANCE.md](../SCNR_PROVENANCE.md)) |
+| cosmic-photons-star-reduction | Star reduction's equations and protection mask, adapted from Cosmic Photons' StarReduction ([STAR_REDUCTION_PROVENANCE.md](../STAR_REDUCTION_PROVENANCE.md)) |
+| siril-color-calibration-background | The colour calibrations' background reference and neutralizing offsets, adapted from Siril ([COLOR_CALIBRATION_BACKGROUND_PROVENANCE.md](../COLOR_CALIBRATION_BACKGROUND_PROVENANCE.md)) |
+| setiastro-statistical-stretch | The statistical stretch's black point, curve, highlight curve and normalization, adapted from Seti Astro Suite Pro ([STATISTICAL_STRETCH_PROVENANCE.md](../STATISTICAL_STRETCH_PROVENANCE.md)) |
 
-The twelfth, `video-containers`, records an audit that carried nothing: the AVI, SER and MP4
+The other, `video-containers`, records an audit that carried nothing: the AVI, SER and MP4
 containers are written here from their published documents. Each record states its upstream, licence
 and relation, and every file that carries ported code credits it in its module comment. Porting is a
 re-evaluation rather than a translation - correctness, numerical behaviour, design, allocation,

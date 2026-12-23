@@ -1,6 +1,3 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
-// SPDX-FileCopyrightText: 2026 Ezequiel Ruiz
-
 // AfterNightEngine - the asinh, generalized-hyperbolic and midtones transfer stretch rows,
 // compiled once per instruction set.
 //
@@ -24,6 +21,18 @@
 // its own reads it from memory with nothing to overlap. Its store fence is the x86 instruction
 // written directly: the vector library's own compiles to nothing under a compiler that does not
 // define `__SSE2__`, as Microsoft's does not.
+//
+// The asinh and generalized-hyperbolic rows evaluate curves whose parameterisation `algorithms/pointwise/Stretch.cpp`
+// derives from Siril's generalized hyperbolic transforms (https://gitlab.com/free-astro/siril,
+// `siril/src/filters/ght.c` at commit 72503e4be1b1cc355272fc61da2f1cb603d0c47d), whose file states
+// `Copyright (C) 2005-2011 Francois Meyer (dulle at free.fr)` and
+// `Copyright (C) 2012-2024 team free-astro (see more in AUTHORS file)` under the GNU General Public License, version 3
+// or any later version; this file is part of that derived work and is distributed under the same licence. The lane-wise
+// evaluation through one exponent or primitive is AfterNight's. The provenance note is
+// `docs/dev/GENERALIZED_HYPERBOLIC_STRETCH_PROVENANCE.md`.
+
+// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-FileCopyrightText: 2026 Ezequiel Ruiz
 
 #include "backends/cpu/StretchCpu.h"
 

@@ -543,6 +543,50 @@ QString AboutDialog::getLicenseText() const
          "2005-2011 Francois Meyer and Copyright (C) 2012-2026 team free-astro, licensed under GPL-3.0-or-later: its "
          "sample grid, the grid's acceptance rule and the thin-plate spline's kernel and smoothing follow Siril's, "
          "and it is distributed under that licence.\n\n";
+    s << "## Dark Structure Enhance Provenance\n\n";
+    s << "The native Dark Structure Enhance process is a derived work of DarkStructureEnhance v1.1, a PixInsight "
+         "script by Carlos Sonnenstein (the algorithm) and Oriol Lehmkuhl (the script) of the PixInsight Team, "
+         "Copyright (C) 2009 Carlos Sonnenstein (PTeam) & Oriol Lehmkuhl (PTeam), licensed under GPL-3.0-only: its "
+         "mask and the midtones transfer it applies through the mask follow the script's method, and it is "
+         "distributed under that licence. PixInsight/PJSR APIs and assets are not included; AfterNight Engine computes "
+         "it with its own multiscale transform.\n\n";
+    s << "## Generalized Hyperbolic Stretch Provenance\n\n";
+    s << "AfterNight Engine's stretch family is a derived work of two works. Siril's generalized hyperbolic transforms "
+         "and automatic stretch, by Francois Meyer and team free-astro, Copyright (C) 2005-2011 Francois Meyer and "
+         "Copyright (C) 2012-2024 team free-astro, licensed under GPL-3.0-or-later, give it the curves' "
+         "parameterisation and numbering, the luminance colour stretch and the automatic screen-transfer stretch. "
+         "GeneralisedHyperbolicStretch v2.2.9, a PixInsight script by Mike Cranfield with equations by David Payne, "
+         "Copyright (C) 2021-2024 Mike Cranfield, licensed under GPL-3.0-only, gives it the histogram transformation's "
+         "coefficients, the linear stretch and the lightness, saturation and colour modes. The Generalized Hyperbolic "
+         "Transformation, ArcSinh Stretch and the automatic stretches are computed with it, and it is distributed "
+         "under GPL-3.0-only, which both licences allow.\n\n";
+    s << "## SCNR Provenance\n\n";
+    s << "The native SCNR process is a derived work of Siril's SCNR, by Cyril Richard and Vincent Hourdin for team "
+         "free-astro, Copyright (C) 2005-2011 Francois Meyer and Copyright (C) 2012-2023 team free-astro, licensed "
+         "under GPL-3.0-or-later: its four green ceilings and the way it keeps lightness follow Siril's, and it is "
+         "distributed under that licence.\n\n";
+    s << "## Star Reduction Provenance\n\n";
+    s << "The native Star Reduction process is a derived work of Cosmic Photons StarReduction v2.1 by Mike Cranfield, "
+         "which implements Bill Blanshan's methods, Copyright (C) 2023-2026 Mike Cranfield, licensed under "
+         "GPL-3.0-only: its reduction equations, its small-star protection mask and its extraction of the reduced "
+         "stars follow the script's, and it is distributed under that licence. PixInsight/PJSR APIs and assets are "
+         "not included; equivalent behavior is implemented with AfterNight Engine primitives and native Qt "
+         "controls.\n\n";
+    s << "## Color Calibration Background Provenance\n\n";
+    s << "The background reference of Photometric and Spectrophotometric Color Calibration, with the offsets "
+         "Background Neutralization also applies, is a derived work of Siril's photometric color calibration by "
+         "Francois Meyer and team free-astro, its background reference by Adrian Knagg-Baugh, Copyright (C) 2005-2011 "
+         "Francois Meyer and Copyright (C) 2012-2026 team free-astro, licensed under GPL-3.0-or-later: each channel's "
+         "sky as the median of its samples between 2.8 robust sigmas below its median and 2.0 above, and the offsets "
+         "that bring every channel's sky to the mean of the three, follow Siril's, and it is distributed under that "
+         "licence.\n\n";
+    s << "## Statistical Stretch Provenance\n\n";
+    s << "The native Statistical Stretch process is a derived work of the Statistical Stretch of Seti Astro Suite Pro "
+         "1.16.6.post2 by Franklin Marek, licensed under GPL-3.0 with no later version: its black point from the "
+         "lower half's robust spread, the curve that sends the median to the target, the highlight curve, the "
+         "normalization and the controls with their defaults follow SASPro's, and it is distributed under that "
+         "licence. Python runtime objects, PyQt widgets and other SASPro assets are not included; AfterNight Engine "
+         "computes it from exact order statistics.\n\n";
     s << "## Drizzle Provenance\n\n";
     s << "Drizzle's corner interpolation is adapted from Siril's interpolate_four_points, the single-precision form of "
          "the routine of the same name in the STScI drizzle library, Copyright (C) 2011,2014 Association of "

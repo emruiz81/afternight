@@ -23,7 +23,7 @@ glance:
   state: >-
     A calibrated linear master, mono or RGB, after gradient removal, color calibration and every measurement,
     deconvolution or noise reduction that needs linear data.
-derived: false
+derived: true
 ---
 # Generalized Hyperbolic Transformation
 
@@ -563,3 +563,17 @@ The frames of a sequence come out unevenly bright
 - The [Generalized Hyperbolic Stretch information page](https://ghsastro.co.uk/information/) of
   [GHS](../../reference/glossary.md#ghs) Astro gives the
   authors and the publication history of the algorithm.
+- The transformations are a derived work of two works, and are distributed under the GNU General Public License,
+  version 3, which both allow. The way the curves meet the protection points is derived from the
+  [generalized hyperbolic transforms](https://gitlab.com/free-astro/siril/-/blob/72503e4be1b1cc355272fc61da2f1cb603d0c47d/src/filters/ght.c),
+  and the automatic stretch of **STF Transformation** from the
+  [automatic stretch](https://gitlab.com/free-astro/siril/-/blob/72503e4be1b1cc355272fc61da2f1cb603d0c47d/src/filters/mtf.c),
+  of [Siril](https://siril.org), by Francois Meyer and team free-astro, Copyright (C) 2005-2011 Francois Meyer and
+  Copyright (C) 2012-2024 team free-astro, under the GNU General Public License, version 3 or later.
+- The coefficients of **Histogram Transformation**, **Linear Stretch**, the **Lightness**, **Saturation** and
+  **Colour** channels with **Colour clip**, the order of **Transformation type** and the scale of
+  **Stretch factor (ln(D+1))** are derived from
+  [GeneralisedHyperbolicStretch 2.2.9](https://github.com/mikec1485/GHS/tree/9a2604c33d4271f366ecef588863bace60c01049),
+  a PixInsight script by Mike Cranfield with equations by David Payne, Copyright (C) 2021-2024 Mike Cranfield,
+  under the GNU General Public License, version 3. The curves computed in double precision, their inverses and the
+  handling of invalid pixels are AfterNight's. **About > About AfterNight** credits both works.

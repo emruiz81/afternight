@@ -425,3 +425,9 @@ The reduced-stars image is missing
 - The [StarNet command-line tool reference](https://starnetastro.com/documentation/starnet/command-line-tool/)
   describes the StarNet2 program **Generate starless view** starts when **Starnet++** is the generator. Star Reduction
   itself does not call StarNet2.
+- Star Reduction is a derived work of [StarReduction 2.1](https://cosmicphotons.com/scripts/), a PixInsight script of
+  Cosmic Photons by Mike Cranfield that implements Bill Blanshan's methods, Copyright (C) 2023-2026 Mike Cranfield,
+  under the GNU General Public License, version 3, and is distributed under that licence. The four equations of
+  **Reduction method**, the strengths of **Mode**, the iterations, the small star protection mask and the
+  reduced-stars image with its reverse stretch are the script's. The handling of invalid pixels, the counted clamp
+  and the reverse stretch taken from **Stretch factor** are AfterNight's. **About > About AfterNight** credits it.

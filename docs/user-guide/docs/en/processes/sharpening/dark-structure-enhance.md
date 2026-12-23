@@ -21,7 +21,7 @@ glance:
     The same view, replaced, with one history step. Its size, channels and pixel type are kept. With Create mask image
     on, an Apply to a single image also opens the mask it used as a new image.
   state: A stretched image, mono or RGB, whose dust lanes or dark nebulae should stand out more.
-derived: false
+derived: true
 ---
 # Dark Structure Enhance
 
@@ -339,3 +339,14 @@ No mask image opens
   protects stars or background.
 - [Tasks](../../interface/tasks.md), for the preview, the canvas's floating toolbar, the run in the column and what
   every task shares.
+
+## Credits
+
+- Dark Structure Enhance is a derived work of
+  [DarkStructureEnhance 1.1](https://gitlab.com/pixinsight/PJSR/-/blob/d35060ca29699fc70293f7d56af50a4e48d1ab3f/src/scripts/misc/DarkStructureEnhance.js),
+  a PixInsight script by Carlos Sonnenstein (the algorithm) and Oriol Lehmkuhl (the script) of the PixInsight Team,
+  Copyright (C) 2009 Carlos Sonnenstein (PTeam) & Oriol Lehmkuhl (PTeam), under the GNU General Public License,
+  version 3, and is distributed under that licence. The two smoothings the mask is the difference of, the mask's
+  denoise, the midtones transfer applied through it, the mapping of **Amount** onto the midtones, the two
+  **Scaling Function** choices and the defaults are the script's. The engine's multiscale transform, the threshold of
+  the mask's denoise and the handling of invalid pixels are AfterNight's. **About > About AfterNight** credits it.

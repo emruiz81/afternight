@@ -1,6 +1,3 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
-// SPDX-FileCopyrightText: 2026 Ezequiel Ruiz
-
 /// @file
 /// Statistical stretch to a target median.
 ///
@@ -30,6 +27,25 @@
 /// Every pass runs on the operation's threads, and each merges only counts and extremes, so every
 /// result is the same at any thread count. Only mono and RGB Float32 or Float64 working images are
 /// accepted, and their samples are expected to be normalized.
+///
+/// **Derived from Seti Astro Suite Pro.** The stretch is a derived work of the Statistical Stretch of Seti Astro Suite
+/// Pro (SASPro) 1.16.6.post2 by Franklin Marek (https://github.com/setiastro/setiastrosuitepro,
+/// `setiastrosuitepro/src/setiastro/saspro/imageops/stretch.py` and
+/// `setiastrosuitepro/src/setiastro/saspro/stat_stretch.py` at commit
+/// 7b98bbb45695cebfab760e61e74e9ef8c73f0e2f), which states no copyright line and whose package metadata declares the
+/// GNU General Public License, version 3 (GPL-3.0), with no later version. This header and its implementation are
+/// distributed under that licence. SASPro's are the curve and its guard at 1e-12, the black point a number of the lower
+/// half's robust sigmas below the median, raised to the minimum and held at or below 0.99, the lower half's median
+/// absolute deviation over a sample of at most `kMaxStatisticalStretchSamplesPerChannel` values, scaled by 1.4826, the
+/// minimum as the black point under `noBlackClip`, the six-point highlight curve, the normalization by the largest
+/// value and the default of five sigmas. This engine's are the exact minimum and median found by counting, the sample's
+/// stride rounded up with the first selected value kept, the lower half read whatever its size, the rescaled sample
+/// held to the unit interval, the arithmetic in double, the validity rule and the mask, the clip count, the reusable
+/// analysis and the bounded working memory. No Python, PyQt or SASPro asset is carried;
+/// `docs/dev/STATISTICAL_STRETCH_PROVENANCE.md` is the provenance note.
+
+// SPDX-License-Identifier: GPL-3.0-only
+// SPDX-FileCopyrightText: 2026 Ezequiel Ruiz
 
 #pragma once
 

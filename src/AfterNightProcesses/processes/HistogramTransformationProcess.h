@@ -1,3 +1,17 @@
+/// @file
+/// Histogram Transformation: shadows, midtones and highlights set by hand or by the automatic stretch, with a preview,
+/// the curve and the histograms.
+///
+/// Its two automatic stretches are `deriveLinkedAutoStretch` and `deriveUnlinkedAutoStretch` of
+/// `Algorithms/Pointwise/Stretch.h`, a derived work of Siril's automatic stretch, by Francois Meyer and team free-astro
+/// (https://gitlab.com/free-astro/siril, `siril/src/filters/mtf.c` at commit 72503e4be1b1cc355272fc61da2f1cb603d0c47d),
+/// whose file states
+/// `Copyright (C) 2005-2011 Francois Meyer (dulle at free.fr)` and
+/// `Copyright (C) 2012-2024 team free-astro (see more in AUTHORS file)` under the GNU General Public License, version 3
+/// or any later version. Each channel's median and scaled deviation and the shadows and midtones they give are
+/// Siril's; the window, its curve, its preview and its history are AfterNight's.
+/// `docs/dev/GENERALIZED_HYPERBOLIC_STRETCH_PROVENANCE.md` is the provenance note.
+
 // SPDX-License-Identifier: GPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 Ezequiel Ruiz
 

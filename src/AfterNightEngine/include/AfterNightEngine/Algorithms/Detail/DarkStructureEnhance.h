@@ -1,6 +1,3 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
-// SPDX-FileCopyrightText: 2026 Ezequiel Ruiz
-
 /// @file
 /// Making the dark structures of a frame darker, and only those.
 ///
@@ -29,6 +26,24 @@
 /// defined on the unit interval and a mask is a fraction by construction, so unlike the
 /// neighbourhood filters this family cannot simply carry stored numbers across. The white level is
 /// therefore a field rather than an assumption: a statement about what a fully exposed sample is.
+///
+/// **Derived from the DarkStructureEnhance script.** This operation is a derived work of DarkStructureEnhance 1.1, a
+/// script of the PixInsight JavaScript Runtime scripts repository (https://gitlab.com/pixinsight/PJSR,
+/// `PJSR/src/scripts/misc/DarkStructureEnhance.js` at commit d35060ca29699fc70293f7d56af50a4e48d1ab3f) by Carlos
+/// Sonnenstein (the algorithm) and Oriol Lehmkuhl (the script) of the PixInsight Team:
+/// Copyright (C) 2009 Carlos Sonnenstein (PTeam) & Oriol Lehmkuhl (PTeam), under the GNU General Public License,
+/// version 3 of the License, with no later version. This header and its implementation are distributed under that
+/// licence. The script's are the method and its constants: six fine scales removed and then the requested ones, the
+/// difference from the frame greyed with equal weights, rescaled and denoised by a three-layer transform that drops the
+/// finest layer and shrinks the second over five passes, and a midtones transfer applied through the mask once per
+/// iteration, with the smallest and default layer counts and the default midtones. This engine's are the code: the
+/// smoothings composed from its own multiscale calls channel by channel, a soft threshold at three robust sigmas where
+/// the script reduces noise its own way, the second rescale, the white level, the bounded working memory and the mask
+/// as an output of its own. No PixInsight, PJSR or Pleiades code, interface or asset is carried;
+/// `docs/dev/DARK_STRUCTURE_ENHANCE_PROVENANCE.md` is the provenance note.
+
+// SPDX-License-Identifier: GPL-3.0-only
+// SPDX-FileCopyrightText: 2026 Ezequiel Ruiz
 
 #pragma once
 

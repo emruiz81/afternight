@@ -1,4 +1,12 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+// Star Reduction's window and body.
+//
+// A derived work of StarReduction 2.1, a PixInsight script of Cosmic Photons (https://cosmicphotons.com/scripts/) by
+// Mike Cranfield, implementing Bill Blanshan's methods: Copyright (C) 2023-2026 Mike Cranfield, under the GNU General
+// Public License, version 3 of the License, with no later version, under which this file is distributed. The controls
+// and their defaults are the script's; the window, the runs on the engine and the starless generation are AfterNight's.
+// `StarReductionProcess.h` says which is which, and `docs/dev/STAR_REDUCTION_PROVENANCE.md` is the provenance note.
+
+// SPDX-License-Identifier: GPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Ezequiel Ruiz
 
 #include "stdafx.hpp"
@@ -333,7 +341,7 @@ StarReductionProcess::StarReductionProcess(ImageViewControl* control)
         };
         set_item_tooltip(m_impl->ui.method, kTransferMethod,
                          tr("Uses a midtones transfer curve between the target and starless image. Useful for a "
-                            "controlled, PixInsight-style reduction with the stretch factor."));
+                            "controlled reduction set by the stretch factor."));
         set_item_tooltip(
             m_impl->ui.method, kHaloMethod,
             tr("Targets the halo component around stars with a transfer-curve correction. It can be useful "

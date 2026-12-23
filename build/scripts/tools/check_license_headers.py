@@ -92,6 +92,19 @@ _STAR_MASK = ('the star mask\'s falloff shapes are adapted from DeepSkyStacker u
               'notice THIRD_PARTY_NOTICES.md keeps; the rest of the file is AfterNight\'s')
 _DRIZZLE = ('the corner interpolation is derived from Siril\'s routine (GPL-3.0-or-later), itself derived from STScI '
             'drizzle under the BSD 3-Clause licence of AURA, whose notice THIRD_PARTY_NOTICES.md keeps')
+_DARK_STRUCTURE = ('dark structure enhancement is a derived work of the DarkStructureEnhance script, Copyright (C) 2009 '
+                   'Carlos Sonnenstein (PTeam) & Oriol Lehmkuhl (PTeam), which states the GNU General Public License '
+                   'version 3 and no later version')
+_STRETCH = ('the stretch family is a derived work of the GeneralisedHyperbolicStretch script, Copyright (C) 2021-2024 '
+            'Mike Cranfield, which states the GNU General Public License version 3 and no later version, and of '
+            'Siril\'s generalized hyperbolic code under GPL-3.0-or-later, which allows version 3 alone')
+_STAR_REDUCTION = ('star reduction is a derived work of the StarReduction script, Copyright (C) 2023-2026 Mike '
+                   'Cranfield, which states the GNU General Public License version 3 and no later version')
+_STATISTICAL_STRETCH = ('the statistical stretch is a derived work of the Statistical Stretch of Seti Astro Suite Pro '
+                        'by Franklin Marek, whose licence is stated as GPL-3.0 with no later version')
+_HISTOGRAM_ORACLE = ('the histogram stretch oracle restates the histogram-transformation curve of the '
+                     'GeneralisedHyperbolicStretch script, Copyright (C) 2021-2024 Mike Cranfield, which states the '
+                     'GNU General Public License version 3 and no later version')
 
 # A derived file whose upstream's terms are not GPL-3.0-or-later: path -> (SPDX expression, reason).
 EXPRESSIONS = {
@@ -110,6 +123,33 @@ EXPRESSIONS = {
                                                                                  _STAR_MASK),
     'src/AfterNightEngine/src/algorithms/stars/StarMask.cpp': ('GPL-3.0-or-later AND BSD-3-Clause', _STAR_MASK),
     'src/AfterNightEngine/src/algorithms/drizzle/DrizzlePixmap.cpp': ('GPL-3.0-or-later AND BSD-3-Clause', _DRIZZLE),
+    'src/AfterNightEngine/include/AfterNightEngine/Algorithms/Detail/DarkStructureEnhance.h': ('GPL-3.0-only',
+                                                                                               _DARK_STRUCTURE),
+    'src/AfterNightEngine/src/algorithms/detail/DarkStructureEnhance.cpp': ('GPL-3.0-only', _DARK_STRUCTURE),
+    'src/AfterNightProcesses/processes/DarkStructureEnhanceProcess.h': ('GPL-3.0-only', _DARK_STRUCTURE),
+    'src/AfterNightProcesses/processes/DarkStructureEnhanceProcess.cpp': ('GPL-3.0-only', _DARK_STRUCTURE),
+    'src/AfterNightProcesses/processes/DarkStructureEnhanceProcessUiBuilder.h': ('GPL-3.0-only', _DARK_STRUCTURE),
+    'src/AfterNightEngine/include/AfterNightEngine/Algorithms/Pointwise/Stretch.h': ('GPL-3.0-only', _STRETCH),
+    'src/AfterNightEngine/src/algorithms/pointwise/Stretch.cpp': ('GPL-3.0-only', _STRETCH),
+    'src/AfterNightProcesses/processes/GHTransformationProcess.h': ('GPL-3.0-only', _STRETCH),
+    'src/AfterNightProcesses/processes/GHTransformationProcess.cpp': ('GPL-3.0-only', _STRETCH),
+    'src/AfterNightProcesses/processes/GHTransformationProcessUiBuilder.h': ('GPL-3.0-only', _STRETCH),
+    'src/AfterNightEngine/include/AfterNightEngine/Algorithms/Stars/StarReduction.h': ('GPL-3.0-only',
+                                                                                       _STAR_REDUCTION),
+    'src/AfterNightEngine/src/algorithms/stars/StarReduction.cpp': ('GPL-3.0-only', _STAR_REDUCTION),
+    'src/AfterNightProcesses/processes/StarReductionProcess.h': ('GPL-3.0-only', _STAR_REDUCTION),
+    'src/AfterNightProcesses/processes/StarReductionProcess.cpp': ('GPL-3.0-only', _STAR_REDUCTION),
+    'src/AfterNightProcesses/processes/StarReductionProcessUiBuilder.h': ('GPL-3.0-only', _STAR_REDUCTION),
+    'src/AfterNightEngine/include/AfterNightEngine/Algorithms/Pointwise/StatisticalStretch.h': ('GPL-3.0-only',
+                                                                                                _STATISTICAL_STRETCH),
+    'src/AfterNightEngine/src/algorithms/pointwise/StatisticalStretch.cpp': ('GPL-3.0-only', _STATISTICAL_STRETCH),
+    'src/AfterNightProcesses/processes/StatisticalStretch.h': ('GPL-3.0-only', _STATISTICAL_STRETCH),
+    'src/AfterNightProcesses/processes/StatisticalStretch.cpp': ('GPL-3.0-only', _STATISTICAL_STRETCH),
+    'src/AfterNightProcesses/processes/StatisticalStretchUiBuilder.h': ('GPL-3.0-only', _STATISTICAL_STRETCH),
+    'src/AfterNightBench/common/StatisticalStretchOracle.h': ('GPL-3.0-only', _STATISTICAL_STRETCH),
+    'src/AfterNightBench/common/StatisticalStretchOracle.cpp': ('GPL-3.0-only', _STATISTICAL_STRETCH),
+    'src/AfterNightBench/common/HistogramStretchOracle.h': ('GPL-3.0-only', _HISTOGRAM_ORACLE),
+    'src/AfterNightBench/common/HistogramStretchOracle.cpp': ('GPL-3.0-only', _HISTOGRAM_ORACLE),
 }
 
 IDENTIFIER = re.compile(r'^[ \t]*(//|#)[ \t]*SPDX-License-Identifier:[ \t]*(.*?)[ \t]*$')

@@ -1,4 +1,14 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+/// @file
+/// The Generalized Hyperbolic Transformation window's controls.
+///
+/// A derived work of GeneralisedHyperbolicStretch 2.2.9, a PixInsight script by Mike Cranfield with equations by David
+/// Payne (https://github.com/mikec1485/GHS at commit 9a2604c33d4271f366ecef588863bace60c01049), which states
+/// `Copyright (C) 2021-2024 Mike Cranfield` - its library files `Copyright (C) 2022-2024  Mike Cranfield` - under the
+/// GNU General Public License, version 3 of the License, with no later version, under which this file is distributed.
+/// The transformation list and its order and the colour clip's choices are the script's; the layout, the charts and the
+/// theme are AfterNight's. `docs/dev/GENERALIZED_HYPERBOLIC_STRETCH_PROVENANCE.md` is the provenance note.
+
+// SPDX-License-Identifier: GPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Ezequiel Ruiz
 
 #pragma once

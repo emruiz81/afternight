@@ -787,7 +787,7 @@ outside readerwriterqueue
 # Ported subsystems
 #
 # Code in this engine whose method, and sometimes whose arithmetic, came from somewhere else. The
-# `relation` field is what separates them, and it is the field worth reading first: eleven of these
+# `relation` field is what separates them, and it is the field worth reading first: eighteen of these
 # carry upstream code and the rest carry none, which is a licence question before it is a design one.
 # =============================================================================================
 
@@ -1121,3 +1121,190 @@ ported setiastro-narrowband-palettes
                 found while the pixels are written and the validity rule are this engine's. No Python,
                 PyQt or SASPro asset is carried
     record      docs/dev/NARROWBAND_PALETTE_COMPOSER_PROVENANCE.md
+
+ported pjsr-dark-structure-enhance
+    role        Dark structure enhancement: the two smoothings its mask is the difference of, the mask's equal
+                grey, rescale and three-layer denoise, and the midtones transfer applied through the mask.
+    files       src/AfterNightEngine/include/AfterNightEngine/Algorithms/Detail/DarkStructureEnhance.h,
+                src/AfterNightEngine/src/algorithms/detail/DarkStructureEnhance.cpp
+    marker      Copyright (C) 2009 Carlos Sonnenstein (PTeam) & Oriol Lehmkuhl (PTeam)
+    upstream    DarkStructureEnhance 1.1, a script of the PixInsight JavaScript Runtime scripts repository,
+                src/scripts/misc/DarkStructureEnhance.js at commit d35060ca29699fc70293f7d56af50a4e48d1ab3f of
+                https://gitlab.com/pixinsight/PJSR, the snapshot docs/dev/DARK_STRUCTURE_ENHANCE_PROVENANCE.md
+                hashes
+    author      Carlos Sonnenstein (the algorithm) and Oriol Lehmkuhl (the script), of the PixInsight Team
+    license     GPL-3.0-only: the script states the GNU General Public License, version 3, and no later version.
+                Compatible with this engine and with the product, and not reached by the Apache-2.0
+                extension-protocol boundary
+    relation    adapted
+    divergence  Owned here. The order of the steps, the six fine scales the first smoothing removes, the equal
+                grey, the three-layer denoise that drops the finest layer and shrinks the second over five passes,
+                the masked midtones transfer repeated per iteration and the amount's mapping onto the midtones
+                are the script's; the per-channel smoothing through the engine's multiscale calls, the soft
+                threshold at three robust sigmas in place of the script's noise reduction, the second rescale,
+                the white level and the bounded working memory are this engine's. No PixInsight, PJSR or
+                Pleiades code, interface or asset is carried
+    record      docs/dev/DARK_STRUCTURE_ENHANCE_PROVENANCE.md and the module comment of each file
+
+ported siril-generalized-hyperbolic-stretch
+    role        The generalized hyperbolic and modified arcsinh curves' parameterisation, the stretch and colour
+                numbering, the luminance colour stretch with its blend toward the independent stretch, and the
+                automatic screen-transfer stretch.
+    files       src/AfterNightEngine/include/AfterNightEngine/Algorithms/Pointwise/Stretch.h,
+                src/AfterNightEngine/src/algorithms/pointwise/Stretch.cpp,
+                src/AfterNightEngine/src/backends/cpu/StretchCpu.cpp,
+                src/AfterNightEngine/src/kernels/reference/AlgorithmKernels.h,
+                src/AfterNightBench/common/AutostretchOracle.h,
+                src/AfterNightBench/common/AutostretchOracle.cpp,
+                src/AfterNightBench/common/PresentationOracle.h,
+                src/AfterNightBench/common/PresentationOracle.cpp
+    marker      Copyright (C) 2005-2011 Francois Meyer
+    upstream    Siril's generalized hyperbolic transforms and automatic stretch - src/filters/ght.c,
+                src/filters/ght.h, the rgbblend of src/core/arithm.c and src/filters/mtf.c - compared at commit
+                72503e4be1b1cc355272fc61da2f1cb603d0c47d of https://gitlab.com/free-astro/siril; https://siril.org
+    author      Francois Meyer and team free-astro, as the files' copyright lines state; the generalized
+                hyperbolic code is Adrian Knagg-Baugh's, after David Payne's equations, and the automatic stretch
+                Cyril Richard's and Vincent Hourdin's
+    license     GPL-3.0-or-later, as the files state it; ght.h states none. Compatible with this engine and with
+                the product, and not reached by the Apache-2.0 extension-protocol boundary
+    relation    adapted
+    divergence  Owned here. The numbering of the five curves and the four colour modes, the coefficient
+                scheme the curves are planned with, the luminance stretch with its weights and its blend toward the
+                independent stretch, and the automatic stretch's median and scaled deviation with its guard
+                against a zero deviation are Siril's; the curves rewritten through one exponent or primitive in
+                Float64, the inverses, the compiled rows, the validity rule and the colour plans are this
+                engine's
+    record      docs/dev/GENERALIZED_HYPERBOLIC_STRETCH_PROVENANCE.md and the module comment of each file
+
+ported cosmic-photons-generalised-hyperbolic-stretch
+    role        The histogram-transformation curve's coefficients, the linear black and white point, the lightness,
+                saturation and colour modes, and the stretch factor's exponential convention.
+    files       src/AfterNightEngine/include/AfterNightEngine/Algorithms/Pointwise/Stretch.h,
+                src/AfterNightEngine/src/algorithms/pointwise/Stretch.cpp,
+                src/AfterNightBench/common/HistogramStretchOracle.h,
+                src/AfterNightBench/common/HistogramStretchOracle.cpp
+    marker      Copyright (C) 2021-2024 Mike Cranfield
+    upstream    GeneralisedHyperbolicStretch 2.2.9, a PixInsight script - GeneralisedHyperbolicStretch.js,
+                lib/GHSStretch.js and lib/GHSStretchParameters.js at commit
+                9a2604c33d4271f366ecef588863bace60c01049 of https://github.com/mikec1485/GHS, the snapshot
+                docs/dev/GENERALIZED_HYPERBOLIC_STRETCH_PROVENANCE.md hashes; https://www.ghsastro.co.uk
+    author      Mike Cranfield (the script), with equations by David Payne
+    license     GPL-3.0-only: the script states the GNU General Public License, version 3, and no later version.
+                Compatible with this engine and with the product, and not reached by the Apache-2.0
+                extension-protocol boundary
+    relation    adapted
+    divergence  Owned here. The histogram-transformation coefficients and their order, the linear rescale, the
+                lightness stretch of CIE L*, the saturation stretch with the lightness restored, the colour
+                mode's clip or rescale by the largest ratio and the stretch factor's exp(x) - 1 are the
+                script's; the Float64 planning, the rational histogram inverse, the colour conversions through
+                the engine's plans and the validity rule are this engine's. No PixInsight, PJSR or Pleiades
+                code, interface or asset is carried
+    record      docs/dev/GENERALIZED_HYPERBOLIC_STRETCH_PROVENANCE.md and the module comment of each file
+
+ported siril-scnr
+    role        The chromatic noise reduction's four green ceilings, the amount of the two mask methods and the
+                order the lightness is kept in.
+    files       src/AfterNightEngine/include/AfterNightEngine/Algorithms/NoiseReduction/NoiseReduction.h,
+                src/AfterNightEngine/src/algorithms/noisereduction/NoiseReduction.cpp,
+                src/AfterNightEngine/src/backends/cpu/SimdKernelTables.cpp,
+                src/AfterNightEngine/src/kernels/reference/AlgorithmKernels.h,
+                src/AfterNightBench/common/NoiseReductionOracle.h,
+                src/AfterNightBench/common/NoiseReductionOracle.cpp
+    marker      Copyright (C) 2005-2011 Francois Meyer
+    upstream    Siril's SCNR, src/filters/scnr.c and src/filters/scnr.h, compared at commit
+                0f6fe646298d29651a2c11eaed2cb6a11d957006 of https://gitlab.com/free-astro/siril, whose arithmetic
+                Siril 1.2.0 keeps; https://siril.org
+    author      Francois Meyer and team free-astro, as the file's copyright lines state; the SCNR code is Cyril
+                Richard's and Vincent Hourdin's
+    license     GPL-3.0-or-later, as scnr.c states it; scnr.h states none. Compatible with this engine and with
+                the product, and not reached by the Apache-2.0 extension-protocol boundary
+    relation    adapted
+    divergence  Owned here. The four ceilings - the mean and the larger of red and blue, and the two masks
+                mixed by the amount - the order of the methods and the lightness kept by saving L*, suppressing
+                and restoring it are Siril's; Lab planned once under the image's white point, the white level,
+                the compiled rows of the two neutral ceilings that store the scalar row's bits, the validity
+                rule and the count of what changed are this engine's
+    record      docs/dev/SCNR_PROVENANCE.md and the module comment of each file
+
+ported cosmic-photons-star-reduction
+    role        Star reduction's four equations, its three strengths, the small-star protection mask and the
+                extraction of the stars it removed.
+    files       src/AfterNightEngine/include/AfterNightEngine/Algorithms/Stars/StarReduction.h,
+                src/AfterNightEngine/src/algorithms/stars/StarReduction.cpp
+    marker      Copyright (C) 2023-2026 Mike Cranfield
+    upstream    StarReduction 2.1, a PixInsight script of Cosmic Photons - StarReduction.js,
+                lib/StarReductionEngine.js and lib/StarReductionDialog.js, the snapshot
+                docs/dev/STAR_REDUCTION_PROVENANCE.md hashes; https://cosmicphotons.com/scripts/
+    author      Mike Cranfield (the script), implementing Bill Blanshan's methods
+    license     GPL-3.0-only: the script states the GNU General Public License, version 3, and no later version.
+                Compatible with this engine and with the product, and not reached by the Apache-2.0
+                extension-protocol boundary
+    relation    adapted
+    divergence  Owned here. The transfer, halo, star and lightness equations, the strong, moderate and soft
+                strengths, the iteration rule, the defaults, the protection mask's sequence with its constants
+                but one and the stars-only extraction are the script's; the box smoothing over seven by seven
+                pixels, which reads the script's bconv($T,3) as a radius where its median of 11 and its dilation
+                of 3 are read as diameters, the planned and checked interface, the guarded
+                denominators, the clamp and its count, the block path that matches the scalar one to the bit,
+                the edge rule, the lightness from a stated RGB encoding and the reverse stretch taken from the
+                reduction's own factor are this engine's. No PixInsight, PJSR or Pleiades code, interface or
+                asset is carried
+    record      docs/dev/STAR_REDUCTION_PROVENANCE.md and the module comment of each file
+
+ported siril-color-calibration-background
+    role        The sky level colour calibration neutralizes - the median of the samples in an asymmetric
+                window of robust sigmas about each channel's median - and the offsets that bring every channel's
+                sky to the mean of the three.
+    files       src/AfterNightEngine/include/AfterNightEngine/Algorithms/Photometry/ColorCalibrationApply.h,
+                src/AfterNightEngine/src/algorithms/photometry/ColorCalibrationApply.cpp,
+                src/AfterNightEngine/include/AfterNightEngine/Algorithms/Photometry/PhotometricColorCalibration.h,
+                src/AfterNightEngine/src/algorithms/photometry/PhotometricColorCalibration.cpp,
+                src/AfterNightEngine/include/AfterNightEngine/Algorithms/Spectrophotometry/SpectrophotometricColorCalibration.h,
+                src/AfterNightEngine/src/algorithms/spectrophotometry/SpectrophotometricColorCalibration.cpp
+    marker      Copyright (C) 2005-2011 Francois Meyer
+    upstream    Siril's photometric colour calibration, get_stats_coefficients and
+                apply_photometric_color_correction of src/algos/photometric_cc.c with the window's defaults of
+                src/core/command.c, compared at commit 07d942814b1fc1052765cf18fa9c524b4e8a269c of
+                https://gitlab.com/free-astro/siril, whose arithmetic Siril 1.4.2 keeps; https://siril.org
+    author      Francois Meyer and team free-astro, as the file's copyright lines state; the background reference
+                is Adrian Knagg-Baugh's
+    license     GPL-3.0-or-later, as the file states it. Compatible with this engine and with the product, and not
+                reached by the Apache-2.0 extension-protocol boundary
+    relation    adapted
+    divergence  Owned here. The window of 2.8 robust sigmas below each channel's median and 2.0 above, its median
+                as the sky, and the offset that moves each channel's gained sky to the mean of the three are
+                Siril's; the sky brought to zero as the other mode, the statistics under the validity rule and a
+                mask, the window left unclamped, the refusal of integer frames, the clipping policies and their
+                counts and the one fused apply both calibrations share are this engine's. The colour model and
+                the gain fit of the photometric calibration are not part of this record
+    record      docs/dev/COLOR_CALIBRATION_BACKGROUND_PROVENANCE.md and the module comment of each file
+
+ported setiastro-statistical-stretch
+    role        The statistical stretch to a target median: the black point a number of the lower half's robust
+                sigmas below the median, the rational curve that sends the median to the target, the six-point
+                highlight curve, the normalization by the largest value and the linked and unlinked channels.
+    files       src/AfterNightEngine/include/AfterNightEngine/Algorithms/Pointwise/StatisticalStretch.h,
+                src/AfterNightEngine/src/algorithms/pointwise/StatisticalStretch.cpp,
+                src/AfterNightBench/common/StatisticalStretchOracle.h,
+                src/AfterNightBench/common/StatisticalStretchOracle.cpp
+    marker      Franklin Marek
+    upstream    The Statistical Stretch of Seti Astro Suite Pro (SASPro) 1.16.6.post2 - the stretch of
+                src/setiastro/saspro/imageops/stretch.py and the dialog of src/setiastro/saspro/stat_stretch.py at
+                commit 7b98bbb45695cebfab760e61e74e9ef8c73f0e2f of https://github.com/setiastro/setiastrosuitepro,
+                the snapshot docs/dev/STATISTICAL_STRETCH_PROVENANCE.md hashes
+    author      Franklin Marek
+    license     GPL-3.0, as the package metadata of the reviewed snapshot declares it, with no later version.
+                Compatible with this engine and with the product, and not reached by the Apache-2.0
+                extension-protocol boundary
+    relation    adapted
+    divergence  Owned here. The curve (m - 1) t r / (m (t + r - 1) - t r) and its guard at 1e-12, the black point
+                at the median less a number of robust sigmas, raised to the minimum and held at or below 0.99, the
+                lower half's median absolute deviation over a sample of at most 400,000 values, scaled by 1.4826,
+                the minimum as the black point when clipping is off, the six-point highlight curve, the
+                normalization by the largest value and the default of five sigmas are SASPro's; the exact minimum
+                and median found by counting, the sample's stride rounded up with the first selected value kept,
+                no fallback to the whole sample's deviation for a small lower half, the rescaled sample held to the
+                unit interval, the arithmetic in double, the validity rule and the mask, the clip count, the
+                reusable analysis and the bounded working memory are this engine's. No Python, PyQt or SASPro
+                asset is carried
+    record      docs/dev/STATISTICAL_STRETCH_PROVENANCE.md and the module comment of each file

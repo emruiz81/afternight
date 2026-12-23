@@ -1,8 +1,19 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
-// SPDX-FileCopyrightText: 2026 Ezequiel Ruiz
-
 // AfterNightEngine - the photometric colour model, the robust gain fit and the orchestration that
 // detects, matches, fits and applies.
+//
+// The sky the calibration neutralizes and the offsets that do it are taken in the order of Siril's photometric colour
+// calibration, by Francois Meyer and team free-astro, its background reference by Adrian Knagg-Baugh
+// (https://gitlab.com/free-astro/siril, `siril/src/algos/photometric_cc.c` at commit
+// 07d942814b1fc1052765cf18fa9c524b4e8a269c), whose file states
+// `Copyright (C) 2005-2011 Francois Meyer (dulle at free.fr)` and
+// `Copyright (C) 2012-2026 team free-astro (see more in AUTHORS file)` under the GNU General Public License, version 3
+// or any later version: every channel's sky, then each offset as the mean of the three skies less the channel's sky
+// times its gain. That part is a derived work distributed under the same licence, as this file is;
+// `Algorithms/Photometry/ColorCalibrationApply.h` holds it, and `docs/dev/COLOR_CALIBRATION_BACKGROUND_PROVENANCE.md`
+// is the provenance note.
+
+// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-FileCopyrightText: 2026 Ezequiel Ruiz
 
 #include <AfterNightEngine/Algorithms/Photometry/PhotometricColorCalibration.h>
 

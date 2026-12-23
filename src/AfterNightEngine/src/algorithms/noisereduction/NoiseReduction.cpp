@@ -1,6 +1,3 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
-// SPDX-FileCopyrightText: 2026 Ezequiel Ruiz
-
 // AfterNightEngine - the four native noise-reduction operations.
 //
 // Each of them decides that a sample is wrong and replaces it. What they share, and what this file
@@ -18,6 +15,19 @@
 // scalar loop only in the tier of the range exponential, so the two answers agree closely rather
 // than to the bit; the two neutral chromatic ceilings are exact in either width, so their compiled
 // and scalar rows store identical bits.
+//
+// **The green ceilings are derived from Siril's SCNR.** `suppressGreen` and the lightness-keeping order around it are a
+// derived work of the SCNR of Siril (https://gitlab.com/free-astro/siril, `siril/src/filters/scnr.c` at commit
+// 0f6fe646298d29651a2c11eaed2cb6a11d957006), whose file states
+// `Copyright (C) 2005-2011 Francois Meyer (dulle at free.fr)` and
+// `Copyright (C) 2012-2023 team free-astro (see more in AUTHORS file)` under the GNU General Public License, version 3
+// or any later version; this file is part of that derived work and is distributed under the same licence. The four
+// ceilings, the amount of the two mask methods and the order - save L*, suppress, restore L* - are Siril's; the Lab
+// plan, the white level, the compiled neutral rows and the change count are this engine's, and the other three
+// operations here are this engine's own. The provenance note is `docs/dev/SCNR_PROVENANCE.md`.
+
+// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-FileCopyrightText: 2026 Ezequiel Ruiz
 
 #include <AfterNightEngine/Algorithms/NoiseReduction/NoiseReduction.h>
 

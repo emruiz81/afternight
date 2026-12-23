@@ -1145,6 +1145,25 @@ Every user-facing process. The pattern per process is three files: `<Name>Proces
 with `setupUi()`, the hand-maintained replacement for `.ui` files). `app/ProcessRegistryBuiltins.cpp` registers the
 descriptors into `ProcessRegistry`, and `app/ProcessLauncher` opens them.
 
+A process whose arithmetic came from another project's code is a derived work and says so where the code is: its engine
+files carry the upstream work, its copyright line - or its authors' names where it states none - and its licence in
+their module comments, and so does the header of each window that runs it; a `docs/dev/*_PROVENANCE.md` note records the
+snapshot read, the About dialog's licence page credits it, and the guide page of every process whose result it computes
+states `derived: true` with a `## Credits` section (AGENTS.md, "Credit for derived code"). Dark Structure Enhance
+derives from the DarkStructureEnhance script and Star Reduction from Cosmic Photons' StarReduction, scripts that state
+the GNU General Public License version 3 alone, and Statistical Stretch from the Statistical Stretch of Seti Astro Suite
+Pro, whose package states GPL-3.0 with no later version, so their engine operations and their windows state
+`GPL-3.0-only`. So does the stretch family, `Algorithms/Pointwise/Stretch.h`, which carries Siril's generalized
+hyperbolic code under version 3 or any later version and the GeneralisedHyperbolicStretch script under version 3 alone,
+with the Generalized Hyperbolic Transformation's window. SCNR's green ceilings and the background reference of the
+photometric and spectrophotometric calibrations come from Siril under version 3 or any later version, and their files
+keep the program's licence. The stretch family's credit is on the pages of ArcSinh Stretch, whose curve and colour mode
+it is, and of Histogram Transformation, StarNet++, DeepSNR and Narrowband Palette Composer, whose automatic stretch it
+is; the background reference's is on the pages of the two calibrations and of Background Neutralization, whose offsets
+it gives. Where the automatic stretch only shows an image - a view's Autostretch display, the frames Image List Analyzer
+shows - or is run by a command of the interface - Apply Stretch, a stretched export - the About dialog's paragraph is
+its credit.
+
 ### Shared helpers and the launch path (`processes/ProcessCommonUtils.h`, `processes/ProcessMetadataUtils.h`, `processes/ImageListProcessHelpers.h`, `app/ProcessLauncher.h`, `app/ProcessRegistryBuiltins.cpp`)
 
 The three headers every process includes reach only the engine. A dialog's text - and the text a standalone tool
@@ -1180,7 +1199,7 @@ A descriptor's category is the family the registry files its process under and t
 keep, and it names the window's inventory in the user guide (`data/ui/<id>.json`): a process filed under another family
 has another id, and what was kept under the one before names no process and is no longer listed, as with a retired
 process. An extension's process joins the menu of the Process menu its category names (`ProcessMenuModel`); a process of
-the library is listed where `MenuTree.cpp` puts its action, and its task's header and the palette name that menu. The
+the library is listed where `actions/MenuTree.cpp` puts its action, and its task's header and the palette name that menu. The
 registry's twelve families of processes - and `non_interactive`, the Image menu's commands - are coarser than the
 Process menu's sixteen menus and the guide's groups of pages, so a family is not a menu: a process's family says what
 kind of process it is, the menu that lists it where a person reaches it, and the group of its page where the guide
@@ -1422,8 +1441,8 @@ non-interactive command for each row, in the table's order, by walking the table
 active view), which runs it on the active view or, with none, says there is nothing to extract from or to convert - the
 title and the words read from the row's kind and the images it makes. Within the library a command is therefore added,
 renamed or removed by its row alone, with no registration, member or forwarder per command to keep in step with it. The
-shell core still names each command - its id in `ActionIds.h`, its text in `ActionCatalogue.cpp`, its item in
-`MenuTree.cpp` and its category in `ActionBindings.cpp` - and so do the records of the actions, the processes, the
+shell core still names each command - its id in `actions/ActionIds.h`, its text in `actions/ActionCatalogue.cpp`,
+its item in `actions/MenuTree.cpp` and its category in `actions/ActionBindings.cpp` - and so do the records of the actions, the processes, the
 action states and the process windows' shapes and surfaces, which move with a row. `NonInteractiveProcesses` runs
 `runChannelAction` over the image a view shows - read under a lease taken before admission - and over every frame of its
 sequence through `openProcessFrames` and one `createProcessFrameOutput` per output under one admission, and opens what

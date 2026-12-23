@@ -428,9 +428,9 @@ of 1 are
 
 \[ E_R = e^{0.32\,C}, \qquad E_B = e^{-0.40\,C} \tag{3} \]
 
-The relation is AfterNight's own, fitted over that range of colors. It uses no
-[response profile](../../reference/glossary.md#response-profile) of a camera or a filter, and the G magnitude only
-chooses which stars are read. A star of BP − RP 1.0 should read 1.38 in red and 0.67 in blue for every 1 in green.
+The relation uses no [response profile](../../reference/glossary.md#response-profile) of a camera or a filter, and
+the G magnitude only chooses which stars are read. A star of BP − RP 1.0 should read 1.38 in red and 0.67 in blue for
+every 1 in green.
 
 With \(F_R\), \(F_G\) and \(F_B\) a star's three fluxes, the star proposes the gains
 
@@ -609,9 +609,15 @@ Stars or shadows clip after Apply
   [Gaia Data Release 3: Summary of the content and survey properties](https://doi.org/10.1051/0004-6361/202243940),
   Astronomy & Astrophysics 674, A1 (2023).
 - ESA/Gaia/DPAC, [Gaia DR3 passbands](https://www.cosmos.esa.int/web/gaia/dr3-passbands), which define the G, BP and
-  RP bands. The relation of equation (3) is AfterNight's own, not one of theirs.
+  RP bands.
 - ESA/Gaia/DPAC, [Gaia DR3 documentation](https://gea.esac.esa.int/archive/documentation/GDR3/), for the catalog's
   reference epoch, J2016.0.
 - K. M. Górski et al.,
   [HEALPix: A Framework for High-Resolution Discretization and Fast Analysis of Data Distributed on the Sphere](https://doi.org/10.1086/427976),
   The Astrophysical Journal 622, 759 (2005), whose numbering of the sky's tiles the catalog packs and their reader use.
+- The sky level the calibration neutralizes - each channel's median within 2.8 robust standard deviations below
+  its median and 2.0 above - and the offsets that bring every channel's sky to the mean of the three are derived from
+  the [photometric color calibration of Siril](https://gitlab.com/free-astro/siril/-/blob/07d942814b1fc1052765cf18fa9c524b4e8a269c/src/algos/photometric_cc.c),
+  by Francois Meyer and team free-astro, its background reference by Adrian Knagg-Baugh, Copyright (C) 2005-2011
+  Francois Meyer and Copyright (C) 2012-2026 team free-astro, under the GNU General Public
+  License, version 3 or later, and are distributed under that licence. **About > About AfterNight** credits it.

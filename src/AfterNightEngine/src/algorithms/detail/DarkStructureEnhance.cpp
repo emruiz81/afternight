@@ -1,6 +1,3 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
-// SPDX-FileCopyrightText: 2026 Ezequiel Ruiz
-
 // AfterNightEngine - finding where a frame is darker than its own smooth version, and darkening
 // it further.
 //
@@ -14,6 +11,20 @@
 //
 // So the memory held is three planes of one channel, a fourth when the caller keeps no mask plane,
 // and the mask decomposition, whatever the channel count and the number of layers removed.
+//
+// **Derived from the DarkStructureEnhance script.** The steps above are a derived work of DarkStructureEnhance 1.1, a
+// script of the PixInsight JavaScript Runtime scripts repository (https://gitlab.com/pixinsight/PJSR,
+// `PJSR/src/scripts/misc/DarkStructureEnhance.js` at commit d35060ca29699fc70293f7d56af50a4e48d1ab3f) by Carlos
+// Sonnenstein (the algorithm) and Oriol Lehmkuhl (the script) of the PixInsight Team:
+// Copyright (C) 2009 Carlos Sonnenstein (PTeam) & Oriol Lehmkuhl (PTeam), under the GNU General Public License, version
+// 3 of the License, with no later version; this file is part of that derived work and is distributed under the same
+// licence. The order of the steps and their constants are the script's; their composition from the engine's multiscale
+// calls, the soft threshold at three robust sigmas, the working planes and the second rescale are this engine's.
+// `Algorithms/Detail/DarkStructureEnhance.h` says which is which, and `docs/dev/DARK_STRUCTURE_ENHANCE_PROVENANCE.md`
+// is the provenance note.
+
+// SPDX-License-Identifier: GPL-3.0-only
+// SPDX-FileCopyrightText: 2026 Ezequiel Ruiz
 
 #include <AfterNightEngine/Algorithms/Detail/DarkStructureEnhance.h>
 

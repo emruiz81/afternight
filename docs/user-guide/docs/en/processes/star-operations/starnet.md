@@ -566,3 +566,9 @@ The starless image looks stretched, or its tones are wrong
   versions, runtimes and installed paths of each platform.
 - [ONNX Runtime](https://onnxruntime.ai), by Microsoft, under the MIT licence, which the Windows package of StarNet2
   carries with its notices to run the model.
+- The automatic stretch of **Pre-Stretch linear image** - each channel's median and median absolute deviation, a
+  deviation of zero taken as 0.001, and the shadows and midtones they give - is derived from the automatic stretch
+  of [Siril](https://gitlab.com/free-astro/siril/-/blob/72503e4be1b1cc355272fc61da2f1cb603d0c47d/src/filters/mtf.c),
+  by Francois Meyer and team free-astro, Copyright (C) 2005-2011 Francois Meyer and Copyright (C) 2012-2024 team
+  free-astro, under the GNU General Public License, version 3 or later, and is distributed under that licence.
+  **About > About AfterNight** credits it.

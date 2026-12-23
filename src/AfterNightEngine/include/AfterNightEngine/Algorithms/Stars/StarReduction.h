@@ -1,6 +1,3 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
-// SPDX-FileCopyrightText: 2026 Ezequiel Ruiz
-
 /// @file
 /// Direct star reduction over two explicitly compatible images.
 ///
@@ -13,6 +10,22 @@
 /// they are three views of the same target/starless pair. They share validation and no one of them
 /// owns an image. Every call writes caller storage through a checked layout, uses the execution's
 /// scheduler, and returns expected failures.
+///
+/// **Derived from the StarReduction script.** These operations are a derived work of StarReduction 2.1, a PixInsight
+/// script of Cosmic Photons (https://cosmicphotons.com/scripts/) by Mike Cranfield, implementing Bill Blanshan's
+/// methods: Copyright (C) 2023-2026 Mike Cranfield, under the GNU General Public License, version 3 of the License,
+/// with no later version. This header and its implementation are distributed under that licence. The script's are the
+/// four equations of `StarReductionMethod` and their order, the three strengths of `StarReductionStrength`, the
+/// iteration rule and the defaults, the small-star protection mask's sequence and its constants but one, and the
+/// extraction of the reduced stars with its reverse stretch. This engine's are the code: the planned and checked
+/// interface, the guarded denominators, the clamp and its count, the block path that matches the scalar one to the bit,
+/// the replicated edge, the lightness read from a stated RGB encoding and the reverse stretch taken from the
+/// reduction's own stretch factor; and the box smoothing over seven by seven pixels, which reads the script's
+/// `bconv($T,3)` as a radius where its median of 11 and its dilation of 3 are read as diameters. No PixInsight, PJSR or
+/// Pleiades code, interface or asset is carried; `docs/dev/STAR_REDUCTION_PROVENANCE.md` is the provenance note.
+
+// SPDX-License-Identifier: GPL-3.0-only
+// SPDX-FileCopyrightText: 2026 Ezequiel Ruiz
 
 #pragma once
 
@@ -45,7 +58,7 @@ enum class StarReductionMethod : std::uint8_t
     /// is `1 - (1 - t) / (1 - s)` and `stretched` is the same ratio taken after `M`.
     Halo,
 
-    /// The iterative PixInsight-style star-reduction expression `t*t + (1-t)*s`.
+    /// The iterative star expression `t*t + (1-t)*s`.
     Star,
 
     /// The iterative blend weighted by the target pixel's CIE lightness for RGB, or by the target

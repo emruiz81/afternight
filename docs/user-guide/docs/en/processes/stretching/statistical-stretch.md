@@ -23,7 +23,7 @@ glance:
     The same view, replaced, with one history step. Its size and pixel type are kept. No file, preset or report is
     written.
   state: A linear master, mono or RGB, after gradient removal and color calibration.
-derived: false
+derived: true
 ---
 # Statistical Stretch
 
@@ -398,3 +398,15 @@ The clipping shares in the histogram and the line under Curves Boost disagree
 - [Image Statistics](../../interface/image-statistics.md) and [Image History](../../interface/image-history.md), to
   measure the result and to return to the linear master.
 - [Tasks](../../interface/tasks.md), for the preview, the histogram toolbar and what every task shares.
+
+## Credits
+
+- Statistical Stretch is a derived work of the Statistical Stretch of
+  [Seti Astro Suite Pro](https://github.com/setiastro/setiastrosuitepro/tree/7b98bbb45695cebfab760e61e74e9ef8c73f0e2f)
+  1.16.6.post2, by Franklin Marek, under the GNU General Public License, version 3 (GPL-3.0), and is distributed under
+  that licence. The black point drawn from the lower half's spread, the curve that places the median at **Target
+  Median**, the six-point curve of **Curves Boost**, **Normalize Image**, and the controls with their ranges and
+  defaults are Seti Astro Suite Pro's. The median and minimum found by counting rather than by sorting, the lower
+  half's spread read whatever its size, the handling of invalid pixels, the clipping figures' count and the preview
+  are AfterNight's. No Python, PyQt or Seti Astro Suite Pro asset is included. **About > About AfterNight** credits
+  it.

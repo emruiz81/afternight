@@ -656,7 +656,7 @@ class RepositoryCase(unittest.TestCase):
 
     def test_the_records_that_carry_upstream_code_are_the_ones_that_say_so(self):
         # The field a licence question is answered from, stated as a property of the register rather
-        # than as a consequence of whichever rows happen to be in it: these eleven carry upstream code,
+        # than as a consequence of whichever rows happen to be in it: these eighteen carry upstream code,
         # and every other record re-derives a method, replaces one or carries nothing.
         carried = {record.name for record in provenance.ported(self.records)
                    if record.fields['relation'] == 'adapted'}
@@ -664,7 +664,11 @@ class RepositoryCase(unittest.TestCase):
                                    'drizzle-corner-interpolation', 'siril-auto-gradient-removal',
                                    'cosmic-photons-nbcolormapper', 'setiastro-narrowband-palettes',
                                    'deepskystacker-weighted-mean', 'deepskystacker-star-mask',
-                                   'siril-star-detection', 'siril-background-sampling'})
+                                   'siril-star-detection', 'siril-background-sampling',
+                                   'pjsr-dark-structure-enhance', 'siril-generalized-hyperbolic-stretch',
+                                   'cosmic-photons-generalised-hyperbolic-stretch', 'siril-scnr',
+                                   'cosmic-photons-star-reduction', 'siril-color-calibration-background',
+                                   'setiastro-statistical-stretch'})
 
 
 class LicenceHeaderCase(RegisterCase):

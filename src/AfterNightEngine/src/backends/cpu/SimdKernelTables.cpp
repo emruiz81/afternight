@@ -1,6 +1,3 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
-// SPDX-FileCopyrightText: 2026 Ezequiel Ruiz
-
 // AfterNightEngine - the vector kernels, compiled once per instruction set, and the tables that
 // reach them.
 //
@@ -37,6 +34,18 @@
 // bits through a floating lane would be free to hand back a different pattern. The differential
 // tests against `kernels/reference/LayoutKernels.h` are what prove it, on every width and every
 // tail.
+//
+// `chromaticCeilingFloat32` holds green to the two neutral ceilings `algorithms/noisereduction/NoiseReduction.cpp`
+// derives from the SCNR of Siril (https://gitlab.com/free-astro/siril, `siril/src/filters/scnr.c` at commit
+// 0f6fe646298d29651a2c11eaed2cb6a11d957006), whose file states
+// `Copyright (C) 2005-2011 Francois Meyer (dulle at free.fr)` and
+// `Copyright (C) 2012-2023 team free-astro (see more in AUTHORS file)` under the GNU General Public License, version 3
+// or any later version; that row is part of the derived work and is distributed under the same licence, as this file
+// is. Its lane-wise form is AfterNight's, and the rest of the file is this engine's own. The provenance note is
+// `docs/dev/SCNR_PROVENANCE.md`.
+
+// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-FileCopyrightText: 2026 Ezequiel Ruiz
 
 #include "backends/cpu/SimdKernelTables.h"
 

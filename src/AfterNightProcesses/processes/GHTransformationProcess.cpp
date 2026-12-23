@@ -1,4 +1,20 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+// Generalized Hyperbolic Transformation's window and body.
+//
+// A derived work of GeneralisedHyperbolicStretch 2.2.9, a PixInsight script by Mike Cranfield with equations by David
+// Payne (https://github.com/mikec1485/GHS at commit 9a2604c33d4271f366ecef588863bace60c01049), which states
+// `Copyright (C) 2021-2024 Mike Cranfield` - its library files `Copyright (C) 2022-2024  Mike Cranfield` - under the
+// GNU General Public License, version 3 of the License, with no later version, and of Siril's generalized hyperbolic
+// transforms and automatic stretch (https://gitlab.com/free-astro/siril, `siril/src/filters/ght.c`,
+// `siril/src/filters/ght.h`, the `rgbblend` of `siril/src/core/arithm.c` and `siril/src/filters/mtf.c` at commit
+// 72503e4be1b1cc355272fc61da2f1cb603d0c47d), whose files state
+// `Copyright (C) 2005-2011 Francois Meyer (dulle at free.fr)` and
+// `Copyright (C) 2012-2024 team free-astro (see more in AUTHORS file)` under the GNU General Public License, version 3
+// or any later version; this file is distributed under version 3 only, which both allow. The transformation and channel
+// lists, the colour clip and the stretch factor taken as `exp(x) - 1` are the script's; the window, its runs and its
+// charts are AfterNight's. `GHTransformationProcess.h` says which is which, and
+// `docs/dev/GENERALIZED_HYPERBOLIC_STRETCH_PROVENANCE.md` is the provenance note.
+
+// SPDX-License-Identifier: GPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Ezequiel Ruiz
 
 #include "stdafx.hpp"

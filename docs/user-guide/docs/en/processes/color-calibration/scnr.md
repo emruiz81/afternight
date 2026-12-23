@@ -22,7 +22,7 @@ glance:
     kept. The task stays open. No file, preset or report is written.
   state: >-
     A color-calibrated RGB image with a green cast or green noise left, after every step that needs linear data.
-derived: false
+derived: true
 ---
 # SCNR
 
@@ -308,5 +308,11 @@ The history does not tell what the mask was
 - The International Color Consortium's [How to interpret the sRGB color space](https://www.color.org/sRGB.pdf)
   describes the sRGB transfer and the D65 white that **Preserve Lightness** reads the image with.
 - The CIE's [CIE 1976 L*a*b* colour space](https://cie.co.at/publications/colorimetry-part-4-cie-1976-lab-colour-space-1)
-  defines the L*, a* and b* that **Preserve Lightness** rebuilds the pixel from. The four protection methods are
-  AfterNight's own formulas.
+  defines the L*, a* and b* that **Preserve Lightness** rebuilds the pixel from.
+- SCNR is a derived work of the
+  [SCNR of Siril](https://gitlab.com/free-astro/siril/-/blob/0f6fe646298d29651a2c11eaed2cb6a11d957006/src/filters/scnr.c),
+  by Cyril Richard and Vincent Hourdin for team free-astro, Copyright (C) 2005-2011 Francois Meyer and Copyright
+  (C) 2012-2023 team free-astro, under the GNU General Public License, version 3 or later, and is distributed under
+  that licence. The four methods of **Protection Type**, the **Amount** of the two mask methods and the order in
+  which **Preserve Lightness** keeps the lightness are Siril's. The white level, the handling of invalid pixels and
+  the preview are AfterNight's. **About > About AfterNight** credits it.

@@ -1,3 +1,14 @@
+/// @file
+/// The SCNR window's controls.
+///
+/// The protection methods it offers, in Siril's order, and the amount of the two mask methods are those of the SCNR of
+/// Siril, by Cyril Richard and Vincent Hourdin for team free-astro (https://gitlab.com/free-astro/siril,
+/// `siril/src/filters/scnr.c` at commit 0f6fe646298d29651a2c11eaed2cb6a11d957006), whose file states
+/// `Copyright (C) 2005-2011 Francois Meyer (dulle at free.fr)` and
+/// `Copyright (C) 2012-2023 team free-astro (see more in AUTHORS file)` under the GNU General Public License, version 3
+/// or any later version, under which this file is distributed; their layout is AfterNight's.
+/// `docs/dev/SCNR_PROVENANCE.md` is the provenance note.
+
 // SPDX-License-Identifier: GPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 Ezequiel Ruiz
 

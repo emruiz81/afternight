@@ -245,6 +245,13 @@ under [docs/dev/](docs/dev/README.md) and in the About dialog:
   drizzle under its BSD 3-Clause licence;
 - the narrowband palettes are derived from Seti Astro Suite Pro, by Franklin Marek;
 - the NBColorMapper layer mapping is derived from Cosmic Photons' NBColorMapper, by Mike Cranfield;
+- Star Reduction is derived from Cosmic Photons' StarReduction, by Mike Cranfield;
+- the stretch family is derived from Siril's generalized hyperbolic transforms and automatic stretch, and from the
+  GeneralisedHyperbolicStretch script, by Mike Cranfield;
+- SCNR, and the background reference of the colour calibrations with the offsets Background Neutralization applies,
+  are derived from Siril;
+- Dark Structure Enhance is derived from the DarkStructureEnhance script, by Carlos Sonnenstein and Oriol Lehmkuhl;
+- Statistical Stretch is derived from the Statistical Stretch of Seti Astro Suite Pro, by Franklin Marek;
 - the patch denoiser's estimator is derived from the IPOL implementation of Non-Local Bayes;
 - the auto-adaptive weighted mean and the star mask's shapes are derived from DeepSkyStacker, under its BSD 3-Clause
   licence;

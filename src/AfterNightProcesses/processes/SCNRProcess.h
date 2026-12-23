@@ -1,3 +1,16 @@
+/// @file
+/// SCNR: the green of a colour image held to one of four ceilings, its lightness optionally kept.
+///
+/// The suppression is `reduceImageChromaticNoise`, a derived work of the SCNR of Siril, by Cyril Richard and Vincent
+/// Hourdin for team free-astro (https://gitlab.com/free-astro/siril, `siril/src/filters/scnr.c` at commit
+/// 0f6fe646298d29651a2c11eaed2cb6a11d957006), whose file states
+/// `Copyright (C) 2005-2011 Francois Meyer (dulle at free.fr)` and
+/// `Copyright (C) 2012-2023 team free-astro (see more in AUTHORS file)` under the GNU General Public License, version 3
+/// or any later version, under which this window is distributed. The four protection methods in Siril's order, the
+/// amount of the two mask methods and the lightness option are Siril's; the window, its preview and its history are
+/// AfterNight's. `Algorithms/NoiseReduction/NoiseReduction.h` credits the engine's part, and
+/// `docs/dev/SCNR_PROVENANCE.md` is the provenance note.
+
 // SPDX-License-Identifier: GPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 Ezequiel Ruiz
 

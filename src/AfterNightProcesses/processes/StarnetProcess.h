@@ -1,3 +1,14 @@
+/// @file
+/// StarNet++: an image's stars removed by the external StarNet2 tool, with the starless image and the stars it removed.
+///
+/// **Pre-Stretch linear image** asks the engine's hand-off for each channel's automatic stretch,
+/// `deriveUnlinkedAutoStretch` of `Algorithms/Pointwise/Stretch.h`, a derived work of Siril's automatic stretch, by
+/// Francois Meyer and team free-astro (https://gitlab.com/free-astro/siril, `siril/src/filters/mtf.c` at commit
+/// 72503e4be1b1cc355272fc61da2f1cb603d0c47d), whose file states
+/// `Copyright (C) 2005-2011 Francois Meyer (dulle at free.fr)` and
+/// `Copyright (C) 2012-2024 team free-astro (see more in AUTHORS file)` under the GNU General Public License, version 3
+/// or any later version; `docs/dev/GENERALIZED_HYPERBOLIC_STRETCH_PROVENANCE.md` is its provenance note.
+
 // SPDX-License-Identifier: GPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 Ezequiel Ruiz
 

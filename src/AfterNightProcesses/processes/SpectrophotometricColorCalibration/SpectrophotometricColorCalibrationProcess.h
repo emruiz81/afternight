@@ -1,6 +1,3 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
-// SPDX-FileCopyrightText: 2026 Ezequiel Ruiz
-
 /// @file
 /// The spectrophotometric colour calibration window: channel gains from the Gaia XP spectra of the stars a
 /// plate-solved linear RGB image holds, measured through the camera's response, and a neutral sky.
@@ -20,6 +17,19 @@
 ///
 /// **An attestation names a revision.** A person's attestation of an image's state names the revision of the asset
 /// the person looked at, and the window keeps the revision it calibrated.
+///
+/// **The neutral sky follows Siril.** The sky `calibrateSpectrophotometricColor` neutralizes and the offsets that do it
+/// are a derived work of Siril's photometric colour calibration, by Francois Meyer and team free-astro, its background
+/// reference by Adrian Knagg-Baugh (https://gitlab.com/free-astro/siril, `siril/src/algos/photometric_cc.c` at commit
+/// 07d942814b1fc1052765cf18fa9c524b4e8a269c), whose file states
+/// `Copyright (C) 2005-2011 Francois Meyer (dulle at free.fr)` and
+/// `Copyright (C) 2012-2026 team free-astro (see more in AUTHORS file)` under the GNU General Public License, version 3
+/// or any later version, under which this window is distributed; `Algorithms/Photometry/ColorCalibrationApply.h`
+/// holds that part, and `docs/dev/COLOR_CALIBRATION_BACKGROUND_PROVENANCE.md` is the provenance note.
+
+// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-FileCopyrightText: 2026 Ezequiel Ruiz
+
 #pragma once
 
 #include "AfterNightProcessesExport.h"

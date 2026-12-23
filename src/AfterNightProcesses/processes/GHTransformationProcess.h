@@ -1,4 +1,25 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+/// @file
+/// Generalized Hyperbolic Transformation: one curve of the engine's stretch family, chosen from the transformation list
+/// and shaped by its parameters, applied to the stored channels or to one colour component, with a preview, the curve
+/// and the histograms.
+///
+/// A derived work of GeneralisedHyperbolicStretch 2.2.9, a PixInsight script by Mike Cranfield with equations by David
+/// Payne (https://github.com/mikec1485/GHS at commit 9a2604c33d4271f366ecef588863bace60c01049), which states
+/// `Copyright (C) 2021-2024 Mike Cranfield` - its library files `Copyright (C) 2022-2024  Mike Cranfield` - under the
+/// GNU General Public License, version 3 of the License, with no later version, and of Siril's generalized hyperbolic
+/// transforms and automatic stretch (https://gitlab.com/free-astro/siril, `siril/src/filters/ght.c`,
+/// `siril/src/filters/ght.h`, the `rgbblend` of `siril/src/core/arithm.c` and `siril/src/filters/mtf.c` at commit
+/// 72503e4be1b1cc355272fc61da2f1cb603d0c47d), whose files state
+/// `Copyright (C) 2005-2011 Francois Meyer (dulle at free.fr)` and
+/// `Copyright (C) 2012-2024 team free-astro (see more in AUTHORS file)` under the GNU General Public License, version 3
+/// or any later version; this window is distributed under the GNU General Public License, version 3 only, which both
+/// allow. The script's are the transformation list and its order, the channel list with its Lightness, Saturation and
+/// Colour components, the colour clip and the stretch factor taken as `exp(x) - 1`; Siril's is the automatic screen
+/// transfer the STF Transformation derives. The window, its previews, its charts and its history are AfterNight's, and
+/// the curves are `Algorithms/Pointwise/Stretch.h`'s, whose header credits both works.
+/// `docs/dev/GENERALIZED_HYPERBOLIC_STRETCH_PROVENANCE.md` is the provenance note.
+
+// SPDX-License-Identifier: GPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Ezequiel Ruiz
 
 #pragma once

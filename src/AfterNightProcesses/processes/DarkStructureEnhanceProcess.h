@@ -1,4 +1,18 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+/// @file
+/// Dark Structure Enhance: the engine's dark structure mask and the midtones transfer applied through it, the mask
+/// shown in the preview or kept as an image of its own.
+///
+/// A derived work of DarkStructureEnhance 1.1, a script of the PixInsight JavaScript Runtime scripts repository
+/// (https://gitlab.com/pixinsight/PJSR, `PJSR/src/scripts/misc/DarkStructureEnhance.js` at commit
+/// d35060ca29699fc70293f7d56af50a4e48d1ab3f) by Carlos Sonnenstein (the algorithm) and Oriol Lehmkuhl (the script) of
+/// the PixInsight Team: Copyright (C) 2009 Carlos Sonnenstein (PTeam) & Oriol Lehmkuhl (PTeam), under the GNU General
+/// Public License, version 3 of the License, with no later version, under which this window is distributed. The
+/// script's are the controls - the layers removed, the two scaling functions, the amount mapped onto the midtones as
+/// `0.5 * amount + 0.5`, the iterations and the option to keep the mask - with their defaults and ranges; the window,
+/// its preview and its history are AfterNight's, and the method is `Algorithms/Detail/DarkStructureEnhance.h`'s, whose
+/// header credits it. `docs/dev/DARK_STRUCTURE_ENHANCE_PROVENANCE.md` is the provenance note.
+
+// SPDX-License-Identifier: GPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Ezequiel Ruiz
 
 #pragma once

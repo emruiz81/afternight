@@ -1,6 +1,3 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
-// SPDX-FileCopyrightText: 2026 Ezequiel Ruiz
-
 // AfterNightEngine - private run shapes shared by algorithm executors and CPU dispatch tables.
 //
 // An algorithm executor decides everything once - validity, geometry, conversions, which frames
@@ -20,6 +17,22 @@
 // A run reports trouble through a count, a flag or a failure enumerator rather than a `Status`,
 // which can allocate, because it is called once per row; the operation above turns what it reports
 // into one failure. Outcome counts are added up by the caller across rows and threads.
+//
+// Two of the shapes carry derived logic, each a part of a derived work of Siril (https://gitlab.com/free-astro/siril)
+// distributed under the GNU General Public License, version 3 or any later version, as this file is. The asinh and
+// generalized-hyperbolic plans are the parameterisation `algorithms/pointwise/Stretch.cpp` derives from Siril's
+// generalized hyperbolic transforms (`siril/src/filters/ght.c` at commit 72503e4be1b1cc355272fc61da2f1cb603d0c47d,
+// which states `Copyright (C) 2005-2011 Francois Meyer (dulle at free.fr)` and
+// `Copyright (C) 2012-2024 team free-astro (see more in AUTHORS file)`), written here through one exponent or
+// primitive; `docs/dev/GENERALIZED_HYPERBOLIC_STRETCH_PROVENANCE.md` is their provenance note. The chromatic ceiling
+// row holds green to the two neutral ceilings `algorithms/noisereduction/NoiseReduction.cpp` derives from Siril's SCNR
+// (`siril/src/filters/scnr.c` at commit 0f6fe646298d29651a2c11eaed2cb6a11d957006, which states
+// `Copyright (C) 2005-2011 Francois Meyer (dulle at free.fr)` and
+// `Copyright (C) 2012-2023 team free-astro (see more in AUTHORS file)`); `docs/dev/SCNR_PROVENANCE.md` is its
+// provenance note. The run shapes and their contracts are this engine's.
+
+// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-FileCopyrightText: 2026 Ezequiel Ruiz
 
 #pragma once
 

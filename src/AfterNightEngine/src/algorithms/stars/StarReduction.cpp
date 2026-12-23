@@ -1,6 +1,3 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
-// SPDX-FileCopyrightText: 2026 Ezequiel Ruiz
-
 // AfterNightEngine - direct star reduction, residual extraction and compatibility masking.
 //
 // Every sample is read through the default `ConversionPolicy` into a double and refused unless it
@@ -19,6 +16,20 @@
 // context: grey average, rescale by extrema, unscreen ratio, circular median, stretch, cross
 // dilation, box smoothing and inversion. Each neighbourhood stage replicates the frame's edge and
 // writes a plane the next stage reads.
+//
+// **Derived from the StarReduction script.** The stages above are a derived work of StarReduction 2.1, a PixInsight
+// script of Cosmic Photons (https://cosmicphotons.com/scripts/) by Mike Cranfield, implementing Bill Blanshan's
+// methods: Copyright (C) 2023-2026 Mike Cranfield, under the GNU General Public License, version 3 of the License, with
+// no later version; this file is part of that derived work and is distributed under the same licence. The reduction
+// equations, the strengths and the protection mask's stages and constants are the script's, but for the box
+// smoothing's seven-by-seven width, which reads the script's `bconv($T,3)` as a radius where the median's 11 and the
+// dilation's 3 are read as diameters; the two paths with one answer, the guarded denominators, the clamp count, the
+// working planes and the replicated edge are this engine's.
+// `Algorithms/Stars/StarReduction.h` says which is which, and `docs/dev/STAR_REDUCTION_PROVENANCE.md` is the provenance
+// note.
+
+// SPDX-License-Identifier: GPL-3.0-only
+// SPDX-FileCopyrightText: 2026 Ezequiel Ruiz
 
 #include <AfterNightEngine/Algorithms/Stars/StarReduction.h>
 
