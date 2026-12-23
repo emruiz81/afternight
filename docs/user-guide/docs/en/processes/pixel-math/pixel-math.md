@@ -710,7 +710,7 @@ The result is the target unchanged
 - [Pixel Math Reference](pixel-math-reference.md), for every operator, function and symbol, the messages, the
   settings file and what a run records.
 - [Image Blend](../analysis/image-blend.md), for blend modes with an opacity and the mask applied for you.
-- [Range Selection](../analysis/range-selection.md) and [Binarize](../masking/binarize.md), for the usual masks
+- [Range Selection](../masking/range-selection.md) and [Binarize](../masking/binarize.md), for the usual masks
   without an expression.
 - [Masks](../../interface/masks.md), to attach the mask that `$M` reads.
 - [Image Statistics](../../interface/image-statistics.md), to read the extremes of a result.

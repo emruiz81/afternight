@@ -72,7 +72,7 @@ filters.actionMedian_Filter | Median Filter | Median Filter | filters | single i
 denoising.actionDeepSNR | DeepSNR | DeepSNR | denoising | single image | actionDeepSNR | 100 | - | - | processes/noise-reduction/deepsnr.html
 denoising.actionNon_Local_Bayes_Filter | Non-Local Bayes Filter | Non-Local Bayes | denoising | single image | actionNon_Local_Bayes_Filter | 100 | - | - | processes/noise-reduction/nl-bayes.html
 sharpening_enhancement.actionLocal_Contrast_Enhancement | Local Contrast Enhancement | Local Contrast Enhancement | sharpening_enhancement | single image | actionLocal_Contrast_Enhancement | 100 | - | - | processes/sharpening/local-contrast-enhancement.html
-sharpening_enhancement.actionDark_Structure_Enhance | Dark Structure Enhance | DarkStructureEnhance | sharpening_enhancement | single image | actionDark_Structure_Enhance | 100 | - | - | processes/star-operations/dark-structure-enhance.html
+sharpening_enhancement.actionDark_Structure_Enhance | Dark Structure Enhance | DarkStructureEnhance | sharpening_enhancement | single image | actionDark_Structure_Enhance | 100 | - | - | processes/sharpening/dark-structure-enhance.html
 filters.actionGaussian_Blur | Gaussian Blur | Gaussian Blur | filters | single image | actionGaussian_Blur | 100 | - | - | processes/noise-reduction/gaussian-blur.html
 sharpening_enhancement.actionHigh_Pass | High Pass | High Pass Filter | sharpening_enhancement | single image | actionHigh_Pass | 100 | - | - | processes/sharpening/high-pass-filter.html
 color.actionChannelComposition | Channel Composition | Channel Composition | color | top level | actionChannelComposition | 100 | - | - | processes/color-composition/channel-composition.html
@@ -81,11 +81,11 @@ sensor_calibration.actionSplit_CFA | Split CFA | Split CFA | sensor_calibration 
 sensor_calibration.actionMerge_CFA | Merge CFA | Merge CFA | sensor_calibration | top level | actionMerge_CFA | 100 | - | - | processes/calibration/merge-cfa.html
 geometry.actionResize | Resize | Resize | geometry | single image | actionResize | 100 | - | - | processes/geometry/resize.html
 geometry.actionIntegerResample | Integer Resample | Integer Resample | geometry | single image | actionIntegerResample | 100 | - | - | processes/geometry/integer-resample.html
-geometry.actionCFA_Integer_Resample | CFA Integer Resample | CFA Integer Resample | geometry | single image | actionCFA_Integer_Resample | 100 | - | - | processes/calibration/cfa-integer-resample.html
+sensor_calibration.actionCFA_Integer_Resample | CFA Integer Resample | CFA Integer Resample | sensor_calibration | single image | actionCFA_Integer_Resample | 100 | - | - | processes/calibration/cfa-integer-resample.html
 geometry.actionCrop | Crop | Crop | geometry | single image | actionCrop | 100 | exclusive access | - | processes/geometry/crop.html
 geometry.actionRotate | Rotate | Rotate | geometry | single image | actionRotate | 100 | exclusive access | - | processes/geometry/rotate.html
 mask_generation.actionMask_Drawing | Mask Drawing | Mask Drawing | mask_generation | single image | actionMask_Drawing | 100 | - | - | processes/masking/mask-drawing.html
-sensor_calibration.actionRange_Selection | Range Selection | Range Selection | sensor_calibration | single image | actionRange_Selection | 100 | - | - | processes/analysis/range-selection.html
+mask_generation.actionRange_Selection | Range Selection | Range Selection | mask_generation | single image | actionRange_Selection | 100 | - | - | processes/masking/range-selection.html
 non_interactive.actionSelect_Mask | Select Mask | Select Mask | non_interactive | single image | actionSelect_Mask | 100 | - | - | interface/masks.html
 non_interactive.actionRemove_Mask | Remove Mask | Remove Mask | non_interactive | single image | actionRemove_Mask | 100 | - | - | interface/masks.html
 star_object.actionStar_Mask | Star Mask | Star Mask | star_object | single image | actionStar_Mask | 100 | - | - | processes/star-operations/star-mask.html
@@ -102,7 +102,7 @@ filters.actionMorphological_Transformation | Morphological Transformation | Morp
 filters.actionCosmetic_Correction_Filter | Cosmetic Correction Filter | Cosmetic Correction | filters | single image | actionCosmetic_Correction_Filter | 100 | - | - | processes/calibration/cosmetic-correction.html
 filters.actionBanding_Reduction_Filter | Banding Reduction Filter | Banding Reduction | filters | single image | actionBanding_Reduction_Filter | 100 | - | - | processes/noise-reduction/banding-reduction.html
 filters.actionBilateral_Filter | Bilateral Filter | Bilateral Filter | filters | single image | actionBilateral_Filter | 100 | - | - | processes/noise-reduction/bilateral-filter.html
-star_object.actionStar_Profiler | Star Profiler | StarProfiler | star_object | single image | actionStar_Profiler | 100 | exclusive access | - | processes/registration-alignment/star-profiler.html
+star_object.actionStar_Profiler | Star Profiler | StarProfiler | star_object | single image | actionStar_Profiler | 100 | exclusive access | - | processes/star-operations/star-profiler.html
 tone_brightness.actionStatistical_Stretch | Statistical Stretch | Statistical Stretch | tone_brightness | single image | actionStatistical_Stretch | 100 | - | - | processes/stretching/statistical-stretch.html
 sharpening_enhancement.actionUnsharp_Mask | Unsharp Mask | Unsharp Mask | sharpening_enhancement | single image | actionUnsharp_Mask | 100 | - | - | processes/sharpening/unsharp-mask.html
 filters.actionNoise_Generator | Noise Generator | Noise Generator | filters | single image | actionNoise_Generator | 100 | - | - | processes/utility/noise-generator.html

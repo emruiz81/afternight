@@ -67,7 +67,7 @@ caption: >-
 - Use still images. The task is made for one image, not a [sequence](../../reference/glossary.md#sequence).
 - A mask image must have the pair's width and height, and one channel or as many as the pair. The mask on a view
   does not count here.
-- Make a profile with [Star Profiler](../registration-alignment/star-profiler.md) on that image, before anything
+- Make a profile with [Star Profiler](star-profiler.md) on that image, before anything
   crops, resizes or rotates it, and save it. Its positions are not checked against the images.
 
 ## Steps
@@ -201,7 +201,7 @@ controls:
   - name: Stars Filter
     kind: button
     default: ""
-    effect: Opens the **Stars Filter** dialog, which keeps a part of the list, as in [Star Profiler](../registration-alignment/star-profiler.md).
+    effect: Opens the **Stars Filter** dialog, which keeps a part of the list, as in [Star Profiler](star-profiler.md).
     enabled: While both images are chosen, **Star Profile** is chosen and the list holds stars.
   - name: Show Star Profiles
     kind: check
@@ -420,7 +420,7 @@ Bright cores are flat at the top
 ## Related
 
 - [Starnet++](starnet.md), to make the starless image and a stars image to put back.
-- [Star Profiler](../registration-alignment/star-profiler.md), to detect, filter and save a profile.
+- [Star Profiler](star-profiler.md), to detect, filter and save a profile.
 - [Star Reduction](star-reduction.md), to make the stars smaller instead of separating them.
 - [Star Mask](star-mask.md), to make a mask image of the stars for **Mask Image**.
 - [Tasks](../../interface/tasks.md), for the preview and what every task shares.

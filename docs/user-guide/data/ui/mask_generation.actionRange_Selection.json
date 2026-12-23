@@ -1,5 +1,5 @@
 {
-  "id": "sensor_calibration.actionRange_Selection",
+  "id": "mask_generation.actionRange_Selection",
   "window": "Range Selection <{image}>",
   "controls": [
     {"label": "Lower limit", "kind": "spinbox", "object": "lowerLimitValue", "group": "", "visible": true, "default": "0.000000", "min": 0, "max": 1, "step": 0.05, "decimals": 6, "slider": true},

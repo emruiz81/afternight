@@ -59,7 +59,7 @@ pins:
 
 Any image of the target's width and height can be its mask, with one channel or three. The
 [tasks](../reference/glossary.md#task) of **Process > Mask Generation** make one:
-[Range Selection](../processes/analysis/range-selection.md) from a band of brightness,
+[Range Selection](../processes/masking/range-selection.md) from a band of brightness,
 [Star Mask](../processes/star-operations/star-mask.md) and
 [Starnet++](../processes/star-operations/starnet.md) from the stars, and
 [Mask Drawing](../processes/masking/mask-drawing.md) by hand. [Binarize](../processes/masking/binarize.md) and
@@ -275,7 +275,7 @@ The mask is gone after the image was saved and opened again
 
 ## Related
 
-- [Range Selection](../processes/analysis/range-selection.md), [Star Mask](../processes/star-operations/star-mask.md)
+- [Range Selection](../processes/masking/range-selection.md), [Star Mask](../processes/star-operations/star-mask.md)
   and [Mask Drawing](../processes/masking/mask-drawing.md), to make a mask.
 - [Binarize](../processes/masking/binarize.md) and
   [Morphological Transformation](../processes/masking/morphological-transformation.md), to harden, grow or shrink one.

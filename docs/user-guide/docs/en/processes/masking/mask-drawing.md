@@ -496,7 +496,7 @@ The soft edge of the mask shows steps
 ## Related
 
 - [Masks](../../interface/masks.md), to attach the new image to a target, enable it, invert it and show it.
-- [Range Selection](../analysis/range-selection.md) and [Star Mask](../star-operations/star-mask.md), which make a
+- [Range Selection](range-selection.md) and [Star Mask](../star-operations/star-mask.md), which make a
   mask from the image's brightness or from its stars.
 - [Binarize](binarize.md), to turn an image into black and white at a threshold.
 - [Morphological Transformation](morphological-transformation.md), to grow, shrink or smooth a mask.

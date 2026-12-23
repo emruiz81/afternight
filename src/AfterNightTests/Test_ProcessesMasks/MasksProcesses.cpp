@@ -415,7 +415,7 @@ std::vector<MasksProcess> makeProcesses()
     std::vector<MasksProcess> processes;
 
     processes.push_back(describe<RangeSelectionProcess, RangeSelectionProcessParams>(
-        "RangeSelection", "actionRange_Selection", "sensor_calibration.actionRange_Selection", "RangeSelectionProcess",
+        "RangeSelection", "actionRange_Selection", "mask_generation.actionRange_Selection", "RangeSelectionProcess",
         "Range Selection", "range-selection", "range-selection", configureRangeSelection));
     processes.back().scene = "scene-rgb-float32";
     processes.back().smooth = true;

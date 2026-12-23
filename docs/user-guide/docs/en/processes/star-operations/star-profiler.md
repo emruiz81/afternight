@@ -25,8 +25,8 @@ glance:
     A list of stars drawn over the view and, when you ask, an `.anstars` profile file and a new grayscale mask named
     after the image with " - STARMASK". The image and its history are not changed.
   state: >-
-    A calibrated linear image to measure widths and shapes. The stretched image itself for a profile that Profiled
-    Starmask Recombination uses on that image.
+    A calibrated linear image to measure widths and shapes. The stretched image itself for a profile that Starmask
+    Recombination uses on that image.
 derived: true
 controls_ignore:
   - label: "0"
@@ -47,7 +47,7 @@ the image's [plate solution](../../reference/glossary.md#plate-solution) and wri
 change the image or add a step to its [history](../../reference/glossary.md#history).
 
 ```figure
-image: ../../assets/images/processes/registration-alignment/star-profiler.png
+image: ../../assets/images/processes/star-operations/star-profiler.png
 alt: >-
   The Star Profiler task's column under its header, Star Processing over Star Profiler, and a banner that reads
   Detect star profile: Star profile detected successfully! 2187 Detected stars. The Detected Stars section opens on
@@ -510,7 +510,7 @@ drawn magenta, and its residual is not held against it.
 ### Worked example
 
 The image is the Carina [master](../../reference/glossary.md#master) after Histogram Transformation with **Shadows**
-and **Midtones** at 0.02, whose stars [Starmask Recombination](../star-operations/starmask-recombination.md)
+and **Midtones** at 0.02, whose stars [Starmask Recombination](starmask-recombination.md)
 adds back. The master is plate solved, so every star is placed on the sky, and that page loads the `.anstars` file
 saved here. Set **Threshold** to 3.00 and choose **Detect Stars**.
 
@@ -529,12 +529,12 @@ stays below, and the star is drawn yellow. Save the list as `carina-stars.anstar
 
 ```figure
 images:
-  - image: ../../assets/images/processes/registration-alignment/star-profiler-before.webp
+  - image: ../../assets/images/processes/star-operations/star-profiler-before.webp
     alt: >-
       A crop at 100 % of the middle of the stretched Carina master, many white and blue stars on a dark red-brown
       glow of nebula, with a box of its statistics at the top right and the view's toolbar at the foot.
     label: Image
-  - image: ../../assets/images/processes/registration-alignment/star-profiler-after.webp
+  - image: ../../assets/images/processes/star-operations/star-profiler-after.webp
     alt: >-
       The same crop with about forty of the brighter stars circled by magenta ellipses, the larger stars by larger
       ones, while the fainter stars stay unmarked.
@@ -599,11 +599,12 @@ The mask covers only the cores
 
 ## Related
 
-- [Starmask Recombination](../star-operations/starmask-recombination.md), which puts back the stars of a saved
-  profile.
-- [Star Mask](../star-operations/star-mask.md), for a star mask made by the same detector without a list.
-- [Plate Solving](plate-solving.md), to give the image the plate solution the task places its stars with.
-- [Image Registration](image-registration.md), to align images rather than measure their stars.
+- [Starmask Recombination](starmask-recombination.md), which puts back the stars of a saved profile.
+- [Star Mask](star-mask.md), for a star mask made by the same detector without a list.
+- [Plate Solving](../registration-alignment/plate-solving.md), to give the image the plate solution the task places
+  its stars with.
+- [Image Registration](../registration-alignment/image-registration.md), to align images rather than measure their
+  stars.
 - [Settings](../../interface/settings-dialog.md), to install the Gaia catalog on the **Catalogs & Data** page.
 - [Tasks](../../interface/tasks.md), for what every task shares.
 

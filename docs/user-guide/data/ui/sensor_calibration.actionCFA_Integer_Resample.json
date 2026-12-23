@@ -1,5 +1,5 @@
 {
-  "id": "geometry.actionCFA_Integer_Resample",
+  "id": "sensor_calibration.actionCFA_Integer_Resample",
   "window": "CFA Integer Resample <{image}>",
   "controls": [
     {"label": "Resample Factor", "kind": "spinbox", "object": "resampleFactor", "group": "Resample", "visible": true, "default": "2", "min": 2, "max": 100, "step": 1},

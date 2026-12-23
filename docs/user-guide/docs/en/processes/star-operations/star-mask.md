@@ -465,10 +465,10 @@ The mask Apply made differs from the preview
 
 - [Masks](../../interface/masks.md), to attach the new mask to an image, enable it, invert it and show it.
 - [Morphological Transformation](../masking/morphological-transformation.md), to grow, shrink or soften the mask.
-- [Star Profiler](../registration-alignment/star-profiler.md), for a list of stars you can inspect and keep, which
+- [Star Profiler](star-profiler.md), for a list of stars you can inspect and keep, which
   this task does not read.
 - [Starnet++](starnet.md), for a star mask made by the StarNet2 tool instead of a detector.
-- [Range Selection](../analysis/range-selection.md), for a mask of the image's brightness instead of its stars.
+- [Range Selection](../masking/range-selection.md), for a mask of the image's brightness instead of its stars.
 - [Tasks](../../interface/tasks.md), for the canvas and what every task shares.
 
 ## Credits

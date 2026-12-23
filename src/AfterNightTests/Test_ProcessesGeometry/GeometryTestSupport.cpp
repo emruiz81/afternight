@@ -298,7 +298,7 @@ void configureExtractSequence(QWidget&, std::string_view mode)
                                     .configure = configureIntegerResample});
     table.push_back(GeometryProcess{.name = "CfaIntegerResample",
                                     .action = "actionCFA_Integer_Resample",
-                                    .descriptorId = "geometry.actionCFA_Integer_Resample",
+                                    .descriptorId = "sensor_calibration.actionCFA_Integer_Resample",
                                     .className = "CFAIntegerResampleProcess",
                                     .processName = "CFA Integer Resample",
                                     .records = "cfa-integer-resample",

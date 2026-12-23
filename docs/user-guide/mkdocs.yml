@@ -153,7 +153,6 @@ nav:
           - Image Registration: processes/registration-alignment/image-registration.md
           - Image Registration Reference: processes/registration-alignment/image-registration-reference.md
           - Plate Solving: processes/registration-alignment/plate-solving.md
-          - Star Profiler: processes/registration-alignment/star-profiler.md
       - Stacking & Integration:
           - Image Integration: processes/stacking-integration/image-integration.md
           - Image Integration Reference: processes/stacking-integration/image-integration-reference.md
@@ -190,6 +189,7 @@ nav:
           - Unsharp Mask: processes/sharpening/unsharp-mask.md
           - High Pass Filter: processes/sharpening/high-pass-filter.md
           - Local Contrast Enhancement: processes/sharpening/local-contrast-enhancement.md
+          - Dark Structure Enhance: processes/sharpening/dark-structure-enhance.md
           - CLAHE: processes/sharpening/clahe.md
       - Background Extraction:
           - Background Extraction: processes/background-extraction/background-extraction.md
@@ -199,7 +199,7 @@ nav:
           - Starnet++: processes/star-operations/starnet.md
           - Star Reduction: processes/star-operations/star-reduction.md
           - Starmask Recombination: processes/star-operations/starmask-recombination.md
-          - Dark Structure Enhance: processes/star-operations/dark-structure-enhance.md
+          - Star Profiler: processes/star-operations/star-profiler.md
       - Color Composition:
           - Channel Composition: processes/color-composition/channel-composition.md
           - LRGB Combination: processes/color-composition/lrgb-combination.md
@@ -219,9 +219,9 @@ nav:
           - Image Compare: processes/analysis/image-compare.md
           - Image Blend: processes/analysis/image-blend.md
           - Image Blend Reference: processes/analysis/image-blend-reference.md
-          - Range Selection: processes/analysis/range-selection.md
       - Masking:
           - Mask Drawing: processes/masking/mask-drawing.md
+          - Range Selection: processes/masking/range-selection.md
           - Binarize: processes/masking/binarize.md
           - Morphological Transformation: processes/masking/morphological-transformation.md
       - Multiscale:

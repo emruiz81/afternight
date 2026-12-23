@@ -419,7 +419,10 @@ guide otherwise, as the home page opens.
   action has a row or is a non-interactive operation, and the page a row names is one whose `menu` reaches the
   action. `ProcessRegistry.InventoryMatchesTheRecord` in `Test_ShellObservatory` holds the page each descriptor the
   application registers states to the record of the processes (`ProcessInventory.txt`), and `Test_ProcessesShared`
-  that every window a launch shows carries its descriptor's page.
+  that every window a launch shows carries its descriptor's page. A process page moved to another group goes with its
+  pictures, to the new group's folder under `assets/images/processes/`, their rows of `MEDIA_PROVENANCE.md`, to the
+  new group's heading, and their recipes, to the new group's file under `captures/`; its nav entry moves and every
+  link to it is changed. The guide keeps no redirect, so a link from outside it to the old address leads nowhere.
 
 ## Sources of truth
 

@@ -111,7 +111,7 @@ constexpr HelpPage kHelpPages[] = {
     {"actionCosmetic_Correction_Filter", "processes/calibration/cosmetic-correction.html"},
     {"actionCrop", "processes/geometry/crop.html"},
     {"actionCurves_Transformation", "processes/stretching/curves-transformation.html"},
-    {"actionDark_Structure_Enhance", "processes/star-operations/dark-structure-enhance.html"},
+    {"actionDark_Structure_Enhance", "processes/sharpening/dark-structure-enhance.html"},
     {"actionDebayer", "processes/calibration/debayer.html"},
     {"actionDeepSNR", "processes/noise-reduction/deepsnr.html"},
     {"actionExport", "interface/saving-and-exporting.html"},
@@ -146,7 +146,7 @@ constexpr HelpPage kHelpPages[] = {
     {"actionNon_Local_Bayes_Filter", "processes/noise-reduction/nl-bayes.html"},
     {"actionPhotometric_Color_Calibration", "processes/color-calibration/photometric-cc.html"},
     {"actionPixel_Math_2", "processes/pixel-math/pixel-math.html"},
-    {"actionRange_Selection", "processes/analysis/range-selection.html"},
+    {"actionRange_Selection", "processes/masking/range-selection.html"},
     {"actionRemove_Mask", "interface/masks.html"},
     {"actionResize", "processes/geometry/resize.html"},
     {"actionRotate", "processes/geometry/rotate.html"},
@@ -155,7 +155,7 @@ constexpr HelpPage kHelpPages[] = {
     {"actionSpectrophotometric_Color_Calibration", "processes/color-calibration/spectrophotometric-cc.html"},
     {"actionSplit_CFA", "processes/calibration/split-cfa.html"},
     {"actionStar_Mask", "processes/star-operations/star-mask.html"},
-    {"actionStar_Profiler", "processes/registration-alignment/star-profiler.html"},
+    {"actionStar_Profiler", "processes/star-operations/star-profiler.html"},
     {"actionStar_Reduction", "processes/star-operations/star-reduction.html"},
     {"actionStarmask_Recombination", "processes/star-operations/starmask-recombination.html"},
     {"actionStarnet", "processes/star-operations/starnet.html"},
@@ -603,12 +603,12 @@ void registerBuiltinProcessDescriptors()
     AN_REGISTER_PROCESS_SINGLE(kCategoryGeometry, actionResize, executeResize, shared("Resize"));
     AN_REGISTER_PROCESS_SINGLE(kCategoryGeometry, actionIntegerResample, executeIntegerResample,
                                shared("Integer Resample"));
-    AN_REGISTER_PROCESS_SINGLE(kCategoryGeometry, actionCFA_Integer_Resample, executeCFAIntegerResample,
+    AN_REGISTER_PROCESS_SINGLE(kCategorySensorCalibration, actionCFA_Integer_Resample, executeCFAIntegerResample,
                                shared("CFA Integer Resample"));
     AN_REGISTER_PROCESS_SINGLE(kCategoryGeometry, actionCrop, executeCrop, exclusive("Crop"));
     AN_REGISTER_PROCESS_SINGLE(kCategoryGeometry, actionRotate, executeRotate, exclusive("Rotate"));
     AN_REGISTER_PROCESS_SINGLE(kCategoryMaskGeneration, actionMask_Drawing, executeMaskDrawing, shared("Mask Drawing"));
-    AN_REGISTER_PROCESS_SINGLE(kCategorySensorCalibration, actionRange_Selection, executeRangeSelection,
+    AN_REGISTER_PROCESS_SINGLE(kCategoryMaskGeneration, actionRange_Selection, executeRangeSelection,
                                shared("Range Selection"));
     AN_REGISTER_PROCESS_SINGLE(kCategoryNonInteractive, actionSelect_Mask, executeSelectMask, noProcess());
     AN_REGISTER_PROCESS_SINGLE(kCategoryNonInteractive, actionRemove_Mask, executeRemoveMask, noProcess());

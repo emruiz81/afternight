@@ -20,7 +20,7 @@ made or painted a star [mask](glossary.md#mask); that is now an option of the pr
 | GRAYCstoration Filter | [NL-Bayes](../processes/noise-reduction/nl-bayes.md), or [Total Variation Denoise](../processes/noise-reduction/total-variation-denoise.md) for a flat smoothing that keeps edges | Their defaults |
 | Patch PCA Denoise Filter | [NL-Bayes](../processes/noise-reduction/nl-bayes.md) | **Automatic Sigma Estimation** ticked |
 | Wavelet Denoise Filter | [Multiscale Linear Transform](../processes/multiscale/multiscale-linear.md) | **Noise Reduction** ticked on the finest layers |
-| Star Profiler v1 | [Star Profiler](../processes/registration-alignment/star-profiler.md) | Its defaults, then the **FWHM** range of its **Stars Filter** where v1's **Min Size** and **Max Size** kept stars by width |
+| Star Profiler v1 | [Star Profiler](../processes/star-operations/star-profiler.md) | Its defaults, then the **FWHM** range of its **Stars Filter** where v1's **Min Size** and **Max Size** kept stars by width |
 | Tighten Edges | [Starmask Recombination](../processes/star-operations/starmask-recombination.md) | **Tighten Edges** on the stars image as you put it back |
 | Profiled Starmask Recombination | [Starmask Recombination](../processes/star-operations/starmask-recombination.md) | **Mask** at **Star Profile**, the profile's settings at their defaults |
 | Starnet++ Star Mask | [Starnet++](../processes/star-operations/starnet.md) | **Output** at **Star Mask Only**, with **Shape Star Mask** for a gray or black and white mask |
