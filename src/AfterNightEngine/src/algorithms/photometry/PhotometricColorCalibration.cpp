@@ -159,7 +159,19 @@ constexpr std::uint64_t kStageCount = 6u;
            sample.blueFlux > kMinimumPhotometricSampleFlux;
 }
 
+/// Whether a sample carries a catalog colour the model can answer for.
+///
+/// @param sample the sample.
+/// @return true when the colour index is present and finite.
+[[nodiscard]] bool coloredSample(const PhotometricColorSample& sample) noexcept
+{
+    return sample.colorIndexBpMinusRp.has_value() && std::isfinite(*sample.colorIndexBpMinusRp);
+}
+
 /// The robust gain of a candidate set: the median of the candidates inside the clipping window.
+///
+/// Every candidate is a ratio of positive numbers, so their median is positive and the window's floor, a share of it,
+/// is as wide beside a gain of two as beside one of a half.
 ///
 /// @param candidates the candidates, which are only read.
 /// @param scratch storage at least as long as the candidates, reordered by this call.
@@ -171,7 +183,7 @@ constexpr std::uint64_t kStageCount = 6u;
     std::copy(candidates.begin(), candidates.end(), scratch.begin());
     const double median = photometry_detail::selectMedian(scratch.first(candidates.size()));
     const double deviation = photometry_detail::medianAbsoluteDeviation(candidates, median, scratch);
-    const double sigma = (std::max)(kMedianAbsoluteDeviationToSigma * deviation, request.minimumRobustScale);
+    const double sigma = (std::max)(kMedianAbsoluteDeviationToSigma * deviation, request.minimumRobustScale * median);
     const double threshold = request.clipSigmas * sigma;
     std::size_t kept = 0u;
     for (const double candidate : candidates)
@@ -336,27 +348,28 @@ Result<PhotometricColorFitResult> fitPhotometricColorGains(const ExecutionContex
         }
         if (usableSample(samples[index]))
         {
-            result.usedSampleIndices.push_back(static_cast<std::uint32_t>(index));
-            if (samples[index].colorIndexBpMinusRp.has_value())
+            ++result.usableCount;
+            if (coloredSample(samples[index]))
             {
-                ++result.coloredCount;
+                result.usedSampleIndices.push_back(static_cast<std::uint32_t>(index));
             }
         }
     }
-    result.usableCount = static_cast<std::uint32_t>(result.usedSampleIndices.size());
-    result.usedCatalogColorModel = result.usableCount > 0u && result.coloredCount * 2u > result.usableCount;
-    if (result.usableCount < request.minimumSamples)
+    const auto fitted = static_cast<std::uint32_t>(result.usedSampleIndices.size());
+    result.coloredCount = fitted;
+    result.usedCatalogColorModel = result.usableCount > 0u && std::uint64_t{fitted} * 2u > result.usableCount;
+    if (fitted < request.minimumSamples)
     {
         return Status::failure(
             ErrorCode::EmptySelection,
             StatusDetail{.message = "fewer usable colour samples than the fit needs",
                          .operation = kFitOperation,
                          .domain = ErrorDomain::Algorithms,
-                         .context = {StatusContextField::ofCount(ContextKey::Available, result.usableCount),
+                         .context = {StatusContextField::ofCount(ContextKey::Available, fitted),
                                      StatusContextField::ofCount(ContextKey::Requested, request.minimumSamples)}});
     }
 
-    const std::uint64_t workingBytes = static_cast<std::uint64_t>(result.usableCount) * 3u * sizeof(double);
+    const std::uint64_t workingBytes = static_cast<std::uint64_t>(fitted) * 3u * sizeof(double);
     Result<plane_detail::ScopedContextMemory> memory =
         plane_detail::ScopedContextMemory::take(execution, workingBytes, alignof(double), kFitOperation);
     if (!memory.hasValue())
@@ -364,24 +377,24 @@ Result<PhotometricColorFitResult> fitPhotometricColorGains(const ExecutionContex
         return memory.status();
     }
     double* const red = static_cast<double*>(memory->data());
-    double* const blue = red + result.usableCount;
-    double* const scratch = blue + result.usableCount;
-    for (std::size_t slot = 0u; slot < result.usableCount; ++slot)
+    double* const blue = red + fitted;
+    double* const scratch = blue + fitted;
+    for (std::size_t slot = 0u; slot < fitted; ++slot)
     {
         const PhotometricColorSample& sample = samples[result.usedSampleIndices[slot]];
         const PhotometricColorRatios expected = predictPhotometricColorRatios(sample.colorIndexBpMinusRp);
         red[slot] = expected.redToGreen / (sample.redFlux / sample.greenFlux);
         blue[slot] = expected.blueToGreen / (sample.blueFlux / sample.greenFlux);
     }
-    const std::span<const double> redCandidates{red, result.usableCount};
-    const std::span<const double> blueCandidates{blue, result.usableCount};
-    const std::span<double> scratchSpan{scratch, result.usableCount};
+    const std::span<const double> redCandidates{red, fitted};
+    const std::span<const double> blueCandidates{blue, fitted};
+    const std::span<double> scratchSpan{scratch, fitted};
     result.gains = {robustGain(redCandidates, scratchSpan, request), 1.0,
                     robustGain(blueCandidates, scratchSpan, request)};
 
     double squares = 0.0;
     std::uint64_t residuals = 0u;
-    for (std::size_t slot = 0u; slot < result.usableCount; ++slot)
+    for (std::size_t slot = 0u; slot < fitted; ++slot)
     {
         const PhotometricColorSample& sample = samples[result.usedSampleIndices[slot]];
         const PhotometricColorRatios expected = predictPhotometricColorRatios(sample.colorIndexBpMinusRp);

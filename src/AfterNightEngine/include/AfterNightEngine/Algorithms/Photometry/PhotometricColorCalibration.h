@@ -16,7 +16,8 @@
 ///
 /// **The fit is a robust ratio, not a regression.** Each sample's expected-over-observed ratio is a
 /// candidate gain; the gain is the median of the candidates inside a robust clipping window around
-/// their median. Nothing here depends on the order the samples arrive in.
+/// their median. Nothing here depends on the order the samples arrive in. A star the catalog gives no
+/// colour has no expected ratio, so it is counted and left out rather than fitted on a guess.
 ///
 /// **Orchestration composes published operations.** `calibratePhotometricColor` detects with the
 /// star domain, matches with the catalog domain, fits here and applies through
@@ -98,13 +99,15 @@ inline constexpr double kPhotometricColorIndexCeiling = 3.5;
 /// uncertainty supports.
 inline constexpr double kPhotometricWhiteColorIndex = 0.82;
 
-/// The colour index assumed for a star whose catalog carries none: a star of the Sun's colour, which is white.
+/// The colour index the model answers with for an absent one: the Sun's, whose ratios are one.
+///
+/// The gain fit asks for none: it leaves out a star whose catalog carries no colour.
 inline constexpr double kPhotometricDefaultColorIndex = kPhotometricWhiteColorIndex;
 
 /// The smallest flux a colour sample's channel may carry and still form a ratio.
 inline constexpr double kMinimumPhotometricSampleFlux = 1.0e-9;
 
-/// The floor on the robust scale of the gain candidates, as a dimensionless ratio.
+/// The floor on the robust scale of the gain candidates, as a share of their median.
 inline constexpr double kDefaultMinimumColorGainRobustScale = 0.05;
 
 /// Whether a filter name says the frame is narrowband and therefore not photometrically calibrable.
@@ -174,7 +177,8 @@ struct PhotometricColorSample
     /// The catalog magnitude of the matched entry, in the catalog's band.
     double catalogMagnitude = 0.0;
 
-    /// The matched entry's BP minus RP colour index, or absent when the catalog carries none.
+    /// The matched entry's BP minus RP colour index, or absent when the catalog carries none, which leaves the star out
+    /// of the fit.
     std::optional<double> colorIndexBpMinusRp{};
 
     /// Instrumental red flux, in the frame's numeric domain.
@@ -196,15 +200,16 @@ struct PhotometricColorSample
 /// The clipping rule the gain fit re-decides its candidates under, and the smallest sample it accepts.
 struct PhotometricColorFitRequest
 {
-    /// The fewest usable samples a fit needs. At least one.
+    /// The fewest usable samples with a colour a fit needs. At least one.
     std::uint32_t minimumSamples = 10u;
 
     /// How many robust scales from the median a gain candidate may sit and still be retained.
     /// Finite and positive.
     double clipSigmas = 3.0;
 
-    /// Floor on the robust scale of the candidates, as a dimensionless ratio. Finite and not
-    /// negative. The scale is held at or above it before the window is sized.
+    /// Floor on the robust scale of the candidates, as a share of their median. Finite and not
+    /// negative. The scale is held at or above it before the window is sized. A share rather than a
+    /// number, so a channel recorded brighter by a factor is clipped as it would be without it.
     double minimumRobustScale = kDefaultMinimumColorGainRobustScale;
 };
 
@@ -218,18 +223,18 @@ struct PhotometricColorFitResult
     /// How many samples were supplied.
     std::uint32_t suppliedCount = 0u;
 
-    /// How many supplied samples carried three finite fluxes above the floor and were fitted.
+    /// How many supplied samples carried three finite fluxes above the floor.
     std::uint32_t usableCount = 0u;
 
-    /// How many usable samples carried a catalog colour index.
+    /// How many usable samples carried a finite catalog colour index: the ones that were fitted.
     std::uint32_t coloredCount = 0u;
 
-    /// Whether more than half the usable samples carried a colour index, so the fit used the catalog
-    /// colour model rather than the neutral default for most of them.
+    /// Whether more than half the usable samples carried a colour index, so the fit read most of the
+    /// stars that were measured. False says most of them were left out.
     bool usedCatalogColorModel = false;
 
     /// Root mean square of the natural-log residual between the corrected observed ratios and the
-    /// predicted ones, over both colour ratios of every usable sample.
+    /// predicted ones, over both colour ratios of every fitted sample.
     double rmsLogResidual = 0.0;
 
     /// Positions into the supplied span of the samples that were fitted, in input order.
@@ -238,12 +243,13 @@ struct PhotometricColorFitResult
 
 /// Fits red and blue gains relative to green from colour samples.
 ///
-/// A sample is usable when its three fluxes are finite and above `kMinimumPhotometricSampleFlux`.
-/// Each usable sample contributes one red candidate, `predictedRedToGreen / observedRedToGreen`,
+/// A sample is usable when its three fluxes are finite and above `kMinimumPhotometricSampleFlux`, and is
+/// fitted when it carries a finite colour index too.
+/// Each fitted sample contributes one red candidate, `predictedRedToGreen / observedRedToGreen`,
 /// and one blue candidate. A candidate set is reduced to its median and its median absolute
-/// deviation; the deviation is scaled to a sigma and held at or above `minimumRobustScale`;
+/// deviation; the deviation is scaled to a sigma and held at or above `minimumRobustScale` of the median;
 /// candidates within `clipSigmas` sigmas of the median are retained; and the gain is the median of
-/// what remains, or the first median when nothing remains. The window is decided once. Fewer usable
+/// what remains, or the first median when nothing remains. The window is decided once. Fewer fitted
 /// samples than `minimumSamples` is a returned `ErrorCode::EmptySelection`, carrying both counts.
 ///
 /// Every rank is exact and every sum follows input order, so the answer does not depend on the
@@ -256,7 +262,7 @@ struct PhotometricColorFitResult
 /// @return the gains; `ErrorCode::NotInitialized` when `execution` holds nothing;
 ///         `ErrorCode::InvalidArgument` for a request field outside its stated range;
 ///         `ErrorCode::LimitExceeded` above the sample ceiling; `ErrorCode::EmptySelection` for too
-///         few usable samples, carrying the usable count in `ContextKey::Available` and the floor
+///         few samples to fit, carrying their count in `ContextKey::Available` and the floor
 ///         in `ContextKey::Requested`; a memory-budget refusal; `ErrorCode::Cancelled` or
 ///         `ErrorCode::DeadlineExceeded` when the execution stops.
 [[nodiscard]] AFTERNIGHTENGINE_API Result<PhotometricColorFitResult>
@@ -268,7 +274,7 @@ fitPhotometricColorGains(const ExecutionContext& execution, std::span<const Phot
 /// The catalog domain's entry carries one magnitude in one band and no colour, on purpose; the
 /// colour index is a provider fact. This pairs the two without adding a Gaia member to every entry:
 /// the colours are index-aligned with the catalog's entries and may be empty for a catalog that
-/// carries none, in which case every star is evaluated at the default colour.
+/// carries none, in which case no star can be fitted and a calibration is refused.
 struct PhotometricReferenceCatalog
 {
     /// The catalog to match against. Must not be null and must be a built catalog.
@@ -414,8 +420,8 @@ photometricCalibrationTransition(const ImageSemantics& input, const PhotometricC
 ///         range; `ErrorCode::Unsupported` for a frame that is not three-channel linear floating
 ///         RGB or a filter name this build recognises as narrowband; `ErrorCode::EmptySelection`
 ///         when a channel yields no star (carrying the channel in `ContextKey::Completed`), no green
-///         star with a flux matches an entry with a magnitude, or fewer samples than the fit floor
-///         pair; and every failure the composed operations report.
+///         star with a flux matches an entry with a magnitude, or fewer samples with a colour than the
+///         fit floor pair; and every failure the composed operations report.
 [[nodiscard]] AFTERNIGHTENGINE_API Result<PhotometricColorCalibrationResult>
 calibratePhotometricColor(const ExecutionContext& execution, const StarFrameView& frame, void* destination,
                           std::uint64_t destinationBytes, const WcsSolution& solution,

@@ -99,8 +99,8 @@ caption: >-
    status line names each stage. The column's message strip then gives the number of stars the fit used and the red
    and blue gains, and the canvas shows the calibrated image.
 9. **Check the matched stars.** With **Show matched stars** ticked, circles on the canvas mark the stars the fit used.
-   Most should be green and sit on stars: a yellow circle marks a star without a Gaia color. Note the count of stars,
-   which only the status line and the message strip give, and untick the box to judge the image.
+   They should sit on stars. A star Gaia gives no color has no circle, since the fit leaves it out. Note the count of
+   stars, which only the status line and the message strip give, and untick the box to judge the image.
 10. **Compare.** Look at the star colors, the background and the brightest stars at 100 %, in the view's
     [Autostretch](../../reference/glossary.md#autostretch) display with **Linked channels** on, so that one stretch
     serves the three channels, and compare the channels' statistics. The history lists **Photometric Color
@@ -238,9 +238,9 @@ controls:
       Reads "Ready to calibrate photometric gains from Gaia-matched stars." when the task can calibrate. During a run
       it reads "Calibrating photometric gains from Gaia-matched stars..." and then names each stage with how far the
       run has come, as `matching green stars to the catalog`. After a run it reads "Calibrated with the Gaia color
-      model." or "Calibrated with the neutral color default for most stars.", the number of stars the fit used and
-      the gains to three decimals, as `Matched stars: <count>. Gains R=<red> G=1.000 B=<blue>`.
-    range: The Gaia colors are named when more than half the stars the fit used have one.
+      model.", the number of stars the fit used and the gains to three decimals, as `Matched stars: <count>. Gains
+      R=<red> G=1.000 B=<blue>`.
+    range: When half the measured stars or more have no Gaia color, it adds "Most stars found in the catalog have no Gaia color and were left out."
     enabled: Empty while the banner shows.
     tradeoff: It leaves out the fit's residual, the offsets, the separations and each star's flux. The header records the offsets.
     persistence: The result stays until the next run, **Reset** or another target.
@@ -355,11 +355,11 @@ controls:
   - name: Matched star circles
     kind: readout
     default: ""
-    effect: Draws a circle 8 screen pixels in radius on the canvas where each star the fit used was measured in green. It is green where Gaia gave the star's BP - RP color, and yellow where the neutral color stood in.
-    range: Every star with three usable fluxes has one, also a star whose proposed gain the fit then left out.
+    effect: Draws a circle 8 screen pixels in radius on the canvas where each star the fit used was measured in green.
+    range: Every star with three usable fluxes and a Gaia BP - RP color has one, also a star whose proposed gain the fit then left out.
     enabled: After a run that finished, with **Show matched stars** ticked. The circles keep their size at every zoom.
     tradeoff: >-
-      They are drawn over the canvas only: not into the image, its header or a file. Most should be green and sit on
+      They are drawn over the canvas only: not into the image, its header or a file. They should sit on
       stars. Circles on empty sky, or beside the stars, point to a wrong plate solution.
     persistence: Until the next run, **Reset**, another target or the task closes.
   - name: Background rectangle
@@ -423,9 +423,8 @@ of the field's center. For a star found in one channel, with \(A\) the height of
 
 \[ F = 2\pi\,\max(A, 0)\,\max(|s_x|, 0.5)\,\max(|s_y|, 0.5) \tag{2} \]
 
-A star counts only when its three fluxes are finite and above \(10^{-9}\). With \(C\) the star's Gaia BP − RP color,
-held between −0.5 and 3.5, or 0.82 where Gaia gives no BP or RP for it, the red and blue it should have beside a
-green of 1 are
+A star counts only when its three fluxes are finite and above \(10^{-9}\) and Gaia gives both its BP and its RP. With
+\(C\) the star's Gaia BP − RP color, held between −0.5 and 3.5, the red and blue it should have beside a green of 1 are
 
 \[ E_R = e^{0.32\,(C - 0.82)}, \qquad E_B = e^{-0.40\,(C - 0.82)} \tag{3} \]
 
@@ -441,9 +440,9 @@ With \(F_R\), \(F_G\) and \(F_B\) a star's three fluxes, the star proposes the g
 
 For red, and then for blue, the gain is the median of the proposals that lie within three times \(\sigma\) of their
 median. Here \(\sigma\) is 1.4826 times their
-[median absolute deviation](../../reference/glossary.md#median-absolute-deviation), or 0.05 when that is smaller. When
-no proposal lies there, the gain is the median itself. Green's gain is 1. The gains are not scaled to a largest of 1,
-so either can be above 1.
+[median absolute deviation](../../reference/glossary.md#median-absolute-deviation), or 5 % of the median when that is
+smaller. When no proposal lies there, the gain is the median itself. Green's gain is 1. The gains are not scaled to a
+largest of 1, so either can be above 1.
 
 With **Apply background neutralization** on, the task takes for each channel \(c\) the median \(M_c\) and the
 deviation \(\sigma_c\), 1.4826 times the median absolute deviation, of the valid samples of the whole image or of the
@@ -468,9 +467,9 @@ neutralization off, the result is \(g_c\,x\), held between 0 and 1.
 - Every result is held between 0 and 1 of full scale, in every pixel type. Gains above 1 and positive offsets clip
   the brightest stars, and negative offsets clip the shadows. Pixels the image marks as invalid are left unchanged. In
   an image whose zeros mean no data, a valid sample that would become 0 is written as the smallest positive value.
-- The fit needs 10 stars and has no gate on its residual, on the spread of the stars' colors, on their coverage of
-  the frame, on saturation and noise, or on Gaia's quality flags. It computes a residual that the task does not
-  show. A star without a Gaia color takes the neutral color, the Sun's \(C = 0.82\).
+- The fit needs 10 stars with a Gaia color and has no gate on its residual, on the spread of the stars' colors, on their
+  coverage of the frame, on saturation and noise, or on Gaia's quality flags. It computes a residual that the task does
+  not show.
 - The mask blends pixels only: the stars, the fit and the sky are measured on the whole image. The result is recorded
   as color calibrated even where the mask kept the original pixels.
 - Over a [sequence](../../reference/glossary.md#sequence) view, the task calibrates the frame the view shows, with
@@ -486,11 +485,11 @@ it for broadband and keeps the catalog's epoch. With the G<=14 pack installed, l
 matched stars** so that no circle covers the picture, and press **Apply**.
 
 The field is 132.2 by 99.2 arcminutes, so equation (1) reads the Gaia stars within 82.7 arcminutes of its center.
-Equation (5) puts the sky of red, green and blue at 0.0271, 0.0273 and 0.0272, and \(P\) is 0.0272: equation (6)
-holds the background there in every channel, whatever the gains. Above it, each channel is scaled by its gain. With a
-gain of 1.10, for instance, a sample of 0.100 becomes \(0.0272 + 1.10 \times (0.100 - 0.0272) = 0.107\). The status
-line names the 1,316 stars the fit used and its gains, 1.358 in red and 0.552 in blue. Of the master's 118 million samples, 22,681 in
-star cores lie above 1, and the result holds every one of them at 1 at most.
+Equation (5) puts the sky of red, green and blue at 0.0271, 0.0273 and 0.0272, and \(P\) is 0.0272: equation (6) holds
+the background there in every channel, whatever the gains. Above it, each channel is scaled by its gain. With a gain of
+1.10, for instance, a sample of 0.100 becomes \(0.0272 + 1.10 \times (0.100 - 0.0272) = 0.107\). The status line names
+the 1,311 stars the fit used and its gains, 1.357 in red and 0.552 in blue. Of the master's 118 million samples, about
+15,250 in star cores lie above 1 after the scaling, and the result holds every one of them at 1 at most.
 
 ```figure
 images:
@@ -559,14 +558,14 @@ The banner stays after you installed the catalog
 :   **Fix.** Solve the image again, then raise **Magnitude limit** by 0.5 at a time.
 
 "fewer usable colour samples than the fit needs"
-:   **Cause.** Fewer than 10 matched stars found a red and a blue star within 3 pixels with fluxes above zero.
+:   **Cause.** Fewer than 10 matched stars have a Gaia color and found a red and a blue star within 3 pixels with fluxes
+    above zero.
 :   **Fix.** Check the plate solution and that the channels are registered, then raise **Magnitude limit**. Widen
     **Match radius (arcsec)** only for a plate solution known to be coarse.
 
-"Calibrated with the neutral color default for most stars." and many yellow circles
-:   **Cause.** At most half the stars the fit used had a Gaia BP and RP color, so most took the neutral color.
-:   **Fix.** Check that the installed pack carries colors for the field, and prefer a run whose circles are mostly
-    green.
+"Most stars found in the catalog have no Gaia color and were left out."
+:   **Cause.** Gaia gives no BP or RP for half the measured stars or more, and the fit used the others.
+:   **Fix.** Check that the installed pack carries colors for the field, and that enough circles remain over the frame.
 
 "The PCC background ROI must be fully inside the target image and have a non-zero size."
 :   **Cause.** **Width** or **Height** is 0, as after **From Selection** with nothing drawn, or the rectangle leaves

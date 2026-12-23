@@ -1474,7 +1474,9 @@ and calls `calibratePhotometricColor` with the product's star finder and request
 `photometricCalibrationRequest`). Its white is a star of the Sun's colour (`kPhotometricWhiteColorIndex`): the colour
 model states every star's red and blue against that star, because a BP-RP of zero is Vega's colour rather than white,
 and a calibration that took it for white would leave the stars like the Sun orange. A star the catalog gives no colour
-for takes the same white. The spectrophotometric window is a typed process whose body reads the field's
+for is left out of the fit, since a guess at its colour would pull the balance towards the guess, and the window that
+clips the stars' proposals is a share of their median, so a channel's own sensitivity does not decide which stars
+count. The spectrophotometric window is a typed process whose body reads the field's
 catalog chunks (`SpectrophotometricColorCalibration/SpccCatalogSource.h`), the response repository's profile and white reference
 (`SpectrophotometricColorCalibration/SpccResponseRepository.h`) and calls `planSpectrophotometricColorCalibration` and
 `calibrateSpectrophotometricColor`, its readiness decided on a worker before Apply is offered; what a run's frames

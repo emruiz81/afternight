@@ -171,13 +171,69 @@ TEST(PhotometricColorCalibrationTest, PerfectSamplesFitUnityGainsAndAShiftedRedC
     ASSERT_TRUE(shifted.hasValue()) << shifted.status().message();
     EXPECT_NEAR(shifted->gains[0], 0.5, 1.0e-9);
     EXPECT_NEAR(shifted->gains[2], 1.0, 1.0e-9);
+}
 
-    const an::Result<an::PhotometricColorFitResult> neutral =
+// A star the catalog gives no colour says nothing of the camera's balance: it is counted and left out of the fit, and a
+// field without enough coloured stars is refused rather than balanced on a guess.
+TEST(PhotometricColorCalibrationTest, AStarWithoutACatalogColorIsLeftOutOfTheFit)
+{
+    const an::EngineContext engine = makeEngine();
+    const an::ExecutionContext execution = makeExecution(engine);
+    // Twelve stars that fit a gain of one, and among them thirteen without a colour that would each propose two.
+    std::vector<an::PhotometricColorSample> samples;
+    const std::vector<an::PhotometricColorSample> colored = perfectSamples(1.0, 1.0);
+    for (std::size_t index = 0u; index < 13u; ++index)
+    {
+        samples.push_back(an::PhotometricColorSample{.redFlux = 500.0, .greenFlux = 1000.0, .blueFlux = 500.0});
+        if (index < colored.size())
+        {
+            samples.push_back(colored[index]);
+        }
+    }
+    samples[0].colorIndexBpMinusRp = std::numeric_limits<double>::quiet_NaN();
+    const an::Result<an::PhotometricColorFitResult> fit = an::fitPhotometricColorGains(execution, samples);
+    ASSERT_TRUE(fit.hasValue()) << fit.status().message();
+    EXPECT_NEAR(fit->gains[0], 1.0, 1.0e-9);
+    EXPECT_NEAR(fit->gains[2], 1.0, 1.0e-9);
+    EXPECT_EQ(fit->suppliedCount, 25u);
+    EXPECT_EQ(fit->usableCount, 25u);
+    EXPECT_EQ(fit->coloredCount, 12u);
+    EXPECT_FALSE(fit->usedCatalogColorModel) << "most of the stars had no colour";
+    ASSERT_EQ(fit->usedSampleIndices.size(), 12u);
+    EXPECT_EQ(fit->usedSampleIndices.front(), 1u);
+    EXPECT_NEAR(fit->rmsLogResidual, 0.0, 1.0e-9) << "the residual is of the stars fitted";
+
+    const an::Result<an::PhotometricColorFitResult> none =
         an::fitPhotometricColorGains(execution, perfectSamples(1.0, 0.8, false));
-    ASSERT_TRUE(neutral.hasValue()) << neutral.status().message();
-    EXPECT_FALSE(neutral->usedCatalogColorModel);
-    EXPECT_EQ(neutral->coloredCount, 0u);
-    EXPECT_NEAR(neutral->gains[2], 1.25, 1.0e-9);
+    ASSERT_FALSE(none.hasValue());
+    EXPECT_EQ(none.status().code(), an::ErrorCode::EmptySelection);
+}
+
+// The window that clips the proposals is a share of their median, so a channel recorded brighter or fainter by a factor
+// is given the gain that undoes that factor and nothing else.
+TEST(PhotometricColorCalibrationTest, AChannelsScaleChangesItsGainByThatScaleAlone)
+{
+    const an::EngineContext engine = makeEngine();
+    const an::ExecutionContext execution = makeExecution(engine);
+    const auto fitted = [&execution](double scale) {
+        std::vector<an::PhotometricColorSample> samples;
+        for (const double proposal : {1.0, 1.0, 1.0, 1.0, 1.0, 1.01, 1.02, 1.03, 1.12, 1.12, 1.12})
+        {
+            samples.push_back(an::PhotometricColorSample{.colorIndexBpMinusRp = 0.82,
+                                                         .redFlux = 1000.0 * scale / proposal,
+                                                         .greenFlux = 1000.0,
+                                                         .blueFlux = 1000.0});
+        }
+        const an::Result<an::PhotometricColorFitResult> fit = an::fitPhotometricColorGains(execution, samples);
+        EXPECT_TRUE(fit.hasValue()) << fit.status().message();
+        return fit.hasValue() ? fit->gains[0] * scale : 0.0;
+    };
+    const double unscaled = fitted(1.0);
+    EXPECT_NEAR(unscaled, 1.01, 1.0e-12);
+    for (const double scale : {0.25, 0.5, 3.0})
+    {
+        EXPECT_NEAR(fitted(scale), unscaled, 1.0e-12) << "scale " << scale;
+    }
 }
 
 TEST(PhotometricColorCalibrationTest, GainFitClipsAnOutlierAndRefusesTooFewSamples)
@@ -687,6 +743,8 @@ TEST(PhotometricColorCalibrationTest, WholeCalibrationRecoversPlantedChannelFact
     EXPECT_GE(calibrated->detectedStars[1], 30u);
     EXPECT_GE(calibrated->crossMatchedStars, 30u);
     EXPECT_GE(calibrated->fit.usableCount, 30u);
+    EXPECT_LT(calibrated->fit.coloredCount, calibrated->fit.usableCount) << "every third star has no colour";
+    EXPECT_EQ(calibrated->fit.usedSampleIndices.size(), calibrated->fit.coloredCount);
     EXPECT_TRUE(calibrated->fit.usedCatalogColorModel);
     EXPECT_NEAR(calibrated->fit.gains[0], 1.0 / fieldRequest.redFactor, 0.03);
     EXPECT_DOUBLE_EQ(calibrated->fit.gains[1], 1.0);

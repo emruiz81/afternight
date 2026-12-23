@@ -47,8 +47,8 @@ struct ColorFitFixtureSample
 /// Derives colour samples from a benchmark fixture both adapters already share.
 ///
 /// Using the fixture samples as the entropy source makes its recorded digest prove the identity of
-/// the samples too. Every eleventh sample carries no colour index; every seventeenth is a gross red
-/// outlier and every nineteenth a gross blue one.
+/// the samples too. Every eleventh sample carries no colour index, so the fit leaves it out; every
+/// seventeenth is a gross red outlier and every nineteenth a gross blue one.
 ///
 /// @param source finite normalized samples, one per colour sample.
 /// @return one deterministic colour sample per source sample, in the same order.

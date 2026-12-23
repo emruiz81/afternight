@@ -86,8 +86,7 @@ photometricCalibrationRequest(const PhotometricCalibrationSettings& settings, st
 
 } // namespace an::ui::processes
 
-/// Draws the stars a calibration matched over the target: green where the catalog gave the star's colour, yellow
-/// where the neutral default stood in.
+/// Draws a green circle over each star a calibration's fit used, over the target.
 class AFTERNIGHTPROCESSES_API PccMatchedStarOverlay final : public ImageViewWidgetDisplayModule
 {
 public:
