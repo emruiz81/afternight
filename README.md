@@ -251,6 +251,8 @@ under [docs/dev/](docs/dev/README.md) and in the About dialog:
 - SCNR, and the background reference of the colour calibrations with the offsets Background Neutralization applies,
   are derived from Siril;
 - Dark Structure Enhance is derived from the DarkStructureEnhance script, by Carlos Sonnenstein and Oriol Lehmkuhl;
+- Local Contrast Enhancement is derived from the filter of that name of the G'MIC community filters, by Arto Huotari and
+  PhotoComiX;
 - Statistical Stretch is derived from the Statistical Stretch of Seti Astro Suite Pro, by Franklin Marek;
 - the patch denoiser's estimator is derived from the IPOL implementation of Non-Local Bayes;
 - the auto-adaptive weighted mean and the star mask's shapes are derived from DeepSkyStacker, under its BSD 3-Clause
