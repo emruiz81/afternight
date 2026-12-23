@@ -5,7 +5,7 @@
       "picture": "assets/images/processes/noise-reduction/banding-reduction.webp",
       "page": "processes/noise-reduction/banding-reduction.md",
       "data": ["linear"],
-      "shows": "The Banding Reduction task's column with Protect From Highlights ticked and Sigma at 1.00, on a 1,100 x 820 crop of the top right of the linear master with bands added by Pixel Math, in the Autostretch display mode, its preview area in the middle of the canvas",
+      "shows": "The Banding Reduction task's column with Exclude highlights from the measurement ticked and Sigma at 1.00, on a 1,100 x 820 crop of the top right of the linear master with bands added by Pixel Math, in the Autostretch display mode, its preview area in the middle of the canvas",
       "options": ["-Display", "Autostretch", "-Prepare", "Process > Geometry > Crop|targetWidth=1100;targetHeight=820;targetPosX=5800;targetPosY=200||Process > Pixel Math > Pixel Math|rgbkTextEdit=$T + 0.001*sin(y()*y())", "-Page", "processes\\noise-reduction\\banding-reduction.md", "-Set", "protectFromHighlights=On", "-Crop", "column", "-Height", "980"]
     },
     {

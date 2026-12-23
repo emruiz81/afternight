@@ -26,7 +26,7 @@
       "picture": "assets/images/processes/star-operations/star-mask.webp",
       "page": "processes/star-operations/star-mask.md",
       "data": ["linear"],
-      "shows": "The Star Mask task's column on the linear master with Percent Increase at 1.00 and the preview area off, the canvas showing the whole mask in the Linear display mode",
+      "shows": "The Star Mask task's column on the linear master with Size Factor at 1.00 and the preview area off, the canvas showing the whole mask in the Linear display mode",
       "options": ["-Page", "processes\\star-operations\\star-mask.md", "-Set", "percentIncreaseValue=1;pagePreviewArea=Off", "-Crop", "column", "-Height", "980", "-HoldSeconds", "60"]
     },
     {

@@ -115,10 +115,10 @@ divided by their mean, so only their ratios count. When no frame of a group has 
 group is stacked with equal weights and the task says why. When only some frames have it, the group is refused,
 the task having named the first frame without it: no frame is given a weight of zero.
 
-None (Equal)
+None
 :   Every frame weighs the same.
 
-[FWHM](../../reference/glossary.md#fwhm)
+Weighted [FWHM](../../reference/glossary.md#fwhm)
 :   Reads each frame's FWHM and star count from `registration_metrics.db` in **Directory**. A frame with fewer stars
     than the first frame has its width raised by twice the width times its share of missing stars, at least a tenth
     of itself. The weight is one over the square of the width, rescaled from 0 for the widest frame to 1 for the
@@ -127,7 +127,7 @@ None (Equal)
 [SNR](../../reference/glossary.md#snr)
 :   Reads each frame's SNR from the database, and weighs each frame by it.
 
-Stars
+Number of stars
 :   Reads each frame's star count from the database. The counts are rescaled from 0 for the fewest to 1 for the
     most, squared and raised to 0.01. Equal counts give equal weights.
 
