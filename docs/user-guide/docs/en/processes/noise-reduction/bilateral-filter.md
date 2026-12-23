@@ -46,7 +46,7 @@ alt: >-
   The Bilateral Filter task's column. At its top the compact readout of the preview: a small histogram, the clipped
   fractions, and Min, Max, Mean, Median and StdDev. Below it the column's header, the Preview and Preview area boxes
   ticked and the Processed button, Target Image and Channel at RGB, Diameter at 5.00, Sigma Space at 30.00 and Sigma
-  Color at 0.01 with their sliders, the Link Sigma controls box unticked, and Amount at 1.00 with its slider. Reset,
+  Color at 0.0100 with their sliders, the From the image box unticked, and Amount at 1.00 with its slider. Reset,
   Close and Apply stand in its footer.
 caption: >-
   Bilateral Filter on the linear master with Sigma Color at 0.01 and the other values at their defaults, the preview

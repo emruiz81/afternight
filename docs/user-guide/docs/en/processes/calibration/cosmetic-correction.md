@@ -47,8 +47,8 @@ alt: >-
   The Cosmetic Correction Filter task's column. At its top the compact readout of the preview, a grayscale histogram
   of one narrow peak at its left edge, both clipping shares at 0.000 %. Under the header, Preview and Preview area are
   ticked beside the Processed toggle, then Target Image names the raw light and Channel reads Grayscale, greyed. The
-  Hot Pixels and Cold Pixels sections each hold a ticked check box over a Threshold box at 0.50 with its slider, and
-  General Settings holds Kernel Size at 3x3 and Amount at 1.00. Reset, Close and Apply stand in the footer.
+  Hot Pixels and Cold Pixels sections each hold a ticked check box over a Sigma box at 5.0 with its slider, and General
+  Settings holds Method at Sigma, Kernel Size at 3x3 and Amount at 1.00. Reset, Close and Apply stand in the footer.
 caption: >-
   Cosmetic Correction at its defaults on a raw light of NGC 253, the preview and the preview area on.
 ```
@@ -300,7 +300,7 @@ Under **Fraction** at 0.50, about 24,400 samples are replaced as hot pixels, 24,
 about 60 as cold ones. The pixel at x 2712, y 1649 becomes 4000, the median of every filter around it. The cluster
 keeps only its middle pixel, which **5x5** removes, and about one bright star in six loses a pixel near its peak.
 
-The pair shows the core of the galaxy, from x 2572 to 2971 and from y 1692 to 1991 of the frame, at 100 % in the
+The pair shows the core of the galaxy, from x 2268 to 3283 and from y 1445 to 1978 of the frame, at 100 % in the
 view's [Autostretch](../../reference/glossary.md#autostretch) display mode.
 
 ```figure
@@ -313,12 +313,12 @@ images:
     label: Before
   - image: ../../assets/images/processes/calibration/cosmetic-correction-after.webp
     alt: >-
-      The same crop after the correction, the single white pixels gone, the stars and the galaxy as they were, and a
-      small bright cluster near the core of the galaxy reduced to one faint pixel.
+      The same crop after the correction, the single white pixels gone, the stars and the galaxy as they were, and the
+      small bright cluster near the core of the galaxy still there, with four of its five pixels.
     label: After
 caption: >-
-  The core of NGC 253 on a raw light at 100 %, before and after Apply with **Method** at **Fraction** and its defaults,
-  both in the Autostretch display mode.
+  The core of NGC 253 on a raw light at 100 %, before and after Apply at the defaults, both in the Autostretch display
+  mode.
 ```
 
 ## Starting points

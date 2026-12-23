@@ -41,13 +41,15 @@ The canvas previews the match. **Apply** replaces the image, or every frame of a
 ```figure
 image: ../../assets/images/processes/color-calibration/linear-match.webp
 alt: >-
-  The Linear Match task's column, with no readout at its top, its rows together under the column's header: the Target
-  Image label over its list at stacked_8288x5644_Green_Carina_Nebula, then Reference Image at another stack of the
-  Carina set, shortened to stacked_8288x..._Carina_Nebula, Reject low at 0.000 with its slider at the left and Reject
-  high at 0.920 with its slider near the right. The rest of the column is empty down to its footer, where Close and OK
-  stand.
+  The Linear Match task's column. At its top the compact readout of the preview: the plate solution's scale, a
+  grayscale histogram of one narrow peak at its left edge, the clipped fractions, and Min, Max, Mean, Median and StdDev
+  with their change from the image, the median at 0.0277. Under the header, Preview is ticked, Preview area not, beside
+  the Processed button. Below stand Target Image at stacked_8288x5644_Green_Carina_Nebula, Reference Image at
+  stacked_8288x5644_Red_Carina_Nebula, Reject low at 0.000 with its slider at the left and Reject high at 0.920 with
+  its slider near the right. The rest of the column is empty down to Reset, Close and Apply in its footer.
 caption: >-
-  Linear Match on the green stack of the Carina set, with its red stack as the reference and the default limits.
+  Linear Match on the green stack of the Carina set, with its red stack as the reference and the default limits. The
+  readout at the top is counted from the preview.
 ```
 
 ## Before you start

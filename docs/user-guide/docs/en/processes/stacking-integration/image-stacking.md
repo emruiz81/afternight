@@ -43,8 +43,8 @@ alt: >-
   The Image Stacking task, a page under a header naming Image Stacking. At its head, an amber banner: Stacking
   completed with warnings, and that the group Broadband was read whole once for each of 3 tiles. On the left, the
   preview of the first bias of NGC 253, black in the Linear display mode, with its statistics: Min 1090, Max 3023,
-  Median 1896. On the right, the Stacking Settings card with Method Average, Normalization None, Weighting None
-  (Equal), a greyed Scale Estimator at IKSS, Comet Mode Stars and the folded Rejection Settings, then the Output card
+  Median 1896. On the right, the Stacking Settings card with Method Average, Normalization None, Weighting None, a
+  greyed Scale Estimator at IKSS, Comet Mode Stars and the folded Rejection Settings, then the Output card
   with the Name Template master_bias.fit, the masters folder in Directory, 64-bit, Open after stacking and Sum exposure
   times unchecked, and the Stack Images button. Across the bottom, the Frames card: a table of the biases with the
   columns File, Date, Size, Filter, ISO/Gain, Offset, Exposure, CFA and Depth, its first three rows showing and the

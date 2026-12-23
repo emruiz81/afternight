@@ -44,9 +44,9 @@ image: ../../assets/images/processes/noise-reduction/banding-reduction.webp
 alt: >-
   The Banding Reduction Filter task's column. At its top the compact readout of the preview: a small histogram, the
   clipped fractions, and Min, Max, Mean, Median and StdDev. Below it the column's header, the Preview and Preview area
-  boxes ticked and the Processed button, Target Image and Channel at RGB, Amount at 1.00 with its slider, the Protect
-  From Highlights box ticked, Sigma at 1.00 with its slider and the Vertical Banding box unticked. Reset, Close and
-  Apply stand in its footer.
+  boxes ticked and the Processed button, Target Image and Channel at RGB, Amount at 1.00 with its slider, the Exclude
+  highlights from the measurement box ticked, Sigma at 1.00 with its slider and the Vertical Banding box unticked.
+  Reset, Close and Apply stand in its footer.
 caption: >-
   Banding Reduction on a corner of the linear master with bands added, Exclude highlights from the measurement
   ticked and Sigma at 1.00, the preview area on. The readout at the top is counted from the preview.

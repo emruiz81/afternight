@@ -45,14 +45,18 @@ recorded as nonlinear.
 ```figure
 image: ../../assets/images/processes/pixel-math/pixel-math.webp
 alt: >-
-  The Pixel Math task's column, with no readout at its top. Under the column's header, in a body that scrolls, Target
-  Image at RGB, the master, then a row of tabs: RGB/K, then G, B and A grayed, then Symbols and Summary. In the RGB/K
+  The Pixel Math task's column. At its top the compact readout of the preview: the plate solution's scale, a histogram
+  of three colored curves, the clipped fractions, and Min, Max, Mean, Median and StdDev with their change from the
+  image, the median at 0.2784. Under the header, Preview is ticked, Preview area not, beside the Processed button. In a
+  body that scrolls stand Target Image at RGB, the master, then a row of tabs: RGB/K, then G, B and A grayed, then
+  Symbols and Summary. In the RGB/K
   tab, an editor holds one line, mtf(0.02, clamp(($T - 0.02) / 0.98, 0, 1)), with the function names, the target
   symbol and the numbers in their own colors. Under it, Use a single RGB/K expression is ticked, with Import and Export
-  at the right, then the Functions, Operators and Symbols section: the Functions and Operators lists side by side,
-  the first from abs, and the top of the Symbol and Type table under them. Close and Apply stand in its footer.
+  at the right, then the Functions, Operators and Symbols section: the top of the Functions and Operators lists side by
+  side, the first from abs, where the column is cut. Close and Apply stand in its footer.
 caption: >-
-  Pixel Math on the linear Carina master with the curve of the worked example in RGB/K, before Apply.
+  Pixel Math on the linear Carina master with the curve of the worked example in RGB/K, the preview on. The readout at
+  the top is counted from the preview.
 ```
 
 ## Before you start

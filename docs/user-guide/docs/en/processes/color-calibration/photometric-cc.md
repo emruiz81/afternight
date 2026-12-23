@@ -489,16 +489,16 @@ The field is 132.2 by 99.2 arcminutes, so equation (1) reads the Gaia stars with
 Equation (5) puts the sky of red, green and blue at 0.0271, 0.0273 and 0.0272, and \(P\) is 0.0272: equation (6)
 holds the background there in every channel, whatever the gains. Above it, each channel is scaled by its gain. With a
 gain of 1.10, for instance, a sample of 0.100 becomes \(0.0272 + 1.10 \times (0.100 - 0.0272) = 0.107\). The status
-line gives the gains the fit found and the number of stars it used. Of the master's 118 million samples, 22,681 in
+line names the 1,316 stars the fit used and its gains, 1.358 in red and 0.552 in blue. Of the master's 118 million samples, 22,681 in
 star cores lie above 1, and the result holds every one of them at 1 at most.
 
 ```figure
 images:
   - image: ../../assets/images/processes/color-calibration/photometric-cc-before.webp
-    alt: The whole frame before the calibration, the red and pink clouds of the nebula and a dense field of stars on a dark background.
+    alt: The whole frame before the calibration, the bright middle of the nebula blue-violet between its red clouds, and a dense field of bluish stars on a dark background.
     label: Before
   - image: ../../assets/images/processes/color-calibration/photometric-cc-after.webp
-    alt: The whole frame after the calibration, the same nebula and stars with their colors balanced by the fitted gains, on a background of the same level.
+    alt: The whole frame after the calibration, the bright middle of the nebula a pale pinkish gray, its clouds a warmer red and most stars close to white, on a background of the same level.
     label: After
 caption: >-
   The Carina Nebula master before and after Apply at the defaults, with Show matched stars off. Both are the whole

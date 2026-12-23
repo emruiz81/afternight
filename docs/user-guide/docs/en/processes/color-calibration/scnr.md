@@ -38,11 +38,15 @@ its [history](../../reference/glossary.md#history) and leaves the [task](../../r
 ```figure
 image: ../../assets/images/processes/color-calibration/scnr.webp
 alt: >-
-  The SCNR task's column, headed SCNR Filter, with no readout at its top. It holds Target Image at RGB, Protection
-  Type at Average Neutral, Amount at 1.00 with its slider at the right end, both dimmed, and Preserve Lightness
-  ticked. The rest of the body is empty. Close and Apply stand in its footer.
+  The SCNR task's column, headed SCNR Filter. At its top the compact readout of the preview: the plate solution's
+  scale, a histogram of three colored curves, the clipped fractions, and Min, Max, Mean, Median and StdDev with their
+  change from the image, the median at 0.2835. Under the header, Preview is ticked, Preview area not, beside the
+  Processed button. Below stand Target Image at RGB, Protection Type at Average Neutral, Amount at 1.00 with its slider
+  at the right end, both dimmed, and Preserve Lightness ticked. The rest of the body is empty. Reset, Close and Apply
+  stand in its footer.
 caption: >-
-  SCNR on the stretched Carina master with its defaults, Average Neutral and Preserve Lightness, ready to apply.
+  SCNR on the stretched Carina master with its defaults, Average Neutral and Preserve Lightness, the preview on. The
+  readout at the top is counted from the preview.
 ```
 
 ## Before you start
