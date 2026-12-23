@@ -426,7 +426,7 @@ std::vector<MasksProcess> makeProcesses()
         "Range 0.200000 to 0.700000, Fuzziness: 0.10, Smoothness: 2.00, Screening: no, Lightness: yes, Invert: no";
 
     processes.push_back(describe<BinarizeProcess, BinarizeParams>(
-        "Binarize", "actionBinarize", "sensor_calibration.actionBinarize", "BinarizeProcess", "Binarize", "binarize",
+        "Binarize", "actionBinarize", "mask_generation.actionBinarize", "BinarizeProcess", "Binarize", "binarize",
         "binarize", configureBinarize));
     processes.back().scene = "scene-rgb-float32";
     processes.back().previewArea = true;

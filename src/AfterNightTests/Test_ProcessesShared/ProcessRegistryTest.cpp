@@ -269,7 +269,7 @@ constexpr std::array<Registration, 112u> kRegistrations{{
      "Linear Match", false, false},
     {"transforms", "actionPixel_Math_2", Mode::SingleImage, Kind::Launcher, "executePixelMath", "PixelMathProcess",
      "PixelMath", false, false},
-    {"sensor_calibration", "actionBinarize", Mode::SingleImage, Kind::Launcher, "executeBinarize", "BinarizeProcess",
+    {"mask_generation", "actionBinarize", Mode::SingleImage, Kind::Launcher, "executeBinarize", "BinarizeProcess",
      "Binarize", false, false},
 }};
 

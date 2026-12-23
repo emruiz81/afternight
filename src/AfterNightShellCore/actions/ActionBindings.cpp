@@ -159,7 +159,7 @@ constexpr ProcessBinding kProcessBindings[] = {
     {ids::kImageIntegrationLite, kCategoryMultiImageStacking},
     {ids::kLinearMatch, kCategoryColor},
     {ids::kPixelMath2, kCategoryTransforms},
-    {ids::kBinarize, kCategorySensorCalibration},
+    {ids::kBinarize, kCategoryMaskGeneration},
 };
 
 /// An action of the image operations and the operation it runs.

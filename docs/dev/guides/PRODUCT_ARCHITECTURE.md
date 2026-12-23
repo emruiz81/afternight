@@ -1199,19 +1199,20 @@ A descriptor's category is the family the registry files its process under and t
 keep, and it names the window's inventory in the user guide (`data/ui/<id>.json`): a process filed under another family
 has another id, and what was kept under the one before names no process and is no longer listed, as with a retired
 process. An extension's process joins the menu of the Process menu its category names (`ProcessMenuModel`); a process of
-the library is listed where `actions/MenuTree.cpp` puts its action, and its task's header and the palette name that menu. The
-registry's twelve families of processes - and `non_interactive`, the Image menu's commands - are coarser than the
-Process menu's sixteen menus and the guide's groups of pages, so a family is not a menu: a process's family says what
-kind of process it is, the menu that lists it where a person reaches it, and the group of its page where the guide
+the library is listed where `actions/MenuTree.cpp` puts its action, and its task's header and the palette name that
+menu. The registry's twelve families of processes - and `non_interactive`, the Image menu's commands - are coarser than
+the Process menu's sixteen menus and the guide's groups of pages, so a family is not a menu: a process's family says
+what kind of process it is, the menu that lists it where a person reaches it, and the group of its page where the guide
 describes it. Range Selection makes a mask: it is of `mask_generation`, listed under Mask Generation, and its page is
-among the guide's Masking pages. CFA Integer Resample bins or enlarges a raw mosaic among the sites of one filter: it is
-of `sensor_calibration` with Debayer and the CFA split and merge, and its page is among the Calibration pages, though
-the Geometry menu lists it with the other resamplers. Dark Structure Enhance is described among the Sharpening pages,
-the family the Details menu lists it with, and the Star Profiler among the Star Operations pages, as the Star Processing
-menu lists it. Image Compare and Image Blend are of `multi_image_stacking`, the processes that read more than one image,
-and their pages are among the Analysis pages, where a person looks for a comparison. A page that moves takes its
-pictures with their provenance rows and recipes, its nav entry and its row of the help table with it, and every link to
-it changes with it: the guide keeps no redirect.
+among the guide's Masking pages. Binarize makes a mask by a threshold: it is of `mask_generation` too, and its page is
+among the Masking pages, though the Intensity Transformations menu lists it. CFA Integer Resample bins or enlarges a raw
+mosaic among the sites of one filter: it is of `sensor_calibration` with Debayer and the CFA split and merge, and its
+page is among the Calibration pages, though the Geometry menu lists it with the other resamplers. Dark Structure Enhance
+is described among the Sharpening pages, the family the Details menu lists it with, and the Star Profiler among the Star
+Operations pages, as the Star Processing menu lists it. Image Compare and Image Blend are of `multi_image_stacking`, the
+processes that read more than one image, and their pages are among the Analysis pages, where a person looks for a
+comparison. A page that moves takes its pictures with their provenance rows and recipes, its nav entry and its row of
+the help table with it, and every link to it changes with it: the guide keeps no redirect.
 
 ### Pointwise and tone processes (`processes/PointwiseProcessUtils.h`, `Test_ProcessesPointwise`)
 

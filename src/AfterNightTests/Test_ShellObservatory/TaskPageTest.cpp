@@ -1364,7 +1364,7 @@ TEST_F(TaskPage, ABinarizedPreviewsFiguresAgreeWithItsClipping)
     ASSERT_NE(view, nullptr);
     an::ui::shell::ReadoutController& readout = window().readoutController();
     const std::uint64_t published = readout.telemetry().published;
-    auto* const process = dynamic_cast<ImageRTPreviewControl*>(launch("sensor_calibration.actionBinarize"));
+    auto* const process = dynamic_cast<ImageRTPreviewControl*>(launch("mask_generation.actionBinarize"));
     ASSERT_NE(process, nullptr);
     an::ui::observatory::TaskPage* const page = pageOf(process);
     ASSERT_NE(page, nullptr);

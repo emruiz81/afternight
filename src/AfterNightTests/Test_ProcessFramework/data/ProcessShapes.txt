@@ -151,4 +151,4 @@ multi_image_stacking.actionImage_Integration | ImageIntegrationProcess | TopLeve
 multi_image_stacking.actionImage_Integration_Lite | ImageIntegrationLiteProcess | TopLevelProcessBaseControl | - | - | Close, custom, custom | - | - | - | resizable | - | -
 color.actionLinear_Match | LinearMatchProcess | ImageRTPreviewControl | splitter: controls, preview | checkbox, preview pane, opens on | Apply, Close, Reset | 1 | - | - | resizable | - | -
 transforms.actionPixel_Math_2 | PixelMathProcess | ImageRTPreviewControl | splitter: controls, preview | checkbox, preview pane, opens on | Apply, Close | 1 | - | - | resizable | - | -
-sensor_calibration.actionBinarize | BinarizeProcess | ImageRTPreviewControl | splitter: controls, preview | checkbox, preview pane, opens on | Apply, Close, Reset | 1 | - | - | resizable | - | -
+mask_generation.actionBinarize | BinarizeProcess | ImageRTPreviewControl | splitter: controls, preview | checkbox, preview pane, opens on | Apply, Close, Reset | 1 | - | - | resizable | - | -

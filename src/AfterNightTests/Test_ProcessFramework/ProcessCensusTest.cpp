@@ -1051,7 +1051,7 @@ constexpr UnnamedControl kUnnamedControls[] = {
      "arms a picker of the symmetry point, which the step names once picked"},
     {"transforms.actionGeneralized_Hyperbolic_Transformation", "spFromHistogram",
      "arms a picker of the symmetry point, which the step names once picked"},
-    {"sensor_calibration.actionBinarize", "selectionMode",
+    {"mask_generation.actionBinarize", "selectionMode",
      "chooses one threshold or three; the step names each channel's threshold, which is what either runs"},
     {"star_object.actionStar_Reduction", "enableSmallStarProtection",
      "turns the view's protection mask on or off; a mask on the view weighs every process's result alike"},

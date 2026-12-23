@@ -122,4 +122,4 @@ multi_image_stacking.actionImage_Integration | Image Integration | Image Integra
 multi_image_stacking.actionImage_Integration_Lite | Image Integration Lite | Image Integration Lite | multi_image_stacking | top level | actionImage_Integration_Lite | 100 | - | - | processes/stacking-integration/image-integration-lite.html
 color.actionLinear_Match | Linear Match | Linear Match | color | single image | actionLinear_Match | 100 | - | - | processes/color-calibration/linear-match.html
 transforms.actionPixel_Math_2 | Pixel Math | PixelMath | transforms | single image | actionPixel_Math_2 | 100 | - | - | processes/pixel-math/pixel-math.html
-sensor_calibration.actionBinarize | Binarize | Binarize | sensor_calibration | single image | actionBinarize | 100 | - | - | processes/masking/binarize.html
+mask_generation.actionBinarize | Binarize | Binarize | mask_generation | single image | actionBinarize | 100 | - | - | processes/masking/binarize.html

@@ -124,4 +124,4 @@ multi_image_stacking.actionImage_Integration | full page | -
 multi_image_stacking.actionImage_Integration_Lite | full page | -
 color.actionLinear_Match | preview page | wide
 transforms.actionPixel_Math_2 | preview page | wide
-sensor_calibration.actionBinarize | preview page | wide
+mask_generation.actionBinarize | preview page | wide

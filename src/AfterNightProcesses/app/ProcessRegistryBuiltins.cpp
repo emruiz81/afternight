@@ -674,7 +674,7 @@ void registerBuiltinProcessDescriptors()
                                  shared("Image Integration Lite"));
     AN_REGISTER_PROCESS_SINGLE(kCategoryColor, actionLinear_Match, executeLinearMatch, shared("Linear Match"));
     AN_REGISTER_PROCESS_SINGLE(kCategoryTransforms, actionPixel_Math_2, executePixelMath, shared("PixelMath"));
-    AN_REGISTER_PROCESS_SINGLE(kCategorySensorCalibration, actionBinarize, executeBinarize, shared("Binarize"));
+    AN_REGISTER_PROCESS_SINGLE(kCategoryMaskGeneration, actionBinarize, executeBinarize, shared("Binarize"));
 
 #undef AN_REGISTER_PROCESS_SINGLE
 #undef AN_REGISTER_PROCESS_TOPLEVEL
