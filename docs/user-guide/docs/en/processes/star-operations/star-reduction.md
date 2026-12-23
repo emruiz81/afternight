@@ -139,7 +139,7 @@ controls:
     kind: button
     default: ""
     effect: Builds a protection mask from the whole target and starless image, dark on the small stars and light elsewhere. When it is ready it opens as `<target> - star reduced mask`, becomes the target's mask, enabled, not inverted and hidden, and ticks **Enable small star protection**.
-    range: The mask does not depend on the method, the strength or the preview area. It averages the channels of each image, spreads each over its own minimum and maximum, takes where the target rises above the starless image, keeps the small structures an 11-pixel median misses, widens them with a cross-shaped dilation, smooths them over 7 by 7 pixels and inverts the result.
+    range: The mask does not depend on the method, the strength or the preview area. It averages the channels of each image, spreads each over its own minimum and maximum, takes where the target rises above the starless image, keeps the small structures an 11-pixel median misses, widens them with a cross-shaped dilation, smooths them over 3 by 3 pixels and inverts the result.
     enabled: With a starless image chosen. It is disabled while a mask is built, and does nothing while OK runs.
     tradeoff: It works in the background over the whole image, with no progress shown and no Cancel. It costs more than a reduction, with copies of both images and three 32-bit planes of the image's size. Closing the task before the mask is ready discards it.
     scope: Through the target's mask, the preview, a snapshot and OK, as every mask on a view. Black keeps the target, white takes the reduction.

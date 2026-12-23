@@ -426,6 +426,41 @@ TEST(StarReductionExecutionTest, BuildsAContextBudgetedDeterministicProtectionMa
     }
 }
 
+// The mask's last step averages three by three pixels, the script's box of size three: a one-pixel star, widened by one
+// pixel along the axes, darkens the mask two pixels along an axis and no further, and none at the box's far corner.
+TEST(StarReductionExecutionTest, TheProtectionMaskSmoothsOverThreeByThreePixels)
+{
+    an::EngineContext engine = registration_test::makeEngine();
+    an::ExecutionContext execution = registration_test::makeExecution(engine);
+    constexpr std::uint32_t kSide = 33u;
+    const an::ImageDescriptor descriptor = registration_test::descriptorOf(kSide, kSide);
+    const an::ImageLayout layout = registration_test::layoutOf(descriptor);
+    const an::StarReductionPlan plan = makePlan(descriptor);
+    const an::ImageLayout maskLayout = registration_test::layoutOf(plan.maskDescriptor());
+    std::vector<float> target(kSide * kSide, 0.2f);
+    std::vector<float> starless(kSide * kSide, 0.2f);
+    std::vector<float> mask(kSide * kSide, 0.0f);
+    constexpr std::uint32_t kStar = 16u;
+    target[kStar * kSide + kStar] = 0.95f;
+    // Both images hold the same darkest and brightest sample, far from the star, so the mask's spread over each image's
+    // own range leaves the background alike in both and the star alone apart.
+    target.front() = 0.0f;
+    starless.front() = 0.0f;
+    target.back() = 1.0f;
+    starless.back() = 1.0f;
+    an::Result<an::StarReductionResult> made = an::buildSmallStarProtectionMask(
+        execution, target.data(), layout, starless.data(), layout, mask.data(), maskLayout, plan);
+    ASSERT_TRUE(made.hasValue()) << made.status().message();
+    const auto at = [&mask](std::uint32_t dx, std::uint32_t dy) { return mask[(kStar + dy) * kSide + kStar + dx]; };
+    const float open = at(8u, 8u);
+    EXPECT_LT(at(0u, 0u), open);
+    EXPECT_LT(at(2u, 0u), open) << "the widened star reaches the box two pixels away";
+    EXPECT_LT(at(0u, 2u), open);
+    EXPECT_EQ(at(3u, 0u), open) << "and no box three pixels away";
+    EXPECT_EQ(at(0u, 3u), open);
+    EXPECT_EQ(at(2u, 2u), open);
+}
+
 TEST(StarReductionMetadataTest, PlansNonlinearOutputsAndBuildsExplicitTransitions)
 {
     const an::ImageDescriptor linear =

@@ -53,7 +53,8 @@ Upstream's:
 - The small-star protection mask: the grey mean, a rescale from -0.001 to 1.001, the ratio of the target to the
   starless after an unscreen, a circular median of 11 rescaled to [0, 0.95], the midtones transfer at 0.3 of the
   absolute difference rescaled to [0, 0.75], the mean with a circular dilation of 3, and an inverted box smoothing,
-  `~bconv($T,3)`.
+  `~bconv($T,3)`. PixelMath states the three sizes alike, as odd filter sizes, so the last is a box of three by three
+  pixels.
 - The extraction of the reduced stars, `(r - s) / (1 - s)`, and its reverse stretch.
 - The controls and their labels.
 
@@ -64,10 +65,6 @@ taken from the engine context, the frame's edge replicated by each neighbourhood
 lightness read from a stated RGB encoding (sRGB and D65 by default), and the reverse stretch taken from the
 reduction's own stretch factor where the script measures one from the starless image - and the window, its starless
 generation, preview and history. No PixInsight, PJSR or Pleiades code, interface or asset is carried.
-
-One constant of the mask departs from the script: the engine smooths over a box of seven by seven pixels, reading the
-3 of `bconv($T,3)` as a radius, while it reads the 11 of the median and the 3 of the dilation as diameters. Read as a
-diameter like the other two, the script's box is three by three pixels.
 
 ## Where the derived code lives
 

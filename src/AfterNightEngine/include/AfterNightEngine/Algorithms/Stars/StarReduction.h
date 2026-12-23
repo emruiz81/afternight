@@ -16,13 +16,12 @@
 /// methods: Copyright (C) 2023-2026 Mike Cranfield, under the GNU General Public License, version 3 of the License,
 /// with no later version. This header and its implementation are distributed under that licence. The script's are the
 /// four equations of `StarReductionMethod` and their order, the three strengths of `StarReductionStrength`, the
-/// iteration rule and the defaults, the small-star protection mask's sequence and its constants but one, and the
+/// iteration rule and the defaults, the small-star protection mask's sequence and its constants, and the
 /// extraction of the reduced stars with its reverse stretch. This engine's are the code: the planned and checked
 /// interface, the guarded denominators, the clamp and its count, the block path that matches the scalar one to the bit,
 /// the replicated edge, the lightness read from a stated RGB encoding and the reverse stretch taken from the
-/// reduction's own stretch factor; and the box smoothing over seven by seven pixels, which reads the script's
-/// `bconv($T,3)` as a radius where its median of 11 and its dilation of 3 are read as diameters. No PixInsight, PJSR or
-/// Pleiades code, interface or asset is carried; `docs/dev/STAR_REDUCTION_PROVENANCE.md` is the provenance note.
+/// reduction's own stretch factor. No PixInsight, PJSR or Pleiades code, interface or asset is carried;
+/// `docs/dev/STAR_REDUCTION_PROVENANCE.md` is the provenance note.
 
 // SPDX-License-Identifier: GPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Ezequiel Ruiz
@@ -371,8 +370,8 @@ extractReducedStars(const ExecutionContext& execution, const void* reduced, cons
 ///
 /// Channels are averaged, each input is rescaled by its own extrema, the unscreen ratio
 /// `(t - s) / (t (1 - s))` is separated from its eleven-pixel circular median, stretched by a
-/// midtones transform, averaged with its three-pixel cross dilation, box-smoothed over seven by
-/// seven pixels, and inverted. Neighbourhoods replicate the frame's edge. Every input must be a
+/// midtones transform, averaged with its three-pixel cross dilation, box-smoothed over three by
+/// three pixels, and inverted. Neighbourhoods replicate the frame's edge. Every input must be a
 /// finite unit-interval value, as for `reduceStars`. Three Float32 planes come from the
 /// engine-context memory resource and are released on every exit. The output has
 /// `plan.maskDescriptor()` and may use any arrangement its one channel admits.

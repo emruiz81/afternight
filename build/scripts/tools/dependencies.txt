@@ -1242,9 +1242,7 @@ ported cosmic-photons-star-reduction
     relation    adapted
     divergence  Owned here. The transfer, halo, star and lightness equations, the strong, moderate and soft
                 strengths, the iteration rule, the defaults, the protection mask's sequence with its constants
-                but one and the stars-only extraction are the script's; the box smoothing over seven by seven
-                pixels, which reads the script's bconv($T,3) as a radius where its median of 11 and its dilation
-                of 3 are read as diameters, the planned and checked interface, the guarded
+                and the stars-only extraction are the script's; the planned and checked interface, the guarded
                 denominators, the clamp and its count, the block path that matches the scalar one to the bit,
                 the edge rule, the lightness from a stated RGB encoding and the reverse stretch taken from the
                 reduction's own factor are this engine's. No PixInsight, PJSR or Pleiades code, interface or
