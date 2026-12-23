@@ -1926,6 +1926,37 @@ TEST_F(MirrorPage, ApplyBlocksTheTargetAndShowsTheResult)
         << "the page closes once the target shows the result";
 }
 
+// A mirror page opened over a stretched view shows it stretched and its toolbar says so; both are still so once the
+// target is edited while the page stays open, as after the Apply of a process whose page does not close.
+TEST_F(MirrorPage, AnEditOfTheTargetLeavesTheToolbarSayingHowThePageShowsIt)
+{
+    ImageViewControl* const view = openView(QStringLiteral("mirror-stretched"), 0.25f);
+    ASSERT_NE(view, nullptr);
+    view->setViewMode(ImageViewMode::AUTOSTRETCH_MODE);
+    const QPointer<ImageProcessControl> process = dynamic_cast<ImageProcessControl*>(launch(kRotate));
+    ASSERT_NE(process, nullptr);
+    an::ui::observatory::TaskPage* const page = pageOf(process);
+    ASSERT_NE(page, nullptr);
+    ImageViewControl* const mirror = process->interactionView();
+    ASSERT_NE(mirror, nullptr);
+    ASSERT_TRUE(an::tests::app::processEventsUntil([&]() { return mirror->hasImage() && mirror->isWorkIdle(); }));
+    settle();
+    ASSERT_TRUE(mirror->isAutoStretchEnabled());
+    ASSERT_NE(page->toolbar()->displayModeSegment(1), nullptr);
+    ASSERT_TRUE(page->toolbar()->displayModeSegment(1)->isChecked()) << "the toolbar says the page is stretched";
+
+    std::optional<an::consumer::ImageAsset> edited = an::tests::app::filledAsset(session(), 0.75f);
+    ASSERT_TRUE(edited.has_value());
+    view->replaceImage(std::move(*edited));
+    ASSERT_TRUE(an::tests::app::processEventsUntil(
+        [&]() { return mirror->document().asset() == view->document().asset() && mirror->isWorkIdle(); }));
+    settle();
+    EXPECT_TRUE(mirror->isAutoStretchEnabled());
+    ASSERT_NE(page->toolbar()->displayModeSegment(1), nullptr);
+    EXPECT_TRUE(page->toolbar()->displayModeSegment(1)->isChecked()) << "and still says so after the edit";
+    EXPECT_FALSE(page->toolbar()->displayModeSegment(0)->isChecked());
+}
+
 namespace
 {
 

@@ -266,6 +266,30 @@ TEST(MirrorPage, ThePagesViewShowsTheTargetAndFollowsAnEditOfIt)
     EXPECT_FLOAT_EQ(static_cast<float>(documentSample(mirror->document(), 3u, 2u)), 0.75f);
 }
 
+// The statistics over the page's image are of the image the target holds: an edit of the target - an Apply, an undo -
+// is measured anew.
+TEST(MirrorPage, ThePagesStatisticsFollowAnEditOfTheTarget)
+{
+    MirrorContext mirrored;
+    ASSERT_NE(mirrored.context, nullptr);
+    ViewHandle target = registeredTarget(*mirrored.context, 0.25f, "mirror measured");
+    ASSERT_NE(target, nullptr);
+    MirrorHandle process = showMirror(*target);
+    ImageViewControl* const mirror = process->interactionView();
+    ASSERT_NE(mirror, nullptr);
+    ASSERT_TRUE(settleView(*mirror));
+    ASSERT_TRUE(mirror->previewStatistics().has_value());
+    ASSERT_NEAR(mirror->previewStatistics()->channel[0].mean, 0.25, 1.0e-6);
+
+    std::optional<an::consumer::ImageAsset> edited = greyAsset(mirrored.context->engineSession(), 0.75f);
+    ASSERT_TRUE(edited.has_value());
+    target->replaceImage(std::move(*edited));
+    ASSERT_TRUE(settleView(*target));
+    ASSERT_TRUE(settleView(*mirror));
+    ASSERT_TRUE(mirror->previewStatistics().has_value());
+    EXPECT_NEAR(mirror->previewStatistics()->channel[0].mean, 0.75, 1.0e-6) << "the statistics of the edited image";
+}
+
 // The page's view never writes the target: its document refuses every writer, and the target's image and revision are
 // what they were while the page shows it.
 TEST(MirrorPage, ThePagesViewNeverWrites)

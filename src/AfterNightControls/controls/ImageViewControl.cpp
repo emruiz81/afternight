@@ -2580,6 +2580,11 @@ void ImageViewControl::setDocument(an::ui::ImageDocument&& document)
     CHECK_IF_CONTROL_IS_CLOSING;
 
     m_impl->m_Reads.cancel();
+    if (m_impl->m_ViewControlMode == ViewControlMode::st_preview)
+    {
+        // The statistics a preview shows are of the image it showed: the one handed to it is measured once it is shown.
+        m_impl->updateStaticPreviewStatsOverlay(std::nullopt);
+    }
     const std::optional<an::ImageDescriptor> described = document.descriptor();
     const an::consumer::EngineSession* session = viewSession();
     if (m_impl->m_AutoDebayerCfaImagePreviews && described.has_value() && described->isMosaiced() && session)

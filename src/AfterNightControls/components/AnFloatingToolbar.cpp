@@ -125,6 +125,11 @@ protected:
 };
 
 /// Follows a combo of the view: its current item, its items and whether it is enabled. Tells `changed` of each.
+///
+/// A change of its items is told once, when the event loop is next reached. A view rebuilds its lists with the combo's
+/// signals blocked - for the next image, for another theme's icons - and then puts its choice back: the combo's model
+/// still tells of the items as they go and come, while nothing tells of the choice put back after them. Read as the
+/// items arrive, the choice would be the first of them.
 class ComboMirror final : public QObject
 {
 public:
@@ -155,10 +160,11 @@ public:
             m_connections.push_back(QObject::connect(combo, &QObject::destroyed, this, tell));
             if (QAbstractItemModel* model = combo->model())
             {
-                m_connections.push_back(QObject::connect(model, &QAbstractItemModel::rowsInserted, this, tell));
-                m_connections.push_back(QObject::connect(model, &QAbstractItemModel::rowsRemoved, this, tell));
-                m_connections.push_back(QObject::connect(model, &QAbstractItemModel::modelReset, this, tell));
-                m_connections.push_back(QObject::connect(model, &QAbstractItemModel::dataChanged, this, tell));
+                const auto tellOfItems = [this]() { tellOnceTheItemsRest(); };
+                m_connections.push_back(QObject::connect(model, &QAbstractItemModel::rowsInserted, this, tellOfItems));
+                m_connections.push_back(QObject::connect(model, &QAbstractItemModel::rowsRemoved, this, tellOfItems));
+                m_connections.push_back(QObject::connect(model, &QAbstractItemModel::modelReset, this, tellOfItems));
+                m_connections.push_back(QObject::connect(model, &QAbstractItemModel::dataChanged, this, tellOfItems));
             }
         }
         m_changed();
@@ -180,9 +186,27 @@ protected:
     }
 
 private:
+    void tellOnceTheItemsRest()
+    {
+        if (m_itemsChanged)
+        {
+            return;
+        }
+        m_itemsChanged = true;
+        QMetaObject::invokeMethod(
+            this,
+            [this]() {
+                m_itemsChanged = false;
+                m_changed();
+            },
+            Qt::QueuedConnection);
+    }
+
     std::function<void()> m_changed;
     QPointer<QComboBox> m_combo;
     std::vector<QMetaObject::Connection> m_connections;
+    /// Whether the items changed and `changed` is still to be told of it.
+    bool m_itemsChanged = false;
 };
 
 /// A combo's items as a menu that chooses among them, its current item checked; a separator where the combo has one.

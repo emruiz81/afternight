@@ -16,8 +16,11 @@
 #include <QAction>
 #include <QCheckBox>
 #include <QComboBox>
+#include <QCoreApplication>
 #include <QMenu>
+#include <QSignalBlocker>
 #include <QSignalSpy>
+#include <QStringList>
 #include <QWidget>
 
 #include <memory>
@@ -188,6 +191,48 @@ TEST(FloatingToolbar, StatesMirrorTheViewsActions)
     QSignalSpy more(&toolbar, &AnFloatingToolbar::moreRequested);
     toolbar.moreButton()->click();
     EXPECT_EQ(more.count(), 1) << "More asks the host for the view's menu";
+}
+
+// A view rebuilds its lists with their signals blocked - for the next image, for the icons of another theme - and puts
+// its choice back: the toolbar shows the choice put back rather than the first item it heard arrive, and the segments
+// are the ones it had, so the keyboard stays on the one it was on.
+TEST(FloatingToolbar, AListRebuiltWithItsSignalsBlockedKeepsItsChoice)
+{
+    StandInChrome chrome;
+    AnFloatingToolbar toolbar;
+    toolbar.setActions(chrome.workspaceView());
+    showOffScreen(toolbar);
+    chrome.actions.displayMode->setCurrentIndex(1);
+    chrome.actions.channel->setCurrentIndex(2);
+    const QAbstractButton* const stretched = toolbar.displayModeSegment(1);
+    ASSERT_NE(stretched, nullptr);
+    ASSERT_TRUE(stretched->isChecked());
+
+    const auto rebuild = [](QComboBox& combo) {
+        QStringList items;
+        for (int index = 0; index < combo.count(); ++index)
+        {
+            items << combo.itemText(index);
+        }
+        const int chosen = combo.currentIndex();
+        const QSignalBlocker blocked(&combo);
+        combo.clear();
+        for (const QString& item : items)
+        {
+            combo.addItem(item);
+        }
+        combo.setCurrentIndex(chosen);
+    };
+    rebuild(*chrome.actions.displayMode);
+    rebuild(*chrome.actions.channel);
+    QCoreApplication::processEvents();
+
+    EXPECT_EQ(toolbar.displayModeSegment(1), stretched) << "the segments are the ones it had";
+    ASSERT_NE(toolbar.displayModeSegment(0), nullptr);
+    ASSERT_NE(toolbar.displayModeSegment(1), nullptr);
+    EXPECT_TRUE(toolbar.displayModeSegment(1)->isChecked()) << "the view shows its stretched mode";
+    EXPECT_FALSE(toolbar.displayModeSegment(0)->isChecked());
+    EXPECT_EQ(toolbar.channelField()->text(), QStringLiteral("Green"));
 }
 
 // With more than one view the toolbar says which it acts on: the view's name, a separator, then its tools.

@@ -457,7 +457,8 @@ process already is:
   a view of the target (`ProcessPageLayout::setCanvasView`): a view in `ViewControlMode::st_preview`, its toolbar
   outside it, over the target's own image shared (`ImageDocument::share`) - never copied, never written, since a shared
   document hands out no writer - presented as the target's view presents it, kept fitted until the person zooms it, and
-  shown again whenever the target is edited or another target is chosen, before the process reads it. It is the view
+  shown again whenever the target is edited or another target is chosen, before the process reads it, the statistics
+  over it measured anew: a preview handed an image says nothing of the one it showed before. It is the view
   the person works on, `ImageProcessControl::interactionView()`, which is the target's own view while the process is a
   window: a process that marks something on its view - Crop's and Rotate's rectangle and Rotate's turn, the colour
   tools' and the photometric calibration's areas of the target, the photometric calibration's matched stars - marks it
