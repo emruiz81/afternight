@@ -46,10 +46,15 @@ registry record, and runs it through `build/scripts/tools/run_suite.py`, which d
 around each: it refuses to run while
 `AFTERNIGHT_WRITE_BASELINE_RECORDS` is set; it gives the suite a storage root of its own directly under the temporary
 directory, short enough for the deepest fixture paths, and removes it afterwards - a root that cannot be removed fails
-the test; it runs the suite in its own directory with `AFTERNIGHT_TEST_REQUIRE_EXTENSION_HOST=1`; on Windows it ends
+the test; on Linux it gives the suite a temporary directory of its own beside the root and removes that too, so a suite
+that crashes leaves nothing for the next ones to run out of room behind, and it makes both under `/var/tmp` where the
+temporary directory is memory (a `/tmp` that is a tmpfs, as Ubuntu 26.04's) and `TMPDIR` names no other:
+`Test_ProcessFramework` alone writes several gigabytes of extension environments, and a distribution bounds what one
+user may hold in such a `/tmp`; it runs the suite in its own directory with `AFTERNIGHT_TEST_REQUIRE_EXTENSION_HOST=1`; on Windows it ends
 whatever process the suite leaves running, and on Linux it puts the runnable tree's libraries on the library path and
 gives the suite a UTF-8 character set; and with `AFTERNIGHT_TEST_RESULTS_DIR` set it asks for the Google Test report
-there. A test named `stale-scratch` sweeps what earlier runs left in the temporary directory, once, before the suites.
+there. A test named `stale-scratch` sweeps what earlier runs left in the temporary directory and in `/var/tmp` where the
+suites' scratch goes there, once, before the suites.
 The labels are `engine` for the suites above, `product` for the product's suites the registry records, and `slow`
 for the four that run over two minutes. `ctest --preset clang-cl-release` runs every suite, four at a time: each
 passes so with the counts of a run of one at a time, in a third of its time on Windows and a quarter on Linux, and
