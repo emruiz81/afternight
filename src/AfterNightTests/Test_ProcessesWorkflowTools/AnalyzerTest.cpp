@@ -909,6 +909,39 @@ TEST_F(AnalyzerTest, MeasuringRunsOnTheThreadPoolAndAStopKeepsWhatWasMeasured)
     }
 }
 
+// A run refuses another one and what reads the list it works on, so none of it is offered while one works: a press of
+// Measure Frames during an optimization did nothing, though the button was lit.
+TEST_F(AnalyzerTest, WhatARunRefusesIsNotOfferedWhileItWorks)
+{
+    const QStringList fields = writeFields();
+    AnalyzerWindow window;
+    listed(window, fields);
+    const an::ui::processes::ImageListAnalyzerProcessUiElements& ui = window.window->ui();
+    const auto expectOffered = [&ui](const QList<const QPushButton*>& offered, const char* when) {
+        for (const QPushButton* const button :
+             {ui.optimizeButton, ui.measureButton, ui.exportListButton, ui.sendToButton})
+        {
+            EXPECT_EQ(button->isEnabled(), offered.contains(button))
+                << button->objectName().toStdString() << " " << when;
+        }
+    };
+    expectOffered({ui.optimizeButton, ui.measureButton, ui.exportListButton, ui.sendToButton}, "before a run");
+
+    window.window->optimize();
+    ASSERT_TRUE(window.window->runState().running());
+    expectOffered({}, "while the optimization works");
+    ASSERT_TRUE(pumpUntil([&window]() { return window.window->isIdle() && window.window->imagesOptimized(); }));
+    expectOffered({ui.measureButton, ui.exportListButton, ui.sendToButton}, "once every file has its proxy");
+
+    window.window->ui().clearAll->click();
+    listed(window, fields);
+    window.window->measureFrames();
+    ASSERT_TRUE(window.window->runState().running());
+    expectOffered({}, "while the measurement works");
+    ASSERT_TRUE(pumpUntil([&window]() { return settled(window); }));
+    expectOffered({ui.optimizeButton, ui.exportListButton, ui.sendToButton}, "once every file is measured");
+}
+
 // Frames without stars - a planet's disk, a daytime picture of eight-bit colour, a smooth gradient - are measured
 // like any other: no error, no star figure, the sky's level and noise; the summary says that no star was found.
 TEST_F(AnalyzerTest, AFrameWithoutStarsIsMeasuredWithoutStarFigures)

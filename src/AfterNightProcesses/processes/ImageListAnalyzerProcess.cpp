@@ -796,8 +796,9 @@ void ImageListAnalyzerProcess::optimize()
     // A window shows the run in a progress window; a page shows it at its own head and opens none.
     m_impl->run = an::ui::processes::WorkflowToolRun::open(*this, QStringLiteral("Optimizing image list"),
                                                            QStringLiteral("Optimizing %1 images").arg(pending.size()));
-    setBusy(true);
+    // Busy before the controls are told: they offer what a page that is not busy takes.
     m_impl->optimizing = true;
+    setBusy(true);
     setRunState(an::ui::runningState(QStringLiteral("optimizing"), 0.0));
 
     QPointer<ImageListAnalyzerProcess> guard(this);
@@ -1611,6 +1612,7 @@ void ImageListAnalyzerProcess::setBusy(const bool busy)
         player->setEnabled(!busy);
     }
     updateListActions();
+    updateOptimizationControls();
 }
 
 bool ImageListAnalyzerProcess::busy() const
