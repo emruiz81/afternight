@@ -3530,7 +3530,9 @@ sources Test_Widgets
     unit     src/AfterNightTests/Test_Widgets/AnWindowHeadingTest.cpp
     unit     src/AfterNightTests/Test_Widgets/AnFoldingGridLayoutTest.cpp
     unit     src/AfterNightTests/Test_Widgets/AnSideBySideLayoutTest.cpp
+    unit     src/AfterNightTests/Test_Widgets/FittedTableWidgetTest.cpp
     header   src/AfterNightControls/components/AnAstrometryCard.h
+    header   src/AfterNightControls/widgets/TableWidget.h
     header   src/AfterNightControls/components/AnActionButton.h
     header   src/AfterNightControls/components/AnFloatingToolbar.h
     header   src/AfterNightControls/components/AnHistoryStrip.h

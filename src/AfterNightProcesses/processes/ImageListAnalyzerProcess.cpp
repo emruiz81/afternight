@@ -90,6 +90,15 @@ constexpr const char* kFolderContext = "__IMAGE_ANALYZER_ADD_FOLDER__";
 constexpr const char* kExportListContext = "__IMAGE_ANALYZER_EXPORT_LIST__";
 constexpr double kDefaultFramesPerSecond = 1.0;
 
+/// How the page shares its height between the image chosen and the list under it.
+constexpr int kPageImageShare = 3;
+constexpr int kPageListShare = 2;
+
+/// The least heights of the histogram and the list on the page, in pixels: the histogram's shape, and the list's header
+/// over a few frames.
+constexpr int kPageHistogramLeastHeight = 96;
+constexpr int kPageListLeastHeight = 140;
+
 /// The columns a measurement fills, after the file's facts, in their order.
 enum class MeasuredColumn : std::uint8_t
 {
@@ -1012,20 +1021,28 @@ std::unique_ptr<an::ui::ProcessPageLayout> ImageListAnalyzerProcess::makePageLay
     an::ui::AnSideBySideLayout* imageChosen = nullptr;
     if (main != nullptr && elements.imagePreviewLayout != nullptr && elements.tableLayout != nullptr)
     {
-        const int at = (std::min)(main->indexOf(elements.imagePreviewLayout), main->indexOf(elements.tableLayout));
-        main->removeItem(elements.imagePreviewLayout);
-        main->removeItem(elements.tableLayout);
+        // The list lies under the image chosen, as in the window: its columns need the page's width, which a column
+        // beside the preview does not have, and the page's own margins, which the tool's would be added to, are enough.
+        const QMargins margins = main->contentsMargins();
+        main->setContentsMargins(0, margins.top(), 0, margins.bottom());
+        main->setStretchFactor(elements.imagePreviewLayout, kPageImageShare);
+        main->setStretchFactor(elements.tableLayout, kPageListShare);
+        // What acts on the list stands in one row under it where the page holds it, the room given to the frames.
+        elements.tableLayout->removeItem(elements.horizontalLayout_3);
+        elements.tableLayout->removeItem(elements.listActionsLayout);
         // A layout taken out keeps its parent, which a layout it is added to refuses.
-        elements.imagePreviewLayout->setParent(nullptr);
-        elements.tableLayout->setParent(nullptr);
-        auto* const columns = new QHBoxLayout();
-        columns->setObjectName(QStringLiteral("analyzerPageColumns"));
-        columns->setSpacing(main->spacing());
-        columns->addLayout(elements.tableLayout, 2);
-        columns->addLayout(elements.imagePreviewLayout, 3);
-        main->insertLayout((std::max)(0, at), columns, 1);
-        // The preview and its view take a canvas view's least: beside the list, the window's would make the page wider
-        // than the centre.
+        elements.horizontalLayout_3->setParent(nullptr);
+        elements.listActionsLayout->setParent(nullptr);
+        auto* const listActs = new an::ui::AnSideBySideLayout();
+        listActs->setObjectName(QStringLiteral("analyzerPageListActs"));
+        listActs->setSpacing(main->spacing());
+        listActs->addLayout(elements.horizontalLayout_3, 1);
+        listActs->addLayout(elements.listActionsLayout);
+        elements.tableLayout->addLayout(listActs);
+        // The page holds both without scrolling in the centre of the floor display: the histogram and the list, which
+        // scrolls its frames, take less than the window's least, and the preview and its view a canvas view's.
+        elements.histogramWidget->setMinimumHeight(kPageHistogramLeastHeight);
+        elements.tableWidget->setMinimumHeight(kPageListLeastHeight);
         for (QWidget* const preview : {elements.imagePreviewWidget, static_cast<QWidget*>(m_impl->preview)})
         {
             if (preview != nullptr)

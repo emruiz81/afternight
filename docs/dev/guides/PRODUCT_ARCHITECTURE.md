@@ -2856,9 +2856,13 @@ chosen, whose acts stand under its preview once the full page's side margins hav
 down there and never sideways. The Star Profiler's summary halves its columns where a figure would be cut short
 (`AnReadoutGrid::setFolds`). At 1920 x 1080 and
 1536 x 864 nothing scrolls but a task's body - Home may scroll down at 1536 x 864, at the maintainer's word - and a
-full page fits the centre: Image Integration Lite and Image List Analyzer read across two columns on their pages
-(Lite's dataset over its frames beside its setup over its settings; the Analyzer's images beside the image chosen),
-and are the one column they were in a window of their own.
+full page fits the centre: Image Integration Lite reads across two columns on its page, its dataset over its frames
+beside its setup over its settings, and is the one column it was in a window of its own. Image List Analyzer shows the
+image chosen over its list, as its window does: the list never scrolls sideways, and its fifteen columns, the six that
+Measure Frames fills among them, need the page's whole width - beside the preview the last five lay past its edge and
+the file's name had three letters. Its columns share that width (`TableWidget::fitColumnsToWidth`): each has what its
+contents need, the file's name what they leave, and where that is too little to tell one name from another, as at
+1280 px, the date gives the name its own, cut at its end.
 
 The window composes Controls' coordinators - the file manager, the image operations, the mask overlay, the dialogs, the
 theme manager, the lifecycle coordinator that asks before it closes and keeps the window's place - each handed what it

@@ -980,7 +980,11 @@ void WorkflowFileList::rebuildTable()
     }
     if (m_options.fitColumnsToWidth)
     {
-        m_widgets.table->fitColumnsToWidth(0);
+        // The date gives way for the file's name: its day and hour are read first, and the list is in its order.
+        const auto date = std::find_if(m_options.columns.begin(), m_options.columns.end(),
+                                       [](const auto& column) { return column.column == WorkflowFileColumn::Date; });
+        m_widgets.table->fitColumnsToWidth(
+            0, date == m_options.columns.end() ? -1 : static_cast<int>(date - m_options.columns.begin()));
     }
     else
     {

@@ -393,7 +393,8 @@ controls:
     default: ""
     effect: >-
       Shows the time the header gives for the file's creation, else the start of its exposure, else the file's
-      modification time, as `yyyy-MM-dd hh:mm:ss.zzz`.
+      modification time, as `yyyy-MM-dd hh:mm:ss.zzz`, cut at its end where the table is too narrow for it and the
+      file's name.
     range: >-
       Times are given in UTC. A creation time read from a `DATE-LOC` card, the local time of the capture computer, is
       shown as it is written.
