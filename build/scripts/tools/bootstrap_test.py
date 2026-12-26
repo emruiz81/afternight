@@ -349,16 +349,23 @@ class ToolTests(BootstrapCase):
 
     def test_a_cmake_below_the_minimum_is_reported(self):
         host = complete_windows_host(self.root)
-        host.outputs['cmake'] = 'cmake version 4.2.3\n'
+        host.outputs['cmake'] = 'cmake version 4.1.6\n'
         code, output = self.dry_run(host, '--tools')
         self.assertEqual(code, 0, output)
         problems = self.findings(host)[0]
         self.assertEqual(len(problems), 1, problems)
-        self.assertIn('CMake 4.2.3', problems[0])
-        self.assertIn('older than 4.3, the minimum the presets declare', problems[0])
+        self.assertIn('CMake 4.1.6', problems[0])
+        self.assertIn('older than 4.2, the minimum the presets declare', problems[0])
         stream = io.StringIO()
         self.assertEqual(bootstrap.main(['--tools'], host=host, repo_root=self.root, stream=stream), 1)
-        self.assertIn('older than 4.3', stream.getvalue())
+        self.assertIn('older than 4.2', stream.getvalue())
+
+    def test_the_cmake_ubuntu_26_04_packages_is_accepted(self):
+        host = complete_linux_host(self.root)
+        host.outputs['cmake'] = 'cmake version 4.2.3\n'
+        problems, notes = self.findings(host)
+        self.assertEqual(problems, [])
+        self.assertIn('CMake 4.2.3', notes)
 
     def test_a_formatter_of_another_major_and_an_old_inno_setup_are_reported(self):
         host = complete_windows_host(self.root, inno=('ISCC.exe', '6.5.4'))
@@ -407,7 +414,7 @@ class RepositoryVersionsTests(unittest.TestCase):
         presets = json.loads((REPO_ROOT / 'CMakePresets.json').read_text(encoding='utf-8'))['cmakeMinimumRequired']
         self.assertEqual('%d.%d' % (presets['major'], presets['minor']), minimum)
         self.assertRegex((REPO_ROOT / 'CMakeLists.txt').read_text(encoding='utf-8'),
-                         r'cmake_minimum_required\(VERSION %s\)' % re.escape(minimum))
+                         r'cmake_minimum_required\(VERSION %s(\.\.\.[0-9.]+)?\)' % re.escape(minimum))
 
 
 if __name__ == '__main__':
