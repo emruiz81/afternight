@@ -221,7 +221,8 @@ A sweep leaves suites out with CTest's own `-E <regex>`.
 - **The checks and the tools' tests are CTest tests.** `cmake/AfterNightChecks.cmake` registers every check of
   [LOCAL_VALIDATION.md](../LOCAL_VALIDATION.md)'s common list that answers in seconds, labelled `checks`, with the
   list's arguments and this tree's runnable directory where the list names one, and every `*_test.py` under
-  `build/scripts/tools`, labelled `tools`; `build\scripts\vsenv.cmd ctest --preset clang-cl-release-checks` and
+  `build/scripts/tools`, labelled `tools` - one that imports NumPy under the bundled interpreter where the one on the
+  path has none; `build\scripts\vsenv.cmd ctest --preset clang-cl-release-checks` and
   `ctest --preset clang-cl-release-tools` run them, and the test preset of every suite runs neither.
 - **One formatter, as continuous integration checks.** `python build/scripts/tools/format_changed.py [--apply] [<base>]`
   checks, or with `--apply` formats, every C and C++ file under `src/` the working tree adds, copies, modifies or renames
