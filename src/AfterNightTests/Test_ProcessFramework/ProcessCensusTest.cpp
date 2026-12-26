@@ -1010,7 +1010,7 @@ struct UnnamedControl
     /// The descriptor the control belongs to, or "*" for every window.
     const char* descriptor;
 
-    /// The control's object name, or "*" for every control of the window.
+    /// The control's object name, its accessible name where it has none, or "*" for every control of the window.
     const char* object;
 
     /// Why the step need not name it.
@@ -1024,6 +1024,10 @@ constexpr UnnamedControl kUnnamedControls[] = {
     {"*", "previewDisplaySelector", "chooses what the preview shows"},
     {"*", "previewDisplayMode", "chooses what the preview shows"},
     {"*", "applyPreviewStf", "stretches the preview alone"},
+    // The preview's own toolbar holds both where it has the room, and hides them behind its extension where a font
+    // leaves it none.
+    {"*", "Display Mode", "chooses how the preview's view is displayed"},
+    {"*", "View Channel", "chooses the channel the preview's view displays"},
     {"*", "targetImageSelector", "chooses the image the step is recorded in, not what the run does to it"},
     {"*", "showHistogram", "shows or hides the window's histogram"},
     {"*", "showHistogramAreas", "draws the histogram as areas"},
@@ -1289,7 +1293,7 @@ TEST(ProcessCensus, EveryControlOfARunChangesItsHistoryStep)
                 {
                     continue;
                 }
-                const QString object = widget->objectName();
+                const QString object = widget->objectName().isEmpty() ? widget->accessibleName() : widget->objectName();
                 if (unnamedByReason(descriptor.id, object))
                 {
                     continue;
