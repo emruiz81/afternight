@@ -2717,6 +2717,7 @@ sources Test_ShellObservatory
     unit     src/AfterNightTests/Test_ShellObservatory/TaskHelpTest.cpp
     header   src/AfterNightControls/controls/settings/SettingsSearchTable.h
     header   src/AfterNightProcesses/processes/ImageSizeLimits.h
+    header   src/AfterNightProcesses/processes/ImageSizeSpinBox.h
     header   src/AfterNightShellCore/commands/CommandProviders.h
     header   src/AfterNightShellCore/services/ExtensionService.h
     header   src/AfterNightShellCore/services/RecentProcessesModel.h
@@ -4694,6 +4695,7 @@ sources Test_ProcessesGeometry
     header   src/AfterNightProcesses/processes/FixedDialogUiSizing.h
     header   src/AfterNightProcesses/processes/GeometryProcessSupport.h
     header   src/AfterNightProcesses/processes/ImageSizeLimits.h
+    header   src/AfterNightProcesses/processes/ImageSizeSpinBox.h
     header   src/AfterNightProcesses/processes/IntegerResampleProcess.h
     header   src/AfterNightProcesses/processes/IntegerResampleProcessUiBuilder.h
     header   src/AfterNightProcesses/processes/MergeCFAProcess.h
@@ -4965,6 +4967,7 @@ sources Test_ProcessesPixelMath
     header   src/AfterNightProcesses/processes/ChannelActions.h
     header   src/AfterNightProcesses/processes/GeometryProcessSupport.h
     header   src/AfterNightProcesses/processes/ImageSizeLimits.h
+    header   src/AfterNightProcesses/processes/ImageSizeSpinBox.h
     header   src/AfterNightProcesses/processes/NonInteractiveProcesses.h
     header   src/AfterNightProcesses/processes/PixelMathProcess.h
     header   src/AfterNightProcesses/processes/PixelMathProcessSupport.h
@@ -6614,6 +6617,7 @@ sources Test_ProcessFramework
     header   src/AfterNightProcesses/processes/ImageRegistrationProcessUiBuilder.h
     header   src/AfterNightControls/components/AnVerticalScrollArea.h
     header   src/AfterNightProcesses/processes/ImageSizeLimits.h
+    header   src/AfterNightProcesses/processes/ImageSizeSpinBox.h
     header   src/AfterNightProcesses/processes/ImageStackingProcess.h
     header   src/AfterNightProcesses/processes/ImageStackingProcessUiBuilder.h
     header   src/AfterNightProcesses/processes/IntegerResampleProcessUiBuilder.h

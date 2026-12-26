@@ -22,6 +22,7 @@
 #include <QtWidgets/QWidget>
 
 #include "processes/ImageSizeLimits.h"
+#include "processes/ImageSizeSpinBox.h"
 #include "theme/AnDesignTokens.h"
 
 namespace an::ui::processes
@@ -91,7 +92,7 @@ public:
         label->setObjectName("label");
         gridLayout->addWidget(label, 1, 0);
 
-        originalWidth = new QSpinBox(ResizeProcess);
+        originalWidth = new ImageSizeSpinBox(ResizeProcess);
         originalWidth->setObjectName("originalWidth");
         originalWidth->setReadOnly(true);
         originalWidth->setMinimum(1);
@@ -99,7 +100,7 @@ public:
         originalWidth->setMinimumWidth(80);
         gridLayout->addWidget(originalWidth, 1, 1);
 
-        targetWidth = new QSpinBox(ResizeProcess);
+        targetWidth = new ImageSizeSpinBox(ResizeProcess);
         targetWidth->setObjectName("targetWidth");
         targetWidth->setMinimum(1);
         targetWidth->setMaximum(kMaximumImageSide);
@@ -119,7 +120,7 @@ public:
         label_2->setObjectName("label_2");
         gridLayout->addWidget(label_2, 2, 0);
 
-        originalHeight = new QSpinBox(ResizeProcess);
+        originalHeight = new ImageSizeSpinBox(ResizeProcess);
         originalHeight->setObjectName("originalHeight");
         originalHeight->setReadOnly(true);
         originalHeight->setMinimum(1);
@@ -127,7 +128,7 @@ public:
         originalHeight->setMinimumWidth(80);
         gridLayout->addWidget(originalHeight, 2, 1);
 
-        targetHeight = new QSpinBox(ResizeProcess);
+        targetHeight = new ImageSizeSpinBox(ResizeProcess);
         targetHeight->setObjectName("targetHeight");
         targetHeight->setMinimum(1);
         targetHeight->setMaximum(kMaximumImageSide);

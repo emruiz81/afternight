@@ -1535,7 +1535,9 @@ crop keeps a mosaic's filters under its samples through its
 phase; a resize, rotation or integer resample of a mosaic reads it as grey only when the person says so. Every size
 field - the resamplers' sizes, the crop's and the rotation's area, a new Pixel Math image's width and height - stops
 at one limit, `kMaximumImageSide` (`processes/ImageSizeLimits.h`), the largest a spin box holds: a lower one once
-cut a readout of a wider image, and the step it records, at 100,000. The engine refuses a size it cannot make.
+cut a readout of a wider image, and the step it records, at 100,000. The engine refuses a size it cannot make. Such a
+field (`processes/ImageSizeSpinBox.h`) asks for the room of six digits, or of the size it shows where that is wider,
+and not of its limit's ten, which three in a row do not have in a narrow column.
 `CfaProcessSupport.h`: `splitMosaicPlanes`, `joinMosaicPlanes`, `extractHydrogenAlpha`, `extractGreen` and
 `extractHydrogenAlphaAndOxygenIII`, each refusing a tabulated arrangement by name, and `debayerImage` over the view's
 demosaic; Debayer offers the methods the engine implements and reads "From metadata" as the filter array the image

@@ -21,6 +21,7 @@
 #include <QtWidgets/QWidget>
 
 #include "processes/ImageSizeLimits.h"
+#include "processes/ImageSizeSpinBox.h"
 #include "theme/AnDesignTokens.h"
 
 namespace an::ui::processes
@@ -136,7 +137,7 @@ public:
         label->setObjectName("label");
         sizeLayout->addWidget(label, 1, 0);
 
-        originalWidth = new QSpinBox(groupBox);
+        originalWidth = new ImageSizeSpinBox(groupBox);
         originalWidth->setObjectName("originalWidth");
         originalWidth->setReadOnly(true);
         originalWidth->setMinimum(1);
@@ -144,7 +145,7 @@ public:
         originalWidth->setMinimumWidth(80);
         sizeLayout->addWidget(originalWidth, 1, 1);
 
-        targetWidth = new QSpinBox(groupBox);
+        targetWidth = new ImageSizeSpinBox(groupBox);
         targetWidth->setObjectName("targetWidth");
         targetWidth->setReadOnly(true);
         targetWidth->setMinimum(1);
@@ -156,7 +157,7 @@ public:
         label_2->setObjectName("label_2");
         sizeLayout->addWidget(label_2, 2, 0);
 
-        originalHeight = new QSpinBox(groupBox);
+        originalHeight = new ImageSizeSpinBox(groupBox);
         originalHeight->setObjectName("originalHeight");
         originalHeight->setReadOnly(true);
         originalHeight->setMinimum(1);
@@ -164,7 +165,7 @@ public:
         originalHeight->setMinimumWidth(80);
         sizeLayout->addWidget(originalHeight, 2, 1);
 
-        targetHeight = new QSpinBox(groupBox);
+        targetHeight = new ImageSizeSpinBox(groupBox);
         targetHeight->setObjectName("targetHeight");
         targetHeight->setReadOnly(true);
         targetHeight->setMinimum(1);

@@ -306,7 +306,8 @@ TEST(SplitCFAProgrammaticUiTest, ConstructorDefaultsMatchContract)
 }
 
 // Every size field of a process - the resamplers' sizes, the crop's and the rotation's area and a new Pixel Math
-// image's width and height - stops at the one largest image side.
+// image's width and height - stops at the one largest image side, and asks for the room of a six-digit size: the room
+// of the largest, ten digits, is more than Resize's row of three fields has in a 320 px column.
 TEST(ImageSizeLimitTest, EverySizeFieldStopsAtTheOneLargestSide)
 {
     std::vector<std::pair<const char*, const QSpinBox*>> fields;
@@ -344,11 +345,33 @@ TEST(ImageSizeLimitTest, EverySizeFieldStopsAtTheOneLargestSide)
     const auto pixelMath = an::ui::processes::buildPixelMathProcessUi(&pixelMathHost);
     fields.insert(fields.end(),
                   {{"Pixel Math width", pixelMath.widthValue}, {"Pixel Math height", pixelMath.heightValue}});
+    QSpinBox sixDigits;
+    sixDigits.setRange(1, 999999);
     for (const auto& [name, field] : fields)
     {
         ASSERT_NE(field, nullptr) << name;
         EXPECT_EQ(field->maximum(), an::ui::processes::kMaximumImageSide) << name;
+        EXPECT_EQ(field->minimumSizeHint().width(), sixDigits.minimumSizeHint().width()) << name;
     }
+}
+
+// A size field that shows a size of more than six digits asks for the room of the size it shows, and gives it back.
+TEST(ImageSizeLimitTest, ASizeFieldAsksForTheRoomOfAWiderSizeWhileItShowsIt)
+{
+    QSpinBox widest;
+    widest.setRange(1, an::ui::processes::kMaximumImageSide);
+    QWidget host;
+    const auto resize = an::ui::processes::buildResizeProcessUi(&host);
+    QSpinBox* const field = resize.targetWidth;
+    ASSERT_NE(field, nullptr);
+    const QSize usual = field->minimumSizeHint();
+
+    field->setValue(an::ui::processes::kMaximumImageSide);
+    EXPECT_EQ(field->minimumSizeHint(), widest.minimumSizeHint());
+    EXPECT_EQ(field->sizeHint(), widest.sizeHint());
+
+    field->setValue(5544);
+    EXPECT_EQ(field->minimumSizeHint(), usual);
 }
 
 } // anonymous namespace

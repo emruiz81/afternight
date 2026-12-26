@@ -25,6 +25,7 @@
 #include <QtWidgets/QWidget>
 
 #include "processes/ImageSizeLimits.h"
+#include "processes/ImageSizeSpinBox.h"
 #include "theme/AnDesignTokens.h"
 
 namespace an::ui::processes
@@ -132,7 +133,7 @@ public:
         label_3->setObjectName("label_3");
         cropLayout->addWidget(label_3, 0, 0);
 
-        targetPosX = new QSpinBox(groupBox);
+        targetPosX = new ImageSizeSpinBox(groupBox);
         targetPosX->setObjectName("targetPosX");
         targetPosX->setMaximum(kMaximumImageSide);
         cropLayout->addWidget(targetPosX, 0, 1);
@@ -141,7 +142,7 @@ public:
         label_5->setObjectName("label_5");
         cropLayout->addWidget(label_5, 0, 2);
 
-        targetWidth = new QSpinBox(groupBox);
+        targetWidth = new ImageSizeSpinBox(groupBox);
         targetWidth->setObjectName("targetWidth");
         targetWidth->setMaximum(kMaximumImageSide);
         cropLayout->addWidget(targetWidth, 0, 3);
@@ -150,7 +151,7 @@ public:
         label_4->setObjectName("label_4");
         cropLayout->addWidget(label_4, 1, 0);
 
-        targetPosY = new QSpinBox(groupBox);
+        targetPosY = new ImageSizeSpinBox(groupBox);
         targetPosY->setObjectName("targetPosY");
         targetPosY->setMaximum(kMaximumImageSide);
         cropLayout->addWidget(targetPosY, 1, 1);
@@ -159,7 +160,7 @@ public:
         label_2->setObjectName("label_2");
         cropLayout->addWidget(label_2, 1, 2);
 
-        targetHeight = new QSpinBox(groupBox);
+        targetHeight = new ImageSizeSpinBox(groupBox);
         targetHeight->setObjectName("targetHeight");
         targetHeight->setMaximum(kMaximumImageSide);
         cropLayout->addWidget(targetHeight, 1, 3);

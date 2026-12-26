@@ -26,6 +26,7 @@
 #include "controls/RTPreviewUiCommon.h"
 #include "controls/ProcessTabStyling.h"
 #include "processes/ImageSizeLimits.h"
+#include "processes/ImageSizeSpinBox.h"
 #include "theme/AnDesignTokens.h"
 #include "widgets/TableWidget.h"
 
@@ -451,7 +452,7 @@ public:
         label_4->setObjectName("label_4");
         label_4->setMinimumSize(QSize(72, 0));
         horizontalLayout_10->addWidget(label_4);
-        widthValue = new QSpinBox(groupBox);
+        widthValue = new ImageSizeSpinBox(groupBox);
         widthValue->setObjectName("widthValue");
         widthValue->setMinimumSize(QSize(70, 0));
         widthValue->setMinimum(0);
@@ -461,7 +462,7 @@ public:
         label_5 = new QLabel(groupBox);
         label_5->setObjectName("label_5");
         horizontalLayout_10->addWidget(label_5);
-        heightValue = new QSpinBox(groupBox);
+        heightValue = new ImageSizeSpinBox(groupBox);
         heightValue->setObjectName("heightValue");
         heightValue->setMinimumSize(QSize(70, 0));
         heightValue->setMinimum(0);
