@@ -9,8 +9,12 @@ summary: >-
 AfterNight 1.1 had a dashboard, images docked with toolbars of their own, and a window for each process. This version
 has one main window: a [rail](../reference/glossary.md#rail) of places down its left, a top bar, a centre that shows
 one place or one [task](../reference/glossary.md#task) at a time, a [readout](../reference/glossary.md#readout) beside
-the images and a status line along the bottom. Every command, process and setting of 1.1 is still there, under its
-name and in its menu, and every key of 1.1 does what it did.
+the images and a status line along the bottom.
+
+The commands, processes and settings of 1.1 are still there, in the menus you know, except for nine processes whose
+work another one does now, and one [sequence](../reference/glossary.md#sequence) command.
+[Processes Retired In 2.0](../reference/retired-processes.md) lists them and says what to use instead. Every key of
+1.1 does what it did.
 
 The tables below follow the parts of the 1.1 window in the order you met them. Each row says what the part was, where
 it is now, and the page that describes it. [The Main Window](../interface/overview.md) names every part of the new
@@ -23,6 +27,14 @@ AfterNight starts in the new main window. Your theme and contrast are kept as yo
 tint are kept too, and the Interface page of [Settings](../interface/settings-dialog.md) shows them as the colour
 preset they make, or as **Custom**. The density, which 1.1 did not have, starts at **Compact**.
 [Appearance](../interface/appearance.md) describes these choices.
+
+Two things of 1.1 are not kept:
+
+- **Some favourites and recent processes.** One that names a retired process leaves its list without a message. So does
+  one that names **Star Profiler v2**, **Range Selection**, **Binarize** or **CFA Integer Resample**. Those four are
+  still there, the first as **Star Profiler**: mark them as favourites again.
+- **Saved star profiles.** An `.anspv1` or `.anspv2` file is refused. Detect the stars again with
+  [Star Profiler](../processes/star-operations/star-profiler.md) and save them as an `.anstars` file.
 
 ## The main window
 
@@ -65,6 +77,8 @@ preset they make, or as **Custom**. The density, which 1.1 did not have, starts 
 | Several process windows, each on its image | Several tasks, each with its item in the rail | [The Rail and Its Places](../interface/rail-and-places.md) |
 | A view locked while a run writes it | The view names the task that writes it, with **Show** to go to the task | [Tasks](../interface/tasks.md) |
 | The Process menu, Favorite Processes and Recent Processes | The same menus, and the command palette, which lists the favourites first | [Command Palette](../interface/command-palette.md) |
+| A process that is no longer in the menus | The process that does its work now. The command palette finds it by the retired name. | [Processes Retired In 2.0](../reference/retired-processes.md) |
+| Star Profiler v1 and Star Profiler v2 | One Star Profiler, in the same menu | [Star Profiler](../processes/star-operations/star-profiler.md) |
 | An extension's process with a window of its own | A task too: one that describes its settings shows them in a column, and one that brings its own window keeps it, with an item in the rail | [Tasks Reference](../interface/tasks-reference.md) |
 
 ## Image Integration
