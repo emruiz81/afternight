@@ -167,36 +167,41 @@ class StorageRootTests(LauncherCase):
 
 class ScratchDirectoryTests(unittest.TestCase):
     """Where the suites' scratch goes: a suite may write gigabytes, which a temporary directory that is memory either
-    refuses - a distribution bounds what one user may hold in it - or takes from the memory the suites run in."""
+    refuses - a distribution bounds what one user may hold in it - or takes from the memory the suites run in.
 
-    STORAGE = [('/', 'ext4'), ('/tmp', 'ext4')]
-    MEMORY = [('/', 'ext4'), ('/tmp', 'tmpfs')]
+    Both directories are real ones, whole, so that a mount names them on Windows too, where /tmp is a folder of the
+    current drive and no mount would hold it."""
 
     def setUp(self):
-        self.storage = tempfile.mkdtemp(prefix='an-scratch-')
-        self.addCleanup(shutil.rmtree, self.storage, True)
+        self.temporary, self.storage = (os.path.realpath(tempfile.mkdtemp(prefix=prefix))
+                                        for prefix in ('an-temporary-', 'an-scratch-'))
+        for directory in (self.temporary, self.storage):
+            self.addCleanup(shutil.rmtree, directory, True)
+        self.on_storage = [('/', 'ext4'), (self.temporary, 'ext4'), (self.storage, 'ext4')]
+        self.in_memory = [('/', 'ext4'), (self.temporary, 'tmpfs'), (self.storage, 'ext4')]
 
     def directory(self, mounts, environ=None, system='linux', storage=None):
-        return run_suite.scratch_directory(environ or {}, system=system, temporary='/tmp', mounts=mounts,
+        return run_suite.scratch_directory(environ or {}, system=system, temporary=self.temporary, mounts=mounts,
                                            storage=storage or self.storage)
 
     def test_a_temporary_directory_on_storage_is_the_scratch(self):
-        self.assertEqual(self.directory(self.STORAGE), '/tmp')
+        self.assertEqual(self.directory(self.on_storage), self.temporary)
 
     def test_a_temporary_directory_that_is_memory_gives_way_to_storage(self):
-        self.assertEqual(self.directory(self.MEMORY + [(self.storage, 'ext4')]), self.storage)
+        self.assertEqual(self.directory(self.in_memory), self.storage)
 
     def test_a_directory_the_person_names_is_kept_whatever_it_is(self):
         for name in ('TMPDIR', 'TEMP', 'TMP'):
-            self.assertEqual(self.directory(self.MEMORY + [(self.storage, 'ext4')], {name: '/tmp'}), '/tmp', name)
+            self.assertEqual(self.directory(self.in_memory, {name: self.temporary}), self.temporary, name)
 
     def test_storage_that_is_missing_or_is_memory_too_is_not_taken(self):
-        self.assertEqual(self.directory(self.MEMORY, storage='/no/such/directory'), '/tmp')
-        self.assertEqual(self.directory(self.MEMORY + [(self.storage, 'tmpfs')]), '/tmp')
+        self.assertEqual(self.directory(self.in_memory, storage='/no/such/directory'), self.temporary)
+        both = [('/', 'ext4'), (self.temporary, 'tmpfs'), (self.storage, 'tmpfs')]
+        self.assertEqual(self.directory(both), self.temporary)
 
     def test_mounts_that_cannot_be_read_and_windows_keep_the_temporary_directory(self):
-        self.assertEqual(self.directory([]), '/tmp')
-        self.assertEqual(self.directory(self.MEMORY + [(self.storage, 'ext4')], system='windows'), '/tmp')
+        self.assertEqual(self.directory([]), self.temporary)
+        self.assertEqual(self.directory(self.in_memory, system='windows'), self.temporary)
 
 
 @unittest.skipIf(sys.platform == 'win32', 'on Windows the suite makes its temporary directory itself, short of MAX_PATH')

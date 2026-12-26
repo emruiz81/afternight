@@ -73,12 +73,13 @@ TEST(FittedTableWidget, TheYieldingColumnGivesItsWidthWhereTheStretchingOneCanno
     EXPECT_EQ(table.columnWidth(kFigure), figure);
     EXPECT_EQ(table.horizontalHeader()->sectionResizeMode(kDate), QHeaderView::ResizeToContents);
 
-    // Less than the date can give: it keeps its least, the name what is left, and nothing runs past the edge.
-    ASSERT_NO_FATAL_FAILURE(fitted.share(date + figure));
-    const int least = table.columnWidth(kDate);
-    EXPECT_LT(least, date - 20);
-    EXPECT_EQ(least, table.horizontalHeader()->sectionSizeHint(kDate)) << "its label reads whole";
-    EXPECT_EQ(table.columnWidth(kName), date - least);
+    // Less than the date can give, whatever the font: it keeps its least, its label's width, the name what is left, and
+    // nothing runs past the edge.
+    const int least = table.horizontalHeader()->sectionSizeHint(kDate);
+    ASSERT_LT(least, date - 20);
+    ASSERT_NO_FATAL_FAILURE(fitted.share(readable + least + figure - 20));
+    EXPECT_EQ(table.columnWidth(kDate), least) << "its label reads whole";
+    EXPECT_EQ(table.columnWidth(kName), readable - 20);
     EXPECT_LE(table.horizontalHeader()->length(), table.viewport()->width());
 
     // Wide again, it has its width back.
