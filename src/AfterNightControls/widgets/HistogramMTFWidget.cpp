@@ -268,7 +268,7 @@ void HistogramMTFWidget::mouseMoveEvent(QMouseEvent* ev)
                     m_HighlightsValue = m_ShadowsValue;
 
                 if (m_Listener)
-                    m_Listener->onHightlightsChanged(m_HighlightsValue);
+                    m_Listener->onHighlightsChanged(m_HighlightsValue);
             }
 
             setCursor(Qt::CursorShape::ClosedHandCursor);

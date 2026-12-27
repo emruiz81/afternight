@@ -56,21 +56,6 @@ struct PageTarget
     ViewHandle view;
 };
 
-/// The asset of a fixture scene.
-[[nodiscard]] std::optional<an::consumer::ImageAsset> sceneAsset(const an::consumer::EngineSession& session,
-                                                                 std::string_view scene)
-{
-    const fixtures::FixtureImage* image = fixtures::fixtureNamed(scene);
-    const std::optional<fixtures::FixtureSamples> samples = sceneSamples(scene);
-    if (image == nullptr || !samples.has_value())
-    {
-        return std::nullopt;
-    }
-    an::Result<an::consumer::ImageAsset> asset = an::tests::fixtures::engine::makeImageAsset(session, *image, *samples);
-    EXPECT_TRUE(asset.hasValue()) << asset.status().message();
-    return asset.hasValue() ? std::optional<an::consumer::ImageAsset>(std::move(*asset)) : std::nullopt;
-}
-
 /// A view a process of the family opens on, owned by the case: its scene, or a sequence of three of its frames for
 /// Extract Sequence.
 [[nodiscard]] PageTarget openPageTarget(ProcessTestContext& context, const GeometryProcess& process,

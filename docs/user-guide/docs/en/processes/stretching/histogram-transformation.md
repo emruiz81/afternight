@@ -23,7 +23,7 @@ glance:
   state: >-
     A calibrated linear master, mono or RGB, after gradient removal, color calibration and every measurement,
     deconvolution or noise reduction that needs linear data.
-derived: false
+derived: true
 ---
 # Histogram Transformation
 
@@ -142,8 +142,8 @@ controls:
     default: ""
     effect: Returns the three values to their defaults and stretches every channel with one curve derived from the image's statistics.
     range: The curve puts the black point 2.8 deviations below the median and the background at 0.25. Neither number can be changed.
-    enabled: With **Preview** on, for a grayscale or an RGB image.
-    tradeoff: The curve it derives is shown nowhere. The three boxes keep their defaults, and the history records those.
+    enabled: "For a grayscale or an RGB image, with **Preview** on or off: off, it sets the curve Apply writes, and the preview shows it once ticked again."
+    tradeoff: "The three boxes keep their defaults, and the curve it derives is shown in no box. The history step and the image's lineage record it after Apply, as `Auto stretch (linked), every channel: Shadows: <s>, Midtones: <m>, Highlights: <h>`."
     scope: The preview and Apply. A **Preview area** shows the curve of the whole image, so it shows what Apply writes there. On a sequence, each frame gets the curve of its own statistics.
     persistence: Until you change a value or **Channel**, press **Reset**, or Apply succeeds.
   - name: Auto-stretch channels independently
@@ -151,8 +151,8 @@ controls:
     default: ""
     effect: Returns the three values to their defaults and stretches each channel with a curve derived from its own statistics.
     range: The same two numbers as the linked button.
-    enabled: With **Preview** on, for an RGB image.
-    tradeoff: It brings the channels' backgrounds together, which changes the ratios between the colors.
+    enabled: For an RGB image, with **Preview** on or off.
+    tradeoff: "It brings the channels' backgrounds together, which changes the ratios between the colors. The history step and the image's lineage record each channel's curve after Apply, as `Auto stretch (unlinked), Red: Shadows: <s>, Midtones: <m>, Highlights: <h>; Green: ...; Blue: ...`."
     scope: The preview and Apply, with the mask blended afterwards. On a sequence, each frame gets the curves of its own statistics.
     persistence: Until you change a value or **Channel**, press **Reset**, or Apply succeeds.
   - name: Shadows
@@ -208,7 +208,7 @@ controls:
   - name: Preview
     kind: check
     default: "On"
-    effect: Shows the stretched image in the canvas, with the mask blended in. Off removes it and disables both Auto-stretch buttons. The histograms keep working.
+    effect: Shows the stretched image in the canvas, with the mask blended in. Off removes it. The histograms and both Auto-stretch buttons keep working.
     enabled: It stands in the column's toggles row.
     tradeoff: Each change stretches the whole image again. On a large image, turn it off while you adjust and on again for the last check.
     scope: The task only.
@@ -226,7 +226,7 @@ controls:
     effect: Stretches the image, or every frame of the sequence, with the three values or the Auto-stretch in force, and then returns the controls to their defaults.
     enabled: When a value is off its default or an Auto-stretch is in force. It is disabled when the task opens.
     scope: The whole image or sequence, on the channels **Channel** selects, with the mask blended afterwards.
-    persistence: The image and its history keep the result. The history records **Channel** and the three values, and not the toolbar's choices, the mask, the **Clipped** counts or the curve of an Auto-stretch.
+    persistence: "The image and its history keep the result. The history records **Channel** and the three values, as `Channel: RGB, Shadows: 0.020000, Midtones: 0.020000, Highlights: 1.000000`, or the Auto-stretch with the curve it derived from the image; on a sequence, whose frames each derive their own, it reads `Auto stretch (linked), derived from each frame`. It does not record the toolbar's choices, the mask or the **Clipped** counts."
     note: Closing the task instead discards the values. Nothing of the task is saved between sessions.
 ```
 
@@ -338,10 +338,6 @@ values. A red sample of 0.10 becomes black, one of 0.90 white, and one of 0.42 l
     The stretch replaces the image and records it as nonlinear. Finish color calibration and every other linear
     step first, and use the image's history to return to the linear master.
 
-!!! warning "An Auto-stretch leaves no numbers"
-    The curve an Auto-stretch button derives is written nowhere: not in the boxes, not in the history. Note which
-    button you pressed, or type your own values when you must be able to repeat the stretch.
-
 The preview is stretched but the three boxes still show their defaults
 :   **Cause.** An Auto-stretch is in force, and its curve is not copied into the boxes.
 :   **Fix.** Check the preview and Apply, or type your own values to see the numbers you apply.
@@ -395,3 +391,9 @@ The preview is slow
   [1.0 specification](https://pixinsight.com/doc/docs/XISF-1.0-spec/XISF-1.0-spec.html) describes display functions and the midtones transfer function this explanation uses.
 - A [PixInsight forum explanation of the midtones transfer function](https://pixinsight.com/forum/index.php?threads/after-doing-luminance-levels-transform-the-image-is-monochrome.741/)
   describes the two end points, the control point at 0.5 and the straight line at a midtones balance of 0.5.
+- The automatic stretch of **Auto-stretch linked channels** and **Auto-stretch channels independently** - each
+  channel's median and median absolute deviation, a deviation of zero taken as 0.001, and the shadows and midtones
+  they give - is derived from the automatic stretch of [Siril](https://gitlab.com/free-astro/siril/-/blob/72503e4be1b1cc355272fc61da2f1cb603d0c47d/src/filters/mtf.c),
+  by Francois Meyer and team free-astro, Copyright (C) 2005-2011 Francois Meyer and Copyright (C) 2012-2024 team
+  free-astro, under the GNU General Public License, version 3 or later, and is distributed under that licence.
+  **About > About AfterNight** credits it.

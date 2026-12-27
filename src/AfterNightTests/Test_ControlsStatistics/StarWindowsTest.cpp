@@ -343,6 +343,7 @@ TEST(StarMaskShapeTextTest, EveryShapeEntryNamesItsShape)
     EXPECT_EQ(an::ui::starMaskShapeFromText(QStringLiteral("Linear")), an::StarMaskShape::Linear);
     EXPECT_EQ(an::ui::starMaskShapeFromText(QStringLiteral("Truncated Linear")), an::StarMaskShape::TruncatedLinear);
     EXPECT_EQ(an::ui::starMaskShapeFromText(QStringLiteral("Cubic")), an::StarMaskShape::Cubic);
-    EXPECT_EQ(an::ui::starMaskShapeFromText(QStringLiteral("Quadratic")), an::StarMaskShape::Quadratic);
+    // The fourth-power falloff is named for the power it is.
+    EXPECT_EQ(an::ui::starMaskShapeFromText(QStringLiteral("Quartic")), an::StarMaskShape::Quadratic);
     EXPECT_EQ(an::ui::starMaskShapeFromText(QStringLiteral("Other")), an::StarMaskShape::TruncatedBell);
 }

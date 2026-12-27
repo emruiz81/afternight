@@ -52,7 +52,7 @@ public:
     virtual void setCurrentStarList(const an::ui::StarListPtr& starList, bool fullUpdate = false) {}
 
     virtual ImageViewControl* getViewControl() = 0;
-    virtual bool isForProfiledStarmaskRecombination()
+    virtual bool isForStarmaskRecombination()
     {
         return false;
     }

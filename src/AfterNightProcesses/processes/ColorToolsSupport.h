@@ -1,6 +1,3 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
-// SPDX-FileCopyrightText: 2026 Ezequiel Ruiz
-
 /// @file
 /// What the colour calibration tools share: Background Neutralization, Color Calibration, Linear Match and SCNR. Each
 /// is a measurement of a reference image - or none - and one engine operation over the image a run changes, in
@@ -26,6 +23,24 @@
 /// names, the mask the view weighs the result by - before the run starts; a worker reads none of the window. A
 /// reference is the asset a view showed when Apply was pressed, read under a lease of the run's own, or the image the
 /// run changes itself.
+///
+/// **Two of the tools derive from Siril.** SCNR's four protection methods, which `scnrProtectionLabels` lists in
+/// Siril's order, and the green suppression they choose are a derived work of the SCNR of Siril, by Cyril Richard and
+/// Vincent Hourdin for team free-astro (https://gitlab.com/free-astro/siril, `siril/src/filters/scnr.c` at commit
+/// 0f6fe646298d29651a2c11eaed2cb6a11d957006), whose file states
+/// `Copyright (C) 2005-2011 Francois Meyer (dulle at free.fr)` and
+/// `Copyright (C) 2012-2023 team free-astro (see more in AUTHORS file)`. A neutralization's offsets, the mean of the
+/// three levels less each channel's, are `colorCalibrationOffsets` under `SharedPedestal`, a derived work of Siril's
+/// photometric colour calibration (`siril/src/algos/photometric_cc.c` at commit
+/// 07d942814b1fc1052765cf18fa9c524b4e8a269c), whose file states the same first line and
+/// `Copyright (C) 2012-2026 team free-astro (see more in AUTHORS file)`. Both are under the GNU General Public License,
+/// version 3 or any later version, under which this header and its implementation are distributed; the rest is
+/// AfterNight's own. `docs/dev/SCNR_PROVENANCE.md` and `docs/dev/COLOR_CALIBRATION_BACKGROUND_PROVENANCE.md` are the
+/// provenance notes.
+
+// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-FileCopyrightText: 2026 Ezequiel Ruiz
+
 #pragma once
 
 #include "AfterNightProcessesExport.h"
@@ -260,6 +275,9 @@ struct ColorCalibrationRequest
 
     /// The background reference's rectangle, or nothing for the whole image.
     std::optional<an::StatisticsRegion> backgroundRegion;
+
+    /// The background reference's limits: its median is taken of the samples within them.
+    FractionRange backgroundRange{.lowest = 0.0, .highest = 0.1};
 };
 
 /// What a colour calibration measured and the gains and offsets it applies.
@@ -268,7 +286,7 @@ struct ColorCalibrationMeasurement
     /// Each channel's white level - the white reference's mean within its limits - or the manual white balance.
     an::ColorChannelValues white{};
 
-    /// Each channel's background level: the background reference's median.
+    /// Each channel's background level: the background reference's median within its limits.
     an::ColorChannelValues background{};
 
     /// The gains: each channel's white above its background, normalized to the strongest channel's; or the manual
@@ -286,7 +304,7 @@ struct ColorCalibrationMeasurement
 /// @param white the white reference; ignored, and may be null, under a manual white balance.
 /// @param background the background reference.
 /// @param request the dialog's rectangles, limits and manual white balance.
-/// @return the measurement; `ErrorCode::EmptySelection` when a white channel keeps no sample;
+/// @return the measurement; `ErrorCode::EmptySelection` when a white or a background channel keeps no sample;
 ///         `ErrorCode::InvalidData` naming the channel when a channel's white sits on its background, which no gain
 ///         balances; `ErrorCode::InvalidArgument` for a manual white that is not finite and positive; or what the
 ///         measurements refused.
@@ -384,6 +402,18 @@ measureLinearMatch(const an::ui::ExecutionScope& scope, const an::ui::ProcessSou
 [[nodiscard]] AFTERNIGHTPROCESSES_API an::Result<an::consumer::ImageAsset>
 matchLinearly(const an::ui::ExecutionScope& scope, const an::ui::ProcessSource& source,
               const an::ui::ProcessSource& reference, const FractionRange& range);
+
+/// Applies a match measured elsewhere - over the whole image a run reads a view of - to an image, as `matchLinearly`
+/// applies its own: over every valid sample as a fraction of full scale, unclamped, brought back to the image's
+/// representation.
+///
+/// @param scope the run's admitted execution.
+/// @param source what the run changes.
+/// @param normalization the match, measured by `measureLinearMatch`.
+/// @return the result, a new asset of the run's session; or what the working copy, the apply or the adoption refused.
+[[nodiscard]] AFTERNIGHTPROCESSES_API an::Result<an::consumer::ImageAsset>
+applyLinearMatch(const an::ui::ExecutionScope& scope, const an::ui::ProcessSource& source,
+                 const an::FrameNormalization& normalization);
 
 /// Weighs a run's result by a view's mask: the framework's blend, the result where the mask is full and the source
 /// where it is empty, inverted when the snapshot says so.

@@ -30,8 +30,8 @@ inline constexpr const char* kStarRecombine = "stars.recombine.f32";
 /// inverse of the answer of a tool that changes nothing.
 inline constexpr const char* kExternalHandoff = "pointwise.external_handoff.f32";
 
-/// A colour frame's edges tightened alone: the four-direction Sobel subtraction the product's Tighten Edges runs and
-/// the recombination row composes.
+/// A colour frame's edges tightened alone: the four-direction Sobel subtraction the recombination's edge tightening
+/// runs and the recombination row composes.
 inline constexpr const char* kEdgeTighten = "filter.edge_tighten.f32";
 
 /// The rows of the image combinations, the hand-off and the edge tightening the recombination composes, each timed over
@@ -42,12 +42,12 @@ inline constexpr const char* kEdgeTighten = "filter.edge_tighten.f32";
 /// lightness, chroma and hue, stretched, blended, recomposed and weighted. The blend row runs all twenty-seven modes,
 /// each one call of the composition, of a 1024 by 1024 colour star field over a second frame derived from it. The
 /// recombination row tightens the edges of a 2048 by 2048 colour star field by one half, adds it to a derived starless
-/// background and blends the sum over it through a derived one-channel mask, as the profiled recombination does. The
+/// background and blends the sum over it through a derived one-channel mask, as the recombination with a mask does. The
 /// hand-off row takes a 2048 by 2048 colour star field through the automatic stretch per channel into sixteen-bit codes
 /// and brings those codes back through the inverse, as StarNet does with a tool that returns what it was handed. The
-/// edge tightening row tightens the recombination row's star field by one half alone, through the filter the product's
-/// Tighten Edges runs, a neighbour past the frame's edge read as zero. Each is held to `CombinationOracle.h`, which
-/// states its tolerance and why.
+/// edge tightening row tightens the recombination row's star field by one half alone, through the filter the
+/// recombination's edge tightening runs, a neighbour past the frame's edge read as zero. Each is held to
+/// `CombinationOracle.h`, which states its tolerance and why.
 ///
 /// Each repeats its operation in one timed region the number of times `prepare_hard_floor_scenarios.py` chose on
 /// `bench-windows` for its 150 ms floor at a safety factor of two.

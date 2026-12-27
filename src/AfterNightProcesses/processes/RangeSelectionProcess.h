@@ -42,6 +42,8 @@ protected:
     an::Status executeTypedProcessImpl(const an::ui::ProcessSource& source, an::ui::ProcessDestination& destination,
                                        const an::ui::ProcessRun& run, const RangeSelectionProcessParams& params,
                                        an::ui::ExecutionScope& scope) override;
+    [[nodiscard]] an::ui::ProcessStep
+    describeTypedProcessStep(const RangeSelectionProcessParams& params) const override;
 
 private:
     void on_lowerLimitChanged(double value);

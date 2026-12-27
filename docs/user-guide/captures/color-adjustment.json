@@ -28,13 +28,6 @@
       "data": ["linear"],
       "shows": "The Color Saturation task's column with Hue at Global, Amount at 0.50 and Background factor at 1.00 on the linear master after Histogram Transformation with Shadows and Midtones at 0.02, the preview on",
       "options": ["-Prepare", "Process > Intensity Transformations > Histogram Transformation|shadowsValue=0.02;midtonesValue=0.02", "-Page", "processes\\color-adjustment\\color-saturation.md", "-Set", "amountValue=0.5", "-Crop", "column", "-Height", "980"]
-    },
-    {
-      "picture": "assets/images/processes/color-adjustment/tighten-edges.webp",
-      "page": "processes/color-adjustment/tighten-edges.md",
-      "data": ["linear"],
-      "shows": "The Tighten Edges task's column with Value at 0.50 and Amount at 1.00 on the linear master after Histogram Transformation with Shadows and Midtones at 0.02, the preview on",
-      "options": ["-Prepare", "Process > Intensity Transformations > Histogram Transformation|shadowsValue=0.02;midtonesValue=0.02", "-Page", "processes\\color-adjustment\\tighten-edges.md", "-Set", "valueValue=0.5", "-Crop", "column", "-Height", "980"]
     }
   ]
 }

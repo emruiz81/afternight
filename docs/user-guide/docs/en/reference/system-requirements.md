@@ -108,7 +108,7 @@ lists the libraries of the running copy with their versions.
 
 | For | You need | Note |
 | --- | --- | --- |
-| [Starnet++](../processes/star-operations/starnet.md), [Starnet++ Star Mask](../processes/star-operations/starnet-star-mask.md), Star Reduction's starless step | StarNet2 2.5.3 or newer, with the files and models its installer provides | The **External Tools** page checks the version the program reports, not its models, its runtime or what it produces. |
+| [Starnet++](../processes/star-operations/starnet.md), Star Reduction's starless step | StarNet2 2.5.3 or newer, with the files and models its installer provides | The **External Tools** page checks the version the program reports, not its models, its runtime or what it produces. |
 | DeepSNR | DeepSNR 1.2.0 or newer, with its model weights | As StarNet2. |
 | Plate solving with ASTAP | ASTAP and its own star database | Installed and kept up to date outside AfterNight. |
 | Local plate solving with Astrometry.net | `solve-field` and its index files, on Linux only | You choose the index files and give them their disk space. |

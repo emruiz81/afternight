@@ -20,7 +20,7 @@ class HistogramGHTWidgetListener
 public:
     virtual void onProtectShadowsChanged(double shadows) = 0;
     virtual void onSymmetryPointChanged(double midtones) = 0;
-    virtual void onProtectHightlightsChanged(double highlights) = 0;
+    virtual void onProtectHighlightsChanged(double highlights) = 0;
 
     virtual void onSettingsUpdated() = 0;
 

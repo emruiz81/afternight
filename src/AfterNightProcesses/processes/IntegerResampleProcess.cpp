@@ -12,7 +12,6 @@
 
 #include <algorithm>
 #include <cstdint>
-#include <limits>
 
 namespace
 {
@@ -210,8 +209,8 @@ void IntegerResampleProcess::updateResampleFactor()
         newHeight *= factor;
     }
 
-    // An upsample past what a readout holds is shown at its largest; the engine refuses such an extent anyway.
-    constexpr std::int64_t kLargest = std::numeric_limits<int>::max();
+    // An upsample past the largest side a size field offers is shown at it.
+    constexpr std::int64_t kLargest = an::ui::processes::kMaximumImageSide;
     m_ui.targetWidth->setValue(static_cast<int>((std::min)(newWidth, kLargest)));
     m_ui.targetHeight->setValue(static_cast<int>((std::min)(newHeight, kLargest)));
 }

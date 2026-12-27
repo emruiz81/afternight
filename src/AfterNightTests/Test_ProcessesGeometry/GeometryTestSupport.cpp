@@ -122,6 +122,16 @@ void configureRotate(QWidget& window, std::string_view mode)
         setDouble(window, "rotationAngle", 30.0);
         return;
     }
+    if (mode == "angle-30-cropped")
+    {
+        setDouble(window, "rotationAngle", 30.0);
+        setGroupChecked(window, "groupBox", true);
+        setInt(window, "targetPosX", 1);
+        setInt(window, "targetPosY", 1);
+        setInt(window, "targetWidth", 6);
+        setInt(window, "targetHeight", 4);
+        return;
+    }
     if (mode == "angle-minus-17.5-resized-bilinear")
     {
         setChecked(window, "resizeImage", true);
@@ -288,7 +298,7 @@ void configureExtractSequence(QWidget&, std::string_view mode)
                                     .configure = configureIntegerResample});
     table.push_back(GeometryProcess{.name = "CfaIntegerResample",
                                     .action = "actionCFA_Integer_Resample",
-                                    .descriptorId = "geometry.actionCFA_Integer_Resample",
+                                    .descriptorId = "sensor_calibration.actionCFA_Integer_Resample",
                                     .className = "CFAIntegerResampleProcess",
                                     .processName = "CFA Integer Resample",
                                     .records = "cfa-integer-resample",
@@ -499,6 +509,42 @@ bool applyAndSettle(ProcessTestContext& context, QWidget& window)
 {
     pressOk(window);
     return settleWindow(context, window);
+}
+
+std::optional<an::consumer::ImageAsset> sceneAsset(const an::consumer::EngineSession& session, std::string_view scene)
+{
+    const fixtures::FixtureImage* image = fixtures::fixtureNamed(scene);
+    const std::optional<fixtures::FixtureSamples> samples = sceneSamples(scene);
+    if (image == nullptr || !samples.has_value())
+    {
+        return std::nullopt;
+    }
+    an::Result<an::consumer::ImageAsset> asset = an::tests::fixtures::engine::makeImageAsset(session, *image, *samples);
+    EXPECT_TRUE(asset.hasValue()) << asset.status().message();
+    return asset.hasValue() ? std::optional<an::consumer::ImageAsset>(std::move(*asset)) : std::nullopt;
+}
+
+std::optional<an::ImageMetadata> documentMetadata(const an::ui::ImageDocument& document)
+{
+    an::Result<an::consumer::AssetReadLease> lease = document.read();
+    EXPECT_TRUE(lease.hasValue()) << lease.status().message();
+    if (!lease.hasValue())
+    {
+        return std::nullopt;
+    }
+    return std::visit([](const auto& typed) { return typed.metadata(); }, lease->image());
+}
+
+bool hasCard(const an::ImageMetadata& metadata, std::string_view keyword)
+{
+    for (const an::CodecCard& card : metadata.codec().cards())
+    {
+        if (card.keyword() == keyword)
+        {
+            return true;
+        }
+    }
+    return false;
 }
 
 an::ImageMetadata describedMetadata()

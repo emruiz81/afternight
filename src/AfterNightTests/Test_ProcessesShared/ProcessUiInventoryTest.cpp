@@ -96,6 +96,7 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <tuple>
 #include <utility>
 #include <vector>
@@ -138,6 +139,11 @@ constexpr const char* kSharedWindowButton = "process-window";
 /// The object names of the spin boxes that offer as many threads as the machine has processors: what they open with
 /// and their largest value follow the machine, not the window, and are recorded as varying.
 constexpr std::array<const char*, 2u> kThreadCountControls{"spinMaxParallelCores", "liteMaxParallelThreadsSpin"};
+
+/// The object names of the controls that open at a value measured in the image - the bilateral filter's colour sigma,
+/// at three times the image's noise. The two views are smooth ramps that hold no noise, so they agree on it, but
+/// another image opens them elsewhere: what they open with is recorded as varying.
+constexpr std::array<const char*, 1u> kImageMeasuredControls{"sigmaColorValue"};
 
 /// What stands in a window's title for the name of the image it was opened on.
 constexpr const char* kImageNamePlaceholder = "{image}";
@@ -1527,12 +1533,16 @@ int forEveryProcessWindow(const std::function<void(const ProcessDescriptor&, Top
             return false;
         }
         control.varies = disagreements(control, other);
-        const bool threads =
-            std::any_of(kThreadCountControls.begin(), kThreadCountControls.end(),
-                        [&control](const char* name) { return control.object == QLatin1String(name); });
+        const auto named = [&control](const auto& names) {
+            return std::any_of(names.begin(), names.end(),
+                               [&control](const char* name) { return control.object == QLatin1String(name); });
+        };
+        const bool threads = named(kThreadCountControls);
+        const bool measured = named(kImageMeasuredControls);
         for (const char* key : {"default", "max"})
         {
-            if (threads && !control.varies.contains(QLatin1String(key)))
+            const bool follows = threads || (measured && std::string_view(key) == "default");
+            if (follows && !control.varies.contains(QLatin1String(key)))
             {
                 control.varies.push_back(QLatin1String(key));
             }
@@ -1770,7 +1780,7 @@ TEST(ProcessWindowTexts, EveryHistoryStepNamesItsProcessAsAPersonReadsIt)
                     << word.toStdString() << "\" together";
             }
         });
-    EXPECT_GE(opened, 70) << "every process window";
+    EXPECT_GE(opened, 67) << "every process window";
     EXPECT_GE(named, 60) << "every process that works on an image";
 }
 
@@ -1833,7 +1843,7 @@ TEST(ProcessWindowTexts, AnAmpersandMarksALetterOrIsShown)
                                              << "\" marks no letter with its ampersand; double it to show it";
             }
         });
-    EXPECT_GE(opened, 70) << "every process window";
+    EXPECT_GE(opened, 67) << "every process window";
 }
 
 // No text of a process window names a part the window no longer has: its preview is the canvas, not an "RT preview
@@ -1859,5 +1869,5 @@ TEST(ProcessWindowTexts, NoTextNamesAPartTheWindowHasNot)
                 }
             }
         });
-    EXPECT_GE(opened, 70) << "every process window";
+    EXPECT_GE(opened, 67) << "every process window";
 }

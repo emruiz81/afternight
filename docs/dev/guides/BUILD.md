@@ -42,12 +42,14 @@ build\scripts\vsenv.cmd cmake --workflow --preset clang-cl-release
 
 The workflow of a configure preset - `clang-cl-release`, `clang-cl-debug`, `msvc-release`, `linux-release` and
 `linux-debug` - configures its tree, builds everything with its deployment and runs every suite, in one command.
-`vsenv.cmd` runs one command in Visual Studio's developer environment with Visual Studio's own CMake (4.3 or later),
+`vsenv.cmd` runs one command in Visual Studio's developer environment with Visual Studio's own CMake (4.2 or later),
 Ninja and LLVM first on the path; Visual Studio and VS Code open the folder and read the presets themselves. On Linux
-the presets are run as they are, with Clang and a CMake of 4.3 or later first on the path - Ubuntu 26.04 packages
-4.2.3, so Kitware's own release is installed ahead of it. On Linux the debug information of a Release binary the
-product ships, a record of the registry's `main` workspace, is split into `<binary>.debug` beside it; a suite, a fuzz
-target and the benchmark layer keep theirs.
+the presets are run as they are, with Clang and a CMake of 4.2 or later first on the path: Ubuntu 26.04's own package,
+4.2.3, is enough, and a distribution with an older one needs Kitware's release ahead of it. 4.2 is the minimum because
+it is the first release whose File API states the libraries a target links itself, not only the ones it ends up with,
+which the isolation checks read. On Linux the debug information of a Release binary the product ships, a record of the
+registry's `main` workspace, is split into `<binary>.debug` beside it; a suite, a fuzz target and the benchmark layer
+keep theirs.
 
 Pull requests to `main` run `.github/workflows/ci.yml`: the format check over the complete changed C/C++ files under
 `src/`, and the Windows and Linux builds with every `Test_*` suite, the checks and the tools' tests. The campaigns in
@@ -219,7 +221,8 @@ A sweep leaves suites out with CTest's own `-E <regex>`.
 - **The checks and the tools' tests are CTest tests.** `cmake/AfterNightChecks.cmake` registers every check of
   [LOCAL_VALIDATION.md](../LOCAL_VALIDATION.md)'s common list that answers in seconds, labelled `checks`, with the
   list's arguments and this tree's runnable directory where the list names one, and every `*_test.py` under
-  `build/scripts/tools`, labelled `tools`; `build\scripts\vsenv.cmd ctest --preset clang-cl-release-checks` and
+  `build/scripts/tools`, labelled `tools` - one that imports NumPy under the bundled interpreter where the one on the
+  path has none; `build\scripts\vsenv.cmd ctest --preset clang-cl-release-checks` and
   `ctest --preset clang-cl-release-tools` run them, and the test preset of every suite runs neither.
 - **One formatter, as continuous integration checks.** `python build/scripts/tools/format_changed.py [--apply] [<base>]`
   checks, or with `--apply` formats, every C and C++ file under `src/` the working tree adds, copies, modifies or renames

@@ -186,8 +186,8 @@ target AfterNightProcesses
     depends      AfterNightConsumerRuntime, AfterNightControls, AfterNightEngine, AfterNightExtensionProtocol, AfterNightPlatform
     sources      src/AfterNightProcesses
     ship         product
-    note         Compiles every unit under its directory, among them three no isolated suite compiles - the launcher's
-                 entry points, the pipeline manifest and the precompiled header's unit.
+    note         Compiles every unit under its directory, the launcher's entry points and the precompiled header's unit
+                 among them; no isolated suite compiles any of them.
 
 target AfterNightShellCore
     workspace    main

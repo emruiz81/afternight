@@ -51,6 +51,7 @@
 #include <array>
 #include <cstdint>
 #include <memory>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -165,16 +166,6 @@ struct PixelMathSettings
 
     /// A new image's representation. A replaced target keeps its own.
     PixelMathColorFormat colorFormat = PixelMathColorFormat::AsTarget;
-
-    /// The dialog's "Single threaded", stored and restored. A run computes the same image at any number of threads, so
-    /// it changes nothing a run writes.
-    bool singleThreaded = false;
-
-    /// The dialog's "Process in 64 bits", stored and restored. Every expression is evaluated in double precision.
-    bool processIn64Bits = true;
-
-    /// The dialog's "Code optimization", stored and restored; the engine compiles every expression once regardless.
-    bool codeOptimization = true;
 };
 
 /// The name the history records an in-place run under, as a person reads the process: "Pixel Math".
@@ -340,6 +331,17 @@ struct PixelMathRunReport
 runPixelMath(const an::ui::ExecutionScope& scope, const an::ui::ProcessSource& target,
              const PixelMathSettings& settings, const PixelMathImageSet& images, std::uint64_t randomSeed,
              PixelMathRunReport* report = nullptr);
+
+/// Why the dialog's expressions cannot be evaluated, as far as reading them tells without the images: no expression, an
+/// expression that does not parse - in the words and with the diagnostics a run refuses it with - or `$M` named over a
+/// target with no mask. What only the images tell, a run says. Parses and reads names; evaluates nothing.
+///
+/// @param settings the dialog.
+/// @param images the images the expressions may name.
+/// @param channels the output's channel count, one to four.
+/// @return the refusal, or nothing when the expressions read.
+[[nodiscard]] AFTERNIGHTPROCESSES_API std::optional<std::string>
+pixelMathRefusal(const PixelMathSettings& settings, const PixelMathImageSet& images, std::uint32_t channels);
 
 /// The images a run of these settings reads beside its target, out of the set the window snapshotted: the views its
 /// expressions name, and what `$A` and `$M` read when an expression reads them. The run leases them before it is

@@ -100,11 +100,6 @@ public:
 private:
     void on_dialog_box_button_clicked(QAbstractButton* button);
 
-    void on_scaleFactorChanged(double value);
-    void on_softenEdgesChanged(double value);
-    void on_percentPixelIncreaseChanged(double value);
-    void on_pixelIncreaseChanged(int value);
-
     void on_BinaryAreasGroupBoxClicked(bool on);
     void on_ShapedAreasGroupBoxClicked(bool on);
 

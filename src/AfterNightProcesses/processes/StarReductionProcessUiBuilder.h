@@ -1,4 +1,13 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+/// @file
+/// The Star Reduction window's controls.
+///
+/// A derived work of StarReduction 2.1, a PixInsight script of Cosmic Photons (https://cosmicphotons.com/scripts/) by
+/// Mike Cranfield, implementing Bill Blanshan's methods: Copyright (C) 2023-2026 Mike Cranfield, under the GNU General
+/// Public License, version 3 of the License, with no later version, under which this file is distributed. The controls,
+/// their labels and their defaults are the script's; their layout is AfterNight's.
+/// `docs/dev/STAR_REDUCTION_PROVENANCE.md` is the provenance note.
+
+// SPDX-License-Identifier: GPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Ezequiel Ruiz
 
 #pragma once
@@ -256,7 +265,7 @@ inline StarReductionProcessUiElements buildStarReductionProcessUi(QWidget* paren
     setSharedTooltip(methodLabel, ui.method,
                      QCoreApplication::translate(
                          "StarReductionProcess",
-                         "Select the reduction formula. Transfer and Halo use the stretch factor for PixInsight-style "
+                         "Select the reduction formula. Transfer and Halo use the stretch factor for a midtones "
                          "curve compression; Star is the general-purpose iterative method; Lightness weighs reduction "
                          "by image lightness so bright structures are handled more gently."));
     setSharedTooltip(stretchFactorLabel, ui.stretchFactor,

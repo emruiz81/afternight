@@ -1,6 +1,3 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
-// SPDX-FileCopyrightText: 2026 Ezequiel Ruiz
-
 // The complete autostretch's definition and the evidence the runner records for it.
 //
 // The composition is three steps, and the engine is held to each one: its statistics to the exact
@@ -9,6 +6,21 @@
 // measured well and derived badly cannot hide behind one that measured badly; and every output sample
 // to that transfer applied to the input. How far the output lies from the definition taken from the
 // exact statistics is recorded rather than judged.
+//
+// **The automatic stretch is derived from Siril's.** The transfers here restate the automatic stretch of Siril
+// (https://gitlab.com/free-astro/siril, `find_linked_midtones_balance` and `find_unlinked_midtones_balance` of
+// `siril/src/filters/mtf.c` at commit 72503e4be1b1cc355272fc61da2f1cb603d0c47d), whose file states
+// `Copyright (C) 2005-2011 Francois Meyer (dulle at free.fr)` and
+// `Copyright (C) 2012-2024 team free-astro (see more in AUTHORS file)` under the GNU General Public License,
+// version 3 or any later version; this file is part of that derived work and is distributed under the same
+// licence. The shadow point a number of normalized deviations from the median, a deviation of zero taken as 0.001,
+// the mirror about the highlights only when every channel's median is above one half, the linked transfer's mean
+// over the channels and the balance that sends the median to the target are Siril's; the exact statistics, the
+// evaluation in long double and the output checks are AfterNight's. The provenance note is
+// `docs/dev/GENERALIZED_HYPERBOLIC_STRETCH_PROVENANCE.md`.
+
+// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-FileCopyrightText: 2026 Ezequiel Ruiz
 
 #pragma once
 
@@ -62,7 +74,7 @@ struct AutostretchReport
 [[nodiscard]] std::vector<float> makeBinnedColourCapture(std::span<const std::uint8_t> codes, std::uint32_t width,
                                                          std::uint32_t height);
 
-/// The linked automatic stretch, written from its definition: one transfer for every channel, whose shadow
+/// The linked automatic stretch, as Siril defines it: one transfer for every channel, whose shadow
 /// point is the mean over channels of each median plus `clipping` normalized deviations, held at zero or
 /// above, and whose balance maps the mean median's height above it to `target` - or, when every channel's
 /// median is above one half, the mirror of that about the highlights.

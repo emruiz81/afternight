@@ -159,6 +159,10 @@ void NLBayesProcess::initialize()
     sosRhoControl->setValue(0.8);
     m_ui.sosIterations->setValue(1);
     m_ui.autoSigma->setChecked(true);
+    m_ui.useArea1->setChecked(true);
+    m_ui.useArea2->setChecked(false);
+    m_ui.da3d->setChecked(false);
+    m_ui.anscombe->setChecked(false);
     syncDependentControls(true);
 }
 

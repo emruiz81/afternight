@@ -95,14 +95,14 @@ controls:
   - name: Radius
     kind: spinbox
     default: "1.00"
-    widget: {min: 0, max: 10, step: 0.1, decimals: 2}
-    effect: Sets the standard deviation of the Gaussian blur, in pixels, which is the scale of what is sharpened. Higher brings out broader structure, with broader bright and dark rims beside the edges. Lower sharpens finer detail and the noise from one pixel to the next. At 0 nothing changes.
-    range: The arrows step by one power of ten below the value, 0.1 from 1 up and 0.01 below 1. The slider moves the value in 1,000 equal steps.
+    widget: {min: 0, max: 250, step: 0.1, decimals: 2}
+    effect: Sets the standard deviation of the Gaussian blur, in pixels, which is the scale of what is sharpened. Higher brings out broader structure, with broader bright and dark rims beside the edges, up to the large-scale contrast of whole clouds of nebula. Lower sharpens finer detail and the noise from one pixel to the next. At 0 nothing changes.
+    range: The arrows step by one power of ten below the value, 0.01 below 1, 0.1 from 1, 1 from 10 and 10 from 100. The slider moves the value in 1,000 equal steps of 0.25.
     enabled: Disabled while Apply runs.
-    tradeoff: The blur reaches four times the radius on each side, so its cost grows with the radius. The useful radius depends on the sampling, the seeing, the noise reduction done before and the size the image is shown at.
+    tradeoff: The blur reaches four times the radius on each side, so its cost grows with the radius. Above 32 it runs as one wide kernel over a copy of each channel mirrored as far as the kernel reaches, 1,000 pixels on every side at 250, which needs that much more memory. The useful radius depends on the sampling, the seeing, the noise reduction done before and the size the image is shown at.
     scope: The preview and Apply, on what **Channel** selects, before the mask is blended.
     persistence: Until the task closes. Each run takes the value as it is when it starts. **Reset** and a finished Apply return it to its default.
-    note: While you drag a slider, the preview works on the image reduced to the canvas's size, with the radius reduced by the same factor, or on the part shown at 100 % and closer, at full scale. The reduced result comes close to a reduction of what Apply writes but is not one, because the result is clipped after the blur. When you let go, the preview works on the whole image, as Apply does.
+    note: While you drag a slider, the preview works on the image reduced to the canvas's size, with the radius reduced by the same factor, or on the part shown at 100 % and closer, at full scale, where a radius above 32 is blurred by three box filters that come close to the Gaussian. The reduced result comes close to a reduction of what Apply writes but is not one, because the result is clipped after the blur. When you let go, the preview works on the whole image, as Apply does.
   - name: Amount
     kind: spinbox
     default: "1.00"
@@ -157,7 +157,8 @@ controls:
 
 1. Each channel that **Channel** selects is blurred, one after another, with a Gaussian whose standard deviation is
    **Radius**. Beyond the edge of the image the blur reads the image mirrored with the edge sample repeated, as
-   SciPy's `reflect` mode does, and its kernel ends at four times the radius.
+   SciPy's `reflect` mode does, and its kernel ends at four times the radius. Above a radius of 32 the blur runs as
+   one wide kernel over a copy of the channel mirrored that far beyond each edge, which gives the same answer.
 2. The blur is subtracted from the image, and the difference is multiplied by **Amount** and added back.
 3. The result is held to full scale: 0 to 1 for a floating-point image, the range of its type for an integer one,
    which is rounded once to the nearest code. The work is done in single precision, with the blur summed in double

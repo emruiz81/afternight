@@ -149,7 +149,7 @@ void ProcessLauncher::executeSelectMask() const
     {
         if (auto* dialogService = currentDialogService())
         {
-            dialogService->notifyErrorMessage(currentLaunchParent(), QStringLiteral("ImageMaskSelector"),
+            dialogService->notifyErrorMessage(currentLaunchParent(), QStringLiteral("Select Mask"),
                                               QStringLiteral("No selected image to process"));
         }
         return;

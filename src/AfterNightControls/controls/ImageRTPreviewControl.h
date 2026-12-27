@@ -217,6 +217,10 @@ public:
 
     bool isRTPreviewProcess() const override;
 
+    /// The history step an Apply issued now would record: the parameters read from the window as an Apply reads them,
+    /// described as `describeProcessStep` describes them. A run may restate its step with what it found as it ran.
+    [[nodiscard]] an::ui::ProcessStep stepOfCurrentSettings();
+
     void onImageLoaded(ImageViewControl* ctrl) override;
 
     void onImageUpdated(ImageViewControl* ctrl) override;
@@ -530,6 +534,14 @@ protected:
     virtual double getModulationFromParams(const ProcessExecutionParams* params)
     {
         return 1.0;
+    }
+
+    /// Runs an Apply the process makes its own way rather than through the framework - a result of another shape than
+    /// its target, which no mask weighs and no preview shows, as Pixel Math's new image - and answers true; false, the
+    /// default, lets the framework run it.
+    [[nodiscard]] virtual bool runOwnApply()
+    {
+        return false;
     }
 
     /// How an Apply runs: whether it makes a new image and under what name, and whether the window closes after it.

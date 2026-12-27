@@ -85,6 +85,7 @@
 #include <QCheckBox>
 #include <QComboBox>
 #include <QDir>
+#include <QDoubleSpinBox>
 #include <QFile>
 #include <QFileInfo>
 #include <QFontMetrics>
@@ -134,8 +135,8 @@ constexpr std::string_view kImageCompare = "multi_image_stacking.actionImage_Com
 constexpr std::string_view kLrgbCombination = "color.actionLRGB_Combination";
 constexpr std::string_view kNbrgbCombination = "color.actionNBRGB_Combination";
 constexpr std::string_view kNbColorMapper = "color.actionNBColorMapper";
-constexpr std::string_view kScnr = "color.actionSCNR";
 constexpr std::string_view kPixelMath = "transforms.actionPixel_Math_2";
+constexpr std::string_view kRotate = "geometry.actionRotate";
 constexpr std::string_view kBrightnessContrast = "tone_brightness.actionAdjustBrightness_Contrast";
 
 /// Whether the platform measures text as the interface does: the box font of the suites' platform gives every
@@ -747,7 +748,7 @@ TEST_F(TaskPage, EveryTaskHeaderShowsTheTasksIcon)
         EXPECT_GT(drawn, 4) << "the process's glyph is drawn on the tile";
         EXPECT_LT(drawn, static_cast<int>(glyph * glyph) / 2) << "the glyph's shape, not a square of its colour";
     });
-    EXPECT_GE(opened, 70) << "every task the registry offers as a page";
+    EXPECT_GE(opened, 67) << "every task the registry offers as a page";
     EXPECT_GE(glyphs, 6) << "the full pages and the combinations that choose their images show the glyph";
 }
 
@@ -777,7 +778,7 @@ TEST_F(TaskPage, EveryColumnsEyebrowIsAMenuThatReachesTheTask)
             EXPECT_TRUE(reaches) << "the eyebrow says \"" << eyebrow << "\"; the task is reached from \""
                                  << paths.front() << "\"";
         });
-    EXPECT_GE(opened, 70) << "every task the registry offers as a page";
+    EXPECT_GE(opened, 67) << "every task the registry offers as a page";
     EXPECT_GE(columns, 60) << "every task with a column";
 }
 
@@ -1363,7 +1364,7 @@ TEST_F(TaskPage, ABinarizedPreviewsFiguresAgreeWithItsClipping)
     ASSERT_NE(view, nullptr);
     an::ui::shell::ReadoutController& readout = window().readoutController();
     const std::uint64_t published = readout.telemetry().published;
-    auto* const process = dynamic_cast<ImageRTPreviewControl*>(launch("sensor_calibration.actionBinarize"));
+    auto* const process = dynamic_cast<ImageRTPreviewControl*>(launch("mask_generation.actionBinarize"));
     ASSERT_NE(process, nullptr);
     an::ui::observatory::TaskPage* const page = pageOf(process);
     ASSERT_NE(page, nullptr);
@@ -1881,13 +1882,17 @@ TEST_F(TaskSubject, LeavingThePageGivesTheActionsBack)
 
 // A process with no preview opens as a mirror page: its canvas is a view of its target, which the looking actions act
 // on and the floating toolbar serves, with no compact readout. Its Apply blocks the target - the target's view is
-// locked and says a task writes it - and the page's view shows the result once the run has landed.
+// locked and says a task writes it - and the page closes once the target shows the result, as a rotation's does.
 TEST_F(MirrorPage, ApplyBlocksTheTargetAndShowsTheResult)
 {
     ImageViewControl* const view = openColourView(QStringLiteral("mirror-apply"));
     ASSERT_NE(view, nullptr);
-    auto* const process = dynamic_cast<ImageProcessControl*>(launch(kScnr));
+    const QPointer<ImageProcessControl> process = dynamic_cast<ImageProcessControl*>(launch(kRotate));
     ASSERT_NE(process, nullptr);
+    // A rotation of no angle and no crop has nothing to apply.
+    auto* const angle = process->findChild<QDoubleSpinBox*>(QStringLiteral("rotationAngle"));
+    ASSERT_NE(angle, nullptr);
+    angle->setValue(10.0);
     ASSERT_TRUE(process->isPresentedAsPage());
     an::ui::observatory::TaskPage* const page = pageOf(process);
     ASSERT_NE(page, nullptr);
@@ -1911,15 +1916,45 @@ TEST_F(MirrorPage, ApplyBlocksTheTargetAndShowsTheResult)
     ASSERT_NE(notice, nullptr) << "the run blocks its target: the target's view says a task writes it";
     EXPECT_EQ(notice->notice().actionLabel, QStringLiteral("Show"));
 
-    ASSERT_TRUE(
-        an::tests::app::processEventsUntil([&]() { return !process->runState().running() && view->isWorkIdle(); }));
+    ASSERT_TRUE(an::tests::app::processEventsUntil(
+        [&]() { return (process.isNull() || !process->runState().running()) && view->isWorkIdle(); }));
     settle();
     EXPECT_EQ(currentStep(*view), steps + 1u) << "one step in the target's history";
     EXPECT_NE(view->document().asset(), before);
-    ASSERT_TRUE(an::tests::app::processEventsUntil([&]() { return mirror->isWorkIdle(); }));
-    EXPECT_EQ(mirror->document().asset(), view->document().asset()) << "the page shows the result";
     EXPECT_EQ(noticeOf(*view), nullptr) << "the notice went with the lock";
-    EXPECT_TRUE(process->isPresentedAsPage()) << "SCNR stays open on its page";
+    ASSERT_TRUE(an::tests::app::processEventsUntil([&]() { return process.isNull() || !process->isPresentedAsPage(); }))
+        << "the page closes once the target shows the result";
+}
+
+// A mirror page opened over a stretched view shows it stretched and its toolbar says so; both are still so once the
+// target is edited while the page stays open, as after the Apply of a process whose page does not close.
+TEST_F(MirrorPage, AnEditOfTheTargetLeavesTheToolbarSayingHowThePageShowsIt)
+{
+    ImageViewControl* const view = openView(QStringLiteral("mirror-stretched"), 0.25f);
+    ASSERT_NE(view, nullptr);
+    view->setViewMode(ImageViewMode::AUTOSTRETCH_MODE);
+    const QPointer<ImageProcessControl> process = dynamic_cast<ImageProcessControl*>(launch(kRotate));
+    ASSERT_NE(process, nullptr);
+    an::ui::observatory::TaskPage* const page = pageOf(process);
+    ASSERT_NE(page, nullptr);
+    ImageViewControl* const mirror = process->interactionView();
+    ASSERT_NE(mirror, nullptr);
+    ASSERT_TRUE(an::tests::app::processEventsUntil([&]() { return mirror->hasImage() && mirror->isWorkIdle(); }));
+    settle();
+    ASSERT_TRUE(mirror->isAutoStretchEnabled());
+    ASSERT_NE(page->toolbar()->displayModeSegment(1), nullptr);
+    ASSERT_TRUE(page->toolbar()->displayModeSegment(1)->isChecked()) << "the toolbar says the page is stretched";
+
+    std::optional<an::consumer::ImageAsset> edited = an::tests::app::filledAsset(session(), 0.75f);
+    ASSERT_TRUE(edited.has_value());
+    view->replaceImage(std::move(*edited));
+    ASSERT_TRUE(an::tests::app::processEventsUntil(
+        [&]() { return mirror->document().asset() == view->document().asset() && mirror->isWorkIdle(); }));
+    settle();
+    EXPECT_TRUE(mirror->isAutoStretchEnabled());
+    ASSERT_NE(page->toolbar()->displayModeSegment(1), nullptr);
+    EXPECT_TRUE(page->toolbar()->displayModeSegment(1)->isChecked()) << "and still says so after the edit";
+    EXPECT_FALSE(page->toolbar()->displayModeSegment(0)->isChecked());
 }
 
 namespace

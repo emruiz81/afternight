@@ -185,7 +185,7 @@ void ImageOperationsCoordinator::convertToImageListSeq() const
 
 void ImageOperationsCoordinator::exportSeq() const
 {
-    auto* control = sequenceControlOrNotify("Convert to AVI sequence", "No selected sequence to process");
+    auto* control = sequenceControlOrNotify("Export sequence", "No selected sequence to process");
     if (!control)
     {
         return;
@@ -195,20 +195,6 @@ void ImageOperationsCoordinator::exportSeq() const
     {
         m_dependencies.exportSequence(control);
     }
-}
-
-void ImageOperationsCoordinator::convertToFITSSeq() const
-{
-    auto* control = sequenceControlOrNotify("Convert to FITS sequence", "No selected sequence to process");
-    if (!control)
-    {
-        return;
-    }
-
-    // The engine reads and writes no FITS sequence container, so there is nothing to convert to. Convert to Image
-    // List writes every frame as a FITS file.
-    notifyError("Convert to FITS sequence", "Converting to a FITS sequence is not available. Convert to Image List "
-                                            "writes every frame of the sequence as a FITS file.");
 }
 
 void ImageOperationsCoordinator::horizontalMirror() const

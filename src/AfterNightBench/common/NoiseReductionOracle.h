@@ -1,6 +1,3 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
-// SPDX-FileCopyrightText: 2026 Ezequiel Ruiz
-
 // AfterNight benchmark system - engine-neutral oracles for the multiscale and noise-reduction
 // scenarios.
 //
@@ -22,6 +19,18 @@
 // window is a convention the engine names, so the engine and the oracle rank the same population at
 // every position and the comparison is about which samples were replaced rather than about what
 // happens at a border.
+//
+// **The average-neutral oracle is derived from Siril's SCNR.** `computeAverageNeutralOracle` restates the Average
+// Neutral ceiling of the SCNR of Siril (https://gitlab.com/free-astro/siril, `siril/src/filters/scnr.c` at commit
+// 0f6fe646298d29651a2c11eaed2cb6a11d957006), whose file states
+// `Copyright (C) 2005-2011 Francois Meyer (dulle at free.fr)` and
+// `Copyright (C) 2012-2023 team free-astro (see more in AUTHORS file)` under the GNU General Public License,
+// version 3 or any later version; this file is part of that derived work and is distributed under the same
+// licence. Green held at or below the mean of red and blue is Siril's; the probes and the other oracles here are
+// AfterNight's own. The provenance note is `docs/dev/SCNR_PROVENANCE.md`.
+
+// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-FileCopyrightText: 2026 Ezequiel Ruiz
 
 #pragma once
 

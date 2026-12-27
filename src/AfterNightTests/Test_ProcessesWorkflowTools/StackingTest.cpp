@@ -46,6 +46,7 @@
 #include <cstdint>
 #include <limits>
 #include <string>
+#include <utility>
 
 namespace an::tests::processes::workflow
 {
@@ -1420,6 +1421,31 @@ TEST_F(StackingTest, TheWindowPersistsEveryOptionAndItsFrames)
     EXPECT_DOUBLE_EQ(ui.exposureTolerancePercentValue->value(), 12.0);
     EXPECT_EQ(ui.outputImageNameEdit->text(), QStringLiteral("m_$filter_$exposure.fits"));
     EXPECT_FALSE(ui.openAfterStackCheck->isChecked());
+}
+
+// The weightings Image Stacking shares with Image Integration carry Image Integration's names - None, Weighted FWHM,
+// Noise and Number of stars - and a choice stored under an earlier name is read as the one it was.
+TEST_F(StackingTest, TheWeightingsCarryImageIntegrationsNames)
+{
+    StackingWindow window;
+    QComboBox* weighting = window.window->ui().weightingSelector;
+    QStringList offered;
+    for (int index = 0; index < weighting->count(); ++index)
+    {
+        offered << weighting->itemText(index);
+    }
+    EXPECT_EQ(offered,
+              (QStringList{QStringLiteral("None"), QStringLiteral("Weighted FWHM"), QStringLiteral("Noise"),
+                           QStringLiteral("SNR"), QStringLiteral("Number of stars"), QStringLiteral("Exposure")}));
+    EXPECT_EQ(weighting->currentText(), QStringLiteral("None"));
+    for (const auto& [stored, read] : {std::pair{"None (Equal)", "None"}, std::pair{"FWHM", "Weighted FWHM"},
+                                       std::pair{"Stars", "Number of stars"}, std::pair{"Noise", "Noise"}})
+    {
+        window.window->deserialize_json_settings(QStringLiteral(R"({"version":5,"params":{"weighting":"%1"}})")
+                                                     .arg(QString::fromLatin1(stored))
+                                                     .toStdString());
+        EXPECT_EQ(weighting->currentText(), QString::fromLatin1(read)) << stored;
+    }
 }
 
 TEST_F(StackingTest, AnUnofferedDemosaicMethodPersistedReadsAsRcd)

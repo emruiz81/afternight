@@ -166,7 +166,7 @@ SaturationHueRange ColorSaturationProcess::hueRange(int selector) noexcept
         {0.0, 360.0}, // Global
         {346.0, 20.0}, // Pink-Red / Red-Orange
         {21.0, 60.0}, // Orange-Brown / Yellow
-        {61.0, 200.0}, // Yellow-Green / Green-Cyan
+        {61.0, 169.0}, // Yellow-Green / Green-Cyan, up to the cyan of its own entry
         {170.0, 200.0}, // Cyan
         {201.0, 280.0}, // Cyan-Blue / Blue-Magenta
         {281.0, 345.0}, // Magenta / Pink
@@ -335,10 +335,10 @@ an::Status ColorSaturationProcess::executeTypedProcessImpl(const an::ui::Process
 an::ui::ProcessStep ColorSaturationProcess::describeTypedProcessStep(const ColorSaturationParams& params) const
 {
     const SaturationHueRange hues = hueRange(params.hueSelector);
-    return an::ui::ProcessStep{
-        .name = historyStepName(),
-        .description = fmt::format("Double coeff {}, background factor {}, hue min {}, hue max {}", params.amount,
-                                   params.bgFactor, hues.minimumDegrees, hues.maximumDegrees)};
+    return an::ui::ProcessStep{.name = historyStepName(),
+                               .description =
+                                   fmt::format("Amount {}, background factor {}, hue min {}, hue max {}", params.amount,
+                                               params.bgFactor, hues.minimumDegrees, hues.maximumDegrees)};
 }
 
 void ColorSaturationProcess::resetSettings()

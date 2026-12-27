@@ -1,7 +1,20 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+/// @file
+/// The Dark Structure Enhance window's controls.
+///
+/// A derived work of DarkStructureEnhance 1.1, a script of the PixInsight JavaScript Runtime scripts repository
+/// (https://gitlab.com/pixinsight/PJSR, `PJSR/src/scripts/misc/DarkStructureEnhance.js` at commit
+/// d35060ca29699fc70293f7d56af50a4e48d1ab3f) by Carlos Sonnenstein (the algorithm) and Oriol Lehmkuhl (the script) of
+/// the PixInsight Team: Copyright (C) 2009 Carlos Sonnenstein (PTeam) & Oriol Lehmkuhl (PTeam), under the GNU General
+/// Public License, version 3 of the License, with no later version, under which this file is distributed. The controls,
+/// with the names of the two scaling functions, their defaults and their ranges, are the script's; their layout is
+/// AfterNight's. `docs/dev/DARK_STRUCTURE_ENHANCE_PROVENANCE.md` is the provenance note.
+
+// SPDX-License-Identifier: GPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Ezequiel Ruiz
 
 #pragma once
+
+#include <AfterNightEngine/Algorithms/Detail/DarkStructureEnhance.h>
 
 #include <QtCore/QVariant>
 #include <QtWidgets/QAbstractButton>
@@ -104,16 +117,16 @@ public:
 
         layersValue = new QSpinBox(horizontalLayoutWidget);
         layersValue->setObjectName("layersValue");
-        layersValue->setMinimum(7);
-        // Removing more layers needs a starlet deeper than the engine's: eleven asks for taps 1,024 pixels apart.
-        layersValue->setMaximum(10);
+        // As many layers as the engine's starlet removes: an eleventh would ask for taps 1,024 pixels apart.
+        layersValue->setMinimum(static_cast<int>(an::kMinDarkStructureRemovedLayers));
+        layersValue->setMaximum(static_cast<int>(an::kMaxDarkStructureRemovedLayers));
         layersValue->setValue(8);
         parameterGrid->addWidget(layersValue, 0, 1, 1, 1);
 
         layersSlider = new QSlider(horizontalLayoutWidget);
         layersSlider->setObjectName("layersSlider");
-        layersSlider->setMinimum(7);
-        layersSlider->setMaximum(10);
+        layersSlider->setMinimum(static_cast<int>(an::kMinDarkStructureRemovedLayers));
+        layersSlider->setMaximum(static_cast<int>(an::kMaxDarkStructureRemovedLayers));
         layersSlider->setValue(8);
         layersSlider->setOrientation(Qt::Horizontal);
         parameterGrid->addWidget(layersSlider, 0, 2, 1, 1);
@@ -279,8 +292,8 @@ public:
         scalingFunctionComboBox->setToolTip(QCoreApplication::translate(
             "DarkStructureEnhanceProcess", "Starlet scaling function used by the mask reconstruction steps.", nullptr));
         amountValue->setToolTip(QCoreApplication::translate(
-            "DarkStructureEnhanceProcess", "Enhancement amount. PixInsight maps the default 0.40 to midtones 0.70.",
-            nullptr));
+            "DarkStructureEnhanceProcess",
+            "Enhancement amount: midtones 0.5 + amount / 2, so the default 0.40 is midtones 0.70.", nullptr));
         amountSlider->setToolTip(amountValue->toolTip());
         iterationsValue->setToolTip(QCoreApplication::translate("DarkStructureEnhanceProcess",
                                                                 "Number of masked midtones passes to apply.", nullptr));

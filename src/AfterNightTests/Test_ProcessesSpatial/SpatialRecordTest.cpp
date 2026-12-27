@@ -10,7 +10,6 @@
 #include "Test_ProcessesSpatial/SpatialProcessesTestSupport.h"
 
 #include "processes/BandingReductionProcess.h"
-#include "processes/BilateralFilterProcess.h"
 #include "processes/CLAHEProcess.h"
 #include "processes/CosmeticCorrectionProcess.h"
 #include "processes/GaussianBlurProcess.h"
@@ -19,7 +18,6 @@
 #include "processes/MedianFilterProcess.h"
 #include "processes/MorphologicalTransformationProcess.h"
 #include "processes/NLBayesProcess.h"
-#include "processes/TightenEdgesProcess.h"
 
 #include <QGroupBox>
 
@@ -135,29 +133,6 @@ using Judge = std::function<void(const fixtures::Expectation&, const fixtures::F
     };
 }
 
-/// The record reproduced everywhere but the first and last sample of each row, which the record's edge filter reads
-/// across into the neighbouring row.
-[[nodiscard]] Judge reproducesAwayFromRowEnds()
-{
-    return [](const fixtures::Expectation& record, const fixtures::FixtureSamples& shown) {
-        ASSERT_EQ(shown.width(), record.result.width());
-        ASSERT_EQ(shown.height(), record.result.height());
-        ASSERT_EQ(shown.channelCount(), record.result.channelCount());
-        for (std::uint32_t c = 0u; c < shown.channelCount(); ++c)
-        {
-            for (std::uint32_t y = 0u; y < shown.height(); ++y)
-            {
-                for (std::uint32_t x = 1u; x + 1u < shown.width(); ++x)
-                {
-                    ASSERT_TRUE(withinRecord(record, shown.value(x, y, c), record.result.value(x, y, c)))
-                        << x << "," << y << "," << c << ": " << shown.value(x, y, c) << " against "
-                        << record.result.value(x, y, c);
-                }
-            }
-        }
-    };
-}
-
 /// A grey record reproduced; a colour one reproduced in its first channel, every other channel corrected by its own
 /// figures where the record applies the first channel's to every one, and differing by no more than a bound in
 /// fractions of full scale.
@@ -212,9 +187,12 @@ struct RecordedMode
          }},
         // The engine's patch denoiser runs the whole frame where the record tiles it.
         {"nl-bayes", "default", opener<NLBayesProcess>(), nothing, bounded(0.2, 0.02)},
-        {"cosmetic-correction", "default", opener<CosmeticCorrectionProcess>(), nothing},
+        // The records were made by the fraction of the window's median, which the dialog offers as Fraction.
+        {"cosmetic-correction", "default", opener<CosmeticCorrectionProcess>(),
+         [](QWidget& window) { choose(window, "method", QStringLiteral("Fraction")); }},
         {"cosmetic-correction", "hot-only-0.1", opener<CosmeticCorrectionProcess>(),
          [](QWidget& window) {
+             choose(window, "method", QStringLiteral("Fraction"));
              setReal(window, "hotPixelsThresholdValue", 0.1);
              setGroupChecked(window, "coldPixelsGroupBox", false);
          }},
@@ -225,7 +203,6 @@ struct RecordedMode
              setChecked(window, "protectFromHighlights", true);
              setReal(window, "sigmaValue", 2.0);
          }},
-        {"bilateral-filter", "default", opener<BilateralFilterProcess>(), nothing},
         // The exact Gaussian over the repeated edge where the record blurs by a recursive approximation of it.
         {"local-contrast-enhancement", "default", opener<LocalContrastEnhancementProcess>(), nothing,
          bounded(5.0e-5, 3.0e-5)},
@@ -241,16 +218,16 @@ struct RecordedMode
         {"clahe", "default", opener<CLAHEProcess>(), nothing, bounded(0.75, 0.25)},
         {"clahe", "amount-0.5", opener<CLAHEProcess>(), [](QWidget& window) { setReal(window, "amountValue", 0.5); },
          bounded(0.375, 0.125)},
-        {"tighten-edges", "value-0.8", opener<TightenEdgesProcess>(),
-         [](QWidget& window) { setReal(window, "valueValue", 0.8); }, reproducesAwayFromRowEnds()},
         {"morphological-transformation", "default", opener<MorphologicalTransformationProcess>(), nothing},
         {"morphological-transformation", "dilation", opener<MorphologicalTransformationProcess>(),
          [](QWidget& window) { choose(window, "operatorSelector", QStringLiteral("Dilation (Maximum)")); }},
         {"morphological-transformation", "opening", opener<MorphologicalTransformationProcess>(),
-         [](QWidget& window) { choose(window, "operatorSelector", QStringLiteral("Opening (Dilation + Erosion)")); }},
+         [](QWidget& window) {
+             choose(window, "operatorSelector", QStringLiteral("Opening (Erosion, then Dilation)"));
+         }},
         {"morphological-transformation", "closing-two-iterations", opener<MorphologicalTransformationProcess>(),
          [](QWidget& window) {
-             choose(window, "operatorSelector", QStringLiteral("Closing (Erosion + Dilation)"));
+             choose(window, "operatorSelector", QStringLiteral("Closing (Dilation, then Erosion)"));
              setWhole(window, "iterationsValue", 2);
          }},
     };

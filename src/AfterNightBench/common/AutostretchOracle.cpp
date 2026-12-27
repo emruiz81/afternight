@@ -1,7 +1,20 @@
+// The complete autostretch's definition and the evidence a run records for it.
+//
+// **The automatic stretch is derived from Siril's.** The transfers here restate the automatic stretch of Siril
+// (https://gitlab.com/free-astro/siril, `find_linked_midtones_balance` and `find_unlinked_midtones_balance` of
+// `siril/src/filters/mtf.c` at commit 72503e4be1b1cc355272fc61da2f1cb603d0c47d), whose file states
+// `Copyright (C) 2005-2011 Francois Meyer (dulle at free.fr)` and
+// `Copyright (C) 2012-2024 team free-astro (see more in AUTHORS file)` under the GNU General Public License,
+// version 3 or any later version; this file is part of that derived work and is distributed under the same
+// licence. The shadow point a number of normalized deviations from the median, a deviation of zero taken as 0.001,
+// the mirror about the highlights only when every channel's median is above one half, the linked transfer's mean
+// over the channels and the balance that sends the median to the target are Siril's; the exact statistics, the
+// evaluation in long double and the output checks are AfterNight's. The provenance note is
+// `docs/dev/GENERALIZED_HYPERBOLIC_STRETCH_PROVENANCE.md`.
+
 // SPDX-License-Identifier: GPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 Ezequiel Ruiz
 
-// The complete autostretch's definition and the evidence a run records for it.
 #include "AutostretchOracle.h"
 
 #include "AutostretchScenarios.h"

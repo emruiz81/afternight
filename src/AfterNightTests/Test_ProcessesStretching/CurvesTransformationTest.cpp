@@ -312,6 +312,21 @@ TEST(CurvesTransformationTest, EveryChannelChoiceRunsAndAStoredChannelsCurveLeav
     }
 }
 
+// The history step names the curve that ran: its points, after the channel and the interpolation.
+TEST(CurvesTransformationTest, TheStepNamesTheCurvesPoints)
+{
+    std::unique_ptr<ProcessTestContext> context = openProcessContext();
+    ASSERT_NE(context, nullptr);
+    const InstalledContext installed(*context);
+    ViewHandle view = fixtureView(context->engineSession(), "scene-rgb-float32");
+    ASSERT_NE(view, nullptr);
+    WindowHandle<CurvesTransformationProcess> process = openWindow<CurvesTransformationProcess>(*view);
+    setCurve(*process, RecordedCurve{.mode = "three", .points = &kThreeNodes, .interpolation = "Linear"});
+    const std::string step = process->stepOfCurrentSettings().description;
+    EXPECT_NE(step.find("Interpolation: Linear"), std::string::npos) << step;
+    EXPECT_NE(step.find("Points: (0.0000, 0.0000), (0.3000, 0.5000), (1.0000, 1.0000)"), std::string::npos) << step;
+}
+
 TEST(CurvesTransformationTest, TheIdentityCurveLeavesTheImageAsItIs)
 {
     for (const char* input : {"scene-rgb-float32", "scene-rgb-uint16", "scene-mono-int16"})

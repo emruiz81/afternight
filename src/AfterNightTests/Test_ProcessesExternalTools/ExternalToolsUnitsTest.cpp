@@ -16,7 +16,6 @@
 #include "controls/settings/StarNetCliTools.h"
 #include "processes/DeepSNRProcess.h"
 #include "processes/StarnetProcess.h"
-#include "processes/StarnetStarMaskProcess.h"
 
 #include "fixtures/common/CombinationCases.h"
 
@@ -93,12 +92,14 @@ private:
     return StarnetProcess::toolRequest(settings, StandInTools::executablePath());
 }
 
-/// The star mask's request over a stand-in.
+/// StarNet's request for its star mask alone over a stand-in.
 [[nodiscard]] ExternalToolRequest starMaskRequest(bool preStretch)
 {
-    StarnetStarMaskProcess::Settings settings;
+    StarnetProcess::Settings settings;
     settings.preStretch = preStretch;
-    return StarnetStarMaskProcess::toolRequest(settings, StandInTools::executablePath());
+    settings.generateStarOutput = true;
+    settings.starOutputMode = QStringLiteral("mask-only");
+    return StarnetProcess::toolRequest(settings, StandInTools::executablePath());
 }
 
 /// DeepSNR's request over a stand-in, its smallest size lowered so the fixture scenes reach it.
@@ -332,11 +333,16 @@ TEST_F(ExternalToolsUnitsTest, TheWindowsRequestsSpellTheirPrograms)
     EXPECT_FALSE(third.wantsMask);
     EXPECT_FALSE(third.wantsStars);
 
-    StarnetStarMaskProcess::Settings mask;
+    StarnetProcess::Settings mask;
     mask.preStretch = true;
     mask.stride = 2;
-    const ExternalToolRequest fourth = StarnetStarMaskProcess::toolRequest(mask, QStringLiteral("starnet2.exe"));
-    EXPECT_EQ(fourth.preStretch, an::ExternalToolPreStretch::Linked);
+    mask.generateStarOutput = true;
+    mask.starOutputMode = QStringLiteral("mask-only");
+    EXPECT_FALSE(StarnetProcess::requestsStarlessOutput(mask));
+    EXPECT_TRUE(StarnetProcess::requestsMaskOutput(mask.starOutputMode));
+    EXPECT_FALSE(StarnetProcess::requestsUnscreenOutput(mask.starOutputMode));
+    const ExternalToolRequest fourth = StarnetProcess::toolRequest(mask, QStringLiteral("starnet2.exe"));
+    EXPECT_EQ(fourth.preStretch, an::ExternalToolPreStretch::Unlinked);
     EXPECT_FALSE(fourth.wantsImage);
     EXPECT_TRUE(fourth.wantsMask);
     EXPECT_FALSE(fourth.wantsStars);

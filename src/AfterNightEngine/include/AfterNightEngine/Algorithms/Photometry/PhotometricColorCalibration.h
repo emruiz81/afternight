@@ -1,19 +1,23 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
-// SPDX-FileCopyrightText: 2026 Ezequiel Ruiz
-
 /// @file
 /// Photometric colour calibration: three channel gains from catalog colours.
 ///
 /// **The colour model is a stated function of one catalog colour.** `predictPhotometricColorRatios`
-/// is an empirical relation between a Gaia BP minus RP colour index and the red and blue fluxes
-/// relative to green, clamped to the colour range it was fitted over. It is named here
+/// is an approximation of how a star's red and blue fluxes relative to green follow its Gaia BP minus RP
+/// colour index, over a stated range of colours. It is named here
 /// rather than buried in the fit so a test can hold it to its own definition; the spectrophotometric
 /// route in `Algorithms/Spectrophotometry/SpectrophotometricColorCalibration.h` replaces the model
 /// with a measured response and ends in the same apply.
 ///
+/// **A star of the Sun's colour is white.** The model's ratios are one at `kPhotometricWhiteColorIndex`, so the gains
+/// bring a star of that colour to equal red, green and blue, as nearly as the camera's own response follows the model;
+/// a hotter star comes out bluer and a cooler one redder.
+/// The model has to name a white because a catalog colour does not carry one: BP minus RP is zero for a star like
+/// Vega, and a calibration that took that zero for white would turn every star like the Sun orange.
+///
 /// **The fit is a robust ratio, not a regression.** Each sample's expected-over-observed ratio is a
 /// candidate gain; the gain is the median of the candidates inside a robust clipping window around
-/// their median. Nothing here depends on the order the samples arrive in.
+/// their median. Nothing here depends on the order the samples arrive in. A star the catalog gives no
+/// colour has no expected ratio, so it is counted and left out rather than fitted on a guess.
 ///
 /// **Orchestration composes published operations.** `calibratePhotometricColor` detects with the
 /// star domain, matches with the catalog domain, fits here and applies through
@@ -22,6 +26,23 @@
 ///
 /// The sky window the apply measures is not clamped to the unit interval, and the whole calibration
 /// inherits that from `Algorithms/Photometry/ColorCalibrationApply.h`.
+///
+/// **The colour model and the gain fit are AfterNight's own.** They are ported from no other work; the sky and its
+/// offsets, below, are the only derived part.
+///
+/// **The sky and its offsets follow Siril.** `calibratePhotometricColor` takes the sky and the offsets in the order of
+/// Siril's photometric colour calibration, by Francois Meyer and team free-astro, its background reference by Adrian
+/// Knagg-Baugh (https://gitlab.com/free-astro/siril, `siril/src/algos/photometric_cc.c` at commit
+/// 07d942814b1fc1052765cf18fa9c524b4e8a269c), whose file states
+/// `Copyright (C) 2005-2011 Francois Meyer (dulle at free.fr)` and
+/// `Copyright (C) 2012-2026 team free-astro (see more in AUTHORS file)` under the GNU General Public License, version 3
+/// or any later version: every channel's sky, then each offset as the mean of the three skies less the channel's sky
+/// times its gain. That part is a derived work distributed under the same licence, as this header is;
+/// `Algorithms/Photometry/ColorCalibrationApply.h` holds it, and `docs/dev/COLOR_CALIBRATION_BACKGROUND_PROVENANCE.md`
+/// is the provenance note.
+
+// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-FileCopyrightText: 2026 Ezequiel Ruiz
 
 #pragma once
 
@@ -65,19 +86,28 @@ inline constexpr double kPhotometricRedColorSlope = 0.32;
 /// The exponent slope of the blue-to-green ratio against BP minus RP, per magnitude of colour.
 inline constexpr double kPhotometricBlueColorSlope = -0.40;
 
-/// The bluest colour index the model was fitted over; a bluer star is evaluated here.
+/// The bluest colour index the model answers for; a bluer star is evaluated here.
 inline constexpr double kPhotometricColorIndexFloor = -0.5;
 
-/// The reddest colour index the model was fitted over; a redder star is evaluated here.
+/// The reddest colour index the model answers for; a redder star is evaluated here.
 inline constexpr double kPhotometricColorIndexCeiling = 3.5;
 
-/// The colour index assumed for a star whose catalog carries none: a solar-like star.
-inline constexpr double kPhotometricDefaultColorIndex = 0.0;
+/// The colour index of the star the calibration makes white: the Sun's.
+///
+/// The Sun's BP minus RP is 0.818 with an uncertainty of 0.029 from the solar analogues of Gaia DR3 (Gaia
+/// Collaboration, Creevey et al. 2023, Astronomy & Astrophysics 674, A39), stated here to the two decimals that
+/// uncertainty supports.
+inline constexpr double kPhotometricWhiteColorIndex = 0.82;
+
+/// The colour index the model answers with for an absent one: the Sun's, whose ratios are one.
+///
+/// The gain fit asks for none: it leaves out a star whose catalog carries no colour.
+inline constexpr double kPhotometricDefaultColorIndex = kPhotometricWhiteColorIndex;
 
 /// The smallest flux a colour sample's channel may carry and still form a ratio.
 inline constexpr double kMinimumPhotometricSampleFlux = 1.0e-9;
 
-/// The floor on the robust scale of the gain candidates, as a dimensionless ratio.
+/// The floor on the robust scale of the gain candidates, as a share of their median.
 inline constexpr double kDefaultMinimumColorGainRobustScale = 0.05;
 
 /// Whether a filter name says the frame is narrowband and therefore not photometrically calibrable.
@@ -126,8 +156,9 @@ struct PhotometricColorRatios
 
 /// The expected red and blue fluxes relative to green for a star of one Gaia colour.
 ///
-/// `exp(kPhotometricRedColorSlope * colour)` and `exp(kPhotometricBlueColorSlope * colour)` over a
-/// colour clamped into `[kPhotometricColorIndexFloor, kPhotometricColorIndexCeiling]`. An absent
+/// `exp(kPhotometricRedColorSlope * d)` and `exp(kPhotometricBlueColorSlope * d)`, with `d` the colour
+/// clamped into `[kPhotometricColorIndexFloor, kPhotometricColorIndexCeiling]` less
+/// `kPhotometricWhiteColorIndex`, so both are one for a star of the Sun's colour. An absent
 /// colour is evaluated at `kPhotometricDefaultColorIndex`; a non-finite one is treated as absent.
 ///
 /// Thread-safe, reentrant, and allocation-free.
@@ -146,7 +177,8 @@ struct PhotometricColorSample
     /// The catalog magnitude of the matched entry, in the catalog's band.
     double catalogMagnitude = 0.0;
 
-    /// The matched entry's BP minus RP colour index, or absent when the catalog carries none.
+    /// The matched entry's BP minus RP colour index, or absent when the catalog carries none, which leaves the star out
+    /// of the fit.
     std::optional<double> colorIndexBpMinusRp{};
 
     /// Instrumental red flux, in the frame's numeric domain.
@@ -168,15 +200,16 @@ struct PhotometricColorSample
 /// The clipping rule the gain fit re-decides its candidates under, and the smallest sample it accepts.
 struct PhotometricColorFitRequest
 {
-    /// The fewest usable samples a fit needs. At least one.
+    /// The fewest usable samples with a colour a fit needs. At least one.
     std::uint32_t minimumSamples = 10u;
 
     /// How many robust scales from the median a gain candidate may sit and still be retained.
     /// Finite and positive.
     double clipSigmas = 3.0;
 
-    /// Floor on the robust scale of the candidates, as a dimensionless ratio. Finite and not
-    /// negative. The scale is held at or above it before the window is sized.
+    /// Floor on the robust scale of the candidates, as a share of their median. Finite and not
+    /// negative. The scale is held at or above it before the window is sized. A share rather than a
+    /// number, so a channel recorded brighter by a factor is clipped as it would be without it.
     double minimumRobustScale = kDefaultMinimumColorGainRobustScale;
 };
 
@@ -190,18 +223,18 @@ struct PhotometricColorFitResult
     /// How many samples were supplied.
     std::uint32_t suppliedCount = 0u;
 
-    /// How many supplied samples carried three finite fluxes above the floor and were fitted.
+    /// How many supplied samples carried three finite fluxes above the floor.
     std::uint32_t usableCount = 0u;
 
-    /// How many usable samples carried a catalog colour index.
+    /// How many usable samples carried a finite catalog colour index: the ones that were fitted.
     std::uint32_t coloredCount = 0u;
 
-    /// Whether more than half the usable samples carried a colour index, so the fit used the catalog
-    /// colour model rather than the neutral default for most of them.
+    /// Whether more than half the usable samples carried a colour index, so the fit read most of the
+    /// stars that were measured. False says most of them were left out.
     bool usedCatalogColorModel = false;
 
     /// Root mean square of the natural-log residual between the corrected observed ratios and the
-    /// predicted ones, over both colour ratios of every usable sample.
+    /// predicted ones, over both colour ratios of every fitted sample.
     double rmsLogResidual = 0.0;
 
     /// Positions into the supplied span of the samples that were fitted, in input order.
@@ -210,12 +243,13 @@ struct PhotometricColorFitResult
 
 /// Fits red and blue gains relative to green from colour samples.
 ///
-/// A sample is usable when its three fluxes are finite and above `kMinimumPhotometricSampleFlux`.
-/// Each usable sample contributes one red candidate, `predictedRedToGreen / observedRedToGreen`,
+/// A sample is usable when its three fluxes are finite and above `kMinimumPhotometricSampleFlux`, and is
+/// fitted when it carries a finite colour index too.
+/// Each fitted sample contributes one red candidate, `predictedRedToGreen / observedRedToGreen`,
 /// and one blue candidate. A candidate set is reduced to its median and its median absolute
-/// deviation; the deviation is scaled to a sigma and held at or above `minimumRobustScale`;
+/// deviation; the deviation is scaled to a sigma and held at or above `minimumRobustScale` of the median;
 /// candidates within `clipSigmas` sigmas of the median are retained; and the gain is the median of
-/// what remains, or the first median when nothing remains. The window is decided once. Fewer usable
+/// what remains, or the first median when nothing remains. The window is decided once. Fewer fitted
 /// samples than `minimumSamples` is a returned `ErrorCode::EmptySelection`, carrying both counts.
 ///
 /// Every rank is exact and every sum follows input order, so the answer does not depend on the
@@ -228,7 +262,7 @@ struct PhotometricColorFitResult
 /// @return the gains; `ErrorCode::NotInitialized` when `execution` holds nothing;
 ///         `ErrorCode::InvalidArgument` for a request field outside its stated range;
 ///         `ErrorCode::LimitExceeded` above the sample ceiling; `ErrorCode::EmptySelection` for too
-///         few usable samples, carrying the usable count in `ContextKey::Available` and the floor
+///         few samples to fit, carrying their count in `ContextKey::Available` and the floor
 ///         in `ContextKey::Requested`; a memory-budget refusal; `ErrorCode::Cancelled` or
 ///         `ErrorCode::DeadlineExceeded` when the execution stops.
 [[nodiscard]] AFTERNIGHTENGINE_API Result<PhotometricColorFitResult>
@@ -240,7 +274,7 @@ fitPhotometricColorGains(const ExecutionContext& execution, std::span<const Phot
 /// The catalog domain's entry carries one magnitude in one band and no colour, on purpose; the
 /// colour index is a provider fact. This pairs the two without adding a Gaia member to every entry:
 /// the colours are index-aligned with the catalog's entries and may be empty for a catalog that
-/// carries none, in which case every star is evaluated at the default colour.
+/// carries none, in which case no star can be fitted and a calibration is refused.
 struct PhotometricReferenceCatalog
 {
     /// The catalog to match against. Must not be null and must be a built catalog.
@@ -386,8 +420,8 @@ photometricCalibrationTransition(const ImageSemantics& input, const PhotometricC
 ///         range; `ErrorCode::Unsupported` for a frame that is not three-channel linear floating
 ///         RGB or a filter name this build recognises as narrowband; `ErrorCode::EmptySelection`
 ///         when a channel yields no star (carrying the channel in `ContextKey::Completed`), no green
-///         star with a flux matches an entry with a magnitude, or fewer samples than the fit floor
-///         pair; and every failure the composed operations report.
+///         star with a flux matches an entry with a magnitude, or fewer samples with a colour than the
+///         fit floor pair; and every failure the composed operations report.
 [[nodiscard]] AFTERNIGHTENGINE_API Result<PhotometricColorCalibrationResult>
 calibratePhotometricColor(const ExecutionContext& execution, const StarFrameView& frame, void* destination,
                           std::uint64_t destinationBytes, const WcsSolution& solution,

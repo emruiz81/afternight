@@ -3,7 +3,7 @@
   "window": "Banding Reduction <{image}>",
   "controls": [
     {"label": "Amount", "kind": "spinbox", "object": "amountValue", "group": "", "visible": true, "default": "1.00", "min": 0, "max": 4, "step": 0.05, "decimals": 2, "slider": true},
-    {"label": "Protect From Highlights", "kind": "check", "object": "protectFromHighlights", "group": "", "visible": true, "default": "Off"},
+    {"label": "Exclude highlights from the measurement", "kind": "check", "object": "protectFromHighlights", "group": "", "visible": true, "default": "Off"},
     {"label": "Sigma", "kind": "spinbox", "object": "sigmaValue", "group": "", "visible": true, "default": "1.00", "min": 0, "max": 5, "step": 0.05, "decimals": 2, "slider": true},
     {"label": "Vertical Banding", "kind": "check", "object": "verticalBanding", "group": "", "visible": true, "default": "Off"},
     {"label": "Target Image", "kind": "combo", "object": "targetImageSelector", "group": "", "visible": true, "varies": ["default", "options"]},

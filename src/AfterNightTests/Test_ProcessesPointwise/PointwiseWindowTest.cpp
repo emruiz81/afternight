@@ -1505,9 +1505,8 @@ protected:
 
 } // namespace
 
-// launch: the exposure control says what its factor does - which is not stops, and which still brightens between
-// -0.10 and zero - rather than promising stops and a darkening it does not give.
-TEST_F(ExposureControlTest, TheControlSaysWhatItsFactorDoes)
+// launch: the exposure control is in stops - from -5.00 to +5.00 EV in steps of 0.05 - and says what a stop does.
+TEST_F(ExposureControlTest, TheControlIsInStops)
 {
     std::optional<an::consumer::ImageAsset> asset = an::tests::viewer::makeAsset<float>(
         session(), kWidth, kHeight, Channels::Rgb,
@@ -1515,23 +1514,64 @@ TEST_F(ExposureControlTest, TheControlSaysWhatItsFactorDoes)
     ASSERT_TRUE(asset.has_value());
     ViewHandle target = assetView(std::move(*asset));
     WindowHandle window = process().open(*target);
+    auto* box = window->findChild<QDoubleSpinBox*>(QStringLiteral("exposureValue"));
+    ASSERT_NE(box, nullptr);
+    EXPECT_DOUBLE_EQ(box->minimum(), -5.0);
+    EXPECT_DOUBLE_EQ(box->maximum(), 5.0);
+    EXPECT_DOUBLE_EQ(box->singleStep(), 0.05);
+    EXPECT_EQ(box->decimals(), 2);
+    EXPECT_DOUBLE_EQ(box->value(), 0.0);
+    EXPECT_EQ(box->suffix(), QStringLiteral(" EV"));
     for (const char* name : {"exposureValue", "exposureSlider"})
     {
         auto* control = window->findChild<QWidget*>(QString::fromLatin1(name));
         ASSERT_NE(control, nullptr) << name;
         const QString said = control->toolTip();
-        EXPECT_FALSE(said.contains(QStringLiteral("stops"))) << name << ": " << said.toStdString();
-        EXPECT_FALSE(said.contains(QStringLiteral("Negative values darken"))) << name << ": " << said.toStdString();
-        EXPECT_TRUE(said.contains(QStringLiteral("1 + value / 5"))) << name << ": " << said.toStdString();
-        EXPECT_TRUE(said.contains(QStringLiteral("1.02 + value / 5"))) << name << ": " << said.toStdString();
-        EXPECT_TRUE(said.contains(QStringLiteral("-0.10"))) << name << ": " << said.toStdString();
+        EXPECT_TRUE(said.contains(QStringLiteral("stops"))) << name << ": " << said.toStdString();
+        EXPECT_TRUE(said.contains(QStringLiteral("+1 doubles"))) << name << ": " << said.toStdString();
+        EXPECT_TRUE(said.contains(QStringLiteral("-1 halves"))) << name << ": " << said.toStdString();
+        EXPECT_FALSE(said.contains(QStringLiteral("value / 5"))) << name << ": " << said.toStdString();
     }
-    EXPECT_FLOAT_EQ(ExposureCorrectionProcess::exposureFactor(1.0), 1.2f);
-    EXPECT_FLOAT_EQ(ExposureCorrectionProcess::exposureFactor(-1.0), 0.82f);
-    EXPECT_FLOAT_EQ(ExposureCorrectionProcess::exposureFactor(-0.1), 1.0f);
-    EXPECT_GT(ExposureCorrectionProcess::exposureFactor(-0.05), 1.0f) << "a small negative value still brightens";
     window.reset();
     dropView(context(), target);
+}
+
+// apply: a stop doubles every sample below the clamp and minus one halves it; a sample a stop takes past one is held at
+// one.
+TEST_F(ExposureControlTest, AStopDoublesASampleAndMinusOneHalvesIt)
+{
+    const auto value = [](std::uint32_t x, std::uint32_t y, std::uint32_t c) {
+        return 0.1f + 0.05f * static_cast<float>((x + y + c) % 8u);
+    };
+    const auto made = [this, &value]() {
+        return an::tests::viewer::makeAsset<float>(session(), kWidth, kHeight, Channels::Rgb, value);
+    };
+    std::optional<an::consumer::ImageAsset> brighter = made();
+    std::optional<an::consumer::ImageAsset> darker = made();
+    std::optional<an::consumer::ImageAsset> bright = an::tests::viewer::makeAsset<float>(
+        session(), kWidth, kHeight, Channels::Rgb, [](std::uint32_t, std::uint32_t, std::uint32_t) { return 0.7f; });
+    ASSERT_TRUE(brighter.has_value() && darker.has_value() && bright.has_value());
+
+    const std::optional<fixtures::FixtureSamples> doubled =
+        appliedTo(context(), process(), std::move(*brighter), "exposure-1");
+    const std::optional<fixtures::FixtureSamples> halved =
+        appliedTo(context(), process(), std::move(*darker), "exposure-minus-1");
+    const std::optional<fixtures::FixtureSamples> held =
+        appliedTo(context(), process(), std::move(*bright), "exposure-1");
+    ASSERT_TRUE(doubled.has_value() && halved.has_value() && held.has_value());
+    for (std::uint32_t c = 0u; c < 3u; ++c)
+    {
+        for (std::uint32_t y = 0u; y < kHeight; ++y)
+        {
+            for (std::uint32_t x = 0u; x < kWidth; ++x)
+            {
+                const double before = static_cast<double>(value(x, y, c));
+                EXPECT_NEAR(doubled->value(x, y, c), 2.0 * before, 1.0e-6) << x << "," << y << "," << c;
+                EXPECT_NEAR(halved->value(x, y, c), 0.5 * before, 1.0e-6) << x << "," << y << "," << c;
+                EXPECT_EQ(held->value(x, y, c), 1.0) << x << "," << y << "," << c;
+            }
+        }
+    }
 }
 
 // preview: a run over a view of a sixteen-bit target takes the whole target's background in the units the lightness is

@@ -199,7 +199,7 @@ many other fields. AfterNight shows it in the EXIF Viewer, and a TIFF, PNG or JP
 ### Exposure stop
 
 A doubling or a halving of the light: a change of \(s\) stops multiplies a linear signal by \(2^s\), so +1 doubles it
-and -1 halves it. The value of Exposure Correction is not a number of stops.
+and -1 halves it. Exposure Correction's **Exposure** is a number of stops.
 
 ### Extension host
 
@@ -738,8 +738,9 @@ above it is lost. Histogram Transformation sets it with **Highlights**. See also
 ### White reference
 
 What a color calibration takes as white. In Spectrophotometric Color Calibration, a reference spectrum chosen by name
-and version, which sets the balance point at which the fit is evaluated. In Color Calibration, an image, or a
-rectangle of one, whose channels' means above the background set the gains.
+and version, which sets the balance point at which the fit is evaluated. In Photometric Color Calibration, always a
+star of the Sun's color. In Color Calibration, an image, or a rectangle of one, whose channels' means above the
+background set the gains.
 
 ### Workspace
 

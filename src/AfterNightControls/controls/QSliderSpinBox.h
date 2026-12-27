@@ -184,3 +184,12 @@ AFTERNIGHTCONTROLS_API void watchPreviewInteraction(QObject* owner, QSliderDoubl
     _CTRL_ = std::make_unique<QSliderDoubleSpinBox>(_MIN_, _MAX_, _STEP_);             \
     QObject::connect(_CTRL_.get(), &QSliderDoubleSpinBox::valueChanged, this, _SLOT_); \
     an::ui::watchPreviewInteraction(this, _CTRL_.get());
+
+// A control whose value is read when it is needed, as a run starts, and whose changes nothing follows.
+#define INIT_SPINBOX_CTRL_NO_SLOT(_CTRL_, _VALUE_, _SLIDER_)      \
+    _CTRL_ = std::make_unique<QSliderSpinBox>(_VALUE_, _SLIDER_); \
+    an::ui::watchPreviewInteraction(this, _CTRL_.get());
+
+#define INIT_D_SPINBOX_CTRL_NO_SLOT(_CTRL_, _VALUE_, _SLIDER_)          \
+    _CTRL_ = std::make_unique<QSliderDoubleSpinBox>(_VALUE_, _SLIDER_); \
+    an::ui::watchPreviewInteraction(this, _CTRL_.get());

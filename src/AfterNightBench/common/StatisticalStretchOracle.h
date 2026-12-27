@@ -1,7 +1,20 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+// Engine-independent statistical stretch definition and complete-output qualification.
+//
+// **Derived from Seti Astro Suite Pro.** The analysis and the curve here restate the Statistical Stretch of Seti Astro
+// Suite Pro (SASPro) 1.16.6.post2 by Franklin Marek (https://github.com/setiastro/setiastrosuitepro,
+// `setiastrosuitepro/src/setiastro/saspro/imageops/stretch.py` at commit 7b98bbb45695cebfab760e61e74e9ef8c73f0e2f),
+// which states no copyright line and whose package metadata declares the GNU General Public License, version 3
+// (GPL-3.0), with no later version; this file is part of that derived work and is distributed under the same licence.
+// The black point at the median less a number of the lower half's robust sigmas, raised to the minimum and held at or
+// below 0.99, or the minimum when clipping is off; the lower half's median absolute deviation over a strided sample,
+// its 400,000-value bound and its 1.4826 scale; the curve with its 1e-12 guard; the six-point highlight curve, whose
+// upper point is raised twice; and the normalization by the largest value are SASPro's. The median and the minimum
+// selected by counting, the stride rounded up, the lower half read whatever its size, the evaluation in long double and
+// the output checks are AfterNight's. The provenance note is `docs/dev/STATISTICAL_STRETCH_PROVENANCE.md`.
+
+// SPDX-License-Identifier: GPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Ezequiel Ruiz
 
-// Engine-independent statistical stretch definition and complete-output qualification.
 #pragma once
 
 #include "Results.h"
@@ -42,7 +55,7 @@ struct StatisticalStretchReference
 [[nodiscard]] StatisticalStretchReference measureStatisticalStretch(const StretchSettings& settings,
                                                                     std::span<const float> input);
 
-/// The statistical stretch, written from its definition. No engine coefficients or evaluator are used.
+/// The statistical stretch, restated from SASPro's definition. No engine coefficients or evaluator are used.
 ///
 /// A sample `v` is rescaled to `r = (v - b) / (1 - b)` for the black point `b`, and `r` is held to
 /// the unit interval: everything at or below the black point is cut to zero, as the stretch's

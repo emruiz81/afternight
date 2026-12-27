@@ -62,11 +62,6 @@ bool BandingReductionProcess::requiresExclusiveAccessStatic()
 
 BandingReductionProcess::~BandingReductionProcess() {}
 
-void BandingReductionProcess::on_kernelSize_currentTextChanged(const QString& text)
-{
-    settingsUpdated();
-}
-
 void BandingReductionProcess::on_amountChanged(double value)
 {
     settingsUpdated();
@@ -131,7 +126,7 @@ an::ui::ProcessStep BandingReductionProcess::describeTypedProcessStep(const Band
     std::string description = fmt::format("Amount {}", params.amount);
     if (params.protectFromHighlights)
     {
-        description += fmt::format(", Inv Sigma {}", params.sigma);
+        description += fmt::format(", Sigma {}", params.sigma);
     }
     description += fmt::format(", Vertical Banding: {}", params.verticalBanding);
     description += process_utils::channelStepSuffix(m_image_view_control, m_ui.channelSelector);

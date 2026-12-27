@@ -543,7 +543,10 @@ controls:
     scope: The whole image, all three channels, with the mask blended afterwards. On a sequence, every frame.
     persistence: >-
       The history records **Spectrophotometric Color Calibration** as `Response profile: <id>, White reference: <id>,
-      Background neutralization: on`, without the gains. The header cards record `ANCCAL` as `spcc`, the gains in
+      Background neutralization: on`, followed by the catalog match, the photometry and the fit, as `Magnitude limit:
+      auto, Match radius: 5.00", Sources: 4096, Source SNR: 5.00, Residual: 3.00 px, 3.00", Minimum samples: 35,
+      Aperture: 2.00 FWHM, Annulus clip: 3.00 sigma, Outliers: sigma-clipped refit at 3.00 sigma, 4 iterations`, without
+      the gains. The header cards record `ANCCAL` as `spcc`, the gains in
       `ANCCGN`, the offsets as fractions of full scale in `ANCCOF`, the profile and the white reference with their
       versions in `ANRSPID`, `ANRSPVR`, `ANWREF` and `ANWREFV`, the catalog in `ANCATF`, `ANCATM` and `ANCATP`, the
       recipe `spcc-sampled-xp-color-calibration-v3` in `ANALGOV`, the linearity and channel basis the image had in
@@ -963,7 +966,12 @@ The background takes a cast, or the nebula's color shifts
 - The [Siril SPCC Database](https://gitlab.com/free-astro/siril-spcc-database), by the Siril SPCC Database
   contributors of the Free-Astro/Siril [project](../../reference/glossary.md#project), under the GNU General Public License version 3: the sensor, filter and
   low-pass filter curves and the white-reference spectra of the AfterNight SPCC Response Baseline 2026a are derived
-  from it, converted to AfterNight's format and distributed under the same licence.
+  from it, converted to AfterNight's format and distributed under the same licence. The sky level the calibration
+  neutralizes and the offsets that bring every channel's sky to the mean of the three are derived from the
+  [photometric color calibration of Siril](https://gitlab.com/free-astro/siril/-/blob/07d942814b1fc1052765cf18fa9c524b4e8a269c/src/algos/photometric_cc.c),
+  by Francois Meyer and team free-astro, its background reference by Adrian Knagg-Baugh, Copyright (C) 2005-2011
+  Francois Meyer and Copyright (C) 2012-2026 team free-astro, under the GNU General Public
+  License, version 3 or later, and are distributed under that licence; **About > About AfterNight** credits it.
 - H. Akima,
   [A New Method of Interpolation and Smooth Curve Fitting Based on Local Procedures](https://doi.org/10.1145/321607.321609),
   Journal of the ACM 17, 589 (1970), the interpolation and integral of equation (2), computed to the same numbers as

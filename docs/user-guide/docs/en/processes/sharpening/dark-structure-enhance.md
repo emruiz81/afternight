@@ -21,7 +21,7 @@ glance:
     The same view, replaced, with one history step. Its size, channels and pixel type are kept. With Create mask image
     on, an Apply to a single image also opens the mask it used as a new image.
   state: A stretched image, mono or RGB, whose dust lanes or dark nebulae should stand out more.
-derived: false
+derived: true
 ---
 # Dark Structure Enhance
 
@@ -38,7 +38,7 @@ and [pixel type](../../reference/glossary.md#pixel-type), and adds one step to i
 the mask as an image of its own.
 
 ```figure
-image: ../../assets/images/processes/star-operations/dark-structure-enhance.webp
+image: ../../assets/images/processes/sharpening/dark-structure-enhance.webp
 alt: >-
   The Dark Structure Enhance task's column. At its top the compact readout of the preview: the plate solution's scale,
   a small histogram of three colored curves with spikes, the clipped fractions, and Min, Max, Mean, Median and StdDev,
@@ -258,12 +258,12 @@ The picture above shows the task at its defaults, with its preview area in the m
 
 ```figure
 images:
-  - image: ../../assets/images/processes/star-operations/dark-structure-enhance-before.webp
+  - image: ../../assets/images/processes/sharpening/dark-structure-enhance-before.webp
     alt: >-
       A crop of the nebula at full resolution before the process: bright red and white clouds crossed by brown dust
       lanes, with many stars on a gray background.
     label: Before
-  - image: ../../assets/images/processes/star-operations/dark-structure-enhance-after.webp
+  - image: ../../assets/images/processes/sharpening/dark-structure-enhance-after.webp
     alt: >-
       The same crop after the process: the dust lanes and the darker gaps between the clouds are deeper and stand out
       more, while the bright clouds and the stars keep their brightness.
@@ -332,10 +332,21 @@ No mask image opens
 - [Histogram Transformation](../stretching/histogram-transformation.md), for the stretch that comes first.
 - [Multiscale Linear Transform](../multiscale/multiscale-linear.md), to work on the starlet layers themselves, with
   controls for each layer.
-- [Local Contrast Enhancement](../sharpening/local-contrast-enhancement.md) and [CLAHE](../sharpening/clahe.md),
+- [Local Contrast Enhancement](local-contrast-enhancement.md) and [CLAHE](clahe.md),
   which raise contrast in bright and dark places alike.
-- [Range Selection](../analysis/range-selection.md), for a mask chosen by brightness rather than by structure.
+- [Range Selection](../masking/range-selection.md), for a mask chosen by brightness rather than by structure.
 - [Mask Drawing](../masking/mask-drawing.md) and [Masks](../../interface/masks.md), to draw and attach a mask that
   protects stars or background.
 - [Tasks](../../interface/tasks.md), for the preview, the canvas's floating toolbar, the run in the column and what
   every task shares.
+
+## Credits
+
+- Dark Structure Enhance is a derived work of
+  [DarkStructureEnhance 1.1](https://gitlab.com/pixinsight/PJSR/-/blob/d35060ca29699fc70293f7d56af50a4e48d1ab3f/src/scripts/misc/DarkStructureEnhance.js),
+  a PixInsight script by Carlos Sonnenstein (the algorithm) and Oriol Lehmkuhl (the script) of the PixInsight Team,
+  Copyright (C) 2009 Carlos Sonnenstein (PTeam) & Oriol Lehmkuhl (PTeam), under the GNU General Public License,
+  version 3, and is distributed under that licence. The two smoothings the mask is the difference of, the mask's
+  denoise, the midtones transfer applied through it, the mapping of **Amount** onto the midtones, the two
+  **Scaling Function** choices and the defaults are the script's. The engine's multiscale transform, the threshold of
+  the mask's denoise and the handling of invalid pixels are AfterNight's. **About > About AfterNight** credits it.

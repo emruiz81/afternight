@@ -245,6 +245,15 @@ TEST_F(VersionDialogsTest, TheLicenceCreditsEachDerivedProcessAndDescribesTheOri
         {"NL-Bayes Provenance", "Copyright (c) 2013, Marc Lebrun", "GPL-3.0-or-later"},
         {"Star Detection Provenance", "Copyright (C) 2005-2011 Francois Meyer", "GPL-3.0-or-later"},
         {"Background Sampling Provenance", "Copyright (C) 2005-2011 Francois Meyer", "GPL-3.0-or-later"},
+        // The processes whose arithmetic was carried from a script or from Siril's code, each under the licence its
+        // upstream states: no later version where the script says version 3 alone.
+        {"Dark Structure Enhance Provenance", "Copyright (C) 2009 Carlos Sonnenstein (PTeam) & Oriol Lehmkuhl (PTeam)",
+         "GPL-3.0-only"},
+        {"SCNR Provenance", "Copyright (C) 2005-2011 Francois Meyer", "GPL-3.0-or-later"},
+        {"Star Reduction Provenance", "Copyright (C) 2023-2026 Mike Cranfield", "GPL-3.0-only"},
+        {"Color Calibration Background Provenance", "Copyright (C) 2005-2011 Francois Meyer", "GPL-3.0-or-later"},
+        // A work that states no copyright line is credited by its author's name.
+        {"Statistical Stretch Provenance", "Franklin Marek", "GPL-3.0"},
     };
     for (const Derived& process : derived)
     {
@@ -265,6 +274,30 @@ TEST_F(VersionDialogsTest, TheLicenceCreditsEachDerivedProcessAndDescribesTheOri
                               "states no copyright line", "CeCILL", "distributes it under the GNU GPL"})
     {
         EXPECT_TRUE(localContrast.contains(QString::fromUtf8(words))) << words << ": " << localContrast.toStdString();
+    }
+
+    // The stretch family derives from two works under two licences: Siril's code, version 3 or any later version,
+    // and Mike Cranfield's script, version 3 alone. The engine's stretch carries both, so it is distributed under the
+    // narrower of the two, and the credit says so.
+    const QString stretch = provenanceSection(licence, QStringLiteral("Generalized Hyperbolic Stretch Provenance"));
+    ASSERT_FALSE(stretch.isEmpty()) << licence.toStdString();
+    for (const char* words :
+         {"is a derived work of", "Copyright (C) 2005-2011 Francois Meyer", "Copyright (C) 2012-2024 team free-astro",
+          "GPL-3.0-or-later", "Copyright (C) 2021-2024 Mike Cranfield", "David Payne", "GPL-3.0-only",
+          "distributed under GPL-3.0-only"})
+    {
+        EXPECT_TRUE(stretch.contains(QString::fromUtf8(words))) << words << ": " << stretch.toStdString();
+    }
+
+    // The colour calibrations' background reference names its authors - Siril's, and the author of the reference
+    // itself - and every process that applies the offsets it gives: Background Neutralization as well as the two
+    // calibrations.
+    const QString background = provenanceSection(licence, QStringLiteral("Color Calibration Background Provenance"));
+    ASSERT_FALSE(background.isEmpty()) << licence.toStdString();
+    for (const char* words : {"by Francois Meyer and team free-astro", "Adrian Knagg-Baugh", "Photometric",
+                              "Spectrophotometric", "Background Neutralization"})
+    {
+        EXPECT_TRUE(background.contains(QString::fromUtf8(words))) << words << ": " << background.toStdString();
     }
 }
 

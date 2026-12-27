@@ -133,7 +133,8 @@ struct PhotometricColorCalibrationProcess::RunOutcome
     an::Status status = an::Status::success();
     an::ColorChannelGains gains{1.0, 1.0, 1.0};
     std::uint32_t matchedStars = 0u;
-    bool usedCatalogColorModel = false;
+    /// Whether most of the matched stars had a Gaia colour, and so took part in the fit.
+    bool mostStarsFitted = false;
     std::vector<an::PhotometricColorSample> samples;
 };
 
@@ -174,15 +175,13 @@ void PccMatchedStarOverlay::onDraw(QPainter& painter)
 
     const double scale = m_ViewWidget->getCurrentScaleFactor();
     constexpr double kCircleRadiusPx = 8.0;
+    QPen pen(QColor(0, 220, 80));
+    pen.setWidth(2);
+    pen.setCosmetic(true);
+    painter.setPen(pen);
+    painter.setBrush(Qt::NoBrush);
     for (const an::PhotometricColorSample& sample : snapshot)
     {
-        // Green where the catalog gave the star's colour, yellow where the neutral default stood in.
-        const QColor color = sample.colorIndexBpMinusRp.has_value() ? QColor(0, 220, 80) : QColor(220, 200, 40);
-        QPen pen(color);
-        pen.setWidth(2);
-        pen.setCosmetic(true);
-        painter.setPen(pen);
-        painter.setBrush(Qt::NoBrush);
         // An engine pixel coordinate puts a column's centre at its index plus one half, where the view draws it.
         painter.drawEllipse(QPointF(sample.position.x * scale, sample.position.y * scale), kCircleRadiusPx,
                             kCircleRadiusPx);
@@ -688,7 +687,7 @@ void PhotometricColorCalibrationProcess::applyCalibration()
 
             outcome->gains = calibrated->fit.gains;
             outcome->matchedStars = static_cast<std::uint32_t>(calibrated->fit.usedSampleIndices.size());
-            outcome->usedCatalogColorModel = calibrated->fit.usedCatalogColorModel;
+            outcome->mostStarsFitted = calibrated->fit.usedCatalogColorModel;
             for (const std::uint32_t used : calibrated->fit.usedSampleIndices)
             {
                 if (used < calibrated->samples.size())
@@ -730,9 +729,10 @@ void PhotometricColorCalibrationProcess::finalizeCalibration(const RunOutcome& o
         m_hasCalibrationResult = true;
         m_ui.warningBanner->setVisible(false);
         m_ui.actionButton->setVisible(false);
-        const QString model = outcome.usedCatalogColorModel
+        const QString model = outcome.mostStarsFitted
                                   ? tr("Calibrated with the Gaia color model.")
-                                  : tr("Calibrated with the neutral color default for most stars.");
+                                  : tr("Calibrated with the Gaia color model. Most stars found in the catalog have no "
+                                       "Gaia color and were left out.");
         m_ui.statusLabel->setText(tr("%1 Matched stars: %2. Gains R=%3 G=1.000 B=%4")
                                       .arg(model)
                                       .arg(static_cast<qulonglong>(outcome.matchedStars))

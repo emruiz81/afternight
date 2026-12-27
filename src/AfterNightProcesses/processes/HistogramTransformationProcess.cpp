@@ -39,11 +39,34 @@ constexpr const char* kProcessingOperation = "histogram-mtf";
     return an::Status::failure(code, std::move(message));
 }
 
-/// The history's and the lineage's account of a run's parameters.
-[[nodiscard]] std::string describeParameters(const HistogramTransformationParams& params)
+/// One channel's screen transfer as the history and the lineage state it.
+[[nodiscard]] std::string describeTransfer(const an::MidtonesTransferParameters& transfer)
 {
-    return fmt::format("Channel: {}, Shadows: {:.6f}, Midtones: {:.6f}, Highlights: {:.6f}", params.channelLabel,
-                       params.shadows, params.midtones, params.highlights);
+    return fmt::format("Shadows: {:.6f}, Midtones: {:.6f}, Highlights: {:.6f}", transfer.shadows, transfer.midtones,
+                       transfer.highlights);
+}
+
+/// The history's and the lineage's account of what a run applied: the sliders' transfer on the channel chosen, or the
+/// automatic stretch with the transfer it derived from the image - one for every channel when linked, one for each
+/// channel when not.
+[[nodiscard]] std::string describeRun(const HistogramTransformationParams& params, const HistogramTransfer& transfer)
+{
+    if (params.autoStretch == HistogramAutoStretch::Linked)
+    {
+        return fmt::format("Auto stretch (linked), every channel: {}", describeTransfer(transfer.channels[0]));
+    }
+    if (params.autoStretch == HistogramAutoStretch::Unlinked)
+    {
+        constexpr std::array<const char*, 3u> kNames{"Red", "Green", "Blue"};
+        std::string described = "Auto stretch (unlinked)";
+        for (std::size_t channel = 0u; channel < kNames.size(); ++channel)
+        {
+            described += fmt::format("{} {}: {}", channel == 0u ? "," : ";", kNames[channel],
+                                     describeTransfer(transfer.channels[channel]));
+        }
+        return described;
+    }
+    return fmt::format("Channel: {}, {}", params.channelLabel, describeTransfer(transfer.channels[0]));
 }
 
 /// The engine's stretch request for a transfer: a screen transfer per channel on the channels it changes.
@@ -347,7 +370,7 @@ void HistogramTransformationProcess::onMidtonesChanged(double midtones)
     recalculateHistogramPreview();
 }
 
-void HistogramTransformationProcess::onHightlightsChanged(double highlights)
+void HistogramTransformationProcess::onHighlightsChanged(double highlights)
 {
     clearAutoStretchState();
     m_IgnoreLastValueChangeForRangeSelectors = true;
@@ -563,17 +586,14 @@ void HistogramTransformationProcess::on_highlightsValueChanged(double value)
 
 void HistogramTransformationProcess::on_PreviewClicked2(int state)
 {
+    // The automatic stretch's buttons set the transfer whether the preview shows it or not.
     if (state == Qt::Checked)
     {
         createPreviewControl();
-        m_ui.autostretchLinked->setEnabled(true);
-        m_ui.autostretchUnlinked->setEnabled(isColourTarget());
     }
     else
     {
         destroyPreviewControl();
-        m_ui.autostretchLinked->setEnabled(false);
-        m_ui.autostretchUnlinked->setEnabled(false);
     }
 
     recalculateHistogramPreview();
@@ -672,7 +692,8 @@ void HistogramTransformationProcess::updateSupportedImageChannels()
         }
     }
 
-    m_ui.autostretchUnlinked->setEnabled(isColourTarget() && m_ui.preview->isChecked());
+    // Unlinked stretches a colour image's channels apart; it is offered while the linked stretch is.
+    m_ui.autostretchUnlinked->setEnabled(isColourTarget() && m_ui.autostretchLinked->isEnabled());
 }
 
 void HistogramTransformationProcess::updateSupportedPlotResolutions()
@@ -732,9 +753,16 @@ an::Status HistogramTransformationProcess::executeTypedProcessImpl(const an::ui:
     std::optional<an::ValidityMaskView<const std::uint8_t>> maskView;
     const an::KernelValidityView validity =
         an::ui::processes::stretchValidity(source.metadata(), source.validity(), maskView);
+    // An automatic stretch's transfer is known only now, derived from the image: the run restates its step with it,
+    // and the lineage records it.
+    const std::string applied = describeRun(params, *transfer);
+    if (params.autoStretch != HistogramAutoStretch::None)
+    {
+        destination.restateStep(applied);
+    }
     const StretchRecord record{.effect = an::kStretchImageEffect,
                                .operation = "an::stretchImage",
-                               .detail = describeParameters(params),
+                               .detail = applied,
                                .processingOperation = kProcessingOperation};
     // The result is made from the source - its codes looked up where that is exact, a working copy stretched otherwise
     // - so the destination it replaces need not start as one; a channel the transfer leaves alone keeps its samples.
@@ -745,7 +773,21 @@ an::Status HistogramTransformationProcess::executeTypedProcessImpl(const an::ui:
 an::ui::ProcessStep
 HistogramTransformationProcess::describeTypedProcessStep(const HistogramTransformationParams& params) const
 {
-    return an::ui::ProcessStep{.name = historyStepName(), .description = describeParameters(params)};
+    if (params.autoStretch != HistogramAutoStretch::None)
+    {
+        // What the stretch derives is known once a run has read the image, which restates the step of one image with
+        // it; a sequence's frames each derive their own.
+        const bool sequence = m_image_view_control != nullptr && m_image_view_control->isSequence();
+        return an::ui::ProcessStep{
+            .name = historyStepName(),
+            .description = fmt::format("Auto stretch ({}), derived from {}",
+                                       params.autoStretch == HistogramAutoStretch::Linked ? "linked" : "unlinked",
+                                       sequence ? "each frame" : "the image")};
+    }
+    HistogramTransfer transfer;
+    transfer.channels.fill(an::MidtonesTransferParameters{
+        .midtones = params.midtones, .shadows = params.shadows, .highlights = params.highlights});
+    return an::ui::ProcessStep{.name = historyStepName(), .description = describeRun(params, transfer)};
 }
 
 void HistogramTransformationProcess::resetSettings()
@@ -822,16 +864,8 @@ void HistogramTransformationProcess::enableProcessControlsImpl(bool enabled)
 
     m_ui.channelSelector2->setEnabled(enabled && isColourTarget());
 
-    if (m_ui.preview->isChecked())
-    {
-        m_ui.autostretchLinked->setEnabled(enabled);
-        m_ui.autostretchUnlinked->setEnabled(enabled && isColourTarget());
-    }
-    else
-    {
-        m_ui.autostretchLinked->setEnabled(false);
-        m_ui.autostretchUnlinked->setEnabled(false);
-    }
+    m_ui.autostretchLinked->setEnabled(enabled);
+    m_ui.autostretchUnlinked->setEnabled(enabled && isColourTarget());
 }
 
 void HistogramTransformationProcess::showClippedInfo(const ClippedSamples& clipped, const std::uint64_t samples)

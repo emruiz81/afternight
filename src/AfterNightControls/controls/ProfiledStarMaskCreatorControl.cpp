@@ -170,7 +170,7 @@ an::StarMaskShape starMaskShapeFromText(const QString& text)
     {
         return an::StarMaskShape::Cubic;
     }
-    else if (text == "Quadratic")
+    else if (text == "Quartic")
     {
         return an::StarMaskShape::Quadratic;
     }
@@ -197,14 +197,11 @@ ProfiledStarMaskCreatorControl::ProfiledStarMaskCreatorControl(StarsFilterContro
     QObject::connect(m_ui.shapedAreasGroup, &QGroupBox::clicked, this,
                      &ProfiledStarMaskCreatorControl::on_ShapedAreasGroupBoxClicked);
 
-    INIT_D_SPINBOX_CTRL(scaleFactorControl, m_ui.scaleFactorValue, m_ui.scaleFactorSlider,
-                        &ProfiledStarMaskCreatorControl::on_scaleFactorChanged);
-    INIT_D_SPINBOX_CTRL(softenEdgesControl, m_ui.softenEdgesValue, m_ui.softenEdgesSlider,
-                        &ProfiledStarMaskCreatorControl::on_softenEdgesChanged);
-    INIT_D_SPINBOX_CTRL(percentPixelIncreaseControl, m_ui.percentPixelIncreaseValue, m_ui.percentPixelIncreaseSlider,
-                        &ProfiledStarMaskCreatorControl::on_percentPixelIncreaseChanged);
-    INIT_SPINBOX_CTRL(pixelIncreaseControl, m_ui.pixelIncreaseValue, m_ui.pixelIncreaseSlider,
-                      &ProfiledStarMaskCreatorControl::on_pixelIncreaseChanged);
+    INIT_D_SPINBOX_CTRL_NO_SLOT(scaleFactorControl, m_ui.scaleFactorValue, m_ui.scaleFactorSlider);
+    INIT_D_SPINBOX_CTRL_NO_SLOT(softenEdgesControl, m_ui.softenEdgesValue, m_ui.softenEdgesSlider);
+    INIT_D_SPINBOX_CTRL_NO_SLOT(percentPixelIncreaseControl, m_ui.percentPixelIncreaseValue,
+                                m_ui.percentPixelIncreaseSlider);
+    INIT_SPINBOX_CTRL_NO_SLOT(pixelIncreaseControl, m_ui.pixelIncreaseValue, m_ui.pixelIncreaseSlider);
 
     std::string title = fmt::format("Profiled Mask Generation <{}>", m_Process->getViewControl()->getUniqueName());
     setWindowTitle(QString::fromUtf8(title));
@@ -264,14 +261,6 @@ void ProfiledStarMaskCreatorControl::on_dialog_box_button_clicked(QAbstractButto
     }
 }
 
-void ProfiledStarMaskCreatorControl::on_scaleFactorChanged(double value) {}
-
-void ProfiledStarMaskCreatorControl::on_softenEdgesChanged(double value) {}
-
-void ProfiledStarMaskCreatorControl::on_percentPixelIncreaseChanged(double value) {}
-
-void ProfiledStarMaskCreatorControl::on_pixelIncreaseChanged(int value) {}
-
 void ProfiledStarMaskCreatorControl::on_BinaryAreasGroupBoxClicked(bool on)
 {
     if (m_IgnoreLastGroupUpdatedEvent)
@@ -322,7 +311,7 @@ void ProfiledStarMaskCreatorControl::initialize()
     m_ui.shapeSelector->addItem("Linear");
     m_ui.shapeSelector->addItem("Truncated Linear");
     m_ui.shapeSelector->addItem("Cubic");
-    m_ui.shapeSelector->addItem("Quadratic");
+    m_ui.shapeSelector->addItem("Quartic");
 
     m_ui.shapeSelector->setCurrentText("Truncated Bell");
 

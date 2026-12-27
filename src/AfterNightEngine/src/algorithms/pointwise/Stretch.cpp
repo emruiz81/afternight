@@ -1,6 +1,3 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
-// SPDX-FileCopyrightText: 2026 Ezequiel Ruiz
-
 // AfterNightEngine - generalized, histogram, asinh and screen-transfer stretches.
 //
 // Also the home of the midtones transfer function `MidtonesTransfer.h` publishes, since the screen
@@ -19,6 +16,28 @@
 // curve is planned once from its exponent for both directions, which keeps its precision at every
 // admitted amount and beside each regime boundary, and is inverted directly - where it saturates,
 // from what it has still to rise.
+//
+// **Derived from Siril and from the GeneralisedHyperbolicStretch script.** This file is a derived work of Siril's
+// generalized hyperbolic transforms and automatic stretch (https://gitlab.com/free-astro/siril,
+// `siril/src/filters/ght.c`, `siril/src/filters/ght.h`, the `rgbblend` of `siril/src/core/arithm.c` and
+// `siril/src/filters/mtf.c` at commit 72503e4be1b1cc355272fc61da2f1cb603d0c47d), whose files state
+// `Copyright (C) 2005-2011 Francois Meyer (dulle at free.fr)` and
+// `Copyright (C) 2012-2024 team free-astro (see more in AUTHORS file)` under the GNU General Public License, version 3
+// or any later version, and of GeneralisedHyperbolicStretch 2.2.9, a PixInsight script by Mike Cranfield with equations
+// by David Payne (https://github.com/mikec1485/GHS at commit 9a2604c33d4271f366ecef588863bace60c01049), which states
+// `Copyright (C) 2021-2024 Mike Cranfield` - its library files `Copyright (C) 2022-2024  Mike Cranfield` - under the
+// GNU General Public License, version 3 of the License, with no later version; it is distributed under the GNU General
+// Public License, version 3 only, which both allow. Siril's are the coefficient scheme the generalized-hyperbolic and
+// asinh curves are planned with, the luminance colour stretch with its weights, its per-pixel scale and its blend
+// toward the independent stretch, and the automatic stretch's median and scaled deviation with the deviation a zero one
+// takes. The script's are the histogram curve's coefficients in their order, the linear rescale, the lightness stretch
+// of CIE L*, the saturation stretch with the lightness restored and the colour mode's clip or rescale. The curves
+// rewritten through one exponent or primitive, the inverses, the planning in Float64, the colour plans and the validity
+// rule are this engine's; `Algorithms/Pointwise/Stretch.h` says which is which, and
+// `docs/dev/GENERALIZED_HYPERBOLIC_STRETCH_PROVENANCE.md` is the provenance note.
+
+// SPDX-License-Identifier: GPL-3.0-only
+// SPDX-FileCopyrightText: 2026 Ezequiel Ruiz
 
 #include <AfterNightEngine/Algorithms/Pointwise/Stretch.h>
 

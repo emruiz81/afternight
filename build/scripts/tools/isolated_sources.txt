@@ -2716,6 +2716,8 @@ sources Test_ShellObservatory
     unit     src/AfterNightTests/Test_ShellObservatory/ShellUiInventoryTest.cpp
     unit     src/AfterNightTests/Test_ShellObservatory/TaskHelpTest.cpp
     header   src/AfterNightControls/controls/settings/SettingsSearchTable.h
+    header   src/AfterNightProcesses/processes/ImageSizeLimits.h
+    header   src/AfterNightProcesses/processes/ImageSizeSpinBox.h
     header   src/AfterNightShellCore/commands/CommandProviders.h
     header   src/AfterNightShellCore/services/ExtensionService.h
     header   src/AfterNightShellCore/services/RecentProcessesModel.h
@@ -3077,6 +3079,7 @@ sources Test_ShellObservatory
     header   src/AfterNightProcesses/processes/ImageRegistrationProcessUiBuilder.h
     header   src/AfterNightControls/components/AnVerticalScrollArea.h
     header   src/AfterNightProcesses/processes/core/RegistrationMetricsPersistenceTypes.h
+    header   src/AfterNightProcesses/processes/core/StarFieldFigures.h
     unit     src/AfterNightTests/Test_ShellObservatory/RecordsTest.cpp
     unit     src/AfterNightTests/Test_ShellObservatory/test_about_dialog.cpp
     unit     src/AfterNightTests/Test_ShellObservatory/test_extension_manager_page.cpp
@@ -3527,7 +3530,9 @@ sources Test_Widgets
     unit     src/AfterNightTests/Test_Widgets/AnWindowHeadingTest.cpp
     unit     src/AfterNightTests/Test_Widgets/AnFoldingGridLayoutTest.cpp
     unit     src/AfterNightTests/Test_Widgets/AnSideBySideLayoutTest.cpp
+    unit     src/AfterNightTests/Test_Widgets/FittedTableWidgetTest.cpp
     header   src/AfterNightControls/components/AnAstrometryCard.h
+    header   src/AfterNightControls/widgets/TableWidget.h
     header   src/AfterNightControls/components/AnActionButton.h
     header   src/AfterNightControls/components/AnFloatingToolbar.h
     header   src/AfterNightControls/components/AnHistoryStrip.h
@@ -4167,6 +4172,8 @@ sources Test_ProcessesStretching
     header   src/AfterNightPlatform/include/AfterNightPlatform/LoggingConfig.h
     header   src/AfterNightPlatform/include/AfterNightPlatform/PlatformExport.h
     header   src/AfterNightProcesses/AfterNightProcessesExport.h
+    header   src/AfterNightProcesses/processes/ArcSinhStretchProcess.h
+    header   src/AfterNightProcesses/processes/ArcSinhStretchProcessUiBuilder.h
     header   src/AfterNightProcesses/processes/CurvesTransformationProcess.h
     header   src/AfterNightProcesses/processes/CurvesTransformationProcessUiBuilder.h
     header   src/AfterNightProcesses/processes/GHTransformationProcess.h
@@ -4312,8 +4319,6 @@ sources Test_ProcessesSpatial
     header   src/AfterNightProcesses/processes/NoiseGeneratorProcessUiBuilder.h
     header   src/AfterNightControls/controls/RTPreviewUiCommon.h
     header   src/AfterNightProcesses/processes/SpatialProcessSupport.h
-    header   src/AfterNightProcesses/processes/TightenEdgesProcess.h
-    header   src/AfterNightProcesses/processes/TightenEdgesProcessUiBuilder.h
     header   src/AfterNightProcesses/processes/TotalVariationDenoiseProcess.h
     header   src/AfterNightProcesses/processes/TotalVariationDenoiseProcessUiBuilder.h
     header   src/AfterNightProcesses/processes/UnsharpMaskProcess.h
@@ -4495,9 +4500,9 @@ sources Test_ProcessesMasks
     qt       core gui widgets
 
 # The channel and conversion actions and the image menu's other non-interactive actions: the one table every
-# extraction and conversion runs through, the non-interactive processes over a still image and over a sequence, the
-# channel extractor that runs the registered actions and the image operations' non-interactive half, run against the
-# processes library, which the suite links.
+# extraction and conversion runs through, the non-interactive processes over a still image and over a sequence,
+# `runChannelActionOnActiveView`, which runs a registered row on the active view, and the image operations'
+# non-interactive half, run against the processes library, which the suite links.
 sources Test_ProcessesChannels
     unit     src/AfterNightTests/Test_ProcessesChannels/main.cpp
     unit     src/AfterNightTests/Test_ProcessesChannels/ChannelsTestSupport.cpp
@@ -4691,6 +4696,8 @@ sources Test_ProcessesGeometry
     header   src/AfterNightProcesses/processes/ExtractSequenceProcessUiBuilder.h
     header   src/AfterNightProcesses/processes/FixedDialogUiSizing.h
     header   src/AfterNightProcesses/processes/GeometryProcessSupport.h
+    header   src/AfterNightProcesses/processes/ImageSizeLimits.h
+    header   src/AfterNightProcesses/processes/ImageSizeSpinBox.h
     header   src/AfterNightProcesses/processes/IntegerResampleProcess.h
     header   src/AfterNightProcesses/processes/IntegerResampleProcessUiBuilder.h
     header   src/AfterNightProcesses/processes/MergeCFAProcess.h
@@ -4794,6 +4801,7 @@ sources Test_ProcessesColorTools
     header   src/AfterNightControls/controls/ImageViewThemeColors.h
     header   src/AfterNightControls/controls/ProcessCompanions.h
     header   src/AfterNightControls/controls/ProcessExecution.h
+    header   src/AfterNightControls/controls/ProcessPreviewLayout.h
     header   src/AfterNightControls/controls/ProgressDialogControl.h
     header   src/AfterNightControls/controls/ProgressDialogControlUiBuilder.h
     header   src/AfterNightControls/controls/QSliderSpinBox.h
@@ -4928,6 +4936,7 @@ sources Test_ProcessesPixelMath
     header   src/AfterNightControls/controls/PixelMathVocabulary.h
     header   src/AfterNightControls/controls/ProcessCompanions.h
     header   src/AfterNightControls/controls/ProcessExecution.h
+    header   src/AfterNightControls/controls/ProcessPreviewLayout.h
     header   src/AfterNightControls/controls/ProcessTabStyling.h
     header   src/AfterNightControls/controls/ProgressDialogControl.h
     header   src/AfterNightControls/controls/ProgressDialogControlUiBuilder.h
@@ -4959,6 +4968,8 @@ sources Test_ProcessesPixelMath
     header   src/AfterNightProcesses/app/ChannelExtractor.h
     header   src/AfterNightProcesses/processes/ChannelActions.h
     header   src/AfterNightProcesses/processes/GeometryProcessSupport.h
+    header   src/AfterNightProcesses/processes/ImageSizeLimits.h
+    header   src/AfterNightProcesses/processes/ImageSizeSpinBox.h
     header   src/AfterNightProcesses/processes/NonInteractiveProcesses.h
     header   src/AfterNightProcesses/processes/PixelMathProcess.h
     header   src/AfterNightProcesses/processes/PixelMathProcessSupport.h
@@ -5094,8 +5105,6 @@ sources Test_ProcessesExternalTools
     header   src/AfterNightProcesses/processes/NonInteractiveProcesses.h
     header   src/AfterNightProcesses/processes/StarnetProcess.h
     header   src/AfterNightProcesses/processes/StarnetProcessUiBuilder.h
-    header   src/AfterNightProcesses/processes/StarnetStarMaskProcess.h
-    header   src/AfterNightProcesses/processes/StarnetStarMaskProcessUiBuilder.h
     header   src/AfterNightTests/fixtures/common/CombinationCases.h
     header   src/AfterNightTests/fixtures/common/FixtureCatalogue.h
     header   src/AfterNightTests/fixtures/common/FixtureDigest.h
@@ -5310,6 +5319,7 @@ sources Test_ProcessesCombinations
     header   src/AfterNightControls/components/AnProgressCard.h
     header   src/AfterNightControls/components/AnReadoutGrid.h
     header   src/AfterNightControls/controls/CalibrationPreviewConfig.h
+    header   src/AfterNightControls/controls/ComparisonImageGenerator.h
     header   src/AfterNightControls/controls/DockableControl.h
     header   src/AfterNightControls/controls/GlobalViewControlActions.h
     header   src/AfterNightControls/controls/IAppContext.h
@@ -5377,8 +5387,6 @@ sources Test_ProcessesCombinations
     header   src/AfterNightProcesses/processes/NBRGBCombinationProcess.h
     header   src/AfterNightProcesses/processes/NBRGBCombinationProcessUiBuilder.h
     header   src/AfterNightProcesses/processes/PointwiseProcessUtils.h
-    header   src/AfterNightProcesses/processes/ProfiledStarmaskRecombinationProcess.h
-    header   src/AfterNightProcesses/processes/ProfiledStarmaskRecombinationProcessUiBuilder.h
     header   src/AfterNightControls/controls/RTPreviewUiCommon.h
     header   src/AfterNightProcesses/processes/StarmaskRecombinationProcess.h
     header   src/AfterNightProcesses/processes/StarmaskRecombinationProcessUiBuilder.h
@@ -5705,6 +5713,7 @@ sources Test_ProcessesWorkflowTools
     header   src/AfterNightTests/fixtures/engine/EngineFixtureAdapter.h
     header   src/AfterNightControls/app/WindowPlacement.h
     header   src/AfterNightControls/components/AnWindowHeading.h
+    header   src/AfterNightProcesses/app/ProcessLauncher.h
     include  src/AfterNightTests
     include  src/AfterNightProcesses
     include  src/AfterNightControls
@@ -6064,6 +6073,7 @@ sources Test_ImageIntegration
     header   src/AfterNightProcesses/processes/ImageIntegration/model/IntegrationEngineError.h
     header   src/AfterNightProcesses/processes/ImageIntegration/model/IntegrationError.h
     header   src/AfterNightProcesses/processes/ImageIntegration/model/RegistrationGroupEngine.h
+    header   src/AfterNightProcesses/processes/ImageIntegration/model/RejectionRecommendation.h
     header   src/AfterNightProcesses/processes/ImageIntegration/model/UndoCommands.h
     header   src/AfterNightProcesses/processes/ImageIntegration/model/ValidationResult.h
     header   src/AfterNightProcesses/processes/ImageIntegration/workflow/ArchiveFileTransport.h
@@ -6264,6 +6274,7 @@ sources Test_ImageIntegration
     header   src/AfterNightProcesses/processes/core/StandaloneRegistrationUtils.h
     header   src/AfterNightProcesses/processes/core/StandaloneStackingSettingsPersistence.h
     header   src/AfterNightProcesses/processes/core/StandaloneStackingUtils.h
+    header   src/AfterNightProcesses/processes/core/StarFieldFigures.h
     header   src/AfterNightProcesses/processes/core/WorkflowToolCompanions.h
     header   src/AfterNightTests/Test_ControlsViewer/ViewerTestContext.h
     header   src/AfterNightTests/Test_ImageIntegration/TempDirFixture.h
@@ -6607,6 +6618,8 @@ sources Test_ProcessFramework
     header   src/AfterNightProcesses/processes/ImageListProcessHelpers.h
     header   src/AfterNightProcesses/processes/ImageRegistrationProcessUiBuilder.h
     header   src/AfterNightControls/components/AnVerticalScrollArea.h
+    header   src/AfterNightProcesses/processes/ImageSizeLimits.h
+    header   src/AfterNightProcesses/processes/ImageSizeSpinBox.h
     header   src/AfterNightProcesses/processes/ImageStackingProcess.h
     header   src/AfterNightProcesses/processes/ImageStackingProcessUiBuilder.h
     header   src/AfterNightProcesses/processes/IntegerResampleProcessUiBuilder.h
@@ -6614,6 +6627,7 @@ sources Test_ProcessFramework
     header   src/AfterNightProcesses/processes/LinearMatchProcessUiBuilder.h
     header   src/AfterNightProcesses/processes/LocalContrastEnhancementProcessUiBuilder.h
     header   src/AfterNightProcesses/processes/MaskProcessUtils.h
+    header   src/AfterNightProcesses/processes/MedianFilterProcess.h
     header   src/AfterNightProcesses/processes/MedianFilterProcessUiBuilder.h
     header   src/AfterNightProcesses/processes/MergeCFAProcessUiBuilder.h
     header   src/AfterNightProcesses/processes/MorphologicalTransformationProcessUiBuilder.h
@@ -6633,8 +6647,6 @@ sources Test_ProcessFramework
     header   src/AfterNightProcesses/processes/PointwiseProcessUtils.h
     header   src/AfterNightProcesses/processes/ProcessCommonUtils.h
     header   src/AfterNightProcesses/processes/ProcessMetadataUtils.h
-    header   src/AfterNightProcesses/processes/ProfiledStarmaskRecombinationProcess.h
-    header   src/AfterNightProcesses/processes/ProfiledStarmaskRecombinationProcessUiBuilder.h
     header   src/AfterNightControls/controls/RTPreviewUiCommon.h
     header   src/AfterNightProcesses/processes/RangeSelectionProcess.h
     header   src/AfterNightProcesses/processes/RangeSelectionProcessUiBuilder.h
@@ -6648,17 +6660,17 @@ sources Test_ProcessFramework
     header   src/AfterNightProcesses/processes/StarProfilerProcessUiBuilder.h
     header   src/AfterNightProcesses/processes/StarReductionProcessUiBuilder.h
     header   src/AfterNightProcesses/processes/StarlessGeneratorRegistry.h
+    header   src/AfterNightProcesses/processes/StarmaskRecombinationProcess.h
     header   src/AfterNightProcesses/processes/StarmaskRecombinationProcessUiBuilder.h
     header   src/AfterNightProcesses/processes/StarnetProcessUiBuilder.h
-    header   src/AfterNightProcesses/processes/StarnetStarMaskProcessUiBuilder.h
     header   src/AfterNightProcesses/processes/StatisticalStretchUiBuilder.h
     header   src/AfterNightProcesses/processes/StretchProcessSupport.h
-    header   src/AfterNightProcesses/processes/TightenEdgesProcessUiBuilder.h
     header   src/AfterNightProcesses/processes/TotalVariationDenoiseProcess.h
     header   src/AfterNightProcesses/processes/TotalVariationDenoiseProcessUiBuilder.h
     header   src/AfterNightProcesses/processes/UnsharpMaskProcessUiBuilder.h
     header   src/AfterNightProcesses/processes/WorkflowToolFiles.h
     header   src/AfterNightProcesses/processes/core/StandaloneStackingUtils.h
+    header   src/AfterNightProcesses/processes/core/StarFieldFigures.h
     header   src/AfterNightProcesses/processes/core/WorkflowSettingsRecords.h
     header   src/AfterNightTests/Test_ControlsExtensionSeam/ExtensionSeamTestSupport.h
     header   src/AfterNightTests/Test_ControlsProcessFramework/ProcessFrameworkTestSupport.h

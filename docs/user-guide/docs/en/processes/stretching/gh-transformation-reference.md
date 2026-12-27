@@ -17,7 +17,7 @@ numbered through the page.
 
 | Symbol | Meaning | Where it comes from |
 | --- | --- | --- |
-| \(s\) | The [stretch](../../reference/glossary.md#stretch) factor | **Stretch factor(In(D+1))** |
+| \(s\) | The [stretch](../../reference/glossary.md#stretch) factor | **Stretch factor (ln(D+1))** |
 | \(D\) | The strength of the curve | Equation (1) |
 | \(b\) | The local intensity | **Local intensity (b)** |
 | \(S\) | The [symmetry point (SP)](../../reference/glossary.md#symmetry-point) | **Symmetry point (SP)** |
@@ -204,8 +204,8 @@ by their sum, the luminance is
 
 \[ Y = w_R\,R + w_G\,G + w_B\,B \tag{17} \]
 
-The weights are equal with **Luminance coeffs** at **Default** or **Image**, and the three **R/G/B** boxes with
-**Manual**. With all three boxes at zero they are equal again. With \(F\) the curve of the chosen type, the three
+The weights are equal with **Luminance coeffs** at **Equal weights**, 0.2126, 0.7152 and 0.0722 with **Rec. 709**,
+and the three **R/G/B** boxes with **Manual**. With all three boxes at zero they are equal again. With \(F\) the curve of the chosen type, the three
 channels are multiplied by one factor, \(k\) with **Clip** and \(k'\) with **Rescale**:
 
 \[ k = \frac{F(Y)}{Y}, \qquad k' = \frac{k}{\max\bigl(1,\ k \cdot \max(R, G, B)\bigr)} \tag{18} \]

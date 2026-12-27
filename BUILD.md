@@ -11,7 +11,7 @@ canonical statement of these rules; this page is the walk-through, and
 | Windows x64 | Visual Studio 2026 with the C++ desktop workload and the "C++ Clang tools for Windows" component | Visual Studio's own CMake and Ninja build it. Visual Studio and VS Code read the presets themselves; from a plain shell, prefix a command with `build\scripts\vsenv.cmd`, which loads the Visual Studio environment through `vswhere`. Qt's `msvc2022_64` package is used with the Visual Studio 2026 toolchain. |
 | Linux x86-64 | An Ubuntu or Debian-style system with `sudo` | The bootstrap installs Clang, CMake, Ninja and the distribution packages, then Qt, Python and the vcpkg ports. Continuous integration builds on `ubuntu-26.04`. |
 
-Both need Git with submodule support, Python 3 on `PATH` for the bootstrap and the repository's checks, and CMake 4.3
+Both need Git with submodule support, Python 3 on `PATH` for the bootstrap and the repository's checks, and CMake 4.2
 or later with Ninja; the bootstrap provisions the Python 3.14.7 that the product embeds. Packaging the Windows
 installer needs Inno Setup 6.6 or later.
 

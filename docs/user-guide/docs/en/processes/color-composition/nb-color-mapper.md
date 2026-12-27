@@ -227,7 +227,7 @@ controls:
     range: For an RGB result only. While it is on, **Upper sigma** must be above **Lower sigma**, or **Apply** stays dimmed.
     tradeoff: It removes a color cast, but where nebula fills the frame it takes signal for background. A channel whose window holds no sample is left as it is, without a message.
     scope: The preview and Apply, before the output stretch. A preview area measures itself alone. Not the colorized layer images.
-    persistence: Until the task closes. **Reset** and a finished Apply turn it off. The history adds `background neutralized`.
+    persistence: Until the task closes. **Reset** and a finished Apply turn it off. The history adds `background neutralized between <lower> and <upper> sigma`, and `, highlights rescaled` when that is on.
   - name: Rescale high
     kind: check
     default: "Off"
@@ -282,7 +282,7 @@ controls:
     range: Not the colorized layer images.
     tradeoff: Off leaves a result to stretch yourself. It is recorded as nonlinear either way.
     scope: Apply only, before the mask.
-    persistence: Until the task closes. **Reset** and a finished Apply turn it off. The history adds `stretched`.
+    persistence: Until the task closes. **Reset** and a finished Apply turn it off. The history adds `stretched to a background of <target>`.
   - name: Reset
     kind: button
     default: ""
@@ -296,7 +296,7 @@ controls:
     enabled: While the active image is a still image, every row names an open grayscale or RGB image of the first row's size, a row is included, and the background window is ordered while **Enable** is on. While the run works **Cancel** takes its place in the footer, and the column's controls, the toggles, **Reset**, **Close** and **Take snapshot** are disabled until it ends.
     tradeoff: There is no progress window; the column's run row reads "applying". Each row is read as a working copy. The blend is spread over the processor's threads, while the background step, a median offset and the output stretch rank the whole image on one thread, in one or two planes of 8 bytes a pixel.
     scope: Every row's whole image, then the mask on the active image's view, which blends the active image with the result. A preview area does not limit it.
-    persistence: "The history starts with a step that reads like `Created NB Color Mapper combination from 2 layers, 2 included, background neutralized, stretched`, and shows the active image's steps above it as inherited lineage. The result is recorded as nonlinear with the operation `nb-color-mapper`, whatever the output stretch. No palette, preset, report, mask or file is written."
+    persistence: "The history starts with a step that reads like `Created NB Color Mapper combination from 2 layers, 2 included; 'Ha' hue 0.0, saturation 1.00, black point 0.0000, midtones 0.5000; 'OIII' hue 180.0, saturation 1.00, black point 0.0000, midtones 0.5000; stretched to a background of 0.25`, each included layer with its values and any modification, and shows the active image's steps above it as inherited lineage. The result is recorded as nonlinear with the operation `nb-color-mapper`, whatever the output stretch. No palette, preset, report, mask or file is written."
     note: "The header is built from every row's image, excluded and modifier rows included, the first leading. The exposure is the light they hold together: the sum, over the distinct acquisitions, of each one's `TOTEXP`, else its `LIVETIME`, else its exposure times its `STACKCNT`, else `NCOMBINE`, else one. Images that state the same exposure start are one acquisition and count once, with the largest integration and frame count any of them states, and one that states no start counts on its own. A single row keeps its own exposure. With several, their `EXPOSURE` and `EXPTIME` cards are dropped, and the result states its own `EXPTIME` and `TOTEXP`, `LIVETIME` when an image states one, and `STACKCNT` and `NCOMBINE` summed the same way, each when an image states it. The observation start is the earliest, with its `DATE-OBS`, `DATE-LOC`, `MJD-OBS`, `DATE-BEG`, `MJD-BEG` and `TIME-OBS` together. The object, instrument, telescope, observer, filter, sensor temperature, gain and binning are kept when every image states the same, and so is every other card the first row's image shares with all of them. The first row's pointing cards `RA`, `DEC`, `OBJCTRA`, `OBJCTDEC`, `OBJRA`, `OBJDEC`, `TELRA` and `TELDEC`, its WCS cards and its plate solution are kept, without a check that the other images share its grid. No processing-state or file identity card of an image is kept."
 ```
 

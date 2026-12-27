@@ -13,7 +13,6 @@
 #include "controls/settings/StarNetCliTools.h"
 #include "processes/DeepSNRProcess.h"
 #include "processes/StarnetProcess.h"
-#include "processes/StarnetStarMaskProcess.h"
 #include "session/ExecutionScope.h"
 
 #include <AfterNightEngine/Image/ConversionPolicy.h>
@@ -113,41 +112,20 @@ void configureStarnet(QWidget& window, std::string_view mode)
         setComboData(window, "starOutputMode", QStringLiteral("both"));
         return;
     }
-    unknownMode("Starnet++", mode);
-}
-
-void configureStarMask(QWidget& window, std::string_view mode)
-{
-    if (mode == "-")
+    // The star mask alone: as the tool wrote it, reduced to its lightness, or selected between two limits.
+    if (mode == "mask-only" || mode == "mask-lightness" || mode == "mask-binary")
     {
         setChecked(window, "preStretchLinearImage", false);
-        setChecked(window, "lightness", false);
-        return;
-    }
-    if (mode == "prestretch")
-    {
-        setChecked(window, "preStretchLinearImage", true);
-        setChecked(window, "lightness", false);
-        return;
-    }
-    if (mode == "lightness")
-    {
-        setChecked(window, "preStretchLinearImage", false);
-        setChecked(window, "lightness", true);
-        setChecked(window, "binaryMask", false);
-        return;
-    }
-    if (mode == "binary")
-    {
-        setChecked(window, "preStretchLinearImage", false);
-        setChecked(window, "lightness", true);
-        setChecked(window, "binaryMask", true);
+        setChecked(window, "generateStarMask", true);
+        setComboData(window, "starOutputMode", QStringLiteral("mask-only"));
+        setChecked(window, "shapeStarMask", mode != "mask-only");
+        setChecked(window, "binaryMask", mode == "mask-binary");
         setDouble(window, "lowerLimitValue", 0.25);
         setDouble(window, "upperLimitValue", 0.75);
         setDouble(window, "smoothnessValue", 0.0);
         return;
     }
-    unknownMode("Starnet++ Star Mask", mode);
+    unknownMode("Starnet++", mode);
 }
 
 void configureDeepSnr(QWidget& window, std::string_view mode)
@@ -184,23 +162,6 @@ void configureDeepSnr(QWidget& window, std::string_view mode)
                                  .open = openOver<StarnetProcess>,
                                  .openStopping = openOver<Stopping<StarnetProcess>>,
                                  .configure = configureStarnet,
-                                 .run = [](QWidget& window) { pressOk(window); }});
-    table.push_back(ExternalTool{.name = "StarnetStarMask",
-                                 .action = "actionStarnet_Star_Mask",
-                                 .descriptorId = "star_object.actionStarnet_Star_Mask",
-                                 .className = "StarnetStarMaskProcess",
-                                 .processName = "Starnet++ Star Mask",
-                                 .product = "starnet2",
-                                 .programName = "StarNet2",
-                                 .settingsKey = SettingsKeys::TOOLS_STARNET_PATH,
-                                 .scene = "stars-rgb-float32",
-                                 .inPlace = false,
-                                 .outputSuffixes = {" - STARMASK"},
-                                 .errorTitle = "Error running StarNet2",
-                                 .errorLead = "An error occurred when running StarNet2 process",
-                                 .open = openOver<StarnetStarMaskProcess>,
-                                 .openStopping = openOver<Stopping<StarnetStarMaskProcess>>,
-                                 .configure = configureStarMask,
                                  .run = [](QWidget& window) { pressOk(window); }});
     table.push_back(ExternalTool{.name = "DeepSnr",
                                  .action = "actionDeepSNR",

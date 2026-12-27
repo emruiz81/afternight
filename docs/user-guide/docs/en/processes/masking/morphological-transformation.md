@@ -47,7 +47,7 @@ alt: >-
   The Morphological Transformation task's column. At its top the compact readout of the preview, a histogram of three
   colored curves peaking near the left, its median at 0.2502, 0.0282 below the image's. Under the header, Preview is
   ticked, Preview area not, beside the Processed toggle, and Target Image and Channel read RGB. The Morphological
-  Filter section holds Operator at Opening (Dilation + Erosion), Iterations at 1, Amount at 1.00 with its slider and a
+  Filter section holds Operator at Opening (Erosion, then Dilation), Iterations at 1, Amount at 1.00 with its slider and a
   greyed Selection at 0.50. The Structuring Element section shows a seven by seven grid whose white cells form a disc,
   beside Size at 7 (49 elements) and seven small icon buttons. Reset, Close and Apply stand in the footer.
 caption: >-
@@ -96,9 +96,9 @@ controls:
   - name: Operator
     kind: combo
     default: Erosion (Minimum)
-    options: [Erosion (Minimum), Dilation (Maximum), Opening (Dilation + Erosion), Closing (Erosion + Dilation), Morphological Selection]
+    options: [Erosion (Minimum), Dilation (Maximum), "Opening (Erosion, then Dilation)", "Closing (Dilation, then Erosion)", Morphological Selection]
     effect: "**Erosion (Minimum)** takes the smallest sample the element covers, so bright structures shrink and dark ones grow. **Dilation (Maximum)** takes the largest, so bright structures grow. **Opening** erodes and then dilates, which removes bright details the element does not fit into and gives the rest back its size. **Closing** dilates and then erodes, which fills dark gaps and holes smaller than the element. **Morphological Selection** takes the rank **Selection** sets."
-    range: The parentheses of the two labels name the steps in reverse order. An opening erodes first, and a closing dilates first.
+    range: The parentheses of the two composites name their steps in the order they run.
     enabled: Disabled while Apply runs.
     tradeoff: An opening and a closing run both operations, which doubles the work. **Morphological Selection** ranks every covered sample, which costs more than a minimum or a maximum.
     scope: The preview and Apply, on what **Channel** selects, before **Amount** and the mask.
@@ -226,7 +226,7 @@ controls:
     enabled: While the element has at least one cell on, as it has when the task opens. While the run works **Cancel** takes its place, and every other control of the task, **Preview** included, is disabled.
     tradeoff: The work grows with the pixels, the channels, the cells that are on and the iterations. A 25 by 25 element at 20 iterations costs far more than the default, and a color component adds its conversions.
     scope: The whole image or sequence, never limited by a preview area, with the mask blended afterwards. Each frame of a sequence keeps its own metadata, and **Cancel** stops the work inside the frame being processed. The run in the column counts frames under **Overall**, not the work inside one, so try a short duplicate sequence first.
-    persistence: "The history step is **Morphological Transformation** and reads, for example, `Operator: Opening (Dilation + Erosion), Iterations: 1, Amount: 1.00 in channel: RGB`, with `, Selection: 0.50` after the amount for **Morphological Selection**. For a grayscale image it ends before ` in channel`. It does not record the size or the cells of the element. The image keeps its header cards and its processing state, and the step records it neither as linear nor as nonlinear."
+    persistence: "The history step is **Morphological Transformation** and reads, for example, `Operator: Opening (Erosion, then Dilation), Element: 3 x 3, square, Iterations: 1, Amount: 1.00 in channel: RGB`, with `, Selection: 0.50` after the amount for **Morphological Selection**. The element is named by its size and its shape - `square`, `circular`, `diamond`, `cross` or `diagonal` - or as `drawn, 13 of 25 cells` when its cells were drawn by hand. For a grayscale image it ends before ` in channel`. The image keeps its header cards and its processing state, and the step records it neither as linear nor as nonlinear."
 ```
 
 ```controls
@@ -297,7 +297,7 @@ and a mask on the view then blends \(Y\) with \(X\) in the same way, by its own 
 
 The picture above shows the task on the linear Carina [master](../../reference/glossary.md#master) after Histogram
 Transformation with **Shadows** and **Midtones** at 0.02, which leaves the background near 0.28. **Operator** is at
-**Opening (Dilation + Erosion)**, **Size** at 7, the element made with **Circular structure**, **Iterations** at 1
+**Opening (Erosion, then Dilation)**, **Size** at 7, the element made with **Circular structure**, **Iterations** at 1
 and **Amount** at 1.00. The disc has 37 cells and reaches 3 pixels from its center. A star narrower than the disc
 holds no place where the whole disc fits inside it, so equation (1) erodes it to the darker sky around it, and the
 dilation of equation (2) cannot bring it back. A cloud wider than the disc keeps its shape and loses only its
@@ -325,8 +325,8 @@ eight new pixels of that block 0.5. A single black pixel in a white field is fil
 | Situation | Start | Then adjust |
 | --- | --- | --- |
 | A white mask to shrink or grow | **Erosion (Minimum)** or **Dilation (Maximum)**, **Circular structure** at size 3 | **Size** first, then **Iterations**, then **Amount**. Watch thin parts vanish or nearby regions merge. |
-| Isolated bright specks to remove | **Opening (Dilation + Erosion)**, **Circular structure** or **Cross structure** at size 3 | A larger element removes larger specks, and small details you want too. |
-| Small dark holes or gaps to fill | **Closing (Erosion + Dilation)**, **Circular structure** at size 3 | Check that separate bright regions are not bridged. |
+| Isolated bright specks to remove | **Opening (Erosion, then Dilation)**, **Circular structure** or **Cross structure** at size 3 | A larger element removes larger specks, and small details you want too. |
+| Small dark holes or gaps to fill | **Closing (Dilation, then Erosion)**, **Circular structure** at size 3 | Check that separate bright regions are not bridged. |
 | A median through a shape | **Morphological Selection**, **Circular structure** at size 5, **Selection** at 0.5 | Shape and size first, then **Selection** toward 0 or 1. Detail smaller than half the element disappears. |
 
 ## When it goes wrong
@@ -334,10 +334,6 @@ eight new pixels of that block 0.5. A single black pixel in a white field is fil
 !!! warning "The history does not record the element"
     The history step names the operator, the iterations, the amount and the channel, not the size or the cells of
     the element. Note the element, or keep a picture of the task, when you must repeat the step.
-
-Opening and Closing seem to run in the order opposite to their labels
-:   **Cause.** The parentheses of the labels name the steps in reverse order.
-:   **Fix.** Go by the name: an opening erodes first, a closing dilates first.
 
 A larger Size barely changes the result
 :   **Cause.** The new cells around the old element are off.
@@ -372,7 +368,8 @@ Samples that held no number are still there
 - [Binarize](binarize.md), to cut a soft mask to black and white before or after reshaping it.
 - [Mask Drawing](mask-drawing.md) and [Star Mask](../star-operations/star-mask.md), to draw a mask by hand or make
   one from the stars.
-- [Tighten Edges](../color-adjustment/tighten-edges.md), which darkens edges with a fixed filter of 3 by 3 pixels.
+- [Starmask Recombination](../star-operations/starmask-recombination.md), whose **Tighten Edges** darkens the
+  stars' edges with a fixed filter of 3 by 3 pixels.
 - [Median Filter](../noise-reduction/median-filter.md), for the median of a whole square.
 - [Masks](../../interface/masks.md) and [Image History](../../interface/image-history.md), to attach the result to
   another image as its mask, and to undo the step.

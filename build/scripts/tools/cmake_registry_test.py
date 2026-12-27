@@ -306,6 +306,15 @@ target Test_EngineSide
     depends      -
     sources      src/AfterNightTests
 
+target Test_ImageIntegration
+    workspace    tests
+    kind         console
+    class        engine
+    state        active
+    depends      -
+    sources      src/AfterNightTests
+    runner       product
+
 target Test_ProcessFramework
     workspace    tests
     kind         console
@@ -397,6 +406,10 @@ class SuiteRegistrationTests(RegistryCase):
 
     def test_a_slow_suite_is_labelled_slow_and_may_run_three_times_its_measured_run(self):
         self.assertIn('labels=[product;slow] timeout=2760', self.labels('Test_ProcessFramework'))
+
+    def test_a_suite_slower_on_the_hosted_runner_may_run_three_times_its_run_there(self):
+        # Its run there has gone from 657 s to over 1,020 s with no change to the suite.
+        self.assertIn('labels=[product;slow] timeout=2100', self.labels('Test_ImageIntegration'))
 
     def test_a_suite_with_no_record_is_refused(self):
         self.registry.write_text(SUITES, encoding='utf-8')
@@ -744,14 +757,16 @@ class ChecksRegistrationTests(RegistryCase):
             (self.tools / name).write_text('', encoding='utf-8')
         self.runnable = self.root / 'bin' / 'tag' / 'release'
 
-    def listing(self, tools=None):
+    def listing(self, tools=None, python=sys.executable, bundled=None):
         project = self.root / 'project'
         project.mkdir(exist_ok=True)
         (project / 'CMakeLists.txt').write_text(
             'cmake_minimum_required(VERSION 3.27)\nproject(Scratch LANGUAGES NONE)\ninclude("%s")\n'
             'enable_testing()\nan_register_checks()\n' % _quoted(CHECKS_MODULE), encoding='utf-8')
         build = self.root / 'build'
-        defines = ['AN_PYTHON=%s' % _quoted(sys.executable), 'AN_RUNNABLE_DIRECTORY=%s' % _quoted(self.runnable)]
+        defines = ['AN_PYTHON=%s' % _quoted(python), 'AN_RUNNABLE_DIRECTORY=%s' % _quoted(self.runnable)]
+        if bundled is not None:
+            defines.append('AN_BUNDLED_PYTHON=%s' % _quoted(bundled))
         if tools is not False:
             defines.append('AN_TOOLS_DIRECTORY=%s' % _quoted(tools or self.tools))
         code, output = configure(project, build, *defines)
@@ -774,6 +789,40 @@ class ChecksRegistrationTests(RegistryCase):
         self.assertEqual(properties['LABELS'], ['tools'])
         self.assertIn('TIMEOUT', properties)
         self.assertTrue(any(entry.startswith('AFTERNIGHT_CMAKE=') for entry in properties['ENVIRONMENT']))
+
+    def test_a_tool_test_that_imports_numpy_runs_under_an_interpreter_that_has_it(self):
+        """The interpreter on the path may lack NumPy, which the bundled one always holds: a tool's test that imports
+        it runs under the bundled one then, and under the build's own where that has it. Every other tool test stays
+        with the build's own, which holds what the bundled one does not."""
+        (self.tools / 'array_test.py').write_text('import numpy as np\n', encoding='utf-8')
+        (self.tools / 'late_test.py').write_text('def f():\n    from numpy import array\n', encoding='utf-8')
+        (self.tools / 'named_test.py').write_text('# import numpy is what others do\n', encoding='utf-8')
+        bare, full = self.interpreter('bare', False), self.interpreter('full', True)
+
+        def interpreters(python, bundled):
+            tests = self.listing(python=python, bundled=bundled)
+            return {name[len('tools.'):]: command[0] for name, (command, _properties) in tests.items()
+                    if name.startswith('tools.')}
+
+        lacking = interpreters(bare, full)
+        self.assertEqual(lacking['array_test'], _quoted(full))
+        self.assertEqual(lacking['late_test'], _quoted(full))
+        self.assertEqual(lacking['named_test'], _quoted(bare))
+        self.assertEqual(lacking['first_test'], _quoted(bare))
+        self.assertEqual(set(interpreters(full, bare).values()), {_quoted(full)})
+        # Neither has it: the test runs and says so, rather than going missing.
+        self.assertEqual(set(interpreters(bare, self.root / 'absent').values()), {_quoted(bare)})
+
+    def interpreter(self, name, has_numpy):
+        """A stand-in interpreter that answers `-c "import numpy"` as one with NumPy or without it does."""
+        if sys.platform == 'win32':
+            path = self.root / (name + '.cmd')
+            path.write_text('@exit /b %d\r\n' % (0 if has_numpy else 1), encoding='utf-8')
+        else:
+            path = self.root / name
+            path.write_text('#!/bin/sh\nexit %d\n' % (0 if has_numpy else 1), encoding='utf-8')
+            path.chmod(0o755)
+        return path
 
     def test_the_checks_are_labelled_checks_and_read_this_trees_runnable_directory(self):
         tests = self.listing()

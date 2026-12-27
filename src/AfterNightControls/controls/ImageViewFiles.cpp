@@ -48,6 +48,7 @@
 #include <array>
 #include <cmath>
 #include <limits>
+#include <span>
 #include <string>
 #include <string_view>
 #include <type_traits>
@@ -890,7 +891,8 @@ demosaicTyped(const an::EngineContext& engine, const an::ExecutionContext& execu
 }
 
 /// What the view's turn or mirror does to an image's metadata: the engine's geometry effect, with the validity rule
-/// kept, because every destination sample is one source sample and a mask turns with them.
+/// kept, because every destination sample is one source sample and a mask turns with them. `keepTurnedFrameCards` then
+/// states what the turned frame keeps, its solution among it.
 inline constexpr an::OperationEffect kViewOrientationEffect{.description = an::DescriptionEffect::Restates,
                                                             .solution = an::SolutionEffect::Invalidates,
                                                             .codecMetadata = an::CodecMetadataEffect::Drops,
@@ -1001,20 +1003,9 @@ orientTyped(const an::consumer::OperationScope& scope, const an::Image<SampleT>&
     {
         return change.status();
     }
-    // A turned or mirrored frame is still that frame: the cards that described its layout go, and its observing context
-    // - optics, site, pointing, camera settings and time - stays, as the engine carries a derived product's.
-    if (change->clearCodecMetadata)
+    if (an::Status kept = keepTurnedFrameCards(*change, image.metadata(), *stored, orientation); kept.failed())
     {
-        an::Result<an::CodecMetadata> observing = derivedFrameCards(image.metadata().codec());
-        if (!observing.hasValue())
-        {
-            return observing.status();
-        }
-        if (!observing->cards().empty())
-        {
-            change->clearCodecMetadata = false;
-            change->codec = std::move(*observing);
-        }
+        return kept;
     }
     if (an::Status stated = result->transition(*change); stated.failed())
     {
@@ -1624,6 +1615,68 @@ an::Result<an::CodecMetadata> derivedFrameCards(const an::CodecMetadata& frame)
         return kept.status();
     }
     return an::withObservationCards(*kept, frame);
+}
+
+an::Status keepTurnedFrameCards(an::MetadataTransition& change, const an::ImageMetadata& source,
+                                const an::ImageDescriptor& frame, const an::ImageOrientation orientation)
+{
+    if (!change.clearCodecMetadata)
+    {
+        return an::Status::success();
+    }
+    an::Result<an::CodecMetadata> kept = derivedFrameCards(source.codec());
+    if (!kept.hasValue())
+    {
+        return kept.status();
+    }
+    const std::span<const an::CodecCard> cards = source.codec().cards();
+    const an::Result<an::WcsSolution> solution =
+        readImageWcsSolution(cards, frame.extent().width(), frame.extent().height());
+    if (solution.hasValue())
+    {
+        // The solution's cards beside the observing context, and its summary, both of the turned frame.
+        const auto turnedWithCards = [&]() -> an::Result<an::AstrometricSolution> {
+            const an::Result<an::WcsSolution> turned = an::orientWcsSolution(*solution, orientation);
+            if (!turned.hasValue())
+            {
+                return turned.status();
+            }
+            an::Result<an::CodecMetadata> solved = an::withWcsCards(*kept, *turned);
+            const auto solver = std::find_if(cards.begin(), cards.end(), [](const an::CodecCard& card) {
+                return card.keyword() == kPlateSolveSolverKeyword;
+            });
+            if (solved.hasValue() && solver != cards.end())
+            {
+                solved = solved->appended(*solver);
+            }
+            if (!solved.hasValue())
+            {
+                return solved.status();
+            }
+            an::Result<an::AstrometricSolution> summary = turned->toAstrometricSolution();
+            if (summary.hasValue())
+            {
+                kept = std::move(solved);
+            }
+            return summary;
+        };
+        an::Result<an::AstrometricSolution> summary = turnedWithCards();
+        if (summary.hasValue())
+        {
+            change.astrometry = std::move(*summary);
+        }
+        else
+        {
+            LOG_WARNING("The solution of a turned frame could not follow it, so it was dropped: {}",
+                        std::string(summary.status().message()));
+        }
+    }
+    if (!kept->cards().empty())
+    {
+        change.clearCodecMetadata = false;
+        change.codec = std::move(*kept);
+    }
+    return an::Status::success();
 }
 
 an::Status writeViewImage(const an::consumer::EngineSession& session, const an::consumer::ImageAsset& image,

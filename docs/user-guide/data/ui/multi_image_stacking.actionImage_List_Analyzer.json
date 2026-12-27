@@ -9,6 +9,12 @@
     {"label": "Add Folder", "kind": "button", "object": "addFolder", "group": "", "visible": true, "default": ""},
     {"label": "Remove Selected", "kind": "button", "object": "removeSelected", "group": "", "visible": true, "default": ""},
     {"label": "Clear All", "kind": "button", "object": "clearAll", "group": "", "visible": true, "default": ""},
+    {"label": "Measure Frames", "kind": "button", "object": "measureButton", "group": "", "visible": true, "default": ""},
+    {"label": "Export List", "kind": "button", "object": "exportListButton", "group": "", "visible": true, "default": ""},
+    {"label": "Send To", "kind": "button", "object": "sendToButton", "group": "", "visible": true, "default": ""},
+    {"label": "Image Registration", "kind": "action", "object": "", "group": "Send To", "visible": true, "default": ""},
+    {"label": "Image Stacking", "kind": "action", "object": "", "group": "Send To", "visible": true, "default": ""},
+    {"label": "Image Calibration", "kind": "action", "object": "", "group": "Send To", "visible": true, "default": ""},
     {"label": "Close", "kind": "button", "object": "", "group": "", "visible": true, "default": "", "shared": "process-window"},
     {"label": "Reset", "kind": "button", "object": "", "group": "", "visible": true, "default": "", "shared": "process-window"}
   ]

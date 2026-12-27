@@ -19,8 +19,8 @@
 namespace
 {
 
-// The dialog opens with an exposure from -5 to 5 at zero in steps of 0.03, the preview on, the histogram grid, clipping
-// figures and histogram shown, local normalization off, and Apply, Close and Reset.
+// The dialog opens with an exposure in stops, from -5 to 5 EV at zero in steps of 0.05 with two decimals, the preview
+// on, the histogram grid, clipping figures and histogram shown, local normalization off, and Apply, Close and Reset.
 TEST(ExposureCorrectionProgrammaticUiTest, ConstructorDefaultsMatchContract)
 {
     QWidget host;
@@ -50,7 +50,9 @@ TEST(ExposureCorrectionProgrammaticUiTest, ConstructorDefaultsMatchContract)
 
     EXPECT_DOUBLE_EQ(ui.exposureValue->minimum(), -5.0);
     EXPECT_DOUBLE_EQ(ui.exposureValue->maximum(), 5.0);
-    EXPECT_DOUBLE_EQ(ui.exposureValue->singleStep(), 0.03);
+    EXPECT_DOUBLE_EQ(ui.exposureValue->singleStep(), 0.05);
+    EXPECT_EQ(ui.exposureValue->decimals(), 2);
+    EXPECT_EQ(ui.exposureValue->suffix(), QStringLiteral(" EV"));
     EXPECT_DOUBLE_EQ(ui.exposureValue->value(), 0.0);
 
     EXPECT_EQ(ui.exposureSlider->minimum(), -5000);

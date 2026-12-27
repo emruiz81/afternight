@@ -16,9 +16,9 @@ struct ExposureCorrectionParams
     double exposure = 0.0;
 };
 
-/// Exposure correction over the channel or colour component the dialog's selector names: every sample multiplied by a
-/// factor - one plus a fifth of a positive setting, or one plus 0.02 plus a fifth of a negative one - and held to the
-/// unit interval, one fused pointwise program.
+/// Exposure correction over the channel or colour component the dialog's selector names, in stops: every sample
+/// multiplied by two raised to the setting - a stop doubles the light, minus one halves it - and held to the unit
+/// interval, one fused pointwise program of the engine's exposure and a clamp.
 class AFTERNIGHTPROCESSES_API ExposureCorrectionProcess : public an::ui::TypedProcessControl<ExposureCorrectionParams>
 {
 public:
@@ -29,11 +29,11 @@ public:
 
     ~ExposureCorrectionProcess();
 
-    /// The factor for a setting, computed in single precision.
+    /// The factor a setting multiplies every sample by.
     ///
-    /// @param exposure the dialog's setting.
-    /// @return one for zero; one plus a fifth of a positive setting; one plus 0.02 plus a fifth of a negative one.
-    [[nodiscard]] static float exposureFactor(double exposure) noexcept;
+    /// @param stops the dialog's setting, in stops.
+    /// @return two raised to the setting: one at zero, two at one stop, a half at minus one.
+    [[nodiscard]] static double exposureFactor(double stops) noexcept;
 
 protected:
     an::Status executeTypedProcessIteration(const an::ChannelScopeInput& input, const an::ChannelScopeOutput& output,

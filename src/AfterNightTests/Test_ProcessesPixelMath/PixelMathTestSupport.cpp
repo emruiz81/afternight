@@ -53,7 +53,8 @@ private:
     std::uint64_t m_seed;
 };
 
-/// The window whose run asks for its own stop once its operation is admitted.
+/// The window whose run asks for its own stop: a new image's once its operation is admitted, a result that replaces the
+/// target's before the process's own body runs.
 class StoppingWindow final : public PixelMathProcess
 {
 public:
@@ -63,6 +64,14 @@ protected:
     [[nodiscard]] an::ui::processes::AdmissionHook admissionHook() const override
     {
         return [](an::ui::ExecutionScope& scope) { scope.requestStop(); };
+    }
+
+    an::Status executeTypedProcessImpl(const an::ui::ProcessSource& source, an::ui::ProcessDestination& destination,
+                                       const an::ui::ProcessRun& run, const PixelMathParams& params,
+                                       an::ui::ExecutionScope& scope) override
+    {
+        scope.requestStop();
+        return PixelMathProcess::executeTypedProcessImpl(source, destination, run, params, scope);
     }
 };
 

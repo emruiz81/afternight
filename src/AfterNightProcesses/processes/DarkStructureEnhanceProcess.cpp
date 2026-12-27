@@ -1,4 +1,15 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+// Dark Structure Enhance's window and body.
+//
+// A derived work of DarkStructureEnhance 1.1, a script of the PixInsight JavaScript Runtime scripts repository
+// (https://gitlab.com/pixinsight/PJSR, `PJSR/src/scripts/misc/DarkStructureEnhance.js` at commit
+// d35060ca29699fc70293f7d56af50a4e48d1ab3f) by Carlos Sonnenstein (the algorithm) and Oriol Lehmkuhl (the script) of
+// the PixInsight Team: Copyright (C) 2009 Carlos Sonnenstein (PTeam) & Oriol Lehmkuhl (PTeam), under the GNU General
+// Public License, version 3 of the License, with no later version, under which this file is distributed. The amount's
+// mapping onto the midtones, the defaults and the ranges are the script's; the window, the run on the engine and the
+// kept mask are AfterNight's. `DarkStructureEnhanceProcess.h` says which is which, and
+// `docs/dev/DARK_STRUCTURE_ENHANCE_PROVENANCE.md` is the provenance note.
+
+// SPDX-License-Identifier: GPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Ezequiel Ruiz
 
 #include "stdafx.hpp"

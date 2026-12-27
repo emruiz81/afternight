@@ -198,8 +198,8 @@ struct ColorField
 /// The expected ratios of the model under test, restated so the fixture does not depend on it.
 [[nodiscard]] inline std::array<double, 3u> modelRatios(std::optional<double> colorIndex) noexcept
 {
-    const double color = std::clamp(colorIndex.value_or(0.0), -0.5, 3.5);
-    return {std::exp(0.32 * color), 1.0, std::exp(-0.40 * color)};
+    const double fromTheSun = std::clamp(colorIndex.value_or(0.82), -0.5, 3.5) - 0.82;
+    return {std::exp(0.32 * fromTheSun), 1.0, std::exp(-0.40 * fromTheSun)};
 }
 
 /// Plants one round Gaussian star per cell, with per-channel amplitudes following the colour model

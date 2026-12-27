@@ -643,6 +643,18 @@ public:
     {
         openProcesses.erase(std::remove(openProcesses.begin(), openProcesses.end(), process), openProcesses.end());
     }
+    /// The open process launched as a descriptor, as the application finds it: the first of them.
+    [[nodiscard]] TopLevelProcessBaseControl* openInstanceOf(const std::string& descriptorId) const override
+    {
+        for (TopLevelProcessBaseControl* const open : openProcesses)
+        {
+            if (open != nullptr && !descriptorId.empty() && open->descriptorId() == descriptorId)
+            {
+                return open;
+            }
+        }
+        return nullptr;
+    }
     bool upsert(const QString& processName, int state, int width, int height, const QString& json) override
     {
         processSettings.insert(processName, StoredProcessSettings{state, width, height, json});

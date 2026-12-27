@@ -9,12 +9,15 @@
 #include <QtWidgets/QCheckBox>
 #include <QtWidgets/QComboBox>
 #include <QtWidgets/QDialogButtonBox>
+#include <QtWidgets/QDoubleSpinBox>
 #include <QtWidgets/QGridLayout>
+#include <QtWidgets/QGroupBox>
 #include <QtWidgets/QHBoxLayout>
 #include <QtWidgets/QLabel>
 #include <QtWidgets/QLineEdit>
 #include <QtWidgets/QPushButton>
 #include <QtWidgets/QSizePolicy>
+#include <QtWidgets/QSlider>
 #include <QtWidgets/QSpacerItem>
 #include <QtWidgets/QSpinBox>
 #include <QtWidgets/QVBoxLayout>
@@ -38,6 +41,19 @@ public:
     QComboBox* starExtractionMode;
     QLabel* starOutputModeLabel;
     QComboBox* starOutputMode;
+    QGroupBox* starMaskGroupBox;
+    QCheckBox* shapeStarMask;
+    QCheckBox* binaryMask;
+    QGridLayout* starMaskGrid;
+    QLabel* lowerLimitLabel;
+    QDoubleSpinBox* lowerLimitValue;
+    QSlider* lowerLimitSlider;
+    QLabel* upperLimitLabel;
+    QDoubleSpinBox* upperLimitValue;
+    QSlider* upperLimitSlider;
+    QLabel* smoothnessLabel;
+    QDoubleSpinBox* smoothnessValue;
+    QSlider* smoothnessSlider;
     QLabel* stridePresetLabel;
     QComboBox* stridePreset;
     QSpinBox* customStrideValue;
@@ -149,6 +165,60 @@ public:
         parameterGrid->addWidget(browseWeights, 2, 2);
         topOptionsLayout->addLayout(parameterGrid);
 
+        // The star mask, shaped when asked: reduced to its lightness and selected between two limits.
+        starMaskGroupBox = new QGroupBox(StarnetProcess);
+        starMaskGroupBox->setObjectName("starMaskGroupBox");
+        auto* starMaskLayout = new QVBoxLayout(starMaskGroupBox);
+        starMaskLayout->setContentsMargins(t.spacing.md, t.spacing.md, t.spacing.md, t.spacing.md);
+        starMaskLayout->setSpacing(t.spacing.sm);
+        shapeStarMask = new QCheckBox(starMaskGroupBox);
+        shapeStarMask->setObjectName("shapeStarMask");
+        starMaskLayout->addWidget(shapeStarMask);
+        binaryMask = new QCheckBox(starMaskGroupBox);
+        binaryMask->setObjectName("binaryMask");
+        starMaskLayout->addWidget(binaryMask);
+        starMaskGrid = new QGridLayout();
+        starMaskGrid->setObjectName("starMaskGrid");
+        starMaskGrid->setHorizontalSpacing(t.spacing.sm);
+        starMaskGrid->setVerticalSpacing(t.spacing.sm);
+        starMaskGrid->setColumnStretch(2, 1);
+        const auto limitRow = [&](int row, const char* labelName, QLabel*& label, const char* valueName,
+                                  QDoubleSpinBox*& value, const char* sliderName, QSlider*& slider) {
+            label = new QLabel(starMaskGroupBox);
+            label->setObjectName(labelName);
+            value = new QDoubleSpinBox(starMaskGroupBox);
+            value->setObjectName(valueName);
+            value->setMinimumWidth(110);
+            slider = new QSlider(starMaskGroupBox);
+            slider->setObjectName(sliderName);
+            slider->setMaximum(1000);
+            slider->setOrientation(Qt::Horizontal);
+            starMaskGrid->addWidget(label, row, 0, Qt::AlignVCenter);
+            starMaskGrid->addWidget(value, row, 1, Qt::AlignVCenter);
+            starMaskGrid->addWidget(slider, row, 2, Qt::AlignVCenter);
+        };
+        limitRow(0, "lowerLimitLabel", lowerLimitLabel, "lowerLimitValue", lowerLimitValue, "lowerLimitSlider",
+                 lowerLimitSlider);
+        lowerLimitValue->setDecimals(6);
+        lowerLimitValue->setMaximum(1.0);
+        lowerLimitValue->setSingleStep(0.01);
+        lowerLimitValue->setValue(0.1);
+        lowerLimitSlider->setValue(100);
+        limitRow(1, "upperLimitLabel", upperLimitLabel, "upperLimitValue", upperLimitValue, "upperLimitSlider",
+                 upperLimitSlider);
+        upperLimitValue->setDecimals(6);
+        upperLimitValue->setMaximum(1.0);
+        upperLimitValue->setSingleStep(0.05);
+        upperLimitValue->setValue(1.0);
+        upperLimitSlider->setValue(1000);
+        limitRow(2, "smoothnessLabel", smoothnessLabel, "smoothnessValue", smoothnessValue, "smoothnessSlider",
+                 smoothnessSlider);
+        smoothnessValue->setDecimals(2);
+        smoothnessValue->setMaximum(100.0);
+        smoothnessValue->setSingleStep(1.0);
+        starMaskLayout->addLayout(starMaskGrid);
+        topOptionsLayout->addWidget(starMaskGroupBox);
+
         rootLayout->addLayout(topOptionsLayout);
 
         auto* targetLayout = new QHBoxLayout();
@@ -208,6 +278,12 @@ public:
         highlightProtection->setText(QCoreApplication::translate("StarnetProcess", "Highlight protection", nullptr));
         generateStarMask->setText(QCoreApplication::translate("StarnetProcess", "Generate Stars Output", nullptr));
         starOutputModeLabel->setText(QCoreApplication::translate("StarnetProcess", "Output", nullptr));
+        starMaskGroupBox->setTitle(QCoreApplication::translate("StarnetProcess", "Star Mask", nullptr));
+        shapeStarMask->setText(QCoreApplication::translate("StarnetProcess", "Shape Star Mask", nullptr));
+        binaryMask->setText(QCoreApplication::translate("StarnetProcess", "Binary Mask", nullptr));
+        lowerLimitLabel->setText(QCoreApplication::translate("StarnetProcess", "Lower limit", nullptr));
+        upperLimitLabel->setText(QCoreApplication::translate("StarnetProcess", "Upper limit", nullptr));
+        smoothnessLabel->setText(QCoreApplication::translate("StarnetProcess", "Smoothness", nullptr));
         stridePresetLabel->setText(QCoreApplication::translate("StarnetProcess", "Stride", nullptr));
         weightsPathLabel->setText(QCoreApplication::translate("StarnetProcess", "Weights", nullptr));
         weightsPath->setPlaceholderText(
@@ -240,8 +316,23 @@ public:
             nullptr));
         starOutputMode->setToolTip(QCoreApplication::translate(
             "StarnetProcess",
-            "Choose the native StarNet2 star output: subtractive mask, unscreen star layer, or both outputs.",
+            "Choose the native StarNet2 star output: subtractive mask, unscreen star layer, both outputs, or the "
+            "star mask alone without the starless image.",
             nullptr));
+        shapeStarMask->setToolTip(QCoreApplication::translate(
+            "StarnetProcess", "Reduce the star mask to its lightness, one channel, before it opens.", nullptr));
+        binaryMask->setToolTip(QCoreApplication::translate(
+            "StarnetProcess", "Select the lightness between the two limits, as a range selection with hard edges.",
+            nullptr));
+        lowerLimitValue->setToolTip(QCoreApplication::translate(
+            "StarnetProcess", "Lower brightness threshold for the binary mask range selection.", nullptr));
+        lowerLimitSlider->setToolTip(lowerLimitValue->toolTip());
+        upperLimitValue->setToolTip(QCoreApplication::translate(
+            "StarnetProcess", "Upper brightness threshold for the binary mask range selection.", nullptr));
+        upperLimitSlider->setToolTip(upperLimitValue->toolTip());
+        smoothnessValue->setToolTip(QCoreApplication::translate(
+            "StarnetProcess", "Amount of smoothing applied to the binary mask transition edges.", nullptr));
+        smoothnessSlider->setToolTip(smoothnessValue->toolTip());
         stridePreset->setToolTip(QCoreApplication::translate(
             "StarnetProcess",
             "Choose the StarNet2 tile stride. Standard 256 is the default; 384 is useful for wide-field images with "

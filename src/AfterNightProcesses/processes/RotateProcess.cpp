@@ -96,7 +96,7 @@ RotateProcess::RotateProcess(ImageViewControl* control) : ImageProcessControl(co
     m_SupportTargetViewControlSelection = true;
     initializeTargetViewControlComboBox(m_ui.targetImageSelector);
 
-    an::ui::processes::fillInterpolationChoices(m_ui.interpolation, an::ui::processes::rotationAutoInterpolationText());
+    an::ui::processes::fillRotationInterpolationChoices(m_ui.interpolation);
 
     attachRotation(*control);
 

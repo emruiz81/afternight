@@ -1227,8 +1227,19 @@ ProcessDestination& ProcessDestination::operator=(ProcessDestination&& other) no
         m_asset = std::move(other.m_asset);
         m_holdsSource = other.m_holdsSource;
         m_alternatives = std::move(other.m_alternatives);
+        m_restatedStep = std::move(other.m_restatedStep);
     }
     return *this;
+}
+
+void ProcessDestination::restateStep(std::string description)
+{
+    m_restatedStep = std::move(description);
+}
+
+const std::optional<std::string>& ProcessDestination::restatedStep() const noexcept
+{
+    return m_restatedStep;
 }
 
 ProcessDestination::ProcessDestination(an::consumer::ImageAsset&& asset, an::consumer::AssetWriteLease&& lease,

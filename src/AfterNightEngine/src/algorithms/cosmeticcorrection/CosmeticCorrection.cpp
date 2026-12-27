@@ -34,6 +34,8 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <limits>
+#include <optional>
 #include <span>
 
 namespace an
@@ -50,6 +52,7 @@ using spatial_detail::spatialLimitFailure;
 constexpr const char* kScanOperation = "an::scanImageDeviantPixels";
 constexpr const char* kMapOperation = "an::mapImageDeviantPixels";
 constexpr const char* kCorrectOperation = "an::correctImageDeviantPixels";
+constexpr const char* kLocalMapOperation = "an::mapImageLocalDeviantPixels";
 
 /// What one scanned row costs, for the grain policy.
 ///
@@ -601,6 +604,366 @@ template <typename ColdRowOfT, typename HotRowOfT>
     });
 }
 
+/// The scale that turns a median absolute deviation into a normal distribution's deviation.
+constexpr double kNormalDeviationPerMad = 1.4826;
+
+/// Which site class a pixel belongs to: one class for every pixel, or the pixel's site within a
+/// two-by-two mosaic's block.
+///
+/// @param x the column.
+/// @param y the row.
+/// @param step the window's site step: one for every pixel, two for a mosaic's own filter.
+/// @return the class, below four.
+[[nodiscard]] constexpr std::uint32_t siteClassOf(std::uint32_t x, std::uint32_t y, std::uint32_t step) noexcept
+{
+    return step == 2u ? (y & 1u) * 2u + (x & 1u) : 0u;
+}
+
+/// The exact median of the first `count` values, linearly interpolated between the two middles of
+/// an even count, reordering them.
+///
+/// @param values the values; at least `count` of them.
+/// @param count how many to rank, at least one.
+/// @return the median.
+[[nodiscard]] double medianOf(std::span<float> values, std::size_t count) noexcept
+{
+    const std::size_t upper = count / 2u;
+    std::nth_element(values.begin(), values.begin() + static_cast<std::ptrdiff_t>(upper),
+                     values.begin() + static_cast<std::ptrdiff_t>(count));
+    const double high = values[upper];
+    if ((count & 1u) != 0u)
+    {
+        return high;
+    }
+    const double low = *std::max_element(values.begin(), values.begin() + static_cast<std::ptrdiff_t>(upper));
+    return (low + high) * 0.5;
+}
+
+/// What one local detection's passes counted across every channel and every parallel chunk.
+struct LocalCounters
+{
+    /// Centres the validity rule accepted.
+    std::atomic<std::uint64_t> valid{0u};
+
+    /// Samples marked cold.
+    std::atomic<std::uint64_t> cold{0u};
+
+    /// Samples marked hot.
+    std::atomic<std::uint64_t> hot{0u};
+};
+
+/// Writes each sample's departure from its window's median into a plane: the departure for every
+/// centre the validity rule accepts and whose window keeps a sample, NaN for every other.
+///
+/// @param execution the operation policy and engine-context lease.
+/// @param input the channel's samples.
+/// @param departures where the departures go, of the input's extent.
+/// @param validity which samples participate.
+/// @param reach how far the window extends in pixels.
+/// @param step the distance between ranked sites.
+/// @param counters the valid centres, added to.
+/// @return success, `ErrorCode::InvalidData` for a centre or a window sample that is not finite
+///         under a rule that accepts it, or an execution or cancellation failure.
+[[nodiscard]] Status departuresOfChannel(const ExecutionContext& execution, PlaneView<const float> input,
+                                         PlaneView<float> departures, const KernelValidityView& validity,
+                                         std::uint32_t reach, std::uint32_t step, LocalCounters& counters)
+{
+    const std::uint32_t width = input.width();
+    constexpr float kNothing = std::numeric_limits<float>::quiet_NaN();
+    return parallelFor(execution, input.height(), repairRowCost(width), [&](TaskRange range) {
+        std::array<float, kMaxOrderWindowSamples> window;
+        std::uint64_t valid = 0u;
+        for (std::uint64_t index = range.begin; index < range.end; ++index)
+        {
+            const auto y = static_cast<std::uint32_t>(index);
+            const std::span<const float> from = *input.row(y);
+            const std::span<float> to = *departures.row(y);
+            for (std::uint32_t x = 0u; x < width; ++x)
+            {
+                to[x] = kNothing;
+                if (!sampleIsValidByValue(validity.descriptor, from[x]) || !plane_detail::maskAllows(validity, x, y))
+                {
+                    continue;
+                }
+                ++valid;
+                bool poisoned = !sampleIsFinite(from[x]);
+                float median = 0.0f;
+                if (!poisoned && rankWindow(input, validity, x, y, reach, step, QuantileInterpolation::Linear,
+                                            std::span<float>{window}, median, poisoned))
+                {
+                    to[x] = from[x] - median;
+                }
+                if (poisoned)
+                {
+                    return spatialFailure(ErrorCode::InvalidData, kLocalMapOperation,
+                                          "a departure has no defined standing over a sample that is not a number; "
+                                          "state a validity rule that rejects it");
+                }
+            }
+        }
+        counters.valid.fetch_add(valid, std::memory_order_relaxed);
+        return Status::success();
+    });
+}
+
+/// The noise of one site class: the median absolute deviation of its departures, as a normal
+/// distribution's deviation.
+///
+/// @param departures the channel's departures, NaN where a sample has none.
+/// @param siteClass which class.
+/// @param step the window's site step.
+/// @param scratch room for every departure of the class.
+/// @return the noise, zero for a class without a departure.
+[[nodiscard]] double siteClassNoise(PlaneView<const float> departures, std::uint32_t siteClass, std::uint32_t step,
+                                    std::span<float> scratch) noexcept
+{
+    std::size_t count = 0u;
+    const std::uint32_t firstY = step == 2u ? siteClass / 2u : 0u;
+    const std::uint32_t firstX = step == 2u ? siteClass % 2u : 0u;
+    for (std::uint32_t y = firstY; y < departures.height(); y += step)
+    {
+        const std::span<const float> row = *departures.row(y);
+        for (std::uint32_t x = firstX; x < departures.width(); x += step)
+        {
+            if (!std::isnan(row[x]))
+            {
+                scratch[count] = row[x];
+                ++count;
+            }
+        }
+    }
+    if (count == 0u)
+    {
+        return 0.0;
+    }
+    const double centre = medianOf(scratch, count);
+    for (std::size_t index = 0u; index < count; ++index)
+    {
+        scratch[index] = static_cast<float>(std::abs(static_cast<double>(scratch[index]) - centre));
+    }
+    return kNormalDeviationPerMad * medianOf(scratch, count);
+}
+
+/// Turns each departure into a standing: the departure over its site class's noise, an infinity of
+/// its sign where that noise is zero, and NaN where the sample has no departure.
+///
+/// @param execution the operation policy and engine-context lease.
+/// @param departures the departures, turned into standings in place.
+/// @param noise each site class's noise.
+/// @param step the window's site step.
+/// @return success, or an execution or cancellation failure.
+[[nodiscard]] Status standingsOfChannel(const ExecutionContext& execution, PlaneView<float> departures,
+                                        const std::array<double, 4u>& noise, std::uint32_t step)
+{
+    const std::uint32_t width = departures.width();
+    return parallelFor(execution, departures.height(), detectionRowCost(width), [&](TaskRange range) {
+        for (std::uint64_t index = range.begin; index < range.end; ++index)
+        {
+            const auto y = static_cast<std::uint32_t>(index);
+            const std::span<float> row = *departures.row(y);
+            for (std::uint32_t x = 0u; x < width; ++x)
+            {
+                const double departure = row[x];
+                if (std::isnan(departure))
+                {
+                    continue;
+                }
+                const double scale = noise[siteClassOf(x, y, step)];
+                if (scale > 0.0)
+                {
+                    row[x] = static_cast<float>(departure / scale);
+                }
+                else
+                {
+                    row[x] = departure > 0.0   ? std::numeric_limits<float>::infinity()
+                             : departure < 0.0 ? -std::numeric_limits<float>::infinity()
+                                               : 0.0f;
+                }
+            }
+        }
+        return Status::success();
+    });
+}
+
+/// The median standing of the eight pixels adjacent to one, of any site class; nothing when none
+/// of them has a standing.
+///
+/// @param standings the channel's standings.
+/// @param x the column.
+/// @param y the row.
+/// @return the median, or nothing.
+[[nodiscard]] std::optional<double> adjacentStanding(PlaneView<const float> standings, std::uint32_t x,
+                                                     std::uint32_t y) noexcept
+{
+    std::array<float, 8u> around{};
+    std::size_t held = 0u;
+    const std::uint32_t firstY = y == 0u ? 0u : y - 1u;
+    const std::uint32_t lastY = (std::min)(y + 1u, standings.height() - 1u);
+    const std::uint32_t firstX = x == 0u ? 0u : x - 1u;
+    const std::uint32_t lastX = (std::min)(x + 1u, standings.width() - 1u);
+    for (std::uint32_t ay = firstY; ay <= lastY; ++ay)
+    {
+        const std::span<const float> row = *standings.row(ay);
+        for (std::uint32_t ax = firstX; ax <= lastX; ++ax)
+        {
+            if ((ax != x || ay != y) && !std::isnan(row[ax]))
+            {
+                around[held] = row[ax];
+                ++held;
+            }
+        }
+    }
+    if (held == 0u)
+    {
+        return std::nullopt;
+    }
+    return medianOf(std::span<float>{around}, held);
+}
+
+/// Whether a sample lies beyond every surviving sample of its window: above each for a hot one, below
+/// each for a cold one. An equal neighbour is not passed, so a pixel of a saturated star's plateau,
+/// whose neighbours read the same full scale, is never the extreme of its window.
+///
+/// @param input the channel's samples.
+/// @param validity which samples participate.
+/// @param x the column.
+/// @param y the row.
+/// @param reach how far the window extends in pixels.
+/// @param step the distance between ranked sites.
+/// @param above whether the sample must lie above its window rather than below it.
+/// @return true when no surviving window sample reaches the centre's value.
+[[nodiscard]] bool extremeOfWindow(PlaneView<const float> input, const KernelValidityView& validity, std::uint32_t x,
+                                   std::uint32_t y, std::uint32_t reach, std::uint32_t step, bool above) noexcept
+{
+    const std::uint32_t width = input.width();
+    const std::uint32_t height = input.height();
+    const std::uint32_t firstY = y >= reach ? y - reach : (reach - y) % step == 0u ? 0u : step - (reach - y) % step;
+    const std::uint32_t firstX = x >= reach ? x - reach : (reach - x) % step == 0u ? 0u : step - (reach - x) % step;
+    const std::uint32_t lastY = (std::min)(y + reach, height - 1u);
+    const std::uint32_t lastX = (std::min)(x + reach, width - 1u);
+    const float centre = (*input.row(y))[x];
+    for (std::uint32_t wy = firstY; wy <= lastY; wy += step)
+    {
+        const std::span<const float> row = *input.row(wy);
+        for (std::uint32_t wx = firstX; wx <= lastX; wx += step)
+        {
+            if ((wx == x && wy == y) || !sampleIsValidByValue(validity.descriptor, row[wx]) ||
+                !plane_detail::maskAllows(validity, wx, wy))
+            {
+                continue;
+            }
+            if (above ? row[wx] >= centre : row[wx] <= centre)
+            {
+                return false;
+            }
+        }
+    }
+    return true;
+}
+
+/// Marks one channel's samples that stand past a threshold and alone, composing each row's map
+/// bytes whole.
+///
+/// @param execution the operation policy and engine-context lease.
+/// @param input the channel's samples, whose windows a candidate must lie beyond.
+/// @param validity which samples participate.
+/// @param standings the channel's standings.
+/// @param options the thresholds and the isolation share.
+/// @param coldMap where cold bits go, or null when cold detection is off.
+/// @param hotMap where hot bits go, or null when hot detection is off.
+/// @param channel which bit-plane of the maps this channel owns.
+/// @param counters the marked samples, added to.
+/// @return success, or an execution or cancellation failure.
+[[nodiscard]] Status markChannel(const ExecutionContext& execution, PlaneView<const float> input,
+                                 const KernelValidityView& validity, PlaneView<const float> standings,
+                                 const CosmeticLocalDetectionOptions& options,
+                                 const ValidityMaskView<std::uint8_t>* coldMap,
+                                 const ValidityMaskView<std::uint8_t>* hotMap, std::uint32_t channel,
+                                 LocalCounters& counters)
+{
+    const std::uint32_t width = standings.width();
+    const std::uint64_t rowBytes = packedMaskRowBytes(width);
+    const std::uint32_t step = options.spacing == CosmeticSiteSpacing::SameCfaFilter ? 2u : 1u;
+    const std::uint32_t reach = options.radius * step;
+    // A defect lies beyond every sample of its window, which a star's flank, below the core beside it,
+    // and a saturated star's plateau, level with its neighbours, do not; and the pixels adjacent to a
+    // defect stand at the noise, which a star's do not.
+    const auto alone = [&](std::uint32_t x, std::uint32_t y, double standing) {
+        if (!options.isolationShare.has_value())
+        {
+            return true;
+        }
+        if (!extremeOfWindow(input, validity, x, y, reach, step, standing > 0.0))
+        {
+            return false;
+        }
+        const std::optional<double> around = adjacentStanding(standings, x, y);
+        if (!around.has_value())
+        {
+            return true;
+        }
+        const double limit = *options.isolationShare * standing;
+        return standing > 0.0 ? *around < limit : *around > limit;
+    };
+    return parallelFor(execution, standings.height(), detectionRowCost(width), [&](TaskRange range) {
+        std::uint64_t coldFound = 0u;
+        std::uint64_t hotFound = 0u;
+        for (std::uint64_t index = range.begin; index < range.end; ++index)
+        {
+            const auto y = static_cast<std::uint32_t>(index);
+            const std::span<const float> row = *standings.row(y);
+            std::uint8_t* const coldRow = coldMap != nullptr ? mapRow(*coldMap, channel, y) : nullptr;
+            std::uint8_t* const hotRow = hotMap != nullptr ? mapRow(*hotMap, channel, y) : nullptr;
+            std::uint8_t coldByte = 0u;
+            std::uint8_t hotByte = 0u;
+            for (std::uint32_t x = 0u; x < width; ++x)
+            {
+                const std::uint32_t bit = x & 7u;
+                const double standing = row[x];
+                if (hotRow != nullptr && standing > *options.hotSigma && alone(x, y, standing))
+                {
+                    ++hotFound;
+                    hotByte = static_cast<std::uint8_t>(hotByte | (1u << bit));
+                }
+                else if (coldRow != nullptr && standing < -*options.coldSigma && alone(x, y, standing))
+                {
+                    ++coldFound;
+                    coldByte = static_cast<std::uint8_t>(coldByte | (1u << bit));
+                }
+                if (bit == 7u || x + 1u == width)
+                {
+                    const std::uint64_t byteIndex = x >> 3u;
+                    if (coldRow != nullptr)
+                    {
+                        coldRow[byteIndex] = coldByte;
+                    }
+                    if (hotRow != nullptr)
+                    {
+                        hotRow[byteIndex] = hotByte;
+                    }
+                    coldByte = 0u;
+                    hotByte = 0u;
+                }
+            }
+            for (std::uint64_t byteIndex = (static_cast<std::uint64_t>(width) + 7u) / 8u; byteIndex < rowBytes;
+                 ++byteIndex)
+            {
+                if (coldRow != nullptr)
+                {
+                    coldRow[byteIndex] = 0u;
+                }
+                if (hotRow != nullptr)
+                {
+                    hotRow[byteIndex] = 0u;
+                }
+            }
+        }
+        counters.cold.fetch_add(coldFound, std::memory_order_relaxed);
+        counters.hot.fetch_add(hotFound, std::memory_order_relaxed);
+        return Status::success();
+    });
+}
+
 } // namespace
 
 const char* cosmeticSiteSpacingName(CosmeticSiteSpacing spacing) noexcept
@@ -638,6 +1001,170 @@ mapImageDeviantPixels(const ExecutionContext& execution, SampleType sampleType, 
     }
     return detectDeviantPixels(execution, sampleType, source, sourceLayout, options, coldMap, hotMap, true,
                                channelThresholds, selection, kMapOperation);
+}
+
+Result<CosmeticScanResult> mapImageLocalDeviantPixels(const ExecutionContext& execution, SampleType sampleType,
+                                                      const void* source, const ImageLayout& sourceLayout,
+                                                      const CosmeticLocalDetectionOptions& options,
+                                                      const ValidityMaskView<std::uint8_t>* coldMap,
+                                                      const ValidityMaskView<std::uint8_t>* hotMap,
+                                                      const SpatialSelection& selection)
+{
+    SpatialGeometry geometry{};
+    const Status ready = spatial_detail::checkSpatialImage(
+        execution, sampleType, source, sourceLayout, SpatialOutputPolicy{}, selection, kLocalMapOperation, geometry);
+    if (ready.failed())
+    {
+        return ready;
+    }
+    if (!options.coldSigma.has_value() && !options.hotSigma.has_value())
+    {
+        return spatialFailure(ErrorCode::InvalidArgument, kLocalMapOperation,
+                              "a detection with neither polarity enabled is a request to find nothing; state a cold "
+                              "sigma, a hot sigma, or both");
+    }
+    for (const std::optional<double>& sigma : {options.coldSigma, options.hotSigma})
+    {
+        if (sigma.has_value() && (!std::isfinite(*sigma) || *sigma < 0.0))
+        {
+            return spatialFailure(ErrorCode::InvalidArgument, kLocalMapOperation,
+                                  "a detection sigma is a finite non-negative number of noise deviations");
+        }
+    }
+    if (options.radius == 0u)
+    {
+        return spatialFailure(ErrorCode::InvalidArgument, kLocalMapOperation,
+                              "a comparison window of radius zero holds no neighbour to rank");
+    }
+    if (!isCosmeticSiteSpacing(options.spacing))
+    {
+        return spatialFailure(ErrorCode::InvalidArgument, kLocalMapOperation,
+                              "the site spacing is not one this build implements");
+    }
+    if (options.isolationShare.has_value() &&
+        (!std::isfinite(*options.isolationShare) || *options.isolationShare <= 0.0 || *options.isolationShare > 1.0))
+    {
+        return spatialFailure(ErrorCode::InvalidArgument, kLocalMapOperation,
+                              "an isolation share is a finite share above zero and at most one");
+    }
+    const std::uint32_t step = options.spacing == CosmeticSiteSpacing::SameCfaFilter ? 2u : 1u;
+    if (static_cast<std::uint64_t>(options.radius) * step > kMaxStencilRadius)
+    {
+        return spatialLimitFailure(ErrorCode::OutOfRange, kLocalMapOperation,
+                                   "a window reaches further than one filter may",
+                                   static_cast<std::uint64_t>(options.radius) * step, kMaxStencilRadius);
+    }
+    const std::uint64_t side = 2u * static_cast<std::uint64_t>(options.radius) + 1u;
+    if (side * side - 1u > kMaxOrderWindowSamples)
+    {
+        return spatialLimitFailure(ErrorCode::OutOfRange, kLocalMapOperation,
+                                   "the window holds more samples than one order filter may rank", side * side - 1u,
+                                   kMaxOrderWindowSamples);
+    }
+    if ((coldMap != nullptr) != options.coldSigma.has_value() || (hotMap != nullptr) != options.hotSigma.has_value())
+    {
+        return spatialFailure(ErrorCode::IncompatibleArguments, kLocalMapOperation,
+                              "each enabled polarity needs its map and a disabled one must not have one; a map "
+                              "nothing will write is a caller expecting bits this call does not produce");
+    }
+    for (const ValidityMaskView<std::uint8_t>* map : {coldMap, hotMap})
+    {
+        if (map != nullptr && !mapCoversImage(*map, geometry))
+        {
+            return spatialFailure(ErrorCode::IncompatibleArguments, kLocalMapOperation,
+                                  "a deviant map is one bit-plane per channel in the image's own extent");
+        }
+    }
+
+    CosmeticScanResult answer{};
+    answer.channelCount = geometry.channelCount;
+    answer.precision = ComputePrecision::Float32;
+    const bool readInPlace = spatial_detail::channelIsAddressablePlane(sampleType, sourceLayout);
+    spatial_detail::SpatialPlaneBuffer working;
+    if (!readInPlace)
+    {
+        Result<spatial_detail::SpatialPlaneBuffer> taken =
+            spatial_detail::SpatialPlaneBuffer::own(execution, geometry, kLocalMapOperation);
+        if (!taken.hasValue())
+        {
+            return taken.status();
+        }
+        working = std::move(taken).value();
+    }
+    Result<spatial_detail::SpatialPlaneBuffer> standingPlane =
+        spatial_detail::SpatialPlaneBuffer::own(execution, geometry, kLocalMapOperation);
+    if (!standingPlane.hasValue())
+    {
+        return standingPlane.status();
+    }
+    const std::uint64_t classSamples =
+        step == 2u ? static_cast<std::uint64_t>((geometry.width + 1u) / 2u) * ((geometry.height + 1u) / 2u)
+                   : static_cast<std::uint64_t>(geometry.width) * geometry.height;
+    Result<plane_detail::ScopedContextMemory> scratchMemory = plane_detail::ScopedContextMemory::take(
+        execution, classSamples * sizeof(float), kDefaultBufferAlignmentBytes, kLocalMapOperation);
+    if (!scratchMemory.hasValue())
+    {
+        return scratchMemory.status();
+    }
+    const std::span<float> scratch{static_cast<float*>(scratchMemory->data()), static_cast<std::size_t>(classSamples)};
+    answer.workingBytes = working.bytes() + standingPlane->bytes() + scratchMemory->bytes();
+
+    LocalCounters counters{};
+    const std::uint32_t classes = step == 2u ? 4u : 1u;
+    for (std::uint32_t channel = 0u; channel < geometry.channelCount; ++channel)
+    {
+        if (!readInPlace)
+        {
+            const Status gathered = spatial_detail::gatherChannelPlane(execution, sampleType, source, sourceLayout,
+                                                                       channel, working.view(), kLocalMapOperation);
+            if (gathered.failed())
+            {
+                return gathered;
+            }
+            answer.imagePasses += 1u;
+        }
+        const std::optional<PlaneView<const float>> borrowed =
+            readInPlace ? spatial_detail::borrowSourcePlane(source, sourceLayout, channel, sampleType, geometry)
+                        : std::optional<PlaneView<const float>>{working.constView()};
+        if (!borrowed.has_value())
+        {
+            return spatialFailure(ErrorCode::InvalidArgument, kLocalMapOperation,
+                                  "a channel of this image is not addressable as a plane");
+        }
+        const KernelValidityView validity = channelValidity(selection, channel);
+        const PlaneView<float> standings = standingPlane->view();
+        const Status departed =
+            departuresOfChannel(execution, *borrowed, standings, validity, options.radius * step, step, counters);
+        if (departed.failed())
+        {
+            return departed;
+        }
+        std::array<double, 4u> noise{};
+        for (std::uint32_t siteClass = 0u; siteClass < classes; ++siteClass)
+        {
+            noise[siteClass] = siteClassNoise(standings.constView(), siteClass, step, scratch);
+        }
+        const Status stood = standingsOfChannel(execution, standings, noise, step);
+        if (stood.failed())
+        {
+            return stood;
+        }
+        const Status marked = markChannel(execution, *borrowed, validity, standings.constView(), options, coldMap,
+                                          hotMap, channel, counters);
+        if (marked.failed())
+        {
+            return marked;
+        }
+        answer.imagePasses += 4u;
+        answer.plannedWorkers = (std::max)(answer.plannedWorkers, plannedWorkerCount(execution, geometry.height,
+                                                                                     repairRowCost(geometry.width)));
+        answer.run.selection.total += static_cast<std::uint64_t>(geometry.width) * geometry.height;
+    }
+    answer.run.selection.valid = counters.valid.load(std::memory_order_relaxed);
+    answer.coldCount = counters.cold.load(std::memory_order_relaxed);
+    answer.hotCount = counters.hot.load(std::memory_order_relaxed);
+    answer.run.outputsWritten = answer.coldCount + answer.hotCount;
+    return answer;
 }
 
 Result<CosmeticCorrectionResult> correctImageDeviantPixels(const ExecutionContext& execution, SampleType sampleType,

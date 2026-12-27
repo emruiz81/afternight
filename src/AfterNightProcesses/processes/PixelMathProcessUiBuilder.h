@@ -23,7 +23,10 @@
 #include <QtWidgets/QVBoxLayout>
 #include <QtWidgets/QWidget>
 #include "controls/PixelMathEditControl.h"
+#include "controls/RTPreviewUiCommon.h"
 #include "controls/ProcessTabStyling.h"
+#include "processes/ImageSizeLimits.h"
+#include "processes/ImageSizeSpinBox.h"
 #include "theme/AnDesignTokens.h"
 #include "widgets/TableWidget.h"
 
@@ -33,7 +36,9 @@ namespace an::ui::processes
 class PixelMathProcessUiElements
 {
 public:
-    QVBoxLayout* mainLayout;
+    QHBoxLayout* horizontalLayoutMain;
+    QVBoxLayout* previewLayout;
+    QCheckBox* preview;
     QWidget* verticalLayoutWidget;
     QVBoxLayout* verticalLayout;
     QHBoxLayout* horizontalLayout;
@@ -84,11 +89,6 @@ public:
     QGroupBox* groupBox;
     QCheckBox* rescaleResult;
     QComboBox* outputModeSelector;
-    QHBoxLayout* horizontalLayout_6;
-    QCheckBox* singleThreaded;
-    QCheckBox* processIn64Bits;
-    QCheckBox* codeOptimization;
-    QSpacerItem* horizontalSpacer_3;
     QHBoxLayout* horizontalLayout_7;
     QLabel* label;
     QDoubleSpinBox* lowerBoundValue;
@@ -122,13 +122,18 @@ public:
             PixelMathProcess->setObjectName("PixelMathProcess");
         PixelMathProcess->resize(829, 801);
         PixelMathProcess->setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Preferred);
-        mainLayout = new QVBoxLayout(PixelMathProcess);
-        mainLayout->setObjectName("mainLayout");
-        mainLayout->setContentsMargins(t.spacing.md, t.spacing.md, t.spacing.md, t.spacing.md);
-        mainLayout->setSpacing(0);
-        verticalLayoutWidget = new QWidget(PixelMathProcess);
+        // The controls beside the preview of a result that replaces the target.
+        horizontalLayoutMain = new QHBoxLayout(PixelMathProcess);
+        horizontalLayoutMain->setObjectName("horizontalLayoutMain");
+        horizontalLayoutMain->setSpacing(t.spacing.md);
+        horizontalLayoutMain->setSizeConstraint(QLayout::SetMinimumSize);
+        horizontalLayoutMain->setContentsMargins(t.spacing.md, t.spacing.md, t.spacing.md, t.spacing.md);
+        const auto split = rt_preview_ui::buildMainProcessSplitter(
+            horizontalLayoutMain, PixelMathProcess, QMargins(t.spacing.lg, t.spacing.sm, t.spacing.lg, t.spacing.sm));
+        previewLayout = split.previewLayout;
+        verticalLayoutWidget = new QWidget(split.controlsPanel);
         verticalLayoutWidget->setObjectName("verticalLayoutWidget");
-        mainLayout->addWidget(verticalLayoutWidget);
+        split.controlsLayout->addWidget(verticalLayoutWidget);
         verticalLayout = new QVBoxLayout(verticalLayoutWidget);
         verticalLayout->setObjectName("verticalLayout");
         verticalLayout->setContentsMargins(t.spacing.md, t.spacing.md, t.spacing.md, t.spacing.md);
@@ -377,25 +382,6 @@ public:
         groupBoxLayout->setContentsMargins(t.spacing.md, t.spacing.md, t.spacing.md, t.spacing.md);
         groupBoxLayout->setSpacing(t.spacing.sm);
 
-        horizontalLayout_6 = new QHBoxLayout();
-        horizontalLayout_6->setObjectName("horizontalLayout_6");
-        singleThreaded = new QCheckBox(groupBox);
-        singleThreaded->setObjectName("singleThreaded");
-        horizontalLayout_6->addWidget(singleThreaded);
-        processIn64Bits = new QCheckBox(groupBox);
-        processIn64Bits->setObjectName("processIn64Bits");
-        // Every expression is evaluated in 64-bit floating point; the box states it rather than offering a choice.
-        processIn64Bits->setChecked(true);
-        processIn64Bits->setEnabled(false);
-        horizontalLayout_6->addWidget(processIn64Bits);
-        codeOptimization = new QCheckBox(groupBox);
-        codeOptimization->setObjectName("codeOptimization");
-        codeOptimization->setChecked(true);
-        horizontalLayout_6->addWidget(codeOptimization);
-        horizontalSpacer_3 = new QSpacerItem(40, 20, QSizePolicy::Policy::Expanding, QSizePolicy::Policy::Minimum);
-        horizontalLayout_6->addItem(horizontalSpacer_3);
-        groupBoxLayout->addLayout(horizontalLayout_6);
-
         rescaleResult = new QCheckBox(groupBox);
         rescaleResult->setObjectName("rescaleResult");
         groupBoxLayout->addWidget(rescaleResult);
@@ -466,21 +452,21 @@ public:
         label_4->setObjectName("label_4");
         label_4->setMinimumSize(QSize(72, 0));
         horizontalLayout_10->addWidget(label_4);
-        widthValue = new QSpinBox(groupBox);
+        widthValue = new ImageSizeSpinBox(groupBox);
         widthValue->setObjectName("widthValue");
         widthValue->setMinimumSize(QSize(70, 0));
         widthValue->setMinimum(0);
-        widthValue->setMaximum(12000);
+        widthValue->setMaximum(kMaximumImageSide);
         widthValue->setValue(0);
         horizontalLayout_10->addWidget(widthValue);
         label_5 = new QLabel(groupBox);
         label_5->setObjectName("label_5");
         horizontalLayout_10->addWidget(label_5);
-        heightValue = new QSpinBox(groupBox);
+        heightValue = new ImageSizeSpinBox(groupBox);
         heightValue->setObjectName("heightValue");
         heightValue->setMinimumSize(QSize(70, 0));
         heightValue->setMinimum(0);
-        heightValue->setMaximum(12000);
+        heightValue->setMaximum(kMaximumImageSide);
         heightValue->setValue(0);
         horizontalLayout_10->addWidget(heightValue);
         label_6 = new QLabel(groupBox);
@@ -536,6 +522,18 @@ public:
 
         verticalLayout->addLayout(horizontalLayout_5);
 
+        auto* previewRow = new QHBoxLayout();
+        previewRow->setObjectName("previewRow");
+        preview =
+            new QCheckBox(QCoreApplication::translate("PixelMathProcess", "Preview", nullptr), verticalLayoutWidget);
+        preview->setObjectName("preview");
+        preview->setChecked(true);
+        preview->setToolTip(QCoreApplication::translate(
+            "PixelMathProcess", "Show the result of the expressions before it replaces the image.", nullptr));
+        previewRow->addWidget(preview);
+        previewRow->addItem(new QSpacerItem(40, 20, QSizePolicy::Policy::Expanding, QSizePolicy::Policy::Minimum));
+        verticalLayout->addLayout(previewRow);
+
         horizontalLayout_4 = new QHBoxLayout();
         horizontalLayout_4->setObjectName("horizontalLayout_4");
         buttonBox = new QDialogButtonBox(verticalLayoutWidget);
@@ -581,9 +579,6 @@ public:
         outputModeSelector->setItemText(1,
                                         QCoreApplication::translate("PixelMathProcess", "Create new image", nullptr));
 
-        singleThreaded->setText(QCoreApplication::translate("PixelMathProcess", "Single threaded", nullptr));
-        processIn64Bits->setText(QCoreApplication::translate("PixelMathProcess", "Process in 64 bits", nullptr));
-        codeOptimization->setText(QCoreApplication::translate("PixelMathProcess", "Code optimization", nullptr));
         label->setText(QCoreApplication::translate("PixelMathProcess", "Lower bound", nullptr));
         label_2->setText(QCoreApplication::translate("PixelMathProcess", "Upper bound", nullptr));
         label_3->setText(QCoreApplication::translate("PixelMathProcess", "New Image Id", nullptr));

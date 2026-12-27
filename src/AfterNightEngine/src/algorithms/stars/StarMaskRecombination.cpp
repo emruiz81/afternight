@@ -5,14 +5,15 @@
 //
 // A composition over working planes of the result's width: the starless image, the stars and the mask are read
 // into Float32 planes - Float64 when the result is Float64 - with every pixel any of them rejects flagged; the
-// stars' edges are tightened by the published spatial filter; and one walk forms each sample's sum, its blend over
-// the starless image and its pass-through where a pixel is invalid, in double, before the shared writer narrows the
-// result once.
+// stars' edges are tightened by the published spatial filter; and one walk forms each sample's recombination - the
+// stars at their strength added or screened - its blend over the starless image and its pass-through where a pixel
+// is invalid, in double, before the shared writer narrows the result once. The screen is the named blend mode's own
+// formula (`kernels/reference/BlendFormulas.h`).
 //
 // When every image and the result are Float32 and every sample is selected, the working planes would hold exactly
 // what the images hold, and one walk runs straight from the images into the destination: the edge tightening's own
-// arithmetic over each sample's neighbourhood, then the same sum and blend. `StarMaskRecombinationTest` holds the two
-// routes to one answer.
+// arithmetic over each sample's neighbourhood, then the same recombination and blend. `StarMaskRecombinationTest`
+// holds the two routes to one answer.
 
 #include <AfterNightEngine/Algorithms/Stars/StarMaskRecombination.h>
 
@@ -24,6 +25,7 @@
 #include <AfterNightEngine/Runtime/ExecutionContext.h>
 #include <AfterNightEngine/Runtime/TaskScheduler.h>
 
+#include "kernels/reference/BlendFormulas.h"
 #include "kernels/reference/CompositionPlanes.h"
 
 #include <algorithm>
@@ -102,6 +104,16 @@ constexpr const char* kRecombineOperation = "an::recombineStarMask";
 
 [[nodiscard]] Status checkRequest(const StarMaskRecombinationRequest& request, const char* operation)
 {
+    if (!isStarRecombinationBlend(request.blend))
+    {
+        return recombinationFailure(ErrorCode::InvalidArgument, "the blend is outside its enumeration", operation,
+                                    "request");
+    }
+    if (!std::isfinite(request.starStrength) || request.starStrength < 0.0)
+    {
+        return recombinationFailure(ErrorCode::InvalidArgument, "the stars' strength must be finite and not negative",
+                                    operation, "request");
+    }
     if (!std::isfinite(request.edgeTightening) || request.edgeTightening < 0.0)
     {
         return recombinationFailure(ErrorCode::InvalidArgument, "the edge tightening must be finite and not negative",
@@ -140,11 +152,34 @@ constexpr const char* kRecombineOperation = "an::recombineStarMask";
         .amount = request.edgeTightening, .lowest = heldAtOne ? 0.0 : -widest, .highest = heldAtOne ? 1.0 : widest});
 }
 
+/// How one walk puts a star sample back: the request's blend and strength, and whether the result is held at one.
+struct Recombining
+{
+    StarRecombinationBlend blend = StarRecombinationBlend::Add;
+    double strength = 1.0;
+    bool heldAtOne = true;
+    bool invert = false;
+};
+
+/// One sample recombined: the stars at their strength added to the starless sample or screened over it, held at one
+/// in a normalized domain.
+[[nodiscard]] inline double recombinedSample(double starless, double stars, const Recombining& how) noexcept
+{
+    const double put = how.strength * stars;
+    double value =
+        how.blend == StarRecombinationBlend::Screen ? blend_detail::screenSample(starless, put) : starless + put;
+    if (how.heldAtOne)
+    {
+        value = (std::min)(value, 1.0);
+    }
+    return value;
+}
+
 /// One walk forming every sample of the result in the starless image's working planes.
 template <typename WorkingT>
 [[nodiscard]] Status combine(const ExecutionContext& execution, const WorkingPlanes& starless,
                              const WorkingPlanes& stars, const WorkingPlanes* mask, const std::uint8_t* valid,
-                             bool heldAtOne, bool invert)
+                             const Recombining& how)
 {
     const std::uint32_t width = starless.layout->extent().width();
     const std::uint32_t channels = starless.channels();
@@ -169,11 +204,7 @@ template <typename WorkingT>
                         continue;
                     }
                     const double starlessValue = static_cast<double>(base[x]);
-                    double sum = starlessValue + static_cast<double>(added[x]);
-                    if (heldAtOne)
-                    {
-                        sum = (std::min)(sum, 1.0);
-                    }
+                    const double sum = recombinedSample(starlessValue, static_cast<double>(added[x]), how);
                     if (weights == nullptr)
                     {
                         base[x] = static_cast<WorkingT>(sum);
@@ -181,7 +212,7 @@ template <typename WorkingT>
                     }
                     const double raw = static_cast<double>(weights[x]);
                     double weight = raw > 0.0 ? (raw < 1.0 ? raw : 1.0) : 0.0;
-                    if (invert)
+                    if (how.invert)
                     {
                         weight = 1.0 - weight;
                     }
@@ -263,7 +294,7 @@ struct EdgeArithmetic
 [[nodiscard]] Status runDirect(const ExecutionContext& execution, const CompositionSource& base,
                                const CompositionSource& added, const CompositionSource* weights, void* destination,
                                const ImageLayout& destinationLayout, bool tighten, const EdgeArithmetic& edge,
-                               bool heldAtOne, bool invert)
+                               const Recombining& how)
 {
     using composition_detail::channelRowOf;
     const std::uint32_t width = destinationLayout.extent().width();
@@ -325,11 +356,7 @@ struct EdgeArithmetic
                         starsValue = static_cast<double>(tightenedSample(neighbourhood, edge));
                     }
                     const double starlessValue = static_cast<double>(starless[x * starlessStep]);
-                    double sum = starlessValue + starsValue;
-                    if (heldAtOne)
-                    {
-                        sum = (std::min)(sum, 1.0);
-                    }
+                    const double sum = recombinedSample(starlessValue, starsValue, how);
                     if (mask == nullptr)
                     {
                         out[x * outStep] = static_cast<float>(sum);
@@ -337,7 +364,7 @@ struct EdgeArithmetic
                     }
                     const double raw = static_cast<double>(mask[x * maskStep]);
                     double weight = raw > 0.0 ? (raw < 1.0 ? raw : 1.0) : 0.0;
-                    if (invert)
+                    if (how.invert)
                     {
                         weight = 1.0 - weight;
                     }
@@ -437,6 +464,12 @@ recombineStarMask(const ExecutionContext& execution, const StarMaskRecombination
                                     "a recombination does not add two sensor readings; restate them on purpose first",
                                     kRecombineOperation, "starless");
     }
+    if (request.blend == StarRecombinationBlend::Screen && !normalizedDomain(domain))
+    {
+        return recombinationFailure(ErrorCode::IncompatibleArguments,
+                                    "a screen reads fractions of full scale, so the images' domain is a normalized one",
+                                    kRecombineOperation, "starless");
+    }
     const ImageExtent& extent = starless.descriptor->extent();
     std::optional<CompositionSource> weights;
     if (mask != nullptr)
@@ -491,6 +524,10 @@ recombineStarMask(const ExecutionContext& execution, const StarMaskRecombination
     const std::uint32_t channels = extent.channelCount();
     const std::uint64_t pixels = static_cast<std::uint64_t>(width) * height;
     const bool tighten = request.edgeTightening > 0.0;
+    const Recombining how{.blend = request.blend,
+                          .strength = request.starStrength,
+                          .heldAtOne = normalizedDomain(domain),
+                          .invert = request.invertMask};
     if (runsDirect(outputType, base, added, weights.has_value() ? &*weights : nullptr))
     {
         EdgeArithmetic edge{};
@@ -509,7 +546,7 @@ recombineStarMask(const ExecutionContext& execution, const StarMaskRecombination
                                   .border = static_cast<double>(edgeRequest.borders.constantBorder)};
         }
         const Status direct = runDirect(execution, base, added, weights.has_value() ? &*weights : nullptr, destination,
-                                        destinationLayout, tighten, edge, normalizedDomain(domain), request.invertMask);
+                                        destinationLayout, tighten, edge, how);
         if (direct.failed())
         {
             return direct;
@@ -602,13 +639,11 @@ recombineStarMask(const ExecutionContext& execution, const StarMaskRecombination
         addedPlanes = *tightened;
     }
 
-    const bool heldAtOne = normalizedDomain(domain);
-    const Status combined =
-        workingType == SampleType::Float64
-            ? combine<double>(execution, *starlessPlanes, addedPlanes, maskPlanes.has_value() ? &*maskPlanes : nullptr,
-                              valid, heldAtOne, request.invertMask)
-            : combine<float>(execution, *starlessPlanes, addedPlanes, maskPlanes.has_value() ? &*maskPlanes : nullptr,
-                             valid, heldAtOne, request.invertMask);
+    const Status combined = workingType == SampleType::Float64
+                                ? combine<double>(execution, *starlessPlanes, addedPlanes,
+                                                  maskPlanes.has_value() ? &*maskPlanes : nullptr, valid, how)
+                                : combine<float>(execution, *starlessPlanes, addedPlanes,
+                                                 maskPlanes.has_value() ? &*maskPlanes : nullptr, valid, how);
     if (combined.failed())
     {
         return combined;

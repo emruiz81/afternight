@@ -3,27 +3,33 @@
 
 /// @file
 /// The geometry, filter-array and filter dialogs as their builders make them - Bilateral Filter, Binarize, CFA Integer
-/// Resample, Colorize, Crop, Integer Resample, Merge CFA, Noise Generator, Resize, Rotate, Split CFA and Tighten Edges:
-/// the widgets each window reads with their defaults, their sizes and their buttons.
+/// Resample, Colorize, Crop, Integer Resample, Merge CFA, Noise Generator, Resize, Rotate and Split CFA: the widgets
+/// each window reads with their defaults, their sizes and their buttons; and every size field of a process, Pixel
+/// Math's new image's among them, stopping at the one largest image side.
 
 #include <gtest/gtest.h>
 
 #include <QDialog>
 #include <QDialogButtonBox>
+#include <QSpinBox>
 #include <QWidget>
+
+#include <utility>
+#include <vector>
 
 #include "processes/BilateralFilterProcessUiBuilder.h"
 #include "processes/BinarizeProcessUiBuilder.h"
 #include "processes/CFAIntegerResampleProcessUiBuilder.h"
 #include "processes/ColorizeProcessUiBuilder.h"
 #include "processes/CropProcessUiBuilder.h"
+#include "processes/ImageSizeLimits.h"
 #include "processes/IntegerResampleProcessUiBuilder.h"
 #include "processes/MergeCFAProcessUiBuilder.h"
 #include "processes/NoiseGeneratorProcessUiBuilder.h"
+#include "processes/PixelMathProcessUiBuilder.h"
 #include "processes/ResizeProcessUiBuilder.h"
 #include "processes/RotateProcessUiBuilder.h"
 #include "processes/SplitCFAProcessUiBuilder.h"
-#include "processes/TightenEdgesProcessUiBuilder.h"
 
 namespace
 {
@@ -37,7 +43,8 @@ void expectButtonSet(QDialogButtonBox* button_box, std::initializer_list<QDialog
     }
 }
 
-// The Bilateral Filter dialog opens with its sigmas unlinked, the preview on, and Apply, Close and Reset.
+// The Bilateral Filter dialog opens with Sigma Color a fraction of full scale from 0 to 1 with four decimals, taken
+// from the image, the preview on, and Apply, Close and Reset.
 TEST(BilateralFilterProgrammaticUiTest, ConstructorDefaultsMatchContract)
 {
     QWidget host;
@@ -47,10 +54,15 @@ TEST(BilateralFilterProgrammaticUiTest, ConstructorDefaultsMatchContract)
     ASSERT_NE(ui.previewLayout, nullptr);
     ASSERT_NE(ui.preview, nullptr);
     ASSERT_NE(ui.buttonBox, nullptr);
-    ASSERT_NE(ui.linkSigmaControls, nullptr);
+    ASSERT_NE(ui.sigmaColorValue, nullptr);
+    ASSERT_NE(ui.sigmaColorFromImage, nullptr);
 
     EXPECT_EQ(host.windowTitle(), QStringLiteral("Bilateral Filter"));
-    EXPECT_FALSE(ui.linkSigmaControls->isChecked());
+    EXPECT_EQ(ui.sigmaColorValue->minimum(), 0.0);
+    EXPECT_EQ(ui.sigmaColorValue->maximum(), 1.0);
+    EXPECT_EQ(ui.sigmaColorValue->decimals(), 4);
+    EXPECT_TRUE(ui.sigmaColorFromImage->isChecked());
+    EXPECT_EQ(host.findChild<QCheckBox*>(QStringLiteral("linkSigmaControls")), nullptr);
     EXPECT_TRUE(ui.preview->isChecked());
     expectButtonSet(ui.buttonBox, {QDialogButtonBox::Apply, QDialogButtonBox::Close, QDialogButtonBox::Reset});
 }
@@ -293,27 +305,73 @@ TEST(SplitCFAProgrammaticUiTest, ConstructorDefaultsMatchContract)
     expectButtonSet(ui.buttonBox, {QDialogButtonBox::Ok, QDialogButtonBox::Close});
 }
 
-// The Tighten Edges dialog opens with no tightening at full amount, the preview on, and Apply, Close and Reset.
-TEST(TightenEdgesProgrammaticUiTest, ConstructorDefaultsMatchContract)
+// Every size field of a process - the resamplers' sizes, the crop's and the rotation's area and a new Pixel Math
+// image's width and height - stops at the one largest image side, and asks for the room of a six-digit size: the room
+// of the largest, ten digits, is more than Resize's row of three fields has in a 320 px column.
+TEST(ImageSizeLimitTest, EverySizeFieldStopsAtTheOneLargestSide)
 {
+    std::vector<std::pair<const char*, const QSpinBox*>> fields;
+    QWidget resizeHost;
+    const auto resize = an::ui::processes::buildResizeProcessUi(&resizeHost);
+    fields.insert(fields.end(), {{"Resize original width", resize.originalWidth},
+                                 {"Resize original height", resize.originalHeight},
+                                 {"Resize width", resize.targetWidth},
+                                 {"Resize height", resize.targetHeight}});
+    QWidget integerHost;
+    const auto integer = an::ui::processes::buildIntegerResampleProcessUi(&integerHost);
+    fields.insert(fields.end(), {{"Integer Resample original width", integer.originalWidth},
+                                 {"Integer Resample original height", integer.originalHeight},
+                                 {"Integer Resample width", integer.targetWidth},
+                                 {"Integer Resample height", integer.targetHeight}});
+    QWidget cfaHost;
+    const auto cfa = an::ui::processes::buildCFAIntegerResampleProcessUi(&cfaHost);
+    fields.insert(fields.end(), {{"CFA Integer Resample original width", cfa.originalWidth},
+                                 {"CFA Integer Resample original height", cfa.originalHeight},
+                                 {"CFA Integer Resample width", cfa.targetWidth},
+                                 {"CFA Integer Resample height", cfa.targetHeight}});
+    QWidget cropHost;
+    const auto crop = an::ui::processes::buildCropProcessUi(&cropHost);
+    fields.insert(fields.end(), {{"Crop left", crop.targetPosX},
+                                 {"Crop top", crop.targetPosY},
+                                 {"Crop width", crop.targetWidth},
+                                 {"Crop height", crop.targetHeight}});
+    QWidget rotateHost;
+    const auto rotate = an::ui::processes::buildRotateProcessUi(&rotateHost);
+    fields.insert(fields.end(), {{"Rotate left", rotate.targetPosX},
+                                 {"Rotate top", rotate.targetPosY},
+                                 {"Rotate width", rotate.targetWidth},
+                                 {"Rotate height", rotate.targetHeight}});
+    QWidget pixelMathHost;
+    const auto pixelMath = an::ui::processes::buildPixelMathProcessUi(&pixelMathHost);
+    fields.insert(fields.end(),
+                  {{"Pixel Math width", pixelMath.widthValue}, {"Pixel Math height", pixelMath.heightValue}});
+    QSpinBox sixDigits;
+    sixDigits.setRange(1, 999999);
+    for (const auto& [name, field] : fields)
+    {
+        ASSERT_NE(field, nullptr) << name;
+        EXPECT_EQ(field->maximum(), an::ui::processes::kMaximumImageSide) << name;
+        EXPECT_EQ(field->minimumSizeHint().width(), sixDigits.minimumSizeHint().width()) << name;
+    }
+}
+
+// A size field that shows a size of more than six digits asks for the room of the size it shows, and gives it back.
+TEST(ImageSizeLimitTest, ASizeFieldAsksForTheRoomOfAWiderSizeWhileItShowsIt)
+{
+    QSpinBox widest;
+    widest.setRange(1, an::ui::processes::kMaximumImageSide);
     QWidget host;
-    auto ui = an::ui::processes::buildTightenEdgesProcessUi(&host);
+    const auto resize = an::ui::processes::buildResizeProcessUi(&host);
+    QSpinBox* const field = resize.targetWidth;
+    ASSERT_NE(field, nullptr);
+    const QSize usual = field->minimumSizeHint();
 
-    ASSERT_NE(ui.horizontalLayoutMain, nullptr);
-    ASSERT_NE(ui.verticalLayout_2, nullptr);
-    ASSERT_NE(ui.valueValue, nullptr);
-    ASSERT_NE(ui.valueSlider, nullptr);
-    ASSERT_NE(ui.amountValue, nullptr);
-    ASSERT_NE(ui.amountSlider, nullptr);
-    ASSERT_NE(ui.targetImageSelector, nullptr);
-    ASSERT_NE(ui.channelSelector, nullptr);
+    field->setValue(an::ui::processes::kMaximumImageSide);
+    EXPECT_EQ(field->minimumSizeHint(), widest.minimumSizeHint());
+    EXPECT_EQ(field->sizeHint(), widest.sizeHint());
 
-    EXPECT_EQ(host.minimumSize(), QSize(300, 200));
-    EXPECT_EQ(host.windowTitle(), QStringLiteral("Tighten Edges"));
-    EXPECT_TRUE(ui.preview->isChecked());
-    EXPECT_DOUBLE_EQ(ui.valueValue->value(), 0.0);
-    EXPECT_DOUBLE_EQ(ui.amountValue->value(), 1.0);
-    expectButtonSet(ui.buttonBox, {QDialogButtonBox::Apply, QDialogButtonBox::Close, QDialogButtonBox::Reset});
+    field->setValue(5544);
+    EXPECT_EQ(field->minimumSizeHint(), usual);
 }
 
 } // anonymous namespace

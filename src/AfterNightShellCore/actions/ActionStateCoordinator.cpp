@@ -344,7 +344,7 @@ void ActionStateCoordinator::updateActiveImageActions() const
     // A sequence's conversions are offered whatever the view is, each saying why it cannot run without a sequence; a
     // sequence withdraws the one it already is below. What the view before withdrew is put back first, so it is never
     // carried to the view after it.
-    for (const std::string_view id : {ids::kConvertToSER, ids::kConvertToImageList, ids::kExport, ids::kConvertToFITS})
+    for (const std::string_view id : {ids::kConvertToSER, ids::kConvertToImageList, ids::kExport})
     {
         setEnabled(id, true);
     }
@@ -373,7 +373,6 @@ void ActionStateCoordinator::updateActiveImageActions() const
         setEnabled(ids::kConvertToSER, true);
         setEnabled(ids::kConvertToImageList, true);
         setEnabled(ids::kExport, true);
-        setEnabled(ids::kConvertToFITS, false);
 
         if (control->isSERSequence())
         {

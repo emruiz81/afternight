@@ -19,6 +19,9 @@
 #include <cmath>
 #include <functional>
 #include <limits>
+#include <optional>
+#include <string>
+#include <utility>
 #include <vector>
 
 namespace
@@ -222,6 +225,7 @@ TEST_F(ColorToolsUnitsTest, TheGainRuleNormalizesToTheStrongestChannel)
             request.manualWhite = manual;
             request.whiteRegion = an::StatisticsRegion{.originX = 4u, .width = 4u, .height = 2u};
             request.backgroundRegion = an::StatisticsRegion{.originX = 0u, .width = 4u, .height = 2u};
+            request.backgroundRange = support::FractionRange{.lowest = 0.0, .highest = 1.0};
             return support::measureColorCalibration(scope, &source, source, request);
         });
     };
@@ -247,23 +251,40 @@ TEST_F(ColorToolsUnitsTest, TheGainRuleNormalizesToTheStrongestChannel)
     EXPECT_EQ(zero.status().code(), an::ErrorCode::InvalidArgument);
 }
 
-// A colour calibration's background is the median of every sample of its reference - no limit bounds it - so five
-// bright samples of eight make the background bright.
-TEST_F(ColorToolsUnitsTest, TheBackgroundLevelIsTheMedianOfEverySample)
+// A colour calibration's background is the median of its reference's samples within its limits, as its white is the
+// mean of the white reference's within theirs: over three dark samples and five bright, the limits 0 to 0.5 keep the
+// dark three and 0 to 1 keeps all eight, whose median is bright; the default 0 to 0.1 keeps none, which is refused by
+// channel.
+TEST_F(ColorToolsUnitsTest, TheBackgroundLevelIsTheMedianOfTheSamplesWithinItsLimits)
 {
     const an::consumer::ImageAsset background =
         rgb(8u, 1u, [](std::uint32_t x, std::uint32_t, std::uint32_t) { return x < 3u ? 0.125f : 0.9375f; });
-    const an::Result<support::ColorCalibrationMeasurement> measured =
-        over(background, [](auto& scope, const auto& source) {
+    const auto measure = [&](std::optional<support::FractionRange> range) {
+        return over(background, [range](auto& scope, const auto& source) {
             support::ColorCalibrationRequest request;
             request.manualWhite = an::ColorChannelGains{1.0, 1.0, 1.0};
+            if (range.has_value())
+            {
+                request.backgroundRange = *range;
+            }
             return support::measureColorCalibration(scope, nullptr, source, request);
         });
-    ASSERT_TRUE(measured.hasValue()) << measured.status().message();
-    for (const double level : measured->background)
+    };
+    for (const auto& [range, expected] : {std::pair{support::FractionRange{.lowest = 0.0, .highest = 0.5}, 0.125},
+                                          std::pair{support::FractionRange{.lowest = 0.0, .highest = 1.0}, 0.9375}})
     {
-        EXPECT_DOUBLE_EQ(level, 0.9375);
+        const an::Result<support::ColorCalibrationMeasurement> measured = measure(range);
+        ASSERT_TRUE(measured.hasValue()) << measured.status().message();
+        for (const double level : measured->background)
+        {
+            EXPECT_DOUBLE_EQ(level, expected) << "limits 0 to " << range.highest;
+        }
     }
+    const an::Result<support::ColorCalibrationMeasurement> none = measure(std::nullopt);
+    ASSERT_FALSE(none.hasValue());
+    EXPECT_EQ(none.status().code(), an::ErrorCode::EmptySelection);
+    EXPECT_NE(std::string(none.status().message()).find("background reference"), std::string::npos)
+        << none.status().message();
 }
 
 // A neutralization brings every channel's level to the mean of the three.

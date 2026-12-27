@@ -25,8 +25,8 @@ glance:
     A list of stars drawn over the view and, when you ask, an `.anstars` profile file and a new grayscale mask named
     after the image with " - STARMASK". The image and its history are not changed.
   state: >-
-    A calibrated linear image to measure widths and shapes. The stretched image itself for a profile that Profiled
-    Starmask Recombination uses on that image.
+    A calibrated linear image to measure widths and shapes. The stretched image itself for a profile that Starmask
+    Recombination uses on that image.
 derived: true
 controls_ignore:
   - label: "0"
@@ -47,7 +47,7 @@ the image's [plate solution](../../reference/glossary.md#plate-solution) and wri
 change the image or add a step to its [history](../../reference/glossary.md#history).
 
 ```figure
-image: ../../assets/images/processes/registration-alignment/star-profiler.png
+image: ../../assets/images/processes/star-operations/star-profiler.png
 alt: >-
   The Star Profiler task's column under its header, Star Processing over Star Profiler, and a banner that reads
   Detect star profile: Star profile detected successfully! 2187 Detected stars. The Detected Stars section opens on
@@ -69,7 +69,7 @@ caption: >-
   saturated. Strong gradients, [hot pixels](../../reference/glossary.md#hot-pixel) and clipping change what is found.
 - For a profile you will use on stretched images, detect on the stretched image they come from. A stretch does not
   move the stars. The view's display mode changes nothing the detector reads.
-- The task reads and writes `.anstars` profiles, which Profiled Starmask Recombination reads too. A `.anspv1` profile
+- The task reads and writes `.anstars` profiles, which Starmask Recombination reads too. A `.anspv1` profile
   of the retired Star Profiler v1 is refused, whatever the file is called: detect again and save.
 - For sky positions, plate solve the image before you open the task. For catalog matches, install a
   [Gaia](../../reference/glossary.md#gaia) catalog on the **Catalogs & Data** page of **Edit > Settings...**.
@@ -422,20 +422,20 @@ controls:
   - name: Shape
     kind: combo
     default: Truncated Bell
-    options: [Bell, Truncated Bell, Linear, Truncated Linear, Cubic, Quadratic]
-    effect: Chooses the falloff, as Profiled Starmask Recombination paints it.
+    options: [Bell, Truncated Bell, Linear, Truncated Linear, Cubic, Quartic]
+    effect: Chooses the falloff, as Starmask Recombination paints a profile's mask.
     enabled: With **Shaped Areas** ticked.
-  - name: "% Pixel Increase"
+  - name: Size Factor
     kind: spinbox
     default: "0.50"
     widget: {min: 0, max: 1, step: 0.01, decimals: 2}
-    effect: Multiplies the star's long width to give the falloff's radius. 0.50 halves it, it does not add half.
+    effect: Multiplies the star's long width to give the falloff's radius. 0.50 halves it.
     enabled: With **Shaped Areas** ticked.
   - name: Pixel Increase
     kind: spinbox
     default: "0"
     widget: {min: 0, max: 20, step: 1}
-    effect: Adds this many pixels to the radius, after **% Pixel Increase**.
+    effect: Adds this many pixels to the radius, after **Size Factor**.
     enabled: With **Shaped Areas** ticked.
   - name: OK
     kind: button
@@ -510,7 +510,7 @@ drawn magenta, and its residual is not held against it.
 ### Worked example
 
 The image is the Carina [master](../../reference/glossary.md#master) after Histogram Transformation with **Shadows**
-and **Midtones** at 0.02, whose stars [Profiled Starmask Recombination](../star-operations/profiled-starmask-recomb.md)
+and **Midtones** at 0.02, whose stars [Starmask Recombination](starmask-recombination.md)
 adds back. The master is plate solved, so every star is placed on the sky, and that page loads the `.anstars` file
 saved here. Set **Threshold** to 3.00 and choose **Detect Stars**.
 
@@ -529,12 +529,12 @@ stays below, and the star is drawn yellow. Save the list as `carina-stars.anstar
 
 ```figure
 images:
-  - image: ../../assets/images/processes/registration-alignment/star-profiler-before.webp
+  - image: ../../assets/images/processes/star-operations/star-profiler-before.webp
     alt: >-
       A crop at 100 % of the middle of the stretched Carina master, many white and blue stars on a dark red-brown
       glow of nebula, with a box of its statistics at the top right and the view's toolbar at the foot.
     label: Image
-  - image: ../../assets/images/processes/registration-alignment/star-profiler-after.webp
+  - image: ../../assets/images/processes/star-operations/star-profiler-after.webp
     alt: >-
       The same crop with about forty of the brighter stars circled by magenta ellipses, the larger stars by larger
       ones, while the fainter stars stay unmarked.
@@ -594,16 +594,17 @@ The saved profile holds no catalog matches
 :   **Fix.** Detect the stars again and save the profile, or use a profile as the task saved it.
 
 The mask covers only the cores
-:   **Cause.** **% Pixel Increase** multiplies the star's width, and 0.50 halves it.
+:   **Cause.** **Size Factor** multiplies the star's width, and 0.50 halves it.
 :   **Fix.** Raise it toward 1.00, and add **Pixel Increase**.
 
 ## Related
 
-- [Profiled Starmask Recombination](../star-operations/profiled-starmask-recomb.md), which puts back the stars of a
-  saved profile.
-- [Star Mask](../star-operations/star-mask.md), for a star mask made by the same detector without a list.
-- [Plate Solving](plate-solving.md), to give the image the plate solution the task places its stars with.
-- [Image Registration](image-registration.md), to align images rather than measure their stars.
+- [Starmask Recombination](starmask-recombination.md), which puts back the stars of a saved profile.
+- [Star Mask](star-mask.md), for a star mask made by the same detector without a list.
+- [Plate Solving](../registration-alignment/plate-solving.md), to give the image the plate solution the task places
+  its stars with.
+- [Image Registration](../registration-alignment/image-registration.md), to align images rather than measure their
+  stars.
 - [Settings](../../interface/settings-dialog.md), to install the Gaia catalog on the **Catalogs & Data** page.
 - [Tasks](../../interface/tasks.md), for what every task shares.
 

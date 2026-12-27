@@ -54,7 +54,6 @@ NoiseGeneratorProcess::NoiseGeneratorProcess(ImageViewControl* control)
     updateWindowTitle();
 
     m_ui.noiseTypeSelector->addItem("Gaussian");
-    m_ui.noiseTypeSelector->addItem("LocalVar");
     m_ui.noiseTypeSelector->addItem("Poisson");
     m_ui.noiseTypeSelector->addItem("Salt");
     m_ui.noiseTypeSelector->addItem("Pepper");
@@ -142,12 +141,7 @@ an::Status NoiseGeneratorProcess::executeTypedProcessIteration(const an::Channel
         request.mean = params.mean * unit.span;
         request.variance = params.var * unit.span * unit.span;
         break;
-    case 1: // LocalVar: no variance map is supplied, so the draw has a constant variance of 0.01.
-        request.kind = an::NoiseKind::Gaussian;
-        request.mean = 0.0;
-        request.variance = 0.01 * unit.span * unit.span;
-        break;
-    case 2: // Poisson: the rate is the sample counted on a sixteen-bit scale, an eight-bit sample on its own codes.
+    case 1: // Poisson: the rate is the sample counted on a sixteen-bit scale, an eight-bit sample on its own codes.
     {
         const bool narrowInteger = an::isIntegerSampleType(type) && an::sampleTypeSizeBytes(type) <= 2u;
         const double counts = narrowInteger ? static_cast<double>(1u << (8u * an::sampleTypeSizeBytes(type))) : 65536.0;
@@ -155,15 +149,15 @@ an::Status NoiseGeneratorProcess::executeTypedProcessIteration(const an::Channel
         request.poissonScale = counts / unit.span;
         break;
     }
-    case 3:
+    case 2:
         request.kind = an::NoiseKind::Salt;
         request.amount = params.amount;
         break;
-    case 4:
+    case 3:
         request.kind = an::NoiseKind::Pepper;
         request.amount = params.amount;
         break;
-    case 5:
+    case 4:
         request.kind = an::NoiseKind::SaltAndPepper;
         request.amount = params.amount;
         request.saltFraction = params.saltVsPepper;
@@ -196,9 +190,28 @@ an::Status NoiseGeneratorProcess::executeTypedProcessImpl(const an::ui::ProcessS
 
 an::ui::ProcessStep NoiseGeneratorProcess::describeTypedProcessStep(const NoiseGeneratorParams& params) const
 {
+    // The values the kind reads, and the seed it draws from, which reproduces the noise.
+    std::string values;
+    switch (params.noiseTypeSelector)
+    {
+    case 0: // Gaussian
+    case 5: // Speckle
+        values = fmt::format(", Mean: {}, Var: {}", params.mean, params.var);
+        break;
+    case 2: // Salt
+    case 3: // Pepper
+        values = fmt::format(", Amount: {}", params.amount);
+        break;
+    case 4: // Salt & Pepper
+        values = fmt::format(", Amount: {}, Salt vs Pepper: {}", params.amount, params.saltVsPepper);
+        break;
+    default: // Poisson reads no value.
+        break;
+    }
     return an::ui::ProcessStep{
         .name = historyStepName(),
-        .description = fmt::format("Noise Type {} - ", m_ui.noiseTypeSelector->currentText().toUtf8().toStdString()) +
+        .description = fmt::format("Noise Type {}{} (seed {})",
+                                   m_ui.noiseTypeSelector->currentText().toUtf8().toStdString(), values, params.seed) +
                        process_utils::channelStepSuffix(m_image_view_control, m_ui.channelSelector)};
 }
 
@@ -256,13 +269,6 @@ void NoiseGeneratorProcess::updateEnabledActions(const QString& str)
         amountControl->setEnabled(false);
         saltVsPepperControl->setEnabled(false);
     }
-    else if (str == "LocalVar")
-    {
-        meanControl->setEnabled(false);
-        varControl->setEnabled(false);
-        amountControl->setEnabled(false);
-        saltVsPepperControl->setEnabled(false);
-    }
     else if (str == "Poisson")
     {
         meanControl->setEnabled(false);
@@ -307,14 +313,7 @@ ProgressDialogControl* NoiseGeneratorProcess::getProgressDialogControl(const boo
 
 void NoiseGeneratorProcess::settingsUpdatedImpl()
 {
-    /*if (sigmaValue->value() == 0.0)
-    {
-        m_ui.buttonBox->button(QDialogButtonBox::Apply)->setEnabled(false);
-    }
-    else*/
-    {
-        m_ui.buttonBox->button(QDialogButtonBox::Apply)->setEnabled(true);
-    }
+    m_ui.buttonBox->button(QDialogButtonBox::Apply)->setEnabled(true);
 }
 
 void NoiseGeneratorProcess::enableProcessControlsImpl(bool enabled)
@@ -322,15 +321,6 @@ void NoiseGeneratorProcess::enableProcessControlsImpl(bool enabled)
     m_ui.buttonBox->button(QDialogButtonBox::Apply)->setEnabled(enabled);
     m_ui.buttonBox->button(QDialogButtonBox::Close)->setEnabled(enabled);
     m_ui.buttonBox->button(QDialogButtonBox::Reset)->setEnabled(enabled);
-    /*if (enabled)
-    {
-        m_ui.buttonBox->button(QDialogButtonBox::Apply)->setEnabled(sigmaValue->value() != 0.0);
-    }
-    else
-    {
-        m_ui.buttonBox->button(QDialogButtonBox::Apply)->setEnabled(false);
-    }
-    */
 
     if (enabled)
     {

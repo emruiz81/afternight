@@ -451,8 +451,7 @@ StarNet2 or DeepSNR stays unavailable
 StarNet or DeepSNR refuses the image, with "not a colour filter array mosaic", "supports grayscale and RGB images only." or "requires input images at least"
 :   **Cause.** The image is a mosaic not yet debayered, has neither one channel nor three, or is smaller than the tool
     takes. Nothing is handed to the tool.
-:   **Fix.** See [Starnet++](../processes/star-operations/starnet.md#when-it-goes-wrong),
-    [Starnet++ Star Mask](../processes/star-operations/starnet-star-mask.md#when-it-goes-wrong) and
+:   **Fix.** See [Starnet++](../processes/star-operations/starnet.md#when-it-goes-wrong) and
     [DeepSNR](../processes/noise-reduction/deepsnr.md#when-it-goes-wrong).
 
 ASTAP or Astrometry.net is set up, and its solves fail

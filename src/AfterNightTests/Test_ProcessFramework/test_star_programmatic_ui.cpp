@@ -2,8 +2,8 @@
 // SPDX-FileCopyrightText: 2026 Ezequiel Ruiz
 
 /// @file
-/// The star dialogs as their builders make them - Star Mask, Starmask Recombination, Profiled Starmask Recombination
-/// and the two star profilers: the widgets each window reads, their titles and their buttons.
+/// The star dialogs as their builders make them - Star Mask, Starmask Recombination and the star profiler: the
+/// widgets each window reads, their titles and their buttons.
 
 #include <gtest/gtest.h>
 
@@ -11,7 +11,6 @@
 #include <QDoubleSpinBox>
 #include <QWidget>
 
-#include "processes/ProfiledStarmaskRecombinationProcessUiBuilder.h"
 #include "processes/StarMaskProcessUiBuilder.h"
 #include "processes/StarProfilerProcessUiBuilder.h"
 #include "processes/StarmaskRecombinationProcessUiBuilder.h"
@@ -59,28 +58,22 @@ TEST(StarmaskRecombinationProgrammaticUiTest, ConstructorDefaultsMatchContract)
 
     ASSERT_NE(ui.starmaskImage, nullptr);
     ASSERT_NE(ui.starlessImage, nullptr);
+    ASSERT_NE(ui.blendSelector, nullptr);
+    ASSERT_NE(ui.starsStrengthValue, nullptr);
+    ASSERT_NE(ui.tightenEdgesValue, nullptr);
+    ASSERT_NE(ui.maskSource, nullptr);
     ASSERT_NE(ui.maskImage, nullptr);
     ASSERT_NE(ui.invertMask, nullptr);
-    ASSERT_NE(ui.preview, nullptr);
-
-    EXPECT_EQ(host.windowTitle(), QStringLiteral("Starmask Recombination"));
-    expectButtonSet(ui.buttonBox, {QDialogButtonBox::Close, QDialogButtonBox::Ok});
-}
-
-// The Profiled Starmask Recombination dialog opens with the widgets its window reads and its buttons.
-TEST(ProfiledStarmaskRecombinationProgrammaticUiTest, ConstructorDefaultsMatchContract)
-{
-    QWidget host;
-    auto ui = an::ui::processes::buildProfiledStarmaskRecombinationProcessUi(&host);
-
-    ASSERT_NE(ui.starmaskImage, nullptr);
-    ASSERT_NE(ui.starlessImage, nullptr);
     ASSERT_NE(ui.starsProfile, nullptr);
     ASSERT_NE(ui.shapeSelector, nullptr);
     ASSERT_NE(ui.scaleFactorValue, nullptr);
     ASSERT_NE(ui.preview, nullptr);
 
-    EXPECT_EQ(host.windowTitle(), QStringLiteral("Profiled Starmask Recombination"));
+    EXPECT_EQ(host.windowTitle(), QStringLiteral("Starmask Recombination"));
+    EXPECT_DOUBLE_EQ(ui.starsStrengthValue->maximum(), 2.0);
+    EXPECT_DOUBLE_EQ(ui.starsStrengthValue->value(), 1.0);
+    EXPECT_DOUBLE_EQ(ui.tightenEdgesValue->maximum(), 2.0);
+    EXPECT_DOUBLE_EQ(ui.tightenEdgesValue->value(), 0.0);
     expectButtonSet(ui.buttonBox, {QDialogButtonBox::Close, QDialogButtonBox::Ok, QDialogButtonBox::Reset});
 }
 

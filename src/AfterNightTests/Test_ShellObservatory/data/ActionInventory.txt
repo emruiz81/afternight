@@ -150,7 +150,6 @@ actionExtract_YCbCr_Red_Chrominance | Extract YCbCr Red Chroma | Extract YCbCr R
 actionExtract_YCbCr | Extract YCbCr | Extract YCbCr | - | window | cielab | plain | Image > Extract Channel
 actionMultiscale_Linear_Transform | Multiscale Linear Transform | Multiscale Linear Transform | - | window | - | plain | Process > Multiscale
 actionStar_Mask | Star Mask | Star Mask | - | window | - | plain | Process > Mask Generation
-actionStarnet_Star_Mask | Starnet++ Star Mask | Starnet++ Star Mask | - | window | - | plain | Process > Mask Generation
 actionGaussian_Blur | Gaussian Blur | Gaussian Blur | - | window | - | plain | Process > Details; Process > Filters
 actionHigh_Pass | High Pass | High Pass | - | window | - | plain | Process > Details
 actionFilters | Filters | Filters | - | window | - | plain | -
@@ -160,8 +159,6 @@ actionExposure | Exposure | Exposure | - | window | exposure | plain | Process >
 actionCosmetic_Correction_Filter | Cosmetic Correction Filter | Cosmetic Correction Filter | - | window | - | plain | Process > Filters
 actionBanding_Reduction_Filter | Banding Reduction Filter | Banding Reduction Filter | - | window | - | plain | Process > Filters
 actionStar_Profiler | Star Profiler | Star Profiler | - | window | - | plain | Process > Star Processing
-actionTighten_Edges | Tighten Edges | Tighten Edges | - | window | - | plain | Process > Morphology
-actionProfiled_Starmask_Recombination | Profiled Starmask Recombination | Profiled Starmask Recombination | - | window | - | plain | Process > Star Processing
 actionLock_Layout | Lock Layout | Lock Layout | - | window | lock | plain | Window
 actionUnlock_Layout | Unlock Layout | Unlock Layout | - | window | unlock | plain | Window
 actionFit_Images_To_Window | Fit Images To Window | Fit Images To Window | - | window | zoom_fit | plain | Window
@@ -183,7 +180,6 @@ actionExtract_Sequence | Extract Sequence | Extract Sequence | - | window | movi
 actionNew_Sequence | New Sequence... | New Sequence | - | window | movie | plain | File
 actionConvert_to_SER | Convert to SER | Convert to SER | - | window | - | plain | Image > Sequence > Convert
 actionConvert_to_Image_List | Convert to Image List | Convert to Image List | - | window | - | plain | Image > Sequence > Convert
-actionConvert_to_FITS | Convert to FITS | Convert to FITS | - | window | - | plain | Image > Sequence > Convert
 actionCFA_Integer_Resample | CFA Integer Resample | CFA Integer Resample | - | window | grid_2 | plain | Process > Geometry
 actionMaximize_View | Maximize View | Maximize View | - | window | fullscreen | plain | Image > View
 actionPixel_Math_2 | Pixel Math | Pixel Math | - | window | - | plain | Process > Pixel Math
@@ -319,7 +315,6 @@ menu | menuImage | Image
         menu | menuConvert | Convert
             action | actionConvert_to_SER
             action | actionConvert_to_Image_List
-            action | actionConvert_to_FITS
         action | actionExtract_Frame
         action | actionExtract_Sequence
         action | actionExport
@@ -398,10 +393,8 @@ menu | menuProcess | Process
         action | actionMask_Drawing
         action | actionRange_Selection
         action | actionStar_Mask
-        action | actionStarnet_Star_Mask
     menu | menuMorphology | Morphology
         action | actionMorphological_Transformation
-        action | actionTighten_Edges
     menu | menuMultiscale | Multiscale
         action | actionMultiscale_Linear_Transform
     menu | menuNoise_Reduction | Noise Reduction
@@ -417,7 +410,6 @@ menu | menuProcess | Process
         action | actionImage_Integration
         action | actionImage_Integration_Lite
     menu | menuStar_Processing | Star Processing
-        action | actionProfiled_Starmask_Recombination
         action | actionStarmask_Recombination
         action | actionStar_Reduction
         action | actionStarnet

@@ -650,16 +650,44 @@ an::Status NBColorMapperProcess::executeTypedProcessImpl(const an::ui::ProcessSo
 an::ui::ProcessStep NBColorMapperProcess::describeTypedProcessStep(const NBColorMapperProcessParams& params) const
 {
     std::size_t included = 0u;
-    for (const auto& layer : params.layers)
+    std::string layers;
+    for (const auto& entry : params.layers)
     {
-        included += layer.layer.included ? 1u : 0u;
+        const an::NarrowbandColorLayer& layer = entry.layer;
+        if (!layer.included)
+        {
+            continue;
+        }
+        ++included;
+        // Each included layer as it is mapped: its colour, its stretch and what modifies it.
+        std::string modification;
+        if (layer.modification != an::NarrowbandModificationMode::None)
+        {
+            const char* mode = layer.modification == an::NarrowbandModificationMode::Add        ? "added"
+                               : layer.modification == an::NarrowbandModificationMode::Multiply ? "multiplied"
+                                                                                                : "boosted";
+            modification = fmt::format(", {} by layer {} x{:.2f}{}{}", mode,
+                                       layer.modificationSource.has_value() ? *layer.modificationSource + 1u : 0u,
+                                       layer.modificationFactor, layer.invertModification ? " inverted" : "",
+                                       layer.subtractModificationMedian ? " less its median" : "");
+        }
+        layers +=
+            fmt::format("; '{}' hue {:.1f}, saturation {:.2f}, black point {:.4f}, midtones {:.4f}{}", entry.imageName,
+                        layer.hueDegrees, layer.saturation, layer.blackPoint, layer.midtones, modification);
     }
-    return an::ui::ProcessStep{.name = historyStepName(),
-                               .description =
-                                   fmt::format("Created NB Color Mapper combination from {} layers, {} included{}{}",
-                                               params.layers.size(), included,
-                                               params.request.background.enabled ? ", background neutralized" : "",
-                                               params.applyStretchToOutput ? ", stretched" : "")};
+    const an::NarrowbandBackgroundRequest& background = params.request.background;
+    return an::ui::ProcessStep{
+        .name = historyStepName(),
+        .description =
+            fmt::format("Created NB Color Mapper combination from {} layers, {} included{}{}{}", params.layers.size(),
+                        included, layers,
+                        background.enabled ? fmt::format("; background neutralized between {:.2f} and {:.2f} sigma{}",
+                                                         background.lowerSigmas, background.upperSigmas,
+                                                         background.rescaleHighlights ? ", highlights rescaled" : "")
+                                           : std::string(),
+                        params.applyStretchToOutput
+                            ? fmt::format("; stretched to a background of {:.2f}", params.request.targetBackground)
+                            : std::string())};
 }
 
 // Every layer's image: other views' images the body reads, leased before the run is admitted.

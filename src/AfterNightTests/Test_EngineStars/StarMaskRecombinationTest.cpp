@@ -5,10 +5,12 @@
 // through a mask.
 //
 // Oracles are written from the header's definitions: each image read as a fraction of full scale, the stars' edges
-// tightened by the published spatial filter, the sum held at one in a normalized domain, the mask held to the unit
-// interval and inverted on request, the blend `starless * (1 - mask) + sum * mask` computed in double and written
-// once; a pixel any source rejects keeps the starless image's samples.
+// tightened by the published spatial filter and multiplied by the strength, added - or screened by the named blend
+// mode's formula - and held at one in a normalized domain, the mask held to the unit interval and inverted on
+// request, the blend `starless * (1 - mask) + sum * mask` computed in double and written once; a pixel any source
+// rejects keeps the starless image's samples.
 
+#include <AfterNightEngine/Algorithms/Pointwise/BlendMode.h>
 #include <AfterNightEngine/Algorithms/Spatial/GeneralFilter.h>
 #include <AfterNightEngine/Algorithms/Stars/StarMaskRecombination.h>
 #include <AfterNightEngine/Core/EngineLimits.h>
@@ -30,6 +32,7 @@
 #include <cstring>
 #include <limits>
 #include <optional>
+#include <tuple>
 #include <type_traits>
 #include <utility>
 #include <vector>
@@ -232,7 +235,35 @@ recombine(const an::ExecutionContext& execution, const an::StarMaskRecombination
     return value > 0.0 ? (value < 1.0 ? value : 1.0) : 0.0;
 }
 
+/// The named blend mode's formula for one sample pair, as the engine evaluates it.
+[[nodiscard]] double blendSample(an::BlendMode mode, double base, double blend)
+{
+    const an::Result<double> evaluated = an::evaluateBlendSample(mode, base, blend);
+    EXPECT_TRUE(evaluated.hasValue()) << evaluated.status().message();
+    return evaluated.hasValue() ? *evaluated : 0.0;
+}
+
 } // namespace
+
+// A request's strength must be finite and not negative, and its blend one the enumeration names.
+TEST(StarMaskRecombinationTest, ThePlanRefusesAStrengthOrABlendItCannotRead)
+{
+    for (const double strength :
+         {-0.5, std::numeric_limits<double>::quiet_NaN(), std::numeric_limits<double>::infinity()})
+    {
+        EXPECT_EQ(an::planStarMaskRecombination({.starStrength = strength}).status().code(),
+                  an::ErrorCode::InvalidArgument)
+            << strength;
+    }
+    EXPECT_EQ(an::planStarMaskRecombination({.blend = static_cast<an::StarRecombinationBlend>(2u)}).status().code(),
+              an::ErrorCode::InvalidArgument);
+    EXPECT_TRUE(
+        an::planStarMaskRecombination({.blend = an::StarRecombinationBlend::Screen, .starStrength = 2.0}).hasValue());
+    EXPECT_TRUE(an::planStarMaskRecombination({.starStrength = 0.0}).hasValue());
+    EXPECT_TRUE(an::isStarRecombinationBlend(an::StarRecombinationBlend::Add));
+    EXPECT_TRUE(an::isStarRecombinationBlend(an::StarRecombinationBlend::Screen));
+    EXPECT_FALSE(an::isStarRecombinationBlend(static_cast<an::StarRecombinationBlend>(2u)));
+}
 
 TEST(StarMaskRecombinationTest, ThePlanStatesTheResultsRepresentationAsTheHigherRankedInput)
 {
@@ -390,11 +421,127 @@ TEST(StarMaskRecombinationTest, TheStarsEdgesAreTightenedBeforeTheyAreAdded)
     EXPECT_GT(changed, 0u) << "the tightening changes the stars";
 }
 
+// The stars are multiplied by the strength before they are put back: zero puts back none, so the starless image
+// comes back sample for sample; a strength above one brightens them, the sum still held at one.
+TEST(StarMaskRecombinationTest, TheStarsAreScaledByTheStrengthBeforeTheyArePutBack)
+{
+    const an::EngineContext engine = makeEngine();
+    const an::ExecutionContext execution = makeExecution(engine);
+    const Owned<float> starless = image<float>(19u, 11u, 3u, 41u, 0.0, 0.6);
+    const Owned<float> stars = image<float>(19u, 11u, 3u, 43u, 0.0, 0.4);
+    for (const an::StarRecombinationBlend blend : {an::StarRecombinationBlend::Add, an::StarRecombinationBlend::Screen})
+    {
+        for (const double strength : {0.0, 0.35, 1.0, 2.0})
+        {
+            const an::StarMaskRecombinationPlan made = plan({.blend = blend, .starStrength = strength});
+            Owned<float> result = destinationFor<float>(made, starless.descriptor, stars.descriptor);
+            (void)recombine(execution, made, starless, stars, nullptr, result);
+            std::uint64_t held = 0u;
+            for (std::uint32_t c = 0u; c < 3u; ++c)
+            {
+                for (std::uint32_t y = 0u; y < 11u; ++y)
+                {
+                    for (std::uint32_t x = 0u; x < 19u; ++x)
+                    {
+                        const double base = static_cast<double>(starless.at(c, x, y));
+                        const double added = strength * static_cast<double>(stars.at(c, x, y));
+                        double expected = blend == an::StarRecombinationBlend::Add
+                                              ? base + added
+                                              : blendSample(an::BlendMode::Screen, base, added);
+                        if (expected > 1.0)
+                        {
+                            expected = 1.0;
+                            ++held;
+                        }
+                        ASSERT_EQ(result.at(c, x, y), static_cast<float>(expected))
+                            << c << "," << x << "," << y << " strength " << strength;
+                        if (strength == 0.0)
+                        {
+                            ASSERT_EQ(result.at(c, x, y), starless.at(c, x, y)) << "no star is put back";
+                        }
+                    }
+                }
+            }
+            if (strength == 2.0 && blend == an::StarRecombinationBlend::Add)
+            {
+                EXPECT_GT(held, 0u) << "the fixture reaches above one";
+            }
+        }
+    }
+}
+
+// A screen puts back the star layer a tool took out of an image by an unscreen: the starless image screened by
+// `(image - starless) / (1 - starless)` is the image again, within the rounding of the Float32 layer.
+TEST(StarMaskRecombinationTest, AScreenPutsBackTheStarLayerAnUnscreenTookOut)
+{
+    const an::EngineContext engine = makeEngine();
+    const an::ExecutionContext execution = makeExecution(engine);
+    const Owned<float> starless = image<float>(29u, 13u, 3u, 45u, 0.0, 0.7);
+    Owned<float> original = image<float>(29u, 13u, 3u, 47u, 0.0, 0.3);
+    Owned<float> stars = image<float>(29u, 13u, 3u, 49u, 0.0, 0.0);
+    for (std::uint32_t c = 0u; c < 3u; ++c)
+    {
+        for (std::uint32_t y = 0u; y < 13u; ++y)
+        {
+            for (std::uint32_t x = 0u; x < 29u; ++x)
+            {
+                // The image is its starless background with the stars over it, never darker than the background.
+                const double base = static_cast<double>(starless.at(c, x, y));
+                original.at(c, x, y) =
+                    static_cast<float>(base + (1.0 - base) * static_cast<double>(original.at(c, x, y)));
+                stars.at(c, x, y) = static_cast<float>(
+                    blendSample(an::BlendMode::UnscreenStars, static_cast<double>(original.at(c, x, y)), base));
+            }
+        }
+    }
+    const an::StarMaskRecombinationPlan made = plan({.blend = an::StarRecombinationBlend::Screen});
+    Owned<float> result = destinationFor<float>(made, starless.descriptor, stars.descriptor);
+    (void)recombine(execution, made, starless, stars, nullptr, result);
+    Owned<float> added = destinationFor<float>(plan(), starless.descriptor, stars.descriptor);
+    (void)recombine(execution, plan(), starless, stars, nullptr, added);
+    double worst = 0.0;
+    double worstAdded = 0.0;
+    for (std::uint32_t c = 0u; c < 3u; ++c)
+    {
+        for (std::uint32_t y = 0u; y < 13u; ++y)
+        {
+            for (std::uint32_t x = 0u; x < 29u; ++x)
+            {
+                const double truth = static_cast<double>(original.at(c, x, y));
+                worst = (std::max)(worst, std::abs(static_cast<double>(result.at(c, x, y)) - truth));
+                worstAdded = (std::max)(worstAdded, std::abs(static_cast<double>(added.at(c, x, y)) - truth));
+            }
+        }
+    }
+    EXPECT_LE(worst, 2.0e-7) << "the screen returns the image";
+    EXPECT_GT(worstAdded, 1.0e-2) << "an addition does not, so the case tells the two apart";
+}
+
+// A screen reads both images as fractions of full scale: a pair that states a physical quantity is refused.
+TEST(StarMaskRecombinationTest, AScreenIsRefusedInAPhysicalDomain)
+{
+    const an::EngineContext engine = makeEngine();
+    const an::ExecutionContext execution = makeExecution(engine);
+    const Owned<float> starless = image<float>(8u, 5u, 1u, 51u, 0.0, 2.0, false, an::NumericDomain::PhysicalScaled);
+    const Owned<float> stars = image<float>(8u, 5u, 1u, 53u, 0.0, 2.0, false, an::NumericDomain::PhysicalScaled);
+    const an::StarMaskRecombinationPlan screen = plan({.blend = an::StarRecombinationBlend::Screen});
+    Owned<float> result = destinationFor<float>(screen, starless.descriptor, stars.descriptor);
+    EXPECT_EQ(an::recombineStarMask(execution, screen, starless.source(), stars.source(), nullptr,
+                                    result.samples.data(), result.layout)
+                  .status()
+                  .code(),
+              an::ErrorCode::IncompatibleArguments);
+    EXPECT_TRUE(an::recombineStarMask(execution, plan(), starless.source(), stars.source(), nullptr,
+                                      result.samples.data(), result.layout)
+                    .hasValue())
+        << "an addition keeps a physical sum";
+}
+
 // When every image is Float32 and every sample is selected, the recombination runs straight from the images into the
 // destination and restates the edge tightening's arithmetic. The finite-only rule selects the same samples of these
 // images through the working route, so the two must write one answer, bit for bit: for one channel and three, planar
-// and interleaved, with no mask, a grey mask and a mask per channel, inverted or not, and with tightenings that reach
-// both of the filter's clamps.
+// and interleaved, with no mask, a grey mask and a mask per channel, inverted or not, with tightenings that reach
+// both of the filter's clamps, added or screened, at the full strength and below it.
 TEST(StarMaskRecombinationTest, TheDirectWalkIsTheWorkingRoute)
 {
     const an::EngineContext engine = makeEngine();
@@ -411,7 +558,12 @@ TEST(StarMaskRecombinationTest, TheDirectWalkIsTheWorkingRoute)
             {
                 for (const std::uint32_t maskKind : {0u, 1u, 2u})
                 {
-                    for (const bool invert : {false, true})
+                    for (const auto& [invert, blend, strength] :
+                         {std::tuple{false, an::StarRecombinationBlend::Add, 1.0},
+                          std::tuple{true, an::StarRecombinationBlend::Add, 1.0},
+                          std::tuple{false, an::StarRecombinationBlend::Screen, 1.0},
+                          std::tuple{true, an::StarRecombinationBlend::Screen, 0.6},
+                          std::tuple{false, an::StarRecombinationBlend::Add, 1.7}})
                     {
                         const Owned<float> starless = image<float>(23u, 9u, channels, ++seed, 0.0, 0.6, interleaved);
                         const Owned<float> stars = image<float>(23u, 9u, channels, ++seed, 0.0, 0.7, interleaved);
@@ -420,8 +572,8 @@ TEST(StarMaskRecombinationTest, TheDirectWalkIsTheWorkingRoute)
                             image<float>(23u, 9u, maskChannels, ++seed, -0.2, 1.2, interleaved && maskChannels > 1u);
                         const an::StarMaskRecombinationSource maskSource = mask.source();
                         const an::StarMaskRecombinationSource* const weights = maskKind == 0u ? nullptr : &maskSource;
-                        const an::StarMaskRecombinationPlan made =
-                            plan({.edgeTightening = amount, .invertMask = invert});
+                        const an::StarMaskRecombinationPlan made = plan(
+                            {.blend = blend, .starStrength = strength, .edgeTightening = amount, .invertMask = invert});
                         Owned<float> direct = destinationFor<float>(made, starless.descriptor, stars.descriptor);
                         Owned<float> working = destinationFor<float>(made, starless.descriptor, stars.descriptor);
                         const an::StarMaskRecombinationResult directRun =
@@ -446,7 +598,8 @@ TEST(StarMaskRecombinationTest, TheDirectWalkIsTheWorkingRoute)
                         EXPECT_GT(nonZero, samples / 2u);
                         EXPECT_EQ(differing, 0u)
                             << channels << " channels, " << (interleaved ? "interleaved" : "planar") << ", amount "
-                            << amount << ", mask " << maskKind << (invert ? ", inverted" : "");
+                            << amount << ", mask " << maskKind << (invert ? ", inverted" : "") << ", blend "
+                            << static_cast<int>(blend) << ", strength " << strength;
                     }
                 }
             }

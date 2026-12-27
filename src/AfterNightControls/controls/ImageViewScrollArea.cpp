@@ -9,6 +9,9 @@
 #include "common.h"
 #include "theme/AnDesignTokens.h"
 
+#include <QEvent>
+#include <QScrollBar>
+
 ImageViewScrollAreaListener::ImageViewScrollAreaListener(ImageViewScrollArea* parent) : m_ParentArea(parent)
 {
     if (m_ParentArea)
@@ -248,9 +251,50 @@ void ImageViewScrollArea::paintEvent(QPaintEvent* ev)
     }
 }
 
+bool ImageViewScrollArea::event(QEvent* event)
+{
+    const bool taken = QScrollArea::event(event);
+    if (event->type() == QEvent::LayoutRequest || event->type() == QEvent::StyleChange)
+    {
+        dropScrollBarsTheImageDoesNotNeed();
+    }
+    return taken;
+}
+
+bool ImageViewScrollArea::eventFilter(QObject* watched, QEvent* event)
+{
+    const bool taken = QScrollArea::eventFilter(watched, event);
+    if (event->type() == QEvent::Resize && watched == widget())
+    {
+        dropScrollBarsTheImageDoesNotNeed();
+    }
+    return taken;
+}
+
+void ImageViewScrollArea::dropScrollBarsTheImageDoesNotNeed()
+{
+    // The image has a fixed size in an area that resizes its widget. Such an area measures an image smaller than its
+    // room against the viewport the bars leave, so an image within a bar's width of the room both ways kept them both:
+    // each took from the viewport what made the other needed. Qt lays the bars out on a later turn of the event loop,
+    // from the ranges they have then, and measures again before it - on a layout request, a resize of the image or of
+    // the viewport - so this follows each of those.
+    const QWidget* image = widget();
+    if (image == nullptr)
+    {
+        return;
+    }
+    const QSize room = maximumViewportSize();
+    if (image->width() <= room.width() && image->height() <= room.height())
+    {
+        horizontalScrollBar()->setRange(0, 0);
+        verticalScrollBar()->setRange(0, 0);
+    }
+}
+
 void ImageViewScrollArea::resizeEvent(QResizeEvent* event)
 {
     QScrollArea::resizeEvent(event);
+    dropScrollBarsTheImageDoesNotNeed();
     if (m_OverlayWidget)
     {
         // Keep overlay above the content

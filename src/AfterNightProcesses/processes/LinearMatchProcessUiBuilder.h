@@ -7,227 +7,40 @@
 #include <QtCore/QVariant>
 #include <QtWidgets/QAbstractButton>
 #include <QtWidgets/QApplication>
+#include <QtWidgets/QCheckBox>
 #include <QtWidgets/QComboBox>
 #include <QtWidgets/QDialogButtonBox>
 #include <QtWidgets/QDoubleSpinBox>
+#include <QtWidgets/QFormLayout>
 #include <QtWidgets/QHBoxLayout>
 #include <QtWidgets/QLabel>
 #include <QtWidgets/QLayout>
 #include <QtWidgets/QSizePolicy>
 #include <QtWidgets/QSlider>
+#include <QtWidgets/QSpacerItem>
 #include <QtWidgets/QVBoxLayout>
 #include <QtWidgets/QWidget>
 
-#include "processes/FixedDialogUiSizing.h"
+#include "controls/RTPreviewUiCommon.h"
 #include "theme/AnDesignTokens.h"
 
 namespace an::ui::processes
 {
 
-class LinearMatchProcessUiElements
+/// The Linear Match window's controls beside its preview: the reference, the two limits a measured sample lies within,
+/// the target, the preview's checkbox and the Apply, Close and Reset buttons.
+struct LinearMatchProcessUiElements
 {
-public:
-    QWidget* verticalLayoutWidget;
-    QVBoxLayout* verticalLayout;
-    QHBoxLayout* horizontalLayout;
-    QLabel* label;
-    QComboBox* referenceImageSelector;
-    QHBoxLayout* horizontalLayout_3;
-    QLabel* label_2;
-    QDoubleSpinBox* rejectLowValue;
-    QSlider* rejectLowSlider;
-    QHBoxLayout* horizontalLayout_4;
-    QLabel* label_3;
-    QDoubleSpinBox* rejectHighValue;
-    QSlider* rejectHighSlider;
-    QHBoxLayout* horizontalLayout_5;
-    QLabel* label_4;
-    QComboBox* targetImageSelector;
-    QHBoxLayout* horizontalLayout_2;
-    QDialogButtonBox* buttonBox;
-
-    void setupUi(QWidget* LinearMatchProcess)
-    {
-        const auto& t = an::ui::tokens();
-
-        if (LinearMatchProcess->objectName().isEmpty())
-            LinearMatchProcess->setObjectName("LinearMatchProcess");
-        LinearMatchProcess->resize(460, 280);
-        LinearMatchProcess->setMinimumSize(QSize(460, 280));
-        LinearMatchProcess->setMaximumSize(QSize(460, 280));
-        verticalLayoutWidget = LinearMatchProcess;
-        verticalLayout = new QVBoxLayout(LinearMatchProcess);
-        verticalLayout->setObjectName("verticalLayout");
-        verticalLayout->setContentsMargins(t.spacing.md, t.spacing.md, t.spacing.md, t.spacing.md);
-        verticalLayout->setSpacing(t.spacing.md);
-        verticalLayout->setSizeConstraint(QLayout::SetFixedSize);
-        horizontalLayout = new QHBoxLayout();
-        horizontalLayout->setObjectName("horizontalLayout");
-        horizontalLayout->setSpacing(t.spacing.sm);
-        horizontalLayout->setContentsMargins(0, 0, 0, 0);
-        label = new QLabel(verticalLayoutWidget);
-        label->setObjectName("label");
-        label->setMinimumSize(QSize(110, 0));
-        label->setMaximumSize(QSize(110, 16777215));
-
-        horizontalLayout->addWidget(label);
-
-        referenceImageSelector = new QComboBox(verticalLayoutWidget);
-        referenceImageSelector->setObjectName("referenceImageSelector");
-        referenceImageSelector->setMinimumWidth(150);
-        referenceImageSelector->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Fixed);
-
-        horizontalLayout->addWidget(referenceImageSelector);
-
-        horizontalLayout->setStretch(1, 1);
-
-        verticalLayout->addLayout(horizontalLayout);
-
-        horizontalLayout_3 = new QHBoxLayout();
-        horizontalLayout_3->setObjectName("horizontalLayout_3");
-        horizontalLayout_3->setSpacing(t.spacing.sm);
-        horizontalLayout_3->setContentsMargins(0, 0, 0, 0);
-        label_2 = new QLabel(verticalLayoutWidget);
-        label_2->setObjectName("label_2");
-        label_2->setMinimumSize(QSize(110, 0));
-        label_2->setMaximumSize(QSize(110, 16777215));
-
-        horizontalLayout_3->addWidget(label_2);
-
-        rejectLowValue = new QDoubleSpinBox(verticalLayoutWidget);
-        rejectLowValue->setObjectName("rejectLowValue");
-        // Three decimals: the slider moves in thousandths.
-        rejectLowValue->setDecimals(3);
-        rejectLowValue->setMaximum(1.000000000000000);
-        rejectLowValue->setSingleStep(0.010000000000000);
-        rejectLowValue->setMinimumWidth(80);
-
-        horizontalLayout_3->addWidget(rejectLowValue);
-
-        rejectLowSlider = new QSlider(verticalLayoutWidget);
-        rejectLowSlider->setObjectName("rejectLowSlider");
-        rejectLowSlider->setMaximum(1000);
-        rejectLowSlider->setOrientation(Qt::Horizontal);
-        rejectLowSlider->setMinimumWidth(150);
-
-        horizontalLayout_3->addWidget(rejectLowSlider);
-
-        horizontalLayout_3->setStretch(2, 5);
-
-        verticalLayout->addLayout(horizontalLayout_3);
-
-        horizontalLayout_4 = new QHBoxLayout();
-        horizontalLayout_4->setObjectName("horizontalLayout_4");
-        horizontalLayout_4->setSpacing(t.spacing.sm);
-        horizontalLayout_4->setContentsMargins(0, 0, 0, 0);
-        label_3 = new QLabel(verticalLayoutWidget);
-        label_3->setObjectName("label_3");
-        label_3->setMinimumSize(QSize(110, 0));
-        label_3->setMaximumSize(QSize(110, 16777215));
-
-        horizontalLayout_4->addWidget(label_3);
-
-        rejectHighValue = new QDoubleSpinBox(verticalLayoutWidget);
-        rejectHighValue->setObjectName("rejectHighValue");
-        rejectHighValue->setDecimals(3);
-        rejectHighValue->setMaximum(1.000000000000000);
-        rejectHighValue->setSingleStep(0.010000000000000);
-        rejectHighValue->setValue(0.920000000000000);
-        rejectHighValue->setMinimumWidth(80);
-
-        horizontalLayout_4->addWidget(rejectHighValue);
-
-        rejectHighSlider = new QSlider(verticalLayoutWidget);
-        rejectHighSlider->setObjectName("rejectHighSlider");
-        rejectHighSlider->setMaximum(1000);
-        rejectHighSlider->setValue(920);
-        rejectHighSlider->setOrientation(Qt::Horizontal);
-        rejectHighSlider->setMinimumWidth(150);
-
-        horizontalLayout_4->addWidget(rejectHighSlider);
-
-        horizontalLayout_4->setStretch(2, 5);
-
-        verticalLayout->addLayout(horizontalLayout_4);
-
-        horizontalLayout_5 = new QHBoxLayout();
-        horizontalLayout_5->setObjectName("horizontalLayout_5");
-        horizontalLayout_5->setSpacing(t.spacing.sm);
-        horizontalLayout_5->setContentsMargins(0, 0, 0, 0);
-        label_4 = new QLabel(verticalLayoutWidget);
-        label_4->setObjectName("label_4");
-        label_4->setMinimumSize(QSize(110, 0));
-        label_4->setMaximumSize(QSize(110, 16777215));
-
-        horizontalLayout_5->addWidget(label_4);
-
-        targetImageSelector = new QComboBox(verticalLayoutWidget);
-        targetImageSelector->setObjectName("targetImageSelector");
-        targetImageSelector->setMinimumWidth(150);
-        targetImageSelector->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Fixed);
-
-        horizontalLayout_5->addWidget(targetImageSelector);
-
-        horizontalLayout_5->setStretch(1, 1);
-
-        verticalLayout->addLayout(horizontalLayout_5);
-
-        horizontalLayout_2 = new QHBoxLayout();
-        horizontalLayout_2->setObjectName("horizontalLayout_2");
-        horizontalLayout_2->setContentsMargins(-1, t.spacing.lg, -1, -1);
-        buttonBox = new QDialogButtonBox(verticalLayoutWidget);
-        buttonBox->setObjectName("buttonBox");
-        buttonBox->setStandardButtons(QDialogButtonBox::Close | QDialogButtonBox::Ok);
-
-        horizontalLayout_2->addWidget(buttonBox);
-
-        verticalLayout->addLayout(horizontalLayout_2);
-
-        fixed_dialog_ui::applyStandardControlHeights(LinearMatchProcess);
-
-        retranslateUi(LinearMatchProcess);
-
-        // The labels share one column: 110 px, or the widest text's width where the font in force is wider than the one
-        // the column was drawn for, so that no name is cut by a pixel or two.
-        int labelColumn = 110;
-        for (const QLabel* name : {label, label_2, label_3, label_4})
-        {
-            labelColumn = (std::max)(labelColumn, name->sizeHint().width());
-        }
-        for (QLabel* name : {label, label_2, label_3, label_4})
-        {
-            name->setMinimumWidth(labelColumn);
-            name->setMaximumWidth(labelColumn);
-        }
-
-        QMetaObject::connectSlotsByName(LinearMatchProcess);
-    } // setupUi
-
-    void retranslateUi(QWidget* LinearMatchProcess)
-    {
-        LinearMatchProcess->setWindowTitle(QCoreApplication::translate("LinearMatchProcess", "Linear Match", nullptr));
-        label->setText(QCoreApplication::translate("LinearMatchProcess", "Reference Image", nullptr));
-        label_2->setText(QCoreApplication::translate("LinearMatchProcess", "Reject low", nullptr));
-        label_3->setText(QCoreApplication::translate("LinearMatchProcess", "Reject high", nullptr));
-        label_4->setText(QCoreApplication::translate("LinearMatchProcess", "Target Image", nullptr));
-
-        referenceImageSelector->setToolTip(QCoreApplication::translate(
-            "LinearMatchProcess", "Select the reference image whose linear statistics will be matched.", nullptr));
-        rejectLowValue->setToolTip(QCoreApplication::translate(
-            "LinearMatchProcess", "Lower rejection threshold used during linear matching.", nullptr));
-        rejectLowSlider->setToolTip(QCoreApplication::translate(
-            "LinearMatchProcess", "Lower rejection threshold used during linear matching.", nullptr));
-        rejectHighValue->setToolTip(QCoreApplication::translate(
-            "LinearMatchProcess", "Upper rejection threshold used during linear matching.", nullptr));
-        rejectHighSlider->setToolTip(QCoreApplication::translate(
-            "LinearMatchProcess", "Upper rejection threshold used during linear matching.", nullptr));
-        targetImageSelector->setToolTip(
-            QCoreApplication::translate("LinearMatchProcess", "Choose the open image to process.", nullptr));
-
-        if (auto* btn = buttonBox->button(QDialogButtonBox::Close))
-            btn->setToolTip(QCoreApplication::translate("LinearMatchProcess",
-                                                        "Close this dialog without applying any changes.", nullptr));
-    } // retranslateUi
+    QHBoxLayout* horizontalLayoutMain = nullptr;
+    QVBoxLayout* previewLayout = nullptr;
+    QComboBox* referenceImageSelector = nullptr;
+    QDoubleSpinBox* rejectLowValue = nullptr;
+    QSlider* rejectLowSlider = nullptr;
+    QDoubleSpinBox* rejectHighValue = nullptr;
+    QSlider* rejectHighSlider = nullptr;
+    QComboBox* targetImageSelector = nullptr;
+    QCheckBox* preview = nullptr;
+    QDialogButtonBox* buttonBox = nullptr;
 };
 
 inline LinearMatchProcessUiElements buildLinearMatchProcessUi(QWidget* parent)
@@ -237,8 +50,115 @@ inline LinearMatchProcessUiElements buildLinearMatchProcessUi(QWidget* parent)
     {
         return ui;
     }
+    const auto& t = an::ui::tokens();
 
-    ui.setupUi(parent);
+    parent->setObjectName(QStringLiteral("LinearMatchProcess"));
+    parent->resize(791, 480);
+    parent->setMinimumSize(QSize(300, 200));
+    parent->setWindowTitle(QCoreApplication::translate("LinearMatchProcess", "Linear Match", nullptr));
+
+    ui.horizontalLayoutMain = new QHBoxLayout(parent);
+    ui.horizontalLayoutMain->setObjectName(QStringLiteral("horizontalLayoutMain"));
+    ui.horizontalLayoutMain->setSpacing(t.spacing.md);
+    ui.horizontalLayoutMain->setSizeConstraint(QLayout::SetMinimumSize);
+    ui.horizontalLayoutMain->setContentsMargins(t.spacing.md, t.spacing.md, t.spacing.md, t.spacing.md);
+
+    const auto split = rt_preview_ui::buildMainProcessSplitter(
+        ui.horizontalLayoutMain, parent, QMargins(t.spacing.lg, t.spacing.sm, t.spacing.lg, t.spacing.sm));
+    auto* controlsLayout = split.controlsLayout;
+    auto* controlsPanel = split.controlsPanel;
+    ui.previewLayout = split.previewLayout;
+
+    auto* formLayout = new QFormLayout();
+    formLayout->setObjectName(QStringLiteral("formLayout"));
+    formLayout->setHorizontalSpacing(t.spacing.md);
+    formLayout->setVerticalSpacing(t.spacing.sm);
+
+    const auto label = [controlsPanel](const char* text, const char* name) {
+        auto* made = new QLabel(QCoreApplication::translate("LinearMatchProcess", text, nullptr), controlsPanel);
+        made->setObjectName(QString::fromLatin1(name));
+        return made;
+    };
+    const auto limitRow = [&t, controlsPanel](QDoubleSpinBox*& value, QSlider*& slider, const char* valueName,
+                                              const char* sliderName, double initial) {
+        auto* row = new QHBoxLayout();
+        row->setSpacing(t.spacing.sm);
+        value = new QDoubleSpinBox(controlsPanel);
+        value->setObjectName(QString::fromLatin1(valueName));
+        // Three decimals: the slider moves in thousandths.
+        value->setDecimals(3);
+        value->setMaximum(1.0);
+        value->setSingleStep(0.01);
+        value->setValue(initial);
+        value->setMinimumWidth(80);
+        row->addWidget(value);
+        slider = new QSlider(Qt::Horizontal, controlsPanel);
+        slider->setObjectName(QString::fromLatin1(sliderName));
+        slider->setMaximum(1000);
+        slider->setValue(static_cast<int>(initial * 1000.0 + 0.5));
+        row->addWidget(slider, 5);
+        return row;
+    };
+
+    formLayout->addRow(label("Reference Image", "label"), [&]() {
+        ui.referenceImageSelector = new QComboBox(controlsPanel);
+        ui.referenceImageSelector->setObjectName(QStringLiteral("referenceImageSelector"));
+        ui.referenceImageSelector->setMinimumWidth(150);
+        ui.referenceImageSelector->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Fixed);
+        return ui.referenceImageSelector;
+    }());
+    formLayout->addRow(label("Reject low", "label_2"),
+                       limitRow(ui.rejectLowValue, ui.rejectLowSlider, "rejectLowValue", "rejectLowSlider", 0.0));
+    formLayout->addRow(label("Reject high", "label_3"),
+                       limitRow(ui.rejectHighValue, ui.rejectHighSlider, "rejectHighValue", "rejectHighSlider", 0.92));
+    formLayout->addRow(label("Target Image", "label_4"), [&]() {
+        ui.targetImageSelector = new QComboBox(controlsPanel);
+        ui.targetImageSelector->setObjectName(QStringLiteral("targetImageSelector"));
+        ui.targetImageSelector->setMinimumWidth(150);
+        ui.targetImageSelector->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Fixed);
+        return ui.targetImageSelector;
+    }());
+    controlsLayout->addLayout(formLayout);
+    controlsLayout->addItem(new QSpacerItem(20, 20, QSizePolicy::Minimum, QSizePolicy::Expanding));
+
+    auto* previewRow = new QHBoxLayout();
+    previewRow->setObjectName(QStringLiteral("horizontalLayout_6"));
+    ui.preview = new QCheckBox(QCoreApplication::translate("LinearMatchProcess", "Preview", nullptr), controlsPanel);
+    ui.preview->setObjectName(QStringLiteral("preview"));
+    ui.preview->setChecked(true);
+    previewRow->addWidget(ui.preview);
+    previewRow->addItem(new QSpacerItem(40, 20, QSizePolicy::Expanding, QSizePolicy::Minimum));
+    controlsLayout->addLayout(previewRow);
+
+    ui.buttonBox = new QDialogButtonBox(QDialogButtonBox::Apply | QDialogButtonBox::Close | QDialogButtonBox::Reset,
+                                        controlsPanel);
+    ui.buttonBox->setObjectName(QStringLiteral("buttonBox"));
+    controlsLayout->addWidget(ui.buttonBox);
+
+    ui.referenceImageSelector->setToolTip(QCoreApplication::translate(
+        "LinearMatchProcess", "Select the reference image whose linear statistics will be matched.", nullptr));
+    const QString lowTip = QCoreApplication::translate(
+        "LinearMatchProcess", "Lower rejection threshold used during linear matching.", nullptr);
+    ui.rejectLowValue->setToolTip(lowTip);
+    ui.rejectLowSlider->setToolTip(lowTip);
+    const QString highTip = QCoreApplication::translate(
+        "LinearMatchProcess", "Upper rejection threshold used during linear matching.", nullptr);
+    ui.rejectHighValue->setToolTip(highTip);
+    ui.rejectHighSlider->setToolTip(highTip);
+    ui.targetImageSelector->setToolTip(
+        QCoreApplication::translate("LinearMatchProcess", "Choose the open image to process.", nullptr));
+    ui.preview->setToolTip(
+        QCoreApplication::translate("LinearMatchProcess", "Enable or disable live preview updates.", nullptr));
+    if (auto* close = ui.buttonBox->button(QDialogButtonBox::Close))
+    {
+        close->setToolTip(QCoreApplication::translate("LinearMatchProcess",
+                                                      "Close this dialog without applying any changes.", nullptr));
+    }
+    if (auto* reset = ui.buttonBox->button(QDialogButtonBox::Reset))
+    {
+        reset->setToolTip(QCoreApplication::translate("LinearMatchProcess",
+                                                      "Reset all parameters to their default values.", nullptr));
+    }
     return ui;
 }
 

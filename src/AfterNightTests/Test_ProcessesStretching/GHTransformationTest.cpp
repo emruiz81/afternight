@@ -10,8 +10,10 @@
 
 #include "Test_ProcessesStretching/StretchingTestSupport.h"
 
+#include "processes/ArcSinhStretchProcess.h"
 #include "processes/GHTransformationProcess.h"
 
+#include <QDialogButtonBox>
 #include <QLabel>
 #include <QPoint>
 #include <QPushButton>
@@ -19,6 +21,7 @@
 #include <gtest/gtest.h>
 
 #include <algorithm>
+#include <cmath>
 #include <string>
 #include <type_traits>
 #include <vector>
@@ -206,6 +209,67 @@ stretchedDirectly(const an::consumer::EngineSession& session, const fixtures::Fi
 }
 
 } // namespace
+
+// The colour mode's luminance weights are named for what they are - Equal weights, the mean of the three channels;
+// Rec. 709, the weights of the ArcSinh process's human-weighted luminance; or Manual - and no hidden box stands beside
+// them. An arcsinh stretch of the colour mode at Rec. 709 is the ArcSinh process's at the same stretch: the dialog's
+// stretch factor is the logarithm of one plus the curve's, which its four decimals hold to a part in ten thousand.
+TEST(GHTransformationTest, RecSevenOhNineIsTheArcSinhProcesssHumanWeightedLuminance)
+{
+    std::unique_ptr<ProcessTestContext> context = openProcessContext();
+    ASSERT_NE(context, nullptr);
+    const InstalledContext installed(*context);
+    constexpr double kStretch = 10.0;
+
+    std::optional<fixtures::FixtureSamples> arcsinh;
+    {
+        ViewHandle view = fixtureView(context->engineSession(), "scene-rgb-float32");
+        ASSERT_NE(view, nullptr);
+        WindowHandle<ArcSinhStretchProcess> process = openWindow<ArcSinhStretchProcess>(*view);
+        setValue(*process, "stretchFactor", kStretch);
+        setChecked(*process, "humanWeightedLuminance", true);
+        ASSERT_TRUE(settleWindow(*process));
+        process->applyProcess();
+        ASSERT_TRUE(settleWindow(*process));
+        ASSERT_TRUE(settleView(*view));
+        ASSERT_EQ(process->runTelemetry().runsCommitted, 1u);
+        arcsinh = samplesOf(view->document());
+    }
+    ASSERT_TRUE(arcsinh.has_value());
+
+    ViewHandle view = fixtureView(context->engineSession(), "scene-rgb-float32");
+    ASSERT_NE(view, nullptr);
+    const std::optional<fixtures::FixtureSamples> source = samplesOf(view->document());
+    ASSERT_TRUE(source.has_value());
+    WindowHandle<GHTransformationProcess> process = openWindow<GHTransformationProcess>(*view);
+    EXPECT_EQ(process->findChild<QWidget*>(QStringLiteral("humanWeightedLuminance")), nullptr);
+    auto* sources = child<QComboBox>(*process, "lumCoeffSourceSelector");
+    ASSERT_NE(sources, nullptr);
+    QStringList offered;
+    for (int index = 0; index < sources->count(); ++index)
+    {
+        offered << sources->itemText(index);
+    }
+    EXPECT_EQ(offered,
+              (QStringList{QStringLiteral("Equal weights"), QStringLiteral("Rec. 709"), QStringLiteral("Manual")}));
+    EXPECT_EQ(sources->currentText(), QStringLiteral("Equal weights"));
+    setSetting(*process, RecordedSetting{.mode = "rec-709",
+                                         .transformation = "Arcsinh",
+                                         .channel = "Colour",
+                                         .stretchFactor = std::log1p(kStretch),
+                                         .localIntensity = 0.0,
+                                         .symmetryPoint = 0.0});
+    choose(*process, "lumCoeffSourceSelector", QStringLiteral("Rec. 709"));
+    ASSERT_TRUE(settleWindow(*process));
+    process->applyProcess();
+    ASSERT_TRUE(settleWindow(*process));
+    ASSERT_TRUE(settleView(*view));
+    ASSERT_EQ(process->runTelemetry().runsCommitted, 1u);
+    const std::optional<fixtures::FixtureSamples> ght = samplesOf(view->document());
+    ASSERT_TRUE(ght.has_value());
+    EXPECT_GT(largestDifference(*ght, *source), 0.05) << "the stretch ran";
+    EXPECT_LT(largestDifference(*ght, *arcsinh), 1.0e-4);
+}
 
 TEST(GHTransformationTest, ApplyStretchesEveryRecordedInputAsItsRecordHolds)
 {
@@ -554,4 +618,44 @@ TEST(GHTransformationTest, TheOriginalHistogramsComponentOfAFilesImageIsCountedA
         EXPECT_EQ(codes->bins, sixteen->bins) << "sensor codes";
         EXPECT_EQ(physical->samples, floating->samples);
     }
+}
+
+// Apply is off while the transfer is the identity - a nonlinear curve at a stretch factor of 0, a linear stretch from 0
+// to 1 - and on for any other, an inversion and a screen transfer among them.
+TEST(GHTransformationTest, ApplyIsOffWhileTheTransferIsTheIdentity)
+{
+    std::unique_ptr<ProcessTestContext> context = openProcessContext();
+    ASSERT_NE(context, nullptr);
+    const InstalledContext installed(*context);
+    ViewHandle view = fixtureView(context->engineSession(), "scene-rgb-float32");
+    ASSERT_NE(view, nullptr);
+    WindowHandle<GHTransformationProcess> process = openWindow<GHTransformationProcess>(*view);
+    ASSERT_TRUE(settleWindow(*process));
+    auto* box = child<QDialogButtonBox>(*process, "buttonBox");
+    ASSERT_NE(box, nullptr);
+    QPushButton* apply = box->button(QDialogButtonBox::Apply);
+    ASSERT_NE(apply, nullptr);
+
+    for (const char* curve : {"Generalized Hyperbolic", "Histogram Transformation", "Arcsinh"})
+    {
+        SCOPED_TRACE(curve);
+        choose(*process, "transformationTypeSelector", QString::fromLatin1(curve));
+        setValue(*process, "stretchFactorValue", 0.0);
+        EXPECT_FALSE(apply->isEnabled()) << "a stretch factor of 0 changes nothing";
+        setValue(*process, "stretchFactorValue", 1.0);
+        EXPECT_TRUE(apply->isEnabled());
+        setValue(*process, "stretchFactorValue", 0.0);
+        EXPECT_FALSE(apply->isEnabled());
+    }
+    choose(*process, "transformationTypeSelector", QStringLiteral("Linear Stretch"));
+    setValue(*process, "blackPointValue", 0.0);
+    setValue(*process, "whitePointValue", 1.0);
+    EXPECT_FALSE(apply->isEnabled()) << "a linear stretch from 0 to 1 changes nothing";
+    setValue(*process, "blackPointValue", 0.1);
+    EXPECT_TRUE(apply->isEnabled());
+    choose(*process, "transformationTypeSelector", QStringLiteral("Image Inversion"));
+    EXPECT_TRUE(apply->isEnabled());
+    choose(*process, "transformationTypeSelector", QStringLiteral("STF Transformation"));
+    EXPECT_TRUE(apply->isEnabled());
+    ASSERT_TRUE(settleWindow(*process));
 }

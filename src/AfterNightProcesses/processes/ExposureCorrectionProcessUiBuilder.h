@@ -118,9 +118,12 @@ inline ExposureCorrectionProcessUiElements buildExposureCorrectionProcessUi(QWid
 
     ui.exposureValue = new QDoubleSpinBox(controlsPanel);
     ui.exposureValue->setObjectName(QStringLiteral("exposureValue"));
+    // In stops: a stop doubles the light.
     ui.exposureValue->setMinimum(-5.0);
     ui.exposureValue->setMaximum(5.0);
-    ui.exposureValue->setSingleStep(0.03);
+    ui.exposureValue->setDecimals(2);
+    ui.exposureValue->setSingleStep(0.05);
+    ui.exposureValue->setSuffix(QStringLiteral(" EV"));
     ui.exposureValue->setValue(0.0);
     ui.exposureValue->setMinimumWidth(80);
     exposureLayout->addWidget(ui.exposureValue);
@@ -186,13 +189,13 @@ inline ExposureCorrectionProcessUiElements buildExposureCorrectionProcessUi(QWid
 
     ui.exposureValue->setToolTip(QCoreApplication::translate(
         "ExposureCorrectionProcess",
-        "Exposure factor: the samples are multiplied by 1 + value / 5 for a positive value and by 1.02 + value / 5 "
-        "for a negative one, so -0.10 changes nothing and a value between it and zero still brightens.",
+        "Exposure in stops (EV): every sample is multiplied by 2 raised to the value, so +1 doubles the light and -1 "
+        "halves it. A sample past 1 is held at 1.",
         nullptr));
     ui.exposureSlider->setToolTip(QCoreApplication::translate(
         "ExposureCorrectionProcess",
-        "Exposure factor: the samples are multiplied by 1 + value / 5 for a positive value and by 1.02 + value / 5 "
-        "for a negative one, so -0.10 changes nothing and a value between it and zero still brightens.",
+        "Exposure in stops (EV): every sample is multiplied by 2 raised to the value, so +1 doubles the light and -1 "
+        "halves it. A sample past 1 is held at 1.",
         nullptr));
     ui.targetImageSelector->setToolTip(QCoreApplication::translate(
         "ExposureCorrectionProcess", "Choose the open image to apply exposure correction to.", nullptr));

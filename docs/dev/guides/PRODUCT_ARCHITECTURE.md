@@ -217,8 +217,8 @@ the target reduced by the
 preview view's factor, each pixel the mean of its block
 (`reduceForPreview` in `session/PreviewProxies.h`), or at full scale over the part of the target the view shows
 (`ProcessRun::proxyFactor`, `ProcessRun::partOfTarget`, `ProcessRun::part`), the reductions kept by the revision they
-were made from (`PreviewProxyCache`); and `PreviewScaling::NativeRegion` - the median, bilateral, tighten-edges,
-cosmetic-correction and morphological dialogs, the star reduction and the two star mask recombinations - runs it at full scale over the part the view shows at every zoom, presented at the view's reduction,
+were made from (`PreviewProxyCache`); and `PreviewScaling::NativeRegion` - the median, bilateral,
+cosmetic-correction and morphological dialogs, the star reduction and the star mask recombination - runs it at full scale over the part the view shows at every zoom, presented at the view's reduction,
 and every frame over the whole target, settled, where the view shows all of it. Either answers a change made without a
 held slider with an interactive frame at once. A body that reads a pixel's neighbours states how far, from the plan it
 builds (`previewRegionMargin`, `typedPreviewRegionMargin`; `gaussianReach` and `detailReach` in
@@ -256,6 +256,19 @@ the target, and the settled frame counts its composite exactly. The copy keeps t
 validity rule, so a target that states its samples by a mask - an integrated master - gives the composite a copy of
 that mask with every sample the paste wrote valid (`composeProcessRegion`): adopted without one, its rule named a mask
 it did not carry and every measurement of it - the readout's of a preview area among them - was refused.
+A run's history step is the one its snapshot took (`describeTypedProcessStep`), named before the run so the GUI thread
+never waits on it, unless the body states what the run decided (`ProcessDestination::restateStep`): an auto stretch of
+the histogram transformation derives its curve from the image as the body runs, so its step and the image's lineage
+name the curve the run derived and not the defaults the boxes keep. The restated text replaces the snapshot's for the
+history step in place (`ImageViewControl::editImage`'s restated text, read when the GUI thread registers the edit) and
+for a new view's first step; a sequence names the snapshot's step, its frames each deriving their own. A history step
+names every setting that changed what the run wrote: a person reading Image History, or a lineage, can repeat the run
+from it. `ProcessCensus.EveryControlOfARunChangesItsHistoryStep` (`Test_ProcessFramework`) opens every single-image
+process with its preview off, opens every collapsed section and every tab, moves every enabled control to another value
+and asks the window for the step its current settings name (`ImageRTPreviewControl::stepOfCurrentSettings`); a control
+whose move leaves the step as it was fails, unless the case's list names it with the reason - a control of the preview
+or the histogram's display, a choice of the image a run reads or makes beside its result, which that image's own
+history records, or a control that takes part only once another is set, when the step names it.
 `TypedProcessControl<ParamsT>` is the base every process with execution parameters derives from. A window's
 `runTelemetry()` counts its previews and runs by outcome and its shown previews by kind of frame, keeps how long the
 shown previews took, and counts what its frames ran over, how they made their histograms, the presentations the view
@@ -289,8 +302,8 @@ shows a process another way - inside another window, beside a view - is built on
   the preview's. Whatever rearranges a process therefore moves widgets in the one case and layout items in the other,
   and deletes neither the main layout nor the preview layout, which the framework goes on reading
   (`findMainProcessSplitter`, `findPreviewPanelWidget`). Three processes are handed no checkbox and always show their
-  preview (Image Compare and the LRGB and NBRGB combinations); two show no preview until their inputs are chosen (the
-  two star mask recombinations); the Narrowband Palette Composer fills the preview's pane with a grid of its own; and
+  preview (Image Compare and the LRGB and NBRGB combinations); one shows no preview until its inputs are chosen (the
+  star mask recombination); the Narrowband Palette Composer fills the preview's pane with a grid of its own; and
   Multiscale Linear Transform keeps controls in the preview's pane.
 - **The window dresses itself at its first show.** `initializeModernProcessShell` moves the process's own layout into
   a content widget under a header, a banner and a card, and hoists the button box of a preview process to the
@@ -305,7 +318,8 @@ shows a process another way - inside another window, beside a view - is built on
 - **The panes carry their own margins.** A splitter's two panes are laid out with 12 px at the sides and 8 px above
   and below, so a preview view is 24 px narrower than the pane it is in.
 - **How wide the controls are.** Measured on Windows under the product's style (Segoe UI 9 pt, 2026-11-13), the least
-  width the controls of a preview process take runs up to 604 px (Profiled Starmask Recombination). Fifteen
+  width the controls of a preview process take runs up to 604 px (the star profile's controls, which Starmask
+  Recombination holds). Fifteen
   processes that show a histogram under their controls take 524 to 534 px, set by the one row of the histogram's
   toolbar; twenty take 360 px or less; Curves Transformation takes 374 px, set by its curve editor's 350 px.
 - **A process brings key sequences of its own.** Image Integration's menus carry seventeen as window shortcuts
@@ -365,14 +379,15 @@ processes and the stretching processes, every one in the wide column, since the 
 under their controls - and Curves Transformation's 350 px curve editor - is wider than the standard one; the
 spatial and noise processes and the mask, star and background processes, each in the column its widest row needs; and
 the combinations launched on an image (Image Blend, Image Compare, LRGB and NBRGB Combination, NB Color Mapper), every
-one in the wide column for its histogram's 380 px chart and toolbar row. Every process with a preview that is launched
+one in the wide column for its histogram's 380 px chart and toolbar row; SCNR and Linear Match, which preview their
+result, in the wide column for their amount's and limits' rows. Every process with a preview that is launched
 on an image is a page (`ProcessSurfaces.EveryPreviewProcessWithATargetIsAPage` reads the census record for it). The
 processes with no preview launched on an image are mirror pages (`ProcessSurface::MirrorPage`): the geometry and
 filter-array processes (Crop, Rotate, Resize, Integer Resample and CFA Integer Resample, Debayer, Split CFA, Extract
-Sequence), the colour tools (Color Calibration, Background Neutralization, Linear Match, SCNR), the photometric and
-spectrophotometric calibrations, Pixel Math, the external tools (StarNet, its star mask, DeepSNR) and the two star
+Sequence), the colour tools (Color Calibration, Background Neutralization), the photometric and
+spectrophotometric calibrations, the external tools (StarNet, its star mask, DeepSNR) and the two star
 profilers. The processes launched on no image, which choose every image they read in their controls, are preview pages
-with no single target: Channel Composition, Merge CFA, the two Starmask recombinations and the Narrowband Palette
+with no single target: Channel Composition, Merge CFA, Starmask Recombination and the Narrowband Palette
 Composer. Image Integration is a full page (`ProcessSurface::FullPage`): the process whole, under a header that says its
 job ("Image Integration as a page", below). Image Integration Lite, Image Calibration, Image Registration, Image
 Stacking and Image List Analyzer are full pages too, each what its window lays out, whole ("Image Integration Lite as a
@@ -430,9 +445,7 @@ process already is:
   its name on a row of its own, the preview's mode a labelled row of the target's form - and takes its global settings
   out of the scroll area of their own the window gives them, with the 480 px least width that area's content was given
   for the window's wider pane, and gives its controls the side margins a controls pane has, which its window's panes do
-  without, before the generic arrangement runs. Linear Match lets its reject sliders take what their rows leave them:
-  the 150 px its window states for them, beside its 110 px labels and 80 px fields, left its rows 2 px from the
-  column's sides. NB Color Mapper scrolls all its controls in a scroll
+  without, before the generic arrangement runs. NB Color Mapper scrolls all its controls in a scroll
   area of their own beside its preview; its override takes them out of it, so the body scrolls them and its seven
   groups are the page's sections, and disables them during a run where they now are. A scroll area hides how wide its
   content is, which is why the census measured the mapper narrower than it is: as arranged its controls take 508 px.
@@ -444,7 +457,8 @@ process already is:
   a view of the target (`ProcessPageLayout::setCanvasView`): a view in `ViewControlMode::st_preview`, its toolbar
   outside it, over the target's own image shared (`ImageDocument::share`) - never copied, never written, since a shared
   document hands out no writer - presented as the target's view presents it, kept fitted until the person zooms it, and
-  shown again whenever the target is edited or another target is chosen, before the process reads it. It is the view
+  shown again whenever the target is edited or another target is chosen, before the process reads it, the statistics
+  over it measured anew: a preview handed an image says nothing of the one it showed before. It is the view
   the person works on, `ImageProcessControl::interactionView()`, which is the target's own view while the process is a
   window: a process that marks something on its view - Crop's and Rotate's rectangle and Rotate's turn, the colour
   tools' and the photometric calibration's areas of the target, the photometric calibration's matched stars - marks it
@@ -453,13 +467,13 @@ process already is:
   so a rectangle drawn on the page is the rectangle of the image a window would read. A closed task's view lets the
   image go. A process whose controls do not fit its column as the window lays them out arranges them before the page is
   made, on the page only: the resamplers put the downsample mode under the factor, Resize puts its new size under its
-  current size, Crop lays its New Selection button across the readouts' whole width, SCNR's amount slider keeps the width
-  it prefers and not the 160 px its window gives it as a least, Multiscale Linear Transform puts Reset Biases under the
+  current size, Crop lays its New Selection button across the readouts' whole width, Multiscale Linear Transform puts
+  Reset Biases under the
   other two layer buttons (each of the four is a few pixels wider than the column in a font wider than Segoe UI, which
   `PageLayout.*FitsItsColumn` measures wherever the platform measures text), the photometric calibration lays its
   background check box across its form (`wrapRowUnder`, `spanFormRow` in `processes/ProcessCommonUtils.h`), the star
-  profilers put the last three of the six buttons under their table on a row of their own, Profiled Starmask
-  Recombination lays the two check boxes of its stars' filter under that row, and Pixel Math arranges itself whole - its expression tabs take every height the body leaves
+  profilers put the last three of the six buttons under their table on a row of their own, Starmask
+  Recombination lays the check box of its profile's stars under that row, and Pixel Math arranges itself whole - its expression tabs take every height the body leaves
   (`ProcessPageLayout::Description::controlsFillTheBody`) and keep at least a third of it, the first tab's function,
   operator and symbol tables become one group under the expressions, which the page makes a section and which serves
   the expression of whichever tab is shown, and the Settings group's row of sizes and formats wraps in two.
@@ -479,7 +493,7 @@ process already is:
   dynamic property `anCanvasContent` - or, while images are still to choose, names them
   (`ImageProcessControl::setMissingInputs`, `ProcessPageLayout::setMissingInputs`), what it holds hidden meanwhile.
   Channel Composition and Merge CFA show their result in a preview of their own: they are processes of the typed
-  framework whose target is their first input, the others read beside it as the Starmask recombinations read theirs, in
+  framework whose target is their first input, the others read beside it as the Starmask recombination reads its own, in
   every frame over the whole of every input (`PreviewScaling::FullOnly`: Merge CFA's mosaic is twice a plane's size, so
   it has no preview area; Channel Composition's match measures the whole of each component); their result opens beside
   the first input. Three or four sequences are still composed frame by frame by a run of the window's own, which the
@@ -527,8 +541,10 @@ process already is:
   process it serves.
 - **Compare names what it shows.** The toggles row's Compare shows the preview's alternate in place of what the canvas
   shows: "Processed" and "Original" for a process, whose alternate is the image before it. Image Compare's alternate is
-  its second image, so it names the two "Image 1" and "Image 2" (`ProcessPageLayout::setCompareNames`); its one
-  button, Close, is the framework's like every other process's, so the page's footer holds it.
+  its second image, so it names the two "Image 1" and "Image 2" (`ProcessPageLayout::setCompareNames`), and in its
+  Difference mode the difference, "Difference"; the page hears of the preview's switch alone, so the window names them
+  again whenever it turns the alternate itself. Its one button, Close, is the framework's like every other process's,
+  so the page's footer holds it.
 - **The footer shows what the button box holds** - Reset and Help at the left, a stretch, the others, Close, the
   primary (Apply, Ok) - as buttons of its own that press the box's, follow its enabled state and leave its connections
   as they were; the box is kept, out of sight. During a run Cancel takes the primary's place and stops the run as a
@@ -1130,6 +1146,25 @@ Every user-facing process. The pattern per process is three files: `<Name>Proces
 with `setupUi()`, the hand-maintained replacement for `.ui` files). `app/ProcessRegistryBuiltins.cpp` registers the
 descriptors into `ProcessRegistry`, and `app/ProcessLauncher` opens them.
 
+A process whose arithmetic came from another project's code is a derived work and says so where the code is: its engine
+files carry the upstream work, its copyright line - or its authors' names where it states none - and its licence in
+their module comments, and so does the header of each window that runs it; a `docs/dev/*_PROVENANCE.md` note records the
+snapshot read, the About dialog's licence page credits it, and the guide page of every process whose result it computes
+states `derived: true` with a `## Credits` section (AGENTS.md, "Credit for derived code"). Dark Structure Enhance
+derives from the DarkStructureEnhance script and Star Reduction from Cosmic Photons' StarReduction, scripts that state
+the GNU General Public License version 3 alone, and Statistical Stretch from the Statistical Stretch of Seti Astro Suite
+Pro, whose package states GPL-3.0 with no later version, so their engine operations and their windows state
+`GPL-3.0-only`. So does the stretch family, `Algorithms/Pointwise/Stretch.h`, which carries Siril's generalized
+hyperbolic code under version 3 or any later version and the GeneralisedHyperbolicStretch script under version 3 alone,
+with the Generalized Hyperbolic Transformation's window. SCNR's green ceilings and the background reference of the
+photometric and spectrophotometric calibrations come from Siril under version 3 or any later version, and their files
+keep the program's licence. The stretch family's credit is on the pages of ArcSinh Stretch, whose curve and colour mode
+it is, and of Histogram Transformation, StarNet++, DeepSNR and Narrowband Palette Composer, whose automatic stretch it
+is; the background reference's is on the pages of the two calibrations and of Background Neutralization, whose offsets
+it gives. Where the automatic stretch only shows an image - a view's Autostretch display, the frames Image List Analyzer
+shows - or is run by a command of the interface - Apply Stretch, a stretched export - the About dialog's paragraph is
+its credit.
+
 ### Shared helpers and the launch path (`processes/ProcessCommonUtils.h`, `processes/ProcessMetadataUtils.h`, `processes/ImageListProcessHelpers.h`, `app/ProcessLauncher.h`, `app/ProcessRegistryBuiltins.cpp`)
 
 The three headers every process includes reach only the engine. A dialog's text - and the text a standalone tool
@@ -1148,16 +1183,37 @@ under, its exclusive access and its still-image requirement; the registry launch
 `ProcessLauncher` acting for the descriptor's id, whose guards read it through `process_registry::launchGuardInputFor`,
 the reading the menu's action state shares, and an attached window answers `requiresExclusiveAccess` from its
 descriptor. The members that open a process are `app/ProcessEntryPoints.cpp`, compiled only with every process; the
-image operations' non-interactive half is `nonInteractiveImageOperations`, beside the channel extractor; the registry
-binds Export to `ExportSequenceControl::openFor`. A descriptor also states the user guide's page of its process
-(`helpPath`, from the help table beside the registrations), and the launcher states it on the window a launch shows -
-the process window shown after the launch that was not shown before it, since an entry point hands its window to
-nobody - so that Help, asked from that window, opens the page; a process shown as a task's page is inside the
-Observatory window, which states the page of the task it shows (its `anHelpPath` property, read by `helpPathFor`), so
-Help asked from the task's header, its canvas or the window opens it too; `docs/dev/USER_GUIDE_AUTHORING.md` says how the table
-is held to the guide. `Test_ProcessesShared`, an isolated suite, holds the helpers, the
-launcher and the registry: every registered action opens its real window, or runs its real channel action, through
-the library's entry points; a process family's suite (`Test_Processes<Family>`) holds its own processes the same way.
+image operations' non-interactive half is `nonInteractiveImageOperations`, beside `runChannelActionOnActiveView`, which
+runs a channel or conversion command's row; the registry binds Export to `ExportSequenceControl::openFor`. A descriptor
+also states the user guide's page of its process (`helpPath`, from the help table beside the registrations), and the
+launcher states it on the window a launch shows - the process window shown after the launch that was not shown before
+it, since an entry point hands its window to nobody - so that Help, asked from that window, opens the page; a process
+shown as a task's page is inside the Observatory window, which states the page of the task it shows (its `anHelpPath`
+property, read by `helpPathFor`), so Help asked from the task's header, its canvas or the window opens it too;
+`docs/dev/USER_GUIDE_AUTHORING.md` says how the table is held to the guide. `Test_ProcessesShared`, an isolated suite,
+holds the helpers, the launcher and the registry: every registered action opens its real window, or runs its real
+channel action, through the library's entry points; a process family's suite (`Test_Processes<Family>`) holds its own
+processes the same way.
+
+A descriptor's category is the family the registry files its process under and the first half of its id,
+`<category>.<action>`. The id is what the favourite processes, the recent processes and the palette's recent commands
+keep, and it names the window's inventory in the user guide (`data/ui/<id>.json`): a process filed under another family
+has another id, and what was kept under the one before names no process and is no longer listed, as with a retired
+process. An extension's process joins the menu of the Process menu its category names (`ProcessMenuModel`); a process of
+the library is listed where `actions/MenuTree.cpp` puts its action, and its task's header and the palette name that
+menu. The registry's twelve families of processes - and `non_interactive`, the Image menu's commands - are coarser than
+the Process menu's sixteen menus and the guide's groups of pages, so a family is not a menu: a process's family says
+what kind of process it is, the menu that lists it where a person reaches it, and the group of its page where the guide
+describes it. Range Selection makes a mask: it is of `mask_generation`, listed under Mask Generation, and its page is
+among the guide's Masking pages. Binarize makes a mask by a threshold: it is of `mask_generation` too, and its page is
+among the Masking pages, though the Intensity Transformations menu lists it. CFA Integer Resample bins or enlarges a raw
+mosaic among the sites of one filter: it is of `sensor_calibration` with Debayer and the CFA split and merge, and its
+page is among the Calibration pages, though the Geometry menu lists it with the other resamplers. Dark Structure Enhance
+is described among the Sharpening pages, the family the Details menu lists it with, and the Star Profiler among the Star
+Operations pages, as the Star Processing menu lists it. Image Compare and Image Blend are of `multi_image_stacking`, the
+processes that read more than one image, and their pages are among the Analysis pages, where a person looks for a
+comparison. A page that moves takes its pictures with their provenance rows and recipes, its nav entry and its row of
+the help table with it, and every link to it changes with it: the guide keeps no redirect.
 
 ### Pointwise and tone processes (`processes/PointwiseProcessUtils.h`, `Test_ProcessesPointwise`)
 
@@ -1202,13 +1258,19 @@ from its smallest value (`readAsFractions`, `writeFromFractions`) - and `publish
 image's representation, with its validity and cards, no transfer function, a lineage entry and the nonlinear
 processing state; never copy the source's metadata over the result afterwards. A body that wrote its stretch where
 the run writes - the curves transformation's - hands `publishStretchResult` the destination's own image, and the
-metadata is stated on those samples where they are. The engine's generalized hyperbolic bias
+metadata is stated on those samples where they are. The generalized hyperbolic transformation's colour mode weighs its
+luminance alike, by the Rec. 709 weights (`kGhtRec709Weights`, the ArcSinh stretch's human-weighted luminance, so an
+arcsinh curve of the colour mode is that process's answer) or by the dialog's own. The engine's generalized hyperbolic bias
 runs from `kMinimumGeneralizedHyperbolicBias` to `kMaximumGeneralizedHyperbolicBias` (-5 to 15). A dialog's histograms,
 clipping figures and symmetry-point picks run on workers that take their read lease before their admission
 (`admitDialogWork`), because an Apply in place holds the writer while it waits to be admitted; the histogram counts,
 the statistics window, the viewer's presentations and mask layer and the framework's own runs do the same, and a run
 leases the other views' images it reads before it is admitted (`session/ImageReads.h`). `applyProcessChannelScope`
-takes a component of an image described as sensor codes or a physical quantity as fractions of full scale.
+takes a component of an image described as sensor codes or a physical quantity as fractions of full scale. The
+histogram transformation's automatic-stretch buttons set the transfer whether the preview is shown or not - the
+preview shows it once ticked again, and Apply writes it - and the generalized hyperbolic transformation's Apply is off
+while its curve is the identity (`ghtIsIdentity`: a nonlinear curve at a stretch factor of zero, a linear stretch from
+0 to 1), because such an Apply would only record the image as nonlinear.
 `Test_ProcessesStretching` holds the four dialogs, launched through the registry.
 
 ### Spatial and noise processes (`processes/SpatialProcessSupport.h`)
@@ -1241,12 +1303,41 @@ derives from did - with the edge mirrored, a wide blur answers a frame's border 
 blur of several passes - narrow exact kernels composed over a plane too small for one, or the real-time preview's three
 boxes - runs over the plane padded with its own edge samples by the blur's whole reach (`blurOverPaddedEdge`): each
 pass that repeats the edge of what the pass before wrote spreads a bright edge sample again, which over the padding no
-pass reaches. Composition needs no padding under the mirrored border, whose extension every pass keeps. The high pass,
+pass reaches. Under the mirror that keeps the edge sample - the unsharp mask's border, which the compiled rows do not
+run - a sigma beyond thirty-two runs as one kernel of the whole sigma over the plane mirrored the same way by its reach,
+the padding's own border then left out of what is kept, so a radius of 250 is one wide pass rather than sixty narrow
+ones. The high pass,
 the unsharp mask and the local contrast enhancement declare `PreviewScaling::Decimated`: an interactive frame blurs a
 reduction by the radius reduced with it, which the clamp to full scale makes an approximation of the whole result's
 reduction, and a part at full scale by the dialog's radius; beyond thirty-two it blurs by the boxes, as the Gaussian's
 does, and states their reach (`detailReach`). The settled frame is the Apply's answer.
-The median, bilateral, tighten-edges, cosmetic-correction and morphological windows declare
+The bilateral filter's Sigma Color is a fraction of full scale from 0 to 1 that opens at three times the noise the
+engine measures in the target (`estimateImageNoise`, the estimate NL-Bayes's automatic sigma uses), measured on the
+thread pool when the page opens and when the target changes, with From the image ticked until a value is typed: no
+constant fits every image, since a colour sigma far above an image's differences makes the filter a plain mean that
+blurs every star and one far below them filters nothing. A distance in pixels and a fraction of full scale are not
+one number, so the two sigmas are set apart. A morphological opening and closing name their two steps in the order
+`chainOf` runs them, and the banding reduction's box says that the highlights are left out of each line's measurement,
+which is all it does: they are corrected with the rest of the line. Each kind the noise generator offers draws from a
+distribution of its own; a Gaussian of a fixed variance is the Gaussian kind at that variance, so the list does not
+offer it twice.
+Cosmetic correction finds a defect of a single frame by Sigma, the engine's local detection
+(`mapImageLocalDeviantPixels`), and repairs it with the engine's correction calibration uses
+(`correctImageDeviantPixels`), both under `CosmeticSiteSpacing::SameCfaFilter` on a two-by-two mosaic, so a raw
+colour frame's sample is measured against, and repaired from, the sites of its own filter; Fraction is the window's
+median by a fraction as earlier versions ran it, and the records replay under it. Calibration's detection - one median
+and one deviation per channel, made for a master dark - fails on a light: on a calibrated NGC 253 frame the frame's
+own defects set the deviation at 219 against a median of 0.028 and it found one hot pixel, and it pools a mosaic's four
+filters. The local standing is a sample's distance from its window's median over the median absolute deviation of
+those distances in its site class. On a mosaic a star is as sharp as a defect to its own filter two pixels away, so a
+standing alone took about ten thousand star pixels a frame at ten sigma: a sample is a defect only when it also lies
+beyond every sample of its window - which a star's flank, below the core beside it, does not - and its eight adjacent
+pixels, of any filter, stand at under a quarter of its standing, as a star's pixels beside its core do not. Beyond is
+strict: a saturated star's plateau is level with its neighbours, and an equal neighbour counted as passed took 63 of a
+raw frame's saturated star pixels for 71 more full-scale defects. Clusters of touching defects stand together and are
+left; Fraction's wide window serves them. Five sigma, the default, marks a raw 21 °C frame's warm pixels - 160,732 of
+its 20.4 million samples, six of them on bright sky - in 0.4 s on sixteen workers.
+The median, bilateral, cosmetic-correction and morphological windows declare
 `PreviewScaling::NativeRegion` with the reach their plans state; the other five run every frame over the whole
 image, each for a measurement of the whole image or a size-made grid or tiling. The ranking filters leave a non-finite
 sample where it is and rank its finite neighbours, because registered and stacked frames carry NaN borders; every other
@@ -1257,7 +1348,9 @@ recorded capture.
 
 Five processes - Multiscale Alpha Sharpen, Wavelet Denoise, Patch PCA Denoise, GRAYCstoration and Local Histogram
 Equalization - are retired: a process the engine computes does each one's job (the multiscale linear transform's
-layers, NL-Bayes, CLAHE), so the library they ran is not carried for them. The user guide's page of retired processes
+layers, NL-Bayes, CLAHE), so the library they ran is not carried for them. Profiled Starmask Recombination and Tighten
+Edges are retired into Starmask Recombination, whose profile mask and edge tightening do their jobs, and Starnet++ Star
+Mask into Starnet++, which shapes the star mask it makes. The user guide's page of retired processes
 names each one's cover and where to start with it, and the registry gives the cover the retired names
 (`ProcessDescriptor::retiredNames`, `kRetiredProcesses` in `app/ProcessRegistryBuiltins.cpp`), by which the command
 palette finds it.
@@ -1283,7 +1376,12 @@ pool under its own operation and lands through a guard. The star mask has one de
 `paintShapedStarMask` or `paintEllipticalStarMask`); the multiscale transform's layer arithmetic is PixelMath over the
 engine's layer planes (`process_utils::multiscale::transformInPlace`); background extraction keeps its samples as
 positions and refuses a polynomial its samples do not determine; the background previews compute when their button
-asks. `Test_ProcessesMasks` holds the behavior records through the windows - star masks by what they paint,
+asks. Each window says what it runs: the star mask's Size Factor multiplies a star's radius and its size limits test
+twice its full width at half maximum; the fourth-power falloff is Quartic wherever a star shape is offered; the
+multiscale transform's noise threshold is in deviations of the noise - the larger of the layer's own and the finest
+layer's - and a positive bias is multiplied by six, or by eight on the multiscale linear transform's finest layer, as
+its tooltip states; dark structure enhancement removes from seven to ten large scales, the deepest the starlet's
+stencil reaches (`kMaxDarkStructureRemovedLayers`). `Test_ProcessesMasks` holds the behavior records through the windows - star masks by what they paint,
 background fits by the smooth surface they differ by - and the behavior dimensions of every process.
 
 ### Combinations (`processes/CombinationProcessSupport.h`, `processes/StarProfileStars.h`)
@@ -1296,10 +1394,17 @@ Float32 image, one colourized image per layer beside it when asked; the narrowba
 `composeNarrowbandPaletteGrid` on the thread pool under a Preview operation, the latest request winning; the channel
 composition `composeImageChannels` and `convertImageColor` from the dialog's space into the highest of the components'
 representations, a top-level window whose Ok runs on the thread pool and composes three sequences frame by frame; the
-two recombinations `recombineStarMask`, the profiled one over a mask the engine paints from the profile's stars
-(`paintEllipticalStarMask` softened by the exact Gaussian, or `paintShapedStarMask`); and the comparison changes
+recombination `recombineStarMask` - the stars at a strength, added or screened by `BlendMode::Screen`'s formula -
+through a mask image or a mask the engine paints from a profile's stars (`paintEllipticalStarMask` softened by the
+exact Gaussian, or `paintShapedStarMask`); and the comparison changes
 nothing, its split overlay the second image presented by `presentForView` on a worker as the preview presents the
-first. A second image is snapshotted on the GUI thread and read under a lease of the run's own, cropped to a preview
+first, its Difference mode the comparison unit's `buildDifferenceImage` - the engine's image difference, scaled by the
+gain with its scale program - shown as the preview's alternate so that the preview's display presents it, its readout
+that unit's `measureImageDifference` - the engine's basic statistics of each channel of the difference over its finite
+samples - and its Blink the preview's own two documents turned on a timer, neither copied. The difference and the
+readout run on the thread pool under Preview operations, each made again only when the two images' revisions or the
+gain have changed, the latest landing; the comparison unit is the one the integration's Blink Comparator uses, so a
+difference reads the same in both. A second image is snapshotted on the GUI thread and read under a lease of the run's own, cropped to a preview
 area as the framework crops the target (`LeasedImage`); `BoundImage` reads a frame decoded in its sensor's codes as
 fractions of full scale; a combination's record is built whole over its sources (`combinedResultMetadata`: the cards
 every source states identically and none of a source's exposure cards, the first source's pointing cards, the
@@ -1315,29 +1420,53 @@ and the copies made of it - its starless image, its stars, a channel taken out o
 which a copy may have lost the cards to state; and a recombination keeps the starless image's because a starless
 image and its stars are one frame in two parts. `Test_ProcessesCombinations`
 holds the behavior records through the windows, every process's behavior dimensions, and what only one does - the
-comparison's modes, lens and histograms among them.
+comparison's modes, lens, histograms, difference, blink and readout among them.
+
+There is one star recombination, because putting stars back is one operation whatever took them out and whatever
+says where they return. A star layer a tool took out by subtracting is added back, and one it took out by an unscreen
+is screened back, which returns the image exactly (`StarRecombinationBlend`); the strength scales the stars either
+way. The mask is an image a person made or one painted from a star profile, so the profile's mask is a choice of the
+one window, not a second window that did the same addition without a profile. Tightening the stars' edges is an option
+of the recombination, where it serves - the stars' halos before they return - and not a process over any image: its
+one fixed three by three response darkened the border of whatever it ran on. A typed profile path is read when the
+field is left, not at every keystroke, because each read of a partial path failed and said so. The engine's
+`filterImageEdgeTighten` stays the published operation the recombination runs.
 
 ### Channel and conversion actions (`processes/ChannelActions.h`, `processes/NonInteractiveProcesses.h`, `app/ChannelExtractor.h`)
 
 The thirty-nine registered extractions and conversions are one table, `process_utils::channelActions()`: each row
-names its planes as channel scopes, its views' names and history labels, the representation a conversion makes and the
-progress text, and `runChannelAction` runs a row over one image under the caller's `ExecutionScope`.
-`NonInteractiveProcesses` runs that call over the image a view shows - read under a lease taken before admission - and
-over every frame of its sequence through `openProcessFrames` and one `createProcessFrameOutput` per output under one
-admission, and opens what it makes on the GUI thread; a worker never waits for it. A stored channel is
-`extractChannelScope`'s copy, keeping the image's cards, meaning and its plane of an explicit mask; a colour component
-is the scope's Float32 plane - Float64 for a Float64 image - in the unit interval, keeping only the acquisition record,
-the solution, the lineage and the frame's observing context and integration cards (`derivedFrameCards`); a conversion
-reads every sample as a fraction of its representation's range and writes it in double to the nearest code, a
-full-scale sample saturating, and a conversion to the image's own representation is an exact copy. A component is a
-floating plane so that no hue, chroma or lightness is rounded to the image's codes before anything reads it, and it
-drops the other cards, which describe the colour image, but keeps the acquisition record, the observing context, the
-integration cards and the solution because its pixels are the image's and hold its light. Duplicate,
-Extract Frame and the container conversions open or show sequences through the file companions; grey, colour and the
-negative are `editImage` edits of a still view and frame-by-frame replacements of a sequence (`greyImageOf`,
-`colourImageOf`, `negativeImageOf`, the negative of a signed image the complement of its fractions), and a sequence's
-mirrors and turns are `orientedImageOf`. Every failure reaches the user in a message titled as the action and in the
-log; only a stop the user asked for is quiet. `Test_ProcessesChannels` holds the table to the registry, the behavior
+names its command's action, its planes as channel scopes, its views' names and history labels, the representation a
+conversion makes and the progress text, and `runChannelAction` runs a row over one image under the caller's
+`ExecutionScope`. A row is the only place the processes library declares a command: the registry registers one
+non-interactive command for each row, in the table's order, by walking the table, and its launch hands the row to
+`runChannelActionOnActiveView` (`app/ChannelExtractor.h`, which holds the image menu's non-interactive launches on the
+active view), which runs it on the active view or, with none, says there is nothing to extract from or to convert - the
+title and the words read from the row's kind and the images it makes. Within the library a command is therefore added,
+renamed or removed by its row alone, with no registration, member or forwarder per command to keep in step with it. The
+shell core still names each command - its id in `actions/ActionIds.h`, its text in `actions/ActionCatalogue.cpp`,
+its item in `actions/MenuTree.cpp` and its category in `actions/ActionBindings.cpp` - and so do the records of the actions, the processes, the
+action states and the process windows' shapes and surfaces, which move with a row. `NonInteractiveProcesses` runs
+`runChannelAction` over the image a view shows - read under a lease taken before admission - and over every frame of its
+sequence through `openProcessFrames` and one `createProcessFrameOutput` per output under one admission, and opens what
+it makes on the GUI thread; a worker never waits for it. A stored channel is `extractChannelScope`'s copy, keeping the
+image's cards, meaning and its plane of an explicit mask; a colour component is the scope's Float32 plane - Float64 for
+a Float64 image - in the unit interval, keeping only the acquisition record, the solution, the lineage and the frame's
+observing context and integration cards (`derivedFrameCards`); a conversion reads every sample as a fraction of its
+representation's range and writes it in double to the nearest code, a full-scale sample saturating, and a conversion to
+the image's own representation is an exact copy. A component is a floating plane so that no hue, chroma or lightness is
+rounded to the image's codes before anything reads it, and it drops the other cards, which describe the colour image,
+but keeps the acquisition record, the observing context, the integration cards and the solution because its pixels are
+the image's and hold its light. Duplicate, Extract Frame and the container conversions open or show sequences through
+the file companions. A sequence converts to SER or to an image list and to no FITS sequence container, which the engine
+does not write: the menu holds no command that can only refuse, and the frames of an image list are FITS files, so
+Convert to Image List is how a sequence becomes FITS files. Grey, colour and the negative are `editImage` edits of a
+still view and frame-by-frame replacements of a sequence (`greyImageOf`, `colourImageOf`, `negativeImageOf`, the
+negative of a signed image the complement of its fractions), and a sequence's mirrors and turns are `orientedImageOf`.
+A still view's turn (`orientViewImage`) and a sequence's take their frames through one rule, `keepTurnedFrameCards`: the
+observing context and the solution, turned by the engine's `orientWcsSolution` with its solver's card. A right-angle
+turn or a mirror sends whole pixels to whole pixels, so the solution follows it exactly and its distortion with it,
+which a rotation by a free angle does not carry. Every failure reaches the user in a message titled as the action and in
+the log; only a stop the user asked for is quiet. `Test_ProcessesChannels` holds the table to the registry, the behavior
 records through the action as the menu runs it, and each action's dimensions over a still image and a sequence.
 
 ### Photometric and spectrophotometric colour calibration (`processes/PhotometricCalibrationSupport.h`, `processes/SpectrophotometricColorCalibration/`)
@@ -1345,7 +1474,12 @@ records through the action as the menu runs it, and each action's dimensions ove
 The photometric window is one edit of the view (`editImage`) whose worker reads the solution from the image's cards,
 the installed Gaia catalog's stars inside the field with their BP-RP colours (`GaiaCatalogSource::regionWithColors`)
 and calls `calibratePhotometricColor` with the product's star finder and request (`photometricStarDetection`,
-`photometricCalibrationRequest`). The spectrophotometric window is a typed process whose body reads the field's
+`photometricCalibrationRequest`). Its white is a star of the Sun's colour (`kPhotometricWhiteColorIndex`): the colour
+model states every star's red and blue against that star, because a BP-RP of zero is Vega's colour rather than white,
+and a calibration that took it for white would leave the stars like the Sun orange. A star the catalog gives no colour
+for is left out of the fit, since a guess at its colour would pull the balance towards the guess, and the window that
+clips the stars' proposals is a share of their median, so a channel's own sensitivity does not decide which stars
+count. The spectrophotometric window is a typed process whose body reads the field's
 catalog chunks (`SpectrophotometricColorCalibration/SpccCatalogSource.h`), the response repository's profile and white reference
 (`SpectrophotometricColorCalibration/SpccResponseRepository.h`) and calls `planSpectrophotometricColorCalibration` and
 `calibrateSpectrophotometricColor`, its readiness decided on a worker before Apply is offered; what a run's frames
@@ -1370,26 +1504,40 @@ under one policy for a geometry change - the acquisition record and the meaning 
 and integration cards kept (`derivedFrameCards`: the engine's `withObservationCards` and the frame's own `EXPTIME`,
 `TOTEXP`, `LIVETIME`, `STACKCNT` and `NCOMBINE`) and the codec's other cards dropped, an output decision withdrawn, the
 validity rule kept where every sample was written and stated as the mask written where one was not, as the view's own
-turns follow - and the solution the cards state moved with the pixels of a crop, a resize or an integer resample
-(`movedSolution`, the engine's `cropWcsSolution` and `resizeWcsSolution`) with the solver's card, and dropped by a
-rotation or a filter-array resample; a step that rescales the frame divides the context's `XPIXSZ` and `YPIXSZ` by
+turns follow - and the solution the cards state moved with the pixels of a crop, a resize, an integer resample, a
+rotation or a filter-array resample (`movedSolution`, the engine's `cropWcsSolution`, `resizeWcsSolution` and
+`rotateWcsSolution`) with the solver's card; a step that rescales the frame divides the context's `XPIXSZ` and `YPIXSZ` by
 its scale along each axis (`withPixelScale`), a resize by its own and either integer resample by its exact factor;
-the dialogs' eight interpolations, Auto saying
-what it chooses and the step naming what ran; a resize that repeats the edge sample under the dark-ringing guard and
+the resize dialog's eight interpolations and the rotate dialog's five (`fillRotationInterpolationChoices`: a rotation
+samples at a point, so the pixel area relation and the bit-exact rules, which it would run as Bilinear and Nearest
+Neighbor, are not offered, and a name of one resolves to what runs), Auto saying what it chooses and the step naming
+what ran; a resize that repeats the edge sample under the dark-ringing guard and
 keeps the source's pixel aspect, a rotation clockwise about the image's centre on a black border, a normalized
 floating result held to the unit interval; and the runs, `runInPlace` (an `editImage` edit, or every frame of a
 sequence - demosaiced by the method the sequence states, whatever is selected - written into a new sequence the view
 shows as one history step) and `runToNewViews` (views of what a still image or every frame becomes, one sequence per
 output, each published whole), every failure said under the process's title, an edit the history refuses said once by
-the history, and a stop the person asked for quiet. A filter-array resample drops the solution because its planes'
-samples sit at different places within each block, which one solution cannot describe, and a resize keeps the
+the history, and a stop the person asked for quiet. A rotation turns the solution about the frame's centre, the
+engine's rotation plan and its solution turn agreeing on the centre - the plan's `(w - 1) / 2` between whole-number
+pixel centres is the solution's `w / 2` between whole-number edges - and on the sense, +x toward +y; the engine turns
+no polynomial distortion, so a distorted solution keeps its linear part, as a resize that scales its axes apart does.
+A filter-array resample scales the solution by its factor as an integer resample does: its filters' sites, reduced or
+copied within their own lattice, sit within half a result pixel of where it places them after a reduction and within
+a source pixel after an enlargement, their offsets cancelling over a block - close enough for the coordinates and
+the overlays, where a solution dropped left neither, and a plate solve of the debayered image places a star to a
+fraction of a pixel when that is needed. A resize keeps the
 source's pixel aspect because the engine states unequal axis scales as stretched pixels, which a rotation refuses. The
 observing context stays because a cropped, turned or resized frame is still that frame, whose plate solve and header
 still need its optics, its site and where it pointed, the integration cards because it holds the same light - for a
 stacked master its whole integration and frame count - and a rescaled frame restates its pixel size so that the
 plate scale its optics imply is still its own. A
 crop keeps a mosaic's filters under its samples through its
-phase; a resize, rotation or integer resample of a mosaic reads it as grey only when the person says so.
+phase; a resize, rotation or integer resample of a mosaic reads it as grey only when the person says so. Every size
+field - the resamplers' sizes, the crop's and the rotation's area, a new Pixel Math image's width and height - stops
+at one limit, `kMaximumImageSide` (`processes/ImageSizeLimits.h`), the largest a spin box holds: a lower one once
+cut a readout of a wider image, and the step it records, at 100,000. The engine refuses a size it cannot make. Such a
+field (`processes/ImageSizeSpinBox.h`) asks for the room of six digits, or of the size it shows where that is wider,
+and not of its limit's ten, which three in a row do not have in a narrow column.
 `CfaProcessSupport.h`: `splitMosaicPlanes`, `joinMosaicPlanes`, `extractHydrogenAlpha`, `extractGreen` and
 `extractHydrogenAlphaAndOxygenIII`, each refusing a tabulated arrangement by name, and `debayerImage` over the view's
 demosaic; Debayer offers the methods the engine implements and reads "From metadata" as the filter array the image
@@ -1399,21 +1547,29 @@ every behavior dimension of each.
 
 ### Colour calibration tools (`processes/ColorToolsSupport.h`)
 
-Background neutralization, colour calibration, linear match and SCNR are own-thread windows that turn their dialog,
-the references it names and the view's mask into values on the GUI thread when Apply is pressed (`settings()`,
-`ToolReference`, `viewMaskOf`) and run through `runInPlace`. `ColorToolsSupport.h` holds the rest, every sample a
+Background neutralization and colour calibration are own-thread windows that turn their dialog, the references it
+names and the view's mask into values on the GUI thread when Apply is pressed (`settings()`, `ToolReference`,
+`viewMaskOf`) and run through `runInPlace`. SCNR and linear match are `TypedProcessControl`s that preview their result:
+their parameters are those settings, a body suppresses or matches the run's source, and the framework weighs the result
+by the view's mask and records the step, so the two stay open after an Apply as every previewed process does. The
+linear match names its reference among the images a run reads (`typedImagesRead`), leased before the run is admitted,
+and a run over a view of the target - a preview area, or what an interactive frame runs over - is matched by the
+match of the whole target (`measureLinearMatch` over the target's own lease, `applyLinearMatch` over the view), so the
+preview shows what the Apply writes there; with no reference chosen its parameters are the process's identity and the
+preview shows the target. A failure is said in the framework's words, as for every previewed process. `ColorToolsSupport.h` holds the rest, every sample a
 fraction of full scale in a Float32 working copy, Float64 for Float64 and the 32-bit integers. A reference is the asset
 a view showed, read under a lease of the run's own (`ReferenceRead`), or the image the run changes - for a sequence,
 the frame its view shows - and is measured once per run (`MeasuredOnce`). The measurements are the engine's
 compositions over the dialog's limits as a closed interval, judged with the image's own validity: the neutralization
 each channel's exact median and the shared pedestal (`measureNeutralization`), the colour calibration each channel's
-white mean above its background's median of every sample, normalized to the strongest channel, or a manual white about
-the background (`measureColorCalibration` - the background limits decide only the background mask), the linear match
+white mean above its background's median, each within its own limits as the dialog states them, normalized to the
+strongest channel, or a manual white about the background (`measureColorCalibration`), the linear match
 the normalization domain's scaling match, paired over the shared positions when the images are one size and each on
 its own when not (`measureLinearMatch`); a measurement that keeps nothing is refused by name. The applies are
 `applyColorCalibration` held to the unit interval (`applyChannelGains`), `reduceImageChromaticNoise` (`suppressGreen`)
-and `applyGlobalNormalization` unclamped (`matchLinearly`), brought back to the image's representation and weighed by
-the view's mask (`weighByViewMask`) for every tool but the linear match; a result keeps its source's metadata with a
+and `applyGlobalNormalization` unclamped (`matchLinearly`, `applyLinearMatch`), brought back to the image's
+representation and weighed by the view's mask - by `weighByViewMask` for the two windows, by the framework's blend for
+the two previewed tools; a result keeps its source's metadata with a
 lineage entry, and SCNR's is recorded nonlinear under `scnr`. The neutralization, the colour calibration and the linear
 match keep the image's meaning and state no colour calibration, because the spectrophotometric readiness refuses an
 image that states one; the colour calibration's background is the median of the reference the person chose as sky,
@@ -1425,10 +1581,22 @@ samples - and every behavior dimension of each.
 
 ### PixelMath (`processes/PixelMathProcessSupport.h`, `processes/PixelMathProcess.h`)
 
-The window reads its dialog as a `PixelMathSettings`, the images every view holds, the active view's and the target's
-mask as a `PixelMathImageSet` and draws the run's random seed, all on the GUI thread when Apply is pressed, and runs
-`runPixelMath` through `runInPlace` (one history step named `Pixel Math`, as `historyStepName` reads) or
-`runToNewViews` (a new image or sequence under the dialog's name). `runPixelMath` parses every distinct expression
+The window is a `TypedProcessControl<PixelMathParams>` on a preview page. It reads its dialog as a
+`PixelMathSettings` and the images every view holds, the active view's and the target's mask as a `PixelMathImageSet`
+on the GUI thread when a preview or an Apply is issued, with the seed the window holds: drawn when first asked for and
+again once an Apply ends, so a preview and the Apply after it draw the same numbers. A result that replaces the target
+runs through the framework - previewed, blended through the view's mask, one history step named `Pixel Math` that
+names each expression the result uses, the symbols and the rescale - and a new image through `runToNewViews` under the
+dialog's name (`runOwnApply`), with no preview: its size and channels are the dialog's, which no view of the target
+shows and no mask weighs. A preview area is cut (`cropProcessRegion`) from the whole image's result, evaluated once on
+a worker and kept (`PixelMathKeptResult`) under a key of the expressions, the symbols, the rescale, the seed and the
+revision of the target and of every image read. The language reads whole-image statistics, the image's size, absolute
+positions, region tests, `pixel()` at any position, a random stream per sample and a rescale over the whole result, so
+an expression evaluated over an area alone would differ from the Apply; the whole image costs a fused chain 0.11 s and
+the evaluator 0.3 s at 7246 x 5429 x 3 on 16 threads, and moving the area costs a crop. The GUI thread parses the
+expressions as they change (`pixelMathRefusal`) and says one that does not read, or a `$M` with no mask, in the page;
+the preview is then the target (`isTypedIdentity`). The mask is blended after the expression as every previewed
+process's is, so an expression that blends by `$M` itself is blended twice. `runPixelMath` parses every distinct expression
 before reading an image, binds only the images an expression names - each resampled to the output's size with
 Lanczos-4 and read as fractions of full scale
 (`readAsFractions`) in one working representation, Float64 when anything read holds Float64 or a 32-bit integer; `$T`
@@ -1443,8 +1611,11 @@ clamp would destroy every image whose samples are not fractions of full scale. A
 description and record and is stated nonlinear under `pixelmath`; a new image keeps the acquisition record, its
 solution only at the target's size. Each frame of a sequence draws from `pixelMathFrameSeed`; the lineage names the
 engine operation, each expression's path and the seed: each Apply draws a new seed so that pressing it again draws
-other numbers, and the recorded seed reproduces a run at any number of threads. The version-1 `.anpm` file is read and
-written through Qt's XML streams. `Test_ProcessesPixelMath` holds the window to its behavior records, the fused path of
+other numbers, and the recorded seed reproduces a run at any number of threads. The window offers no option a run does
+not read: a run gives the same image on any number of threads, the evaluator computes in double precision and every
+expression is compiled once, so the version-1 `.anpm` file is written without the `single_threaded`,
+`process_64_bits` and `optimize` an earlier window stored, and a file that carries them opens and leaves them unread.
+The file is read and written through Qt's XML streams. `Test_ProcessesPixelMath` holds the window to its behavior records, the fused path of
 a chain and every behavior dimension.
 
 ### The star profiler (`processes/StarProfilerWindow.h`, `processes/StarProfilerSupport.h`)
@@ -1482,9 +1653,9 @@ their positions, so an ordering moves no figure. A save summarizes on its own wo
 stars (`summarizedDocument`), whether or not the summary shown has landed. A solved image's detection states the
 solution's mean plate scale, so the widths are measured on the sky too.
 
-### External tools (`processes/ExternalToolSupport.h`, `processes/StarnetProcess.h`, `processes/StarnetStarMaskProcess.h`, `processes/DeepSNRProcess.h`)
+### External tools (`processes/ExternalToolSupport.h`, `processes/StarnetProcess.h`, `processes/DeepSNRProcess.h`)
 
-StarNet, StarNet's star mask and DeepSNR are own-thread windows that turn their dialog into a `Settings` value and an
+StarNet and DeepSNR are own-thread windows that turn their dialog into a `Settings` value and an
 `ExternalToolRequest` on the GUI thread when OK is pressed (`settings()`, `toolRequest()`) and run through
 `runToNewViews` - one view per answer beside the target - or `runInPlace`, an edit the history records; a still image's
 run shows a progress window whose Cancel stops the run, and `GeometryRunOutcome::views` names the views a run opened.
@@ -1496,7 +1667,10 @@ its own directory with the arguments the request spells (`an::ui::starnet::build
 from ten to ninety percent through `ExecutionContext::reportProgress`, kills it when the operation is stopped, reads
 each answer through `decodeImage` and `importViewFrame`, holds it to the source's shape, and brings it back: the image
 and the star layer through `restoreExternalToolAnswer` in the source's representation, the mask narrowed as the
-program's own answer. A StarNet output is `derivedImageMetadata` under `starnet-starless`, `starnet-star-mask` or
+program's own answer, shaped when asked (`shapeStarMask`: its lightness, selected between two limits). StarNet makes
+the star mask itself, asked for beside the starless image or alone, so the one run of the network gives every output
+a person wants; the mask is not brought back through the pre-stretch's inverse, which would raise its black to the
+shadow point. A StarNet output is `derivedImageMetadata` under `starnet-starless`, `starnet-star-mask` or
 `starnet-stars`; DeepSNR's result keeps the image's metadata with every sample valid; every answer's lineage names the
 program, its version and its arguments. A sequence is run frame by frame; a mosaic, an image of two or four channels
 and one below DeepSNR's `minimumImageSize()` are refused by name - a mosaic because a tool's network would read its
@@ -1525,7 +1699,8 @@ checks them by name and calibrates each light with `calibrateImage` in its own a
 sixteen-bit codes and dark optimization for a grey light only; `stackStandaloneGroup` states the engine's
 `StackRequest` through the integration's choice maps (`standaloneStackRequest`) and runs `executeStack` over files
 decoded as it asks, carrying the stack's validity mask into the asset it writes, its weightings the engine's sources of
-each name; `core/RegistrationRun.h` is the engine's detector, matcher (`alignStarFields`, `fitRegistrationTransform`, phase
+each name and, where they mean the same thing, Image Integration's names - None, Weighted FWHM, Noise and Number of
+stars; `core/RegistrationRun.h` is the engine's detector, matcher (`alignStarFields`, `fitRegistrationTransform`, phase
 correlation), chromatic-aberration correction in memory and warp onto `planAlignmentCanvas`. Stacking reads every
 frame under `ValidityRule::ZeroIsNoData`, so the zero border an alignment leaves where a frame does not reach is
 neither combined nor judged by a rejection. The tools call the engine rather than run the integration's stages, which
@@ -1534,7 +1709,14 @@ are the file stretched through `autostretchFrame` and written in eight bits, eac
 it was written through: the preview plays them only in the autostretch display with those settings, presented as
 they are, and the original files in any other display, so its mode selector names what it shows; without
 proxies, every display plays the files themselves. Each file's statistics and histogram are measured once, from the file, by the
-optimization or one file at a time as frames are shown, and kept while it is listed. Every window
+optimization or one file at a time as frames are shown, and kept while it is listed. The analyzer measures frames as
+a registration does - `readRegistrationFrame` and `detectRegistrationStars` at a registration's default settings,
+one admitted operation per frame, the detection's `StarFieldFigures` - so its figures are the ones a registration
+records of the frame; a frame without stars, a planet's or a daytime picture, is a frame measured, its star figures
+absent and its sky's given, because the analyzer serves any list of still images. Its custom columns order the list
+by the window's figures (`WorkflowFileListOptions::customSortValue`), a file without one last; Send To hands the
+selection to the three tools that keep a file list (`ProcessLauncher::sendFilesTo`), not to Image Integration,
+whose import classifies frames in a dialog of its own. Every window
 reads its settings on the GUI thread, runs on the thread pool and closes without waiting. `Test_ProcessesWorkflowTools`
 holds the four windows and the shared records over frames it writes, the companions stood in.
 
@@ -1554,7 +1736,9 @@ the page writes what the window writes, sample for sample, with no progress wind
 ### The library and its suites
 
 `AfterNightProcesses` (registry class `engine`) compiles every unit of `src/AfterNightProcesses/` - the launcher's
-entry points among them - and links the Controls library, the consumer runtime and the engine. Every Processes suite - the
+entry points among them - and links the Controls library, the consumer runtime and the engine. An Image Integration
+run keeps its stages and frames in the workflow's manifest (`workflow/WorkflowManifest.h`); the library holds no
+second manifest of a run. Every Processes suite - the
 `Test_Processes<Family>` lists, `Test_ImageIntegration` and `Test_ProcessFramework` - compiles its own cases and links
 the library, so a class or free function a case calls carries `AFTERNIGHTPROCESSES_API`, and no list compiles a
 production unit or a stand-in for one: each test runs the library the application links. Only what a caller uses is
@@ -1575,7 +1759,9 @@ LightsStacking, LightsDrizzle), `persistence/` (SQLite project state, autosave, 
 (the report model and the document written from it), and `tabs/`, `widgets/`, `controls/` and `dialogs/` for the
 UI. `lite/` and
 `ImageIntegrationLiteProcess.*` are the simplified front end only: shared behaviour belongs in the full model and
-workflow and is reused by Lite. How artifacts are written and reused is `AGENTS.md` ("Artifact writing and incremental
+workflow and is reused by Lite. The rejection a frame count recommends is one function, `recommendedRejection`
+(`model/RejectionRecommendation.h`), with the engine's percentile and GESDT defaults: the stacking settings dialog
+recommends it, adding its reasons and an alternative, and Lite resolves Auto to it, so the two never disagree. How artifacts are written and reused is `AGENTS.md` ("Artifact writing and incremental
 reuse") and `docs/dev/IMAGE_INTEGRATION_ARTIFACT_VALIDATION.md`.
 
 ### The model and its frame import (`model/`, `core/FileImport.h`, `core/FrameDetection.h`)
@@ -2089,7 +2275,7 @@ thread asks first whether the service still serves (`serving`): once the backgro
 accepted, and again as the window goes - a discovery's result registers nothing, a contributed list is not registered
 again and a workflow's sequence is not opened.
 
-The actions belong to the core too (`actions/`). `ActionCatalogue` makes the application's 180 actions once, from one
+The actions belong to the core too (`actions/`). `ActionCatalogue` makes the application's 176 actions once, from one
 table (`ActionSpec`: the text, the icon's key, the shortcut and its context, whether it can be checked, its group - the
 menu of the menu bar it belongs to), each under the object name AfterNight 1.1's window gave it, which
 `actions/ActionIds.h` spells as a constant; a unit of Controls is handed them as an `an::ui::ActionLookup`
@@ -2670,9 +2856,13 @@ chosen, whose acts stand under its preview once the full page's side margins hav
 down there and never sideways. The Star Profiler's summary halves its columns where a figure would be cut short
 (`AnReadoutGrid::setFolds`). At 1920 x 1080 and
 1536 x 864 nothing scrolls but a task's body - Home may scroll down at 1536 x 864, at the maintainer's word - and a
-full page fits the centre: Image Integration Lite and Image List Analyzer read across two columns on their pages
-(Lite's dataset over its frames beside its setup over its settings; the Analyzer's images beside the image chosen),
-and are the one column they were in a window of their own.
+full page fits the centre: Image Integration Lite reads across two columns on its page, its dataset over its frames
+beside its setup over its settings, and is the one column it was in a window of its own. Image List Analyzer shows the
+image chosen over its list, as its window does: the list never scrolls sideways, and its fifteen columns, the six that
+Measure Frames fills among them, need the page's whole width - beside the preview the last five lay past its edge and
+the file's name had three letters. Its columns share that width (`TableWidget::fitColumnsToWidth`): each has what its
+contents need, the file's name what they leave, and where that is too little to tell one name from another, as at
+1280 px, the date gives the name its own, cut at its end.
 
 The window composes Controls' coordinators - the file manager, the image operations, the mask overlay, the dialogs, the
 theme manager, the lifecycle coordinator that asks before it closes and keeps the window's place - each handed what it

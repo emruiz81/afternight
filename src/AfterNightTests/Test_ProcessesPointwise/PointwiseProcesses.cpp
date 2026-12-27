@@ -302,6 +302,10 @@ void configureExposure(ImageRTPreviewControl& window, std::string_view mode)
     {
         setDouble(window, "exposureValue", 0.0);
     }
+    else if (mode == "exposure-1")
+    {
+        setDouble(window, "exposureValue", 1.0);
+    }
     else if (mode == "exposure-1.5")
     {
         setDouble(window, "exposureValue", 1.5);
@@ -509,7 +513,7 @@ std::vector<PointwiseProcess> makeProcesses()
     processes.push_back(describe<ExposureCorrectionProcess, ExposureCorrectionParams>(
         "Exposure", "actionExposure", "tone_brightness.actionExposure", "ExposureCorrectionProcess",
         "exposure-correction", "exposure-correction", false, true, "exposure-1.5",
-        "Adjust exposure to 1.5 in channel: RGB", configureExposure));
+        "Exposure +1.50 EV (x2.83) in channel: RGB", configureExposure));
     processes.back().processName = "Exposure Correction";
     processes.push_back(describe<ArcSinhStretchProcess, ArcSinhStretchParams>(
         "ArcSinh", "actionArcSinh_Stretch", "tone_brightness.actionArcSinh_Stretch", "ArcSinhStretchProcess",
@@ -519,13 +523,13 @@ std::vector<PointwiseProcess> makeProcesses()
     processes.back().stepName = "ArcSinh Stretch";
     processes.push_back(describe<ColorizeProcess, ColorizeParams>(
         "Colorize", "actionColorize", "color.actionColorize", "ColorizeProcess", "colorize", "colorize", false, false,
-        "hue-200-saturation-0.6-hsi", "Colorize hue to 200 and saturation to 0.6", configureColorize));
+        "hue-200-saturation-0.6-hsi", "Colorize hue to 200 and saturation to 0.6 in HSI", configureColorize));
     processes.back().processName = "Colorize";
     processes.back().applyAtDefaults = true;
     processes.push_back(describe<ColorSaturationProcess, ColorSaturationParams>(
         "Saturation", "actionColor_Saturation", "color.actionColor_Saturation", "ColorSaturationProcess",
         "color-saturation", "saturation-enhancement", true, false, "amount-0.5",
-        "Double coeff 0.5, background factor 1, hue min 0, hue max 360", configureSaturation));
+        "Amount 0.5, background factor 1, hue min 0, hue max 360", configureSaturation));
     processes.back().processName = "Color Saturation";
     processes.back().applyAtDefaults = true;
     processes.push_back(describe<AdjustHSLProcess, AdjustHSLParams>(

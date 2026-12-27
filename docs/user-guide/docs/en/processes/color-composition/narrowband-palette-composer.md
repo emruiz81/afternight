@@ -457,4 +457,9 @@ The background turns a color after you change an intensity
   and the one-shot-color estimates are derived from the narrowband palette process of
   [Seti Astro Suite Pro](https://github.com/setiastro/setiastrosuitepro), by Franklin Marek, under GPL-3.0, and this
   process is distributed under that licence. No Python, PyQt or Seti Astro Suite Pro asset is included.
-- The licence page of **About > About AfterNight** carries the same credit.
+- The stretch of **Input autostretch** - each channel's median and median absolute deviation, a deviation of zero
+  taken as 0.001, and the shadows and midtones they give - is derived from the automatic stretch of
+  [Siril](https://gitlab.com/free-astro/siril/-/blob/72503e4be1b1cc355272fc61da2f1cb603d0c47d/src/filters/mtf.c), by
+  Francois Meyer and team free-astro, Copyright (C) 2005-2011 Francois Meyer and Copyright (C) 2012-2024 team
+  free-astro, under the GNU General Public License, version 3 or later, and is distributed under that licence.
+- The licence page of **About > About AfterNight** carries the same credits.

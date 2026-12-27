@@ -324,17 +324,28 @@ struct ComposedGaussian
 /// What a blur over tight planar Float32 samples runs: from a source into a destination of one layout.
 using PlaneBlur = std::function<an::Status(const float* source, float* destination, const an::ImageLayout& layout)>;
 
-/// Runs a blur under the repeated edge over the planes padded with their own edge samples as far beyond every edge as
-/// the blur reaches, and keeps the planes' own samples of its answer.
+/// Where a padding position falls in a run of `count` samples mirrored with its edge sample, as many times as the
+/// padding needs: ... c b a | a b c ... c b a | a b c ...
+[[nodiscard]] std::uint64_t mirroredIndex(std::int64_t position, std::uint64_t count) noexcept
+{
+    const auto period = static_cast<std::int64_t>(2u * count);
+    const std::int64_t folded = ((position % period) + period) % period;
+    return static_cast<std::uint64_t>(folded < static_cast<std::int64_t>(count) ? folded : period - 1 - folded);
+}
+
+/// Runs a blur over the planes padded as far beyond every edge as the blur reaches - with their edge samples repeated,
+/// or mirrored with the edge sample as a border of `KernelBorderMode::Reflect` reads them - and keeps the planes' own
+/// samples of its answer.
 ///
 /// A blur of several passes that each repeat the edge of what the pass before wrote - narrow exact kernels composed, or
 /// the real-time preview's three boxes - is not one blur over the edge repeated: beside a bright sample on the edge, a
 /// later pass repeats what an earlier one already spread. Over a padding as wide as every pass reaches together, each
-/// pass reads near the planes what one blur over the repeated edge reads there, and none reads past the padding, so the
-/// planes' own samples come back as that blur answers them, whatever border the blur states at the padding's edge.
+/// pass reads near the planes what one blur over the padded edge reads there, and none reads past the padding, so the
+/// planes' own samples come back as that blur answers them, whatever border the blur states at the padding's edge -
+/// which lets one kernel wider than any the mirrored border plans run where the engine's compiled rows run it.
 [[nodiscard]] an::Status blurOverPaddedEdge(const an::EngineContext& engine, const an::ExecutionContext& execution,
                                             const float* source, float* destination, const an::ImageLayout& layout,
-                                            std::uint32_t reach, const PlaneBlur& blur)
+                                            std::uint32_t reach, const PlaneBlur& blur, bool mirrored = false)
 {
     const std::uint64_t width = layout.extent().width();
     const std::uint64_t height = layout.extent().height();
@@ -377,7 +388,8 @@ using PlaneBlur = std::function<an::Status(const float* source, float* destinati
     const std::uint64_t paddedPlane = paddedWidth * paddedHeight;
     const std::uint64_t corner = std::uint64_t{reach} * paddedWidth + reach;
     an::ConversionCounters counters;
-    // The planes' own samples go in by the engine's copy; the padding repeats the edge samples beside them.
+    // The planes' own samples go in by the engine's copy; the padding repeats or mirrors the samples beside them, the
+    // rows first and then the rows above and below, whole.
     if (an::Status copied =
             an::convertImageSamples(execution, an::SampleType::Float32, source, layout, an::SampleType::Float32,
                                     wide->data() + corner, *inside, an::ConversionPolicy{}, counters);
@@ -385,20 +397,35 @@ using PlaneBlur = std::function<an::Status(const float* source, float* destinati
     {
         return copied;
     }
+    const auto margin = static_cast<std::int64_t>(reach);
     for (std::uint32_t plane = 0u; plane < planes; ++plane)
     {
         float* const first = wide->data() + std::uint64_t{plane} * paddedPlane;
         for (std::uint64_t y = 0u; y < height; ++y)
         {
             float* const row = first + (y + reach) * paddedWidth;
-            std::fill_n(row, reach, row[reach]);
-            std::fill_n(row + reach + width, reach, row[reach + width - 1u]);
+            if (!mirrored)
+            {
+                std::fill_n(row, reach, row[reach]);
+                std::fill_n(row + reach + width, reach, row[reach + width - 1u]);
+                continue;
+            }
+            for (std::int64_t x = 0; x < margin; ++x)
+            {
+                row[x] = row[reach + mirroredIndex(x - margin, width)];
+                row[reach + width + static_cast<std::uint64_t>(x)] =
+                    row[reach + mirroredIndex(static_cast<std::int64_t>(width) + x, width)];
+            }
         }
-        for (std::uint64_t y = 0u; y < reach; ++y)
+        for (std::int64_t y = 0; y < margin; ++y)
         {
-            std::copy_n(first + std::uint64_t{reach} * paddedWidth, paddedWidth, first + y * paddedWidth);
-            std::copy_n(first + (std::uint64_t{reach} + height - 1u) * paddedWidth, paddedWidth,
-                        first + (std::uint64_t{reach} + height + y) * paddedWidth);
+            const std::uint64_t above = mirrored ? mirroredIndex(y - margin, height) : 0u;
+            const std::uint64_t below =
+                mirrored ? mirroredIndex(static_cast<std::int64_t>(height) + y, height) : height - 1u;
+            std::copy_n(first + (std::uint64_t{reach} + above) * paddedWidth, paddedWidth,
+                        first + static_cast<std::uint64_t>(y) * paddedWidth);
+            std::copy_n(first + (std::uint64_t{reach} + below) * paddedWidth, paddedWidth,
+                        first + (std::uint64_t{reach} + height + static_cast<std::uint64_t>(y)) * paddedWidth);
         }
     }
     if (an::Status ran = blur(wide->data(), blurred->data(), *padded); ran.failed())
@@ -409,14 +436,16 @@ using PlaneBlur = std::function<an::Status(const float* source, float* destinati
                                    an::SampleType::Float32, destination, layout, an::ConversionPolicy{}, counters);
 }
 
-/// Blurs tight planar Float32 samples with the exact Gaussian at any sigma. Under the repeated edge, a sigma that takes
-/// more than one pass over the planes - narrow kernels composed where no wide one fits - runs over the planes padded
-/// with their edge samples by the radius of one kernel of the whole sigma, where one wide kernel fits.
+/// Blurs tight planar Float32 samples with the exact Gaussian at any sigma. Under the repeated edge, or the mirror that
+/// keeps the edge sample, a sigma that takes more than one pass over the planes - narrow kernels composed where no wide
+/// one fits - runs over the planes padded the same way by the radius of one kernel of the whole sigma, where one wide
+/// kernel fits: under the repeated edge, a border the compiled rows run, and under the mirror, the mirror that leaves
+/// the edge sample out, which they run too and which reads nothing past the padding.
 [[nodiscard]] an::Status blurAnySigma(const an::EngineContext& engine, const an::ExecutionContext& execution,
                                       const float* source, float* destination, const an::ImageLayout& layout,
                                       double sigma, an::KernelBorderMode border)
 {
-    if (border == an::KernelBorderMode::Clamp)
+    if (border == an::KernelBorderMode::Clamp || border == an::KernelBorderMode::Reflect)
     {
         const an::Result<ComposedGaussian> composed =
             planExactGaussian(sigma, border, layout.extent().width(), layout.extent().height());
@@ -424,10 +453,14 @@ using PlaneBlur = std::function<an::Status(const float* source, float* destinati
             an::planGaussianBlur(an::GaussianRequest{.sigmaX = sigma, .sigmaY = sigma, .borders = {.border = border}});
         if (composed.hasValue() && composed->passes > 1u && whole.hasValue())
         {
-            return blurOverPaddedEdge(engine, execution, source, destination, layout, radiusOf(*whole),
-                                      [&](const float* from, float* to, const an::ImageLayout& over) {
-                                          return blurInPasses(engine, execution, from, to, over, sigma, border);
-                                      });
+            const bool mirrored = border == an::KernelBorderMode::Reflect;
+            const an::KernelBorderMode padded = mirrored ? an::KernelBorderMode::ReflectExcludingEdge : border;
+            return blurOverPaddedEdge(
+                engine, execution, source, destination, layout, radiusOf(*whole),
+                [&](const float* from, float* to, const an::ImageLayout& over) {
+                    return blurInPasses(engine, execution, from, to, over, sigma, padded);
+                },
+                mirrored);
         }
     }
     return blurInPasses(engine, execution, source, destination, layout, sigma, border);

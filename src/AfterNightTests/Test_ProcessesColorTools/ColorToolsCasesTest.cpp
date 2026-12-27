@@ -16,6 +16,11 @@
 #include "processes/LinearMatchProcess.h"
 #include "processes/SCNRProcess.h"
 
+#include "controls/ImageRTPreviewControl.h"
+#include "controls/ProcessPreviewLayout.h"
+#include "widgets/ImageViewWidget.h"
+
+#include <QCheckBox>
 #include <QPushButton>
 #include <QSlider>
 
@@ -247,6 +252,66 @@ TEST_F(ColorToolsCase, ASignedReferencesMaskRunsFromTheBottomOfItsRange)
     dropView(context(), target);
 }
 
+// The background limits bound the samples the background's median is taken from, as the white limits bound the
+// white's mean: over a scene whose samples run from about 0.1 to 0.9, the median of those at or below 0.5 is another
+// level, and gives other gains, than the median of them all.
+TEST_F(ColorToolsCase, TheBackgroundLimitsBoundTheSamplesTheBackgroundIsTakenFrom)
+{
+    const ColorTool& calibration = tool("ColorCalibration");
+    const std::optional<fixtures::FixtureSamples> scene = sceneSamples("scene-rgb-float32");
+    ASSERT_TRUE(scene.has_value());
+    std::vector<std::string> digests;
+    for (const double upper : {1.0, 0.5})
+    {
+        SCOPED_TRACE(upper);
+        ViewHandle target = view("scene-rgb-float32", "target");
+        WindowHandle window = calibration.open(target.get());
+        setDouble(*window, "backgroundUpperLimitValue", upper);
+        ASSERT_TRUE(applyAndSettle(context(), *window, calibration));
+        const std::optional<fixtures::FixtureSamples> made = documentSamples(target->document());
+        ASSERT_TRUE(made.has_value()) << context().errorTexts.join(QStringLiteral("; ")).toStdString();
+        digests.push_back(made->digest());
+        // The stated composition: each channel's background the median of its samples within 0 and the upper limit,
+        // its white the mean of those within 0 and 0.9.
+        std::array<double, 3u> background{};
+        std::array<double, 3u> above{};
+        for (std::uint32_t c = 0u; c < 3u; ++c)
+        {
+            background[c] = medianOf(channelFractions(
+                *scene, c, [upper](std::uint32_t, std::uint32_t, double v) { return v >= 0.0 && v <= upper; }));
+            const std::vector<double> white = channelFractions(
+                *scene, c, [](std::uint32_t, std::uint32_t, double v) { return v >= 0.0 && v <= 0.9; });
+            double sum = 0.0;
+            for (const double v : white)
+            {
+                sum += v;
+            }
+            above[c] = std::fabs(sum / static_cast<double>(white.size()) - background[c]);
+        }
+        const std::size_t strongest =
+            above[0] > above[1] ? (above[0] > above[2] ? 0u : 2u) : (above[1] > above[2] ? 1u : 2u);
+        double largest = 0.0;
+        for (std::uint32_t c = 0u; c < 3u; ++c)
+        {
+            const double gain = above[strongest] / above[c];
+            for (std::uint32_t y = 0u; y < scene->height(); ++y)
+            {
+                for (std::uint32_t x = 0u; x < scene->width(); ++x)
+                {
+                    const double expected =
+                        std::clamp(fractionOf(*scene, x, y, c) * gain + background[c] * (1.0 - gain), 0.0, 1.0);
+                    largest = (std::max)(largest, std::fabs(fractionOf(*made, x, y, c) - expected));
+                }
+            }
+        }
+        EXPECT_LE(largest, 2.0e-6);
+        window.reset();
+        dropView(context(), target);
+    }
+    ASSERT_EQ(digests.size(), 2u);
+    EXPECT_NE(digests[0], digests[1]) << "the background limit changed nothing";
+}
+
 // error: a white reference whose channels sit on their background - a flat image - has no gain to balance, so the run
 // is refused by name, changes nothing and opens none of the masks it was asked for.
 TEST_F(ColorToolsCase, AWhiteThatSitsOnItsBackgroundIsRefused)
@@ -258,6 +323,8 @@ TEST_F(ColorToolsCase, AWhiteThatSitsOnItsBackgroundIsRefused)
                    [](std::uint32_t, std::uint32_t, std::uint32_t c) { return 0.2f + 0.1f * static_cast<float>(c); }),
                "flat");
     WindowHandle window = calibration.open(target.get());
+    // The background of every sample, which the limits 0 to 1 keep, so the run reaches the white.
+    setDouble(*window, "backgroundUpperLimitValue", 1.0);
     setChecked(*window, "outputBackgroundReferenceMask", true);
     const std::size_t before = context().madeViews.size();
     const an::ui::DocumentRevision revision = target->document().revision();
@@ -309,6 +376,7 @@ TEST_F(ColorToolsCase, ACalibrationMeasuresTheReferencesTheDialogNames)
     {
         WindowHandle window = calibration.open(target.get());
         EXPECT_GT(widgetOf<QDoubleSpinBox>(*window, "mwbRedValue")->minimum(), 0.0);
+        setDouble(*window, "backgroundUpperLimitValue", 1.0);
         ASSERT_TRUE(applyAndSettle(context(), *window, calibration));
         ownResult = documentSamples(target->document());
         ASSERT_TRUE(target->viewHistory()->undo());
@@ -316,6 +384,8 @@ TEST_F(ColorToolsCase, ACalibrationMeasuresTheReferencesTheDialogNames)
     }
     WindowHandle window = calibration.open(target.get());
     calibration.chooseReference(*window, QStringLiteral("other"));
+    // The background is the median of every sample of the rectangle, which the limits 0 to 1 keep.
+    setDouble(*window, "backgroundUpperLimitValue", 1.0);
     clickGroup(*window, "backgroundRoiGroupBox", true);
     setInt(*window, "backgroundRoiLeftValue", 1);
     setInt(*window, "backgroundRoiTopValue", 1);
@@ -380,8 +450,8 @@ TEST_F(ColorToolsCase, TheHistoryStepsDescribeWhatRan)
     EXPECT_EQ(ColorCalibrationProcess::stepDescription(calibration, "", QRect(), "target", QRect(1, 2, 3, 4)),
               "Using manual white balance values R:0.900000, G:1.000000, B:0.800000 - Background reference image "
               "'target' (ROI X:1, Y:2, W:3, H:4) (MIN:0.000000, MAX:0.100000)");
-    EXPECT_EQ(BackgroundNeutralizationProcess::stepDescription("target", QRect(0, 0, 12, 8)),
-              "Reference image 'target' (ROI X:0, Y:0, W:12, H:8)");
+    EXPECT_EQ(BackgroundNeutralizationProcess::stepDescription("target", QRect(0, 0, 12, 8), {0.0, 0.1}),
+              "Reference image 'target' (ROI X:0, Y:0, W:12, H:8) (MIN:0.000000, MAX:0.100000)");
     EXPECT_EQ(
         LinearMatchProcess::stepDescription(LinearMatchProcess::Settings{.referenceName = QStringLiteral("reference"),
                                                                          .range = {.lowest = 0.0, .highest = 0.92}},
@@ -389,7 +459,13 @@ TEST_F(ColorToolsCase, TheHistoryStepsDescribeWhatRan)
         "Target image 'target', Reference image 'reference', Reject Low: 0, Reject High: 0.92");
     SCNRProcess::Settings scnr;
     scnr.protection = QStringLiteral("Average Neutral");
-    EXPECT_EQ(SCNRProcess::stepDescription(scnr), "Protection Method Average Neutral preserve lightness true");
+    EXPECT_EQ(SCNRProcess::stepDescription(scnr), "Protection Method Average Neutral, preserve lightness true");
+    // A mask method mixes green back in by the amount, which its step names.
+    scnr.protection = QStringLiteral("Maximum Mask");
+    scnr.suppression.method = an::ChromaticNoiseMethod::MaximumMask;
+    scnr.suppression.amount = 0.8;
+    EXPECT_EQ(SCNRProcess::stepDescription(scnr),
+              "Protection Method Maximum Mask, amount 0.8, preserve lightness true");
 }
 
 // error: a neutralization whose limits keep no sample of a channel is refused, naming the channel, before anything is
@@ -608,6 +684,100 @@ TEST_F(ColorToolsCase, ALinearMatchWhoseLimitsKeepNothingIsRefused)
 
 // SCNR offers the amount only to the two mask methods, which mix green back by it, and its window stays open for
 // another run, each a history step.
+// preview-region: SCNR and Linear Match preview their result, and a preview area shows over the area what the Apply
+// writes there - the linear match measured over the whole image and its reference, never over the area - and the image
+// as it was around it.
+TEST_F(ColorToolsCase, APreviewAreaShowsTheApplyOfThatAreaOverTheImage)
+{
+    // Larger than the area a preview starts with on both axes, so the area is part of the image.
+    constexpr std::uint32_t kWidth = an::ui::kProcessDefaultPreviewAreaEdge + 120;
+    constexpr std::uint32_t kHeight = an::ui::kProcessDefaultPreviewAreaEdge + 40;
+    const auto scene = [](std::uint32_t x, std::uint32_t y, std::uint32_t c) {
+        return 0.05f + 0.3f * static_cast<float>(x) / kWidth + 0.2f * static_cast<float>(y) / kHeight +
+               (c == 1u ? 0.15f : 0.02f * static_cast<float>(c)) + 0.01f * static_cast<float>((x * 7u + y * 3u) % 11u);
+    };
+    const auto brighter = [&scene](std::uint32_t x, std::uint32_t y, std::uint32_t c) {
+        return 0.04f + 1.3f * scene(x, y, c);
+    };
+    for (const std::string_view name : {std::string_view("Scnr"), std::string_view("LinearMatch")})
+    {
+        SCOPED_TRACE(std::string(name));
+        const ColorTool& under = tool(name);
+        ViewHandle reference = under.needsReference
+                                   ? viewOf(an::tests::viewer::makeAsset<float>(
+                                                session(), kWidth, kHeight, an::tests::viewer::Channels::Rgb, brighter),
+                                            kReferenceView)
+                                   : ViewHandle();
+        ViewHandle target = viewOf(
+            an::tests::viewer::makeAsset<float>(session(), kWidth, kHeight, an::tests::viewer::Channels::Rgb, scene),
+            "target");
+        WindowHandle window = under.open(target.get());
+        if (under.needsReference)
+        {
+            under.chooseReference(*window, QString::fromLatin1(kReferenceView));
+        }
+        auto* previewing = dynamic_cast<ImageRTPreviewControl*>(window.get());
+        ASSERT_NE(previewing, nullptr) << "the window previews its result";
+        auto* preview = window->findChild<QCheckBox*>(QStringLiteral("preview"));
+        ASSERT_NE(preview, nullptr);
+        preview->setChecked(true);
+        ASSERT_TRUE(pumpUntil([previewing]() { return previewing->runTelemetry().previewsCommitted >= 1u; }));
+        ASSERT_NE(previewing->previewView(), nullptr);
+        QCheckBox* areaBox = previewing->previewView()->getRTPreviewAreaCheckBox();
+        ASSERT_NE(areaBox, nullptr) << "the preview offers an area";
+        const std::uint64_t committed = previewing->runTelemetry().previewsCommitted;
+        areaBox->setChecked(true);
+        ASSERT_TRUE(
+            pumpUntil([previewing, committed]() { return previewing->runTelemetry().previewsCommitted > committed; }));
+        ASSERT_TRUE(settleWindow(context(), *window));
+        const QRect area = previewing->previewArea();
+        ASSERT_FALSE(area.isEmpty());
+        ASSERT_LT(area.width(), static_cast<int>(kWidth));
+        ASSERT_LT(area.height(), static_cast<int>(kHeight));
+        const std::optional<fixtures::FixtureSamples> shown = documentSamples(previewing->previewView()->document());
+        const std::optional<fixtures::FixtureSamples> source = documentSamples(target->document());
+        ASSERT_TRUE(shown.has_value() && source.has_value());
+        window.reset();
+
+        ViewHandle copy = viewOf(
+            an::tests::viewer::makeAsset<float>(session(), kWidth, kHeight, an::tests::viewer::Channels::Rgb, scene),
+            "copy");
+        WindowHandle applying = under.open(copy.get());
+        if (under.needsReference)
+        {
+            under.chooseReference(*applying, QString::fromLatin1(kReferenceView));
+        }
+        ASSERT_TRUE(applyAndSettle(context(), *applying, under));
+        const std::optional<fixtures::FixtureSamples> applied = documentSamples(copy->document());
+        ASSERT_TRUE(applied.has_value());
+        ASSERT_EQ(shown->channelCount(), applied->channelCount());
+        double insideLargest = 0.0;
+        double outsideLargest = 0.0;
+        for (std::uint32_t c = 0u; c < shown->channelCount(); ++c)
+        {
+            for (std::uint32_t y = 0u; y < kHeight; ++y)
+            {
+                for (std::uint32_t x = 0u; x < kWidth; ++x)
+                {
+                    const bool inside = area.contains(static_cast<int>(x), static_cast<int>(y));
+                    const double expected = inside ? applied->value(x, y, c) : source->value(x, y, c);
+                    double& largest = inside ? insideLargest : outsideLargest;
+                    largest = (std::max)(largest, std::abs(shown->value(x, y, c) - expected));
+                }
+            }
+        }
+        EXPECT_LE(insideLargest, 1.0e-6) << "inside the area the preview is what the Apply makes of it";
+        EXPECT_EQ(outsideLargest, 0.0) << "around the area the preview is the image";
+        applying.reset();
+        dropView(context(), copy);
+        dropView(context(), target);
+        if (reference != nullptr)
+        {
+            dropView(context(), reference);
+        }
+    }
+}
+
 TEST_F(ColorToolsCase, ScnrOffersTheAmountToTheMaskMethodsAndStaysOpen)
 {
     const ColorTool& scnr = tool("Scnr");

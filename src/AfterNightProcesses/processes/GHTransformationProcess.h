@@ -1,4 +1,25 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+/// @file
+/// Generalized Hyperbolic Transformation: one curve of the engine's stretch family, chosen from the transformation list
+/// and shaped by its parameters, applied to the stored channels or to one colour component, with a preview, the curve
+/// and the histograms.
+///
+/// A derived work of GeneralisedHyperbolicStretch 2.2.9, a PixInsight script by Mike Cranfield with equations by David
+/// Payne (https://github.com/mikec1485/GHS at commit 9a2604c33d4271f366ecef588863bace60c01049), which states
+/// `Copyright (C) 2021-2024 Mike Cranfield` - its library files `Copyright (C) 2022-2024  Mike Cranfield` - under the
+/// GNU General Public License, version 3 of the License, with no later version, and of Siril's generalized hyperbolic
+/// transforms and automatic stretch (https://gitlab.com/free-astro/siril, `siril/src/filters/ght.c`,
+/// `siril/src/filters/ght.h`, the `rgbblend` of `siril/src/core/arithm.c` and `siril/src/filters/mtf.c` at commit
+/// 72503e4be1b1cc355272fc61da2f1cb603d0c47d), whose files state
+/// `Copyright (C) 2005-2011 Francois Meyer (dulle at free.fr)` and
+/// `Copyright (C) 2012-2024 team free-astro (see more in AUTHORS file)` under the GNU General Public License, version 3
+/// or any later version; this window is distributed under the GNU General Public License, version 3 only, which both
+/// allow. The script's are the transformation list and its order, the channel list with its Lightness, Saturation and
+/// Colour components, the colour clip and the stretch factor taken as `exp(x) - 1`; Siril's is the automatic screen
+/// transfer the STF Transformation derives. The window, its previews, its charts and its history are AfterNight's, and
+/// the curves are `Algorithms/Pointwise/Stretch.h`'s, whose header credits both works.
+/// `docs/dev/GENERALIZED_HYPERBOLIC_STRETCH_PROVENANCE.md` is the provenance note.
+
+// SPDX-License-Identifier: GPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Ezequiel Ruiz
 
 #pragma once
@@ -53,13 +74,22 @@ enum class GhtChannel : std::uint8_t
     Colour
 };
 
-/// Where the colour mode's luminance weights come from.
+/// Where the colour mode's luminance weights come from: the three channels alike, the Rec. 709 weights - the ArcSinh
+/// process's human-weighted luminance - or the dialog's own.
 enum class GhtLuminanceSource : std::uint8_t
 {
-    Default,
-    Image,
+    EqualWeights,
+    Rec709,
     Manual
 };
+
+/// The Rec. 709 luminance weights of red, green and blue.
+inline constexpr std::array<double, 3u> kGhtRec709Weights{0.2126, 0.7152, 0.0722};
+
+/// The luminance sources as the dialog names them.
+inline constexpr const char* kGhtEqualWeightsText = "Equal weights";
+inline constexpr const char* kGhtRec709WeightsText = "Rec. 709";
+inline constexpr const char* kGhtManualWeightsText = "Manual";
 
 /// The shadows clipping, in sigmas, and the target background the screen transfer is derived from.
 inline constexpr double kGhtScreenTransferShadowsClipping = -2.8;
@@ -82,7 +112,7 @@ struct GHTransformationParams
 
     bool linkedStf = false;
     an::StretchOverflowPolicy colourClip = an::StretchOverflowPolicy::Clip;
-    GhtLuminanceSource luminanceSource = GhtLuminanceSource::Default;
+    GhtLuminanceSource luminanceSource = GhtLuminanceSource::EqualWeights;
     std::array<double, 3u> luminanceCoefficients{1.0, 1.0, 1.0};
 
     /// The image the dialog targeted when the run was issued, whose statistics derive a preview area's screen transfer.
@@ -118,6 +148,13 @@ ghtStretchParametersOf(const GHTransformationParams& params,
 ghtStretchRequestOf(const GHTransformationParams& params, const an::ImageDescriptor& image,
                     const an::ui::processes::ScreenTransferStatistics* statistics);
 
+/// Whether the dialog's curve leaves every sample as it is: a nonlinear curve at a stretch factor of zero, or a linear
+/// stretch from 0 to 1. An inversion and a screen transfer never do.
+///
+/// @param params the dialog's parameters.
+/// @return true for the identity.
+[[nodiscard]] AFTERNIGHTPROCESSES_API bool ghtIsIdentity(const GHTransformationParams& params) noexcept;
+
 /// The colour mode's luminance weights, normalized: equal thirds by default and from the image, the stated
 /// coefficients held at zero and divided by their sum otherwise, equal thirds when they sum to nothing.
 ///
@@ -146,7 +183,7 @@ public:
 
     void onProtectShadowsChanged(double shadows) override;
     void onSymmetryPointChanged(double midtones) override;
-    void onProtectHightlightsChanged(double highlights) override;
+    void onProtectHighlightsChanged(double highlights) override;
     void onSettingsUpdated() override;
     void onSPPickerUpdated(double value) override;
 
@@ -171,7 +208,6 @@ private:
     void on_plotResolution_currentTextChanged(const QString& str);
 
     void on_transformationTypeSelector_currentTextChanged(const QString& str);
-    void on_HumanWeightedLuminanceClicked(Qt::CheckState state);
     void on_colourClipSelector_currentTextChanged(const QString& str);
     void on_lumCoeffSourceSelector_currentTextChanged(const QString& str);
     void on_lumCoeffChanged(double value);

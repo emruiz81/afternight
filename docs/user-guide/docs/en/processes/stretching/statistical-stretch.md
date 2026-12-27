@@ -23,7 +23,7 @@ glance:
     The same view, replaced, with one history step. Its size and pixel type are kept. No file, preset or report is
     written.
   state: A linear master, mono or RGB, after gradient removal and color calibration.
-derived: false
+derived: true
 ---
 # Statistical Stretch
 
@@ -135,7 +135,7 @@ controls:
     enabled: For an RGB image. It is disabled for a grayscale image, which has one curve in any case.
     tradeoff: Off puts every channel's median on the target, which removes a color cast from the background and can shift the color of everything brighter. On keeps a neutral sample neutral, but one curve on each channel still changes the ratios between the colors and their saturation.
     scope: The preview, Apply and the line under **Curves Boost**.
-    persistence: Until the task closes. **Reset** and a finished Apply clear it. The history does not record it.
+    persistence: Until the task closes. **Reset** and a finished Apply clear it. The history records it as `linked`.
     note: It is not a stretch of the luminance. Either way, calibrate color first.
   - name: Black Point Sigma
     kind: spinbox
@@ -181,7 +181,7 @@ controls:
     enabled: While **Apply Curves Adjustment** is on. Its value has no effect while that is off.
     tradeoff: A high value makes a steep step just above the target and wide areas near white.
     scope: The preview and Apply, on every channel.
-    persistence: Until the task closes. **Reset** and a finished Apply return it to its default. The history does not record the value.
+    persistence: Until the task closes. **Reset** and a finished Apply return it to its default. The history records it as `curves boost` while **Apply Curves Adjustment** is on.
   - name: Black clipping
     kind: readout
     default: ""
@@ -220,7 +220,7 @@ controls:
     enabled: As soon as the task opens. Untouched, it writes the stretch of the starting values, which is what the preview shows. While it works **Cancel** takes its place and every control is disabled, and when another process is working on the image it only shows a warning.
     tradeoff: The whole image is stretched on several threads at once, and the result does not depend on how many.
     scope: The whole image, or every frame of the sequence measured and stretched alone, with the mask blended afterwards. White in the mask takes the stretched image, black keeps the original, gray blends the two, and **Invert Mask** swaps them. Set the stretch with the mask off, then enable it and check its edges.
-    persistence: The image and its history keep the result. The history records the target median, the black point sigma, and whether **No Black Clipping**, **Normalize Image** and the curve were on. The image keeps its header, its acquisition data, its plate solution and the record of its color calibration, and is recorded as display RGB when it is a color image and as monochrome when it is grayscale. It states no transfer function afterwards.
+    persistence: "The image and its history keep the result. The history records the target median, the black point sigma, whether **No Black Clipping**, **Linked Stretch**, **Normalize Image** and the curve were on, and the curve's boost, as `Target median: 0.25, black point sigma: 5, no black clipping: false, linked: false, Normalize: false, apply curves: true, curves boost: 0.2`. The image keeps its header, its acquisition data, its plate solution and the record of its color calibration, and is recorded as display RGB when it is a color image and as monochrome when it is grayscale. It states no transfer function afterwards."
     note: Closing the task instead discards the values. Nothing of the task is saved between sessions.
 ```
 
@@ -398,3 +398,15 @@ The clipping shares in the histogram and the line under Curves Boost disagree
 - [Image Statistics](../../interface/image-statistics.md) and [Image History](../../interface/image-history.md), to
   measure the result and to return to the linear master.
 - [Tasks](../../interface/tasks.md), for the preview, the histogram toolbar and what every task shares.
+
+## Credits
+
+- Statistical Stretch is a derived work of the Statistical Stretch of
+  [Seti Astro Suite Pro](https://github.com/setiastro/setiastrosuitepro/tree/7b98bbb45695cebfab760e61e74e9ef8c73f0e2f)
+  1.16.6.post2, by Franklin Marek, under the GNU General Public License, version 3 (GPL-3.0), and is distributed under
+  that licence. The black point drawn from the lower half's spread, the curve that places the median at **Target
+  Median**, the six-point curve of **Curves Boost**, **Normalize Image**, and the controls with their ranges and
+  defaults are Seti Astro Suite Pro's. The median and minimum found by counting rather than by sorting, the lower
+  half's spread read whatever its size, the handling of invalid pixels, the clipping figures' count and the preview
+  are AfterNight's. No Python, PyQt or Seti Astro Suite Pro asset is included. **About > About AfterNight** credits
+  it.

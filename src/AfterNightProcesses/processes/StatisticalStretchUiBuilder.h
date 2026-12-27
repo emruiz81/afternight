@@ -1,4 +1,14 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+/// @file
+/// The Statistical Stretch window's controls.
+///
+/// A derived work of the Statistical Stretch of Seti Astro Suite Pro (SASPro) 1.16.6.post2 by Franklin Marek
+/// (https://github.com/setiastro/setiastrosuitepro, `src/setiastro/saspro/imageops/stretch.py` and
+/// `src/setiastro/saspro/stat_stretch.py` at commit 7b98bbb45695cebfab760e61e74e9ef8c73f0e2f), which states no
+/// copyright line and whose package metadata declares the GNU General Public License, version 3 (GPL-3.0), with no
+/// later version, under which this file is distributed. The controls, their ranges and their defaults are SASPro's;
+/// their layout is AfterNight's. `docs/dev/STATISTICAL_STRETCH_PROVENANCE.md` is the provenance note.
+
+// SPDX-License-Identifier: GPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Ezequiel Ruiz
 
 #pragma once

@@ -11,8 +11,8 @@
 /// presentation was made through, the painted buffer's lifetime, the write, the static preview's calibration, and what
 /// a view presents of a camera frame: its display proxy zoomed out, the part it shows at full zoom, the mask with it,
 /// one request per update and one measurement of the whole image per revision, and the image painted to its edges at
-/// every zoom and scaling; and a preview frame's part of the document painted as a layer over the presentation it was
-/// made for.
+/// every zoom and scaling; a preview frame's part of the document painted as a layer over the presentation it was
+/// made for; and the scroll bars a view keeps only while its image does not fit without them.
 
 #include "Test_ControlsViewer/EditHoldingTheWriter.h"
 #include "Test_ControlsViewer/ViewerTestContext.h"
@@ -2012,4 +2012,85 @@ TEST_F(ImageViewControlTest, AChangeOfTheDevicePixelRatioAsksForAPresentation)
     QCoreApplication::sendEvent(widget, &change);
     EXPECT_EQ(widget->presentationTelemetry().requested, requested + 1u);
     ASSERT_TRUE(settle(*view));
+}
+
+/// Whether the view shows no scroll bar and its viewport is the largest its scroll area holds.
+[[nodiscard]] bool showsNoScrollBar(const ImageViewControl& view)
+{
+    const ImageViewScrollArea* area = view.getScrollArea();
+    return !area->horizontalScrollBar()->isVisible() && !area->verticalScrollBar()->isVisible() &&
+           area->viewport()->size() == area->maximumViewportSize();
+}
+
+// A fit leaves no scroll bar, whatever the image's shape. One of nearly the viewport's shape is, once fitted, wider and
+// higher than the viewport is while both bars stand, so each bar was the reason for the other and both stayed.
+TEST_F(ImageViewControlTest, AFitLeavesNoScrollBarWhateverTheImagesShape)
+{
+    open();
+    ViewHandle view = makeView("fitted");
+    view->resize(640, 480);
+    view->show();
+    std::optional<an::ui::ImageDocument> first = flatDocument(session(), 0.25f, 16u, 8u);
+    ASSERT_TRUE(first.has_value());
+    view->setDocument(std::move(*first));
+    ASSERT_TRUE(settle(*view));
+    const ImageViewScrollArea* area = view->getScrollArea();
+    const QSize room = area->maximumViewportSize();
+    const int bar = area->verticalScrollBar()->sizeHint().width();
+    ASSERT_GT(bar, 4);
+    ASSERT_GT(room.width(), 8 * bar);
+    ASSERT_GT(room.height(), 8 * bar);
+
+    // The viewport's own shape, one narrower and one lower by less than a bar, and one of another shape altogether.
+    for (const QSize& fitted : {room, room - QSize(bar / 2, 0), room - QSize(0, bar / 2), room - QSize(4 * bar, 0)})
+    {
+        SCOPED_TRACE(::testing::Message() << "an image of " << fitted.width() << " x " << fitted.height()
+                                          << " in a viewport of " << room.width() << " x " << room.height());
+        std::optional<an::ui::ImageDocument> document =
+            flatDocument(session(), 0.25f, 2u * static_cast<std::uint32_t>(fitted.width()),
+                         2u * static_cast<std::uint32_t>(fitted.height()));
+        ASSERT_TRUE(document.has_value());
+        view->setDocument(std::move(*document));
+        ASSERT_TRUE(settle(*view));
+        view->getViewWidget()->scaleImageView(1.0, true);
+        ASSERT_TRUE(pumpUntil(
+            [area]() { return area->horizontalScrollBar()->isVisible() && area->verticalScrollBar()->isVisible(); }));
+
+        view->fitToWindow();
+        EXPECT_TRUE(pumpUntil([&view]() { return showsNoScrollBar(*view); }))
+            << "viewport " << area->viewport()->width() << " x " << area->viewport()->height();
+        EXPECT_EQ(view->getViewWidget()->size(), fitted);
+    }
+}
+
+// The bars go when the view grows until its image fits without them, and stay while one side of it does not fit.
+TEST_F(ImageViewControlTest, TheScrollBarsGoOnceTheImageFitsWithoutThemAndNotBefore)
+{
+    open();
+    ViewHandle view = makeView("grown");
+    view->resize(640, 480);
+    view->show();
+    const ImageViewScrollArea* area = view->getScrollArea();
+    std::optional<an::ui::ImageDocument> document = flatDocument(session(), 0.25f, 700u, 500u);
+    ASSERT_TRUE(document.has_value());
+    view->setDocument(std::move(*document));
+    ASSERT_TRUE(settle(*view));
+    view->getViewWidget()->scaleImageView(1.0, true);
+    const auto bothBars = [area]() {
+        return area->horizontalScrollBar()->isVisible() && area->verticalScrollBar()->isVisible();
+    };
+    ASSERT_TRUE(pumpUntil(bothBars));
+
+    // The image is one pixel higher than the room, and as wide: the bar down takes width, so the one across is needed.
+    const QSize image = view->getViewWidget()->size();
+    view->resize(view->size() + (image - area->maximumViewportSize()) - QSize(0, 1));
+    ASSERT_TRUE(pumpUntil([area, image]() { return area->maximumViewportSize() == image - QSize(0, 1); }));
+    ASSERT_TRUE(settle(*view));
+    EXPECT_TRUE(bothBars());
+
+    // Room for the image and a few pixels more, less than a bar takes.
+    view->resize(view->size() + QSize(3, 4));
+    EXPECT_TRUE(pumpUntil([&view]() { return showsNoScrollBar(*view); }))
+        << "viewport " << area->viewport()->width() << " x " << area->viewport()->height() << " for an image of "
+        << image.width() << " x " << image.height();
 }

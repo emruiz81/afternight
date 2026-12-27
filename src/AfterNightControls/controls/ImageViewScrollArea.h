@@ -86,6 +86,10 @@ public:
 
     ~ImageViewScrollArea();
 
+protected:
+    bool event(QEvent* event) override;
+    bool eventFilter(QObject* watched, QEvent* event) override;
+
 private:
     void wheelEvent(QWheelEvent* ev) override;
     void mousePressEvent(QMouseEvent* ev) override;
@@ -96,6 +100,8 @@ private:
     void paintEvent(QPaintEvent* ev) override;
     void resizeEvent(QResizeEvent* event) override;
     void applyTokenPalette();
+    /// Takes both scroll bars away when the image fits without them.
+    void dropScrollBarsTheImageDoesNotNeed();
 
     ImageViewControl* m_ViewControl = nullptr;
     QPoint m_LastMouseDragLocation = QPoint(0, 0);

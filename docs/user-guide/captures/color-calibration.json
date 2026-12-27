@@ -30,10 +30,24 @@
       "options": ["-Storage", "{gaia}", "-ReuseStorage", "-Display", "Autostretch", "-Prepare", "@Autostretch Settings|linkedChannels=On", "-Page", "processes\\color-calibration\\photometric-cc.md", "-Set", "showMatchedStars=Off", "-Crop", "column", "-Height", "980"]
     },
     {
+      "picture": "assets/images/processes/color-calibration/photometric-cc-before.webp",
+      "page": "processes/color-calibration/photometric-cc.md",
+      "data": ["linear"],
+      "shows": "The linear master before Photometric Color Calibration, the whole image, in the Autostretch display with Linked channels on",
+      "options": ["-Display", "Autostretch", "-Prepare", "@Autostretch Settings|linkedChannels=On", "-MainWindow", "photometric-cc-before", "-MainCrop", "view", "-Height", "1200", "-Scale", "1"]
+    },
+    {
+      "picture": "assets/images/processes/color-calibration/photometric-cc-after.webp",
+      "page": "processes/color-calibration/photometric-cc.md",
+      "data": ["linear"],
+      "shows": "The same image after Photometric Color Calibration at its defaults, in the Autostretch display with Linked channels on",
+      "options": ["-Storage", "{gaia}", "-ReuseStorage", "-Display", "Autostretch", "-Prepare", "@Autostretch Settings|linkedChannels=On", "-Capture", "photometric-cc-task=Process > Color Calibration > Photometric Color Calibration", "-Set", "showMatchedStars=Off;Apply!", "-AfterView", "%shot=photometric-cc-after@view", "-Height", "1200", "-Scale", "1"]
+    },
+    {
       "picture": "assets/images/processes/color-calibration/scnr.webp",
       "page": "processes/color-calibration/scnr.md",
       "data": ["linear"],
-      "shows": "The SCNR task's column at its defaults, Average Neutral with Preserve Lightness, on the linear master stretched by Histogram Transformation at Shadows and Midtones 0.02, the canvas showing the image itself",
+      "shows": "The SCNR task's column at its defaults, Average Neutral with Preserve Lightness, on the linear master stretched by Histogram Transformation at Shadows and Midtones 0.02, the preview on",
       "options": ["-Prepare", "Process > Intensity Transformations > Histogram Transformation|shadowsValue=0.02;midtonesValue=0.02", "-Page", "processes\\color-calibration\\scnr.md", "-Crop", "column", "-Height", "980"]
     },
     {

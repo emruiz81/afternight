@@ -316,7 +316,7 @@ Small objects and some stars are named only when you zoom in
 
 **Detected stars** is chosen but no ellipse appears
 :   **Cause.** The view holds no detected stars: the detection a solve starts is stopped when the solution lands.
-:   **Fix.** Use [Star Profiler](../processes/registration-alignment/star-profiler.md), which detects the stars and
+:   **Fix.** Use [Star Profiler](../processes/star-operations/star-profiler.md), which detects the stars and
     draws an ellipse on each over the view.
 
 **SIP map** is chosen but no arrow appears
@@ -331,7 +331,7 @@ Small objects and some stars are named only when you zoom in
 - [Readout](readout.md), for the Astrometry card beside the other cards of the active image.
 - [Image Viewer](image-viewer.md), for the floating toolbar, the zoom and the display mode.
 - [FITS Header, EXIF, And Astrometry Metadata](fits-header-viewer.md), for the solution's cards and **Astrometry Info**.
-- [Star Profiler](../processes/registration-alignment/star-profiler.md), to see the stars detected in an image.
+- [Star Profiler](../processes/star-operations/star-profiler.md), to see the stars detected in an image.
 
 ## Credits
 

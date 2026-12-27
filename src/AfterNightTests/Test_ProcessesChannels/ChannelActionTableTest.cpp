@@ -2,10 +2,9 @@
 // SPDX-FileCopyrightText: 2026 Ezequiel Ruiz
 
 /// @file
-/// The one table every channel and conversion action runs through, held to the registry in both directions: every
-/// registered channel or conversion action is one row and every row is registered, each row is reached by the channel
-/// extractor's member and the non-interactive process of its name, and the rows state each action's planes, names and
-/// targets.
+/// The one table every channel and conversion command is declared and run by, held to the registry in both directions:
+/// the registry registers its rows, in its order, and no other command that extracts from or converts one image; and
+/// the rows state each command's planes, names and targets.
 
 #include "Test_ProcessesChannels/ChannelsTestSupport.h"
 
@@ -14,6 +13,8 @@
 
 #include <gtest/gtest.h>
 
+#include <algorithm>
+#include <cstddef>
 #include <set>
 #include <string>
 #include <vector>
@@ -26,43 +27,63 @@ using namespace an::tests::processes::channels;
 using process_utils::ChannelAction;
 using process_utils::ChannelActionKind;
 
-/// The registered actions the registry sends to the channel extractor: the image menu's channel and conversion
-/// actions, which are neither a process, an image operation nor a mask action.
-[[nodiscard]] std::set<std::string> registeredChannelActions()
+/// Whether a registered command extracts from or converts one image: a command of the non-interactive category whose
+/// action extracts or converts, but the sequence's own - Extract Frame, and Convert to SER and Convert to Image List,
+/// which write the frames into another container.
+[[nodiscard]] bool extractsFromOrConvertsOneImage(const an::ui::process_registry::ProcessDescriptor& descriptor)
 {
-    std::set<std::string> actions;
-    for (const an::ui::process_registry::ProcessDescriptor& descriptor :
-         an::ui::process_registry::ProcessRegistry::instance().all())
-    {
-        const std::string action = descriptor.action_object_name;
-        if (descriptor.category == "non_interactive" &&
-            (action.rfind("actionExtract_", 0u) == 0u || action.rfind("actionConvert_to_", 0u) == 0u) &&
-            action != "actionExtract_Frame" && action != "actionExtract_Sequence" && action != "actionConvert_to_SER" &&
-            action != "actionConvert_to_Image_List" && action != "actionConvert_to_FITS")
-        {
-            actions.insert(action);
-        }
-    }
-    return actions;
+    const std::string& action = descriptor.action_object_name;
+    return descriptor.category == "non_interactive" &&
+           (action.rfind("actionExtract_", 0u) == 0u || action.rfind("actionConvert_to_", 0u) == 0u) &&
+           action != "actionExtract_Frame" && action != "actionConvert_to_SER" &&
+           action != "actionConvert_to_Image_List";
 }
 
 } // namespace
 
-// The thirty-nine registered channel and conversion actions are the table's thirty-nine rows, and no row is
-// registered twice or not at all.
-TEST(ChannelActionTableTest, EveryRegisteredChannelActionIsOneRowAndEveryRowIsRegistered)
+// The registry registers the table's thirty-nine rows and nothing else that extracts from or converts one image: each
+// row is one command of the non-interactive category under its action, launched without a window, the thirty-nine one
+// after another in the table's order; and every registered command that extracts from or converts one image is a row.
+TEST(ChannelActionTableTest, TheRegistryRegistersTheTablesRowsInItsOrderAndNoOtherChannelCommand)
 {
-    std::set<std::string> rows;
+    std::vector<std::string> rows;
     for (const ChannelAction& action : process_utils::channelActions())
     {
-        EXPECT_TRUE(rows.insert(action.action).second) << action.action << " is two rows";
         EXPECT_EQ(process_utils::channelActionNamed(action.action), &action);
-        EXPECT_EQ(process_utils::channelActionOfMember(action.member), &action);
+        rows.emplace_back(action.action);
     }
     EXPECT_EQ(rows.size(), 39u);
-    EXPECT_EQ(registeredChannelActions(), rows);
+    EXPECT_EQ(std::set<std::string>(rows.begin(), rows.end()).size(), rows.size()) << "an action is two rows";
     EXPECT_EQ(process_utils::channelActionNamed("actionExtract_Frame"), nullptr);
-    EXPECT_EQ(process_utils::channelActionOfMember("duplicateImage"), nullptr);
+
+    const std::vector<an::ui::process_registry::ProcessDescriptor>& descriptors =
+        an::ui::process_registry::ProcessRegistry::instance().all();
+    std::vector<std::string> registered;
+    for (const an::ui::process_registry::ProcessDescriptor& descriptor : descriptors)
+    {
+        if (extractsFromOrConvertsOneImage(descriptor))
+        {
+            registered.push_back(descriptor.action_object_name);
+            EXPECT_EQ(descriptor.id, "non_interactive." + descriptor.action_object_name);
+            EXPECT_EQ(descriptor.launch_mode, an::ui::process_registry::ProcessLaunchMode::NonInteractive)
+                << descriptor.id;
+            EXPECT_TRUE(static_cast<bool>(descriptor.launch_non_interactive)) << descriptor.id;
+            EXPECT_FALSE(static_cast<bool>(descriptor.launch_single_image)) << descriptor.id;
+            EXPECT_FALSE(static_cast<bool>(descriptor.launch_top_level)) << descriptor.id;
+        }
+    }
+    EXPECT_EQ(registered, rows);
+
+    const auto first = std::ranges::find_if(descriptors, [&rows](const auto& descriptor) {
+        return !rows.empty() && descriptor.action_object_name == rows.front();
+    });
+    ASSERT_NE(first, descriptors.end());
+    const auto start = static_cast<std::size_t>(first - descriptors.begin());
+    ASSERT_LE(start + rows.size(), descriptors.size());
+    for (std::size_t index = 0u; index < rows.size(); ++index)
+    {
+        EXPECT_EQ(descriptors[start + index].action_object_name, rows[index]) << "the rows are registered apart";
+    }
 }
 
 // Thirty-two extractions - thirty-one of planes and the a*b* view - and seven conversions, one to each representation

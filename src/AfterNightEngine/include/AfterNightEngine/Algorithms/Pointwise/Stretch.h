@@ -1,6 +1,3 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
-// SPDX-FileCopyrightText: 2026 Ezequiel Ruiz
-
 /// @file
 /// Generalized, histogram, asinh and screen-transfer stretches.
 ///
@@ -22,6 +19,31 @@
 /// channels together, or to a Lab or HSV component; `StretchColorMode` names each. The automatic
 /// screen-transfer parameters are derived from caller-supplied channel statistics by
 /// `deriveLinkedAutoStretch` and `deriveUnlinkedAutoStretch`, which read no pixels.
+///
+/// **Derived from Siril and from the GeneralisedHyperbolicStretch script.** This header and its implementation are a
+/// derived work of two works. The first is Siril's generalized hyperbolic transforms and automatic stretch
+/// (https://gitlab.com/free-astro/siril, `siril/src/filters/ght.c`, `siril/src/filters/ght.h`, the `rgbblend` of
+/// `siril/src/core/arithm.c` and `siril/src/filters/mtf.c` at commit 72503e4be1b1cc355272fc61da2f1cb603d0c47d), whose
+/// files state `Copyright (C) 2005-2011 Francois Meyer (dulle at free.fr)` and
+/// `Copyright (C) 2012-2024 team free-astro (see more in AUTHORS file)` under the GNU General Public License, version 3
+/// or any later version; its generalized hyperbolic code is Adrian Knagg-Baugh's, after David Payne's equations, and
+/// its automatic stretch Cyril Richard's and Vincent Hourdin's. Siril's are the numbering of `StretchFunction` from
+/// `GeneralizedHyperbolic` to `Linear` and of `StretchColorMode` from `Independent` to `Saturation`, the coefficient
+/// scheme the curves are planned with, the luminance stretch of `HumanLuminance` and `EqualLuminance` with its weights
+/// and its blend toward the independent stretch, and the automatic stretch of `deriveLinkedAutoStretch` and
+/// `deriveUnlinkedAutoStretch` with its guard against a zero deviation. The second is GeneralisedHyperbolicStretch
+/// 2.2.9, a PixInsight script by Mike Cranfield with equations by David Payne (https://github.com/mikec1485/GHS at
+/// commit 9a2604c33d4271f366ecef588863bace60c01049), which states `Copyright (C) 2021-2024 Mike Cranfield` - its
+/// library files `Copyright (C) 2022-2024  Mike Cranfield` - under the GNU General Public License, version 3 of the
+/// License, with no later version. The script's are the coefficients of `Histogram`, the black-point and white-point
+/// rescale of `Linear`, and the `Lightness`, `Saturation` and `Color` modes. Siril's licence allows version 3 alone, so
+/// this header and its implementation are distributed under the GNU General Public License, version 3 only. This
+/// engine's are the code: the curves written through one exponent or primitive in Float64, the inverses, the compiled
+/// rows, the colour plans and the validity rule. No PixInsight, PJSR or Pleiades code, interface or asset is carried;
+/// `docs/dev/GENERALIZED_HYPERBOLIC_STRETCH_PROVENANCE.md` is the provenance note.
+
+// SPDX-License-Identifier: GPL-3.0-only
+// SPDX-FileCopyrightText: 2026 Ezequiel Ruiz
 
 #pragma once
 

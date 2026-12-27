@@ -3,14 +3,78 @@
 
 #include "stdafx.hpp"
 #include "BilateralFilterProcess.h"
+#include "controls/IAppContext.h"
 #include "controls/ImageViewControl.h"
 #include "processes/SpatialProcessSupport.h"
 #include "processes/ProcessCommonUtils.h"
 #include "controls/ProcessButtonIcons.h"
+#include "session/IEngineSessionProvider.h"
 
+#include <AfterNightConsumerRuntime/EngineSession.h>
+#include <AfterNightConsumerRuntime/ImageAsset.h>
+#include <AfterNightConsumerRuntime/OperationScope.h>
 #include <AfterNightEngine/Algorithms/NoiseReduction/NoiseReduction.h>
+#include <AfterNightEngine/Algorithms/NoiseReduction/PatchDenoise.h>
+#include <AfterNightEngine/Core/ErrorCode.h>
 
+#include <QCoreApplication>
+#include <QPointer>
+#include <QThreadPool>
+
+#include <algorithm>
 #include <cmath>
+#include <memory>
+#include <stop_token>
+#include <utility>
+
+namespace
+{
+
+/// The session the application's context holds, or null when it holds none.
+[[nodiscard]] const an::consumer::EngineSession* currentSession()
+{
+    auto* context = an::ui::appContext();
+    auto* provider = context != nullptr ? context->getEngineSessionProvider() : nullptr;
+    return provider != nullptr && provider->engineSession().valid() ? &provider->engineSession() : nullptr;
+}
+
+/// The background noise of an image as a fraction of its full scale: the engine's estimate over its stored samples,
+/// the channels averaged, an integer image's restated from its codes.
+[[nodiscard]] an::Result<double> measureNoiseFraction(const an::consumer::EngineSession& session,
+                                                      const an::consumer::ImageAsset& target, std::stop_token stop)
+{
+    // The target is leased before the measurement asks to be admitted: an edit of the view holds its writer while it
+    // waits to be admitted.
+    an::Result<an::consumer::AssetReadLease> lease = target.read(stop);
+    if (!lease.hasValue())
+    {
+        return lease.status();
+    }
+    an::Result<an::consumer::OperationScope> scope = session.admit(
+        an::consumer::OperationRequest{.purpose = an::consumer::OperationPurpose::Preview, .stopToken = stop});
+    if (!scope.hasValue())
+    {
+        return scope.status();
+    }
+    an::Result<double> noise = an::Status::failure(an::ErrorCode::NotInitialized, "the target holds no image");
+    lease->visit([&](const auto& typed) {
+        const auto view = typed.view();
+        const std::optional<an::ImageDescriptor> described = typed.descriptor();
+        if (!view.has_value() || !described.has_value())
+        {
+            return;
+        }
+        const an::SampleType type = described->sampleType();
+        const an::Result<double> measured =
+            an::estimateImageNoise(scope->execution(), type, view->data(), view->layout());
+        noise = measured.hasValue() ? an::Result<double>(*measured / process_utils::unitScaleOf(type).span)
+                                    : an::Result<double>(measured.status());
+    });
+    scope->end();
+    return noise;
+}
+
+} // namespace
 
 BilateralFilterProcess::BilateralFilterProcess(ImageViewControl* control)
     : an::ui::TypedProcessControl<BilateralFilterParams>(control, getProcessNameStatic())
@@ -19,8 +83,8 @@ BilateralFilterProcess::BilateralFilterProcess(ImageViewControl* control)
 
     setProcessDescription(QStringLiteral("Apply a bilateral filter to smooth images while preserving edges."));
 
-    QObject::connect(m_ui.linkSigmaControls, &QCheckBox::checkStateChanged, this,
-                     &BilateralFilterProcess::on_linkSigmaControlsClicked);
+    QObject::connect(m_ui.sigmaColorFromImage, &QCheckBox::toggled, this,
+                     &BilateralFilterProcess::onSigmaColorFromImageToggled);
 
     INIT_D_SPINBOX_CTRL(diameterControl, m_ui.diameterValue, m_ui.diameterSlider,
                         &BilateralFilterProcess::on_diameterChanged);
@@ -44,6 +108,9 @@ BilateralFilterProcess::BilateralFilterProcess(ImageViewControl* control)
     settingsUpdated();
 
     refreshTheme();
+
+    // Sigma Color follows the noise of the target, measured as the page opens.
+    measureTargetNoise();
 }
 
 void BilateralFilterProcess::refreshTheme()
@@ -74,32 +141,18 @@ void BilateralFilterProcess::on_diameterChanged(double value)
 
 void BilateralFilterProcess::on_sigmaSpaceChanged(double value)
 {
-    if (!m_IgnoreLastSigmaEvent)
-    {
-        if (m_ui.linkSigmaControls->isChecked())
-        {
-            m_IgnoreLastSigmaEvent = true;
-            sigmaColorControl->setValue(value);
-            m_IgnoreLastSigmaEvent = false;
-        }
-
-        settingsUpdated();
-    }
+    settingsUpdated();
 }
 
 void BilateralFilterProcess::on_sigmaColorChanged(double value)
 {
-    if (!m_IgnoreLastSigmaEvent)
+    // A value the person sets is theirs: the measured one no longer replaces it.
+    if (!m_showingMeasuredSigma && m_ui.sigmaColorFromImage->isChecked())
     {
-        if (m_ui.linkSigmaControls->isChecked())
-        {
-            m_IgnoreLastSigmaEvent = true;
-            sigmaSpaceControl->setValue(value);
-            m_IgnoreLastSigmaEvent = false;
-        }
-
-        settingsUpdated();
+        const QSignalBlocker blocker(m_ui.sigmaColorFromImage);
+        m_ui.sigmaColorFromImage->setChecked(false);
     }
+    settingsUpdated();
 }
 
 void BilateralFilterProcess::on_amountChanged(double value)
@@ -107,16 +160,115 @@ void BilateralFilterProcess::on_amountChanged(double value)
     settingsUpdated();
 }
 
-void BilateralFilterProcess::on_linkSigmaControlsClicked(Qt::CheckState state)
+void BilateralFilterProcess::onSigmaColorFromImageToggled(bool checked)
 {
-    if (sigmaColorControl->getValue() != sigmaSpaceControl->getValue())
+    if (checked)
     {
-        m_IgnoreLastSigmaEvent = true;
-        sigmaColorControl->setValue(sigmaSpaceControl->getValue());
-        m_IgnoreLastSigmaEvent = false;
+        if (m_measuredSigmaColor.has_value())
+        {
+            showMeasuredSigmaColor();
+        }
+        else if (!m_measuringNoise)
+        {
+            measureTargetNoise();
+        }
     }
-
     settingsUpdated();
+}
+
+double BilateralFilterProcess::sigmaColorOfNoise(double noise) noexcept
+{
+    return std::isfinite(noise) ? std::clamp(3.0 * noise, 0.0, 1.0) : 0.0;
+}
+
+bool BilateralFilterProcess::isMeasuringNoise() const noexcept
+{
+    return m_measuringNoise;
+}
+
+std::optional<double> BilateralFilterProcess::measuredSigmaColor() const noexcept
+{
+    return m_measuredSigmaColor;
+}
+
+void BilateralFilterProcess::onViewControlChanged(ImageViewControl* oldCtrl, ImageViewControl* newCtrl)
+{
+    an::ui::TypedProcessControl<BilateralFilterParams>::onViewControlChanged(oldCtrl, newCtrl);
+    // Another target has noise of its own.
+    m_measuredSigmaColor.reset();
+    measureTargetNoise();
+}
+
+void BilateralFilterProcess::measureTargetNoise()
+{
+    // A measurement on its way of another target no longer applies.
+    const std::uint64_t generation = ++m_noiseGeneration;
+    const an::consumer::EngineSession* session = currentSession();
+    const std::shared_ptr<const an::consumer::ImageAsset> target =
+        m_image_view_control != nullptr && m_image_view_control->hasImage() ? m_image_view_control->document().asset()
+                                                                            : nullptr;
+    if (session == nullptr || !target)
+    {
+        m_measuringNoise = false;
+        return;
+    }
+    m_measuringNoise = true;
+    QPointer<BilateralFilterProcess> guard(this);
+    // The window's stop reaches the lease and the operation: at the application's exit the measurement ends at its
+    // next stop point rather than being waited for.
+    const std::stop_token stop = windowStopToken();
+    QThreadPool::globalInstance()->start([session, target, generation, guard, stop]() {
+        auto measured = std::make_shared<an::Result<double>>(measureNoiseFraction(*session, *target, stop));
+        QCoreApplication* application = QCoreApplication::instance();
+        if (application == nullptr)
+        {
+            return;
+        }
+        QMetaObject::invokeMethod(
+            application,
+            [guard, generation, measured]() {
+                if (guard)
+                {
+                    guard->landNoiseMeasurement(generation, std::move(*measured));
+                }
+            },
+            Qt::QueuedConnection);
+    });
+}
+
+void BilateralFilterProcess::landNoiseMeasurement(std::uint64_t generation, an::Result<double> noise)
+{
+    if (generation != m_noiseGeneration)
+    {
+        return;
+    }
+    m_measuringNoise = false;
+    if (!noise.hasValue())
+    {
+        // A target the engine cannot measure, a frame narrower than three pixels, leaves Sigma Color where it is.
+        if (noise.status().code() != an::ErrorCode::Cancelled)
+        {
+            LOG_WARNING("Bilateral Filter: the noise of the target was not measured: {}",
+                        std::string(noise.status().message()));
+        }
+        return;
+    }
+    m_measuredSigmaColor = sigmaColorOfNoise(*noise);
+    if (m_ui.sigmaColorFromImage->isChecked())
+    {
+        showMeasuredSigmaColor();
+    }
+}
+
+void BilateralFilterProcess::showMeasuredSigmaColor()
+{
+    if (!m_measuredSigmaColor.has_value())
+    {
+        return;
+    }
+    m_showingMeasuredSigma = true;
+    sigmaColorControl->setValue(*m_measuredSigmaColor);
+    m_showingMeasuredSigma = false;
 }
 
 bool BilateralFilterProcess::isPreviewEnabled() const
@@ -150,7 +302,7 @@ void BilateralFilterProcess::enableProcessControlsImpl(bool enabled)
     m_ui.buttonBox->button(QDialogButtonBox::Close)->setEnabled(enabled);
     m_ui.buttonBox->button(QDialogButtonBox::Reset)->setEnabled(enabled);
 
-    m_ui.linkSigmaControls->setEnabled(enabled);
+    m_ui.sigmaColorFromImage->setEnabled(enabled);
     diameterControl->setEnabled(enabled);
     sigmaSpaceControl->setEnabled(enabled);
     sigmaColorControl->setEnabled(enabled);
@@ -160,12 +312,15 @@ void BilateralFilterProcess::enableProcessControlsImpl(bool enabled)
 
 void BilateralFilterProcess::initialize()
 {
-    m_ui.linkSigmaControls->setChecked(false);
     diameterControl->setValue(5.0);
     sigmaSpaceControl->setValue(30.0);
-    sigmaColorControl->setValue(30.0);
-
     amountControl->setValue(1.0);
+    // Sigma Color is the target's again: the one measured, or the one a measurement on its way brings.
+    {
+        const QSignalBlocker blocker(m_ui.sigmaColorFromImage);
+        m_ui.sigmaColorFromImage->setChecked(true);
+    }
+    showMeasuredSigmaColor();
 }
 
 ProgressDialogControl* BilateralFilterProcess::getProgressDialogControl(const bool forSequence)
@@ -257,11 +412,12 @@ std::uint32_t BilateralFilterProcess::typedPreviewRegionMargin(const BilateralFi
 
 an::ui::ProcessStep BilateralFilterProcess::describeTypedProcessStep(const BilateralFilterParams& params) const
 {
-    return an::ui::ProcessStep{.name = historyStepName(),
-                               .description =
-                                   fmt::format("Diameter: {:.2f}, Sigma Space: {}, Sigma Color: {}, Amount: {:.2f}",
-                                               params.diameter, params.sigmaSpace, params.sigmaColor, params.amount) +
-                                   process_utils::channelStepSuffix(m_image_view_control, m_ui.channelSelector)};
+    return an::ui::ProcessStep{
+        .name = historyStepName(),
+        .description = fmt::format("Diameter: {:.2f}, Sigma Space: {}, Sigma Color: {:.4f}{}, Amount: {:.2f}",
+                                   params.diameter, params.sigmaSpace, params.sigmaColor,
+                                   params.sigmaColorFromImage ? " (from the image)" : "", params.amount) +
+                       process_utils::channelStepSuffix(m_image_view_control, m_ui.channelSelector)};
 }
 
 double BilateralFilterProcess::getTypedModulationFromParams(const BilateralFilterParams& params)
@@ -272,7 +428,7 @@ double BilateralFilterProcess::getTypedModulationFromParams(const BilateralFilte
 BilateralFilterParams BilateralFilterProcess::getParams() const
 {
     BilateralFilterParams params;
-    params.linkSigmaControls = m_ui.linkSigmaControls->isChecked();
+    params.sigmaColorFromImage = m_ui.sigmaColorFromImage->isChecked();
     params.diameter = diameterControl->getValue();
     params.sigmaSpace = sigmaSpaceControl->getValue();
     params.sigmaColor = sigmaColorControl->getValue();

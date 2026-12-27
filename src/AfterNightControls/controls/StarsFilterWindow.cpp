@@ -199,7 +199,7 @@ void StarsFilterWindow::done(int r)
     if (!m_KeepChanges && m_Process != nullptr)
     {
         m_Process->updateStarSelection(m_original_star_list);
-        if (m_Process->isForProfiledStarmaskRecombination())
+        if (m_Process->isForStarmaskRecombination())
             m_Process->setCurrentStarList(m_original_star_list, true);
     }
 
@@ -270,7 +270,7 @@ void StarsFilterWindow::executeFilter(bool forPreview)
         {
             m_Process->updateStarSelection(filtered);
 
-            if (m_Process->isForProfiledStarmaskRecombination() && m_Process->isPreviewEnabled())
+            if (m_Process->isForStarmaskRecombination() && m_Process->isPreviewEnabled())
                 m_Process->setCurrentStarList(filtered, true);
         }
     }

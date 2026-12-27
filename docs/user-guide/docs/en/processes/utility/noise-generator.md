@@ -55,8 +55,8 @@ caption: >-
 
 ## Before you start
 
-- Work on a duplicate. The seed is not recorded, so the noise can be neither taken out nor drawn again later. The
-  image's history keeps the step before.
+- Work on a duplicate. The history step names the seed, but the task draws a new one each time it opens, so the
+  noise can be neither taken out nor drawn again later. The image's history keeps the step before.
 - Use finite samples between 0 and 1. For Gaussian, **Mean** is a
   [fraction of full scale](../../reference/glossary.md#fraction-of-full-scale) and **Var** its square, and every result
   is held to full scale: 0 to 1 for a floating-point image, the range of its type for an integer one.
@@ -95,9 +95,9 @@ controls:
   - name: Noise Type
     kind: combo
     default: Gaussian
-    options: [Gaussian, LocalVar, Poisson, Salt, Pepper, "Salt & Pepper", Speckle]
-    effect: Chooses the distribution the noise is drawn from, and the boxes below that it reads. **Gaussian** adds noise of **Mean** and **Var**. **LocalVar** adds Gaussian noise of a variance of 0.01 everywhere. **Poisson** redraws each sample about its own value. **Salt**, **Pepper** and **Salt & Pepper** replace a share of the samples by the top or the bottom of the range. **Speckle** adds noise in proportion to the sample.
-    range: Gaussian and Speckle read **Mean** and **Var**. Salt, Pepper and Salt & Pepper read **Amount**, and Salt & Pepper also **Salt vs Pepper**. LocalVar and Poisson read no box.
+    options: [Gaussian, Poisson, Salt, Pepper, "Salt & Pepper", Speckle]
+    effect: Chooses the distribution the noise is drawn from, and the boxes below that it reads. **Gaussian** adds noise of **Mean** and **Var**. **Poisson** redraws each sample about its own value. **Salt**, **Pepper** and **Salt & Pepper** replace a share of the samples by the top or the bottom of the range. **Speckle** adds noise in proportion to the sample.
+    range: Gaussian and Speckle read **Mean** and **Var**. Salt, Pepper and Salt & Pepper read **Amount**, and Salt & Pepper also **Salt vs Pepper**. Poisson reads no box.
     enabled: Disabled while Apply runs. A type enables the boxes it reads, but does not always disable the others. Salt, Pepper and Salt & Pepper leave **Mean** and **Var** as the type before left them, and Speckle leaves **Salt vs Pepper** so. A box left enabled that way is ignored.
     tradeoff: Each change computes the preview again, from the same seed.
     scope: The preview and Apply, on what **Channel** selects, before the mask is blended, for images and sequences.
@@ -118,7 +118,7 @@ controls:
     widget: {min: 0, max: 0.5, step: 0.001, decimals: 4}
     effect: Sets the variance of the normal draw. Higher spreads the samples further from where they were. The standard deviation is its square root, about 0.045 at the default.
     range: A variance, not a deviation. In squared fractions of full scale for Gaussian, and in squared shares of the sample for Speckle. The arrows and the slider move it as they move **Mean**.
-    enabled: For Gaussian and Speckle. LocalVar and the other types ignore it, also when it stays enabled.
+    enabled: For Gaussian and Speckle. The other types ignore it, also when it stays enabled.
     tradeoff: A large variance holds more samples at the ends of the range and hides the structure of the image. At 0 nothing random is added, and **Mean** still shifts the samples.
     scope: The preview and Apply, on what **Channel** selects, before the mask is blended.
     persistence: Until the task closes. **Reset** and a finished Apply return it to its default.
@@ -183,7 +183,7 @@ controls:
     enabled: Always, also at the defaults, which add Gaussian noise. While a run works, **Cancel** takes its place, and **Noise Type**, the four boxes, **Reset** and **Close** are disabled.
     tradeoff: The column shows the run of a single image too, and **Cancel** stops it; the generator notices it between two rows. No progress window opens. The work grows with the number of samples, so an RGB image costs three times a grayscale one. Poisson costs more than the other types, and a color component, a mask and a sequence add work and memory.
     scope: The whole image or sequence, with the mask and its inversion as they are when you press it, blended afterwards. On a single image, Apply adds exactly the noise of a preview without an area. Each frame of a sequence draws its own noise, from the seed shifted by the frame's index.
-    persistence: "The history step is **Noise Generator** and reads, for example, `Noise Type Gaussian -  in channel: RGB`. For a grayscale image it ends after the type. It records neither the four values nor the seed. The header cards, the other metadata and the recorded processing state are kept."
+    persistence: "The history step is **Noise Generator** and reads, for example, `Noise Type Gaussian, Mean: 0, Var: 0.002 (seed 14003023837576994326) in channel: RGB`. It names the values the type reads: **Amount** for Salt and for Pepper, **Amount** and **Salt vs Pepper** for Salt & Pepper, none for Poisson. For a grayscale image it ends after the seed. The header cards, the other metadata and the recorded processing state are kept."
     note: Closing the task instead discards the values and the seed. Nothing of the task is saved between sessions, and nothing brings back the seed of an earlier Apply. For another draw with the same values, apply to a fresh duplicate after an Apply, or open the task again.
 ```
 
@@ -209,7 +209,7 @@ draw from the standard normal distribution, Gaussian gives
 
 \[ O = I + m + \sqrt{v}\,z \tag{1} \]
 
-LocalVar is equation (1) with \(m = 0\) and \(v = 0.01\). Speckle gives
+Speckle gives
 
 \[ O = I + I\,\bigl(m + \sqrt{v}\,z\bigr) \tag{2} \]
 
@@ -285,10 +285,6 @@ The noise Apply added is not the noise of the preview area
 A second Apply adds different noise
 :   **Cause.** The task draws a new seed after each finished Apply.
 :   **Fix.** Duplicate the noisy result when you need the same noise on another copy.
-
-LocalVar looks like plain Gaussian noise
-:   **Cause.** It is Gaussian noise of one variance, 0.01, over the whole image.
-:   **Fix.** Use Gaussian for a variance you choose. Noise that varies over the image needs another tool.
 
 Salt and pepper make colored pixels
 :   **Cause.** Each sample of each channel is drawn on its own.

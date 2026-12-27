@@ -13,6 +13,8 @@
 #include "fixtures/common/FixtureExpectation.h"
 #include "fixtures/engine/EngineFixtureAdapter.h"
 
+#include "controls/ProcessPresentation.h"
+
 #include <QCheckBox>
 #include <QComboBox>
 #include <QDialogButtonBox>
@@ -92,6 +94,9 @@ struct ColorTool
 
     /// Whether the window closes once its result is shown.
     bool closesWhenShown = true;
+
+    /// The page the shell shows it as: a view of its target, or its preview for those that preview their result.
+    an::ui::ProcessSurface surface = an::ui::ProcessSurface::MirrorPage;
 
     /// The title a failure is reported under.
     const char* errorTitle = "";

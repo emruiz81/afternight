@@ -1,6 +1,3 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
-// SPDX-FileCopyrightText: 2026 Ezequiel Ruiz
-
 // AfterNightEngine - statistical stretch from an image's exact order statistics.
 //
 // The minimum and the median a statistical stretch is defined by are the image's own. One channel
@@ -12,6 +9,20 @@
 // shape and selected in linear time rather than sorted. Every pass runs on the operation's threads and
 // merges only counts and extremes, so no answer depends on the thread count. The transfer is planned
 // once per group and applied a row at a time, with the clip count taken while it writes.
+//
+// **Derived from Seti Astro Suite Pro.** The black point, the transfer, the highlight curve and the normalization
+// below are a derived work of the Statistical Stretch of Seti Astro Suite Pro (SASPro) 1.16.6.post2 by Franklin Marek
+// (https://github.com/setiastro/setiastrosuitepro,
+// `setiastrosuitepro/src/setiastro/saspro/imageops/stretch.py` at commit
+// 7b98bbb45695cebfab760e61e74e9ef8c73f0e2f), which states no copyright line and whose package metadata declares the
+// GNU General Public License, version 3 (GPL-3.0), with no later version; this file is part of that derived work and is
+// distributed under the same licence. The formulas, the constants and the defaults are SASPro's; the order statistics
+// by counting, the sample's shape, the validity rule, the clip count and the scheduling are this engine's.
+// `Algorithms/Pointwise/StatisticalStretch.h` says which is which, and `docs/dev/STATISTICAL_STRETCH_PROVENANCE.md` is
+// the provenance note.
+
+// SPDX-License-Identifier: GPL-3.0-only
+// SPDX-FileCopyrightText: 2026 Ezequiel Ruiz
 
 #include <AfterNightEngine/Algorithms/Pointwise/StatisticalStretch.h>
 

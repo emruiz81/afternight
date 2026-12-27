@@ -345,8 +345,11 @@ public:
     /// @param compute the edit.
     /// @param done runs on the GUI thread with whether the edit was shown; may be empty.
     /// @param reads the other images the edit reads; may be empty.
+    /// @param restated what `compute` restates the step's description as, which it writes before it returns and the
+    ///        history reads when it records the step; null, or left empty, to keep `stepDescription`.
     void editImage(std::string stepName, std::string stepDescription, EditCompute compute,
-                   std::function<void(bool shown)> done = {}, std::shared_ptr<an::ui::ImageReads> reads = {});
+                   std::function<void(bool shown)> done = {}, std::shared_ptr<an::ui::ImageReads> reads = {},
+                   std::shared_ptr<const std::string> restated = {});
 
     void fitWindowToImage();
 

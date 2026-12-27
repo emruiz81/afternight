@@ -12,6 +12,7 @@
 #include "processes/FixedDialogUiSizing.h"
 #include "processes/ImageIntegration/core/StackingParamsUtils.h"
 #include "processes/ImageIntegration/core/TooltipFormatUtils.h"
+#include "processes/ImageIntegration/model/RejectionRecommendation.h"
 
 #include <AfterNightPlatform/Logging.h>
 
@@ -2387,24 +2388,28 @@ double computeOptimalPixfrac(const DrizzleAnalysis& analysis, double scale, doub
 // ---------------------------------------------------------------------------
 namespace
 {
-// Frame count thresholds — minimum frames before a rejection algorithm becomes
-// statistically meaningful.  Below kMinFramesForRejection we disable rejection
-// entirely; between that and kMinFramesForAdvancedRejection we use simple
-// sigma clipping; above it we switch to a more powerful method.
-constexpr int kMinFramesForRejection = 8;
-constexpr int kMinFramesForAdvancedRejection = 20;
+// The rejection itself, and its thresholds, are the model's (`recommendedRejection`); the dialog adds the reason, the
+// normalization, the weighting and an alternative.
 
-// LIGHT-specific tier boundaries (frame counts)
+// LIGHT frames are weighted from this many on.
 constexpr int kLightMinFramesForWeighting = 8;
-constexpr int kLightMinFramesForWinsorized = 15;
-constexpr int kLightMinFramesForLinearFit = 25;
-constexpr int kLightMinFramesForGesdt = 40;
 
-// Sigma / threshold defaults for each rejection method
-constexpr double kPercentileLow = an::kDefaultLowMedianClipFraction;
-constexpr double kPercentileHigh = an::kDefaultHighMedianClipFraction;
-constexpr double kGesdtMaxOutlierFraction = 0.3; // 30 %
-constexpr double kGesdtSignificanceLevel = 0.05; //  5 %
+/// The model's frame type a dialog's frame type names.
+[[nodiscard]] FrameType modelFrameType(const StackingSettingsDialog::FrameType type) noexcept
+{
+    switch (type)
+    {
+    case StackingSettingsDialog::FrameType::BIAS:
+        return FrameType::Bias;
+    case StackingSettingsDialog::FrameType::DARK:
+        return FrameType::Dark;
+    case StackingSettingsDialog::FrameType::FLAT:
+        return FrameType::Flat;
+    case StackingSettingsDialog::FrameType::LIGHT:
+        break;
+    }
+    return FrameType::Light;
+}
 
 // Drizzle analysis thresholds
 constexpr int kDrizzleMinFrames = 10;
@@ -2421,75 +2426,48 @@ StackingRecommendation StackingSettingsDialog::getRecommendedSettings(FrameType 
     StackingRecommendation rec;
     rec.stackMethod = QStringLiteral("Average");
 
-    // Dynamic sigma scaling: tighter thresholds for more frames
-    // 10 frames -> ~3.0, 100 frames -> ~2.5
-    auto computeDynamicSigma = [](int count, double base = 3.5) {
-        if (count < 10)
-            return 3.0;
-        double sigma = base - 0.5 * std::log10(static_cast<double>(count));
-        return std::clamp(std::round(sigma * 10.0) / 10.0, 2.0, 3.5);
-    };
+    // The rejection a frame count recommends is the model's, which Image Integration Lite reads too.
+    const RecommendedRejection rejection = recommendedRejection(modelFrameType(frameType), frameCount);
+    rec.rejectionMethod = rejection.method;
+    if (rejection.low.has_value() && rejection.high.has_value())
+    {
+        rec.sigmaLow = *rejection.low;
+        rec.sigmaHigh = *rejection.high;
+    }
+    const bool rejects = rejection.method != QStringLiteral("None");
 
     switch (frameType)
     {
     case FrameType::BIAS: {
         rec.normalizationMode = QStringLiteral("None");
-        if (frameCount < kMinFramesForRejection)
-        {
-            rec.rejectionMethod = QStringLiteral("None");
-            rec.reason = QObject::tr("With only %1 BIAS frames, rejection is unreliable. "
-                                     "Rejection is disabled to prevent noise injection.")
-                             .arg(frameCount);
-        }
-        else
-        {
-            rec.rejectionMethod = (frameCount < kMinFramesForAdvancedRejection)
-                                      ? QStringLiteral("Sigma Clipping")
-                                      : QStringLiteral("Winsorized Sigma Clipping");
-            rec.sigmaLow = computeDynamicSigma(frameCount);
-            rec.sigmaHigh = rec.sigmaLow;
-            rec.reason = QObject::tr("%1 BIAS frames: %2 removes hot pixels and cosmic rays efficiently.")
-                             .arg(frameCount)
-                             .arg(rec.rejectionMethod);
-        }
+        rec.reason = rejects ? QObject::tr("%1 BIAS frames: %2 removes hot pixels and cosmic rays efficiently.")
+                                   .arg(frameCount)
+                                   .arg(rec.rejectionMethod)
+                             : QObject::tr("With only %1 BIAS frames, rejection is unreliable. "
+                                           "Rejection is disabled to prevent noise injection.")
+                                   .arg(frameCount);
         break;
     }
 
     case FrameType::DARK: {
         rec.normalizationMode = QStringLiteral("None");
-        if (frameCount < kMinFramesForRejection)
-        {
-            rec.rejectionMethod = QStringLiteral("None");
-            rec.reason = QObject::tr("With only %1 DARK frames, rejection is unreliable. "
-                                     "Simple averaging used to maximize SNR.")
-                             .arg(frameCount);
-        }
-        else
-        {
-            rec.rejectionMethod = (frameCount < kMinFramesForAdvancedRejection)
-                                      ? QStringLiteral("Sigma Clipping")
-                                      : QStringLiteral("Winsorized Sigma Clipping");
-            rec.sigmaLow = computeDynamicSigma(frameCount);
-            rec.sigmaHigh = rec.sigmaLow;
-            rec.reason = QObject::tr("%1 DARK frames: %2 effectively removes cosmic rays and hot pixels.")
-                             .arg(frameCount)
-                             .arg(rec.rejectionMethod);
-        }
+        rec.reason = rejects ? QObject::tr("%1 DARK frames: %2 effectively removes cosmic rays and hot pixels.")
+                                   .arg(frameCount)
+                                   .arg(rec.rejectionMethod)
+                             : QObject::tr("With only %1 DARK frames, rejection is unreliable. "
+                                           "Simple averaging used to maximize SNR.")
+                                   .arg(frameCount);
         break;
     }
 
     case FrameType::FLAT: {
         rec.normalizationMode = QStringLiteral("Multiplicative");
-        if (frameCount < kMinFramesForRejection)
+        if (!rejects)
         {
-            rec.rejectionMethod = QStringLiteral("None");
             rec.reason = QObject::tr("With only %1 FLAT frames, rejection is unreliable.").arg(frameCount);
         }
         else
         {
-            rec.rejectionMethod = QStringLiteral("Sigma Clipping");
-            rec.sigmaLow = computeDynamicSigma(frameCount, 3.8); // Slightly more conservative for flats
-            rec.sigmaHigh = rec.sigmaLow;
             rec.reason =
                 QObject::tr("%1 FLAT frames: Sigma Clipping preserves vignetting gradients while removing dust.")
                     .arg(frameCount);
@@ -2523,30 +2501,21 @@ StackingRecommendation StackingSettingsDialog::getRecommendedSettings(FrameType 
             rec.weightingMethod = QStringLiteral("Weighted FWHM");
         }
 
-        if (frameCount < kMinFramesForRejection)
+        if (rejection.method == QStringLiteral("Percentile"))
         {
-            rec.rejectionMethod = QStringLiteral("Percentile");
-            rec.sigmaLow = kPercentileLow;
-            rec.sigmaHigh = kPercentileHigh;
             rec.reason = QObject::tr("Small dataset (%1 frames): Percentile clipping used as a robust, "
                                      "distribution-free outlier filter.")
                              .arg(frameCount);
         }
-        else if (frameCount < kLightMinFramesForWinsorized)
+        else if (rejection.method == QStringLiteral("Sigma Clipping"))
         {
-            rec.rejectionMethod = QStringLiteral("Sigma Clipping");
-            rec.sigmaLow = computeDynamicSigma(frameCount);
-            rec.sigmaHigh = rec.sigmaLow;
             rec.reason =
                 QObject::tr(
                     "%1 LIGHT frames: Sigma Clipping provides reliable cosmic ray and satellite trail rejection.")
                     .arg(frameCount);
         }
-        else if (frameCount < kLightMinFramesForLinearFit)
+        else if (rejection.method == QStringLiteral("Winsorized Sigma Clipping"))
         {
-            rec.rejectionMethod = QStringLiteral("Winsorized Sigma Clipping");
-            rec.sigmaLow = computeDynamicSigma(frameCount);
-            rec.sigmaHigh = rec.sigmaLow;
             rec.reason =
                 QObject::tr("%1 LIGHT frames: Winsorized Sigma provides robust outlier replacement, maximizing SNR.")
                     .arg(frameCount);
@@ -2555,16 +2524,13 @@ StackingRecommendation StackingSettingsDialog::getRecommendedSettings(FrameType 
             rec.secondary.available = true;
             rec.secondary.label = QObject::tr("Satellite Trail Removal");
             rec.secondary.rejectionMethod = QStringLiteral("Linear Fit");
-            rec.secondary.sigmaLow = 5.0;
-            rec.secondary.sigmaHigh = 4.0;
+            rec.secondary.sigmaLow = kRecommendedLinearFitLow;
+            rec.secondary.sigmaHigh = kRecommendedLinearFitHigh;
             rec.secondary.reason = QObject::tr("Linear Fit is superior at removing satellite trails and airplanes by "
                                                "fitting a linear model to each pixel.");
         }
-        else if (frameCount < kLightMinFramesForGesdt)
+        else if (rejection.method == QStringLiteral("Linear Fit"))
         {
-            rec.rejectionMethod = QStringLiteral("Linear Fit");
-            rec.sigmaLow = 5.0;
-            rec.sigmaHigh = 4.0;
             rec.reason =
                 QObject::tr("%1 LIGHT frames: Linear Fit excels at satellite trail removal in moderate datasets.")
                     .arg(frameCount);
@@ -2573,17 +2539,13 @@ StackingRecommendation StackingSettingsDialog::getRecommendedSettings(FrameType 
             rec.secondary.available = true;
             rec.secondary.label = QObject::tr("Maximum SNR");
             rec.secondary.rejectionMethod = QStringLiteral("Winsorized Sigma Clipping");
-            rec.secondary.sigmaLow = computeDynamicSigma(frameCount);
+            rec.secondary.sigmaLow = recommendedRejectionSigma(frameCount);
             rec.secondary.sigmaHigh = rec.secondary.sigmaLow;
             rec.secondary.reason = QObject::tr("Winsorized Sigma often yields slightly better SNR than Linear Fit when "
                                                "satellite trails are not a concern.");
         }
         else
         {
-            // High frame count: GESDT is optimal
-            rec.rejectionMethod = QStringLiteral("GESDT");
-            rec.sigmaLow = kGesdtMaxOutlierFraction;
-            rec.sigmaHigh = kGesdtSignificanceLevel;
             rec.reason =
                 QObject::tr(
                     "%1 LIGHT frames: GESDT provides statistically optimal outlier detection for large datasets.")

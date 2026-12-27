@@ -1,4 +1,4 @@
-version 4.1.1 8
+version 4.5.0 9
 joining 2
 api engine Algorithms/Astrometry/AstrometryHints.h an [[nodiscard]] AFTERNIGHTENGINE_API OpticalHints readOpticalHints(std::span<const CodecCard> cards) noexcept
 api engine Algorithms/Astrometry/AstrometryHints.h an [[nodiscard]] AFTERNIGHTENGINE_API PointingKeywords pointingCardKeywords(PointingCards cards) noexcept
@@ -47,6 +47,7 @@ api engine Algorithms/Astrometry/WcsCards.h an [[nodiscard]] AFTERNIGHTENGINE_AP
 api engine Algorithms/Astrometry/WcsCards.h an [[nodiscard]] AFTERNIGHTENGINE_API bool isWcsKeyword(std::string_view keyword) noexcept
 api engine Algorithms/Astrometry/WcsCards.h an [[nodiscard]] AFTERNIGHTENGINE_API const char* wcsCardErrorName(WcsCardError error) noexcept
 api engine Algorithms/Astrometry/WcsSolution.h an [[nodiscard]] AFTERNIGHTENGINE_API Result<WcsSolution> cropWcsSolution(const WcsSolution& solution, std::uint32_t originX, std::uint32_t originY, std::uint32_t width, std::uint32_t height)
+api engine Algorithms/Astrometry/WcsSolution.h an [[nodiscard]] AFTERNIGHTENGINE_API Result<WcsSolution> orientWcsSolution(const WcsSolution& solution, ImageOrientation orientation)
 api engine Algorithms/Astrometry/WcsSolution.h an [[nodiscard]] AFTERNIGHTENGINE_API Result<WcsSolution> resizeWcsSolution(const WcsSolution& solution, double scaleX, double scaleY, std::uint32_t width, std::uint32_t height)
 api engine Algorithms/Astrometry/WcsSolution.h an [[nodiscard]] AFTERNIGHTENGINE_API Result<WcsSolution> rotateWcsSolution(const WcsSolution& solution, double angleDegrees, std::uint32_t width, std::uint32_t height)
 api engine Algorithms/Astrometry/WcsSolution.h an [[nodiscard]] AFTERNIGHTENGINE_API Result<WcsSolution> translateWcsSolution(const WcsSolution& solution, double dx, double dy)
@@ -287,6 +288,7 @@ api engine Algorithms/Color/NarrowbandRgbCombination.h an [[nodiscard]] AFTERNIG
 api engine Algorithms/Color/NarrowbandRgbCombination.h an [[nodiscard]] AFTERNIGHTENGINE_API Result<NarrowbandRgbResult> combineNarrowbandRgb(const ExecutionContext& execution, SampleType sampleType, const void* broadband, const ImageLayout& broadbandLayout, void* destination, const ImageLayout& destinationLayout, const NarrowbandRgbRequest& request, const KernelValidityView& validity = {})
 api engine Algorithms/CosmeticCorrection/CosmeticCorrection.h an [[nodiscard]] AFTERNIGHTENGINE_API Result<CosmeticCorrectionResult> correctImageDeviantPixels(const ExecutionContext& execution, SampleType sampleType, const void* source, const ImageLayout& sourceLayout, void* destination, const ImageLayout& destinationLayout, const ValidityMaskView<const std::uint8_t>* coldMap, const ValidityMaskView<const std::uint8_t>* hotMap, const CosmeticCorrectionRequest& request, const SpatialSelection& selection = {})
 api engine Algorithms/CosmeticCorrection/CosmeticCorrection.h an [[nodiscard]] AFTERNIGHTENGINE_API Result<CosmeticScanResult> mapImageDeviantPixels(const ExecutionContext& execution, SampleType sampleType, const void* source, const ImageLayout& sourceLayout, const CosmeticDetectionOptions& options, const ValidityMaskView<std::uint8_t>* coldMap, const ValidityMaskView<std::uint8_t>* hotMap, std::span<CosmeticChannelThresholds> channelThresholds = {}, const SpatialSelection& selection = {})
+api engine Algorithms/CosmeticCorrection/CosmeticCorrection.h an [[nodiscard]] AFTERNIGHTENGINE_API Result<CosmeticScanResult> mapImageLocalDeviantPixels(const ExecutionContext& execution, SampleType sampleType, const void* source, const ImageLayout& sourceLayout, const CosmeticLocalDetectionOptions& options, const ValidityMaskView<std::uint8_t>* coldMap, const ValidityMaskView<std::uint8_t>* hotMap, const SpatialSelection& selection = {})
 api engine Algorithms/CosmeticCorrection/CosmeticCorrection.h an [[nodiscard]] AFTERNIGHTENGINE_API Result<CosmeticScanResult> scanImageDeviantPixels(const ExecutionContext& execution, SampleType sampleType, const void* source, const ImageLayout& sourceLayout, const CosmeticDetectionOptions& options, std::span<CosmeticChannelThresholds> channelThresholds = {}, const SpatialSelection& selection = {})
 api engine Algorithms/CosmeticCorrection/CosmeticCorrection.h an [[nodiscard]] AFTERNIGHTENGINE_API const char* cosmeticSiteSpacingName(CosmeticSiteSpacing spacing) noexcept
 api engine Algorithms/Deconvolution/Deconvolution.h an [[nodiscard]] AFTERNIGHTENGINE_API Result<DeconvolutionResult> deconvolveImageRichardsonLucy(const ExecutionContext& execution, SampleType sampleType, const void* source, const ImageLayout& sourceLayout, void* destination, const ImageLayout& destinationLayout, PlaneView<const float> psf, const RichardsonLucyPlan& plan, const SpatialSelection& selection = {})
@@ -1892,6 +1894,7 @@ enum engine Algorithms/Stars/StarAlignment.h an::StarTrianglePolicy Automatic=0u
 enum engine Algorithms/Stars/StarDetection.h an::StarDetectionSmoothing Gaussian=0u RepeatedBox=1u
 enum engine Algorithms/Stars/StarDetection.h an::StarRejectionReason NonFiniteWidth=0u NonFinitePosition NoMagnitude WidthBelowColourFloor NonPositiveWidth RoundnessOutsideWindow WidthAboveEstimate ResidualTooLarge AmplitudeOutsideWindow BetaBelowMinimum
 enum engine Algorithms/Stars/StarMask.h an::StarMaskShape Bell=0u TruncatedBell=1u Linear=2u TruncatedLinear=3u Cubic=4u Quadratic=5u
+enum engine Algorithms/Stars/StarMaskRecombination.h an::StarRecombinationBlend Add=0u Screen=1u
 enum engine Algorithms/Stars/StarProfile.h an::PsfModel Gaussian=0u MoffatFixedBeta=1u MoffatFreeBeta=2u
 enum engine Algorithms/Stars/StarProfile.h an::StarSortDirection Ascending=0u Descending=1u
 enum engine Algorithms/Stars/StarProfile.h an::StarSortKey PositionX=0u PositionY Background Amplitude CentreX CentreY ScaleX ScaleY FullWidthX FullWidthY Angle ResidualRootMeanSquare SaturationLevel BoxRadius Saturated Beta Model InstrumentalMagnitude SignalToNoise Channel Roundness Circularity MeanFullWidth
@@ -2035,7 +2038,7 @@ header engine Algorithms/Astrometry/PlateSolver.h 7f258a5303acdac0
 header engine Algorithms/Astrometry/Sexagesimal.h c42e8833fb74a50a
 header engine Algorithms/Astrometry/SipDistortion.h 40f53138dfe99f69
 header engine Algorithms/Astrometry/WcsCards.h 6922341d789c9706
-header engine Algorithms/Astrometry/WcsSolution.h abf35b3c798a5faf
+header engine Algorithms/Astrometry/WcsSolution.h 382116b039301662
 header engine Algorithms/Background/AutoBackground.h bd6ec3ae8b4b4af5
 header engine Algorithms/Background/BackgroundModel.h ac15e0bdcaac476a
 header engine Algorithms/Calibration/ImageCalibration.h d12e2f162dc9d56b
@@ -2059,12 +2062,12 @@ header engine Algorithms/Color/NarrowbandColorMap.h bca3e8be2ed49453
 header engine Algorithms/Color/NarrowbandExtraction.h 7a72f3126cdea3cd
 header engine Algorithms/Color/NarrowbandPalette.h de2961f4c434bbef
 header engine Algorithms/Color/NarrowbandRgbCombination.h 46044febe69c68dc
-header engine Algorithms/CosmeticCorrection/CosmeticCorrection.h c159705f7823056b
+header engine Algorithms/CosmeticCorrection/CosmeticCorrection.h 3dc02593f2bab3d4
 header engine Algorithms/Deconvolution/Deconvolution.h 932db0a8b75ae0e8
 header engine Algorithms/Demosaic/CfaChannels.h 6a4a28633a4a26a9
 header engine Algorithms/Demosaic/CfaWhiteBalance.h 6a197dca74f7dd8b
 header engine Algorithms/Demosaic/Demosaic.h 06ac3797d84f9a69
-header engine Algorithms/Detail/DarkStructureEnhance.h e9fb3fdbc911afa8
+header engine Algorithms/Detail/DarkStructureEnhance.h d142aab4a06ea599
 header engine Algorithms/Drizzle/DrizzleAccumulation.h a75428f614302156
 header engine Algorithms/Drizzle/DrizzleCanvas.h af74142f4e5ca1bd
 header engine Algorithms/Drizzle/DrizzleExecutor.h a29c2b8dfb38cee7
@@ -2103,9 +2106,9 @@ header engine Algorithms/Normalization/DrizzleLocalNormalization.h 6eaf860b52b7b
 header engine Algorithms/Normalization/GlobalNormalization.h 42ad9b227182d969
 header engine Algorithms/Normalization/LocalNormalization.h b13fea85a8229bf6
 header engine Algorithms/Normalization/NormalizationMethod.h 2e6515e87b80d3d6
-header engine Algorithms/Photometry/ColorCalibrationApply.h df24b10cc1d1da77
+header engine Algorithms/Photometry/ColorCalibrationApply.h 82fb070fb55a1f0c
 header engine Algorithms/Photometry/PhotometricCalibration.h 16d7ab07ae32a185
-header engine Algorithms/Photometry/PhotometricColorCalibration.h da9bef733910331a
+header engine Algorithms/Photometry/PhotometricColorCalibration.h 939d82bb2896c5f2
 header engine Algorithms/PixelMath/PixelMathDiagnostic.h b706bfec88c5b237
 header engine Algorithms/PixelMath/PixelMathEvaluator.h a19a839cf50e3587
 header engine Algorithms/PixelMath/PixelMathExecution.h 2d3986580e7fde40
@@ -2188,7 +2191,7 @@ header engine Algorithms/Stars/StarAlignment.h c5790e93bb54f915
 header engine Algorithms/Stars/StarDetection.h f75cef333e16e3fc
 header engine Algorithms/Stars/StarDetectionChannels.h b90b37a7bd016134
 header engine Algorithms/Stars/StarMask.h 890157c1916e089e
-header engine Algorithms/Stars/StarMaskRecombination.h 4620d981b64d6977
+header engine Algorithms/Stars/StarMaskRecombination.h bf4d58c246b33b0a
 header engine Algorithms/Stars/StarProfile.h 0096d065ce08f306
 header engine Algorithms/Stars/StarReduction.h 5751ff4898e67e60
 header engine Algorithms/Statistics/AdvancedStatistics.h b94914c5d8afe6fb
@@ -2210,7 +2213,7 @@ header engine Core/ImageLayout.h 19a9142333de7498
 header engine Core/LibraryInfo.h 1bfecceb973c07f1
 header engine Core/Result.h e0327ad962e10e4b
 header engine Core/Status.h a843439f21221219
-header engine Core/Version.h ff38302f2cd72e42
+header engine Core/Version.h 4930e5ac5a89a032
 header engine IO/ArtifactIdentity.h 66c96b929d36b24e
 header engine IO/AviSequence.h 595917f483188e5e
 header engine IO/CodecCapabilities.h daadf4c45a2db525
@@ -3047,6 +3050,11 @@ member engine Algorithms/CosmeticCorrection/CosmeticCorrection.h an::CosmeticCor
 member engine Algorithms/CosmeticCorrection/CosmeticCorrection.h an::CosmeticCorrectionResult#005 std::uint32_t coldWindowSamples = 0u
 member engine Algorithms/CosmeticCorrection/CosmeticCorrection.h an::CosmeticDetectionOptions#000 std::optional<double> coldSigma {}
 member engine Algorithms/CosmeticCorrection/CosmeticCorrection.h an::CosmeticDetectionOptions#001 std::optional<double> hotSigma {}
+member engine Algorithms/CosmeticCorrection/CosmeticCorrection.h an::CosmeticLocalDetectionOptions#000 std::optional<double> coldSigma {}
+member engine Algorithms/CosmeticCorrection/CosmeticCorrection.h an::CosmeticLocalDetectionOptions#001 std::optional<double> hotSigma {}
+member engine Algorithms/CosmeticCorrection/CosmeticCorrection.h an::CosmeticLocalDetectionOptions#002 std::uint32_t radius = 1u
+member engine Algorithms/CosmeticCorrection/CosmeticCorrection.h an::CosmeticLocalDetectionOptions#003 CosmeticSiteSpacing spacing = CosmeticSiteSpacing::EveryPixel
+member engine Algorithms/CosmeticCorrection/CosmeticCorrection.h an::CosmeticLocalDetectionOptions#004 std::optional<double> isolationShare = 0.25
 member engine Algorithms/CosmeticCorrection/CosmeticCorrection.h an::CosmeticScanResult#000 KernelRunResult run {}
 member engine Algorithms/CosmeticCorrection/CosmeticCorrection.h an::CosmeticScanResult#001 std::uint32_t channelCount = 0u
 member engine Algorithms/CosmeticCorrection/CosmeticCorrection.h an::CosmeticScanResult#002 std::uint64_t coldCount = 0u
@@ -5793,9 +5801,11 @@ member engine Algorithms/Stars/StarMask.h an::StarMaskShapeRequest#002 double ma
 member engine Algorithms/Stars/StarMask.h an::StarMaskShapeRequest#003 double sizeScale = 1.0
 member engine Algorithms/Stars/StarMask.h an::StarMaskShapeRequest#004 double sizeIncrease = 0.0
 member engine Algorithms/Stars/StarMaskRecombination.h an::StarMaskRecombinationPlan#000 StarMaskRecombinationRequest m_request
-member engine Algorithms/Stars/StarMaskRecombination.h an::StarMaskRecombinationRequest#000 double edgeTightening = 0.0
-member engine Algorithms/Stars/StarMaskRecombination.h an::StarMaskRecombinationRequest#001 bool invertMask = false
-member engine Algorithms/Stars/StarMaskRecombination.h an::StarMaskRecombinationRequest#002 std::optional<SampleType> outputSampleType {}
+member engine Algorithms/Stars/StarMaskRecombination.h an::StarMaskRecombinationRequest#000 StarRecombinationBlend blend = StarRecombinationBlend::Add
+member engine Algorithms/Stars/StarMaskRecombination.h an::StarMaskRecombinationRequest#001 double starStrength = 1.0
+member engine Algorithms/Stars/StarMaskRecombination.h an::StarMaskRecombinationRequest#002 double edgeTightening = 0.0
+member engine Algorithms/Stars/StarMaskRecombination.h an::StarMaskRecombinationRequest#003 bool invertMask = false
+member engine Algorithms/Stars/StarMaskRecombination.h an::StarMaskRecombinationRequest#004 std::optional<SampleType> outputSampleType {}
 member engine Algorithms/Stars/StarMaskRecombination.h an::StarMaskRecombinationResult#000 KernelRunResult run {}
 member engine Algorithms/Stars/StarMaskRecombination.h an::StarMaskRecombinationSource#000 const ImageDescriptor* descriptor = nullptr
 member engine Algorithms/Stars/StarMaskRecombination.h an::StarMaskRecombinationSource#001 const void* samples = nullptr
@@ -7058,6 +7068,7 @@ type engine Algorithms/CosmeticCorrection/CosmeticCorrection.h an::CosmeticChann
 type engine Algorithms/CosmeticCorrection/CosmeticCorrection.h an::CosmeticCorrectionRequest struct CosmeticCorrectionRequest
 type engine Algorithms/CosmeticCorrection/CosmeticCorrection.h an::CosmeticCorrectionResult struct CosmeticCorrectionResult
 type engine Algorithms/CosmeticCorrection/CosmeticCorrection.h an::CosmeticDetectionOptions struct CosmeticDetectionOptions
+type engine Algorithms/CosmeticCorrection/CosmeticCorrection.h an::CosmeticLocalDetectionOptions struct CosmeticLocalDetectionOptions
 type engine Algorithms/CosmeticCorrection/CosmeticCorrection.h an::CosmeticScanResult struct CosmeticScanResult
 type engine Algorithms/Deconvolution/Deconvolution.h an::DeconvolutionCommon struct DeconvolutionCommon
 type engine Algorithms/Deconvolution/Deconvolution.h an::DeconvolutionResult struct DeconvolutionResult

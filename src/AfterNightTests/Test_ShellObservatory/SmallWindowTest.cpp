@@ -818,7 +818,9 @@ TEST_F(FullPages, ImageRegistrationHoldsItsSettingsAndFrameNumbersWhole)
 // The player keeps everything it shows in sight - at 1280 px its frame counter and its rate box lay behind its bar's
 // extension button - and the playback rate is the page's own box, whole where the page brings it into sight. The page
 // never scrolls sideways: under DejaVu Sans at 1280 px it hid the image chosen's column so, and the page now gives its
-// margins and then stands that column under the preview.
+// margins and then stands that column under the preview. The list never scrolls sideways either, so every one of its
+// columns lies within it, the measured ones after Stars among them, and leaves the file's name room to be read: beside
+// the preview it had no room for the six the measurement brought.
 TEST_F(FullPages, ImageListAnalyzerHoldsItsControlsAndBreaksNamesBetweenTheirParts)
 {
     if (!textIsMeasured())
@@ -843,11 +845,49 @@ TEST_F(FullPages, ImageListAnalyzerHoldsItsControlsAndBreaksNamesBetweenTheirPar
             },
             kProjectOpenMs))
             << "the images were not listed and summed up";
+        // The columns are as wide as a night's lights write them, measured; the images here are a few samples large.
+        TableWidget& list = *tool->ui().tableWidget;
+        const QStringList night{QString(),
+                                QStringLiteral("2023-10-10 00:19:34.462"),
+                                QStringLiteral("5544x3684"),
+                                QStringLiteral("L"),
+                                QStringLiteral("11"),
+                                QStringLiteral("30"),
+                                QStringLiteral("180"),
+                                QStringLiteral("Yes"),
+                                QStringLiteral("16 bit"),
+                                QStringLiteral("548"),
+                                QStringLiteral("3.12"),
+                                QStringLiteral("0.45"),
+                                QStringLiteral("0.05478"),
+                                QStringLiteral("0.001234"),
+                                QStringLiteral("123.4")};
+        ASSERT_EQ(list.columnCount(), night.size());
+        for (int row = 0; row < list.rowCount(); ++row)
+        {
+            for (int column = 1; column < list.columnCount(); ++column)
+            {
+                ASSERT_NE(list.item(row, column), nullptr);
+                list.item(row, column)->setText(night.at(column));
+            }
+        }
         settle();
         for (const QSize size : kFullPageWindows)
         {
             QStringList faults = faultsAt(size);
             faults.append(wordsBrokenIn(*summary));
+            const int past = list.horizontalHeader()->length() - list.viewport()->width();
+            if (past > 0)
+            {
+                faults.append(QStringLiteral("the list's columns run %1 px past its edge").arg(past));
+            }
+            // At 1280 px a font wider than the interface's (DejaVu Sans) may leave the name less, once the date has
+            // given it all it can.
+            const bool dateCanGive = list.columnWidth(1) > list.horizontalHeader()->sectionSizeHint(1);
+            if (list.columnWidth(0) < list.stretchingColumnLeast() && (dateCanGive || size.width() > 1280))
+            {
+                faults.append(QStringLiteral("the file's name has %1 px, too few to be read").arg(list.columnWidth(0)));
+            }
             // The player's bar keeps its frame counter in sight, never behind the bar's extension button, and the
             // playback rate is the page's own box, beside what plays.
             if (auto* const player = dynamic_cast<SequencePlayerControl*>(tool->previewView()->sequencePlayer()))

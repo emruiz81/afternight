@@ -219,6 +219,31 @@ std::string describeTransform(const MultiscaleParams& params)
     {
         description += fmt::format(", Scaling: {}", scalingFunctionToString(params.scalingFunction).toStdString());
     }
+    description += fmt::format(", Amount: {:.2f}", params.amount);
+    // Each layer a run does not keep as it is: switched off, biased, or with its noise reduced.
+    for (const MultiscaleLayerParams& layer : params.layers)
+    {
+        const std::string name = layer.isResidual ? std::string("Residual") : fmt::format("Layer {}", layer.index + 1);
+        if (!layer.enabled)
+        {
+            description += fmt::format(", {}: off", name);
+            continue;
+        }
+        std::string changes;
+        if (layer.bias != 0.0f)
+        {
+            changes += fmt::format(" bias {:.2f}", layer.bias);
+        }
+        if (layer.nrEnabled && !layer.isResidual)
+        {
+            changes += fmt::format("{} noise reduction {:.3f} sigma, amount {:.2f}, {} iterations",
+                                   changes.empty() ? "" : ",", layer.nrThreshold, layer.nrAmount, layer.nrIterations);
+        }
+        if (!changes.empty())
+        {
+            description += fmt::format(", {}:{}", name, changes);
+        }
+    }
     if (params.ksigmaEnabled)
     {
         description += fmt::format(", k-sigma: k={:.2f}, amt={:.2f}{}{}", params.ksigmaK, params.ksigmaAmount,
@@ -842,7 +867,7 @@ void MultiscaleLinearProcess::onResetCurrentLayer()
     m_LayerParams[m_SelectedLayerIndex].enabled = true;
     m_LayerParams[m_SelectedLayerIndex].bias = 0.0f;
     m_LayerParams[m_SelectedLayerIndex].nrEnabled = false;
-    m_LayerParams[m_SelectedLayerIndex].nrThreshold = 3.0f;
+    m_LayerParams[m_SelectedLayerIndex].nrThreshold = 0.15f;
     m_LayerParams[m_SelectedLayerIndex].nrAmount = 0.5f;
     m_LayerParams[m_SelectedLayerIndex].nrIterations = 1;
 
@@ -1173,7 +1198,7 @@ void MultiscaleLinearProcess::initialize()
         layer.enabled = true;
         layer.bias = 0.0f;
         layer.nrEnabled = false;
-        layer.nrThreshold = 3.0f;
+        layer.nrThreshold = 0.15f;
         layer.nrAmount = 1.0f;
         layer.nrIterations = 1;
         m_LayerParams.push_back(layer);

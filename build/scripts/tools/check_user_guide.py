@@ -13,13 +13,14 @@ Rules, each reported with its id:
   R2  Front matter. Every page opens with YAML front matter whose keys, types and values fit its `kind`, and whose
       stage ids are those of data/stages.yml (the schema is docs/user-guide/hooks/guide_model.py's).
   R3  Every page under the docs folder is in the nav, every nav entry names a page, and each page has exactly one H1.
-  R4  Menu parity with the application, read from ProcessRegistryBuiltins.cpp (the registered actions) and the shell
-      core's actions (ActionIds.h, the ids; ActionCatalogue.cpp, the labels; MenuTree.cpp, the menus), and from the
-      record of the main window's menu bar, data/ui/shell/shell.menu-bar.json, which a test of the application writes
-      from the running window and which holds the entries the window adds to the menu tree as it is built (View >
-      Command Palette..., File > New Project..., Window > New Workspace): every `menu` path a page states is a menu or
-      an action of either, and every registered action, and every other action of the Process menu, sits on a page's
-      `menu`, as the path itself or under a submenu the page names.
+  R4  Menu parity with the application, read from ProcessRegistryBuiltins.cpp (the registered actions, and the rows
+      of ChannelActions.cpp's table of channel and conversion commands, which it registers a command for each of) and
+      the shell core's actions (ActionIds.h, the ids; ActionCatalogue.cpp, the labels; MenuTree.cpp, the menus), and
+      from the record of the main window's menu bar, data/ui/shell/shell.menu-bar.json, which a test of the
+      application writes from the running window and which holds the entries the window adds to the menu tree as it
+      is built (View > Command Palette..., File > New Project..., Window > New Workspace): every `menu` path a page
+      states is a menu or an action of either, and every registered action, and every other action of the Process
+      menu, sits on a page's `menu`, as the path itself or under a submenu the page names.
   R5  Every image a page shows exists, spelled with the file's own case: its Markdown and HTML images, the images of
       its `figure` blocks and the picture its front matter names (the home page's `hero.image`). An image under
       assets/images that no page, README.md or the site's logo and favicon uses is a warning. A picture a `figure`
@@ -125,6 +126,7 @@ from dataclasses import dataclass
 
 REPO_ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 REGISTRY = 'src/AfterNightProcesses/app/ProcessRegistryBuiltins.cpp'
+CHANNEL_ACTIONS = 'src/AfterNightProcesses/processes/ChannelActions.cpp'
 ACTION_IDS = 'src/AfterNightShellCore/actions/ActionIds.h'
 ACTION_CATALOGUE = 'src/AfterNightShellCore/actions/ActionCatalogue.cpp'
 MENU_TREE = 'src/AfterNightShellCore/actions/MenuTree.cpp'
@@ -491,7 +493,13 @@ _MENU_NODE = re.compile(
     r'\{\s*"(menu[A-Za-z0-9_]+)"\s*,\s*"([^"]*)"\s*,\s*(?:true|false)\s*,\s*(?:true|false)\s*,\s*'
     r'(k[A-Za-z0-9_]+|\{\})\s*\}')
 _REGISTRATION = re.compile(
-    r'(?ms)^\s+AN_REGISTER_(PROCESS_(?:SINGLE|TOPLEVEL|NON_INTERACTIVE)|CHANNEL|IMAGE_OPERATION)\((.*?)\);')
+    r'(?ms)^\s+AN_REGISTER_(PROCESS_(?:SINGLE|TOPLEVEL|NON_INTERACTIVE)|IMAGE_OPERATION)\((.*?)\);')
+# The registry's walk over the table of channel and conversion commands, `for (... : channelActions())`, which registers
+# a non-interactive command for each row; and a row's action, the first text of `extract("action...", ...)` or
+# `convert("action...", ...)`, or a row's `.action = "action..."`.
+_CHANNEL_WALK = re.compile(r'\bfor\s*\([^;{}()]*:\s*(?:\w+::)*channelActions\(\)\s*\)')
+_CHANNEL_TABLE = re.compile(r'(?s)\bkActions\s*\{(.*?)\n\};')
+_CHANNEL_ROW = re.compile(r'(?:\b(?:extract|convert)\(\s*|\.action\s*=\s*)"(action[A-Za-z0-9_]+)"')
 _ACTION_NAME = re.compile(r'\b(action[A-Za-z0-9_]+)\b')
 _HELP_TABLE = re.compile(r'(?s)\bkHelpPages\[\]\s*=\s*\{(.*?)\n\};')
 _HELP_ROW = re.compile(r'\{\s*"(action[A-Za-z0-9_]+)"\s*,\s*"([^"]*)"\s*\}')
@@ -534,17 +542,39 @@ class ProductMenus:
                     self.placements.setdefault(target, []).append((menu, _line_of(tree_text, offset)))
                 elif kind == 'Menu' and target:
                     self.parents.setdefault(target, []).append(menu)
-        self.registered = []
-        # The actions registered in the non-interactive category: the channel and image operations, and a process
-        # registered under it by name.
+        # The actions registered in the non-interactive category: the channel and conversion commands, the image
+        # operations, and a process registered under it by name.
         self.non_interactive = set()
+        # What the sources state that cannot be read as registrations: (file, line, message).
+        self.problems = []
+        # (where the registry registers it, its place among the rows of one walk, action, the file declaring it, line)
+        found = []
         for match in _REGISTRATION.finditer(registry_text):
             action = _ACTION_NAME.search(match.group(2))
             if action:
-                self.registered.append((action.group(1), _line_of(registry_text, match.start(2))))
+                found.append((match.start(), 0, action.group(1), REGISTRY, _line_of(registry_text, match.start(2))))
                 if (not match.group(1).startswith('PROCESS_') or
                         match.group(2).split(',')[0].strip() == NON_INTERACTIVE_CATEGORY):
                     self.non_interactive.add(action.group(1))
+        walk = _CHANNEL_WALK.search(registry_text)
+        if walk:
+            # Each row is registered where the registry walks the table, and is declared on its own line of the table.
+            table_text = _read(os.path.join(repo, CHANNEL_ACTIONS))
+            table = _CHANNEL_TABLE.search(table_text)
+            rows = [(row.group(1), _line_of(table_text, table.start(1) + row.start()))
+                    for row in _CHANNEL_ROW.finditer(table.group(1))] if table else []
+            if not rows:
+                self.problems.append((REGISTRY, _line_of(registry_text, walk.start()),
+                                      'the registry registers a command for each row of `channelActions()`, and %s '
+                                      'has no row the check reads (`kActions{...};`, a row '
+                                      '`extract("action...", ...)`, `convert("action...", ...)` or '
+                                      '`.action = "action..."`)' % CHANNEL_ACTIONS))
+            for index, (action, line) in enumerate(rows):
+                found.append((walk.start(), index, action, CHANNEL_ACTIONS, line))
+                self.non_interactive.add(action)
+        # The registered actions, in the order the registry registers them: (action, the file declaring it, its line).
+        self.registered = [(action, path, line)
+                           for _, _, action, path, line in sorted(found, key=lambda item: item[:2])]
         # The help table: (action, page, line) for each row, and (page, line) of the non-interactive operations' page.
         self.help_rows = None
         table = _HELP_TABLE.search(registry_text)
@@ -598,7 +628,7 @@ def windows_of(product, inventory, menus, every_pages_menus):
     """The inventories of the windows a page whose `menu` paths are `menus` describes, in the order the application
     registers them: the windows those paths reach that no page's paths name more exactly."""
     found = []
-    for action, _ in product.registered:
+    for action, _, _ in product.registered:
         if action not in inventory:
             continue
         places = [place for place, _, _ in product.placements_of(action)]
@@ -1593,20 +1623,22 @@ class _GuideCheck:
     def check_coverage(self, product):
         page_paths = [menu for front in self.pages.values() if front.meta
                       for menu in self.model.menu_paths(front.meta)]
-        registry = os.path.join(self.repo, REGISTRY)
         menu_tree = os.path.join(self.repo, MENU_TREE)
+        for path, line, message in product.problems:
+            self.report('R4', os.path.join(self.repo, path), line, message)
         registered = set()
         covered = 0
-        for action, line in product.registered:
+        for action, path, line in product.registered:
             registered.add(action)
+            declared = os.path.join(self.repo, path)
             places = product.placements_of(action)
             if action not in product.labels:
-                self.report('R4', registry, line, 'registered action %s has no label in %s' %
+                self.report('R4', declared, line, 'registered action %s has no label in %s' %
                             (action, ACTION_CATALOGUE))
             if not places:
-                self.report('R4', registry, line, 'registered action %s is in no menu of %s' % (action, MENU_TREE))
+                self.report('R4', declared, line, 'registered action %s is in no menu of %s' % (action, MENU_TREE))
             elif not any(_covered(place, page_paths) for place, _, _ in places):
-                self.report('R4', registry, line, 'registered action %s (%s) is on no page\'s `menu`' %
+                self.report('R4', declared, line, 'registered action %s (%s) is on no page\'s `menu`' %
                             (action, '; '.join(place for place, _, _ in places)))
             else:
                 covered += 1
@@ -1643,13 +1675,13 @@ class _GuideCheck:
                 return None
             return source
 
-        def reaches(source, page, action, line):
+        def reaches(source, page, action, path, line):
             places = [place for place, _, _ in product.placements_of(action)]
             if places and not _closeness(places, menus.get(source, [])):
-                self.report('R15', registry, line, 'the help table names %s for %s (%s), and that page\'s `menu` '
+                self.report('R15', path, line, 'the help table names %s for %s (%s), and that page\'s `menu` '
                             'does not reach it' % (page, action, '; '.join(places)))
 
-        registered = {action for action, _ in product.registered}
+        registered = {action for action, _, _ in product.registered}
         rows = {}
         for action, page, line in product.help_rows:
             if action in rows:
@@ -1663,24 +1695,25 @@ class _GuideCheck:
                 continue
             source = named(page, action, line)
             if source:
-                reaches(source, page, action, line)
+                reaches(source, page, action, registry, line)
 
         default = product.non_interactive_help
         default_source = named(default[0], 'the non-interactive operations', default[1]) if default else None
         shared = 0
-        for action, line in product.registered:
+        for action, path, line in product.registered:
             if action in rows:
                 continue
+            declared = os.path.join(self.repo, path)
             if action not in product.non_interactive:
-                self.report('R15', registry, line, 'registered action %s has no row in the help table, so Help opens '
+                self.report('R15', declared, line, 'registered action %s has no row in the help table, so Help opens '
                             'no page from its window' % action)
             elif default is None:
-                self.report('R15', registry, line, 'registered action %s is a non-interactive operation, and the '
+                self.report('R15', declared, line, 'registered action %s is a non-interactive operation, and the '
                             'registry states no page for those (`kNonInteractiveHelpPage`)' % action)
             else:
                 shared += 1
                 if default_source:
-                    reaches(default_source, default[0], action, line)
+                    reaches(default_source, default[0], action, declared, line)
         own = sum(1 for action in registered if action in rows)
         self.help_summary = ('help: %d of %d registered actions open a page of their own, %d the page of the '
                              'non-interactive operations' % (own, len(registered), shared))

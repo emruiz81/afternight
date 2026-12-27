@@ -28,6 +28,7 @@
 #include "AfterNightProcessesExport.h"
 
 #include "app/DemosaicTextMaps.h"
+#include "processes/core/StarFieldFigures.h"
 #include "processes/core/RegistrationMetricsPersistenceTypes.h"
 #include "processes/core/WorkflowSettingsRecords.h"
 
@@ -160,6 +161,10 @@ struct FrameDetection
 
     /// The stars as the detector fitted them, in engine pixel coordinates.
     std::vector<an::DetectedStar> stars;
+
+    /// The field's figures the record was taken from, every one the stars gave and none they did not: the figures
+    /// Image List Analyzer shows of the frame.
+    StarFieldFigures figures;
 };
 
 /// Detects a frame's stars: in the green channel of a colour frame and in a grey frame's only one; the frame's figures

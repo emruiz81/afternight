@@ -1,7 +1,19 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+// Engine-independent normalized rational primitive and streaming full-image error checks.
+//
+// **Derived from the GeneralisedHyperbolicStretch script.** The curve here restates the histogram transformation of
+// GeneralisedHyperbolicStretch 2.2.9, a PixInsight script by Mike Cranfield with equations by David Payne
+// (https://github.com/mikec1485/GHS, `lib/GHSStretch.js` at commit 9a2604c33d4271f366ecef588863bace60c01049),
+// which states `Copyright (C) 2021-2024 Mike Cranfield`, its library files `Copyright (C) 2022-2024  Mike Cranfield`,
+// under the GNU General Public License, version 3 of the License, with no later version; this file is part of that
+// derived work and is distributed under the same licence. The curve - the midtones transfer of balance
+// 1 / (2 (amount + 1)) on the distance from the symmetry point, mirrored below it, continued by its tangents past the
+// protection points and normalized over the unit interval - is the script's. Its form as the primitive
+// t / (1 + 2 amount |t|) and the inverse of that form, the evaluation in long double and the output checks are
+// AfterNight's. The provenance note is `docs/dev/GENERALIZED_HYPERBOLIC_STRETCH_PROVENANCE.md`.
+
+// SPDX-License-Identifier: GPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Ezequiel Ruiz
 
-// Independent normalized rational primitive and streaming full-image error checks.
 #include "HistogramStretchOracle.h"
 
 #include "StretchOutputCheck.h"

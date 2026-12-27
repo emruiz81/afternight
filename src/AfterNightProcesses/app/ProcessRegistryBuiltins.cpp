@@ -13,6 +13,8 @@
 #include "controls/IAppContext.h"
 #include "controls/ImageViewControl.h"
 
+#include "processes/ChannelActions.h"
+
 #include <AfterNightPlatform/Logging.h>
 
 #include <string>
@@ -22,7 +24,6 @@
 namespace
 {
 
-using an::ui::ChannelExtractor;
 using an::ui::ImageOperationsCoordinator;
 using an::ui::ProcessColumnWidth;
 using an::ui::ProcessLauncher;
@@ -32,7 +33,6 @@ using an::ui::process_registry::ProcessLaunchMode;
 using an::ui::process_registry::ProcessRegistry;
 
 using ProcessLauncherHandler = void (ProcessLauncher::*)() const;
-using ChannelExtractorHandler = void (ChannelExtractor::*)() const;
 using ImageOperationsHandler = void (ImageOperationsCoordinator::*)() const;
 
 /// What a registered process states about itself, which its descriptor carries for the guards to read: the name it
@@ -111,7 +111,7 @@ constexpr HelpPage kHelpPages[] = {
     {"actionCosmetic_Correction_Filter", "processes/calibration/cosmetic-correction.html"},
     {"actionCrop", "processes/geometry/crop.html"},
     {"actionCurves_Transformation", "processes/stretching/curves-transformation.html"},
-    {"actionDark_Structure_Enhance", "processes/star-operations/dark-structure-enhance.html"},
+    {"actionDark_Structure_Enhance", "processes/sharpening/dark-structure-enhance.html"},
     {"actionDebayer", "processes/calibration/debayer.html"},
     {"actionDeepSNR", "processes/noise-reduction/deepsnr.html"},
     {"actionExport", "interface/saving-and-exporting.html"},
@@ -146,8 +146,7 @@ constexpr HelpPage kHelpPages[] = {
     {"actionNon_Local_Bayes_Filter", "processes/noise-reduction/nl-bayes.html"},
     {"actionPhotometric_Color_Calibration", "processes/color-calibration/photometric-cc.html"},
     {"actionPixel_Math_2", "processes/pixel-math/pixel-math.html"},
-    {"actionProfiled_Starmask_Recombination", "processes/star-operations/profiled-starmask-recomb.html"},
-    {"actionRange_Selection", "processes/analysis/range-selection.html"},
+    {"actionRange_Selection", "processes/masking/range-selection.html"},
     {"actionRemove_Mask", "interface/masks.html"},
     {"actionResize", "processes/geometry/resize.html"},
     {"actionRotate", "processes/geometry/rotate.html"},
@@ -156,13 +155,11 @@ constexpr HelpPage kHelpPages[] = {
     {"actionSpectrophotometric_Color_Calibration", "processes/color-calibration/spectrophotometric-cc.html"},
     {"actionSplit_CFA", "processes/calibration/split-cfa.html"},
     {"actionStar_Mask", "processes/star-operations/star-mask.html"},
-    {"actionStar_Profiler", "processes/registration-alignment/star-profiler.html"},
+    {"actionStar_Profiler", "processes/star-operations/star-profiler.html"},
     {"actionStar_Reduction", "processes/star-operations/star-reduction.html"},
     {"actionStarmask_Recombination", "processes/star-operations/starmask-recombination.html"},
     {"actionStarnet", "processes/star-operations/starnet.html"},
-    {"actionStarnet_Star_Mask", "processes/star-operations/starnet-star-mask.html"},
     {"actionStatistical_Stretch", "processes/stretching/statistical-stretch.html"},
-    {"actionTighten_Edges", "processes/color-adjustment/tighten-edges.html"},
     {"actionTotal_Variation_Denoise_Filter", "processes/noise-reduction/total-variation-denoise.html"},
     {"actionUnsharp_Mask", "processes/sharpening/unsharp-mask.html"},
 };
@@ -204,6 +201,9 @@ constexpr PageSurface kPageSurfaces[] = {
     {"actionColorize", ProcessSurface::PreviewPage, ProcessColumnWidth::Wide},
     {"actionExposure", ProcessSurface::PreviewPage, ProcessColumnWidth::Wide},
     {"actionGamma_Correction", ProcessSurface::PreviewPage, ProcessColumnWidth::Wide},
+    // SCNR and Linear Match, which preview their result: the rows of the amount and of the limits set their width.
+    {"actionLinear_Match", ProcessSurface::PreviewPage, ProcessColumnWidth::Wide},
+    {"actionSCNR", ProcessSurface::PreviewPage, ProcessColumnWidth::Wide},
     // The stretching processes: Curves Transformation's curve editor is 350 px, the others' toolbar row sets theirs.
     {"actionCurves_Transformation", ProcessSurface::PreviewPage, ProcessColumnWidth::Wide},
     {"actionGeneralized_Hyperbolic_Transformation", ProcessSurface::PreviewPage, ProcessColumnWidth::Wide},
@@ -222,7 +222,6 @@ constexpr PageSurface kPageSurfaces[] = {
     {"actionMorphological_Transformation", ProcessSurface::PreviewPage, ProcessColumnWidth::Wide},
     {"actionNoise_Generator", ProcessSurface::PreviewPage, ProcessColumnWidth::Wide},
     {"actionNon_Local_Bayes_Filter", ProcessSurface::PreviewPage, ProcessColumnWidth::Standard},
-    {"actionTighten_Edges", ProcessSurface::PreviewPage, ProcessColumnWidth::Standard},
     {"actionTotal_Variation_Denoise_Filter", ProcessSurface::PreviewPage, ProcessColumnWidth::Standard},
     {"actionUnsharp_Mask", ProcessSurface::PreviewPage, ProcessColumnWidth::Standard},
     // The mask, star and background processes. Multiscale Linear Transform arranges its page itself: the controls it
@@ -244,38 +243,35 @@ constexpr PageSurface kPageSurfaces[] = {
     {"actionLRGB_Combination", ProcessSurface::PreviewPage, ProcessColumnWidth::Wide},
     {"actionNBRGB_Combination", ProcessSurface::PreviewPage, ProcessColumnWidth::Wide},
     {"actionNBColorMapper", ProcessSurface::PreviewPage, ProcessColumnWidth::Wide},
+    // Pixel Math previews a result that replaces its target and arranges its page itself: its expressions take the
+    // body's height and its reference tables a section.
+    {"actionPixel_Math_2", ProcessSurface::PreviewPage, ProcessColumnWidth::Wide},
     // The processes with no preview, launched on an image: a view of their target is the canvas, where those that mark
     // a rectangle mark it. The standard column holds most; Color Calibration's two references and the resamplers' rows
-    // of choices take the wide one. Pixel Math arranges its page itself: its expressions take the body's height and its
-    // reference tables a section.
+    // of choices take the wide one.
     {"actionBackground_Neutralization", ProcessSurface::MirrorPage, ProcessColumnWidth::Standard},
     {"actionCrop", ProcessSurface::MirrorPage, ProcessColumnWidth::Standard},
     {"actionDebayer", ProcessSurface::MirrorPage, ProcessColumnWidth::Standard},
     {"actionExtract_Sequence", ProcessSurface::MirrorPage, ProcessColumnWidth::Standard},
-    {"actionLinear_Match", ProcessSurface::MirrorPage, ProcessColumnWidth::Standard},
     {"actionPhotometric_Color_Calibration", ProcessSurface::MirrorPage, ProcessColumnWidth::Standard},
     {"actionResize", ProcessSurface::MirrorPage, ProcessColumnWidth::Standard},
     {"actionRotate", ProcessSurface::MirrorPage, ProcessColumnWidth::Standard},
-    {"actionSCNR", ProcessSurface::MirrorPage, ProcessColumnWidth::Standard},
     {"actionSpectrophotometric_Color_Calibration", ProcessSurface::MirrorPage, ProcessColumnWidth::Standard},
     {"actionSplit_CFA", ProcessSurface::MirrorPage, ProcessColumnWidth::Standard},
     {"actionCFA_Integer_Resample", ProcessSurface::MirrorPage, ProcessColumnWidth::Wide},
     {"actionColor_Calibration_2", ProcessSurface::MirrorPage, ProcessColumnWidth::Wide},
     {"actionIntegerResample", ProcessSurface::MirrorPage, ProcessColumnWidth::Wide},
-    {"actionPixel_Math_2", ProcessSurface::MirrorPage, ProcessColumnWidth::Wide},
     // The external tools, over a view of their target, the run telling how far the program has come. The star
     // profilers mark their stars on the page's view; the row of buttons under their table wraps in the wide column.
     {"actionDeepSNR", ProcessSurface::MirrorPage, ProcessColumnWidth::Standard},
     {"actionStarnet", ProcessSurface::MirrorPage, ProcessColumnWidth::Standard},
-    {"actionStarnet_Star_Mask", ProcessSurface::MirrorPage, ProcessColumnWidth::Standard},
     {"actionStar_Profiler", ProcessSurface::MirrorPage, ProcessColumnWidth::Wide},
     // The processes launched on no image, which choose every image they read in their controls: the canvas is their
     // preview - the Palette Composer's grid of previews - and names the inputs still to choose until every one is.
     {"actionChannelComposition", ProcessSurface::PreviewPage, ProcessColumnWidth::Standard},
     {"actionMerge_CFA", ProcessSurface::PreviewPage, ProcessColumnWidth::Standard},
-    {"actionStarmask_Recombination", ProcessSurface::PreviewPage, ProcessColumnWidth::Standard},
+    {"actionStarmask_Recombination", ProcessSurface::PreviewPage, ProcessColumnWidth::Wide},
     {"actionNarrowbandPaletteComposer", ProcessSurface::PreviewPage, ProcessColumnWidth::Wide},
-    {"actionProfiled_Starmask_Recombination", ProcessSurface::PreviewPage, ProcessColumnWidth::Wide},
     // Image Integration fills its page whole: its frame sources, its workflow and its foot under a header that says
     // its job, its menus under the header's button.
     {"actionImage_Integration", ProcessSurface::FullPage, ProcessColumnWidth::Standard},
@@ -336,6 +332,9 @@ constexpr RetiredProcess kRetiredProcesses[] = {
     {"GRAYCstoration Filter", "actionNon_Local_Bayes_Filter"},
     {"Local Histogram Equalization", "actionCLA_Histogram_Equalization"},
     {"Star Profiler v1", "actionStar_Profiler"},
+    {"Profiled Starmask Recombination", "actionStarmask_Recombination"},
+    {"Tighten Edges", "actionStarmask_Recombination"},
+    {"Starnet++ Star Mask", "actionStarnet"},
 };
 
 /// The names of the retired processes an action's process covers, in the table's order.
@@ -388,10 +387,6 @@ void applyBuiltinProcessRoles(ProcessDescriptor& descriptor)
     if (descriptor.category == "star_object" && descriptor.action_object_name == "actionStarnet")
     {
         descriptor.provides_starless_output = true;
-        descriptor.provides_star_mask_output = true;
-    }
-    else if (descriptor.category == "star_object" && descriptor.action_object_name == "actionStarnet_Star_Mask")
-    {
         descriptor.provides_star_mask_output = true;
     }
     else if (descriptor.category == "color" && descriptor.action_object_name == "actionNBRGB_Combination")
@@ -474,12 +469,6 @@ void invokeProcessLauncher(const std::string& descriptorId, const ProcessLaunche
     (launcher.*handler)();
 }
 
-void invokeChannelExtractor(const ChannelExtractorHandler handler)
-{
-    ChannelExtractor extractor;
-    (extractor.*handler)();
-}
-
 void invokeImageOperations(const ImageOperationsHandler handler)
 {
     ImageOperationsCoordinator operations(currentImageOperationsDependencies());
@@ -512,11 +501,12 @@ void registerProcessLauncherDescriptor(const char* category, const char* actionO
     registerDescriptor(std::move(descriptor));
 }
 
-void registerChannelExtractorDescriptor(const char* category, const char* actionObjectName,
-                                        const ChannelExtractorHandler handler)
+/// Registers a channel or conversion command from its row of the table, which is static: the launch runs the row on the
+/// active view.
+void registerChannelActionDescriptor(const char* category, const process_utils::ChannelAction& action)
 {
-    ProcessDescriptor descriptor = makeDescriptor(category, actionObjectName, ProcessLaunchMode::NonInteractive);
-    descriptor.launch_non_interactive = [handler]() { invokeChannelExtractor(handler); };
+    ProcessDescriptor descriptor = makeDescriptor(category, action.action, ProcessLaunchMode::NonInteractive);
+    descriptor.launch_non_interactive = [row = &action]() { an::ui::runChannelActionOnActiveView(*row); };
     registerDescriptor(std::move(descriptor));
 }
 
@@ -553,8 +543,6 @@ void registerBuiltinProcessDescriptors()
 #define AN_REGISTER_PROCESS_NON_INTERACTIVE(category, actionObjectName, handler)                      \
     registerProcessLauncherDescriptor(category, #actionObjectName, ProcessLaunchMode::NonInteractive, \
                                       &ProcessLauncher::handler, noProcess())
-#define AN_REGISTER_CHANNEL(actionObjectName, handler) \
-    registerChannelExtractorDescriptor(kCategoryNonInteractive, #actionObjectName, &ChannelExtractor::handler)
 #define AN_REGISTER_IMAGE_OPERATION(actionObjectName, handler) \
     registerImageOperationDescriptor(kCategoryNonInteractive, #actionObjectName, &ImageOperationsCoordinator::handler)
 
@@ -562,50 +550,15 @@ void registerBuiltinProcessDescriptors()
     AN_REGISTER_PROCESS_SINGLE(kCategoryMultiImageStacking, actionExtract_Sequence, extractSequence,
                                shared("Extract Sequence"));
 
-    AN_REGISTER_CHANNEL(actionExtract_Red_Channel, extractRedChannel);
-    AN_REGISTER_CHANNEL(actionExtract_Green_Channel, extractGreenChannel);
-    AN_REGISTER_CHANNEL(actionExtract_Blue_Channel, extractBlueChannel);
-    AN_REGISTER_CHANNEL(actionExtract_RGB_Channels, extractRGBChannels);
-    AN_REGISTER_CHANNEL(actionExtract_CIE_L, extractCIEL);
-    AN_REGISTER_CHANNEL(actionExtract_CIE_a, extractCIEA);
-    AN_REGISTER_CHANNEL(actionExtract_CIE_b, extractCIEB);
-    AN_REGISTER_CHANNEL(actionExtract_CIE_c, extractCIEC);
-    AN_REGISTER_CHANNEL(actionExtract_CIE_h, extractCIEH);
-    AN_REGISTER_CHANNEL(actionExtract_CIE_L_c_h, extractCIELCH);
-    AN_REGISTER_CHANNEL(actionExtract_CIE_a_b, extractCIEAB);
-    AN_REGISTER_CHANNEL(actionExtract_CIE_L_a_b, extractCIELAB);
-    AN_REGISTER_CHANNEL(actionExtract_CIE_X, extractCIEX);
-    AN_REGISTER_CHANNEL(actionExtract_CIE_Y, extractCIEY);
-    AN_REGISTER_CHANNEL(actionExtract_CIE_Z, extractCIEZ);
-    AN_REGISTER_CHANNEL(actionExtract_CIE_X_Y_Z, extractCIEXYZ);
-    AN_REGISTER_CHANNEL(actionExtract_HSL_Hue, extractHSL_H);
-    AN_REGISTER_CHANNEL(actionExtract_HSL_Saturation, extractHSL_S);
-    AN_REGISTER_CHANNEL(actionExtract_HSL_Lightness, extractHSL_L);
-    AN_REGISTER_CHANNEL(actionExtract_HSL, extractHSL);
-    AN_REGISTER_CHANNEL(actionExtract_HSV_Hue, extractHSV_H);
-    AN_REGISTER_CHANNEL(actionExtract_HSV_Saturation, extractHSV_S);
-    AN_REGISTER_CHANNEL(actionExtract_HSV_Value, extractHSV_V);
-    AN_REGISTER_CHANNEL(actionExtract_HSV, extractHSV);
-    AN_REGISTER_CHANNEL(actionExtract_HSI_Hue, extractHSI_H);
-    AN_REGISTER_CHANNEL(actionExtract_HSI_Saturation, extractHSI_S);
-    AN_REGISTER_CHANNEL(actionExtract_HSI_Intensity, extractHSI_I);
-    AN_REGISTER_CHANNEL(actionExtract_HSI, extractHSI);
-    AN_REGISTER_CHANNEL(actionExtract_YCbCr_Luminance, extractYCbCr_Y);
-    AN_REGISTER_CHANNEL(actionExtract_YCbCr_Blue_Chrominance, extractYCbCr_Cb);
-    AN_REGISTER_CHANNEL(actionExtract_YCbCr_Red_Chrominance, extractYCbCr_Cr);
-    AN_REGISTER_CHANNEL(actionExtract_YCbCr, extractYCbCr);
-    AN_REGISTER_CHANNEL(actionConvert_to_8_bit, convertTo8Bit);
-    AN_REGISTER_CHANNEL(actionConvert_to_signed_16_bit, convertToSigned16Bit);
-    AN_REGISTER_CHANNEL(actionConvert_to_unsigned_16_bit, convertToUnsigned16Bit);
-    AN_REGISTER_CHANNEL(actionConvert_to_signed_32_bit, convertToSigned32Bit);
-    AN_REGISTER_CHANNEL(actionConvert_to_unsigned_32_bit, convertToUnsigned32Bit);
-    AN_REGISTER_CHANNEL(actionConvert_to_32_bit_float, convertToFloat32);
-    AN_REGISTER_CHANNEL(actionConvert_to_64_bit_float, convertToFloat64);
+    // The channel and conversion commands are the table's rows, registered in its order.
+    for (const process_utils::ChannelAction& action : process_utils::channelActions())
+    {
+        registerChannelActionDescriptor(kCategoryNonInteractive, action);
+    }
 
     AN_REGISTER_IMAGE_OPERATION(actionConvert_to_SER, convertToSERSeq);
     AN_REGISTER_IMAGE_OPERATION(actionConvert_to_Image_List, convertToImageListSeq);
     AN_REGISTER_IMAGE_OPERATION(actionExport, exportSeq);
-    AN_REGISTER_IMAGE_OPERATION(actionConvert_to_FITS, convertToFITSSeq);
 
     AN_REGISTER_PROCESS_SINGLE(kCategoryToneBrightness, actionAdjustBrightness_Contrast, adjustBrightnessAndContrast,
                                shared("Adjust Brightness And Contrast"));
@@ -628,8 +581,6 @@ void registerBuiltinProcessDescriptors()
     AN_REGISTER_PROCESS_SINGLE(kCategoryStarObject, actionStarnet, starnet, shared("Starnet++"));
     AN_REGISTER_PROCESS_TOPLEVEL(kCategoryMultiImageStacking, actionStarmask_Recombination, starmaskRecombination,
                                  shared("Starmask Recombination"));
-    AN_REGISTER_PROCESS_TOPLEVEL(kCategoryMultiImageStacking, actionProfiled_Starmask_Recombination,
-                                 profiledStarmaskRecombination, shared("Profiled Starmask Recombination"));
     AN_REGISTER_PROCESS_SINGLE(kCategoryStarObject, actionStar_Reduction, executeStarReduction,
                                shared("Star Reduction"));
     AN_REGISTER_PROCESS_SINGLE(kCategoryColor, actionSCNR, executeSCNR, shared("SCNR"));
@@ -652,18 +603,16 @@ void registerBuiltinProcessDescriptors()
     AN_REGISTER_PROCESS_SINGLE(kCategoryGeometry, actionResize, executeResize, shared("Resize"));
     AN_REGISTER_PROCESS_SINGLE(kCategoryGeometry, actionIntegerResample, executeIntegerResample,
                                shared("Integer Resample"));
-    AN_REGISTER_PROCESS_SINGLE(kCategoryGeometry, actionCFA_Integer_Resample, executeCFAIntegerResample,
+    AN_REGISTER_PROCESS_SINGLE(kCategorySensorCalibration, actionCFA_Integer_Resample, executeCFAIntegerResample,
                                shared("CFA Integer Resample"));
     AN_REGISTER_PROCESS_SINGLE(kCategoryGeometry, actionCrop, executeCrop, exclusive("Crop"));
     AN_REGISTER_PROCESS_SINGLE(kCategoryGeometry, actionRotate, executeRotate, exclusive("Rotate"));
     AN_REGISTER_PROCESS_SINGLE(kCategoryMaskGeneration, actionMask_Drawing, executeMaskDrawing, shared("Mask Drawing"));
-    AN_REGISTER_PROCESS_SINGLE(kCategorySensorCalibration, actionRange_Selection, executeRangeSelection,
+    AN_REGISTER_PROCESS_SINGLE(kCategoryMaskGeneration, actionRange_Selection, executeRangeSelection,
                                shared("Range Selection"));
     AN_REGISTER_PROCESS_SINGLE(kCategoryNonInteractive, actionSelect_Mask, executeSelectMask, noProcess());
     AN_REGISTER_PROCESS_SINGLE(kCategoryNonInteractive, actionRemove_Mask, executeRemoveMask, noProcess());
     AN_REGISTER_PROCESS_SINGLE(kCategoryStarObject, actionStar_Mask, executeStarMask, shared("Star Mask"));
-    AN_REGISTER_PROCESS_SINGLE(kCategoryStarObject, actionStarnet_Star_Mask, executeStarnetStarMask,
-                               shared("Starnet++ Star Mask"));
     AN_REGISTER_PROCESS_SINGLE(kCategorySharpening, actionCLA_Histogram_Equalization, executeCLAHE, shared("CLAHE"));
     AN_REGISTER_PROCESS_SINGLE(kCategoryColor, actionColor_Saturation, executeColorSaturation,
                                shared("Color Saturation"));
@@ -684,7 +633,6 @@ void registerBuiltinProcessDescriptors()
                                shared("Multiscale Linear Transform"));
     AN_REGISTER_PROCESS_SINGLE(kCategoryFilters, actionMorphological_Transformation, executeMorphologicalTransformation,
                                shared("Morphological Transformation"));
-    AN_REGISTER_PROCESS_SINGLE(kCategorySharpening, actionTighten_Edges, executeTightenEdges, shared("Tighten Edges"));
     AN_REGISTER_PROCESS_SINGLE(kCategoryFilters, actionCosmetic_Correction_Filter, executeCosmeticCorrection,
                                shared("Cosmetic Correction"));
     AN_REGISTER_PROCESS_SINGLE(kCategoryFilters, actionBanding_Reduction_Filter, executeBandingReduction,
@@ -726,12 +674,11 @@ void registerBuiltinProcessDescriptors()
                                  shared("Image Integration Lite"));
     AN_REGISTER_PROCESS_SINGLE(kCategoryColor, actionLinear_Match, executeLinearMatch, shared("Linear Match"));
     AN_REGISTER_PROCESS_SINGLE(kCategoryTransforms, actionPixel_Math_2, executePixelMath, shared("PixelMath"));
-    AN_REGISTER_PROCESS_SINGLE(kCategorySensorCalibration, actionBinarize, executeBinarize, shared("Binarize"));
+    AN_REGISTER_PROCESS_SINGLE(kCategoryMaskGeneration, actionBinarize, executeBinarize, shared("Binarize"));
 
 #undef AN_REGISTER_PROCESS_SINGLE
 #undef AN_REGISTER_PROCESS_TOPLEVEL
 #undef AN_REGISTER_PROCESS_NON_INTERACTIVE
-#undef AN_REGISTER_CHANNEL
 #undef AN_REGISTER_IMAGE_OPERATION
 }
 

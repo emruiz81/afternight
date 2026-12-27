@@ -90,7 +90,8 @@ public:
         radiusValue = new QDoubleSpinBox(horizontalLayoutWidget_4);
         radiusValue->setObjectName("radiusValue");
         radiusValue->setMinimum(0.000000000000000);
-        radiusValue->setMaximum(10.000000000000000);
+        // As wide as the engine's exact Gaussian composes, as Gaussian Blur's and Local Contrast Enhancement's radii.
+        radiusValue->setMaximum(250.000000000000000);
         radiusValue->setSingleStep(0.100000000000000);
         radiusValue->setStepType(QAbstractSpinBox::AdaptiveDecimalStepType);
         radiusValue->setValue(1.000000000000000);
@@ -101,7 +102,7 @@ public:
         radiusSlider = new QSlider(horizontalLayoutWidget_4);
         radiusSlider->setObjectName("radiusSlider");
         radiusSlider->setMinimum(0);
-        radiusSlider->setMaximum(1000);
+        radiusSlider->setMaximum(25000);
         radiusSlider->setValue(100);
         radiusSlider->setOrientation(Qt::Horizontal);
 
@@ -220,10 +221,10 @@ public:
         label_4->setText(QCoreApplication::translate("UnsharpMaskProcess", "Channel", nullptr));
         preview->setText(QCoreApplication::translate("UnsharpMaskProcess", "Preview", nullptr));
 
-        radiusValue->setToolTip(QCoreApplication::translate("UnsharpMaskProcess",
-                                                            "Gaussian blur radius used by the unsharp mask.", nullptr));
-        radiusSlider->setToolTip(QCoreApplication::translate(
-            "UnsharpMaskProcess", "Gaussian blur radius used by the unsharp mask.", nullptr));
+        radiusValue->setToolTip(QCoreApplication::translate(
+            "UnsharpMaskProcess",
+            "The deviation of the Gaussian blur the image is compared with, in pixels, up to 250.", nullptr));
+        radiusSlider->setToolTip(radiusValue->toolTip());
         amountValue->setToolTip(QCoreApplication::translate(
             "UnsharpMaskProcess", "Sharpening amount applied after edge extraction.", nullptr));
         amountSlider->setToolTip(QCoreApplication::translate(

@@ -8,9 +8,11 @@
 /// Thirty-nine registered actions extract a channel or a colour component of an image or convert it to another
 /// representation: thirty-two extractions - a stored channel, the three stored channels, one component or all three of
 /// CIE L*a*b*, L*C*h, XYZ, HSL, HSV, HSI and YCbCr, and the a*b* view - and seven conversions. Every action is one row
-/// of `channelActions()`, which a still image and the frames of a sequence share: the planes it makes, what each is
-/// called, what it converts to; `runChannelAction` runs a row over one image, and the non-interactive processes run it
-/// over the image a view shows and over every frame of the sequence it plays.
+/// of `channelActions()`, which a still image and the frames of a sequence share: the command it is registered as, the
+/// planes it makes, what each is called, what it converts to. The registry registers one command for each row, and the
+/// row is the only place this library declares a command - the shell core still gives each its id, text, menu item and
+/// category; `runChannelAction` runs a row over one image, and the non-interactive processes run it over the image a
+/// view shows and over every frame of the sequence it plays.
 ///
 /// **An extraction is the engine's channel scope.** A stored channel is copied in the image's own representation and
 /// keeps the image's meaning, cards and solution: it is the image's own samples. A colour component is the scope's
@@ -89,9 +91,6 @@ struct ChannelAction
     /// The registered action: "actionExtract_Red_Channel".
     const char* action = "";
 
-    /// The channel extractor's member, and the non-interactive process, it reaches: "extractRedChannel".
-    const char* member = "";
-
     /// What it makes.
     ChannelActionKind kind = ChannelActionKind::Extract;
 
@@ -118,7 +117,8 @@ struct ChannelAction
     const char* progressAfter = "";
 };
 
-/// The thirty-nine registered channel and conversion actions, in the order the registry registers them.
+/// The thirty-nine channel and conversion actions: the registry registers a command for each row, in this order, as a
+/// non-interactive command of the image menu, and for nothing else that extracts from or converts one image.
 ///
 /// @return the table, static.
 [[nodiscard]] AFTERNIGHTPROCESSES_API std::span<const ChannelAction> channelActions() noexcept;
@@ -128,12 +128,6 @@ struct ChannelAction
 /// @param action the action's object name.
 /// @return the row, or null for an action the table does not hold.
 [[nodiscard]] AFTERNIGHTPROCESSES_API const ChannelAction* channelActionNamed(std::string_view action) noexcept;
-
-/// The row the channel extractor's member of a name runs.
-///
-/// @param member the member's name.
-/// @return the row, or null for a member the table does not hold.
-[[nodiscard]] AFTERNIGHTPROCESSES_API const ChannelAction* channelActionOfMember(std::string_view member) noexcept;
 
 /// Whether an action reads a colour image: every extraction does, a conversion does not.
 ///

@@ -258,7 +258,7 @@ public:
     void retranslateUi(QWidget* StarMaskProcess)
     {
         StarMaskProcess->setWindowTitle(QCoreApplication::translate("StarMaskProcess", "Star Mask", nullptr));
-        label_5->setText(QCoreApplication::translate("StarMaskProcess", "Percent Increase", nullptr));
+        label_5->setText(QCoreApplication::translate("StarMaskProcess", "Size Factor", nullptr));
         label_6->setText(QCoreApplication::translate("StarMaskProcess", "Min Size", nullptr));
         label_7->setText(QCoreApplication::translate("StarMaskProcess", "Pixel Increase", nullptr));
         label_8->setText(QCoreApplication::translate("StarMaskProcess", "Max Size", nullptr));
@@ -269,16 +269,25 @@ public:
         // Tooltips
 #if QT_CONFIG(tooltip)
         percentIncreaseValue->setToolTip(QCoreApplication::translate(
-            "StarMaskProcess", "Grow each star mask region by this percentage of its radius.", nullptr));
+            "StarMaskProcess",
+            "The factor each star's radius, its full width at half maximum, is multiplied by before Pixel Increase is "
+            "added: 0.50 halves it.",
+            nullptr));
         percentIncreaseSlider->setToolTip(percentIncreaseValue->toolTip());
         pixelIncreaseValue->setToolTip(QCoreApplication::translate(
             "StarMaskProcess", "Grow each star mask region by this fixed number of pixels.", nullptr));
         pixelIncreaseSlider->setToolTip(pixelIncreaseValue->toolTip());
         minSizeValue->setToolTip(QCoreApplication::translate(
-            "StarMaskProcess", "Minimum star radius in pixels to include in the mask.", nullptr));
+            "StarMaskProcess",
+            "The smallest star painted: a star is painted when twice its full width at half maximum, in pixels, is "
+            "at least this.",
+            nullptr));
         minSizeSlider->setToolTip(minSizeValue->toolTip());
         maxSizeValue->setToolTip(QCoreApplication::translate(
-            "StarMaskProcess", "Maximum star radius in pixels to include in the mask.", nullptr));
+            "StarMaskProcess",
+            "The largest star painted: a star is painted when twice its full width at half maximum, in pixels, is at "
+            "most this.",
+            nullptr));
         maxSizeSlider->setToolTip(maxSizeValue->toolTip());
         starShapeSelector->setToolTip(QCoreApplication::translate(
             "StarMaskProcess", "Shape of the brightness falloff applied to each star in the mask.", nullptr));

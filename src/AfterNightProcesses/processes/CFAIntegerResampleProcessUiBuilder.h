@@ -20,6 +20,8 @@
 #include <QtWidgets/QGridLayout>
 #include <QtWidgets/QWidget>
 
+#include "processes/ImageSizeLimits.h"
+#include "processes/ImageSizeSpinBox.h"
 #include "theme/AnDesignTokens.h"
 
 namespace an::ui::processes
@@ -131,19 +133,19 @@ public:
         label->setObjectName("label");
         sizeLayout->addWidget(label, 1, 0);
 
-        originalWidth = new QSpinBox(groupBox);
+        originalWidth = new ImageSizeSpinBox(groupBox);
         originalWidth->setObjectName("originalWidth");
         originalWidth->setReadOnly(true);
         originalWidth->setMinimum(1);
-        originalWidth->setMaximum(100000);
+        originalWidth->setMaximum(kMaximumImageSide);
         originalWidth->setMinimumWidth(80);
         sizeLayout->addWidget(originalWidth, 1, 1);
 
-        targetWidth = new QSpinBox(groupBox);
+        targetWidth = new ImageSizeSpinBox(groupBox);
         targetWidth->setObjectName("targetWidth");
         targetWidth->setReadOnly(true);
         targetWidth->setMinimum(1);
-        targetWidth->setMaximum(100000);
+        targetWidth->setMaximum(kMaximumImageSide);
         targetWidth->setMinimumWidth(80);
         sizeLayout->addWidget(targetWidth, 1, 2);
 
@@ -151,19 +153,19 @@ public:
         label_2->setObjectName("label_2");
         sizeLayout->addWidget(label_2, 2, 0);
 
-        originalHeight = new QSpinBox(groupBox);
+        originalHeight = new ImageSizeSpinBox(groupBox);
         originalHeight->setObjectName("originalHeight");
         originalHeight->setReadOnly(true);
         originalHeight->setMinimum(1);
-        originalHeight->setMaximum(100000);
+        originalHeight->setMaximum(kMaximumImageSide);
         originalHeight->setMinimumWidth(80);
         sizeLayout->addWidget(originalHeight, 2, 1);
 
-        targetHeight = new QSpinBox(groupBox);
+        targetHeight = new ImageSizeSpinBox(groupBox);
         targetHeight->setObjectName("targetHeight");
         targetHeight->setReadOnly(true);
         targetHeight->setMinimum(1);
-        targetHeight->setMaximum(100000);
+        targetHeight->setMaximum(kMaximumImageSide);
         targetHeight->setMinimumWidth(80);
         sizeLayout->addWidget(targetHeight, 2, 2);
 

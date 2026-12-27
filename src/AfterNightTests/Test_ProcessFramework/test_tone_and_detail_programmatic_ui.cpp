@@ -149,8 +149,8 @@ TEST(HighPassFilterProgrammaticUiTest, ConstructorDefaultsMatchContract)
     expectButtonSet(ui.buttonBox, {QDialogButtonBox::Apply, QDialogButtonBox::Close, QDialogButtonBox::Reset});
 }
 
-// The SCNR dialog opens at full amount keeping the lightness, its slider at the end of the thousand steps the window
-// binds it to, with Apply and Close.
+// The SCNR window opens at full amount keeping the lightness, its slider at the end of the thousand steps the window
+// binds it to, the preview on, with Apply, Close and Reset.
 TEST(SCNRProgrammaticUiTest, ConstructorDefaultsMatchContract)
 {
     QWidget host;
@@ -162,14 +162,16 @@ TEST(SCNRProgrammaticUiTest, ConstructorDefaultsMatchContract)
     ASSERT_NE(ui.preserveLightness, nullptr);
     ASSERT_NE(ui.targetImageSelector, nullptr);
 
-    EXPECT_EQ(host.size(), QSize(360, 190));
+    ASSERT_NE(ui.preview, nullptr);
+    ASSERT_NE(ui.previewLayout, nullptr);
+    EXPECT_TRUE(ui.preview->isChecked());
     EXPECT_EQ(host.windowTitle(), QStringLiteral("SCNR"));
     EXPECT_TRUE(ui.preserveLightness->isChecked());
     EXPECT_DOUBLE_EQ(ui.amountValue->value(), 1.0);
     EXPECT_EQ(ui.amountSlider->minimum(), 0);
     EXPECT_EQ(ui.amountSlider->maximum(), 1000);
     EXPECT_EQ(ui.amountSlider->value(), ui.amountSlider->maximum());
-    expectButtonSet(ui.buttonBox, {QDialogButtonBox::Apply, QDialogButtonBox::Close});
+    expectButtonSet(ui.buttonBox, {QDialogButtonBox::Apply, QDialogButtonBox::Close, QDialogButtonBox::Reset});
 }
 
 // The Unsharp Mask dialog opens at a radius and an amount of one, the preview on, and Apply, Close and Reset.

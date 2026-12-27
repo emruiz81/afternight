@@ -28,6 +28,13 @@
       "data": ["linear"],
       "shows": "The CLA Histogram Equalization task's column on the linear master stretched by Histogram Transformation at Shadows and Midtones 0.02, with Grid Size at 8 and Contrast Limit at 1.50, the preview on",
       "options": ["-Prepare", "Process > Intensity Transformations > Histogram Transformation|shadowsValue=0.02;midtonesValue=0.02", "-Page", "processes\\sharpening\\clahe.md", "-Set", "contrastLimitValue=1.5", "-Crop", "column", "-Height", "980"]
+    },
+    {
+      "picture": "assets/images/processes/sharpening/dark-structure-enhance.webp",
+      "page": "processes/sharpening/dark-structure-enhance.md",
+      "data": ["linear"],
+      "shows": "The Dark Structure Enhance task's column at its defaults on the linear master stretched by Histogram Transformation at Shadows and Midtones 0.02, its preview area in the middle of the canvas",
+      "options": ["-Prepare", "Process > Intensity Transformations > Histogram Transformation|shadowsValue=0.02;midtonesValue=0.02", "-Page", "processes\\sharpening\\dark-structure-enhance.md", "-Crop", "column", "-Height", "980"]
     }
   ]
 }

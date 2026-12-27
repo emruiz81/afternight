@@ -87,7 +87,6 @@ AN_SPATIAL_PAGE_CASES(NonLocalBayes, "denoising", "actionNon_Local_Bayes_Filter"
 AN_SPATIAL_PAGE_CASES(TotalVariationDenoise, "denoising", "actionTotal_Variation_Denoise_Filter")
 AN_SPATIAL_PAGE_CASES(UnsharpMask, "sharpening_enhancement", "actionUnsharp_Mask")
 AN_SPATIAL_PAGE_CASES(HighPass, "sharpening_enhancement", "actionHigh_Pass")
-AN_SPATIAL_PAGE_CASES(TightenEdges, "sharpening_enhancement", "actionTighten_Edges")
 AN_SPATIAL_PAGE_CASES(LocalContrastEnhancement, "sharpening_enhancement", "actionLocal_Contrast_Enhancement")
 AN_SPATIAL_PAGE_CASES(ClaHistogramEqualization, "sharpening_enhancement", "actionCLA_Histogram_Equalization")
 AN_SPATIAL_PAGE_CASES(MorphologicalTransformation, "filters", "actionMorphological_Transformation")

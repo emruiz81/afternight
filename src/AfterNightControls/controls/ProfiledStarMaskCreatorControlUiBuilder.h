@@ -225,7 +225,9 @@ public:
         label_2->setText(QCoreApplication::translate("ProfiledStarMaskCreatorControl", "Soften Edges", nullptr));
         shapedAreasGroup->setTitle(
             QCoreApplication::translate("ProfiledStarMaskCreatorControl", "Shaped Areas", nullptr));
-        label_3->setText(QCoreApplication::translate("ProfiledStarMaskCreatorControl", "% Pixel Increase", nullptr));
+        label_3->setText(QCoreApplication::translate("ProfiledStarMaskCreatorControl", "Size Factor", nullptr));
+        percentPixelIncreaseValue->setToolTip(QCoreApplication::translate(
+            "ProfiledStarMaskCreatorControl", "The factor a shaped area's radius is multiplied by.", nullptr));
         label_4->setText(QCoreApplication::translate("ProfiledStarMaskCreatorControl", "Pixel Increase", nullptr));
         label_5->setText(QCoreApplication::translate("ProfiledStarMaskCreatorControl", "Shape", nullptr));
     } // retranslateUi

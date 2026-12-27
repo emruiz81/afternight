@@ -91,9 +91,10 @@ inline BandingReductionProcessUiElements buildBandingReductionProcessUi(QWidget*
     ui.amountSlider->setValue(1000);
     grid->addWidget(ui.amountSlider, 0, 2);
 
-    // Row 1: Protect From Highlights (spans all columns)
+    // Row 1: the highlights left out of the measurement (spans all columns)
     ui.protectFromHighlights = new QCheckBox(
-        QCoreApplication::translate("BandingReductionProcess", "Protect From Highlights", nullptr), parent);
+        QCoreApplication::translate("BandingReductionProcess", "Exclude highlights from the measurement", nullptr),
+        parent);
     ui.protectFromHighlights->setObjectName(QStringLiteral("protectFromHighlights"));
     grid->addWidget(ui.protectFromHighlights, 1, 0, 1, 3);
 
@@ -192,11 +193,16 @@ inline BandingReductionProcessUiElements buildBandingReductionProcessUi(QWidget*
     ui.amountSlider->setToolTip(
         QCoreApplication::translate("BandingReductionProcess", "Strength of the banding reduction effect.", nullptr));
     ui.protectFromHighlights->setToolTip(QCoreApplication::translate(
-        "BandingReductionProcess", "Prevent the filter from affecting bright areas.", nullptr));
-    ui.sigmaValue->setToolTip(QCoreApplication::translate("BandingReductionProcess",
-                                                          "Standard deviation for the banding detection.", nullptr));
-    ui.sigmaSlider->setToolTip(QCoreApplication::translate("BandingReductionProcess",
-                                                           "Standard deviation for the banding detection.", nullptr));
+        "BandingReductionProcess",
+        "Leave the bright samples out of the measurement of each row, so a bright object does not raise its median. "
+        "They are still corrected with the rest of the row.",
+        nullptr));
+    ui.sigmaValue->setToolTip(QCoreApplication::translate(
+        "BandingReductionProcess",
+        "Where the highlights start: the background plus the image's robust scale divided by this. A larger value "
+        "leaves more samples out.",
+        nullptr));
+    ui.sigmaSlider->setToolTip(ui.sigmaValue->toolTip());
     ui.verticalBanding->setToolTip(QCoreApplication::translate(
         "BandingReductionProcess", "Check this if the banding is vertical instead of horizontal.", nullptr));
 

@@ -136,7 +136,7 @@ StarMaskProcess::StarMaskProcess(ImageViewControl* control)
     m_ui.starShapeSelector->addItem("Linear");
     m_ui.starShapeSelector->addItem("Truncated Linear");
     m_ui.starShapeSelector->addItem("Cubic");
-    m_ui.starShapeSelector->addItem("Quadratic");
+    m_ui.starShapeSelector->addItem("Quartic");
 
     m_profileTypeSelector->addItem("Gaussian");
     m_profileTypeSelector->addItem("Moffat");
@@ -582,14 +582,24 @@ an::Status StarMaskProcess::executeTypedProcessImpl(const an::ui::ProcessSource&
 an::ui::ProcessStep StarMaskProcess::describeTypedProcessStep(const StarMaskParams& params) const
 {
     const an::StarDetectionRequest& detection = params.detection;
+    // The detector's windows and checks, which decide the stars a mask paints, beside the painting's own values.
+    const std::string windows = fmt::format(
+        "Roundness: {:.2f} to {:.2f}, Amplitude: {}, Convergence: {}, Relax PSF Checks: {}{}",
+        detection.minimumRoundness, detection.maximumRoundness,
+        detection.maximumAmplitude > detection.minimumAmplitude
+            ? fmt::format("{:.4f} to {:.4f}", detection.minimumAmplitude, detection.maximumAmplitude)
+            : std::string("any"),
+        detection.convergence, detection.relaxedChecks ? "yes" : "no",
+        detection.model == an::PsfModel::MoffatFreeBeta ? fmt::format(", Minimum Beta: {:.2f}", detection.minimumBeta)
+                                                        : std::string());
     return an::ui::ProcessStep{
         .name = historyStepName(),
         .description = fmt::format(
-            "Created in {} mode. Radius: {}, Threshold: {:.2f}, Profile: {}{}. Percent Increase: {:.2f}, Pixel "
+            "Created in {} mode. Radius: {}, Threshold: {:.2f}, Profile: {}{}, {}. Size Factor: {:.2f}, Pixel "
             "Increase: {}, Min Size: {}, Max Size: {}, Star Shape: {}",
             params.shapedAreas ? "shaped areas" : "binary areas", detection.searchRadius, detection.noiseSigma,
             detection.model == an::PsfModel::MoffatFreeBeta ? "Moffat" : "Gaussian",
-            params.useLightness ? ", on the lightness" : "", params.shape.sizeScale, params.shape.sizeIncrease,
+            params.useLightness ? ", on the lightness" : "", windows, params.shape.sizeScale, params.shape.sizeIncrease,
             params.shape.minimumSize, params.shape.maximumSize, params.shapeName)};
 }
 

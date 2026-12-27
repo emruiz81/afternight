@@ -8,6 +8,7 @@
 #include "controls/ImageSelectorTooltipBuilder.h"
 #include "controls/ProcessPageLayout.h"
 #include "processes/ProcessCommonUtils.h"
+#include "processes/StretchProcessSupport.h"
 
 #include <fmt/format.h>
 
@@ -27,39 +28,36 @@ void addReferenceImageItem(QComboBox* selector, const ImageViewControl* control)
 
 } // anonymous namespace
 
-LinearMatchProcess::LinearMatchProcess(ImageViewControl* control) : ImageProcessControl(control, getProcessNameStatic())
+LinearMatchProcess::LinearMatchProcess(ImageViewControl* control)
+    : an::ui::TypedProcessControl<LinearMatchSettings>(control, getProcessNameStatic())
 {
-    setFixedSizeWindow(true);
-    setWindowSizeFitMultipliers(1.1, 1.0);
-
     m_ui = an::ui::processes::buildLinearMatchProcessUi(this);
     setProcessDescription(QStringLiteral("Match the target image linear response to a selected reference image."));
 
-    this->setAttribute(Qt::WA_DeleteOnClose);
+    initializeStandardProcess(m_ui.horizontalLayoutMain, m_ui.previewLayout, m_ui.preview, m_ui.buttonBox,
+                              m_ui.targetImageSelector, nullptr,
+                              /*supportPerChannel=*/false,
+                              /*showWaitingSpinner=*/false);
 
     QObject::connect(m_ui.referenceImageSelector, &QComboBox::currentTextChanged, this,
                      &LinearMatchProcess::on_referenceImageSelector_currentTextChanged);
-    QObject::connect(m_ui.buttonBox, &QDialogButtonBox::clicked, this,
-                     &LinearMatchProcess::on_dialog_box_button_clicked);
-
     INIT_D_SPINBOX_CTRL(rejectLowControl, m_ui.rejectLowValue, m_ui.rejectLowSlider,
                         &LinearMatchProcess::on_rejectLowChanged);
     INIT_D_SPINBOX_CTRL(rejectHighControl, m_ui.rejectHighValue, m_ui.rejectHighSlider,
                         &LinearMatchProcess::on_rejectHighChanged);
 
     updateWindowTitle();
+    rebuildReferenceImageSelector();
 
-    m_SupportTargetViewControlSelection = true;
-    initializeTargetViewControlComboBox(m_ui.targetImageSelector);
-
-    initialize();
+    m_FixedLayout = false;
+    setupPreviewControl(false);
 
     refreshTheme();
 }
 
 void LinearMatchProcess::onImageUpdated(ImageViewControl* ctrl)
 {
-    ImageProcessControl::onImageUpdated(ctrl);
+    ImageRTPreviewControl::onImageUpdated(ctrl);
     if (ctrl == m_image_view_control)
     {
         rebuildReferenceImageSelector(m_ui.referenceImageSelector->currentText());
@@ -68,13 +66,13 @@ void LinearMatchProcess::onImageUpdated(ImageViewControl* ctrl)
 
 void LinearMatchProcess::onViewControlUpdated(const ImageViewControl* ctrl)
 {
-    ImageProcessControl::onViewControlUpdated(ctrl);
+    ImageRTPreviewControl::onViewControlUpdated(ctrl);
     rebuildReferenceImageSelector(m_ui.referenceImageSelector->currentText());
 }
 
 void LinearMatchProcess::onViewControlCreated(const ImageViewControl* ctrl)
 {
-    ImageProcessControl::onViewControlCreated(ctrl);
+    ImageRTPreviewControl::onViewControlCreated(ctrl);
     if (ctrl != m_image_view_control && imageIsCompatible(ctrl))
     {
         addReferenceImageItem(m_ui.referenceImageSelector, ctrl);
@@ -83,7 +81,7 @@ void LinearMatchProcess::onViewControlCreated(const ImageViewControl* ctrl)
 
 void LinearMatchProcess::onViewControlDestroyed(const ImageViewControl* ctrl)
 {
-    ImageProcessControl::onViewControlDestroyed(ctrl);
+    ImageRTPreviewControl::onViewControlDestroyed(ctrl);
     auto imageName = QString::fromUtf8(ctrl->getUniqueName());
     int idx = m_ui.referenceImageSelector->findText(imageName);
     if (idx != -1)
@@ -95,13 +93,13 @@ void LinearMatchProcess::onViewControlDestroyed(const ImageViewControl* ctrl)
 
         m_ui.referenceImageSelector->removeItem(idx);
     }
-    updateOkButton();
+    updateApplyButton();
 }
 
 void LinearMatchProcess::onViewControlRenamed(const std::string& newName, const std::string& oldName,
                                               const ImageViewControl* ctrl)
 {
-    ImageProcessControl::onViewControlRenamed(newName, oldName, ctrl);
+    ImageRTPreviewControl::onViewControlRenamed(newName, oldName, ctrl);
     auto newImageName = QString::fromUtf8(newName);
     auto oldImageName = QString::fromUtf8(oldName);
 
@@ -121,8 +119,8 @@ void LinearMatchProcess::onViewControlChanged(ImageViewControl* oldCtrl, ImageVi
     }
     else
     {
-        ImageProcessControl::onViewControlChanged(oldCtrl, newCtrl);
-        initialize();
+        ImageRTPreviewControl::onViewControlChanged(oldCtrl, newCtrl);
+        rebuildReferenceImageSelector();
     }
 }
 
@@ -147,22 +145,6 @@ void LinearMatchProcess::refreshTheme()
 
 LinearMatchProcess::~LinearMatchProcess() {}
 
-std::unique_ptr<an::ui::ProcessPageLayout> LinearMatchProcess::makePageLayout()
-{
-    // The least width the window states for the reject sliders would push their rows, beside the labels' column and the
-    // fields, past the column's padding: in a column they take what their rows leave them.
-    for (QSlider* const slider : {m_ui.rejectLowSlider, m_ui.rejectHighSlider})
-    {
-        slider->setMinimumWidth(0);
-    }
-    return ImageProcessControl::makePageLayout();
-}
-
-void LinearMatchProcess::initialize()
-{
-    rebuildReferenceImageSelector();
-}
-
 void LinearMatchProcess::rebuildReferenceImageSelector(const QString& preferredSelection)
 {
     const QString desiredSelection = preferredSelection.isEmpty() ? NO_IMAGE_STR : preferredSelection;
@@ -183,20 +165,33 @@ void LinearMatchProcess::rebuildReferenceImageSelector(const QString& preferredS
 
     const int selectionIndex = m_ui.referenceImageSelector->findText(desiredSelection);
     m_ui.referenceImageSelector->setCurrentIndex(selectionIndex != -1 ? selectionIndex : 0);
-    updateOkButton();
+    updateApplyButton();
 }
 
-void LinearMatchProcess::updateOkButton()
+void LinearMatchProcess::updateApplyButton()
 {
-    m_ui.buttonBox->button(QDialogButtonBox::Ok)
+    m_ui.buttonBox->button(QDialogButtonBox::Apply)
         ->setEnabled(!m_ExecutionInProgress && m_ui.referenceImageSelector->currentText() != NO_IMAGE_STR);
 }
 
 LinearMatchProcess::Settings LinearMatchProcess::settings() const
 {
-    return Settings{.referenceName = m_ui.referenceImageSelector->currentText(),
-                    .range = an::ui::processes::FractionRange{.lowest = rejectLowControl->getValue(),
-                                                              .highest = rejectHighControl->getValue()}};
+    Settings asked{.referenceName = m_ui.referenceImageSelector->currentText(),
+                   .range = an::ui::processes::FractionRange{.lowest = rejectLowControl->getValue(),
+                                                             .highest = rejectHighControl->getValue()}};
+    if (const ImageViewControl* referenceView = referenceViewNamed(asked.referenceName);
+        referenceView != nullptr && referenceView->hasImage())
+    {
+        asked.reference = referenceView->document().asset();
+    }
+    asked.target = m_image_view_control != nullptr ? m_image_view_control->document().asset() : nullptr;
+    asked.area = previewArea();
+    return asked;
+}
+
+LinearMatchSettings LinearMatchProcess::getParams() const
+{
+    return settings();
 }
 
 std::string LinearMatchProcess::stepDescription(const Settings& settings, const std::string& targetName,
@@ -217,81 +212,121 @@ ImageViewControl* LinearMatchProcess::referenceViewNamed(const QString& name) co
     return process_utils::findViewControlByName(name);
 }
 
-void LinearMatchProcess::executeLinearMatch()
+an::ui::ProcessStep LinearMatchProcess::describeTypedProcessStep(const LinearMatchSettings& params) const
 {
-    if (m_ExecutionInProgress || m_image_view_control == nullptr || !m_image_view_control->hasImage())
-    {
-        return;
-    }
-    // The dialog and the reference's image are read here, on the GUI thread; the run reads only these.
-    const Settings asked = settings();
-    ImageViewControl* referenceView = referenceViewNamed(asked.referenceName);
-    if (referenceView == nullptr || !referenceView->hasImage())
-    {
-        notifyErrorMessage(QStringLiteral("Linear Match"), tr("The selected reference image is no longer available."));
-        return;
-    }
-    const std::shared_ptr<const an::consumer::ImageAsset> reference = referenceView->document().asset();
-
-    m_ExecutionInProgress = true;
-    m_ui.buttonBox->button(QDialogButtonBox::Ok)->setEnabled(false);
-    m_ui.buttonBox->button(QDialogButtonBox::Close)->setEnabled(false);
-
-    const bool sequence = m_image_view_control->isSequence();
-    LOG_INFO("Executing process '{}' on {} '{}'... ", getProcessName(), sequence ? "sequence" : "image",
-             m_image_view_control->getUniqueName());
-
-    an::ui::processes::InPlaceRunRequest request;
-    request.words = an::ui::processes::GeometryRunWords{
-        .title = QStringLiteral("Linear Match"),
-        .progressText = QString::fromStdString(
-            fmt::format("Executing linear match to sequence {}", m_image_view_control->getUniqueName())),
-        .errorTitle = QStringLiteral("Error running linear match"),
-        .errorLead = "An error occurred when executing the linear match process"};
-    request.stepName = historyStepName();
-    request.stepDescription = stepDescription(asked, m_image_view_control->getUniqueName(), sequence);
-    request.operation =
-        [reference, range = asked.range](const an::ui::ExecutionScope& scope,
-                                         const an::ui::ProcessSource& source) -> an::Result<an::consumer::ImageAsset> {
-        an::Result<an::ui::processes::ReferenceRead> read =
-            an::ui::processes::ReferenceRead::read(scope, an::ui::processes::ToolReference{.asset = reference}, source);
-        if (!read.hasValue())
-        {
-            return read.status();
-        }
-        return an::ui::processes::matchLinearly(scope, source, read->source(), range);
-    };
-    // The reference is another view's image, leased before the run is admitted.
-    request.reads = {reference};
-    request.stop = beginRunStop();
-    request.inFlight = beginRunInFlight();
-    request.process = this;
-    request.admissionHook = admissionHook();
-    QPointer<LinearMatchProcess> guard(this);
-    an::ui::processes::runInPlace(*m_image_view_control, std::move(request),
-                                  [guard](const an::ui::processes::GeometryRunOutcome& outcome) {
-                                      if (guard)
-                                      {
-                                          guard->finishRun(outcome);
-                                      }
-                                  });
+    return an::ui::ProcessStep{
+        .name = historyStepName(),
+        .description = stepDescription(
+            params, m_image_view_control != nullptr ? m_image_view_control->getUniqueName() : std::string(),
+            m_image_view_control != nullptr && m_image_view_control->isSequence())};
 }
 
-void LinearMatchProcess::finishRun(const an::ui::processes::GeometryRunOutcome& outcome)
+std::vector<std::shared_ptr<const an::consumer::ImageAsset>>
+LinearMatchProcess::typedImagesRead(const LinearMatchSettings& params) const
 {
-    m_ExecutionInProgress = false;
-    if (outcome.published)
+    // The reference is another view's image, leased before the run is admitted.
+    if (params.reference == nullptr)
     {
-        LOG_INFO("Process '{}' executed successfully on '{}'", getProcessName(),
-                 m_image_view_control != nullptr ? m_image_view_control->getUniqueName() : std::string());
+        return {};
     }
-    if (outcome.published || m_ProcessCloseRequested)
+    return {params.reference};
+}
+
+bool LinearMatchProcess::isTypedIdentity(const LinearMatchSettings& params) const
+{
+    // Without a reference there is nothing to match to: the preview shows the image as it is.
+    return params.reference == nullptr;
+}
+
+an::Status LinearMatchProcess::executeTypedProcessImpl(const an::ui::ProcessSource& source,
+                                                       an::ui::ProcessDestination& destination,
+                                                       const an::ui::ProcessRun& run, const LinearMatchSettings& params,
+                                                       an::ui::ExecutionScope& scope)
+{
+    if (params.reference == nullptr)
     {
-        close();
-        return;
+        return an::Status::failure(an::ErrorCode::InvalidArgument, "Choose the reference image to match.");
     }
-    m_ui.buttonBox->button(QDialogButtonBox::Close)->setEnabled(true);
-    updateOkButton();
+    an::Result<an::ui::processes::ReferenceRead> reference = an::ui::processes::ReferenceRead::read(
+        scope, an::ui::processes::ToolReference{.asset = params.reference}, source);
+    if (!reference.hasValue())
+    {
+        return reference.status();
+    }
+    // A run over a view of the target - a preview area, or what an interactive frame runs over - is matched by the
+    // match of the whole target, so the view shows what the Apply writes there.
+    an::Result<an::FrameNormalization> match = [&]() -> an::Result<an::FrameNormalization> {
+        if (!an::ui::processes::readsViewOfTarget(run, params.area))
+        {
+            return an::ui::processes::measureLinearMatch(scope, source, reference->source(), params.range);
+        }
+        if (params.target == nullptr)
+        {
+            return an::Status::failure(an::ErrorCode::NotInitialized, "the preview's image is not known");
+        }
+        // The framework holds the target still while a view of it is processed; a writer waiting for it means the
+        // image is changing, and the preview is asked for again.
+        an::Result<an::consumer::AssetReadLease> whole = params.target->tryRead();
+        if (!whole.hasValue())
+        {
+            return an::Status::failure(an::ErrorCode::Cancelled, "the image changes; the preview is asked for again");
+        }
+        return an::ui::processes::measureLinearMatch(scope, an::ui::ProcessSource::of(*whole), reference->source(),
+                                                     params.range);
+    }();
+    if (!match.hasValue())
+    {
+        return match.status();
+    }
+    an::Result<an::consumer::ImageAsset> matched = an::ui::processes::applyLinearMatch(scope, source, *match);
+    if (!matched.hasValue())
+    {
+        return matched.status();
+    }
+    return destination.replace(std::move(*matched));
+}
+
+bool LinearMatchProcess::isPreviewEnabled() const
+{
+    return m_ui.preview->isChecked();
+}
+
+void LinearMatchProcess::enablePreview(bool enabled)
+{
+    m_ui.preview->setChecked(enabled);
+}
+
+void LinearMatchProcess::resetSettings()
+{
+    ImageRTPreviewControl::resetSettings();
+    rejectLowControl->setValue(0.0);
+    rejectHighControl->setValue(0.92);
+    if (m_ui.preview->isChecked())
+    {
+        schedulePreviewProcessExecution();
+    }
+}
+
+void LinearMatchProcess::settingsUpdatedImpl()
+{
+    updateApplyButton();
+}
+
+void LinearMatchProcess::enableProcessControlsImpl(bool enabled)
+{
+    m_ui.buttonBox->button(QDialogButtonBox::Close)->setEnabled(enabled);
+    m_ui.buttonBox->button(QDialogButtonBox::Reset)->setEnabled(enabled);
+    m_ui.referenceImageSelector->setEnabled(enabled);
+    rejectLowControl->setEnabled(enabled);
+    rejectHighControl->setEnabled(enabled);
+    if (enabled)
+    {
+        updateApplyButton();
+    }
+    else
+    {
+        m_ui.buttonBox->button(QDialogButtonBox::Apply)->setEnabled(false);
+    }
 }
 
 bool LinearMatchProcess::imageIsCompatible(const ImageViewControl* candidate) const
@@ -302,27 +337,15 @@ bool LinearMatchProcess::imageIsCompatible(const ImageViewControl* candidate) co
 
 void LinearMatchProcess::on_referenceImageSelector_currentTextChanged(const QString&)
 {
-    updateOkButton();
+    settingsUpdated();
 }
 
-void LinearMatchProcess::on_rejectLowChanged(double) {}
-
-void LinearMatchProcess::on_rejectHighChanged(double) {}
-
-void LinearMatchProcess::on_dialog_box_button_clicked(QAbstractButton* button)
+void LinearMatchProcess::on_rejectLowChanged(double)
 {
-    QDialogButtonBox* buttonBox = qobject_cast<QDialogButtonBox*>(sender());
-    if (!buttonBox)
-        return;
+    settingsUpdated();
+}
 
-    QDialogButtonBox::StandardButton sb = buttonBox->standardButton(button);
-
-    if (sb == QDialogButtonBox::Ok)
-    {
-        executeLinearMatch();
-    }
-    else if (sb == QDialogButtonBox::Close)
-    {
-        this->close();
-    }
+void LinearMatchProcess::on_rejectHighChanged(double)
+{
+    settingsUpdated();
 }

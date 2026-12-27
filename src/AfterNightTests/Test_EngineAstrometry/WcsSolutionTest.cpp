@@ -13,16 +13,20 @@
 #include "CatalogTestSupport.h"
 
 #include <AfterNightEngine/Algorithms/Astrometry/WcsSolution.h>
+#include <AfterNightEngine/Algorithms/Geometry/Geometry.h>
 #include <AfterNightEngine/Core/ErrorCode.h>
+#include <AfterNightEngine/Image/ImageDescriptor.h>
 
 #include <gtest/gtest.h>
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <limits>
 #include <numbers>
+#include <optional>
 #include <string>
 #include <utility>
 
@@ -443,6 +447,180 @@ TEST(WcsSolutionTest, AResizeWhoseScalesAgreeWithinAThousandthCarriesTheDistorti
         an::resizeWcsSolution(original.withoutDistortion(), smallX, smallY, 614u, 460u);
     ASSERT_TRUE(linear.hasValue()) << linear.status().message();
     EXPECT_FALSE(linear->distortion().hasForwardModel() || linear->distortion().hasInverseModel());
+}
+
+// A frame rotated by the engine's rotation plan is still solved by the solution rotated with it: every pixel of the
+// rotated frame points where the source pixel the plan sampled it from pointed, within a hundredth of a pixel, for any
+// angle, on the source's canvas and on one grown to hold every rotated pixel. The plan states a pixel by its centre at
+// a whole number and a solution by its edges at whole numbers, half a pixel apart.
+TEST(WcsSolutionTest, ARotatedFramesPixelsPointWhereTheRotationPlanTookThem)
+{
+    constexpr double kTilt = 23.0 * std::numbers::pi / 180.0;
+    an::WcsSolutionRequest request;
+    request.referencePixel = {.x = 700.25, .y = 911.5};
+    request.referencePoint = {.rightAscensionDegrees = 210.8, .declinationDegrees = 54.35};
+    request.linear = {.cd11 = -kScaleDegrees * std::cos(kTilt),
+                      .cd12 = kScaleDegrees * std::sin(kTilt),
+                      .cd21 = kScaleDegrees * std::sin(kTilt),
+                      .cd22 = kScaleDegrees * std::cos(kTilt)};
+    request.imageWidth = 2047u;
+    request.imageHeight = 1366u;
+    const an::Result<an::WcsSolution> original = an::WcsSolution::create(request);
+    ASSERT_TRUE(original.hasValue()) << original.status().message();
+    const std::optional<an::ImageExtent> extent =
+        an::ImageExtent::create(request.imageWidth, request.imageHeight, 1u, an::defaultEngineLimits());
+    ASSERT_TRUE(extent.has_value());
+    const std::optional<an::ImageDescriptor> source =
+        an::ImageDescriptor::create(an::ImageDescriptorRequest{.extent = *extent,
+                                                               .sampleType = an::SampleType::Float32,
+                                                               .channelSchema = an::ChannelSchema::Mono,
+                                                               .colorSpace = an::ColorSpace::Unspecified,
+                                                               .numericDomain = an::NumericDomain::NormalizedLinear,
+                                                               .cfa = an::CfaDescriptor{},
+                                                               .coordinateOrigin = an::CoordinateOrigin::TopLeft,
+                                                               .pixelAspectRatio = 1.0});
+    ASSERT_TRUE(source.has_value());
+
+    for (const double degrees : {-17.5, 0.75, 30.0, 90.0, 135.0, 241.3})
+    {
+        for (const an::RotationCanvas canvas : {an::RotationCanvas::Preserve, an::RotationCanvas::ExpandToFit})
+        {
+            SCOPED_TRACE(std::to_string(degrees) + (canvas == an::RotationCanvas::Preserve ? " kept" : " grown"));
+            const an::Result<an::GeometryPlan> plan = an::planRotation(
+                *source, an::RotationRequest{.angleRadians = degrees * std::numbers::pi / 180.0, .canvas = canvas});
+            ASSERT_TRUE(plan.hasValue()) << plan.status().message();
+            const an::ImageExtent& to = plan->destinationDescriptor().extent();
+            const an::Result<an::WcsSolution> turned =
+                an::rotateWcsSolution(*original, degrees, to.width(), to.height());
+            ASSERT_TRUE(turned.hasValue()) << turned.status().message();
+            EXPECT_EQ(turned->imageWidth(), to.width());
+            EXPECT_EQ(turned->imageHeight(), to.height());
+
+            const std::array<double, 9>& m = plan->destinationToSource();
+            const double right = static_cast<double>(to.width() - 1u);
+            const double bottom = static_cast<double>(to.height() - 1u);
+            for (const auto& [x, y] : {std::pair{0.0, 0.0}, std::pair{right, 0.0}, std::pair{0.0, bottom},
+                                       std::pair{right, bottom}, std::pair{0.5 * right, 0.5 * bottom},
+                                       std::pair{0.3 * right, 0.8 * bottom}, std::pair{0.9 * right, 0.15 * bottom}})
+            {
+                const double sourceX = m[0] * x + m[1] * y + m[2];
+                const double sourceY = m[3] * x + m[4] * y + m[5];
+                const an::Result<an::SkyCoordinate> sky = turned->pixelToWorld({.x = x + 0.5, .y = y + 0.5});
+                ASSERT_TRUE(sky.hasValue()) << sky.status().message();
+                const an::Result<an::PixelCoordinate> back = original->worldToPixel(*sky);
+                ASSERT_TRUE(back.hasValue()) << back.status().message();
+                EXPECT_LT(std::hypot(back->x - (sourceX + 0.5), back->y - (sourceY + 0.5)), 0.01)
+                    << "destination pixel " << x << ", " << y;
+            }
+        }
+    }
+}
+
+// Under each of the eight orientations a pixel of the turned frame points where the geometry plan's own matrix says it
+// came from, through the whole solution: the matrix, the reference pixel and a distortion of mixed terms in both
+// directions, forward and back.
+TEST(WcsSolutionTest, AnOrientedFramesPixelsPointWhereTheOrientationPlanTookThem)
+{
+    an::SipDistortionRequest bend;
+    bend.referencePixel = {.x = 700.25, .y = 911.5};
+    bend.forwardX.order = 3u;
+    bend.forwardX.coefficients[2][0] = 5.0e-7;
+    bend.forwardX.coefficients[1][1] = -3.0e-7;
+    bend.forwardX.coefficients[0][3] = 2.0e-10;
+    bend.forwardY.order = 2u;
+    bend.forwardY.coefficients[1][1] = 4.0e-7;
+    bend.forwardY.coefficients[0][2] = -6.0e-7;
+    bend.inverseX.order = 3u;
+    bend.inverseX.coefficients[2][0] = -5.0e-7;
+    bend.inverseX.coefficients[1][1] = 3.0e-7;
+    bend.inverseX.coefficients[1][2] = 1.0e-10;
+    bend.inverseY.order = 2u;
+    bend.inverseY.coefficients[1][1] = -4.0e-7;
+    bend.inverseY.coefficients[0][2] = 6.0e-7;
+    const an::Result<an::SipDistortion> distortion = an::SipDistortion::create(bend);
+    ASSERT_TRUE(distortion.hasValue()) << distortion.status().message();
+    constexpr double kTilt = 23.0 * std::numbers::pi / 180.0;
+    an::WcsSolutionRequest request;
+    request.referencePixel = bend.referencePixel;
+    request.referencePoint = {.rightAscensionDegrees = 210.8, .declinationDegrees = 54.35};
+    request.linear = {.cd11 = -kScaleDegrees * std::cos(kTilt),
+                      .cd12 = 1.1 * kScaleDegrees * std::sin(kTilt),
+                      .cd21 = kScaleDegrees * std::sin(kTilt),
+                      .cd22 = 1.1 * kScaleDegrees * std::cos(kTilt)};
+    request.imageWidth = 2047u;
+    request.imageHeight = 1366u;
+    request.distortion = *distortion;
+    const an::Result<an::WcsSolution> original = an::WcsSolution::create(request);
+    ASSERT_TRUE(original.hasValue()) << original.status().message();
+    const std::optional<an::ImageExtent> extent =
+        an::ImageExtent::create(request.imageWidth, request.imageHeight, 1u, an::defaultEngineLimits());
+    ASSERT_TRUE(extent.has_value());
+    const std::optional<an::ImageDescriptor> source =
+        an::ImageDescriptor::create(an::ImageDescriptorRequest{.extent = *extent,
+                                                               .sampleType = an::SampleType::Float32,
+                                                               .channelSchema = an::ChannelSchema::Mono,
+                                                               .colorSpace = an::ColorSpace::Unspecified,
+                                                               .numericDomain = an::NumericDomain::NormalizedLinear,
+                                                               .cfa = an::CfaDescriptor{},
+                                                               .coordinateOrigin = an::CoordinateOrigin::TopLeft,
+                                                               .pixelAspectRatio = 1.0});
+    ASSERT_TRUE(source.has_value());
+
+    for (std::uint8_t tag = 0u; tag < 8u; ++tag)
+    {
+        SCOPED_TRACE(static_cast<int>(tag));
+        const auto orientation = static_cast<an::ImageOrientation>(tag);
+        const an::Result<an::GeometryPlan> plan = an::planOrientation(*source, orientation);
+        ASSERT_TRUE(plan.hasValue()) << plan.status().message();
+        const an::ImageExtent& to = plan->destinationDescriptor().extent();
+        const an::Result<an::WcsSolution> turned = an::orientWcsSolution(*original, orientation);
+        ASSERT_TRUE(turned.hasValue()) << turned.status().message();
+        EXPECT_EQ(turned->imageWidth(), to.width());
+        EXPECT_EQ(turned->imageHeight(), to.height());
+        const bool mirrors = tag == 1u || tag == 3u || tag == 4u || tag == 6u;
+        EXPECT_EQ(turned->mirrored(), mirrors != original->mirrored());
+
+        const std::array<double, 9>& m = plan->destinationToSource();
+        const double right = static_cast<double>(to.width() - 1u);
+        const double bottom = static_cast<double>(to.height() - 1u);
+        for (const auto& [x, y] : {std::pair{0.0, 0.0}, std::pair{right, 0.0}, std::pair{0.0, bottom},
+                                   std::pair{right, bottom}, std::pair{311.0, 97.0}, std::pair{600.0, 1200.0}})
+        {
+            const an::PixelCoordinate before{.x = m[0] * x + m[1] * y + m[2] + 0.5,
+                                             .y = m[3] * x + m[4] * y + m[5] + 0.5};
+            const an::PixelCoordinate after{.x = x + 0.5, .y = y + 0.5};
+            const an::Result<an::SkyCoordinate> then = original->pixelToWorld(before);
+            const an::Result<an::SkyCoordinate> now = turned->pixelToWorld(after);
+            ASSERT_TRUE(then.hasValue() && now.hasValue());
+            EXPECT_NEAR(now->rightAscensionDegrees, then->rightAscensionDegrees, 1.0e-10);
+            EXPECT_NEAR(now->declinationDegrees, then->declinationDegrees, 1.0e-10);
+            const an::Result<an::PixelCoordinate> placedThen = original->worldToPixel(*then);
+            const an::Result<an::PixelCoordinate> placedNow = turned->worldToPixel(*then);
+            ASSERT_TRUE(placedThen.hasValue() && placedNow.hasValue());
+            // Both inverses are off by the same fraction of a pixel, carried to the same place.
+            EXPECT_NEAR(m[0] * (placedNow->x - 0.5) + m[1] * (placedNow->y - 0.5) + m[2] + 0.5, placedThen->x, 1.0e-6);
+            EXPECT_NEAR(m[3] * (placedNow->x - 0.5) + m[4] * (placedNow->y - 0.5) + m[5] + 0.5, placedThen->y, 1.0e-6);
+        }
+    }
+    EXPECT_EQ(an::orientWcsSolution(*original, static_cast<an::ImageOrientation>(8u)).code(),
+              an::ErrorCode::InvalidArgument);
+
+    // Two mirrors, or a turn and its opposite, are the solution again.
+    using an::ImageOrientation;
+    for (const auto& [first, second] :
+         {std::pair{ImageOrientation::MirrorHorizontal, ImageOrientation::MirrorHorizontal},
+          std::pair{ImageOrientation::Rotate90Clockwise, ImageOrientation::Rotate270Clockwise},
+          std::pair{ImageOrientation::Transverse, ImageOrientation::Transverse}})
+    {
+        const an::Result<an::WcsSolution> back =
+            an::orientWcsSolution(an::orientWcsSolution(*original, first).value(), second);
+        ASSERT_TRUE(back.hasValue()) << back.status().message();
+        EXPECT_EQ(back->linear(), original->linear());
+        EXPECT_EQ(back->distortion().forwardX(), original->distortion().forwardX());
+        EXPECT_EQ(back->distortion().inverseY(), original->distortion().inverseY());
+        EXPECT_NEAR(back->referencePixel().x, original->referencePixel().x, 1.0e-9);
+        EXPECT_NEAR(back->referencePixel().y, original->referencePixel().y, 1.0e-9);
+    }
 }
 
 TEST(WcsSolutionTest, ARotationTurnsTheMatrixAndRefusesToCarryAPolynomial)

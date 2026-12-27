@@ -878,6 +878,8 @@ struct ImageViewControl::EditJob
 {
     std::string stepName;
     std::string stepDescription;
+    // What the computation restated the description as, written on its worker before it returned; empty to keep it.
+    std::shared_ptr<const std::string> restated;
     const char* removedSolutionNote = nullptr;
     ImageViewControl::EditCompute compute;
     std::function<void(bool)> done;
@@ -2578,6 +2580,11 @@ void ImageViewControl::setDocument(an::ui::ImageDocument&& document)
     CHECK_IF_CONTROL_IS_CLOSING;
 
     m_impl->m_Reads.cancel();
+    if (m_impl->m_ViewControlMode == ViewControlMode::st_preview)
+    {
+        // The statistics a preview shows are of the image it showed: the one handed to it is measured once it is shown.
+        m_impl->updateStaticPreviewStatsOverlay(std::nullopt);
+    }
     const std::optional<an::ImageDescriptor> described = document.descriptor();
     const an::consumer::EngineSession* session = viewSession();
     if (m_impl->m_AutoDebayerCfaImagePreviews && described.has_value() && described->isMosaiced() && session)
@@ -4049,7 +4056,8 @@ void ImageViewControl::orientImage(const int orientation, const std::string& ste
 }
 
 void ImageViewControl::editImage(std::string stepName, std::string stepDescription, EditCompute compute,
-                                 std::function<void(bool shown)> done, std::shared_ptr<an::ui::ImageReads> reads)
+                                 std::function<void(bool shown)> done, std::shared_ptr<an::ui::ImageReads> reads,
+                                 std::shared_ptr<const std::string> restated)
 {
     if (m_impl->m_ControlIsClosing.load() || !m_impl->hasImage() || !compute)
     {
@@ -4065,6 +4073,7 @@ void ImageViewControl::editImage(std::string stepName, std::string stepDescripti
     edit.compute = std::move(compute);
     edit.done = std::move(done);
     edit.reads = std::move(reads);
+    edit.restated = std::move(restated);
     queueEdit(std::move(edit));
 }
 
@@ -4219,9 +4228,12 @@ void ImageViewControl::startNextEdit()
                 view.startNextEdit();
                 return;
             }
-            // The step is recorded before the view shows it; a step the history refuses is not shown.
-            if (view.m_impl->m_History && !view.m_impl->m_History->registerEditBeforePublishing(
-                                              edit->stepName, edit->stepDescription, *computed->result))
+            // The step is recorded before the view shows it, as the computation restated it if it did; a step the
+            // history refuses is not shown.
+            const std::string& description =
+                edit->restated && !edit->restated->empty() ? *edit->restated : edit->stepDescription;
+            if (view.m_impl->m_History &&
+                !view.m_impl->m_History->registerEditBeforePublishing(edit->stepName, description, *computed->result))
             {
                 ++view.m_impl->m_Telemetry.editsDiscarded;
                 computed.reset();
@@ -4257,7 +4269,8 @@ void ImageViewControl::startNextEdit()
                 edit->done(true);
             }
             view.notifyImageUpdated();
-            if (hadSolution && edit->removedSolutionNote != nullptr)
+            if (hadSolution && !view.m_impl->m_CelestialCoordinateSystem.has_value() &&
+                edit->removedSolutionNote != nullptr)
             {
                 LOG_WARNING("Astrometric solution removed after {} of '{}'. Plate solve again to restore coordinates.",
                             edit->removedSolutionNote, view.getUniqueName());

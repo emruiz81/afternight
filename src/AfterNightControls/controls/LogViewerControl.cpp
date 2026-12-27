@@ -509,10 +509,6 @@ KDDockWidgets::QtWidgets::DockWidget* LogViewerControl::getDockWidget()
                 &LogViewerControl::isCurrentTabChanged);
         connect(m_DockWidget, &KDDockWidgets::QtWidgets::DockWidget::isFocusedChanged, this,
                 &LogViewerControl::isFocusedChanged);
-        connect(m_DockWidget, &KDDockWidgets::QtWidgets::DockWidget::isFloatingChanged, this,
-                &LogViewerControl::isFloatingChanged);
-        connect(m_DockWidget, &KDDockWidgets::QtWidgets::DockWidget::guestViewChanged, this,
-                &LogViewerControl::guestViewChanged);
     }
 
     return m_DockWidget;
@@ -1157,10 +1153,6 @@ void LogViewerControl::isFocusedChanged(bool focused)
     }
     updateTabBarHighlight(focused);
 }
-
-void LogViewerControl::isFloatingChanged(bool floating) {}
-
-void LogViewerControl::guestViewChanged() {}
 
 void LogViewerControl::zoomIn()
 {

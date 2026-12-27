@@ -1,4 +1,17 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+/// @file
+/// Star Reduction: a target and its starless image reduced against each other by one of four equations, the small stars
+/// optionally protected by a mask, the reduced stars kept as an image of their own.
+///
+/// A derived work of StarReduction 2.1, a PixInsight script of Cosmic Photons (https://cosmicphotons.com/scripts/) by
+/// Mike Cranfield, implementing Bill Blanshan's methods: Copyright (C) 2023-2026 Mike Cranfield, under the GNU General
+/// Public License, version 3 of the License, with no later version, under which this window is distributed. The
+/// script's are the controls - the method, the strength, the iterations, the stretch factor, the small-star protection
+/// and the extraction of the stars with their reverse stretch - with their labels and defaults; the window, the
+/// starless generation, its preview and its history are AfterNight's, and the equations and the mask are
+/// `Algorithms/Stars/StarReduction.h`'s, whose header credits the script. `docs/dev/STAR_REDUCTION_PROVENANCE.md` is
+/// the provenance note.
+
+// SPDX-License-Identifier: GPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Ezequiel Ruiz
 
 #pragma once

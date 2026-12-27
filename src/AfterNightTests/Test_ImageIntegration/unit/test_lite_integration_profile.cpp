@@ -11,11 +11,13 @@
 #include <QTimeZone>
 
 #include <algorithm>
+#include <array>
 #include <optional>
 #include <vector>
 
 #include "processes/ImageIntegration/lite/LiteIntegrationProfile.h"
 #include "processes/ImageIntegration/model/IntegrationDataModel.h"
+#include "processes/ImageIntegration/model/RejectionRecommendation.h"
 #include "processes/ImageIntegration/workflow/ManifestBuilder.h"
 #include "processes/ImageIntegration/workflow/WorkflowManifest.h"
 
@@ -737,4 +739,33 @@ TEST(ImageIntegrationLiteProfile, ReadinessHandlesNormalDarkFrames)
     const WorkflowValidationResult result = ImageIntegrationLite::validateReadiness(model);
 
     EXPECT_FALSE(result.hasErrors());
+}
+
+// Lite resolves Auto to the rejection the one recommendation of the model gives, with its thresholds, for every frame
+// type and every count from 1 to 60.
+TEST(ImageIntegrationLiteProfile, AutoRejectionIsTheModelsRecommendationForEveryCount)
+{
+    constexpr std::array<FrameType, 4u> kTypes{FrameType::Bias, FrameType::Dark, FrameType::Flat, FrameType::Light};
+    for (const FrameType type : kTypes)
+    {
+        for (int count = 1; count <= 60; ++count)
+        {
+            SCOPED_TRACE(::testing::Message() << toString(type).toStdString() << " x" << count);
+            IntegrationDataModel model;
+            model.addFrames(
+                type,
+                makeTypedFrames(type, count, QStringLiteral("lite_shared_rej_%1_%2").arg(toString(type)).arg(count)));
+            ImageIntegrationLite::applyDefaults(model);
+            const auto& stackingByGroup = model.stackingSettings(type);
+            ASSERT_EQ(stackingByGroup.size(), 1u);
+            const StackingSettings& settings = stackingByGroup.begin()->second;
+            const RecommendedRejection shared = recommendedRejection(type, count);
+            EXPECT_EQ(settings.rejectionMethod, shared.method);
+            if (shared.low.has_value() && shared.high.has_value())
+            {
+                EXPECT_DOUBLE_EQ(settings.sigmaLow, *shared.low);
+                EXPECT_DOUBLE_EQ(settings.sigmaHigh, *shared.high);
+            }
+        }
+    }
 }

@@ -528,7 +528,7 @@ TEST_F(CoordinatorTest, EndingASessionRemovesOnlyItsOwnDirectory)
 }
 
 // The image menu reaches the view's history through the view, opens the export dialog through what the application
-// wires, and says a FITS sequence is not available.
+// wires, and says a sequence's operation has no sequence to run on in a still image.
 TEST_F(CoordinatorTest, TheImageOperationsReachTheViewsHistoryThroughTheView)
 {
     ImageViewControl* view = showView<float>("operated");
@@ -566,7 +566,7 @@ TEST_F(CoordinatorTest, TheImageOperationsReachTheViewsHistoryThroughTheView)
     coordinator.exportSeq();
     EXPECT_TRUE(exported.empty());
     EXPECT_EQ(errors.size(), 1);
-    coordinator.convertToFITSSeq();
+    coordinator.convertToSERSeq();
     EXPECT_EQ(errors.size(), 2);
 }
 

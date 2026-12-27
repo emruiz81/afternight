@@ -2,7 +2,7 @@
   "id": "filters.actionNoise_Generator",
   "window": "Noise Generator <{image}>",
   "controls": [
-    {"label": "Noise Type", "kind": "combo", "object": "noiseTypeSelector", "group": "", "visible": true, "default": "Gaussian", "options": ["Gaussian", "LocalVar", "Poisson", "Salt", "Pepper", "Salt & Pepper", "Speckle"]},
+    {"label": "Noise Type", "kind": "combo", "object": "noiseTypeSelector", "group": "", "visible": true, "default": "Gaussian", "options": ["Gaussian", "Poisson", "Salt", "Pepper", "Salt & Pepper", "Speckle"]},
     {"label": "Mean", "kind": "spinbox", "object": "meanValue", "group": "", "visible": true, "default": "0.0000", "min": 0, "max": 0.5, "step": 0.005, "decimals": 4, "slider": true},
     {"label": "Var", "kind": "spinbox", "object": "varValue", "group": "", "visible": true, "default": "0.0020", "min": 0, "max": 0.5, "step": 0.001, "decimals": 4, "slider": true},
     {"label": "Amount", "kind": "spinbox", "object": "amountValue", "group": "", "visible": true, "default": "0.0200", "min": 0, "max": 0.5, "step": 0.001, "decimals": 4, "slider": true},

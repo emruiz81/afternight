@@ -1,6 +1,3 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
-// SPDX-FileCopyrightText: 2026 Ezequiel Ruiz
-
 // AfterNightEngine - direct star reduction, residual extraction and compatibility masking.
 //
 // Every sample is read through the default `ConversionPolicy` into a double and refused unless it
@@ -19,6 +16,18 @@
 // context: grey average, rescale by extrema, unscreen ratio, circular median, stretch, cross
 // dilation, box smoothing and inversion. Each neighbourhood stage replicates the frame's edge and
 // writes a plane the next stage reads.
+//
+// **Derived from the StarReduction script.** The stages above are a derived work of StarReduction 2.1, a PixInsight
+// script of Cosmic Photons (https://cosmicphotons.com/scripts/) by Mike Cranfield, implementing Bill Blanshan's
+// methods: Copyright (C) 2023-2026 Mike Cranfield, under the GNU General Public License, version 3 of the License, with
+// no later version; this file is part of that derived work and is distributed under the same licence. The reduction
+// equations, the strengths and the protection mask's stages and constants are the script's; the two paths with one
+// answer, the guarded denominators, the clamp count, the working planes and the replicated edge are this engine's.
+// `Algorithms/Stars/StarReduction.h` says which is which, and `docs/dev/STAR_REDUCTION_PROVENANCE.md` is the provenance
+// note.
+
+// SPDX-License-Identifier: GPL-3.0-only
+// SPDX-FileCopyrightText: 2026 Ezequiel Ruiz
 
 #include <AfterNightEngine/Algorithms/Stars/StarReduction.h>
 
@@ -76,8 +85,8 @@ constexpr std::uint32_t kMaskMedianRadius = 5u;
 /// The protection mask's dilation radius: the pixel and its four edge neighbours.
 constexpr std::uint32_t kMaskDilationRadius = 1u;
 
-/// The protection mask's box-smoothing radius: a seven-by-seven square.
-constexpr std::uint32_t kMaskBoxRadius = 3u;
+/// The protection mask's box-smoothing radius: a three-by-three square.
+constexpr std::uint32_t kMaskBoxRadius = 1u;
 
 /// A context allocation returned on every path.
 class ContextBlock
@@ -1044,8 +1053,8 @@ template <typename SampleT>
     }
     status = parallelFor(
         execution, height,
-        TaskCost{.bytesPerItem = static_cast<std::uint64_t>(width) * 50u * sizeof(float),
-                 .operationsPerItem = static_cast<std::uint64_t>(width) * 55u},
+        TaskCost{.bytesPerItem = static_cast<std::uint64_t>(width) * 10u * sizeof(float),
+                 .operationsPerItem = static_cast<std::uint64_t>(width) * 15u},
         [&](TaskRange rows) {
             for (std::uint64_t rowIndex = rows.begin; rowIndex < rows.end; ++rowIndex)
             {

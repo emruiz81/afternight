@@ -335,10 +335,11 @@ TEST_F(IntegrationTools, TheAnalyzerIsATaskWithItsPreviewInsideItsPage)
     EXPECT_FALSE(analyzer->triggerPrimaryAction()) << "nothing to optimize with no file listed";
 }
 
-// Image Integration Lite and Image List Analyzer read across two columns on their pages, which the centre of the floor
-// display holds whole: Lite's dataset over its frames at the left of its setup over its settings; the Analyzer's
-// images, with what adds and removes them, at the left of the image chosen - its preview and its summary.
-TEST_F(IntegrationTools, LiteAndTheAnalyzerReadAcrossTwoColumnsOnTheirPages)
+// Image Integration Lite and Image List Analyzer are laid out for their pages, which the centre of the floor display
+// holds whole: Lite reads across two columns, its dataset over its frames at the left of its setup over its settings;
+// the Analyzer shows the image chosen - its preview beside its summary - over its list, which has the page's width for
+// its fifteen columns, with what adds, measures and removes images under it.
+TEST_F(IntegrationTools, LiteReadsAcrossTwoColumnsAndTheAnalyzersListLiesUnderItsPreview)
 {
     const auto placeOf = [](const QWidget* widget) {
         return QRect(widget->mapTo(widget->window(), QPoint(0, 0)), widget->size());
@@ -367,10 +368,15 @@ TEST_F(IntegrationTools, LiteAndTheAnalyzerReadAcrossTwoColumnsOnTheirPages)
     auto* const analyzer = dynamic_cast<ImageListAnalyzerProcess*>(launch(IntegrationHubPage::kImageListAnalyzer));
     ASSERT_NE(analyzer, nullptr);
     const an::ui::processes::ImageListAnalyzerProcessUiElements& ui = analyzer->ui();
-    EXPECT_LE(placeOf(ui.tableWidget).right(), placeOf(ui.imagePreviewWidget).left());
-    EXPECT_LE(placeOf(ui.addFiles).right(), placeOf(ui.imagePreviewWidget).left()) << "what adds images is the list's";
-    EXPECT_LE(placeOf(ui.tableWidget).right(), placeOf(ui.imageSummary).left());
-    EXPECT_EQ(placeOf(ui.tableWidget).top(), placeOf(ui.imagePreviewWidget).top()) << "the two columns start together";
+    EXPECT_LE(placeOf(ui.imagePreviewWidget).right(), placeOf(ui.imageSummary).left()) << "the summary is beside";
+    EXPECT_LT(placeOf(ui.imagePreviewWidget).bottom(), placeOf(ui.tableWidget).top()) << "the list is under";
+    EXPECT_LT(placeOf(ui.exportSequenceButton).bottom(), placeOf(ui.tableWidget).top());
+    EXPECT_EQ(placeOf(ui.tableWidget).left(), placeOf(ui.imagePreviewWidget).left());
+    EXPECT_EQ(placeOf(ui.tableWidget).right(), placeOf(ui.imageSummary).right()) << "the list has the page's width";
+    for (const QWidget* const act : {ui.addFiles, ui.measureButton, ui.clearAll})
+    {
+        EXPECT_LT(placeOf(ui.tableWidget).bottom(), placeOf(act).top()) << act->objectName().toStdString();
+    }
 }
 
 } // namespace an::tests::observatory

@@ -11,22 +11,28 @@ directory. Around that one run it does what a suite needs and what the test-isol
 
 1. It refuses to run while AFTERNIGHT_WRITE_BASELINE_RECORDS is set: a sweep compares the recorded expectations, and
    with that variable every record case would write and compare nothing.
-2. It makes the suite's storage root, a new folder `AfterNight-Tests-<suite>-<random>` directly under the temporary
+2. It makes the suite's storage root, a new folder `AfterNight-Tests-<suite>-<random>` directly under the scratch
    directory, and hands it over as AFTERNIGHT_TEST_STORAGE_ROOT, so nothing the suite writes reaches the production
    storage tree. The root is short on purpose: the stacking fixtures nest deep enough that a root much longer than
-   about ninety characters takes their paths past MAX_PATH on Windows.
-3. On Linux it puts the executable's directory and its `lib/` ahead of LD_LIBRARY_PATH, where the suites find the
+   about ninety characters takes their paths past MAX_PATH on Windows. The scratch directory is the temporary one, but
+   on Linux, where that is memory and nobody named it (TMPDIR), it is /var/tmp: the extension suites write several
+   gigabytes, a distribution bounds what one user may hold in a /tmp that is memory, and past the bound every suite
+   that writes fails, whatever it tests.
+3. On Linux it gives the suite a temporary directory of its own there, `ANtmp-<random>`, as TMPDIR, so that what a
+   suite leaves is removed after it even when it crashed and cleaned nothing. On Windows, where each folder more is
+   taken from MAX_PATH, the suite makes its own.
+4. On Linux it puts the executable's directory and its `lib/` ahead of LD_LIBRARY_PATH, where the suites find the
    runtime the deployment put there, and gives the suite a UTF-8 character set if the locale names none. On Windows
    it starts the suite inside a job object that ends every process the suite leaves behind once the suite exits: a
    stranded extension host once kept a product DLL open and broke every link after it.
-4. When AFTERNIGHT_TEST_RESULTS_DIR is set it asks the suite for its Google Test report there, as `<suite>.json`.
-5. It runs the suite, then removes the root. A root that cannot be removed fails the test, whatever the suite said,
-   because a scratch folder left behind is a policy breach the next run would not see.
-6. It exits with the suite's own status.
+5. When AFTERNIGHT_TEST_RESULTS_DIR is set it asks the suite for its Google Test report there, as `<suite>.json`.
+6. It runs the suite, then removes the root and the temporary directory it made. One that cannot be removed fails the
+   test, whatever the suite said, because a scratch folder left behind is a policy breach the next run would not see.
+7. It exits with the suite's own status.
 
-`--sweep` removes the scratch earlier runs left in the temporary directory when they crashed or were stopped: the
-folders and files the suites and these runs name, untouched for `--hours` (six by default) so a run in progress is
-never swept from under itself. The build registers it as the test `stale-scratch`, the fixture every suite requires,
+`--sweep` removes the scratch earlier runs left in the temporary directory, and in the scratch directory where that is
+another, when they were stopped: the folders and files the suites and these runs name, untouched for `--hours` (six by
+default) so a run in progress is never swept from under itself. The build registers it as the test `stale-scratch`, the fixture every suite requires,
 so it runs once before the suites and not at all when only checks are run.
 
 Tests: build/scripts/tools/run_suite_test.py
@@ -44,6 +50,10 @@ import sys
 import tempfile
 import time
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+
+import linux_measurement  # noqa: E402
+
 # What a run, a suite or a fixture leaves directly in the temporary directory, by name; a suite's own QTemporaryDir
 # roots are swept by `<suite>-*` for the suites named, and only those, because a bare `Test_*` would reach every other
 # program's files in a directory they share.
@@ -58,6 +68,12 @@ SCRATCH_PATTERNS = (
 
 STALE_HOURS = 6
 
+# Where Linux keeps temporary files on storage, whatever holds its temporary directory.
+STORAGE_SCRATCH = '/var/tmp'
+
+# The variables that name the temporary directory: one that is set is the person's choice.
+TEMPORARY_VARIABLES = ('TMPDIR', 'TEMP', 'TMP')
+
 
 class LaunchError(Exception):
     """A suite this launcher cannot start as the policy requires."""
@@ -66,6 +82,26 @@ class LaunchError(Exception):
 def suite_name(executable):
     """A suite's name: its executable's, without the directory or the extension."""
     return os.path.splitext(os.path.basename(executable))[0]
+
+
+def scratch_directory(environ=None, system=None, temporary=None, mounts=None, storage=STORAGE_SCRATCH):
+    """The directory the suites' scratch is made in: the temporary one, unless that is memory, nobody named it and
+    the system's directory for temporary files on storage can be written."""
+    environ = os.environ if environ is None else environ
+    system = system or ('windows' if sys.platform == 'win32' else 'linux')
+    temporary = temporary or tempfile.gettempdir()
+    if system == 'windows' or any(environ.get(name) for name in TEMPORARY_VARIABLES):
+        return temporary
+    mounts = linux_measurement.readMounts() if mounts is None else mounts
+
+    def is_memory(directory):
+        return (linux_measurement.filesystemOf(os.path.realpath(directory), mounts)
+                in linux_measurement.MEMORY_FILESYSTEMS)
+
+    if is_memory(temporary) and os.path.isdir(storage) and os.access(storage, os.W_OK | os.X_OK) \
+            and not is_memory(storage):
+        return storage
+    return temporary
 
 
 def _utf8(value):
@@ -81,12 +117,14 @@ def _installed_locales():
     return result.stdout.split()
 
 
-def suite_environment(executable, root, environ, system=None, locales=_installed_locales):
-    """The environment a suite runs with: the one the launcher was given, the storage root, and on Linux the runnable
-    tree's libraries and a UTF-8 character set."""
+def suite_environment(executable, root, environ, system=None, locales=_installed_locales, temporary=None):
+    """The environment a suite runs with: the one the launcher was given, the storage root, the temporary directory made
+    for it if one was, and on Linux the runnable tree's libraries and a UTF-8 character set."""
     system = system or ('windows' if sys.platform == 'win32' else 'linux')
     env = dict(environ)
     env['AFTERNIGHT_TEST_STORAGE_ROOT'] = root
+    if temporary is not None:
+        env['TMPDIR'] = temporary
     if system == 'windows':
         return env
     directory = os.path.dirname(executable)
@@ -135,7 +173,7 @@ def _remove_tree(path):
 
 
 def remove_root(root):
-    """Removes a storage root; returns whether it is gone."""
+    """Removes a folder this launcher made for a suite; returns whether it is gone."""
     try:
         _remove_tree(root)
     except OSError:
@@ -250,15 +288,20 @@ def launch(command, name=None, environ=None, stream=None):
               'run again.', file=stream)
         return 2
     name = name or suite_name(command[0])
-    root = tempfile.mkdtemp(prefix='AfterNight-Tests-%s-' % name, dir=tempfile.gettempdir())
+    directory = scratch_directory(environ)
+    root = tempfile.mkdtemp(prefix='AfterNight-Tests-%s-' % name, dir=directory)
+    temporary = None if sys.platform == 'win32' else tempfile.mkdtemp(prefix='ANtmp-', dir=directory)
     try:
-        env = suite_environment(command[0], root, environ)
+        env = suite_environment(command[0], root, environ, temporary=temporary)
         status = run(list(command) + results_arguments(name, environ), env)
     except (LaunchError, OSError) as error:
         print('%s cannot be run: %s' % (name, error), file=stream)
         status = 1
     if not remove_root(root):
         print('Failed to remove test storage root: %s' % root, file=stream)
+        status = status or 1
+    if temporary is not None and not remove_root(temporary):
+        print('Failed to remove the suite\'s temporary directory: %s' % temporary, file=stream)
         status = status or 1
     return status
 
@@ -301,18 +344,19 @@ def main(argv=None, stream=None):
                         help='the suite\'s name, when it is not its executable\'s; with --sweep, a suite whose own '
                              'scratch folders are swept (repeatable)')
     parser.add_argument('--sweep', action='store_true', help='remove the stale scratch of earlier runs and exit')
-    parser.add_argument('--directory', default=None, help='with --sweep, the directory swept (the temporary one)')
+    parser.add_argument('--directory', default=None, help='with --sweep, the one directory swept (the temporary and the scratch one)')
     parser.add_argument('--hours', type=float, default=STALE_HOURS, help='with --sweep, the age of what is stale')
     parser.add_argument('command', nargs=argparse.REMAINDER, help='the suite executable and its arguments')
     options = parser.parse_args(argv)
     if options.sweep:
-        directory = options.directory or tempfile.gettempdir()
-        removed = sweep(directory, options.suite, options.hours)
-        if removed:
-            print('Reclaimed %d stale AfterNight test scratch entries from %s' % (removed, directory), file=stream)
-        else:
-            print('No AfterNight test scratch older than %gh to reclaim in %s' % (options.hours, directory),
-                  file=stream)
+        directories = [options.directory] if options.directory else [tempfile.gettempdir(), scratch_directory()]
+        for directory in dict.fromkeys(directories):
+            removed = sweep(directory, options.suite, options.hours)
+            if removed:
+                print('Reclaimed %d stale AfterNight test scratch entries from %s' % (removed, directory), file=stream)
+            else:
+                print('No AfterNight test scratch older than %gh to reclaim in %s' % (options.hours, directory),
+                      file=stream)
         return 0
     if not options.command:
         parser.error('name the suite executable to run')

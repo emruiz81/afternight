@@ -39,7 +39,7 @@ lightness of each pixel.
 stays as it was. The mask is recorded as nonlinear.
 
 ```figure
-image: ../../assets/images/processes/analysis/range-selection.webp
+image: ../../assets/images/processes/masking/range-selection.webp
 alt: >-
   The Range Selection task's column. At its top the compact readout of the mask: a small grayscale histogram, Clip
   Low at 9.437 %, and Min, Max, Mean, Median and StdDev with their change from the image. Below it the column's
@@ -189,7 +189,7 @@ controls:
     enabled: While it runs, the footer's **Cancel** that stops the run stands in its place and in the place of the task's own **Cancel**, and **Reset** and every control of the column are disabled.
     tradeoff: The run shows in the column, "applying" on a single image and **Overall** and **Processing** on a sequence; no progress window opens. Closing the target stops the run, which then makes nothing and shows no message. A sequence is written to a new temporary sequence, opened only when every frame is done.
     scope: The whole image. A preview area does not limit it, and the mask on the target's view is not used.
-    persistence: The new image's history starts with a **Range Selection** step without a description. The target and its history are not changed.
+    persistence: "The new image's history starts with a **Range Selection** step that names the settings, as `Range 0.200000 to 0.700000, Fuzziness: 0.10, Smoothness: 2.00, Screening: no, Lightness: yes, Invert: no`. The target and its history are not changed."
   - name: Reset
     kind: button
     default: ""
@@ -267,10 +267,10 @@ point.
 
 ```figure
 images:
-  - image: ../../assets/images/processes/analysis/range-selection-before.webp
+  - image: ../../assets/images/processes/masking/range-selection-before.webp
     alt: The whole stretched frame, the red and white clouds of the nebula across a field of stars on a dark gray background.
     label: Before
-  - image: ../../assets/images/processes/analysis/range-selection-after.webp
+  - image: ../../assets/images/processes/masking/range-selection-after.webp
     alt: The whole mask, black where the background was and white with soft edges where the bright clouds of the nebula were.
     label: After
 caption: >-
@@ -329,8 +329,8 @@ The image around a preview area is gray
 
 - [Masks](../../interface/masks.md), to attach the new mask to an image, enable it and invert it.
 - [Image Statistics](../../interface/image-statistics.md), to read the values the limits should take.
-- [Binarize](../masking/binarize.md), for a hard threshold of each channel without ramps.
-- [Morphological Transformation](../masking/morphological-transformation.md), to grow, shrink or soften the mask
+- [Binarize](binarize.md), for a hard threshold of each channel without ramps.
+- [Morphological Transformation](morphological-transformation.md), to grow, shrink or soften the mask
   further.
 - [Pixel Math](../pixel-math/pixel-math.md), for a selection of your own or to combine this mask with another.
 - [Tasks](../../interface/tasks.md), for the preview, the canvas's toolbar and what every task shares.

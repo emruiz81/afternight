@@ -1,3 +1,14 @@
+/// @file
+/// StarNet++: an image's stars removed by the external StarNet2 tool, with the starless image and the stars it removed.
+///
+/// **Pre-Stretch linear image** asks the engine's hand-off for each channel's automatic stretch,
+/// `deriveUnlinkedAutoStretch` of `Algorithms/Pointwise/Stretch.h`, a derived work of Siril's automatic stretch, by
+/// Francois Meyer and team free-astro (https://gitlab.com/free-astro/siril, `siril/src/filters/mtf.c` at commit
+/// 72503e4be1b1cc355272fc61da2f1cb603d0c47d), whose file states
+/// `Copyright (C) 2005-2011 Francois Meyer (dulle at free.fr)` and
+/// `Copyright (C) 2012-2024 team free-astro (see more in AUTHORS file)` under the GNU General Public License, version 3
+/// or any later version; `docs/dev/GENERALIZED_HYPERBOLIC_STRETCH_PROVENANCE.md` is its provenance note.
+
 // SPDX-License-Identifier: GPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 Ezequiel Ruiz
 
@@ -9,6 +20,7 @@
 #include "processes/GeometryProcessSupport.h"
 #include "processes/StarnetProcessUiBuilder.h"
 #include "controls/ImageProcessControl.h"
+#include "controls/QSliderSpinBox.h"
 
 #include <QString>
 
@@ -19,8 +31,9 @@ class ImageViewControl;
 
 /// The StarNet window: hands its view's image - or every frame of its sequence - to the StarNet2 program through the
 /// engine's hand-off and opens the starless image it answers, and the star mask and the star layer when asked, as new
-/// views beside the target. The dialog is read on the GUI thread when OK is pressed; the hand-off, the program and
-/// its answers run on a worker behind a progress window whose Cancel kills the program.
+/// views beside the target; the star mask may be asked for alone, and shaped - reduced to its lightness and selected
+/// between two limits. The dialog is read on the GUI thread when OK is pressed; the hand-off, the program and its
+/// answers run on a worker behind a progress window whose Cancel kills the program.
 class AFTERNIGHTPROCESSES_API StarnetProcess : public ImageProcessControl
 {
 public:
@@ -54,8 +67,12 @@ public:
         /// Whether a star output is asked for beside the starless image, as the dialog asks by default.
         bool generateStarOutput = true;
 
-        /// Which star output: "mask", "unscreen" or "both".
+        /// Which star output: "mask", "unscreen", "both", or "mask-only" for the star mask without the starless
+        /// image.
         QString starOutputMode;
+
+        /// How the star mask is shaped once it is back; read only when the mask is asked for.
+        an::ui::processes::StarMaskShaping shaping;
     };
 
     /// What the dialog asks for now. GUI thread.
@@ -69,6 +86,9 @@ public:
     /// Whether a star output mode asks for the subtractive mask, and whether for the unscreened star layer.
     [[nodiscard]] static bool requestsMaskOutput(const QString& mode);
     [[nodiscard]] static bool requestsUnscreenOutput(const QString& mode);
+
+    /// Whether settings ask for the starless image: every run but one asking for the star mask alone.
+    [[nodiscard]] static bool requestsStarlessOutput(const Settings& settings);
 
     /// Opens the window as the star reduction asks for a starless view: the unscreened star layer selected and no
     /// star output, the starless view handed to the callback once it is shown, and the window closed after.
@@ -95,6 +115,9 @@ private:
 
     void on_generateStarMaskClicked(Qt::CheckState state);
 
+    /// Enables the star mask's shaping as the output and its own boxes say.
+    void updateStarMaskControls();
+
     void on_browseWeightsButtonPushed();
 
     void on_configureButtonPushed();
@@ -114,6 +137,10 @@ private:
 
     QString m_StarnetFullPath;
     StarlessCreatedCallback m_StarlessCreatedCallback;
+
+    QSliderDoubleSpinBoxUPtr lowerLimitControl;
+    QSliderDoubleSpinBoxUPtr upperLimitControl;
+    QSliderDoubleSpinBoxUPtr smoothnessControl;
     bool m_CloseAfterIntegratedGeneration = false;
 
     an::ui::processes::StarnetProcessUiElements m_ui;

@@ -291,7 +291,7 @@ The history shows other values than the task
 
 ## Related
 
-- [Range Selection](../analysis/range-selection.md), for a mask between two limits, with soft edges, opened as a new
+- [Range Selection](range-selection.md), for a mask between two limits, with soft edges, opened as a new
   image.
 - [Mask Drawing](mask-drawing.md), for a region outlined by hand.
 - [Morphological Transformation](morphological-transformation.md), to grow, shrink, open or close a binary mask.

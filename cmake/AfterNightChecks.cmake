@@ -12,7 +12,9 @@
 # Every *_test.py under build/scripts/tools is one test labelled `tools`, found by a configure-time glob, so a new tool
 # test is run with the rest without being registered, and `ctest --preset <preset>-tools` runs them all. They are given
 # the CMake and the Ninja this tree was configured with, which the tests of the build's own definitions configure
-# scratch projects with.
+# scratch projects with. One that imports NumPy runs under the bundled interpreter where the build's own - the one on the
+# path - has none: the bootstrap installs the bundled one with NumPy at its pin on every host, and a system's Python
+# need not have it.
 #
 # The formatter's check, format_changed.py --check, is one test labelled `format`, alone: it reads the working tree's
 # change against a base - CLANG_FORMAT_BASE, else origin/main - rather than the tree the preset built, so no preset of
@@ -40,6 +42,31 @@ endif()
 set(AN_CHECK_TIMEOUT 600)
 set(AN_SLOW_TOOL_TESTS "")
 
+# The bundled interpreter, which the bootstrap installs with the pinned packages.
+if(NOT DEFINED AN_BUNDLED_PYTHON AND DEFINED AN_PYTHON_ROOT)
+    if(WIN32)
+        set(AN_BUNDLED_PYTHON "${AN_PYTHON_ROOT}/python.exe")
+    else()
+        set(AN_BUNDLED_PYTHON "${AN_PYTHON_ROOT}/bin/python3")
+    endif()
+endif()
+
+# The interpreter that runs the tools' tests that import NumPy: the build's own where it has it, else the bundled one
+# where that has; with neither, the build's own, whose test then fails naming what is missing.
+function(an_numpy_python out)
+    set(${out} "${AN_PYTHON}" PARENT_SCOPE)
+    foreach(candidate IN ITEMS "${AN_PYTHON}" "${AN_BUNDLED_PYTHON}")
+        if(NOT EXISTS "${candidate}")
+            continue()
+        endif()
+        execute_process(COMMAND "${candidate}" -c "import numpy" RESULT_VARIABLE lacking OUTPUT_QUIET ERROR_QUIET)
+        if(lacking EQUAL 0)
+            set(${out} "${candidate}" PARENT_SCOPE)
+            return()
+        endif()
+    endforeach()
+endfunction()
+
 # One check: `checks.<name>`, running <script> of the tools' directory with <arguments>.
 function(an_check name script)
     add_test(NAME checks.${name} COMMAND "${AN_PYTHON}" "${AN_TOOLS_DIRECTORY}/${script}" ${ARGN}
@@ -51,6 +78,7 @@ endfunction()
 function(an_register_checks)
     file(GLOB_RECURSE tests CONFIGURE_DEPENDS "${AN_TOOLS_DIRECTORY}/*_test.py")
     list(SORT tests)
+    set(numpy_python "")
     foreach(test IN LISTS tests)
         file(RELATIVE_PATH relative "${AN_TOOLS_DIRECTORY}" "${test}")
         string(REGEX REPLACE "\\.py$" "" stem "${relative}")
@@ -64,7 +92,15 @@ function(an_register_checks)
                 set(timeout ${seconds})
             endif()
         endforeach()
-        add_test(NAME tools.${stem} COMMAND "${AN_PYTHON}" "${test}" WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}")
+        set(python "${AN_PYTHON}")
+        file(STRINGS "${test}" imports_numpy REGEX "^[ \t]*(import|from) numpy([ .]|$)")
+        if(imports_numpy)
+            if(NOT numpy_python)
+                an_numpy_python(numpy_python)
+            endif()
+            set(python "${numpy_python}")
+        endif()
+        add_test(NAME tools.${stem} COMMAND "${python}" "${test}" WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}")
         set_tests_properties(tools.${stem} PROPERTIES
             LABELS tools
             TIMEOUT ${timeout}

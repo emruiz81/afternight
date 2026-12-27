@@ -116,7 +116,8 @@ void postToGui(std::function<void()> function)
     return nullptr;
 }
 
-/// The weighting text the settings record states for the dialog's choice.
+/// The weighting a choice names, in Image Integration's names where the two mean the same thing: a name an earlier
+/// version of the dialog stored - None (Equal), FWHM, Stars - is read as the one it was.
 [[nodiscard]] QString weightingSettingsText(const QString& text)
 {
     const QString normalized = text.trimmed().toLower();
@@ -222,8 +223,9 @@ ImageStackingProcess::ImageStackingProcess(QWidget* parent)
     ui.stackMethodSelector->addItems({QStringLiteral("Average"), QStringLiteral("Sum"), QStringLiteral("Maximum"),
                                       QStringLiteral("Minimum"), QStringLiteral("Median"),
                                       QStringLiteral("Auto-Adaptive Weighted Average")});
-    ui.weightingSelector->addItems({QStringLiteral("None (Equal)"), QStringLiteral("FWHM"), QStringLiteral("Noise"),
-                                    QStringLiteral("SNR"), QStringLiteral("Stars"), QStringLiteral("Exposure")});
+    ui.weightingSelector->addItems({QStringLiteral("None"), QStringLiteral("Weighted FWHM"), QStringLiteral("Noise"),
+                                    QStringLiteral("SNR"), QStringLiteral("Number of stars"),
+                                    QStringLiteral("Exposure")});
     ui.normalizationMode->addItems({QStringLiteral("None"), QStringLiteral("Additive"),
                                     QStringLiteral("Multiplicative"), QStringLiteral("Additive With Scaling"),
                                     QStringLiteral("Multiplicative With Scaling"), QStringLiteral("Local")});
@@ -946,7 +948,7 @@ void ImageStackingProcess::resetSettings()
     m_impl->lastRejectionMode.clear();
     setComboText(ui.stackMethodSelector, QStringLiteral("Average"));
     setComboText(ui.rejectionMethodSelector, QStringLiteral("Winsorized Sigma Clipping"));
-    setComboText(ui.weightingSelector, QStringLiteral("None (Equal)"));
+    setComboText(ui.weightingSelector, QStringLiteral("None"));
     setComboText(ui.normalizationMode, QStringLiteral("None"));
     setComboText(ui.cometStackingModeSelector, QStringLiteral("Stars"));
     setComboText(ui.scaleEstimatorSelector, QStringLiteral("IKSS"));
@@ -1042,7 +1044,7 @@ void ImageStackingProcess::deserialize_json_settings(const std::string& json_set
         };
         setComboText(ui.stackMethodSelector, text("stackMethod", QStringLiteral("Average")));
         setComboText(ui.rejectionMethodSelector, text("rejectionMethod", QStringLiteral("Winsorized Sigma Clipping")));
-        setComboText(ui.weightingSelector, text("weighting", QStringLiteral("None (Equal)")));
+        setComboText(ui.weightingSelector, weightingSettingsText(text("weighting", QStringLiteral("None"))));
         setComboText(ui.normalizationMode, text("normalizationMode", QStringLiteral("None")));
         setComboText(ui.cometStackingModeSelector, text("cometStackingMode", QStringLiteral("Stars")));
         setComboText(ui.scaleEstimatorSelector, text("scaleEstimator", QStringLiteral("IKSS")));

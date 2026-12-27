@@ -60,8 +60,9 @@ caption: >-
   opening?", answer **No**.
 - Prefer a factor that divides half the mosaic's width and half its height. Otherwise the last rows and columns of
   each filter's sites are dropped, and the result is smaller than **Target Px** shows.
-- The result states no [plate solution](../../reference/glossary.md#plate-solution). Plate-solve it again when you
-  need one.
+- The result keeps the [plate solution](../../reference/glossary.md#plate-solution), scaled by the factor. A
+  filter's site can lie up to half a result pixel from where the solution places it: plate-solve the debayered
+  image when a star must be placed closer.
 - A [mask](../../reference/glossary.md#mask) on the view is not used. On a sequence, every frame gets the same factor,
   direction and reducer, whatever frames its player has selected.
 
@@ -119,13 +120,13 @@ controls:
     kind: readout
     default: The mosaic's width and height
     effect: Shows the width and the height of the mosaic now, in pixels.
-    range: From 1 to 100,000. A wider or taller mosaic shows 100,000.
+    range: Any width and height the mosaic has.
     scope: Read again when the image changes or another target is chosen.
   - name: Target Px
     kind: readout
     default: Half the mosaic's width and height, rounded down
     effect: Shows the width and the height the task expects, which the history records too. It is the mosaic's divided by the factor, rounded down, for **Downsample**, or multiplied by it for **Upsample**.
-    range: From 1 to 100,000. The result can be smaller, as the Model says, and a factor the run refuses still shows a size.
+    range: From 1 up. The result can be smaller, as the Model says, and a factor the run refuses still shows a size.
     scope: Counted again with the factor, the direction and any change of the mosaic's size.
   - name: Current Size
     kind: readout
@@ -138,7 +139,7 @@ controls:
     default: A quarter of Current Size
     effect: Gives the memory the result's samples will hold, from **Target Px** and the bytes of one sample, for every frame of a sequence.
     range: In MB with two decimals, and in GB above 1024 MB.
-    tradeoff: It reads too little when **Target Px** is cut at 100,000. It leaves out the working memory, the image the history keeps and the temporary sequence.
+    tradeoff: It leaves out the working memory, the image the history keeps and the temporary sequence.
   - name: Target Image
     kind: combo
     default: The active mosaic
@@ -201,7 +202,7 @@ controls:
 4. The header follows the rule of every geometry change, which [Crop](../geometry/crop.md#model) describes with the
    [header cards](../../reference/glossary.md#header-card) it keeps. `XPIXSZ` and `YPIXSZ` are restated, and the
    [processing state](../../reference/glossary.md#processing-state) cards go with the other cards. The plate solution
-   is dropped: the four filters' sites of a block lie at different places, which one solution cannot describe. The
+   is scaled by the factor, as [Integer Resample](../geometry/integer-resample.md) scales it. The
    [lineage](../../reference/glossary.md#lineage) records the change under the process's name.
 5. The mosaic replaces the target with one history step. A sequence's frames are read as recorded, and resampled into
    a new [temporary sequence](../../reference/glossary.md#temporary-sequence), which replaces the view's sequence once
@@ -277,10 +278,6 @@ independent noise would give. `XPIXSZ` reads 4.8, and the history reads
     The sites a block merged are gone, and an **Upsample** only repeats the result. Use the image's history to return
     to the full-size mosaic.
 
-!!! warning "The result has no plate solution"
-    The filters' sites of a block lie at different places, so no solution is carried. Plate-solve the result, or its
-    debayered image, with [Plate Solving](../registration-alignment/plate-solving.md).
-
 **Target Image** does not list the mosaic
 :   **Cause.** The view shows no one-channel mosaic: the file was debayered as it opened, or a sequence's view
     debayers its frames.
@@ -297,10 +294,6 @@ independent noise would give. `XPIXSZ` reads 4.8, and the history reads
 The result is smaller than **Target Px** showed
 :   **Cause.** A side is not a multiple of twice the factor, and the sites of incomplete blocks are dropped.
 :   **Fix.** Undo the step, crop the mosaic at an even corner to multiples of twice the factor, and resample again.
-
-**Target Px** or **New Size** stops growing
-:   **Cause.** The [readouts](../../reference/glossary.md#readout) stop at 100,000 pixels a side, and **New Size** follows them.
-:   **Fix.** Work the size out with equation (1), and lower the factor when it is more than you can hold.
 
 An "Image History" error, and the mosaic is not resampled
 :   **Cause.** The history could not keep the mosaic as it was before the change.

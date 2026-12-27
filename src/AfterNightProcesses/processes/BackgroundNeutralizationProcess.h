@@ -1,3 +1,17 @@
+/// @file
+/// Background Neutralization: each channel's background level measured on a reference, and the offsets that bring the
+/// three to their mean.
+///
+/// The offsets are `measureNeutralization`'s, `colorCalibrationOffsets` under `SharedPedestal`, a derived work of
+/// Siril's photometric colour calibration, by Francois Meyer and team free-astro, its background reference by Adrian
+/// Knagg-Baugh (https://gitlab.com/free-astro/siril, `siril/src/algos/photometric_cc.c` at commit
+/// 07d942814b1fc1052765cf18fa9c524b4e8a269c), whose file states
+/// `Copyright (C) 2005-2011 Francois Meyer (dulle at free.fr)` and
+/// `Copyright (C) 2012-2026 team free-astro (see more in AUTHORS file)` under the GNU General Public License, version 3
+/// or any later version, under which this window is distributed. The offsets that bring every channel's level to the
+/// mean of the three are Siril's; the levels under the dialog's limits, the window, its rectangle and its history are
+/// AfterNight's. `docs/dev/COLOR_CALIBRATION_BACKGROUND_PROVENANCE.md` is the provenance note.
+
 // SPDX-License-Identifier: GPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 Ezequiel Ruiz
 
@@ -54,7 +68,8 @@ public:
     [[nodiscard]] Settings settings() const;
 
     /// The history step a run of these settings over a reference of this name records.
-    [[nodiscard]] static std::string stepDescription(const std::string& referenceName, const QRect& region);
+    [[nodiscard]] static std::string stepDescription(const std::string& referenceName, const QRect& region,
+                                                     const an::ui::processes::FractionRange& range);
 
     void onImageUpdated(ImageViewControl* ctrl) override;
 
@@ -87,9 +102,6 @@ private:
     void on_dialog_box_button_clicked(QAbstractButton* button);
 
     void on_backgroundReferenceImageSelector_currentTextChanged(const QString& text);
-
-    void on_backgroundLowerLimitChanged(double value);
-    void on_backgroundUpperLimitChanged(double value);
 
     void on_backgroundRoiGroupBoxClicked(bool on);
 
@@ -129,7 +141,7 @@ private:
 
     // 0: No crop
     // 2: Crop background reference img
-    int curentCropStatus = 0;
+    int currentCropStatus = 0;
     std::unique_ptr<ImageCropController> m_CropController;
     bool m_IgnoreLastCropMoveEvent = false;
 

@@ -1,8 +1,19 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
-// SPDX-FileCopyrightText: 2026 Ezequiel Ruiz
-
 // AfterNightEngine - the photometric colour model, the robust gain fit and the orchestration that
 // detects, matches, fits and applies.
+//
+// The sky the calibration neutralizes and the offsets that do it are taken in the order of Siril's photometric colour
+// calibration, by Francois Meyer and team free-astro, its background reference by Adrian Knagg-Baugh
+// (https://gitlab.com/free-astro/siril, `siril/src/algos/photometric_cc.c` at commit
+// 07d942814b1fc1052765cf18fa9c524b4e8a269c), whose file states
+// `Copyright (C) 2005-2011 Francois Meyer (dulle at free.fr)` and
+// `Copyright (C) 2012-2026 team free-astro (see more in AUTHORS file)` under the GNU General Public License, version 3
+// or any later version: every channel's sky, then each offset as the mean of the three skies less the channel's sky
+// times its gain. That part is a derived work distributed under the same licence, as this file is;
+// `Algorithms/Photometry/ColorCalibrationApply.h` holds it, and `docs/dev/COLOR_CALIBRATION_BACKGROUND_PROVENANCE.md`
+// is the provenance note. The colour model and the gain fit are AfterNight's own.
+
+// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-FileCopyrightText: 2026 Ezequiel Ruiz
 
 #include <AfterNightEngine/Algorithms/Photometry/PhotometricColorCalibration.h>
 
@@ -148,7 +159,19 @@ constexpr std::uint64_t kStageCount = 6u;
            sample.blueFlux > kMinimumPhotometricSampleFlux;
 }
 
+/// Whether a sample carries a catalog colour the model can answer for.
+///
+/// @param sample the sample.
+/// @return true when the colour index is present and finite.
+[[nodiscard]] bool coloredSample(const PhotometricColorSample& sample) noexcept
+{
+    return sample.colorIndexBpMinusRp.has_value() && std::isfinite(*sample.colorIndexBpMinusRp);
+}
+
 /// The robust gain of a candidate set: the median of the candidates inside the clipping window.
+///
+/// Every candidate is a ratio of positive numbers, so their median is positive and the window's floor, a share of it,
+/// is as wide beside a gain of two as beside one of a half.
 ///
 /// @param candidates the candidates, which are only read.
 /// @param scratch storage at least as long as the candidates, reordered by this call.
@@ -160,7 +183,7 @@ constexpr std::uint64_t kStageCount = 6u;
     std::copy(candidates.begin(), candidates.end(), scratch.begin());
     const double median = photometry_detail::selectMedian(scratch.first(candidates.size()));
     const double deviation = photometry_detail::medianAbsoluteDeviation(candidates, median, scratch);
-    const double sigma = (std::max)(kMedianAbsoluteDeviationToSigma * deviation, request.minimumRobustScale);
+    const double sigma = (std::max)(kMedianAbsoluteDeviationToSigma * deviation, request.minimumRobustScale * median);
     const double threshold = request.clipSigmas * sigma;
     std::size_t kept = 0u;
     for (const double candidate : candidates)
@@ -283,10 +306,11 @@ PhotometricColorRatios predictPhotometricColorRatios(const std::optional<double>
     const double stated = colorIndexBpMinusRp.has_value() && std::isfinite(*colorIndexBpMinusRp)
                               ? *colorIndexBpMinusRp
                               : kPhotometricDefaultColorIndex;
-    const double color = std::clamp(stated, kPhotometricColorIndexFloor, kPhotometricColorIndexCeiling);
-    return PhotometricColorRatios{.redToGreen = std::exp(kPhotometricRedColorSlope * color),
+    const double fromWhite =
+        std::clamp(stated, kPhotometricColorIndexFloor, kPhotometricColorIndexCeiling) - kPhotometricWhiteColorIndex;
+    return PhotometricColorRatios{.redToGreen = std::exp(kPhotometricRedColorSlope * fromWhite),
                                   .greenToGreen = 1.0,
-                                  .blueToGreen = std::exp(kPhotometricBlueColorSlope * color)};
+                                  .blueToGreen = std::exp(kPhotometricBlueColorSlope * fromWhite)};
 }
 
 Result<PhotometricColorFitResult> fitPhotometricColorGains(const ExecutionContext& execution,
@@ -324,27 +348,28 @@ Result<PhotometricColorFitResult> fitPhotometricColorGains(const ExecutionContex
         }
         if (usableSample(samples[index]))
         {
-            result.usedSampleIndices.push_back(static_cast<std::uint32_t>(index));
-            if (samples[index].colorIndexBpMinusRp.has_value())
+            ++result.usableCount;
+            if (coloredSample(samples[index]))
             {
-                ++result.coloredCount;
+                result.usedSampleIndices.push_back(static_cast<std::uint32_t>(index));
             }
         }
     }
-    result.usableCount = static_cast<std::uint32_t>(result.usedSampleIndices.size());
-    result.usedCatalogColorModel = result.usableCount > 0u && result.coloredCount * 2u > result.usableCount;
-    if (result.usableCount < request.minimumSamples)
+    const auto fitted = static_cast<std::uint32_t>(result.usedSampleIndices.size());
+    result.coloredCount = fitted;
+    result.usedCatalogColorModel = result.usableCount > 0u && std::uint64_t{fitted} * 2u > result.usableCount;
+    if (fitted < request.minimumSamples)
     {
         return Status::failure(
             ErrorCode::EmptySelection,
             StatusDetail{.message = "fewer usable colour samples than the fit needs",
                          .operation = kFitOperation,
                          .domain = ErrorDomain::Algorithms,
-                         .context = {StatusContextField::ofCount(ContextKey::Available, result.usableCount),
+                         .context = {StatusContextField::ofCount(ContextKey::Available, fitted),
                                      StatusContextField::ofCount(ContextKey::Requested, request.minimumSamples)}});
     }
 
-    const std::uint64_t workingBytes = static_cast<std::uint64_t>(result.usableCount) * 3u * sizeof(double);
+    const std::uint64_t workingBytes = static_cast<std::uint64_t>(fitted) * 3u * sizeof(double);
     Result<plane_detail::ScopedContextMemory> memory =
         plane_detail::ScopedContextMemory::take(execution, workingBytes, alignof(double), kFitOperation);
     if (!memory.hasValue())
@@ -352,24 +377,24 @@ Result<PhotometricColorFitResult> fitPhotometricColorGains(const ExecutionContex
         return memory.status();
     }
     double* const red = static_cast<double*>(memory->data());
-    double* const blue = red + result.usableCount;
-    double* const scratch = blue + result.usableCount;
-    for (std::size_t slot = 0u; slot < result.usableCount; ++slot)
+    double* const blue = red + fitted;
+    double* const scratch = blue + fitted;
+    for (std::size_t slot = 0u; slot < fitted; ++slot)
     {
         const PhotometricColorSample& sample = samples[result.usedSampleIndices[slot]];
         const PhotometricColorRatios expected = predictPhotometricColorRatios(sample.colorIndexBpMinusRp);
         red[slot] = expected.redToGreen / (sample.redFlux / sample.greenFlux);
         blue[slot] = expected.blueToGreen / (sample.blueFlux / sample.greenFlux);
     }
-    const std::span<const double> redCandidates{red, result.usableCount};
-    const std::span<const double> blueCandidates{blue, result.usableCount};
-    const std::span<double> scratchSpan{scratch, result.usableCount};
+    const std::span<const double> redCandidates{red, fitted};
+    const std::span<const double> blueCandidates{blue, fitted};
+    const std::span<double> scratchSpan{scratch, fitted};
     result.gains = {robustGain(redCandidates, scratchSpan, request), 1.0,
                     robustGain(blueCandidates, scratchSpan, request)};
 
     double squares = 0.0;
     std::uint64_t residuals = 0u;
-    for (std::size_t slot = 0u; slot < result.usableCount; ++slot)
+    for (std::size_t slot = 0u; slot < fitted; ++slot)
     {
         const PhotometricColorSample& sample = samples[result.usedSampleIndices[slot]];
         const PhotometricColorRatios expected = predictPhotometricColorRatios(sample.colorIndexBpMinusRp);

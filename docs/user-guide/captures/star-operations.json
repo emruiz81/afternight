@@ -23,32 +23,32 @@
       "options": ["-Storage", "{starnet}", "-ReuseStorage", "-Prepare", "Process > Intensity Transformations > Histogram Transformation|shadowsValue=0.02;midtonesValue=0.02||Process > Star Processing > Starnet++|generateStarMask=On", "-Page", "processes\\star-operations\\starmask-recombination.md", "-Set", "starlessImage=RGB - starless;starmaskImage=RGB - star mask", "-Crop", "column", "-Height", "980"]
     },
     {
-      "picture": "assets/images/processes/star-operations/profiled-starmask-recomb.webp",
-      "page": "processes/star-operations/profiled-starmask-recomb.md",
-      "data": ["linear"],
-      "shows": "The Profiled Starmask Recombination task's column with the starless image and the star mask Starnet++ made of the linear master stretched by Histogram Transformation at Shadows and Midtones 0.02, through a Star Profiler profile of 2,187 stars detected at Threshold 3.00, Binary Areas at their defaults, the preview on",
-      "options": ["-Storage", "{starnet}", "-ReuseStorage", "-Prepare", "Process > Intensity Transformations > Histogram Transformation|shadowsValue=0.02;midtonesValue=0.02||Process > Star Processing > Star Profiler|thresholdValue=3.0;detectStarsButton^OK;saveProfileButton?{work}\\carina.anstars||Process > Star Processing > Starnet++|generateStarMask=On", "-Page", "processes\\star-operations\\profiled-starmask-recomb.md", "-Set", "starlessImage=RGB - starless;starmaskImage=RGB - star mask;openStarsProfileButton?{work}\\carina.anstars;preview=On", "-Crop", "column", "-Height", "980"]
-    },
-    {
-      "picture": "assets/images/processes/star-operations/starnet-star-mask.webp",
-      "page": "processes/star-operations/starnet-star-mask.md",
-      "data": ["linear"],
-      "shows": "The Starnet++ Star Mask task's column on the linear master stretched by Histogram Transformation at Shadows and Midtones 0.02, with Lightness, Binary Mask and Smoothness at 2, StarNet2 ready to use; the canvas shows the target as its view does",
-      "options": ["-Storage", "{starnet}", "-ReuseStorage", "-Prepare", "Process > Intensity Transformations > Histogram Transformation|shadowsValue=0.02;midtonesValue=0.02", "-Page", "processes\\star-operations\\starnet-star-mask.md", "-Set", "lightness=On;binaryMask=On;smoothnessValue=2", "-Crop", "column", "-Height", "980"]
-    },
-    {
       "picture": "assets/images/processes/star-operations/star-mask.webp",
       "page": "processes/star-operations/star-mask.md",
       "data": ["linear"],
-      "shows": "The Star Mask task's column on the linear master with Percent Increase at 1.00 and the preview area off, the canvas showing the whole mask in the Linear display mode",
+      "shows": "The Star Mask task's column on the linear master with Size Factor at 1.00 and the preview area off, the canvas showing the whole mask in the Linear display mode",
       "options": ["-Page", "processes\\star-operations\\star-mask.md", "-Set", "percentIncreaseValue=1;pagePreviewArea=Off", "-Crop", "column", "-Height", "980", "-HoldSeconds", "60"]
     },
     {
-      "picture": "assets/images/processes/star-operations/dark-structure-enhance.webp",
-      "page": "processes/star-operations/dark-structure-enhance.md",
+      "picture": "assets/images/processes/star-operations/star-profiler.png",
+      "page": "processes/star-operations/star-profiler.md",
+      "data": ["linear", "gaia"],
+      "shows": "The Star Profiler task's column after a detection on the linear master stretched by Histogram Transformation at Shadows and Midtones 0.02, Threshold at 3.00, the stars matched against the installed Gaia catalog, the summary over the table",
+      "options": ["-Storage", "{gaia}", "-ReuseStorage", "-Prepare", "Process > Intensity Transformations > Histogram Transformation|shadowsValue=0.02;midtonesValue=0.02", "-Capture", "star-profiler=Process > Star Processing > Star Profiler", "-Set", "thresholdValue=3.0;detectStarsButton!", "-Crop", "column", "-Height", "980"]
+    },
+    {
+      "picture": "assets/images/processes/star-operations/star-profiler-before.webp",
+      "page": "processes/star-operations/star-profiler.md",
       "data": ["linear"],
-      "shows": "The Dark Structure Enhance task's column at its defaults on the linear master stretched by Histogram Transformation at Shadows and Midtones 0.02, its preview area in the middle of the canvas",
-      "options": ["-Prepare", "Process > Intensity Transformations > Histogram Transformation|shadowsValue=0.02;midtonesValue=0.02", "-Page", "processes\\star-operations\\dark-structure-enhance.md", "-Crop", "column", "-Height", "980"]
+      "shows": "The middle of the stretched master at 100 % in the Star Profiler task's canvas, in the Linear display mode, before a detection",
+      "options": ["-Prepare", "Process > Intensity Transformations > Histogram Transformation|shadowsValue=0.02;midtonesValue=0.02", "-Capture", "star-profiler-before=Process > Star Processing > Star Profiler", "-Set", "anFloatingToolbarZoom100", "-Crop", "canvas", "-HoldSeconds", "5", "-Scale", "1"]
+    },
+    {
+      "picture": "assets/images/processes/star-operations/star-profiler-after.webp",
+      "page": "processes/star-operations/star-profiler.md",
+      "data": ["linear"],
+      "shows": "The same part of the canvas after a detection at Threshold 3.00, each star found drawn as a yellow or magenta ellipse",
+      "options": ["-Prepare", "Process > Intensity Transformations > Histogram Transformation|shadowsValue=0.02;midtonesValue=0.02", "-Capture", "star-profiler-task=Process > Star Processing > Star Profiler", "-Set", "anFloatingToolbarZoom100;thresholdValue=3.0;detectStarsButton!;%shot=star-profiler-after@canvas", "-Scale", "1"]
     }
   ]
 }

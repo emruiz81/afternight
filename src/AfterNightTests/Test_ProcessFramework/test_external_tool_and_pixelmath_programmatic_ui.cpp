@@ -2,9 +2,9 @@
 // SPDX-FileCopyrightText: 2026 Ezequiel Ruiz
 
 /// @file
-/// The external tool and PixelMath dialogs as their builders make them - StarNet, StarNet's star mask, DeepSNR and
-/// PixelMath: the widgets each window reads, their rows laid out without overlapping at the dialog's smallest size, and
-/// the unscreened star layer chosen for a starless view.
+/// The external tool and PixelMath dialogs as their builders make them - StarNet, DeepSNR and PixelMath: the widgets
+/// each window reads, their rows laid out without overlapping at the dialog's smallest size, and the unscreened star
+/// layer chosen for a starless view.
 
 #include <gtest/gtest.h>
 
@@ -18,7 +18,6 @@
 #include "processes/DeepSNRProcessUiBuilder.h"
 #include "processes/PixelMathProcessUiBuilder.h"
 #include "processes/StarnetProcessUiBuilder.h"
-#include "processes/StarnetStarMaskProcessUiBuilder.h"
 
 namespace
 {
@@ -50,7 +49,8 @@ void expectBelow(QWidget* lower, QWidget* upper)
     EXPECT_GT(lower->geometry().top(), upper->geometry().bottom());
 }
 
-// The StarNet dialog opens with its configuration, star output, stride, weights and options, and Ok and Close.
+// The StarNet dialog opens with its configuration, star output, the star mask's shaping, stride, weights and options,
+// and Ok and Close.
 TEST(StarnetProgrammaticUiTest, ConstructorDefaultsMatchContract)
 {
     QWidget host;
@@ -67,8 +67,18 @@ TEST(StarnetProgrammaticUiTest, ConstructorDefaultsMatchContract)
     ASSERT_NE(ui.highlightProtection, nullptr);
     ASSERT_NE(ui.weightsPath, nullptr);
     ASSERT_NE(ui.browseWeights, nullptr);
+    ASSERT_NE(ui.shapeStarMask, nullptr);
+    ASSERT_NE(ui.binaryMask, nullptr);
+    ASSERT_NE(ui.lowerLimitValue, nullptr);
+    ASSERT_NE(ui.upperLimitValue, nullptr);
+    ASSERT_NE(ui.smoothnessValue, nullptr);
 
     EXPECT_EQ(host.windowTitle(), QStringLiteral("Starnet++"));
+    EXPECT_FALSE(ui.shapeStarMask->isChecked());
+    EXPECT_FALSE(ui.binaryMask->isChecked());
+    EXPECT_DOUBLE_EQ(ui.lowerLimitValue->value(), 0.1);
+    EXPECT_DOUBLE_EQ(ui.upperLimitValue->value(), 1.0);
+    EXPECT_DOUBLE_EQ(ui.smoothnessValue->value(), 0.0);
     expectButtonSet(ui.buttonBox, {QDialogButtonBox::Close, QDialogButtonBox::Ok});
 }
 
@@ -84,6 +94,7 @@ TEST(StarnetProgrammaticUiTest, ParameterRowsDoNotOverlapAtMinimumSize)
     expectBelow(ui.stridePreset, ui.starOutputMode);
     expectBelow(ui.weightsPathLabel, ui.stridePreset);
     expectBelow(ui.weightsPath, ui.stridePreset);
+    expectBelow(ui.starMaskGroupBox, ui.weightsPath);
 }
 
 // A starless view asked for by another process chooses the unscreened star layer, whatever the star output showed.
@@ -99,41 +110,6 @@ TEST(StarnetProgrammaticUiTest, IntegratedStarlessGenerationHelperSelectsUnscree
     an::ui::processes::selectStarnetUnscreenExtractionMode(ui);
 
     EXPECT_EQ(ui.starExtractionMode->currentText(), QStringLiteral("Unscreen"));
-}
-
-// The StarNet star mask dialog opens with its configuration, stride, weights and mask selection, and Ok and Close.
-TEST(StarnetStarMaskProgrammaticUiTest, ConstructorDefaultsMatchContract)
-{
-    QWidget host;
-    auto ui = an::ui::processes::buildStarnetStarMaskProcessUi(&host);
-
-    ASSERT_NE(ui.configureStarnet, nullptr);
-    ASSERT_NE(ui.targetImageSelector, nullptr);
-    ASSERT_NE(ui.stridePreset, nullptr);
-    ASSERT_NE(ui.customStrideValue, nullptr);
-    ASSERT_NE(ui.highlightProtection, nullptr);
-    ASSERT_NE(ui.weightsPath, nullptr);
-    ASSERT_NE(ui.browseWeights, nullptr);
-    ASSERT_NE(ui.lightness, nullptr);
-    ASSERT_NE(ui.binaryMask, nullptr);
-    ASSERT_NE(ui.lowerLimitValue, nullptr);
-    ASSERT_NE(ui.upperLimitValue, nullptr);
-    ASSERT_NE(ui.smoothnessValue, nullptr);
-
-    EXPECT_EQ(host.windowTitle(), QStringLiteral("Starnet Starmask"));
-    expectButtonSet(ui.buttonBox, {QDialogButtonBox::Close, QDialogButtonBox::Ok});
-}
-
-// At the dialog's smallest size the StarNet star mask dialog's weights row lies below its stride.
-TEST(StarnetStarMaskProgrammaticUiTest, ParameterRowsDoNotOverlapAtMinimumSize)
-{
-    QWidget host;
-    auto ui = an::ui::processes::buildStarnetStarMaskProcessUi(&host);
-
-    activateTestLayout(host);
-
-    expectBelow(ui.weightsPathLabel, ui.stridePreset);
-    expectBelow(ui.weightsPath, ui.stridePreset);
 }
 
 // The DeepSNR dialog opens with its configuration, stride and weights and no pre-stretch of a linear image, and Ok and

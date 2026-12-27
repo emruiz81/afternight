@@ -51,9 +51,6 @@ constexpr float kMedianAbsoluteToDeviation = 0.67448975f;
 /// How many times the multiresolution support refines a noise estimate.
 constexpr int kMultiresolutionIterations = 3;
 
-/// The units of the noise threshold: twenty make one deviation.
-constexpr float kNoiseThresholdUnit = 0.05f;
-
 /// What a positive bias is multiplied by before it is added to one.
 constexpr float kStarletBiasGain = 6.0f;
 constexpr float kLinearFinestBiasGain = 8.0f;
@@ -768,7 +765,7 @@ an::Status transformInPlace(const an::ui::ExecutionScope& scope, an::SampleType 
                     const float base = referenceSigma > 0.0
                                            ? (std::max)(static_cast<float>(referenceSigma), static_cast<float>(sigma))
                                            : static_cast<float>(sigma);
-                    const float threshold = static_cast<float>(settings.noiseThreshold) * kNoiseThresholdUnit * base;
+                    const float threshold = static_cast<float>(settings.noiseThreshold) * base;
                     for (int iteration = 0; iteration < (std::max)(settings.noiseIterations, 1); ++iteration)
                     {
                         if (an::Status shrunk = shrink(static_cast<double>(threshold), settings.noiseAmount, true);

@@ -190,11 +190,7 @@ public:
 
     ImageChannelViewMode getChannelViewMode() const;
 
-    void onPreImageLoaded(ImageViewControl* ctrl) override;
-
     void onImageLoaded(ImageViewControl* ctrl) override;
-
-    void onPreImageUpdated(ImageViewControl* ctrl) override;
 
     void onImageUpdated(ImageViewControl* ctrl) override;
 

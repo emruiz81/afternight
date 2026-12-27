@@ -269,6 +269,28 @@ constexpr HelpPage kHelpPages[] = {
 };
 '''
 
+# The channel and conversion commands are the rows of a table, which the registry registers a command for each of by
+# walking it.
+CHANNEL_WALK = '''\
+    for (const process_utils::ChannelAction& action : process_utils::channelActions())
+    {
+        registerChannelActionDescriptor(kCategoryNonInteractive, action);
+    }
+'''
+
+
+def channel_table(*rows):
+    """The table of channel and conversion commands, a row a line from line 4."""
+    return ('namespace\n{\nconstexpr std::array<ChannelAction, %du> kActions{\n' % len(rows) +
+            ''.join('    %s,\n' % row for row in rows) + '};\n} // namespace\n')
+
+
+# A row of each form the table writes: an extraction, a conversion and one spelled field by field.
+RED_ROW = 'extract("actionExtract_Red", {kRed}, 1u, "Extracting red channel from sequence ")'
+CONVERT_ROW = 'convert("actionConvert_to_8_bit", an::SampleType::UInt8, " - CONV_8_UINT", "8 bits", " to 8 bits")'
+NEGATIVE_ROW = 'extract("actionNegative", {kRed}, 1u, "Extracting red channel from sequence ")'
+ZOOM_ROW = 'ChannelAction{.action = "actionZoom",\n                  .kind = ChannelActionKind::ChromaView}'
+
 MKDOCS = '''\
 site_name: Test guide
 docs_dir: docs/en
@@ -407,6 +429,15 @@ class GuideCase(unittest.TestCase):
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_bytes(data)
         return path
+
+    def channel_rows(self, *rows, walked=True):
+        """Writes the table of channel and conversion commands with `rows`, and the registry walking it as its last
+        registration - or, `walked` false, not walking it."""
+        self.write('src/AfterNightProcesses/processes/ChannelActions.cpp', channel_table(*rows))
+        if walked:
+            path = self.root / 'src/AfterNightProcesses/app/ProcessRegistryBuiltins.cpp'
+            self.write('src/AfterNightProcesses/app/ProcessRegistryBuiltins.cpp',
+                       path.read_text(encoding='utf-8').replace('}\n', CHANNEL_WALK + '}\n', 1))
 
     def picture(self, relative):
         """Plants a picture a page may show: a PNG file with its row in the media provenance."""
@@ -551,13 +582,38 @@ class MenuRuleTests(GuideCase):
         self.assertIn('`menu` names View > Command Palette...', found[0])
         self.assertEqual(code, 1)
 
-    def test_a_registered_action_without_a_menu_fails(self):
-        self.write('src/AfterNightProcesses/app/ProcessRegistryBuiltins.cpp',
-                   REGISTRY.replace('}\n', '    AN_REGISTER_CHANNEL(actionExtract_Red, extractRed);\n}\n'))
+    def test_a_row_of_the_table_without_a_label_or_a_menu_fails_on_its_row(self):
+        self.channel_rows(RED_ROW, CONVERT_ROW)
         code, found = self.findings('R4')
-        self.assertEqual(len(found), 2, found)
-        self.assertIn('actionExtract_Red has no label', found[0])
-        self.assertIn('actionExtract_Red is in no menu', found[1])
+        found = [line.replace('\\', '/') for line in found]
+        self.assertEqual(len(found), 4, found)
+        self.assertIn('ChannelActions.cpp:4: R4 registered action actionExtract_Red has no label', found[0])
+        self.assertIn('ChannelActions.cpp:4: R4 registered action actionExtract_Red is in no menu', found[1])
+        self.assertIn('ChannelActions.cpp:5: R4 registered action actionConvert_to_8_bit has no label', found[2])
+        self.assertIn('ChannelActions.cpp:5: R4 registered action actionConvert_to_8_bit is in no menu', found[3])
+        self.assertEqual(code, 1)
+
+    def test_a_row_of_the_table_on_no_page_fails_on_its_row(self):
+        self.channel_rows(NEGATIVE_ROW, ZOOM_ROW)
+        self.assertOneFinding('R4', 'ChannelActions.cpp', 5, 'registered action actionZoom (Image > Zoom In) is on no '
+                              "page's `menu`")
+        self.page('processes/adjustments.md', PAGES['processes/adjustments.md'].replace(
+            'menu: Process > Adjustments', 'menu:\n  - Process > Adjustments\n  - Image'))
+        code, output = self.run_main()
+        self.assertEqual(code, 0, output)
+        # The table's rows are registered actions: the Negative item is no longer an unregistered Process menu action.
+        self.assertIn("menus: 4 of 4 registered actions and other Process menu actions on a page's `menu`", output)
+
+    def test_a_table_the_registry_does_not_walk_registers_nothing(self):
+        self.channel_rows(RED_ROW, walked=False)
+        code, found = self.findings('R4')
+        self.assertEqual((code, found), (0, []))
+
+    def test_a_walk_over_a_table_with_no_row_fails(self):
+        self.channel_rows()
+        self.write('src/AfterNightProcesses/processes/ChannelActions.cpp', '// The rows moved.\n')
+        self.assertOneFinding('R4', 'ProcessRegistryBuiltins.cpp', 6, 'channelActions()', 'ChannelActions.cpp',
+                              'no row')
 
 
 class HelpRuleTests(GuideCase):
@@ -603,11 +659,11 @@ class HelpRuleTests(GuideCase):
 
     def test_a_non_interactive_action_opens_the_page_of_the_non_interactive_operations(self):
         self.registry('}\n\nconstexpr std::string_view',
-                      '    AN_REGISTER_CHANNEL(actionNegative, negative);\n'
                       '    AN_REGISTER_PROCESS_SINGLE(kCategoryNonInteractive, actionZoom, zoom, facts);\n'
                       '}\n\nconstexpr std::string_view')
-        # The Adjustments page reaches the first of them, and no page the second.
-        self.assertOneFinding('R15', 'ProcessRegistryBuiltins.cpp', 7, 'processes/adjustments.html', 'actionZoom',
+        self.channel_rows(NEGATIVE_ROW)
+        # The Adjustments page reaches the row, and no page the process registered under the category.
+        self.assertOneFinding('R15', 'ProcessRegistryBuiltins.cpp', 6, 'processes/adjustments.html', 'actionZoom',
                               'does not reach it')
         self.page('processes/adjustments.md', PAGES['processes/adjustments.md'].replace(
             'menu: Process > Adjustments', 'menu:\n  - Process > Adjustments\n  - Image'))
@@ -617,23 +673,17 @@ class HelpRuleTests(GuideCase):
                       'operations', output)
 
     def test_a_row_takes_a_non_interactive_action_to_a_page_of_its_own(self):
-        self.registry('}\n\nconstexpr std::string_view',
-                      '    AN_REGISTER_CHANNEL(actionNegative, negative);\n}\n\nconstexpr std::string_view')
-        text = (self.root / 'src/AfterNightProcesses/app/ProcessRegistryBuiltins.cpp').read_text(encoding='utf-8')
-        self.write('src/AfterNightProcesses/app/ProcessRegistryBuiltins.cpp',
-                   text.replace('    {"actionCurves"', '    {"actionNegative", "processes/ht.html"},\n    {"actionCurves"'))
-        self.assertOneFinding('R15', 'ProcessRegistryBuiltins.cpp', 13, 'processes/ht.html', 'actionNegative',
+        self.registry('    {"actionCurves"', '    {"actionNegative", "processes/ht.html"},\n    {"actionCurves"')
+        self.channel_rows(NEGATIVE_ROW)
+        self.assertOneFinding('R15', 'ProcessRegistryBuiltins.cpp', 16, 'processes/ht.html', 'actionNegative',
                               'does not reach it')
 
     def test_non_interactive_actions_need_the_page_the_registry_states_for_them(self):
         self.registry('constexpr std::string_view kNonInteractiveHelpPage = "processes/adjustments.html";\n', '')
         code, found = self.findings('R15')
         self.assertEqual((code, found), (0, []))
-        text = (self.root / 'src/AfterNightProcesses/app/ProcessRegistryBuiltins.cpp').read_text(encoding='utf-8')
-        self.write('src/AfterNightProcesses/app/ProcessRegistryBuiltins.cpp',
-                   text.replace('}\n\n', '    AN_REGISTER_CHANNEL(actionNegative, negative);\n}\n\n', 1))
-        self.assertOneFinding('R15', 'ProcessRegistryBuiltins.cpp', 6, 'actionNegative',
-                              'the registry states no page for those')
+        self.channel_rows(NEGATIVE_ROW)
+        self.assertOneFinding('R15', 'ChannelActions.cpp', 4, 'actionNegative', 'the registry states no page for those')
 
     def test_the_page_of_the_non_interactive_operations_is_a_page(self):
         self.registry('"processes/adjustments.html";', '"processes/gone.html";')

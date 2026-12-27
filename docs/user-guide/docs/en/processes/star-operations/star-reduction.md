@@ -139,7 +139,7 @@ controls:
     kind: button
     default: ""
     effect: Builds a protection mask from the whole target and starless image, dark on the small stars and light elsewhere. When it is ready it opens as `<target> - star reduced mask`, becomes the target's mask, enabled, not inverted and hidden, and ticks **Enable small star protection**.
-    range: The mask does not depend on the method, the strength or the preview area. It averages the channels of each image, spreads each over its own minimum and maximum, takes where the target rises above the starless image, keeps the small structures an 11-pixel median misses, widens them with a cross-shaped dilation, smooths them over 7 by 7 pixels and inverts the result.
+    range: The mask does not depend on the method, the strength or the preview area. It averages the channels of each image, spreads each over its own minimum and maximum, takes where the target rises above the starless image, keeps the small structures an 11-pixel median misses, widens them with a cross-shaped dilation, smooths them over 3 by 3 pixels and inverts the result.
     enabled: With a starless image chosen. It is disabled while a mask is built, and does nothing while OK runs.
     tradeoff: It works in the background over the whole image, with no progress shown and no Cancel. It costs more than a reduction, with copies of both images and three 32-bit planes of the image's size. Closing the task before the mask is ready discards it.
     scope: Through the target's mask, the preview, a snapshot and OK, as every mask on a view. Black keeps the target, white takes the reduction.
@@ -247,7 +247,7 @@ controls:
     effect: Reduces the whole image, or every frame of the sequence, with the values, the starless image and the mask as they are when you press it, makes the outputs you chose, and returns the controls to their defaults. The task stays open.
     enabled: While a starless image is chosen. While a run works **Cancel** stands in its place.
     tradeoff: Each run makes floating-point working copies of the target and of the starless image, and its time grows with the pixels, the channels and **Iterations**.
-    persistence: In place, the history gets one step, **Star Reduction**, described as `Star reduction using <starless image>`. A new image or sequence starts its history with that step, and the target and its history stay as they were.
+    persistence: "In place, the history gets one step, **Star Reduction**, described as `Star reduction using <starless image>: method Star, mode Strong, 1 iterations, stretch factor 0.2`, with the values of **Method**, **Mode**, **Iterations** and **Stretch factor**. A new image or sequence starts its history with that step, and the target and its history stay as they were."
     note: The starless image, the generator and the masks stay as they are.
   - name: Close
     kind: button
@@ -415,7 +415,7 @@ The reduced-stars image is missing
 
 - [Starnet++](starnet.md), to make the starless image this task needs.
 - [Starmask Recombination](starmask-recombination.md), to put a stars image back on a starless image.
-- [Star Mask](star-mask.md) and [Starnet++ Star Mask](starnet-star-mask.md), to make a star mask of your own.
+- [Star Mask](star-mask.md) and [Starnet++](starnet.md), to make a star mask of your own.
 - [Masks](../../interface/masks.md), to see, invert or remove the protection mask.
 - [Image History](../../interface/image-history.md), to undo a reduction made on the target.
 - [Tasks](../../interface/tasks.md), for the preview and what every task shares.
@@ -425,3 +425,9 @@ The reduced-stars image is missing
 - The [StarNet command-line tool reference](https://starnetastro.com/documentation/starnet/command-line-tool/)
   describes the StarNet2 program **Generate starless view** starts when **Starnet++** is the generator. Star Reduction
   itself does not call StarNet2.
+- Star Reduction is a derived work of [StarReduction 2.1](https://cosmicphotons.com/scripts/), a PixInsight script of
+  Cosmic Photons by Mike Cranfield that implements Bill Blanshan's methods, Copyright (C) 2023-2026 Mike Cranfield,
+  under the GNU General Public License, version 3, and is distributed under that licence. The four equations of
+  **Reduction method**, the strengths of **Mode**, the iterations, the small star protection mask and the
+  reduced-stars image with its reverse stretch are the script's. The handling of invalid pixels, the counted clamp
+  and the reverse stretch taken from **Stretch factor** are AfterNight's. **About > About AfterNight** credits it.

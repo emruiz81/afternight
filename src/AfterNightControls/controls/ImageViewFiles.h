@@ -32,6 +32,8 @@
 #include <AfterNightEngine/Core/Status.h>
 #include <AfterNightEngine/IO/CodecFormat.h>
 #include <AfterNightEngine/Image/CfaPattern.h>
+#include <AfterNightEngine/Image/ImageDescriptor.h>
+#include <AfterNightEngine/Image/ImageMetadata.h>
 #include <AfterNightEngine/Image/SampleType.h>
 
 #include <QString>
@@ -375,6 +377,22 @@ measureViewImage(const an::consumer::EngineSession& session, const an::consumer:
 /// @return the cards the image keeps, none for a frame that states none of them; or what the carry refused.
 [[nodiscard]] AFTERNIGHTCONTROLS_API an::Result<an::CodecMetadata> derivedFrameCards(const an::CodecMetadata& frame);
 
+/// States in a turn's or a mirror's transition what the turned frame keeps of the frame's cards: its observing context
+/// (`derivedFrameCards`), and the solution its cards state turned with the pixels - exactly, its distortion too - with
+/// the card naming the solver that found it. A view's own turn and a sequence's take their frames through this one
+/// rule. A frame whose cards state no solution keeps none, and one whose solution cannot be turned loses it with a
+/// warning in the log. A transition that keeps the frame's cards as they are is left as it is.
+///
+/// @param change the turn's transition, restated in place.
+/// @param source the frame's metadata.
+/// @param frame the frame's description.
+/// @param orientation the turn or mirror.
+/// @return success, or what the carry of the observing context refused.
+[[nodiscard]] AFTERNIGHTCONTROLS_API an::Status keepTurnedFrameCards(an::MetadataTransition& change,
+                                                                     const an::ImageMetadata& source,
+                                                                     const an::ImageDescriptor& frame,
+                                                                     an::ImageOrientation orientation);
+
 /// Writes an image to a file through the output transaction: whole, or absent with nothing beside it.
 ///
 /// The image is written in the representation the intent states. When that is not the image's own, a copy is converted
@@ -398,8 +416,8 @@ measureViewImage(const an::consumer::EngineSession& session, const an::consumer:
 /// Turns or mirrors an image exactly into a new asset of the session: every sample is one of the source's, a mosaic's
 /// filters stay under the samples they measured, and an explicit validity mask turns with the samples.
 ///
-/// The result's description is restated, its astrometric solution invalidated, its header cards dropped and any output
-/// decision withdrawn, as for every geometry operation of the engine; its validity rule is kept.
+/// The result's description is restated, its header cards dropped but for the ones `keepTurnedFrameCards` keeps - the
+/// observing context and the turned solution among them - and any output decision withdrawn; its validity rule is kept.
 ///
 /// @param session the process's session.
 /// @param image the image, read for the call - under the writer that will replace it, when the view edits.

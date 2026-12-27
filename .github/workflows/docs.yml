@@ -33,6 +33,7 @@ on:
       - 'src/AfterNightControls/app/MenuActionManager.*'
       - 'src/AfterNightControls/controls/DashboardIdentityBar.*'
       - 'src/AfterNightProcesses/app/ProcessRegistryBuiltins.cpp'
+      - 'src/AfterNightProcesses/processes/ChannelActions.cpp'
 
   push:
     branches: [main]
@@ -42,6 +43,7 @@ on:
       - 'build/scripts/tools/build_user_guide.py'
       - 'src/AfterNightControls/app/AfterNightAppUiBuilder.h'
       - 'src/AfterNightProcesses/app/ProcessRegistryBuiltins.cpp'
+      - 'src/AfterNightProcesses/processes/ChannelActions.cpp'
       - '.github/workflows/docs.yml'
 
   workflow_call:

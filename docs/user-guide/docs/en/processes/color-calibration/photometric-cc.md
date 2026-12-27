@@ -99,8 +99,8 @@ caption: >-
    status line names each stage. The column's message strip then gives the number of stars the fit used and the red
    and blue gains, and the canvas shows the calibrated image.
 9. **Check the matched stars.** With **Show matched stars** ticked, circles on the canvas mark the stars the fit used.
-   Most should be green and sit on stars: a yellow circle marks a star without a Gaia color. Note the count of stars,
-   which only the status line and the message strip give, and untick the box to judge the image.
+   They should sit on stars. A star Gaia gives no color has no circle, since the fit leaves it out. Note the count of
+   stars, which only the status line and the message strip give, and untick the box to judge the image.
 10. **Compare.** Look at the star colors, the background and the brightest stars at 100 %, in the view's
     [Autostretch](../../reference/glossary.md#autostretch) display with **Linked channels** on, so that one stretch
     serves the three channels, and compare the channels' statistics. The history lists **Photometric Color
@@ -238,9 +238,9 @@ controls:
       Reads "Ready to calibrate photometric gains from Gaia-matched stars." when the task can calibrate. During a run
       it reads "Calibrating photometric gains from Gaia-matched stars..." and then names each stage with how far the
       run has come, as `matching green stars to the catalog`. After a run it reads "Calibrated with the Gaia color
-      model." or "Calibrated with the neutral color default for most stars.", the number of stars the fit used and
-      the gains to three decimals, as `Matched stars: <count>. Gains R=<red> G=1.000 B=<blue>`.
-    range: The Gaia colors are named when more than half the stars the fit used have one.
+      model.", the number of stars the fit used and the gains to three decimals, as `Matched stars: <count>. Gains
+      R=<red> G=1.000 B=<blue>`.
+    range: When half the measured stars or more have no Gaia color, it adds "Most stars found in the catalog have no Gaia color and were left out."
     enabled: Empty while the banner shows.
     tradeoff: It leaves out the fit's residual, the offsets, the separations and each star's flux. The header records the offsets.
     persistence: The result stays until the next run, **Reset** or another target.
@@ -297,7 +297,7 @@ controls:
       The history records **Photometric Color Calibration** with `Magnitude limit: 14.0, Match radius: 5.0 arcsec,
       Background neutralization: on` for the defaults, without the gains or the count of stars. The header cards
       record `ANCCAL` as photometric, the gains in `ANCCGN`, the offsets in `ANCCOF`, the catalog's name in `ANCATF`,
-      the method `pcc-gaia-bp-rp-v1` in `ANALGOV`, and the linearity and channel basis the image had in `ANINLIN` and
+      the method `pcc-gaia-bp-rp-v2` in `ANALGOV`, and the linearity and channel basis the image had in `ANINLIN` and
       `ANINBAS`, unknown where it stated none, with the whole record again in the `ANCJ` cards. Neither records the
       rectangle, the header records no limit or radius, and nothing keeps each star's flux, color or separation.
     note: >-
@@ -355,11 +355,11 @@ controls:
   - name: Matched star circles
     kind: readout
     default: ""
-    effect: Draws a circle 8 screen pixels in radius on the canvas where each star the fit used was measured in green. It is green where Gaia gave the star's BP - RP color, and yellow where the neutral color stood in.
-    range: Every star with three usable fluxes has one, also a star whose proposed gain the fit then left out.
+    effect: Draws a circle 8 screen pixels in radius on the canvas where each star the fit used was measured in green.
+    range: Every star with three usable fluxes and a Gaia BP - RP color has one, also a star whose proposed gain the fit then left out.
     enabled: After a run that finished, with **Show matched stars** ticked. The circles keep their size at every zoom.
     tradeoff: >-
-      They are drawn over the canvas only: not into the image, its header or a file. Most should be green and sit on
+      They are drawn over the canvas only: not into the image, its header or a file. They should sit on
       stars. Circles on empty sky, or beside the stars, point to a wrong plate solution.
     persistence: Until the next run, **Reset**, another target or the task closes.
   - name: Background rectangle
@@ -402,7 +402,8 @@ controls:
    the nearest free red and blue star within 3 pixels, and its [flux](../../reference/glossary.md#flux) is measured in
    all three channels.
 4. Each star's red and blue against its green are compared with what its Gaia color predicts, and one red and one
-   blue gain are drawn from all the stars. With **Apply background neutralization** on, each channel's sky is
+   blue gain are drawn from all the stars. The calibration takes a star of the Sun's color as white: a hotter star
+   comes out bluer and a cooler one redder. With **Apply background neutralization** on, each channel's sky is
    measured and given an offset.
 5. Every valid sample is multiplied by its channel's gain, offset, held between 0 and 1 and written back in the
    image's pixel type, rounded to the nearest value. A mask on the view then blends the result with the original.
@@ -422,15 +423,16 @@ of the field's center. For a star found in one channel, with \(A\) the height of
 
 \[ F = 2\pi\,\max(A, 0)\,\max(|s_x|, 0.5)\,\max(|s_y|, 0.5) \tag{2} \]
 
-A star counts only when its three fluxes are finite and above \(10^{-9}\). With \(C\) the star's Gaia BP − RP color,
-held between −0.5 and 3.5, or 0 where Gaia gives no BP or RP for it, the red and blue it should have beside a green
-of 1 are
+A star counts only when its three fluxes are finite and above \(10^{-9}\) and Gaia gives both its BP and its RP. With
+\(C\) the star's Gaia BP − RP color, held between −0.5 and 3.5, the red and blue it should have beside a green of 1 are
 
-\[ E_R = e^{0.32\,C}, \qquad E_B = e^{-0.40\,C} \tag{3} \]
+\[ E_R = e^{0.32\,(C - 0.82)}, \qquad E_B = e^{-0.40\,(C - 0.82)} \tag{3} \]
 
-The relation is AfterNight's own, fitted over that range of colors. It uses no
-[response profile](../../reference/glossary.md#response-profile) of a camera or a filter, and the G magnitude only
-chooses which stars are read. A star of BP − RP 1.0 should read 1.38 in red and 0.67 in blue for every 1 in green.
+The 0.82 is the Sun's own BP − RP, which makes a star of that color the calibration's
+[white reference](../../reference/glossary.md#white-reference): it should read as much red and blue as green. A star
+of BP − RP 1.5 should read 1.24 in red and 0.76 in blue for every 1 in green. The relation is AfterNight's own. It
+uses no [response profile](../../reference/glossary.md#response-profile) of a camera or a filter, and the G magnitude
+only chooses which stars are read.
 
 With \(F_R\), \(F_G\) and \(F_B\) a star's three fluxes, the star proposes the gains
 
@@ -438,9 +440,9 @@ With \(F_R\), \(F_G\) and \(F_B\) a star's three fluxes, the star proposes the g
 
 For red, and then for blue, the gain is the median of the proposals that lie within three times \(\sigma\) of their
 median. Here \(\sigma\) is 1.4826 times their
-[median absolute deviation](../../reference/glossary.md#median-absolute-deviation), or 0.05 when that is smaller. When
-no proposal lies there, the gain is the median itself. Green's gain is 1. The gains are not scaled to a largest of 1,
-so either can be above 1.
+[median absolute deviation](../../reference/glossary.md#median-absolute-deviation), or 5 % of the median when that is
+smaller. When no proposal lies there, the gain is the median itself. Green's gain is 1. The gains are not scaled to a
+largest of 1, so either can be above 1.
 
 With **Apply background neutralization** on, the task takes for each channel \(c\) the median \(M_c\) and the
 deviation \(\sigma_c\), 1.4826 times the median absolute deviation, of the valid samples of the whole image or of the
@@ -465,9 +467,9 @@ neutralization off, the result is \(g_c\,x\), held between 0 and 1.
 - Every result is held between 0 and 1 of full scale, in every pixel type. Gains above 1 and positive offsets clip
   the brightest stars, and negative offsets clip the shadows. Pixels the image marks as invalid are left unchanged. In
   an image whose zeros mean no data, a valid sample that would become 0 is written as the smallest positive value.
-- The fit needs 10 stars and has no gate on its residual, on the spread of the stars' colors, on their coverage of
-  the frame, on saturation and noise, or on Gaia's quality flags. It computes a residual that the task does not
-  show. A star without a Gaia color takes the neutral color, \(C = 0\).
+- The fit needs 10 stars with a Gaia color and has no gate on its residual, on the spread of the stars' colors, on their
+  coverage of the frame, on saturation and noise, or on Gaia's quality flags. It computes a residual that the task does
+  not show.
 - The mask blends pixels only: the stars, the fit and the sky are measured on the whole image. The result is recorded
   as color calibrated even where the mask kept the original pixels.
 - Over a [sequence](../../reference/glossary.md#sequence) view, the task calibrates the frame the view shows, with
@@ -483,19 +485,19 @@ it for broadband and keeps the catalog's epoch. With the G<=14 pack installed, l
 matched stars** so that no circle covers the picture, and press **Apply**.
 
 The field is 132.2 by 99.2 arcminutes, so equation (1) reads the Gaia stars within 82.7 arcminutes of its center.
-Equation (5) puts the sky of red, green and blue at 0.0271, 0.0273 and 0.0272, and \(P\) is 0.0272: equation (6)
-holds the background there in every channel, whatever the gains. Above it, each channel is scaled by its gain. With a
-gain of 1.10, for instance, a sample of 0.100 becomes \(0.0272 + 1.10 \times (0.100 - 0.0272) = 0.107\). The status
-line gives the gains the fit found and the number of stars it used. Of the master's 118 million samples, 22,681 in
-star cores lie above 1, and the result holds every one of them at 1 at most.
+Equation (5) puts the sky of red, green and blue at 0.0271, 0.0273 and 0.0272, and \(P\) is 0.0272: equation (6) holds
+the background there in every channel, whatever the gains. Above it, each channel is scaled by its gain. With a gain of
+1.10, for instance, a sample of 0.100 becomes \(0.0272 + 1.10 \times (0.100 - 0.0272) = 0.107\). The status line names
+the 1,311 stars the fit used and its gains, 1.357 in red and 0.552 in blue. Of the master's 118 million samples, about
+15,250 in star cores lie above 1 after the scaling, and the result holds every one of them at 1 at most.
 
 ```figure
 images:
   - image: ../../assets/images/processes/color-calibration/photometric-cc-before.webp
-    alt: The whole frame before the calibration, the red and pink clouds of the nebula and a dense field of stars on a dark background.
+    alt: The whole frame before the calibration, the bright middle of the nebula blue-violet between its red clouds, and a dense field of bluish stars on a dark background.
     label: Before
   - image: ../../assets/images/processes/color-calibration/photometric-cc-after.webp
-    alt: The whole frame after the calibration, the same nebula and stars with their colors balanced by the fitted gains, on a background of the same level.
+    alt: The whole frame after the calibration, the bright middle of the nebula a pale pinkish gray, its clouds a warmer red and most stars close to white, on a background of the same level.
     label: After
 caption: >-
   The Carina Nebula master before and after Apply at the defaults, with Show matched stars off. Both are the whole
@@ -556,14 +558,14 @@ The banner stays after you installed the catalog
 :   **Fix.** Solve the image again, then raise **Magnitude limit** by 0.5 at a time.
 
 "fewer usable colour samples than the fit needs"
-:   **Cause.** Fewer than 10 matched stars found a red and a blue star within 3 pixels with fluxes above zero.
+:   **Cause.** Fewer than 10 matched stars have a Gaia color and found a red and a blue star within 3 pixels with fluxes
+    above zero.
 :   **Fix.** Check the plate solution and that the channels are registered, then raise **Magnitude limit**. Widen
     **Match radius (arcsec)** only for a plate solution known to be coarse.
 
-"Calibrated with the neutral color default for most stars." and many yellow circles
-:   **Cause.** At most half the stars the fit used had a Gaia BP and RP color, so most took the neutral color.
-:   **Fix.** Check that the installed pack carries colors for the field, and prefer a run whose circles are mostly
-    green.
+"Most stars found in the catalog have no Gaia color and were left out."
+:   **Cause.** Gaia gives no BP or RP for half the measured stars or more, and the fit used the others.
+:   **Fix.** Check that the installed pack carries colors for the field, and that enough circles remain over the frame.
 
 "The PCC background ROI must be fully inside the target image and have a non-zero size."
 :   **Cause.** **Width** or **Height** is 0, as after **From Selection** with nothing drawn, or the rectangle leaves
@@ -608,6 +610,9 @@ Stars or shadows clip after Apply
 - Gaia Collaboration, A. Vallenari et al.,
   [Gaia Data Release 3: Summary of the content and survey properties](https://doi.org/10.1051/0004-6361/202243940),
   Astronomy & Astrophysics 674, A1 (2023).
+- Gaia Collaboration, O. L. Creevey et al.,
+  [Gaia Data Release 3: A golden sample of astrophysical parameters](https://doi.org/10.1051/0004-6361/202243800),
+  Astronomy & Astrophysics 674, A39 (2023), for the Sun's BP − RP color.
 - ESA/Gaia/DPAC, [Gaia DR3 passbands](https://www.cosmos.esa.int/web/gaia/dr3-passbands), which define the G, BP and
   RP bands. The relation of equation (3) is AfterNight's own, not one of theirs.
 - ESA/Gaia/DPAC, [Gaia DR3 documentation](https://gea.esac.esa.int/archive/documentation/GDR3/), for the catalog's
@@ -615,3 +620,9 @@ Stars or shadows clip after Apply
 - K. M. Górski et al.,
   [HEALPix: A Framework for High-Resolution Discretization and Fast Analysis of Data Distributed on the Sphere](https://doi.org/10.1086/427976),
   The Astrophysical Journal 622, 759 (2005), whose numbering of the sky's tiles the catalog packs and their reader use.
+- The sky level the calibration neutralizes - each channel's median within 2.8 robust standard deviations below
+  its median and 2.0 above - and the offsets that bring every channel's sky to the mean of the three are derived from
+  the [photometric color calibration of Siril](https://gitlab.com/free-astro/siril/-/blob/07d942814b1fc1052765cf18fa9c524b4e8a269c/src/algos/photometric_cc.c),
+  by Francois Meyer and team free-astro, its background reference by Adrian Knagg-Baugh, Copyright (C) 2005-2011
+  Francois Meyer and Copyright (C) 2012-2026 team free-astro, under the GNU General Public
+  License, version 3 or later, and are distributed under that licence. **About > About AfterNight** credits it.

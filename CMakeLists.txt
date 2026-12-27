@@ -16,7 +16,9 @@
 # A tree writes its build tree, build/cmake/<preset>, and its runnable tree, bin/<tag>/<configuration>, and nothing
 # else.
 
-cmake_minimum_required(VERSION 4.3)
+# 4.2 is the first release whose File API states the libraries a target links itself, which the isolation checks read. A
+# later one keeps the policies of 4.3, the newest the build was made under.
+cmake_minimum_required(VERSION 4.2...4.3)
 
 # The product's version, from the one place the application states it.
 set(_an_version_header "${CMAKE_SOURCE_DIR}/src/AfterNightShellCore/core/ApplicationSession.h")

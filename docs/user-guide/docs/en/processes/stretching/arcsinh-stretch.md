@@ -24,7 +24,7 @@ glance:
     The same view, replaced, with one history step. Its size and pixel type are kept. No file, preset or report is
     written.
   state: A linear master, mono or RGB, after background correction and color calibration.
-derived: false
+derived: true
 ---
 # ArcSinh Stretch
 
@@ -357,3 +357,12 @@ A mosaic sequence is RGB after Apply
 
 - [W3C WCAG 2.2: relative luminance](https://www.w3.org/TR/WCAG22/#dfn-relative-luminance) gives the coefficients
   0.2126, 0.7152 and 0.0722 for linear RGB that **Human-weighted luminance** uses.
+- The curve is derived from the modified arcsinh curve of the
+  [generalized hyperbolic transforms](https://gitlab.com/free-astro/siril/-/blob/72503e4be1b1cc355272fc61da2f1cb603d0c47d/src/filters/ght.c)
+  of [Siril](https://siril.org), by Francois Meyer and team free-astro, Copyright (C) 2005-2011 Francois Meyer and
+  Copyright (C) 2012-2024 team free-astro, under the GNU General Public License, version 3 or later. The stretch of
+  an RGB image's luminance, with the channels scaled by one factor, is derived from the color mode of
+  [GeneralisedHyperbolicStretch 2.2.9](https://github.com/mikec1485/GHS/tree/9a2604c33d4271f366ecef588863bace60c01049),
+  a PixInsight script by Mike Cranfield, Copyright (C) 2021-2024 Mike Cranfield, under the GNU General Public
+  License, version 3. Both are distributed under that version, which both allow. **About > About AfterNight**
+  credits them.

@@ -57,7 +57,6 @@ non_interactive.actionConvert_to_64_bit_float | opens no process window
 non_interactive.actionConvert_to_SER | opens no process window
 non_interactive.actionConvert_to_Image_List | opens no process window
 non_interactive.actionExport | opens no process window
-non_interactive.actionConvert_to_FITS | opens no process window
 tone_brightness.actionAdjustBrightness_Contrast | preview page | wide
 tone_brightness.actionGamma_Correction | preview page | wide
 tone_brightness.actionExposure | preview page | wide
@@ -68,10 +67,9 @@ tone_brightness.actionHistogram_Transformation | preview page | wide
 transforms.actionGeneralized_Hyperbolic_Transformation | preview page | wide
 transforms.actionCurves_Transformation | preview page | wide
 star_object.actionStarnet | mirror page | standard
-multi_image_stacking.actionStarmask_Recombination | preview page | standard
-multi_image_stacking.actionProfiled_Starmask_Recombination | preview page | wide
+multi_image_stacking.actionStarmask_Recombination | preview page | wide
 star_object.actionStar_Reduction | preview page | standard
-color.actionSCNR | mirror page | standard
+color.actionSCNR | preview page | wide
 filters.actionMedian_Filter | preview page | standard
 denoising.actionDeepSNR | mirror page | standard
 denoising.actionNon_Local_Bayes_Filter | preview page | standard
@@ -85,15 +83,14 @@ sensor_calibration.actionSplit_CFA | mirror page | standard
 sensor_calibration.actionMerge_CFA | preview page | standard
 geometry.actionResize | mirror page | standard
 geometry.actionIntegerResample | mirror page | wide
-geometry.actionCFA_Integer_Resample | mirror page | wide
+sensor_calibration.actionCFA_Integer_Resample | mirror page | wide
 geometry.actionCrop | mirror page | standard
 geometry.actionRotate | mirror page | standard
 mask_generation.actionMask_Drawing | preview page | standard
-sensor_calibration.actionRange_Selection | preview page | wide
+mask_generation.actionRange_Selection | preview page | wide
 non_interactive.actionSelect_Mask | opens no process window
 non_interactive.actionRemove_Mask | opens no process window
 star_object.actionStar_Mask | preview page | wide
-star_object.actionStarnet_Star_Mask | mirror page | standard
 sharpening_enhancement.actionCLA_Histogram_Equalization | preview page | wide
 color.actionColor_Saturation | preview page | wide
 color.actionColor_Calibration_2 | mirror page | wide
@@ -104,7 +101,6 @@ background_extraction.actionBackground_Extraction | preview page | wide
 background_extraction.actionAuto_Gradient_Removal | preview page | standard
 transforms.actionMultiscale_Linear_Transform | preview page | standard
 filters.actionMorphological_Transformation | preview page | wide
-sharpening_enhancement.actionTighten_Edges | preview page | standard
 filters.actionCosmetic_Correction_Filter | preview page | wide
 filters.actionBanding_Reduction_Filter | preview page | standard
 filters.actionBilateral_Filter | preview page | standard
@@ -126,6 +122,6 @@ multi_image_stacking.actionImage_Stacking | full page | -
 multi_image_stacking.actionImage_Registration | full page | -
 multi_image_stacking.actionImage_Integration | full page | -
 multi_image_stacking.actionImage_Integration_Lite | full page | -
-color.actionLinear_Match | mirror page | standard
-transforms.actionPixel_Math_2 | mirror page | wide
-sensor_calibration.actionBinarize | preview page | wide
+color.actionLinear_Match | preview page | wide
+transforms.actionPixel_Math_2 | preview page | wide
+mask_generation.actionBinarize | preview page | wide

@@ -597,23 +597,32 @@ TEST_P(SpatialProcessTest, TheStepNamesItsFiguresAsTheDialogLabelsThem)
     }
 }
 
-// The dialog remembers no setting: closed and opened again it holds what it first opened with.
+// The dialog remembers no setting: closed and opened again it holds what it first opened with. The noise generator
+// draws a seed as it opens, which its step names in parentheses; that is set aside.
 TEST_P(SpatialProcessTest, EveryOpeningStartsFromTheDialogsOwnSettings)
 {
+    const auto settings = [](std::string step) {
+        const std::string::size_type seed = step.find(" (seed ");
+        if (seed != std::string::npos)
+        {
+            step.erase(seed, step.find(')', seed) + 1u - seed);
+        }
+        return step;
+    };
     std::optional<an::ui::ImageDocument> document = starsDocument(session(), false);
     ASSERT_TRUE(document.has_value());
     const TargetView target(context(), "stars", std::move(*document));
     std::string opened;
     {
         const ProbedWindow window = spec().open(target.view());
-        opened = window.probe->step().description;
+        opened = settings(window.probe->step().description);
         spec().configure(*window);
-        EXPECT_NE(window.probe->step().description, opened) << "the setting is one the step names";
+        EXPECT_NE(settings(window.probe->step().description), opened) << "the setting is one the step names";
         window->close();
         ASSERT_TRUE(settleRun(*window, target.view()));
     }
     const ProbedWindow again = spec().open(target.view());
-    EXPECT_EQ(again.probe->step().description, opened);
+    EXPECT_EQ(settings(again.probe->step().description), opened);
 }
 
 // A run whose stop was asked for before its body reaches the engine ends cancelled, with nothing to publish.

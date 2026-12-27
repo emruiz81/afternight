@@ -868,12 +868,14 @@ BackgroundExtractionProcess::describeTypedProcessStep(const BackgroundExtraction
     return an::ui::ProcessStep{
         .name = historyStepName(),
         .description =
-            fmt::format("Samples per Line: {}, Grid Tolerance: {}, Correction: {}, Interpolation: {}{}",
-                        params.samplesPerLine, params.gridTolerance,
+            fmt::format("Samples: {}, Samples per Line: {}, Grid Tolerance: {}, Correction: {}, Interpolation: {}{}, "
+                        "Dither: {}",
+                        params.samples.size(), params.samplesPerLine, params.gridTolerance,
                         params.correctionType == an::BackgroundCorrection::Divide ? "Division" : "Subtraction",
                         polynomial ? "Polynomial" : "RBF",
                         polynomial ? fmt::format(", Degree Order: {}", params.degreeOrder)
-                                   : fmt::format(", Smoothing: {}", params.smoothing))};
+                                   : fmt::format(", Smoothing: {}", params.smoothing),
+                        params.addDither)};
 }
 
 void BackgroundExtractionProcess::executeProcessStarted(const RTPreviewMode previewMode, const bool sequenceMode)

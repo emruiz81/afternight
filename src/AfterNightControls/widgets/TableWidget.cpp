@@ -6,6 +6,11 @@
 
 #include "theme/AnDesignTokens.h"
 
+#include <QHeaderView>
+#include <QStyledItemDelegate>
+
+#include <algorithm>
+
 namespace
 {
 constexpr int kSavedHighlightBackgroundRole = Qt::UserRole + 0x5200;
@@ -19,6 +24,23 @@ QColor resolvedHighlightTextColor(const QPalette& palette, const QColor& rowColo
     return an::ui::bestContrastTextColor(effectiveRowColor, an::ui::tokens().colors.textPrimary, QColor(255, 255, 255),
                                          QColor(0, 0, 0), 4.5);
 }
+
+/// How many characters of the stretching column's text tell one from another: the start and the end of a frame's name.
+constexpr int kReadableCharacters = 18;
+
+/// Draws a column whose text is cut at its end where it does not fit, whatever the table's own way is.
+class CutAtItsEnd final : public QStyledItemDelegate
+{
+public:
+    using QStyledItemDelegate::QStyledItemDelegate;
+
+protected:
+    void initStyleOption(QStyleOptionViewItem* option, const QModelIndex& index) const override
+    {
+        QStyledItemDelegate::initStyleOption(option, index);
+        option->textElideMode = Qt::ElideRight;
+    }
+};
 } // namespace
 
 TableWidget::TableWidget(QWidget* parent) : QTableWidget(parent)
@@ -219,8 +241,14 @@ void TableWidget::setupSelectionColors()
     // Proxy style handles table selection colors via QPalette.
 }
 
-void TableWidget::fitColumnsToWidth(const int stretchingColumn)
+void TableWidget::fitColumnsToWidth(const int stretchingColumn, const int yieldingColumn)
 {
+    m_stretchingColumn = stretchingColumn;
+    m_yieldingColumn = yieldingColumn;
+    if (yieldingColumn >= 0 && itemDelegateForColumn(yieldingColumn) == nullptr)
+    {
+        setItemDelegateForColumn(yieldingColumn, new CutAtItsEnd(this));
+    }
     // The first paint hands every column to the person to size; a fitted table keeps its modes.
     m_FirstUpdate = false;
     QHeaderView* const header = horizontalHeader();
@@ -233,6 +261,33 @@ void TableWidget::fitColumnsToWidth(const int stretchingColumn)
     }
     setTextElideMode(Qt::ElideMiddle);
     setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+}
+
+int TableWidget::stretchingColumnLeast() const
+{
+    const int text = fontMetrics().averageCharWidth() * kReadableCharacters;
+    return m_stretchingColumn < 0 ? text : (std::max)(text, horizontalHeader()->sectionSizeHint(m_stretchingColumn));
+}
+
+int TableWidget::sizeHintForColumn(const int column) const
+{
+    const int whole = QTableWidget::sizeHintForColumn(column);
+    if (m_yieldingColumn < 0 || column != m_yieldingColumn)
+    {
+        return whole;
+    }
+    const QHeaderView* const header = horizontalHeader();
+    int others = 0;
+    for (int other = 0; other < columnCount(); ++other)
+    {
+        if (other != m_yieldingColumn && other != m_stretchingColumn && !isColumnHidden(other))
+        {
+            others += (std::max)({QTableWidget::sizeHintForColumn(other), header->sectionSizeHint(other),
+                                  header->minimumSectionSize()});
+        }
+    }
+    const int least = (std::min)(whole, header->sectionSizeHint(column));
+    return std::clamp(viewport()->width() - others - stretchingColumnLeast(), least, whole);
 }
 
 TableWidget::~TableWidget() {}

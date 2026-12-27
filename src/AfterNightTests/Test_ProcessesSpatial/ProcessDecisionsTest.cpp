@@ -6,11 +6,15 @@
 /// across previews and drawn again after an Apply, and the moments it draws; every morphology mode, its circular
 /// elements and the selection mode the engine's footprint rank makes possible; the patch denoiser's cap and its
 /// refusal of a frame too small for its search; the bilateral filter's
-/// derived radius; a colour CLAHE that equalizes the lightness alone, and an equalized result recorded nonlinear where
-/// its body wrote it; and the amount a modulated process's parameters start at.
+/// derived radius, its colour sigma opening at three times the noise measured in the target and what the filter does at
+/// its opening values; opening and closing named in the order they run; the banding reduction's highlight box; a colour
+/// CLAHE that equalizes the lightness alone, and an equalized result recorded nonlinear where
+/// its body wrote it; the amount a modulated process's parameters start at; and the total variation keeping a value a
+/// person set when its algorithm changes.
 
 #include "Test_ProcessesSpatial/SpatialProcessesTestSupport.h"
 
+#include "processes/BandingReductionProcess.h"
 #include "processes/BilateralFilterProcess.h"
 #include "processes/CLAHEProcess.h"
 #include "processes/CosmeticCorrectionProcess.h"
@@ -19,8 +23,8 @@
 #include "processes/MorphologicalTransformationProcess.h"
 #include "processes/NLBayesProcess.h"
 #include "processes/NoiseGeneratorProcess.h"
+#include "processes/TotalVariationDenoiseProcess.h"
 #include "processes/SpatialProcessSupport.h"
-#include "processes/TightenEdgesProcess.h"
 
 #include "controls/ProgressDialogControl.h"
 
@@ -29,9 +33,14 @@
 #include <AfterNightEngine/Core/ErrorCode.h>
 #include <AfterNightEngine/IO/ProcessingStateCards.h>
 
+#include <QCheckBox>
+#include <QComboBox>
 #include <QDialogButtonBox>
+#include <QDoubleSpinBox>
+#include <QGroupBox>
 #include <QPushButton>
 #include <QSpinBox>
+#include <QThreadPool>
 
 #include <gtest/gtest.h>
 
@@ -42,7 +51,10 @@
 #include <functional>
 #include <memory>
 #include <limits>
+#include <random>
 #include <string>
+#include <tuple>
+#include <utility>
 #include <variant>
 #include <vector>
 
@@ -202,6 +214,102 @@ const std::vector<std::vector<std::size_t>>& circleRuns()
     };
 }
 
+/// The side of the noisy star field.
+constexpr std::uint32_t kFieldSide = 96u;
+
+/// The level of the noisy star field's sky.
+constexpr double kFieldSky = 0.2;
+
+/// A flat sky with white noise of a deviation, and at its centre a star whose core stands 0.6 above it, a Gaussian of a
+/// deviation of one and a half pixels; row by row.
+[[nodiscard]] std::vector<float> noisyStarField(double deviation)
+{
+    std::mt19937 random(20261222u);
+    std::normal_distribution<double> noise(0.0, deviation);
+    std::vector<float> samples(static_cast<std::size_t>(kFieldSide) * kFieldSide);
+    const double centre = static_cast<double>(kFieldSide / 2u);
+    for (std::uint32_t y = 0u; y < kFieldSide; ++y)
+    {
+        for (std::uint32_t x = 0u; x < kFieldSide; ++x)
+        {
+            const double dx = static_cast<double>(x) - centre;
+            const double dy = static_cast<double>(y) - centre;
+            const double star = 0.6 * std::exp(-(dx * dx + dy * dy) / (2.0 * 1.5 * 1.5));
+            samples[static_cast<std::size_t>(y) * kFieldSide + x] =
+                static_cast<float>(kFieldSky + noise(random) + star);
+        }
+    }
+    return samples;
+}
+
+/// The noisy star field as a grey Float32 document.
+[[nodiscard]] std::optional<an::ui::ImageDocument> fieldDocument(const an::consumer::EngineSession& session,
+                                                                 const std::vector<float>& field)
+{
+    return greyDocument(session, kFieldSide, kFieldSide, [&field](std::uint32_t x, std::uint32_t y) {
+        return field[static_cast<std::size_t>(y) * kFieldSide + x];
+    });
+}
+
+/// The background noise the engine measures in a document, in its own units.
+[[nodiscard]] std::optional<double> measuredNoise(const an::consumer::EngineSession& session,
+                                                  const an::ui::ImageDocument& document)
+{
+    an::Result<an::consumer::AssetReadLease> lease = document.read();
+    std::optional<an::consumer::OperationScope> operation = an::tests::viewer::admitted(session);
+    if (!lease.hasValue() || !operation.has_value())
+    {
+        ADD_FAILURE() << "the document cannot be read";
+        return std::nullopt;
+    }
+    std::optional<double> noise;
+    std::visit(
+        [&](const auto& image) {
+            const std::optional<an::ImageDescriptor> described = image.descriptor();
+            const auto view = image.view();
+            ASSERT_TRUE(described.has_value() && view.has_value());
+            const an::Result<double> measured =
+                an::estimateImageNoise(operation->execution(), described->sampleType(), view->data(), view->layout());
+            ASSERT_TRUE(measured.hasValue()) << measured.status().message();
+            noise = *measured;
+        },
+        lease->image());
+    return noise;
+}
+
+/// Turns the event loop until what a window measures as it opens has landed: no worker runs, and what the workers
+/// queued to the GUI thread has been delivered.
+[[nodiscard]] bool settleOpening()
+{
+    if (!pumpUntilSettled([]() { return QThreadPool::globalInstance()->activeThreadCount() == 0; }))
+    {
+        return false;
+    }
+    pumpQuietly();
+    return QThreadPool::globalInstance()->activeThreadCount() == 0;
+}
+
+/// The population deviation of a square of a grey image's samples, given by their reader.
+[[nodiscard]] double squareDeviation(const std::function<double(std::uint32_t, std::uint32_t)>& sample,
+                                     std::uint32_t first, std::uint32_t end)
+{
+    double sum = 0.0;
+    double squares = 0.0;
+    double count = 0.0;
+    for (std::uint32_t y = first; y < end; ++y)
+    {
+        for (std::uint32_t x = first; x < end; ++x)
+        {
+            const double value = sample(x, y);
+            sum += value;
+            squares += value * value;
+            count += 1.0;
+        }
+    }
+    const double mean = sum / count;
+    return std::sqrt((std::max)(0.0, squares / count - mean * mean));
+}
+
 } // namespace
 
 // The seed is drawn when the dialog opens and held by every preview and run until an Apply completes, which draws the
@@ -216,7 +324,98 @@ TEST(ModulationTest, AModulatedProcesssParametersStartAtTheAmountItsDialogOpensA
     EXPECT_DOUBLE_EQ(LocalContrastEnhancementParams{}.amount, 1.0);
     EXPECT_DOUBLE_EQ(MorphologicalTransformationParams{}.amount, 1.0);
     EXPECT_DOUBLE_EQ(NLBayesParams{}.amount, 1.0);
-    EXPECT_DOUBLE_EQ(TightenEdgesParams{}.amount, 1.0);
+}
+
+namespace
+{
+
+// A Bayer mosaic of red sites at 0.2, green at 0.5 and blue at 0.1, each with noise of a hundredth either way, and one
+// red site planted at 0.5: what a hot pixel of a one-shot-colour camera looks like.
+[[nodiscard]] std::optional<an::ui::ImageDocument> plantedMosaic(const an::consumer::EngineSession& session)
+{
+    fixtures::FixtureImage image;
+    image.name = "planted-mosaic";
+    image.width = 40u;
+    image.height = 32u;
+    image.channels = fixtures::FixtureChannels::Mono;
+    image.sampleType = fixtures::FixtureSampleType::Float32;
+    image.domain = fixtures::FixtureDomain::NormalizedLinear;
+    image.cfa = fixtures::FixtureCfa::Rggb;
+    fixtures::FixtureSamples samples(image.width, image.height, 1u, image.sampleType);
+    std::mt19937 draw(23u);
+    std::uniform_real_distribution<double> noise(-0.01, 0.01);
+    for (std::uint32_t y = 0u; y < image.height; ++y)
+    {
+        for (std::uint32_t x = 0u; x < image.width; ++x)
+        {
+            const double level = (x % 2u == 0u && y % 2u == 0u) ? 0.2 : (x % 2u == 1u && y % 2u == 1u) ? 0.1 : 0.5;
+            samples.setValue(x, y, 0u, level + noise(draw));
+        }
+    }
+    samples.setValue(20u, 20u, 0u, 0.5);
+    an::Result<an::consumer::ImageAsset> asset = fixtures::engine::makeImageAsset(session, image, samples);
+    EXPECT_TRUE(asset.hasValue()) << asset.status().message();
+    if (!asset.hasValue())
+    {
+        return std::nullopt;
+    }
+    an::Result<an::ui::ImageDocument> document = an::ui::ImageDocument::create(
+        std::move(*asset), an::ui::DocumentNames{.displayName = QStringLiteral("planted-mosaic")});
+    EXPECT_TRUE(document.hasValue()) << document.status().message();
+    return document.hasValue() ? std::optional<an::ui::ImageDocument>(std::move(*document)) : std::nullopt;
+}
+
+} // namespace
+
+// Sigma, the method the dialog opens at, measures a mosaic's red site against the red sites around it and repairs it
+// from them, and changes nothing else. Fraction compares it with a window of every filter, whose median lies between
+// the filters' levels: it repairs the hot site with a colour it never recorded, and takes green sites standing above
+// their mixed windows for defects too.
+TEST(CosmeticCorrectionTest, AMosaicsHotSiteIsRepairedFromItsOwnFilterUnderSigma)
+{
+    std::unique_ptr<ProcessTestContext> context = openProcessContext();
+    ASSERT_NE(context, nullptr);
+    const InstalledContext installed(*context);
+    std::optional<an::ui::ImageDocument> planted = plantedMosaic(context->engineSession());
+    ASSERT_TRUE(planted.has_value());
+    const std::optional<fixtures::FixtureSamples> source = documentSamples(*planted);
+    ASSERT_TRUE(source.has_value());
+    const auto changedSamples = [&source](const fixtures::FixtureSamples& result) {
+        std::size_t changed = 0u;
+        for (std::uint32_t y = 0u; y < result.height(); ++y)
+        {
+            for (std::uint32_t x = 0u; x < result.width(); ++x)
+            {
+                changed += result.value(x, y, 0u) != source->value(x, y, 0u) ? 1u : 0u;
+            }
+        }
+        return changed;
+    };
+
+    const std::optional<fixtures::FixtureSamples> sigma =
+        appliedOver<CosmeticCorrectionProcess>(*context, std::move(*planted), [](QWidget& window) {
+            auto* method = widgetNamed<QComboBox>(window, "method");
+            ASSERT_NE(method, nullptr);
+            EXPECT_EQ(method->currentText(), QStringLiteral("Sigma")) << "the method the dialog opens at";
+        });
+    ASSERT_TRUE(sigma.has_value());
+    EXPECT_NEAR(sigma->value(20u, 20u, 0u), 0.2, 0.012) << "repaired from the red sites around it";
+    EXPECT_EQ(changedSamples(*sigma), 1u) << "the planted site is the one sample changed";
+
+    std::optional<an::ui::ImageDocument> again = plantedMosaic(context->engineSession());
+    ASSERT_TRUE(again.has_value());
+    const std::optional<fixtures::FixtureSamples> fraction =
+        appliedOver<CosmeticCorrectionProcess>(*context, std::move(*again), [](QWidget& window) {
+            choose(window, "method", QStringLiteral("Fraction"));
+            setReal(window, "hotPixelsThresholdValue", 0.3);
+            if (auto* cold = widgetNamed<QGroupBox>(window, "coldPixelsGroupBox"))
+            {
+                cold->setChecked(false);
+            }
+        });
+    ASSERT_TRUE(fraction.has_value());
+    EXPECT_GT(fraction->value(20u, 20u, 0u), 0.25) << "repaired from a window of every filter";
+    EXPECT_GT(changedSamples(*fraction), 10u) << "green sites above their mixed windows taken for defects";
 }
 
 TEST(NoiseGeneratorTest, ASeedIsHeldUntilAnApplyCompletesAndDrawnAgainAfter)
@@ -291,6 +490,92 @@ TEST(NoiseGeneratorTest, GaussianNoiseHasTheMomentsTheDialogStates)
     const double variance = squares / count - mean * mean;
     EXPECT_NEAR(mean, 0.5, 0.003);
     EXPECT_NEAR(variance, 0.01, 0.0006);
+}
+
+// Each kind the list offers draws from a distribution of its own: over a flat grey frame, with one seed and the
+// Gaussian's and the speckle's mean 0 and variance 0.01, no two kinds add the same noise.
+TEST(NoiseGeneratorTest, EachKindTheListOffersDrawsFromItsOwnDistribution)
+{
+    std::unique_ptr<ProcessTestContext> context = openProcessContext();
+    ASSERT_NE(context, nullptr);
+    const InstalledContext installed(*context);
+    std::optional<an::ui::ImageDocument> flat =
+        greyDocument(context->engineSession(), 64u, 48u, [](std::uint32_t, std::uint32_t) { return 0.5f; });
+    ASSERT_TRUE(flat.has_value());
+    const TargetView target(*context, "flat", std::move(*flat));
+    const ProbedWindow window = openProbed<NoiseGeneratorProcess>(target.view());
+    setChecked(*window, "preview", false);
+    setReal(*window, "meanValue", 0.0);
+    setReal(*window, "varValue", 0.01);
+    auto* kinds = widgetNamed<QComboBox>(*window, "noiseTypeSelector");
+    ASSERT_NE(kinds, nullptr);
+    QStringList offered;
+    for (int index = 0; index < kinds->count(); ++index)
+    {
+        offered << kinds->itemText(index);
+    }
+    EXPECT_EQ(offered,
+              (QStringList{QStringLiteral("Gaussian"), QStringLiteral("Poisson"), QStringLiteral("Salt"),
+                           QStringLiteral("Pepper"), QStringLiteral("Salt & Pepper"), QStringLiteral("Speckle")}));
+    const an::ui::ProcessRun apply{.kind = an::ui::ProcessRunKind::Apply};
+    std::vector<std::pair<QString, fixtures::FixtureSamples>> drawn;
+    for (int index = 0; index < kinds->count(); ++index)
+    {
+        kinds->setCurrentIndex(index);
+        const an::Result<an::consumer::ImageAsset> run =
+            runProbeBody(*window.probe, context->engineSession(), target.view().document(), apply);
+        ASSERT_TRUE(run.hasValue()) << kinds->itemText(index).toStdString() << ": " << run.status().message();
+        std::string error;
+        std::optional<fixtures::FixtureSamples> samples = fixtures::engine::readAssetSamples(*run, error);
+        ASSERT_TRUE(samples.has_value()) << error;
+        drawn.emplace_back(kinds->itemText(index), std::move(*samples));
+    }
+    for (std::size_t first = 0u; first < drawn.size(); ++first)
+    {
+        for (std::size_t second = first + 1u; second < drawn.size(); ++second)
+        {
+            EXPECT_FALSE(identicalSamples(drawn[first].second, drawn[second].second))
+                << drawn[first].first.toStdString() << " and " << drawn[second].first.toStdString();
+        }
+    }
+}
+
+// The steps of the spatial processes say what ran: total variation its isotropy, with nothing trailing; the noise
+// generator the values its kind reads and its seed; morphology its element's size and shape.
+TEST(StepTextTest, TheSpatialStepsNameWhatRan)
+{
+    std::unique_ptr<ProcessTestContext> context = openProcessContext();
+    ASSERT_NE(context, nullptr);
+    const InstalledContext installed(*context);
+    std::optional<an::ui::ImageDocument> document = fixtureDocument(context->engineSession(), "stars-mono-float32");
+    ASSERT_TRUE(document.has_value());
+    const TargetView target(*context, "stars", std::move(*document));
+    {
+        SpatialHandle<TotalVariationDenoiseProcess> process = openSpatial<TotalVariationDenoiseProcess>(target.view());
+        const std::string step = process->stepOfCurrentSettings().description;
+        EXPECT_NE(step.find("Isotropic: true"), std::string::npos) << step;
+        EXPECT_EQ(step.find(" - "), std::string::npos) << step;
+    }
+    {
+        SpatialHandle<NoiseGeneratorProcess> process = openSpatial<NoiseGeneratorProcess>(target.view());
+        setChecked(*process, "preview", false);
+        choose(*process, "noiseTypeSelector", QStringLiteral("Gaussian"));
+        setReal(*process, "meanValue", 0.125);
+        setReal(*process, "varValue", 0.0035);
+        const std::string step = process->stepOfCurrentSettings().description;
+        EXPECT_NE(step.find("Mean: 0.125"), std::string::npos) << step;
+        EXPECT_NE(step.find("Var: 0.0035"), std::string::npos) << step;
+        EXPECT_NE(step.find(" (seed "), std::string::npos) << step;
+        EXPECT_EQ(step.find(" - "), std::string::npos) << step;
+    }
+    {
+        SpatialHandle<MorphologicalTransformationProcess> process =
+            openSpatial<MorphologicalTransformationProcess>(target.view());
+        setChecked(*process, "preview", false);
+        morphology(QStringLiteral("Erosion (Minimum)"), 5)(*process);
+        const std::string step = process->stepOfCurrentSettings().description;
+        EXPECT_NE(step.find("Element: 5 x 5, circular"), std::string::npos) << step;
+    }
 }
 
 // The circular element of every side the dialog offers switches on the stated runs, cell for cell.
@@ -387,6 +672,38 @@ TEST(MorphologyTest, IterationsPastOneCallsRepeatsAreAllApplied)
     }
 }
 
+// Opening is an erosion and then a dilation, and its label says so; closing is a dilation and then an erosion. Each is
+// the two applied one after the other, sample for sample.
+TEST(MorphologyTest, OpeningAndClosingNameTheOrderTheyRunIn)
+{
+    std::unique_ptr<ProcessTestContext> context = openProcessContext();
+    ASSERT_NE(context, nullptr);
+    const InstalledContext installed(*context);
+    const std::vector<std::tuple<QString, QString, QString>> composites{
+        {QStringLiteral("Opening (Erosion, then Dilation)"), QStringLiteral("Erosion (Minimum)"),
+         QStringLiteral("Dilation (Maximum)")},
+        {QStringLiteral("Closing (Dilation, then Erosion)"), QStringLiteral("Dilation (Maximum)"),
+         QStringLiteral("Erosion (Minimum)")},
+    };
+    for (const auto& [composite, first, second] : composites)
+    {
+        SCOPED_TRACE(composite.toStdString());
+        const auto whole =
+            appliedOver<MorphologicalTransformationProcess>(*context, "stars-mono-float32", morphology(composite, 5));
+        const auto once =
+            appliedOver<MorphologicalTransformationProcess>(*context, "stars-mono-float32", morphology(first, 5));
+        ASSERT_TRUE(whole.has_value() && once.has_value());
+        std::optional<an::ui::ImageDocument> between = greyDocument(
+            context->engineSession(), once->width(), once->height(),
+            [&once](std::uint32_t x, std::uint32_t y) { return static_cast<float>(once->value(x, y, 0u)); });
+        ASSERT_TRUE(between.has_value());
+        const auto twice =
+            appliedOver<MorphologicalTransformationProcess>(*context, std::move(*between), morphology(second, 5));
+        ASSERT_TRUE(twice.has_value());
+        EXPECT_TRUE(identicalSamples(*whole, *twice));
+    }
+}
+
 // An element with no cell switched on has nothing to apply: Apply is unavailable until a cell is.
 TEST(MorphologyTest, AnEmptyElementCannotBeApplied)
 {
@@ -408,6 +725,57 @@ TEST(MorphologyTest, AnEmptyElementCannotBeApplied)
 }
 
 // The dialog offers no more second-step iterations than the engine runs.
+namespace
+{
+
+/// Presses a window's Reset.
+void pressReset(const QWidget& window)
+{
+    auto* box = window.findChild<QDialogButtonBox*>();
+    ASSERT_NE(box, nullptr);
+    ASSERT_NE(box->button(QDialogButtonBox::Reset), nullptr);
+    box->button(QDialogButtonBox::Reset)->click();
+}
+
+} // namespace
+
+// The total variation keeps the epsilon and the iterations a person set when its algorithm changes; values still at the
+// algorithm's own defaults follow the algorithm chosen.
+TEST(TotalVariationTest, AnAlgorithmChangeKeepsTheValuesAPersonSet)
+{
+    std::unique_ptr<ProcessTestContext> context = openProcessContext();
+    ASSERT_NE(context, nullptr);
+    const InstalledContext installed(*context);
+    std::optional<an::ui::ImageDocument> document = fixtureDocument(context->engineSession(), "stars-mono-float32");
+    ASSERT_TRUE(document.has_value());
+    const TargetView target(*context, "stars", std::move(*document));
+    SpatialHandle<TotalVariationDenoiseProcess> process = openSpatial<TotalVariationDenoiseProcess>(target.view());
+    auto* epsilon = widgetNamed<QDoubleSpinBox>(*process, "epsValue");
+    auto* iterations = widgetNamed<QSpinBox>(*process, "maxIterationsValue");
+    ASSERT_TRUE(epsilon != nullptr && iterations != nullptr);
+
+    choose(*process, "algorithmSelector", QStringLiteral("Chambolle"));
+    EXPECT_DOUBLE_EQ(epsilon->value(), 0.0002) << "a value at Bregman's default follows the algorithm";
+    EXPECT_EQ(iterations->value(), 200);
+    choose(*process, "algorithmSelector", QStringLiteral("Bregman"));
+    EXPECT_DOUBLE_EQ(epsilon->value(), 0.001);
+    EXPECT_EQ(iterations->value(), 100);
+
+    setReal(*process, "epsValue", 0.005);
+    choose(*process, "algorithmSelector", QStringLiteral("Chambolle"));
+    EXPECT_DOUBLE_EQ(epsilon->value(), 0.005) << "a person's epsilon is kept";
+    EXPECT_EQ(iterations->value(), 200) << "the iterations were still Bregman's default";
+    setWhole(*process, "maxIterationsValue", 300);
+    choose(*process, "algorithmSelector", QStringLiteral("Bregman"));
+    EXPECT_DOUBLE_EQ(epsilon->value(), 0.005);
+    EXPECT_EQ(iterations->value(), 300) << "a person's iterations are kept";
+
+    pressReset(*process);
+    EXPECT_EQ(widgetNamed<QComboBox>(*process, "algorithmSelector")->currentText(), QStringLiteral("Bregman"));
+    EXPECT_DOUBLE_EQ(epsilon->value(), 0.001);
+    EXPECT_EQ(iterations->value(), 100);
+}
+
 TEST(NLBayesTest, TheSecondStepIterationsStopWhereTheEnginesDo)
 {
     std::unique_ptr<ProcessTestContext> context = openProcessContext();
@@ -472,6 +840,100 @@ TEST(BilateralFilterTest, ADerivedRadiusIsHeldToTheWidestTheEngineFilters)
         });
     ASSERT_TRUE(filtered.has_value());
     EXPECT_FALSE(identicalSamples(*source, *filtered));
+}
+
+// Sigma Color opens at three times the noise the engine measures in the target, a fraction of full scale from 0 to 1
+// with four decimals, with From the image ticked. A typed value is the person's and unticks it; ticking it again
+// brings the measured value back.
+TEST(BilateralFilterTest, TheColourSigmaOpensAtThreeTimesTheNoiseMeasuredInTheTarget)
+{
+    std::unique_ptr<ProcessTestContext> context = openProcessContext();
+    ASSERT_NE(context, nullptr);
+    const InstalledContext installed(*context);
+    const std::vector<float> field = noisyStarField(0.004);
+    std::optional<an::ui::ImageDocument> document = fieldDocument(context->engineSession(), field);
+    ASSERT_TRUE(document.has_value());
+    const std::optional<double> noise = measuredNoise(context->engineSession(), *document);
+    ASSERT_TRUE(noise.has_value());
+    ASSERT_GT(*noise, 0.002);
+    ASSERT_LT(*noise, 0.006);
+    const double expected = 3.0 * *noise;
+
+    const TargetView target(*context, "field", std::move(*document));
+    SpatialHandle<BilateralFilterProcess> process = openSpatial<BilateralFilterProcess>(target.view());
+    setChecked(*process, "preview", false);
+    ASSERT_TRUE(settleOpening());
+    auto* sigma = widgetNamed<QDoubleSpinBox>(*process, "sigmaColorValue");
+    ASSERT_NE(sigma, nullptr);
+    EXPECT_EQ(sigma->minimum(), 0.0);
+    EXPECT_EQ(sigma->maximum(), 1.0);
+    EXPECT_EQ(sigma->decimals(), 4);
+    EXPECT_NEAR(sigma->value(), expected, 0.5e-4 + 1e-12);
+    auto* fromImage = widgetNamed<QCheckBox>(*process, "sigmaColorFromImage");
+    ASSERT_NE(fromImage, nullptr);
+    EXPECT_TRUE(fromImage->isChecked());
+
+    sigma->setValue(0.05);
+    EXPECT_FALSE(fromImage->isChecked()) << "a typed value is the person's";
+    EXPECT_DOUBLE_EQ(sigma->value(), 0.05);
+    fromImage->setChecked(true);
+    EXPECT_NEAR(sigma->value(), expected, 0.5e-4 + 1e-12);
+}
+
+// At its opening values the filter smooths the grain of a flat patch and keeps the core of a star. A plain mean over
+// the disc, which a colour sigma far above the image's differences makes of it, flattens the star to two thirds of its
+// height.
+TEST(BilateralFilterTest, AtItsOpeningValuesTheFilterSmoothsTheGrainAndKeepsAStarsCore)
+{
+    std::unique_ptr<ProcessTestContext> context = openProcessContext();
+    ASSERT_NE(context, nullptr);
+    const InstalledContext installed(*context);
+    const std::vector<float> field = noisyStarField(0.004);
+    std::optional<an::ui::ImageDocument> document = fieldDocument(context->engineSession(), field);
+    ASSERT_TRUE(document.has_value());
+    const TargetView target(*context, "field", std::move(*document));
+    SpatialHandle<BilateralFilterProcess> process = openSpatial<BilateralFilterProcess>(target.view());
+    setChecked(*process, "preview", false);
+    ASSERT_TRUE(settleOpening());
+    process->applyProcess();
+    ASSERT_TRUE(settleRun(*process, target.view()));
+    ASSERT_EQ(process->runTelemetry().runsCommitted, 1u)
+        << context->errorTexts.join(QStringLiteral("; ")).toStdString();
+    const std::optional<fixtures::FixtureSamples> filtered = documentSamples(target.view().document());
+    ASSERT_TRUE(filtered.has_value());
+
+    const double before = squareDeviation(
+        [&field](std::uint32_t x, std::uint32_t y) {
+            return static_cast<double>(field[static_cast<std::size_t>(y) * kFieldSide + x]);
+        },
+        4u, 36u);
+    const double after =
+        squareDeviation([&filtered](std::uint32_t x, std::uint32_t y) { return filtered->value(x, y, 0u); }, 4u, 36u);
+    EXPECT_LT(after, 0.6 * before) << "the grain of the flat patch";
+    const std::uint32_t centre = kFieldSide / 2u;
+    const double core = static_cast<double>(field[static_cast<std::size_t>(centre) * kFieldSide + centre]) - kFieldSky;
+    EXPECT_GT(filtered->value(centre, centre, 0u) - kFieldSky, 0.9 * core) << "the star's core";
+}
+
+// The highlight box says what it does: the samples above its point are left out of the measurement of each row, and
+// still corrected with the rest. The step names the point as the dialog does, Sigma.
+TEST(BandingReductionTest, TheHighlightBoxSaysItLeavesThemOutOfTheMeasurementAndTheStepSaysSigma)
+{
+    std::unique_ptr<ProcessTestContext> context = openProcessContext();
+    ASSERT_NE(context, nullptr);
+    const InstalledContext installed(*context);
+    std::optional<an::ui::ImageDocument> document = fixtureDocument(context->engineSession(), "stars-mono-float32");
+    ASSERT_TRUE(document.has_value());
+    const TargetView target(*context, "stars", std::move(*document));
+    const ProbedWindow window = openProbed<BandingReductionProcess>(target.view());
+    auto* box = widgetNamed<QCheckBox>(*window, "protectFromHighlights");
+    ASSERT_NE(box, nullptr);
+    EXPECT_EQ(box->text(), QStringLiteral("Exclude highlights from the measurement"));
+    box->setChecked(true);
+    setReal(*window, "sigmaValue", 2.0);
+    const std::string step = window.probe->step().description;
+    EXPECT_NE(step.find(", Sigma 2,"), std::string::npos) << step;
+    EXPECT_EQ(step.find("Inv Sigma"), std::string::npos) << step;
 }
 
 // The ranking filters read a floating plane's non-finite samples as meaning nothing, and an integer plane under its own

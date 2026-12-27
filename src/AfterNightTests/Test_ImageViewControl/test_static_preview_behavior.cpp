@@ -499,6 +499,33 @@ TEST_F(StaticPreviewBehavior, TheStatisticsCardMeasuresTheImageThePreviewShows)
     EXPECT_NE(colourCard, recordedCard) << "and not the mosaic it was read from";
 }
 
+// A preview handed another image measures that image: the card says nothing of the one before while it measures, and
+// then what the new one holds.
+TEST_F(StaticPreviewBehavior, APreviewHandedAnotherImageMeasuresItAnew)
+{
+    open();
+    ViewHandle preview = makeView("preview", ViewControlMode::st_preview);
+    preview->loadImageFromFile(writeFlat(QStringLiteral("first.fits"), 0.25f).toStdString());
+    ViewHandle other = makeView("other", ViewControlMode::st_preview);
+    other->loadImageFromFile(writeFlat(QStringLiteral("second.fits"), 0.75f).toStdString());
+    ASSERT_TRUE(settle(*preview));
+    ASSERT_TRUE(settle(*other));
+    const QString firstCard = cardText(*preview);
+    const QString secondCard = cardText(*other);
+    ASSERT_FALSE(firstCard.isEmpty());
+    ASSERT_NE(firstCard, secondCard);
+
+    an::Result<an::ui::ImageDocument> shared = an::ui::ImageDocument::share(
+        other->document().asset(), an::ui::DocumentNames{.displayName = QStringLiteral("second")});
+    ASSERT_TRUE(shared.hasValue()) << shared.status().message();
+    preview->setDocument(std::move(*shared));
+    EXPECT_FALSE(preview->previewStatistics().has_value()) << "the card says nothing of the image it showed before";
+    ASSERT_TRUE(settle(*preview));
+    ASSERT_TRUE(preview->previewStatistics().has_value()) << "the image it shows now is measured";
+    EXPECT_NEAR(preview->previewStatistics()->channel[0].mean, other->previewStatistics()->channel[0].mean, 1.0e-6);
+    EXPECT_EQ(cardText(*preview), secondCard);
+}
+
 // A preview whose owner keeps the statistics of what it shows measures none, and its card shows those it is handed.
 TEST_F(StaticPreviewBehavior, APreviewWhoseOwnerKeepsTheStatisticsMeasuresNoneAndShowsThoseItIsHanded)
 {

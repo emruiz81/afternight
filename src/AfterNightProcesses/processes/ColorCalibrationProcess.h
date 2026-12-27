@@ -108,8 +108,6 @@ private:
     void on_whiteReferenceImageSelector_currentTextChanged(const QString& text);
     void on_backgroundReferenceImageSelector_currentTextChanged(const QString& text);
 
-    void on_limitChanged(double value);
-
     void on_mwbGroupBoxClicked(bool on);
 
     void on_whiteRoiGroupBoxClicked(bool on);
@@ -166,7 +164,7 @@ private:
     // 0: No crop
     // 1: Crop white reference img
     // 2: Crop background reference img
-    int curentCropStatus = 0;
+    int currentCropStatus = 0;
     std::unique_ptr<ImageCropController> m_CropController;
     bool m_IgnoreLastCropMoveEvent = false;
 

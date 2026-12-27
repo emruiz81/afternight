@@ -18,7 +18,7 @@ Each section can be read on its own.
 | General | **Recent Files Limit:** at once. **Recent Processes Limit:** when the dialog closes. **Default Save Format:** at the next save window, the temporary folder for later work, the close question at the next close, **Clear temporary files on exit** at the next exit and start, the extension check at the next start. |
 | [Projects](../reference/glossary.md#project) | The location and the compression at the next **New Project...**, and the compression at the next step of a [history](../reference/glossary.md#history) kept outside a project. The integration choice at the next run, the compaction size when a project next opens, the last project at the next start. |
 | Raw Images | At the next camera raw file read: a read already on its way keeps the settings it was asked with. |
-| External Tools | At the next run of Starnet++, [Starnet++ Star Mask](../processes/star-operations/starnet-star-mask.md), Star Reduction's starless step or DeepSNR, which check the program again. |
+| External Tools | At the next run of Starnet++, Star Reduction's starless step or DeepSNR, which check the program again. |
 | Interface | The rows of **Colours and Size** as you choose them, in every window, kept by saving. The wheel zoom at once, in every view. The file windows at the next one. The layout lock at the next start and the next [workspace](../reference/glossary.md#workspace), the main window's size and place at the next start. |
 | Export | At the next image you save. |
 | Processing | The thread and memory limits at the next start. **Updates per second while dragging:** at the next drag. |

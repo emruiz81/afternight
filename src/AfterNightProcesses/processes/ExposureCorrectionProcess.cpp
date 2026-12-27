@@ -10,13 +10,14 @@
 
 #include <AfterNightEngine/Algorithms/Pointwise/Arithmetic.h>
 
+#include <cmath>
+
 ExposureCorrectionProcess::ExposureCorrectionProcess(ImageViewControl* control)
     : an::ui::TypedProcessControl<ExposureCorrectionParams>(control, getProcessNameStatic())
 {
     m_ui = an::ui::processes::buildExposureCorrectionProcessUi(this);
 
-    setProcessDescription(
-        QStringLiteral("Adjust image exposure by a scale factor for global brightening or darkening."));
+    setProcessDescription(QStringLiteral("Adjust image exposure in stops: +1 doubles the light, -1 halves it."));
 
     initializeStandardProcess(m_ui.horizontalLayoutMain, m_ui.previewLayout, m_ui.preview, m_ui.buttonBox,
                               m_ui.targetImageSelector, m_ui.channelSelector,
@@ -67,18 +68,9 @@ void ExposureCorrectionProcess::on_exposureChanged(double value)
     settingsUpdated();
 }
 
-float ExposureCorrectionProcess::exposureFactor(double exposure) noexcept
+double ExposureCorrectionProcess::exposureFactor(double stops) noexcept
 {
-    float factor = 1.0f;
-    if (exposure < 0.0)
-    {
-        factor += .02f + static_cast<float>(exposure) / 5.0f;
-    }
-    else if (exposure > 0.0)
-    {
-        factor += static_cast<float>(exposure) / 5.0f;
-    }
-    return factor;
+    return std::exp2(stops);
 }
 
 an::Status ExposureCorrectionProcess::executeTypedProcessIteration(const an::ChannelScopeInput& input,
@@ -87,18 +79,25 @@ an::Status ExposureCorrectionProcess::executeTypedProcessIteration(const an::Cha
                                                                    const ExposureCorrectionParams& params,
                                                                    an::ui::ExecutionScope& scope)
 {
-    const float factor = exposureFactor(params.exposure);
+    const double stops = params.exposure;
     return process_utils::runNormalizedChain(
         scope, input, output,
-        [factor](const an::PointwisePlanShape& shape) -> an::Result<process_utils::PointwiseChain> {
-            an::Result<an::PointwiseProgram> scaled =
-                an::buildScaleBiasProgram(shape, factor, 0.0, an::ClampInterval{.low = 0.0, .high = 1.0});
+        [stops](const an::PointwisePlanShape& shape) -> an::Result<process_utils::PointwiseChain> {
+            // Two raised to the stops, then held to the unit interval: the engine's exposure and a clamp, fused.
+            an::Result<an::PointwiseProgram> scaled = an::buildExposureProgram(shape, stops);
             if (!scaled.hasValue())
             {
                 return scaled.status();
             }
+            an::Result<an::PointwiseProgram> held =
+                an::buildClampProgram(shape, an::ClampInterval{.low = 0.0, .high = 1.0});
+            if (!held.hasValue())
+            {
+                return held.status();
+            }
             process_utils::PointwiseChain chain;
             chain.push_back(std::move(*scaled));
+            chain.push_back(std::move(*held));
             return chain;
         });
 }
@@ -151,18 +150,19 @@ an::Status ExposureCorrectionProcess::executeTypedProcessImpl(const an::ui::Proc
     }
     return process_utils::recordNonlinearResult(
         destination,
-        process_utils::NonlinearResultRecord{
-            .stateOperation = "exposure-correction",
-            .engineOperation = "an::executePointwiseProgram",
-            .detail = fmt::format("exposure {}, a factor of {}", params.exposure, exposureFactor(params.exposure))});
+        process_utils::NonlinearResultRecord{.stateOperation = "exposure-correction",
+                                             .engineOperation = "an::executePointwiseProgram",
+                                             .detail = fmt::format("exposure {:+.2f} EV, a factor of {:.6g}",
+                                                                   params.exposure, exposureFactor(params.exposure))});
 }
 
 an::ui::ProcessStep ExposureCorrectionProcess::describeTypedProcessStep(const ExposureCorrectionParams& params) const
 {
-    return an::ui::ProcessStep{.name = historyStepName(),
-                               .description =
-                                   fmt::format("Adjust exposure to {}", params.exposure) +
-                                   process_utils::channelStepSuffix(m_image_view_control, selectedChannelScope())};
+    // "+1.50 EV (x2.83)": the stops, and the factor they multiply by.
+    return an::ui::ProcessStep{
+        .name = historyStepName(),
+        .description = fmt::format("Exposure {:+.2f} EV (x{:.2f})", params.exposure, exposureFactor(params.exposure)) +
+                       process_utils::channelStepSuffix(m_image_view_control, selectedChannelScope())};
 }
 
 bool ExposureCorrectionProcess::isPreviewEnabled() const

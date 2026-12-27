@@ -32,8 +32,6 @@ public:
     void refreshTheme() override;
 
 private:
-    void on_kernelSize_currentTextChanged(const QString& text);
-
     void on_amountChanged(double value);
     void on_sigmaChanged(double value);
 

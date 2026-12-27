@@ -165,14 +165,7 @@ ProgressDialogControl* UnsharpMaskProcess::getProgressDialogControl(const bool f
 
 void UnsharpMaskProcess::settingsUpdatedImpl()
 {
-    /*if (m_ui.radiusValue->value() == 1.0)
-    {
-        m_ui.buttonBox->button(QDialogButtonBox::Apply)->setEnabled(false);
-    }
-    else*/
-    {
-        m_ui.buttonBox->button(QDialogButtonBox::Apply)->setEnabled(true);
-    }
+    m_ui.buttonBox->button(QDialogButtonBox::Apply)->setEnabled(true);
 }
 
 void UnsharpMaskProcess::enableProcessControlsImpl(bool enabled)

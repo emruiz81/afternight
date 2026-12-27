@@ -2,14 +2,15 @@
 // SPDX-FileCopyrightText: 2026 Ezequiel Ruiz
 
 /// @file
-/// What only one of the combination processes does: the image comparison's modes, split overlay, histograms and lens;
-/// the palette composer's grid built off the GUI thread; the profiled recombination's profile, shapes and mask; the
-/// NBRGB preview's display modes; the colour mapper's layers and colourized outputs; the channel composition's
-/// representations, missing components, sequences and linear match; the blend's filters, transfers, 32-bit addition,
-/// stop and its stretch of the target with no blend image; the LRGB combination's refusal of a grey target and a
-/// luminance of another representation; and a recombination's samples above one. Work a window does on a worker is told
-/// from work on the GUI thread by holding the writer of an image that work reads: the window goes on answering only
-/// when the work waits elsewhere.
+/// What only one of the combination processes does: the image comparison's modes, split overlay, histograms and lens,
+/// its difference shown with a gain, its blink and its measurement of the difference;
+/// the palette composer's grid built off the GUI thread; the starmask recombination's blend, strength, profile, shapes
+/// and mask; the NBRGB preview's display modes; the colour mapper's layers and colourized outputs; the channel
+/// composition's representations, missing components, sequences and linear match; the blend's filters, transfers,
+/// 32-bit addition, stop and its stretch of the target with no blend image; the LRGB combination's refusal of a grey
+/// target and a luminance of another representation; and a recombination's samples above one. Work a window does on a
+/// worker is told from work on the GUI thread by holding the writer of an image that work reads: the window goes on
+/// answering only when the work waits elsewhere.
 
 #include "Test_ProcessesCombinations/CombinationsTestSupport.h"
 #include "Test_ControlsViewer/EditHoldingTheWriter.h"
@@ -25,7 +26,9 @@
 #include "processes/NarrowbandPaletteComposerPreviewGridWidget.h"
 #include "processes/NarrowbandPaletteComposerProcess.h"
 #include "processes/PointwiseProcessUtils.h"
-#include "processes/ProfiledStarmaskRecombinationProcess.h"
+#include "processes/StarmaskRecombinationProcess.h"
+#include "components/AnReadoutGrid.h"
+#include "controls/ComparisonImageGenerator.h"
 #include "widgets/HistogramWidget.h"
 #include "widgets/ImageViewWidget.h"
 #include "widgets/SplitComparisonDisplayModule.h"
@@ -186,10 +189,80 @@ struct OpenedComparison
     return opened;
 }
 
-/// Waits for the comparison's split overlay and histograms to land.
+/// Waits for the comparison's split overlay, measurement, difference and histograms to land.
 [[nodiscard]] bool settleComparison(const ImageCompareProcess& compare)
 {
-    return pumpUntil([&compare]() { return !compare.isOverlayPending() && compare.histogramsIdle(); });
+    return pumpUntil([&compare]() {
+        return !compare.isOverlayPending() && !compare.isMeasurementPending() && !compare.isDifferencePending() &&
+               compare.histogramsIdle();
+    });
+}
+
+/// The samples of the comparisons' own pairs: a pattern no channel repeats.
+[[nodiscard]] float patternAt(std::uint32_t x, std::uint32_t y, std::uint32_t c)
+{
+    return static_cast<float>(0.5 + 0.4 * std::sin(0.7 * x + 1.3 * y + 2.1 * c));
+}
+
+/// The pattern moved one pixel to the right, its first column repeated.
+[[nodiscard]] float shiftedPatternAt(std::uint32_t x, std::uint32_t y, std::uint32_t c)
+{
+    return patternAt(x == 0u ? 0u : x - 1u, y, c);
+}
+
+/// A comparison's own pair's extent.
+constexpr std::uint32_t kPairWidth = 16u;
+constexpr std::uint32_t kPairHeight = 12u;
+
+/// The comparison window over two views of a case's own, the second chosen, shown with its preview settled.
+struct OwnComparison
+{
+    WindowHandle window;
+    ImageCompareProcess* compare = nullptr;
+    ImageViewControl* preview = nullptr;
+    ImageViewWidget* widget = nullptr;
+};
+
+[[nodiscard]] OwnComparison openOwnComparison(ImageViewControl& first, const std::string& second)
+{
+    const CombinationsProcess& under = processNamed("ImageCompare");
+    OwnComparison opened;
+    opened.window = under.open(&first);
+    opened.compare = dynamic_cast<ImageCompareProcess*>(opened.window.get());
+    EXPECT_NE(opened.compare, nullptr);
+    if (opened.compare == nullptr)
+    {
+        return opened;
+    }
+    opened.window->show();
+    if (!second.empty())
+    {
+        selectView(*opened.window, "secondImageSelector", second);
+    }
+    EXPECT_TRUE(settleWindow(under, *opened.window));
+    opened.preview = opened.compare->previewView();
+    EXPECT_NE(opened.preview, nullptr);
+    opened.widget = opened.preview != nullptr ? opened.preview->getViewWidget() : nullptr;
+    if (opened.preview != nullptr)
+    {
+        EXPECT_TRUE(settleView(*opened.preview));
+    }
+    EXPECT_TRUE(settleComparison(*opened.compare));
+    return opened;
+}
+
+/// The text of a label of a window, by name.
+[[nodiscard]] QString labelText(QWidget& window, const char* name)
+{
+    auto* label = window.findChild<QLabel*>(QString::fromLatin1(name));
+    EXPECT_NE(label, nullptr) << name;
+    return label != nullptr ? label->text() : QString();
+}
+
+/// The readout grid of a window, by name: the grid has no meta-object, so it is found as a widget.
+[[nodiscard]] an::ui::AnReadoutGrid* readoutOf(QWidget& window, const char* name)
+{
+    return dynamic_cast<an::ui::AnReadoutGrid*>(window.findChild<QWidget*>(QString::fromLatin1(name)));
 }
 
 /// Holds every thread of the global pool until let go, so work queued meanwhile starts only then.
@@ -363,11 +436,12 @@ assetWithObjectCard(const an::consumer::EngineSession& session, std::uint32_t wi
     return false;
 }
 
-/// Applies a profiled recombination over a starless image and stars, with a profile loaded from a path, or none.
+/// Applies a recombination over a starless image and stars through a mask painted from a profile loaded from a path,
+/// or with none.
 [[nodiscard]] std::optional<fixtures::FixtureSamples>
 recombineWithProfile(ProcessTestContext& context, const QString& profilePath, std::size_t expectedStars)
 {
-    const CombinationsProcess& under = processNamed("ProfiledStarmaskRecombination");
+    const CombinationsProcess& under = processNamed("StarmaskRecombination");
     Targets targets = openScene(context, under);
     EXPECT_NE(targets.target, nullptr);
     if (targets.target == nullptr)
@@ -375,15 +449,15 @@ recombineWithProfile(ProcessTestContext& context, const QString& profilePath, st
         return std::nullopt;
     }
     WindowHandle window = under.open(nullptr);
-    auto* profiled = dynamic_cast<ProfiledStarmaskRecombinationProcess*>(window.get());
-    EXPECT_NE(profiled, nullptr);
+    auto* recombination = dynamic_cast<StarmaskRecombinationProcess*>(window.get());
+    EXPECT_NE(recombination, nullptr);
     under.configure(*window, targets, "-");
     setDouble(*window, "softenEdgesValue", 0.0);
     if (!profilePath.isEmpty())
     {
-        profiled->loadProfile(profilePath);
-        EXPECT_TRUE(pumpUntil([profiled]() { return !profiled->isProfileLoading(); }));
-        EXPECT_EQ(profiled->profileStarCount(), expectedStars);
+        recombination->loadProfile(profilePath);
+        EXPECT_TRUE(pumpUntil([recombination]() { return !recombination->isProfileLoading(); }));
+        EXPECT_EQ(recombination->profileStarCount(), expectedStars);
     }
     std::optional<fixtures::FixtureSamples> result = applyAndRead(context, under, *window, targets);
     EXPECT_EQ(context.errorCount(), 0) << context.errorTexts.join(QStringLiteral("; ")).toStdString();
@@ -520,7 +594,7 @@ private:
 // ---- The image comparison.
 
 // The comparison compares and changes nothing: Apply copies the target, the window needs no exclusive preview, and
-// its mode is one of three.
+// it opens in the toggle mode.
 TEST_F(CombinationsProcessCase, ImageCompareLeavesTheTargetAndSharesThePreview)
 {
     const CombinationsProcess& under = processNamed("ImageCompare");
@@ -1014,6 +1088,275 @@ TEST_F(CombinationsProcessCase, ImageCompareClosedWhileItsSplitIsOnItsWayLeavesI
     dropTargets(context(), opened.targets);
 }
 
+// An image compared with a copy of itself differs by nothing: every channel's figures are zero, the readout says the
+// two are identical, and the difference mode shows an image of zeros.
+TEST_F(CombinationsProcessCase, ImageCompareReadsNoDifferenceBetweenAnImageAndACopyOfIt)
+{
+    ViewHandle first = addedView<float>("first", kPairWidth, kPairHeight, Channels::Rgb, patternAt);
+    ViewHandle copy = addedView<float>("copy", kPairWidth, kPairHeight, Channels::Rgb, patternAt);
+    ASSERT_TRUE(first != nullptr && copy != nullptr);
+    OwnComparison opened = openOwnComparison(*first, "copy");
+    ASSERT_NE(opened.widget, nullptr);
+
+    const std::optional<an::ui::DifferenceMeasurement>& measured = opened.compare->differenceMeasurement();
+    ASSERT_TRUE(measured.has_value()) << "the two images were measured when the second was chosen";
+    ASSERT_EQ(measured->channels.size(), 3u);
+    EXPECT_TRUE(measured->identical());
+    for (const an::ui::ChannelDifference& channel : measured->channels)
+    {
+        EXPECT_EQ(channel.samples, static_cast<std::uint64_t>(kPairWidth) * kPairHeight);
+        EXPECT_EQ(channel.meanAbsolute, 0.0);
+        EXPECT_EQ(channel.rootMeanSquare, 0.0);
+        EXPECT_EQ(channel.largest, 0.0);
+    }
+    EXPECT_TRUE(labelText(*opened.window, "differenceSummary").contains(QStringLiteral("identical")))
+        << labelText(*opened.window, "differenceSummary").toStdString();
+
+    opened.compare->setCompareMode(an::ui::processes::ImageCompareMode::Difference);
+    ASSERT_TRUE(settleComparison(*opened.compare));
+    EXPECT_EQ(opened.compare->differencesShown(), 1u);
+    EXPECT_TRUE(opened.widget->isAlternateImageRenderEnabled()) << "the canvas shows the difference";
+    const std::shared_ptr<const an::consumer::ImageAsset> shown = opened.preview->alternateAsset();
+    ASSERT_NE(shown, nullptr);
+    for (std::uint32_t c = 0u; c < 3u; ++c)
+    {
+        EXPECT_EQ(assetSample(*shown, 5u, 4u, c), 0.0) << c;
+    }
+    opened.window.reset();
+    dropView(context(), copy);
+    dropView(context(), first);
+}
+
+// An image compared with a copy of it moved one pixel reads, channel by channel, the mean, the root mean square and the
+// largest of the differences the two hold, and the readout shows each.
+TEST_F(CombinationsProcessCase, ImageCompareMeasuresTheDifferenceFromAShiftedCopy)
+{
+    ViewHandle first = addedView<float>("first", kPairWidth, kPairHeight, Channels::Rgb, patternAt);
+    ViewHandle shifted = addedView<float>("shifted", kPairWidth, kPairHeight, Channels::Rgb, shiftedPatternAt);
+    ASSERT_TRUE(first != nullptr && shifted != nullptr);
+    OwnComparison opened = openOwnComparison(*first, "shifted");
+    ASSERT_NE(opened.compare, nullptr);
+
+    const std::optional<an::ui::DifferenceMeasurement>& measured = opened.compare->differenceMeasurement();
+    ASSERT_TRUE(measured.has_value());
+    ASSERT_EQ(measured->channels.size(), 3u);
+    EXPECT_FALSE(measured->identical());
+    for (std::uint32_t c = 0u; c < 3u; ++c)
+    {
+        double sum = 0.0;
+        double squares = 0.0;
+        double largest = 0.0;
+        for (std::uint32_t y = 0u; y < kPairHeight; ++y)
+        {
+            for (std::uint32_t x = 0u; x < kPairWidth; ++x)
+            {
+                const double difference =
+                    std::abs(static_cast<double>(patternAt(x, y, c)) - static_cast<double>(shiftedPatternAt(x, y, c)));
+                sum += difference;
+                squares += difference * difference;
+                largest = (std::max)(largest, difference);
+            }
+        }
+        const double count = static_cast<double>(kPairWidth) * kPairHeight;
+        const an::ui::ChannelDifference& channel = measured->channels[c];
+        EXPECT_NEAR(channel.meanAbsolute, sum / count, 1.0e-6) << c;
+        EXPECT_NEAR(channel.rootMeanSquare, std::sqrt(squares / count), 1.0e-6) << c;
+        EXPECT_NEAR(channel.largest, largest, 1.0e-6) << c;
+    }
+
+    an::ui::AnReadoutGrid* readout = readoutOf(*opened.window, "differenceReadout");
+    ASSERT_NE(readout, nullptr);
+    ASSERT_EQ(readout->cells().size(), 9u) << "three figures for each of three channels";
+    EXPECT_FALSE(readout->isStale());
+    EXPECT_EQ(readout->cells()[2].value, QString::number(measured->channels[0].largest, 'g', 4));
+    EXPECT_FALSE(labelText(*opened.window, "differenceSummary").contains(QStringLiteral("identical")));
+    opened.window.reset();
+    dropView(context(), shifted);
+    dropView(context(), first);
+}
+
+// The difference mode shows the absolute difference of the two images times the gain, as the canvas's alternate image,
+// made again when the gain changes; the toggle mode puts the second image back.
+TEST_F(CombinationsProcessCase, ImageCompareDifferenceShowsTheAbsoluteDifferenceTimesTheGain)
+{
+    ViewHandle first = addedView<float>("first", kPairWidth, kPairHeight, Channels::Rgb, patternAt);
+    ViewHandle shifted = addedView<float>("shifted", kPairWidth, kPairHeight, Channels::Rgb, shiftedPatternAt);
+    ASSERT_TRUE(first != nullptr && shifted != nullptr);
+    OwnComparison opened = openOwnComparison(*first, "shifted");
+    ASSERT_NE(opened.widget, nullptr);
+    auto* gain = widgetOf<QDoubleSpinBox>(*opened.window, "differenceGain");
+    ASSERT_NE(gain, nullptr);
+    EXPECT_DOUBLE_EQ(gain->value(), 1.0);
+    gain->setValue(4.0);
+
+    opened.compare->setCompareMode(an::ui::processes::ImageCompareMode::Difference);
+    ASSERT_TRUE(settleComparison(*opened.compare));
+    EXPECT_TRUE(opened.widget->isAlternateImageRenderEnabled());
+    const auto expected = [](std::uint32_t x, std::uint32_t y, std::uint32_t c, double times) {
+        return static_cast<float>(
+            times * std::abs(static_cast<double>(patternAt(x, y, c)) - static_cast<double>(shiftedPatternAt(x, y, c))));
+    };
+    std::shared_ptr<const an::consumer::ImageAsset> shown = opened.preview->alternateAsset();
+    ASSERT_NE(shown, nullptr);
+    EXPECT_NE(shown, shifted->document().asset());
+    for (std::uint32_t c = 0u; c < 3u; ++c)
+    {
+        EXPECT_NEAR(assetSample(*shown, 7u, 5u, c), expected(7u, 5u, c, 4.0), 1.0e-5) << c;
+    }
+    const std::uint64_t before = opened.compare->differencesShown();
+
+    gain->setValue(1.0);
+    ASSERT_TRUE(settleComparison(*opened.compare));
+    EXPECT_GT(opened.compare->differencesShown(), before);
+    shown = opened.preview->alternateAsset();
+    ASSERT_NE(shown, nullptr);
+    EXPECT_NEAR(assetSample(*shown, 7u, 5u, 1u), expected(7u, 5u, 1u, 1.0), 1.0e-5);
+
+    opened.compare->setCompareMode(an::ui::processes::ImageCompareMode::Toggle);
+    EXPECT_FALSE(opened.widget->isAlternateImageRenderEnabled());
+    EXPECT_EQ(opened.preview->alternateAsset(), shifted->document().asset());
+    opened.window.reset();
+    dropView(context(), shifted);
+    dropView(context(), first);
+}
+
+// The summary gives the largest difference as the images hold it: of full scale for a pair stated as fractions of full
+// scale, and as a bare number for a pair of physical numbers - a floating master read from a file is one.
+TEST_F(CombinationsProcessCase, ImageCompareSaysTheLargestDifferenceInTheImagesOwnNumbers)
+{
+    for (const an::NumericDomain domain : {an::NumericDomain::NormalizedLinear, an::NumericDomain::PhysicalScaled})
+    {
+        const bool normalized = domain == an::NumericDomain::NormalizedLinear;
+        SCOPED_TRACE(normalized ? "fractions of full scale" : "physical numbers");
+        std::optional<an::consumer::ImageAsset> pattern =
+            an::tests::viewer::makeAsset<float>(session(), kPairWidth, kPairHeight, Channels::Rgb, patternAt, domain);
+        std::optional<an::consumer::ImageAsset> moved = an::tests::viewer::makeAsset<float>(
+            session(), kPairWidth, kPairHeight, Channels::Rgb, shiftedPatternAt, domain);
+        ASSERT_TRUE(pattern.has_value() && moved.has_value());
+        ViewHandle first = assetView(std::move(*pattern), "first");
+        ViewHandle shifted = assetView(std::move(*moved), "shifted");
+        ASSERT_TRUE(first != nullptr && shifted != nullptr);
+        context().addViewControl(first.get());
+        context().addViewControl(shifted.get());
+        OwnComparison opened = openOwnComparison(*first, "shifted");
+        ASSERT_NE(opened.compare, nullptr);
+        ASSERT_TRUE(opened.compare->differenceMeasurement().has_value());
+        const QString summary = labelText(*opened.window, "differenceSummary");
+        if (normalized)
+        {
+            EXPECT_TRUE(summary.endsWith(QStringLiteral(" of full scale."))) << summary.toStdString();
+        }
+        else
+        {
+            EXPECT_FALSE(summary.contains(QStringLiteral("unit"))) << summary.toStdString();
+            EXPECT_FALSE(summary.contains(QStringLiteral("full scale"))) << summary.toStdString();
+        }
+        opened.window.reset();
+        dropView(context(), shifted);
+        dropView(context(), first);
+    }
+}
+
+// The blink turns the canvas from one image to the other at its interval, showing the two documents as they are: the
+// second image is the second view's own, and the first stays the preview's own.
+TEST_F(CombinationsProcessCase, ImageCompareBlinkAlternatesTheTwoImagesWithoutCopyingEither)
+{
+    ViewHandle first = addedView<float>("first", kPairWidth, kPairHeight, Channels::Rgb, patternAt);
+    ViewHandle shifted = addedView<float>("shifted", kPairWidth, kPairHeight, Channels::Rgb, shiftedPatternAt);
+    ASSERT_TRUE(first != nullptr && shifted != nullptr);
+    OwnComparison opened = openOwnComparison(*first, "shifted");
+    ASSERT_NE(opened.widget, nullptr);
+    auto* interval = widgetOf<QSpinBox>(*opened.window, "blinkInterval");
+    ASSERT_NE(interval, nullptr);
+    EXPECT_EQ(interval->value(), 500);
+    interval->setValue(interval->minimum());
+    const std::shared_ptr<const an::consumer::ImageAsset> own = opened.preview->document().asset();
+    ASSERT_NE(own, nullptr);
+    EXPECT_EQ(opened.compare->blinksShown(), 0u);
+
+    opened.compare->setCompareMode(an::ui::processes::ImageCompareMode::Blink);
+    bool sawSecond = false;
+    bool sawFirst = false;
+    EXPECT_TRUE(pumpUntil([&]() {
+        const bool second = opened.widget->isAlternateImageRenderEnabled();
+        sawSecond = sawSecond || second;
+        sawFirst = sawFirst || !second;
+        if (second)
+        {
+            EXPECT_EQ(opened.preview->alternateAsset(), shifted->document().asset()) << "the second image is copied";
+        }
+        return opened.compare->blinksShown() >= 4u;
+    })) << "the canvas blinked "
+        << opened.compare->blinksShown() << " times";
+    EXPECT_TRUE(sawSecond && sawFirst);
+    EXPECT_EQ(opened.preview->document().asset(), own) << "the first image is copied";
+
+    opened.compare->setCompareMode(an::ui::processes::ImageCompareMode::Toggle);
+    EXPECT_FALSE(opened.widget->isAlternateImageRenderEnabled()) << "the blink ends on the first image";
+    const std::uint64_t ended = opened.compare->blinksShown();
+    pumpQuietly();
+    EXPECT_EQ(opened.compare->blinksShown(), ended) << "the blink stops with its mode";
+    opened.window.reset();
+    dropView(context(), shifted);
+    dropView(context(), first);
+}
+
+// The difference is measured on a worker: while the second image's writer is held the window goes on answering with
+// the measurement pending and the readout stale, and the figures land once the writer lets it go.
+TEST_F(CombinationsProcessCase, ImageCompareMeasuresTheDifferenceOffTheGuiThread)
+{
+    ViewHandle first = addedView<float>("first", kPairWidth, kPairHeight, Channels::Rgb, patternAt);
+    ViewHandle shifted = addedView<float>("shifted", kPairWidth, kPairHeight, Channels::Rgb, shiftedPatternAt);
+    ASSERT_TRUE(first != nullptr && shifted != nullptr);
+    OwnComparison opened = openOwnComparison(*first, "");
+    ASSERT_NE(opened.compare, nullptr);
+    EXPECT_FALSE(opened.compare->differenceMeasurement().has_value()) << "no second image, no measurement";
+    std::optional<an::ui::ImageDocumentWriter> writer = writerOf(*shifted);
+    ASSERT_TRUE(writer.has_value());
+    HeldWriter gate(std::move(*writer));
+
+    selectView(*opened.window, "secondImageSelector", "shifted");
+    EXPECT_TRUE(gate.held()) << "the window answered while the measurement waited for the second image";
+    EXPECT_TRUE(opened.compare->isMeasurementPending());
+    pumpQuietly();
+    EXPECT_TRUE(opened.compare->isMeasurementPending()) << "nothing lands while the second image is held";
+    EXPECT_FALSE(opened.compare->differenceMeasurement().has_value());
+
+    gate.letGo();
+    EXPECT_FALSE(gate.releasedAtDeadline());
+    ASSERT_TRUE(settleComparison(*opened.compare));
+    ASSERT_TRUE(opened.compare->differenceMeasurement().has_value());
+    EXPECT_FALSE(opened.compare->differenceMeasurement()->identical());
+    opened.window.reset();
+    dropView(context(), shifted);
+    dropView(context(), first);
+}
+
+// Two images of one size but other channels cannot be told apart sample by sample: the readout says why, holds no
+// figure, and the difference mode shows the first image alone.
+TEST_F(CombinationsProcessCase, ImageCompareSaysWhyItCannotMeasureImagesOfOtherChannels)
+{
+    ViewHandle first = addedView<float>("first", kPairWidth, kPairHeight, Channels::Rgb, patternAt);
+    ViewHandle grey = addedView<float>("grey", kPairWidth, kPairHeight, Channels::Grey, patternAt);
+    ASSERT_TRUE(first != nullptr && grey != nullptr);
+    OwnComparison opened = openOwnComparison(*first, "grey");
+    ASSERT_NE(opened.widget, nullptr);
+    EXPECT_FALSE(opened.compare->differenceMeasurement().has_value());
+    const QString summary = labelText(*opened.window, "differenceSummary");
+    EXPECT_TRUE(summary.contains(QStringLiteral("cannot be compared"))) << summary.toStdString();
+    an::ui::AnReadoutGrid* readout = readoutOf(*opened.window, "differenceReadout");
+    ASSERT_NE(readout, nullptr);
+    EXPECT_TRUE(readout->cells().empty());
+
+    opened.compare->setCompareMode(an::ui::processes::ImageCompareMode::Difference);
+    ASSERT_TRUE(settleComparison(*opened.compare));
+    EXPECT_EQ(opened.compare->differencesShown(), 0u);
+    EXPECT_FALSE(opened.widget->isAlternateImageRenderEnabled()) << "the canvas shows the first image";
+    opened.window.reset();
+    dropView(context(), grey);
+    dropView(context(), first);
+}
+
 // ---- The narrowband palette composer.
 
 // The grid of every palette is built on the thread pool once the inputs are chosen, the latest request winning, and
@@ -1279,13 +1622,13 @@ TEST_F(CombinationsProcessCase, NarrowbandPaletteSpinnerStopsWhenTheGridOnItsWay
     dropTargets(context(), targets);
 }
 
-// ---- The profiled starmask recombination.
+// ---- The starmask recombination's profile mask.
 
 // A profile is read on the thread pool and its stars counted once it lands; a file that is no profile is refused
 // with a message and leaves no stars; without a profile the stars are put back unmasked.
-TEST_F(CombinationsProcessCase, ProfiledRecombinationLoadsAProfileOffTheGuiThread)
+TEST_F(CombinationsProcessCase, RecombinationLoadsAProfileOffTheGuiThread)
 {
-    const CombinationsProcess& under = processNamed("ProfiledStarmaskRecombination");
+    const CombinationsProcess& under = processNamed("StarmaskRecombination");
     QTemporaryDir directory;
     ASSERT_TRUE(directory.isValid());
     const QString path = writeProfile(session(), directory, {{10.0, 12.0}, {30.0, 20.0}}, 1.5);
@@ -1293,20 +1636,20 @@ TEST_F(CombinationsProcessCase, ProfiledRecombinationLoadsAProfileOffTheGuiThrea
     Targets targets = openScene(context(), under);
     ASSERT_NE(targets.target, nullptr);
     WindowHandle window = under.open(nullptr);
-    auto* profiled = dynamic_cast<ProfiledStarmaskRecombinationProcess*>(window.get());
-    ASSERT_NE(profiled, nullptr);
+    auto* recombination = dynamic_cast<StarmaskRecombinationProcess*>(window.get());
+    ASSERT_NE(recombination, nullptr);
     under.configure(*window, targets, "-");
-    EXPECT_EQ(profiled->profileStarCount(), 0u);
+    EXPECT_EQ(recombination->profileStarCount(), 0u);
 
-    profiled->loadProfile(path);
-    EXPECT_TRUE(profiled->isProfileLoading());
-    ASSERT_TRUE(pumpUntil([profiled]() { return !profiled->isProfileLoading(); }));
-    EXPECT_EQ(profiled->profileStarCount(), 2u);
+    recombination->loadProfile(path);
+    EXPECT_TRUE(recombination->isProfileLoading());
+    ASSERT_TRUE(pumpUntil([recombination]() { return !recombination->isProfileLoading(); }));
+    EXPECT_EQ(recombination->profileStarCount(), 2u);
     EXPECT_EQ(widgetOf<QLineEdit>(*window, "filteredStarsTxt")->text(), QStringLiteral("2"));
 
-    profiled->loadProfile(directory.filePath(QStringLiteral("missing.anstars")));
-    ASSERT_TRUE(pumpUntil([profiled]() { return !profiled->isProfileLoading(); }));
-    EXPECT_EQ(profiled->profileStarCount(), 0u);
+    recombination->loadProfile(directory.filePath(QStringLiteral("missing.anstars")));
+    ASSERT_TRUE(pumpUntil([recombination]() { return !recombination->isProfileLoading(); }));
+    EXPECT_EQ(recombination->profileStarCount(), 0u);
     EXPECT_EQ(context().errorCount(), 1) << "the window says the file could not be read";
     window.reset();
     dropTargets(context(), targets);
@@ -1314,9 +1657,9 @@ TEST_F(CombinationsProcessCase, ProfiledRecombinationLoadsAProfileOffTheGuiThrea
 
 // A profile load on its way when the window closes reads nothing the window freed: the worker holds what it shares
 // with the window until it is done.
-TEST_F(CombinationsProcessCase, ProfiledRecombinationClosedWhileItsProfileLoadsLeavesItsWorkerNothingFreed)
+TEST_F(CombinationsProcessCase, RecombinationClosedWhileItsProfileLoadsLeavesItsWorkerNothingFreed)
 {
-    const CombinationsProcess& under = processNamed("ProfiledStarmaskRecombination");
+    const CombinationsProcess& under = processNamed("StarmaskRecombination");
     QTemporaryDir directory;
     ASSERT_TRUE(directory.isValid());
     const QString path = writeProfile(session(), directory, {{10.0, 12.0}}, 1.5);
@@ -1324,20 +1667,20 @@ TEST_F(CombinationsProcessCase, ProfiledRecombinationClosedWhileItsProfileLoadsL
     Targets targets = openScene(context(), under);
     ASSERT_NE(targets.target, nullptr);
     WindowHandle window = under.open(nullptr);
-    auto* profiled = dynamic_cast<ProfiledStarmaskRecombinationProcess*>(window.get());
-    ASSERT_NE(profiled, nullptr);
+    auto* recombination = dynamic_cast<StarmaskRecombinationProcess*>(window.get());
+    ASSERT_NE(recombination, nullptr);
     under.configure(*window, targets, "-");
     ASSERT_TRUE(settleWindow(under, *window));
     std::weak_ptr<const void> load;
     {
         // The pool is full, so the load's worker starts only once the window has gone - as a close does.
         PoolHeld pool;
-        profiled->loadProfile(path);
-        ASSERT_TRUE(profiled->isProfileLoading());
-        load = profiled->profileLoadHandle();
+        recombination->loadProfile(path);
+        ASSERT_TRUE(recombination->isProfileLoading());
+        load = recombination->profileLoadHandle();
         ASSERT_FALSE(load.expired());
         delete window.release();
-        profiled = nullptr;
+        recombination = nullptr;
         EXPECT_FALSE(load.expired()) << "the window freed what its worker on its way reads";
         pool.letGo();
     }
@@ -1350,9 +1693,9 @@ TEST_F(CombinationsProcessCase, ProfiledRecombinationClosedWhileItsProfileLoadsL
 // The mask is painted from the profile's stars: where a star is the stars are put back, far from every star the
 // starless image stays as it is; without a profile the sum is unmasked everywhere; inverted, the mask is the other way
 // round.
-TEST_F(CombinationsProcessCase, ProfiledRecombinationPutsBackTheStarsOfTheProfile)
+TEST_F(CombinationsProcessCase, RecombinationPutsBackTheStarsOfTheProfile)
 {
-    const CombinationsProcess& under = processNamed("ProfiledStarmaskRecombination");
+    const CombinationsProcess& under = processNamed("StarmaskRecombination");
     const std::optional<fixtures::FixtureSamples> scene = sceneSamples(under.scene);
     ASSERT_TRUE(scene.has_value());
     QTemporaryDir directory;
@@ -1381,9 +1724,9 @@ TEST_F(CombinationsProcessCase, ProfiledRecombinationPutsBackTheStarsOfTheProfil
 }
 
 // The shape selector decides the mask's controls: binary areas soften, shaped areas grow by a percentage and pixels.
-TEST_F(CombinationsProcessCase, ProfiledRecombinationShapesFollowTheSelector)
+TEST_F(CombinationsProcessCase, RecombinationProfileShapesFollowTheSelector)
 {
-    const CombinationsProcess& under = processNamed("ProfiledStarmaskRecombination");
+    const CombinationsProcess& under = processNamed("StarmaskRecombination");
     QTemporaryDir directory;
     ASSERT_TRUE(directory.isValid());
     const QString path = writeProfile(session(), directory, {{5.0, 5.0}}, 1.5);
@@ -1391,33 +1734,160 @@ TEST_F(CombinationsProcessCase, ProfiledRecombinationShapesFollowTheSelector)
     Targets targets = openScene(context(), under);
     ASSERT_NE(targets.target, nullptr);
     WindowHandle window = under.open(nullptr);
-    auto* profiled = dynamic_cast<ProfiledStarmaskRecombinationProcess*>(window.get());
-    ASSERT_NE(profiled, nullptr);
+    auto* recombination = dynamic_cast<StarmaskRecombinationProcess*>(window.get());
+    ASSERT_NE(recombination, nullptr);
     under.configure(*window, targets, "-");
     auto* soften = widgetOf<QDoubleSpinBox>(*window, "softenEdgesValue");
     ASSERT_NE(soften, nullptr);
     EXPECT_FALSE(soften->isEnabled()) << "the mask's controls wait for a profile";
-    profiled->loadProfile(path);
-    ASSERT_TRUE(pumpUntil([profiled]() { return !profiled->isProfileLoading(); }));
-    ASSERT_EQ(profiled->profileStarCount(), 1u);
+    recombination->loadProfile(path);
+    ASSERT_TRUE(pumpUntil([recombination]() { return !recombination->isProfileLoading(); }));
+    ASSERT_EQ(recombination->profileStarCount(), 1u);
     auto* percent = widgetOf<QDoubleSpinBox>(*window, "percentPixelIncreaseValue");
     auto* pixels = widgetOf<QSpinBox>(*window, "pixelIncreaseValue");
     ASSERT_TRUE(soften != nullptr && percent != nullptr && pixels != nullptr);
     EXPECT_TRUE(soften->isEnabled());
     EXPECT_FALSE(percent->isEnabled());
     EXPECT_FALSE(pixels->isEnabled());
-    for (const char* shape : {"Bell", "Truncated Bell", "Linear", "Truncated Linear", "Cubic", "Quadratic"})
+    for (const char* shape : {"Bell", "Truncated Bell", "Linear", "Truncated Linear", "Cubic", "Quartic"})
     {
         setCurrentText(*window, "shapeSelector", QString::fromLatin1(shape));
         EXPECT_FALSE(soften->isEnabled()) << shape;
         EXPECT_TRUE(percent->isEnabled()) << shape;
         EXPECT_TRUE(pixels->isEnabled()) << shape;
-        EXPECT_TRUE(an::ui::processes::profiled_recombination_detail::starMaskShapeFromLabel(QString::fromLatin1(shape))
+        EXPECT_TRUE(an::ui::processes::starmask_recombination_detail::starMaskShapeFromLabel(QString::fromLatin1(shape))
                         .has_value());
     }
     EXPECT_FALSE(
-        an::ui::processes::profiled_recombination_detail::starMaskShapeFromLabel(QStringLiteral("Binary Areas"))
+        an::ui::processes::starmask_recombination_detail::starMaskShapeFromLabel(QStringLiteral("Binary Areas"))
             .has_value());
+    window.reset();
+    dropTargets(context(), targets);
+}
+
+// ---- The starmask recombination's blend, strength and profile.
+
+// A screen puts back the star layer an unscreen took out of an image - `(image - starless) / (1 - starless)`, the
+// layer StarNet writes - so the recombination is the image again; an addition of the same layer is not.
+TEST_F(CombinationsProcessCase, RecombinationScreensBackTheStarLayerAnUnscreenTookOut)
+{
+    static constexpr std::uint32_t kWidth = 16u;
+    static constexpr std::uint32_t kHeight = 12u;
+    const auto background = [](std::uint32_t x, std::uint32_t y, std::uint32_t c) {
+        return static_cast<float>(0.15 + 0.02 * x + 0.01 * y + 0.05 * c);
+    };
+    // The image: the background with a star over it, never darker than the background.
+    const auto image = [background](std::uint32_t x, std::uint32_t y, std::uint32_t c) {
+        const double dx = static_cast<double>(x) - 8.0;
+        const double dy = static_cast<double>(y) - 6.0;
+        const double star = 0.6 * std::exp(-(dx * dx + dy * dy) / 6.0);
+        const double base = static_cast<double>(background(x, y, c));
+        return static_cast<float>(base + (1.0 - base) * star);
+    };
+    const auto layer = [background, image](std::uint32_t x, std::uint32_t y, std::uint32_t c) {
+        const double base = static_cast<double>(background(x, y, c));
+        return static_cast<float>((static_cast<double>(image(x, y, c)) - base) / (1.0 - base));
+    };
+    const CombinationsProcess& under = processNamed("StarmaskRecombination");
+    for (const char* mode : {"screen", "-"})
+    {
+        SCOPED_TRACE(mode);
+        std::optional<an::consumer::ImageAsset> starless =
+            an::tests::viewer::makeAsset<float>(session(), kWidth, kHeight, Channels::Rgb, background);
+        std::optional<an::consumer::ImageAsset> stars =
+            an::tests::viewer::makeAsset<float>(session(), kWidth, kHeight, Channels::Rgb, layer);
+        ASSERT_TRUE(starless.has_value() && stars.has_value());
+        Targets targets;
+        targets.target = assetView(std::move(*stars), "stars");
+        context().addViewControl(targets.target.get());
+        SideView side{.name = "starless", .view = assetView(std::move(*starless), "starless")};
+        context().addViewControl(side.view.get());
+        targets.sides.push_back(std::move(side));
+        WindowHandle window = under.open(nullptr);
+        under.configure(*window, targets, mode);
+        const std::optional<fixtures::FixtureSamples> result = applyAndRead(context(), under, *window, targets);
+        ASSERT_TRUE(result.has_value());
+        double worst = 0.0;
+        for (std::uint32_t c = 0u; c < 3u; ++c)
+        {
+            for (std::uint32_t y = 0u; y < kHeight; ++y)
+            {
+                for (std::uint32_t x = 0u; x < kWidth; ++x)
+                {
+                    worst = (std::max)(worst, std::abs(result->value(x, y, c) - static_cast<double>(image(x, y, c))));
+                }
+            }
+        }
+        if (std::string_view(mode) == "screen")
+        {
+            EXPECT_LE(worst, 1.0e-6) << "the screen gives the image back";
+        }
+        else
+        {
+            EXPECT_GT(worst, 0.05) << "an addition of an unscreened layer does not";
+        }
+        window.reset();
+        dropTargets(context(), targets);
+    }
+}
+
+// At a strength of zero no star is put back: the result is the starless image.
+TEST_F(CombinationsProcessCase, RecombinationAtStrengthZeroIsTheStarlessImage)
+{
+    const CombinationsProcess& under = processNamed("StarmaskRecombination");
+    const std::optional<fixtures::FixtureSamples> starless = sceneSamples(std::string(under.scene) + "-starless");
+    ASSERT_TRUE(starless.has_value());
+    Targets targets = openScene(context(), under);
+    ASSERT_NE(targets.target, nullptr);
+    WindowHandle window = under.open(nullptr);
+    under.configure(*window, targets, "strength-0");
+    const std::optional<fixtures::FixtureSamples> result = applyAndRead(context(), under, *window, targets);
+    ASSERT_TRUE(result.has_value());
+    ASSERT_EQ(result->width(), starless->width());
+    double worst = 0.0;
+    for (std::uint32_t c = 0u; c < starless->channelCount(); ++c)
+    {
+        for (std::uint32_t y = 0u; y < starless->height(); ++y)
+        {
+            for (std::uint32_t x = 0u; x < starless->width(); ++x)
+            {
+                worst = (std::max)(worst, std::abs(result->value(x, y, c) - starless->value(x, y, c)));
+            }
+        }
+    }
+    EXPECT_EQ(worst, 0.0);
+    window.reset();
+    dropTargets(context(), targets);
+}
+
+// A path typed into the profile's field is read when the field is left, not at every keystroke: no partial path is
+// read and refused on the way.
+TEST_F(CombinationsProcessCase, RecombinationReadsATypedProfileWhenTheFieldIsLeft)
+{
+    const CombinationsProcess& under = processNamed("StarmaskRecombination");
+    QTemporaryDir directory;
+    ASSERT_TRUE(directory.isValid());
+    const QString path = writeProfile(session(), directory, {{10.0, 12.0}, {30.0, 20.0}}, 1.5);
+    ASSERT_FALSE(path.isEmpty());
+    Targets targets = openScene(context(), under);
+    ASSERT_NE(targets.target, nullptr);
+    WindowHandle window = under.open(nullptr);
+    under.configure(*window, targets, "-");
+    setCurrentText(*window, "maskSource", QStringLiteral("Star Profile"));
+    auto* field = widgetOf<QLineEdit>(*window, "starsProfile");
+    auto* count = widgetOf<QLineEdit>(*window, "filteredStarsTxt");
+    ASSERT_TRUE(field != nullptr && count != nullptr);
+    for (qsizetype length = 1; length <= path.size(); ++length)
+    {
+        field->setText(path.left(length));
+    }
+    QThreadPool::globalInstance()->waitForDone();
+    pumpQuietly();
+    EXPECT_EQ(count->text(), QStringLiteral("0")) << "typing reads nothing";
+    EXPECT_EQ(context().errorCount(), 0) << "no partial path was read";
+    Q_EMIT field->editingFinished();
+    ASSERT_TRUE(pumpUntil([count]() { return count->text() == QStringLiteral("2"); }));
+    EXPECT_EQ(context().errorCount(), 0);
     window.reset();
     dropTargets(context(), targets);
 }

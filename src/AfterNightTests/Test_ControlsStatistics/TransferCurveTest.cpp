@@ -88,7 +88,7 @@ class StretchListener : public HistogramGHTWidgetListener
 public:
     void onProtectShadowsChanged(double) override {}
     void onSymmetryPointChanged(double) override {}
-    void onProtectHightlightsChanged(double) override {}
+    void onProtectHighlightsChanged(double) override {}
     void onSettingsUpdated() override {}
     void onSPPickerUpdated(double) override {}
 

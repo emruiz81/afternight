@@ -13,6 +13,10 @@
     {"label": "Toggle mode (click to switch between images)", "kind": "toolbutton", "object": "toggleModeButton", "group": "", "visible": true, "default": "On"},
     {"label": "Horizontal split (side by side with draggable divider)", "kind": "toolbutton", "object": "horizontalSplitButton", "group": "", "visible": true, "default": "Off"},
     {"label": "Vertical split (top/bottom with draggable divider)", "kind": "toolbutton", "object": "verticalSplitButton", "group": "", "visible": true, "default": "Off"},
+    {"label": "Difference (how far apart the two images are, times Gain)", "kind": "toolbutton", "object": "differenceModeButton", "group": "", "visible": true, "default": "Off"},
+    {"label": "Blink (the two images in turn, at Blink Interval)", "kind": "toolbutton", "object": "blinkModeButton", "group": "", "visible": true, "default": "Off"},
+    {"label": "Gain", "kind": "spinbox", "object": "differenceGain", "group": "", "visible": true, "default": "1.0", "min": 1, "max": 1000, "step": 1, "decimals": 1},
+    {"label": "Blink Interval", "kind": "spinbox", "object": "blinkInterval", "group": "", "visible": true, "default": "500", "min": 50, "max": 2000, "step": 50, "suffix": "ms"},
     {"label": "Image 1", "kind": "combo", "object": "targetImageSelector", "group": "", "visible": true, "varies": ["default", "options"]},
     {"label": "Image 2", "kind": "combo", "object": "secondImageSelector", "group": "", "visible": true, "default": "<--NO IMAGE-->", "options": ["<--NO IMAGE-->"]},
     {"label": "Close", "kind": "button", "object": "", "group": "", "visible": true, "default": "", "shared": "process-window"}

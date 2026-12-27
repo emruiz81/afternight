@@ -30,9 +30,9 @@ import run_suite  # noqa: E402
 LAUNCHER = pathlib.Path(__file__).resolve().with_name('run_suite.py')
 
 # The stand-in suite. It reports into AN_FAKE_REPORT, then does what AN_FAKE_ACTION asks: exit with a status, leave a
-# child running, or wait for a file before it exits.
+# child running, wait for a file before it exits, or crash.
 FAKE_SUITE = textwrap.dedent('''\
-    import json, os, subprocess, sys, time
+    import json, os, signal, subprocess, sys, tempfile, time
     report = {
         'root': os.environ.get('AFTERNIGHT_TEST_STORAGE_ROOT'),
         'arguments': sys.argv[1:],
@@ -42,6 +42,10 @@ FAKE_SUITE = textwrap.dedent('''\
     root = report['root']
     if root:
         with open(os.path.join(root, 'written-by-the-suite.txt'), 'w') as handle:
+            handle.write('scratch')
+    if sys.platform != 'win32':
+        report['left'] = tempfile.mkdtemp()
+        with open(os.path.join(report['left'], 'left-by-the-suite.txt'), 'w') as handle:
             handle.write('scratch')
     action = os.environ.get('AN_FAKE_ACTION', 'exit:0')
     if action == 'leave-a-child':
@@ -56,6 +60,8 @@ FAKE_SUITE = textwrap.dedent('''\
         sys.exit(0)
     if action == 'leave-a-child':
         sys.exit(0)
+    if action == 'crash':
+        os.kill(os.getpid(), signal.SIGKILL)
     sys.exit(int(action.split(':', 1)[1]))
 ''')
 
@@ -110,7 +116,7 @@ class StorageRootTests(LauncherCase):
         status, report, output = self.launch('exit:0')
         self.assertEqual(status, 0, output)
         root = pathlib.Path(report['root'])
-        self.assertEqual(os.path.normcase(str(root.parent)), os.path.normcase(tempfile.gettempdir()))
+        self.assertEqual(os.path.normcase(str(root.parent)), os.path.normcase(run_suite.scratch_directory()))
         self.assertTrue(root.name.startswith('AfterNight-Tests-Test_Fake-'), root.name)
         # A deep fixture path under a root longer than this overflows MAX_PATH.
         self.assertLess(len(str(root)), 90, root)
@@ -159,12 +165,68 @@ class StorageRootTests(LauncherCase):
                 shutil.rmtree(root, True)
 
 
+class ScratchDirectoryTests(unittest.TestCase):
+    """Where the suites' scratch goes: a suite may write gigabytes, which a temporary directory that is memory either
+    refuses - a distribution bounds what one user may hold in it - or takes from the memory the suites run in.
+
+    Both directories are real ones, whole, so that a mount names them on Windows too, where /tmp is a folder of the
+    current drive and no mount would hold it."""
+
+    def setUp(self):
+        self.temporary, self.storage = (os.path.realpath(tempfile.mkdtemp(prefix=prefix))
+                                        for prefix in ('an-temporary-', 'an-scratch-'))
+        for directory in (self.temporary, self.storage):
+            self.addCleanup(shutil.rmtree, directory, True)
+        self.on_storage = [('/', 'ext4'), (self.temporary, 'ext4'), (self.storage, 'ext4')]
+        self.in_memory = [('/', 'ext4'), (self.temporary, 'tmpfs'), (self.storage, 'ext4')]
+
+    def directory(self, mounts, environ=None, system='linux', storage=None):
+        return run_suite.scratch_directory(environ or {}, system=system, temporary=self.temporary, mounts=mounts,
+                                           storage=storage or self.storage)
+
+    def test_a_temporary_directory_on_storage_is_the_scratch(self):
+        self.assertEqual(self.directory(self.on_storage), self.temporary)
+
+    def test_a_temporary_directory_that_is_memory_gives_way_to_storage(self):
+        self.assertEqual(self.directory(self.in_memory), self.storage)
+
+    def test_a_directory_the_person_names_is_kept_whatever_it_is(self):
+        for name in ('TMPDIR', 'TEMP', 'TMP'):
+            self.assertEqual(self.directory(self.in_memory, {name: self.temporary}), self.temporary, name)
+
+    def test_storage_that_is_missing_or_is_memory_too_is_not_taken(self):
+        self.assertEqual(self.directory(self.in_memory, storage='/no/such/directory'), self.temporary)
+        both = [('/', 'ext4'), (self.temporary, 'tmpfs'), (self.storage, 'tmpfs')]
+        self.assertEqual(self.directory(both), self.temporary)
+
+    def test_mounts_that_cannot_be_read_and_windows_keep_the_temporary_directory(self):
+        self.assertEqual(self.directory([]), self.temporary)
+        self.assertEqual(self.directory(self.in_memory, system='windows'), self.temporary)
+
+
+@unittest.skipIf(sys.platform == 'win32', 'on Windows the suite makes its temporary directory itself, short of MAX_PATH')
+class TemporaryDirectoryTests(LauncherCase):
+    def test_what_a_suite_leaves_in_its_temporary_directory_goes_with_it_however_it_ends(self):
+        # A suite that crashes runs none of its own cleaning, and what it leaves fills the scratch of the next ones.
+        for action in ('exit:0', 'exit:3', 'crash'):
+            with self.subTest(action=action):
+                self.report.unlink(missing_ok=True)
+                status, report, output = self.launch(action)
+                self.assertEqual(status == 0, action == 'exit:0', output)
+                temporary = pathlib.Path(report['environment']['TMPDIR'])
+                self.assertEqual(str(temporary.parent), run_suite.scratch_directory())
+                self.assertTrue(temporary.name.startswith('ANtmp-'), temporary.name)
+                self.assertTrue(report['left'].startswith(str(temporary)), report['left'])
+                self.assertFalse(temporary.exists(), 'the temporary directory was left behind')
+
+
 class StartTests(LauncherCase):
     def test_a_suite_that_cannot_be_started_fails_and_leaves_no_root(self):
-        before = {entry for entry in os.listdir(tempfile.gettempdir()) if entry.startswith('AfterNight-Tests-Test_Gone-')}
+        directory = run_suite.scratch_directory()
+        before = {entry for entry in os.listdir(directory) if entry.startswith('AfterNight-Tests-Test_Gone-')}
         result = subprocess.run([sys.executable, str(LAUNCHER), str(self.scratch / 'Test_Gone.exe')],
                                 capture_output=True, text=True, check=False)
-        after = {entry for entry in os.listdir(tempfile.gettempdir()) if entry.startswith('AfterNight-Tests-Test_Gone-')}
+        after = {entry for entry in os.listdir(directory) if entry.startswith('AfterNight-Tests-Test_Gone-')}
         self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
         self.assertIn('Test_Gone', result.stdout + result.stderr)
         self.assertNotIn('Traceback', result.stdout + result.stderr)

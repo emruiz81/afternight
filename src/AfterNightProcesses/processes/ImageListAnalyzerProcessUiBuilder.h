@@ -91,6 +91,11 @@ public:
     QLabel* totalImagesLabel;
     QSpacerItem* horizontalSpacer_2;
     QPushButton* clearAll;
+    /// What reads the list or its selection: its frames measured, its paths exported, the selection handed on.
+    QHBoxLayout* listActionsLayout;
+    QPushButton* measureButton;
+    QPushButton* exportListButton;
+    QPushButton* sendToButton;
     QHBoxLayout* horizontalLayout_7;
     QDialogButtonBox* buttonBox;
 
@@ -195,6 +200,7 @@ public:
         tableWidget = new TableWidget(layoutWidget);
         tableWidget->setObjectName("tableWidget");
         tableWidget->setMinimumSize(QSize(0, 250));
+        tableWidget->setSelectionMode(QAbstractItemView::ExtendedSelection);
 
         tableLayout->addWidget(tableWidget);
 
@@ -248,6 +254,20 @@ public:
 
         tableLayout->addLayout(horizontalLayout_3);
 
+        listActionsLayout = new QHBoxLayout();
+        listActionsLayout->setObjectName("listActionsLayout");
+        measureButton = new QPushButton(layoutWidget);
+        measureButton->setObjectName("measureButton");
+        listActionsLayout->addWidget(measureButton);
+        exportListButton = new QPushButton(layoutWidget);
+        exportListButton->setObjectName("exportListButton");
+        listActionsLayout->addWidget(exportListButton);
+        sendToButton = new QPushButton(layoutWidget);
+        sendToButton->setObjectName("sendToButton");
+        listActionsLayout->addWidget(sendToButton);
+        listActionsLayout->addStretch(1);
+        tableLayout->addLayout(listActionsLayout);
+
         verticalLayout_Main->addLayout(tableLayout);
 
         horizontalLayout_7 = new QHBoxLayout();
@@ -291,6 +311,9 @@ public:
         label_2->setText(QCoreApplication::translate("ImageListAnalyzerProcess", "Total Images:", nullptr));
         totalImagesLabel->setText(QString());
         clearAll->setText(QCoreApplication::translate("ImageListAnalyzerProcess", "Clear All", nullptr));
+        measureButton->setText(QCoreApplication::translate("ImageListAnalyzerProcess", "Measure Frames", nullptr));
+        exportListButton->setText(QCoreApplication::translate("ImageListAnalyzerProcess", "Export List", nullptr));
+        sendToButton->setText(QCoreApplication::translate("ImageListAnalyzerProcess", "Send To", nullptr));
         if (auto* btn = buttonBox->button(QDialogButtonBox::Close))
             btn->setToolTip(QCoreApplication::translate("ImageListAnalyzerProcess",
                                                         "Close this dialog without applying any changes.", nullptr));
@@ -314,6 +337,16 @@ public:
             "ImageListAnalyzerProcess", "Remove selected images from the analysis list.", nullptr));
         clearAll->setToolTip(QCoreApplication::translate("ImageListAnalyzerProcess",
                                                          "Remove all images from the analysis list.", nullptr));
+        measureButton->setToolTip(QCoreApplication::translate(
+            "ImageListAnalyzerProcess",
+            "Measure every frame not measured yet: its stars, their FWHM, eccentricity and SNR, and its background "
+            "and noise. A frame without stars is measured too.",
+            nullptr));
+        exportListButton->setToolTip(QCoreApplication::translate(
+            "ImageListAnalyzerProcess", "Write the paths of the listed images to a text file, one per line.", nullptr));
+        sendToButton->setToolTip(QCoreApplication::translate(
+            "ImageListAnalyzerProcess",
+            "Add the selected images to Image Registration, Image Stacking or Image Calibration.", nullptr));
     } // retranslateUi
 };
 

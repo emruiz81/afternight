@@ -322,7 +322,7 @@ controls:
     default: ""
     effect: "**Horizontal Mirror**, **Vertical Mirror**, **Rotate 180º**, **Rotate 90º Left** and **Rotate 90º Right**, written with the ordinal sign º."
     enabled: With an image.
-    tradeoff: Each replaces the image, with one step in its history, and drops its plate solution.
+    tradeoff: Each replaces the image, with one step in its history. Its plate solution turns with it.
   - name: Information
     kind: action
     default: ""
@@ -338,8 +338,8 @@ controls:
   - name: Sequence
     kind: action
     default: ""
-    effect: "**Convert**, with **Convert to SER**, **Convert to Image List** and **Convert to FITS**, then **Extract Frame**, **Extract Sequence** and **Export...**."
-    enabled: For a sequence. The sequence's own kind is greyed. **Convert to FITS** is always greyed; **Convert to Image List** writes each frame as a FITS file.
+    effect: "**Convert**, with **Convert to SER** and **Convert to Image List**, then **Extract Frame**, **Extract Sequence** and **Export...**."
+    enabled: For a sequence. The sequence's own kind is greyed. **Convert to Image List** writes each frame as a FITS file.
     tradeoff: A conversion or an export writes a copy of every frame to disk.
   - name: View
     kind: action
@@ -429,12 +429,12 @@ controls:
   - name: Mask Generation
     kind: action
     default: ""
-    effect: "**Mask Drawing**, **Range Selection**, **Star Mask** and **Starnet++ Star Mask**."
+    effect: "**Mask Drawing**, **Range Selection** and **Star Mask**."
     enabled: With an image.
   - name: Morphology
     kind: action
     default: ""
-    effect: "**Morphological Transformation** and **Tighten Edges**."
+    effect: "**Morphological Transformation**."
     enabled: With an image.
   - name: Multiscale
     kind: action
@@ -459,7 +459,7 @@ controls:
   - name: Star Processing
     kind: action
     default: ""
-    effect: "**Profiled Starmask Recombination**, **Starmask Recombination**, **Star Reduction**, **Starnet++** and **Star Profiler**."
+    effect: "**Starmask Recombination**, **Star Reduction**, **Starnet++** and **Star Profiler**."
     enabled: With an image.
   - name: Utilities
     kind: action
