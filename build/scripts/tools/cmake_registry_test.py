@@ -306,6 +306,15 @@ target Test_EngineSide
     depends      -
     sources      src/AfterNightTests
 
+target Test_ImageIntegration
+    workspace    tests
+    kind         console
+    class        engine
+    state        active
+    depends      -
+    sources      src/AfterNightTests
+    runner       product
+
 target Test_ProcessFramework
     workspace    tests
     kind         console
@@ -397,6 +406,10 @@ class SuiteRegistrationTests(RegistryCase):
 
     def test_a_slow_suite_is_labelled_slow_and_may_run_three_times_its_measured_run(self):
         self.assertIn('labels=[product;slow] timeout=2760', self.labels('Test_ProcessFramework'))
+
+    def test_a_suite_slower_on_the_hosted_runner_may_run_three_times_its_run_there(self):
+        # Its run there has gone from 657 s to over 1,020 s with no change to the suite.
+        self.assertIn('labels=[product;slow] timeout=2100', self.labels('Test_ImageIntegration'))
 
     def test_a_suite_with_no_record_is_refused(self):
         self.registry.write_text(SUITES, encoding='utf-8')

@@ -28,10 +28,12 @@ set(AN_SUITE_LAUNCHER "${CMAKE_CURRENT_LIST_DIR}/../build/scripts/tools/run_suit
 get_filename_component(AN_SUITE_LAUNCHER "${AN_SUITE_LAUNCHER}" ABSOLUTE)
 
 # The suites that ran longer than two minutes on the build of record, with three times that run in seconds: the
-# timeout of each that runs longer than ten minutes so, and the `slow` label of all four.
+# timeout of each that runs longer than ten minutes so, and the `slow` label of all four. Test_ImageIntegration writes
+# thousands of small files, which the hosted Windows runner does much slower than the build of record: its limit is
+# three times its run there, 660 to 730 s when the runner's disk is not slow, and one slow run went past 1,020 s.
 set(AN_SLOW_SUITES
     Test_ProcessFramework=2760
-    Test_ImageIntegration=1020
+    Test_ImageIntegration=2100
     Test_ProcessesCombinations=750
     Test_ShellObservatory=600)
 set(AN_SUITE_TIMEOUT 600)
