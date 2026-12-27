@@ -24,9 +24,9 @@ you keep of a run. [Installation](../getting-started/installation.md) says how t
   Windows 11 is the recommended system. Not every Windows version Qt supports is tested, and the installer does not
   refuse an older one.
 - **Linux.** Ubuntu 26.04 is the oldest Ubuntu the AppImage runs on. It needs the C library of that version, glibc
-  2.43 or later, and does not start on a system with an older one. No other distribution is tested. An AppImage also
-  needs FUSE 2: on Ubuntu 26.04 its package is `libfuse2t64`. Where FUSE cannot mount the file, start it with
-  `--appimage-extract-and-run`.
+  2.43 or later, and does not start on a system with an older one. No other distribution is tested. The AppImage
+  mounts itself with the system's FUSE program, `fusermount3`: on Ubuntu 26.04 its package is `fuse3`. Where FUSE
+  cannot mount the file, start it with `--appimage-extract-and-run`.
 - **Another system.** A system Qt supports is not one AfterNight supports: only the packages above are made.
 
 ## The computer
@@ -201,9 +201,9 @@ The Windows installer or AfterNight does not start
     install the Windows package again.
 
 The AppImage does not start, or reports FUSE
-:   **Cause.** The file lacks the permission to run, the system lacks FUSE 2, or its C library is too old.
-:   **Fix.** Run `chmod +x` on the AppImage, then install the system's FUSE 2 package, `libfuse2t64` on Ubuntu 26.04,
-    or start it with `--appimage-extract-and-run`. Where a terminal names `GLIBC`, use Ubuntu 26.04 or later.
+:   **Cause.** The file lacks the permission to run, the system lacks FUSE, or its C library is too old.
+:   **Fix.** Run `chmod +x` on the AppImage, then install the system's FUSE package, `fuse3` on Ubuntu 26.04, or start
+    it with `--appimage-extract-and-run`. Where a terminal names `GLIBC`, use Ubuntu 26.04 or later.
 
 AfterNight reports a missing Qt, Python or other library
 :   **Cause.** The package or the build's folder is incomplete.
@@ -243,7 +243,8 @@ An online solve, a catalog download, an extension or the online guide fails
 
 - [Qt 6.10 supported platforms](https://doc.qt.io/qt-6.10/supported-platforms.html), for the Windows and Linux
   versions Qt supports.
-- [AppImage: FUSE](https://docs.appimage.org/user-guide/troubleshooting/fuse.html), for FUSE, its Ubuntu package and
-  the start without it.
+- [AppImage type 2 runtime](https://github.com/AppImage/type2-runtime), for what the AppImage needs of FUSE and the
+  start without it.
+- [Ubuntu's fuse3 package](https://packages.ubuntu.com/resolute/fuse3), for the program it holds.
 - [AppImage quickstart](https://docs.appimage.org/introduction/quickstart.html), for the permission to run an
   AppImage.

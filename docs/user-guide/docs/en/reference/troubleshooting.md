@@ -88,8 +88,8 @@ The AppImage reports "Permission denied"
 :   **Fix.** Follow [Make the AppImage executable on Linux](../getting-started/installation.md#make-the-appimage-executable-on-linux).
 
 The AppImage does not start, and a terminal speaks of FUSE
-:   **Cause.** The AppImage mounts itself with FUSE 2, which the system lacks.
-:   **Fix.** Install your distribution's FUSE 2 package, `libfuse2t64` on Ubuntu 26.04. Or start it with
+:   **Cause.** The AppImage mounts itself with the FUSE program `fusermount3`, which the system lacks.
+:   **Fix.** Install your distribution's FUSE package, `fuse3` on Ubuntu 26.04. Or start it with
     `./AfterNight-<version>-x86_64.AppImage --appimage-extract-and-run`, which unpacks it to a temporary folder and runs
     it from there.
 
@@ -622,8 +622,8 @@ report harder to read: send the part around the failure.
 
 - [Qt 6.10 supported platforms](https://doc.qt.io/qt-6.10/supported-platforms.html), by The Qt Company, for the
   Windows versions the bundled Qt runs on.
-- [AppImage FUSE troubleshooting](https://docs.appimage.org/user-guide/troubleshooting/fuse.html) and the
-  [AppImage quickstart](https://docs.appimage.org/introduction/quickstart.html), by the AppImage project, for FUSE,
-  the package that provides it and `--appimage-extract-and-run`.
+- [AppImage type 2 runtime](https://github.com/AppImage/type2-runtime) and the
+  [AppImage quickstart](https://docs.appimage.org/introduction/quickstart.html), by the AppImage project, for FUSE
+  and `--appimage-extract-and-run`, and [Ubuntu's fuse3 package](https://packages.ubuntu.com/resolute/fuse3).
 - [Crashpad](https://chromium.googlesource.com/crashpad/crashpad/), by the Chromium authors, the crash handler whose
   database holds the dumps.
