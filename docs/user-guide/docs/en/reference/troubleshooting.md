@@ -89,7 +89,7 @@ The AppImage reports "Permission denied"
 
 The AppImage does not start, and a terminal speaks of FUSE
 :   **Cause.** The AppImage mounts itself with FUSE 2, which the system lacks.
-:   **Fix.** Install your distribution's FUSE 2 package, `libfuse2t64` on Ubuntu 24.04. Or start it with
+:   **Fix.** Install your distribution's FUSE 2 package, `libfuse2t64` on Ubuntu 26.04. Or start it with
     `./AfterNight-<version>-x86_64.AppImage --appimage-extract-and-run`, which unpacks it to a temporary folder and runs
     it from there.
 

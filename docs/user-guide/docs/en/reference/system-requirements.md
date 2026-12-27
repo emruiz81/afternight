@@ -23,8 +23,10 @@ you keep of a run. [Installation](../getting-started/installation.md) says how t
 - **Windows.** The Qt 6.10 libraries AfterNight carries support Windows 10 version 1809 or later and Windows 11.
   Windows 11 is the recommended system. Not every Windows version Qt supports is tested, and the installer does not
   refuse an older one.
-- **Linux.** An AppImage needs FUSE 2 on most systems: on Ubuntu 24.04 its package is `libfuse2t64`. Where FUSE cannot
-  mount the file, start it with `--appimage-extract-and-run`. No other distribution is tested.
+- **Linux.** Ubuntu 26.04 is the oldest Ubuntu the AppImage runs on. It needs the C library of that version, glibc
+  2.43 or later, and does not start on a system with an older one. No other distribution is tested. An AppImage also
+  needs FUSE 2: on Ubuntu 26.04 its package is `libfuse2t64`. Where FUSE cannot mount the file, start it with
+  `--appimage-extract-and-run`.
 - **Another system.** A system Qt supports is not one AfterNight supports: only the packages above are made.
 
 ## The computer
@@ -199,9 +201,9 @@ The Windows installer or AfterNight does not start
     install the Windows package again.
 
 The AppImage does not start, or reports FUSE
-:   **Cause.** The file lacks the permission to run, or the system lacks FUSE 2.
-:   **Fix.** Run `chmod +x` on the AppImage, then install the system's FUSE 2 package, `libfuse2t64` on Ubuntu 24.04,
-    or start it with `--appimage-extract-and-run`.
+:   **Cause.** The file lacks the permission to run, the system lacks FUSE 2, or its C library is too old.
+:   **Fix.** Run `chmod +x` on the AppImage, then install the system's FUSE 2 package, `libfuse2t64` on Ubuntu 26.04,
+    or start it with `--appimage-extract-and-run`. Where a terminal names `GLIBC`, use Ubuntu 26.04 or later.
 
 AfterNight reports a missing Qt, Python or other library
 :   **Cause.** The package or the build's folder is incomplete.

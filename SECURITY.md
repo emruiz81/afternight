@@ -21,8 +21,8 @@ version, and the report's author is credited in its release notes unless they as
 
 ## Supported versions
 
-Security fixes are made to the latest release. Once AfterNight 1.0.0 is published, that is the 1.0.x series; a fix
-is released as the next version of the series, and earlier versions are not patched.
+Security fixes are made to the latest release: a fix is released as the next version, and earlier versions are not
+patched.
 
 ## Scope
 
