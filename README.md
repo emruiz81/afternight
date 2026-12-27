@@ -122,9 +122,9 @@ every one of them.
 
 ## Get AfterNight
 
-Each release publishes a Windows installer and a Linux AppImage on the
-[Releases page](https://github.com/emruiz81/afternight/releases). AfterNight 1.0.0 is the first public version; when
-no release is listed there yet, build from source as [BUILD.md](BUILD.md) describes.
+Each release publishes its Windows installers and a Linux AppImage on the
+[Releases page](https://github.com/emruiz81/afternight/releases). To build it from source instead, read
+[BUILD.md](BUILD.md).
 
 The user guide's [installation page](https://docs.afternightastro.org/getting-started/installation.html) and
 [system requirements](https://docs.afternightastro.org/reference/system-requirements.html) say what a machine
