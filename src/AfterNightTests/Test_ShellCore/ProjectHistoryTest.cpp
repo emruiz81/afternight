@@ -765,6 +765,10 @@ TEST_F(ProjectHistory, TheStorageReportStatesEachImagesHistory)
     ASSERT_TRUE(indexSays(directory, [](const HistoryIndex& index) { return index.steps.size() == 2u; }));
     ASSERT_TRUE(indexSays(projects().historyDirectoryFor(binder().imageOf(*second)),
                           [](const HistoryIndex& index) { return index.steps.size() == 1u; }));
+    // An open image's index may be written again after it lists the last step, and the file a write goes through
+    // is one of the folder's while it lasts: closed, both histories have made their last write.
+    closeView(view);
+    closeView(second);
     // Something of the project that is no history, and a history set aside.
     {
         QFile notes(QDir(projects().currentFolder()).filePath(QStringLiteral("notes.md")));
