@@ -10,16 +10,17 @@ so it imports its siblings directly.
 - on_nav: keeps the nav for the later events.
 - on_page_markdown: tells guide_fences.py which page renders next and where its blocks are, for their messages, and
   writes the release's version into the page's summary and text (guide_model.state_release).
-- on_page_content: lifts the page's H1 out of its content (the page head renders it), wraps tables, makes scrolling
-  blocks reachable by the keyboard, collects the page's search entry, dresses the sections the theme draws as
-  components (guide_html.dress_sections), and notes which runtimes the page's content uses.
+- on_page_content: lifts the page's H1 out of its content (the page head renders it), and with it the paragraph under
+  it that says what the page is for, wraps tables, makes scrolling blocks reachable by the keyboard, collects the page's
+  search entry, dresses the sections the theme draws as components (guide_html.dress_sections), ends a process page's
+  settings with a link to what every process shares, and notes which runtimes the page's content uses.
 - on_env: builds `extra.guide`, the data the layouts share: the left menu, the processes by their nav group, the page
   the Download button opens, and what the home page draws. It warns about every page whose front matter does not fit
   the schema of guide_model.py, and about a home page that names a page or a heading the guide does not have, so a
   page the theme cannot draw fails the strict build. It warns as well about a runtime that names a script the docs do
   not have, and about a logo far wider than the header draws it.
 - on_page_context: adds `gp`, what a page's layout renders: its head, lead and body, its sections, the scripts of the
-  runtimes it uses, and on a process page its "At a glance" card.
+  runtimes it uses, and on an older process page its "At a glance" card.
 - on_post_build: writes search/search_index.js.
 
 A runtime is a script too heavy to load with every page - the one that draws the diagrams, the one that typesets the
@@ -40,6 +41,7 @@ from dataclasses import dataclass, field
 
 from mkdocs.plugins import get_plugin_logger
 from mkdocs.structure.pages import Page
+from mkdocs.utils import get_relative_url
 
 import guide_fences
 import guide_html
@@ -58,6 +60,7 @@ STATED_MENUS = 3
 SUPERFENCES = 'pymdownx.superfences'
 RUNTIMES = 'guide_runtimes'
 DOWNLOAD = 'guide_download'
+EVERY_PROCESS = 'guide_every_process'
 # The header draws the logo 30 px wide, and every page loads it: this many pixels are sharp on any screen.
 LOGO_PIXELS = 128
 
@@ -66,6 +69,7 @@ LOGO_PIXELS = 128
 class _State:
     nav: object = None
     heads: dict = field(default_factory=dict)
+    summaries: dict = field(default_factory=dict)
     search: list = field(default_factory=list)
     home: dict = field(default_factory=dict)
     runtimes: list = field(default_factory=list)
@@ -119,31 +123,46 @@ def on_page_markdown(markdown, page, config, files):
     guide_fences.begin_page(page.file.src_uri, os.path.dirname(source), os.path.abspath(config.docs_dir), body,
                             first_line)
     version = config.extra.get('guide_version')
-    if isinstance(page.meta.get('summary'), str):
-        page.meta['summary'] = guide_model.state_release(page.meta['summary'], version)
-    return guide_model.state_release(markdown, version)
+    markdown = guide_model.state_release(markdown, version)
+    summary = page.meta.get('summary')
+    if isinstance(summary, str):
+        summary = guide_model.state_release(summary, version)
+    else:
+        # A page drawn from data shows no text of its own.
+        summary = '' if _kind(page.meta) in DATA_DRAWN else guide_model.first_sentence(
+            guide_model.plain_text(guide_model.opening(markdown)))
+    _state.summaries[page.file.src_uri] = summary
+    return markdown
 
 
 def _kind(meta):
     return meta.get('kind') if meta.get('kind') in guide_model.KINDS else FALLBACK_KIND
 
 
-def _summary(meta):
-    return meta.get('summary') if isinstance(meta.get('summary'), str) else ''
+def _summary(page):
+    """What a page is for, in a sentence: the first of its text, or the `summary` an older page states."""
+    return _state.summaries.get(page.file.src_uri, '')
 
 
 def on_page_content(html, page, config, files):
     meta = page.meta or {}
     kind = _kind(meta)
     title_html, title_text, h1_id, html = guide_html.lift_h1(html)
+    intro = ''
+    if kind not in DATA_DRAWN and not guide_model.is_older(meta):
+        intro, html = guide_html.lift_intro(html)
     html = guide_html.focusable_scrollers(guide_html.wrap_tables(html))
-    _state.heads[page.file.src_uri] = {'title_html': title_html, 'title': title_text or page.title, 'id': h1_id}
+    _state.heads[page.file.src_uri] = {'title_html': title_html, 'title': title_text or page.title, 'id': h1_id,
+                                       'intro': intro}
     if kind != 'home':
         words = meta.get('search')
         _state.search.append(guide_search.page_entry(
             '' if kind in DATA_DRAWN else html, page.url, page.title, title_text, guide_model.menu_paths(meta),
-            _summary(meta), [word for word in words if isinstance(word, str)] if isinstance(words, list) else ()))
+            _summary(page), [word for word in words if isinstance(word, str)] if isinstance(words, list) else ()))
     html = guide_html.dress_sections(html, kind)
+    shared = files.get_file_from_path(config.extra.get(EVERY_PROCESS) or '')
+    if kind == 'process' and shared and not guide_model.is_older(meta):
+        html = guide_html.end_settings(html, get_relative_url(shared.url, page.url))
     # A page drawn from data shows no body, so nothing in its body needs a runtime.
     _state.scripts[page.file.src_uri] = [] if kind in DATA_DRAWN else [
         script for runtime in _state.runtimes if guide_html.has_class(html, runtime.marker)
@@ -153,7 +172,7 @@ def on_page_content(html, page, config, files):
     if anchors is not None:
         if kind == 'catalog':
             anchors.update(_group_id(group.title) for group in _process_groups(page))
-        elif kind == 'process' and isinstance(meta.get('glance'), dict):
+        elif _glance(meta):
             anchors.add('at-a-glance')
     return html
 
@@ -174,7 +193,7 @@ def _processes(pages):
     catalog = next((page for page in pages if (page.meta or {}).get('kind') == 'catalog'), None)
     groups = []
     for group in _process_groups(catalog) if catalog else []:
-        members = [{'title': page.title, 'url': page.url, 'summary': _summary(page.meta or {})}
+        members = [{'title': page.title, 'url': page.url, 'summary': _summary(page)}
                    for page in group.children if isinstance(page, Page) and (page.meta or {}).get('kind') == 'process']
         if members:
             groups.append({'title': group.title, 'id': _group_id(group.title), 'pages': members})
@@ -289,10 +308,10 @@ def _yes_no(value):
 
 
 def _glance(meta):
-    """The "At a glance" card of a process page that states `glance`: [{'label', 'value' or 'lines', 'full',
-    'mono'}]. A page that does not state it draws no card."""
+    """The "At a glance" card of an older process page that states `glance`: [{'label', 'value' or 'lines', 'full',
+    'mono'}]. Another page draws no card."""
     stated = meta.get('glance')
-    if not isinstance(stated, dict):
+    if _kind(meta) != 'process' or not isinstance(stated, dict) or not guide_model.is_older(meta):
         return []
     rows = [{'label': 'Menu', 'lines': guide_model.menu_paths(meta), 'mono': True, 'full': True}]
     data = _data_state(meta)
@@ -338,10 +357,12 @@ def on_page_context(context, page, config, nav):
         'title_html': head.get('title_html') or page.title,
         'title': head.get('title') or page.title,
         'h1_id': head.get('id', ''),
-        'summary': _summary(meta),
+        'summary': _summary(page),
+        'intro': head.get('intro', ''),
+        'short': kind not in DATA_DRAWN and not guide_model.is_older(meta),
         'menus': menus if len(menus) <= STATED_MENUS else [],
         'sections': _sections(page),
-        'glance': _glance(meta) if kind == 'process' else [],
+        'glance': _glance(meta),
         'home': _state.home.get(page.file.src_uri),
         'lead': lead,
         'body': body,

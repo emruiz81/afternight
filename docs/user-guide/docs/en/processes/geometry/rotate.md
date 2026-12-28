@@ -251,7 +251,7 @@ controls:
    [sensor codes](../../reference/glossary.md#sensor-code) or of a
    [physical quantity](../../reference/glossary.md#physical-quantity) keeps what was computed. With **Crop** on, the
    part of the rectangle the canvas holds is then copied exactly.
-5. The header follows the rule of every geometry change, which [Crop](crop.md#how-it-works) describes with the
+5. The header follows the rule of every geometry change, which [Crop](crop.md) describes with the
    [header cards](../../reference/glossary.md#header-card) it keeps. The plate solution turns with the pixels: its
    reference pixel moves as a canvas pixel does in equation (2), and its matrix takes the opposite turn, so each pixel
    points where the image's pixel it was read from pointed. A crop then moves it, and the card that names its solver
@@ -291,7 +291,7 @@ samples, and a crop can remove signal. The noise of neighboring pixels becomes c
   stay as they were. When the history cannot keep the image, it says so once in a message titled "Image History".
 - When another run holds a sequence, Rotate shows "Another process is executing for this sequence, please cancel that
   job first before running this process" under its own title, and starts nothing.
-- A sequence keeps its container, with the frames stored as [Crop](crop.md#boundaries) describes.
+- A sequence keeps its container, with the frames stored as [Crop](crop.md) describes.
 
 ### Worked example
 

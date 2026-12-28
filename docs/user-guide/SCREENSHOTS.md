@@ -126,8 +126,8 @@ Look at every capture before going on: the script cannot tell a window in the wr
 ## The task at work, and the pair
 
 A task as it opens often shows nothing of what it is for: a stretch at its defaults leaves a linear master black. A
-page's opening picture shows the task in the state of the page's worked example, and the worked example of a process
-judged by its result ends with the image before and after. One run takes all three:
+page's opening picture shows the task as its steps leave it, and the page of a process judged by its result ends with the
+image before and after. One run takes all three:
 
 ```cmd
 powershell -NoProfile -ExecutionPolicy Bypass -File build\scripts\tools\capture_guide_screenshots.ps1 ^
@@ -136,7 +136,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File build\scripts\tools\capture_
     -Set "shadowsValue=0.02;midtonesValue=0.02" -Apply
 ```
 
-- `-Set` does in the task what the worked example says, in order, before the picture is taken. A control is named by
+- `-Set` sets in the task the values the picture is taken with, in order, before the picture is taken. A control is named by
   its object name, as the window's inventory under `data/ui/` records it, or by the name it shows. The task's controls
   are looked for in its page only:
 
@@ -165,8 +165,8 @@ powershell -NoProfile -ExecutionPolicy Bypass -File build\scripts\tools\capture_
   same place at the same zoom in both, under the display mode it was opened in. Open a linear master without
   `-Display` for a stretch: the pair then shows the image as it is, black before and visible after.
 - `-Prepare "<menu path>|<control>=<value>;..."` runs a process on the image before any capture: it opens the task, sets
-  it as `-Set` does, applies it and closes it. A page of a process that works on a stretched image names the stretch in
-  its worked example, and is captured with it:
+  it as `-Set` does, applies it and closes it. The page of a process that works on a stretched image is
+  captured with a stretch:
 
   ```cmd
       -Prepare "Process > Intensity Transformations > Histogram Transformation|shadowsValue=0.02;midtonesValue=0.02" ^
@@ -255,20 +255,17 @@ never edit the same lines.
 
 ## Put it on the page
 
-A page shows the picture in a `figure` block, with an alternative text and a caption written while looking at it:
+A page shows the picture in a `figure` block, with an alternative text written while looking at it. The picture of a
+task's column is first cut to what the page's steps and settings name (`--crop` of the optimizing script):
 
 ````markdown
 ```figure
 image: ../../assets/images/processes/stretching/histogram-transformation.webp
 alt: The Histogram Transformation task, described for a reader who cannot see it.
-caption: One sentence that says what the picture shows.
-pins:
-  - {n: 2, x: 91.0, y: 27.5}
 ```
 ````
 
-A pin is placed in percent of the picture's width and height, and its number is the step's. Then run
-`check_user_guide.py --page <page>` and the strict build.
+Then run `check_user_guide.py --page <page>` and the strict build.
 
 A picture written before it is taken adds `owed: true` to its block, and the page shows a frame holding its
 description until then. `check_user_guide.py --owed` lists the pictures still owed; when one is committed, its block

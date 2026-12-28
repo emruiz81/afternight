@@ -199,7 +199,7 @@ controls:
    lattice with the reducer, and drops the sites of an incomplete block at the right and bottom. **Upsample** copies
    each site into a block of its lattice. The result is a mosaic of the same pattern and phase, written in the
    mosaic's pixel type, an average or a median rounded to the nearest value.
-4. The header follows the rule of every geometry change, which [Crop](../geometry/crop.md#model) describes with the
+4. The header follows the rule of every geometry change, which [Crop](../geometry/crop.md) describes with the
    [header cards](../../reference/glossary.md#header-card) it keeps. `XPIXSZ` and `YPIXSZ` are restated, and the
    [processing state](../../reference/glossary.md#processing-state) cards go with the other cards. The plate solution
    is scaled by the factor, as [Integer Resample](../geometry/integer-resample.md) scales it. The
@@ -248,7 +248,7 @@ whatever edges are dropped, so the plate scale the optics imply is still the res
   sample valid, a sample that is not a number takes part, and can make its block's answer one too.
 - When another run holds a sequence, a box titled **CFA Integer Resample** says "Another process is executing for
   this sequence, please cancel that job first before running this process", and nothing starts.
-- A sequence keeps its container, with the frames stored as [Crop](../geometry/crop.md#boundaries) describes.
+- A sequence keeps its container, with the frames stored as [Crop](../geometry/crop.md) describes.
 
 ### Worked example
 

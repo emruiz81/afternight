@@ -195,6 +195,13 @@
 /* A picture wider than a figure stands among the text - a window at its size - takes the width of the page's two
    columns, its pixels at the page's: the page leaves its right rail for it. */
 .prose figure.an-figure.an-wide { max-width: none; }
+/* The picture a short page opens with stands beside the steps when it is a task's column, and above them when it is
+   wider. */
+.lead.short::after { content: ""; display: block; clear: both; }
+@media (min-width: 821px) {
+    .lead.short > figure.an-narrow { float: right; width: min(46%, 360px); margin: 4px 0 20px 32px; }
+    .lead.short > figure.an-narrow + ol { padding-left: 24px; }
+}
 /* A picture stands at the size its file states - its pixels at the density it was captured at - and never wider than
    the text: a window's column at its own width, as the window draws it. The frame fits the picture, so a pin placed
    in percent of it lands on the picture; the two halves of a pair fill their columns. */

@@ -299,6 +299,32 @@ class DataDrawnTests(FixtureCase):
         self.assertEqual(re.findall(r'<a href="([^"]*)">([^<]*)</a>', listed),
                          [('#linear', 'Linear'), ('#b', 'B'), ('#c', 'C'), ('#d-e', 'D &amp; E')])
 
+    # A page written to the style guide states no summary: its first sentence is one.
+    SHORT = ('---\nkind: process\nmenu: Edit > Trim...\nglance: {state: Any image.}\n---\n# Trim\n\n'
+             'Cuts the **borders** off. It keeps the rest.\n\n1. Open it.\n\n## Settings\n\n'
+             '| Setting | What it does |\n| --- | --- |\n| Width | The size. |\n\n## Good to know\n\n- Once.\n')
+
+    def test_a_short_page_opens_with_what_it_is_for(self):
+        self.page('processes/ht.md', self.SHORT)
+        self.build()
+        html = self.site('processes/ht.html')
+        self.assertEqual(html.count('Cuts the <strong>borders</strong> off.'), 1)
+        self.assertIn('<p class="summary">Cuts the <strong>borders</strong> off. It keeps the rest. Find it in '
+                      '<strong>Edit &gt; Trim...</strong></p>', html)
+        self.assertIn('<meta name="description" content="Cuts the borders off.">', html)
+        self.assertIn('<div class="lead short">', html)
+        self.assertNotIn('id="at-a-glance"', html)
+        self.assertNotIn('as in every process', html)
+        self.assertIn('"s":"Cuts the borders off."', self.site('search/search_index.js').replace('": "', '":"'))
+        self.assertIn('Cuts the borders off.', self.site('processes/index.html'))
+
+    def test_the_settings_of_a_short_page_lead_to_what_every_process_shares(self):
+        self.page('processes/ht.md', self.SHORT)
+        self.configure(('plugins: []\n', 'plugins: []\nextra:\n  guide_every_process: reference/glossary.md\n'))
+        self.build()
+        self.assertIn('<p class="shared">Everything else in the window works <a href="../reference/glossary.html">as in '
+                      'every process</a>.</p>', self.site('processes/ht.html'))
+
     def test_the_home_page_draws_what_its_front_matter_names(self):
         self.build()
         html = self.site('index.html')

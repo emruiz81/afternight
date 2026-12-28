@@ -102,6 +102,8 @@ FIGURE_KEYS = ('image', 'alt', 'caption', 'pins', 'owed')
 PAIR_KEYS = ('images', 'caption', 'owed')
 # The width a figure stands at among the text (`figure.an-figure` in the theme's components.css), in the page's pixels.
 FIGURE_WIDTH = 760
+# A picture no wider than this, a task's column at most, stands beside the steps it opens a page with.
+NARROW_WIDTH = 560
 PAIR_ENTRY_KEYS = ('image', 'alt', 'label')
 PIN_KEYS = ('n', 'x', 'y')
 
@@ -330,8 +332,8 @@ def parse_figure(source, folder, docs):
         if key not in allowed:
             raise FenceError('unknown key `%s`%s' % (key, '; a pair states `images` and `caption`' if pair else ''),
                              data.line)
-    if not _text(data.get('caption')):
-        raise FenceError('`caption` is missing: say what the picture shows', data.line)
+    if 'caption' in data and not _text(data['caption']):
+        raise FenceError('`caption` is empty: say what the picture shows, or leave it out', data.line)
     if pair:
         entries = data['images']
         if not isinstance(entries, list) or len(entries) != 2 or not all(isinstance(entry, dict) for entry in entries):
@@ -380,7 +382,7 @@ def parse_figure(source, folder, docs):
             if any(int(number) == other[0] for other in pins):
                 raise FenceError('pin %d is placed twice' % number, pin.line)
             pins.append((int(number), x, y))
-    return {'images': images, 'caption': data['caption'].strip(), 'pins': pins, 'pair': pair, 'owed': owed}
+    return {'images': images, 'caption': data.get('caption', '').strip(), 'pins': pins, 'pair': pair, 'owed': owed}
 
 
 def _exists(image, folder, docs):
@@ -562,9 +564,13 @@ def render_figure(figure):
         inner = _shot(figure['images'][0], figure['pins'], figure.get('owed', False))
         classes = 'an-figure'
         # A picture wider than a figure stands is a wide one: its page gives it the right rail's width as well.
-        if (figure['images'][0]['width'] or 0) > FIGURE_WIDTH:
+        width = figure['images'][0]['width'] or 0
+        if width > FIGURE_WIDTH:
             classes += ' an-wide'
-    return '<figure class="%s">%s<figcaption>%s</figcaption></figure>' % (classes, inner, inline(figure['caption']))
+        elif 0 < width <= NARROW_WIDTH:
+            classes += ' an-narrow'
+    caption = '<figcaption>%s</figcaption>' % inline(figure['caption']) if figure['caption'] else ''
+    return '<figure class="%s">%s%s</figure>' % (classes, inner, caption)
 
 
 def error_box(language, message):

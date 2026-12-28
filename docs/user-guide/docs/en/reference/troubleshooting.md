@@ -165,7 +165,7 @@ A box titled "Settings" says "The settings database ... was set aside as ..., an
 The settings are still there after you reinstalled AfterNight
 :   **Cause.** They live in the data folder, not in the installation.
 :   **Fix.** Use **Reset All to Defaults** in Settings, as
-    [Return to the defaults](../interface/settings-dialog.md#return-to-the-defaults) describes.
+    [Return to the defaults](../interface/settings-dialog.md) describes.
 
 You want to know whether a problem comes from your profile
 :   **Cause.** A setting, a stored layout or a session can make AfterNight behave differently from a new installation.
@@ -176,7 +176,7 @@ You want to know whether a problem comes from your profile
 "The temporary files directory is not writable: …" or "The temporary files directory does not exist and could not be created: …"
 :   **Cause.** The folder under **Temporary Files** in **Settings > General** cannot be created or written to.
 :   **Fix.** Choose a folder on a local disk you can write to, with room for large files, and choose **OK**. See
-    [Settings](../interface/settings-dialog.md#when-it-goes-wrong).
+    [Settings](../interface/settings-dialog.md).
 
 The temporary folder holds many folders named `AN_SESSION_` and fills the disk
 :   **Cause.** **Clear temporary files on exit** is off, so each session leaves its folder.
@@ -210,7 +210,7 @@ The computer slows down and its disk works without pause during a run
 
 A new **Max Threads:** or **Memory Limit:** makes no difference
 :   **Cause.** Both are read when AfterNight starts.
-:   **Fix.** Restart AfterNight. See [Settings](../interface/settings-dialog.md#when-it-goes-wrong).
+:   **Fix.** Restart AfterNight. See [Settings](../interface/settings-dialog.md).
 
 A run, a save, an edit or a download fails on a full disk
 :   **Cause.** The work needs room beyond its result. Each step of an image's [history](glossary.md#history) is written
@@ -376,7 +376,7 @@ A command on a sequence ends with no new sequence and no message
 **Run Integration** stays disabled in Image Integration Lite
 :   **Cause.** The import is still running, or the banner is red.
 :   **Fix.** See [Read the banner](../getting-started/quick-start.md#read-the-banner) and
-    [Image Integration Lite](../processes/stacking-integration/image-integration-lite.md#when-it-goes-wrong).
+    [Image Integration Lite](../processes/stacking-integration/image-integration-lite.md).
 
 An import adds no frames
 :   **Cause.** None of the files is a still image AfterNight reads.
@@ -437,7 +437,7 @@ A plate solve fails, or **Solve** stays disabled
 
 A [Gaia](glossary.md#gaia) or [SPCC](glossary.md#spcc) catalog is missing, partial or in an old layout
 :   **Cause.** The pack is not where **Catalog root:** points, a chunk is missing, or a download stopped.
-:   **Fix.** See [Settings](../interface/settings-dialog.md#when-it-goes-wrong) and the
+:   **Fix.** See [Settings](../interface/settings-dialog.md) and the
     [messages of Catalogs & Data](../interface/settings-dialog-reference.md#catalogs-data).
 
 "Catalog download failed:" and a reason
@@ -446,7 +446,7 @@ A [Gaia](glossary.md#gaia) or [SPCC](glossary.md#spcc) catalog is missing, parti
 
 StarNet2 or DeepSNR stays unavailable
 :   **Cause.** The program is missing, too old, or did not answer with its version in time.
-:   **Fix.** See [Set up StarNet2 and DeepSNR](../interface/settings-dialog.md#set-up-starnet2-and-deepsnr) and the
+:   **Fix.** See [Set up StarNet2 and DeepSNR](../interface/settings-dialog.md#external-tools) and the
     [messages of External Tools](../interface/settings-dialog-reference.md#external-tools).
 
 StarNet or DeepSNR refuses the image, with "not a colour filter array mosaic", "supports grayscale and RGB images only." or "requires input images at least"

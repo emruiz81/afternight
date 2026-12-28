@@ -192,7 +192,7 @@ controls:
 3. **Downsample** combines each complete block of every channel with the reducer, and discards the rows and columns at
    the right and bottom edges that fill no block. **Upsample** copies each sample into a block.
 4. The result is written in the image's pixel type, an average or a median rounded to the nearest value.
-5. The header follows the rule of every geometry change, which [Crop](crop.md#how-it-works) describes with the
+5. The header follows the rule of every geometry change, which [Crop](crop.md) describes with the
    [header cards](../../reference/glossary.md#header-card) it keeps. The plate solution is scaled, the pixel size is
    restated, and the [processing state](../../reference/glossary.md#processing-state) cards go with the other cards.
    The image replaces the target with one history step, or a sequence is written whole into a new
@@ -242,7 +242,7 @@ for **Upsample**, whatever edge a **Downsample** discards: a frame of 2.315 µm 
 - There is no partial block and no fill at the edges.
 - When another run holds a sequence, Integer Resample shows "Another process is executing for this sequence, please
   cancel that job first before running this process" under its own title, and starts nothing.
-- A sequence keeps its container, with the frames stored as [Crop](crop.md#boundaries) describes.
+- A sequence keeps its container, with the frames stored as [Crop](crop.md) describes.
 
 ### Worked example
 

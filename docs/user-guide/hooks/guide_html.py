@@ -30,6 +30,7 @@ _FIGURE = re.compile(r'<figure class="an-figure(?P<classes>[^"]*)">.*?</figure>\
 _PIN = re.compile(r'<span class="pin"[^>]*>(?:<span[^>]*>[^<]*</span>)?(\d+)</span>')
 
 # The sections the passes dress, by the words of their `<h2>`, lower-cased.
+SETTINGS = 'settings'
 STEPS = 'steps'
 TROUBLE = ('when it goes wrong', 'troubleshooting')
 BRANCHES = ('your camera', 'your data')
@@ -52,6 +53,27 @@ def lift_h1(content):
     identifier = _ID.search(match.group('attrs'))
     rest = content[:match.start()] + content[match.end():]
     return inner, text_of(inner), identifier.group(1) if identifier else '', rest
+
+
+# The lightbox plugin hands a page's content over inside a document of its own.
+_INTRO = re.compile(r'(?P<before>(?:\s|</?(?:html|head|body)>)*)<p>(?P<inner>.*?)</p>\s*', re.DOTALL)
+_SETTINGS_TABLE = re.compile(r'<div class="table-wrap" tabindex="0"><table>(?=\s*<thead>\s*<tr>\s*<th[^>]*>Setting</th>)')
+_CREDITS = re.compile(r'<p>(?=Credits: )')
+
+
+def lift_intro(content):
+    """(the inner HTML of the paragraph the content opens with, the content without it): what the page is for, which the
+    page head says under the title. Empty when the content opens with something else."""
+    match = _INTRO.match(content)
+    return (match.group('inner'), match.group('before') + content[match.end():]) if match else ('', content)
+
+
+def end_settings(content, address):
+    """A process page's settings followed by where the rest of its window is described, `address`."""
+    def dress(title, body):
+        return '%s<p class="shared">Everything else in the window works <a href="%s">as in every process</a>.</p>\n' % (
+            body, html.escape(address, quote=True)) if title == SETTINGS else None
+    return _map_sections(content, dress)
 
 
 def wrap_tables(content):
@@ -149,7 +171,8 @@ def dress_sections(content, kind):
       (`ul.branches`), the `<h3>` steps under "Steps" the step list beside its figure, the body of "The result" the
       result box (`div.result`), and the first list under "Next" the next cards (`ul.nextg`);
     - on every page, the definition lists under "When it goes wrong" or "Troubleshooting" become the troubleshooting
-      cards (`dl.tsc`)."""
+      cards (`dl.tsc`), a table of settings is `table.settings`, and the line that credits a derived page's sources is
+      `p.credits`."""
     spanning = kind in ('tutorial', 'workflow')
 
     def dress(title, body):
@@ -169,7 +192,8 @@ def dress_sections(content, kind):
             return _class_first(body, 'ul', 'nextg')
         return None
 
-    return _map_sections(content, dress)
+    content = _SETTINGS_TABLE.sub('<div class="table-wrap" tabindex="0"><table class="settings">', content)
+    return _map_sections(_CREDITS.sub('<p class="credits">', content), dress)
 
 
 def has_class(content, name):

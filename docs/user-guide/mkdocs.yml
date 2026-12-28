@@ -52,6 +52,8 @@ extra:
   website_url: https://afternightastro.org/
   # The page the header's Download button opens.
   guide_download: getting-started/installation.md
+  # What every process window shares, which a process page's settings end by linking.
+  guide_every_process: interface/tasks.md
   # The runtimes, which a page loads only when its content has an element of the class (hooks/guide_hooks.py).
   # Mermaid is 1 MB to download and 3.5 MB to compile, and few pages have a diagram; MathJax is 0.3 MB and 1 MB, and
   # many pages have no equation. Both are vendored, so a copy opened from disk needs no network.

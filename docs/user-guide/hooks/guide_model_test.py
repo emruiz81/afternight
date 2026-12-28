@@ -142,7 +142,12 @@ class SchemaTests(unittest.TestCase):
         self.assertEqual(self.messages(kind='home'), ['a home page needs `starts`', 'a home page needs `wants`',
                                                       'a home page needs `more`'])
         self.assertEqual(self.messages(kind='tutorial', summary='Installing.'), [])
-        self.assertIn('a reference page needs `summary`', self.messages(kind='reference'))
+        self.assertEqual(self.messages(kind='reference'), [])
+
+    def test_an_older_page_is_one_that_states_its_summary(self):
+        self.assertTrue(model.is_older({'kind': 'process', 'summary': 'S.'}))
+        self.assertFalse(model.is_older({'kind': 'process'}))
+        self.assertFalse(model.is_older({'kind': 'catalog', 'summary': 'S.'}))
 
     def test_a_menu_is_a_path_or_a_list_of_paths(self):
         valid = dict(kind='process', summary='S.')
@@ -494,20 +499,32 @@ class ProseTests(unittest.TestCase):
         self.assertEqual(model.ordered_items(self.lines), [(19, '**One.** First.'), (20, '**Two.** Second,')])
         self.assertEqual(model.bullets(self.lines), [(35, 'A bullet'), (36, '[ ] A task')])
 
-    def test_definitions_are_terms_with_their_texts(self):
-        self.assertEqual(model.definitions(self.lines), [
-            (38, 'Term', ['**Cause.** One. More of it.', '**Fix.** Two.']),
-            (43, 'Another term', ['Its definition.']),
-        ])
-
-    def test_callouts_are_read_with_their_type(self):
-        self.assertEqual(model.callouts(self.lines), [(47, 'warning'), (50, 'wrong')])
-
-    def test_tables_count_columns_past_code_spans_and_escaped_bars(self):
-        self.assertEqual(model.tables(self.lines), [(53, 3, 2)])
+    def test_a_table_is_its_header_and_its_rows_past_code_spans_and_escaped_bars(self):
+        self.assertEqual(model.tables(self.lines), [
+            (53, ['A', 'B `x|y`', 'C \\| c'], [(55, ['1', '2', '3']), (56, ['4', '5', '6'])])])
         self.assertEqual(model.tables([(1, 'A | B'), (2, '--- | ---'), (3, '1 | 2'), (4, ''), (5, 'x | y')]),
-                         [(1, 2, 1)])
+                         [(1, ['A', 'B'], [(3, ['1', '2'])])])
         self.assertEqual(model.tables([(1, 'not | a table'), (2, 'just text')]), [])
+
+    def test_the_opening_is_the_paragraph_right_under_the_title(self):
+        self.assertEqual(model.opening('\n# Crop\n\nCuts the image\nto a rectangle. Twice.\n\nMore.\n'),
+                         'Cuts the image to a rectangle. Twice.')
+        for body in ('# Crop\n\n1. Open it.\n', '# Crop\n\n## Settings\n\nText.\n', '# Crop\n',
+                     '# Crop\n\n```figure\nimage: a.png\n```\n\nText.\n', '# Crop\n\n| A | B |\n',
+                     '# Crop\n\n!!! warning\n    Text.\n'):
+            with self.subTest(body):
+                self.assertEqual(model.opening(body), '')
+
+    def test_the_first_sentence_is_plain_text(self):
+        for text, sentence in (
+                ('Cuts the image. Find it.', 'Cuts the image.'), ('Opens FITS 4.0 files. More.', 'Opens FITS 4.0 files.'),
+                ('See [the **Crop** page](crop.md) or `x.y`. More.', 'See the Crop page or x.y.'),
+                ('No end', 'No end'), ('', '')):
+            with self.subTest(text):
+                self.assertEqual(model.first_sentence(model.plain_text(text)), sentence)
+
+    def test_a_link_is_blanked_with_its_words(self):
+        self.assertEqual(model.without_links('A [**b**](c.md) **d**').split(), ['A', '**d**'])
 
     def test_words_are_counted_without_markers_and_addresses(self):
         self.assertEqual(model.count_words('## A heading of five words'), 5)
@@ -769,38 +786,19 @@ class LimitsTests(TempDir):
         self.write('data/limits.yml', text)
         return model.load_limits(str(self.root))
 
-    def test_the_guides_limits_are_the_budgets_of_its_kinds(self):
+    def test_a_page_has_the_budget_of_the_guide_or_its_own(self):
         limits = model.load_limits(str(GUIDE_DIR))
-        self.assertEqual((limits.summary_words, limits.table_columns), (40, 5))
-        self.assertEqual((limits.of('process', 'words'), limits.of('process', 'steps'),
-                          limits.of('process', 'troubleshooting')), (1800, 9, 8))
-        self.assertEqual((limits.of('interface', 'words'), limits.of('tutorial', 'words'),
-                          limits.of('workflow', 'steps')), (1200, 2500, 12))
+        self.assertEqual(limits.of('processes/geometry/crop.md'), limits.words)
+        self.assertEqual(limits.words, 250)
+        self.assertGreater(limits.of('interface/settings-dialog.md'), limits.words)
         self.assertEqual((limits.image_longest_side, limits.image_max_bytes), (1600, 400 * 1024))
-        self.assertEqual(limits.glossary_page, 'reference/glossary.md')
         self.assertEqual(limits.provenance, 'MEDIA_PROVENANCE.md')
-        self.assertIn('Intensity Transformations', limits.before_after_groups)
-        self.assertTrue(all(reason.strip() for reason in limits.before_after_exempt.values()))
+        self.assertIn('Target Image', limits.every_process)
 
-    def test_a_large_page_has_the_budgets_its_kind_raises_and_the_others_unchanged(self):
-        limits = model.load_limits(str(GUIDE_DIR))
-        page = 'processes/pixel-math/pixel-math.md'
-        self.assertEqual((limits.of('process', 'words', page), limits.of('process', 'steps', page),
-                          limits.of('process', 'troubleshooting', page)), (4000, 12, 12))
-        self.assertEqual(limits.of('process', 'related', page), limits.of('process', 'related'))
-        self.assertEqual(limits.of('interface', 'words', 'interface/settings-dialog.md'), 3000)
-        self.assertEqual(limits.of('process', 'words', 'processes/stretching/gh-transformation.md'), 1800)
-
-    def test_a_limit_a_kind_does_not_state_does_not_apply(self):
-        limits = model.load_limits(str(GUIDE_DIR))
-        self.assertIsNone(limits.of('reference', 'words'))
-        self.assertIsNone(limits.of('interface', 'steps'))
-        self.assertIsNone(limits.of('home', 'words'))
-
-    def test_every_large_page_and_named_page_is_a_page_of_the_guide(self):
+    def test_every_page_with_a_budget_of_its_own_is_a_page_of_the_guide(self):
         limits = model.load_limits(str(GUIDE_DIR))
         docs = pathlib.Path(model.docs_dir(str(GUIDE_DIR), model.load_config(str(GUIDE_DIR))))
-        for page in sorted(limits.large_pages) + sorted(limits.before_after_exempt) + [limits.glossary_page]:
+        for page in limits.pages:
             self.assertTrue((docs / page).is_file(), page)
 
     def test_the_media_provenance_is_beside_the_guides_pages_and_not_one_of_them(self):
@@ -809,46 +807,21 @@ class LimitsTests(TempDir):
         docs = pathlib.Path(model.docs_dir(str(GUIDE_DIR), model.load_config(str(GUIDE_DIR))))
         self.assertEqual(list(docs.rglob('MEDIA_PROVENANCE.md')), [])
 
-    def test_every_before_and_after_group_is_a_nav_group(self):
-        limits = model.load_limits(str(GUIDE_DIR))
-        groups = {group for entry in model.nav_entries(model.load_config(str(GUIDE_DIR))) for group in entry.groups}
-        for group in limits.before_after_groups:
-            self.assertIn(group, groups)
-
     def test_what_is_not_a_limit_is_refused(self):
         for old, new, message in (
-                ('    steps: 9 ', '    stepz: 9 ', '`process.stepz` is no limit of a process page'),
-                ('    words: 1800', '    words: many', '`process.words` is \'many\', not a count'),
-                ('    words: 1800', '    words: 0', 'not a count'),
-                ('summary_words: 40', 'summary_words: forty', '`summary_words` is \'forty\', not a count'),
-                ('table_columns: 5\n', '', '`table_columns` is missing'),
-                ('table_columns: 5\n', 'table_columns: 5\nfloor_words: 600\n', 'unknown key `floor_words`'),
-                ('  reference: {}', '  catalog: {}', '`kinds` names \'catalog\''),
-                ('large: {words: 3000}', 'large: {steps: 3}', '`interface.large.steps` is 3'),
-                ('  - interface/settings-dialog.md', '  - Settings', '`large_pages` is a list of distinct pages'),
-                ('  entry_words: 80', '  entry_words: eighty', '`glossary` states'),
+                ('words: 250', 'words: many', "`words` is 'many', not a count"),
+                ('words: 250', 'words: 0', '`words` is 0, not a count'),
+                ('words: 250', 'words: 250\nsteps: 9', 'the file states `words`, `pages`'),
+                ('  interface/settings-dialog.md: ', '  Settings: ', '`pages` is a mapping of pages'),
+                ('  interface/settings-dialog.md: ', '  interface/settings-dialog.md: many # ', '`pages` is a mapping'),
+                ('every_process: [Target Image, Preview]', 'every_process: Preview', '`every_process` is a list'),
                 ('  max_bytes: 409600', '  max_bytes: 400 KB', '`images` states'),
-                ('before_after_groups:', 'before_after_groups: Stretching\nother:', '`other`'),
-                ('before_after_exempt:\n  - page: processes/', 'before_after_exempt:\n  - page: /processes/',
-                 '`before_after_exempt` is a list of {page, reason}'),
-                ('before_after_exempt:\n', 'before_after_exempt:\n  - page: reference/glossary.md\n',
-                 '`before_after_exempt` is a list of {page, reason}'),
         ):
             with self.subTest(new):
                 self.assertEqual(LIMITS.count(old), 1, old)
                 with self.assertRaises(model.GuideDataError) as raised:
                     self.load(LIMITS.replace(old, new))
                 self.assertIn(message, str(raised.exception))
-
-    def test_a_page_is_excused_from_its_pair_once_and_with_a_reason(self):
-        start = LIMITS.index('before_after_exempt:')
-        entry = '  - {page: processes/a.md, reason: Its result is a file.}\n'
-        limits = self.load(LIMITS[:start] + 'before_after_exempt:\n' + entry)
-        self.assertEqual(limits.before_after_exempt, {'processes/a.md': 'Its result is a file.'})
-        self.assertEqual(self.load(LIMITS[:start] + 'before_after_exempt: []\n').before_after_exempt, {})
-        with self.assertRaises(model.GuideDataError) as raised:
-            self.load(LIMITS[:start] + 'before_after_exempt:\n' + entry + entry)
-        self.assertIn('distinct pages', str(raised.exception))
 
     def test_a_missing_file_is_a_data_error(self):
         with self.assertRaises(model.GuideDataError):
