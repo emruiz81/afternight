@@ -307,7 +307,7 @@ nav:
       - Curves Transformation: processes/curves.md
       - Adjustments: processes/adjustments.md
   - Glossary: reference/glossary.md
-  - Media Provenance: assets/MEDIA_PROVENANCE.md
+  - File Formats: reference/formats.md
 '''
 
 def small_process(title, stage, menu, summary, picture, shown=''):
@@ -380,10 +380,12 @@ PAGES = {
     'processes/adjustments.md': small_process('Adjustments', 'any', 'Process > Adjustments', 'Immediate actions.',
                                               'window.png', '\n```bash\n# not a heading\n![x](missing.png)\n```\n'),
     'reference/glossary.md': '---\nkind: reference\nsummary: The terms.\n---\n# Glossary\n',
-    'assets/MEDIA_PROVENANCE.md': '---\nkind: reference\nsummary: Where the pictures come from.\n---\n'
-                                  '# Media Provenance\n\n| Picture | Source |\n| --- | --- |\n'
-                                  '| `assets/images/ht.png` | Captured |\n| `assets/images/window.png` | Captured |\n',
+    'reference/formats.md': '---\nkind: reference\nsummary: The files.\n---\n# File Formats\n',
 }
+# The record of where each picture comes from: beside the guide's pages, not one of them.
+LEDGER = 'docs/user-guide/MEDIA_PROVENANCE.md'
+PICTURES = ('# Media Provenance\n\n| Picture | Source |\n| --- | --- |\n| `assets/images/ht.png` | Captured |\n'
+            '| `assets/images/window.png` | Captured |\n')
 # The lines of a small process page that the cases name.
 DERIVED_LINE = 14
 
@@ -396,7 +398,7 @@ def png(width, height, weight=0):
 
 class GuideCase(unittest.TestCase):
     """A repository with the application sources R4 reads and a guide of six pages that passes every rule: a home
-    page, three process pages with the least their template asks for, the glossary and the media provenance."""
+    page, three process pages with the least their template asks for, the glossary and a reference page."""
 
     def setUp(self):
         self.root = pathlib.Path(tempfile.mkdtemp())
@@ -411,6 +413,7 @@ class GuideCase(unittest.TestCase):
             self.write('docs/user-guide/data/' + name, text)
         for relative, text in PAGES.items():
             self.page(relative, text)
+        self.write(LEDGER, PICTURES)
         self.write('docs/user-guide/docs/en/assets/images/logo.png', 'png')
         self.image('assets/images/ht.png', png(800, 600))
         self.image('assets/images/window.png', png(800, 600))
@@ -442,8 +445,7 @@ class GuideCase(unittest.TestCase):
     def picture(self, relative):
         """Plants a picture a page may show: a PNG file with its row in the media provenance."""
         self.image(relative, png(800, 600))
-        self.page('assets/MEDIA_PROVENANCE.md', PAGES['assets/MEDIA_PROVENANCE.md'] + '| `%s` | Captured |\n' %
-                  relative)
+        self.write(LEDGER, PICTURES + '| `%s` | Captured |\n' % relative)
 
     def run_main(self, *arguments):
         stream = io.StringIO()
@@ -932,7 +934,7 @@ nav:
       - Deep Sky: workflows/deep.md
   - Reference:
       - Glossary: reference/glossary.md
-      - Media Provenance: assets/MEDIA_PROVENANCE.md
+      - File Formats: reference/formats.md
 '''
 
 HOME = '---\nkind: home\n---\n# The guide\n'
@@ -1095,7 +1097,7 @@ You start with frames and end with one master.
 
 ## What you need
 
-- [ ] The light frames of one target
+- The light frames of one target
 
 ## Your camera
 
@@ -1149,7 +1151,7 @@ You take one target through the pipeline.
 
 ## What you need
 
-- [ ] A set of calibrated frames
+- A set of calibrated frames
 
 ## Your data
 
@@ -1197,11 +1199,19 @@ Data whose values are proportional to the light that made them.
 The median absolute deviation.
 '''
 
-PROVENANCE = '''\
+FORMATS = '''\
 ---
 kind: reference
-summary: Where every picture of the guide comes from.
+summary: The files the application opens and writes.
 ---
+# File Formats
+
+| Format | Extension | Use |
+| --- | --- | --- |
+| FITS | `.fits` | Every stage |
+'''
+
+PROVENANCE = '''\
 # Media Provenance
 
 | Picture | Source | Date |
@@ -1220,7 +1230,7 @@ WRITING_PAGES = {
     'start/first.md': TUTORIAL,
     'workflows/deep.md': WORKFLOW,
     'reference/glossary.md': GLOSSARY,
-    'assets/MEDIA_PROVENANCE.md': PROVENANCE,
+    'reference/formats.md': FORMATS,
 }
 WRITING_RULES = ('R7 headings', 'R8 limits', 'R9 vocabulary', 'R10 figures', 'R11 image files', 'R12 process keys',
                  'R13 glossary links', 'R14 controls of the windows')
@@ -1265,6 +1275,7 @@ class WritingCase(GuideCase):
         self.write('docs/user-guide/mkdocs.yml', MKDOCS[:MKDOCS.index('nav:')] + WRITING_NAV)
         for relative, text in WRITING_PAGES.items():
             self.page(relative, text)
+        self.write(LEDGER, PROVENANCE)
         for name in ('ht', 'before', 'after', 'viewer', 'first'):
             self.image('assets/images/%s.png' % name, png(800, 600))
         self.inventory('tone_brightness.actionHT', 'Histogram Transformation <{image}>', HT_WINDOW)
@@ -1400,8 +1411,10 @@ class HeadingRuleTests(WritingCase):
             ('a tutorial whose steps are not headings', 'workflows/deep.md', '### Stack\n\nFollow [First Stack]'
              '(../start/first.md).\n\n### Stretch\n', '1. Stack.\n2. Stretch.\n', '`## Steps` has no step; each step '
              'of a workflow is a `###` heading'),
-            ('a tutorial without a task list', 'start/first.md', '- [ ] The light frames', '- The light frames',
-             '`## What you need` has no task list'),
+            ('a box to tick', 'start/first.md', '- The light frames', '- [ ] The light frames', 'first.md:13: R7 a box '
+             'to tick'),
+            ('a ticked box on a page of another kind', 'reference/formats.md', '# File Formats\n',
+             '# File Formats\n\n1. [x] Done\n', 'a box to tick'),
             ('both branch sections', 'start/first.md', '## Steps', '## Your data\n\n- **One.** Text.\n\n## Steps',
              '`## Your data` repeats `## Your camera`'),
             ('a subsection outside the steps', 'start/first.md', 'One master in the output folder.',
@@ -1421,7 +1434,7 @@ class HeadingRuleTests(WritingCase):
         self.assertPasses()
 
     def test_a_reference_page_is_free_in_its_sections(self):
-        self.page('assets/MEDIA_PROVENANCE.md', PROVENANCE + '\n## Anything\n\n### At all\n\n#### Deeper\n\nText.\n')
+        self.page('reference/formats.md', FORMATS + '\n## Anything\n\n### At all\n\n#### Deeper\n\nText.\n')
         self.assertPasses()
 
     def test_a_heading_in_a_code_block_is_no_heading(self):
@@ -1476,13 +1489,13 @@ class LimitRuleTests(WritingCase):
         self.assertPasses()
 
     def test_a_table_of_six_columns_fails_on_any_page(self):
-        self.change('assets/MEDIA_PROVENANCE.md', '| Picture | Source | Date |\n| --- | --- | --- |',
-                    '| Picture | Source | Date | A | B | C |\n| --- | --- | --- | --- | --- | --- |')
-        self.assertFails('R8', 'MEDIA_PROVENANCE.md:7: R8 the table has 6 columns, over the limit of 5')
+        self.change('reference/formats.md', '| Format | Extension | Use |\n| --- | --- | --- |',
+                    '| Format | Extension | Use | A | B | C |\n| --- | --- | --- | --- | --- | --- |')
+        self.assertFails('R8', 'formats.md:7: R8 the table has 6 columns, over the limit of 5')
 
     def test_a_bar_in_a_code_span_or_escaped_is_no_column(self):
-        self.change('assets/MEDIA_PROVENANCE.md', '| Picture | Source | Date |\n| --- | --- | --- |',
-                    '| Picture `a|b|c|d` | Source \\| more | Date |\n| --- | --- | --- |')
+        self.change('reference/formats.md', '| Format | Extension | Use |\n| --- | --- | --- |',
+                    '| Format `a|b|c|d` | Extension \\| more | Use |\n| --- | --- | --- |')
         self.assertPasses()
 
     def test_a_large_page_has_the_budgets_of_large_pages(self):
@@ -1524,7 +1537,7 @@ class VocabularyRuleTests(WritingCase):
         self.cases('R9', (
             ('in the prose', 'processes/ht.md', 'Watch the preview.', 'Verify the preview.', 'ht.md:42: R9 says '
              '"Verify": what proves a sentence belongs in the repository'),
-            ('in a heading', 'assets/MEDIA_PROVENANCE.md', '# Media Provenance', '# Media Evidence',
+            ('in a heading', 'reference/formats.md', '# File Formats', '# File Evidence',
              'says "Evidence"'),
             ('in the summary', 'processes/ht.md', 'summary: Stretches the image',
              'summary: As implemented in the current build, stretches the image', 'ht.md:7: R9 says "current build"'),
@@ -1627,7 +1640,6 @@ class FigureRuleTests(WritingCase):
     def test_a_result_centric_process_without_a_pair_is_a_warning(self):
         pair = PROCESS[PROCESS.index('```figure\nimages:'):PROCESS.index('## Starting points')]
         self.page('processes/ht.md', PROCESS.replace(pair, ''))
-        self.page('assets/MEDIA_PROVENANCE.md', PROVENANCE)
         code, output = self.run_main()
         self.assertEqual(code, 0, output)
         self.assertIn('ht.md:67: R10 warning: a Stretching process is judged by its result, and the page shows no '
@@ -1677,9 +1689,8 @@ class ImageFileRuleTests(WritingCase):
         self.assertPasses()
 
     def test_a_picture_without_a_provenance_row_fails(self):
-        self.change('assets/MEDIA_PROVENANCE.md', '| `assets/images/viewer.png` | Captured by the maintainer | '
-                    '2026-11-09 |\n', '')
-        self.assertFails('R11', 'the picture has no row in assets/MEDIA_PROVENANCE.md')
+        self.write(LEDGER, PROVENANCE.replace('| `assets/images/viewer.png` |', '| `assets/images/other.png` |'))
+        self.assertFails('R11', 'the picture has no row in docs/user-guide/MEDIA_PROVENANCE.md')
 
     def test_a_finding_names_every_page_that_shows_the_picture(self):
         self.image('assets/images/viewer.png', png(3000, 900))
@@ -1753,11 +1764,6 @@ class GlossaryRuleTests(WritingCase):
         self.change('reference/glossary.md', 'The median absolute deviation.', 'A linear estimate of spread.')
         self.assertPasses()
 
-    def test_the_media_provenance_links_nothing(self):
-        # A record of the guide's files, whose descriptions are no prose a reader learns the terms from.
-        self.change('assets/MEDIA_PROVENANCE.md', '| `assets/images/ht.png` | Captured by the maintainer |',
-                    '| `assets/images/ht.png` | A linear master, captured by the maintainer |')
-        self.assertPasses()
 
 
 CONTROLS_BLOCK = ('```controls\n- name: Midtones\n  kind: spinbox\n  default: "0.50"\n  widget: {min: 0, max: 1}\n  '

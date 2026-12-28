@@ -45,11 +45,6 @@ A numbered list:
 1. A numbered item
 2. Another
 
-A task list:
-
-- [x] A done task
-- [ ] An open task
-
 Term
 :   Its definition.
 

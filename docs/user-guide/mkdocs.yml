@@ -99,8 +99,6 @@ markdown_extensions:
           format: !!python/name:pymdownx.superfences.fence_code_format
   - pymdownx.tabbed:
       alternate_style: true
-  - pymdownx.tasklist:
-      custom_checkbox: true
   - pymdownx.tilde
 
 nav:
@@ -253,4 +251,3 @@ nav:
       - System Requirements: reference/system-requirements.md
       - Troubleshooting And Diagnostics: reference/troubleshooting.md
       - Processes Retired In 2.0: reference/retired-processes.md
-      - Media Provenance: assets/MEDIA_PROVENANCE.md

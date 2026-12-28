@@ -130,17 +130,16 @@ class CleanBuildTests(FixtureCase):
         self.assertNotIn('search/main.js', html)
         self.assertIn('<p class="summary">Stretches the image.</p>', html)
         self.assertIn('Process &gt; Intensity Transformations &gt; Histogram Transformation', html)
-        self.assertIn('aria-current="step"', html)
+        self.assertNotIn('class="stepper', html)
         self.assertIn('<div class="table-wrap" tabindex="0"><table>', html)
         self.assertIn('--stage-count:8;--s1:#60A5FA', html)
         self.assertIn('development build', html)
         self.assertIn('../assets/guide/css/tokens.css', html)
 
-    def test_each_kind_gets_its_layout_and_stepper(self):
+    def test_each_kind_gets_its_layout(self):
         self.build()
-        self.assertIn('stepper-big', self.site('index.html'))
-        self.assertIn('stepper-filter', self.site('processes/index.html'))
-        self.assertIn('stepper-plain', self.site('reference/glossary.html'))
+        self.assertIn('kind-home', self.site('index.html'))
+        self.assertIn('kind-catalog', self.site('processes/index.html'))
         self.assertIn('kind-reference', self.site('reference/glossary.html'))
 
     def test_the_search_index_has_an_entry_per_section(self):
@@ -165,6 +164,46 @@ class CleanBuildTests(FixtureCase):
         os.environ['AFTERNIGHT_GUIDE_VERSION'] = '1.1.0'
         self.build()
         self.assertIn('AfterNight 1.1.0 user guide', self.site('index.html'))
+
+    INSTALL = ('---\nkind: reference\nsummary: Version <version>. Free.\n---\n# Install\n\n'
+               '[Get it](https://github.com/a/b/releases/download/v<version>/AfterNight-<version>-x86_64.AppImage)\n\n'
+               '`chmod +x AfterNight-<version>-x86_64.AppImage`\n')
+
+    def test_a_release_build_links_its_own_files(self):
+        self.page('reference/glossary.md', self.INSTALL)
+        os.environ['AFTERNIGHT_GUIDE_VERSION'] = '2.0.0'
+        self.build()
+        html = self.site('reference/glossary.html')
+        self.assertIn('<p class="summary">Version 2.0.0. Free.</p>', html)
+        self.assertIn('href="https://github.com/a/b/releases/download/v2.0.0/AfterNight-2.0.0-x86_64.AppImage"', html)
+        self.assertIn('<code>chmod +x AfterNight-2.0.0-x86_64.AppImage</code>', html)
+
+    def test_a_development_build_links_the_latest_release(self):
+        self.page('reference/glossary.md', self.INSTALL)
+        self.build()
+        html = self.site('reference/glossary.html')
+        self.assertIn('<p class="summary">Free.</p>', html)
+        self.assertIn('href="https://github.com/a/b/releases/latest"', html)
+        self.assertIn('<code>chmod +x AfterNight-&lt;version&gt;-x86_64.AppImage</code>', html)
+
+
+class InstallationPageTests(unittest.TestCase):
+    """The Installation page links the files the packagers write, under the names they give them."""
+
+    PAGE = GUIDE / 'docs' / 'en' / 'getting-started' / 'installation.md'
+    INSTALLER = GUIDE.parent.parent / 'installer'
+
+    def test_the_page_links_every_package_by_the_name_its_packager_gives_it(self):
+        windows = (self.INSTALLER / 'win_installer.iss').read_text(encoding='utf-8-sig')
+        linux = (self.INSTALLER / 'linux_packager.sh').read_text(encoding='utf-8')
+        written = [name.replace('{#MyAppVersion}', '<version>') + '.exe'
+                   for name in re.findall(r'^OutputBaseFilename=(\S+)', windows, re.MULTILINE)]
+        name = re.search(r'^APPIMAGE_OUTPUT="\$SCRIPT_DIR/(\S+)"', linux, re.MULTILINE).group(1)
+        application = re.search(r'^APP_NAME="(\S+)"', linux, re.MULTILINE).group(1)
+        written.append(name.replace('$APP_NAME', application).replace('$APP_VERSION', '<version>'))
+        linked = re.findall(r'https://github\.com/emruiz81/afternight/releases/download/v<version>/([^)\s]+)',
+                            self.PAGE.read_text(encoding='utf-8'))
+        self.assertEqual(sorted(linked), sorted(written))
 
 
 class DataDrawnTests(FixtureCase):
@@ -308,7 +347,6 @@ class ComponentSiteTests(unittest.TestCase):
                       catalog)
         home = self.site('index.html')
         self.assertIn('Finish <em>your pictures</em>', home)
-        self.assertIn('stepper-big', home)
         self.assertEqual(home.count('<a class="card" href='), 4 + 5)
         self.assertIn('<a href="start/first-stack.html">First Stack</a>: 4 steps', home)
         self.assertIn('<li><a href="start/first-stack.html#add-the-frames"><i aria-hidden="true">1</i>Add the frames'
@@ -320,7 +358,6 @@ class ComponentSiteTests(unittest.TestCase):
         self.assertIn('class="wrap layout layout-two"', tutorial)
         self.assertNotIn('side-toc', tutorial)
         self.assertIn('<li><a href="#add-the-frames">Add the frames</a></li>', tutorial)
-        self.assertIn('<ul class="task-list need">', tutorial)
         self.assertIn('<ul class="branches">', tutorial)
         # A wide picture stands above the steps rather than beside them.
         self.assertIn('<div class="tut tut-wide"><figure class="fig an-figure an-wide">', tutorial)
@@ -331,7 +368,6 @@ class ComponentSiteTests(unittest.TestCase):
         self.assertIn('<ul class="nextg">', tutorial)
         workflow = self.site('workflows/deep-sky.html')
         self.assertIn('<div class="tut nofig">', workflow)
-        self.assertIn('stepper-span', workflow)
         self.assertIn('a plate solver, a star catalog', workflow)
 
     def test_an_interface_page_and_plain_markdown(self):

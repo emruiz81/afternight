@@ -16,18 +16,15 @@ hero:
     to begin - open an image, stack your frames, read the guide - a drop zone, and what the application can do
   caption: >-
     Start from Home to open an image, begin an integration, or read the guide.
-notice: >-
-  Some of this guide's pictures are still to come: where one is missing, its page shows a frame that describes it.
 paths:
   - tag: First session
     title: Install and launch
-    text: >-
-      Set up the right build for your platform, open AfterNight, and confirm the expected runtime pieces are present.
+    text: Download AfterNight for Windows or Linux and start it.
     page: getting-started/installation.md
   - tag: Workspace map
     title: Learn the interface
     text: >-
-      Get oriented around the dashboard, image viewer, docking panels, process windows, logs, masks, history, and
+      Get oriented around Home, the image viewer, docking panels, process windows, logs, masks, history, and
       statistics.
     page: interface/overview.md
   - tag: Deep-sky pipeline

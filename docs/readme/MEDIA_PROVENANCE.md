@@ -7,7 +7,7 @@ The images of the repository's `README.md` that are not user-guide assets. Each 
 and the maintainer's own data, and is a project asset distributed under the repository licence. A window is drawn at 150
 % and kept at most 1600 pixels wide; a picture of the image view alone is drawn at 100 %, where the view shows the
 image's own pixels. The user-guide screenshots the README also shows are recorded in
-[../user-guide/docs/en/assets/MEDIA_PROVENANCE.md](../user-guide/docs/en/assets/MEDIA_PROVENANCE.md).
+[../user-guide/MEDIA_PROVENANCE.md](../user-guide/MEDIA_PROVENANCE.md).
 
 No capture was retouched. One joins two captures, and one was cut from a capture; the table says which.
 

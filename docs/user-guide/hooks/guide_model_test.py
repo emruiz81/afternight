@@ -846,7 +846,7 @@ class LimitsTests(TempDir):
                           limits.of('workflow', 'steps')), (1200, 2500, 12))
         self.assertEqual((limits.image_longest_side, limits.image_max_bytes), (1600, 400 * 1024))
         self.assertEqual(limits.glossary_page, 'reference/glossary.md')
-        self.assertEqual(limits.provenance_page, 'assets/MEDIA_PROVENANCE.md')
+        self.assertEqual(limits.provenance, 'MEDIA_PROVENANCE.md')
         self.assertIn('Stretching', limits.before_after_groups)
         self.assertTrue(all(reason.strip() for reason in limits.before_after_exempt.values()))
 
@@ -868,9 +868,14 @@ class LimitsTests(TempDir):
     def test_every_large_page_and_named_page_is_a_page_of_the_guide(self):
         limits = model.load_limits(str(GUIDE_DIR))
         docs = pathlib.Path(model.docs_dir(str(GUIDE_DIR), model.load_config(str(GUIDE_DIR))))
-        for page in sorted(limits.large_pages) + sorted(limits.before_after_exempt) + [limits.glossary_page,
-                                                                                     limits.provenance_page]:
+        for page in sorted(limits.large_pages) + sorted(limits.before_after_exempt) + [limits.glossary_page]:
             self.assertTrue((docs / page).is_file(), page)
+
+    def test_the_media_provenance_is_beside_the_guides_pages_and_not_one_of_them(self):
+        limits = model.load_limits(str(GUIDE_DIR))
+        self.assertTrue((GUIDE_DIR / limits.provenance).is_file())
+        docs = pathlib.Path(model.docs_dir(str(GUIDE_DIR), model.load_config(str(GUIDE_DIR))))
+        self.assertEqual(list(docs.rglob('MEDIA_PROVENANCE.md')), [])
 
     def test_every_before_and_after_group_is_a_nav_group(self):
         limits = model.load_limits(str(GUIDE_DIR))

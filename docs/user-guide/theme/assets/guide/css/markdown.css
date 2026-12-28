@@ -150,11 +150,6 @@
 .prose dd { margin: 4px 0 0 20px; }
 .prose .footnote { font-size: 13.5px; color: var(--text-3); }
 .prose .footnote ol { padding-left: 20px; }
-.prose .task-list-item { list-style: none; }
-.prose .task-list-item input { margin: 0 8px 0 -20px; }
-.prose .task-list-control .task-list-indicator::before { content: "\2610"; margin: 0 8px 0 -22px; color: var(--text-3); }
-.prose .task-list-control input:checked + .task-list-indicator::before { content: "\2611"; color: var(--success); }
-.prose .task-list-control input { position: absolute; opacity: 0; }
 
 /* Tabs (pymdownx.tabbed, alternate style): only the checked tab's panel shows. */
 .prose .tabbed-set { display: flex; flex-wrap: wrap; margin: 0 0 16px; border: 1px solid var(--border); border-radius: var(--radius); }

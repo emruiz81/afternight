@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-or-later
 # SPDX-FileCopyrightText: 2026 Ezequiel Ruiz
-"""Make a captured picture fit for the user guide, and print its row for the media provenance page.
+"""Make a captured picture fit for the user guide, and print its row for the media provenance.
 
 The guide ships inside the installers, and a page that opens with a megabyte of screenshot is slow to open from disk
 and heavy to carry: every picture a page shows is bounded in size and in weight by data/limits.yml (`images`), which
@@ -26,7 +26,7 @@ application drawn above 100 % (`--scale`, 1.5 for 150 %) states its density, 96 
 kept at - lower when step 3 scaled it down - in a WebP's Exif chunk or a PNG's pHYs chunk. A page lays the picture
 out at that density (guide_model.display_size): the window's text as large as on its own screen, and every pixel
 drawn on a high-density one. Its row for the media
-provenance page (assets/MEDIA_PROVENANCE.md) is printed after it, to paste under the heading of the page's group:
+provenance (docs/user-guide/MEDIA_PROVENANCE.md) is printed after it, to paste under the heading of the page's group:
 the picture's path as a page's `figure` block finds it recorded, what it shows, the data in it, the day it was
 captured with the application's commit, and the SHA-256 of the file.
 
@@ -162,7 +162,7 @@ def head_commit(repo):
 
 
 def provenance_row(relative, shows, data, date, commit, digest):
-    """The picture's row for the media provenance page: five cells, the path and the hash set as code."""
+    """The picture's row for the media provenance: five cells, the path and the hash set as code."""
     captured = date + (', AfterNight %s' % commit if commit else '')
     return '| `%s` | %s | %s | %s | `%s` |' % (relative, _said(shows), _said(data), captured, digest)
 

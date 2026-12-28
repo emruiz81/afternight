@@ -1651,7 +1651,7 @@ controls:
       light's exposure in proportion to its weight, the heaviest light's whole. A weight you type is a preview only.
     note: >-
       Where the stack would weigh the lights equally, or not at all, a banner says why. Weights that **Number of
-      images** reads from headers are kept until the dashboard is refreshed.
+      images** reads from headers are kept until the list is refreshed.
   - name: Outlier sensitivity (σ)
     kind: spinbox
     default: "3.0"

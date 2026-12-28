@@ -18,10 +18,10 @@ window.
 
 ## What you need
 
-- [ ] The light frames of one target, taken with one camera setup, as the camera wrote them
-- [ ] The matching dark, flat and bias frames, when you have them
-- [ ] A new, empty folder for the results, on a disk with room for several times the size of your lights
-- [ ] Folders that hold nothing but these frames, if you plan to add a whole folder
+- The light frames of one target, taken with one camera setup, as the camera wrote them
+- The matching dark, flat and bias frames, when you have them
+- A new, empty folder for the results, on a disk with room for several times the size of your lights
+- Folders that hold nothing but these frames, if you plan to add a whole folder
 
 Lights alone are enough to run. The result is then stacked but not calibrated, and the task says so.
 

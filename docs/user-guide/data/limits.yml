@@ -71,7 +71,7 @@ glossary:
 images:
   longest_side: 1600
   max_bytes: 409600
-  provenance: assets/MEDIA_PROVENANCE.md
+  provenance: MEDIA_PROVENANCE.md
 
 # The nav groups whose processes are judged by their result: the worked example of a page in one of them shows a
 # before-and-after pair (R10 warns when it does not).

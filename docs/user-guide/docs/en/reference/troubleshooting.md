@@ -81,11 +81,11 @@ AfterNight does not start on an older Windows
 :   **Cause.** Setup found an installed AfterNight and its uninstaller failed, and it stops without installing.
 :   **Fix.** Remove the installed AfterNight from the list of installed apps in the Windows settings, then run setup
     again.
-    [Run the Windows installer](../getting-started/installation.md#run-the-windows-installer) describes the rest.
+    [Installation](../getting-started/installation.md#windows) has the steps.
 
 The AppImage reports "Permission denied"
 :   **Cause.** The file lacks the permission to run, or its disk does not allow programs to run from it.
-:   **Fix.** Follow [Make the AppImage executable on Linux](../getting-started/installation.md#make-the-appimage-executable-on-linux).
+:   **Fix.** Make the file executable, as [Installation](../getting-started/installation.md#linux) says.
 
 The AppImage does not start, and a terminal speaks of FUSE
 :   **Cause.** The AppImage mounts itself with the FUSE program `fusermount3`, which the system lacks.

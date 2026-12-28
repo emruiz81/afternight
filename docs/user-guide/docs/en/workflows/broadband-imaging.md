@@ -18,10 +18,10 @@ one image.
 
 ## What you need
 
-- [ ] The lights of one target, as the camera wrote them, with the darks, flats and bias frames of the same setup
-- [ ] Each kind of frame in a folder of its own
-- [ ] A new, empty folder on a disk with room for several times your lights
-- [ ] For a mono camera, flats through every filter, and the filter's name in each file's header
+- The lights of one target, as the camera wrote them, with the darks, flats and bias frames of the same setup
+- Each kind of frame in a folder of its own
+- A new, empty folder on a disk with room for several times your lights
+- For a mono camera, flats through every filter, and the filter's name in each file's header
 
 A registered light of a color camera holds three 32-bit channels. On the guide's data, 1.4 GB of lights fill about
 9 GB of the output folder, 245 MB for each registered light. The **Disk space** line of the Summary counts each

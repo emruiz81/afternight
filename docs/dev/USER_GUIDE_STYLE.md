@@ -80,8 +80,7 @@ page. The file's allow-list takes a label of the application that holds one of t
   version. Delete "current", "currently", "the current application", "present behavior" and "as implemented": "the
   current build clamps the result" is "the result is clamped".
 - **No hedging about the guide.** A page does not say that it is incomplete, provisional or under review, and does
-  not say what it "does not promise". The home page carries the guide's one notice of what it still lacks:
-  its pictures not yet taken.
+  not say what it "does not promise".
 - **No note for the authors.** A page has no HTML comment: a picture that is owed, a doubt and a task are issues.
   The comments of a template are deleted with its placeholders.
 

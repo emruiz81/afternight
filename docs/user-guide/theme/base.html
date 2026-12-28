@@ -1,5 +1,5 @@
-{#- The frame every layout shares: the head, a skip link, the header, the stage stepper, the layout block and the
-    footer, then the guide's scripts, the site's extra scripts and the scripts of the runtimes this page uses
+{#- The frame every layout shares: the head, a skip link, the header, the layout block and the footer,
+    then the guide's scripts, the site's extra scripts and the scripts of the runtimes this page uses
     (`gp.scripts`: a page without a diagram or an equation loads neither runtime). The theme is set before the first
     paint by the inline script, from the reader's stored choice or else the system's colour scheme. The guide's hooks
     put `guide` (the data every page shares) and `gp` (this page's, none on the 404 page) in the context. -#}
@@ -48,14 +48,12 @@
   <a class="skip-link" href="#content">Skip to content</a>
   {% include "partials/header.html" %}
   <div class="drawer-backdrop"></div>
-  {% block stepper %}{% include "partials/stepper.html" %}{% endblock %}
   {% block layout %}{% endblock %}
   {% include "partials/footer.html" %}
   <script src="{{ 'assets/guide/js/theme.js'|url }}"></script>
   <script src="{{ 'assets/guide/js/nav.js'|url }}"></script>
   <script src="{{ 'assets/guide/js/search.js'|url }}"></script>
   <script src="{{ 'assets/guide/js/copy.js'|url }}"></script>
-  <script src="{{ 'assets/guide/js/checklist.js'|url }}"></script>
   {%- for script in config.extra_javascript %}
   {{ script|script_tag }}
   {%- endfor %}

@@ -265,6 +265,24 @@ def menu_paths(meta):
     return []
 
 
+RELEASE_MARK = '<version>'
+_RELEASE_DOWNLOAD = re.compile(r'(https://github\.com/[^\s()/]+/[^\s()/]+/releases/)download/v<version>/[^\s()]+')
+_RELEASE_STATED = 'Version <version>.'
+_RELEASE_FILE = re.compile(r'(\bAfterNight(?:User)?(?:Setup)?[-_])<version>')
+
+
+def state_release(text, version):
+    """A page's text with the release it is built for. A page writes `<version>` where a release has its number: in the
+    address of a file of the release, in the file's name, and in the sentence `Version <version>.`. A build for no
+    release leads each address to the latest release's page, leaves the sentence out and keeps the mark in the names."""
+    if version:
+        text = _RELEASE_DOWNLOAD.sub(lambda match: match.group(0).replace(RELEASE_MARK, version), text)
+        text = text.replace(_RELEASE_STATED, _RELEASE_STATED.replace(RELEASE_MARK, version))
+        return _RELEASE_FILE.sub(lambda match: match.group(1) + version, text)
+    text = _RELEASE_DOWNLOAD.sub(lambda match: match.group(1) + 'latest', text)
+    return re.sub(re.escape(_RELEASE_STATED) + r'[ \t]*', '', text)
+
+
 _CLASS_NAME = re.compile(r'^[A-Za-z_][A-Za-z0-9_-]*$')
 RUNTIMES_SHAPE = ('a list of {class, scripts}: the class of the elements a runtime draws, stated once, and its '
                   'scripts in the order they load, each a `.js` file named by its path under the docs folder')
@@ -392,7 +410,7 @@ class Limits:
     glossary_entry_words: int
     image_longest_side: int
     image_max_bytes: int
-    provenance_page: str
+    provenance: str
     before_after_groups: tuple
     before_after_exempt: dict
 
@@ -458,7 +476,7 @@ def load_limits(guide_dir):
     images = data['images']
     if not isinstance(images, dict) or set(images) != set(IMAGE_LIMITS) | {'provenance'} \
             or not all(_is_count(images[key]) for key in IMAGE_LIMITS) or not _is_page_path(images['provenance']):
-        fail('`images` states %s, each a count, and `provenance`, a page named by its path under the docs folder' %
+        fail('`images` states %s, each a count, and `provenance`, a `.md` file named by its path in the guide folder' %
              ', '.join(IMAGE_LIMITS))
     groups = data['before_after_groups']
     if not isinstance(groups, list) or not all(_is_text(group) for group in groups):
@@ -473,7 +491,7 @@ def load_limits(guide_dir):
     return Limits(summary_words=data['summary_words'], table_columns=data['table_columns'], kinds=kinds,
                   large=large, large_pages=frozenset(pages), glossary_page=glossary['page'],
                   glossary_entry_words=glossary['entry_words'], image_longest_side=images['longest_side'],
-                  image_max_bytes=images['max_bytes'], provenance_page=images['provenance'],
+                  image_max_bytes=images['max_bytes'], provenance=images['provenance'],
                   before_after_groups=tuple(groups),
                   before_after_exempt={entry['page']: entry['reason'] for entry in exempt})
 

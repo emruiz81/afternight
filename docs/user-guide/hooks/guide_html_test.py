@@ -22,9 +22,8 @@ import guide_html  # noqa: E402
 def render(text):
     """Markdown as the guide renders it, for the parts these passes touch."""
     return markdown.markdown(text, extensions=['tables', 'toc', 'def_list', 'admonition', 'pymdownx.details',
-                                               'pymdownx.tasklist', 'pymdownx.superfences', 'pymdownx.arithmatex'],
+                                               'pymdownx.superfences', 'pymdownx.arithmatex'],
                              extension_configs={'toc': {'permalink': True},
-                                                'pymdownx.tasklist': {'custom_checkbox': True},
                                                 'pymdownx.arithmatex': {'generic': True}})
 
 
@@ -127,7 +126,7 @@ class DressTests(unittest.TestCase):
     def test_only_a_process_page_gets_step_cards(self):
         self.assertNotIn('class="steps"', guide_html.dress_sections(render(self.PROCESS), 'interface'))
 
-    TUTORIAL = ('Opening.\n\n## What you need\n\n- [ ] Lights\n- [ ] Darks\n\n## Your camera\n\n- **Color.** One.\n'
+    TUTORIAL = ('Opening.\n\n## What you need\n\n- Lights\n- Darks\n\n## Your camera\n\n- **Color.** One.\n'
                 '- **Mono.** Two.\n\n## Steps\n\nThe numbers match.\n\nFIGURE\n\n### Add the frames\n\nDrop them.\n\n'
                 '!!! see "You should see"\n    A list.\n\n### Check\n\nLook.\n\n### Run\n\nPress Run.\n\n'
                 '## The result\n\nOne master.\n\n## Next\n\n- [Levels](levels.md)\n')
@@ -135,9 +134,9 @@ class DressTests(unittest.TestCase):
     def dressed(self, kind='tutorial', figure=FIGURE):
         return guide_html.dress_sections(render(self.TUTORIAL).replace('<p>FIGURE</p>', figure), kind)
 
-    def test_a_tutorials_lists_become_the_checklist_the_branches_and_the_next_cards(self):
+    def test_a_tutorials_lists_become_the_branches_and_the_next_cards(self):
         html = self.dressed()
-        self.assertIn('<ul class="task-list need">', html)
+        self.assertIn('<ul>\n<li>Lights</li>', html)
         self.assertIn('<ul class="branches">', html)
         self.assertIn('<ul class="nextg">', html)
 
@@ -164,9 +163,8 @@ class DressTests(unittest.TestCase):
 
     def test_another_kind_keeps_a_tutorials_headings_plain(self):
         html = self.dressed('reference')
-        for name in ('need', 'branches', 'nextg', 'tsteps', 'result'):
+        for name in ('branches', 'nextg', 'tsteps', 'result'):
             self.assertNotIn('class="%s"' % name, html)
-        self.assertNotIn(' need"', html)
 
     def test_dressing_twice_changes_nothing_more(self):
         once = guide_html.dress_sections(render(self.PROCESS), 'process')

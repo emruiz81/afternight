@@ -21,10 +21,8 @@ needs: []                               # what it needs from outside AfterNight;
 
 ## What you need
 
-<!-- A task list, which the page draws as a checklist the reader ticks. -->
-
-- [ ] <Something to have at hand>
-- [ ] <Something else>
+- <Something to have at hand>
+- <Something else>
 
 ## Your camera
 

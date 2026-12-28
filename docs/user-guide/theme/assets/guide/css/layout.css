@@ -1,4 +1,4 @@
-/* Layout: the header, the stage stepper, the three columns and how they fold, the drawer, the pager and the footer.
+/* Layout: the header, the three columns and how they fold, the drawer, the pager and the footer.
    Breakpoints: three columns from 1100 px (navigation, page, table of contents), two from 820 px (no table of
    contents), one below; the header's section links move into the drawer below 1024 px. */
 
@@ -130,108 +130,6 @@
     color: var(--text);
 }
 .search-results .note { margin: 8px 10px; font-size: 13.5px; color: var(--text-2); }
-
-/* Stage stepper */
-.stepper { border-bottom: 1px solid var(--border); background: var(--bg-2); }
-.stepper-row {
-    display: grid;
-    grid-template-columns: 132px minmax(0, 1fr);
-    gap: 18px;
-    align-items: center;
-    padding-top: 22px;
-    padding-bottom: 14px;
-}
-.stepper-label {
-    font: 600 11px var(--font-mono);
-    letter-spacing: .1em;
-    text-transform: uppercase;
-    color: var(--text-3);
-}
-.stepper-label b { display: block; margin-top: 3px; font: 600 12px var(--font-mono); color: var(--text); letter-spacing: .04em; }
-.stp {
-    list-style: none;
-    margin: 0;
-    padding: 0;
-    display: grid;
-    grid-template-columns: repeat(var(--stage-count, 8), minmax(0, 1fr));
-    gap: 6px;
-    position: relative;
-    min-width: 0;
-}
-.stp::before {
-    content: "";
-    position: absolute;
-    left: calc(100% / (var(--stage-count, 8) * 2));
-    right: calc(100% / (var(--stage-count, 8) * 2));
-    top: 14px;
-    height: 2px;
-    background: linear-gradient(90deg, var(--s1), var(--s2), var(--s3), var(--s4), var(--s5), var(--s6), var(--s7), var(--s8));
-    opacity: .45;
-}
-.stp > li { position: relative; min-width: 0; text-align: center; }
-.stp > li > a {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 4px;
-    color: var(--text-2);
-    padding: 0 4px;
-}
-.stp i {
-    width: 30px;
-    height: 30px;
-    border-radius: 50%;
-    border: 2px solid var(--s);
-    background: var(--bg-2);
-    color: var(--s);
-    font: 600 12px var(--font-mono);
-    display: grid;
-    place-items: center;
-    font-style: normal;
-    position: relative;
-    z-index: 1;
-}
-.stp b { font: 600 13px var(--font-display); color: var(--text); }
-.stp small {
-    display: block;
-    max-width: 100%;
-    font-size: 11.5px;
-    line-height: 1.3;
-    color: var(--text-3);
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-}
-.stp > li.cur i { background: var(--s); color: var(--bg); box-shadow: 0 0 0 4px color-mix(in srgb, var(--s) 25%, transparent); }
-.stp > li.cur b { color: var(--s); }
-/* Stages other than the page's step back by their circle only: dimming the text would cost its contrast. */
-.stp > li.off i { border-color: color-mix(in srgb, var(--s) 40%, var(--bg-2)); color: var(--text-3); }
-.stp > li.off b { color: var(--text-2); }
-.stp > li > a:hover b { color: var(--text); }
-.stepper-here .stp > li.cur::after {
-    content: "you are here";
-    position: absolute;
-    left: 50%;
-    top: -16px;
-    transform: translateX(-50%);
-    font: 600 9.5px var(--font-mono);
-    letter-spacing: .08em;
-    text-transform: uppercase;
-    color: var(--s);
-    white-space: nowrap;
-}
-.stepper-big .stepper-row { grid-template-columns: minmax(0, 1fr); padding-top: 28px; padding-bottom: 28px; }
-.stepper-big .stepper-label { display: none; }
-.stepper-big .stp { gap: 14px; }
-.stepper-big .stp::before { top: 20px; }
-.stepper-big .stp > li { text-align: left; }
-.stepper-big .stp > li > a { align-items: flex-start; padding: 0; }
-.stepper-big .stp i { width: 42px; height: 42px; font-size: 14px; }
-.stepper-big .stp b { font-size: 15px; margin-top: 6px; }
-.stepper-big .stp small { white-space: normal; font-size: 12.5px; color: var(--text-2); }
-.stepper-big .stp ul { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 3px; font-size: 12.5px; }
-.stepper-big .stp ul a { color: var(--text-2); }
-.stepper-big .stp ul a:hover { color: var(--s); }
 
 /* Columns */
 .layout {
@@ -412,20 +310,13 @@
     .search input { width: 100%; }
     .search-results { position: fixed; top: calc(var(--nav-h) + 6px); left: 12px; right: 12px; width: auto; }
     .repo-link, .site-link { display: none; }
-    .stepper-row { grid-template-columns: minmax(0, 1fr); gap: 10px; padding-top: 16px; }
-    .stp { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px 6px; }
-    .stp::before, .stepper-here .stp > li.cur::after { display: none; }
-    .stp small { display: none; }
-    .stepper-big .stp small { display: block; }
-    .stepper-big .stp { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .pager { flex-direction: column; }
     .pager a.next { text-align: left; }
 }
 
 @media (max-width: 480px) {
-    .wrap { padding: 0 16px; }
+    /* The sides alone: the space above a page is its layout's. */
+    .wrap { padding-left: 16px; padding-right: 16px; }
     /* The words leave the bar but stay the link's name. */
     .brand span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-    .stp b { font-size: 11.5px; }
-    .stepper-big .stp { grid-template-columns: minmax(0, 1fr); }
 }
