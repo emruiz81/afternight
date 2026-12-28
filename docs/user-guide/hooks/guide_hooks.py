@@ -9,7 +9,8 @@ so it imports its siblings directly.
   pymdownx.superfences, reads AFTERNIGHT_GUIDE_VERSION into `extra.guide_version` for the footer, and reads the
   runtimes `extra.guide_runtimes` states.
 - on_nav: keeps the nav for the later events.
-- on_page_markdown: tells guide_fences.py which page renders next and where its blocks are, for their messages.
+- on_page_markdown: tells guide_fences.py which page renders next and where its blocks are, for their messages, and
+  writes the release's version into the page's summary and text (guide_model.state_release).
 - on_page_content: lifts the page's H1 out of its content (the page head renders it), wraps tables, makes scrolling
   blocks reachable by the keyboard, collects the page's search entries, dresses the sections the theme draws as
   components (guide_html.dress_sections), and notes which runtimes the page's content uses.
@@ -19,8 +20,8 @@ so it imports its siblings directly.
   does not fit the schema of guide_model.py, and about a home page that names a page or a picture the guide does not
   have, so a page the theme cannot draw fails the strict build. It warns as well about a runtime that names a script
   the docs do not have, and about a logo far wider than the header draws it.
-- on_page_context: adds `gp`, what a page's layout renders: its head and chips, crumbs, stepper, left nav, lead and
-  body, table of contents, the scripts of the runtimes it uses, and on a process page its position among the stages
+- on_page_context: adds `gp`, what a page's layout renders: its head and chips, crumbs, left nav, lead and body,
+  table of contents, the scripts of the runtimes it uses, and on a process page its position among the stages
   and its "At a glance" card.
 - on_post_build: writes search/search_index.js.
 
@@ -134,7 +135,10 @@ def on_page_markdown(markdown, page, config, files):
         pass  # A page some plugin generated: its blocks are found in what MkDocs read, without the file's lines.
     guide_fences.begin_page(page.file.src_uri, os.path.dirname(source), os.path.abspath(config.docs_dir), body,
                             first_line)
-    return markdown
+    version = config.extra.get('guide_version')
+    if isinstance(page.meta.get('summary'), str):
+        page.meta['summary'] = guide_model.state_release(page.meta['summary'], version)
+    return guide_model.state_release(markdown, version)
 
 
 def _kind(meta):
@@ -493,16 +497,6 @@ def on_page_context(context, page, config, nav):
     stage = _stage_of(meta.get('stage')) if kind == 'process' else None
     spans = [_stage_of(stage_id) for stage_id in meta.get('stages') or [] if _stage_of(stage_id)] \
         if isinstance(meta.get('stages'), list) else []
-    if kind == 'home':
-        stepper = 'big'
-    elif kind == 'catalog':
-        stepper = 'filter'
-    elif kind == 'process':
-        stepper = 'here'
-    elif spans:
-        stepper = 'span'
-    else:
-        stepper = 'plain'
     lead, body = guide_html.split_lead(page.content or '')
     siblings = [_page_ref(other) for other in (page.parent.children if page.parent else [])
                 if isinstance(other, Page)]
@@ -541,8 +535,6 @@ def on_page_context(context, page, config, nav):
         'reach': meta.get('reach') if kind == 'catalog' and isinstance(meta.get('reach'), list) else [],
         'stage': stage,
         'stages': spans,
-        'stepper': stepper,
-        'current_stages': [stage['id']] if stage else [span['id'] for span in spans],
         'section': section.title if section else None,
         'group': page.parent.title if page.parent and page.parent is not section else None,
         'crumbs': _crumbs(page),

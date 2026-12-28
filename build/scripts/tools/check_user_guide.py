@@ -36,8 +36,8 @@ which docs/dev/USER_GUIDE_STYLE.md and docs/dev/USER_GUIDE_AUTHORING.md explain.
   R7  Headings. A page has the sections of its kind's template, in the template's order, and no others; the parts
       the theme draws from them have their shape - a process page's steps an ordered list with bold leads and its
       controls in a `controls` block, a tutorial's steps `###` headings, a troubleshooting entry a **Cause.** and a
-      **Fix.**. The glossary is `## <letter>` sections of `### <term>` entries. The home page and the catalog have
-      nothing below their H1.
+      **Fix.**. No list has a box to tick: nothing keeps it. The glossary is `## <letter>` sections of `### <term>`
+      entries. The home page and the catalog have nothing below their H1.
   R8  Limits. The page is within the budgets of data/limits.yml: the words of its summary, its opening and its
       body, its steps, bullets, callouts, troubleshooting entries, related links and credits, and the columns and
       rows of its tables.
@@ -51,13 +51,12 @@ which docs/dev/USER_GUIDE_STYLE.md and docs/dev/USER_GUIDE_AUTHORING.md explain.
       shows a before-and-after pair in its worked example (a warning), unless `before_after_exempt` names the page
       with the reason it shows none; an exemption that excuses nothing is a warning too.
   R11 Image files. A picture a page shows is a PNG, WebP or JPEG file within the size and weight of data/limits.yml,
-      with a row in the media provenance page.
+      with a row in the guide's media provenance.
   R12 A process page states every key its "At a glance" is drawn from, the four texts of `glance` among
       them, and says whether it is `derived`.
   R13 Glossary. The first use on a page of a term the glossary defines is a link to the glossary (a warning). A term
       inside the words of a link to another page, a bold label or a quoted message is part of a name the page
-      repeats, not a use of the term: the next use is the first. The glossary itself and the media provenance, a record of
-      files, link no term.
+      repeats, not a use of the term: the next use is the first. The glossary itself links no term.
   R14 Controls. The `controls` blocks of a process page say what its windows hold. The windows are the ones
       its `menu` reaches, and what they hold is their inventory under data/ui/, which a test of the application
       writes by opening every process window and fails on when a window changes. Every control of the inventory is
@@ -770,6 +769,9 @@ class _Writing:
         elif self.kind in SECTIONS:
             self._template_sections()
             self._component_shapes()
+        for line, text in self.model.bullets(self.lines) + self.model.ordered_items(self.lines):
+            if TASK_ITEM.match(text):
+                self.report('R7', line, 'a box to tick (`[ ]`) keeps nothing a reader does; write the item without it')
 
     def _nothing_below_the_title(self):
         visible = re.sub(r'(?s)<!--.*?-->', lambda match: re.sub(r'[^\n]', ' ', match.group(0)), self.front.body)
@@ -863,10 +865,6 @@ class _Writing:
         if shown and not model.ordered_items(self.own(shown)):
             self.report('R7', shown.line, '`## What you see` has no numbered list; its items are the pins of the '
                         'page\'s figure')
-        need = self.section('What you need')
-        if need and not any(TASK_ITEM.match(text) for _, text in model.bullets(self.own(need))):
-            self.report('R7', need.line, '`## What you need` has no task list (`- [ ] ...`), which the page draws as '
-                        'a checklist')
         trouble = self.section('When it goes wrong')
         if trouble:
             for line, term, texts in model.definitions(self.under(trouble)):
@@ -1084,9 +1082,8 @@ class _Writing:
     def check_glossary_links(self):
         model = self.model
         glossary = self.limits.glossary_page
-        # The glossary defines the terms, and the media provenance is a record of files whose descriptions no reader
-        # learns the terms from: neither links them.
-        if self.kind in DATA_DRAWN_KINDS or self.relative in (glossary, self.limits.provenance_page):
+        # The glossary defines the terms: it links none.
+        if self.kind in DATA_DRAWN_KINDS or self.relative == glossary:
             return
         terms = self.check.glossary_terms()
         if not terms:
@@ -1544,7 +1541,7 @@ class _GuideCheck:
         """R11: every picture a checked page shows, as a file."""
         model = self.model
         limits = self.limits
-        provenance = os.path.join(self.docs, limits.provenance_page)
+        provenance = os.path.join(self.guide, limits.provenance)
         recorded = set()
         if os.path.isfile(provenance):
             recorded = {posixpath.normpath(name) for name in re.findall(r'`([^`\s]+)`', model.read_text(provenance))}
@@ -1565,7 +1562,7 @@ class _GuideCheck:
                 problems.append('weighs %d KB, over the limit of %d KB' %
                                 ((weight + 1023) // 1024, limits.image_max_bytes // 1024))
             if image not in recorded:
-                problems.append('has no row in %s' % limits.provenance_page)
+                problems.append('has no row in docs/user-guide/%s' % limits.provenance)
             shown_by = sorted(set(self.shown[image]))
             for problem in problems:
                 self.report('R11', full, 1, 'the picture %s (shown by %s)' % (problem, ', '.join(shown_by)))

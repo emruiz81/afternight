@@ -12,8 +12,8 @@ gives each format's precision, compression and metadata in more depth.
 
 ## Files AfterNight opens
 
-Open a file with **File > Open**, ++ctrl+o++, the Dashboard's **Open file**, a recent file, or a drop of files on the
-Dashboard. The file's extension, in upper or lower case, decides how it is read. The **Open File** dialog shows only
+Open a file with **File > Open**, ++ctrl+o++, **Open file** on Home, a recent file, or a drop of files on Home. The
+file's extension, in upper or lower case, decides how it is read. The **Open File** dialog shows only
 these extensions: it has no filter for all files.
 
 | Format | Extensions | What opens | What is refused |

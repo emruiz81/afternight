@@ -46,7 +46,7 @@ are read from, what a complete page contains and how its media is handled.
 | `docs/user-guide/theme/` | The theme: `main.html`, `base.html`, `404.html`, a layout per page kind in `layouts/`, the shared parts in `partials/`, and under `assets/guide/` its CSS (`tokens.css` a copy of the website's), JavaScript, fonts and the vendored lunr. |
 | `docs/user-guide/docs/en/assets/images/` | Committed screenshots and example images. |
 | `docs/user-guide/docs/en/assets/javascripts/` | The vendored MathJax runtime with its fonts and configuration, and the Mermaid runtime with its initializer. |
-| `docs/user-guide/docs/en/assets/MEDIA_PROVENANCE.md` | The provenance of every committed image and retained diagram, and the offline runtime policy. |
+| `docs/user-guide/MEDIA_PROVENANCE.md` | The provenance of every committed image and retained diagram, and the offline runtime policy. |
 | `docs/user-guide/templates/` | The four page templates ([Page kinds and templates](#page-kinds-and-templates)). |
 | `docs/user-guide/site/` | The built site. Git ignores it, as it ignores the helpers' environment in `docs/user-guide/.venv/`. |
 
@@ -158,9 +158,6 @@ The guide is drawn by a theme of its own that wears the website's look: the temp
   workflow has two columns, its table of contents under the left navigation, so that its steps and their figure get
   the right rail's width; the home page and the catalog are drawn from data
   ([Pages drawn from data](#pages-drawn-from-data)).
-- **The stage stepper is on every page**, all eight stages, linked to their lanes of the catalog: it marks a process
-  page's stage, the stages a tutorial or workflow spans, and leads the catalog and the home page. Any time is one
-  of the eight, so that a page of a tool no stage owns shows where it stands too.
 - **The hooks** (`guide_hooks.py`) read `data/stages.yml` and `AFTERNIGHT_GUIDE_VERSION` (the footer's version, or
   "development build"), lift each page's H1, wrap tables and make code blocks and display equations reachable by the
   keyboard, collect the search index, and hand the layouts `guide` (the data every page shares) and `gp` (the page's).
@@ -195,7 +192,6 @@ readable as text. `guide_html.dress_sections` does this by the words of each `##
 | --- | --- | --- |
 | Process page, `## Steps` | An ordered list; each item a bold lead and a sentence or two | Numbered step cards |
 | Any page, `## When it goes wrong` or `## Troubleshooting` | A definition list: the term is the symptom, the definitions `**Cause.** ...` and `**Fix.** ...` | Troubleshooting cards |
-| Tutorial or workflow, `## What you need` | A task list (`- [ ] ...`) | A checklist the reader ticks, with its progress; nothing is stored |
 | Tutorial or workflow, `## Your camera` or `## Your data` | A list of two items, each a bold lead and its text | Branch cards, side by side |
 | Tutorial or workflow, `## Steps` | One `###` heading per step, after an optional `figure` block | Step cards beside the figure, which stays in view from 1100 px; a step the figure does not pin has a plain number |
 | Tutorial or workflow, `## The result` | Text | The result box |
@@ -302,7 +298,7 @@ that is not beside it). It loads neither MathJax nor Mermaid, which are checked 
     image: assets/images/interface/hero-screenshot.webp   # with alt and caption, or none of the three
     alt: What the picture shows.
     caption: Its caption.
-  notice: A sentence the reader must not miss.
+  notice: A sentence the reader must not miss.   # optional
   paths:                         # one to four cards
     - {tag: First session, title: Install and launch, text: What the card leads to., page: getting-started/installation.md}
   popular:
@@ -310,10 +306,15 @@ that is not beside it). It loads neither MathJax nor Mermaid, which are checked 
   ```
 
   A page is named by its path under the docs folder, as the nav names it, and its title and address come from the
-  nav; a page or picture the guide does not have fails the strict build. The title is the page's H1. The stages show
-  their first four processes; the sections and their page counts come from the nav; and "First stack" lists the
+  nav; a page or picture the guide does not have fails the strict build. The title is the page's H1. The
+  sections and their page counts come from the nav; and "First stack" lists the
   `###` steps of the first tutorial in the nav that states `stages`, and is left out while that tutorial has none.
 - **The search** holds the summary of a page drawn from data, not a body the page does not show.
+- **A release's version and files.** A page writes `<version>` where a release has its number: in the address of a file
+  of the release (`https://github.com/<owner>/<repository>/releases/download/v<version>/AfterNightSetup_<version>.exe`),
+  in the file's name, and in the sentence `Version <version>.`. A release's guide has the number in each; a
+  development build links the latest release instead, leaves the sentence out and keeps `<version>` in the names
+  (`guide_model.state_release`). A test holds the names on the Installation page to the ones the packagers write.
 - **Diagrams follow the theme.** `mermaid-init.js` gives Mermaid the theme's tokens as its colors and draws each
   diagram again, from the source it kept, when the toggle dispatches `an-themechange`.
 - **Code is dark in both themes**, like the application's console, so the highlighter has one set of colors.
@@ -597,7 +598,7 @@ A page's `kind` ([Page metadata](#page-metadata)) picks its layout, its template
 | `process` | `docs/user-guide/templates/PROCESS_PAGE_TEMPLATE.md` | One process of the Process menu, under `processes/<group>/`. |
 | `interface` | `docs/user-guide/templates/INTERFACE_PAGE_TEMPLATE.md` | A window, a panel or a part of the application that is not a process, under `interface/` and `extensions/`. |
 | `tutorial`, `workflow` | `docs/user-guide/templates/TUTORIAL_PAGE_TEMPLATE.md` | A task done from start to finish: a tutorial under `getting-started/`, a workflow, which takes a kind of data through the pipeline, under `workflows/`. |
-| `reference` | `docs/user-guide/templates/REFERENCE_PAGE_TEMPLATE.md` | What a reader looks up: the pages under `reference/`, Supported Formats, the media provenance, and the reference page a process page splits off. |
+| `reference` | `docs/user-guide/templates/REFERENCE_PAGE_TEMPLATE.md` | What a reader looks up: the pages under `reference/`, Installation, Supported Formats, and the reference page a process page splits off. |
 | `home`, `catalog` | None | Drawn from their front matter ([Pages drawn from data](#pages-drawn-from-data)); they have no body. |
 
 A template is the page to start from: its front matter with every key, its sections in order, a placeholder where
@@ -672,7 +673,7 @@ controls, where the list does not say it all, are in `controls` blocks. Then wha
 
 ### A tutorial or a workflow
 
-The opening says what the reader starts with and ends with. `What you need` is a checklist. `Your camera` or
+The opening says what the reader starts with and ends with. `What you need` is a list. `Your camera` or
 `Your data` holds the one choice that changes the steps, as two cases. Each step is a `###` heading that is an
 instruction, with what to do, a checkpoint - `!!! see "You should see"` - wherever the page can name one, and at
 most one `??? wrong "If it goes wrong: <symptom>"`. `The result` says what the reader has now, and `Next` where to
@@ -760,7 +761,7 @@ written, links, credits and length.
 - **A process that works on a stretched image** is captured on the linear master after the stretch its worked
   example names, which the capture script applies first (`-Prepare`): the guide's data stays one file, and a
   reader can reproduce the picture from the page.
-- **Provenance.** `docs/user-guide/docs/en/assets/MEDIA_PROVENANCE.md` has a row for every committed picture, by
+- **Provenance.** `docs/user-guide/MEDIA_PROVENANCE.md` has a row for every committed picture, by
   its path under the docs folder: its creator or source, its licence or permission, its date, its SHA-256, how to
   update it and the data it shows. A captured window's row is the one the optimizing script prints - the picture,
   what it shows, the data in it, the day and the application commit it was captured from, and its SHA-256 - under

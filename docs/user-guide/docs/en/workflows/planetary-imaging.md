@@ -18,9 +18,9 @@ start at step 6.
 
 ## What you need
 
-- [ ] The video, as the capture program wrote it
-- [ ] An empty folder for the frames as image files, and another for the aligned frames
-- [ ] Room on disk: the whole Jupiter video takes about 3 GB as image files, and 12 GB once aligned
+- The video, as the capture program wrote it
+- An empty folder for the frames as image files, and another for the aligned frames
+- Room on disk: the whole Jupiter video takes about 3 GB as image files, and 12 GB once aligned
 
 ## Your data
 

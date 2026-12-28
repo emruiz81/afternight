@@ -10,8 +10,8 @@ A workflow shares the tutorial's layout; its steps have no figure, so they run t
 
 ## What you need
 
-- [ ] A stacked master
-- [ ] A solver and a catalog
+- A stacked master
+- A solver and a catalog
 
 ## Your data
 

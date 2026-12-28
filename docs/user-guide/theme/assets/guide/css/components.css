@@ -1,5 +1,5 @@
 /* The guide's components: what the hooks and the layouts draw beyond plain Markdown. Callouts with their icons, the
-   step cards of a process page, a tutorial's checklist, branch cards, steps beside their figure, result box and next
+   step cards of a process page, a tutorial's branch cards, steps beside their figure, result box and next
    cards, figures with pins and before-and-after pairs, control rows with their widgets, troubleshooting
    cards, a process page's position and "At a glance", the catalog's lanes and the home page.
 
@@ -137,47 +137,6 @@
 .prose ol.tsteps > li > :last-child { margin-bottom: 0; }
 
 /* --- A tutorial's other parts ---------------------------------------------------------------------------------- */
-
-/* What you need: a checklist, ticked as the reader gathers things (checklist.js), with its progress under it. */
-.prose ul.need { list-style: none; max-width: none; margin: 0 0 10px; padding: 0; display: grid; gap: 6px; }
-/* The box sits beside the item's text rather than as a column of a flex row: every link and text run of an item would
-   be a column of its own, and an item with three links did not wrap at a phone's width. */
-.prose ul.need > li {
-    position: relative;
-    margin: 0;
-    padding: 12px 14px 12px 44px;
-    border: 1px solid var(--border);
-    border-radius: var(--radius);
-    background: var(--card);
-    font-size: 14.5px;
-}
-.prose ul.need.live > li { cursor: pointer; }
-.prose ul.need > li.done { border-color: color-mix(in srgb, var(--ok) 50%, transparent); color: var(--text); }
-.prose ul.need .task-list-control { position: absolute; left: 14px; top: 14px; width: 18px; height: 18px; }
-.prose ul.need .task-list-control input { inset: 0; width: 100%; height: 100%; margin: 0; }
-.prose ul.need .task-list-control .task-list-indicator::before {
-    content: "";
-    display: block;
-    width: 18px;
-    height: 18px;
-    margin: 0;
-    border: 1px solid var(--border-strong);
-    border-radius: 5px;
-    background: var(--bg);
-}
-.prose ul.need .task-list-control input:checked + .task-list-indicator::before { content: ""; border-color: var(--ok); background: var(--ok); }
-.prose ul.need .task-list-control input:checked + .task-list-indicator::after {
-    content: "";
-    position: absolute;
-    inset: 2px;
-    background: var(--bg);
-    -webkit-mask: var(--i-check) center / contain no-repeat;
-    mask: var(--i-check) center / contain no-repeat;
-}
-.prose .task-list-control input:focus-visible + .task-list-indicator { outline: 2px solid var(--focus); outline-offset: 2px; border-radius: 5px; }
-.prose .prog { display: flex; align-items: center; gap: 12px; max-width: none; margin: 0 0 16px; font: 600 12px var(--font-mono); color: var(--text-3); }
-.prose .prog .bar { flex: 1; height: 4px; border-radius: 2px; background: var(--border-strong); overflow: hidden; }
-.prose .prog .bar b { display: block; height: 100%; width: 0; border-radius: 2px; background: var(--ok); transition: width .2s; }
 
 /* Your camera, your data: the two ways through, side by side. */
 .prose ul.branches { list-style: none; max-width: none; margin: 0 0 20px; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
@@ -541,6 +500,11 @@
 .btn-primary { border-color: transparent; background: var(--accent); color: var(--on-accent); }
 .btn-primary:hover { background: var(--accent-hover); color: var(--on-accent); }
 .btn-primary::after { content: ""; width: 16px; height: 16px; background: currentColor; -webkit-mask: var(--i-arrow) center / contain no-repeat; mask: var(--i-arrow) center / contain no-repeat; }
+/* The download buttons: a paragraph of links, each a bold lead over what the file is for. */
+.prose .downloads { display: flex; flex-wrap: wrap; gap: 12px; max-width: none; margin: 0 0 16px; }
+.prose .downloads .btn { flex: 1 1 260px; flex-direction: column; align-items: flex-start; gap: 2px; padding: 14px 18px; font-size: 14px; font-weight: 400; text-decoration: none; }
+.prose .downloads .btn strong { color: inherit; font-size: 17px; }
+.prose .downloads .btn::after { display: none; }
 .hero .notice {
     display: grid;
     grid-template-columns: 18px minmax(0, 1fr);
@@ -596,8 +560,6 @@ a.card:hover { border-color: var(--border-strong); transform: translateY(-2px); 
 .links a::after { content: ""; flex: none; width: 14px; height: 14px; background: var(--text-3); -webkit-mask: var(--i-chevron) center / contain no-repeat; mask: var(--i-chevron) center / contain no-repeat; }
 .links a:hover { border-color: var(--border); background: var(--card); color: var(--text); }
 .home .version-note { margin: 24px 0 0; font-size: 13.5px; color: var(--text-3); }
-.home .stepper { border-top: 1px solid var(--border); }
-.stepper-big .stp > li > .more { display: inline-block; margin-top: 8px; font: 600 12px var(--font-mono); color: var(--s); }
 
 /* --- Code: the highlighter's colors on the code block's dark ground, the same in both themes -------------------- */
 

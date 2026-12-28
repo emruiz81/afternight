@@ -129,7 +129,7 @@ button { font: inherit; color: inherit; }
     color: var(--text-2);
     overflow-wrap: anywhere;
 }
-.chip b { color: var(--text); font-weight: 600; }
+.chip b { flex: none; color: var(--text); font-weight: 600; white-space: nowrap; }
 .chip.mono { font-family: var(--font-mono); font-size: 12px; }
 .chip.stage { border-color: color-mix(in srgb, var(--s) 45%, transparent); color: var(--s); }
 .chip.stage i {

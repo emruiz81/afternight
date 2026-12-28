@@ -1,14 +1,9 @@
----
-kind: reference
-summary: >-
-  Where every image, diagram and script of the guide comes from, under which licence, and how to update it.
----
 # Media Provenance
 
 Where every file of the guide that is not a page comes from, under which licence, and how to update it. The pictures
 of the application's windows are listed under [Captured windows](#captured-windows), by the group of their pages.
 Every other file - the logo, the fonts, the scripts the pages load and the inline diagrams - is listed first, by its
-path, with its source, its licence, the day it was added, its SHA-256 and how to update it.
+path under `docs/en/`, with its source, its licence, the day it was added, its SHA-256 and how to update it.
 
 A file is listed here in the change that adds it. No third-party astrophotography image, capture of another
 application or downloaded media is added unless its licence allows it to be distributed in the repository and the

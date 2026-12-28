@@ -1187,7 +1187,7 @@ how to read a report, in the report's own words: the names of its parts and bloc
 pills and of the history row's two actions, and the messages those actions show. A change to any of those words, a
 new block, a new state or a new refusal changes that page in the same pull request, and a change to what the report
 looks like retakes the page's three pictures, which are renders of a report the application wrote
-(`docs/user-guide/docs/en/assets/MEDIA_PROVENANCE.md` has their rows).
+(`docs/user-guide/MEDIA_PROVENANCE.md` has their rows).
 
 ## The suites, and the runs they build
 

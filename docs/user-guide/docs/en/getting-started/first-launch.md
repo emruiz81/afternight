@@ -14,11 +14,11 @@ AfterNight starts on. Opening a file only reads it: your file stays as it is.
 
 ## What you need
 
-- [ ] AfterNight installed, as [Installation](installation.md) describes
-- [ ] One image file AfterNight opens, such as a [FITS](../reference/glossary.md#fits),
+- AfterNight installed, as [Installation](installation.md) describes
+- One image file AfterNight opens, such as a [FITS](../reference/glossary.md#fits),
   [XISF](../reference/glossary.md#xisf), TIFF, PNG or JPEG file, or a camera's [RAW](../reference/glossary.md#raw)
   file
-- [ ] A small file for this first time, on a disk of this computer rather than a network or cloud folder
+- A small file for this first time, on a disk of this computer rather than a network or cloud folder
 
 [Supported Formats](supported-formats.md) lists every kind of file AfterNight opens.
 

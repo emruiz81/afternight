@@ -638,7 +638,7 @@ mkdocs build -f docs/user-guide/mkdocs.yml --strict
 - Add new pages to the `nav:` section in `docs/user-guide/mkdocs.yml`, each opening with front matter ("Page metadata" in `docs/dev/USER_GUIDE_AUTHORING.md`)
 - Place images in `docs/user-guide/docs/en/assets/images/`
 - Follow the page templates under `docs/user-guide/templates/`, the style guide in `docs/dev/USER_GUIDE_STYLE.md` and the authoring rules in `docs/dev/USER_GUIDE_AUTHORING.md`
-- Commit real images only with matching entries in `docs/user-guide/docs/en/assets/MEDIA_PROVENANCE.md`
+- Commit real images only with matching entries in `docs/user-guide/MEDIA_PROVENANCE.md`
 
 ### CI
 - A workflow that calls one reusable workflow more than once must key their concurrency groups apart. A reusable workflow inherits its caller's context, so two calls in one run see the same `github.workflow` and the same ref; with `cancel-in-progress` they share a group and the second cancels the first, taking the job that waited on it. The run then reports `cancelled` rather than `failure`, with no failing step anywhere, so the missing half reads as somebody pressing stop. `cache-linux.yml` and `cache-windows.yml` take a `variant` input for this; pass whatever distinguishes the calls. When a workflow runs several modes of one job, check that every mode reported rather than that nothing failed

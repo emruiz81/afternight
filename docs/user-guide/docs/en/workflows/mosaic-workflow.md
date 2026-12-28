@@ -22,13 +22,13 @@ panels' frames, and longer when panels are sent to a plate solver, above all an 
 
 ## What you need
 
-- [ ] The lights of every panel, as the camera wrote them, with the flats of each night and filter, and the darks and
+- The lights of every panel, as the camera wrote them, with the flats of each night and filter, and the darks and
   [bias frames](../reference/glossary.md#bias-frame) you have
-- [ ] Panels that overlap their neighbors, so that each panel shares stars with another
-- [ ] Panels taken with one camera and one binning, so that every light has the same size
-- [ ] A plate solver set up on the **Plate Solving** page of [Settings](../interface/settings-dialog.md), for a panel
+- Panels that overlap their neighbors, so that each panel shares stars with another
+- Panels taken with one camera and one binning, so that every light has the same size
+- A plate solver set up on the **Plate Solving** page of [Settings](../interface/settings-dialog.md), for a panel
   whose stars match no other panel's
-- [ ] A new, empty output folder on a disk with far more room than for one field: each registered light is written
+- A new, empty output folder on a disk with far more room than for one field: each registered light is written
   at the size of the whole canvas
 
 Panels of a similar depth, in the same number and length of exposures, stack to an even noise across the field.

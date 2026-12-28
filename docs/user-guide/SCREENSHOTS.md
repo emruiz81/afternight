@@ -249,7 +249,7 @@ attributes the window's own; a picture states no density at 100 %, and none abov
 pixels. It prints the file it wrote, its density and the size a page shows it at, and the picture's row for the media
 provenance page. `-Optimize` runs it for every picture of the recipes it runs, at the scale each was taken at.
 
-Paste the row into `docs/en/assets/MEDIA_PROVENANCE.md`, under the heading of the pages' group in "Captured
+Paste the row into `MEDIA_PROVENANCE.md`, beside this file, under the heading of the pages' group in "Captured
 windows", in the same change as the picture. A batch of pages writes its rows under its own heading, so two batches
 never edit the same lines.
 

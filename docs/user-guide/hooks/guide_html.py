@@ -33,7 +33,6 @@ _CONTROL = re.compile(r'<div class="ctl" id="(?P<id>[^"]+)"><div class="lab"><b>
 # The sections the passes dress, by the words of their `<h2>`, lower-cased.
 STEPS = 'steps'
 TROUBLE = ('when it goes wrong', 'troubleshooting')
-NEED = 'what you need'
 BRANCHES = ('your camera', 'your data')
 RESULT = 'the result'
 NEXT = 'next'
@@ -147,10 +146,9 @@ def dress_sections(content, kind):
     """The sections of a page that the theme draws as components, found by their `<h2>`:
 
     - on a process page, the first ordered list under "Steps" becomes the step cards (`ol.steps`);
-    - on a tutorial or workflow, the first list under "What you need" becomes the checklist (`ul.need`), the first
-      under "Your camera" or "Your data" the branch cards (`ul.branches`), the `<h3>` steps under "Steps" the step
-      list beside its figure, the body of "The result" the result box (`div.result`), and the first list under
-      "Next" the next cards (`ul.nextg`);
+    - on a tutorial or workflow, the first list under "Your camera" or "Your data" becomes the branch cards
+      (`ul.branches`), the `<h3>` steps under "Steps" the step list beside its figure, the body of "The result" the
+      result box (`div.result`), and the first list under "Next" the next cards (`ul.nextg`);
     - on every page, the definition lists under "When it goes wrong" or "Troubleshooting" become the troubleshooting
       cards (`dl.tsc`)."""
     spanning = kind in ('tutorial', 'workflow')
@@ -162,8 +160,6 @@ def dress_sections(content, kind):
             return _class_first(body, 'ol', 'steps')
         if not spanning:
             return None
-        if title == NEED:
-            return _class_first(body, 'ul', 'need')
         if title in BRANCHES:
             return _class_first(body, 'ul', 'branches')
         if title == STEPS:

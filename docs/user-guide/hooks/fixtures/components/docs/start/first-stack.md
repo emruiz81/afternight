@@ -12,9 +12,9 @@ result and the next cards.
 
 ## What you need
 
-- [ ] The light frames of one target
-- [ ] Matching dark frames, if you have them
-- [ ] An empty folder for the output
+- The light frames of one target
+- Matching dark frames, if you have them
+- An empty folder for the output
 
 ## Your camera
 

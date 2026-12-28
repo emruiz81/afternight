@@ -17,10 +17,10 @@ under a minute on a computer with 32 threads.
 
 ## What you need
 
-- [ ] The lights of each filter, as the camera wrote them, with the [flat frames](../reference/glossary.md#flat-frame)
+- The lights of each filter, as the camera wrote them, with the [flat frames](../reference/glossary.md#flat-frame)
   of each filter
-- [ ] The filter's name in the header of each light and each flat, as capture programs write it
-- [ ] A new, empty folder for the results, on a disk with room for several times the size of your lights
+- The filter's name in the header of each light and each flat, as capture programs write it
+- A new, empty folder for the results, on a disk with room for several times the size of your lights
 
 The guide's data comes from a QHY533M camera: 25 lights through Ha, 20 through OIII and 19 through SII, each of 300 s
 and 3008 × 3004 pixels, in a folder `LIGHT`, and 50 flats for each filter in a folder `FLAT`. It has no darks and no

@@ -1,10 +1,8 @@
 {#- The home page, drawn from its front matter and the nav: the hero (the page's H1 with its accent words, the lede,
-    up to three actions, the notice and the picture), the stages with their first processes, the path cards, the
-    steps of the first tutorial that walks through stages (left out while it has none), the guide's sections with
-    their page counts, and the popular pages. The page's own body is not drawn. The left navigation exists only as
-    the drawer the menu button opens. -#}
+    up to three actions, the notice and the picture), the path cards, the steps of the first tutorial that walks
+    through stages (left out while it has none), the guide's sections with their page counts, and the popular pages.
+    The page's own body is not drawn. The left navigation exists only as the drawer the menu button opens. -#}
 {% extends "base.html" %}
-{% block stepper %}{% endblock %}
 {% block layout %}
 {%- set home = gp.home %}
 <div class="drawer-host">
@@ -39,8 +37,6 @@
       {%- endif %}
     </div>
   </section>
-
-  {% include "partials/stepper.html" %}
 
   {%- if home and home.paths %}
   <section class="block" aria-labelledby="home-paths">
