@@ -60,9 +60,9 @@ older page, which that guide has not reached: of these rules it is held to R9, t
       the second column is a control, a choice or a tab of the window, unless it is a menu path or a link; "Default
       **0.9**", "On by default" and "Off by default" are the control's. Under a `###` heading that is the title of a tab
       or a group, a label is that tab's. The names of the Settings page are texts of the sources of the Settings window.
-      On an older page the names, kinds, defaults, numbers and choices of the `controls` blocks are the window's, and
-      the `controls` blocks of the older interface pages are held in the same way to the main window's own parts - the
-      rail, the top bar, the floating toolbar, the readout and the rest - which data/ui/shell/ records.
+      On an older page the names, kinds, defaults, numbers and choices of the `controls` blocks are the window's.
+      Over the whole guide, every control of the main window's own parts - the rail, the top bar, the floating toolbar,
+      the readout and the rest, which data/ui/shell/ records - is named by an interface page, in bold or as a heading.
 
   R15 Help pages. Help (F1) in a process window opens that process's page, which the application reads from the
       help table of ProcessRegistryBuiltins.cpp: a row per action, and one page for the non-interactive operations
@@ -717,6 +717,7 @@ class _Writing:
             self.check_pictures()
             self.check_process_keys()
             self.check_settings()
+            self.note_shell_names()
 
     # --- Reading the page ---
 
@@ -931,6 +932,12 @@ class _Writing:
                             (window.name, _KIND_WORDS[control.kind], control.label, _whereabouts(window, control)))
         self._report_unused(ignores, 'the page\'s windows do not have it, or the page names it')
 
+    def note_shell_names(self):
+        """Keeps what an interface page names, for the rule that holds the whole guide to the main window's parts."""
+        if self.kind == 'interface':
+            named = [name for _, text in self.lines for name in BOLD.findall(self.model.without_links(text))]
+            self.check.shell_named.update(map(_spoken_name, named + [heading.title for heading in self.headings]))
+
     def _check_row(self, number, text, controls, names, labels, others):
         """The names and the default a row's text states, against the controls the row is of."""
         for name in BOLD.findall(STATED_DEFAULT.sub('', self.model.without_links(text))):
@@ -975,9 +982,6 @@ class _Writing:
         return windows_of(product, inventory, self.model.menu_paths(self.meta), self.check.all_menus().values())
 
     def check_controls(self):
-        if self.kind == 'interface':
-            self.check_shell_controls()
-            return
         if self.kind != 'process':
             return
         windows = self.windows()
@@ -1037,51 +1041,6 @@ class _Writing:
                                 (window.name, _KIND_WORDS[control.kind], control.label, _whereabouts(window, control)))
             self._check_order(window, matched[window.id])
         self._report_unused(ignores, 'the page\'s windows do not have it, or its blocks list it')
-
-    def check_shell_controls(self):
-        """An interface page's blocks against the parts of the shell they name: each control a block lists is in its
-        part as the block says it; which of a part's controls the page lists or excuses is kept, so that the whole
-        guide can be held to every part once every page is read."""
-        parts = list(self.check.shell.values())
-        if not parts:
-            return
-        described = []
-        matched = {part.id: {} for part in parts}
-        spoken_of = {part.id: set() for part in parts}
-        for name, line, source in self.fences:
-            if name != 'controls':
-                continue
-            block = self.model.read_controls(source)
-            if block is None or block['window'] is None:
-                continue  # the build reports a block it cannot read; one that names no part is of another window
-            target = _block_target(block['window'], parts)
-            if target is None:
-                continue  # a window the shell's record does not hold: a dialog, a page of the Settings
-            part, group = target
-            if part not in described:
-                described.append(part)
-            self.check.shell_described.setdefault(part.id, (self.path, line))
-            for entry in block['controls']:
-                if entry['name'] and entry['kind'] != 'readout':
-                    self._check_control(part, group, entry, line + entry['line'], matched[part.id],
-                                        spoken_of[part.id])
-        ignores = [dict(entry, used=False) for entry in self.meta.get('controls_ignore') or []
-                   if isinstance(entry, dict)]
-        for part in described:
-            listed = self.check.shell_listed.setdefault(part.id, set())
-            listed.update(matched[part.id])
-            listed.update(spoken_of[part.id])
-            for control in part.controls:
-                if control.index in matched[part.id]:
-                    continue
-                excuses = [entry for entry in ignores if entry.get('label') == control.label
-                           and entry.get('object', control.object) == control.object]
-                for entry in excuses:
-                    entry['used'] = True
-                if excuses:
-                    listed.add(control.index)
-            self._check_order(part, matched[part.id])
-        self._report_unused(ignores, 'the parts of the shell the page describes do not have it, or its blocks list it')
 
     def _check_control(self, window, group, entry, line, matched, spoken_of):
         name = entry['name']
@@ -1169,6 +1128,11 @@ _KIND_WORDS = {
 def _plain_label(label):
     """A control's label as a page writes it: a label before a box ends with a colon, and its name does not."""
     return label[:-1] if label.endswith(':') else label
+
+
+def _spoken_name(name):
+    """A name as a sentence or a heading writes it: `**Continue:**` names the button Continue."""
+    return name.strip(' .,:').casefold()
 
 
 def _names(cell, known):
@@ -1275,8 +1239,7 @@ class _GuideCheck:
         self.shell_menus = model.load_shell_menus(guide)
         self.product = None            # the application's menus, once read
         self.held_windows = set()      # the ids of the windows whose inventory a page was held to
-        self.shell_described = {}      # part id -> (path, line) of the first block of an interface page that names it
-        self.shell_listed = {}         # part id -> the places of its controls some interface page lists or excuses
+        self.shell_named = set()       # what the interface pages name in bold or as a heading, as _spoken_name gives it
         self._menus = None
         self.nav = model.nav_entries(self.config)
         self.exact = _ExactCase(self.docs)
@@ -1612,21 +1575,13 @@ class _GuideCheck:
                     self.report('R5', full, 1, 'no page, README.md, logo or favicon shows this image', 'warning')
 
     def check_shell_coverage(self):
-        """R14 over the whole guide: every part of the shell is named by an interface page's block, and every
-        control of it listed or excused by one."""
+        """R14 over the whole guide: every control of the main window's own parts is named by an interface page."""
         for part in self.shell.values():
-            if part.id not in self.shell_described:
-                self.report('R14', part.path, 1, 'the shell\'s "%s" is described by no interface page; a `controls` '
-                            'block of the page that describes it names it with `window: %s`' % (part.name, part.name))
-                continue
-            path, line = self.shell_described[part.id]
-            listed = self.shell_listed.get(part.id, set())
             for control in part.controls:
-                if control.index in listed or control.shared:
-                    continue
-                self.report('R14', path, line, 'the shell\'s "%s" has the %s "%s"%s, which no `controls` block of an '
-                            'interface page lists; document it, or name it in `controls_ignore` with the reason' %
-                            (part.name, _KIND_WORDS[control.kind], control.label, _whereabouts(part, control)))
+                if not control.shared and _spoken_name(control.label) not in self.shell_named:
+                    self.report('R14', part.path, 1, 'the main window\'s "%s" has the %s "%s"%s, which no interface page '
+                                'names; name it in bold on the page that describes this part' %
+                                (part.name, _KIND_WORDS[control.kind], control.label, _whereabouts(part, control)))
 
     def run(self, selected=None):
         """R2-R15 over every page, or R2-R14 over the pages selected; returns what the summary reports."""
@@ -1671,8 +1626,8 @@ def _guide_summary(check, pages, coverage):
         lines.append('controls: %d of the %d windows of the inventory described' %
                      (len(check.held_windows), len(check.inventory)))
     if check.shell:
-        lines.append('shell: %d of the %d parts of the shell described' %
-                     (len(check.shell_described), len(check.shell)))
+        lines.append('main window: %d parts, %d controls' %
+                     (len(check.shell), sum(len(part.controls) for part in check.shell.values())))
     if coverage:
         registered, unregistered, covered = coverage
         lines.append('menus: %d of %d registered actions and other Process menu actions on a page\'s `menu`' %

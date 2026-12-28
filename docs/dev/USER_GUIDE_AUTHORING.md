@@ -539,9 +539,9 @@ the writer adds what each one does.
 The main window has controls that belong to no process: the rail's places, the top bar's buttons, the layout icons,
 the floating toolbar of an image view, the history strip, the readout's cards, the status line and the chrome of a
 task's page. `docs/user-guide/data/ui/shell/` records them, a file a part (`shell.rail.json`), in the same form as a
-process window's record: each part's `window` is the title an interface page's block names it by - `Rail`, `Top bar`,
-`Layout icons`, `Floating toolbar`, `History strip`, `Readout`, `Status line`, `Task page` - and its controls are in the
-order a person meets them, each under the name assistive technology gives it.
+process window's record: each part's `window` is its title - `Rail`, `Top bar`, `Layout icons`, `Floating toolbar`,
+`History strip`, `Readout`, `Status line`, `Task page` - and its controls are in the order a person meets them, each
+under the name assistive technology gives it.
 
 - **A test of the application writes the files, and fails when a part no longer matches its file.**
   `ShellUiInventory.MatchesTheRecord` in `Test_ShellObservatory` starts the window, opens an image and a task as a
@@ -556,17 +556,16 @@ order a person meets them, each under the name assistive technology gives it.
 - **What it leaves out** follows what a person opened, not the part: the steps of the history strip, a task's item in
   the rail, a slot of the floating toolbar that the view shown has not filled. What only follows the image - the
   channel a view shows, the images the status line lists - is recorded as varying.
-- **Rule R14 holds the older interface pages to it.** A `controls` block of an interface page whose `window` is a part's
-  title, or the title of a group in one (a readout card, "Task header"), is held to that part as a process page's block
-  is to its window. Every part is named by one interface page's block, and every control of it is listed there, or in
-  another interface page's block of it, or named in the page's `controls_ignore` with the reason.
+- **Rule R14 holds the interface pages to it.** Every control of a part is named by an interface page, in bold or as a
+  heading, by the text the record gives. Which page names it is the writer's choice: the page about that part of the
+  window, so that a person who sees the button finds the words that explain it.
 - **The menu bar is recorded beside the parts**, in `shell.menu-bar.json`, which the same case writes and holds: every
   menu from the bar down, one a line, its path as a page's `menu` names it (`View > Density`) and its entries - its
   actions and its submenus - by their texts as the menu shows them, mnemonics and shortcuts left out. It is the menu
   tree and what the window adds to it as it is built: its own actions in the View, Window, File and Process menus,
   which `MenuTree.cpp` does not hold. A menu whose entries follow what a person did - Open Recent, Favorite Processes,
   Recent Processes - is recorded as varying, with no entries, and what an installed extension adds is left out. It is
-  no part, and no `controls` block names it: rule R4 accepts a page's `menu` path when the menu tree or this record has
+  no part, and rule R14 does not read it: rule R4 accepts a page's `menu` path when the menu tree or this record has
   it ([Page metadata](#page-metadata)), so a page about an entry only the window adds states its path, and a change to
   the window's menus fails the case until the record is written again.
 

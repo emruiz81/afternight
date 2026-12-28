@@ -2,41 +2,6 @@
   "group": "Information windows",
   "captures": [
     {
-      "picture": "assets/images/interface/image-histogram.png",
-      "page": "interface/image-histogram.md",
-      "data": ["linear"],
-      "shows": "Histogram Analysis of the linear master after Histogram Transformation with Shadows and Midtones at 0.02, opened from the readout's Histogram card, at its defaults",
-      "options": ["-Prepare", "Process > Intensity Transformations > Histogram Transformation|shadowsValue=0.02;midtonesValue=0.02", "-Capture", "image-histogram=@Open the Histogram window...", "-Width", "1280"]
-    },
-    {
-      "picture": "assets/images/interface/image-statistics.png",
-      "page": "interface/image-statistics.md",
-      "data": ["linear"],
-      "shows": "Image Statistics of the linear master, opened from the readout's Statistics card, at its defaults",
-      "options": ["-Capture", "image-statistics=@Open Image Statistics...", "-Width", "1280"]
-    },
-    {
-      "picture": "assets/images/interface/image-summary.webp",
-      "page": "interface/image-summary.md",
-      "data": ["cfa"],
-      "shows": "The summary of a duplicate of a raw NGC 253 light frame, opened from the readout's Image card: a duplicate has never been a file, so the report names no folder",
-      "options": ["-OpenAnswer", "No", "-View", "Image > Actions > Duplicate", "-Capture", "image-summary=@Summary...", "-Width", "1280"]
-    },
-    {
-      "picture": "assets/images/interface/fits-header-viewer.webp",
-      "page": "interface/fits-header-viewer.md",
-      "data": ["cfa"],
-      "shows": "The FITS header of a raw NGC 253 light frame, opened from the readout's Image card",
-      "options": ["-OpenAnswer", "No", "-Capture", "fits-header-viewer=@FITS Header...", "-Width", "1280"]
-    },
-    {
-      "picture": "assets/images/interface/fits-header-viewer-astrometry-info.webp",
-      "page": "interface/fits-header-viewer.md",
-      "data": ["linear"],
-      "shows": "Astrometry Info of the plate-solved linear master, opened by Info in the readout's Astrometry card",
-      "options": ["-Capture", "fits-header-viewer-astrometry-info=@Info", "-Width", "1280"]
-    },
-    {
       "picture": "assets/images/interface/annotate-image.webp",
       "page": "interface/annotate-image.md",
       "data": ["linear"],
@@ -51,25 +16,11 @@
       "options": ["-Display", "Autostretch", "-View", "@Annotations", "-MainWindow", "astrometry-overlays", "-Width", "1280"]
     },
     {
-      "picture": "assets/images/interface/astrometry-overlays-sip.webp",
-      "page": "interface/astrometry-overlays.md",
-      "data": ["linear"],
-      "shows": "The SIP distortion map of the linear master's plate solution over its view in Autostretch, the grid hidden",
-      "options": ["-Display", "Autostretch", "-View", "@SIP map;@Grid", "-MainWindow", "astrometry-overlays-sip", "-MainCrop", "view", "-Scale", "1"]
-    },
-    {
       "picture": "assets/images/interface/masks.webp",
       "page": "interface/masks.md",
       "data": ["linear"],
       "shows": "The stretched linear master with the mask Range Selection made of it linked and drawn in Overlay Red, and the Image > Mask menu open on Rendering Mode",
       "options": ["-Prepare", "Process > Intensity Transformations > Histogram Transformation|shadowsValue=0.02;midtonesValue=0.02||Process > Mask Generation > Range Selection|lowerLimitValue=0.45;smoothnessValue=4;OK||@RGB *||Image > Mask > Select Mask", "-MenuShot", "masks=Image > Mask > Rendering Mode > Overlay Red", "-Width", "1280"]
-    },
-    {
-      "picture": "assets/images/interface/masks-selector.webp",
-      "page": "interface/masks.md",
-      "data": ["linear"],
-      "shows": "Mask Selector on the stretched linear master, with the mask Range Selection made of it chosen in New Mask",
-      "options": ["-Prepare", "Process > Intensity Transformations > Histogram Transformation|shadowsValue=0.02;midtonesValue=0.02||Process > Mask Generation > Range Selection|lowerLimitValue=0.45;smoothnessValue=4;OK||@RGB *", "-Capture", "masks-selector=Image > Mask > Select Mask", "-Width", "1280"]
     },
     {
       "picture": "assets/images/interface/saving-and-exporting.webp",

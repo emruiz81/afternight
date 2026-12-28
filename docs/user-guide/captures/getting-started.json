@@ -2,13 +2,6 @@
   "group": "Getting Started",
   "captures": [
     {
-      "picture": "assets/images/getting-started/first-launch.webp",
-      "page": "getting-started/first-launch.md",
-      "data": [],
-      "shows": "The main window on Home at the first start of a new profile, with its welcome",
-      "options": ["-MainWindow", "first-launch", "-Width", "1280"]
-    },
-    {
       "picture": "assets/images/getting-started/first-launch-image.webp",
       "page": "getting-started/first-launch.md",
       "data": ["linear"],

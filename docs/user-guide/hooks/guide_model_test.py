@@ -247,16 +247,14 @@ class NavTests(TempDir):
         ])
 
     def test_the_guide_navigates_each_of_its_pages_once_in_a_group(self):
-        # The number of pages is not held: a page that outgrows its budget splits off a reference page.
         config = model.load_config(str(GUIDE_DIR))
         entries = model.nav_entries(config)
         # A process of two menus is in two groups.
         placed = [(entry.groups, entry.path) for entry in entries]
         self.assertEqual(len(set(placed)), len(placed))
         paths = {entry.path for entry in entries}
-        self.assertGreaterEqual(len(paths), 113)
         docs = pathlib.Path(model.docs_dir(str(GUIDE_DIR), config))
-        self.assertEqual([path for path in sorted(paths) if not (docs / path).is_file()], [])
+        self.assertEqual(sorted(paths), sorted(page.relative_to(docs).as_posix() for page in docs.rglob('*.md')))
 
 
 class BodyTests(unittest.TestCase):

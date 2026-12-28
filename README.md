@@ -126,10 +126,9 @@ Each release publishes its Windows installers and a Linux AppImage on the
 [Releases page](https://github.com/emruiz81/afternight/releases). To build it from source instead, read
 [BUILD.md](BUILD.md).
 
-The user guide's [installation page](https://docs.afternightastro.org/getting-started/installation.html) and
-[system requirements](https://docs.afternightastro.org/reference/system-requirements.html) say what a machine
-needs, and its [quick start](https://docs.afternightastro.org/getting-started/quick-start.html) takes a first
-set of frames to a master.
+The user guide's [installation page](https://docs.afternightastro.org/getting-started/installation.html) says what a
+machine needs, and [Stack your first image](https://docs.afternightastro.org/getting-started/quick-start.html) takes a
+first set of frames to a master.
 
 ## Documentation
 

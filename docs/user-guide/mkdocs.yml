@@ -107,38 +107,23 @@ nav:
   - Home: index.md
   - Get started:
       - Install: getting-started/installation.md
-      - First Launch: getting-started/first-launch.md
-      - Quick Start: getting-started/quick-start.md
-      - Coming from 1.1: getting-started/coming-from-1-1.md
+      - First steps: getting-started/first-launch.md
+      - Stack your first image: getting-started/quick-start.md
+      - "What's new in 2.0": getting-started/coming-from-1-1.md
   - Use AfterNight:
-      - The Main Window: interface/overview.md
-      - Home: interface/home.md
-      - The Rail and Its Places: interface/rail-and-places.md
-      - Top Bar and Menus: interface/top-bar-and-menus.md
-      - Command Palette: interface/command-palette.md
-      - Image Viewer: interface/image-viewer.md
-      - Docking Images: interface/docking-panels.md
-      - Workspaces: interface/workspaces.md
-      - Projects: interface/projects.md
-      - Saving and Exporting: interface/saving-and-exporting.md
-      - Supported Formats: getting-started/supported-formats.md
-      - Tasks: interface/tasks.md
-      - Tasks Reference: interface/tasks-reference.md
-      - Image History: interface/image-history.md
+      - The main window: interface/overview.md
+      - View an image: interface/image-viewer.md
+      - Open and save files: interface/saving-and-exporting.md
+      - Use a process: interface/tasks.md
+      - Undo and history: interface/image-history.md
       - Masks: interface/masks.md
-      - Sequences: interface/sequences.md
-      - Integration Hub: interface/integration-hub.md
-      - Readout: interface/readout.md
-      - Image Statistics: interface/image-statistics.md
-      - Histogram Analysis: interface/image-histogram.md
-      - Image and Sequence Summary: interface/image-summary.md
-      - FITS Header, EXIF and Astrometry: interface/fits-header-viewer.md
-      - Astrometry Overlays: interface/astrometry-overlays.md
+      - Image information: interface/readout.md
+      - Astrometry overlays: interface/astrometry-overlays.md
       - Annotate Image: interface/annotate-image.md
-      - Session Console: interface/log-viewer.md
-      - Appearance: interface/appearance.md
+      - Sequences: interface/sequences.md
+      - Arrange your images: interface/workspaces.md
+      - Projects: interface/projects.md
       - Settings: interface/settings-dialog.md
-      - Settings Reference: interface/settings-dialog-reference.md
   # The groups are the submenus of the application's Process menu, in its order and with the names it gives them, and
   # a group's pages are in the order of its entries. The Image menu's processes close the list.
   - Processes:
@@ -240,15 +225,7 @@ nav:
       - Mosaic: workflows/mosaic-workflow.md
   - Help:
       - Troubleshooting: reference/troubleshooting.md
-      - Keyboard Shortcuts: reference/keyboard-shortcuts.md
+      - Keyboard shortcuts: reference/keyboard-shortcuts.md
+      - Extensions: extensions/using-extensions.md
+      - Command line: reference/command-line.md
       - Glossary: reference/glossary.md
-      - System Requirements: reference/system-requirements.md
-      - File Formats: reference/file-formats.md
-      - Command Line: reference/command-line.md
-      - Extensions:
-          - Using Extensions: extensions/using-extensions.md
-          - Using Extensions Reference: extensions/using-extensions-reference.md
-          - Extensions in the Window: extensions/extension-tasks.md
-          - Extension Marketplace: extensions/extension-marketplace.md
-          - Extension Marketplace Reference: extensions/extension-marketplace-reference.md
-      - Processes Retired in 2.0: reference/retired-processes.md

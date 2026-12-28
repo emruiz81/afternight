@@ -5,9 +5,26 @@
 # does not fit says too much. There is no least: a small process has a small page.
 words: 250
 
-# The pages with another budget: 500 for a medium process, 1,200 for a large one, 2,000 for Image Integration.
+# The pages with another budget: 500 for a medium process, 1,200 for a large one, 2,000 for Image Integration, and what a
+# page of another kind needs.
 pages:
+  extensions/using-extensions.md: 700
+  getting-started/coming-from-1-1.md: 600
+  getting-started/first-launch.md: 350
+  getting-started/quick-start.md: 500
+  interface/annotate-image.md: 500
+  interface/astrometry-overlays.md: 400
+  interface/image-history.md: 400
+  interface/image-viewer.md: 500
+  interface/masks.md: 400
+  interface/overview.md: 600
+  interface/projects.md: 500
+  interface/readout.md: 600
+  interface/saving-and-exporting.md: 700
+  interface/sequences.md: 500
   interface/settings-dialog.md: 1500
+  interface/tasks.md: 700
+  interface/workspaces.md: 400
   processes/analysis/image-blend.md: 500
   processes/analysis/image-compare.md: 500
   processes/background-extraction/auto-gradient-removal.md: 500
@@ -39,6 +56,14 @@ pages:
   processes/stretching/gh-transformation.md: 500
   processes/stretching/statistical-stretch.md: 500
   processes/utility/non-interactive-processes.md: 500
+  reference/command-line.md: 300
+  reference/glossary.md: 1800
+  reference/keyboard-shortcuts.md: 600
+  reference/troubleshooting.md: 1200
+  workflows/broadband-imaging.md: 800
+  workflows/mosaic-workflow.md: 600
+  workflows/narrowband-imaging.md: 700
+  workflows/planetary-imaging.md: 600
 
 # What the inventory of a window has and no process page repeats, beside its preview's toolbar and its Reset, Close and
 # Apply or OK: interface/tasks.md describes them once.

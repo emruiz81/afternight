@@ -1,6 +1,8 @@
 # Package Author Guide
 
-This guide captures the repository-readiness rules extension authors should follow before a package is published to the official `afternight-extensions` repository.
+This guide captures the repository-readiness rules extension authors should follow before a package is published to the official `afternight-extensions` repository. What AfterNight then does with the package - how it installs it, what its
+environment and its session are, what a session is lent and may ask for - is in
+[How AfterNight runs an extension](../dev/EXTENSION_RUNTIME_BEHAVIOR.md).
 
 ## Package Layout
 

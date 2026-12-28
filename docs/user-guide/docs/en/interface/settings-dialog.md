@@ -1,7 +1,7 @@
 ---
 kind: interface
 menu: Edit > Settings...
-search: [preferences, options, gpu, temporary files, settings]
+search: [preferences, options, gpu, temporary files, settings, dark theme, light theme, font size, accent color, night mode, appearance, colors]
 ---
 # Settings
 
@@ -47,10 +47,19 @@ Defaults** those of every page.
 
 ## Interface
 
-[Appearance](appearance.md) describes the colors, the size of the text and Night.
+The colors change at once, so you can try them. **Cancel** brings the old ones back.
 
 | Setting | What it does |
 | --- | --- |
+| Color preset | Sets the three colors below together. |
+| Theme | Dark, light, or as your system. |
+| Contrast | How strongly the text stands out in the dark theme. |
+| Accent, Surface tint, Tint strength | The color of the buttons, and a light color over the window. |
+| Density | **Comfortable** makes the text and the buttons larger. |
+| Night | Turns everything red to protect your night vision, as ++ctrl+shift+n++ does. |
+| Start in Night | Without it, every start is in the normal colors. |
+| Enable UI animations | Small movements of the window. |
+| Always show the menu bar | Off, the menus show when you press ++alt++. |
 | Mouse Wheel Zoom Sensitivity | How far one step of the wheel zooms. |
 | Hold Ctrl key to zoom with mouse wheel | The wheel zooms only while you hold ++ctrl++. |
 | Use system file browser | Off, AfterNight shows its own open and save windows. |
