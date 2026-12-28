@@ -1,10 +1,10 @@
 ---
 kind: process
-stage: register
 menu: Image > Information > Plate Solve
 summary: >-
   Finds where an image points on the sky by matching its stars to a catalog, shows the solution and writes it into
   the image's header, with the internal solver or an external one.
+search: [plate solving, astrometry, find where the image points, wcs]
 data_in: either
 data_out: either
 destructive: true

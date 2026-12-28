@@ -1,10 +1,10 @@
 ---
 kind: process
-stage: finish
 menu: Process > Details > High Pass
 summary: >-
   Replaces the image with its detail layer: the image less a Gaussian blur of the radius you set, centered on middle
   gray, for a blend you make afterwards.
+search: [high pass filter, sharpen, detail layer]
 data_in: nonlinear
 data_out: nonlinear
 destructive: true

@@ -1,10 +1,10 @@
 ---
 kind: process
-stage: any
 menu: Process > Utilities > Image Blend
 summary: >-
   Combines the image with a second image of the same size in one of 27 blend modes, after an optional stretch of each
   and a filter of the second, at the opacity you set.
+search: [combine two images, layers, screen blend]
 data_in: either
 data_out: nonlinear
 destructive: true

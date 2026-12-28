@@ -1,10 +1,10 @@
 ---
 kind: process
-stage: color
 menu: Process > Color Calibration > Spectrophotometric Color Calibration
 summary: >-
   Balances the colors of a plate-solved linear RGB image against star colors computed from Gaia DR3 XP spectra through
   your camera's sensor and filter curves, and can make the background neutral.
+search: [spcc, gaia, spectrophotometric]
 data_in: linear
 data_out: linear
 destructive: true

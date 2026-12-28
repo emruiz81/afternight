@@ -1,10 +1,10 @@
 ---
 kind: process
-stage: color
 menu: Process > Color Calibration > Photometric Color Calibration
 summary: >-
   Balances the red and blue of a plate-solved linear RGB image against its green by comparing its stars with their
   Gaia DR3 colors, and can make the background neutral.
+search: [pcc, photometric]
 data_in: linear
 data_out: linear
 destructive: true

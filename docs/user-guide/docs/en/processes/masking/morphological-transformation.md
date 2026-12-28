@@ -1,10 +1,10 @@
 ---
 kind: process
-stage: any
 menu: Process > Morphology > Morphological Transformation
 summary: >-
   Grows, shrinks, opens or closes the bright and dark structures of an image or a mask by replacing each sample with
   the minimum, the maximum or another rank of the samples a structuring element covers.
+search: [erode, dilate, shrink stars, grow a mask]
 data_in: either
 data_out: either
 destructive: true

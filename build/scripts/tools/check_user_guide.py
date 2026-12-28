@@ -10,9 +10,11 @@ what each page states about itself in its front matter against the guide's data 
 
 Rules, each reported with its id:
 
-  R2  Front matter. Every page opens with YAML front matter whose keys, types and values fit its `kind`, and whose
-      stage ids are those of data/stages.yml (the schema is docs/user-guide/hooks/guide_model.py's).
+  R2  Front matter. Every page opens with YAML front matter whose keys, types and values fit its `kind` (the schema is
+      docs/user-guide/hooks/guide_model.py's).
   R3  Every page under the docs folder is in the nav, every nav entry names a page, and each page has exactly one H1.
+      A process is in the nav where the application has it and under the name it has there: `Process > Geometry > Crop`
+      is Crop, in the group Geometry, and a process of the Image menu is in the group "Image menu".
   R4  Menu parity with the application, read from ProcessRegistryBuiltins.cpp (the registered actions, and the rows
       of ChannelActions.cpp's table of channel and conversion commands, which it registers a command for each of) and
       the shell core's actions (ActionIds.h, the ids; ActionCatalogue.cpp, the labels; MenuTree.cpp, the menus), and
@@ -21,11 +23,10 @@ Rules, each reported with its id:
       is built (View > Command Palette..., File > New Project..., Window > New Workspace): every `menu` path a page
       states is a menu or an action of either, and every registered action, and every other action of the Process
       menu, sits on a page's `menu`, as the path itself or under a submenu the page names.
-  R5  Every image a page shows exists, spelled with the file's own case: its Markdown and HTML images, the images of
-      its `figure` blocks and the picture its front matter names (the home page's `hero.image`). An image under
-      assets/images that no page, README.md or the site's logo and favicon uses is a warning. A picture a `figure`
-      block states `owed: true` for is not yet taken: it must not exist, it is counted in the summary and listed by
-      --owed, and --no-owed refuses it, for a build that must show every picture.
+  R5  Every image a page shows exists, spelled with the file's own case: its Markdown and HTML images and the images of
+      its `figure` blocks. An image under assets/images that no page, README.md or the site's logo and favicon uses is
+      a warning. A picture a `figure` block states `owed: true` for is not yet taken: it must not exist, it is counted
+      in the summary and listed by --owed, and --no-owed refuses it, for a build that must show every picture.
   R6  Credits. A process page that states `derived: true` has a `## Credits` section that says something: the work
       its result is computed with, its authors and its licence are credited on the page itself.
 
@@ -95,6 +96,9 @@ which docs/dev/USER_GUIDE_STYLE.md and docs/dev/USER_GUIDE_AUTHORING.md explain.
       root-relative, and they must name files from the site's root.
   R16 Token parity (--tokens, run where the website's sources are at hand). The theme's tokens.css is a verbatim copy
       of the website's, so the guide and the site wear one skin: the two files are equal once their line endings are.
+  R17 Search (--site, where Node.js is installed). The searches of data/searches.yml, run as the guide's search box
+      runs them - its script over the site's index - find their pages: one of them among the first three results of
+      every search, and first for at least as many of the searches as the file says.
 
 Usage, with the documentation toolchain's Python, which has PyYAML (docs/user-guide/.venv, made by the build helper):
     python build/scripts/tools/check_user_guide.py [--guide docs/user-guide] [--page <page> ...] [--owed] [--no-owed]
@@ -102,9 +106,8 @@ Usage, with the documentation toolchain's Python, which has PyYAML (docs/user-gu
 
 R2-R14 hold every page, or with --page only the pages named (relative to the docs folder or to the working
 directory); the guide-wide parts - nav entries, menu coverage, the help table (R15) and unused images - run only over
-every page. R1 runs
-when --site names a built site, R16 when --tokens names the website's file. Each finding prints as
-`path:line: Rnn message`, a warning as `path:line: Rnn warning: message`, then a count per rule and what was read.
+every page. R1 and R17 run when --site names a built site, R16 when --tokens names the website's file. Each finding
+prints as `path:line: Rnn message`, a warning as `path:line: Rnn warning: message`, then a count per rule and what was read.
 --page ends with the words R8 counted on each page it names against the page's budget, which R8 otherwise states
 only once a page is over it.
 Exits 1 on any error, 0 otherwise, and 2 when the guide's own data cannot be read.
@@ -116,9 +119,12 @@ from __future__ import annotations
 
 import argparse
 import html.parser
+import json
 import os
 import posixpath
 import re
+import shutil
+import subprocess
 import sys
 import urllib.parse
 from dataclasses import dataclass
@@ -149,6 +155,7 @@ RULES = {
     'R14': 'controls of the windows',
     'R15': 'help pages',
     'R16': 'token parity',
+    'R17': 'search',
 }
 THEME_TOKENS = 'theme/assets/guide/css/tokens.css'
 
@@ -220,6 +227,59 @@ BLOCK_PROSE = {
     'controls': ('range', 'effect', 'enabled', 'tradeoff', 'scope', 'persistence', 'note'),
     'figure': ('alt', 'caption', 'label'),
 }
+
+
+# What Node.js runs for R17: the search box's own script over the index a site was built with. It reads the searches as
+# a JSON list and prints the addresses each finds, best first.
+SEARCH_RUNNER = '''
+global.window = {};
+require(process.argv[1]);
+const search = require(process.argv[2]);
+const pages = search.prepare(window.__guideSearchIndex.entries);
+const asked = JSON.parse(require("fs").readFileSync(0, "utf8"));
+process.stdout.write(JSON.stringify(asked.map((query) => search.rank(pages, query).map((entry) => entry.l))));
+'''
+# One of a search's pages is among this many results.
+SEARCH_RESULTS = 3
+
+
+def check_searches(searches, guide, site, display):
+    """R17: the searches of data/searches.yml against a built site. Returns its findings and a line for the summary."""
+    path = os.path.join(guide, 'data', 'searches.yml')
+    node = shutil.which('node')
+    if node is None:
+        return [], 'R17 not run: Node.js is not installed'
+    asked = list(searches.pages)
+    script = os.path.join(site, 'assets', 'guide', 'js', 'search.js')
+    index = os.path.join(site, 'search', 'search_index.js')
+    for needed in (script, index):
+        if not os.path.isfile(needed):
+            return [Finding(display(needed), 1, 'R17', 'the site does not have it, and its search box needs it')], \
+                'searches: none run'
+    done = subprocess.run([node, '-e', SEARCH_RUNNER, os.path.abspath(index), os.path.abspath(script)],
+                          input=json.dumps(asked), capture_output=True, text=True, encoding='utf-8', timeout=120,
+                          check=False)
+    if done.returncode:
+        return [Finding(display(script), 1, 'R17', 'the search cannot be run: %s' % done.stderr.strip())], \
+            'searches: none run'
+    lines = _read(path).split('\n')
+    findings = []
+    first = 0
+    for search, found in zip(asked, json.loads(done.stdout)):
+        wanted = [re.sub(r'\.md$', '.html', page) for page in searches.pages[search]]
+        place = next((number for number, page in enumerate(found, start=1) if page in wanted), None)
+        first += place == 1
+        if place is None or place > SEARCH_RESULTS:
+            line = next((number for number, text in enumerate(lines, start=1)
+                         if text.strip().startswith(search + ':')), 1)
+            findings.append(Finding(display(path), line, 'R17', '"%s" finds none of its pages among the first %d '
+                                    'results (%s); it lists %s first' %
+                                    (search, SEARCH_RESULTS, 'the best is number %d' % place if place else
+                                     'it finds none at all', ', '.join(found[:SEARCH_RESULTS]) or 'nothing')))
+    if first < searches.first:
+        findings.append(Finding(display(path), 1, 'R17', '%d of the %d searches have one of their pages first, and '
+                                '`first` asks for %d' % (first, len(asked), searches.first)))
+    return findings, 'searches: %d of %d find their page first' % (first, len(asked))
 
 
 def check_tokens(guide, website_tokens, display):
@@ -675,16 +735,16 @@ def _meta_prose(meta):
     """(key, text) for every sentence a page's front matter puts on the page."""
     def texts(value):
         if isinstance(value, str):
-            yield value
+            if '.md' not in value:     # a page the home page links, by its path
+                yield value
         elif isinstance(value, list):
             for item in value:
                 yield from texts(item)
         elif isinstance(value, dict):
-            for key, item in value.items():
-                if key not in ('page', 'image', 'actions'):
-                    yield from texts(item)
+            for item in value.values():
+                yield from texts(item)
 
-    for key in ('summary', 'external', 'glance', 'needs', 'notice', 'reach', 'hero', 'paths'):
+    for key in ('summary', 'external', 'glance', 'needs', 'starts', 'wants', 'more'):
         for text in texts(meta.get(key)):
             yield key, text
 
@@ -1044,8 +1104,8 @@ class _Writing:
                     self.report('R10', self.top, '%s of `## What you see` %s no pin on the opening figure' %
                                 ('item ' + unpinned[0] if len(unpinned) == 1 else 'items ' + ', '.join(unpinned),
                                  'has' if len(unpinned) == 1 else 'have'))
-        groups = self.check.nav_groups.get(self.relative, ())
-        judged = kind == 'process' and bool(groups) and groups[-1] in self.limits.before_after_groups
+        judged = next((entry.groups[-1] for entry in self.check.nav if entry.path == self.relative and entry.groups
+                       and entry.groups[-1] in self.limits.before_after_groups), None) if kind == 'process' else None
         exempt = self.relative in self.limits.before_after_exempt
         pairs = []
         if judged:
@@ -1054,9 +1114,9 @@ class _Writing:
             pairs = [line for example in worked for line, source in self.blocks_under(example, 'figure')
                      if (model.read_figure(source) or {}).get('pair')]
             if not pairs and not exempt:
-                self.check.report('R10', self.path, worked[0].line if worked else self.top, 'a %s process is judged '
-                                  'by its result, and the page shows no before-and-after pair under `### Worked '
-                                  'example`' % groups[-1], 'warning')
+                self.check.report('R10', self.path, worked[0].line if worked else self.top, 'a process of %s is '
+                                  'judged by its result, and the page shows no before-and-after pair under `### '
+                                  'Worked example`' % judged, 'warning')
         if exempt and (pairs or not judged):
             self.check.report('R10', self.path, pairs[0] if pairs else self.top, '`before_after_exempt` of '
                               'data/limits.yml excuses the page from a before-and-after pair, and %s; remove the '
@@ -1393,10 +1453,9 @@ class _GuideCheck:
         self.findings = []
         self.config = model.load_config(guide)
         self.docs = model.docs_dir(guide, self.config)
-        self.stages = model.load_stages(guide)
-        self.stage_ids = [stage.id for stage in self.stages]
         self.limits = model.load_limits(guide)
         self.vocabulary = model.load_vocabulary(guide)
+        self.searches = model.load_searches(guide)
         self.inventory = model.load_ui_inventory(guide)
         self.shell = model.load_shell_inventory(guide)
         self.shell_menus = model.load_shell_menus(guide)
@@ -1406,7 +1465,6 @@ class _GuideCheck:
         self.shell_listed = {}         # part id -> the places of its controls some interface page lists or excuses
         self._menus = None
         self.nav = model.nav_entries(self.config)
-        self.nav_groups = {entry.path: entry.groups for entry in self.nav}
         self.exact = _ExactCase(self.docs)
         self.pages = {}
         self.shown = {}                # image -> [the pages that show it]
@@ -1463,7 +1521,7 @@ class _GuideCheck:
         elif front.error:
             self.report('R2', path, 1, front.error)
         else:
-            for key, message in model.validate_meta(front.meta, self.stage_ids):
+            for key, message in model.validate_meta(front.meta):
                 self.report('R2', path, front.key_lines.get(key, 1) if key else 1, message)
         # R3: the nav and the H1.
         if relative not in nav_paths:
@@ -1483,8 +1541,6 @@ class _GuideCheck:
         # R5: its images exist.
         referenced = set()
         shown = model.image_references(front.body, front.body_line)
-        if front.meta:
-            shown += [(front.key_lines.get('hero', 1), url) for url in model.meta_images(front.meta)]
         # A picture a figure block says is owed must not exist yet; it is counted, and refused only when a release asks
         # for every picture.
         for line, url in model.image_references(front.body, front.body_line, owed=True):
@@ -1616,6 +1672,25 @@ class _GuideCheck:
             if not os.path.isfile(self.page_path(entry.path)):
                 line = next((number for number, text in enumerate(config_lines, start=1) if entry.path in text), 1)
                 self.report('R3', config_path, line, 'the nav names %s, which is not a page' % entry.path)
+        for relative, front in self.pages.items():
+            if front.meta and front.meta.get('kind') == 'process':
+                self._check_process_place(relative, front)
+
+    def _check_process_place(self, relative, front):
+        """R3: a process page is in the nav groups of its menus, under its menu entry's name."""
+        entries = [entry for entry in self.nav if entry.path == relative]
+        menus = [path.split(' > ') for path in self.model.menu_paths(front.meta)]
+        line = front.key_lines.get('menu', 1)
+        wanted = {menu[1] if menu[0] == 'Process' and len(menu) > 1 else menu[0] + ' menu' for menu in menus}
+        found = {entry.groups[-1] for entry in entries if entry.groups}
+        if entries and wanted and found != wanted:
+            self.report('R3', self.page_path(relative), line, 'the nav has the page in %s, and its `menu` puts it in %s' %
+                        (', '.join(sorted(found)) or 'no group', ', '.join(sorted(wanted))))
+        names = {menu[-1] for menu in menus}
+        for entry in entries:
+            if len(names) == 1 and entry.label not in names:
+                self.report('R3', self.page_path(relative), line, 'the nav calls the page "%s", and its menu entry is '
+                            '"%s"' % (entry.label, next(iter(names))))
 
     def check_coverage(self, product):
         page_paths = [menu for front in self.pages.values() if front.meta
@@ -1787,20 +1862,14 @@ class _GuideCheck:
 
 def _guide_summary(check, pages, coverage):
     kinds = {}
-    stages = {}
     derived = 0
     for relative in pages:
         meta = check.pages[relative].meta or {}
         kinds[meta.get('kind')] = kinds.get(meta.get('kind'), 0) + 1
-        if meta.get('kind') == 'process':
-            stages[meta.get('stage')] = stages.get(meta.get('stage'), 0) + 1
-            derived += meta.get('derived') is True
-    lines = ['%d pages: %s' % (len(pages), ', '.join('%d %s' % (kinds[kind], kind) for kind in
-                                                      list(check.model.KINDS) + [None] if kinds.get(kind)))]
-    if stages:
-        lines.append('process pages by stage: %s; %d derived' % (
-            ', '.join('%s %d' % (stage, stages[stage]) for stage in check.stage_ids + [None] if stages.get(stage)),
-            derived))
+        derived += meta.get('derived') is True
+    lines = ['%d pages: %s; %d derived' % (
+        len(pages), ', '.join('%d %s' % (kinds[kind], kind) for kind in list(check.model.KINDS) + [None]
+                              if kinds.get(kind)), derived)]
     if check.inventory:
         lines.append('controls: %d of the %d windows of the inventory described' %
                      (len(check.held_windows), len(check.inventory)))
@@ -1893,8 +1962,11 @@ def main(argv=None, stream=None):
         findings.extend(site_findings)
         summary.append('%d references in %d HTML documents and %d stylesheets of %s' %
                        (references, documents, stylesheets, _display(arguments.site)))
+        search_findings, searched = check_searches(check.searches, guide, arguments.site, _display)
+        findings.extend(search_findings)
+        summary.append(searched)
     else:
-        summary.append('R1 not run: no --site')
+        summary.append('R1 and R17 not run: no --site')
     if arguments.tokens:
         findings.extend(check_tokens(guide, arguments.tokens, _display))
     else:
@@ -1903,7 +1975,7 @@ def main(argv=None, stream=None):
     for finding in findings:
         print(finding, file=stream)
     errors = 0
-    ran = {'R1': bool(arguments.site), 'R16': bool(arguments.tokens)}
+    ran = {'R1': bool(arguments.site), 'R16': bool(arguments.tokens), 'R17': bool(arguments.site)}
     for rule, name in RULES.items():
         ruled = [finding for finding in findings if finding.rule == rule]
         rule_errors = sum(1 for finding in ruled if finding.severity == 'error')

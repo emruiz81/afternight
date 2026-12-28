@@ -1,10 +1,10 @@
 ---
 kind: process
-stage: calibrate
 menu: Process > Color Spaces > Merge CFA
 summary: >-
   Joins four grayscale planes of one size, the positions CFA0 to CFA3 of a two-by-two cell, into a new Bayer mosaic
   that states the pattern you choose: the inverse of Split CFA Channels.
+search: [merge bayer channels]
 data_in: linear
 data_out: cfa
 destructive: false

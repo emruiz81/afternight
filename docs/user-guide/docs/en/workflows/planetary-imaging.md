@@ -1,9 +1,9 @@
 ---
 kind: workflow
-stages: [register, stack, color, noise, finish]
 summary: >-
   Open a planetary video, keep its steady frames, write them as image files, register them by phase correlation, stack
   them and sharpen the result.
+search: [moon, jupiter, planet, lucky imaging]
 needs: []
 ---
 # Planetary Imaging

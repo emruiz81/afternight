@@ -3,6 +3,7 @@ kind: reference
 summary: >-
   Every key AfterNight defines, by the part that must have the keyboard: the main window, an image view, a task and its
   canvas, the rail and the command palette, the Session Console, Image Integration, Blink Comparator and Mask Drawing.
+search: [shortcuts, keys, hotkeys]
 ---
 # Keyboard Shortcuts
 

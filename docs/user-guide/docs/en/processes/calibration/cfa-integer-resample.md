@@ -1,10 +1,10 @@
 ---
 kind: process
-stage: calibrate
 menu: Process > Geometry > CFA Integer Resample
 summary: >-
   Bins or enlarges a raw Bayer mosaic, or every frame of a sequence, by a whole factor, combining or copying samples
   only among the sites of one filter, so the result is a mosaic of the same pattern.
+search: [bin raw frames, binning]
 data_in: cfa
 data_out: cfa
 destructive: true

@@ -3,6 +3,7 @@ kind: interface
 summary: >-
   The Session Console lists AfterNight's messages since it started, each with its time and severity, so that you can
   follow what it did and read why a step failed: filter, search, export or clear them.
+search: [log, messages, errors]
 menu: View > Session Console
 ---
 # Session Console

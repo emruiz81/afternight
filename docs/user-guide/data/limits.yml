@@ -76,12 +76,12 @@ images:
 # The nav groups whose processes are judged by their result: the worked example of a page in one of them shows a
 # before-and-after pair (R10 warns when it does not).
 before_after_groups:
-  - Stretching
+  - Intensity Transformations
   - Noise Reduction
-  - Sharpening
-  - Background Extraction
+  - Details
+  - Background Modelization
   - Color Calibration
-  - Star Operations
+  - Star Processing
 
 # The pages of those groups that show no pair, each with the reason, which R10 then does not ask for one. An entry
 # that excuses nothing - its page shows a pair, is of another group or is gone - is a warning.

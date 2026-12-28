@@ -28,7 +28,6 @@ _DL = re.compile(r'<dl>(?P<inner>.*?)</dl>', re.DOTALL)
 _TERM_GROUP = re.compile(r'(?:<dt[\s>].*?</dt>\s*)+(?:<dd[\s>].*?</dd>\s*)*', re.DOTALL)
 _FIGURE = re.compile(r'<figure class="an-figure(?P<classes>[^"]*)">.*?</figure>\s*', re.DOTALL)
 _PIN = re.compile(r'<span class="pin"[^>]*>(?:<span[^>]*>[^<]*</span>)?(\d+)</span>')
-_CONTROL = re.compile(r'<div class="ctl" id="(?P<id>[^"]+)"><div class="lab"><b>(?P<name>.*?)</b>', re.DOTALL)
 
 # The sections the passes dress, by the words of their `<h2>`, lower-cased.
 STEPS = 'steps'
@@ -177,22 +176,6 @@ def has_class(content, name):
     """Whether an element of the content has the class `name`. The class in a code sample or in the page's words is
     not one: Markdown escapes the quotes of the attribute there."""
     return re.search(r'<[A-Za-z][^<>]*\sclass="(?:[^"]*\s)?%s(?:\s[^"]*)?"' % re.escape(name), content) is not None
-
-
-def controls_of(content):
-    """(id, name) of every control row the page's `controls` blocks drew, in order."""
-    return [(match.group('id'), text_of(match.group('name'))) for match in _CONTROL.finditer(content)]
-
-
-def accent(title_html, words):
-    """The title with the first occurrence of `words` drawn in the accent color; unchanged when it has none."""
-    if not words:
-        return title_html
-    escaped = html.escape(words, quote=False)
-    index = title_html.find(escaped)
-    if index < 0:
-        return title_html
-    return '%s<em>%s</em>%s' % (title_html[:index], escaped, title_html[index + len(escaped):])
 
 
 def split_lead(content):

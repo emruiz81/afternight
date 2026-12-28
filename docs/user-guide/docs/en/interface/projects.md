@@ -3,6 +3,7 @@ kind: interface
 summary: >-
   A project keeps a body of work in one folder: its images where they are, their undo histories, its workspaces, its
   notes and its integration runs, all put back when you open it again.
+search: [save my work, project folder]
 menu:
   - File > New Project...
   - File > Open Project...

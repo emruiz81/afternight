@@ -1,10 +1,10 @@
 ---
 kind: process
-stage: any
 menu: Process > Utilities > Noise Generator
 summary: >-
   Adds random noise of a type and strength you choose to an image or a sequence, to make test data for denoisers,
   masks, rejection and other processing that depends on noise.
+search: [add noise, grain]
 data_in: either
 data_out: either
 destructive: true

@@ -1,10 +1,10 @@
 ---
 kind: process
-stage: color
 menu: Process > Background Modelization > Auto Gradient Removal
 summary: >-
   Estimates the large-scale background of a still image without samples, keeping bright structure out of the fit,
   and subtracts it from the image or divides the image by it, to remove a gradient.
+search: [remove gradient, light pollution, automatic background extraction, vignetting]
 data_in: linear
 data_out: linear
 destructive: true

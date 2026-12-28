@@ -1,6 +1,5 @@
 ---
 kind: process
-stage: calibrate
 menu: Process > Calibration > Flat Division
 summary: Divides a light frame by a flat master, at the first stage of the pipeline.
 data_in: cfa

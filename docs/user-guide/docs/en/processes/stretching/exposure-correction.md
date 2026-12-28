@@ -1,10 +1,10 @@
 ---
 kind: process
-stage: finish
 menu: Process > Adjustments > Exposure
 summary: >-
   Changes the exposure of the image, or of one of its color components, by a number of stops - each doubling or
   halving every sample - and holds the result between black and white.
+search: [exposure correction, brighten, stops]
 data_in: either
 data_out: nonlinear
 destructive: true

@@ -1,10 +1,10 @@
 ---
 kind: process
-stage: stretch
 menu: Process > Color Spaces > Narrowband Palette Composer
 summary: >-
   Maps Ha, OIII and SII masters, or one-shot-color images, into twelve fixed color palettes, shows them side by side,
   and opens the one you choose as a new color image.
+search: [hubble palette, sho, hoo, narrowband, ha oiii sii]
 data_in: linear
 data_out: nonlinear
 destructive: false

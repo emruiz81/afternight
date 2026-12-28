@@ -1,10 +1,10 @@
 ---
 kind: process
-stage: stack
 menu: Process > Utilities > Image List Analyzer
 summary: >-
   Lists image files with their header facts and measured stars, sky and noise, sorts and thins them, plays them one
   after another, and exports the list, hands it to another task or writes it as a video.
+search: [blink frames, reject bad frames, subframe selector, fwhm, cull]
 data_in: either
 data_out: either
 destructive: false

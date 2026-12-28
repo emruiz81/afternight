@@ -3,6 +3,7 @@ kind: interface
 summary: >-
   How a workspace holds its images as tabs of tab groups, side by side, one above another or floating, and how to
   move, split, group, float and close them.
+search: [side by side, tabs, split view, panels]
 ---
 # Docking Images
 

@@ -1,10 +1,10 @@
 ---
 kind: process
-stage: color
 menu: Process > Color Spaces > Channel Composition
 summary: >-
   Composes up to three open grayscale images into a new color image, as its red, green and blue or as the components
   of another color model.
+search: [combine channels, rgb combination, merge channels]
 data_in: either
 data_out: either
 destructive: false

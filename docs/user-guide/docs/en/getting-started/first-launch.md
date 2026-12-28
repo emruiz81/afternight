@@ -3,6 +3,7 @@ kind: tutorial
 summary: >-
   Start AfterNight for the first time, find your way around its main window, open one image, read it, open a first
   task on it, and come back to Home with the image among your recent files.
+search: [first steps, open an image, getting started]
 needs: []
 ---
 # First Launch

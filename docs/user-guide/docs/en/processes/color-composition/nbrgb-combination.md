@@ -1,10 +1,10 @@
 ---
 kind: process
-stage: color
 menu: Process > Color Spaces > NBRGB Combination
 summary: >-
   Adds the line signal of up to three narrowband masters to the red, green and blue of a color image of their size,
   after taking out the continuum their bandwidths imply, as a new image.
+search: [add ha to rgb, hargb, narrowband]
 data_in: linear
 data_out: linear
 destructive: false

@@ -1,10 +1,10 @@
 ---
 kind: process
-stage: any
 menu: Process > Pixel Math > Pixel Math
 summary: >-
   Computes an image sample by sample from expressions you write over open images, the target's mask, positions,
   statistics and numbers, and replaces the target or opens the result as a new image or sequence.
+search: [formula, expression, calculate]
 data_in: either
 data_out: nonlinear
 destructive: true

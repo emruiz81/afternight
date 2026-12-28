@@ -3,6 +3,7 @@ kind: interface
 summary: >-
   The main window's regions - the top bar, the rail, the centre and its places, the readout, the status line and the
   Session Console - and what to do first.
+search: [window, interface, layout]
 ---
 # The Main Window
 

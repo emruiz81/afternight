@@ -1,10 +1,10 @@
 ---
 kind: process
-stage: noise
 menu: Process > Noise Reduction > Total Variation Denoise Filter
 summary: >-
   Reduces noise while keeping strong edges, by finding a piecewise-smooth image close to the source with one of two
   solvers of the Rudin-Osher-Fatemi problem, split Bregman or Chambolle.
+search: [denoise, reduce noise, tv denoise, noise]
 data_in: either
 data_out: either
 destructive: true

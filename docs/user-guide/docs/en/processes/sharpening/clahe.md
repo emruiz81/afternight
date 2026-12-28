@@ -1,10 +1,10 @@
 ---
 kind: process
-stage: finish
 menu: Process > Intensity Transformations > CLA Histogram Equalization
 summary: >-
   Raises local contrast with contrast-limited adaptive histogram equalization: the image is cut into a grid of tiles,
   each tile's histogram is clipped and equalized, and every pixel is mapped through the tiles around it.
+search: [clahe, local contrast]
 data_in: nonlinear
 data_out: nonlinear
 destructive: true

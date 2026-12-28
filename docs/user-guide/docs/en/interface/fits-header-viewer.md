@@ -3,6 +3,7 @@ kind: interface
 summary: >-
   Three windows show what an image's file stated: FITS Header lists its header cards, EXIF Viewer its camera fields,
   and Astrometry Info sums up its plate solution. None of them changes anything.
+search: [exif, metadata, keywords]
 menu:
   - Image > Information > FITS Header
   - Image > Information > EXIF Viewer

@@ -57,8 +57,8 @@ What a picture shows decides how it is taken, so that a page never shrinks a win
 - **A full page** - Image Integration and Image Integration Lite, Image Calibration, Image Registration, Image Stacking,
   Image List Analyzer - has no column: its picture is the task (`-Crop task`).
 - **A window at its size** - the main window, its centre, a full page, a menu over the window - is taken in a window
-  1280 x 900 at 100 % (`-Width 1280`). Wider than a figure stands among the text, it is a wide figure: its page leaves
-  its right rail for it, and a tutorial shows it above its steps rather than beside them.
+  1280 x 900 at 100 % (`-Width 1280`). Wider than a figure stands among the text, it is a wide figure: it takes the width of
+  its page's text, and a tutorial shows it above its steps rather than beside them.
 - **A dialog** is its own window, at the size it opens at.
 - **Image data** - a before-and-after pair, a crop of a view, a canvas - is taken at 100 % (`-Scale 1`): the image view
   draws an image's pixels at the window's own scale, and at 150 % they would be stretched.

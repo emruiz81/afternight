@@ -1,10 +1,10 @@
 ---
 kind: process
-stage: stretch
 menu: Process > Intensity Transformations > Histogram Transformation
 summary: >-
   Maps the image through a shadows, midtones and highlights transfer, the controlled step from a linear master to a
   visible picture.
+search: [stretch, levels, histogram, midtones, black point]
 data_in: linear
 data_out: nonlinear
 destructive: true

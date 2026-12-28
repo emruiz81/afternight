@@ -1,10 +1,10 @@
 ---
 kind: process
-stage: calibrate
 menu: Process > Color Spaces > Split CFA
 summary: >-
   Takes a Bayer mosaic apart into its four positional planes as new grayscale images or sequences, or extracts its red
   sites as Ha, its mean green, or a derived Ha and OIII pair for a dual-band filter.
+search: [split bayer channels]
 data_in: cfa
 data_out: linear
 destructive: false

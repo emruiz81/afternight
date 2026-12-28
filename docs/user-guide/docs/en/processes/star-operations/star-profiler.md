@@ -1,11 +1,11 @@
 ---
 kind: process
-stage: register
 menu:
   - Process > Star Processing > Star Profiler
 summary: >-
   Finds and fits the stars of an image, lists their positions, widths and shapes over its view, and saves the list as
   a profile for the processes that work around stars.
+search: [fwhm, psf, star size, eccentricity]
 data_in: either
 data_out: either
 destructive: false

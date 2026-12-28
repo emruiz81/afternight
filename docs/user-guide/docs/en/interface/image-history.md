@@ -3,6 +3,7 @@ kind: interface
 summary: >-
   Every image keeps the steps made to it. The history strip under a view shows them with Undo and Redo, and the Image
   History window previews, restores, clones or removes a step and saves the list as text.
+search: [undo, redo, go back a step]
 menu: Edit > Image History
 ---
 # Image History

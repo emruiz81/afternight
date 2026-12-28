@@ -1,10 +1,10 @@
 ---
 kind: process
-stage: color
 menu: Process > Color Calibration > Linear Match
 summary: >-
   Scales and offsets each channel of an image so that its level and spread match a reference image's, to bring the
   masters of different filters or sessions to one level before they are combined.
+search: [linear fit, match channels]
 data_in: linear
 data_out: linear
 destructive: true

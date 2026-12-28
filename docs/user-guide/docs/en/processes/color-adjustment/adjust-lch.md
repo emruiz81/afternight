@@ -1,10 +1,10 @@
 ---
 kind: process
-stage: finish
 menu: Process > Adjustments > Lightness/Chroma/Hue
 summary: >-
   Moves the CIE lightness, scales the chroma and turns the hue of every pixel of an RGB image read as sRGB, for a last
   color adjustment after the stretch.
+search: [lch, cielab, chroma]
 data_in: nonlinear
 data_out: nonlinear
 destructive: true

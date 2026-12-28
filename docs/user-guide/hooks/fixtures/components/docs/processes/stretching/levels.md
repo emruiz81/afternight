@@ -1,6 +1,5 @@
 ---
 kind: process
-stage: stretch
 menu: Process > Stretching > Levels
 summary: Maps the image through a black point, a midpoint and a white point, the step from a linear master to a picture.
 data_in: linear
@@ -154,7 +153,7 @@ The preview is black
 ## Related
 
 - [Soft Stretch](soft-stretch.md), a gentler curve for the same step.
-- [The catalog's Stretch stage](../index.md#stage-stretch).
+- [The catalog's Stretch stage](../index.md#stretching).
 
 ## Credits
 

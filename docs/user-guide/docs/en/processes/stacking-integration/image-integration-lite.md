@@ -1,10 +1,10 @@
 ---
 kind: process
-stage: stack
 menu: Process > Preprocess > Image Integration Lite
 summary: >-
   Calibrates, registers and stacks the frames of one target in one run, with most choices made for you, and writes
   one linear master for each filter: the simplified front end of Image Integration.
+search: [stack, how to stack, stack my frames, stacking]
 data_in: linear
 data_out: linear
 destructive: false

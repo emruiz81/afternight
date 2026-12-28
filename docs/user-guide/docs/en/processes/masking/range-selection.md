@@ -1,10 +1,10 @@
 ---
 kind: process
-stage: any
 menu: Process > Mask Generation > Range Selection
 summary: >-
   Makes a mask from the samples of the image that lie between two limits, with hard or soft edges, an optional blur
   and inversion, and opens it as a new image.
+search: [range mask, luminance mask, mask from brightness]
 data_in: either
 data_out: nonlinear
 destructive: false

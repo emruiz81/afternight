@@ -1,10 +1,10 @@
 ---
 kind: process
-stage: finish
 menu: Process > Adjustments > Gamma Correction
 summary: >-
   Raises the image, or one channel or color component of it, to a power that brightens or darkens the midtones and
   leaves black and white where they are.
+search: [gamma, brighten midtones]
 data_in: nonlinear
 data_out: nonlinear
 destructive: true

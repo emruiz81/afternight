@@ -3,6 +3,7 @@ kind: interface
 summary: >-
   An image view shows one open image or sequence, with a floating toolbar for its zoom, channel and display mode. What
   it shows never changes the image.
+search: [autostretch, black image, dark image, zoom, linear image, screen stretch, preview]
 menu: Image > View
 ---
 # Image Viewer

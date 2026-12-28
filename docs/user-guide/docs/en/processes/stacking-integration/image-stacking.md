@@ -1,10 +1,10 @@
 ---
 kind: process
-stage: stack
 menu: Process > Preprocess > Image Stacking
 summary: >-
   Combines a list of frames into one floating-point master for each group of them, with optional normalization,
   weighting and rejection: the calibration masters, or the stack of calibrated, registered lights.
+search: [stack, combine frames, sigma clipping, drizzle]
 data_in: linear
 data_out: linear
 destructive: false

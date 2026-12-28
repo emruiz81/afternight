@@ -1,10 +1,10 @@
 ---
 kind: process
-stage: color
 menu: Process > Color Calibration > Color Calibration
 summary: >-
   Balances the three channels of an RGB image or sequence with gains measured from a white and a background reference,
   or typed by hand, so that what should be white comes out white.
+search: [white balance, fix the colors, color balance]
 data_in: linear
 data_out: linear
 destructive: true

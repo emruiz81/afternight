@@ -1,10 +1,10 @@
 ---
 kind: process
-stage: color
 menu: Process > Color Calibration > SCNR Filter
 summary: >-
   Suppresses green in an RGB image with one of four per-pixel protection methods, to remove a green cast or green
   noise, and records the result as nonlinear.
+search: [green cast, remove green, green noise]
 data_in: either
 data_out: nonlinear
 destructive: true

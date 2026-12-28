@@ -1,10 +1,10 @@
 ---
 kind: process
-stage: stretch
 menu: Process > Intensity Transformations > Statistical Stretch
 summary: >-
   Measures the median and a black point of the image, then stretches it with one curve that places the median at the
   level you choose.
+search: [stretch, automatic stretch]
 data_in: linear
 data_out: nonlinear
 destructive: true

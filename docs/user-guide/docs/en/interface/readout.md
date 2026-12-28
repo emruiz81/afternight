@@ -3,6 +3,7 @@ kind: interface
 summary: >-
   The readout is the column at the right of a workspace that measures the active image: its histogram, its
   statistics, its plate solution and its facts, each in a card that folds, with buttons to the windows about the image.
+search: [pixel values, measure]
 ---
 # Readout
 

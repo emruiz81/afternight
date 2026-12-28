@@ -1,9 +1,9 @@
 ---
 kind: workflow
-stages: [calibrate, register, stack, color, stretch, finish]
 summary: >-
   Stack the overlapping panels of a mosaic in one Image Integration run onto one canvas, matched over their overlaps,
   then crop the master and finish it as one field.
+search: [panels, mosaic]
 needs: []
 ---
 # Mosaic Workflow

@@ -1,10 +1,10 @@
 ---
 kind: process
-stage: finish
 menu: Process > Color Spaces > Colorize
 summary: >-
   Turns a grayscale or RGB image into an RGB image of one hue and saturation that you choose, keeping each pixel's
   intensity as HSV value or HSI intensity.
+search: [tint, color a grayscale image]
 data_in: nonlinear
 data_out: nonlinear
 destructive: true

@@ -3,6 +3,7 @@ kind: interface
 summary: >-
   A sequence view shows a SER capture, a video or an image list one frame at a time, with a player under the picture.
   New Sequence gathers still images into a sequence.
+search: [ser, video, planetary video, image list]
 menu: File > New Sequence...
 ---
 # Sequences

@@ -1,12 +1,12 @@
 ---
 kind: process
-stage: any
 menu:
   - Process > Details > Gaussian Blur
   - Process > Filters > Gaussian Blur
 summary: >-
   Blurs the image, or one channel or color component of it, with a Gaussian of the standard deviation you choose,
   softening every structure finer than that scale.
+search: [blur, smooth, soften]
 data_in: either
 data_out: either
 destructive: true

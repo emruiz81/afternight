@@ -1,10 +1,10 @@
 ---
 kind: process
-stage: noise
 menu: Process > Noise Reduction > DeepSNR
 summary: >-
   Reduces noise with DeepSNR, a separately installed command-line tool that runs a trained neural network over the
   image in windows of 512 pixels, and replaces the image with its answer, brought back to the image's own scale.
+search: [denoise, reduce noise, ai noise reduction, noise]
 data_in: either
 data_out: either
 destructive: true

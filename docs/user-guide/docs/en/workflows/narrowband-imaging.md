@@ -1,9 +1,9 @@
 ---
 kind: workflow
-stages: [calibrate, register, stack, color, noise, stretch, finish]
 summary: >-
   Stack Ha, OIII and SII frames into three masters that line up, remove their gradients, map them into a color palette
   such as SHO and finish the picture.
+search: [ha oiii sii, nebula, sho, narrowband]
 needs: []
 ---
 # Narrowband Imaging

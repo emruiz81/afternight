@@ -3,6 +3,7 @@ kind: reference
 summary: >-
   The files AfterNight opens and the files it writes, by format and extension, with what each keeps of an image and
   where in the menus each is written.
+search: [raw files, file types, open files, fits, cr2, nef, dng]
 ---
 # Supported Formats
 

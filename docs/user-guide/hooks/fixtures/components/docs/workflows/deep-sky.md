@@ -1,7 +1,6 @@
 ---
 kind: workflow
 summary: From calibrated frames to a finished picture, stage by stage.
-stages: [calibrate, register, stack, color, noise, stretch, finish]
 needs: [a plate solver, a star catalog]
 ---
 # Deep Sky

@@ -1,10 +1,10 @@
 ---
 kind: process
-stage: finish
 menu: Process > Adjustments > Hue/Saturation/Lightness
 summary: >-
   Turns the hue, scales the saturation and moves the lightness of every pixel of an RGB image, in the HSL model of its
   stored values, for a last color adjustment after the stretch.
+search: [hsl, change a color, saturation]
 data_in: nonlinear
 data_out: nonlinear
 destructive: true

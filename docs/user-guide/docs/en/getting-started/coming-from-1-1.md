@@ -3,6 +3,7 @@ kind: reference
 summary: >-
   Where each part of AfterNight 1.1's window went: the dashboard, the toolbars, the status bar, the process windows,
   Image Integration's tabs and Processing window, the menus, the Session Console, Settings and Help.
+search: ["what's new", changes, version 2, where did it go]
 ---
 # Coming from 1.1
 

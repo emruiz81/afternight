@@ -1,10 +1,10 @@
 ---
 kind: process
-stage: register
 menu: Process > Preprocess > Image Registration
 summary: >-
   Matches the stars of a set of calibrated frames with a reference frame, records each frame's transform and figures,
   and writes every included frame resampled onto one shared grid, ready for stacking.
+search: [align frames, align images, register, comet]
 data_in: linear
 data_out: linear
 destructive: false

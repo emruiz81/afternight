@@ -1,10 +1,10 @@
 ---
 kind: process
-stage: noise
 menu: Process > Star Processing > Starnet++
 summary: >-
   Removes the stars from an image or a sequence with StarNet2, a separately installed program, and opens the starless
   image, the star mask, shaped if you ask, and the star layer you ask for, as new views beside it.
+search: [remove stars, star removal, starless, starnet2]
 data_in: either
 data_out: nonlinear
 destructive: false

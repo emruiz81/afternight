@@ -1,10 +1,10 @@
 ---
 kind: process
-stage: stack
 menu: Process > Preprocess > Image Integration
 summary: >-
   Builds the calibration masters, then calibrates, registers and stacks the light frames of one or many targets in a
   project that remembers its work, and writes one linear master for each group of lights.
+search: [stack, stacking, drizzle, wbpp, batch processing, darks, flats]
 data_in: linear
 data_out: linear
 destructive: false

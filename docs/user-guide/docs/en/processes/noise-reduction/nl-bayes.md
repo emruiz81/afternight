@@ -1,10 +1,10 @@
 ---
 kind: process
-stage: noise
 menu: Process > Noise Reduction > Non-Local Bayes Filter
 summary: >-
   Reduces noise by gathering the patches of the image that look alike, keeping what each group has in common, and
   refining that estimate in a second pass, with an optional strengthening loop and a Fourier finishing stage.
+search: [denoise, reduce noise, nl-bayes, noise]
 data_in: linear
 data_out: linear
 destructive: true

@@ -1,10 +1,10 @@
 ---
 kind: process
-stage: noise
 menu: Process > Mask Generation > Star Mask
 summary: >-
   Finds the stars of an image with a fitted star detector and paints them into a new grayscale mask, each star a soft
   disc or a solid ellipse, for later work on the stars or around them.
+search: [mask stars, protect stars]
 data_in: linear
 data_out: nonlinear
 destructive: false

@@ -1,10 +1,10 @@
 ---
 kind: process
-stage: any
 menu: Process > Geometry > Rotate
 summary: >-
   Turns an image, or every frame of a sequence, about its center by any angle up to half a turn, on its own canvas or
   a larger one, and can then crop the turned result.
+search: [turn, straighten]
 data_in: either
 data_out: either
 destructive: true

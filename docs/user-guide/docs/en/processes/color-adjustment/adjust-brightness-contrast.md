@@ -1,10 +1,10 @@
 ---
 kind: process
-stage: finish
 menu: Process > Adjustments > Brightness/Contrast
 summary: >-
   Adds one brightness offset to the image, or to one channel or color component of it, then spreads or presses the
   tones about middle gray, for a small correction after the stretch.
+search: [brighten, darken, contrast]
 data_in: nonlinear
 data_out: nonlinear
 destructive: true

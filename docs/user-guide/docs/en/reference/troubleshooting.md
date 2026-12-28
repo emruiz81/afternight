@@ -3,6 +3,7 @@ kind: reference
 summary: >-
   Where to turn when something goes wrong in AfterNight: each symptom with its cause and fix, or the page and section
   that answer it, and what to collect when you report a problem.
+search: [crash, does not start, error, problem, report a bug, black image]
 ---
 # Troubleshooting And Diagnostics
 

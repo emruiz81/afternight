@@ -3,6 +3,7 @@ kind: interface
 summary: >-
   Image Statistics measures each channel of an image, or of the frame a sequence shows: counts, level, spread,
   extremes and background noise, read from the stored samples and never from the display.
+search: [mean, median, noise level]
 menu: Image > Information > Statistics
 ---
 # Image Statistics

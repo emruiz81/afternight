@@ -170,16 +170,6 @@ class DressTests(unittest.TestCase):
         once = guide_html.dress_sections(render(self.PROCESS), 'process')
         self.assertEqual(once.count('class="ts"'), guide_html.dress_sections(once, 'process').count('class="ts"'))
 
-    def test_controls_are_listed_with_their_anchors(self):
-        html = ('<section class="ctls"><div class="ctl" id="ctl-black-point"><div class="lab"><b>Black point</b>'
-                '<small>spin box</small></div></div><div class="ctl" id="ctl-a-b"><div class="lab"><b>A &amp; B</b>')
-        self.assertEqual(guide_html.controls_of(html), [('ctl-black-point', 'Black point'), ('ctl-a-b', 'A & B')])
-
-    def test_the_accent_marks_its_words_in_the_title(self):
-        self.assertEqual(guide_html.accent('Finish your pictures', 'your pictures'), 'Finish <em>your pictures</em>')
-        self.assertEqual(guide_html.accent('Finish your pictures', 'nothing'), 'Finish your pictures')
-        self.assertEqual(guide_html.accent('Finish', ''), 'Finish')
-
 
 if __name__ == '__main__':
     unittest.main()

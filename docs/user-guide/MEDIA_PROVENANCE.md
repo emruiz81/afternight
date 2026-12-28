@@ -131,18 +131,6 @@ installers.
 :   **Added** 2026-11-09. **SHA-256** `403581b69dac5cff4079205e01c6b467e56af449ecbd7247693ddb1baafa005b`.
 :   **To update.** Copy from the same package tarball whenever the fonts are updated.
 
-`assets/guide/vendor/lunr-2.3.9.min.js` (theme: `docs/user-guide/theme/`)
-:   **Source.** lunr npm package `lunr@2.3.9`, `lunr.min.js` from `https://registry.npmjs.org/lunr/-/lunr-2.3.9.tgz`, by Oliver Nightingale; the search index the theme's search.js builds in the browser
-:   **Licence.** MIT; local license copy at `assets/guide/vendor/LICENSE-lunr.txt`
-:   **Added** 2026-11-09. **SHA-256** `0c50d9002b85780a842afffb567bb54ede402dae7c6dc5997a018614d8044fc8` (the package's bytes; the repository stores its line endings as CRLF).
-:   **To update.** Run `npm pack lunr@<version> --pack-destination <temp>`, check the package's integrity (2.3.9: `sha512-zTU3DaZaF3Rt9rhN3uBMGQD3dD2/vFQqnvZCDv4dl5iOzq2IZQqTxu90r4E5J+nP70J3ilqVCrbho2eWaeW8Ow==`), copy `package/lunr.min.js`, rename it after the version and update `data-search-engine` in `theme/base.html`, then rerun the strict build and the render tool's search queries in Chromium and Firefox.
-
-`assets/guide/vendor/LICENSE-lunr.txt` (theme: `docs/user-guide/theme/`)
-:   **Source.** lunr npm package `lunr@2.3.9`, `LICENSE`: "Copyright (C) 2013 by Oliver Nightingale"
-:   **Licence.** MIT
-:   **Added** 2026-11-09. **SHA-256** `ae33f5a0d538cd93de1136a052ffa734b59d6b28e7cfc19e03de1d8b5d9f40ea`.
-:   **To update.** Copy from the same package tarball whenever lunr is updated.
-
 `interface/overview.md#move-between-the-dashboard-and-the-workspace` (inline Mermaid source)
 :   **Source.** AfterNight documentation maintainers; current dashboard/dock-workspace lifecycle source/tests
 :   **Licence.** Project content, distributed with AfterNight under the repository license
@@ -188,7 +176,6 @@ its row with the one the second script prints.
 | `assets/images/interface/docking-panels.webp` | A workspace holding two images grouped as tabs of one dock area | linear; flat | 2026-11-23, AfterNight ca1c7ef | `f8c19a2eec7f22492b72e46124a8c90c7aa6128e72696cc42cac280b4ab1b34a` |
 | `assets/images/interface/fits-header-viewer-astrometry-info.webp` | Astrometry Info of the plate-solved linear master, opened by Info in the readout's Astrometry card | linear | 2026-11-23, AfterNight ca1c7ef | `739b04695687d78e65f1de0374ea1d189a5d47be1099d1981c26a29616e20051` |
 | `assets/images/interface/fits-header-viewer.webp` | The FITS header of a raw NGC 253 light frame, opened from the readout's Image card | cfa | 2026-11-23, AfterNight ca1c7ef | `13825fdb11d9d578e321997fa646260504730b15b860530acc78672b81bd09a3` |
-| `assets/images/interface/hero-screenshot.webp` | The main window on Home at the first start of a new profile, with its welcome | No image | 2026-11-27, AfterNight 8bcf1d6 | `668e58563d379ae0106fb07bc9c7d473805cf4868058bb63e94297e4ac541b06` |
 | `assets/images/interface/home-first-start.webp` | Home at the first start of a new profile, with its welcome | No image | 2026-11-27, AfterNight 8bcf1d6 | `668e58563d379ae0106fb07bc9c7d473805cf4868058bb63e94297e4ac541b06` |
 | `assets/images/interface/home.webp` | Home with two recent images, after they were opened and closed | linear; flat | 2026-11-27, AfterNight 8bcf1d6 | `71a5b3d9cbf107354b4a71dcc66085a62c5f5d77805080b01b873032643df250` |
 | `assets/images/interface/image-histogram.png` | Histogram Analysis of the linear master after Histogram Transformation with Shadows and Midtones at 0.02, opened from the readout's Histogram card, at its defaults | linear | 2026-11-23, AfterNight ca1c7ef | `09fce2f813954a06f33d44cc304de0e8bd1aedd375755115b2ee486be66cb449` |

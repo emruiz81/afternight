@@ -1,10 +1,10 @@
 ---
 kind: process
-stage: color
 menu: Process > Color Calibration > Background Neutralization
 summary: >-
   Brings the background of the three channels of an RGB image to one shared level, measured in a reference, by adding
   one constant to each channel.
+search: [neutral background, gray background, sky color]
 data_in: linear
 data_out: linear
 destructive: true

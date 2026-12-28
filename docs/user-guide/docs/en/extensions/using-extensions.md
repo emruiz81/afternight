@@ -3,6 +3,7 @@ kind: interface
 summary: >-
   The Installed tab of the Extensions window: whether each installed extension can run, its environment, its
   settings and its last launch, and where the processes an extension adds are found and how they run.
+search: [extensions, install an extension, plugins, scripts, python]
 ---
 # Using Extensions
 

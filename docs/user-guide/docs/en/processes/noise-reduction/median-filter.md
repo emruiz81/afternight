@@ -1,10 +1,10 @@
 ---
 kind: process
-stage: noise
 menu: Process > Filters > Median Filter
 summary: >-
   Replaces each sample with the median of the square window around it, mixed with the original by Modulation, to
   remove hot pixels and other specks of one or two pixels.
+search: [remove specks, smooth]
 data_in: either
 data_out: either
 destructive: true

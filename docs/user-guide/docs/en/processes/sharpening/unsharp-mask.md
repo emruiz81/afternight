@@ -1,10 +1,10 @@
 ---
 kind: process
-stage: finish
 menu: Process > Details > Unsharp Mask
 summary: >-
   Sharpens the image by adding back, as many times as you set, its difference from a Gaussian blur of the radius you
   set.
+search: [sharpen, usm, sharpening]
 data_in: nonlinear
 data_out: nonlinear
 destructive: true

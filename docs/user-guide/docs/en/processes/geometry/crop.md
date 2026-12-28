@@ -1,10 +1,10 @@
 ---
 kind: process
-stage: any
 menu: Process > Geometry > Crop
 summary: >-
   Cuts an image, or every frame of a sequence, to a rectangle you type or draw on the image, to remove stacking borders
   or frame a region without resampling a single pixel.
+search: [cut, remove borders, trim edges]
 data_in: either
 data_out: either
 destructive: true

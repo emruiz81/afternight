@@ -1,10 +1,10 @@
 ---
 kind: process
-stage: any
 menu: Image > Sequence > Extract Sequence
 summary: >-
   Copies a range of consecutive frames of the active sequence, as they were recorded, into a new sequence of the same
   container, which opens beside the source.
+search: [cut a video, range of frames]
 data_in: either
 data_out: either
 destructive: false

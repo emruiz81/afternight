@@ -1,14 +1,13 @@
 ---
 # A tutorial or a workflow: a task done from start to finish, read on a first run. A tutorial (`kind: tutorial`) is
 # one sitting under docs/en/getting-started/; a workflow (`kind: workflow`) takes a kind of data through the pipeline
-# under docs/en/workflows/ and always states its `stages`.
+# under docs/en/workflows/.
 # Copy this file, list the page under `nav:` in mkdocs.yml, replace every <...>, and delete every comment.
 # docs/dev/USER_GUIDE_STYLE.md says how to write it; `check_user_guide.py --page <page>` holds it.
 kind: tutorial
 # One sentence, at most 40 words (summary_words): what the reader will have done at the end.
 summary: >-
   <What the reader will have done at the end.>
-stages: [calibrate, register, stack]    # the stages it walks through, in pipeline order
 # menu: <Process > Submenu > Action>    # optional: the window the tutorial works in
 needs: []                               # what it needs from outside AfterNight; empty when nothing
 ---

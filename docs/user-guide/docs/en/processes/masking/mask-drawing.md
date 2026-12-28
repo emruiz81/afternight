@@ -1,10 +1,10 @@
 ---
 kind: process
-stage: any
 menu: Process > Mask Generation > Mask Drawing
 summary: >-
   Paints a grayscale mask by hand over the preview of an image, with a brush, an eraser, a fill, a gradient and
   shapes you can still move, and opens it as a new image.
+search: [paint a mask, draw a mask, brush]
 data_in: either
 data_out: either
 destructive: false

@@ -16,7 +16,7 @@
   function label() {
     var next = current() === "dark" ? "light" : "dark";
     buttons.forEach(function (button) {
-      button.setAttribute("aria-label", "Switch to the " + next + " theme");
+      button.textContent = next.charAt(0).toUpperCase() + next.slice(1) + " theme";
     });
   }
 

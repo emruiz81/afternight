@@ -4,11 +4,12 @@
 # delete every comment. docs/dev/USER_GUIDE_STYLE.md says how to write it; `check_user_guide.py --page <page>` holds
 # it. The keys are explained in docs/dev/USER_GUIDE_AUTHORING.md, "Page metadata".
 kind: process
-stage: <stage id>                 # calibrate, register, stack, color, noise, stretch, finish or any
 menu: <Process > Submenu > Action>
 # One sentence, at most 40 words (summary_words): what the process does and what it is for.
 summary: >-
   <What the process does and what it is for.>
+# What a reader types for it that the title and the summary do not say: remove stars, brighten.
+search: [<plain words>, <plain words>]
 data_in: <state>                  # linear, nonlinear, either or cfa: what the process expects
 data_out: <state>                 # what its result is recorded as
 destructive: <true or false>      # true when Apply replaces the target

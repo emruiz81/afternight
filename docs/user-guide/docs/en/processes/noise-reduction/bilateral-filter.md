@@ -1,10 +1,10 @@
 ---
 kind: process
-stage: noise
 menu: Process > Filters > Bilateral Filter
 summary: >-
   Smooths the image with a weighted mean of a small disc of neighbours, each weighed by its distance and by its
   difference in value, so that grain is averaged away while stars and strong edges stay.
+search: [smooth, reduce noise]
 data_in: linear
 data_out: linear
 destructive: true

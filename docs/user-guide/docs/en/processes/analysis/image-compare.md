@@ -1,10 +1,10 @@
 ---
 kind: process
-stage: any
 menu: Process > Utilities > Image Compare
 summary: >-
   Shows two open images of the same size at the same pixel positions, one at a time, split by a divider, in turn or
   as their difference, measures how far apart they are in each channel, and changes neither.
+search: [before and after, blink, compare two images]
 data_in: either
 data_out: either
 destructive: false

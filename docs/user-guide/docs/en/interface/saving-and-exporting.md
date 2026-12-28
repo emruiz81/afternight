@@ -3,6 +3,7 @@ kind: interface
 summary: >-
   Save as writes the active image or sequence to a file whose extension chooses the format. Export Sequence writes a
   sequence as SER, AVI, MP4 or WebM, debayered, stretched or resized if you ask.
+search: [save as jpeg, export jpg, save as tiff, save as png, share a picture]
 menu:
   - File > Save as...
   - Image > Sequence > Export...

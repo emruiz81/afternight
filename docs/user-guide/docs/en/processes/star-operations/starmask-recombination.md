@@ -1,10 +1,10 @@
 ---
 kind: process
-stage: finish
 menu: Process > Star Processing > Starmask Recombination
 summary: >-
   Puts a stars image back on a matching starless image by addition or by screen, at a strength, everywhere or through
   a mask image or a mask painted from a star profile, and opens the result as a new image.
+search: [put the stars back, add stars, combine starless and stars]
 data_in: nonlinear
 data_out: nonlinear
 destructive: false

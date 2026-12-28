@@ -1,0 +1,21 @@
+{#- The menu: the nav, the same at the left of every page, open where the reader is. In a narrow window it is the drawer
+    the header's button opens. -#}
+{%- macro entries(items) %}
+<ul>
+  {%- for item in items %}
+  {%- if item.url %}
+  <li><a href="{{ item.url|url }}"{% if page and item.url == page.url %} aria-current="page"{% endif %}>{{ item.title|e }}</a></li>
+  {%- else %}
+  <li>
+    <details{% if page and page.url in item.holds %} open{% endif %}>
+      <summary>{{ item.title|e }}</summary>
+      {{- entries(item['items']) }}
+    </details>
+  </li>
+  {%- endif %}
+  {%- endfor %}
+</ul>
+{%- endmacro %}
+<nav class="site-menu" id="guide-drawer" aria-label="Guide">
+  {{- entries(guide.menu) }}
+</nav>

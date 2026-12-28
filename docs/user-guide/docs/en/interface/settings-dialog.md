@@ -4,6 +4,7 @@ menu: Edit > Settings...
 summary: >-
   The Settings dialog: ten pages of preferences for the whole application, from temporary files, projects and the
   window's look to processing limits, camera raw files, plate solving, catalogs, saving, external tools and logging.
+search: [preferences, options, gpu, temporary files]
 ---
 # Settings
 

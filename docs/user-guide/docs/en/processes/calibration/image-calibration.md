@@ -1,10 +1,10 @@
 ---
 kind: process
-stage: calibrate
 menu: Process > Preprocess > Image Calibration
 summary: >-
   Subtracts a bias and a dark master from a list of light frames and divides them by a flat master, writing one
   calibrated file for each light, so that each frame records the sky rather than the sensor.
+search: [darks, dark frames, flats, flat frames, bias frames, master dark]
 data_in: linear
 data_out: linear
 destructive: false

@@ -1,10 +1,10 @@
 ---
 kind: process
-stage: calibrate
 menu: Process > Color Spaces > Debayer
 summary: >-
   Turns the one-channel color-filter mosaic of a one-shot-color camera into an RGB image, its three channels or both,
   opened as new views, by one of six demosaicing methods.
+search: [demosaic, bayer pattern, raw to color]
 data_in: cfa
 data_out: linear
 destructive: false

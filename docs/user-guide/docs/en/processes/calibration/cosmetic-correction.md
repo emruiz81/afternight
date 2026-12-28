@@ -1,10 +1,10 @@
 ---
 kind: process
-stage: calibrate
 menu: Process > Filters > Cosmetic Correction Filter
 summary: >-
   Replaces the hot and cold pixels of an image with the median of their neighbors - of a raw mosaic's own filter - and
   leaves every other sample as it was, for the defects calibration leaves or a frame without darks.
+search: [hot pixels, cold pixels, dead pixels]
 data_in: linear
 data_out: linear
 destructive: true

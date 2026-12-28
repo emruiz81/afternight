@@ -1,10 +1,10 @@
 ---
 kind: process
-stage: finish
 menu: Process > Color Spaces > LRGB Combination
 summary: >-
   Gives a stretched color image the lightness of a luminance image of its size and keeps its hue and chroma, with a
   transfer for the luminance, one for the chroma and a weight for each channel.
+search: [add luminance, lrgb]
 data_in: nonlinear
 data_out: nonlinear
 destructive: true

@@ -1,9 +1,9 @@
 ---
 kind: process
-stage: finish
 menu: Process > Intensity Transformations > Curves Transformation
 summary: >-
   Reshapes tone and color through a curve you draw with control points, usually after the main stretch.
+search: [curves, contrast curve, s curve]
 data_in: nonlinear
 data_out: nonlinear
 destructive: true

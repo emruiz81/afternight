@@ -1,10 +1,10 @@
 ---
 kind: process
-stage: finish
 menu: Process > Details > Local Contrast Enhancement
 summary: >-
   Raises contrast at a broad scale by enlarging each sample's difference from a wide Gaussian blur, with separate
   gains for the bright and the dark side.
+search: [lhe, bring out detail, sharpen, clarity]
 data_in: nonlinear
 data_out: nonlinear
 destructive: true

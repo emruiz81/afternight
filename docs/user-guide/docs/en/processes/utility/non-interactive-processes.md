@@ -1,6 +1,5 @@
 ---
 kind: process
-stage: any
 menu:
   - Image > Actions
   - Image > Extract Channel
@@ -12,6 +11,8 @@ menu:
 summary: >-
   The Image menu's commands and three of Process > Adjustments that act at once, without a task: they duplicate,
   extract channels, convert the pixel type, mirror and turn, manage masks and sequences, and invert or change color.
+search: [flip, mirror, rotate 90, convert to grayscale, grayscale, invert, split channels, extract channel, 16-bit,
+  32-bit]
 data_in: either
 data_out: either
 destructive: true

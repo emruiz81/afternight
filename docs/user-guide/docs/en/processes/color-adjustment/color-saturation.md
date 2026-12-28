@@ -1,10 +1,10 @@
 ---
 kind: process
-stage: finish
 menu: Process > Intensity Transformations > Color Saturation
 summary: >-
   Strengthens or mutes the colors of an RGB image, for every hue or for one hue range, and leaves the pixels at or
   below a background cutoff as they were.
+search: [more color, vivid colors, saturation]
 data_in: nonlinear
 data_out: nonlinear
 destructive: true

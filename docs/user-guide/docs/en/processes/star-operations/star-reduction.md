@@ -1,10 +1,10 @@
 ---
 kind: process
-stage: finish
 menu: Process > Star Processing > Star Reduction
 summary: >-
   Makes the stars of a stretched image smaller and fainter by comparing it with a starless version of itself, and can
   protect the faint stars with a mask it builds.
+search: [smaller stars, reduce stars, shrink stars]
 data_in: nonlinear
 data_out: nonlinear
 destructive: false

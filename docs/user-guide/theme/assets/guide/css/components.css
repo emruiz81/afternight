@@ -1,7 +1,7 @@
 /* The guide's components: what the hooks and the layouts draw beyond plain Markdown. Callouts with their icons, the
    step cards of a process page, a tutorial's branch cards, steps beside their figure, result box and next
    cards, figures with pins and before-and-after pairs, control rows with their widgets, troubleshooting
-   cards, a process page's position and "At a glance", the catalog's lanes and the home page.
+   cards, a process page's "At a glance", the catalog and the home page.
 
    Icons are masks, so they take the color of the text around them and of the theme. Every text color keeps 4.5:1 on
    the background it is drawn on, in both themes: a tinted box takes its hue for the border and the icon, and keeps
@@ -14,7 +14,6 @@
     --i-danger: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M8 3h8l5 5v8l-5 5H8l-5-5V8l5-5z'/%3E%3Cpath d='M12 7.5v5.5M12 16v.5'/%3E%3C/svg%3E");
     --i-check: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m5 12.5 4.5 4.5L19 7.5'/%3E%3C/svg%3E");
     --i-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m9 6 6 6-6 6'/%3E%3C/svg%3E");
-    --i-arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12h14M13 6l6 6-6 6'/%3E%3C/svg%3E");
     --i-dots: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%23000'%3E%3Ccircle cx='6' cy='12' r='1.8'/%3E%3Ccircle cx='12' cy='12' r='1.8'/%3E%3Ccircle cx='18' cy='12' r='1.8'/%3E%3C/svg%3E");
 }
 
@@ -359,44 +358,7 @@
 .prose dl.tsc dd + dd { border-top: 1px solid var(--border); }
 .prose dl.tsc dd > :last-child { margin-bottom: 0; }
 
-/* --- Chips, the position block and "At a glance" --------------------------------------------------------------- */
-
-.chip.warn { border-color: color-mix(in srgb, var(--warning) 50%, transparent); color: var(--text); }
-.chip.warn i { width: 14px; height: 14px; flex: none; background: var(--warning); -webkit-mask: var(--i-warn) center / contain no-repeat; mask: var(--i-warn) center / contain no-repeat; }
-
-/* What a process takes and leaves: linear, nonlinear, cfa, or either. */
-.dm {
-    display: inline-block;
-    padding: 2px 8px;
-    border: 1px solid color-mix(in srgb, currentColor 45%, transparent);
-    border-radius: 999px;
-    font: 500 10.5px/1.5 var(--font-mono);
-    white-space: nowrap;
-    color: var(--text-2);
-}
-.dm-linear { color: var(--s1); }
-.dm-nonlinear { color: var(--s7); }
-.dm-cfa { color: var(--s2); }
-
-.prose .pos { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr) minmax(0, 1fr); gap: 10px; margin: 0 0 12px; }
-.prose .pos.pos-any { grid-template-columns: minmax(0, 1fr); }
-.prose .pos > div { min-width: 0; padding: 14px 16px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--card); }
-.prose .pos > div.here { border-color: color-mix(in srgb, var(--s) 55%, transparent); background: color-mix(in srgb, var(--s) 9%, var(--card)); }
-.prose .pos p { max-width: none; margin: 6px 0 0; font-size: 13px; }
-.prose .pos .k { margin: 0 0 8px; font: 600 10.5px var(--font-mono); letter-spacing: .1em; text-transform: uppercase; color: var(--text-3); }
-.prose .pos .n { display: flex; align-items: center; gap: 8px; margin: 0; font: 600 15px var(--font-display); color: var(--text); }
-.prose .pos .n a { color: var(--s); text-decoration: none; }
-.prose .pos .n a:hover { text-decoration: underline; }
-.prose .pos .n i { flex: none; width: 22px; height: 22px; border-radius: 50%; background: var(--s); color: var(--bg); font: 600 11px var(--font-mono); display: grid; place-items: center; font-style: normal; }
-.prose .pos .edge .n { color: var(--text-2); }
-/* On the tinted card of the page's own stage the hue and the dimmest text color fall under 4.5:1. */
-.prose .pos .here .k { color: var(--text-2); }
-.prose .pos .here .n a { color: var(--text); }
-.prose .linbar { display: grid; grid-template-columns: auto minmax(60px, 1fr) auto; gap: 8px 12px; align-items: center; margin: 0 0 8px; font: 500 12px var(--font-mono); color: var(--text-3); }
-.prose .linbar .bar { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 4px; height: 6px; }
-.prose .linbar .bar i { border-radius: 3px; background: var(--c); opacity: .35; }
-.prose .linbar .bar i.on { opacity: 1; transform: scaleY(1.7); }
-.prose .linbar .note { grid-column: 1 / -1; font: 13px var(--font-body); color: var(--text-2); }
+/* --- "At a glance" --------------------------------------------------------------------------------------------- */
 
 .prose dl.glance {
     display: grid;
@@ -414,76 +376,8 @@
 .prose dl.glance dd { margin: 0; font-size: 13.5px; color: var(--text-2); }
 .prose dl.glance dd.mono { font-size: 12.5px; color: var(--text); overflow-wrap: anywhere; }
 
-/* --- A page without the right rail: a tutorial or workflow, whose steps need the width -------------------------- */
+/* --- Buttons -------------------------------------------------------------------------------------------------- */
 
-.layout.layout-two { grid-template-columns: var(--side-w) minmax(0, 1fr); }
-.side-left .toc-list ul { padding-left: 12px; }
-.side-left .toc-list li a { font-size: 13px; padding: 4px 10px; }
-.side li a.in-view { color: var(--accent); border-left-color: var(--accent); }
-:root[data-theme="light"] .side li a.in-view { color: var(--accent-hover); }
-.drawer-host .side-left { display: none; }
-
-/* --- The catalog ---------------------------------------------------------------------------------------------- */
-
-.catalog .prose .reach { margin-bottom: 28px; }
-.lane {
-    margin: 0 0 30px;
-    border: 1px solid var(--border);
-    border-top: 3px solid var(--s);
-    border-radius: var(--radius-lg);
-    background: var(--card);
-    overflow: hidden;
-    scroll-margin-top: calc(var(--nav-h) + 16px);
-}
-.lane > header { display: grid; grid-template-columns: 32px minmax(0, 1fr) auto; gap: 14px; align-items: center; padding: 16px 20px; border-bottom: 1px solid var(--border); background: var(--bg-2); }
-.lane > header i { width: 32px; height: 32px; border-radius: 50%; background: var(--s); color: var(--bg); font: 600 13px var(--font-mono); display: grid; place-items: center; font-style: normal; }
-.lane > header h2 { font-size: 19px; }
-.lane > header p { margin: 2px 0 0; font-size: 13px; color: var(--text-2); }
-.lane .cnt { font: 500 12px var(--font-mono); color: var(--text-3); white-space: nowrap; }
-.lane .cath { padding: 14px 20px 8px; font: 600 12px var(--font-mono); letter-spacing: .06em; text-transform: uppercase; color: var(--text-3); }
-.lane .lane-empty { margin: 0; padding: 14px 20px; font-size: 13.5px; color: var(--text-3); }
-.prows { list-style: none; margin: 0; padding: 0; }
-.prow {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr) minmax(0, 1.3fr);
-    gap: 4px 14px;
-    align-items: baseline;
-    padding: 10px 20px;
-    border-top: 1px solid var(--border);
-}
-.prow:hover { background: color-mix(in srgb, var(--s) 6%, transparent); }
-.prow > a { font-weight: 600; font-size: 14px; color: var(--text); overflow-wrap: anywhere; }
-.prow > a:hover { color: var(--accent); }
-.prow .sum { font-size: 13px; color: var(--text-2); }
-.prow .meta { display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: baseline; min-width: 0; }
-.prow .path { font: 11.5px var(--font-mono); color: var(--text-3); overflow-wrap: anywhere; }
-.lane-list a { display: flex !important; align-items: center; gap: 8px; }
-.lane-list .dot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--s); }
-.lane-list .n { margin-left: auto; font: 11px var(--font-mono); color: var(--text-3); }
-.side .legend { display: grid; gap: 8px; padding: 0 10px; font-size: 12.5px; color: var(--text-2); }
-.side .legend-note { margin: 10px 10px 0; font-size: 12.5px; color: var(--text-3); }
-
-/* --- The home page -------------------------------------------------------------------------------------------- */
-
-.home .kicker { margin: 0; font: 600 12px/1 var(--font-mono); letter-spacing: .1em; text-transform: uppercase; color: var(--accent); }
-:root[data-theme="light"] .home .block-alt .kicker { color: var(--accent-hover); }
-.hero { position: relative; overflow: hidden; padding: 64px 0 48px; }
-.hero-glow {
-    position: absolute;
-    left: 50%;
-    top: -260px;
-    width: 1100px;
-    height: 620px;
-    transform: translateX(-50%);
-    background: radial-gradient(closest-side, var(--glow), transparent 70%);
-    filter: blur(10px);
-    pointer-events: none;
-}
-.hero-row { position: relative; display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); gap: 48px; align-items: center; }
-.hero h1 { margin: 16px 0 18px; font-size: clamp(34px, 4.2vw, 52px); font-weight: 700; text-wrap: balance; overflow-wrap: anywhere; }
-.hero h1 em { font-style: normal; color: var(--accent); }
-.hero .lede { max-width: 58ch; margin: 0 0 26px; font-size: 17.5px; color: var(--text-2); }
-.hero .cta { display: flex; gap: 12px; flex-wrap: wrap; margin: 0; }
 .btn {
     display: inline-flex;
     align-items: center;
@@ -499,67 +393,38 @@
 .btn:hover { border-color: var(--accent); color: var(--text); }
 .btn-primary { border-color: transparent; background: var(--accent); color: var(--on-accent); }
 .btn-primary:hover { background: var(--accent-hover); color: var(--on-accent); }
-.btn-primary::after { content: ""; width: 16px; height: 16px; background: currentColor; -webkit-mask: var(--i-arrow) center / contain no-repeat; mask: var(--i-arrow) center / contain no-repeat; }
 /* The download buttons: a paragraph of links, each a bold lead over what the file is for. */
 .prose .downloads { display: flex; flex-wrap: wrap; gap: 12px; max-width: none; margin: 0 0 16px; }
 .prose .downloads .btn { flex: 1 1 260px; flex-direction: column; align-items: flex-start; gap: 2px; padding: 14px 18px; font-size: 14px; font-weight: 400; text-decoration: none; }
 .prose .downloads .btn strong { color: inherit; font-size: 17px; }
-.prose .downloads .btn::after { display: none; }
-.hero .notice {
-    display: grid;
-    grid-template-columns: 18px minmax(0, 1fr);
-    gap: 12px;
-    margin: 24px 0 0;
-    padding: 14px 16px;
-    border: 1px solid color-mix(in srgb, var(--warning) 40%, transparent);
-    border-radius: var(--radius);
-    background: color-mix(in srgb, var(--warning) 10%, var(--card));
-    font-size: 14.5px;
-    color: var(--text-2);
-}
-.hero .notice i { width: 18px; height: 18px; margin-top: 3px; background: var(--warning); -webkit-mask: var(--i-warn) center / contain no-repeat; mask: var(--i-warn) center / contain no-repeat; }
-.hero .shot { margin: 0; border: 1px solid var(--border-strong); border-radius: var(--radius-lg); background: var(--surface); box-shadow: var(--shadow), 0 30px 120px -40px var(--glow); overflow: hidden; }
-.hero .shot img { display: block; width: 100%; height: auto; }
-.hero .shot figcaption { padding: 10px 14px; border-top: 1px solid var(--border); font-size: 13px; color: var(--text-3); }
-.home .block { padding: 56px 0; }
-.home .block-alt { background: var(--bg-2); border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); }
-.home .sec-head { max-width: 640px; margin-bottom: 28px; }
-.home .sec-head h2 { margin: 10px 0; font-size: clamp(24px, 2.6vw, 32px); }
-.home .sec-head h2 a { color: inherit; }
-.home .sec-head h2 a:hover { color: var(--accent); }
-.home .sec-head p:not(.kicker) { margin: 0; color: var(--text-2); }
-.cards { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 18px; }
-.cards.cards-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-.cards.cards-2, .cards.cards-1 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-.cards > li { display: grid; min-width: 0; }
-.card {
-    display: block;
-    min-width: 0;
-    padding: 22px;
-    border: 1px solid var(--border);
-    border-radius: var(--radius-lg);
-    background: var(--card);
-    color: inherit;
-    transition: border-color .2s, transform .2s, box-shadow .2s;
-}
-a.card:hover { border-color: var(--border-strong); transform: translateY(-2px); box-shadow: var(--shadow); color: inherit; }
-.card .tag, .card .count { display: block; font: 500 11px var(--font-mono); letter-spacing: .1em; text-transform: uppercase; color: var(--text-3); }
-.card .count { float: right; letter-spacing: 0; text-transform: none; }
-.card b { display: block; margin: 10px 0 8px; font: 600 17px/1.25 var(--font-display); color: var(--text); }
-.card .count + b { margin-top: 0; }
-.card .text { display: block; font-size: 14.5px; color: var(--text-2); }
-.track { list-style: none; position: relative; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(var(--n, 8), minmax(0, 1fr)); gap: 8px; }
-.track::before { content: ""; position: absolute; left: calc(50% / var(--n, 8)); right: calc(50% / var(--n, 8)); top: 15px; height: 2px; background: var(--border-strong); }
-.track a { display: flex; flex-direction: column; align-items: center; gap: 8px; min-width: 0; text-align: center; font-size: 12.5px; color: var(--text-2); overflow-wrap: anywhere; }
-.track a:hover { color: var(--text); }
-.track i { position: relative; z-index: 1; width: 32px; height: 32px; border: 2px solid var(--border-strong); border-radius: 50%; background: var(--bg-2); color: var(--text-2); font: 600 12px var(--font-mono); display: grid; place-items: center; font-style: normal; }
-.track li:first-child i { border-color: var(--accent); background: var(--accent); color: var(--on-accent); }
-.home .two { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 40px; align-items: start; }
-.links { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
-.links a { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 10px 12px; border: 1px solid transparent; border-radius: 10px; color: var(--text-2); }
-.links a::after { content: ""; flex: none; width: 14px; height: 14px; background: var(--text-3); -webkit-mask: var(--i-chevron) center / contain no-repeat; mask: var(--i-chevron) center / contain no-repeat; }
-.links a:hover { border-color: var(--border); background: var(--card); color: var(--text); }
-.home .version-note { margin: 24px 0 0; font-size: 13.5px; color: var(--text-3); }
+
+/* --- The catalog ---------------------------------------------------------------------------------------------- */
+
+.catalog dl { margin: 0; }
+.catalog dl > div { display: grid; grid-template-columns: minmax(0, 230px) minmax(0, 1fr); gap: 2px 20px; padding: 7px 0; border-bottom: 1px solid var(--border); }
+.catalog dt { margin: 0; }
+.catalog dt a { text-decoration: none; }
+.catalog dd { margin: 0; }
+
+/* --- The home page -------------------------------------------------------------------------------------------- */
+
+.home { max-width: 920px; padding-top: 40px; padding-bottom: 80px; }
+.home:focus { outline: none; }
+.home h1 { font-size: clamp(28px, 4vw, 38px); font-weight: 700; }
+.home h2 { margin: 40px 0 10px; font-size: 22px; }
+.home .search { margin: 20px 0 16px; }
+.home .search input { height: 54px; border-radius: var(--radius); font-size: 17px; }
+.home ul { list-style: none; margin: 0; padding: 0; }
+.starts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+.starts a { display: block; height: 100%; padding: 14px 16px; border: 1px solid var(--border-strong); border-radius: var(--radius); color: var(--text); }
+.starts a:hover { border-color: var(--accent); color: var(--text); }
+.starts b { display: block; font-weight: 600; }
+.starts span { font-size: 14.5px; color: var(--text-2); }
+.wants { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 40px; }
+.wants li { padding: 8px 0; border-bottom: 1px solid var(--border); }
+.wants span { color: var(--text-3); }
+.wants a { text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px; }
+.more { display: flex; flex-wrap: wrap; gap: 6px 22px; }
 
 /* --- Code: the highlighter's colors on the code block's dark ground, the same in both themes -------------------- */
 
@@ -600,14 +465,9 @@ a.card:hover { border-color: var(--border-strong); transform: translateY(-2px); 
     .tut { grid-template-columns: minmax(0, 1fr); }
     .tut > .fig, .tut > ol.tsteps { grid-column: 1; grid-row: auto; }
     .tut > .fig { position: static; max-width: 760px; }
-    .prose .pos { grid-template-columns: minmax(0, 1fr); }
-    .cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-    .track { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 18px 8px; }
-    .track::before { display: none; }
 }
 
 @media (max-width: 820px) {
-    .layout.layout-two { grid-template-columns: minmax(0, 1fr); }
     .ctl { grid-template-columns: minmax(0, 1fr); }
     .ctl .lab { border-right: 0; border-bottom: 1px solid var(--border); padding: 12px 16px; }
     .ctl .body { padding: 14px 16px 16px; }
@@ -618,18 +478,10 @@ a.card:hover { border-color: var(--border-strong); transform: translateY(-2px); 
     .prose dl.tsc .ts { grid-template-columns: minmax(0, 1fr); }
     .prose dl.tsc dt, .prose dl.tsc dd { grid-column: 1; grid-row: auto; }
     .prose dl.tsc dd { border-left: 0; border-top: 1px solid var(--border); }
-    .prow { grid-template-columns: minmax(0, 1fr); }
-    .lane > header { grid-template-columns: 32px minmax(0, 1fr); padding: 14px 16px; }
-    .lane .cnt { display: none; }
-    .lane .cath, .prow, .lane .lane-empty { padding-left: 16px; padding-right: 16px; }
-    .hero { padding: 40px 0 36px; }
-    .hero-row, .home .two { grid-template-columns: minmax(0, 1fr); gap: 32px; }
-    .home .block { padding: 40px 0; }
-    .cards, .cards.cards-3, .cards.cards-2 { grid-template-columns: minmax(0, 1fr); }
+    .starts, .wants, .catalog dl > div { grid-template-columns: minmax(0, 1fr); }
 }
 
 @media (max-width: 480px) {
-    .track { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .prose ol.tsteps > li { padding: 56px 16px 16px; }
     .prose ol.tsteps > li::before { left: 16px; top: 14px; }
 }

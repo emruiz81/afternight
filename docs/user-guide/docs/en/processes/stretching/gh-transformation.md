@@ -1,10 +1,10 @@
 ---
 kind: process
-stage: stretch
 menu: Process > Intensity Transformations > Generalized Hyperbolic Transformation
 summary: >-
   Stretches a linear image with a generalized hyperbolic curve placed around a symmetry point, or with the histogram,
   arcsinh, linear, inversion and statistics-derived curves the same task offers.
+search: [ghs, hyperbolic stretch, stretch]
 data_in: linear
 data_out: nonlinear
 destructive: true

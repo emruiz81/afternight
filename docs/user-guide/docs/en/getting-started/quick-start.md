@@ -1,10 +1,10 @@
 ---
 kind: tutorial
-stages: [calibrate, register, stack]
 menu: Process > Preprocess > Image Integration Lite
 summary: >-
   Calibrate, register and stack your first set of frames with Image Integration Lite, a task opened from the
   Integration place.
+search: [stack your first image, how to stack, tutorial, beginner]
 needs: []
 ---
 # Quick Start

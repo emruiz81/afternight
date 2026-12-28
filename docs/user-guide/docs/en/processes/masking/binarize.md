@@ -1,10 +1,10 @@
 ---
 kind: process
-stage: any
 menu: Process > Intensity Transformations > Binarize
 summary: >-
   Sets every sample to the highest or the lowest value of its pixel type, by whether it reaches a threshold, to turn
   a soft mask or an image into a hard black and white one.
+search: [threshold, black and white]
 data_in: either
 data_out: nonlinear
 destructive: true

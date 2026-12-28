@@ -1,10 +1,10 @@
 ---
 kind: process
-stage: finish
 menu: Process > Details > Dark Structure Enhance
 summary: >-
   Darkens the places that are darker than their large-scale surroundings, such as dust lanes and dark nebulae, through
   a mask it builds from the image with a starlet transform.
+search: [dust lanes, dark nebula]
 data_in: nonlinear
 data_out: nonlinear
 destructive: true

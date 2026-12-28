@@ -3,6 +3,7 @@ kind: interface
 summary: >-
   The Integration place: the ways to stack your frames, the single steps of calibration, registration and stacking,
   and the list of integration jobs with their last runs, the one running first.
+search: [stacking, integration]
 ---
 # Integration Hub
 

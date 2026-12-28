@@ -1,10 +1,10 @@
 ---
 kind: process
-stage: noise
 menu: Process > Filters > Banding Reduction Filter
 summary: >-
   Evens out horizontal or vertical banding: measures the median of every row or column and adds to it the one constant
   that brings it to the level of the brightest.
+search: [banding, stripes, lines in the image]
 data_in: linear
 data_out: linear
 destructive: true

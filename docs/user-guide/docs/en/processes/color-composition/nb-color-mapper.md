@@ -1,10 +1,10 @@
 ---
 kind: process
-stage: stretch
 menu: Process > Color Spaces > NB Color Mapper
 summary: >-
   Gives each narrowband master, or a color image, a stretch and a hue of its own and screen-blends them into one new
   color image, with an optional background neutralization and output stretch.
+search: [narrowband, sho, hoo, map narrowband to color]
 data_in: linear
 data_out: nonlinear
 destructive: false

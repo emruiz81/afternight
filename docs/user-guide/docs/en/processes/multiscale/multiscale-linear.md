@@ -1,10 +1,10 @@
 ---
 kind: process
-stage: noise
 menu: Process > Multiscale > Multiscale Linear Transform
 summary: >-
   Splits each channel into detail layers of growing scale and a residual, lets you weight, denoise and dering each
   layer, and adds them back: noise reduction and detail work scale by scale.
+search: [wavelets, mlt, sharpen, reduce noise]
 data_in: linear
 data_out: linear
 destructive: true

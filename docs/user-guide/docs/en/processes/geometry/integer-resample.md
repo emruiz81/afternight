@@ -1,10 +1,10 @@
 ---
 kind: process
-stage: any
 menu: Process > Geometry > Integer Resample
 summary: >-
   Makes an image, or every frame of a sequence, smaller or larger by a whole factor: it combines each block of samples
   into one, or copies each sample into a block, without interpolating.
+search: [bin, binning, downsample]
 data_in: either
 data_out: either
 destructive: true

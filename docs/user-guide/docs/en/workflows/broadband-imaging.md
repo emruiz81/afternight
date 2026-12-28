@@ -1,9 +1,9 @@
 ---
 kind: workflow
-stages: [calibrate, register, stack, color, noise, stretch, finish]
 summary: >-
   Take one night of broadband frames from a color or a mono camera through calibration, stacking, gradient and color
   correction, noise reduction and the stretch to a finished picture.
+search: [galaxy, osc, one-shot color, lrgb workflow]
 needs: []
 ---
 # Broadband Imaging

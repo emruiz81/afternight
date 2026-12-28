@@ -3,6 +3,7 @@ kind: interface
 summary: >-
   Makes a picture of a plate-solved image with its deep-sky objects, bright stars and coordinates named on it, ready
   to share or print, and exports it or opens it as an image.
+search: [label objects, names of objects, constellations, galaxies]
 menu: Image > Information > Annotate Image...
 ---
 # Annotate Image

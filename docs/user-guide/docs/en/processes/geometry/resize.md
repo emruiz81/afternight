@@ -1,10 +1,10 @@
 ---
 kind: process
-stage: any
 menu: Process > Geometry > Resize
 summary: >-
   Resamples an image, or every frame of a sequence, to a new width and height in pixels, through an interpolation you
   choose, for a delivery size or a lighter image to work on.
+search: [scale, make smaller, change size, enlarge]
 data_in: either
 data_out: either
 destructive: true

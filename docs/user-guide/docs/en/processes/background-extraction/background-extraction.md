@@ -1,10 +1,10 @@
 ---
 kind: process
-stage: color
 menu: Process > Background Modelization > Background Extraction
 summary: >-
   Fits a smooth surface through background samples you place, by a grid or by clicking the preview, and subtracts it
   from the image or divides the image by it, to remove a gradient.
+search: [remove gradient, light pollution, flatten background]
 data_in: linear
 data_out: linear
 destructive: true

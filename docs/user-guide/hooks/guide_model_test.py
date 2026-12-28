@@ -24,11 +24,9 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import guide_model as model  # noqa: E402
 
 GUIDE_DIR = pathlib.Path(__file__).resolve().parents[1]
-STAGE_IDS = ['calibrate', 'register', 'stack', 'color', 'noise', 'stretch', 'finish', 'any']
 
 PROCESS_PAGE = """---
 kind: process
-stage: stretch
 menu: Process > Intensity Transformations > Histogram Transformation
 summary: >-
   Maps the image through a shadows, midtones and highlights transfer.
@@ -76,14 +74,14 @@ class FrontMatterTests(TempDir):
         front = model.split_front_matter(PROCESS_PAGE)
         self.assertTrue(front.present)
         self.assertIsNone(front.error)
-        self.assertEqual(front.meta['stage'], 'stretch')
+        self.assertEqual(front.meta['preview'], 'real-time')
         self.assertIs(front.meta['destructive'], True)
         self.assertEqual(front.meta['summary'], 'Maps the image through a shadows, midtones and highlights transfer.')
         self.assertEqual(front.key_lines['kind'], 2)
-        self.assertEqual(front.key_lines['menu'], 4)
+        self.assertEqual(front.key_lines['menu'], 3)
         self.assertNotIn('enabled', front.key_lines)
         self.assertTrue(front.body.startswith('# Histogram Transformation'))
-        self.assertEqual(front.body_line, 19)
+        self.assertEqual(front.body_line, 18)
 
     def test_a_dotted_end_line_closes_the_front_matter_as_mkdocs_allows(self):
         front = model.split_front_matter('---\nkind: reference\n...\n# Title\n')
@@ -110,23 +108,21 @@ class FrontMatterTests(TempDir):
 
 class SchemaTests(unittest.TestCase):
     def problems(self, **meta):
-        return model.validate_meta(meta, STAGE_IDS)
+        return model.validate_meta(meta)
 
     def messages(self, **meta):
         return [message for _, message in self.problems(**meta)]
 
     def test_a_complete_process_page_is_valid(self):
-        self.assertEqual(model.validate_meta(model.split_front_matter(PROCESS_PAGE).meta, STAGE_IDS), [])
+        self.assertEqual(model.validate_meta(model.split_front_matter(PROCESS_PAGE).meta), [])
 
     def test_the_least_each_kind_needs_is_valid(self):
-        self.assertEqual(self.problems(kind='home'), [])
+        self.assertEqual(self.problems(**self.HOME), [])
         self.assertEqual(self.problems(kind='catalog', summary='Every process.'), [])
-        self.assertEqual(self.problems(kind='process', summary='Crops.', stage='any', menu='Process > Geometry > Crop'),
-                         [])
+        self.assertEqual(self.problems(kind='process', summary='Crops.', menu='Process > Geometry > Crop'), [])
         self.assertEqual(self.problems(kind='interface', summary='The viewer.'), [])
-        self.assertEqual(self.problems(kind='tutorial', summary='A first stack.', stages=['calibrate', 'stack'],
-                                       needs=[]), [])
-        self.assertEqual(self.problems(kind='workflow', summary='Broadband.', stages=STAGE_IDS[:7]), [])
+        self.assertEqual(self.problems(kind='tutorial', summary='A first stack.', needs=[]), [])
+        self.assertEqual(self.problems(kind='workflow', summary='Broadband.'), [])
         self.assertEqual(self.problems(kind='reference', summary='Formats.'), [])
 
     def test_an_unknown_kind_is_refused_and_nothing_else_is_judged(self):
@@ -138,46 +134,37 @@ class SchemaTests(unittest.TestCase):
         self.assertIn((('title'), 'unknown key `title`'), self.problems(kind='reference', summary='S.', title='T'))
 
     def test_a_key_of_another_kind_is_refused(self):
-        self.assertIn(('stage', '`stage` does not apply to a reference page'),
-                      self.problems(kind='reference', summary='S.', stage='any'))
+        self.assertIn(('masks', '`masks` does not apply to a reference page'),
+                      self.problems(kind='reference', summary='S.', masks='none'))
 
     def test_a_missing_required_key_is_named(self):
-        self.assertIn('a process page needs `menu`', self.messages(kind='process', summary='S.', stage='any'))
-        self.assertIn('a workflow page needs `stages`', self.messages(kind='workflow', summary='S.'))
+        self.assertIn('a process page needs `menu`', self.messages(kind='process', summary='S.'))
+        self.assertEqual(self.messages(kind='home'), ['a home page needs `starts`', 'a home page needs `wants`',
+                                                      'a home page needs `more`'])
         self.assertEqual(self.messages(kind='tutorial', summary='Installing.'), [])
         self.assertIn('a reference page needs `summary`', self.messages(kind='reference'))
 
-    def test_a_stage_must_exist(self):
-        messages = self.messages(kind='process', summary='S.', stage='polish', menu='Process > X')
-        self.assertTrue(any(message.startswith("`stage` is 'polish'") for message in messages), messages)
-
-    def test_stages_must_be_distinct_known_and_in_pipeline_order(self):
-        for stages in (['stack', 'calibrate'], ['stack', 'stack'], [], ['polish'], 'stack'):
-            with self.subTest(stages=stages):
-                self.assertEqual([key for key, _ in self.problems(kind='workflow', summary='S.', stages=stages)],
-                                 ['stages'])
-
     def test_a_menu_is_a_path_or_a_list_of_paths(self):
-        valid = dict(kind='process', summary='S.', stage='any')
+        valid = dict(kind='process', summary='S.')
         self.assertEqual(self.problems(menu=['Process > A > B', 'Image > C'], **valid), [])
         for menu in ('Process>A', 'Process >  A', ' > A', [], ['Process > A', 'Process > A'], 3):
             with self.subTest(menu=menu):
                 self.assertEqual([key for key, _ in self.problems(menu=menu, **valid)], ['menu'])
 
     def test_enumerations_and_booleans_take_only_their_values(self):
-        valid = dict(kind='process', summary='S.', stage='any', menu='Process > A')
+        valid = dict(kind='process', summary='S.', menu='Process > A')
         for key, value in (('data_in', 'raw'), ('data_out', True), ('preview', 'live'), ('masks', 'yes'),
                            ('destructive', 'yes'), ('sequences', 1), ('derived', 'true'), ('external', '')):
             with self.subTest(key=key):
                 self.assertEqual([found for found, _ in self.problems(**{key: value}, **valid)], [key])
 
     def test_glance_holds_only_its_four_texts(self):
-        valid = dict(kind='process', summary='S.', stage='any', menu='Process > A')
+        valid = dict(kind='process', summary='S.', menu='Process > A')
         self.assertEqual(self.problems(glance={'state': 'Linear.'}, **valid), [])
         self.assertEqual([key for key, _ in self.problems(glance={'when': 'Now.'}, **valid)], ['glance'])
 
     def test_controls_ignore_names_a_label_and_a_reason(self):
-        valid = dict(kind='process', summary='S.', stage='any', menu='Process > A')
+        valid = dict(kind='process', summary='S.', menu='Process > A')
         self.assertEqual(self.problems(controls_ignore=[{'label': 'Zoom', 'reason': 'Shared.'}], **valid), [])
         self.assertEqual([key for key, _ in self.problems(controls_ignore=[{'label': 'Zoom'}], **valid)],
                          ['controls_ignore'])
@@ -209,115 +196,33 @@ class SchemaTests(unittest.TestCase):
             with self.subTest(stated=stated):
                 self.assertEqual(model.page_runtimes(stated), ([], model.RUNTIMES_SHAPE))
 
-    HERO = {'lede': 'The guide.', 'actions': [{'label': 'Start', 'page': 'start/first.md'}]}
+    HOME = {'kind': 'home', 'starts': [{'title': 'Install', 'text': 'Set it up.', 'page': 'start/install.md'}],
+            'wants': [{'want': 'Remove the stars', 'pages': ['processes/starnet.md']}],
+            'more': ['reference/glossary.md']}
 
-    def test_the_home_page_states_its_hero_paths_and_popular_pages(self):
-        picture = dict(self.HERO, accent='guide', image='assets/a.png', alt='A window.', caption='The window.')
-        self.assertEqual(self.problems(kind='home', hero=self.HERO), [])
-        self.assertEqual(self.problems(
-            kind='home', hero=picture, notice='Unfinished.',
-            paths=[{'tag': 'First', 'title': 'Install', 'text': 'Set it up.', 'page': 'start/install.md'}],
-            popular=['start/first.md', 'reference/glossary.md']), [])
+    def test_the_home_page_links_pages_and_their_headings_by_their_source_path(self):
+        self.assertEqual(self.problems(**dict(
+            self.HOME, starts=[{'title': 'Install', 'text': 'Set it up.', 'page': 'start/install.md#linux'}],
+            wants=[{'want': 'Mask a star', 'pages': ['a.md', 'b.md#steps', {'label': 'Paint', 'page': 'b.md'}]}],
+            more=[{'label': 'Shortcuts', 'page': 'reference/keys.md'}, 'reference/glossary.md'])), [])
 
-    def test_a_hero_is_stated_whole(self):
-        def hero(**changes):
-            value = dict(self.HERO, **changes)
-            return [key for key, _ in self.problems(kind='home', hero={k: v for k, v in value.items()
-                                                                     if v is not None})]
-        self.assertEqual(hero(lede=None), ['hero'])
-        self.assertEqual(hero(actions=[]), ['hero'])
-        self.assertEqual(hero(actions=[{'label': 'Start', 'page': 'start/first.md'}] * 4), ['hero'])
-        self.assertEqual(hero(actions=[{'label': 'Start', 'page': 'start/first.html'}]), ['hero'])
-        self.assertEqual(hero(actions=[{'label': 'Start'}]), ['hero'])
-        self.assertEqual(hero(image='assets/a.png'), ['hero'])
-        self.assertEqual(hero(image='assets/a.png', alt='A window.'), ['hero'])
-        self.assertEqual(hero(title='Another title'), ['hero'])
+    def test_a_list_of_the_home_page_is_stated_whole(self):
+        start = self.HOME['starts'][0]
+        for key, value in (('starts', []), ('starts', start), ('starts', [{'title': 'Install', 'page': 'a.md'}]),
+                           ('starts', [dict(start, icon='x')]), ('starts', [dict(start, page='start/x.html')]),
+                           ('starts', [dict(start, page='/start/x.md')]), ('starts', [dict(start, page='a.md#')]),
+                           ('wants', []), ('wants', [{'want': 'Read'}]), ('wants', [{'want': 'Read', 'pages': []}]),
+                           ('wants', [{'want': '', 'pages': ['a.md']}]), ('wants', [{'want': 'Read', 'pages': ['A']}]),
+                           ('more', []), ('more', 'a.md'), ('more', ['Glossary']), ('more', [{'label': 'Keys'}])):
+            with self.subTest(key=key, value=value):
+                self.assertEqual([found for found, _ in self.problems(**dict(self.HOME, **{key: value}))], [key])
 
-    def test_paths_and_popular_name_pages_by_their_source_path(self):
-        path = {'tag': 'First', 'title': 'Install', 'text': 'Set it up.', 'page': 'start/install.md'}
-        self.assertEqual([key for key, _ in self.problems(kind='home', paths=[])], ['paths'])
-        self.assertEqual([key for key, _ in self.problems(kind='home', paths=[path] * 5)], ['paths'])
-        self.assertEqual([key for key, _ in self.problems(kind='home', paths=[dict(path, page='/start/x.md')])],
-                         ['paths'])
-        self.assertEqual([key for key, _ in self.problems(kind='home', paths=[dict(path, icon='x')])], ['paths'])
-        self.assertEqual([key for key, _ in self.problems(kind='home', popular=['a.md', 'a.md'])], ['popular'])
-        self.assertEqual([key for key, _ in self.problems(kind='home', popular=['Quick start'])], ['popular'])
-
-    def test_meta_images_names_the_home_pages_picture(self):
-        self.assertEqual(model.meta_images({'hero': {'image': 'assets/a.png'}}), ['assets/a.png'])
-        self.assertEqual(model.meta_images({'hero': 'x'}), [])
-        self.assertEqual(model.meta_images({}), [])
-
-
-def _luminance(color):
-    def channel(value):
-        value /= 255.0
-        return value / 12.92 if value <= 0.04045 else ((value + 0.055) / 1.055) ** 2.4
-    red, green, blue = (int(color[i:i + 2], 16) for i in (1, 3, 5))
-    return 0.2126 * channel(red) + 0.7152 * channel(green) + 0.0722 * channel(blue)
-
-
-def _contrast(first, second):
-    lighter, darker = sorted((_luminance(first), _luminance(second)), reverse=True)
-    return (lighter + 0.05) / (darker + 0.05)
-
-
-class StageTests(TempDir):
-    def test_the_guide_has_seven_stages_and_any_time_in_pipeline_order(self):
-        stages = model.load_stages(str(GUIDE_DIR))
-        self.assertEqual([stage.id for stage in stages], STAGE_IDS)
-        self.assertEqual([stage.number for stage in stages], [1, 2, 3, 4, 5, 6, 7, None])
-        self.assertEqual(stages[4].name, 'Noise & stars')
-
-    def test_the_image_is_linear_until_the_stretch_turns_it(self):
-        stages = model.load_stages(str(GUIDE_DIR))
-        self.assertEqual([stage.data for stage in stages],
-                         ['linear'] * 5 + ['turn', 'nonlinear', None])
-
-    def test_a_numbered_stage_states_where_the_image_stands_and_any_time_does_not(self):
-        hue = 'hue: {dark: "#FFFFFF", light: "#000000"}'
-        for first, last in (('', ''), ('data: sideways, ', ''), ('data: linear, ', 'data: linear, ')):
-            with self.subTest(first=first, last=last):
-                guide = self.write_stages('stages:\n  - {id: a, number: 1, %sname: A, description: D, %s}\n'
-                                          '  - {id: any, %sname: Any, description: D, %s}\n' % (first, hue, last, hue))
-                with self.assertRaisesRegex(model.GuideDataError, '`data`'):
-                    model.load_stages(guide)
-
-    def test_every_hue_is_readable_on_its_backgrounds(self):
-        for stage in model.load_stages(str(GUIDE_DIR)):
-            for color, backgrounds in ((stage.hue_dark, ('#0B0F1A', '#161D2E')), (stage.hue_light, ('#FAFAFA',
-                                                                                                   '#FFFFFF'))):
-                for background in backgrounds:
-                    with self.subTest(stage=stage.id, color=color, background=background):
-                        self.assertGreaterEqual(_contrast(color, background), 4.5)
-
-    def write_stages(self, text):
-        self.write('guide/data/stages.yml', text)
-        return str(self.root / 'guide')
-
-    def test_a_misnumbered_stage_is_refused(self):
-        hue = 'hue: {dark: "#FFFFFF", light: "#000000"}'
-        guide = self.write_stages('stages:\n  - {id: a, number: 2, name: A, description: D, %s}\n'
-                                  '  - {id: any, name: Any, description: D, %s}\n' % (hue, hue))
-        with self.assertRaisesRegex(model.GuideDataError, 'numbered 2'):
-            model.load_stages(guide)
-
-    def test_a_stage_without_a_hue_is_refused(self):
-        guide = self.write_stages('stages:\n  - {id: any, name: Any, description: D}\n')
-        with self.assertRaisesRegex(model.GuideDataError, 'hue'):
-            model.load_stages(guide)
-
-    def test_repeated_ids_are_refused(self):
-        stage = ('{id: a, number: %d, data: linear, name: A, description: D, '
-                 'hue: {dark: "#FFFFFF", light: "#000000"}}')
-        guide = self.write_stages('stages:\n  - %s\n  - %s\n  - {id: any, name: Any, description: D, '
-                                  'hue: {dark: "#FFFFFF", light: "#000000"}}\n' % (stage % 1, stage % 2))
-        with self.assertRaisesRegex(model.GuideDataError, 'repeat'):
-            model.load_stages(guide)
-
-    def test_a_missing_file_is_a_data_error(self):
-        with self.assertRaises(model.GuideDataError):
-            model.load_stages(str(self.root))
+    def test_a_pages_search_words_are_distinct_phrases(self):
+        self.assertEqual(self.problems(kind='reference', summary='S.', search=['remove stars', 'starless']), [])
+        for words in ([], 'starless', [''], ['Starless', 'starless'], [3]):
+            with self.subTest(words=words):
+                self.assertEqual([key for key, _ in self.problems(kind='reference', summary='S.', search=words)],
+                                 ['search'])
 
 
 class NavTests(TempDir):
@@ -336,15 +241,17 @@ class NavTests(TempDir):
             model.NavEntry('Curves', 'processes/curves.md', ('Processes', 'Stretching')),
         ])
 
-    def test_the_guide_navigates_each_of_its_pages_once(self):
+    def test_the_guide_navigates_each_of_its_pages_once_in_a_group(self):
         # The number of pages is not held: a page that outgrows its budget splits off a reference page.
         config = model.load_config(str(GUIDE_DIR))
         entries = model.nav_entries(config)
-        paths = [entry.path for entry in entries]
+        # A process of two menus is in two groups.
+        placed = [(entry.groups, entry.path) for entry in entries]
+        self.assertEqual(len(set(placed)), len(placed))
+        paths = {entry.path for entry in entries}
         self.assertGreaterEqual(len(paths), 113)
-        self.assertEqual(len(set(paths)), len(paths))
         docs = pathlib.Path(model.docs_dir(str(GUIDE_DIR), config))
-        self.assertEqual([path for path in paths if not (docs / path).is_file()], [])
+        self.assertEqual([path for path in sorted(paths) if not (docs / path).is_file()], [])
 
 
 class BodyTests(unittest.TestCase):
@@ -832,6 +739,31 @@ VOCABULARY = re.sub(r'(?ms)^allow:.*\Z', 'allow: []\n',
                     (GUIDE_DIR / 'data' / 'vocabulary.yml').read_text(encoding='utf-8'))
 
 
+class SearchesTests(TempDir):
+    def load(self, text):
+        self.write('data/searches.yml', text)
+        return model.load_searches(str(self.root))
+
+    def test_the_searches_are_read_with_their_pages(self):
+        searches = self.load('first: 1\nsearches:\n  crop: [a.md]\n  how to stack: &stack [b.md, c.md]\n  stack: *stack\n')
+        self.assertEqual(searches.first, 1)
+        self.assertEqual(searches.pages, {'crop': ['a.md'], 'how to stack': ['b.md', 'c.md'], 'stack': ['b.md', 'c.md']})
+
+    def test_the_guides_searches_name_pages_it_has(self):
+        searches = model.load_searches(str(GUIDE_DIR))
+        self.assertGreaterEqual(len(searches.pages), 50)
+        pages = {page for pages in searches.pages.values() for page in pages}
+        self.assertEqual([page for page in sorted(pages) if not (GUIDE_DIR / 'docs/en' / page).is_file()], [])
+
+    def test_searches_that_are_not_stated_whole_are_refused(self):
+        for text in ('first: 1\n', 'searches: {a: [a.md]}\n', 'first: 1\nsearches: {}\n', 'first: 1\nsearches: {a: []}\n',
+                     'first: 1\nsearches: {a: a.md}\n', 'first: 1\nsearches: {a: [a.html]}\n',
+                     'first: 2\nsearches: {a: [a.md]}\n', 'first: many\nsearches: {a: [a.md]}\n',
+                     'first: 1\nsearches: {a: [a.md]}\nlast: 1\n'):
+            with self.subTest(text=text), self.assertRaises(model.GuideDataError):
+                self.load(text)
+
+
 class LimitsTests(TempDir):
     def load(self, text):
         self.write('data/limits.yml', text)
@@ -847,7 +779,7 @@ class LimitsTests(TempDir):
         self.assertEqual((limits.image_longest_side, limits.image_max_bytes), (1600, 400 * 1024))
         self.assertEqual(limits.glossary_page, 'reference/glossary.md')
         self.assertEqual(limits.provenance, 'MEDIA_PROVENANCE.md')
-        self.assertIn('Stretching', limits.before_after_groups)
+        self.assertIn('Intensity Transformations', limits.before_after_groups)
         self.assertTrue(all(reason.strip() for reason in limits.before_after_exempt.values()))
 
     def test_a_large_page_has_the_budgets_its_kind_raises_and_the_others_unchanged(self):
