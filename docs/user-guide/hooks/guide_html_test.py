@@ -21,16 +21,8 @@ import guide_html  # noqa: E402
 
 def render(text):
     """Markdown as the guide renders it, for the parts these passes touch."""
-    return markdown.markdown(text, extensions=['tables', 'toc', 'def_list', 'admonition', 'pymdownx.details',
-                                               'pymdownx.superfences', 'pymdownx.arithmatex'],
-                             extension_configs={'toc': {'permalink': True},
-                                                'pymdownx.arithmatex': {'generic': True}})
-
-
-FIGURE = ('<figure class="an-figure"><div class="shotwrap"><a class="glightbox" href="w.png"><img src="w.png" alt="W">'
-          '</a><span class="pin" style="left:1%;top:2%"><span class="visually-hidden">Step </span>1</span>'
-          '<span class="pin" style="left:3%;top:4%"><span class="visually-hidden">Step </span>3</span></div>'
-          '<figcaption>The window.</figcaption></figure>')
+    return markdown.markdown(text, extensions=['tables', 'toc', 'admonition', 'pymdownx.superfences'],
+                             extension_configs={'toc': {'permalink': True}})
 
 
 class LiftTests(unittest.TestCase):
@@ -76,22 +68,10 @@ class ScrollerTests(unittest.TestCase):
         self.assertEqual(html.count('</table></div>'), 2)
         self.assertEqual(html.count('class='), 2)
 
-    def test_code_blocks_and_display_equations_can_take_the_focus(self):
-        html = guide_html.focusable_scrollers(render('```bash\nls\n```\n\n$$\nx^2\n$$\n'))
+    def test_code_blocks_can_take_the_focus(self):
+        html = guide_html.focusable_scrollers(render('```bash\nls\n```\n'))
         self.assertIn('<pre tabindex="0"', html)
-        self.assertIn('<div class="arithmatex" tabindex="0">', html)
         self.assertEqual(guide_html.focusable_scrollers(html), html)
-
-    def test_an_element_of_a_class_is_told_from_the_class_written_about(self):
-        html = render('Inline $x^2$.\n')
-        self.assertTrue(guide_html.has_class(html, 'arithmatex'))
-        self.assertFalse(guide_html.has_class(html, 'arith'))
-        self.assertTrue(guide_html.has_class('<pre id="a" class="wide an-mermaid dark">x</pre>', 'an-mermaid'))
-        self.assertFalse(guide_html.has_class('<pre class="an-mermaid-source">x</pre>', 'an-mermaid'))
-        self.assertFalse(guide_html.has_class('<pre data-class="an-mermaid">x</pre>', 'an-mermaid'))
-        written = render('The class `an-mermaid`, or class="an-mermaid".\n\n'
-                         '```html\n<pre class="an-mermaid">x</pre>\n```\n')
-        self.assertFalse(guide_html.has_class(written, 'an-mermaid'))
 
     def test_the_highlighters_line_anchors_leave_the_reading_and_tab_order(self):
         line = '<a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>ls'
@@ -107,31 +87,13 @@ class ScrollerTests(unittest.TestCase):
 
 
 class DressTests(unittest.TestCase):
-    PROCESS = ('Opening.\n\n## Before you start\n\n1. Not a step.\n\n## Steps\n\n1. **Open it.** Choose the menu.\n'
-               '2. **Set it.** Move it.\n\n## When it goes wrong\n\nThe preview is black\n'
-               ':   **Cause.** Too high.\n:   **Fix.** Lower it.\n\nNothing happens\n:   **Cause.** X. **Fix.** Y.\n')
-
-    def test_a_process_pages_steps_become_step_cards(self):
-        html = guide_html.dress_sections(render(self.PROCESS), 'process')
-        self.assertEqual(html.count('<ol class="steps">'), 1)
-        self.assertLess(html.index('id="steps"'), html.index('<ol class="steps">'))
-        self.assertIn('<ol>\n<li>Not a step.</li>', html)
-
-    def test_troubleshooting_definitions_become_cards_on_any_kind(self):
-        for kind in ('process', 'interface', 'reference'):
-            with self.subTest(kind=kind):
-                html = guide_html.dress_sections(render(self.PROCESS), kind)
-                self.assertIn('<dl class="tsc">', html)
-                self.assertEqual(html.count('<div class="ts">'), 2)
-                self.assertIn('<div class="ts"><dt>The preview is black</dt>\n<dd><strong>Cause.</strong> Too high.'
-                              '</dd>\n<dd><strong>Fix.</strong> Lower it.</dd></div>', html)
-
-    def test_a_table_of_settings_and_the_credits_are_dressed_on_any_kind(self):
-        html = guide_html.dress_sections(guide_html.wrap_tables(render(
+    def test_a_table_of_settings_and_the_credits_are_named(self):
+        html = guide_html.dress(guide_html.wrap_tables(render(
             '| Setting | What it does |\n| --- | --- |\n| A | B |\n\n| Format | Use |\n| --- | --- |\n| A | B |\n\n'
-            'Credits: a paper.\n')), 'interface')
+            'Credits: a paper.\n')))
         self.assertEqual((html.count('<table class="settings">'), html.count('<table>')), (1, 1))
         self.assertIn('<p class="credits">Credits: a paper.</p>', html)
+        self.assertEqual(guide_html.dress(html), html)
 
     def test_the_settings_of_a_process_end_with_what_every_process_shares(self):
         html = guide_html.end_settings(render('## Settings\n\nText.\n\n## Good to know\n\n- One.\n'), '../a.html#b')
@@ -140,58 +102,6 @@ class DressTests(unittest.TestCase):
         self.assertGreater(html.index('class="shared"'), html.index('Text.'))
         plain = render('## Steps\n\nText.\n')
         self.assertEqual(guide_html.end_settings(plain, 'a.html'), plain)
-
-    def test_a_definition_list_elsewhere_is_left_alone(self):
-        html = guide_html.dress_sections(render('## Terms\n\nLinear\n:   Not stretched.\n'), 'reference')
-        self.assertIn('<dl>', html)
-        self.assertNotIn('class="ts"', html)
-
-    def test_only_a_process_page_gets_step_cards(self):
-        self.assertNotIn('class="steps"', guide_html.dress_sections(render(self.PROCESS), 'interface'))
-
-    TUTORIAL = ('Opening.\n\n## What you need\n\n- Lights\n- Darks\n\n## Your camera\n\n- **Color.** One.\n'
-                '- **Mono.** Two.\n\n## Steps\n\nThe numbers match.\n\nFIGURE\n\n### Add the frames\n\nDrop them.\n\n'
-                '!!! see "You should see"\n    A list.\n\n### Check\n\nLook.\n\n### Run\n\nPress Run.\n\n'
-                '## The result\n\nOne master.\n\n## Next\n\n- [Levels](levels.md)\n')
-
-    def dressed(self, kind='tutorial', figure=FIGURE):
-        return guide_html.dress_sections(render(self.TUTORIAL).replace('<p>FIGURE</p>', figure), kind)
-
-    def test_a_tutorials_lists_become_the_branches_and_the_next_cards(self):
-        html = self.dressed()
-        self.assertIn('<ul>\n<li>Lights</li>', html)
-        self.assertIn('<ul class="branches">', html)
-        self.assertIn('<ul class="nextg">', html)
-
-    def test_a_tutorials_steps_sit_beside_their_figure_and_know_their_pins(self):
-        html = self.dressed()
-        tut = html[html.index('<div class="tut">'):html.index('<h2 id="the-result">')]
-        self.assertLess(html.index('<p>The numbers match.</p>'), html.index('<div class="tut">'))
-        self.assertTrue(tut.startswith('<div class="tut"><figure class="fig an-figure">'))
-        self.assertEqual(tut.count('<figure'), 1)
-        self.assertEqual(tut.count('<li'), 3)
-        self.assertIn('<li><h3 id="add-the-frames">', tut)
-        self.assertIn('<li class="nopin"><h3 id="check">', tut)
-        self.assertIn('<li><h3 id="run">', tut)
-        self.assertIn('<div class="admonition see">', tut[:tut.index('<li class="nopin">')])
-        self.assertTrue(tut.rstrip().endswith('</ol></div>'))
-
-    def test_steps_without_a_figure_run_the_full_width(self):
-        html = self.dressed(figure='')
-        self.assertIn('<div class="tut nofig"><ol class="tsteps">', html)
-        self.assertNotIn('nopin', html)
-
-    def test_the_result_is_boxed(self):
-        self.assertIn('<div class="result"><p>One master.</p></div>', self.dressed('workflow'))
-
-    def test_another_kind_keeps_a_tutorials_headings_plain(self):
-        html = self.dressed('reference')
-        for name in ('branches', 'nextg', 'tsteps', 'result'):
-            self.assertNotIn('class="%s"' % name, html)
-
-    def test_dressing_twice_changes_nothing_more(self):
-        once = guide_html.dress_sections(render(self.PROCESS), 'process')
-        self.assertEqual(once.count('class="ts"'), guide_html.dress_sections(once, 'process').count('class="ts"'))
 
 
 if __name__ == '__main__':

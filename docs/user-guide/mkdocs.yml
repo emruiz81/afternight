@@ -28,7 +28,7 @@ theme:
   logo: assets/images/interface/logo.png
   favicon: assets/images/interface/favicon.png
 
-# The one hook file registers the guide's `controls` and `figure` blocks itself and writes the search index.
+# The one hook file registers the guide's `figure` block itself and writes the search index.
 hooks:
   - hooks/guide_hooks.py
 
@@ -54,54 +54,21 @@ extra:
   guide_download: getting-started/installation.md
   # What every process window shares, which a process page's settings end by linking.
   guide_every_process: interface/tasks.md
-  # The runtimes, which a page loads only when its content has an element of the class (hooks/guide_hooks.py).
-  # Mermaid is 1 MB to download and 3.5 MB to compile, and few pages have a diagram; MathJax is 0.3 MB and 1 MB, and
-  # many pages have no equation. Both are vendored, so a copy opened from disk needs no network.
-  guide_runtimes:
-    - class: an-mermaid
-      scripts:
-        - assets/javascripts/mermaid/mermaid.min.js
-        - assets/javascripts/mermaid/mermaid-init.js
-    - class: arithmatex
-      scripts:
-        # The configuration loads first: it points MathJax at its vendored fonts.
-        - assets/javascripts/mathjax/mathjax-config.js
-        - assets/javascripts/mathjax/tex-mml-chtml.js
 
+# What the pages use, and nothing else.
 markdown_extensions:
-  - abbr
   - admonition
   - attr_list
-  - def_list
-  - footnotes
-  - md_in_html
   - tables
   - toc:
       permalink: true
       toc_depth: 3
-  - pymdownx.arithmatex:
-      generic: true
-  - pymdownx.betterem
-  - pymdownx.caret
-  - pymdownx.critic
-  - pymdownx.details
   - pymdownx.highlight:
       anchor_linenums: true
       line_spans: __span
       pygments_lang_class: true
-  - pymdownx.inlinehilite
   - pymdownx.keys
-  - pymdownx.mark
-  - pymdownx.smartsymbols
-  - pymdownx.superfences:
-      custom_fences:
-        - name: mermaid
-          # Drawn by the vendored runtime (mermaid-init.js), so a copy opened from file:// needs no network.
-          class: an-mermaid
-          format: !!python/name:pymdownx.superfences.fence_code_format
-  - pymdownx.tabbed:
-      alternate_style: true
-  - pymdownx.tilde
+  - pymdownx.superfences
 
 nav:
   - Home: index.md

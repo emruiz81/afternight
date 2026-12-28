@@ -20,11 +20,8 @@ import guide_html
 
 _HEADING = re.compile(r'<h[23]\b[^>]*>(.*?)</h[23]>', re.DOTALL)
 _HEADERLINK = re.compile(r'<a class="headerlink"[^>]*>.*?</a>', re.DOTALL)
-# What a reader does not search for: code, diagrams' source, scripts and styles, and equations' TeX.
-_UNSEARCHED = re.compile(
-    r'<(pre|script|style)\b[^>]*>.*?</\1>'
-    r'|<span class="arithmatex"[^>]*>.*?</span>'
-    r'|<div class="arithmatex"[^>]*>.*?</div>', re.DOTALL)
+# What a reader does not search for: code, scripts and styles.
+_UNSEARCHED = re.compile(r'<(pre|script|style)\b[^>]*>.*?</\1>', re.DOTALL)
 
 
 def page_entry(content, location, name, title='', menu=(), summary='', words=()):

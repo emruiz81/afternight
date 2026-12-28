@@ -11,13 +11,10 @@ and the rules it is held to. A fact that has a source elsewhere is not repeated 
 its nav label, what it is for is its first sentence, the category is its nav group, related pages are links in its
 text, and its budget lives in `data/limits.yml`.
 
-A page that states a `summary` is an older page, not yet written to docs/dev/USER_GUIDE_STYLE.md: it keeps the keys and
-the blocks it was written with, and is not held to that guide's rules.
-
-The module also reads a page's body as what it says - its headings, lists, tables and prose, outside code and math -
-for the rules that hold a page to its shape, its budget and its vocabulary - and the inventories of the controls
-every process window opens with (`data/ui/`) and of the main window's own parts (`data/ui/shell/`), which tests of
-the application write and a page's `controls` blocks are held to, and the record of the main window's menu bar
+The module also reads a page's body as what it says - its headings, lists, tables and prose, outside code - for the
+rules that hold a page to its shape, its budget and its vocabulary - and the inventories of the controls every process
+window opens with (`data/ui/`) and of the main window's own parts (`data/ui/shell/`), which tests of the application
+write and the names a page gives are held to, and the record of the main window's menu bar
 (`data/ui/shell/shell.menu-bar.json`), which a page's `menu` paths are held to.
 
 Tests: docs/user-guide/hooks/guide_model_test.py
@@ -35,32 +32,25 @@ from dataclasses import dataclass, field
 import yaml
 
 KINDS = ('home', 'catalog', 'process', 'interface', 'tutorial', 'workflow', 'reference')
-DATA_STATES = ('linear', 'nonlinear', 'either', 'cfa')
 PREVIEW_MODES = ('real-time', 'static', 'none')
 MASK_MODES = ('post-blend', 'modulates', 'none')
-GLANCE_KEYS = ('enabled', 'inputs', 'outputs', 'state')
 MENU_SEPARATOR = ' > '
 
 _ALL = frozenset(KINDS)
 _PROCESS = frozenset({'process'})
-_SPANNING = frozenset({'tutorial', 'workflow'})
 
 # Every key a page may state, with the kinds that may state it.
 KEY_KINDS = {
     'kind': _ALL,
-    'summary': _ALL - {'home'},
+    'summary': frozenset({'catalog'}),
     'menu': _ALL,
-    'data_in': _PROCESS,
-    'data_out': _PROCESS,
-    'destructive': _PROCESS,
     'preview': _PROCESS,
     'sequences': _PROCESS,
     'masks': _PROCESS,
     'external': _PROCESS,
     'glance': _PROCESS,
     'derived': _PROCESS,
-    'controls_ignore': _PROCESS | frozenset({'interface'}),
-    'needs': _SPANNING,
+    'controls_ignore': _PROCESS,
     'search': _ALL - {'home'},
     'starts': frozenset({'home'}),
     'wants': frozenset({'home'}),
@@ -84,7 +74,6 @@ _FENCE = re.compile(r'^\s*(`{3,}|~{3,})')
 _FENCE_LANGUAGE = re.compile(r'\s*\{?\s*\.?([A-Za-z0-9_+-]*)')
 _ATX_H1 = re.compile(r'^ {0,3}#(?:[ \t]+|$)')
 _HTML_H1 = re.compile(r'<h1[\s>]', re.IGNORECASE)
-_ATX_SECTION = re.compile(r'^ {0,3}(#{1,2})[ \t]+(.*?)(?:[ \t]+#+)?[ \t]*$')
 _HTML_COMMENT = re.compile(r'<!--.*?-->', re.DOTALL)
 _MARKDOWN_IMAGE = re.compile(
     r'!\[(?:[^\]\\]|\\.)*\]\(\s*(?:<([^>]*)>|([^)\s]+))(?:\s+(?:"[^"]*"|\'[^\']*\'))?\s*\)')
@@ -210,23 +199,19 @@ def validate_meta(meta):
     check('menu', lambda value: _is_menu_path(value) or (is_list_of(_is_menu_path, allow_empty=False)(value)
                                                          and len(set(value)) == len(value)),
           'a menu path, or a list of distinct menu paths, with " > " between the levels')
-    check('data_in', lambda value: value in DATA_STATES, 'one of ' + ', '.join(DATA_STATES))
-    check('data_out', lambda value: value in DATA_STATES, 'one of ' + ', '.join(DATA_STATES))
-    for key in ('destructive', 'sequences', 'derived'):
+    for key in ('sequences', 'derived'):
         check(key, lambda value: isinstance(value, bool), 'true or false')
     check('preview', lambda value: value in PREVIEW_MODES, 'one of ' + ', '.join(PREVIEW_MODES))
     check('masks', lambda value: value in MASK_MODES, 'one of ' + ', '.join(MASK_MODES))
     check('external', _is_text, '`none` or a short phrase naming what the process needs')
-    check('glance', lambda value: (isinstance(value, dict) and value
-                                   and all(key in GLANCE_KEYS and _is_text(text) for key, text in value.items())),
-          'a mapping of %s to text' % ', '.join(GLANCE_KEYS))
+    check('glance', lambda value: isinstance(value, dict) and set(value) == {'state'} and _is_text(value['state']),
+          'a mapping of `state` to the image the process suits')
     check('controls_ignore', is_list_of(lambda item: (isinstance(item, dict)
                                                       and set(item) in ({'label', 'reason'},
                                                                         {'label', 'object', 'reason'})
                                                       and all(_is_text(value) for value in item.values()))),
           'a list of {label, reason}, each with the `object` of the one control meant when the window has several of '
           'that label')
-    check('needs', is_list_of(_is_text), 'a list of short phrases, empty when nothing outside AfterNight is needed')
     check('search', lambda value: (is_list_of(_is_text, allow_empty=False)(value)
                                    and len({text.lower() for text in value}) == len(value)),
           'a list of distinct phrases a reader may type for the page')
@@ -237,11 +222,6 @@ def validate_meta(meta):
     check('more', is_list_of(_is_target, allow_empty=False),
           'a list of pages, each its path under the docs folder or {label, page}')
     return problems
-
-
-def is_older(meta):
-    """Whether a page states its `summary`, which a page written to the style guide says in its first sentence."""
-    return 'summary' in meta and meta.get('kind') != 'catalog'
 
 
 def menu_paths(meta):
@@ -270,42 +250,6 @@ def state_release(text, version):
         return _RELEASE_FILE.sub(lambda match: match.group(1) + version, text)
     text = _RELEASE_DOWNLOAD.sub(lambda match: match.group(1) + 'latest', text)
     return re.sub(re.escape(_RELEASE_STATED) + r'[ \t]*', '', text)
-
-
-_CLASS_NAME = re.compile(r'^[A-Za-z_][A-Za-z0-9_-]*$')
-RUNTIMES_SHAPE = ('a list of {class, scripts}: the class of the elements a runtime draws, stated once, and its '
-                  'scripts in the order they load, each a `.js` file named by its path under the docs folder')
-
-
-@dataclass(frozen=True)
-class Runtime:
-    """Scripts a page loads only when its content has an element of the class `marker`."""
-
-    marker: str
-    scripts: tuple
-
-
-def _is_script_path(value):
-    return _is_text(value) and value.endswith('.js') and not value.startswith(('/', '.')) and '\\' not in value
-
-
-def page_runtimes(stated):
-    """(the runtimes `extra.guide_runtimes` of the configuration states, None), or (an empty list, what it must be)
-    when it is not stated as RUNTIMES_SHAPE says. A configuration that states none has none."""
-    if stated is None:
-        return [], None
-
-    def is_runtime(entry):
-        return (isinstance(entry, dict) and set(entry) == {'class', 'scripts'}
-                and isinstance(entry['class'], str) and _CLASS_NAME.match(entry['class']) is not None
-                and isinstance(entry['scripts'], list) and len(entry['scripts']) > 0
-                and all(_is_script_path(script) for script in entry['scripts']))
-
-    if not isinstance(stated, list) or not all(is_runtime(entry) for entry in stated):
-        return [], RUNTIMES_SHAPE
-    if len({entry['class'] for entry in stated}) != len(stated):
-        return [], RUNTIMES_SHAPE
-    return [Runtime(marker=entry['class'], scripts=tuple(entry['scripts'])) for entry in stated], None
 
 
 IMAGE_LIMITS = ('longest_side', 'max_bytes')
@@ -797,9 +741,8 @@ def fence_blocks(body, first_line=1):
 
 
 def read_figure(source):
-    """A `figure` block as written, without judging it: {'pair', 'images': [{'image', 'alt', 'label'}], 'caption',
-    'pins': [numbers], 'owed'}, each text stripped and empty when it is not stated, `owed` true when the block says its
-    pictures are not yet taken. None when the block is not a YAML mapping, which the build reports."""
+    """A `figure` block as written, without judging it: {'pair', 'images': [{'image', 'alt', 'label'}]}, each text
+    stripped and empty when it is not stated. None when the block is not a YAML mapping, which the build reports."""
     try:
         data = yaml.load(textwrap.dedent(source), yaml.BaseLoader)
     except yaml.YAMLError:
@@ -817,67 +760,20 @@ def read_figure(source):
         entries = [entry for entry in data['images'] if isinstance(entry, dict)]
     else:
         entries = []
-    pins = []
-    for pin in data.get('pins') if isinstance(data.get('pins'), list) else []:
-        number = pin.get('n') if isinstance(pin, dict) else None
-        if isinstance(number, str) and number.strip().isdigit():
-            pins.append(int(number))
-    return {'pair': pair, 'caption': text(data, 'caption'), 'pins': pins, 'owed': text(data, 'owed') == 'true',
+    return {'pair': pair,
             'images': [{'image': text(entry, 'image'), 'alt': text(entry, 'alt'), 'label': text(entry, 'label')}
                        for entry in entries]}
 
 
-def read_controls(source):
-    """A `controls` block as written, without judging it: {'window': its name or None, 'controls': [...]}, each
-    control {'line': its line inside the block, from 1; 'name', 'kind', 'default', 'object': texts, None when not
-    stated; 'widget': {key: text}; 'options': [texts] or None}. None when the block is not YAML of that shape, which
-    the build reports."""
-    try:
-        root = yaml.compose(textwrap.dedent(source), Loader=yaml.BaseLoader)
-    except yaml.YAMLError:
-        return None
-    window = None
-    entries = root
-    if isinstance(root, yaml.MappingNode):
-        entries = None
-        for key, value in root.value:
-            if isinstance(key, yaml.ScalarNode) and key.value == 'window' and isinstance(value, yaml.ScalarNode):
-                window = value.value.strip() or None
-            elif isinstance(key, yaml.ScalarNode) and key.value == 'controls':
-                entries = value
-    if not isinstance(entries, yaml.SequenceNode):
-        return None
-    controls = []
-    for entry in entries.value:
-        if not isinstance(entry, yaml.MappingNode):
-            return None
-        control = {'line': entry.start_mark.line + 1, 'name': None, 'kind': None, 'default': None, 'object': None,
-                   'widget': {}, 'options': None}
-        for key, value in entry.value:
-            if not isinstance(key, yaml.ScalarNode):
-                continue
-            if key.value in ('name', 'kind', 'default', 'object') and isinstance(value, yaml.ScalarNode):
-                control[key.value] = value.value if key.value == 'default' else value.value.strip()
-            elif key.value == 'widget' and isinstance(value, yaml.MappingNode):
-                control['widget'] = {name.value: number.value for name, number in value.value
-                                     if isinstance(name, yaml.ScalarNode) and isinstance(number, yaml.ScalarNode)}
-            elif key.value == 'options' and isinstance(value, yaml.SequenceNode):
-                control['options'] = [option.value for option in value.value if isinstance(option, yaml.ScalarNode)]
-        controls.append(control)
-    return {'window': window, 'controls': controls}
-
-
-def figure_images(source, owed=False):
-    """The image paths a `figure` block names, in order, when the block's pictures are taken - or, with `owed`, when
-    they are owed; none when the block is not valid YAML, which the build reports."""
+def figure_images(source):
+    """The image paths a `figure` block names, in order; none when the block is not valid YAML, which the build
+    reports."""
     figure = read_figure(source)
-    if not figure or figure['owed'] != owed:
-        return []
-    return [entry['image'] for entry in figure['images'] if entry['image']]
+    return [entry['image'] for entry in figure['images'] if entry['image']] if figure else []
 
 
 def block_texts(source, keys):
-    """(line inside the block, from 1; key; text) for every scalar a `controls` or `figure` block states under one of
+    """(line inside the block, from 1; key; text) for every scalar a `figure` block states under one of
     `keys`, at any depth: the sentences such a block puts on the page. None of them when the block is not valid YAML,
     which the build reports."""
     try:
@@ -912,40 +808,17 @@ def h1_lines(body, first_line=1):
     return lines
 
 
-def section(body, title, first_line=1):
-    """(line of the heading, text) of the first `## <title>` section of a page body, outside code, or None when the
-    page has none. The text runs to the next heading of the first or second level, without HTML comments and the blank
-    lines around it, so a section that says nothing has an empty text."""
-    lines = body.split('\n')
-    start = None
-    end = len(lines)
-    for number, line in _outside_code(body):
-        heading = _ATX_SECTION.match(line)
-        if not heading:
-            continue
-        if start is not None:
-            end = number - 1
-            break
-        # The title is compared as written: `_outside_code` blanks code spans, and a title may hold one.
-        written = _ATX_SECTION.match(lines[number - 1])
-        if len(heading.group(1)) == 2 and written and written.group(2) == title:
-            start = number
-    if start is None:
-        return None
-    return start + first_line - 1, _HTML_COMMENT.sub('', '\n'.join(lines[start:end])).strip()
-
-
-def image_references(body, first_line=1, owed=False):
+def image_references(body, first_line=1):
     """(line, url) for every image a page body shows: Markdown images and `<img src>`, outside code, and the images
-    of its `figure` blocks. With `owed`, the images its `figure` blocks name as not yet taken instead."""
+    of its `figure` blocks."""
     references = []
     for language, line, source in fence_blocks(body, first_line):
         if language == 'figure':
             source_lines = source.split('\n')
-            for url in figure_images(source, owed):
+            for url in figure_images(source):
                 offset = next((index for index, text in enumerate(source_lines, start=1) if url in text), 0)
                 references.append((line + offset, url))
-    return references if owed else references + inline_images(body, first_line)
+    return references + inline_images(body, first_line)
 
 
 def inline_images(body, first_line=1):
@@ -964,7 +837,6 @@ def inline_images(body, first_line=1):
 
 # --- A page body as what it says --------------------------------------------------------------------------------------
 
-_MATH = re.compile(r'\\\[.*?\\\]|\\\(.*?\\\)|\$\$.*?\$\$', re.DOTALL)
 _HEADING = re.compile(r'^ {0,3}(#{1,6})[ \t]+(.*?)(?:[ \t]+#+)?[ \t]*$')
 _HEADING_ATTRIBUTES = re.compile(r'[ \t]*\{[^{}]*\}$')
 _ORDERED_ITEM = re.compile(r'^ {0,3}\d+[.)][ \t]+(.*)$')
@@ -986,8 +858,8 @@ def _blank(match):
 
 def prose_lines(body, first_line=1):
     """(line number, text) for every line of a page body, as what the page says: the lines of fenced blocks are
-    empty, and HTML comments and math are blanked, each character but a line end replaced by a space, so a column
-    in the text is the column in the file."""
+    empty, and HTML comments are blanked, each character but a line end replaced by a space, so a column in the text is
+    the column in the file."""
     lines = body.split('\n')
     kept = [''] * len(lines)
     fence = None
@@ -1001,7 +873,7 @@ def prose_lines(body, first_line=1):
         elif opened and opened.group(1)[0] == fence[0] and len(opened.group(1)) >= len(fence) \
                 and line.strip() == opened.group(1):
             fence = None
-    text = _MATH.sub(_blank, _HTML_COMMENT.sub(_blank, '\n'.join(kept)))
+    text = _HTML_COMMENT.sub(_blank, '\n'.join(kept))
     return [(number + first_line - 1, line) for number, line in enumerate(text.split('\n'), start=1)]
 
 

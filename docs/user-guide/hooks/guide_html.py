@@ -20,22 +20,10 @@ _TAG = re.compile(r'<[^>]+>')
 _SPACE = re.compile(r'\s+')
 _H2 = re.compile(r'<h2[\s>]')
 _H2_FULL = re.compile(r'<h2(?P<attrs>[^>]*)>(?P<inner>.*?)</h2>', re.DOTALL)
-_H3 = re.compile(r'<h3[\s>]')
 _TABLE = re.compile(r'<table(?=[\s>]).*?</table>', re.DOTALL)
-_LIST_OPEN = {'ol': re.compile(r'<ol(?P<attrs>[^>]*)>'), 'ul': re.compile(r'<ul(?P<attrs>[^>]*)>')}
-_CLASS = re.compile(r'\bclass="([^"]*)"')
-_DL = re.compile(r'<dl>(?P<inner>.*?)</dl>', re.DOTALL)
-_TERM_GROUP = re.compile(r'(?:<dt[\s>].*?</dt>\s*)+(?:<dd[\s>].*?</dd>\s*)*', re.DOTALL)
-_FIGURE = re.compile(r'<figure class="an-figure(?P<classes>[^"]*)">.*?</figure>\s*', re.DOTALL)
-_PIN = re.compile(r'<span class="pin"[^>]*>(?:<span[^>]*>[^<]*</span>)?(\d+)</span>')
 
-# The sections the passes dress, by the words of their `<h2>`, lower-cased.
+# The section of a process page that ends with a link to what every process shares, by its `<h2>`, lower-cased.
 SETTINGS = 'settings'
-STEPS = 'steps'
-TROUBLE = ('when it goes wrong', 'troubleshooting')
-BRANCHES = ('your camera', 'your data')
-RESULT = 'the result'
-NEXT = 'next'
 
 
 def text_of(fragment):
@@ -70,10 +58,20 @@ def lift_intro(content):
 
 def end_settings(content, address):
     """A process page's settings followed by where the rest of its window is described, `address`."""
-    def dress(title, body):
-        return '%s<p class="shared">Everything else in the window works <a href="%s">as in every process</a>.</p>\n' % (
-            body, html.escape(address, quote=True)) if title == SETTINGS else None
-    return _map_sections(content, dress)
+    headings = list(_H2_FULL.finditer(content))
+    for index, heading in enumerate(headings):
+        if text_of(_HEADERLINK.sub('', heading.group('inner'))).lower() == SETTINGS:
+            end = headings[index + 1].start() if index + 1 < len(headings) else len(content)
+            return ('%s<p class="shared">Everything else in the window works <a href="%s">as in every process</a>.</p>\n%s'
+                    % (content[:end], html.escape(address, quote=True), content[end:]))
+    return content
+
+
+def dress(content):
+    """The content with what the theme draws in its own way named by a class: a table of settings is `table.settings`,
+    and the line that credits a derived page's sources `p.credits`."""
+    content = _SETTINGS_TABLE.sub('<div class="table-wrap" tabindex="0"><table class="settings">', content)
+    return _CREDITS.sub('<p class="credits">', content)
 
 
 def wrap_tables(content):
@@ -83,123 +81,12 @@ def wrap_tables(content):
 
 
 def focusable_scrollers(content):
-    """Code blocks and display equations, which scroll sideways when they are wider than the column, reachable by the
-    keyboard. The highlighter's empty anchor on each code line (for a link to the line) is kept out of the reading
-    order and the tab order: it has no text a screen reader could announce."""
+    """Code blocks, which scroll sideways when they are wider than the column, reachable by the keyboard.
+    The highlighter's empty anchor on each code line (for a link to the line) is kept out of the reading order and the
+    tab order: it has no text a screen reader could announce."""
     content = re.sub(r'<pre(?![^>]*\btabindex=)(?=[\s>])', '<pre tabindex="0"', content)
-    content = re.sub(r'<a id="(__codelineno-[^"]*)"(?![^>]*\baria-hidden=)',
-                     r'<a id="\1" aria-hidden="true" tabindex="-1"', content)
-    return re.sub(r'<div class="arithmatex"(?![^>]*\btabindex=)', '<div class="arithmatex" tabindex="0"', content)
-
-
-def _map_sections(content, dress):
-    """The content with each `<h2>` section's body replaced by `dress(title, body)`, where `title` is the heading's
-    words, lower-cased, and `body` everything from the heading's end to the next `<h2>`. `dress` returns the new body,
-    or None to leave it."""
-    headings = list(_H2_FULL.finditer(content))
-    if not headings:
-        return content
-    parts = [content[:headings[0].start()]]
-    for index, heading in enumerate(headings):
-        end = headings[index + 1].start() if index + 1 < len(headings) else len(content)
-        body = content[heading.end():end]
-        title = text_of(_HEADERLINK.sub('', heading.group('inner'))).lower()
-        dressed = dress(title, body)
-        parts.append(heading.group(0))
-        parts.append(body if dressed is None else dressed)
-    return ''.join(parts)
-
-
-def _class_first(body, tag, name):
-    """The body with `name` added to the classes of its first `<tag>` list; unchanged when it has none."""
-    match = _LIST_OPEN[tag].search(body)
-    if not match:
-        return body
-    attrs = match.group('attrs')
-    existing = _CLASS.search(attrs)
-    if existing:
-        attrs = attrs[:existing.start(1)] + existing.group(1) + ' ' + name + attrs[existing.end(1):]
-    else:
-        attrs = ' class="%s"' % name + attrs
-    return '%s<%s%s>%s' % (body[:match.start()], tag, attrs, body[match.end():])
-
-
-def _trouble_cards(body):
-    """Every definition list of the body as cards: `<dl class="tsc">`, each symptom and its cause and fix grouped
-    in a `<div class="ts">`."""
-    def cards(match):
-        inner = _TERM_GROUP.sub(lambda group: '<div class="ts">%s</div>\n' % group.group(0).rstrip(),
-                                match.group('inner'))
-        return '<dl class="tsc">%s</dl>' % inner
-    return _DL.sub(cards, body)
-
-
-def _tutorial_steps(body):
-    """A tutorial's Steps section: each `<h3>` step an item of `<ol class="tsteps">`, beside the section's figure when
-    the text before the first step has one (`<div class="tut">`, the figure first so that a narrow page shows it
-    before the steps), above them when it is a wide one (`tut-wide`). A step whose number the figure does not pin is
-    marked `nopin`."""
-    starts = [match.start() for match in _H3.finditer(body)]
-    if not starts:
-        return None
-    intro = body[:starts[0]]
-    figure = _FIGURE.search(intro)
-    pinned = set()
-    side = ''
-    if figure:
-        intro = intro[:figure.start()] + intro[figure.end():]
-        side = figure.group(0).rstrip().replace('<figure class="an-figure', '<figure class="fig an-figure', 1)
-        pinned = {int(number) for number in _PIN.findall(side)}
-    items = []
-    for index, start in enumerate(starts):
-        end = starts[index + 1] if index + 1 < len(starts) else len(body)
-        marked = ' class="nopin"' if side and index + 1 not in pinned else ''
-        items.append('<li%s>%s</li>' % (marked, body[start:end].strip()))
-    # A wide figure - a window at its size - stands above the steps at the page's width rather than beside them.
-    kind = ' nofig'
-    if side:
-        kind = ' tut-wide' if 'an-wide' in figure.group('classes') else ''
-    return '%s<div class="tut%s">%s<ol class="tsteps">\n%s\n</ol></div>\n' % (
-        intro, kind, side, '\n'.join(items))
-
-
-def dress_sections(content, kind):
-    """The sections of a page that the theme draws as components, found by their `<h2>`:
-
-    - on a process page, the first ordered list under "Steps" becomes the step cards (`ol.steps`);
-    - on a tutorial or workflow, the first list under "Your camera" or "Your data" becomes the branch cards
-      (`ul.branches`), the `<h3>` steps under "Steps" the step list beside its figure, the body of "The result" the
-      result box (`div.result`), and the first list under "Next" the next cards (`ul.nextg`);
-    - on every page, the definition lists under "When it goes wrong" or "Troubleshooting" become the troubleshooting
-      cards (`dl.tsc`), a table of settings is `table.settings`, and the line that credits a derived page's sources is
-      `p.credits`."""
-    spanning = kind in ('tutorial', 'workflow')
-
-    def dress(title, body):
-        if title in TROUBLE:
-            return _trouble_cards(body)
-        if kind == 'process' and title == STEPS:
-            return _class_first(body, 'ol', 'steps')
-        if not spanning:
-            return None
-        if title in BRANCHES:
-            return _class_first(body, 'ul', 'branches')
-        if title == STEPS:
-            return _tutorial_steps(body)
-        if title == RESULT:
-            return '\n<div class="result">%s</div>\n' % body.strip() if body.strip() else None
-        if title == NEXT:
-            return _class_first(body, 'ul', 'nextg')
-        return None
-
-    content = _SETTINGS_TABLE.sub('<div class="table-wrap" tabindex="0"><table class="settings">', content)
-    return _map_sections(_CREDITS.sub('<p class="credits">', content), dress)
-
-
-def has_class(content, name):
-    """Whether an element of the content has the class `name`. The class in a code sample or in the page's words is
-    not one: Markdown escapes the quotes of the attribute there."""
-    return re.search(r'<[A-Za-z][^<>]*\sclass="(?:[^"]*\s)?%s(?:\s[^"]*)?"' % re.escape(name), content) is not None
+    return re.sub(r'<a id="(__codelineno-[^"]*)"(?![^>]*\baria-hidden=)',
+                  r'<a id="\1" aria-hidden="true" tabindex="-1"', content)
 
 
 def split_lead(content):

@@ -4,13 +4,6 @@
     --wrap-guide: 1220px;
     --menu-w: 250px;
     --measure: 74ch;
-    --ok: #34D399;
-    --ok-bg: rgba(52, 211, 153, .12);
     --code-text: #E4E4E7;
     --focus: var(--accent);
-}
-
-:root[data-theme="light"] {
-    --ok: #15803D;
-    --ok-bg: rgba(21, 128, 61, .09);
 }

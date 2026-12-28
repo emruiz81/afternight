@@ -23,66 +23,6 @@ installers.
 :   **Added** 2026-06-10. **SHA-256** `5c585d19978c1bd3408fd2266e014107369caa569f128dcc63232f2ba3296b18`.
 :   **To update.** Regenerate from the matching repository icon when the application icon changes.
 
-`assets/javascripts/mermaid/mermaid.min.js`
-:   **Source.** Mermaid npm package `mermaid@11.16.0`, `dist/mermaid.min.js` from `https://registry.npmjs.org/mermaid/-/mermaid-11.16.0.tgz`
-:   **License.** MIT; local license copy at `assets/javascripts/mermaid/LICENSE-MIT`
-:   **Added** 2026-07-20. **SHA-256** `74d7c46dabca328c2294733910a8aa1ed0c37451776e8d5295da38a2b758fb9b`.
-:   **To update.** Run `npm pack mermaid@11.16.0 --pack-destination <temp>`, extract `package/dist/mermaid.min.js`, copy it to this path, check the package's integrity `sha512-Zvm3kbstgdpvIJPPItlL7fppIZ3kibvc1oZIGxdvk9t6UFz6flv+Jw7FtRGKwfcI8OckmH04LqG6LlS6X4B1pA==`, then rerun the diagram browser validator.
-
-`assets/javascripts/mermaid/LICENSE-MIT`
-:   **Source.** Mermaid npm package `mermaid@11.16.0`, `LICENSE` from `https://registry.npmjs.org/mermaid/-/mermaid-11.16.0.tgz`
-:   **License.** MIT
-:   **Added** 2026-07-20. **SHA-256** `ec9fb67dcb25eccc416ed56e1aab819222c805a2a4bfe4cb19e7556bf2ffde80`.
-:   **To update.** Copy from the same Mermaid package tarball used for `mermaid.min.js` whenever the runtime is updated.
-
-`assets/javascripts/mermaid/mermaid-init.js`
-:   **Source.** AfterNight documentation maintainers; local file-mode renderer for the vendored Mermaid runtime
-:   **License.** Project asset, distributed with AfterNight under the repository license
-:   **Added** 2026-11-09. **SHA-256** `8031e6edf5fc3af55c780d41f4a3870549ec4650e7f99278faf61d2faf8341ff`.
-:   **To update.** Keep strict Mermaid security, explicit-node rendering, the colors taken from the theme's tokens and the redraw on a theme change; rerun the strict build and `node build/scripts/render_user_guide.cjs --offline` in Chromium and Firefox.
-
-`assets/javascripts/mathjax/tex-mml-chtml.js`
-:   **Source.** MathJax npm package `mathjax@4.1.2`, `tex-mml-chtml.js` from `https://registry.npmjs.org/mathjax/-/mathjax-4.1.2.tgz`
-:   **License.** Apache-2.0; local license copy at `assets/javascripts/mathjax/LICENSE-Apache-2.0.txt`, upstream license at `https://github.com/mathjax/MathJax/blob/master/LICENSE`
-:   **Added** 2026-06-10. **SHA-256** `74f577e646a82ead6b83e25b61ff29d644eb65a9b0318f9723069650fc2ab695`.
-:   **To update.** Run `npm pack mathjax@4.1.2 --pack-destination <temp>`, extract `package/tex-mml-chtml.js`, copy it to this path, then run `Get-FileHash -Algorithm SHA256 docs/user-guide/docs/en/assets/javascripts/mathjax/tex-mml-chtml.js`.
-
-`assets/javascripts/mathjax/LICENSE-Apache-2.0.txt`
-:   **Source.** MathJax npm package `mathjax@4.1.2`, `LICENSE` from `https://registry.npmjs.org/mathjax/-/mathjax-4.1.2.tgz`
-:   **License.** Apache-2.0
-:   **Added** 2026-06-10. **SHA-256** `cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30`.
-:   **To update.** Copy from the same MathJax package tarball used for `tex-mml-chtml.js` whenever the runtime is updated.
-
-`assets/javascripts/mathjax/mathjax-config.js`
-:   **Source.** AfterNight documentation maintainers; the MathJax configuration `mkdocs.yml` loads before `tex-mml-chtml.js`
-:   **License.** Project asset, distributed with AfterNight under the repository license
-:   **Added** 2026-11-09. **SHA-256** `6297dd82a30a902a28bd726e0350b909b01a1ee1c196612698bbfd8e5f7cf35f`.
-:   **To update.** Keep the font path on the vendored fonts, enrichment off and assistive MathML on; rerun the strict build and `node build/scripts/render_user_guide.cjs --offline` on the pages with math.
-
-`assets/javascripts/mathjax/a11y/assistive-mml.js`
-:   **Source.** MathJax npm package `mathjax@4.1.2`, `a11y/assistive-mml.js` from `https://registry.npmjs.org/mathjax/-/mathjax-4.1.2.tgz`; loaded because the configuration turns assistive MathML on
-:   **License.** Apache-2.0; local license copy at `assets/javascripts/mathjax/LICENSE-Apache-2.0.txt`
-:   **Added** 2026-11-09. **SHA-256** `6acc217aa1c8f923a75c8708a6f6fad5a2c4f6d7854924f4be5a1c59f195fad8`.
-:   **To update.** Copy from the same MathJax package tarball used for `tex-mml-chtml.js` whenever the runtime is updated.
-
-`assets/javascripts/mathjax/fonts/mathjax-newcm-font/chtml/` (105 `woff2/*.woff2` web fonts and 40 `dynamic/*.js` font-data files, 2.17 MB)
-:   **Source.** MathJax npm package `@mathjax/mathjax-newcm-font@4.1.2`, `chtml/` from `https://registry.npmjs.org/@mathjax/mathjax-newcm-font/-/mathjax-newcm-font-4.1.2.tgz`, copied unchanged; the web fonts are MathJax's subsets of the New Computer Modern fonts by Antonis Tsolomitis
-:   **License.** The package declares Apache-2.0 (local copy at `assets/javascripts/mathjax/fonts/mathjax-newcm-font/LICENSE-Apache-2.0.txt`); the glyphs are "(C) 2019-2021 Antonis Tsolomitis", released under the GUST Font License, as each web font's copyright record states (local copy at `assets/javascripts/mathjax/fonts/mathjax-newcm-font/GUST-FONT-LICENSE.txt`)
-:   **Added** 2026-11-09. **SHA-256** `Not recorded per file; the package integrity is `sha512-lZHMjNP2XbABHA3kVn40rbse5ERUeMEmrGH03qLkCwxq4/5Z/eNLr0akw1MmQcqTwCbvkx1BFcmJ7RCfbRlw3Q==``.
-:   **To update.** Update with `tex-mml-chtml.js`, to the font package version its MathJax version names: run `npm pack @mathjax/mathjax-newcm-font@<version> --pack-destination <temp>`, check the package's integrity, replace this folder with the package's `chtml/` unchanged, then rerun the strict build and `node build/scripts/render_user_guide.cjs --offline` in Chromium and Firefox.
-
-`assets/javascripts/mathjax/fonts/mathjax-newcm-font/LICENSE-Apache-2.0.txt`
-:   **Source.** The Apache-2.0 text of the MathJax npm package `mathjax@4.1.2` (`LICENSE`); the font package declares Apache-2.0 and ships no license file
-:   **License.** Apache-2.0
-:   **Added** 2026-11-09. **SHA-256** `cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30`.
-:   **To update.** Copy from the MathJax package tarball whenever the fonts are updated.
-
-`assets/javascripts/mathjax/fonts/mathjax-newcm-font/GUST-FONT-LICENSE.txt`
-:   **Source.** GUST Font License version 1.0, from `https://tug.org/fonts/licenses/GUST-FONT-LICENSE.txt`, the license the New Computer Modern glyphs name
-:   **License.** GUST Font License (LaTeX Project Public License 1.3c or later)
-:   **Added** 2026-11-09. **SHA-256** `49ea6cb9257bbee0a3979c48a774cd221550ac1c20c95549efe45fc99cc18050`.
-:   **To update.** Fetch again whenever the fonts are updated, and check the license each web font's copyright record names.
-
 `assets/guide/fonts/inter-latin-wght-normal.woff2` (theme: `docs/user-guide/theme/`)
 :   **Source.** Fontsource npm package `@fontsource-variable/inter@5.3.0`, `files/inter-latin-wght-normal.woff2` from `https://registry.npmjs.org/@fontsource-variable/inter/-/inter-5.3.0.tgz`; the Inter typeface, variable in weight, Latin subset; the same file as the website's
 :   **License.** SIL Open Font License 1.1; local license copy at `assets/guide/fonts/LICENSE-inter.txt`
@@ -446,17 +386,8 @@ its row with the one the second script prints.
 | `assets/images/processes/stacking-integration/image-list-analyzer.webp` | The Image List Analyzer task with the 35 raw lights of NGC 253, in Date order, optimized for playback and measured, showing the first | The NGC 253 color-camera set of the workflow pages: a folder of lights, darks, flats and bias frames, the maintainer's own data | 2026-12-26, AfterNight 713d6eda | `20877e167253c77789c5543a9886d4d7f724b79c1edd045d74c241c534f3d795` |
 | `assets/images/processes/stacking-integration/image-stacking.webp` | The Image Stacking task after stacking the 30 biases of NGC 253 into master_bias.fit, every other value as it opens | The NGC 253 color-camera set of the workflow pages: a folder of lights, darks, flats and bias frames, the maintainer's own data | 2026-12-23, AfterNight 584868e2 | `4135101985779f38c7eaee29441390b5b8f01753ea9cf57ef97c9ca45b33b9fb` |
 
-## Offline Runtime Policy
+## Offline use
 
-`docs/user-guide/mkdocs.yml` references Mermaid and MathJax through local assets
-under `assets/javascripts/`. Mermaid fences use the project `an-mermaid` host,
-which the local initializer renders from the trusted, repository-authored
-source with strict security. MathJax loads its
-fonts and font data from `assets/javascripts/mathjax/fonts/`, where
-`mathjax-config.js` points it; its default is jsDelivr. The configuration also
-turns semantic enrichment off, because its speech worker is made from a `blob:`
-URL that a page opened from disk may not load, and gives screen readers
-assistive MathML instead. Do not add CDN fallbacks to the documentation build;
-installer-bundled documentation must remain usable when opened from disk
-without network access, which `node build/scripts/render_user_guide.cjs
---offline` checks.
+The installers bundle the built guide and Help opens it from disk, so nothing a page loads comes from the network: the
+theme's scripts, its styles and its fonts are files of the guide, listed above.
+`node build/scripts/render_user_guide.cjs --offline` checks it in a browser with the network blocked.

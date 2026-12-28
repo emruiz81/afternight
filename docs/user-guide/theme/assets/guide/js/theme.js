@@ -1,7 +1,6 @@
 // The theme toggle. The inline script in the page's head has already set data-theme from the reader's stored choice,
-// or else from the system's color scheme; the toggle flips it, stores the choice when it can, and tells the page
-// (an-themechange) so that whatever draws in theme colors - the diagrams - can redraw. Without a stored choice the
-// page follows the system's scheme as it changes.
+// or else from the system's color scheme; the toggle flips it, and stores the choice when it can. Without a stored
+// choice the page follows the system's scheme as it changes.
 (function () {
   "use strict";
 
@@ -30,14 +29,6 @@
       }
     }
     label();
-    var event;
-    try {
-      event = new CustomEvent("an-themechange", { detail: { theme: theme } });
-    } catch (error) {
-      event = document.createEvent("CustomEvent");
-      event.initCustomEvent("an-themechange", false, false, { theme: theme });
-    }
-    document.dispatchEvent(event);
   }
 
   buttons.forEach(function (button) {

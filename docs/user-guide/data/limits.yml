@@ -1,8 +1,8 @@
 # The budgets of the guide's pages and what the checks need to know about the guide, for
 # build/scripts/tools/check_user_guide.py. docs/dev/USER_GUIDE_STYLE.md says how a page is written inside them.
 
-# The most words a page shows, counting everything the reader sees: tables, captions and headings as well. A page that
-# does not fit says too much. There is no least: a small process has a small page.
+# The most words a page shows, counting everything the reader sees: tables, headings and the labels of pictures as well.
+# A page that does not fit says too much. There is no least: a small process has a small page.
 words: 250
 
 # The pages with another budget: 500 for a medium process, 1,200 for a large one, 2,000 for Image Integration, and what a

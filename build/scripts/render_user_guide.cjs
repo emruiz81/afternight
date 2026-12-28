@@ -4,9 +4,8 @@
 
 // Opens the built user guide from disk in real browsers and fails every page load that would look or work wrong in
 // the copy the installers bundle: a request that leaves the site, a console or page error, a local file that does not
-// load, a page wider than the window, an image or a font face that did not load, an equation MathJax did not typeset,
-// a Mermaid diagram that did not render, and, when asked, a serious or critical accessibility violation. Search
-// queries are timed from the first focus of the search box and must return results.
+// load, a page wider than the window, an image or a font face that did not load, and, when asked, a serious or critical
+// accessibility violation. Search queries are timed from the first focus of the search box and must return results.
 //
 // The strict MkDocs build proves the site's structure and `check_user_guide.py --site` its references; this proves
 // what a reader sees, in the browsers people open the installed copy with.
@@ -274,8 +273,8 @@ function pngWidth(file) {
 let localOrigin = null;
 const isRemote = (url) => /^https?:/i.test(url) && !(localOrigin && url.startsWith(`${localOrigin}/`));
 
-// Runs in the page once it has loaded: every lazy image is asked for, and the page settles when MathJax has typeset,
-// Mermaid has drawn, every image has answered and every font the layout asked for has loaded or failed.
+// Runs in the page once it has loaded: every lazy image is asked for, and the page settles when every image has answered
+// and every font the layout asked for has loaded or failed.
 async function settle(page, timeoutMs) {
   return page.evaluate(async (limit) => {
     const deadline = Date.now() + limit;
@@ -295,20 +294,11 @@ async function settle(page, timeoutMs) {
       }
     }
     await until(() => Array.from(document.images).every((image) => image.complete));
-    let mathjax = "absent";
-    if (window.MathJax && window.MathJax.startup && window.MathJax.startup.promise) {
-      mathjax = await Promise.race([
-        window.MathJax.startup.promise.then(() => "typeset", (error) => `failed: ${error && error.message}`),
-        new Promise((resolve) => setTimeout(() => resolve("timed out"), Math.max(0, deadline - Date.now())))
-      ]);
-    }
-    await until(() => Array.from(document.querySelectorAll(".an-mermaid")).every((node) => node.querySelector("svg")));
     for (let frame = 0; frame < 3; frame += 1) {
       await new Promise((resolve) => requestAnimationFrame(() => resolve()));
     }
     const rest = Math.max(0, deadline - Date.now());
     await Promise.race([document.fonts.ready, new Promise((resolve) => setTimeout(resolve, rest))]);
-    return mathjax;
   }, timeoutMs);
 }
 
@@ -335,8 +325,6 @@ function inspect() {
       }
     }
   }
-  const math = Array.from(document.querySelectorAll(".arithmatex"));
-  const diagrams = Array.from(document.querySelectorAll(".an-mermaid"));
   const fonts = Array.from(document.fonts).map((face) => ({
     family: face.family.replace(/^["']|["']$/g, ""),
     status: face.status
@@ -348,13 +336,6 @@ function inspect() {
     brokenImages: Array.from(document.images)
       .filter((image) => image.naturalWidth === 0)
       .map((image) => image.getAttribute("src") || image.currentSrc),
-    math: math.length,
-    untypeset: math.filter((node) => !node.querySelector("mjx-container")).length,
-    mathErrors: Array.from(document.querySelectorAll("mjx-merror"))
-      .map((node) => node.getAttribute("data-mjx-error") || node.textContent)
-      .slice(0, 5),
-    diagrams: diagrams.length,
-    unrendered: diagrams.filter((node) => !node.querySelector("svg")).length,
     fonts
   };
 }
@@ -404,17 +385,16 @@ async function renderPage(browser, combo, page, options, axe) {
     } catch (error) {
       result.failures.push(`did not load: ${String(error.message).split("\n")[0]}`);
     }
-    result.mathjax = await settle(tab, options.timeout * 1000).catch((error) => `settle failed: ${error.message}`);
+    await settle(tab, options.timeout * 1000).catch((error) => {
+      result.failures.push(`did not settle: ${error.message}`);
+    });
     const state = await tab.evaluate(inspect);
-    result.math = { blocks: state.math, untypeset: state.untypeset, errors: state.mathErrors };
-    result.diagrams = { blocks: state.diagrams, unrendered: state.unrendered };
     result.images = { count: state.images, broken: state.brokenImages };
     result.overflow = state.overflow;
     result.fonts = {
       loaded: state.fonts.filter((face) => face.status === "loaded").length,
       error: state.fonts.filter((face) => face.status === "error").map((face) => face.family),
-      unloaded: state.fonts.filter((face) => face.status === "unloaded").length,
-      mathLoaded: state.fonts.filter((face) => face.status === "loaded" && /^MJX-/i.test(face.family)).length
+      unloaded: state.fonts.filter((face) => face.status === "unloaded").length
     };
 
     if (options.a11y) {
@@ -465,21 +445,6 @@ async function renderPage(browser, combo, page, options, axe) {
     }
     for (const family of new Set(result.fonts.error)) {
       result.failures.push(`font face did not load: ${family}`);
-    }
-    if (state.math > 0 && result.mathjax !== "typeset") {
-      result.failures.push(`MathJax ${result.mathjax}`);
-    }
-    if (state.untypeset > 0) {
-      result.failures.push(`${state.untypeset} of ${state.math} equations not typeset`);
-    }
-    for (const text of state.mathErrors) {
-      result.failures.push(`equation error: ${text}`);
-    }
-    if (state.math > 0 && result.fonts.mathLoaded === 0) {
-      result.failures.push("no MathJax font face loaded");
-    }
-    if (state.unrendered > 0) {
-      result.failures.push(`${state.unrendered} of ${state.diagrams} Mermaid diagrams not rendered`);
     }
   } finally {
     await context.close();
@@ -686,23 +651,17 @@ async function main() {
   const failedLoads = report.loads.filter((load) => load.failures.length > 0);
   const failedSearches = report.search.filter((search) => search.failures.length > 0);
   const remote = new Set(report.loads.flatMap((load) => load.remote));
-  const pagesWith = (test) => new Set(report.loads.filter(test).map((load) => load.page));
-  const mathPages = pagesWith((load) => load.math && load.math.blocks > 0);
-  const diagramPages = pagesWith((load) => load.diagrams && load.diagrams.blocks > 0);
   report.summary = {
     loads: report.loads.length,
     failedLoads: failedLoads.length,
     searches: report.search.length,
     failedSearches: failedSearches.length,
-    remoteRequests: Array.from(remote).sort(),
-    mathPages: mathPages.size,
-    diagramPages: diagramPages.size
+    remoteRequests: Array.from(remote).sort()
   };
   fs.writeFileSync(options.report, JSON.stringify(report, null, 2));
 
   console.log(`Browsers: ${Object.entries(report.browsers).map(([name, version]) => `${name} ${version}`).join(", ")}`);
-  console.log(`Loads: ${report.loads.length}, failed ${failedLoads.length}; pages with math ${mathPages.size}, `
-    + `with Mermaid ${diagramPages.size}; distinct remote requests ${remote.size}`);
+  console.log(`Loads: ${report.loads.length}, failed ${failedLoads.length}; distinct remote requests ${remote.size}`);
   if (report.search.length) {
     console.log(`Searches: ${report.search.length}, failed ${failedSearches.length}`);
   }

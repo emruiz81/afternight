@@ -5,10 +5,9 @@
 # describes, so the page neither cites its proof nor dates itself. docs/dev/USER_GUIDE_STYLE.md says what to write
 # instead.
 #
-# Each pattern is a regular expression, matched without regard to case against what a page says: its prose, its
-# summary and the other sentences of its front matter, the facets of its `controls` blocks and the captions and
-# alternative texts of its `figure` blocks. Fenced code, math and link addresses are not read. A code span is read
-# only by a pattern that states `code: true`: a function name in a code span may be what the reader types, and a
+# Each pattern is a regular expression, matched without regard to case against what a page says: its prose,
+# the sentences of its front matter and the texts of its `figure` blocks. Fenced code and link addresses are not read. A
+# code span is read only by a pattern that states `code: true`: a function name in a code span may be what the reader types, and a
 # source file's name is a citation however it is set.
 
 forbidden:

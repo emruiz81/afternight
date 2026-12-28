@@ -3,8 +3,7 @@
 #
 #   mkdocs build -f docs/user-guide/hooks/fixtures/components/mkdocs.yml -d <a folder outside the repository> --strict
 #
-# It uses the guide's theme and hooks in place, and the guide's Markdown extensions. It states no
-# `extra.guide_runtimes`, so it loads neither MathJax nor Mermaid, whose runtimes live with the guide's own pages.
+# It uses the guide's theme and hooks in place, and the guide's Markdown extensions.
 site_name: Component fixture
 site_description: Every page kind and component of the AfterNight guide's theme.
 docs_dir: docs
@@ -27,6 +26,7 @@ hooks:
 
 extra:
   guide_download: start/first-stack.md
+  guide_every_process: interface/viewer.md
 
 plugins:
   - glightbox
@@ -39,34 +39,18 @@ validation:
     unrecognized_links: warn
 
 markdown_extensions:
-  - abbr
   - admonition
   - attr_list
-  - def_list
-  - footnotes
-  - md_in_html
   - tables
   - toc:
       permalink: true
       toc_depth: 3
-  - pymdownx.betterem
-  - pymdownx.caret
-  - pymdownx.critic
-  - pymdownx.details
   - pymdownx.highlight:
       anchor_linenums: true
       line_spans: __span
       pygments_lang_class: true
-  - pymdownx.inlinehilite
   - pymdownx.keys
-  - pymdownx.mark
-  - pymdownx.smartsymbols
   - pymdownx.superfences
-  - pymdownx.tabbed:
-      alternate_style: true
-  - pymdownx.tasklist:
-      custom_checkbox: true
-  - pymdownx.tilde
 
 nav:
   - Home: index.md

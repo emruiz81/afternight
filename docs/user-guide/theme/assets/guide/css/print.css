@@ -25,11 +25,7 @@ body { font-size: 11pt; background: #FFFFFF; color: #000000; }
 .wrap { max-width: none; padding: 0; }
 .prose a { color: #000000; }
 .prose a[href^="http"]::after { content: " (" attr(href) ")"; font-size: .85em; overflow-wrap: anywhere; }
-.prose pre, .prose .table-wrap, .prose div.arithmatex { overflow: visible; white-space: pre-wrap; }
+.prose pre, .prose .table-wrap { overflow: visible; white-space: pre-wrap; }
 .prose table { font-size: 9.5pt; }
 h1, h2, h3, h4 { break-after: avoid; page-break-after: avoid; }
-figure, img, tr, pre, .admonition, details, .prose .an-mermaid { break-inside: avoid; page-break-inside: avoid; }
-details > :not(summary) { display: block !important; }
-.ctl, .ts, .catalog dl > div, .prose ol.steps > li, .prose ol.tsteps > li, .result { break-inside: avoid; page-break-inside: avoid; }
-.tut { display: block; }
-.tut > .fig { position: static; max-width: 120mm; }
+figure, img, tr, pre, .admonition, .catalog dl > div { break-inside: avoid; page-break-inside: avoid; }
