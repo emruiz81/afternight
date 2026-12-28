@@ -4665,7 +4665,7 @@ void ImageRTPreviewControl::finishRun(RTPreviewMode mode, bool sequenceMode, an:
     else if (status.code() == an::ErrorCode::Cancelled)
     {
         ++m_impl->m_Telemetry.runsCancelled;
-        LOG_INFO("Process '{}' cancelled by the user", getProcessName());
+        LOG_INFO("Process '{}' canceled by the user", getProcessName());
     }
     else if (status.failed())
     {

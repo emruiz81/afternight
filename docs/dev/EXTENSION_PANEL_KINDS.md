@@ -282,7 +282,7 @@ A graph of hue vectors drawn from pairs of parameters. It sits in the page, besi
 | `label` | text | the id | 256 characters | The title above the graph; none when empty. |
 | `tooltip` | text | - | 8192 characters | Shown when the pointer rests on the control. |
 | `height` | number | 220 | - | The graph's height. |
-| `vectors` | vectors | the hue wheel's six | 64 entries | The vectors: each its key, its hue and saturation parameters, its base hue and colour. |
+| `vectors` | vectors | the hue wheel's six | 64 entries | The vectors: each its key, its hue and saturation parameters, its base hue and color. |
 | `visible_when` | condition | always | 1024 characters | Shows the control only while the expression over the parameters holds. |
 | `enabled_when` | condition | always | 1024 characters | Enables the control only while the expression holds, or while a parameter equals (`equals`) or differs from (`not_equals`) a value. |
 

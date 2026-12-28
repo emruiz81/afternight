@@ -110,7 +110,7 @@ controls:
     default: ""
     effect: Shows how many samples of each channel lie at each level, from 0 at the left to 1 at the right, as a line or a filled area.
     range: A sample is read as a fraction of full scale. A signed image is read from its lowest value to its highest, so in 16 bits -32768 is 0, 32767 is 1, and -1 and 0 both land in bin 127 of 256. A sample outside 0 to 1 is counted in the end bin nearest it.
-    tradeoff: The height is a share of the tallest peak drawn, with no logarithmic scale. A plot with more bins than pixels across sums neighbouring bins, so what it shows depends on the window's width.
+    tradeoff: The height is a share of the tallest peak drawn, with no logarithmic scale. A plot with more bins than pixels across sums neighboring bins, so what it shows depends on the window's width.
     scope: The whole image or frame, counted from the stored samples. The view's display mode, its **View Channel**, its zoom, a mask and a selection change nothing. A sequence is counted one frame at a time, never as a whole.
     persistence: Counted again, in the background, when the window opens, when **Plot resolution** changes and when the view's image loads or changes, a new frame of a sequence among them. A count asked for while another is on its way replaces it, and only the newest is drawn.
     note: The count reads every sample of every channel, and its time grows with the width, the height and the channel count, so change the resolution sparingly on a very large frame. In an 8- or 16-bit image, as a camera raw frame opens, each code the image can hold is placed in its bin once, rather than each sample. The counts take 8 bytes for each bin of each channel, are the same whatever the number of threads, and may use every thread the **Processing** page of the settings allows that is free. The window stays responsive meanwhile.
@@ -150,7 +150,7 @@ controls:
 
 ## When it goes wrong
 
-**Histogram** is greyed in the menu, and ++ctrl+h++ does nothing
+**Histogram** is grayed in the menu, and ++ctrl+h++ does nothing
 :   **Cause.** A Histogram window of this view is already open, or the active view has no image.
 :   **Fix.** Choose **Open the Histogram window** in the readout, which brings the open window forward, or close that
     window.
@@ -161,7 +161,7 @@ One channel's line is much lower than the others
 
 The line looks like a comb, or too smooth
 :   **Cause.** A fine resolution leaves empty bins between the levels the image holds, and a coarse one merges
-    neighbouring levels.
+    neighboring levels.
 :   **Fix.** Lower **Plot resolution** for a comb. Raise it, or zoom the plot, for a shape that is too smooth.
 
 Clipping High stays above zero with one channel chosen

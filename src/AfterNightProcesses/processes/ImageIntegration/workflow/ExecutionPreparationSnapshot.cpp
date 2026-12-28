@@ -317,7 +317,7 @@ private:
     void throwIfCancelled() const
     {
         if (m_shouldCancel && m_shouldCancel())
-            throw std::runtime_error("Workflow preparation cancelled");
+            throw std::runtime_error("Workflow preparation canceled");
     }
 
     void queuePath(const QString& path)
@@ -833,7 +833,7 @@ void ExecutionPreparationSnapshot::captureStrictArtifactIdentities(const std::fu
             continue;
 
         if (shouldCancel && shouldCancel())
-            throw std::runtime_error("Workflow preparation cancelled");
+            throw std::runtime_error("Workflow preparation canceled");
         const auto header = m_data->headerReader(stamp->canonicalPath);
         ++m_data->diagnostics.strictHeaderReads;
         if (header.has_value() && !header->artifactIdentity.isEmpty())
@@ -864,7 +864,7 @@ ExecutionPreparationSnapshot::build(const WorkflowManifest& manifest, const std:
     for (int attempt = 0; attempt < kCaptureAttempts; ++attempt)
     {
         if (shouldCancel && shouldCancel())
-            throw std::runtime_error("Workflow preparation cancelled");
+            throw std::runtime_error("Workflow preparation canceled");
         const FileStamp previous_manifest_before = captureFileStamp(previous_manifest_path);
         std::optional<WorkflowManifest> previous_manifest =
             store.loadLastSuccessfulManifest(manifest.executionScope, manifest.executionScopeKey);
@@ -914,7 +914,7 @@ ExecutionPreparationSnapshot::build(const WorkflowManifest& manifest, std::optio
     for (int attempt = 0; attempt < kCaptureAttempts; ++attempt)
     {
         if (shouldCancel && shouldCancel())
-            throw std::runtime_error("Workflow preparation cancelled");
+            throw std::runtime_error("Workflow preparation canceled");
         ExecutionPreparationSnapshotBuilder builder(manifest, std::move(previousManifest), {}, shouldCancel,
                                                     headerReader);
         std::unique_ptr<Data> capture = builder.build();

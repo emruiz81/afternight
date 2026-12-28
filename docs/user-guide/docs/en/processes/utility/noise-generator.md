@@ -1,10 +1,10 @@
 ---
 kind: process
-stage: any
 menu: Process > Utilities > Noise Generator
 summary: >-
   Adds random noise of a type and strength you choose to an image or a sequence, to make test data for denoisers,
   masks, rejection and other processing that depends on noise.
+search: [add noise, grain]
 data_in: either
 data_out: either
 destructive: true
@@ -45,7 +45,7 @@ alt: >-
   The Noise Generator task's column. At its top the compact readout of the preview: the plate solution's scale, a
   small histogram of three jagged colored curves, the clipped fractions, and Min, Max, Mean, Median and StdDev with
   their change from the image, StdDev up 0.0015 to 0.1080. Below it the column's header, the Preview and Preview area
-  boxes ticked and the Processed button, Target Image and Channel at RGB, Noise Type at Gaussian, and the Mean, Var,
+  boxes checked and the Processed button, Target Image and Channel at RGB, Noise Type at Gaussian, and the Mean, Var,
   Amount and Salt vs Pepper boxes with their sliders, Var at 0.0100 and the last two grayed. Reset, Close and Apply
   stand in its footer.
 caption: >-
@@ -62,7 +62,7 @@ caption: >-
   is held to full scale: 0 to 1 for a floating-point image, the range of its type for an integer one.
 - With **RGB**, each channel gets its own draws, so an impulse need not hit all three samples of a pixel. Choose a
   component in **Channel** when the noise must be one plane.
-- A mask on the view blends the noisy image with the original afterwards.
+- A mask on the view blends the noisy image with the original afterward.
 - On a sequence, every frame gets the same type, values, **Channel** and mask, and noise of its own. The frames are
   read with the view's automatic [debayer](../../reference/glossary.md#debayer) setting, which can turn the frames of a
   [CFA](../../reference/glossary.md#cfa) sequence into RGB first.
@@ -79,7 +79,7 @@ caption: >-
    impulse types set **Amount**, and for Salt & Pepper also **Salt vs Pepper**.
 4. **Choose the channel.** Leave **Channel** at **RGB** to give each channel its own noise. Choose
    **CIE L* (Lightness)** or **CIE Y (Luminance)** for noise in the brightness alone.
-5. **Check at 100 %.** Zoom the canvas to 100 % and hold ++space++ to compare with the original. Untick **Preview
+5. **Check at 100 %.** Zoom the canvas to 100 % and hold ++space++ to compare with the original. Uncheck **Preview
    area** in the column's toggles row to see the noise Apply adds to the whole image.
 6. **Apply.** Choose **Apply** in the column's footer, or press ++ctrl+enter++. The column follows the run, the
    image's view shows the noisy image, and its history lists **Noise Generator** with the type.
@@ -163,10 +163,10 @@ controls:
     default: "On"
     effect: Shows the noisy image in the canvas, with the mask blended in. Every preview draws from the task's seed, so the same values show the same noise.
     range: >-
-      The canvas opens with a **Preview area** of 1,200 by 1,200 pixels in the middle of the image, labelled "Preview:
+      The canvas opens with a **Preview area** of 1,200 by 1,200 pixels in the middle of the image, labeled "Preview:
       Noise Generator", or the whole image when it is smaller. **Preview area** stands beside **Preview** in the
       column's toggles row, and **Take snapshot** in the canvas's floating toolbar.
-    tradeoff: The area is drawn as an image of its own, so its noise is not the noise Apply puts on those pixels. Judge the kind and the strength of the noise there, and untick **Preview area** to see the samples Apply writes.
+    tradeoff: The area is drawn as an image of its own, so its noise is not the noise Apply puts on those pixels. Judge the kind and the strength of the noise there, and uncheck **Preview area** to see the samples Apply writes.
     scope: "The task only. On a sequence it shows the frame the view displays, with the noise of the first frame. Look at the noise at **Zoom 100%**: a fitted canvas resamples it and hides single impulses. **View Channel** shows each channel's own draws. **Display Mode** and **Autostretch Settings** in the canvas's toolbar change only how the preview is shown, and an Autostretch makes faint noise look stronger."
     persistence: Until the task closes. **Reset** leaves it as it is.
     note: A snapshot of the preview draws from the same seed as the preview of the same part, opens as `<target> - Noise Generator - SNAPSHOT`, and draws no new seed.
@@ -182,7 +182,7 @@ controls:
     effect: Adds the noise to the whole image, or to every frame of the sequence, with the type, the four values, **Channel** and the seed as they are when you press it. Then it returns the controls to their defaults and draws a new seed, so the next Apply adds new noise.
     enabled: Always, also at the defaults, which add Gaussian noise. While a run works, **Cancel** takes its place, and **Noise Type**, the four boxes, **Reset** and **Close** are disabled.
     tradeoff: The column shows the run of a single image too, and **Cancel** stops it; the generator notices it between two rows. No progress window opens. The work grows with the number of samples, so an RGB image costs three times a grayscale one. Poisson costs more than the other types, and a color component, a mask and a sequence add work and memory.
-    scope: The whole image or sequence, with the mask and its inversion as they are when you press it, blended afterwards. On a single image, Apply adds exactly the noise of a preview without an area. Each frame of a sequence draws its own noise, from the seed shifted by the frame's index.
+    scope: The whole image or sequence, with the mask and its inversion as they are when you press it, blended afterward. On a single image, Apply adds exactly the noise of a preview without an area. Each frame of a sequence draws its own noise, from the seed shifted by the frame's index.
     persistence: "The history step is **Noise Generator** and reads, for example, `Noise Type Gaussian, Mean: 0, Var: 0.002 (seed 14003023837576994326) in channel: RGB`. It names the values the type reads: **Amount** for Salt and for Pepper, **Amount** and **Salt vs Pepper** for Salt & Pepper, none for Poisson. For a grayscale image it ends after the seed. The header cards, the other metadata and the recorded processing state are kept."
     note: Closing the task instead discards the values and the seed. Nothing of the task is saved between sessions, and nothing brings back the seed of an earlier Apply. For another draw with the same values, apply to a fresh duplicate after an Apply, or open the task again.
 ```
@@ -234,7 +234,7 @@ or below 0 becomes 0. Every draw is for one sample of one channel: in an RGB ima
 - A sample the image marks as invalid keeps its value. A sample that is not a finite number is not refused: under
   Gaussian and Speckle one that is not a number stays so, and Poisson makes it 0.
 - Each channel is worked as a single-precision plane, so a 64-bit floating-point image comes back at single
-  precision. A run that fails or is cancelled writes nothing, and no lock makes other processes wait for it.
+  precision. A run that fails or is canceled writes nothing, and no lock makes other processes wait for it.
 
 ### Worked example
 
@@ -280,7 +280,7 @@ caption: >-
 
 The noise Apply added is not the noise of the preview area
 :   **Cause.** The area is drawn as an image of its own.
-:   **Fix.** Untick **Preview area**, and compare the preview of the whole image with Apply.
+:   **Fix.** Uncheck **Preview area**, and compare the preview of the whole image with Apply.
 
 A second Apply adds different noise
 :   **Cause.** The task draws a new seed after each finished Apply.

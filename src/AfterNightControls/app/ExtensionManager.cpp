@@ -2699,7 +2699,7 @@ struct InspectedExtensionProcessSchemas
     }
     if (cancellationRequested(cancellation_token))
     {
-        return fail("Operation cancelled.", true);
+        return fail("Operation canceled.", true);
     }
 
     QProcess inspect;
@@ -2727,7 +2727,7 @@ struct InspectedExtensionProcessSchemas
         {
             inspect.kill();
             inspect.waitForFinished();
-            return fail("Operation cancelled.", true, &inspect, inspect.readAllStandardOutput(),
+            return fail("Operation canceled.", true, &inspect, inspect.readAllStandardOutput(),
                         inspect.readAllStandardError());
         }
 
@@ -2907,7 +2907,7 @@ void consumeSettingsActionStandardError(QByteArray& pending_stderr, const QByteA
     }
     if (cancellationRequested(request.cancellation_token))
     {
-        ExtensionSettingsActionResult result = failedSettingsActionResult("Operation cancelled.", "warning");
+        ExtensionSettingsActionResult result = failedSettingsActionResult("Operation canceled.", "warning");
         result.cancelled = true;
         return result;
     }
@@ -2969,7 +2969,7 @@ void consumeSettingsActionStandardError(QByteArray& pending_stderr, const QByteA
             process.kill();
             process.waitForFinished();
             drain_process_output();
-            ExtensionSettingsActionResult result = failedSettingsActionResult("Operation cancelled.", "warning");
+            ExtensionSettingsActionResult result = failedSettingsActionResult("Operation canceled.", "warning");
             result.cancelled = true;
             return result;
         }
@@ -3171,7 +3171,7 @@ inspectSettingsSchemaForResult(const ExtensionLoadResult& result, const Extensio
         {
             snapshot.state = ExtensionSettingsSchemaState::Failed;
             snapshot.schema = {};
-            snapshot.diagnostic = "Operation cancelled.";
+            snapshot.diagnostic = "Operation canceled.";
             return snapshot;
         }
 
@@ -3205,7 +3205,7 @@ inspectSettingsSchemaForResult(const ExtensionLoadResult& result, const Extensio
             }
             if (cancellationRequested(cancellation_token))
             {
-                snapshot.diagnostic = "Operation cancelled.";
+                snapshot.diagnostic = "Operation canceled.";
                 return snapshot;
             }
             if (!snapshot.cache_path.empty())
@@ -4096,7 +4096,7 @@ loadExtensionManifestMetadata(const std::filesystem::path& manifest_path, const 
         result.provenance.source = source;
         result.provenance.receipt_path = result.package_root / std::string(kPackageProvenanceReceiptName);
         result.status = ExtensionLoadStatus::Invalid;
-        result.diagnostic = "Extension manifest loading cancelled.";
+        result.diagnostic = "Extension manifest loading canceled.";
         return result;
     }
 
@@ -6676,7 +6676,7 @@ ExtensionRepositoryClient::fetchIndex(const ExtensionRepositoryIndexFetchRequest
     result.index_url = request.index_url.isEmpty() ? official_extension_repository_index_url() : request.index_url;
     if (cancellationRequested(request.cancellation_token))
     {
-        result.diagnostic = "repository index fetch cancelled";
+        result.diagnostic = "repository index fetch canceled";
         return result;
     }
 
@@ -6745,7 +6745,7 @@ ExtensionRepositoryClient::fetchIndex(const ExtensionRepositoryIndexFetchRequest
             {
                 reply->abort();
             }
-            result.diagnostic = "repository index fetch cancelled";
+            result.diagnostic = "repository index fetch canceled";
             result.success = false;
             reply->deleteLater();
             return result;
@@ -7163,7 +7163,7 @@ void markInstallCancelled(ExtensionPackageInstallResult* result)
     }
 
     result->cancelled = true;
-    result->diagnostic = "Extension package installation cancelled.";
+    result->diagnostic = "Extension package installation canceled.";
 }
 
 void markRemoveCancelled(ExtensionPackageRemoveResult* result)
@@ -7174,7 +7174,7 @@ void markRemoveCancelled(ExtensionPackageRemoveResult* result)
     }
 
     result->cancelled = true;
-    result->diagnostic = "Extension package removal cancelled.";
+    result->diagnostic = "Extension package removal canceled.";
 }
 
 void markRepairCancelled(ExtensionPackageRepairResult* result)
@@ -7185,7 +7185,7 @@ void markRepairCancelled(ExtensionPackageRepairResult* result)
     }
 
     result->cancelled = true;
-    result->diagnostic = "Installed extension package repair cancelled.";
+    result->diagnostic = "Installed extension package repair canceled.";
 }
 
 ExtensionStartupCachePrimingResult prime_extension_startup_caches(const ExtensionLoadResult& load_result,
@@ -7195,7 +7195,7 @@ ExtensionStartupCachePrimingResult prime_extension_startup_caches(const Extensio
     result.load_result = load_result;
     if (cancellationRequested(options.cancellation_token))
     {
-        result.diagnostic = "Operation cancelled.";
+        result.diagnostic = "Operation canceled.";
         return result;
     }
 
@@ -7248,7 +7248,7 @@ ExtensionStartupCachePrimingResult prime_extension_startup_caches(const Extensio
     {
         if (cancellationRequested(options.cancellation_token))
         {
-            result.diagnostic = "Operation cancelled.";
+            result.diagnostic = "Operation canceled.";
             return result;
         }
 

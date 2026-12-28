@@ -1721,7 +1721,7 @@ TEST(ExtensionManagerTest, EnvironmentInspectionStopsWhenCancellationWasRequeste
                                                                  defaultContext(), cancellation_token);
 
     EXPECT_EQ(snapshot.state, ExtensionEnvironmentState::Missing);
-    EXPECT_EQ(snapshot.diagnostic, "Extension environment inspection cancelled.");
+    EXPECT_EQ(snapshot.diagnostic, "Extension environment inspection canceled.");
 }
 
 // A package with repository metadata and a provenance receipt is accepted, both read.
@@ -2754,7 +2754,7 @@ TEST(ExtensionManagerTest, LocalPackageInstallTransactionCanCancelBeforeActivati
 
     EXPECT_FALSE(result.success);
     EXPECT_TRUE(result.cancelled);
-    EXPECT_NE(result.diagnostic.find("cancelled"), std::string::npos);
+    EXPECT_NE(result.diagnostic.find("canceled"), std::string::npos);
     EXPECT_FALSE(std::filesystem::exists(result.staging_root));
     EXPECT_FALSE(std::filesystem::exists(result.activated_package_root));
 }
@@ -4276,7 +4276,7 @@ TEST(ExtensionManagerTest, OfficialRepositoryClientCancelsPendingNetworkFetch)
     const auto result = client.fetchIndex(request);
 
     EXPECT_FALSE(result.success);
-    EXPECT_NE(result.diagnostic.find("cancelled"), std::string::npos);
+    EXPECT_NE(result.diagnostic.find("canceled"), std::string::npos);
     EXPECT_LT(timer.elapsed(), 1000);
 }
 

@@ -385,7 +385,7 @@ TEST(IntegrationStageStates, ARowWarnsOrFailsForItsIssuesAndItsLastRun)
         EXPECT_EQ(row(rows, "stacking").status, StageStatus::Warning);
         EXPECT_EQ(row(rows, "registration").status, StageStatus::Ready);
         EXPECT_EQ(row(rows, "summary").status, StageStatus::Warning);
-        EXPECT_EQ(row(rows, "summary").line, QStringLiteral("cancelled at Stacking"));
+        EXPECT_EQ(row(rows, "summary").line, QStringLiteral("canceled at Stacking"));
     }
     StageRunFacts warnings = lightsRun(StageStanding::Current);
     warnings.lastRun = WorkflowRunRecord{.end = WorkflowRunEnd::CompletedWithWarnings, .masters = 4, .warnings = 2};

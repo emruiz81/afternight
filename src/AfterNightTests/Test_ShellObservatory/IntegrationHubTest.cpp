@@ -249,7 +249,7 @@ TEST_F(IntegrationHub, ShowIntegrationHubIsTheShellsActionInTheViewMenuAndThePal
     ASSERT_NE(action, nullptr);
     EXPECT_EQ(action->text(), QStringLiteral("Integration"));
     EXPECT_EQ(action->parent(), &window());
-    EXPECT_EQ(core().actions().action("actionShow_Integration_Hub"), nullptr) << "it is in the catalogue's base table";
+    EXPECT_EQ(core().actions().action("actionShow_Integration_Hub"), nullptr) << "it is in the catalog's base table";
     QMenu* const view = window().menuBarOnAlt().menu("menuView_2");
     ASSERT_NE(view, nullptr);
     const QList<QAction*> entries = view->actions();
@@ -344,7 +344,7 @@ TEST_F(IntegrationHub, EveryCardOpensItsTask)
         ASSERT_TRUE(an::tests::app::processEventsUntil([&process]() { return process->isVisible(); }, kOpenMs));
         QCoreApplication::processEvents();
 
-        EXPECT_TRUE(process->isPresentedAsPage()) << "its task is a page of the centre";
+        EXPECT_TRUE(process->isPresentedAsPage()) << "its task is a page of the center";
         EXPECT_FALSE(process->isWindow()) << "no window of its own";
         const an::ui::shell::Task* const task = tasks.taskFor(process.data());
         ASSERT_NE(task, nullptr) << "the process is a task";
@@ -391,7 +391,7 @@ TEST_F(IntegrationHub, TheJobsAreTheSessionsWithTheStatusTheirLastRunLeft)
         << "the most recent run is not first";
     EXPECT_EQ(hub().jobStatusText(applicationDatabase(), QStringLiteral("Hub Orion")), QStringLiteral("Completed"));
     EXPECT_EQ(hub().jobStatusText(applicationDatabase(), QStringLiteral("Hub Carina")),
-              QStringLiteral("Cancelled at Registration"));
+              QStringLiteral("Canceled at Registration"));
     EXPECT_EQ(hub().jobsCountText(), QString::number(shown.size()));
     ASSERT_NE(hub().jobButton(applicationDatabase(), QStringLiteral("Hub Orion")), nullptr);
     EXPECT_EQ(hub().jobButton(applicationDatabase(), QStringLiteral("Hub Orion"))->text(), QStringLiteral("Open"));

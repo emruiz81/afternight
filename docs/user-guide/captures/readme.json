@@ -1,14 +1,6 @@
 {
-  "group": "README and the home page",
+  "group": "README",
   "captures": [
-    {
-      "picture": "assets/images/interface/hero-screenshot.webp",
-      "page": "index.md",
-      "data": [],
-      "note": "The home page's hero, in its front matter: when the optimizing script writes a .webp, the front matter's image names it.",
-      "shows": "The main window on Home at the first start of a new profile, with its welcome",
-      "options": ["-MainWindow", "hero-screenshot", "-Width", "1280"]
-    },
     {
       "picture": "docs/readme/dashboard.webp",
       "page": "README.md",

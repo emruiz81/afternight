@@ -6,7 +6,7 @@ summary: >-
 ---
 # Tasks
 
-A command of the **Process** menu that has settings opens a [task](../reference/glossary.md#task): a page in the centre of the main window, where the
+A command of the **Process** menu that has settings opens a [task](../reference/glossary.md#task): a page in the center of the main window, where the
 process works on the [active image](../reference/glossary.md#active-image), with an item in the [rail](../reference/glossary.md#rail) while it is
 open. A command without settings runs at once: see
 [Non-Interactive Processes](../processes/utility/non-interactive-processes.md). This page describes what every task
@@ -22,7 +22,7 @@ alt: >-
   corner, and near its foot a floating toolbar of zoom buttons, a channel box, a camera button and More. Under the
   canvas, the history strip with Initial state and a dashed Histogram Transformation chip marked pending. At the right,
   the column: the preview's readout with a small histogram, its clipping shares and five statistics, the words
-  INTENSITY TRANSFORMATIONS over the process's name and a close button, Preview ticked, Preview area and Processed,
+  INTENSITY TRANSFORMATIONS over the process's name and a close button, Preview checked, Preview area and Processed,
   then, scrolled down to its settings, the foot of the process's lower plot, its toolbar, Channel, and Shadows,
   Highlights and Midtones, and Reset, Close and Apply along its foot. The status line runs along the bottom.
 caption: >-
@@ -67,7 +67,7 @@ pins:
 
 Make the image or [sequence](../reference/glossary.md#sequence) the active image, then choose the process from the
 **Process** menu or find it in the [command palette](command-palette.md) with ++ctrl+k++. The task opens as a page and
-the centre shows it. A task does not open twice on one image, and a process that cannot open says why in a message
+the center shows it. A task does not open twice on one image, and a process that cannot open says why in a message
 ([When a task opens](tasks-reference.md#when-a-task-opens)). Some tasks choose their images themselves, and the
 stacking tools fill their page whole ([Tasks that differ](tasks-reference.md#tasks-that-differ)).
 
@@ -76,7 +76,7 @@ stacking tools fill their page whole ([Tasks that differ](tasks-reference.md#tas
 1. Change a value. While you drag a slider, the preview follows at the rate set in the settings; when you let go, one
    more preview shows what **Apply** would write.
 2. Hold ++space++, or the right mouse button, over the canvas to see the original. **Processed** switches and stays.
-3. To check one region quickly, tick **Preview area**, then move and resize its frame on the canvas.
+3. To check one region quickly, check **Preview area**, then move and resize its frame on the canvas.
 4. Choose **Take snapshot** to keep the preview as a new image.
 
 ### Apply to an image
@@ -85,7 +85,7 @@ stacking tools fill their page whole ([Tasks that differ](tasks-reference.md#tas
 2. Choose **Apply**, or press ++ctrl+enter++. A row in the column says how far the run has come, and the target is
    locked until it ends.
 3. The view shows the result, its history gets one step named after the process, and the controls return to their
-   defaults. A message at the foot of the centre offers **Undo**; in a floating task it shows in the task's window,
+   defaults. A message at the foot of the center offers **Undo**; in a floating task it shows in the task's window,
    over the canvas.
 
 ### Apply to a sequence
@@ -105,7 +105,7 @@ makes opens in a [workspace](../reference/glossary.md#workspace) and leaves you 
 
 Choose **Float as window** in the task header. The page moves into a window of its own, with its run, its values and
 its preview; **Attach** in its header brings it back. You can also pull the task's item out of the rail, and drag the
-window back over the rail or the centre ([Floating and dragging](tasks-reference.md#floating-and-dragging)). The
+window back over the rail or the center ([Floating and dragging](tasks-reference.md#floating-and-dragging)). The
 window answers ++esc++, ++ctrl+enter++ and ++f1++, and closing it closes the task.
 
 ```figure
@@ -115,7 +115,7 @@ alt: >-
   Gamma Correction on the image, a check and "preview up to date", and the Attach and Close buttons at its right; a
   narrow canvas at the left with the word PREVIEW over the stars and the nebula's edge, and its floating toolbar near
   the foot; the history strip with a pending step cut short; and at the right the column with the compact readout,
-  Preview ticked, Preview area, Processed, Target Image and Channel, a histogram with its clipping shares, and Reset,
+  Preview checked, Preview area, Processed, Target Image and Channel, a histogram with its clipping shares, and Reset,
   Close and Apply at the foot.
 caption: >-
   Gamma Correction floated in a window of its own, with Gamma at 0.50: the same page, with Attach in place of Float as
@@ -166,7 +166,7 @@ controls:
   - name: Float as window
     kind: toolbutton
     default: ""
-    effect: Moves the task's page into a window of its own. In a floating task it reads **Attach** and brings the page back to the centre.
+    effect: Moves the task's page into a window of its own. In a floating task it reads **Attach** and brings the page back to the center.
     scope: The page only. The run, the values, the preview and the lock on the target stay as they are.
   - name: Close
     object: taskHeaderClose
@@ -408,7 +408,7 @@ controls:
   - name: Close
     kind: button
     default: ""
-    effect: Closes the task without applying. Its values are discarded, and the centre shows the place you were on before the task.
+    effect: Closes the task without applying. Its values are discarded, and the center shows the place you were on before the task.
     range: ++esc++, **Close** in the column's header and in the task header, the task's rail menu and **Window > Close Task** do the same.
     enabled: Disabled while a run works, as every other way to close the task is.
     persistence: "A task keeps none of its values after it closes, except the stacking tools: Image Calibration, Image Registration, Image Stacking, Image Integration, Image Integration Lite and Image List Analyzer."
@@ -568,7 +568,7 @@ controls:
 
 **Preview** turned itself off
 :   **Cause.** Another task turned on a real-time preview of the same image.
-:   **Fix.** Turn that task's **Preview** off, then tick **Preview** again here.
+:   **Fix.** Turn that task's **Preview** off, then check **Preview** again here.
 
 ## Related
 

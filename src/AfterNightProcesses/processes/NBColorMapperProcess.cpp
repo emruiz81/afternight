@@ -503,14 +503,14 @@ an::Status NBColorMapperProcess::executeTypedProcessImpl(const an::ui::ProcessSo
     }
     if (run.isForSequence())
     {
-        return refusal(an::ErrorCode::Unsupported, "the narrowband colour mapper needs a still image");
+        return refusal(an::ErrorCode::Unsupported, "the narrowband color mapper needs a still image");
     }
     if (!an::ui::processes::nbcolormapper_detail::combinationReady(params))
     {
         return run.isForPreview()
                    ? an::Status::success()
                    : refusal(an::ErrorCode::InvalidArgument,
-                             "add at least one included layer, every layer a grey or colour image of the first's "
+                             "add at least one included layer, every layer a gray or color image of the first's "
                              "size, and name another layer as a modifier");
     }
 
@@ -616,7 +616,7 @@ an::Status NBColorMapperProcess::executeTypedProcessImpl(const an::ui::ProcessSo
             process_utils::CombinationRecord{
                 .stateOperation = "nb-color-mapper-layer",
                 .engineOperation = "an::mapNarrowbandColor",
-                .detail = fmt::format("layer '{}' colourized alone", params.layers[index].imageName),
+                .detail = fmt::format("layer '{}' colorized alone", params.layers[index].imageName),
                 .linearity = process_utils::CombinationLinearity::Nonlinear});
         if (!layerMetadata.hasValue())
         {
@@ -635,7 +635,7 @@ an::Status NBColorMapperProcess::executeTypedProcessImpl(const an::ui::ProcessSo
         if (!colourized.hasValue())
         {
             return an::Status::failure(colourized.status().code(),
-                                       fmt::format("colourizing the layer '{}' alone: {}",
+                                       fmt::format("colorizing the layer '{}' alone: {}",
                                                    params.layers[index].imageName, colourized.status().message()));
         }
         m_stagedOutputs.stage(process_utils::StagedOutput{

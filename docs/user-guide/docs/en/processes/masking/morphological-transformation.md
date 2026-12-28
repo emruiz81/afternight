@@ -1,10 +1,10 @@
 ---
 kind: process
-stage: any
 menu: Process > Morphology > Morphological Transformation
 summary: >-
   Grows, shrinks, opens or closes the bright and dark structures of an image or a mask by replacing each sample with
   the minimum, the maximum or another rank of the samples a structuring element covers.
+search: [erode, dilate, shrink stars, grow a mask]
 data_in: either
 data_out: either
 destructive: true
@@ -46,9 +46,9 @@ image: ../../assets/images/processes/masking/morphological-transformation.webp
 alt: >-
   The Morphological Transformation task's column. At its top the compact readout of the preview, a histogram of three
   colored curves peaking near the left, its median at 0.2502, 0.0282 below the image's. Under the header, Preview is
-  ticked, Preview area not, beside the Processed toggle, and Target Image and Channel read RGB. The Morphological
+  checked, Preview area not, beside the Processed toggle, and Target Image and Channel read RGB. The Morphological
   Filter section holds Operator at Opening (Erosion, then Dilation), Iterations at 1, Amount at 1.00 with its slider and a
-  greyed Selection at 0.50. The Structuring Element section shows a seven by seven grid whose white cells form a disc,
+  grayed Selection at 0.50. The Structuring Element section shows a seven by seven grid whose white cells form a disc,
   beside Size at 7 (49 elements) and seven small icon buttons. Reset, Close and Apply stand in the footer.
 caption: >-
   Morphological Transformation on the stretched Carina master with Opening and a circular element of size 7, the
@@ -110,7 +110,7 @@ controls:
     effect: Repeats the operation with the same element, which reaches farther. An opening and a closing repeat each of their two steps, so an opening at 2 erodes twice and then dilates twice. That is not two openings in a row.
     range: Every repetition is applied.
     enabled: Disabled while Apply runs.
-    tradeoff: The work and the effect grow with the count. A larger element changes which neighbours count and can carry a shape or a direction, while more iterations repeat the same footprint.
+    tradeoff: The work and the effect grow with the count. A larger element changes which neighbors count and can carry a shape or a direction, while more iterations repeat the same footprint.
     scope: The preview and Apply.
     persistence: Until the task closes. **Reset** and a finished Apply return it to 1.
   - name: Amount
@@ -137,7 +137,7 @@ controls:
     default: 3 (9 elements)
     options: [3 (9 elements), 5 (25 elements), 7 (49 elements), 9 (81 elements), 11 (121 elements), 13 (169 elements), 15 (225 elements), 17 (289 elements), 19 (361 elements), 21 (441 elements), 23 (529 elements), 25 (625 elements)]
     effect: Sets the side of the grid, an odd number of cells, with the number of its cells in parentheses.
-    range: A larger size keeps the cells in the middle and adds cells that are off around them. A smaller size keeps the middle of the grid. For a larger shape, press a shape button or **Fill grid** afterwards.
+    range: A larger size keeps the cells in the middle and adds cells that are off around them. A smaller size keeps the middle of the grid. For a larger shape, press a shape button or **Fill grid** afterward.
     enabled: Disabled while Apply runs.
     tradeoff: A larger footprint reaches farther and costs more, in proportion to the cells that are on.
     persistence: Until the task closes. **Reset** and a finished Apply return it to 3, with every cell on.
@@ -206,7 +206,7 @@ controls:
     effect: Shows the result in the canvas, with **Amount** and the mask applied.
     enabled: Disabled while Apply runs, with the whole toggles row.
     tradeoff: Each change of a value or of the grid processes the image again. Turn it off while you edit the grid at length, or draw a **Preview area**, then check the whole image before Apply.
-    scope: "The canvas only. The canvas's toolbar offers **Display Mode**, whose Autostretch can exaggerate faint changes. While you drag a slider, the preview processes the part of the image the canvas shows, at full scale. **Preview area** is off when the task opens, and ticked it starts at 600 by 600 pixels in the middle of the image."
+    scope: "The canvas only. The canvas's toolbar offers **Display Mode**, whose Autostretch can exaggerate faint changes. While you drag a slider, the preview processes the part of the image the canvas shows, at full scale. **Preview area** is off when the task opens, and checked it starts at 600 by 600 pixels in the middle of the image."
     persistence: Until the task closes. **Reset** leaves it as it is.
   - name: Close
     kind: button
@@ -225,7 +225,7 @@ controls:
     effect: Processes the whole image, or every frame of the sequence, with the values, the element and the channel as they are when you press it, then returns the controls to their defaults.
     enabled: While the element has at least one cell on, as it has when the task opens. While the run works **Cancel** takes its place, and every other control of the task, **Preview** included, is disabled.
     tradeoff: The work grows with the pixels, the channels, the cells that are on and the iterations. A 25 by 25 element at 20 iterations costs far more than the default, and a color component adds its conversions.
-    scope: The whole image or sequence, never limited by a preview area, with the mask blended afterwards. Each frame of a sequence keeps its own metadata, and **Cancel** stops the work inside the frame being processed. The run in the column counts frames under **Overall**, not the work inside one, so try a short duplicate sequence first.
+    scope: The whole image or sequence, never limited by a preview area, with the mask blended afterward. Each frame of a sequence keeps its own metadata, and **Cancel** stops the work inside the frame being processed. The run in the column counts frames under **Overall**, not the work inside one, so try a short duplicate sequence first.
     persistence: "The history step is **Morphological Transformation** and reads, for example, `Operator: Opening (Erosion, then Dilation), Element: 3 x 3, square, Iterations: 1, Amount: 1.00 in channel: RGB`, with `, Selection: 0.50` after the amount for **Morphological Selection**. The element is named by its size and its shape - `square`, `circular`, `diamond`, `cross` or `diagonal` - or as `drawn, 13 of 25 cells` when its cells were drawn by hand. For a grayscale image it ends before ` in channel`. The image keeps its header cards and its processing state, and the step records it neither as linear nor as nonlinear."
 ```
 
@@ -282,10 +282,10 @@ and a mask on the view then blends \(Y\) with \(X\) in the same way, by its own 
 
 ### Boundaries
 
-- A neighbour outside the image is left out. An erosion draws no dark rim and a dilation no bright one along the
+- A neighbor outside the image is left out. An erosion draws no dark rim and a dilation no bright one along the
   borders, and a selection ranks only the cells inside the image.
 - A sample that is not a number, or is infinite, in an image that states every sample valid, is treated as missing.
-  It is left out of every neighbourhood and left where it is. An image with a
+  It is left out of every neighborhood and left where it is. An image with a
   [validity rule](../../reference/glossary.md#validity-rule) of its own is read under that rule, and a pixel the rule
   rejects is left as it was.
 - A 32-bit integer or 64-bit floating-point image is rounded to single precision for the work.
@@ -357,7 +357,7 @@ Colored edges appear in an RGB image
 
 Structures along the borders change unexpectedly
 :   **Cause.** Part of the element lies outside the image there, and only the samples inside count.
-:   **Fix.** Check the borders at 100 %, and crop them afterwards if they matter.
+:   **Fix.** Check the borders at 100 %, and crop them afterward if they matter.
 
 Samples that held no number are still there
 :   **Cause.** They are treated as missing and left where they are.

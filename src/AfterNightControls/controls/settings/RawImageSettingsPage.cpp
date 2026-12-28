@@ -169,8 +169,8 @@ void RawImageSettingsPage::setupUi()
     wbLayout->addWidget(m_CustomWbContainer);
 
     wbLayout->addWidget(createInfoLabel(
-        tr("On a colour-filter-array sensor the balance is applied to the mosaic when a file is read; on "
-           "a full-colour sensor the decoder applies it. A change reaches files read after it is "
+        tr("On a color-filter-array sensor the balance is applied to the mosaic when a file is read; on "
+           "a full-color sensor the decoder applies it. A change reaches files read after it is "
            "applied; an image already open, or on its way, keeps the balance it was read with.")));
 
     mainLayout->addWidget(wbGroup);

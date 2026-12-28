@@ -838,7 +838,7 @@ TEST(SplitComparisonDisplayModule, CancellingTheQuickZoomHidesTheLensAndKeepsAWa
 
     widget->cancelQuickZoom();
     ASSERT_FALSE(lens.isNull());
-    EXPECT_FALSE(lens->isVisible()) << "a cancelled lens is hidden";
+    EXPECT_FALSE(lens->isVisible()) << "a canceled lens is hidden";
     EXPECT_EQ(lensOver(*view), nullptr) << "and the view lets it go";
 
     sendMouse(*widget, QEvent::MouseButtonPress, Qt::LeftButton, Qt::LeftButton, QPoint(8, 8));
@@ -847,6 +847,6 @@ TEST(SplitComparisonDisplayModule, CancellingTheQuickZoomHidesTheLensAndKeepsAWa
     sendMouse(*widget, QEvent::MouseMove, Qt::NoButton, Qt::LeftButton, QPoint(10, 10));
     an::tests::viewer::pumpQuietly();
     ASSERT_FALSE(lens.isNull());
-    EXPECT_FALSE(lens->isVisible()) << "a lens cancelled before its delay never shows, even as the cursor moves on";
+    EXPECT_FALSE(lens->isVisible()) << "a lens canceled before its delay never shows, even as the cursor moves on";
     sendMouse(*widget, QEvent::MouseButtonRelease, Qt::LeftButton, Qt::NoButton, QPoint(10, 10));
 }

@@ -1,10 +1,10 @@
 ---
 kind: process
-stage: finish
 menu: Process > Adjustments > Brightness/Contrast
 summary: >-
   Adds one brightness offset to the image, or to one channel or color component of it, then spreads or presses the
   tones about middle gray, for a small correction after the stretch.
+search: [brighten, darken, contrast]
 data_in: nonlinear
 data_out: nonlinear
 destructive: true
@@ -45,7 +45,7 @@ image: ../../assets/images/processes/color-adjustment/adjust-brightness-contrast
 alt: >-
   The Brightness/Contrast task's column. At its top the compact readout of the preview: a small histogram, the
   clipped fractions, and Min, Max, Mean, Median and StdDev with their change from the image, the median down to
-  0.1952. Below it the column's header, the Preview box ticked, Preview area unticked and the Processed button,
+  0.1952. Below it the column's header, the Preview box checked, Preview area unchecked and the Processed button,
   Target Image and Channel at RGB, a histogram with one broad peak about a fifth of the way across and the lines
   Clipping Low and Clipping High in its corner, its toolbar, and the Brightness box at -10 and the Contrast box at 20
   with their sliders. Reset, Close and Apply stand in its footer.
@@ -62,7 +62,7 @@ caption: >-
   What the two values send to black or white is lost for good once you save.
 - A component of **Channel** gets the same straight curve as a channel. On a hue or a chroma it does not treat the hue
   as a circle and is not even to the eye. Prefer a process made for color.
-- A [mask](../../reference/glossary.md#mask) on the view blends the result with the original afterwards. Check that it
+- A [mask](../../reference/glossary.md#mask) on the view blends the result with the original afterward. Check that it
   is enabled, and whether it is inverted, before you Apply.
 
 ## Steps
@@ -109,7 +109,7 @@ controls:
     range: Each unit is a 255th of full scale, one code of an 8-bit image, so the ends of the range add or take about 0.588. The slider beside the box moves the same value one unit at a time.
     enabled: Disabled while Apply runs. Any value but 0 enables **Apply**, as **Contrast** does.
     tradeoff: The result is held between 0 and 1 before **Contrast** works, so what it pushes past an end is lost, and no later **Contrast** brings it back. It also moves the values that sat at middle gray before the contrast pivots there.
-    scope: The preview and Apply, on what **Channel** selects, for images and sequences. A mask is blended afterwards.
+    scope: The preview and Apply, on what **Channel** selects, for images and sequences. A mask is blended afterward.
     persistence: Until the task closes. Each preview and each Apply takes the value as it is when it starts. **Reset** and a finished Apply return it to 0.
   - name: Contrast
     kind: spinbox
@@ -119,7 +119,7 @@ controls:
     range: Equation (2) turns the value into a factor, about 0.44 at the bottom of the range, 1 at 0 and about 2.27 at the top. The slider moves one unit at a time.
     enabled: Disabled while Apply runs. Any value but 0 enables **Apply**.
     tradeoff: A positive value sends the darkest and the brightest values to black and white, and the result is held between 0 and 1 again. A negative value pulls black and white toward gray, and the image looks washed out.
-    scope: The preview and Apply, on what **Channel** selects, for images and sequences. A mask is blended afterwards.
+    scope: The preview and Apply, on what **Channel** selects, for images and sequences. A mask is blended afterward.
     persistence: Until the task closes. Each preview and each Apply takes the value as it is when it starts. **Reset** and a finished Apply return it to 0.
   - name: Target Image
     kind: combo
@@ -135,7 +135,7 @@ controls:
     effect: Chooses what the two values work on. **RGB** gives each of the three channels the same curve. **Red**, **Green** or **Blue** adjusts that channel and leaves the other two as they are. Every other choice adjusts one component, between 0 and 1, and converts the image back to red, green and blue.
     enabled: For an RGB image. A grayscale image shows a disabled **Grayscale**, and its one channel is adjusted. Disabled while Apply runs.
     tradeoff: The same curve on each channel changes the ratios between them, so **RGB** changes the colors a little and a single color shifts the balance. A lightness, luminance or value component changes the tone with less change of color, at the cost of two conversions. On a hue or a chroma the straight curve breaks the circle of hues and is not even to the eye. The conversion back can leave a floating-point color outside 0 to 1, and it cuts an integer one at the ends of its type.
-    scope: The preview and Apply, for images and sequences. A mask is blended afterwards.
+    scope: The preview and Apply, for images and sequences. A mask is blended afterward.
     persistence: Until the task closes. **Reset**, a finished Apply and a new target return it to **RGB**.
   - name: Preview
     kind: check
@@ -156,7 +156,7 @@ controls:
     effect: Adjusts the image, or every frame of the sequence, with the two values and **Channel** as they are when you press it, and then returns all three to their defaults.
     enabled: When **Brightness** or **Contrast** is not 0, so it is disabled when the task opens. While a run works **Cancel** takes its place, and **Brightness**, **Contrast**, **Target Image**, **Channel**, the toggles, **Reset** and **Close** are disabled, with **Preview** on or off.
     tradeoff: The values are held between 0 and 1 twice, and the conversion back from a component can cut an integer image again. An integer image is worked a band of rows at a time, without a working copy of the whole image.
-    scope: The whole image or sequence, never limited by a preview area, with the mask blended afterwards.
+    scope: The whole image or sequence, never limited by a preview area, with the mask blended afterward.
     persistence: "The history step is **Adjust Brightness And Contrast** and reads, for example, `Adjust brightness to 40 and contrast to 25 in channel: RGB`. For a grayscale image it ends after the contrast. It does not record the mask, the clipping or the conversion of a component. Undoing the step restores the image before."
 ```
 

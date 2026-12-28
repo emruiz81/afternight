@@ -1,10 +1,10 @@
 ---
 kind: process
-stage: finish
 menu: Process > Adjustments > Hue/Saturation/Lightness
 summary: >-
   Turns the hue, scales the saturation and moves the lightness of every pixel of an RGB image, in the HSL model of its
   stored values, for a last color adjustment after the stretch.
+search: [hsl, change a color, saturation]
 data_in: nonlinear
 data_out: nonlinear
 destructive: true
@@ -45,7 +45,7 @@ image: ../../assets/images/processes/color-adjustment/adjust-hsl.webp
 alt: >-
   The Hue/Saturation/Lightness task's column. At its top the compact readout of the preview: a small histogram, the
   clipped fractions, and Min, Max, Mean, Median and StdDev with their change from the image, the median nearly
-  unchanged at 0.2824. Below it the column's header, the Preview box ticked, Preview area unticked and the Processed
+  unchanged at 0.2824. Below it the column's header, the Preview box checked, Preview area unchecked and the Processed
   button, Target Image at RGB, a histogram with three colored peaks about a quarter of the way across and the lines
   Clipping Low and Clipping High in its corner, its toolbar, and the Hue, Lightness and Saturation boxes with their
   sliders, Saturation at 25 and the other two at 0. Reset, Close and Apply stand in its footer.
@@ -107,7 +107,7 @@ controls:
     range: The turn wraps around the circle, so 180 and -180 give the same colors. The slider beside the box moves in whole degrees over the same range.
     enabled: Disabled while Apply runs.
     tradeoff: A large turn moves every color, of the stars and of the nebula alike, to an unrelated hue. It does not remove a cast from a tinted background, which keeps its saturation.
-    scope: The preview, snapshots and Apply, on every pixel of images and sequences. A mask is blended afterwards.
+    scope: The preview, snapshots and Apply, on every pixel of images and sequences. A mask is blended afterward.
     persistence: Until the task closes. Each preview and each Apply takes the value as it is when it starts. **Reset** and a finished Apply return it to 0.
   - name: Lightness
     kind: spinbox
@@ -117,7 +117,7 @@ controls:
     range: The lightness is held between 0 and 1 after the move. The slider beside the box moves in whole steps over the same range.
     enabled: Disabled while Apply runs.
     tradeoff: HSL lightness is the mean of a pixel's largest and smallest channel, not a perceived lightness, so pixels of equal lightness can look very different across hues. What reaches 0 or 1 loses its detail for good. It is no stretch and no change of exposure.
-    scope: The preview, snapshots and Apply, on every pixel of images and sequences. A mask is blended afterwards.
+    scope: The preview, snapshots and Apply, on every pixel of images and sequences. A mask is blended afterward.
     persistence: Until the task closes. Each preview and each Apply takes the value as it is when it starts. **Reset** and a finished Apply return it to 0.
   - name: Saturation
     kind: spinbox
@@ -127,7 +127,7 @@ controls:
     range: The two sides are not alike. A negative value multiplies by 1 plus a hundredth of it, so -50 halves the saturation. A positive value multiplies by 1 plus a twenty-fifth of it, so 25 doubles it and 100 multiplies it by 5. The saturation stops at 1.
     enabled: Disabled while Apply runs.
     tradeoff: The positive side is four times steeper than a percentage, and 5 already multiplies by 1.2. A strong value cuts the most colorful pixels at full saturation, and raises color noise and colored halos with the colors.
-    scope: The preview, snapshots and Apply, on every pixel of images and sequences. A mask is blended afterwards.
+    scope: The preview, snapshots and Apply, on every pixel of images and sequences. A mask is blended afterward.
     persistence: Until the task closes. Each preview and each Apply takes the value as it is when it starts. **Reset** and a finished Apply return it to 0.
   - name: Target Image
     kind: combo
@@ -152,14 +152,14 @@ controls:
     effect: Returns **Hue**, **Lightness** and **Saturation** to 0.
     range: It leaves the target and **Preview** as they are.
     enabled: Disabled while Apply runs.
-    scope: The task only. The image is not touched, and Apply is disabled afterwards.
+    scope: The task only. The image is not touched, and Apply is disabled afterward.
   - name: Apply
     kind: button
     default: ""
     effect: Adjusts the image, or every frame of the sequence, with the three values as they are when you press it, and then returns them to 0.
     enabled: When any of the three values is not 0, so it is disabled when the task opens. While a run works **Cancel** takes its place, and the three values, **Reset** and **Close** are disabled.
     tradeoff: One pass over the pixels on the threads the run is given, and a second copy of the image in memory. An integer image adds a floating-point working copy, and a mask adds one more pass. A sequence is decoded, adjusted and written again in a temporary place.
-    scope: The whole image or sequence, every pixel, with the mask and its inversion blended afterwards. Every frame of a sequence must be RGB.
+    scope: The whole image or sequence, every pixel, with the mask and its inversion blended afterward. Every frame of a sequence must be RGB.
     persistence: >-
       The image and its history keep the result. The history step is **Adjust Hue/Saturation/Lightness** and reads,
       for example, `Adjust hue to 30 saturation to 40 and lightness to -10`. It does not record the mask, or whether

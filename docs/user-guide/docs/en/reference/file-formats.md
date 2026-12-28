@@ -3,6 +3,7 @@ kind: reference
 summary: >-
   Format by format, the pixel types AfterNight reads and writes, how a save converts what a format cannot hold, the
   compression it offers and the metadata a file keeps, for still images, sequences and video.
+search: [bit depth, compression, fits, xisf, raw files]
 ---
 # File Formats
 
@@ -96,7 +97,7 @@ What opens
 What is refused
 :   A palette, white-is-zero, CMYK or any other [color model](glossary.md#color-model) whose values are not gray
     levels or red, green and blue: "this image states a photometric interpretation whose samples are not what they
-    appear to be, and this engine refuses it rather than reading them as grey levels". Associated alpha is refused
+    appear to be, and this engine refuses it rather than reading them as gray levels". Associated alpha is refused
     too. A TIFF of 64-bit integers or half-precision floating point gives "the file holds samples outside the eight
     this engine processes".
 
@@ -178,7 +179,7 @@ anything is written:
 
 | Mosaic | Written as | Refused for |
 | --- | --- | --- |
-| Bayer | FITS, XISF, TIFF, SER and an image list | PNG and JPEG: "a colour filter array mosaic cannot be written as PNG or JPEG" |
+| Bayer | FITS, XISF, TIFF, SER and an image list | PNG and JPEG: "a color filter array mosaic cannot be written as PNG or JPEG" |
 | X-Trans | XISF and TIFF | FITS, PNG and JPEG: "an X-Trans mosaic cannot be written as FITS, PNG or JPEG" |
 
 FITS states a filter pattern in one two-by-two card, which cannot describe an X-Trans array. AVI and the video formats
@@ -230,7 +231,7 @@ What opens
 
 Frame rate
 :   A SER has no field for a rate. It plays at one frame per mean interval between the earliest and the latest time its
-    timestamp trailer records, in whole ticks of 100 nanoseconds.
+    timestamp trailer records, in whole steps of 100 nanoseconds.
 
 What a save writes
 :   Gray, Bayer mosaic or RGB frames, 8-bit frames as 8-bit unsigned and every other type as 16-bit unsigned. A mosaic

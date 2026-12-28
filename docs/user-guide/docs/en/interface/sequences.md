@@ -3,6 +3,7 @@ kind: interface
 summary: >-
   A sequence view shows a SER capture, a video or an image list one frame at a time, with a player under the picture.
   New Sequence gathers still images into a sequence.
+search: [ser, video, planetary video, image list]
 menu: File > New Sequence...
 ---
 # Sequences
@@ -20,7 +21,7 @@ alt: >-
   The AfterNight main window with one sequence view in Workspace 1, its tab named jupiter_8bit. The view shows the
   soft green disc of Jupiter crossed by a dark belt, on black, fitted to the view. Near the foot of the picture, the
   floating toolbar: zoom buttons, the zoom in percent, a box reading RGB, the segments Linear and Autostretch with
-  Linear chosen, a greyed gear and three dots. Under the picture, the player: play, stop, previous and next buttons, a
+  Linear chosen, a grayed gear and three dots. Under the picture, the player: play, stop, previous and next buttons, a
   long slider with its handle at the left end, and a box reading 1/4965. Under it, the history strip reads Initial
   state. The readout at the right shows the frame's histogram and statistics, an Astrometry card reading Not solved
   and the Image card, and the status line reads SER SEQUENCE, 448x448 (RGB), 1/4965, 82.46 fps, 8 bit unsigned integer
@@ -136,7 +137,7 @@ controls:
     effect: Plays the frames from the one shown, at the sequence's rate. While it plays, the button shows a pause sign and pauses.
     range: The rate the status line shows, rounded to a whole number of frames per second and held between 1 and 60. A sequence that states no rate plays at 1.
     enabled: With a sequence that holds a frame. The whole player is disabled while a process works on the sequence.
-    tradeoff: Each frame is read in the background, shown when it lands, and only then is the next one asked for. A tick that comes while a frame is on its way is skipped, so a large frame, a video, a slow disk or the Autostretch display, which measures every frame, plays slower than the rate. Skipping shows fewer frames and removes none.
+    tradeoff: Each frame is read in the background, shown when it lands, and only then is the next one asked for. A step that comes while a frame is on its way is skipped, so a large frame, a video, a slow disk or the Autostretch display, which measures every frame, plays slower than the rate. Skipping shows fewer frames and removes none.
     persistence: Playback stops at the last frame and does not loop. **Play sequence** there starts again from the first frame.
     note: A view has no box for the rate. The player of Image List Analyzer has one.
   - name: Stop sequence
@@ -181,7 +182,7 @@ controls:
     default: ""
     effect: Opens a `.ser` capture of gray, mosaic or color frames of 8 or 16 bits, and reads each frame by its position in the file. AfterNight reads SER and image lists itself, without FFmpeg.
     range: A recording that stopped before it wrote its frame count opens with the complete frames it holds. A cyan, yellow and magenta mosaic opens as gray samples.
-    note: A SER has no field for a frame rate. It plays at the rate its timestamps give, one frame per mean interval between the earliest and the latest time it records, in whole ticks of 100 nanoseconds. With fewer than two distinct times it states no rate, the status line shows `0.00 fps`, and the player plays at 1 frame per second.
+    note: A SER has no field for a frame rate. It plays at the rate its timestamps give, one frame per mean interval between the earliest and the latest time it records, in whole steps of 100 nanoseconds. With fewer than two distinct times it states no rate, the status line shows `0.00 fps`, and the player plays at 1 frame per second.
   - name: An image list
     kind: action
     default: ""

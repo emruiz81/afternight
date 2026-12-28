@@ -3,6 +3,7 @@ kind: interface
 summary: >-
   How a workspace holds its images as tabs of tab groups, side by side, one above another or floating, and how to
   move, split, group, float and close them.
+search: [side by side, tabs, split view, panels]
 ---
 # Docking Images
 
@@ -17,7 +18,7 @@ Image History, the header viewers and Settings are windows of their own.
 ```figure
 image: ../assets/images/interface/docking-panels.webp
 alt: >-
-  The centre of the main window holding one tab group with two tabs, RGB and the name of a master flat. The flat's tab
+  The center of the main window holding one tab group with two tabs, RGB and the name of a master flat. The flat's tab
   is in front, with an accent line under it, and each tab has a cross. At the right end of the strip are a chevron, a
   float button and a cross. The gray master flat with its dark dust shadows sits small in the middle of the group under
   an AUTOSTRETCH banner, and a dark floating toolbar near the bottom starts with the flat's name. Under the group, the
@@ -53,7 +54,7 @@ pins:
   are tabs of one group.
 - An image made from another - a duplicate, an extracted channel or frame, a converted copy, a snapshot of a task's
   preview - opens as a tab beside it, in its workspace.
-- A new image a task makes opens beside its neighbour too, and so do the
+- A new image a task makes opens beside its neighbor too, and so do the
   [masters](../reference/glossary.md#master) a run of Image Integration writes. While the task's page is shown, a
   message such as "stars_only opened in Workspace 1" says where, with **Show**. Images that open together are one
   message, such as "3 images opened in Workspace 1".
@@ -102,7 +103,7 @@ those docked in its workspace, as the workspace's layout icons do. Other workspa
 ### Lock the layout
 
 Choose **Lock layout** in the top bar, or **Window > Lock Layout**. The workspace's tabs and groups can no longer be
-dragged or double-clicked into another place, **Float** and **Move to Workspace** are greyed for its images, and no
+dragged or double-clicked into another place, **Float** and **Move to Workspace** are grayed for its images, and no
 image can be dropped into it. Unlock it the same way.
 
 ### Close images
@@ -143,7 +144,7 @@ controls:
   - name: Tab List
     kind: toolbutton
     default: ""
-    effect: Lists the group's tabs by name. Choosing one brings it to the front; the one in front is greyed.
+    effect: Lists the group's tabs by name. Choosing one brings it to the front; the one in front is grayed.
     enabled: Shown while the group has two tabs or more.
   - name: Float / Detach
     kind: toolbutton
@@ -188,11 +189,11 @@ controls:
   - name: Float
     kind: action
     default: ""
-    effect: Floats the tab's image alone in a window of its own. Greyed while the workspace's layout is locked.
+    effect: Floats the tab's image alone in a window of its own. Grayed while the workspace's layout is locked.
   - name: Move to Workspace
     kind: action
     default: ""
-    effect: Lists the other workspaces, then **New Workspace**. The image moves to the right of what the workspace chosen holds, and that workspace is shown. Greyed while the workspace's layout is locked; a locked workspace can still be chosen. A new workspace is locked when layouts are locked by default.
+    effect: Lists the other workspaces, then **New Workspace**. The image moves to the right of what the workspace chosen holds, and that workspace is shown. Grayed while the workspace's layout is locked; a locked workspace can still be chosen. A new workspace is locked when layouts are locked by default.
   - name: Duplicate
     kind: action
     default: ""
@@ -238,7 +239,7 @@ controls:
 
 ## When it goes wrong
 
-A tab cannot be dragged, a double-click does nothing, or Float is greyed
+A tab cannot be dragged, a double-click does nothing, or Float is grayed
 :   **Cause.** The workspace's layout is locked.
 :   **Fix.** Choose **Lock layout** in the top bar again, or **Window > Unlock Layout**.
 
@@ -246,7 +247,7 @@ An image cannot be dropped into a workspace
 :   **Cause.** That workspace's layout is locked.
 :   **Fix.** Unlock it first, or use **Move to Workspace** on the tab's menu.
 
-The close cross of a tab is greyed
+The close cross of a tab is grayed
 :   **Cause.** A task's run is writing the image.
 :   **Fix.** Wait for the run to end, or click the tab's task mark to see it.
 

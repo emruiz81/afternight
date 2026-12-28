@@ -963,7 +963,7 @@ void NewSequenceControl::creationFinished(const QString& path, const QString& na
     {
         if (made.status().code() == an::ErrorCode::Cancelled)
         {
-            LOG_INFO("New Sequence: making '{}' was cancelled", name.toStdString());
+            LOG_INFO("New Sequence: making '{}' was canceled", name.toStdString());
             return;
         }
         if (auto* dialogs = process_utils::currentDialogService())

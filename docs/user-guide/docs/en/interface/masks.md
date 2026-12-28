@@ -3,6 +3,7 @@ kind: interface
 summary: >-
   A mask is another open image linked to a view, which limits where a process changes the image: white takes the
   result and black keeps the original. Image > Mask links, shows, inverts and removes it.
+search: [protect stars, apply a mask, invert mask]
 menu: Image > Mask
 ---
 # Masks
@@ -22,8 +23,8 @@ image: ../assets/images/interface/masks.webp
 alt: >-
   The AfterNight main window with the menu bar shown and its Image menu open over the view of RGB, Mask highlighted.
   The view shows the Carina Nebula covered in solid red, except for its bright clouds, which show through in white
-  and gray. Beside the Image menu, its Mask submenu: Select Mask, Remove Mask, Invert Mask unticked, Enable Mask and
-  Show Mask ticked, and Rendering Mode, whose own submenu lists Overlay Red, chosen, then Overlay Green, Overlay Blue,
+  and gray. Beside the Image menu, its Mask submenu: Select Mask, Remove Mask, Invert Mask unchecked, Enable Mask and
+  Show Mask checked, and Rendering Mode, whose own submenu lists Overlay Red, chosen, then Overlay Green, Overlay Blue,
   Overlay Yellow, Overlay Magenta and Overlay Cyan, each with its swatch, then Replace and Multiply. The readout at the
   right shows the image's histogram, statistics and Astrometry card, and the history strip reads Initial state and
   Histogram Transformation.
@@ -138,7 +139,7 @@ controls:
     kind: action
     default: ""
     effect: Opens Mask Selector for the active image, to link another open image as its mask.
-    enabled: 'With an image or a sequence active. Without one the **Mask** menu is greyed, and a command that reaches it says "No selected image to process". There is no shortcut and no button of its own: the menu bar, **All menus**, the view''s menu and the command palette reach it.'
+    enabled: 'With an image or a sequence active. Without one the **Mask** menu is grayed, and a command that reaches it says "No selected image to process". There is no shortcut and no button of its own: the menu bar, **All menus**, the view''s menu and the command palette reach it.'
     note: The window leaves the rest of the application usable, and each choice opens another. It closes with the target's view.
   - name: Remove Mask
     kind: action
@@ -247,7 +248,7 @@ controls:
 
 ## When it goes wrong
 
-`<NO COMPATIBLE IMAGES>` in New Mask, and OK greyed
+`<NO COMPATIBLE IMAGES>` in New Mask, and OK grayed
 :   **Cause.** No other open image has the target's width and height, with one channel or three for a color target.
 :   **Fix.** Make the mask from the target itself, with Range Selection or Mask Drawing, or resize or convert the image
     you meant first.

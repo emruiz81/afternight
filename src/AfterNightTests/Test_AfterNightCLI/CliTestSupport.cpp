@@ -137,7 +137,7 @@ std::optional<MaterializedFixture> materialize(std::string_view catalogueName)
     const fixtures::FixtureImage* image = fixtures::fixtureNamed(catalogueName);
     if (image == nullptr)
     {
-        ADD_FAILURE() << catalogueName << " is not a fixture of the catalogue";
+        ADD_FAILURE() << catalogueName << " is not a fixture of the catalog";
         return std::nullopt;
     }
     return materialize(*image);

@@ -1,10 +1,10 @@
 ---
 kind: process
-stage: calibrate
 menu: Process > Color Spaces > Merge CFA
 summary: >-
   Joins four grayscale planes of one size, the positions CFA0 to CFA3 of a two-by-two cell, into a new Bayer mosaic
   that states the pattern you choose: the inverse of Split CFA Channels.
+search: [merge bayer channels]
 data_in: linear
 data_out: cfa
 destructive: false
@@ -44,7 +44,7 @@ image: ../../assets/images/processes/calibration/merge-cfa.webp
 alt: >-
   The Merge CFA task's column. At its top the compact readout of the preview, a grayscale histogram of one narrow
   peak near its left edge, with both clipping shares at 0.000 % and the median at 0.0566. Under the header, Merge
-  CFA, Preview is ticked beside the Processed toggle. CFA Pattern reads RGGB, then the CFA0, CFA1, CFA2 and CFA3 boxes
+  CFA, Preview is checked beside the Processed toggle. CFA Pattern reads RGGB, then the CFA0, CFA1, CFA2 and CFA3 boxes
   each name one plane of the light, from CFA0 - Red to CFA3 - Blue. Close and OK stand in the footer.
 caption: >-
   Merge CFA with CFA Pattern at RGGB and the four planes Split CFA made of a raw NGC 253 light in CFA0 to CFA3, the

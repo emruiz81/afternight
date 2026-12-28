@@ -195,7 +195,7 @@ private:
 {
     if (!execution.valid())
     {
-        return comet_internal::failure(ErrorCode::NotInitialized, "a centre refinement needs an execution context",
+        return comet_internal::failure(ErrorCode::NotInitialized, "a center refinement needs an execution context",
                                        kCenterOperation);
     }
     const Status stopped = execution.checkCancellation();
@@ -205,12 +205,12 @@ private:
     }
     if (!frame.valid())
     {
-        return comet_internal::failure(ErrorCode::InvalidArgument, "a centre refinement needs a checked frame",
+        return comet_internal::failure(ErrorCode::InvalidArgument, "a center refinement needs a checked frame",
                                        kCenterOperation);
     }
     if (!comet_internal::finitePixel(seed))
     {
-        return comet_internal::failure(ErrorCode::InvalidArgument, "the supplied centre is finite", kCenterOperation);
+        return comet_internal::failure(ErrorCode::InvalidArgument, "the supplied center is finite", kCenterOperation);
     }
     if (options.roiRadius > kMaximumCometCenterRadius || !std::isfinite(options.minimumSignalToNoise) ||
         options.minimumSignalToNoise <= 0.0 || !std::isfinite(options.maximumCompactFullWidth) ||
@@ -220,7 +220,7 @@ private:
         options.channelIndex >= frame.descriptor().extent().channelCount())
     {
         return comet_internal::failure(ErrorCode::InvalidArgument,
-                                       "centre options have a supported radius, positive thresholds and channel",
+                                       "center options have a supported radius, positive thresholds and channel",
                                        kCenterOperation);
     }
     const std::uint32_t width = frame.descriptor().extent().width();
@@ -228,7 +228,7 @@ private:
     if (seed.x < 0.5 || seed.x > static_cast<double>(width) - 0.5 || seed.y < 0.5 ||
         seed.y > static_cast<double>(height) - 0.5)
     {
-        return comet_internal::failure(ErrorCode::OutOfRange, "the supplied centre lies inside the frame",
+        return comet_internal::failure(ErrorCode::OutOfRange, "the supplied center lies inside the frame",
                                        kCenterOperation);
     }
     const KernelPlaneSource source = sourceForChannel(frame, options.channelIndex);
@@ -302,7 +302,7 @@ template <typename SampleT>
             }
             if (!std::isfinite(value))
             {
-                return comet_internal::failure(ErrorCode::InvalidData, "an admitted centre-refinement sample is finite",
+                return comet_internal::failure(ErrorCode::InvalidData, "an admitted center-refinement sample is finite",
                                                kCenterOperation);
             }
             region[static_cast<std::size_t>(y - minimumY) * regionWidth + (x - minimumX)] = value;
@@ -316,7 +316,7 @@ template <typename SampleT>
     if (selected == 0u)
     {
         return comet_internal::failure(ErrorCode::EmptySelection,
-                                       "the centre region contains at least one valid sample", kCenterOperation);
+                                       "the center region contains at least one valid sample", kCenterOperation);
     }
     if (robust.empty())
     {
@@ -1124,7 +1124,7 @@ Result<CometCenterRefinementResult> refineCometCenter(const ExecutionContext& ex
     }
     catch (const std::bad_alloc&)
     {
-        return comet_internal::failure(ErrorCode::AllocationFailed, "centre-refinement storage could not be allocated",
+        return comet_internal::failure(ErrorCode::AllocationFailed, "center-refinement storage could not be allocated",
                                        kCenterOperation);
     }
 }

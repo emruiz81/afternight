@@ -1,10 +1,10 @@
 ---
 kind: process
-stage: finish
 menu: Process > Adjustments > Exposure
 summary: >-
   Changes the exposure of the image, or of one of its color components, by a number of stops - each doubling or
   halving every sample - and holds the result between black and white.
+search: [exposure correction, brighten, stops]
 data_in: either
 data_out: nonlinear
 destructive: true
@@ -46,7 +46,7 @@ image: ../../assets/images/processes/stretching/exposure-correction.webp
 alt: >-
   The Exposure task's column. At its top the compact readout of the preview: a small histogram, Clip Low at 0.000 %
   and Clip High at 0.740 %, and Min, Max, Mean, Median and StdDev with their change from the image, the median at
-  0.3615, up 0.0831. Below it the column's header, Exposure, the Preview box ticked, Preview area unticked and the
+  0.3615, up 0.0831. Below it the column's header, Exposure, the Preview box checked, Preview area unchecked and the
   Processed button, Target Image and Channel at RGB, a histogram of three peaks near its left third with a spike at its
   right edge and the lines Clipping Low and Clipping High in its corner, its toolbar, and Exposure at 0.38 EV with its
   slider a little right of the middle. Reset, Close and Apply stand in its footer.
@@ -67,7 +67,7 @@ caption: >-
   past white is lost.
 - Use a grayscale or an RGB image with finite samples between 0 and 1. A raw color-filter mosaic is scaled as a
   grayscale image and is not debayered.
-- A [mask](../../reference/glossary.md#mask) on the view blends the scaled image with the original afterwards: white
+- A [mask](../../reference/glossary.md#mask) on the view blends the scaled image with the original afterward: white
   takes the result, black keeps the original, gray mixes them, and **Invert Mask** swaps the two.
 - On a sequence, one value and one **Channel** choice are used for every frame. Check them, the mask and the
   automatic [debayer](../../reference/glossary.md#debayer) of the sequence before you Apply.
@@ -137,7 +137,7 @@ controls:
     range: The arrows step by 0.05 and the slider beside the box by 0.01. At 0 the factor is 1 and nothing changes. The factor rises smoothly through 0, so every value below 0 darkens.
     enabled: Disabled while Apply runs. Any value but 0 enables **Apply**.
     tradeoff: A factor above 1 sends every sample above 1 divided by the factor to white, which no later step brings back. One stop up whitens everything above 0.5.
-    scope: The preview and Apply, on the channel or component **Channel** selects, on images and sequences. A mask is blended afterwards.
+    scope: The preview and Apply, on the channel or component **Channel** selects, on images and sequences. A mask is blended afterward.
     persistence: Until the task closes. Each preview and each Apply takes the value as it is when it starts. **Reset** and a finished Apply return it to its default.
     note: The tooltip of the box and of the slider says what a stop does.
   - name: Target Image
@@ -174,14 +174,14 @@ controls:
     effect: Returns **Exposure** to 0 and, on an RGB image, **Channel** to **RGB**.
     range: It leaves the target, **Preview**, the toolbar's choices and the zoom of the histogram as they are.
     enabled: Disabled while Apply runs.
-    scope: The task only. The image is not touched, and Apply is disabled afterwards.
+    scope: The task only. The image is not touched, and Apply is disabled afterward.
   - name: Apply
     kind: button
     default: ""
     effect: Scales the image, or every frame of the sequence, with the value and the channel as they are when you press it, and then returns the controls to their defaults.
     enabled: When **Exposure** is not 0. It is disabled when the task opens, and **Cancel** takes its place while a run works. While something else is working on the image, it only shows a warning.
     tradeoff: The run writes the result beside the image, which needs the memory of a second image, in one pass over the processor threads it is given. A mask and a component choice add passes. When the memory limit cannot hold the result, nothing is written and a message says so.
-    scope: The whole image or sequence, with the mask and its inversion as they are when you press it, blended afterwards.
+    scope: The whole image or sequence, with the mask and its inversion as they are when you press it, blended afterward.
     persistence: >-
       The image and its history keep the result, and Undo brings the image back. The history step is
       **Exposure Correction** and reads, for example, `Exposure +1.50 EV (x2.83) in channel: RGB`, without the
@@ -206,7 +206,7 @@ controls:
     default: ""
     effect: Stands in the footer in place of **Apply**, and asks the run to stop. The temporary sequence is removed and the original stays as it was.
     range: The request is noticed before each frame and inside the scaling of one.
-    note: The sequence is replaced only when every frame has been scaled. A frame that fails ends the run as Cancel does. After a cancelled run, Apply again and let it finish.
+    note: The sequence is replaced only when every frame has been scaled. A frame that fails ends the run as Cancel does. After a canceled run, Apply again and let it finish.
 ```
 
 ## How it works
@@ -246,7 +246,7 @@ Under a mask whose value at a pixel is \(k\), from 0 for black to 1 for white, t
 ### Boundaries
 
 - A floating-point sample below 0 becomes 0 and one above 1 becomes 1, at every value but 0. Between 0 and 1 only
-  an exact zero is black afterwards, because the factor is never below 1/32. An integer image also loses the values
+  an exact zero is black afterward, because the factor is never below 1/32. An integer image also loses the values
   that round to 0.
 - A sample that is not a number stays as it is, and a pixel the image marks as invalid is left unchanged.
 - The factor is computed in double precision. Floating-point samples are worked in their own precision, 8-bit and

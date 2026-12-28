@@ -1,10 +1,10 @@
 ---
 kind: process
-stage: any
 menu: Process > Pixel Math > Pixel Math
 summary: >-
   Computes an image sample by sample from expressions you write over open images, the target's mask, positions,
   statistics and numbers, and replaces the target or opens the result as a new image or sequence.
+search: [formula, expression, calculate]
 data_in: either
 data_out: nonlinear
 destructive: true
@@ -47,11 +47,11 @@ image: ../../assets/images/processes/pixel-math/pixel-math.webp
 alt: >-
   The Pixel Math task's column. At its top the compact readout of the preview: the plate solution's scale, a histogram
   of three colored curves, the clipped fractions, and Min, Max, Mean, Median and StdDev with their change from the
-  image, the median at 0.2784. Under the header, Preview is ticked, Preview area not, beside the Processed button. In a
+  image, the median at 0.2784. Under the header, Preview is checked, Preview area not, beside the Processed button. In a
   body that scrolls stand Target Image at RGB, the master, then a row of tabs: RGB/K, then G, B and A grayed, then
   Symbols and Summary. In the RGB/K
   tab, an editor holds one line, mtf(0.02, clamp(($T - 0.02) / 0.98, 0, 1)), with the function names, the target
-  symbol and the numbers in their own colors. Under it, Use a single RGB/K expression is ticked, with Import and Export
+  symbol and the numbers in their own colors. Under it, Use a single RGB/K expression is checked, with Import and Export
   at the right, then the Functions, Operators and Symbols section: the top of the Functions and Operators lists side by
   side, the first from abs, where the column is cut. Close and Apply stand in its footer.
 caption: >-
@@ -94,7 +94,7 @@ caption: >-
 3. **Read other images.** Write an open image's name as the **Symbols** list spells it, `$A` for the active image or
    `$M` for the target's mask. Rest the pointer on a name to see its size, channels and
    [pixel type](../../reference/glossary.md#pixel-type).
-4. **Give a channel its own expression.** For a color result, untick **Use a single RGB/K expression**. The first tab
+4. **Give a channel its own expression.** For a color result, uncheck **Use a single RGB/K expression**. The first tab
    becomes **R**, and **G** and **B** open. A blank tab keeps that channel of the target.
 5. **Declare symbols.** In the **Symbols** tab, list variables under **Local Symbols** and constants under **Global
    Symbols**, as `name = value` separated by commas.
@@ -102,7 +102,7 @@ caption: >-
 7. **Choose where the result goes.** **Replace target image** keeps the preview. **Create new image** opens the
    result beside the target instead, with no preview, under its **New Image Id**. **Width**, **Height**, **Color
    space** and **Color format** give it another shape, and 0 or As target keep the target's.
-8. **Rescale only on purpose.** Tick **Rescale result** to map the smallest and the largest result onto **Lower
+8. **Rescale only on purpose.** Check **Rescale result** to map the smallest and the largest result onto **Lower
    bound** and **Upper bound**. Leave it off to keep the values the expression computes.
 9. **Keep the expression.** Choose **Export** to save the expressions, the symbols and the settings in an `.anpm`
    file, which **Import** reads back. The history step names the expressions and the rescale too.
@@ -147,7 +147,7 @@ controls:
     default: ""
     effect: Holds the green channel's expression.
     enabled: >-
-      While **Use a single RGB/K expression** is unticked and the result has three or four channels. Disabled when
+      While **Use a single RGB/K expression** is unchecked and the result has three or four channels. Disabled when
       the task opens.
     scope: The green channel alone. A blank expression keeps the target's green.
     persistence: Until the task closes. Export saves it as `expression1`.
@@ -169,7 +169,7 @@ controls:
       An alpha channel the target did not have starts at 0, which is transparent. Write `1` here for an opaque
       image.
     scope: >-
-      The alpha channel alone, whether **Use a single RGB/K expression** is ticked or not. Leave the color tabs blank
+      The alpha channel alone, whether **Use a single RGB/K expression** is checked or not. Leave the color tabs blank
       to change the alpha channel alone.
     persistence: Until the task closes. Export saves it as `expression3`.
   - name: Local Symbols (Comma separated list)
@@ -217,7 +217,7 @@ controls:
       expressions of the **R**, **G** and **B** tabs, each compiled on its own.
     enabled: >-
       While the result has three or four channels. Over a grayscale target, or for a new Grayscale image, it is
-      disabled and read as ticked.
+      disabled and read as checked.
     tradeoff: >-
       Different expressions for the channels can shift the colors. Start with one expression, then change one channel
       at a time.
@@ -277,7 +277,7 @@ controls:
     default: "0.00000000"
     widget: {min: 0, max: 1, step: 0.01, decimals: 8}
     effect: The value the smallest result becomes.
-    enabled: While **Rescale result** is ticked.
+    enabled: While **Rescale result** is checked.
     tradeoff: Above **Upper bound**, it turns the result's tones round.
     persistence: Until the task closes. Export saves it as `rescale_low`.
   - name: Upper bound
@@ -285,7 +285,7 @@ controls:
     default: "1.00000000"
     widget: {min: 0, max: 1, step: 0.01, decimals: 8}
     effect: The value the largest result becomes.
-    enabled: While **Rescale result** is ticked.
+    enabled: While **Rescale result** is checked.
     tradeoff: Lower, it compresses the range of the result. Below **Lower bound**, it turns the tones round.
     persistence: Until the task closes. Export saves it as `rescale_high`.
   - name: Output mode
@@ -395,7 +395,7 @@ controls:
       Shows the result in the canvas, blended through the mask on the target's view, as it would replace the target.
       Every change of an expression, a symbol, **Rescale result**, a bound or an image the expressions read shows
       again.
-    enabled: With **Replace target image**. **Create new image** unticks and disables it.
+    enabled: With **Replace target image**. **Create new image** unchecks and disables it.
     tradeoff: >-
       Each change evaluates the whole image once, on a worker, so a statistic, a position or a random number in a
       preview area is the whole image's. The result is kept while nothing it reads changes, so moving the preview
@@ -556,7 +556,7 @@ result:
   gets its own.
 
 Let \(r\) be the value the expression computes, and \(r_{\min}\) and \(r_{\max}\) the smallest and the largest
-finite \(r\) over the whole result. With **Rescale result** ticked, and \(L\) and \(U\) the two bounds, each finite
+finite \(r\) over the whole result. With **Rescale result** checked, and \(L\) and \(U\) the two bounds, each finite
 value becomes
 
 \[ r' = L + (U - L)\,\frac{r - r_{\min}}{r_{\max} - r_{\min}} \tag{2} \]
@@ -626,7 +626,7 @@ Other expressions to type:
   the mask on the view blends the result again, so turn **Enable Mask** off first, or choose **Create new image**.
 - With `a = 0.25` under **Local Symbols**, `k = 2` under **Global Symbols** and `a = a + $T; a * k` in **RGB/K**, a
   target sample of 0.6 becomes 1.7: every sample starts with `a` at 0.25.
-- `$T` alone, with **Rescale result** ticked and the bounds at 0 and 1, maps the master's range of about -0.02 to
+- `$T` alone, with **Rescale result** checked and the bounds at 0 and 1, maps the master's range of about -0.02 to
   1.84 onto 0 to 1 by equation (2). The median lands at about 0.026, and the picture stays dark: a few star cores
   hold the top of the range.
 
@@ -637,7 +637,7 @@ Other expressions to type:
 | A new expression | **Replace target image**, with **Preview** on | Draw a preview area over the part to check, and Apply once the canvas is right. |
 | Images of another size or framing | Register them to the target first, and leave **Width** and **Height** at 0 | Look at the stars at 100 % for doubled or soft edges. |
 | A result that leaves 0 to 1 | **Rescale result** off, and the extremes read in Image Statistics | `clamp()` where the values must stay in range, or **Rescale result** to fit the whole range. |
-| One formula per color channel | One expression in **RGB/K** | Untick **Use a single RGB/K expression**, and change one channel at a time. |
+| One formula per color channel | One expression in **RGB/K** | Uncheck **Use a single RGB/K expression**, and change one channel at a time. |
 
 ## When it goes wrong
 

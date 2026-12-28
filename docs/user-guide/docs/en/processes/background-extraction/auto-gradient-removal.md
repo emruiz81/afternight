@@ -1,10 +1,10 @@
 ---
 kind: process
-stage: color
 menu: Process > Background Modelization > Auto Gradient Removal
 summary: >-
   Estimates the large-scale background of a still image without samples, keeping bright structure out of the fit,
   and subtracts it from the image or divides the image by it, to remove a gradient.
+search: [remove gradient, light pollution, automatic background extraction, vignetting]
 data_in: linear
 data_out: linear
 destructive: true
@@ -44,10 +44,10 @@ image: ../../assets/images/processes/background-extraction/auto-gradient-removal
 alt: >-
   The Auto Gradient Removal task's column, scrolled down. At its top the compact readout of the preview: the image's
   plate solution, a small histogram with one peak near its dark end, the clipped fractions, and Min, Max, Mean, Median
-  and StdDev, the median 0.0277. Below it the column's header, the Preview box ticked and the Processed button, the
-  Structure Protection group with Protect bright structures ticked and Threshold at 0.050 and Amount at 0.50 with
+  and StdDev, the median 0.0277. Below it the column's header, the Preview box checked and the Processed button, the
+  Structure Protection group with Protect bright structures checked and Threshold at 0.050 and Amount at 0.50 with
   their sliders, and the Correction group with Mode at Subtraction, Preview display at Corrected image and the dimmed
-  Preview button. The Outputs group begins at the fold, its Create gradient model image box unticked. Reset, Close and
+  Preview button. The Outputs group begins at the fold, its Create gradient model image box unchecked. Reset, Close and
   Apply stand in its footer.
 caption: >-
   Auto Gradient Removal on the linear Carina master at its defaults, with the preview computed and Preview display at
@@ -81,7 +81,7 @@ caption: >-
    fit. Return to **Corrected image**.
 5. **Adjust one group at a time.** Raise **Scale** if the model holds the nebula, lower it if a gradient remains. Lower
    **Threshold** to protect more. Choose **Preview** again after each change.
-6. **Apply.** Tick **Create gradient model image** or **Create protection mask image** to keep them, then choose
+6. **Apply.** Check **Create gradient model image** or **Create protection mask image** to keep them, then choose
    **Apply** in the column's footer. The image shows corrected, its history lists **Auto Gradient Removal**, and the
    controls return to their defaults.
 
@@ -184,7 +184,7 @@ controls:
       **Subtraction** removes an added glow and puts back the model's median. **Division** divides by the model and
       multiplies by its median, for a dimming such as a vignette.
     tradeoff: "**Division** raises the noise where the model is low, and divides by 0.000001 where it is lower still. Both hold the result between 0 and 1."
-    scope: The corrected image, every channel, in the preview and Apply. Each channel has its own model, so the background's color balance changes too, and is worth a check afterwards.
+    scope: The corrected image, every channel, in the preview and Apply. Each channel has its own model, so the background's color balance changes too, and is worth a check afterward.
     persistence: Until the task closes. **Reset** and a finished Apply return it to **Subtraction**.
   - name: Preview display
     kind: combo
@@ -261,7 +261,7 @@ controls:
       footer; no progress window opens. The run works on a full-size copy of the
       image, and the estimate on a few planes of the working size, one channel at a time. Only an output asked for adds
       a full-size image.
-    scope: The whole image, every channel, with the mask blended afterwards.
+    scope: The whole image, every channel, with the mask blended afterward.
     persistence: >-
       The history records every setting, as `Scale: 5.00, Smoothness: 1.00, Downsample: 4, Correction: Subtraction,
       Model: Multiscale, Structure protection: enabled (threshold: 0.050, amount: 0.50)`. No preset is saved.
@@ -436,7 +436,7 @@ Clipped shadows or highlights, or noisy dark areas
 - The automatic estimate is a derived work of
   [AutoGradientRemoval 1.0.0](https://gitlab.com/free-astro/siril-scripts/-/blob/ca21c1425b14eeaff2f94e315e683240e28b86ce/processing/AutoGradientRemoval.py),
   a script of Siril, Copyright (C) 2026 Cyril Richard, which its file declares GPL-3.0-or-later, and is
-  distributed under that licence. The reduction, the two models, the robust interval, the protection and the
+  distributed under that license. The reduction, the two models, the robust interval, the protection and the
   bilinear return to full size are the script's. The handling of invalid pixels, the correction fused into the
   write, the threshold in the image's own units and the protection kept across rounds are AfterNight's.
   **About > About AfterNight** credits it.

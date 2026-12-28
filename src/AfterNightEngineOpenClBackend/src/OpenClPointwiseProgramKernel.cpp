@@ -186,7 +186,7 @@ struct BindingPlacement
         case PointwiseOpKind::SampledCurve:
             if (step.sampling == PointwiseCurveSampling::Lower)
             {
-                return notLowered("a lower-neighbour curve");
+                return notLowered("a lower-neighbor curve");
             }
             if (step.domainPolicy == PointwiseCurveDomainPolicy::Reject)
             {

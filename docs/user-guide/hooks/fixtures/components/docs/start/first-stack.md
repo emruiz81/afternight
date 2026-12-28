@@ -1,7 +1,6 @@
 ---
 kind: tutorial
 summary: Stack a first set of frames, from the files on disk to one linear master.
-stages: [calibrate, register, stack]
 menu: Process > Stacking > First Stack
 needs: []
 ---

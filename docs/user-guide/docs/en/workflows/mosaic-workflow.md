@@ -1,9 +1,9 @@
 ---
 kind: workflow
-stages: [calibrate, register, stack, color, stretch, finish]
 summary: >-
   Stack the overlapping panels of a mosaic in one Image Integration run onto one canvas, matched over their overlaps,
   then crop the master and finish it as one field.
+search: [panels, mosaic]
 needs: []
 ---
 # Mosaic Workflow
@@ -39,8 +39,8 @@ Panels of a similar depth, in the same number and length of exposures, stack to 
 image: ../assets/images/workflows/mosaic-workflow.webp
 alt: >-
   The Registration Settings dialog of Image Integration, the name of its registration group, 5544x3684 | NGC253,
-  under the title. In its Registration section, the Auto-solve unsolved frames during Registration box is ticked and
-  greyed, with a note under it that it stays on while Mosaic is chosen; then Enrich with Gaia catalog, ticked, the
+  under the title. In its Registration section, the Auto-solve unsolved frames during Registration box is checked and
+  grayed, with a note under it that it stays on while Mosaic is chosen; then Enrich with Gaia catalog, checked, the
   star limits, the reference image, Star Matching, the Auto transform model and the chromatic aberration settings,
   off. At the foot of the list, the Alignment section with Mosaic chosen under Standard. Reset to Defaults, Apply to
   All Groups, Cancel and OK run along the bottom.
@@ -51,7 +51,7 @@ caption: >-
 ### Add every panel's frames
 
 Choose **Integration** in the [rail](../reference/glossary.md#rail), then **New integration**, or choose **Process >
-Preprocess > Image Integration**. It opens as a [task](../reference/glossary.md#task) whose page fills the centre,
+Preprocess > Image Integration**. It opens as a [task](../reference/glossary.md#task) whose page fills the center,
 with the last [integration job](../reference/glossary.md#integration-job) you left: choose **Frames > Remove All
 Frames...**, under the button of the task header, to start a new one. Select **Bias**, **Darks**, **Flats** and
 **Lights** in turn in the stage list at the page's left, and on each choose **Add Folder** and pick the folder of that
@@ -95,19 +95,19 @@ placed by its sky solution: its header's, or the plate solver's. With several re
 All Groups** before **OK**.
 
 !!! see "You should see"
-    With a plate solver set up, **Auto-solve unsolved frames during Registration** shows ticked and greyed, with the
+    With a plate solver set up, **Auto-solve unsolved frames during Registration** shows checked and grayed, with the
     note "Mosaic alignment sends every panel star matching cannot register to the configured plate solver, so
     Auto-solve stays on while Mosaic is chosen." under it. The **Alignment** column of **Registration Groups** reads
     **Mosaic**.
 
-??? wrong "If it goes wrong: Auto-solve shows unticked and greyed"
+??? wrong "If it goes wrong: Auto-solve shows unchecked and grayed"
     No plate solver is set up. Set one up on the **Plate Solving** page of the settings, or rely on panels that all
     share stars with a neighbor.
 
 ### Match the panels over their overlaps
 
 On the **Stacking** stage, select each row of **Integration Groups** and choose **Stacking Settings...**. Leave
-**Normalization** at **Additive With Scaling**, tick **Enable Overlap Normalization** and choose **OK**. Without it,
+**Normalization** at **Additive With Scaling**, check **Enable Overlap Normalization** and choose **OK**. Without it,
 each light is matched to the reference alone, which a panel shares little or nothing of, and the panels can meet at a
 step in brightness.
 
@@ -119,7 +119,7 @@ step in brightness.
 
 On **Summary**, choose **Execute Integration**, or press ++ctrl+enter++, read the **Execution Plan**, and choose
 **Run**. To keep the disk
-from filling, tick **Allow Registered Images to Be Discarded** in the stacking settings first: the stack then warps
+from filling, check **Allow Registered Images to Be Discarded** in the stacking settings first: the stack then warps
 each light as it reads it, and no registered light is written.
 
 !!! see "You should see"
@@ -182,7 +182,7 @@ they combine as those of one field do. Resize the picture only once the mosaic i
 
 [Spectrophotometric Color Calibration](../processes/color-calibration/spectrophotometric-cc.md) needs a plate
 solution. The master carries the registration's when its reference panel was solved. Otherwise, solve it with
-[Plate Solving](../processes/registration-alignment/plate-solving.md), or tick **Plate-Solve Final Master If Needed**
+[Plate Solving](../processes/registration-alignment/plate-solving.md), or check **Plate-Solve Final Master If Needed**
 in the stacking settings before the run.
 
 !!! see "You should see"

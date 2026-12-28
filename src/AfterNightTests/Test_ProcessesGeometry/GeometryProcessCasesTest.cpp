@@ -620,7 +620,7 @@ TEST_F(GeometryProcessCase, AMosaicIsReadAsGreyOnlyWhenThePersonSaysSo)
         ASSERT_TRUE(applyAndSettle(context(), *window));
         const std::optional<an::ImageDescriptor> result = target->imageDescriptor();
         ASSERT_TRUE(result.has_value());
-        EXPECT_FALSE(result->isMosaiced()) << "the grey result states no filter array";
+        EXPECT_FALSE(result->isMosaiced()) << "the gray result states no filter array";
         context().answerYes = false;
         window.reset();
         dropView(context(), target);
@@ -699,7 +699,7 @@ TEST_F(GeometryProcessCase, AFilterArrayResampleKeepsTheArrangementAndRefusesAGr
     ASSERT_TRUE(applyAndSettle(context(), *refused));
     ASSERT_TRUE(pumpUntil([this]() { return context().errorCount() >= 1; }));
     EXPECT_EQ(context().messages.back(), QStringLiteral("error:Error running integer resample"));
-    EXPECT_TRUE(context().errorTexts.back().contains(QStringLiteral("states no colour filter array")))
+    EXPECT_TRUE(context().errorTexts.back().contains(QStringLiteral("states no color filter array")))
         << context().errorTexts.back().toStdString();
     EXPECT_EQ(grey->document().revision(), revision);
     refused.reset();
@@ -735,7 +735,7 @@ TEST_F(GeometryProcessCase, DebayerOffersTheEnginesMethodsAndReadsThePatternFrom
     ASSERT_TRUE(applyAndSettle(context(), *window));
     ASSERT_TRUE(pumpUntil([this]() { return context().errorCount() >= 1; }));
     EXPECT_EQ(context().messages.back(), QStringLiteral("error:Error running Debayer"));
-    EXPECT_TRUE(context().errorTexts.back().contains(QStringLiteral("states no colour filter array")))
+    EXPECT_TRUE(context().errorTexts.back().contains(QStringLiteral("states no color filter array")))
         << context().errorTexts.back().toStdString();
     EXPECT_EQ(context().madeViews.size(), before);
 
@@ -896,9 +896,9 @@ void expectTheMeaninglessSampleMarked(const an::consumer::AssetReadLease& colour
 {
     const an::ValidityDescriptor rule =
         std::visit([](const auto& typed) { return typed.metadata().semantics().validity(); }, colour.image());
-    EXPECT_EQ(rule.rule(), an::ValidityRule::ExplicitMask) << "the colour image states which samples mean something";
+    EXPECT_EQ(rule.rule(), an::ValidityRule::ExplicitMask) << "the color image states which samples mean something";
     const an::ValidityMask* mask = colour.validity();
-    ASSERT_NE(mask, nullptr) << "the colour image carries the mask the demosaic wrote";
+    ASSERT_NE(mask, nullptr) << "the color image carries the mask the demosaic wrote";
     const std::optional<an::ValidityMaskView<const std::uint8_t>> bits = mask->view();
     ASSERT_TRUE(bits.has_value());
     const std::uint32_t width = bits->width();
@@ -922,7 +922,7 @@ void expectTheMeaninglessSampleMarked(const an::consumer::AssetReadLease& colour
             cleared += reached ? 1u : 0u;
         }
     }
-    EXPECT_GT(cleared, 1u) << "a meaningless sample reaches its neighbours' estimates";
+    EXPECT_GT(cleared, 1u) << "a meaningless sample reaches its neighbors' estimates";
 }
 
 } // namespace
@@ -1163,7 +1163,7 @@ TEST_F(GeometryProcessCase, SplitCfaNamesEachPlaneByTheFilterItHolds)
     pressOk(*refused);
     ASSERT_TRUE(pumpUntil([this]() { return context().errorCount() >= 1; }));
     EXPECT_EQ(context().messages.back(), QStringLiteral("error:Error running Split CFA"));
-    EXPECT_TRUE(context().errorTexts.back().contains(QStringLiteral("states no colour filter array")))
+    EXPECT_TRUE(context().errorTexts.back().contains(QStringLiteral("states no color filter array")))
         << context().errorTexts.back().toStdString();
     EXPECT_EQ(context().madeViews.size(), viewsBefore);
     refused.reset();
@@ -1754,7 +1754,7 @@ TEST_F(GeometryProcessCase, DebayerAsksNothingOfAMosaicSequenceItsViewDemosaics)
         openDemosaicedSequenceView(context(), path, an::SequenceFormat::ImageList, std::string("frames"));
     ASSERT_NE(view, nullptr);
     ASSERT_TRUE(view->isSequenceAutodebayerEnabled());
-    ASSERT_FALSE(view->isCFA()) << "the view shows colour frames";
+    ASSERT_FALSE(view->isCFA()) << "the view shows color frames";
     context().answerYes = false;
     const std::size_t messages = context().messages.size();
     const std::size_t before = context().madeViews.size();

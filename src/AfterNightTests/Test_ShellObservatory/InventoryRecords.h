@@ -92,7 +92,7 @@ inline constexpr const char* kProcessesSection = "processes";
         QStringLiteral("  action | object name            an action of [actions]"),
         QStringLiteral("  entry | text                    an entry the window adds that [actions] does not hold"),
         QStringLiteral("  separator"),
-        QStringLiteral("A menu marked `varies` holds what a person did - the recent files, the favourite and the"),
+        QStringLiteral("A menu marked `varies` holds what a person did - the recent files, the favorite and the"),
         QStringLiteral("recent processes - and is held by its name alone; of the Extensions menu, which also lists"),
         QStringLiteral("what is installed, only the actions of [actions] are held. Neither counts among the menus"),
         QStringLiteral("that hold an action."),

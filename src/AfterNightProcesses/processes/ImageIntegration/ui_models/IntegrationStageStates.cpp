@@ -344,7 +344,7 @@ struct Resolved
     }
     if (input.cancelledHere && input.standing != StageStanding::Current)
     {
-        return {StageStatus::Warning, translated("The last run was cancelled at this stage.")};
+        return {StageStatus::Warning, translated("The last run was canceled at this stage.")};
     }
     if (input.standing == StageStanding::Current)
     {
@@ -763,7 +763,7 @@ std::vector<StageRow> integrationStageRows(const StageModelFacts& model, const S
                     break;
                 case WorkflowRunEnd::Cancelled:
                     row.status = StageStatus::Warning;
-                    row.line = stopped.isEmpty() ? translated("cancelled") : translated("cancelled at %1").arg(stopped);
+                    row.line = stopped.isEmpty() ? translated("cancelled") : translated("canceled at %1").arg(stopped);
                     break;
                 }
                 row.toolTip = toolTipFor(row.toolTip, issues);

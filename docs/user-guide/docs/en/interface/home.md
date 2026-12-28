@@ -18,10 +18,10 @@ image: ../assets/images/interface/home.webp
 alt: >-
   Home in the main window, its house selected in the rail. At the top left, the day's date in small capitals over the
   heading Home; at the right, a row of buttons: Open file with the keys Ctrl O, New sequence, Image integration, New
-  project and a button of three dots. Under them a wide card fills the width: the grey picture of a flat frame behind
+  project and a button of three dots. Under them a wide card fills the width: the gray picture of a flat frame behind
   its file name, two lines of facts from its header, a Continue button and a star. Below, the heading Recent images and
   sequences with the count 2 images and a line of help, then a search box with the keys Ctrl F, a box reading Recent
-  beside the word Sort, and two icons for a grid and a list. Under them two tiles, a grey flat frame and the Carina
+  beside the word Sort, and two icons for a grid and a list. Under them two tiles, a gray flat frame and the Carina
   Nebula, each tagged FITS, with its file name, its size and when it was changed.
 caption: >-
   Home with two recent images, the Carina master and a blue flat, the flat featured in the Continue row.
@@ -59,7 +59,7 @@ pins:
 
 Choose **Open file** or press ++ctrl+o++, select one or more files and confirm. You can also drop files from your file
 manager anywhere on the window. A **File Open** window follows the reading. Each file that opens gets a view of its
-own in a [workspace](../reference/glossary.md#workspace), and the centre shows it.
+own in a [workspace](../reference/glossary.md#workspace), and the center shows it.
 
 A camera raw file, or a file whose header states a [CFA](../reference/glossary.md#cfa) mosaic, asks "Open CFA file"
 first. **Yes** demosaics it with the **Demosaic Algorithm** of the Raw Images settings. **No** opens the mosaic as it

@@ -1230,7 +1230,7 @@ StageResult LightsRegistrationStage::execute(const WorkflowManifest& manifest, C
         if (chromatic_aberration_one_channel)
         {
             reporter.logger().warning(QStringLiteral(
-                "Chromatic aberration correction moves a colour light's red and blue channels onto its green one, and "
+                "Chromatic aberration correction moves a color light's red and blue channels onto its green one, and "
                 "every light of this group has one channel: its lights are registered as they are."));
             chromatic_aberration_runs =
                 std::any_of(group.lightFiles.cbegin(), group.lightFiles.cend(), [&](const FrameId& frame) {

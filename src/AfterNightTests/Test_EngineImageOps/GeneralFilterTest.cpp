@@ -321,7 +321,7 @@ TEST(GeneralFilterTest, EdgeTightenUsesFourSharedDenseStencilsAndAReusablePlan)
         execution, an::SampleType::Float32, source.data(), layout, second.data(), layout, *planned);
     ASSERT_TRUE(one.hasValue()) << one.status().message();
     ASSERT_TRUE(two.hasValue()) << two.status().message();
-    EXPECT_EQ(one->imagePasses, 1u) << "the four responses of a centre come from one pass over the plane";
+    EXPECT_EQ(one->imagePasses, 1u) << "the four responses of a center come from one pass over the plane";
     EXPECT_EQ(first, second);
     EXPECT_LT(first[24u], source[24u]);
     EXPECT_FLOAT_EQ(first[22u], source[22u]);

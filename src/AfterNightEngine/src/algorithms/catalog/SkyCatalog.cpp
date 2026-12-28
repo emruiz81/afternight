@@ -401,7 +401,7 @@ Result<CatalogQueryResult> queryCatalogRegion(const ExecutionContext& execution,
     }
     if (!isSkyCoordinate(query.center))
     {
-        return catalogFailure(ErrorCode::InvalidArgument, "the region centre is not a direction on the sky",
+        return catalogFailure(ErrorCode::InvalidArgument, "the region center is not a direction on the sky",
                               kRegionOperation);
     }
     if (!std::isfinite(query.radiusDegrees) || query.radiusDegrees <= 0.0)

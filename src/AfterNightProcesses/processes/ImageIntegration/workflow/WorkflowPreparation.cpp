@@ -48,7 +48,7 @@ void throwIfCancelled(const WorkflowPreparationCancelled& cancelled)
 {
     if (cancelled && cancelled())
     {
-        throw std::runtime_error("Workflow preparation cancelled");
+        throw std::runtime_error("Workflow preparation canceled");
     }
 }
 

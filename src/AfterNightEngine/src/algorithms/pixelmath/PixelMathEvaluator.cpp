@@ -958,7 +958,7 @@ Result<PixelMathColorPlans> PixelMathColorPlanner::plan(const PixelMathProgram& 
         if (!target.has_value() || read.image >= program.images().size())
         {
             return Status::failure(ErrorCode::Internal,
-                                   StatusDetail{.message = "a colour component this build cannot plan",
+                                   StatusDetail{.message = "a color component this build cannot plan",
                                                 .operation = kPlanOperation,
                                                 .domain = ErrorDomain::Algorithms});
         }
@@ -1026,7 +1026,7 @@ Result<double> evaluatePixelMathPixel(const PixelMathProgram& program, std::span
     if (program.colorReads().size() != (planned == nullptr ? 0u : planned->size()))
     {
         return evaluationFailure(ErrorCode::InvalidArgument,
-                                 "the colour plans supplied do not match what the expression reads");
+                                 "the color plans supplied do not match what the expression reads");
     }
 
     return runPixelMathProgram(program, images, statistics, planned, site, scratch);

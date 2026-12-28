@@ -124,6 +124,13 @@
     background: var(--bg-2);
 }
 .prose td code { overflow-wrap: anywhere; }
+/* A table of settings: the name as the window writes it, and what it does. Under the heading of a tab or a group the
+   column titles are for a screen reader only; the table above has said them. */
+.prose table.settings { font-size: 15px; }
+.prose table.settings td:first-child { width: 34%; color: var(--text); font-weight: 600; overflow-wrap: break-word; }
+.prose h3 + .table-wrap > table.settings thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.prose .shared, .prose .credits { font-size: 14px; color: var(--text-3); }
+.prose .credits { margin-top: 32px; }
 
 /* Admonitions and details */
 .prose .admonition, .prose details {

@@ -170,7 +170,7 @@ controls:
 
 ## When it goes wrong
 
-**Summary** is greyed in the **Information** menu
+**Summary** is grayed in the **Information** menu
 :   **Cause.** A Summary window of this view is open, or the active view has no image.
 :   **Fix.** Choose **Summary** in the readout's Image card, or press ++ctrl+shift+m++, which bring the open window
     forward.

@@ -277,7 +277,7 @@ prepareFrame(const an::EngineContext& engine, const an::ExecutionContext& execut
     {
         return refusal(an::ErrorCode::Unsupported,
                        std::string(containerName(container)) +
-                           " stores a grey, mosaic or RGB frame, and this frame is neither");
+                           " stores a gray, mosaic or RGB frame, and this frame is neither");
     }
     an::SampleType target = an::SampleType::UInt8;
     if (container == an::SequenceFormat::Ser)

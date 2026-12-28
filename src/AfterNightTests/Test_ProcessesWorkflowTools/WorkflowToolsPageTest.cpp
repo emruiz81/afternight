@@ -87,7 +87,7 @@ protected:
         EXPECT_TRUE(tool.template findChildren<QMenuBar*>().isEmpty());
         QWidget* const host = paged.host();
         ASSERT_NE(host, nullptr);
-        EXPECT_EQ(page->page()->size(), host->size()) << "the page fills the centre";
+        EXPECT_EQ(page->page()->size(), host->size()) << "the page fills the center";
 
         // What the window laid out is in the area: every button a person can press but the page's own Cancel.
         int inTheArea = 0;
@@ -133,12 +133,12 @@ protected:
         host->resize(least);
         QCoreApplication::processEvents();
         EXPECT_FALSE(scrolls(*area->horizontalScrollBar()))
-            << "a centre of the tool's least size, " << least.width() << " x " << least.height() << ", holds it whole";
+            << "a center of the tool's least size, " << least.width() << " x " << least.height() << ", holds it whole";
         EXPECT_FALSE(scrolls(*area->verticalScrollBar()))
-            << "a centre of the tool's least size, " << least.width() << " x " << least.height() << ", holds it whole";
+            << "a center of the tool's least size, " << least.width() << " x " << least.height() << ", holds it whole";
         host->resize(least.width() / 2, least.height() / 2);
         QCoreApplication::processEvents();
-        EXPECT_TRUE(scrolls(*area->horizontalScrollBar())) << "a smaller centre scrolls sideways";
+        EXPECT_TRUE(scrolls(*area->horizontalScrollBar())) << "a smaller center scrolls sideways";
         EXPECT_TRUE(scrolls(*area->verticalScrollBar())) << "and up and down";
         EXPECT_GE(area->widget()->width(), least.width()) << "the tool keeps its least size";
     }

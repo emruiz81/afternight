@@ -95,7 +95,7 @@ constexpr const char* kNearestOperation = "an::nearestBackgroundSample";
     if ((request.extent % 2u) == 0u)
     {
         return backgroundFailure(ErrorCode::InvalidArgument, operation,
-                                 "a sample box needs an odd side, so that it has a centre to sit on");
+                                 "a sample box needs an odd side, so that it has a center to sit on");
     }
     if (request.extent < kMinBackgroundSampleExtent || request.extent > kMaxBackgroundSampleExtent)
     {

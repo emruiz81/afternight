@@ -8,11 +8,14 @@ build and the check hold one schema. It needs PyYAML, which the documentation to
 A page states what the theme and the checks need in YAML front matter, read as MkDocs reads it: a block between a
 leading `---` line and the next `---` or `...` line, loaded with PyYAML's safe loader. `kind` picks the page's layout
 and the rules it is held to. A fact that has a source elsewhere is not repeated here: the title is the page's H1 and
-its nav label, the category is its nav group, related pages are links in its text, and its budgets live in
-`data/limits.yml`.
+its nav label, what it is for is its first sentence, the category is its nav group, related pages are links in its
+text, and its budget lives in `data/limits.yml`.
+
+A page that states a `summary` is an older page, not yet written to docs/dev/USER_GUIDE_STYLE.md: it keeps the keys and
+the blocks it was written with, and is not held to that guide's rules.
 
 The module also reads a page's body as what it says - its headings, lists, tables and prose, outside code and math -
-for the rules that hold a page to its template, its budgets and its vocabulary - and the inventories of the controls
+for the rules that hold a page to its shape, its budget and its vocabulary - and the inventories of the controls
 every process window opens with (`data/ui/`) and of the main window's own parts (`data/ui/shell/`), which tests of
 the application write and a page's `controls` blocks are held to, and the record of the main window's menu bar
 (`data/ui/shell/shell.menu-bar.json`), which a page's `menu` paths are held to.
@@ -36,12 +39,6 @@ DATA_STATES = ('linear', 'nonlinear', 'either', 'cfa')
 PREVIEW_MODES = ('real-time', 'static', 'none')
 MASK_MODES = ('post-blend', 'modulates', 'none')
 GLANCE_KEYS = ('enabled', 'inputs', 'outputs', 'state')
-# Where the image stands at a numbered stage: still linear, turned nonlinear by this stage, or nonlinear.
-STAGE_DATA = ('linear', 'turn', 'nonlinear')
-HERO_KEYS = ('lede', 'accent', 'actions', 'image', 'alt', 'caption')
-HERO_REQUIRED = ('lede', 'actions')
-MAX_HERO_ACTIONS = 3
-MAX_PATHS = 4
 MENU_SEPARATOR = ' > '
 
 _ALL = frozenset(KINDS)
@@ -52,8 +49,6 @@ _SPANNING = frozenset({'tutorial', 'workflow'})
 KEY_KINDS = {
     'kind': _ALL,
     'summary': _ALL - {'home'},
-    'stage': _PROCESS,
-    'stages': _SPANNING,
     'menu': _ALL,
     'data_in': _PROCESS,
     'data_out': _PROCESS,
@@ -66,24 +61,21 @@ KEY_KINDS = {
     'derived': _PROCESS,
     'controls_ignore': _PROCESS | frozenset({'interface'}),
     'needs': _SPANNING,
-    'hero': frozenset({'home'}),
-    'notice': frozenset({'home'}),
-    'paths': frozenset({'home'}),
-    'popular': frozenset({'home'}),
-    'reach': frozenset({'catalog'}),
+    'search': _ALL - {'home'},
+    'starts': frozenset({'home'}),
+    'wants': frozenset({'home'}),
+    'more': frozenset({'home'}),
 }
 
 # The keys a page of each kind must state.
 REQUIRED_KEYS = {
-    'home': ('kind',),
+    'home': ('kind', 'starts', 'wants', 'more'),
     'catalog': ('kind', 'summary'),
-    'process': ('kind', 'summary', 'stage', 'menu'),
-    'interface': ('kind', 'summary'),
-    # A tutorial states `stages` when it walks through part of the pipeline; installing and a first launch come before
-    # it.
-    'tutorial': ('kind', 'summary'),
-    'workflow': ('kind', 'summary', 'stages'),
-    'reference': ('kind', 'summary'),
+    'process': ('kind', 'menu'),
+    'interface': ('kind',),
+    'tutorial': ('kind',),
+    'workflow': ('kind',),
+    'reference': ('kind',),
 }
 
 _FRONT_MATTER = re.compile(r'^-{3}[ \t]*\n(.*?\n)(?:\.{3}|-{3})[ \t]*\n', re.UNICODE | re.DOTALL)
@@ -98,7 +90,6 @@ _MARKDOWN_IMAGE = re.compile(
     r'!\[(?:[^\]\\]|\\.)*\]\(\s*(?:<([^>]*)>|([^)\s]+))(?:\s+(?:"[^"]*"|\'[^\']*\'))?\s*\)')
 _HTML_IMAGE = re.compile(r'<img\b[^>]*?\bsrc\s*=\s*(?:"([^"]*)"|\'([^\']*)\')', re.IGNORECASE)
 _CODE_SPAN = re.compile(r'(`+)(.+?)\1')
-_HEX_COLOR = re.compile(r'^#[0-9A-Fa-f]{6}$')
 
 
 class GuideDataError(Exception):
@@ -168,30 +159,31 @@ def _is_page_path(value):
     return _is_text(value) and value.endswith('.md') and not value.startswith(('/', '.')) and '\\' not in value
 
 
+def _is_place(value):
+    """A page, or one of its headings: `interface/masks.md#steps`."""
+    page, mark, anchor = value.partition('#') if isinstance(value, str) else ('', '', '')
+    return _is_page_path(page) and bool(anchor) == bool(mark)
+
+
 def _is_record(keys):
-    """A test for a mapping that states exactly `keys`, each as text, its `page` a page path."""
+    """A test for a mapping that states exactly `keys`, each as text, its `page` a page or a heading of one."""
     def test(value):
         return (isinstance(value, dict) and set(value) == set(keys) and all(_is_text(item) for item in value.values())
-                and ('page' not in value or _is_page_path(value['page'])))
+                and ('page' not in value or _is_place(value['page'])))
     return test
 
 
-def _is_hero(value):
-    if not isinstance(value, dict) or any(key not in HERO_KEYS for key in value):
-        return False
-    if any(key not in value for key in HERO_REQUIRED):
-        return False
-    if not all(_is_text(value[key]) for key in ('lede', 'accent', 'image', 'alt', 'caption') if key in value):
-        return False
-    # A picture is stated whole: the file, what it shows and its caption.
-    if len({key in value for key in ('image', 'alt', 'caption')}) != 1:
-        return False
-    actions = value['actions']
-    return (isinstance(actions, list) and 1 <= len(actions) <= MAX_HERO_ACTIONS
-            and all(_is_record(('label', 'page'))(action) for action in actions))
+def _is_target(value):
+    """A page the home page links: its path, or {label, page} for a link that does not say the page's name."""
+    return _is_place(value) or _is_record(('label', 'page'))(value)
 
 
-def validate_meta(meta, stage_ids):
+def _is_want(value):
+    return (isinstance(value, dict) and set(value) == {'want', 'pages'} and _is_text(value['want'])
+            and isinstance(value['pages'], list) and bool(value['pages']) and all(map(_is_target, value['pages'])))
+
+
+def validate_meta(meta):
     """Every problem with a page's front matter, as (key or None, message) pairs; an empty list when it is valid."""
     problems = []
     kind = meta.get('kind')
@@ -215,11 +207,6 @@ def validate_meta(meta, stage_ids):
         return lambda value: isinstance(value, list) and (allow_empty or value) and all(test(item) for item in value)
 
     check('summary', _is_text, 'one sentence of text')
-    check('stage', lambda value: value in stage_ids, 'a stage id of data/stages.yml (%s)' % ', '.join(stage_ids))
-    check('stages', lambda value: (is_list_of(lambda item: item in stage_ids, allow_empty=False)(value)
-                                   and len(set(value)) == len(value)
-                                   and value == sorted(value, key=stage_ids.index)),
-          'a list of distinct stage ids of data/stages.yml, in pipeline order (%s)' % ', '.join(stage_ids))
     check('menu', lambda value: _is_menu_path(value) or (is_list_of(_is_menu_path, allow_empty=False)(value)
                                                          and len(set(value)) == len(value)),
           'a menu path, or a list of distinct menu paths, with " > " between the levels')
@@ -240,19 +227,21 @@ def validate_meta(meta, stage_ids):
           'a list of {label, reason}, each with the `object` of the one control meant when the window has several of '
           'that label')
     check('needs', is_list_of(_is_text), 'a list of short phrases, empty when nothing outside AfterNight is needed')
-    check('hero', _is_hero,
-          'a mapping of `lede`, `actions` (one to %d of {label, page}, the first the main one), and optionally `accent` '
-          '(words of the H1 to draw in the accent color) and a picture as `image`, `alt` and `caption` together' %
-          MAX_HERO_ACTIONS)
-    check('notice', _is_text, 'text')
-    check('paths', lambda value: (is_list_of(_is_record(('tag', 'title', 'text', 'page')), allow_empty=False)(value)
-                                  and len(value) <= MAX_PATHS),
-          'a list of one to %d of {tag, title, text, page}' % MAX_PATHS)
-    check('popular', lambda value: (is_list_of(_is_page_path, allow_empty=False)(value)
-                                    and len(set(value)) == len(value)),
-          'a list of distinct pages, each named by its path under the docs folder')
-    check('reach', is_list_of(_is_text, allow_empty=False), 'a list of sentences')
+    check('search', lambda value: (is_list_of(_is_text, allow_empty=False)(value)
+                                   and len({text.lower() for text in value}) == len(value)),
+          'a list of distinct phrases a reader may type for the page')
+    check('starts', is_list_of(_is_record(('title', 'text', 'page')), allow_empty=False),
+          'a list of {title, text, page}')
+    check('wants', is_list_of(_is_want, allow_empty=False),
+          'a list of {want, pages}, each of the pages its path under the docs folder or {label, page}')
+    check('more', is_list_of(_is_target, allow_empty=False),
+          'a list of pages, each its path under the docs folder or {label, page}')
     return problems
+
+
+def is_older(meta):
+    """Whether a page states its `summary`, which a page written to the style guide says in its first sentence."""
+    return 'summary' in meta and meta.get('kind') != 'catalog'
 
 
 def menu_paths(meta):
@@ -319,66 +308,6 @@ def page_runtimes(stated):
     return [Runtime(marker=entry['class'], scripts=tuple(entry['scripts'])) for entry in stated], None
 
 
-@dataclass(frozen=True)
-class Stage:
-    id: str
-    name: str
-    description: str
-    number: int | None
-    hue_dark: str
-    hue_light: str
-    data: str | None = None
-
-
-def load_stages(guide_dir):
-    """The stages of data/stages.yml, in pipeline order, with "Any time" last."""
-    path = os.path.join(guide_dir, 'data', 'stages.yml')
-    try:
-        data = yaml.safe_load(read_text(path))
-    except (OSError, yaml.YAMLError) as error:
-        raise GuideDataError('%s cannot be read: %s' % (path, error)) from error
-    entries = data.get('stages') if isinstance(data, dict) else None
-    if not isinstance(entries, list) or not entries:
-        raise GuideDataError('%s holds no `stages` list' % path)
-    stages = []
-    for index, entry in enumerate(entries, start=1):
-        if not isinstance(entry, dict):
-            raise GuideDataError('%s: stage %d is not a mapping' % (path, index))
-        hue = entry.get('hue') if isinstance(entry.get('hue'), dict) else {}
-        values = (entry.get('id'), entry.get('name'), entry.get('description'), hue.get('dark'), hue.get('light'))
-        if not all(_is_text(value) for value in values):
-            raise GuideDataError('%s: stage %d needs an id, a name, a description and a dark and light hue' %
-                                 (path, index))
-        if not all(_HEX_COLOR.match(color) for color in values[3:]):
-            raise GuideDataError('%s: stage %s has a hue that is not #RRGGBB' % (path, values[0]))
-        number = entry.get('number')
-        if number is not None and number != index:
-            raise GuideDataError('%s: stage %s is numbered %r but is stage %d of the pipeline' %
-                                 (path, values[0], number, index))
-        state = entry.get('data')
-        if (state is None) != (number is None) or (state is not None and state not in STAGE_DATA):
-            raise GuideDataError('%s: stage %s states `data` (%s) when it is numbered, and not otherwise' %
-                                 (path, values[0], ', '.join(STAGE_DATA)))
-        stages.append(Stage(id=values[0], name=values[1], description=values[2], number=number,
-                            hue_dark=values[3], hue_light=values[4], data=state))
-    ids = [stage.id for stage in stages]
-    if len(set(ids)) != len(ids):
-        raise GuideDataError('%s: stage ids repeat' % path)
-    if stages[-1].number is not None or any(stage.number is None for stage in stages[:-1]):
-        raise GuideDataError('%s: every stage but the last, "Any time", is numbered' % path)
-    return stages
-
-
-# The limits a page kind may state in data/limits.yml, and the ones its `large` pages may raise.
-KIND_LIMITS = {
-    'process': ('words', 'opening_words', 'before_you_start', 'steps', 'how_it_works', 'boundaries',
-                'starting_points_rows', 'starting_points_columns', 'warnings', 'troubleshooting', 'related',
-                'credits'),
-    'interface': ('words', 'troubleshooting', 'related'),
-    'tutorial': ('words', 'steps', 'wrong_per_step'),
-    'workflow': ('words', 'steps', 'wrong_per_step'),
-    'reference': (),
-}
 IMAGE_LIMITS = ('longest_side', 'max_bytes')
 
 
@@ -399,27 +328,18 @@ def _is_count(value):
 
 @dataclass(frozen=True)
 class Limits:
-    """The budgets of data/limits.yml. A limit is an upper bound, and one a kind does not state does not apply."""
+    """What data/limits.yml states: the most words a page shows, and what the checks need to know of the guide."""
 
-    summary_words: int
-    table_columns: int
-    kinds: dict
-    large: dict
-    large_pages: frozenset
-    glossary_page: str
-    glossary_entry_words: int
+    words: int
+    pages: dict               # a page -> its own budget
+    every_process: tuple      # the labels every process window has, which no process page repeats
     image_longest_side: int
     image_max_bytes: int
     provenance: str
-    before_after_groups: tuple
-    before_after_exempt: dict
 
-    def of(self, kind, name, page=None):
-        """The limit `name` of a page of `kind`, the `large` one when `page` is a large page; None when the kind has
-        none."""
-        if page in self.large_pages and name in self.large.get(kind, {}):
-            return self.large[kind][name]
-        return self.kinds.get(kind, {}).get(name)
+    def of(self, page):
+        """The most words `page` shows."""
+        return self.pages.get(page, self.words)
 
 
 def load_limits(guide_dir):
@@ -429,71 +349,48 @@ def load_limits(guide_dir):
     def fail(message):
         raise GuideDataError('%s: %s' % (path, message))
 
-    known = ('summary_words', 'table_columns', 'kinds', 'large_pages', 'glossary', 'images', 'before_after_groups',
-             'before_after_exempt')
-    for key in data:
-        if key not in known:
-            fail('unknown key `%s`' % key)
-    for key in known:
-        if key not in data:
-            fail('`%s` is missing' % key)
-    for key in ('summary_words', 'table_columns'):
-        if not _is_count(data[key]):
-            fail('`%s` is %r, not a count' % (key, data[key]))
-    if not isinstance(data['kinds'], dict):
-        fail('`kinds` is a mapping of page kinds to their limits')
-    kinds, large = {}, {}
-    for kind, limits in data['kinds'].items():
-        if kind not in KIND_LIMITS:
-            fail('`kinds` names %r; a page kind with limits is one of %s' % (kind, ', '.join(KIND_LIMITS)))
-        if not isinstance(limits, dict):
-            fail('the limits of `%s` are a mapping' % kind)
-        kinds[kind] = {}
-        for name, value in limits.items():
-            if name == 'large':
-                if not isinstance(value, dict):
-                    fail('`%s.large` is a mapping of the limits a large page raises' % kind)
-                for large_name, large_value in value.items():
-                    if large_name not in KIND_LIMITS[kind] or not _is_count(large_value):
-                        fail('`%s.large.%s` is %r; it is a count for one of %s' %
-                             (kind, large_name, large_value, ', '.join(KIND_LIMITS[kind])))
-                large[kind] = dict(value)
-            elif name not in KIND_LIMITS[kind]:
-                fail('`%s.%s` is no limit of a %s page; its limits are %s' %
-                     (kind, name, kind, ', '.join(KIND_LIMITS[kind]) or 'none'))
-            elif not _is_count(value):
-                fail('`%s.%s` is %r, not a count' % (kind, name, value))
-            else:
-                kinds[kind][name] = value
-    pages = data['large_pages']
-    if not isinstance(pages, list) or not all(_is_page_path(page) for page in pages) \
-            or len(set(pages)) != len(pages):
-        fail('`large_pages` is a list of distinct pages, each named by its path under the docs folder')
-    glossary = data['glossary']
-    if not isinstance(glossary, dict) or set(glossary) != {'page', 'entry_words'} \
-            or not _is_page_path(glossary['page']) or not _is_count(glossary['entry_words']):
-        fail('`glossary` states `page`, a path under the docs folder, and `entry_words`, a count')
+    if set(data) != {'words', 'pages', 'every_process', 'images'}:
+        fail('the file states `words`, `pages`, `every_process` and `images`')
+    if not _is_count(data['words']):
+        fail('`words` is %r, not a count' % (data['words'],))
+    pages = data['pages']
+    if not isinstance(pages, dict) or not all(_is_page_path(page) and _is_count(words)
+                                              for page, words in pages.items()):
+        fail('`pages` is a mapping of pages, each named by its path under the docs folder, to a count of words')
+    labels = data['every_process']
+    if not isinstance(labels, list) or not all(map(_is_text, labels)):
+        fail('`every_process` is a list of labels')
     images = data['images']
     if not isinstance(images, dict) or set(images) != set(IMAGE_LIMITS) | {'provenance'} \
             or not all(_is_count(images[key]) for key in IMAGE_LIMITS) or not _is_page_path(images['provenance']):
         fail('`images` states %s, each a count, and `provenance`, a `.md` file named by its path in the guide folder' %
              ', '.join(IMAGE_LIMITS))
-    groups = data['before_after_groups']
-    if not isinstance(groups, list) or not all(_is_text(group) for group in groups):
-        fail('`before_after_groups` is a list of nav group labels')
-    exempt = data['before_after_exempt']
-    if not isinstance(exempt, list) or not all(
-            isinstance(entry, dict) and set(entry) == {'page', 'reason'} and _is_page_path(entry['page'])
-            and _is_text(entry['reason']) for entry in exempt) \
-            or len({entry['page'] for entry in exempt}) != len(exempt):
-        fail('`before_after_exempt` is a list of {page, reason}: distinct pages, each named by its path under the '
-             'docs folder, with the reason the page shows no before-and-after pair')
-    return Limits(summary_words=data['summary_words'], table_columns=data['table_columns'], kinds=kinds,
-                  large=large, large_pages=frozenset(pages), glossary_page=glossary['page'],
-                  glossary_entry_words=glossary['entry_words'], image_longest_side=images['longest_side'],
-                  image_max_bytes=images['max_bytes'], provenance=images['provenance'],
-                  before_after_groups=tuple(groups),
-                  before_after_exempt={entry['page']: entry['reason'] for entry in exempt})
+    return Limits(words=data['words'], pages=pages, every_process=tuple(labels),
+                  image_longest_side=images['longest_side'], image_max_bytes=images['max_bytes'],
+                  provenance=images['provenance'])
+
+
+@dataclass(frozen=True)
+class Searches:
+    """What data/searches.yml asks of the search box."""
+
+    first: int      # at least this many of the searches have one of their pages as the first result
+    pages: dict     # a search -> the pages that answer it
+
+
+def load_searches(guide_dir):
+    """The searches of data/searches.yml."""
+    path, data = _load_data(guide_dir, 'searches.yml')
+    searches = data.get('searches')
+    if set(data) != {'first', 'searches'} or not isinstance(searches, dict) or not searches or not all(
+            _is_text(search) and isinstance(pages, list) and pages and all(map(_is_page_path, pages))
+            for search, pages in searches.items()):
+        raise GuideDataError('%s: it states `first`, a count, and `searches`, a mapping of each search to a list of '
+                             'the pages that answer it, each named by its path under the docs folder' % path)
+    if not _is_count(data['first']) or data['first'] > len(searches):
+        raise GuideDataError('%s: `first` is %r, not a count within the %d searches' %
+                             (path, data['first'], len(searches)))
+    return Searches(first=data['first'], pages=searches)
 
 
 @dataclass(frozen=True)
@@ -737,7 +634,7 @@ def load_shell_inventory(guide_dir):
 # data/ui/shell/shell.menu-bar.json, which ShellUiInventory writes beside the parts: every menu of the Observatory
 # window's menu bar from the bar down - the menu tree's, and what the window adds to it as it is built - one a line, its
 # path as a page's `menu` names it, and its entries, its actions and its submenus, by their texts as the menu shows
-# them. A menu whose entries follow what a person did - the files and processes used last, the favourites - states
+# them. A menu whose entries follow what a person did - the files and processes used last, the favorites - states
 # `varies: true` and lists none. A page's `menu` path is held to it as to the menu tree (check_user_guide.py, R4).
 
 _SHELL_MENU_KEYS = ('menu', 'entries', 'varies')
@@ -1006,14 +903,6 @@ def block_texts(source, keys):
     return found
 
 
-def meta_images(meta):
-    """The images a page's front matter names, relative to the page: the home page's picture."""
-    hero = meta.get('hero') if isinstance(meta, dict) else None
-    if isinstance(hero, dict) and isinstance(hero.get('image'), str):
-        return [hero['image']]
-    return []
-
-
 def h1_lines(body, first_line=1):
     """The line of every level-one heading of a page body: `# ` headings and `<h1>` elements, outside code."""
     lines = []
@@ -1080,10 +969,8 @@ _HEADING = re.compile(r'^ {0,3}(#{1,6})[ \t]+(.*?)(?:[ \t]+#+)?[ \t]*$')
 _HEADING_ATTRIBUTES = re.compile(r'[ \t]*\{[^{}]*\}$')
 _ORDERED_ITEM = re.compile(r'^ {0,3}\d+[.)][ \t]+(.*)$')
 _BULLET = re.compile(r'^ {0,3}[-*+][ \t]+(.*)$')
-_DEFINITION = re.compile(r'^ {0,3}:[ \t]+(.*)$')
 _TABLE_SEPARATOR = re.compile(r'^\s*\|?\s*:?-+:?\s*(\|\s*:?-+:?\s*)*\|?\s*$')
 _UNESCAPED_PIPE = re.compile(r'(?<!\\)\|')
-_CALLOUT = re.compile(r'^\s*(?:!!!|\?\?\?\+?)[ \t]+([A-Za-z0-9_-]+)')
 _LINK = re.compile(r'\[((?:[^\]\\]|\\.)*)\]\(\s*(<[^>]*>|[^)\s]*)(?:\s+(?:"[^"]*"|\'[^\']*\'))?\s*\)')
 _LINK_TARGET = re.compile(r'(?<=\])\(\s*(?:<[^>]*>|[^)\s]*)(?:\s+(?:"[^"]*"|\'[^\']*\'))?\s*\)')
 _BARE_URL = re.compile(r'<[^>\s]*>|\b[a-z][a-z0-9+.-]*://\S+', re.IGNORECASE)
@@ -1126,6 +1013,11 @@ def without_code_spans(text):
 def without_addresses(text):
     """The text with what it does not say blanked: the addresses of its links, bare URLs and HTML tags."""
     return _HTML_TAG.sub(_blank, _BARE_URL.sub(_blank, _LINK_TARGET.sub(_blank, text)))
+
+
+def without_links(text):
+    """The text with its links blanked, their words as well."""
+    return _LINK.sub(_blank, text)
 
 
 def links(text):
@@ -1179,50 +1071,33 @@ def bullets(lines):
     return [(number, match.group(1)) for number, text in lines for match in [_BULLET.match(text)] if match]
 
 
-def definitions(lines):
-    """(line, term, definitions) of every entry of the definition lists among some lines: a term is the line a
-    `:   ` line follows, and its definitions are the texts of those lines, each with the lines that continue it."""
-    entries = []
-    previous = None
-    current = None
-    for number, text in lines:
-        match = _DEFINITION.match(text)
-        if match:
-            if current is None and previous is not None:
-                current = (previous[0], previous[1].strip(), [])
-                entries.append(current)
-            if current is not None:
-                current[2].append(match.group(1))
-        elif text.strip():
-            if current is not None and text.startswith((' ', '\t')):
-                current[2][-1] += ' ' + text.strip()
-            else:
-                current = None
-                previous = (number, text)
-    return entries
-
-
 def _cells(row):
-    row = _CODE_SPAN.sub(lambda match: 'x' * len(match.group(0)), row.strip())
+    """The cells of a table's row, as written; a bar in a code span or an escaped one parts no cells."""
+    row = row.strip()
     if row.startswith('|'):
         row = row[1:]
     if row.endswith('|') and not row.endswith('\\|'):
         row = row[:-1]
-    return len(_UNESCAPED_PIPE.split(row))
+    hidden = _CODE_SPAN.sub(lambda match: 'x' * len(match.group(0)), row)
+    cells, start = [], 0
+    for bar in _UNESCAPED_PIPE.finditer(hidden):
+        cells.append(row[start:bar.start()].strip())
+        start = bar.end()
+    return cells + [row[start:].strip()]
 
 
 def tables(lines):
-    """(line of the header, columns, body rows) of every table among some lines."""
+    """Every table among some lines as (line of the header, the header's cells, [(line, cells) of each row])."""
     found = []
     index = 0
     while index + 1 < len(lines):
         number, text = lines[index]
         rule = lines[index + 1][1]
-        if '|' in text and '-' in rule and _TABLE_SEPARATOR.match(rule) and _cells(text) == _cells(rule):
-            rows = 0
+        if '|' in text and '-' in rule and _TABLE_SEPARATOR.match(rule) and len(_cells(text)) == len(_cells(rule)):
+            rows = []
             index += 2
             while index < len(lines) and lines[index][1].strip() and '|' in lines[index][1]:
-                rows += 1
+                rows.append((lines[index][0], _cells(lines[index][1])))
                 index += 1
             found.append((number, _cells(text), rows))
         else:
@@ -1230,9 +1105,38 @@ def tables(lines):
     return found
 
 
-def callouts(lines):
-    """(line, type) of every callout among some lines: `!!! type` and the folded `??? type`."""
-    return [(number, match.group(1).lower()) for number, text in lines for match in [_CALLOUT.match(text)] if match]
+def _is_paragraph(text):
+    return bool(text.strip()) and not text.startswith((' ', '\t')) and not re.match(
+        r'(?:[-*+]|\d+[.)]|:)[ \t]|[#>|<!]|\?\?\?|`{3}|~{3}', text)
+
+
+def opening(body):
+    """The paragraph right under a page's H1, its lines joined; empty when something else stands there."""
+    lines = prose_lines(body)
+    title = next((heading.line for heading in headings(lines) if heading.level == 1), 0)
+    written = body.split('\n')
+    paragraph = []
+    for number, text in lines[title:]:
+        if not written[number - 1].strip():
+            if paragraph:
+                break
+            continue
+        if not text.strip() or (not paragraph and not _is_paragraph(text)):
+            break
+        paragraph.append(text.strip())
+    return ' '.join(paragraph)
+
+
+def plain_text(text):
+    """A piece of Markdown as its words: a link's words, and code and bold without their marks."""
+    text = re.sub(r'\*\*(.+?)\*\*', r'\1', _LINK.sub(lambda match: match.group(1), text))
+    return re.sub(r'\s+', ' ', _CODE_SPAN.sub(lambda match: match.group(2), text)).strip()
+
+
+def first_sentence(text):
+    """The first sentence of a paragraph, which says what its page is for wherever the guide lists the page."""
+    match = re.match(r'(.+?[.!?])(?=\s+[A-Z(]|$)', text)
+    return match.group(1) if match else text
 
 
 def image_size(path):
@@ -1320,7 +1224,7 @@ def _tiff_density(data):
 
 def image_density(path):
     """The dots per inch a PNG, WebP or JPEG file states for itself, or None when it states none: a PNG's pHYs chunk in
-    pixels per metre, a WebP's Exif chunk, a JPEG's JFIF header or Exif segment."""
+    pixels per meter, a WebP's Exif chunk, a JPEG's JFIF header or Exif segment."""
     with open(path, 'rb') as handle:
         data = handle.read(_DENSITY_READ)
     if data[:8] == b'\x89PNG\r\n\x1a\n':

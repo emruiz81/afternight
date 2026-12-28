@@ -107,41 +107,41 @@ const char* descriptorErrorDescription(DescriptorError error) noexcept
     case DescriptorError::UnknownChannelSchema:
         return "the channel schema is not one this engine knows";
     case DescriptorError::UnknownColorSpace:
-        return "the colour space is not one this engine knows";
+        return "the color space is not one this engine knows";
     case DescriptorError::UnknownNumericDomain:
         return "the numeric domain is not one this engine knows";
     case DescriptorError::UnknownCfaPattern:
-        return "the colour filter array pattern is not one this engine can describe";
+        return "the color filter array pattern is not one this engine can describe";
     case DescriptorError::UnknownCoordinateOrigin:
         return "the coordinate origin is neither of the two row orders this engine reads";
     case DescriptorError::ChannelCountMismatch:
         return "the channel schema fixes a channel count and the extent states a different one";
     case DescriptorError::ColorSpaceMismatch:
-        return "the channel schema and the colour space cannot describe the same values";
+        return "the channel schema and the color space cannot describe the same values";
     case DescriptorError::NumericDomainMismatch:
-        return "the colour space and the numeric domain contradict each other";
+        return "the color space and the numeric domain contradict each other";
     case DescriptorError::NumericDomainNotRepresentable:
         return "the sample type cannot carry values in this numeric domain";
     case DescriptorError::CfaOriginOutOfPattern:
-        return "the colour filter array phase is at or beyond the block it indexes";
+        return "the color filter array phase is at or beyond the block it indexes";
     case DescriptorError::CfaOriginNotZero:
-        return "a colour filter array phase was given for an image that has no mosaic";
+        return "a color filter array phase was given for an image that has no mosaic";
     case DescriptorError::CfaRequiresSingleChannel:
-        return "a colour filter array was given for an image with more than one channel";
+        return "a color filter array was given for an image with more than one channel";
     case DescriptorError::CfaRequiresMonoSchema:
-        return "a colour filter array was given for an image whose channel is not plain intensity";
+        return "a color filter array was given for an image whose channel is not plain intensity";
     case DescriptorError::CfaTableRequired:
-        return "a tabulated colour filter array was named without the table its filters live in";
+        return "a tabulated color filter array was named without the table its filters live in";
     case DescriptorError::CfaTableNotAllowed:
         return "a filter table was carried by a mosaic whose pattern already fixes its filters";
     case DescriptorError::UnknownCfaColor:
-        return "an entry of the filter table is not one of the filter colours this engine knows";
+        return "an entry of the filter table is not one of the filter colors this engine knows";
     case DescriptorError::CfaTableColorCountsWrong:
         return "the filter table does not hold eight red, twenty green and eight blue filters";
     case DescriptorError::CfaTableLineCountsWrong:
         return "a row or column of the filter table breaks the red and blue counts a mosaic has";
     case DescriptorError::CfaTableGreenNeighbourhoodWrong:
-        return "a green filter of the table has a neighbourhood no green filter of the mosaic has";
+        return "a green filter of the table has a neighborhood no green filter of the mosaic has";
     case DescriptorError::PixelAspectNotPositive:
         return "the pixel aspect ratio is not a positive finite number";
     case DescriptorError::ExtentRefused:

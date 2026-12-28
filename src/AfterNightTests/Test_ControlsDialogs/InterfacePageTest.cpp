@@ -415,14 +415,14 @@ TEST_F(InterfacePage, ObservatoryRowsHoldEveryChoiceInItsOrder)
     ASSERT_NE(appearance, nullptr);
     EXPECT_TRUE(appearance->isHidden()) << "the page shows 1.1's combo boxes";
     EXPECT_EQ(shownGroups(page),
-              (QStringList{QStringLiteral("Colours and Size"), QStringLiteral("Shell"), QStringLiteral("Image Viewing"),
+              (QStringList{QStringLiteral("Colors and Size"), QStringLiteral("Shell"), QStringLiteral("Image Viewing"),
                            QStringLiteral("File Browser"), QStringLiteral("Window Layout")}));
     auto* const group = named<QGroupBox>(page, "anInterfaceSettingsObservatoryGroup");
     ASSERT_NE(group, nullptr);
     auto* const form = qobject_cast<QFormLayout*>(group->layout());
     ASSERT_NE(form, nullptr);
     EXPECT_EQ(rowLabels(*form),
-              (QStringList{QStringLiteral("Colour preset"), QStringLiteral("Theme"), QStringLiteral("Contrast"),
+              (QStringList{QStringLiteral("Color preset"), QStringLiteral("Theme"), QStringLiteral("Contrast"),
                            QStringLiteral("Accent"), QStringLiteral("Surface tint"), QStringLiteral("Tint strength"),
                            QStringLiteral("Density"), QStringLiteral("Night"), QString(), QStringLiteral("Animations"),
                            QStringLiteral("Menu bar")}));

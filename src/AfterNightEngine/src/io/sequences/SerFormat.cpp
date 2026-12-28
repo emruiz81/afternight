@@ -236,7 +236,7 @@ Status checkOptions(const SerSourceOptions& options)
         static_cast<std::uint8_t>(SerCmyMosaicPolicy::DescribeAsMono))
         return argumentFailure("the CMY mosaic policy is not one this build knows", "cmyMosaicPolicy");
     if (!isColorSpace(options.colorSpace))
-        return argumentFailure("the colour space is not one this build knows", "colorSpace");
+        return argumentFailure("the color space is not one this build knows", "colorSpace");
     if (!isNumericDomain(options.numericDomain))
         return argumentFailure("the numeric domain is not one this build knows", "numericDomain");
     return Status::success();
@@ -258,7 +258,7 @@ Result<SerContainer> inspect(std::span<const std::byte> header, std::uint64_t fi
     const std::optional<ColorLayout> color = colorLayoutOf(decoded.colorId);
     if (!color)
         return serFailure(ErrorCode::InvalidData, SequenceFailure::MalformedContainer,
-                          "the colour identifier is not one SER defines", "ColorID", path);
+                          "the color identifier is not one SER defines", "ColorID", path);
     if (color->cmy && options.cmyMosaicPolicy == SerCmyMosaicPolicy::Refuse)
         return serFailure(ErrorCode::Unsupported, SequenceFailure::UnsupportedEncoding,
                           "a CMY mosaic cannot be described by the filter-array vocabulary", "ColorID", path);

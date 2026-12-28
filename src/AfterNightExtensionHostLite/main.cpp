@@ -3843,7 +3843,7 @@ void runLitePanelRequest(const std::uint64_t number)
             if (told != nullptr)
             {
                 status = told;
-                detail = status == "cancelled" ? "Cancelled by host request" : std::string();
+                detail = status == "cancelled" ? "Canceled by host request" : std::string();
             }
             else
             {
@@ -3980,7 +3980,7 @@ bool handleInboundMessage(QLocalSocket& socket, const an::ui::extensions::Extens
                 {
                     printError("Extension on_cancel() failed: " + hook_error);
                 }
-                return answerLitePanelRequest("cancelled", "Cancelled by host request", nullptr);
+                return answerLitePanelRequest("cancelled", "Canceled by host request", nullptr);
             }
             return true;
         }

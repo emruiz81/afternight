@@ -562,9 +562,9 @@ TEST(ImageViewFilesTest, AMosaicWhoseNonFiniteSamplesMeanNothingIsDemosaicedUnde
         for (std::uint32_t channel = 0u; channel < 3u; ++channel)
         {
             EXPECT_FALSE(std::isfinite(*view->sampleAt(channel, 8u, 8u, 0u)))
-                << "the pixel estimated from the non-finite sample means nothing in colour " << channel;
+                << "the pixel estimated from the non-finite sample means nothing in color " << channel;
             EXPECT_TRUE(std::isfinite(*view->sampleAt(channel, 2u, 2u, 0u)))
-                << "a pixel far from it is estimated from samples that all mean something, colour " << channel;
+                << "a pixel far from it is estimated from samples that all mean something, color " << channel;
         }
     }
 }

@@ -135,7 +135,7 @@ TEST(AnWindowHeading, ADescriptionThatWrapsMakesTheHeadingHigher)
         const int oneLine = held.heading->height();
 
         held.heading->setDescription(QStringLiteral(
-            "Draws the objects of the catalogues, the grid and the scale over the solved image, and exports the "
+            "Draws the objects of the catalogs, the grid and the scale over the solved image, and exports the "
             "picture at the size chosen."));
         settle();
         QLabel* const description = held.heading->descriptionLabel();

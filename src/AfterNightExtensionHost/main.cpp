@@ -2681,7 +2681,7 @@ public:
         {
             native_process_window_->requestCloseAfterExecutionCancel();
             setCancelled(true);
-            native_process_window_->showProcessMessage(QStringLiteral("Cancelling"),
+            native_process_window_->showProcessMessage(QStringLiteral("Canceling"),
                                                        QStringLiteral("Waiting for the extension to stop..."),
                                                        TopLevelProcessBaseControl::ProcessMessageTone::Info);
             return true;
@@ -8485,7 +8485,7 @@ int main(int argc, char* argv[])
             if (native_process_window)
             {
                 native_process_window->markExecutionCancelRequested();
-                native_process_window->showProcessMessage(QStringLiteral("Cancelling"),
+                native_process_window->showProcessMessage(QStringLiteral("Canceling"),
                                                           QStringLiteral("Waiting for the extension to stop..."),
                                                           TopLevelProcessBaseControl::ProcessMessageTone::Info);
             }
@@ -9471,7 +9471,7 @@ int main(int argc, char* argv[])
                     result.target_request_id = cancel.target_request_id;
                     result.result_kind = in_flight.kind();
                     result.status = "cancelled";
-                    result.detail = "Cancelled by host request";
+                    result.detail = "Canceled by host request";
                     if (!writeExecutionResult(socket, result, &error))
                     {
                         printError(error);
@@ -9582,7 +9582,7 @@ int main(int argc, char* argv[])
                         else if (extension_runtime.lastRequestCancelled())
                         {
                             result.status = "cancelled";
-                            result.detail = "Cancelled by host request";
+                            result.detail = "Canceled by host request";
                         }
                         else
                         {
@@ -9663,7 +9663,7 @@ int main(int argc, char* argv[])
                         else if (extension_runtime.lastRequestCancelled())
                         {
                             result.status = "cancelled";
-                            result.detail = "Cancelled by host request";
+                            result.detail = "Canceled by host request";
                         }
                         else
                         {

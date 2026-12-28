@@ -207,7 +207,7 @@ an::Status LRGBCombinationProcess::executeTypedProcessImpl(const an::ui::Process
     }
     if (!process_utils::describesColourImage(*targetDescribed))
     {
-        return refusal(an::ErrorCode::IncompatibleArguments, "an LRGB combination colours a red, green and blue image");
+        return refusal(an::ErrorCode::IncompatibleArguments, "an LRGB combination colors a red, green and blue image");
     }
     an::Result<process_utils::LeasedImage> luminance =
         process_utils::LeasedImage::read(scope, *params.luminance, run, params.previewArea, *targetDescribed);

@@ -365,7 +365,7 @@ std::vector<PanelKindSpec> buildKinds()
              tooltipField(),
              {"height", PanelFieldType::Number, "220", 0, "The graph's height."},
              {"vectors", PanelFieldType::Vectors, "the hue wheel's six", 64,
-              "The vectors: each its key, its hue and saturation parameters, its base hue and colour."},
+              "The vectors: each its key, its hue and saturation parameters, its base hue and color."},
              visibleWhenField(),
              enabledWhenField(),
          }});
@@ -1044,13 +1044,13 @@ private:
                 const QCborArray channels = it.value().toArray();
                 if (channels.size() > 4)
                 {
-                    return "states a colour of more than four channels";
+                    return "states a color of more than four channels";
                 }
                 for (const QCborValue& channel : channels)
                 {
                     if (!number(channel).empty())
                     {
-                        return "states a colour whose channels are not numbers";
+                        return "states a color whose channels are not numbers";
                     }
                 }
                 continue;

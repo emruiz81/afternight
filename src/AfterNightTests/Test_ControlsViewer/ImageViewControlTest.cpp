@@ -1719,7 +1719,7 @@ TEST_F(ImageViewControlTest, AMultiplyOverAZoomedOutViewIsPresentedAtItsProxysSi
     EXPECT_EQ(presented->width(), 6000u / factor);
     EXPECT_EQ(layer->width(), presented->width());
     EXPECT_EQ(layer->height(), presented->height());
-    EXPECT_EQ(presented->format(), an::ui::PresentedFormat::Grey8) << "a multiply reads what is shown as grey bytes";
+    EXPECT_EQ(presented->format(), an::ui::PresentedFormat::Grey8) << "a multiply reads what is shown as gray bytes";
     EXPECT_EQ(widget->presentationTelemetry().pixmapsMade, 0u);
     target->removeCurrentMask();
 }
@@ -1869,7 +1869,7 @@ TEST_F(ImageViewControlTest, AFramesPartOfTheDocumentIsPaintedAsALayerOverThePre
         return shot.pixelColor(static_cast<int>(x * toScreen), static_cast<int>(y * toScreen));
     };
     const QColor layered = shownAt(132.0, 84.0);
-    EXPECT_EQ(shownAt(110.0, 70.0), layered) << "the part is painted in one colour";
+    EXPECT_EQ(shownAt(110.0, 70.0), layered) << "the part is painted in one color";
     EXPECT_NE(shownAt(132.0, 130.0), layered) << "the layer is painted below its part";
     EXPECT_NE(shownAt(20.0, 20.0), layered) << "the layer is painted over the document's corner";
 
@@ -1964,7 +1964,7 @@ TEST_F(ImageViewControlTest, TheLensOverAPaintedAnalysisOfAnotherChannelCountMea
     EXPECT_EQ(overMismatched.wholeImageMeasured, mismatched.wholeImageMeasured)
         << "the lens measured the whole image on the GUI thread";
     EXPECT_EQ(overMismatched.lensesOfTheImage, mismatched.lensesOfTheImage)
-        << "the lens presented the grey image through the colour image's analysis";
+        << "the lens presented the gray image through the color image's analysis";
     EXPECT_EQ(overMismatched.pixmapsMade, mismatched.pixmapsMade + 1u) << "the lens magnified nothing";
     ASSERT_TRUE(settle(*view));
 }

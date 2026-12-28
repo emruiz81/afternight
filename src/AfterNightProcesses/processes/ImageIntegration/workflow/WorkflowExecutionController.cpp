@@ -230,7 +230,7 @@ struct RunFront
     result.preparationTiming = preparationTiming;
     result.success = false;
     result.cancelled = true;
-    result.errorMessage = trImageIntegrationProcess("Integration cancelled.");
+    result.errorMessage = trImageIntegrationProcess("Integration canceled.");
     return result;
 }
 

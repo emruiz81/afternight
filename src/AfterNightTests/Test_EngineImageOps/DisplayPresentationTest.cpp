@@ -951,7 +951,7 @@ TEST(DisplayPresentationTest, BgraOutputIsTheRgbaBytesInTheOtherOrderWithTheColo
     const TypedSource<std::int16_t> signedCodes = sequenceSource<std::int16_t>(7u, 5u, an::ChannelSchema::Rgb, 6u);
     const TypedSource<float> floats = sequenceSource<float>(7u, 5u, an::ChannelSchema::Rgb, 5u);
     compare(linear, codes.view(), 1u, "sixteen-bit codes, linear");
-    compare(linear, greyCodes.view(), 1u, "sixteen-bit grey, linear");
+    compare(linear, greyCodes.view(), 1u, "sixteen-bit gray, linear");
     compare(linear, signedCodes.view(), 1u, "signed sixteen-bit codes, linear");
     compare(linear, floats.view(), 1u, "floats, linear");
     compare(automatic, codes.view(), 1u, "sixteen-bit codes, stretched");
@@ -995,7 +995,7 @@ TEST(DisplayPresentationTest, BgraOutputIsTheRgbaBytesInTheOtherOrderWithTheColo
             EXPECT_EQ(pixel[3], engineByte(alpha)) << x;
             for (std::uint32_t colour = 0u; colour < 3u; ++colour)
             {
-                EXPECT_LE(pixel[colour], pixel[3]) << "a premultiplied colour above its alpha, pixel " << x;
+                EXPECT_LE(pixel[colour], pixel[3]) << "a premultiplied color above its alpha, pixel " << x;
             }
         }
     }

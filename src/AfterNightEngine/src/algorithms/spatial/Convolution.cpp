@@ -74,7 +74,7 @@ Result<ConvolutionSeparation> separateConvolutionKernel(std::span<const double> 
     if (width == 0u || height == 0u || width % 2u == 0u || height % 2u == 0u)
     {
         return spatialFailure(ErrorCode::InvalidArgument, kSeparationOperation,
-                              "a kernel extent names a centre and an equal number of samples either side of it, so "
+                              "a kernel extent names a center and an equal number of samples either side of it, so "
                               "it is odd and non-zero");
     }
     if (width > kMaxStencilTaps || height > kMaxStencilTaps)

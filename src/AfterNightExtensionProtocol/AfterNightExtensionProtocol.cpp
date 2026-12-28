@@ -3078,7 +3078,7 @@ bool viewDisplayFromProtocolMessage(const ExtensionProtocolMessage& message, Vie
     }
     if (parsed.fit && (parsed.zoom_percent.has_value() || parsed.center.has_value()))
     {
-        return refuseRequest(error, "view.display states fit to window with a zoom or a centre, which it sets itself");
+        return refuseRequest(error, "view.display states fit to window with a zoom or a center, which it sets itself");
     }
     if (message.fields.contains(QStringLiteral("mode")))
     {
@@ -3091,7 +3091,7 @@ bool viewDisplayFromProtocolMessage(const ExtensionProtocolMessage& message, Vie
     }
     if (!parsed.zoom_percent.has_value() && !parsed.center.has_value() && !parsed.fit && parsed.mode.empty())
     {
-        return refuseRequest(error, "view.display states none of a zoom, a centre, fit to window and a mode");
+        return refuseRequest(error, "view.display states none of a zoom, a center, fit to window and a mode");
     }
 
     if (out_message)

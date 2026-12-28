@@ -1,8 +1,8 @@
 /* The integration report's stylesheet, carried inside every report.
 
-   The neutrals, the accent and the status colours are the user guide's (docs/user-guide/theme/assets/guide/css/
+   The neutrals, the accent and the status colors are the user guide's (docs/user-guide/theme/assets/guide/css/
    tokens.css), which takes them from the application's design tokens; a suite holds every token the two files share
-   to one value. The chart colours are the report's own: the two series are told apart by a reader with a colour
+   to one value. The chart colors are the report's own: the two series are told apart by a reader with a color
    vision deficiency and keep 3:1 on a card and on the page in both themes.
 
    Dark is the default. A reader who prefers light gets light, the toggle writes data-theme on the root and wins
@@ -159,7 +159,7 @@ button { font: inherit; color: inherit; }
 a:focus-visible, button:focus-visible, summary:focus-visible, [tabindex]:focus-visible {
     outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
 .term { border-bottom: 1px dotted var(--text-3); cursor: help; }
-/* A link inside a line of text is told from the words around it by more than its colour. */
+/* A link inside a line of text is told from the words around it by more than its color. */
 small a, .cap a, .said a, .alert a, .facts dd a, .setcard dd a, .lead a, .reasons a, .cal td a {
     text-decoration: underline; text-underline-offset: 2px; }
 
@@ -348,7 +348,7 @@ td.nowrap { white-space: nowrap; }
 .grouprow th { color: var(--text); font-size: 13px; padding-top: 14px; background: transparent; }
 .cellbar { display: inline-block; vertical-align: middle; margin-left: 8px; }
 
-/* ---- Charts. A chart names no colour: these rules give its classes theirs. */
+/* ---- Charts. A chart names no color: these rules give its classes theirs. */
 
 .chart { display: block; width: 100%; height: auto; overflow: visible; }
 .c-grid { stroke: var(--grid); stroke-width: 1; }
@@ -413,7 +413,7 @@ td.nowrap { white-space: nowrap; }
 .c-colnow { fill: var(--series); }
 .c-colprev { fill: none; stroke: var(--text-3); stroke-width: 1.5; }
 
-/* A chart on a panel inside a card takes the panel's colour for its halos and rings. */
+/* A chart on a panel inside a card takes the panel's color for its halos and rings. */
 .inner { border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg); padding: 14px 16px;
     min-width: 0; }
 .inner .c-lab { stroke: var(--bg); }

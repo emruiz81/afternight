@@ -1,10 +1,10 @@
 ---
 kind: process
-stage: noise
 menu: Process > Filters > Median Filter
 summary: >-
   Replaces each sample with the median of the square window around it, mixed with the original by Modulation, to
   remove hot pixels and other specks of one or two pixels.
+search: [remove specks, smooth]
 data_in: either
 data_out: either
 destructive: true
@@ -32,7 +32,7 @@ derived: true
 
 Median Filter replaces each sample with the median of the square window around it: the middle value once the
 window's samples are put in order. A [hot pixel](../../reference/glossary.md#hot-pixel), a cosmic ray or another speck
-that fills less than half the window is outvoted by its neighbours and disappears, while a step between two broad
+that fills less than half the window is outvoted by its neighbors and disappears, while a step between two broad
 areas stays in place. Small stars and thin lines are outvoted in the same way. **Modulation** mixes each pass with what
 it started from, and **Iterations** repeats the pass.
 
@@ -45,7 +45,7 @@ image: ../../assets/images/processes/noise-reduction/median-filter.webp
 alt: >-
   The Median Filter task's column. At its top the compact readout of the preview: the image's plate solution, a small
   histogram with one narrow peak at its left edge, Clip Low at 0.000 % and Clip High at 0.019 %, and Min, Max, Mean,
-  Median and StdDev, each with a change of ±0 from the image. Below it the column's header, the Preview and Preview area boxes ticked and the Processed button, Target
+  Median and StdDev, each with a change of ±0 from the image. Below it the column's header, the Preview and Preview area boxes checked and the Processed button, Target
   Image and Channel at RGB, Kernel Size at 3x3, and Iterations at 1 and Modulation at 1.00 with their sliders. Reset,
   Close and Apply stand in its footer.
 caption: >-
@@ -65,7 +65,7 @@ caption: >-
 - [Debayer](../../reference/glossary.md#debayer) a [CFA](../../reference/glossary.md#cfa) mosaic first, unless you mean
   to mix the colors of its filter in one window. The frames of a sequence are read with the automatic debayer setting
   of its view.
-- A [mask](../../reference/glossary.md#mask) on the view blends the result with the original afterwards. On a sequence,
+- A [mask](../../reference/glossary.md#mask) on the view blends the result with the original afterward. On a sequence,
   every frame gets the same values, **Channel** and mask.
 
 ## Steps
@@ -85,7 +85,7 @@ caption: >-
 6. **Repeat only when needed.** Raise **Iterations** one pass at a time, and check each result. Every pass works on
    the one before it.
 7. **Check at 100 %.** Hold ++space++ over the canvas to compare with the original, and look at the faint stars.
-   Then untick **Preview area** in the column's toggles row and look at the whole image and its edges.
+   Then uncheck **Preview area** in the column's toggles row and look at the whole image and its edges.
 8. **Apply.** Choose **Apply** in the column's footer, or press ++ctrl+enter++. The column follows the run, the view
    shows the filtered image, and its history lists **Median Filter** with the values.
 
@@ -102,7 +102,7 @@ controls:
     default: 3x3
     options: [3x3, 5x5, 7x7, 9x9, 11x11, 13x13, 15x15]
     effect: Chooses the square window whose median replaces each sample, from 3 by 3 to 15 by 15 pixels. Larger outvotes wider structures. A structure disappears where it fills less than half the window around a pixel.
-    range: The sizes are odd, so every window has a centre. At the edges of the image the window is cut to the samples inside it, not mirrored, so a 3x3 window holds 4 samples at a corner and 6 along an edge.
+    range: The sizes are odd, so every window has a center. At the edges of the image the window is cut to the samples inside it, not mirrored, so a 3x3 window holds 4 samples at a corner and 6 along an edge.
     enabled: Disabled while Apply runs.
     tradeoff: The window holds from 9 to 225 samples, and the work of ranking them grows with them. Larger windows erase more stars and thin lines, and round off the corners of structure.
     scope: The preview and Apply, on what **Channel** selects, before the mask.
@@ -137,7 +137,7 @@ controls:
     kind: combo
     default: RGB
     options: [RGB, Red, Green, Blue, CIE L* (Lightness), CIE a*, CIE b*, CIE c*, CIE h*, CIE X, CIE Y (Luminance), CIE Z, HSL Hue, HSL Saturation, HSL Lightness, HSV Hue, HSV Saturation, HSV Value, YCbCr Luma, YCbCr Blue Chroma, YCbCr Red Chroma]
-    effect: Chooses what is filtered. **RGB** takes the median of each of the three channels on its own, so the three values written at one pixel can come from different neighbours. **Red**, **Green** or **Blue** filters that channel and keeps the other two. Every other choice filters one component of another color model and converts the image back.
+    effect: Chooses what is filtered. **RGB** takes the median of each of the three channels on its own, so the three values written at one pixel can come from different neighbors. **Red**, **Green** or **Blue** filters that channel and keeps the other two. Every other choice filters one component of another color model and converts the image back.
     enabled: For an RGB image. A grayscale image shows a disabled **Grayscale**. Disabled while Apply runs.
     tradeoff: With **RGB**, small colored structures can change hue. A component costs two conversions and a working copy, and the conversion back can change colors.
     scope: The preview and Apply, before the mask. Tasks describes each component.
@@ -147,7 +147,7 @@ controls:
     default: "On"
     effect: Shows the filtered image in the canvas, with the mask blended in.
     range: >-
-      The canvas opens with a **Preview area** of 600 by 600 pixels in the middle of the image, labelled "Preview:
+      The canvas opens with a **Preview area** of 600 by 600 pixels in the middle of the image, labeled "Preview:
       Median Filter", or the whole image when it is smaller. **Preview area** is in the column's toggles row, and
       **Take snapshot** on the canvas's floating toolbar.
     tradeoff: Every change filters the area, or the whole image, again, with every pass. The area is filtered as an image of its own, with its own edges. While you drag a slider with no area drawn, the preview filters the part of the image the canvas shows, at full scale, exactly as Apply writes it there.
@@ -220,7 +220,7 @@ defaults: **Kernel Size** at **3x3**, **Iterations** at 1 and **Modulation** at 
 A hot pixel of 0.5 among background samples near 0.028 is the largest of its nine, and by equation (1) it is replaced
 by a background value. With **Modulation** at 0.25 instead, equation (2) writes 0.382, and a second pass leaves 0.5625
 of its excess by equation (3), about 0.29. A star with a [FWHM](../../reference/glossary.md#fwhm) of 3 pixels has its
-four nearest neighbours at 0.73 of its peak above the background and its four corners at 0.54. The fifth of the nine in
+four nearest neighbors at 0.73 of its peak above the background and its four corners at 0.54. The fifth of the nine in
 order is 0.73, so its peak drops by about a quarter, and a star with a FWHM of 2 pixels loses half its peak. For grain
 that changes from one pixel to the next, the median of nine samples varies 0.41 times as much as one sample. The grain
 falls to about 0.0004 in green, 0.0003 in blue and 0.0001 in red, and the background's level stays near 0.028. For
@@ -273,7 +273,7 @@ The border of the image differs from its middle
 :   **Fix.** Check the whole frame, and crop the border if it shows.
 
 Colors shift around small features
-:   **Cause.** With **RGB**, each channel takes its median on its own, from different neighbours.
+:   **Cause.** With **RGB**, each channel takes its median on its own, from different neighbors.
 :   **Fix.** Choose **CIE L* (Lightness)** in **Channel**, and compare it with **RGB** on a duplicate.
 
 Samples that are not numbers, or infinite ones, are still there
@@ -291,12 +291,12 @@ The filter is slow, even at a **Modulation** of 0
 
 The preview area differs from the result of Apply
 :   **Cause.** The area is filtered as an image of its own, with its own edges.
-:   **Fix.** Untick **Preview area** for the last check before **Apply**, and compare under one display mode.
+:   **Fix.** Uncheck **Preview area** for the last check before **Apply**, and compare under one display mode.
 
 ## Related
 
 - [Cosmetic Correction](../calibration/cosmetic-correction.md), which replaces the defective pixels alone.
-- [Bilateral Filter](bilateral-filter.md) and [Gaussian Blur](gaussian-blur.md), which average the neighbours instead of
+- [Bilateral Filter](bilateral-filter.md) and [Gaussian Blur](gaussian-blur.md), which average the neighbors instead of
   ranking them.
 - [Morphological Transformation](../masking/morphological-transformation.md), which takes any rank of a shaped window.
 - [NL-Bayes](nl-bayes.md) and [Total Variation Denoise](total-variation-denoise.md), for the fine grain the median
@@ -314,5 +314,5 @@ The preview area differs from the result of Apply
   Flössie and Ingo Weyrich, from a file that states "Copyright (c) 2004-2010 Gabor Horvath", as
   [librtprocess](https://github.com/CarVac/librtprocess) carries them, under the GNU General Public License, version 3
   or any later version. AfterNight copies them unchanged apart from their names, and its copy is a derived work
-  distributed under that licence. The general selection that serves every other window, and the choice between the
+  distributed under that license. The general selection that serves every other window, and the choice between the
   two, are AfterNight's. **About > About AfterNight** credits them.

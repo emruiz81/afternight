@@ -3,6 +3,7 @@ kind: interface
 summary: >-
   What the view of a plate-solved image can draw over it: the equatorial grid, the deep-sky objects and bright stars
   of the bundled catalogs, the SIP distortion map and the detected stars. The image itself never changes.
+search: [grid, object names, coordinates]
 ---
 # Astrometry Overlays
 
@@ -19,11 +20,11 @@ draws the same annotations into a picture you can keep.
 image: ../assets/images/interface/astrometry-overlays.webp
 alt: >-
   The AfterNight main window with the Carina Nebula master in its view, shown in the Autostretch display mode. Thin
-  blue lines of right ascension and declination cross the picture, labelled 10h 40m, 10h 45m and −59° 00′ at its top
+  blue lines of right ascension and declination cross the picture, labeled 10h 40m, 10h 45m and −59° 00′ at its top
   and left edges and −59° 30′ to −61° 00′ along its foot. NGC 3372 is written in pink over the core of the nebula, and
   a large dashed pink circle around it runs off the top and bottom of the view. On the floating toolbar near the
   bottom, the star-shaped Show Astrometry button is pressed. In the readout at the right, the Astrometry card reads
-  Solved · SIP 4/4 beside a settings button, then the field centre 10:44:30.67 and −59:53:31.7, a scale of 1.095″/px
+  Solved · SIP 4/4 beside a settings button, then the field center 10:44:30.67 and −59:53:31.7, a scale of 1.095″/px
   and a rotation of 107.75 deg; under them the chips Grid and Annotations, selected, Star labels, Detected stars and
   SIP map, and the buttons Plate Solve, Annotate... and Info. The status line ends in RA and Dec, each reading a dash.
 caption: >-
@@ -42,15 +43,15 @@ pins:
 
 ## What you see
 
-1. **The equatorial grid.** Lines of constant right ascension and declination at round steps, labelled where they meet
+1. **The equatorial grid.** Lines of constant right ascension and declination at round steps, labeled where they meet
    the edge of the part of the image the view shows.
 2. **The deep-sky annotations.** Each galaxy, nebula and cluster of the bundled catalog in the field, outlined at its
-   catalog size and labelled. An object larger than much of the image, as the Carina Nebula here, is a dashed region
-   labelled inside itself.
+   catalog size and labeled. An object larger than much of the image, as the Carina Nebula here, is a dashed region
+   labeled inside itself.
 3. **Show Astrometry.** On the floating toolbar: the switch that draws the overlays chosen, or hides them all.
 4. **The Astrometry card.** "Solved", the solver and the [SIP](../reference/glossary.md#sip) orders, then the field
-   centre, the scale and the rotation of the solution.
-5. **Astrometry Settings.** The menu that ticks each overlay and chooses what the annotations name and how they look.
+   center, the scale and the rotation of the solution.
+5. **Astrometry Settings.** The menu that checks each overlay and chooses what the annotations name and how they look.
 6. **The overlay chips.** **Grid**, **Annotations**, **Star labels**, **Detected stars** and **SIP map**, each the switch
    of one overlay. A chosen chip is filled.
 7. **Plate Solve, Annotate... and Info.** The windows about the solution: Plate Solve, Annotate Image and Astrometry
@@ -65,12 +66,12 @@ pins:
 1. Make a solved still image the [active image](../reference/glossary.md#active-image). When its Astrometry card reads
    "Not solved", solve the image with **Plate Solve**, as
    [Plate Solving](../processes/registration-alignment/plate-solving.md) says, with
-   **Write WCS to the current image metadata** ticked. Or open a [FITS](../reference/glossary.md#fits) or
+   **Write WCS to the current image metadata** checked. Or open a [FITS](../reference/glossary.md#fits) or
    [XISF](../reference/glossary.md#xisf) file saved after a solve.
 2. Click a chip of the Astrometry card, such as **Annotations**. **Show Astrometry** turns on and the overlay appears.
    On a new profile **Grid** is the one chip chosen, so **Show Astrometry** alone, or ++ctrl+shift+w++ over the
    picture, shows the grid.
-3. Add the overlays one at a time, so that the labels stay readable. Ticking one in **Astrometry Settings** does the
+3. Add the overlays one at a time, so that the labels stay readable. Checking one in **Astrometry Settings** does the
    same and turns **Show Astrometry** on too. Over the picture, ++ctrl+1++ to ++ctrl+5++ do the same while **Show
    Astrometry** is on.
 4. Open **Astrometry Settings** in the card's header, and choose **Level of Detail**, **Labels**, **Palette** and **Text
@@ -142,7 +143,7 @@ controls:
     kind: toolbutton
     default: ""
     effect: 'Opens the menu of the overlays and of what the annotations name and how they look, the menu below. Its tooltip reads "Astrometry Settings: level of detail, labels, palette, text size".'
-    enabled: While the readout reads an image's own view. An overlay ticked in the menu turns **Show Astrometry** on, as its chip does. The menu's shortcuts work only while **Show Astrometry** is on, over the picture.
+    enabled: While the readout reads an image's own view. An overlay checked in the menu turns **Show Astrometry** on, as its chip does. The menu's shortcuts work only while **Show Astrometry** is on, over the picture.
     persistence: The menu closes after each choice. Every choice is kept at once, as the menu's block below says.
   - name: Grid
     kind: button
@@ -192,30 +193,30 @@ controls:
   - name: Equatorial Grid
     kind: check
     default: "On"
-    effect: Draws lines of constant right ascension and declination over the part of the image the view shows, at the round step that puts about six of each across it, each labelled where it meets the edge of that part.
+    effect: Draws lines of constant right ascension and declination over the part of the image the view shows, at the round step that puts about six of each across it, each labeled where it meets the edge of that part.
     range: The steps are hours, minutes and seconds of time for right ascension, and degrees, arcminutes and arcseconds for declination. The labels read as `08h 00m` or `+10° 00′`, with a true minus sign, primes and double primes, and seconds at the finer steps. A value is rounded once and the rounding carries, so 10h 29m 59.7s reads `10h 30m 00s`.
     enabled: ++ctrl+1++ over the picture, while **Show Astrometry** is on.
     tradeoff: The grid is measured from the sky the part shown covers, from its center and points along its edges and inside it, and is laid out again for every zoom, scroll and resize. A corner you zoom into gets a grid spaced for that corner. A fine grid of a narrow field adds work to each repaint.
     scope: Right ascension runs on across 0h, and a part of the image that holds a celestial pole draws every hour. Where the solution cannot place a part of a line, that part is left out, not joined across the view.
-    persistence: Kept for every view opened later, under `platesolve/coordinateGridEnabled`, as soon as you choose it. A view already open keeps its own ticks.
+    persistence: Kept for every view opened later, under `platesolve/coordinateGridEnabled`, as soon as you choose it. A view already open keeps its own choices.
     note: Drawn in the colors of **Palette**, with its labels at **Text Size**. It is the grid Annotate Image draws in a picture.
   - name: Deep-Sky Annotations
     kind: check
     default: "Off"
     effect: Outlines and labels the galaxies, nebulae and clusters of the bundled catalog that lie in the image and that **Level of Detail** names, with the text **Labels** chooses.
-    range: An object of known size is an ellipse of its axes at its position angle, and one of no stated size a small circle. NGC 2000.0 gives one diameter and no angle, so an object is a circle of that diameter unless the project curated its extent; only those objects and the Caldwell rows carry an axis ratio and an angle. An object larger than much of the image is a dashed region labelled inside itself.
+    range: An object of known size is an ellipse of its axes at its position angle, and one of no stated size a small circle. NGC 2000.0 gives one diameter and no angle, so an object is a circle of that diameter unless the project curated its extent; only those objects and the Caldwell rows carry an axis ratio and an angle. An object larger than much of the image is a dashed region labeled inside itself.
     enabled: ++ctrl+2++ over the picture, while **Show Astrometry** is on.
     tradeoff: Labels never cover one another. A label that finds no room beside its object moves out on a leader line, or is left out while the object keeps its outline. Wide fields and fuller levels give more marks and more layout work.
     scope: The catalog holds the NGC and IC objects of NGC 2000.0, their Messier names, 109 Caldwell rows, and common names and sizes the project added. The entries that name one object in several catalogs, as M 42 and NGC 1976, or NGC 3372 and C 92 for the Carina Nebula, are one annotation under the designation used most - Messier, then NGC, then IC, then Caldwell.
     persistence: As the grid, under `platesolve/catalogAnnotationsEnabled`.
-    note: The outlines help you find your way and are no measured outlines of the objects. The Caldwell rows were added by the project with no record of their source or licence, and the generator that makes the catalog again does not make them, so take their positions, magnitudes, sizes and names as orientation data.
+    note: The outlines help you find your way and are no measured outlines of the objects. The Caldwell rows were added by the project with no record of their source or license, and the generator that makes the catalog again does not make them, so take their positions, magnitudes, sizes and names as orientation data.
   - name: Star Labels
     kind: check
     default: "Off"
     effect: Rings and labels the stars of the bundled bright-star catalog that **Level of Detail** names, by proper name (`Vega`), by Bayer or Flamsteed designation (`α Lyr`) or by catalog number, with the text **Labels** chooses.
     range: The catalog holds the 83,479 stars of HYG 4.2 down to visual magnitude 9, where its Hipparcos core is close to complete. **Complete** names every one of them in the field, so it gets no denser.
     enabled: ++ctrl+3++ over the picture, while **Show Astrometry** is on. It labels the catalog's stars, not the ones **Detected Stars** marks.
-    tradeoff: Stars are labelled in order, a star with a proper name before one with a designation alone, each brighter before fainter. A star whose label finds no room is not drawn, so a rich field shows its most prominent stars legibly. A star the level marks without a name is a ring with no label.
+    tradeoff: Stars are labeled in order, a star with a proper name before one with a designation alone, each brighter before fainter. A star whose label finds no room is not drawn, so a rich field shows its most prominent stars legibly. A star the level marks without a name is a ring with no label.
     scope: The positions are J2000 in the ICRS, without proper motion, so a fast-moving star in an image taken long after 2000 can sit a little off its ring.
     persistence: As the grid, under `platesolve/starLabelsEnabled`.
   - name: SIP Distortion Map

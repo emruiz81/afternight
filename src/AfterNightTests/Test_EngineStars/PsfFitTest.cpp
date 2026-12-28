@@ -365,7 +365,7 @@ TEST(PsfFitTest, ReferenceAndCompiledBackendsAgreeOnEveryModel)
     EXPECT_LT(worstCentre, 1e-4);
     EXPECT_LT(worstWidth, 1e-4);
     std::cout << "parity psf reference-vs-compiled: compared " << compared << " fits on "
-              << an::instructionSetName(compiledSet) << ", worst centre " << worstCentre << " px, worst full width "
+              << an::instructionSetName(compiledSet) << ", worst center " << worstCentre << " px, worst full width "
               << worstWidth << " px\n";
 }
 

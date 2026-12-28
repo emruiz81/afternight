@@ -245,8 +245,8 @@ QString integrationJobStatusText(const IntegrationJob& job)
         return job.stage.isEmpty() ? translated("Failed")
                                    : translated("Failed at %1").arg(integrationStageTitle(job.stage));
     case IntegrationJobStatus::Cancelled:
-        return job.stage.isEmpty() ? translated("Cancelled")
-                                   : translated("Cancelled at %1").arg(integrationStageTitle(job.stage));
+        return job.stage.isEmpty() ? translated("Canceled")
+                                   : translated("Canceled at %1").arg(integrationStageTitle(job.stage));
     }
     return {};
 }

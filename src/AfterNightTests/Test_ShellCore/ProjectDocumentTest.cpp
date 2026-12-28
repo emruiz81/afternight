@@ -81,7 +81,7 @@ using an::ui::shell::ProjectWorkspaceView;
     workspace.last = true;
     workspace.locked = true;
     document.workspaces.push_back(workspace);
-    document.workspaces.push_back(ProjectWorkspace{QStringLiteral("workspace-2"), QStringLiteral("Colour"), {}, false});
+    document.workspaces.push_back(ProjectWorkspace{QStringLiteral("workspace-2"), QStringLiteral("Color"), {}, false});
     document.floatingViews.push_back(ProjectWorkspaceView{QStringLiteral("image-2"), QStringLiteral("jupiter")});
     document.integrations.push_back(ProjectIntegration{QStringLiteral("job-1"), QStringLiteral("Carina LRGB"),
                                                        QStringLiteral("integration/job-1")});

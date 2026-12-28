@@ -344,7 +344,7 @@ TEST(FloatingToolbar, ItIsLiftedAboveWhatItWouldCover)
         toolbar->placeOver(area.rect(), {strip});
         EXPECT_FALSE(toolbar->geometry().intersects(strip)) << "the toolbar covers the strip";
         EXPECT_EQ(barBottom(toolbar->geometry()), strip.top() - clearance);
-        EXPECT_EQ(toolbar->geometry().x(), alone.x()) << "lifted, it stays centred";
+        EXPECT_EQ(toolbar->geometry().x(), alone.x()) << "lifted, it stays centered";
 
         // One under its right end only, as a view beside the centre.
         const QRect underItsEnd(alone.right() - 40, 656, 400, 44);

@@ -486,7 +486,7 @@ an::Status checkBayerMosaic(const std::optional<an::ImageDescriptor>& descriptor
     }
     if (!descriptor->isMosaiced())
     {
-        return refusal(an::ErrorCode::IncompatibleArguments, "the image states no colour filter array");
+        return refusal(an::ErrorCode::IncompatibleArguments, "the image states no color filter array");
     }
     if (descriptor->extent().channelCount() != 1u)
     {
@@ -563,7 +563,7 @@ an::Result<an::consumer::ImageAsset> joinMosaicPlanes(const an::ui::ExecutionSco
         }
         if (described->extent().channelCount() != 1u)
         {
-            return refusal(an::ErrorCode::IncompatibleArguments, "every plane of a mosaic is one grey channel");
+            return refusal(an::ErrorCode::IncompatibleArguments, "every plane of a mosaic is one gray channel");
         }
         if (extent.has_value() &&
             (extent->width() != described->extent().width() || extent->height() != described->extent().height()))

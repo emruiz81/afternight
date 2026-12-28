@@ -645,7 +645,7 @@ TEST_F(ProcessingNotice, LaysAScrimOverTheCanvas)
         << an::ui::testing::colourName(picture.at(2, 2));
     const QRect pill = notice->pillRect();
     EXPECT_EQ(pill.height(), an::ui::parts::kNoticePillHeight);
-    EXPECT_LE(std::abs(pill.center().x() - notice->rect().center().x()), 1) << "the pill is at the canvas's centre";
+    EXPECT_LE(std::abs(pill.center().x() - notice->rect().center().x()), 1) << "the pill is at the canvas's center";
     EXPECT_LE(std::abs(pill.center().y() - notice->rect().center().y()), 1);
     const QColor inPill = picture.at(pill.left() + an::ui::parts::kNoticePillPaddingStart / 2.0, pill.top() + 3.0);
     EXPECT_TRUE(an::ui::testing::sameColour(
@@ -765,7 +765,7 @@ TEST_F(ProcessingNotice, ClearingRestores)
     EXPECT_TRUE(actions.statistics->isEnabled()) << "enabled meanwhile, enabled now";
     EXPECT_FALSE(actions.astrometryInfo->isEnabled()) << "disabled meanwhile, disabled now";
     EXPECT_EQ(actions.zoomIn->isEnabled(), zoomInBefore);
-    EXPECT_FALSE(actions.channel->isEnabled()) << "a grey image's channel stays as the view has it";
+    EXPECT_FALSE(actions.channel->isEnabled()) << "a gray image's channel stays as the view has it";
     EXPECT_TRUE(actions.displayMode->isEnabled());
     EXPECT_EQ(actions.zoomIn->actionGroup(), nullptr) << "nothing of the notice is left on the actions";
     an::ui::ViewProcessingNotice* notice = noticeOf(*view);

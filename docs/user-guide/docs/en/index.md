@@ -1,48 +1,34 @@
 ---
 kind: home
-hero:
-  accent: finish
-  lede: >-
-    AfterNight gathers the pieces of a deep-sky processing session into one application workspace: calibration
-    frames, registration, stacking, color work, stretching, masks, process windows, logs, history, automation, and
-    extensions. Use this guide in the same order you work.
-  actions:
-    - {label: Run the quick start, page: getting-started/quick-start.md}
-    - {label: Install AfterNight, page: getting-started/installation.md}
-    - {label: Browse the processes, page: processes/index.md}
-  image: assets/images/interface/hero-screenshot.webp
-  alt: >-
-    The AfterNight main window on Home at the first start of a new profile: the welcome with the version, three ways
-    to begin - open an image, stack your frames, read the guide - a drop zone, and what the application can do
-  caption: >-
-    Start from Home to open an image, begin an integration, or read the guide.
-paths:
-  - tag: First session
-    title: Install and launch
-    text: Download AfterNight for Windows or Linux and start it.
-    page: getting-started/installation.md
-  - tag: Workspace map
-    title: Learn the interface
-    text: >-
-      Get oriented around Home, the image viewer, docking panels, process windows, logs, masks, history, and
-      statistics.
-    page: interface/overview.md
-  - tag: Deep-sky pipeline
-    title: Run Image Integration
-    text: >-
-      Use the flagship workflow for calibration, registration, normalization, stacking, drizzle, and final reporting.
-    page: processes/stacking-integration/image-integration.md
-  - tag: Process catalog
-    title: Find the next tool
-    text: Browse every built-in process by the stage of the processing where it belongs.
-    page: processes/index.md
-popular:
-  - getting-started/quick-start.md
-  - processes/stacking-integration/image-integration.md
-  - processes/stretching/histogram-transformation.md
-  - processes/registration-alignment/plate-solving.md
-  - reference/keyboard-shortcuts.md
-  - reference/file-formats.md
+starts:
+  - {title: Install, text: Windows and Linux, page: getting-started/installation.md}
+  - {title: Stack your first image, text: From your frames to a picture, page: getting-started/quick-start.md}
+  - {title: "What's new in 2.0", text: If you used AfterNight 1.1, page: getting-started/coming-from-1-1.md}
+wants:
+  - {want: Stack my frames, pages: [processes/stacking-integration/image-integration-lite.md]}
+  - {want: See a dark image, pages: [{label: Autostretch, page: "interface/image-viewer.md#see-a-linear-image"}]}
+  - {want: Remove a gradient or light pollution, pages: [processes/background-extraction/auto-gradient-removal.md]}
+  - {want: Fix the colors, pages: [processes/color-calibration/color-calibration.md]}
+  - {want: Remove a green cast, pages: [processes/color-calibration/scnr.md]}
+  - want: Reduce noise
+    pages: [processes/noise-reduction/deepsnr.md, processes/noise-reduction/nl-bayes.md]
+  - {want: Remove the stars, pages: [processes/star-operations/starnet.md]}
+  - {want: Make the stars smaller, pages: [processes/star-operations/star-reduction.md]}
+  - {want: Stretch the image, pages: [processes/stretching/histogram-transformation.md]}
+  - {want: Bring out detail, pages: [processes/sharpening/local-contrast-enhancement.md]}
+  - {want: "Combine Ha, OIII and SII", pages: [processes/color-composition/narrowband-palette-composer.md]}
+  - {want: Add luminance to a color image, pages: [processes/color-composition/lrgb-combination.md]}
+  - want: Crop, rotate or resize
+    pages: [processes/geometry/crop.md, processes/geometry/rotate.md, processes/geometry/resize.md]
+  - {want: Name the objects in my picture, pages: [interface/annotate-image.md]}
+  - {want: Undo a step, pages: [interface/image-history.md]}
+  - {want: Save a JPEG or TIFF, pages: [interface/saving-and-exporting.md]}
+more:
+  - processes/index.md
+  - {label: Use AfterNight, page: interface/overview.md}
+  - {label: Walkthroughs, page: workflows/broadband-imaging.md}
   - reference/troubleshooting.md
+  - {label: Keyboard shortcuts, page: reference/keyboard-shortcuts.md}
+  - reference/glossary.md
 ---
-# Process, refine and finish your astronomical images
+# AfterNight guide

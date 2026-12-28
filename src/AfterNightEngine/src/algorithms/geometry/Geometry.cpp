@@ -89,7 +89,7 @@ constexpr const char* kTransformOperation = "an::transformImageGeometry";
         !std::isfinite(sampling.constantBorder) || !std::isfinite(sampling.invalidSample))
     {
         return geometryFailure(ErrorCode::InvalidArgument, operation,
-                               "a geometry sampler needs known interpolation, border and invalid-neighbour rules "
+                               "a geometry sampler needs known interpolation, border and invalid-neighbor rules "
                                "and finite substitute values");
     }
     return Status::success();

@@ -329,7 +329,7 @@ an::Result<an::consumer::ImageAsset> composeChannelImages(const an::ui::Executio
         }
         if (described->extent().channelCount() != 1u)
         {
-            return refusal(an::ErrorCode::IncompatibleArguments, "every component is a grey image");
+            return refusal(an::ErrorCode::IncompatibleArguments, "every component is a gray image");
         }
         if (!process_utils::sameSize(*described, *first))
         {

@@ -40,7 +40,7 @@ With the network turned off
     **Installed** tab and the installed processes work either way.
 
 The check at start
-:   A few seconds after AfterNight starts, while **Check for extension updates on startup** is ticked, it reads the
+:   A few seconds after AfterNight starts, while **Check for extension updates on startup** is checked, it reads the
     list in the background and compares it with the installed packages. It writes its steps in the
     [log file](../reference/glossary.md#log-file), shows a message only when it read the list and found an update, and
     never changes a package. With the network turned off it only writes "Extension repository network features are
@@ -86,7 +86,7 @@ what each place looks like.
 
 | Signature | Install | What to decide |
 | --- | --- | --- |
-| **Signed** | Allowed when the release gives its whole signature - the Ed25519 method, the key and the signature - the key is one this AfterNight trusts, and the signature matches the downloaded file's hash and the release's description. | Read the publisher, the licence, the provenance, the links and what the code is for all the same. |
+| **Signed** | Allowed when the release gives its whole signature - the Ed25519 method, the key and the signature - the key is one this AfterNight trusts, and the signature matches the downloaded file's hash and the release's description. | Read the publisher, the license, the provenance, the links and what the code is for all the same. |
 | **Unsigned** | Refused while **Allow unsigned extensions** is off. Otherwise it asks "Install Unsigned Extension?" each time. | Make sure of the author and of the exact file yourself: AfterNight cannot. |
 | **Unknown** | Refused: "Package signature state is unknown, so installation is blocked." | Wait for a corrected release. |
 | **Signature failed** | Refused, even with unsigned packages allowed. | Do not install it, and tell the repository's or the package's maintainer. |
@@ -111,8 +111,8 @@ what each place looks like.
 3. **Unpacking,** into a new staging folder, within the limits below.
 4. **Its `extension.json`.** The file must hold one, whose identifier and version are the ones the list gives. It
    must suit this AfterNight's version, Python, platform, launch mode and host, and the files it declares must be
-   there. A package from the repository must also give its summary, author, licence and publisher, and keep to the
-   rules of its licence and host on what it may import.
+   there. A package from the repository must also give its summary, author, license and publisher, and keep to the
+   rules of its license and host on what it may import.
 5. **Its record,** `extension_package_receipt.json` in the package's folder.
 6. **Its environment.** AfterNight prepares the environment, reads and keeps the package's settings and what it needs
    to start - among them the parameters from which it draws a process as a task of the main window - and compiles the
@@ -164,7 +164,7 @@ searching, reading a card's details and checking for updates change no image, no
 
 The guide describes the Extensions window, its states, the rules of trust and what AfterNight does with a package.
 What a package does - its method, the images it accepts, the meaning of its settings, its examples, how to read its
-results, the tools and models it calls, its licences, what it does with your data and the network, how it moves its
+results, the tools and models it calls, its licenses, what it does with your data and the network, how it moves its
 own files from one version to the next, and its support - is its publisher's to document. The links of a card lead
 there. An extension may keep files of its own that an update or an uninstall does not touch: back up what matters
 before either. Writing and publishing a package is explained in the `docs/extension-examples` folder of AfterNight's

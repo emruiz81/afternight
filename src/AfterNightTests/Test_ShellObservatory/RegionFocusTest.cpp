@@ -265,7 +265,7 @@ TEST_F(RegionFocus, TheKeysAreTheShellsNextRegionAndPreviousRegion)
     EXPECT_EQ(previous->text(), QStringLiteral("Previous Region"));
     EXPECT_EQ(next->shortcut(), QKeySequence(Qt::Key_F6));
     EXPECT_EQ(previous->shortcut(), QKeySequence(Qt::SHIFT | Qt::Key_F6));
-    EXPECT_EQ(core().actions().action(kNextRegion), nullptr) << "it is in the catalogue's base table";
+    EXPECT_EQ(core().actions().action(kNextRegion), nullptr) << "it is in the catalog's base table";
 
     QMenu* const view = window().menuBarOnAlt().menu("menuView_2");
     ASSERT_NE(view, nullptr);

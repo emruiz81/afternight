@@ -18,7 +18,7 @@ skipped, the checks from docs/dev/LOCAL_VALIDATION.md, and anything you could no
 - [ ] A new feature has a test that failed first; a bug fix has a regression test.
 - [ ] Changed C and C++ files under `src/` pass `format_changed.py origin/main`.
 - [ ] New and changed text files use CRLF (LF only where AGENTS.md says), with no mixed endings.
-- [ ] Every new source file opens with its SPDX licence and copyright lines, and `check_license_headers.py` passes.
-- [ ] Code derived from another project carries its credit, copyright line and licence in every file that holds it,
+- [ ] Every new source file opens with its SPDX license and copyright lines, and `check_license_headers.py` passes.
+- [ ] Code derived from another project carries its credit, copyright line and license in every file that holds it,
       with its provenance note and About dialog credit ("Credit for derived code" in AGENTS.md).
-- [ ] The guide or user-guide page that describes the changed behaviour is updated in this change.
+- [ ] The guide or user-guide page that describes the changed behavior is updated in this change.

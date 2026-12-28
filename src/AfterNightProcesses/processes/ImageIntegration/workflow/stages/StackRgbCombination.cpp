@@ -281,7 +281,7 @@ void addRgbCombinationError(IntegrationErrorReport& error_report, QStringList& s
         referenceDescriptor->extent().width(), referenceDescriptor->extent().height(), 3u, scope.engine().limits());
     if (!extent.has_value())
     {
-        return an::Status::failure(an::ErrorCode::InvalidArgument, "the masters' size cannot hold a colour image");
+        return an::Status::failure(an::ErrorCode::InvalidArgument, "the masters' size cannot hold a color image");
     }
     const std::optional<an::ImageDescriptor> colour = an::ImageDescriptor::create(
         an::ImageDescriptorRequest{.extent = *extent,
@@ -294,7 +294,7 @@ void addRgbCombinationError(IntegrationErrorReport& error_report, QStringList& s
                                    .pixelAspectRatio = referenceDescriptor->pixelAspectRatio()});
     if (!colour.has_value())
     {
-        return an::Status::failure(an::ErrorCode::InvalidArgument, "the colour master cannot be described");
+        return an::Status::failure(an::ErrorCode::InvalidArgument, "the color master cannot be described");
     }
     const an::Result<an::CodecMetadata> cards = rgbCards(reference.metadata().codec(), channels, referenceIndex);
     if (!cards.hasValue())
@@ -319,7 +319,7 @@ void addRgbCombinationError(IntegrationErrorReport& error_report, QStringList& s
         views[index] = plane.view();
         if (!views[index].has_value())
         {
-            return an::Status::failure(an::ErrorCode::NotInitialized, "a channel of the colour master holds nothing");
+            return an::Status::failure(an::ErrorCode::NotInitialized, "a channel of the color master holds nothing");
         }
         sources[index] = an::ChannelSource{.samples = views[index]->data(), .layout = &views[index]->layout()};
     }
@@ -327,7 +327,7 @@ void addRgbCombinationError(IntegrationErrorReport& error_report, QStringList& s
         std::optional<an::ImageWriteAccess<float>> access = rgb->write();
         if (!access.has_value())
         {
-            return an::Status::failure(an::ErrorCode::NotInitialized, "the colour master holds nothing");
+            return an::Status::failure(an::ErrorCode::NotInitialized, "the color master holds nothing");
         }
         if (an::Status composed = an::composeImageChannels(execution, an::SampleType::Float32, sources,
                                                            access->view().data(), access->view().layout());

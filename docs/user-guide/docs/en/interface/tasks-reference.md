@@ -43,7 +43,7 @@ that needs a color image is disabled in the menu while a grayscale image is acti
     image first.
 
 `Could NOT create the preview for this process: there is no image to preview`
-:   The target held no image when the preview was asked for. Wait until the image has loaded, then tick **Preview**
+:   The target held no image when the preview was asked for. Wait until the image has loaded, then check **Preview**
     again.
 
 ### While a task is open
@@ -75,7 +75,7 @@ that needs a color image is disabled in the menu while a grayscale image is acti
     "calibrating", "registering" or "stacking".
 
 "Gamma Correction applied", with the time the run took and **Undo**
-:   The message at the foot of the centre when a run of a task in the main window has finished. **Undo** undoes it on
+:   The message at the foot of the center when a run of a task in the main window has finished. **Undo** undoes it on
     the target. The task header, floating or not, says "applied 2.8 s ago" for a minute.
 
 "stars_only opened in Workspace 1" or "3 images opened in Workspace 1", with **Show**
@@ -97,7 +97,7 @@ The [Session Console](log-viewer.md) keeps these lines of a task's work.
 | `<step>: sequence '<name>'` | The same tasks' run over a sequence has finished, with the step the history records. |
 | `<step> into new image '<name>'` | The same tasks have opened a new image; `into new sequence` for a sequence. |
 | `New image snapshot '<name>' taken from real time preview of process '<process>'` | **Take snapshot** opened its image. |
-| `Process '<process>' cancelled by the user` | A run stopped by **Cancel**. |
+| `Process '<process>' canceled by the user` | A run stopped by **Cancel**. |
 | `Process '<process>' produced a result that was not published: its image changed or closed under it` | The target changed or closed while the run worked, and the result was dropped. Apply again on the image as it is now. |
 | `Preview of process '<process>' failed: <reason>` | The same failure as the message strip's "The preview failed". |
 | `'<process>': the page cannot show its target: <reason>` | A task whose canvas shows its target could not show it there. |
@@ -158,8 +158,8 @@ shown in its frame.
 | Total Variation Denoise | 800 × 800 | Preview: Total Variation Denoise |
 | Unsharp Mask | 1200 × 1200 | Preview: Unsharp Mask |
 
-NB Color Mapper opens with the area off; ticked, it is 512 × 512 and labelled "NB Color Mapper preview". Every other
-task's area is labelled "Preview area".
+NB Color Mapper opens with the area off; checked, it is 512 × 512 and labeled "NB Color Mapper preview". Every other
+task's area is labeled "Preview area".
 
 ### The histogram toolbar of each task
 
@@ -206,7 +206,7 @@ task's area is labelled "Preview area".
 - **The target's history strip** shows the task's step after the image's steps: "pending", with the tooltip "The open
   task: not in the history until Apply", and "writing" during a run.
 - **When a run ends,** the task header says how; a run that succeeded also shows a message with **Undo**, at the foot
-  of the centre, or, in a floating task, over its canvas in its own window; and a new image that a run makes opens
+  of the center, or, in a floating task, over its canvas in its own window; and a new image that a run makes opens
   beside the image it came from, or in the current workspace, without leaving the task. The end of a run is said to a
   screen reader: the process applied, failed with why, or stopped.
 - **On a task's page,** the zoom of the canvas follows **Zoom In**, **Zoom Out**, **Zoom 100%** and **Fit To Window**,
@@ -214,17 +214,17 @@ task's area is labelled "Preview area".
   target. **Close**, **Close All Others** and **Maximize View** are disabled there: an image is closed from its
   workspace. The breadcrumb names the process and the target, and the status line describes the canvas and its zoom.
 - **Process > Apply**, ++ctrl+enter++, applies the task shown, wherever the focus is, and **Window > Close Task**
-  closes it. A closed task's page leaves the centre, which shows the place you were on before it: a workspace while
+  closes it. A closed task's page leaves the center, which shows the place you were on before it: a workspace while
   one has images, or Home.
 
 ## Floating and dragging
 
 - **Float** with **Float as window** in the task header, or **Float as Window** in the task's rail menu, the
-  **Window** menu or the [command palette](command-palette.md). The page leaves the centre, which shows the place you
+  **Window** menu or the [command palette](command-palette.md). The page leaves the center, which shows the place you
   were on before, and opens in a window of its own over it. The task's item in the rail is drawn faint, and a click on
   it brings the window forward.
 - **The window's size** is the one the last floating window of that process had, kept when it was attached or closed,
-  or three quarters of the centre the first time. It is held within the screen, and is never smaller than 720 × 480.
+  or three quarters of the center the first time. It is held within the screen, and is never smaller than 720 × 480.
   **Remember window size and position** in the settings does not change this.
 - **The window** is titled with the process and its image, as "Gamma Correction - M42", and holds the whole page,
   with **Attach** in place of **Float as window**. It is a window of its own: the main window's shortcuts do not act
@@ -232,12 +232,12 @@ task's area is labelled "Preview area".
   the task, except during a run, when the window stays. A [project](../reference/glossary.md#project) does not keep it in its saved layout, and closing
   the main window closes it.
 - **Attach** with **Attach** in the window's header, the task's rail menu or the **Window** menu. The page comes back
-  to the centre as the task shown, with the focus in it.
+  to the center as the task shown, with the focus in it.
 - **Pull a task out of the rail.** Press its item and move: a ghost of it follows the pointer. Released inside the
   main window, nothing changes, and ++esc++ cancels. Past the window's edge the task floats under the pointer and
   follows it until you release the button. Under Wayland the ghost goes on, and the task floats where you release the
   button outside the window.
-- **Drag a window back.** Drag a floating task's window by its title bar over the main window's rail or centre: the
+- **Drag a window back.** Drag a floating task's window by its title bar over the main window's rail or center: the
   zone is highlighted and the rail marks where the task goes. Released there, the task attaches. Released over the top
   bar, the readout, the status line, the Session Console or outside, it stays a window.
 - **Floating or attached, it is one task:** its run, its values, its preview and its lock on the target are
@@ -261,7 +261,7 @@ you close it. See [Using Extensions](../extensions/using-extensions.md).
 - **Dragging and resting.** While you drag a slider, or a point of the curve in Curves Transformation, the previews
   run on the threads kept for previews, which leaves the rest of the computer to other work. Letting go, or holding
   the slider still for a moment, runs one more preview with every thread a preview may use: the preview the task
-  rests on. A change made without dragging, a value typed or a box ticked, runs one such preview at once.
+  rests on. A change made without dragging, a value typed or a box checked, runs one such preview at once.
 - **Tasks that drag on what the canvas shows.** Adjust Brightness/Contrast, Gamma Correction, Exposure Correction,
   Color Saturation, Adjust HSL, Adjust LCh, Curves Transformation, Gaussian Blur, Unsharp Mask, High Pass Filter and
   Range Selection work, while you drag, on the image reduced to the canvas's size, or on the part the canvas shows at
@@ -327,7 +327,7 @@ have rules of their own. A run over a sequence writes its frames again to a temp
 AfterNight keeps one record for each process. When a task closes, the record takes the task's values, which only the
 stacking tools read again, and when a floating task attaches or closes, the size of its window. The sections of the
 column that were closed are kept apart, for the next task of that process. A task's page has no size of its own: it
-fills the centre. Nothing else is kept: the target, the preview, the preview area, the mask and a run start afresh.
+fills the center. Nothing else is kept: the target, the preview, the preview area, the mask and a run start afresh.
 
 The stacking tools keep different things:
 
@@ -365,7 +365,7 @@ There is no **Channel** box
 The canvas shows no preview
 :   **Cause.** **Preview** is off, another task's preview of the image turned it off, the task has no real-time
     preview and shows its target, or the preview could not be made.
-:   **Fix.** Tick **Preview**, and read the message strip and the Session Console when the canvas still says "The
+:   **Fix.** Check **Preview**, and read the message strip and the Session Console when the canvas still says "The
     preview is off".
 
 **Apply** stays disabled
@@ -381,7 +381,7 @@ The run goes on for a moment after **Cancel**
 :   **Cause.** The run stops at its next stop point, which can lie inside the work on one frame.
 :   **Fix.** Wait. Do not end the application to stop a run.
 
-The task's page is gone from the centre
+The task's page is gone from the center
 :   **Cause.** It floats in a window of its own, perhaps minimized or behind another window, or an extension put its
     task away.
 :   **Fix.** Choose the task's item in the rail: it shows the page, or brings its window forward.
@@ -389,7 +389,7 @@ The task's page is gone from the centre
 A floating task's window does not attach where it was dropped
 :   **Cause.** It was dropped over the top bar, the readout, the status line or the Session Console, where a task
     stays a window.
-:   **Fix.** Drop it over the rail or the centre, or choose **Attach** in its header.
+:   **Fix.** Drop it over the rail or the center, or choose **Attach** in its header.
 
 A floating task's window opens at an unexpected size
 :   **Cause.** It takes the size of the last floating window of that process, held within the screen and never under
@@ -400,6 +400,6 @@ The values are not there when the task opens again
 :   **Cause.** Only the stacking tools keep their values.
 :   **Fix.** Note the values you need, or apply them before you close the task.
 
-The history has no step after a preview, a reset or a cancelled run
+The history has no step after a preview, a reset or a canceled run
 :   **Cause.** None of them changes the image.
 :   **Fix.** Nothing to fix: only a finished Apply, a snapshot or a new image adds a step.

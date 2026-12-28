@@ -841,7 +841,7 @@ TEST_F(ReportHtmlWriterTest, ARunThatMadeSomeOfItsMastersIsAColumnAndOneThatFail
             }
         }
         drawn.leadSaysWhatACrossIs =
-            block->text.contains(QStringLiteral("a cross is a run that failed or was cancelled"));
+            block->text.contains(QStringLiteral("a cross is a run that failed or was canceled"));
         return drawn;
     };
     const auto tipsOf = [&when, &figures](const QString& ended, const bool stated) {
@@ -868,7 +868,7 @@ TEST_F(ReportHtmlWriterTest, ARunThatMadeSomeOfItsMastersIsAColumnAndOneThatFail
 
     const Drawn cancelled = drawnWhen(ReportOutcome::Cancelled);
     EXPECT_EQ(cancelled.crosses, completed.crosses + 3u);
-    EXPECT_EQ(cancelled.tips, tipsOf(QStringLiteral("Cancelled"), false));
+    EXPECT_EQ(cancelled.tips, tipsOf(QStringLiteral("Canceled"), false));
 }
 
 // The runs of the folder are named by when they were archived, to the minute, in the table and under the charts

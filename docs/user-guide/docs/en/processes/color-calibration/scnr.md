@@ -1,10 +1,10 @@
 ---
 kind: process
-stage: color
 menu: Process > Color Calibration > SCNR Filter
 summary: >-
   Suppresses green in an RGB image with one of four per-pixel protection methods, to remove a green cast or green
   noise, and records the result as nonlinear.
+search: [green cast, remove green, green noise]
 data_in: either
 data_out: nonlinear
 destructive: true
@@ -40,9 +40,9 @@ image: ../../assets/images/processes/color-calibration/scnr.webp
 alt: >-
   The SCNR task's column, headed SCNR Filter. At its top the compact readout of the preview: the plate solution's
   scale, a histogram of three colored curves, the clipped fractions, and Min, Max, Mean, Median and StdDev with their
-  change from the image, the median at 0.2835. Under the header, Preview is ticked, Preview area not, beside the
+  change from the image, the median at 0.2835. Under the header, Preview is checked, Preview area not, beside the
   Processed button. Below stand Target Image at RGB, Protection Type at Average Neutral, Amount at 1.00 with its slider
-  at the right end, both dimmed, and Preserve Lightness ticked. The rest of the body is empty. Reset, Close and Apply
+  at the right end, both dimmed, and Preserve Lightness checked. The rest of the body is empty. Reset, Close and Apply
   stand in its footer.
 caption: >-
   SCNR on the stretched Carina master with its defaults, Average Neutral and Preserve Lightness, the preview on. The
@@ -74,7 +74,7 @@ caption: >-
    and blue. Choose **Maximum Neutral** to touch only green that rises above both.
 3. **Or grade it.** Choose **Maximum Mask** or **Additive Mask**, and set **Amount** below 1 to remove part of the
    green.
-4. **Keep the lightness.** Leave **Preserve Lightness** ticked so that each pixel keeps its brightness. Untick it to
+4. **Keep the lightness.** Leave **Preserve Lightness** checked so that each pixel keeps its brightness. Uncheck it to
    change green alone.
 5. **Apply.** Choose **Apply** in the column's footer, or press ++ctrl+enter++. The canvas shows the image with its
    green held down, the history lists **SCNR** with the method, and the task stays open.
@@ -121,7 +121,7 @@ controls:
     range: The lightness is CIE L*, with sRGB primaries and a D65 white. The image is read as linear RGB when it is described so, and as sRGB-encoded otherwise.
     tradeoff: It costs three color conversions a pixel. A rebuilt color outside 0 to 1 is held there, and then its lightness is not kept exactly.
     scope: The preview and Apply, on all three channels while it is on.
-    persistence: Until the task closes. **Reset** and a finished Apply tick it again. The history records it.
+    persistence: Until the task closes. **Reset** and a finished Apply check it again. The history records it.
   - name: Preview
     kind: check
     default: "On"
@@ -136,7 +136,7 @@ controls:
   - name: Reset
     kind: button
     default: ""
-    effect: Returns **Protection Type** to **Average Neutral**, **Amount** to 1.00 and ticks **Preserve Lightness**.
+    effect: Returns **Protection Type** to **Average Neutral**, **Amount** to 1.00 and checks **Preserve Lightness**.
   - name: Apply
     kind: button
     default: ""
@@ -167,7 +167,7 @@ controls:
 ## How it works
 
 1. A preview or **Apply** reads the method, **Amount**, **Preserve Lightness** and the view's mask. A change made
-   afterwards does not reach the run.
+   afterward does not reach the run.
 2. Each sample is read as a [fraction of full scale](../../reference/glossary.md#fraction-of-full-scale), in single
    precision, or double for a 64-bit floating-point or 32-bit integer image.
 3. For each pixel, green is held down by the method. With **Preserve Lightness**, the pixel is rebuilt from its
@@ -258,7 +258,7 @@ caption: >-
 ## When it goes wrong
 
 !!! warning "SCNR records the image as nonlinear"
-    Photometric Color Calibration and Spectrophotometric Color Calibration refuse the image afterwards. Calibrate the
+    Photometric Color Calibration and Spectrophotometric Color Calibration refuse the image afterward. Calibrate the
     color first, or undo the SCNR step in the image's history.
 
 "Photometric color calibration requires linear data; this image is marked nonlinear."
@@ -284,7 +284,7 @@ The background turned magenta
 
 Red and blue changed too, or Amount at 0 still changes something
 :   **Cause.** **Preserve Lightness** rebuilds the pixel from its lightness, and every channel is held between 0 and 1.
-:   **Fix.** Undo the step and untick **Preserve Lightness** to change green alone.
+:   **Fix.** Undo the step and uncheck **Preserve Lightness** to change green alone.
 
 "Error executing the process"
 :   **Cause.** The run was refused for the reason the message gives: memory, a mask of another size, or a frame that
@@ -311,12 +311,12 @@ The history does not tell what the mask was
 
 - The International Color Consortium's [How to interpret the sRGB color space](https://www.color.org/sRGB.pdf)
   describes the sRGB transfer and the D65 white that **Preserve Lightness** reads the image with.
-- The CIE's [CIE 1976 L*a*b* colour space](https://cie.co.at/publications/colorimetry-part-4-cie-1976-lab-colour-space-1)
+- The CIE's [CIE 1976 L*a*b* color space](https://cie.co.at/publications/colorimetry-part-4-cie-1976-lab-colour-space-1)
   defines the L*, a* and b* that **Preserve Lightness** rebuilds the pixel from.
 - SCNR is a derived work of the
   [SCNR of Siril](https://gitlab.com/free-astro/siril/-/blob/0f6fe646298d29651a2c11eaed2cb6a11d957006/src/filters/scnr.c),
   by Cyril Richard and Vincent Hourdin for team free-astro, Copyright (C) 2005-2011 Francois Meyer and Copyright
   (C) 2012-2023 team free-astro, under the GNU General Public License, version 3 or later, and is distributed under
-  that licence. The four methods of **Protection Type**, the **Amount** of the two mask methods and the order in
+  that license. The four methods of **Protection Type**, the **Amount** of the two mask methods and the order in
   which **Preserve Lightness** keeps the lightness are Siril's. The white level, the handling of invalid pixels and
   the preview are AfterNight's. **About > About AfterNight** credits it.

@@ -1,10 +1,10 @@
 ---
 kind: process
-stage: color
 menu: Process > Background Modelization > Background Extraction
 summary: >-
   Fits a smooth surface through background samples you place, by a grid or by clicking the preview, and subtracts it
   from the image or divides the image by it, to remove a gradient.
+search: [remove gradient, light pollution, flatten background]
 data_in: linear
 data_out: linear
 destructive: true
@@ -42,11 +42,11 @@ image: ../../assets/images/processes/background-extraction/background-extraction
 alt: >-
   The Background Extraction task's column. At its top the compact readout of the preview: the plate solution's scale,
   1.095"/px, a small histogram near the left edge, the clipped fractions, and Min, Max, Mean, Median and StdDev with
-  their change from the image, the median at 0.0275, down 0.0002. Below it the column's header, the Preview box ticked
+  their change from the image, the median at 0.0275, down 0.0002. Below it the column's header, the Preview box checked
   and the Processed button, Target Image at RGB, the Sample Generation section with the Samples per Line and Grid
   Tolerance sliders at 20 and 2.00 and the Generate Samples and Clear Samples buttons, and the Background Extraction
   section with Interpolation Method at Polynomial, Correction at Subtraction, a grayed Smoothing slider, Degree Order
-  at 1, the unticked Output Background Model and Add dither boxes, and Preview Display at Corrected image, where the
+  at 1, the unchecked Output Background Model and Add dither boxes, and Preview Display at Corrected image, where the
   column is cut. Reset, Close and Apply stand in the footer.
 caption: >-
   Background Extraction on the linear Carina master after Generate Samples, with a plane fitted through the samples
@@ -62,7 +62,7 @@ caption: >-
 - **Apply** replaces the image. Its history keeps the step before.
 - The task needs the image to itself. Close the other tasks open on it first.
 - A [mask](../../reference/glossary.md#mask) on the view keeps no pixel out of the fit. It only blends the result with
-  the original afterwards, so turn it off while you place samples and judge the model.
+  the original afterward, so turn it off while you place samples and judge the model.
 - On a sequence, one set of sample positions serves every frame, and each frame is measured and fitted on its own.
   Place them on the frame the view shows, where every frame has background.
 
@@ -83,7 +83,7 @@ caption: >-
 5. **Preview.** Choose **Preview**. When the fit is done, the canvas shows the corrected image.
 6. **Check the model.** Set **Preview Display** to **Gradient model**. The surface should be smooth, without stars or
    the outline of the nebula. Return to **Corrected image**.
-7. **Apply.** Tick **Output Background Model** to keep the surface, then choose **Apply** in the column's footer. The
+7. **Apply.** Check **Output Background Model** to keep the surface, then choose **Apply** in the column's footer. The
    image shows corrected, its history lists **Background Extraction**, and the samples are cleared.
 
 ## Controls
@@ -196,7 +196,7 @@ controls:
   - name: Add dither
     kind: check
     default: "Off"
-    effect: Adds a tiny fixed noise to every sample just before the correction, which breaks up the bands an integer image can show afterwards. It changes neither the samples' medians nor the surface.
+    effect: Adds a tiny fixed noise to every sample just before the correction, which breaks up the bands an integer image can show afterward. It changes neither the samples' medians nor the surface.
     range: The noise spans 0.0001 around zero, so no sample moves by more than 0.00005. It depends only on the pixel's position, so every run gives the same result.
     tradeoff: Leave it off unless banding shows. It changes every corrected sample a little.
     scope: The corrected image, in every channel, in the preview and Apply.
@@ -251,7 +251,7 @@ controls:
     effect: Measures the samples on the image, or on each frame of a sequence, fits, corrects and replaces the image. The samples are then cleared and the controls return to their defaults, except **Degree Order**.
     enabled: With at least one sample, whether or not the preview was computed.
     tradeoff: The run shows in the column, and **Cancel** takes the place of **Apply** in the footer, on a single image too; no progress window opens. The run works on a copy of the image, and an integer image on a floating-point copy as well.
-    scope: The whole image or sequence, every channel, with the mask blended afterwards.
+    scope: The whole image or sequence, every channel, with the mask blended afterward.
     persistence: >-
       The history records the samples, the grid, the surface and the correction, as `Samples: 380, Samples per Line:
       20, Grid Tolerance: 2, Correction: Subtraction, Interpolation: RBF, Smoothing: 0.5, Dither: false`, with `Degree
@@ -290,7 +290,7 @@ controls:
 2. At **Preview** or **Apply**, each sample's median is measured again in every channel of the image, or of each frame
    of a sequence. A pixel that holds no number takes no part.
 3. Each channel gets its own surface, fitted in double precision through its medians by equation (2) or (3), so the
-   background's color balance changes too: check it afterwards.
+   background's color balance changes too: check it afterward.
 4. The surface is evaluated at every pixel and removed by equation (5) or (6), and the result is held between 0 and 1.
    An integer image is written back to the nearest code, ties to even, and a pixel that holds no number is left as it
    was. The mask then blends the result with the original.
@@ -445,5 +445,5 @@ The preview does not change after a change of a setting
 - The sample box and its acceptance rule, and the thin-plate spline's kernel and smoothing, are derived from the
   background extraction of [Siril](https://gitlab.com/free-astro/siril/-/blob/07d942814b1fc1052765cf18fa9c524b4e8a269c/src/algos/background_extraction.c),
   Copyright (C) 2005-2011 Francois Meyer and Copyright (C) 2012-2026 team free-astro, under GPL-3.0-or-later, and are
-  distributed under that licence. The polynomial, the solvers and the correction are AfterNight's.
+  distributed under that license. The polynomial, the solvers and the correction are AfterNight's.
   **About > About AfterNight** credits it.

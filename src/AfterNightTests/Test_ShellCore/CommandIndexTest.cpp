@@ -319,12 +319,12 @@ TEST_F(CommandIndex, AnEmptyQueryListsTheFavouritesThenTheCommandsRunLast)
         entries.push_back(command(QStringLiteral("c%1").arg(number), QStringLiteral("Command %1").arg(number)));
     }
     const auto quiet = indexOf(entries);
-    EXPECT_TRUE(quiet->query(QString()).empty()) << "nothing favoured and nothing run lists nothing";
+    EXPECT_TRUE(quiet->query(QString()).empty()) << "nothing favored and nothing run lists nothing";
 
-    CommandEntry zeta = command(QStringLiteral("zeta"), QStringLiteral("Zeta Favourite"));
+    CommandEntry zeta = command(QStringLiteral("zeta"), QStringLiteral("Zeta Favorite"));
     zeta.favorite = true;
     zeta.setFavorite = [](bool) {};
-    CommandEntry alpha = command(QStringLiteral("alpha"), QStringLiteral("Alpha Favourite"));
+    CommandEntry alpha = command(QStringLiteral("alpha"), QStringLiteral("Alpha Favorite"));
     alpha.favorite = true;
     alpha.setFavorite = [](bool) {};
     entries.push_back(zeta);
@@ -337,8 +337,8 @@ TEST_F(CommandIndex, AnEmptyQueryListsTheFavouritesThenTheCommandsRunLast)
 
     const std::vector<CommandRowGroup> groups = index->query(QString());
     ASSERT_EQ(groupIdsOf(groups), (QStringList{QStringLiteral("favourites"), QStringLiteral("recent")}));
-    EXPECT_EQ(groups[0].title, QStringLiteral("Favourites"));
-    EXPECT_EQ(titlesOf(groups[0]), (QStringList{QStringLiteral("Alpha Favourite"), QStringLiteral("Zeta Favourite")}));
+    EXPECT_EQ(groups[0].title, QStringLiteral("Favorites"));
+    EXPECT_EQ(titlesOf(groups[0]), (QStringList{QStringLiteral("Alpha Favorite"), QStringLiteral("Zeta Favorite")}));
     EXPECT_TRUE(groups[0].rows.front().favorite);
     EXPECT_EQ(groups[1].title, QStringLiteral("Recent"));
     ASSERT_EQ(groups[1].rows.size(), Index::kRecentShown);

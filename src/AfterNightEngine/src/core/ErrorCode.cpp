@@ -84,9 +84,9 @@ const char* errorCodeDescription(ErrorCode code) noexcept
     case ErrorCode::Aliasing:
         return "buffers overlap where this operation requires disjoint storage";
     case ErrorCode::NotInitialized:
-        return "this has not been initialised yet";
+        return "this has not been initialized yet";
     case ErrorCode::AlreadyInitialized:
-        return "this is already initialised, and initialising it again would discard state in use";
+        return "this is already initialized, and initializing it again would discard state in use";
     case ErrorCode::InvalidState:
         return "this is not in a state that admits the call";
     case ErrorCode::Busy:
@@ -104,7 +104,7 @@ const char* errorCodeDescription(ErrorCode code) noexcept
     case ErrorCode::LimitExceeded:
         return "a configured maximum refused the request";
     case ErrorCode::Cancelled:
-        return "the operation was cancelled and stopped at a checkpoint";
+        return "the operation was canceled and stopped at a checkpoint";
     case ErrorCode::DeadlineExceeded:
         return "the operation ran out of its time budget";
     case ErrorCode::InvalidData:

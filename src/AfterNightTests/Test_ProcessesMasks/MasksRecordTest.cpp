@@ -136,7 +136,7 @@ Judgement smoothDifference(double bound, double roughness, bool relative)
         if (largest > bound || roughest > roughness)
         {
             return "the difference reaches " + std::to_string(largest) + " against " + std::to_string(bound) +
-                   ", and departs from its neighbours by " + std::to_string(roughest) + " against " +
+                   ", and departs from its neighbors by " + std::to_string(roughest) + " against " +
                    std::to_string(roughness);
         }
         return std::string();

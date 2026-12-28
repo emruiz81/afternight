@@ -1,10 +1,10 @@
 ---
 kind: process
-stage: finish
 menu: Process > Details > Local Contrast Enhancement
 summary: >-
   Raises contrast at a broad scale by enlarging each sample's difference from a wide Gaussian blur, with separate
   gains for the bright and the dark side.
+search: [lhe, bring out detail, sharpen, clarity]
 data_in: nonlinear
 data_out: nonlinear
 destructive: true
@@ -40,7 +40,7 @@ and [pixel type](../../reference/glossary.md#pixel-type), and adds one step to i
 image: ../../assets/images/processes/sharpening/local-contrast-enhancement.webp
 alt: >-
   The Local Contrast Enhancement task's column. It opens with the compact readout of the preview, then, under the
-  header, Preview ticked and Preview area unticked beside the Processed toggle, and Target Image and Channel at RGB. A
+  header, Preview checked and Preview area unchecked beside the Processed toggle, and Target Image and Channel at RGB. A
   histogram with three colored peaks near the left has the lines Clipping Low and Clipping High in its corner, over
   its toolbar. Below, Spatial Radius at 80.00, Weight at 0.50, Darkness Level and Lightness Level at 1.00 with their
   sliders, and the top of Amount, cut by the footer, where Reset, Close and Apply stand.
@@ -69,7 +69,7 @@ caption: >-
    column at the right holds its controls, and **Apply** is enabled at once.
 2. **Choose what to enhance.** Leave **Channel** at **RGB** to enhance every channel. Choose **CIE L* (Lightness)**
    to enhance the lightness alone when colored rims appear.
-3. **Choose what the preview covers.** Keep **Preview area** ticked while you try values, and untick it to see the
+3. **Choose what the preview covers.** Keep **Preview area** checked while you try values, and uncheck it to see the
    whole image: a wide blur near the area's edges sees nothing of the image around it.
 4. **Set the scale.** Set **Spatial Radius** near the size, in pixels, of the structures you want to bring out.
 5. **Set the strength.** Raise **Weight** until the structures separate, and lower it when halos or grain appear.
@@ -156,7 +156,7 @@ controls:
     kind: combo
     default: RGB
     options: [RGB, Red, Green, Blue, CIE L* (Lightness), CIE a*, CIE b*, CIE c*, CIE h*, CIE X, CIE Y (Luminance), CIE Z, HSL Hue, HSL Saturation, HSL Lightness, HSV Hue, HSV Saturation, HSV Value, YCbCr Luma, YCbCr Blue Chroma, YCbCr Red Chroma]
-    effect: Chooses what is enhanced. **RGB** gives each of the three channels its own blur and difference. **Red**, **Green** or **Blue** enhances that channel and keeps the other two. Every other choice enhances one component, which is converted back to RGB afterwards.
+    effect: Chooses what is enhanced. **RGB** gives each of the three channels its own blur and difference. **Red**, **Green** or **Blue** enhances that channel and keeps the other two. Every other choice enhances one component, which is converted back to RGB afterward.
     enabled: For an RGB image. A grayscale image shows a disabled **Grayscale**.
     tradeoff: With **RGB** the three channels are enhanced apart, which can leave colored rims around stars and edges. **CIE L* (Lightness)** keeps a* and b* as they were. A component costs two conversions of the image.
     scope: The preview and Apply, before **Amount** and the mask.
@@ -165,7 +165,7 @@ controls:
     kind: check
     default: "On"
     effect: Shows the result in the canvas, with **Amount** and the mask applied. When the task opens it shows a framed preview area of 600 by 600 pixels in the middle of the image.
-    enabled: It stands in the column's toggles row, beside **Preview area**, which is ticked when the task opens. Both are disabled while Apply runs.
+    enabled: It stands in the column's toggles row, beside **Preview area**, which is checked when the task opens. Both are disabled while Apply runs.
     tradeoff: A change is shown at once on the image reduced to the canvas's size, or on the part shown at 100 %, and on the whole image or the preview area when you let go.
     scope: The task only. A preview area is enhanced as an image of its own, so near its edges the blur sees nothing of the image around it.
     persistence: Until the task closes. **Reset** leaves it as it is.
@@ -191,7 +191,7 @@ controls:
 1. The channels **Channel** selects are read as 32-bit floating-point
    [fractions of full scale](../../reference/glossary.md#fraction-of-full-scale).
 2. Each channel is blurred with a Gaussian whose standard deviation is **Spatial Radius**, along the rows and then down
-   the columns. Its taps are the Gaussian at each pixel's centre, out to four times the radius, and scaled to add up
+   the columns. Its taps are the Gaussian at each pixel's center, out to four times the radius, and scaled to add up
    to one. Beyond the edge of the image the blur repeats the edge pixels. The difference between every sample and its
    blur is multiplied by **Weight**.
 3. The part of that difference above zero is multiplied by **Lightness Level**, the part below zero by **Darkness
@@ -225,7 +225,7 @@ back what it lost. **Weight** at 0, or both levels at 0, gives \(y = x\), and **
 
 ### Boundaries
 
-- A sample that is not a finite number is not refused. The blur spreads it into its neighbours, as far as four times
+- A sample that is not a finite number is not refused. The blur spreads it into its neighbors, as far as four times
   **Spatial Radius**.
 - Every pixel type is held between 0 and 1, also with **Weight** at 0. Integer results are rounded to the nearest
   value, a tie to the even one.
@@ -240,7 +240,7 @@ back what it lost. **Weight** at 0, or both levels at 0, gives \(y = x\), and **
 The task in the picture above works on the linear [master](../../reference/glossary.md#master) after Histogram
 Transformation with **Shadows** and **Midtones** at 0.02, which leaves the background near 0.28. The task keeps its
 defaults: **Spatial Radius** at 80, **Weight** at 0.50, both levels and **Amount** at 1.00, **Channel** at **RGB**.
-**Preview area** is unticked.
+**Preview area** is unchecked.
 
 A nebula sample of 0.60 whose blur is 0.40 gives \(D = 0.10\) by equation (1) and becomes 0.70 by equation (2). A
 dust-lane sample of 0.30 under the same blur gives \(D = -0.05\) and becomes 0.25. The step between them grows from
@@ -299,7 +299,7 @@ The background turns coarse
 
 The preview differs from the result of Apply
 :   **Cause.** A preview area is enhanced alone, so near its edges the blur misses the image around it.
-:   **Fix.** Untick **Preview area** for the last check before **Apply**.
+:   **Fix.** Uncheck **Preview area** for the last check before **Apply**.
 
 The result looks unchanged
 :   **Cause.** **Weight**, **Amount** or both levels are at 0, a mask protects the region, or **Spatial Radius** is
@@ -328,7 +328,7 @@ Dark or empty patches appear around some pixels
 - The process is derived from Local Contrast Enhancement, the `fx_LCE` filter of the
   [G'MIC community filters](https://github.com/GreycLab/gmic-community/blob/master/include/arto_huotari.gmic), by Arto
   Huotari and PhotoComiX, with unsharp-mask code by David Tschumperlé. The filter's file places it under the CeCILL
-  licence of G'MIC, which lets AfterNight distribute the derived process under the GNU GPL. AfterNight keeps the
+  license of G'MIC, which lets AfterNight distribute the derived process under the GNU GPL. AfterNight keeps the
   filter's arithmetic, with its threshold fixed at 0, and blurs with an exact Gaussian where the filter uses a
   recursive approximation of one.
 - [Peter Kovesi, "Fast Almost-Gaussian Filtering"](https://www.peterkovesi.com/papers/FastGaussianSmoothing.pdf), the

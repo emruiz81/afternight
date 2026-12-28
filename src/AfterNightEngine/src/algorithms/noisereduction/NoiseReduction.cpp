@@ -158,12 +158,12 @@ constexpr const char* kImpulseOperation = "an::rejectImageImpulseNoise";
     if (borders.border == KernelBorderMode::NotApplicable || !isKernelBorderMode(borders.border))
     {
         return noiseFailure(ErrorCode::InvalidArgument, operation,
-                            "the border must be one of the modes that supply a neighbour");
+                            "the border must be one of the modes that supply a neighbor");
     }
     if (!std::isfinite(borders.constantBorder) || !std::isfinite(borders.invalidNeighbor))
     {
         return noiseFailure(ErrorCode::InvalidArgument, operation,
-                            "the border and invalid-neighbour substitutes must be finite");
+                            "the border and invalid-neighbor substitutes must be finite");
     }
     return Status::success();
 }
@@ -1472,7 +1472,7 @@ Result<NoiseReductionResult> rejectImageImpulseNoise(const ExecutionContext& exe
     if (request.radius == 0u)
     {
         return noiseFailure(ErrorCode::InvalidArgument, kImpulseOperation,
-                            "an impulse rejection needs a neighbourhood of at least one sample either side");
+                            "an impulse rejection needs a neighborhood of at least one sample either side");
     }
     if (!std::isfinite(request.highThreshold) || request.highThreshold < 0.0 || request.highThreshold >= 1.0 ||
         !std::isfinite(request.lowThreshold) || request.lowThreshold < 0.0 || request.lowThreshold >= 1.0)
@@ -1508,7 +1508,7 @@ Result<NoiseReductionResult> rejectImageImpulseNoise(const ExecutionContext& exe
     if (!medianLayout.has_value())
     {
         return noiseFailure(ErrorCode::LimitExceeded, kImpulseOperation,
-                            "the neighbourhood median of this picture is not representable as an image");
+                            "the neighborhood median of this picture is not representable as an image");
     }
     Result<plane_detail::ScopedContextMemory> medianMemory = plane_detail::ScopedContextMemory::take(
         execution, medianLayout->totalBytes(), kDefaultBufferAlignmentBytes, kImpulseOperation);

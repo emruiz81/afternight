@@ -1,9 +1,9 @@
 ---
 kind: workflow
-stages: [register, stack, color, noise, finish]
 summary: >-
   Open a planetary video, keep its steady frames, write them as image files, register them by phase correlation, stack
   them and sharpen the result.
+search: [moon, jupiter, planet, lucky imaging]
 needs: []
 ---
 # Planetary Imaging
@@ -92,7 +92,7 @@ added. A mosaic stays a mosaic.
 Choose [**Process > Preprocess > Image Registration**](../processes/registration-alignment/image-registration.md),
 or **Image Registration** under **Single steps** in the Integration place of the
 [rail](../reference/glossary.md#rail). It opens as a [task](../reference/glossary.md#task) whose page fills the
-centre. Choose **Add Folder** and pick the `-frames` folder, then choose **Browse** and pick the empty output folder. Set
+center. Choose **Add Folder** and pick the `-frames` folder, then choose **Browse** and pick the empty output folder. Set
 **Method** to **Phase Correlation**: it measures each frame's shift from the whole picture, and needs no stars. Type
 the row number of a sharp frame in the box beside **Reference**, and choose **Register**.
 
@@ -138,7 +138,7 @@ open: tighter ones reject samples along the bright limb, where the frames differ
 When the sky has a cast, [Background Neutralization](../processes/color-calibration/background-neutralization.md)
 brings its three channels to one level. When the disc has a cast, choose
 [**Process > Color Calibration > Color Calibration**](../processes/color-calibration/color-calibration.md). Under
-**White Reference**, tick **Region of interest** and type a square inside the disc. Leave **Background Reference** on
+**White Reference**, check **Region of interest** and type a square inside the disc. Leave **Background Reference** on
 the whole image, and choose **Apply**.
 
 !!! see "You should see"
@@ -149,7 +149,7 @@ the whole image, and choose **Apply**.
 
 Choose [**Process > Multiscale > Multiscale Linear Transform**](../processes/multiscale/multiscale-linear.md). Click
 the first row of the layer table and raise its **Bias** in small steps from 0.05, then do the same for the next
-layers. Tick **Deringing** against the dark and bright rims that sharpening draws at the limb. Choose **Apply**. The
+layers. Check **Deringing** against the dark and bright rims that sharpening draws at the limb. Choose **Apply**. The
 file the stack wrote keeps the master as it was, since sharpening is easy to overdo.
 
 [Unsharp Mask](../processes/sharpening/unsharp-mask.md) and

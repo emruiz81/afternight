@@ -28,9 +28,9 @@ _DL = re.compile(r'<dl>(?P<inner>.*?)</dl>', re.DOTALL)
 _TERM_GROUP = re.compile(r'(?:<dt[\s>].*?</dt>\s*)+(?:<dd[\s>].*?</dd>\s*)*', re.DOTALL)
 _FIGURE = re.compile(r'<figure class="an-figure(?P<classes>[^"]*)">.*?</figure>\s*', re.DOTALL)
 _PIN = re.compile(r'<span class="pin"[^>]*>(?:<span[^>]*>[^<]*</span>)?(\d+)</span>')
-_CONTROL = re.compile(r'<div class="ctl" id="(?P<id>[^"]+)"><div class="lab"><b>(?P<name>.*?)</b>', re.DOTALL)
 
 # The sections the passes dress, by the words of their `<h2>`, lower-cased.
+SETTINGS = 'settings'
 STEPS = 'steps'
 TROUBLE = ('when it goes wrong', 'troubleshooting')
 BRANCHES = ('your camera', 'your data')
@@ -53,6 +53,27 @@ def lift_h1(content):
     identifier = _ID.search(match.group('attrs'))
     rest = content[:match.start()] + content[match.end():]
     return inner, text_of(inner), identifier.group(1) if identifier else '', rest
+
+
+# The lightbox plugin hands a page's content over inside a document of its own.
+_INTRO = re.compile(r'(?P<before>(?:\s|</?(?:html|head|body)>)*)<p>(?P<inner>.*?)</p>\s*', re.DOTALL)
+_SETTINGS_TABLE = re.compile(r'<div class="table-wrap" tabindex="0"><table>(?=\s*<thead>\s*<tr>\s*<th[^>]*>Setting</th>)')
+_CREDITS = re.compile(r'<p>(?=Credits: )')
+
+
+def lift_intro(content):
+    """(the inner HTML of the paragraph the content opens with, the content without it): what the page is for, which the
+    page head says under the title. Empty when the content opens with something else."""
+    match = _INTRO.match(content)
+    return (match.group('inner'), match.group('before') + content[match.end():]) if match else ('', content)
+
+
+def end_settings(content, address):
+    """A process page's settings followed by where the rest of its window is described, `address`."""
+    def dress(title, body):
+        return '%s<p class="shared">Everything else in the window works <a href="%s">as in every process</a>.</p>\n' % (
+            body, html.escape(address, quote=True)) if title == SETTINGS else None
+    return _map_sections(content, dress)
 
 
 def wrap_tables(content):
@@ -150,7 +171,8 @@ def dress_sections(content, kind):
       (`ul.branches`), the `<h3>` steps under "Steps" the step list beside its figure, the body of "The result" the
       result box (`div.result`), and the first list under "Next" the next cards (`ul.nextg`);
     - on every page, the definition lists under "When it goes wrong" or "Troubleshooting" become the troubleshooting
-      cards (`dl.tsc`)."""
+      cards (`dl.tsc`), a table of settings is `table.settings`, and the line that credits a derived page's sources is
+      `p.credits`."""
     spanning = kind in ('tutorial', 'workflow')
 
     def dress(title, body):
@@ -170,29 +192,14 @@ def dress_sections(content, kind):
             return _class_first(body, 'ul', 'nextg')
         return None
 
-    return _map_sections(content, dress)
+    content = _SETTINGS_TABLE.sub('<div class="table-wrap" tabindex="0"><table class="settings">', content)
+    return _map_sections(_CREDITS.sub('<p class="credits">', content), dress)
 
 
 def has_class(content, name):
     """Whether an element of the content has the class `name`. The class in a code sample or in the page's words is
     not one: Markdown escapes the quotes of the attribute there."""
     return re.search(r'<[A-Za-z][^<>]*\sclass="(?:[^"]*\s)?%s(?:\s[^"]*)?"' % re.escape(name), content) is not None
-
-
-def controls_of(content):
-    """(id, name) of every control row the page's `controls` blocks drew, in order."""
-    return [(match.group('id'), text_of(match.group('name'))) for match in _CONTROL.finditer(content)]
-
-
-def accent(title_html, words):
-    """The title with the first occurrence of `words` drawn in the accent color; unchanged when it has none."""
-    if not words:
-        return title_html
-    escaped = html.escape(words, quote=False)
-    index = title_html.find(escaped)
-    if index < 0:
-        return title_html
-    return '%s<em>%s</em>%s' % (title_html[:index], escaped, title_html[index + len(escaped):])
 
 
 def split_lead(content):

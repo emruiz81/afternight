@@ -896,7 +896,7 @@ TEST(AstrometryOverlayLayout, EveryObjectKeepsItsOutlineAndAStarWithoutALabelIsL
         if (laid.scene->marks[index].kind == an::ui::AnnotationMarkKind::Star)
         {
             ++starsDrawn;
-            EXPECT_TRUE(laid.layout->labelled[index]) << "a star drawn is a star labelled";
+            EXPECT_TRUE(laid.layout->labelled[index]) << "a star drawn is a star labeled";
         }
         else
         {
@@ -905,7 +905,7 @@ TEST(AstrometryOverlayLayout, EveryObjectKeepsItsOutlineAndAStarWithoutALabelIsL
     }
     EXPECT_EQ(galaxies, 16u);
     EXPECT_GT(starsDrawn, 0u);
-    EXPECT_LT(starsDrawn, 120u) << "a crowd of stars cannot all be labelled";
+    EXPECT_LT(starsDrawn, 120u) << "a crowd of stars cannot all be labeled";
 }
 
 // An object smaller than the smallest size is left out, as an annotated picture leaves it out; a Messier, Caldwell or
@@ -1037,7 +1037,7 @@ TEST_F(AstrometryOverlaysTest, OneOverlayDrawsBothCataloguesAndNoLabelCoversAnot
     EXPECT_TRUE(std::any_of(labels.begin(), labels.end(),
                             [](const QString& label) { return label.startsWith(QStringLiteral("Star")); }));
     EXPECT_FALSE(anyOverlap(annotations->projectedLabelBoxes()));
-    EXPECT_EQ(annotations->catalogQueriesAsked(), 2u) << "one query of each catalogue";
+    EXPECT_EQ(annotations->catalogQueriesAsked(), 2u) << "one query of each catalog";
 
     // The stars alone, as the view's toggles ask through the companion seam.
     an::ui::setAstrometryOverlayLayers(*overlay, false, true);

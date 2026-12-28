@@ -18,7 +18,7 @@ alt: >-
   The main window showing HDR Multiscale, an extension's process, as a task. In the rail at the left edge, the task's
   item under Home, the workspace and the Integration place: a small picture of the image with the process's mark. The
   task header reads HDR Multiscale on RGB, preview up to date, with Float as window and Close at its right. Most of
-  the window is the canvas, labelled PREVIEW, with the dark preview of the Carina Nebula. At the right, the column:
+  the window is the canvas, labeled PREVIEW, with the dark preview of the Carina Nebula. At the right, the column:
   the compact readout, the extension's name, HDR Multiscale, over the process's, HDR Multiscale, and the small tag
   extension, Target Image, a note on the process, the Parameters card the extension describes, and Reset, Close and
   Apply at the foot.
@@ -58,8 +58,8 @@ An extension's process carries the tag **extension** wherever it is listed:
   **Homepage**, **Repository** and **Support**.
 - In the [command palette](../reference/glossary.md#command-palette), under the extension's name.
 
-Once started, it is among **Process > Recent Processes**, and the palette's star makes it a favourite. A process that
-cannot run now is greyed in the menus and dimmed in the palette, with the reason.
+Once started, it is among **Process > Recent Processes**, and the palette's star makes it a favorite. A process that
+cannot run now is grayed in the menus and dimmed in the palette, with the reason.
 
 ### Work in a hosted task
 
@@ -84,10 +84,10 @@ window is listed the same way, with its progress.
 
 ### Use the processes an extension added
 
-An extension that keeps a catalogue of its own, such as scripts or models you enable in it, can add processes while it
+An extension that keeps a catalog of its own, such as scripts or models you enable in it, can add processes while it
 runs. Each is listed in the extension's menu under **Extensions**, after its own entries, in a submenu for its group
 when it names one. It is in the **Process** menu when it names a category, and in the palette under the extension's
-name and its group. AfterNight keeps the list for the next start, and each can join the recent and favourite
+name and its group. AfterNight keeps the list for the next start, and each can join the recent and favorite
 processes. **Processes It Added**, in the package's details on the **Browse** tab, counts them.
 
 ### Know what an extension does to the image's view
@@ -97,7 +97,7 @@ An extension's session is bound to the task's target. Beyond reading it and hand
 - **Draw shapes** over the view, lines and outlines with labels. They follow the zoom and the scroll and take no
   click.
 - **Turn on the selection area** of the view, or let your next drag draw it. It reads the area when you let go.
-- **Set how the view is shown**: its zoom, a point to centre, fit to window, **Linear** or **Autostretch**.
+- **Set how the view is shown**: its zoom, a point to center, fit to window, **Linear** or **Autostretch**.
 - **Ask for Undo or Redo**, as the history strip's buttons do.
 
 In a hosted task, the shapes and the display are the canvas's. An extension may not act on another view or clear a
@@ -108,7 +108,7 @@ its session ends.
 
 A Full host's window is drawn as AfterNight's own windows are, in the theme, accent, surface tint, density and Night in
 force, and follows each change you make in [Appearance](../interface/appearance.md) at once. An extension that draws
-its window with another toolkit can read the same colours and sizes, and uses them as its author chose.
+its window with another toolkit can read the same colors and sizes, and uses them as its author chose.
 
 ### Reach the Extensions window and the settings
 
@@ -167,19 +167,19 @@ controls:
     default: ""
     effect: Asks the extension's host to bring its window in front. A click on the item does the same.
     enabled: >-
-      Once the host is ready, when it offers to raise its window. Greyed for an extension that shows no window, and
+      Once the host is ready, when it offers to raise its window. Grayed for an extension that shows no window, and
       once its host failed.
   - name: Close
     kind: action
     default: ""
     effect: >-
       Ends the extension's session: its host is told to close, and the item goes. A failed item is taken away.
-    enabled: Greyed while a run in the window goes on. Closing the window itself ends the session too.
+    enabled: Grayed while a run in the window goes on. Closing the window itself ends the session too.
 ```
 
 ## When it goes wrong
 
-A process of an extension is greyed in the menus, or dimmed in the palette
+A process of an extension is grayed in the menus, or dimmed in the palette
 :   **Cause.** It is still loading, its package cannot run, or it does not fit the active image.
 :   **Fix.** Read its tooltip or the reason beside it, and the package's card in
     [Using Extensions](using-extensions.md).
@@ -212,4 +212,4 @@ An extension cannot turn on the selection area
   its view, and the processes it adds.
 - [The Rail and Its Places](../interface/rail-and-places.md), for a task's item and its menu.
 - [Top Bar and Menus](../interface/top-bar-and-menus.md), for the **Extensions** and **Process** menus.
-- [Command Palette](../interface/command-palette.md), for the tag and the favourites.
+- [Command Palette](../interface/command-palette.md), for the tag and the favorites.

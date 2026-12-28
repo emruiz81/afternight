@@ -331,7 +331,7 @@ void opened(const std::shared_ptr<OpenRun>& run, const QString& path, OpenedFile
     {
         if (read.failure.code() == an::ErrorCode::Cancelled || run->stop.stop_requested())
         {
-            LOG_INFO("Loading file '{}' cancelled by the user", path.toStdString());
+            LOG_INFO("Loading file '{}' canceled by the user", path.toStdString());
             run->outcome.cancelled = true;
             finishOpen(run);
             return;
@@ -624,7 +624,7 @@ void FileWorkflowRunner::saveFile(const Dependencies& dependencies, ImageViewCon
                 outcome.failed = true;
                 if (result.failure.code() == an::ErrorCode::Cancelled)
                 {
-                    LOG_INFO("Saving file '{}' cancelled by the user", result.failedPath.toStdString());
+                    LOG_INFO("Saving file '{}' canceled by the user", result.failedPath.toStdString());
                 }
                 else
                 {

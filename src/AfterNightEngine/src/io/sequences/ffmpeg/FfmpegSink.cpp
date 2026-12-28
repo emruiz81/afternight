@@ -182,7 +182,7 @@ public:
         if (!m_plan.grey && layout.rowStrideBytes() > static_cast<std::uint64_t>((std::numeric_limits<int>::max)()) /
                                                           layout.extent().height())
             return ffmpeg_detail::videoFailure(ErrorCode::Unsupported, SequenceFailure::UnsupportedEncoding,
-                                               "the colour converter requires each plane's rows to span no more bytes "
+                                               "the color converter requires each plane's rows to span no more bytes "
                                                "than an int counts",
                                                "rowStrideBytes", m_pendingPath);
         const ffmpeg_detail::BoundOutput bound(*m_output, execution);

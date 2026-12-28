@@ -3,6 +3,7 @@ kind: reference
 summary: >-
   Where to turn when something goes wrong in AfterNight: each symptom with its cause and fix, or the page and section
   that answer it, and what to collect when you report a problem.
+search: [crash, does not start, error, problem, report a bug, black image]
 ---
 # Troubleshooting And Diagnostics
 
@@ -58,7 +59,7 @@ A message titled after a command, "Could not" and what it did, then a reason
 
 A run you stopped
 :   A stop you asked for shows no message and publishes nothing. The Session Console records it, as
-    `Process '<process>' cancelled by the user` for a task and `Stopped:` and the command for a command that runs at
+    `Process '<process>' canceled by the user` for a task and `Stopped:` and the command for a command that runs at
     once.
 
 No message at all
@@ -164,7 +165,7 @@ A box titled "Settings" says "The settings database ... was set aside as ..., an
 The settings are still there after you reinstalled AfterNight
 :   **Cause.** They live in the data folder, not in the installation.
 :   **Fix.** Use **Reset All to Defaults** in Settings, as
-    [Return to the defaults](../interface/settings-dialog.md#return-to-the-defaults) describes.
+    [Return to the defaults](../interface/settings-dialog.md) describes.
 
 You want to know whether a problem comes from your profile
 :   **Cause.** A setting, a stored layout or a session can make AfterNight behave differently from a new installation.
@@ -175,7 +176,7 @@ You want to know whether a problem comes from your profile
 "The temporary files directory is not writable: …" or "The temporary files directory does not exist and could not be created: …"
 :   **Cause.** The folder under **Temporary Files** in **Settings > General** cannot be created or written to.
 :   **Fix.** Choose a folder on a local disk you can write to, with room for large files, and choose **OK**. See
-    [Settings](../interface/settings-dialog.md#when-it-goes-wrong).
+    [Settings](../interface/settings-dialog.md).
 
 The temporary folder holds many folders named `AN_SESSION_` and fills the disk
 :   **Cause.** **Clear temporary files on exit** is off, so each session leaves its folder.
@@ -192,7 +193,7 @@ each start, the threads and the memory budget in force, and **Settings > Process
 "the request does not fit the memory budget this engine is configured with"
 :   **Cause.** **Memory Limit:** in **Settings > Processing** is set, and the work needs more than the limit has left.
 :   **Fix.** Close views you no longer need, and work on a smaller image or a smaller group of frames. Or raise the
-    limit, or tick **Auto**, and restart AfterNight: a new limit applies from the next start. A limit above the free
+    limit, or check **Auto**, and restart AfterNight: a new limit applies from the next start. A limit above the free
     memory lets the system page again.
 
 The computer slows down and its disk works without pause during a run
@@ -209,7 +210,7 @@ The computer slows down and its disk works without pause during a run
 
 A new **Max Threads:** or **Memory Limit:** makes no difference
 :   **Cause.** Both are read when AfterNight starts.
-:   **Fix.** Restart AfterNight. See [Settings](../interface/settings-dialog.md#when-it-goes-wrong).
+:   **Fix.** Restart AfterNight. See [Settings](../interface/settings-dialog.md).
 
 A run, a save, an edit or a download fails on a full disk
 :   **Cause.** The work needs room beyond its result. Each step of an image's [history](glossary.md#history) is written
@@ -240,11 +241,11 @@ A file listed in the Open File dialog does not open, with "File open error"
 :   **Fix.** Convert the file, in the program that made it, to 8, 16 or 32-bit integers or to 32 or 64-bit floating
     point. The conversion can change its precision.
 
-"the product writes FITS, XISF, TIFF, PNG and JPEG files only", "a colour filter array mosaic cannot be written as PNG or JPEG" or "no sequence container the product writes is named by"
+"the product writes FITS, XISF, TIFF, PNG and JPEG files only", "a color filter array mosaic cannot be written as PNG or JPEG" or "no sequence container the product writes is named by"
 :   **Cause.** The extension of the name you typed chooses a format AfterNight does not write for that image or
     sequence. Nothing is written.
 :   **Fix.** See [Saving and Exporting](../interface/saving-and-exporting.md#when-it-goes-wrong). Renaming a file
-    afterwards does not convert it.
+    afterward does not convert it.
 
 The saved file has fewer bits, lacks the [stretch](glossary.md#stretch) or an overlay, or no camera raw format is offered
 :   **Cause.** A save writes the image rather than its display, into a format that holds only some pixel types, and
@@ -274,7 +275,7 @@ An AfterNight sequence opens here and not after it moved
 
 ## Views, menus and shortcuts
 
-The image commands, or a process, are greyed
+The image commands, or a process, are grayed
 :   **Cause.** No view is active, the image is not of the kind the command needs, or a [task](glossary.md#task) open
     on the image holds it.
 :   **Fix.** See [The Main Window](../interface/overview.md#when-it-goes-wrong) and
@@ -304,7 +305,7 @@ A [linear image](glossary.md#linear-image) looks almost black, or **Show Astrome
 
 ## Tasks
 
-A process says why it cannot open, or is greyed in the menu
+A process says why it cannot open, or is grayed in the menu
 :   **Cause.** No image is active, the image has the wrong channels, or another task already holds the image.
 :   **Fix.** See [When a task opens](../interface/tasks-reference.md#when-a-task-opens) and the
     [troubleshooting of Tasks Reference](../interface/tasks-reference.md#troubleshooting).
@@ -355,7 +356,7 @@ The image is still protected after the mask was hidden
 :   **Fix.** See [Masks](../interface/masks.md#when-it-goes-wrong).
 
 Undo brought back the pixels but not the display, or a preview left no step
-:   **Cause.** A step keeps the image, not the view's display, zoom or mask. A preview, a reset and a cancelled run add
+:   **Cause.** A step keeps the image, not the view's display, zoom or mask. A preview, a reset and a canceled run add
     no step.
 :   **Fix.** See [Image History](../interface/image-history.md#when-it-goes-wrong) and
     [What a run leaves](../interface/tasks-reference.md#what-a-run-leaves).
@@ -367,7 +368,7 @@ A new sequence is refused, or a frame stops the player
 :   **Fix.** See [Sequences](../interface/sequences.md#when-it-goes-wrong).
 
 A command on a sequence ends with no new sequence and no message
-:   **Cause.** The run was cancelled.
+:   **Cause.** The run was canceled.
 :   **Fix.** See [Non-Interactive Processes](../processes/utility/non-interactive-processes.md#when-it-goes-wrong).
 
 ## Image Integration
@@ -375,7 +376,7 @@ A command on a sequence ends with no new sequence and no message
 **Run Integration** stays disabled in Image Integration Lite
 :   **Cause.** The import is still running, or the banner is red.
 :   **Fix.** See [Read the banner](../getting-started/quick-start.md#read-the-banner) and
-    [Image Integration Lite](../processes/stacking-integration/image-integration-lite.md#when-it-goes-wrong).
+    [Image Integration Lite](../processes/stacking-integration/image-integration-lite.md).
 
 An import adds no frames
 :   **Cause.** None of the files is a still image AfterNight reads.
@@ -392,7 +393,7 @@ Lights stay unregistered, or their stars do not match
     [Image Registration](../processes/registration-alignment/image-registration.md#when-it-goes-wrong). Looser match
     settings can pair the wrong stars: look at the aligned frames.
 
-A run failed or was cancelled
+A run failed or was canceled
 :   **Cause.** A stage stopped for the reason its log gives. Groups finished before it are kept.
 :   **Fix.** Keep the output folder as it is, and read the log in the run's view of its task. A run that kept a
     finished group also leaves `workflow_report.html` and `workflow_log.txt` in its `history` folder, and the report
@@ -436,7 +437,7 @@ A plate solve fails, or **Solve** stays disabled
 
 A [Gaia](glossary.md#gaia) or [SPCC](glossary.md#spcc) catalog is missing, partial or in an old layout
 :   **Cause.** The pack is not where **Catalog root:** points, a chunk is missing, or a download stopped.
-:   **Fix.** See [Settings](../interface/settings-dialog.md#when-it-goes-wrong) and the
+:   **Fix.** See [Settings](../interface/settings-dialog.md) and the
     [messages of Catalogs & Data](../interface/settings-dialog-reference.md#catalogs-data).
 
 "Catalog download failed:" and a reason
@@ -445,10 +446,10 @@ A [Gaia](glossary.md#gaia) or [SPCC](glossary.md#spcc) catalog is missing, parti
 
 StarNet2 or DeepSNR stays unavailable
 :   **Cause.** The program is missing, too old, or did not answer with its version in time.
-:   **Fix.** See [Set up StarNet2 and DeepSNR](../interface/settings-dialog.md#set-up-starnet2-and-deepsnr) and the
+:   **Fix.** See [Set up StarNet2 and DeepSNR](../interface/settings-dialog.md#external-tools) and the
     [messages of External Tools](../interface/settings-dialog-reference.md#external-tools).
 
-StarNet or DeepSNR refuses the image, with "not a colour filter array mosaic", "supports grayscale and RGB images only." or "requires input images at least"
+StarNet or DeepSNR refuses the image, with "not a color filter array mosaic", "supports grayscale and RGB images only." or "requires input images at least"
 :   **Cause.** The image is a mosaic not yet debayered, has neither one channel nor three, or is smaller than the tool
     takes. Nothing is handed to the tool.
 :   **Fix.** See [Starnet++](../processes/star-operations/starnet.md#when-it-goes-wrong) and

@@ -542,7 +542,7 @@ angle, its wings and how well a model fits it. [FWHM](#fwhm) and a [Moffat profi
 ### Rail
 
 The column of icons down the left of the main window. At its top are the places: Home, each
-[workspace](#workspace) and Integration, each of which a click shows in the centre. Under them, each open
+[workspace](#workspace) and Integration, each of which a click shows in the center. Under them, each open
 [task](#task) has an item, and at its foot are Session Console and Settings. See
 [The Rail and Its Places](../interface/rail-and-places.md).
 
@@ -702,7 +702,7 @@ symmetrically. It is named SP.
 
 ### Task
 
-A process opened as a page of the main window's centre, with an item of its own in the [rail](#rail) while it is
+A process opened as a page of the main window's center, with an item of its own in the [rail](#rail) while it is
 open. Its page has a header, a canvas at the left that shows the [preview](#real-time-preview) or the target, and a
 column at the right with the process's controls and **Reset**, **Close** and **Apply**. A task can float in a window
 of its own and be attached again. See [Tasks](../interface/tasks.md).

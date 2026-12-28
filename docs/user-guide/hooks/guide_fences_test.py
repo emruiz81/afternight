@@ -262,7 +262,8 @@ class FigureTests(unittest.TestCase):
         self.write_png('column.png', 780, 1135, 144)
         html = fences.render_figure(self.parse('image: ../assets/column.png\nalt: A column.\ncaption: C.\n'))
         self.assertIn('width="520" height="757"', html)
-        self.assertTrue(html.startswith('<figure class="an-figure"><div'))
+        # A task's column is narrow enough to stand beside the steps.
+        self.assertTrue(html.startswith('<figure class="an-figure an-narrow"><div'))
 
     def test_a_picture_wider_than_a_figure_is_a_wide_one(self):
         self.write_png('main.png', 1600, 1116, 121.39)
@@ -295,9 +296,11 @@ class FigureTests(unittest.TestCase):
         self.assertRefused('image: https://example.org/a.png\nalt: A.\ncaption: C.\n', 'not a path relative')
         self.assertRefused('image: ../assets/notes.png\nalt: A.\ncaption: C.\n', 'is not a PNG, WebP or JPEG file')
 
-    def test_alt_and_caption_are_required(self):
+    def test_alt_is_required_and_a_caption_is_not(self):
         self.assertRefused('image: ../assets/window.png\ncaption: C.\n', '`alt` is missing')
-        self.assertRefused('image: ../assets/window.png\nalt: A.\n', '`caption` is missing')
+        self.assertRefused('image: ../assets/window.png\nalt: A.\ncaption: ""\n', '`caption` is empty')
+        html = fences.render_figure(self.parse('image: ../assets/window.png\nalt: A.\n'))
+        self.assertNotIn('figcaption', html)
 
     def test_pins_are_numbered_from_one_and_placed_in_percent(self):
         figure = 'image: ../assets/window.png\nalt: A.\ncaption: C.\npins:\n'

@@ -1006,7 +1006,7 @@ Result<CometApertureCircle> cometApertureCircleOf(const CometApertureProjection&
     }
     if (!finitePoint(projection.outputCenter))
     {
-        return compositeFailure(ErrorCode::InvalidArgument, "the projected centre must be finite", kCircleOperation,
+        return compositeFailure(ErrorCode::InvalidArgument, "the projected center must be finite", kCircleOperation,
                                 "projection");
     }
     double sum = 0.0;
@@ -1030,7 +1030,7 @@ Result<CometApertureSplitPlan> planCometApertureSplit(const CometApertureSplitRe
 {
     if (!finitePoint(request.aperture.center))
     {
-        return compositeFailure(ErrorCode::InvalidArgument, "the aperture's centre must be finite", kSplitPlanOperation,
+        return compositeFailure(ErrorCode::InvalidArgument, "the aperture's center must be finite", kSplitPlanOperation,
                                 "request.aperture");
     }
     if (!std::isfinite(request.aperture.radius) || request.aperture.radius <= 0.0)
@@ -1215,7 +1215,7 @@ Result<CometMaskResult> renderCometMask(const ExecutionContext& execution,
         if (!usableCircle(aperture))
         {
             return compositeFailure(ErrorCode::InvalidArgument,
-                                    "every aperture has a finite centre and a finite, positive radius", kMaskOperation,
+                                    "every aperture has a finite center and a finite, positive radius", kMaskOperation,
                                     "apertures");
         }
     }

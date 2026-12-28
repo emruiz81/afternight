@@ -191,7 +191,7 @@ TEST(ProcessLaunchGuardsTest, ExclusiveAccessIsHeldOnBothSides)
 // still-image process a sequence, with a warning.
 TEST(ProcessLaunchGuardsTest, TheChannelsAndTheStillImageTheDescriptorAsksForAreGuarded)
 {
-    ProcessDescriptor colour = descriptorOf("Colour Only");
+    ProcessDescriptor colour = descriptorOf("Color Only");
     colour.source_channel_filter = {3};
     Reported grey;
     EXPECT_FALSE(an::ui::launchSingleImageProcess(colour, stateOf(imageInput(1)), grey.notifications(), nullptr));

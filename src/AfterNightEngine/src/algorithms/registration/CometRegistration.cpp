@@ -369,7 +369,7 @@ Result<CometApertureProjection> projectCometAperture(const ExecutionContext& exe
     }
     if (!pointInFrame(request.sourceCenter, request.sourceWidth, request.sourceHeight))
     {
-        return comet_internal::failure(ErrorCode::OutOfRange, "the aperture centre lies inside its source frame",
+        return comet_internal::failure(ErrorCode::OutOfRange, "the aperture center lies inside its source frame",
                                        kApertureOperation);
     }
 

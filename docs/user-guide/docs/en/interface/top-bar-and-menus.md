@@ -11,7 +11,7 @@ that opens the [command palette](command-palette.md), and at its right the butto
 is hidden: it shows over the top bar while you use it, and **All menus** holds the same menus at any time.
 
 A command of the menus acts on the [active image](../reference/glossary.md#active-image), the one the status line's
-box names. A command that does not fit that image is greyed, or says why when you choose it.
+box names. A command that does not fit that image is grayed, or says why when you choose it.
 
 ```figure
 image: ../assets/images/interface/top-bar-and-menus.webp
@@ -20,7 +20,7 @@ alt: >-
   Process, Extensions, Window, Help and About. Under it, the top bar: the AfterNight mark, a folder, a wide field
   reading Search or run a command with the keys Ctrl K, and at the right a lock and three layout icons, a moon, a
   question mark, an i and three dots. The View menu is open over the image: Session Console, then Home, Integration,
-  Command Palette with Ctrl+K, Readout ticked, Night with Ctrl+Shift+N, Density, Next Region and Previous Region.
+  Command Palette with Ctrl+K, Readout checked, Night with Ctrl+Shift+N, Density, Next Region and Previous Region.
   Density is highlighted, and its submenu beside it offers Compact, chosen, and Comfortable. The readout fills the
   right of the window.
 caption: >-
@@ -42,7 +42,7 @@ pins:
 1. **The menu bar.** **File**, **Edit**, **View**, **Image**, **Process**, **Extensions**, **Window**, **Help** and
    **About**, shown while you press ++alt++.
 2. **The project switcher and where you are.** **No project** until a project is open, then its name. Beside it, the
-   path of what the centre shows: **Home**, **Integration**, a [workspace](../reference/glossary.md#workspace) and its active image, or a [task](../reference/glossary.md#task) and its target.
+   path of what the center shows: **Home**, **Integration**, a [workspace](../reference/glossary.md#workspace) and its active image, or a [task](../reference/glossary.md#task) and its target.
    Click a part to go there.
 3. **The command palette's field.** **Search or run a command**, which ++ctrl+k++ opens too.
 4. **The layout icons.** They lock the layout of a workspace and group, split or fit its images, and show only while a
@@ -80,18 +80,18 @@ The commands of **Image** that act at once are on
 are those of the [readout](../reference/glossary.md#readout)'s cards. The [Process Catalog](../processes/index.md) lists every process by the stage it
 belongs to.
 
-### Know why a command is greyed
+### Know why a command is grayed
 
-- Without an image, most of **Image** and **Process** is greyed. **Color Spaces**, **Preprocess** and **Image List
+- Without an image, most of **Image** and **Process** is grayed. **Color Spaces**, **Preprocess** and **Image List
   Analyzer** stay available, as do the commands of **File**, **Edit**, **View**, **Extensions**, **Help** and **About**
   that need no image.
-- A grayscale image greys what needs color, such as **Extract Channel** and the color calibrations, and offers
+- A grayscale image grays what needs color, such as **Extract Channel** and the color calibrations, and offers
   **Convert to RGB** instead.
 - **Image > Sequence** needs a sequence, **EXIF Viewer** and **FITS Header** a file that stated their record, and
   **Plate Solve** a still image.
-- A built-in process is greyed for no other reason. When it cannot open on the image, it says why in a message box, as
+- A built-in process is grayed for no other reason. When it cannot open on the image, it says why in a message box, as
   [Tasks](tasks.md) describes.
-- A process an extension adds is greyed while it loads, while it cannot run, or when it does not fit the image. Its
+- A process an extension adds is grayed while it loads, while it cannot run, or when it does not fit the image. Its
   tooltip says why.
 
 ### Act on the image you point at
@@ -104,16 +104,16 @@ the menu bar's own, in the same state. **Current Window** groups, splits or fits
 ### Keep processes at hand
 
 1. Choose **Process > Favorite Processes > Manage Favorites...**.
-2. Type part of a name in **Search processes...**, tick the processes you want and choose **OK**.
+2. Type part of a name in **Search processes...**, check the processes you want and choose **OK**.
 3. Open **Process > Favorite Processes**. Your processes are listed by name, above **Manage Favorites...**.
 
-**Recent Processes** fills itself, the last one first. The [command palette](../reference/glossary.md#command-palette) lists your favourites first, and its star
+**Recent Processes** fills itself, the last one first. The [command palette](../reference/glossary.md#command-palette) lists your favorites first, and its star
 makes a process one.
 
 ### Change how the window looks
 
 Choose **Night**, press ++ctrl+shift+n++ or choose **View > Night**. Choose **View > Density > Compact** or
-**Comfortable** for smaller or larger bars and controls; the choice is kept. Presets, colours and tint strength are on
+**Comfortable** for smaller or larger bars and controls; the choice is kept. Presets, colors and tint strength are on
 the Interface page of Settings.
 
 ### Get help and information
@@ -132,13 +132,13 @@ controls:
   - name: No project
     kind: button
     default: ""
-    effect: The project switcher. Opens its menu - the open project, ticked, then the projects used last, then **New project...**, **Open project...** and **Close project**.
+    effect: The project switcher. Opens its menu - the open project, checked, then the projects used last, then **New project...**, **Open project...** and **Close project**.
     range: It reads the open project's name, cut in its middle when long, and **No project** while none is open.
     note: "**File > Switch Project...** opens the same menu. Projects describes what each entry does."
   - name: Where you are
     kind: readout
     default: Home
-    effect: The path of what the centre shows - **Home**, **Integration**, a workspace and its active image, or a task's process and its target. A click on a part goes there - a task's target to that image in its workspace, made the active image.
+    effect: The path of what the center shows - **Home**, **Integration**, a workspace and its active image, or a task's process and its target. A click on a part goes there - a task's target to that image in its workspace, made the active image.
     range: A long name is cut in its middle, and the whole path is then its tooltip.
   - name: Night
     kind: toolbutton
@@ -181,7 +181,7 @@ controls:
     kind: action
     default: ""
     effect: Lists the recent files by their full path, the last one first, then **Clear recent files list**, which asks before it empties the list.
-    enabled: Greyed while the list is empty.
+    enabled: Grayed while the list is empty.
     tradeoff: A picture of this menu shows your folders.
     persistence: The same list as Home's recent files, up to the **Recent Files Limit** of the General page of Settings.
     note: A file that can no longer be opened leaves the list after its "File open error".
@@ -200,7 +200,7 @@ controls:
     kind: action
     default: ""
     effect: Close the active view, every view, or every view but the active one.
-    enabled: With an image. ++ctrl+w++ closes the active view. On a task's page **Close** and **Close All Others** are greyed.
+    enabled: With an image. ++ctrl+w++ closes the active view. On a task's page **Close** and **Close All Others** are grayed.
     tradeoff: A view with unsaved changes asks "The image '...' has unsaved changes, are you sure you want to close it?". One with tasks open on it asks too, in a message titled "Close image with process attached" that names them, and the tasks close with it. **Close All** and **Close All Others** go on to the next view after a No.
   - name: New Project..., Open Project..., Switch Project..., Close Project and Project Settings...
     kind: action
@@ -256,13 +256,13 @@ controls:
   - name: Next Region and Previous Region
     kind: action
     default: ""
-    effect: Move the keyboard focus to the rail, the centre or the column, in that order or back.
+    effect: Move the keyboard focus to the rail, the center or the column, in that order or back.
     enabled: Always. ++f6++ and ++shift+f6++ do the same.
   - name: Window
     kind: action
     default: ""
     effect: "**Lock Layout**, **Unlock Layout**, **Group All Images**, **Split All Images** and **Fit Images To Window** for the workspace shown; **New Workspace**, **Rename Workspace...**, **Move Workspace to New Window** and **Close Workspace**; then **Float as Window**, **Attach** and **Close Task** for the task shown."
-    enabled: Always. Each command is greyed on its own when it cannot act - **Group All Images**, **Split All Images** and **Fit Images To Window** without an image, **Close Workspace** for the only workspace, the task's commands without a task - and each is also in the command palette, and in the layout icons or the rail's menus.
+    enabled: Always. Each command is grayed on its own when it cannot act - **Group All Images**, **Split All Images** and **Fit Images To Window** without an image, **Close Workspace** for the only workspace, the task's commands without a task - and each is also in the command palette, and in the layout icons or the rail's menus.
     note: Workspaces and Tasks describe them.
   - name: User Guide
     kind: action
@@ -279,7 +279,7 @@ controls:
     kind: action
     default: ""
     effect: Opens a window with the word Version and the version's number, or `dev` for a build that states none, and three tabs.
-    range: "**About** describes the project. **Libraries** lists Qt, KDDockWidgets and SQLite, then the engine with its version and the libraries it reports - Exiv2, FFmpeg, FFTW, GNU Scientific Library, Highway, libjpeg-turbo, libpng, LibRaw, LibTIFF, JSON for Modern C++, oneTBB, OpenFITS and OpenXISF among them - each with the version it was built against, and the one loaded when they differ, then Crashpad. It notes that the extension host runs Python. **License** gives the licences and the notes on derived work."
+    range: "**About** describes the project. **Libraries** lists Qt, KDDockWidgets and SQLite, then the engine with its version and the libraries it reports - Exiv2, FFmpeg, FFTW, GNU Scientific Library, Highway, libjpeg-turbo, libpng, LibRaw, LibTIFF, JSON for Modern C++, oneTBB, OpenFITS and OpenXISF among them - each with the version it was built against, and the one loaded when they differ, then Crashpad. It notes that the extension host runs Python. **License** gives the licenses and the notes on derived work."
     note: The top bar's **Information** opens the same window. Nothing in it uses the network.
   - name: System Information
     kind: action
@@ -291,7 +291,7 @@ controls:
     default: ""
     effect: "The menus show ++ctrl+o++, ++ctrl+shift+s++, ++ctrl+w++, ++ctrl+z++, ++ctrl+y++, ++ctrl+comma++, ++ctrl+k++, ++ctrl+shift+n++, ++f6++, ++shift+f6++, ++ctrl+enter++, ++f1++ and, under **Image > View**, ++ctrl+plus++, ++ctrl+minus++ and ++ctrl+0++. A view with the keyboard focus adds its own: ++f11++, ++ctrl+shift+f++, ++ctrl+h++, ++ctrl+shift+t++, ++ctrl+shift+x++, ++ctrl+shift+h++, ++ctrl+shift+m++, ++ctrl+shift+z++, ++ctrl+shift+p++, ++ctrl+p++ and ++ctrl+shift+l++, which Image Viewer describes."
     range: The shortcuts are fixed. A desktop or another program can take one of them first.
-    note: A view's own shortcut can work while its menu entry is greyed, as ++ctrl+shift+x++ opens an empty EXIF window.
+    note: A view's own shortcut can work while its menu entry is grayed, as ++ctrl+shift+x++ opens an empty EXIF window.
 ```
 
 ### The Image menu
@@ -309,7 +309,7 @@ controls:
     kind: action
     default: ""
     effect: "**Convert to 8 bit**, **Convert to signed 16 bit**, **Convert to unsigned 16 bit**, **Convert to signed 32 bit**, **Convert to unsigned 32 bit**, **Convert to 32 bit float** and **Convert to 64 bit float**, each writing a copy in that type."
-    enabled: With an image. The image's own type is greyed, **Convert to 8 bit** for a signed or unsigned 8-bit image. A SER or video sequence also greys the signed 16-bit, both 32-bit integer and both floating-point entries.
+    enabled: With an image. The image's own type is grayed, **Convert to 8 bit** for a signed or unsigned 8-bit image. A SER or video sequence also grays the signed 16-bit, both 32-bit integer and both floating-point entries.
     tradeoff: A narrower type can clip or round the samples, and a wider one takes more memory.
   - name: Extract Channel
     kind: action
@@ -339,19 +339,19 @@ controls:
     kind: action
     default: ""
     effect: "**Convert**, with **Convert to SER** and **Convert to Image List**, then **Extract Frame**, **Extract Sequence** and **Export...**."
-    enabled: For a sequence. The sequence's own kind is greyed. **Convert to Image List** writes each frame as a FITS file.
+    enabled: For a sequence. The sequence's own kind is grayed. **Convert to Image List** writes each frame as a FITS file.
     tradeoff: A conversion or an export writes a copy of every frame to disk.
   - name: View
     kind: action
     default: ""
     effect: "**Zoom In**, **Zoom Out**, **Zoom 100%**, **Fit To Window** and **Maximize View**, which reads **Restore View** while the view is maximized."
-    enabled: With an image. **Maximize View** is greyed for a view in a floating window.
+    enabled: With an image. **Maximize View** is grayed for a view in a floating window.
     note: Only the view changes, never the image.
   - name: Show in File Browser
     kind: action
     default: ""
     effect: Opens your file manager with the image's file selected, the file it was read from or last saved to, or the sequence's file.
-    enabled: While the image is a file. An image a process made is greyed until you save it.
+    enabled: While the image is a file. An image a process made is grayed until you save it.
     range: A file moved or deleted since gives "File Not Found" with "The file does not exist on disk:" and its path.
 ```
 
@@ -379,7 +379,7 @@ controls:
     default: ""
     effect: Lists the processes you started last, the last one first and each once, then **Clear recent processes list**.
     range: "**Recent Processes Limit**, on the General page of Settings, sets how many: from 1 to 100, 10 unless you change it."
-    enabled: Greyed while the list is empty. An extension's process still loading is greyed, with "This recent extension process is still loading and cannot be launched yet."
+    enabled: Grayed while the list is empty. An extension's process still loading is grayed, with "This recent extension process is still loading and cannot be launched yet."
     persistence: Kept between sessions as `interface/recentProcessIds`, the limit as `general/recentProcessesLimit`. A process enters it only when it starts, and one no longer installed leaves it once the extensions are found.
   - name: Clear recent processes list
     kind: action
@@ -470,7 +470,7 @@ controls:
     kind: action
     default: ""
     effect: A process an extension adds is listed after a line at the end of the category its package names - Adjustments, Background Modelization, Color Calibration, Details, Filters, Geometry, Intensity Transformations, Mask Generation, Noise Reduction, Preprocess or Star Processing.
-    enabled: "Greyed, with the reason as its tooltip, while it loads (\"This extension action is still loading and cannot be launched yet.\"), when it is unavailable or does not suit this version of AfterNight, and when it does not fit the active image. One whose environment must still be installed or repaired stays available: its tooltip says so, and choosing it prepares the environment first."
+    enabled: "Grayed, with the reason as its tooltip, while it loads (\"This extension action is still loading and cannot be launched yet.\"), when it is unavailable or does not suit this version of AfterNight, and when it does not fit the active image. One whose environment must still be installed or repaired stays available: its tooltip says so, and choosing it prepares the environment first."
     note: A package of a category none of these names is not listed.
   - name: Apply
     kind: action
@@ -508,12 +508,12 @@ controls:
     effect: Shows only the processes whose name or identifier holds what you type, without regard to case.
   - name: Process list
     kind: check
-    default: Your favorites ticked
-    effect: Every process AfterNight registers, the commands of the Image menu that run as processes among them, by name in alphabetical order and ticked when it is a favorite. The tooltip of each is its identifier.
+    default: Your favorites checked
+    effect: Every process AfterNight registers, the commands of the Image menu that run as processes among them, by name in alphabetical order and checked when it is a favorite. The tooltip of each is its identifier.
   - name: OK
     kind: button
     default: ""
-    effect: Keeps the ticked processes as your favorites.
+    effect: Keeps the checked processes as your favorites.
   - name: Cancel
     kind: button
     default: ""
@@ -527,15 +527,15 @@ The menu bar is not there
 :   **Fix.** Press and release ++alt++, or open **All menus**. **Always show the menu bar**, on the Interface page of
     Settings, keeps it shown.
 
-Most of the Image and Process menus are greyed
+Most of the Image and Process menus are grayed
 :   **Cause.** No image is open, or none is active.
 :   **Fix.** Open an image, or click its view.
 
-A color command is greyed
+A color command is grayed
 :   **Cause.** The active image is grayscale.
 :   **Fix.** Click the view of an RGB image, or use **Process > Adjustments > Convert to RGB** first.
 
-A process of an extension is greyed or missing
+A process of an extension is grayed or missing
 :   **Cause.** It is still loading, cannot run, does not fit the image, or names a category the menu does not have.
 :   **Fix.** Read its tooltip, wait for the extensions to load, or open **Extensions > Manage Extensions...** to repair
     or update it.

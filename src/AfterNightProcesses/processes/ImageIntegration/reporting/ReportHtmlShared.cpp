@@ -485,7 +485,7 @@ void writeCalibrationRow(ReportMarkup& out, const ReportDocumentContext& context
     QStringList how;
     if (master.measuredFraction.has_value() && *master.measuredFraction < 1.0 && !master.level.empty())
     {
-        how << documentText("over the centre, %1 of the frame").arg(percentText(*master.measuredFraction));
+        how << documentText("over the center, %1 of the frame").arg(percentText(*master.measuredFraction));
     }
     if (!master.measuredByRun.isEmpty())
     {
@@ -613,7 +613,7 @@ void writeCalibration(ReportMarkup& out, const ReportDocumentContext& context)
                {documentText("Check"), true,
                 documentText("For a bias and a dark, the share of their pixels that are hot: more than ten "
                              "deviations above the median. For a flat, the level of its corners as a share of the "
-                             "level at its centre. A figure per channel.")},
+                             "level at its center. A figure per channel.")},
                {documentText("Calibrated with")},
                {documentText("Used by")},
                {documentText("State")}});
@@ -799,7 +799,7 @@ void writeCometRun(ReportMarkup& out, const ReportDocumentContext& context, cons
 
 void writeCatalogHandoff(ReportMarkup& out, const ReportCatalogHandoff& handoff)
 {
-    writePanelTitle(out, "h5", documentText("Catalog sources kept for colour calibration"));
+    writePanelTitle(out, "h5", documentText("Catalog sources kept for color calibration"));
     std::vector<ReportFact> facts;
     facts.push_back({documentText("Astrometric catalog"), handoff.astrometricCatalog, {}});
     facts.push_back({documentText("Photometric catalog"), handoff.photometricCatalog, {}});

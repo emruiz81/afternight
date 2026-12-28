@@ -90,6 +90,6 @@ int main(int argc, char** argv)
     }
     an::platform::shutdownLogging();
     std::printf("%s: %s\n", qPrintable(options.resultPath),
-                exitCode == 0 ? "completed" : (exitCode == 3 ? "cancelled as asked" : "did not complete"));
+                exitCode == 0 ? "completed" : (exitCode == 3 ? "canceled as asked" : "did not complete"));
     return exitCode;
 }

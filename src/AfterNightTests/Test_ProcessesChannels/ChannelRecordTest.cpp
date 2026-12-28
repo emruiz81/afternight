@@ -163,7 +163,7 @@ struct AcceptedDifference
     std::string explained;
 };
 
-constexpr const char* kComponent = "a colour component of a sixteen-bit image is a Float32 plane, where the record "
+constexpr const char* kComponent = "a color component of a sixteen-bit image is a Float32 plane, where the record "
                                    "holds it in the image's own codes, truncated";
 constexpr const char* kLumaChroma = "the record's luma-chroma coefficients are rounded to three decimals, and the "
                                     "engine derives them from the BT.601 weights";

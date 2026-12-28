@@ -50,6 +50,14 @@ class LiftTests(unittest.TestCase):
     def test_a_page_without_an_h1_is_unchanged(self):
         self.assertEqual(guide_html.lift_h1('<p>x</p>'), ('', '', '', '<p>x</p>'))
 
+    def test_the_paragraph_a_page_opens_with_is_lifted(self):
+        for before in ('', '<html><head></head><body>', '\n'):
+            with self.subTest(before):
+                self.assertEqual(guide_html.lift_intro(before + '<p>Cuts <b>it</b>.</p>\n<ol><li>One</li></ol>'),
+                                 ('Cuts <b>it</b>.', before + '<ol><li>One</li></ol>'))
+        self.assertEqual(guide_html.lift_intro('<ol><li>One</li></ol><p>Two</p>'),
+                         ('', '<ol><li>One</li></ol><p>Two</p>'))
+
     def test_text_of_drops_tags_and_decodes_entities(self):
         self.assertEqual(guide_html.text_of('<b>Shadows</b> &amp; <i>Highlights</i>\n  set'),
                          'Shadows & Highlights set')
@@ -118,6 +126,21 @@ class DressTests(unittest.TestCase):
                 self.assertIn('<div class="ts"><dt>The preview is black</dt>\n<dd><strong>Cause.</strong> Too high.'
                               '</dd>\n<dd><strong>Fix.</strong> Lower it.</dd></div>', html)
 
+    def test_a_table_of_settings_and_the_credits_are_dressed_on_any_kind(self):
+        html = guide_html.dress_sections(guide_html.wrap_tables(render(
+            '| Setting | What it does |\n| --- | --- |\n| A | B |\n\n| Format | Use |\n| --- | --- |\n| A | B |\n\n'
+            'Credits: a paper.\n')), 'interface')
+        self.assertEqual((html.count('<table class="settings">'), html.count('<table>')), (1, 1))
+        self.assertIn('<p class="credits">Credits: a paper.</p>', html)
+
+    def test_the_settings_of_a_process_end_with_what_every_process_shares(self):
+        html = guide_html.end_settings(render('## Settings\n\nText.\n\n## Good to know\n\n- One.\n'), '../a.html#b')
+        self.assertIn('<a href="../a.html#b">as in every process</a>', html)
+        self.assertLess(html.index('class="shared"'), html.index('Good to know'))
+        self.assertGreater(html.index('class="shared"'), html.index('Text.'))
+        plain = render('## Steps\n\nText.\n')
+        self.assertEqual(guide_html.end_settings(plain, 'a.html'), plain)
+
     def test_a_definition_list_elsewhere_is_left_alone(self):
         html = guide_html.dress_sections(render('## Terms\n\nLinear\n:   Not stretched.\n'), 'reference')
         self.assertIn('<dl>', html)
@@ -169,16 +192,6 @@ class DressTests(unittest.TestCase):
     def test_dressing_twice_changes_nothing_more(self):
         once = guide_html.dress_sections(render(self.PROCESS), 'process')
         self.assertEqual(once.count('class="ts"'), guide_html.dress_sections(once, 'process').count('class="ts"'))
-
-    def test_controls_are_listed_with_their_anchors(self):
-        html = ('<section class="ctls"><div class="ctl" id="ctl-black-point"><div class="lab"><b>Black point</b>'
-                '<small>spin box</small></div></div><div class="ctl" id="ctl-a-b"><div class="lab"><b>A &amp; B</b>')
-        self.assertEqual(guide_html.controls_of(html), [('ctl-black-point', 'Black point'), ('ctl-a-b', 'A & B')])
-
-    def test_the_accent_marks_its_words_in_the_title(self):
-        self.assertEqual(guide_html.accent('Finish your pictures', 'your pictures'), 'Finish <em>your pictures</em>')
-        self.assertEqual(guide_html.accent('Finish your pictures', 'nothing'), 'Finish your pictures')
-        self.assertEqual(guide_html.accent('Finish', ''), 'Finish')
 
 
 if __name__ == '__main__':

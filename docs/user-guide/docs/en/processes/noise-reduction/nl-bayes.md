@@ -1,10 +1,10 @@
 ---
 kind: process
-stage: noise
 menu: Process > Noise Reduction > Non-Local Bayes Filter
 summary: >-
   Reduces noise by gathering the patches of the image that look alike, keeping what each group has in common, and
   refining that estimate in a second pass, with an optional strengthening loop and a Fourier finishing stage.
+search: [denoise, reduce noise, nl-bayes, noise]
 data_in: linear
 data_out: linear
 destructive: true
@@ -45,9 +45,9 @@ image: ../../assets/images/processes/noise-reduction/nl-bayes.webp
 alt: >-
   The Non-Local Bayes Filter task's column. At its top the compact readout of the preview: the image's plate
   solution, a small histogram with one narrow peak at its left edge, Clip Low at 0.000 % and Clip High at 0.019 %, and
-  Min, Max, Mean, Median and StdDev, each with a change of ±0 from the image. Below it the column's header, the Preview and Preview area boxes ticked and the Processed
+  Min, Max, Mean, Median and StdDev, each with a change of ±0 from the image. Below it the column's header, the Preview and Preview area boxes checked and the Processed
   button, Target Image and Channel at RGB, Sigma at 5.0000, grayed, with its slider, then five check boxes, of which
-  Automatic Sigma Estimation and 1° Step Homogeneous Area are ticked, and SOS Iterations at 1, SOS Rho at 0.80 and
+  Automatic Sigma Estimation and 1° Step Homogeneous Area are checked, and SOS Iterations at 1, SOS Rho at 0.80 and
   Amount at 1.00, the last two with their sliders. Reset, Close and Apply stand in its footer.
 caption: >-
   NL-Bayes on the linear Carina master with the task's defaults, the preview area on.
@@ -75,14 +75,14 @@ caption: >-
    left shows a framed [preview area](../../reference/glossary.md#preview-area) in the middle of the image, denoised
    with the defaults, and the column at the right holds its controls.
 2. **Choose what to denoise.** Leave **Channel** at **RGB** to denoise the three channels together, unless a
-   comparison on a duplicate favours a component.
-3. **Set the noise level.** Leave **Automatic Sigma Estimation** ticked. Untick it and type **Sigma** only when you
+   comparison on a duplicate favors a component.
+3. **Set the noise level.** Leave **Automatic Sigma Estimation** checked. Uncheck it and type **Sigma** only when you
    know the noise, as 255 times its standard deviation.
-4. **Leave the shortcuts.** Keep **1° Step Homogeneous Area** ticked and **2° Step Homogeneous Area** unticked at
+4. **Leave the shortcuts.** Keep **1° Step Homogeneous Area** checked and **2° Step Homogeneous Area** unchecked at
    first, and change one at a time.
 5. **Check at 100 %.** Move the preview area over background and fine stars, zoom the canvas to 100 % and hold
    ++space++ to compare. Look for blotches, repeated texture, softened stars and color shifts.
-6. **Strengthen only if needed.** When grain remains after one stable pass, set **SOS Iterations** to 2. Tick
+6. **Strengthen only if needed.** When grain remains after one stable pass, set **SOS Iterations** to 2. Check
    **Data Adaptive Dual Domain Denoise (DA3D)** only as a last refinement, with **Sigma** set by hand.
 7. **Set the strength.** Lower **Amount** until the result no longer looks smoothed.
 8. **Apply.** Choose **Apply**, or press ++ctrl+enter++. The column follows the passes, the view shows the denoised
@@ -102,19 +102,19 @@ controls:
     widget: {min: 0.001, max: 50, step: 0.1, decimals: 4}
     effect: Sets the standard deviation of the noise by hand, on a scale where full scale is 255. Higher treats more of the variation as noise and smooths more. Lower keeps more detail and more noise.
     range: The slider moves it in 1,000 equal steps of about 0.05. Full scale is 1 for a floating-point image and the type's largest value for an integer one, so a value means the same in every pixel type. The level also chooses, from the method's tables, the patches, the groups and the search window. For an RGB image the first pass compares patches of 3 by 3 pixels below 20, 5 by 5 below 50 and 7 by 7 above, and the second pass 3 by 3 below 50, 5 by 5 below 70 and 7 by 7 above. A group holds three times as many patches as a patch has pixels, in a search window of half that, made odd, so 27 patches in 13 pixels for 3 by 3. For one channel the patches are 5 by 5, or 7 by 7 in the first pass from 30, in groups of 15 to 100. The step between reference patches and the weight of the estimate follow from the same choice.
-    enabled: Disabled while **Automatic Sigma Estimation** is ticked, and while Apply runs.
+    enabled: Disabled while **Automatic Sigma Estimation** is checked, and while Apply runs.
     tradeoff: A value far from the image's noise erases detail or leaves noise. Crossing 20 or 50, or 30 for one channel, changes the patches, the groups and the search window at once, so a small change can change the texture of the result. Larger values use larger patches and windows, which cost more time. In the second pass of an RGB image the covariance has three times a patch's area on each side, so a larger patch costs much more there.
-    scope: The preview and Apply, on what **Channel** selects. **Data Adaptive Dual Domain Denoise (DA3D)** runs at this value even while the box is disabled. With **Anscombe Variance-Stabilizing Transform** ticked, the estimator ignores it.
+    scope: The preview and Apply, on what **Channel** selects. **Data Adaptive Dual Domain Denoise (DA3D)** runs at this value even while the box is disabled. With **Anscombe Variance-Stabilizing Transform** checked, the estimator ignores it.
     persistence: Until the task closes. **Reset** and a finished Apply return it to 5.
   - name: Automatic Sigma Estimation
     kind: check
     default: "On"
-    effect: Measures the noise and uses it in place of **Sigma**, from the differences between neighbouring samples along each row. It measures each input of the SOS loop again, and each frame of a sequence.
+    effect: Measures the noise and uses it in place of **Sigma**, from the differences between neighboring samples along each row. It measures each input of the SOS loop again, and each frame of a sequence.
     range: The differences of each row are clipped three times at five standard deviations, the median of the rows' deviations divided by the square root of 2 is a channel's level, and the channels' levels are averaged. It is not a median absolute deviation, and it stands a few outliers in a row. A difference that involves a sample that is not a finite number, or one the image marks as invalid, is skipped.
     enabled: Disabled while Apply runs.
     tradeoff: It is no model of the camera. Horizontal structure, a small image, noise that changes across the frame and channels of unequal noise can bias it, and the frames of a sequence can get different patch sizes. The level it measures is shown nowhere.
     scope: The preview and Apply, on what **Channel** selects. It does not reach **Data Adaptive Dual Domain Denoise (DA3D)**, which runs at **Sigma**.
-    persistence: Until the task closes. **Reset** and a finished Apply tick it again.
+    persistence: Until the task closes. **Reset** and a finished Apply check it again.
   - name: 1° Step Homogeneous Area
     kind: check
     default: "On"
@@ -123,7 +123,7 @@ controls:
     enabled: Disabled while Apply runs.
     tradeoff: Smooth areas become flatter, and the pass is quicker there. Faint structure of low contrast can be taken for a featureless area and flattened.
     scope: The preview and Apply, on what **Channel** selects. It does not depend on the second-pass box.
-    persistence: Until the task closes. **Reset** and a finished Apply leave it as it is. It is ticked when the task opens.
+    persistence: Until the task closes. **Reset** and a finished Apply leave it as it is. It is checked when the task opens.
   - name: 2° Step Homogeneous Area
     kind: check
     default: "Off"
@@ -131,22 +131,22 @@ controls:
     enabled: Disabled while Apply runs.
     tradeoff: More smooth areas turn into flat patches, and faint signal can be lost. It saves covariance work.
     scope: The preview and Apply, on what **Channel** selects. It does not depend on the first-pass box.
-    persistence: Until the task closes. **Reset** and a finished Apply leave it as it is. It is unticked when the task opens.
+    persistence: Until the task closes. **Reset** and a finished Apply leave it as it is. It is unchecked when the task opens.
   - name: Data Adaptive Dual Domain Denoise (DA3D)
     kind: check
     default: "Off"
     effect: Runs a finishing stage after the patch estimate. Around the pixels least covered so far, it takes large patches of the original image and shrinks each of their frequencies by how much power the estimate has there against the noise. The estimate guides it, and the original is what it filters.
     range: Its patches are transformed at 64 by 64 pixels, and its other settings are fixed. The image, or the preview area, must be at least 64 pixels each way.
-    enabled: Disabled, and not run, while **Anscombe Variance-Stabilizing Transform** is ticked. Disabled while Apply runs.
+    enabled: Disabled, and not run, while **Anscombe Variance-Stabilizing Transform** is checked. Disabled while Apply runs.
     tradeoff: It can bring back detail and soften steps the estimate left, and can add Fourier or patch artifacts of its own. It adds large buffers and time.
-    scope: The preview and Apply, on what **Channel** selects, before **Amount** and the mask. It runs at the value of **Sigma**, 5 when the task opens, even while **Automatic Sigma Estimation** is ticked.
+    scope: The preview and Apply, on what **Channel** selects, before **Amount** and the mask. It runs at the value of **Sigma**, 5 when the task opens, even while **Automatic Sigma Estimation** is checked.
     persistence: Until the task closes. **Reset** and a finished Apply leave it as it is.
   - name: Anscombe Variance-Stabilizing Transform
     kind: check
     default: "Off"
     effect: Transforms the samples so that noise which grows with the signal, as shot noise does, has one strength everywhere, runs one pass of the estimator, and transforms back with a closed-form inverse made for low counts.
-    range: The transform assumes pure shot noise at a gain of 1, with no read noise and no offset. The camera's gain, offset and read noise are not read from the image. The noise is measured on the transformed image, whether **Automatic Sigma Estimation** is ticked or not.
-    enabled: Disabled while Apply runs. Ticked, it disables **Data Adaptive Dual Domain Denoise (DA3D)**, **SOS Iterations** and **SOS Rho**, and the run uses one pass without the finishing stage.
+    range: The transform assumes pure shot noise at a gain of 1, with no read noise and no offset. The camera's gain, offset and read noise are not read from the image. The noise is measured on the transformed image, whether **Automatic Sigma Estimation** is checked or not.
+    enabled: Disabled while Apply runs. Checked, it disables **Data Adaptive Dual Domain Denoise (DA3D)**, **SOS Iterations** and **SOS Rho**, and the run uses one pass without the finishing stage.
     tradeoff: On data whose noise does not follow the model, levels, faint signal and detail can change. The way back is biased at very low counts, and the result is held between 0 and full scale.
     scope: The preview and Apply, on what **Channel** selects.
     persistence: Until the task closes. **Reset** and a finished Apply leave it as it is.
@@ -156,7 +156,7 @@ controls:
     widget: {min: 1, max: 8, step: 1}
     effect: Sets how many passes the strengthen-operate-subtract loop runs. At 1 the estimator runs once. Above 1, each pass denoises a mix of the last answer and the original, and the mix is subtracted back out before the next.
     range: Eight is the most the engine runs. The loop stops early, and keeps the answer of the pass before, when the measured noise of a new input is more than 1 % above the last one's.
-    enabled: Disabled while **Anscombe Variance-Stabilizing Transform** is ticked, and while Apply runs.
+    enabled: Disabled while **Anscombe Variance-Stabilizing Transform** is checked, and while Apply runs.
     tradeoff: Each pass costs as much as a whole run at 1, and above 1 the engine holds two more copies of the image. Later passes can amplify artifacts or diverge, which the 1 % rule stops.
     scope: The preview and Apply, on what **Channel** selects. With **Automatic Sigma Estimation**, each pass runs at the noise measured on its own input.
     persistence: Until the task closes. **Reset** and a finished Apply return it to 1.
@@ -166,7 +166,7 @@ controls:
     widget: {min: 0.01, max: 0.99, step: 0.05, decimals: 2}
     effect: Sets the share of the last answer mixed into each new input of the loop. Higher moves faster from one pass to the next and strengthens the subtraction. Lower stays closer to the original.
     range: The slider moves it in 1,000 steps, which the box shows to 0.01.
-    enabled: Disabled while **Anscombe Variance-Stabilizing Transform** is ticked, and while Apply runs. It changes nothing while **SOS Iterations** is 1, and the history records it all the same.
+    enabled: Disabled while **Anscombe Variance-Stabilizing Transform** is checked, and while Apply runs. It changes nothing while **SOS Iterations** is 1, and the history records it all the same.
     tradeoff: Near 0.99 the subtraction divides by a small number, and the loop can diverge or leave halos.
     persistence: Until the task closes. **Reset** and a finished Apply return it to 0.80.
   - name: Amount
@@ -199,7 +199,7 @@ controls:
     default: "On"
     effect: Shows the denoised image in the canvas, with **Amount** and the mask applied.
     range: >-
-      The canvas opens with a **Preview area** of 500 by 500 pixels in the middle of the image, labelled "Preview:
+      The canvas opens with a **Preview area** of 500 by 500 pixels in the middle of the image, labeled "Preview:
       Non-Local Bayes Filter", or the whole image when it is smaller. **Preview area** is in the column's toggles row,
       and **Take snapshot** on the canvas's floating toolbar.
     tradeoff: Every change runs the whole estimate again, patch search included, so without the area each change on a large image takes long. An Autostretch display can exaggerate leftover noise and artifacts.
@@ -224,7 +224,7 @@ controls:
     persistence: >-
       The history step is **Non-Local Bayes** and reads, for example, `Sigma: auto, Step 1 Homogeneous Area: true,
       Step 2 Homogeneous Area: false, DA3D: false, Anscombe: false, SOS: 1 (rho=0.80), Amount: 1.00 in channel: RGB`.
-      With **Anscombe Variance-Stabilizing Transform** ticked it records DA3D as false and SOS as 1, as the run used
+      With **Anscombe Variance-Stabilizing Transform** checked it records DA3D as false and SOS as 1, as the run used
       them. For a grayscale image it ends after the amount. The measured noise, the patch sizes, an early stop of the
       loop, DA3D's fixed settings, the mask, the preview area, the display mode and the engine's version are not
       recorded. The header and the recorded processing state are kept.
@@ -256,7 +256,7 @@ With \(s\) the standard deviation of the noise as a
 so a noise of 0.02 is a **Sigma** of 5.1.
 
 With **Automatic Sigma Estimation**, \(s_{c,r}\) is the clipped standard deviation of the differences between
-neighbours along row \(r\) of channel \(c\), and for \(K\) channels the level is
+neighbors along row \(r\) of channel \(c\), and for \(K\) channels the level is
 
 \[ \hat\sigma = \frac{1}{K\sqrt{2}} \sum_{c=1}^{K} \operatorname{median}_r\, s_{c,r} \tag{2} \]
 
@@ -271,7 +271,7 @@ and the second, with \(C_b\) the covariance of the same patches in the basic est
 
 Where the noise is large against the group's spread, the patches move toward their mean, and strong structure stays. A
 group whose variance, averaged over its channels, is below \(1.05\,\sigma^2\) is replaced by its mean when the box of
-its pass is ticked. A covariance that cannot be inverted leaves its group as it was.
+its pass is checked. A covariance that cannot be inverted leaves its group as it was.
 
 With \(f\) the original, \(q_k\) the loop's state, which starts at \(f\), \(\rho\) the value of **SOS Rho** and
 \(d_k\) what pass \(k\) returns, each pass denoises \(u_k\), and the next state is
@@ -279,7 +279,7 @@ With \(f\) the original, \(q_k\) the loop's state, which starts at \(f\), \(\rho
 \[ u_k = \rho\,q_k + (1 - \rho)\,f, \qquad q_{k+1} = \frac{d_k - \rho\,u_k}{1 - \rho} \tag{5} \]
 
 The last pass's \(d_k\) is the answer. The Anscombe transform lifts the samples to a 16-bit range and maps them through
-\(2\sqrt{x + 3/8}\) before its one pass, and back afterwards. With \(a\) the value of **Amount** and \(d\) the denoised
+\(2\sqrt{x + 3/8}\) before its one pass, and back afterward. With \(a\) the value of **Amount** and \(d\) the denoised
 sample, the sample written before the mask is
 
 \[ b = (1 - a)\,f + a\,d \tag{6} \]
@@ -296,7 +296,7 @@ sample, the sample written before the mask is
 - The image is cut into tiles by its own size, each at least four margins across, with mirrored margins that are
   discarded. The result does not depend on the number of processor threads. The task is made for images of one or
   three channels.
-- **Cancel** is noticed between tiles, between passes and inside DA3D. A cancelled or failed run writes nothing.
+- **Cancel** is noticed between tiles, between passes and inside DA3D. A canceled or failed run writes nothing.
 
 ### Worked example
 
@@ -346,24 +346,24 @@ With **SOS Iterations** at 2, a sample of 0.0300 that the first pass returns as 
 
 !!! warning "The automatic level reaches neither DA3D nor the Anscombe pass"
     DA3D runs at the value of **Sigma**, 5 when the task opens, even while **Sigma** is disabled: set **Sigma** to
-    the noise before you tick it, and compare with DA3D off. The Anscombe pass measures its own level, so **Sigma**
-    changes nothing there: set the strength with **Amount**. Note which boxes you ticked to repeat a result.
+    the noise before you check it, and compare with DA3D off. The Anscombe pass measures its own level, so **Sigma**
+    changes nothing there: set the strength with **Amount**. Note which boxes you checked to repeat a result.
 
 **Sigma** is grayed out
-:   **Cause.** **Automatic Sigma Estimation** is ticked.
-:   **Fix.** Untick it to type a level.
+:   **Cause.** **Automatic Sigma Estimation** is checked.
+:   **Fix.** Uncheck it to type a level.
 
 **Data Adaptive Dual Domain Denoise (DA3D)**, **SOS Iterations** and **SOS Rho** are grayed out
-:   **Cause.** **Anscombe Variance-Stabilizing Transform** is ticked, which runs one pass without DA3D.
-:   **Fix.** Untick it to use them.
+:   **Cause.** **Anscombe Variance-Stabilizing Transform** is checked, which runs one pass without DA3D.
+:   **Fix.** Uncheck it to use them.
 
-**Reset** leaves boxes ticked
+**Reset** leaves boxes checked
 :   **Cause.** **Reset** returns only **Sigma**, the automatic level, the loop and **Amount**.
-:   **Fix.** Untick the homogeneous-area boxes, DA3D or the transform yourself, or close the task and open it again.
+:   **Fix.** Uncheck the homogeneous-area boxes, DA3D or the transform yourself, or close the task and open it again.
 
 The background turns flat, waxy or patchy
 :   **Cause.** The featureless shortcut, a high level, several passes or DA3D removed real variation.
-:   **Fix.** Untick **2° Step Homogeneous Area**, then the first one. Lower **Sigma** or **SOS Iterations**, untick
+:   **Fix.** Uncheck **2° Step Homogeneous Area**, then the first one. Lower **Sigma** or **SOS Iterations**, uncheck
     DA3D, or lower **Amount**.
 
 Colors shift, or fine color detail disappears
@@ -395,7 +395,7 @@ Colors shift, or fine color detail disappears
   ["Implementation of the Non-Local Bayes (NL-Bayes) Image Denoising Algorithm"](https://www.ipol.im/pub/art/2013/16/),
   Image Processing On Line, 2013: the method, its parameter tables and its two estimates.
 - The engine's patch estimator is a derived work of Marc Lebrun's implementation published with that article,
-  Copyright (c) 2013, Marc Lebrun, under GPL-3.0-or-later, and is distributed under that licence. Its tables, color
+  Copyright (c) 2013, Marc Lebrun, under GPL-3.0-or-later, and is distributed under that license. Its tables, color
   decorrelation, patch search, featureless shortcut, covariance estimate and aggregation follow that implementation.
   The tiling, the memory, the noise measure, the strengthening loop and the transform are AfterNight's.
   **About > About AfterNight** credits it.

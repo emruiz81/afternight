@@ -1246,7 +1246,7 @@ TEST_F(AviSequenceTest, SeededGeometriesWriteContainersAParserAndFfmpegAgreeOn)
         const an::SequenceRate rate{static_cast<std::uint32_t>(1u + random.below(120000u)),
                                     static_cast<std::uint32_t>(1u + random.below(1001u))};
         SCOPED_TRACE("case " + std::to_string(caseIndex) + ": " + std::to_string(width) + "x" + std::to_string(height) +
-                     (colour ? (planar ? " planar RGB" : " RGB") : " grey") + " padding " + std::to_string(rowPadding));
+                     (colour ? (planar ? " planar RGB" : " RGB") : " gray") + " padding " + std::to_string(rowPadding));
         const auto frame = describe(width, height, colour ? an::ChannelSchema::Rgb : an::ChannelSchema::Mono, origin);
         std::vector<TestFrame> frames;
         for (std::uint32_t index = 0u; index < count; ++index)

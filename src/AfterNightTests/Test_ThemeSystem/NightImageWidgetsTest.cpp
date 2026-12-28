@@ -123,7 +123,7 @@ TEST(NightImage, EveryWidgetThatPaintsAPictureIsOnTheList)
             break;
         case an::ui::NightImageUse::Colours:
             EXPECT_TRUE(code.contains(QStringLiteral("colorAsShown(")) || code.contains(QStringLiteral("tokens()")))
-                << entry.widget << " says it draws in colours Night maps and reads none";
+                << entry.widget << " says it draws in colors Night maps and reads none";
             break;
         case an::ui::NightImageUse::Handed:
         case an::ui::NightImageUse::Icon:

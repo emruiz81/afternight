@@ -23,7 +23,7 @@ body:
         - The page says something the application does not do
         - Something is missing or unclear
         - A picture, a link or an equation is broken
-        - The page looks wrong (layout, colours, a phone or a printout)
+        - The page looks wrong (layout, colors, a phone or a printout)
         - The search does not find something
         - Something else
     validations:

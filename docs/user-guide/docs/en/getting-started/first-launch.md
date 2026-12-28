@@ -3,6 +3,7 @@ kind: tutorial
 summary: >-
   Start AfterNight for the first time, find your way around its main window, open one image, read it, open a first
   task on it, and come back to Home with the image among your recent files.
+search: [first steps, open an image, getting started]
 needs: []
 ---
 # First Launch
@@ -30,7 +31,7 @@ alt: >-
   The AfterNight main window on Home, the first time it starts. Along the top, the top bar: the AfterNight mark, a
   folder reading No project, the word Home, a wide field reading Search or run a command with the keys Ctrl K, and at
   the right a moon, a question mark, an i and three dots. Down the left edge, a narrow rail of three icons - a house,
-  which is selected, a picture frame and a stack of layers - with a terminal and a gear at its foot. In the centre, the
+  which is selected, a picture frame and a stack of layers - with a terminal and a gear at its foot. In the center, the
   day's date over the heading Home, and at the right the buttons Open file with Ctrl O, New sequence, Image
   integration, New project and three dots. Below, the AfterNight logo over Welcome to AfterNight and a version, three
   cards under Get started - Open an image, Stack your frames and Read the guide - a line about projects with a New
@@ -70,7 +71,7 @@ The main window has five parts, which [The Main Window](../interface/overview.md
 - **The top bar.** **No project** says that no [project](../interface/projects.md) is open, and **Home** where you
   are. In its middle, **Search or run a command** opens the [command palette](../interface/command-palette.md), which
   finds any command by name. At its right, **Night**, **User Guide**, **Information** and **All menus**.
-- **The centre**, here Home. Its quick actions are **Open file**, **New sequence**, **Image integration** and **New
+- **The center**, here Home. Its quick actions are **Open file**, **New sequence**, **Image integration** and **New
   project**; the button with three dots holds **Extension Manager**, **Clear recents** and **System info**.
 - **The status line** at the bottom, and its **Console** button.
 
@@ -144,7 +145,7 @@ you can always debayer it by using the Debayer process)".
 
 The **File Open** window reads "Opening file '…'..." with the path of your file, and has a **Cancel** button. Several
 files open one after the other, each in a view of its own. For one or two files the bar only moves, and from three
-files on it counts the share done. When the image is read, the centre shows **Workspace 1**, with your image in its
+files on it counts the share done. When the image is read, the center shows **Workspace 1**, with your image in its
 view.
 
 !!! see "You should see"
@@ -169,7 +170,7 @@ in the corner of the view reminds you of it.
 image: ../assets/images/getting-started/first-launch-image.webp
 alt: >-
   The AfterNight main window with one image open in Workspace 1. The top bar reads No project, Workspace 1 and RGB, and
-  holds four layout icons beside the moon and the other buttons. In the centre, a tab named RGB over the red and white
+  holds four layout icons beside the moon and the other buttons. In the center, a tab named RGB over the red and white
   clouds of the Carina Nebula across a field of stars, with the word AUTOSTRETCH in its top left corner. Near the foot
   of the picture, a floating toolbar of zoom buttons, the zoom in percent, a box reading RGB, the segments Linear and
   Autostretch with Autostretch selected, a gear, a star and three dots. Under the picture, the history strip with
@@ -202,7 +203,7 @@ with buttons to its header and its summary. [Readout](../interface/readout.md) d
 ### Open a first task
 
 Press ++ctrl+k++, type `histogram` and choose **Histogram Transformation** with ++enter++, or choose **Process >
-Intensity Transformations > Histogram Transformation**. A process opens as a task: a page of the centre with an item of its own in the rail. Its canvas at the left
+Intensity Transformations > Histogram Transformation**. A process opens as a task: a page of the center with an item of its own in the rail. Its canvas at the left
 shows a preview of the result, and its column at the right holds the process's controls, with **Reset**, **Close** and
 **Apply** at its foot. Nothing changes the image until you choose **Apply**. [Tasks](../interface/tasks.md) says what
 every task shares.

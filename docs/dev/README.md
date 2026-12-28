@@ -89,14 +89,12 @@ from, under which licence, and which files carry its notice ("Credit for derived
 
 ### The user guide
 
-- [USER_GUIDE_AUTHORING.md](USER_GUIDE_AUTHORING.md) - how the user guide is built and written: its theme, hooks,
-  data and packaging, the page metadata, the content rules, what makes a page complete, and the checks that hold
-  it.
-- [USER_GUIDE_STYLE.md](USER_GUIDE_STYLE.md) - how a page of the user guide is written: who reads which kind of
-  page, voice and sentences, what a page does not say, pictures, troubleshooting, credits and length.
-- The page templates under [../user-guide/templates/](../user-guide/templates/), one per kind of page, and the
-  budgets, the vocabulary and the inventory of the process windows' controls under
-  [../user-guide/data/](../user-guide/data/) that `check_user_guide.py` holds every page to.
+- [USER_GUIDE_STYLE.md](USER_GUIDE_STYLE.md) - how a page of the user guide is written: its parts, its words and its
+  length, with the pages to copy.
+- [USER_GUIDE_AUTHORING.md](USER_GUIDE_AUTHORING.md) - how the user guide is built: its theme, hooks, data and
+  packaging, the page metadata, what a page's statements are read from, its pictures, and the checks that hold it.
+- The budgets, the vocabulary, the searches and the inventory of the process windows' controls under
+  [../user-guide/data/](../user-guide/data/), which `check_user_guide.py` holds every page to.
 - [../user-guide/SCREENSHOTS.md](../user-guide/SCREENSHOTS.md) - how a picture of a window is captured from the
   application and prepared for a page.
 

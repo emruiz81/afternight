@@ -468,9 +468,8 @@ std::tuple<ColorSpace, NumericDomain, TransferFunction> pngColorMeaning(const Pn
 Result<std::vector<CodecCard>> pngCards(const PngReadSession& session, bool includeEnd)
 {
     std::vector<CodecCard> cards;
-    if (const auto added =
-            appendContinuedCard(cards, CodecNamespace::Png, std::string(kPngColorTypeKeyword),
-                                pngColorTypeName(session.sourceColorType), "colour type the file states");
+    if (const auto added = appendContinuedCard(cards, CodecNamespace::Png, std::string(kPngColorTypeKeyword),
+                                               pngColorTypeName(session.sourceColorType), "color type the file states");
         added.failed())
     {
         return added;
@@ -520,7 +519,7 @@ Result<std::vector<CodecCard>> pngCards(const PngReadSession& session, bool incl
         {
             if (const auto added = appendContinuedCard(cards, CodecNamespace::Png, std::string(kPngIccKeyword),
                                                        std::to_string(profileBytes),
-                                                       std::string("bytes of embedded colour profile '") +
+                                                       std::string("bytes of embedded color profile '") +
                                                            (name != nullptr ? name : "") + "', preserved as a fact");
                 added.failed())
             {

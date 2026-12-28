@@ -150,7 +150,7 @@ TEST(GHTransformationProgrammaticUiTest, TheColourControlsFollowTheChannelChosen
     ASSERT_TRUE(target != nullptr && *target);
     WindowHandle<GHTransformationProcess> window = openOver<GHTransformationProcess>(**target);
 
-    chooseText(*window, "channelSelector2", QStringLiteral("Colour"));
+    chooseText(*window, "channelSelector2", QStringLiteral("Color"));
     EXPECT_TRUE(shownIn(*window, "colourClipLabel"));
     EXPECT_TRUE(shownIn(*window, "lumCoeffSourceSelector"));
     EXPECT_FALSE(shownIn(*window, "lumCoeffRValue"));
@@ -197,7 +197,7 @@ TEST(GHTransformationProgrammaticUiTest, TheChannelChoicesFollowTheTargetAndAreW
     for (const Choice& choice :
          {Choice{"RGB", GhtChannel::Rgb}, Choice{"Red", GhtChannel::Red}, Choice{"Green", GhtChannel::Green},
           Choice{"Blue", GhtChannel::Blue}, Choice{"Lightness", GhtChannel::Lightness},
-          Choice{"Saturation", GhtChannel::Saturation}, Choice{"Colour", GhtChannel::Colour}})
+          Choice{"Saturation", GhtChannel::Saturation}, Choice{"Color", GhtChannel::Colour}})
     {
         SCOPED_TRACE(choice.label);
         chooseText(*window, "channelSelector2", QString::fromLatin1(choice.label));

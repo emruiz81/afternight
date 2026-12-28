@@ -246,14 +246,14 @@ inline BilateralFilterProcessUiElements buildBilateralFilterProcessUi(QWidget* p
         QCoreApplication::translate("BilateralFilterProcess", "Filter sigma in the coordinate space.", nullptr));
     ui.sigmaColorValue->setToolTip(QCoreApplication::translate(
         "BilateralFilterProcess",
-        "How far a neighbour's value may lie from the centre's and still count, as a fraction of full scale: one this "
+        "How far a neighbor's value may lie from the center's and still count, as a fraction of full scale: one this "
         "far keeps 0.61 of its weight, one three times as far about 1 %.",
         nullptr));
     ui.sigmaColorSlider->setToolTip(ui.sigmaColorValue->toolTip());
     ui.sigmaColorFromImage->setToolTip(
         QCoreApplication::translate("BilateralFilterProcess",
                                     "Sigma Color is three times the noise measured in the target image. Typing a "
-                                    "value unticks it; ticking it again brings the measured value back.",
+                                    "value unchecks it; checking it again brings the measured value back.",
                                     nullptr));
     ui.amountValue->setToolTip(QCoreApplication::translate(
         "BilateralFilterProcess", "Strength of the filter effect (blending with original).", nullptr));

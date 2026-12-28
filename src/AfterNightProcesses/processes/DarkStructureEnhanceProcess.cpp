@@ -105,7 +105,7 @@ newMask(const an::ui::ExecutionScope& scope, const an::ImageDescriptor& source, 
         const std::optional<an::ImageWriteAccess<float>> access = to->write<float>();
         if (image == nullptr || !access.has_value())
         {
-            return refusal(an::ErrorCode::NotInitialized, "the mask cannot be repeated over the colour channels");
+            return refusal(an::ErrorCode::NotInitialized, "the mask cannot be repeated over the color channels");
         }
         const auto view = image->view();
         if (!view.has_value())

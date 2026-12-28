@@ -20,7 +20,7 @@ import unittest
 
 from mkdocs.commands.build import build
 from mkdocs.config import load_config
-from mkdocs.exceptions import Abort, PluginError
+from mkdocs.exceptions import Abort
 
 import guide_model
 
@@ -62,11 +62,14 @@ nav:
 """
 
 PAGES = {
-    'index.md': '---\nkind: home\n---\n# The guide\n\nWelcome.\n',
+    'index.md': ('---\nkind: home\nstarts:\n  - {title: Read the terms, text: Every word., page: '
+                 'reference/glossary.md}\nwants:\n  - {want: Stretch an image, pages: [processes/ht.md, {label: '
+                 'What linear is, page: reference/glossary.md#linear}]}\nmore: [processes/index.md]\n---\n'
+                 '# The guide\n\nWelcome.\n'),
     'processes/index.md': '---\nkind: catalog\nsummary: Every process.\n---\n# Processes\n\nAll of them.\n',
-    'processes/ht.md': ('---\nkind: process\nstage: stretch\nmenu: Process > Intensity Transformations > Histogram '
-                        'Transformation\nsummary: Stretches the image.\n---\n# Histogram Transformation\n\n'
-                        'Opening.\n\n## Steps\n\n| A | B |\n| --- | --- |\n| 1 | 2 |\n'),
+    'processes/ht.md': ('---\nkind: process\nmenu: Process > Intensity Transformations > Histogram '
+                        'Transformation\nsummary: Stretches the image.\nsearch: [brighten]\n---\n# Histogram '
+                        'Transformation\n\nOpening.\n\n## Steps\n\n| A | B |\n| --- | --- |\n| 1 | 2 |\n'),
     'reference/glossary.md': '---\nkind: reference\nsummary: The terms.\n---\n# Glossary\n\n## Linear\n\nData.\n',
 }
 
@@ -75,8 +78,6 @@ class FixtureCase(unittest.TestCase):
     def setUp(self):
         self.root = pathlib.Path(tempfile.mkdtemp())
         self.addCleanup(shutil.rmtree, self.root, True)
-        (self.root / 'data').mkdir()
-        shutil.copyfile(GUIDE / 'data' / 'stages.yml', self.root / 'data' / 'stages.yml')
         for relative, text in PAGES.items():
             self.page(relative, text)
         shutil.copyfile(GUIDE / 'docs' / 'en' / 'assets' / 'images' / 'interface' / 'logo.png',
@@ -128,11 +129,9 @@ class CleanBuildTests(FixtureCase):
         self.assertIn('<h1 id="histogram-transformation">Histogram Transformation</h1>', html)
         self.assertIn('class="wrap layout"', html)
         self.assertNotIn('search/main.js', html)
-        self.assertIn('<p class="summary">Stretches the image.</p>', html)
-        self.assertIn('Process &gt; Intensity Transformations &gt; Histogram Transformation', html)
-        self.assertNotIn('class="stepper', html)
+        self.assertIn('Find it in <strong>Process &gt; Intensity Transformations &gt; Histogram Transformation</strong>.'
+                      '</p>', html)
         self.assertIn('<div class="table-wrap" tabindex="0"><table>', html)
-        self.assertIn('--stage-count:8;--s1:#60A5FA', html)
         self.assertIn('development build', html)
         self.assertIn('../assets/guide/css/tokens.css', html)
 
@@ -142,17 +141,19 @@ class CleanBuildTests(FixtureCase):
         self.assertIn('kind-catalog', self.site('processes/index.html'))
         self.assertIn('kind-reference', self.site('reference/glossary.html'))
 
-    def test_the_search_index_has_an_entry_per_section(self):
+    def test_the_search_index_has_an_entry_per_page_but_the_home_page(self):
         self.build()
         script = self.site('search/search_index.js')
         payload = json.loads(script[len('window.__guideSearchIndex='):script.rindex(';')])
-        locations = [entry['l'] for entry in payload['entries']]
-        self.assertIn('processes/ht.html', locations)
-        self.assertIn('processes/ht.html#steps', locations)
-        self.assertIn('reference/glossary.html#linear', locations)
-        ht = next(entry for entry in payload['entries'] if entry['l'] == 'processes/ht.html')
-        self.assertEqual(ht['s'], 'Processes')
+        entries = {entry['l']: entry for entry in payload['entries']}
+        self.assertEqual(sorted(entries), ['processes/ht.html', 'processes/index.html', 'reference/glossary.html'])
+        self.assertEqual(len(payload['entries']), 3)
+        ht = entries['processes/ht.html']
+        self.assertEqual((ht['t'], ht['s'], ht['h']), ('Histogram Transformation', 'Stretches the image.', ['Steps']))
         self.assertEqual(ht['m'], 'Process > Intensity Transformations > Histogram Transformation')
+        self.assertEqual(ht['k'], ['brighten'])
+        # The catalog shows no body, so nothing in its body is found.
+        self.assertEqual(entries['processes/index.html']['x'], '')
 
     def test_the_404_page_is_built(self):
         self.build()
@@ -167,7 +168,7 @@ class CleanBuildTests(FixtureCase):
 
     INSTALL = ('---\nkind: reference\nsummary: Version <version>. Free.\n---\n# Install\n\n'
                '[Get it](https://github.com/a/b/releases/download/v<version>/AfterNight-<version>-x86_64.AppImage)\n\n'
-               '`chmod +x AfterNight-<version>-x86_64.AppImage`\n')
+               '`chmod +x AfterNight-<version>-x86_64.AppImage`\n\n## Linear\n')
 
     def test_a_release_build_links_its_own_files(self):
         self.page('reference/glossary.md', self.INSTALL)
@@ -207,73 +208,151 @@ class InstallationPageTests(unittest.TestCase):
 
 
 class DataDrawnTests(FixtureCase):
-    def test_the_catalog_lists_each_process_in_the_lane_of_its_stage(self):
-        self.page('processes/crop.md', '---\nkind: process\nstage: any\nmenu: [Process > Geometry > Crop, Image > Crop]'
-                  '\nsummary: Cuts the borders off.\ndata_in: either\ndata_out: either\n---\n# Crop\n')
-        config = (self.root / 'mkdocs.yml').read_text(encoding='utf-8')
-        (self.root / 'mkdocs.yml').write_text(config.replace(
-            '          - Histogram Transformation: processes/ht.md\n',
-            '          - Histogram Transformation: processes/ht.md\n      - Geometry:\n'
-            '          - Crop: processes/crop.md\n'), encoding='utf-8')
-        self.page('processes/index.md', PAGES['processes/index.md'].replace(
-            'summary: Every process.\n', 'summary: Every process.\nreach:\n  - Open the Process menu.\n'))
+    def configure(self, *changes):
+        path = self.root / 'mkdocs.yml'
+        text = path.read_text(encoding='utf-8')
+        for old, new in changes:
+            self.assertEqual(text.count(old), 1, old)
+            text = text.replace(old, new)
+        path.write_text(text, encoding='utf-8')
+
+    # Crop is in two menus, and so in two groups; a reference page beside a process is no process.
+    CROP = ('---\nkind: process\nmenu: [Process > Geometry > Crop, Image > Crop]\nsummary: Cuts the borders off.\n---\n'
+            '# Crop an image\n')
+    GROUPS = ('          - Histogram Transformation: processes/ht.md\n',
+              '          - Histogram Transformation: processes/ht.md\n          - Terms: reference/terms.md\n'
+              '      - Geometry & more:\n          - Crop: processes/crop.md\n'
+              '      - Image menu:\n          - Crop: processes/crop.md\n')
+
+    def add_groups(self):
+        self.page('processes/crop.md', self.CROP)
+        self.page('reference/terms.md', '---\nkind: reference\nsummary: More.\n---\n# Terms\n')
+        self.configure(self.GROUPS)
+
+    def test_the_catalog_lists_the_processes_of_each_group_under_their_names_in_the_menu(self):
+        self.add_groups()
         self.build()
         html = self.site('processes/index.html')
-        self.assertEqual(html.count('<section class="lane"'), 8)
         self.assertNotIn('All of them.', html)
-        self.assertIn('<li>Open the Process menu.</li>', html)
-        stretch = html[html.index('id="stage-stretch"'):html.index('id="stage-finish"')]
-        self.assertIn('<span class="cnt">1 process</span>', stretch)
-        self.assertIn('<h3 class="cath">Stretching</h3>', stretch)
-        self.assertIn('<a href="ht.html">Histogram Transformation</a>', stretch)
-        self.assertIn('<span class="sum">Stretches the image.</span>', stretch)
-        self.assertIn('Process &gt; Intensity Transformations &gt; Histogram Transformation', stretch)
-        any_time = html[html.index('id="stage-any"'):]
-        self.assertIn('<a href="crop.html">Crop</a>', any_time)
-        self.assertIn('Image &gt; Crop', any_time)
-        self.assertIn('<span class="dm dm-either">', any_time)
-        self.assertIn('No process of this stage has a page yet.', html[html.index('id="stage-calibrate"'):
-                                                                      html.index('id="stage-register"')])
+        catalog = html[html.index('<article class="prose catalog">'):html.index('</article>')]
+        self.assertEqual(re.findall(r'<h2 id="([^"]*)">([^<]*)</h2>', catalog),
+                         [('stretching', 'Stretching'), ('geometry-more', 'Geometry &amp; more'),
+                          ('image-menu', 'Image menu')])
+        self.assertEqual(re.findall(r'<dt><a href="([^"]*)">([^<]*)</a></dt>', catalog),
+                         [('ht.html', 'Histogram Transformation'), ('crop.html', 'Crop'), ('crop.html', 'Crop')])
+        self.assertEqual(catalog.count('<dd>Cuts the borders off.</dd>'), 2)
+        self.assertNotIn('Terms', catalog)
 
-    def test_a_link_to_a_lane_of_the_catalog_is_valid(self):
+    def test_a_link_to_a_group_of_the_catalog_is_valid(self):
         self.page('reference/glossary.md', PAGES['reference/glossary.md'] +
-                  '\nSee [the stage](../processes/index.md#stage-stretch).\n')
+                  '\nSee [them](../processes/index.md#stretching).\n')
         self.build()
-        self.assertIn('href="../processes/index.html#stage-stretch"', self.site('reference/glossary.html'))
+        self.assertIn('href="../processes/index.html#stretching"', self.site('reference/glossary.html'))
+
+    def test_the_menu_is_the_same_on_every_page_and_open_where_the_page_is(self):
+        self.add_groups()
+        self.build()
+
+        def menu(relative):
+            html = self.site(relative)
+            return html[html.index('<nav class="site-menu"'):html.index('</nav>', html.index('<nav class="site-menu"'))]
+
+        def opened(relative):
+            return re.findall(r'<details open>\s*<summary>([^<]*)</summary>', menu(relative))
+
+        def entries(relative):
+            return re.findall(r'<a [^>]*>([^<]*)</a>', menu(relative))
+
+        self.assertEqual(entries('index.html'), ['Overview', 'Histogram Transformation', 'Terms', 'Crop', 'Crop',
+                                                 'Glossary'])
+        for relative in ('processes/index.html', 'processes/ht.html', 'reference/glossary.html', '404.html'):
+            self.assertEqual(entries(relative), entries('index.html'), relative)
+        self.assertEqual(opened('index.html'), [])
+        self.assertEqual(opened('404.html'), [])
+        self.assertEqual(opened('processes/ht.html'), ['Processes', 'Stretching'])
+        self.assertEqual(opened('reference/glossary.html'), ['Reference'])
+        self.assertEqual(opened('processes/crop.html'), ['Processes', 'Geometry &amp; more', 'Image menu'])
+        self.assertIn('<a href="ht.html" aria-current="page">Histogram Transformation</a>', menu('processes/ht.html'))
+
+    def test_a_page_of_two_groups_is_one_page(self):
+        self.add_groups()
+        self.build()
+        self.assertEqual(self.site('search/search_index.js').count('"l":"processes/crop.html"'), 1)
+        self.assertIn('Find it in <strong>Process &gt; Geometry &gt; Crop</strong> or <strong>Image &gt; Crop</strong>.',
+                      self.site('processes/crop.html'))
+
+    def test_a_page_of_more_menus_than_a_sentence_holds_names_none(self):
+        self.page('processes/ht.md', PAGES['processes/ht.md'].replace(
+            'menu: Process > Intensity Transformations > Histogram Transformation', 'menu: [A, B, C, D]'))
+        self.build()
+        self.assertNotIn('Find it in', self.site('processes/ht.html'))
+
+    def test_a_page_lists_its_sections_when_it_has_enough_to_choose_from(self):
+        self.page('reference/glossary.md', PAGES['reference/glossary.md'] + '\n## B\n\n### Inside B\n\n## C\n')
+        self.build()
+        self.assertNotIn('On this page', self.site('reference/glossary.html'))
+        self.page('reference/glossary.md', PAGES['reference/glossary.md'] +
+                  '\n## B\n\n### Inside B\n\n## C\n\n## D & E\n')
+        self.build()
+        html = self.site('reference/glossary.html')
+        listed = html[html.index('<nav class="on-page"'):html.index('</nav>', html.index('<nav class="on-page"'))]
+        self.assertEqual(re.findall(r'<a href="([^"]*)">([^<]*)</a>', listed),
+                         [('#linear', 'Linear'), ('#b', 'B'), ('#c', 'C'), ('#d-e', 'D &amp; E')])
+
+    # A page written to the style guide states no summary: its first sentence is one.
+    SHORT = ('---\nkind: process\nmenu: Edit > Trim...\nglance: {state: Any image.}\n---\n# Trim\n\n'
+             'Cuts the **borders** off. It keeps the rest.\n\n1. Open it.\n\n## Settings\n\n'
+             '| Setting | What it does |\n| --- | --- |\n| Width | The size. |\n\n## Good to know\n\n- Once.\n')
+
+    def test_a_short_page_opens_with_what_it_is_for(self):
+        self.page('processes/ht.md', self.SHORT)
+        self.build()
+        html = self.site('processes/ht.html')
+        self.assertEqual(html.count('Cuts the <strong>borders</strong> off.'), 1)
+        self.assertIn('<p class="summary">Cuts the <strong>borders</strong> off. It keeps the rest. Find it in '
+                      '<strong>Edit &gt; Trim...</strong></p>', html)
+        self.assertIn('<meta name="description" content="Cuts the borders off.">', html)
+        self.assertIn('<div class="lead short">', html)
+        self.assertNotIn('id="at-a-glance"', html)
+        self.assertNotIn('as in every process', html)
+        self.assertIn('"s":"Cuts the borders off."', self.site('search/search_index.js').replace('": "', '":"'))
+        self.assertIn('Cuts the borders off.', self.site('processes/index.html'))
+
+    def test_the_settings_of_a_short_page_lead_to_what_every_process_shares(self):
+        self.page('processes/ht.md', self.SHORT)
+        self.configure(('plugins: []\n', 'plugins: []\nextra:\n  guide_every_process: reference/glossary.md\n'))
+        self.build()
+        self.assertIn('<p class="shared">Everything else in the window works <a href="../reference/glossary.html">as in '
+                      'every process</a>.</p>', self.site('processes/ht.html'))
 
     def test_the_home_page_draws_what_its_front_matter_names(self):
-        self.page('index.md', '---\nkind: home\nhero:\n  accent: guide\n  lede: Where to start.\n  actions:\n'
-                  '    - {label: The terms, page: reference/glossary.md}\n    - {label: Processes, page: '
-                  'processes/index.md}\n  image: logo.png\n  alt: The logo.\n  caption: A picture.\n'
-                  'notice: Unfinished.\npaths:\n  - {tag: Look up, title: Read the terms, text: Every word., '
-                  'page: reference/glossary.md}\npopular:\n  - processes/ht.md\n---\n# The guide\n\nWelcome.\n')
         self.build()
         html = self.site('index.html')
         self.assertNotIn('Welcome.', html)
-        self.assertIn('<h1 id="the-guide">The <em>guide</em></h1>', html)
-        self.assertIn('<p class="lede">Where to start.</p>', html)
-        self.assertIn('<a class="btn btn-primary" href="reference/glossary.html">The terms</a>', html)
-        self.assertIn('<a class="btn" href="processes/index.html">Processes</a>', html)
-        self.assertIn('<img src="logo.png" alt="The logo."', html)
-        self.assertIn('<span>Unfinished.</span>', html)
-        self.assertIn('<span class="tag">Look up</span><b>Read the terms</b>', html)
-        self.assertIn('<li><a href="processes/ht.html">Histogram Transformation</a></li>', html)
-        self.assertIn('<span class="count">2 pages</span><b>Processes</b>', html)
-        self.assertIn('<span class="count">1 page</span><b>Reference</b>', html)
-        self.assertNotIn('class="track"', html)
-        script = self.site('search/search_index.js')
-        self.assertIn('Where to start.', script)
-        self.assertNotIn('Welcome.', script)
+        self.assertIn('<h1 id="the-guide">The guide</h1>', html)
+        self.assertIn('<li><a href="reference/glossary.html"><b>Read the terms</b> <span>Every word.</span></a></li>',
+                      html)
+        self.assertIn('Stretch an image <span aria-hidden="true">-</span> <a href="processes/ht.html">Histogram '
+                      'Transformation</a>, <a href="reference/glossary.html#linear">What linear is</a></li>', html)
+        self.assertIn('<li><a href="processes/index.html">Overview</a></li>', html)
+        self.assertEqual(html.count('id="guide-search"'), 1)
 
-    def test_a_process_page_shows_its_position_and_no_glance_until_it_states_one(self):
+    def test_the_header_of_every_page_leads_to_the_downloads_and_searches_the_guide(self):
         self.build()
-        html = self.site('processes/ht.html')
-        self.assertIn('<h2 id="where-it-belongs">Where it belongs</h2>', html)
-        self.assertIn('<p class="k">Comes after</p>', html)
-        self.assertIn('<a href="index.html#stage-noise">Noise &amp; stars</a>', html)
-        self.assertIn('The image turns nonlinear at this stage.', html)
-        self.assertNotIn('id="at-a-glance"', html)
-        self.assertIn('<li><a href="#where-it-belongs">Where it belongs</a>', html)
+        self.assertNotIn('>Download</a>', self.site('processes/ht.html'))
+        self.configure(('plugins: []\n', 'plugins: []\nextra:\n  guide_download: reference/glossary.md\n'))
+        self.build()
+        for relative, link in (('index.html', 'reference/glossary.html'),
+                               ('processes/ht.html', '../reference/glossary.html'),
+                               ('404.html', '/reference/glossary.html')):
+            with self.subTest(relative):
+                html = self.site(relative)
+                self.assertIn('<a class="btn btn-primary download" href="%s">Download</a>' % link, html)
+                self.assertEqual(html.count('id="guide-search"'), 1)
+
+    def test_a_process_page_shows_no_glance_until_it_states_one(self):
+        self.build()
+        self.assertNotIn('id="at-a-glance"', self.site('processes/ht.html'))
 
 
 class ComponentSiteTests(unittest.TestCase):
@@ -293,18 +372,11 @@ class ComponentSiteTests(unittest.TestCase):
     def site(self, relative):
         return (self.out / relative).read_text(encoding='utf-8')
 
-    def test_a_process_page_on_the_new_template(self):
+    def test_a_process_page_shows_its_facts_controls_and_pictures(self):
         html = self.site('processes/stretching/levels.html')
-        self.assertIn('<li class="chip warn"><i aria-hidden="true"></i>Replaces the target</li>', html)
-        self.assertIn('<li class="chip"><b>Preview</b> real-time</li>', html)
         self.assertIn('<figure class="an-figure an-wide"><div class="shotwrap"><a class="glightbox" '
                       'href="../../assets/window.png"', html)
-        self.assertLess(html.index('<figure class="an-figure an-wide">'), html.index('id="where-it-belongs"'))
-        # Its picture is wider than a figure stands among the text: the page leaves its right rail for it, and its
-        # controls are listed under the left navigation.
-        self.assertIn('class="wrap layout layout-two"', html)
-        self.assertNotIn('side-toc', html)
-        self.assertLess(html.index('id="where-it-belongs"'), html.index('id="at-a-glance"'))
+        self.assertLess(html.index('<figure class="an-figure an-wide">'), html.index('id="at-a-glance"'))
         self.assertLess(html.index('id="at-a-glance"'), html.index('id="before-you-start"'))
         self.assertIn('<dt>Enabled when</dt>', html)
         self.assertIn('<dd>Linear data in, nonlinear out</dd>', html)
@@ -312,52 +384,27 @@ class ComponentSiteTests(unittest.TestCase):
         self.assertEqual(html.count('<section class="ctls"'), 2)
         self.assertIn('id="ctl-channel"', html)
         self.assertIn('id="ctl-levels-options-channel"', html)
-        self.assertIn('<li><a href="#ctl-black-point">Black point</a></li>', html)
         self.assertIn('<figure class="an-figure an-pair">', html)
         self.assertIn('<dl class="tsc">', html)
         self.assertNotIn('fence-error', html)
 
-    def test_position_blocks_at_the_first_stage_the_stretch_and_any_time(self):
-        first = self.site('processes/calibration/flat-division.html')
-        self.assertIn('The pipeline starts with this stage.', first)
-        self.assertIn('#stage-register">Register</a>', first)
-        self.assertIn('The image is still linear at this stage.', first)
-        self.assertIn('<i class="linear on" style="--c:var(--s1)"></i>', first)
-        self.assertIn('<li class="chip"><b>Needs</b> A flat master on disk</li>', first)
-        self.assertNotIn('Replaces the target', first)
-        stretch = self.site('processes/stretching/soft-stretch.html')
-        self.assertIn('#stage-noise">Noise &amp; stars</a>', stretch)
-        self.assertIn('#stage-finish">Finish</a>', stretch)
-        self.assertIn('<i class="turn on" style="--c:var(--s6)"></i>', stretch)
-        self.assertNotIn('id="at-a-glance"', stretch)
-        self.assertIn('<dl class="tsc">', stretch)
-        any_time = self.site('processes/geometry/trim.html')
-        self.assertIn('<div class="pos pos-any"', any_time)
-        self.assertIn('It belongs to no one stage', any_time)
-        self.assertNotIn('Comes after', any_time)
-        self.assertNotIn(' on" style="--c', any_time)
+    def test_a_process_page_without_a_glance_has_none(self):
+        html = self.site('processes/stretching/soft-stretch.html')
+        self.assertNotIn('id="at-a-glance"', html)
+        self.assertIn('<dl class="tsc">', html)
 
     def test_the_catalog_and_the_home_page(self):
         catalog = self.site('processes/index.html')
-        counts = [catalog[catalog.index('id="stage-%s"' % stage):].split('<span class="cnt">')[1].split('<')[0]
-                  for stage in ('calibrate', 'register', 'stretch', 'any')]
-        self.assertEqual(counts, ['1 process', '0 processes', '2 processes', '1 process'])
-        self.assertEqual(catalog.count('<li class="prow">'), 4)
-        self.assertIn('<span class="dm dm-nonlinear"><span class="visually-hidden">Image: </span>linear \u2192 nonlinear',
-                      catalog)
+        self.assertEqual(re.findall(r'<h2 id="([^"]*)">', catalog), ['calibration', 'stretching', 'geometry'])
+        self.assertEqual(catalog.count('<dt><a href='), 4)
         home = self.site('index.html')
-        self.assertIn('Finish <em>your pictures</em>', home)
-        self.assertEqual(home.count('<a class="card" href='), 4 + 5)
-        self.assertIn('<a href="start/first-stack.html">First Stack</a>: 4 steps', home)
-        self.assertIn('<li><a href="start/first-stack.html#add-the-frames"><i aria-hidden="true">1</i>Add the frames'
-                      '</a></li>', home)
+        self.assertIn('Finish your pictures</h1>', home)
+        self.assertIn('<a href="start/first-stack.html#add-the-frames">Its step in First Stack</a>', home)
+        self.assertIn('<a href="processes/index.html">Every process</a>', home)
         self.assertNotIn('this body is not shown', home)
 
     def test_a_tutorial_and_a_workflow(self):
         tutorial = self.site('start/first-stack.html')
-        self.assertIn('class="wrap layout layout-two"', tutorial)
-        self.assertNotIn('side-toc', tutorial)
-        self.assertIn('<li><a href="#add-the-frames">Add the frames</a></li>', tutorial)
         self.assertIn('<ul class="branches">', tutorial)
         # A wide picture stands above the steps rather than beside them.
         self.assertIn('<div class="tut tut-wide"><figure class="fig an-figure an-wide">', tutorial)
@@ -366,19 +413,14 @@ class ComponentSiteTests(unittest.TestCase):
         self.assertIn('<details class="wrong">', tutorial)
         self.assertIn('<div class="result">', tutorial)
         self.assertIn('<ul class="nextg">', tutorial)
-        workflow = self.site('workflows/deep-sky.html')
-        self.assertIn('<div class="tut nofig">', workflow)
-        self.assertIn('a plate solver, a star catalog', workflow)
+        self.assertIn('<div class="tut nofig">', self.site('workflows/deep-sky.html'))
 
     def test_an_interface_page_and_plain_markdown(self):
         viewer = self.site('interface/viewer.html')
         self.assertIn('<figure class="an-figure an-wide">', viewer)
-        self.assertIn('class="wrap layout layout-two"', viewer)
         self.assertIn('<dl class="tsc">', viewer)
         self.assertNotIn('class="steps"', viewer)
         markdown = self.site('reference/markdown.html')
-        # A page with no wide picture keeps its right rail.
-        self.assertIn('class="wrap layout"', markdown)
         self.assertEqual(markdown.count('<div class="table-wrap" tabindex="0"><table>'), 1)
         self.assertIn('<div class="admonition see">', markdown)
         self.assertIn('<details class="wrong">', markdown)
@@ -398,9 +440,9 @@ class _Capture(logging.Handler):
 
 
 class WarningTests(FixtureCase):
-    def test_an_unknown_stage_fails_the_strict_build_naming_the_page(self):
-        self.page('processes/ht.md', PAGES['processes/ht.md'].replace('stage: stretch', 'stage: polish'))
-        self.assertBuildWarns('processes/ht.md', "`stage` is 'polish'")
+    def test_front_matter_that_does_not_fit_fails_the_strict_build_naming_the_page(self):
+        self.page('processes/ht.md', PAGES['processes/ht.md'].replace('kind: process\n', 'kind: process\nmasks: all\n'))
+        self.assertBuildWarns('processes/ht.md', "`masks` is 'all'")
 
     def test_a_page_without_front_matter_fails_naming_the_page(self):
         self.page('reference/glossary.md', '# Glossary\n')
@@ -413,7 +455,7 @@ class WarningTests(FixtureCase):
         self.assertTrue(any("`kind` is 'component'" in message for message in handler.messages), handler.messages)
         self.assertIn('kind-reference', self.site('reference/glossary.html'))
 
-    CONTROLS = ('---\nkind: process\nstage: stretch\nmenu: Process > Intensity Transformations > Histogram '
+    CONTROLS = ('---\nkind: process\nmenu: Process > Intensity Transformations > Histogram '
                 'Transformation\nsummary: Stretches the image.\n---\n# Histogram Transformation\n\n## Controls\n\n'
                 '```controls\n%s```\n')
     COMBO = '- name: Channel\n  kind: combo\n  default: RGB\n  options: [RGB, Red]\n  effect: Chooses.\n'
@@ -423,19 +465,18 @@ class WarningTests(FixtureCase):
         self.build()
         html = self.site('processes/ht.html')
         self.assertIn('<div class="ctl" id="ctl-channel">', html)
-        self.assertIn('<li><a href="#ctl-channel">Channel</a></li>', html)
 
     def test_a_controls_block_that_is_not_yaml_fails_naming_the_page_and_the_line(self):
         self.page('processes/ht.md', self.CONTROLS % 'window: Levels\ncontrols:\n  - name: [unclosed\n')
-        self.assertBuildWarns('processes/ht.md:14: controls block: the block is not valid YAML')
+        self.assertBuildWarns('processes/ht.md:13: controls block: the block is not valid YAML')
 
     def test_an_unknown_kind_fails_naming_the_control(self):
         self.page('processes/ht.md', self.CONTROLS % self.COMBO.replace('kind: combo', 'kind: dial'))
-        self.assertBuildWarns('processes/ht.md:12: controls block: control "Channel": unknown kind `dial`')
+        self.assertBuildWarns('processes/ht.md:11: controls block: control "Channel": unknown kind `dial`')
 
     def test_a_combo_without_options_fails_naming_the_control(self):
         self.page('processes/ht.md', self.CONTROLS % self.COMBO.replace('  options: [RGB, Red]\n', ''))
-        self.assertBuildWarns('processes/ht.md:12: controls block: control "Channel": a combo needs `options`')
+        self.assertBuildWarns('processes/ht.md:11: controls block: control "Channel": a combo needs `options`')
 
     def test_a_combo_default_outside_its_options_fails(self):
         self.page('processes/ht.md', self.CONTROLS % self.COMBO.replace('default: RGB', 'default: Luminance'))
@@ -452,18 +493,19 @@ class WarningTests(FixtureCase):
         self.build(strict=False)
         self.assertIn('<div class="fence-error" role="alert">', self.site('processes/ht.html'))
 
-    def test_a_home_page_that_names_no_page_or_no_picture_fails(self):
-        home = ('---\nkind: home\nhero:\n  lede: Start.\n  actions:\n    - {label: Gone, page: gone.md}\n'
-                '  image: absent.png\n  alt: A.\n  caption: C.\npopular: [reference/missing.md]\n---\n# The guide\n')
-        self.page('index.md', home)
-        self.assertBuildWarns('index.md: `hero.actions` names gone.md, which is no page of the nav',
-                              'index.md: `hero.image` names absent.png',
-                              'index.md: `popular` names reference/missing.md')
+    def test_a_home_page_that_names_no_page_or_no_heading_fails(self):
+        self.page('index.md', '---\nkind: home\nstarts:\n  - {title: Gone, text: Gone., page: gone.md}\nwants:\n  - '
+                  '{want: Read, pages: [reference/missing.md, reference/glossary.md#nonlinear]}\nmore: [other.md]\n---\n'
+                  '# The guide\n')
+        self.assertBuildWarns('index.md: `starts` names gone.md, which is no page of the nav',
+                              'index.md: `wants` names reference/missing.md, which is no page of the nav',
+                              'index.md: `wants` names reference/glossary.md#nonlinear, and the page has no such heading',
+                              'index.md: `more` names other.md, which is no page of the nav')
 
-    def test_broken_stage_data_stops_the_build(self):
-        (self.root / 'data' / 'stages.yml').write_text('stages: []\n', encoding='utf-8')
-        with self.assertRaises((PluginError, Abort)):
-            self.build()
+    def test_a_download_page_the_guide_does_not_have_fails(self):
+        path = self.root / 'mkdocs.yml'
+        path.write_text(path.read_text(encoding='utf-8') + 'extra:\n  guide_download: gone.md\n', encoding='utf-8')
+        self.assertBuildWarns('`extra.guide_download` names gone.md, which is no page of the nav')
 
     def test_a_logo_far_wider_than_the_header_draws_it_fails(self):
         # Only the header of a PNG file is read: its signature and the size its IHDR chunk states.

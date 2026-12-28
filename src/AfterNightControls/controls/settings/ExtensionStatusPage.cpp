@@ -1515,8 +1515,8 @@ void ExtensionStatusPage::completeEnvironmentRepair(const an::ui::ExtensionStatu
     if (result.cancelled)
     {
         const QString diagnostic =
-            result.diagnostic.isEmpty() ? tr("Extension environment repair cancelled.") : result.diagnostic;
-        logExtensionStatusPageIssue("environment repair cancelled", diagnostic, false);
+            result.diagnostic.isEmpty() ? tr("Extension environment repair canceled.") : result.diagnostic;
+        logExtensionStatusPageIssue("environment repair canceled", diagnostic, false);
         if (m_SummaryBanner)
         {
             m_SummaryBanner->setTone(an::ui::AnInfoBanner::Tone::Warning);

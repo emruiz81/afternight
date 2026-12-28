@@ -170,7 +170,7 @@ Result<CfaChannelResult> splitCfaBlockPlanes(const ExecutionContext& execution, 
             ErrorCode::IncompatibleArguments, kSplitOperation,
             selection.validity.needsMask()
                 ? "an explicit source mask must be split into one produced plane per block position"
-                : "a value validity rule is preserved without materialising a produced mask");
+                : "a value validity rule is preserved without materializing a produced mask");
     }
     const Status producedMask = demosaic_detail::checkProducedMask(selection.produced, geometry.blockColumns,
                                                                    geometry.blockRows, planeCount, 0u, kSplitOperation);
@@ -344,7 +344,7 @@ Result<CfaChannelResult> joinCfaBlockPlanes(const ExecutionContext& execution, S
             ErrorCode::IncompatibleArguments, kJoinOperation,
             selection.validity.needsMask()
                 ? "explicit source masks must be joined into one produced mosaic mask"
-                : "a value validity rule is preserved without materialising a produced mask");
+                : "a value validity rule is preserved without materializing a produced mask");
     }
     const Status producedMask =
         demosaic_detail::checkProducedMask(selection.produced, destinationLayout.extent().width(),
@@ -478,7 +478,7 @@ Status planCfaSuperPixel(const CfaDescriptor& cfa)
                 return demosaic_detail::demosaicFailure(
                     ErrorCode::IncompatibleArguments, kSuperPixelPlanOperation,
                     "a block of this mosaic holds no site of one of the three filters, so a super-pixel "
-                    "would report a colour it never measured");
+                    "would report a color it never measured");
             }
         }
     }

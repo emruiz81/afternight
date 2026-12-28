@@ -1,3 +1,3 @@
-{#- The page's front matter picks its layout; the guide's hooks fall back to the reference layout for a page whose kind
-    is unknown, and warn about it. -#}
+{#- The hooks pick the page's layout from its front matter: the home page and the catalog are drawn from data, and every
+    other page is a page. -#}
 {% extends "layouts/" ~ gp.layout ~ ".html" %}

@@ -42,7 +42,7 @@ are described once, as recipes, so that the whole guide can be taken again when 
 
 ## The window the pictures show
 
-The script starts the application with a storage root of its own, which it removes afterwards: the dark theme, the
+The script starts the application with a storage root of its own, which it removes afterward: the dark theme, the
 default preset and the Compact density a new profile starts with, the menu bar hidden until Alt, in the `en_US` locale.
 It gives the main window a place and a size before anything else - 1440 x 900 at 100 % unless a recipe says otherwise -
 and draws it at 150 % (`-Scale 1.5`, the toolkit's own factor, whatever the monitor is set to): the window lays out as
@@ -56,9 +56,9 @@ What a picture shows decides how it is taken, so that a page never shrinks a win
   the screen holds at 150 %, so the column shows as much of itself as it can. The canvas is the worked example's pair.
 - **A full page** - Image Integration and Image Integration Lite, Image Calibration, Image Registration, Image Stacking,
   Image List Analyzer - has no column: its picture is the task (`-Crop task`).
-- **A window at its size** - the main window, its centre, a full page, a menu over the window - is taken in a window
-  1280 x 900 at 100 % (`-Width 1280`). Wider than a figure stands among the text, it is a wide figure: its page leaves
-  its right rail for it, and a tutorial shows it above its steps rather than beside them.
+- **A window at its size** - the main window, its center, a full page, a menu over the window - is taken in a window
+  1280 x 900 at 100 % (`-Width 1280`). Wider than a figure stands among the text, it is a wide figure: it takes the width of
+  its page's text, and a tutorial shows it above its steps rather than beside them.
 - **A dialog** is its own window, at the size it opens at.
 - **Image data** - a before-and-after pair, a crop of a view, a canvas - is taken at 100 % (`-Scale 1`): the image view
   draws an image's pixels at the window's own scale, and at 150 % they would be stretched.
@@ -73,7 +73,7 @@ The rail and the top bar are in a picture only on a page about them. What a pict
 | `canvas` | A task's canvas alone |
 | `view` | The image of the image view the main window shows, without the margins beside it |
 | `window` | The whole main window, frame and title bar included |
-| an object name | Any part of the main window: `observatoryRightColumn` (the readout), `observatoryRail`, `observatoryTopBar`, `observatoryCentre` (the centre), `observatoryStatusLine` |
+| an object name | Any part of the main window: `observatoryRightColumn` (the readout), `observatoryRail`, `observatoryTopBar`, `observatoryCentre` (the center), `observatoryStatusLine` |
 
 A dialog is taken as its own window; a task floated in a window of its own (`-Float`) is taken as that window.
 
@@ -126,8 +126,8 @@ Look at every capture before going on: the script cannot tell a window in the wr
 ## The task at work, and the pair
 
 A task as it opens often shows nothing of what it is for: a stretch at its defaults leaves a linear master black. A
-page's opening picture shows the task in the state of the page's worked example, and the worked example of a process
-judged by its result ends with the image before and after. One run takes all three:
+page's opening picture shows the task as its steps leave it, and the page of a process judged by its result ends with the
+image before and after. One run takes all three:
 
 ```cmd
 powershell -NoProfile -ExecutionPolicy Bypass -File build\scripts\tools\capture_guide_screenshots.ps1 ^
@@ -136,7 +136,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File build\scripts\tools\capture_
     -Set "shadowsValue=0.02;midtonesValue=0.02" -Apply
 ```
 
-- `-Set` does in the task what the worked example says, in order, before the picture is taken. A control is named by
+- `-Set` sets in the task the values the picture is taken with, in order, before the picture is taken. A control is named by
   its object name, as the window's inventory under `data/ui/` records it, or by the name it shows. The task's controls
   are looked for in its page only:
 
@@ -165,8 +165,8 @@ powershell -NoProfile -ExecutionPolicy Bypass -File build\scripts\tools\capture_
   same place at the same zoom in both, under the display mode it was opened in. Open a linear master without
   `-Display` for a stretch: the pair then shows the image as it is, black before and visible after.
 - `-Prepare "<menu path>|<control>=<value>;..."` runs a process on the image before any capture: it opens the task, sets
-  it as `-Set` does, applies it and closes it. A page of a process that works on a stretched image names the stretch in
-  its worked example, and is captured with it:
+  it as `-Set` does, applies it and closes it. The page of a process that works on a stretched image is
+  captured with a stretch:
 
   ```cmd
       -Prepare "Process > Intensity Transformations > Histogram Transformation|shadowsValue=0.02;midtonesValue=0.02" ^
@@ -255,20 +255,17 @@ never edit the same lines.
 
 ## Put it on the page
 
-A page shows the picture in a `figure` block, with an alternative text and a caption written while looking at it:
+A page shows the picture in a `figure` block, with an alternative text written while looking at it. The picture of a
+task's column is first cut to what the page's steps and settings name (`--crop` of the optimizing script):
 
 ````markdown
 ```figure
 image: ../../assets/images/processes/stretching/histogram-transformation.webp
 alt: The Histogram Transformation task, described for a reader who cannot see it.
-caption: One sentence that says what the picture shows.
-pins:
-  - {n: 2, x: 91.0, y: 27.5}
 ```
 ````
 
-A pin is placed in percent of the picture's width and height, and its number is the step's. Then run
-`check_user_guide.py --page <page>` and the strict build.
+Then run `check_user_guide.py --page <page>` and the strict build.
 
 A picture written before it is taken adds `owed: true` to its block, and the page shows a frame holding its
 description until then. `check_user_guide.py --owed` lists the pictures still owed; when one is committed, its block
@@ -287,7 +284,7 @@ Each of these cost time once. They are in the script; they are here for whoever 
   window whose object name is `observatoryMainWindow`.
 - **The menu bar shows on Alt.** The script posts Alt to the window before it walks a menu path, as a person shows the
   bar; once an entry is chosen the bar hides again.
-- **A process opens as a task, not as a window.** Its page is the centre's current page, an element whose object name
+- **A process opens as a task, not as a window.** Its page is the center's current page, an element whose object name
   begins with `observatoryTaskPage.`; the script looks for a task's controls in that page alone, and closes it by its
   header's **Close**.
 - **A modal dialog holds the choice that opened it.** The invocation of a menu item through UI Automation whose action

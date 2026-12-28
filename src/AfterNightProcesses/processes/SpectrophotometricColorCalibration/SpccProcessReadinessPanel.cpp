@@ -1629,7 +1629,7 @@ QString formatSpccProcessFinalizationStatus(const SpccRunSummary& summary, const
 
     if (cancelled)
     {
-        return QCoreApplication::translate("SpectrophotometricColorCalibrationProcess", "SPCC cancelled.");
+        return QCoreApplication::translate("SpectrophotometricColorCalibrationProcess", "SPCC canceled.");
     }
 
     const QString failureText = !errorText.trimmed().isEmpty() ? errorText.trimmed() : summary.message.trimmed();

@@ -8,7 +8,7 @@
 The user guide is a MkDocs site in a theme of its own, written in Markdown. It is built from a locked toolchain,
 works when opened from disk, ships inside the installers and is published to GitHub Pages with each release. This document states the
 rules a change to the guide follows: where its parts live, how it is built and shipped, what a page's statements
-are read from, what a complete page contains and how its media is handled.
+are read from and how its media is handled.
 [USER_GUIDE_STYLE.md](USER_GUIDE_STYLE.md) says how a page is written.
 
 ## Contents
@@ -20,14 +20,11 @@ are read from, what a complete page contains and how its media is handled.
 5. [Offline site, packaging and publication](#offline-site-packaging-and-publication)
 6. [Sources of truth](#sources-of-truth)
 7. [Verifying in the application](#verifying-in-the-application)
-8. [Page kinds and templates](#page-kinds-and-templates)
-9. [What a complete page contains](#what-a-complete-page-contains)
-10. [Writing style](#writing-style)
-11. [Media](#media)
-12. [Naming other programs](#naming-other-programs)
-13. [Scope of a change](#scope-of-a-change)
-14. [Definition of done](#definition-of-done)
-15. [Checks](#checks)
+8. [Media](#media)
+9. [Naming other programs](#naming-other-programs)
+10. [Scope of a change](#scope-of-a-change)
+11. [Definition of done](#definition-of-done)
+12. [Checks](#checks)
 
 ## Layout
 
@@ -40,14 +37,13 @@ are read from, what a complete page contains and how its media is handled.
 | `docs/user-guide/SCREENSHOTS.md` | How a picture of the application is captured and prepared ([Media](#media)). |
 | `docs/user-guide/captures/` | The recipes of the guide's pictures: a JSON file per group of pages, each picture with its page, the roles of the data it opens, what it shows and the capture script's options, and `roles.json`, what each role of data is ([Media](#media)). |
 | `docs/user-guide/docs/en/` | The English pages; `mkdocs.yml` names this directory `docs_dir`. |
-| `docs/user-guide/data/` | The guide's data: `stages.yml`, the stages of the pipeline that pages name ([Page metadata](#page-metadata)); `limits.yml`, the budgets of a page, and `vocabulary.yml`, the words a page does not use ([What a complete page contains](#what-a-complete-page-contains)); and `ui/`, the inventory of the controls every process window opens with, and `ui/shell/`, the inventory of the main window's own parts and the record of its menu bar, which tests of the application write ([The windows' controls](#the-windows-controls)). |
+| `docs/user-guide/data/` | The guide's data: `limits.yml`, the budgets of a page, and `vocabulary.yml`, the words a page does not use ([What a complete page contains](#what-a-complete-page-contains)); `searches.yml`, what people type in the search box and the pages that answer it ([Search](#search)); and `ui/`, the inventory of the controls every process window opens with, and `ui/shell/`, the inventory of the main window's own parts and the record of its menu bar, which tests of the application write ([The windows' controls](#the-windows-controls)). |
 | `docs/user-guide/hooks/` | The theme's MkDocs hooks - `guide_hooks.py` (the events, and the only file `mkdocs.yml` names), `guide_fences.py` (the `controls` and `figure` blocks), `guide_html.py` (the passes over each page's HTML) and `guide_search.py` (the search index) - and `guide_model.py`, the schema of the pages' front matter and the readers of the guide's data and navigation, which the hooks and `check_user_guide.py` share; their tests beside them. |
 | `docs/user-guide/hooks/fixtures/components/` | A small made-up guide that shows every page kind and component of the theme. The hooks' tests build it strictly, and it is the site to look at while changing the theme ([Components and blocks](#components-and-blocks)). |
-| `docs/user-guide/theme/` | The theme: `main.html`, `base.html`, `404.html`, a layout per page kind in `layouts/`, the shared parts in `partials/`, and under `assets/guide/` its CSS (`tokens.css` a copy of the website's), JavaScript, fonts and the vendored lunr. |
+| `docs/user-guide/theme/` | The theme: `main.html`, `base.html`, `404.html`, the three layouts in `layouts/`, the shared parts in `partials/`, and under `assets/guide/` its CSS (`tokens.css` a copy of the website's), JavaScript and fonts. |
 | `docs/user-guide/docs/en/assets/images/` | Committed screenshots and example images. |
 | `docs/user-guide/docs/en/assets/javascripts/` | The vendored MathJax runtime with its fonts and configuration, and the Mermaid runtime with its initializer. |
 | `docs/user-guide/MEDIA_PROVENANCE.md` | The provenance of every committed image and retained diagram, and the offline runtime policy. |
-| `docs/user-guide/templates/` | The four page templates ([Page kinds and templates](#page-kinds-and-templates)). |
 | `docs/user-guide/site/` | The built site. Git ignores it, as it ignores the helpers' environment in `docs/user-guide/.venv/`. |
 
 ## Building
@@ -72,8 +68,8 @@ mkdocs serve -f docs/user-guide/mkdocs.yml
   or anchor, a page left out of the nav (`validation` in `mkdocs.yml` raises all three to warnings), front matter
   that does not fit its schema, a `controls` or `figure` block that cannot be drawn. It proves the site's structure,
   not what a page says.
-- `AFTERNIGHT_GUIDE_VERSION` names the version the build states in its footer and on its home page. A release sets
-  it; without it the guide says it was built from the development line.
+- `AFTERNIGHT_GUIDE_VERSION` names the version the build states in its footer and links on the Installation page. A
+  release sets it; without it the guide says it was built from the development line.
 - A new page is listed under `nav:` in `mkdocs.yml` and opens with front matter ([Page metadata](#page-metadata));
   `check_user_guide.py` holds both.
 - The toolchain is four direct pins in `requirements.in`: MkDocs, pinned exactly because MkDocs 2.x loads neither
@@ -94,39 +90,39 @@ guide's hooks and `check_user_guide.py` share, so the build and the check read o
 ```yaml
 ---
 kind: process
-stage: stretch
 menu: Process > Intensity Transformations > Histogram Transformation
-summary: >-
-  Maps the image through a shadows, midtones and highlights transfer, the controlled step from a linear master to a
-  visible picture.
-data_in: linear
-data_out: nonlinear
+search: [stretch, levels, histogram, midtones, black point]
+preview: real-time
+sequences: true
+masks: post-blend
+external: none
+glance:
+  state: >-
+    A calibrated linear master, mono or RGB, after gradient removal and color calibration.
+derived: true
 ---
 ```
 
 | Key | Pages | Value |
 | --- | --- | --- |
-| `kind` | Every page | `home`, `catalog`, `process`, `interface`, `tutorial`, `workflow` or `reference`. It picks the page's layout and the rules it is held to. |
-| `summary` | Every page but the home page | One sentence of at most 40 words saying what the page is for. |
-| `stage` | Process | The stage of `data/stages.yml` where the process belongs. |
-| `stages` | Workflow; a tutorial that walks through part of the pipeline | The stages it spans, in pipeline order. |
-| `menu` | Process; any other page may state it | The menu path as the application shows it, with ` > ` between the levels, or a list of paths. |
-| `data_in`, `data_out` | Process | `linear`, `nonlinear`, `either` or `cfa`: the state the process expects, and the state its result is recorded in. Stated only where the page establishes it. |
+| `kind` | Every page | `home`, `catalog`, `process`, `interface`, `tutorial`, `workflow` or `reference`. It picks the rules the page is held to, and the home page's and the catalog's layout. |
+| `search` | Every page but the home page | The plain words a reader may type for the page that its title and first sentence do not have, a list of short phrases: `[remove stars, starless]` ([Search](#search)). |
+| `menu` | Process; any other page may state it | The menu path as the application shows it, with ` > ` between the levels, or a list of paths. The page says it under its title. |
 | `derived` | Process | `true` when the process's result is computed, in whole or in part, by another project's code or a bundled upstream library, or by an external tool or service, or needs licensed data. The page credits that work ([Naming other programs](#naming-other-programs)). |
-| `needs` | Tutorial, workflow | What it needs from outside AfterNight; an empty list when nothing. |
-| `destructive`, `preview`, `sequences`, `masks`, `external`, `glance` | Process | What the page's "At a glance" shows: whether Apply replaces the target (`true` or `false`), the preview (`real-time`, `static` or `none`), whether sequences are processed, what a mask does (`post-blend`, `modulates` or `none`), what the process needs from outside (`none` or a short phrase), and four texts - `enabled`, `inputs`, `outputs` and `state`. A process page states them all, and `derived` (rule R12). |
-| `controls_ignore` | Process | The window's controls the page leaves out on purpose, each as `{label, reason}`, with the `object` of the one control meant when the window has several of that label ([The windows' controls](#the-windows-controls)). |
-| `hero`, `notice`, `paths`, `popular` | Home | What the home page is drawn from ([Pages drawn from data](#pages-drawn-from-data)). |
-| `reach` | Catalog | The ways to reach a process, a list of sentences under the catalog's summary. |
+| `preview`, `sequences`, `masks`, `external`, `glance` | Process | What the website's list of processes says of it, which the page does not show: the preview (`real-time`, `static` or `none`), whether sequences are processed, what a mask does (`post-blend`, `modulates` or `none`), what the process needs from outside (`none` or a short phrase), and under `glance` the `state` of the image it suits. The website reads its sentence from the page's first paragraph, so these keys stay where they are. A process page states them all, and `derived` (rule R12). |
+| `controls_ignore` | Process | The controls of the window the page does not name on purpose, each as `{label, reason}`, with the `object` of the one control meant when the window has several of that label ([The windows' controls](#the-windows-controls)). |
+| `starts`, `wants`, `more` | Home | What the home page is drawn from ([Pages drawn from data](#pages-drawn-from-data)). |
 
+- **An older page** states a `summary`, which a page written to [USER_GUIDE_STYLE.md](USER_GUIDE_STYLE.md) says in its
+  first sentence, and with it `data_in`, `data_out`, `destructive`, `needs` and the other texts of `glance`, which draw
+  its "At a glance" card. A page that is rewritten drops them all, and is from then on held to the style guide.
 - **One source per fact.** An unknown key is an error. A fact that has a source of its own is not repeated in front
   matter: the title is the page's H1 and its nav label, the category is its nav group, related pages are links in its
-  text, and its length budgets belong to the guide's limits. Duplicated facts drift.
-- **Stages.** `docs/user-guide/data/stages.yml` lists the stages of the pipeline in order - Calibrate, Register, Stack,
-  Gradients & color, Noise & stars, Stretch, Finish - and Any time last, for the tools no one stage owns. Each has a
-  short description and a hue for each theme, readable at 4.5:1 or better on the backgrounds it is drawn on. A process
-  page's stage is its own, not its menu category's: most noise reduction, StarNet and Star Mask work on linear data
-  before the stretch, and their pages say so, so a stage per category would teach the wrong order.
+  text, and its length budget belongs to the guide's limits. Duplicated facts drift.
+- **A process is where the application has it.** The nav has the groups of the Process menu, in the menu's order and
+  under its names, and "Image menu" for the commands of the Image menu; a process is in the group of its `menu`, under
+  the name of its menu entry, and one of two menus is in both. A reader who knows the application then knows the guide,
+  and rule R3 holds it.
 - **Menus.** `check_user_guide.py` reads the application's menus from the shell core's `MenuTree.cpp`, their labels from
   `ActionCatalogue.cpp` and its registered actions from `ProcessRegistryBuiltins.cpp` and from the rows of the table of
   channel and conversion commands in `ChannelActions.cpp`, which the registry registers a command for each of, and the
@@ -151,55 +147,65 @@ The guide is drawn by a theme of its own that wears the website's look: the temp
   import path while it loads it, so the file imports its siblings and registers the `controls` and `figure` blocks
   itself, and the build needs no `PYTHONPATH`. The only plugin is the lightbox; naming `plugins:` at all is what
   keeps MkDocs' own search plugin out.
-- **A layout per kind.** `main.html` extends `layouts/<kind>.html` (workflows share the tutorial layout); the page's
-  front matter picks it. Interface and reference pages render the plain anatomy: left navigation, breadcrumbs, the
-  page head (the H1, lifted out of the content, with the summary and the chips), the lead, the body, the table of
-  contents. A process page adds its position and its "At a glance" card between the lead and the body; a tutorial or
-  workflow has two columns, its table of contents under the left navigation, so that its steps and their figure get
-  the right rail's width; the home page and the catalog are drawn from data
-  ([Pages drawn from data](#pages-drawn-from-data)).
-- **The hooks** (`guide_hooks.py`) read `data/stages.yml` and `AFTERNIGHT_GUIDE_VERSION` (the footer's version, or
-  "development build"), lift each page's H1, wrap tables and make code blocks and display equations reachable by the
-  keyboard, collect the search index, and hand the layouts `guide` (the data every page shares) and `gp` (the page's).
-  Every page whose front matter does not fit the schema is a warning, which the strict build counts; only a data file
-  that cannot be read stops the build.
+- **One layout.** Every page has the same header - the mark, the search box and the Download button, which opens the page
+  `extra.guide_download` names - and the same menu at its left, the whole nav, open where the page is. The page is its
+  title, what it is for with its menu path, a line of links to its sections when it has four or more, and its text
+  (`layouts/page.html`; an older process page's "At a glance" follows its lead). Only the home page and the catalog differ:
+  they are drawn from data ([Pages drawn from data](#pages-drawn-from-data)). Nothing else on a page leads anywhere: a
+  second menu, a trail of parents or a list of the page's controls makes a reader choose where to look before they
+  can look.
+- **The hooks** (`guide_hooks.py`) read `AFTERNIGHT_GUIDE_VERSION` (the footer's version, or "development build"), lift
+  each page's H1, wrap tables and make code blocks and display equations reachable by the keyboard, collect the search
+  index, and hand the layouts `guide` (the data every page shares) and `gp` (the page's). Every page whose front matter
+  does not fit the schema is a warning, which the strict build counts.
 - **The website's skin.** `theme/assets/guide/css/tokens.css` is a verbatim copy of the website's
   `assets/css/tokens.css`, and `guide-tokens.css` holds what only the guide needs. Two files do not justify a shared
-  package; rule R16 of `check_user_guide.py` holds the copy to the website's file where both are at hand. The stage
-  hues come from `data/stages.yml`, written into each page by `base.html`, so they have one source.
+  package; rule R16 of `check_user_guide.py` holds the copy to the website's file where both are at hand.
 - **Fonts are self-hosted:** Inter, Sora and JetBrains Mono, Fontsource's Latin subsets, the same files as the
   website's, under the SIL Open Font License. No font, script or stylesheet comes from the network.
-- **Search without MkDocs' search plugin.** A page opened from disk can neither `fetch()` a file nor start a worker,
-  which the plugin's client needs. The hooks write `search/search_index.js`, one entry per section of every page, as
-  a script that sets `window.__guideSearchIndex`; `search.js` loads it and the vendored lunr 2.3.9 on the first focus
-  of the box or `/`, and indexes it then. lunr's separator is `[\s\-,:!=\[\]()"/]+`, so "image-integration" and "1.5"
-  split as a reader expects. Results are grouped by the guide's section; a process shows its menu path; the keys are
-  `/`, Up, Down, Enter and Esc.
 - **The theme follows the reader.** An inline script in the head sets `data-theme` before the first paint, from the
   choice the toggle stored (read inside `try`, since a browser may keep no storage for a local file) or else from the
-  system's colour scheme; without a stored choice the page follows the system as it changes. The toggle dispatches
-  `an-themechange` for whatever draws in theme colours.
-- **Breakpoints.** Three columns from 1100 px, two from 820 px, one below; the header's section links move behind
-  the menu button below 1024 px, which opens the left navigation as a drawer. Anything wider than the column - a
-  table, a code block, an equation, a diagram - scrolls in its own box, and the page is never wider than the window.
+  system's color scheme; without a stored choice the page follows the system as it changes. The button in the footer
+  dispatches `an-themechange` for whatever draws in theme colors.
+- **Breakpoints.** The menu and the page side by side from 960 px; below it the menu is a drawer the header's button
+  opens, and below 640 px the search results take the window's width. Anything wider than the column - a table, a code
+  block, an equation, a diagram - scrolls in its own box, and the page is never wider than the window.
+
+### Search
+
+A reader who types what they want finds its page. The search answers with pages, not with places inside them: each
+result is a page's name, its menu path and what it is for.
+
+- **No server, no library.** A page opened from disk can neither `fetch()` a file nor start a worker, which the client
+  of MkDocs' own search plugin needs. The hooks write `search/search_index.js`, one entry per page, as a script that
+  sets `window.__guideSearchIndex`, and `search.js` loads it on the first focus of the box or `/`. The keys are `/`,
+  Up, Down, Enter and Esc.
+- **What ranks a page** is `rank` in `search.js`: its name in the menu and its title first, then its `search` words,
+  its first sentence, its headings and at last its text, each word taken without its ending. A page with every word typed
+  comes before a page with some of them.
+- **Plain words.** A reader types "remove stars" and the application says "Starnet++". The words of a page's title and
+  first sentence are found as they are; the ones it does not use go in its `search` list. Give a page the words of its own
+  task only: a word on ten pages finds none of them.
+- **The searches of `data/searches.yml`** are fifty of what people type, each with the pages that answer it. Rule R17
+  runs them on the built site with the search box's own script: every one finds a page of its own among the first three
+  results, and at least `first` of them as the first. When a search a reader made does not find its page, add it there
+  and give the page its words.
 
 ### Components and blocks
 
 A page is plain Markdown. The theme draws some of it as components, found by where it sits, so that a page stays
-readable as text. `guide_html.dress_sections` does this by the words of each `##` heading:
+readable as text:
 
 | Where | Markdown | Drawn as |
 | --- | --- | --- |
-| Process page, `## Steps` | An ordered list; each item a bold lead and a sentence or two | Numbered step cards |
-| Any page, `## When it goes wrong` or `## Troubleshooting` | A definition list: the term is the symptom, the definitions `**Cause.** ...` and `**Fix.** ...` | Troubleshooting cards |
-| Tutorial or workflow, `## Your camera` or `## Your data` | A list of two items, each a bold lead and its text | Branch cards, side by side |
-| Tutorial or workflow, `## Steps` | One `###` heading per step, after an optional `figure` block | Step cards beside the figure, which stays in view from 1100 px; a step the figure does not pin has a plain number |
-| Tutorial or workflow, `## The result` | Text | The result box |
-| Tutorial or workflow, `## Next` | A list of links | Cards |
-| Any page | `!!! see "You should see"` and `??? wrong "If it goes wrong: <symptom>"` | The green checkpoint and the folded amber box, beside `note`, `tip`, `warning` and `danger` |
+| The top of a page | The paragraph under the H1 | The page's first line, followed by where the menu has it |
+| Before the first `##` | A `figure` of a window's column, then the steps | The picture beside the steps from 821 px |
+| Any page | A table whose first column is "Setting" | The table of settings; under a `###` heading its column titles are not repeated |
+| Process page, the end of `## Settings` | - | The link to what every process has (`guide_every_process` in `mkdocs.yml`) |
+| Any page | A line that opens with `Credits:` | The credits, in small text |
 
-Process steps are a list and tutorial steps are headings on purpose: a tutorial's steps get anchors, search entries
-and the home page's step track, and a process's short steps read best as a list.
+An older page has the components of its sections as well: step cards, troubleshooting cards, a tutorial's branches,
+checkpoints and result box, which `guide_html.dress_sections` finds by the words of each `##` heading.
 
 Two fenced blocks hold what Markdown cannot say. Both are YAML read with PyYAML's base loader, so `Off`, `Yes` and
 `No` stay the words a window shows. `guide_fences.py` registers them with SuperFences, which would swallow an
@@ -225,14 +231,14 @@ controls:
 ```
 ````
 
-- **`controls`** holds one window's controls: a mapping of `window` and `controls`, or a plain list on a page with
+- **`controls`** is a block of the older pages, which a table of settings replaces. It holds one window's controls: a mapping of `window` and `controls`, or a plain list on a page with
   one window. A control states `name`, `kind`, `default` and `effect`, and may state `range`, `enabled`, `tradeoff`,
   `scope`, `persistence` and `note`. `kind` is `spinbox`, `slider`, `combo`, `check`, `radio`, `toolbutton`, `button`,
   `field`, `action` or `readout`. A spin box or slider needs `widget.min` and `widget.max` (and may state `step` and
   `decimals`), with a numeric default inside them; one whose range follows the image - a crop cannot be wider than
   the picture - states the end it has, or neither, and says what bounds it in `range`. A combo or radio needs
   `options` that hold its default. Each control is drawn as the widget it is, at its default, with its facets beside
-  it, and gets the anchor `ctl-<name>`, which the page's table of contents lists. The facets take `code`,
+  it, and gets the anchor `ctl-<name>`, which other pages link. The facets take `code`,
   `**bold**` and key caps written as in prose (`++ctrl+shift+k++`), and no other Markdown; a message of the
   application that holds asterisks is quoted as a code span. A parameter table of ten columns cannot be read on a page; a row per control can,
   and it holds the numbers rule R14 compares with the window.
@@ -247,9 +253,9 @@ controls:
   window's controls when the label cannot: the window has several controls of that label, or gives the control no
   caption at all ([The windows' controls](#the-windows-controls)). It draws nothing. A name is listed once in a
   block, unless `object` tells the window's several controls of one label apart.
-- **`figure`** is a picture with `image` (a path relative to the page), `alt` and `caption`, all required, and
-  optional `pins`: `{n, x, y}`, numbered from 1 to match the page's steps and placed in percent of the picture's
-  width and height. With `images:` - two entries of `image`, `alt` and `label` - it is a before-and-after pair,
+- **`figure`** is a picture with `image` (a path relative to the page) and `alt`, both required, and an optional
+  `caption`; an older page's has `pins` too: `{n, x, y}`, numbered from 1 to match the page's steps and placed in
+  percent of the picture's width and height. With `images:` - two entries of `image`, `alt` and `label` - it is a before-and-after pair,
   side by side. The picture must exist; the block writes its size, so the page does not jump while it loads, and its
   own lightbox link, so the lightbox plugin does not wrap the image and shift the pins. A quoted value keeps a comma
   or a colon in a flow mapping: write a pair's entries as block mappings when their `alt` has one.
@@ -270,46 +276,34 @@ The fixture guide under `docs/user-guide/hooks/fixtures/components/` uses every 
 mkdocs build -f docs/user-guide/hooks/fixtures/components/mkdocs.yml -d <a folder outside the repository> --strict
 ```
 
-It reads the guide's theme, hooks and data in place (`extra.guide_root` names the guide's folder for a configuration
-that is not beside it). It loads neither MathJax nor Mermaid, which are checked on the guide's own pages.
+It reads the guide's theme and hooks in place. It loads neither MathJax nor Mermaid, which are checked on the guide's
+own pages.
 
 ### Pages drawn from data
 
-- **A process page's position.** "Where it belongs" shows the stage before, the page's own and the stage after, each
-  leading to its lane of the catalog, and a bar of the seven stages. `data/stages.yml` states where the image stands
-  at each (`data`: `linear` through Noise & stars, `turn` at Stretch, `nonlinear` at Finish), and the page's
-  `data_in` and `data_out` are shown beside it. A page of Any time has one card and no marked stage.
-- **"At a glance"** is drawn from the page's front matter: its menu paths, the image it takes and leaves, what
+- **"At a glance"**, on an older process page, is drawn from its front matter: its menu paths, the image it takes and leaves, what
   becomes of the target, its preview, sequences, masks and tools, then `glance`'s `enabled`, `inputs`, `outputs`
-  and `state`. The head's chips show the same facts in short: "Replaces the target" when `destructive` is true.
-- **The catalog** has no body: its page is its front matter and its H1. It lists every process page in the lane of
-  its `stage`, the lanes in pipeline order with Any time last; inside a lane, by nav group - the Process menu's
-  category - in nav order. A row is the nav label, the page's `summary`, its `menu` paths and `data_in` and
-  `data_out`. A stage per category would teach the wrong order, so the category is the tag and the stage is the
-  lane. Its `reach` sentences follow its summary. A link to a lane is `processes/index.md#stage-<id>`.
-- **The home page** has no body either, and is drawn from its front matter:
+  and `state`.
+- **The catalog** ("All processes") has no body: its page is its front matter and its H1. It lists the processes of each
+  nav group beside it, in nav order, each with its nav label and the first sentence of its page. A link to a group is its name in
+  lower case with dashes: `processes/index.md#noise-reduction`.
+- **The home page** has no body either. It is the search box and what its front matter lists:
 
   ```yaml
-  hero:
-    accent: finish               # words of the H1 drawn in the accent color; optional
-    lede: One or two sentences under the title.
-    actions:                     # one to three; the first is the main one
-      - {label: Run the quick start, page: getting-started/quick-start.md}
-    image: assets/images/interface/hero-screenshot.webp   # with alt and caption, or none of the three
-    alt: What the picture shows.
-    caption: Its caption.
-  notice: A sentence the reader must not miss.   # optional
-  paths:                         # one to four cards
-    - {tag: First session, title: Install and launch, text: What the card leads to., page: getting-started/installation.md}
-  popular:
-    - getting-started/quick-start.md
+  starts:                        # where a new reader starts
+    - {title: Install, text: Windows and Linux, page: getting-started/installation.md}
+  wants:                         # "I want to...", in the reader's words, with the pages that do it
+    - {want: Remove the stars, pages: [processes/star-operations/starnet.md]}
+    - {want: See a dark image, pages: [{label: Autostretch, page: "interface/image-viewer.md#see-a-linear-image"}]}
+  more:                          # the rest
+    - processes/index.md
+    - {label: Walkthroughs, page: workflows/broadband-imaging.md}
   ```
 
-  A page is named by its path under the docs folder, as the nav names it, and its title and address come from the
-  nav; a page or picture the guide does not have fails the strict build. The title is the page's H1. The
-  sections and their page counts come from the nav; and "First stack" lists the
-  `###` steps of the first tutorial in the nav that states `stages`, and is left out while that tutorial has none.
-- **The search** holds the summary of a page drawn from data, not a body the page does not show.
+  A page is named by its path under the docs folder, as the nav names it, with the `#heading` it opens at when that is
+  not its top. A link says the page's nav label, or its own `label`. A page or a heading the guide does not have fails
+  the strict build. The title is the page's H1.
+- **The search** holds no text of a page drawn from data, which shows none.
 - **A release's version and files.** A page writes `<version>` where a release has its number: in the address of a file
   of the release (`https://github.com/<owner>/<repository>/releases/download/v<version>/AfterNightSetup_<version>.exe`),
   in the file's name, and in the sentence `Version <version>.`. A release's guide has the number in each; a
@@ -431,7 +425,7 @@ A page states what the product does, and each statement is read from the product
 
 1. **Reachability and labels:** `src/AfterNightProcesses/app/ProcessRegistryBuiltins.cpp` with the table of channel and
    conversion commands it registers (`src/AfterNightProcesses/processes/ChannelActions.cpp`),
-   `src/AfterNightShellCore/actions/MenuTree.cpp`, `ActionCatalogue.cpp` and `ProcessMenuModel.cpp` (the favourite,
+   `src/AfterNightShellCore/actions/MenuTree.cpp`, `ActionCatalogue.cpp` and `ProcessMenuModel.cpp` (the favorite,
    recent and extensions' processes the process menus list), the Observatory shell's own actions
    (`src/AfterNightShellObservatory/ShellActions.cpp`), the action-state code and the registration of dialogs and
    pages - for Settings, `DialogOrchestrationCoordinator::openSettingsAt`.
@@ -442,7 +436,7 @@ A page states what the product does, and each statement is read from the product
    provenance notes.
 4. **Workflow behavior:** the Image Integration model, workflow, stages and reporting, the sequence
    implementations, the file manager and export code, and the integration tests.
-5. **Recommendations:** repeatable tests and maintainer-reviewed domain guidance. A recommendation is labelled as
+5. **Recommendations:** repeatable tests and maintainer-reviewed domain guidance. A recommendation is labeled as
    guidance, never presented as implementation fact.
 
 Existing guide prose and old plans help find what to read; they are not sources. The guide documents reachable
@@ -510,27 +504,32 @@ and each file lists the controls the window opens with, in the order a person me
   recorded: it is the same in every window, and how much of its toolbar shows depends on the window's width.
 - **What the inventory does not have:** a dialog one of the window's buttons opens, a window that is no registered
   process, such as Plate Solve, and a part the window draws itself - a histogram with its handles, a curve with
-  its points. A page describes those in `controls` blocks named for them ("The histograms", "Sequence progress"),
-  which rule R14 does not hold. What a window only shows is a `readout` in the window's own block
-  ([Components and blocks](#components-and-blocks)).
+  its points. A page names those in its steps, or in a row of its settings whose text opens with "Shows", which rule R14
+  does not look for in the window.
 
 **Rule R14 holds a process page to its windows** ([Checks](#checks)). The page's windows are the ones
 its `menu` reaches that no other page names more exactly, so the Non-Interactive Processes page, which names whole
 submenus, is not held to the windows that have pages of their own.
 
-- Every control of the inventory is in a `controls` block, under its label and in the window's order; or the
-  page's `controls_ignore` names it with a reason; or it is `shared`.
-- Every control a block lists is in the window, and its `kind`, its `default`, the numbers of its `widget` and its
-  `options` are the window's. A `readout` is not looked for. What `varies` names is the writer's to say, and so are the choices of a list the
-  window opens empty, which it fills from what is installed or open.
-- A block is of the page's window when it states no `window` or the window's title, and of one tab or group of it
-  when `window` is that tab's or group's title. A page of several windows names the window of each block.
-- Where the window has a label more than once - three boxes in a row under one caption - each entry states its
-  `object`. A control the window gives no caption appears in the inventory under its object name: the writer names
-  it, and `object` finds it.
+- Every control of the inventory is named by the page: in the first column of a table of settings, under its label
+  without the colon, or in bold anywhere in the text; or the page's `controls_ignore` names it with a reason; or it is
+  `shared`, or one of the `every_process` labels of `limits.yml`. A command of a menu button is named with its button.
+- Every name in the first column is a control of the window, unless its row's text opens with "Shows". A row may name
+  several, with commas between them. Under a `###` heading that is the title of a tab or a group, a name is that
+  tab's.
+- A bold name in the second column is a control, a choice or a tab of the window, unless it is a menu path or a link.
+  "Default **0.50**", "On by default" and "Off by default" are what the window opens with. The other numbers of the
+  inventory are not on the page: the window shows them.
+- An older page is held through its `controls` blocks: every control in one, and its `kind`, `default`, numbers and
+  `options` the window's. A block is of the page's window when it states no `window` or the window's title, and of one
+  tab or group of it when `window` is that tab's or group's title. Where the window has a label more than once, each
+  entry states its `object`.
 
-**A new page's blocks start from the inventory.** The names, kinds, defaults, numbers and choices of a `controls`
-block are copied from the window's file, in the window's order; the writer adds what each control does.
+The Settings window is no process and has no inventory. The names on its page are held to the texts of its sources,
+`src/AfterNightControls/controls/settings/`.
+
+**A new page's settings start from the inventory.** The names are copied from the window's file, in the window's order;
+the writer adds what each one does.
 
 ### The main window's own controls
 
@@ -554,7 +553,7 @@ order a person meets them, each under the name assistive technology gives it.
 - **What it leaves out** follows what a person opened, not the part: the steps of the history strip, a task's item in
   the rail, a slot of the floating toolbar that the view shown has not filled. What only follows the image - the
   channel a view shows, the images the status line lists - is recorded as varying.
-- **Rule R14 holds the interface pages to it.** A `controls` block of an interface page whose `window` is a part's
+- **Rule R14 holds the older interface pages to it.** A `controls` block of an interface page whose `window` is a part's
   title, or the title of a group in one (a readout card, "Task header"), is held to that part as a process page's block
   is to its window. Every part is named by one interface page's block, and every control of it is listed there, or in
   another interface page's block of it, or named in the page's `controls_ignore` with the reason.
@@ -585,132 +584,9 @@ Source and focused tests come first; the running application is for what they ca
    route or a short manual inspection, and state nothing the inspection did not show.
 
 Opening a dialog does not show persistence, algorithm execution, output quality or the readiness of an external
-tool. A statement about an external tool's contract, a supported version, a standard or a licence is read from that
+tool. A statement about an external tool's contract, a supported version, a standard or a license is read from that
 tool's or standard's own documentation, which the page then credits. The pull request says which windows were
 observed, as it says which sources were read.
-
-## Page kinds and templates
-
-A page's `kind` ([Page metadata](#page-metadata)) picks its layout, its template and the rules it is held to:
-
-| Kind | Template | Pages |
-| --- | --- | --- |
-| `process` | `docs/user-guide/templates/PROCESS_PAGE_TEMPLATE.md` | One process of the Process menu, under `processes/<group>/`. |
-| `interface` | `docs/user-guide/templates/INTERFACE_PAGE_TEMPLATE.md` | A window, a panel or a part of the application that is not a process, under `interface/` and `extensions/`. |
-| `tutorial`, `workflow` | `docs/user-guide/templates/TUTORIAL_PAGE_TEMPLATE.md` | A task done from start to finish: a tutorial under `getting-started/`, a workflow, which takes a kind of data through the pipeline, under `workflows/`. |
-| `reference` | `docs/user-guide/templates/REFERENCE_PAGE_TEMPLATE.md` | What a reader looks up: the pages under `reference/`, Installation, Supported Formats, and the reference page a process page splits off. |
-| `home`, `catalog` | None | Drawn from their front matter ([Pages drawn from data](#pages-drawn-from-data)); they have no body. |
-
-A template is the page to start from: its front matter with every key, its sections in order, a placeholder where
-the text goes, and a comment at each section saying what it holds and how much. Copy it, replace the placeholders
-and delete the comments. The sections are fixed, and rule R7 of `check_user_guide.py` holds a page to them, for two
-reasons. A reader who has used one process page finds the steps, the controls and the troubleshooting of the next
-in the same place. And the theme draws its components by the words of those headings
-([Components and blocks](#components-and-blocks)), so a renamed section is drawn as plain text.
-
-| Kind | Sections, in order |
-| --- | --- |
-| Process | The opening and the window's figure, then `Before you start`, `Steps`, `Controls`, `How it works` (with `Model`, `Boundaries` and `Worked example` as the page needs them), `Starting points` (optional), `When it goes wrong`, `Related` and `Credits` (when there is something to credit). |
-| Interface | The opening and a figure with numbered pins, then `What you see`, `What you can do`, `Controls` (optional), `When it goes wrong`, `Related` and `Credits` (optional). |
-| Tutorial, workflow | The opening, then `What you need`, `Your camera` or `Your data` (optional), `Steps` (one `###` heading per step), `The result`, `Next` and `Credits` (optional). |
-| Reference | The opening, then sections of its own. The glossary alone is fixed: `## <letter>` sections in alphabetical order, each holding `### <term>` entries. |
-
-A subsection has a place too: a `###` heading names a step of a tutorial, a task of an interface page, a window or
-tab under `Controls`, or one of the three parts of `How it works`. There is no fourth level. A page that needs more
-structure than its template has is two pages: the page, and a reference page beside it.
-
-**Every page is held to its template from the day it is added:** a new page is written on its template whole, in
-the change that adds it, and no page can excuse itself from a rule.
-
-## What a complete page contains
-
-A page carries what its reader needs and nothing about how it was written ([Sources of truth](#sources-of-truth)).
-[USER_GUIDE_STYLE.md](USER_GUIDE_STYLE.md) says how each part is worded.
-
-### Every page
-
-- **Front matter** that is complete for its kind, and a summary of one sentence.
-- **An opening** without a heading that says what the page is about, before anything else.
-- **Its template's sections,** in order, each holding what the template says.
-- **No proof, no code names and no dating:** the vocabulary of `docs/user-guide/data/vocabulary.yml`.
-- **Tables a reader can read:** five columns at most. What has more facets than that is a definition list, or the
-  facets of a control.
-- **Links that lead somewhere:** related pages by title, glossary terms on first use.
-
-### A process page
-
-1. **The opening** says what the process does and what Apply produces.
-2. **The figure** shows the window; its pins carry the numbers of the steps.
-3. **Before you start:** what the image must be, what to do first, and what Apply cannot give back.
-4. **Steps:** an ordered list, each step a bold lead and a sentence or two, the last one ending in something the
-   reader can see.
-5. **Controls:** every control of the window in a `controls` block, in the window's order, with its kind, default,
-   range and choices as the window has them and its effect as a sentence. The other facets - `range`, `enabled`,
-   `tradeoff`, `scope`, `persistence`, `note` - hold what a reader looks up: when the control is enabled, what it
-   costs, whether it acts on the preview or on Apply, how long its value is kept. A control the page leaves out is
-   listed under `controls_ignore` with the reason. Rule R14 holds the block to the window's inventory
-   ([The windows' controls](#the-windows-controls)).
-6. **How it works:** a few numbered statements of what the process does, in order; then, as the page needs them,
-   the model with its equations, the boundaries (edges, invalid samples, cancellation) and a worked example with
-   its settings and its result. The settings are ones a reader can type, the result is worked out with the page's
-   own equations for a value the reader can find - the background's median - and the opening picture and the
-   before-and-after pair show those same settings.
-7. **Starting points,** where there are some: a small table of situation, where to start and what to adjust next.
-   A recommendation is given as one, and no result is stated that was not computed or observed.
-8. **When it goes wrong:** the warnings a reader must not miss, then the symptoms with their cause and their fix.
-9. **Related:** the pages a reader goes to next, each with its reason.
-10. **Credits,** when the process is derived or the explanation rests on a paper or a standard
-    ([Naming other programs](#naming-other-programs)).
-
-A page that is rewritten still states every fact it stated before: in its prose, in a control's facets, or on its
-reference page. A rewrite drops only what proves.
-
-### An interface page
-
-The opening, and a figure of the part with a numbered pin on each thing worth naming. `What you see` is the
-numbered list of those things, each with what it is for. `What you can do` gives the tasks as instructions. Its
-controls, where the list does not say it all, are in `controls` blocks. Then what goes wrong, and where to go next.
-
-### A tutorial or a workflow
-
-The opening says what the reader starts with and ends with. `What you need` is a list. `Your camera` or
-`Your data` holds the one choice that changes the steps, as two cases. Each step is a `###` heading that is an
-instruction, with what to do, a checkpoint - `!!! see "You should see"` - wherever the page can name one, and at
-most one `??? wrong "If it goes wrong: <symptom>"`. `The result` says what the reader has now, and `Next` where to
-go from here.
-
-### Budgets
-
-`docs/user-guide/data/limits.yml` holds how much a page may hold, and rule R8 holds a page to it:
-
-| Kind | Words | Steps | Troubleshooting entries | Also |
-| --- | --- | --- | --- | --- |
-| Process | 1,800 (large 4,000) | 9 (large 12) | 8 (large 12) | The opening 120 words; 6 bullets before you start; 5 statements and 5 boundaries; 4 rows of starting points; 4 warnings; 6 related links; 8 credits. |
-| Interface | 1,200 (large 3,000) | - | 6 | 6 related links. |
-| Tutorial, workflow | 2,500 | 12 | One `wrong` box per step | - |
-| Reference | - | - | - | A glossary entry 80 words. |
-
-Every page: a summary of 40 words and tables of five columns. The file is the source of these numbers; the table is
-here to be read.
-
-- **Words** are counted in the page's Markdown body. Its front matter, its fenced blocks (controls, figures, code,
-  diagrams), its math, and its credits do not count: what a reader looks up is not what makes a page long to read.
-- **The budgets are upper bounds only.** A lower limit invites padding on a page that has little to say.
-- **Budgets are in one file, not in front matter,** so that a page cannot grant itself an exception and the numbers
-  change in one place.
-- **Large pages** are named in `limits.yml`: the windows with workflow-scale controls (Image Integration, Image
-  Registration, Image Calibration, Image Stacking), the solver and the catalog-backed color calibrations, the page
-  that covers many operations (Non-Interactive Processes), the pages with an external tool or an expression
-  language (Starnet++, Pixel Math), and the Settings dialog. A window with many controls and one job is not large:
-  its controls sit in their block, which is not counted.
-- **A page over its budget splits;** it does not grow headings. A process page splits off `<page>-reference.md`,
-  a reference page beside it, for the facts its budget leaves out, and links it under `Related`.
-
-## Writing style
-
-[USER_GUIDE_STYLE.md](USER_GUIDE_STYLE.md) is the style guide: who reads which kind of page, voice and sentences,
-what a page does not say, how the interface, numbers, pictures, equations, callouts and troubleshooting are
-written, links, credits and length.
 
 ## Media
 
@@ -731,13 +607,13 @@ written, links, credits and length.
   it shows as much of itself as it can, with the real-time preview on; a full page (the integration processes) shows
   the task whole. The rail and the top bar are in a picture only on a page about them; an interface page shows the
   whole window, taken 1280 x 900, or the part it is about, and a dialog is its own window.
-- **Wide pictures.** A picture wider than a figure stands among the text (760 px) is a wide figure: its page leaves its
-  right rail for it - the table of contents and a process page's controls move under the left navigation - and a
-  tutorial shows it above its steps rather than beside them. A window's picture is wide; a column never is.
-- **The task at work.** A process page's opening picture shows the task in the state of the page's worked example,
-  not as it opens: a stretch at its defaults shows a black preview and a histogram that is one spike, which tells a
-  reader nothing of what the process is for. The caption names the settings, and the capture script sets them
-  (`-Set`).
+- **Wide pictures.** A picture wider than a figure stands among the text (760 px) is a wide figure: it takes the width
+  of the page's text, and a tutorial shows it above its steps rather than beside them. A window's picture is wide; a
+  column never is.
+- **The task at work.** A process page's opening picture shows the task as the page's steps leave it, not as it opens:
+  a stretch at its defaults shows a black preview and a histogram that is one spike, which tells a reader nothing of
+  what the process is for. The capture script sets the values (`-Set`). The picture is cut to what the steps and the
+  settings name: a column's preview and its empty foot say nothing on the page.
 - **The tools.** `build/scripts/tools/capture_guide_screenshots.ps1` takes the picture that way from a deployed
   build, and `build/scripts/tools/optimize_guide_image.py` makes the capture fit the limits and prints its
   provenance row; [docs/user-guide/SCREENSHOTS.md](../user-guide/SCREENSHOTS.md) is the recipe. The capture script
@@ -750,39 +626,32 @@ written, links, credits and length.
 - **The data** is the maintainer's own, or data the project may publish: a linear color master for the color, noise,
   stretch and finishing pages; a stretched copy of it for the finishing pages; the frame sets the workflows name
   for calibration, registration and stacking; a synthetic frame for a tool that needs no sky.
-- **Pins** are placed in percent of the picture's width and height while looking at it, and carry the numbers of
-  the steps they point at.
-- **Before and after.** For a process judged by its result (`before_after_groups` in `limits.yml`), the same region
-  before and after Apply with the worked example's settings, under the same display mode, which the caption
-  names. A process that changes the tone of the whole picture - a stretch, a curve - shows the whole frame; one
+- **Before and after.** For a process judged by its result, the same region before and after Apply, under the same
+  display mode. A process that changes the tone of the whole picture - a stretch, a curve - shows the whole frame; one
   whose effect is in the detail - noise, sharpening, stars - shows a crop at 100 %. The capture script takes both
   from the image's view in one run (`-Apply`), the upper two thirds of it, clear of its floating toolbar, so the two
   are the same place at the same zoom.
-- **A process that works on a stretched image** is captured on the linear master after the stretch its worked
-  example names, which the capture script applies first (`-Prepare`): the guide's data stays one file, and a
-  reader can reproduce the picture from the page.
+- **A process that works on a stretched image** is captured on the linear master after a stretch, which the capture
+  script applies first (`-Prepare`): the guide's data stays one file.
 - **Provenance.** `docs/user-guide/MEDIA_PROVENANCE.md` has a row for every committed picture, by
-  its path under the docs folder: its creator or source, its licence or permission, its date, its SHA-256, how to
+  its path under the docs folder: its creator or source, its license or permission, its date, its SHA-256, how to
   update it and the data it shows. A captured window's row is the one the optimizing script prints - the picture,
   what it shows, the data in it, the day and the application commit it was captured from, and its SHA-256 - under
   the heading of its pages' group in "Captured windows", so that two groups of pages never edit the same lines.
-  The file records the vendored runtimes and fonts too, with their licences, and a retained inline diagram by the
+  The file records the vendored runtimes and fonts too, with their licenses, and a retained inline diagram by the
   SHA-256 of its source with LF line endings: the complete Mermaid fence and its trailing newline. A picture is
   committed with its row, in the same change.
-- **A page shows only a picture that exists,** in a `figure` block, with a caption and an alternative text written
-  for the reader. A picture not yet taken states `owed: true` on its block, which keeps its caption, alternative
-  text and pins for it: the page draws a frame that says the picture is to come and holds its description,
+- **A page shows only a picture that exists,** in a `figure` block, with an alternative text written for a reader who
+  cannot see it. A picture not yet taken states `owed: true` on its block, which keeps its alternative text for it: the page draws a frame that says the picture is to come and holds its description,
   `check_user_guide.py` counts it (`--owed` lists every one), and `--no-owed` refuses it, for a build that must
-  show every picture. The block drops `owed` in the change that commits the picture. A process page of
-  `before_after_groups` that shows no pair on purpose - DeepSNR's, a program whose licence limits what its
-  outputs may be used for - is named in `before_after_exempt` of `limits.yml` with its reason, instead of owing
-  a pair for ever.
+  show every picture. The block drops `owed` in the change that commits the picture. DeepSNR's page shows no pair on
+  purpose: the program's license limits what its outputs may be used for.
 - **Recapture with the window.** A change that alters a window, a task or a part of the main window recaptures its
   picture, from its recipe, in the same change.
 - **What may be committed.** Captures and processed examples made by the maintainer from data the project may
   publish. No third-party astrophotography images, catalog screenshots, captures of other applications or
   downloaded media unless redistribution in the repository and the installers is explicitly allowed; unknown
-  permission keeps an image out. A capture never shows credentials, tokens, licence secrets, private repositories
+  permission keeps an image out. A capture never shows credentials, tokens, license secrets, private repositories
   or endpoints, device serials or unrelated personal data.
 - **Diagrams.** Prefer a Mermaid diagram for a pipeline, a data flow, an algorithm or a decision. The render tool
   fails a page whose diagram does not render ([Checks](#checks)).
@@ -796,11 +665,11 @@ format or a behavior the product reproduces; it never compares AfterNight with o
 program says why it is named - "derived from", "ported from", "reads the files it writes".
 
 **Credits stay on the page.** The page of a derived process - one that states `derived: true`
-([Page metadata](#page-metadata)) - credits the upstream work, its authors and its licence, with a link, under
-`## Credits`, as "Credit for derived code" in `AGENTS.md` requires; rule R6 of `check_user_guide.py` refuses such a
-page without one. Any page credits there the papers, standards and upstream documentation its explanation rests
-on. A credit links outside the repository: it names no AfterNight file or test, says nothing of which source is
-authoritative, and carries no date on which a link was checked. A page with nothing to credit has no such section.
+([Page metadata](#page-metadata)) - names the upstream work, its authors and its license in a last line that opens with
+`Credits:`, as "Credit for derived code" in `AGENTS.md` requires; rule R6 of `check_user_guide.py` refuses such a page
+without one. A page whose process draws on many works names them, and leads to **About > About AfterNight** for their
+authors and licenses, where the application credits every one. An older page has a `## Credits` section instead. A page
+with nothing to credit has no such line.
 
 ## Scope of a change
 
@@ -818,31 +687,19 @@ authoritative, and carries no date on which a link was checked. A page with noth
 
 A page is done when:
 
-1. **Front matter.** It is complete and valid for the page's kind, and the page sits in the right stage of the
-   catalog with the right neighbours.
-2. **The picture** comes first, the caption is true to it, and its pins match the steps.
-3. **Structure.** The sections are exactly its template's; the page is within its budgets, says none of the
-   forbidden vocabulary and has no table wider than five columns.
-4. **Controls.** Every control of the window is in a `controls` block in the window's order, with its label, kind,
-   default, range and choices as the window's inventory has them (rule R14). Defaults and ranges are not repeated
-   in the prose.
-5. **Facts kept.** Every fact the page stated before is still stated: in its prose, in a control's facets or on its
-   reference page. A process judged by its result shows a before-and-after pair.
-6. **Steps** end in something the reader can see, and a tutorial has a checkpoint wherever the page can name one.
-7. **Equations** are typeset and numbered, with their symbols defined.
-8. **Troubleshooting** entries are symptom, cause and fix.
-9. **Links.** Related links resolve, glossary terms are linked on first use, and a derived page carries its
-   credits.
-10. **Truth.** Every statement was read in the product's source or seen in the window
-    ([Sources of truth](#sources-of-truth)), and the pull request lists, for the page, the sources read and the
-    windows observed. The page itself carries no record of how it was written.
-11. **Checks.** `check_user_guide.py` reports no error and no warning on the page; the strict build passes; and
-    the page was rendered from disk with the network blocked, in Chromium and Firefox, at 1440, 1024 and 390 px,
-    in both themes ([Checks](#checks)).
+1. **It can be followed.** Somebody did its steps with the window open, and saw what the page says.
+2. **It is short.** It has the parts [USER_GUIDE_STYLE.md](USER_GUIDE_STYLE.md) names and no others, within its budget.
+3. **It is found.** The page is in the nav where the application has it, and the search finds it by the plain words for
+   what it does.
+4. **It is true.** Every statement was read in the product's source or seen in the window
+   ([Sources of truth](#sources-of-truth)), and the pull request lists, for the page, the sources read and the windows
+   observed. The page itself carries no record of how it was written.
+5. **It passes.** `check_user_guide.py` reports no error and no warning on the page; the strict build passes; and the
+   page was rendered from disk with the network blocked, in Chromium and Firefox, at 1440, 1024 and 390 px, in both
+   themes ([Checks](#checks)).
 
-A change that touches the guide without rewriting a page - a correction, a new control's row, a recaptured picture
-- is done when what it changed is accurate, navigation, front matter, the glossary, related links and the media
-provenance still agree, `git diff --check` passes, the diff holds nothing unrelated, and the checks below pass.
+A change that touches the guide without rewriting a page - a correction, a new setting's row, a recaptured picture
+- is done when what it changed is accurate, navigation, front matter, links and the media provenance still agree, `git diff --check` passes, the diff holds nothing unrelated, and the checks below pass.
 
 ## Checks
 
@@ -851,7 +708,7 @@ Run from the repository root:
 | Command | Checks |
 | --- | --- |
 | `python build/scripts/tools/build_user_guide.py` | The strict build from the lock. |
-| `python build/scripts/tools/check_user_guide.py --site docs/user-guide/site`, with its test `python build/scripts/tools/check_user_guide_test.py` and the hooks' `python -m unittest discover -s docs/user-guide/hooks -p "*_test.py"`, all run with the toolchain's Python | Each page's front matter, nav entry, H1, menu paths, images and credits; its sections, budgets, vocabulary, figures, glossary links and controls; the application's help table; and what the built site references. `docs.yml` runs all three after the strict build. |
+| `python build/scripts/tools/check_user_guide.py --site docs/user-guide/site`, with its test `python build/scripts/tools/check_user_guide_test.py` and the hooks' `python -m unittest discover -s docs/user-guide/hooks -p "*_test.py"`, all run with the toolchain's Python | Each page's front matter, nav entry, H1, menu paths, images and credits; its shape, budget, vocabulary, pictures and settings; the application's help table; what the built site references, and what its search finds. `docs.yml` runs all three after the strict build. |
 | `python build/scripts/tools/check_user_guide.py --page <page>` | One page, with its count of words against its budget: the command to run while writing it. |
 | `bin\clang-cl\release\Test_ProcessesShared.exe --gtest_filter=ProcessUiInventoryTest.*`, with `AFTERNIGHT_TEST_STORAGE_ROOT` set | That every process window still opens with the controls `data/ui/` records ([The windows' controls](#the-windows-controls)). It runs with the application's suites, on both platforms. |
 | `python build/scripts/tools/optimize_guide_image_test.py` | The tool that prepares a picture. It needs Pillow and skips without it. |
@@ -866,57 +723,49 @@ nothing. `--page <page>` holds only the pages named, and ends with each one's co
 which rule R8 otherwise states only once a page is over; the parts that need the whole guide - nav entries, menu
 coverage, the help table and unused images - then do not run.
 
-- R2 holds each page's front matter to its schema and the stage ids to `data/stages.yml`.
-- R3 holds every page to the nav and to exactly one H1, and every nav entry to a page.
+- R2 holds each page's front matter to its schema.
+- R3 holds every page to the nav and to exactly one H1, every nav entry to a page, and a process to the group and the
+  name its `menu` gives it ([Page metadata](#page-metadata)).
 - R4 holds the `menu` paths to the application's menus, and every registered action, and every other action of the
   Process menu, to some page's `menu` ([Page metadata](#page-metadata)).
 - R5 holds every image a page shows to a file spelled in its own case, and warns about an image under
   `assets/images` that no page, `README.md`, logo or favicon shows.
-- R6 holds every page that states `derived: true` to a `## Credits` section that says something
-  ([Naming other programs](#naming-other-programs)).
+- R6 holds every page that states `derived: true` to a `Credits:` line, an older one to a `## Credits` section that says
+  something ([Naming other programs](#naming-other-programs)).
 - R15 holds the application's help table to the guide: every page it names exists, every registered action opens
   one, and the page is one whose `menu` reaches the action ([Help from a process window](#help-from-a-process-window)).
 
-R7 to R14 hold every page to its template, its budgets, the style guide and its windows:
+R7 to R14 hold a page to [USER_GUIDE_STYLE.md](USER_GUIDE_STYLE.md) and to its windows. An older page is held to R9, to
+R11 and to the `controls` blocks of R14:
 
-- R7 holds the page's sections to its template's, in order, with no others, and the parts the theme draws to their
-  shape: a process page's steps an ordered list with bold leads, its controls in a `controls` block, a tutorial's
-  steps `###` headings, a troubleshooting entry a `**Cause.**` and a `**Fix.**`. The home page and the catalog
-  have nothing below their H1.
-- R8 holds the page to the budgets of `data/limits.yml`
-  ([What a complete page contains](#what-a-complete-page-contains)).
+- R7 holds a page to its shape: a sentence that says what it is for; on a process page the steps before the first
+  section, then `## Settings` and `## Good to know` and no other; no empty section, no heading below `###`, no equation
+  and, on every page, no box to check. The home page and the catalog have nothing below their H1.
+- R8 holds the words a page shows, its tables and captions as well, to its budget in `data/limits.yml`.
 - R9 refuses the words of `data/vocabulary.yml` in what the page says: its prose, the sentences of its front matter,
-  the facets of its `controls` blocks and the captions of its figures. Fenced code, math and the addresses of links
+  the captions of its figures and, on an older page, the facets of its `controls` blocks. Fenced code, math and the addresses of links
   are not read. A code span is read only for the names of source - a file, a test, a scoped name - because a
   function in a code span may be what the reader types, and a source file's name is a citation however it is set.
   A label of the application that holds one of the words goes on the file's allow-list, with its page and the
   reason; an allowance its page does not use is a warning. An HTML comment is refused too: it is a note for the
   page's authors.
-- R10 holds every picture to a `figure` block with a caption and an alternative text, a process or interface page
-  to one opening figure before its first section, each pin to a step, and each item of an interface page's
-  `What you see` to a pin. It warns when a process page of a group under `before_after_groups` shows no
-  before-and-after pair in its worked example, unless `before_after_exempt` names the page with its reason, and
-  when such an entry excuses nothing.
+- R10 holds every picture to a `figure` block with an alternative text, and a process page to one picture of its window
+  before its first section.
 - R11 holds each picture a page shows to PNG, WebP or JPEG, to the size and weight of `limits.yml`, and to a row in
   `MEDIA_PROVENANCE.md`.
-- R12 holds a process page to every key its "At a glance" is drawn from, and to saying whether it is
-  `derived`.
-- R13 warns when the first use on a page of a term the glossary defines - a `### <term>` of one of its letter
-  sections - is not a link to the glossary. A term matches whole, with or without a plural ending; one written all
-  in capitals matches only in capitals.
-- R14 holds the `controls` blocks of a process page to the inventory of its windows
-  ([The windows' controls](#the-windows-controls)): every control of a window listed, excused or shared; every
-  control listed in the window under its label, with the window's kind, default, numbers and choices. Controls in
-  another order than the window's are a warning, and so is an entry of `controls_ignore` that excuses nothing. It holds
-  the interface pages to the record of the main window's own parts the same way, and every part to some interface page
-  ([The main window's own controls](#the-main-windows-own-controls)).
+- R12 holds a process page to the keys the website reads, and to saying whether it is `derived`.
+- R14 holds the names, choices and defaults a process page gives to the inventory of its windows, and every control of a
+  window to its page ([The windows' controls](#the-windows-controls)); an entry of `controls_ignore` that excuses nothing
+  is a warning. It holds the older interface pages to the record of the main window's own parts, and every part to some
+  interface page ([The main window's own controls](#the-main-windows-own-controls)).
 
 Rule R1 holds the built site: every relative reference in its pages and stylesheets names a file inside the
 site, spelled in the file's own case, and nothing the site loads comes from the network; a link a reader follows may
 lead anywhere. A folder does not count as a file, because a browser opened from disk lists a folder instead of
 opening its `index.html`, and a root-relative reference is refused, because it breaks from disk. The exception is
 `404.html`: a web server shows it at whatever address was missing, so MkDocs writes its references root-relative, and
-they are resolved from the site's root.
+they are resolved from the site's root. Rule R17 runs the searches of `data/searches.yml` on the same site
+([Search](#search)); it needs Node.js, and says so when there is none.
 
 `render_user_guide.cjs` opens every page of the built site from disk, in Chrome and Firefox, at 1440, 1024 and 390 px,
 in both color schemes. It fails a load on a request that leaves the site, a console or page error, a local file that

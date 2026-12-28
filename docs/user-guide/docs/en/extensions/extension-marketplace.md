@@ -3,6 +3,7 @@ kind: interface
 summary: >-
   The Browse tab of the Extensions window: the extensions of AfterNight's official repository, whether each suits
   this AfterNight and is signed, and the buttons that install, update and remove them or install a package file.
+search: [install an extension, plugins]
 menu: Extensions > Manage Extensions...
 ---
 # Extension Marketplace
@@ -27,7 +28,7 @@ alt: >-
   Extensions, a Sort list at Name (A-Z), Refresh and More Actions. Four package cards follow, Cosmic Clarity, GraXpert
   AI, RC-Astro XTerminators and VeraLux Suite, each with badges for its state, its latest version and its signature,
   Install or Installed, Uninstall, a closed Details toggle and a line on what it does. Two check boxes, Automatically
-  remove unused extension environments, ticked, and Allow unsigned extensions sit above Reset Tab and Close.
+  remove unused extension environments, checked, and Allow unsigned extensions sit above Reset Tab and Close.
 caption: >-
   The Browse tab with the official repository's four packages, one of them installed, every card closed.
 pins:
@@ -70,7 +71,7 @@ repository again in the background.
 
 ### Read a card before you install
 
-Choose **Details**, and read each part: what the package does, who wrote and publishes it, its licence, how it runs
+Choose **Details**, and read each part: what the package does, who wrote and publishes it, its license, how it runs
 and where its processes open, the work it derives from, its links and changelog, the platforms it runs on, and its
 **Trust**. Each is a decision of its own.
 **Signed** means that the package file comes from the publisher whose key this AfterNight trusts. It says nothing of
@@ -100,12 +101,12 @@ Close the extension's [tasks](../reference/glossary.md#task), choose **Uninstall
 
 ### Install a package file
 
-1. Tick **Allow unsigned extensions**, and choose **OK** in "Allow Unsigned Extensions?". A warning banner stays above
-   the check box while it is ticked.
+1. Check **Allow unsigned extensions**, and choose **OK** in "Allow Unsigned Extensions?". A warning banner stays above
+   the check box while it is checked.
 2. Choose **More Actions > Install local package...**, then **OK** in "Install Unsigned Local Extension?".
 3. Choose a `.tar.zst` or `.tar` file. The summary reads "Installed local package", the name and the version.
 4. Open the **Installed** tab and check that the package shows **Available**.
-5. Untick **Allow unsigned extensions**.
+5. Uncheck **Allow unsigned extensions**.
 
 ### Keep AfterNight offline
 
@@ -162,7 +163,7 @@ controls:
     kind: field
     default: ""
     effect: >-
-      Shows the cards whose name, identifier, summary, description, author, publisher, licence, attribution, original
+      Shows the cards whose name, identifier, summary, description, author, publisher, license, attribution, original
       author, original project, original source, upstream commit or tags hold the text, in any case.
     enabled: Usable during an operation and while the list is read, as **Filter** and **Sort** are.
     persistence: Empty each time the window opens, as **Filter** and **Sort** are at their first choice.
@@ -175,7 +176,7 @@ controls:
       the official publisher.
     note: >-
       **Official Extensions** shows the packages signed with AfterNight's official key or published under the
-      publisher name `afternight`. It is a convenience, not a judgement of their safety: read **Trust**.
+      publisher name `afternight`. It is a convenience, not a judgment of their safety: read **Trust**.
   - name: Sort
     kind: combo
     default: Name (A-Z)
@@ -219,12 +220,12 @@ controls:
       found."
     range: An environment an installed package uses, one awaiting repair and one being prepared stay.
     tradeoff: >-
-      What it removes comes back only when a package that needs it is repaired or reinstalled. It can be cancelled.
+      What it removes comes back only when a package that needs it is repaired or reinstalled. It can be canceled.
   - name: Cancel
     kind: button
     default: ""
     effect: >-
-      Stops the running operation, and reads "Cancelling extension operation..." until it has. With operations
+      Stops the running operation, and reads "Canceling extension operation..." until it has. With operations
       queued, it then asks "Cancel Queued Extension Operations?", with **No** as the default answer.
     enabled: Shown only while an operation runs.
   - name: Automatically remove unused extension environments
@@ -238,10 +239,10 @@ controls:
     kind: check
     default: "Off"
     effect: >-
-      Lets you install an unsigned package, each time after a question, and a package file. Ticking it asks "Allow
+      Lets you install an unsigned package, each time after a question, and a package file. Checking it asks "Allow
       Unsigned Extensions?" first, and **Cancel** leaves it off.
     tradeoff: >-
-      AfterNight can then no longer tell who made what you install. While it is ticked, a banner reads "Unsigned
+      AfterNight can then no longer tell who made what you install. While it is checked, a banner reads "Unsigned
       extensions can run code that AfterNight cannot authenticate. Only enable this for packages from authors and
       files you trust."
     persistence: Kept at once as `extensions/allowUnsignedPackages`, and usable during other operations.
@@ -369,8 +370,8 @@ controls:
     default: ""
     effect: >-
       Asks "Are you sure you want to reset the "Browse" tab to defaults?", titled "Reset Extensions". **Yes** empties
-      the search, returns **Filter** and **Sort** to their first choice, ticks **Automatically remove unused extension
-      environments**, unticks **Allow unsigned extensions** and reads the repository again.
+      the search, returns **Filter** and **Sort** to their first choice, checks **Automatically remove unused extension
+      environments**, unchecks **Allow unsigned extensions** and reads the repository again.
     tradeoff: It uses the network, and a package file can no longer be installed until you allow unsigned packages again.
   - name: Close
     kind: button
@@ -393,7 +394,7 @@ controls:
       "Example: 1.1.0 -> 1.2.0", up to four, and "And 2 more..." for the rest.
     note: >-
       It appears a few seconds after AfterNight starts, while **Check for extension updates on startup** in Settings
-      is ticked, only when the repository was read and an update was found. AfterNight installs nothing by itself.
+      is checked, only when the repository was read and an update was found. AfterNight installs nothing by itself.
   - name: Open Extensions
     kind: button
     default: ""
@@ -405,7 +406,7 @@ controls:
   - name: Disable extension update checks on startup
     kind: check
     default: "Off"
-    effect: Turns the check at start off when the message closes, as unticking it in Settings does.
+    effect: Turns the start-up check off when the message closes, as unchecking it in Settings does.
     note: It leaves **Refresh** as it is.
 ```
 
@@ -423,7 +424,7 @@ controls:
 
 "Unsigned Extension Blocked"
 :   **Cause.** The package, or every package file, is unsigned, and **Allow unsigned extensions** is off.
-:   **Fix.** Prefer a signed package. Otherwise make sure of its author and file, tick **Allow unsigned extensions**,
+:   **Fix.** Prefer a signed package. Otherwise make sure of its author and file, check **Allow unsigned extensions**,
     and confirm the install.
 
 "Extension Cannot Be Installed"

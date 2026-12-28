@@ -515,7 +515,7 @@ std::vector<AstrometryCase> makeCases()
         item.solvedScale = solvedScale;
         cases.push_back(exactly ? item
                                 : accepted(item, constantReason, 1.0e-3,
-                                           "a part in a million of focal lengths below a thousand millimetres"));
+                                           "a part in a million of focal lengths below a thousand millimeters"));
     };
     focal("optics-focal-and-pixel", 1.4633, false);
     focal("optics-pixel-multiplier", 0.73, false);
@@ -527,9 +527,9 @@ std::vector<AstrometryCase> makeCases()
     {
         cases.push_back(withinTolerance(
             exact("mosaic.centre", input, AstrometryCaseKind::MosaicCentre,
-                  "a mosaic is centred on the mean of its panels' unit vectors", kMosaicSource),
+                  "a mosaic is centered on the mean of its panels' unit vectors", kMosaicSource),
             kTrigonometricLastPlaceDegrees,
-            "the centre goes through the host's atan2 and asin, which the MSVC and glibc runtimes round one place "
+            "the center goes through the host's atan2 and asin, which the MSVC and glibc runtimes round one place "
             "apart; the record and the engine agree on one build"));
     }
 

@@ -1423,7 +1423,7 @@ TEST_F(CombinationsProcessCase, NarrowbandPaletteNeedsAnOiiiAndALine)
     selectView(*window, "haSourceSelector", "");
     EXPECT_FALSE(buttons->button(QDialogButtonBox::Apply)->isEnabled());
     selectView(*window, "osc1SourceSelector", "ha");
-    EXPECT_TRUE(buttons->button(QDialogButtonBox::Apply)->isEnabled()) << "a one-shot-colour source stands for both";
+    EXPECT_TRUE(buttons->button(QDialogButtonBox::Apply)->isEnabled()) << "a one-shot-color source stands for both";
     window.reset();
     dropTargets(context(), targets);
 }
@@ -2087,7 +2087,7 @@ TEST_F(CombinationsProcessCase, NbrgbPreviewShowsTheInputsItIsAskedFor)
     for (std::uint32_t c = 0u; c < 3u; ++c)
     {
         EXPECT_NEAR(red->value(2u, 2u, c), narrowband->value(2u, 2u, 0u), 1.0e-6)
-            << "the narrowband channel is shown as grey colour";
+            << "the narrowband channel is shown as gray color";
     }
     window.reset();
     dropTargets(context(), targets);
@@ -2120,7 +2120,7 @@ TEST_F(CombinationsProcessCase, MapperLayersFollowTheEditorAndColourizedLayersOp
     ASSERT_TRUE(applyAndSettle(under, *window, targets));
     EXPECT_EQ(context().errorCount(), 0) << context().errorTexts.join(QStringLiteral("; ")).toStdString();
     const std::vector<ImageViewControl*> made = viewsMadeSince(context(), before);
-    ASSERT_EQ(made.size(), 3u) << "the result and one colourized image per layer";
+    ASSERT_EQ(made.size(), 3u) << "the result and one colorized image per layer";
     for (ImageViewControl* view : made)
     {
         ASSERT_TRUE(settleView(*view));
@@ -2147,7 +2147,7 @@ TEST_F(CombinationsProcessCase, MapperColourizesEachLayerAlone)
     ASSERT_TRUE(applyAndSettle(under, *window, targets));
     EXPECT_EQ(context().errorCount(), 0) << context().errorTexts.join(QStringLiteral("; ")).toStdString();
     const std::vector<ImageViewControl*> made = viewsMadeSince(context(), before);
-    ASSERT_EQ(made.size(), 3u) << "the map and one colourized image per layer";
+    ASSERT_EQ(made.size(), 3u) << "the map and one colorized image per layer";
     std::optional<fixtures::FixtureSamples> whole;
     std::optional<fixtures::FixtureSamples> first;
     std::optional<fixtures::FixtureSamples> second;
@@ -2171,7 +2171,7 @@ TEST_F(CombinationsProcessCase, MapperColourizesEachLayerAlone)
         }
     }
     ASSERT_TRUE(whole.has_value() && first.has_value() && second.has_value()) << "one image of each kind";
-    EXPECT_FALSE(fixtures::sameSamples(*first, *second)) << "each colourized image shows its own layer";
+    EXPECT_FALSE(fixtures::sameSamples(*first, *second)) << "each colorized image shows its own layer";
     EXPECT_FALSE(fixtures::sameSamples(*first, *whole)) << "a layer mapped alone is not the whole map";
     EXPECT_FALSE(fixtures::sameSamples(*second, *whole)) << "a layer mapped alone is not the whole map";
     window.reset();
@@ -2391,7 +2391,7 @@ TEST_F(CombinationsProcessCase, BlendFiltersBelowHalfAPixelStillFilter)
             spread = (std::max)(spread, std::abs(passed->value(x, y, 0u) - 0.5));
         }
     }
-    EXPECT_GT(spread, 1.0e-3) << "a high pass of radius 0.3 is not mid-grey";
+    EXPECT_GT(spread, 1.0e-3) << "a high pass of radius 0.3 is not mid-gray";
 }
 
 // Linear Dodge over a 32-bit image saturates at the largest code rather than wrapping.
@@ -2555,7 +2555,7 @@ TEST_F(CombinationsProcessCase, LrgbRefusesAGreyTargetAndReadsALuminanceOfAnothe
     ViewHandle grey = addedView<float>("grey", 9u, 7u, Channels::Grey,
                                        [](std::uint32_t x, std::uint32_t, std::uint32_t) { return 0.1f * x; });
     ASSERT_NE(grey, nullptr);
-    EXPECT_FALSE(process_utils::holdsColourImage(grey.get())) << "the combination needs a colour target";
+    EXPECT_FALSE(process_utils::holdsColourImage(grey.get())) << "the combination needs a color target";
 
     const std::optional<fixtures::FixtureSamples> scene = sceneSamples(under.scene);
     ASSERT_TRUE(scene.has_value());
@@ -2583,7 +2583,7 @@ TEST_F(CombinationsProcessCase, LrgbRefusesAGreyTargetAndReadsALuminanceOfAnothe
                                      return static_cast<std::uint16_t>(std::llround(scene->value(x, y, 1u) * 65535.0));
                                  }));
     ASSERT_TRUE(withFloat.has_value() && withSixteen.has_value());
-    EXPECT_EQ(withSixteen->sampleType(), fixtures::FixtureSampleType::Float32) << "the colour image's representation";
+    EXPECT_EQ(withSixteen->sampleType(), fixtures::FixtureSampleType::Float32) << "the color image's representation";
     EXPECT_LE(largestDifference(*withFloat, *withSixteen), 1.0 / 65535.0 + 1.0e-4);
     dropView(context(), grey);
 }
@@ -2610,7 +2610,7 @@ TEST_F(CombinationsProcessCase, LrgbRefusesAGreyTargetByNameThroughItsWindow)
         auto* selector = widgetOf<QComboBox>(*offered, "rgbImageSelector");
         ASSERT_NE(selector, nullptr);
         EXPECT_GE(selector->findText(QStringLiteral("colour")), 0);
-        EXPECT_LT(selector->findText(QStringLiteral("grey")), 0) << "a grey image is no target of the combination";
+        EXPECT_LT(selector->findText(QStringLiteral("grey")), 0) << "a gray image is no target of the combination";
     }
     dropView(context(), colour);
 

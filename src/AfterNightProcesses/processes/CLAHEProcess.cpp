@@ -116,7 +116,7 @@ an::Status CLAHEProcess::executeTypedProcessIteration(const an::ChannelScopeInpu
     if (!rgb.has_value())
     {
         return an::Status::failure(an::ErrorCode::IncompatibleArguments,
-                                   "a colour image's red, green and blue are equalized from planes of their own");
+                                   "a color image's red, green and blue are equalized from planes of their own");
     }
     const process_utils::PlaneSelection selection(input);
     const process_utils::LeadingPlanesSelection rgbSelection(selection.selection(), 3u, rgb->extent());

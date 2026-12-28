@@ -1,6 +1,5 @@
 ---
 kind: process
-stage: stretch
 menu:
   - Process > Stretching > Soft Stretch
   - Image > Soft Stretch

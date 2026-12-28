@@ -307,7 +307,7 @@ Result<PlateSolveResult> solvePlate(const ExecutionContext& execution, const Sky
     RunCounters counters;
     std::optional<Candidate> best;
     std::uint32_t examined = 0u;
-    execution.reportProgress(0u, plan->trialCenterCount(), "plate solve: trial centres");
+    execution.reportProgress(0u, plan->trialCenterCount(), "plate solve: trial centers");
 
     for (std::uint32_t ordinal = 0u; ordinal < plan->trialCenterCount(); ++ordinal)
     {
@@ -324,13 +324,13 @@ Result<PlateSolveResult> solvePlate(const ExecutionContext& execution, const Sky
             {
                 return center.status();
             }
-            execution.reportProgress(examined, plan->trialCenterCount(), "plate solve: trial centres");
+            execution.reportProgress(examined, plan->trialCenterCount(), "plate solve: trial centers");
             continue;
         }
 
         Result<PlateSolveRefinementResult> refined =
             plate_solver_detail::refineAtCenter(execution, catalog, *input, *plan, *center, &counters);
-        execution.reportProgress(examined, plan->trialCenterCount(), "plate solve: trial centres");
+        execution.reportProgress(examined, plan->trialCenterCount(), "plate solve: trial centers");
         if (!refined.hasValue())
         {
             if (recoverableTrialFailure(refined.code()))
@@ -345,7 +345,7 @@ Result<PlateSolveResult> solvePlate(const ExecutionContext& execution, const Sky
         {
             execution.reportDiagnostic(DiagnosticSeverity::Info, ErrorDomain::Algorithms,
                                        plate_solver_detail::kSolveOperation,
-                                       "plate solving selected the exact supplied centre hint");
+                                       "plate solving selected the exact supplied center hint");
             return finish(std::move(candidate), catalog, stars, *input, *plan, execution, counters, examined);
         }
         if (!best.has_value() || better(candidate, *best))
@@ -356,8 +356,8 @@ Result<PlateSolveResult> solvePlate(const ExecutionContext& execution, const Sky
         {
             execution.reportDiagnostic(
                 DiagnosticSeverity::Info, ErrorDomain::Algorithms, plate_solver_detail::kSolveOperation,
-                best->route == TrialRoute::BlindSearch ? "plate solving selected a blind HEALPix centre"
-                                                       : "plate solving selected an offset near-search centre");
+                best->route == TrialRoute::BlindSearch ? "plate solving selected a blind HEALPix center"
+                                                       : "plate solving selected an offset near-search center");
             return finish(std::move(*best), catalog, stars, *input, *plan, execution, counters, examined);
         }
     }
@@ -366,10 +366,10 @@ Result<PlateSolveResult> solvePlate(const ExecutionContext& execution, const Sky
     {
         execution.reportDiagnostic(DiagnosticSeverity::Debug, ErrorDomain::Algorithms,
                                    plate_solver_detail::kSolveOperation,
-                                   "plate solving exhausted its deterministic trial-centre sequence");
+                                   "plate solving exhausted its deterministic trial-center sequence");
         return Status::failure(
             ErrorCode::EmptySelection,
-            StatusDetail{.message = "no trial centre produced a plate solution within the requested limits",
+            StatusDetail{.message = "no trial center produced a plate solution within the requested limits",
                          .operation = plate_solver_detail::kSolveOperation,
                          .domain = ErrorDomain::Algorithms,
                          .context = {StatusContextField::ofCount(ContextKey::Completed, examined),
@@ -378,8 +378,8 @@ Result<PlateSolveResult> solvePlate(const ExecutionContext& execution, const Sky
 
     execution.reportDiagnostic(DiagnosticSeverity::Info, ErrorDomain::Algorithms, plate_solver_detail::kSolveOperation,
                                best->route == TrialRoute::BlindSearch
-                                   ? "plate solving selected a blind HEALPix centre"
-                                   : "plate solving selected an offset near-search centre");
+                                   ? "plate solving selected a blind HEALPix center"
+                                   : "plate solving selected an offset near-search center");
     return finish(std::move(*best), catalog, stars, *input, *plan, execution, counters, examined);
 }
 

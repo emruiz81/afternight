@@ -114,7 +114,7 @@ TEST(SessionConsoleViewerTest, AnsiColoursAreRenderedUntilTurnedOffAndTheChoiceI
     QAction* colours = actionNamed(*console, QStringLiteral("ANSI Colors"));
     ASSERT_NE(colours, nullptr);
     EXPECT_TRUE(colours->isCheckable());
-    EXPECT_TRUE(colours->isChecked()) << "ANSI colours are rendered until the person turns them off";
+    EXPECT_TRUE(colours->isChecked()) << "ANSI colors are rendered until the person turns them off";
     EXPECT_TRUE(an::ui::applicationSettings().value(QString::fromLatin1(kAnsiColoursKey)).toBool());
 
     auto* text = console->findChild<QPlainTextEdit*>();
@@ -128,7 +128,7 @@ TEST(SessionConsoleViewerTest, AnsiColoursAreRenderedUntilTurnedOffAndTheChoiceI
     EXPECT_FALSE(colours->isChecked());
     EXPECT_FALSE(an::ui::applicationSettings().value(QString::fromLatin1(kAnsiColoursKey)).toBool());
     EXPECT_EQ(text->document()->lastBlock().text(), QStringLiteral("red plain"));
-    EXPECT_EQ(colourOfCharacter(*text, 0), colourOfCharacter(*text, 4)) << "without colours the console's own shows";
+    EXPECT_EQ(colourOfCharacter(*text, 0), colourOfCharacter(*text, 4)) << "without colors the console's own shows";
 
     console.reset();
     std::unique_ptr<LogViewerControl> reopened = openConsole();

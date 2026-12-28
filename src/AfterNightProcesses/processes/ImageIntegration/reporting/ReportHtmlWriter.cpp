@@ -974,7 +974,7 @@ ReportStateWords outcomeWords(const ReportOutcome outcome)
     case ReportOutcome::Failed:
         return {"critical", documentText("Failed")};
     case ReportOutcome::Cancelled:
-        return {"critical", documentText("Cancelled")};
+        return {"critical", documentText("Canceled")};
     }
     return {"note", {}};
 }
@@ -992,7 +992,7 @@ ReportStateWords masterStateWords(const ReportMasterState state)
     case ReportMasterState::NotReached:
         return {"skipped", documentText("Not reached")};
     case ReportMasterState::Cancelled:
-        return {"skipped", documentText("Cancelled")};
+        return {"skipped", documentText("Canceled")};
     }
     return {};
 }

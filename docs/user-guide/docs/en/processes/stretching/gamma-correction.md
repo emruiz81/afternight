@@ -1,10 +1,10 @@
 ---
 kind: process
-stage: finish
 menu: Process > Adjustments > Gamma Correction
 summary: >-
   Raises the image, or one channel or color component of it, to a power that brightens or darkens the midtones and
   leaves black and white where they are.
+search: [gamma, brighten midtones]
 data_in: nonlinear
 data_out: nonlinear
 destructive: true
@@ -43,7 +43,7 @@ image: ../../assets/images/processes/stretching/gamma-correction.webp
 alt: >-
   The Gamma Correction task's column. At its top the compact readout of the preview: a small histogram, the clipped
   fractions, and Min, Max, Mean, Median and StdDev with their change from the image. Below it the column's header,
-  the Preview box ticked, Preview area unticked and the Processed button, Target Image and Channel at RGB, a
+  the Preview box checked, Preview area unchecked and the Processed button, Target Image and Channel at RGB, a
   histogram with one peak close to its left edge and the lines Clipping Low and Clipping High in its corner, its
   toolbar, and Gamma at 0.50 with its slider. Reset, Close and Apply stand in its footer.
 caption: >-
@@ -59,7 +59,7 @@ caption: >-
 - Use samples between 0 and 1. The power clamps nothing that lies outside that range.
 - The power is applied to the values as they are stored. It decodes and encodes no sRGB or monitor curve, reads no
   color profile, and is no change of exposure.
-- A [mask](../../reference/glossary.md#mask) on the view blends the result with the original afterwards: white takes the
+- A [mask](../../reference/glossary.md#mask) on the view blends the result with the original afterward: white takes the
   result, black keeps the original, gray mixes them, and **Invert Mask** swaps the two. The mask must have the
   image's size.
 - On a sequence, every frame gets the same **Gamma**, the same **Channel** and the mask. For a mosaic sequence,
@@ -132,7 +132,7 @@ controls:
     range: It has no unit. The slider beside the box moves the same value in 1,000 equal steps over the whole range.
     enabled: Disabled while Apply runs. At exactly 1, **Apply** is disabled.
     tradeoff: A value far from 1 presses most tones against white or against black, and the steps between the tones that remain show as bands.
-    scope: The preview and Apply, on what **Channel** selects, for images and sequences. A mask is blended afterwards.
+    scope: The preview and Apply, on what **Channel** selects, for images and sequences. A mask is blended afterward.
     persistence: Until the task closes. Each preview and each Apply takes the value as it is when it starts. **Reset** and a finished Apply return it to its default.
     note: While you drag the slider, the preview is computed on what the canvas shows, which is the image reduced to the canvas's size or the part in view at 100 % and closer. When you stop, it is computed on the whole image.
   - name: Target Image
@@ -151,7 +151,7 @@ controls:
     range: The components are the CIE lightness, a, b, chroma and hue, the CIE X, Y and Z, and those of HSL, HSV and YCbCr. Each is scaled to the range 0 to 1 first. Lightness runs from 0 to 100, chroma from 0 to 200 and the CIE hue from -180 to 180 degrees. X, Y and Z are divided by those of the white, so white is 1 in all three. The HSL and HSV hues are a share of a full turn. The a and b components and the two YCbCr chromas are signed, with neutral near one half.
     enabled: For an RGB image. A grayscale image shows a disabled **Grayscale** instead, and the power is applied to its one channel. Disabled while Apply runs.
     tradeoff: The same power on each channel changes the ratios between them, so **RGB** changes saturation, and a single color shifts the color balance. **RGB** and **Grayscale** cost the least, and a single color needs a temporary channel. A component costs two conversions of the whole image and a working copy of it, in 32-bit floating point, or 64-bit for a 64-bit image. A color the conversion back puts outside the range is not brought back. A floating-point image keeps it outside 0 to 1, and an integer image cuts it at the ends of its type.
-    scope: The preview and Apply, for images and sequences. A mask is blended afterwards. It does not choose the lines of the histogram.
+    scope: The preview and Apply, for images and sequences. A mask is blended afterward. It does not choose the lines of the histogram.
     persistence: Until the task closes. **Reset**, a finished Apply and a new target return it to **RGB**.
     note: Hue is treated as a line from 0 to 1 and not as a circle. A power on a signed component moves neutral colors too, because the middle of its range means no color. The image's red, green and blue are converted as linear when the image is described as linear RGB, and as sRGB-encoded otherwise. The component of an integer image is not rounded before the power, the image is rounded once on the way back, and the conversion back is the exact inverse of the conversion there.
   - name: Preview
@@ -169,14 +169,14 @@ controls:
     effect: Returns **Gamma** to 1 and, for an RGB image, **Channel** to **RGB**.
     range: It leaves the target, **Preview**, the toolbar's choices and the zoom of the histogram as they are.
     enabled: Disabled while Apply runs.
-    scope: The task only. The image is not touched, and Apply is disabled afterwards.
+    scope: The task only. The image is not touched, and Apply is disabled afterward.
   - name: Apply
     kind: button
     default: ""
     effect: Applies the power to the image, or to every frame of the sequence, with **Gamma** and **Channel** as they are when you press it, and then returns both to their defaults.
     enabled: When **Gamma** is not 1, so it is disabled when the task opens. While a run works **Cancel** takes its place, and **Gamma**, **Target Image**, **Channel**, **Reset** and **Close** are disabled.
     tradeoff: One pass over the samples on the threads the run is given, and a second copy of the image in memory. Signed and 32-bit integer images add a floating-point working copy, a color component adds its conversions, and a mask adds one more pass.
-    scope: The whole image or sequence, with the mask and its inversion as they are when you press it, blended afterwards. While another process works on the target, Apply shows "Another process is executing for this image, please cancel that job first before running this process" and does nothing.
+    scope: The whole image or sequence, with the mask and its inversion as they are when you press it, blended afterward. While another process works on the target, Apply shows "Another process is executing for this image, please cancel that job first before running this process" and does nothing.
     persistence: "The image and its history keep the result. The history step is **Gamma Correction** and reads, for example, `Adjust gamma to 0.5 in channel: RGB`. For a grayscale image it ends after the value. It does not record the mask or the toolbar's choices, and undoing the step restores the image before."
     note: Closing the task instead discards the values. The task has no presets, and nothing of it is saved between sessions.
 ```

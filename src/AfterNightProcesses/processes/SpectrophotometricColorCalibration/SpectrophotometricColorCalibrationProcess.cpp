@@ -1079,7 +1079,7 @@ void SpectrophotometricColorCalibrationProcess::startResponseRepositoryDownload(
             {
                 const QString errorText =
                     downloadResult.cancelled
-                        ? guard->tr("SPCC response profile download was cancelled.")
+                        ? guard->tr("SPCC response profile download was canceled.")
                         : (downloadResult.errorMessage.isEmpty() ? guard->tr("SPCC response profile download failed.")
                                                                  : downloadResult.errorMessage);
                 if (guard->m_ui.statusLabel)
@@ -1188,7 +1188,7 @@ void SpectrophotometricColorCalibrationProcess::startRequiredCatalogChunkDownloa
                 guard->m_calibrationPreparing = false;
                 const QString errorText =
                     downloadResult.cancelled
-                        ? guard->tr("SPCC catalog chunk download was cancelled.")
+                        ? guard->tr("SPCC catalog chunk download was canceled.")
                         : (downloadResult.errorMessage.isEmpty() ? guard->tr("SPCC catalog chunk download failed.")
                                                                  : downloadResult.errorMessage);
                 if (guard->m_ui.statusLabel)

@@ -96,7 +96,7 @@ Color
 
 After the mode, the result is taken to CIE Lab, its lightness is replaced by the lightness of the base after the
 base's stretch, and it is taken back to RGB and held between 0 and 1. A color that leaves the range is clipped there.
-**Opacity** and the mask act afterwards, in RGB, so where either is fractional the lightness of the image written is
+**Opacity** and the mask act afterward, in RGB, so where either is fractional the lightness of the image written is
 not exactly the base's. The check box is disabled for **Color**, which keeps the base's lightness already, for
 **Lightness**, which replaces it on purpose, and when both images are grayscale.
 

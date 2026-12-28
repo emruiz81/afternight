@@ -19,7 +19,7 @@ Each section can be read on its own.
 | [Projects](../reference/glossary.md#project) | The location and the compression at the next **New Project...**, and the compression at the next step of a [history](../reference/glossary.md#history) kept outside a project. The integration choice at the next run, the compaction size when a project next opens, the last project at the next start. |
 | Raw Images | At the next camera raw file read: a read already on its way keeps the settings it was asked with. |
 | External Tools | At the next run of Starnet++, Star Reduction's starless step or DeepSNR, which check the program again. |
-| Interface | The rows of **Colours and Size** as you choose them, in every window, kept by saving. The wheel zoom at once, in every view. The file windows at the next one. The layout lock at the next start and the next [workspace](../reference/glossary.md#workspace), the main window's size and place at the next start. |
+| Interface | The rows of **Colors and Size** as you choose them, in every window, kept by saving. The wheel zoom at once, in every view. The file windows at the next one. The layout lock at the next start and the next [workspace](../reference/glossary.md#workspace), the main window's size and place at the next start. |
 | Export | At the next image you save. |
 | Processing | The thread and memory limits at the next start. **Updates per second while dragging:** at the next drag. |
 | Logging | At once, and again at every start. |
@@ -40,14 +40,14 @@ Raw Images page.
   Processing refuses a memory limit under 1024 MB, and Raw Images checks the custom gains. External Tools, Interface,
   Export, Catalogs & Data and Plate Solving check nothing, so a path that fails is saved. **Apply** checks nothing at
   all.
-- **Interface.** The rows of **Colours and Size** are in force as soon as you choose them, and saving stores them;
+- **Interface.** The rows of **Colors and Size** are in force as soon as you choose them, and saving stores them;
   **Cancel** puts back what was in force, and **Reset Page** shows the defaults at once. Saving makes every view take
   the new wheel zoom. Its other choices wait for the next file window, the next workspace or the next start.
 - **Raw Images.** Saving publishes the white balance, the gains and the rotation together, for every raw read asked for
-  afterwards. Importing a settings file that states any of them publishes all three when the import is saved.
+  afterward. Importing a settings file that states any of them publishes all three when the import is saved.
 - **External Tools.** The page shows the stored paths without counting them as changes, then asks both programs for
   their versions. Whether a process can run follows the stored path and its version, which the process checks again,
-  not the colour of the line on the page.
+  not the color of the line on the page.
 - **Catalogs & Data.** Saving writes both roots and both packs, and the folder of the response data of
   [SPCC](../reference/glossary.md#spcc), AfterNight's own `spcc_responses` folder when none is set. A saved pack that covers the pending region clears it. Downloads and
   deletions happen outside saving.
@@ -152,7 +152,7 @@ a demand to log in says so (see [Messages](#messages)), and AfterNight then read
 
 ## What each part costs
 
-- **Saving.** A save is a small write. A row of **Colours and Size** repaints every window as you choose it, and the
+- **Saving.** A save is a small write. A row of **Colors and Size** repaints every window as you choose it, and the
   zoom reaches every view when you save, so either can pause the interface for a moment.
 - **The temporary folder.** Stacking, sequences and external tools write their intermediate files there. A fast local
   disk with room keeps that work quick, and a slow, small or removable one holds it up.
@@ -237,7 +237,7 @@ a demand to log in says so (see [Messages](#messages)), and AfterNight then read
 ### Processing
 
 "Memory limit of 800 MB is too low. Recommended minimum is 1024 MB."
-:   **OK** refuses a limit under 1024 MB. Raise it, or tick **Auto**.
+:   **OK** refuses a limit under 1024 MB. Raise it, or check **Auto**.
 
 "No engine session is running."
 :   The page has no running session to read the limits from. The stored limits still apply at the next start.
@@ -320,7 +320,7 @@ Messages of the download that begin "Catalog manifest" or "SPCC catalog", such a
 :   AfterNight could not write in **Install to:**, or could not move a pack it replaces, often because a file in it is
     open. Close what uses the catalog, check the permissions and the free space, and download again.
 
-"Catalog download cancelled."
+"Catalog download canceled."
 :   You stopped the download, or closed the window during it. A Gaia pack installed before is as it was, and an SPCC
     catalog keeps the chunks it had checked.
 
@@ -348,7 +348,7 @@ A change on Raw Images does not change the open image
 :   **Fix.** Close the image without saving over the raw file, and open the raw file again. To demosaic an open mosaic
     your own way, use [Debayer](../processes/calibration/debayer.md).
 
-**Camera As-Shot** gives the same colours as **Daylight**
+**Camera As-Shot** gives the same colors as **Daylight**
 :   **Cause.** The file records no as-shot multipliers, so the daylight ones are used.
 :   **Fix.** Look at the file's header, and try **Auto White Balance** or **Custom**.
 
@@ -373,7 +373,7 @@ A saved [FITS](../reference/glossary.md#fits) holds no processing history
 
 The [EXIF](../reference/glossary.md#exif) record is missing from a TIFF, PNG or JPEG
 :   **Cause.** **Embed EXIF metadata in exported files** is off, or the image was read without one.
-:   **Fix.** Tick the box and save again. A FITS or [XISF](../reference/glossary.md#xisf) keeps the header whatever the
+:   **Fix.** Check the box and save again. A FITS or [XISF](../reference/glossary.md#xisf) keeps the header whatever the
     box says.
 
 The Session Console still shows messages with **Off (Disable Logging)**

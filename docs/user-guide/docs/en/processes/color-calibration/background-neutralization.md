@@ -1,10 +1,10 @@
 ---
 kind: process
-stage: color
 menu: Process > Color Calibration > Background Neutralization
 summary: >-
   Brings the background of the three channels of an RGB image to one shared level, measured in a reference, by adding
   one constant to each channel.
+search: [neutral background, gray background, sky color]
 data_in: linear
 data_out: linear
 destructive: true
@@ -42,7 +42,7 @@ image: ../../assets/images/processes/color-calibration/background-neutralization
 alt: >-
   The Background Neutralization task's column, with no readout at its top. Under the column's header it holds Target
   Image at RGB, Reference image reading TARGET IMAGE between arrows, Lower Limit at 0.000000 and Upper Limit at
-  0.200000, each with a slider, and the unticked Region of interest box with its Left, Top, Width and Height boxes
+  0.200000, each with a slider, and the unchecked Region of interest box with its Left, Top, Width and Height boxes
   dimmed at 0 and its dimmed From Selection button. The rest of the body is empty. Reset, Cancel and OK stand in its
   footer.
 caption: >-
@@ -60,7 +60,7 @@ caption: >-
 - **OK** replaces the image, and there is no preview. The image's history keeps the step before. When unsure, try
   the settings on a duplicate.
 - The task needs the image to itself: close the other tasks open on it first.
-- A [mask](../../reference/glossary.md#mask) on the view blends the result with the original afterwards. The
+- A [mask](../../reference/glossary.md#mask) on the view blends the result with the original afterward. The
   measurement leaves it out.
 - On a sequence, the reference is measured once and every frame gets the same offsets.
 
@@ -76,7 +76,7 @@ caption: >-
    another open RGB image only when its background stands for this one's.
 4. **Set the limits.** Keep **Lower Limit** below the darkest channel's background and above any black border. Set
    **Upper Limit** above the brightest channel's background and below the stars and the bright nebula.
-5. **Choose the area, if the frame is crowded.** Tick **Region of interest** and type the rectangle, or press **From
+5. **Choose the area, if the frame is crowded.** Check **Region of interest** and type the rectangle, or press **From
    Selection** and drag a rectangle of clean sky on the canvas, or on the reference's view when it is another image.
 6. **Neutralize.** Choose **OK** in the column's footer, or press ++ctrl+enter++. The task closes, the three channels
    share one background level, and the history lists **Background Neutralization** with the reference and its
@@ -122,53 +122,53 @@ controls:
     kind: check
     default: "Off"
     effect: On, measures the rectangle that **Left**, **Top**, **Width** and **Height** give, in pixels of the reference. Off, measures the whole reference.
-    range: Ticking it sets the rectangle to the whole reference. Unticking it returns the four boxes to 0 and stops **From Selection**. Choosing another reference while it is ticked sets the rectangle to the whole new reference.
+    range: Checking it sets the rectangle to the whole reference. Unchecking it returns the four boxes to 0 and stops **From Selection**. Choosing another reference while it is checked sets the rectangle to the whole new reference.
     tradeoff: A small rectangle of clean sky keeps stars and nebula out, and holds fewer samples.
     scope: The reference only. OK changes the whole target whatever the rectangle.
-    persistence: Until the task closes. **Reset** and another target untick it.
+    persistence: Until the task closes. **Reset** and another target uncheck it.
   - name: Left
     kind: spinbox
     default: "0"
     widget: {min: 0, max: 99, step: 1}
     effect: Sets the rectangle's left edge. Higher moves it right.
-    range: The 99 the box opens with becomes the reference's width less 1 when you tick **Region of interest**. The maximum of **Width** follows, as the reference's width less **Left**.
-    enabled: With **Region of interest** ticked.
+    range: The 99 the box opens with becomes the reference's width less 1 when you check **Region of interest**. The maximum of **Width** follows, as the reference's width less **Left**.
+    enabled: With **Region of interest** checked.
     scope: The measurement. While **From Selection** is on, a change moves the rectangle on the reference's view.
-    persistence: Until the task closes. **Reset** and unticking **Region of interest** return it to 0.
+    persistence: Until the task closes. **Reset** and unchecking **Region of interest** return it to 0.
   - name: Top
     kind: spinbox
     default: "0"
     widget: {min: 0, max: 99, step: 1}
     effect: Sets the rectangle's top edge. Higher moves it down.
-    range: The 99 the box opens with becomes the reference's height less 1 when you tick **Region of interest**. The maximum of **Height** follows, as the reference's height less **Top**.
-    enabled: With **Region of interest** ticked.
+    range: The 99 the box opens with becomes the reference's height less 1 when you check **Region of interest**. The maximum of **Height** follows, as the reference's height less **Top**.
+    enabled: With **Region of interest** checked.
     scope: The measurement. While **From Selection** is on, a change moves the rectangle on the reference's view.
-    persistence: Until the task closes. **Reset** and unticking **Region of interest** return it to 0.
+    persistence: Until the task closes. **Reset** and unchecking **Region of interest** return it to 0.
   - name: Width
     kind: spinbox
     default: "0"
     widget: {min: 0, max: 99, step: 1}
     effect: Sets the rectangle's width. A narrow rectangle holds fewer samples.
-    range: Ticking **Region of interest** sets it, and its maximum, to the reference's width. OK refuses 0 and a rectangle that leaves the reference.
-    enabled: With **Region of interest** ticked.
-    persistence: Until the task closes. **Reset** and unticking **Region of interest** return it to 0.
+    range: Checking **Region of interest** sets it, and its maximum, to the reference's width. OK refuses 0 and a rectangle that leaves the reference.
+    enabled: With **Region of interest** checked.
+    persistence: Until the task closes. **Reset** and unchecking **Region of interest** return it to 0.
   - name: Height
     kind: spinbox
     default: "0"
     widget: {min: 0, max: 99, step: 1}
     effect: Sets the rectangle's height. A short rectangle holds fewer samples.
-    range: Ticking **Region of interest** sets it, and its maximum, to the reference's height. OK refuses 0 and a rectangle that leaves the reference.
-    enabled: With **Region of interest** ticked.
-    persistence: Until the task closes. **Reset** and unticking **Region of interest** return it to 0.
+    range: Checking **Region of interest** sets it, and its maximum, to the reference's height. OK refuses 0 and a rectangle that leaves the reference.
+    enabled: With **Region of interest** checked.
+    persistence: Until the task closes. **Reset** and unchecking **Region of interest** return it to 0.
   - name: From Selection
     kind: button
     default: "Off"
     effect: On, lets you draw the rectangle on the reference's view. Drag a rectangle there, or move the one drawn, and the four boxes follow. Off stops drawing and keeps the rectangle.
     range: Turning it on clears the four boxes until you drag. Turning it off while **Width** or **Height** is 0 returns the rectangle to the whole reference.
-    enabled: With **Region of interest** ticked. Choosing another reference stops it.
+    enabled: With **Region of interest** checked. Choosing another reference stops it.
     tradeoff: It places the rectangle and changes no sample.
     scope: The reference's view. When the target is the reference, the rectangle is drawn on the canvas.
-    persistence: "**Reset**, unticking **Region of interest** and closing the task stop it."
+    persistence: "**Reset**, unchecking **Region of interest** and closing the task stop it."
   - name: Target Image
     kind: combo
     default: The active image
@@ -193,7 +193,7 @@ controls:
   - name: Reset
     kind: button
     default: ""
-    effect: Returns **Reference image** to `<--TARGET IMAGE-->` and both limits to their defaults, unticks **Region of interest**, returns its boxes to 0 and stops **From Selection**.
+    effect: Returns **Reference image** to `<--TARGET IMAGE-->` and both limits to their defaults, unchecks **Region of interest**, returns its boxes to 0 and stops **From Selection**.
     range: It leaves **Target Image** as it is.
     enabled: Disabled while a run works.
 ```
@@ -216,7 +216,7 @@ controls:
 
 ## How it works
 
-1. **OK** reads the reference, the limits, the rectangle and the view's mask. A change made afterwards does not reach
+1. **OK** reads the reference, the limits, the rectangle and the view's mask. A change made afterward does not reach
    the run.
 2. In each channel of the reference, inside the rectangle, the samples that are finite, valid under the image's
    [validity rule](../../reference/glossary.md#validity-rule) and between the two limits, both included, are kept.
@@ -251,7 +251,7 @@ separate reference, its offsets are applied to the target unchanged, whatever th
 - A channel left without a kept sample is refused before anything changes, with "No green sample of the background
   reference lies between the limits 0 and 0.1; widen the limits or choose another reference", naming the channel and
   the limits.
-- A ticked **Region of interest** that is empty or leaves the reference is refused with "The background ROI must be
+- A checked **Region of interest** that is empty or leaves the reference is refused with "The background ROI must be
   fully inside the reference image and have a non-zero size.", and nothing starts. A reference view that holds no
   image when you press **OK** is refused with "The selected background reference image is no longer available."
 - Every result is held between 0 and 1: a negative offset can clip the darkest background at 0 and a positive one
@@ -282,7 +282,7 @@ images:
     alt: The whole frame after Background Neutralization, the sky a neutral dark gray under the same clouds.
     label: After
 caption: >-
-  The composed image before and after OK with Upper Limit at 0.2. Both are the whole frame stretched afterwards by
+  The composed image before and after OK with Upper Limit at 0.2. Both are the whole frame stretched afterward by
   Histogram Transformation with Shadows 0.06 and Midtones 0.03, and shown in the Linear display mode.
 ```
 
@@ -311,8 +311,8 @@ One channel still sits above the other two after OK
 :   **Fix.** Undo the step, raise **Upper Limit** above that channel's median, and press **OK** again.
 
 "The background ROI must be fully inside the reference image and have a non-zero size."
-:   **Cause.** **Region of interest** is ticked, and its rectangle is empty or reaches past the reference.
-:   **Fix.** Untick it to measure the whole reference, or draw the rectangle again with **From Selection**.
+:   **Cause.** **Region of interest** is checked, and its rectangle is empty or reaches past the reference.
+:   **Fix.** Uncheck it to measure the whole reference, or draw the rectangle again with **From Selection**.
 
 "The selected background reference image is no longer available."
 :   **Cause.** The view chosen in **Reference image** held no image when you pressed **OK**.
@@ -352,5 +352,5 @@ A signed integer image is refused with the default limits
   [photometric color calibration of Siril](https://gitlab.com/free-astro/siril/-/blob/07d942814b1fc1052765cf18fa9c524b4e8a269c/src/algos/photometric_cc.c),
   by Francois Meyer and team free-astro, its background reference by Adrian Knagg-Baugh, Copyright (C) 2005-2011
   Francois Meyer and Copyright (C) 2012-2026 team free-astro, under the GNU General Public License, version 3 or
-  later, and are distributed under that licence. The levels measured between **Lower Limit** and **Upper Limit**, the
+  later, and are distributed under that license. The levels measured between **Lower Limit** and **Upper Limit**, the
   rectangle and the handling of invalid pixels are AfterNight's. **About > About AfterNight** credits it.

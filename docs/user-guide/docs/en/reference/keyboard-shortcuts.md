@@ -3,6 +3,7 @@ kind: reference
 summary: >-
   Every key AfterNight defines, by the part that must have the keyboard: the main window, an image view, a task and its
   canvas, the rail and the command palette, the Session Console, Image Integration, Blink Comparator and Mask Drawing.
+search: [shortcuts, keys, hotkeys]
 ---
 # Keyboard Shortcuts
 
@@ -46,7 +47,7 @@ command.
 | ++ctrl+k++ | **View > Command Palette...** | Always |
 | ++ctrl+o++ | **File > Open** | Always |
 | ++ctrl+shift+s++ | **File > Save as...** | An image or [sequence](glossary.md#sequence) view is active |
-| ++ctrl+w++ | **File > Close** | An image is active. It is greyed on a task's page. |
+| ++ctrl+w++ | **File > Close** | An image is active. It is grayed on a task's page. |
 | ++ctrl+z++ | **Edit > Undo** | The [active image](glossary.md#active-image) has a step to take back |
 | ++ctrl+y++ | **Edit > Redo** | After an Undo |
 | ++ctrl+plus++ | **Image > View > Zoom In** | An image is active, or a task's canvas shows |
@@ -54,7 +55,7 @@ command.
 | ++ctrl+0++ | **Image > View > Zoom 100%** | As ++ctrl+plus++ |
 | ++ctrl+comma++ | **Edit > Settings...** | Always |
 | ++ctrl+shift+n++ | **View > Night**, on or off | Always |
-| ++f6++ | **View > Next Region**: moves the keyboard focus to the rail, the centre, then the column | Always. On a task's page, the column is the task's. |
+| ++f6++ | **View > Next Region**: moves the keyboard focus to the rail, the center, then the column | Always. On a task's page, the column is the task's. |
 | ++shift+f6++ | **View > Previous Region**, the same the other way | Always |
 | ++ctrl+enter++ | **Process > Apply**: the task's **Apply**, or its main button, such as **Run Integration** | A task's page shows and that button is enabled. Either **Enter** key works. |
 | ++f1++ | **Help > User Guide**. On a task's page, the guide opens at that process's page. | Always |

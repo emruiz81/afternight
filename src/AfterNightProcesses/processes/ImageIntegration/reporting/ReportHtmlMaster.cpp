@@ -240,8 +240,8 @@ struct View
     {
         views.push_back(View{.label = documentText("Detail"),
                              .source = source,
-                             .words = documentText("%1, the centre at full scale").arg(master.name),
-                             .reading = documentText("The centre of the frame, one master pixel to one picture "
+                             .words = documentText("%1, the center at full scale").arg(master.name),
+                             .reading = documentText("The center of the frame, one master pixel to one picture "
                                                      "pixel, under the whole frame's stretch: where the noise and "
                                                      "the shape of the stars show.")});
     }
@@ -337,7 +337,7 @@ struct StatisticRow
          [](const ReportChannelStatistics& channel) { return formatFigure(channel.median); }},
         {QT_TRANSLATE_NOOP("ImageIntegrationReport", "Background noise"),
          QT_TRANSLATE_NOOP("ImageIntegrationReport",
-                           "The noise of the background, taken from the differences between neighbouring samples of "
+                           "The noise of the background, taken from the differences between neighboring samples of "
                            "each row."),
          [](const ReportChannelStatistics& channel) { return formatFigure(channel.backgroundNoise); }},
         {QT_TRANSLATE_NOOP("ImageIntegrationReport", "Standard deviation"), "",
@@ -700,7 +700,7 @@ void writeClusters(ReportMarkup& out, const ReportMaster& master, const ReportSt
          {documentText("Pixels"), true},
          {documentText("From"), true, documentText("The corner of the cluster's box nearest the origin, x and y.")},
          {documentText("To"), true, documentText("The corner of the cluster's box farthest from the origin.")},
-         {documentText("Centre"), true}});
+         {documentText("Center"), true}});
     for (std::size_t index = 0; index < listed; ++index)
     {
         const ReportRejectionCluster& cluster = clusters.clusters[index];
@@ -778,7 +778,7 @@ void writeAstrometry(ReportMarkup& out, const ReportDocumentContext& context, co
     if (master.solution.has_value())
     {
         const ReportAstrometrySolution& solution = *master.solution;
-        facts.push_back({documentText("Centre"),
+        facts.push_back({documentText("Center"),
                          QStringLiteral("%1, %2").arg(rightAscensionText(solution.centreRightAscension),
                                                       declinationText(solution.centreDeclination)),
                          {}});
@@ -1855,7 +1855,7 @@ void writeStateNote(ReportMarkup& out, const ReportDocumentContext& context, con
         break;
     case ReportMasterState::Cancelled:
         kind = "skipped";
-        text = documentText("The run was cancelled before it reached this master, so nothing of it was made.");
+        text = documentText("The run was canceled before it reached this master, so nothing of it was made.");
         break;
     }
     // Why a master was not made is the model's sentence where it has one: a master the run never reached has no

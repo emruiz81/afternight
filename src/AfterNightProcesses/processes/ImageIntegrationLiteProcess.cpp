@@ -1247,7 +1247,7 @@ void ImageIntegrationLiteProcess::onExecute()
             if (result.cancelled)
             {
                 self->m_ui.statusBanner->setTone(an::ui::AnInfoBanner::Tone::Warning);
-                self->m_ui.statusBanner->setMessage(self->tr("Integration cancelled."));
+                self->m_ui.statusBanner->setMessage(self->tr("Integration canceled."));
             }
             else if (result.success)
             {

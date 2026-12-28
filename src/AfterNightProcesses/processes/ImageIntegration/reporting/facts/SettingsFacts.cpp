@@ -649,12 +649,12 @@ void fillRunSettings(const WorkflowManifest& manifest, ReportRun& run)
     }
     if (manifest.plateSolve.pixelSizeUm.has_value())
     {
-        plateSolve.add(QT_TRANSLATE_NOOP("ImageIntegrationReport", "Pixel Size (micrometres)"),
+        plateSolve.add(QT_TRANSLATE_NOOP("ImageIntegrationReport", "Pixel Size (micrometers)"),
                        *manifest.plateSolve.pixelSizeUm);
     }
     run.settings.push_back(plateSolve.take());
 
-    Rows colour(QT_TRANSLATE_NOOP("ImageIntegrationReport", "Colour Combination"));
+    Rows colour(QT_TRANSLATE_NOOP("ImageIntegrationReport", "Color Combination"));
     colour.add(QT_TRANSLATE_NOOP("ImageIntegrationReport", "Combine Red, Green and Blue Masters"),
                manifest.combineRgbImages);
     run.settings.push_back(colour.take());

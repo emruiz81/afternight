@@ -192,7 +192,7 @@ TEST(ChannelComposition, ThePreviewIsTheResult)
         const std::optional<an::tests::fixtures::FixtureSamples> shown =
             documentSamples(preview->previewView()->document());
         ASSERT_TRUE(shown.has_value());
-        EXPECT_EQ(shown->channelCount(), 3u) << "the preview is the colour image";
+        EXPECT_EQ(shown->channelCount(), 3u) << "the preview is the color image";
 
         const std::optional<an::tests::fixtures::FixtureSamples> applied =
             applyAndRead(*context, *process, *window, scene);

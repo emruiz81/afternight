@@ -1240,7 +1240,7 @@ greyTyped(const an::ui::ExecutionScope& scope, const an::Image<SampleT>& image, 
         std::optional<an::ImageWriteAccess<SampleT>> access = grey->write();
         if (!access.has_value())
         {
-            return refusal(an::ErrorCode::NotInitialized, "the grey image holds nothing");
+            return refusal(an::ErrorCode::NotInitialized, "the gray image holds nothing");
         }
         const CombinePrecision precision = combinePrecisionFor(an::kSampleTypeOf<SampleT>);
         an::PointwiseProgramBuilder builder;
@@ -1304,7 +1304,7 @@ template <typename SampleT>
         std::optional<an::ImageWriteAccess<SampleT>> access = colour->write();
         if (!access.has_value())
         {
-            return refusal(an::ErrorCode::NotInitialized, "the colour image holds nothing");
+            return refusal(an::ErrorCode::NotInitialized, "the color image holds nothing");
         }
         const an::Result<an::ImageLayout> plane = planeLayoutOf(access->view().layout(), scope.engine().limits());
         if (!plane.hasValue())
@@ -1326,7 +1326,7 @@ template <typename SampleT>
         }
     }
     if (an::Status recorded = record(*colour, effectOf(false, false), "an::convertImageSamples",
-                                     "the grey plane copied into red, green and blue");
+                                     "the gray plane copied into red, green and blue");
         recorded.failed())
     {
         return recorded;
@@ -1508,7 +1508,7 @@ runChannelAction(const an::ui::ExecutionScope& scope, const an::ui::ProcessSourc
     if (!describesColourImage(*described))
     {
         return refusal(an::ErrorCode::IncompatibleArguments,
-                       "the image is not a colour image: it has no red, green and blue to extract from");
+                       "the image is not a color image: it has no red, green and blue to extract from");
     }
     if (action.kind == ChannelActionKind::ChromaView)
     {
@@ -1551,7 +1551,7 @@ an::Result<an::consumer::ImageAsset> greyImageOf(const an::ui::ExecutionScope& s
     if (!describesColourImage(*described))
     {
         return refusal(an::ErrorCode::IncompatibleArguments,
-                       "the image is not a colour image: it has no red, green and blue to make grey");
+                       "the image is not a color image: it has no red, green and blue to make gray");
     }
     const an::Result<an::ImageDescriptor> greyDescribed =
         restatedDescriptor(*described, described->sampleType(), 1u, scope.engine().limits(), false);
@@ -1604,7 +1604,7 @@ an::Result<an::consumer::ImageAsset> colourImageOf(const an::ui::ExecutionScope&
     }
     if (!isGreyImage(*described))
     {
-        return refusal(an::ErrorCode::IncompatibleArguments, "the image is not one grey channel to make colour of");
+        return refusal(an::ErrorCode::IncompatibleArguments, "the image is not one gray channel to make color of");
     }
     const an::Result<an::ImageDescriptor> colourDescribed =
         restatedDescriptor(*described, described->sampleType(), 3u, scope.engine().limits(), false);

@@ -271,7 +271,7 @@ constexpr std::uint64_t kStageCount = 6u;
     }
     if (isNarrowbandFilterName(request.filterName))
     {
-        return failure(ErrorCode::Unsupported, "a narrowband frame has no broadband colour to calibrate",
+        return failure(ErrorCode::Unsupported, "a narrowband frame has no broadband color to calibrate",
                        kCalibrateOperation);
     }
     return Status::success();
@@ -319,7 +319,7 @@ Result<PhotometricColorFitResult> fitPhotometricColorGains(const ExecutionContex
 {
     if (!execution.valid())
     {
-        return failure(ErrorCode::NotInitialized, "a colour-gain fit needs an execution context", kFitOperation);
+        return failure(ErrorCode::NotInitialized, "a color-gain fit needs an execution context", kFitOperation);
     }
     if (const Status stopped = execution.checkCancellation(); stopped.failed())
     {
@@ -362,7 +362,7 @@ Result<PhotometricColorFitResult> fitPhotometricColorGains(const ExecutionContex
     {
         return Status::failure(
             ErrorCode::EmptySelection,
-            StatusDetail{.message = "fewer usable colour samples than the fit needs",
+            StatusDetail{.message = "fewer usable color samples than the fit needs",
                          .operation = kFitOperation,
                          .domain = ErrorDomain::Algorithms,
                          .context = {StatusContextField::ofCount(ContextKey::Available, fitted),
@@ -436,12 +436,12 @@ calibratePhotometricColor(const ExecutionContext& execution, const StarFrameView
 {
     if (!execution.valid())
     {
-        return failure(ErrorCode::NotInitialized, "a colour calibration needs an execution context",
+        return failure(ErrorCode::NotInitialized, "a color calibration needs an execution context",
                        kCalibrateOperation);
     }
     if (reference.catalog == nullptr || !reference.catalog->valid())
     {
-        return failure(ErrorCode::NotInitialized, "a colour calibration needs a built reference catalog",
+        return failure(ErrorCode::NotInitialized, "a color calibration needs a built reference catalog",
                        kCalibrateOperation);
     }
     if (const Status stopped = execution.checkCancellation(); stopped.failed())
@@ -450,25 +450,25 @@ calibratePhotometricColor(const ExecutionContext& execution, const StarFrameView
     }
     if (!frame.valid())
     {
-        return failure(ErrorCode::InvalidArgument, "a colour calibration needs a checked frame", kCalibrateOperation);
+        return failure(ErrorCode::InvalidArgument, "a color calibration needs a checked frame", kCalibrateOperation);
     }
     if (!photometry_detail::isRgbFrame(frame) || frame.descriptor().colorSpace() != ColorSpace::LinearRgb ||
         frame.descriptor().numericDomain() == NumericDomain::EncodedNonlinear)
     {
-        return failure(ErrorCode::Unsupported,
-                       "a photometric colour calibration needs a three-channel linear RGB frame", kCalibrateOperation);
+        return failure(ErrorCode::Unsupported, "a photometric color calibration needs a three-channel linear RGB frame",
+                       kCalibrateOperation);
     }
     const SampleType sampleType = frame.descriptor().sampleType();
     if (sampleType != SampleType::Float32 && sampleType != SampleType::Float64)
     {
         return failure(ErrorCode::Unsupported,
-                       "a colour calibration writes a floating frame; an integer frame converts first",
+                       "a color calibration writes a floating frame; an integer frame converts first",
                        kCalibrateOperation);
     }
     if (!reference.colorIndexBpMinusRp.empty() &&
         reference.colorIndexBpMinusRp.size() != reference.catalog->entryCount())
     {
-        return failure(ErrorCode::InvalidArgument, "the colour indices are index-aligned with the catalog's entries",
+        return failure(ErrorCode::InvalidArgument, "the color indices are index-aligned with the catalog's entries",
                        kCalibrateOperation);
     }
     if (destination == nullptr || destinationBytes < frame.layout().totalBytes())
@@ -611,7 +611,7 @@ calibratePhotometricColor(const ExecutionContext& execution, const StarFrameView
         return applied.status();
     }
     result.apply = *applied;
-    execution.reportProgress(kStageCount, kStageCount, "colour calibration complete");
+    execution.reportProgress(kStageCount, kStageCount, "color calibration complete");
     return result;
 }
 

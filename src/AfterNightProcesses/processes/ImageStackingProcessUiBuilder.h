@@ -524,7 +524,7 @@ inline ImageStackingProcessUiElements buildImageStackingProcessUi(QWidget* paren
 
     ui.debayerCFAGroupBox = new QGroupBox(QStringLiteral("Debayer CFA"), ui.advancedCard);
     ui.debayerCFAGroupBox->setToolTip(QStringLiteral("Enable debayering (demosaicing) of Color Filter Array data.\n"
-                                                     "Use this when stacking raw one-shot-colour camera frames\n"
+                                                     "Use this when stacking raw one-shot-color camera frames\n"
                                                      "that haven't been debayered yet."));
     ui.debayerCFAGroupBox->setCheckable(true);
     ui.debayerCFAGroupBox->setChecked(false);

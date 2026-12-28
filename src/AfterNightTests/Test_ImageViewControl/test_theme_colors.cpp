@@ -152,5 +152,5 @@ TEST(ImageViewControlThemeColors, TheBannerTakesItsColourWhenItPaints)
         EXPECT_EQ(banner.textColour(), an::ui::imageViewOverlayOriginalColor(true));
     }
     EXPECT_EQ(banner.textColour(), an::ui::imageViewOverlayOriginalColor(an::ui::isDarkTheme()))
-        << "with Night off the banner has its colour again";
+        << "with Night off the banner has its color again";
 }

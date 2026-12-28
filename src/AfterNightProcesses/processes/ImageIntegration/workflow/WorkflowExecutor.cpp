@@ -855,7 +855,7 @@ WorkflowExecutor::Result WorkflowExecutor::execute(const WorkflowManifest& incom
     {
         result.success = false;
         result.cancelled = true;
-        result.errorMessage = QStringLiteral("Cancelled.");
+        result.errorMessage = QStringLiteral("Canceled.");
         result.executorTiming.stageExecutionMs = timer.capturePhase();
         result.totalDurationMs = durationToInt(result.executorTiming.exclusivePhasesTotalMs());
         captureCounters();
@@ -870,7 +870,7 @@ WorkflowExecutor::Result WorkflowExecutor::execute(const WorkflowManifest& incom
         if (m_impl->cancellationToken.consumeCancellationRequest())
         {
             result.cancelled = true;
-            result.errorMessage = QStringLiteral("Cancelled.");
+            result.errorMessage = QStringLiteral("Canceled.");
         }
         else
         {
@@ -982,7 +982,7 @@ WorkflowExecutor::Result WorkflowExecutor::execute(const WorkflowManifest& incom
     {
         result.success = false;
         result.cancelled = true;
-        result.errorMessage = QStringLiteral("Cancelled.");
+        result.errorMessage = QStringLiteral("Canceled.");
         result.executorTiming.stageExecutionMs = timer.capturePhase();
         result.totalDurationMs = durationToInt(result.executorTiming.exclusivePhasesTotalMs());
         captureCounters();
@@ -1080,7 +1080,7 @@ WorkflowExecutor::Result WorkflowExecutor::execute(const WorkflowManifest& incom
         {
             result.success = false;
             result.cancelled = true;
-            result.errorMessage = QStringLiteral("Cancelled.");
+            result.errorMessage = QStringLiteral("Canceled.");
             executorLogger.workflowCancelled();
             break;
         }
@@ -1291,7 +1291,7 @@ WorkflowExecutor::Result WorkflowExecutor::execute(const WorkflowManifest& incom
         {
             result.success = false;
             result.cancelled = true;
-            result.errorMessage = QStringLiteral("Cancelled.");
+            result.errorMessage = QStringLiteral("Canceled.");
             break;
         }
 
@@ -1402,7 +1402,7 @@ WorkflowExecutor::Result WorkflowExecutor::execute(const WorkflowManifest& incom
         {
             result.success = false;
             result.cancelled = true;
-            result.errorMessage = QStringLiteral("Cancelled.");
+            result.errorMessage = QStringLiteral("Canceled.");
             archiver.revertStagedFiles(result);
         }
 

@@ -13,7 +13,7 @@ along with the transitive dependencies' notice/source material.
 The maintained inventories and patch rationales are
 [RawSpeed](../../build/vcpkg/overlay-ports/afternight-rawspeed/README.md) and
 [private LibRaw](../../build/vcpkg/overlay-ports/afternight-libraw/README.md), and the public RAW
-samples' sources and licences are listed in
+samples' sources and licenses are listed in
 [`docs/dev/rawspeed-public-samples.json`](../../docs/dev/rawspeed-public-samples.json).
 
 The auto-adaptive weighted-mean arithmetic and radial star-mask formulas were adapted from
@@ -108,7 +108,7 @@ OF THE POSSIBILITY OF SUCH DAMAGE.
 
 The FITS codec links OpenFITS, distributed under the Apache License 2.0
 (https://github.com/astroformats/openfits). The attribution its NOTICE file states, which a
-redistribution carries and the About dialog's licence page shows:
+redistribution carries and the About dialog's license page shows:
 
 OpenFITS
 Copyright 2026 Ezequiel Ruiz
@@ -125,7 +125,7 @@ the International Astronomical Union or by NASA.
 
 The XISF codec links OpenXISF, distributed under the Apache License 2.0
 (https://github.com/astroformats/openxisf). The attribution its NOTICE file states, which a
-redistribution carries and the About dialog's licence page shows:
+redistribution carries and the About dialog's license page shows:
 
 OpenXISF
 Copyright 2026 Ezequiel Ruiz

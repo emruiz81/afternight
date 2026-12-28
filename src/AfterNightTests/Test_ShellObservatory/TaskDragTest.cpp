@@ -647,7 +647,7 @@ TEST_F(TaskDrag, InTheWindowAWindowReleasedOverTheCentreAttachesAndIsSelected)
 
     window().taskDrag().windowDragMoved(centre.center());
     EXPECT_TRUE(overlay->isVisible());
-    EXPECT_EQ(onScreen(*overlay), centre) << "the overlay covers the centre alone";
+    EXPECT_EQ(onScreen(*overlay), centre) << "the overlay covers the center alone";
 
     window().taskDrag().windowDragMoved(QPoint(centre.right() + 400, centre.center().y()));
     EXPECT_FALSE(overlay->isVisible()) << "over nothing it can attach to";
@@ -775,7 +775,7 @@ TEST_F(WaylandDrag, OverTheRailOrTheCentreTheOverlayShowsAndADropAttaches)
     EXPECT_EQ(window().rail()->insertionMark(), Window::railTaskId(id)) << "the rail marks the task's place";
 
     EXPECT_TRUE(dragEvent(centre, QEvent::DragMove, onScreen(centre).center()));
-    EXPECT_EQ(onScreen(*overlay), onScreen(centre)) << "the overlay covers the centre alone";
+    EXPECT_EQ(onScreen(*overlay), onScreen(centre)) << "the overlay covers the center alone";
     EXPECT_EQ(window().rail()->insertionMark(), Window::railTaskId(id)) << "the rail marks the place over either zone";
 
     EXPECT_FALSE(dragEvent(window(), QEvent::DragMove, overTheTopBar())) << "nothing attaches over the top bar";
@@ -1079,7 +1079,7 @@ TEST_F(TaskDrag, HandTrialPullOutAndDragBack)
         std::cout
             << "Hand trial: pull the task's thumbnail in the rail out past the window's edge, keep the button down "
                "and move: the task's window should follow. Release it, then drag it by its title bar back over "
-               "the centre and release: it should attach. Close the main window when you are done."
+               "the center and release: it should attach. Close the main window when you are done."
             << std::endl;
         const int seconds = asked.toInt();
         if (seconds > 0)

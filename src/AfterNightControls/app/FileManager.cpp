@@ -146,7 +146,7 @@ an::Result<std::optional<an::consumer::AnyImage>> reduceForThumbnail(const an::c
         const std::optional<an::ImageDescriptor> described = an::ImageDescriptor::create(grey);
         if (!described.has_value())
         {
-            return refusal(an::ErrorCode::IncompatibleArguments, "the mosaic has no grey description");
+            return refusal(an::ErrorCode::IncompatibleArguments, "the mosaic has no gray description");
         }
         picture = *described;
     }

@@ -322,7 +322,7 @@ public:
     /** @brief Create a user cancellation error. */
     [[nodiscard]] static IntegrationError cancelled()
     {
-        return IntegrationError(IntegrationErrorCode::Cancelled, QStringLiteral("Operation cancelled by user"));
+        return IntegrationError(IntegrationErrorCode::Cancelled, QStringLiteral("Operation canceled by user"));
     }
 
     /** @brief Create an internal error. */

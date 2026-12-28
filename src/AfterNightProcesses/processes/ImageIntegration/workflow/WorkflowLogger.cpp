@@ -90,7 +90,7 @@ void WorkflowLogger::workflowCancelled()
     if (!m_callback)
         return;
 
-    m_callback(LogCategory::Warning, QStringLiteral("WORKFLOW CANCELLED BY USER"));
+    m_callback(LogCategory::Warning, QStringLiteral("WORKFLOW CANCELED BY USER"));
 }
 
 namespace

@@ -1370,7 +1370,7 @@ Status convertImageColorFromPlanes(const ExecutionContext& execution, const Colo
     if (sampleType != SampleType::Float32 && sampleType != SampleType::Float64)
     {
         return colorFailure(kImageOperation, ErrorCode::IncompatibleArguments,
-                            "a colour transform is nonlinear, so it runs on a Float32 or Float64 working image",
+                            "a color transform is nonlinear, so it runs on a Float32 or Float64 working image",
                             "sampleType");
     }
     if (planes[0] == nullptr || planes[1] == nullptr || planes[2] == nullptr || destination == nullptr)
@@ -1401,7 +1401,7 @@ Status convertImageColorFromPlanes(const ExecutionContext& execution, const Colo
         planeLayout.extent().height() != destinationLayout.extent().height())
     {
         return colorFailure(kImageOperation, ErrorCode::IncompatibleArguments,
-                            "a colour transform writes the picture it was given, so both sides are the same width "
+                            "a color transform writes the picture it was given, so both sides are the same width "
                             "and height",
                             "destinationLayout");
     }
@@ -1642,7 +1642,7 @@ Result<ColorMatrix3> invertColorMatrix(const ColorMatrix3& matrix)
         if (!std::isfinite(coefficient))
         {
             return colorFailure("an::invertColorMatrix", ErrorCode::InvalidArgument,
-                                "a colour matrix coefficient is not a finite number", "matrix");
+                                "a color matrix coefficient is not a finite number", "matrix");
         }
     }
     const std::array<double, 9u>& m = matrix.coefficients;
@@ -1650,7 +1650,7 @@ Result<ColorMatrix3> invertColorMatrix(const ColorMatrix3& matrix)
     if (determinant == 0.0 || !std::isfinite(determinant))
     {
         return colorFailure("an::invertColorMatrix", ErrorCode::InvalidArgument,
-                            "a singular colour matrix has no inverse", "matrix");
+                            "a singular color matrix has no inverse", "matrix");
     }
     ColorMatrix3 inverse{};
     inverse.coefficients[0] = (m[4] * m[8] - m[5] * m[7]) / determinant;
@@ -1912,7 +1912,7 @@ Result<ColorConversionPlan> planColorConversion(const ColorEncoding& source, con
     {
         return Status::failure(
             ErrorCode::IncompatibleArguments,
-            StatusDetail{.message = "a colour transform neither invents nor discards opacity, so both ends carry an "
+            StatusDetail{.message = "a color transform neither invents nor discards opacity, so both ends carry an "
                                     "alpha channel or neither does",
                          .operation = kPlanOperation,
                          .domain = ErrorDomain::Algorithms,
@@ -2200,7 +2200,7 @@ namespace
     if (sampleType != SampleType::Float32 && sampleType != SampleType::Float64)
     {
         return colorFailure(operation, ErrorCode::IncompatibleArguments,
-                            "a colour transform is nonlinear, so it runs on a Float32 or Float64 working image; "
+                            "a color transform is nonlinear, so it runs on a Float32 or Float64 working image; "
                             "integer storage converts once through the conversion surface first",
                             "sampleType");
     }
@@ -2248,7 +2248,7 @@ namespace
         sourceLayout.extent().height() != destinationLayout.extent().height())
     {
         return colorFailure(operation, ErrorCode::IncompatibleArguments,
-                            "a colour transform writes the picture it was given, so both sides are the same width "
+                            "a color transform writes the picture it was given, so both sides are the same width "
                             "and height",
                             "destinationLayout");
     }

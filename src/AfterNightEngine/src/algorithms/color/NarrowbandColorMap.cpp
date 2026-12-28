@@ -219,7 +219,7 @@ struct LayerAnalysis
     if (!narrowband_detail::supportedWorkingType(sampleType))
     {
         return failure(kMapOperation, ErrorCode::Unsupported,
-                       "narrowband colour mapping runs on a Float32 or Float64 working image");
+                       "narrowband color mapping runs on a Float32 or Float64 working image");
     }
     if (destination == nullptr || !narrowband_detail::alignedFor(destination, sampleType) ||
         destinationLayout.elementSizeBytes() != sampleTypeSizeBytes(sampleType))

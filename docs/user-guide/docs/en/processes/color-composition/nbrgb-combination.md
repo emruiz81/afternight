@@ -1,10 +1,10 @@
 ---
 kind: process
-stage: color
 menu: Process > Color Spaces > NBRGB Combination
 summary: >-
   Adds the line signal of up to three narrowband masters to the red, green and blue of a color image of their size,
   after taking out the continuum their bandwidths imply, as a new image.
+search: [add ha to rgb, hargb, narrowband]
 data_in: linear
 data_out: linear
 destructive: false
@@ -44,10 +44,10 @@ image: ../../assets/images/processes/color-composition/nbrgb-combination.webp
 alt: >-
   The NBRGB Combination task's column, scrolled to its channels. At its top the compact readout of the preview: a
   small histogram with one spike near its dark end, the clipped fractions, and Min, Max, Mean, Median and StdDev, each
-  unchanged from the image. Below it the column's header, Preview area ticked and the Processed button, RGB bandwidth
+  unchanged from the image. Below it the column's header, Preview area checked and the Processed button, RGB bandwidth
   at 100.00, and the Narrowband Channels group, whose Red row holds stacked_3008x3004_Ha_M_16 with Bandwidth 7.00 and
   Scale 1.20 and whose Green and Blue rows hold no image, at 8.50 and 1.20. Under it the Options group with Reject low
-  at 0.000, Reject high at 0.920, Non Linear rescale unticked and Preview at NBRGB. Reset, Close and Apply stand in its
+  at 0.000, Reject high at 0.920, Non Linear rescale unchecked and Preview at NBRGB. Reset, Close and Apply stand in its
   footer.
 caption: >-
   NBRGB Combination on a color image made from the SII and OIII masters, with the Ha master in Red at the default
@@ -60,10 +60,10 @@ caption: >-
   only: nothing matches stars, world coordinates, scale, rotation or star profiles.
 - Work on [linear images](../../reference/glossary.md#linear-image) with their gradients removed and their levels
   brought together. Equation (1) means something only while every sample is proportional to light.
-- Know your filters' effective widths in nanometres. The [task](../../reference/glossary.md#task) reads none from the files, takes one width for the
+- Know your filters' effective widths in nanometers. The [task](../../reference/glossary.md#task) reads none from the files, takes one width for the
   three broadband filters, and needs each narrowband width below it.
 - The color image is an RGB still image, and each narrowband image a grayscale still image of its width and height,
-  in any pixel type. The menu command is greyed while a grayscale image is active, and a
+  in any pixel type. The menu command is grayed while a grayscale image is active, and a
   [sequence](../../reference/glossary.md#sequence) is refused.
 - A [mask](../../reference/glossary.md#mask) on the color image's view blends the result with the color image, in
   the preview too.
@@ -85,7 +85,7 @@ caption: >-
    time.
 5. **Check the inputs.** Choose **NBr**, **NBg** or **NBb** in **Preview** to see a narrowband master in the canvas,
    and hold ++space++ over it to compare it with the color image. Return to **NBRGB**.
-6. **Check the whole image.** Untick **Preview area** in the column's toggles row, or move the frame over background,
+6. **Check the whole image.** Uncheck **Preview area** in the column's toggles row, or move the frame over background,
    nebula and stars. The median and the fit are measured on what the preview computes.
 7. **Apply.** Choose **Apply** in the column's footer, or press ++ctrl+enter++. A new image,
    `<color image> - NBRGB`, opens beside the color image, with the line signal in its channels, and the task stays
@@ -113,7 +113,7 @@ controls:
     kind: spinbox
     default: "100.00"
     widget: {min: 0.1, max: 1000, step: 1, decimals: 2}
-    effect: Sets the width, in nanometres, of the broadband filters the color image was taken through, one value for all three. Higher takes less of each color channel out of its narrowband image, lower takes more, by equation (1).
+    effect: Sets the width, in nanometers, of the broadband filters the color image was taken through, one value for all three. Higher takes less of each color channel out of its narrowband image, lower takes more, by equation (1).
     range: It must exceed the **Bandwidth** of every row that names an image, or **Apply** stays dimmed and the preview shows the color image unchanged.
     tradeoff: A wrong width biases every selected channel. A width close to a narrowband width divides by a small number, which multiplies noise and gradients.
     scope: The preview and Apply, for every channel with a narrowband image.
@@ -134,7 +134,7 @@ controls:
     kind: spinbox
     default: "7.00"
     widget: {min: 0.1, max: 500, step: 0.5, decimals: 2}
-    effect: Sets the width, in nanometres, of the red row's narrowband filter. Higher takes more of the red channel out of the narrowband image as continuum, lower takes less, by equation (1).
+    effect: Sets the width, in nanometers, of the red row's narrowband filter. Higher takes more of the red channel out of the narrowband image as continuum, lower takes less, by equation (1).
     range: It must stay below **RGB bandwidth**. It is read only while the row names an image.
     tradeoff: Near **RGB bandwidth** the small denominator of equation (1) amplifies noise.
     scope: The preview and Apply, red only.
@@ -165,7 +165,7 @@ controls:
     kind: spinbox
     default: "8.50"
     widget: {min: 0.1, max: 500, step: 0.5, decimals: 2}
-    effect: Sets the width, in nanometres, of the green row's narrowband filter, as the red row's does.
+    effect: Sets the width, in nanometers, of the green row's narrowband filter, as the red row's does.
     range: It must stay below **RGB bandwidth**. It is read only while the row names an image.
     tradeoff: Near **RGB bandwidth** it amplifies noise.
     scope: The preview and Apply, green only.
@@ -196,7 +196,7 @@ controls:
     kind: spinbox
     default: "8.50"
     widget: {min: 0.1, max: 500, step: 0.5, decimals: 2}
-    effect: Sets the width, in nanometres, of the blue row's narrowband filter, as the red row's does.
+    effect: Sets the width, in nanometers, of the blue row's narrowband filter, as the red row's does.
     range: It must stay below **RGB bandwidth**. It is read only while the row names an image.
     tradeoff: Near **RGB bandwidth** it amplifies noise.
     scope: The preview and Apply, blue only.
@@ -255,7 +255,7 @@ controls:
   - name: Apply
     kind: button
     default: ""
-    effect: Combines the color image with the chosen narrowband images as the task stands, and opens the result as a new image beside the color image, named `<color image> - NBRGB`. A message at the foot of the centre names the workspace it opened in, with **Show**, and the task stays open. The values then return to their defaults, and the image boxes keep their choices.
+    effect: Combines the color image with the chosen narrowband images as the task stands, and opens the result as a new image beside the color image, named `<color image> - NBRGB`. A message at the foot of the center names the workspace it opened in, with **Show**, and the task stays open. The values then return to their defaults, and the image boxes keep their choices.
     enabled: While **RGB** names an RGB still image, a row names an image of its size, every such row's bandwidth is below **RGB bandwidth**, and **Reject high** is above **Reject low**. During a run **Cancel** takes its place in the footer, and the column's controls, the toggles, **Reset**, **Close** and **Take snapshot** are disabled.
     tradeoff: There is no progress window; the column's run row reads "applying". The line, its median, the boost and the fit run on one thread, and only the copy and the final write are spread over the processor's threads. The run holds five working planes of the image's size, a copy of each narrowband image and the new image.
     scope: The whole image, through the mask on the color image's view. A preview area does not limit it.
@@ -391,7 +391,7 @@ Doubled stars or colored rims
 A snapshot, or the result of Apply, differs from the preview
 :   **Cause.** **Preview** shows an input rather than **NBRGB**, or a preview area measured the median and the fit on
     itself alone.
-:   **Fix.** Choose **NBRGB** and untick **Preview area** for a last look before **Apply** or **Take snapshot**.
+:   **Fix.** Choose **NBRGB** and uncheck **Preview area** for a last look before **Apply** or **Take snapshot**.
 
 ## Related
 

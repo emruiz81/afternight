@@ -398,7 +398,7 @@ TEST(ObservatoryStatus, TheTableInBothThemes)
     EXPECT_EQ(dark.statusSuccess, rgb(0x4ADE80));
     EXPECT_EQ(dark.statusWarning, rgb(0xFB923C));
     EXPECT_EQ(dark.statusError, rgb(0xF87171));
-    EXPECT_EQ(dark.statusInfo, rgb(0x7CB8FF)) << "the information colour is the theme's, not the accent's";
+    EXPECT_EQ(dark.statusInfo, rgb(0x7CB8FF)) << "the information color is the theme's, not the accent's";
     EXPECT_EQ(dark.statusSuccessSoft, rgb(0x4ADE80, 41));
     EXPECT_EQ(dark.statusWarningSoft, rgb(0xFB923C, 41));
     EXPECT_EQ(dark.statusErrorSoft, rgb(0xF87171, 41));

@@ -598,7 +598,7 @@ an::Result<ExternalToolAnswers> runExternalTool(const an::ui::ExecutionScope& sc
     if (described->isMosaiced())
     {
         return refusal(an::ErrorCode::Unsupported,
-                       fmt::format("{} takes a grey or colour picture, not a colour filter array mosaic; demosaic the "
+                       fmt::format("{} takes a gray or color picture, not a color filter array mosaic; demosaic the "
                                    "image first",
                                    toolName));
     }

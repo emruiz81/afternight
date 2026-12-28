@@ -737,7 +737,7 @@ TEST_F(StageList, TheFootGivesItsControlsTheRoomTheirTextNeedsInTheColumnsWidth)
     }
     if (import->minimumSizeHint().width() > room)
     {
-        GTEST_SKIP() << "no text of this font is too wide beside its neighbour and no wider than the foot";
+        GTEST_SKIP() << "no text of this font is too wide beside its neighbor and no wider than the foot";
     }
     pump();
     pump();

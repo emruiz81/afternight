@@ -197,7 +197,7 @@ protected:
                                                                    .pixelAspectRatio = 1.0});
         if (!descriptor.has_value())
         {
-            ADD_FAILURE() << "the engine refused a grey Float32 description";
+            ADD_FAILURE() << "the engine refused a gray Float32 description";
             return {};
         }
         an::Result<an::Image<float>> image =

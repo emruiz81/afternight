@@ -1,10 +1,10 @@
 ---
 kind: process
-stage: stretch
 menu: Process > Intensity Transformations > ArcSinh Stretch
 summary: >-
   Lifts faint linear signal with an inverse hyperbolic sine transfer that compresses the highlights and keeps the
   color ratios of an RGB image.
+search: [asinh, stretch, keep star colors]
 data_in: linear
 data_out: nonlinear
 destructive: true
@@ -46,10 +46,10 @@ image: ../../assets/images/processes/stretching/arcsinh-stretch.webp
 alt: >-
   The ArcSinh Stretch task's column. At its top the compact readout of the preview: a small histogram, the clipped
   fractions, and Min, Max, Mean, Median and StdDev with their change from the image, the median at 0.2062. Below it
-  the column's header, the Preview box ticked, Preview area unticked and the Processed button, then Target Image at
+  the column's header, the Preview box checked, Preview area unchecked and the Processed button, then Target Image at
   RGB, a histogram with one peak near its left fifth and the lines Clipping Low and Clipping High in its corner, its
   toolbar, Stretch Factor at 200.00 and Black Point at 0.02000 with their sliders, and Human-weighted luminance
-  ticked. Reset, Close and Apply stand in its footer.
+  checked. Reset, Close and Apply stand in its footer.
 caption: >-
   ArcSinh Stretch on a linear master with Stretch Factor at 200 and Black Point at 0.02. The histogram and the
   readout at the top are counted from the stretched preview.
@@ -133,7 +133,7 @@ controls:
     range: The slider beside it moves in whole steps over the same range. Black stays black and white stays white at every value.
     enabled: Disabled while Apply runs. With **Black Point** it decides whether **Apply** is enabled.
     tradeoff: A strong factor lifts the background and its noise with the signal, and clips a channel of the bright colored stars. It does not change the time a run takes.
-    scope: The preview and Apply, on images and sequences. A grayscale image gets the curve itself, an RGB image one factor for its three channels. A mask is blended afterwards.
+    scope: The preview and Apply, on images and sequences. A grayscale image gets the curve itself, an RGB image one factor for its three channels. A mask is blended afterward.
     persistence: Until the task closes. Each preview and each Apply takes the value as it is when it starts. **Reset** and a finished Apply return it to its default.
   - name: Black Point
     kind: spinbox
@@ -143,7 +143,7 @@ controls:
     range: The slider beside it moves in steps of 0.0002. A sample of 1 stays 1.
     enabled: Disabled while Apply runs. Any value above 0 enables **Apply**, even with **Stretch Factor** at 0.
     tradeoff: Set above the background, it erases faint signal for good. It is taken from each channel alone, so it changes the ratios between the colors before the common factor is computed.
-    scope: The preview and Apply, on every channel of images and sequences, before the curve. A mask is blended afterwards.
+    scope: The preview and Apply, on every channel of images and sequences, before the curve. A mask is blended afterward.
     persistence: Until the task closes. Each preview and each Apply takes the value as it is when it starts. **Reset** and a finished Apply return it to its default.
     note: It is a level you choose, and nothing is measured from the image. Used alone, with **Stretch Factor** at 0, it only cuts and rescales, and the result is still recorded as nonlinear.
   - name: Human-weighted luminance
@@ -152,7 +152,7 @@ controls:
     effect: Chooses the luminance that sets the common factor of an RGB image. On weighs red, green and blue by 0.2126, 0.7152 and 0.0722. Off takes the plain mean of the three.
     enabled: Disabled while Apply runs. It changes nothing on a grayscale image.
     tradeoff: The weights are applied to the samples as they are stored and mean a luminance only for linear RGB. With it on, green structures drive the stretch more. The plain mean is not a perceptual luminance.
-    scope: The preview and Apply, on images and sequences of exactly three channels. A mask is blended afterwards.
+    scope: The preview and Apply, on images and sequences of exactly three channels. A mask is blended afterward.
     persistence: Until the task closes. Each preview and each Apply takes the choice as it is when it starts. **Reset** and a finished Apply turn it on.
   - name: Target Image
     kind: combo
@@ -177,13 +177,13 @@ controls:
     effect: Returns **Stretch Factor** and **Black Point** to 0 and turns **Human-weighted luminance** on.
     range: It leaves the target, **Preview**, the toolbar's choices and the zoom of the histogram as they are.
     enabled: Disabled while Apply runs.
-    scope: The task only. The image is not touched, the preview is computed once more, and Apply is disabled afterwards.
+    scope: The task only. The image is not touched, the preview is computed once more, and Apply is disabled afterward.
   - name: Apply
     kind: button
     default: ""
     effect: Stretches the image, or every frame of the sequence, with the three values as they are when you press it, and then returns the controls to their defaults.
     enabled: When **Stretch Factor** or **Black Point** is above 0. It is disabled when the task opens, and **Cancel** takes its place while a run works.
-    scope: The whole image or sequence, with the mask and its inversion as they are when you press it, blended afterwards.
+    scope: The whole image or sequence, with the mask and its inversion as they are when you press it, blended afterward.
     persistence: The image and its history keep the result. The history step is `ArcSinh Stretch` and reads, for example, `Stretch 50, Black Point 0.001, Human Weight true`. It does not record the toolbar's choices or the mask.
     note: Closing the task instead discards the values. The task has no presets, and nothing of it is saved between sessions.
 ```
@@ -202,7 +202,7 @@ controls:
     kind: button
     default: ""
     effect: Stands in the footer in place of **Apply**, and asks the run to stop. The temporary sequence is removed and the original stays as it was.
-    note: The sequence is replaced only when every frame has been stretched. After a cancelled run, Apply again and let it finish.
+    note: The sequence is replaced only when every frame has been stretched. After a canceled run, Apply again and let it finish.
 ```
 
 ## How it works

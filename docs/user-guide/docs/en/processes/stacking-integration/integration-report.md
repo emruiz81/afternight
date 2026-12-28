@@ -42,7 +42,7 @@ shows are beside it, under `report_previews`.
 - Image Integration Lite does not list earlier runs. To reach the row of a Lite run, open Image Integration with
   the same output directory.
 - A run writes a report when it made at least one master: a run that completed, and a run that failed or that you
-  cancelled after a group had finished. A run that stopped before any master writes none, and neither does a run of
+  canceled after a group had finished. A run that stopped before any master writes none, and neither does a run of
   the registration alone, which **Run Registration** and **Run Registration (All Groups)** start.
 - A second run in the same output directory writes a report of its own, in a folder of its own. `history` keeps the
   newest runs only, so copy a report you want to keep, or save it as one file.
@@ -108,7 +108,7 @@ The pill says how the run ended:
 | **Completed** | Every master was made or was still good, and nothing needs attention but notes. |
 | **Completed with warnings** | The run finished and made every master, and **Needs attention** holds a warning or an error the run wrote, such as a light whose registration failed. |
 | **Partly completed** | Some masters were made and kept, and a master was left unmade: its group failed, or the run failed after the others. |
-| **Cancelled** | You stopped the run. The masters finished by then were kept. |
+| **Canceled** | You stopped the run. The masters finished by then were kept. |
 
 A sentence then sums the run up, and four tiles give its figures:
 
@@ -130,7 +130,7 @@ say is left out, and so is its entry in the contents.
 
 | Block | Shows | Is there |
 | --- | --- | --- |
-| **What happened** | For a run that fell short: what happened, what was kept, what was not made and what to do | Only when the run failed, was cancelled or left a master unmade |
+| **What happened** | For a run that fell short: what happened, what was kept, what was not made and what to do | Only when the run failed, was canceled or left a master unmade |
 | **Needs attention** | The issues of the run, the most serious first, each with what to do where there is something to do, and a **See it** link to the place that shows it | Always; it says so when there is nothing |
 | **What was made** | A card for each master with its stretched picture, its lights and its integration, and the table **How the masters compare** | With more than one master |
 | **Lights** | The lights used and left out as one bar, the reasons lights were left out, and a row for each night | Always |
@@ -165,7 +165,7 @@ Why lights were left out
     | **Registration failed** | Could not be matched to the reference. Its line gives the stars that were found. |
     | **Left out by the stack** | Was dropped by the stack, which gives the reason: it had no registered file, no transform, or no product a comet or star stack needs. |
     | **Excluded on the restack** | Was flagged by the analysis of [rejection](../../reference/glossary.md#rejection) clusters, and the master was stacked again without it. |
-    | **Not stacked** | Belongs to a master that failed, was not reached or was cancelled. |
+    | **Not stacked** | Belongs to a master that failed, was not reached or was canceled. |
 
     On a chart a light that was left out is a cross, and in a table its state is a mark with its name: no state is
     told by color alone.
@@ -268,7 +268,7 @@ is printed only in that mode. The files the run wrote for the master follow, wit
 | --- | --- |
 | Was reused, because its frames and settings had not changed | Says so and names the run that made it, as a link when `history` still holds that run. Its figures, its stack and its lights are the ones that run stated. When that run is gone, the picture and the statistics are read from the file and the rest is listed under **What the report could not state**. |
 | Failed | Says why first and shows no picture, then the phases of finishing it that ran, its lights and its settings. |
-| Was not reached, or was cancelled | Says that the run stopped before it, with its lights and its settings. |
+| Was not reached, or was canceled | Says that the run stopped before it, with its lights and its settings. |
 | Is a combined color image | Shows the picture, its channels and what it was made from. It has no lights and no stack of its own. |
 
 ## Part 3: Against earlier runs
@@ -280,7 +280,7 @@ reports and no image of theirs, so the figures of an earlier run are the ones th
 | --- | --- |
 | **Before and after** | Each master this run made with the latest earlier run that made the same master: the two pictures, then the lights used, the integration, the noise, the signal to noise, the median FWHM, the effective frames and the samples rejected. Where several earlier runs made the master, **Against the run of** picks which of them it stands beside. |
 | **What changed** | The run as a whole with the latest earlier run that completed: the totals, the application's version and the fingerprints, the settings that differ, and the frames each group gained and lost. |
-| **Over the runs of this folder** | The runs the folder keeps, the oldest first: the integration, the lights used and the noise of the first master as a column for each of the latest eight runs, a run that failed or was cancelled as a cross, then a table of every run with a link to its report. |
+| **Over the runs of this folder** | The runs the folder keeps, the oldest first: the integration, the lights used and the noise of the first master as a column for each of the latest eight runs, a run that failed or was canceled as a cross, then a table of every run with a link to its report. |
 
 - The two pictures of a master lie under one divider: the earlier run is left of it and this run right of it. Drag
   the divider, or move it with the arrow keys. **Whole frame** and **Detail** choose the picture, and with several
@@ -320,7 +320,7 @@ table of groups.
 
 | Block | Shows |
 | --- | --- |
-| **Stage by stage** | The stages on one time axis, with the application's own work before and after them in gray, such as the archive and the writing of the report. A stage reads as ran, reused, failed, cancelled, not reached or without work. **The same as a table** opens the rows. |
+| **Stage by stage** | The stages on one time axis, with the application's own work before and after them in gray, such as the archive and the writing of the report. A stage reads as ran, reused, failed, canceled, not reached or without work. **The same as a table** opens the rows. |
 | **Left to the application** | Every setting left on **Auto**: what was asked for, what it resolved to and why. |
 | **Stated once for the run** | The settings that belong to no group: the mode and the scope of the run, the execution, the plate solve and the color combination. |
 | **What the run wrote and used** | What was written to disk by kind, and the engine's memory with its peak. |

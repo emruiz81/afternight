@@ -214,7 +214,7 @@ TEST(StepCodecCost, WritingAndReadingASixtyMegapixelGreyStep)
 
 TEST(StepCodecCost, WritingAndReadingASixtyMegapixelColourStep)
 {
-    measure(Channels::Rgb, "Colour");
+    measure(Channels::Rgb, "Color");
 }
 
 /// What flushing a step to the device before it is published costs, on the files of a history that outlives its
@@ -291,7 +291,7 @@ TEST(StepCodecCost, FlushingASixtyMegapixelGreyStepBeforeItIsPublished)
 
 TEST(StepCodecCost, FlushingASixtyMegapixelColourStepBeforeItIsPublished)
 {
-    measureFlush(Channels::Rgb, "Colour");
+    measureFlush(Channels::Rgb, "Color");
 }
 
 } // namespace

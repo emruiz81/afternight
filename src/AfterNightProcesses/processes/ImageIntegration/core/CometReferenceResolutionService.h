@@ -60,7 +60,7 @@ public:
         if (cancellation != nullptr && cancellation->isCancellationRequested())
         {
             return {CometReferenceResolutionStatus::Cancelled, std::nullopt, std::nullopt,
-                    QStringLiteral("Reference resolution was cancelled.")};
+                    QStringLiteral("Reference resolution was canceled.")};
         }
 
         if (request.groupFrames.empty())
@@ -97,7 +97,7 @@ public:
         if (cancellation != nullptr && cancellation->isCancellationRequested())
         {
             return {CometReferenceResolutionStatus::Cancelled, std::nullopt, std::nullopt,
-                    QStringLiteral("Reference resolution was cancelled.")};
+                    QStringLiteral("Reference resolution was canceled.")};
         }
 
         if (pick.has_value())

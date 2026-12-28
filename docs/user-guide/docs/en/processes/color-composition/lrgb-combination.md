@@ -1,10 +1,10 @@
 ---
 kind: process
-stage: finish
 menu: Process > Color Spaces > LRGB Combination
 summary: >-
   Gives a stretched color image the lightness of a luminance image of its size and keeps its hue and chroma, with a
   transfer for the luminance, one for the chroma and a weight for each channel.
+search: [add luminance, lrgb]
 data_in: nonlinear
 data_out: nonlinear
 destructive: true
@@ -47,7 +47,7 @@ alt: >-
   The LRGB Combination task's column, scrolled to its histogram. At its top the compact readout of the preview: the
   image's plate solution, a small histogram peaking near a quarter of the range, the clipped fractions, and Min, Max,
   Mean, Median and StdDev with their change from the image, the median up 0.0031 to 0.2815. Below it the column's
-  header, Preview area unticked and the Processed button, the foot of a histogram of red, green and blue curves over
+  header, Preview area unchecked and the Processed button, the foot of a histogram of red, green and blue curves over
   its toolbar, Luminance at stacked_8288x5644_Luminance_Carina_Nebula, the Channel Weights group with Lightness, Red,
   Green and Blue at 1.00, and the Transfer Functions group with Lightness at 0.50 and Saturation at 0.40, each with
   its slider. Reset, Close and Apply stand in its footer.
@@ -88,7 +88,7 @@ caption: >-
 5. **Set the color.** Lower **Saturation** below 0.5 for stronger colors, or raise it for weaker ones. Gray stays
    gray.
 6. **Trim a channel.** Lower **Red**, **Green** or **Blue** only to take some of one color out at the end.
-7. **Check at 100 %.** Zoom the canvas into stars and edges, or tick **Preview area** and move its frame there: a
+7. **Check at 100 %.** Zoom the canvas into stars and edges, or check **Preview area** and move its frame there: a
    [preview area](../../reference/glossary.md#preview-area) crops both images alike and shortens each preview. Doubled stars or colored fringes mean the two images are not registered.
 8. **Apply.** Choose **Apply** in the column's footer, or press ++ctrl+enter++. The image in its view has the
    luminance's detail, its history lists **LRGB
@@ -136,7 +136,7 @@ controls:
     widget: {min: 0, max: 1, step: 0.05, decimals: 2}
     effect: Multiplies the red of the result after the conversion back. Lower takes red out, and 0 removes it. It cannot raise a channel above its value at 1.
     tradeoff: A strong cut shifts the color and sends faint red detail to black.
-    scope: The red channel of the result, held between 0 and 1 again afterwards, before the mask.
+    scope: The red channel of the result, held between 0 and 1 again afterward, before the mask.
     persistence: Until the task closes. **Reset** and a finished Apply return it to 1.
   - name: Green
     kind: spinbox
@@ -144,7 +144,7 @@ controls:
     widget: {min: 0, max: 1, step: 0.05, decimals: 2}
     effect: Multiplies the green of the result after the conversion back. Lower takes green out, and 0 removes it.
     tradeoff: A strong cut shifts the color and darkens the image most, since green carries most of the lightness.
-    scope: The green channel of the result, held between 0 and 1 again afterwards, before the mask.
+    scope: The green channel of the result, held between 0 and 1 again afterward, before the mask.
     persistence: Until the task closes. **Reset** and a finished Apply return it to 1.
   - name: Blue
     kind: spinbox
@@ -152,7 +152,7 @@ controls:
     widget: {min: 0, max: 1, step: 0.05, decimals: 2}
     effect: Multiplies the blue of the result after the conversion back. Lower takes blue out, and 0 removes it.
     tradeoff: A strong cut shifts the color and can hide faint blue structure.
-    scope: The blue channel of the result, held between 0 and 1 again afterwards, before the mask.
+    scope: The blue channel of the result, held between 0 and 1 again afterward, before the mask.
     persistence: Until the task closes. **Reset** and a finished Apply return it to 1.
   - name: Lightness
     object: lightnessMTFValue
@@ -236,7 +236,7 @@ and green and blue alike.
 
 - A pixel either image marks as invalid keeps the color image's samples. A sample that is not a finite number, in a
   pixel both images state valid, stops the run.
-- A grayscale image cannot be the color image: the menu command is greyed while one is active, and **RGB** lists
+- A grayscale image cannot be the color image: the menu command is grayed while one is active, and **RGB** lists
   none.
 - The weights only lower a channel, and a color the conversion back puts out of range is clipped before them.
 - The result is recorded as nonlinear even when both images were linear.
@@ -319,7 +319,7 @@ Every frame of a sequence has the same detail
 - [Histogram Transformation](../stretching/histogram-transformation.md), to stretch both images to one background
   first.
 - [Image Registration](../registration-alignment/image-registration.md), to put both images on one grid.
-- [Color Saturation](../color-adjustment/color-saturation.md), to adjust the color afterwards.
+- [Color Saturation](../color-adjustment/color-saturation.md), to adjust the color afterward.
 - [Image Statistics](../../interface/image-statistics.md), to read the medians the two stretches are matched by.
 - [Tasks](../../interface/tasks.md), for the canvas, the histogram toolbar and what every task shares.
 
@@ -327,5 +327,5 @@ Every frame of a sequence has the same detail
 
 - International Color Consortium, [How to interpret the sRGB color space](https://www.color.org/sRGB.pdf), for the
   sRGB transfer, primaries and D65 white the conversion uses.
-- CIE, [Colorimetry, Part 4: CIE 1976 L\*a\*b\* Colour Space](https://cie.co.at/publications/colorimetry-part-4-cie-1976-lab-colour-space-1),
+- CIE, [Colorimetry, Part 4: CIE 1976 L\*a\*b\*](https://cie.co.at/publications/colorimetry-part-4-cie-1976-lab-colour-space-1),
   for the lightness, chroma and hue the combination works in.

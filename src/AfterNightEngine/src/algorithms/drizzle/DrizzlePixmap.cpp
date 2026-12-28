@@ -735,7 +735,7 @@ Result<std::array<DrizzleCoordinate, 4u>> interpolateDrizzleCorners(const Drizzl
         return failure(ErrorCode::InvalidArgument, "drop half-size must be finite in (0,1]",
                        "an::interpolateDrizzleCorners");
     if (x >= map.sourceExtent().width() || y < map.coreRowBegin() || y >= map.coreRowEnd())
-        return failure(ErrorCode::OutOfRange, "drop centre must lie in the core source rows",
+        return failure(ErrorCode::OutOfRange, "drop center must lie in the core source rows",
                        "an::interpolateDrizzleCorners");
     if (map.sourceExtent().width() < 2u || map.sourceExtent().height() < 2u)
         return failure(ErrorCode::InvalidArgument, "bilinear map interpolation requires at least two rows and columns",

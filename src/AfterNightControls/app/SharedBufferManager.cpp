@@ -1144,7 +1144,7 @@ an::Result<an::RawFrameDescriptor> frameDescriptorOf(const SharedBufferDescripto
     }
     if (colour && descriptor.color_space == SharedBufferColorSpace::Grayscale)
     {
-        return refuse(an::ErrorCode::Unsupported, "a three-channel buffer in the Grayscale colour space describes no "
+        return refuse(an::ErrorCode::Unsupported, "a three-channel buffer in the Grayscale color space describes no "
                                                   "image");
     }
 

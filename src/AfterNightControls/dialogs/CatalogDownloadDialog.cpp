@@ -551,7 +551,7 @@ void CatalogDownloadDialog::applyResult(const CatalogDownloadResult& result)
     {
         m_progressBar->setRange(0, 100);
         m_progressBar->setValue(0);
-        m_statusLabel->setText(tr("Catalog download cancelled."));
+        m_statusLabel->setText(tr("Catalog download canceled."));
         return;
     }
 

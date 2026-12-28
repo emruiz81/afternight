@@ -113,7 +113,7 @@ TEST(NightDashboard, TheWelcomesLogoAndStarFieldAreRed)
 
     const QImage painted = paintedAlone(welcome);
     EXPECT_GT(litPixels(painted), 0) << "the welcome painted nothing";
-    EXPECT_EQ(colouredPixels(painted), 0) << "the welcome paints a colour under Night";
+    EXPECT_EQ(colouredPixels(painted), 0) << "the welcome paints a color under Night";
 }
 
 // A recent file's tile paints its picture in its Night form, made off the GUI thread, and nothing it paints holds
@@ -125,7 +125,7 @@ TEST(NightDashboard, ARecentFilesPictureIsRedOnItsTile)
     tile.resize(size);
     tile.setPicture(colourful(size.width(), size.height()));
     ASSERT_TRUE(tile.hasPicture());
-    EXPECT_GT(colouredPixels(paintedAlone(tile)), 0) << "the picture is not painted in its colours by day";
+    EXPECT_GT(colouredPixels(paintedAlone(tile)), 0) << "the picture is not painted in its colors by day";
 
     const an::ui::testing::NightPasses before = an::ui::testing::nightPasses();
     const std::size_t kept = an::ui::testing::keptNightImages();
@@ -137,7 +137,7 @@ TEST(NightDashboard, ARecentFilesPictureIsRedOnItsTile)
 
     const QImage painted = paintedAlone(tile);
     EXPECT_GT(litPixels(painted), 0) << "the tile painted nothing";
-    EXPECT_EQ(colouredPixels(painted), 0) << "the tile paints a colour under Night";
+    EXPECT_EQ(colouredPixels(painted), 0) << "the tile paints a color under Night";
     EXPECT_EQ(an::ui::testing::nightPasses().onTheGuiThread, before.onTheGuiThread)
         << "the GUI thread mapped the picture";
 }

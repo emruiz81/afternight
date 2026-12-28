@@ -177,7 +177,7 @@ reductionDescriptor(const an::ImageDescriptor& target, an::SampleType working, c
     const std::optional<an::NumericDomain> domain = an::numericDomainOfEncoding(request.lightnessEncoding);
     if (!space.has_value() || !domain.has_value())
     {
-        return refusal(an::ErrorCode::InvalidArgument, "the lightness encoding is not a complete colour description");
+        return refusal(an::ErrorCode::InvalidArgument, "the lightness encoding is not a complete color description");
     }
     an::ImageDescriptorRequest restated = described->toRequest();
     restated.colorSpace = *space;

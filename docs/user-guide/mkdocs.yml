@@ -4,10 +4,8 @@
 #   python build/scripts/tools/build_user_guide.py
 #
 # docs/dev/USER_GUIDE_AUTHORING.md describes the parts and gives their reasons.
-site_name: AfterNight Documentation
-site_description: >-
-  Comprehensive user guide for AfterNight, a cross-platform astrophotography
-  processing application.
+site_name: AfterNight guide
+site_description: How to install and use AfterNight, the astrophotography application for Windows and Linux.
 site_url: https://docs.afternightastro.org/
 repo_url: https://github.com/emruiz81/afternight
 edit_uri: edit/main/docs/user-guide/docs/en/
@@ -50,8 +48,12 @@ extra_css: []
 extra_javascript: []
 
 extra:
-  # The project's website, linked from the header, the drawer and the footer of every page.
+  # The project's website, linked from the footer of every page.
   website_url: https://afternightastro.org/
+  # The page the header's Download button opens.
+  guide_download: getting-started/installation.md
+  # What every process window shares, which a process page's settings end by linking.
+  guide_every_process: interface/tasks.md
   # The runtimes, which a page loads only when its content has an element of the class (hooks/guide_hooks.py).
   # Mermaid is 1 MB to download and 3.5 MB to compile, and few pages have a diagram; MathJax is 0.3 MB and 1 MB, and
   # many pages have no equation. Both are vendored, so a copy opened from disk needs no network.
@@ -103,151 +105,156 @@ markdown_extensions:
 
 nav:
   - Home: index.md
-  - Getting Started:
-      - Installation: getting-started/installation.md
+  - Get started:
+      - Install: getting-started/installation.md
       - First Launch: getting-started/first-launch.md
+      - Quick Start: getting-started/quick-start.md
       - Coming from 1.1: getting-started/coming-from-1-1.md
-      - Quick Start Tutorial: getting-started/quick-start.md
-      - Supported Formats: getting-started/supported-formats.md
-  - Interface:
+  - Use AfterNight:
       - The Main Window: interface/overview.md
       - Home: interface/home.md
       - The Rail and Its Places: interface/rail-and-places.md
-      - Integration Hub: interface/integration-hub.md
       - Top Bar and Menus: interface/top-bar-and-menus.md
       - Command Palette: interface/command-palette.md
+      - Image Viewer: interface/image-viewer.md
+      - Docking Images: interface/docking-panels.md
       - Workspaces: interface/workspaces.md
       - Projects: interface/projects.md
-      - Docking Images: interface/docking-panels.md
-      - Image Viewer: interface/image-viewer.md
-      - Readout: interface/readout.md
+      - Saving and Exporting: interface/saving-and-exporting.md
+      - Supported Formats: getting-started/supported-formats.md
       - Tasks: interface/tasks.md
       - Tasks Reference: interface/tasks-reference.md
-      - Astrometry Overlays: interface/astrometry-overlays.md
-      - Annotate Image: interface/annotate-image.md
-      - Sequences: interface/sequences.md
-      - Saving & Exporting: interface/saving-and-exporting.md
-      - Session Console: interface/log-viewer.md
       - Image History: interface/image-history.md
+      - Masks: interface/masks.md
+      - Sequences: interface/sequences.md
+      - Integration Hub: interface/integration-hub.md
+      - Readout: interface/readout.md
       - Image Statistics: interface/image-statistics.md
       - Histogram Analysis: interface/image-histogram.md
-      - Image Summary: interface/image-summary.md
-      - FITS Header, EXIF, And Astrometry Metadata: interface/fits-header-viewer.md
+      - Image and Sequence Summary: interface/image-summary.md
+      - FITS Header, EXIF and Astrometry: interface/fits-header-viewer.md
+      - Astrometry Overlays: interface/astrometry-overlays.md
+      - Annotate Image: interface/annotate-image.md
+      - Session Console: interface/log-viewer.md
       - Appearance: interface/appearance.md
       - Settings: interface/settings-dialog.md
       - Settings Reference: interface/settings-dialog-reference.md
-      - Masks: interface/masks.md
+  # The groups are the submenus of the application's Process menu, in its order and with the names it gives them, and
+  # a group's pages are in the order of its entries. The Image menu's processes close the list.
   - Processes:
-      - Overview: processes/index.md
-      - Calibration:
-          - Image Calibration: processes/calibration/image-calibration.md
-          - Image Calibration Reference: processes/calibration/image-calibration-reference.md
-          - Cosmetic Correction: processes/calibration/cosmetic-correction.md
-          - Debayer: processes/calibration/debayer.md
-          - Split CFA: processes/calibration/split-cfa.md
-          - Merge CFA: processes/calibration/merge-cfa.md
-          - CFA Integer Resample: processes/calibration/cfa-integer-resample.md
-      - Registration & Alignment:
-          - Image Registration: processes/registration-alignment/image-registration.md
-          - Image Registration Reference: processes/registration-alignment/image-registration-reference.md
-          - Plate Solving: processes/registration-alignment/plate-solving.md
-      - Stacking & Integration:
-          - Image Integration: processes/stacking-integration/image-integration.md
-          - Image Integration Reference: processes/stacking-integration/image-integration-reference.md
-          - Image Integration Report: processes/stacking-integration/integration-report.md
-          - Image Integration Lite: processes/stacking-integration/image-integration-lite.md
-          - Image Stacking: processes/stacking-integration/image-stacking.md
-          - Image Stacking Reference: processes/stacking-integration/image-stacking-reference.md
-          - Image List Analyzer: processes/stacking-integration/image-list-analyzer.md
+      - All processes: processes/index.md
+      - Adjustments:
+          - Brightness/Contrast: processes/color-adjustment/adjust-brightness-contrast.md
+          - Gamma Correction: processes/stretching/gamma-correction.md
+          - Exposure: processes/stretching/exposure-correction.md
+          - Hue/Saturation/Lightness: processes/color-adjustment/adjust-hsl.md
+          - Lightness/Chroma/Hue: processes/color-adjustment/adjust-lch.md
+          - One-click commands: processes/utility/non-interactive-processes.md
+      - Background Modelization:
+          - Background Extraction: processes/background-extraction/background-extraction.md
+          - Auto Gradient Removal: processes/background-extraction/auto-gradient-removal.md
       - Color Calibration:
+          - Background Neutralization: processes/color-calibration/background-neutralization.md
+          - SCNR Filter: processes/color-calibration/scnr.md
           - Color Calibration: processes/color-calibration/color-calibration.md
           - Photometric Color Calibration: processes/color-calibration/photometric-cc.md
           - Spectrophotometric Color Calibration: processes/color-calibration/spectrophotometric-cc.md
-          - Background Neutralization: processes/color-calibration/background-neutralization.md
-          - SCNR: processes/color-calibration/scnr.md
           - Linear Match: processes/color-calibration/linear-match.md
-      - Stretching:
-          - Histogram Transformation: processes/stretching/histogram-transformation.md
-          - Curves Transformation: processes/stretching/curves-transformation.md
-          - Generalized Hyperbolic Transformation: processes/stretching/gh-transformation.md
-          - Generalized Hyperbolic Transformation Reference: processes/stretching/gh-transformation-reference.md
-          - ArcSinh Stretch: processes/stretching/arcsinh-stretch.md
-          - Statistical Stretch: processes/stretching/statistical-stretch.md
-          - Gamma Correction: processes/stretching/gamma-correction.md
-          - Exposure Correction: processes/stretching/exposure-correction.md
-      - Noise Reduction:
-          - DeepSNR: processes/noise-reduction/deepsnr.md
-          - Total Variation Denoise: processes/noise-reduction/total-variation-denoise.md
-          - NL-Bayes: processes/noise-reduction/nl-bayes.md
-          - Bilateral Filter: processes/noise-reduction/bilateral-filter.md
-          - Gaussian Blur: processes/noise-reduction/gaussian-blur.md
-          - Median Filter: processes/noise-reduction/median-filter.md
-          - Banding Reduction: processes/noise-reduction/banding-reduction.md
-      - Sharpening:
-          - Unsharp Mask: processes/sharpening/unsharp-mask.md
-          - High Pass Filter: processes/sharpening/high-pass-filter.md
-          - Local Contrast Enhancement: processes/sharpening/local-contrast-enhancement.md
-          - Dark Structure Enhance: processes/sharpening/dark-structure-enhance.md
-          - CLAHE: processes/sharpening/clahe.md
-      - Background Extraction:
-          - Background Extraction: processes/background-extraction/background-extraction.md
-          - Auto Gradient Removal: processes/background-extraction/auto-gradient-removal.md
-      - Star Operations:
-          - Star Mask: processes/star-operations/star-mask.md
-          - Starnet++: processes/star-operations/starnet.md
-          - Star Reduction: processes/star-operations/star-reduction.md
-          - Starmask Recombination: processes/star-operations/starmask-recombination.md
-          - Star Profiler: processes/star-operations/star-profiler.md
-      - Color Composition:
+      - Color Spaces:
           - Channel Composition: processes/color-composition/channel-composition.md
+          - Colorize: processes/color-composition/colorize.md
+          - Debayer: processes/calibration/debayer.md
           - LRGB Combination: processes/color-composition/lrgb-combination.md
           - NBRGB Combination: processes/color-composition/nbrgb-combination.md
           - NB Color Mapper: processes/color-composition/nb-color-mapper.md
           - Narrowband Palette Composer: processes/color-composition/narrowband-palette-composer.md
-          - Colorize: processes/color-composition/colorize.md
+          - Merge CFA: processes/calibration/merge-cfa.md
+          - Split CFA: processes/calibration/split-cfa.md
+      - Details:
+          - Gaussian Blur: processes/noise-reduction/gaussian-blur.md
+          - High Pass: processes/sharpening/high-pass-filter.md
+          - Local Contrast Enhancement: processes/sharpening/local-contrast-enhancement.md
+          - Dark Structure Enhance: processes/sharpening/dark-structure-enhance.md
+          - Unsharp Mask: processes/sharpening/unsharp-mask.md
+      - Filters:
+          - Gaussian Blur: processes/noise-reduction/gaussian-blur.md
+          - Median Filter: processes/noise-reduction/median-filter.md
+          - Bilateral Filter: processes/noise-reduction/bilateral-filter.md
+          - Banding Reduction Filter: processes/noise-reduction/banding-reduction.md
+          - Cosmetic Correction Filter: processes/calibration/cosmetic-correction.md
       - Geometry:
-          - Crop: processes/geometry/crop.md
           - Resize: processes/geometry/resize.md
+          - Crop: processes/geometry/crop.md
           - Rotate: processes/geometry/rotate.md
           - Integer Resample: processes/geometry/integer-resample.md
-      - Pixel Math:
-          - Pixel Math: processes/pixel-math/pixel-math.md
-          - Pixel Math Reference: processes/pixel-math/pixel-math-reference.md
-      - Analysis:
-          - Image Compare: processes/analysis/image-compare.md
-          - Image Blend: processes/analysis/image-blend.md
-          - Image Blend Reference: processes/analysis/image-blend-reference.md
-      - Masking:
+          - CFA Integer Resample: processes/calibration/cfa-integer-resample.md
+      - Intensity Transformations:
+          - ArcSinh Stretch: processes/stretching/arcsinh-stretch.md
+          - Binarize: processes/masking/binarize.md
+          - CLA Histogram Equalization: processes/sharpening/clahe.md
+          - Color Saturation: processes/color-adjustment/color-saturation.md
+          - Curves Transformation: processes/stretching/curves-transformation.md
+          - Generalized Hyperbolic Transformation: processes/stretching/gh-transformation.md
+          - Generalized Hyperbolic Transformation Reference: processes/stretching/gh-transformation-reference.md
+          - Histogram Transformation: processes/stretching/histogram-transformation.md
+          - Statistical Stretch: processes/stretching/statistical-stretch.md
+      - Mask Generation:
           - Mask Drawing: processes/masking/mask-drawing.md
           - Range Selection: processes/masking/range-selection.md
-          - Binarize: processes/masking/binarize.md
+          - Star Mask: processes/star-operations/star-mask.md
+      - Morphology:
           - Morphological Transformation: processes/masking/morphological-transformation.md
       - Multiscale:
           - Multiscale Linear Transform: processes/multiscale/multiscale-linear.md
-      - Color Adjustment:
-          - Adjust HSL: processes/color-adjustment/adjust-hsl.md
-          - Adjust LCh: processes/color-adjustment/adjust-lch.md
-          - Adjust Brightness/Contrast: processes/color-adjustment/adjust-brightness-contrast.md
-          - Color Saturation: processes/color-adjustment/color-saturation.md
-      - Utility:
+      - Noise Reduction:
+          - DeepSNR: processes/noise-reduction/deepsnr.md
+          - Non-Local Bayes Filter: processes/noise-reduction/nl-bayes.md
+          - Total Variation Denoise Filter: processes/noise-reduction/total-variation-denoise.md
+      - Pixel Math:
+          - Pixel Math: processes/pixel-math/pixel-math.md
+          - Pixel Math Reference: processes/pixel-math/pixel-math-reference.md
+      - Preprocess:
+          - Image Calibration: processes/calibration/image-calibration.md
+          - Image Calibration Reference: processes/calibration/image-calibration-reference.md
+          - Image Registration: processes/registration-alignment/image-registration.md
+          - Image Registration Reference: processes/registration-alignment/image-registration-reference.md
+          - Image Stacking: processes/stacking-integration/image-stacking.md
+          - Image Stacking Reference: processes/stacking-integration/image-stacking-reference.md
+          - Image Integration: processes/stacking-integration/image-integration.md
+          - Image Integration Reference: processes/stacking-integration/image-integration-reference.md
+          - Image Integration Report: processes/stacking-integration/integration-report.md
+          - Image Integration Lite: processes/stacking-integration/image-integration-lite.md
+      - Star Processing:
+          - Starmask Recombination: processes/star-operations/starmask-recombination.md
+          - Star Reduction: processes/star-operations/star-reduction.md
+          - Starnet++: processes/star-operations/starnet.md
+          - Star Profiler: processes/star-operations/star-profiler.md
+      - Utilities:
+          - Image Blend: processes/analysis/image-blend.md
+          - Image Blend Reference: processes/analysis/image-blend-reference.md
+          - Image Compare: processes/analysis/image-compare.md
           - Noise Generator: processes/utility/noise-generator.md
+          - Image List Analyzer: processes/stacking-integration/image-list-analyzer.md
+      - Image menu:
+          - Plate Solve: processes/registration-alignment/plate-solving.md
           - Extract Sequence: processes/utility/extract-sequence.md
-          - Non-Interactive Processes: processes/utility/non-interactive-processes.md
-  - Workflows:
-      - Broadband Imaging: workflows/broadband-imaging.md
-      - Narrowband Imaging: workflows/narrowband-imaging.md
-      - Planetary Imaging: workflows/planetary-imaging.md
-      - Mosaic Workflow: workflows/mosaic-workflow.md
-  - Extensions:
-      - Using Extensions: extensions/using-extensions.md
-      - Using Extensions Reference: extensions/using-extensions-reference.md
-      - Extensions in the Window: extensions/extension-tasks.md
-      - Extension Marketplace: extensions/extension-marketplace.md
-      - Extension Marketplace Reference: extensions/extension-marketplace-reference.md
-  - Reference:
+          - One-click commands: processes/utility/non-interactive-processes.md
+  - Walkthroughs:
+      - Broadband: workflows/broadband-imaging.md
+      - Narrowband: workflows/narrowband-imaging.md
+      - Planetary: workflows/planetary-imaging.md
+      - Mosaic: workflows/mosaic-workflow.md
+  - Help:
+      - Troubleshooting: reference/troubleshooting.md
       - Keyboard Shortcuts: reference/keyboard-shortcuts.md
       - Glossary: reference/glossary.md
-      - File Formats: reference/file-formats.md
       - System Requirements: reference/system-requirements.md
-      - Troubleshooting And Diagnostics: reference/troubleshooting.md
-      - Processes Retired In 2.0: reference/retired-processes.md
+      - File Formats: reference/file-formats.md
+      - Command Line: reference/command-line.md
+      - Extensions:
+          - Using Extensions: extensions/using-extensions.md
+          - Using Extensions Reference: extensions/using-extensions-reference.md
+          - Extensions in the Window: extensions/extension-tasks.md
+          - Extension Marketplace: extensions/extension-marketplace.md
+          - Extension Marketplace Reference: extensions/extension-marketplace-reference.md
+      - Processes Retired in 2.0: reference/retired-processes.md

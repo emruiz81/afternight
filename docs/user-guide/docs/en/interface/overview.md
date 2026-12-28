@@ -1,12 +1,13 @@
 ---
 kind: interface
 summary: >-
-  The main window's regions - the top bar, the rail, the centre and its places, the readout, the status line and the
+  The main window's regions - the top bar, the rail, the center and its places, the readout, the status line and the
   Session Console - and what to do first.
+search: [window, interface, layout]
 ---
 # The Main Window
 
-AfterNight works in one main window. The top bar runs along its top and the [rail](../reference/glossary.md#rail) down its left. The centre shows one
+AfterNight works in one main window. The top bar runs along its top and the [rail](../reference/glossary.md#rail) down its left. The center shows one
 place at a time: [Home](home.md), a [workspace](../reference/glossary.md#workspace) of images, the Integration hub or a [task](../reference/glossary.md#task). Beside a workspace the [readout](../reference/glossary.md#readout)
 reads out the [active image](../reference/glossary.md#active-image), and the status line runs along the bottom.
 
@@ -18,7 +19,7 @@ alt: >-
   The AfterNight main window with one image open. Along the top, the top bar: No project, the path Workspace 1 then
   RGB, a wide field reading Search or run a command with the keys Ctrl K, and a row of icons at the right. Down the
   left edge, the rail: a house, a picture frame that is selected and a stack of layers, and at its foot a terminal
-  and a gear. The centre holds a tab named RGB over the red and white clouds of the Carina Nebula among many stars,
+  and a gear. The center holds a tab named RGB over the red and white clouds of the Carina Nebula among many stars,
   the word AUTOSTRETCH at its top left, a floating toolbar near its foot with the zoom, RGB, Linear and Autostretch,
   and a History strip under it holding Initial state. At the right, the Readout column with its Histogram, Statistics
   and Astrometry cards and the top of its Image card. Along the bottom, the status line: a box reading RGB, the
@@ -43,7 +44,7 @@ pins:
    until you press ++alt++. See [Top Bar and Menus](top-bar-and-menus.md).
 2. **The rail.** The places at its top - **Home**, each workspace and **Integration** - then an item for each open
    task, and at its foot **Session Console** and **Settings**. See [The Rail and Its Places](rail-and-places.md).
-3. **The centre.** The place or the task the rail has selected: Home, a [workspace](workspaces.md) of image views, the
+3. **The center.** The place or the task the rail has selected: Home, a [workspace](workspaces.md) of image views, the
    Integration hub, or a [task](tasks.md)'s page. Each image view has a floating toolbar and a
    [history](../reference/glossary.md#history) strip under it, which [Image Viewer](image-viewer.md) and
    [Image History](image-history.md) describe.
@@ -60,9 +61,9 @@ pins:
 ### Start working
 
 1. **Open an image.** Choose **Open file** on Home, press ++ctrl+o++, or drop files on the window. The image opens in
-   **Workspace 1**, the centre shows it, and the readout fills in.
+   **Workspace 1**, the center shows it, and the readout fills in.
 2. **Open a process.** Press ++ctrl+k++ and type part of its name, or choose it under **Process** in the menu bar or in
-   **All menus**. It opens as a task: a page of the centre, with an item of its own in the rail.
+   **All menus**. It opens as a task: a page of the center, with an item of its own in the rail.
 3. **Apply it.** Set the controls in the task's column and choose **Apply**, or press ++ctrl+enter++. A step joins the
    image's history.
 4. **Go back to the image.** Choose **Close** in the task's footer, press ++esc++ while it is idle, or click the
@@ -88,7 +89,7 @@ name the step they would take back or do again.
 
 A process that cannot open on the active image says why when you choose it: no image, an image of the wrong kind, a
 task of the same process already open on it, or a task that needs the image to itself. A process an extension adds is
-greyed in the **Process** menu instead, with the reason as its tooltip. Image Integration and the other tools of the
+grayed in the **Process** menu instead, with the reason as its tooltip. Image Integration and the other tools of the
 Integration place need no image.
 
 ### Close images and quit
@@ -117,7 +118,7 @@ controls:
     options: [The active image, Every other open image or sequence]
     effect: Makes the image you choose the active one and brings its view forward, its workspace shown, from any place. Clicking a view or its tab changes it too.
     enabled: Shown while an image or a sequence is open, and hidden otherwise.
-    scope: Every menu, the command palette and every task opened afterwards.
+    scope: Every menu, the command palette and every task opened afterward.
     persistence: The views are not reopened at the next start, so neither is the choice, unless a project opens with its images.
   - name: Image facts
     kind: readout
@@ -147,7 +148,7 @@ controls:
 ## When it goes wrong
 
 The readout column is missing
-:   **Cause.** Home, the Integration hub or a task fills the centre, and the readout stands beside a workspace only;
+:   **Cause.** Home, the Integration hub or a task fills the center, and the readout stands beside a workspace only;
     or it is collapsed.
 :   **Fix.** Click the workspace in the rail, then **Show or hide the readout** in the status line if the column is
     still folded away.
@@ -157,7 +158,7 @@ The menu bar is not there
 :   **Fix.** Press and release ++alt++, or open **All menus** in the top bar. **Always show the menu bar**, on the
     Interface page of Settings, keeps it shown.
 
-The image commands or a process are greyed
+The image commands or a process are grayed
 :   **Cause.** No image is active, the active image is not of the kind the command needs, or a task already open on the
     image holds it.
 :   **Fix.** Click the view of the image you mean, and read the message a process gives, or the tooltip of a process an
@@ -169,12 +170,12 @@ A process worked on the wrong image
     again.
 
 The File Open window closes and no view appears
-:   **Cause.** The open was cancelled, the file could not be read, or no view could be made for it; a message titled
+:   **Cause.** The open was canceled, the file could not be read, or no view could be made for it; a message titled
     "File open error" says which.
 :   **Fix.** Read the message and the Session Console, check the format in
     [Supported Formats](../getting-started/supported-formats.md), and open the file alone.
 
-**FITS Header** or **EXIF Viewer** is greyed
+**FITS Header** or **EXIF Viewer** is grayed
 :   **Cause.** The image's file stated no [header cards](../reference/glossary.md#header-card), or no camera record.
 :   **Fix.** Open the image's **Summary** instead, or open a file that carries the record.
 

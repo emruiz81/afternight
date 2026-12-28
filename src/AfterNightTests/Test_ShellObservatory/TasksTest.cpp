@@ -219,7 +219,7 @@ TEST_F(Tasks, TheRailGainsAndLosesItems)
 
     TopLevelProcessBaseControl* const process = launch(kTargetProcess);
     ASSERT_NE(process, nullptr);
-    EXPECT_TRUE(process->isPresentedAsPage()) << "a process of a page is a page of the centre";
+    EXPECT_TRUE(process->isPresentedAsPage()) << "a process of a page is a page of the center";
     const Task* task = taskOf(process);
     ASSERT_NE(task, nullptr);
     EXPECT_EQ(task->descriptorId, kTargetProcess);

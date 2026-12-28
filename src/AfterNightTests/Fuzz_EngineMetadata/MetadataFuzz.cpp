@@ -355,7 +355,7 @@ void checkProcessingState(const an::CodecMetadata& codec)
     // The colour and calibration readings have no round trip of their own here; what is checked is
     // that they answer at all, whatever the cards said.
     const an::ColorCalibrationReading color = an::readColorCalibrationCards(codec);
-    AN_FUZZ_CHECK(color.record.gains.size() == 3u, "a colour calibration reading always has three gains");
+    AN_FUZZ_CHECK(color.record.gains.size() == 3u, "a color calibration reading always has three gains");
     const an::CalibrationPayloadReading payload = an::readColorCalibrationPayload(codec);
     (void)payload;
 }

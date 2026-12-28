@@ -641,9 +641,9 @@ TEST(AstrometryCard, SolvedItReadsOutTheSolutionAndOffersItsTools)
     ASSERT_TRUE(card.readouts()->isVisible());
     const std::vector<an::ui::ReadoutCell>& cells = card.readouts()->cells();
     ASSERT_EQ(cells.size(), 4u);
-    EXPECT_EQ(cells[0].label, QStringLiteral("Field centre RA"));
+    EXPECT_EQ(cells[0].label, QStringLiteral("Field center RA"));
     EXPECT_EQ(cells[0].value, QStringLiteral("13:25:27.60"));
-    EXPECT_EQ(cells[1].label, QStringLiteral("Field centre Dec"));
+    EXPECT_EQ(cells[1].label, QStringLiteral("Field center Dec"));
     EXPECT_EQ(cells[2].label, QStringLiteral("Scale"));
     EXPECT_EQ(cells[2].value, QStringLiteral("0.772"));
     EXPECT_EQ(cells[2].unit, QStringLiteral("″/px"));

@@ -1,0 +1,108 @@
+# What people type into the guide's search box, each with the pages that answer it. Rule R17 of
+# build/scripts/tools/check_user_guide.py runs them all on a built site: one of a search's pages must be among the
+# first three results, and must be the first one for at least `first` of the searches.
+#
+# When a search a reader makes does not find its page, add it here, and give the page the reader's words: they go in
+# its title or its summary when they belong there, and otherwise in the `search` list of its front matter.
+first: 45
+
+searches:
+  # Getting AfterNight
+  download: [getting-started/installation.md]
+  install: [getting-started/installation.md]
+  download windows: [getting-started/installation.md]
+  linux: [getting-started/installation.md]
+  uninstall: [getting-started/installation.md]
+  update afternight: [getting-started/installation.md]
+  gpu: [reference/system-requirements.md, interface/settings-dialog.md]
+
+  # Stacking
+  stack: &stack
+    - processes/stacking-integration/image-integration-lite.md
+    - processes/stacking-integration/image-integration.md
+    - processes/stacking-integration/image-stacking.md
+    - getting-started/quick-start.md
+  how to stack: *stack
+  dark frames: &masters
+    - processes/calibration/image-calibration.md
+    - processes/stacking-integration/image-integration.md
+    - processes/stacking-integration/image-integration-lite.md
+    - getting-started/quick-start.md
+  flats: *masters
+  drizzle: [processes/stacking-integration/image-integration.md, processes/stacking-integration/image-stacking.md]
+  mosaic: [workflows/mosaic-workflow.md]
+  comet:
+    - processes/registration-alignment/image-registration.md
+    - processes/stacking-integration/image-stacking.md
+    - processes/stacking-integration/image-integration.md
+  plate solve: [processes/registration-alignment/plate-solving.md]
+
+  # Processing an image
+  crop: [processes/geometry/crop.md]
+  rotate: [processes/geometry/rotate.md]
+  flip: [processes/utility/non-interactive-processes.md, processes/geometry/rotate.md]
+  grayscale: [processes/utility/non-interactive-processes.md]
+  split channels: [processes/utility/non-interactive-processes.md]
+  stretch:
+    - processes/stretching/histogram-transformation.md
+    - processes/stretching/statistical-stretch.md
+    - processes/stretching/arcsinh-stretch.md
+    - processes/stretching/gh-transformation.md
+  levels: [processes/stretching/histogram-transformation.md]
+  curves: [processes/stretching/curves-transformation.md]
+  remove gradient: &gradient
+    - processes/background-extraction/auto-gradient-removal.md
+    - processes/background-extraction/background-extraction.md
+  light pollution: *gradient
+  background:
+    - processes/background-extraction/background-extraction.md
+    - processes/color-calibration/background-neutralization.md
+  color calibration:
+    - processes/color-calibration/color-calibration.md
+    - processes/color-calibration/photometric-cc.md
+    - processes/color-calibration/spectrophotometric-cc.md
+  green cast: [processes/color-calibration/scnr.md]
+  saturation: [processes/color-adjustment/color-saturation.md, processes/color-adjustment/adjust-hsl.md]
+  noise: &noise
+    - processes/noise-reduction/deepsnr.md
+    - processes/noise-reduction/nl-bayes.md
+    - processes/noise-reduction/total-variation-denoise.md
+    - processes/multiscale/multiscale-linear.md
+  denoise: *noise
+  sharpen:
+    - processes/sharpening/unsharp-mask.md
+    - processes/sharpening/high-pass-filter.md
+    - processes/sharpening/local-contrast-enhancement.md
+    - processes/multiscale/multiscale-linear.md
+  star removal: &starless [processes/star-operations/starnet.md]
+  remove stars: *starless
+  starless: *starless
+  hubble palette: &palette
+    - processes/color-composition/narrowband-palette-composer.md
+    - processes/color-composition/nb-color-mapper.md
+    - workflows/narrowband-imaging.md
+  sho: *palette
+
+  # Using the application
+  image is black: &black
+    - interface/image-viewer.md
+    - reference/troubleshooting.md
+    - getting-started/first-launch.md
+  black image: *black
+  undo: [interface/image-history.md]
+  save as tiff: &save
+    - interface/saving-and-exporting.md
+    - getting-started/supported-formats.md
+    - reference/file-formats.md
+  export jpg: *save
+  raw files: [getting-started/supported-formats.md, reference/file-formats.md]
+  settings: [interface/settings-dialog.md]
+  dark theme: [interface/appearance.md]
+  shortcuts: [reference/keyboard-shortcuts.md]
+  crash: [reference/troubleshooting.md]
+  log: [interface/log-viewer.md]
+  extensions:
+    - extensions/using-extensions.md
+    - extensions/extension-marketplace.md
+    - extensions/extension-tasks.md
+  command line: [reference/command-line.md]

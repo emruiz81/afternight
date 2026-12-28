@@ -586,7 +586,7 @@ TEST(HistogramTransformationTest, TheAutomaticStretchsButtonsWorkWithPreviewOff)
     preview->setChecked(false);
     ASSERT_TRUE(settleWindow(*process));
     EXPECT_TRUE(linked->isEnabled());
-    EXPECT_TRUE(unlinked->isEnabled()) << "a colour image is stretched unlinked too";
+    EXPECT_TRUE(unlinked->isEnabled()) << "a color image is stretched unlinked too";
     EXPECT_FALSE(box->button(QDialogButtonBox::Apply)->isEnabled()) << "the sliders' identity applies nothing";
 
     linked->click();

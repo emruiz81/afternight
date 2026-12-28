@@ -1036,7 +1036,7 @@ renderViewMaskOverlay(const an::EngineContext& engine, const an::ExecutionContex
         if (!shownDescriptor.has_value())
         {
             return an::Status::failure(an::ErrorCode::IncompatibleArguments,
-                                       "a multiply needs the view's grey or RGB bytes, not four bytes a pixel");
+                                       "a multiply needs the view's gray or RGB bytes, not four bytes a pixel");
         }
         shownSource = an::MaskOverlaySource{
             .descriptor = &*shownDescriptor, .samples = shown->data(), .layout = &shown->layout(), .validity = {}};

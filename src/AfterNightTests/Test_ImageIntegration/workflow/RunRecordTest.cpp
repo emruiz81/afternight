@@ -280,7 +280,7 @@ TEST(IntegrationRunRecord, EveryEndOfARunLeavesItsRecord)
         stages.push_back(
             stage(QStringLiteral("LightsRegistration"), WorkflowStage::LightsRegistration, StageResult::cancelled()));
         const std::optional<WorkflowRunRecord> record = recordOfARunWith(std::move(stages));
-        ASSERT_TRUE(record.has_value()) << "a run cancelled at a stage left no record";
+        ASSERT_TRUE(record.has_value()) << "a run canceled at a stage left no record";
         EXPECT_EQ(record->end, WorkflowRunEnd::Cancelled);
         EXPECT_EQ(record->stage, QStringLiteral("LightsRegistration"));
     }
@@ -289,7 +289,7 @@ TEST(IntegrationRunRecord, EveryEndOfARunLeavesItsRecord)
         stages.push_back(
             stage(QStringLiteral("LightsCalibration"), WorkflowStage::LightsCalibration, StageResult::success()));
         const std::optional<WorkflowRunRecord> record = recordOfARunWith(std::move(stages), true);
-        ASSERT_TRUE(record.has_value()) << "a run cancelled before its first stage left no record";
+        ASSERT_TRUE(record.has_value()) << "a run canceled before its first stage left no record";
         EXPECT_EQ(record->end, WorkflowRunEnd::Cancelled);
         EXPECT_TRUE(record->stage.isEmpty());
     }

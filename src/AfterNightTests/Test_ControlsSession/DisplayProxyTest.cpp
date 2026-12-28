@@ -158,7 +158,7 @@ TEST(DisplayProxyTest, AMosaicIsReducedAsOneGreyPlaneEveryFilterOfABlockInItsMea
 
     const an::Result<std::shared_ptr<const DisplayProxy>> proxy = reduce(session, *mosaic, 2u);
     ASSERT_TRUE(proxy.hasValue()) << proxy.status().message();
-    EXPECT_FALSE((*proxy)->descriptor().isMosaiced()) << "the proxy of a mosaic is grey";
+    EXPECT_FALSE((*proxy)->descriptor().isMosaiced()) << "the proxy of a mosaic is gray";
     EXPECT_EQ((*proxy)->descriptor().extent().width(), 4u);
     for (std::uint32_t y = 0u; y < 3u; ++y)
     {

@@ -1,6 +1,5 @@
 ---
 kind: process
-stage: any
 menu: Process > Geometry > Trim
 summary: Cuts the borders off an image, at any point of the processing.
 data_in: either

@@ -405,7 +405,7 @@ void WorkflowRunView::requestCancellation()
     }
 
     m_impl->btnCancel->setEnabled(false);
-    m_impl->btnCancel->setText(tr("Cancelling..."));
+    m_impl->btnCancel->setText(tr("Canceling..."));
     emit cancelRequested();
     if (m_impl->controller)
     {
@@ -769,7 +769,7 @@ void WorkflowRunView::onFinished(const WorkflowExecutor::Result& result)
     }
     else
     {
-        impl.lblCurrentOp->setText(result.cancelled ? tr("Workflow Cancelled") : tr("Workflow Failed"));
+        impl.lblCurrentOp->setText(result.cancelled ? tr("Workflow Canceled") : tr("Workflow Failed"));
         // The stages the run passed are done; the one it stopped at says how it stopped.
         for (int row = 0; row < static_cast<int>(impl.rows.size()); ++row)
         {

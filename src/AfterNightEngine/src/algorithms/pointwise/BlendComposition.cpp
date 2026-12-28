@@ -209,7 +209,7 @@ constexpr std::uint32_t kColorChannels = 3u;
     if (request.colorEncoding.schema != ChannelSchema::Rgb ||
         checkColorEncoding(request.colorEncoding) != ColorEncodingError::None)
     {
-        return blendFailure(ErrorCode::InvalidArgument, "the colour encoding is invalid or not RGB", operation,
+        return blendFailure(ErrorCode::InvalidArgument, "the color encoding is invalid or not RGB", operation,
                             "request");
     }
     if (!isSampleType(request.outputSampleType))

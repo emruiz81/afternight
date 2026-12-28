@@ -1,6 +1,7 @@
 ---
 kind: reference
 summary: Version <version>. Free, for 64-bit Windows and Linux.
+search: [download, uninstall, update, upgrade, setup, latest version]
 ---
 # Install AfterNight
 

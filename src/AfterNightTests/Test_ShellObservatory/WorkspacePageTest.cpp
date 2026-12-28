@@ -1017,7 +1017,7 @@ TEST_F(WorkspacePage, TheToolbarsChannelFieldShowsTheChannelChosen)
             return shown.isValid() && shown.red() > shown.blue() + 60;
         },
         5000))
-        << "the colour image is not painted in colour";
+        << "the color image is not painted in color";
 
     QAbstractButton* const field = toolbar->channelField();
     ASSERT_NE(field, nullptr);
@@ -1039,7 +1039,7 @@ TEST_F(WorkspacePage, TheToolbarsChannelFieldShowsTheChannelChosen)
                    std::abs(shown.green() - shown.blue()) <= 2 && shown.red() > 120;
         },
         5000))
-        << "the red channel is not painted alone, in grey";
+        << "the red channel is not painted alone, in gray";
 }
 
 // The AUTOSTRETCH banner is written over an image the view shows stretched, and only then: switched on the toolbar,

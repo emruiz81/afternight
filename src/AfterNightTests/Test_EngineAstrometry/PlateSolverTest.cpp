@@ -688,7 +688,7 @@ TEST(PlateSolverTest, ACrowdedFieldsSolutionIsFittedOverTheWholeFrame)
             worst = (std::max)(worst, error);
         }
     }
-    EXPECT_LT(worst, 0.5) << "pixels, at the worst of the frame's corners, edges and centre:" << errors << "; "
+    EXPECT_LT(worst, 0.5) << "pixels, at the worst of the frame's corners, edges and center:" << errors << "; "
                           << solved->matches.size() << " matches, " << outside << " outside the disc";
 }
 

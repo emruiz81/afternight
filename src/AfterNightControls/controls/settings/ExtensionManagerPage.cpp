@@ -1771,7 +1771,7 @@ void markInstallCancelled(ExtensionManagerPageInstallResult* result)
     }
 
     result->cancelled = true;
-    result->diagnostic = QObject::tr("Extension package installation cancelled.");
+    result->diagnostic = QObject::tr("Extension package installation canceled.");
 }
 
 void markRemoveCancelled(ExtensionManagerPageRemoveResult* result)
@@ -1782,7 +1782,7 @@ void markRemoveCancelled(ExtensionManagerPageRemoveResult* result)
     }
 
     result->cancelled = true;
-    result->diagnostic = QObject::tr("Extension package removal cancelled.");
+    result->diagnostic = QObject::tr("Extension package removal canceled.");
 }
 
 void markCleanupCancelled(ExtensionManagerPageEnvironmentCleanupResult* result)
@@ -1793,7 +1793,7 @@ void markCleanupCancelled(ExtensionManagerPageEnvironmentCleanupResult* result)
     }
 
     result->cancelled = true;
-    result->diagnostic = QObject::tr("Unused extension environment cleanup cancelled.");
+    result->diagnostic = QObject::tr("Unused extension environment cleanup canceled.");
 }
 
 bool copyFileToPath(const QString& source_path, const QString& destination_path,
@@ -1804,7 +1804,7 @@ bool copyFileToPath(const QString& source_path, const QString& destination_path,
     {
         if (diagnostic)
         {
-            *diagnostic = QObject::tr("Extension package installation cancelled.");
+            *diagnostic = QObject::tr("Extension package installation canceled.");
         }
         return false;
     }
@@ -1839,7 +1839,7 @@ bool copyFileToPath(const QString& source_path, const QString& destination_path,
             QFile::remove(destination_path);
             if (diagnostic)
             {
-                *diagnostic = QObject::tr("Extension package installation cancelled.");
+                *diagnostic = QObject::tr("Extension package installation canceled.");
             }
             return false;
         }
@@ -1883,7 +1883,7 @@ bool downloadHttpAssetToPath(const QUrl& asset_url, const QString& destination_p
     {
         if (diagnostic)
         {
-            *diagnostic = QObject::tr("Extension package installation cancelled.");
+            *diagnostic = QObject::tr("Extension package installation canceled.");
         }
         return false;
     }
@@ -1941,7 +1941,7 @@ bool downloadHttpAssetToPath(const QUrl& asset_url, const QString& destination_p
         reply->deleteLater();
         if (diagnostic)
         {
-            *diagnostic = QObject::tr("Extension package installation cancelled.");
+            *diagnostic = QObject::tr("Extension package installation canceled.");
         }
         return false;
     }
@@ -1987,7 +1987,7 @@ bool downloadHttpAssetToPath(const QUrl& asset_url, const QString& destination_p
     {
         if (diagnostic)
         {
-            *diagnostic = QObject::tr("Extension package installation cancelled.");
+            *diagnostic = QObject::tr("Extension package installation canceled.");
         }
         reply->deleteLater();
         return false;
@@ -2391,7 +2391,7 @@ defaultEnvironmentCleanupProvider(const ExtensionManagerPageEnvironmentCleanupRe
             markCleanupCancelled(&result);
             logExtensionManagerPageInfo(
                 "environment cleanup",
-                QObject::tr("Cancelled unused extension environment cleanup after removing %1 of %2 environment(s)")
+                QObject::tr("Canceled unused extension environment cleanup after removing %1 of %2 environment(s)")
                     .arg(static_cast<int>(result.removed_paths.size()))
                     .arg(orphaned_count));
             return result;
@@ -2838,8 +2838,8 @@ void ExtensionManagerPage::setupUi()
             logExtensionManagerPageIssue("unsigned extension policy warning", warning, false);
             if (!confirmUnsignedInstall(tr("Allow Unsigned Extensions?"), warning))
             {
-                logExtensionManagerPageInfo("unsigned extension policy cancelled",
-                                            tr("User cancelled enabling unsigned extension installs."));
+                logExtensionManagerPageInfo("unsigned extension policy canceled",
+                                            tr("User canceled enabling unsigned extension installs."));
                 setUnsignedExtensionsAllowed(false);
                 return;
             }
@@ -3242,7 +3242,7 @@ bool ExtensionManagerPage::confirmCancelPendingOperations(const int pendingCount
 
     return QMessageBox::question(
                this, tr("Cancel Queued Extension Operations?"),
-               tr("The current extension operation was cancelled. %1 queued extension operation(s) are waiting. "
+               tr("The current extension operation was canceled. %1 queued extension operation(s) are waiting. "
                   "Cancel the queued operations too?")
                    .arg(pendingCount),
                QMessageBox::Yes | QMessageBox::No, QMessageBox::No) == QMessageBox::Yes;
@@ -3364,7 +3364,7 @@ bool ExtensionManagerPage::confirmInstallOperation(const ExtensionRepositoryBrow
         logExtensionManagerPageIssue("install warning", warning, false);
         if (!confirmUnsignedInstall(tr("Install Unsigned Extension?"), warning))
         {
-            logExtensionManagerPageInfo("install cancelled", tr("Unsigned extension install cancelled by user."));
+            logExtensionManagerPageInfo("install canceled", tr("Unsigned extension install canceled by user."));
             return false;
         }
     }
@@ -3463,8 +3463,7 @@ void ExtensionManagerPage::startLocalInstallOperation()
     logExtensionManagerPageIssue("local install warning", warning, false);
     if (!confirmUnsignedInstall(tr("Install Unsigned Local Extension?"), warning))
     {
-        logExtensionManagerPageInfo("local install cancelled",
-                                    tr("Unsigned local extension install cancelled by user."));
+        logExtensionManagerPageInfo("local install canceled", tr("Unsigned local extension install canceled by user."));
         return;
     }
 
@@ -3570,8 +3569,8 @@ void ExtensionManagerPage::completeInstallOperation(const ExtensionManagerPageIn
         renderCards();
         clearActiveInstallEntry();
         const QString diagnostic =
-            result.diagnostic.isEmpty() ? tr("Extension package installation cancelled.") : result.diagnostic;
-        logExtensionManagerPageIssue("install cancelled", diagnostic, false);
+            result.diagnostic.isEmpty() ? tr("Extension package installation canceled.") : result.diagnostic;
+        logExtensionManagerPageIssue("install canceled", diagnostic, false);
         m_SummaryBanner->setTone(AnInfoBanner::Tone::Warning);
         m_SummaryBanner->setMessage(diagnostic);
         continuePendingOperationsAfterCurrent(true);
@@ -3891,8 +3890,8 @@ void ExtensionManagerPage::completeRemoveOperation(const ExtensionManagerPageRem
         finishActiveOperationState();
         renderCards();
         const QString diagnostic =
-            result.diagnostic.isEmpty() ? tr("Extension package removal cancelled.") : result.diagnostic;
-        logExtensionManagerPageIssue("remove cancelled", diagnostic, false);
+            result.diagnostic.isEmpty() ? tr("Extension package removal canceled.") : result.diagnostic;
+        logExtensionManagerPageIssue("remove canceled", diagnostic, false);
         m_SummaryBanner->setTone(AnInfoBanner::Tone::Warning);
         m_SummaryBanner->setMessage(diagnostic);
         continuePendingOperationsAfterCurrent(true);
@@ -4020,8 +4019,8 @@ void ExtensionManagerPage::completeEnvironmentCleanupOperation(
     if (result.cancelled)
     {
         const QString diagnostic =
-            result.diagnostic.isEmpty() ? tr("Unused extension environment cleanup cancelled.") : result.diagnostic;
-        logExtensionManagerPageIssue("environment cleanup cancelled", diagnostic, false);
+            result.diagnostic.isEmpty() ? tr("Unused extension environment cleanup canceled.") : result.diagnostic;
+        logExtensionManagerPageIssue("environment cleanup canceled", diagnostic, false);
         m_SummaryBanner->setTone(AnInfoBanner::Tone::Warning);
         m_SummaryBanner->setMessage(diagnostic);
         continuePendingOperationsAfterCurrent(true);
@@ -4063,9 +4062,9 @@ void ExtensionManagerPage::cancelActiveOperation()
     if (m_SummaryBanner)
     {
         m_SummaryBanner->setTone(AnInfoBanner::Tone::Warning);
-        m_SummaryBanner->setMessage(tr("Cancelling extension operation..."));
+        m_SummaryBanner->setMessage(tr("Canceling extension operation..."));
     }
-    showOperationProgress(tr("Cancelling extension operation..."));
+    showOperationProgress(tr("Canceling extension operation..."));
 }
 
 void ExtensionManagerPage::setOperationInProgress(const bool inProgress)
@@ -4157,8 +4156,7 @@ void ExtensionManagerPage::cancelPendingOperation(const std::uint64_t sequence)
     }
 
     logExtensionManagerPageInfo(
-        "operation queue",
-        tr("Cancelled queued extension operation for %1").arg(extensionDisplayNameText(iter->entry)));
+        "operation queue", tr("Canceled queued extension operation for %1").arg(extensionDisplayNameText(iter->entry)));
     m_PendingOperations.erase(iter);
     updatePendingOperationsView();
     updateActionButtonsForOperationState();
@@ -4223,7 +4221,7 @@ void ExtensionManagerPage::continuePendingOperationsAfterCurrent(const bool curr
         if (m_SummaryBanner)
         {
             m_SummaryBanner->setTone(AnInfoBanner::Tone::Warning);
-            m_SummaryBanner->setMessage(tr("Cancelled %1 queued extension operation(s).").arg(cancelled_count));
+            m_SummaryBanner->setMessage(tr("Canceled %1 queued extension operation(s).").arg(cancelled_count));
         }
         return;
     }

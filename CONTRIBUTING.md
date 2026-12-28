@@ -17,7 +17,7 @@ of done - and where the two disagree, AGENTS.md is right. Everyone taking part f
 ## Sign your work
 
 Every commit carries a `Signed-off-by` line, which certifies that you wrote the change or otherwise have the right to
-submit it under the project's licence, as the [Developer Certificate of Origin 1.1](https://developercertificate.org/)
+submit it under the project's license, as the [Developer Certificate of Origin 1.1](https://developercertificate.org/)
 states. Read it before your first contribution. Git adds the line for you:
 
 ```bash
@@ -49,7 +49,7 @@ AGENTS.md states them in full. The ones a first change most often meets:
   `python build/scripts/tools/format_changed.py origin/main`; with `--apply` the same tool fixes what it finds.
 - **Line endings.** Every text file the project owns uses CRLF, whatever system it is edited on. The shell scripts
   run on Linux use LF. A file never mixes the two.
-- **Licence headers.** Every new `.h`, `.hpp`, `.cpp`, `.c`, `.inl` and `.py` file opens with two lines:
+- **License headers.** Every new `.h`, `.hpp`, `.cpp`, `.c`, `.inl` and `.py` file opens with two lines:
 
   ```cpp
   // SPDX-License-Identifier: GPL-3.0-or-later
@@ -61,9 +61,9 @@ AGENTS.md states them in full. The ones a first change most often meets:
   instead. `python build/scripts/tools/check_license_headers.py` checks every file, and `--apply` inserts a missing
   header.
 - **Derived code.** Code copied, translated or ported from another project carries that project's credit, its
-  copyright line verbatim and its licence in every file that holds it, with a provenance note and a credit in the
-  About dialog. Check the upstream licence is compatible before you start: see "Credit for derived code" in AGENTS.md.
-- **The interface.** No `setStyleSheet()` and no hard-coded colour, spacing, radius or font: read
+  copyright line verbatim and its license in every file that holds it, with a provenance note and a credit in the
+  About dialog. Check the upstream license is compatible before you start: see "Credit for derived code" in AGENTS.md.
+- **The interface.** No `setStyleSheet()` and no hard-coded color, spacing, radius or font: read
   [docs/dev/THEME_SYSTEM.md](docs/dev/THEME_SYSTEM.md) before changing a widget.
 - **Names.** PascalCase types and files, camelCase functions, `m_` members, `k` constants, and no new snake_case API.
 - **No planning references in code.** A comment or a test message under `src/` states a reason, never an issue
@@ -76,7 +76,7 @@ and says which a change needs: build and run the suites of what you changed, run
 and the Python test beside every script you changed under `build/scripts/tools/`. Say in the pull request what you
 ran, with the counts - the suites and how many cases passed - and what you could not run.
 
-A pull request to `main` runs the continuous integration workflow: the format and licence-header checks, and the Linux
+A pull request to `main` runs the continuous integration workflow: the format and license-header checks, and the Linux
 build and tests. The Windows build runs on pushes to `main`, on releases, and on pull requests that change the build
 or carry the `ci:windows` label; the label is read when a run starts, so a label added to an open pull request takes
 effect at its next push. Windows builds with clang-cl there; the Microsoft compiler's build runs once a week on `main`.

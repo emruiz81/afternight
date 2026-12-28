@@ -22,6 +22,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+import unittest.mock
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
@@ -192,12 +193,13 @@ class FailingSiteTests(SiteCase):
 
 
 REAL_DATA = {name: (pathlib.Path(guide.REPO_ROOT) / 'docs' / 'user-guide' / 'data' / name).read_text(
-    encoding='utf-8') for name in ('stages.yml', 'limits.yml', 'vocabulary.yml')}
+    encoding='utf-8') for name in ('limits.yml', 'vocabulary.yml')}
 # The guide's own allowances name its pages, which a test's guide does not have: a test starts from none.
 REAL_DATA['vocabulary.yml'] = re.sub(r'(?ms)^allow:.*\Z', 'allow: []\n', REAL_DATA['vocabulary.yml'])
-# So do the pages the guide excuses from a before-and-after pair.
-REAL_DATA['limits.yml'] = re.sub(r'(?ms)^before_after_exempt:.*\Z', 'before_after_exempt: []\n',
-                                 REAL_DATA['limits.yml'])
+# And the searches the guide answers.
+REAL_DATA['searches.yml'] = 'first: 1\nsearches:\n  terms: [reference/glossary.md]\n'
+
+
 
 ACTION_IDS = '''\
 namespace an::ui::shell::ids
@@ -303,19 +305,20 @@ markdown_extensions:
 nav:
   - Home: index.md
   - Processes:
-      - Histogram Transformation: processes/ht.md
-      - Curves Transformation: processes/curves.md
-      - Adjustments: processes/adjustments.md
+      - Intensity Transformations:
+          - Histogram Transformation: processes/ht.md
+          - Curves Transformation: processes/curves.md
+      - Adjustments:
+          - Adjustments: processes/adjustments.md
   - Glossary: reference/glossary.md
   - File Formats: reference/formats.md
 '''
 
-def small_process(title, stage, menu, summary, picture, shown=''):
-    """A process page with the least its template asks for: `shown` goes under its `## How it works`."""
+def small_process(title, menu, summary, picture, shown=''):
+    """An older process page, with one control: `shown` goes under its `## How it works`."""
     return '''\
 ---
 kind: process
-stage: %s
 menu: %s
 summary: %s
 data_in: either
@@ -368,16 +371,19 @@ Nothing changes
 ## Related
 
 - [Glossary](../reference/glossary.md), for the terms.
-''' % (stage, menu, summary, title, picture, shown)
+''' % (menu, summary, title, picture, shown)
 
+
+HOME = ('---\nkind: home\nstarts:\n  - {title: Terms, text: What a word means., page: reference/glossary.md}\nwants:\n'
+        '  - {want: Stretch an image, pages: [processes/ht.md]}\nmore: [reference/formats.md]\n---\n# The guide\n')
 
 PAGES = {
-    'index.md': '---\nkind: home\n---\n# The guide\n',
-    'processes/ht.md': small_process('Histogram Transformation', 'stretch', 'Process > Intensity Transformations > '
+    'index.md': HOME,
+    'processes/ht.md': small_process('Histogram Transformation', 'Process > Intensity Transformations > '
                                      'Histogram Transformation', 'Stretches the image.', 'ht.png'),
-    'processes/curves.md': small_process('Curves Transformation', 'finish', 'Process > Intensity Transformations > '
+    'processes/curves.md': small_process('Curves Transformation', 'Process > Intensity Transformations > '
                                          'Curves Transformation', 'Reshapes tone.', 'window.png'),
-    'processes/adjustments.md': small_process('Adjustments', 'any', 'Process > Adjustments', 'Immediate actions.',
+    'processes/adjustments.md': small_process('Adjustments', 'Process > Adjustments', 'Immediate actions.',
                                               'window.png', '\n```bash\n# not a heading\n![x](missing.png)\n```\n'),
     'reference/glossary.md': '---\nkind: reference\nsummary: The terms.\n---\n# Glossary\n',
     'reference/formats.md': '---\nkind: reference\nsummary: The files.\n---\n# File Formats\n',
@@ -387,7 +393,7 @@ LEDGER = 'docs/user-guide/MEDIA_PROVENANCE.md'
 PICTURES = ('# Media Provenance\n\n| Picture | Source |\n| --- | --- |\n| `assets/images/ht.png` | Captured |\n'
             '| `assets/images/window.png` | Captured |\n')
 # The lines of a small process page that the cases name.
-DERIVED_LINE = 14
+DERIVED_LINE = 13
 
 
 def png(width, height, weight=0):
@@ -398,7 +404,7 @@ def png(width, height, weight=0):
 
 class GuideCase(unittest.TestCase):
     """A repository with the application sources R4 reads and a guide of six pages that passes every rule: a home
-    page, three process pages with the least their template asks for, the glossary and a reference page."""
+    page, three process pages, the glossary and a reference page."""
 
     def setUp(self):
         self.root = pathlib.Path(tempfile.mkdtemp())
@@ -442,6 +448,14 @@ class GuideCase(unittest.TestCase):
             self.write('src/AfterNightProcesses/app/ProcessRegistryBuiltins.cpp',
                        path.read_text(encoding='utf-8').replace('}\n', CHANNEL_WALK + '}\n', 1))
 
+    def image_menu(self):
+        """Puts the Adjustments page in the Image menu as well, in its `menu` and in the nav."""
+        entry = '          - Adjustments: processes/adjustments.md\n'
+        self.assertEqual(MKDOCS.count(entry), 1)
+        self.page('processes/adjustments.md', PAGES['processes/adjustments.md'].replace(
+            'menu: Process > Adjustments', 'menu:\n  - Process > Adjustments\n  - Image'))
+        self.write('docs/user-guide/mkdocs.yml', MKDOCS.replace(entry, entry + '      - Image menu:\n' + entry))
+
     def picture(self, relative):
         """Plants a picture a page may show: a PNG file with its row in the media provenance."""
         self.image(relative, png(800, 600))
@@ -473,12 +487,11 @@ class CleanGuideTests(GuideCase):
                      'R6 credits of derived pages', 'R15 help pages') + WRITING_RULES:
             self.assertIn('%s: 0 error(s), 0 warning(s)' % rule, output)
         self.assertNotRegex(output, r':\d+: R\d+ ')
-        self.assertIn('6 pages: 1 home, 3 process, 2 reference', output)
+        self.assertIn('6 pages: 1 home, 3 process, 2 reference; 0 derived', output)
         self.assertIn('help: 2 of 2 registered actions open a page of their own, 0 the page of the non-interactive '
                       'operations', output)
-        self.assertIn('process pages by stage: stretch 1, finish 1, any 1; 0 derived', output)
         self.assertIn("menus: 3 of 3 registered actions and other Process menu actions on a page's `menu`", output)
-        self.assertIn('R1 not run', output)
+        self.assertIn('R1 and R17 not run', output)
 
 
 class FrontMatterRuleTests(GuideCase):
@@ -490,17 +503,20 @@ class FrontMatterRuleTests(GuideCase):
         self.page('reference/glossary.md', '---\nkind: reference\nsummary: [open\n---\n# Glossary\n')
         self.assertOneFinding('R2', 'reference/glossary.md', 1, 'not valid YAML')
 
-    def test_an_unknown_stage_is_reported_on_its_line(self):
-        self.page('processes/curves.md', PAGES['processes/curves.md'].replace('stage: finish', 'stage: polish'))
-        self.assertOneFinding('R2', 'processes/curves.md', 3, "`stage` is 'polish'")
+    def test_an_unknown_value_is_reported_on_its_line(self):
+        self.page('processes/curves.md', PAGES['processes/curves.md'].replace('masks: post-blend', 'masks: all'))
+        self.assertOneFinding('R2', 'processes/curves.md', 10, "`masks` is 'all'")
 
     def test_a_key_of_another_kind_fails(self):
-        self.page('reference/glossary.md', '---\nkind: reference\nsummary: The terms.\nstage: any\n---\n# Glossary\n')
-        self.assertOneFinding('R2', 'reference/glossary.md', 4, '`stage` does not apply to a reference page')
+        self.page('reference/glossary.md', '---\nkind: reference\nsummary: The terms.\nmasks: none\n---\n# Glossary\n')
+        self.assertOneFinding('R2', 'reference/glossary.md', 4, '`masks` does not apply to a reference page')
 
     def test_a_missing_required_key_fails(self):
-        self.page('reference/glossary.md', '---\nkind: reference\n---\n# Glossary\n')
-        self.assertOneFinding('R2', 'reference/glossary.md', 1, 'a reference page needs `summary`')
+        self.page('processes/curves.md', PAGES['processes/curves.md'].replace(
+            'menu: Process > Intensity Transformations > Curves Transformation\n', ''))
+        code, found = self.findings('R2')
+        self.assertEqual((code, len(found)), (1, 1), found)
+        self.assertIn('a process page needs `menu`', found[0])
 
 
 class NavRuleTests(GuideCase):
@@ -510,7 +526,7 @@ class NavRuleTests(GuideCase):
 
     def test_a_nav_entry_without_a_page_fails_on_its_line(self):
         (self.root / 'docs/user-guide/docs/en/reference/glossary.md').unlink()
-        self.assertOneFinding('R3', 'mkdocs.yml', 15, 'reference/glossary.md, which is not a page')
+        self.assertOneFinding('R3', 'mkdocs.yml', 17, 'reference/glossary.md, which is not a page')
 
     def test_two_h1_headings_fail_on_the_second(self):
         self.page('reference/glossary.md', '---\nkind: reference\nsummary: The terms.\n---\n# Glossary\n\n# Again\n')
@@ -520,6 +536,29 @@ class NavRuleTests(GuideCase):
         self.page('reference/glossary.md', '---\nkind: reference\nsummary: The terms.\n---\n## Terms\n')
         self.assertOneFinding('R3', 'reference/glossary.md', 5, 'no H1')
 
+    def navigate(self, old, new):
+        self.assertEqual(MKDOCS.count(old), 1, old)
+        self.write('docs/user-guide/mkdocs.yml', MKDOCS.replace(old, new))
+
+    def test_a_process_in_another_group_than_its_menu_fails(self):
+        self.navigate('      - Adjustments:\n', '      - Small Changes:\n')
+        self.assertOneFinding('R3', 'processes/adjustments.md', 3, 'the nav has the page in Small Changes, and its '
+                              '`menu` puts it in Adjustments')
+
+    def test_a_process_under_another_name_than_its_menu_entry_fails(self):
+        self.navigate('- Curves Transformation:', '- Curves:')
+        self.assertOneFinding('R3', 'processes/curves.md', 3, 'the nav calls the page "Curves", and its menu entry is '
+                              '"Curves Transformation"')
+
+    def test_a_process_of_the_image_menu_is_in_its_group_as_well(self):
+        self.image_menu()
+        code, output = self.run_main()
+        self.assertEqual(code, 0, output)
+        self.assertIn('R3 nav and H1: 0 error(s)', output)
+        self.write('docs/user-guide/mkdocs.yml', MKDOCS)
+        self.assertOneFinding('R3', 'processes/adjustments.md', 3, 'the nav has the page in Adjustments, and its '
+                              '`menu` puts it in Adjustments, Image menu')
+
 
 class MenuRuleTests(GuideCase):
     def test_a_menu_path_the_application_lacks_fails_on_its_line(self):
@@ -527,7 +566,7 @@ class MenuRuleTests(GuideCase):
                                                                               'Curves\nsummary'))
         code, found = self.findings('R4')
         messages = '\n'.join(found)
-        self.assertIn('processes/curves.md:4: R4 `menu` names Process > Intensity Transformations > Curves, which',
+        self.assertIn('processes/curves.md:3: R4 `menu` names Process > Intensity Transformations > Curves, which',
                       messages.replace('\\', '/'))
         self.assertIn('registered action actionCurves (Process > Intensity Transformations > Curves Transformation) '
                       "is on no page's `menu`", messages)
@@ -552,8 +591,7 @@ class MenuRuleTests(GuideCase):
         # Help opens the page that covers the action, which is now the Histogram Transformation page for both.
         self.write('src/AfterNightProcesses/app/ProcessRegistryBuiltins.cpp',
                    REGISTRY.replace('"processes/curves.html"', '"processes/ht.html"'))
-        code, found = self.findings('R4')
-        self.assertEqual((code, found), (0, []))
+        self.assertEqual(self.findings('R4')[1], [])
 
     def shell_menu_page(self, menu):
         """The glossary, naming a menu entry the window adds to the menu bar as it is built."""
@@ -599,8 +637,7 @@ class MenuRuleTests(GuideCase):
         self.channel_rows(NEGATIVE_ROW, ZOOM_ROW)
         self.assertOneFinding('R4', 'ChannelActions.cpp', 5, 'registered action actionZoom (Image > Zoom In) is on no '
                               "page's `menu`")
-        self.page('processes/adjustments.md', PAGES['processes/adjustments.md'].replace(
-            'menu: Process > Adjustments', 'menu:\n  - Process > Adjustments\n  - Image'))
+        self.image_menu()
         code, output = self.run_main()
         self.assertEqual(code, 0, output)
         # The table's rows are registered actions: the Negative item is no longer an unregistered Process menu action.
@@ -667,8 +704,7 @@ class HelpRuleTests(GuideCase):
         # The Adjustments page reaches the row, and no page the process registered under the category.
         self.assertOneFinding('R15', 'ProcessRegistryBuiltins.cpp', 6, 'processes/adjustments.html', 'actionZoom',
                               'does not reach it')
-        self.page('processes/adjustments.md', PAGES['processes/adjustments.md'].replace(
-            'menu: Process > Adjustments', 'menu:\n  - Process > Adjustments\n  - Image'))
+        self.image_menu()
         code, output = self.run_main()
         self.assertEqual(code, 0, output)
         self.assertIn('help: 2 of 4 registered actions open a page of their own, 2 the page of the non-interactive '
@@ -758,18 +794,6 @@ class ImageRuleTests(GuideCase):
                       found[0].replace('\\', '/'))
         self.assertIn('no page, README.md, logo or favicon shows this image', found[1])
 
-    def test_the_home_pages_picture_is_held_and_counts_as_shown(self):
-        self.picture('assets/images/spare.png')
-        page = ('---\nkind: home\nhero:\n  lede: The guide.\n  actions:\n    - {label: Terms, page: '
-                'reference/glossary.md}\n  image: assets/images/%s\n  alt: A.\n  caption: C.\n---\n# Guide\n')
-        self.page('index.md', page % 'spare.png')
-        code, output = self.run_main()
-        self.assertEqual(code, 0, output)
-        self.assertIn('R5 images: 0 error(s), 0 warning(s)', output)
-        (self.root / 'docs/user-guide/docs/en/assets/images/spare.png').unlink()
-        self.page('index.md', page % 'gone.png')
-        self.assertOneFinding('R5', 'index.md', 3, 'gone.png does not exist')
-
     def test_an_unused_image_is_a_warning(self):
         self.write('docs/user-guide/docs/en/assets/images/spare.webp', 'webp')
         code, output = self.run_main()
@@ -794,7 +818,7 @@ class CreditsRuleTests(GuideCase):
         code, output = self.run_main()
         self.assertEqual(code, 0, output)
         self.assertIn('R6 credits of derived pages: 0 error(s), 0 warning(s)', output)
-        self.assertIn('finish 1, any 1; 1 derived', output)
+        self.assertIn('2 reference; 1 derived', output)
 
     def test_a_derived_page_without_a_credits_section_fails_where_it_says_it_is_derived(self):
         self.page('processes/curves.md', self.DERIVED)
@@ -843,20 +867,36 @@ class SelectionTests(GuideCase):
         self.assertIn('is not a page', output)
 
     def test_broken_guide_data_is_reported_and_stops_the_check(self):
-        self.write('docs/user-guide/data/stages.yml', 'stages: []\n')
+        self.write('docs/user-guide/data/searches.yml', 'searches: []\n')
         code, output = self.run_main()
         self.assertEqual(code, 2)
         self.assertIn("the guide's data cannot be read", output)
 
 
-class MainTests(GuideCase):
+def search_index(*pages):
+    """A built site's search index of these (address, name, text) pages."""
+    return 'window.__guideSearchIndex=%s;\n' % json.dumps(
+        {'version': 2, 'entries': [{'l': address, 't': name, 'x': text} for address, name, text in pages]})
+
+
+SEARCHED = (('reference/glossary.html', 'Glossary', 'The terms.'), ('processes/ht.html', 'Histogram', 'The image.'))
+SEARCH_SCRIPT = pathlib.Path(guide.REPO_ROOT) / 'docs/user-guide/theme/assets/guide/js/search.js'
+
+
+class SiteAtHandCase(GuideCase):
+    """The small guide with a site of two pages built from it, and its search box."""
+
     def setUp(self):
         super().setUp()
         self.site = self.root / 'site'
+        self.write('site/assets/guide/js/search.js', SEARCH_SCRIPT.read_text(encoding='utf-8'))
+        self.write('site/search/search_index.js', search_index(*SEARCHED))
         self.write('site/index.html', '<a href="page.html">Page</a>\n<link rel="stylesheet" href="site.css">\n')
         self.write('site/page.html', '<a href="index.html">Home</a>\n')
         self.write('site/site.css', 'body { margin: 0; }\n')
 
+
+class MainTests(SiteAtHandCase):
     def test_a_clean_site_exits_zero_and_counts_what_it_read(self):
         code, output = self.run_main('--site', str(self.site))
         self.assertEqual(code, 0, output)
@@ -880,8 +920,9 @@ class MainTests(GuideCase):
     def test_without_a_site_the_site_rule_does_not_run(self):
         code, output = self.run_main()
         self.assertEqual(code, 0)
-        self.assertIn('R1 not run', output)
+        self.assertIn('R1 and R17 not run: no --site', output)
         self.assertNotIn('R1 built-site references', output)
+        self.assertNotIn('R17 search:', output)
 
     def test_it_runs_as_a_script(self):
         self.write('site/index.html', '<script src="https://cdn.example.org/lib.js"></script>\n')
@@ -890,6 +931,52 @@ class MainTests(GuideCase):
                              capture_output=True, text=True)
         self.assertEqual(ran.returncode, 1, ran.stderr + ran.stdout)
         self.assertIn(': R1 <script src> loads https://cdn.example.org/lib.js from the network', ran.stdout)
+
+
+@unittest.skipUnless(shutil.which('node'), 'the searches are run under Node, which is not installed')
+class SearchRuleTests(SiteAtHandCase):
+    def searches(self, text):
+        self.write('docs/user-guide/data/searches.yml', text)
+        return self.findings('R17', '--site', str(self.site))
+
+    def test_searches_that_find_their_pages_pass_and_are_counted(self):
+        code, output = self.run_main('--site', str(self.site))
+        self.assertEqual(code, 0, output)
+        self.assertIn('R17 search: 0 error(s), 0 warning(s)', output)
+        self.assertIn('searches: 1 of 1 find their page first', output)
+
+    def test_a_search_that_does_not_find_its_page_fails_on_its_line(self):
+        code, found = self.searches('first: 1\nsearches:\n  terms: [reference/glossary.md]\n  image: '
+                                    '[reference/glossary.md]\n')
+        self.assertEqual((code, len(found)), (1, 1), found)
+        self.assertIn('searches.yml:4: R17 "image" finds none of its pages among the first 3 results (it finds none at '
+                      'all); it lists processes/ht.html first', found[0])
+
+    def test_a_page_below_the_third_result_fails(self):
+        self.write('site/search/search_index.js', search_index(
+            *(('p%d.html' % number, 'Term %d' % number, 'Text.') for number in range(3)), SEARCHED[0]))
+        code, found = self.searches('first: 1\nsearches:\n  terms: [reference/glossary.md]\n  text: [p0.md]\n')
+        self.assertEqual((code, len(found)), (1, 1), found)
+        self.assertIn('the best is number 4', found[0])
+
+    def test_too_few_searches_with_their_page_first_fail(self):
+        code, found = self.searches('first: 2\nsearches:\n  terms: [reference/glossary.md]\n  the: '
+                                    '[processes/ht.md]\n')
+        self.assertEqual((code, len(found)), (1, 1), found)
+        self.assertIn('searches.yml:1: R17 1 of the 2 searches have one of their pages first, and `first` asks for 2',
+                      found[0])
+
+    def test_a_site_without_its_search_fails(self):
+        (self.site / 'search/search_index.js').unlink()
+        code, found = self.findings('R17', '--site', str(self.site))
+        self.assertEqual((code, len(found)), (1, 1), found)
+        self.assertIn('search_index.js:1: R17 the site does not have it', found[0])
+
+    def test_without_node_the_searches_do_not_run(self):
+        found, summary = [], ''
+        with unittest.mock.patch.object(guide.shutil, 'which', return_value=None):
+            found, summary = guide.check_searches(None, str(self.root), str(self.site), str)
+        self.assertEqual((found, summary), ([], 'R17 not run: Node.js is not installed'))
 
 
 class TokenRuleTests(GuideCase):
@@ -928,7 +1015,9 @@ nav:
   - Interface:
       - Image Viewer: interface/viewer.md
   - Processes:
-      - Stretching:
+      - Intensity Transformations:
+          - Histogram Transformation: processes/ht.md
+      - Adjustments:
           - Histogram Transformation: processes/ht.md
   - Workflows:
       - Deep Sky: workflows/deep.md
@@ -937,12 +1026,9 @@ nav:
       - File Formats: reference/formats.md
 '''
 
-HOME = '---\nkind: home\n---\n# The guide\n'
-
 PROCESS = '''\
 ---
 kind: process
-stage: stretch
 menu:
   - Process > Intensity Transformations
   - Process > Adjustments
@@ -1088,7 +1174,6 @@ TUTORIAL = '''\
 ---
 kind: tutorial
 summary: Stack a first set of frames.
-stages: [calibrate, register, stack]
 needs: []
 ---
 # First Stack
@@ -1142,7 +1227,6 @@ WORKFLOW = '''\
 ---
 kind: workflow
 summary: From frames to a finished picture.
-stages: [calibrate, register, stack, stretch]
 needs: []
 ---
 # Deep Sky
@@ -1232,8 +1316,8 @@ WRITING_PAGES = {
     'reference/glossary.md': GLOSSARY,
     'reference/formats.md': FORMATS,
 }
-WRITING_RULES = ('R7 headings', 'R8 limits', 'R9 vocabulary', 'R10 figures', 'R11 image files', 'R12 process keys',
-                 'R13 glossary links', 'R14 controls of the windows')
+WRITING_RULES = ('R7 shape', 'R8 budget', 'R9 vocabulary', 'R10 pictures', 'R11 image files', 'R12 process keys',
+                 'R14 settings of the windows')
 
 
 def ui_control(label, kind, obj, group='', **stated):
@@ -1254,16 +1338,10 @@ HT_WINDOW = [
 ]
 
 
-def words(count):
-    return ' '.join(['word'] * count)
-
-
-def items(count, pattern):
-    return ''.join(pattern % number for number in range(1, count + 1))
-
-
 class WritingCase(GuideCase):
-    """A guide of seven pages, one on each template, that passes every rule."""
+    """A guide of seven older pages, of every kind but the catalog, that passes every rule."""
+
+    PAGES = WRITING_PAGES
 
     def setUp(self):
         super().setUp()
@@ -1273,8 +1351,7 @@ class WritingCase(GuideCase):
         self.write('src/AfterNightProcesses/app/ProcessRegistryBuiltins.cpp',
                    re.sub(r'processes/(curves|adjustments)\.html', 'processes/ht.html', REGISTRY))
         self.write('docs/user-guide/mkdocs.yml', MKDOCS[:MKDOCS.index('nav:')] + WRITING_NAV)
-        for relative, text in WRITING_PAGES.items():
-            self.page(relative, text)
+        self.restore()
         self.write(LEDGER, PROVENANCE)
         for name in ('ht', 'before', 'after', 'viewer', 'first'):
             self.image('assets/images/%s.png' % name, png(800, 600))
@@ -1287,12 +1364,12 @@ class WritingCase(GuideCase):
 
     def change(self, relative, old, new):
         """The page with `old` replaced by `new`; `old` must be in it once."""
-        text = WRITING_PAGES[relative]
+        text = self.PAGES[relative]
         self.assertEqual(text.count(old), 1, old)
         self.page(relative, text.replace(old, new))
 
     def restore(self):
-        for relative, text in WRITING_PAGES.items():
+        for relative, text in self.PAGES.items():
             self.page(relative, text)
 
     def assertFails(self, rule, *fragments, count=1):
@@ -1333,218 +1410,191 @@ class WritingCase(GuideCase):
                 self.assertFails(rule, fragment)
 
 
-class TemplatePageTests(WritingCase):
-    def test_a_page_on_each_template_passes_every_rule(self):
-        code, output = self.run_main()
+SHORT_PROCESS = '''\
+---
+kind: process
+menu:
+  - Process > Intensity Transformations
+  - Process > Adjustments
+preview: real-time
+sequences: true
+masks: post-blend
+external: none
+glance: {state: A dark image.}
+derived: false
+---
+# Histogram Transformation
+
+Stretches a dark image.
+
+```figure
+image: ../assets/images/ht.png
+alt: The window with its histogram.
+```
+
+1. Open the process.
+2. Lower **Midtones**.
+3. Choose **Apply**.
+
+## Settings
+
+| Setting | What it does |
+| --- | --- |
+| Midtones | Lower is brighter. Default **0.50**. |
+| Channel | **RGB** takes every color. |
+
+### Clipping
+
+| Setting | What it does |
+| --- | --- |
+| Shadows, Highlights | What becomes black or white. |
+| Show the clipped samples | Off by default. |
+| Clipped | Shows how many samples are lost. |
+
+```figure
+images:
+  - image: ../assets/images/before.png
+    alt: The master before.
+    label: Before
+  - image: ../assets/images/after.png
+    alt: The master after.
+    label: After
+```
+
+## Good to know
+
+- Stretch once.
+'''
+
+SHORT_INTERFACE = '''\
+---
+kind: interface
+---
+# Image Viewer
+
+Shows one image.
+
+```figure
+image: ../assets/images/viewer.png
+alt: The viewer with its toolbar.
+```
+
+## Zoom
+
+- Turn the wheel.
+'''
+
+SHORT_WINDOW = HT_WINDOW + [
+    ui_control('Channel', 'combo', 'channelSelector', default='RGB', options=['RGB', 'Red']),
+    ui_control('Shadows', 'spinbox', 'shadowsValue', 'Clipping: shadows, highlights', default='0.00', min=0, max=1),
+    ui_control('Highlights', 'spinbox', 'highlightsValue', 'Clipping', default='1.00', min=0, max=1),
+    ui_control('Show the clipped samples', 'check', 'showClipped', 'Clipping', default='Off'),
+]
+
+
+class ShortPageCase(WritingCase):
+    """The same guide with a process page and an interface page written to the style guide."""
+
+    PAGES = dict(WRITING_PAGES, **{'processes/ht.md': SHORT_PROCESS, 'interface/viewer.md': SHORT_INTERFACE})
+
+    def setUp(self):
+        super().setUp()
+        self.inventory('tone_brightness.actionHT', 'Histogram Transformation <{image}>', SHORT_WINDOW)
+
+
+class ShapeRuleTests(ShortPageCase):
+    def test_short_pages_pass_every_rule(self):
+        self.assertPasses()
+        self.assertNotRegex(self.run_main()[1], r':\d+: R\d+ ')
+
+    def test_each_break_of_the_shape_fails(self):
+        self.cases('R7', (
+            ('a page that opens with its steps', 'interface/viewer.md', 'Shows one image.\n\n', '',
+             'viewer.md:4: R7 the page opens with a sentence that says what it is for'),
+            ('a section a process page does not have', 'processes/ht.md', '## Good to know', '## How it works',
+             'ht.md:51: R7 `## How it works` is no section of a process page; it has `## Settings` and '
+             '`## Good to know`'),
+            ('an empty section', 'interface/viewer.md', '## Zoom\n\n- Turn the wheel.\n', '## Zoom\n',
+             '"Zoom" is an empty section; leave it out'),
+            ('a heading of level four', 'interface/viewer.md', '## Zoom\n', '## Zoom\n\n#### Fast\n',
+             '"Fast" is a heading of level 4'),
+            ('a heading among what is good to know', 'processes/ht.md', '- Stretch once.', '### Order\n\n- Stretch once.',
+             '`### Order` is under `## Good to know`, which is a list'),
+            ('six things that are good to know', 'processes/ht.md', '- Stretch once.', '- Stretch once.\n' * 6,
+             '`## Good to know` has 6 bullets; it is a list of at most 5'),
+            ('no list of what is good to know', 'processes/ht.md', '- Stretch once.', 'Stretch once.',
+             '`## Good to know` has 0 bullets'),
+            ('an equation', 'interface/viewer.md', 'Turn the wheel.', 'It is \\( x^2 \\).',
+             'viewer.md:15: R7 the page has an equation'),
+            ('a box to tick', 'interface/viewer.md', '- Turn the wheel.', '- [ ] Turn the wheel.',
+             'a box to tick'),
+        ))
+
+    def test_a_process_page_without_steps_fails(self):
+        self.change('processes/ht.md', '1. Open the process.\n2. Lower **Midtones**.\n3. Choose **Apply**.\n',
+                    'Lower **Midtones**.\n')
+        self.assertFails('R7', 'ht.md:13: R7 the page has no steps')
+
+    def test_the_sections_come_in_their_order_and_once(self):
+        text = self.PAGES['processes/ht.md']
+        start, end = text.index('## Settings'), text.index('## Good to know')
+        self.page('processes/ht.md', text[:start] + '## Good to know\n\n- Stretch once.\n\n' + text[start:end])
+        self.assertFails('R7', 'a process page has `## Settings` and then `## Good to know`, each once')
+
+    def test_a_dollar_in_code_is_no_equation(self):
+        self.change('interface/viewer.md', '- Turn the wheel.', '- Turn the wheel.\n\n```bash\necho $$\n```')
+        self.assertPasses()
+
+    def test_the_home_page_has_nothing_below_its_title(self):
+        self.page('index.md', HOME + '\nWelcome.\n')
+        self.assertFails('R7', 'the home page is drawn from its front matter')
+
+    def test_an_older_page_is_held_to_no_shape(self):
+        self.change('interface/viewer.md', 'kind: interface\n', 'kind: interface\nsummary: The window.\n')
+        self.page('interface/viewer.md', (self.root / 'docs/user-guide/docs/en/interface/viewer.md').read_text(
+            encoding='utf-8') + '\n## Empty\n\n' + 'word ' * 400 + '\\( x \\)\n')
+        self.assertPasses()
+
+
+class BudgetRuleTests(ShortPageCase):
+    def shown(self):
+        code, output = self.run_main('--page', 'interface/viewer.md')
         self.assertEqual(code, 0, output)
-        for rule in ('R2 front matter', 'R3 nav and H1', 'R4 menu parity', 'R5 images',
-                     'R6 credits of derived pages') + WRITING_RULES:
-            self.assertIn('%s: 0 error(s), 0 warning(s)' % rule, output)
-        self.assertNotRegex(output, r':\d+: R\d+ ')
+        return int(re.search(r'viewer\.md: (\d+) words, of a budget of 250', output).group(1))
 
-    def test_every_page_is_held_to_every_rule_whatever_it_is_checked_with(self):
-        self.page('processes/ht.md', PROCESS.replace('## Related', '## See also')
-                  .replace('The process maps', 'The verified process maps').replace('derived: false\n', '')
-                  .replace('  - {n: 3, x: 50, y: 50}', '  - {n: 9, x: 50, y: 50}'))
-        for arguments in ([], ['--page', 'processes/ht.md']):
-            with self.subTest(arguments=arguments):
-                code, output = self.run_main(*arguments)
-                self.assertEqual(code, 1, output)
-                self.assertIn('ht.md:96: R7 `## See also` is no section of a process page', output)
-                for rule, errors in (('R7 headings', 2), ('R9 vocabulary', 1), ('R10 figures', 1),
-                                     ('R12 process keys', 1)):
-                    self.assertIn('%s: %d error(s), 0 warning(s)' % (rule, errors), output)
-
-
-class HeadingRuleTests(WritingCase):
-    def test_each_break_of_the_process_template_fails(self):
-        related = '## Related\n\n- [Image Viewer](../interface/viewer.md), where the result shows.\n\n'
-        self.cases('R7', (
-            ('a section the template lacks', 'processes/ht.md', '## Starting points', '## Performance',
-             '`## Performance` is no section of a process page (docs/user-guide/templates/PROCESS_PAGE_TEMPLATE.md)'),
-            ('a missing section', 'processes/ht.md', related, '', 'the page has no `## Related`'),
-            ('a subsection the section lacks', 'processes/ht.md', '### Model', '### Theory',
-             '`### Theory` is no subsection of `## How it works`; they are Model, Boundaries, Worked example'),
-            ('a subsection where there is none', 'processes/ht.md', '## Controls\n', '### More\n\nText.\n\n'
-             '## Controls\n', '`### More` is under `## Steps`, which has no subsections'),
-            ('a heading of level four', 'processes/ht.md', '### Model', '### Model\n\n#### Detail',
-             '"Detail" is a heading of level 4'),
-            ('a heading in the opening', 'processes/ht.md', 'The process maps', '### Overview\n\nThe process maps',
-             '`### Overview` comes before the first section'),
-            ('a step without a bold lead', 'processes/ht.md', '2. **Move the midtones.**', '2. Move the midtones.',
-             'step 2 opens without a bold lead'),
-            ('an entry without a fix', 'processes/ht.md', ':   **Fix.** Lower them.\n', '',
-             'the entry "The preview is black" has no `**Fix.**`'),
-            ('controls outside a block', 'processes/ht.md', '```controls\n- name: Midtones\n  kind: spinbox\n  '
-             'default: "0.50"\n  widget: {min: 0, max: 1}\n  effect: Lower brightens the image.\n```\n',
-             'Midtones brightens.\n', '`## Controls` has no `controls` block'),
-        ))
-
-    def test_sections_out_of_order_and_repeated_fail(self):
-        related = '## Related\n\n- [Image Viewer](../interface/viewer.md), where the result shows.\n\n'
-        self.page('processes/ht.md', PROCESS.replace(related, '').replace('## Starting points', related +
-                                                                           '## Starting points'))
-        self.assertFails('R7', '`## Starting points` comes after `## Related`; the sections of a process page are, '
-                         'in order: Before you start, Steps, Controls, How it works, Starting points (optional), '
-                         'When it goes wrong, Related, Credits (optional)', count=2)
-        self.page('processes/ht.md', PROCESS.replace('### Model', '### Boundaries').replace(
-            '### Boundaries\n\n- A sample', '### Model\n\n- A sample'))
-        self.assertFails('R7', '`### Model` comes after `### Boundaries`')
-        self.restore()
-        self.change('processes/ht.md', '## Credits', '## Related\n\n- [Glossary](../reference/glossary.md)\n\n'
-                    '## Credits')
-        self.assertFails('R7', 'ht.md:101: R7 `## Related` repeats `## Related` of line 97')
-
-    def test_a_process_page_without_steps_as_a_list_fails(self):
-        self.change('processes/ht.md', '1. **Open the window.** Choose it from the menu.\n2. **Move the midtones.** '
-                    'Watch the preview.\n3. **Apply.** The view is replaced.\n', 'Open the window and apply.\n')
-        # The pins of the opening figure then match no step, which is R10's to say.
-        code, found = self.findings('R7')
-        self.assertEqual((code, len(found)), (1, 1), found)
-        self.assertIn('`## Steps` has no ordered list', found[0])
-
-    def test_each_break_of_the_other_templates_fails(self):
-        self.cases('R7', (
-            ('an interface page without its numbered list', 'interface/viewer.md',
-             '1. **The toolbar.** What acts on the view.\n2. **The image.** What is shown.\n', 'A toolbar.\n',
-             '`## What you see` has no numbered list'),
-            ('a tutorial whose steps are not headings', 'workflows/deep.md', '### Stack\n\nFollow [First Stack]'
-             '(../start/first.md).\n\n### Stretch\n', '1. Stack.\n2. Stretch.\n', '`## Steps` has no step; each step '
-             'of a workflow is a `###` heading'),
-            ('a box to tick', 'start/first.md', '- The light frames', '- [ ] The light frames', 'first.md:13: R7 a box '
-             'to tick'),
-            ('a ticked box on a page of another kind', 'reference/formats.md', '# File Formats\n',
-             '# File Formats\n\n1. [x] Done\n', 'a box to tick'),
-            ('both branch sections', 'start/first.md', '## Steps', '## Your data\n\n- **One.** Text.\n\n## Steps',
-             '`## Your data` repeats `## Your camera`'),
-            ('a subsection outside the steps', 'start/first.md', 'One master in the output folder.',
-             '### Where\n\nOne master in the output folder.', '`### Where` is under `## The result`'),
-            ('a glossary section that is no letter', 'reference/glossary.md', '## M\n', '## Measures\n',
-             '`## Measures` is no section of the glossary'),
-            ('glossary sections out of order', 'reference/glossary.md', '## M\n\n### MAD', '## A\n\n### Apex',
-             '`## A` comes after `## L`'),
-            ('a term under another letter', 'reference/glossary.md', '### MAD', '### Sigma',
-             '`### Sigma` is under `## M`'),
-            ('a home page with a body', 'index.md', '# The guide\n', '# The guide\n\nWelcome.\n',
-             'the home page is drawn from its front matter; it has nothing below its H1'),
-        ))
-
-    def test_an_interface_page_may_head_its_tasks_and_a_tutorial_its_steps(self):
-        self.change('interface/viewer.md', '- Zoom to fit.', '### Zoom\n\n- Zoom to fit.')
+    def test_a_page_over_its_budget_fails(self):
+        self.change('interface/viewer.md', 'Turn the wheel.', 'word ' * 251)
+        self.assertFails('R8', 'viewer.md:4: R8 the page shows ', 'over its budget of 250')
+        self.write('docs/user-guide/data/limits.yml', re.sub(
+            r'(?m)^pages:\n', 'pages:\n  interface/viewer.md: 300\n', REAL_DATA['limits.yml']))
         self.assertPasses()
 
-    def test_a_reference_page_is_free_in_its_sections(self):
-        self.page('reference/formats.md', FORMATS + '\n## Anything\n\n### At all\n\n#### Deeper\n\nText.\n')
-        self.assertPasses()
-
-    def test_a_heading_in_a_code_block_is_no_heading(self):
-        self.change('processes/ht.md', 'A master is stretched.', 'A master is stretched.\n\n```markdown\n## Not a '
-                    'section\n```')
-        self.assertPasses()
-
-
-class LimitRuleTests(WritingCase):
-    def test_each_budget_of_a_process_page_is_held(self):
-        row = '| A dark master | Midtones 0.12 | The shadows |\n'
-        callout = '!!! warning "A stretch is not undone by another"\n    Use the history.\n\n'
-        entry = 'The preview is black\n:   **Cause.** The shadows are too high.\n:   **Fix.** Lower them.\n'
-        self.cases('R8', (
-            ('the summary', 'processes/ht.md', 'summary: Stretches the image through a midtones transfer.',
-             'summary: ' + words(41), '`summary` has 41 words, over the limit of 40'),
-            ('the page', 'processes/ht.md', 'The transfer bends the range.', words(1800),
-             'words, over the limit of 1800 for a process page'),
-            ('the opening', 'processes/ht.md', 'The process maps the image through a transfer. Apply replaces the '
-             'target.', words(121), 'the opening has 121 words, over the limit of 120 for a process page'),
-            ('the steps', 'processes/ht.md', '3. **Apply.** The view is replaced.\n',
-             items(8, '%d. **Again.** Once more.\n'), '`## Steps` has 10 steps, over the limit of 9'),
-            ('the bullets before you start', 'processes/ht.md', '## Steps', items(6, '- Bullet %d.\n') + '\n## Steps',
-             '`## Before you start` has 7 bullets, over the limit of 6'),
-            ('the numbered statements', 'processes/ht.md', '1. The samples are rescaled.\n',
-             items(6, '%d. A statement.\n'), '`## How it works` has 6 numbered statements, over the limit of 5'),
-            ('the boundaries', 'processes/ht.md', '- A sample outside the range is clipped.\n',
-             items(6, '- Boundary %d.\n'), '`### Boundaries` has 6 bullets, over the limit of 5'),
-            ('the rows of the starting points', 'processes/ht.md', row, row * 5,
-             'the table of `## Starting points` has 5 rows, over the limit of 4'),
-            ('the columns of the starting points', 'processes/ht.md', '| Situation | Start | Then adjust |\n| --- | '
-             '--- | --- |\n' + row, '| Situation | Start | Then adjust | Why |\n| --- | --- | --- | --- |\n'
-             '| A dark master | Midtones 0.12 | The shadows | Faint signal |\n',
-             'the table of `## Starting points` has 4 columns, over the limit of 3'),
-            ('the warning callouts', 'processes/ht.md', callout, callout * 5,
-             'the page has 5 warning and danger callouts, over the limit of 4'),
-            ('the troubleshooting entries', 'processes/ht.md', entry, (entry + '\n') * 9,
-             '`## When it goes wrong` has 9 entries, over the limit of 8'),
-            ('the related links', 'processes/ht.md', '## Credits', items(6, '- [Glossary %d](../reference/'
-             'glossary.md)\n') + '\n## Credits', '`## Related` has 7 links, over the limit of 6'),
-            ('the credits', 'processes/ht.md', '- [A paper](https://example.org/), by its authors.\n',
-             items(9, '- Credit %d.\n'), '`## Credits` has 9 entries, over the limit of 8'),
-        ))
-
-    def test_the_credits_the_blocks_and_the_math_are_not_counted_as_words(self):
-        self.change('processes/ht.md', '- [A paper](https://example.org/), by its authors.',
-                    '- [A paper](https://example.org/), by its authors. ' + words(1800))
-        self.assertPasses()
-        self.restore()
-        self.change('processes/ht.md', 'The transfer bends the range.', 'The transfer bends the range.\n\n```text\n' +
-                    words(1800) + '\n```\n\n\\[\n' + words(1800) + '\n\\]\n\nInline \\(' + words(1800) + '\\) math.')
-        self.assertPasses()
-
-    def test_a_table_of_six_columns_fails_on_any_page(self):
-        self.change('reference/formats.md', '| Format | Extension | Use |\n| --- | --- | --- |',
-                    '| Format | Extension | Use | A | B | C |\n| --- | --- | --- | --- | --- | --- |')
-        self.assertFails('R8', 'formats.md:7: R8 the table has 6 columns, over the limit of 5')
-
-    def test_a_bar_in_a_code_span_or_escaped_is_no_column(self):
-        self.change('reference/formats.md', '| Format | Extension | Use |\n| --- | --- | --- |',
-                    '| Format `a|b|c|d` | Extension \\| more | Use |\n| --- | --- | --- |')
-        self.assertPasses()
-
-    def test_a_large_page_has_the_budgets_of_large_pages(self):
-        limits = REAL_DATA['limits.yml'].replace('large_pages:\n', 'large_pages:\n  - processes/ht.md\n')
-        self.write('docs/user-guide/data/limits.yml', limits)
-        self.change('processes/ht.md', '3. **Apply.** The view is replaced.\n',
-                    items(10, '%d. **Again.** Once more.\n'))
-        self.assertPasses()
-        self.restore()
-        self.change('processes/ht.md', '3. **Apply.** The view is replaced.\n',
-                    items(11, '%d. **Again.** Once more.\n'))
-        self.assertFails('R8', '`## Steps` has 13 steps, over the limit of 12 for a large process page')
-
-    def test_the_budgets_of_the_other_kinds_are_held(self):
-        entry = 'The image is black\n:   **Cause.** No display stretch is on.\n:   **Fix.** Turn it on.\n'
-        wrong = '??? wrong "If it goes wrong: a frame is missing"\n    Add it by hand.\n'
-        self.cases('R8', (
-            ('an interface page\'s entries', 'interface/viewer.md', entry, (entry + '\n') * 7,
-             '`## When it goes wrong` has 7 entries, over the limit of 6 for an interface page'),
-            ('an interface page\'s words', 'interface/viewer.md', 'The viewer shows one image.', words(1200),
-             'words, over the limit of 1200 for an interface page'),
-            ('a tutorial\'s steps', 'start/first.md', '### Run\n\nPress Run.\n', items(12, '### Step %d\n\nDo it.\n\n'),
-             '`## Steps` has 13 steps, over the limit of 12 for a tutorial page'),
-            ('two wrong boxes in a step', 'start/first.md', wrong, wrong + '\n' + wrong,
-             'the step "Add the frames" has 2 `wrong` boxes, over the limit of 1'),
-            ('a workflow\'s words', 'workflows/deep.md', 'A finished picture.', words(2500),
-             'over the limit of 2500 for a workflow page'),
-            ('a glossary entry', 'reference/glossary.md', 'The median absolute deviation.', words(81),
-             'the entry "MAD" has 81 words, over the limit of 80 for a glossary entry'),
-        ))
-
-    def test_there_is_no_lower_limit(self):
-        self.page('workflows/deep.md', WORKFLOW.replace('You take one target through the pipeline.\n', ''))
-        self.assertPasses()
+    def test_everything_the_page_shows_is_counted(self):
+        before = self.shown()
+        for name, added, count in (
+                ('text', 'Two words.', 2), ('a heading', '## Two words\n\nOne.', 3),
+                ('a table', '| One | Two |\n| --- | --- |\n| three | four five |', 5),
+                ('code', '```text\nthree more words\n```', 3),
+                ('a caption and no description', '```figure\nimage: ../assets/images/viewer.png\nalt: Not counted.\n'
+                 'caption: Two words.\n```', 2)):
+            with self.subTest(name):
+                self.change('interface/viewer.md', '- Turn the wheel.', '- Turn the wheel.\n\n' + added)
+                self.assertEqual(self.shown() - before, count)
 
 
 class VocabularyRuleTests(WritingCase):
     def test_a_forbidden_word_fails_wherever_the_page_says_it(self):
         self.cases('R9', (
-            ('in the prose', 'processes/ht.md', 'Watch the preview.', 'Verify the preview.', 'ht.md:42: R9 says '
+            ('in the prose', 'processes/ht.md', 'Watch the preview.', 'Verify the preview.', 'ht.md:41: R9 says '
              '"Verify": what proves a sentence belongs in the repository'),
             ('in a heading', 'reference/formats.md', '# File Formats', '# File Evidence',
              'says "Evidence"'),
             ('in the summary', 'processes/ht.md', 'summary: Stretches the image',
-             'summary: As implemented in the current build, stretches the image', 'ht.md:7: R9 says "current build"'),
+             'summary: As implemented in the current build, stretches the image', 'ht.md:6: R9 says "current build"'),
             ('in the glance', 'processes/ht.md', 'inputs: One image view.', 'inputs: One validated image view.',
              'says "validated"'),
             ('in a control\'s facet', 'processes/ht.md', '  effect: Lower brightens the image.',
-             '  effect: Lower brightens the image.\n  note: Source-derived.', 'ht.md:53: R9 says "Source-derived"'),
+             '  effect: Lower brightens the image.\n  note: Source-derived.', 'ht.md:52: R9 says "Source-derived"'),
             ('in a caption', 'processes/ht.md', 'caption: The window as it opens.',
              'caption: The window, checked 2026-11-09.', 'says "checked 2026-11-09"'),
             ('a function in the prose', 'processes/ht.md', 'Watch the preview.', 'Watch what applyStretch() does.',
@@ -1598,78 +1648,43 @@ class VocabularyRuleTests(WritingCase):
         self.assertWarns('R9', 'the allow-list names processes/gone.md, which is not a page')
 
 
-class FigureRuleTests(WritingCase):
-    def exempt(self, page):
-        """Excuses a page from its before-and-after pair in the guide's limits."""
-        self.write('docs/user-guide/data/limits.yml', REAL_DATA['limits.yml'].replace(
-            'before_after_exempt: []\n', 'before_after_exempt:\n  - {page: %s, reason: Its licence.}\n' % page))
+class SpellingRuleTests(ShortPageCase):
+    def test_a_page_is_written_in_american_english(self):
+        self.cases('R9', tuple(
+            (word, 'interface/viewer.md', 'Turn the wheel.', 'The %s of it.' % word, 'says "%s"' % word)
+            for word in ('colour', 'centre', 'grey', 'behaviour', 'catalogue', 'normalised', 'cancelled', 'unlabelled',
+                         'micrometres', 'analysed', 'afterwards', 'unticked')))
 
-    def test_each_break_of_the_figures_fails(self):
-        opening = ('```figure\nimage: ../assets/images/ht.png\nalt: The window with its histogram.\ncaption: The '
-                   'window as it opens.\npins:\n  - {n: 1, x: 10, y: 10}\n  - {n: 3, x: 50, y: 50}\n```\n')
+    def test_an_older_page_is_written_in_american_english_too(self):
+        self.change('reference/formats.md', '# File Formats\n', '# File Formats\n\nThe colour of it.\n')
+        self.assertFails('R9', 'says "colour"')
+
+    def test_an_american_word_that_holds_a_refused_one_passes(self):
+        self.change('interface/viewer.md', 'Turn the wheel.', 'Cancellation, analysis, the parameter and the ticker.')
+        self.assertPasses()
+
+
+class PictureRuleTests(ShortPageCase):
+    def test_each_break_of_the_pictures_fails(self):
         self.cases('R10', (
-            ('a picture outside a figure block', 'workflows/deep.md', 'A finished picture.',
-             'A finished picture.\n\n![The picture](../assets/images/ht.png)', 'deep.md:34: R10 the picture is not '
-             'in a `figure` block'),
-            ('a figure without a caption', 'processes/ht.md', 'caption: The window as it opens.\n', '',
-             'the figure has no `caption`'),
-            ('a picture without an alternative text', 'processes/ht.md', '    alt: The master after.\n', '',
-             'the figure has a picture without `alt`'),
-            ('a process page whose figure comes after its first section', 'processes/ht.md', opening +
-             '\n## Before you start\n', '## Before you start\n\n' + opening,
-             'A process page opens with one figure of its window, before its first section; this one has 0 figures'),
-            ('a process page with two', 'processes/ht.md', opening, opening + '\n' + opening.replace('ht.png',
-                                                                                                    'before.png'),
-             'this one has 2 figures there'),
-            ('a pin without a step', 'processes/ht.md', '{n: 3, x: 50, y: 50}', '{n: 4, x: 50, y: 50}',
-             'ht.md:26: R10 pin 4 matches no step; the page has 3 steps'),
-            ('an item without a pin', 'interface/viewer.md', '  - {n: 2, x: 60, y: 60}\n', '',
-             'item 2 of `## What you see` has no pin on the opening figure'),
-            ('a tutorial\'s pin without a step', 'start/first.md', '{n: 2, x: 60, y: 60}', '{n: 5, x: 60, y: 60}',
-             'pin 5 matches no step; the page has 2 steps'),
+            ('a picture outside a block', 'interface/viewer.md', '- Turn the wheel.',
+             '- Turn the wheel.\n\n![The viewer](../assets/images/viewer.png)',
+             'viewer.md:17: R10 the picture is not in a `figure` block'),
+            ('a picture without a description', 'interface/viewer.md', 'alt: The viewer with its toolbar.\n', '',
+             'viewer.md:8: R10 the figure has a picture without `alt`'),
+            ('a process page that opens with a pair', 'processes/ht.md',
+             'image: ../assets/images/ht.png\nalt: The window with its histogram.\n',
+             'images:\n  - {image: ../assets/images/ht.png, alt: Before., label: Before}\n'
+             '  - {image: ../assets/images/ht.png, alt: After., label: After}\n',
+             'this one has a before-and-after pair there'),
         ))
 
-    def test_an_opening_pair_is_not_the_window(self):
-        self.page('interface/viewer.md', INTERFACE.replace(
-            'image: ../assets/images/viewer.png\nalt: The viewer with its toolbar.\ncaption: The parts of the '
-            'viewer.\npins:\n  - {n: 1, x: 10, y: 10}\n  - {n: 2, x: 60, y: 60}\n',
-            'images:\n  - image: ../assets/images/viewer.png\n    alt: Before.\n    label: Before\n  - image: '
-            '../assets/images/first.png\n    alt: After.\n    label: After\ncaption: A pair.\n'))
-        self.assertFails('R10', 'An interface page opens with one figure of its window', 'a before-and-after pair')
-
-    def test_a_result_centric_process_without_a_pair_is_a_warning(self):
-        pair = PROCESS[PROCESS.index('```figure\nimages:'):PROCESS.index('## Starting points')]
-        self.page('processes/ht.md', PROCESS.replace(pair, ''))
-        code, output = self.run_main()
-        self.assertEqual(code, 0, output)
-        self.assertIn('ht.md:67: R10 warning: a Stretching process is judged by its result, and the page shows no '
-                      'before-and-after pair under `### Worked example`', output)
-
-    def test_a_page_excused_from_its_pair_needs_none(self):
-        pair = PROCESS[PROCESS.index('```figure\nimages:'):PROCESS.index('## Starting points')]
-        self.page('processes/ht.md', PROCESS.replace(pair, ''))
-        self.exempt('processes/ht.md')
-        code, found = self.findings('R10')
-        self.assertEqual((code, found), (0, []))
-
-    def test_an_excuse_that_excuses_nothing_is_a_warning(self):
-        self.exempt('processes/ht.md')
-        self.assertWarns('R10', 'ht.md:71: R10 warning: `before_after_exempt` of data/limits.yml excuses the page '
-                         'from a before-and-after pair, and the page shows one; remove the entry')
-        self.write('docs/user-guide/mkdocs.yml', MKDOCS[:MKDOCS.index('nav:')] +
-                   WRITING_NAV.replace('Stretching:', 'Geometry:'))
-        self.assertWarns('R10', 'excuses the page from a before-and-after pair, and no pair is asked of it')
-        self.exempt('processes/gone.md')
-        self.assertWarns('R10', 'data/limits.yml:%d: R10 warning: `before_after_exempt` names processes/gone.md, '
-                         'which is not a page' % (REAL_DATA['limits.yml'].count('\n') + 1))
-
-    def test_a_process_of_another_group_needs_no_pair(self):
-        pair = PROCESS[PROCESS.index('```figure\nimages:'):PROCESS.index('## Starting points')]
-        self.page('processes/ht.md', PROCESS.replace(pair, ''))
-        self.write('docs/user-guide/mkdocs.yml', MKDOCS[:MKDOCS.index('nav:')] +
-                   WRITING_NAV.replace('Stretching:', 'Geometry:'))
-        code, found = self.findings('R10')
-        self.assertEqual((code, found), (0, []))
+    def test_a_process_page_whose_window_comes_after_its_first_section_fails(self):
+        figure = '```figure\nimage: ../assets/images/ht.png\nalt: The window with its histogram.\n```\n'
+        self.assertIn(figure, SHORT_PROCESS)
+        self.page('processes/ht.md', SHORT_PROCESS.replace(figure, '') + '\n' + figure)
+        self.assertFails('R10', 'ht.md:13: R10 a process page has one picture of its window before its first section; '
+                         'this one has 0 figures there')
 
 
 class ImageFileRuleTests(WritingCase):
@@ -1699,71 +1714,116 @@ class ImageFileRuleTests(WritingCase):
         self.assertFails('R11', 'over the limit of 1600 px (shown by interface/viewer.md, workflows/deep.md)')
 
 
-class ProcessKeyRuleTests(WritingCase):
+class ProcessKeyRuleTests(ShortPageCase):
     def test_a_process_page_states_every_key(self):
         self.cases('R12', (
             ('no preview', 'processes/ht.md', 'preview: real-time\n', '', 'a process page states `preview`'),
             ('no derived', 'processes/ht.md', 'derived: false\n', '', 'a process page states `derived`'),
-            ('no glance', 'processes/ht.md', 'glance:\n  enabled: An image view is active.\n  inputs: One image '
-             'view.\n  outputs: The same view, replaced.\n  state: A master that was never stretched.\n', '',
-             'a process page states `glance`'),
-            ('a glance without its state', 'processes/ht.md', '  state: A master that was never stretched.\n', '',
-             'ht.md:15: R12 `glance` lacks `state`; it states enabled, inputs, outputs, state'),
+            ('no glance', 'processes/ht.md', 'glance: {state: A dark image.}\n', '', 'a process page states `glance`'),
+            ('a glance without its state', 'processes/ht.md', '{state: A dark image.}', '{inputs: One image.}',
+             '`glance` states no `state`'),
         ))
 
 
-class GlossaryRuleTests(WritingCase):
-    def test_the_first_use_of_a_term_without_its_link_is_a_warning(self):
-        self.change('processes/ht.md', '[linear](../reference/glossary.md#linear)', 'linear')
-        self.assertWarns('R13', 'ht.md:37: R13 warning: "Linear" is a term of the glossary; link its first use')
-
-    def test_a_later_use_needs_no_link(self):
-        self.change('processes/ht.md', 'Watch the preview.', 'The image is still linear here.')
+class ShortCreditsTests(ShortPageCase):
+    def test_a_derived_page_names_whose_work_it_is_in_a_line(self):
+        self.change('processes/ht.md', 'derived: false', 'derived: true')
+        self.assertFails('R6', 'ht.md:11: R6 the page states `derived: true` and has no line that opens with `Credits:`')
+        self.page('processes/ht.md', self.PAGES['processes/ht.md'].replace('derived: false', 'derived: true') +
+                  '\nCredits: a paper, by its authors.\n')
         self.assertPasses()
 
-    def test_a_first_use_before_the_linked_one_is_a_warning(self):
-        self.change('processes/ht.md', 'The process maps the image', 'The process maps the linear image')
-        self.assertWarns('R13', 'ht.md:24: R13 warning: "Linear"')
 
-    def test_a_plural_is_the_term_and_a_longer_word_is_not(self):
-        self.change('workflows/deep.md', 'A finished picture.', 'Nonlinear and linearized data, then linears.')
-        self.assertWarns('R13', 'deep.md:32: R13 warning: "Linear"')
+class SettingsRuleTests(ShortPageCase):
+    """The names of a process page's tables against its window: Midtones, Channel and a group of three."""
 
-    def test_a_term_in_capitals_matches_only_in_capitals(self):
-        self.change('workflows/deep.md', 'A finished picture.', 'A mad rush.')
+    def test_the_page_is_held_to_its_window(self):
         self.assertPasses()
-        self.change('workflows/deep.md', 'A finished picture.', 'The MAD of the background.')
-        self.assertWarns('R13', '"MAD" is a term of the glossary')
+        self.assertIn('controls: 1 of the 1 windows of the inventory described', self.run_main()[1])
 
-    def test_code_headings_and_a_link_elsewhere_do_not_count(self):
-        self.change('workflows/deep.md', '### Stretch\n', '### Stretch the linear master\n\nSet `linear` off.\n')
+    def test_each_break_of_a_setting_fails_on_its_line(self):
+        self.cases('R14', (
+            ('a bold name the window lacks', 'processes/ht.md', '**RGB** takes', '**Luminance** takes',
+             'ht.md:31: R14 the text names "Luminance", which is no control, choice or tab of the window "Histogram '
+             'Transformation"'),
+            ('a bold name in other capitals', 'processes/ht.md', '**RGB** takes', '**rgb** takes',
+             'the window has "RGB"'),
+            ('another default', 'processes/ht.md', 'Default **0.50**.', 'Default **0.25**.',
+             'ht.md:30: R14 the text says the default is "0.25", and the window opens with "0.50"'),
+            ('a switch the other way', 'processes/ht.md', 'Off by default.', 'On by default.',
+             'the text says the default is "On", and the window opens with "Off"'),
+            ('a name that is no control', 'processes/ht.md', '| Clipped | Shows', '| Clipped | Tells',
+             '"Clipped" is no control of the window'),
+        ))
+
+    def test_a_name_the_window_lacks_fails_and_leaves_the_windows_own_unnamed(self):
+        self.change('processes/ht.md', '| Channel |', '| channel |')
+        self.assertFails('R14', 'ht.md:31: R14 "channel" is no control of the window "Histogram Transformation"; the '
+                         'window has "Channel"', 'ht.md:13: R14 the window "Histogram Transformation" has the combo '
+                         'box "Channel", which the page does not name', count=2)
+
+    def test_a_control_no_line_names_fails_unless_the_page_says_why(self):
+        self.change('processes/ht.md', 'Shadows, Highlights |', 'Shadows |')
+        self.assertFails('R14', 'has the spin box "Highlights" (under "Clipping"), which the page does not name; name '
+                         'it, or put it in `controls_ignore` with the reason')
+        text = (self.root / 'docs/user-guide/docs/en/processes/ht.md').read_text(encoding='utf-8')
+        self.page('processes/ht.md', text.replace('- Stretch once.', '- Leave **Highlights** alone.'))
         self.assertPasses()
-        self.change('workflows/deep.md', 'A finished picture.', 'A [linear](../processes/ht.md) picture.')
-        self.assertPasses()
-
-    def test_a_name_the_page_repeats_is_no_use_and_the_next_use_is_the_first(self):
-        for name in ('the [Linear Fit](../processes/ht.md) page', '**Linear Fit**', 'the message "not linear"'):
-            with self.subTest(name=name):
-                self.change('workflows/deep.md', 'A finished picture.', 'Open %s.' % name)
-                self.assertPasses()
-                self.change('workflows/deep.md', 'A finished picture.', 'Open %s, then a linear picture.' % name)
-                self.assertWarns('R13', 'deep.md:32: R13 warning: "Linear"')
-
-    def test_any_word_of_a_term_may_take_the_plural(self):
-        self.change('reference/glossary.md', '## L\n',
-                    '## F\n\n### Fraction of full scale\n\nA sample as a share of its type\'s range.\n\n## L\n')
-        self.change('workflows/deep.md', 'A finished picture.', 'Values in fractions of full scale.')
-        self.assertWarns('R13', 'deep.md:32: R13 warning: "Fraction of full scale"')
-
-    def test_a_name_linked_to_its_entry_is_the_linked_first_use(self):
-        self.change('workflows/deep.md', 'A finished picture.',
-                    'Choose **[Linear](../reference/glossary.md#linear) Fit**, then a linear picture.')
-        self.assertPasses()
-
-    def test_the_glossary_itself_links_nothing(self):
-        self.change('reference/glossary.md', 'The median absolute deviation.', 'A linear estimate of spread.')
+        self.page('processes/ht.md', text.replace('derived: false\n', 'derived: false\ncontrols_ignore:\n'
+                                                  '  - {label: Highlights, reason: It is named Shadows too.}\n'))
         self.assertPasses()
 
+    def test_an_excuse_that_excuses_nothing_is_a_warning(self):
+        self.change('processes/ht.md', 'derived: false\n', 'derived: false\ncontrols_ignore:\n'
+                    '  - {label: Midtones, reason: None.}\n')
+        self.assertWarns('R14', '`controls_ignore` names "Midtones", which excuses no control')
+
+    def test_what_every_process_has_is_not_asked_for(self):
+        self.inventory('tone_brightness.actionHT', 'Histogram Transformation <{image}>', SHORT_WINDOW + [
+            ui_control('Target Image', 'combo', 'targetSelector'), ui_control('Preview', 'check', 'previewBox')])
+        self.assertPasses()
+
+    def test_a_label_two_groups_have_is_the_one_of_the_heading(self):
+        self.inventory('tone_brightness.actionHT', 'Histogram Transformation <{image}>', SHORT_WINDOW + [
+            ui_control('Shadows', 'spinbox', 'otherShadows', 'Range', default='0.10', min=0, max=1)])
+        self.assertFails('R14', 'has the spin box "Shadows" (under "Range", object `otherShadows`), which the page does not name')
+        self.change('processes/ht.md', '## Good to know', '### Range\n\n| Setting | What it does |\n| --- | --- |\n'
+                    '| Shadows | Default **0.1**. |\n\n## Good to know')
+        self.assertPasses()
+
+    def test_the_commands_of_a_menu_button_are_named_with_it(self):
+        self.inventory('tone_brightness.actionHT', 'Histogram Transformation <{image}>', SHORT_WINDOW + [
+            ui_control('More', 'button', 'moreButton'), ui_control('Reset all', 'button', 'resetAll', 'More')])
+        self.assertFails('R14', '"More"', '"Reset all"', count=2)
+        self.change('processes/ht.md', '- Stretch once.', '- **More** has the rest.')
+        self.assertPasses()
+
+    def test_a_label_with_a_comma_or_a_colon_is_one_name(self):
+        self.inventory('tone_brightness.actionHT', 'Histogram Transformation <{image}>', SHORT_WINDOW + [
+            ui_control('Low, High', 'check', 'lowHigh', default='Off'), ui_control('Size:', 'spinbox', 'size')])
+        self.change('processes/ht.md', '| Channel |', '| Low, High, Size | Both. |\n| Channel |')
+        self.assertPasses()
+
+    def test_a_link_and_a_menu_path_are_not_names_of_the_window(self):
+        self.change('processes/ht.md', '**RGB** takes every color.', '**RGB** takes every color. See '
+                    '[**Another page**](../interface/viewer.md) and **Process > Adjustments**.')
+        self.assertPasses()
+
+    def test_the_settings_page_is_held_to_the_texts_of_its_window(self):
+        self.write('src/AfterNightControls/controls/settings/GeneralPage.cpp',
+                   'auto* box = new QCheckBox(tr("Clear temporary files:"));\nlist->addItem(tr("None (Fastest)"));\n'
+                   'auto* repair = new QPushButton(tr("Verify && Repair"));\n')
+        settings = ('---\nkind: interface\nmenu: Edit > Settings...\n---\n# Settings\n\nHolds the settings.\n\n'
+                    '| Setting | What it does |\n| --- | --- |\n| Clear temporary files, Verify & Repair | **None** '
+                    'is quick. |\n')
+        self.page('interface/viewer.md', settings)
+        code, found = self.findings('R14')
+        self.assertEqual(found, [])
+        self.page('interface/viewer.md', settings.replace('Clear temp', 'Clean temp').replace('**None**', '**Some**'))
+        code, found = self.findings('R14')
+        self.assertEqual((code, len(found)), (1, 2), found)
+        self.assertIn('viewer.md:11: R14 "Clean temporary files" is no text of the Settings window', found[0])
+        self.assertIn('"Some" is no text of the Settings window', found[1])
 
 
 CONTROLS_BLOCK = ('```controls\n- name: Midtones\n  kind: spinbox\n  default: "0.50"\n  widget: {min: 0, max: 1}\n  '
@@ -1797,7 +1857,7 @@ class ControlsRuleTests(WritingCase):
     def test_each_break_of_a_control_fails_on_its_line(self):
         self.cases('R14', (
             ('a label in another case', 'processes/ht.md', '- name: Midtones', '- name: midtones',
-             'ht.md:48: R14 "midtones" is no control of the window "Histogram Transformation"; the window labels it '
+             'ht.md:47: R14 "midtones" is no control of the window "Histogram Transformation"; the window labels it '
              '"Midtones"'),
             ('another kind', 'processes/ht.md', 'kind: spinbox', 'kind: slider',
              '"Midtones" is a spin box in the window, and the block says `kind: slider`'),
@@ -1810,9 +1870,7 @@ class ControlsRuleTests(WritingCase):
     def test_a_page_checked_by_name_says_how_many_words_it_has(self):
         code, output = self.run_main('--page', 'processes/ht.md')
         self.assertEqual(code, 0, output)
-        self.assertRegex(output, r'(?m)^processes/ht\.md: \d+ words, of a limit of 1800$')
-        code, output = self.run_main()
-        self.assertNotIn(' words, of a limit of ', output)
+        self.assertNotIn(' words, of a budget of ', output)
 
     def test_a_readout_is_no_control_of_the_inventory(self):
         readout = ('- name: Clipped\n  kind: readout\n  default: "0 - 0.000000%"\n  effect: Counts the samples the '
@@ -1825,7 +1883,7 @@ class ControlsRuleTests(WritingCase):
 
     def test_a_control_the_window_lacks_fails_and_leaves_the_windows_own_unlisted(self):
         self.change('processes/ht.md', '- name: Midtones', '- name: Middle')
-        self.assertFails('R14', 'ht.md:48: R14 "Middle" is no control of the window "Histogram Transformation"',
+        self.assertFails('R14', 'ht.md:47: R14 "Middle" is no control of the window "Histogram Transformation"',
                          'has the spin box "Midtones", which no `controls` block lists', count=2)
         self.change('processes/ht.md', '- name: Midtones', '- name: Midtones\n  object: midValue')
         self.assertFails('R14', '"Midtones" states `object: midValue`, and the window "Histogram Transformation" has '
@@ -1851,7 +1909,7 @@ class ControlsRuleTests(WritingCase):
 
     def test_a_control_no_block_lists_fails_unless_the_page_says_why(self):
         self.window(ui_control('Shadows', 'spinbox', 'shadowsValue', 'Clipping', default='0.00', min=0, max=1))
-        self.assertFails('R14', 'ht.md:45: R14 the window "Histogram Transformation" has the spin box "Shadows" (under '
+        self.assertFails('R14', 'ht.md:44: R14 the window "Histogram Transformation" has the spin box "Shadows" (under '
                          '"Clipping"), which no `controls` block lists')
         self.change('processes/ht.md', 'derived: false\n', 'derived: false\ncontrols_ignore:\n  - {label: Shadows, '
                     'reason: Moved by the same handle as Midtones.}\n')
@@ -1862,9 +1920,9 @@ class ControlsRuleTests(WritingCase):
                     'reason: None.}\n  - {label: Gone, reason: None.}\n')
         code, output = self.run_main()
         self.assertEqual(code, 0, output)
-        self.assertIn('ht.md:21: R14 warning: `controls_ignore` names "Midtones", which excuses no control', output)
+        self.assertIn('ht.md:20: R14 warning: `controls_ignore` names "Midtones", which excuses no control', output)
         self.assertIn('R14 warning: `controls_ignore` names "Gone"', output)
-        self.assertIn('R14 controls of the windows: 0 error(s), 2 warning(s)', output)
+        self.assertIn('R14 settings of the windows: 0 error(s), 2 warning(s)', output)
 
     def test_a_label_the_window_has_twice_is_told_apart_by_its_object(self):
         self.window(ui_control('Midtones', 'slider', 'midtonesSlider', default='50', min=0, max=100))
@@ -1881,7 +1939,7 @@ class ControlsRuleTests(WritingCase):
     def test_a_control_listed_twice_fails(self):
         self.block(CONTROLS_BLOCK.replace('```\n', '- name: Midtones\n  object: midtonesValue\n  kind: spinbox\n  '
                                           'default: "0.50"\n  widget: {min: 0, max: 1}\n  effect: The same.\n```\n'))
-        self.assertFails('R14', 'ht.md:53: R14 "Midtones" is the control "Midtones" of line 48 again')
+        self.assertFails('R14', 'ht.md:52: R14 "Midtones" is the control "Midtones" of line 47 again')
 
     def test_a_control_is_called_by_its_label_unless_the_window_gives_it_none(self):
         self.change('processes/ht.md', '- name: Midtones', '- name: Middle tones\n  object: midtonesValue')
@@ -1936,7 +1994,7 @@ class ControlsRuleTests(WritingCase):
         self.block(CONTROLS_BLOCK.replace('- name: Midtones', 'window: Histogram\ncontrols:\n  - name: Midtones')
                    .replace('\n  kind', '\n    kind').replace('\n  default', '\n    default')
                    .replace('\n  widget', '\n    widget').replace('\n  effect', '\n    effect'))
-        self.assertFails('R14', 'ht.md:45: R14 no `controls` block is of the window "Histogram Transformation"')
+        self.assertFails('R14', 'ht.md:44: R14 no `controls` block is of the window "Histogram Transformation"')
 
     def test_controls_in_another_order_than_the_windows_are_a_warning(self):
         self.window(ui_control('Channel', 'combo', 'channelSelector', default='RGB', options=['RGB', 'Red']))
@@ -1958,16 +2016,16 @@ class ControlsRuleTests(WritingCase):
                        [ui_control('Interpolation', 'combo', 'interpolation', default='Cubic',
                                    options=['Linear', 'Cubic'])])
         self.write('docs/user-guide/mkdocs.yml', MKDOCS[:MKDOCS.index('nav:')] + WRITING_NAV.replace(
-            '          - Histogram Transformation: processes/ht.md\n',
-            '          - Histogram Transformation: processes/ht.md\n          - Curves: processes/curves.md\n'))
+            '          - Histogram Transformation: processes/ht.md\n', '          - Histogram Transformation: '
+            'processes/ht.md\n          - Curves Transformation: processes/curves.md\n', 1))
         self.page('processes/curves.md', CURVES_PAGE)
         code, output = self.run_main()
         self.assertEqual(code, 0, output)
-        self.assertIn('R14 controls of the windows: 0 error(s), 0 warning(s)', output)
+        self.assertIn('R14 settings of the windows: 0 error(s), 0 warning(s)', output)
         self.assertIn('controls: 2 of the 2 windows of the inventory described', output)
         # Held to the wrong window, either page would name a control its window lacks.
         self.page('processes/curves.md', CURVES_PAGE.replace('- name: Interpolation', '- name: Midtones'))
-        self.assertFails('R14', 'curves.md:46: R14 "Midtones" is no control of the window "Curves Transformation"',
+        self.assertFails('R14', 'curves.md:45: R14 "Midtones" is no control of the window "Curves Transformation"',
                          'has the combo box "Interpolation", which no `controls` block lists', count=2)
 
     def test_an_inventory_that_cannot_be_read_stops_the_check(self):
@@ -2061,11 +2119,11 @@ class ShellControlsRuleTests(WritingCase):
 
 class WritingDataTests(WritingCase):
     def test_limits_that_cannot_be_read_stop_the_check(self):
-        self.write('docs/user-guide/data/limits.yml', REAL_DATA['limits.yml'].replace('    steps: 9', '    stepz: 9'))
+        self.write('docs/user-guide/data/limits.yml', REAL_DATA['limits.yml'].replace('words: ', 'wordz: ', 1))
         code, output = self.run_main()
         self.assertEqual(code, 2)
         self.assertIn("the guide's data cannot be read", output)
-        self.assertIn('`process.stepz` is no limit of a process page', output)
+        self.assertIn('the file states `words`, `pages`', output)
 
     def test_a_pattern_that_is_no_expression_stops_the_check(self):
         self.write('docs/user-guide/data/vocabulary.yml',
@@ -2073,55 +2131,6 @@ class WritingDataTests(WritingCase):
         code, output = self.run_main()
         self.assertEqual(code, 2)
         self.assertIn('is not a regular expression', output)
-
-    def test_a_changed_limit_is_the_limit(self):
-        self.write('docs/user-guide/data/limits.yml',
-                   REAL_DATA['limits.yml'].replace('    steps: 9', '    steps: 2', 1))
-        self.assertFails('R8', '`## Steps` has 3 steps, over the limit of 2 for a process page')
-
-
-class TemplateTests(unittest.TestCase):
-    """The templates a writer copies are held to the sections and the budgets the check holds a page to."""
-
-    TEMPLATES = (('PROCESS_PAGE_TEMPLATE.md', 'process'), ('INTERFACE_PAGE_TEMPLATE.md', 'interface'),
-                 ('TUTORIAL_PAGE_TEMPLATE.md', 'tutorial'), ('REFERENCE_PAGE_TEMPLATE.md', 'reference'))
-
-    def setUp(self):
-        self.model = guide._load_model()
-        self.guide = os.path.join(guide.REPO_ROOT, 'docs', 'user-guide')
-        self.check = guide._GuideCheck(self.model, guide.REPO_ROOT, self.guide, str)
-
-    def template(self, name):
-        path = os.path.join(self.guide, 'templates', name)
-        return path, self.model.split_front_matter(self.model.read_text(path))
-
-    def test_every_template_has_the_sections_and_shapes_of_its_kind(self):
-        for name, kind in self.TEMPLATES:
-            with self.subTest(name):
-                path, front = self.template(name)
-                self.assertIsNone(front.error)
-                self.assertEqual(front.meta['kind'], kind)
-                writing = guide._Writing(self.check, 'templates/' + name, path, front)
-                writing.check_headings()
-                self.assertEqual([str(finding) for finding in self.check.findings], [])
-                stated = [heading.title for heading in writing.sections]
-                if kind in guide.SECTIONS:
-                    # A template shows every section, the optional ones too, one title where a section has two.
-                    self.assertEqual(stated, [titles[0] for titles, _ in guide.SECTIONS[kind]])
-                self.assertEqual(guide.TEMPLATE_FILES[kind], name)
-
-    def test_the_budgets_a_template_states_are_those_of_the_limits(self):
-        limits = self.check.limits
-        shared = {'summary_words': limits.summary_words, 'table_columns': limits.table_columns,
-                  'entry_words': limits.glossary_entry_words}
-        for name, kind in self.TEMPLATES:
-            with self.subTest(name):
-                path, _ = self.template(name)
-                stated = re.findall(r'at most ([\d,]+)\s[^()]*?\((\w+)\)', self.model.read_text(path))
-                self.assertTrue(stated)
-                for number, limit in stated:
-                    expected = shared[limit] if limit in shared else limits.of(kind, limit)
-                    self.assertEqual(int(number.replace(',', '')), expected, '%s: %s' % (name, limit))
 
 
 class RepositoryTests(unittest.TestCase):

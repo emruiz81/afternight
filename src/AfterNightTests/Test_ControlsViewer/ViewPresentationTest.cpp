@@ -214,13 +214,13 @@ TEST(ViewPresentationTest, AComponentOfAnotherEncodingIsShownFromTheSourcesSrgbC
     const std::optional<ViewPresentationOutcome> value = present(session, *asset, lightness);
     ASSERT_TRUE(value.has_value());
     EXPECT_EQ(value->image->format(), PresentedFormat::Grey8);
-    EXPECT_EQ(byteAt(*value->image, 0u, 0u), 128) << "HSV value of a 0.5 grey is 0.5";
+    EXPECT_EQ(byteAt(*value->image, 0u, 0u), 128) << "HSV value of a 0.5 gray is 0.5";
 
     ViewPresentationSettings saturation = linearBytes();
     saturation.channel.scope = an::ChannelScope::HslSaturation;
     const std::optional<ViewPresentationOutcome> chroma = present(session, *asset, saturation);
     ASSERT_TRUE(chroma.has_value());
-    EXPECT_EQ(byteAt(*chroma->image, 0u, 0u), 0) << "a grey has no saturation";
+    EXPECT_EQ(byteAt(*chroma->image, 0u, 0u), 0) << "a gray has no saturation";
 }
 
 TEST(ViewPresentationTest, TheChrominanceViewShowsAStarAsRedBStarAsGreenAndNoBlue)
@@ -240,7 +240,7 @@ TEST(ViewPresentationTest, TheChrominanceViewShowsAStarAsRedBStarAsGreenAndNoBlu
     ASSERT_TRUE(shown.has_value());
     EXPECT_TRUE(shown->channel.chrominance);
     EXPECT_EQ(shown->image->format(), PresentedFormat::Rgb8);
-    EXPECT_GT(byteAt(*shown->image, 0u, 0u, 0u), 128) << "a red colour has a* above the neutral half";
+    EXPECT_GT(byteAt(*shown->image, 0u, 0u, 0u), 128) << "a red color has a* above the neutral half";
     EXPECT_EQ(byteAt(*shown->image, 0u, 0u, 2u), 0) << "blue carries nothing";
 }
 
@@ -301,7 +301,7 @@ TEST(ViewPresentationTest, AnImageWithAlphaIsStretchedOnItsColourAndCarriesItsAl
     const std::optional<ViewPresentationOutcome> shown = present(session, *asset, settings);
     ASSERT_TRUE(shown.has_value());
     EXPECT_EQ(shown->image->format(), PresentedFormat::Rgba8);
-    EXPECT_EQ(shown->analysis.colorChannels, 3u) << "alpha is not a colour channel the stretch measures";
+    EXPECT_EQ(shown->analysis.colorChannels, 3u) << "alpha is not a color channel the stretch measures";
     EXPECT_EQ(byteAt(*shown->image, 2u, 3u, 3u), 255) << "the source's own alpha is carried";
     EXPECT_EQ(byteAt(*shown->image, 12u, 3u, 3u), 0);
     EXPECT_EQ(shown->image->width(), 16u) << "four interleaved bytes per pixel, wrapped as such";

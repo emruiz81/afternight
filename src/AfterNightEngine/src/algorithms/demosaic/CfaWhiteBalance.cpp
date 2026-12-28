@@ -283,13 +283,13 @@ Result<CfaGreyWorld> measureCfaGreyWorld(const ExecutionContext& execution, Samp
     if (!cfa.isMosaiced())
     {
         return demosaic_detail::demosaicFailure(ErrorCode::IncompatibleArguments, kGreyWorldOperation,
-                                                "only a mosaic has filters to measure a grey world under");
+                                                "only a mosaic has filters to measure a gray world under");
     }
     if (request.blockSize == 0u || std::isnan(request.clippedAbove.red) || std::isnan(request.clippedAbove.green) ||
         std::isnan(request.clippedAbove.blue))
     {
         return demosaic_detail::demosaicFailure(ErrorCode::InvalidArgument, kGreyWorldOperation,
-                                                "a grey-world block holds at least one pixel and every clip level is a "
+                                                "a gray-world block holds at least one pixel and every clip level is a "
                                                 "number");
     }
     const Status readable = checkReadableImage(execution, sampleType, samples, layout);
@@ -457,7 +457,7 @@ Result<CfaWhiteBalance> resolveCfaWhiteBalance(const RawCameraMetadata& camera, 
         if (request.measured == nullptr)
         {
             return demosaic_detail::demosaicFailure(ErrorCode::InvalidArgument, kResolveOperation,
-                                                    "an automatic white balance needs a grey-world measurement");
+                                                    "an automatic white balance needs a gray-world measurement");
         }
         const CfaGreyWorld& measured = *request.measured;
         // A filter's gain is the reciprocal of its mean. One the measurement saw nothing of keeps the

@@ -15,11 +15,11 @@ made or painted a star [mask](glossary.md#mask); that is now an option of the pr
 
 | Retired | Use instead | Where to start |
 | --- | --- | --- |
-| Multiscale Alpha Sharpen | [Multiscale Linear Transform](../processes/multiscale/multiscale-linear.md) | A positive **Bias** on the two or three finest layers, with **Deringing** ticked |
+| Multiscale Alpha Sharpen | [Multiscale Linear Transform](../processes/multiscale/multiscale-linear.md) | A positive **Bias** on the two or three finest layers, with **Deringing** checked |
 | Local Histogram Equalization | [CLAHE](../processes/sharpening/clahe.md) | Its defaults |
 | GRAYCstoration Filter | [NL-Bayes](../processes/noise-reduction/nl-bayes.md), or [Total Variation Denoise](../processes/noise-reduction/total-variation-denoise.md) for a flat smoothing that keeps edges | Their defaults |
-| Patch PCA Denoise Filter | [NL-Bayes](../processes/noise-reduction/nl-bayes.md) | **Automatic Sigma Estimation** ticked |
-| Wavelet Denoise Filter | [Multiscale Linear Transform](../processes/multiscale/multiscale-linear.md) | **Noise Reduction** ticked on the finest layers |
+| Patch PCA Denoise Filter | [NL-Bayes](../processes/noise-reduction/nl-bayes.md) | **Automatic Sigma Estimation** checked |
+| Wavelet Denoise Filter | [Multiscale Linear Transform](../processes/multiscale/multiscale-linear.md) | **Noise Reduction** checked on the finest layers |
 | Star Profiler v1 | [Star Profiler](../processes/star-operations/star-profiler.md) | Its defaults, then the **FWHM** range of its **Stars Filter** where v1's **Min Size** and **Max Size** kept stars by width |
 | Tighten Edges | [Starmask Recombination](../processes/star-operations/starmask-recombination.md) | **Tighten Edges** on the stars image as you put it back |
 | Profiled Starmask Recombination | [Starmask Recombination](../processes/star-operations/starmask-recombination.md) | **Mask** at **Star Profile**, the profile's settings at their defaults |
@@ -32,7 +32,7 @@ writes each frame as a FITS file of its own.
 
 ## What changes for a saved setting
 
-A retired process leaves no setting behind: a favourite or a recent process that names it is dropped from those lists
+A retired process leaves no setting behind: a favorite or a recent process that names it is dropped from those lists
 without a message. An image a retired process changed keeps that step in its [history](glossary.md#history), under the
 retired name.
 

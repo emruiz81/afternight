@@ -1,10 +1,10 @@
 ---
 kind: process
-stage: any
 menu: Process > Geometry > Resize
 summary: >-
   Resamples an image, or every frame of a sequence, to a new width and height in pixels, through an interpolation you
   choose, for a delivery size or a lighter image to work on.
+search: [scale, make smaller, change size, enlarge]
 data_in: either
 data_out: either
 destructive: true
@@ -44,7 +44,7 @@ image: ../../assets/images/processes/geometry/resize.webp
 alt: >-
   The Resize task's column, headed Resize. It holds Target Image at RGB, the master, then a grid with the columns
   Original Px, Target Px and % Adjust and the rows Width and Height: 7246 and 5429 under Original Px, 3623 and 2714
-  under Target Px, 50.00 and 50.00 under % Adjust. Under it Keep aspect ratio is ticked and Interpolation reads
+  under Target Px, 50.00 and 50.00 under % Adjust. Under it Keep aspect ratio is checked and Interpolation reads
   Auto, its text cut short, then Current Size at 450.19 MB with New Size at 112.53 MB under it. Reset, Close and OK
   stand in its footer.
 caption: >-
@@ -71,7 +71,7 @@ caption: >-
    **Process > Geometry > Resize**, or find it in the [command palette](../../interface/command-palette.md) with
    ++ctrl+k++. The task opens as a page: the canvas at the left shows the image itself, the column at the right holds
    the controls. **Original Px** shows its size, and **OK** stays disabled while **Target Px** is the same.
-2. **Keep the proportions.** Leave **Keep aspect ratio** ticked, so one percentage sets both sides. Untick it only to
+2. **Keep the proportions.** Leave **Keep aspect ratio** checked, so one percentage sets both sides. Uncheck it only to
    change one axis on purpose.
 3. **Set the size.** Type the new **Width** or **Height** under **Target Px**, or a percentage under **% Adjust**. The
    other side follows, and **New Size** gives the memory the result will hold.
@@ -101,7 +101,7 @@ controls:
     default: The image's width
     widget: {min: 1, max: 2147483647, step: 1}
     effect: Sets the result's width in pixels, under **Target Px**. The **% Adjust** box of the row shows it as a percentage of the image's width.
-    range: With **Keep aspect ratio** ticked, the height takes the same percentage, cut to a whole pixel.
+    range: With **Keep aspect ratio** checked, the height takes the same percentage, cut to a whole pixel.
     tradeoff: More pixels take more memory and time, and an enlargement adds no information.
     scope: OK, on every channel and every frame of a sequence.
     persistence: Until the task closes. **Reset** and another target return it to the image's width.
@@ -111,7 +111,7 @@ controls:
     default: "100.00"
     widget: {min: 1, max: 1000, step: 1, decimals: 2}
     effect: Sets the result's width as a percentage of the image's, under **% Adjust**. Below 100 it shrinks the image, above 100 it enlarges it.
-    range: The width it gives is the image's width times the percentage, cut to a whole pixel. With **Keep aspect ratio** ticked, it sets the height and its percentage too.
+    range: The width it gives is the image's width times the percentage, cut to a whole pixel. With **Keep aspect ratio** checked, it sets the height and its percentage too.
     tradeoff: Above 100 the image takes more memory and time without new detail.
     persistence: Until the task closes. **Reset** and another target return it to 100.00.
   - name: Height
@@ -120,7 +120,7 @@ controls:
     default: The image's height
     widget: {min: 1, max: 2147483647, step: 1}
     effect: Sets the result's height in pixels, under **Target Px**. The **% Adjust** box of the row shows it as a percentage of the image's height.
-    range: With **Keep aspect ratio** ticked, the width takes the same percentage, cut to a whole pixel.
+    range: With **Keep aspect ratio** checked, the width takes the same percentage, cut to a whole pixel.
     tradeoff: A height and a width of different percentages stretch every star and object along one axis.
     scope: OK, on every channel and every frame of a sequence.
     persistence: Until the task closes. **Reset** and another target return it to the image's height.
@@ -130,16 +130,16 @@ controls:
     default: "100.00"
     widget: {min: 1, max: 1000, step: 1, decimals: 2}
     effect: Sets the result's height as a percentage of the image's, under **% Adjust**.
-    range: The height it gives is the image's height times the percentage, cut to a whole pixel. With **Keep aspect ratio** ticked, it sets the width and its percentage too.
+    range: The height it gives is the image's height times the percentage, cut to a whole pixel. With **Keep aspect ratio** checked, it sets the width and its percentage too.
     tradeoff: Unequal percentages change the shape of every object.
     persistence: Until the task closes. **Reset** and another target return it to 100.00.
   - name: Keep aspect ratio
     kind: check
     default: "On"
     effect: Ties both sides to one percentage, so a change of either one sets the other.
-    range: Ticked again, it keeps the percentage of the side that is larger in pixels and sets the other side to it.
+    range: Checked again, it keeps the percentage of the side that is larger in pixels and sets the other side to it.
     tradeoff: Whole pixels can leave the two sides scaled by very slightly different amounts. The result's pixels keep their shape all the same, and a plate solution follows the exact scales.
-    persistence: Until the task closes. **Reset** ticks it.
+    persistence: Until the task closes. **Reset** checks it.
   - name: Interpolation
     kind: combo
     default: "Auto (Lanczos4 to enlarge, Pixel Area Relation to reduce)"
@@ -188,7 +188,7 @@ controls:
   - name: Reset
     kind: button
     default: ""
-    effect: Returns both sides to the image's size, both percentages to 100.00, **Keep aspect ratio** to ticked and **Interpolation** to Auto.
+    effect: Returns both sides to the image's size, both percentages to 100.00, **Keep aspect ratio** to checked and **Interpolation** to Auto.
     range: It leaves **Target Image** as it is.
     enabled: Disabled while a run works.
 ```
@@ -222,7 +222,7 @@ controls:
    [fractions of full scale](../../reference/glossary.md#fraction-of-full-scale) is held to 0 to 1. One of
    [sensor codes](../../reference/glossary.md#sensor-code) or of a
    [physical quantity](../../reference/glossary.md#physical-quantity) keeps what was computed.
-5. The header follows the rule of every geometry change, which [Crop](crop.md#how-it-works) describes with the
+5. The header follows the rule of every geometry change, which [Crop](crop.md) describes with the
    [header cards](../../reference/glossary.md#header-card) it keeps. The plate solution is scaled, the pixel size is
    restated, and the [processing state](../../reference/glossary.md#processing-state) cards go with the other cards.
    The image replaces the target with one history step, or a sequence is written whole into a new
@@ -278,12 +278,12 @@ values over more pixels: measure noise and [flux](../../reference/glossary.md#fl
   message titled "Image History", and nothing changes.
 - When another run holds a sequence, Resize shows "Another process is executing for this sequence, please cancel
   that job first before running this process" under its own title, and starts nothing.
-- A sequence keeps its container, with the frames stored as [Crop](crop.md#boundaries) describes.
+- A sequence keeps its container, with the frames stored as [Crop](crop.md) describes.
 
 ### Worked example
 
 The linear Carina [master](../../reference/glossary.md#master) is 7246 by 5429 pixels, shown in the view's
-[Autostretch](../../reference/glossary.md#autostretch) display. With **Keep aspect ratio** ticked, type 50 in the
+[Autostretch](../../reference/glossary.md#autostretch) display. With **Keep aspect ratio** checked, type 50 in the
 **% Adjust** box of **Width**. **Target Px** reads 3623 and 2714: half of 5429 is cut to a whole pixel, and **New
 Size** reads 112.53 MB. Auto chooses **Pixel Area Relation**, since no side grows. By equation (1), \(s_x = 2\) and
 \(s_y = 5429 / 2714 = 2.00037\), so each new pixel averages a block of two columns and slightly more than two rows.
@@ -296,7 +296,7 @@ The background keeps its level, near 0.028. After **OK** the history reads
 | --- | --- | --- |
 | A smaller image | **Keep aspect ratio**, the final size, and Auto, which reduces with **Pixel Area Relation** | Compare **Bilinear** and **Lanczos4** at 100 % where stars merge or edges alias. |
 | A larger image | Only the size the destination needs, and Auto, which enlarges with **Lanczos4** | Look for rings around stars, then compare **Bicubic** and **Bilinear**. |
-| One axis wrong by a known factor | **Keep aspect ratio** unticked, each side set from the measured scales | Check the shape of stars, and plate-solve again if the field had a distortion. |
+| One axis wrong by a known factor | **Keep aspect ratio** unchecked, each side set from the measured scales | Check the shape of stars, and plate-solve again if the field had a distortion. |
 
 ## When it goes wrong
 

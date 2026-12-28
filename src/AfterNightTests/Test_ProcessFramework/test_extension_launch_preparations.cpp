@@ -302,10 +302,10 @@ TEST_F(ExtensionLaunchPreparationsTest, ALaunchAfterItsCancelStartsOnceTheCancel
     EXPECT_EQ(m_gate->startedCount(), 1);
 
     ASSERT_TRUE(pumpUntil([this]() { return m_gate->startedCount() == 2; }))
-        << "the launch asked for while the preparation was cancelled was never started";
-    EXPECT_TRUE(m_completed.empty()) << "the cancelled preparation completed a launch";
+        << "the launch asked for while the preparation was canceled was never started";
+    EXPECT_TRUE(m_completed.empty()) << "the canceled preparation completed a launch";
     QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
-    EXPECT_TRUE(first.isNull()) << "the cancelled preparation's window outlived it";
+    EXPECT_TRUE(first.isNull()) << "the canceled preparation's window outlived it";
     EXPECT_EQ(shownPreparationWindows(), 1);
 
     m_gate->release();

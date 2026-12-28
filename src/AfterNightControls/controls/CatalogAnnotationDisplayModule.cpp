@@ -116,7 +116,7 @@ struct CatalogAnnotationDisplayModule::Impl
             }
             catch (const std::exception& error)
             {
-                LOG_ERROR("Catalogue overlay: the labels could not be laid out: {}", error.what());
+                LOG_ERROR("Catalog overlay: the labels could not be laid out: {}", error.what());
             }
             QCoreApplication* application = QCoreApplication::instance();
             if (application == nullptr)

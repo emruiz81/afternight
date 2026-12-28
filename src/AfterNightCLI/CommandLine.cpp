@@ -324,7 +324,7 @@ std::string usageText()
          << "its median, and its median moved to " << an::kDisplayTargetBackground << ".\n"
          << "\n"
          << "The input may be FITS, XISF, TIFF, PNG, JPEG or a camera RAW file; a floating input is read as a\n"
-         << "fraction of full scale, and a RAW frame from a colour filter array is stretched as the mosaic it\n"
+         << "fraction of full scale, and a RAW frame from a color filter array is stretched as the mosaic it\n"
          << "recorded, which only FITS, XISF and TIFF can hold. The output's extension chooses its container:\n"
          << ".fits, .fit or .fts, .xisf, .tif or .tiff, .png, or .jpg or .jpeg. A file already at the output\n"
          << "path is replaced, and an output is either written whole or not at all.\n"

@@ -872,7 +872,7 @@ except Exception as error:
     ASSERT_EQ(py::len(shape), 3u);
     EXPECT_EQ(shape[0].cast<int>(), 36);
     EXPECT_EQ(shape[1].cast<int>(), 48);
-    EXPECT_EQ(shape[2].cast<int>(), 3) << "the frame is aligned in colour";
+    EXPECT_EQ(shape[2].cast<int>(), 3) << "the frame is aligned in color";
     // Every site of a colour holds one level, so that colour's estimate is its level wherever the sites lie.
     const py::list centre = locals["centre"].cast<py::list>();
     ASSERT_EQ(py::len(centre), 3u);

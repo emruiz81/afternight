@@ -85,11 +85,11 @@ struct RowItem
 {
     if (!frame.valid())
     {
-        return failure(ErrorCode::InvalidArgument, "a colour calibration needs a checked frame", operation);
+        return failure(ErrorCode::InvalidArgument, "a color calibration needs a checked frame", operation);
     }
     if (!photometry_detail::isRgbFrame(frame))
     {
-        return failure(ErrorCode::Unsupported, "a colour calibration needs a three-channel RGB frame", operation);
+        return failure(ErrorCode::Unsupported, "a color calibration needs a three-channel RGB frame", operation);
     }
     return Status::success();
 }
@@ -435,7 +435,7 @@ Result<ColorCalibrationApplyResult> applyColorCalibration(const ExecutionContext
 {
     if (!execution.valid())
     {
-        return failure(ErrorCode::NotInitialized, "a colour calibration needs an execution context", kApplyOperation);
+        return failure(ErrorCode::NotInitialized, "a color calibration needs an execution context", kApplyOperation);
     }
     if (const Status stopped = execution.checkCancellation(); stopped.failed())
     {
@@ -448,15 +448,14 @@ Result<ColorCalibrationApplyResult> applyColorCalibration(const ExecutionContext
     if (frame.validity().descriptor.rule() == ValidityRule::DomainRange)
     {
         return failure(ErrorCode::Unsupported,
-                       "colour calibration needs an explicit mask instead of a value-range validity rule",
+                       "color calibration needs an explicit mask instead of a value-range validity rule",
                        kApplyOperation);
     }
     const SampleType sampleType = frame.descriptor().sampleType();
     if (sampleType != SampleType::Float32 && sampleType != SampleType::Float64)
     {
         return failure(ErrorCode::Unsupported,
-                       "a colour calibration writes a floating frame; an integer frame converts first",
-                       kApplyOperation);
+                       "a color calibration writes a floating frame; an integer frame converts first", kApplyOperation);
     }
     if (const Status valid = validateApplyRequest(request); valid.failed())
     {

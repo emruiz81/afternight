@@ -520,7 +520,7 @@ TEST(ImageAssetTest, AStoppedWaitForALeaseIsCancelled)
     stop.request_stop();
     ASSERT_TRUE(answers(writer));
     EXPECT_EQ(writer.get().code(), an::ErrorCode::Cancelled);
-    EXPECT_TRUE(asset->tryRead().hasValue()) << "a cancelled writer still held readers back";
+    EXPECT_TRUE(asset->tryRead().hasValue()) << "a canceled writer still held readers back";
 }
 
 // A snapshot is a reader, so one asked for while a writer waits waits behind it and copies what the writer wrote -

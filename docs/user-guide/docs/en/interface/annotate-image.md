@@ -3,6 +3,7 @@ kind: interface
 summary: >-
   Makes a picture of a plate-solved image with its deep-sky objects, bright stars and coordinates named on it, ready
   to share or print, and exports it or opens it as an image.
+search: [label objects, names of objects, constellations, galaxies]
 menu: Image > Information > Annotate Image...
 ---
 # Annotate Image
@@ -20,9 +21,9 @@ image: ../assets/images/interface/annotate-image.webp
 alt: >-
   The Annotate Image window, titled Annotate Image <RGB>, under the heading ANALYSIS · RGB, Annotate Image and a line
   of description. On the left, a column of choices: under ANNOTATIONS, four level-of-detail buttons, Essential,
-  Standard, Detailed and Complete, with Complete highlighted, six ticked check boxes for the layers and a Label text box
+  Standard, Detailed and Complete, with Complete highlighted, six checked check boxes for the layers and a Label text box
   reading Designation and name; then the STYLE section with a Palette box showing Aurora, and its TEXT and LINES
-  settings. On the right, under four zoom buttons, a preview of the Carina Nebula with faint blue grid lines labelled
+  settings. On the right, under four zoom buttons, a preview of the Carina Nebula with faint blue grid lines labeled
   at its edges, a dashed red outline round the nebula, NGC 3372 and Carina Nebula named in red beside its core, HIP
   numbers beside stars, η Car on the bright star of the core, a compass at the top right, a scale bar reading 20′ at
   the bottom right and a panel titled Carina Nebula at the bottom left. Under the preview, a line reads 18 objects and
@@ -44,11 +45,11 @@ pins:
    knows to a dense chart.
 2. **The layers.** What the picture draws: the coordinate grid, the deep-sky objects, the stars, the compass, the scale
    bar and the info panel.
-3. **The sections.** **Style**, **Info Panel and Placement**, **Catalogues and Limits** and **Output** hold the rest of
+3. **The sections.** **Style**, **Info Panel and Placement**, **Catalogs and Limits** and **Output** hold the rest of
    the choices. Click a section's header to open or close it, and scroll the column to reach them all.
 4. **The preview.** The picture as it will be drawn, over the image itself. It zooms and pans as an image view does,
    and a small "Updating…" badge shows in its corner while a new layout is on its way.
-5. **The summary.** How many objects the picture marks, how many of them are labelled when some are not, and the
+5. **The summary.** How many objects the picture marks, how many of them are labeled when some are not, and the
    picture's size in pixels.
 6. **The buttons.** **Reset**, at the left, returns the choices to their defaults. At the right, **Close** keeps your
    choices for the next time, and **Open as Image** and **Export…** make the picture.
@@ -73,7 +74,7 @@ pins:
 
 ### Choose how much is named
 
-A level of detail writes its values into **Catalogues and Limits**. Change any of them and no level is highlighted: the
+A level of detail writes its values into **Catalogs and Limits**. Change any of them and no level is highlighted: the
 values are then your own.
 
 | Level | Deep-sky objects | Faintest magnitude | Smallest object | Stars |
@@ -91,7 +92,7 @@ on a leader line, or is left out, and the summary counts it.
 The [master](../reference/glossary.md#master) is a linear RGB image of the Carina Nebula, 7246 by 5429 pixels, solved at
 1.10″ a pixel and shown in its view's Autostretch display. Open Annotate Image and choose **Reset**. At **Standard**
 the preview marks one object, NGC 3372, the Carina Nebula. It is larger than much of the frame, so it is a dashed region
-labelled inside itself, which **Fill objects with their colour** never tints. No star of the field is as bright as
+labeled inside itself, which **Fill objects with their color** never tints. No star of the field is as bright as
 magnitude 4.5, so no star is named.
 
 Open **Info Panel and Placement**, type a credit and choose **Complete**. Every star of the catalog in the frame is now
@@ -112,10 +113,10 @@ controls:
     kind: radio
     default: Standard
     options: [Essential, Standard, Detailed, Complete]
-    effect: Writes a level's catalogs, kinds, magnitude limits, smallest object and stars into **Catalogues and Limits**, as the table above gives them.
+    effect: Writes a level's catalogs, kinds, magnitude limits, smallest object and stars into **Catalogs and Limits**, as the table above gives them.
     enabled: >-
       The chosen level's button is highlighted. While the values below are your own, none is, and the line
-      "Custom: the catalogues and limits below are your own." shows under the buttons.
+      "Custom: the catalogs and limits below are your own." shows under the buttons.
     tradeoff: More detail adds labels, and a crowded field leaves more of them out.
     persistence: Every choice of the window but **Title** is kept under `annotation/settings` half a second after you make it and when the window closes, and the next window opens with them.
     note: Each button's tooltip says what the level names.
@@ -127,9 +128,9 @@ controls:
   - name: Deep-sky objects
     kind: check
     default: "On"
-    effect: Marks and labels the galaxies, nebulae and clusters of the bundled catalog that **Catalogues and Limits** keeps.
+    effect: Marks and labels the galaxies, nebulae and clusters of the bundled catalog that **Catalogs and Limits** keeps.
     range: The catalogs come with AfterNight and are read without a network, once for the solution, for the field's radius and two degrees more, so a large object centered outside the frame is found. An entry is kept when its catalog and kind are chosen, it passes the magnitude and size limits, and some of it lies in the frame. Entries of one object in several catalogs, as `M 42` and `NGC 1976`, or `NGC 3372` and `C 92`, are one mark under the designation used most - Messier, then NGC, then IC, then Caldwell.
-    tradeoff: An object larger than much of the frame is labelled inside itself and outlined dashed, as a region rather than an object.
+    tradeoff: An object larger than much of the frame is labeled inside itself and outlined dashed, as a region rather than an object.
     scope: The NGC, IC, Messier and Caldwell objects alone. Sharpless, Barnard, Collinder and Trumpler objects are not in the catalog.
   - name: Stars
     object: annotateStars
@@ -146,7 +147,7 @@ controls:
   - name: Scale bar
     kind: check
     default: "On"
-    effect: Draws a bar of the round angle nearest a sixth of the picture's width, from an arcsecond to twenty degrees, labelled as `20′`.
+    effect: Draws a bar of the round angle nearest a sixth of the picture's width, from an arcsecond to twenty degrees, labeled as `20′`.
     range: Measured where it is drawn, as the compass is.
   - name: Info panel
     kind: check
@@ -173,7 +174,7 @@ controls:
     effect: Sets every color of the picture. **Aurora** gives each kind of object its own color, **Moonlight** draws in white, and **Glacier**, **Amethyst**, **Amber**, **Verdant** and **Rose** keep to blues, violets, golds, greens and pinks, a shade for each kind. **Atlas** takes a printed star atlas's colors - red galaxies, green nebulae, yellow clusters. **Ember** is red for eyes adapted to the dark, and **Ink** draws dark lines on a light halo for a bright image or print.
     range: Each palette's swatch shows its colors for galaxies, nebulae, planetary nebulae and open and globular clusters, over its panel color.
     enabled: It shows **Custom** once you set a color.
-    persistence: "**Custom** is your own colors: chosen, it brings them back and opens **Colours**. The first time, it starts from the palette shown. Choosing another palette keeps your colors for the next time you choose **Custom**."
+    persistence: "**Custom** is your own colors: chosen, it brings them back and opens **Colors**. The first time, it starts from the palette shown. Choosing another palette keeps your colors for the next time you choose **Custom**."
   - name: Font
     kind: combo
     default: The system's sans-serif face
@@ -190,10 +191,10 @@ controls:
     kind: check
     default: "Off"
     effect: Slants the labels of objects and stars. The grid's labels and the panel stay upright.
-  - name: Colour
+  - name: Color
     kind: combo
-    default: Each object's colour
-    options: [Each object's colour, The text colour]
+    default: Each object's color
+    options: [Each object's color, The text color]
     effect: Draws each label in its object's color, or every label in the palette's text color.
   - name: Backing
     kind: combo
@@ -226,7 +227,7 @@ controls:
     kind: combo
     default: Rings
     options: [Rings, Reticles]
-    effect: Marks a star by a ring around it, or by four short ticks pointing at it that leave the star itself clear.
+    effect: Marks a star by a ring around it, or by four short lines pointing at it that leave the star itself clear.
   - name: Line width
     kind: slider
     default: "100"
@@ -239,7 +240,7 @@ controls:
     widget: {min: 10, max: 100, step: 1}
     effect: Sets how opaque the outlines, the star marks and the leader lines are, in percent.
     scope: The grid has its own opacity, and the compass and the scale bar stay opaque.
-  - name: Fill objects with their colour
+  - name: Fill objects with their color
     kind: check
     default: "Off"
     effect: Tints the area of every outlined galaxy, nebula and cluster in its color.
@@ -251,7 +252,7 @@ controls:
     default: "15"
     widget: {min: 0, max: 100, step: 1}
     effect: Sets how opaque that tint is, in percent.
-    enabled: While **Fill objects with their colour** is ticked.
+    enabled: While **Fill objects with their color** is checked.
   - name: Grid opacity
     kind: slider
     default: "45"
@@ -272,7 +273,7 @@ controls:
     kind: check
     default: "On"
     effect: Keeps the outline or ring of an object whose label was left out.
-  - name: Colours
+  - name: Colors
     kind: button
     default: ""
     effect: "Fourteen buttons, each showing its color: **Grid**, **Galaxies**, **Nebulae**, **Planetary nebulae**, **Open clusters**, **Globular clusters**, **Other objects**, **Stars**, **Text**, **Halo**, **Compass and scale**, **Panel**, **Panel text** and **Accent**. Each opens a color window, with opacity."
@@ -307,7 +308,7 @@ controls:
   - name: Optics
     kind: check
     default: "On"
-    effect: States `TELESCOP`, with `FOCALLEN` in millimetres and the focal ratio of `FOCRATIO`, or of `FOCALLEN` over `APTDIA`.
+    effect: States `TELESCOP`, with `FOCALLEN` in millimeters and the focal ratio of `FOCRATIO`, or of `FOCALLEN` over `APTDIA`.
   - name: Camera
     kind: check
     default: "On"
@@ -342,10 +343,10 @@ controls:
     effect: Chooses the scale bar's corner.
 ```
 
-### Catalogues and Limits
+### Catalogs and Limits
 
 ```controls
-window: Catalogues and Limits
+window: Catalogs and Limits
 controls:
   - name: Messier, Caldwell, NGC, IC
     kind: check
@@ -355,7 +356,7 @@ controls:
     kind: check
     default: "Off"
     effect: Keeps an NGC or IC object only when it has a common name.
-    note: "**Essential** ticks it."
+    note: "**Essential** checks it."
   - name: Galaxies, Nebulae, Planetary nebulae, Open clusters, Globular clusters
     kind: check
     default: "On"
@@ -364,13 +365,13 @@ controls:
     kind: check
     default: "Off"
     effect: Marks the catalog's stars, asterisms, knots and entries of no known kind.
-    note: "**Complete** ticks it."
+    note: "**Complete** checks it."
   - name: Faintest magnitude
     kind: spinbox
     default: "12.0"
     widget: {min: -2, max: 20, step: 0.5, decimals: 1}
     effect: Leaves out objects fainter than this magnitude.
-    enabled: Disabled while **Any** is ticked, when it shows 16.0.
+    enabled: Disabled while **Any** is checked, when it shows 16.0.
   - name: Any
     kind: check
     default: "Off"
@@ -402,7 +403,7 @@ controls:
     kind: check
     default: "Off"
     effect: Rings the stars **Star labels** gives no name, without a label.
-    note: "**Detailed** ticks it."
+    note: "**Detailed** checks it."
   - name: Grid spacing
     kind: combo
     default: Normal
@@ -456,13 +457,13 @@ controls:
   - name: Summary
     kind: readout
     default: ""
-    effect: Reads as `18 objects  ·  picture 7246 × 5429 px`, with `3 labelled` when some labels found no room, and `5 more stars marked` for the stars ringed without a name.
+    effect: Reads as `18 objects  ·  picture 7246 × 5429 px`, with `3 labeled` when some labels found no room, and `5 more stars marked` for the stars ringed without a name.
   - name: Message strip
     kind: readout
     default: ""
     effect: Says "Saved" and the file, or "Opened" and the view, after a picture, and "Stopped." after a **Cancel**.
     range: >-
-      It also reads "The image states no astrometric solution. Plate solve it first.", "The catalogues could not be
+      It also reads "The image states no astrometric solution. Plate solve it first.", "The catalogs could not be
       read:" and the reason, "The annotations could not be laid out.", "Choose a PNG, JPEG or TIFF file.", "A JPEG file
       cannot keep transparency: choose a PNG or TIFF file.", "The picture is larger than an image may be.", "The
       picture cannot be written there:" and the reason, "The image is being changed; try again once it is shown.",
@@ -505,7 +506,7 @@ controls:
 
 ## When it goes wrong
 
-**Annotate...** is missing from the readout's Astrometry card, or the menu command is greyed
+**Annotate...** is missing from the readout's Astrometry card, or the menu command is grayed
 :   **Cause.** The view shows a [sequence](../reference/glossary.md#sequence), or its image has no solution AfterNight
     reads.
 :   **Fix.** Plate solve the image with [Plate Solving](../processes/registration-alignment/plate-solving.md), or open
@@ -523,13 +524,13 @@ controls:
 :   **Cause.** A step was refused, for memory, the file or the format, as the reason says.
 :   **Fix.** Choose a smaller **Size** or another folder, and try again.
 
-Some objects are marked but not labelled
+Some objects are marked but not labeled
 :   **Cause.** Their labels found no room beside them or on a leader line.
-:   **Fix.** Lower **Label size**, tick **Leader lines for crowded labels**, or choose less detail.
+:   **Fix.** Lower **Label size**, check **Leader lines for crowded labels**, or choose less detail.
 
 Stars are ringed but not named
 :   **Cause.** **Mark the stars left unnamed** marks the stars **Star labels** does not name.
-:   **Fix.** Choose **Every star, by number when unnamed**, or untick the marking.
+:   **Fix.** Choose **Every star, by number when unnamed**, or uncheck the marking.
 
 ## Related
 

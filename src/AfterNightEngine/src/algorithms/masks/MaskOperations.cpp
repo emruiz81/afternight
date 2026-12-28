@@ -1066,7 +1066,7 @@ Result<ValidityDescriptor> resolveImageValidity(const ExecutionContext& executio
         return Status::failure(
             ErrorCode::LimitExceeded,
             StatusDetail{.message = "a validity transition carries one operation's arguments, and this build "
-                                    "materialises a combined mask over at most eight of them",
+                                    "materializes a combined mask over at most eight of them",
                          .operation = kResolveOperation,
                          .domain = ErrorDomain::Algorithms,
                          .context = {StatusContextField::ofText(ContextKey::Parameter, "inputs"),

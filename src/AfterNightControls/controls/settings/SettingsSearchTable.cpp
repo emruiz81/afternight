@@ -92,22 +92,22 @@ std::vector<SettingsSearchPage> settingsSearchPages(const SettingsSearchScope& s
                "Animate",   "Zoom",         "Mouse",         "Wheel",        "Sensitivity",   "Ctrl",
                "Control",   "File Browser", "Native",        "System",       "Layout",        "Lock",
                "Window",    "Size",         "Preset",        "Night",        "Red",           "Density",
-               "Compact",   "Comfortable",  "Tint Strength", "Colour"}),
+               "Compact",   "Comfortable",  "Tint Strength", "Color"}),
         rows(kInterface, {
-                             {"Colour preset", "Colours and Size"},
-                             {"Theme", "Colours and Size"},
-                             {"Contrast", "Colours and Size"},
-                             {"Accent", "Colours and Size"},
-                             {"Surface tint", "Colours and Size"},
-                             {"Tint strength", "Colours and Size"},
-                             {"Density", "Colours and Size"},
-                             {"Red light for dark adaptation", "Colours and Size"},
-                             {"Night", "Colours and Size"},
-                             {"Start in Night", "Colours and Size"},
-                             {"Enable UI animations", "Colours and Size"},
-                             {"Animations", "Colours and Size"},
-                             {"Always show the menu bar", "Colours and Size"},
-                             {"Menu bar", "Colours and Size"},
+                             {"Color preset", "Colors and Size"},
+                             {"Theme", "Colors and Size"},
+                             {"Contrast", "Colors and Size"},
+                             {"Accent", "Colors and Size"},
+                             {"Surface tint", "Colors and Size"},
+                             {"Tint strength", "Colors and Size"},
+                             {"Density", "Colors and Size"},
+                             {"Red light for dark adaptation", "Colors and Size"},
+                             {"Night", "Colors and Size"},
+                             {"Start in Night", "Colors and Size"},
+                             {"Enable UI animations", "Colors and Size"},
+                             {"Animations", "Colors and Size"},
+                             {"Always show the menu bar", "Colors and Size"},
+                             {"Menu bar", "Colors and Size"},
                              {"Mouse Wheel Zoom Sensitivity", "Image Viewing"},
                              {"Hold Ctrl key to zoom with mouse wheel", "Image Viewing"},
                              {"Use system file browser", "File Browser"},
@@ -125,7 +125,7 @@ std::vector<SettingsSearchPage> settingsSearchPages(const SettingsSearchScope& s
     {
         interfacePage.keywords << text(kInterface, "Shell") << text(kInterface, "Restart");
     }
-    const QString colours = text(kInterface, "Colours and Size");
+    const QString colours = text(kInterface, "Colors and Size");
     const QString alwaysShown = text(kInterface, "Always show the menu bar");
     const QString menuBarRow = text(kInterface, "Menu bar");
     const QString shellSection = text(kInterface, "Shell");

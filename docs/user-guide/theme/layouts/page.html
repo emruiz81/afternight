@@ -1,0 +1,17 @@
+{#- A page: the menu, then the head, the lead, an older process page's "At a glance", and the body. -#}
+{% extends "base.html" %}
+{% block layout %}
+<div class="wrap layout">
+  {% include "partials/menu.html" %}
+  <main id="content" class="content" tabindex="-1">
+    <article class="prose">
+      {% include "partials/page-head.html" %}
+      <div class="lead{% if gp.short %} short{% endif %}">{{ gp.lead }}</div>
+      {%- if gp.glance %}
+      {% include "partials/glance.html" %}
+      {%- endif %}
+      {{ gp.body }}
+    </article>
+  </main>
+</div>
+{% endblock %}

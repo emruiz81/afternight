@@ -299,7 +299,7 @@ TEST_P(StepCodecFidelity, EverySampleFormatReadsBackBitForBitInGreyAndInColour)
     {
         for (const Channels channels : {Channels::Grey, Channels::Rgb})
         {
-            SCOPED_TRACE(std::string(an::sampleTypeName(type)) + (channels == Channels::Grey ? " grey" : " colour"));
+            SCOPED_TRACE(std::string(an::sampleTypeName(type)) + (channels == Channels::Grey ? " gray" : " color"));
             StepImageRequest request;
             request.type = type;
             request.channels = channels;
@@ -388,7 +388,7 @@ TEST_P(StepCodecFidelity, MetadataThatStatesNothingReadsBackStatingNothing)
 TEST_P(StepCodecFidelity, TheValidityMaskReadsBackBitForBit)
 {
     {
-        SCOPED_TRACE("one mask for a colour image's channels, under the explicit rule");
+        SCOPED_TRACE("one mask for a color image's channels, under the explicit rule");
         StepImageRequest request;
         request.type = an::SampleType::Float32;
         request.channels = Channels::Rgb;

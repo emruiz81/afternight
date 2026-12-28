@@ -182,7 +182,7 @@ ExtensionRepositoryBrowseEntry repositoryEntry(const std::string& id, const std:
     ExtensionRepositoryBrowseEntry entry;
     entry.id = id;
     entry.name = name;
-    entry.summary = "Statistical stretch, star tools and colour helpers for linear and stretched images.";
+    entry.summary = "Statistical stretch, star tools and color helpers for linear and stretched images.";
     entry.description = "A longer description of what " + name +
                         " does to an image, written as a package author writes it, across more than one line.";
     entry.author = "AfterNight Tests";

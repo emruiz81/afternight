@@ -1,10 +1,10 @@
 ---
 kind: process
-stage: calibrate
 menu: Process > Color Spaces > Split CFA
 summary: >-
   Takes a Bayer mosaic apart into its four positional planes as new grayscale images or sequences, or extracts its red
   sites as Ha, its mean green, or a derived Ha and OIII pair for a dual-band filter.
+search: [split bayer channels]
 data_in: cfa
 data_out: linear
 destructive: false
@@ -43,7 +43,7 @@ for a sequence, and closes the [task](../../reference/glossary.md#task). Each re
 image: ../../assets/images/processes/calibration/split-cfa.webp
 alt: >-
   The Split CFA task's column under its header, Color Spaces over Split CFA. From the top it holds Target Image naming
-  the raw light, Method at Split CFA Channels and Ha/OIII Resampling greyed at No Resampling. The rest of the column is
+  the raw light, Method at Split CFA Channels and Ha/OIII Resampling grayed at No Resampling. The rest of the column is
   empty down to the footer, where Close and OK stand.
 caption: >-
   Split CFA on a raw NGC 253 light with Method at Split CFA Channels, which opens the light's four positional planes.
@@ -198,10 +198,10 @@ position, where
 \[ \bar\mu = \tfrac{1}{3}\,(\mu_1 + \mu_2 + \mu_B) \tag{3} \]
 
 A position whose mean is zero, to double precision, is left as it is. Each red site of OIII is then the mean of its
-eight equalized neighbours, the four beside it weighted by \(\sqrt{2}\) and the four on its corners by 1. Both
+eight equalized neighbors, the four beside it weighted by \(\sqrt{2}\) and the four on its corners by 1. Both
 products return to the mosaic's pixel type, an integer to the nearest code. **Upsample Ha** and **Downsample OIII**
 resample by two with the separable kernel \(L(d) = \operatorname{sinc}(d)\,\operatorname{sinc}(d/4)\) for \(|d| < 4\),
-where \(\operatorname{sinc}(t) = \sin(\pi t)/(\pi t)\): eight taps normalized by their sum, with pixel centres at
+where \(\operatorname{sinc}(t) = \sin(\pi t)/(\pi t)\): eight taps normalized by their sum, with pixel centers at
 half-pixel positions, reading the nearest edge sample beyond the picture.
 
 ### Boundaries
@@ -213,7 +213,7 @@ half-pixel positions, reading the nearest edge sample beyond the picture.
   holds no finite sample.
 - In a floating mosaic, a sample that is not a number is copied as it is by **Extract Ha**, and makes its cell's
   **Extract Green** value one too. **Extract Ha/OIII** leaves it out of its means and fills and writes 0 in its place,
-  and a red site without a finite neighbour becomes 0.
+  and a red site without a finite neighbor becomes 0.
 - The Lanczos result is not clamped. Beside a sharp edge a floating product can fall outside 0 to 1, and an integer
   one stops at the ends of its type.
 - A refusal or a failure is reported in a message box titled "Error running Split CFA", which starts "An error
@@ -252,7 +252,7 @@ lie two of the sensor's apart, 2.29″ on the sky in place of 1.15″, and the p
     debayers its frames.
 :   **Fix.** Open the raw file or the sequence again, and answer **No** when AfterNight asks whether to debayer it.
 
-"the image states no colour filter array"
+"the image states no color filter array"
 :   **Cause.** The target states no Bayer pattern, or the task opened on an image that is no mosaic.
 :   **Fix.** Open the mosaic from a file that states its pattern, make its view active, and open the task again. Do
     not guess a pattern you do not know.
@@ -265,7 +265,7 @@ lie two of the sensor's apart, 2.29″ on the sky in place of 1.15″, and the p
 :   **Cause.** The mosaic states some samples invalid, which no result can carry.
 :   **Fix.** Use the mosaic as it was opened, which states every sample valid.
 
-**Ha/OIII Resampling** is greyed
+**Ha/OIII Resampling** is grayed
 :   **Cause.** **Method** is not **Extract Ha/OIII**.
 :   **Fix.** Choose **Extract Ha/OIII** when the light was taken through a dual-band filter.
 

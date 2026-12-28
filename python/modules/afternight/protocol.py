@@ -333,7 +333,7 @@ _CONTRIBUTED_PROCESS_FIELDS = ("id_suffix", "display_name", "group", "category",
 def contribute_processes(entries):
     """State the processes the extension adds to its manifest's while it runs - scripts a person enabled, models a
     person downloaded - and that the application lists as the extension's own: in its family's menu, the palette, the
-    recent processes and the favourites.
+    recent processes and the favorites.
 
     ``entries`` is the whole list each time; an empty one withdraws every entry. Each entry is a mapping of strings:
     ``id_suffix`` (a safe identifier, stated once and not one of the manifest's processes') and ``display_name`` are

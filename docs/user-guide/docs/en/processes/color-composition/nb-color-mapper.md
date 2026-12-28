@@ -1,10 +1,10 @@
 ---
 kind: process
-stage: stretch
 menu: Process > Color Spaces > NB Color Mapper
 summary: >-
   Gives each narrowband master, or a color image, a stretch and a hue of its own and screen-blends them into one new
   color image, with an optional background neutralization and output stretch.
+search: [narrowband, sho, hoo, map narrowband to color]
 data_in: linear
 data_out: nonlinear
 destructive: false
@@ -47,7 +47,7 @@ image: ../../assets/images/processes/color-composition/nb-color-mapper.webp
 alt: >-
   The NB Color Mapper task's column. At its top the compact readout of the preview: a small histogram with a red and a
   blue peak, the clipped fractions, and Min, Max, Mean, Median and StdDev with their change from the image, the median
-  up 0.2040 to 0.2419. Below it the column's header, Preview area unticked and the Processed button. The body is
+  up 0.2040 to 0.2419. Below it the column's header, Preview area unchecked and the Processed button. The body is
   scrolled to the foot of the Histogram Controls section - the foot of its histogram, its toolbar, Midtones at 0.020
   and Blackpoint at 0.036 - and the Layers section: a table of two rows, #1 the Ha master and #2 the OIII master, the
   second selected, with Add and Remove under it. The Layer Settings section begins below, and Reset, Close and Apply
@@ -82,9 +82,9 @@ caption: >-
 4. **Add the next layer.** Choose **Add**: a new row copies the selected one and is selected. Choose the next master
    in **Image**, then give it its own stretch and color.
 5. **Modify a layer, if you want.** Choose **Mode**, then the modifying row in **With layer**, and set **Factor**.
-6. **Neutralize the background.** Tick **Enable** under **Background Neutralization** when the background shows a
+6. **Neutralize the background.** Check **Enable** under **Background Neutralization** when the background shows a
    cast.
-7. **Choose the output.** Tick **Apply STF to combined output** for a stretched result, and **Create colorized layer
+7. **Choose the output.** Check **Apply STF to combined output** for a stretched result, and **Create colorized layer
    images** for one more image per layer.
 8. **Apply.** Choose **Apply** in the column's footer, or press ++ctrl+enter++. The result opens beside the active
    image, named after the first layer's image with ` - NB Color Mapper`, and the task stays open.
@@ -382,7 +382,7 @@ which sends \(P\) to \(T\). A median of 0 or 1 skips it.
 Make the Ha master of the Eagle Nebula active, a 3008 × 3004
 [linear image](../../reference/glossary.md#linear-image) in 32-bit floating point, and open the task: it is row #1.
 Set **Saturation** to 1, **Blackpoint** to 0.035 and **Midtones** to 0.020, and leave **Hue** at 0. Choose **Add**,
-choose the OIII master in **Image**, and set **Hue** to 180 and **Blackpoint** to 0.036. Tick
+choose the OIII master in **Image**, and set **Hue** to 180 and **Blackpoint** to 0.036. Check
 **Enable** and **Apply STF to combined output**. Equation (1) lifts the Ha median, 0.03783, to 0.126 in red, and the
 OIII median, 0.03863, to 0.118 in green and blue. The background step measures 0.122 in red and 0.118 in green and
 blue, and sets all three to 0.122, a neutral gray. The output stretch finds \(P = 0.128\), and equation (6) gives a
@@ -450,13 +450,13 @@ Hue, Saturation and Mode are disabled
 The preview is far brighter than the result
 :   **Cause.** **Preview STF** is on while the preview shows **Autostretch**, or **Apply STF to combined output** is
     off, or a [preview area](../../reference/glossary.md#preview-area) measured its own median.
-:   **Fix.** Show the preview in **Linear**, tick **Apply STF to combined output** if you want the result stretched,
-    and untick **Preview area** for a last look.
+:   **Fix.** Show the preview in **Linear**, check **Apply STF to combined output** if you want the result stretched,
+    and uncheck **Preview area** for a last look.
 
 A modifier has no visible effect, or an excluded row still changes the result
 :   **Cause.** **With layer** reads None, **Factor** is 0 with **Add** or **Boost**, **Median offset** left nothing
     above the median, or the excluded row is another row's modifier.
-:   **Fix.** Choose a row in **With layer**, raise **Factor**, untick **Median offset**, or set the dependent row's
+:   **Fix.** Choose a row in **With layer**, raise **Factor**, uncheck **Median offset**, or set the dependent row's
     **Mode** to **None**.
 
 The background keeps a cast, or its colors shift strongly
@@ -485,6 +485,6 @@ The result is grayscale
   output stretch, with their formulas and constants, is derived from
   [NBColorMapper 2.2](https://cosmicphotons.com/scripts/), a PixInsight script by Mike Cranfield of Cosmic Photons,
   Copyright (C) 2023, 2024 Mike Cranfield, under the GNU General Public License version 3, and is distributed under
-  that licence. The single pass over the image, the bounded memory and the handling of invalid samples are
+  that license. The single pass over the image, the bounded memory and the handling of invalid samples are
   AfterNight's. No PixInsight, PJSR or Pleiades code, interface or asset is included. **About > About AfterNight**
   credits it.

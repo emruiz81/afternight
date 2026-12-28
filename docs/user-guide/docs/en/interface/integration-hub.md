@@ -3,6 +3,7 @@ kind: interface
 summary: >-
   The Integration place: the ways to stack your frames, the single steps of calibration, registration and stacking,
   and the list of integration jobs with their last runs, the one running first.
+search: [stacking, integration]
 ---
 # Integration Hub
 
@@ -15,7 +16,7 @@ image: ../assets/images/interface/integration-hub.webp
 alt: >-
   The main window showing the Integration place, its stack of layers selected in the rail. Under the heading
   Integration and the line Calibrate, register and stack, three large cards under Three ways to stack: Guided
-  integration with the tag Planned, a greyed Start and the words Not in this version; Image Integration with a blue
+  integration with the tag Planned, a grayed Start and the words Not in this version; Image Integration with a blue
   New integration button; Image Integration Lite with a New quick integration button. Under Single steps, four smaller
   cards: Image Calibration, Image Registration, Image Stacking and Image List Analyzer, each with a line and an arrow.
   Under Integration jobs, with the count 0, a search field and Show set to All projects, the column headings Job,
@@ -38,7 +39,7 @@ pins:
 
 1. **The heading.** "Integration", and "Calibrate, register and stack."
 2. **Guided integration.** A way to stack that asks a few questions and sets up the rest. It is shown as planned: its
-   **Start** is greyed, and the card says "Not in this version".
+   **Start** is grayed, and the card says "Not in this version".
 3. **Image Integration.** The full workflow, every setting in reach. **New integration** opens it.
 4. **Image Integration Lite.** Lights and optional masters on one page. **New quick integration** opens it.
 5. **Single steps.** Image Calibration, Image Registration, Image Stacking and Image List Analyzer, each a card that
@@ -56,7 +57,7 @@ Choose **New integration** to stack with
 [Image Integration](../processes/stacking-integration/image-integration.md): bias, darks, flats and lights, each stage
 set as you need it. Choose **New quick integration** for
 [Image Integration Lite](../processes/stacking-integration/image-integration-lite.md): the lights and the masters you
-have, on one page, with one button. Each opens as a [task](../reference/glossary.md#task), a page of the centre with its item in the rail. The
+have, on one page, with one button. Each opens as a [task](../reference/glossary.md#task), a page of the center with its item in the rail. The
 **Process > Preprocess** menu opens the same processes.
 
 ### Run one stage
@@ -90,7 +91,7 @@ rail's item of the task shows the same progress while another place is shown.
 Each run leaves a record of how it ended in its output folder, under `.afternight\image_integration`. The list reads
 its row from there: when the run ended, how long it took, the masters it left and its status. The status is
 **Completed**, **Completed with warnings**, **Partly completed** when a master it planned was not made, **Failed** or
-**Cancelled**, with the stage it stopped at when it knows it, such as "Failed at Stacking". A job no run has left a
+**Canceled**, with the stage it stopped at when it knows it, such as "Failed at Stacking". A job no run has left a
 record for reads **Not run**. The [Integration Report](../processes/stacking-integration/integration-report.md) says
 what the run did in full.
 
@@ -160,7 +161,7 @@ controls:
     default: ""
     effect: >-
       A tag on each row: **Not run**, **Running** with the stage and its percentage, **Completed**, **Completed with
-      warnings**, **Partly completed**, **Failed** or **Cancelled**, the last two with the stage they stopped at when
+      warnings**, **Partly completed**, **Failed** or **Canceled**, the last two with the stage they stopped at when
       the record names it.
     note: >-
       **Frames** counts the frames of every kind the session holds. **Masters**, **Last run** and **Took** read a dash
@@ -170,7 +171,7 @@ controls:
     kind: button
     default: ""
     effect: Opens Image Integration on the job's session. On a running job it reads **Show**, and brings its task forward.
-    enabled: Greyed for a session that could not be read, which the list shows by its name alone.
+    enabled: Grayed for a session that could not be read, which the list shows by its name alone.
   - name: No integration job yet
     kind: readout
     default: "No integration job yet: a session of Image Integration is one."
@@ -196,7 +197,7 @@ A job is missing from the list
 :   **Cause.** The search or **Show** leaves no job.
 :   **Fix.** Clear the search, or choose **All projects** in **Show**.
 
-A job's **Open** is greyed and its row shows only a name
+A job's **Open** is grayed and its row shows only a name
 :   **Cause.** Its session could not be read.
 :   **Fix.** Choose **New integration**, and read what Image Integration says about its stored sessions.
 
@@ -204,7 +205,7 @@ A job that ran reads **Not run**, with dashes
 :   **Cause.** Its output folder was moved or emptied, so its run's record is not where the session says.
 :   **Fix.** Put the output folder back where the job writes, or run the job again.
 
-**Start** of the guided integration is greyed
+**Start** of the guided integration is grayed
 :   **Cause.** The guided integration is planned and not in this version.
 :   **Fix.** Use **New quick integration** for a short way, or **New integration** for every setting.
 

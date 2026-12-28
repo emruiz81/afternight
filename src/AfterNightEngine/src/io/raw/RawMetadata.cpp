@@ -114,7 +114,7 @@ Result<ImageMetadata> rawMetadata(const LibRaw& decoder, bool requested, bool de
         auto entry = ProvenanceEntry::create(
             "decode camera RAW",
             rawFullColor(decoder)
-                ? "LibRaw full-colour processing; linear sRGB; explicit planar RGB; orientation retained"
+                ? "LibRaw full-color processing; linear sRGB; explicit planar RGB; orientation retained"
                 : "LibRaw black subtraction; camera codes; no white balance, normalization, demosaic or orientation");
         if (!entry.hasValue())
             return entry.status();

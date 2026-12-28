@@ -1147,7 +1147,7 @@ Result<CatalogQueryResult> querySpectrumCatalogRegion(const ExecutionContext& ex
     }
     if (!isSkyCoordinate(query.center))
     {
-        return catalogFailure(ErrorCode::InvalidArgument, "the cone's centre is a direction on the sky",
+        return catalogFailure(ErrorCode::InvalidArgument, "the cone's center is a direction on the sky",
                               kQueryOperation);
     }
     if (!std::isfinite(query.radiusDegrees) || query.radiusDegrees <= 0.0)
@@ -1218,7 +1218,7 @@ Result<SpectrumChunkSelection> selectSpectrumChunksForRegion(const ExecutionCont
     }
     if (!isSkyCoordinate(center))
     {
-        return catalogFailure(ErrorCode::InvalidArgument, "the cone's centre is a direction on the sky",
+        return catalogFailure(ErrorCode::InvalidArgument, "the cone's center is a direction on the sky",
                               kRegionChunksOperation);
     }
     if (!std::isfinite(radiusDegrees) || radiusDegrees <= 0.0)

@@ -1,17 +1,18 @@
 ---
 kind: interface
 summary: >-
-  How AfterNight looks: a colour preset, the theme and its contrast, the accent, the surface tint and its strength,
+  How AfterNight looks: a color preset, the theme and its contrast, the accent, the surface tint and its strength,
   the density, Night for dark-adapted eyes, the animations and the menu bar.
+search: [dark theme, light theme, font size, accent color, night mode]
 menu:
   - View > Night
   - View > Density
 ---
 # Appearance
 
-The appearance is how the main window and every dialog look: their colours, how large their bars and controls are, and
+The appearance is how the main window and every dialog look: their colors, how large their bars and controls are, and
 Night, which turns everything red to keep your eyes adapted to the dark. It changes no image and nothing you save. Its
-choices are the **Colours and Size** group at the top of the Interface page of [Settings](settings-dialog.md): choose
+choices are the **Colors and Size** group at the top of the Interface page of [Settings](settings-dialog.md): choose
 **Settings** at the foot of the [rail](../reference/glossary.md#rail), **Edit > Settings...** or ++ctrl+comma++, then **Interface**. The
 [command palette](command-palette.md) finds each row by its name, such as `Interface > Density`.
 
@@ -21,15 +22,15 @@ was in force when the page opened.
 ```figure
 image: ../assets/images/interface/appearance.webp
 alt: >-
-  The Settings dialog on its Interface page, Interface selected in the list at the left, under the title Colours and
-  Size. Colour preset shows six tiles, each a small window in its colours: Slate Blue, framed as chosen, Observatory,
+  The Settings dialog on its Interface page, Interface selected in the list at the left, under the title Colors and
+  Size. Color preset shows six tiles, each a small window in its colors: Slate Blue, framed as chosen, Observatory,
   Deep Sea, Graphite, Nebula and Aurora. Theme shows three tiles, Follow System half dark and half light, Light, and
-  Dark, framed as chosen. Then rows of segments and swatches: Contrast with Soft, Balanced ticked, High and OLED; Accent
-  with five coloured discs, the blue one ticked; Surface tint with six squares, the first ticked; Tint strength with
-  Off, Subtle, Balanced ticked and Strong; Density with Compact ticked and Comfortable; and, cut by the page's foot,
+  Dark, framed as chosen. Then rows of segments and swatches: Contrast with Soft, Balanced checked, High and OLED; Accent
+  with five colored discs, the blue one checked; Surface tint with six squares, the first checked; Tint strength with
+  Off, Subtle, Balanced checked and Strong; Density with Compact checked and Comfortable; and, cut by the page's foot,
   Night with a switch, off, reading Red light for dark adaptation.
 caption: >-
-  The Colours and Size group of the Interface page, at the defaults of a new profile.
+  The Colors and Size group of the Interface page, at the defaults of a new profile.
 pins:
   - {n: 1, x: 27.0, y: 21.3}
   - {n: 2, x: 27.0, y: 49.1}
@@ -43,12 +44,12 @@ pins:
 
 ## What you see
 
-1. **Colour preset.** Six named sets of an accent, a surface tint and a tint strength, each tile a small window in
-   its colours.
+1. **Color preset.** Six named sets of an accent, a surface tint and a tint strength, each tile a small window in
+   its colors.
 2. **Theme.** Dark, Light, or the choice of your system.
 3. **Contrast.** How far the dark theme's text and surfaces stand apart.
-4. **Accent.** The colour of buttons, selections and the other parts you act on.
-5. **Surface tint.** A faint colour in the surfaces of the window, its cards and its lines.
+4. **Accent.** The color of buttons, selections and the other parts you act on.
+5. **Surface tint.** A faint color in the surfaces of the window, its cards and its lines.
 6. **Tint strength.** How much of the surface tint goes into them.
 7. **Density.** **Compact** or **Comfortable**: how large the text, the bars and the controls are.
 8. **Night.** Red light for dark adaptation, and under it **Start in Night**. The page goes on with the animations and
@@ -73,13 +74,13 @@ contrast as they are:
 Change one of the three by hand and the preset becomes **Custom**, a seventh tile that shows while the choices match no
 preset.
 
-### Choose the theme and its colours
+### Choose the theme and its colors
 
 **Follow System** takes the light or dark choice of your system and follows it. **Contrast** sets the dark theme:
 **Soft** lowers contrast and saturation, **High** raises both, and **OLED** puts pure black behind everything. The
-**Accent** discs and the **Surface tint** squares show each colour as the theme in force draws it. **Tint strength**
+**Accent** discs and the **Surface tint** squares show each color as the theme in force draws it. **Tint strength**
 mixes the tint into the surfaces at 5 % for **Subtle**, 8 % for **Balanced** and 12 % for **Strong**, and into the lines
-at 8, 12 and 18 %. The **Neutral** tint adds no colour at any strength.
+at 8, 12 and 18 %. The **Neutral** tint adds no color at any strength.
 
 ### Change the density
 
@@ -113,9 +114,9 @@ restarts. With the Observatory window alone, the row is hidden.
 ## Controls
 
 ```controls
-window: Colours and Size
+window: Colors and Size
 controls:
-  - name: "Colour preset:"
+  - name: "Color preset:"
     kind: radio
     default: Slate Blue
     options: [Slate Blue, Observatory, Deep Sea, Graphite, Nebula, Aurora, Custom]
@@ -126,7 +127,7 @@ controls:
     kind: radio
     default: Dark
     options: [Follow System, Light, Dark]
-    effect: The colours of the windows. **Follow System** takes your system's light or dark choice.
+    effect: The colors of the windows. **Follow System** takes your system's light or dark choice.
     persistence: Stored as `interface/theme`.
   - name: "Contrast:"
     kind: radio
@@ -134,20 +135,20 @@ controls:
     options: [Soft, Balanced, High, OLED]
     effect: The contrast of the dark theme, as its tooltip says.
     enabled: >-
-      **OLED** is greyed while **Theme:** is **Light**, and choosing **Light** while **OLED** is chosen returns to
+      **OLED** is grayed while **Theme:** is **Light**, and choosing **Light** while **OLED** is chosen returns to
       **Balanced**.
     persistence: Stored as `interface/themeContrastProfile`.
   - name: "Accent:"
     kind: radio
     default: Blue
     options: [Blue, Teal, Amber, Amethyst, Rose]
-    effect: The colour of buttons, selections and the parts you act on.
+    effect: The color of buttons, selections and the parts you act on.
     persistence: Stored as `interface/themeAccentFamily`.
   - name: "Surface tint:"
     kind: radio
     default: Neutral
     options: [Neutral, Ocean, Mint, Amethyst, Rose, Amber]
-    effect: A faint colour in the window's surfaces and lines.
+    effect: A faint color in the window's surfaces and lines.
     persistence: Stored as `interface/themeSurfaceTintFamily`.
   - name: "Tint strength:"
     kind: radio
@@ -199,7 +200,7 @@ controls:
 :   **Cause.** **Theme:** is **Light**, and OLED is for the dark theme.
 :   **Fix.** Choose **Dark** or **Follow System** first.
 
-The colours went back when Settings closed
+The colors went back when Settings closed
 :   **Cause.** The dialog was closed with **Cancel**, which puts back what was in force.
 :   **Fix.** Choose again, then **Apply** or **OK**.
 
@@ -211,7 +212,7 @@ The preset reads **Custom**
 :   **Cause.** An accent, a tint or a strength was changed by hand, and the three match no preset.
 :   **Fix.** Choose the preset's tile again.
 
-The surface tint shows no colour
+The surface tint shows no color
 :   **Cause.** **Tint strength:** is **Off**, the tint is **Neutral**, or Night is on.
 :   **Fix.** Choose another tint and a strength, and leave Night.
 

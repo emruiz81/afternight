@@ -665,7 +665,7 @@ TEST(SourceGuards, NoLiteralHueEscapesNight)
         unexpected.append(finding);
     }
     EXPECT_GT(read, 1000) << "the guard read too few sources to have read the tree";
-    EXPECT_TRUE(unexpected.isEmpty()) << "a colour that escapes Night's mapping; draw it through "
+    EXPECT_TRUE(unexpected.isEmpty()) << "a color that escapes Night's mapping; draw it through "
                                          "an::ui::colorAsShown(), or read the tokens in force:\n"
                                       << described(unexpected).toStdString();
 }
@@ -1048,8 +1048,8 @@ TEST(SourceGuards, NoLookLiteralsInShellsAndComponents)
 
     EXPECT_GT(sources.size(), 600) << "the guard read too few sources to have read its trees";
     EXPECT_TRUE(findings.isEmpty())
-        << "a colour or a font size written as a literal in the interface; read it from an::ui::tokens() - "
-           "its colours, its metrics and its type scale - where the part paints or sizes itself:\n"
+        << "a color or a font size written as a literal in the interface; read it from an::ui::tokens() - "
+           "its colors, its metrics and its type scale - where the part paints or sizes itself:\n"
         << described(findings).toStdString();
     EXPECT_TRUE(keptAndClean.isEmpty())
         << "named as keeping 1.1's look and holding no literal - take it off the list: "

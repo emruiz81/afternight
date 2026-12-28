@@ -1,10 +1,10 @@
 ---
 kind: process
-stage: stretch
 menu: Process > Color Spaces > Narrowband Palette Composer
 summary: >-
   Maps Ha, OIII and SII masters, or one-shot-color images, into twelve fixed color palettes, shows them side by side,
   and opens the one you choose as a new color image.
+search: [hubble palette, sho, hoo, narrowband, ha oiii sii]
 data_in: linear
 data_out: nonlinear
 destructive: false
@@ -45,7 +45,7 @@ alt: >-
   The Narrowband Palette Composer task's column. At its top the compact readout of the preview, its histogram empty
   and a dash in place of every value. Below it the column's header and its groups: Sources with the Ha, OIII and SII
   boxes naming the three Eagle Nebula masters, such as stacked_3008x3004_Ha_M_16, and OSC1 and OSC2 at
-  <--NO IMAGE-->, Preparation with Input autostretch and Match sizes to reference ticked, Preview with Mode at
+  <--NO IMAGE-->, Preparation with Input autostretch and Match sizes to reference checked, Preview with Mode at
   Palette Grid, and Adjust Selected Palette with the Ha and OIII sliders at 100%. Reset, Close and Apply stand in its
   footer.
 caption: >-
@@ -268,7 +268,7 @@ controls:
     kind: readout
     default: ""
     effect: Turns over the grid while a grid is built. Its tooltip reads "The synchronized palette grid is updating."
-    range: It gives no percentage, and a build cannot be cancelled. Closing the task stops it.
+    range: It gives no percentage, and a build cannot be canceled. Closing the task stops it.
     note: The task stays responsive. A change made during a build is built next, with the latest values, when this one lands, and only the latest grid is shown.
 ```
 
@@ -413,7 +413,7 @@ Apply stays dimmed
 
 "Palette grid update failed. Check the status details below." with "Narrowband Palette Composer channel dimensions do not match and resize-to-reference is disabled."
 :   **Cause.** The lines differ in size and **Match sizes to reference** is off.
-:   **Fix.** Register and crop the masters to one size, or tick **Match sizes to reference** if resizing is enough.
+:   **Fix.** Register and crop the masters to one size, or check **Match sizes to reference** if resizing is enough.
 
 The image you want is not in the lists
 :   **Cause.** It is a sequence, or it is not open.
@@ -456,10 +456,10 @@ The background turns a color after you change an intensity
 - The palettes, their names, order and equations, the stand-in for a missing Ha or SII, the clamp, the normalization
   and the one-shot-color estimates are derived from the narrowband palette process of
   [Seti Astro Suite Pro](https://github.com/setiastro/setiastrosuitepro), by Franklin Marek, under GPL-3.0, and this
-  process is distributed under that licence. No Python, PyQt or Seti Astro Suite Pro asset is included.
+  process is distributed under that license. No Python, PyQt or Seti Astro Suite Pro asset is included.
 - The stretch of **Input autostretch** - each channel's median and median absolute deviation, a deviation of zero
   taken as 0.001, and the shadows and midtones they give - is derived from the automatic stretch of
   [Siril](https://gitlab.com/free-astro/siril/-/blob/72503e4be1b1cc355272fc61da2f1cb603d0c47d/src/filters/mtf.c), by
   Francois Meyer and team free-astro, Copyright (C) 2005-2011 Francois Meyer and Copyright (C) 2012-2024 team
-  free-astro, under the GNU General Public License, version 3 or later, and is distributed under that licence.
-- The licence page of **About > About AfterNight** carries the same credits.
+  free-astro, under the GNU General Public License, version 3 or later, and is distributed under that license.
+- The license page of **About > About AfterNight** carries the same credits.

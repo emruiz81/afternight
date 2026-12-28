@@ -111,7 +111,7 @@ constexpr double kRoundingShift = 6755399441055744.0;
         !unitInterval(request.calibrationWhite))
     {
         return presentationFailure(ErrorCode::InvalidArgument,
-                                   "a colour-balance interval is not finite, ordered and within the unit interval",
+                                   "a color-balance interval is not finite, ordered and within the unit interval",
                                    operation);
     }
     if (!std::isfinite(request.shadowsClipping) || !std::isfinite(request.targetBackground) ||
@@ -255,7 +255,7 @@ struct SourceShape
     if (!shape.has_value())
     {
         return presentationFailure(ErrorCode::IncompatibleArguments,
-                                   "a presentation shows grey, RGB or RGBA; convert another schema first", operation);
+                                   "a presentation shows gray, RGB or RGBA; convert another schema first", operation);
     }
     const std::uint32_t elementBytes = sampleTypeSizeBytes(descriptor.sampleType());
     if (!(layout.extent() == descriptor.extent()) || layout.elementSizeBytes() != elementBytes ||
@@ -982,7 +982,7 @@ template <typename WalkT> [[nodiscard]] Status dispatchSource(SampleType sampleT
                                                        .pixelAspectRatio = 1.0});
     if (!descriptor.has_value())
     {
-        return presentationFailure(ErrorCode::InvalidArgument, "the working image cannot be described as colour",
+        return presentationFailure(ErrorCode::InvalidArgument, "the working image cannot be described as color",
                                    operation);
     }
     const Result<StarFrameView> frame = StarFrameView::create(working.samples, layout.totalBytes(), layout, *descriptor,
@@ -1932,7 +1932,7 @@ runPresentation(const ExecutionContext& execution, const DisplayPresentationRequ
     if ((request.neutralize || request.calibrate) && shape->colorChannels != 3u)
     {
         return presentationFailure(ErrorCode::IncompatibleArguments,
-                                   "neutralization and calibration balance three colour channels; a grey source has "
+                                   "neutralization and calibration balance three color channels; a gray source has "
                                    "one",
                                    operation);
     }
@@ -2255,7 +2255,7 @@ runPresentation(const ExecutionContext& execution, const DisplayPresentationRequ
     if (!shape.has_value())
     {
         return presentationFailure(ErrorCode::IncompatibleArguments,
-                                   "a presentation shows grey, RGB or RGBA; convert another schema first", operation);
+                                   "a presentation shows gray, RGB or RGBA; convert another schema first", operation);
     }
     return outputLayoutRequest(request, *shape, factor, operation);
 }

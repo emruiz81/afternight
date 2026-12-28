@@ -267,7 +267,7 @@ Each takes an image, or nothing for `$T`, and is worked out once, before the fir
 Each takes an image of three channels or more, or nothing for `$T`, and reads its first three channels at the pixel
 being written, the same for every channel of the result. The red, green and blue are read as linear, with sRGB
 primaries and a D65 white, or through the sRGB curve when the image's numeric domain says its fractions are encoded.
-An image of fewer channels is refused: `the colour component 'CIEL' at byte <n> needs an image with three colour
+An image of fewer channels is refused: `the color component 'CIEL' at byte <n> needs an image with three color
 channels`.
 
 | Function | Returns |
@@ -435,7 +435,7 @@ reason about a call's image, the name is the function's: `the image 'med' at byt
 `the image '<name>' at byte <n> does not have the shape of the image being written`
 :   The image's channels are neither one nor the result's, and the expression names none of them.
 
-`the colour component '<name>' at byte <n> needs an image with three colour channels`
+`the color component '<name>' at byte <n> needs an image with three color channels`
 :   A color component reads an image of one or two channels.
 
 `the expression names more than 16 images`

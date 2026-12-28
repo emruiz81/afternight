@@ -743,7 +743,7 @@ TEST_F(ImageHistoryTrackerLifecycle, AnUndoWhoseSnapshotIsGoneIsReportedAndChang
     const std::uint64_t shown = view->document().asset()->identity();
     m_Context->messages.clear();
 
-    ASSERT_TRUE(history->undo()) << "the restore begins: whether its step can be read is learnt on its worker";
+    ASSERT_TRUE(history->undo()) << "the restore begins: whether its step can be read is learned on its worker";
     ASSERT_TRUE(pumpUntil([this]() { return m_Context->messages.contains(QStringLiteral("error:Image History")); }))
         << "a step that cannot be read is reported";
     ASSERT_TRUE(settle(*view));

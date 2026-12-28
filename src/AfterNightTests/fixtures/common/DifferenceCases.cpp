@@ -31,7 +31,7 @@ std::vector<DifferenceCase> build()
     std::vector<DifferenceCase> cases;
     const std::string absolute = "the comparison view's difference: every channel's absolute difference";
     const std::string grey =
-        "the comparison generator's grey difference: the mean of the channels' absolute differences";
+        "the comparison generator's gray difference: the mean of the channels' absolute differences";
 
     // Two floating scenes: the generator writes each difference into Float32 unchanged, as the operation does.
     cases.push_back(base("difference.absolute", "scene-rgb-float32", "scene-rgb-float32-second",

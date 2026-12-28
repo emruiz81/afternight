@@ -1,11 +1,11 @@
 ---
 kind: process
-stage: register
 menu:
   - Process > Star Processing > Star Profiler
 summary: >-
   Finds and fits the stars of an image, lists their positions, widths and shapes over its view, and saves the list as
   a profile for the processes that work around stars.
+search: [fwhm, psf, star size, eccentricity]
 data_in: either
 data_out: either
 destructive: false
@@ -54,9 +54,9 @@ alt: >-
   the summary in two rows of four: Stars 2187, FWHM 6.48 px, FWHM 7.09 arcseconds and Eccentricity 0.081, then
   Background 0.278431, Noise 0.028162, Zero point 15.859 mag and Limit 13.89 mag. Under it, a table of narrow
   columns, most of their headings cut short, its first five rows filled with figures, then two rows of buttons from
-  Load Profile to Clear, and a line that reads Detected Stars: 2187 beside the unticked Center Selected Star check
-  box and a greyed zoom box at x2.00. Below, the Star Detection section: Radius at 5, Threshold at 3.00 and the
-  unticked Amplitude Range over its greyed Minimum, where the column scrolls on. Close stands in the footer.
+  Load Profile to Clear, and a line that reads Detected Stars: 2187 beside the unchecked Center Selected Star check
+  box and a grayed zoom box at x2.00. Below, the Star Detection section: Radius at 5, Threshold at 3.00 and the
+  unchecked Amplitude Range over its grayed Minimum, where the column scrolls on. Close stands in the footer.
 caption: >-
   Star Profiler after a detection on the stretched Carina master with Threshold at 3.00 and the Gaia catalog
   installed: the summary over the table says what the 2,187 stars say of the frame.
@@ -84,12 +84,12 @@ caption: >-
    the image, and in the column at the right the table is empty and **Detected Stars:** reads 0.
 2. **Size the search.** Raise **Radius** for large stars, or lower it for a crowded field. Raise **Threshold** to keep
    only the clear stars, or lower it to find fainter ones.
-3. **Leave out what is not a star.** Raise **Roundness Threshold** to refuse elongated fits. Tick **Amplitude Range**
+3. **Leave out what is not a star.** Raise **Roundness Threshold** to refuse elongated fits. Check **Amplitude Range**
    only to keep a band of brightness.
 4. **Detect.** Choose **Detect Stars**. The column shows the run while it works, then the banner at its head gives
    the count. The table lists the stars under their summary, and an ellipse marks each one in the canvas.
 5. **Inspect.** Click a row, or a star in the canvas, and a red cross marks it. Click a column's header to sort by it.
-   Tick **Center Selected Star** to center the canvas on each star you select.
+   Check **Center Selected Star** to center the canvas on each star you select.
 6. **Keep the stars you want.** Select a wrong star and choose **Remove selected star**, or choose **Stars Filter**,
    narrow its ranges - **FWHM** to leave out hot pixels and the largest blobs - and confirm with **OK**. **Detected
    Stars:** and the summary follow.
@@ -178,9 +178,9 @@ controls:
   - name: Center Selected Star
     kind: check
     default: "Off"
-    effect: Ticked, each star you select is brought to the middle of the canvas, at the zoom of the box beside it.
+    effect: Checked, each star you select is brought to the middle of the canvas, at the zoom of the box beside it.
     range: The box beside it, `x2.00` when the task opens, sets the zoom from 1 to 20, where 2 shows the image at 200 %. Changing it centers the selected star again.
-    enabled: While the list holds stars. The zoom box only while this is ticked.
+    enabled: While the list holds stars. The zoom box only while this is checked.
     scope: The view only.
     persistence: Until the task closes. **Reset** leaves both.
   - name: Radius
@@ -203,17 +203,17 @@ controls:
   - name: Amplitude Range
     kind: check
     default: "Off"
-    effect: Ticked, keeps only the stars whose fitted height above the sky, **A** in the table, lies between **Minimum** and **Maximum**, in fractions of full scale. Unticked, no height is refused.
-    enabled: Its two boxes are disabled while it is unticked.
+    effect: Checked, keeps only the stars whose fitted height above the sky, **A** in the table, lies between **Minimum** and **Maximum**, in fractions of full scale. Unchecked, no height is refused.
+    enabled: Its two boxes are disabled while it is unchecked.
     tradeoff: A narrow window removes real stars. On a linear image the brightest stars fit above 1, above any **Maximum**.
-    persistence: Until the task closes. **Reset** unticks it. A profile records the bounds as `min_A` and `max_A`, both 0 while it is unticked.
+    persistence: Until the task closes. **Reset** unchecks it. A profile records the bounds as `min_A` and `max_A`, both 0 while it is unchecked.
   - name: Minimum
     kind: spinbox
     default: "0.00"
     widget: {min: 0, max: 0.99, step: 0.05, decimals: 2}
     effect: Sets the smallest height a star may have. Higher leaves out the fainter stars, and the noise fitted as stars.
     range: The task spells the label so.
-    enabled: With **Amplitude Range** ticked.
+    enabled: With **Amplitude Range** checked.
     persistence: Until the task closes. **Reset** returns it.
   - name: Maximum
     object: thresholdMaximumValue
@@ -222,7 +222,7 @@ controls:
     widget: {min: 0.01, max: 1, step: 0.05, decimals: 2}
     effect: Sets the largest height a star may have. Lower leaves out the brighter stars, which an alignment may need.
     range: Below **Minimum**, the detection is refused with "the amplitude window's upper bound is at or above its lower bound".
-    enabled: With **Amplitude Range** ticked.
+    enabled: With **Amplitude Range** checked.
     persistence: Until the task closes. **Reset** returns it.
   - name: Roundness Threshold
     kind: spinbox
@@ -234,10 +234,10 @@ controls:
   - name: Roundness Range
     kind: check
     default: "Off"
-    effect: Ticked, sets an upper limit on the same ratio with its **Maximum**. Unticked, the limit is 1, a perfectly round star.
-    enabled: Its box is disabled while it is unticked.
+    effect: Checked, sets an upper limit on the same ratio with its **Maximum**. Unchecked, the limit is 1, a perfectly round star.
+    enabled: Its box is disabled while it is unchecked.
     tradeoff: It refuses the roundest stars, which is rarely wanted, and a narrow band can empty the list.
-    persistence: Until the task closes. **Reset** unticks it. A profile records the limit as `max_r`, 1 while it is unticked.
+    persistence: Until the task closes. **Reset** unchecks it. A profile records the limit as `max_r`, 1 while it is unchecked.
   - name: Maximum
     object: roundnessThresholdMaximumValue
     kind: spinbox
@@ -245,7 +245,7 @@ controls:
     widget: {min: 0.01, max: 1, step: 0.05, decimals: 2}
     effect: Sets the largest ratio a star may have. Lower refuses the roundest fits.
     range: Below **Roundness Threshold**, the detection is refused with "the largest roundness lies within the unit interval and at or above the smallest".
-    enabled: With **Roundness Range** ticked.
+    enabled: With **Roundness Range** checked.
     persistence: Until the task closes. **Reset** returns it.
   - name: Convergence
     kind: spinbox
@@ -260,7 +260,7 @@ controls:
     effect: Skips four checks, the scan's tests of a candidate's symmetry and local contrast, and the fit's tests of its width against the scan's estimate and of its residual.
     range: The amplitude, roundness and beta limits and the tests of a finite position, width and magnitude still apply.
     tradeoff: It finds more of the difficult stars, and more pairs of stars and poor fits, and more candidates reach the fit, which costs time.
-    persistence: Until the task closes. **Reset** unticks it. A profile records it as `relax_checks`.
+    persistence: Until the task closes. **Reset** unchecks it. A profile records it as `relax_checks`.
   - name: Profile Type
     kind: combo
     default: Gaussian
@@ -290,7 +290,7 @@ controls:
   - name: Use Lightness
     kind: check
     default: "Off"
-    effect: Ticked, finds the stars of an RGB image in its CIE lightness, L*. Unticked, in its green channel. A grayscale image is searched in its one channel either way.
+    effect: Checked, finds the stars of an RGB image in its CIE lightness, L*. Unchecked, in its green channel. A grayscale image is searched in its one channel either way.
     tradeoff: L* draws on the three channels and is less tied to one of them. Green often has the best signal of a one-shot color camera.
     scope: Only the plane the stars are searched in.
     persistence: Until the task closes. **Reset** leaves it, and a profile does not record it.
@@ -298,7 +298,7 @@ controls:
   - name: Reset
     kind: button
     default: ""
-    effect: Returns **Radius**, **Threshold**, the two bounds of **Amplitude Range**, **Roundness Threshold**, its **Maximum**, **Convergence**, **Relax PSF Checks**, **Profile Type** and **Minimum Beta** to their defaults, and unticks the two range groups.
+    effect: Returns **Radius**, **Threshold**, the two bounds of **Amplitude Range**, **Roundness Threshold**, its **Maximum**, **Convergence**, **Relax PSF Checks**, **Profile Type** and **Minimum Beta** to their defaults, and unchecks the two range groups.
     range: It leaves **Use Lightness**, **Center Selected Star**, its zoom and the list as they are.
   - name: Close
     kind: button
@@ -401,19 +401,19 @@ controls:
   - name: Binary Areas
     kind: check
     default: "On"
-    effect: Paints each star as a filled ellipse of its fit, at full value. Ticking it unticks **Shaped Areas**, and unticking it ticks that group.
+    effect: Paints each star as a filled ellipse of its fit, at full value. Checking it unchecks **Shaped Areas**, and unchecking it checks that group.
   - name: Scale Factor
     kind: spinbox
     default: "1.00"
     widget: {min: 0, max: 2, step: 0.01, decimals: 2}
     effect: Multiplies the ellipse's axes, which are four of the star's full widths at 1. Higher gives larger areas.
-    enabled: With **Binary Areas** ticked.
+    enabled: With **Binary Areas** checked.
   - name: Soften Edges
     kind: spinbox
     default: "0.00"
     widget: {min: 0, max: 10, step: 0.01, decimals: 2}
     effect: Blurs the ellipses with a Gaussian of this standard deviation, in pixels. At 0 their edges stay hard.
-    enabled: With **Binary Areas** ticked.
+    enabled: With **Binary Areas** checked.
   - name: Shaped Areas
     kind: check
     default: "Off"
@@ -424,19 +424,19 @@ controls:
     default: Truncated Bell
     options: [Bell, Truncated Bell, Linear, Truncated Linear, Cubic, Quartic]
     effect: Chooses the falloff, as Starmask Recombination paints a profile's mask.
-    enabled: With **Shaped Areas** ticked.
+    enabled: With **Shaped Areas** checked.
   - name: Size Factor
     kind: spinbox
     default: "0.50"
     widget: {min: 0, max: 1, step: 0.01, decimals: 2}
     effect: Multiplies the star's long width to give the falloff's radius. 0.50 halves it.
-    enabled: With **Shaped Areas** ticked.
+    enabled: With **Shaped Areas** checked.
   - name: Pixel Increase
     kind: spinbox
     default: "0"
     widget: {min: 0, max: 20, step: 1}
     effect: Adds this many pixels to the radius, after **Size Factor**.
-    enabled: With **Shaped Areas** ticked.
+    enabled: With **Shaped Areas** checked.
   - name: OK
     kind: button
     default: ""
@@ -445,7 +445,7 @@ controls:
   - name: Reset
     kind: button
     default: ""
-    effect: Ticks **Binary Areas** and returns every value to its default.
+    effect: Checks **Binary Areas** and returns every value to its default.
   - name: Cancel
     kind: button
     default: ""
@@ -549,7 +549,7 @@ caption: >-
 | Situation | Start | Then adjust |
 | --- | --- | --- |
 | A first detection | The defaults | **Radius** for the crowding of the field, then **Threshold** down in small steps. |
-| Trails, pairs or poor fits in the list | **Relax PSF Checks** off | **Roundness Threshold** up first. Tick **Relax PSF Checks** only for stars you know it refuses. |
+| Trails, pairs or poor fits in the list | **Relax PSF Checks** off | **Roundness Threshold** up first. Check **Relax PSF Checks** only for stars you know it refuses. |
 | Stars with broad wings fit with a large **RMSE** | **Gaussian** | **Moffat** on the same stars, then **Minimum Beta** last. |
 | A list for a mask or a recombination | A broad detection you trust | Inspect the table, raise the **FWHM** **Min** of a **Stars Filter** past hot pixels and lower its **Max** past blobs, preview, then save. |
 
@@ -576,7 +576,7 @@ caption: >-
 
 Hot pixels, noise or knots of nebula in the list
 :   **Cause.** **Threshold** is low, or **Relax PSF Checks** is on.
-:   **Fix.** Raise **Threshold** or untick **Relax PSF Checks**, or narrow the **FWHM** range of the **Stars Filter**,
+:   **Fix.** Raise **Threshold** or uncheck **Relax PSF Checks**, or narrow the **FWHM** range of the **Stars Filter**,
     then sort by **A** and **FWHM** to check what is left.
 
 **Ra** and **Dec** show `-`
@@ -612,12 +612,12 @@ The mask covers only the cores
 
 - The star detector is a derived work of the star finder and point-spread-function fit of
   [Siril](https://gitlab.com/free-astro/siril), by Francois Meyer and team free-astro, under the GNU General Public
-  License, version 3 or later, and is distributed under that licence. Siril's are the candidate scan and its checks,
+  License, version 3 or later, and is distributed under that license. Siril's are the candidate scan and its checks,
   the saturated plateau, the duplicate radius, and the Gaussian and Moffat models with their starting point.
 - The six falloff shapes of **Shaped Areas**, their reach of three radii and the larger value kept where stars overlap
   are adapted from the star mask of [DeepSkyStacker](https://github.com/deepskystacker/DSS), by Luc Coiffier and the
   DeepSkyStacker contributors, under the BSD 3-Clause License.
-- **About > About AfterNight** credits both works and reproduces the DeepSkyStacker licence's notice.
+- **About > About AfterNight** credits both works and reproduces the DeepSkyStacker license's notice.
 - The catalog matches use
   [Gaia Data Release 3](https://gea.esac.esa.int/archive/documentation/GDR3/Miscellaneous/sec_credit_and_citation_instructions/),
   by the European Space Agency's Gaia mission, processed by the Gaia Data Processing and Analysis Consortium

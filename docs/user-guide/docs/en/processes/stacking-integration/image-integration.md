@@ -1,10 +1,10 @@
 ---
 kind: process
-stage: stack
 menu: Process > Preprocess > Image Integration
 summary: >-
   Builds the calibration masters, then calibrates, registers and stacks the light frames of one or many targets in a
   project that remembers its work, and writes one linear master for each group of lights.
+search: [stack, stacking, drizzle, wbpp, batch processing, darks, flats]
 data_in: linear
 data_out: linear
 destructive: false
@@ -80,7 +80,7 @@ never changed. The task keeps the [project](../../reference/glossary.md#project)
 ```figure
 image: ../../assets/images/processes/stacking-integration/image-integration-stacking.webp
 alt: >-
-  The Image Integration task, a page that fills the centre of the main window. Its header names the job over its
+  The Image Integration task, a page that fills the center of the main window. Its header names the job over its
   count of frames and groups, with the disk space it needs over a bar, the Undo and Redo buttons, the button of its
   menus and Execute Integration at the right. At the left of the page, the stage list headed Run sheet: Bias, Darks,
   Flats and Lights, each with its count of frames, then Calibration, Registration, Stacking and Summary, each with a
@@ -118,7 +118,7 @@ caption: >-
 
 1. **Open the task.** Choose **New integration** under **Image Integration** in the
    [Integration hub](../../interface/integration-hub.md), or **Process > Preprocess > Image Integration**. No image
-   needs to be open. The task opens as a page that fills the centre and shows the project you left: the stage list at
+   needs to be open. The task opens as a page that fills the center and shows the project you left: the stage list at
    the left, the page of the stage selected beside it.
 2. **Add the frames.** Select **Bias**, **Darks**, **Flats** and **Lights** in turn in the stage list, and on each
    page choose **Add Folder** or **Add Files...** for frames of that type. **Frames > Add Files... > Auto-sort by file
@@ -147,7 +147,7 @@ caption: >-
     **Cancel** stops at the next safe point. It reads "Workflow Completed Successfully" at the end.
 12. **Look at the masters.** With **Open integrated files** on, each master opens in its own view in a
     [workspace](../../reference/glossary.md#workspace) while the page stays on the run's view; **Show** in the message
-    at the foot of the centre shows them. A master is nearly black until you choose
+    at the foot of the center shows them. A master is nearly black until you choose
     [Autostretch](../../reference/glossary.md#autostretch). **Open Report** shows the run's
     [report](integration-report.md), and **Close** puts the run's view away.
 
@@ -619,8 +619,8 @@ controls:
     kind: check
     default: "On"
     effect: >-
-      Includes the frame in the run. A frame you untick is left out of the calibration, the registration and every
-      stack, and stays in the project. A group's box ticks or unticks all its frames.
+      Includes the frame in the run. A frame you uncheck is left out of the calibration, the registration and every
+      stack, and stays in the project. A group's box checks or unchecks all its frames.
     tradeoff: Fewer frames cost less time and weaken the rejection and the registration.
   - name: Columns
     kind: readout
@@ -1068,7 +1068,7 @@ controls:
   - name: Exclude Selected
     kind: button
     default: ""
-    effect: Excludes the selected lights from the project, as unticking them in the frame list does.
+    effect: Excludes the selected lights from the project, as unchecking them in the frame list does.
     scope: Every stage and every stack.
   - name: Include Selected
     kind: button
@@ -1084,7 +1084,7 @@ controls:
     default: "0.00"
     widget: {min: 0, max: 1000, step: 1, decimals: 2}
     effect: Fails the lights whose **Score** is lower.
-    enabled: With the check box before it ticked. The five filters are under **Quality Filters**, which opens folded.
+    enabled: With the check box before it checked. The five filters are under **Quality Filters**, which opens folded.
     persistence: The filters are not saved. A line beside them says how many lights would be excluded.
   - name: Stars ≥
     object: spinMinStars
@@ -1092,14 +1092,14 @@ controls:
     default: "0"
     widget: {min: 0, max: 100000, step: 1}
     effect: Fails the lights with fewer stars detected.
-    enabled: With the check box before it ticked.
+    enabled: With the check box before it checked.
     tradeoff: Can fail narrowband or hazy lights.
   - name: SNR ≥
     kind: spinbox
     default: "0.00"
     widget: {min: 0, max: 100000, step: 1, decimals: 2}
     effect: Fails the lights whose median star SNR is lower.
-    enabled: With the check box before it ticked.
+    enabled: With the check box before it checked.
     tradeoff: Can favor the lights of a brighter background or filter.
   - name: FWHM ≤
     object: spinMaxFwhm
@@ -1107,14 +1107,14 @@ controls:
     default: "0.00"
     widget: {min: 0, max: 100, step: 0.1, decimals: 2}
     effect: Fails the lights whose stars are broader, in pixels.
-    enabled: With the check box before it ticked.
+    enabled: With the check box before it checked.
     tradeoff: A tight limit throws away exposure.
   - name: Ecc ≤
     kind: spinbox
     default: "0.00"
     widget: {min: 0, max: 1, step: 0.05, decimals: 2}
     effect: Fails the lights whose stars are more elongated.
-    enabled: With the check box before it ticked.
+    enabled: With the check box before it checked.
     tradeoff: A tight limit can fail lights for the tracking or the optics rather than the sky.
   - name: Suggest Filters...
     kind: button
@@ -1125,8 +1125,8 @@ controls:
   - name: Exclude Outliers...
     kind: button
     default: ""
-    effect: Excludes at once, without a question, every light with figures that fails a ticked filter, and says how many.
-    note: It can be undone. With no filter ticked it says "Please enable at least one quality filter."
+    effect: Excludes at once, without a question, every light with figures that fails a checked filter, and says how many.
+    note: It can be undone. With no filter checked it says "Please enable at least one quality filter."
   - name: Metric
     kind: combo
     default: Score
@@ -1520,7 +1520,7 @@ controls:
   - name: Observations
     kind: readout
     default: ""
-    effect: Lists each observation with **Use**, **Frame**, **X**, **Y** and **Origin**. Unticking **Use** leaves it out of the fit.
+    effect: Lists each observation with **Use**, **Frame**, **X**, **Y** and **Origin**. Unchecking **Use** leaves it out of the fit.
   - name: Diagnostics
     kind: readout
     default: ""
@@ -1685,7 +1685,7 @@ controls:
     kind: check
     default: "On"
     effect: Opens each new master in its own view when a run ends well.
-    note: The maps a group makes open whatever this says. Nothing opens after a failed or cancelled run, or a re-run from the history.
+    note: The maps a group makes open whatever this says. Nothing opens after a failed or canceled run, or a re-run from the history.
   - name: Combine RGB images
     kind: check
     default: "Off"
@@ -2200,7 +2200,7 @@ controls:
   - name: Cancel
     kind: button
     default: ""
-    effect: Asks the run to stop at its next safe point, and reads **Cancelling...** meanwhile. The task cannot be closed while the run works.
+    effect: Asks the run to stop at its next safe point, and reads **Canceling...** meanwhile. The task cannot be closed while the run works.
     tradeoff: Groups finished by then keep their masters.
   - name: Open Report
     kind: button
@@ -2209,8 +2209,8 @@ controls:
     enabled: At the end, when a report was written. **Close**, which puts the view away, appears then.
     note: >-
       No box ends the run: the view reads "Workflow Completed Successfully", "Workflow Completed with Warnings",
-      "Workflow Cancelled" or "Workflow Failed", and its stages say where it stopped. A run that ends while another
-      place is shown says "Image Integration finished", or failed or stopped, at the foot of the centre, with
+      "Workflow Canceled" or "Workflow Failed", and its stages say where it stopped. A run that ends while another
+      place is shown says "Image Integration finished", or failed or stopped, at the foot of the center, with
       **Show**, and the job's row in the Integration hub says the same.
 ```
 

@@ -803,7 +803,7 @@ TEST_F(ProjectServiceCase, TheWorkspacesAreRecordedWholeAndReadBack)
     first.views.push_back(ProjectWorkspaceView{luminance, QStringLiteral("an.view.a")});
     ProjectWorkspace second;
     second.id = QStringLiteral("2");
-    second.name = QStringLiteral("Colour");
+    second.name = QStringLiteral("Color");
     second.last = true;
     const std::vector<ProjectWorkspace> workspaces{first, second};
     const std::vector<ProjectWorkspaceView> floating{ProjectWorkspaceView{red, QStringLiteral("an.view.b")}};

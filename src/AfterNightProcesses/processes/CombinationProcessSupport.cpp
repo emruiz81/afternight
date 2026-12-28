@@ -414,7 +414,7 @@ an::Result<an::ImageDescriptor> compositionDescriptor(const an::ImageDescriptor&
 {
     if (channels != 1u && channels != 3u)
     {
-        return refusal(an::ErrorCode::InvalidArgument, "a composition is grey or colour");
+        return refusal(an::ErrorCode::InvalidArgument, "a composition is gray or color");
     }
     const std::optional<an::ImageExtent> extent =
         an::ImageExtent::create(target.extent().width(), target.extent().height(), channels, limits);

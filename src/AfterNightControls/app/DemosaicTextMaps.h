@@ -156,7 +156,7 @@ struct BayerPatternChoice
         if (!image.isMosaiced())
         {
             return an::Status::failure(an::ErrorCode::IncompatibleArguments,
-                                       "the image states no colour filter array to demosaic under");
+                                       "the image states no color filter array to demosaic under");
         }
         return image.cfa();
     }

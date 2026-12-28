@@ -32,6 +32,6 @@ body:
     attributes:
       label: References
       description: |
-        A publication, a specification or a file format the feature rests on. If the feature would carry code from another project, name the project, the file and its licence: derived code has to be licence-compatible and credited.
+        A publication, a specification or a file format the feature rests on. If the feature would carry code from another project, name the project, the file and its license: derived code has to be license-compatible and credited.
     validations:
       required: false

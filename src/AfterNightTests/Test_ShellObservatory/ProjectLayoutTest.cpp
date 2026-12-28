@@ -316,7 +316,7 @@ TEST_F(ProjectLayout, RoundTrip)
     ASSERT_NE(tabTwo, nullptr);
     const QString second = host().create();
     ASSERT_FALSE(second.isEmpty());
-    ASSERT_TRUE(host().model().rename(second, QStringLiteral("Colour")));
+    ASSERT_TRUE(host().model().rename(second, QStringLiteral("Color")));
     host().mainWindow(second)->addDockWidget(tabOne->getDockWidget(), KDDockWidgets::Location_OnLeft);
     tabOne->getDockWidget()->addDockWidgetAsTab(tabTwo->getDockWidget());
     tabOne->getDockWidget()->setAsCurrentTab();
@@ -398,7 +398,7 @@ TEST_F(ProjectLayout, RoundTrip)
     EXPECT_TRUE(kept.workspaces[0].locked);
     EXPECT_FALSE(kept.workspaces[0].last);
     EXPECT_EQ(kept.workspaces[1].id, second);
-    EXPECT_EQ(kept.workspaces[1].name, QStringLiteral("Colour"));
+    EXPECT_EQ(kept.workspaces[1].name, QStringLiteral("Color"));
     EXPECT_EQ(kept.workspaces[1].views.size(), 2u);
     EXPECT_FALSE(kept.workspaces[1].locked);
     EXPECT_TRUE(kept.workspaces[1].last);
@@ -417,7 +417,7 @@ TEST_F(ProjectLayout, RoundTrip)
     ASSERT_EQ(views().size(), 7u) << "the project did not open every image it had open";
     ASSERT_EQ(host().model().count(), 2u);
     EXPECT_EQ(host().ids(), (QStringList{first, second}));
-    EXPECT_EQ(host().workspaceName(second), QStringLiteral("Colour"));
+    EXPECT_EQ(host().workspaceName(second), QStringLiteral("Color"));
     EXPECT_TRUE(core().dockLayout().isLocked(host().target(first))) << "the first workspace's lock did not come back";
     EXPECT_TRUE(host().model().find(first)->locked);
     EXPECT_FALSE(core().dockLayout().isLocked(host().target(second)));

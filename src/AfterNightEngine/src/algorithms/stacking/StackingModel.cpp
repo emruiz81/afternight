@@ -102,7 +102,7 @@ constexpr const char* kWeightsOperation = "an::checkStackFrameWeights";
     case StackModelError::LocalWeightWindowTooSmall:
         return "LocalWeightWindowTooSmall: the local weight window is narrower than three pixels";
     case StackModelError::LocalWeightWindowNotOdd:
-        return "LocalWeightWindowNotOdd: the local weight window has no centre pixel";
+        return "LocalWeightWindowNotOdd: the local weight window has no center pixel";
     case StackModelError::LocalWeightGridSpacingTooSmall:
         return "LocalWeightGridSpacingTooSmall: the local weight grid is finer than four pixels";
     case StackModelError::LocalWeightSnrExponentNotPositive:

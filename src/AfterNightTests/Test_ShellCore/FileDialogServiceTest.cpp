@@ -123,7 +123,7 @@ TEST_F(FileDialogServiceTest, ADialogNoWidgetAskedForOpensOverTheShellsWindow)
         m_core.fileDialogService().selectFiles(nullptr, QStringLiteral("Choose"), QString(), QStringList());
 
     ASSERT_TRUE(seen.shown);
-    EXPECT_TRUE(chosen.isEmpty()) << "a cancelled dialog chose nothing";
+    EXPECT_TRUE(chosen.isEmpty()) << "a canceled dialog chose nothing";
     EXPECT_EQ(seen.parent.data(), m_shell.mainWindow());
 }
 

@@ -2096,7 +2096,7 @@ TEST(SpccProcessDiagnosticsTest, FormatsFinalizationStatusForSuccessCancellation
     EXPECT_TRUE(lostTargetStatus.contains(QStringLiteral("closed or changed"), Qt::CaseInsensitive));
 
     const QString cancelledStatus = an::ui::processes::formatSpccProcessFinalizationStatus(summary, false, true, false);
-    EXPECT_EQ(cancelledStatus, QStringLiteral("SPCC cancelled."));
+    EXPECT_EQ(cancelledStatus, QStringLiteral("SPCC canceled."));
 
     const QString failedStatus = an::ui::processes::formatSpccProcessFinalizationStatus(
         summary, false, false, false, QStringLiteral("catalog unavailable"));

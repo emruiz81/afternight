@@ -142,7 +142,7 @@ TEST(BlinkComparisonViewArchitecture, TheComparisonEmbedsTwoStaticPreviewsTheApp
     {
         EXPECT_TRUE(widget.isAncestorOf(preview)) << "a preview is a child widget of the comparison";
         EXPECT_EQ(preview->getViewControlMode(), ViewControlMode::st_preview);
-        EXPECT_TRUE(preview->isAutoDebayerCfaImagePreviewsEnabled()) << "a preview shows a mosaic in colour";
+        EXPECT_TRUE(preview->isAutoDebayerCfaImagePreviewsEnabled()) << "a preview shows a mosaic in color";
         EXPECT_EQ(preview->getViewWidget()->getViewMode(), ImageViewMode::AUTOSTRETCH_MODE);
         EXPECT_EQ(preview->viewHistory(), nullptr) << "a preview keeps no history of its own";
     }

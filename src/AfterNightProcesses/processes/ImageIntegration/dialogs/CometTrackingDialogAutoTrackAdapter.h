@@ -100,7 +100,7 @@ struct CometTrackingDialogAutoTrackResult
     case CometGuidedAutoTrackingStatus::PredictedOnly:
         return QStringLiteral("Predicted");
     case CometGuidedAutoTrackingStatus::Cancelled:
-        return QStringLiteral("Cancelled");
+        return QStringLiteral("Canceled");
     case CometGuidedAutoTrackingStatus::Failed:
     default:
         return QStringLiteral("Failed");
@@ -420,7 +420,7 @@ runCometTrackingDialogBlindDetect(const an::ExecutionContext& execution,
         if (request.isCancellationRequested && request.isCancellationRequested())
         {
             result.cancelled = true;
-            result.message = QStringLiteral("Moving-object search was cancelled.");
+            result.message = QStringLiteral("Moving-object search was canceled.");
             return result;
         }
         if (context.status != CometTrackingFrameContextStatus::Ready || !context.midpoint.has_value() ||
@@ -435,7 +435,7 @@ runCometTrackingDialogBlindDetect(const an::ExecutionContext& execution,
             if (image.status().code() == an::ErrorCode::Cancelled)
             {
                 result.cancelled = true;
-                result.message = QStringLiteral("Moving-object search was cancelled.");
+                result.message = QStringLiteral("Moving-object search was canceled.");
                 return result;
             }
             continue;
@@ -483,7 +483,7 @@ runCometTrackingDialogBlindDetect(const an::ExecutionContext& execution,
         if (detection.status().code() == an::ErrorCode::Cancelled)
         {
             result.cancelled = true;
-            result.message = QStringLiteral("Moving-object search was cancelled.");
+            result.message = QStringLiteral("Moving-object search was canceled.");
             return result;
         }
         result.message = QString::fromUtf8(detection.status().message());

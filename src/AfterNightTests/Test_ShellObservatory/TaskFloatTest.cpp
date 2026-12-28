@@ -237,7 +237,7 @@ TEST_F(TaskFloat, FloatingTakesThePageOutAtTheRememberedSizeAndDimsTheRailItem)
 
     EXPECT_FALSE(window().isTaskPageShown());
     EXPECT_TRUE(window().isWorkspaceShown()) << "the place shown before the task: the image's workspace";
-    EXPECT_EQ(window().centre()->indexOf(page), -1) << "the page left the centre";
+    EXPECT_EQ(window().centre()->indexOf(page), -1) << "the page left the center";
     an::ui::observatory::TaskWindow* const floating = window().taskWindow(id);
     ASSERT_NE(floating, nullptr);
     ASSERT_TRUE(floating->isOpen());
@@ -245,7 +245,7 @@ TEST_F(TaskFloat, FloatingTakesThePageOutAtTheRememberedSizeAndDimsTheRailItem)
     ASSERT_NE(floating->window(), nullptr);
     EXPECT_EQ(floating->window()->geometry().size(), kRemembered) << "the size the process was last given";
     const QPoint middle = floating->window()->geometry().center();
-    EXPECT_LE((middle - centreOnScreen().center()).manhattanLength(), 2) << "over the main window's centre";
+    EXPECT_LE((middle - centreOnScreen().center()).manhattanLength(), 2) << "over the main window's center";
     EXPECT_TRUE(process->isVisible());
     EXPECT_TRUE(page->isAncestorOf(process));
 

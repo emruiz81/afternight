@@ -255,7 +255,7 @@ inline ImageCalibrationProcessUiElements buildImageCalibrationProcessUi(QWidget*
     ui.darkOptimizationCheck = new QCheckBox(QStringLiteral("Enable dark optimization"), ui.darkAdvancedSection);
     ui.darkOptimizationCheck->setObjectName(QStringLiteral("darkOptimizationCheck"));
     ui.darkOptimizationCheck->setToolTip(
-        QStringLiteral("Find for each grey light of at least 512 x 512 the dark scaling factor that leaves the least "
+        QStringLiteral("Find for each gray light of at least 512 x 512 the dark scaling factor that leaves the least "
                        "variation over its central square. Other lights use the dark scaling below."));
     darkAdvancedLayout->addWidget(ui.darkOptimizationCheck);
 
@@ -271,7 +271,7 @@ inline ImageCalibrationProcessUiElements buildImageCalibrationProcessUi(QWidget*
     ui.darkMultiplicationFactorValue->setDecimals(2);
     ui.darkMultiplicationFactorValue->setValue(1.0);
     ui.darkMultiplicationFactorValue->setToolTip(
-        QStringLiteral("Dark scaling factor for every light when dark optimization is off, and for colour lights and "
+        QStringLiteral("Dark scaling factor for every light when dark optimization is off, and for color lights and "
                        "lights smaller than 512 x 512 when it is on."));
     darkFactorLayout->addRow(QStringLiteral("Dark scaling"), ui.darkMultiplicationFactorValue);
     darkAdvancedLayout->addLayout(darkFactorLayout);

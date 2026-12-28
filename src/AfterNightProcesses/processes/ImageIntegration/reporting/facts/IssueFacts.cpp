@@ -106,7 +106,7 @@ void addRunEnd(const ReportBuild& build, const ReportModel& model, Issues& issue
                                : QString();
     if (result.cancelled)
     {
-        issues.add(ReportIssueKind::RunCancelled, ReportIssueSeverity::Critical, reportText("The run was cancelled"),
+        issues.add(ReportIssueKind::RunCancelled, ReportIssueSeverity::Critical, reportText("The run was canceled"),
                    result.errorMessage.trimmed(), action, {}, QString::fromLatin1(kOutcomeAnchor));
         return;
     }
